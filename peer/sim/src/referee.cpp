@@ -46,6 +46,8 @@ TANDEM_SAID_BY(Host, QuestReward)
 TANDEM_SAID_BY(Host, StoryEffect)
 // The host past a point of no return: its story's word (story-coop.md).
 TANDEM_SAID_BY(Host, NoReturn)
+// The host's save load inside the session: its world's word (consistency.md).
+TANDEM_SAID_BY(Host, WorldRewound)
 TANDEM_SAID_BY(Host, GameOver)
 TANDEM_SAID_BY(Host, Difficulty)
 TANDEM_SAID_BY(Host, Digest)
@@ -1426,6 +1428,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::NoReturn>) {
           // A known way the host's game told it.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::WorldRewound>) {
+          // A load counted from 1.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
                     m.levelGap <= p::kMaxLevelGap;
@@ -2142,12 +2147,36 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           } else {
             NeedNpc(m.npc, name);
           }
+        } else if constexpr (std::is_same_v<M, p::WorldRewound>) {
+          // The host's save load: its count never goes back, the same load
+          // said again (a resync, a late join) is the same, and the ledger's
+          // order at it never goes back either. Its deaths up to that order
+          // are forgotten: a later kill of one is a new entry.
+          // (One that names no load is CheckValues'.)
+          const bool back = p::Fits(m) && m_rewound &&
+                            (m.loads < m_rewound->loads || m.deaths < m_rewound->deaths ||
+                             (m.loads == m_rewound->loads && m.deaths != m_rewound->deaths));
+          if (back)
+            Add("ledger.rewound-back",
+                std::format("the host's load {} (deaths to {}) after its load {} (deaths to {})",
+                            m.loads, m.deaths, m_rewound->loads, m_rewound->deaths));
+          else if (p::Fits(m) && (!m_rewound || m.loads > m_rewound->loads)) {
+            m_rewound = m;
+            std::erase_if(m_deaths,
+                          [&](const auto &entry) { return entry.second.first <= m.deaths; });
+          }
         } else if constexpr (std::is_same_v<M, p::NpcDeath>) {
           // The ledger: one death per placed NPC, the host's order for it
           // never changing (a resync says the same again), never more than
           // the cap in play. (By whom: maybe a player that left before we
           // joined.) A knock-out becomes a death once, stamped anew, never
-          // back (npcs.md, "Outcomes").
+          // back (npcs.md, "Outcomes"). A host's save load forgot the deaths
+          // before it (WorldRewound): none of them is said again.
+          if (m_rewound && m.order != 0 && m.order <= m_rewound->deaths)
+            Add("ledger.forgotten",
+                std::format("the death of placed npc {:x}, number {}, was forgotten by the host's "
+                            "load {} (deaths to {})",
+                            m.entity, m.order, m_rewound->loads, m_rewound->deaths));
           const auto [known, fresh] = m_deaths.try_emplace(m.entity, m.order, m.flags);
           const auto [order, flags] = known->second;
           const bool killed = (flags & p::kDeathKnockedOut) != 0 &&

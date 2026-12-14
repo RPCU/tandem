@@ -62,6 +62,7 @@ struct Game {
   // The ledger (regions.md §14): the placed NPCs said, the deaths heard.
   std::map<proto::NpcId, std::uint64_t> placed;
   std::vector<proto::NpcDeath> deaths;
+  std::vector<proto::WorldRewound> rewinds; // the host's save loads heard
   // Each NpcGone heard of a proxy, in order (npcs.md, "Outcomes").
   std::map<proto::NpcId, std::vector<std::uint8_t>> gones;
   std::vector<proto::TrafficLights> lights; // the other games' traffic lights
@@ -110,6 +111,8 @@ struct Game {
           placed[place->npc] = place->entity;
         if (const auto *death = std::get_if<proto::NpcDeath>(&combat->message))
           deaths.push_back(*death);
+        if (const auto *rewound = std::get_if<proto::WorldRewound>(&combat->message))
+          rewinds.push_back(*rewound);
         if (const auto *said = std::get_if<proto::TrafficLights>(&combat->message))
           lights.push_back(*said);
         npcWords += std::holds_alternative<proto::NpcWound>(combat->message) ||
@@ -1766,4 +1769,94 @@ TEST_CASE("the ledger outlives its reporter; an heir's kill of a placed NPC is t
   REQUIRE(s->Until([&] { return s->b->Deaths().Has(kClerk); }));
   CHECK(s->b->Deaths().Find(kClerk)->by == s->host->You());
   CHECK(s->b->Deaths().Find(kClerk)->order == 2);
+}
+
+TEST_CASE("the host's save load forgets every death before it, everywhere; a later kill is new") {
+  // The host dies mid-fight and reloads (#709): its new world runs again
+  // every NPC the session saw die before, its own kills and a guest's (a
+  // quest's enemy with no quest mark, handed to the guest and killed there:
+  // by the guest, as here). Before, its new world kept the guest's kills
+  // buried, every guest kept its kills (a vendor dead there, alive on the
+  // host), and a new kill of one of its own was no new entry.
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 1000);
+  REQUIRE(s->Until([&] { return s->a->Apart(); }));
+  const auto guard = Placed(s->h, 1, kGuard, {5.f, 0.f, 0.f});
+  const auto clerk = Placed(s->ga, 1, kClerk, {1001.f, 0.f, 0.f});
+  s->For(50ms);
+  s->host->SendNpcGone({.npc = guard, .reason = proto::kGoneDead, .killer = s->host->You()});
+  s->a->SendNpcGone({.npc = clerk, .reason = proto::kGoneDead, .killer = s->a->You()});
+  REQUIRE(s->Until([&] { return s->a->Deaths().Size() == 2 && s->h.deaths.size() == 2; }));
+  CHECK_FALSE(s->host->Rewound().has_value());
+
+  s->host->OurWorldAnew();
+  REQUIRE(s->Until([&] { return !s->ga.rewinds.empty() && !s->h.rewinds.empty(); }));
+  const proto::WorldRewound first{.loads = 1, .deaths = 2};
+  CHECK(s->h.rewinds == std::vector{first}); // our own game hears it too
+  CHECK(s->ga.rewinds == std::vector{first});
+  CHECK(s->host->Rewound() == first);
+  CHECK(s->a->Rewound() == first);
+  CHECK(s->host->Deaths().Empty());
+  CHECK(s->a->Deaths().Empty());
+
+  // The guard, run again by the host's new world (a new id), killed again
+  // by the guest's hand on it: a new entry, numbered after the forgotten.
+  const auto again = Placed(s->h, 10, kGuard, {5.f, 0.f, 0.f});
+  s->For(50ms);
+  s->host->SendNpcGone({.npc = again, .reason = proto::kGoneDead, .killer = s->a->You()});
+  REQUIRE(s->Until([&] { return s->a->Deaths().Has(kGuard); }));
+  CHECK(s->a->Deaths().Find(kGuard)->order == 3);
+  CHECK(s->h.deaths.back().order == 3);
+
+  // A late joiner hears the load before the ledger, then only what is left;
+  // a few digests later nothing is asked again or said twice.
+  std::string error;
+  s->b = Endpoint::Join({"late"}, "127.0.0.1", s->host->LocalPort(), error, kQuick);
+  REQUIRE_MESSAGE(s->b, error);
+  s->gb.endpoint = s->b.get();
+  REQUIRE(s->Until([&] { return s->b->IsJoined() && s->gb.deaths.size() == 1; }));
+  s->For(400ms);
+  CHECK(s->gb.rewinds == std::vector{first});
+  REQUIRE(s->gb.deaths.size() == 1);
+  CHECK(s->gb.deaths[0].order == 3);
+  CHECK(s->b->Deaths().Digest() == s->host->Deaths().Digest());
+  CHECK(s->a->Deaths().Digest() == s->host->Deaths().Digest());
+  CHECK(s->ga.rewinds.size() == 1);
+  CHECK(s->ga.deaths.size() == 3);
+
+  // A second load forgets the new death too.
+  s->host->OurWorldAnew();
+  const proto::WorldRewound second{.loads = 2, .deaths = 3};
+  REQUIRE(s->Until([&] { return s->ga.rewinds.size() == 2 && s->gb.rewinds.size() == 2; }));
+  CHECK(s->ga.rewinds.back() == second);
+  CHECK(s->a->Deaths().Empty());
+  CHECK(s->b->Deaths().Empty());
+}
+
+TEST_CASE("a host's save load whose word was lost is healed by the world digest") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 1000);
+  REQUIRE(s->Until([&] { return s->a->Apart(); }));
+  const auto guard = Placed(s->h, 1, kGuard, {5.f, 0.f, 0.f});
+  s->For(50ms);
+  s->host->SendNpcGone({.npc = guard, .reason = proto::kGoneDead});
+  REQUIRE(s->Until([&] { return s->a->Deaths().Has(kGuard); }));
+  // Everything the host says is lost while it loads.
+  s->host->SetFaults({.drop = 1.0});
+  s->host->OurWorldAnew();
+  s->For(50ms);
+  s->host->SetFaults({});
+  CHECK(s->host->Deaths().Empty());
+  CHECK(s->a->Deaths().Has(kGuard));
+  // The digests differ (the load's count, the ledger): the world again, the
+  // load first.
+  REQUIRE(s->Until([&] { return !s->a->Deaths().Has(kGuard) && s->a->Rewound().has_value(); }));
+  CHECK(s->a->Checks().Requests() >= 1);
+  REQUIRE(s->ga.rewinds.size() == 1);
+  CHECK(s->ga.rewinds[0].loads == 1);
+  s->For(300ms);
+  CHECK(s->ga.rewinds.size() == 1);
+  CHECK(s->a->Deaths().Digest() == s->host->Deaths().Digest());
 }

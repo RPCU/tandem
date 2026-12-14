@@ -64,17 +64,30 @@ others stay on what was decided, and what happens when they do not.
   the devices it said nothing of are forgotten and every guest gets the
   record again, `DeviceSet`); the bags its V dropped are taken by nobody
   for everyone (its pack is the save's again) and the others' are shown
-  to its new world; its networks' breaches are forgotten; the deaths its own game
-  recorded stay the session's ledger but its new world runs those NPCs
-  again (`ledger::OfOldWorld`, the plugin's `DiedBy` and `VendorDead`: a
+  to its new world; its networks' breaches are forgotten; every death of
+  the ledger and every vendor said dead so far, its own kills and the
+  guests', are forgotten by every endpoint and game (`proto::WorldRewound`,
+  protocol 50: its count and the ledger's last order; `Deaths::Forget`,
+  `vendors::Book::ForgetDead`): its new world runs those NPCs again (a
   quest replayed from the save waited on an enemy hidden before its
-  fight). Time, weather and the difficulty are said again by its new
+  fight, a guest's kill of one too; a guest could not trade with a vendor
+  alive again on the host; a stall's seller, the crowd's, stayed dead in
+  the host's own world), and a later kill of one is a new entry, numbered
+  on. The host keeps its last load and says it again with the world,
+  before the ledger and with the vendors said dead since (a late joiner, a
+  guest that missed it: the world digest covers its count). A guest's
+  world keeps its own bodies by its game's rules, as after a session; what
+  a game hid stays hidden until it streams out. Time, weather and the difficulty are said again by its new
   scripts (`World` every 10 s, `Difficulty` at their first check, as at a
   session's start), the
   story by its new story system (`Story::WorldAnew`); what broke and the
   props' rests stay the session's (a break is for good), as for a late
   joiner. Tests: `devices_test` ("the host loads a save inside the
-  session…", "a host's load…"), `endpoint_test` (its bags), `ledger_test`.
+  session…", "a host's load…"), `endpoint_test` (its bags), `ledger_test`,
+  `regions_endpoint_test` ("the host's save load forgets every death…", "a
+  host's save load whose word was lost…"), `vendors_test` ("the host's
+  save load: no vendor…"), `referee_test` (`ledger.rewound-back`,
+  `ledger.forgotten`).
 - **Game-side checks** (once a second, each acting after 2–3 s so the event
   that fixes things may arrive first). A guest's proxies against the
   session's record (`TandemSync.SharedNpcs`): a proxy whose NPC the host no
@@ -148,7 +161,7 @@ not merged yet).
 | Story gates (`StoryGates`) | a change lost; a guest joins later | a note not told, or told late | each player's whole word on every change, kept by the host for late joiners (a repeat is not passed on); words only, no state of the world depends on it (`prefabs_test`) |
 | Status visuals (`StatusVisuals`) | a change lost (bug); the same set sent again (a resync); a late joiner; the player vanishes burning; its puppet rebuilt or hidden; a record one game does not have | a puppet on fire for good; flames played twice; nothing shown to a late joiner; a script error on an unknown record | done: the whole set each time, sorted (a repeat is neither sent nor applied: `StatusDiff` of a set with itself is nothing), kept by the host for late joiners and sent again in a resync, an empty set included; erased with its player everywhere, and the puppet's effects stopped (`ForgetPlayer`); a rebuilt body starts afresh, a hidden one shows nothing until it is back; an unknown record is skipped with one notice a session (`presence_test`, `endpoint_test`) |
 | Rewards (`QuestReward`) | paid twice (the host replays a quest after a save load, a repeat); the host vanishes with a reward to send; the guest vanishes after it was paid | double XP or money | was: the guest's persistent ledger (reward, quest); done: never duplicated by faults; a reward for a guest that is gone is dropped (no connection), never kept for its return (rewards are not in a joiner's story); a guest killed after being paid loses the reward and its ledger entry together (no save in a session): paid once or never |
-| Host save load | the session goes on, every script new (research §13.349): the old world's NPCs, cars, bodies and pins left in the plugin; the host's records of its devices, bags, breaches and kills the old world's | ghosts, held puppets, a crowd left off, missing pins; the old world's doors on the guests' screens, the host's dropped items twice, a quest's enemy hidden in its replay | done (read offline, not run): the welcome told again, the old world's NPCs and cars said gone, its puppets, poses, crowd hold, waypoints and disposals forgotten ([session.md](session.md)); its records put right ("A host's save load", above: devices asked of the new world, its bags gone, networks' breaches forgotten, its old kills not its new world's) |
+| Host save load | the session goes on, every script new (research §13.349): the old world's NPCs, cars, bodies and pins left in the plugin; the host's records of its devices, bags, breaches and kills the old world's | ghosts, held puppets, a crowd left off, missing pins; the old world's doors on the guests' screens, the host's dropped items twice, a quest's enemy hidden in its replay | done (read offline, not run): the welcome told again, the old world's NPCs and cars said gone, its puppets, poses, crowd hold, waypoints and disposals forgotten ([session.md](session.md)); its records put right ("A host's save load", above: devices asked of the new world, its bags gone, networks' breaches forgotten, the session's deaths and dead vendors before it forgotten everywhere, `WorldRewound`) |
 | Guest save load | the same; its world is its save's, nothing the session changed in it | the host's doors, glass, NPCs missing there | done (read offline, not run): as above, and a resync of devices, world, NPCs and players asked (until 2026-12-14 the devices' `DeviceSet` was masked off, their copies back only as each device streamed in and asked, and the world's time and weather, a repeat, waited for the next `World`); the session's dead, props and the host's story come from the plugin's records and `StoryNow`; the bags lying in the session shown to its new world (its endpoint keeps them as the host said them, `KeepWorldItem`; a resync leaves them out; its own too: the join's save is given its record's V, its drops not in it; until pass 4 they were not shown); open: a guest that loads another save (its record held) or plays with `host_world = off` has its save's pack, and its own bags may be its items twice |
 | Fast travel, loading screens | one side's world is rebuilt while the other's messages fly | hits on enemies gone; proxies or puppets without a body | done: epoch on fast travel, stale events dropped, checks respawn bodies; open: other loading screens (quest teleports, metro) have no epoch yet |
 | Menus, death, cutscenes on one side | a non-pause menu keeps its game running (by design); a dead or cinematic V keeps receiving hits | — | was: only the pause menu pauses everyone, the death menu is skipped, tier 4+ scenes make a guest invulnerable; branch: revive |

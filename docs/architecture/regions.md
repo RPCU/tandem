@@ -909,19 +909,24 @@ map and comes by an hour later. Built and tested without the game.
   deleted when our V leaves. Not for a death we saw (its proxy is the
   corpse) nor for our own kill. Its loot is our game's own roll, as for
   every corpse (`loot.md`).
-- **The host's own save load** (inside the session): its game's deaths up
-  to the load are its old world's (`ledger::OfOldWorld`,
-  `Endpoint::OldWorldDeaths`, `Regions::OldWorld`). They stay in the
-  ledger (every copy, the digests, a guest's world keeps those NPCs out),
-  but the host's new world runs them again: `DiedBy` and `VendorDead` say
-  they live there (else a quest replayed from the save, the death
-  screen's reload since #709, waited for ever on an enemy hidden before
-  its fight). A later death of one is no new entry. A guest lays no body
-  for a death whose NPC a proxy there shows alive (`TandemNpcs.ShowsAlive`:
-  one the host's old world killed out of its sight stood beside its own
-  corpse, looted twice; pass 4). A guest's load
-  changes nothing: its kills are the session's facts. Read offline, not
-  run.
+- **The host's own save load** (inside the session): its new world runs
+  again every NPC the session saw die before, the guests' kills too (a
+  quest replayed from the save, the death screen's reload since #709,
+  waited for ever on an enemy hidden before its fight, one a guest killed
+  as well). Every endpoint and game forgets the deaths up to the load and
+  the vendors said dead before it (`proto::WorldRewound`, protocol 50:
+  `Deaths::Forget`, `Regions::Rewind`, `vendors::Book::ForgetDead`: the
+  plugin's `DiedBy` and `VendorDead` say they live; the scripts bury those
+  vendors no more, `TandemVendors.Watch`); a later death of one is a new
+  entry, numbered on (the referee's
+  `ledger.forgotten`, `ledger.rewound-back`). What a game hid stays hidden
+  until it streams out; a guest's world keeps its own bodies by its game's
+  rules, as after a session. A guest lays no body for a death whose NPC a
+  proxy there shows alive (`TandemNpcs.ShowsAlive`: its owner's world runs
+  it while the death is on its way). A guest's load changes nothing: its
+  kills are the session's facts. Until 2026-12-15 only the host's own
+  kills were left out, in its own world alone (`ledger::OfOldWorld`,
+  `Endpoint::OldWorldDeaths`, `Regions::OldWorld`). Read offline, not run.
 - **At leave, and saves.** The ledger is the session's: every endpoint
   forgets it with the session, the bodies are deleted, and what a game hid
   stays hidden until it streams out, then is alive again in that game's
@@ -943,7 +948,7 @@ Tests: `tests/ledger_test.cpp` (the ledger's order, bound and digest, whose
 body shows and for how long, the messages, twins), `tests/regions_endpoint_test.cpp`
 ("a placed NPC…", "the ledger…": alone on the host and on a guest, a
 knock-out, a late joiner, a lost word healed by the digest, a reporter that
-vanishes, an heir's kill), `tests/referee_test.cpp` (the ledger's rules),
+vanishes, an heir's kill, the host's save load and its lost word), `tests/referee_test.cpp` (the ledger's rules),
 `tests/peer_regions.sh` (two mock players apart, each kills a placed NPC:
 `tandem-peer --mode region --region-placed HEX --region-kill-at S`).
 In the game: `tools/game.sh cmd ledger`; `ledger near` / `ledger goto`

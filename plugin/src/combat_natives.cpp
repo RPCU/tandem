@@ -490,6 +490,16 @@ struct TandemFight : Red::IScriptable {
         Regions::Get().NoteDeath(*death);
         continue;
       }
+      // The host's save load (ours or theirs): the ledger's deaths and the
+      // dead vendors before it are forgotten (its new world runs them).
+      if (const auto *rewound = std::get_if<proto::WorldRewound>(&message)) {
+        Regions::Get().Rewind(rewound->deaths);
+        Combat::Get().ForgetDeadVendors();
+        log::Info("ledger: the host's save load {}: the deaths up to {} and the dead vendors "
+                  "before it are forgotten",
+                  rewound->loads, rewound->deaths);
+        continue;
+      }
       // A boss's state: its effects and weak spots kept here (BossEffects,
       // BossSpots), its event says it changed.
       if (const auto *boss = std::get_if<proto::BossState>(&message))

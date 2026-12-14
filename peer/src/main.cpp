@@ -4566,6 +4566,10 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
         "death {} of the session",
         death->entity, (death->flags & proto::kDeathKnockedOut) != 0 ? "was knocked out" : "died",
         death->by, death->position.x, death->position.y, death->position.z, death->order);
+  if (const auto *r = std::get_if<proto::WorldRewound>(&message))
+    return std::format("ledger: the host's save load {}: the deaths up to {} and the dead vendors "
+                       "before it forgotten",
+                       r->loads, r->deaths);
   if (const auto *l = std::get_if<proto::CarLend>(&message)) {
     constexpr const char *names[] = {"crew", "owner", "never"};
     return std::format("player {} lends its cars: {}", l->player,

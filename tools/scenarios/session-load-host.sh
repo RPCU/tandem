@@ -12,8 +12,11 @@ cmd test reload
 expect 'test reload: loading our last save' 10
 expect 'session: a world loaded inside the session: our scripts are new, told the session again' 120
 # Our records of the world we publish are the old world's: the devices
-# asked of the new one, our bags gone, our deaths no more our world's.
-expect 'session: our old world.s records: [0-9]+ device\(s\) asked of our new world, [0-9]+ bag\(s\) of ours gone \([0-9]+ kept\), deaths up to [0-9]+ our old world.s' 10
+# asked of the new one, our bags gone, the session's deaths and dead vendors
+# forgotten (WorldRewound: our game and the guest hear it).
+expect 'session: our old world.s records: [0-9]+ device\(s\) asked of our new world, [0-9]+ bag\(s\) of ours gone \([0-9]+ kept\), [0-9]+ death\(s\) up to [0-9]+ forgotten \(load 1\)' 10
+expect 'ledger: the host.s save load 1: the deaths up to [0-9]+ and the dead vendors before it are forgotten' 10
+expect_peer 'ledger: the host.s save load 1: the deaths up to [0-9]+ and the dead vendors before it forgotten' 15
 expect 'session: our world anew, the welcome told again \(player 1, 1 other\(s\), 0 story message\(s\), [0-9]+ street vehicle\(s\) of the old world said gone\)' 10
 expect 'story: hosting the story' 15
 expect 'story: tandem-peer joins the story' 5

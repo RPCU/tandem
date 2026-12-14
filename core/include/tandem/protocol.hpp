@@ -114,7 +114,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // guests once: story-coop.md, decision 5; a game of 47 cannot read it).
 // 49: NpcGone.flags kGoneNoPool (the owner's dead NPC spreads no blood pool:
 // a takedown's, regions.md "Its blood pool"; a game of 48 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 49;
+// 50: WorldRewound appended (the host's save load inside the session: the
+// ledger's deaths and the dead vendors before it forgotten everywhere,
+// consistency.md "A host's save load"; a game of 49 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 50;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -4085,6 +4088,23 @@ struct NoReturn {
 // A known `how`.
 bool Fits(const NoReturn &passed);
 
+// The host loaded a save inside the session (appended, protocol 50;
+// consistency.md, "A host's save load"): its new world is the session's,
+// and nothing the session saw die before the load died in it. Host to
+// guests, Event channel, a combat message; kept (the host's latest) and
+// said again with the world, before the ledger (a late joiner, a world
+// resync: the world digest covers `loads`). Each endpoint and game forgets
+// the ledger's deaths up to order `deaths` (ledger::Deaths::Forget: a later
+// kill of one of those NPCs is a new entry) and every vendor said dead
+// before it (the vendors said dead since follow it).
+struct WorldRewound {
+  std::uint16_t loads{};  // the host's loads in this session, from 1
+  std::uint32_t deaths{}; // the ledger's last order at that load (0: none yet)
+  friend bool operator==(const WorldRewound &, const WorldRewound &) = default;
+};
+// A load counted (loads from 1).
+bool Fits(const WorldRewound &rewound);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4110,7 +4130,7 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4133,7 +4153,8 @@ bool IsStory(const Message &message);
 // cannot do (WeakSpotHit, HackTraced), a body's rest (CorpsePose), or a
 // boss's scripted state (BossState), an NPC's scripted kill of a V
 // (ScriptedKill), an NPC's attitudes (NpcAttitude) or rarity (NpcRarity), who
-// left it defeated (NpcDefeat): one path in endpoint.hpp too.
+// left it defeated (NpcDefeat), the host's save load (WorldRewound): one path
+// in endpoint.hpp too.
 bool IsCombat(const Message &message);
 // A trade message (Trade, TradeOffer, TradeCommit): one path as well.
 bool IsTrade(const Message &message);

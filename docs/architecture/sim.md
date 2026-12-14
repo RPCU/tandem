@@ -755,6 +755,8 @@ handed the commit of a trade its former game agreed (decided, it stands:
   party (the game of another release); `NpcRarity`, `NpcAttitude`,
   `NpcDefeat` (a non-lethal fall's credit: the sim's NPCs have no defeated
   state to get up from), `HostWorld` and `HostWorldNodes` since 2026-12-13.
+  `WorldRewound` (protocol 50) is never sent: the sim's host never loads
+  a save (below).
 - A party's guests are held to the host, not to each other, but for lives
   and presence; its golden traces replay one endpoint at a time
   (`trace-replay` pairs a host with its first guest only).
