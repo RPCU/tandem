@@ -30,7 +30,9 @@ Checked, as a hook that may run on a job thread:
   jobs, on job threads, beside other entities' jobs (research
   engine/re.md §13.229);
 - a `cb func` of our own classes (a blackboard or input listener, a
-  Codeware callback: RegisterCallback(n"Entity/Attach", this, n"Method")).
+  Codeware callback: RegisterCallback(n"Entity/Attach", this, n"Method"));
+- a `cb func` we @addMethod to an entity or component class (an event
+  handler of ours: NPCPuppet.OnAudioEvent), called as that class's own.
 
 Such a hook, and every scripts/tandem function it calls, may read, call the
 wrapped method, the engine and our natives (they only enqueue), and change
@@ -869,6 +871,13 @@ def main() -> int:
                 targets.append((f, f"{f.owner} is a player state machine's state (the puppets' update jobs)"))
         elif f.cb and f.owner and not f.hook:
             targets.append((f, "a cb func, called by the engine"))
+        elif f.cb and f.hook == "addMethod":
+            # An event handler of ours added to an entity or component class
+            # (NPCPuppet.OnAudioEvent): the engine calls it as it calls that
+            # class's own, from the entity's event processing.
+            root = next((name for name in ancestry.get(f.owner) or [] if name in PER_ENTITY_ROOTS), None)
+            if root:
+                targets.append((f, f"an event handler added to {f.owner}, {PER_ENTITY_ROOTS[root]}"))
 
     # The thread probe: only as a first statement, under its function's name.
     for f in funcs:
