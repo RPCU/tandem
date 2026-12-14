@@ -223,6 +223,18 @@ TEST_CASE("referee: a hand-over asked of us crosses our gift, or the host's taki
   // Long after the host took it: the host's own now.
   guest.Received(1, proto::TrafficHandover{.id = taken, .to = 3}, 9 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+  // seed 7024: the host's car, handed to us; our game let it go as the host
+  // asked us to hand it on (they cross), its record gone with our word.
+  const auto hosts = proto::MakeTrafficId(1, 1);
+  guest.Received(1, proto::TrafficSpawn{.id = hosts}, 10 * kSecond);
+  guest.Received(1, proto::TrafficHandoverState{.id = hosts, .from = 1, .to = 2}, 10 * kSecond);
+  guest.Sent(1, proto::TrafficHandoverDone{.id = hosts, .accepted = true}, 10 * kSecond);
+  guest.Sent(1, proto::TrafficGone{.id = hosts}, 12 * kSecond);
+  guest.Received(1, proto::TrafficHandover{.id = hosts, .to = 4}, 12 * kSecond + 100'000);
+  CHECK(Rules(guest).empty());
+  // Long after, a hand-over asked of us for it is not ours to give.
+  guest.Received(1, proto::TrafficHandover{.id = hosts, .to = 4}, 20 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
 TEST_CASE("referee: a request for an NPC crosses our refusal of it") {
