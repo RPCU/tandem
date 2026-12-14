@@ -12,6 +12,9 @@ vars:
   PLUGIN_DIR: "{{.GAME_DIR}}/red4ext/plugins/tandem"
   SCRIPTS_DIR: "{{.GAME_DIR}}/r6/scripts/tandem"
   TWEAKS_DIR: "{{.GAME_DIR}}/r6/tweaks/tandem"
+  # TANDEM_BWLIMIT (KB/s): every copy to the game machine capped (a link
+  # that falls over under a bulk transfer: testing.md, "Busy machines").
+  BWLIMIT: "{{if .TANDEM_BWLIMIT}}--bwlimit={{.TANDEM_BWLIMIT}}{{end}}"
 
 tasks:
   default:
@@ -246,13 +249,13 @@ tasks:
         vars: { GAME_DIR: "{{.MODS_GAME_DIR}}" }
     cmds:
       - ssh {{.GAME_HOST}} 'mkdir -p "{{.PLUGIN_DIR}}" "{{.SCRIPTS_DIR}}" "{{.TWEAKS_DIR}}"'
-      - rsync --protect-args -t build/windows/plugin/tandem.dll build/windows/plugin/tandem.pdb "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
+      - rsync --protect-args {{.BWLIMIT}} -t build/windows/plugin/tandem.dll build/windows/plugin/tandem.pdb "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
       # Never overwrite a tandem.ini already there: it is the player's.
-      - rsync --protect-args -t --ignore-existing dist/tandem.ini "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
+      - rsync --protect-args {{.BWLIMIT}} -t --ignore-existing dist/tandem.ini "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
       # The exception file is ours (the player's own lines go in tandem.ini).
-      - rsync --protect-args -t dist/exceptions.txt "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
-      - rsync --protect-args -rt --delete scripts/tandem/ "{{.GAME_HOST}}:{{.SCRIPTS_DIR}}/"
-      - rsync --protect-args -rt --delete tweaks/tandem/ "{{.GAME_HOST}}:{{.TWEAKS_DIR}}/"
+      - rsync --protect-args {{.BWLIMIT}} -t dist/exceptions.txt "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
+      - rsync --protect-args {{.BWLIMIT}} -rt --delete scripts/tandem/ "{{.GAME_HOST}}:{{.SCRIPTS_DIR}}/"
+      - rsync --protect-args {{.BWLIMIT}} -rt --delete tweaks/tandem/ "{{.GAME_HOST}}:{{.TWEAKS_DIR}}/"
 
   package:
     desc: "Release for players: build/package/tandem-<build>.zip (the game's layout) and its symbols zip"

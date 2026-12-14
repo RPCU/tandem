@@ -527,7 +527,7 @@ shot() {
   else
     remote 'XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-1 grim -s 0.5 /tmp/tandem-shot.png'
   fi
-  scp -q "$host:$file" "$shots/$name.png"
+  scp -q ${TANDEM_BWLIMIT:+-l $((TANDEM_BWLIMIT * 8))} "$host:$file" "$shots/$name.png"
   echo "$shots/$name.png"
 }
 
@@ -650,7 +650,7 @@ cmd() {
 fetch_play() {
   local name=${1:?a recording name}
   mkdir -p recordings/play
-  scp -q "$host:$dir/red4ext/plugins/tandem/recordings/$name.tplay" "recordings/play/$name.tplay"
+  scp -q ${TANDEM_BWLIMIT:+-l $((TANDEM_BWLIMIT * 8))} "$host:$dir/red4ext/plugins/tandem/recordings/$name.tplay" "recordings/play/$name.tplay"
   echo "recordings/play/$name.tplay ($(du -h "recordings/play/$name.tplay" | cut -f1))"
   build/linux/peer/tandem-peer play-info "recordings/play/$name.tplay" 2>/dev/null || true
 }
@@ -674,10 +674,10 @@ fetch_recordings() {
     # Names are times: newer than what we have (the newest again: it may
     # have grown since).
     if [ -z "$newest" ] || [[ ${name%%.*} > $newest ]] || [ "${name%%.*}" = "$newest" ]; then
-      scp -q "$host:$from/$name" "recordings/auto/$name" && copied=$((copied + 1))
+      scp -q ${TANDEM_BWLIMIT:+-l $((TANDEM_BWLIMIT * 8))} "$host:$from/$name" "recordings/auto/$name" && copied=$((copied + 1))
     fi
   done <<<"$list"
-  scp -q "$host:$from/index.jsonl" recordings/auto/index.jsonl 2>/dev/null || true
+  scp -q ${TANDEM_BWLIMIT:+-l $((TANDEM_BWLIMIT * 8))} "$host:$from/index.jsonl" recordings/auto/index.jsonl 2>/dev/null || true
   echo "recordings/auto: $copied segment(s) copied, $(find recordings/auto -maxdepth 1 -name '*.ts*' -o -name '*.tplay' | wc -l) here"
 }
 
@@ -698,7 +698,7 @@ fetch_golden() {
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     if [ "$name" != "$newest" ] && [ -n "$before" ] && grep -qxF "$name" "$before"; then continue; fi
-    scp -q "$host:$from/$name" "$to/game-$name" && copied=$((copied + 1))
+    scp -q ${TANDEM_BWLIMIT:+-l $((TANDEM_BWLIMIT * 8))} "$host:$from/$name" "$to/game-$name" && copied=$((copied + 1))
   done <<<"$list"
   echo "golden: $copied file(s) from the game to $to"
 }
