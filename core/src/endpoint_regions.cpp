@@ -1081,7 +1081,9 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             return true;
           },
           [&](const proto::NpcHackState &state) {
-            if (!owns(state.npc))
+            // (Of a player that left: as our own game's, SendNpcHackState.)
+            if (!owns(state.npc) ||
+                (state.player != proto::kNoPlayer && !m_players.contains(state.player)))
               return true;
             ShareNpc(state, player, peer);
             if (here)
