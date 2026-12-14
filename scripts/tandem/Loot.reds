@@ -125,6 +125,8 @@ public class TandemDeleteLater extends DelayCallback {
 public class TandemLoot extends ScriptableSystem {
   private let m_inGame: Bool;
   private let m_you: Uint32;
+  // We host the session (read while in one: EndSession comes after it).
+  private let m_host: Bool;
   private let m_nextToken: Uint32;
   private let m_items: array<ref<TandemWorldItem>>;
   private let m_seen: array<ref<TandemLootSeen>>;
@@ -224,6 +226,9 @@ public class TandemLoot extends ScriptableSystem {
         this.EndSession();
       }
       this.m_you = you;
+    }
+    if you != 0u {
+      this.m_host = TandemNative.IsHost();
     }
     this.Seen();
     let events = TandemNative.TakeLootEvents();
@@ -698,17 +703,29 @@ public class TandemLoot extends ScriptableSystem {
   }
 
   // The session is over: copies of the others' drops were the host's world
-  // and go; our own bags stay in our world, ours again.
+  // and go. A guest's own drops are the host's world items too, which the
+  // host keeps (for late joiners, and anyone to take): what is left in our
+  // own bag goes with the session, else it was there twice once we keep
+  // our world (no trip home: host_world off, a new V's join, a join's save
+  // that failed), one for us and one for the host. The host's own bags
+  // stay, ours again.
   private func EndSession() -> Void {
+    let left = 0;
     for item in this.m_items {
-      if !item.ownDrop {
+      if !item.ownDrop || !this.m_host {
         let object = this.ObjectOf(item);
         for stack in item.stacks {
           if !stack.taken {
-            this.RemoveFrom(object, stack, stack.quantity);
+            let removed = this.RemoveFrom(object, stack, stack.quantity);
+            if item.ownDrop {
+              left += removed;
+            }
           }
         }
       }
+    }
+    if left > 0 {
+      TandemNative.Log(s"loot: session over, \(left) item(s) of our own drops stay in the host's world, not in ours");
     }
     TandemNative.Log(s"loot: session over, \(ArraySize(this.m_items)) world item(s) forgotten");
     ArrayClear(this.m_items);
