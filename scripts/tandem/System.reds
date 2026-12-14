@@ -3278,6 +3278,17 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
+  // An item a puppet's hand let go of outside Rearm (a grenade's copy took
+  // its left hand: Throws.reds): out of its inventory at its next ask, with
+  // Rearm's own put away (TandemWeapons.Shed: never one a hand holds then).
+  public func PutAway(player: Uint32, item: ItemID) -> Void {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        ArrayPush(puppet.putAway, item);
+      }
+    }
+  }
+
   // 3 s after an ask: a hand without what it was asked for is asked again.
   public func CheckArmed(puppet: ref<TandemPuppet>) -> Void {
     puppet.armCheckAt = 0.0;
