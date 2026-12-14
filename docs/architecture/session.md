@@ -67,7 +67,14 @@ sign. It forgets what a guest's story did to the old world
 (`Story::WorldAnew`) and the net thread tells the scripts the welcome
 again (`InSession`, a `PlayerJoined` for each player present, a guest's
 story from its record: `Endpoint::StoryNow`), as at a join (2026-12-14,
-read offline, not run: `session-load-host`, `session-load-guest`).
+read offline, not run: `session-load-host`, `session-load-guest`). The
+loader's NPCs and bodies of the old world go for everyone first
+(`Endpoint::OurWorldAnew`, none inherited: the world they stood in is the
+one before the load; the others had kept them frozen for good), and its
+new scripts' NPC ids go on from the plugin's counter
+(`TandemNative.NpcIdFloor`; counting from 1 again, a new NPC met an id the
+session still held: its spawn dropped as another game's, or shown on an
+old proxy) (pass 3, 2026-12-14, read offline, not run).
 
 **One session after another** (a guest dropped by its host that joins the
 next one without a reload, `TandemSystem`'s session-ended event): what the
