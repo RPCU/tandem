@@ -110,7 +110,14 @@ Layouts and hashes below were measured on 2.50.
 Checked at their first use and not in the line: the pose hook (`pose.cpp`,
 a probe installed by `TandemNative.PoseHook`: `animAnimNode_Output` 0x60,
 its vtable and slot +0x128 inside the game's image), the device-cast reader
-(`casts.cpp`: answers Unknown).
+(`casts.cpp`: answers Unknown, `interaction casts` registered: the
+functions' shape; the code that fills a class's listeners, 3532535727
+`RegisterListener` and 3315405319 the script loader's pass, read at the
+offsets the reader uses, `CClass` listeners +0x1B0, mask +0x1C0,
+eventTypeId +0x2C0, a listener's name +0x18, type +0x20, scripted +0x22,
+also `static_assert`ed against the SDK; then Device's listeners: a sane
+count, each type in its mask, each scripted one its event function's
+type).
 
 Not checkable from RTTI, and said here so nobody assumes otherwise: the
 signature of a function found by hash (its arguments, the `std::function`
@@ -130,9 +137,9 @@ notes only).
   consumed fails it, with or without the exe (CI runs it on the sources
   only): a new kind of check gets its reader there. Not read: the PhysX
   methods (`forceguard.cpp`, no `PhysX3_x64.dll` in the cache), the SDK's
-  `sizeof(anim::Rig)`. On 2.51 (2026-12-13): 84 code checks, 84 layout
-  checks, 84 hashes, none differ; on 2.50's exe 82 of the code checks fail,
-  as they must.
+  `sizeof(anim::Rig)`. On 2.51 (2026-12-15): 110 code checks, 86 layout
+  checks, 95 hashes, none differ; on 2.50's exe only 9 of the code checks
+  pass, as they must.
 - The 2.50 functions 2.51 inlined, which the SDK series and RED4ext's
   Compat250 redo in C++: `tools/re/compat250_check.py` (same task) runs each
   original in the 2.50 exe on crafted memory (`tools/re/emu.py`, Unicorn) and
