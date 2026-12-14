@@ -219,6 +219,12 @@ TEST_CASE("revive: alone and down, our V dies after 3 s, 120 s after a lost sess
   CHECK_FALSE(revive::BackAfterLoss(false, revive::kUp, 1.0f));
   CHECK_FALSE(revive::BackAfterLoss(true, revive::kDown, 1.0f));
   CHECK_FALSE(revive::BackAfterLoss(true, revive::kUp, 0.0f));
+  // ...up beside it where it reloaded: its spot on foot seen since the
+  // loss, else after 5 s its last one (its old world's).
+  CHECK(revive::kReloadSpotWait == 5.0f);
+  CHECK(revive::AfterLossWaits(false, 104.9f, 100.0f));
+  CHECK_FALSE(revive::AfterLossWaits(false, 105.0f, 100.0f));
+  CHECK_FALSE(revive::AfterLossWaits(true, 100.0f, 100.0f));
 }
 
 TEST_CASE("revive: a reviver's start, its bar, its done within 4 m") {

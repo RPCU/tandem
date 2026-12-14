@@ -93,6 +93,9 @@ struct TandemReviveRules : Red::IScriptable {
   static bool BackAfterLoss(bool back, std::int32_t hostLife, float hostW) {
     return revive::BackAfterLoss(back, hostLife, hostW);
   }
+  static bool AfterLossWaits(bool fresh, float now, float upSince) {
+    return revive::AfterLossWaits(fresh, now, upSince);
+  }
 
   // ---- someone reviving our V ----
   static bool ShowsStart(std::uint32_t shown, std::uint32_t reviver) {
@@ -244,6 +247,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(AloneDies);
   RTTI_METHOD(GivesUp);
   RTTI_METHOD(BackAfterLoss);
+  RTTI_METHOD(AfterLossWaits);
   RTTI_METHOD(ShowsStart);
   RTTI_METHOD(Progress);
   RTTI_METHOD(SeenDistance);
