@@ -142,6 +142,13 @@ public:
   // The session is over or the host vanished: every pin we changed back to
   // its own phase, the host's set forgotten.
   std::vector<Step> Lift();
+  // Our game loaded a save inside the session: its pins are its save's, none
+  // set by us. Nothing is ours (nothing to put back), the host's set stays,
+  // heard (a repeat of it credits nothing): the next Update sets it again.
+  void Reload() {
+    m_ours.clear();
+    m_untracked.clear();
+  }
   // Ours: marker -> its own phase from before we changed it.
   const std::map<std::uint32_t, std::uint8_t> &Ours() const { return m_ours; }
   // Ours set again after our game put them back.

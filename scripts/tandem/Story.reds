@@ -271,15 +271,12 @@ public class TandemStorySystem extends ScriptableSystem {
     if this.m_you == 0u && ArraySize(this.m_sessionItems) > 0 {
       TandemNative.Log("story: this save holds quest props of a co-op session: taken out once the world plays");
     }
-    // A load brings the save's own lock list back: ours again if in a session.
-    if this.m_saveLocked {
-      SaveLocksManager.RequestSaveLockAdd(this.GetGameInstance(), n"tandem");
-    }
-    // The host loaded a save in a session: its journal is another one now.
-    if this.m_isHost && this.m_you != 0u {
-      this.HostStart();
-    }
-    this.Reloaded();
+    // A save loaded inside the session: this system is new (the engine
+    // makes every script system anew at a world's attach, research
+    // §13.346) and the plugin tells it the session again (Runtime::Start,
+    // Story::WorldAnew): its welcome makes the host's story anew here
+    // (HostStart: its journal is another one now) or joins it again
+    // (GuestJoin), as at the session's start.
     // A join the co-op menu chose: our own story waits from the load.
     let chosen = TandemNative.SessionStatus();
     if TandemStory.HoldsEarly(this.m_you, chosen.role, TandemNative.Arriving()) {
@@ -305,8 +302,15 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     let dropped = TandemStory.FreezeDrop();
-    if this.m_you != 0u && !this.m_isHost && TandemStory.Freeze(true) {
+    // This system is new at each world (research §13.346): whether our
+    // session goes on is the plugin's to say, not a field of ours.
+    if TandemNative.You() != 0u && !TandemNative.IsHost() && TandemStory.Freeze(true) {
       this.m_frozen = true;
+      if !this.m_saveLocked {
+        this.m_saveLocked = true;
+        SaveLocksManager.RequestSaveLockAdd(this.GetGameInstance(), n"tandem");
+        GameInstance.GetAutoSaveSystem(this.GetGameInstance()).InvalidateAutoSaveRequests();
+      }
       TandemNative.Log(s"quest: a world loaded inside the session: own quests frozen still, \(dropped) signal(s) of the world before dropped");
       return;
     }
@@ -317,30 +321,6 @@ public class TandemStorySystem extends ScriptableSystem {
       SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
     }
     TandemNative.Log(s"quest: the world before left its quest freeze on: ended, \(dropped) signal(s) dropped");
-  }
-
-  // A save loaded inside a session: the parts above are new, and the
-  // plugin still held what the ones before had done. A guest's V wears
-  // none of the holds and is not parked: the plugin forgets them, and the
-  // next check applies them and starts the watch again (it answered
-  // "held" and "watching" before: no holds, no camera until the next
-  // moment). The others' flags are heard again, so one that watches is
-  // parked out of sight here too (read offline, 2026-12-13).
-  private func Reloaded() -> Void {
-    if this.m_you == 0u {
-      return;
-    }
-    if !this.m_isHost {
-      TandemStory.StoryReloaded();
-      TandemNative.Log("story: a save loaded inside the session: holds and the watch decided anew");
-    }
-    let i = 0;
-    while i < ArraySize(this.m_tierPlayers) && i < ArraySize(this.m_tierFlags) {
-      if this.m_tierPlayers[i] != this.m_you {
-        this.m_spectate.OnPlayerFlags(this.m_tierPlayers[i], this.m_tierFlags[i]);
-      }
-      i += 1;
-    }
   }
 
   // From the load to the host's welcome (seconds, through a relay more),

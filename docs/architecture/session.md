@@ -57,6 +57,18 @@ plugin (`Runtime::ForgetRemote`), so a recycled id starts afresh. Tests:
 (`tests/endpoint_test.cpp`); scenario `three-players` (two mock players
 and the game).
 
+**A save loaded inside the session** (the pause menu's, the host's death
+screen after a lost session): the session goes on, the scripts do not.
+The engine makes every script system anew at the world's attach and drops
+the player's detach request (research §13.346), so `OnPlayerDetach` never
+ends the session and the new `TandemSystem`'s `BeginSession` calls
+`Runtime::Start` again with the net thread running: that call is the
+sign. It forgets what a guest's story did to the old world
+(`Story::WorldAnew`) and the net thread tells the scripts the welcome
+again (`InSession`, a `PlayerJoined` for each player present, a guest's
+story from its record: `Endpoint::StoryNow`), as at a join (2026-12-14,
+read offline, not run: `session-load-host`, `session-load-guest`).
+
 **One session after another** (a guest dropped by its host that joins the
 next one without a reload, `TandemSystem`'s session-ended event): what the
 old session named by its numbers goes when it ends, as a reused player or

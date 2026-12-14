@@ -138,6 +138,28 @@ TEST_CASE("a guest's leave turns its prefabs off whatever its read of their mode
   CHECK(mirror.Ours().empty());
 }
 
+TEST_CASE("a guest's load inside the session: nothing ours, the host's set on again") {
+  World world;
+  prefabs::Mirror mirror;
+  const auto query = [&](std::uint64_t prefab) { return world(prefab); };
+  mirror.Host(proto::WorldPrefabs{.player = 1, .prefabs = {kKonpeki, kAllFoods}});
+  world.Apply(mirror.Update(true, query));
+  CHECK(mirror.Ours().size() == 2);
+  // The save loaded has Konpeki on for its own quest, All Foods off: the
+  // world before's changes are gone with it.
+  World loaded;
+  loaded.on[kKonpeki] = true;
+  const auto now = [&](std::uint64_t prefab) { return loaded(prefab); };
+  mirror.Reload();
+  CHECK(mirror.Ours().empty());
+  CHECK(mirror.HostSet().size() == 2);
+  // The host's set again, without the host saying it again; Konpeki is the
+  // save's own, never ours, so the leave leaves it on.
+  CHECK(mirror.Update(true, now) == std::vector<prefabs::Step>{{kAllFoods, true}});
+  loaded.Apply({{kAllFoods, true}});
+  CHECK(mirror.Lift(now) == std::vector<prefabs::Step>{{kAllFoods, false}});
+}
+
 TEST_CASE("story gates: behind at the join, met in play once per crossing") {
   using gates::Gate;
   constexpr std::uint8_t open = proto::kGateWatsonOpen | proto::kGateDogtownOpen;

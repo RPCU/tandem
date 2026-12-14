@@ -85,6 +85,24 @@ void Story::Send(proto::Message message, proto::PlayerId to) {
     m_outbound.emplace_back(std::move(message), to);
 }
 
+void Story::WorldAnew() {
+  // What our V wore, the prefabs we turned on, the pins we set, the watch:
+  // the next checks apply them again where the host's sets still want them.
+  m_restrictions.Reload();
+  m_removals.clear();
+  m_posture.Reload();
+  m_prefabs.Reload();
+  m_openWorld.Reload();
+  m_openWorldAdded.clear();
+  // The host's scene and the conversations we listened in on, as replayed
+  // in the old world (its proxies went with it): from nothing, so the
+  // record told again casts them anew here (a repeat would be dropped).
+  // Our own stages go on, as the host's: their next samples say the end.
+  (void)m_replay.Reset();
+  (void)m_listenBoard.Reset();
+  ClearCamera();
+}
+
 void Story::Note(const StoryInbound &inbound) {
   switch (inbound.kind) {
   case StoryInbound::Kind::InSession:

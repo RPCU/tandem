@@ -65,7 +65,9 @@
   The host arbitrates the shared game over (`GameOver` when no V in the
   session is up; once per loss): the host's V dies the game's way (death
   screen, checkpoint reload); a guest's lies waiting and gets up beside the
-  host's V once back in the host's session. **Leaving is no way out of
+  host's V once back in the host's session: joined again, or, the reload
+  keeping the session (research §13.346), the host's V seen down then up
+  again (`TandemRevive.AfterLoss`, read offline 2026-12-14, not run). **Leaving is no way out of
   being down** (decided 2026-11-18): leaving is never refused (a player can
   always kill the game), but a V that is down or out when it leaves (the
   menu's Leave, hosting or joining elsewhere) or when its session ends (the

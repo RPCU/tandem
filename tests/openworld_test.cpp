@@ -292,6 +292,30 @@ TEST_CASE("open world: a grouped guest shows the host's pins and puts back only 
   CHECK(mirror.Update(true, map.Pins()).empty());
 }
 
+TEST_CASE(
+    "open world: a guest's load inside the session: its pins its save's, the host's set again") {
+  Map map;
+  map.phase = {{kKabuki, kDiscovered}, {kNorthside, kUndiscovered}};
+  Mirror mirror;
+  mirror.Host(proto::OpenWorldDone{.player = 1, .markers = {kKabuki, kNorthside}});
+  map.Apply(mirror.Update(true, map.Pins()));
+  CHECK(mirror.Ours().size() == 2);
+  // The save loaded: Kabuki done in its own world, Northside as before.
+  Map loaded;
+  loaded.phase = {{kKabuki, kCompleted}, {kNorthside, kUndiscovered}};
+  mirror.Reload();
+  CHECK(mirror.Ours().empty());
+  CHECK(mirror.HostSet().size() == 2);
+  // The host's set told again (the record): nothing new to credit.
+  CHECK(mirror.Host(proto::OpenWorldDone{.player = 1, .markers = {kKabuki, kNorthside}}).empty());
+  loaded.Apply(mirror.Update(true, loaded.Pins()));
+  CHECK(loaded.phase[kNorthside] == kCompleted);
+  // Only Northside is ours: the leave puts it back, Kabuki stays the save's.
+  loaded.Apply(mirror.Lift());
+  CHECK(loaded.phase[kNorthside] == kUndiscovered);
+  CHECK(loaded.phase[kKabuki] == kCompleted);
+}
+
 TEST_CASE("open world: a pin the host's world matches again is put back and forgotten") {
   Map map;
   map.phase = {{kOwnDone, kCompleted}};

@@ -1333,16 +1333,6 @@ struct TandemStory : Red::IScriptable {
     story.Removals().insert(story.Removals().end(), change.remove.begin(), change.remove.end());
     story.Posture().LeaveMoment();
   }
-  // Guest: our game loaded a save inside the session. The V that plays has
-  // none of our holds, is not parked and has its own eyes: nothing held,
-  // not watching, out of the moment until the next check, which applies
-  // and starts again what still holds (the host's set is kept).
-  static void StoryReloaded() {
-    auto &story = Story::Get();
-    story.Restrictions().Reload();
-    story.Removals().clear();
-    story.Posture().Reload();
-  }
   // Guest: our V had it already, or its own game put it on again: theirs.
   static void RestrictTheirs(Red::TweakDBID effect) {
     Story::Get().Restrictions().Theirs(effect.value);
@@ -2362,7 +2352,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(RestrictUpdate);
   RTTI_METHOD(RestrictRemovals);
   RTTI_METHOD(RestrictLift);
-  RTTI_METHOD(StoryReloaded);
   RTTI_METHOD(RestrictTheirs);
   RTTI_METHOD(RestrictGone);
   RTTI_METHOD(RestrictHolds);
