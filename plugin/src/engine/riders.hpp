@@ -23,6 +23,9 @@ namespace tandem::plugin::engine {
 // At plugin load: the population system's reference update and its forced
 // places' read, hooked (the engine's own until CheckPartnerRiders).
 std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
+// At plugin unload: the hooks taken off (RED4ext frees our DLL before it
+// detaches what a plugin left).
+void RemovePartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // At the first frame (access.cpp): the classes measured; arms the hook.
 void CheckPartnerRiders();
 
