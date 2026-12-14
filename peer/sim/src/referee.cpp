@@ -2833,8 +2833,14 @@ void Referee::Note(const p::Message &message, bool sent) {
           // of another's range would read as its range owner's once its
           // record goes: sim-fuzz --players 4, seed 7024, "the host asks us
           // to hand over vehicle 0x1000001, which player 1 runs").
-          if (sent && CarOwnerOf(m.id) == m_self)
-            m_carWas[m.id][m_self] = m_nowUs;
+          // A host's gone to one player may also be a move it cannot see:
+          // an heir it does not see inherited the car (MoveTraffic), which
+          // stays in the session; our record of it goes here, and the move
+          // that follows on another wire names the range's owner, as our
+          // record now does. Whoever ran it may still speak for it, as for
+          // any move (sim-fuzz --players 3, seed 300008: a guest's world
+          // rebuilt, the host its heir; its gone of them crossed the move).
+          m_carWas[m.id][CarOwnerOf(m.id)] = m_nowUs;
           m_carOwners.erase(m.id);
           m_carsGiven.erase(m.id);
         } else if constexpr (std::is_same_v<M, p::NpcHandoverDone>) {
