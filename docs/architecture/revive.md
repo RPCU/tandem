@@ -60,7 +60,9 @@
   (`UI_HUDProgressBar`) sends `Revive` (start, cancel, done) to the downed
   V's game through the host, which drops it unless the target is down; the
   downed game shows "NAME is reviving you" on the same bar and accepts a
-  done from a reviver within 4 m. Moving past 2.5 m, letting go, being hit
+  done from a reviver within 4 m (a done refused, or one waiting on a
+  moving car dropped after 30 s, ends that reviver's revive: the bar goes
+  to the next, and the 120 s below start again). Moving past 2.5 m, letting go, being hit
   or getting in a car cancels. Out: it gets up with the nearest V that is
   up (where: below) once that V has been out of combat for 3 s, or after
   30 s.

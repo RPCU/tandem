@@ -677,7 +677,13 @@ public class TandemRevive {
       let waiting = TandemReviveRules.WaitingOf(ArrayContains(others, this.m_waiting), this.m_now, this.m_waitingSince, this.m_speed);
       if waiting == 1 {
         TandemNative.Log(s"revive: \(this.NameOf(this.m_waiting))'s waiting revive dropped (gone, or 30 s)");
+        let dropped = this.m_waiting;
         this.m_waiting = 0u;
+        this.StopReviver(dropped);
+        // Nobody reviving us since: the 120 s start again.
+        if ArraySize(this.m_revivers) == 0 {
+          this.m_quietSince = this.m_now;
+        }
       } else if waiting == 2 {
         let reviver = this.m_waiting;
         this.m_waiting = 0u;
@@ -784,6 +790,9 @@ public class TandemRevive {
     let done = TandemReviveRules.DoneOf(distance, this.m_speed, VehicleComponent.IsMountedToVehicle(this.m_game, player));
     if done == 0 {
       TandemNative.Log(s"revive: \(name)'s revive refused: \(distance) m away");
+      // Its game holds no more (a done is its last word): no longer one
+      // reviving us, or our bar stayed on it and our 120 s never ran.
+      this.StopReviver(reviver);
       return;
     }
     // Seated in a car still moving: the revive waits until it stops.

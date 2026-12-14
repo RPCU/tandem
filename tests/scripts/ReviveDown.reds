@@ -97,6 +97,12 @@ public class TandemVmTestReviveDown {
     revive.VmTestRevivedBy(2u, 2);
     TandemVmEqualStr(TandemVmGetStr("log"), "revive: Judy's revive refused: 10 m away", "10 m: refused");
     TandemVmEqualInt(revive.VmTestLife(), 1, "still down");
+    // A hold that ends in a refused done: Judy's game holds no more, nor
+    // does our bar (our 120 s run again).
+    revive.VmTestRevivedBy(2u, 0);
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 2 reviving 1 waiting 0", "reviving");
+    revive.VmTestRevivedBy(2u, 2);
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 0 reviving 0 waiting 0", "her refused done ends her revive");
   }
 
   // Done within reach: up, said, the notice names Judy.
