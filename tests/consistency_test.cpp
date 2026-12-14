@@ -611,6 +611,23 @@ TEST_CASE("a guest whose game missed the host's word asks for it again and hears
     return i == 1 && difficultyHeard(events);
   }));
   CHECK(resync);
+  // An NPC's level and the ledger's deaths are said once too: lost by the
+  // game, they come back the same way (before, only the difficulty did).
+  host->SendNpcSpawn({.npc = 1, .record = 5});
+  host->SendCombat(proto::NpcLevel{.npc = 1, .level = 12.f, .health = 1.f});
+  const auto levelHeard = [](const std::vector<SessionEvent> &events) {
+    return std::ranges::any_of(events, [](const SessionEvent &event) {
+      const auto *combat = std::get_if<events::Combat>(&event);
+      return combat && std::holds_alternative<proto::NpcLevel>(combat->message);
+    });
+  };
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t i, const auto &events) { return i == 1 && levelHeard(events); }));
+  // (Past the host's pace of one resync per guest each half cooldown.)
+  Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) { return false; }, 150ms);
+  guest->AskResync(proto::kDomainNpcs);
+  CHECK(Pump({host.get(), guest.get()},
+             [&](std::size_t i, const auto &events) { return i == 1 && levelHeard(events); }));
   // The host asks nobody.
   host->AskResync(proto::kDomainWorld);
 }
