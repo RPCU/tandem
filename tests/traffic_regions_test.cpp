@@ -286,6 +286,35 @@ TEST_CASE("hits, claims, tyres, rams and chases of a guest's vehicle reach that 
   REQUIRE(s->Until([&] { return s->gb.chases.back().target == proto::kNoPlayer; }));
 }
 
+TEST_CASE("a chase's target leaves: the game that runs the vehicle ends it, the host says nothing "
+          "to it") {
+  auto s = Start(true);
+  Place(*s->host, 0);
+  Place(*s->a, 300);
+  Place(*s->b, 280);
+  REQUIRE(s->Until([&] { return s->a->OwnsArea() && s->a->Linked().size() == 1; }));
+  s->ga.Announce(1, {290.f, 0.f, 0.f});
+  const auto one = MakeTrafficId(s->a->You(), 1);
+  REQUIRE(s->Until([&] { return s->gb.proxies.contains(one); }));
+  s->a->SendChase({.vehicle = one, .target = s->b->You()});
+  REQUIRE(s->Until([&] { return s->host->Chases().contains(one) && !s->gb.chases.empty(); }));
+
+  // What a's game hears from now on (the referee's authority.not-owner: the
+  // host sent Chase about a vehicle a's game runs, a party of four).
+  int heard = 0;
+  s->a->SetWireTap([&](Endpoint::Wire way, proto::PlayerId, const proto::Message &message) {
+    if (way == Endpoint::Wire::In && std::holds_alternative<proto::Chase>(message))
+      ++heard;
+  });
+  s->ga.chases.clear();
+  s->b->Leave("bye");
+  REQUIRE(s->Until([&] { return !s->host->Chases().contains(one) && !s->ga.chases.empty(); }));
+  s->For(300ms);
+  CHECK(s->ga.chases.back().target == proto::kNoPlayer); // a's own record ended it
+  CHECK_FALSE(s->a->Chases().contains(one));
+  CHECK(heard == 0);
+}
+
 TEST_CASE("players part: a vehicle goes to the one beside it with its state and its driver") {
   auto s = Start(true);
   Place(*s->host, 0);
