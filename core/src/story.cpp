@@ -678,6 +678,7 @@ const PostureAnswer &Posture::Update(const PostureInput &in) {
 
   // The join: once a scene, never across a gate; closed with the cinematic.
   m_answer.joinGated = false;
+  m_answer.joinLapsed = false;
   bool joinWanted = false;
   switch (JoinOffer(in.guestTier, watching, in.distance)) {
   case 1:
@@ -723,8 +724,15 @@ const PostureAnswer &Posture::Update(const PostureInput &in) {
     // notice) when the camera ends.
     m_placeOpen = false;
   } else {
-    if (joinWanted)
+    if (joinWanted) {
       m_joinShown = m_joinOpen = true;
+      m_joinSinceUs = in.nowUs;
+    }
+    // Let pass: spent for this scene, what waits behind it comes up.
+    if (m_joinOpen && in.nowUs >= m_joinSinceUs + kJoinOfferForUs) {
+      m_joinOpen = false;
+      m_answer.joinLapsed = true;
+    }
     if (!m_joinOpen && place && !m_placeShown)
       m_placeShown = m_placeOpen = true;
     offer = m_joinOpen    ? Offer::Join
@@ -770,6 +778,7 @@ Spectator::Change Posture::Lift() {
   m_answer.why = Spectator::Why::None;
   m_answer.offer = Offer::None;
   m_answer.joinGated = false;
+  m_answer.joinLapsed = false;
   return change;
 }
 
