@@ -1490,8 +1490,6 @@ struct TandemNative : Red::IScriptable {
                                    .yaw = YawOfQuaternion(orientation),
                                    .hint = HintOf(hint)});
   }
-  // The lowest counter no spawn of ours has used (Runtime::NpcIdFloor).
-  static std::uint32_t NpcIdFloor() { return Runtime::Get().NpcIdFloor(); }
   static proto::NpcStates NpcStatesOf(const Red::DynArray<std::uint32_t> &npcs,
                                       const Red::DynArray<Red::Vector4> &positions,
                                       const Red::DynArray<Red::Quaternion> &orientations,
@@ -2622,7 +2620,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseCopy);
   RTTI_METHOD(PoseReport);
   RTTI_METHOD(SendNpcSpawn);
-  RTTI_METHOD(NpcIdFloor);
   RTTI_METHOD(SendNpcStates);
   RTTI_METHOD(SendNearNpcStates);
   RTTI_METHOD(SendNpcGone);
