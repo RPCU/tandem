@@ -474,6 +474,7 @@ public class TandemBreach extends ScriptableSystem {
       // Breached, the game's way, and no jack-in offered again.
       GameInstance.GetPersistencySystem(game).QueuePSEvent(point.GetID(), point.GetClassName(), new BreachAccessPointEvent());
       point.TandemSetMinigameWon(true);
+      this.BackdoorDone(point);
       count += this.OnDevice(point, programs, traps, executor);
     }
     for slave in point.GetImmediateSlaves() {
@@ -492,6 +493,7 @@ public class TandemBreach extends ScriptableSystem {
           count += this.OnNetwork(below, programs, traps, executor, failed, depth + 1);
         }
       } else if IsDefined(device) && this.m_host && !failed {
+        this.BackdoorDone(device);
         if !device.IsQuickHacksExposed() {
           let expose = new SetExposeQuickHacks();
           expose.clearanceLevel = 2;
@@ -503,6 +505,28 @@ public class TandemBreach extends ScriptableSystem {
       }
     }
     return count;
+  }
+
+  // The HUD's "NETWORK: hack the backdoor" objective our V was shown at a
+  // device of a network another player breached: succeeded, as our own
+  // won minigame or the exposure it brings succeeds it
+  // (Device.OnAccessPointMiniGameStatus, OnSetExposeQuickHacks). Only one
+  // shown (active): a success on one never created would make its journal
+  // quest. Else it stayed active for good (saved), the jack-in gone.
+  private func BackdoorDone(device: ref<ScriptableDeviceComponentPS>) -> Void {
+    let objective = device.GetBackdoorObjectiveData();
+    if !IsDefined(objective) || NotEquals(objective.GetObjectiveState(), gameJournalEntryState.Active) {
+      return;
+    }
+    let quests = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"GameplayQuestSystem") as GameplayQuestSystem;
+    if !IsDefined(quests) {
+      return;
+    }
+    let request = new SetGameplayObjectiveStateRequest();
+    request.objectiveData = objective;
+    request.objectiveState = gameJournalEntryState.Succeeded;
+    quests.QueueRequest(request);
+    TandemNative.Log(s"breach: the backdoor objective of \(TandemNative.EntityHex(PersistentID.ExtractEntityID(device.GetID()))) succeeded (another player's breach)");
   }
 
   // ProcessMinigameNetworkActions, with the breacher's puppet for the
