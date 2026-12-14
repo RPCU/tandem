@@ -857,6 +857,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
                        std::uint64_t hostUs, const p::Digest *ours) {
   m_nowUs = nowUs;
   m_lossy = p::ChannelOf(message) == p::Channel::State;
+  m_hostNowUs = hostUs;
   ++m_received[message.index()];
   m_heardUs[from] = nowUs;
   if (m_left)
@@ -2357,10 +2358,16 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // Another player's quickhack on a device; never ours back, never a
           // second one while another player's holds it (devices::Hacks).
           notOurs(m.player);
+          // (Judged by the host as it came, on its clock: a hack started as
+          // another's ran out may reach it after, a resend late on a lossy
+          // link; sim-fuzz --players 4, seed 5019. We heard it no earlier
+          // than the host judged it: told when even that was inside the
+          // hold, else by its start.)
           const auto key = std::pair{m.entity, m.cls};
           const auto held = m_deviceHacks.find(key);
+          const auto judgedUs = std::max(m.startUs, m_hostNowUs);
           if (held != m_deviceHacks.end() && held->second.first != m.player &&
-              m.startUs + 500'000 < held->second.second)
+              judgedUs + 500'000 < held->second.second)
             Add("authority.device-held",
                 std::format("player {}'s hack of device {:#x} passed on while player {}'s held it",
                             m.player, m.entity, held->second.first));
@@ -2985,14 +2992,17 @@ void Referee::Tick(std::uint64_t nowUs) {
   std::erase_if(m_listenEarly, [&](const auto &early) {
     if (nowUs - early.second <= 3'000'000)
       return false;
-    // Host: the owner's game silent since: it may have vanished with the
-    // cast lost on its last datagrams, never resent (sim-fuzz --players 4,
-    // seed 7019: a chaos guest left, its goodbye lost too, and came back
-    // under its id). Its takeover or its leave forgets the entry; a word
-    // from it after the body and no cast is told. (A guest hears bodies
-    // the host relays, only of a cast the host knows.)
-    if (const auto heard = m_heardUs.find(early.first.first);
-        m_host && (heard == m_heardUs.end() || heard->second <= early.second))
+    // The game that sent it silent since (host: the owner's; guest: the
+    // host's, which relays only bodies of a cast it knows and sent us
+    // first): it may have vanished with the cast lost on its last
+    // datagrams, never resent (sim-fuzz --players 4, seed 7019: a chaos
+    // guest left, its goodbye lost too, and came back under its id; seed
+    // 5019: the host quit as it relayed a body, its goodbye to us lost
+    // too). Its takeover, its leave or the session's end forgets the entry;
+    // a word from it after the body and no cast is told.
+    const auto sender = m_host ? early.first.first : m_hostPlayer;
+    if (const auto heard = m_heardUs.find(sender);
+        heard == m_heardUs.end() || heard->second <= early.second)
       return false;
     Add("listen.not-cast", std::format("player {} sent npc {}'s body or face, not of its scene",
                                        early.first.first, early.first.second));
