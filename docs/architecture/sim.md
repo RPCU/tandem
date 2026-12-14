@@ -688,6 +688,24 @@ to 20 s for its guests, and a guest not back is a finding. Not seen again
 in those runs: `listen.not-cast`. Fuzz has no known findings since: any
 finding fails its shard.
 
+The third pass (2026-12-14, with the wire journal: seeds 6004, 5019 and
+7024 150 times each from CI's `sim-asan`), core: a guest's world rebuilt
+before an inherited NPC's state reached it took the NPC into its new world
+and said so after its `Epoch`; the host, hearing the `Epoch` first, took
+the NPC from it for a third game and both ran it 0.1 s (seed 6004, "two
+games run npc(s)", the check right to have no grace): a give whose answer
+is due is that answer's (`Endpoint::AnswerDue`, vehicles the same). The
+referee's own, each an order across channels or a resend's lag: a heir's
+twitches (State) before the `NpcSpawn` (Event) that showed a rebuilt
+guest's old NPC to it again (`authority.not-shared`, seed 5019); a seat
+(Event) resent after the car's `VehicleState` (State,
+`authority.vehicle-not-yours`, seed 7024); a body relayed by a host that
+quit, its cast and goodbye lost (`listen.not-cast`: a guest waits on a
+silent host now, as the host on a silent owner); a device hack judged by
+the host as it came, after the other's ran out, its start before
+(`authority.device-held`). Not reproduced in 150 runs: seed 7024's "the
+host asks us to hand over vehicle …, which player 1 runs".
+
 Soak (seven sessions of seven minutes, four pairs and three parties, two
 at the game's own pace; 2026-12-13): no violation in the pairs, no failed
 check anywhere, the busiest guest link 82 kbit/s up and 144 down with four
