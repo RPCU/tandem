@@ -298,6 +298,11 @@ public func VmTestSnapshot(which: Int32) -> Void {
   this.Snapshot(which);
 }
 
+@addMethod(TandemVRecord)
+public func VmTestCountOut(record: TweakDBID, seed: Uint32, count: Int32) -> Void {
+  this.CountOut(record, seed, count);
+}
+
 @addMethod(CraftingSystem)
 public func VmTestBook(book: ref<CraftBook>) -> Void {
   this.m_playerCraftBook = book;
@@ -373,6 +378,33 @@ public class TandemVmTestVRecord {
     TandemVmEqualInt(TandemVmGetInt("given"), 1, "the record is owing: applied at a save's word");
     TandemVmEqualStr(TandemVmGetStr("log"), "home: our V's gains and items are as the session left them (after 1 round(s))", "said");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+  }
+
+  // The gun and two junk our V took back in the host's world from a
+  // security locker it filled before the session: counted out of the V now
+  // (our save's locker still holds them at home; given too, they were there
+  // twice), the rest as it is, at every snapshot.
+  public static func TestALockerFilledBeforeIsCountedOut() -> Void {
+    TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestCountOut(t"Items.VmGun", 7u, 1);
+    record.VmTestCountOut(t"Items.VmJunk", 2u, 1);
+    record.VmTestCountOut(t"Items.VmJunk", 2u, 1);
+    let i = 0;
+    while i < 2 {
+      TandemVmSetStr("snap", "");
+      record.VmTestSnapshot(1);
+      let snap = TandemVmGetStr("snap");
+      TandemVmAssert(!StrContains(snap, "Items.VmGun"), "the gun counted out");
+      TandemVmAssert(StrContains(snap, "1 item Items.VmJunk 2 x3; "), "two of the five junk counted out");
+      TandemVmAssert(StrContains(snap, "1 item Items.VmScope 3 x1; "), "the scope as it is");
+      i += 1;
+    }
+    // The baseline (the join's save's V) counts nothing out.
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(0);
+    TandemVmAssert(StrContains(TandemVmGetStr("snap"), "0 item Items.VmJunk 2 x5; "), "the baseline whole");
   }
 
   // Steps that never take (7 rounds): the rest is said, the save comes.
