@@ -1129,6 +1129,7 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   // The NPCs it ran: to the players near them, or gone (regions).
   InheritTrafficOf(player, true, out);
   InheritNpcsOf(player, true, out);
+  NpcsLeftByGone(player);
   // It holds no region any more.
   if (m_holders.erase(player) > 0)
     Broadcast(proto::RegionHold{.player = player, .held = false});
@@ -1285,6 +1286,7 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     // ran are not in it, and where it is we do not know yet.
     InheritTrafficOf(player, true, out);
     InheritNpcsOf(player, true, out);
+    NpcsLeftByGone(player); // (those its old game ran: not its new one's)
     m_places[player] = {};
     ForgetStreams(player);
     // ...hearing no conversation (its old game's scene ends for its

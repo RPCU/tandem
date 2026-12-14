@@ -1805,6 +1805,50 @@ TEST_CASE("holds reach late joiners and end with the NPC or the holder") {
   CHECK_FALSE(host->NpcHolds().contains(10));
 }
 
+TEST_CASE("a request about an NPC that left the record goes to the game that ran it last") {
+  // Pass 3, under fifteen parties at once: the host passed a ShotHit for an
+  // NPC that had left its record to the NPC's announcer, whose game had
+  // vanished and come back under its id, never having known it.
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
+  REQUIRE((host && a && b));
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return a->Players().size() == 3 && b->Players().size() == 3;
+  }));
+  const auto id = a->You();
+  const auto npc = regions::MakeNpcId(id, 1);
+  a->SendNpcSpawn({.npc = npc, .record = 1});
+  REQUIRE(Pump({host.get(), a.get(), b.get()},
+               [&](std::size_t, const auto &) { return host->SharedNpcs().contains(npc); }));
+  a->SendNpcGone({.npc = npc, .reason = proto::kGoneAway});
+  REQUIRE(Pump({host.get(), a.get(), b.get()},
+               [&](std::size_t, const auto &) { return !host->SharedNpcs().contains(npc); }));
+  // A shot at b crossing its end: to the game that ran it, which knows.
+  const auto shot = [&](Endpoint &to) {
+    b->SendShotHit({.npc = npc});
+    bool heard = false;
+    PumpFor({host.get(), &to, b.get()}, 300ms, [&](std::size_t i, const auto &events) {
+      heard = heard || (i == 1 && Has<events::ShotHitBy>(events));
+    });
+    return heard;
+  };
+  CHECK(shot(*a));
+  // a's game crashes and comes back under its id: its new game never knew
+  // the NPC, and nobody else ran it.
+  a.reset();
+  PumpFor({host.get(), b.get()}, kFast.takeover + 100ms);
+  auto back = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE(back);
+  REQUIRE(Pump({host.get(), back.get(), b.get()}, [&](std::size_t, const auto &) {
+    return back->IsJoined() && back->Players().size() == 3;
+  }));
+  REQUIRE(back->You() == id);
+  CHECK_FALSE(shot(*back));
+}
+
 TEST_CASE("an upload on an NPC that left the record ends for its uploader alone") {
   // sim-fuzz --players 3, seed 2008019: the NPC died with an upload on it; a
   // guest that joined since heard the upload's end of an NPC it never knew.

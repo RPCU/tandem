@@ -126,9 +126,18 @@ bool Endpoint::RouteToOwner(proto::NpcId npc, const proto::Message &stamped, pro
   // ran it no more once it was handed over: sim-fuzz --players 4, seed
   // 7018, "the host passed us NpcStrike for npc …, which player 4 runs").
   // An NPC the record does not hold at all is its announcer's.
+  // One that left the record a moment ago is the game's that ran it last
+  // (it knows it went), or nobody's when that game is gone (m_npcsLeft).
   auto owner = BodyOwner(npc);
-  if (owner == proto::kNoPlayer)
-    owner = regions::Announcer(npc);
+  if (owner == proto::kNoPlayer) {
+    if (const auto left = m_npcsLeft.find(npc); left != m_npcsLeft.end()) {
+      owner = left->second.first;
+      if (owner == proto::kNoPlayer)
+        return false;
+    } else {
+      owner = regions::Announcer(npc);
+    }
+  }
   if (owner == from)
     return false; // the sender's own
   if (owner == m_you)
@@ -285,7 +294,19 @@ void Endpoint::AdoptNpc(proto::NpcId npc, bool accepted) {
     ForgetNpc(npc); // the host tells everyone it is gone
 }
 
+namespace {
+// How long the host remembers who ran an NPC that left its record: past a
+// reliable message's lag, the longest a request about it can cross its end.
+constexpr std::uint64_t kNpcLeftUs = 30'000'000;
+} // namespace
+
 void Endpoint::ForgetNpc(proto::NpcId npc) {
+  if (IsHost() && m_npcs.contains(npc)) {
+    const auto now = net::NowUs();
+    std::erase_if(m_npcsLeft,
+                  [&](const auto &entry) { return now - entry.second.second > kNpcLeftUs; });
+    m_npcsLeft[npc] = {NpcOwner(npc), now};
+  }
   m_npcs.erase(npc);
   m_actorEncoders.erase(npc);
   m_rigStreams.erase(scene::StreamOf(npc, proto::kRigBody));
@@ -319,6 +340,12 @@ void Endpoint::ForgetNpc(proto::NpcId npc) {
   m_took.erase(npc);
   m_npcAccepted.erase(npc);
   m_inheritedFrom.erase(npc);
+}
+
+void Endpoint::NpcsLeftByGone(proto::PlayerId player) {
+  for (auto &[npc, left] : m_npcsLeft)
+    if (left.first == player)
+      left.first = proto::kNoPlayer;
 }
 
 void Endpoint::TellKept(proto::NpcId npc, const std::set<proto::PlayerId> &kept) {

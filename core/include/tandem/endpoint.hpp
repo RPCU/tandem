@@ -1718,6 +1718,14 @@ private:
   // Host: NPCs an heir inherited from a live owner (its world rebuilt), the
   // owner and when: its game's word that they went may cross the move.
   std::map<proto::NpcId, std::pair<proto::PlayerId, std::uint64_t>> m_inheritedFrom;
+  // Host: NPCs that left the record in the last kNpcLeftUs, the game that
+  // ran them last (kNoPlayer: that game left, or another took its id over)
+  // and when. A request about one crossing its end goes to that game, which
+  // knows it went (RouteToOwner), never to its announcer, which may have
+  // given it away, or be another game under its id that never knew it
+  // (pass 3: a ShotHit to a game back from a crash). Its game gone: nobody.
+  std::map<proto::NpcId, std::pair<proto::PlayerId, std::uint64_t>> m_npcsLeft;
+  void NpcsLeftByGone(proto::PlayerId player);
   // Giver: what we gave, until we hear who owns it. Receiver: what we took.
   std::map<proto::NpcId, proto::NpcHandoverState> m_given;
   std::set<proto::NpcId> m_took;
