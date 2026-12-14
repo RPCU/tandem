@@ -61,6 +61,33 @@ TEST_CASE("ledger: the host stamps each death once; a guest keeps what the host 
   CHECK(guest.Digest() == ledger::Deaths{}.Digest());
 }
 
+TEST_CASE(
+    "ledger: after the host's own save load, its old world's deaths are not its new world's") {
+  // The host (player 1) reloads after it died mid-fight (#709): its game
+  // runs again the enemies it had killed. Before 2026-12-14 its new world
+  // hid them (DiedBy) and a quest replayed from the save waited on them.
+  ledger::Deaths host;
+  const auto ours = host.Record(Report(0xA), 1, kSecond);
+  const auto theirs = host.Record(Report(0xB), 2, kSecond);
+  REQUIRE((ours.has_value() && theirs.has_value()));
+  CHECK(host.LastOrder() == 2u);
+  const auto before = host.LastOrder();
+  // Ours up to the load: the old world's; a guest's: the session's facts.
+  CHECK(ledger::OfOldWorld(*ours, 1, before));
+  CHECK_FALSE(ledger::OfOldWorld(*theirs, 1, before));
+  // After the load: our new world's own deaths count again.
+  const auto later = host.Record(Report(0xC), 1, 2 * kSecond);
+  REQUIRE(later.has_value());
+  CHECK_FALSE(ledger::OfOldWorld(*later, 1, before));
+  // No load (0), no player, an unstamped report: nothing is the old world's.
+  CHECK_FALSE(ledger::OfOldWorld(*ours, 1, 0));
+  CHECK_FALSE(ledger::OfOldWorld(*ours, proto::kNoPlayer, before));
+  CHECK_FALSE(ledger::OfOldWorld(Report(0xD), 1, before));
+  // A guest of the session (player 2) is never told so: its own kills stay.
+  CHECK_FALSE(ledger::OfOldWorld(*theirs, 2, 0));
+  CHECK(ledger::Deaths{}.LastOrder() == 0u);
+}
+
 TEST_CASE("ledger: a knock-out its death follows is a death, stamped anew; never back") {
   ledger::Deaths host, guest;
   auto down = Report(0xA);

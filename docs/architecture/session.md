@@ -84,7 +84,12 @@ from the plugin's counter (`TandemRegions.NewNpcId`,
 `regions::NextNpcCounter`; counting from 1 again, a new NPC met an id the
 session still held: its spawn dropped as another game's, or shown on an
 old proxy). No epoch: an heir inheriting the old world's NPCs would show
-them beside the ones the loaded world spawns again. After it, a guest asks the host
+them beside the ones the loaded world spawns again. A host's records of
+the world it publishes are put right there too
+(`Endpoint::OurRecordsAnew`: its devices asked of the new world, its own
+bags gone, its breaches forgotten, its old kills not its new world's:
+`Regions::OldWorld`; [consistency.md](consistency.md), "A host's save
+load"; read offline, not run). After it, a guest asks the host
 for its devices, world, NPCs and players again (its world is its save's),
 the partners' waypoints are shown again (`Comms::WorldAnew`), the bodies
 read and written by address are forgotten (`engine::ForgetPoseWorld`) and
