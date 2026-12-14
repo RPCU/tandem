@@ -316,6 +316,31 @@ TEST_CASE("a guest's hit reaches the host, stamped; health reaches guests, late 
   CHECK_FALSE(lateGotHealth);
 }
 
+TEST_CASE("the health of an NPC the host never announced reaches no guest") {
+  // A crowd driver that got out: our scripts track it, the host never
+  // shared it (arms-host, 2026-12-14: the guest's referee, ids.unknown-npc).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    return i == 1 && Has<events::HostNpcSpawn>(events);
+  }));
+  host->SendNpcHealth({.npc = 8, .health = 0.f});
+  host->SendNpcHealth({.npc = 7, .health = 0.25f});
+  std::set<proto::NpcId> heard;
+  Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *h = std::get_if<events::HostNpcHealth>(&event); h && i == 1)
+        heard.insert(h->health.npc);
+    return heard.contains(7) && heard.contains(8);
+  });
+  CHECK(heard == std::set<proto::NpcId>{7});
+}
+
 TEST_CASE("an NPC's new look reaches its copies once, and late joiners spawn it in that look") {
   const auto port = NextPort();
   std::string error;

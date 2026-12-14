@@ -3150,9 +3150,21 @@ void Endpoint::SendNpcHealth(const proto::NpcHealth &health) {
   Record(health);
   if (!IsJoined() || m_ended || !SpeaksFor(health.npc))
     return;
-  if (m_npcs.contains(health.npc))
+  if (m_npcs.contains(health.npc)) {
     m_npcHealth[health.npc] = health;
-  SayNpc(health);
+    SayNpc(health);
+    return;
+  }
+  // Not in the record: a body's word goes to its witnesses alone; one our
+  // game never announced (a crowd driver that got out, which Npcs.reds
+  // tracks but never shared) has no copy anywhere (arms-host, 2026-12-14:
+  // ids.unknown-npc on the guest).
+  if (!m_corpseOwner.contains(health.npc))
+    return;
+  if (IsHost())
+    ShareNpcOrBody(health, health.npc, m_you);
+  else
+    Send(m_hostPeer, health);
 }
 
 void Endpoint::SendNpcAnims(const proto::NpcAnims &anims) {
