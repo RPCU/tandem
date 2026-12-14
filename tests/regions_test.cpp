@@ -25,6 +25,20 @@ TEST_CASE("npc ids name the game that announced them; the host's are as they alw
   CHECK(NextNpcCounter(0xFFFFFF) == 1u);
   CHECK(Announcer(MakeNpcId(3, NextNpcCounter(0xFFFFFF))) == 3u);
   CHECK(MakeNpcId(1, NextNpcCounter(0)) != 0u);
+  // A game back under its player id after a crash starts past its old run's
+  // ids: from the host's clock at its welcome, in milliseconds.
+  CHECK(SeedCounter(0, 7'000'000) == 7'000u);
+  // Within the 24 bits.
+  CHECK(SeedCounter(0, 0x1000000ull * 1000 + 5'000) == 5u);
+  // A counter behind the floor goes to it; one ahead stays, past the wrap too.
+  CHECK(SeedCounter(3, 7'000'000) == 7'000u);
+  CHECK(SeedCounter(9'000, 7'000'000) == 9'000u);
+  CHECK(SeedCounter(0xFFFFF0, 0x10ull * 1000) == 0x10u);
+  CHECK(SeedCounter(0x10, 0xFFFFF0ull * 1000) == 0x10u);
+  // Its old run gave ids from its own welcome on, fewer than one a millisecond.
+  const auto old = SeedCounter(0, 60'000'000);
+  const auto again = SeedCounter(0, 61'000'000);
+  CHECK(again > old + 500u);
   CHECK(MakeNpcId(2, 1) != MakeNpcId(3, 1));
 }
 
