@@ -816,6 +816,15 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       const auto again = m_carGivenBy.find(given->id);
       const bool repeat = again != m_carGivenBy.end() && again->second.from == from &&
                           again->second.to == given->to && m_nowUs - again->second.atUs < 5'000'000;
+      // (Its give may cross the host's taking of it, as its other words do:
+      // its world rebuilt, the car went to an heir as the giver answered an
+      // ask; the host drops that give. sim-fuzz --players 4, seed 7011.)
+      const auto took = m_carWas.find(given->id);
+      const bool crossed = took != m_carWas.end() && took->second.first == from &&
+                           m_nowUs - took->second.second < 3'000'000;
+      // (Dropped by the host: it moves nothing, here either.)
+      if (CarOwnerOf(given->id) != from && crossed && !repeat)
+        return;
       if (CarOwnerOf(given->id) != from && !repeat) {
         Add("authority.not-owner",
             std::format("player {} gave vehicle {:#x} away, which player {} runs", from, given->id,

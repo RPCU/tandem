@@ -20,6 +20,10 @@ using test::NextPort;
 
 constexpr Timing kQuick{
     .timeout = 1000ms, .takeover = 400ms, .digest = 100ms, .resyncCooldown = 200ms};
+// For a test that runs one game alone a while (another's endpoint not
+// updated): nobody is taken for gone meanwhile.
+constexpr Timing kPatient{
+    .timeout = 5000ms, .takeover = 400ms, .digest = 100ms, .resyncCooldown = 200ms};
 
 // What one game does with its endpoint's street events: the proxies it
 // shows, the vehicles it runs, and its answers to hand-overs (as Traffic.reds).
@@ -147,15 +151,15 @@ struct Session {
 
 void Place(Endpoint &endpoint, float x) { endpoint.SendLocalState({.position = {x, 0.f, 0.f}}); }
 
-std::unique_ptr<Session> Start(bool three = false) {
+std::unique_ptr<Session> Start(bool three = false, Timing timing = kQuick) {
   const auto port = NextPort();
   std::string error;
   auto s = std::make_unique<Session>();
-  s->host = Endpoint::Host({"host"}, port, error, kQuick);
-  s->a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kQuick);
+  s->host = Endpoint::Host({"host"}, port, error, timing);
+  s->a = Endpoint::Join({"a"}, "127.0.0.1", port, error, timing);
   REQUIRE((s->host && s->a));
   if (three) {
-    s->b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kQuick);
+    s->b = Endpoint::Join({"b"}, "127.0.0.1", port, error, timing);
     REQUIRE(s->b);
   }
   s->h.endpoint = s->host.get();
@@ -624,7 +628,7 @@ TEST_CASE("a guest taker says nothing for its game: a state sent again waits for
 }
 
 TEST_CASE("a give sent again after our game took the car and gave it on is not taken twice") {
-  auto s = Start();
+  auto s = Start(false, kPatient);
   Place(*s->host, 0);
   Place(*s->a, 70);
   REQUIRE(s->Until([&] { return s->a->Linked().size() == 1; }));

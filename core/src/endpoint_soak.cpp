@@ -46,9 +46,11 @@ std::vector<Endpoint::Stale> Endpoint::StaleRecords() const {
   check("pinned NPCs", m_pinned, npcKnown);
   check("NPC hand-overs refused", m_refusedUntilUs, npcKnown);
   check("NPC hand-overs", m_handovers, npcKnown);
+  check("NPC gives unanswered", m_npcUnanswered, npcKnown);
   check("NPCs inherited", m_inheritedFrom, npcKnown);
   check("NPCs given", m_given, npcKnown);
   check("NPCs taken", m_took, npcKnown);
+  check("NPCs accepted", m_npcAccepted, npcKnown);
   check("NPC askers", m_askers, npcKnown);
   check("NPCs shot at", m_shotAt, npcKnown);
   check("actor encoders", m_actorEncoders, npcKnown);

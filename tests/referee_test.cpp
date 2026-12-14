@@ -2349,10 +2349,13 @@ TEST_CASE(
                 .id = car, .from = 2, .to = 3, .handover = proto::kHandoverInherited},
             2 * kSecond);
   host.Received(2, proto::TrafficStatus{.id = car, .health = 0.6f}, 2 * kSecond + 300'000);
+  // Its give of it, answering an ask of before (seed 7011): crossed too.
+  host.Received(2, proto::TrafficHandoverState{.id = car, .to = 4}, 2 * kSecond + 400'000);
   CHECK(Rules(host).empty());
   // Long after, it no longer speaks for it.
   host.Received(2, proto::TrafficStatus{.id = car, .health = 0.5f}, 9 * kSecond);
-  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+  host.Received(2, proto::TrafficHandoverState{.id = car, .to = 4}, 9 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>(2, "authority.not-owner"));
 
   // The host's record letting go of one of ours ("away", as an NPC's) is
   // not another's word on it; a status of it is.

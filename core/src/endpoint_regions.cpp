@@ -235,6 +235,7 @@ void Endpoint::GiveNpc(proto::NpcHandoverState state) {
   // owner (its request may come again: the answer was lost).
   m_npcOwner[state.npc] = state.to;
   m_took.erase(state.npc);
+  m_npcAccepted.erase(state.npc);
   m_given[state.npc] = state;
   Send(m_hostPeer, state);
 }
@@ -261,6 +262,8 @@ void Endpoint::AdoptNpc(proto::NpcId npc, bool accepted) {
     OnHandoverDone(m_you, done, m_pending);
     return;
   }
+  if (accepted && m_took.contains(npc))
+    m_npcAccepted.insert(npc);
   Send(m_hostPeer, done);
   if (!accepted)
     ForgetNpc(npc); // the host tells everyone it is gone
@@ -292,10 +295,12 @@ void Endpoint::ForgetNpc(proto::NpcId npc) {
   m_pinned.erase(npc);
   m_refusedUntilUs.erase(npc);
   m_handovers.erase(npc);
+  m_npcUnanswered.erase(npc);
   m_askers.erase(npc);
   m_shotAt.erase(npc);
   m_given.erase(npc);
   m_took.erase(npc);
+  m_npcAccepted.erase(npc);
   m_inheritedFrom.erase(npc);
 }
 
@@ -579,6 +584,7 @@ void Endpoint::MoveNpc(proto::NpcId npc, proto::PlayerId now, proto::NpcHandover
   }
   state.npc = npc;
   state.to = now;
+  m_npcUnanswered.erase(npc);
   m_handovers[npc] = {.from = was, .to = now, .state = state, .sentUs = net::NowUs(), .tries = 0};
   if (now == m_you)
     out.push_back(events::NpcTake{std::move(state)});
@@ -686,8 +692,22 @@ void Endpoint::OnGiven(proto::PlayerId from, proto::NpcHandoverState state,
 void Endpoint::OnHandoverDone(proto::PlayerId from, const proto::NpcHandoverDone &done,
                               std::vector<SessionEvent> &out) {
   const auto it = m_handovers.find(done.npc);
-  if (it == m_handovers.end())
+  if (it == m_handovers.end()) {
+    // The answer to a give whose retries were spent (the taker's game was
+    // behind a loading screen): a refusal ends the NPC as one in time does.
+    // Only from that taker, and only while it is still the one said to run
+    // it: left with it, the NPC had no game running it (its endpoint forgot
+    // it) while the host passed it every request for it (sim-fuzz parties,
+    // authority.not-owner: "the host passed us NpcStrike for npc …").
+    const auto late = m_npcUnanswered.find(done.npc);
+    if (late == m_npcUnanswered.end())
+      return;
+    const auto taker = late->second.to;
+    m_npcUnanswered.erase(late);
+    if (from == taker && NpcOwner(done.npc) == taker && !done.accepted)
+      DropNpc(done.npc, out);
     return;
+  }
   const auto &handover = it->second;
   if (!handover.state) {
     // Asked, not given: only a refusal ends it.
@@ -755,6 +775,10 @@ void Endpoint::Arbitrate(std::vector<SessionEvent> &out) {
       continue;
     }
     if (++handover.tries > kHandoverTries) {
+      // A give its taker never answered: its late refusal is still heard
+      // (OnHandoverDone).
+      if (handover.state)
+        m_npcUnanswered[npc] = handover;
       it = m_handovers.erase(it);
       continue;
     }
@@ -1067,6 +1091,13 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             return true;
           },
           [&](const proto::NpcActionReply &reply) {
+            // Only its owner answers: a reply from the game that ran it before
+            // a move (the host took it from that game, its world rebuilt) is
+            // nobody's word now; the request lapses (the referee: "the host
+            // sent NpcActionReply about npc …, which our game runs", to the
+            // heir that had asked).
+            if (!owns(reply.npc))
+              return true;
             // To whoever asked: the oldest request of that kind passed on
             // for this NPC (a lapsed one gets no answer: its owner's game
             // dropped it).
@@ -1268,6 +1299,7 @@ bool Endpoint::OnRegionMessage(const proto::Message &message, std::vector<Sessio
             m_npcOwner[owner.npc] = owner.owner;
             if (owner.owner != m_you) {
               m_took.erase(owner.npc);
+              m_npcAccepted.erase(owner.npc);
               if (was != proto::kNoPlayer)
                 out.push_back(
                     events::NpcOwnerChanged{.npc = owner.npc, .owner = owner.owner, .was = was});
@@ -1287,11 +1319,23 @@ bool Endpoint::OnRegionMessage(const proto::Message &message, std::vector<Sessio
           [&](const proto::NpcHandoverState &state) {
             if (state.to != m_you)
               return true;
-            // Sent again: our answer was lost.
+            // Sent again: our answer was lost, if our game gave one. Before
+            // it has, nothing is said for it: an answer made here, then our
+            // game's refusal, left the NPC with nobody running it (as a
+            // vehicle's, endpoint_traffic.cpp).
             if (m_took.contains(state.npc) && OwnsNpc(state.npc)) {
-              Send(m_hostPeer, proto::NpcHandoverDone{.npc = state.npc, .accepted = true});
+              if (m_npcAccepted.contains(state.npc))
+                Send(m_hostPeer, proto::NpcHandoverDone{.npc = state.npc, .accepted = true});
               return true;
             }
+            // A give we took and gave on since, sent again by the host before
+            // our give reached it: not ours again. The host names the new
+            // owner (NpcOwner) before anything else it says of the NPC, on
+            // the same ordered channel: until then a state is that old give's
+            // (taken, two games ran one NPC; as for a vehicle,
+            // endpoint_traffic.cpp).
+            if (m_given.contains(state.npc))
+              return true;
             if (!m_npcs.contains(state.npc)) {
               // Nothing of it here to wake up, and no record to spawn it from.
               Send(m_hostPeer, proto::NpcHandoverDone{.npc = state.npc, .accepted = false});
@@ -1300,6 +1344,7 @@ bool Endpoint::OnRegionMessage(const proto::Message &message, std::vector<Sessio
             m_npcOwner[state.npc] = m_you;
             m_given.erase(state.npc);
             m_took.insert(state.npc);
+            m_npcAccepted.erase(state.npc);
             out.push_back(events::NpcTake{state});
             return true;
           },

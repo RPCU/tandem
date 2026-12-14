@@ -1631,6 +1631,11 @@ private:
     int tries{};
   };
   std::map<proto::NpcId, Handover> m_handovers;
+  // Host: gives whose taker never answered (its retries spent: a game behind
+  // a loading screen), kept so that its late refusal still ends the NPC as a
+  // refusal in time does; gone with the NPC's next hand-over (as
+  // m_trafficUnanswered).
+  std::map<proto::NpcId, Handover> m_npcUnanswered;
   // Host: `npc` is being handed from or to `player`. Until it is done, that
   // player's word on what it runs may not have caught up with our record:
   // its set neither drops nor corrects it, and its owned digest leaves it out.
@@ -1645,6 +1650,10 @@ private:
   // Giver: what we gave, until we hear who owns it. Receiver: what we took.
   std::map<proto::NpcId, proto::NpcHandoverState> m_given;
   std::set<proto::NpcId> m_took;
+  // Receiver: of those, the ones our game said it runs (AdoptNpc): a state
+  // sent again is answered for these only, never before our game has (as
+  // m_trafficAccepted).
+  std::set<proto::NpcId> m_npcAccepted;
   // Host: who asked for each NpcAction passed on to a guest owner, in order:
   // the asker (kNoPlayer once it left or came back: its old game asked, the
   // answer is said to nobody), what and when. An ask older than kAskLapsedUs

@@ -23,6 +23,10 @@ using test::NextPort;
 
 constexpr Timing kQuick{
     .timeout = 1000ms, .takeover = 400ms, .digest = 100ms, .resyncCooldown = 200ms};
+// For a test that runs one game alone a while (another's endpoint not
+// updated): nobody is taken for gone meanwhile.
+constexpr Timing kPatient{
+    .timeout = 5000ms, .takeover = 400ms, .digest = 100ms, .resyncCooldown = 200ms};
 
 // What one game does with its endpoint's events: the proxies it shows, the
 // NPCs it runs, and its answers to hand-overs (as Npcs.reds gives them).
@@ -41,6 +45,10 @@ struct Game {
       noises{}, playerHits{}, cues{}, shotsAt{}, shotHits{}, states{}, lost{}, playerHacks{},
       areaHits{}, npcWords{}, kills{};
   bool refuse{}, fail{};
+  // late: a take is not answered (our game is behind a loading screen); the
+  // test answers for it (held).
+  bool late{};
+  std::vector<proto::NpcId> held;
   std::vector<proto::PlayerId> linked;
   std::set<proto::PlayerId> everLinked; // every player a RegionsChanged named
   proto::PlayerId leader{};
@@ -162,6 +170,10 @@ struct Game {
                            .target = give->to,
                            .effects = {{.record = 77, .remaining = 3.f}}});
       } else if (const auto *take = std::get_if<events::NpcTake>(&event)) {
+        if (late) {
+          held.push_back(take->state.npc);
+          continue;
+        }
         if (fail) {
           proxies.erase(take->state.npc);
           endpoint->AdoptNpc(take->state.npc, false);
@@ -796,6 +808,69 @@ TEST_CASE("an NPC is handed over when its owner walks away from it: host to gues
   CHECK(s->host->OwnsNpc(1));
   CHECK(s->ga.proxies == std::set<proto::NpcId>{1});
   CHECK(s->h.duplicateSpawns + s->ga.duplicateSpawns == 0);
+  CHECK(s->h.strayGones + s->ga.strayGones == 0);
+}
+
+TEST_CASE("a give sent again after the guest took the NPC and gave it on is not taken twice") {
+  auto s = Start(false, kPatient);
+  Place(*s->host, 0);
+  Place(*s->a, 40);
+  s->h.Announce(1, {30.f, 0.f, 0.f});
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(1); }));
+  const auto pump = [&](
+                        Game &game, std::chrono::milliseconds time,
+                        const std::function<bool()> &done = [] { return false; }) {
+    const auto until = std::chrono::steady_clock::now() + time;
+    while (std::chrono::steady_clock::now() < until && !done())
+      game.See(game.endpoint->Update(1ms));
+    return done();
+  };
+  // The host walks off: it gives the NPC to a (its state on the way).
+  Place(*s->host, -60);
+  REQUIRE(pump(s->h, 3s, [&] { return s->host->NpcOwner(1) == s->a->You(); }));
+  // a's game takes it; its answer is slow (the host does not hear it yet),
+  // so the host sends its give again a second later, which a has not heard.
+  REQUIRE(pump(s->ga, 2s, [&] { return s->ga.running.contains(1); }));
+  pump(s->h, 1500ms);
+  // a gives the NPC on at once: the host's V came back to it, and keeps it.
+  Place(*s->host, 25);
+  s->ga.running.erase(1);
+  s->ga.proxies.insert(1);
+  s->a->GiveNpc({.npc = 1, .to = s->host->You(), .position = {30.f, 0.f, 0.f}});
+  REQUIRE(s->Until([&] { return s->h.running.contains(1) && s->host->OwnsNpc(1); }));
+  s->For(500ms);
+  // The give heard again was the old one: a runs nothing (taken, two games
+  // ran one NPC).
+  CHECK_FALSE(s->a->OwnsNpc(1));
+  CHECK_FALSE(s->ga.running.contains(1));
+  CHECK(s->host->NpcOwner(1) == s->host->You());
+}
+
+TEST_CASE("a taker's game that answers a give after its retries: unanswered by its endpoint, "
+          "and its late refusal ends the NPC") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 40);
+  s->h.Announce(1, {30.f, 0.f, 0.f});
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(1); }));
+  // a's game is behind a loading screen: the give is not answered.
+  s->ga.late = true;
+  Place(*s->host, -60);
+  REQUIRE(s->Until([&] { return s->ga.held.size() == 1; }));
+  // Sent again a second later, three times: a's endpoint says nothing in
+  // its game's place (it said "accepted", then its game refused: nobody
+  // ran the NPC while the host passed it every request for it).
+  s->For(4500ms);
+  CHECK(s->ga.held.size() == 1);
+  CHECK(s->host->NpcOwner(1) == s->a->You());
+  // Its game refuses, late: the NPC goes for everyone, as a refusal in time.
+  s->ga.late = false;
+  s->ga.proxies.erase(1);
+  s->a->AdoptNpc(1, false);
+  REQUIRE(s->Until([&] { return !s->host->SharedNpcs().contains(1); }));
+  CHECK(s->host->NpcOwner(1) == proto::kNoPlayer);
+  s->For(300ms);
+  CHECK_FALSE(s->h.proxies.contains(1));
   CHECK(s->h.strayGones + s->ga.strayGones == 0);
 }
 
