@@ -983,6 +983,14 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
                 Send(m_hostPeer, proto::TrafficHandoverDone{.id = state.id, .accepted = true});
               return true;
             }
+            // A give we took and gave on since, sent again by the host before
+            // our give reached it (our answer was slow): not ours again. The
+            // host names the new owner before anything else it says of the
+            // vehicle (the same ordered channel), so until then a state is
+            // that old give's. Taken, two games ran one car (sim-fuzz parties,
+            // authority.not-owner: two guests' gone of a car a third ran).
+            if (m_trafficGiven.contains(state.id))
+              return true;
             if (!m_traffic.contains(state.id)) {
               // Nothing of it here to wake up, and no record to spawn it from.
               Send(m_hostPeer, proto::TrafficHandoverDone{.id = state.id, .accepted = false});

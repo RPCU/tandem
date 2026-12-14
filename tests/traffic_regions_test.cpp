@@ -623,6 +623,34 @@ TEST_CASE("a guest taker says nothing for its game: a state sent again waits for
   CHECK(s->h.strayGones + s->ga.strayGones == 0);
 }
 
+TEST_CASE("a give sent again after our game took the car and gave it on is not taken twice") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 70);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 1; }));
+  s->ga.late = true;
+  s->h.Announce(1, {100.f, 0.f, 0.f});
+  const auto car = MakeTrafficId(s->host->You(), 1);
+  REQUIRE(s->Until([&] { return s->ga.held.size() == 1; }, 8s));
+  // a's answer is slow: the host sends its give again a second later, and
+  // a's endpoint has not heard that yet.
+  const auto until = std::chrono::steady_clock::now() + 1500ms;
+  while (std::chrono::steady_clock::now() < until)
+    s->h.See(s->host->Update(1ms));
+  // a's game takes the car, then gives it on at once: the host's V came up
+  // to it, and keeps it.
+  Place(*s->host, 95);
+  s->a->AnswerTraffic(car, true);
+  s->a->GiveTraffic({.id = car, .to = s->host->You(), .position = {100.f, 0.f, 0.f}});
+  REQUIRE(s->Until([&] { return s->host->OwnsTraffic(car) && s->h.running.contains(car); }));
+  s->For(500ms);
+  // The give heard again was the old one: a runs nothing (two games ran the
+  // car, the referee's authority.not-owner in parties of four).
+  CHECK_FALSE(s->a->OwnsTraffic(car));
+  CHECK(s->ga.held.size() == 1);
+  CHECK(s->host->TrafficOwnerOf(car) == s->host->You());
+}
+
 TEST_CASE("an owner that vanishes: its vehicles go to the player near them, the rest go") {
   auto s = Start(true);
   Place(*s->host, 0);
