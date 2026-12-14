@@ -268,15 +268,8 @@ std::vector<NullStep> NullAreas::Clear() {
   m_areas.clear();
   return steps;
 }
-std::uint32_t SeedCounter(std::uint32_t last, std::uint64_t hostTimeUs) {
-  const auto floor = static_cast<std::uint32_t>((hostTimeUs / 1000) & 0xFFFFFFu);
-  last &= 0xFFFFFFu;
-  if (last == 0)
-    return floor;
-  // The floor when it is ahead of the counter, modulo the 24 bits (by less
-  // than half of them).
-  const auto ahead = (floor - last) & 0xFFFFFFu;
-  return ahead != 0 && ahead < 0x800000u ? floor : last;
+std::uint32_t SeedCounter(std::uint32_t last, std::uint32_t floor) {
+  return std::max(CounterOf(last), CounterOf(floor));
 }
 
 } // namespace tandem::regions

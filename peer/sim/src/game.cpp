@@ -329,6 +329,14 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
         using E = std::decay_t<decltype(e)>;
         if constexpr (std::is_same_v<E, events::Joined>) {
           Say(std::format("sim: in the session as player {}, host {}", e.you, e.host));
+          // Our ids past the ones the record held under our player id (the
+          // plugin's counters at its welcome, net_thread.cpp).
+          if (!m_options.host && m_endpoint) {
+            const auto floors = m_endpoint->WelcomeFloors();
+            if (m_world)
+              m_world->SeedIds(floors.npc);
+            m_streets.SeedIds(floors.traffic);
+          }
           if (!m_options.host && m_persona.leaveEverySeconds > 0.)
             m_leaveAtUs =
                 nowUs + static_cast<std::uint64_t>(m_persona.leaveEverySeconds / m_options.pace *
@@ -849,6 +857,12 @@ void Game::Step(std::chrono::milliseconds wait) {
     m_coverage.Hit(vanish ? "session.vanish" : "session.leave");
     Say(vanish ? "sim: vanishing (no goodbye)" : "sim: leaving, to join again");
     Drop(!vanish, "chaos leaves", nowUs);
+    // Vanished: a killed game, whose next run counts its ids from nothing.
+    if (vanish) {
+      if (m_world)
+        m_world->NewRun();
+      m_streets.NewRun();
+    }
   }
 }
 

@@ -114,7 +114,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // guests once: story-coop.md, decision 5; a game of 47 cannot read it).
 // 49: NpcGone.flags kGoneNoPool (the owner's dead NPC spreads no blood pool:
 // a takedown's, regions.md "Its blood pool"; a game of 48 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 49;
+// 50: Welcome's npcFloor and trafficFloor (the joiner's ids start past every
+// id the session's record held under its player id, whatever the session's
+// length: regions.md §3; a game of 49 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 50;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -198,6 +201,13 @@ struct Welcome {
   PlayerId you{};
   PlayerId host{};
   std::uint64_t hostTimeUs{};
+  // (v50) The highest counters (the low 24 bits) of the NPC and vehicle ids
+  // the session's record has held under `you`: an earlier holder of that
+  // player id (the joiner's own game before it crashed, a player that left)
+  // whose ids heirs may still run. The joiner's ids start past them
+  // (regions::SeedCounter).
+  std::uint32_t npcFloor{};
+  std::uint32_t trafficFloor{};
   friend bool operator==(const Welcome &, const Welcome &) = default;
 };
 

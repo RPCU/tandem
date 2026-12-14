@@ -2,8 +2,11 @@
 // with hysteresis, rank, who takes an NPC over and who inherits it.
 
 #include "tandem/regions.hpp"
+#include "tandem/traffic.hpp"
 
 #include <doctest/doctest.h>
+
+#include <set>
 
 using namespace tandem;
 using namespace tandem::regions;
@@ -25,20 +28,42 @@ TEST_CASE("npc ids name the game that announced them; the host's are as they alw
   CHECK(NextNpcCounter(0xFFFFFF) == 1u);
   CHECK(Announcer(MakeNpcId(3, NextNpcCounter(0xFFFFFF))) == 3u);
   CHECK(MakeNpcId(1, NextNpcCounter(0)) != 0u);
-  // A game back under its player id after a crash starts past its old run's
-  // ids: from the host's clock at its welcome, in milliseconds.
-  CHECK(SeedCounter(0, 7'000'000) == 7'000u);
-  // Within the 24 bits.
-  CHECK(SeedCounter(0, 0x1000000ull * 1000 + 5'000) == 5u);
-  // A counter behind the floor goes to it; one ahead stays, past the wrap too.
-  CHECK(SeedCounter(3, 7'000'000) == 7'000u);
-  CHECK(SeedCounter(9'000, 7'000'000) == 9'000u);
-  CHECK(SeedCounter(0xFFFFF0, 0x10ull * 1000) == 0x10u);
-  CHECK(SeedCounter(0x10, 0xFFFFF0ull * 1000) == 0x10u);
-  // Its old run gave ids from its own welcome on, fewer than one a millisecond.
-  const auto old = SeedCounter(0, 60'000'000);
-  const auto again = SeedCounter(0, 61'000'000);
-  CHECK(again > old + 500u);
+  // A game back under its player id after a crash starts past every id its
+  // old run gave (the host's high-water marks, its Welcome's floors).
+  CHECK(SeedCounter(0, 0) == 0u);
+  CHECK(SeedCounter(0, 7'000) == 7'000u);
+  // A counter ahead of the floor stays (the same run: a link dropped and back).
+  CHECK(SeedCounter(9'000, 7'000) == 9'000u);
+  CHECK(SeedCounter(3, 7'000) == 7'000u);
+  // Within the 24 bits; at the top, the next id wraps to 1.
+  CHECK(SeedCounter(0, 0x1000005u) == 5u);
+  CHECK(NextNpcCounter(SeedCounter(0, 0xFFFFFFu)) == 1u);
+  // However long the session: an old run that gave an id every 100 ms for six
+  // hours (past 2^24 ms, where a seed from the host's clock wrapped back onto
+  // its ids), its NPCs and cars still held by heirs.
+  IdFloors floors;
+  std::set<std::uint32_t> given;
+  std::uint32_t last = 0;
+  for (std::uint64_t ms = 0; ms < 6ull * 3600 * 1000; ms += 100) {
+    last = NextNpcCounter(last);
+    given.insert(last);
+    floors.NoteNpc(MakeNpcId(2, last));
+    floors.NoteTraffic(proto::MakeTrafficId(2, last));
+  }
+  CHECK(floors.npc == last);
+  CHECK(floors.traffic == last);
+  // Its new run (counters from 0) gives ids none of which the old run gave.
+  auto npc = SeedCounter(0, floors.npc);
+  auto car = SeedCounter(0, floors.traffic);
+  for (int i = 0; i < 1000; ++i) {
+    npc = NextNpcCounter(npc);
+    car = traffic::NextCounter(car);
+    CHECK_FALSE(given.contains(npc));
+    CHECK_FALSE(given.contains(car));
+  }
+  // A high-water mark is never lowered (an id gone stays counted).
+  floors.NoteNpc(MakeNpcId(2, 5));
+  CHECK(floors.npc == last);
   CHECK(MakeNpcId(2, 1) != MakeNpcId(3, 1));
 }
 

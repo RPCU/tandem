@@ -27,6 +27,8 @@ TEST_CASE("every message survives encoding") {
   RoundTrips(Hello{.name = "V", .gameVersion = "0.2.0+2fa03ca", .flags = 0});
   CHECK(Hello{}.flags == kHelloExpansion);
   RoundTrips(Welcome{.you = 2, .host = 1, .hostTimeUs = 123456789});
+  RoundTrips(
+      Welcome{.you = 3, .host = 1, .hostTimeUs = 5, .npcFloor = 0xFFFFFF, .trafficFloor = 41});
   RoundTrips(Refused{"full"});
   RoundTrips(Ping{42});
   RoundTrips(Pong{42, 99});

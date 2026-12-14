@@ -133,10 +133,15 @@ an NPC puts its player id minus one in the top 8 bits
 The id never changes, whoever owns the NPC later. The counter below is the
 plugin's (`TandemRegions.NewNpcId`, `regions::NextNpcCounter`): a save
 loaded inside the session makes the scripts anew, never the session's
-record. A guest starts it at its welcome from the host's clock in
-milliseconds (`regions::SeedCounter`, vehicles' too): back as the same
+record. A guest starts it at its welcome past every id the session's
+record held under its player id (`regions::SeedCounter`, vehicles' too):
+the host keeps each player id's highest NPC and vehicle counters
+(`regions::IdFloors`, never lowered, gone ids counted) and its `Welcome`
+says them (`npcFloor`, `trafficFloor`, protocol 50). Back as the same
 player after its game crashed, its counter from 1 named new NPCs with ids
-its old run gave and its heirs still ran (the host took neither spawn).
+its old run gave and its heirs still ran (the host took neither spawn); a
+seed from the host's clock in milliseconds (before protocol 50) wrapped
+onto those ids in a session past 2^24 ms (4.7 h).
 
 **The owner** is the announcer (`regions::Announcer(id)`) until the host
 says otherwise with `NpcOwner{npc, owner}`. Every endpoint keeps the map;

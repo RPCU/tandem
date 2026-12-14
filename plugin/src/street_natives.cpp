@@ -42,9 +42,9 @@ std::uint64_t VehicleHere(const proto::TrafficSpawn &spawn) {
 std::atomic<std::uint32_t> g_lastCounter{0};
 } // namespace
 
-void SeedTrafficIds(std::uint64_t hostTimeUs) {
+void SeedTrafficIds(std::uint32_t floor) {
   auto last = g_lastCounter.load(std::memory_order_relaxed);
-  while (!g_lastCounter.compare_exchange_weak(last, regions::SeedCounter(last, hostTimeUs),
+  while (!g_lastCounter.compare_exchange_weak(last, regions::SeedCounter(last, floor),
                                               std::memory_order_relaxed))
     ;
 }

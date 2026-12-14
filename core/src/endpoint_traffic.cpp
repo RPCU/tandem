@@ -752,6 +752,7 @@ bool Endpoint::OnGuestTraffic(net::PeerId peer, proto::PlayerId player,
                 !Finite(spawn.position) || !Finite(spawn.orientation))
               return true;
             m_traffic[spawn.id] = spawn;
+            m_idFloors[player].NoteTraffic(spawn.id);
             ShareTraffic(spawn, player, peer);
             if (here)
               out.push_back(events::TrafficSpawned{spawn});
