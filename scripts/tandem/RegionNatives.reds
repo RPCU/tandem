@@ -69,6 +69,10 @@ public native class TandemRegions extends IScriptable {
   public static native func TakeEvents() -> array<TandemRegionEvent>
   // The status effects that came with the last event 2 for this NPC.
   public static native func EffectsOf(npc: Uint32) -> array<TandemRegionEffect>
+  // A new id for an NPC of ours: our player id and the plugin's counter,
+  // never one given in this session before (a save loaded inside it made
+  // the scripts anew, not the session's record).
+  public static native func NewNpcId(you: Uint32) -> Uint32
   // Who runs an NPC of the session (0: not one of them).
   public static native func OwnerOf(npc: Uint32) -> Uint32
   // The players whose region meets ours: we show their NPCs, they show ours.

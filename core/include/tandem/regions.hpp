@@ -43,6 +43,14 @@ inline constexpr std::uint32_t kNpcCounterBits = 24;
 inline constexpr proto::NpcId MakeNpcId(proto::PlayerId announcer, std::uint32_t counter) {
   return (((announcer - 1) & 0xFFu) << kNpcCounterBits) | (counter & 0xFFFFFFu);
 }
+// The counter of our next NPC's id after `last`: never 0 (an id 0 names no
+// NPC), never one given before in the session until all 16777215 were. The
+// plugin keeps it: a save loaded inside the session makes the scripts anew
+// while the session's record still holds the ids they gave (research
+// §13.349; traffic::NextCounter for vehicles).
+inline constexpr std::uint32_t NextNpcCounter(std::uint32_t last) {
+  return (last & 0xFFFFFFu) >= 0xFFFFFFu ? 1u : (last & 0xFFFFFFu) + 1u;
+}
 // The game that announced an NPC: its owner until the host says otherwise.
 inline constexpr proto::PlayerId Announcer(proto::NpcId npc) {
   return (npc >> kNpcCounterBits) + 1;

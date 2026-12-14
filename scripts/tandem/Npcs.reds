@@ -222,7 +222,6 @@ public class TandemNpcs {
   private let m_checkedAt: Float;
   private let m_rebuilds: Int32;
   private let m_known: array<ref<TandemNpcKnown>>;
-  private let m_next: Uint32;
   private let m_last: Float;
   // The NPCs we share that stand near a V (Near): their places go 30 times
   // a second between two whole lists (netcode.md, NPC motion).
@@ -489,7 +488,6 @@ public class TandemNpcs {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
-    this.m_next = 1u;
     this.m_anims = new TandemNpcAnims();
     this.m_anims.Start(game, this);
     this.m_levels = new TandemLevels();
@@ -560,12 +558,11 @@ public class TandemNpcs {
 
   // A new id of our own range: our player id minus one in the top 8 bits
   // (tandem/regions.hpp MakeNpcId; the host's are as they always were, and
-  // so are the recorder's, solo: m_you 0).
+  // so are the recorder's, solo: m_you 0). The counter is the plugin's: a
+  // save loaded inside the session makes this script anew, while the
+  // session still holds the ids it gave (research §13.349).
   private func NewId() -> Uint32 {
-    let slot = this.m_you > 1u ? this.m_you - 1u : 0u;
-    let id = slot * 16777216u + this.m_next;
-    this.m_next += 1u;
-    return id;
+    return TandemRegions.NewNpcId(this.m_you);
   }
 
   // The body of a proxy: one of our spawned entities, or (handed over in

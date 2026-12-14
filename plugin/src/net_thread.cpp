@@ -617,6 +617,26 @@ struct NetThread::Impl {
       // welcome there is nothing to tell: it comes the usual way.
       if (runtime.TakeWorldAnew() && wasIn && endpoint->IsJoined()) {
         const auto you = endpoint->You();
+        // The old world is gone, as behind any loading screen: an epoch (its
+        // NPCs and vehicles to the partners near them, Endpoint::InheritNpcsOf
+        // and InheritTrafficOf; the others' words about the old world fenced
+        // off). Without it, after a load in the session the others kept every
+        // NPC of ours as a frozen proxy for the rest of the session, our
+        // world's bodies too: the new scripts know none of them and never say
+        // they went.
+        endpoint->BumpEpoch(proto::kEpochLoading);
+        // Ours nobody inherited, and our bodies: gone with that world. (A
+        // guest's go after its epoch: one an heir took meanwhile crosses it,
+        // and the host shows it to us again as the heir's.)
+        std::vector<proto::NpcId> npcs;
+        for (const auto &[npc, spawn] : endpoint->SharedNpcs())
+          if (endpoint->OwnsNpc(npc))
+            npcs.push_back(npc);
+        for (const auto &[npc, owner] : endpoint->CorpseOwners())
+          if (owner == you)
+            npcs.push_back(npc);
+        for (const auto npc : npcs)
+          endpoint->SendNpcGone({.npc = npc, .reason = proto::kGoneAway});
         runtime.PushEvent({ScriptEvent::Kind::InSession, you, {}, body});
         Story::Get().PushInbound(
             {.kind = StoryInbound::Kind::InSession, .player = you, .host = endpoint->HostPlayer()});
@@ -650,8 +670,9 @@ struct NetThread::Impl {
           }
         shared = true;
         log::Info("session: our world anew, the welcome told again (player {}, {} other(s), {} "
-                  "story message(s), {} street vehicle(s) of the old world said gone)",
-                  you, others, told, ours.size());
+                  "story message(s), {} NPC(s) and {} street vehicle(s) of the old world said "
+                  "gone)",
+                  you, others, told, npcs.size(), ours.size());
       }
       stall::NetBeat(stall::kUpdate);
       for (const auto &event : endpoint->Update(2ms)) {
