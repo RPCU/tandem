@@ -139,6 +139,9 @@ constexpr Info kCatalogue[] = {
     {"quest signals dropped", Degraded, Fallback,
      "signals held for a guest's frozen story were dropped"},
     {"no room", Degraded, Fallback, "no slot left for another puppet, pose or rig"},
+    {"events dropped", Degraded, Fallback,
+     "a queue between the session and the game was full: events were dropped (a guest asks "
+     "the host's state again)"},
     {"puppet not driven", Degraded, Fallback, "a puppet has no move component to drive"},
     {"hit shown by twitch", Degraded, Fallback,
      "a hit a V took is shown as the body's twitch: the game's pipeline played nothing"},

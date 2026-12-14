@@ -11,6 +11,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <set>
@@ -573,4 +574,43 @@ TEST_CASE("a story resync converges when the host never said its world or activi
   Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) { return false; }, 600ms);
   CHECK(guest->Checks().Requests() == requests);
   CHECK(guest->LocalDigest().story == host->LocalDigest().story);
+}
+
+TEST_CASE("a guest whose game missed the host's word asks for it again and hears it anew") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kQuick);
+  REQUIRE_MESSAGE(host, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, kQuick);
+  REQUIRE_MESSAGE(guest, error);
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t, const auto &) { return guest->IsJoined(); }));
+  const auto difficultyHeard = [](const std::vector<SessionEvent> &events) {
+    return std::ranges::any_of(events, [](const SessionEvent &event) {
+      const auto *combat = std::get_if<events::Combat>(&event);
+      return combat && std::holds_alternative<proto::Difficulty>(combat->message);
+    });
+  };
+  REQUIRE(host->SendCombat(proto::Difficulty{.level = 2}));
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    return i == 1 && difficultyHeard(events);
+  }));
+  // The host saying it again changes nothing: a repeat is dropped.
+  REQUIRE(host->SendCombat(proto::Difficulty{.level = 2}));
+  CHECK_FALSE(Pump(
+      {host.get(), guest.get()},
+      [&](std::size_t i, const auto &events) { return i == 1 && difficultyHeard(events); }, 300ms));
+  // The game lost it (a queue was full): asked again, it comes back.
+  bool resync = false;
+  guest->AskResync(proto::kDomainWorld);
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      resync = resync || std::ranges::any_of(events, [](const SessionEvent &event) {
+                 return std::holds_alternative<events::Resync>(event);
+               });
+    return i == 1 && difficultyHeard(events);
+  }));
+  CHECK(resync);
+  // The host asks nobody.
+  host->AskResync(proto::kDomainWorld);
 }

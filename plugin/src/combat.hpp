@@ -114,6 +114,14 @@ public:
   };
   void QueueHandedAttack(HandedAttack attack);
   std::vector<HandedAttack> TakeHandedAttacks();
+  // Net thread: what our queues dropped, full, since the last take (nobody
+  // took them: a long stall, a loading screen), and whether any of it was
+  // the session's word to our game (inbound: the guest asks the host again).
+  struct Overflows {
+    std::uint32_t dropped{};
+    bool inbound{};
+  };
+  Overflows TakeOverflows();
   // Net thread, at a session's end: its vendors, lends, paints and rules are not
   // the next one's (an NPC id or a player number it reuses is someone
   // else, and its host says its own rules).
@@ -142,5 +150,7 @@ private:
   std::atomic<std::uint32_t> m_rules{
       static_cast<std::uint32_t>(proto::Rules{}.enemyHealth << 8 | proto::Rules{}.levelGap << 16)};
   std::atomic<std::uint32_t> m_staleThrows{};
+  std::uint32_t m_overflows{}; // under m_lock
+  bool m_inboundLost{};
 };
 } // namespace tandem::plugin

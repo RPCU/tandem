@@ -490,6 +490,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-police-not-spawned", "a police unit could not appear");
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "part of your paused story was lost: load your last save after leaving");
     this.Text("Tandem-Degraded-Id-no-room", "no room left for another body or animation");
+    this.Text("Tandem-Degraded-Id-events-dropped", "some of the session's events were dropped while the game stalled");
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "a player's body could not be moved");
     this.Text("Tandem-Degraded-Id-host-world", "the host's world on yours (you see your own story's areas and people)");
     this.Text("Tandem-Degraded-Id-host-entry", "one of the host's story people or crowds is not set in your world");
@@ -1157,6 +1158,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-police-not-spawned", "une unité de police n'a pas pu apparaître");
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "une partie de votre histoire en pause a été perdue : chargez votre dernière sauvegarde en quittant");
     this.Text("Tandem-Degraded-Id-no-room", "plus de place pour un autre corps ou une autre animation");
+    this.Text("Tandem-Degraded-Id-events-dropped", "des événements de la session ont été perdus pendant un blocage du jeu");
     this.Text("Tandem-Degraded-Id-puppet-not-driven", "le corps d'un joueur n'a pas pu être déplacé");
     this.Text("Tandem-Degraded-Id-host-world", "le monde de l'hôte sur le vôtre (vous voyez les zones et les personnages de votre propre histoire)");
     this.Text("Tandem-Degraded-Id-host-entry", "un personnage ou une foule de l'histoire de l'hôte n'est pas placé dans votre monde");
