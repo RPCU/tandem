@@ -162,6 +162,22 @@ TEST_CASE("story rules: the credits end the session of the game they roll on") {
   CHECK_FALSE(story::CreditsEndSession(false, true));
 }
 
+TEST_CASE("story rules: our own fast travel locks and a join of another player") {
+  // A moment that passes holds a join, frozen story or not.
+  for (const auto *moment :
+       {"InCombat", "InVehicle", "PreventionSystem", "PhoneCall_Restriction"}) {
+    CHECK(story::JoinHeldBy(moment, false));
+    CHECK(story::JoinHeldBy(moment, true));
+  }
+  // A quest's lock: the host's (or a game out of a session) is held by it,
+  // as vanilla's map is; a frozen guest's own is not (finding 7).
+  CHECK(story::JoinHeldBy("a_quest_lock", false));
+  CHECK_FALSE(story::JoinHeldBy("a_quest_lock", true));
+  // No lock.
+  CHECK_FALSE(story::JoinHeldBy("", false));
+  CHECK_FALSE(story::JoinHeldBy("None", true));
+}
+
 TEST_CASE("story rules: our V undressed by its quest is private while a scene holds it") {
   for (std::int32_t tier = 2; tier <= 5; ++tier)
     CHECK(story::PrivateUndressed(true, tier));

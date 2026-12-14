@@ -836,6 +836,14 @@ bool PrivateUndressed(bool undressed, std::int32_t tier) { return undressed && t
 
 bool CreditsEndSession(bool credits, bool inSession) { return credits && inSession; }
 
+bool JoinHeldBy(std::string_view reason, bool storyFrozen) {
+  if (reason.empty() || reason == "None")
+    return false;
+  const bool moment = reason == "InCombat" || reason == "InVehicle" ||
+                      reason == "PreventionSystem" || reason == "PhoneCall_Restriction";
+  return moment || !storyFrozen;
+}
+
 FreezePhase OwnerBelow(std::int32_t world, std::int32_t activity, std::int32_t gig,
                        std::int32_t characters, std::int32_t quest) {
   if (world >= 0 && world > quest)

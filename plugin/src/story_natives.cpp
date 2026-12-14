@@ -2196,6 +2196,11 @@ struct TandemStory : Red::IScriptable {
     return story::CreditsEndSession(g_credits.exchange(false, std::memory_order_relaxed),
                                     inSession);
   }
+  // A lock on our own fast travel holds a join of another player
+  // (story::JoinHeldBy; Travel.reds, FastTravelSystem.TandemJoinLock).
+  static bool JoinHeldBy(const Red::CString &reason, bool storyFrozen) {
+    return story::JoinHeldBy(reason.c_str(), storyFrozen);
+  }
   // Forced private: by the test command, or by our V undressed in a scene.
   static bool PrivateForced(bool forced, std::int32_t tier) {
     return forced || story::PrivateUndressed(g_undressed.load(std::memory_order_relaxed), tier);
@@ -2496,6 +2501,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrivateForced);
   RTTI_METHOD(NoteCredits);
   RTTI_METHOD(CreditsEndSession);
+  RTTI_METHOD(JoinHeldBy);
   RTTI_METHOD(SameState);
   RTTI_METHOD(PutBackTo);
   RTTI_METHOD(ThroughActive);

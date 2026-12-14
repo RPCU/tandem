@@ -428,6 +428,10 @@ public native class TandemStory extends IScriptable {
   // (story::CreditsEndSession).
   public static native func NoteCredits() -> Void;
   public static native func CreditsEndSession(inSession: Bool) -> Bool;
+  // A lock on our own fast travel (its reason) holds a join of another
+  // player: a moment's always, a quest's unless our story is frozen
+  // (story::JoinHeldBy).
+  public static native func JoinHeldBy(reason: String, storyFrozen: Bool) -> Bool;
   // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
   public static native func SameState(now: Int32, before: Int32) -> Bool;
   public static native func PutBackTo(now: Int32, before: Int32) -> Int32;
