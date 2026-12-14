@@ -2577,6 +2577,16 @@ rax, [rcx+0x30]` on both. [2.51-offline]
   +0x30 (`0x142c595a3`); the handler (0xF0 bytes, constructor
   `0x142c593d0`) is a handle at system +0x100 (`0x142c3f8c6`).
   [2.51-offline]
+- **Quest prefabs, the reads the startup check compares** (2026-12-15,
+  disassembled): SetMode reads the modes' capacity at +0xB8 (+0x71), an
+  entry's prefab at +0 (`cmp [rax], rbx` at +0x35) and its mode at +8
+  (+0x105, written at +0x10B). A phase's start is 1661022233
+  (`0x142c59560`), its end 3229161081 (`0x142c598c0`): the end takes the
+  lock with `add rcx, 0x30` (+0x18) and a call at +0x28 of the engine's
+  spin lock 4056026290 (`0x14379b980`, `lock cmpxchg byte [rcx], -1` from
+  0: the SDK's `SharedSpinLock::Lock`), reads the keys' size +0x6C and
+  entries +0x60 with an 8-byte stride (+0x15A), and calls SetMode at
+  +0x1B9 on the same handler. [2.51-offline]
 - **World nodes** (§13.193): slot 55 inserts at +0x70 and stores the byte
   through the values (+0x80) its lookup returns; slot 59 works on +0xE8
   (values +0xF8: per prefab a 0x10-byte array head, its entries
