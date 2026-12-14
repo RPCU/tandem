@@ -597,10 +597,38 @@ public class TandemThrows {
     // most likely), ended here first: erased alone, it stayed in the world
     // for good, no tick left to end it, a grenade's with its fuse held.
     while ArraySize(this.m_copies) >= 32 {
-      this.LetGo(this.m_copies[0]);
+      let oldest = this.m_copies[0];
+      this.LetGo(oldest);
+      this.HandBack(oldest);
       ArrayErase(this.m_copies, 0);
     }
     ArrayPush(this.m_copies, copy);
+  }
+
+  // What a puppet's left hand held before a grenade's copy took it (a dual
+  // wielding V's second pistol) leaves the puppet's inventory at its next
+  // ask, as Rearm's own put away (TandemWeapons.Shed): its hands are given a
+  // new one after the throw, and this one stayed for good, one per grenade.
+  private func PutAway(copy: ref<TandemThrowCopy>, held: ref<ItemObject>) -> Void {
+    let system = this.System();
+    if IsDefined(held) && (copy.flags & TandemThrows.ByNpcFlag()) == 0 && IsDefined(system) {
+      system.PutAway(copy.player, held.GetItemID());
+    }
+  }
+
+  // A grenade given to a puppet's left hand for a copy that goes without
+  // flying (not launched in 1.5 s: its spawn slow; or making room): the
+  // hands are checked against its player's again (TandemSystem
+  // .RecheckArms), as after a throw, or the grenade stayed in that hand,
+  // in place of what its player holds, until their next change of weapon.
+  private func HandBack(copy: ref<TandemThrowCopy>) -> Void {
+    if !copy.given || copy.launched || (copy.flags & TandemThrows.ByNpcFlag()) != 0 {
+      return;
+    }
+    let system = this.System();
+    if IsDefined(system) {
+      system.RecheckArms(copy.player);
+    }
   }
 
   public func Ended(event: TandemFightEvent) -> Void {
@@ -674,6 +702,7 @@ public class TandemThrows {
           copy.launchedAt = now;
         } else if now - copy.since > 1.5 {
           TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id) (\(TandemNames.Of(copy.item))) not shown: no thrower or item to throw it from");
+          this.HandBack(copy);
           keep = false;
         }
       } else if !IsDefined(copy.object) {
@@ -838,6 +867,7 @@ public class TandemThrows {
     if !IsDefined(held) || ItemID.GetTDBID(held.GetItemID()) != copy.item {
       if !copy.given {
         copy.given = true;
+        this.PutAway(copy, held);
         transactions.RemoveItemFromSlot(thrower, slot);
         let id = ItemID.FromTDBID(copy.item);
         transactions.GiveItem(thrower, id, 1);
