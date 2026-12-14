@@ -252,10 +252,10 @@ model). Then:
     compared with the committed one;
   - **with the game's archives** (`-- --host anya`): `own_catalog.inc`
     regenerated, the host's world rescanned.
-  What is skipped is printed (`not checked: …`; `-- --strict` fails on
-  it). The cache on 2026-12-13 is 2.50's (crawled 2026-11-28): nothing
-  has been resolved against 2.51's archives. A TweakDB record and a
-  moment's `quest:TEXT` are resolved by the running game alone.
+    What is skipped is printed (`not checked: …`; `-- --strict` fails on
+    it). The cache on 2026-12-13 is 2.50's (crawled 2026-11-28): nothing
+    has been resolved against 2.51's archives. A TweakDB record and a
+    moment's `quest:TEXT` are resolved by the running game alone.
 - **At run time** (`plugin/src/exceptions.cpp`, the first frame): a path
   the game's resource depot does not have, a record its TweakDB lacks, is
   not applied and registers the fallback `story exception stale` with its

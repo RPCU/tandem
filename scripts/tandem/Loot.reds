@@ -331,7 +331,7 @@ public class TandemLoot extends ScriptableSystem {
     return ItemID.None();
   }
 
-  private static func Stocked(stock: array<SItemStack>, id: ItemID) -> Int32 {
+  public static func Stocked(stock: array<SItemStack>, id: ItemID) -> Int32 {
     let count = 0;
     for stack in stock {
       if stack.itemID == id {
@@ -345,26 +345,26 @@ public class TandemLoot extends ScriptableSystem {
   // hack, an ice machine, a quest): a shared world item, numbered by the
   // host; our own can is the one the machine dropped (found by Bind as our
   // drop's bag is).
-  public static func Dispensed(machine: ref<VendingMachine>, id: ItemID, at: Vector4) -> Void {
-    if !IsDefined(machine) || TandemNative.You() == 0u || !ItemID.IsValid(id) {
+  public static func Dispensed(machine: ref<VendingMachine>, id: ItemID, quantity: Int32, at: Vector4) -> Void {
+    if !IsDefined(machine) || TandemNative.You() == 0u || !ItemID.IsValid(id) || quantity <= 0 {
       return;
     }
     let loot = TandemLoot.Get(machine.GetGame());
     if IsDefined(loot) {
-      loot.Share(machine, id, at);
+      loot.Share(machine, id, quantity, at);
     }
   }
 
-  private func Share(machine: ref<VendingMachine>, id: ItemID, at: Vector4) -> Void {
+  private func Share(machine: ref<VendingMachine>, id: ItemID, quantity: Int32, at: Vector4) -> Void {
     let item = new TandemWorldItem();
-    let stack = TandemLoot.StackOf(id, 1);
+    let stack = TandemLoot.StackOf(id, quantity);
     ArrayPush(item.stacks, stack);
     let records: array<TweakDBID>;
     let seeds: array<Uint32>;
     let quantities: array<Int32>;
     ArrayPush(records, stack.record);
     ArrayPush(seeds, stack.seed);
-    ArrayPush(quantities, 1);
+    ArrayPush(quantities, quantity);
     this.m_nextToken += 1u;
     item.token = this.m_nextToken;
     item.dropper = this.m_you;
@@ -386,7 +386,7 @@ public class TandemLoot extends ScriptableSystem {
     }
     for stack in item.stacks {
       if !stack.taken {
-        machine.TandemDropCopy(TandemLoot.ItemOf(stack), item.position);
+        machine.TandemDropCopy(TandemLoot.ItemOf(stack), stack.quantity, item.position);
       }
     }
     return true;
@@ -1227,17 +1227,45 @@ public final func DispenseItemFromVendor(position: Vector4, opt itemID: ItemID) 
   let before = this.GetStock();
   wrappedMethod(position, itemID);
   let after = this.GetStock();
-  TandemLoot.Dispensed(machine, TandemLoot.Fell(before, after), position);
+  TandemLoot.Dispensed(machine, TandemLoot.Fell(before, after), 1, position);
+}
+
+// A stack a quest makes a machine pay out (DispenseStackOfItems: the city
+// scene mws_cc_01, whose phase is the story's and runs on one game, the
+// host's: tools/exceptions.py DISPENSES): shared the same way, when it
+// fell, by the dispense's own test (final-2.51.reds 106187: a stock, and
+// the item in it or `bypassStock`).
+// game thread only: called by MarketSystem.OnDispenseStackRequest alone, a scriptable system's request, on the script tick
+@wrapMethod(Vendor)
+public final func DispenseItemStackFromVendor(position: Vector4, itemID: ItemID, amount: Int32, opt bypassStock: Bool) -> Void {
+  let machine = this.m_vendorObject as VendingMachine;
+  if !IsDefined(machine) || TandemNative.You() == 0u {
+    wrappedMethod(position, itemID, amount, bypassStock);
+    return;
+  }
+  let before = this.GetStock();
+  let fell = ArraySize(before) > 0 && (bypassStock || TandemLoot.Stocked(before, itemID) > 0);
+  wrappedMethod(position, itemID, amount, bypassStock);
+  if fell {
+    TandemLoot.Dispensed(machine, itemID, amount, position);
+  }
 }
 
 // Another V's purchase on our copy of the machine: dropped as the machine
 // drops a sale (Vendor.DispenseItemFromVendor), from the machine's own
 // inventory, with its fall's sound; its stock and our money untouched.
 @addMethod(VendingMachine)
-public func TandemDropCopy(id: ItemID, position: Vector4) -> Void {
+public func TandemDropCopy(id: ItemID, quantity: Int32, position: Vector4) -> Void {
   let game = this.GetGame();
-  GameInstance.GetTransactionSystem(game).GiveItem(this, id, 1);
-  GameInstance.GetLootManager(game).SpawnItemDrop(this, id, position);
+  GameInstance.GetTransactionSystem(game).GiveItem(this, id, quantity);
+  if quantity == 1 {
+    GameInstance.GetLootManager(game).SpawnItemDrop(this, id, position);
+  } else {
+    // A stack, as Vendor.DispenseItemStackFromVendor drops one.
+    let drop: array<DropInstruction>;
+    ArrayPush(drop, DropInstruction.Create(id, quantity));
+    GameInstance.GetLootManager(game).SpawnItemDropOfManyItems(this, drop, position);
+  }
   this.PlayItemFall();
 }
 
