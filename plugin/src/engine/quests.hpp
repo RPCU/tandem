@@ -27,8 +27,11 @@ bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle h
 // the exception file's `phase` lines (exceptions.cpp), at plugin load before
 // the hook, and again at the first frame when one went stale. Replaces the
 // last.
+// `quests`: the `phase … story` lines, a quest's phase the open world
+// starts: the story's with all under it (story::OwnerBelow).
 void SetFreezePhases(const std::vector<std::string> &world, const std::vector<std::string> &gigs,
-                     const std::vector<std::string> &activities);
+                     const std::vector<std::string> &activities,
+                     const std::vector<std::string> &quests);
 void RemoveQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // At the first frame (access.hpp). "quest nodes": the hook and the RTTI
 // sizes its reads rely on (off: nothing is observed, no scene is classed).

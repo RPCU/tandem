@@ -1343,10 +1343,8 @@
   },
   "ma_hey_spr_06": {
     "act": "Open-world activities",
-    "digest": "39905031f21d",
-    "flags": {
-      "guest-runs-quest": 2
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "V must mount (any seat)": 1,
       "area trigger (the host's V)": 13,
@@ -4385,11 +4383,8 @@
   },
   "mq044": {
     "act": "Minor quests",
-    "digest": "c6a7cb1b32f2",
-    "flags": {
-      "class-by-parent": 1,
-      "guest-runs-quest": 8
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "V must mount (any seat)": 2,
       "area trigger (an NPC or a vehicle)": 1,
@@ -4557,12 +4552,27 @@
   },
   "mq059": {
     "act": "Minor quests",
-    "digest": "25e0a91ee2b6",
+    "digest": "13692320f4c9",
     "flags": {
-      "guest-runs-quest": 78,
-      "guest-story-scene": 11
+      "inventory-gate": 1
     },
-    "moments": {}
+    "moments": {
+      "V must mount (any seat)": 4,
+      "area trigger (the host's V)": 31,
+      "checkpoint: saveLock": 1,
+      "condition on V's body type": 1,
+      "condition on V's inventory": 1,
+      "condition on V's lifepath": 2,
+      "condition on detection or combat": 1,
+      "hub": 1,
+      "interaction awaited": 14,
+      "item taken from V": 1,
+      "message": 17,
+      "minigame": 1,
+      "restriction: ride": 2,
+      "reward": 1,
+      "scene: tier 2 to 4 (in the moment)": 1
+    }
   },
   "mq060": {
     "act": "Minor quests",
@@ -4868,10 +4878,9 @@
   },
   "open world": {
     "act": "Open world and the rest",
-    "digest": "aeb9d33dd176",
+    "digest": "8c4921374cee",
     "flags": {
       "class-by-parent": 53,
-      "guest-runs-quest": 2,
       "guest-story-scene": 7,
       "guest-teleport": 23,
       "guest-tier": 3,

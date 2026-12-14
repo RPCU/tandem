@@ -8,7 +8,7 @@
 #   KIND KEY VERDICT  # why; the date; the section of the failed attempt
 #
 #   moment   scene:PATH | phase:PATH | quest:TEXT   watch | play
-#   phase    a .questphase resource path            world | activity | gig
+#   phase    a .questphase resource path            world | activity | gig | story
 #   actor    a word of a scene actor's name         private
 #   contact  the start of a phone contact's id      host
 #   scene    a .scene resource path                 private | public
@@ -89,6 +89,11 @@ phase base\open_world\combat_events\ce_living_city_pass.questphase activity  # t
 phase base\open_world\dynamic_events\open_world_dynamic_events.questphase activity  # the city's combat and dynamic events: the leader's; 2026-12-06; §13.250
 phase base\open_world\street_stories\street_stories.questphase gig  # the fixers' gigs (street stories): ours apart from the host, the host's while grouped; 2026-12-06; §13.250
 phase ep1\openworld\street_stories\ep1_street_stories.questphase gig  # the fixers' gigs (street stories): ours apart from the host, the host's while grouped; 2026-12-06; §13.250
+# story: a quest's phase that an open-world phase above starts. It and all
+# under it wait as the story does (story::OwnerBelow). Nothing in a phase
+# says it is a quest's (§13.346: three signals tried over every phase).
+phase base\quest\minor_quests\mq059\mq059.questphase story  # the whole of mq059 (El Capitan's Caliburn), started by the open-world fixes phase: a guest's game ran its own copy; 2026-12-13; §13.346
+phase base\quest\minor_quests\mq044\phases\mq044_main.questphase story  # mq044's main phase (Jake's car), started again by Glen's gig fixes phase; 2026-12-13; §13.346
 
 # ---- Romance partners, by a word of their scene actor name: a side or
 # minor quest's scene with one of them alone is private (story.md, "Private

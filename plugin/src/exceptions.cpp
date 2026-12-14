@@ -39,7 +39,7 @@ void Apply(const exceptions::List &list) {
   engine::SetScenePrivacy({list.Keys(Kind::Actor, "private"), list.Keys(Kind::Scene, "private"),
                            list.Keys(Kind::Scene, "public")});
   engine::SetFreezePhases(list.Keys(Kind::Phase, "world"), list.Keys(Kind::Phase, "gig"),
-                          list.Keys(Kind::Phase, "activity"));
+                          list.Keys(Kind::Phase, "activity"), list.Keys(Kind::Phase, "story"));
   SetMoments(list);
 }
 
@@ -92,7 +92,7 @@ void LoadExceptions(const std::filesystem::path &file, const Config &config) {
             "moments, {} private actors, {} host-only contacts, {} scenes, {} quest objects",
             list.Size(), fromFile, g_file,
             list.Keys(Kind::Phase, "world").size() + list.Keys(Kind::Phase, "activity").size() +
-                list.Keys(Kind::Phase, "gig").size(),
+                list.Keys(Kind::Phase, "gig").size() + list.Keys(Kind::Phase, "story").size(),
             list.Keys(Kind::Moment, "watch").size() + list.Keys(Kind::Moment, "play").size(),
             list.Keys(Kind::Actor, "private").size(), list.Keys(Kind::Contact, "host").size(),
             list.Keys(Kind::Scene, "private").size() + list.Keys(Kind::Scene, "public").size(),

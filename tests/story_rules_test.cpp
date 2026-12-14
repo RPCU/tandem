@@ -132,6 +132,29 @@ TEST_CASE("story rules: our story flags, and the host's changes said") {
   CHECK(story::HostFlagNews(130, 1) == V{1, 2, 4});
 }
 
+TEST_CASE("story rules: a phase's owner by the listed phases above it, a quest's phase aside") {
+  using P = story::FreezePhase;
+  // As before the `story` lines: the open world first, whatever its depth.
+  CHECK(story::OwnerBelow(-1, -1, -1, -1, -1) == P::Story);
+  CHECK(story::OwnerBelow(2, -1, -1, -1, -1) == P::World);
+  CHECK(story::OwnerBelow(2, 3, 4, -1, -1) == P::World);
+  CHECK(story::OwnerBelow(-1, 3, 4, -1, -1) == P::Activity);
+  CHECK(story::OwnerBelow(-1, -1, 4, 1, -1) == P::Gig);
+  CHECK(story::OwnerBelow(-1, -1, -1, 1, -1) == P::Characters);
+  // The root's own phase (path length 0) listed.
+  CHECK(story::OwnerBelow(0, -1, -1, -1, -1) == P::World);
+  // mq059 under the open-world fixes phase (depth 2 under depth 1), and
+  // its own phases under it (the quest's prefix): the story's.
+  CHECK(story::OwnerBelow(1, -1, -1, -1, 2) == P::Story);
+  // The quest's phase itself listed at the same node path: the story's.
+  CHECK(story::OwnerBelow(2, -1, -1, -1, 2) == P::Story);
+  // An open-world phase a quest's phase starts in turn is its own again.
+  CHECK(story::OwnerBelow(4, -1, -1, -1, 2) == P::World);
+  CHECK(story::OwnerBelow(1, 4, -1, -1, 2) == P::Activity);
+  // A quest's phase above everything changes nothing below a listed one.
+  CHECK(story::OwnerBelow(-1, -1, 3, -1, 1) == P::Gig);
+}
+
 TEST_CASE("story rules: our V undressed by its quest is private while a scene holds it") {
   for (std::int32_t tier = 2; tier <= 5; ++tier)
     CHECK(story::PrivateUndressed(true, tier));

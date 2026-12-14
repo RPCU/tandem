@@ -12,7 +12,7 @@ class them; its flags are the instances where a rule's answer is to check in gam
 | --- | --- | --- | --- | --- |
 | `teleport` | The quest teleports the host's V outside a scene of tier 2+ | a guest within 40 m in the last 8 s goes along (Travel.reds TakenAlong); a farther one gets one offer, Join NAME | 759 | 76 |
 | `teleport-scene` | The scene teleports the host's V | a guest in the moment watches once the host is over 150 m away (Spectator, reason c); nearer, it stays where it stood | 127 | 41 |
-| `inventory-gate` | The quest waits on an item in the host's V's inventory | an item a guest picked up never satisfies it, unless the pickup was a quest interaction done by the host's V (Interact.reds) | 693 | 202 |
+| `inventory-gate` | The quest waits on an item in the host's V's inventory | an item a guest picked up never satisfies it, unless the pickup was a quest interaction done by the host's V (Interact.reds) | 694 | 203 |
 | `mount-driver` | The quest waits for the host's V at the wheel | a guest in that driver's seat blocks it; the host's scene vehicle refuses a guest the wheel (transit.md), any other car does not | 118 | 33 |
 | `trigger-vehicle` | An area fires for a vehicle, not for V | driven by a guest, the vehicle on the host's game is a copy: whether the area fires for it is not known | 128 | 13 |
 | `no-return` | A point of no return or an end-game save | the host's own warning; a guest is told nothing (plan 7) | 96 | 3 |
@@ -20,12 +20,11 @@ class them; its flags are the instances where a rule's answer is to check in gam
 | `scene-no-player` | A scene of tier 2+ with no player actor | the tier is set on the host's V all the same | 22 | 17 |
 | `scene-missing` | A scene the quest starts that the archives lack |  | 7 | 6 |
 | `restriction-unknown` | A restriction the quest applies that the TweakDB lacks |  | 5 | 4 |
-| `guest-runs-quest` | A phase a frozen guest always runs (the open world's, by an ancestor) writes a quest's journal | the guest's own copy of that quest runs beside the host's: two games play it | 90 | 4 |
-| `guest-story-scene` | An open-world phase starts a scene filed as a quest's | it starts on a guest from its own facts, its talk choices closed (story::StoryScene) | 29 | 5 |
+| `guest-story-scene` | An open-world phase starts a scene filed as a quest's | it starts on a guest from its own facts, its talk choices closed (story::StoryScene) | 18 | 4 |
 | `guest-teleport` | An open-world phase teleports V | a guest's own game moves its V | 54 | 6 |
 | `guest-tier` | An open-world phase sets V's tier | a guest's own game holds its V | 4 | 2 |
 | `root-node` | A node of the root graph that is no flow node | the root runs on a guest (quests.cpp OwnerOf) | 1 | 1 |
-| `class-by-parent` | A phase met both under the open world and under the story | its class on a guest depends on which parent started it | 60 | 7 |
+| `class-by-parent` | A phase met both under the open world and under the story | its class on a guest depends on which parent started it | 59 | 6 |
 | `router` | A story phase the router rule runs on a guest | its gating nodes run; each phase it starts is classed by itself | 28 | 3 |
 
 ## Restrictions
@@ -51,9 +50,9 @@ moment; **own** the host's own activity.
 | `GameplayRestriction.NoWorldInteractions` | NoWorldInteractions | worn | 74 |
 | `GameplayRestriction.NoDriving` | NoDriving | ride | 69 |
 | `GameplayRestriction.BlockFastTravel` | BlockFastTravel | own | 65 |
+| `GameplayRestriction.VehicleBlockExit` | VehicleBlockExit | ride | 65 |
 | `GameplayRestriction.NoRadialMenus` | NoRadialMenus, VehicleBlockRadioInput | worn | 64 |
-| `GameplayRestriction.VehicleBlockExit` | VehicleBlockExit | ride | 64 |
-| `GameplayRestriction.VehicleNoInteraction` | VehicleNoInteraction | ride | 50 |
+| `GameplayRestriction.VehicleNoInteraction` | VehicleNoInteraction | ride | 51 |
 | `GameplayRestriction.NoTimeDisplay` | NoTimeDisplay | worn | 46 |
 | `0x1f8a28e14d` | - | worn | 39 |
 | `0x23c016ea8a` | VehicleScene, VehicleFPP, NoWeaponWheel | ride | 38 |
@@ -890,10 +889,6 @@ V must mount (Driver) 1; area trigger (the host's V) 9; condition on V's build 2
 
 V must mount (any seat) 2; area trigger (an NPC or a vehicle) 1; area trigger (the host's V) 2.
 
-- `class-by-parent` (1): `mq044_main.questphase` (Story/World)
-
-- `guest-runs-quest` (8): `mq044_main.questphase` (journal quests/minor_quest/mq044_jakes_vehicle)
-
 ### mq048
 
 area trigger (the host's V) 28; condition on detection or combat 1; fade 1; hub 1; item given to V 1; reward 2; scene: tier 1 (free) 1; teleport of V (phase) 4.
@@ -940,11 +935,9 @@ V must mount (any seat) 7; area trigger (the host's V) 4; call 1; condition on V
 
 ### mq059
 
-No moment of its own.
+V must mount (any seat) 4; area trigger (the host's V) 31; checkpoint: saveLock 1; condition on V's body type 1; condition on V's inventory 1; condition on V's lifepath 2; condition on detection or combat 1; hub 1; interaction awaited 14; item taken from V 1; message 17; minigame 1; restriction: ride 2; reward 1; scene: tier 2 to 4 (in the moment) 1.
 
-- `guest-runs-quest` (78): `mq059.questphase` (journal quests/minor_quest/mq059_freedom); `mq059_carmovement.questphase` (journal quests/minor_quest/mq059_freedom); `mq059_chase.questphase` (journal quests/minor_quest/mq059_freedom); `mq059_end.questphase` (journal quests/minor_quest/mq059_freedom); `mq059_loc1.questphase` (journal quests/minor_quest/mq059_freedom); `mq059_loc2.questphase` (journal quests/minor_quest/mq059_freedom); and 1 more
-
-- `guest-story-scene` (11): `mq059.questphase` (mq059_play_vos.scene (minorQuests)); `mq059_chase.questphase` (mq059_play_vos.scene (minorQuests)); `mq059_end.questphase` (mq059_play_vos.scene (minorQuests)); `mq059_loc1.questphase` (mq059_play_vos.scene (minorQuests)); `mq059_loc2.questphase` (mq059_play_vos.scene (minorQuests))
+- `inventory-gate` (1): `mq059_chase.questphase` (item 0x16d6ffcede)
 
 ### mq060
 
@@ -986,10 +979,10 @@ Flags: `guest-story-scene` 1, `guest-teleport` 3, `guest-tier` 1, `inventory-gat
 
 449 entries, together: V must mount (Driver) 1; V must mount (any seat) 1411; area trigger (an NPC or a vehicle) 144; area trigger (the host's V) 2514; condition on V's equipped item 2; condition on V's inventory 150; condition on V's street cred 1; condition on detection or combat 50; fade 4; hub 17; interaction awaited 690; item given to V 3; message 3; restriction: mode 20; restriction: own 19; restriction: ride 78; restriction: weapons 19; restriction: worn 19; reward 189; scene: tier 1 (free) 37; scene: tier 2 to 4 (in the moment) 8; teleport of V (phase) 1; time set 2.
 
-Flags: `class-by-parent` 2, `guest-runs-quest` 2, `guest-teleport` 2, `inventory-gate` 149, `mount-driver` 1, `scene-no-player` 3, `teleport` 1, `trigger-vehicle` 1.
+Flags: `class-by-parent` 2, `guest-teleport` 2, `inventory-gate` 149, `mount-driver` 1, `scene-no-player` 3, `teleport` 1, `trigger-vehicle` 1.
 
 ## Open world and the rest
 
 3 entries, together: V must mount (Driver) 1; V must mount (any seat) 137; area trigger (an NPC or a vehicle) 218; area trigger (the host's V) 4830; call 539; checkpoint: saveLock 20; condition on V's account reward 41; condition on V's body type 64; condition on V's build 8; condition on V's difficulty 107; condition on V's equipped item 23; condition on V's gender 57; condition on V's inventory 160; condition on V's lifepath 97; condition on V's money 13; condition on V's stat 8; condition on V's street cred 26; condition on detection or combat 332; fade 74; hub 412; hub option on V's build 4; hub option on V's inv 1; hub option on V's lifepath 3; hub option on V's money 9; hub: timed 3; interaction awaited 394; item given to V 20; item taken from V 30; message 114; plays as another character 1; restriction: mode 16; restriction: own 19; restriction: phone 40; restriction: ride 14; restriction: weapons 27; restriction: worn 57; reward 47; scene: a partner among others (shared) 4; scene: private while V is undressed 7; scene: tier 1 (free) 119; scene: tier 2 to 4 (in the moment) 92; teleport of V (phase) 50; teleport of V (scene) 32; tier 2 set by a phase 4; tier 3 set by a phase 1; time set 37.
 
-Flags: `class-by-parent` 55, `guest-runs-quest` 2, `guest-story-scene` 7, `guest-teleport` 49, `guest-tier` 3, `inventory-gate` 154, `mount-driver` 1, `root-node` 1, `router` 27, `scene-missing` 2, `scene-no-player` 2, `teleport` 76, `teleport-scene` 3, `trigger-vehicle` 57.
+Flags: `class-by-parent` 55, `guest-story-scene` 7, `guest-teleport` 49, `guest-tier` 3, `inventory-gate` 154, `mount-driver` 1, `root-node` 1, `router` 27, `scene-missing` 2, `scene-no-player` 2, `teleport` 76, `teleport-scene` 3, `trigger-vehicle` 57.

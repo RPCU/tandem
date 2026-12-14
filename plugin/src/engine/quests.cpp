@@ -85,6 +85,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -254,10 +255,12 @@ std::set<std::uint64_t> g_allowed;         // open-world resource path hashes
 std::set<std::uint64_t> g_gigs;            // gig resource path hashes
 std::set<std::uint64_t> g_activityPhases;  // open-world activity resource path hashes
 std::set<std::uint64_t> g_characterPhases; // the side characters' resource path hashes
+std::set<std::uint64_t> g_questPhases;     // quests' phases under the open world (`phase … story`)
 std::vector<Path> g_openPrefixes;          // node paths of open-world phases met
 std::vector<Path> g_gigPrefixes;           // and of gig phases
 std::vector<Path> g_activityPrefixes;      // and of open-world activity phases
 std::vector<Path> g_characterPrefixes;     // and of the side characters' phases
+std::vector<Path> g_questPrefixes;         // and of the quests' phases listed `story`
 std::map<std::uint32_t, Owner> g_byPhase;  // NodePathHash -> what it is (cache)
 // NodePathHash of a story phase met -> a router (story::Router, by its
 // graph; an inline phase by the graph its router's node holds): its own
@@ -335,7 +338,8 @@ std::uint32_t HashOf(const Path &path) {
 
 // Under g_lock. What the phase is: by its own resource, an ancestor's on
 // the context's phase stack, or a known phase's node path it extends. The
-// open world wins over a gig list entry. A phase met for the first time
+// open world wins over a gig list entry; a quest's phase (`phase … story`)
+// and what is under it is the story's again (story::OwnerBelow). A phase met for the first time
 // adds its line to `lines`, logged by the caller once g_lock is released.
 Owner OwnerOf(std::uintptr_t phase, const Path &path, std::uintptr_t context,
               std::vector<std::string> &lines) {
@@ -345,17 +349,26 @@ Owner OwnerOf(std::uintptr_t phase, const Path &path, std::uintptr_t context,
   if (const auto it = g_byPhase.find(hash); it != g_byPhase.end())
     return it->second;
 
-  bool open = false, gig = false, activity = false, characters = false;
+  // The deepest phase of each class at or above this one, by its node
+  // path's length (-1: none); `quest`: the deepest `phase … story` line's
+  // (a quest's phase: the story's with all under it, even under the open
+  // world). story::OwnerBelow says what that makes this phase.
+  std::int32_t open = -1, gig = -1, activity = -1, characters = -1, quest = -1;
+  const auto deeper = [](std::int32_t &depth, const Path &at) {
+    depth = std::max(depth, static_cast<std::int32_t>(at.size()));
+  };
   const auto learn = [&](std::uintptr_t candidate, const Path &candidatePath) {
     const auto resource = ResourceOf(candidate);
-    const bool isOpen = g_allowed.contains(resource);
-    const bool isActivity = !isOpen && g_activityPhases.contains(resource);
-    const bool isGig = !isOpen && !isActivity && g_gigs.contains(resource);
+    const bool isQuest = g_questPhases.contains(resource);
+    const bool isOpen = !isQuest && g_allowed.contains(resource);
+    const bool isActivity = !isQuest && !isOpen && g_activityPhases.contains(resource);
+    const bool isGig = !isQuest && !isOpen && !isActivity && g_gigs.contains(resource);
     const bool isCharacters =
-        !isOpen && !isActivity && !isGig && g_characterPhases.contains(resource);
-    if (!isOpen && !isActivity && !isGig && !isCharacters)
+        !isQuest && !isOpen && !isActivity && !isGig && g_characterPhases.contains(resource);
+    if (!isQuest && !isOpen && !isActivity && !isGig && !isCharacters)
       return;
-    auto &prefixes = isOpen       ? g_openPrefixes
+    auto &prefixes = isQuest      ? g_questPrefixes
+                     : isOpen     ? g_openPrefixes
                      : isActivity ? g_activityPrefixes
                      : isGig      ? g_gigPrefixes
                                   : g_characterPrefixes;
@@ -363,38 +376,43 @@ Owner OwnerOf(std::uintptr_t phase, const Path &path, std::uintptr_t context,
       prefixes.push_back(candidatePath);
       g_byPhase.clear(); // earlier verdicts may have been its children
       lines.push_back(std::format("quest: {} phase {:#x} (resource {:#x})",
-                                  isOpen       ? "open-world phase keeps running:"
+                                  isQuest      ? "a quest's phase, the story's wherever it is "
+                                                 "started (it waits):"
+                                  : isOpen     ? "open-world phase keeps running:"
                                   : isActivity ? "open-world activity"
                                   : isGig      ? "gig"
                                                : "side characters' phase runs but its story "
                                                  "and its conversations with our V:",
                                   HashOf(candidatePath), resource));
     }
-    (isOpen ? open : isActivity ? activity : isGig ? gig : characters) = true;
+    deeper(isQuest      ? quest
+           : isOpen     ? open
+           : isActivity ? activity
+           : isGig      ? gig
+                        : characters,
+           candidatePath);
   };
   learn(phase, path);
   ArrayHead stack{};
-  if (!open && !activity && ReadAt(context + kContextStack, stack) && stack.size <= kMaxStack)
-    for (std::uint32_t i = 0; i < stack.size && !open && !activity; ++i) {
+  if (ReadAt(context + kContextStack, stack) && stack.size <= kMaxStack)
+    for (std::uint32_t i = 0; i < stack.size; ++i) {
       std::uintptr_t ancestor = 0;
       Path ancestorPath;
       if (ReadAt(stack.entries + i * sizeof(void *), ancestor) && ancestor &&
           ReadPath(ancestor, ancestorPath))
         learn(ancestor, ancestorPath);
     }
-  for (const auto &prefix : g_openPrefixes)
-    open = open || IsPrefix(prefix, path);
-  for (const auto &prefix : g_activityPrefixes)
-    activity = activity || IsPrefix(prefix, path);
-  for (const auto &prefix : g_gigPrefixes)
-    gig = gig || IsPrefix(prefix, path);
-  for (const auto &prefix : g_characterPrefixes)
-    characters = characters || IsPrefix(prefix, path);
-  const auto owner = open         ? Owner::World
-                     : activity   ? Owner::Activity
-                     : gig        ? Owner::Gig
-                     : characters ? Owner::Characters
-                                  : Owner::Story;
+  const auto under = [&](const std::vector<Path> &prefixes, std::int32_t &depth) {
+    for (const auto &prefix : prefixes)
+      if (IsPrefix(prefix, path))
+        deeper(depth, prefix);
+  };
+  under(g_openPrefixes, open);
+  under(g_activityPrefixes, activity);
+  under(g_gigPrefixes, gig);
+  under(g_characterPrefixes, characters);
+  under(g_questPrefixes, quest);
+  const auto owner = story::OwnerBelow(open, activity, gig, characters, quest);
   g_byPhase[hash] = owner;
   return owner;
 }
@@ -565,7 +583,8 @@ Path ChildPath(const Path &path, std::uint16_t node) {
 // Under g_lock. What a phase of that resource is by the lists alone
 // (Story: in none).
 Owner ListedOwner(std::uint64_t resource) {
-  return g_allowed.contains(resource)           ? Owner::World
+  return g_questPhases.contains(resource)       ? Owner::Story
+         : g_allowed.contains(resource)         ? Owner::World
          : g_activityPhases.contains(resource)  ? Owner::Activity
          : g_gigs.contains(resource)            ? Owner::Gig
          : g_characterPhases.contains(resource) ? Owner::Characters
@@ -1032,14 +1051,16 @@ int GiveBack(const std::vector<Held> &held) {
 } // namespace
 
 void SetFreezePhases(const std::vector<std::string> &world, const std::vector<std::string> &gigs,
-                     const std::vector<std::string> &activities) {
+                     const std::vector<std::string> &activities,
+                     const std::vector<std::string> &quests) {
   const auto hashes = [](const std::vector<std::string> &paths) {
     std::set<std::uint64_t> out;
     for (const auto &path : paths)
       out.insert(RED4ext::ResourcePath(path.c_str()).hash);
     return out;
   };
-  auto allowed = hashes(world), gig = hashes(gigs), activity = hashes(activities);
+  auto allowed = hashes(world), gig = hashes(gigs), activity = hashes(activities),
+       quest = hashes(quests);
   std::set<std::uint64_t> characters;
   for (const auto *path : kCharacters)
     characters.insert(RED4ext::ResourcePath(path).hash);
@@ -1048,6 +1069,7 @@ void SetFreezePhases(const std::vector<std::string> &world, const std::vector<st
   g_gigs = std::move(gig);
   g_activityPhases = std::move(activity);
   g_characterPhases = std::move(characters);
+  g_questPhases = std::move(quest);
 }
 
 bool InstallQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle,

@@ -62,7 +62,7 @@ WORLDSTATE = ROOT / "tools" / "archive" / "worldstate.py"
 # file through it).
 VERDICTS = {
     "moment": ("watch", "play"),
-    "phase": ("world", "activity", "gig"),
+    "phase": ("world", "activity", "gig", "story"),
     "actor": ("private",),
     "contact": ("host",),
     "scene": ("private", "public"),
