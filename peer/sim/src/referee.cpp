@@ -3050,11 +3050,13 @@ void Referee::Tick(std::uint64_t nowUs) {
                                        early.second.first, early.first));
     return true;
   });
-  // A listen-in body no word cast within 3 s (CheckListen: the cast is
-  // reliable, and resent after a loss; a second was too short on chaos's
-  // link, 15 % lost: sim-fuzz seed 167, 2026-12-13).
+  // A listen-in body no word cast within a reliable message's lag
+  // (CheckListen: the cast is reliable, and resent after a loss, each wait
+  // doubled; a second was too short on chaos's link, 15 % lost: sim-fuzz
+  // seed 167, 2026-12-13; 3 s too, the cast 3.9 s behind its first bodies:
+  // seed 610032, 2026-12-14).
   std::erase_if(m_listenEarly, [&](const auto &early) {
-    if (nowUs - early.second <= 3'000'000)
+    if (nowUs - early.second <= m_options.limits.reliableLagUs)
       return false;
     // The game that sent it silent since (host: the owner's; guest: the
     // host's, which relays only bodies of a cast it knows and sent us
