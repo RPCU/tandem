@@ -657,7 +657,8 @@ player 1 runs"); a give sent again after its taker gave the NPC or the car
 on was taken a second time, until the host's word on the new owner came;
 the host passed on an `NpcActionReply` of an NPC's old owner (seed 7011).
 The referee's own: a vehicle's give crossing the host's taking of it
-(seed 7011, "player 3 gave vehicle … away"). The sim's: a host on a shaped
+(seed 7011, "player 3 gave vehicle … away"); a request for an NPC crossing
+our game's refusal of it (seed 7010, once the refusal was the game's own). The sim's: a host on a shaped
 link lost its `Bye` with the shaper, its guests came back by the 5 s
 timeout at the end of the 30 s, and a seed that failed on that alone (4023,
 "1 back after the host") named no finding and passed its shard: the shaper

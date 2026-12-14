@@ -225,6 +225,21 @@ TEST_CASE("referee: a hand-over asked of us crosses our gift, or the host's taki
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a request for an NPC crosses our refusal of it") {
+  // sim-fuzz --players 4, seed 7010: our game, slow to take the host's NPC,
+  // refused it; a request the host had passed on before it heard came after.
+  auto guest = Guest();
+  const proto::NpcId npc = regions::MakeNpcId(1, 4);
+  guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcHandoverState{.npc = npc, .from = 1, .to = 2}, kSecond);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = npc, .accepted = false}, 2 * kSecond);
+  guest.Received(1, proto::NpcStrike{.npc = npc, .damage = 1.f}, 2 * kSecond + 100'000);
+  CHECK(Rules(guest).empty());
+  // Long after, the host's NPC is the host's.
+  guest.Received(1, proto::NpcStrike{.npc = npc, .damage = 1.f}, 9 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: a quickhack on a shared vehicle is a player's, passed on, never back") {
   auto guest = Guest();
   const auto hosts = proto::MakeTrafficId(1, 1);

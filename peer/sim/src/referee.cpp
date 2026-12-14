@@ -2638,9 +2638,13 @@ void Referee::Note(const p::Message &message, bool sent) {
           // A receiver that cannot run what it was given gives it up: the
           // host speaks for it from then on (its end for everyone). A giver
           // that refuses keeps it.
-          if (sent && !m.accepted && m_given.erase(m.npc) > 0)
+          // The host passes us requests for it until our refusal reaches it:
+          // they cross it, as they cross a gift (sim-fuzz --players 4, seed
+          // 7010: a ShotHit after our game refused an NPC it was slow to take).
+          if (sent && !m.accepted && m_given.erase(m.npc) > 0) {
             m_owners[m.npc] = m_hostPlayer;
-          else if (sent)
+            m_gaveAwayUs[m.npc] = m_nowUs;
+          } else if (sent)
             m_given.erase(m.npc);
         } else if constexpr (std::is_same_v<M, p::NpcGone>) {
           auto &npc = m_npcs[m.npc];
