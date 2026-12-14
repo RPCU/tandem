@@ -261,6 +261,22 @@ TEST_CASE("referee: a refused car goes back to its giver; a request crossing the
   CHECK(findings[0].text.find("which player 3 runs") != std::string::npos);
 }
 
+TEST_CASE("referee: the host frees for us what a player that left held of ours") {
+  // sim-fuzz --players 3, seed 4103: player 3 carried an NPC our game runs
+  // and left; the host freed it for every game, ours too.
+  auto guest = Guest();
+  const proto::NpcId ours = regions::MakeNpcId(2, 1);
+  guest.Sent(1, proto::NpcSpawn{.npc = ours, .record = 1}, kSecond);
+  guest.Sent(1, proto::NpcHold{.npc = ours, .player = 3, .how = proto::NpcHoldKind::Carried},
+             kSecond);
+  guest.Received(1, proto::NpcHold{.npc = ours}, 2 * kSecond);
+  CHECK(Rules(guest).empty());
+  // Anything else the host would say of our NPC's hold is ours to say.
+  guest.Received(1, proto::NpcHold{.npc = ours, .player = 3, .how = proto::NpcHoldKind::Carried},
+                 3 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: a revive crosses the host's word that a V back from a crash is up") {
   // sim-fuzz --players 4, seed 7019: player 2 went down, its game crashed
   // and came back under its id; player 4's revive, started before it heard
