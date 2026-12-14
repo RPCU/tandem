@@ -50,6 +50,10 @@ std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plug
 // entity too (a hide: its detach request is then a no-op). Game thread.
 void CheckDisposeGate();
 bool DisposeAllowed(void *entity, bool attachedOnly = true);
+// Whether an entity is out of its scene now (its status +0x156 not 4:
+// pooled, streamed out, not attached yet), as the dispose gate reads it.
+// False while the gate is off (nothing read). Game thread.
+bool EntityDetached(void *entity);
 // Game thread: an entity the population system spawned is removed by it (1),
 // or left alone (2: also whenever `mayRemove` is false, the caller not knowing
 // whether a crowd manager still has it, crowd.hpp); 0: not one of its own
