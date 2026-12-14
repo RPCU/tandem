@@ -376,6 +376,8 @@ std::string Write(const Record &record) {
   for (const auto &line : record.ledger)
     if (line.find('\n') == std::string::npos)
       out += std::format("ledger {}\n", line);
+  for (const auto &kept : record.lockers)
+    out += std::format("locker {:x} {:x} {} {}\n", kept.locker, kept.record, kept.seed, kept.count);
   out += "end\n";
   return out;
 }
@@ -428,6 +430,13 @@ std::optional<Record> Read(std::string_view text) {
       record.game = line;
     } else if (key == "ledger") {
       record.ledger.emplace_back(line);
+    } else if (key == "locker") {
+      LockerKept kept;
+      auto locker = Word(line), item = Word(line), seed = Word(line);
+      if (!Number(locker, kept.locker, 16) || !Number(item, kept.record, 16) ||
+          !Number(seed, kept.seed) || !Number(line, kept.count) || kept.count <= 0)
+        return std::nullopt;
+      record.lockers.push_back(kept);
     } else if (key == "base" || key == "now") {
       const auto what = Word(line);
       if (!ReadSnapshot(what, line, key == "base" ? record.baseline : record.now, from250))

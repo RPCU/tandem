@@ -173,7 +173,7 @@ public native class TandemSaveRules extends IScriptable {
   public static native func AsksGameLocks(guest: Bool, step: Int32) -> Bool
   public static native func OffersSave(wanted: Bool, mode: Int32) -> Bool
   // A save of our own world is on disk for the trip home (VRecord.reds).
-  public static native func OwnSaveOnDisk(savesOn: Bool, joinSaved: Int32, heldEarly: Bool, checkpoint: Bool) -> Bool
+  public static native func OwnSaveOnDisk(savesOn: Bool, joinSaved: Int32, heldEarly: Bool, loadedInSession: Bool, checkpoint: Bool) -> Bool
   // The notice an action says: 0 none, 1 Saves-Failed, 2 Saves-WhenYouCan,
   // 3 Saves-NotRestored.
   public static native func NoticeOf(action: Int32, wanted: Bool, left: Int32) -> Int32

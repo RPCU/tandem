@@ -11,6 +11,24 @@ public abstract class VmStubsVRecord {
 
   public static func TandemWorldOverlay_RecordLedgerClear() -> Void {}
 
+  // The lockers' items the record says our save's lockers still hold.
+  public static func TandemWorldOverlay_RecordLockerClear() -> Void {
+    TandemVmSetStr("lockers", "");
+  }
+
+  public static func TandemWorldOverlay_RecordLocker(locker: Uint64, record: TweakDBID, seed: Uint32, count: Int32) -> Void {
+    TandemVmSetStr("lockers", TandemVmGetStr("lockers") + s"\(locker) \(TDBID.ToStringDEBUG(record)) \(seed) x\(count); ");
+  }
+
+  // Nothing held for a trade's table.
+  public static func TandemTrade_TradeItemCount(side: Int32) -> Int32 {
+    return 0;
+  }
+
+  public static func TandemTrade_TradeMoney(side: Int32) -> Int32 {
+    return 0;
+  }
+
   public static func TandemStory_CarryWords() -> array<Uint64> {
     let none: array<Uint64>;
     return none;
@@ -300,7 +318,7 @@ public func VmTestSnapshot(which: Int32) -> Void {
 
 @addMethod(TandemVRecord)
 public func VmTestCountOut(record: TweakDBID, seed: Uint32, count: Int32) -> Void {
-  this.CountOut(record, seed, count);
+  this.CountOut(77ul, record, seed, count);
 }
 
 @addMethod(CraftingSystem)
@@ -391,6 +409,9 @@ public class TandemVmTestVRecord {
     record.VmTestCountOut(t"Items.VmGun", 7u, 1);
     record.VmTestCountOut(t"Items.VmJunk", 2u, 1);
     record.VmTestCountOut(t"Items.VmJunk", 2u, 1);
+    // Taken back, then sold: our V no longer has it, the locker of our save
+    // still does (taken out of it at home).
+    record.VmTestCountOut(t"Items.VmSold", 4u, 1);
     let i = 0;
     while i < 2 {
       TandemVmSetStr("snap", "");
@@ -399,6 +420,7 @@ public class TandemVmTestVRecord {
       TandemVmAssert(!StrContains(snap, "Items.VmGun"), "the gun counted out");
       TandemVmAssert(StrContains(snap, "1 item Items.VmJunk 2 x3; "), "two of the five junk counted out");
       TandemVmAssert(StrContains(snap, "1 item Items.VmScope 3 x1; "), "the scope as it is");
+      TandemVmEqualStr(TandemVmGetStr("lockers"), "77 Items.VmSold 4 x1; ", "what our V no longer has is the locker's to give up at home, alone");
       i += 1;
     }
     // The baseline (the join's save's V) counts nothing out.
