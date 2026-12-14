@@ -234,6 +234,8 @@ private:
   // another channel than the roster: NeedPlayer), what named it and when.
   std::map<proto::PlayerId, std::pair<std::string, std::uint64_t>> m_unknownEarly;
   std::map<proto::NpcId, std::pair<std::string, std::uint64_t>> m_unknownNpcEarly; // the same
+  // ...and an unreliable word on one gone "away" (NeedShown): what to tell, since when.
+  std::map<proto::NpcId, std::pair<std::string, std::uint64_t>> m_notShownEarly;
   bool m_lossy{};               // the message at hand travels on the State channel
   std::uint64_t m_welcomedUs{}; // a guest's: when the host welcomed us
   std::map<proto::NpcId, Npc> m_npcs;
@@ -274,6 +276,8 @@ private:
   std::map<proto::PlayerId, LifeOf> m_lives;
   std::map<proto::PlayerId, Since> m_time;
   std::map<proto::PlayerId, std::pair<proto::Seat, std::uint64_t>> m_seats;
+  // Since when a player streams a vehicle while seated in another's (Moved).
+  std::map<proto::PlayerId, std::uint64_t> m_seatMovesUs;
   std::map<std::pair<proto::PlayerId, proto::PlayerId>, Since> m_revives; // reviver, target
   std::map<proto::PlayerId, std::uint64_t> m_wasDownUs;                   // last seen down at
   std::map<proto::PlayerId, std::uint64_t> m_leftUs;                      // left the roster at
@@ -389,6 +393,13 @@ private:
 
 // "PlayerState", "NpcStrike"... for a Message index.
 const char *MessageName(std::size_t index);
+
+// A message of the wire journal's domains in one line (Referee::OnJournal),
+// "" for one of another domain; each NPC and vehicle it names followed by
+// what the callbacks say of it (none: its id).
+std::string Describe(const proto::Message &message,
+                     const std::function<std::string(proto::NpcId)> &npcBelief = {},
+                     const std::function<std::string(proto::TrafficId)> &carBelief = {});
 
 // Who may send a message (by Message index): only the host, only a guest,
 // or either, checked by its own rules (the sender's name, the NPC's owner).

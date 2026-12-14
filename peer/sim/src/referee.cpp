@@ -514,25 +514,22 @@ void Referee::Attach(Endpoint &endpoint) {
       });
 }
 
-std::string Referee::JournalLine(bool sent, p::PlayerId peer, const p::Message &message) const {
+std::string Describe(const p::Message &message,
+                     const std::function<std::string(p::NpcId)> &npcBelief,
+                     const std::function<std::string(p::TrafficId)> &carBelief) {
   const auto ids = [](const auto &list) {
     std::string text;
     for (const auto id : list)
       text += std::format(" {:#x}", id);
     return text;
   };
-  // What we believe of an NPC, of a vehicle, after the message.
   const auto npc = [&](p::NpcId id) {
-    const auto known = m_npcs.find(id);
-    const auto shown = known == m_npcs.end() ? std::string{"unknown"}
-                       : known->second.live  ? std::string{"shown"}
-                                             : std::format("gone {}", known->second.goneReason);
-    return std::format(" | npc {}: player {}'s, {}", id, OwnerOf(id), shown);
+    return npcBelief ? npcBelief(id) : std::format(" npc {}", id);
   };
   const auto car = [&](p::TrafficId id) {
-    return std::format(" | car {:#x}: player {}'s", id, CarOwnerOf(id));
+    return carBelief ? carBelief(id) : std::format(" car {:#x}", id);
   };
-  std::string what = std::visit(
+  return std::visit(
       [&](const auto &m) -> std::string {
         using M = std::decay_t<decltype(m)>;
         if constexpr (std::is_same_v<M, p::Welcome>)
@@ -558,6 +555,9 @@ std::string Referee::JournalLine(bool sent, p::PlayerId peer, const p::Message &
           return std::format("ResyncRequest domains {:#x}", m.domains);
         else if constexpr (std::is_same_v<M, p::OwnedDigest>)
           return std::format("OwnedDigest seq {} npcs {:#x} count {}", m.seq, m.npcs, m.count);
+        else if constexpr (std::is_same_v<M, p::Seat>)
+          return std::format("Seat player {} rev {} vehicle {:#x} seat {:#x} owner {}", m.player,
+                             m.revision, m.vehicle, m.seat, m.owner);
         else if constexpr (std::is_same_v<M, p::NpcSpawn>)
           return std::format("NpcSpawn{}", npc(m.npc));
         else if constexpr (std::is_same_v<M, p::NpcGone>)
@@ -598,6 +598,22 @@ std::string Referee::JournalLine(bool sent, p::PlayerId peer, const p::Message &
           return {};
       },
       message);
+}
+
+std::string Referee::JournalLine(bool sent, p::PlayerId peer, const p::Message &message) const {
+  // What we believe of an NPC, of a vehicle, after the message.
+  const auto what = Describe(
+      message,
+      [&](p::NpcId id) {
+        const auto known = m_npcs.find(id);
+        const auto shown = known == m_npcs.end() ? std::string{"unknown"}
+                           : known->second.live  ? std::string{"shown"}
+                                                 : std::format("gone {}", known->second.goneReason);
+        return std::format(" | npc {}: player {}'s, {}", id, OwnerOf(id), shown);
+      },
+      [&](p::TrafficId id) {
+        return std::format(" | car {:#x}: player {}'s", id, CarOwnerOf(id));
+      });
   if (what.empty())
     return what;
   return std::format("wire {} {} {}", sent ? "to" : "from", peer, what);
@@ -665,9 +681,20 @@ void Referee::NeedShown(p::NpcId npc, const char *what) {
       known->second.goneReason != p::kGoneAway ||
       m_nowUs - known->second.goneUs < m_options.limits.notSharedGraceUs)
     return;
-  Add("authority.not-shared",
-      std::format("{} names npc {}, which the host no longer shares with us ({:.1f} s ago)", what,
-                  npc, static_cast<double>(m_nowUs - known->second.goneUs) / 1e6));
+  const auto told =
+      std::format("{} names npc {}, which the host no longer shares with us ({:.1f} "
+                  "s ago)",
+                  what, npc, static_cast<double>(m_nowUs - known->second.goneUs) / 1e6);
+  // An unreliable word (a twitch) may overtake the reliable spawn that
+  // shows it to us again, on another channel: told only if none comes
+  // within 2 s (Tick), as an unknown NPC's (sim-fuzz --players 4, seed 5019:
+  // our own NPC, gone with our world as it was rebuilt, inherited by the
+  // host, whose twitches crossed its spawn to us on chaos's lossy link).
+  if (m_lossy) {
+    m_notShownEarly.try_emplace(npc, told, m_nowUs);
+    return;
+  }
+  Add("authority.not-shared", told);
 }
 
 void Referee::NeedPresent(p::PlayerId player, const char *what) {
@@ -2663,7 +2690,17 @@ void Referee::Moved(p::PlayerId subject) {
     return;
   const auto &[where, sinceUs] = seat->second;
   if (where.vehicle == 0 || where.owner == p::kNoPlayer || where.owner == subject ||
-      m_nowUs - sinceUs < m_options.limits.seatGraceUs)
+      m_nowUs - sinceUs < m_options.limits.seatGraceUs) {
+    m_seatMovesUs.erase(subject);
+    return;
+  }
+  // Its seat rides the Event channel, its vehicle's states the State
+  // channel: a Seat lost and sent again comes after the states that follow
+  // it (sim-fuzz --players 4, seed 7024: a guest out of the host's car and
+  // into its own, both through the host's bad link). Told once its states
+  // kept coming that long with no other seat said.
+  const auto first = m_seatMovesUs.try_emplace(subject, m_nowUs).first->second;
+  if (m_nowUs - first < m_options.limits.reliableLagUs)
     return;
   auto &rate = m_rates[{2000, subject}];
   if (rate.flaggedUs != 0 && m_nowUs - rate.flaggedUs < kAgainUs)
@@ -2834,6 +2871,7 @@ void Referee::Note(const p::Message &message, bool sent) {
             m_time.try_emplace(m.player, Since{m_nowUs});
         } else if constexpr (std::is_same_v<M, p::Seat>) {
           m_seats[m.player] = {m, m_nowUs};
+          m_seatMovesUs.erase(m.player);
         } else if constexpr (std::is_same_v<M, p::VehicleState>) {
           if (!sent)
             Moved(m.player);
@@ -2920,6 +2958,16 @@ void Referee::Tick(std::uint64_t nowUs) {
       return false;
     Add("ids.unknown-player", std::format("{} names player {}, who was never in the session",
                                           early.second.first, early.first));
+    return true;
+  });
+  std::erase_if(m_notShownEarly, [&](const auto &early) {
+    const auto known = m_npcs.find(early.first);
+    if (known == m_npcs.end() || known->second.live || known->second.dead ||
+        known->second.goneReason != p::kGoneAway)
+      return true; // shown again (or dead: other rules)
+    if (nowUs - early.second.second <= 2'000'000)
+      return false;
+    Add("authority.not-shared", early.second.first);
     return true;
   });
   std::erase_if(m_unknownNpcEarly, [&](const auto &early) {
