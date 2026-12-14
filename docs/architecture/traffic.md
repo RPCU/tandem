@@ -515,7 +515,12 @@ that moves the vehicle owns it"), with no copy spawned on top of it.
    player's `Seat` arrives, the puppet's car copy is that body
    (`TandemTraffic.TakeAdopted`): the car never pops, and the puppet sits
    where the driver sat, half a second later (the driver's unmount lands
-   first; not yet run in game).
+   first). An NPC put out is watched for 3 s (`TandemEvicted`) and put
+   out again while it is back in the car: a rider the occupant spawner
+   had just spawned for the partner nearing the car (Occupants) was
+   still being seated, and its seat came back (traffic-host on 2.51,
+   2026-12-14: the puppet sat in the back). The puppet waits that long
+   for its own seat (`TandemTraffic.SeatBeingFreed`), then takes another.
 4. From then on it is `Seat` + `VehicleState` from the thief, 30 Hz, as
    any car a player drives. When they get out it is a car they left
    parked.
