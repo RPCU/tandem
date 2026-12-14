@@ -1000,6 +1000,18 @@ public class TandemScenes {
     return this.m_cameraLive;
   }
 
+  // "Stop watching" pressed in the host's moment (Spectate.reds): our own
+  // eyes for the rest of this play. In a cutscene the host's view would
+  // come back at once on our scene camera (GuestFrame: in the moment, the
+  // views on), "Leave the host's camera" on the same key: a second press
+  // for what the first asked (read offline, 2026-12-14).
+  public func KeepOwnEyes() -> Void {
+    if !this.m_cameraOff {
+      this.m_cameraOff = true;
+      TandemNative.Log("scene: our own eyes for the rest of this play (the player stopped watching)");
+    }
+  }
+
   private func CloseWatch() -> Void {
     if this.m_watchOpen {
       this.m_watchOpen = false;

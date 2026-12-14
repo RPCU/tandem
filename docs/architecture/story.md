@@ -437,7 +437,10 @@ story restrict` (report), `story restrict on|off REC` (a test
       (`spectate: watching … our V parked: (a) a cutscene…`), a change of
       reason `spectate: still watching, now …`, the end `our own V again
 (the reason is over): …`. "Stop watching" (`Choice1`) declines until
-      that reason ends; watching also stops when the host's scene turns
+      that reason ends, and the scene's camera for that play
+      (`TandemScenes.KeepOwnEyes`: in a cutscene the host's view came back
+      at once on it, a second press to leave; read offline 2026-12-14, not
+      run); watching also stops when the host's scene turns
       private, the guest goes apart, the host vanishes or the session ends
       (`GuestLeave`). `spectate = off` (`tandem.ini`) keeps a guest's own V
       in every moment.

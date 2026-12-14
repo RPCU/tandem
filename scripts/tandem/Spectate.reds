@@ -659,6 +659,11 @@ public class TandemSpectate {
       if TandemStory.SpectateLeave() {
         // (Its own choice is undone with it: offered again (g).)
         TandemNative.Log("spectate: the player stops watching");
+        // Nor the scene's camera in its place (one press, our own eyes).
+        let scenes = this.m_story.Scenes();
+        if IsDefined(scenes) {
+          scenes.KeepOwnEyes();
+        }
         this.Finish(false);
       }
     }
