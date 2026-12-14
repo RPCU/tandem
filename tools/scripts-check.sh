@@ -79,11 +79,13 @@ scc=$scc_link/bin/scc
 # The base, read-only from the game: its original bundle, the other mods'
 # r6/scripts, and the .reds files under red4ext/plugins. Ours are excluded.
 # Parallel checks share the copy: one refreshes it at a time (exclusive), the
-# others only read it while they compile (shared).
+# others only read it while they compile (shared). No --prune-empty-dirs: a
+# game whose r6/scripts holds ours alone would send no r6/scripts, and the
+# copy kept another game's mods (the Steam game's, against an instance).
 mkdir -p "$base"
 exec 9>"$base.lock"
 flock 9
-if ! rsync --rsh='ssh -o ConnectTimeout=5' --protect-args -rtR --delete --delete-excluded --prune-empty-dirs \
+if ! rsync --rsh='ssh -o ConnectTimeout=5' --protect-args -rtR --delete --delete-excluded \
   --exclude=/r6/scripts/tandem/ --exclude=/red4ext/plugins/tandem/ \
   --include=/r6/cache/final.redscripts --include=/r6/cache/final.redscripts.bk \
   --include='*/' --include='*.reds' --exclude='*' \
@@ -115,7 +117,8 @@ done
 ln -s "$ours" "$work/r6/scripts/tandem"
 ln -s "$bundle" "$work/r6/cache/final.redscripts"
 for entry in "$base"/red4ext/plugins/*; do
-  [ -e "$entry" ] && printf '%s\n' "$entry"
+  # (A plugin with no script of its own: its folder stays empty.)
+  [ -n "$(find "$entry" -name '*.reds' -print -quit 2>/dev/null)" ] && printf '%s\n' "$entry"
 done >"$work/paths.txt"
 
 status=0
