@@ -229,6 +229,12 @@ push`, another V's push given, held to another game's word, put at a
   collisions on, a bag broke the box beside it, then itself once put at
   its rest, and read 2,090 m off (its body gone: 0 0 0), props-guest
   2026-12-05.
+  Only a node whose own filter can be read is zeroed: no getter reads a
+  body's, and a dynamic mesh or physical destruction node has no
+  `filterData` (RTTI, 2.51), so zeroed it could never be given its
+  collisions back and, dynamic again, fell through everything (pass-2
+  review, 2026-12-14). Such a node is held with its collisions on
+  (`prop held colliding`, a fallback).
 - **Shielded** (`NodeShield`, `props::ShieldUntil`): a break is decided by
   the game that runs the prop (or a V's real hit), never by our placing.
   Our destructible instance held to another game's word, or put somewhere

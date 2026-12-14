@@ -170,6 +170,9 @@ constexpr Info kCatalogue[] = {
      "a prop our game touched in another game's area got no word from it: put back"},
     {"prop not recorded", Degraded, Fallback,
      "the session's record of moved props is full: a player who comes later sees it unmoved"},
+    {"prop held colliding", Degraded, Fallback,
+     "a street prop held to another game's word keeps its collisions (its node has no filter to "
+     "put back): it may shove what it passes"},
     {"boss state", Degraded, Fallback,
      "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
     {"held device unshared", Degraded, Fallback,
