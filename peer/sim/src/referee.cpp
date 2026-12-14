@@ -924,9 +924,18 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     Add("authority.not-owner", std::format("the host passed us {} for npc {}, which player {} runs",
                                            name, NpcOf(message), OwnerOf(NpcOf(message))));
   // (The host's record letting go of one of ours, NpcGone "away": nobody
-  // could take it over, or our set named one it no longer holds.)
+  // could take it over, or our set named one it no longer holds. ...or of
+  // another player's hold on one of ours: that player left, and the host
+  // frees what it held for every game, ours too, whose world frees its NPC
+  // on the leave without a word (RemovePlayer; sim-fuzz --players 3, seed
+  // 4103: "the host sent NpcHold about npc …, which our game runs").)
   const auto *letGo = std::get_if<p::NpcGone>(&message);
-  if (p::ChannelOf(message) != p::Channel::State && !(letGo && letGo->reason == p::kGoneAway))
+  const auto *freed = std::get_if<p::NpcHold>(&message);
+  const auto heldBy = freed ? m_holds.find(freed->npc) : m_holds.end();
+  const bool leaverFreed = freed && freed->player == p::kNoPlayer && heldBy != m_holds.end() &&
+                           heldBy->second.player != m_self;
+  if (p::ChannelOf(message) != p::Channel::State && !(letGo && letGo->reason == p::kGoneAway) &&
+      !leaverFreed)
     for (const auto npc : OwnedBy(message))
       if (OwnerOf(npc) == m_self && !std::holds_alternative<p::NpcSpawn>(message)) {
         Add("authority.not-owner",
