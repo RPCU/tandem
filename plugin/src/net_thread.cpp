@@ -87,8 +87,10 @@ struct NetThread::Impl {
   // Our summoned car (said by the scripts when it changes): again too.
   std::optional<proto::OwnCar> lastOwnCar;
   std::optional<proto::Seat> lastSeat;
-  // When a full inbound combat queue last made us ask the host again.
+  // When a full inbound combat queue last made us ask the host again, and
+  // whether an ask is still owed (one came within 10 s of the last).
   std::uint64_t overflowResyncUs{};
+  bool overflowResyncOwed{};
   std::optional<proto::VehicleRadio> lastRadio;
   std::optional<proto::Stealth> lastStealth;
   bool lastPaused{};
@@ -616,6 +618,10 @@ struct NetThread::Impl {
       // said again by the host, whose world did not change). Before the
       // welcome there is nothing to tell: it comes the usual way.
       if (runtime.TakeWorldAnew() && wasIn && endpoint->IsJoined()) {
+        // Our old world's NPCs and bodies are not in this one, and the new
+        // scripts know none of them: gone for everyone (else the others
+        // kept them frozen for good, and a new id of ours met an old one).
+        endpoint->OurWorldAnew();
         const auto you = endpoint->You();
         runtime.PushEvent({ScriptEvent::Kind::InSession, you, {}, body});
         Story::Get().PushInbound(
@@ -1371,18 +1377,24 @@ struct NetThread::Impl {
       // its NPCs, the world or the players asks the host for it again.
       {
         const auto combat = Combat::Get().TakeOverflows();
-        if (const auto lost = runtime.TakeOverflows() + combat.dropped) {
+        if (const auto lost = runtime.TakeOverflows() + combat.dropped)
           Degradations::Get().Fallback(
               "events dropped",
               std::format("{} event(s) dropped, a queue was full (the game was not taking them)",
                           lost));
-          // Once in 10 s at most: while the game is still not taking them,
-          // what the host sends again would only be dropped again.
-          if (combat.inbound && !ended && endpoint->IsJoined() && !endpoint->IsHost() &&
-              net::NowUs() - overflowResyncUs >= 10'000'000) {
-            overflowResyncUs = net::NowUs();
-            endpoint->AskResync(proto::kDomainNpcs | proto::kDomainWorld | proto::kDomainPlayers);
-          }
+        // Once in 10 s at most: while the game is still not taking them,
+        // what the host sends again would only be dropped again. An overflow
+        // inside those 10 s (the last ask's answer dropped too, the game
+        // still stalled) keeps the ask owed until they are over: taken and
+        // forgotten, the game missed that answer for good.
+        overflowResyncOwed = overflowResyncOwed || combat.inbound;
+        if (ended || endpoint->IsHost()) {
+          overflowResyncOwed = false;
+        } else if (overflowResyncOwed && endpoint->IsJoined() &&
+                   net::NowUs() - overflowResyncUs >= 10'000'000) {
+          overflowResyncOwed = false;
+          overflowResyncUs = net::NowUs();
+          endpoint->AskResync(proto::kDomainNpcs | proto::kDomainWorld | proto::kDomainPlayers);
         }
       }
       // Our world was rebuilt (a fast travel, Consistency.reds).
