@@ -223,8 +223,10 @@ std::map<std::string, std::uint32_t> Game::Rules() const {
 }
 
 void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
-  if (goodbye && m_endpoint)
+  if (goodbye && m_endpoint) {
     m_endpoint->Leave(reason);
+    DrainLink();
+  }
   Retire();
   m_trace.reset();
   // No goodbye: the endpoint goes as a killed game's does, without a word.
@@ -248,12 +250,26 @@ void Game::Stop(const std::string &reason) {
   if (m_stopped)
     return;
   m_stopped = true;
-  if (m_endpoint)
+  if (m_endpoint) {
     m_endpoint->Leave(reason);
+    DrainLink();
+  }
   Retire();
   m_trace.reset();
   m_endpoint.reset();
   m_shaper.reset();
+}
+
+void Game::DrainLink() const {
+  // Without this a host on a shaped link never said goodbye: its Bye was
+  // still in the shaper when the shaper went, and its guests waited for the
+  // timeout (5 s) before joining again (sim-fuzz, parties, seed 4023).
+  if (!m_shaper)
+    return;
+  const auto &link = m_options.link ? *m_options.link : m_persona.link;
+  const auto heldUs = std::uint64_t{link.latencyMs + link.jitterMs} * 1000 +
+                      (link.reorder > 0.f ? net::LinkModel::kReorderHoldUs : 0) + 10'000;
+  std::this_thread::sleep_for(std::chrono::microseconds{heldUs});
 }
 
 void Game::Flag(const std::string &what, std::uint64_t nowUs) {
@@ -1621,7 +1637,19 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   bool strangerDone = !options.stranger;
   double strangerSince = 0.;
 
-  while (elapsed() < options.seconds && !g_stop) {
+  // A host that hosted again waits a while past the end for its guests: one
+  // that never heard its Bye (lost on its link) learns from the timeout
+  // (5 s) and joins again 2 to 4 s later, over its own link.
+  constexpr double kBackWithin = 20.;
+  const auto waitingForGuests = [&] {
+    if (!hostAgain || elapsed() >= hostBackAt + kBackWithin)
+      return false;
+    for (std::size_t i = 0; i < guestCount; ++i)
+      if (guests[i] && !back[i])
+        return true;
+    return false;
+  };
+  while ((elapsed() < options.seconds || waitingForGuests()) && !g_stop) {
     const double t = elapsed();
     for (std::size_t i = 0; i < guestCount; ++i) {
       const double at =
@@ -1701,6 +1729,18 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
     result.findings.push_back(finding);
     ++result.checkFailures;
     say("party: " + finding);
+  }
+  // Each guest in, and back after the host: a failure says so in words (the
+  // fuzz workflow fails a shard on a finding it does not know; a seed that
+  // failed on this alone once passed it, seed 4023).
+  for (std::size_t i = 0; i < guestCount; ++i) {
+    if (!guests[i])
+      fail(std::format("guest {} ({}) never started", i + 1, personas[i + 1]));
+    else if (!joined[i])
+      fail(std::format("guest {} ({}) never joined", i + 1, personas[i + 1]));
+    else if (hostAgain && !back[i])
+      fail(std::format("guest {} ({}) was not back {:.0f} s after the host hosted again", i + 1,
+                       personas[i + 1], kBackWithin));
   }
   result.upKbps = check.UpKbps();
   result.downKbps = check.DownKbps();

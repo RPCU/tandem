@@ -104,6 +104,9 @@ private:
       m_options.log(line);
   }
   void Retire(); // the current referee's counts into the totals
+  // After a goodbye: our shaped link delivers what is already on it (a
+  // real network does) before it goes with us.
+  void DrainLink() const;
 
   GameOptions m_options;
   Coverage &m_coverage;
