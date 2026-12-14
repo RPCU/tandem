@@ -692,6 +692,36 @@ TEST_CASE("an owner whose world is rebuilt leaves its vehicles to who stays") {
   CHECK(s->ga.proxies.contains(car));
 }
 
+// As an NPC's (regions_endpoint_test.cpp, seed 6004): a give that reached a
+// world rebuilt before it was answered is that new world's to answer.
+TEST_CASE("a taker whose world is rebuilt before it answers keeps what it takes into the new one") {
+  auto s = Start(true);
+  Place(*s->host, 0);
+  Place(*s->a, 70);
+  Place(*s->b, 85);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 2 && s->b->Linked().size() == 2; }));
+  // The host's car beside a and b: a's by the rule (it outranks b); a's game
+  // is rebuilding its world (a fast travel) as the give comes, and answers
+  // after its Epoch has gone.
+  s->ga.late = true;
+  s->h.Announce(1, {100.f, 0.f, 0.f});
+  const auto car = MakeTrafficId(s->host->You(), 1);
+  REQUIRE(s->Until([&] { return s->ga.held.size() == 1; }, 8s));
+  s->a->BumpEpoch(proto::kEpochFastTravel);
+  s->ga.late = false;
+  s->ga.proxies.erase(car);
+  s->ga.running.insert(car);
+  s->a->AnswerTraffic(car, true);
+  s->For(500ms);
+  // Its new world runs it, and nobody else (b, beside it, inherited it
+  // before: two games drove one car).
+  CHECK(s->host->TrafficOwnerOf(car) == s->a->You());
+  CHECK(s->a->OwnsTraffic(car));
+  CHECK(s->ga.lost == 0);
+  CHECK_FALSE(s->gb.running.contains(car));
+  CHECK_FALSE(s->h.running.contains(car));
+}
+
 TEST_CASE("a time skip or a frozen game keeps its vehicles: its traffic still drives them") {
   auto s = Start();
   Place(*s->host, 0);

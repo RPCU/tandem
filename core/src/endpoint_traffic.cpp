@@ -695,9 +695,16 @@ void Endpoint::InheritTrafficOf(proto::PlayerId owner, bool gone, std::vector<Se
   for (const auto &[id, info] : m_players)
     if (id != owner && m_links.Linked(id, owner))
       candidates.insert(id);
+  // A vehicle given to it whose answer has not come was not in the world it
+  // rebuilt: the give reached the new one, which answers it (as an NPC's,
+  // InheritNpcsOf).
+  const auto answerDue = [&](proto::TrafficId id) {
+    const auto it = m_trafficHandoffs.find(id);
+    return it != m_trafficHandoffs.end() && it->second.state && it->second.to == owner;
+  };
   std::vector<proto::TrafficId> theirs;
   for (const auto &[id, spawn] : m_traffic)
-    if (TrafficOwnerOf(id) == owner)
+    if (TrafficOwnerOf(id) == owner && (gone || !answerDue(id)))
       theirs.push_back(id);
   for (const auto id : theirs) {
     const auto &spawn = m_traffic.at(id);

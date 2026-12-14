@@ -1674,6 +1674,15 @@ private:
     const auto it = m_handovers.find(npc);
     return it != m_handovers.end() && (it->second.from == player || it->second.to == player);
   }
+  // Host: `npc` was given to `player`, whose answer has not come. Its world
+  // rebuilt meanwhile (its Epoch), the NPC was not in the world that went:
+  // the give reached the new one, which answers it (accepted: it runs it).
+  // Inherited from it then, two games ran it until it heard (sim-fuzz
+  // --players 4, seed 6004).
+  bool AnswerDue(proto::NpcId npc, proto::PlayerId player) const {
+    const auto it = m_handovers.find(npc);
+    return it != m_handovers.end() && it->second.state && it->second.to == player;
+  }
   std::uint64_t m_handoversDone{}, m_inherited{};
   // Host: NPCs an heir inherited from a live owner (its world rebuilt), the
   // owner and when: its game's word that they went may cross the move.
