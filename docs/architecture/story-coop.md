@@ -254,8 +254,9 @@ model). Then:
   - **with the game's archives** (`-- --host anya`): `own_catalog.inc`
     regenerated, the host's world rescanned.
     What is skipped is printed (`not checked: …`; `-- --strict` fails on
-    it). The cache on 2026-12-13 is 2.50's (crawled 2026-11-28): nothing
-    has been resolved against 2.51's archives. A TweakDB record and a
+    it). The cache is 2.51's (crawled 2026-12-14, on the game machine
+    itself: tools/archive with `--host ''` and TANDEM_RTTI, 2.51's RTTI
+    dump): 61 of 61 entries resolve, the three indexes regenerate. A TweakDB record and a
     moment's `quest:TEXT` are resolved by the running game alone.
 - **At run time** (`plugin/src/exceptions.cpp`, the first frame): a path
   the game's resource depot does not have, a record its TweakDB lacks, is
