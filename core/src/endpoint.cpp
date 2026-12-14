@@ -579,6 +579,8 @@ void Endpoint::AskResync(std::uint8_t domains) {
     m_difficulty.reset();
     m_sessionLevel.reset();
     m_deaths.Clear();
+    // (Time and weather: a load of ours has its save's until the next World.)
+    m_world.reset();
   }
   if (domains & proto::kDomainNpcs) {
     others(m_bossStates);
