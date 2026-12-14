@@ -223,7 +223,8 @@ struct HomeInput {
   bool matches{};       // the loaded V (read again each second) is that record's baseline
   bool playing{};       // the world plays (no loading screen, a V)
   bool blocked{};       // the game's own save locks are on
-  std::int8_t saved{};  // since a save was asked: 0 no word, 1 written, -1 failed
+  std::int8_t saved{};  // since a save was asked (JoinSaving: the join's, else the home
+                        // save): 0 no word, 1 written, -1 failed
   bool given{};         // the gains are given (and read back)
 };
 inline constexpr double kHomeSettle = 2.0; // a load plays this long before the record

@@ -215,12 +215,17 @@ struct Hand {
   std::string file; // "": none
   bool owing{};
 };
+// A record in hand goes on into the next session: one owing (given at this
+// load, in no save yet), or the last session's when nothing was loaded
+// since (a checkpoint's leave and join again: a load empties the hand). The
+// V in memory holds its gains, the save on disk does not: one record
+// carries both sessions home.
+bool Continues(const Hand &hand);
 // A session's record begins, its file named by `stamp` (the join's save's
 // when one was written, else the wall clock now) moved past the names in
-// `taken`. A record owing goes on instead, its baseline, session and file
-// kept (the V in memory holds its gains, the save on disk does not: one
-// record carries both sessions home); true then, and `baseline` is not
-// taken. Else the hand is a new record from `baseline`.
+// `taken`. One that Continues goes on instead, its baseline, session and
+// file kept; true then, and `baseline` is not taken. Else the hand is a new
+// record from `baseline`.
 bool Begin(Hand &hand, std::uint64_t stamp, const Snapshot &baseline,
            const std::vector<std::string> &taken);
 

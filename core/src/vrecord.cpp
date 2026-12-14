@@ -233,6 +233,21 @@ std::size_t Fix::Size() const {
          vehicles.size() + boosts.size();
 }
 
+namespace {
+// What a perk level costs, by its key (the script's gamedataNewPerkType as
+// a number): a Relic perk (Espionage_Central_Milestone_1 76 ..
+// Espionage_Right_Perk_1_1 84, final-2.51.reds 4111-4119) is paid in
+// "Espionage" points, 3 for a milestone (76, 81, 83: IsEspionageMilestonePerk,
+// 40851); any other one "Primary" point (BuyNewPerk, 40615).
+std::pair<const char *, std::int32_t> PerkCost(const std::string &perk) {
+  std::int32_t type = -1;
+  const auto [end, error] = std::from_chars(perk.data(), perk.data() + perk.size(), type);
+  if (error != std::errc{} || end != perk.data() + perk.size() || type < 76 || type > 84)
+    return {"Primary", 1};
+  return {"Espionage", type == 76 || type == 81 || type == 83 ? 3 : 1};
+}
+} // namespace
+
 Fix Restore(const Snapshot &target, const Snapshot &actual) {
   Fix fix;
   // The development: what the target has more of (never less).
@@ -255,13 +270,15 @@ Fix Restore(const Snapshot &target, const Snapshot &actual) {
     fix.perks = more(target.perks, actual.perks, false);
     fix.attributes = more(target.attributes, actual.attributes, false);
     // Points: the target's unspent, plus what the purchases still to make
-    // cost (a perk level a "Primary" point, an attribute point an
-    // "Attribute" one): a level-up's points at home pay for them already
-    // (nothing added), points the session got elsewhere (a reward) do not.
+    // cost (a perk level a "Primary" point, a Relic one "Espionage" ones:
+    // PerkCost; an attribute point an "Attribute" one): a level-up's points
+    // at home pay for them already (nothing added), points the session got
+    // elsewhere (a reward) do not.
     auto wanted = target.points;
     for (const auto &[perk, level] : fix.perks) {
       const auto it = actual.perks.find(perk);
-      wanted["Primary"] += level - (it == actual.perks.end() ? 0 : it->second);
+      const auto [kind, each] = PerkCost(perk);
+      wanted[kind] += each * (level - (it == actual.perks.end() ? 0 : it->second));
     }
     for (const auto &[attribute, points] : fix.attributes) {
       const auto it = actual.attributes.find(attribute);
@@ -498,9 +515,11 @@ std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &
   return files;
 }
 
+bool Continues(const Hand &hand) { return !hand.file.empty() && !hand.record.applied; }
+
 bool Begin(Hand &hand, std::uint64_t stamp, const Snapshot &baseline,
            const std::vector<std::string> &taken) {
-  if (hand.owing && !hand.file.empty()) {
+  if (Continues(hand)) {
     hand.owing = false;
     hand.record.applied = false;
     return true;

@@ -587,9 +587,10 @@ and `VRecord.reds`:
    is the fallback `v
 record failed`, with its count. The V now's unique items' own state is
    read 24 items a tick in the session (the 5 s snapshot reads quantities
-   only). Known limits: `story.md`, "What is not overlaid, and why"; an
-   Espionage perk bought with points the session got elsewhere (counted
-   as Primary).
+   only). A perk level's point is a Primary one, a Relic perk's
+   Espionage ones (3 for a milestone: `vrecord::Restore`'s `PerkCost`;
+   until 2026-12-14 a Relic perk gave a spare Primary point at each trip
+   home). Known limits: `story.md`, "What is not overlaid, and why".
 5. **A crash** (either game, any moment): the disk has the join's save
    and the last record (at most 5 s old). The next load of that V runs
    step 4. A record that is not the loaded V's waits (`v record
@@ -625,7 +626,10 @@ The old steps (`leave = stay|save|reload`, below) are the path with
 `host_world = off`: the guest's world was never the host's, so it is put
 back in place (as is a session whose join's save failed). A `checkpoint`
 with the host's world on writes the record and joins again, nothing
-loaded: the record already bounds a crash's loss to 5 s.
+loaded: the record already bounds a crash's loss to 5 s, and the same
+record goes on into the session joined again (`vrecord::Continues`: a
+record in hand, no load since; until 2026-12-14 a second one began from
+the V with the first leg's gains, which no save matched).
 
 ### A guest's save in a session
 
