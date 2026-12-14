@@ -886,8 +886,9 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Leave();
   }
 
-  // Our game showed the prompt of a point of no return: as the host of a
-  // session, its guests are told (story::TellNoReturn). Each tick.
+  // Our game passed a point of no return (its quest system's checkpoint, or
+  // the rewards prompt): as the host of a session, its guests are told
+  // (story::TellNoReturn). Each tick.
   private func TellNoReturn() -> Void {
     if TandemStory.TellNoReturn(TandemNative.IsHost(), this.m_inGame) {
       TandemNative.Log("story: our point of no return: the guests are told the ending follows");

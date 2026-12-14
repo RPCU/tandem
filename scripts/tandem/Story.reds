@@ -2375,11 +2375,14 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_forcedPrivate = Equals(command, "story private on");
       this.m_lastPrivateCheck = 0.0;
       TandemNative.Log(s"story: test private scene \(this.m_forcedPrivate ? "on" : "off")");
-    } else if Equals(command, "story noreturn") || Equals(command, "story credits") {
-      // (test) as if our game showed the point-of-no-return prompt, or
+    } else if Equals(command, "story noreturn") || Equals(command, "story noreturn checkpoint") || Equals(command, "story credits") {
+      // (test) as if our game showed the point-of-no-return prompt, or its
+      // quest system ran the checkpoint flagged pointOfNoReturn, or it
       // rolled an ending's credits (story-noreturn-host).
       if Equals(command, "story noreturn") {
         TandemStory.NoteNoReturn();
+      } else if Equals(command, "story noreturn checkpoint") {
+        TandemStory.NoteNoReturnCheckpoint();
       } else {
         TandemStory.NoteCredits();
       }
@@ -2546,11 +2549,12 @@ protected cb func OnEnterScenario(prevScenario: CName, userData: ref<IScriptable
 // host in a session tells its guests on the next tick
 // (TandemSystem.TellNoReturn). That node runs only when the save before
 // the point of no return is loaded after an ending (q115_00_hanako: behind
-// the fact added_ponr_rewards; the ending art by q201..q204_done): the
-// session ended at the credits, so this tells nobody in a campaign. The
-// warning before the ending is a quest tutorial popup (onscreens
-// point_of_no_return), which no signal tells from another: not told
-// (story-audit.md, finding 6).
+// the fact added_ponr_rewards; the ending art by q201..q204_done). In a
+// campaign the passing itself is told: the plugin's quest node hook sees
+// the checkpoint flagged pointOfNoReturn run (research story.md §13.389);
+// the warning popup before it is a quest tutorial popup like 123 others.
+// Phantom Liberty's checkpoint is a scene's own node, which the hook never
+// sees: not told (story-audit.md, finding 6).
 // job thread safe: the wrapped method, then one native that stores a flag
 @wrapMethod(PopupsManager)
 protected cb func OnSpawnPonRRewardsScreen(evt: ref<ShowPointOfNoReturnPromptEvent>) -> Bool {
