@@ -52,7 +52,10 @@ public:
   // The record to send to everyone when it is new or changed (its revision
   // counted here; quiet when it is new and nobody's doing: the device was
   // like that); nullopt for a repeat, or when the record is full.
-  std::optional<proto::DeviceState> Report(proto::DeviceState state);
+  // `quiet`: our new world's answer after a save loaded inside the session
+  // (Anew): a change is a record to set, never one to play (a barrel its
+  // save has blown up would blow up on every screen).
+  std::optional<proto::DeviceState> Report(proto::DeviceState state, bool quiet = false);
 
   // Host: a guest's request to make a device something.
   enum class Verdict {
@@ -71,11 +74,47 @@ public:
   const std::map<Key, proto::DeviceState> &All() const { return m_devices; }
   std::size_t Size() const { return m_devices.size(); }
   void Clear() { m_devices.clear(); }
+  // Host: a device our new world has nothing of (Anew); true if it was kept.
+  bool Forget(const Key &key) { return m_devices.erase(key) > 0; }
   // The same on the host and on a guest that has every record.
   std::uint32_t Digest() const;
 
 private:
   std::map<Key, proto::DeviceState> m_devices;
+};
+
+// Host: a save of ours loaded inside the session (Endpoint::OurWorldAnew,
+// research §13.349): the record is our old world's. Our new world's game is
+// asked about every device it holds, as a guest's question is
+// (DeviceAsked): each it has a state for says it again (Answer: a change is
+// set quietly on every copy); once our game is heard in its new world (its
+// V's state, or an answer) and kAnewGraceUs has passed, the ones it said
+// nothing of are forgotten (Due), and every guest is sent the record again
+// (DeviceSet): its copy of those goes back to what its own save had, as for
+// a device the session never touched. Nothing is emptied in between: a
+// guest sees the old word until the new one replaces it.
+inline constexpr std::uint64_t kAnewGraceUs = 3'000'000;
+class Anew {
+public:
+  // The questions: every device of the record (kept until answered or due),
+  // with the grace our game has once heard (Timing::anewGrace).
+  void Begin(const Ledger &record, std::uint64_t graceUs = kAnewGraceUs);
+  bool Asking() const { return m_on; }
+  // Our game's word on a device: true when it answers our question (taken
+  // off the list; our game is heard).
+  bool Answer(const Key &key, std::uint64_t nowUs);
+  // Our game is in its new world: the grace starts (once).
+  void Heard(std::uint64_t nowUs);
+  // The grace is over: the devices never answered, and the questions end.
+  // None: not over yet (or nothing asked).
+  std::optional<std::vector<Key>> Due(std::uint64_t nowUs);
+  void Clear();
+
+private:
+  std::set<Key> m_asked;
+  bool m_on{};
+  std::uint64_t m_graceUs{kAnewGraceUs};
+  std::uint64_t m_untilUs{}; // 0: our game not heard yet
 };
 
 // Host: who breached what (Breach Protocol, devices.md). A network is
@@ -96,6 +135,12 @@ public:
   proto::PlayerId By(const Key &network, const Ledger &record) const;
   proto::PlayerId ByNpc(proto::NpcId npc) const;
   std::size_t Size() const { return m_networks.size() + m_npcs.size(); }
+  // Host: our old world's breaches (a save loaded inside the session): its
+  // networks are as our new world has them (the record's word), its NPCs gone.
+  void Clear() {
+    m_networks.clear();
+    m_npcs.clear();
+  }
 
 private:
   std::map<Key, proto::PlayerId> m_networks;
