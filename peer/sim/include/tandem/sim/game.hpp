@@ -51,6 +51,9 @@ struct GameOptions {
   std::function<void(const std::string &)> log;
   // A golden trace of the endpoint (tandem/trace.hpp), "": none.
   std::filesystem::path traceFile;
+  // The referee's wire journal in the log (Referee::OnJournal; sim.md, "The
+  // wire journal").
+  bool wire{};
   // This game's network, each way, instead of its persona's (RunParty).
   std::optional<net::LinkShape> link;
 };
@@ -164,6 +167,7 @@ struct PairOptions {
   std::string storyFile;
   std::function<void(const std::string &)> log; // lines prefixed "host: ", "guest: "
   std::filesystem::path traceDir; // golden traces: host.ttrace, guest.ttrace ("": none)
+  bool wire{};                    // each game's wire journal in the log (GameOptions::wire)
 };
 struct PairResult {
   bool joined{};
@@ -197,6 +201,11 @@ struct PartyOptions {
   double hostQuitsAt{0.};
   // A game one protocol behind tries to join a third into the run.
   bool stranger{};
+  // Golden traces of every game (tandem/trace.hpp), "": none: host.ttrace,
+  // guest-K.ttrace (guest-K-2.ttrace its next session), host-again.ttrace
+  // the host that hosts again.
+  std::filesystem::path traceDir;
+  bool wire{}; // each game's wire journal in the log (GameOptions::wire)
 };
 struct PartyResult {
   std::uint32_t guestsJoined{};  // guests that were in the session at some point

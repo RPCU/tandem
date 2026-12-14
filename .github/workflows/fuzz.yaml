@@ -3,8 +3,10 @@ name: Fuzz
 # Simulated games against each other (docs/architecture/sim.md): pairs and
 # parties of three and four, hundreds of seeds, from a tandem-peer built with
 # AddressSanitizer (`task sim:fuzz:asan`). A referee: or sim-check: finding,
-# a sanitizer report or a leak fails its shard; the log names the seed
-# (`tandem-peer sim-fuzz --first SEED --seeds 1 [--players N]` plays it again).
+# a sanitizer report or a leak fails its shard; the log names the seed and the
+# command that plays it again, and a failed seed's golden traces and whole log
+# (every game's wire journal in it: sim.md, "The wire journal") are the
+# shard's artifact (`fuzz-failed-SHARD`).
 on:
   pull_request:
     paths:
@@ -134,10 +136,15 @@ jobs:
           echo "seeds $first..$(( first + SEEDS - 1 )), $SECONDS_EACH s each, $PLAYERS players"
           set +e
           build/asan/peer/tandem-peer sim-fuzz --players "$PLAYERS" --seeds "$SEEDS" \
-            --first "$first" --seconds "$SECONDS_EACH" --pace 4 --quiet 2>&1 | tee fuzz.log
+            --first "$first" --seconds "$SECONDS_EACH" --pace 4 --quiet \
+            --keep-failed fuzz-failed 2>&1 | tee fuzz.log
           status=${PIPESTATUS[0]}
           set -e
           grep -E 'sim-fuzz: (soak|[0-9]+ of)' fuzz.log >>"$GITHUB_STEP_SUMMARY" || true
+          # Each failed seed: what it found and the command that plays it
+          # again (the artifact holds its traces and its log).
+          grep -E 'FAILED|sim-fuzz:   ' fuzz.log >>"$GITHUB_STEP_SUMMARY" || true
+          if [ -d fuzz-failed ]; then cp fuzz.log fuzz-failed/; fi
           if [ "$status" = 0 ]; then exit 0; fi
           # A sanitizer's report or a crash: always a failure.
           if [ "$status" != 1 ] || grep -qE 'AddressSanitizer|LeakSanitizer|runtime error' fuzz.log; then
@@ -149,3 +156,11 @@ jobs:
           # alone, no finding, and its shard passed while parties had a list
           # of known findings).
           exit 1
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-failed-${{ matrix.shard }}
+          path: fuzz-failed/
+          retention-days: 7
+          if-no-files-found: ignore

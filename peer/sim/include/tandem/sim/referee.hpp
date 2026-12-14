@@ -130,6 +130,19 @@ public:
   void OnFinding(std::function<void(const Finding &)> callback) {
     m_onFinding = std::move(callback);
   }
+  // The wire journal (sim.md, "The wire journal"): each message of the
+  // ownership domains the tap sees either way (the session's players, NPC
+  // spawns, owners, hand-overs, sets, gones, reactions, epochs, regions,
+  // resyncs; shared vehicles' spawns, owners, hand-overs, claims, sets and
+  // gones), in a line with what this referee believes after it (who runs
+  // the NPC or the vehicle, whether it still shares the NPC with us).
+  // Unset: nothing formatted.
+  void OnJournal(std::function<void(const std::string &)> callback) {
+    m_onJournal = std::move(callback);
+  }
+  // The line the journal gives a message, "" for one of another domain.
+  // `sent`: ours to `peer`; else `peer`'s to us.
+  std::string JournalLine(bool sent, proto::PlayerId peer, const proto::Message &message) const;
   // Findings since the last call, in order.
   std::vector<Finding> Take();
   std::uint32_t Violations() const { return m_violations; }
@@ -210,6 +223,7 @@ private:
 
   std::vector<Finding> m_new;
   std::function<void(const Finding &)> m_onFinding;
+  std::function<void(const std::string &)> m_onJournal;
   std::uint32_t m_violations{}, m_hints{};
   std::map<std::string, std::uint32_t> m_counts;
   std::vector<std::uint64_t> m_received, m_sent;
