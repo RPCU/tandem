@@ -361,6 +361,23 @@ TEST_CASE("referee: a device's quickhack is a player's, passed on once, never ba
   later.startUs = 40 * kSecond;
   guest.Received(1, later, 40 * kSecond);
   CHECK(Rules(guest).empty());
+  // One started as another's ran out, heard (so judged by the host) after
+  // it did: a resend late on a lossy link (seed 5019).
+  auto held = tv;
+  held.startUs = 60 * kSecond;
+  guest.Received(1, held, 60 * kSecond, 60 * kSecond);
+  auto late = tv;
+  late.player = 1;
+  late.startUs = 68 * kSecond;
+  guest.Received(1, late, 71 * kSecond, 71 * kSecond);
+  CHECK(Rules(guest).empty());
+  // ...but one the host passed on while the other's held it is told.
+  auto early = tv;
+  early.startUs = 100 * kSecond;
+  late.startUs = 102 * kSecond;
+  guest.Received(1, early, 100 * kSecond, 100 * kSecond);
+  guest.Received(1, late, 103 * kSecond, 103 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.device-held"});
   // Host: a guest says it in its own name.
   auto host = Host();
   auto asked = tv;
@@ -1871,6 +1888,10 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   CHECK(Rules(guest).empty());
   guest.Tick(kSecond + 1'100'000);
   CHECK(Rules(guest).empty());
+  // (The host goes on talking: a host gone silent since may have quit with
+  // the cast unsent, below.)
+  const proto::NpcHealth word{.npc = 7, .health = 1.f};
+  guest.Received(1, word, kSecond + 2'000'000);
   guest.Tick(kSecond + 3'100'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
   guest.Received(1, stray, 5 * kSecond);
@@ -1907,12 +1928,14 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   guest.Received(1, pose, 2 * kSecond + 300'000);
   CHECK(Rules(guest).empty());
   guest.Received(1, pose, 5 * kSecond);
+  guest.Received(1, word, 6 * kSecond);
   guest.Tick(8 * kSecond + 200'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
   // So is a face long after.
   guest.Received(
       1, proto::ListenRig{.player = 3, .rig = {.npc = 7, .part = proto::kRigFace, .bones = 4}},
       9 * kSecond);
+  guest.Received(1, word, 10 * kSecond);
   guest.Tick(12 * kSecond + 200'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
 
@@ -1960,6 +1983,21 @@ TEST_CASE("referee: a listen-in body whose game went silent waits for its cast, 
   host.Received(2, proto::Ping{}, 14 * kSecond);
   host.Tick(17 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"listen.not-cast"});
+
+  // A guest: the host relayed a body and quit, its cast to us and its
+  // goodbye lost (seed 5019); nothing more comes from it.
+  auto guest = Guest();
+  const auto theirs = regions::MakeNpcId(3, 1);
+  guest.Received(1, proto::NpcSpawn{.npc = theirs, .record = 1}, kSecond);
+  guest.Received(
+      1, proto::ListenRig{.player = 3, .rig = {.npc = theirs, .part = proto::kRigFace, .bones = 4}},
+      2 * kSecond);
+  guest.Tick(6 * kSecond);
+  CHECK(Rules(guest).empty());
+  // A host that goes on talking and never casts it is told.
+  guest.Received(1, proto::NpcHealth{.npc = theirs, .health = 1.f}, 7 * kSecond);
+  guest.Tick(8 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
 }
 
 TEST_CASE("referee: the host's card is the host's word alone") {
