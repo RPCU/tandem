@@ -249,6 +249,40 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   m_talk.Rejoined();
 }
 
+void Game::LoadSave() {
+  if (m_stopped || !m_endpoint || !m_endpoint->IsJoined())
+    return;
+  const auto nowUs = net::NowUs();
+  m_coverage.Hit(m_options.host ? "session.load-host" : "session.load-guest");
+  Say("sim: a save of ours loads inside the session");
+  // What net_thread.cpp does when the new world is up (TakeWorldAnew): our
+  // old world's NPCs and bodies said gone (a host's records put right:
+  // OurRecordsAnew), our street cars said gone, a guest's resync asked.
+  m_endpoint->OurWorldAnew();
+  std::vector<p::TrafficId> cars;
+  for (const auto &[id, spawn] : m_endpoint->SharedTraffic())
+    if (m_endpoint->OwnsTraffic(id))
+      cars.push_back(id);
+  for (const auto id : cars)
+    m_endpoint->SendTrafficGone({.id = id, .reason = p::kTrafficAway});
+  if (!m_options.host)
+    m_endpoint->AskResync(p::kDomainDevices | p::kDomainWorld | p::kDomainNpcs | p::kDomainPlayers);
+  // Our game's new world: none of the old one's NPCs or cars (said gone
+  // above), its doors as the save has them, its V as the save left it (up,
+  // on foot, empty-handed). Our ids go on counting.
+  m_world->Forget();
+  m_holding = false;
+  m_streets.Rejoined();
+  m_social.Rejoined();
+  const bool wasUp = m_v.Self().life == p::Life::Up;
+  m_v.Rejoined(nowUs);
+  Outbox out;
+  m_v.Introduce(out);
+  if (!wasUp)
+    out.push_back({p::Vitals{.life = p::Life::Up}});
+  Route(out, nowUs);
+}
+
 void Game::Stop(const std::string &reason) {
   if (m_stopped)
     return;
@@ -1670,6 +1704,7 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   PartyCheck check(options.pace, options.log);
   bool quit = false, hostAgain = false;
   double hostBackAt = 0.;
+  std::vector<bool> loaded(guestCount + 1);
   // The game of another release: its Hello says the protocol before ours.
   const auto oldProtocol = static_cast<std::uint16_t>(p::kProtocolVersion - 1);
   std::unique_ptr<Endpoint> stranger;
@@ -1718,6 +1753,19 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       }
       hostAgain = true;
       say("party: the host hosts again");
+    }
+    // A game loads a save of its own inside the session, once.
+    for (std::size_t i = 0; i < options.loadsAt.size() && i <= guestCount; ++i) {
+      auto *game = i == 0 ? host.get() : guests[i - 1].get();
+      if (options.loadsAt[i] <= 0. || loaded[i] || !game ||
+          t < options.loadsAt[i] * options.seconds)
+        continue;
+      if (!game->Joined())
+        continue; // not in the session yet: when it is
+      loaded[i] = true;
+      say(i == 0 ? std::string{"party: the host loads a save"}
+                 : std::format("party: guest {} loads a save", i));
+      game->LoadSave();
     }
     if (host)
       host->Step(1ms);
@@ -2015,6 +2063,13 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
                          .playDir = options.playDir,
                          .hostQuitsAt = seed % 3 == 0 ? 0.6 : 0.,
                          .stranger = seed % 2 == 0};
+      // One seed in four has the host load a save of its own inside the
+      // session, one in four the last guest, one in four both.
+      party.loadsAt.assign(players, 0.);
+      if (seed % 4 == 1 || seed % 4 == 3)
+        party.loadsAt[0] = seed % 4 == 1 ? 0.35 : 0.3;
+      if (seed % 4 == 2 || seed % 4 == 3)
+        party.loadsAt[players - 1] = 0.5;
       party.personas.clear();
       std::string cast;
       for (std::size_t i = 0; i < players; ++i) {
@@ -2042,9 +2097,13 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       const bool ok = everyone && result.violations == 0 && result.checkFailures == 0;
       failed += ok ? 0 : 1;
       const auto said = std::format(
-          "sim-fuzz: seed {} party {}{}{}: {} ({} violation(s), {} hint(s), {} failed check(s), "
-          "{} of {} guest(s) joined{}; busiest link up {:.0f} down {:.0f} kbit/s)",
+          "sim-fuzz: seed {} party {}{}{}{}: {} ({} violation(s), {} hint(s), {} failed "
+          "check(s), {} of {} guest(s) joined{}; busiest link up {:.0f} down {:.0f} kbit/s)",
           seed, cast, party.hostQuitsAt > 0. ? ", the host quits" : "",
+          party.loadsAt[0] > 0.
+              ? (party.loadsAt[players - 1] > 0. ? ", the host and a guest load saves"
+                                                 : ", the host loads a save")
+              : (party.loadsAt[players - 1] > 0. ? ", a guest loads a save" : ""),
           party.stranger ? ", another release knocks" : "", ok ? "ok" : "FAILED", result.violations,
           result.hints, result.checkFailures, result.guestsJoined, players - 1,
           party.hostQuitsAt > 0. ? std::format(", {} back after the host", result.backAfterHost)

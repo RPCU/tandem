@@ -22,6 +22,9 @@ std::vector<std::pair<std::string, bool>> EndpointRecords(const Endpoint &h, con
   for (const auto &[npc, state] : g.BossStates())
     bosses = bosses && h.BossStates().contains(npc);
   out.emplace_back("the bosses' states", bosses);
+  // The device record (its digest heals a guest's copy; a host's own save
+  // load puts it right: devices::Anew, DeviceSet).
+  out.emplace_back("the device record", h.Devices().Digest() == g.Devices().Digest());
   // Where moved props came to rest (the world digest's share of it).
   out.emplace_back("the props' rests", h.Props().Digest() == g.Props().Digest());
   // The session's rules and level, the dead vendors: the host's word.
