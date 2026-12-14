@@ -20,7 +20,6 @@ HitReactions.reds NPCPuppet.OnRagdollEnabledEvent
 HitReactions.reds NPCPuppet.OnRagdollDisabledEvent
 Interact.reds Device.ExecuteAction
 Interact.reds Inventory.OnInteractionUsed
-Reactions.reds NPCStatesComponent.OnCombat
 Stealth.reds StimBroadcasterComponent.TriggerSingleBroadcast
 Traffic.reds VehicleObject.OnVehicleBumpEvent
 Wheels.reds VehicleObject.DamagePipelineFinalized

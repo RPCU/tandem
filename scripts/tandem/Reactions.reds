@@ -163,7 +163,16 @@ public abstract class TandemReactions {
 }
 
 // An NPC entering combat with a guest's puppet: the host's own V gets no
-// second chance or gag for it; the guest's game gets the cue.
+// second chance or gag for it; the guest's game gets the cue. Per NPC: two
+// NPCs entering combat at once (a squad: one at the guest, one at our V)
+// each keep their own answer. Vanilla's OnCombat asks the dodge of the local
+// V with this NPC's own PuppetIsNotVisible (wrapped below: only OnCombat
+// calls it) and puts the gag's GagOpportunity on this NPC (taken off again).
+// job thread safe: it writes only its own component's field and this NPC's
+// own status effect
+@addField(NPCStatesComponent)
+public let tandemNoAvoid: Bool;
+
 @wrapMethod(NPCStatesComponent)
 private final func OnCombat() -> Void {
   TandemNative.HookRan(n"Reactions.NPCStatesComponent.OnCombat");
@@ -177,25 +186,23 @@ private final func OnCombat() -> Void {
     wrappedMethod();
     return;
   }
-  let takedowns = TandemTakedowns.Get(npc.GetGame());
-  takedowns.SuppressAvoid(true);
+  let hadGag = StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.GagOpportunity");
+  this.tandemNoAvoid = true;
   wrappedMethod();
-  takedowns.SuppressAvoid(false);
+  this.tandemNoAvoid = false;
+  if !hadGag {
+    StatusEffectHelper.RemoveStatusEffect(npc, t"BaseStatusEffect.GagOpportunity");
+  }
   TandemReactions.Cue(npc, guest, 1);
 }
 
-@wrapMethod(PlayerPuppet)
-public const final func CanAvoidCombatWithDodge() -> Bool {
-  if TandemTakedowns.Get(this.GetGame()).AvoidSuppressed() {
-    return false;
-  }
-  return wrappedMethod();
-}
-
-@wrapMethod(PlayerPuppet)
-public const final func CanAvoidCombatWithGag() -> Bool {
-  if TandemTakedowns.Get(this.GetGame()).AvoidSuppressed() {
-    return false;
+// Our V's dodge out of an NPC's combat start (OnCombat, its only caller):
+// not for an NPC whose combat is with a guest's puppet.
+@wrapMethod(NPCPuppet)
+public final const func PuppetIsNotVisible() -> Bool {
+  let states = this.GetStatesComponent();
+  if IsDefined(states) && states.tandemNoAvoid {
+    return true;
   }
   return wrappedMethod();
 }

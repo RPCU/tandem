@@ -147,6 +147,7 @@ NPCPuppet.OnRagdollDisabledEvent adb4216e9a7b 2.51
 NPCPuppet.OnRagdollEnabledEvent ad731477a61b 2.51
 NPCPuppet.OnStatusEffectApplied b1b2b0aa1c52 2.51
 NPCPuppet.OnStatusEffectRemoved 084b8780e7d6 2.51
+NPCPuppet.PuppetIsNotVisible 56a594a1ec89 2.51
 NPCStatesComponent.ChangeHighLevelState 277bde762428 2.51
 NPCStatesComponent.ChangeStanceState d6281e75c859 2.51
 NPCStatesComponent.ChangeUpperBodyState d8995d832ec8 2.51
@@ -177,8 +178,6 @@ PhoneSystem.OnUsePhone ba9f48211ba6 2.51
 PhoneSystem.SetPhoneFact e022b8b477b0 2.51
 PickUpEvents.OnEnter a4b6d910cf3c 2.51
 PingSquadEffector.MarkSquad 255333a0aee8 2.51
-PlayerPuppet.CanAvoidCombatWithDodge fb8763bd9d92 2.51
-PlayerPuppet.CanAvoidCombatWithGag fc8d584b3b44 2.51
 PlayerPuppet.OnDeath bb745cdf70f2 2.51
 PlayerPuppet.OnDodgeToAvoidCombatEvent 7ea545ff41ad 2.51
 PlayerPuppet.OnItemAddedToInventory c9df11f0f5eb 2.51

@@ -87,7 +87,11 @@ end | the L s limit: no workspot seen)`. On the owner, the holder's next
     game) is not carried.
 - **"The player" reactions on the host** (`scripts/tandem/Reactions.reds`):
   NPC code that reacts to "the player" uses whoever acted. An NPC entering
-  combat with a guest's puppet gives the host's V no second chance or gag;
+  combat with a guest's puppet gives the host's V no second chance or gag
+  (per NPC: the dodge's `NPCPuppet.PuppetIsNotVisible` answers "unseen" for
+  that NPC only while its `OnCombat` runs, the gag's `GagOpportunity` it
+  gained there taken off; a squad entering combat at once at both Vs keeps
+  each answer, 2026-12-14);
   a guard a guest broke offers the host's V no finisher; both go to that
   guest's game as `NpcCue`, which runs them on its own V with its proxy (the
   second chance's memory wipe comes back as an `NpcEffect` request, which

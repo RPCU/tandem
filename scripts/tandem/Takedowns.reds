@@ -73,9 +73,6 @@ public class TandemTakedowns extends ScriptableSystem {
   private let m_disposedNpc: array<Uint32>;
   private let m_disposedBy: array<Uint32>;
   private let m_disposedAt: array<Float>;
-  // Host: NPC reactions that vanilla gives "the player" run for another V
-  // (Reactions.reds): our V's second chance and gag are off meanwhile.
-  private let m_suppressAvoid: Bool;
   // The puppets whose body was looked at as it came (ProbePuppets), and
   // those with the slot vanilla mounts a grappled NPC on.
   private let m_probed: array<Uint32>;
@@ -318,14 +315,6 @@ public class TandemTakedowns extends ScriptableSystem {
     return true;
   }
 
-  public func SuppressAvoid(on: Bool) -> Void {
-    this.m_suppressAvoid = on;
-  }
-
-  public func AvoidSuppressed() -> Bool {
-    return this.m_suppressAvoid;
-  }
-
   // ---- every frame ----
 
   public func Tick(now: Float, you: Uint32) -> Void {
@@ -534,7 +523,6 @@ public class TandemTakedowns extends ScriptableSystem {
     ArrayClear(this.m_probed);
     ArrayClear(this.m_slotted);
     this.m_testAt = 0.0;
-    this.m_suppressAvoid = false;
     this.m_you = 0u;
   }
 
