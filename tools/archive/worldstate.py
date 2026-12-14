@@ -348,7 +348,7 @@ def table(result) -> str:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="anya")
+    parser.add_argument("--host", default=rdar.HOST)
     parser.add_argument("--json", default=str(rdar.CACHE / "worldstate.json"))
     parser.add_argument("--table", default="")
     parser.add_argument("--from-json", action="store_true")

@@ -207,7 +207,7 @@ def table(rows) -> str:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="anya")
+    parser.add_argument("--host", default=rdar.HOST)
     parser.add_argument("--table", default="core/src/own_catalog.inc")
     args = parser.parse_args()
     rows = catalogue(rdar.Depot(args.host))

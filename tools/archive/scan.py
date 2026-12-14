@@ -47,7 +47,7 @@ def root_class(data: bytes) -> str | None:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="anya")
+    parser.add_argument("--host", default=rdar.HOST)
     parser.add_argument("--max-mb", type=float, default=8.0)
     parser.add_argument("--out", default=str(rdar.CACHE / "classes.json"))
     args = parser.parse_args()
