@@ -4580,14 +4580,20 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
 // this build's core, the referee and the pair checks; exit 1 on a diff or a
 // finding. trace-info FILE...: what each holds. trace-scrub OUT-DIR
 // [--keep SECONDS] FILE...: names to "Player N", mods' names to hashes, cut
-// after SECONDS (for tests/data/traces).
+// after SECONDS (for tests/data/traces). trace-dump [--only NAME,...] FILE...:
+// each entry in a line on the recording's clock (the sim's log stamps), the
+// wire journal's domains in words (sim::Describe), the rest by name.
 int TraceMain(std::string_view command, const std::vector<std::string> &args) {
   std::vector<std::string> files;
   std::string outDir;
   std::uint64_t keepUs = 0;
+  std::set<std::string> only; // trace-dump --only
   for (std::size_t i = 0; i < args.size(); ++i) {
     if (args[i] == "--keep" && i + 1 < args.size())
       keepUs = static_cast<std::uint64_t>(std::stod(args[++i]) * 1e6);
+    else if (args[i] == "--only" && i + 1 < args.size())
+      for (const auto name : std::views::split(std::string_view(args[++i]), ','))
+        only.emplace(std::string_view(name));
     else if (command == "trace-scrub" && outDir.empty())
       outDir = args[i];
     else
@@ -4618,6 +4624,38 @@ int TraceMain(std::string_view command, const std::vector<std::string> &args) {
           kinds[tandem::trace::Kind::Call], kinds[tandem::trace::Kind::Out],
           t.truncated ? ", cut short" : "");
     }
+    return 0;
+  }
+  if (command == "trace-dump") {
+    using tandem::trace::Kind;
+    for (std::size_t i = 0; i < traces.size(); ++i)
+      for (const auto &entry : traces[i].entries) {
+        std::string what;
+        if (entry.kind == Kind::Net || entry.kind == Kind::Call || entry.kind == Kind::Out) {
+          const auto message = entry.Decoded();
+          if (!message)
+            continue;
+          const std::string name = tandem::proto::NameOf(*message);
+          if (!only.empty() && !only.contains(name))
+            continue;
+          auto words = tandem::sim::Describe(*message);
+          what = std::format("{} {} {}",
+                             entry.kind == Kind::Net    ? "heard from"
+                             : entry.kind == Kind::Call ? "call"
+                                                        : "sent to",
+                             entry.peer, words.empty() ? name : words);
+        } else if (entry.kind == Kind::Invoke && only.empty()) {
+          what = "invoke " + entry.text;
+        } else if (entry.kind == Kind::Leave && only.empty()) {
+          what = "leave: " + entry.text;
+        } else if (entry.kind == Kind::Events && only.empty() && !entry.text.empty()) {
+          what = "events " + entry.text;
+        } else {
+          continue;
+        }
+        std::cout << std::format("[{:>8.3f}] {}{}\n", entry.atUs % 100'000'000 / 1e6,
+                                 traces.size() > 1 ? files[i] + ": " : std::string{}, what);
+      }
     return 0;
   }
   if (command == "trace-scrub") {
@@ -4910,7 +4948,7 @@ int main(int argc, char **argv) {
   // Golden traces (tandem/trace.hpp): replayed through this build's core.
   if (argc >= 3 &&
       (std::string_view(argv[1]) == "trace-replay" || std::string_view(argv[1]) == "trace-info" ||
-       std::string_view(argv[1]) == "trace-scrub"))
+       std::string_view(argv[1]) == "trace-scrub" || std::string_view(argv[1]) == "trace-dump"))
     return TraceMain(argv[1], std::vector<std::string>(argv + 2, argv + argc));
   // The simulated second game (docs/architecture/sim.md).
   if (argc >= 2 && (std::string_view(argv[1]) == "sim" || std::string_view(argv[1]) == "sim-fuzz"))

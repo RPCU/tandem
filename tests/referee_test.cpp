@@ -1457,7 +1457,20 @@ TEST_CASE("referee: a vehicle moved from someone else's seat") {
   host.Received(2, proto::Seat{.vehicle = 9, .seat = 2, .owner = 3}, 6 * kSecond);
   host.Received(2, proto::VehicleState{.seq = 2}, 6 * kSecond + 1000); // still in flight
   CHECK(Rules(host).empty());
+  // Its next seat (the Event channel) may come after the states that follow
+  // it (the State channel): a Seat lost and sent again (seed 7024).
   host.Received(2, proto::VehicleState{.seq = 3}, 9 * kSecond);
+  host.Received(2, proto::VehicleState{.seq = 4}, 10 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::Seat{.vehicle = 9, .seat = 1}, 10 * kSecond + 1000); // its own again
+  host.Received(2, proto::VehicleState{.seq = 5}, 11 * kSecond);
+  CHECK(Rules(host).empty());
+  // ...but not for longer than a reliable word can lag.
+  host.Received(2, proto::Seat{.vehicle = 9, .seat = 2, .owner = 3}, 12 * kSecond);
+  host.Received(2, proto::VehicleState{.seq = 6}, 15 * kSecond);
+  host.Received(2, proto::VehicleState{.seq = 7}, 19 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::VehicleState{.seq = 8}, 20 * kSecond + 1000);
   CHECK(Broke(host, "authority.vehicle-not-yours"));
 }
 
