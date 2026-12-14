@@ -553,6 +553,9 @@ struct TandemPresence : Red::IScriptable {
   static float NameplateScale(float distance, std::int32_t mode) {
     return presence::NameplateLookOf(distance, PlatesOf(mode)).scale;
   }
+  static std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool fighting) {
+    return presence::SeatDeathType(bike, passengerSeat, driverSeat, fighting);
+  }
   static presence::Nameplates PlatesOf(std::int32_t mode) {
     return static_cast<presence::Nameplates>(Clamped<std::uint8_t>(mode, 0, 2));
   }
@@ -690,6 +693,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(RoundedMetres);
   RTTI_METHOD(NameplateOpacity);
   RTTI_METHOD(NameplateScale);
+  RTTI_METHOD(SeatDeathType);
   RTTI_METHOD(SendStatusVisuals);
   RTTI_METHOD(StatusVisualsOf);
   RTTI_METHOD(StatusChanges);

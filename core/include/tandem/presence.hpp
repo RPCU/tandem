@@ -303,4 +303,17 @@ private:
   std::array<std::uint64_t, kStimCount> m_atUs{};
   std::array<bool, kStimCount> m_sent{};
 };
+// ---- a death in a seat ----
+
+// A proxy that died seated and was told no death reaction: its owner's NPC
+// plays the seat's own death (VehicleDeathTask), which launches no reaction
+// action and keeps the body out of ragdoll, so nothing is sent. The proxy
+// plays the same animation (AnimFeature_VehicleNPCDeathData), its type as
+// VehicleDeathTask.GetVehicleDeathType picks it (final-2.51.reds 469584):
+// thrown (a ragdoll) on a bike or in a slot that is not a passenger seat,
+// the driver's fighting death in the driver's seat when it was in combat,
+// slumped in any other seat.
+inline constexpr std::int32_t kSeatDeathSlumped = 1, kSeatDeathDriverFighting = 2,
+                              kSeatDeathThrown = 3;
+std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool fighting);
 } // namespace tandem::presence
