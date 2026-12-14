@@ -230,7 +230,11 @@ hub`) is held until `story hub close` (the test reset drops it).
     4+ also invulnerable; a guest further than 100 m from a tier 4+ scene
     gets an offer to join ("NAME started a scene", "Join NAME" on the phone key),
     once per scene, not across a story gate (`GateBetween`) nor while
-    watching. Taking it is the regroup action (`TandemTravel.RegroupTo`,
+    watching; let pass 20 s (`story::kJoinOfferForUs`), it is spent for
+    that scene and what waits behind it on the key comes up (the place to
+    watch from, the host's eyes; `story: join offer let pass`): an ignored
+    join kept them down for the whole cinematic until 2026-12-14 (read
+    offline, not run). Taking it is the regroup action (`TandemTravel.RegroupTo`,
     `travel.md`: its loading screen or hop, our own fast travel locks, the
     host told "NAME is on the way"); when our V cannot go the offer stays
     (scenario `story-join`, `cmd story join`; not yet run in game).

@@ -1524,9 +1524,13 @@ struct TandemStory : Red::IScriptable {
     in.staged = scene.scene != 0 && (scene.flags & proto::kSceneStaged);
     in.anchor = scene.anchor;
     in.radius = in.staged ? scene.radius : -1.f;
+    in.nowUs = Runtime::Get().HostNowUs();
     const auto &answer = kept.Posture().Update(in);
     if (answer.joinGated)
       kept.JoinGated() = true;
+    if (answer.joinLapsed)
+      log::Info("story: join offer let pass ({} s): what waits on the key comes up",
+                story::kJoinOfferForUs / 1'000'000);
     if (answer.inMomentChanged)
       log::Info("story: {} the host's story moment (tier {}, {} restriction(s))",
                 answer.inMoment ? "in" : "out of", static_cast<int>(in.tier),
