@@ -729,6 +729,8 @@ public class TandemScenes {
   // The scene is over, or the session is: every proxy is its own again, no
   // voice goes on, no offer stays up.
   public func End() -> Void {
+    // A place taken in the play's last tick is that play's, not the next's.
+    this.m_watchTaken = false;
     for held in this.m_held {
       this.Unplace(held);
     }
@@ -1035,9 +1037,14 @@ public class TandemScenes {
   // Our V goes to a place beside the host, clear of everyone, on ground it
   // can stand on, facing the scene.
   public func Watch() -> Void {
+    let offered = this.m_watchOpen;
     this.CloseWatch();
     // (Said to the posture at the next tick: the key's callback only notes.)
-    this.m_watchTaken = true;
+    // Only an offer taken: a test's watch with none on the key would spend
+    // the next play's before it shows.
+    if offered {
+      this.m_watchTaken = true;
+    }
     let player = GetPlayer(this.m_game);
     let host = TandemNative.RemotePosition(this.m_story.HostPlayer());
     if !this.m_on || !IsDefined(player) || host.W < 0.5 {

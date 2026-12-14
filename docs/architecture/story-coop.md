@@ -263,7 +263,9 @@ model). Then:
   key (a depot that knows none of the paths is not believed); an actor, a
   contact and a `quest:TEXT` are not resolved there; an index of another
   build applies nothing (`host world`, as today). No `exceptions.txt`
-  beside the DLL turns `quest freeze` off (core: no session). Not run in
+  beside the DLL, or one that gives no `phase … world` line (emptied, saved
+  as UTF-16; a UTF-8 byte order mark is skipped), turns `quest freeze` off
+  (core: no session). Not run in
   game.
 - **It only shrinks**: an entry added carries its issue; a signal found
   later removes it.
