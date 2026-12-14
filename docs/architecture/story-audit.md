@@ -53,7 +53,7 @@ Story, side and minor quests, gigs and activities as the host plays them
 | A braindance, cyberspace, Johnny | 11 braindance scenes, 73 cyberspace effects, 61 replacer nodes | watched | none found |
 | A call or a message | 813 calls, 517 messages | rings for all, first answer | none |
 | A reward | 744 reward nodes; 426 items given to V, 330 taken | each game pays its own V; an item node gives the host's V only | whether a quest's item (an iconic weapon) should reach a guest: not designed |
-| A point of no return, an ending | 2 points of no return (q115, q307), 94 end-game saves, 2 loads of the save before it, the credits | q115's told to the guests once; the credits end the session, guests home | finding 6: q307's not told |
+| A point of no return, an ending | 2 points of no return (q115, q307), 94 end-game saves, the base game's credits (and the Tower's), Phantom Liberty's credits in q305 and q306 (the game goes on after them) | the base game's credits end the session, guests home; Phantom Liberty's do not | finding 6: neither point of no return told |
 | A quest teleport | 692 in phases, 244 in scenes; 1,414 fades, 1,512 time sets | within 40 m in the last 8 s: along; else one offer, which a guest's own quest locks do not hold | finding 7 (fixed) |
 
 ## Findings
@@ -122,20 +122,28 @@ undressed`, `a partner among others`), no longer as the flags
    one journal entry of `mq043` or an NCPD activity is counted, not
    flagged), not by the rule. In game: a guest whose save has `mq059` not
    started, `quest trace on`, grouped with a host.
-6. **The endings** (built, but for Phantom Liberty's point of no return).
-   The base game's point of no return shows the story's prompt
-   (`ShowPointOfNoReturnPrompt` in `q115_00_hanako`,
-   `ShowPointOfNoReturnPromptEvent`): the host tells its guests once
-   (`proto::NoReturn`, protocol 48; `story::TellNoReturn`), each says it in
-   the warning line. The ending's final boards (`MenuScenario_FinalBoards`,
-   `…Ep1`) end the host's session as an exit does (`story::CreditsEndSession`,
-   asked each tick and each frame: `TandemPause.Frame`, should the world
-   stand still under their menu):
-   every guest goes home by the trip home, before `questFinalBoardsLoadPonRSave`
-   loads the save before it. Not told: `q307_01_pickup.scene`'s point of no
-   return, a checkpoint inside a scene with no prompt and no script
-   signal. In game: `story-noreturn`, `story-noreturn-host`; the host
-   passes q115's prompt with a guest, then an ending's credits.
+6. **The endings** (the credits built; neither point of no return told).
+   The base game's endings and the Tower's (`q307_ending_board`) open
+   `MenuScenario_FinalBoards` (not `…Ep1`, below): it ends the host's session as an exit does
+   (`story::CreditsEndSession`, asked each tick and each frame:
+   `TandemPause.Frame`, should the world stand still under their menu):
+   every guest goes home by the trip home, before the game loads the save
+   before the point of no return. Phantom Liberty's two endings
+   (`q305_08_border_crossing`, `q306_05_launchpad`) open
+   `MenuScenario_FinalBoardsEp1` and go on playing: their
+   `questFinalBoardsLoadPonRSave` says `loadPointOfNoReturnSave` false, then
+   `q305_10_reed_finale` or `q306_06_epilogues` run and the campaign goes
+   on; the session goes on too (until pass 4 their credits ended it and
+   sent every guest home mid-campaign; research §13.388). The point of no
+   return itself is told to nobody: q115's warning is a quest tutorial
+   popup (`onscreens/point_of_no_return/q115_point_of_no_return`, pausing
+   the game) and q307's a checkpoint inside `q307_01_pickup.scene`, neither
+   with a signal of its own; `ShowPointOfNoReturnPrompt` (`ShowPointOfNoReturnPromptEvent`), which the
+   `proto::NoReturn` path (protocol 48, `story::TellNoReturn`) wraps, is
+   the rewards screen shown when the save before it is loaded after an
+   ending, past the session's end. In game: `story-noreturn`,
+   `story-noreturn-host` (their test commands); the host plays an ending's
+   credits with a guest, and one of Phantom Liberty's.
 7. **A far guest after a quest teleport could not take its offer**
    (fixed). The guest joins by its own game's fast travel (`Travel.reds`
    `Join`), which refused while its own save held a quest's fast travel
@@ -214,9 +222,9 @@ where. None run.
 - [ ] 4: `sq027_06_panzer`, `sq029_06a_sex`, `q003_08_stout` with a guest
       beside the host: what it sees.
 - [ ] 5: `quest trace on` on a guest: `mq059`'s phases run.
-- [ ] 6: the host passes q115's point of no return and an ending's credits
-      with a guest: told once, home at the credits (`story-noreturn`,
-      `story-noreturn-host`).
+- [ ] 6: the host plays an ending's credits with a guest: home at the
+      credits (`story-noreturn-host`); Phantom Liberty's credits (q305 or
+      q306) with a guest: the session goes on after them.
 - [ ] 7: a far guest with its own fast travel locked, after a quest
       teleport of the host (`regroup-own-lock`).
 - [ ] 8: a guest at the wheel of q304's getaway car before the host; a

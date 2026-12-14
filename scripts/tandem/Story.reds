@@ -2527,8 +2527,12 @@ protected cb func OnQuestDressPlayer(evt: ref<DressPlayer>) -> Bool {
 }
 
 // The ending's credits (the final boards' menu scenario, the base game's
-// and Phantom Liberty's; final.reds 2.51:335557, :335682): our session
-// ends on the next tick (TandemSystem.EndForCredits).
+// endings and the Tower's; final.reds 2.51:335557): our session ends on the
+// next tick (TandemSystem.EndForCredits). Not Phantom Liberty's own
+// (MenuScenario_FinalBoardsEp1, :335682): q305's and q306's endings roll
+// them and the game goes on (their questFinalBoardsLoadPonRSave says
+// loadPointOfNoReturnSave false; q305_10_reed_finale, q306_06_epilogues
+// follow), so the session does too (story-audit.md, finding 6).
 // job thread safe: the wrapped method, then one native that stores a flag
 @wrapMethod(MenuScenario_FinalBoards)
 protected cb func OnEnterScenario(prevScenario: CName, userData: ref<IScriptable>) -> Bool {
@@ -2537,22 +2541,20 @@ protected cb func OnEnterScenario(prevScenario: CName, userData: ref<IScriptable
   return result;
 }
 
-// The game's prompt at a point of no return (the ending's rewards, shown by
+// The game's prompt at the point of no return (the ending's rewards, shown by
 // the story's ShowPointOfNoReturnPrompt node; final.reds 2.51:362994): a
 // host in a session tells its guests on the next tick
-// (TandemSystem.TellNoReturn).
+// (TandemSystem.TellNoReturn). That node runs only when the save before
+// the point of no return is loaded after an ending (q115_00_hanako: behind
+// the fact added_ponr_rewards; the ending art by q201..q204_done): the
+// session ended at the credits, so this tells nobody in a campaign. The
+// warning before the ending is a quest tutorial popup (onscreens
+// point_of_no_return), which no signal tells from another: not told
+// (story-audit.md, finding 6).
 // job thread safe: the wrapped method, then one native that stores a flag
 @wrapMethod(PopupsManager)
 protected cb func OnSpawnPonRRewardsScreen(evt: ref<ShowPointOfNoReturnPromptEvent>) -> Bool {
   let result = wrappedMethod(evt);
   TandemStory.NoteNoReturn();
-  return result;
-}
-
-// job thread safe: the wrapped method, then one native that stores a flag
-@wrapMethod(MenuScenario_FinalBoardsEp1)
-protected cb func OnEnterScenario(prevScenario: CName, userData: ref<IScriptable>) -> Bool {
-  let result = wrappedMethod(prevScenario, userData);
-  TandemStory.NoteCredits();
   return result;
 }

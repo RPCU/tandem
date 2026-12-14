@@ -2959,3 +2959,37 @@ For decision 4 of `story-coop.md` and `story-audit.md`, finding 8. Hashes by
   over into an area that waits on it: the host's phase moves, with its
   own car not; a guest looting a body's item tagged `Quest` and one that
   is not: the first moves the host's wait, the second does not.
+
+### 13.388 The endings' credits and the point of no return, as the quest data plays them (2026-12-14, the 2.50 and 2.51 archives read with `tools/archive/cr2w.py`; the 2.51 scripts; not run)
+
+For `story-audit.md`, finding 6 (review pass 4). All [2.5-static], the
+same nodes in 2.51's files.
+
+- **Credits that end the game**: the base game's endings
+  (`base\quest\main_quests\epilogue\final_boards.questphase`, five
+  `questSwitchToScenario_NodeType` nodes) and the Tower's
+  (`ep1\…\q307\phases\q307_ending_board.questphase`) switch to
+  `MenuScenario_FinalBoards` (final.reds 2.51:335557).
+- **Credits the game goes on after**: Phantom Liberty's two endings,
+  `q305_08_border_crossing` and `q306_05_launchpad`, switch to
+  `MenuScenario_FinalBoardsEp1` (:335682) with a
+  `questFinalBoardsLoadPonRSave_NodeType` whose `loadPointOfNoReturnSave`
+  is false; `q305_10_reed_finale` and `q306_06_epilogues` follow (each
+  with its `point_of_no_return_out`). No other phase switches to either
+  scenario (every phase and quest file scanned).
+- **The point of no return in q115** (`q115_00_hanako.questphase`): V in
+  `#q115_tr_point_of_no_return` shows a quest tutorial popup
+  (`questShowPopup_NodeSubType`: `pauseGame`, full screen, the journal
+  onscreen `onscreens/point_of_no_return/q115_point_of_no_return`), its
+  close sets `q115_ponr_pop_up_closed`, then the checkpoint
+  `pointOfNoReturn` (`q115_point_of_no_return`) saves. The popup's text
+  reaches the UI as a `PopupData` (title, message) on
+  `UIGameData.Popup_Data` (:318281), nothing that tells it from another
+  tutorial but the journal path.
+- **`questShowPointOfNoReturnPrompt_NodeType`** (the same phase) is the
+  rewards screen: reached only through the condition on
+  `added_ponr_rewards`, which the game sets when it loads the save before
+  the point of no return after an ending; `PopupsManager.OnSpawnPonRRewardsScreen`
+  (:362994) opens `ponr_rewards.inkwidget`, whose controller draws the
+  ending's art from `q201_done` … `q204_done` (:393106). Not a warning
+  before the ending.
