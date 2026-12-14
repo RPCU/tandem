@@ -53,6 +53,10 @@ public abstract class VmStubsHostWorld {
     return TandemVmGetInt("hwOverlay") != 0;
   }
 
+  public static func TandemWorldOverlay_StorageLocked() -> Bool {
+    return TandemVmGetInt("storageLocked") != 0;
+  }
+
   public static func TandemWorldOverlay_Usable() -> Bool {
     return true;
   }

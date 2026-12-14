@@ -41,6 +41,12 @@
 //   test query vitem took N   our save says it took session N's record
 //                             (as the save written after the gains says),
 //                             and the records are read again: how many wait
+//   test query vitem storage  a storage screen's move of one crafting
+//                             component from our V to the first remote
+//                             player's puppet (any object with an inventory:
+//                             the move's wrap asks only whether our world's
+//                             storage is locked, Trade.reds): kept or moved;
+//                             none: no puppet
 //
 // Nothing here is saved (a test game never saves); the trip home loads the
 // test save, so what was done is gone with it unless the record brings it.
@@ -102,6 +108,9 @@ public abstract class TandemVRecordTest {
       stats.AddSavedModifier(id, RPGManager.CreateStatModifier(gamedataStatType.Humanity, gameStatModifierType.Additive, StringToFloat(words[2])));
       return "given";
     }
+    if Equals(verb, "storage") {
+      return TandemVRecordTest.Storage(game, player);
+    }
     if !IsDefined(story) {
       return "none";
     }
@@ -114,6 +123,28 @@ public abstract class TandemVRecordTest {
       return s"\(TandemWorldOverlay.RecordsWaiting())";
     }
     return "none";
+  }
+
+  private static func Storage(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    if !IsDefined(system) {
+      return "none";
+    }
+    let players = system.PuppetPlayers();
+    if ArraySize(players) == 0 {
+      return "none";
+    }
+    let puppet = system.PuppetOf(players[0]);
+    if !IsDefined(puppet) {
+      return "none";
+    }
+    let ts = GameInstance.GetTransactionSystem(game);
+    let item = ItemID.FromTDBID(t"Items.CommonMaterial1");
+    ts.GiveItem(player, item, 1);
+    let before = ts.GetItemQuantity(player, item);
+    let screen = new VendorDataManager();
+    screen.TransferItem(player, puppet, ts.GetItemData(player, item), 1);
+    return ts.GetItemQuantity(player, item) == before ? "kept" : "moved";
   }
 
   // The proficiencies a V gains XP in, in the order `vitem kinds` picks them.

@@ -688,6 +688,62 @@ TEST_CASE("home: a session begun on a load gives the waiting record first") {
   CHECK(none.Tick({.now = 0, .session = true, .loadedForJoin = true}) == HomeAction::Overlay);
 }
 
+TEST_CASE("home: our world's stash moves nothing while the V's record is in force") {
+  // Why: the record is the V alone; the stash (and a car's trunk, the same
+  // storage) at home is the save's as it was. The join's save: the V holds
+  // the gun, the stash a rifle.
+  const ItemKey gun{0xAAull, 7}, rifle{0xDDull, 42};
+  const Snapshot save = Base();
+  // In the host's world the gun put in the stash: at home it is taken from
+  // the V, and the save's stash never had it: gone.
+  Snapshot deposit = save;
+  deposit.items.erase(gun);
+  deposit.loadout.clear();
+  CHECK(Restore(deposit, save).items == std::map<ItemKey, std::int32_t>{{gun, -1}});
+  // The rifle taken out: given at home, and the save's stash still has it:
+  // twice.
+  Snapshot withdrawal = save;
+  withdrawal.items[rifle] = 1;
+  CHECK(Restore(withdrawal, save).items == std::map<ItemKey, std::int32_t>{{rifle, 1}});
+
+  // So the storage screen moves nothing from the join's save to the gains
+  // given at home (VendorDataManager.TransferItem, Trade.reds).
+  Home home;
+  CHECK_FALSE(home.StorageLocked()); // solo
+  CHECK(home.Tick({.now = 0, .session = true}) == HomeAction::JoinSave);
+  CHECK(home.StorageLocked()); // the join's save: its V is the record's start
+  CHECK(home.Tick({.now = 1, .session = true, .saved = 1}) == HomeAction::Overlay);
+  CHECK(home.StorageLocked()); // the host's world
+  CHECK(home.Tick({.now = 2, .session = false}) == HomeAction::None);
+  home.Loaded(3);
+  CHECK_FALSE(home.StorageLocked()); // our save loading: whatever moves now is lost with the load
+  CHECK(home.Tick({.now = 3, .pending = true, .matches = true, .playing = true}) ==
+        HomeAction::None);
+  CHECK(home.Tick({.now = 3 + kHomeSettle, .pending = true, .matches = true, .playing = true}) ==
+        HomeAction::Give);
+  CHECK(home.StorageLocked()); // the rounds: a move between two would be given again or taken
+  CHECK(home.Tick({.now = 7, .playing = true, .given = true}) == HomeAction::None);
+  CHECK(home.Step() == HomeStep::Saving);
+  CHECK_FALSE(
+      home.StorageLocked()); // given: the save to come holds the V and the stash as they are
+  CHECK(home.Tick({.now = 8, .playing = true}) == HomeAction::Save);
+  CHECK(home.Tick({.now = 9, .playing = true, .saved = 1}) == HomeAction::Applied);
+  CHECK_FALSE(home.StorageLocked());
+
+  // The join's save failed: our own world, saved at the leave as before.
+  Home failed;
+  failed.Tick({.now = 0, .session = true});
+  CHECK(failed.Tick({.now = 1, .session = true, .saved = -1}) == HomeAction::NoOverlay);
+  CHECK_FALSE(failed.StorageLocked());
+  // Another V loaded: its record waits, given to nobody.
+  Home other;
+  other.Loaded(0);
+  other.Tick({.now = kHomeSettle, .pending = true, .playing = true});
+  other.Tick({.now = kHomeHeldAfter, .pending = true, .playing = true});
+  CHECK(other.Step() == HomeStep::Held);
+  CHECK_FALSE(other.StorageLocked());
+}
+
 // The whole journey, as a model: the game's saves (each with its V and its
 // stamps), the records on disk, joins from in game and from the menu,
 // crashes at any point, saves that fail, the game ended between a save and

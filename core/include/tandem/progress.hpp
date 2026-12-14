@@ -247,6 +247,16 @@ public:
   HomeStep Step() const { return m_step; }
   // The host's world applies now.
   bool Overlay() const { return m_step == HomeStep::Session && m_overlay; }
+  // No storage of our world (the stash, a car's trunk) moves items to or
+  // from our V: the V's record is in force (from the join's save, whose V
+  // is the record's start, through the host's world, to its gains given
+  // round by round at home) and the storage is never in it, our save's as
+  // loaded (progression.md, "Not carried"). Moved, an item put in is gone
+  // at home, one taken out there twice. A trade's table is no storage (its
+  // object a puppet: the script's own test).
+  bool StorageLocked() const {
+    return m_step == HomeStep::JoinSaving || Overlay() || m_step == HomeStep::Giving;
+  }
   // A world was loaded (ours, from the trip home or the menu).
   void Loaded(double now);
 

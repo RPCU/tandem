@@ -200,4 +200,24 @@ public class TandemVmTestTrade {
     TandemVmEqualStr(TandemTradeTable.WhyClosed(12), "Trade-Refuses", "off");
     TandemVmEqualStr(TandemTradeTable.WhyClosed(10), "Trade-Cancelled", "idle");
   }
+
+  // The storage screen at our own stash or a car's trunk while our V's
+  // record is in force (progress::Home::StorageLocked, its doctest in
+  // tests/vrecord_test.cpp): the move never reaches the transaction system
+  // (none in the VM: a call would fail the test), the gun stays on our V,
+  // and the refusal is logged (the notice beside it: Text.reds' key).
+  public static func TestStorageLocked() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let trunk = VmScene.Car(602ul, t"Vehicle.Test", new Vector4(2.0, 0.0, 0.0, 1.0));
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let gun = ItemID.FromTDBID(t"Items.VmGun");
+    items.GiveItem(player, gun, 1);
+    TandemVmSetInt("storageLocked", 1);
+    let screen = new VendorDataManager();
+    screen.TransferItem(player, trunk, items.GetItemData(player, gun), 1);
+    TandemVmAssert(items.HasItem(player, gun), "the gun still on our V");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "a storage move refused"), "the refusal logged");
+    TandemVmSetInt("storageLocked", 0);
+  }
 }

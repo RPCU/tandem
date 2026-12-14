@@ -38,7 +38,7 @@ tandem does, with the scenario that checks it in game.
 | Ripperdocs, clothing stores | as vendors | each player's game | the same vendor, type ripperdoc; cyberware goes on the local V (§13.38.5); the hub shows the ripperdoc's tabs for a vendor of that type (§13.80) | as vendors; the new look reaches the others when the screen closes (the look resend, `activities.md`) |
 | Vending machines, drop points | each player's own device | each player's game | the game's own device, `GetPlayer` pays, the can is dropped in that game's world (§13.38.5, §13.80), and by every other game's copy of the machine (`loot.md`, "A vending machine's sale") | nothing needed (gig hand-ins stay the host's: its quests) |
 | Crafting, upgrading, disassembling | each player's own | that player's game | `CraftingSystem` holds one craft book, the local player's (§13.38.5) | nothing needed |
-| Stash | each player's own | that player's game | a device of the player's own world with its own inventory (§13.38.5) | nothing needed; reachable only in an apartment the player's own save has |
+| Stash | each player's own | that player's game | a device of the player's own world with its own inventory (§13.38.5) | a guest in the host's world looks, moves nothing ("Not carried") |
 | Owned vehicles (details: [`garage.md`](garage.md)) | each player's own garage; a partner drives one by its owner's word (`lend`) | that player's game | the native `VehicleSystem`, per save (§13.38.5) | was (a summoned car is its driver's; the others get a copy); built: lending, vehicles earned together credited in the ledger |
 | Apartments | each player's own; the host's door is the host's | each player's game | a door's lock is persistent state of each game's own door (§13.38.5) | the host's door state reaches the guest (`devices.md`): a guest follows the host in; not run in game (see "Doors") |
 | Fast travel points | each player's own map | that player's game | `FastTravelSystem`'s list is persistent per save, registered locally (§13.38.5) | was (a regroup never adds a point: Travel.reds) |
@@ -409,7 +409,7 @@ not run.
 | Loot | rolled per player; in the V's inventory, in the record | the same | — |
 | A vehicle bought or kept in the session | **lost** at home | in the record, unlocked at home | "the garage's vehicles and the boosts…" |
 | A cyberware capacity shard used in the session | **lost** (the shard gone, its capacity too) | `Humanity` in the record, set last by what it lacks | the same; `hostworld-capacity` |
-| The stash used in the host's world | deposits lost, withdrawals doubled at home (the stash is the guest's own world's, never saved) | **the same: open** (below) | — |
+| The stash or a car's trunk used in the host's world | deposits lost, withdrawals doubled at home (the stash is the guest's own world's, never saved) | the storage screen moves nothing from the join's save to the gains given at home (`Home::StorageLocked`), a notice says why; a trade's table still moves | "home: our world's stash moves nothing…"; VM `TestStorageLocked`; `hostworld-stash` |
 
 #### The design
 
@@ -468,11 +468,17 @@ failed`. No menu, no question.
   (`CarryCapacity`), but a booster raises the same stat for a time, and the
   value read cannot tell them apart; given for good it would be a gift.
   To measure: the stat around `PlayerPuppet.OnStatusEffectApplied`.
-- **The stash**, and a car's trunk: the guest's own world's, in memory in
-  the host's world. An item put in is gone at home, one taken out is there
-  twice. To close: refuse the storage screen for a guest in the host's
-  world unless it is a trade's table (its storage object a puppet); it
-  needs the game (which thread opens it, how the screen is closed).
+- **The stash**, and a car's trunk (the same storage): the guest's own
+  world's, in memory in the host's world; moved, an item put in would be
+  gone at home, one taken out there twice. So the storage screen opens
+  (looked at) but moves nothing while the V's record is in force: from
+  the join's save, through the host's world, to the gains' rounds at home
+  (`progress::Home::StorageLocked`). Every move of the screen ends in
+  `VendorDataManager.TransferItem` (a click, the quantity picker, the
+  equipped-item confirmation), the call a trade's table already takes over
+  (proven in game by `trade-peer`): refused there, with
+  `HostWorld-StorageLocked` at the screen's opening and at each move; a
+  trade's table (its storage object the partner's puppet) moves as before.
 - **`host_world = off`** and a session whose join's save failed (`host
 world`, said): no record; the V's gains are in memory until the leave's
   save (Leaving, below). It goes with story-coop decision 7.
@@ -486,8 +492,9 @@ Each "decided by default, 2026-12-13" (Decisions, 10 to 17).
 1. **A held record's way out.** Kept for ever, said once a run (taken).
    Or: an action in the co-op menu to give it to the loaded V (a way to
    move gains between characters), or to drop it.
-2. **The stash.** Left open and documented (taken, for want of the game).
-   Recommended next: refuse it in the host's world.
+2. **The stash.** Refused in the host's world (taken 2026-12-14: its
+   screen moves nothing while the record is in force). Or: the stash in
+   the record, set back at home (needs the game).
 3. **Carry capacity.** Not carried (taken). Or carried once measured.
 4. **The join's save for a join of the co-op menu.** None is written (the
    save it loaded is that world; taken): its record goes by the content
@@ -906,8 +913,9 @@ overturn there):
 15. **A record of another game patch waits** until a build has its table.
 16. **Cyberware capacity is carried; carry capacity is not** (a booster
     cannot be told from a shard by reading the stat).
-17. **The stash stays open in the host's world**, its gap documented, until
-    the game can be run (not carried, below).
+17. **The stash moves nothing in the host's world** (2026-12-14; until
+    then its gap was documented): the storage screen is looked at, never
+    moved from, while the V's record is in force (Not carried, below).
 
 ## Tests and tools
 
