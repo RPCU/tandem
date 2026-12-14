@@ -7,6 +7,7 @@
 #include <RED4ext/Api/v1/PluginHandle.hpp>
 #include <RED4ext/Api/v1/Sdk.hpp>
 
+#include <cstdint>
 #include <string>
 
 namespace tandem::plugin::engine {
@@ -54,6 +55,12 @@ bool DisposeAllowed(void *entity, bool attachedOnly = true);
 // whether a crowd manager still has it, crowd.hpp); 0: not one of its own
 // (the caller disposes of it).
 int RemoveIfStubbed(void *entity, bool mayRemove = true);
+// The class the population system's stub of an entity holds (its state's
+// +0xB8, a CName's hash): `<CROWD_VEHICLE>` for a car the crowd's traffic
+// spawned, kept after it lost its traffic slot (vehicles.md §13.345). 0: no
+// stub, or the stub path off. Any thread the scripts run on (as the game's
+// own IsVehicleParked reads it).
+std::uint64_t StubClassOf(void *entity);
 // Game thread, every frame (main.cpp): the disposals the scripts asked for
 // (wheels_natives.cpp), a few a frame.
 void RunDisposals();

@@ -2076,7 +2076,8 @@ public class TandemTraffic {
 
   // A car of our own making where another game runs the street, beside
   // the crowd's (HeldBack): a parked crowd car of ours, a parked police
-  // car; that game's world has its own there. Not a placed one (the same
+  // car, a traffic car its driver left (its slot lost, its stub still the
+  // crowd's: TandemWheels.CrowdSpawned); that game's world has its own there. Not a placed one (the same
   // in every game: shared by its own id), nor a quest's, nor a police car
   // with its crew aboard (a unit on the move: Police.reds). A wreck of ours
   // goes too, only the population system's way (it spawned it: FindStub,
@@ -2085,7 +2086,7 @@ public class TandemTraffic {
   // own car there. (27 disposed in one tick with a burning wreck among them
   // took the game down before the dispose gate and the stub path, §13.157.)
   private func OneSided(vehicle: ref<VehicleObject>, body: EntityID, entities: ref<DynamicEntitySystem>) -> Bool {
-    return TandemTrafficRules.OneSidedOurs(EntityID.IsStatic(body), this.Eligible(vehicle, body, entities, false), vehicle.IsQuest(), vehicle.IsInQuestOrScenePhysicsState(), vehicle.IsCrowdVehicle(), vehicle.IsVehicleParked(), vehicle.IsPrevention(), VehicleComponent.HasActiveDriverMounted(this.m_game, body), vehicle.IsDestroyed());
+    return TandemTrafficRules.OneSidedOurs(EntityID.IsStatic(body), this.Eligible(vehicle, body, entities, false), vehicle.IsQuest(), vehicle.IsInQuestOrScenePhysicsState(), vehicle.IsCrowdVehicle() || TandemWheels.CrowdSpawned(vehicle), vehicle.IsVehicleParked(), vehicle.IsPrevention(), VehicleComponent.HasActiveDriverMounted(this.m_game, body), vehicle.IsDestroyed());
   }
 
   // (overlap_despawn = remove, the default) Out of our world at once: the

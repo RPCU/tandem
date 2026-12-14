@@ -89,6 +89,9 @@ public native class TandemWheels extends IScriptable {
   public static native func Dispose(entity: ref<Entity>) -> Bool
   // The same, only when the population system spawned it; else left (a wreck).
   public static native func DisposeBySystem(entity: ref<Entity>) -> Bool
+  // A car the crowd's traffic spawned, its traffic slot lost or not (its
+  // stub's class, research vehicles.md §13.345).
+  public static native func CrowdSpawned(entity: ref<Entity>) -> Bool
   // The world or the session goes: the bodies queued to be removed or
   // hidden are forgotten.
   public static native func ForgetDisposals() -> Void

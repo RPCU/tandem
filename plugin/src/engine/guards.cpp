@@ -536,6 +536,13 @@ constexpr std::uint32_t kFindStub = 2978355632;
 constexpr std::size_t kRemoveEntitySlot = 0x1F8;
 constexpr std::uint32_t kRemoveEntity = 46405381;
 constexpr std::size_t kEntityId = 0x48;
+// A stub's state (+0x30) and its class there (+0xB8): `<PARKED_CROWD>` for
+// a car the crowd parked, as IsVehicleParked reads it (0x14261E170 on 2.51,
+// checked by `crowd agents`, crowd.cpp); a crowd manager writes its own name
+// there for each of its agents (0x1427BBA80: `<CROWD_VEHICLE>`,
+// `<CROWD_PEDESTRIAN>`; vehicles.md §13.345).
+constexpr std::size_t kStubState = 0x30;
+constexpr std::size_t kStubClass = 0xB8;
 // RemoveEntity's start on 2.51: its prologue, then the stub system it asks.
 constexpr std::array<std::uint8_t, 0x2B> kRemoveStart{
     0x4C, 0x89, 0x44, 0x24, 0x18,             // mov [rsp+0x18], r8
@@ -909,14 +916,11 @@ void CheckDisposeGate() {
 // the population system. 0: no stub (the caller disposes of it); 1: removed;
 // 2: it has one and cannot be removed now (the path off, or its id wider
 // than the population system's): left alone.
-int RemoveIfStubbed(void *entity, bool mayRemove) {
-  if (!entity)
-    return 2;
-  auto *stubs = GameSystem("gameIEntityStubSystem");
-  auto *population = GameSystem("gameIPopulationSystem");
-  if (!stubs || !population)
-    return 2;
-  if (g_stubPath.load(std::memory_order_relaxed) == 0) {
+// The stub path (FindStub, RemoveEntity), checked once whichever thread asks
+// first: on, or off with its reason.
+static bool StubPathOn(void *stubs, void *population) {
+  static std::once_flag s_checked;
+  std::call_once(s_checked, [&] {
     const auto f = feature::kDisposeGate;
     // The library's address is a jump to the function (`jmp rel32`).
     const auto entry = FindAddress(f, "the population system's RemoveEntity", kRemoveEntity);
@@ -936,13 +940,23 @@ int RemoveIfStubbed(void *entity, bool mayRemove) {
     }
     if (!ok)
       FeatureOff(f, "the stub and population systems differ from 2.51: their entities are left");
-    g_stubPath.store(ok ? 1 : 2, std::memory_order_relaxed);
-  }
+    g_stubPath.store(ok ? 1 : 2, std::memory_order_release);
+  });
+  return g_stubPath.load(std::memory_order_acquire) == 1;
+}
+
+int RemoveIfStubbed(void *entity, bool mayRemove) {
+  if (!entity)
+    return 2;
+  auto *stubs = GameSystem("gameIEntityStubSystem");
+  auto *population = GameSystem("gameIPopulationSystem");
+  if (!stubs || !population)
+    return 2;
+  if (!StubPathOn(stubs, population))
+    return 2; // nothing we can tell: never disposed behind its back
   const auto id = *reinterpret_cast<const std::uint64_t *>(
       static_cast<const std::uint8_t *>(entity) + kEntityId);
   const auto find = reinterpret_cast<FindStubFn>(Slot(stubs, kFindStubSlot));
-  if (g_stubPath.load(std::memory_order_relaxed) != 1)
-    return 2; // nothing we can tell: never disposed behind its back
   if (!find(stubs, id))
     return 0;
   // RemoveEntity looks its stub up by 32 bits and reads it unchecked. It only
@@ -953,6 +967,22 @@ int RemoveIfStubbed(void *entity, bool mayRemove) {
   reinterpret_cast<RemoveEntityFn>(g_removeEntity)(population, static_cast<std::uint32_t>(id), 0);
   g_stubRemoved.fetch_add(1, std::memory_order_relaxed);
   return 1;
+}
+
+std::uint64_t StubClassOf(void *entity) {
+  if (!entity)
+    return 0;
+  auto *stubs = GameSystem("gameIEntityStubSystem");
+  auto *population = GameSystem("gameIPopulationSystem");
+  if (!stubs || !population || !StubPathOn(stubs, population))
+    return 0;
+  const auto id = *reinterpret_cast<const std::uint64_t *>(
+      static_cast<const std::uint8_t *>(entity) + kEntityId);
+  const auto *stub = static_cast<const std::uint8_t *>(
+      reinterpret_cast<FindStubFn>(Slot(stubs, kFindStubSlot))(stubs, id));
+  const auto *state =
+      stub ? *reinterpret_cast<const std::uint8_t *const *>(stub + kStubState) : nullptr;
+  return state ? *reinterpret_cast<const std::uint64_t *>(state + kStubClass) : 0;
 }
 
 bool DisposeAllowed(void *entity, bool attachedOnly) {

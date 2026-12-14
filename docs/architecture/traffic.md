@@ -220,8 +220,10 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   higher-ranked player's region, or that game running our area), our own
   crowd's vehicles and its other cars there (a parked crowd car, a wreck;
   only what is positively the population's own, `traffic::OneSidedOurs`,
-  research `vehicles.md` §13.345: a traffic slot, the crowd's parked class,
-  a police car without its crew; never a placed one, a quest's by its mark
+  research `vehicles.md` §13.345: a traffic slot, or a traffic car's class
+  on its stub after it lost the slot (one its driver left,
+  `TandemWheels.CrowdSpawned`), the crowd's parked class, a police car
+  without its crew; never a placed one, a quest's by its mark
   or its physics state, any other dynamic car, which a quest or a scene
   may have spawned unmarked, nor one with a quest's NPC, a boss or a police
   unit aboard, `traffic::SeatKept`; parked police cars included since 2026-11-23, and our own
@@ -576,7 +578,10 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
   kept for reuse) or taken by a player (its car from then on,
   `Wheels.reds`). A body kept for reuse keeps its "someone sat in it" mark
   through the reuse (never deleted, engine `vehicles.md` §13.101), and one
-  with anyone mounted in it is kept. At the session's end a car of ours
+  with anyone mounted in it is kept. Such bodies outlive the session where
+  they last stood, a lane included, driverless: left until a load, since
+  deleting a body someone sat in waits for §13.101's design to be proven
+  in game. At the session's end a car of ours
   stopped for a partner on foot drives on, and every body the session held
   kinematic gets its physics back (`TandemVehicleMoves.TickHeld`).
 - At zero the owner's vehicle explodes the game's way. On the others the

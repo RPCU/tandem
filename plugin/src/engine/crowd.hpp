@@ -38,4 +38,7 @@ std::string CrowdSpawnersReport();
 // 2: cannot tell (`crowd agents` off): the caller removes no entity the
 // population system spawned.
 int MarkIfCrowdAgent(void *entity);
+// Any thread: `crowd agents` on (its code and the stub class's read, as
+// IsVehicleParked has it, measured).
+bool CrowdAgentsOn();
 } // namespace tandem::plugin::engine
