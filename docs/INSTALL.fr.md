@@ -491,11 +491,12 @@ Tous sous le dossier du jeu :
 Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 
 ```
-tandem 0.2.0+2fa03ca loaded (protocol 27)
+tandem <version>+<commit> loaded (protocol 49)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
 RED4ext: 1.31.1
 Codeware: 1.22.0.62800
 TweakXL: 1.13.0.62804
+ArchiveXL: not installed
 ```
 
 puis, une fois le menu principal affiché, `Phantom Liberty: enabled`.
@@ -554,24 +555,25 @@ bug qui les contient est bienvenu.
 ### La page Coop dit « Coop désactivée »
 
 La vérification au lancement a trouvé un problème et le dit dans une
-fenêtre (en anglais), par exemple :
+fenêtre, par exemple :
 
-- _This tandem is built for Cyberpunk 2077 patch 2.51 (3.0.88.65183); this
-  game is 3.0.80.51928._ Mettez le jeu à jour, ou installez la version de
+- _Ce tandem est fait pour le patch 2.51 de Cyberpunk 2077 ; ce jeu est en
+  version 3.0.80.51928._ Mettez le jeu à jour, ou installez la version de
   tandem faite pour votre patch. Après une mise à jour du jeu, attendez que
   RED4ext, redscript, Codeware, TweakXL **et** tandem soient mis à jour.
-- _Codeware 1.21.6 is too old: tandem needs 1.22.0 or newer._ Mettez-le à
-  jour (un Codeware fait pour le patch 2.50).
-- _TweakXL is not installed._ Installez-le.
-- _This game does not have the Phantom Liberty expansion._ tandem en a
-  besoin sur le jeu de chaque joueur ; aucun réglage ne permet de jouer
-  sans.
-- _Phantom Liberty is owned but not installed or not enabled in this
-  game._ Installez-la depuis la bibliothèque de votre boutique (Steam : les
+- _Codeware est trop ancien : tandem a besoin de la version 1.22.0 ou plus
+  récente._ Mettez-le à jour (un Codeware fait pour le patch 2.50 ne
+  suffit pas).
+- _TweakXL n'est pas installé. tandem a besoin de TweakXL 1.13.0 ou plus
+  récent._ Installez-le.
+- _Ce jeu n'a pas l'extension Phantom Liberty._ tandem en a besoin sur le
+  jeu de chaque joueur ; aucun réglage ne permet de jouer sans.
+- _Phantom Liberty est possédé mais pas installé ou pas activé dans ce
+  jeu._ Installez-la depuis la bibliothèque de votre boutique (Steam : les
   propriétés du jeu → DLC ; GOG et Epic : les extensions du jeu), lancez le
   jeu et vérifiez que le menu principal la montre.
-- _tandem's tweaks are missing (r6/tweaks/tandem)._ Extrayez de nouveau le
-  zip en entier.
+- _Les tweaks de tandem sont absents (r6/tweaks/tandem)._ Extrayez de
+  nouveau le zip en entier.
 - « Ce jeu ne peut pas faire fonctionner la coop sans … : tandem ne
   correspond pas à cette version du jeu » : une partie dont la coop ne peut
   pas se passer ne marche pas sur ce jeu. Mettez à jour tandem, ou le jeu,
