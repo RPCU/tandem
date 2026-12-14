@@ -95,6 +95,7 @@ void Regions::Reset() {
   m_hostApart = -1.f;
   m_placed.clear();
   m_deaths.Clear();
+  m_oldWorld = 0;
   m_deathNews.clear();
 }
 
@@ -121,7 +122,20 @@ void Regions::NoteDeath(const proto::NpcDeath &death) {
 proto::PlayerId Regions::DiedBy(std::uint64_t entity) {
   std::lock_guard _(m_lock);
   const auto *death = m_deaths.Find(entity);
-  return death ? death->by : proto::kNoPlayer;
+  if (!death || ledger::OfOldWorld(*death, m_you, m_oldWorld))
+    return proto::kNoPlayer;
+  return death->by;
+}
+
+bool Regions::DiedInOldWorld(std::uint64_t entity) {
+  std::lock_guard _(m_lock);
+  const auto *death = m_deaths.Find(entity);
+  return death && ledger::OfOldWorld(*death, m_you, m_oldWorld);
+}
+
+void Regions::OldWorld(std::uint32_t order) {
+  std::lock_guard _(m_lock);
+  m_oldWorld = order;
 }
 
 std::vector<proto::NpcDeath> Regions::Deaths() {

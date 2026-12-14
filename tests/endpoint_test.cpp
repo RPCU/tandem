@@ -1026,6 +1026,65 @@ TEST_CASE("a bag outlives its dropper and its taker, and names neither to a late
   CHECK(atLate.taken[0] == proto::WorldItemTaken{id, 0, proto::kNoPlayer});
 }
 
+TEST_CASE(
+    "the host loads a save inside the session: its own bags go, the others' come back to it") {
+  // Its V's inventory is the save's again: the bag it dropped since would
+  // have been its items twice (taken by a guest, back in its pack). A
+  // guest's bag is that guest's (its game did not rewind): kept, and shown
+  // to the host's new world, whose scripts know none (pass 3, 2026-12-14).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  REQUIRE((host && a));
+  REQUIRE(Pump({host.get(), a.get()},
+               [&](std::size_t, const auto &) { return a->Players().size() == 2; }));
+  host->DropWorldItem(
+      {.token = 1, .stacks = {{.record = 0xaa, .quantity = 1}, {.record = 0xbb, .quantity = 2}}});
+  a->DropWorldItem({.token = 2, .stacks = {{.record = 0xcc, .quantity = 3}}});
+  LootSeen seen[2];
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    seen[i].Add(events);
+    return seen[0].items.size() == 2 && seen[1].items.size() == 2;
+  }));
+  const auto hosts =
+      seen[1].items[0].dropper == host->You() ? seen[1].items[0].id : seen[1].items[1].id;
+  const auto theirs =
+      seen[1].items[0].dropper == host->You() ? seen[1].items[1].id : seen[1].items[0].id;
+  // a takes a stack of the host's bag: what lies there is one stack.
+  a->TakeWorldItem(hosts, 1);
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    seen[i].Add(events);
+    return seen[1].taken.size() == 1;
+  }));
+
+  seen[0] = {};
+  seen[1] = {};
+  host->OurWorldAnew();
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    seen[i].Add(events);
+    return !seen[1].taken.empty() && !seen[0].items.empty();
+  }));
+  // Gone for everyone (the stack still lying there, taken by nobody); the
+  // guest's bag shown to the host's new world again.
+  CHECK(seen[1].taken == std::vector<proto::WorldItemTaken>{{hosts, 0, proto::kNoPlayer}});
+  REQUIRE(seen[0].items.size() == 1);
+  CHECK(seen[0].items[0].id == theirs);
+  CHECK(host->WorldItems().size() == 1);
+  CHECK(host->WorldItems().contains(theirs));
+  // A late claim on the host's old bag: gone, nobody has it.
+  a->TakeWorldItem(hosts, 0);
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    seen[i].Add(events);
+    return seen[1].taken.size() == 2;
+  }));
+  CHECK(seen[1].taken[1] == proto::WorldItemTaken{hosts, 0, proto::kNoPlayer});
+  // A guest's own load changes nothing of the record.
+  a->OurWorldAnew();
+  PumpFor({host.get(), a.get()}, 200ms);
+  CHECK(host->WorldItems().size() == 1);
+}
+
 TEST_CASE("the first to pick a stack up keeps it; a later claim hears who has it") {
   const auto port = NextPort();
   std::string error;

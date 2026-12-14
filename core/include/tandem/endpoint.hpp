@@ -84,6 +84,10 @@ struct Timing {
   // without one (a game that says nothing of where it is: then linked as a
   // player whose place is unknown).
   std::chrono::milliseconds placeWait{2'000};
+  // Host: after our own save loaded inside the session, how long our new
+  // world's game has, once heard, to answer for the old record's devices
+  // (devices::Anew, kAnewGraceUs).
+  std::chrono::milliseconds anewGrace{3'000};
 };
 
 namespace events {
@@ -1270,13 +1274,28 @@ public:
   // NPCs and their bodies are not in its world any more, and its new
   // scripts know none of them. Each we still run or speak for goes for
   // everyone (NpcGone, away), as a script would report it gone (those a
-  // partner inherited at our loading screen are theirs already). Not
-  // joined: nothing.
+  // partner inherited at our loading screen are theirs already). Host: our
+  // records of the world we publish are the old world's too, and our new
+  // world is the session's truth (consistency.md, "A host's save load"):
+  // every device of the record is asked of our new game (events::
+  // DeviceAsked, devices::Anew: its answers set quietly everywhere, what it
+  // says nothing of forgotten and the record sent again to every guest);
+  // the bags our V dropped (its inventory is the save's again) taken by
+  // nobody for everyone, the others' shown to our new game again
+  // (events::WorldItemAppeared); the breaches forgotten; our old world's
+  // deaths kept by the session but not applied in our new world
+  // (OldWorldDeaths, ledger::OfOldWorld). Not joined: nothing.
   void OurWorldAnew();
+  // Host: the ledger's last order at our last OurWorldAnew (0: none): the
+  // deaths our game recorded up to it are its old world's.
+  std::uint32_t OldWorldDeaths() const { return m_oldWorldDeaths; }
+  // Host: our new world is still being asked about the record's devices.
+  bool DevicesAnew() const { return m_devicesAnew.Asking(); }
   // Guest: the game missed some of what the session said (a queue between
   // the net thread and the game was full): the host's kept state of these
-  // domains (kDomain* bits) asked for again, heard as new (events::Resync
-  // for us). Host, or not joined: nothing.
+  // domains (kDomain* bits; kDomainDevices: the device record, DeviceSet)
+  // asked for again, heard as new (events::Resync for us). Host, or not
+  // joined: nothing.
   void AskResync(std::uint8_t domains);
   std::uint32_t WorldEpoch() const { return m_epoch; }
   // Guest: the host's world epoch as last heard.
@@ -2278,6 +2297,9 @@ private:
   // requests granted and not answered by a report yet, and each guest's
   // last resync. Guest: our requests the host has not answered yet.
   devices::Ledger m_devices;
+  // Host: our own save loaded inside the session, its devices asked again.
+  devices::Anew m_devicesAnew;
+  std::uint32_t m_oldWorldDeaths{};
   struct DeviceRequest {
     proto::PlayerId player{};
     devices::What what;
@@ -2300,6 +2322,10 @@ private:
   void OnBreach(std::optional<net::PeerId> peer, proto::PlayerId player, proto::Breach breach,
                 std::vector<SessionEvent> &out);
   void SendDevicesTo(net::PeerId peer, bool resync);
+  // Host: our records after our own save load (OurWorldAnew), and the
+  // devices our new world never answered for, once its grace is over.
+  void OurRecordsAnew();
+  void UpdateDevicesAnew();
   proto::DeviceDigest DeviceDigestNow() const;
   // The world domain's hash (time, weather, rules, the dead, what broke).
   std::uint32_t WorldDigestNow() const;
