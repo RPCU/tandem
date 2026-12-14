@@ -309,9 +309,14 @@ struct NetThread::Impl {
   // The session's names as addresses in digits, each looked up on a thread
   // of its own while this one stays stoppable: the host's (`address`, a
   // guest's) and the relays'. Answers "" when it may go on,
-  // or why not: the host's name or the relay's is not known, or its lookup
-  // is still out after kLookupWait.
-  std::string LookUp(std::stop_token stop, std::string *address, net::RelayOptions *relay) {
+  // or why not: the host's name is not known, or the relay's when the
+  // session needs it (`relayNeeded`: a guest by code or host ID), or its
+  // lookup is still out after kLookupWait. A relay not needed that is not
+  // known fails in words (RelayOptions::failed) and the session goes on: a
+  // host on a LAN with no name servers hosts with tandem.ini's relay set
+  // (it did before the lookups moved off this thread).
+  std::string LookUp(std::stop_token stop, std::string *address, net::RelayOptions *relay,
+                     bool relayNeeded) {
     constexpr auto kLookupWait = 8s;
     struct Asked {
       net::Lookup lookup;
@@ -343,14 +348,24 @@ struct NetThread::Impl {
       return {};
     std::string unknown;
     for (auto &a : asked) {
-      if (const auto digits = a.lookup.Address())
+      if (const auto digits = a.lookup.Address()) {
         *a.into = a.more ? std::format("{}:{}", *digits, a.port) : *digits;
-      else if (!a.more && unknown.empty())
-        // Not known, or still out: never handed on as a name (whoever takes
-        // it would look it up again, on this thread). The words that lookup
-        // would have had (Session::Connect, RelayLink).
-        unknown = std::format("{} {}", a.into == address ? "unknown host" : "unknown relay",
-                              a.lookup.Name());
+        continue;
+      }
+      if (a.more)
+        continue;
+      // Not known, or still out: never handed on as a name (whoever takes
+      // it would look it up again, on this thread). The words that lookup
+      // would have had (Session::Connect, RelayLink).
+      const bool host = a.into == address;
+      const auto words =
+          std::format("{} {}", host ? "unknown host" : "unknown relay", a.lookup.Name());
+      if ((host || relayNeeded) && unknown.empty())
+        unknown = words;
+      else if (!host && relay) {
+        log::Warn("session: {}: on without the relay", words);
+        relay->failed = words;
+      }
     }
     // Another relay not known or still out: this session does without it.
     if (relay)
@@ -401,9 +416,10 @@ struct NetThread::Impl {
     // (tandem/lookup.hpp): the game thread waits for this one when the
     // player leaves or quits, and a lookup with the name servers out of
     // reach takes seconds nobody can call off.
-    if (const auto unknown =
-            LookUp(stop, config.role == Config::Role::Join ? &target.address : nullptr,
-                   relay ? &*relay : nullptr);
+    // (A guest by address goes without the relay: its name is not asked.)
+    const bool guest = config.role == Config::Role::Join;
+    if (const auto unknown = LookUp(stop, guest ? &target.address : nullptr,
+                                    relay && (!guest || byCode) ? &*relay : nullptr, guest);
         !unknown.empty() || stop.stop_requested()) {
       if (stop.stop_requested())
         return "left before the session began";

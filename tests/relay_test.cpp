@@ -275,6 +275,26 @@ TEST_CASE("a relay that does not answer leaves direct guests be") {
   CHECK(host->Players().size() == 2);
 }
 
+TEST_CASE("a host whose relay's name was not found hosts on, the relay failed in words") {
+  // The plugin looks the relay's name up off its net thread: one not found
+  // never stopped the host (a LAN with no name servers, tandem.ini's
+  // default relay; 2026-12-14).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast,
+                             net::RelayOptions{.address = "relay.example.invalid",
+                                               .failed = "unknown relay relay.example.invalid"});
+  REQUIRE_MESSAGE(host, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, kFast);
+  REQUIRE_MESSAGE(guest, error);
+  REQUIRE(AllJoined({host.get(), guest.get()}));
+  const auto relay = host->Relay();
+  REQUIRE(relay);
+  CHECK(relay->state == net::RelayStatus::State::Failed);
+  CHECK(relay->error == "unknown relay relay.example.invalid");
+  CHECK(relay->code.empty());
+}
+
 TEST_CASE("a guest whose relay does not answer is told so") {
   std::string error;
   auto guest = Endpoint::Join({"guest"},

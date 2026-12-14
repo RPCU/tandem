@@ -386,6 +386,10 @@ RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
     : m_role(role), m_options(std::move(options)), m_timeoutMs(timeoutMs), m_enetSource(enetSource),
       m_directOn(m_options.direct) {
   m_startMs = enet_time_get();
+  if (!m_options.failed.empty()) {
+    Fail(m_options.failed);
+    return;
+  }
   if (!ResolveIpv4(m_options.address, m_relay)) {
     Fail("unknown relay " + m_options.address);
     return;

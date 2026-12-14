@@ -116,6 +116,11 @@ struct RelayOptions {
   bool hostOpen{};
   std::optional<HostId> hostId;
   RelayTimes times;
+  // Its name was looked up beforehand and not found (the plugin looks names
+  // up off its net thread, tandem/lookup.hpp): the link fails at once with
+  // these words, as on a lookup of its own ("unknown relay NAME"), and asks
+  // nothing again. A host hosts on without it, its guests directly.
+  std::string failed;
 };
 
 // What the relays saw of us (the connection check): how our NAT maps the

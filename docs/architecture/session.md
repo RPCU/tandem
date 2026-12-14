@@ -93,8 +93,12 @@ of its own, the net thread waiting 8 s at most and stoppable throughout.
 `getaddrinfo` cannot be called off, and the game thread joins the net
 thread at a Leave or a quit: looked up on the net thread, a name with the
 name servers out of reach froze the game for the resolver's timeout. A name
-not known, or still out, ends the try with `unknown host X` / `unknown relay
-X`. At unload the plugin gives running lookups 2 s
+not known, or still out, ends the try with `unknown host X`, or `unknown
+relay X` for a guest by code or host ID; a host's relay not known fails in
+those words (`RelayOptions::failed`, the relay status) and the host hosts on
+without it, and a guest by address never asks the relay's name (from
+2026-12-13 to 12-14 an unknown relay refused every session: a LAN with no
+name servers and tandem.ini's default relay could not play). At unload the plugin gives running lookups 2 s
 (`net::WaitForLookups`). Not seen in game (2026-12-13).
 
 - **Solo is vanilla** (decided by the user, 2026-11-19). Installed with no
