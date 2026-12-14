@@ -240,6 +240,44 @@ TEST_CASE("referee: a request for an NPC crosses our refusal of it") {
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a refused car goes back to its giver; a request crossing the refusal is not "
+          "ours to refuse") {
+  // The endpoint gives a refused vehicle back to its giver (traffic.md,
+  // RefuseTraffic), not to the host; what the host passed on for it before
+  // our refusal reached it crosses that refusal, as for an NPC.
+  auto guest = Guest();
+  const auto theirs = proto::MakeTrafficId(3, 1);
+  guest.Received(1, proto::TrafficHandoverState{.id = theirs, .from = 3, .to = 2}, kSecond);
+  guest.Sent(1, proto::TrafficHandoverDone{.id = theirs, .accepted = false}, 2 * kSecond);
+  guest.Received(1, proto::TrafficHit{.id = theirs, .damage = 1.f}, 2 * kSecond + 100'000);
+  guest.Received(1, proto::TrafficHandover{.id = theirs, .to = 1}, 2 * kSecond + 100'000);
+  CHECK(Rules(guest).empty());
+  // Long after: its giver's, by our record too.
+  guest.Received(1, proto::TrafficHit{.id = theirs, .damage = 1.f}, 9 * kSecond);
+  auto findings = guest.Take();
+  std::erase_if(findings, [](const sim::Finding &finding) { return finding.hint; });
+  REQUIRE(findings.size() == 1);
+  CHECK(findings[0].rule == "authority.not-owner");
+  CHECK(findings[0].text.find("which player 3 runs") != std::string::npos);
+}
+
+TEST_CASE("referee: a revive crosses the host's word that a V back from a crash is up") {
+  // sim-fuzz --players 4, seed 7019: player 2 went down, its game crashed
+  // and came back under its id; player 4's revive, started before it heard
+  // the host's word that 2 is up, came after the host welcomed 2 back.
+  auto host = Host();
+  host.Received(2, proto::Vitals{.player = 2, .life = proto::Life::Down}, kSecond);
+  host.Sent(2, proto::Welcome{.you = 2, .host = 1}, 20 * kSecond);
+  host.Sent(0, proto::Vitals{.player = 2, .revision = 2}, 20 * kSecond);
+  host.Received(3, proto::Revive{.player = 3, .target = 2, .step = proto::ReviveStep::Start},
+                20 * kSecond + 500'000);
+  CHECK(Rules(host).empty());
+  // Long after, a revive of a V that is up.
+  host.Received(3, proto::Revive{.player = 3, .target = 2, .step = proto::ReviveStep::Start},
+                30 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
+}
+
 TEST_CASE("referee: a quickhack on a shared vehicle is a player's, passed on, never back") {
   auto guest = Guest();
   const auto hosts = proto::MakeTrafficId(1, 1);
@@ -1125,6 +1163,24 @@ TEST_CASE("referee: rates, sizes and values") {
   // A state made on another clock.
   referee.Received(3, proto::PlayerState{.seq = 2, .timeUs = now - 9 * kSecond}, now, now);
   CHECK(Broke(referee, "value.clock"));
+  {
+    // A reliable one may come late by its resends (sim-fuzz --players 4,
+    // seed 7019: an NpcShotAt 3 s behind across two chaos links), never
+    // early; past the session's timeout it was not resent, it was made late.
+    const auto at = 20 * kSecond;
+    auto late = Guest();
+    late.Received(1, proto::NpcSpawn{.npc = 1}, kSecond);
+    late.Received(1, proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = at - 4 * kSecond}, at, at);
+    CHECK_FALSE(Broke(late, "value.clock"));
+    auto early = Guest();
+    early.Received(1, proto::NpcSpawn{.npc = 1}, kSecond);
+    early.Received(1, proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = at + 4 * kSecond}, at, at);
+    CHECK(Broke(early, "value.clock"));
+    auto stale = Guest();
+    stale.Received(1, proto::NpcSpawn{.npc = 1}, kSecond);
+    stale.Received(1, proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = at - 9 * kSecond}, at, at);
+    CHECK(Broke(stale, "value.clock"));
+  }
 
   for (int i = 0; i < 7; ++i)
     referee.Received(3, proto::ResyncRequest{proto::kDomainNpcs}, now + i * 1000);
