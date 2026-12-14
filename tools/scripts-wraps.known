@@ -130,7 +130,6 @@ MenuScenario_ArcadeMinigame.OnEnterScenario 8e64e48c2b5c 2.51
 MenuScenario_BaseMenu.OnLeaveScenario 2e426cf4e918 2.51
 MenuScenario_CharacterCustomizationMirror.OnEnterScenario 448aa58e5480 2.51
 MenuScenario_FinalBoards.OnEnterScenario 2f7ccd7cfb93 ?
-MenuScenario_FinalBoardsEp1.OnEnterScenario 441be57ec515 ?
 MenuScenario_HubMenu.OnEnterScenario 9eb309901ef0 2.51
 MenuScenario_NetworkBreach.OnEnterScenario ec17cb4e74cf 2.51
 MenuScenario_PauseMenu.OnBack 6edb92129a73 2.51

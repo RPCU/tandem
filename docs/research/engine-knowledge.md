@@ -265,6 +265,7 @@ found through this table, each number once.
 | 13.348 | What the quest conditions take for "the player": an area's `isPlayerActivator` is the player-controlled bit, the wheel and the inventory the host's local V; a remote V's puppet fires none; a vehicle area fires for the host's own body of the car | `story.md` |
 | 13.349 | A save loaded in game: the scriptable systems container releases every script system and creates each class anew at the world's attach, and drops the queued `PlayerDetachRequest` at the detach (no `OnPlayerDetach`); the session outlives the load, the scripts do not | `re.md` |
 | 13.352 | A device's state is always there: `GetConstAccessToPSObject` finds or makes the id's entry (create 1), reads its data back or makes the class's default object; a placed device's data is its world's (`persistentStateData`), so a never-visited device has its initial state | `devices.md` |
+| 13.388 | The endings' credits and the point of no return in the quest data: the base game's and the Tower's open `MenuScenario_FinalBoards`, Phantom Liberty's (q305, q306) `MenuScenario_FinalBoardsEp1` and the game goes on (`loadPointOfNoReturnSave` false); q115's warning is a tutorial popup, `ShowPointOfNoReturnPrompt` the rewards screen after an ending | `story.md` |
 
 ## Top traps (one line each)
 
