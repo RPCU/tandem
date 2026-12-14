@@ -1448,6 +1448,13 @@ same), then pass on a rerun. Since 2026-11-19:
   and the first one past its 50 ports bound the next one's (three runs of
   the loopback suites at once failed the same seven region cases each
   time).
+- **A thin link to the game machine** (`TANDEM_BWLIMIT=KB/s`): the
+  deploy's rsyncs (`Taskfile.yml` `deploy:files`), `tools/remote.sh`'s and
+  `tools/game.sh`'s scp are capped. On 2026-12-14 anya was reached through
+  a Tailscale subnet router (relayed): it dropped the link three times
+  (8 to 35 min), each during a bulk copy (the archive crawl, a source sync,
+  a new `tandem.pdb`): cap at 2000 or less there. Derive what is big on the
+  game machine itself (`tools/archive` with `--host ''` there).
 
 ## Driving the game and the builds
 
