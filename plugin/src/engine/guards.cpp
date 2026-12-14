@@ -1002,6 +1002,12 @@ bool DisposeAllowed(void *entity, bool attachedOnly) {
   return !busy;
 }
 
+bool EntityDetached(void *entity) {
+  if (!entity || !g_gateOn.load(std::memory_order_relaxed))
+    return false;
+  return static_cast<const std::uint8_t *>(entity)[kEntityStatus] != kAttached;
+}
+
 void CheckDismembermentGuard() {
   // Off already, with its reason (the hash, the bytes, the hook).
   if (!g_notifyTarget)

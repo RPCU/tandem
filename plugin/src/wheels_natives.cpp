@@ -12,6 +12,7 @@
 #include "engine/guards.hpp"
 #include "engine/riders.hpp"
 #include "engine/vehiclemove.hpp"
+#include "log.hpp"
 #include "runtime.hpp"
 
 #include "tandem/moves.hpp"
@@ -25,6 +26,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <mutex>
 #include <utility>
 #include <vector>
@@ -48,6 +50,21 @@ constexpr std::size_t kDisposalsMost = 256;
 // lets go (detached, pooled) was tried every frame for as long as the game
 // ran, kept alive by our handle, and removed minutes later if it came back.
 constexpr std::uint32_t kDisposalTries = 600;
+// A body given up while out of its scene (pooled, streamed out: a crowd
+// car's rider the population system keeps detached out of the camera's
+// sight, research traffic-police.md §13.231, and Traffic.reds removes only
+// cars out of sight) is on nobody's screen: not a body left in our world.
+// Watched by a weak handle (never kept alive by us), queued again if it is
+// ever attached. Under g_disposeLock. (traffic-guest on 2.51, 2026-12-14:
+// a `body not removed` for a rider pooled before its car was removed.)
+struct Watched {
+  Red::WeakHandle<Red::ent::Entity> entity;
+  bool systemOnly{};
+};
+std::vector<Watched> g_watched;
+constexpr std::size_t kWatchedMost = 256;
+// Frames between two looks at the watched bodies.
+constexpr std::uint32_t kWatchEvery = 30;
 // The bodies the scripts hide for good (HideForGood), with the frames each
 // has waited for the scene. Under g_disposeLock.
 struct Hide {
@@ -189,6 +206,7 @@ struct TandemWheels : Red::IScriptable {
     g_systemOnly.clear();
     g_disposalWaits.clear();
     g_hides.clear();
+    g_watched.clear();
   }
   // gamePuppet.HideIrreversibly done the engine's way for a body of ours we
   // hold back (Npcs.reds Suppress, a body handed over, a disposed corpse):
@@ -759,10 +777,52 @@ void RunHides() {
     g_hides.insert(g_hides.end(), later.begin(), later.end());
   }
 }
+
+// Game thread, every kWatchEvery frames: the bodies given up out of their
+// scene (Watched). Freed: forgotten. Attached again: queued to be removed
+// (its 600 tries anew).
+void RunWatched() {
+  static std::uint32_t s_frames = 0;
+  if (++s_frames < kWatchEvery)
+    return;
+  s_frames = 0;
+  // Out of the lock: a handle of ours that is the last one frees its
+  // entity when it goes, an engine call.
+  std::vector<Watched> all;
+  {
+    std::scoped_lock lock(g_disposeLock);
+    all.swap(g_watched);
+  }
+  std::vector<Watched> kept;
+  for (auto &watched : all) {
+    const auto entity = watched.entity.Lock();
+    if (!entity)
+      continue;
+    if (EntityDetached(entity.instance)) {
+      kept.push_back(std::move(watched));
+      continue;
+    }
+    std::scoped_lock lock(g_disposeLock);
+    if (g_disposals.size() >= kDisposalsMost) {
+      kept.push_back(std::move(watched)); // the queue is full: looked at again later
+      continue;
+    }
+    g_disposals.push_back(entity);
+    if (watched.systemOnly)
+      g_systemOnly.push_back(entity);
+    log::Debug("dispose: a body given up out of its scene is attached again: queued");
+  }
+  if (kept.empty())
+    return;
+  std::scoped_lock lock(g_disposeLock);
+  g_watched.insert(g_watched.end(), std::make_move_iterator(kept.begin()),
+                   std::make_move_iterator(kept.end()));
+}
 } // namespace
 
 void RunDisposals() {
   RunHides();
+  RunWatched();
   std::vector<Red::Handle<Red::ent::Entity>> now;
   {
     std::scoped_lock lock(g_disposeLock);
@@ -810,7 +870,15 @@ void RunDisposals() {
     // A teleport of ours still queued on it (puppets.md §13.198): after it.
     if (!DisposeAllowed(entity.instance) || TeleportPending(entity.instance->entityID.hash)) {
       if (waits + 1 >= kDisposalTries) {
-        takeSystemOnly(entity);
+        const bool systemOnly = takeSystemOnly(entity);
+        // Out of its scene: on nobody's screen, watched (Watched).
+        if (EntityDetached(entity.instance)) {
+          std::scoped_lock lock(g_disposeLock);
+          if (g_watched.size() < kWatchedMost) {
+            g_watched.push_back({entity, systemOnly});
+            continue;
+          }
+        }
         Degradations::Get().Fallback(
             "body not removed",
             "a body of ours to remove was refused by its scene 600 times: left where it is");
