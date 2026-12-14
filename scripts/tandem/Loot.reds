@@ -308,8 +308,7 @@ public class TandemLoot extends ScriptableSystem {
 
   // ---- what a vending machine drops for our V ----
 
-  // Our V's money (MarketSystem.OnDispenseRequest's wrap, below: before the
-  // sale, to tell a sale that went through).
+  // Our V's money (the test command's line).
   public static func Money(game: GameInstance) -> Int32 {
     let player = GetPlayer(game);
     if !IsDefined(player) {
@@ -1209,8 +1208,10 @@ protected cb func OnItemAddedToInventory(evt: ref<ItemAddedEvent>) -> Bool {
 // paid for or free: told by what left its stock, as the dispense itself
 // decides (vanilla takes the money first, then drops only what the stock
 // had: "paid" alone shared a can that never fell). On our copy of a machine
-// that plays another V's hack, nothing: its free cans are that V's game's,
-// which shares them (ours dropped its own random ones beside them).
+// that plays another V's hack, no free can: those are that V's game's,
+// which shares them (ours dropped its own random ones beside them). Our
+// V's own purchase there still drops (paid: tandemPaid; until 2026-12-14 it
+// took the money and dropped nothing).
 // game thread only: called by MarketSystem.OnDispenseRequest alone, a scriptable system's request, on the script tick
 @wrapMethod(Vendor)
 public final func DispenseItemFromVendor(position: Vector4, opt itemID: ItemID) -> Void {
@@ -1220,7 +1221,7 @@ public final func DispenseItemFromVendor(position: Vector4, opt itemID: ItemID) 
     return;
   }
   let by = TandemDevices.ReplayedBy(this.m_gameInstance, machine.GetEntityID());
-  if by != 0u {
+  if by != 0u && !this.tandemPaid {
     TandemNative.LogDebug(s"loot: machine \(TandemNative.EntityHex(machine.GetEntityID())) plays player \(by)'s hack: its cans are that game's");
     return;
   }
@@ -1228,6 +1229,24 @@ public final func DispenseItemFromVendor(position: Vector4, opt itemID: ItemID) 
   wrappedMethod(position, itemID);
   let after = this.GetStock();
   TandemLoot.Dispensed(machine, TandemLoot.Fell(before, after), position);
+}
+
+// The dispense under way is a purchase our V paid for (OnDispenseRequest's
+// shouldPay), not a free can.
+@addField(Vendor)
+public let tandemPaid: Bool;
+
+// game thread only: a scriptable system's request, handled on the script tick
+@wrapMethod(MarketSystem)
+private final func OnDispenseRequest(request: ref<DispenseRequest>) -> Void {
+  let vendor = IsDefined(request.owner) ? this.GetOrAddVendor(request.owner) : null;
+  if IsDefined(vendor) {
+    vendor.tandemPaid = request.shouldPay;
+  }
+  wrappedMethod(request);
+  if IsDefined(vendor) {
+    vendor.tandemPaid = false;
+  }
 }
 
 // Another V's purchase on our copy of the machine: dropped as the machine
