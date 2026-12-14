@@ -4,8 +4,10 @@
 
 - **Where the rules live** (2026-11-29): in core, `tandem/revive.hpp`
   (`core/src/revive.cpp`, doctests `tests/revive_test.cpp`): what a death
-  becomes (`FallOf`: the host's V dies with nobody up, a guest's is out,
-  out when killed outright or within the 5-minute cooldown, else down),
+  becomes (`FallOf`: the host's V dies with nobody up, a guest's is out;
+  killed outright, the host's V dies the game's way and a guest's is out;
+  out within the 5-minute cooldown, else down; `GivesUp`: down 120 s
+  with nobody reviving it, out),
   the floor's way down (`AtFloor`: health at 1.1 % or less, never where
   the game itself keeps V alive there, a quest's Immortal god mode or a
   fist fight's last point, `hitFlag.CannotKillPlayer`: our own override
@@ -65,7 +67,24 @@
   The host arbitrates the shared game over (`GameOver` when no V in the
   session is up; once per loss): the host's V dies the game's way (death
   screen, checkpoint reload); a guest's lies waiting and gets up beside the
-  host's V once back in the host's session. **Leaving is no way out of
+  host's V once back in the host's session. **Killed outright** (`BaseStatusEffect.ForceKill`: a quest's
+  `questCharacterManagerCombat_Kill`, q305's Cerberus grab, a car blown up
+  with V inside, a kill trigger): vanilla allows no Second Heart then and
+  shows the death screen after its kill-trigger delay; a quest that kills
+  V to end a run waits for that screen and its reload. So the **host's V
+  dies the game's way** (death screen, the last save) even with a partner
+  up, who stays up and follows the host's world as it loads (a host's load
+  inside the session: `story.md`); a **guest's V is out** (no quest of its
+  own runs; up beside the host's V by the respawn's rules). This changes
+  the 2026-11-19 choice "out also when killed outright" for the host's V
+  only (pass 2, 2026-12-14, by reading: the quest's kill node and vanilla's
+  death flow; not run in game). A host already down when a quest kills it
+  stays down (the death state is not entered again; the quest's own wait,
+  if any, is left: not seen in the scripts). **Down with nobody reviving
+  it for 120 s** (since it went down or the last revive stopped: a partner
+  who cannot reach it, a scene, away from the keyboard) our V is out and
+  gets up beside a partner by the respawn's rules, "You are out" (scenario
+  `revive-giveup`, not run). **Leaving is no way out of
   being down** (decided 2026-11-18): leaving is never refused (a player can
   always kill the game), but a V that is down or out when it leaves (the
   menu's Leave, hosting or joining elsewhere) or when its session ends (the
@@ -232,7 +251,9 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   on the ground in the game's own downed or dying look and sound, unable
   to fight; death prevention (Second Heart, Bloodswell, health floors)
   resolves first by its own rules. There is **no bleed-out**: a downed V
-  waits as long as it takes. (2) Another player **revives** it through
+  waits for a revive, and only after 120 s with nobody reviving it is it
+  out (pass 2, 2026-12-14: a partner who cannot reach it never leaves it
+  on the ground for good). (2) Another player **revives** it through
   the game's interaction prompt on the downed V's puppet, held for **10 s**
   within **2 m**; moving away or being interrupted cancels; the revived V
   gets up with 40 % health. (3) **Cooldown, per player: 5 minutes.** A V
@@ -248,7 +269,8 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   with loopback tests (`tests/endpoint_test.cpp`) and scenarios. Choices
   made for the user's open points (accepted 2026-11-19): 40 % on a revive
   or respawn; Second Heart at 20 % in a session (research/coop-perks.md §5.5); out also when
-  killed outright (`BaseStatusEffect.ForceKill`); respawn 3 s after the
+  killed outright (`BaseStatusEffect.ForceKill`; the host's V dies the
+  game's way since 2026-12-14, above); respawn 3 s after the
   partner leaves combat, or after 30 s out; the last V up leaving the
   session loses it for whoever is left down (host) or leaves the guest's
   V down until it is alone for 30 s. Open: the puppet

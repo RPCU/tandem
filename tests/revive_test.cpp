@@ -162,7 +162,13 @@ TEST_CASE("revive: a death becomes down, out, or the session's loss") {
   // Nobody up wins over a test's out (which is kept for the next fall).
   CHECK(revive::FallOf(true, revive::kUp, 0, false, true, true, 50.0f, never) == Fall::OutAlone);
   CHECK(revive::FallOf(true, revive::kUp, 1, false, true, false, 50.0f, never) == Fall::OutTest);
-  CHECK(revive::FallOf(true, revive::kUp, 1, true, false, true, 50.0f, never) == Fall::OutKilled);
+  // Killed outright (a quest's kill, a car blown up under it): the host's V
+  // dies the game's way (its death screen and reload, the quest's end of a
+  // run), a guest's is out.
+  CHECK(revive::FallOf(true, revive::kUp, 1, true, false, true, 50.0f, never) == Fall::HostDies);
+  CHECK(revive::FallOf(true, revive::kUp, 1, false, false, true, 50.0f, never) == Fall::OutKilled);
+  CHECK(revive::FallOf(true, revive::kUp, 1, false, false, true, 399.9f, 100.0f) ==
+        Fall::OutKilled);
   // Down again within 5 minutes of a revive: out.
   CHECK(revive::FallOf(true, revive::kUp, 1, false, false, false, 399.9f, 100.0f) ==
         Fall::OutAgain);
@@ -189,6 +195,16 @@ TEST_CASE("revive: down, the view is said 1 s in, water looked at twice a second
   CHECK_FALSE(revive::WaterDue(0.0f, 10.4f, 10.0f));
   // Being placed: not.
   CHECK_FALSE(revive::WaterDue(11.0f, 20.0f, 10.0f));
+}
+
+TEST_CASE("revive: down 120 s with nobody reviving it, our V is out") {
+  CHECK(revive::kDownFor == 120.0f);
+  CHECK_FALSE(revive::GivesUp(revive::kDown, false, 129.9f, 10.0f));
+  CHECK(revive::GivesUp(revive::kDown, false, 130.0f, 10.0f));
+  // A revive under way holds it down; out already, or up: nothing.
+  CHECK_FALSE(revive::GivesUp(revive::kDown, true, 500.0f, 10.0f));
+  CHECK_FALSE(revive::GivesUp(revive::kOut, false, 500.0f, 10.0f));
+  CHECK_FALSE(revive::GivesUp(revive::kUp, false, 500.0f, 10.0f));
 }
 
 TEST_CASE("revive: alone and down, our V dies after 3 s, 120 s after a lost session") {
