@@ -8,8 +8,8 @@ invité garde son V, son inventaire et sa sauvegarde.
 
 English version: [INSTALL.md](INSTALL.md).
 
-**Ceci est la première version publique de tandem.** Une bonne partie n'a
-tourné que dans les tests de ses développeurs. Gardez une copie de vos
+**tandem est jeune.** Une bonne partie n'a tourné que dans les tests de
+ses développeurs. Gardez une copie de vos
 sauvegardes (`Saved Games/CD Projekt Red/Cyberpunk 2077` dans votre dossier
 utilisateur) avant votre première session.
 
@@ -47,9 +47,10 @@ leurs auteurs, avec les changements que le patch 2.51 demandait (leurs
 auteurs ne les ont peut-être pas encore publiés). Extraire le zip les
 installe, ou remplace ceux que vous avez ; les autres mods qui s'en servent
 continuent de marcher. Si vous installez plus tard vous-même une autre
-version de l'un d'eux, tandem demande au moins RED4ext **1.31.0**,
-redscript **0.5.32**, Codeware **1.21.2** et TweakXL **1.12.0**, faits pour
-le patch 2.51 (sur Nexus Mods : [RED4ext][red4ext-nexus],
+version de l'un d'eux, tandem demande au moins RED4ext **1.31.1**,
+redscript **0.5.32**, Codeware **1.22.0** et TweakXL **1.13.0**, faits pour
+le patch 2.51 : les versions faites pour le patch 2.50 n'y marchent pas
+(sur Nexus Mods : [RED4ext][red4ext-nexus],
 [redscript][redscript-nexus], [Codeware][codeware-nexus],
 [TweakXL][tweakxl-nexus]).
 
@@ -420,8 +421,8 @@ Ce qui est partagé, en bref :
 Franchement et en bref ; ce que tandem fait de chacune est sur le panneau
 d'état.
 
-- **Première version** : certaines fonctions n'ont tourné que face à un
-  second joueur simulé. Quand quelque chose a l'air faux, un rapport de bug
+- **Jeune** : certaines fonctions n'ont tourné que face à un second joueur
+  simulé, ou que dans les tests des développeurs. Quand quelque chose a l'air faux, un rapport de bug
   aide ([plus bas](#signaler-un-bug)).
 - **De deux à quatre joueurs**, IPv4 seulement, et le trafic du jeu n'est
   pas chiffré.
@@ -492,9 +493,9 @@ Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 ```
 tandem 0.2.0+2fa03ca loaded (protocol 27)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
-RED4ext: 1.31.0
-Codeware: 1.21.2
-TweakXL: 1.12.0
+RED4ext: 1.31.1
+Codeware: 1.22.0.62800
+TweakXL: 1.13.0.62804
 ```
 
 puis, une fois le menu principal affiché, `Phantom Liberty: enabled`.
@@ -536,7 +537,7 @@ bug qui les contient est bienvenu.
   ```
 
   Quand le mod nommé est tandem : Codeware manque ou est plus ancien que
-  1.21.2 (des références à ses types non résolues), ou des fichiers d'une
+  1.22.0 (des références à ses types non résolues), ou des fichiers d'une
   ancienne version de tandem restent dans `r6/scripts/tandem` (supprimez ce
   dossier et extrayez la version de nouveau). Quand un autre mod est nommé,
   c'est lui qu'il faut mettre à jour ou retirer : tandem ne peut pas se
@@ -559,8 +560,8 @@ fenêtre (en anglais), par exemple :
   game is 3.0.80.51928._ Mettez le jeu à jour, ou installez la version de
   tandem faite pour votre patch. Après une mise à jour du jeu, attendez que
   RED4ext, redscript, Codeware, TweakXL **et** tandem soient mis à jour.
-- _Codeware 1.20.5 is too old: tandem needs 1.21.2 or newer._ Mettez-le à
-  jour.
+- _Codeware 1.21.6 is too old: tandem needs 1.22.0 or newer._ Mettez-le à
+  jour (un Codeware fait pour le patch 2.50).
 - _TweakXL is not installed._ Installez-le.
 - _This game does not have the Phantom Liberty expansion._ tandem en a
   besoin sur le jeu de chaque joueur ; aucun réglage ne permet de jouer
