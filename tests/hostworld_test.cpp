@@ -194,10 +194,11 @@ TEST_CASE("host world: a guest's overlay takes the host's facts and entries, and
 }
 
 TEST_CASE("host world: the catalogue's world nodes and prefab variants") {
-  // §13.191: 633 story-only nodes, 2,219 variants (3 named relative to
-  // their phase's prefab, left out).
+  // §13.191: 633 story-only nodes, 2,219 variants on 2.50 (3 named relative
+  // to their phase's prefab, left out); 2.51's data: 2,221 (mq062's
+  // briefing chairs, its final choice's invisible walls).
   CHECK(Nodes().size() == 633);
-  CHECK(Variants().size() == 2216);
+  CHECK(Variants().size() == 2218);
   CHECK(Nodes().size() <= proto::kMaxHostWorldNodes);
   CHECK(Variants().size() <= proto::kMaxHostWorldVariants);
   for (const auto node : Nodes())
