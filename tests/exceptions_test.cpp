@@ -143,7 +143,8 @@ TEST_CASE("the shipped exception file: every line read, the verdicts of 2026-12-
   CHECK(list.Keys(Kind::Scene, "public").empty());
   CHECK(list.Keys(Kind::Interact, "host").empty());
   CHECK(list.Keys(Kind::Interact, "allow").empty());
-  CHECK(list.Size() == 51 + 6 + 4);
+  // 53 phases (2 of them the story's), 6 actors, 4 contacts, 2 scenes.
+  CHECK(list.Size() == 53 + 6 + 4 + 2);
 }
 
 TEST_CASE("a contact that is the host's alone: by the start of its id, any case") {
