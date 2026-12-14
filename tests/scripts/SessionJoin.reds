@@ -47,7 +47,7 @@ public abstract class VmStubsSessionJoin {
   }
 
   public static func TandemSessionRules_JoinNews(you: Uint32, host: Bool, now: Float, sessionAt: Float) -> Bool {
-    return you != 0u && (host || now - sessionAt > 3.0);
+    return you != 0u && now - sessionAt > (host ? 0.5 : 3.0);
   }
 
   // wording::Of (core/src/wording.cpp, its doctests): no sentence known

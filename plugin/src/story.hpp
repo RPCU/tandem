@@ -61,7 +61,8 @@ public:
   // (Runtime::Start). A guest's own part of the session was its old
   // world's: forgotten, nothing taken off or put back (the world that
   // plays has none of it); the host's sets stay. Our own stages and sets
-  // go on: their next samples say what ended with the old world.
+  // go on: their next samples say what ended with the old world. Any
+  // game: no private scene of ours, nobody's pose held (said anew).
   void WorldAnew();
   proto::PlayerId You() const { return m_you; }
   proto::PlayerId Host() const { return m_host; }

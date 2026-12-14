@@ -67,5 +67,13 @@ TEST_CASE("session rules: a player who joins is news after our first 3 s") {
 TEST_CASE("session rules: to a host, every player who joins is news") {
   // coop-code, 2026-12-05: the mock joined 2.6 s after the host started.
   CHECK(JoinNews(1, true, 12.6f, 10.f));
+  CHECK(JoinNews(1, true, 10.6f, 10.f));
   CHECK_FALSE(JoinNews(0, true, 12.6f, 10.f));
+}
+
+TEST_CASE("session rules: the welcome told again after a host's load is no news") {
+  // net_thread.cpp: InSession, then a PlayerJoined for each guest still
+  // there, read in the same frame (engine time) or the next tick.
+  CHECK_FALSE(JoinNews(1, true, 10.f, 10.f));
+  CHECK_FALSE(JoinNews(1, true, 10.25f, 10.f));
 }

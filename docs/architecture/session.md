@@ -64,25 +64,31 @@ the player's detach request (research §13.349), so `OnPlayerDetach` never
 ends the session and the new `TandemSystem`'s `BeginSession` calls
 `Runtime::Start` again with the net thread running: that call is the
 sign. It forgets what a guest's story did to the old world
-(`Story::WorldAnew`) and every puppet slot, hold and snap of the old
-world's bodies (`Runtime::ForgetPuppetsAnew`: no script lets go of them),
-and the net thread tells the scripts the welcome
-again (`InSession`, a `PlayerJoined` for each player present, a guest's
-story from its record: `Endpoint::StoryNow`), as at a join (2026-12-14,
-read offline, not run: `session-load-host`, `session-load-guest`). Before
-it, our street vehicles still in the session's record (the old world's
-bodies) are said gone (`TrafficGone` away), and the ids of new ones come
-from the plugin's counter (`TandemStreet.NewId`), not the new script's:
-restarted at 1, it named a new car with the id of one still shared
-(traffic.md). Our NPCs and bodies still in the record go the same way
-(`Endpoint::OurWorldAnew`: those a partner inherited at our loading
-screen stay theirs; the others stood frozen on the other screens for
-good), and the new scripts' NPC ids go on from the plugin's counter
-(`TandemNative.NpcIdFloor`; counting from 1 again, a new NPC met an id the
-session still held: its spawn dropped as another game's, or shown on an
-old proxy) (pass 3, 2026-12-14, read offline, not run). The system's
-`OnDetach`, which runs on a load, forgets the bodies queued to be removed
-or hidden (`TandemWheels.ForgetDisposals`).
+(`Story::WorldAnew`; any game: our private scene's hold on what we send,
+the others' poses held for theirs) and every puppet slot, hold and snap of
+the old world's bodies (`Runtime::ForgetPuppetsAnew`: no script lets go of
+them), and the net thread tells the scripts the welcome again (`InSession`,
+a `PlayerJoined` for each player present, a guest's story from its record:
+`Endpoint::StoryNow`; a host's, only the others' flags and gates from it),
+as at a join; a host shows no "joined" for them (`sessionrules::JoinNews`)
+(2026-12-14, read offline, not run: `session-load-host`,
+`session-load-guest`). Before it, our street vehicles still in the
+session's record (the old world's bodies) are said gone (`TrafficGone`
+away), and the ids of new ones come from the plugin's counter
+(`TandemStreet.NewId`), not the new script's: restarted at 1, it named a
+new car with the id of one still shared (traffic.md). Our NPCs and bodies
+still in the record go the same way (`Endpoint::OurWorldAnew`: those a
+partner inherited at our loading screen stay theirs; the others stood
+frozen on the other screens for good), and the new scripts' NPC ids go on
+from the plugin's counter (`TandemNative.NpcIdFloor`; counting from 1
+again, a new NPC met an id the session still held: its spawn dropped as
+another game's, or shown on an old proxy). After it, a guest asks the host
+for its devices, world, NPCs and players again (its world is its save's),
+the partners' waypoints are shown again (`Comms::WorldAnew`), the bodies
+read and written by address are forgotten (`engine::ForgetPoseWorld`) and
+our crowd's hold is lifted (pass 3, 2026-12-14, read offline, not run).
+The system's `OnDetach`, which runs on a load, forgets the bodies queued
+to be removed or hidden (`TandemWheels.ForgetDisposals`).
 
 **One session after another** (a guest dropped by its host that joins the
 next one without a reload, `TandemSystem`'s session-ended event): what the
