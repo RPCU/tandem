@@ -73,7 +73,13 @@
   bag where it fell (`vending can`, a fallback). Free drops (a quest's, a
   hack's, an ice machine's) are shared the same way by the game that made
   them; our copy of a machine playing another V's hack drops none of its
-  own (`TandemDevices.ReplayedBy`: that V's game shares its cans). Test command `loot vend`
+  own (`TandemDevices.ReplayedBy`: that V's game shares its cans). A
+  quest's free drops all come from content one game runs, the host's
+  (`tools/exceptions.py` `DISPENSES`, checked against the cached archives:
+  mq037's scene, a single can; mws_cc_01, a mini world story under
+  `open_world_content`, frozen on a guest, a stack through
+  `Vendor.DispenseItemStackFromVendor`, wrapped the same way and shared with
+  its quantity). Test command `loot vend`
   (our V buys the nearest machine's first item); scenarios `vending-can`,
   `pair-vending-can`.
   **Not yet verified in game** (engine-knowledge §13.19): that a proxy's

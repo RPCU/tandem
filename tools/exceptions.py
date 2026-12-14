@@ -43,6 +43,7 @@ exception stale`).
 from __future__ import annotations
 
 import datetime
+import json
 import re
 import subprocess
 import sys
@@ -209,8 +210,6 @@ def check_data(entries, errors, skipped, host):
     contacts = None
     scan = cache / "ownership.json"
     if scan.exists():
-        import json  # noqa: PLC0415
-
         journal = json.loads(scan.read_text())["journal"]
         contacts = [key.rsplit("/", 1)[-1] for key, entry in journal.items() if entry[0] == "gameJournalContact"]
     else:
@@ -291,6 +290,94 @@ def check_data(entries, errors, skipped, host):
             )
 
 
+# What makes a vending machine dispense from a quest's graph or scene
+# (loot.md, "A vending machine's sale"): the events
+# VendingMachine.OnQuestDispenseFreeItem, OnQuestDispenseSpecificItem and
+# OnDispenseStackOfItems handle. Each goes through Vendor.DispenseItemFromVendor
+# or DispenseItemStackFromVendor, both wrapped: what falls is shared by the
+# game that runs the content, so it must be content one game runs (the
+# story's, the host's: frozen on a guest, story.md). A phase here under a
+# `phase … world` line of exceptions.txt (every game runs it) would drop
+# one can per game: check_dispenses refuses it. A file new to this list (a
+# patch's) is read before it is added.
+DISPENSES = {
+    # mq037 (the vending machine Brendan): a quest's scene, the host's.
+    r"base\quest\minor_quests\mq037\scenes\mq037_01_brendan_scenes.scene": {"DispenseFreeItem", "DispenseFreeSpecificItem"},
+    r"base\quest\minor_quests\mq037\scenes\versions\gold\mq037_01_brendan_scenes.scene": {
+        "DispenseFreeItem",
+        "DispenseFreeSpecificItem",
+    },
+    r"base\quest\minor_quests\mq037\scenes\versions\patch0\mq037_01_brendan_scenes.scene": {
+        "DispenseFreeItem",
+        "DispenseFreeSpecificItem",
+    },
+    # A mini world story: cyberpunk2077 > additional_game_elements >
+    # open_world_content (a router) > ow_mini_world_stories (no line: the
+    # story's, it waits on a guest) > city_center_mini_world_stories.
+    r"base\open_world\mini_world_stories\city_center\mws_cc_01\mws_cc_01_vending_shock.questphase": {"DispenseStackOfItems"},
+}
+
+
+def check_dispenses(entries, errors, skipped):
+    import rdar  # noqa: PLC0415
+
+    files = rdar.CACHE / "files"
+    paths_file = rdar.CACHE / "paths.txt"
+    if not files.is_dir() or not paths_file.exists():
+        skipped.append("no cached game files: the quest content that makes a vending machine dispense not listed")
+        return
+    events = ("DispenseFreeItem", "DispenseFreeSpecificItem", "DispenseStackOfItems")
+    found = subprocess.run(
+        ["grep", "-rlaE", "|".join(events), str(files)], capture_output=True, text=True, check=False
+    ).stdout.split()
+    by_hash = {rdar.fnv1a64(path): path for path in paths_file.read_text().splitlines()}
+    seen = {}
+    for name in found:
+        data = Path(name).read_bytes()
+        key = int(Path(name).name.split(".")[0], 16)
+        # Longest name first: one is another's prefix.
+        has = {e for e in events if re.search(e.encode() + rb"(?![A-Za-z])", data)}
+        seen[by_hash.get(key, f"{key:016x}")] = has
+    if seen != DISPENSES:
+        for path in sorted(set(seen) | set(DISPENSES)):
+            if seen.get(path) != DISPENSES.get(path):
+                errors.append(
+                    f"vending dispense events: {path}: the game's data has {sorted(seen.get(path, ()))}, "
+                    f"tools/exceptions.py DISPENSES {sorted(DISPENSES.get(path, ()))} (read who runs it: loot.md)"
+                )
+    else:
+        print(f"exceptions: {len(seen)} files make a vending machine dispense, as listed")
+    check_dispense_owners(entries, errors, skipped)
+
+
+def check_dispense_owners(entries, errors, skipped):
+    """No dispensing phase runs on every game (under a `phase … world` line)."""
+    import rdar  # noqa: PLC0415
+
+    scan = rdar.CACHE / "ownership.json"
+    if not scan.exists():
+        skipped.append(f"dispensing phases' owners not read: no {scan}")
+        return
+    phases = json.loads(scan.read_text())["phases"]
+    parents = {}
+    for path, phase in phases.items():
+        for ref in phase.get("refs", []):
+            parents.setdefault(ref, []).append(path)
+    world = {e.key for e in entries if e.kind == "phase" and e.verdict == "world"}
+    for path in DISPENSES:
+        if not path.endswith(".questphase"):
+            continue
+        seen, todo = set(), [path]
+        while todo:
+            at = todo.pop()
+            if at in seen:
+                continue
+            seen.add(at)
+            if normal(at) in world:
+                errors.append(f"vending dispense events: {path} runs under {at}, a world phase: every game would drop it")
+            todo.extend(parents.get(at, []))
+
+
 def main():
     args = sys.argv[1:]
     what = args[0] if args else "check"
@@ -309,6 +396,7 @@ def main():
     check_form(entries, errors)
     check_mirrors(entries, errors)
     check_data(entries, errors, skipped, host)
+    check_dispenses(entries, errors, skipped)
     by_kind = {kind: sum(1 for e in entries if e.kind == kind) for kind in VERDICTS}
     print("exceptions: " + ", ".join(f"{count} {kind}" for kind, count in by_kind.items()) + f" in {FILE.name}")
     for line in skipped:
