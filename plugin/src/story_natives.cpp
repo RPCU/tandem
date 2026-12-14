@@ -137,6 +137,9 @@ std::atomic_bool g_credits{false};
 // The game showed its point-of-no-return prompt (NoteNoReturn, the popups
 // manager's callback; taken on the tick by TellNoReturn).
 std::atomic_bool g_noReturn{false};
+// (test) As if our quest system had run its point-of-no-return checkpoint
+// (NoteNoReturnCheckpoint; the real one: engine::TakeNoReturnCheckpoint).
+std::atomic_bool g_noReturnCheckpoint{false};
 // The fast-travel points a stranded V may go to (StrandPoint), game thread.
 std::vector<gates::Spot> g_strandPoints;
 // Kinds, as StoryNatives.reds lists them.
@@ -2200,13 +2203,27 @@ struct TandemStory : Red::IScriptable {
   // From any thread (the popups manager's callback): our game showed the
   // prompt of a point of no return.
   static void NoteNoReturn() { g_noReturn.store(true, std::memory_order_relaxed); }
-  // Game thread, each tick: the prompt was shown since the last call; the
-  // host in a session tells its guests (story::TellNoReturn), once.
+  // (test) As if our quest system had run a checkpoint flagged
+  // pointOfNoReturn (story-noreturn-host).
+  static void NoteNoReturnCheckpoint() {
+    g_noReturnCheckpoint.store(true, std::memory_order_relaxed);
+  }
+  // Game thread, each tick: our quest system ran its point-of-no-return
+  // checkpoint (engine/quests.cpp, research story.md §13.389), or the prompt
+  // was shown, since the last call; the host in a session tells its guests
+  // (story::TellNoReturn), once per pass.
   static bool TellNoReturn(bool host, bool inSession) {
-    if (!story::TellNoReturn(g_noReturn.exchange(false, std::memory_order_relaxed), host,
-                             inSession))
+    // Both taken every tick, whichever is set.
+    const bool seen = engine::TakeNoReturnCheckpoint();
+    const bool tested = g_noReturnCheckpoint.exchange(false, std::memory_order_relaxed);
+    const bool checkpoint = seen || tested;
+    const bool prompted = g_noReturn.exchange(false, std::memory_order_relaxed);
+    const auto how = story::TellNoReturn(checkpoint, prompted, host, inSession);
+    if (how == 0)
       return false;
-    Story::Get().Send(proto::NoReturn{});
+    log::Info("story: our point of no return, by {}",
+              how == proto::kNoReturnCheckpoint ? "its checkpoint" : "the rewards prompt");
+    Story::Get().Send(proto::NoReturn{.how = how});
     return true;
   }
   // A lock on our own fast travel holds a join of another player
@@ -2515,6 +2532,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(CreditsEndSession);
   RTTI_METHOD(JoinHeldBy);
   RTTI_METHOD(NoteNoReturn);
+  RTTI_METHOD(NoteNoReturnCheckpoint);
   RTTI_METHOD(TellNoReturn);
   RTTI_METHOD(SameState);
   RTTI_METHOD(PutBackTo);

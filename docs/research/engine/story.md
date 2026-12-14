@@ -3060,7 +3060,7 @@ last point.
   every game installs when `quest_freeze`, `scene_privacy` or
   `scene_replay` is on; `engine/quests.cpp` `ObserveNoReturn` reads the
   node's class and the flag by RTTI and the host tells its guests
-  (`proto::NoReturn`, `how` `kNoReturnCheckpoint`, protocol 50). A scene's
+  (`proto::NoReturn`, `how` `kNoReturnCheckpoint`, protocol 51). A scene's
   own quest nodes never reach that hook (§13.240): q307's checkpoint is
   not seen; reaching it would take a hook on the scene's quest node path
   (`scnQuestNode`'s slot +0x148 or the signal-stopping node's +0x168,
