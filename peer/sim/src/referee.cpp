@@ -914,8 +914,14 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
                              m_nowUs - was->second.second < 3'000'000;
         const auto known = m_npcs.find(npc);
         const bool runByAnother = owner != from && known != m_npcs.end() && known->second.live;
+        // (Its game's answer to a request the host passed it as the
+        // announcer of an NPC the record no longer holds: RouteToOwner.)
+        const bool announcerAnswer = (std::holds_alternative<p::NpcHackState>(message) ||
+                                      std::holds_alternative<p::NpcActionReply>(message)) &&
+                                     regions::Announcer(npc) == from && known != m_npcs.end() &&
+                                     !known->second.live;
         ++named;
-        if (crossed && owner != from) {
+        if ((crossed || announcerAnswer) && owner != from) {
           ++crossedOnes;
           continue;
         }
@@ -1045,9 +1051,17 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   // (One we just gave away: the host passes requests on to us until our
   // gift reaches it; they cross. sim-fuzz --players 3, 2026-12-13.)
   // ...or that the host took from us (our world rebuilt) a moment ago.
+  // ...or one of our range the session's record no longer holds (it went,
+  // its last runner another game): the host passes a request for it to its
+  // announcer (Endpoint::RouteToOwner), whose game answers that it has no
+  // such NPC (sim-fuzz --players 4, seed 604010: the host inherited our NPC,
+  // let it go, and passed us a quickhack on it a player had started).
   const auto gave = m_gaveAwayUs.find(NpcOf(message));
   const auto taken = m_npcWas.find(NpcOf(message));
-  if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self &&
+  const auto record = m_npcs.find(NpcOf(message));
+  const bool leftRecord = regions::Announcer(NpcOf(message)) == m_self && record != m_npcs.end() &&
+                          !record->second.live;
+  if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self && !leftRecord &&
       !m_gaveAway.contains(NpcOf(message)) &&
       !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < 5'000'000) &&
       !(taken != m_npcWas.end() && taken->second.first == m_self &&
