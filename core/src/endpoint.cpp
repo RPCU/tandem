@@ -1509,10 +1509,14 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
           set.npcs.push_back(npc);
       // ...and the ones being handed to or from it: its body there is the
       // NPC's, whatever its copy says of the owner until the hand-over ends.
-      for (const auto &[npc, handover] : m_handovers)
+      // (Kept until it ends: then told, if it shows the NPC no more.)
+      for (auto &[npc, handover] : m_handovers)
         if (InHandover(npc, them) && m_npcs.contains(npc) && !Sees(them, NpcOwner(npc)) &&
-            set.npcs.size() < proto::kMaxNpcSet)
+            set.npcs.size() < proto::kMaxNpcSet) {
           set.npcs.push_back(npc);
+          if (NpcOwner(npc) != them)
+            handover.kept.insert(them);
+        }
       Send(peer, set);
     }
     // The world vehicles of the owners it sees, before who sits in them.
@@ -1706,10 +1710,10 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
   }
   if (proto::IsCombat(message)) {
     // An owner's word on its NPCs, the host's rules; a strike only on an NPC
-    // we run, an area hit only when on us and while the rules allow it;
-    // another player's throws.
+    // we run or a body of ours (killed where it lies), an area hit only when
+    // on us and while the rules allow it; another player's throws.
     if (const auto *strike = std::get_if<proto::NpcStrike>(&message)) {
-      if (OwnsNpc(strike->npc) && strike->player != m_you)
+      if (SpeaksFor(strike->npc) && strike->player != m_you)
         out.push_back(events::Combat{message});
       return;
     }
@@ -2999,7 +3003,7 @@ void Endpoint::SendNpcAction(const proto::NpcAction &action) {
   mine.player = m_you;
   // The host's own action on a guest's NPC: its answer comes back to us.
   if (IsHost())
-    if (const auto owner = NpcOwner(mine.npc); owner != proto::kNoPlayer && owner != m_you)
+    if (const auto owner = BodyOwner(mine.npc); owner != proto::kNoPlayer && owner != m_you)
       m_askers[mine.npc].push_back({m_you, mine.kind, net::NowUs()});
   AskOwner(mine.npc, mine);
 }

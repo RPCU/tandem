@@ -108,9 +108,20 @@ void Endpoint::SayNpc(const proto::Message &message) {
     Send(m_hostPeer, message);
 }
 
+proto::PlayerId Endpoint::BodyOwner(proto::NpcId npc) const {
+  if (const auto owner = NpcOwner(npc); owner != proto::kNoPlayer)
+    return owner;
+  const auto corpse = m_corpseOwner.find(npc);
+  return corpse != m_corpseOwner.end() ? corpse->second : proto::kNoPlayer;
+}
+
 bool Endpoint::RouteToOwner(proto::NpcId npc, const proto::Message &stamped, proto::PlayerId from) {
-  // An NPC the record does not hold is its announcer's to answer for.
-  auto owner = NpcOwner(npc);
+  // A body (knocked out, dead) is its owner's to answer for: a strike that
+  // kills it where it lies, a pick up (npcs.md, "Outcomes"; its announcer
+  // ran it no more once it was handed over: sim-fuzz --players 4, seed
+  // 7018, "the host passed us NpcStrike for npc …, which player 4 runs").
+  // An NPC the record does not hold at all is its announcer's.
+  auto owner = BodyOwner(npc);
   if (owner == proto::kNoPlayer)
     owner = regions::Announcer(npc);
   if (owner == from)
@@ -294,7 +305,8 @@ void Endpoint::ForgetNpc(proto::NpcId npc) {
   m_npcOwner.erase(npc);
   m_pinned.erase(npc);
   m_refusedUntilUs.erase(npc);
-  m_handovers.erase(npc);
+  if (const auto handover = m_handovers.extract(npc))
+    TellKept(npc, handover.mapped().kept);
   m_npcUnanswered.erase(npc);
   m_askers.erase(npc);
   m_shotAt.erase(npc);
@@ -302,6 +314,16 @@ void Endpoint::ForgetNpc(proto::NpcId npc) {
   m_took.erase(npc);
   m_npcAccepted.erase(npc);
   m_inheritedFrom.erase(npc);
+}
+
+void Endpoint::TellKept(proto::NpcId npc, const std::set<proto::PlayerId> &kept) {
+  const auto owner = NpcOwner(npc);
+  for (const auto player : kept) {
+    if (player == m_you || (m_npcs.contains(npc) && (owner == player || Sees(player, owner))))
+      continue;
+    if (const auto peer = PeerOf(player))
+      Send(*peer, proto::NpcGone{.npc = npc, .reason = proto::kGoneAway});
+  }
 }
 
 void Endpoint::NoteVendorGone(const proto::NpcGone &gone, std::vector<SessionEvent> *out) {
@@ -585,7 +607,12 @@ void Endpoint::MoveNpc(proto::NpcId npc, proto::PlayerId now, proto::NpcHandover
   state.npc = npc;
   state.to = now;
   m_npcUnanswered.erase(npc);
+  // (One it replaces: who kept the NPC for it may not show it now.)
+  std::set<proto::PlayerId> kept;
+  if (const auto replaced = m_handovers.find(npc); replaced != m_handovers.end())
+    kept = std::move(replaced->second.kept);
   m_handovers[npc] = {.from = was, .to = now, .state = state, .sentUs = net::NowUs(), .tries = 0};
+  TellKept(npc, kept);
   if (now == m_you)
     out.push_back(events::NpcTake{std::move(state)});
   else if (const auto peer = PeerOf(now))
@@ -675,11 +702,16 @@ void Endpoint::OnGiven(proto::PlayerId from, proto::NpcHandoverState state,
   const auto pending = m_handovers.find(npc);
   const auto to =
       pending != m_handovers.end() && !pending->second.state ? pending->second.to : state.to;
-  m_handovers.erase(npc);
+  std::set<proto::PlayerId> kept;
+  if (pending != m_handovers.end()) {
+    kept = std::move(pending->second.kept);
+    m_handovers.erase(pending);
+  }
   if (to == from || !m_players.contains(to)) {
     // Whoever it was for has left: the giver's body is a proxy now, so the
     // NPC goes rather than stay with nobody running it.
     DropNpc(npc, out);
+    TellKept(npc, kept);
     return;
   }
   state.from = from;
@@ -687,6 +719,7 @@ void Endpoint::OnGiven(proto::PlayerId from, proto::NpcHandoverState state,
     state.effects.resize(proto::kMaxNpcEffects);
   ++m_handoversDone;
   MoveNpc(npc, to, std::move(state), out);
+  TellKept(npc, kept);
 }
 
 void Endpoint::OnHandoverDone(proto::PlayerId from, const proto::NpcHandoverDone &done,
@@ -713,16 +746,20 @@ void Endpoint::OnHandoverDone(proto::PlayerId from, const proto::NpcHandoverDone
     // Asked, not given: only a refusal ends it.
     if (from == handover.from && !done.accepted) {
       m_refusedUntilUs[done.npc] = net::NowUs() + kRefusedUs;
+      const auto kept = std::move(it->second.kept);
       m_handovers.erase(it);
+      TellKept(done.npc, kept);
     }
     return;
   }
   if (from != handover.to)
     return;
+  const auto kept = std::move(it->second.kept);
   m_handovers.erase(it);
   // The new owner cannot run it: it goes, never left with nobody.
   if (!done.accepted)
     DropNpc(done.npc, out);
+  TellKept(done.npc, kept);
 }
 
 void Endpoint::Arbitrate(std::vector<SessionEvent> &out) {
@@ -779,7 +816,10 @@ void Endpoint::Arbitrate(std::vector<SessionEvent> &out) {
       // (OnHandoverDone).
       if (handover.state)
         m_npcUnanswered[npc] = handover;
+      const auto given = npc;
+      const auto kept = std::move(handover.kept);
       it = m_handovers.erase(it);
+      TellKept(given, kept);
       continue;
     }
     handover.sentUs = now;
@@ -1095,8 +1135,9 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             // a move (the host took it from that game, its world rebuilt) is
             // nobody's word now; the request lapses (the referee: "the host
             // sent NpcActionReply about npc …, which our game runs", to the
-            // heir that had asked).
-            if (!owns(reply.npc))
+            // heir that had asked). A body's owner answers for it (a pick up,
+            // a disposal).
+            if (!ownsBody(reply.npc))
               return true;
             // To whoever asked: the oldest request of that kind passed on
             // for this NPC (a lapsed one gets no answer: its owner's game
@@ -1201,7 +1242,7 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             auto mine = action;
             mine.player = player;
             // Passed on to a guest: its answer comes back to this player.
-            if (const auto owner = NpcOwner(mine.npc);
+            if (const auto owner = BodyOwner(mine.npc);
                 owner != proto::kNoPlayer && owner != m_you && owner != player)
               m_askers[mine.npc].push_back({player, mine.kind, net::NowUs()});
             if (RouteToOwner(mine.npc, mine, player)) {
@@ -1366,31 +1407,32 @@ bool Endpoint::OnRegionMessage(const proto::Message &message, std::vector<Sessio
             }
             return true;
           },
-          // ---- requests for the NPCs we run ----
+          // ---- requests for the NPCs we run, and our bodies (a strike that
+          // kills one where it lies, a pick up: npcs.md, "Outcomes") ----
           [&](const proto::NpcHit &hit) {
-            if (OwnsNpc(hit.npc) && hit.player != m_you)
+            if (SpeaksFor(hit.npc) && hit.player != m_you)
               out.push_back(events::NpcHitBy{hit});
             return true;
           },
           [&](const proto::NpcEffect &effect) {
-            if (OwnsNpc(effect.npc) && effect.player != m_you)
+            if (SpeaksFor(effect.npc) && effect.player != m_you)
               out.push_back(events::NpcEffectBy{effect});
             return true;
           },
           [&](const proto::NpcHack &hack) {
-            if (OwnsNpc(hack.npc) && hack.player != m_you) {
+            if (SpeaksFor(hack.npc) && hack.player != m_you) {
               NoteHackAsked(hack);
               out.push_back(events::NpcHackBy{hack});
             }
             return true;
           },
           [&](const proto::NpcAction &action) {
-            if (OwnsNpc(action.npc) && action.player != m_you)
+            if (SpeaksFor(action.npc) && action.player != m_you)
               out.push_back(events::NpcActionBy{action});
             return true;
           },
           [&](const proto::ShotHit &hit) {
-            if (OwnsNpc(hit.npc) && hit.player != m_you)
+            if (SpeaksFor(hit.npc) && hit.player != m_you)
               out.push_back(events::ShotHitBy{hit});
             return true;
           },
