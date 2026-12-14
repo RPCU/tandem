@@ -12,7 +12,10 @@ expect_peer 'your tandem speaks protocol 26, the host.s \([^)]*\) protocol [0-9]
 shot release-protocol-host
 reject 'joined \(player [0-9]+'
 pkill -x tandem-peer
-# A Hello of protocol 6's layout: only its version is read.
+# A Hello of protocol 6's layout: only its version is read. The host shows
+# one refused join's notice per 5 s at most (net_thread.cpp, JoinRefused):
+# the second, 4 s after the first, went unshown (2026-12-14).
+pause 6
 mark
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --protocol 6 --hello-layout old
 expect 'notice: A player could not join: their tandem speaks protocol 6, yours \([^)]*\) protocol [0-9]+' 20
