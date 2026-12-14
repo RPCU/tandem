@@ -2879,7 +2879,8 @@ void Referee::Note(const p::Message &message, bool sent) {
           // record now does. Whoever ran it may still speak for it, as for
           // any move (sim-fuzz --players 3, seed 300008: a guest's world
           // rebuilt, the host its heir; its gone of them crossed the move).
-          m_carWas[m.id][CarOwnerOf(m.id)] = m_nowUs;
+          if (sent)
+            m_carWas[m.id][CarOwnerOf(m.id)] = m_nowUs;
           m_carOwners.erase(m.id);
           m_carsGiven.erase(m.id);
         } else if constexpr (std::is_same_v<M, p::NpcHandoverDone>) {
