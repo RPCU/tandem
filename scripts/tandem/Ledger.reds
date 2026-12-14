@@ -206,7 +206,7 @@ public class TandemLedger {
     return EntityID.IsDynamic(id) && GameInstance.GetDynamicEntitySystem().IsTagged(id, n"Tandem.Body");
   }
 
-  public func Tick(now: Float, you: Uint32) -> Void {
+  public func Tick(now: Float, you: Uint32, npcs: ref<TandemNpcs>) -> Void {
     if now - this.m_last < 1.0 {
       // A body just spawned is laid down as soon as it exists.
       this.Lay(now);
@@ -226,7 +226,7 @@ public class TandemLedger {
       ArrayPush(shown, body.entity);
     }
     let here = player.GetWorldPosition();
-    let wanted = TandemRegions.Bodies(here.X, here.Y, here.Z, shown);
+    let wanted = TandemLedger.NotAlive(TandemRegions.Bodies(here.X, here.Y, here.Z, shown), npcs);
     // The ones no longer wanted go (our V walked away, the death is old).
     let kept: array<ref<TandemLedgerBody>>;
     for body in this.m_bodies {
@@ -250,6 +250,19 @@ public class TandemLedger {
       }
     }
     this.Lay(now);
+  }
+
+  // The deaths whose NPC no proxy here shows alive: its owner's world may
+  // run it again (a host's own save load, ledger::OfOldWorld), and a body
+  // laid beside it was the same person twice, looted twice.
+  private static func NotAlive(deaths: array<TandemDeath>, npcs: ref<TandemNpcs>) -> array<TandemDeath> {
+    let out: array<TandemDeath>;
+    for death in deaths {
+      if !IsDefined(npcs) || !npcs.ShowsAlive(death.entity) {
+        ArrayPush(out, death);
+      }
+    }
+    return out;
   }
 
   private func Spawn(death: TandemDeath) -> Void {

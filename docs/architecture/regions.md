@@ -916,7 +916,10 @@ map and comes by an hour later. Built and tested without the game.
   but the host's new world runs them again: `DiedBy` and `VendorDead` say
   they live there (else a quest replayed from the save, the death
   screen's reload since #709, waited for ever on an enemy hidden before
-  its fight). A later death of one is no new entry. A guest's load
+  its fight). A later death of one is no new entry. A guest lays no body
+  for a death whose NPC a proxy there shows alive (`TandemNpcs.ShowsAlive`:
+  one the host's old world killed out of its sight stood beside its own
+  corpse, looted twice; pass 4). A guest's load
   changes nothing: its kills are the session's facts. Read offline, not
   run.
 - **At leave, and saves.** The ledger is the session's: every endpoint
