@@ -346,7 +346,7 @@ def props(nodes: list[Node], args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("what", choices=["nodes", "stand", "props"])
-    parser.add_argument("--host", default="anya", help="the game machine ('' reads TANDEM_ARCHIVE_ROOT here)")
+    parser.add_argument("--host", default=rdar.HOST, help="the game machine ('' reads TANDEM_ARCHIVE_ROOT here)")
     parser.add_argument("--near", nargs=3, type=float, metavar=("X", "Y", "R"))
     parser.add_argument("--sector", action="append", help="a sector's depot path")
     parser.add_argument("--block", choices=["all", "base", "ep1"], default="all", help="--near: the base game's sectors, Phantom Liberty's (Dogtown), or both")

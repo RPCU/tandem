@@ -345,7 +345,7 @@ def scene_rows(reader: Reader, path: str, file: cr2w.Cr2w, workspots: dict) -> l
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="anya")
+    parser.add_argument("--host", default=rdar.HOST)
     parser.add_argument("--tsv", default=str(rdar.CACHE / "v-poses.tsv"))
     parser.add_argument("--json", default=str(rdar.CACHE / "v-poses.json"))
     parser.add_argument("--limit", type=int, default=0)

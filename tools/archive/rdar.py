@@ -32,6 +32,8 @@ from pathlib import Path
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "tandem" / "archive"
 # The game's directory (TANDEM_ARCHIVE_ROOT), on --host (empty: this machine).
 GAME = os.environ.get("TANDEM_ARCHIVE_ROOT", "/data/Steam/steamapps/common/Cyberpunk 2077")
+# The game machine when a tool is given no --host (GAME_HOST, as the Taskfile's).
+HOST = os.environ.get("GAME_HOST", "anya")
 TOOLS = Path(__file__).resolve().parent
 
 # The archives that hold resources a scene or a workspot can name, base game
@@ -212,7 +214,7 @@ class Archive:
 class Depot:
     """Every archive in ARCHIVES, by path hash; the later archive wins."""
 
-    def __init__(self, host: str | None = "anya", root: str = GAME):
+    def __init__(self, host: str | None = HOST, root: str = GAME):
         self.source = Source(host or None, root)
         self.oodle = Oodle(self.source)
         self.archives = [Archive(self.source, a) for a in ARCHIVES]

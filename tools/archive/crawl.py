@@ -55,7 +55,7 @@ def crawl(depot: rdar.Depot, roots=ROOTS, log=print):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="anya")
+    parser.add_argument("--host", default=rdar.HOST)
     parser.add_argument("--out", default=str(rdar.CACHE / "paths.txt"))
     args = parser.parse_args()
     depot = rdar.Depot(args.host)
