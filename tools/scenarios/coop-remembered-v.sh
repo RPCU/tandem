@@ -14,9 +14,11 @@ expect 'exit: to the main menu' 15
 # The main menu up, its saves read again after its world came (a pick
 # taken while it reads them loads nothing: coop-campaign-open).
 mark
-expect 'main menu world: not a game' 30
-mark
+# (On 2.51 the menu reads its saves before its world line, which a second
+# exit did not log at all: the read is the menu's sign.)
 expect 'campaign: reading the metadata of [0-9]+ save' 30
+await 'main menu world: not a game' 10 >/dev/null || note "no main menu world line"
+menu_up
 # The first join: by address, with the latest save.
 cmd coop join "$here:27450"
 expect 'coop: main menu page save:.*Create a new V.*Continue' 15
@@ -34,12 +36,15 @@ expect 'coop notice: Back in your own world\. Your V keeps all it earned in tand
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
 expect 'campaign: reading the metadata of [0-9]+ save' 30
+menu_up
 # The main menu up, its saves read again after its world came (a pick
 # taken while it reads them loads nothing: coop-campaign-open).
 mark
-expect 'main menu world: not a game' 30
-mark
+# (On 2.51 the menu reads its saves before its world line, which a second
+# exit did not log at all: the read is the menu's sign.)
 expect 'campaign: reading the metadata of [0-9]+ save' 30
+await 'main menu world: not a game' 10 >/dev/null || note "no main menu world line"
+menu_up
 cmd coop menu join
 expect 'coop: main menu page join:.*tandem-peer' 15
 cmd coop pick tandem-peer

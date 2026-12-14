@@ -743,6 +743,20 @@ await() {
   done
   return 1
 }
+# menu_up: past the title screen an exit to the main menu lands on (2.51
+# without Load Begone: "Press Space to continue", 2026-12-14). The menu, and
+# its command tick (Coop.reds OnTandemTick), come only after a key; Space
+# only while a command is not taken (Space on the menu itself would pick).
+menu_up() {
+  local i f="$dir/red4ext/plugins/tandem/tandem.cmd"
+  for i in 1 2 3 4 5 6; do
+    printf 'coop status\n' | remote "cat > '$f.new' && mv -f '$f.new' '$f'; for i in \$(seq 1 100); do [ -e '$f' ] || exit 0; sleep 0.05; done; exit 1" && return 0
+    note "the title screen holds the main menu: Space ($i)"
+    $game key 57 >/dev/null 2>&1 || true
+    sleep 3
+  done
+  fail "the main menu took no command after the title screen"
+}
 # break_prop: a prop physics moves, made as a player makes one. No placed
 # entity's body is dynamic before something hits it (34 places, fixtures
 # and 64 pins: every one static or kinematic, props-host 2026-12-05): a

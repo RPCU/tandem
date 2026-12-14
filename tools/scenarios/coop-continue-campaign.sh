@@ -25,6 +25,7 @@ expect 'exit: to the main menu' 15
 # nothing left to learn); every save answered (save 0 was lost, and
 # Continue co-op campaign loaded save 1).
 expect 'campaign: reading the metadata of [0-9]+ save' 30
+menu_up
 expect 'campaign: learnt from the saves: [1-9][0-9]* co-op campaign' 30
 cmd coop campaign
 expect 'campaign: the co-op campaign to continue: save [0-9]+' 10
