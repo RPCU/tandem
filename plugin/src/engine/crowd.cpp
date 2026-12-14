@@ -79,6 +79,21 @@ constexpr std::size_t kStateEntity = 0xA8;  // its entity, a raw pointer
 constexpr std::size_t kStateDropped = 0xD0; // byte: the drop mark
 constexpr std::size_t kStateLock = 0xD1;    // the state's lock (byte)
 
+// IsVehicleParked (2121601085, 0x14261E170 on 2.51): FindStub of the
+// vehicle's id (+0x48), then its stub's state (+0x30) class (+0xB8) compared
+// with `<PARKED_CROWD>`: the layout guards.cpp StubClassOf reads (the
+// crowd's own cars, vehicles.md §13.345).
+constexpr std::uint32_t kParkedRead = 2121601085;
+constexpr std::size_t kParkedReadAt = 0x2A;
+constexpr std::array<std::uint8_t, 33> kParkedReadCode{
+    0x48, 0x8B, 0x53, 0x48,                               // mov rdx, [rbx+0x48]
+    0x41, 0xFF, 0xD0,                                     // call r8 (FindStub)
+    0x48, 0x85, 0xC0, 0x74, 0x1E,                         // test rax, rax; je
+    0x48, 0x8B, 0x40, 0x30,                               // mov rax, [rax+0x30]
+    0x48, 0xB9, 0xE2, 0x81, 0xDD, 0x45, 0x59, 0xCA, 0x07, // mov rcx, <PARKED_CROWD>
+    0x92, 0x48, 0x39, 0x88, 0xB8, 0x00, 0x00, 0x00,       // cmp [rax+0xB8], rcx
+};
+
 constexpr std::uint32_t kEnableAll = 2843676965;
 constexpr std::uint32_t kUpdateRequests = 1426265232;
 constexpr std::uint32_t kDisableRequest = 3834778093;
@@ -389,15 +404,18 @@ void CheckCrowdSpawners() {
   const auto lock = Measured(a, kLock);
   const auto mark = lock && MarkMeasured(lock);
   const auto managerUpdate = Measured(a, kManagerUpdate);
-  if (layout && crowdUpdate && cleanup && mark && lock && managerUpdate) {
+  const auto parkedRead = Follow(FindAddress(a, "IsVehicleParked", kParkedRead));
+  const auto classes =
+      parkedRead && Same("IsVehicleParked", parkedRead + kParkedReadAt, kParkedReadCode);
+  if (layout && crowdUpdate && cleanup && mark && lock && managerUpdate && classes) {
     g_lock = reinterpret_cast<LockFn>(lock);
     g_agents = 1;
     FeatureOn(a);
     log::Info("crowd agents: on: an entity a crowd manager has is taken out by that manager");
   } else {
     g_agents = 2;
-    FeatureOff(a, layout ? "the crowd managers' walk, cleanup or drop mark differ from 2.51: "
-                           "our own crowd's bodies there are left"
+    FeatureOff(a, layout ? "the crowd managers' walk, cleanup, drop mark or stub class differ "
+                           "from 2.51: our own crowd's bodies there are left"
                          : "the community system's crowd differs from 2.51: our own crowd's "
                            "bodies there are left");
   }
@@ -489,6 +507,8 @@ std::string CrowdSpawnersReport() {
                      *reinterpret_cast<const std::uint32_t *>(crowd + kDisabledCount), g_kept) +
          agents;
 }
+
+bool CrowdAgentsOn() { return g_agents.load(std::memory_order_relaxed) == 1; }
 
 int MarkIfCrowdAgent(void *entity) {
   if (!entity)

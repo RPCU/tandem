@@ -488,6 +488,10 @@ public class VmCar extends WheeledObject {
     return this.vmParked;
   }
 
+  // Spawned by the crowd's traffic (its stub's class `<CROWD_VEHICLE>`,
+  // TandemWheels.CrowdSpawned), its slot lost or not: until set, not.
+  public let vmCrowdSpawned: Bool;
+
   public func IsPlayerMounted() -> Bool {
     return false;
   }

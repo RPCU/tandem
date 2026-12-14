@@ -243,6 +243,11 @@ public abstract class VmStubsTraffic {
     return crowd || parked || wreck;
   }
 
+  public static func TandemWheels_CrowdSpawned(entity: ref<Entity>) -> Bool {
+    let car = entity as VmCar;
+    return IsDefined(car) && car.vmCrowdSpawned;
+  }
+
   public static func TandemWheels_Dispose(entity: ref<Entity>) -> Bool {
     TandemVmSetInt("disposed", TandemVmGetInt("disposed") + 1);
     return true;
@@ -609,6 +614,27 @@ public class TandemVmTestTraffic {
   }
 
   // own_crowd = keep (a player's choice): held back, none removed.
+  public static func TestShareRemovesAbandonedTraffic() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("notOurArea", 1);
+    TandemVmSetStr("setting:overlap_despawn", "remove");
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    // A car of the crowd's traffic its driver left (its traffic slot gone,
+    // its stub still the crowd's), and one no crowd made (a quest's,
+    // unmarked): the first goes, the second stays.
+    let abandoned = VmTraffic.World(8711ul, new Vector4(0.0, -30.0, 0.0, 1.0));
+    abandoned.vmCrowdSpawned = true;
+    traffic.VmTestLive(VmTraffic.World(8712ul, new Vector4(0.0, -40.0, 0.0, 1.0)));
+    traffic.VmTestLive(abandoned);
+    traffic.VmTestShare(system);
+    traffic.VmTestStart(10.6, 7u);
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(TandemVmGetInt("disposed"), 1, "the abandoned crowd car removed, the quest's left");
+  }
+
   public static func TestShareKeepsOwnCrowd() -> Void {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));

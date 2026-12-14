@@ -172,6 +172,15 @@ struct TandemWheels : Red::IScriptable {
                                  "256 bodies of ours wait to be removed: one more is left");
     return false;
   }
+  // A car the crowd's traffic spawned, its slot lost or not (an abandoned
+  // one, its driver fled): its stub holds the vehicle manager's name,
+  // `<CROWD_VEHICLE>` (engine/guards.hpp StubClassOf, research vehicles.md
+  // §13.345). False when `crowd agents` is off (its read not measured).
+  static bool CrowdSpawned(Red::Handle<Red::ent::Entity> entity) {
+    constexpr std::uint64_t kCrowdVehicle = 0x847BDA445D0037E3ull; // <CROWD_VEHICLE>
+    return entity && engine::CrowdAgentsOn() &&
+           engine::StubClassOf(entity.instance) == kCrowdVehicle;
+  }
   // The world goes, or the session: nothing of it is removed any more (the
   // queues held their bodies alive past their world).
   static void ForgetDisposals() {
@@ -649,6 +658,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(TeleportPending);
   RTTI_METHOD(Dispose);
   RTTI_METHOD(DisposeBySystem);
+  RTTI_METHOD(CrowdSpawned);
   RTTI_METHOD(ForgetDisposals);
   RTTI_METHOD(HideForGood);
   RTTI_METHOD(SetPartnerPlaces);

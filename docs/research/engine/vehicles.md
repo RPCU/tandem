@@ -1345,13 +1345,24 @@ read from their handlers (`rtti.json`):
 - **`IsInQuestOrScenePhysicsState`** (`0x142637C80`): bit `0x80` of the
   physics state (+0x260, §13.155): only while a quest or a scene drives
   it. [2.51-offline]
+- **A crowd manager names its agents' stubs**: when it takes a stub as
+  its agent (`0x1427BBA80`, the stub's creation callback), it writes the
+  stub's state +0xB0 = 0 and +0xB8 = its own name (manager +0x188, set by
+  its constructor `0x1427B7B50` from the crowd's `0x142797810`:
+  `<CROWD_PEDESTRIAN>` `0x944654F3C3549206` for the pedestrians',
+  `<CROWD_VEHICLE>` `0x847BDA445D0037E3` for the traffic's). Dropping the
+  agent (`0x1427BB220`) does not touch that field: a traffic car keeps
+  `<CROWD_VEHICLE>` on its stub after it loses its traffic slot (its driver
+  fled). A car a quest or a community spawned has neither. [2.51-offline]
 - `VehicleObject.IsQuest()` is the persistent state's quest-importance
   mark (`MarkAsQuest`, set by `SetAsQuestImportantEvent`): the highlight,
   not "a quest's car". A quest car that is not highlighted reads false.
   [2.51-offline]
 - **tandem**: what our game takes out of its world where another game
   runs the street is only what is positively the population's own
-  (`traffic::OneSidedOurs`: a traffic slot, the parked class, a police car
-  without its crew, a wreck), never a car with a pinned NPC aboard
+  (`traffic::OneSidedOurs`: a traffic slot or the traffic's class on its
+  stub, `TandemWheels.CrowdSpawned` reading it as `IsVehicleParked` reads
+  its own, the parked class, a police car without its crew, a wreck),
+  never a car with a pinned NPC aboard
   (`traffic::SeatKept`). Before, every dynamic wheeled vehicle without the
   highlight went, a quest's unmarked car with whoever sat in it too.
