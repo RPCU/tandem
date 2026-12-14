@@ -1231,7 +1231,9 @@ public:
   const interact::Referee &InteractReferee() const { return m_interactReferee; }
   std::uint64_t InteractInstant() const { return m_interactInstant; }
   std::uint64_t InteractTaken() const { return m_interactTaken; }
-  // Host: the world items still lying somewhere (taken stacks at quantity 0).
+  // The world items still lying somewhere (taken stacks at quantity 0).
+  // Host: the session's record. Guest: as the host said them (WorldItem,
+  // WorldItemTaken), shown to our new world after a load of ours.
   const std::map<proto::WorldItemId, proto::WorldItem> &WorldItems() const { return m_worldItems; }
   // Down and out (docs/architecture/revive.md). Our V's life: kept, sent now if we
   // are in the session, else as soon as we are; the host hands everyone's
@@ -1282,9 +1284,11 @@ public:
   // says nothing of forgotten and the record sent again to every guest);
   // the bags our V dropped (its inventory is the save's again) taken by
   // nobody for everyone, the others' shown to our new game again
-  // (events::WorldItemAppeared); the breaches forgotten; our old world's
-  // deaths kept by the session but not applied in our new world
-  // (OldWorldDeaths, ledger::OfOldWorld). Not joined: nothing.
+  // (events::WorldItemAppeared); the networks' breaches forgotten; our old
+  // world's deaths kept by the session but not applied in our new world
+  // (OldWorldDeaths, ledger::OfOldWorld). Guest: the bags lying in the
+  // session (ours too: our V is its record's again, progression.md) shown
+  // to our new game (events::WorldItemAppeared). Not joined: nothing.
   void OurWorldAnew();
   // Host: the ledger's last order at our last OurWorldAnew (0: none): the
   // deaths our game recorded up to it are its old world's.
@@ -2135,11 +2139,16 @@ private:
                     std::vector<SessionEvent> &out);
   // Host: the shared world items and who took each stack; events for our
   // own game from calls made between updates (our drops and claims).
+  // Guest: m_worldItems as the host said them (KeepWorldItem).
   std::map<proto::WorldItemId, proto::WorldItem> m_worldItems;
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_worldTakers;
   proto::WorldItemId m_nextWorldItem{1};
   std::vector<SessionEvent> m_pending;
   void AddWorldItem(proto::PlayerId dropper, proto::WorldItem item, std::vector<SessionEvent> &out);
+  // Guest: the host's word on a bag (a new one, one as it is now) and on a
+  // stack taken (by anyone, or by nobody: gone).
+  void KeepWorldItem(const proto::WorldItem &item);
+  void KeepWorldItemTaken(const proto::WorldItemTaken &taken);
   void ClaimWorldItem(proto::PlayerId player, proto::WorldItemId id, std::uint8_t stack,
                       std::optional<net::PeerId> peer, std::vector<SessionEvent> &out);
   // Down and out: our V's life, and everyone's (host: the record for late

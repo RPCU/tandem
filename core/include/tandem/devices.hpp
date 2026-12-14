@@ -135,12 +135,11 @@ public:
   proto::PlayerId By(const Key &network, const Ledger &record) const;
   proto::PlayerId ByNpc(proto::NpcId npc) const;
   std::size_t Size() const { return m_networks.size() + m_npcs.size(); }
-  // Host: our old world's breaches (a save loaded inside the session): its
-  // networks are as our new world has them (the record's word), its NPCs gone.
-  void Clear() {
-    m_networks.clear();
-    m_npcs.clear();
-  }
+  // Host: our old world's networks' breaches (a save loaded inside the
+  // session): they are as our new world has them (the record's word). Its
+  // NPCs' stay: their ids are never used again, and a guest's NPC breached
+  // still runs in that guest's world.
+  void ForgetNetworks() { m_networks.clear(); }
 
 private:
   std::map<Key, proto::PlayerId> m_networks;

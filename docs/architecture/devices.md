@@ -187,8 +187,9 @@ two are linked: the bits a guest's request (host) or the host's live word
   forgotten and every guest gets the record again (`DeviceSet`: its copy
   of them back as its own save had it, as for a device the session never
   touched). Nothing is emptied before: a guest sees the old word until
-  the new one replaces it. Its breaches are forgotten with it
-  (`Breaches::Clear`). A guest's load asks the whole record again
+  the new one replaces it. Its networks' breaches are forgotten with it
+  (`Breaches::ForgetNetworks`; an NPC's stay: ids are never used again,
+  and a guest's NPC still runs). A guest's load asks the whole record again
   (`AskResync` with `kDomainDevices`: `DeviceSet`). Read offline, not
   run (`session-load-host`).
 - **An actor that vanishes.** A device is the world's, not a player's:

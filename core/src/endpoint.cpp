@@ -2394,8 +2394,12 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             if (decline.from != m_you && decline.to == m_you)
               out.push_back(events::LinkDeclined{decline});
           },
-          [&](const proto::WorldItem &item) { out.push_back(events::WorldItemAppeared{item}); },
+          [&](const proto::WorldItem &item) {
+            KeepWorldItem(item);
+            out.push_back(events::WorldItemAppeared{item});
+          },
           [&](const proto::WorldItemTaken &taken) {
+            KeepWorldItemTaken(taken);
             out.push_back(events::WorldItemTakenBy{taken});
           },
           [&](const proto::SharedItem &shared) {
@@ -3018,8 +3022,38 @@ void Endpoint::OurWorldAnew() {
       ours.push_back(npc);
   for (const auto npc : ours)
     SayGone({.npc = npc, .reason = proto::kGoneAway});
-  if (IsHost())
+  if (IsHost()) {
     OurRecordsAnew();
+    return;
+  }
+  // Guest: our new world has no copy of the bags lying in the session (a
+  // resync leaves them out: a copy we kept would come twice). Ours too: our
+  // V is its record's again (progression.md: the join's save given the
+  // record's V, its drops not in it), not the save's.
+  for (const auto &[id, item] : m_worldItems)
+    m_pending.push_back(events::WorldItemAppeared{item});
+}
+
+void Endpoint::KeepWorldItem(const proto::WorldItem &item) {
+  // As bounded as the host's record (AddWorldItem).
+  constexpr std::size_t kMaxWorldItems = 256;
+  if (item.id == 0 || (m_worldItems.size() >= kMaxWorldItems && !m_worldItems.contains(item.id)))
+    return;
+  m_worldItems[item.id] = item;
+}
+
+void Endpoint::KeepWorldItemTaken(const proto::WorldItemTaken &taken) {
+  const auto item = m_worldItems.find(taken.id);
+  if (item == m_worldItems.end())
+    return;
+  if (taken.stack < item->second.stacks.size())
+    item->second.stacks[taken.stack].quantity = 0;
+  // Nobody's: the host has no such bag any more (a claim's answer, or its
+  // own load's), whatever our copy says of its other stacks.
+  if (taken.taker == proto::kNoPlayer ||
+      std::ranges::all_of(item->second.stacks,
+                          [](const auto &stack) { return stack.quantity == 0; }))
+    m_worldItems.erase(item);
 }
 
 // Host: our records of the world we publish, after our own save loaded
@@ -3036,7 +3070,9 @@ void Endpoint::OurRecordsAnew() {
     m_pending.push_back(events::DeviceAsked{asked});
   }
   // Breached in our old world: our new one says what its networks are.
-  m_breaches.Clear();
+  // (An NPC's breach stays: ours are gone with their ids, never used again,
+  // and a guest's NPC still runs in its world.)
+  m_breaches.ForgetNetworks();
   // Our old world's deaths stay the session's, not our new world's.
   m_oldWorldDeaths = m_deaths.LastOrder();
   // The bags our V dropped (or our machines): its inventory is the save's

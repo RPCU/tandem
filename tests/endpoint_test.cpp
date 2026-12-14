@@ -1115,10 +1115,20 @@ TEST_CASE(
     return seen[1].taken.size() == 2;
   }));
   CHECK(seen[1].taken[1] == proto::WorldItemTaken{hosts, 0, proto::kNoPlayer});
-  // A guest's own load changes nothing of the record.
+  // A guest's own load changes nothing of the record, and its new world is
+  // shown what lies in the session (its own bag too: its V is its record's
+  // again, not the save's), not the host's bag gone.
+  CHECK(a->WorldItems().size() == 1);
+  seen[1] = {};
   a->OurWorldAnew();
-  PumpFor({host.get(), a.get()}, 200ms);
+  PumpFor({host.get(), a.get()}, 200ms, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      seen[1].Add(events);
+  });
   CHECK(host->WorldItems().size() == 1);
+  REQUIRE(seen[1].items.size() == 1);
+  CHECK(seen[1].items[0].id == theirs);
+  CHECK(seen[1].items[0].dropper == a->You());
 }
 
 TEST_CASE("the first to pick a stack up keeps it; a later claim hears who has it") {
