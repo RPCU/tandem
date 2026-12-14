@@ -777,6 +777,7 @@ public class TandemPresenceSync {
 
   // The body's own animation raised a footstep (the NPCPuppet callback
   // below): ours are held back while it does.
+  // job thread safe: its writes are two scalars of that player's own record (a time and a log line's count), which two events at once may lose a count of at most
   public func GraphStep(player: Uint32, name: CName, now: Float) -> Void {
     let heard = this.Find(player);
     if !IsDefined(heard) {
