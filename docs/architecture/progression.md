@@ -409,6 +409,7 @@ not run.
 | Loot | rolled per player; in the V's inventory, in the record | the same | — |
 | A vehicle bought or kept in the session | **lost** at home | in the record, unlocked at home | "the garage's vehicles and the boosts…" |
 | A cyberware capacity shard used in the session | **lost** (the shard gone, its capacity too) | `Humanity` in the record, set last by what it lacks | the same; `hostworld-capacity` |
+| Weapons handed to a security locker (a club's door) in the host's world, the session over before they came back | **lost** at home (the locker is the guest's own world's; `DisarmComponent` moves every weapon and quick slot item into it) | counted as the V's while its record is in force (`TandemVRecord.ReadLockers`): given back at home; a deposit made before the session, taken back in it, is there twice (left) | — (not run) |
 | The stash or a car's trunk used in the host's world | deposits lost, withdrawals doubled at home (the stash is the guest's own world's, never saved) | the storage screen moves nothing from the join's save to the gains given at home (`Home::StorageLocked`), a notice says why; a trade's table still moves | "home: our world's stash moves nothing…"; VM `TestStorageLocked`; `hostworld-stash` |
 
 #### The design
@@ -479,6 +480,17 @@ failed`. No menu, no question.
   (proven in game by `trade-peer`): refused there, with
   `HostWorld-StorageLocked` at the screen's opening and at each move; a
   trade's table (its storage object the partner's puppet) moves as before.
+- **A security locker** (a club's or a venue's weapons check: Clouds,
+  Black Sapphire…) takes every weapon and quick slot item into its own
+  inventory (`DisarmComponent.DisarmOwner`) until V takes them back
+  (`ArmOwner`). It cannot be refused (the venue's door asks for it), so
+  while the V's record is in force the lockers V handed them to are
+  followed (`SecurityLocker.OnUseSecurityLocker`, queued to the record's
+  tick) and what they hold is counted in the V now: a session that ends
+  before they came back gives them back at home, where the guest's own
+  locker never had them (2026-12-14, read offline; not run). Left: a
+  deposit made in the guest's own world before the session, taken back in
+  it, is there twice at home (the locker of its save still holds it).
 - **`host_world = off`** and a session whose join's save failed (`host
 world`, said): no record; the V's gains are in memory until the leave's
   save (Leaving, below). It goes with story-coop decision 7.

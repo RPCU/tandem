@@ -240,6 +240,7 @@ ScriptedPuppet.OnUploadProgressStateChanged 631e233db9a2 2.51
 ScriptedPuppet.OnWorkspotFinishedEvent a38d3a5858e2 2.51
 ScriptedPuppet.OnWorkspotStartedEvent 16ee9d6baf22 2.51
 ScriptedPuppet.TriggerNewPerkFinisherBluntHold 8bacdd84c0c6 2.51
+SecurityLocker.OnUseSecurityLocker deb74d6b187b ?
 SecurityTurret.OnCurrentTargetAppears 665dc7eda500 2.51
 SecurityTurret.ShootStart 64f20f95508e 2.51
 SensorDevice.CreateLookAt ab5ccd1ab2c8 2.51
