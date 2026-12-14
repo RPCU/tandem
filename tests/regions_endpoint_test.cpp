@@ -45,6 +45,10 @@ struct Game {
       noises{}, playerHits{}, cues{}, shotsAt{}, shotHits{}, states{}, lost{}, playerHacks{},
       areaHits{}, npcWords{}, kills{};
   bool refuse{}, fail{};
+  // holdGives: an ask to give is not answered (our game is busy); the test
+  // answers for it (gives).
+  bool holdGives{};
+  std::vector<proto::NpcId> gives;
   // late: a take is not answered (our game is behind a loading screen); the
   // test answers for it (held).
   bool late{};
@@ -155,6 +159,10 @@ struct Game {
         everLinked.insert(linked.begin(), linked.end());
       } else if (const auto *give = std::get_if<events::NpcGive>(&event)) {
         asked.push_back(give->npc);
+        if (holdGives) {
+          gives.push_back(give->npc);
+          continue;
+        }
         if (refuse) {
           endpoint->RefuseNpc(give->npc);
           continue;
@@ -958,6 +966,85 @@ TEST_CASE("an owner may refuse a hand-over; pinned NPCs are never asked for") {
   s->For(800ms);
   CHECK(s->ga.asked.empty());
   CHECK(s->a->OwnsNpc(theirs));
+}
+
+TEST_CASE("a taker that parts from the owner mid-hand-over keeps its copy only until it ends") {
+  // sim-fuzz --players 4, seed 7018: a guest about to take another's NPCs
+  // moved away before the owner answered; the host's resync of its NPCs let
+  // it keep them (being handed to it), and nothing said when the hand-over
+  // ended (refused, or never answered) that they were gone: shown for 6 s,
+  // until the digests asked again. Digests slow here: only that word heals.
+  constexpr Timing kSlowDigests{
+      .timeout = 5000ms, .takeover = 400ms, .digest = 60'000ms, .resyncCooldown = 60'000ms};
+  auto s = Start(true, kSlowDigests);
+  Place(*s->host, 1000);
+  Place(*s->a, 0);
+  Place(*s->b, 40);
+  s->ga.holdGives = true;
+  s->ga.Announce(1, {35.f, 0.f, 0.f});
+  s->ga.Announce(2, {36.f, 0.f, 0.f});
+  const auto refused = MakeNpcId(s->a->You(), 1), silent = MakeNpcId(s->a->You(), 2);
+  REQUIRE(s->Until([&] { return s->gb.proxies.size() == 2; }));
+  // a walks off: the host asks it to give both to b, the one near them.
+  Place(*s->a, -60);
+  REQUIRE(s->Until([&] { return s->ga.gives.size() >= 2; }));
+  // b goes far before a answers: no longer linked with a, but being handed
+  // both, it keeps them.
+  Place(*s->b, 400);
+  REQUIRE(s->Until([&] { return !s->b->LinkedWith(s->a->You()); }));
+  s->For(300ms);
+  CHECK(s->b->SharedNpcs().contains(refused));
+  CHECK(s->b->SharedNpcs().contains(silent));
+  // a's game refuses the first: b hears it is gone.
+  s->a->RefuseNpc(refused);
+  REQUIRE(s->Until([&] { return !s->b->SharedNpcs().contains(refused); }, 1500ms));
+  CHECK_FALSE(s->gb.proxies.contains(refused));
+  // The second is never answered: given up after the retries, gone for b too.
+  REQUIRE(s->Until([&] { return !s->b->SharedNpcs().contains(silent); }, 6s));
+  CHECK_FALSE(s->gb.proxies.contains(silent));
+  // Both still a's.
+  CHECK(s->a->OwnsNpc(refused));
+  CHECK(s->a->OwnsNpc(silent));
+  CHECK(s->gb.strayGones == 0);
+}
+
+TEST_CASE("a strike on a body or a pick up reaches the body's owner, though another announced it") {
+  // sim-fuzz --players 4, seed 7018: the host routed a strike on a knocked
+  // out NPC to the game that announced it, not to its heir: a body that
+  // could not be killed where it lay, nor carried, by another player.
+  auto s = Start(true);
+  Place(*s->host, 20);
+  Place(*s->a, 0);
+  Place(*s->b, 40);
+  s->ga.Announce(1, {35.f, 0.f, 0.f});
+  const auto npc = MakeNpcId(s->a->You(), 1);
+  REQUIRE(s->Until([&] { return s->gb.proxies.contains(npc) && s->h.proxies.contains(npc); }));
+  // a walks off and the host too: b takes it.
+  Place(*s->a, -70);
+  Place(*s->host, -60);
+  REQUIRE(s->Until([&] { return s->gb.running.contains(npc) && s->host->NpcOwner(npc) == 3u; }));
+  REQUIRE(s->Until([&] { return s->a->NpcOwner(npc) == s->b->You(); }));
+  s->For(300ms);
+  // b knocks it out: a body, still b's.
+  s->b->SendNpcGone({.npc = npc, .reason = proto::kGoneKnockedOut, .killer = s->b->You()});
+  REQUIRE(s->Until([&] { return !s->h.proxies.contains(npc) && !s->ga.proxies.contains(npc); }));
+  const auto strikes = s->gb.strikes, hits = s->gb.hits, actions = s->gb.actions;
+  const auto aStrikes = s->ga.strikes, aHits = s->ga.hits, aActions = s->ga.actions;
+  // a and the host hit it, strike it, pick it up: b's game hears each.
+  s->a->SendNpcHit({.npc = npc, .damage = 5.f});
+  s->a->SendCombat(proto::NpcStrike{.npc = npc, .damage = 5.f});
+  s->host->SendNpcHit({.npc = npc, .damage = 5.f});
+  s->a->SendNpcAction({.npc = npc, .kind = proto::NpcActionKind::PickUp});
+  REQUIRE(s->Until([&] {
+    return s->gb.hits == hits + 2 && s->gb.strikes == strikes + 1 && s->gb.actions == actions + 1;
+  }));
+  // ...and b's answer to the pick up reaches a.
+  REQUIRE(s->Until([&] { return s->ga.replies == 1; }));
+  // Never the game that announced it.
+  s->For(200ms);
+  CHECK(s->ga.strikes == aStrikes);
+  CHECK(s->ga.hits == aHits);
+  CHECK(s->ga.actions == aActions);
 }
 
 TEST_CASE("a receiver that cannot run the NPC: it goes for everyone, never left ownerless") {

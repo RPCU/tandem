@@ -238,7 +238,12 @@ host                 giver O                         receiver P
   crossed the state made the host forget an NPC the receiver then woke up:
   run for good by a guest whose spawns of it the host refused (another's
   range of ids), a resend loop that never healed (the lossy loopback test
-  failed about one run in five).
+  failed about one run in five). One such set kept for a player no longer
+  linked with the owner (it moved away mid-hand-over) is let go when the
+  hand-over ends (refused, given up, done, or the NPC gone): if that player
+  still does not show the NPC, it hears `NpcGone` "away" (`TellKept`;
+  sim-fuzz --players 4, seed 7018: two NPCs shown 6 s past a resync, until
+  the digests asked again).
 
 **In the scripts** (`Npcs.reds`, `Regions.reds`):
 
@@ -273,7 +278,7 @@ message changed; the endpoint routes by owner.
 | Messages                                                                                                                                                                                   | From → to                                                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NpcSpawn`, `NpcStates`, `NpcGone`, `NpcHealth`, `NpcAnims`, `NpcShot`, `NpcHold`, `NpcSeat`, `NpcPoise`, `NpcWound`, `NpcHackState`, `NpcStatus`, `NpcAwareness`, `NpcLevel`, `NpcPlaced` | the owner → every player linked with it (a guest's go through the host, which checks the sender owns the NPC, keeps the record, and relays)                                               |
-| `NpcHit`, `NpcStrike`, `NpcEffect`, `NpcHack`, `NpcAction`, `ShotHit`, `Defended`                                                                                                          | any player → the owner (through the host; the host stamps the sender)                                                                                                                     |
+| `NpcHit`, `NpcStrike`, `NpcEffect`, `NpcHack`, `NpcAction`, `ShotHit`, `Defended`                                                                                                          | any player → the owner (through the host; the host stamps the sender); for a body (knocked out, dead), the owner it had, whoever announced it (`Endpoint::BodyOwner`)                     |
 | `PlayerHit`, `PlayerHack`, `NpcCue`, `NpcShotAt`                                                                                                                                           | the owner → one player, only if that player's game shows the NPC (in the record, linked with its owner), through the host                                                                 |
 | `NpcActionReply`                                                                                                                                                                           | the owner → whoever asked (the host remembers the asker of each forwarded `NpcAction`), even if the link broke since: it asked; never to its game back under that id (its old game asked) |
 | `ActorPose`                                                                                                                                                                                | the host → the players linked with it (a scene actor is a pinned NPC of the host's)                                                                                                       |

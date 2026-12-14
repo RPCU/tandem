@@ -1613,6 +1613,9 @@ private:
   bool SpeaksFor(proto::NpcId npc) const;
   // SendNpcGone's work, unrecorded (OurWorldAnew records itself).
   void SayGone(const proto::NpcGone &gone);
+  // Host: NpcOwner, or for a body (dead, knocked out) the owner it had:
+  // whose game a request about it goes to (RouteToOwner; kNoPlayer: none).
+  proto::PlayerId BodyOwner(proto::NpcId npc) const;
   // NpcOwner, or for an NPC the record does not hold, its announcer.
   proto::PlayerId NpcOwnerOrAnnouncer(proto::NpcId npc) const {
     const auto owner = NpcOwner(npc);
@@ -1647,8 +1650,18 @@ private:
     std::optional<proto::NpcHandoverState> state;
     std::uint64_t sentUs{};
     int tries{};
+    // The players (its giver or taker) a resync of NPCs told to keep it
+    // although they no longer saw its owner (SendDomainsTo): told it is gone
+    // when the hand-over ends and they still do not (TellKept).
+    std::set<proto::PlayerId> kept;
   };
   std::map<proto::NpcId, Handover> m_handovers;
+  // Host: of `kept`, the players that do not show `npc` now (gone from the
+  // record, or its owner not linked with them) hear it is gone: else their
+  // copy stays for good, or until a digest asks for the NPCs again (sim-fuzz
+  // --players 4, seed 7018: a guest that moved away mid-hand-over kept two of
+  // another's NPCs 6 s past a resync).
+  void TellKept(proto::NpcId npc, const std::set<proto::PlayerId> &kept);
   // Host: gives whose taker never answered (its retries spent: a game behind
   // a loading screen), kept so that its late refusal still ends the NPC as a
   // refusal in time does; gone with the NPC's next hand-over (as
