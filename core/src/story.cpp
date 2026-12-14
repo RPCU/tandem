@@ -719,6 +719,9 @@ const PostureAnswer &Posture::Update(const PostureInput &in) {
     offer = Offer::StopWatching;
   } else if (in.sceneCamera) {
     offer = Offer::LeaveCamera;
+    // A place shown already is spent: once a play, not again (with its
+    // notice) when the camera ends.
+    m_placeOpen = false;
   } else {
     if (joinWanted)
       m_joinShown = m_joinOpen = true;

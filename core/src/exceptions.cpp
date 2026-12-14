@@ -162,6 +162,10 @@ std::string_view List::Of(Kind kind, std::string_view key) const {
 List Parse(std::string_view text, std::vector<std::string> *errors) {
   List list;
   int number = 0;
+  // A UTF-8 byte order mark (an editor's "UTF-8 with BOM") is no part of
+  // the first line.
+  if (text.starts_with("\xEF\xBB\xBF"))
+    text.remove_prefix(3);
   while (!text.empty()) {
     const auto end = text.find('\n');
     auto line = text.substr(0, end);

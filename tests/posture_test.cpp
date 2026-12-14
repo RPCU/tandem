@@ -307,6 +307,11 @@ TEST_CASE("posture: one offer on the key, the first that holds; one that waits i
   CHECK(camera.Update(in).offer == Offer::LeaveCamera);
   in.sceneCamera = false;
   CHECK(camera.Update(in).offer == Offer::Place);
+  // Shown, then the camera: the place is spent, not shown again after it.
+  in.sceneCamera = true;
+  CHECK(camera.Update(in).offer == Offer::LeaveCamera);
+  in.sceneCamera = false;
+  CHECK(camera.Update(in).offer != Offer::Place);
 
   // Watching: "Stop watching" alone, whatever else would hold.
   story::Posture watching;

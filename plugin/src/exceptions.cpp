@@ -62,7 +62,9 @@ void LoadExceptions(const std::filesystem::path &file, const Config &config) {
   g_file = log::Shown(file.filename());
   exceptions::List list;
   std::size_t fromFile = 0;
+  bool read = false;
   if (std::ifstream in(file); in) {
+    read = true;
     std::stringstream text;
     text << in.rdbuf();
     std::vector<std::string> errors;
@@ -87,6 +89,15 @@ void LoadExceptions(const std::filesystem::path &file, const Config &config) {
     std::string error;
     if (!list.AddLine(line, error))
       log::Warn("exceptions: tandem.ini `{}`: {}", line, error);
+  }
+  // A file there that gives no open-world phase (emptied, saved as UTF-16 by
+  // an editor) is as bad as none: the guest's whole open world would wait.
+  if (read && list.Keys(Kind::Phase, "world").empty()) {
+    log::Error("exceptions: {} lists no open-world phase: reinstall tandem", g_file);
+    engine::FeatureOff(engine::feature::kQuestFreeze,
+                       std::format("{} lists no open-world phase (emptied, or not saved as "
+                                   "UTF-8): reinstall tandem",
+                                   g_file));
   }
   log::Info("exceptions: {} entries ({} from {}, the rest from tandem.ini): {} phases, {} "
             "moments, {} private actors, {} host-only contacts, {} scenes, {} quest objects",

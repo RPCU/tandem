@@ -93,6 +93,11 @@ TEST_CASE("an exception list: keys by verdict, a verdict by key, lines added and
   CHECK(list.Keys(Kind::Interact, "allow") == std::vector<std::string>{"Items.Other"});
   CHECK(list.Of(Kind::Phase, "A/C.questphase") == "gig");
   CHECK(list.Of(Kind::Phase, "a\\d.questphase").empty());
+  // A UTF-8 byte order mark before the first line is not part of it.
+  errors.clear();
+  const auto marked = exceptions::Parse("\xEF\xBB\xBFphase a\\b.questphase world\n", &errors);
+  CHECK(errors.empty());
+  CHECK(marked.Keys(Kind::Phase, "world") == std::vector<std::string>{R"(a\b.questphase)"});
   // The same key under another kind is another entry.
   CHECK(list.Of(Kind::Scene, "a\\b.questphase").empty());
 
