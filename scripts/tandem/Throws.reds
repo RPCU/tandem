@@ -99,6 +99,14 @@ public class TandemThrowTrack {
   public let bounceSaidAt: Float;
 }
 
+// The grenades a thrower was given for its copies (LaunchGrenade: one a
+// throw), to leave its inventory once its last copy of that kind is over.
+public class TandemSpentGrenade {
+  public let thrower: EntityID;
+  public let item: TweakDBID;
+  public let at: Float;
+}
+
 public class TandemThrows {
   private let m_game: GameInstance;
   // Ours: the real objects in flight and their numbers.
@@ -117,6 +125,7 @@ public class TandemThrows {
   // The others': their copies here.
   private let m_copies: array<ref<TandemThrowCopy>>;
   private let m_copyIds: array<EntityID>;
+  private let m_spent: array<ref<TandemSpentGrenade>>;
   private let m_logged: array<CName>;
 
   public static func Of(game: GameInstance) -> ref<TandemThrows> {
@@ -600,6 +609,7 @@ public class TandemThrows {
       let oldest = this.m_copies[0];
       this.LetGo(oldest);
       this.HandBack(oldest);
+      this.Spent(oldest, this.Now());
       ArrayErase(this.m_copies, 0);
     }
     ArrayPush(this.m_copies, copy);
@@ -746,8 +756,78 @@ public class TandemThrows {
       if keep {
         i += 1;
       } else {
+        this.Spent(copy, now);
         ArrayErase(this.m_copies, i);
       }
+    }
+    this.PutSpentAway(now);
+  }
+
+  // A grenade's copy is over: the grenade item its thrower was given for it
+  // (LaunchGrenade's GiveItem, one a throw, the same id each time) stays in
+  // its inventory once the copy left the hand (RemoveItemFromSlot with its
+  // entity kept: the copy is that entity), one more a throw. Taken out 10 s
+  // later (PutSpentAway), not now: the copy may still be exploding (Detonate
+  // releases it after its blast) and the item is its entity's. A puppet's
+  // only: an NPC's proxy keeps its own record's grenades (its corpse's loot),
+  // which a count taken out could eat into.
+  private func Spent(copy: ref<TandemThrowCopy>, now: Float) -> Void {
+    if copy.kind != TandemThrows.GrenadeKind() || !copy.given || (copy.flags & TandemThrows.ByNpcFlag()) != 0 {
+      return;
+    }
+    let thrower = this.ThrowerOf(copy);
+    if !IsDefined(thrower) {
+      return;
+    }
+    let spent = new TandemSpentGrenade();
+    spent.thrower = thrower.GetEntityID();
+    spent.item = copy.item;
+    spent.at = now + 10.0;
+    ArrayPush(this.m_spent, spent);
+  }
+
+  // The grenades of each spent entry out of their thrower's inventory, when
+  // nothing of that kind can still be its copy's: no copy of that thrower's
+  // and that grenade is left (one given, waiting in the hand, flying or
+  // lying with its fuse held: each stays in m_copies until it ended or its
+  // object is gone), and neither hand holds one. A later copy's own entry
+  // takes them out after it.
+  private func PutSpentAway(now: Float) -> Void {
+    if ArraySize(this.m_spent) == 0 {
+      return;
+    }
+    let kept: array<ref<TandemSpentGrenade>>;
+    for spent in this.m_spent {
+      if now < spent.at {
+        ArrayPush(kept, spent);
+      } else {
+        this.PutAwayGrenades(spent);
+      }
+    }
+    this.m_spent = kept;
+  }
+
+  private func PutAwayGrenades(spent: ref<TandemSpentGrenade>) -> Void {
+    let thrower = GameInstance.FindEntityByID(this.m_game, spent.thrower) as GameObject;
+    if !IsDefined(thrower) {
+      return;
+    }
+    for copy in this.m_copies {
+      if copy.kind == TandemThrows.GrenadeKind() && copy.item == spent.item {
+        let theirs = this.ThrowerOf(copy);
+        if IsDefined(theirs) && theirs.GetEntityID() == spent.thrower {
+          return;
+        }
+      }
+    }
+    let id = ItemID.FromTDBID(spent.item);
+    if TandemWeapons.HeldItem(thrower, t"AttachmentSlots.WeaponLeft") == id || TandemWeapons.HeldItem(thrower, t"AttachmentSlots.WeaponRight") == id {
+      return;
+    }
+    let transactions = GameInstance.GetTransactionSystem(this.m_game);
+    let count = transactions.GetItemQuantity(thrower, id);
+    if count > 0 && transactions.RemoveItem(thrower, id, count) {
+      TandemNative.LogDebug(s"throws: \(count) spent \(TandemNames.Of(spent.item)) out of a thrower's inventory");
     }
   }
 
@@ -1112,6 +1192,7 @@ public class TandemThrows {
     ArrayClear(this.m_measuringObject);
     ArrayClear(this.m_copies);
     ArrayClear(this.m_copyIds);
+    ArrayClear(this.m_spent);
     ArrayClear(this.m_logged);
   }
 }

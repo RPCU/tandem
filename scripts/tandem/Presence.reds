@@ -32,6 +32,9 @@ public class TandemHeardHand {
   public let charge: Int32;
   public let chargeAt: Float;
   public let chargeBoard: ref<worldEffectBlackboard>;
+  // The weapon its charge effects play on, and how charged it was last said.
+  public let chargeWeapon: EntityID;
+  public let chargeLevel: Float;
 }
 
 public class TandemHeardPuppet {
@@ -554,6 +557,17 @@ public class TandemPresenceSync {
     if hand.charge >= 1 && hand.charge <= 3 && now - hand.chargeAt > 1.2 {
       TandemTracers.ShowCharge(hand, TandemPresenceSync.WeaponOf(body, left), 0, 0.0);
       TandemNative.Log(s"charge: player \(heard.player)'s charge no longer said: ended on its puppet\(left ? ", left hand" : "")");
+    }
+    // Charging, and the hand holds another weapon than the one its effects
+    // play on (drawn again mid-charge, its hands rechecked after a throw):
+    // the charge goes on on that one.
+    if hand.charge >= 1 && hand.charge <= 3 {
+      let weapon = TandemPresenceSync.WeaponOf(body, left);
+      let held = IsDefined(weapon) ? weapon.GetEntityID() : EntityID.FromHash(0ul);
+      if held != hand.chargeWeapon {
+        TandemTracers.MoveCharge(hand, weapon, GameInstance.FindEntityByID(this.m_game, hand.chargeWeapon) as WeaponObject);
+        TandemNative.LogDebug(s"charge: player \(heard.player)'s charge moved to the weapon its puppet holds now\(left ? ", left hand" : "")");
+      }
     }
     // A burst or a magazine emptied on automatic: the weapon's fire
     // loop ends with the last shot, as the game ends an NPC's

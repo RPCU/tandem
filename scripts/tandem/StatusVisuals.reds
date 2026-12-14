@@ -78,6 +78,10 @@ public class TandemStatusShown {
   public let shaderTags: array<CName>;
   public let shaderOnWeapon: array<Bool>;
   public let shaderCount: array<Int32>;
+  // The weapons in its hands as last seen: a material on its weapons follows
+  // them to the next one drawn.
+  public let weaponRight: EntityID;
+  public let weaponLeft: EntityID;
 }
 
 public class TandemStatusVisuals {
@@ -305,6 +309,50 @@ public class TandemStatusVisuals {
       }
       this.Show(shown, body, wanted);
     }
+    this.FollowWeapons(shown, body);
+  }
+
+  // A material on its weapons stays on what its hands hold: a weapon drawn
+  // after it began gets it, one put away and still there loses it. A
+  // puppet's hands are given a new item whenever its V's change (Rearm),
+  // and again for the same weapon (rechecked after a throw, a hand rebuilt):
+  // the item its V holds wore the glow all along. (Vanilla's
+  // ApplyShaderEffector reads its owner's weapons once, at ActionOn.)
+  private func FollowWeapons(shown: ref<TandemStatusShown>, body: ref<GameObject>) -> Void {
+    let right = TandemPresenceSync.WeaponOf(body, false);
+    let left = TandemPresenceSync.WeaponOf(body, true);
+    let r = IsDefined(right) ? right.GetEntityID() : EntityID.FromHash(0ul);
+    let l = IsDefined(left) ? left.GetEntityID() : EntityID.FromHash(0ul);
+    let moves = TandemPresence.WeaponMaterialMoves(EntityID.ToHash(shown.weaponRight), EntityID.ToHash(shown.weaponLeft), EntityID.ToHash(r), EntityID.ToHash(l));
+    if moves == 0 {
+      return;
+    }
+    let oldRight = GameInstance.FindEntityByID(this.m_game, shown.weaponRight) as GameObject;
+    let oldLeft = GameInstance.FindEntityByID(this.m_game, shown.weaponLeft) as GameObject;
+    shown.weaponRight = r;
+    shown.weaponLeft = l;
+    let i = 0;
+    while i < ArraySize(shown.shaders) {
+      if shown.shaderOnWeapon[i] {
+        this.MaterialMoves(body, shown.shaders[i], shown.shaderTags[i], moves, oldRight, oldLeft, right, left);
+      }
+      i += 1;
+    }
+  }
+
+  private func MaterialMoves(body: ref<GameObject>, name: CName, tag: CName, moves: Int32, oldRight: ref<GameObject>, oldLeft: ref<GameObject>, right: ref<GameObject>, left: ref<GameObject>) -> Void {
+    if (moves & 1) != 0 {
+      this.MaterialOn(body, oldRight, name, tag, false);
+    }
+    if (moves & 2) != 0 {
+      this.MaterialOn(body, oldLeft, name, tag, false);
+    }
+    if (moves & 4) != 0 {
+      this.MaterialOn(body, right, name, tag, true);
+    }
+    if (moves & 8) != 0 {
+      this.MaterialOn(body, left, name, tag, true);
+    }
   }
 
   private func Shown(player: Uint32) -> ref<TandemStatusShown> {
@@ -520,12 +568,19 @@ public class TandemStatusVisuals {
       ArrayPush(targets, body);
     }
     for target in targets {
-      let effect = GameInstance.GetGameEffectSystem(this.m_game).CreateEffectStatic(name, tag, body);
-      if IsDefined(effect) {
-        EffectData.SetBool(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.enable, on);
-        EffectData.SetEntity(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.entity, target);
-        effect.Run();
-      }
+      this.MaterialOn(body, target, name, tag, on);
+    }
+  }
+
+  private func MaterialOn(body: ref<GameObject>, target: ref<GameObject>, name: CName, tag: CName, on: Bool) -> Void {
+    if !IsDefined(target) {
+      return;
+    }
+    let effect = GameInstance.GetGameEffectSystem(this.m_game).CreateEffectStatic(name, tag, body);
+    if IsDefined(effect) {
+      EffectData.SetBool(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.enable, on);
+      EffectData.SetEntity(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.entity, target);
+      effect.Run();
     }
   }
 

@@ -444,6 +444,22 @@ bool NoiseGate::ShouldSend(std::uint8_t stim, std::uint64_t nowUs) {
   m_atUs[slot] = nowUs;
   return true;
 }
+std::uint32_t WeaponMaterialMoves(std::uint64_t oldRight, std::uint64_t oldLeft,
+                                  std::uint64_t right, std::uint64_t left) {
+  const auto heldNow = [&](std::uint64_t id) { return id == right || id == left; };
+  const auto heldBefore = [&](std::uint64_t id) { return id == oldRight || id == oldLeft; };
+  std::uint32_t moves = 0;
+  if (oldRight != 0 && !heldNow(oldRight))
+    moves |= kWeaponOffRight;
+  if (oldLeft != 0 && oldLeft != oldRight && !heldNow(oldLeft))
+    moves |= kWeaponOffLeft;
+  if (right != 0 && !heldBefore(right))
+    moves |= kWeaponOnRight;
+  if (left != 0 && left != right && !heldBefore(left))
+    moves |= kWeaponOnLeft;
+  return moves;
+}
+
 std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool fighting) {
   if (bike || !passengerSeat)
     return kSeatDeathThrown;

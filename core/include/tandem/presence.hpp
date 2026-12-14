@@ -303,6 +303,18 @@ private:
   std::array<std::uint64_t, kStimCount> m_atUs{};
   std::array<bool, kStimCount> m_sent{};
 };
+// ---- a material on a puppet's weapons ----
+
+// A status effect's material on a puppet's weapons follows its hands: the
+// weapons held were `oldRight` and `oldLeft` (entity hashes, 0 none), they
+// are `right` and `left` now. What to do: kWeaponOff* on an old one no hand
+// holds now, kWeaponOn* on a new one no hand held before (a weapon moved
+// from one hand to the other keeps it).
+inline constexpr std::uint32_t kWeaponOffRight = 1, kWeaponOffLeft = 2, kWeaponOnRight = 4,
+                               kWeaponOnLeft = 8;
+std::uint32_t WeaponMaterialMoves(std::uint64_t oldRight, std::uint64_t oldLeft,
+                                  std::uint64_t right, std::uint64_t left);
+
 // ---- a death in a seat ----
 
 // A proxy that died seated and was told no death reaction: its owner's NPC
