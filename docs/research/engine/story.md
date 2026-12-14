@@ -2640,6 +2640,22 @@ entity; EntityID +8}, u8, …)`. [2.51-offline]
   (`ActionBool` 1817, others -1); `Device.EnterWorkspot` scripted with 203
   bytes of bytecode at `CBaseFunction` +0x80/+0x88; `PlayInDevice` and
   `PlayInDeviceSimple` native. [2.51-offline]
+- **Who fills a class's listeners** (2026-12-15, disassembled):
+  `CClass::RegisterListener` 3532535727 (`0x140305960`, `(class, name,
+event class, callback)`) reads the event class's type, a word at +0x2C0
+  (+0x14), gives it the next one from a global counter when it is -1 (no
+  type yet), builds a listener on the stack (name +0x18, type +0x20,
+  scripted +0x22 = 0) and appends it to the class's +0x1B0 (+0x77), then
+  sets the type's bit in the 2048-bit mask at +0x1C0. The script loader's
+  pass 3315405319 (`0x1403729a0`) does the same for every function of
+  every scripted class that is an event (flags +0xA8 bit 3, +0x283) with
+  one parameter (params +0x28, size +0x34 = 1) holding a handle to an
+  event class: the listener's name is the function's full name (+0x08,
+  +0x2DB), its type the parameter's class's, scripted = 1 (+0x364), on
+  the function's own class. So a scripted listener of Device names one of
+  Device's own functions, whose parameter's class carries its type.
+  `casts.cpp` checks those reads, then Device's listeners so.
+  [2.51-offline]
 - To check in game first: `story scene play` (params built by hand), a
   closed conversation option and a private scene's class (the load
   request), an NCPD pin's phase and track (openworld-guest).
