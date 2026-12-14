@@ -22,18 +22,31 @@
 // main menu (story.md §13.65): Device.EnterWorkspot's bytecode at +0x80/+0x88
 // (203 bytes), Device's 113 listeners (their callback names its functions),
 // an event class's eventTypeId at +0x2C0.
+//
+// The listeners' layout is checked too (story.md §13.270, read offline on the
+// 2.51 exe): the engine's own code that fills them (kListenerCode: the native
+// registration and the script loader, which makes each scripted `cb func` a
+// listener of its class) at the offsets below, compared before anything is
+// read; then Device's listeners themselves: a sane count, every event type
+// below 2048 with its bit set in the class's `listening` mask (+0x1C0), and
+// each scripted one named after one of Device's own event functions whose
+// event class carries that type at +0x2C0.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
 #include "../degradations.hpp"
 #include "../log.hpp"
+#include "access.hpp"
 #include "casts.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
 #include <RED4ext/RTTITypes.hpp>
 #include <RED4ext/Scripting/Functions.hpp>
 
+#include <windows.h>
+
+#include <cstddef>
 #include <cstring>
 #include <format>
 #include <map>
@@ -51,6 +64,73 @@ using RED4ext::CName;
 constexpr int kMaxDepth = 5;
 constexpr std::size_t kMaxFunctions = 400;
 constexpr std::uint32_t kMaxBytecode = 4u << 20;
+
+// The fields read, as the SDK compiles them and as 2.51's code uses them.
+static_assert(__builtin_offsetof(CClass, listeners) == 0x1B0);
+static_assert(__builtin_offsetof(CClass, listening) == 0x1C0);
+static_assert(__builtin_offsetof(CClass, eventTypeId) == 0x2C0);
+static_assert(sizeof(CClass::Listener) == 0x28);
+static_assert(__builtin_offsetof(CClass::Listener, callbackName) == 0x18);
+static_assert(__builtin_offsetof(CClass::Listener, eventTypeId) == 0x20);
+static_assert(__builtin_offsetof(CClass::Listener, isScripted) == 0x22);
+static_assert(__builtin_offsetof(CBaseFunction, fullName) == 0x08);
+static_assert(__builtin_offsetof(CBaseFunction, params) == 0x28);
+
+// CClass::RegisterListener (a native listener) and the script loader's pass
+// that makes each scripted event function a listener of its class.
+constexpr std::uint32_t kRegisterListener = 3532535727, kScriptListeners = 3315405319;
+// Event types: a 2048-bit mask per class; -1 is a class with none yet.
+constexpr int kEventTypes = 2048;
+static_assert(sizeof(CClass::listening) * 8 == kEventTypes);
+constexpr std::uint32_t kMaxListeners = 4096;
+
+// Stretches of code (no relative operands) as measured on 2.51.
+struct Bytes {
+  const char *what;
+  std::uint32_t hash;
+  std::size_t offset;
+  const char *hex;
+};
+constexpr Bytes kListenerCode[] = {
+    // movzx edi, word [r8+0x2C0]: the event class's type.
+    {"RegisterListener (the event's type)", kRegisterListener, 0x14, "410fb7b8c0020000"},
+    // lea rdx,[rsp+20h]; mov [rsp+38h],rbx; lea rcx,[rbp+1B0h];
+    // mov [rsp+40h],di; mov byte [rsp+42h],0: a Listener on the stack (its
+    // name +0x18, type +0x20, scripted +0x22) appended to listeners +0x1B0.
+    {"RegisterListener (the listener)", kRegisterListener, 0x77,
+     "488d54242048895c2438488d8db001000066897c2440c644244200"},
+    // mov eax,[rdi+0A8h]; shr eax,3; test al,1: an event function (flags).
+    {"the script listeners (an event function)", kScriptListeners, 0x283, "8b87a8000000c1e803a801"},
+    // cmp dword [rdi+34h],1 … mov rax,[rdi+28h]: its one parameter.
+    {"the script listeners (one parameter)", kScriptListeners, 0x294, "837f3401"},
+    {"the script listeners (the parameter)", kScriptListeners, 0x29E, "488b4728"},
+    // movzx r14d, word [rdx+2C0h]; mov rdi,[rdi+8]: the parameter's event
+    // class's type, the function's full name.
+    {"the script listeners (the type, the name)", kScriptListeners, 0x2DB,
+     "440fb7b2c0020000488b7f08"},
+    // lea rdx,[rsp+38h]; mov [rsp+48h],rbp; lea rcx,[r12+1B0h];
+    // mov [rsp+38h],rdi; mov [rsp+50h],rdi; mov [rsp+58h],r14w;
+    // mov byte [rsp+5Ah],1: the listener (scripted) appended to its class.
+    {"the script listeners (the listener)", kScriptListeners, 0x364,
+     "488d54243848896c2448498d8c24b001000048897c243848897c2450664489742458c644245a01"},
+};
+
+// A listener as the engine lays it out (the SDK's Listener holds a Callback,
+// not to be copied).
+struct RawListener {
+  std::uint8_t callback[0x18];
+  std::uint64_t callbackName;
+  std::int16_t eventTypeId;
+  std::uint8_t isScripted;
+  std::uint8_t pad[5];
+};
+static_assert(sizeof(RawListener) == sizeof(CClass::Listener));
+static_assert(__builtin_offsetof(RawListener, callbackName) ==
+              __builtin_offsetof(CClass::Listener, callbackName));
+static_assert(__builtin_offsetof(RawListener, eventTypeId) ==
+              __builtin_offsetof(CClass::Listener, eventTypeId));
+static_assert(__builtin_offsetof(RawListener, isScripted) ==
+              __builtin_offsetof(CClass::Listener, isScripted));
 
 struct Sinks {
   bool ready{}, ok{};
@@ -84,6 +164,109 @@ const std::uint8_t *Code(const CBaseFunction *function, std::uint32_t &size) {
     return nullptr;
   size = buffer.size;
   return static_cast<const std::uint8_t *>(buffer.data);
+}
+
+const CClass *HandleInner(const RED4ext::CProperty *param) {
+  if (!param || !param->type)
+    return nullptr;
+  const auto *type = param->type;
+  const auto kind = type->GetType();
+  if (kind == RED4ext::rtti::ERTTIType::Handle)
+    type = static_cast<const RED4ext::CRTTIHandleType *>(type)->innerType;
+  else if (kind == RED4ext::rtti::ERTTIType::WeakHandle)
+    type = static_cast<const RED4ext::CRTTIWeakHandleType *>(type)->innerType;
+  if (!type || type->GetType() != RED4ext::rtti::ERTTIType::Class)
+    return nullptr;
+  return static_cast<const CClass *>(type);
+}
+
+// No C++ objects with destructors in a __try function.
+bool CopyOut(const void *from, void *to, std::size_t size) {
+  __try {
+    std::memcpy(to, from, size);
+    return true;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
+int Nibble(char c) {
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  if (c >= 'a' && c <= 'f')
+    return c - 'a' + 10;
+  return -1;
+}
+
+bool Same(const Bytes &bytes) {
+  const auto base = Resolve(bytes.hash);
+  const std::size_t n = std::strlen(bytes.hex) / 2;
+  if (!base || !InGameImage(base + bytes.offset + n - 1)) {
+    log::Warn("casts: {} (hash {}) is not in this game", bytes.what, bytes.hash);
+    return false;
+  }
+  const auto *at = reinterpret_cast<const std::uint8_t *>(base + bytes.offset);
+  for (std::size_t i = 0; i < n; ++i) {
+    const int high = Nibble(bytes.hex[2 * i]), low = Nibble(bytes.hex[2 * i + 1]);
+    if (high < 0 || low < 0 || at[i] != static_cast<std::uint8_t>(high << 4 | low)) {
+      log::Warn("casts: {} differs from 2.51 at +0x{:X}", bytes.what, bytes.offset + i);
+      return false;
+    }
+  }
+  return true;
+}
+
+// Device's own listeners as 2.51 has them: a sane count; each event type in
+// the class's mask; each scripted one named after one of its own event
+// functions, whose one parameter's event class carries that type. `why` says
+// what differs.
+bool ListenersAsMeasured(const CClass *device, std::string &why) {
+  const auto &array = device->listeners;
+  const std::uint32_t size = array.Size(), capacity = array.Capacity();
+  if (!array.Data() || size == 0 || size > capacity || size > kMaxListeners) {
+    why = std::format("Device's listeners are not an array ({} of {})", size, capacity);
+    return false;
+  }
+  std::vector<RawListener> listeners(size);
+  if (!CopyOut(array.Data(), listeners.data(), size * sizeof(RawListener))) {
+    why = "Device's listeners cannot be read";
+    return false;
+  }
+  std::size_t matched = 0, unnamed = 0;
+  for (const auto &listener : listeners) {
+    const int type = listener.eventTypeId;
+    if (type < 0 || type >= kEventTypes ||
+        !((static_cast<std::uint8_t>(device->listening[type >> 3]) >> (type & 7)) & 1)) {
+      why = std::format("a listener's event type {} is not in Device's mask", type);
+      return false;
+    }
+    if (!listener.isScripted)
+      continue;
+    const CBaseFunction *callback = nullptr;
+    for (const auto *function : device->funcs)
+      if (function && function->fullName.hash == listener.callbackName)
+        callback = function;
+    if (!callback) {
+      ++unnamed;
+      continue;
+    }
+    const auto *event = callback->flags.isEvent && callback->params.Size() == 1
+                            ? HandleInner(callback->params[0])
+                            : nullptr;
+    if (!event || event->eventTypeId != listener.eventTypeId) {
+      why = std::format("Device's listener {} is not its event function's type",
+                        callback->fullName.ToString());
+      return false;
+    }
+    ++matched;
+  }
+  if (matched == 0) {
+    why = "none of Device's listeners is one of its event functions";
+    return false;
+  }
+  log::Info("casts: Device's {} listeners as on 2.51 ({} event functions, {} not found by name)",
+            listeners.size(), matched, unnamed);
+  return true;
 }
 
 // The workspot system's entry points and the device's helpers around them.
@@ -128,7 +311,22 @@ void Prepare() {
   const auto *enter = device->GetFunction(CName("EnterWorkspot"));
   sinks.ok = native && native->flags.isNative && enter && !enter->flags.isNative &&
              Code(enter, size) != nullptr;
-  if (sinks.ok)
+  // The listeners' layout: the engine's code that fills them first (every
+  // mismatch named at once), then Device's own.
+  bool code = true;
+  for (const auto &bytes : kListenerCode)
+    code = Same(bytes) && code;
+  std::string why;
+  if (sinks.ok && !code) {
+    sinks.ok = false;
+    why = "the engine's listener code differs from 2.51";
+  } else if (sinks.ok && !ListenersAsMeasured(device, why))
+    sinks.ok = false;
+  if (!why.empty()) {
+    log::Warn("casts: {}: every interaction counts as casting its doer", why);
+    Degradations::Get().Start("interaction casts",
+                              why + ": every interaction counts as casting its doer");
+  } else if (sinks.ok)
     log::Info("casts: reading device callbacks (Device.EnterWorkspot: {} bytes of bytecode)", size);
   else {
     log::Warn("casts: the functions are not as measured on 2.50: every interaction counts as "
@@ -154,26 +352,13 @@ void AddClass(Index &index, const CClass *cls) {
     }
 }
 
-const CClass *HandleInner(const RED4ext::CProperty *param) {
-  if (!param || !param->type)
-    return nullptr;
-  const auto *type = param->type;
-  const auto kind = type->GetType();
-  if (kind == RED4ext::rtti::ERTTIType::Handle)
-    type = static_cast<const RED4ext::CRTTIHandleType *>(type)->innerType;
-  else if (kind == RED4ext::rtti::ERTTIType::WeakHandle)
-    type = static_cast<const RED4ext::CRTTIWeakHandleType *>(type)->innerType;
-  if (!type || type->GetType() != RED4ext::rtti::ERTTIType::Class)
-    return nullptr;
-  return static_cast<const CClass *>(type);
-}
-
 // The callbacks a class (and its parents) runs for an event of class `action`.
 void Callbacks(const CClass *cls, const CClass *action, std::vector<const CBaseFunction *> &out) {
   for (const auto *c = cls; c; c = c->parent) {
-    // By the listeners the engine dispatches events with.
+    // By the listeners the engine dispatches events with (-1: an event class
+    // no listener has asked for yet).
     for (const auto &listener : c->listeners)
-      if (listener.eventTypeId == action->eventTypeId && action->eventTypeId != 0)
+      if (listener.eventTypeId == action->eventTypeId && action->eventTypeId >= 0)
         if (const auto *function = c->GetFunction(listener.callbackName))
           out.push_back(function);
     // And by their shape: an event callback taking exactly that class.
