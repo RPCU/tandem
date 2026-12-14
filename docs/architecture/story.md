@@ -1024,8 +1024,12 @@ kept for late joiners, in the story digest, whole in a resync once said
 - the **story's community entries** active in the host's world, by
   catalogue index (`hostworld::Entries`; Codeware's
   `WorldStateSystem.GetCommunity(ref).GetEntries()`, `IsActive`, 64
-  entries a tick, the whole catalogue every 70 s); with the phase when
-  the entry names exactly one and it is one of the catalogue's.
+  entries a tick at ten ticks a second, the whole catalogue in some 7 s);
+  with the phase when the entry names exactly one and it is one of the
+  catalogue's. A community the host's world does not find now is not said
+  off: its last word stands (never found: off) (pass-2 review,
+  2026-12-14: whether Codeware's `GetCommunity` finds one out of reach is
+  not settled offline).
 - `catalogue`: the catalogue's hash; a guest whose catalogue differs
   (another build) applies none of it (degradation `host world`).
 
@@ -1049,7 +1053,9 @@ the engine's way and the game does the rest:
    host's is active, `DeactivateCommunity` where its own is and the
    host's is not: the guest's own story NPCs that the host's world no
    longer has (dead, moved on) despawn, and the host's appear where its
-   story put them. One that does not take is the fallback `host entry`.
+   story put them. One that does not take is the fallback `host entry`
+   (no such community here: tried again 30 s later, said once a session;
+   until 2026-12-14 never again in the session).
    An entry of a community any of whose people are in our world (active,
    or any entry's spawned, spawning, restored or reserved: its entries
    share spots and areas) is not switched: it waits until they have
