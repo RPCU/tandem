@@ -621,13 +621,18 @@ a game that started again under its old id; the golden pair check compared whole
 lives). The sim: two guests' worlds placed the same entities (twins that
 never gave way). A body's reaction (its death's, its ragdoll) went to a
 player that joined after it fell (`ids.unknown-npc`): to its witnesses now,
-as its rest. With all of it (the same seeds, CI's AddressSanitizer build):
-96 pairs clean where 3 in 100 failed, 5 parties in 80 where 58 did. Left,
-once or twice in 80 parties, not understood yet: `authority.not-owner`
-"the host passed us NpcStrike for an NPC another game runs" and "player N
-gave a vehicle away, which another runs" (a request or a gift crossing a
-hand-over), "the host sent Chase about a vehicle our game runs",
-`listen.not-cast` (a conversation's body to a third game).
+as its rest. The referee's own, with three and four players: a request the
+host passed on for an NPC we had just given, or it had just taken from us
+(they cross the move); a returned guest's relayed stream numbered from 1
+again; a party's awareness frames (15 a second an owner); a conversation's
+body waiting 3 s, not 1, for the reliable word that casts it (15 % lost).
+With all of it (build 0948671, the same seeds): 152 pairs and 120 parties,
+one finding, a `ShotHit` passed to a game for an NPC it had just let go
+(given that grace since). Seen before those refinements and not since: a
+vehicle given twice over a slow link (`authority.not-owner`), a chase said
+to the game that took the chasing car over, a conversation's body to a
+third game (`listen.not-cast`): the Fuzz workflow tells these three
+without failing a party's shard, and fails on anything else.
 
 Soak (seven sessions of seven minutes, four pairs and three parties, two
 at the game's own pace; 2026-12-13): no violation in the pairs, no failed
