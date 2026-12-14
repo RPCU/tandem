@@ -106,6 +106,24 @@ std::uint64_t Endpoint::HostNowUs() const {
   return static_cast<std::uint64_t>(static_cast<std::int64_t>(now) + OffsetAt(now));
 }
 
+proto::Welcome Endpoint::WelcomeOf(proto::PlayerId player) const {
+  // The high-water marks, and every id of that player's range the record
+  // holds now (whatever path brought it there).
+  const auto it = m_idFloors.find(player);
+  auto floors = it != m_idFloors.end() ? it->second : regions::IdFloors{};
+  for (const auto &[npc, spawn] : m_npcs)
+    if (regions::Announcer(npc) == player)
+      floors.NoteNpc(npc);
+  for (const auto &[id, spawn] : m_traffic)
+    if (proto::TrafficOwner(id) == player)
+      floors.NoteTraffic(id);
+  return {.you = player,
+          .host = m_host,
+          .hostTimeUs = HostNowUs(),
+          .npcFloor = floors.npc,
+          .trafficFloor = floors.traffic};
+}
+
 std::uint64_t Endpoint::PeekHostNowUs() const {
   const auto now = net::PeekNowUs();
   return static_cast<std::uint64_t>(static_cast<std::int64_t>(now) + OffsetAt(now));
@@ -1301,7 +1319,7 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
       witnesses.erase(player);
     m_seenHost[player] = m_epoch;
     m_guestEpoch.erase(player);
-    Send(peer, proto::Welcome{player, m_host, HostNowUs()});
+    Send(peer, WelcomeOf(player));
     out.push_back(events::PlayerReturned{m_players[player]});
     // Back from a crash: a fresh game, not in its pause menu any more.
     if (NotePaused(player, false)) {
@@ -1385,7 +1403,7 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
         static_cast<std::uint64_t>(
             std::chrono::duration_cast<std::chrono::microseconds>(m_timing.placeWait).count());
   }
-  Send(peer, proto::Welcome{player, m_host, HostNowUs()});
+  Send(peer, WelcomeOf(player));
   out.push_back(events::PlayerJoined{m_players[player]});
   BroadcastRoster();
   // Everyone, the joiner first, hears it is linked with nobody now, not at
@@ -1934,6 +1952,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
           [&](const proto::Welcome &welcome) {
             m_you = welcome.you;
             m_host = welcome.host;
+            m_welcomeFloors = {.npc = welcome.npcFloor, .traffic = welcome.trafficFloor};
             SetClockOffset(static_cast<std::int64_t>(welcome.hostTimeUs) -
                                static_cast<std::int64_t>(net::NowUs()),
                            true);

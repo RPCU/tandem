@@ -51,9 +51,10 @@ using RegionAnswer =
 
 // The plugin's counters of our NPCs' and vehicles' ids (TandemRegions
 // .NewNpcId, TandemStreet.NewId), at our welcome as a guest: past every id
-// an earlier run of our game gave in the session (regions::SeedCounter).
-void SeedNpcIds(std::uint64_t hostTimeUs);
-void SeedTrafficIds(std::uint64_t hostTimeUs);
+// the session's record held under our player id (Welcome's floors,
+// regions::SeedCounter).
+void SeedNpcIds(std::uint32_t floor);
+void SeedTrafficIds(std::uint32_t floor);
 
 class Regions {
 public:

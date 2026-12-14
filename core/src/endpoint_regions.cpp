@@ -915,6 +915,7 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             m_corpseOwner.erase(spawn.npc);
             m_corpseWitnesses.erase(spawn.npc);
             m_npcs[spawn.npc] = spawn;
+            m_idFloors[player].NoteNpc(spawn.npc);
             ShareNpc(spawn, player, peer);
             if (here)
               out.push_back(events::HostNpcSpawn{spawn});

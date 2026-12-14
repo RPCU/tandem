@@ -38,6 +38,10 @@ public:
   void Fill(Scene &scene) const;
   // A new session: nothing of ours is shared any more.
   void Rejoined();
+  // Our game was killed (HostWorld::NewRun), and our Welcome's floor
+  // (Welcome::trafficFloor): the counter as the plugin's.
+  void NewRun() { m_counter = 0; }
+  void SeedIds(std::uint32_t floor) { m_counter = regions::SeedCounter(m_counter, floor); }
   // What the endpoint did not take as ours (our game no longer runs the
   // area: a spawn it refused) is not ours to run.
   void Reconcile(const Endpoint &endpoint);

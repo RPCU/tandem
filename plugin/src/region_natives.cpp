@@ -137,9 +137,9 @@ TandemDeath DeathOf(const proto::NpcDeath &death, std::uint64_t hostUs) {
 std::atomic<std::uint32_t> g_lastNpcCounter{0};
 } // namespace
 
-void SeedNpcIds(std::uint64_t hostTimeUs) {
+void SeedNpcIds(std::uint32_t floor) {
   auto last = g_lastNpcCounter.load(std::memory_order_relaxed);
-  while (!g_lastNpcCounter.compare_exchange_weak(last, regions::SeedCounter(last, hostTimeUs),
+  while (!g_lastNpcCounter.compare_exchange_weak(last, regions::SeedCounter(last, floor),
                                                  std::memory_order_relaxed))
     ;
 }

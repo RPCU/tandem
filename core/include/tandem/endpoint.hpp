@@ -1373,6 +1373,10 @@ public:
   std::uint64_t HostNowUs() const;
   // The same on net::PeekNowUs (a referee's, a recorder's: no reading taken).
   std::uint64_t PeekHostNowUs() const;
+  // Guest: the floors of our NPC and vehicle ids our Welcome said (the
+  // highest counters the session's record held under our player id): the
+  // plugin's counters start past them (regions::SeedCounter).
+  regions::IdFloors WelcomeFloors() const { return m_welcomeFloors; }
   static constexpr double kClockSlew = 0.05;            // at most 50 us per ms
   static constexpr std::int64_t kClockJumpUs = 250'000; // further off: jump at once
 
@@ -1774,6 +1778,12 @@ private:
 
   proto::PlayerId m_you{proto::kNoPlayer};
   proto::PlayerId m_host{proto::kNoPlayer};
+  // Host: each player id's highest NPC and vehicle id counters the session
+  // has recorded (regions::IdFloors), for the Welcome of a game under that
+  // id (WelcomeOf). Guest: what our Welcome said.
+  std::map<proto::PlayerId, regions::IdFloors> m_idFloors;
+  regions::IdFloors m_welcomeFloors;
+  proto::Welcome WelcomeOf(proto::PlayerId player) const;
   // The roster: each player under the name the session shows (the host
   // makes names unique at join: names::Unique).
   std::map<proto::PlayerId, proto::PlayerInfo> m_players;

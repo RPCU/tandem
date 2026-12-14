@@ -1194,6 +1194,38 @@ TEST_CASE("an owner that vanishes: the players near its NPCs inherit them, the r
   CHECK(s->h.strayGones + s->gb.strayGones == 0);
 }
 
+TEST_CASE("a game back under its player id after a crash gives ids past its old run's") {
+  auto s = Start(true);
+  Place(*s->host, 0);
+  Place(*s->a, 30);
+  Place(*s->b, 100);
+  const auto owner = s->a->You();
+  // The guests' Welcomes said no floor: nothing was held under their ids.
+  CHECK(s->a->WelcomeFloors() == regions::IdFloors{});
+  s->ga.Announce(7, {10.f, 0.f, 0.f});
+  s->ga.Announce(41, {90.f, 0.f, 0.f});
+  REQUIRE(s->Until([&] { return s->h.proxies.size() == 2 && s->gb.proxies.size() == 2; }));
+  // Gone, it still counts: its id may live on in a record somewhere.
+  s->a->SendNpcGone({.npc = MakeNpcId(owner, 41), .reason = proto::kGoneDead});
+  s->For(150ms);
+
+  s->a.reset(); // no goodbye: its heirs run what it ran
+  s->ga.endpoint = nullptr;
+  REQUIRE(
+      s->Until([&] { return s->host->Players().size() == 2 && s->b->Players().size() == 2; }, 4s));
+  std::string error;
+  s->a = Endpoint::Join({"a"}, "127.0.0.1", s->host->LocalPort(), error, kQuick);
+  REQUIRE(s->a);
+  s->ga = Game{};
+  s->ga.endpoint = s->a.get();
+  REQUIRE(s->Until([&] { return s->a->IsJoined(); }));
+  REQUIRE(s->a->You() == owner);
+  // Its new run's counters start past every id its old run gave.
+  CHECK(s->a->WelcomeFloors().npc == 41u);
+  CHECK(regions::NextNpcCounter(regions::SeedCounter(0, s->a->WelcomeFloors().npc)) == 42u);
+  CHECK(s->b->WelcomeFloors() == regions::IdFloors{});
+}
+
 TEST_CASE("an owner whose world is rebuilt leaves its NPCs to who stays; the host's too") {
   auto s = Start();
   Place(*s->host, 0);

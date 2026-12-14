@@ -10,6 +10,7 @@
 // It writes protocol messages; the endpoint keeps the session's record and
 // the digests from them, so both always agree with what was sent.
 
+#include "tandem/regions.hpp"
 #include "tandem/sim/coverage.hpp"
 #include "tandem/sim/names.hpp"
 #include "tandem/sim/scene.hpp"
@@ -177,8 +178,15 @@ public:
   void Rebuild(std::uint64_t nowUs, Outbox &out);
   // Our session ended (a guest leaves, or its game was killed): what our
   // world ran was the session's, and goes without a word. The ids go on
-  // counting: a game that joins again under its old id never reuses one.
+  // counting (the plugin's counter lives as long as the game).
   void Forget();
+  // Our game was killed: the next run's counter starts from nothing, as the
+  // plugin's does in a new process; SeedIds at its Welcome puts it past the
+  // ids the session's record held under our player id (Welcome::npcFloor).
+  void NewRun() { m_nextNpc = 1; }
+  void SeedIds(std::uint32_t floor) {
+    m_nextNpc = regions::NextNpcCounter(regions::SeedCounter(m_nextNpc - 1, floor));
+  }
   // Regions (regions.md): the endpoint asks us to hand an NPC of ours over
   // to `to` (true: `state` filled, it is no longer ours; false: we keep it,
   // held or a body); one we take over from another game, from its record;

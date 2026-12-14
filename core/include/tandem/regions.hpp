@@ -10,6 +10,7 @@
 
 #include "tandem/protocol.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <set>
@@ -51,15 +52,29 @@ inline constexpr proto::NpcId MakeNpcId(proto::PlayerId announcer, std::uint32_t
 inline constexpr std::uint32_t NextNpcCounter(std::uint32_t last) {
   return (last & 0xFFFFFFu) >= 0xFFFFFFu ? 1u : (last & 0xFFFFFFu) + 1u;
 }
+// The counter of an NPC's or a vehicle's id (its low 24 bits).
+inline constexpr std::uint32_t CounterOf(std::uint32_t id) { return id & 0xFFFFFFu; }
+// Host: the highest counters of the NPC and vehicle ids a player id has
+// announced in the session (high-water marks: never lowered, the ids gone
+// included), told to a game welcomed under that id (Welcome::npcFloor,
+// trafficFloor).
+struct IdFloors {
+  std::uint32_t npc{};
+  std::uint32_t traffic{};
+  void NoteNpc(proto::NpcId id) { npc = std::max(npc, CounterOf(id)); }
+  void NoteTraffic(std::uint32_t id) { traffic = std::max(traffic, CounterOf(id)); }
+  bool operator==(const IdFloors &) const = default;
+};
 // Where such a counter (an NPC's, a vehicle's: 24 bits) stands for a game
-// that joins with the host's clock at `hostTimeUs` (its welcome): past every
-// id an earlier run of that game gave in this session under the same player
-// id (it crashed and came back as the same player: the record still holds
-// those ids, its heirs run them), as it gave fewer than one a millisecond
-// since its own welcome. `last`: the counter as it is (0: nothing given in
-// this run of the game); kept when ahead already (a link dropped and back, a
-// save loaded: the same run).
-std::uint32_t SeedCounter(std::uint32_t last, std::uint64_t hostTimeUs);
+// welcomed with `floor` (Welcome::npcFloor, trafficFloor): past every id the
+// session's record held under its player id (an earlier run of that game
+// that crashed and came back as the same player, or a player that left:
+// heirs may still run those), however long the session has run. `last`:
+// the counter as it is (0: nothing given in this run of the game); kept when
+// ahead already (a link dropped and back, a save loaded: the same run). The
+// next id is NextNpcCounter (traffic::NextCounter) of it: past 2^24 - 1 ids
+// in a session the counter wraps to 1.
+std::uint32_t SeedCounter(std::uint32_t last, std::uint32_t floor);
 // The game that announced an NPC: its owner until the host says otherwise.
 inline constexpr proto::PlayerId Announcer(proto::NpcId npc) {
   return (npc >> kNpcCounterBits) + 1;
