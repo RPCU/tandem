@@ -860,6 +860,18 @@ public class TandemSystem extends ScriptableSystem {
   // goodbye with it. Going to the main menu detaches no player in 2.50 (the
   // menu stands on a live world), so OnPlayerDetach never ended it: a host
   // kept hosting from the main menu, its guests on a world gone (exit-host).
+  // The ending's credits roll on our game (Story.reds: the final boards):
+  // the session ends as at an exit, the guests go home (decision 5 of
+  // story-coop.md). Each tick.
+  private func EndForCredits() -> Void {
+    if !TandemStory.CreditsEndSession(this.m_inGame) {
+      return;
+    }
+    TandemNative.Log("story: the credits roll: the session ends here, every guest goes home");
+    this.EndSession(false);
+    TandemNative.Leave();
+  }
+
   public func EndForExit() -> Void {
     if !this.m_inGame {
       return;
@@ -1470,6 +1482,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_saves) {
       this.m_saves.Tick();
     }
+    this.EndForCredits();
     // Trade with the player beside us (0: not in a session, nothing open).
     if IsDefined(this.m_trade) && this.m_playing {
       this.m_trade.Tick(this.Now(), this.m_you);

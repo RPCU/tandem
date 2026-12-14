@@ -2521,3 +2521,22 @@ protected cb func OnQuestDressPlayer(evt: ref<DressPlayer>) -> Bool {
   TandemStory.NoteUndressed(false);
   return result;
 }
+
+// The ending's credits (the final boards' menu scenario, the base game's
+// and Phantom Liberty's; final.reds 2.51:335557, :335682): our session
+// ends on the next tick (TandemSystem.EndForCredits).
+// job thread safe: the wrapped method, then one native that stores a flag
+@wrapMethod(MenuScenario_FinalBoards)
+protected cb func OnEnterScenario(prevScenario: CName, userData: ref<IScriptable>) -> Bool {
+  let result = wrappedMethod(prevScenario, userData);
+  TandemStory.NoteCredits();
+  return result;
+}
+
+// job thread safe: the wrapped method, then one native that stores a flag
+@wrapMethod(MenuScenario_FinalBoardsEp1)
+protected cb func OnEnterScenario(prevScenario: CName, userData: ref<IScriptable>) -> Bool {
+  let result = wrappedMethod(prevScenario, userData);
+  TandemStory.NoteCredits();
+  return result;
+}

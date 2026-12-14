@@ -590,6 +590,13 @@ bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPriv
 // (story-audit.md, finding 4). Out of a scene it is nothing: a quest that
 // never dresses V again does not close its every moment.
 bool PrivateUndressed(bool undressed, std::int32_t tier);
+// The credits roll on our game (the ending's final boards, the base
+// game's or the expansion's): a game in a session leaves it, the host's
+// ending it for all, so that its guests go home by the trip home as at any
+// leave (story-coop.md, decision 5). After them the game goes to the main
+// menu, which detaches no player (a host kept hosting from it), or loads
+// the save before the point of no return under the session.
+bool CreditsEndSession(bool credits, bool inSession);
 
 // The journal (gameJournalEntryState: 0 Undefined, 1 Inactive, 2 Active, 3
 // Succeeded, 4 Failed; -1 not in our game). Undefined, Inactive and not in

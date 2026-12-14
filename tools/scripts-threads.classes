@@ -71,6 +71,8 @@ MeleeStrongAttackEvents < MeleeAttackGenericEvents < MeleeEventsTransition < Mel
 MenuScenario_ArcadeMinigame < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_CharacterCustomizationMirror < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
+MenuScenario_FinalBoards < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
+MenuScenario_FinalBoardsEp1 < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_HubMenu < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_NetworkBreach < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
 MenuScenario_PauseMenu < MenuScenario_BaseMenu < inkMenuScenario < IScriptable
