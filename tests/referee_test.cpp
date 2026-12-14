@@ -2008,8 +2008,9 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   guest.Received(1, proto::ListenLine{.player = 3, .play = 1, .line = 0x65, .speaker = 8}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
   // A body rides another channel than the cast: one not of it is a finding
-  // only when no word casts it within 3 s (its cast is reliable: resent
-  // after a loss).
+  // only when no word casts it within a reliable message's lag (5 s: its
+  // cast is resent after a loss, each wait doubled; seed 610032's came 3.9 s
+  // behind its first bodies).
   auto stray = pose;
   stray.npc = 8;
   guest.Received(1, stray, kSecond);
@@ -2019,14 +2020,17 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   // (The host goes on talking: a host gone silent since may have quit with
   // the cast unsent, below.)
   const proto::NpcHealth word{.npc = 7, .health = 1.f};
-  guest.Received(1, word, kSecond + 2'500'000);
-  guest.Tick(kSecond + 3'100'000);
+  guest.Received(1, word, kSecond + 3'500'000);
+  guest.Tick(kSecond + 4'100'000);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, word, kSecond + 5'500'000);
+  guest.Tick(kSecond + 5'100'000 + 1'000'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
-  guest.Received(1, stray, 5 * kSecond);
+  guest.Received(1, stray, 8 * kSecond);
   auto recast = scene;
   recast.actors.push_back({.npc = 8, .flags = proto::kActorPosed});
-  guest.Received(1, recast, 7 * kSecond);
-  guest.Tick(9 * kSecond);
+  guest.Received(1, recast, 12 * kSecond);
+  guest.Tick(14 * kSecond);
   CHECK(Rules(guest).empty());
   guest.Received(1, scene, kSecond);
   // A pick of the owner's hub names its V; one naming nobody is not its.
@@ -2056,15 +2060,15 @@ TEST_CASE("referee: listening in names its owner's scene, cast and V, never ours
   guest.Received(1, pose, 2 * kSecond + 300'000);
   CHECK(Rules(guest).empty());
   guest.Received(1, pose, 5 * kSecond);
-  guest.Received(1, word, 7 * kSecond + 500'000);
-  guest.Tick(8 * kSecond + 200'000);
+  guest.Received(1, word, 10 * kSecond + 500'000);
+  guest.Tick(11 * kSecond + 200'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
   // So is a face long after.
   guest.Received(
       1, proto::ListenRig{.player = 3, .rig = {.npc = 7, .part = proto::kRigFace, .bones = 4}},
-      9 * kSecond);
-  guest.Received(1, word, 11 * kSecond + 500'000);
-  guest.Tick(12 * kSecond + 200'000);
+      12 * kSecond);
+  guest.Received(1, word, 17 * kSecond + 500'000);
+  guest.Tick(18 * kSecond + 200'000);
   CHECK(Rules(guest) == std::vector<std::string>{"listen.not-cast"});
 
   // Host: a guest speaks for its own scene, in its own name.
@@ -2111,6 +2115,9 @@ TEST_CASE("referee: a listen-in body whose game went silent waits for its cast, 
   host.Received(2, proto::Ping{}, 14 * kSecond);
   host.Received(2, proto::Ping{}, 16 * kSecond + 500'000);
   host.Tick(17 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::Ping{}, 18 * kSecond + 500'000);
+  host.Tick(19 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"listen.not-cast"});
 
   // A guest: the host relayed a body and quit, its cast to us and its
