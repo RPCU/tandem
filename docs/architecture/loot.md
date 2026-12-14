@@ -64,7 +64,8 @@
   (`Vendor.DispenseItemFromVendor` wrapped: what left the machine's stock
   across the call is what fell, the dispense's own test; vanilla takes the
   money first and drops only what the stock had, so "paid" alone is no
-  drop, and `MarketSystem.OnDispenseRequest` is no longer wrapped); every
+  drop; `MarketSystem.OnDispenseRequest` is wrapped only to mark the
+  dispense paid, `Vendor.tandemPaid`); every
   other game has its own copy of that machine drop it, the machine's own
   `SpawnItemDrop` from its inventory and its fall's sound
   (`VendingMachine.TandemDropCopy`; no stock taken, nobody pays), and the
@@ -73,7 +74,9 @@
   bag where it fell (`vending can`, a fallback). Free drops (a quest's, a
   hack's, an ice machine's) are shared the same way by the game that made
   them; our copy of a machine playing another V's hack drops none of its
-  own (`TandemDevices.ReplayedBy`: that V's game shares its cans). Test command `loot vend`
+  own free cans (`TandemDevices.ReplayedBy`: that V's game shares its
+  cans), but our V's purchase there drops (paid; until 2026-12-14 the
+  money was taken and nothing fell). Test command `loot vend`
   (our V buys the nearest machine's first item); scenarios `vending-can`,
   `pair-vending-can`.
   **Not yet verified in game** (engine-knowledge §13.19): that a proxy's

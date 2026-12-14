@@ -116,6 +116,7 @@ LoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
 MappinUIUtils.MappinToTexturePart 9a0a417c9ca2 2.51
 MarketSystem.OnAttachVendorRequest b4ac29688fcf 2.51
 MarketSystem.OnDeattachVendorRequest b2877053661e 2.51
+MarketSystem.OnDispenseRequest 2e70d6136cd3 ?
 MeleeAttackGenericEvents.OnEnter 791aa4d17bc2 2.51
 MeleeAttackGenericEvents.SpawnAttackGameEffect ea9381241c0b 2.51
 MeleeProjectile.OnCollision 704088bd02fa 2.51
