@@ -504,6 +504,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-own-content-partly-done", "a gig or activity you finished on your own in co-op is done at home, but its map pin or world may still show it open");
     this.Text("Tandem-Degraded-Id-prop-not-held", "an object another player moved could not be moved here");
     this.Text("Tandem-Degraded-Id-prop-put-back", "an object you knocked over was put back: the other player's game did not move it");
+    this.Text("Tandem-Degraded-Id-prop-held-colliding", "an object another player moves may knock into things here");
     this.Text("Tandem-Degraded-Id-prop-not-recorded", "too many moved objects: one will look unmoved to a player who comes later");
     this.Text("Tandem-Degraded-Id-listen-hub", "the options of a conversation you listen in on (you read its lines)");
     this.Text("Tandem-Degraded-Id-listen-face", "the face of a character in a conversation you listen in on (its body follows)");
@@ -1171,6 +1172,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-own-content-partly-done", "un contrat ou une activité terminé seul en coop est fait chez vous, mais son repère ou le monde peut encore le montrer ouvert");
     this.Text("Tandem-Degraded-Id-prop-not-held", "un objet qu'un autre joueur a déplacé n'a pas pu l'être ici");
     this.Text("Tandem-Degraded-Id-prop-put-back", "un objet que vous avez renversé a été remis en place : le jeu de l'autre joueur ne l'a pas déplacé");
+    this.Text("Tandem-Degraded-Id-prop-held-colliding", "un objet qu'un autre joueur déplace peut heurter ce qu'il croise ici");
     this.Text("Tandem-Degraded-Id-prop-not-recorded", "trop d'objets déplacés : l'un d'eux semblera intact à un joueur qui arrive plus tard");
     this.Text("Tandem-Degraded-Id-listen-hub", "les options d'une conversation que vous écoutez (vous lisez ses répliques)");
     this.Text("Tandem-Degraded-Id-listen-face", "le visage d'un personnage d'une conversation que vous écoutez (son corps suit)");

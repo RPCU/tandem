@@ -187,7 +187,8 @@ public native class TandemObjects extends IScriptable {
   public static native func NodeBroke(node: EntityID, part: Int32, position: Vector4) -> Bool
   // A world node's body held to another game's word touches nothing
   // (true: once it is kinematic), or has its node's own collisions again
-  // (false: while it still is). False: no world node's body by that name.
+  // (false: while it still is). False: no world node's body by that name,
+  // or no filter of its node's to put back (left as it is, colliding).
   public static native func NodeHold(node: EntityID, part: Int32, held: Bool) -> Bool
   // A world node's body given back dynamic sleeps where it was put; never a
   // kinematic one (PhysX sleeps dynamic bodies only). False: no world

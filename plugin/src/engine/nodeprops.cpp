@@ -826,9 +826,16 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
   Held found;
   if (!g_on.load(std::memory_order_relaxed) || !Find(node, found) || instance >= found.bodies)
     return false;
-  RED4ext::physics::SimulationFilter filter{}; // ZERO: it touches nothing
-  if (!held && !OwnFilter(found, filter))
+  // Held: zeroed only when its node's own filter can be put back (no
+  // getter reads a body's: a dynamic mesh or physical destruction node has
+  // no `filterData`, and a zeroed body of one, given back dynamic, would
+  // fall through everything, for good). False: left as it is.
+  RED4ext::physics::SimulationFilter own{};
+  if (!OwnFilter(found, own))
     return false;
+  RED4ext::physics::SimulationFilter filter{}; // ZERO: it touches nothing
+  if (!held)
+    filter = own;
   auto body = MakeBody(found.proxy, instance);
   return body && CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(filter)});
 }
