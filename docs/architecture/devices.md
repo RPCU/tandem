@@ -833,6 +833,16 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   across the map): its game cannot tell what the device was before, asks
   the host, and the host's answer wins: the action is undone when the
   host's device differed.
+- **A device the host's story made indestructible or invulnerable**
+  (`QuestForceIndestructible`, `QuestForceInvulnerable`: a quest's setting
+  a guest's frozen story never ran) is not broken on the host by a guest's
+  word: vanilla damages only a `DESTRUCTIBLE` device
+  (`Device.ProcessDamagePipeline`), so the host keeps it whole and its
+  answer puts the guest's back (`TandemDevices.Unharmed`; before
+  2026-12-14 the host set it broken, a quest's device included). The
+  setting itself is not sent (no bit for it in `DeviceState`): the guest's
+  copy breaks on its own screen until the answer. An explosion is left as
+  said (a mine's trigger and a Detonate hack are no damage).
 - **A never-visited device on the host** has its state there all the
   same (research §13.352, read in the 2.51 exe): the world's initial one,
   so a guest's word on it is applied to the host's state and answered

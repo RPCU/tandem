@@ -1713,10 +1713,30 @@ public class TandemDevices extends ScriptableSystem {
     // explosion takes its time to go off (its fuse, its chain).
     // A hack of theirs our copy just took to play (PlayHack) is answered
     // once it runs.
-    let blast = TandemDevices.Has(event.flags, TandemDevices.BitExploded()) && !TandemDevices.Has(device.flags, TandemDevices.BitExploded());
+    // Broken only if ours can be: a device our story made indestructible
+    // or invulnerable (QuestForceIndestructible, a quest's setting the
+    // guest's frozen story never ran) takes no damage here
+    // (Device.ProcessDamagePipeline: DESTRUCTIBLE only), so a guest's hit
+    // breaks it on its own game alone and our answer puts it back. (An
+    // explosion is not only damage: a mine's trigger, a Detonate hack.)
+    let flags = TandemDevices.Unharmed(ps, event.flags, TandemDevices.FlagsOf(ps));
+    if flags != event.flags {
+      TandemNative.Log(s"devices: \(TandemDevices.Name(device)) by player \(event.player): not destructible here (\(EnumValueToString("EDeviceDurabilityType", Cast<Int64>(EnumInt(ps.GetDurabilityType()))))), kept whole");
+    }
+    let blast = TandemDevices.Has(flags, TandemDevices.BitExploded()) && !TandemDevices.Has(device.flags, TandemDevices.BitExploded());
     device.answerAt = MaxF(device.answerAt, now + (blast ? 1.5 : 0.25));
     device.settleUntil = MaxF(device.settleUntil, device.answerAt);
-    this.Apply(device, ps, event.status, event.flags, event.value, false, event.player);
+    this.Apply(device, ps, event.status, flags, event.value, false, event.player);
+  }
+
+  // A word's breakage taken only by a device that can be damaged here:
+  // for one that is not DESTRUCTIBLE, broken as ours is.
+  private static func Unharmed(ps: ref<ScriptableDeviceComponentPS>, flags: Int32, has: Int32) -> Int32 {
+    if Equals(ps.GetDurabilityType(), EDeviceDurabilityType.DESTRUCTIBLE) {
+      return flags;
+    }
+    let broken = TandemDevices.BitBroken();
+    return flags - (flags & broken) + (has & broken);
   }
 
   // ---- making a device something, the game's way ----
