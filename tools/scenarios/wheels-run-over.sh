@@ -23,8 +23,10 @@ shot wheels-run-over
 expect "hit taken: our V's, by [^(]*\(attack (Attacks\.CarHitPlayer|<TDBID:131F31A3:14>)," 5
 # Once per pass: no two hits on our V within 1 s (vanilla's own knock-down
 # allows one per 5 s; a second would be the driver's game sending its side).
+# The car's hits only: another hit 1 s before one (type 8, 31 %, by nobody
+# the others know, 2026-12-14) is not the copy's twice.
 synced
-twice=$(since | grep -E "hit taken: our V's, by " | awk '{ split(substr($2, 1, length($2) - 1), t, ":"); at = t[1] * 3600 + t[2] * 60 + t[3]; if (n++ && at - prev < 1.0) near++; prev = at } END { print near + 0 }')
+twice=$(since | grep -E "hit taken: our V's, by [^(]*\(attack (Attacks\.CarHitPlayer|<TDBID:131F31A3:14>)," | awk '{ split(substr($2, 1, length($2) - 1), t, ":"); at = t[1] * 3600 + t[2] * 60 + t[3]; if (n++ && at - prev < 1.0) near++; prev = at } END { print near + 0 }')
 expect_value "$twice" = 0
 # Our V lives through the passes (its lowest before "after" restarts it).
 query lowest health low
