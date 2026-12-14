@@ -1969,9 +1969,9 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     std::map<std::string, std::uint32_t> soak; // every seed's (Game::Soak)
     // --keep-failed: a seed's lines, every game's (its wire journal too),
     // printed unless --quiet and kept with its traces when it fails.
-    std::vector<std::string> kept;
+    std::vector<std::string> seedLines;
     const auto seedLog = [&]() -> std::function<void(const std::string &)> {
-      kept.clear();
+      seedLines.clear();
       if (keepDir.empty() && quiet)
         return {};
       if (keepDir.empty())
@@ -1980,7 +1980,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
         auto stamped = std::format("[{:>8.3f}] {}", net::NowUs() % 100'000'000 / 1e6, line);
         if (!quiet)
           std::cout << stamped << '\n' << std::flush;
-        kept.push_back(std::move(stamped));
+        seedLines.push_back(std::move(stamped));
       };
     };
     const auto keep = [&](std::uint64_t seed, bool ok, const std::vector<std::string> &findings,
@@ -1995,7 +1995,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       }
       std::filesystem::create_directories(dir, ec);
       std::ofstream file(dir / "log");
-      for (const auto &line : kept)
+      for (const auto &line : seedLines)
         file << line << '\n';
       file << result << '\n';
       for (const auto &finding : findings)

@@ -421,8 +421,27 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   `sim --trace FILE`: its one endpoint's, as `tandem-peer`'s own (the
   golden traces `tools/scenario.sh` adds to every mock player: soak-host,
   soak-guest).
-  `--players 3|4`: parties ("A party") instead of pairs. Its last lines:
-  the coverage, `sim-fuzz: soak:` ("Soak"), the seeds that failed.
+  `--players 3|4`: parties ("A party") instead of pairs, each game's golden
+  trace with `--trace-dir` too (`seed-N/host.ttrace`, `guest-K.ttrace`,
+  `guest-K-2.ttrace` its next session, `host-again.ttrace` the host that
+  hosts again). Its last lines: the coverage, `sim-fuzz: soak:` ("Soak"),
+  the seeds that failed.
+  `--keep-failed DIR`: every seed's golden traces and whole log (with
+  `--quiet` too) under `DIR/seed-N`, each game's wire journal in the log
+  (below); removed when the seed passes, kept when it fails, with a line
+  `kept in DIR/seed-N; again: tandem-peer sim-fuzz …` that plays it again.
+- **The wire journal** (`Referee::OnJournal`, `GameOptions::wire`; on
+  with `--keep-failed`): a line per message of the ownership domains each
+  game's referee sees, sent or heard (`host: wire to 3 NpcOwner owner 3
+flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
+  NPC spawns, gones, owners, hand-overs (asked, given, answered), sets,
+  reactions, epochs, regions, holds, resyncs and owned digests; shared
+  vehicles' spawns, gones, owners, hand-overs, claims and sets; each with
+  what that referee believes after it (who runs the NPC or the vehicle,
+  whether the NPC is still shown to it). Beside the games' own lines (an
+  NPC given, taken, inherited, released) and the party's `party: twice:`
+  / `party: twice over: … after S s` (when two games began to run one NPC
+  and how long it lasted), in one log on one clock.
 - `task sim:fuzz:asan K=N` (`-- --seconds S`): the same seeds from a
   `tandem-peer` built with AddressSanitizer in `build/asan`.
 - **In CI** (`.github/workflows/fuzz.yaml`, "Fuzz"): that build, then eight
@@ -430,8 +449,10 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   players, three of four) on every pull request that touches `core/`,
   `peer/` or `vendor/`, and every night with other seeds (the day of the
   year in millions); by hand with its own seeds, count and length. A
-  finding, a sanitizer report or a leak fails its shard; its log names the
-  seed. The laptop builds nothing: CI's `core-build` artifact
+  finding, a sanitizer report or a leak fails its shard; its log and the
+  job summary name the seed and the command that plays it again, and the
+  shard's artifact `fuzz-failed-SHARD` (a week) holds each failed seed's
+  `--keep-failed` folder and the shard's log. The laptop builds nothing: CI's `core-build` artifact
   (`build/linux/peer/tandem-peer`, a day) and `sim-asan` (three days) run
   as they are (on NixOS through the loader, with GCC 16's `libstdc++`).
 - `task test` runs pairs headless (`tests/sim_test.cpp`: companion and
@@ -704,8 +725,8 @@ handed the commit of a trade its former game agreed (decided, it stands:
   `NpcDefeat` (a non-lethal fall's credit: the sim's NPCs have no defeated
   state to get up from), `HostWorld` and `HostWorldNodes` since 2026-12-13.
 - A party's guests are held to the host, not to each other, but for lives
-  and presence; a party is not replayed as golden traces (`--trace-dir` is
-  a pair's).
+  and presence; its golden traces replay one endpoint at a time
+  (`trace-replay` pairs a host with its first guest only).
 - The save path as a session (a crash mid-session, a disconnect during a
   trade or a reward, the host reloading a save, one V in two sessions): the
   sim has no V record; `tests/vrecord_fuzz_test.cpp` covers its file.
