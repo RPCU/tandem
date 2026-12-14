@@ -339,8 +339,13 @@ void Endpoint::ForgetVehiclesOf(proto::PlayerId player, std::vector<SessionEvent
       continue;
     }
     const proto::Chase over{.vehicle = it->first};
-    if (broadcast)
-      Broadcast(over);
+    // Not to the game that runs the vehicle: the chase is its to say, and
+    // the leave it hears ends it there (the referee caught the host telling
+    // a guest about its own car, a party of four, seed 7001).
+    if (broadcast) {
+      const auto runner = PeerOf(TrafficOwnerOf(it->first));
+      Broadcast(over, runner ? *runner : net::PeerId{});
+    }
     out.push_back(events::ChaseChanged{over});
     it = m_chases.erase(it);
   }
