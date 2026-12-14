@@ -3648,9 +3648,9 @@
   },
   "mq003": {
     "act": "Minor quests",
-    "digest": "230156e7d94a",
+    "digest": "07b8e27eb853",
     "flags": {
-      "inventory-gate": 6,
+      "inventory-gate": 1,
       "teleport": 2
     },
     "moments": {
@@ -3658,6 +3658,7 @@
       "area trigger (the host's V)": 15,
       "condition on V's build": 4,
       "condition on V's inventory": 7,
+      "condition on V's inventory (a session item: the host's V gets it)": 5,
       "condition on V's lifepath": 2,
       "condition on V's money": 2,
       "hub": 11,
@@ -3850,15 +3851,15 @@
   },
   "mq014": {
     "act": "Minor quests",
-    "digest": "c54706e82059",
+    "digest": "dcc1ce7dd7ca",
     "flags": {
-      "inventory-gate": 1,
       "teleport": 10,
       "teleport-scene": 4
     },
     "moments": {
       "area trigger (the host's V)": 19,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's money": 4,
       "fade": 16,
       "hub": 18,
@@ -3925,15 +3926,15 @@
   },
   "mq017": {
     "act": "Minor quests",
-    "digest": "1362cc89c072",
+    "digest": "9f672d6be9bd",
     "flags": {
-      "inventory-gate": 1,
       "teleport": 1
     },
     "moments": {
       "area trigger (the host's V)": 13,
       "condition on V's build": 2,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 2,
       "hub": 13,
       "hub option on V's build": 1,
@@ -4058,13 +4059,12 @@
   },
   "mq024": {
     "act": "Minor quests",
-    "digest": "cc9eecc6e168",
-    "flags": {
-      "inventory-gate": 3
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "condition on V's build": 4,
       "condition on V's inventory": 3,
+      "condition on V's inventory (a session item: the host's V gets it)": 3,
       "condition on detection or combat": 1,
       "hub": 14,
       "hub option on V's build": 2,
@@ -4104,15 +4104,15 @@
   },
   "mq026": {
     "act": "Minor quests",
-    "digest": "caa3431e71a0",
+    "digest": "fc9785347ca4",
     "flags": {
-      "inventory-gate": 2,
       "teleport": 1,
       "teleport-scene": 2
     },
     "moments": {
       "area trigger (the host's V)": 21,
       "condition on V's inventory": 6,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 2,
       "condition on V's money": 4,
       "fade": 3,
@@ -4255,9 +4255,8 @@
   },
   "mq036": {
     "act": "Minor quests",
-    "digest": "786ac30d0436",
+    "digest": "3c3b8982785b",
     "flags": {
-      "inventory-gate": 32,
       "mount-driver": 1,
       "teleport": 3
     },
@@ -4266,6 +4265,7 @@
       "area trigger (an NPC or a vehicle)": 1,
       "area trigger (the host's V)": 27,
       "condition on V's inventory": 32,
+      "condition on V's inventory (a session item: the host's V gets it)": 32,
       "condition on V's money": 3,
       "condition on detection or combat": 1,
       "fade": 3,
@@ -4428,14 +4428,13 @@
   },
   "mq050": {
     "act": "Minor quests",
-    "digest": "a10ddcf92ffc",
-    "flags": {
-      "inventory-gate": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "V must mount (any seat)": 2,
       "area trigger (the host's V)": 6,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "scene: tier 1 (free)": 1
     }
   },
@@ -4552,16 +4551,15 @@
   },
   "mq059": {
     "act": "Minor quests",
-    "digest": "13692320f4c9",
-    "flags": {
-      "inventory-gate": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "V must mount (any seat)": 4,
       "area trigger (the host's V)": 31,
       "checkpoint: saveLock": 1,
       "condition on V's body type": 1,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 2,
       "condition on detection or combat": 1,
       "hub": 1,
@@ -4640,9 +4638,9 @@
   },
   "mq062": {
     "act": "Minor quests",
-    "digest": "9c3c2d3e7ec0",
+    "digest": "eb0fd244e8f9",
     "flags": {
-      "inventory-gate": 6,
+      "inventory-gate": 1,
       "scene-missing": 1,
       "teleport": 2,
       "teleport-scene": 4
@@ -4656,6 +4654,7 @@
       "condition on V's equipped item": 21,
       "condition on V's gender": 1,
       "condition on V's inventory": 6,
+      "condition on V's inventory (a session item: the host's V gets it)": 5,
       "condition on V's lifepath": 15,
       "condition on V's prereq": 22,
       "condition on V's stat": 3,
@@ -4741,9 +4740,9 @@
   },
   "mq303": {
     "act": "Phantom Liberty's side quests",
-    "digest": "7e422d5c1022",
+    "digest": "e962000bdc92",
     "flags": {
-      "inventory-gate": 4,
+      "inventory-gate": 3,
       "teleport": 6,
       "teleport-scene": 1
     },
@@ -4753,6 +4752,7 @@
       "condition on V's body type": 2,
       "condition on V's build": 2,
       "condition on V's inventory": 8,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 4,
       "condition on V's money": 1,
       "fade": 2,
@@ -4775,9 +4775,9 @@
   },
   "mq304": {
     "act": "Phantom Liberty's side quests",
-    "digest": "2a8daee1ed02",
+    "digest": "0fe717d15890",
     "flags": {
-      "inventory-gate": 4,
+      "inventory-gate": 1,
       "mount-driver": 1,
       "teleport": 52
     },
@@ -4790,6 +4790,7 @@
       "condition on V's build": 10,
       "condition on V's equipped item": 5,
       "condition on V's inventory": 5,
+      "condition on V's inventory (a session item: the host's V gets it)": 3,
       "condition on detection or combat": 2,
       "fade": 34,
       "hub": 67,
@@ -4817,9 +4818,8 @@
   },
   "mq305": {
     "act": "Phantom Liberty's side quests",
-    "digest": "6b9d32c91dc6",
+    "digest": "67608d5047cb",
     "flags": {
-      "inventory-gate": 3,
       "teleport": 15
     },
     "moments": {
@@ -4828,6 +4828,7 @@
       "condition on V's build": 6,
       "condition on V's equipped item": 1,
       "condition on V's inventory": 4,
+      "condition on V's inventory (a session item: the host's V gets it)": 3,
       "condition on V's lifepath": 4,
       "condition on detection or combat": 14,
       "fade": 10,
@@ -4878,13 +4879,13 @@
   },
   "open world": {
     "act": "Open world and the rest",
-    "digest": "8c4921374cee",
+    "digest": "6b54f5a8154d",
     "flags": {
       "class-by-parent": 53,
       "guest-story-scene": 7,
       "guest-teleport": 23,
       "guest-tier": 3,
-      "inventory-gate": 36,
+      "inventory-gate": 21,
       "mount-driver": 1,
       "router": 16,
       "scene-missing": 2,
@@ -4906,6 +4907,7 @@
       "condition on V's equipped item": 21,
       "condition on V's gender": 49,
       "condition on V's inventory": 41,
+      "condition on V's inventory (a session item: the host's V gets it)": 15,
       "condition on V's lifepath": 5,
       "condition on V's money": 5,
       "condition on V's stat": 4,
@@ -4940,11 +4942,11 @@
   },
   "other": {
     "act": "Open world and the rest",
-    "digest": "6451ae8bb0d8",
+    "digest": "b03601692b8a",
     "flags": {
       "class-by-parent": 2,
       "guest-teleport": 26,
-      "inventory-gate": 118,
+      "inventory-gate": 109,
       "root-node": 1,
       "router": 11,
       "teleport": 63,
@@ -4959,6 +4961,7 @@
       "condition on V's equipped item": 2,
       "condition on V's gender": 8,
       "condition on V's inventory": 119,
+      "condition on V's inventory (a session item: the host's V gets it)": 9,
       "condition on V's lifepath": 92,
       "condition on V's money": 8,
       "condition on V's stat": 1,
@@ -4992,9 +4995,9 @@
   },
   "q000": {
     "act": "Prologue and Act 1",
-    "digest": "f28f9014457b",
+    "digest": "7e9d8b08d673",
     "flags": {
-      "inventory-gate": 30,
+      "inventory-gate": 29,
       "mount-driver": 4,
       "teleport": 36,
       "teleport-scene": 7,
@@ -5012,6 +5015,7 @@
       "condition on V's equipped item": 20,
       "condition on V's gender": 2,
       "condition on V's inventory": 34,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 10,
       "condition on V's money": 1,
       "condition on detection or combat": 108,
@@ -5042,9 +5046,9 @@
   },
   "q001": {
     "act": "Prologue and Act 1",
-    "digest": "2e77cd055165",
+    "digest": "88869395bbf1",
     "flags": {
-      "inventory-gate": 11,
+      "inventory-gate": 9,
       "mount-driver": 5,
       "scene-no-player": 2,
       "teleport": 2
@@ -5060,6 +5064,7 @@
       "condition on V's body type": 8,
       "condition on V's equipped item": 2,
       "condition on V's inventory": 12,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 12,
       "condition on V's money": 1,
       "condition on V's stat": 4,
@@ -5090,9 +5095,8 @@
   },
   "q003": {
     "act": "Prologue and Act 1",
-    "digest": "fa6088808acc",
+    "digest": "c9781ce334b0",
     "flags": {
-      "inventory-gate": 4,
       "restriction-unknown": 1,
       "teleport": 15,
       "teleport-scene": 1
@@ -5104,6 +5108,7 @@
       "condition on V's build": 20,
       "condition on V's gender": 2,
       "condition on V's inventory": 13,
+      "condition on V's inventory (a session item: the host's V gets it)": 4,
       "condition on V's lifepath": 24,
       "condition on V's money": 4,
       "condition on detection or combat": 10,
@@ -5173,9 +5178,9 @@
   },
   "q005": {
     "act": "Prologue and Act 1",
-    "digest": "aae02edc094c",
+    "digest": "5d3dcc3c3b58",
     "flags": {
-      "inventory-gate": 18,
+      "inventory-gate": 7,
       "teleport": 19,
       "teleport-scene": 2,
       "trigger-vehicle": 4
@@ -5190,6 +5195,7 @@
       "condition on V's equipped item": 9,
       "condition on V's gender": 1,
       "condition on V's inventory": 25,
+      "condition on V's inventory (a session item: the host's V gets it)": 11,
       "condition on V's lifepath": 44,
       "condition on detection or combat": 25,
       "fade": 30,
@@ -5216,9 +5222,9 @@
   },
   "q101": {
     "act": "Act 2",
-    "digest": "b08e02a83d7b",
+    "digest": "649750ea6b9d",
     "flags": {
-      "inventory-gate": 10,
+      "inventory-gate": 5,
       "teleport": 31,
       "teleport-scene": 1
     },
@@ -5230,6 +5236,7 @@
       "condition on V's body type": 1,
       "condition on V's equipped item": 5,
       "condition on V's inventory": 11,
+      "condition on V's inventory (a session item: the host's V gets it)": 5,
       "condition on V's lifepath": 6,
       "condition on detection or combat": 2,
       "cyberspace effect": 4,
@@ -5259,9 +5266,8 @@
   },
   "q103": {
     "act": "Act 2",
-    "digest": "a2b62d89d8a4",
+    "digest": "928870dd2888",
     "flags": {
-      "inventory-gate": 2,
       "teleport": 1,
       "trigger-vehicle": 9
     },
@@ -5275,6 +5281,7 @@
       "condition on V's body type": 1,
       "condition on V's build": 8,
       "condition on V's inventory": 8,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 16,
       "condition on V's money": 1,
       "condition on detection or combat": 3,
@@ -5341,9 +5348,9 @@
   },
   "q105": {
     "act": "Act 2",
-    "digest": "540f3dc59bed",
+    "digest": "be3b5f746e46",
     "flags": {
-      "inventory-gate": 6,
+      "inventory-gate": 2,
       "scene-no-player": 1,
       "teleport": 23,
       "teleport-scene": 2
@@ -5360,6 +5367,7 @@
       "condition on V's equipped item": 5,
       "condition on V's gender": 3,
       "condition on V's inventory": 23,
+      "condition on V's inventory (a session item: the host's V gets it)": 4,
       "condition on V's lifepath": 16,
       "condition on V's money": 12,
       "condition on detection or combat": 9,
@@ -5429,9 +5437,8 @@
   },
   "q110": {
     "act": "Act 2",
-    "digest": "9c550ee8c8b5",
+    "digest": "16b34309011d",
     "flags": {
-      "inventory-gate": 2,
       "teleport": 10,
       "teleport-scene": 6
     },
@@ -5447,6 +5454,7 @@
       "condition on V's build": 24,
       "condition on V's equipped item": 7,
       "condition on V's inventory": 3,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 22,
       "condition on detection or combat": 23,
       "cyberspace effect": 11,
@@ -5601,10 +5609,10 @@
   },
   "q115": {
     "act": "Act 2",
-    "digest": "bc22b7b1cc31",
+    "digest": "08d96a39c9b5",
     "flags": {
       "ending": 1,
-      "inventory-gate": 14,
+      "inventory-gate": 10,
       "no-return": 1,
       "restriction-unknown": 1,
       "teleport": 11,
@@ -5621,6 +5629,7 @@
       "condition on V's equipped item": 4,
       "condition on V's gender": 4,
       "condition on V's inventory": 17,
+      "condition on V's inventory (a session item: the host's V gets it)": 4,
       "condition on V's lifepath": 12,
       "condition on detection or combat": 15,
       "cyberspace effect": 9,
@@ -5651,9 +5660,9 @@
   },
   "q116": {
     "act": "Act 2",
-    "digest": "451d4089a729",
+    "digest": "65f5e20dc474",
     "flags": {
-      "inventory-gate": 3,
+      "inventory-gate": 1,
       "teleport": 4,
       "teleport-scene": 3
     },
@@ -5664,6 +5673,7 @@
       "condition on V's body type": 6,
       "condition on V's build": 2,
       "condition on V's inventory": 3,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on detection or combat": 2,
       "cyberspace effect": 32,
       "fade": 15,
@@ -5757,9 +5767,9 @@
   },
   "q203": {
     "act": "Act 3 and the endings",
-    "digest": "387c2e67c2f4",
+    "digest": "3e2a3ab76c8a",
     "flags": {
-      "inventory-gate": 3,
+      "inventory-gate": 2,
       "teleport": 3,
       "trigger-vehicle": 2
     },
@@ -5770,6 +5780,7 @@
       "condition on V's body type": 2,
       "condition on V's gender": 1,
       "condition on V's inventory": 3,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 5,
       "fade": 14,
       "hub": 103,
@@ -5790,9 +5801,8 @@
   },
   "q204": {
     "act": "Act 3 and the endings",
-    "digest": "73d325524ff8",
+    "digest": "837a2d0cdec5",
     "flags": {
-      "inventory-gate": 21,
       "mount-driver": 1,
       "teleport": 6
     },
@@ -5806,6 +5816,7 @@
       "condition on V's body type": 4,
       "condition on V's gender": 1,
       "condition on V's inventory": 23,
+      "condition on V's inventory (a session item: the host's V gets it)": 21,
       "condition on V's money": 3,
       "fade": 13,
       "hub": 66,
@@ -5874,9 +5885,8 @@
   },
   "q302": {
     "act": "Phantom Liberty",
-    "digest": "14fbf70e5dd0",
+    "digest": "27d94ab11c23",
     "flags": {
-      "inventory-gate": 3,
       "mount-driver": 1,
       "restriction-unknown": 1,
       "teleport": 9
@@ -5892,6 +5902,7 @@
       "condition on V's build": 12,
       "condition on V's equipped item": 5,
       "condition on V's inventory": 5,
+      "condition on V's inventory (a session item: the host's V gets it)": 3,
       "condition on V's lifepath": 29,
       "condition on V's money": 2,
       "condition on detection or combat": 12,
@@ -5919,9 +5930,9 @@
   },
   "q303": {
     "act": "Phantom Liberty",
-    "digest": "8fda6aef47d8",
+    "digest": "b8af9fa7a4d5",
     "flags": {
-      "inventory-gate": 3,
+      "inventory-gate": 2,
       "teleport": 10,
       "teleport-scene": 1
     },
@@ -5938,6 +5949,7 @@
       "condition on V's equipped item": 16,
       "condition on V's gender": 1,
       "condition on V's inventory": 14,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 10,
       "condition on V's money": 1,
       "condition on V's stat": 6,
@@ -5971,9 +5983,9 @@
   },
   "q304": {
     "act": "Phantom Liberty",
-    "digest": "b2ce2700ffb9",
+    "digest": "bc32b6116233",
     "flags": {
-      "inventory-gate": 11,
+      "inventory-gate": 5,
       "mount-driver": 5,
       "teleport": 3,
       "teleport-scene": 1
@@ -5990,6 +6002,7 @@
       "condition on V's build": 58,
       "condition on V's equipped item": 12,
       "condition on V's inventory": 12,
+      "condition on V's inventory (a session item: the host's V gets it)": 6,
       "condition on V's lifepath": 20,
       "condition on V's money": 2,
       "condition on V's stat": 1,
@@ -6021,10 +6034,10 @@
   },
   "q305": {
     "act": "Phantom Liberty",
-    "digest": "0a1e42353303",
+    "digest": "ff1c9d687d14",
     "flags": {
       "ending": 5,
-      "inventory-gate": 16,
+      "inventory-gate": 14,
       "scene-missing": 1,
       "teleport": 71,
       "teleport-scene": 22
@@ -6041,6 +6054,7 @@
       "condition on V's equipped item": 32,
       "condition on V's gender": 2,
       "condition on V's inventory": 16,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 32,
       "condition on detection or combat": 70,
       "ending: CreditsRolling_Cond": 1,
@@ -6074,11 +6088,11 @@
   },
   "q306": {
     "act": "Phantom Liberty",
-    "digest": "5d1998fa1473",
+    "digest": "c92861f0dfb1",
     "flags": {
       "class-by-parent": 1,
       "ending": 5,
-      "inventory-gate": 5,
+      "inventory-gate": 3,
       "scene-no-player": 1,
       "teleport": 4,
       "teleport-scene": 1
@@ -6090,6 +6104,7 @@
       "condition on V's build": 30,
       "condition on V's equipped item": 34,
       "condition on V's inventory": 8,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 28,
       "condition on detection or combat": 30,
       "ending: CreditsRolling_Cond": 1,
@@ -7538,9 +7553,8 @@
   },
   "sq017": {
     "act": "Side quests",
-    "digest": "09032f4151be",
+    "digest": "ce76d894377b",
     "flags": {
-      "inventory-gate": 2,
       "mount-driver": 2,
       "teleport": 1
     },
@@ -7553,6 +7567,7 @@
       "condition on V's equipped item": 2,
       "condition on V's gender": 3,
       "condition on V's inventory": 8,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 4,
       "condition on V's money": 2,
       "fade": 6,
@@ -7582,9 +7597,8 @@
   },
   "sq018": {
     "act": "Side quests",
-    "digest": "42a2e22229cd",
+    "digest": "55bb5bd13f0c",
     "flags": {
-      "inventory-gate": 14,
       "teleport": 5
     },
     "moments": {
@@ -7592,6 +7606,7 @@
       "area trigger (the host's V)": 57,
       "checkpoint: saveLock": 1,
       "condition on V's inventory": 17,
+      "condition on V's inventory (a session item: the host's V gets it)": 14,
       "condition on V's lifepath": 6,
       "fade": 2,
       "hub": 65,
@@ -7874,9 +7889,8 @@
   },
   "sq029": {
     "act": "Side quests",
-    "digest": "49ea15706556",
+    "digest": "863259ad0ac4",
     "flags": {
-      "inventory-gate": 1,
       "teleport": 8
     },
     "moments": {
@@ -7888,6 +7902,7 @@
       "condition on V's equipped item": 3,
       "condition on V's gender": 1,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 24,
       "fade": 5,
       "hub": 62,
@@ -7914,9 +7929,9 @@
   },
   "sq030": {
     "act": "Side quests",
-    "digest": "6c1393fa1855",
+    "digest": "2c4825a6402f",
     "flags": {
-      "inventory-gate": 22,
+      "inventory-gate": 1,
       "mount-driver": 1,
       "teleport": 10,
       "teleport-scene": 1
@@ -7931,6 +7946,7 @@
       "condition on V's equipped item": 7,
       "condition on V's gender": 1,
       "condition on V's inventory": 25,
+      "condition on V's inventory (a session item: the host's V gets it)": 21,
       "condition on V's lifepath": 34,
       "fade": 15,
       "hub": 77,
@@ -7954,9 +7970,8 @@
   },
   "sq031": {
     "act": "Side quests",
-    "digest": "f180913818ec",
+    "digest": "84e966427d0f",
     "flags": {
-      "inventory-gate": 1,
       "mount-driver": 1,
       "teleport": 11,
       "teleport-scene": 2
@@ -7973,6 +7988,7 @@
       "condition on V's equipped item": 1,
       "condition on V's gender": 3,
       "condition on V's inventory": 4,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 2,
       "condition on detection or combat": 5,
       "fade": 24,
@@ -8065,9 +8081,8 @@
   },
   "sts_bls_ina_05": {
     "act": "Gigs",
-    "digest": "72980abeb81d",
+    "digest": "35003d2a6478",
     "flags": {
-      "inventory-gate": 1,
       "teleport-scene": 1
     },
     "moments": {
@@ -8075,6 +8090,7 @@
       "area trigger (an NPC or a vehicle)": 9,
       "area trigger (the host's V)": 20,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "fade": 2,
       "hub": 5,
       "interaction awaited": 3,
@@ -8137,9 +8153,8 @@
   },
   "sts_bls_ina_09": {
     "act": "Gigs",
-    "digest": "60151e0d4d69",
+    "digest": "628e24663b45",
     "flags": {
-      "inventory-gate": 4,
       "teleport": 1
     },
     "moments": {
@@ -8147,6 +8162,7 @@
       "area trigger (an NPC or a vehicle)": 7,
       "area trigger (the host's V)": 25,
       "condition on V's inventory": 4,
+      "condition on V's inventory (a session item: the host's V gets it)": 4,
       "condition on detection or combat": 2,
       "fade": 2,
       "hub": 4,
@@ -8162,15 +8178,14 @@
   },
   "sts_bls_ina_11": {
     "act": "Gigs",
-    "digest": "32b6921d7027",
-    "flags": {
-      "inventory-gate": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "V must mount (any seat)": 1,
       "area trigger (an NPC or a vehicle)": 3,
       "area trigger (the host's V)": 12,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "hub": 1,
       "interaction awaited": 2,
       "item given to V": 1,
@@ -8288,15 +8303,14 @@
   },
   "sts_ep1_03": {
     "act": "Gigs",
-    "digest": "0d18a52d6b03",
-    "flags": {
-      "inventory-gate": 5
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 1,
       "area trigger (the host's V)": 94,
       "checkpoint: saveLock": 3,
       "condition on V's inventory": 5,
+      "condition on V's inventory (a session item: the host's V gets it)": 5,
       "condition on V's lifepath": 6,
       "condition on detection or combat": 6,
       "fade": 2,
@@ -8316,9 +8330,8 @@
   },
   "sts_ep1_04": {
     "act": "Gigs",
-    "digest": "28d58248dd6b",
+    "digest": "ce3be5f61714",
     "flags": {
-      "inventory-gate": 2,
       "teleport-scene": 1
     },
     "moments": {
@@ -8327,6 +8340,7 @@
       "checkpoint: saveLock": 1,
       "condition on V's build": 2,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 6,
       "condition on detection or combat": 1,
       "fade": 2,
@@ -8399,10 +8413,9 @@
   },
   "sts_ep1_08": {
     "act": "Gigs",
-    "digest": "ca36820b22a2",
+    "digest": "d7045480a581",
     "flags": {
       "guest-teleport": 1,
-      "inventory-gate": 1,
       "teleport": 1
     },
     "moments": {
@@ -8410,6 +8423,7 @@
       "area trigger (the host's V)": 53,
       "checkpoint: saveLock": 4,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 12,
       "condition on detection or combat": 2,
       "hub": 34,
@@ -8461,10 +8475,9 @@
   },
   "sts_ep1_12": {
     "act": "Gigs",
-    "digest": "7cc64515ebee",
+    "digest": "65fcd662734b",
     "flags": {
       "guest-teleport": 1,
-      "inventory-gate": 2,
       "teleport": 1
     },
     "moments": {
@@ -8472,6 +8485,7 @@
       "checkpoint: saveLock": 1,
       "condition on V's build": 4,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 2,
       "condition on V's money": 2,
       "hub": 21,
@@ -8488,15 +8502,14 @@
   },
   "sts_ep1_13": {
     "act": "Gigs",
-    "digest": "10fd4c995cd7",
-    "flags": {
-      "inventory-gate": 5
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 10,
       "area trigger (the host's V)": 120,
       "condition on V's equipped item": 2,
       "condition on V's inventory": 5,
+      "condition on V's inventory (a session item: the host's V gets it)": 5,
       "condition on V's lifepath": 4,
       "condition on detection or combat": 8,
       "hub": 34,
@@ -8527,14 +8540,13 @@
   },
   "sts_hey_gle_03": {
     "act": "Gigs",
-    "digest": "62decf978f72",
-    "flags": {
-      "inventory-gate": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 1,
       "area trigger (the host's V)": 32,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on detection or combat": 6,
       "hub": 7,
       "interaction awaited": 10,
@@ -8562,15 +8574,14 @@
   },
   "sts_hey_gle_05": {
     "act": "Gigs",
-    "digest": "d83a835f92a2",
-    "flags": {
-      "inventory-gate": 4
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 3,
       "area trigger (the host's V)": 14,
       "condition on V's build": 2,
       "condition on V's inventory": 5,
+      "condition on V's inventory (a session item: the host's V gets it)": 4,
       "condition on detection or combat": 2,
       "hub": 4,
       "hub option on V's build": 1,
@@ -8633,13 +8644,12 @@
   },
   "sts_hey_rey_06": {
     "act": "Gigs",
-    "digest": "3e56048502fb",
-    "flags": {
-      "inventory-gate": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 22,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "hub": 2,
       "interaction awaited": 6,
       "reward": 1,
@@ -8661,14 +8671,13 @@
   },
   "sts_hey_rey_09": {
     "act": "Gigs",
-    "digest": "268e52ee3349",
-    "flags": {
-      "inventory-gate": 4
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 1,
       "area trigger (the host's V)": 16,
       "condition on V's inventory": 5,
+      "condition on V's inventory (a session item: the host's V gets it)": 4,
       "hub": 3,
       "hub option on V's inv": 1,
       "interaction awaited": 4,
@@ -8759,14 +8768,13 @@
   },
   "sts_std_arr_01": {
     "act": "Gigs",
-    "digest": "644e58ab6cda",
-    "flags": {
-      "inventory-gate": 3
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 21,
       "condition on V's build": 2,
       "condition on V's inventory": 3,
+      "condition on V's inventory (a session item: the host's V gets it)": 3,
       "condition on V's money": 2,
       "hub": 8,
       "hub option on V's build": 1,
@@ -8808,14 +8816,13 @@
   },
   "sts_std_arr_06": {
     "act": "Gigs",
-    "digest": "754e661f1ceb",
-    "flags": {
-      "inventory-gate": 6
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 2,
       "area trigger (the host's V)": 28,
       "condition on V's inventory": 6,
+      "condition on V's inventory (a session item: the host's V gets it)": 6,
       "hub": 4,
       "hub: timed": 2,
       "interaction awaited": 4,
@@ -8851,9 +8858,9 @@
   },
   "sts_std_arr_12": {
     "act": "Gigs",
-    "digest": "8b5b23bb1a02",
+    "digest": "05f53864a0d1",
     "flags": {
-      "inventory-gate": 3,
+      "inventory-gate": 1,
       "mount-driver": 1,
       "teleport": 2
     },
@@ -8867,6 +8874,7 @@
       "condition on V's build": 2,
       "condition on V's equipped item": 1,
       "condition on V's inventory": 3,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 2,
       "fade": 3,
       "hub": 13,
@@ -8903,9 +8911,8 @@
   },
   "sts_std_rcr_02": {
     "act": "Gigs",
-    "digest": "d2ad47f2dda0",
+    "digest": "23bec0ea2bc4",
     "flags": {
-      "inventory-gate": 1,
       "scene-missing": 1
     },
     "moments": {
@@ -8913,6 +8920,7 @@
       "area trigger (an NPC or a vehicle)": 8,
       "area trigger (the host's V)": 32,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on V's lifepath": 2,
       "hub": 4,
       "hub option on V's lifepath": 1,
@@ -8953,13 +8961,12 @@
   },
   "sts_std_rcr_05": {
     "act": "Gigs",
-    "digest": "354f21f9e69d",
-    "flags": {
-      "inventory-gate": 4
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 15,
       "condition on V's inventory": 6,
+      "condition on V's inventory (a session item: the host's V gets it)": 4,
       "hub": 5,
       "interaction awaited": 3,
       "reward": 1,
@@ -8993,14 +9000,13 @@
   },
   "sts_wat_kab_02": {
     "act": "Gigs",
-    "digest": "0a091623d796",
-    "flags": {
-      "inventory-gate": 3
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 7,
       "area trigger (the host's V)": 18,
       "condition on V's inventory": 5,
+      "condition on V's inventory (a session item: the host's V gets it)": 3,
       "hub": 10,
       "interaction awaited": 4,
       "item taken from V": 2,
@@ -9029,15 +9035,14 @@
   },
   "sts_wat_kab_04": {
     "act": "Gigs",
-    "digest": "02bc796a354b",
-    "flags": {
-      "inventory-gate": 5
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 2,
       "area trigger (the host's V)": 36,
       "condition on V's build": 6,
       "condition on V's inventory": 5,
+      "condition on V's inventory (a session item: the host's V gets it)": 5,
       "condition on V's lifepath": 2,
       "condition on V's money": 2,
       "condition on detection or combat": 6,
@@ -9058,13 +9063,12 @@
   },
   "sts_wat_kab_05": {
     "act": "Gigs",
-    "digest": "25f1f9514063",
-    "flags": {
-      "inventory-gate": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 16,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "hub": 3,
       "interaction awaited": 4,
       "restriction: phone": 1,
@@ -9186,14 +9190,13 @@
   },
   "sts_wat_lch_05": {
     "act": "Gigs",
-    "digest": "6805525fd4f8",
-    "flags": {
-      "inventory-gate": 9
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 2,
       "area trigger (the host's V)": 14,
       "condition on V's inventory": 9,
+      "condition on V's inventory (a session item: the host's V gets it)": 9,
       "interaction awaited": 5,
       "reward": 1,
       "scene: tier 1 (free)": 4
@@ -9257,13 +9260,12 @@
   },
   "sts_wat_nid_04": {
     "act": "Gigs",
-    "digest": "5038c1d23538",
-    "flags": {
-      "inventory-gate": 7
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 15,
       "condition on V's inventory": 11,
+      "condition on V's inventory (a session item: the host's V gets it)": 7,
       "condition on detection or combat": 1,
       "hub": 5,
       "interaction awaited": 2,
@@ -9286,14 +9288,13 @@
   },
   "sts_wat_nid_06": {
     "act": "Gigs",
-    "digest": "900b80183484",
-    "flags": {
-      "inventory-gate": 2
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (an NPC or a vehicle)": 1,
       "area trigger (the host's V)": 23,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "interaction awaited": 3,
       "reward": 1,
       "scene: tier 1 (free)": 5
@@ -9301,14 +9302,13 @@
   },
   "sts_wat_nid_07": {
     "act": "Gigs",
-    "digest": "e39435bfecd6",
-    "flags": {
-      "inventory-gate": 2
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 16,
       "checkpoint: saveLock": 1,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "hub": 2,
       "interaction awaited": 2,
       "item given to V": 1,
@@ -9339,13 +9339,12 @@
   },
   "sts_wbr_hil_01": {
     "act": "Gigs",
-    "digest": "f448ef549739",
-    "flags": {
-      "inventory-gate": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 13,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "interaction awaited": 5,
       "reward": 2,
       "scene: tier 1 (free)": 3
@@ -9353,15 +9352,14 @@
   },
   "sts_wbr_hil_06": {
     "act": "Gigs",
-    "digest": "6fd8a4ed1984",
-    "flags": {
-      "inventory-gate": 3
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "V must mount (any seat)": 5,
       "area trigger (an NPC or a vehicle)": 6,
       "area trigger (the host's V)": 22,
       "condition on V's inventory": 3,
+      "condition on V's inventory (a session item: the host's V gets it)": 3,
       "condition on detection or combat": 1,
       "hub": 1,
       "interaction awaited": 1,
@@ -9374,14 +9372,13 @@
   },
   "sts_wbr_hil_07": {
     "act": "Gigs",
-    "digest": "d88a9181b315",
-    "flags": {
-      "inventory-gate": 2
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 13,
       "condition on V's build": 4,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "condition on V's lifepath": 6,
       "condition on V's money": 2,
       "condition on detection or combat": 4,
@@ -9443,13 +9440,12 @@
   },
   "sts_wbr_jpn_05": {
     "act": "Gigs",
-    "digest": "c5bf08904e2b",
-    "flags": {
-      "inventory-gate": 2
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 22,
       "condition on V's inventory": 2,
+      "condition on V's inventory (a session item: the host's V gets it)": 2,
       "hub": 5,
       "interaction awaited": 1,
       "item taken from V": 1,
@@ -9460,13 +9456,12 @@
   },
   "sts_wbr_jpn_12": {
     "act": "Gigs",
-    "digest": "7ee8c75de0e5",
-    "flags": {
-      "inventory-gate": 1
-    },
+    "digest": "bf21a9e8fbc5",
+    "flags": {},
     "moments": {
       "area trigger (the host's V)": 23,
       "condition on V's inventory": 1,
+      "condition on V's inventory (a session item: the host's V gets it)": 1,
       "condition on detection or combat": 1,
       "hub": 1,
       "interaction awaited": 8,
