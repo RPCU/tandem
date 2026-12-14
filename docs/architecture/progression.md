@@ -527,7 +527,10 @@ and `VRecord.reds`:
 
 1. **The join's save**: before the overlay applies, one quick save of
    the guest's own world (the game's own, `QuickSave()`; a join from in
-   game saves, then joins: `TandemHostWorld.SaveThenJoin`), unless its world
+   game saves, then joins: `TandemHostWorld.SaveThenJoin`; under a save
+   lock, as the game's quick save key, none is asked, and one unanswered
+   in 30 s counts as failed: the join goes on, our own world that
+   session, `host world`), unless its world
    was loaded for this join (the co-op menu's join, `HoldEarly`: the save
    it loaded is that world) **and the game has a checkpoint of its
    playthrough** (`HasLastCheckpoint`, the death menu's own test before
