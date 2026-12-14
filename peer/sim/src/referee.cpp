@@ -1793,10 +1793,21 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
   const bool lying = life != m_lives.end() && life->second.life != p::Life::Up &&
                      m_nowUs - life->second.sinceUs > limits.downGraceUs;
   const auto whileDown = [&](const char *what) {
-    if (lying)
-      Add("authority.acting-while-down",
-          std::format("player {} {} while its V is {}", from, what,
-                      life->second.life == p::Life::Down ? "down" : "out"));
+    if (!lying)
+      return;
+    // Its V's way up (Vitals) rides the Event channel, a shot the State
+    // channel: a Vitals lost and sent again comes after the shots that
+    // follow it (sim-fuzz --players 4, seed 6019: a chaos guest up again and
+    // firing 0.25 s before its Vitals came). Told once it kept acting that
+    // long with no life said.
+    if (m_lossy) {
+      const auto first = m_actingDownUs.try_emplace(from, m_nowUs).first->second;
+      if (m_nowUs - first < limits.reliableLagUs)
+        return;
+    }
+    Add("authority.acting-while-down",
+        std::format("player {} {} while its V is {}", from, what,
+                    life->second.life == p::Life::Down ? "down" : "out"));
   };
 
   if (const auto *hit = std::get_if<p::NpcHit>(&message)) {
@@ -2869,6 +2880,7 @@ void Referee::Note(const p::Message &message, bool sent) {
             m_holds[m.npc] = {m.player, m.how, m_nowUs};
           }
         } else if constexpr (std::is_same_v<M, p::Vitals>) {
+          m_actingDownUs.erase(m.player);
           auto &life = m_lives[m.player];
           if (life.life == p::Life::Down || m.life == p::Life::Down)
             m_wasDownUs[m.player] = m_nowUs;

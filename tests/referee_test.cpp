@@ -1474,8 +1474,20 @@ TEST_CASE("referee: states held and never released") {
   // A V that is down holds no weapon; one that is up is not revived.
   host.Received(2, proto::Shot{.seq = 1, .effect = 16}, 41 * kSecond);
   host.Received(3, proto::Revive{.target = 1, .step = proto::ReviveStep::Start}, 41 * kSecond);
-  CHECK(Rules(host) ==
-        std::vector<std::string>{"authority.acting-while-down", "authority.revive-not-down"});
+  CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
+  // (Its shots ride another channel than its way up, which may come after
+  // them, seed 6019: told when they go on a reliable word's lag.)
+  host.Received(2, proto::Shot{.seq = 2, .effect = 16}, 44 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::Shot{.seq = 3, .effect = 16}, 46 * kSecond + 100'000);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.acting-while-down"});
+  // Up again, its Vitals after its first shots: nothing.
+  host.Received(2, proto::Vitals{.life = proto::Life::Up}, 50 * kSecond);
+  host.Received(2, proto::Vitals{.life = proto::Life::Out}, 60 * kSecond);
+  host.Received(2, proto::Shot{.seq = 4, .effect = 16}, 70 * kSecond);
+  host.Received(2, proto::Vitals{.life = proto::Life::Up}, 70 * kSecond + 300'000);
+  host.Received(2, proto::Shot{.seq = 5, .effect = 16}, 76 * kSecond);
+  CHECK(Rules(host).empty());
 }
 
 TEST_CASE("referee: a vehicle moved from someone else's seat") {
