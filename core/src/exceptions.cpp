@@ -10,7 +10,7 @@ namespace {
 using namespace std::string_view_literals;
 
 constexpr std::array kMomentVerdicts{"watch"sv, "play"sv};
-constexpr std::array kPhaseVerdicts{"world"sv, "activity"sv, "gig"sv};
+constexpr std::array kPhaseVerdicts{"world"sv, "activity"sv, "gig"sv, "story"sv};
 constexpr std::array kActorVerdicts{"private"sv};
 constexpr std::array kContactVerdicts{"host"sv};
 constexpr std::array kSceneVerdicts{"private"sv, "public"sv};

@@ -668,6 +668,16 @@ bool HeldFrozen(FreezePhase phase, FrozenNode node);
 // community and gate behind Dogtown's unfreezing trigger: refused as the
 // story's, they never ran on a guest (openworld-dogtown, 2026-12-06).
 FreezePhase StartedPhase(FreezePhase own, FreezePhase started);
+// What a phase is by the listed phases at or above it, each by the length
+// of its node path (-1: none above): the open world's first, then an
+// activity's, a gig's, the side characters'; none, the story's. `quest`: a
+// quest's phase the open world starts (the exception file's `phase …
+// story`): it and everything under it is the story's again, but for a
+// listed phase deeper still. The open-world fixes phase starts the whole
+// of mq059 and, through Glen's fixes, mq044's main phase: a frozen guest
+// ran its own copy of both beside the host's (story-audit.md, finding 5).
+FreezePhase OwnerBelow(std::int32_t world, std::int32_t activity, std::int32_t gig,
+                       std::int32_t characters, std::int32_t quest);
 // A router: a phase otherwise the story's whose graph only gates the open
 // world, read from the game's data as it runs (no phase named, so an
 // expansion's are found as Phantom Liberty's ep1_open_world is): its own

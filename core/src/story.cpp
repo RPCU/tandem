@@ -834,6 +834,17 @@ bool PrivateScene(bool forced, std::int32_t tier, std::int32_t kind, bool inPriv
 
 bool PrivateUndressed(bool undressed, std::int32_t tier) { return undressed && tier >= 2; }
 
+FreezePhase OwnerBelow(std::int32_t world, std::int32_t activity, std::int32_t gig,
+                       std::int32_t characters, std::int32_t quest) {
+  if (world >= 0 && world > quest)
+    return FreezePhase::World;
+  if (activity >= 0 && activity > quest)
+    return FreezePhase::Activity;
+  if (gig >= 0 && gig > quest)
+    return FreezePhase::Gig;
+  return characters >= 0 && characters > quest ? FreezePhase::Characters : FreezePhase::Story;
+}
+
 bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitiesGrouped) {
   switch (phase) {
   case FreezePhase::World:

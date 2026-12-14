@@ -2853,3 +2853,44 @@ For private scenes (`story::PrivateUndressed`, `dist/exceptions.txt`'s
   guest beside it (`story: our private scene` from the undress to the
   dress, the conversation before it shared); `sq028_05_sex` and
   `sq030_09_pier` private from their start.
+
+### 13.346 A quest's phase under an open-world phase: what was tried to tell it, and the two the fixes phase starts (2026-12-13, 2.50's archives, offline; not run)
+
+For the freeze (`story::OwnerBelow`, the exception file's `phase … story`
+lines; `docs/architecture/story-audit.md`, finding 5). After §13.250.
+
+- **The fault**: `base\quest\bugfixing\open_world_bugfixing.questphase`
+  (an open-world phase, Codeware's list) starts
+  `base\quest\minor_quests\mq059\mq059.questphase`, the whole quest (78
+  nodes of the journal's `quests/minor_quest/mq059_freedom` in 8 phases,
+  17 messages, its scene `mq059_play_vos.scene`, a chase, 25 spawns, a
+  reward),
+  and through `sts_glen_bugfixing` and `sts_hey_gle_06_bugfixing`
+  `mq044_main.questphase` (8 journal nodes), which `mq044.questphase`
+  starts too. A phase under an open-world one ran on a frozen guest
+  (`quests.cpp` `OwnerOf`): two games played `mq059`. [2.5-static]
+- **Signals tried over every node an open-world phase runs** (252,488
+  nodes, `tools/archive/storyaudit.py`), none telling these two apart:
+  - _a journal node of a quest entry_ (`questJournalQuestEntry_NodeType`:
+    quest, phase, objective, description): the open world sets 1,700 of
+    them itself (the vehicle metaquest 180, the courier and Dogtown's
+    street stories 1,083, the gigs' open-world parts 350);
+  - _the journal's folder_ (`quests/minor_quest/…`, `ep1/quests/minor_quest/…`):
+    19 phases, of which 10 are these two quests' and 9 are not (Dogtown's
+    world stories `wst_ep1_02`, `_04`, `_05`, `_09`, `_11`, `_21`, two gig
+    clean-ups, a fix), and `regina_bugfixing` and `ma_hey_spr_06_bugfixing`
+    mend one entry each of `mq043` and an NCPD activity;
+  - _a phase the story starts too_: 60 phases are met under both (the
+    world stories, the scavenger hunts, Dogtown's dynamic events): all
+    would wait.
+    The journal's quest type (§13.250) is not in a phase. [2.5-static]
+- **The rule**: a phase listed `story` and everything under it is the
+  story's, whatever is above it; a listed open-world phase deeper still is
+  its own again. Two lines; the audit's verdicts change for `mq059` and
+  `mq044` alone (633 quests). [2.5-static; the freeze's hook 2.5-untested]
+- **Left for the game machine**: `worldstate.py` counts both as running
+  (they are under a running root), so the facts they write are in no
+  catalogue of the host's world; rerun it on the archives.
+- To check in game: a guest whose save has `mq059` not started, `quest
+trace on`: `quest: a quest's phase, the story's wherever it is started`
+  and none of its nodes run.

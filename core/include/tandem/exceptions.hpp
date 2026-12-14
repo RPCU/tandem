@@ -8,7 +8,7 @@
 //   KIND KEY VERDICT  # why; date; the research section of the failed attempt
 //
 //   moment   scene:PATH | phase:PATH | quest:TEXT   watch | play
-//   phase    a .questphase resource path            world | activity | gig
+//   phase    a .questphase resource path            world | activity | gig | story
 //   actor    a word of a scene actor's name         private
 //   contact  the start of a phone contact's id      host
 //   scene    a .scene resource path                 private | public

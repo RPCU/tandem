@@ -66,6 +66,8 @@ class Rules:
                 self.exceptions.append((parts[0], parts[1].lower().replace("/", "\\"), parts[2].lower()))
         phases = lambda verdict: {k for kind, k, v in self.exceptions if kind == "phase" and v == verdict}  # noqa: E731
         self.world, self.activity, self.gig = phases("world"), phases("activity"), phases("gig")
+        # A quest's phase an open-world phase starts: the story's with all under it.
+        self.quest_phases = phases("story")
         if not self.world or not self.gig:
             raise SystemExit("storyaudit: no phase lines in dist/exceptions.txt: the rule moved, update tools/archive/storyaudit.py")
         self.scene_verdicts = {k: v for kind, k, v in self.exceptions if kind == "scene"}
@@ -500,6 +502,9 @@ class Model:
             seen.add(key)
             nodes = f["graphs"].get(g, [])
             own = rules.listed(res)
+            # story::OwnerBelow: a `phase … story` line forgets what is above it.
+            if res in rules.quest_phases and graph is None:
+                inherited = "Story"
             owner = "World" if is_root else min(inherited, own, key=PREC.index)
             self.owners[(res, g)].add(owner)
             router = False
@@ -689,10 +694,20 @@ class Audit:
                 continue
             self.scene(path, s, where)
         # --- what a frozen guest's own game runs
+        # A quest's journal written by a phase a guest always runs: a quest
+        # played there (the flag), or a fixes phase's one or two nodes that
+        # mend an entry's state in the guest's own save (counted, no flag).
+        written = Counter()
+        for res, cls, atoms, owner, how in model.nodes_on_guest:
+            if how in ("World", "Characters"):
+                written[res] += sum(1 for a in atoms if a[0] == "journal" and a[2].startswith(STORY_JOURNAL))
         for res, cls, atoms, owner, how in model.nodes_on_guest:
             for a in atoms:
                 if a[0] == "journal" and a[2].startswith(STORY_JOURNAL) and how in ("World", "Characters"):
-                    self.flag("guest-runs-quest", res, f"journal {'/'.join(a[2].split('/')[:3])}")
+                    if written[res] > 2:
+                        self.flag("guest-runs-quest", res, f"journal {'/'.join(a[2].split('/')[:3])}")
+                    else:
+                        self.world["journal entry of a quest mended by an open-world fixes phase"] += 1
                 elif a[0] == "teleport" and a[1] and owner == "World":
                     self.flag("guest-teleport", res, a[2])
                 elif a[0] == "tier" and a[1] >= 2 and owner == "World":

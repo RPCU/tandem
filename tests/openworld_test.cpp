@@ -166,6 +166,10 @@ TEST_CASE("open world: Dogtown's quest phases follow the city's rules on a froze
   CHECK(shipped.Keys(exceptions::Kind::Phase, "world").size() == 43);
   CHECK(shipped.Keys(exceptions::Kind::Phase, "activity").size() == 6);
   CHECK(shipped.Keys(exceptions::Kind::Phase, "gig").size() == 2);
+  // The two quests the open-world fixes phase starts (§13.346).
+  CHECK(shipped.Keys(exceptions::Kind::Phase, "story").size() == 2);
+  CHECK(openworld::ClassOf(shipped, R"(base\quest\minor_quests\mq059\mq059.questphase)") ==
+        openworld::PhaseClass::Story);
   // A line of tandem.ini adds one (V's bought apartments' phases).
   auto more = shipped;
   std::string error;
