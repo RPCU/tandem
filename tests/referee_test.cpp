@@ -288,6 +288,26 @@ TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: an inheritance some players see as a gone: the old owner's word crosses it") {
+  // sim-fuzz --players 3, seed 300008: player 3's world rebuilt (a fast
+  // travel), the host its heir (InheritTrafficOf). Player 2, who does not
+  // see the host's cars, was told the car went; player 3 that the host runs
+  // it. Player 3's own gone, sent before it heard, came after both.
+  auto host = Host();
+  const auto car = proto::MakeTrafficId(1, 2);
+  host.Sent(0, proto::TrafficSpawn{.id = car, .record = 5}, kSecond);
+  host.Sent(3, proto::TrafficHandoverState{.id = car, .from = 1, .to = 3}, kSecond);
+  host.Received(3, proto::TrafficStatus{.id = car, .health = 0.5f}, 2 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Sent(2, proto::TrafficGone{.id = car}, 3 * kSecond);
+  host.Sent(3, proto::TrafficOwnership{.id = car, .owner = 1}, 3 * kSecond);
+  host.Received(3, proto::TrafficGone{.id = car}, 3 * kSecond + 50'000);
+  CHECK(Rules(host).empty());
+  // Long after, player 3 speaks for it no more.
+  host.Received(3, proto::TrafficStatus{.id = car, .health = 0.5f}, 9 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: the host frees for us what a player that left held of ours") {
   // sim-fuzz --players 3, seed 4103: player 3 carried an NPC our game runs
   // and left; the host freed it for every game, ours too.
