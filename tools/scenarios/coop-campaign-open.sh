@@ -14,9 +14,11 @@ expect 'exit: to the main menu' 15
 # Continue taken while it does loads nothing (the game's own menu,
 # 2026-11-28): wait for that second list.
 mark
-expect 'main menu world: not a game' 30
-mark
+# (On 2.51 the menu reads its saves before its world line, which a second
+# exit did not log at all: the read is the menu's sign.)
 expect 'campaign: reading the metadata of [0-9]+ save' 30
+await 'main menu world: not a game' 10 >/dev/null || note "no main menu world line"
+menu_up
 cmd coop continue
 expect "coop: main menu: the game's own Continue" 10
 expect 'campaign: a world loaded at [0-9.]+ s of playthrough time, playthrough .*: a co-op campaign' 120
@@ -45,9 +47,11 @@ expect 'campaign: the next world loads as a co-op campaign' 10
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
 mark
-expect 'main menu world: not a game' 30
-mark
+# (On 2.51 the menu reads its saves before its world line, which a second
+# exit did not log at all: the read is the menu's sign.)
 expect 'campaign: reading the metadata of [0-9]+ save' 30
+await 'main menu world: not a game' 10 >/dev/null || note "no main menu world line"
+menu_up
 mark
 cmd coop continue
 expect 'campaign: a co-op campaign loaded: closed, played alone' 120
