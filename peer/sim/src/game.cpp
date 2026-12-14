@@ -511,6 +511,16 @@ void Game::Applied(const SessionEvent &event, std::uint64_t nowUs) {
           if (!fresh && it->second == e.rest)
             twice(std::format("PropRest of prop {:#x}", e.rest.entity));
           it->second = e.rest;
+        } else if constexpr (std::is_same_v<E, events::Resync>) {
+          // Our game asked for these domains again (Endpoint::AskResync: it
+          // missed some, or a save of ours loaded): the endpoint forgot its
+          // copies of the others' word, which reaches our game again.
+          if (!m_endpoint || e.player != m_endpoint->You())
+            return;
+          if (e.domains & p::kDomainNpcs)
+            seen.bosses.clear();
+          if (e.domains & p::kDomainPlayers)
+            seen.cars.clear();
         } else if constexpr (std::is_same_v<E, events::HostNpcSpawn>) {
           seen.bosses.erase(e.spawn.npc);
         } else if constexpr (std::is_same_v<E, events::HostNpcGone>) {
