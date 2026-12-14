@@ -41,7 +41,11 @@ and §13.38.8.
    - **agree** (and take the agreement back).
 4. **Both agree** to the same table: the host commits and each game's V
    gives what its side said and gets what the other's said. Any change to
-   the table takes both agreements back.
+   the table takes both agreements back. Agreeing takes our side out of
+   our inventory (held for the table, shown there as copies): to change
+   it, take the agreement back first (`Trade-Agreed`); what was sold,
+   dropped, used or equipped since it was put up comes off the table as we
+   agree (`Trade-NoLonger`), and the agreement is not sent.
 5. **Ending without a trade**: closing the screen, walking 5 m apart (a
    table opened within 5 m of the other puppet; one opened apart, asked
    from the phone, ignores distance), a fight, going down, leaving the
@@ -86,9 +90,34 @@ asker                    host (Table)                    asked
 - **Two phases.** Offers and confirmations change nothing. The commit is
   decided once, by the host, on two offers both parties confirmed at the
   same revisions; after it nothing can call the trade off.
-- **Nothing moves before the commit.** The table is a list in the script
-  and copies on the screen (the screen's own transfer is taken over): an
-  abort, a crash or a lost connection leave both inventories as they were.
+- **Nothing changes hands before the commit.** The table is a list in the
+  script and copies on the screen (the screen's own transfer is taken
+  over): an abort, a crash or a lost connection leave both inventories as
+  they were.
+- **The escrow** (`trade::Seat`, "the escrow"; tests "the escrow: …",
+  "settling a commit…"). As a seat agrees, the game checks it still holds
+  all of its side (`StillHeld`: quantity, the tradable rule) and takes it
+  out of its inventory (`Hold`, the seat's `Held`, side 4) with the
+  agreement; it stays out until the host's word on that agreement. A
+  commit gives it: nothing more leaves the inventory (`trade::Settle` of
+  the commit against what is held: both empty by the seat's rules; a
+  commit beyond it, which only an agreement our session lost could make,
+  is taken out as there is and said, `trade unheld`). Any other word gives
+  it back whole (event 9, side 5, the receive path: record, seed, stats,
+  parts): the other side's change, a price not met, a stale confirmation,
+  our withdrawal acknowledged (the host answers every `Withdraw` with its
+  own, to the withdrawer), a close (the host answers a closer with `Over`,
+  even about a trade it forgot), our session's end. While held, our side
+  cannot change and we cannot agree again, so the host only ever commits
+  what each side holds: an item removed between agreeing and the commit
+  (sold, dropped, used, a quest taking it), which reached the receiver
+  until 2026-12-15 (Apply's "stacks short"), cannot be on the table. No
+  save of a game while its side is held (`tandem-trade` save lock). A
+  guest's V record counts what it holds as its own (`TandemVRecord.SnapHeld`)
+  and is written at once after a commit or a give-back (`Durable`). Our
+  world going away (a load, quitting) closes the trade and gives nothing
+  back into the next world's V (`TradeWorldGone`): the V that held it
+  went with its world, its record keeping it.
 - **Applied once.** Every message names its trade (the asker's player id
   and its own count). The commit is sent again every second until its
   party answers `Applied`; the endpoint acknowledges every copy and hands
@@ -100,12 +129,18 @@ asker                    host (Table)                    asked
   answered "over"; a game told about a trade it has left says so, so the
   other side closes; a request nobody answers lapses on both sides.
 - **A party gone.** Before the commit: the other is told (gone), nothing
-  changed. After it: the one left applies its side; the host stops telling
-  a player that is gone. The window that remains, as for any two games
-  with their own saves: a player that vanishes in the instant between the
-  host's commit and its own receipt never applies it, while the other
-  side did. For a guest that is no loss (it never saved in the session:
-  its save still has what it offered); the other side keeps what it got.
+  changed; a guest that crashed comes home with what it held (its record
+  counts it). After it: the one left applies its side; the host stops
+  telling a player that is gone. What cannot be closed, by any protocol
+  between two games that each keep their own durable state over a link
+  that can drop its last message (the two generals' problem): a party
+  that vanishes in the one network trip between the host's commit and its
+  own record of it (receipt, then the record's write) leaves the other
+  side done and itself as before. Every other moment ends both as before
+  or both done. The window is that trip (tens of milliseconds) plus the
+  record's write, no longer the 5 s between record writes; what it can
+  make is the vanished side's own side twice (its record still holds it,
+  the other got it), never something from nothing.
 - **The whole item.** A unique item travels as its record and seed, the
   stats its game saved on it (quality, tier, upgrade count, level, crafted
   and bought flags) and the parts the player installed, each with its slot
@@ -137,7 +172,10 @@ revision), `TradeCommit` (both sides, from the host only). All on the
 event channel, all one-shots (never duplicated by the fault layer),
 `proto::IsTrade`, through `Endpoint::SendTrade` and `events::Trade`. The
 host stamps who speaks from the connection; a guest cannot send a commit or
-ask in another player's name.
+ask in another player's name. The escrow (2026-12-15) changed no message: the host
+answers a `Withdraw` with its own to the withdrawer, and a `Close` with
+`Over` to the closer (the forms it already sent for a stale confirmation
+and a trade it no longer has).
 
 ## Where it is
 
@@ -148,6 +186,7 @@ ask in another player's name.
 | Our seat for the scripts                                                       | `plugin/src/trade_natives.cpp` (`TandemTrade`), `plugin/src/trade.cpp`                                                                                                                     |
 | Prompt, request, table, tradable rule, applying the commit, the screen's wraps | `scripts/tandem/Trade.reds`                                                                                                                                                                |
 | Tests                                                                          | `tests/trade_test.cpp`: every step with a message lost, repeated, or a player gone; over loopback with real endpoints, a vanish at each step, down, a fast travel, and 25 % loss both ways |
+| The escrow (held, given back, settled)                                         | `core/src/trade.cpp` (`Seat`, `Settle`), `Trade.reds` (`StillHeld`, `Hold`, `GiveBack`, `Apply`), `VRecord.reds` (`SnapHeld`)                                                              |
 | Mock player                                                                    | `--trade-offer`, `--trade-accept`, `--trade-give RECORD[:N],…`, `--trade-money N`, `--trade-asks N`                                                                                        |
 | In game without the screen                                                     | `tools/game.sh cmd trade [ask [PLAYER] \| accept \| decline \| give RECORD [N] \| back RECORD [N] \| money N \| asks N \| agree \| cancel]`                                                |
 | Scenario                                                                       | `trade-peer` (as a guest, so nothing reaches a save); `phone-trade` (from the phone, 40 m apart, as a guest)                                                                               |

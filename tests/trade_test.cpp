@@ -233,8 +233,10 @@ TEST_CASE("an offer that crosses a confirmation never commits a table one side d
   room.Offer(2, {}, 100);
   room.Confirm(1);
   // 2 confirms what it sees (1's offer at revision 1) while 1's new offer
-  // (one item less) reaches the host first.
+  // (one item less) reaches the host first. (1 takes its agreement back
+  // first: an agreed side is held as it is.)
   auto confirm = room.S(2).Confirm();
+  room.Withdraw(1);
   room.Offer(1, {Item(0xA)});
   room.ToHost(2, confirm);
   CHECK(room.applied.empty());
@@ -605,6 +607,160 @@ TEST_CASE("a player gone at each step: closed for the other, or applied if it wa
     CHECK(room.table.Count() == 1);
     room.Pass(trade::kCommitGiveUpUs);
     CHECK(room.table.Count() == 0);
+  }
+}
+
+namespace {
+int Count(const Room &room, proto::PlayerId player, Kind kind) {
+  const auto it = room.events.find(player);
+  return it == room.events.end()
+             ? 0
+             : static_cast<int>(std::ranges::count_if(
+                   it->second, [&](const Seat::Event &event) { return event.kind == kind; }));
+}
+} // namespace
+
+TEST_CASE("the escrow: agreeing holds our side, the commit gives exactly what was held") {
+  Room room{1, 2};
+  room.Open();
+  room.Offer(1, {Item(0xA, 2), Item(0xB, 1, 9)}, 50);
+  room.Offer(2, {}, 100);
+  room.Confirm(1);
+  REQUIRE(room.S(1).Holding());
+  CHECK(room.S(1).Held().items == std::vector{Item(0xA, 2), Item(0xB, 1, 9)});
+  CHECK(room.S(1).Held().money == 50);
+  // Held, our side cannot change, nor can we agree again: whatever the host
+  // commits is what we hold (the "short" window, closed).
+  CHECK(room.S(1).Offer({Item(0xA, 1)}, 0, 0).empty());
+  CHECK(room.S(1).Confirm().empty());
+  CHECK(room.S(2).Theirs().items.size() == 2);
+  room.Confirm(2);
+  REQUIRE(room.applied[1] == 1);
+  CHECK_FALSE(room.S(1).Holding());
+  CHECK_FALSE(room.S(2).Holding());
+  // Nothing beyond what was held leaves our inventory, nothing comes back.
+  CHECK(trade::Empty(room.S(1).Remove()));
+  CHECK(trade::Empty(room.S(2).Remove()));
+  CHECK(Count(room, 1, Kind::Returned) == 0);
+  CHECK(Count(room, 2, Kind::Returned) == 0);
+  CHECK(room.S(2).Take().items == std::vector{Item(0xA, 2), Item(0xB, 1, 9)});
+}
+
+TEST_CASE("the escrow comes back on every word that takes our agreement off, once") {
+  Room room{1, 2};
+  room.Open();
+  room.Offer(1, {Item(0xA)});
+  room.Offer(2, {}, 100);
+  room.Confirm(1);
+  REQUIRE(room.S(1).Holding());
+  SUBCASE("their side changed") {
+    room.Offer(2, {}, 90);
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(Count(room, 1, Kind::Returned) == 1);
+    CHECK(room.S(1).Returned().items == std::vector{Item(0xA)});
+  }
+  SUBCASE("we take it back: held until the host's word, which comes") {
+    auto withdraw = room.S(1).Withdraw();
+    // On its way: still held, our side still frozen, no agreement again.
+    CHECK(room.S(1).Holding());
+    CHECK(room.S(1).Withdrawing());
+    CHECK(room.S(1).Offer({}, 0, 0).empty());
+    CHECK(room.S(1).Confirm().empty());
+    room.ToHost(1, withdraw);
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK_FALSE(room.S(1).Withdrawing());
+    CHECK(Count(room, 1, Kind::Returned) == 1);
+    // Free again: a new side, a new agreement.
+    room.Offer(1, {Item(0xC)});
+    room.Confirm(1);
+    CHECK(room.S(1).Held().items == std::vector{Item(0xC)});
+  }
+  SUBCASE("our withdrawal crosses the commit: the commit wins, nothing comes back") {
+    auto withdraw = room.S(1).Withdraw();
+    room.Confirm(2);
+    REQUIRE(room.applied[1] == 1);
+    room.ToHost(1, withdraw);
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(Count(room, 1, Kind::Returned) == 0);
+    CHECK(trade::Empty(room.S(1).Remove()));
+  }
+  SUBCASE("they close") {
+    room.Close(2);
+    CHECK(Count(room, 1, Kind::Returned) == 1);
+    CHECK_FALSE(room.S(1).Holding());
+  }
+  SUBCASE("we close: held until the host answers, then back") {
+    auto bye = room.S(1).Close(TradeReason::Combat);
+    CHECK(room.S(1).Holding()); // a commit may still be on its way
+    room.ToHost(1, bye);
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(Count(room, 1, Kind::Returned) == 1);
+  }
+  SUBCASE("we close after the host has forgotten the trade: answered all the same") {
+    room.Close(2);
+    REQUIRE(Count(room, 1, Kind::Returned) == 1);
+    room.ToHost(1, {proto::Trade{.id = proto::MakeTradeId(1, 1), .verb = TradeVerb::Close}});
+    CHECK(Count(room, 1, Kind::Returned) == 1); // once
+  }
+  SUBCASE("the price is not met") {
+    room.Offer(2, {}, 0); // their change gives 1's side back: free again
+    CHECK_FALSE(room.S(1).Holding());
+    room.Offer(1, {Item(0xA)}, 0, 500);
+    room.Confirm(1);
+    room.Confirm(2);
+    CHECK(room.applied.empty());
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK_FALSE(room.S(2).Holding());
+  }
+  SUBCASE("down, or a world rebuilt") {
+    room.ToPlayers(room.table.Drop(2, TradeReason::Down));
+    CHECK(Count(room, 1, Kind::Returned) == 1);
+  }
+  SUBCASE("our session ends: back at the next tick") {
+    room.S(1).SetYou(0);
+    CHECK(room.S(1).Holding());
+    room.Pass(1);
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(Count(room, 1, Kind::Returned) == 1);
+  }
+  SUBCASE("our world goes away with our V: closed, nothing given back") {
+    room.ToHost(1, room.S(1).Abandon());
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(room.ClosedWith(2) == TradeReason::Away);
+    room.Pass(1);
+    CHECK(Count(room, 1, Kind::Returned) == 0);
+  }
+}
+
+TEST_CASE("settling a commit against what was held") {
+  proto::TradeOffer held{.id = 7, .money = 30, .items = {Item(0xA, 2), Item(0xB, 1, 5)}};
+  SUBCASE("exactly what was held: nothing to remove, nothing back") {
+    const auto settled = trade::Settle(held, held);
+    CHECK(trade::Empty(settled.remove));
+    CHECK(trade::Empty(settled.restore));
+  }
+  SUBCASE("a commit that gives more: the rest leaves our inventory") {
+    proto::TradeOffer give{
+        .id = 7, .money = 50, .items = {Item(0xA, 3), Item(0xB, 1, 5), Item(0xC)}};
+    const auto settled = trade::Settle(held, give);
+    CHECK(settled.remove.items == std::vector{Item(0xA, 1), Item(0xC)});
+    CHECK(settled.remove.money == 20);
+    CHECK(trade::Empty(settled.restore));
+  }
+  SUBCASE("a commit that gives less: the rest comes back, each item whole") {
+    held.items[1].stats = {{.stat = 3, .value = 2.f}};
+    proto::TradeOffer give{.id = 7, .items = {Item(0xA, 1)}};
+    const auto settled = trade::Settle(held, give);
+    CHECK(trade::Empty(settled.remove));
+    REQUIRE(settled.restore.items.size() == 2);
+    CHECK(settled.restore.items[0] == Item(0xA, 1));
+    CHECK(settled.restore.items[1].stats.size() == 1);
+    CHECK(settled.restore.money == 30);
+  }
+  SUBCASE("nothing held (an old self's commit): all of it is removed") {
+    const auto settled = trade::Settle({}, held);
+    CHECK(settled.remove.items == held.items);
+    CHECK(settled.remove.money == 30);
   }
 }
 

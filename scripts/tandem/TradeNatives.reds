@@ -8,7 +8,8 @@
 // or the table is empty); 7 over, nothing changed hands (reason:
 // proto::TradeReason: 1 declined, 2 cancelled, 3 lapsed, 4 away, 5 combat,
 // 6 down, 7 gone, 8 busy, 9 invalid, 10 idle, 11 over, 12 off); 8 decided:
-// give side 2, take side 3, now.
+// what we held (side 4) is given, take side 3 and remove side 6 (normally
+// nothing) now; 9 what we held goes back into our inventory: side 5.
 public native struct TandemTradeEvent {
   native let kind: Int32;
   native let player: Uint32;
@@ -53,16 +54,24 @@ public native class TandemTrade extends IScriptable {
   public static native func TradeConfirm() -> Bool
   public static native func TradeWithdraw() -> Bool
   public static native func TradeClose(reason: Int32) -> Bool
+  // Our world goes away: an open trade closes, what we held for it stays
+  // with the V that held it (true: something was closed or held).
+  public static native func TradeWorldGone() -> Bool
   // What happened since the last call. Nothing follows a commit (kind 8)
-  // in the same call: its sides are read first.
+  // or a give-back (kind 9) in the same call: their sides are read first.
   public static native func TradeTakeEvents() -> array<TandemTradeEvent>
   // 0 not trading, 1 we asked, 2 we are asked, 3 at the table.
   public static native func TradeState() -> Int32
   public static native func TradeWith() -> Uint32
   public static native func TradeWeConfirmed() -> Bool
   public static native func TradeTheyConfirmed() -> Bool
+  // Our side is out of our inventory for the table (side 4), or our
+  // withdrawal waits for the host's word: it cannot change now.
+  public static native func TradeHolding() -> Bool
   // A side of the table: 0 ours, 1 theirs, 2 what the last commit has us
-  // give, 3 what it has us take.
+  // give, 3 what it has us take, 4 what we hold out of our inventory for it
+  // (taken as we agree), 5 what was last given back, 6 what the last commit
+  // takes out of our inventory beyond what we held (normally nothing).
   public static native func TradeMoney(side: Int32) -> Int32
   public static native func TradeAsks(side: Int32) -> Int32
   public static native func TradeItemCount(side: Int32) -> Int32
