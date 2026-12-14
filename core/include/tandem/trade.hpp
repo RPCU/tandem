@@ -44,6 +44,17 @@ bool Valid(const proto::TradeOffer &offer);
 // Nothing on the table: no item, no eddies.
 bool Empty(const proto::TradeOffer &offer);
 
+// A commit against what our game holds out of its inventory for it (the
+// escrow, taken when we agreed): what still has to leave our inventory
+// (the commit gives more than we hold) and what goes back into it (we hold
+// more than it gives). Both empty when the commit gives exactly what we
+// hold, which is what the seat makes sure of; stacks by record and seed.
+struct Settled {
+  proto::TradeOffer remove;
+  proto::TradeOffer restore;
+};
+Settled Settle(const proto::TradeOffer &held, const proto::TradeOffer &give);
+
 // A message for a player (the host's own included).
 struct Out {
   proto::PlayerId to{};
@@ -102,6 +113,15 @@ namespace tandem::trade {
 // tests one per player: all three follow the same rules, and a game that
 // missed a message ends up on the host's view (a confirmation that did not
 // count sends our offer again; a trade the host no longer has closes).
+//
+// The escrow: when we agree, our side leaves our inventory (Held: the game
+// takes it out as Confirm succeeds) and stays out until the host's word on
+// that agreement: a commit gives it (nothing more is taken), anything else
+// gives it back (Returned): the host had it off (a changed table, a price
+// not met, a stale confirmation, our withdrawal acknowledged), the trade
+// closed or is over, or our session ended. While we hold, our side cannot
+// change and we cannot agree again, so whatever the host commits is what
+// we hold: nothing removed between agreeing and the commit can be given.
 class Seat {
 public:
   enum class State : std::uint8_t {
@@ -120,7 +140,9 @@ public:
       Unconfirmed, // our own agreement did not count (reason Invalid: the
                    // price is not met, or the table is empty)
       Closed,      // over, nothing changed hands (reason)
-      Commit,      // decided: give `Give()`, take `Take()`, now
+      Commit,      // decided: take `Take()` now; what we held is given, and
+                   // `Remove()` (normally nothing) leaves our inventory
+      Returned,    // what we held goes back into our inventory: `Returned()`
     };
     Kind kind{};
     proto::PlayerId with{};
@@ -142,6 +164,10 @@ public:
   std::vector<proto::Message> Confirm();
   std::vector<proto::Message> Withdraw();
   std::vector<proto::Message> Close(proto::TradeReason reason);
+  // Our world goes away with our V (a load, the game quitting): what is open
+  // closes (Away), and what we held is not given back (it went with the V
+  // that held it: a guest's record keeps it). Answers what to send.
+  std::vector<proto::Message> Abandon();
 
   // What the host says (a Trade, a TradeOffer, or a TradeCommit the
   // endpoint let through: it comes once per trade).
@@ -159,6 +185,16 @@ public:
   // The last commit heard: what we give and what we take.
   const proto::TradeOffer &Give() const { return m_give; }
   const proto::TradeOffer &Take() const { return m_take; }
+  // The escrow: what we hold out of our inventory now (id 0: nothing), the
+  // last given back, and what the last commit still takes out of our
+  // inventory beyond what we held (Settle: nothing when the seat's rules
+  // held, as they do).
+  bool Holding() const { return m_held.id != 0; }
+  const proto::TradeOffer &Held() const { return m_held; }
+  const proto::TradeOffer &Returned() const { return m_returned; }
+  const proto::TradeOffer &Remove() const { return m_remove; }
+  // Our withdrawal is on its way: the host's word on it comes first.
+  bool Withdrawing() const { return m_withdrawing; }
 
 private:
   proto::PlayerId m_you{};
@@ -168,9 +204,16 @@ private:
   std::uint32_t m_count{};
   std::uint64_t m_sinceUs{};
   proto::TradeOffer m_mine, m_theirs, m_give, m_take;
+  proto::TradeOffer m_held, m_returned, m_remove;
   bool m_weConfirmed{}, m_theyConfirmed{};
+  bool m_withdrawing{};
+  // A give-back the next On or Tick reports (our session ended).
+  bool m_returnDue{};
 
   void Leave();
+  // What we held goes back (event Returned), if we hold anything for `id`
+  // (0: whatever we hold).
+  void GiveBack(Heard &heard, proto::TradeId id);
   proto::Trade NotThere(proto::TradeId id, proto::PlayerId to) const;
   proto::Trade Say(proto::TradeVerb verb,
                    proto::TradeReason reason = proto::TradeReason::None) const;

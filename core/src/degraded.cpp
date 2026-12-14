@@ -94,6 +94,8 @@ constexpr Info kCatalogue[] = {
      "it fell"},
     {"record substituted", Degraded, Fallback,
      "another game's record is unknown here: a substitute, or nothing"},
+    {"trade unheld", Degraded, Fallback,
+     "a trade's commit gave items our game did not hold for it (taken out as there were)"},
     {"look not received", Degraded, Fallback,
      "a player sent no look: a stand-in body (the mock player's case)"},
     {"stand-in look", Degraded, Fallback, "a player's look could not be put on: a stand-in body"},

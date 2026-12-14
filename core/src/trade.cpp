@@ -1,6 +1,7 @@
 #include "tandem/trade.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace tandem::trade {
 namespace {
@@ -26,6 +27,36 @@ bool Valid(const proto::TradeOffer &offer) {
 }
 
 bool Empty(const proto::TradeOffer &offer) { return offer.items.empty() && offer.money == 0; }
+
+Settled Settle(const proto::TradeOffer &held, const proto::TradeOffer &give) {
+  Settled out;
+  out.remove = {.id = give.id, .player = give.player};
+  out.restore = {.id = held.id, .player = held.player};
+  const auto quantityIn = [](const proto::TradeOffer &offer, const proto::TradeItem &item) {
+    std::uint32_t quantity = 0;
+    for (const auto &other : offer.items)
+      if (other.item.record == item.item.record && other.item.seed == item.item.seed)
+        quantity += other.item.quantity;
+    return quantity;
+  };
+  // What `from` has more of than `than`, each stack with its own state.
+  const auto beyond = [&](const proto::TradeOffer &from, const proto::TradeOffer &than,
+                          proto::TradeOffer &into) {
+    for (const auto &item : from.items) {
+      const auto have = quantityIn(than, item);
+      if (item.item.quantity > have) {
+        auto extra = item;
+        extra.item.quantity = item.item.quantity - have;
+        into.items.push_back(std::move(extra));
+      }
+    }
+  };
+  beyond(give, held, out.remove);
+  beyond(held, give, out.restore);
+  out.remove.money = give.money > held.money ? give.money - held.money : 0;
+  out.restore.money = held.money > give.money ? held.money - give.money : 0;
+  return out;
+}
 
 int Table::Side(const Deal &deal, proto::PlayerId player) {
   return deal.party[0] == player ? 0 : deal.party[1] == player ? 1 : -1;
@@ -104,9 +135,10 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
   const int side = it == m_deals.end() ? -1 : Side(it->second, from);
   if (side < 0) {
     // No such trade (any more), or not this player's: whoever still thinks
-    // it is at that table is told it is over. A close or an Applied about
-    // it needs no answer.
-    if (trade.verb != TradeVerb::Close && trade.verb != TradeVerb::Applied)
+    // it is at that table is told it is over. A close is answered too: the
+    // closer may hold its side out of its inventory until the host's word
+    // (the seat's escrow). An Applied needs no answer.
+    if (trade.verb != TradeVerb::Applied)
       out.push_back(Over(trade.id, from));
     return out;
   }
@@ -134,6 +166,8 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
     if (deal.state == State::Asked && side == 1 && reason == TradeReason::Cancelled)
       reason = TradeReason::Declined;
     out.push_back(Say(deal, other, TradeVerb::Close, reason));
+    // The closer's word back: no commit will come, what it holds is its own.
+    out.push_back(Over(trade.id, from));
     Finish(trade.id);
     break;
   }
@@ -188,11 +222,21 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
     break;
   }
   case TradeVerb::Withdraw:
-    if (deal.state == State::Open && deal.confirmed[side]) {
+    if (deal.state != State::Open)
+      break; // committed: the commit answers it
+    if (deal.confirmed[side]) {
       deal.confirmed[side] = false;
       deal.sinceUs = nowUs;
       out.push_back(Say(deal, other, TradeVerb::Withdraw, TradeReason::None));
     }
+    // Its word back, whether it still counted or not: its agreement is off
+    // here, no commit can come of it (the seat gives back what it held).
+    out.push_back({from, proto::Trade{.id = deal.id,
+                                      .from = from,
+                                      .to = from,
+                                      .verb = TradeVerb::Withdraw,
+                                      .mine = deal.offers[side].revision,
+                                      .theirs = deal.offers[other].revision}});
     break;
   case TradeVerb::Applied:
     if (deal.state == State::Committed) {
@@ -301,6 +345,9 @@ void Seat::Leave() {
   m_with = proto::kNoPlayer;
   m_mine = m_theirs = {};
   m_weConfirmed = m_theyConfirmed = false;
+  // (A withdrawal of what we still hold waits for the host's word on it.)
+  if (!Holding())
+    m_withdrawing = false;
 }
 
 void Seat::SetYou(proto::PlayerId you) {
@@ -308,6 +355,19 @@ void Seat::SetYou(proto::PlayerId you) {
     return;
   m_you = you;
   Leave();
+  // Out of that session: no host's word will come about what we hold. It
+  // comes back (reported by the next On or Tick).
+  m_withdrawing = false;
+  if (Holding())
+    m_returnDue = true;
+}
+
+void Seat::GiveBack(Heard &heard, proto::TradeId id) {
+  if (!Holding() || (id != 0 && id != m_held.id))
+    return;
+  m_returned = std::exchange(m_held, {});
+  m_withdrawing = false;
+  heard.events.push_back({Event::Kind::Returned, m_returned.player, proto::TradeReason::None});
 }
 
 proto::Trade Seat::NotThere(proto::TradeId id, proto::PlayerId to) const {
@@ -349,7 +409,8 @@ std::vector<proto::Message> Seat::Answer(bool accept, std::uint64_t nowUs) {
 
 std::vector<proto::Message> Seat::Offer(std::vector<proto::TradeItem> items, std::uint32_t money,
                                         std::uint32_t asks) {
-  if (m_state != State::Open)
+  // Agreed, or our withdrawal not yet answered: our side is held as it is.
+  if (m_state != State::Open || Holding() || m_withdrawing)
     return {};
   proto::TradeOffer offer{.id = m_id,
                           .player = m_you,
@@ -366,9 +427,15 @@ std::vector<proto::Message> Seat::Offer(std::vector<proto::TradeItem> items, std
 }
 
 std::vector<proto::Message> Seat::Confirm() {
-  if (m_state != State::Open || m_weConfirmed)
+  // One agreement at a time: what we hold for the last one comes back
+  // first (the host's word on it).
+  if (m_state != State::Open || m_weConfirmed || Holding() || m_withdrawing)
     return {};
   m_weConfirmed = true;
+  // The game takes it out of its inventory now (Held).
+  m_held = m_mine;
+  m_held.id = m_id;
+  m_held.player = m_you;
   auto yes = Say(proto::TradeVerb::Confirm);
   yes.mine = m_mine.revision;
   yes.theirs = m_theirs.revision;
@@ -379,6 +446,9 @@ std::vector<proto::Message> Seat::Withdraw() {
   if (m_state != State::Open || !m_weConfirmed)
     return {};
   m_weConfirmed = false;
+  // What we hold stays out until the host's word: our withdrawal may cross
+  // its commit.
+  m_withdrawing = true;
   return {Say(proto::TradeVerb::Withdraw)};
 }
 
@@ -390,9 +460,19 @@ std::vector<proto::Message> Seat::Close(proto::TradeReason reason) {
   return {bye};
 }
 
+std::vector<proto::Message> Seat::Abandon() {
+  auto bye = Close(proto::TradeReason::Away);
+  m_held = {};
+  m_withdrawing = false;
+  m_returnDue = false;
+  return bye;
+}
+
 Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
   using Kind = Event::Kind;
   Heard heard;
+  if (std::exchange(m_returnDue, false))
+    GiveBack(heard, 0);
   if (const auto *commit = std::get_if<proto::TradeCommit>(&message)) {
     // Decided, whatever we think of the table by now: it is applied.
     const bool first = commit->first.player == m_you;
@@ -400,6 +480,21 @@ Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
       return heard; // not ours
     m_give = first ? commit->first : commit->second;
     m_take = first ? commit->second : commit->first;
+    // What we held for it is what it gives (Settle: nothing left over); a
+    // commit we hold nothing for (our session ended between, an old self's)
+    // takes its side out of our inventory now.
+    const proto::TradeOffer none{};
+    const bool held = Holding() && m_held.id == commit->id;
+    auto settled = Settle(held ? m_held : none, m_give);
+    m_remove = std::move(settled.remove);
+    if (held) {
+      m_held = {};
+      m_withdrawing = false;
+      if (!Empty(settled.restore)) {
+        m_returned = std::move(settled.restore);
+        heard.events.push_back({Kind::Returned, m_you, proto::TradeReason::None});
+      }
+    }
     heard.events.push_back({Kind::Commit, m_take.player, proto::TradeReason::None});
     if (commit->id == m_id)
       Leave();
@@ -414,12 +509,24 @@ Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
       return heard;
     m_theirs = *offer;
     m_weConfirmed = m_theyConfirmed = false;
+    // The host passes an offer on only at an open table, both agreements
+    // off: ours can no longer be committed.
+    GiveBack(heard, offer->id);
     heard.events.push_back({Kind::Offer, m_with, proto::TradeReason::None});
     return heard;
   }
   const auto *trade = std::get_if<proto::Trade>(&message);
   if (!trade)
     return heard;
+  // The host's word that our agreement is off (a close, the trade over, or
+  // its Withdraw to us of ours): what we held for it comes back. Only the
+  // host says those to us (a partner's withdrawal names the partner).
+  if (trade->verb == proto::TradeVerb::Close ||
+      (trade->verb == proto::TradeVerb::Withdraw && trade->from == m_you)) {
+    if (trade->id == m_id || (Holding() && trade->id == m_held.id))
+      m_withdrawing = false;
+    GiveBack(heard, trade->id);
+  }
   if (trade->verb == proto::TradeVerb::Request) {
     if (trade->id == m_id && m_state != State::None)
       return heard; // said again
@@ -499,6 +606,8 @@ Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
 
 Seat::Heard Seat::Tick(std::uint64_t nowUs) {
   Heard heard;
+  if (std::exchange(m_returnDue, false))
+    GiveBack(heard, 0);
   // The host closes a request after kRequestLapseUs; this is for its word
   // getting lost.
   if ((m_state == State::Asking || m_state == State::Asked) &&

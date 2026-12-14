@@ -6384,6 +6384,10 @@ int main(int argc, char **argv) {
                       event.with, tradeSeat.Give().items.size(), tradeSeat.Give().money,
                       tradeSeat.Take().items.size(), tradeSeat.Take().money);
                   break;
+                case Kind::Returned:
+                  Log("trade: what we held for the table is ours again: {} stacks and {} eddies",
+                      tradeSeat.Returned().items.size(), tradeSeat.Returned().money);
+                  break;
                 }
               }
             } else if constexpr (std::is_same_v<E, tandem::events::RegroupOffered>) {

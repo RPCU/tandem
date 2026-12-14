@@ -71,7 +71,10 @@ trade::Seat &Seat() {
   return seat;
 }
 
-// 0 our side, 1 theirs, 2 what the last commit has us give, 3 take.
+// 0 our side, 1 theirs, 2 what the last commit has us give, 3 take, 4 what
+// we hold out of our inventory for the table (the escrow), 5 what was last
+// given back to us, 6 what the last commit takes out of our inventory beyond
+// what we held (normally nothing).
 const proto::TradeOffer &Side(std::int32_t side) {
   static const proto::TradeOffer none;
   const auto &seat = TheTable().seat;
@@ -84,6 +87,12 @@ const proto::TradeOffer &Side(std::int32_t side) {
     return seat.Give();
   case 3:
     return seat.Take();
+  case 4:
+    return seat.Held();
+  case 5:
+    return seat.Returned();
+  case 6:
+    return seat.Remove();
   default:
     return none;
   }
@@ -170,11 +179,22 @@ struct TandemTrade : Red::IScriptable {
     return !said.empty();
   }
 
+  // Our world goes away (TandemTradeTable.End): an open trade closes and
+  // what we held for it stays with the V that held it. True: something was
+  // closed or held.
+  static bool TradeWorldGone() {
+    auto &seat = Seat();
+    const bool had = seat.Holding() || seat.Is() != trade::Seat::State::None;
+    TradeLink::Get().Send(seat.Abandon());
+    return had;
+  }
+
   // ---- what happened ----
 
-  // Since the last call, oldest first. After a commit (kind 8) nothing more
-  // is returned in the same call: its two sides (2 give, 3 take) are read
-  // before the next one can replace them.
+  // Since the last call, oldest first. After a commit (kind 8) or a
+  // give-back (kind 9) nothing more is returned in the same call: their
+  // sides (3 take, 6 remove; 5 given back) are read before the next one can
+  // replace them.
   static Red::DynArray<TandemTradeEvent> TradeTakeEvents() {
     Red::DynArray<TandemTradeEvent> out;
     auto &table = TheTable();
@@ -188,7 +208,9 @@ struct TandemTrade : Red::IScriptable {
         out.EmplaceBack(TandemTradeEvent{.kind = KindOf(event.kind),
                                          .player = event.with,
                                          .reason = static_cast<std::int32_t>(event.reason)});
-        commit = commit || event.kind == trade::Seat::Event::Kind::Commit;
+        // (A give-back's side 5 is read before another can replace it.)
+        commit = commit || event.kind == trade::Seat::Event::Kind::Commit ||
+                 event.kind == trade::Seat::Event::Kind::Returned;
       }
       return commit;
     };
@@ -207,9 +229,12 @@ struct TandemTrade : Red::IScriptable {
   static std::uint32_t TradeWith() { return Seat().With(); }
   static bool TradeWeConfirmed() { return Seat().WeConfirmed(); }
   static bool TradeTheyConfirmed() { return Seat().TheyConfirmed(); }
+  // Our side is out of our inventory for the table (side 4), or our
+  // withdrawal waits for the host's word: it cannot change now.
+  static bool TradeHolding() { return Seat().Holding() || Seat().Withdrawing(); }
 
   // A side of the table: 0 ours, 1 theirs, 2 what the last commit has us
-  // give, 3 what it has us take.
+  // give, 3 what it has us take, 4 held, 5 given back, 6 still to remove.
   static std::int32_t TradeMoney(std::int32_t side) {
     return static_cast<std::int32_t>(Side(side).money);
   }
@@ -332,11 +357,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrade, "TandemTrade", {
   RTTI_METHOD(TradeConfirm);
   RTTI_METHOD(TradeWithdraw);
   RTTI_METHOD(TradeClose);
+  RTTI_METHOD(TradeWorldGone);
   RTTI_METHOD(TradeTakeEvents);
   RTTI_METHOD(TradeState);
   RTTI_METHOD(TradeWith);
   RTTI_METHOD(TradeWeConfirmed);
   RTTI_METHOD(TradeTheyConfirmed);
+  RTTI_METHOD(TradeHolding);
   RTTI_METHOD(TradeMoney);
   RTTI_METHOD(TradeAsks);
   RTTI_METHOD(TradeItemCount);

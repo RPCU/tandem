@@ -237,7 +237,7 @@ public class TandemText {
       "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Revive-Down", "Revive-DownAlone",
       "Revive-Out", "Revive-AllDown", "Revive-WaitHost", "Activities-AsksSleep", "Activities-AsksWait",
       "Activities-CannotSkip", "Trade-Asks", "Comms-LinkAsked", "Comms-LinkBusy", "Saves-Failed", "Saves-WhenYouCan",
-      "Saves-NotRestored", "Mods-Replaced-Item", "Trade-Unknown", "Exit-Saving", "Exit-NotSaved",
+      "Saves-NotRestored", "Mods-Replaced-Item", "Trade-Unknown", "Trade-NoLonger", "Exit-Saving", "Exit-NotSaved",
       "Checkpoint-Saving", "Checkpoint-Failed",
       "Interact-HostOnly", "Interact-Taken", "Interact-TooFar",
       "Interact-Missing", "Interact-Busy", "Trade-NotNow", "Phone-Unreachable", "Turrets-Busy",
@@ -464,6 +464,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-loot-not-shared", "dropped items were not shared");
     this.Text("Tandem-Degraded-Id-vending-can", "a partner's vending machine can lay in a bag, not dropped by the machine");
     this.Text("Tandem-Degraded-Id-record-substituted", "something from another player's mods is shown otherwise here");
+    this.Text("Tandem-Degraded-Id-trade-unheld", "a trade took items that were not held for it");
     this.Text("Tandem-Degraded-Id-look-not-received", "a player sent no look: a stand-in body");
     this.Text("Tandem-Degraded-Id-stand-in-look", "a player's look could not be applied: a stand-in body");
     this.Text("Tandem-Degraded-Id-partner-call", "a partner's call on the phone as an NPC's (their request is a notice only)");
@@ -786,6 +787,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Trade-NotForTrade", "Not for trade: {1}");
     this.Text("Tandem-Trade-OnTable", "It is on the table already");
     this.Text("Tandem-Trade-TableFull", "The table is full");
+    this.Text("Tandem-Trade-Agreed", "You agreed to this table: take your agreement back to change it");
+    this.Text("Tandem-Trade-NoLonger", "You no longer have all you put on the table: it is updated");
     this.Text("Tandem-Trade-YouHave", "You have {1} eddies");
     this.Text("Tandem-Trade-InputGive", "Eddies you give (now {1})");
     this.Text("Tandem-Trade-InputAsk", "Eddies you ask for in return (now {1})");
@@ -1134,6 +1137,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-loot-not-shared", "des objets lâchés n'ont pas été partagés");
     this.Text("Tandem-Degraded-Id-vending-can", "la canette d'un distributeur d'un partenaire était dans un sac, pas lâchée par la machine");
     this.Text("Tandem-Degraded-Id-record-substituted", "un élément des mods d'un autre joueur est affiché autrement ici");
+    this.Text("Tandem-Degraded-Id-trade-unheld", "un échange a pris des objets qui n'étaient pas retenus pour lui");
     this.Text("Tandem-Degraded-Id-look-not-received", "un joueur n'a envoyé aucune apparence : corps de substitution");
     this.Text("Tandem-Degraded-Id-stand-in-look", "l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution");
     this.Text("Tandem-Degraded-Id-partner-call", "l'appel d'un partenaire au téléphone comme celui d'un PNJ (sa demande n'est qu'un avis)");
@@ -1448,6 +1452,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Trade-NotForTrade", "Pas échangeable : {1}");
     this.Text("Tandem-Trade-OnTable", "C'est déjà sur la table");
     this.Text("Tandem-Trade-TableFull", "La table est pleine");
+    this.Text("Tandem-Trade-Agreed", "Vous avez accepté cette table : retirez votre accord pour la changer");
+    this.Text("Tandem-Trade-NoLonger", "Vous n'avez plus tout ce que vous avez mis sur la table : elle est mise à jour");
     this.Text("Tandem-Trade-YouHave", "Vous avez {1} eddies");
     this.Text("Tandem-Trade-InputGive", "Eddies que vous donnez (actuellement {1})");
     this.Text("Tandem-Trade-InputAsk", "Eddies que vous demandez en retour (actuellement {1})");
