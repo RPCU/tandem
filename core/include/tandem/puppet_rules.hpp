@@ -32,9 +32,11 @@ inline constexpr std::int32_t kLookWearsAnother = -2;
 // not the test's (Character.TandemPuppetTest).
 bool StandsIn(std::string_view record);
 // What it holds, once dressed: armed again when its player's changed, else
-// checked when due.
+// checked when due; neither while a hand is busy (a grenade's copy waits in
+// its left hand to be thrown: asked then, the hands took it out and the copy
+// never flew).
 enum class Arm : std::uint8_t { Keep = 0, Rearm = 1, Check = 2 };
-Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now);
+Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now, bool handBusy);
 // Its seat: changed (once dressed), then tried until it sits, checked while
 // seated when due.
 bool Reseats(bool dressed, bool seatChanged);

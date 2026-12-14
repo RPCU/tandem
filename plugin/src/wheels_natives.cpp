@@ -561,8 +561,10 @@ struct TandemPuppetRules : Red::IScriptable {
   }
   static bool StandsIn(Red::CString record) { return puppets::StandsIn(record.c_str()); }
   // ArmStep: 0 keep, 1 armed again, 2 checked.
-  static std::int32_t ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now) {
-    return static_cast<std::int32_t>(puppets::ArmStep(dressed, heldChanged, armCheckAt, now));
+  static std::int32_t ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now,
+                              bool handBusy) {
+    return static_cast<std::int32_t>(
+        puppets::ArmStep(dressed, heldChanged, armCheckAt, now, handBusy));
   }
   static bool Reseats(bool dressed, bool seatChanged) {
     return puppets::Reseats(dressed, seatChanged);
