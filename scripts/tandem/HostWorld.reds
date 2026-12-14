@@ -52,6 +52,8 @@ public class TandemHostWorld {
   private let m_joinSaving: Bool;
   // The game's word on that save, for the tick: 0 none yet, 1 written, -1 failed.
   private let m_joinResult: Int32;
+  // When it was asked: a save the game never answers ends as failed.
+  private let m_joinAskedAt: Float;
   private let m_listening: Bool;
   // What our save was owed before the join's save's stamp (put back when
   // that save is not written).
@@ -77,9 +79,19 @@ public class TandemHostWorld {
     return this.m_record;
   }
 
+  // No word of the join's save in 30 s: as failed (the join goes on, our
+  // own world this session, said), never a join waiting for ever.
+  private func JoinSaveLate(now: Float) -> Void {
+    if this.m_joinSaving && this.m_joinResult == 0 && now - this.m_joinAskedAt >= 30.0 {
+      TandemNative.Log("host world: no word of the save of our own world in 30 s: as not saved");
+      this.m_joinResult = -1;
+    }
+  }
+
   // On the story's tick (ten times a second).
   public func Tick(now: Float, isHost: Bool, inSession: Bool, playing: Bool) -> Void {
     this.m_now = now;
+    this.JoinSaveLate(now);
     if this.m_joinSaving && this.m_joinResult != 0 {
       let success = this.m_joinResult > 0;
       this.m_joinSaving = false;
@@ -518,6 +530,17 @@ public class TandemHostWorld {
     if IsDefined(story) {
       this.m_owedBefore = story.RecordOwed();
       story.RecordStamps(TandemWorldOverlay.JoinStamp(), story.RecordTook());
+    }
+    this.m_joinAskedAt = this.m_now;
+    // The game's own save locks (combat, a scene, a lock of ours) refuse a
+    // quick save, as its quick save key checks first (final-2.51.reds
+    // 350973): not saved, said at the tick (never a save asked that may
+    // never answer).
+    let locks: array<gameSaveLock>;
+    if GameInstance.IsSavingLocked(this.m_game, locks) {
+      TandemNative.Log(s"host world: our own world cannot be saved now (\(ArraySize(locks)) save lock(s)): the join goes on without it");
+      this.m_joinResult = -1;
+      return true;
     }
     TandemNative.Log("host world: saving our own world before the join");
     TandemCoop.Notice(this.m_game, "HostWorld-JoinSaving");
