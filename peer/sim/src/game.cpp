@@ -1715,6 +1715,11 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   bool quit = false, hostAgain = false;
   double hostBackAt = 0.;
   std::vector<bool> loaded(guestCount + 1);
+  // Each guest's sessions when the host quit: one still in the old session
+  // (its goodbye lost, the timeout not yet over) may bear the id the new
+  // session gave another (sim-fuzz --players 4, seed 604023: its old world's
+  // NPCs counted as the new session's player 3 running the new host's).
+  std::vector<std::uint32_t> sessionsAtQuit(guestCount);
   // The game of another release: its Hello says the protocol before ours.
   const auto oldProtocol = static_cast<std::uint16_t>(p::kProtocolVersion - 1);
   std::unique_ptr<Endpoint> stranger;
@@ -1753,6 +1758,8 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       collect(*host, true);
       host.reset();
       hostBackAt = t + 2.;
+      for (std::size_t i = 0; i < guestCount; ++i)
+        sessionsAtQuit[i] = guests[i] ? guests[i]->Sessions() : 0;
     }
     if (!host && t >= hostBackAt) {
       host = std::make_unique<Game>(optionsOf(0, options.seed + 15'485'863, port, true), coverage);
@@ -1781,14 +1788,15 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       host->Step(1ms);
     std::vector<const Game *> games{host.get()};
     for (std::size_t i = 0; i < guestCount; ++i) {
+      const bool current = guests[i] && (!hostAgain || guests[i]->Sessions() > sessionsAtQuit[i]);
       if (guests[i]) {
         guests[i]->Step(1ms);
-        const bool in = host && guests[i]->Joined() && guests[i]->Wire() && host->Wire() &&
-                        host->Wire()->Players().contains(guests[i]->Wire()->You());
+        const bool in = host && current && guests[i]->Joined() && guests[i]->Wire() &&
+                        host->Wire() && host->Wire()->Players().contains(guests[i]->Wire()->You());
         joined[i] = joined[i] || in;
         back[i] = back[i] || (in && hostAgain);
       }
-      games.push_back(guests[i].get());
+      games.push_back(current ? guests[i].get() : nullptr);
     }
     check.Tick(games, net::NowUs());
     // A game one protocol behind knocks, once somebody plays: refused in
