@@ -368,7 +368,10 @@ and apply, research `engine/presence.md` §13.162).
   an `IsCombat` message: the corpse's owner's word, as its wounds
   (`Endpoint::SpeaksFor`), to the games linked with it that were in the
   session at the death (`ShareCorpse`: one that joined after never heard
-  of the NPC, the referee's `ids.unknown-npc`, arms-host 2026-11-29). Watched 20 s from
+  of the NPC, the referee's `ids.unknown-npc`, arms-host 2026-11-29; one
+  that parted from the owner since let the body go and is a witness no
+  more, linked again or not; a death where a knock-out lay keeps the
+  knock-out's witnesses). Watched 20 s from
   the fall: a body that slides on more than 10 cm from what was sent is
   sent again (`CorpseDrift`, 3 times at most). A body with no ragdoll physics yet (a
   death animation: a gorilla arm's kill, arms-host 2026-11-29) is made to
