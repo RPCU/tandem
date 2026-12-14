@@ -114,6 +114,14 @@ void LoadByPath(RED4ext::ResourceLoader *loader,
 }
 RED4ext::SharedPtr<RED4ext::ResourceToken<>> g_asked;
 std::uint64_t g_askedPath = 0;
+// The SDK's ResourceLoader::Get and FindToken resolve their address-library
+// hashes through UniversalReloc, which ends the process on a missing one
+// (AGENTS.md, "Engine access"): found through Find first, at the check.
+// 2.51: both there (FindToken: (map at loader+0, out, path), its shared
+// lock at loader+0x40, as the SDK has it).
+constexpr std::uint32_t kLoaderInstance = 2017202228; // the SDK's ResourceLoader
+constexpr std::uint32_t kFindToken = 3362732471;      // the SDK's FindTokenInternal
+bool g_loaderOk = false;
 
 std::string Lower(std::string text) {
   std::ranges::transform(text, text.begin(), [](unsigned char c) { return std::tolower(c); });
@@ -290,7 +298,10 @@ SceneClass Classify(const SceneFacts &facts, std::string &why) {
 
 bool CheckScenePrivacy() {
   g_load = Find<LoadFn>(feature::kScenePrivacy, "the resource loader's load request", kLoad);
-  const bool ok = LayoutOk() && g_load;
+  g_loaderOk =
+      FindAddress(feature::kScenePrivacy, "the resource loader (SDK)", kLoaderInstance) &&
+      FindAddress(feature::kScenePrivacy, "the resource loader's FindToken (SDK)", kFindToken);
+  const bool ok = LayoutOk() && g_load && g_loaderOk;
   if (ok)
     FeatureOn(feature::kScenePrivacy);
   return ok;
@@ -377,7 +388,7 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
     }
     return it->second;
   }
-  auto *loader = RED4ext::ResourceLoader::Get();
+  auto *loader = g_loaderOk ? RED4ext::ResourceLoader::Get() : nullptr;
   if (!loader)
     return SceneClass::None;
   RED4ext::CResource *resource = nullptr;
