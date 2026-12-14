@@ -9,6 +9,7 @@
 #include <charconv>
 #include <csignal>
 #include <format>
+#include <fstream>
 #include <iostream>
 #include <optional>
 #include <set>
@@ -151,6 +152,8 @@ bool Game::Connect(std::string &error) {
     return false;
   m_referee = std::make_unique<Referee>(m_options.host);
   m_referee->Attach(*m_endpoint);
+  if (m_options.wire)
+    m_referee->OnJournal([this](const std::string &line) { Say(line); });
   ++m_sessions;
   // A golden trace of each connection (tandem/trace.hpp): NAME.ttrace, then
   // NAME-2.ttrace for the next session.
@@ -1241,7 +1244,8 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
              .pace = options.pace,
              .log = prefixed("host: "),
              .traceFile = options.traceDir.empty() ? std::filesystem::path{}
-                                                   : options.traceDir / "host.ttrace"},
+                                                   : options.traceDir / "host.ttrace",
+             .wire = options.wire},
             coverage);
   std::string error;
   if (!host.Start(error)) {
@@ -1259,7 +1263,8 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
               .pace = options.pace,
               .log = prefixed("guest: "),
               .traceFile = options.traceDir.empty() ? std::filesystem::path{}
-                                                    : options.traceDir / "guest.ttrace"},
+                                                    : options.traceDir / "guest.ttrace",
+              .wire = options.wire},
              coverage);
   if (!guest.Start(error)) {
     result.findings.push_back("sim-check: the guest did not start: " + error);
@@ -1387,9 +1392,10 @@ std::string NpcDomainApart(const Endpoint &h, const Endpoint &g) {
 // pace, a failed check).
 class PartyCheck {
 public:
-  explicit PartyCheck(float pace)
+  explicit PartyCheck(float pace, std::function<void(const std::string &)> say = {})
       : m_pace(pace),
-        m_graceUs(static_cast<std::uint64_t>(8'000'000 / std::max(pace, 1.f)) + 4'000'000) {}
+        m_graceUs(static_cast<std::uint64_t>(8'000'000 / std::max(pace, 1.f)) + 4'000'000),
+        m_say(std::move(say)) {}
 
   // games[0] hosts (nullptr: nobody hosts now), the rest are the guests
   // (nullptr: not started yet).
@@ -1404,6 +1410,7 @@ public:
       m_joinedUs.clear();
       m_links.clear();
       m_roster.clear();
+      m_twice.clear();
       return;
     }
     const auto hostId = h->You();
@@ -1470,20 +1477,37 @@ public:
     // gives to another game.
     std::map<p::NpcId, std::pair<p::PlayerId, const Game *>> runner;
     std::string twice;
+    std::set<p::NpcId> twiceNow;
     for (const auto &[player, game] : in)
       if (const auto *world = game->World())
         for (const auto &[npc, ours] : world->Npcs())
           if (ours.Alive()) {
             const auto [it, fresh] = runner.try_emplace(npc, player, game);
+            if (fresh)
+              continue;
             // (Who each record names: the host's, the first runner's, the
             // second's; a rare race in CI, seed 6004, left no other trace.)
-            if (!fresh)
-              twice += std::format(" {} (players {} and {}; owner by the host {}, by them {} "
-                                   "and {})",
-                                   npc, it->second.first, player, h->NpcOwner(npc),
-                                   it->second.second->Wire()->NpcOwner(npc),
-                                   game->Wire()->NpcOwner(npc));
+            const auto who =
+                std::format("{} (players {} and {}; owner by the host {}, by them {} "
+                            "and {})",
+                            npc, it->second.first, player, h->NpcOwner(npc),
+                            it->second.second->Wire()->NpcOwner(npc), game->Wire()->NpcOwner(npc));
+            twice += " " + who;
+            twiceNow.insert(npc);
+            // The seed's log: when each began and how long it lasted.
+            if (m_twice.try_emplace(npc, nowUs).second && m_say)
+              m_say("party: twice: npc " + who);
           }
+    for (auto it = m_twice.begin(); it != m_twice.end();) {
+      if (twiceNow.contains(it->first)) {
+        ++it;
+        continue;
+      }
+      if (m_say)
+        m_say(std::format("party: twice over: npc {} after {:.2f} s", it->first,
+                          static_cast<double>(nowUs - it->second) / 1e6));
+      it = m_twice.erase(it);
+    }
     if (!twice.empty() && m_told.insert("twice").second)
       m_findings.push_back("sim-check: party: two games run npc(s)" + twice + " at once");
     std::string orphans;
@@ -1557,6 +1581,8 @@ private:
 
   float m_pace;
   std::uint64_t m_graceUs, m_nextUs{};
+  std::function<void(const std::string &)> m_say; // the seed's log
+  std::map<p::NpcId, std::uint64_t> m_twice;      // run by two games, since when
   struct Link {
     std::uint32_t sessions{};
     std::size_t others{};
@@ -1589,7 +1615,8 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       return {};
     return [&, prefix](const std::string &line) { options.log(prefix + line); };
   };
-  const auto optionsOf = [&](std::size_t index, std::uint64_t seed, std::uint16_t port) {
+  const auto optionsOf = [&](std::size_t index, std::uint64_t seed, std::uint16_t port,
+                             bool again = false) {
     GameOptions game;
     game.host = index == 0;
     game.persona = personas[index];
@@ -1601,6 +1628,11 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
     game.log = prefixed(index == 0 ? std::string{"host: "} : std::format("guest {}: ", index));
     if (index < options.links.size())
       game.link = options.links[index];
+    game.wire = options.wire;
+    if (!options.traceDir.empty())
+      game.traceFile = options.traceDir / (index == 0 ? (again ? std::string{"host-again.ttrace"}
+                                                               : std::string{"host.ttrace"})
+                                                      : std::format("guest-{}.ttrace", index));
     return game;
   };
   const auto fail = [&](const std::string &what) {
@@ -1635,7 +1667,7 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   const auto elapsed = [&] {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
   };
-  PartyCheck check(options.pace);
+  PartyCheck check(options.pace, options.log);
   bool quit = false, hostAgain = false;
   double hostBackAt = 0.;
   // The game of another release: its Hello says the protocol before ours.
@@ -1678,7 +1710,7 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       hostBackAt = t + 2.;
     }
     if (!host && t >= hostBackAt) {
-      host = std::make_unique<Game>(optionsOf(0, options.seed + 15'485'863, port), coverage);
+      host = std::make_unique<Game>(optionsOf(0, options.seed + 15'485'863, port, true), coverage);
       if (!host->Start(error)) {
         fail("the host could not host again: " + error);
         host.reset();
@@ -1813,7 +1845,10 @@ int SimUsage(std::string_view error) {
                "  --players N        sim-fuzz: parties of 3 or 4 (a host, N-1 guests arriving\n"
                "                     in turn, networks by seed, the host quitting and hosting\n"
                "                     again, a game of another release refused); default 2\n"
-               "  --quiet            sim-fuzz: only each pair's result and what it found\n";
+               "  --quiet            sim-fuzz: only each pair's result and what it found\n"
+               "  --keep-failed DIR  sim-fuzz: each seed's golden traces and its whole log, the\n"
+               "                     games' wire journals in it, under DIR/seed-N, kept for a\n"
+               "                     seed that failed (with the command that plays it again)\n";
   return 2;
 }
 
@@ -1837,6 +1872,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   std::string lookKeys;            // sim --look-keys
   std::filesystem::path traceDir;  // --trace-dir
   std::filesystem::path traceFile; // sim --trace
+  std::filesystem::path keepDir;   // sim-fuzz --keep-failed
   for (std::size_t i = 0; i < args.size(); ++i) {
     const auto flag = args[i];
     if (flag == "--help" || flag == "-h")
@@ -1900,6 +1936,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       traceDir = std::string(value);
     } else if (flag == "--trace") {
       traceFile = std::string(value);
+    } else if (flag == "--keep-failed") {
+      keepDir = std::string(value);
     } else if (flag == "--look-keys") {
       lookKeys = std::string(value);
     } else if (flag == "--pace") {
@@ -1929,6 +1967,44 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     Coverage coverage;
     std::uint32_t failed = 0;
     std::map<std::string, std::uint32_t> soak; // every seed's (Game::Soak)
+    // --keep-failed: a seed's lines, every game's (its wire journal too),
+    // printed unless --quiet and kept with its traces when it fails.
+    std::vector<std::string> kept;
+    const auto seedLog = [&]() -> std::function<void(const std::string &)> {
+      kept.clear();
+      if (keepDir.empty() && quiet)
+        return {};
+      if (keepDir.empty())
+        return [](const std::string &line) { Log("{}", line); };
+      return [&](const std::string &line) {
+        auto stamped = std::format("[{:>8.3f}] {}", net::NowUs() % 100'000'000 / 1e6, line);
+        if (!quiet)
+          std::cout << stamped << '\n' << std::flush;
+        kept.push_back(std::move(stamped));
+      };
+    };
+    const auto keep = [&](std::uint64_t seed, bool ok, const std::vector<std::string> &findings,
+                          const std::string &result) {
+      if (keepDir.empty())
+        return;
+      const auto dir = keepDir / std::format("seed-{}", seed);
+      std::error_code ec;
+      if (ok) {
+        std::filesystem::remove_all(dir, ec);
+        return;
+      }
+      std::filesystem::create_directories(dir, ec);
+      std::ofstream file(dir / "log");
+      for (const auto &line : kept)
+        file << line << '\n';
+      file << result << '\n';
+      for (const auto &finding : findings)
+        file << "sim-fuzz:   " << finding << '\n';
+      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{} --seeds 1 --first {} "
+          "--seconds {} --pace {} --keep-failed DIR",
+          dir.string(), players > 2 ? std::format(" --players {}", players) : std::string{}, seed,
+          seconds, options.pace);
+    };
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players > 2; ++seed) {
       // A party (RunParty): its personas, networks and events by seed. One
       // seed in three has the host quit and host again, one in two a game
@@ -1951,8 +2027,11 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
         cast += std::format("{}{}{}", i == 0 ? "" : " ", persona,
                             (seed + i) % 2 == 0 ? std::format("/{}", link) : "");
       }
-      if (!quiet)
-        party.log = [](const std::string &line) { Log("{}", line); };
+      party.log = seedLog();
+      if (!keepDir.empty()) {
+        party.traceDir = keepDir / std::format("seed-{}", seed);
+        party.wire = true;
+      }
       Coverage run;
       const auto result = RunParty(party, run);
       coverage.Merge(run);
@@ -1962,7 +2041,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
                             (party.hostQuitsAt == 0. || result.backAfterHost == players - 1);
       const bool ok = everyone && result.violations == 0 && result.checkFailures == 0;
       failed += ok ? 0 : 1;
-      Log("sim-fuzz: seed {} party {}{}{}: {} ({} violation(s), {} hint(s), {} failed check(s), "
+      const auto said = std::format(
+          "sim-fuzz: seed {} party {}{}{}: {} ({} violation(s), {} hint(s), {} failed check(s), "
           "{} of {} guest(s) joined{}; busiest link up {:.0f} down {:.0f} kbit/s)",
           seed, cast, party.hostQuitsAt > 0. ? ", the host quits" : "",
           party.stranger ? ", another release knocks" : "", ok ? "ok" : "FAILED", result.violations,
@@ -1970,8 +2050,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
           party.hostQuitsAt > 0. ? std::format(", {} back after the host", result.backAfterHost)
                                  : "",
           result.upKbps, result.downKbps);
+      Log("{}", said);
       for (const auto &finding : result.findings)
         Log("sim-fuzz:   {}", finding);
+      keep(seed, ok, result.findings, said);
     }
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players == 2; ++seed) {
       // Every pairing of personas comes round, each seed its own.
@@ -1987,8 +2069,11 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
                        .storyFile = options.storyFile,
                        .traceDir =
                            traceDir.empty() ? traceDir : traceDir / std::format("seed-{}", seed)};
-      if (!quiet)
-        pair.log = [](const std::string &line) { Log("{}", line); };
+      pair.log = seedLog();
+      if (!keepDir.empty()) {
+        pair.traceDir = keepDir / std::format("seed-{}", seed);
+        pair.wire = true;
+      }
       Coverage run;
       const auto result = RunPair(pair, run);
       coverage.Merge(run);
@@ -1996,12 +2081,15 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
         soak[what] += count;
       const bool ok = result.joined && result.violations == 0 && result.checkFailures == 0;
       failed += ok ? 0 : 1;
-      Log("sim-fuzz: seed {} host {} guest {}: {} ({} violation(s), {} hint(s), {} failed "
-          "check(s), {} guest session(s){})",
+      const auto said = std::format(
+          "sim-fuzz: seed {} host {} guest {}: {} ({} violation(s), {} hint(s), {} "
+          "failed check(s), {} guest session(s){})",
           seed, hostPersona, guestPersona, ok ? "ok" : "FAILED", result.violations, result.hints,
           result.checkFailures, result.guestSessions, result.joined ? "" : ", never joined");
+      Log("{}", said);
       for (const auto &finding : result.findings)
         Log("sim-fuzz:   {}", finding);
+      keep(seed, ok, result.findings, said);
     }
     for (const auto &line : coverage.Report())
       Log("{}", line);

@@ -508,7 +508,99 @@ void Referee::Attach(Endpoint &endpoint) {
         } else {
           Received(peer, message, now, endpoint.PeekHostNowUs());
         }
+        if (m_onJournal)
+          if (auto line = JournalLine(wire == Endpoint::Wire::Out, peer, message); !line.empty())
+            m_onJournal(line);
       });
+}
+
+std::string Referee::JournalLine(bool sent, p::PlayerId peer, const p::Message &message) const {
+  const auto ids = [](const auto &list) {
+    std::string text;
+    for (const auto id : list)
+      text += std::format(" {:#x}", id);
+    return text;
+  };
+  // What we believe of an NPC, of a vehicle, after the message.
+  const auto npc = [&](p::NpcId id) {
+    const auto known = m_npcs.find(id);
+    const auto shown = known == m_npcs.end() ? std::string{"unknown"}
+                       : known->second.live  ? std::string{"shown"}
+                                             : std::format("gone {}", known->second.goneReason);
+    return std::format(" | npc {}: player {}'s, {}", id, OwnerOf(id), shown);
+  };
+  const auto car = [&](p::TrafficId id) {
+    return std::format(" | car {:#x}: player {}'s", id, CarOwnerOf(id));
+  };
+  std::string what = std::visit(
+      [&](const auto &m) -> std::string {
+        using M = std::decay_t<decltype(m)>;
+        if constexpr (std::is_same_v<M, p::Welcome>)
+          return std::format("Welcome you {} host {}", m.you, m.host);
+        else if constexpr (std::is_same_v<M, p::Roster>) {
+          std::string players;
+          for (const auto &player : m.players)
+            players += std::format(" {}", player.id);
+          return "Roster" + players;
+        } else if constexpr (std::is_same_v<M, p::Bye>)
+          return "Bye";
+        else if constexpr (std::is_same_v<M, p::Epoch>)
+          return std::format("Epoch player {} epoch {} seen-host {} reason {} first-seq {}",
+                             m.player, m.epoch, m.seenHost, m.reason, m.firstNpcSeq);
+        else if constexpr (std::is_same_v<M, p::Regions>) {
+          std::string pairs;
+          for (std::size_t i = 0; i + 1 < m.pairs.size(); i += 2)
+            pairs += std::format(" {}-{}", m.pairs[i], m.pairs[i + 1]);
+          return std::format("Regions rev {}{}", m.revision, pairs);
+        } else if constexpr (std::is_same_v<M, p::RegionHold>)
+          return std::format("RegionHold player {} {}", m.player, m.held ? "held" : "free");
+        else if constexpr (std::is_same_v<M, p::ResyncRequest>)
+          return std::format("ResyncRequest domains {:#x}", m.domains);
+        else if constexpr (std::is_same_v<M, p::OwnedDigest>)
+          return std::format("OwnedDigest seq {} npcs {:#x} count {}", m.seq, m.npcs, m.count);
+        else if constexpr (std::is_same_v<M, p::NpcSpawn>)
+          return std::format("NpcSpawn{}", npc(m.npc));
+        else if constexpr (std::is_same_v<M, p::NpcGone>)
+          return std::format("NpcGone reason {} killer {}{}", m.reason, m.killer, npc(m.npc));
+        else if constexpr (std::is_same_v<M, p::NpcOwner>)
+          return std::format("NpcOwner owner {} flags {:#x}{}", m.owner, m.flags, npc(m.npc));
+        else if constexpr (std::is_same_v<M, p::NpcHandover>)
+          return std::format("NpcHandover to {}{}", m.to, npc(m.npc));
+        else if constexpr (std::is_same_v<M, p::NpcHandoverState>)
+          return std::format("NpcHandoverState from {} to {} flags {:#x}{}", m.from, m.to, m.flags,
+                             npc(m.npc));
+        else if constexpr (std::is_same_v<M, p::NpcHandoverDone>)
+          return std::format("NpcHandoverDone {}{}", m.accepted ? "accepted" : "refused",
+                             npc(m.npc));
+        else if constexpr (std::is_same_v<M, p::NpcSet>)
+          return std::format("NpcSet{}", ids(m.npcs));
+        else if constexpr (std::is_same_v<M, p::NpcReaction>)
+          return std::format("NpcReaction by {} type {}{}", m.by, m.type, npc(m.npc));
+        else if constexpr (std::is_same_v<M, p::TrafficSpawn>)
+          return std::format("TrafficSpawn{}", car(m.id));
+        else if constexpr (std::is_same_v<M, p::TrafficGone>)
+          return std::format("TrafficGone reason {} player {}{}", m.reason, m.player, car(m.id));
+        else if constexpr (std::is_same_v<M, p::TrafficOwnership>)
+          return std::format("TrafficOwnership owner {}{}", m.owner, car(m.id));
+        else if constexpr (std::is_same_v<M, p::TrafficHandover>)
+          return std::format("TrafficHandover to {}{}", m.to, car(m.id));
+        else if constexpr (std::is_same_v<M, p::TrafficHandoverState>)
+          return std::format("TrafficHandoverState from {} to {} handover {:#x}{}", m.from, m.to,
+                             m.handover, car(m.id));
+        else if constexpr (std::is_same_v<M, p::TrafficHandoverDone>)
+          return std::format("TrafficHandoverDone {}{}", m.accepted ? "accepted" : "refused",
+                             car(m.id));
+        else if constexpr (std::is_same_v<M, p::TrafficClaim>)
+          return std::format("TrafficClaim player {}{}", m.player, car(m.id));
+        else if constexpr (std::is_same_v<M, p::TrafficSet>)
+          return std::format("TrafficSet{}", ids(m.ids));
+        else
+          return {};
+      },
+      message);
+  if (what.empty())
+    return what;
+  return std::format("wire {} {} {}", sent ? "to" : "from", peer, what);
 }
 
 void Referee::Tick() { Tick(net::PeekNowUs()); }
