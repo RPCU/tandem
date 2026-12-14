@@ -38,6 +38,7 @@
 #include <optional>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace tandem::plugin {
 using namespace std::chrono_literals;
@@ -611,6 +612,19 @@ struct NetThread::Impl {
           runtime.PushEvent({ScriptEvent::Kind::PlayerJoined, id, player.name, player.body});
           Story::Get().PushInbound({.kind = StoryInbound::Kind::Joined, .player = id});
         }
+        // Our street vehicles were the old world's bodies: gone with it.
+        // The new scripts know none of them and would never say so (their
+        // proxies stood frozen on the other screens, their ids taken):
+        // said gone now, before the scripts hear the session again. The
+        // ones near a partner went to that player at our loading screen
+        // (Endpoint::InheritTrafficOf); the others' come back by the new
+        // scripts' check (SharedTraffic).
+        std::vector<proto::TrafficId> ours;
+        for (const auto &[id, spawn] : endpoint->SharedTraffic())
+          if (endpoint->OwnsTraffic(id))
+            ours.push_back(id);
+        for (const auto id : ours)
+          endpoint->SendTrafficGone({.id = id, .reason = proto::kTrafficAway});
         std::size_t told = 0;
         if (!endpoint->IsHost())
           for (auto &message : endpoint->StoryNow()) {
@@ -620,8 +634,8 @@ struct NetThread::Impl {
           }
         shared = true;
         log::Info("session: our world anew, the welcome told again (player {}, {} other(s), {} "
-                  "story message(s))",
-                  you, others, told);
+                  "story message(s), {} street vehicle(s) of the old world said gone)",
+                  you, others, told, ours.size());
       }
       stall::NetBeat(stall::kUpdate);
       for (const auto &event : endpoint->Update(2ms)) {

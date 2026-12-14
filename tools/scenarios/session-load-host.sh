@@ -11,7 +11,7 @@ mark
 cmd test reload
 expect 'test reload: loading our last save' 10
 expect 'session: a world loaded inside the session: our scripts are new, told the session again' 120
-expect 'session: our world anew, the welcome told again \(player 1, 1 other\(s\), 0 story message\(s\)\)' 10
+expect 'session: our world anew, the welcome told again \(player 1, 1 other\(s\), 0 story message\(s\), [0-9]+ street vehicle\(s\) of the old world said gone\)' 10
 expect 'story: hosting the story' 15
 expect 'story: tandem-peer joins the story' 5
 expect 'puppet [0-9]+: controller attached' 60

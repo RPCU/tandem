@@ -22,6 +22,7 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <vector>
 
@@ -33,6 +34,11 @@ std::uint64_t VehicleHere(const proto::TrafficSpawn &spawn) {
   return ModRecords::Get().Resolve(mods::Kind::Vehicle, spawn.record, {},
                                    regions::Announcer(spawn.id));
 }
+
+// The counter of the last id we gave a vehicle of ours (NewId): the
+// plugin's, not the scripts', which a save loaded inside the session makes
+// anew while the session's record still holds the ids they gave.
+std::atomic<std::uint32_t> g_lastCounter{0};
 } // namespace
 
 // One thing that happened to a shared vehicle, or a crime of our V seen by
@@ -87,9 +93,16 @@ struct TandemStreetLight {
 static_assert(alignof(TandemStreetLight) <= 8, "the script VM aligns struct locals to 8");
 
 struct TandemStreet : Red::IScriptable {
-  // A shared vehicle's id: the announcer's player id and its own counter.
-  static std::uint32_t MakeId(std::uint32_t owner, std::uint32_t counter) {
-    return proto::MakeTrafficId(owner, counter);
+  // A new id for a vehicle of ours shared from now on: the announcer's
+  // player id and a counter that goes on for as long as the game runs
+  // (traffic::NextCounter), never one given in this session before, a
+  // world loaded inside it included.
+  static std::uint32_t NewId(std::uint32_t owner) {
+    auto last = g_lastCounter.load(std::memory_order_relaxed);
+    while (!g_lastCounter.compare_exchange_weak(last, traffic::NextCounter(last),
+                                                std::memory_order_relaxed))
+      ;
+    return proto::MakeTrafficId(owner, traffic::NextCounter(last));
   }
   // The game that announced it (its id says so), and the one that runs it
   // now (a hand-over moves it; 0: not one the session knows).
@@ -580,7 +593,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreet, "TandemStreet", {
   RTTI_METHOD(FollowsLight);
   RTTI_METHOD(SpawnersOff);
   RTTI_METHOD(SpawnersReport);
-  RTTI_METHOD(MakeId);
+  RTTI_METHOD(NewId);
   RTTI_METHOD(OwnerOf);
   RTTI_METHOD(RunBy);
   RTTI_METHOD(SeatOwner);

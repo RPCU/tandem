@@ -11,7 +11,7 @@ mark
 cmd test reload
 expect 'test reload: loading our last save' 10
 expect 'quest: a world loaded inside the session: own quests frozen still' 120
-expect 'session: our world anew, the welcome told again \(player [0-9]+, 1 other\(s\), [1-9][0-9]* story message\(s\)\)' 10
+expect 'session: our world anew, the welcome told again \(player [0-9]+, 1 other\(s\), [1-9][0-9]* story message\(s\), [0-9]+ street vehicle\(s\) of the old world said gone\)' 10
 expect 'story: joining the host.s story' 15
 expect 'story: GameplayRestriction.NoCombat on, with the host.s moment' 20
 reject 'quest: the world before left its quest freeze on'
