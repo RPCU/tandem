@@ -89,6 +89,16 @@ public class TandemPause {
       pause.Update();
       pause.WatchTestReset();
       pause.TakeCommandWhilePaused();
+      pause.EndForCredits();
+    }
+  }
+
+  // The ending's credits end the session (TandemSystem.EndForCredits) even
+  // when our tick stands still under their menu.
+  private func EndForCredits() -> Void {
+    let system = GameInstance.GetScriptableSystemsContainer(GetGameInstance()).Get(n"TandemSystem") as TandemSystem;
+    if IsDefined(system) {
+      system.EndForCredits();
     }
   }
 

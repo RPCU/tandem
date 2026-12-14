@@ -128,7 +128,9 @@ undressed`, `a partner among others`), no longer as the flags
    `ShowPointOfNoReturnPromptEvent`): the host tells its guests once
    (`proto::NoReturn`, protocol 48; `story::TellNoReturn`), each says it in
    the warning line. The ending's final boards (`MenuScenario_FinalBoards`,
-   `…Ep1`) end the host's session as an exit does (`story::CreditsEndSession`):
+   `…Ep1`) end the host's session as an exit does (`story::CreditsEndSession`,
+   asked each tick and each frame: `TandemPause.Frame`, should the world
+   stand still under their menu):
    every guest goes home by the trip home, before `questFinalBoardsLoadPonRSave`
    loads the save before it. Not told: `q307_01_pickup.scene`'s point of no
    return, a checkpoint inside a scene with no prompt and no script

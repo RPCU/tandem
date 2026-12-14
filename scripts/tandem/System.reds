@@ -874,8 +874,10 @@ public class TandemSystem extends ScriptableSystem {
   // kept hosting from the main menu, its guests on a world gone (exit-host).
   // The ending's credits roll on our game (Story.reds: the final boards):
   // the session ends as at an exit, the guests go home (decision 5 of
-  // story-coop.md). Each tick.
-  private func EndForCredits() -> Void {
+  // story-coop.md). Each tick, and each frame (TandemPause.Frame): the
+  // world may stand still under the credits' menu, as under the pause
+  // menu, and after them the main menu detaches no player.
+  public func EndForCredits() -> Void {
     if !TandemStory.CreditsEndSession(this.m_inGame) {
       return;
     }
