@@ -284,6 +284,35 @@ TEST_CASE("posture: one offer on the key, the first that holds; one that waits i
   posture.Taken(Offer::Join);
   CHECK(posture.Update(both()).offer == Offer::Place);
 
+  // A join offer let pass is spent for its scene: the place that waited
+  // comes up (before 2026-12-14 an ignored join kept it down for the whole
+  // cinematic). Said once; not offered again until the next cinematic.
+  story::Posture ignored;
+  auto at = both();
+  at.nowUs = 1'000'000;
+  CHECK(ignored.Update(at).offer == Offer::Join);
+  at.nowUs += story::kJoinOfferForUs - 1;
+  auto lapsed = ignored.Update(at);
+  CHECK(lapsed.offer == Offer::Join);
+  CHECK_FALSE(lapsed.joinLapsed);
+  at.nowUs += 1;
+  lapsed = ignored.Update(at);
+  CHECK(lapsed.offer == Offer::Place);
+  CHECK(lapsed.joinLapsed);
+  at.nowUs += 1'000'000;
+  lapsed = ignored.Update(at);
+  CHECK(lapsed.offer == Offer::Place);
+  CHECK_FALSE(lapsed.joinLapsed);
+  ignored.Taken(Offer::Place);
+  CHECK(ignored.Update(at).offer != Offer::Join);
+  // The cinematic ends (JoinOffer 2) and another begins: the join anew.
+  auto ended = at;
+  ended.guestTier = 3;
+  CHECK(ignored.Update(ended).offer != Offer::Join);
+  at.scenePlay = 8;
+  at.nowUs += 1'000'000;
+  CHECK(ignored.Update(at).offer == Offer::Join);
+
   // The place before the host's eyes; the eyes once the place is taken.
   story::Posture near;
   auto in = Beside(30.f);

@@ -496,6 +496,11 @@ enum class Offer : std::uint8_t {
 // kPlaceBeyond, within kPlaceWithin of its middle (on the ground plane).
 inline constexpr float kPlaceBeyond = 4.0f;
 inline constexpr float kPlaceWithin = 60.0f;
+// A join offer the player lets pass this long (host clock) is spent for its
+// scene: what waited behind it on the key (a place to watch from, the
+// host's eyes) comes up. Before 2026-12-14 an ignored join stayed up the
+// whole cinematic and the place was never offered (pass 3, read offline).
+inline constexpr std::uint64_t kJoinOfferForUs = 20'000'000;
 
 struct PostureInput {
   // Spectator's (its `chosen` is the posture's own: what is given is not read).
@@ -517,6 +522,7 @@ struct PostureInput {
   std::uint32_t scenePlay{}; // which play of a scene (a new one is offered anew)
   bool sceneCamera{};        // we look through the scene's camera
   bool finishing{};          // our own eyes are coming back behind the curtain
+  std::uint64_t nowUs{};     // the host clock (the join offer's time up)
 };
 
 struct PostureAnswer {
@@ -527,7 +533,8 @@ struct PostureAnswer {
   bool inMomentChanged{};          // ... since the last answer
   std::vector<std::int32_t> holds; // HoldsFor's
   Offer offer{};
-  bool joinGated{}; // the join was not offered for a gate between (said once)
+  bool joinGated{};  // the join was not offered for a gate between (said once)
+  bool joinLapsed{}; // the join offer was let pass (kJoinOfferForUs), now (said once)
 };
 
 class Posture {
@@ -562,7 +569,8 @@ private:
   bool m_chosen{};    // the player chose the host's eyes
   bool m_joinShown{}; // offered (or gated) for this scene
   bool m_joinOpen{};
-  bool m_placeShown{}; // offered for this play
+  std::uint64_t m_joinSinceUs{}; // when the join offer came up
+  bool m_placeShown{};           // offered for this play
   bool m_placeOpen{};
   std::uint32_t m_scenePlay{};
 };
