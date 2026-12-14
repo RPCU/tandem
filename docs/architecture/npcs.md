@@ -306,7 +306,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   way of fighting a guest's game computes reaches the owner as a strike,
   effect, hack or action (`combat.md`, `combat-coverage.md`), and the owner
   says the result, never the cause. A knock-out is `NpcGone` 3 (the body
-  stays, a target), a death `NpcGone` 1, a disposal `NpcGone` 2; a body's
+  stays, a target: a strike, hit or pick up of it goes to its owner's game,
+  a guest's as the host's, `Endpoint::BodyOwner`; until 2026-12-14 a body a
+  guest ran heard none, and one handed over was asked of its announcer), a death `NpcGone` 1, a disposal `NpcGone` 2; a body's
   later word moves it on and never back (knocked out, then killed where it
   lies, then disposed of or gone), said once: the owner's endpoint drops a
   repeat or a knock-out after a death, every other keeps each body's

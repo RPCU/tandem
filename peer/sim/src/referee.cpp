@@ -495,6 +495,7 @@ void Referee::Attach(Endpoint &endpoint) {
   // A guest that vanished owes nothing once the host has noticed it is gone.
   m_options.limits.epochAckUs =
       std::max(m_options.limits.epochAckUs, us(timing.timeout) + 2'000'000);
+  m_options.limits.reliableLagUs = std::max(m_options.limits.reliableLagUs, us(timing.timeout));
   endpoint.SetWireTap(
       [this, &endpoint](Endpoint::Wire wire, p::PlayerId peer, const p::Message &message) {
         // (A watcher's clock: no reading of the endpoint's, golden traces.)
@@ -612,7 +613,16 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
     m_left = true;
   if (const auto *welcome = std::get_if<p::Welcome>(&message)) {
     // A player joins, or is back from a crash under its old id: a fresh game.
+    // Down as it went, it is up now by the host's word (sent next): a
+    // revive another game started before hearing it crosses that word
+    // (sim-fuzz --players 4, seed 7019: authority.revive-not-down).
+    const auto life = m_lives.find(welcome->you);
+    const auto was = m_wasDownUs.find(welcome->you);
+    const bool wasDown = (life != m_lives.end() && life->second.life == p::Life::Down) ||
+                         (was != m_wasDownUs.end() && nowUs - was->second <= 5'000'000);
     Forget(welcome->you);
+    if (wasDown)
+      m_wasDownUs[welcome->you] = nowUs;
     m_everPlayers.insert(welcome->you);
     return;
   }
@@ -923,7 +933,15 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
             std::format("the host sent {} about npc {}, which our game runs", name, npc));
         break;
       }
-  if (const auto car = TrafficAsked(message); car && CarOwnerOf(*car) != m_self)
+  // (Requests the host passed on before our gift, or our refusal, reached
+  // it, or as it took the vehicle from us, cross them: as an NPC's.)
+  const auto carTaken = [&](p::TrafficId id) {
+    const auto was = m_carWas.find(id);
+    return was != m_carWas.end() && was->second.first == m_self &&
+           m_nowUs - was->second.second < 5'000'000;
+  };
+  if (const auto car = TrafficAsked(message);
+      car && CarOwnerOf(*car) != m_self && !m_carsGaveAway.contains(*car) && !carTaken(*car))
     Add("authority.not-owner", std::format("the host passed us {} for vehicle {:#x}, which player "
                                            "{} runs",
                                            name, *car, CarOwnerOf(*car)));
@@ -938,11 +956,6 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   // (Asked again for one we gave away: the host passes the request on to
   // us until our gift reaches it; they cross, as an NPC's. ...or one the
   // host took from us a moment ago. sim-fuzz --players 4, 2026-12-14.)
-  const auto carTaken = [&](p::TrafficId id) {
-    const auto was = m_carWas.find(id);
-    return was != m_carWas.end() && was->second.first == m_self &&
-           m_nowUs - was->second.second < 5'000'000;
-  };
   if (const auto *handover = std::get_if<p::TrafficHandover>(&message);
       handover && CarOwnerOf(handover->id) != m_self && !m_carsGaveAway.contains(handover->id) &&
       !carTaken(handover->id))
@@ -1333,11 +1346,17 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
     Add("value.range", std::format("{} carries a value out of its range{}", name, what));
   }
   // One clock, the host's: a state stamped far from it was made on another.
+  // A reliable one (NpcShotAt: sim-fuzz --players 4, seed 7019, "stamped
+  // 3 s behind" across two chaos links that lose a seventh of their
+  // datagrams) may be late by its resends as well, never early.
   if (timeUs != 0 && hostUs != 0) {
     const auto skew = timeUs > hostUs ? timeUs - hostUs : hostUs - timeUs;
+    const auto allowed = m_options.limits.clockSkewUs +
+                         (timeUs < hostUs && p::ChannelOf(message) != p::Channel::State
+                              ? m_options.limits.reliableLagUs
+                              : 0);
     auto &rate = m_rates[{message.index() + 1000, p::kNoPlayer}];
-    if (skew > m_options.limits.clockSkewUs &&
-        (rate.flaggedUs == 0 || m_nowUs - rate.flaggedUs > kAgainUs)) {
+    if (skew > allowed && (rate.flaggedUs == 0 || m_nowUs - rate.flaggedUs > kAgainUs)) {
       rate.flaggedUs = m_nowUs;
       Add("value.clock",
           std::format("{} is stamped {:.1f} s {} the host clock", name,
@@ -2624,13 +2643,22 @@ void Referee::Note(const p::Message &message, bool sent) {
             m_carOwners[m.id] = m.to;
           }
           if (!sent && m.to == m_self)
-            m_carsGiven.insert(m.id);
+            m_carsGiven[m.id] = {m.from, (m.handover & p::kHandoverInherited) != 0};
         } else if constexpr (std::is_same_v<M, p::TrafficHandoverDone>) {
-          // A receiver that cannot run it gives it up: the host's to end.
-          if (sent && !m.accepted && m_carsGiven.erase(m.id) > 0)
-            m_carOwners[m.id] = m_hostPlayer;
-          else if (sent)
+          // A receiver that cannot run it gives it up: back to its giver
+          // (traffic.md, RefuseTraffic), an inherited one the host's to end.
+          // What the host passes us for it until our refusal reaches it
+          // crosses that refusal (as after a give of ours).
+          if (const auto gift = m_carsGiven.find(m.id);
+              sent && !m.accepted && gift != m_carsGiven.end()) {
+            m_carOwners[m.id] = gift->second.inherited || gift->second.from == p::kNoPlayer
+                                    ? m_hostPlayer
+                                    : gift->second.from;
+            m_carWas[m.id] = {m_self, m_nowUs};
+            m_carsGiven.erase(gift);
+          } else if (sent) {
             m_carsGiven.erase(m.id);
+          }
         } else if constexpr (std::is_same_v<M, p::TrafficGone>) {
           m_carOwners.erase(m.id);
           m_carsGiven.erase(m.id);

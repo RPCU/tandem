@@ -87,6 +87,11 @@ public:
     std::uint64_t digestSilenceUs{20'000'000};
     // A state's time against the host clock.
     std::uint64_t clockSkewUs{3'000'000};
+    // ...and the lag a reliable one may add behind it: a one-shot lost and
+    // sent again, and again, on a lossy link (each wait doubled) comes late,
+    // made on the right clock; past the session's timeout the link is gone.
+    // Attach sets it from the endpoint's timeout.
+    std::uint64_t reliableLagUs{5'000'000};
     // A vehicle moved by a V that sits in someone else's.
     std::uint64_t seatGraceUs{1'500'000};
     // An NPC still in the host's states this long after it went.
@@ -221,7 +226,13 @@ private:
   std::map<proto::NpcId, proto::PlayerId> m_owners;        // NpcOwner said so
   std::set<proto::NpcId> m_given;                          // handed to us, not yet run
   std::map<proto::TrafficId, proto::PlayerId> m_carOwners; // TrafficOwnership said so
-  std::set<proto::TrafficId> m_carsGiven;                  // handed to us, not yet run
+  // Handed to us, not yet run: by whom, and whether inherited (a refusal
+  // gives it back to its giver, traffic.md; an inherited one goes).
+  struct CarGift {
+    proto::PlayerId from{};
+    bool inherited{};
+  };
+  std::map<proto::TrafficId, CarGift> m_carsGiven;
   // A shared vehicle's last owner before a hand-over, and when it moved.
   std::map<proto::TrafficId, std::pair<proto::PlayerId, std::uint64_t>> m_carWas;
   // ...and an NPC's: its old owner's word may cross the host's move of it
