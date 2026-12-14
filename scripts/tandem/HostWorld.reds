@@ -52,6 +52,8 @@ public class TandemHostWorld {
   private let m_joinSaving: Bool;
   // The game's word on that save, for the tick: 0 none yet, 1 written, -1 failed.
   private let m_joinResult: Int32;
+  // When it was asked (the story's clock): no word in 30 s is a failure.
+  private let m_joinAskedAt: Float;
   private let m_listening: Bool;
   // What our save was owed before the join's save's stamp (put back when
   // that save is not written).
@@ -80,24 +82,7 @@ public class TandemHostWorld {
   // On the story's tick (ten times a second).
   public func Tick(now: Float, isHost: Bool, inSession: Bool, playing: Bool) -> Void {
     this.m_now = now;
-    if this.m_joinSaving && this.m_joinResult != 0 {
-      let success = this.m_joinResult > 0;
-      this.m_joinSaving = false;
-      this.m_joinResult = 0;
-      if !success {
-        // No such save: nothing is owed its stamp.
-        let story = this.m_story;
-        if IsDefined(story) {
-          story.RecordStamps(this.m_owedBefore, story.RecordTook());
-        }
-        TandemWorldOverlay.JoinStampDrop();
-      }
-      this.m_record.JoinSaved(success);
-      let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
-      if IsDefined(system) {
-        system.JoinAfterSave(this.m_joinKind, this.m_joinTarget, success);
-      }
-    }
+    this.JoinSaveTick(now);
     this.m_record.Tick(now, isHost, inSession, playing);
     if !TandemWorldOverlay.Enabled() || !inSession || !playing {
       if !inSession {
@@ -124,6 +109,35 @@ public class TandemHostWorld {
       this.HostTick(now);
     } else {
       this.GuestTick();
+    }
+  }
+
+  // The game's word on the join's save, or its lapse: the join now.
+  private func JoinSaveTick(now: Float) -> Void {
+    // No word of the game's quick save (one it refused may never be
+    // answered: not known): the join goes on without the host's world, as
+    // for a failure (progression.md, "The trip home", step 1: 30 s).
+    if this.m_joinSaving && this.m_joinResult == 0 && now - this.m_joinAskedAt >= 30.0 {
+      TandemNative.Log("host world: no word of the save before the join in 30 s: counted as failed");
+      this.m_joinResult = -1;
+    }
+    if this.m_joinSaving && this.m_joinResult != 0 {
+      let success = this.m_joinResult > 0;
+      this.m_joinSaving = false;
+      this.m_joinResult = 0;
+      if !success {
+        // No such save: nothing is owed its stamp.
+        let story = this.m_story;
+        if IsDefined(story) {
+          story.RecordStamps(this.m_owedBefore, story.RecordTook());
+        }
+        TandemWorldOverlay.JoinStampDrop();
+      }
+      this.m_record.JoinSaved(success);
+      let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
+      if IsDefined(system) {
+        system.JoinAfterSave(this.m_joinKind, this.m_joinTarget, success);
+      }
     }
   }
 
@@ -507,6 +521,21 @@ public class TandemHostWorld {
     this.m_joinTarget = target;
     this.m_joinSaving = true;
     this.m_joinResult = 0;
+    this.m_joinAskedAt = this.m_now;
+    // What our save was owed before (put back if the save is not written).
+    let story = this.m_story;
+    if IsDefined(story) {
+      this.m_owedBefore = story.RecordOwed();
+    }
+    // A save locked now (a fight, a scene, our own lock in a session or
+    // while a session's state is cleaned up, the gains being given) cannot
+    // be written: failed at once, on the next tick, not after the 30 s.
+    let locks: array<gameSaveLock>;
+    if GameInstance.IsSavingLocked(this.m_game, locks) {
+      TandemNative.Log(s"host world: saving is locked now (\(ArraySize(locks)) lock(s)): the join goes on without the save of our own world");
+      this.m_joinResult = -1;
+      return true;
+    }
     let handler = GameInstance.GetSystemRequestsHandler();
     if !this.m_listening {
       handler.RegisterToCallback(n"OnSavingComplete", this, n"OnJoinSaved");
@@ -514,9 +543,7 @@ public class TandemHostWorld {
     }
     // The save says which session it is the home of (the stamp its record
     // takes): the record is given to this save whatever its V reads like.
-    let story = this.m_story;
     if IsDefined(story) {
-      this.m_owedBefore = story.RecordOwed();
       story.RecordStamps(TandemWorldOverlay.JoinStamp(), story.RecordTook());
     }
     TandemNative.Log("host world: saving our own world before the join");

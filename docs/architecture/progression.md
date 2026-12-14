@@ -525,8 +525,13 @@ and `VRecord.reds`:
    (step 4's rounds, no save), and the session's record goes on with it.
    Then the baseline: its V's tier 1
    (`vrecord::Snapshot`). The overlay waits for the save's word
-   (`OnSavingComplete(success)`); no word in 30 s, or a failure: no
-   overlay for the session (`host world`, a notice).
+   (`OnSavingComplete(success)`); no word in 30 s, a failure, or a save
+   locked when it is asked (a fight, a scene, a session's own lock;
+   whether the game answers a quick save it refuses is not known, to check
+   in game): no overlay for the
+   session (`host world`, a notice). (The 30 s and the lock were not in
+   the script before 2026-12-14: a refused save held the join until the
+   menu's join was chosen again.)
 2. **The session**: the game's saves locked as before. The V's record
    (baseline and now) is written to its own file beside `tandem.ini`
    (`vrecord-<stamp>.txt`: "The records waiting", below) every 5 s, at a save the player asks for (whole: "A guest's save in a
