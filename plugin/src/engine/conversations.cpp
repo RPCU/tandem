@@ -50,6 +50,9 @@ constexpr auto kFeature = feature::kConversationOptions;
 // Measured on 2.51 (2.50: IssueLoadingRequestByPath, 1250309504): the
 // request the by-path wrapper built, the SDK's ResourceRequest as it defaults.
 constexpr std::uint32_t kLoad = 2365013187; // ResourceLoader_IssueLoadingRequest
+// The SDK's ResourceLoader::Get resolves its hash through UniversalReloc,
+// which ends the process on a missing one: found through Find first.
+constexpr std::uint32_t kLoaderInstance = 2017202228; // the SDK's ResourceLoader
 using Token = RED4ext::SharedPtr<RED4ext::ResourceToken<>>;
 using LoadFn = std::uintptr_t (*)(RED4ext::ResourceLoader *, Token &,
                                   const RED4ext::ResourceRequest &);
@@ -183,6 +186,7 @@ bool CheckConversations() {
                       l.optionSize >= l.optionCondition + 16 && l.conditionType &&
                       offset(l.comparison, "factName");
   g_load = Find<LoadFn>(kFeature, "the resource loader's load request", kLoad);
+  const bool loader = FindAddress(kFeature, "the resource loader (SDK)", kLoaderInstance) != 0;
   if (!layout) {
     FeatureOff(kFeature, "scnSceneResource, scnSceneGraph, scnChoiceNode(Option), "
                          "questFactsDBCondition or questVarComparison_ConditionType differ from "
@@ -190,7 +194,7 @@ bool CheckConversations() {
                          "whole on a guest");
     return false;
   }
-  if (!g_load)
+  if (!g_load || !loader)
     return false;
   g_layout = l;
   g_ok = true;
