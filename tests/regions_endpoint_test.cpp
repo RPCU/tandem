@@ -419,6 +419,30 @@ TEST_CASE("a save loaded inside the session: the loader's NPCs and bodies go, no
   CHECK(s->h.proxies.contains(guests));
 }
 
+TEST_CASE("a body dropped on parting from its owner is not spoken of to that game again") {
+  // sim-fuzz --players 4, seed 7019: a guest that parted from the host let
+  // the body of the host's knocked out NPC go; linked again, it heard that
+  // body's reaction (authority.not-shared). Witnesses no more.
+  auto s = Start();
+  s->h.Announce(1);
+  const auto npc = MakeNpcId(s->host->You(), 1);
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(npc); }));
+  s->host->SendNpcGone({.npc = npc, .reason = proto::kGoneKnockedOut, .killer = s->host->You()});
+  REQUIRE(s->Until([&] { return s->ga.gones[npc].size() == 1; }));
+  Place(*s->host, 0);
+  Place(*s->a, 1000);
+  REQUIRE(s->Until([&] { return s->ga.gones[npc].size() == 2; }));
+  Place(*s->a, 0);
+  REQUIRE(s->Until([&] { return s->a->LinkedWith(1) && s->host->LinkedWith(s->a->You()); }));
+  s->For(200ms);
+  // The host's body is killed where it lies, ragdolls: words for its witnesses.
+  s->host->SendNpcGone({.npc = npc, .reason = proto::kGoneDead, .killer = s->host->You()});
+  s->host->SendNpcReaction({.npc = npc, .type = 7});
+  s->For(300ms);
+  const std::vector<std::uint8_t> left{proto::kGoneKnockedOut, proto::kGoneAway};
+  CHECK(s->ga.gones[npc] == left);
+}
+
 TEST_CASE("only the owner speaks for an NPC") {
   auto s = Start(true);
   s->h.Announce(5);
