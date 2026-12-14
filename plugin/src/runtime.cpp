@@ -53,6 +53,7 @@ void Runtime::Start(proto::Body body) {
     // by the net thread. Before it, the welcome itself tells the scripts.
     Story::Get().WorldAnew();
     ForgetActorPoses();
+    ForgetPuppetsAnew();
     m_worldAnew.store(true);
     log::Info("session: a world loaded inside the session: our scripts are new, told the "
               "session again");
@@ -2634,6 +2635,36 @@ void Runtime::ForgetNpcPuppets() {
       slot.keepsController.store(false);
     }
   }
+}
+
+// A save loaded inside the session (Start, research §13.349): every body of
+// the old world went with it, and the scripts that registered and held them
+// (no detach ran to let go). Left, an NPC proxy held at the load (a seat it
+// waits for, a carry, a workspot) or a V puppet whose activity ended during
+// it stayed held under the new body of its id, its controller idle and its
+// snaps dropped; a proxy never built again kept its slot, the room of the
+// new world's proxies shrinking at each load.
+void Runtime::ForgetPuppetsAnew() {
+  std::size_t forgotten = 0;
+  for (auto &slot : m_puppets) {
+    if (slot.entity.load() != 0)
+      ++forgotten;
+    slot.player.store(0);
+    slot.entity.store(0);
+    slot.wantsController.store(false);
+    slot.keepsController.store(false);
+  }
+  std::size_t held = 0;
+  {
+    std::lock_guard _(m_heldLock);
+    held = m_heldPuppets.size();
+    m_heldPuppets.clear();
+  }
+  {
+    std::lock_guard _(m_snapsLock);
+    m_snaps.clear();
+  }
+  log::Info("session: the old world's {} puppet slot(s) and {} hold(s) forgotten", forgotten, held);
 }
 
 proto::PlayerId Runtime::PuppetPlayer(std::uint64_t entityHash) const {
