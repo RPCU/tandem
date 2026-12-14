@@ -444,4 +444,11 @@ bool NoiseGate::ShouldSend(std::uint8_t stim, std::uint64_t nowUs) {
   m_atUs[slot] = nowUs;
   return true;
 }
+std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool fighting) {
+  if (bike || !passengerSeat)
+    return kSeatDeathThrown;
+  if (fighting)
+    return driverSeat ? kSeatDeathDriverFighting : kSeatDeathThrown;
+  return kSeatDeathSlumped;
+}
 } // namespace tandem::presence

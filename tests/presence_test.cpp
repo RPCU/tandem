@@ -543,3 +543,15 @@ TEST_CASE("a V's status visuals are one set, and a puppet starts and stops what 
   // A vanished V: everything it showed ends.
   CHECK(presence::StatusDiff(both, none) == presence::StatusChange{.ended = {10, 20}});
 }
+
+TEST_CASE("a death in a seat plays the seat's animation, as VehicleDeathTask picks it") {
+  // A bike, or a slot that is not a seat: thrown off, a ragdoll.
+  CHECK(presence::SeatDeathType(true, true, true, false) == presence::kSeatDeathThrown);
+  CHECK(presence::SeatDeathType(false, false, false, false) == presence::kSeatDeathThrown);
+  // In combat: the driver's own death at the wheel, any other seat thrown.
+  CHECK(presence::SeatDeathType(false, true, true, true) == presence::kSeatDeathDriverFighting);
+  CHECK(presence::SeatDeathType(false, true, false, true) == presence::kSeatDeathThrown);
+  // Out of combat (a street driver, a passenger): slumped where it sat.
+  CHECK(presence::SeatDeathType(false, true, true, false) == presence::kSeatDeathSlumped);
+  CHECK(presence::SeatDeathType(false, true, false, false) == presence::kSeatDeathSlumped);
+}
