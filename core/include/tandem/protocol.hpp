@@ -110,7 +110,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 47: World's rain wetness (the host's puddles and moisture, world.md) and
 // WorldItem's machine (a vending machine's can, loot.md); a game of 46
 // cannot read either.
-inline constexpr std::uint16_t kProtocolVersion = 47;
+// 48: NoReturn appended (the host passed a point of no return, told to its
+// guests once: story-coop.md, decision 5; a game of 47 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 48;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -4059,6 +4061,22 @@ struct NpcDefeat {
 // An NPC, a player id of the session's range.
 bool Fits(const NpcDefeat &defeat);
 
+// The host passed a point of no return (appended, protocol 48;
+// story-coop.md, decision 5, plan step 7): its game showed what the story
+// shows there, the prompt of the ending's rewards
+// (ShowPointOfNoReturnPromptEvent, final.reds 2.51:393051). Host to guests,
+// Event channel, a story message and a one-shot (never kept, never in a
+// resync: a guest who joins later is in the ending already): each guest is
+// told once, in the warning line, that the ending follows and that the
+// host's credits send it home.
+inline constexpr std::uint8_t kNoReturnPrompt = 1; // the game's prompt was shown
+struct NoReturn {
+  std::uint8_t how{kNoReturnPrompt}; // what told the host's game (kNoReturn*)
+  friend bool operator==(const NoReturn &, const NoReturn &) = default;
+};
+// A known `how`.
+bool Fits(const NoReturn &passed);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4084,7 +4102,7 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4094,7 +4112,8 @@ bool operator==(const Message &a, const Message &b);
 
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
-// WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes):
+// WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes,
+// NoReturn):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),

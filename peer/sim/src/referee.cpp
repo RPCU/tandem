@@ -44,6 +44,8 @@ TANDEM_SAID_BY(Host, Subtitle)
 TANDEM_SAID_BY(Host, ChoiceHub)
 TANDEM_SAID_BY(Host, QuestReward)
 TANDEM_SAID_BY(Host, StoryEffect)
+// The host past a point of no return: its story's word (story-coop.md).
+TANDEM_SAID_BY(Host, NoReturn)
 TANDEM_SAID_BY(Host, GameOver)
 TANDEM_SAID_BY(Host, Difficulty)
 TANDEM_SAID_BY(Host, Digest)
@@ -1258,6 +1260,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = !finite || p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::NpcDefeat>) {
           // An NPC, a player of the session's range.
+          inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::NoReturn>) {
+          // A known way the host's game told it.
           inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&

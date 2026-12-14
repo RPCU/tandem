@@ -70,6 +70,7 @@ public native struct TandemStoryEvent {
   // 2 Dogtown open, 4 its V in Watson, 8 in Dogtown);
   // 47 the host's open-world activities done changed (player: the host,
   // index: how many; shown on our pins by TandemStory.ActivitiesSteps);
+  // 48 the host passed a point of no return (player: the host; told once);
   // scene replay (a guest; docs/architecture/scene-replay.md):
   // 50 the host's scene begins (line: the scene, hash: its play, state: the
   // host's tier, flags: 1 skipping 2 held 8 staged, duration: seconds it has
@@ -432,6 +433,11 @@ public native class TandemStory extends IScriptable {
   // player: a moment's always, a quest's unless our story is frozen
   // (story::JoinHeldBy).
   public static native func JoinHeldBy(reason: String, storyFrozen: Bool) -> Bool;
+  // The game's point-of-no-return prompt was shown (from any thread: one
+  // flag); each tick: the host in a session tells its guests, once
+  // (story::TellNoReturn; true: told now).
+  public static native func NoteNoReturn() -> Void;
+  public static native func TellNoReturn(host: Bool, inSession: Bool) -> Bool;
   // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
   public static native func SameState(now: Int32, before: Int32) -> Bool;
   public static native func PutBackTo(now: Int32, before: Int32) -> Int32;

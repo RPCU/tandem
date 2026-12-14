@@ -2491,3 +2491,21 @@ TEST_CASE("who left an NPC defeated is its owner's reliable word, appended, a on
   CHECK_FALSE(Decode(Encode(NpcDefeat{.npc = 7})).has_value());
   CHECK_FALSE(Decode(Encode(NpcDefeat{.npc = 7, .by = kMaxPlayerId + 1})).has_value());
 }
+
+TEST_CASE("the host past a point of no return: a story one-shot, reliable, appended") {
+  const NoReturn passed;
+  RoundTrips(passed);
+  CHECK(Message(passed).index() == Message(NpcDefeat{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 48);
+  CHECK(std::string_view(NameOf(passed)) == "NoReturn");
+  CHECK(ChannelOf(passed) == Channel::Event);
+  CHECK(IsReliable(passed));
+  CHECK(IsStory(passed));
+  CHECK_FALSE(IsCombat(passed));
+  // Told once: never said again by a resync, never kept for a joiner.
+  CHECK(tandem::consistency::IsOneShot(passed));
+  CHECK(Encode(passed).size() == 2);
+  // A way the protocol does not know: refused.
+  CHECK_FALSE(Decode(Encode(NoReturn{.how = 0})).has_value());
+  CHECK_FALSE(Decode(Encode(NoReturn{.how = 2})).has_value());
+}

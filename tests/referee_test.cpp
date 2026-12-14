@@ -2428,3 +2428,14 @@ TEST_CASE("referee: the host's rain wetness is 0..1 or none") {
       kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.not-finite"});
 }
+
+TEST_CASE("referee: a point of no return is the host's word, in a known way") {
+  auto guest = Guest();
+  guest.Received(1, proto::NoReturn{}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NoReturn{.how = 9}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+  auto host = Host();
+  host.Received(2, proto::NoReturn{}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+}

@@ -155,6 +155,14 @@ TEST_CASE("story rules: a phase's owner by the listed phases above it, a quest's
   CHECK(story::OwnerBelow(-1, -1, 3, -1, 1) == P::Gig);
 }
 
+TEST_CASE("story rules: the point of no return is told by the host in a session") {
+  CHECK(story::TellNoReturn(true, true, true));
+  // A guest's game runs no ending; solo, the game's own prompt alone.
+  CHECK_FALSE(story::TellNoReturn(true, false, true));
+  CHECK_FALSE(story::TellNoReturn(true, true, false));
+  CHECK_FALSE(story::TellNoReturn(false, true, true));
+}
+
 TEST_CASE("story rules: the credits end the session of the game they roll on") {
   CHECK(story::CreditsEndSession(true, true));
   // Solo, the game's own credits: nothing of ours.

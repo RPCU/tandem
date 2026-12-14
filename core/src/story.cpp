@@ -836,6 +836,10 @@ bool PrivateUndressed(bool undressed, std::int32_t tier) { return undressed && t
 
 bool CreditsEndSession(bool credits, bool inSession) { return credits && inSession; }
 
+bool TellNoReturn(bool prompted, bool host, bool inSession) {
+  return prompted && host && inSession;
+}
+
 bool JoinHeldBy(std::string_view reason, bool storyFrozen) {
   if (reason.empty() || reason == "None")
     return false;

@@ -2836,6 +2836,8 @@ private:
 //                                weapons away); off: lifted
 //   effect RECORD on|off         a story status effect on the host's V
 //                                (a relic glitch: BaseStatusEffect.JohnnySicknessLow)
+//   noreturn                     the host passed a point of no return
+//                                (proto::NoReturn: told once)
 //   replacer on|off              the host plays as Johnny (StoryState flag)
 //   fasttravel on|off            off: the host's quest blocks fast travel
 //                                (StoryState's kStoryNoFastTravel); on: lifted
@@ -3241,6 +3243,8 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
       return proto::StoryGates{.flags = static_cast<std::uint8_t>(std::stoi(a[0]))};
     if (step.verb == "effect" && a.size() >= 2)
       return proto::StoryEffect{.effect = TweakDBID(a[0]), .applied = a[1] == "on"};
+    if (step.verb == "noreturn")
+      return proto::NoReturn{};
     if (step.verb == "world" && !a.empty()) {
       proto::Elsewhere away{.place = PlaceNamed(a[0])};
       for (std::size_t i = 1; i < a.size(); ++i) {
@@ -3330,6 +3334,8 @@ std::string Describe(const tandem::proto::Message &message) {
   }
   if (const auto *gates = std::get_if<proto::StoryGates>(&message))
     return std::format("story gates: player {} flags {}", gates->player, gates->flags);
+  if (std::holds_alternative<proto::NoReturn>(message))
+    return "story: the host passed a point of no return";
   if (const auto *world = std::get_if<proto::HostWorld>(&message))
     return std::format("host world: {} facts, {} entries of player {} (catalogue {})",
                        world->facts.size(), world->entries.size(), world->player,

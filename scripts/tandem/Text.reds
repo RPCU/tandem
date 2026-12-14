@@ -598,6 +598,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Story-SceneStarted", "{1} started a scene");
     this.Text("Tandem-Story-Busy", "{1} is busy");
     this.Text("Tandem-Story-Join", "Join {1}");
+    this.Text("Tandem-Story-NoReturn", "{1} passed the point of no return: the ending follows. At its credits you go home");
     this.Text("Tandem-Scene-InScene", "{1} is in a scene");
     this.Text("Tandem-Scene-Watch", "Watch the scene");
     this.Text("Tandem-Scene-LeaveCamera", "Leave the camera");
@@ -1261,6 +1262,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Story-SceneStarted", "{1} a lancé une scène");
     this.Text("Tandem-Story-Busy", "{1} est occupé(e)");
     this.Text("Tandem-Story-Join", "Rejoindre {1}");
+    this.Text("Tandem-Story-NoReturn", "{1} a passé le point de non-retour : la fin suit. À son générique, vous rentrez chez vous");
     this.Text("Tandem-Scene-InScene", "{1} est dans une scène");
     this.Text("Tandem-Scene-Watch", "Regarder la scène");
     this.Text("Tandem-Scene-LeaveCamera", "Quitter la caméra");

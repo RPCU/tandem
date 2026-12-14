@@ -106,6 +106,8 @@ IncomingCallGameController.GetIncomingContact 9c4b6c91c974 2.51
 InitialLoadingScreenLogicController.OnInitialize a716f24f0c3d 2.51
 InitialLoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
 Inventory.OnInteractionUsed 4d205274641c 2.51
+InvisibleSceneStash.OnQuestDressPlayer a7f36ea7ecb3 ?
+InvisibleSceneStash.OnQuestUndressPlayer d6b2f9823ed2 ?
 IsTargetObjectPlayer.Check b12437f8634c 2.51
 KurtzBossComponent.OnAIEvent cd1295b23ac0 2.51
 KurtzComponent.OnAIEvent da094cbd5a14 2.51
@@ -126,6 +128,8 @@ MeleeStrongAttackEvents.ApplyRelicMeleewareDamageToTarget f8bf66c0dfa2 2.51
 MenuScenario_ArcadeMinigame.OnEnterScenario 8e64e48c2b5c 2.51
 MenuScenario_BaseMenu.OnLeaveScenario 2e426cf4e918 2.51
 MenuScenario_CharacterCustomizationMirror.OnEnterScenario 448aa58e5480 2.51
+MenuScenario_FinalBoards.OnEnterScenario 2f7ccd7cfb93 ?
+MenuScenario_FinalBoardsEp1.OnEnterScenario 441be57ec515 ?
 MenuScenario_HubMenu.OnEnterScenario 9eb309901ef0 2.51
 MenuScenario_NetworkBreach.OnEnterScenario ec17cb4e74cf 2.51
 MenuScenario_PauseMenu.OnBack 6edb92129a73 2.51
@@ -192,6 +196,7 @@ PlayerPuppet.OnStatusEffectApplied ad85bba5a2ec 2.51
 PlayerPuppet.OnStatusEffectRemoved 959d1150bdf6 2.51
 PlayerPuppet.OnStoppedBeingTrackedAsHostile 7a9cd0c33099 2.51
 PoliceAgentRegistry.IsPoliceInCombatWithPalyer 91ee7e8a34f3 2.51
+PopupsManager.OnSpawnPonRRewardsScreen 1dcf1c8fb381 ?
 PreventionSystem.ChangeHeatStage 00bb5ed017a3 2.51
 PreventionSystem.CombatStartedRequestToPreventionSystem 9cb994bd8a92 2.51
 PreventionSystem.OnCombatStartedRequest 160914714e05 2.51
