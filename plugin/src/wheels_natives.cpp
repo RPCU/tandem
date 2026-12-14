@@ -201,12 +201,20 @@ struct TandemWheels : Red::IScriptable {
   // The world goes, or the session: nothing of it is removed any more (the
   // queues held their bodies alive past their world).
   static void ForgetDisposals() {
-    std::scoped_lock lock(g_disposeLock);
-    g_disposals.clear();
-    g_systemOnly.clear();
-    g_disposalWaits.clear();
-    g_hides.clear();
-    g_watched.clear();
+    // Let go of out of the lock: a handle of ours that is the last one frees
+    // its entity as it goes, an engine call (AGENTS.md, no lock of ours
+    // across one).
+    std::vector<Red::Handle<Red::ent::Entity>> disposals, systemOnly;
+    std::vector<Hide> hides;
+    std::vector<Watched> watched;
+    {
+      std::scoped_lock lock(g_disposeLock);
+      disposals.swap(g_disposals);
+      systemOnly.swap(g_systemOnly);
+      hides.swap(g_hides);
+      watched.swap(g_watched);
+      g_disposalWaits.clear();
+    }
   }
   // gamePuppet.HideIrreversibly done the engine's way for a body of ours we
   // hold back (Npcs.reds Suppress, a body handed over, a disposed corpse):

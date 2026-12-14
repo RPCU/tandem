@@ -102,6 +102,7 @@ ProjectileLauncherRound < ItemObject < TimeDilatable < GameObject < GameEntity <
 QuestMappinController < BaseQuestMappinController < BaseInteractionMappinController < BaseMappinBaseController < inkLogicController < inkILogicController < IScriptable
 QuickHackMappinController < BaseInteractionMappinController < BaseMappinBaseController < inkLogicController < inkILogicController < IScriptable
 QuickMeleeEvents < WeaponEventsTransition < WeaponTransition < DefaultTransition < StateFunctor < IScriptable
+QuickSlotsManager < ScriptableComponent < GameComponent < IComponent < IScriptable
 QuickhacksListGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 ReactionManagerComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 ReloadEvents < WeaponEventsTransition < WeaponTransition < DefaultTransition < StateFunctor < IScriptable

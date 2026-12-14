@@ -138,10 +138,17 @@ public abstract class TandemRideCommands {
       TandemNative.Log("vehicle ride: out");
     } else if StrBeginsWith(command, "vehicle radio wheel ") {
       // (test) vehicle radio wheel N: station N of the radio wheel picked,
-      // as QuickSlotsManager.SendRadioEvent sends it to the car V sits in.
+      // through QuickSlotsManager.SendRadioEvent as the radio popup does
+      // (our wrap tells TandemRadio it was our V's pick), and to the car V
+      // sits in (the manager sends it there only when it saw V get in, which
+      // our test ride's mount may not tell it).
       let player = GetPlayer(system.GetGameInstance());
       let car: wref<VehicleObject>;
       if VehicleComponent.GetVehicle(system.GetGameInstance(), player, car) && IsDefined(car) {
+        let slots = player.GetQuickSlotsManager();
+        if IsDefined(slots) {
+          slots.SendRadioEvent(true, true, StringToInt(StrAfterLast(command, " "), 0));
+        }
         let event = new VehicleRadioEvent();
         event.toggle = true;
         event.setStation = true;
