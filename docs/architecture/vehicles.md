@@ -281,7 +281,9 @@ seat|stream` (a seated puppet's hips: their height only, or its
   in a remote player's car (our copy of it) sets the copy to the driver's
   radio the game's way (a `VehicleRadioEvent` on the car, as the radio
   popup does), checks a second later and falls back to the receiver
-  natives (twice at most), and asks its own copy of the station for the
+  natives (twice at most; a car that played the driver's station and then
+  another was changed here, by the passenger's own radio wheel: kept until
+  the driver changes theirs, scenario `radio-wheel`), and asks its own copy of the station for the
   driver's song when another plays
   (`AudioSystem.RequestSongOnRadioStation`). The game exposes no playback
   position, so the target is the same station and, best effort, the same

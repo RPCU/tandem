@@ -40,6 +40,10 @@ public abstract class VmStubsPuppets {
     return dressed && seatChanged;
   }
 
+  public static func TandemPuppetRules_YieldsSeat(yielded: Bool, driverSeat: Bool, claimed: Bool) -> Bool {
+    return claimed && !yielded && !driverSeat;
+  }
+
   public static func TandemPuppetRules_SeatStep(wantsSeat: Bool, seatRetryAt: Float, seated: Bool, seatCheckAt: Float, now: Float) -> Int32 {
     if wantsSeat && now >= seatRetryAt {
       return 1;

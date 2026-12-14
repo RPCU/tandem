@@ -31,6 +31,10 @@ Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now) {
 
 bool Reseats(bool dressed, bool seatChanged) { return dressed && seatChanged; }
 
+bool YieldsSeat(bool yielded, bool driverSeat, bool claimed) {
+  return claimed && !yielded && !driverSeat;
+}
+
 Seat SeatStep(bool wantsSeat, float seatRetryAt, bool seated, float seatCheckAt, float now) {
   if (wantsSeat && now >= seatRetryAt)
     return Seat::Try;

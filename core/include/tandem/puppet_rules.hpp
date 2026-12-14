@@ -38,6 +38,10 @@ Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now);
 // Its seat: changed (once dressed), then tried until it sits, checked while
 // seated when due.
 bool Reseats(bool dressed, bool seatChanged);
+// Its seat given up to someone of the world it sits in (claimed: an NPC
+// reserved it or is mounted there too, the host's scene seating its
+// companion): once per seat said, never the driver's.
+bool YieldsSeat(bool yielded, bool driverSeat, bool claimed);
 enum class Seat : std::uint8_t { Keep = 0, Try = 1, Check = 2 };
 Seat SeatStep(bool wantsSeat, float seatRetryAt, bool seated, float seatCheckAt, float now);
 // Its car's copy follows its player's word, unless it is the car our V is at

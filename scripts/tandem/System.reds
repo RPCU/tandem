@@ -53,6 +53,9 @@ public class TandemPuppet {
   // many times it was seated again for being off it.
   public let seatCheckAt: Float;
   public let seatTries: Int32;
+  // It gave its seat up to someone of our world (TandemSeats.CheckSeat):
+  // once per seat it is said in.
+  public let seatYielded: Bool;
   // Rides (Transit.reds): the rides received we acted on; on the NCART, 1
   // seated in a train of ours, 2 hidden and carried along; that train; when
   // the hidden body was last placed; the notices shown; its last station.
@@ -155,6 +158,7 @@ public class TandemSystem extends ScriptableSystem {
   // (test) "ride npc": the NPC to seat in our vehicle once it exists.
   public let m_rideNpc: EntityID;
   public let m_rideNpcSeated: Bool;
+  public let m_rideNpcSlot: CName;
   private let m_world: ref<TandemWorld>;
   private let m_pause: ref<TandemPause>;
   private let m_radio: ref<TandemRadio>;

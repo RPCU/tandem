@@ -29,8 +29,15 @@
     offers use): **Ride with NAME** (the phone key) or **Follow** (the
     reject key held); nothing chosen in 6 s while still near is riding;
     walking off (30 m) or getting into a car of its own is following.
-    - _Ride, a free seat_ (a passenger or gunner seat nobody holds, never
-      the driver's): seated in it, as the scene seats a companion.
+    - _Ride, a free seat_ (a passenger or gunner seat nobody holds nor
+      reserved, `AIVehicleAgent.IsSeatReserved`; never the driver's):
+      seated in it, as the scene seats a companion. A seat the host's
+      scene later wants (an NPC reserves it, or is mounted in it beside the
+      puppet) is given up on the host, once per seat said
+      (`puppets::YieldsSeat`, `TandemSeats.CheckSeat`): the puppet sits in
+      another free seat or is hidden until one frees; the guest's own V
+      keeps its seat there, the NPC's proxy taking another (to check in
+      game: scenario `ride-seat-wanted`).
     - _No free seat_ (two-seat cars: the host with Panam or Johnny
       beside it, an NPC driving the host; 2026-11-27, the user's rule: a
       seat or nothing): the guest is not asked to ride. Within 20 m of the

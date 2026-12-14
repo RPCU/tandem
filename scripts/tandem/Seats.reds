@@ -67,6 +67,7 @@ public abstract class TandemSeats {
     puppet.wantsSeat = false;
     puppet.seatRetryAt = 0.0;
     puppet.seatTries = 0;
+    puppet.seatYielded = false;
     // Hidden for want of a seat: seen again (TrySeat hides it again if the
     // new seat is taken too).
     TandemVisibility.Show(game, puppet.player, n"noseat", 0.3);
@@ -202,6 +203,21 @@ public abstract class TandemSeats {
     let car = GameInstance.FindEntityByID(game, puppet.seatedIn) as GameObject;
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
     if !IsDefined(car) || !IsDefined(body) {
+      return;
+    }
+    // Its seat wanted by someone of our world: the host's scene seating its
+    // companion where a guest's puppet sits (an NPC on its way reserves the
+    // seat, or is mounted there beside it). Given up, once per seat said:
+    // seated elsewhere or hidden until a seat frees (TrySeat), never in the
+    // scene's way. Not the driver's (Remount).
+    if TandemPuppetRules.YieldsSeat(puppet.seatYielded, VehicleComponent.IsDriverSlot(puppet.seatedSlot), TandemVehicles.SeatClaimed(game, car as VehicleObject, puppet.seatedSlot, puppet.id)) {
+      puppet.seatYielded = true;
+      TandemNative.Log(s"player \(puppet.player): its seat \(NameToString(puppet.seatedSlot)) is wanted here (reserved, or someone mounted in it): given up");
+      TandemVehicles.Unseat(game, body, puppet.seatedIn, puppet.seatedSlot);
+      puppet.seatedIn = EntityID.FromHash(0ul);
+      puppet.wantsSeat = true;
+      puppet.seatRetryAt = system.Now() + 0.2;
+      puppet.seatCheckAt = 0.0;
       return;
     }
     let at = TandemVehicles.InCar(car, body.GetWorldPosition());

@@ -576,6 +576,9 @@ struct TandemPuppetRules : Red::IScriptable {
   static bool Reseats(bool dressed, bool seatChanged) {
     return puppets::Reseats(dressed, seatChanged);
   }
+  static bool YieldsSeat(bool yielded, bool driverSeat, bool claimed) {
+    return puppets::YieldsSeat(yielded, driverSeat, claimed);
+  }
   // SeatStep: 0 keep, 1 tried, 2 checked.
   static std::int32_t SeatStep(bool wantsSeat, float seatRetryAt, bool seated, float seatCheckAt,
                                float now) {
@@ -851,6 +854,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(StandsIn);
   RTTI_METHOD(ArmStep);
   RTTI_METHOD(Reseats);
+  RTTI_METHOD(YieldsSeat);
   RTTI_METHOD(SeatStep);
   RTTI_METHOD(FollowsCar);
   RTTI_METHOD(Posed);

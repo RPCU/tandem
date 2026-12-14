@@ -50,6 +50,10 @@ TEST_CASE("puppets: a seat changed, tried until it sits, checked while seated; i
   CHECK(puppets::Reseats(true, true));
   CHECK_FALSE(puppets::Reseats(false, true));
   CHECK_FALSE(puppets::Reseats(true, false));
+  CHECK(puppets::YieldsSeat(false, false, true));        // the scene's NPC wants it
+  CHECK_FALSE(puppets::YieldsSeat(true, false, true));   // given up once already
+  CHECK_FALSE(puppets::YieldsSeat(false, true, true));   // never the driver's
+  CHECK_FALSE(puppets::YieldsSeat(false, false, false)); // nobody wants it
   CHECK(puppets::SeatStep(true, 5.0f, true, 1.0f, 5.0f) == Seat::Try);
   CHECK(puppets::SeatStep(true, 5.1f, true, 1.0f, 5.0f) == Seat::Check); // not yet: checked
   CHECK(puppets::SeatStep(false, 0.0f, true, 5.0f, 5.0f) == Seat::Check);

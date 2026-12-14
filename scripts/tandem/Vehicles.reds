@@ -229,14 +229,38 @@ public abstract class TandemVehicles {
     return new Vector4(Vector4.Dot(d, car.GetWorldRight()), Vector4.Dot(d, car.GetWorldForward()), Vector4.Dot(d, car.GetWorldUp()), 0.0);
   }
 
-  // Nobody sits in `slot`, or `child` itself does.
-  public static func FreeFor(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName, child: EntityID) -> Bool {
-    if !VehicleComponent.IsSlotOccupied(game, vehicle.GetEntityID(), slot) {
+  // Someone of our world wants `slot` of `vehicle`, where `child` sits or
+  // would: an NPC on its way reserved it (the vehicle's AI seat
+  // reservations, AIVehicleAgent.IsSeatReserved, as the game's own
+  // VehicleComponent.HasFreeSeat reads them), or another body is mounted in it.
+  public static func SeatClaimed(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName, child: EntityID) -> Bool {
+    if !IsDefined(vehicle) {
+      return false;
+    }
+    let ai = vehicle.GetAIComponent();
+    if IsDefined(ai) && ai.IsSeatReserved(slot) {
       return true;
     }
-    let mine = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithIds(child);
-    return mine.parentId == vehicle.GetEntityID() && Equals(mine.slotId.id, slot);
+    let slotId: MountingSlotId;
+    slotId.id = slot;
+    let info = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), vehicle.GetEntityID(), slotId);
+    return EntityID.IsDefined(info.childId) && info.childId != child;
   }
+
+  // Nobody sits in `slot` nor reserved it (SeatClaimed), or `child` itself
+  // sits there.
+  public static func FreeFor(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName, child: EntityID) -> Bool {
+    let mine = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithIds(child);
+    if mine.parentId == vehicle.GetEntityID() && Equals(mine.slotId.id, slot) {
+      return true;
+    }
+    let ai = vehicle.GetAIComponent();
+    if IsDefined(ai) && ai.IsSeatReserved(slot) {
+      return false;
+    }
+    return !VehicleComponent.IsSlotOccupied(game, vehicle.GetEntityID(), slot);
+  }
+
 
   // Every teleport of ours of a vehicle: only once its physics are ready
   // (a copy just spawned has them a few frames late, and the engine's

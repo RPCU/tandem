@@ -34,6 +34,9 @@ public class TandemRadio {
   private let m_applied: Int32;
   private let m_appliedAt: Float;
   private let m_retries: Int32;
+  // The car played the driver's radio since it was last said: a change
+  // after that is made here (our V's radio wheel, as a passenger may).
+  private let m_matched: Bool;
   private let m_requestedTrack: CName;
   private let m_requestedAt: Float;
   private let m_pocketBlocked: Bool;
@@ -161,6 +164,7 @@ public class TandemRadio {
       this.m_applied = changes;
       this.m_appliedAt = now;
       this.m_retries = 2;
+      this.m_matched = false;
       if !matches {
         this.SetRadio(car, wantOn, wantStation, false);
       }
@@ -176,7 +180,16 @@ public class TandemRadio {
       this.m_appliedAt = now;
       let playing = TandemRadio.Describe(isOn, isStation);
       let wanted = TandemRadio.Describe(wantOn, wantStation);
-      if this.m_retries > 0 {
+      if this.m_matched {
+        // Our V picked another station on its radio wheel (vanilla lets a
+        // passenger): its own choice, heard here until the driver changes
+        // theirs, not set back (twice, then a "radio not matched" fallback
+        // for what was no failure).
+        if this.m_retries >= 0 {
+          this.m_retries = -1;
+          TandemNative.Log(s"radio: player \(driver)'s car changed here to \(playing) (the driver's is \(wanted)): ours until the driver changes theirs");
+        }
+      } else if this.m_retries > 0 {
         this.m_retries -= 1;
         this.SetRadio(car, wantOn, wantStation, true);
         TandemNative.Log(s"radio: player \(driver)'s car was \(playing), set again to \(wanted)");
@@ -185,6 +198,9 @@ public class TandemRadio {
         TandemNative.Log(s"radio: player \(driver)'s car stays \(playing) instead of \(wanted): left so");
         TandemDegraded.Fallback("radio not matched", s"player \(driver)'s car stays \(playing) instead of \(wanted)");
       }
+    }
+    if matches {
+      this.m_matched = true;
     }
     if wantOn && matches {
       this.FollowSong(car, driver, wantStation, now);
