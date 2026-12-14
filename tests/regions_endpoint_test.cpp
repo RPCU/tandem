@@ -39,7 +39,7 @@ struct Game {
   std::vector<proto::NpcId> asked;
   int duplicateSpawns{}, strayGones{}, hits{}, strikes{}, effects{}, hacks{}, actions{}, replies{},
       noises{}, playerHits{}, cues{}, shotsAt{}, shotHits{}, states{}, lost{}, playerHacks{},
-      areaHits{}, npcWords{};
+      areaHits{}, npcWords{}, kills{};
   bool refuse{}, fail{};
   std::vector<proto::PlayerId> linked;
   std::set<proto::PlayerId> everLinked; // every player a RegionsChanged named
@@ -89,6 +89,7 @@ struct Game {
       else if (const auto *combat = std::get_if<events::Combat>(&event)) {
         strikes += std::holds_alternative<proto::NpcStrike>(combat->message) ? 1 : 0;
         areaHits += std::holds_alternative<proto::AreaHit>(combat->message) ? 1 : 0;
+        kills += std::holds_alternative<proto::ScriptedKill>(combat->message) ? 1 : 0;
         if (const auto *level = std::get_if<proto::NpcLevel>(&combat->message))
           levels[level->npc] = level->level;
         if (const auto *defence = std::get_if<proto::Defended>(&combat->message))
@@ -547,6 +548,7 @@ TEST_CASE("an owner's word on its NPC reaches only the games that show it") {
     owner.SendCombat(proto::NpcPoise{.npc = npc, .poise = 0.5f});
     owner.SendNpcHealth({.npc = npc, .health = 0.9f});
     owner.SendCombat(proto::NpcScale{.npc = npc, .players = 2});
+    owner.SendCombat(proto::ScriptedKill{.player = to, .npc = npc, .position = {1.f, 2.f, 3.f}});
   };
   speak(*s->host, 1, b);
   speak(*s->a, theirs, b);
@@ -555,8 +557,8 @@ TEST_CASE("an owner's word on its NPC reaches only the games that show it") {
   speak(*s->a, theirs, 1);
   REQUIRE(s->Until([&] {
     return s->ga.playerHits == 1 && s->ga.cues == 1 && s->ga.shotsAt == 1 &&
-           s->ga.playerHacks == 1 && s->h.playerHits == 1 && s->h.cues == 1 && s->h.shotsAt == 1 &&
-           s->h.playerHacks == 1;
+           s->ga.playerHacks == 1 && s->ga.kills == 1 && s->h.playerHits == 1 && s->h.cues == 1 &&
+           s->h.shotsAt == 1 && s->h.playerHacks == 1 && s->h.kills == 1;
   }));
   // A V's own hit on another V is not an NPC's: it reaches its target's game.
   CHECK(s->a->SendCombat(proto::AreaHit{.player = b, .physical = 5.f}));
@@ -566,6 +568,7 @@ TEST_CASE("an owner's word on its NPC reaches only the games that show it") {
   CHECK(s->gb.cues == 0);
   CHECK(s->gb.shotsAt == 0);
   CHECK(s->gb.playerHacks == 0);
+  CHECK(s->gb.kills == 0); // a scripted kill by an NPC b's game never showed
   CHECK(s->gb.npcWords == quiet);
   CHECK(s->gb.scales.empty());
   // The scale reached the games that show the NPC.

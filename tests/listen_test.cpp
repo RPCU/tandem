@@ -732,3 +732,58 @@ TEST_CASE("listening in on the host's own conversation; a guest that walks off h
       300ms);
   CHECK(Count(atA.cues, Kind::Voice) == 2);
 }
+
+TEST_CASE("a listener's game back from a crash under its id is told the scene again") {
+  // sim-fuzz, parties: the host kept a chaos guest back from a crash among
+  // a scene's listeners, so its new game heard the lines and never the scene
+  // (listen.no-scene).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast);
+  REQUIRE_MESSAGE(host, error);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE(a);
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) {
+    return a->IsJoined() && host->Players().size() == 2;
+  }));
+  const auto id = a->You();
+  host->SendLocalState({.position = {10.f, 10.f, 5.f}});
+  a->SendLocalState({.position = {14.f, 10.f, 5.f}});
+  REQUIRE(
+      Pump({host.get(), a.get()}, [&](std::size_t, const auto &) { return host->LinkedWith(id); }));
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  REQUIRE(Pump({host.get(), a.get()},
+               [&](std::size_t, const auto &) { return a->SharedNpcs().size() == 1; }));
+  listen::Stage stage;
+  for (const auto &scene : stage.Update(AtVendor(), host->HostNowUs()))
+    host->SendListen(scene);
+  REQUIRE(Pump({host.get(), a.get()},
+               [&](std::size_t, const auto &) { return !a->ListenHeard().empty(); }));
+
+  // a's game crashes and comes back under its id: a fresh game.
+  a.reset();
+  Pump({host.get()}, [](std::size_t, const auto &) { return false; }, kFast.takeover + 100ms);
+  auto back = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE(back);
+  bool returned = false;
+  REQUIRE(Pump({host.get(), back.get()}, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      returned |= i == 0 && std::holds_alternative<events::PlayerReturned>(event);
+    return back->IsJoined() && returned;
+  }));
+  REQUIRE(back->You() == id);
+  back->SendLocalState({.position = {14.f, 10.f, 5.f}});
+  Listener atBack;
+  REQUIRE(Pump({host.get(), back.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      atBack.Take(*back, events);
+    return !back->ListenHeard().empty();
+  }));
+  // ...and then its lines.
+  host->SendListen(*stage.Line(501, 0, host->You(), 30.f, 1, "V", "Hey.", host->HostNowUs()));
+  REQUIRE(Pump({host.get(), back.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      atBack.Take(*back, events);
+    return Count(atBack.cues, Kind::Voice) == 1;
+  }));
+}

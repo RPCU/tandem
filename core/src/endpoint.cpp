@@ -1234,6 +1234,11 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     InheritNpcsOf(player, true, out);
     m_places[player] = {};
     ForgetStreams(player);
+    // ...hearing no conversation (its old game's scene ends for its
+    // listeners; one it listened to is said to its new game again when it
+    // is near: sim-fuzz, a chaos guest back from a crash heard a scene's
+    // lines and never the scene, listen.no-scene)...
+    ForgetListen(player, out);
     // ...that asked nothing yet (its old game's uploads and actions are not
     // its own)...
     m_hacksAsked.erase(player);
@@ -4798,12 +4803,13 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
     if (Sees(m_you, player))
       out.push_back(events::Combat{message});
   } else if (const auto *kill = std::get_if<proto::ScriptedKill>(&message)) {
-    // Its NPC's scripted kill of a V: ours, or passed to that V's game.
+    // Its NPC's scripted kill of a V: ours, or passed to that V's game when
+    // that game shows the NPC (sim-fuzz, parties: ids.unknown-npc).
     if (NpcOwner(kill->npc) != player || kill->player == player)
       return;
     if (kill->player == m_you)
       out.push_back(events::Combat{message});
-    else if (const auto peer = PeerOf(kill->player))
+    else if (const auto peer = PeerOf(kill->player); peer && SharedWith(kill->npc, kill->player))
       Send(*peer, message);
   } else if (const auto *defeat = std::get_if<proto::NpcDefeat>(&message)) {
     // An NPC it runs, left defeated by a player: for who sees it, once.
@@ -5343,10 +5349,12 @@ bool Endpoint::SendCombat(proto::Message message) {
       Send(m_hostPeer, message);
       return true;
     }
+    // Only to a V whose game shows the NPC (as NpcShotAt).
     const auto peer = PeerOf(kill->player);
-    if (peer)
-      Send(*peer, message);
-    return peer.has_value();
+    if (!peer || !SharedWith(kill->npc, kill->player))
+      return false;
+    Send(*peer, message);
+    return true;
   }
   // ...and an NPC's attitudes (npcs.md, "Attitudes"): once per change; one
   // we are about to share (its spawn is on its way from the game by another
