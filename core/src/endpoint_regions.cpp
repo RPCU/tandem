@@ -67,8 +67,13 @@ void Endpoint::ShareNpc(const proto::Message &message, proto::PlayerId owner, ne
 }
 
 void Endpoint::NoteCorpse(proto::NpcId npc, proto::PlayerId owner) {
+  // A body's later word (killed where it lay): its witnesses stay those that
+  // saw it fall and still have it (a game linked since never heard of it).
+  const auto had = m_corpseOwner.find(npc);
+  const bool known =
+      had != m_corpseOwner.end() && had->second == owner && m_corpseWitnesses.contains(npc);
   m_corpseOwner[npc] = owner;
-  if (!IsHost())
+  if (!IsHost() || known)
     return;
   auto &witnesses = m_corpseWitnesses[npc];
   witnesses = {m_you};
@@ -523,6 +528,20 @@ void Endpoint::SendRegionsNow() {
 }
 
 void Endpoint::OnLinksChanged(const regions::Links &before, std::vector<SessionEvent> &out) {
+  // A game that parts from a body's owner lets its copy of the body go
+  // (OnRegionMessage's Regions, and ours below): it hears nothing more of
+  // that body (its death after a knock-out, its rest, its reactions), even
+  // if it links with that owner again (sim-fuzz --players 4, seed 7019:
+  // authority.not-shared, a reaction for a body dropped 4.5 s before).
+  for (auto &[npc, witnesses] : m_corpseWitnesses) {
+    const auto owner = m_corpseOwner.find(npc);
+    if (owner == m_corpseOwner.end())
+      continue;
+    std::erase_if(witnesses, [&](proto::PlayerId player) {
+      return player != owner->second && before.Linked(player, owner->second) &&
+             !m_links.Linked(player, owner->second);
+    });
+  }
   // A guest whose links changed sees other NPCs: the set it sees now, whole
   // (it drops the rest and learns the new ones, as after a resync).
   for (const auto &[peer, player] : m_playerOfPeer) {
