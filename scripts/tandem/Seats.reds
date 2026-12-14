@@ -165,6 +165,14 @@ public abstract class TandemSeats {
     if !IsDefined(body) || !IsDefined(vehicle) {
       return;
     }
+    // Their seat is the one our game is putting an NPC out of (a car they
+    // took from the street, TandemTraffic.Evict): waited for, never a seat
+    // beside it (traffic-host on 2.51, 2026-12-14: the driver's seat still
+    // taken 0.5 s after, the puppet sat in the back).
+    if TandemTraffic.SeatBeingFreed(system, vehicle, puppet.seatedSlot, body.GetEntityID()) {
+      puppet.seatRetryAt = system.Now() + 0.2;
+      return;
+    }
     // Their seat if it is free here, else another: the seat may be taken in
     // our world (the host's quest vehicle, an NPC seated in a copy), and a
     // seat the scene's own passenger holds is never taken from it.

@@ -104,6 +104,19 @@ public class TandemAdopted {
   public let at: Float;
 }
 
+// An NPC put out of a car a player took (TandemTraffic.Evict), watched for
+// a while: a rider the car's occupant spawner had just spawned for a
+// partner near it was still being seated when it was put out, and its seat
+// came back after (traffic-host on 2.51, 2026-12-14: both riders seated
+// again, the driver's seat taken 0.5 s later, the guest's puppet in the
+// back). Put out again while it is back in the car.
+public class TandemEvicted {
+  public let npc: EntityID;
+  public let vehicle: EntityID;
+  public let slot: CName;
+  public let until: Float;
+}
+
 // A proxy no longer shown that cannot be deleted: kept to be the next proxy
 // of the same record.
 public class TandemRetired {
@@ -166,6 +179,7 @@ public class TandemTraffic {
   // Vehicles that are a player's car now (ours too): never shared again.
   private let m_taken: array<EntityID>;
   private let m_adopted: array<ref<TandemAdopted>>;
+  private let m_evicted: array<ref<TandemEvicted>>;
   private let m_retired: array<ref<TandemRetired>>;
   // The vehicle our V sat in when the session started was noted (Tick).
   private let m_mountNoted: Bool;
@@ -342,6 +356,53 @@ public class TandemTraffic {
       }
     }
     this.m_adopted = kept;
+    this.KeepEvicted();
+  }
+
+  // Seconds an NPC put out of a taken car is watched (TandemEvicted), and
+  // a puppet waits for that seat (TandemSeats.TrySeat).
+  public static func EvictWatch() -> Float {
+    return 3.0;
+  }
+
+  // Our game is putting an NPC out of `slot` of `vehicle` (Evict): the
+  // seat frees within EvictWatch.
+  public func Evicting(vehicle: EntityID, slot: CName) -> Bool {
+    for evicted in this.m_evicted {
+      if evicted.vehicle == vehicle && Equals(evicted.slot, slot) && this.m_now < evicted.until {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // `slot` of `vehicle` is not free for `child` yet, and our game is
+  // putting an NPC out of it (TandemSeats.TrySeat waits).
+  public static func SeatBeingFreed(system: ref<TandemSystem>, vehicle: ref<GameObject>, slot: CName, child: EntityID) -> Bool {
+    return IsDefined(system.m_traffic) && system.m_traffic.Evicting(vehicle.GetEntityID(), slot) && !TandemVehicles.FreeFor(system.GetGameInstance(), vehicle as VehicleObject, slot, child);
+  }
+
+  // The NPCs put out of a taken car (TandemEvicted): one back in it is put
+  // out again, until EvictWatch has passed.
+  private func KeepEvicted() -> Void {
+    if ArraySize(this.m_evicted) == 0 {
+      return;
+    }
+    let kept: array<ref<TandemEvicted>>;
+    let mounting = GameInstance.GetMountingFacility(this.m_game);
+    for evicted in this.m_evicted {
+      if this.m_now < evicted.until {
+        ArrayPush(kept, evicted);
+        let info = mounting.GetMountingInfoSingleWithIds(evicted.npc);
+        let npc = info.parentId == evicted.vehicle ? GameInstance.FindEntityByID(this.m_game, evicted.npc) as ScriptedPuppet : null;
+        let body = IsDefined(npc) ? GameInstance.FindEntityByID(this.m_game, evicted.vehicle) as VehicleObject : null;
+        if IsDefined(body) {
+          this.PutOut(npc, body, info.slotId.id, 1.0);
+          TandemNative.Log(s"street: \(TandemNames.Of(npc.GetRecordID())) back in \(NameToString(info.slotId.id)) of the vehicle taken: put out again");
+        }
+      }
+    }
+    this.m_evicted = kept;
   }
 
   // The riders of our crowd cars near another V (engine facts
@@ -407,6 +468,7 @@ public class TandemTraffic {
     // (the next session notes the vehicle our V sits in again: Tick)
     this.m_mountNoted = false;
     ArrayClear(this.m_adopted);
+    ArrayClear(this.m_evicted);
     ArrayClear(this.m_missingIds);
     ArrayClear(this.m_missingSince);
     let slot = 0;
@@ -1103,14 +1165,18 @@ public class TandemTraffic {
         } else if shared != 0u && !npcs.Owns(shared) {
           TandemNative.Log(s"street: npc \(shared) in \(NameToString(slot)) is another game's: left to its owner");
         } else {
-          TandemVehicles.Unseat(this.m_game, npc, body.GetEntityID(), slot);
           side += 1.0;
-          let spot = body.GetWorldPosition() - body.GetWorldRight() * (1.6 + 0.6 * side);
-          GameInstance.GetTeleportationFacility(this.m_game).Teleport(npc, spot, Quaternion.ToEulerAngles(body.GetWorldOrientation()));
+          this.PutOut(npc, body, slot, side);
           let hijack = new VehicleHijackEvent();
           hijack.driverAllowedToGetAggressive = VehicleComponent.IsDriverSlot(slot);
           npc.QueueEvent(hijack);
           evicted += 1;
+          let watched = new TandemEvicted();
+          watched.npc = npc.GetEntityID();
+          watched.vehicle = body.GetEntityID();
+          watched.slot = slot;
+          watched.until = this.m_now + TandemTraffic.EvictWatch();
+          ArrayPush(this.m_evicted, watched);
           TandemNative.Log(s"street: \(TandemNames.Of(npc.GetRecordID())) put out of \(NameToString(slot))");
         }
       }
@@ -1119,6 +1185,13 @@ public class TandemTraffic {
       TandemNative.Log(s"street: nobody to put out of the vehicle taken (\(ArraySize(seats)) seats)");
     }
     body.QueueEvent(new StealVehicleEvent());
+  }
+
+  // Out of its seat and beside the car's left side, `side` places along.
+  private func PutOut(npc: ref<ScriptedPuppet>, body: ref<VehicleObject>, slot: CName, side: Float) -> Void {
+    TandemVehicles.Unseat(this.m_game, npc, body.GetEntityID(), slot);
+    let spot = body.GetWorldPosition() - body.GetWorldRight() * (1.6 + 0.6 * side);
+    GameInstance.GetTeleportationFacility(this.m_game).Teleport(npc, spot, Quaternion.ToEulerAngles(body.GetWorldOrientation()));
   }
 
   // A proxy no longer shown. Deleted when nobody ever sat in it, else kept
