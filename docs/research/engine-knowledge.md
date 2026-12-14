@@ -266,6 +266,7 @@ found through this table, each number once.
 | 13.349 | A save loaded in game: the scriptable systems container releases every script system and creates each class anew at the world's attach, and drops the queued `PlayerDetachRequest` at the detach (no `OnPlayerDetach`); the session outlives the load, the scripts do not | `re.md` |
 | 13.352 | A device's state is always there: `GetConstAccessToPSObject` finds or makes the id's entry (create 1), reads its data back or makes the class's default object; a placed device's data is its world's (`persistentStateData`), so a never-visited device has its initial state | `devices.md` |
 | 13.388 | The endings' credits and the point of no return in the quest data: the base game's and the Tower's open `MenuScenario_FinalBoards`, Phantom Liberty's (q305, q306) `MenuScenario_FinalBoardsEp1` and the game goes on (`loadPointOfNoReturnSave` false); q115's warning is a tutorial popup, `ShowPointOfNoReturnPrompt` the rewards screen after an ending | `story.md` |
+| 13.389 | The point of no return's own signal: `questCheckpointNodeDefinition.pointOfNoReturn`, set on 2 of 4360 checkpoints (q115's in a phase, seen by the quest node hook; q307's in a scene, not); the 124 pausing quest popups are tutorials but for the two warnings, told apart only by a journal path | `story.md` |
 
 ## Top traps (one line each)
 

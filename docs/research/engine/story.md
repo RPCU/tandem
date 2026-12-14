@@ -3019,3 +3019,51 @@ same nodes in 2.51's files.
   (:362994) opens `ponr_rewards.inkwidget`, whose controller draws the
   ending's art from `q201_done` … `q204_done` (:393106). Not a warning
   before the ending.
+
+### 13.389 The point of no return's own signal: the checkpoint's `pointOfNoReturn` flag, against the quest popups (2026-12-15, every quest phase, quest and scene of the 2.50 archives read with `tools/archive/cr2w.py`; the RTTI dump; final.reds 2.51; not run)
+
+For `story-audit.md`, finding 6 (review #740). Every `questQuestPhaseResource`,
+`questQuestResource` and `scnSceneResource` of `~/.cache/tandem/archive-2.50`
+(2.51 changed only mq058 … mq062's quest files). All [2.5-static] but the
+last point.
+
+- **`questCheckpointNodeDefinition.pointOfNoReturn`** (a `Bool` at +0x4A in
+  the RTTI dump, beside `saveLock`, `ignoreSaveLocks`, `endGameSave`,
+  `retryOnFailure`, `additionalEndGameRewardsTweak`; the save it makes is
+  the `inkSaveType.PointOfNoReturn` the game loads after an ending): set on
+  **2 of the 4360 checkpoint nodes** (1870 files), both a point of no
+  return: `q115_00_hanako.questphase` node 131 (`q115_point_of_no_return`,
+  after its popup's close) and `q307_01_pickup.scene` node 617 (a
+  `scnQuestNode`, after the choice at node 1981). Both lead to endings
+  whose credits open `MenuScenario_FinalBoards` (§13.388). The 94
+  `endGameSave` checkpoints are all `final_boards.questphase`'s
+  (`after_credits`, `q307_ending`): past the credits.
+- **The node types named for it**: `questShowPointOfNoReturnPrompt_NodeType`
+  (1 node, q115's rewards screen, §13.388) and
+  `questFinalBoardsLoadPonRSave_NodeType` (2, Phantom Liberty's endings).
+  Neither is the passing.
+- **Quest popups** (`questTutorial_NodeType`, subtype
+  `questShowPopup_NodeSubType`: 739 nodes in 130 files, 438 opening one):
+  124 opening ones pause the game (122 full screen, 2 a popup) in 51
+  files: the prologue's and the gameplay tutorials (q000 51, tutorials 23,
+  q001 14, q005 8, open world 8, bugfixing 7, mq000 3, others 1 each),
+  q115's and q307's point-of-no-return warnings among them (q307's in the
+  same scene as its checkpoint). Nothing but the journal path
+  (`onscreens/point_of_no_return/…`) tells the two warnings from the
+  tutorials. The scripts see each as `PopupsManager.OnUpdateData`
+  (`UIGameData.Popup_Data`, a `PopupData`: title, message, icon, video;
+  `Popup_Settings`: `pauseGame`, `fullscreen`; final.reds 2.51:362456),
+  written natively only. Relaying them all would show guests every
+  tutorial of the host's prologue; told apart, a path: rejected.
+- **Seen at run time** [2.5-untested]: a checkpoint in a phase runs
+  through `QuestPhaseInstance::ExecuteNode` (§13.15), the quest node hook
+  every game installs when `quest_freeze`, `scene_privacy` or
+  `scene_replay` is on; `engine/quests.cpp` `ObserveNoReturn` reads the
+  node's class and the flag by RTTI and the host tells its guests
+  (`proto::NoReturn`, `how` `kNoReturnCheckpoint`, protocol 50). A scene's
+  own quest nodes never reach that hook (§13.240): q307's checkpoint is
+  not seen; reaching it would take a hook on the scene's quest node path
+  (`scnQuestNode`'s slot +0x148 or the signal-stopping node's +0x168,
+  §13.240), a new address (story-coop.md, principle 6). Phantom
+  Liberty's point of no return stays untold; its credits still send the
+  guests home.
