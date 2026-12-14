@@ -64,7 +64,12 @@ same rules and the same thresholds:
   it owns the area around its V (`OwnsArea`, checked by `SendTraffic*`): deep in a higher-ranked linked
   player's region it adds nothing (that game announces the street). The id
   carries the announcer (`MakeTrafficId(owner, counter)`: its player id in
-  the top byte), so two owners never collide.
+  the top byte), so two owners never collide. The counter is the plugin's
+  (`TandemStreet.NewId`, `traffic::NextCounter`), never one given before in
+  the session: a save loaded inside it makes the scripts anew, and their own
+  counter, back at 1, named new cars with ids the session still held (the
+  new car never shown elsewhere, its states moving the old one's proxy);
+  our vehicles of the old world are said gone at that load (session.md).
 - **Who runs it** is the announcer until the host says otherwise
   (`TrafficOwnership{id, owner}`); every endpoint keeps the map
   (`Endpoint::TrafficOwnerOf`, `VehicleOwner`; scripts `TandemStreet.RunBy`,

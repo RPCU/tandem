@@ -69,7 +69,13 @@ world's bodies (`Runtime::ForgetPuppetsAnew`: no script lets go of them),
 and the net thread tells the scripts the welcome
 again (`InSession`, a `PlayerJoined` for each player present, a guest's
 story from its record: `Endpoint::StoryNow`), as at a join (2026-12-14,
-read offline, not run: `session-load-host`, `session-load-guest`).
+read offline, not run: `session-load-host`, `session-load-guest`). Before
+it, our street vehicles still in the session's record (the old world's
+bodies) are said gone (`TrafficGone` away), and the ids of new ones come
+from the plugin's counter (`TandemStreet.NewId`), not the new script's:
+restarted at 1, it named a new car with the id of one still shared
+(traffic.md). The system's `OnDetach`, which runs on a load, forgets the
+bodies queued to be removed or hidden (`TandemWheels.ForgetDisposals`).
 
 **One session after another** (a guest dropped by its host that joins the
 next one without a reload, `TandemSystem`'s session-ended event): what the

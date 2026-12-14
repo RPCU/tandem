@@ -273,8 +273,10 @@ public abstract class VmStubsTraffic {
     return TandemVmGetInt("rebuilds");
   }
 
-  public static func TandemStreet_MakeId(owner: Uint32, counter: Uint32) -> Uint32 {
-    return owner * 1000u + counter;
+  public static func TandemStreet_NewId(owner: Uint32) -> Uint32 {
+    let counter = TandemVmGetInt("streetCounter") + 1;
+    TandemVmSetInt("streetCounter", counter);
+    return owner * 1000u + Cast<Uint32>(counter);
   }
 
   public static func TandemStreet_RunBy(id: Uint32) -> Uint32 {
@@ -355,7 +357,7 @@ public func VmTestStart(now: Float, you: Uint32) -> Void {
   this.m_game = GetGameInstance();
   this.m_now = now;
   this.m_you = you;
-  this.m_next = 1u;
+  TandemVmSetInt("streetCounter", 0);
 }
 
 @addMethod(TandemTraffic)
@@ -613,7 +615,6 @@ public class TandemVmTestTraffic {
     TandemVmEqualInt(TandemVmGetInt("disposed"), 2, "the second, 0.6 s on");
   }
 
-  // own_crowd = keep (a player's choice): held back, none removed.
   public static func TestShareRemovesAbandonedTraffic() -> Void {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
@@ -635,6 +636,7 @@ public class TandemVmTestTraffic {
     TandemVmEqualInt(TandemVmGetInt("disposed"), 1, "the abandoned crowd car removed, the quest's left");
   }
 
+  // own_crowd = keep (a player's choice): held back, none removed.
   public static func TestShareKeepsOwnCrowd() -> Void {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));

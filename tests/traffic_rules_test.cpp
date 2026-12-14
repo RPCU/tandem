@@ -119,6 +119,15 @@ TEST_CASE("traffic rules: the checks' timers: rebuilt 20 s, missing 2 s, a body 
   CHECK_FALSE(traffic::Orphaned(false, false, false, 3, 3));
 }
 
+TEST_CASE("traffic rules: our vehicles' id counter goes on, never 0, past a save loaded") {
+  CHECK(traffic::NextCounter(0) == 1);
+  CHECK(traffic::NextCounter(1) == 2);
+  CHECK(traffic::NextCounter(0xFFFFFE) == 0xFFFFFF);
+  CHECK(traffic::NextCounter(0xFFFFFF) == 1);
+  // Within the 24 bits an id keeps for its counter.
+  CHECK(proto::TrafficOwner(proto::MakeTrafficId(3, traffic::NextCounter(0xFFFFFF))) == 3);
+}
+
 TEST_CASE("traffic rules: a proxy as its owner says: its look, its wreck, its health, its lamps") {
   CHECK(traffic::TakesLook(true, true, true, true));
   CHECK_FALSE(traffic::TakesLook(false, true, true, true));

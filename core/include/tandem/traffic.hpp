@@ -256,6 +256,12 @@ bool SeatKept(bool isPlayer, std::uint32_t puppetOf, bool pinned);
 // whatever its mark.
 bool OneSidedOurs(bool placed, bool eligible, bool questMarked, bool questDriven, bool crowd,
                   bool parked, bool police, bool crewed, bool wreck);
+// The counter of our next shared vehicle's id (proto::MakeTrafficId, 24
+// bits), after `last`: never 0, never one given before in the session until
+// all 16777215 were (the plugin keeps it: a save loaded inside the session
+// makes the scripts anew, while the session's record still holds the ids
+// they gave).
+std::uint32_t NextCounter(std::uint32_t last);
 // A proxy of a vehicle no longer shared (not ours, not being taken, not run
 // by us).
 bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy, std::uint32_t you);

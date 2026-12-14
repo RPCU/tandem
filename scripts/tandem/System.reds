@@ -321,6 +321,14 @@ public class TandemSystem extends ScriptableSystem {
     this.m_outcomes.Start(this.GetGameInstance());
   }
 
+  // The world goes: on a save loaded too, where OnPlayerDetach does not run
+  // (the engine drops its request; research §13.349). The bodies queued to
+  // be removed or hidden were that world's: left queued, the next world's
+  // frames disposed of them (or of a body of its own under the same id).
+  private func OnDetach() -> Void {
+    TandemWheels.ForgetDisposals();
+  }
+
   // How the vehicles other games run are moved here (VehicleMoves.reds):
   // made at attach (the scripts' tests make it at their first ask).
   public func Moves() -> ref<TandemVehicleMoves> {

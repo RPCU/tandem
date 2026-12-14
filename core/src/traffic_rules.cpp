@@ -166,6 +166,10 @@ bool OneSidedOurs(bool placed, bool eligible, bool questMarked, bool questDriven
   return crowd || parked || wreck;
 }
 
+std::uint32_t NextCounter(std::uint32_t last) {
+  return (last & 0xFFFFFFu) >= 0xFFFFFFu ? 1u : (last & 0xFFFFFFu) + 1u;
+}
+
 bool Orphaned(bool mine, bool listed, bool claimed, std::uint32_t runBy, std::uint32_t you) {
   return !mine && !listed && !claimed && runBy != you;
 }
