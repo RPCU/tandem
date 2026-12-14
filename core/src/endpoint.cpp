@@ -3261,7 +3261,7 @@ void Endpoint::SendNpcActionReply(proto::PlayerId player, const proto::NpcAction
 
 void Endpoint::SendNpcHold(const proto::NpcHold &hold) {
   Record(hold);
-  if (!IsJoined() || m_ended || !SpeaksFor(hold.npc))
+  if (!IsJoined() || m_ended || !SpeaksFor(hold.npc) || !HoldsNow(hold))
     return;
   // Kept for late joiners, announced or not (a body held past the shared
   // list, a takedown on one it never listed).

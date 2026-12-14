@@ -1778,6 +1778,21 @@ TEST_CASE("holds reach late joiners and end with the NPC or the holder") {
   }));
   CHECK(host->NpcHolds().size() == 1);
   CHECK(late->NpcHolds().size() == 1);
+
+  // Its grab, asked just before it left, applied by the host's game after
+  // the leave freed what it held: held by nobody there, neither kept nor
+  // said (sim-fuzz --players 3, seed 301032).
+  const auto gone = static_cast<proto::PlayerId>(2);
+  REQUIRE_FALSE(host->Players().contains(gone));
+  host->SendNpcHold({.npc = 10, .player = gone, .how = proto::NpcHoldKind::Grappled});
+  bool heard = false;
+  PumpFor({host.get(), late.get()}, 200ms, [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *e = std::get_if<events::HostNpcHold>(&event); e && i == 1)
+        heard = heard || e->hold.npc == 10;
+  });
+  CHECK_FALSE(heard);
+  CHECK_FALSE(host->NpcHolds().contains(10));
 }
 
 TEST_CASE("an NPC cue reaches only the player it is for") {
