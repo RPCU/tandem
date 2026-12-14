@@ -398,6 +398,14 @@ public abstract class VmTraffic {
     return body;
   }
 
+  // One of the population's parked cars (traffic::OneSidedOurs: the crowd's
+  // own, which another game's street has its own of).
+  public static func Parked(hash: Uint64, at: Vector4) -> ref<VmCar> {
+    let body = VmTraffic.World(hash, at);
+    body.vmParked = true;
+    return body;
+  }
+
   // One of ours: a car we run, its body there.
   public static func Ours(id: Uint32, hash: Uint64, at: Vector4) -> ref<TandemCar> {
     let body = VmTraffic.World(hash, at);
@@ -564,8 +572,11 @@ public class TandemVmTestTraffic {
     let system = VmTandemSystem.Register();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
-    let parked = VmTraffic.World(8301ul, new Vector4(0.0, 30.0, 0.0, 1.0));
+    let parked = VmTraffic.Parked(8301ul, new Vector4(0.0, 30.0, 0.0, 1.0));
     traffic.VmTestLive(parked);
+    // A car the population did not make (a quest's leftover, one abandoned):
+    // no other game has its own there, so it stays.
+    traffic.VmTestLive(VmTraffic.World(8302ul, new Vector4(0.0, 40.0, 0.0, 1.0)));
     traffic.VmTestShare(system);
     TandemVmEqualStr(TandemVmGetStr("street"), "", "nothing announced");
     TandemVmEqualStr(TandemVmGetStr("log"), "street: 1 crowd vehicle(s) of our own held back (inside a higher-ranked player's region)", "held back, said");
@@ -586,9 +597,9 @@ public class TandemVmTestTraffic {
     let system = VmTandemSystem.Register();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
-    traffic.VmTestLive(VmTraffic.World(8701ul, new Vector4(0.0, -30.0, 0.0, 1.0)));
-    traffic.VmTestLive(VmTraffic.World(8702ul, new Vector4(5.0, -30.0, 0.0, 1.0)));
-    traffic.VmTestLive(VmTraffic.World(8703ul, new Vector4(0.0, 20.0, 0.0, 1.0)));
+    traffic.VmTestLive(VmTraffic.Parked(8701ul, new Vector4(0.0, -30.0, 0.0, 1.0)));
+    traffic.VmTestLive(VmTraffic.Parked(8702ul, new Vector4(5.0, -30.0, 0.0, 1.0)));
+    traffic.VmTestLive(VmTraffic.Parked(8703ul, new Vector4(0.0, 20.0, 0.0, 1.0)));
     traffic.VmTestShare(system);
     TandemVmEqualInt(TandemVmGetInt("disposed"), 1, "one behind our V removed; the second within 0.5 s not; the one in sight waits");
     TandemVmEqualStr(TandemVmGetStr("log"), "street: 3 crowd vehicle(s) of our own held back (inside a higher-ranked player's region)", "all three held back");
@@ -607,7 +618,7 @@ public class TandemVmTestTraffic {
     let system = VmTandemSystem.Register();
     let traffic = new TandemTraffic();
     traffic.VmTestStart(10.0, 7u);
-    traffic.VmTestLive(VmTraffic.World(8701ul, new Vector4(0.0, -30.0, 0.0, 1.0)));
+    traffic.VmTestLive(VmTraffic.Parked(8701ul, new Vector4(0.0, -30.0, 0.0, 1.0)));
     traffic.VmTestShare(system);
     traffic.VmTestStart(10.6, 7u);
     traffic.VmTestShare(system);

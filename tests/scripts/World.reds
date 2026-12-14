@@ -452,6 +452,17 @@ public class VmCar extends WheeledObject {
     return false;
   }
 
+  public func IsInQuestOrScenePhysicsState() -> Bool {
+    return false;
+  }
+
+  // A parked car of the crowd (its stub's class `<PARKED_CROWD>`): until set, none.
+  public let vmParked: Bool;
+
+  public func IsVehicleParked() -> Bool {
+    return this.vmParked;
+  }
+
   public func IsPlayerMounted() -> Bool {
     return false;
   }
