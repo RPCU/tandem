@@ -51,6 +51,15 @@ inline constexpr proto::NpcId MakeNpcId(proto::PlayerId announcer, std::uint32_t
 inline constexpr std::uint32_t NextNpcCounter(std::uint32_t last) {
   return (last & 0xFFFFFFu) >= 0xFFFFFFu ? 1u : (last & 0xFFFFFFu) + 1u;
 }
+// Where such a counter (an NPC's, a vehicle's: 24 bits) stands for a game
+// that joins with the host's clock at `hostTimeUs` (its welcome): past every
+// id an earlier run of that game gave in this session under the same player
+// id (it crashed and came back as the same player: the record still holds
+// those ids, its heirs run them), as it gave fewer than one a millisecond
+// since its own welcome. `last`: the counter as it is (0: nothing given in
+// this run of the game); kept when ahead already (a link dropped and back, a
+// save loaded: the same run).
+std::uint32_t SeedCounter(std::uint32_t last, std::uint64_t hostTimeUs);
 // The game that announced an NPC: its owner until the host says otherwise.
 inline constexpr proto::PlayerId Announcer(proto::NpcId npc) {
   return (npc >> kNpcCounterBits) + 1;

@@ -688,6 +688,14 @@ struct NetThread::Impl {
                     relayAt = relay->at;
                 }
                 wasIn = true;
+                // Our ids from now on: past any an earlier run of our game
+                // gave in this session (it crashed and we came back as the
+                // same player: its heirs still run those).
+                if (!endpoint->IsHost()) {
+                  const auto at = endpoint->PeekHostNowUs();
+                  SeedNpcIds(at);
+                  SeedTrafficIds(at);
+                }
                 // Nothing silent: one line at the session's start and end,
                 // and the player is told again what holds.
                 Degradations::Get().BeginSession();

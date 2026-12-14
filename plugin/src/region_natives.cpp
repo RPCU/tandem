@@ -137,6 +137,13 @@ TandemDeath DeathOf(const proto::NpcDeath &death, std::uint64_t hostUs) {
 std::atomic<std::uint32_t> g_lastNpcCounter{0};
 } // namespace
 
+void SeedNpcIds(std::uint64_t hostTimeUs) {
+  auto last = g_lastNpcCounter.load(std::memory_order_relaxed);
+  while (!g_lastNpcCounter.compare_exchange_weak(last, regions::SeedCounter(last, hostTimeUs),
+                                                 std::memory_order_relaxed))
+    ;
+}
+
 struct TandemRegions : Red::IScriptable {
   static Red::DynArray<TandemRegionEvent> TakeEvents() {
     Red::DynArray<TandemRegionEvent> out;
