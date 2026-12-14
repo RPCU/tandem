@@ -861,6 +861,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *health = std::get_if<NpcHealth>(&message);
       health && (health->flags & ~kNpcHealthFlags) != 0)
     return std::nullopt;
+  if (const auto *gone = std::get_if<NpcGone>(&message); gone && (gone->flags & ~kGoneFlags) != 0)
+    return std::nullopt;
   return read;
 }
 

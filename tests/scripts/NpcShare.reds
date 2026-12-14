@@ -191,8 +191,9 @@ public abstract class VmStubsNpcShare {
     TandemVmSetStr("health", TandemVmGetStr("health") + s"\(npc) \(health) \(protect);");
   }
 
-  public static func TandemNative_SendNpcGone(npc: Uint32, kind: Int32, by: Uint32) -> Void {
-    TandemVmSetStr("gone", TandemVmGetStr("gone") + s"\(npc) \(kind) by \(by);");
+  public static func TandemNative_SendNpcGone(npc: Uint32, kind: Int32, by: Uint32, flags: Int32) -> Void {
+    let pool = flags == 0 ? "" : s" flags \(flags)";
+    TandemVmSetStr("gone", TandemVmGetStr("gone") + s"\(npc) \(kind) by \(by)\(pool);");
   }
 
   public static func TandemNative_SendNpcAnim(npc: Uint32, highLevel: Int32, upperBody: Int32, stance: Int32, flags: Int32, weapon: TweakDBID, target: Uint32, workspot: Uint64, workspotEntry: Int32, workspotAnim: CName, aiEvent: CName, aiSeq: Int32) -> Void {
@@ -319,6 +320,25 @@ public class TandemVmTestNpcShare {
 
   // A corpse of ours near us: reported dead once (kind 1, its killer), kept
   // known until it goes; then gone (kind 0) and forgotten.
+  public static func TestTakedownDeathSaysNoPool() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9103ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    // A takedown turned its pool off (vanilla's DefeatTarget, or ours for a
+    // guest's: Takedowns.reds Apply): its death says so.
+    npc.VmBloodPool(false);
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    npc.VmSetKiller(player);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "1 1 by 1 flags 1;", "died, no pool (kGoneNoPool)");
+    TandemVmEqualStr(TandemVmGetStr("log"), "npcs: 1 died (killer: player 1); no blood pool", "said");
+  }
+
   public static func TestDiedThenGone() -> Void {
     VmScene.Reset();
     TandemVmSetInt("host", 1);

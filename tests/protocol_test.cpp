@@ -574,6 +574,9 @@ TEST_CASE("takedown messages survive encoding") {
   RoundTrips(NpcCue{.npc = 7, .player = 3, .cue = NpcCueKind::PoiseBroken});
   RoundTrips(NpcCue{.npc = 7, .player = 2, .cue = NpcCueKind::OutOfSight});
   RoundTrips(NpcGone{.npc = 7, .reason = kGoneDisposed, .killer = 2});
+  RoundTrips(NpcGone{.npc = 7, .reason = kGoneDead, .killer = 2, .flags = kGoneNoPool});
+  // A flag this version does not know (v49: kGoneNoPool alone).
+  CHECK_FALSE(Decode(Encode(NpcGone{.npc = 7, .reason = kGoneDead, .flags = 2})).has_value());
 }
 
 TEST_CASE("NPC actions travel reliably and unknown kinds are refused") {

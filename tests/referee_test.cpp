@@ -402,6 +402,24 @@ TEST_CASE("referee: a player's car and its activity go with it") {
   CHECK(Rules(guest).empty());
 }
 
+TEST_CASE("referee: a death's no-pool flag is a death's, and known") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 5, .record = 9}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = 6, .record = 9}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 9}, kSecond);
+  // A takedown's death: no pool on any copy.
+  guest.Received(1,
+                 proto::NpcGone{.npc = 5, .reason = proto::kGoneDead, .flags = proto::kGoneNoPool},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  // On a knock-out, or a flag this version does not know.
+  guest.Received(
+      1, proto::NpcGone{.npc = 6, .reason = proto::kGoneKnockedOut, .flags = proto::kGoneNoPool},
+      kSecond);
+  guest.Received(1, proto::NpcGone{.npc = 7, .reason = proto::kGoneDead, .flags = 2}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range", "value.range"});
+}
+
 TEST_CASE("referee: a boss's word is its living NPC's; an AI event comes with its count") {
   auto guest = Guest();
   guest.Received(1, proto::NpcSpawn{.npc = 5, .record = 9}, kSecond);

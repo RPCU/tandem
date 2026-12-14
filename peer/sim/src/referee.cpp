@@ -1033,6 +1033,10 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = std::isfinite(m.health);
           inRange = (!finite || (m.health >= 0.f && m.health <= 1.001f)) &&
                     (m.flags & ~p::kNpcHealthFlags) == 0;
+        } else if constexpr (std::is_same_v<M, p::NpcGone>) {
+          // Known flags (v49), on a death only: a body that is not dead
+          // spreads no pool to speak of.
+          inRange = (m.flags & ~p::kGoneFlags) == 0 && (m.flags == 0 || m.reason == p::kGoneDead);
         } else if constexpr (std::is_same_v<M, p::WeakSpotHit>) {
           // A share of a named weak spot's health, never nothing.
           finite = std::isfinite(m.drain);

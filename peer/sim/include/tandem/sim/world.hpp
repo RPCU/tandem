@@ -94,6 +94,7 @@ struct SimNpc {
   bool body{};         // lying there (unconscious or dead)
   bool announced{};    // its NpcGone for being a body was sent
   bool wounded{};      // it lost a part (NpcWound): no rest is said for its body
+  bool noPool{};       // taken down: its death spreads no blood pool (kGoneNoPool)
   proto::NpcAnim anim; // as last sent
   // A boss: the status effects its scripts read (its phase), each weak
   // spot's health (percent), the AI event its behaviour sent last and its

@@ -519,9 +519,12 @@ public class TandemCorpses {
   // Kill): the death task's own pool is kept off it (a brain-off copy runs
   // no death task, research engine/presence.md "Hit reactions"; one that
   // does would spread it under its own fall), and it is queued here, when
-  // the game would give it one at all (a human whose pool no quest turned
-  // off, as AIDeathReactionsTask.Activate asks).
-  public static func Bleeds(game: GameInstance, npc: Uint32, body: ref<ScriptedPuppet>) -> Void {
+  // the game would give it one at all: a human whose owner's NPC spreads one
+  // (`pool`: NpcGone without kGoneNoPool; none after a takedown or where a
+  // quest turned it off, as AIDeathReactionsTask.Activate asks), never the
+  // copy's own setting (false after our own takedown of the copy, true after
+  // another V's: regions.md, "Its blood pool").
+  public static func Bleeds(game: GameInstance, npc: Uint32, body: ref<ScriptedPuppet>, pool: Bool) -> Void {
     let corpses = TandemCorpses.Of(game);
     // (One dead here already, by an effect of our own game before its
     // owner's word: queued all the same. A brain-off copy got no pool of
@@ -529,10 +532,10 @@ public class TandemCorpses {
     if !IsDefined(corpses) || !IsDefined(body) {
       return;
     }
-    if NotEquals(body.GetNPCType(), gamedataNPCType.Human) || !body.ShouldSpawnBloodPuddle() {
+    ScriptedPuppet.SetBloodPuddleSettings(body, false);
+    if NotEquals(body.GetNPCType(), gamedataNPCType.Human) || !pool {
       return;
     }
-    ScriptedPuppet.SetBloodPuddleSettings(body, false);
     let bleed = new TandemCorpseBleed();
     bleed.npc = npc;
     bleed.diedAt = corpses.Now();

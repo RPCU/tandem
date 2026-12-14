@@ -1278,7 +1278,7 @@ public class TandemNpcs {
       let ours = pairs[i];
       if ours >= 0 && ours < ArraySize(candidates) {
         let known = candidates[ours];
-        TandemNative.SendNpcGone(known.npc, 0, 0u);
+        TandemNative.SendNpcGone(known.npc, 0, 0u, 0);
         this.m_anims.Forget(known.npc);
         this.Suppress(bodies[ours]);
         this.ForgetKnown(known.npc);
@@ -1468,7 +1468,7 @@ public class TandemNpcs {
       if known.dead || known.down {
         return false; // the one that died is ours
       }
-      TandemNative.SendNpcGone(known.npc, 0, 0u);
+      TandemNative.SendNpcGone(known.npc, 0, 0u, 0);
       this.m_anims.Forget(known.npc);
       this.ForgetKnown(known.npc);
     }
@@ -2069,7 +2069,7 @@ public class TandemNpcs {
     if !known.down && ScriptedPuppet.IsUnconscious(npc) {
       known.down = true;
       let by = this.KillerOf(npc, known, player);
-      TandemNative.SendNpcGone(known.npc, 3, by);
+      TandemNative.SendNpcGone(known.npc, 3, by, 0);
       TandemNative.Log(s"npcs: \(known.npc) knocked out (by player \(by))");
       // Its body's rest, once it settles (Corpses.reds).
       TandemCorpses.Watch(this.m_game, known.npc, known.id);
@@ -2105,11 +2105,14 @@ public class TandemNpcs {
   private func Died(known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Void {
     known.dead = true;
     let killer = this.KillerOf(body, known, player);
-    TandemNative.SendNpcGone(known.npc, 1, killer);
+    // No pool where ours spreads none (a takedown's, ours or a guest's:
+    // TandemTakedowns.Apply; a quest's): its copies follow (kGoneNoPool).
+    let flags = body.ShouldSpawnBloodPuddle() ? 0 : 1;
+    TandemNative.SendNpcGone(known.npc, 1, killer, flags);
     TandemCorpses.Watch(this.m_game, known.npc, known.id);
     this.m_anims.Forget(known.npc);
     this.m_scaling.Forget(known.npc);
-    TandemNative.Log(s"npcs: \(known.npc) died (killer: player \(killer))");
+    TandemNative.Log(s"npcs: \(known.npc) died (killer: player \(killer))\(flags != 0 ? "; no blood pool" : "")");
     if IsDefined(this.m_bosses) {
       this.m_bosses.DeathTold(known.npc);
     }
@@ -2125,7 +2128,7 @@ public class TandemNpcs {
 
   // One we ran is gone (streamed out, out of range): said, forgotten.
   private func Gone(known: ref<TandemNpcKnown>) -> Void {
-    TandemNative.SendNpcGone(known.npc, 0, 0u);
+    TandemNative.SendNpcGone(known.npc, 0, 0u, 0);
     this.m_anims.Forget(known.npc);
     // A proxy we took over is one of our spawned entities: the game
     // would never stream it out.
@@ -2715,7 +2718,8 @@ public class TandemNpcs {
   // Gone: died (reason 1), knocked out (3), or no longer shared.
   private func FollowGone(event: TandemNpcEvent) -> Void {
     if event.reason == 1 {
-      this.Die(event.npc, event.player);
+      // flags bit 0, kGoneNoPool: its owner's spreads no blood pool.
+      this.Die(event.npc, event.player, (event.flags & 1) == 0);
     } else if event.reason == 3 {
       this.KnockOut(event.npc, event.player);
     } else {
@@ -3684,9 +3688,10 @@ public class TandemNpcs {
   // The host's NPC died: so does the proxy, with the game's own death (its
   // animation, ragdoll, sounds), and it stays as a corpse until the host's
   // goes.
-  public func Die(npc: Uint32, killer: Uint32) -> Void {
+  // `pool`: its owner's NPC spreads one (NpcGone without kGoneNoPool).
+  public func Die(npc: Uint32, killer: Uint32, pool: Bool) -> Void {
     // Our own takedown of it still plays: it dies after (Takedowns.reds).
-    if TandemTakedowns.Get(this.m_game).DefersDeath(npc, killer) {
+    if TandemTakedowns.Get(this.m_game).DefersDeath(npc, killer, pool) {
       return;
     }
     let proxy = this.FindProxy(npc);
@@ -3706,8 +3711,8 @@ public class TandemNpcs {
     let ours = killer != 0u && killer == this.m_you;
     if IsDefined(body) {
       // Its blood pool waits for its lay (Corpses.reds): under the body
-      // where its owner's lies.
-      TandemCorpses.Bleeds(this.m_game, npc, body);
+      // where its owner's lies, when its owner's has one.
+      TandemCorpses.Bleeds(this.m_game, npc, body, pool);
       // Paid already for its defeat (maybe on another body): the kill's
       // RewardKiller finds its bounty awarded, as on its owner's game.
       let paid = body as NPCPuppet;

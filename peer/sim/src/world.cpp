@@ -380,7 +380,11 @@ void HostWorld::Voice(SimNpc &npc, const char *context, bool trigger, std::uint6
 }
 
 void HostWorld::Remove(SimNpc &npc, std::uint8_t reason, Outbox &out) {
-  out.push_back({p::NpcGone{.npc = npc.id, .reason = reason, .killer = npc.killer}});
+  out.push_back({p::NpcGone{.npc = npc.id,
+                            .reason = reason,
+                            .killer = npc.killer,
+                            .flags = reason == p::kGoneDead && npc.noPool ? p::kGoneNoPool
+                                                                          : std::uint8_t{0}}});
   std::erase_if(m_uploads, [&](const Upload &upload) {
     if (upload.state.npc != npc.id)
       return false;
@@ -1224,6 +1228,9 @@ void HostWorld::OnAction(const p::NpcAction &action, std::uint64_t nowUs, const 
   case Kind::Knockout:
   case Kind::Animate:
     hold(p::NpcHoldKind::Takedown);
+    // A takedown's target bleeds no pool, as vanilla's DefeatTarget (and
+    // the real owner, Takedowns.reds Apply) turns it off.
+    npc->noPool = true;
     m_endings.push_back({.npc = npc->id,
                          .atUs = nowUs + m_config.takedownUs,
                          .dead = kind == Kind::Takedown,
