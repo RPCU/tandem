@@ -631,8 +631,8 @@ one finding, a `ShotHit` passed to a game for an NPC it had just let go
 (given that grace since). Seen before those refinements and not since: a
 vehicle given twice over a slow link (`authority.not-owner`), a chase said
 to the game that took the chasing car over, a conversation's body to a
-third game (`listen.not-cast`): the Fuzz workflow tells these three
-without failing a party's shard, and fails on anything else. Its first
+third game (`listen.not-cast`): the Fuzz workflow told these three
+without failing a party's shard until 2026-12-14 (below). Its first
 run on the pull request (seeds 3001–3025 and 4001–4025, three players),
 core: a boss's scripted kill passed to a V whose game did not show the
 boss (`ids.unknown-npc`), now only where `SharedWith` holds, as
@@ -643,6 +643,28 @@ forgets it as a leaver's (`tests/listen_test.cpp`). The referee's own,
 four players: the host passing us a vehicle's hand-over request after
 we gave that car to someone else, or just after it took the car from us
 (they cross, as an NPC's request does: within 5 s of the taking).
+
+The second review pass (main d56d780d, 150 party seeds of 30 s on the
+laptop from CI's `sim-asan`, then seeds 7001–7025 four times; 2026-12-14),
+core: the host told a chase's end, its target gone, to the game running
+the chasing car (seed 7001; the "chase said to the game that took the car
+over" above was this); a guest's endpoint answered a give sent again
+"accepted" before its game had, and a refusal after the host's three
+retries was never heard, so an NPC its game refused stayed the guest's in
+the host's record, run by nobody, every request for it passed to that
+guest (seed 6013 on #707, "the host passed us NpcStrike for npc …, which
+player 1 runs"); a give sent again after its taker gave the NPC or the car
+on was taken a second time, until the host's word on the new owner came;
+the host passed on an `NpcActionReply` of an NPC's old owner (seed 7011).
+The referee's own: a vehicle's give crossing the host's taking of it
+(seed 7011, "player 3 gave vehicle … away"). The sim's: a host on a shaped
+link lost its `Bye` with the shaper, its guests came back by the 5 s
+timeout at the end of the 30 s, and a seed that failed on that alone (4023,
+"1 back after the host") named no finding and passed its shard: the shaper
+delivers what is on it after a goodbye, a host that hosted again waits up
+to 20 s for its guests, and a guest not back is a finding. Not seen again
+in those runs: `listen.not-cast`. Fuzz has no known findings since: any
+finding fails its shard.
 
 Soak (seven sessions of seven minutes, four pairs and three parties, two
 at the game's own pace; 2026-12-13): no violation in the pairs, no failed
