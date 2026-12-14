@@ -2,7 +2,7 @@
 
 Every quest phase and scene of the base game and Phantom Liberty, walked
 from the game's data with tandem's story rules evaluated on each as the
-code does at run time (2026-12-13, 2.50's archives, 2.51's TweakDB; **nothing
+code does at run time (2026-12-14, 2.51's archives and TweakDB; **nothing
 run in game**). The design it audits: [`story-coop.md`](story-coop.md). The
 per-quest map, generated: [`story-audit-quests.md`](story-audit-quests.md)
 (the playthrough's checklist: each quest's moments by kind and its flagged
@@ -188,8 +188,15 @@ undressed`, `a partner among others`), no longer as the flags
 - **Defaults.** A property the file omits has its class's default; where
   that default was not checked in the exe (`questTriggerCondition.type`
   absent in 55% of 21,883), the tool keeps it apart (`default`).
-- **The version.** The archives cached are 2.50's; 2.51's are read when
-  the game machine is back (`rdar.py`), and the baseline tells what moved.
+- **The version.** The archives cached are 2.51's (2026-12-14). Against
+  2.50's baseline, 2.51 moved seven: mq058 (one more mount), mq059 (other
+  instances), mq060 (one more area trigger), mq061 (mounts 26 to 11, area
+  triggers 122 to 97, calls 48 to 45, combat conditions 68 to 40), mq062
+  (hub nodes 84 to 93, two triggers), the open world (36 more messages,
+  equipped-item conditions 21 to 27, two items given, a reward, a phone
+  restriction) and one area trigger elsewhere (the open world and the
+  rest together: area triggers 4830 to 4833); the 2.50 cache gives the
+  2.50 baseline exactly, so each is the game's data, not a rule.
 - **Unstarted scenes.** 1,992 scenes are started by a phase; the rest
   (voicesets, rids, `sq030_10_sex.scene`) by something the graphs do not
   show, or by nothing.
