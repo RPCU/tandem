@@ -689,30 +689,35 @@ in those runs: `listen.not-cast`. Fuzz has no known findings since: any
 finding fails its shard.
 
 The third pass (2026-12-14, with the wire journal: seeds 6004, 5019 and
-7024 150 times each from CI's `sim-asan`), core: a guest's world rebuilt
-before an inherited NPC's state reached it took the NPC into its new world
-and said so after its `Epoch`; the host, hearing the `Epoch` first, took
-the NPC from it for a third game and both ran it 0.1 s (seed 6004, "two
-games run npc(s)", the check right to have no grace): a give whose answer
-is due is that answer's (`Endpoint::AnswerDue`, vehicles the same); an
-upload of a guest that vanished, finished by the NPC's game and said to a
-guest that joined since (`ids.unknown-player`): an upload's steps of a
-player that left are not said. The referee's own, each an order across channels or a resend's lag: a heir's
-twitches (State) before the `NpcSpawn` (Event) that showed a rebuilt
-guest's old NPC to it again (`authority.not-shared`, seed 5019); a seat
-(Event) resent after the car's `VehicleState` (State,
-`authority.vehicle-not-yours`, seed 7024); a body relayed by a host that
-quit, or by a guest that left, its cast and goodbye lost, its last states
-landing after the body (`listen.not-cast`: a guest waits on a silent host
-now, as the host on a silent owner, and a game quiet for a second is taken
-for gone); a device hack judged by
-the host as it came, after the other's ran out, its start before
-(`authority.device-held`); seed 7024's "the host asks us to hand over
-vehicle 0x1000001, which player 1 runs" (once in 105 runs): the host's car,
-run by a guest whose game let it go (`TrafficGone`) as the host asked it to
-hand it on; with its record gone the referee read the car as its range
-owner's. A request crossing our own gone of a car is now ours a moment,
-as one crossing our give of it.
+7024 150 times each from CI's `sim-asan`, then 600 party seeds, 300 of
+them on the last build), core: a guest's world rebuilt before an
+inherited NPC's state reached it took the NPC into its new world and said
+so after its `Epoch`; the host, hearing the `Epoch` first, took the NPC
+from it for a third game and both ran it 0.1 s (seed 6004, "two games run
+npc(s)", the check right to have no grace): a give whose answer is due is
+that answer's (`Endpoint::AnswerDue`, vehicles the same). An upload of a
+guest that vanished, finished by the NPC's game and said to a guest that
+joined since (`ids.unknown-player`): an upload's steps of a player that
+left are not said. The referee's own, each an order across channels or a
+resend's lag: a heir's twitches (State) before the `NpcSpawn` (Event) that
+showed a rebuilt guest's old NPC to it again (`authority.not-shared`, seed
+5019); a seat (Event) resent after the car's `VehicleState` (State,
+`authority.vehicle-not-yours`, seed 7024); a V's `Vitals` up again after
+its first shots (`authority.acting-while-down`, seed 6019); a body relayed
+by a host that quit, or by a guest that left, its cast and goodbye lost,
+its last states landing after the body (`listen.not-cast`: a guest waits
+on a silent host now, as the host on a silent owner, and a game quiet for
+a second is taken for gone); a device hack judged by the host as it came,
+after the other's ran out, its start before (`authority.device-held`).
+Seed 7024's "the host asks us to hand over vehicle 0x1000001, which player
+1 runs" (twice in 252 runs; seed 6019's "vehicle 0x2000002, which player 2
+runs" in CI has its shape): a guest ran another's car, its game let it go
+(`TrafficGone`) as the host asked it to hand it on; with its record gone
+the referee read the car as its range owner's. A request crossing our own
+gone of a car is now ours a moment, as one crossing our give of it. Seen
+once, under 15 games at once on the laptop, not in 96 runs of seed 6019
+since: the host routing a `ShotHit` for an NPC that had left its record to
+the NPC's announcer (`RouteToOwner`), whose old game had vanished.
 
 Soak (seven sessions of seven minutes, four pairs and three parties, two
 at the game's own pace; 2026-12-13): no violation in the pairs, no failed
