@@ -30,52 +30,52 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 
 ## Commands (Taskfile.yml)
 
-| Task                     | What                                                         |
-| ------------------------ | ------------------------------------------------------------ |
-| `task build`             | plugin + Linux build                                         |
-| `task build:plugin`      | `build/windows/plugin/tandem.dll` (+ `.pdb`)                 |
-| `task test`              | core tests (unit + loopback UDP + through a real relay)      |
-| `task peer -- …`         | run the mock player (`host --mode mirror` by default)        |
-| `task relay:run`         | a local relay open to any host (testing only)                |
-| `task relay:test`        | relay vet + tests with the race detector                     |
-| `task pilot:test`        | the test pilot: vet, tests, every routine on its simulator   |
-| `task relay:image`       | relay OCI image via Nix (`result-relay-image`; `:arm64` too) |
-| `task k8s:check`         | render the kustomize base and overlays, validate them        |
-| `task check`             | all of the above, and the four checks below                  |
-| `task natives:check`     | each `*Natives.reds` matches its `.cpp` (types, fields)      |
-| `task scripts:check`     | compile `scripts/tandem` as the game does (seconds, no game) |
-| `task engine:check`      | the plugin's startup checks against the exe in `.cache/re`   |
-| `task bounds:check`      | every list and text of a message bounded in `proto::Decode`  |
-| `task strings:check`     | player-facing texts only from `Text.reds`, English + French  |
-| `task menu:check`        | co-op menu: settings rows aligned, texts EN + FR, no dupes   |
-| `task threads:check`     | script hooks that may run on job threads only read and queue |
-| `task clocks:check`      | no script time on real time compared with one on world time  |
-| `task wraps:check`       | each wrapped vanilla method recorded as read; none changed   |
-| `task scripts:test`      | our scripts run in redscript-vm on tests/scripts, no game    |
-| `task logic:check`       | no new script function full of decisions: rules go in core   |
-| `task refs:check`        | script calls of ours and our TweakDB records exist           |
-| `task names:check`       | record names table, none compared; mock/sim records 2.50's   |
-| `task scenarios:check`   | scenarios name real peer flags, commands, helpers, log lines |
-| `task degraded:check`    | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
-| `task exceptions:check`  | story exception file: lines, sections, entries resolve       |
-| `task coverage:check`    | coverage map: rows name real scenarios, regression marks     |
-| `task docs:check`        | doc links and § numbers resolve; no fact lost since HEAD     |
-| `task story:audit`       | every quest on paper: story rules against a baseline         |
-| `task mods:check DIR=…`  | other mods' script hooks against tandem's (conflicts)        |
-| `task scenario -- …`     | in-game scenarios against the mock player (NAME, all, list)  |
-| `task sweep -- …`        | scenarios by role, failures by class; `regression`: the set  |
-| `task sim -- …`          | the simulated second game against the real one (`sim.md`)    |
-| `task sim:fuzz K=N`      | N seeds of simulated games against each other, refereed      |
-| `task sim:fuzz K=N -- --players 4` | the same as parties of 3 or 4 (CI: the Fuzz workflow) |
-| `task sim:fuzz:asan K=N` | the same under AddressSanitizer (its own `build/asan`)       |
-| `task deploy`            | copy the DLL to the game machine (`GAME_HOST`, default anya) |
-| `task logs`              | follow the plugin's log on the game machine                  |
-| `task deps:src`          | the shipped mods' pinned sources, patched (`build/deps/src`) |
-| `task deps:build`        | RED4ext, Codeware, TweakXL, ArchiveXL: `build/deps/stage`    |
-| `task package`           | the release zip and its symbols zip (`build/package/`)       |
-| `task release:check`     | a built release zip: layout, files, versions, symbols        |
-| `task ccache:stats`      | this machine's compiler cache: size, hits (`:clear` empties) |
-| `task re:sectors -- …`   | placed nodes in the game's sectors (opt-in Wine: tools/re)   |
+| Task                               | What                                                         |
+| ---------------------------------- | ------------------------------------------------------------ |
+| `task build`                       | plugin + Linux build                                         |
+| `task build:plugin`                | `build/windows/plugin/tandem.dll` (+ `.pdb`)                 |
+| `task test`                        | core tests (unit + loopback UDP + through a real relay)      |
+| `task peer -- …`                   | run the mock player (`host --mode mirror` by default)        |
+| `task relay:run`                   | a local relay open to any host (testing only)                |
+| `task relay:test`                  | relay vet + tests with the race detector                     |
+| `task pilot:test`                  | the test pilot: vet, tests, every routine on its simulator   |
+| `task relay:image`                 | relay OCI image via Nix (`result-relay-image`; `:arm64` too) |
+| `task k8s:check`                   | render the kustomize base and overlays, validate them        |
+| `task check`                       | all of the above, and the four checks below                  |
+| `task natives:check`               | each `*Natives.reds` matches its `.cpp` (types, fields)      |
+| `task scripts:check`               | compile `scripts/tandem` as the game does (seconds, no game) |
+| `task engine:check`                | the plugin's startup checks against the exe in `.cache/re`   |
+| `task bounds:check`                | every list and text of a message bounded in `proto::Decode`  |
+| `task strings:check`               | player-facing texts only from `Text.reds`, English + French  |
+| `task menu:check`                  | co-op menu: settings rows aligned, texts EN + FR, no dupes   |
+| `task threads:check`               | script hooks that may run on job threads only read and queue |
+| `task clocks:check`                | no script time on real time compared with one on world time  |
+| `task wraps:check`                 | each wrapped vanilla method recorded as read; none changed   |
+| `task scripts:test`                | our scripts run in redscript-vm on tests/scripts, no game    |
+| `task logic:check`                 | no new script function full of decisions: rules go in core   |
+| `task refs:check`                  | script calls of ours and our TweakDB records exist           |
+| `task names:check`                 | record names table, none compared; mock/sim records 2.50's   |
+| `task scenarios:check`             | scenarios name real peer flags, commands, helpers, log lines |
+| `task degraded:check`              | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
+| `task exceptions:check`            | story exception file: lines, sections, entries resolve       |
+| `task coverage:check`              | coverage map: rows name real scenarios, regression marks     |
+| `task docs:check`                  | doc links and § numbers resolve; no fact lost since HEAD     |
+| `task story:audit`                 | every quest on paper: story rules against a baseline         |
+| `task mods:check DIR=…`            | other mods' script hooks against tandem's (conflicts)        |
+| `task scenario -- …`               | in-game scenarios against the mock player (NAME, all, list)  |
+| `task sweep -- …`                  | scenarios by role, failures by class; `regression`: the set  |
+| `task sim -- …`                    | the simulated second game against the real one (`sim.md`)    |
+| `task sim:fuzz K=N`                | N seeds of simulated games against each other, refereed      |
+| `task sim:fuzz K=N -- --players 4` | the same as parties of 3 or 4 (CI: the Fuzz workflow)        |
+| `task sim:fuzz:asan K=N`           | the same under AddressSanitizer (its own `build/asan`)       |
+| `task deploy`                      | copy the DLL to the game machine (`GAME_HOST`, default anya) |
+| `task logs`                        | follow the plugin's log on the game machine                  |
+| `task deps:src`                    | the shipped mods' pinned sources, patched (`build/deps/src`) |
+| `task deps:build`                  | RED4ext, Codeware, TweakXL, ArchiveXL: `build/deps/stage`    |
+| `task package`                     | the release zip and its symbols zip (`build/package/`)       |
+| `task release:check`               | a built release zip: layout, files, versions, symbols        |
+| `task ccache:stats`                | this machine's compiler cache: size, hits (`:clear` empties) |
+| `task re:sectors -- …`             | placed nodes in the game's sectors (opt-in Wine: tools/re)   |
 
 Run what your change can break before saying it works. The C++ builds and
 tests run in **CI** (`.github/workflows/ci.yaml`, on every push and pull
