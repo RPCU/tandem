@@ -28,8 +28,15 @@
 //     the replicated state's apply (0x142c424d0 [0x142c9f548], MP leftover) calls it for
 //     every pair it is given. Calling it ourselves is the same path.
 //
-// Game thread only. Reads are guarded (SEH) and sized; the layout check runs
-// once: RTTI sizes, then the class of the object at +0x100 and at +0xC8
+//   A phase's end: hash 3229161081 (0x142c598c0): takes the lock (+0x30, the
+//     engine's spin lock 4056026290 called at +0x28), counts each of its
+//     prefabs down in the keys (+0x60 entries, +0x6C size, 8 bytes each; read
+//     at +0x15A) and calls SetMode (at +0x1B9) on the same handler.
+//
+// Game thread only. Reads are guarded (SEH) and sized; the layout checks:
+// at startup the RTTI sizes and the engine's own reads of every offset we
+// read (kReads, SetMode's and a phase end's code, and their calls); at the
+// first use the class of the object at +0x100 and at +0xC8
 // (ISerializable::GetNativeType).
 
 // The SDK's headers need its main header first (own group: keep it first).
@@ -58,6 +65,39 @@ constexpr std::size_t kHandlerSize = 0xF0, kHandlerLock = 0x30, kHandlerCounts =
 constexpr std::size_t kEntrySize = 0x10, kStreamingSize = 0x3E0;
 constexpr std::uint32_t kMaxEntries = 8192;
 constexpr std::uint8_t kDisable = 0, kForceLoad = 1;
+
+// The engine's own reads of the handler's fields we read (2.51; no relative
+// operand in them).
+constexpr std::uint32_t kPhaseEnd = 3229161081, kSpinLock = 4056026290;
+constexpr std::size_t kEndLockCall = 0x28, kEndSetModeCall = 0x1B9;
+struct Bytes {
+  const char *what;
+  std::uint32_t hash;
+  std::size_t offset;
+  const char *hex;
+};
+constexpr Bytes kReads[] = {
+    // mov rdx,[rcx+0B0h]; mov r13,rcx; mov r8d,[rcx+0BCh]: the modes'
+    // entries and size.
+    {"SetMode (the modes)", kSetMode, 0x12, "488b91b00000004c8be9448b81bc000000"},
+    // shl r9,4 … cmp [rax],rbx: 16-byte entries, the prefab first.
+    {"SetMode (16-byte entries)", kSetMode, 0x29, "49c1e104"},
+    {"SetMode (the entry's prefab)", kSetMode, 0x35, "483918"},
+    // mov edx,[rcx+0B8h]: the modes' capacity.
+    {"SetMode (the modes' capacity)", kSetMode, 0x71, "8b91b8000000"},
+    // cmp [rax+8],sil … mov [rax+8],sil: the entry's mode byte.
+    {"SetMode (the entry's mode)", kSetMode, 0x105, "40387008"},
+    {"SetMode (the entry's mode set)", kSetMode, 0x10B, "40887008"},
+    // mov rcx,[r13+0C8h]: the streaming system the pair is queued for.
+    {"SetMode (the streaming system)", kSetMode, 0x120, "498b8dc8000000"},
+    // add rcx,30h, then the spin lock's call (kEndLockCall): the lock.
+    {"a phase's end (the lock)", kPhaseEnd, 0x18, "4883c130"},
+    // mov r8d,[r13+6Ch]; mov r14d,[rsp+80h]; mov rax,[r13+60h];
+    // sub r8d,r14d; dec r8d; shl r8,3; lea rcx,[rax+r14*8]: the keys of
+    // the prefabs our phases hold (entries +0x60, size +0x6C, 8 bytes each).
+    {"a phase's end (the held prefabs)", kPhaseEnd, 0x15A,
+     "458b456c448bb42480000000498b4560452bc641ffc849c1e0034a8d0cf0"},
+};
 
 using SetModeFn = void (*)(void *handler, std::uint64_t prefab, std::uint8_t mode);
 
@@ -122,6 +162,59 @@ bool SizesMatch() {
   ok = ClassSizeIs(f, "questQuestPrefabsEntry", kEntrySize) && ok;
   ok = ClassSizeIs(f, "worldRuntimeSystemWorldStreaming", kStreamingSize) && ok;
   return ok;
+}
+
+int Nibble(char c) {
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  if (c >= 'a' && c <= 'f')
+    return c - 'a' + 10;
+  return -1;
+}
+
+// A stretch of the engine's code as measured.
+bool Same(const Bytes &bytes) {
+  const auto base = FindAddress(feature::kPrefabs, bytes.what, bytes.hash);
+  const std::size_t n = std::strlen(bytes.hex) / 2;
+  if (!base || !InGameImage(base + bytes.offset + n - 1))
+    return false;
+  const auto *at = reinterpret_cast<const std::uint8_t *>(base + bytes.offset);
+  for (std::size_t i = 0; i < n; ++i) {
+    const int high = Nibble(bytes.hex[2 * i]), low = Nibble(bytes.hex[2 * i + 1]);
+    if (high < 0 || low < 0 || at[i] != static_cast<std::uint8_t>(high << 4 | low)) {
+      log::Error("prefabs: {} differs from 2.51 at +0x{:X}", bytes.what, bytes.offset + i);
+      return false;
+    }
+  }
+  return true;
+}
+
+// Where the call (E8 rel32) at `at` lands.
+std::uintptr_t CallTarget(std::uintptr_t at) {
+  std::int32_t rel = 0;
+  std::memcpy(&rel, reinterpret_cast<const void *>(at + 1), sizeof rel);
+  return at + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+}
+
+// The handler's offsets as the engine's code reads them: "" when they are
+// 2.51's, else what differs.
+std::string ReadsDiffer() {
+  const auto f = feature::kPrefabs;
+  bool ok = true;
+  for (const auto &bytes : kReads)
+    ok = Same(bytes) && ok; // every mismatch named at once
+  if (!ok)
+    return "the engine's reads of the prefab handler differ from 2.51";
+  const auto end = FindAddress(f, "a phase's end", kPhaseEnd);
+  const auto spinLock = FindAddress(f, "the engine's spin lock", kSpinLock);
+  const auto setMode = reinterpret_cast<std::uintptr_t>(g_setMode);
+  if (!end || !spinLock || !setMode || !InGameImage(end + kEndSetModeCall + 4))
+    return "a phase's end or the spin lock is not in this game";
+  if (CallTarget(end + kEndLockCall) != spinLock)
+    return "a phase's end does not take the handler's lock (+0x30) as on 2.51";
+  if (CallTarget(end + kEndSetModeCall) != setMode)
+    return "a phase's end does not call SetMode as on 2.51";
+  return "";
 }
 
 // The handler of the quests system now (it lives as long as the game
@@ -193,6 +286,13 @@ bool CheckPrefabs() {
   const bool sizes = SizesMatch();
   g_setMode = Find<SetModeFn>(feature::kPrefabs, "the prefab handler's SetMode", kSetMode);
   g_startupOk = sizes && g_setMode;
+  if (g_startupOk) {
+    const auto differ = ReadsDiffer();
+    if (!differ.empty()) {
+      FeatureOff(feature::kPrefabs, differ);
+      g_startupOk = false;
+    }
+  }
   if (g_startupOk)
     FeatureOn(feature::kPrefabs);
   else
