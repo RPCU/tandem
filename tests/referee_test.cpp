@@ -288,6 +288,25 @@ TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: our death of an NPC crossing the host's move of it to an heir") {
+  // sim-fuzz --players 4, seed 405007: our world rebuilt (Epoch) and our NPC
+  // died in the same frame; the host gave it to an heir on our Epoch,
+  // dropped the death that came after and showed us the heir's NPC.
+  auto guest = Guest();
+  const proto::NpcId ours = regions::MakeNpcId(2, 4);
+  guest.Sent(1, proto::NpcSpawn{.npc = ours, .record = 1}, kSecond);
+  guest.Sent(1, proto::NpcGone{.npc = ours, .reason = proto::kGoneDead, .killer = 3}, 2 * kSecond);
+  guest.Received(1, proto::NpcOwner{.npc = ours, .owner = 3}, 2 * kSecond + 100'000);
+  guest.Received(1, proto::NpcSpawn{.npc = ours, .record = 1}, 2 * kSecond + 100'000);
+  CHECK(Rules(guest).empty());
+  // The host's own NPC, dead by its word, shown again: never.
+  const proto::NpcId hosts = regions::MakeNpcId(1, 4);
+  guest.Received(1, proto::NpcSpawn{.npc = hosts, .record = 1}, 3 * kSecond);
+  guest.Received(1, proto::NpcGone{.npc = hosts, .reason = proto::kGoneDead}, 3 * kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = hosts, .record = 1}, 4 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+}
+
 TEST_CASE("referee: a request for an NPC that left the record goes to its announcer") {
   // sim-fuzz --players 4, seed 604010: the host inherited player 2's NPC,
   // let it go (its NpcSet to player 2 left it out), then passed player 2 a
