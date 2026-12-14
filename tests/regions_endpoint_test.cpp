@@ -1225,6 +1225,39 @@ TEST_CASE("an owner whose world is rebuilt leaves its NPCs to who stays; the hos
   CHECK(s->h.running.empty());
 }
 
+// sim-fuzz --players 4, seed 6004: a guest whose world was rebuilt before an
+// inherited NPC's state reached it took it into its new world; the host,
+// hearing of the rebuild first (its Epoch was sent before its answer), took
+// the NPC from it for a third game, and two games ran it until it heard.
+TEST_CASE("an heir whose world is rebuilt before it answers keeps what it takes into the new one") {
+  auto s = Start(true);
+  Place(*s->host, -100); // linked with both, too far to inherit
+  Place(*s->a, 30);
+  Place(*s->b, 35);
+  s->gb.Announce(1, {32.f, 0.f, 0.f});
+  const auto npc = MakeNpcId(s->b->You(), 1);
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(npc) && s->h.proxies.contains(npc); }));
+  // b's world is rebuilt: a, beside the NPC, inherits it; a's game is
+  // rebuilding its own world as the state comes, and answers after.
+  s->ga.late = true;
+  s->b->BumpEpoch(proto::kEpochFastTravel);
+  s->gb.running.erase(npc);
+  REQUIRE(s->Until([&] { return s->ga.held.size() == 1; }));
+  s->a->BumpEpoch(proto::kEpochFastTravel);
+  s->ga.late = false;
+  s->ga.proxies.erase(npc);
+  s->ga.running.insert(npc);
+  s->a->AdoptNpc(npc, true);
+  s->For(500ms);
+  // Its new world runs it, and nobody else.
+  CHECK(s->host->NpcOwner(npc) == s->a->You());
+  CHECK(s->a->OwnsNpc(npc));
+  CHECK(s->ga.running.contains(npc));
+  CHECK(s->ga.lost == 0);
+  CHECK_FALSE(s->gb.running.contains(npc));
+  CHECK_FALSE(s->h.running.contains(npc));
+}
+
 // sim-fuzz (a regroup's travel beside the host): the old owner's game said
 // the NPCs went as the host inherited them; its endpoint forgot them while
 // the host's word on them still reached it, until a resync.
