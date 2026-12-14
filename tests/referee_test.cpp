@@ -288,6 +288,40 @@ TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a request for an NPC that left the record goes to its announcer") {
+  // sim-fuzz --players 4, seed 604010: the host inherited player 2's NPC,
+  // let it go (its NpcSet to player 2 left it out), then passed player 2 a
+  // quickhack another player had started on it (Endpoint::RouteToOwner: an
+  // NPC the record does not hold is its announcer's); player 2's game
+  // answered that the upload failed.
+  auto guest = Guest();
+  const proto::NpcId ours = regions::MakeNpcId(2, 2);
+  guest.Sent(1, proto::NpcSpawn{.npc = ours, .record = 1}, kSecond);
+  guest.Sent(1, proto::NpcGone{.npc = ours, .reason = proto::kGoneAway}, 2 * kSecond);
+  guest.Received(1, proto::NpcOwner{.npc = ours, .owner = 1}, 2 * kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = ours, .record = 1}, 2 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcSet{}, 3 * kSecond);
+  guest.Received(1, proto::NpcHack{.player = 3, .npc = ours, .action = 5}, 9 * kSecond);
+  CHECK(Rules(guest).empty());
+  // One the host still holds, and runs, is not ours to be asked about.
+  const proto::NpcId hosts = regions::MakeNpcId(1, 3);
+  guest.Received(1, proto::NpcSpawn{.npc = hosts, .record = 1}, 9 * kSecond);
+  guest.Received(1, proto::NpcHack{.player = 3, .npc = hosts, .action = 5}, 9 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+
+  // The host's side: the announcer's answer.
+  auto host = Host();
+  host.Received(2, proto::NpcSpawn{.npc = ours, .record = 1}, kSecond);
+  host.Sent(2, proto::NpcOwner{.npc = ours, .owner = 1}, 2 * kSecond);
+  host.Sent(3, proto::NpcGone{.npc = ours, .reason = proto::kGoneAway}, 3 * kSecond);
+  host.Received(
+      2,
+      proto::NpcHackState{.npc = ours, .player = 3, .action = 5, .step = proto::HackStep::Failed},
+      9 * kSecond);
+  CHECK(Rules(host).empty());
+}
+
 TEST_CASE("referee: an inheritance some players see as a gone: the old owner's word crosses it") {
   // sim-fuzz --players 3, seed 300008: player 3's world rebuilt (a fast
   // travel), the host its heir (InheritTrafficOf). Player 2, who does not
