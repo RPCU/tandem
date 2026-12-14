@@ -73,6 +73,9 @@ public abstract class TandemStreamKind {
   // Our V used a security locker (entity: the locker; attached: it hands
   // its weapons in, else takes them back; VRecord.reds).
   public static func SecurityLocker() -> Int32 { return 10; }
+  // Our V picked on the radio wheel or popup (QuickSlotsManager
+  // .SendRadioEvent; Radio.reds: a passenger's own pick is kept).
+  public static func RadioPick() -> Int32 { return 11; }
 }
 
 // The point queues (kPointKinds in the .cpp).

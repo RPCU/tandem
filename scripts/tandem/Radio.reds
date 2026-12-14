@@ -34,9 +34,10 @@ public class TandemRadio {
   private let m_applied: Int32;
   private let m_appliedAt: Float;
   private let m_retries: Int32;
-  // The car played the driver's radio since it was last said: a change
-  // after that is made here (our V's radio wheel, as a passenger may).
-  private let m_matched: Bool;
+  // Our V picked on the radio wheel since the driver's radio was last
+  // said (QuickSlotsManager.SendRadioEvent, as a passenger may): the car
+  // playing another station is its own choice, kept.
+  private let m_ownPick: Bool;
   private let m_requestedTrack: CName;
   private let m_requestedAt: Float;
   private let m_pocketBlocked: Bool;
@@ -62,6 +63,10 @@ public class TandemRadio {
       return;
     }
     this.m_lastPoll = now;
+    // Our V's picks on the radio wheel since the last look (always taken:
+    // the queue is drained whether we ride or not).
+    let picks = TandemStreaming.TakeStreamed(TandemStreamKind.RadioPick());
+    let picked = ArraySize(picks) > 0;
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
@@ -78,7 +83,7 @@ public class TandemRadio {
     }
     // Another player's car (our copy of it): theirs to play.
     if inCar && owner != 0u {
-      this.Ride(car, owner, now);
+      this.Ride(car, owner, now, picked);
     } else if EntityID.IsDefined(this.m_rideCar) {
       this.Unride();
     }
@@ -135,7 +140,7 @@ public class TandemRadio {
 
   // ---- a passenger ----
 
-  private func Ride(car: wref<VehicleObject>, driver: Uint32, now: Float) -> Void {
+  private func Ride(car: wref<VehicleObject>, driver: Uint32, now: Float, picked: Bool) -> Void {
     if car.GetEntityID() != this.m_rideCar || driver != this.m_rideDriver {
       let none = n"None";
       this.m_rideCar = car.GetEntityID();
@@ -160,11 +165,14 @@ public class TandemRadio {
     let isOn = car.IsRadioReceiverActive();
     let isStation = isOn ? Cast<Int32>(car.GetCurrentRadioIndex()) : -1;
     let matches = wantOn ? (isOn && isStation == wantStation) : !isOn;
+    if picked {
+      this.m_ownPick = true;
+    }
     if changes != this.m_applied {
       this.m_applied = changes;
       this.m_appliedAt = now;
       this.m_retries = 2;
-      this.m_matched = false;
+      this.m_ownPick = false;
       if !matches {
         this.SetRadio(car, wantOn, wantStation, false);
       }
@@ -180,11 +188,12 @@ public class TandemRadio {
       this.m_appliedAt = now;
       let playing = TandemRadio.Describe(isOn, isStation);
       let wanted = TandemRadio.Describe(wantOn, wantStation);
-      if this.m_matched {
+      if this.m_ownPick {
         // Our V picked another station on its radio wheel (vanilla lets a
         // passenger): its own choice, heard here until the driver changes
         // theirs, not set back (twice, then a "radio not matched" fallback
-        // for what was no failure).
+        // for what was no failure). Any other change (the engine's, a
+        // scene's) is set back as before.
         if this.m_retries >= 0 {
           this.m_retries = -1;
           TandemNative.Log(s"radio: player \(driver)'s car changed here to \(playing) (the driver's is \(wanted)): ours until the driver changes theirs");
@@ -198,9 +207,6 @@ public class TandemRadio {
         TandemNative.Log(s"radio: player \(driver)'s car stays \(playing) instead of \(wanted): left so");
         TandemDegraded.Fallback("radio not matched", s"player \(driver)'s car stays \(playing) instead of \(wanted)");
       }
-    }
-    if matches {
-      this.m_matched = true;
     }
     if wantOn && matches {
       this.FollowSong(car, driver, wantStation, now);
@@ -305,4 +311,13 @@ public class TandemRadio {
       }
     }
   }
+}
+
+// Our V picked on the radio wheel or popup: told to TandemRadio's tick, which
+// keeps a passenger's own pick in the driver's car (Ride). Only queued: the
+// component's method may be called from wherever the UI runs it.
+@wrapMethod(QuickSlotsManager)
+public final func SendRadioEvent(toggle: Bool, setStation: Bool, stationIndex: Int32) -> Void {
+  TandemStreaming.QueueStreamed(TandemStreamKind.RadioPick(), EntityID.FromHash(0ul), n"None", setStation);
+  wrappedMethod(toggle, setStation, stationIndex);
 }
