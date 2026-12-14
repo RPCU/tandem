@@ -23,6 +23,8 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_you: Uint32;
   private let m_host: Uint32;
   private let m_isHost: Bool;
+  // The host's point of no return was told us this session (case 48).
+  private let m_noReturnTold: Bool;
   private let m_journal: wref<JournalManager>;
   private let m_phone: ref<TandemPhone>;
   private let m_dialogue: ref<TandemDialogue>;
@@ -232,6 +234,10 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_playing = false;
     this.m_attachedAt = this.Now();
     this.m_isHost = TandemNative.IsHost();
+    this.m_noReturnTold = false;
+    // A world loaded: an undress its scene never dressed again (a load in
+    // the middle) is not the next scene's.
+    TandemStory.NoteUndressed(false);
     this.m_journal = GameInstance.GetJournalManager(this.GetGameInstance());
     this.m_phone = new TandemPhone();
     this.m_phone.Start(this.GetGameInstance(), this);
@@ -835,6 +841,15 @@ public class TandemStorySystem extends ScriptableSystem {
         case 46:
           if IsDefined(this.m_world) {
             this.m_world.OnGates(event.player, event.flags);
+          }
+          break;
+        case 48:
+          // The host passed a point of no return: said once, in the
+          // warning line (story-coop.md, decision 5).
+          if !this.m_isHost && !this.m_noReturnTold {
+            this.m_noReturnTold = true;
+            TandemNative.Log("story: the host passed a point of no return: the ending follows, its credits send us home");
+            this.Notice("Story-NoReturn", this.NameOf(this.m_host));
           }
           break;
         case 47:
@@ -2380,6 +2395,15 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_forcedPrivate = Equals(command, "story private on");
       this.m_lastPrivateCheck = 0.0;
       TandemNative.Log(s"story: test private scene \(this.m_forcedPrivate ? "on" : "off")");
+    } else if Equals(command, "story noreturn") || Equals(command, "story credits") {
+      // (test) as if our game showed the point-of-no-return prompt, or
+      // rolled an ending's credits (story-noreturn-host).
+      if Equals(command, "story noreturn") {
+        TandemStory.NoteNoReturn();
+      } else {
+        TandemStory.NoteCredits();
+      }
+      TandemNative.Log(s"story: (test) \(command)");
     } else if StrBeginsWith(command, "story scene") {
       this.m_scenes.Command(command);
     } else if Equals(command, "story listen") {
@@ -2530,6 +2554,18 @@ protected cb func OnQuestDressPlayer(evt: ref<DressPlayer>) -> Bool {
 protected cb func OnEnterScenario(prevScenario: CName, userData: ref<IScriptable>) -> Bool {
   let result = wrappedMethod(prevScenario, userData);
   TandemStory.NoteCredits();
+  return result;
+}
+
+// The game's prompt at a point of no return (the ending's rewards, shown by
+// the story's ShowPointOfNoReturnPrompt node; final.reds 2.51:362994): a
+// host in a session tells its guests on the next tick
+// (TandemSystem.TellNoReturn).
+// job thread safe: the wrapped method, then one native that stores a flag
+@wrapMethod(PopupsManager)
+protected cb func OnSpawnPonRRewardsScreen(evt: ref<ShowPointOfNoReturnPromptEvent>) -> Bool {
+  let result = wrappedMethod(evt);
+  TandemStory.NoteNoReturn();
   return result;
 }
 

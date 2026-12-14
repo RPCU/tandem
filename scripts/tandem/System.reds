@@ -872,6 +872,14 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Leave();
   }
 
+  // Our game showed the prompt of a point of no return: as the host of a
+  // session, its guests are told (story::TellNoReturn). Each tick.
+  private func TellNoReturn() -> Void {
+    if TandemStory.TellNoReturn(TandemNative.IsHost(), this.m_inGame) {
+      TandemNative.Log("story: our point of no return: the guests are told the ending follows");
+    }
+  }
+
   public func EndForExit() -> Void {
     if !this.m_inGame {
       return;
@@ -1482,6 +1490,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_saves) {
       this.m_saves.Tick();
     }
+    this.TellNoReturn();
     this.EndForCredits();
     // Trade with the player beside us (0: not in a session, nothing open).
     if IsDefined(this.m_trade) && this.m_playing {

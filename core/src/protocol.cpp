@@ -88,6 +88,8 @@ bool Fits(const NpcRarity &rarity) {
          within(rarity.hitShapeArmor) && within(rarity.blastReduction);
 }
 
+bool Fits(const NoReturn &passed) { return passed.how == kNoReturnPrompt; }
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -726,6 +728,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *defeat = std::get_if<NpcDefeat>(&message); defeat && !Fits(*defeat))
     return std::nullopt;
+  if (const auto *passed = std::get_if<NoReturn>(&message); passed && !Fits(*passed))
+    return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
   if (const auto *listen = std::get_if<ListenScene>(&message); listen && !Fits(*listen))
@@ -936,6 +940,7 @@ bool IsStory(const Message &message) {
          std::holds_alternative<OpenWorldDone>(message) ||
          std::holds_alternative<HostWorld>(message) ||
          std::holds_alternative<HostWorldNodes>(message) ||
+         std::holds_alternative<NoReturn>(message) ||
          (message.index() >= kId<SceneState> && message.index() <= kId<SceneLine>) ||
          std::holds_alternative<VehicleUnlock>(message);
 }
@@ -1166,7 +1171,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "NpcAttitude",
                                    "NpcRarity",
                                    "PropRefused",
-                                   "NpcDefeat"};
+                                   "NpcDefeat",
+                                   "NoReturn"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

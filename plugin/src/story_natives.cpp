@@ -134,6 +134,9 @@ std::atomic_bool g_undressed{false};
 // The ending's credits began on our game (NoteCredits, the menu scenario's
 // callback; taken on the tick by CreditsEndSession).
 std::atomic_bool g_credits{false};
+// The game showed its point-of-no-return prompt (NoteNoReturn, the popups
+// manager's callback; taken on the tick by TellNoReturn).
+std::atomic_bool g_noReturn{false};
 // The fast-travel points a stranded V may go to (StrandPoint), game thread.
 std::vector<gates::Spot> g_strandPoints;
 // Kinds, as StoryNatives.reds lists them.
@@ -161,6 +164,7 @@ enum Kind : std::int32_t {
   kPrefabs = 45,
   kGates = 46,
   kOpenWorld = 47,
+  kNoReturn = 48,
   kSceneBegin = 50,
   kSceneChange = 51,
   kSceneEnd = 52,
@@ -483,6 +487,9 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     out.EmplaceBack(TandemStoryEvent{.kind = kOpenWorld,
                                      .player = done->player,
                                      .index = static_cast<std::int32_t>(done->markers.size())});
+  } else if (std::holds_alternative<proto::NoReturn>(m)) {
+    constexpr proto::PlayerId host = 1; // the story's: the host's (always player 1)
+    out.EmplaceBack(TandemStoryEvent{.kind = kNoReturn, .player = host});
   } else if (const auto *world = std::get_if<proto::HostWorld>(&m)) {
     // The host's world, kept here for HostWorld.reds (TandemWorldOverlay).
     if (!Story::Get().HostOverlay().Host(*world))
@@ -2196,6 +2203,18 @@ struct TandemStory : Red::IScriptable {
     return story::CreditsEndSession(g_credits.exchange(false, std::memory_order_relaxed),
                                     inSession);
   }
+  // From any thread (the popups manager's callback): our game showed the
+  // prompt of a point of no return.
+  static void NoteNoReturn() { g_noReturn.store(true, std::memory_order_relaxed); }
+  // Game thread, each tick: the prompt was shown since the last call; the
+  // host in a session tells its guests (story::TellNoReturn), once.
+  static bool TellNoReturn(bool host, bool inSession) {
+    if (!story::TellNoReturn(g_noReturn.exchange(false, std::memory_order_relaxed), host,
+                             inSession))
+      return false;
+    Story::Get().Send(proto::NoReturn{});
+    return true;
+  }
   // A lock on our own fast travel holds a join of another player
   // (story::JoinHeldBy; Travel.reds, FastTravelSystem.TandemJoinLock).
   static bool JoinHeldBy(const Red::CString &reason, bool storyFrozen) {
@@ -2502,6 +2521,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(NoteCredits);
   RTTI_METHOD(CreditsEndSession);
   RTTI_METHOD(JoinHeldBy);
+  RTTI_METHOD(NoteNoReturn);
+  RTTI_METHOD(TellNoReturn);
   RTTI_METHOD(SameState);
   RTTI_METHOD(PutBackTo);
   RTTI_METHOD(ThroughActive);

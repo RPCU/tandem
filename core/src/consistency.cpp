@@ -355,6 +355,8 @@ bool IsOneShot(const proto::Message &message) {
          std::holds_alternative<ScriptedKill>(message) ||
          // Who left an NPC defeated: its reward is paid once (npcs.md).
          std::holds_alternative<NpcDefeat>(message) ||
+         // The host past a point of no return: told once (story-coop.md).
+         std::holds_alternative<NoReturn>(message) ||
          // A hand-over's steps: each is acted on once (docs/architecture/regions.md).
          std::holds_alternative<NpcHandover>(message) ||
          std::holds_alternative<NpcHandoverState>(message) ||

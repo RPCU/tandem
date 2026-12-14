@@ -597,6 +597,12 @@ bool PrivateUndressed(bool undressed, std::int32_t tier);
 // menu, which detaches no player (a host kept hosting from it), or loads
 // the save before the point of no return under the session.
 bool CreditsEndSession(bool credits, bool inSession);
+// Our game showed the prompt of a point of no return (the ending's rewards,
+// ShowPointOfNoReturnPromptEvent: the story's own popup there, q115's;
+// story-audit.md, finding 6): a host in a session tells its guests, once
+// (proto::NoReturn), that the ending follows and its credits send them
+// home. A guest's game never runs the ending; solo, nothing of ours.
+bool TellNoReturn(bool prompted, bool host, bool inSession);
 // Whether a lock on our own fast travel (FastTravelSystem's list, by its
 // reason) holds a join of another player: a regroup's offer, being taken
 // along, a player's map marker. A moment that passes always does (InCombat,
