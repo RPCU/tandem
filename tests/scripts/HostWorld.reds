@@ -409,6 +409,7 @@ public class TandemVmTestHostWorld {
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "home: in the host's world; our V's record begins"), "said");
     TandemVmEqualStr(TandemVmGetStr("home"), "true true true", "a test game (saves = off) needs no join's save");
     TandemVmAssert(!StrContains(TandemVmGetStr("logAll"), "still wait"), "none waits: not said");
+    TandemVmAssert(StrContains(TandemVmGetStr("degradedOver"), "host world; "), "an earlier session's `host world` over");
   }
 
   // An earlier session's record waits for its save: this session's is

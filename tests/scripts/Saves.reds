@@ -86,6 +86,10 @@ public abstract class VmStubsSaves {
   public static func TandemDegraded_State(id: String, reason: String) -> Void {
     TandemVmSetStr("degraded", id + ": " + reason);
   }
+
+  public static func TandemDegraded_Over(id: String) -> Void {
+    TandemVmSetStr("degradedOver", TandemVmGetStr("degradedOver") + id + "; ");
+  }
 }
 
 @addMethod(TandemSystem)
