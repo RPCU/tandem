@@ -703,8 +703,12 @@ guest's old NPC to it again (`authority.not-shared`, seed 5019); a seat
 quit, its cast and goodbye lost (`listen.not-cast`: a guest waits on a
 silent host now, as the host on a silent owner); a device hack judged by
 the host as it came, after the other's ran out, its start before
-(`authority.device-held`). Not reproduced in 150 runs: seed 7024's "the
-host asks us to hand over vehicle …, which player 1 runs".
+(`authority.device-held`); seed 7024's "the host asks us to hand over
+vehicle 0x1000001, which player 1 runs" (once in 105 runs): the host's car,
+run by a guest whose game let it go (`TrafficGone`) as the host asked it to
+hand it on; with its record gone the referee read the car as its range
+owner's. A request crossing our own gone of a car is now ours a moment,
+as one crossing our give of it.
 
 Soak (seven sessions of seven minutes, four pairs and three parties, two
 at the game's own pace; 2026-12-13): no violation in the pairs, no failed
