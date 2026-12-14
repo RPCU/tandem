@@ -972,7 +972,7 @@ public:
   // that NPC dead or knocked out (SendNpcGone), its death goes to the host,
   // which records it and tells everyone, linked or not, and every later
   // joiner: reported as events::Combat{NpcDeath}, to our own game too.
-  // NpcDeath is never a game's to say.
+  // NpcDeath is never a game's to say; neither is WorldRewound (OurWorldAnew).
   const std::map<proto::NpcId, proto::NpcPlaced> &PlacedNpcs() const { return m_npcPlaced; }
   const ledger::Deaths &Deaths() const { return m_deaths; }
   // The players in their pause menu, as this game knows them (us included).
@@ -1284,12 +1284,13 @@ public:
   // says nothing of forgotten and the record sent again to every guest);
   // the bags our V dropped (its inventory is the save's again) taken by
   // nobody for everyone, the others' shown to our new game again
-  // (events::WorldItemAppeared); the networks' breaches forgotten; our old
-  // world's deaths kept by the session but not applied in our new world
-  // (OldWorldDeaths, ledger::OfOldWorld). Guest: the bags lying in the
-  // session shown to our new game (events::WorldItemAppeared), but those our
-  // V dropped in this session before the load: they wait for OurBagsAnew.
-  // Not joined: nothing.
+  // (events::WorldItemAppeared); the networks' breaches forgotten; every
+  // death of the ledger and every dead vendor so far forgotten, ours and the
+  // guests' (our new world runs those NPCs again: proto::WorldRewound, to
+  // everyone and to our own game as events::Combat). Guest: the bags lying
+  // in the session shown to our new game (events::WorldItemAppeared), but
+  // those our V dropped in this session before the load: they wait for
+  // OurBagsAnew. Not joined: nothing.
   void OurWorldAnew();
   // Guest, after OurWorldAnew: whose copy of the items in the bags our V
   // dropped before the load is real (progression.md, "Own bags after a
@@ -1299,9 +1300,9 @@ public:
   // held, or no record): each stack claimed by us and given to nobody, so
   // nobody picks it up (the host's grant takes it out of every game).
   void OurBagsAnew(bool bags);
-  // Host: the ledger's last order at our last OurWorldAnew (0: none): the
-  // deaths our game recorded up to it are its old world's.
-  std::uint32_t OldWorldDeaths() const { return m_oldWorldDeaths; }
+  // The host's last save load inside the session as this endpoint knows it
+  // (host: its own; guest: the last heard; none: no load).
+  const std::optional<proto::WorldRewound> &Rewound() const { return m_rewound; }
   // Host: our new world is still being asked about the record's devices.
   bool DevicesAnew() const { return m_devicesAnew.Asking(); }
   // Guest: the game missed some of what the session said (a queue between
@@ -2356,7 +2357,9 @@ private:
   devices::Ledger m_devices;
   // Host: our own save loaded inside the session, its devices asked again.
   devices::Anew m_devicesAnew;
-  std::uint32_t m_oldWorldDeaths{};
+  // Host: our last save load inside the session (OurRecordsAnew). Guest:
+  // the host's, as last heard (an older or repeated word is dropped).
+  std::optional<proto::WorldRewound> m_rewound;
   struct DeviceRequest {
     proto::PlayerId player{};
     devices::What what;

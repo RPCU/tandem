@@ -461,10 +461,13 @@ proto::DeviceDigest Endpoint::DeviceDigestNow() const {
 
 std::uint32_t Endpoint::WorldDigestNow() const {
   const auto world = consistency::WorldDigest(m_world, m_difficulty, m_rules);
-  if (m_deaths.Empty() && m_fractureRecord.Empty() && m_propRecord.Empty())
+  if (m_deaths.Empty() && m_fractureRecord.Empty() && m_propRecord.Empty() && !m_rewound)
     return world;
   consistency::Hasher hash;
   hash.Add(std::uint64_t{world});
+  // The host's save loads (a guest that missed the last forgot nothing).
+  if (m_rewound)
+    hash.Add(std::uint64_t{m_rewound->loads});
   if (!m_deaths.Empty())
     hash.Add(std::uint64_t{m_deaths.Digest()});
   if (!m_fractureRecord.Empty())
@@ -597,6 +600,8 @@ void Endpoint::AskResync(std::uint8_t domains) {
     m_difficulty.reset();
     m_sessionLevel.reset();
     m_deaths.Clear();
+    // (The host's last load comes first, with the vendors said dead since.)
+    m_rewound.reset();
     // (Time and weather: a load of ours has its save's until the next World.)
     m_world.reset();
   }
@@ -1534,6 +1539,14 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
       Send(peer, *m_hostCard);
     if (m_sessionLevel)
       Send(peer, *m_sessionLevel);
+    // Our last save load first (a guest that missed it forgets what we
+    // forgot then), with the vendors said dead since (it forgets them all
+    // with it; the NPCs' domain says them again too, applied once).
+    if (m_rewound) {
+      Send(peer, *m_rewound);
+      for (const auto &[entity, dead] : m_deadVendors)
+        Send(peer, dead);
+    }
     // The placed NPCs that died in the session, wherever they were: the
     // same dead stay dead for a late joiner, and a resync brings back one
     // that was lost.
@@ -1918,6 +1931,15 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
     if (const auto *death = std::get_if<proto::NpcDeath>(&message)) {
       if (!m_deaths.Note(*death))
         return;
+    }
+    // The host's save load: the ledger's deaths and the dead vendors before
+    // it are not its new world's. Once per load (a resync says it again).
+    if (const auto *rewound = std::get_if<proto::WorldRewound>(&message)) {
+      if (m_rewound && rewound->loads <= m_rewound->loads)
+        return;
+      m_rewound = *rewound;
+      m_deaths.Forget(rewound->deaths);
+      m_deadVendors.clear();
     }
     // A vendor of an NPC we show, or one that died: said once.
     if (const auto *vendor = std::get_if<proto::NpcVendor>(&message)) {
@@ -3124,8 +3146,23 @@ void Endpoint::OurRecordsAnew() {
   // (An NPC's breach stays: ours are gone with their ids, never used again,
   // and a guest's NPC still runs in its world.)
   m_breaches.ForgetNetworks();
-  // Our old world's deaths stay the session's, not our new world's.
-  m_oldWorldDeaths = m_deaths.LastOrder();
+  // Every NPC the session saw die before is alive in our new world, its
+  // own kills and the guests' of NPCs of its world (a quest replayed from
+  // the save waits on its enemies): the ledger's deaths up to now and every
+  // vendor said dead are forgotten, for everyone and for our own game. A
+  // later kill of one of them is a new entry. (A guest's world keeps its
+  // own bodies by its game's rules, as after a session.) The knock-outs our
+  // old world was to turn into deaths are its own.
+  const proto::WorldRewound rewound{
+      .loads = static_cast<std::uint16_t>(m_rewound ? m_rewound->loads + 1 : 1),
+      .deaths = m_deaths.LastOrder()};
+  m_rewound = rewound;
+  m_deaths.Forget(rewound.deaths);
+  m_deadVendors.clear();
+  m_downVendors.clear();
+  m_downPlaced.clear();
+  Broadcast(rewound);
+  m_pending.push_back(events::Combat{rewound});
   // The bags our V dropped (or our machines): its inventory is the save's
   // again, so whatever lies there is gone for everyone (taken by nobody,
   // the answer to a claim on a bag gone). The others' are theirs (their
@@ -5795,8 +5832,10 @@ bool Endpoint::SendCombat(proto::Message message) {
       Send(m_hostPeer, message);
     return true;
   }
-  // A death of the ledger is the endpoint's to say (NoteDeath), never the game's.
-  if (std::holds_alternative<proto::NpcDeath>(message))
+  // A death of the ledger is the endpoint's to say (NoteDeath), never the
+  // game's; so is the host's save load (OurWorldAnew).
+  if (std::holds_alternative<proto::NpcDeath>(message) ||
+      std::holds_alternative<proto::WorldRewound>(message))
     return false;
   // One of our NPCs is placed in the world.
   if (const auto *placed = std::get_if<proto::NpcPlaced>(&message)) {

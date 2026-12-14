@@ -72,6 +72,8 @@ public:
   std::uint64_t VendorOf(proto::NpcId npc);
   bool VendorDead(std::uint64_t entity);
   std::vector<std::uint64_t> TakeDeadVendors();
+  // The host's save load: no vendor said dead before it is dead now.
+  void ForgetDeadVendors();
   void ClearVendors();
   // Each boss's scripted state its owner said (proto::BossState,
   // bosses.md), noted the same way for Bosses.reds; none: an empty one.

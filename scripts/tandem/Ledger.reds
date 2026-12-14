@@ -252,9 +252,9 @@ public class TandemLedger {
     this.Lay(now);
   }
 
-  // The deaths whose NPC no proxy here shows alive: its owner's world may
-  // run it again (a host's own save load, ledger::OfOldWorld), and a body
-  // laid beside it was the same person twice, looted twice.
+  // The deaths whose NPC no proxy here shows alive: a body laid beside it
+  // was the same person twice, looted twice (its owner's world runs it while
+  // the death is on its way, or before its game buries it).
   private static func NotAlive(deaths: array<TandemDeath>, npcs: ref<TandemNpcs>) -> array<TandemDeath> {
     let out: array<TandemDeath>;
     for death in deaths {

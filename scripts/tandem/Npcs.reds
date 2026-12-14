@@ -1453,9 +1453,8 @@ public class TandemNpcs {
   }
 
   // A proxy here stands, alive, for the placed NPC of that entity: its
-  // owner's world runs it (the host's own save loaded inside the session
-  // runs again what its old world killed: ledger::OfOldWorld), so the
-  // ledger lays no body of it beside it.
+  // owner's world runs it (a death of its copy elsewhere is on its way, or
+  // not yet applied by its game), so the ledger lays no body of it beside it.
   public func ShowsAlive(entity: EntityID) -> Bool {
     if !EntityID.IsDefined(entity) {
       return false;
