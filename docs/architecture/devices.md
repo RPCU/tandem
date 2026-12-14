@@ -177,6 +177,20 @@ two are linked: the bits a guest's request (host) or the host's live word
   then its own `ToggleVisibility(false)`, §13.173), read back (its mesh
   off) or the fallback `device not matched`; no blast is played for a
   record (it would hurt our V).
+- **A host's own save load** (inside the session, research §13.349):
+  its new world is the record's truth. Every device of the record is
+  asked of it as a guest's question (`devices::Anew`,
+  `Endpoint::OurRecordsAnew`): what it answers is set quietly on every
+  copy (`Ledger::Report` quiet: a barrel its save has blown up is a
+  wreck, never a blast); once its V is heard and `Timing::anewGrace` (3 s)
+  has passed, the devices it said nothing of (none in its new world) are
+  forgotten and every guest gets the record again (`DeviceSet`: its copy
+  of them back as its own save had it, as for a device the session never
+  touched). Nothing is emptied before: a guest sees the old word until
+  the new one replaces it. Its breaches are forgotten with it
+  (`Breaches::Clear`). A guest's load asks the whole record again
+  (`AskResync` with `kDomainDevices`: `DeviceSet`). Read offline, not
+  run (`session-load-host`).
 - **An actor that vanishes.** A device is the world's, not a player's:
   what a vanished guest changed stays changed; its request still with the
   host's game is forgotten (the device is whatever the host's game made

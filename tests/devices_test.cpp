@@ -419,6 +419,110 @@ TEST_CASE("the host vanishes: a guest keeps the record to put its own devices ba
   CHECK(s.a->Devices().Size() == 1);
 }
 
+TEST_CASE(
+    "a host's load: its new world answers for the old record, the rest goes after the grace") {
+  devices::Ledger record;
+  const devices::Key lift{kLift, kLiftClass};
+  REQUIRE(record.Report(Door(proto::kDeviceOpen, 1)).has_value());
+  REQUIRE(
+      record.Report({.entity = kLift, .cls = kLiftClass, .status = proto::kDeviceOn, .value = 3})
+          .has_value());
+  devices::Anew anew;
+  CHECK_FALSE(anew.Asking());
+  CHECK_FALSE(anew.Answer(kDoorKey, 0));
+  anew.Begin(record, 1000);
+  CHECK(anew.Asking());
+  // Our game not heard yet (its loading screen): never due, however long.
+  CHECK_FALSE(anew.Due(1'000'000'000));
+  // Its first answer: heard, the grace from then.
+  CHECK(anew.Answer(kDoorKey, 5000));
+  CHECK_FALSE(anew.Answer(kDoorKey, 5100)); // answered already
+  CHECK_FALSE(anew.Answer({1, 2}, 5200));   // never asked
+  CHECK_FALSE(anew.Due(5999));
+  const auto due = anew.Due(6000);
+  REQUIRE(due.has_value());
+  CHECK(*due == std::vector<devices::Key>{lift});
+  CHECK_FALSE(anew.Asking());
+  CHECK_FALSE(anew.Due(7000));
+  // Heard by its V's state before any answer: the grace starts there, once.
+  anew.Begin(record, 1000);
+  anew.Heard(10'000);
+  anew.Heard(20'000);
+  const auto all = anew.Due(11'000);
+  REQUIRE(all.has_value());
+  CHECK(all->size() == 2);
+
+  // Its answer is set quietly: a change, never played (a barrel its save
+  // has blown up would blow up on every screen).
+  const auto quiet = record.Report(Door(0), true);
+  REQUIRE(quiet.has_value());
+  CHECK(quiet->how == proto::kDeviceQuiet);
+  CHECK(quiet->revision == 2u);
+  CHECK_FALSE(record.Report(Door(0), true).has_value()); // the same: nothing to say
+  CHECK(record.Forget(lift));
+  CHECK_FALSE(record.Forget(lift));
+  CHECK(record.Size() == 1);
+}
+
+TEST_CASE(
+    "the host loads a save inside the session: its new world's devices become the session's") {
+  // Pass 3 (2026-12-14): after the host's own load (a death screen's
+  // reload) its record stayed its old world's: the guests kept the old
+  // doors, and the digests, equal, healed nothing.
+  auto s = Start(false, {.digest = 100ms, .resyncCooldown = 200ms, .anewGrace = 300ms});
+  const devices::Key lift{kLift, kLiftClass}, far{42, 43};
+  // The old world: the door the host's V opened, the lift on floor 3, and
+  // a device far from the host's V the guest operated.
+  s.hostGame.world[kDoorKey] = {proto::kDeviceOn, proto::kDeviceOpen, proto::kDeviceNoValue};
+  s.hostGame.world[lift] = {proto::kDeviceOn, 0, 3};
+  s.host->ReportDevice(Door(proto::kDeviceOpen, s.host->You()));
+  s.host->ReportDevice(
+      {.entity = kLift, .cls = kLiftClass, .status = proto::kDeviceOn, .value = 3});
+  s.a->UseDevice({.entity = 42, .cls = 43, .status = proto::kDeviceOff});
+  REQUIRE(s.Run([&] { return s.aGame.words == 3 && s.a->Devices().Size() == 3; }));
+  // The host's save: the door shut, the lift where it was, and nothing of
+  // the far device (its game never had it).
+  s.hostGame.world = {{kDoorKey, {proto::kDeviceOn, 0, proto::kDeviceNoValue}},
+                      {lift, {proto::kDeviceOn, 0, 3}}};
+  const auto words = s.aGame.words, quiet = s.aGame.quiet, asked = s.hostGame.asked;
+  s.host->OurWorldAnew();
+  CHECK(s.host->DevicesAnew());
+  CHECK(s.host->Devices().Size() == 3); // nothing emptied before it speaks
+  // Each asked of the new world, as a guest's question; the door set
+  // quietly on the guest, the lift (the same) not said at all.
+  REQUIRE(s.Run([&] { return s.aGame.world[kDoorKey].flags == 0; }));
+  CHECK(s.hostGame.asked == asked + 3);
+  CHECK(s.aGame.words == words + 1);
+  CHECK(s.aGame.quiet == quiet + 1);
+  // The grace over: the far device forgotten and the record sent again
+  // (the guest's copy of it back to its own save's).
+  REQUIRE(s.Run([&] { return !s.host->DevicesAnew() && s.aGame.resets == 1; }));
+  REQUIRE(s.Run([&] { return s.a->Devices().Digest() == s.host->Devices().Digest(); }));
+  CHECK(s.host->Devices().Size() == 2);
+  CHECK(s.host->Devices().Find(far) == nullptr);
+  CHECK(s.a->Devices().Find(far) == nullptr);
+  REQUIRE(s.host->Devices().Find(kDoorKey) != nullptr);
+  CHECK(s.host->Devices().Find(kDoorKey)->flags == 0);
+  // A device the new world has, asked again later: its own state, quietly.
+  s.hostGame.world[far] = {proto::kDeviceOn, 0, proto::kDeviceNoValue};
+  s.a->AskDevice({.entity = 42, .cls = 43, .status = proto::kDeviceOff});
+  REQUIRE(s.Run([&] { return s.a->Devices().Find(far) != nullptr; }));
+  CHECK(s.aGame.world[far].status == proto::kDeviceOn);
+}
+
+TEST_CASE("a guest's load asks the host's device record again") {
+  auto s = Start(false);
+  s.host->ReportDevice(Door(proto::kDeviceOpen, s.host->You()));
+  REQUIRE(s.Run([&] { return s.aGame.words == 1; }));
+  // Its new world is its save's: the devices asked with the rest (until
+  // 2026-12-14 the devices' bit was masked off and never asked).
+  s.a->AskResync(proto::kDomainDevices | proto::kDomainWorld);
+  REQUIRE(s.Run([&] { return s.aGame.resets == 1 && s.aGame.words == 2; }));
+  CHECK(s.aGame.quiet == 1);
+  CHECK(s.aGame.resyncs >= 1);
+  CHECK(s.a->Devices().Digest() == s.host->Devices().Digest());
+}
+
 // ---- Glass and breakable scenery (devices.md) ----
 
 TEST_CASE("fractures: a pane is told once, and what our replay breaks never") {

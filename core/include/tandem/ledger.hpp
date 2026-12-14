@@ -55,6 +55,8 @@ public:
   std::uint32_t Digest() const;
   std::size_t Size() const { return m_deaths.size(); }
   bool Empty() const { return m_deaths.empty(); }
+  // The order of the newest death stamped or heard (0: none yet).
+  std::uint32_t LastOrder() const { return m_next - 1; }
   void Clear();
 
 private:
@@ -66,6 +68,18 @@ private:
   // The highest order ever dropped: nothing that old comes back.
   std::uint32_t m_floor{};
 };
+
+// Whether this death is of our game's old world: the host's own save loaded
+// inside the session (Endpoint::OurWorldAnew) rewound what its game did
+// since, its kills too. `before` is the ledger's last order at that load
+// (Endpoint::OldWorldDeaths; 0: no such load). Such a death stays the
+// session's (every copy of the ledger keeps it, the digests agree, a
+// guest's world keeps its NPC out), but the host's new world runs that NPC
+// again: its game keeps it in (DiedBy says it lives), or a quest replayed
+// from the save waited for ever on an enemy hidden before its fight. A
+// guest's load changes nothing here: its kills are the session's facts,
+// which the host's world keeps.
+bool OfOldWorld(const proto::NpcDeath &death, proto::PlayerId you, std::uint32_t before);
 
 // Whether the game of player `you` shows a body for this death now: not its
 // own kill's (its world has the real one), only while it is recent.

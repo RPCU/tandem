@@ -57,7 +57,12 @@
   session ends, its copies of the others' drops go, and so does what is
   left in its own bags: the host keeps those drops (late joiners, anyone
   may take them), so a guest that keeps its own world (no trip home) had
-  them twice, one each (until 2026-12-14). Mock player
+  them twice, one each (until 2026-12-14). **The host's own save load**
+  inside the session: the bags its V dropped (and its machines') are
+  taken by nobody for everyone (`WorldItemTaken` to nobody: its pack is
+  the save's again, the items would have been twice), the others' kept
+  and shown to its new world (`Endpoint::OurRecordsAnew`; read offline,
+  not run). Mock player
   `--drop-item`, `--take-items`, `--remove-corpses`, `--loot-quest`;
   scenarios `loot-drop`, `loot-corpse`, `loot-quest`.
   **A vending machine's sale** (research `devices.md` §13.343; built

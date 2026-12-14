@@ -6,8 +6,8 @@
 #include <cmath>
 
 namespace tandem::devices {
-std::optional<proto::DeviceState> Ledger::Report(proto::DeviceState state) {
-  state.how = proto::kDeviceLive;
+std::optional<proto::DeviceState> Ledger::Report(proto::DeviceState state, bool quiet) {
+  state.how = quiet ? proto::kDeviceQuiet : proto::kDeviceLive;
   const auto key = KeyOf(state);
   const auto it = m_devices.find(key);
   if (it == m_devices.end()) {
@@ -26,6 +26,41 @@ std::optional<proto::DeviceState> Ledger::Report(proto::DeviceState state) {
   state.revision = it->second.revision + 1;
   it->second = state;
   return state;
+}
+
+void Anew::Begin(const Ledger &record, std::uint64_t graceUs) {
+  m_asked.clear();
+  m_graceUs = graceUs;
+  for (const auto &[key, state] : record.All())
+    m_asked.insert(key);
+  m_on = true;
+  m_untilUs = 0;
+}
+
+bool Anew::Answer(const Key &key, std::uint64_t nowUs) {
+  if (!m_on)
+    return false;
+  Heard(nowUs);
+  return m_asked.erase(key) > 0;
+}
+
+void Anew::Heard(std::uint64_t nowUs) {
+  if (m_on && m_untilUs == 0)
+    m_untilUs = std::max<std::uint64_t>(nowUs + m_graceUs, 1);
+}
+
+std::optional<std::vector<Key>> Anew::Due(std::uint64_t nowUs) {
+  if (!m_on || m_untilUs == 0 || nowUs < m_untilUs)
+    return std::nullopt;
+  std::vector<Key> unanswered(m_asked.begin(), m_asked.end());
+  Clear();
+  return unanswered;
+}
+
+void Anew::Clear() {
+  m_asked.clear();
+  m_on = false;
+  m_untilUs = 0;
 }
 
 Ledger::Verdict Ledger::Judge(const proto::DeviceUse &use) const {

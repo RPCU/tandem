@@ -1,4 +1,4 @@
-# The host loads a save inside the session: the session goes on, the new world's scripts are told it again (the welcome, the guest), the guest's puppet comes back and the story is hosted anew
+# The host loads a save inside the session: the session goes on, the new world's scripts are told it again (the welcome, the guest), the guest's puppet comes back, the story is hosted anew and the host's records of its world are its new world's
 # shellcheck shell=bash disable=SC2317
 # research §13.349: every script system is new after a load and no player
 # detach comes; before 2026-12-14 the host spawned no puppet for its guest
@@ -11,9 +11,15 @@ mark
 cmd test reload
 expect 'test reload: loading our last save' 10
 expect 'session: a world loaded inside the session: our scripts are new, told the session again' 120
+# Our records of the world we publish are the old world's: the devices
+# asked of the new one, our bags gone, our deaths no more our world's.
+expect 'session: our old world.s records: [0-9]+ device\(s\) asked of our new world, [0-9]+ bag\(s\) of ours gone \([0-9]+ kept\), deaths up to [0-9]+ our old world.s' 10
 expect 'session: our world anew, the welcome told again \(player 1, 1 other\(s\), 0 story message\(s\), [0-9]+ street vehicle\(s\) of the old world said gone\)' 10
 expect 'story: hosting the story' 15
 expect 'story: tandem-peer joins the story' 5
 expect 'puppet [0-9]+: controller attached' 60
+# Once our V is in its new world and its grace is over, the device record is
+# the new world's (devices::Anew).
+expect 'devices: our new world has answered for the old record: [0-9]+ device\(s\) kept' 30
 reject 'session: starting as host'
 reject 'watchdog: game thread silent'
