@@ -87,8 +87,9 @@ old proxy). No epoch: an heir inheriting the old world's NPCs would show
 them beside the ones the loaded world spawns again. A host's records of
 the world it publishes are put right there too
 (`Endpoint::OurRecordsAnew`: its devices asked of the new world, its own
-bags gone, its networks' breaches forgotten, its old kills not its new world's:
-`Regions::OldWorld`; [consistency.md](consistency.md), "A host's save
+bags gone, its networks' breaches forgotten, the session's deaths and dead
+vendors before it forgotten everywhere: `proto::WorldRewound`;
+[consistency.md](consistency.md), "A host's save
 load"; read offline, not run). After it, a guest asks the host
 for its devices, world, NPCs and players again (its world is its save's),
 the partners' waypoints are shown again (`Comms::WorldAnew`), the bodies

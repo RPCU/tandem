@@ -90,6 +90,8 @@ bool Fits(const NpcRarity &rarity) {
 
 bool Fits(const NoReturn &passed) { return passed.how == kNoReturnPrompt; }
 
+bool Fits(const WorldRewound &rewound) { return rewound.loads != 0; }
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -730,6 +732,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *passed = std::get_if<NoReturn>(&message); passed && !Fits(*passed))
     return std::nullopt;
+  if (const auto *rewound = std::get_if<WorldRewound>(&message); rewound && !Fits(*rewound))
+    return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
   if (const auto *listen = std::get_if<ListenScene>(&message); listen && !Fits(*listen))
@@ -963,6 +967,7 @@ bool IsCombat(const Message &message) {
          std::holds_alternative<BossState>(message) ||
          std::holds_alternative<NpcAttitude>(message) ||
          std::holds_alternative<NpcRarity>(message) || std::holds_alternative<NpcDefeat>(message) ||
+         std::holds_alternative<WorldRewound>(message) ||
          std::holds_alternative<ScriptedKill>(message);
 }
 
@@ -1174,7 +1179,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "NpcRarity",
                                    "PropRefused",
                                    "NpcDefeat",
-                                   "NoReturn"};
+                                   "NoReturn",
+                                   "WorldRewound"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

@@ -256,7 +256,10 @@ decided: a guest keeps its own vendors; `scripts/tandem/Vendors.reds`,
    then a death too) and tells everyone `NpcVendor` with `kVendorDead`
    (kept for the session: late joiners hear it). Each game hides its own
    copy of that entity until the session ends, even apart from the host,
-   and again whenever it streams in. A guest's own save is untouched (it
+   and again whenever it streams in; the host's save load inside the
+   session ends that for every vendor said dead before it (its new world
+   runs them again: `proto::WorldRewound`, consistency.md "A host's save
+   load"). A guest's own save is untouched (it
    never saves in a session; a hidden NPC is not saved): back in its own
    world after the session the vendor stands again, as in its own story,
    once it has streamed out (Viktor's desk was still empty 2 min after a

@@ -116,6 +116,11 @@ std::vector<std::uint64_t> Combat::TakeDeadVendors() {
   return m_vendors.TakeDead();
 }
 
+void Combat::ForgetDeadVendors() {
+  std::lock_guard _(m_lock);
+  m_vendors.ForgetDead();
+}
+
 void Combat::ClearVendors() {
   std::lock_guard _(m_lock);
   m_vendors.Clear();

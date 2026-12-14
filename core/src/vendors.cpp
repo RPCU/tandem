@@ -84,6 +84,11 @@ std::uint64_t Book::EntityOf(proto::NpcId npc) const {
 
 std::vector<std::uint64_t> Book::TakeDead() { return std::exchange(m_news, {}); }
 
+void Book::ForgetDead() {
+  m_dead.clear();
+  m_news.clear();
+}
+
 void Book::Clear() {
   m_live.clear();
   m_dead.clear();

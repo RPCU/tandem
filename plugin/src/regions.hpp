@@ -104,15 +104,12 @@ public:
   // The static entity an NPC's owner named for it (0: none).
   std::uint64_t PlacedOf(proto::NpcId npc);
   void NoteDeath(const proto::NpcDeath &death);
-  // Whose game ran the placed NPC of that entity when it died (0: it lives,
-  // or, on a host after its own save loaded inside the session, it died in
-  // our old world: ledger::OfOldWorld).
+  // Whose game ran the placed NPC of that entity when it died (0: it lives).
   proto::PlayerId DiedBy(std::uint64_t entity);
-  // Net thread, host: our own save loaded inside the session; the deaths
-  // stamped up to `order` that our game recorded are its old world's.
-  void OldWorld(std::uint32_t order);
-  // That entity's death is our old world's (a vendor of it lives again).
-  bool DiedInOldWorld(std::uint64_t entity);
+  // The host's save load inside the session (proto::WorldRewound): the
+  // deaths up to order `through` are forgotten (ledger::Deaths::Forget),
+  // their news too.
+  void Rewind(std::uint32_t through);
   std::vector<proto::NpcDeath> Deaths();
   // The deaths heard since the last call, once each.
   std::vector<proto::NpcDeath> TakeDeaths();
@@ -130,7 +127,6 @@ private:
   float m_hostApart = -1.f;
   std::map<proto::NpcId, std::uint64_t> m_placed;
   ledger::Deaths m_deaths;
-  std::uint32_t m_oldWorld{}; // OldWorld's order (0: no load of ours)
   std::vector<proto::NpcDeath> m_deathNews;
 };
 } // namespace tandem::plugin

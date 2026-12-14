@@ -1851,6 +1851,37 @@ TEST_CASE("referee: the death ledger is stamped by the host, reported by an NPC'
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
 }
 
+TEST_CASE("referee: the host's save load forgets the ledger before it; a later kill is new") {
+  auto guest = Guest();
+  const proto::NpcDeath first{.entity = 0xA, .record = 1, .by = 1, .order = 1, .timeUs = 5};
+  const proto::NpcDeath second{.entity = 0xB, .record = 1, .by = 3, .order = 2, .timeUs = 6};
+  guest.Received(1, first, kSecond);
+  guest.Received(1, second, kSecond);
+  guest.Received(1, proto::WorldRewound{.loads = 1, .deaths = 2}, 2 * kSecond);
+  // Said again (a resync, a late join): the same load.
+  guest.Received(1, proto::WorldRewound{.loads = 1, .deaths = 2}, 2 * kSecond);
+  CHECK(Rules(guest).empty());
+  // The NPC its new world runs again, killed again: a new number, no change.
+  auto again = first;
+  again.order = 3;
+  again.by = 3;
+  guest.Received(1, again, 3 * kSecond);
+  CHECK(Rules(guest).empty());
+  // A forgotten death said again; a load that goes back, or changes.
+  guest.Received(1, second, 3 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ledger.forgotten"});
+  guest.Received(1, proto::WorldRewound{.loads = 1, .deaths = 3}, 4 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ledger.rewound-back"});
+  guest.Received(1, proto::WorldRewound{.loads = 2, .deaths = 1}, 4 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ledger.rewound-back"});
+  // No load counted; never a guest's word.
+  guest.Received(1, proto::WorldRewound{}, 4 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+  auto host = Host();
+  host.Received(2, proto::WorldRewound{.loads = 1}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+}
+
 TEST_CASE("referee: a street race is described, seated, ordered and paid by its starter only") {
   // A guest hears its host's race and another guest's progress in it.
   auto guest = Guest();

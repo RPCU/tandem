@@ -58,6 +58,13 @@ std::uint32_t Deaths::Digest() const {
   return hash.Value();
 }
 
+bool Deaths::Forget(std::uint32_t through) {
+  m_floor = std::max(m_floor, through);
+  m_next = std::max(m_next, through + 1);
+  return std::erase_if(m_deaths,
+                       [&](const auto &entry) { return entry.second.order <= through; }) != 0;
+}
+
 void Deaths::Clear() {
   m_deaths.clear();
   m_next = 1;
@@ -71,10 +78,6 @@ void Deaths::Trim() {
     m_floor = std::max(m_floor, oldest->second.order);
     m_deaths.erase(oldest);
   }
-}
-
-bool OfOldWorld(const proto::NpcDeath &death, proto::PlayerId you, std::uint32_t before) {
-  return you != proto::kNoPlayer && death.by == you && death.order != 0 && death.order <= before;
 }
 
 bool ShowsBody(const proto::NpcDeath &death, proto::PlayerId you, std::uint64_t hostUs) {
