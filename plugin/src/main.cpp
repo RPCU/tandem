@@ -412,6 +412,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveCrashGuards(g_sdk, handle);
     engine::RemoveForceGuard(g_sdk, handle);
     engine::RemoveCrowdSpawnHook(g_sdk, handle);
+    engine::RemovePartnerRiders(g_sdk, handle);
     engine::RemoveNodePropHooks(g_sdk, handle);
     engine::RemovePoseStream(g_sdk, handle);
     engine::RemoveTrace(g_sdk, handle);

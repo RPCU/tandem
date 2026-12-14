@@ -188,6 +188,8 @@ using SpawnFn = void (*)(void *spawner);
 
 UpdateFn g_original = nullptr;
 void *g_target = nullptr;
+// The copies of the read hooked to their thunks (0: none), removed at unload.
+std::array<std::uintptr_t, riders::kSites> g_sites{};
 SpawnFn g_spawn = nullptr;
 std::atomic<bool> g_armed{false};
 const RED4ext::CClass *g_spawnerClass = nullptr;
@@ -401,7 +403,27 @@ std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
       return "off (hook took other bytes)";
     }
   }
+  g_sites = sites;
   return "hooked (armed by the first frame's check)";
+}
+
+// RED4ext unloads its plugins (their DLLs freed) before it detaches the hooks
+// they left (PluginSystem, then HookingSystem, at its shutdown): the update's
+// detour and the thunks are ours, so they go with us.
+void RemovePartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  if (!g_target)
+    return;
+  g_armed.store(false, std::memory_order_relaxed);
+  tandem_riders_first.store(riders::kPlacesMax, std::memory_order_relaxed);
+  for (auto &site : g_sites) {
+    if (site)
+      sdk->hooking->Detach(handle, reinterpret_cast<void *>(site));
+    site = 0;
+  }
+  sdk->hooking->Detach(handle, g_target);
+  g_target = nullptr;
+  std::lock_guard _(g_lock);
+  g_asked.clear();
 }
 
 void CheckPartnerRiders() {
