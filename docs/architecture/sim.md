@@ -353,11 +353,17 @@ host quits at 60 % of the run and hosts again 2 s later on the same port, a
 new world (the guests' games try again every 3 s, as the plugin does, and
 must all be back); one seed in two a game one protocol behind knocks a
 third into the run and must be told `compat::RefusalForGuest`'s words, the
-session none the worse. Chaos guests leave, vanish and return as in a pair.
+session none the worse; one seed in four the host loads a save of its own
+inside the session at 30–35 % of the run, one in four the last guest at
+50 %, one in four both (`Game::LoadSave`: what the net thread does at
+`Runtime::TakeWorldAnew`, `Endpoint::OurWorldAnew` and a guest's
+`AskResync`, its world's NPCs, cars, doors and V's state the save's).
+Chaos guests leave, vanish and return as in a pair.
 
 Every wire is refereed. `PartyCheck` (`game.cpp`) holds, with the pair's
 graces (again after anyone comes or goes): each guest to the host as the
-golden traces' pairs are (`sim::EndpointRecords`); every V's life on every
+golden traces' pairs are (`sim::EndpointRecords`, the device record's
+digest among them); every V's life on every
 guest and every V's presence on every game; the NPC domain each guest
 shows, record by record; one game per NPC across all the worlds at every
 moment (told at once), none that nobody runs or that the record gives to

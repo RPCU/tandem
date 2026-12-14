@@ -70,6 +70,13 @@ public:
   void Step(std::chrono::milliseconds wait = std::chrono::milliseconds{0});
   // Leaves with a goodbye; the run's message counts go to the coverage.
   void Stop(const std::string &reason = "sim stopped");
+  // A save of ours loads inside the session (the pause menu, the death
+  // screen's reload: research §13.349), as the plugin's net thread meets it
+  // (Runtime::TakeWorldAnew): Endpoint::OurWorldAnew, our street cars said
+  // gone, a guest's resync of devices, world, NPCs and players; our game's
+  // new world has none of the old one's NPCs, cars, doors or V's state.
+  // Not joined: nothing.
+  void LoadSave();
 
   bool Joined() const { return m_endpoint && m_endpoint->IsJoined(); }
   std::uint16_t Port() const;
@@ -201,6 +208,9 @@ struct PartyOptions {
   double hostQuitsAt{0.};
   // A game one protocol behind tries to join a third into the run.
   bool stranger{};
+  // When each game ([0] the host, [k] guest k) loads a save of its own
+  // inside the session (Game::LoadSave), as a share of the run (0: never).
+  std::vector<double> loadsAt;
   // Golden traces of every game (tandem/trace.hpp), "": none: host.ttrace,
   // guest-K.ttrace (guest-K-2.ttrace its next session), host-again.ttrace
   // the host that hosts again.
