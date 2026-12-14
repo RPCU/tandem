@@ -130,7 +130,13 @@ players resync. A guest's endpoint only reads it.
 **Ids.** An `NpcId` is unique in the session: the game that first announces
 an NPC puts its player id minus one in the top 8 bits
 (`regions::MakeNpcId`). The host's ids are below 2^24, as they always were.
-The id never changes, whoever owns the NPC later.
+The id never changes, whoever owns the NPC later. The counter below is the
+plugin's (`TandemRegions.NewNpcId`, `regions::NextNpcCounter`): a save
+loaded inside the session makes the scripts anew, never the session's
+record. A guest starts it at its welcome from the host's clock in
+milliseconds (`regions::SeedCounter`, vehicles' too): back as the same
+player after its game crashed, its counter from 1 named new NPCs with ids
+its old run gave and its heirs still ran (the host took neither spawn).
 
 **The owner** is the announcer (`regions::Announcer(id)`) until the host
 says otherwise with `NpcOwner{npc, owner}`. Every endpoint keeps the map;

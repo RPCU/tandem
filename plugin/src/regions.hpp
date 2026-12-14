@@ -49,6 +49,12 @@ struct RegionHeld {
 using RegionAnswer =
     std::variant<proto::NpcHandoverState, RegionRefuse, RegionAdopt, RegionPin, RegionHeld>;
 
+// The plugin's counters of our NPCs' and vehicles' ids (TandemRegions
+// .NewNpcId, TandemStreet.NewId), at our welcome as a guest: past every id
+// an earlier run of our game gave in the session (regions::SeedCounter).
+void SeedNpcIds(std::uint64_t hostTimeUs);
+void SeedTrafficIds(std::uint64_t hostTimeUs);
+
 class Regions {
 public:
   static Regions &Get();

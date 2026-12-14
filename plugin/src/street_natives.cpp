@@ -11,6 +11,7 @@
 #include "combat.hpp"
 #include "engine/crowd.hpp"
 #include "mods.hpp"
+#include "regions.hpp"
 #include "runtime.hpp"
 
 #include "tandem/regions.hpp"
@@ -40,6 +41,13 @@ std::uint64_t VehicleHere(const proto::TrafficSpawn &spawn) {
 // anew while the session's record still holds the ids they gave.
 std::atomic<std::uint32_t> g_lastCounter{0};
 } // namespace
+
+void SeedTrafficIds(std::uint64_t hostTimeUs) {
+  auto last = g_lastCounter.load(std::memory_order_relaxed);
+  while (!g_lastCounter.compare_exchange_weak(last, regions::SeedCounter(last, hostTimeUs),
+                                              std::memory_order_relaxed))
+    ;
+}
 
 // One thing that happened to a shared vehicle, or a crime of our V seen by
 // the area's owner. Plain fields only (the script VM aligns struct locals
