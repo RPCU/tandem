@@ -208,6 +208,23 @@ TEST_CASE("referee: a shared vehicle's word is its owner's, wherever it was hand
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a hand-over asked of us crosses our gift, or the host's taking, of the car") {
+  // sim-fuzz --players 4 (2026-12-14): the host passes on a request for a
+  // vehicle we just gave away, or that it took from us, until it hears.
+  auto guest = Guest();
+  const auto given = proto::MakeTrafficId(2, 1), taken = proto::MakeTrafficId(2, 2);
+  guest.Sent(1, proto::TrafficSpawn{.id = given}, kSecond);
+  guest.Sent(1, proto::TrafficSpawn{.id = taken}, kSecond);
+  guest.Sent(1, proto::TrafficHandoverState{.id = given, .from = 2, .to = 3}, kSecond);
+  guest.Received(1, proto::TrafficHandover{.id = given, .to = 1}, 2 * kSecond);
+  guest.Received(1, proto::TrafficOwnership{.id = taken, .owner = 1}, 2 * kSecond);
+  guest.Received(1, proto::TrafficHandover{.id = taken, .to = 3}, 3 * kSecond);
+  CHECK(Rules(guest).empty());
+  // Long after the host took it: the host's own now.
+  guest.Received(1, proto::TrafficHandover{.id = taken, .to = 3}, 9 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: a quickhack on a shared vehicle is a player's, passed on, never back") {
   auto guest = Guest();
   const auto hosts = proto::MakeTrafficId(1, 1);

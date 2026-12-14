@@ -924,10 +924,17 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         std::get<p::TrafficGone>(message).reason == p::kTrafficAway))
     Add("authority.not-owner",
         std::format("the host sent {} about vehicle {:#x}, which our game runs", name, *car));
-  // (Asked again for one we gave to the same player: our state was slow.)
+  // (Asked again for one we gave away: the host passes the request on to
+  // us until our gift reaches it; they cross, as an NPC's. ...or one the
+  // host took from us a moment ago. sim-fuzz --players 4, 2026-12-14.)
+  const auto carTaken = [&](p::TrafficId id) {
+    const auto was = m_carWas.find(id);
+    return was != m_carWas.end() && was->second.first == m_self &&
+           m_nowUs - was->second.second < 5'000'000;
+  };
   if (const auto *handover = std::get_if<p::TrafficHandover>(&message);
-      handover && CarOwnerOf(handover->id) != m_self &&
-      !(m_carsGaveAway.contains(handover->id) && m_carsGaveAway.at(handover->id) == handover->to))
+      handover && CarOwnerOf(handover->id) != m_self && !m_carsGaveAway.contains(handover->id) &&
+      !carTaken(handover->id))
     Add("authority.not-owner", std::format("the host asks us to hand over vehicle {:#x}, which "
                                            "player {} runs",
                                            handover->id, CarOwnerOf(handover->id)));

@@ -639,7 +639,10 @@ boss (`ids.unknown-npc`), now only where `SharedWith` holds, as
 `NpcShotAt`; a guest's game back from a crash under its old id stayed
 among the listeners of a scene its old game had heard, so its new game
 heard the lines and never the scene (`listen.no-scene`): the takeover
-forgets it as a leaver's (`tests/listen_test.cpp`).
+forgets it as a leaver's (`tests/listen_test.cpp`). The referee's own,
+four players: the host passing us a vehicle's hand-over request after
+we gave that car to someone else, or just after it took the car from us
+(they cross, as an NPC's request does: within 5 s of the taking).
 
 Soak (seven sessions of seven minutes, four pairs and three parties, two
 at the game's own pace; 2026-12-13): no violation in the pairs, no failed
