@@ -1209,10 +1209,11 @@ TEST_CASE("a game back under its player id after a crash gives ids past its old 
   s->a->SendNpcGone({.npc = MakeNpcId(owner, 41), .reason = proto::kGoneDead});
   s->For(150ms);
 
-  s->a.reset(); // no goodbye: its heirs run what it ran
+  // Killed with no goodbye; back before its link times out, as the same
+  // player (a fresh game: PlayerReturned), its heirs running what it ran.
+  s->a.reset();
   s->ga.endpoint = nullptr;
-  REQUIRE(
-      s->Until([&] { return s->host->Players().size() == 2 && s->b->Players().size() == 2; }, 4s));
+  s->For(kQuick.takeover + 100ms);
   std::string error;
   s->a = Endpoint::Join({"a"}, "127.0.0.1", s->host->LocalPort(), error, kQuick);
   REQUIRE(s->a);

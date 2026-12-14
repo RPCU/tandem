@@ -217,6 +217,7 @@ QuestMappinController.UpdateIcon fd1cde221ff9 2.51
 QuickHackMappinController.OnIntro 15ac299b44e6 2.51
 QuickHackMappinController.UpdateView 62e63dd612d6 2.51
 QuickMeleeEvents.OnEnter 3a2a66786934 2.51
+QuickSlotsManager.SendRadioEvent 356ccf16bb75 ?
 QuickhacksListGameController.ApplyQuickHack 8424c39b4c50 2.51
 QuickhacksListGameController.ApplyQuickhackSelection 73770f281644 2.51
 QuickhacksListGameController.OnQuickhackStarted ee1cf34895c2 2.51
