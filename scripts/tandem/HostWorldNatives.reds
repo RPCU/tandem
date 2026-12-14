@@ -85,6 +85,9 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func HomeStep() -> Int32
   // The leave is the trip home: the host's world applied this session.
   public static native func TripHome() -> Bool
+  // No storage of our world (the stash, a car's trunk) moves items to or
+  // from our V now: the V's record is in force (progress::Home).
+  public static native func StorageLocked() -> Bool
   // The V's record: `which` 0 its baseline, 1 the V now, 2 the V as loaded,
   // 3 the V on the trip home. SnapClear(1) keeps the items' own state (read
   // a few items a tick, each from its SnapItemData).

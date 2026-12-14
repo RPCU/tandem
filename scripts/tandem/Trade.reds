@@ -1057,12 +1057,22 @@ public final func GetStorageItems() -> array<ref<gameItemData>> {
 
 // Every move on the storage screen ends here (a click, the quantity
 // picker, the equipped-item confirmation). At a trade table nothing moves:
-// the table takes note.
+// the table takes note. At a storage of our own world (the stash, a car's
+// trunk) while our V's record is in force (the host's world, or its gains
+// given at home) nothing moves either: the storage is never in the record,
+// so a deposit would be gone at home and a withdrawal there twice
+// (progression.md, "Not carried"; progress::Home::StorageLocked).
 @wrapMethod(VendorDataManager)
 public final func TransferItem(source: wref<GameObject>, target: wref<GameObject>, itemData: wref<gameItemData>, amount: Int32) -> Void {
-  let table = TandemTradeTable.Of(GetGameInstance());
+  let game = GetGameInstance();
+  let table = TandemTradeTable.Of(game);
   if IsDefined(table) && table.IsTable(this.m_VendorObject) {
     table.Move(source, itemData, amount);
+    return;
+  }
+  if TandemWorldOverlay.StorageLocked() {
+    TandemNative.Log("v record: a storage move refused (the host's world: the stash is not in our V's record)");
+    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 4.0, "HostWorld-StorageLocked");
     return;
   }
   wrappedMethod(source, target, itemData, amount);
@@ -1078,6 +1088,11 @@ protected cb func OnSetUserData(userData: ref<IScriptable>) -> Bool {
   if IsDefined(table) && IsDefined(this.m_storageUserData) && table.IsTable(this.m_storageUserData.storageObject) {
     table.Bind(this);
     this.TandemTradeRefresh();
+  } else {
+    if IsDefined(this.m_storageUserData) && TandemWorldOverlay.StorageLocked() {
+      // Our own stash or a car's trunk: looked at, nothing moved (TransferItem).
+      TandemText.NoticeAs(GetGameInstance(), SimpleMessageType.Neutral, 6.0, "HostWorld-StorageLocked");
+    }
   }
   return result;
 }

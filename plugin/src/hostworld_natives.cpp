@@ -382,6 +382,8 @@ struct TandemWorldOverlay : Red::IScriptable {
   static std::int32_t HomeStep() { return static_cast<std::int32_t>(Story::Get().Home().Step()); }
   // The leave is the trip home (Leave's Home mode): the host's world applied.
   static bool TripHome() { return Story::Get().HostWorldUsed(); }
+  // A storage of our world moves nothing to or from our V (progress::Home).
+  static bool StorageLocked() { return Story::Get().Home().StorageLocked(); }
 
   // ---- the V's record (tandem/vrecord.hpp) ----
   // `which`: 0 the baseline, 1 the V now, 2 the V as loaded, 3 the V on
@@ -819,6 +821,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(Overlay);
   RTTI_METHOD(HomeStep);
   RTTI_METHOD(TripHome);
+  RTTI_METHOD(StorageLocked);
   RTTI_METHOD(SnapClear);
   RTTI_METHOD(SnapXp);
   RTTI_METHOD(SnapMoney);
