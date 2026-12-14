@@ -698,6 +698,13 @@ struct NetThread::Impl {
                   "story message(s), {} street vehicle(s) of the old world said gone)",
                   you, others, told, ours.size());
       }
+      // The trip home's verdict on our bags of the world before that load.
+      if (const auto bags = runtime.TakeOwnBagsAnew(); bags >= 0 && endpoint->IsJoined()) {
+        log::Info("loot: our bags of the world before the load: {}",
+                  bags == 1 ? "shown to our new world (our V is given the record they left)"
+                            : "taken to nobody (our pack is a save's, from before them)");
+        endpoint->OurBagsAnew(bags == 1);
+      }
       if (devicesAnew && !endpoint->DevicesAnew()) {
         devicesAnew = false;
         log::Info("devices: our new world has answered for the old record: {} device(s) kept",

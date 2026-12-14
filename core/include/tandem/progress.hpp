@@ -331,8 +331,23 @@ bool OffersSave(bool wanted, LeaveMode mode);
 // what `LoadLastCheckpoint(true)` loads (the death menu's own test,
 // `HasLastCheckpoint`). A new V made for the join has none: with the host's
 // world on, its leave loaded nothing, the V and what it earned gone with
-// the game (2026-12-13, read offline): it keeps its own world instead.
-bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly, bool checkpoint);
+// the game (2026-12-13, read offline): it keeps its own world instead. A
+// world loaded inside the session (`loadedInSession`: the pause menu's
+// load, a guest's session going on) is a save on disk the same way: its
+// record, if it is not given that of the session, begins from the V as it
+// loaded (VRecord.reds), the host's world going on.
+bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly, bool loadedInSession,
+                   bool checkpoint);
+// A guest that loaded a save inside the session: whose copy of the items in
+// the bags its V dropped there before the load is real (progression.md,
+// "Own bags after a load"). The bags' only when the loaded V was given
+// (`given`: the record in hand is given at this load) the very record that
+// was in force when they were dropped (`inForce`: the session's record file
+// as the load began, "" when the host's world did not apply), whose V never
+// had them back; else the pack's (another save, its record held; an earlier
+// session's record; host_world off or no record: a save from before the
+// drops), and the bags go to nobody (Endpoint::OurBagsAnew).
+bool OwnBagsReal(bool given, std::string_view givenFile, std::string_view inForce);
 // The notice an action says (Text.reds): a save the player did not wait
 // for failed or never came, or co-op state stayed (the story says its own,
 // kLeftStory alone).

@@ -80,8 +80,8 @@ public abstract class VmStubsHostWorld {
 
   // The trip home's rules answer what the test set; every call recorded.
   // progress::OwnSaveOnDisk (its doctest: tests/saving_test.cpp).
-  public static func TandemSaveRules_OwnSaveOnDisk(savesOn: Bool, joinSaved: Int32, heldEarly: Bool, checkpoint: Bool) -> Bool {
-    return !savesOn || joinSaved > 0 || (heldEarly && checkpoint);
+  public static func TandemSaveRules_OwnSaveOnDisk(savesOn: Bool, joinSaved: Int32, heldEarly: Bool, loadedInSession: Bool, checkpoint: Bool) -> Bool {
+    return !savesOn || joinSaved > 0 || ((heldEarly || loadedInSession) && checkpoint);
   }
 
   public static func TandemWorldOverlay_HomeTick(now: Float, session: Bool, loadedForJoin: Bool, playing: Bool, blocked: Bool, saved: Int32, given: Bool) -> Int32 {
@@ -127,6 +127,13 @@ public abstract class VmStubsHostWorld {
 
   public static func TandemWorldOverlay_RecordsWaiting() -> Int32 {
     return TandemVmGetInt("waiting");
+  }
+
+  // Whose our bags of the world before a load are (Endpoint::OurBagsAnew):
+  // asked once a load, the session's.
+  public static func TandemWorldOverlay_OwnBagsAnew() -> Bool {
+    TandemVmSetInt("bags", TandemVmGetInt("bags") + 1);
+    return false;
   }
 
   public static func TandemWorldOverlay_RecordWrite() -> Bool {
@@ -406,6 +413,8 @@ public class TandemVmTestHostWorld {
     world.Tick(10.0, false, true, true);
     TandemVmEqualInt(TandemVmGetInt("begins"), 1, "the record begins");
     TandemVmEqualInt(TandemVmGetInt("writes"), 1, "written at once");
+    world.Tick(11.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("bags"), 1, "our bags' verdict asked once this load");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("log"), "home: in the host's world; our V's record begins"), "said");
     TandemVmEqualStr(TandemVmGetStr("home"), "true true true", "a test game (saves = off) needs no join's save");
     TandemVmAssert(!StrContains(TandemVmGetStr("logAll"), "still wait"), "none waits: not said");

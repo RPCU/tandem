@@ -1287,9 +1287,18 @@ public:
   // (events::WorldItemAppeared); the networks' breaches forgotten; our old
   // world's deaths kept by the session but not applied in our new world
   // (OldWorldDeaths, ledger::OfOldWorld). Guest: the bags lying in the
-  // session (ours too: our V is its record's again, progression.md) shown
-  // to our new game (events::WorldItemAppeared). Not joined: nothing.
+  // session shown to our new game (events::WorldItemAppeared), but those our
+  // V dropped in this session before the load: they wait for OurBagsAnew.
+  // Not joined: nothing.
   void OurWorldAnew();
+  // Guest, after OurWorldAnew: whose copy of the items in the bags our V
+  // dropped before the load is real (progression.md, "Own bags after a
+  // load"). `bags` true: the bags' (our V is given its record again, whose
+  // drops are not in it): shown to our new game. False: our pack's (it is
+  // a save's, from before those drops: another save loaded, its record
+  // held, or no record): each stack claimed by us and given to nobody, so
+  // nobody picks it up (the host's grant takes it out of every game).
+  void OurBagsAnew(bool bags);
   // Host: the ledger's last order at our last OurWorldAnew (0: none): the
   // deaths our game recorded up to it are its old world's.
   std::uint32_t OldWorldDeaths() const { return m_oldWorldDeaths; }
@@ -2141,6 +2150,10 @@ private:
   // own game from calls made between updates (our drops and claims).
   // Guest: m_worldItems as the host said them (KeepWorldItem).
   std::map<proto::WorldItemId, proto::WorldItem> m_worldItems;
+  // Guest: the tokens of the bags our V dropped in this world (cleared at
+  // OurWorldAnew), and our bags of the world before waiting for OurBagsAnew.
+  std::set<std::uint32_t> m_droppedTokens;
+  std::set<proto::WorldItemId> m_ownBagsAnew;
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_worldTakers;
   proto::WorldItemId m_nextWorldItem{1};
   std::vector<SessionEvent> m_pending;

@@ -151,6 +151,15 @@ public class TandemStorySystem extends ScriptableSystem {
   // record is given to its save and never twice.
   private persistent let m_vOwed: Uint64;
   private persistent let m_vTook: Uint64;
+  // Items a security locker of this save still holds that our V took back
+  // in a co-op session and no longer has (sold, dropped, traded: vrecord::
+  // LockerKept): taken out of that locker once it is in our world
+  // (TakeFromLockers). In the save, written by the save that holds the
+  // gains of that session.
+  private persistent let m_lockerKeptEntity: array<Uint64>;
+  private persistent let m_lockerKeptRecord: array<TweakDBID>;
+  private persistent let m_lockerKeptSeed: array<Uint32>;
+  private persistent let m_lockerKeptCount: array<Int32>;
   // Race rewards our own game just paid (PayRace): not passed on to the
   // guests as our quest's (OnOurReward), for a few seconds.
   private let m_raceRewards: array<TweakDBID>;
@@ -484,6 +493,62 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // The trip home: the ledger as the session left it (VRecord.reds), back
   // in the save's own field before the save.
+  // The record given at home: the lockers' items it says our save's
+  // lockers still hold and our V no longer has (VRecord.reds Give).
+  public func LockersFromRecord() -> Void {
+    let i = 0;
+    let count = TandemWorldOverlay.RecordLockerCount();
+    while i < count {
+      ArrayPush(this.m_lockerKeptEntity, TandemWorldOverlay.RecordLockerEntity(i));
+      ArrayPush(this.m_lockerKeptRecord, TandemWorldOverlay.RecordLockerRecord(i));
+      ArrayPush(this.m_lockerKeptSeed, TandemWorldOverlay.RecordLockerSeed(i));
+      ArrayPush(this.m_lockerKeptCount, TandemWorldOverlay.RecordLockerQuantity(i));
+      i += 1;
+    }
+    if count > 0 {
+      TandemNative.Log(s"home: \(count) item(s) our V took back from a security locker in co-op and no longer has: taken out of that locker here once it is in our world");
+    }
+  }
+
+  // Each such locker in our world: what it still holds of those items goes
+  // (it was taken back once already, then sold or dropped). One done with
+  // is forgotten; a locker out of our world waits.
+  // script logic: engine glue (the locker found, its items read and taken
+  // by record and seed); the list is the record's (vrecord::LockerKept).
+  public func TakeFromLockers() -> Void {
+    let ts = GameInstance.GetTransactionSystem(this.GetGameInstance());
+    let i = ArraySize(this.m_lockerKeptEntity) - 1;
+    while i >= 0 {
+      let locker = GameInstance.FindEntityByID(this.GetGameInstance(), EntityID.FromHash(this.m_lockerKeptEntity[i])) as GameObject;
+      if IsDefined(locker) {
+        let left = this.m_lockerKeptCount[i];
+        let items: array<wref<gameItemData>>;
+        ts.GetItemList(locker, items);
+        for item in items {
+          if left > 0 && IsDefined(item) {
+            let id = item.GetID();
+            if ItemID.GetTDBID(id) == this.m_lockerKeptRecord[i] && ItemID.GetRngSeed(id) == this.m_lockerKeptSeed[i] {
+              let taken = Min(left, item.GetQuantity());
+              if taken > 0 && ts.RemoveItem(locker, id, taken) {
+                left -= taken;
+              }
+            }
+          }
+        }
+        TandemNative.Log(s"home: security locker \(TandemNative.EntityHex(EntityID.FromHash(this.m_lockerKeptEntity[i]))): \(TandemNames.Of(this.m_lockerKeptRecord[i])) x\(this.m_lockerKeptCount[i] - left) taken out (our V took it back in co-op and no longer has it)");
+        ArrayErase(this.m_lockerKeptEntity, i);
+        ArrayErase(this.m_lockerKeptRecord, i);
+        ArrayErase(this.m_lockerKeptSeed, i);
+        ArrayErase(this.m_lockerKeptCount, i);
+      }
+      i -= 1;
+    }
+  }
+
+  public func LockersKept() -> Int32 {
+    return ArraySize(this.m_lockerKeptEntity);
+  }
+
   public func LedgerFromRecord(words: array<Uint64>) -> Void {
     TandemStory.CarryLoad(words);
     this.m_ledger = TandemStory.CarryWords();

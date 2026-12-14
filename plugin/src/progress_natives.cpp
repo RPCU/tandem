@@ -534,8 +534,9 @@ struct TandemSaveRules : Red::IScriptable {
   static bool OffersSave(bool wanted, std::int32_t mode) {
     return progress::OffersSave(wanted, static_cast<progress::LeaveMode>(mode));
   }
-  static bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly, bool checkpoint) {
-    return progress::OwnSaveOnDisk(savesOn, joinSaved, heldEarly, checkpoint);
+  static bool OwnSaveOnDisk(bool savesOn, std::int32_t joinSaved, bool heldEarly,
+                            bool loadedInSession, bool checkpoint) {
+    return progress::OwnSaveOnDisk(savesOn, joinSaved, heldEarly, loadedInSession, checkpoint);
   }
   // 0 none, 1 Saves-Failed, 2 Saves-WhenYouCan, 3 Saves-NotRestored.
   static std::int32_t NoticeOf(std::int32_t action, bool wanted, std::int32_t left) {

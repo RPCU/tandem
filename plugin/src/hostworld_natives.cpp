@@ -359,6 +359,7 @@ struct TandemWorldOverlay : Red::IScriptable {
       if (const auto pick = vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps())) {
         const auto &shelved = story.VShelf()[*pick];
         story.VHand() = {.record = shelved.record, .file = shelved.file};
+        story.VLockersCarried() = shelved.record.lockers;
         log::Info("home: the loaded V's record is {} ({} other(s) wait)", shelved.file,
                   vrecord::Waiting(story.VShelf(), shelved.file));
       }
@@ -370,6 +371,10 @@ struct TandemWorldOverlay : Red::IScriptable {
   // A world was loaded: the host's world is gone with the old one.
   static void HomeLoaded(float now) {
     auto &story = Story::Get();
+    // The record in force as this load began (the host's world applied):
+    // whose our bags of the world before are (OwnBagsAnew).
+    story.VBagsRecord() = story.Home().Overlay() ? story.VRecordFile() : std::string();
+    story.VLockersCarried().clear();
     story.Home().Loaded(now);
     // The V in memory is the save's: no record is in hand, no join's save
     // under way.
@@ -501,9 +506,13 @@ struct TandemWorldOverlay : Red::IScriptable {
       log::Info("home: this session goes on with the record in hand, {} (given at this load, or "
                 "the last session's with nothing loaded since: its gains are in no save yet)",
                 hand.file);
-    else
+    else {
+      // A record of its own: nothing carried from one given before.
+      story.VLockersCarried().clear();
+      hand.record.lockers.clear();
       log::Info("home: this session's record is {} ({} earlier one(s) wait for their V)", hand.file,
                 vrecord::Waiting(story.VShelf(), hand.file));
+    }
     hand.record.game = std::string(vrecord::kGame);
   }
   // The records waiting for another V than this session's (the player is
@@ -513,6 +522,39 @@ struct TandemWorldOverlay : Red::IScriptable {
     return static_cast<std::int32_t>(vrecord::Waiting(story.VShelf(), story.VRecordFile()));
   }
   static void RecordLedgerClear() { Story::Get().VRecord().ledger.clear(); }
+  // The lockers' items our V took back and no longer has (vrecord::
+  // LockerKept), written whole at each snapshot of the V now: those the
+  // record given at this load carried, then the script's.
+  static void RecordLockerClear() {
+    auto &story = Story::Get();
+    story.VRecord().lockers = story.VLockersCarried();
+  }
+  static void RecordLocker(std::uint64_t locker, Red::TweakDBID record, std::uint32_t seed,
+                           std::int32_t count) {
+    auto &lockers = Story::Get().VRecord().lockers;
+    if (count > 0 && lockers.size() < 256)
+      lockers.push_back({.locker = locker, .record = IdOf(record), .seed = seed, .count = count});
+  }
+  static std::int32_t RecordLockerCount() {
+    return static_cast<std::int32_t>(Story::Get().VRecord().lockers.size());
+  }
+  static std::uint64_t RecordLockerEntity(std::int32_t index) {
+    const auto &lockers = Story::Get().VRecord().lockers;
+    return InRange(index, lockers.size()) ? lockers[index].locker : 0;
+  }
+  static Red::TweakDBID RecordLockerRecord(std::int32_t index) {
+    const auto &lockers = Story::Get().VRecord().lockers;
+    return InRange(index, lockers.size()) ? Red::TweakDBID(lockers[index].record)
+                                          : Red::TweakDBID();
+  }
+  static std::uint32_t RecordLockerSeed(std::int32_t index) {
+    const auto &lockers = Story::Get().VRecord().lockers;
+    return InRange(index, lockers.size()) ? lockers[index].seed : 0u;
+  }
+  static std::int32_t RecordLockerQuantity(std::int32_t index) {
+    const auto &lockers = Story::Get().VRecord().lockers;
+    return InRange(index, lockers.size()) ? lockers[index].count : 0;
+  }
   static void RecordLedger(Red::CString line) {
     Story::Get().VRecord().ledger.emplace_back(line.c_str());
   }
@@ -577,6 +619,17 @@ struct TandemWorldOverlay : Red::IScriptable {
     return !story.VShelf().empty();
   }
   static bool RecordPending() { return Pending(); }
+  // A load inside the session, once the trip home has said whose our V is:
+  // whose copy of the items in the bags our V dropped before the load is
+  // real (progress::OwnBagsReal), told to the endpoint (Endpoint::
+  // OurBagsAnew, through the net thread). True: the bags'.
+  static bool OwnBagsAnew() {
+    auto &story = Story::Get();
+    const auto &hand = story.VHand();
+    const bool bags = progress::OwnBagsReal(hand.owing, hand.file, story.VBagsRecord());
+    Runtime::Get().SetOwnBagsAnew(bags);
+    return bags;
+  }
   static bool RecordMatches() {
     auto &story = Story::Get();
     return vrecord::Pick(story.VShelf(), story.VLoaded(), story.VStamps()).has_value();
@@ -612,6 +665,7 @@ struct TandemWorldOverlay : Red::IScriptable {
     hand.record.applied = true;
     const auto written = RecordWrite();
     hand = {};
+    Story::Get().VLockersCarried().clear();
     return written;
   }
   // ---- the items' restore, round by round (vrecord::Restore) ----
@@ -847,6 +901,14 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(RecordLedgerCount);
   RTTI_METHOD(RecordLedgerLine);
   RTTI_METHOD(RecordWrite);
+  RTTI_METHOD(OwnBagsAnew);
+  RTTI_METHOD(RecordLockerClear);
+  RTTI_METHOD(RecordLocker);
+  RTTI_METHOD(RecordLockerCount);
+  RTTI_METHOD(RecordLockerEntity);
+  RTTI_METHOD(RecordLockerRecord);
+  RTTI_METHOD(RecordLockerSeed);
+  RTTI_METHOD(RecordLockerQuantity);
   RTTI_METHOD(RecordLoad);
   RTTI_METHOD(RecordPending);
   RTTI_METHOD(RecordMatches);

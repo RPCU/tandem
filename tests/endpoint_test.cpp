@@ -1116,8 +1116,8 @@ TEST_CASE(
   }));
   CHECK(seen[1].taken[1] == proto::WorldItemTaken{hosts, 0, proto::kNoPlayer});
   // A guest's own load changes nothing of the record, and its new world is
-  // shown what lies in the session (its own bag too: its V is its record's
-  // again, not the save's), not the host's bag gone.
+  // shown what lies in the session but the host's bag gone; its own bag
+  // (dropped in its world before) waits for the trip home's verdict.
   CHECK(a->WorldItems().size() == 1);
   seen[1] = {};
   a->OurWorldAnew();
@@ -1126,9 +1126,32 @@ TEST_CASE(
       seen[1].Add(events);
   });
   CHECK(host->WorldItems().size() == 1);
-  REQUIRE(seen[1].items.size() == 1);
-  CHECK(seen[1].items[0].id == theirs);
-  CHECK(seen[1].items[0].dropper == a->You());
+  CHECK(seen[1].items.empty());
+  SUBCASE("its V is its record's again (the join's save given it): its bag is real") {
+    a->OurBagsAnew(true);
+    PumpFor({host.get(), a.get()}, 200ms, [&](std::size_t i, const auto &events) {
+      if (i == 1)
+        seen[1].Add(events);
+    });
+    REQUIRE(seen[1].items.size() == 1);
+    CHECK(seen[1].items[0].id == theirs);
+    CHECK(seen[1].items[0].dropper == a->You());
+    CHECK(host->WorldItems().contains(theirs));
+  }
+  SUBCASE("its pack is a save's from before the drop: the bag goes to nobody") {
+    a->OurBagsAnew(false);
+    REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) {
+      return !host->WorldItems().contains(theirs) && a->WorldItems().empty();
+    }));
+    CHECK(seen[1].items.empty());
+    // Asked once: a second verdict has nothing left to decide.
+    a->OurBagsAnew(true);
+    PumpFor({host.get(), a.get()}, 100ms, [&](std::size_t i, const auto &events) {
+      if (i == 1)
+        seen[1].Add(events);
+    });
+    CHECK(seen[1].items.empty());
+  }
 }
 
 TEST_CASE("the first to pick a stack up keeps it; a later claim hears who has it") {

@@ -124,6 +124,15 @@ public native class TandemWorldOverlay extends IScriptable {
   // The records waiting for another V than this session's.
   public static native func RecordsWaiting() -> Int32
   public static native func RecordLedgerClear() -> Void
+  // The lockers' items our V took back and no longer has, written whole at
+  // each snapshot of the V now (Clear, then one Locker each); read at home.
+  public static native func RecordLockerClear() -> Void
+  public static native func RecordLocker(locker: Uint64, record: TweakDBID, seed: Uint32, count: Int32) -> Void
+  public static native func RecordLockerCount() -> Int32
+  public static native func RecordLockerEntity(index: Int32) -> Uint64
+  public static native func RecordLockerRecord(index: Int32) -> TweakDBID
+  public static native func RecordLockerSeed(index: Int32) -> Uint32
+  public static native func RecordLockerQuantity(index: Int32) -> Int32
   public static native func RecordLedger(line: String) -> Void
   public static native func RecordLedgerCount() -> Int32
   public static native func RecordLedgerLine(index: Int32) -> String
@@ -131,6 +140,10 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func RecordWrite() -> Bool
   public static native func RecordLoad() -> Bool
   public static native func RecordPending() -> Bool
+  // A load inside the session, once the trip home has said whose our V is:
+  // whose copy of the items in the bags our V dropped before the load is
+  // real (progress::OwnBagsReal), told to the session. True: the bags'.
+  public static native func OwnBagsAnew() -> Bool
   // The loaded V is the baseline of a record waiting (vrecord::Pick).
   public static native func RecordMatches() -> Bool
   // What keeps the loaded V from the records waiting (vrecord::Held).

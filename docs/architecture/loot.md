@@ -62,10 +62,13 @@
   taken by nobody for everyone (`WorldItemTaken` to nobody: its pack is
   the save's again, the items would have been twice), the others' kept
   and shown to its new world (`Endpoint::OurRecordsAnew`; read offline,
-  not run). **A guest's own save load**: every bag lying in the session,
-  its own too (its V is its record's again, not the save's), is shown to
-  its new world from its endpoint's copy of the host's word
-  (`Endpoint::KeepWorldItem`; pass 4, read offline, not run). Mock player
+  not run). **A guest's own save load**: every bag lying in the session
+  is shown to its new world from its endpoint's copy of the host's word
+  (`Endpoint::KeepWorldItem`; pass 4, read offline, not run); those its V
+  dropped before the load wait for the trip home's verdict: shown when its
+  V is given the record they left, else claimed and given to nobody (its
+  pack, a save's from before them, holds the items: `Endpoint::OurBagsAnew`,
+  [`progression.md`](progression.md), "Own bags after a load"). Mock player
   `--drop-item`, `--take-items`, `--remove-corpses`, `--loot-quest`;
   scenarios `loot-drop`, `loot-corpse`, `loot-quest`.
   **A vending machine's sale** (research `devices.md` §13.343; built

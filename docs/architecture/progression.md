@@ -405,11 +405,11 @@ not run.
 | A record of another game patch | its enum numbers given as this patch's | version 4 names its patch; another's waits (`v record held`) until a build has its table | "a record of another game patch waits" |
 | A mod's item the game no longer has | its give never takes: `v record failed` with the count, the rest given | the same | VM `TestWhatNeverTakesIsSaid` |
 | Power lost while the record is replaced | a torn file is no record: the session's gains lost | the write before is kept beside it (`.bak`), read when the file is torn (`vrecord::ReadBest`) | "a write cut short…" |
-| Trade | both games apply a commit once; what a V holds is in its record ([`trade.md`](trade.md)) | the same | `trade_test.cpp` |
+| Trade | both games apply a commit once; what a V holds is in its record ([`trade.md`](trade.md)) | the same; what a V holds out of its inventory for a table (agreed, not yet committed) is counted in its record (`SnapHeld`), the record written at once after a commit | `trade_test.cpp` |
 | Loot | rolled per player; in the V's inventory, in the record | the same | — |
 | A vehicle bought or kept in the session | **lost** at home | in the record, unlocked at home | "the garage's vehicles and the boosts…" |
 | A cyberware capacity shard used in the session | **lost** (the shard gone, its capacity too) | `Humanity` in the record, set last by what it lacks | the same; `hostworld-capacity` |
-| Weapons handed to a security locker (a club's door) in the host's world, the session over before they came back | **lost** at home (the locker is the guest's own world's; `DisarmComponent` moves every weapon and quick slot item into it) | counted as the V's while its record is in force (`TandemVRecord.ReadLockers`): given back at home; a deposit made before the session and taken back in it is counted out of the V now (`CountOut`: our save's locker keeps it; until pass 3 it was there twice), the lockers followed go on with a checkpoint's join again | VM `TestALockerFilledBeforeIsCountedOut` (not run) |
+| Weapons handed to a security locker (a club's door) in the host's world, the session over before they came back | **lost** at home (the locker is the guest's own world's; `DisarmComponent` moves every weapon and quick slot item into it) | counted as the V's while its record is in force (`TandemVRecord.ReadLockers`): given back at home; a deposit made before the session and taken back in it is counted out of the V now (`CountOut`: our save's locker keeps it; until pass 3 it was there twice), and if the V no longer has it at the end (sold, dropped, traded) it is taken out of that locker at home (`vrecord::LockerKept`, `TakeFromLockers`); the lockers followed go on with a checkpoint's join again | VM `TestALockerFilledBeforeIsCountedOut` (not run); "v record: its file…" (the locker lines) |
 | The stash or a car's trunk used in the host's world | deposits lost, withdrawals doubled at home (the stash is the guest's own world's, never saved) | the storage screen moves nothing from the join's save to the gains given at home (`Home::StorageLocked`), a notice says why; a trade's table still moves | "home: our world's stash moves nothing…"; VM `TestStorageLocked`; `hostworld-stash` |
 
 #### The design
@@ -493,10 +493,17 @@ failed`. No menu, no question.
   host's world (the locker's items read by the wrap before its queued
   `Arm` gives them) is counted out of the V now by record and seed
   (`TandemVRecord.CountOut`): the locker of its save still holds it at
-  home (until pass 3 it was given too, there twice). Left: such an item
-  sold or dropped in the session stays in that locker at home. A
-  checkpoint's join again keeps the lockers followed with its record
-  (`vrecord::Continues`).
+  home (until pass 3 it was given too, there twice). Such an item sold,
+  dropped or traded in the session (what the snapshot had left to count
+  out) is written in the record with its locker (`vrecord::LockerKept`,
+  `KeptInLockers`); the trip home keeps the list in the save
+  (`TandemStorySystem`'s persistent `m_lockerKept*`, `LockersFromRecord`)
+  and takes those items out of that locker once it is in our world
+  (`TakeFromLockers`, every 2 s out of a session), so it is not both gone
+  and kept (2026-12-15, read offline; not run). A record given at a load
+  inside the session carries its list on (`VLockersCarried`: the script's
+  lockers are forgotten at a load). A checkpoint's join again keeps the
+  lockers followed with its record (`vrecord::Continues`).
 - **`host_world = off`** and a session whose join's save failed (`host
 world`, said): no record; the V's gains are in memory until the leave's
   save (Leaving, below). It goes with story-coop decision 7.
@@ -630,6 +637,42 @@ waiting record goes on with it, so none is made that way). A join by Load game w
 is not its playthrough's newest comes home to the newest
 (`LoadLastCheckpoint(true)`: the same playthrough's last), where the
 record waits for the joined save.
+
+#### A load inside the session
+
+A guest that loads a save from the pause menu stays in the session
+(`session.md`, "A save loaded inside the session"). Its loaded V is judged
+as at any load (`progress::Home`: given the session's record when it is
+the join's save, else held after `kHomeHeldAfter`). Held, the loaded save
+is our own world on disk as a co-op menu join's is (`OwnSaveOnDisk`'s
+`loadedInSession`: a guest at the world's attach, with a checkpoint of its
+playthrough): the host's world goes on over it and a record begins whose
+baseline is the V as it loaded, read at the first settled read
+(`TandemVRecord`'s `m_loadBaseline`), so what the V earns while it is
+judged (up to 10 s) is in that record's gains. Until 2026-12-15 the
+baseline was read after the judging (those gains in no record), or, with
+the game's saves on, no join's save came and the session went on without
+the host's world (`host world`). The old V's play since its record's last
+write (at most 5 s) goes with the world the player chose to leave, as any
+load discards play since the last save. Read offline; not run.
+
+#### Own bags after a load
+
+The bags a guest's V dropped in the session before such a load are the
+session's (`Endpoint::KeepWorldItem`); its pack after the load is either
+the record's V (the join's save given the session's record, whose drops
+are not in it) or a save's from before those drops (another save, its
+record held; an earlier session's record given; `host_world = off`, or no
+record). One copy is real, by `progress::OwnBagsReal`: the bags' only when
+the loaded V is given the very record that was in force as the load began
+(`VBagsRecord`). Until the verdict (the trip home's settle and rounds, no
+pickup while they set the V) our own bags are not shown to the new world
+(`Endpoint::OurWorldAnew`); then `OurBagsAnew` shows them, or claims each
+stack for us and gives it to nobody, so the host takes it out of every
+game and nobody picks it up (the pack's copy is the real one). Bags are
+ours by the token of each drop since our last load (`m_droppedTokens`).
+Tests: `endpoint_test.cpp` ("the host loads a save inside the session…"),
+`saving_test.cpp`. Read offline; not run.
 
 The old steps (`leave = stay|save|reload`, below) are the path with
 `host_world = off`: the guest's world was never the host's, so it is put
@@ -848,7 +891,7 @@ NPCs through it like any hitch.
 | A guest, after leaving with `stay` and before any save | The same loss: `leave = save` closes this window, and the pause menu's Exit saves first (`Leave::Owed`). |
 | The host | Its last autosave: the world goes back to it for everyone. The guests' session ends; their own worlds come back (the leave steps), their Vs keep what they earned since joining, **including rewards of quest steps the host's save no longer has**. When the host replays those steps, the guests' ledger pays nothing twice. Kill XP and loot from the lost stretch stay with whoever got them: a few minutes of gains, the price of no shared ledger. |
 | The host exits (the pause menu) | Not a crash: its guests hear its goodbye at once (`Bye` "left the session", sent as its world detaches, `EndSession` then `TandemNative.Stop`, or at the latest as the plugin unloads on quit); a guest that hears nothing ends 5 s later all the same. Their leave steps run as for a lost host: their Vs keep what they earned in the running game, and their own Exit saves it first. Checked in the code, unchanged; scenario `exit-host`. |
-| Either, during a trade | Before the commit: nothing changed hands. After it: each game that heard the commit applied it once ([`trade.md`](trade.md)). |
+| Either, during a trade | Before the commit: nothing changed hands; what a guest held for the table is in its record. After it: each game that heard the commit applied it once, a guest's record written at once; a vanish within the trip between the commit and that write is the one window left ([`trade.md`](trade.md), "A party gone"). |
 
 A guest saves its V mid-session by its own save keys ("A guest's save in
 a session": the record in the host's world, a checkpoint in its own) or
