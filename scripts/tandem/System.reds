@@ -2520,7 +2520,8 @@ public class TandemSystem extends ScriptableSystem {
           join.name = event.name;
           join.body = event.body;
           ArrayPush(this.m_joins, join);
-          // Those already there when we came in are not news.
+          // Those already there when we came in are not news, nor a
+          // host's guests told again after its load (session_rules.hpp).
           if TandemSessionRules.JoinNews(this.m_you, TandemNative.IsHost(), this.Now(), this.m_sessionAt) {
             TandemCoop.Notice(this.GetGameInstance(), "Session-PlayerJoined", event.name);
           }

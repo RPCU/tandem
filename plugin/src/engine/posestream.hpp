@@ -48,6 +48,11 @@ void BindPoseActor(std::uint32_t npc, const RED4ext::Handle<RED4ext::ent::Entity
 void BindPoseRig(std::uint32_t npc, std::uint8_t part, bool source,
                  const RED4ext::Handle<RED4ext::ent::Entity> &entity);
 void ClearPoseActors();
+// A save loaded inside the session (Runtime::Start again): every body read
+// or written was the old world's, kept by its address only; one the new
+// world builds at that address would take another's pose. Our V and each
+// puppet are bound again by the scripts' next BindPoses (twice a second).
+void ForgetPoseWorld();
 // Counters since the last report, in one line.
 std::string PoseActorsReport();
 } // namespace tandem::plugin::engine
