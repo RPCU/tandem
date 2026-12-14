@@ -555,3 +555,20 @@ TEST_CASE("a death in a seat plays the seat's animation, as VehicleDeathTask pic
   CHECK(presence::SeatDeathType(false, true, true, false) == presence::kSeatDeathSlumped);
   CHECK(presence::SeatDeathType(false, true, false, false) == presence::kSeatDeathSlumped);
 }
+
+TEST_CASE("a material on a puppet's weapons follows its hands") {
+  using presence::WeaponMaterialMoves;
+  // Nothing changed: nothing to do.
+  CHECK(WeaponMaterialMoves(10, 20, 10, 20) == 0);
+  // A new right weapon: the old one off, the new one on.
+  CHECK(WeaponMaterialMoves(10, 0, 11, 0) ==
+        (presence::kWeaponOffRight | presence::kWeaponOnRight));
+  // Drawn after the effect began, from empty hands: on only.
+  CHECK(WeaponMaterialMoves(0, 0, 11, 0) == presence::kWeaponOnRight);
+  // Put away: off only.
+  CHECK(WeaponMaterialMoves(10, 20, 0, 20) == presence::kWeaponOffRight);
+  // The same weapon moved to the other hand keeps it.
+  CHECK(WeaponMaterialMoves(10, 0, 0, 10) == 0);
+  // A second pistol drawn into the left hand.
+  CHECK(WeaponMaterialMoves(10, 0, 10, 21) == presence::kWeaponOnLeft);
+}

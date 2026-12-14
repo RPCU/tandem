@@ -108,11 +108,13 @@ public abstract class TandemTracers {
   public static func ShowCharge(heard: ref<TandemHeardHand>, weapon: ref<WeaponObject>, step: Int32, level: Float) -> Void {
     let was = heard.charge;
     heard.charge = step;
+    heard.chargeLevel = level;
+    let charging = step >= 1 && step <= 3;
+    heard.chargeWeapon = IsDefined(weapon) && charging ? weapon.GetEntityID() : EntityID.FromHash(0ul);
     if !IsDefined(weapon) {
       heard.chargeBoard = null;
       return;
     }
-    let charging = step >= 1 && step <= 3;
     let wasCharging = was >= 1 && was <= 3;
     if charging && !wasCharging {
       WeaponObject.TriggerWeaponEffects(weapon, gamedataFxAction.EnterCharge);
@@ -141,5 +143,19 @@ public abstract class TandemTracers {
         AIActionHelper.PlayWeaponEffect(weapon, n"discharge_tpp");
       }
     }
+  }
+
+  // A charge going on while its hand's weapon changed: its effects off the
+  // old one (when it is still there), started on the new one (none: once
+  // one is in the hand) at the step and level last said.
+  public static func MoveCharge(heard: ref<TandemHeardHand>, weapon: ref<WeaponObject>, old: ref<WeaponObject>) -> Void {
+    let step = heard.charge;
+    let level = heard.chargeLevel;
+    if IsDefined(old) {
+      TandemTracers.ShowCharge(heard, old, 0, 0.0);
+    }
+    heard.charge = 0;
+    heard.chargeBoard = null;
+    TandemTracers.ShowCharge(heard, weapon, step, level);
   }
 }

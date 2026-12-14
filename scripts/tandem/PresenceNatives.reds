@@ -167,6 +167,10 @@ public native class TandemPresence extends IScriptable {
   public static native func NameplateScale(distance: Float, mode: Int32) -> Float;
   // A proxy dead in a seat with no death reaction from its owner: the seat's
   // death animation (1 slumped, 2 the driver fighting, 3 thrown: a ragdoll).
+  // A material on a puppet's weapons, its hands' weapons then and now
+  // (entity hashes, 0 none): 1 off the old right, 2 off the old left, 4 on
+  // the new right, 8 on the new left.
+  public static native func WeaponMaterialMoves(oldRight: Uint64, oldLeft: Uint64, right: Uint64, left: Uint64) -> Int32;
   public static native func SeatDeathType(bike: Bool, passengerSeat: Bool, driverSeat: Bool, fighting: Bool) -> Int32;
   // Our V's status effects that show on it (any order): true when the set
   // changed and goes out. Another player's set as last heard (sorted), and a

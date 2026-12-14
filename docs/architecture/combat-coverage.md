@@ -164,7 +164,11 @@ grenades and every V's thrown object unseen on the other game) and the
   (`ParabolicTrajectoryParams.GetAccelVelParabolicParams`). The hands wait
   for it (`puppets::ArmStep`'s busy hand) and are checked against `Held`
   half a second after it flies (a dual wielder's second pistol back:
-  `combat-throw-akimbo`, not run). A knife or a
+  `combat-throw-akimbo`, not run). The grenade items a puppet is given for
+  its copies leave its inventory 10 s after its last copy of that grenade
+  is over (none waiting, flying or lying, none in a hand: the copy is that
+  item's entity, and a detonated one is released after its blast;
+  `TandemThrows.PutSpentAway`, 2026-12-14, not run). A knife or a
   round the player's way: a `gameprojectileSpawnerLaunchEvent` on the
   puppet's knife or launcher, from the thrower's origin and direction (a
   round: the thrower's round installed on the puppet's arm first, its
