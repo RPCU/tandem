@@ -611,6 +611,21 @@ TEST_CASE("a guest whose game missed the host's word asks for it again and hears
     return i == 1 && difficultyHeard(events);
   }));
   CHECK(resync);
+  // The world too (a load of the guest's: its clock and weather are its
+  // save's): heard again at the resync, not 10 s later at the next World.
+  const auto worldHeard = [](const std::vector<SessionEvent> &events) {
+    return std::ranges::any_of(events, [](const SessionEvent &event) {
+      return std::holds_alternative<events::HostWorld>(event);
+    });
+  };
+  host->SetWorld({.gameTimeSeconds = 3600});
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t i, const auto &events) { return i == 1 && worldHeard(events); }));
+  // (Past the host's resync cooldown for this guest.)
+  Pump({host.get(), guest.get()}, [](std::size_t, const auto &) { return false; }, 250ms);
+  guest->AskResync(proto::kDomainWorld);
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t i, const auto &events) { return i == 1 && worldHeard(events); }));
   // The host asks nobody.
   host->AskResync(proto::kDomainWorld);
 }

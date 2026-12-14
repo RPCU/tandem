@@ -563,10 +563,13 @@ void Endpoint::AskResync(std::uint8_t domains) {
   domains &= proto::kAllDomains;
   if (!IsJoined() || m_ended || IsHost() || (domains == 0 && !devices))
     return;
-  // The difficulty is said once (a repeat is dropped): the one the host
-  // sends again must reach the game, which may have missed it.
-  if (domains & proto::kDomainWorld)
+  // The difficulty and the world are said once (a repeat is dropped): the
+  // ones the host sends again must reach the game, which may have missed
+  // them (a load of ours: its clock and weather are its save's).
+  if (domains & proto::kDomainWorld) {
     m_difficulty.reset();
+    m_world.reset();
+  }
   if (domains != 0)
     Send(m_hostPeer, proto::ResyncRequest{domains});
   if (devices)
