@@ -318,14 +318,54 @@ into the others as `{1}` or `{2}`.
 | `Session-Ended` | Co-op session ended: {1} | Session coop terminée : {1} | System.reds, Text.reds |
 | `Session-Resync` | Resyncing with the host... | Resynchronisation avec l'hôte... | Text.reds |
 
+### The plugin's sentences (`TandemText.Said`)
+
+Sentences `core/` builds in English with their parts (who, a build, a
+version) reach the scripts as text. `wording::Of`
+(`core/include/tandem/wording.hpp`, native `TandemSessionRules.SaidKey` /
+`SaidPart`) names the one a text is and the two parts its translation
+shows; `TandemText.Said` (the end of `TandemText.Reason`, and the co-op
+menu's problems popup) shows the key's text, or the sentence as it came
+when it is none of them. `tests/wording_test.cpp` passes what the real
+producers say (`compat::RefusalForHost`, `compat::Differences`,
+`compat::Check`) through it. Still English: `mods::Describe` (the partner's
+mods by category), a startup warning, the core feature sentences that
+`TandemDegradedSay` words itself.
+
+<!-- prettier-ignore -->
+| Key | English | French | Shown by |
+| --- | --- | --- | --- |
+| `Said-StrangerVersion` | A player could not join: their tandem and yours are different releases. Both players need the same one. | Un joueur n'a pas pu rejoindre : son tandem et le vôtre sont deux versions différentes. Les deux joueurs doivent installer la même. | Text.reds |
+| `Said-RefusedVersion` | {1} could not join: their tandem ({2}) and yours are different releases. Both players need the same one. | {1} n'a pas pu rejoindre : son tandem ({2}) et le vôtre sont deux versions différentes. Les deux joueurs doivent installer la même. | Text.reds |
+| `Said-RefusedVersionNoBuild` | {1} could not join: their tandem and yours are different releases. Both players need the same one. | {1} n'a pas pu rejoindre : son tandem et le vôtre sont deux versions différentes. Les deux joueurs doivent installer la même. | Text.reds |
+| `Said-RefusedTheirExpansion` | {1} could not join: their game has no Phantom Liberty (tandem needs the expansion on every player's game) | {1} n'a pas pu rejoindre : son jeu n'a pas Phantom Liberty (tandem a besoin de l'extension sur le jeu de chaque joueur) | Text.reds |
+| `Said-RefusedOurExpansion` | {1} could not join: your game has no Phantom Liberty (tandem needs the expansion on every player's game) | {1} n'a pas pu rejoindre : votre jeu n'a pas Phantom Liberty (tandem a besoin de l'extension sur le jeu de chaque joueur) | Text.reds |
+| `Said-DiffersBuild` | {1} runs tandem {2}, not your release: install the same release on both games | {1} utilise tandem {2}, pas votre version : installez la même version sur les deux jeux | Text.reds |
+| `Said-DiffersGame` | {1}'s game is version {2}, not yours | le jeu de {1} est en version {2}, pas le vôtre | Text.reds |
+| `Said-DiffersScriptsTweaks` | {1}'s tandem scripts and tweaks differ from yours: install the whole release again on both games | les scripts et les tweaks tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
+| `Said-DiffersScripts` | {1}'s tandem scripts differ from yours: install the whole release again on both games | les scripts tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
+| `Said-DiffersTweaks` | {1}'s tandem tweaks differ from yours: install the whole release again on both games | les tweaks tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
+| `Said-GameVersion` | This tandem is built for Cyberpunk 2077 patch {1}; this game is version {2}. Co-op is off: install the tandem release made for your game. | Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; ce jeu est en version {2}. Le coop est désactivé : installez la version de tandem faite pour votre jeu. | Text.reds |
+| `Said-ModMissing` | {1} is not installed. tandem needs {1} {2} or newer. Co-op is off. | {1} n'est pas installé. tandem a besoin de {1} {2} ou plus récent. Le coop est désactivé. | Text.reds |
+| `Said-ModOld` | {1} is too old: tandem needs {2} or newer. Co-op is off. | {1} est trop ancien : tandem a besoin de la version {2} ou plus récente. Le coop est désactivé. | Text.reds |
+| `Said-ScriptsMissing` | tandem's scripts are missing (r6/scripts/tandem): install the whole release again. Co-op is off. | Les scripts de tandem sont absents (r6/scripts/tandem) : réinstallez la version complète. Le coop est désactivé. | Text.reds |
+| `Said-TweaksMissing` | tandem's tweaks are missing (r6/tweaks/tandem): install the whole release again. Co-op is off. | Les tweaks de tandem sont absents (r6/tweaks/tandem) : réinstallez la version complète. Le coop est désactivé. | Text.reds |
+| `Said-ExpansionDisabled` | Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off. | Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Installez-le et activez-le. Le coop est désactivé. | Text.reds |
+| `Said-ExpansionMissing` | This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off. | Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Le coop est désactivé. | Text.reds |
+| `Reason-ListenPort` | could not listen on UDP port {1} (another program, or another game, has it) | impossible d'écouter sur le port UDP {1} (un autre programme, ou un autre jeu, l'utilise) | Text.reds |
+| `Reason-UnknownHost` | unknown host {1} | hôte inconnu : {1} | Text.reds |
+| `Reason-UnknownRelay` | unknown relay {1} | relais inconnu : {1} | Text.reds |
+| `Reason-Socket` | could not open a network socket | impossible d'ouvrir une connexion réseau | Text.reds |
+| `Reason-NeedsRelay` | a join code needs a relay (relay = host:port in tandem.ini) | un code a besoin d'un relais (relay = hôte:port dans tandem.ini) | Text.reds |
+| `Reason-RelayError` | the relay refused us (error {1}) | le relais nous a refusés (erreur {1}) | Text.reds |
+| `Reason-Ended` | the session ended | la session est terminée | Text.reds |
+
 ### The plugin's reasons (shown as `Reason-Refused`, `Session-Ended`, the status panel)
 
 `TandemText.Reason` knows a reason by its exact English sentence
 (`ReasonKey`) or by its start; `tools/check-reasons.py` (run by
 `task strings:check` and CI) refuses one no C++ literal says any more. Not
-translated, shown in English: `could not listen on UDP port N`,
-`unknown host X`, `unknown relay X`, and the host's own notices built in
-C++ (`compat::RefusalForHost`, `compat::Differences`, `mods::Describe`).
+in either: `TandemText.Said`, above.
 
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |

@@ -85,7 +85,19 @@ public class TandemText {
     if StrBeginsWith(reason, "your tandem speaks protocol ") {
       return TandemText.Get("Reason-Version");
     }
-    return reason;
+    return TandemText.Said(reason);
+  }
+
+  // A sentence the plugin built in English (tandem/wording.hpp: a refused
+  // join's notice, what two installations differ in, why co-op is off, why a
+  // session could not start), in the player's language when it is one we
+  // know; else as it came.
+  public static func Said(sentence: String) -> String {
+    let key = TandemSessionRules.SaidKey(sentence);
+    if StrLen(key) == 0 {
+      return sentence;
+    }
+    return TandemText.F(key, TandemSessionRules.SaidPart(sentence, 0), TandemSessionRules.SaidPart(sentence, 1));
   }
 
   // The plugin's reasons (core/src/endpoint.cpp, relay.cpp) and their keys.
@@ -514,6 +526,30 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Version", "your tandem and the host's are different releases: both players need the same one");
     this.Text("Tandem-Reason-NoExpansion", "your game has no Phantom Liberty: tandem needs the expansion on every player's game");
     this.Text("Tandem-Reason-HostNoExpansion", "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game");
+    this.Text("Tandem-Said-StrangerVersion", "A player could not join: their tandem and yours are different releases. Both players need the same one.");
+    this.Text("Tandem-Said-RefusedVersion", "{1} could not join: their tandem ({2}) and yours are different releases. Both players need the same one.");
+    this.Text("Tandem-Said-RefusedVersionNoBuild", "{1} could not join: their tandem and yours are different releases. Both players need the same one.");
+    this.Text("Tandem-Said-RefusedTheirExpansion", "{1} could not join: their game has no Phantom Liberty (tandem needs the expansion on every player's game)");
+    this.Text("Tandem-Said-RefusedOurExpansion", "{1} could not join: your game has no Phantom Liberty (tandem needs the expansion on every player's game)");
+    this.Text("Tandem-Said-DiffersBuild", "{1} runs tandem {2}, not your release: install the same release on both games");
+    this.Text("Tandem-Said-DiffersGame", "{1}'s game is version {2}, not yours");
+    this.Text("Tandem-Said-DiffersScriptsTweaks", "{1}'s tandem scripts and tweaks differ from yours: install the whole release again on both games");
+    this.Text("Tandem-Said-DiffersScripts", "{1}'s tandem scripts differ from yours: install the whole release again on both games");
+    this.Text("Tandem-Said-DiffersTweaks", "{1}'s tandem tweaks differ from yours: install the whole release again on both games");
+    this.Text("Tandem-Said-GameVersion", "This tandem is built for Cyberpunk 2077 patch {1}; this game is version {2}. Co-op is off: install the tandem release made for your game.");
+    this.Text("Tandem-Said-ModMissing", "{1} is not installed. tandem needs {1} {2} or newer. Co-op is off.");
+    this.Text("Tandem-Said-ModOld", "{1} is too old: tandem needs {2} or newer. Co-op is off.");
+    this.Text("Tandem-Said-ScriptsMissing", "tandem's scripts are missing (r6/scripts/tandem): install the whole release again. Co-op is off.");
+    this.Text("Tandem-Said-TweaksMissing", "tandem's tweaks are missing (r6/tweaks/tandem): install the whole release again. Co-op is off.");
+    this.Text("Tandem-Said-ExpansionDisabled", "Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off.");
+    this.Text("Tandem-Said-ExpansionMissing", "This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off.");
+    this.Text("Tandem-Reason-ListenPort", "could not listen on UDP port {1} (another program, or another game, has it)");
+    this.Text("Tandem-Reason-UnknownHost", "unknown host {1}");
+    this.Text("Tandem-Reason-UnknownRelay", "unknown relay {1}");
+    this.Text("Tandem-Reason-Socket", "could not open a network socket");
+    this.Text("Tandem-Reason-NeedsRelay", "a join code needs a relay (relay = host:port in tandem.ini)");
+    this.Text("Tandem-Reason-RelayError", "the relay refused us (error {1})");
+    this.Text("Tandem-Reason-Ended", "the session ended");
     this.Text("Tandem-Reason-HostGone", "the host is gone");
     this.Text("Tandem-Reason-Unreachable", "could not reach the host");
     this.Text("Tandem-Reason-Connecting", "connecting");
@@ -1155,6 +1191,30 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Version", "votre tandem et celui de l'hôte sont deux versions différentes : les deux joueurs doivent installer la même");
     this.Text("Tandem-Reason-NoExpansion", "votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur");
     this.Text("Tandem-Reason-HostNoExpansion", "le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur");
+    this.Text("Tandem-Said-StrangerVersion", "Un joueur n'a pas pu rejoindre : son tandem et le vôtre sont deux versions différentes. Les deux joueurs doivent installer la même.");
+    this.Text("Tandem-Said-RefusedVersion", "{1} n'a pas pu rejoindre : son tandem ({2}) et le vôtre sont deux versions différentes. Les deux joueurs doivent installer la même.");
+    this.Text("Tandem-Said-RefusedVersionNoBuild", "{1} n'a pas pu rejoindre : son tandem et le vôtre sont deux versions différentes. Les deux joueurs doivent installer la même.");
+    this.Text("Tandem-Said-RefusedTheirExpansion", "{1} n'a pas pu rejoindre : son jeu n'a pas Phantom Liberty (tandem a besoin de l'extension sur le jeu de chaque joueur)");
+    this.Text("Tandem-Said-RefusedOurExpansion", "{1} n'a pas pu rejoindre : votre jeu n'a pas Phantom Liberty (tandem a besoin de l'extension sur le jeu de chaque joueur)");
+    this.Text("Tandem-Said-DiffersBuild", "{1} utilise tandem {2}, pas votre version : installez la même version sur les deux jeux");
+    this.Text("Tandem-Said-DiffersGame", "le jeu de {1} est en version {2}, pas le vôtre");
+    this.Text("Tandem-Said-DiffersScriptsTweaks", "les scripts et les tweaks tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux");
+    this.Text("Tandem-Said-DiffersScripts", "les scripts tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux");
+    this.Text("Tandem-Said-DiffersTweaks", "les tweaks tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux");
+    this.Text("Tandem-Said-GameVersion", "Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; ce jeu est en version {2}. Le coop est désactivé : installez la version de tandem faite pour votre jeu.");
+    this.Text("Tandem-Said-ModMissing", "{1} n'est pas installé. tandem a besoin de {1} {2} ou plus récent. Le coop est désactivé.");
+    this.Text("Tandem-Said-ModOld", "{1} est trop ancien : tandem a besoin de la version {2} ou plus récente. Le coop est désactivé.");
+    this.Text("Tandem-Said-ScriptsMissing", "Les scripts de tandem sont absents (r6/scripts/tandem) : réinstallez la version complète. Le coop est désactivé.");
+    this.Text("Tandem-Said-TweaksMissing", "Les tweaks de tandem sont absents (r6/tweaks/tandem) : réinstallez la version complète. Le coop est désactivé.");
+    this.Text("Tandem-Said-ExpansionDisabled", "Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Installez-le et activez-le. Le coop est désactivé.");
+    this.Text("Tandem-Said-ExpansionMissing", "Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Le coop est désactivé.");
+    this.Text("Tandem-Reason-ListenPort", "impossible d'écouter sur le port UDP {1} (un autre programme, ou un autre jeu, l'utilise)");
+    this.Text("Tandem-Reason-UnknownHost", "hôte inconnu : {1}");
+    this.Text("Tandem-Reason-UnknownRelay", "relais inconnu : {1}");
+    this.Text("Tandem-Reason-Socket", "impossible d'ouvrir une connexion réseau");
+    this.Text("Tandem-Reason-NeedsRelay", "un code a besoin d'un relais (relay = hôte:port dans tandem.ini)");
+    this.Text("Tandem-Reason-RelayError", "le relais nous a refusés (erreur {1})");
+    this.Text("Tandem-Reason-Ended", "la session est terminée");
 
     this.Text("Tandem-Reason-HostGone", "l'hôte est parti");
     this.Text("Tandem-Reason-Unreachable", "hôte injoignable");

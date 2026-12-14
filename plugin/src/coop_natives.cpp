@@ -9,6 +9,7 @@
 
 #include "tandem/coop_menu.hpp"
 #include "tandem/session_rules.hpp"
+#include "tandem/wording.hpp"
 
 #include <RedLib.hpp>
 
@@ -71,6 +72,15 @@ struct TandemSessionRules : Red::IScriptable {
   static bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt) {
     return sessionrules::JoinNews(you, host, now, sessionAt);
   }
+  // A sentence the plugin built in English (tandem/wording.hpp): its key in
+  // Text.reds ("": not one we know), and the parts its translation shows.
+  static Red::CString SaidKey(Red::CString sentence) {
+    return Red::CString(wording::Of(sentence.c_str()).key.c_str());
+  }
+  static Red::CString SaidPart(Red::CString sentence, std::int32_t index) {
+    const auto said = wording::Of(sentence.c_str());
+    return Red::CString((index == 0 ? said.a : index == 1 ? said.b : std::string()).c_str());
+  }
 
   RTTI_IMPL_TYPEINFO(TandemSessionRules);
   RTTI_IMPL_ALLOCATOR();
@@ -88,4 +98,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {
   RTTI_METHOD(WatchJoin);
   RTTI_METHOD(CodeNotice);
   RTTI_METHOD(JoinNews);
+  RTTI_METHOD(SaidKey);
+  RTTI_METHOD(SaidPart);
 });

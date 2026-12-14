@@ -29,4 +29,9 @@ public native class TandemSessionRules extends IScriptable {
   public static native func CodeNotice(you: Uint32, host: Bool, code: String, shownCode: String, relay: String, shownRelay: String) -> Int32
   // A player who joins is news (after our first 3 s in the session).
   public static native func JoinNews(you: Uint32, host: Bool, now: Float, sessionAt: Float) -> Bool
+  // A sentence the plugin built in English (why a join was refused, how two
+  // installations differ, why co-op is off): its key in Text.reds ("": not
+  // one we know), and the parts its translation shows (0, 1).
+  public static native func SaidKey(sentence: String) -> String
+  public static native func SaidPart(sentence: String, index: Int32) -> String
 }

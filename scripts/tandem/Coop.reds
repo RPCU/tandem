@@ -189,7 +189,7 @@ public class TandemCoop {
         if StrLen(text) > 0 {
           text += "\n\n";
         }
-        text += problem;
+        text += TandemText.Said(problem);
       }
     }
     let core = TandemDegradedSay.CoreText();

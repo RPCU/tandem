@@ -50,6 +50,16 @@ public abstract class VmStubsSessionJoin {
     return you != 0u && (host || now - sessionAt > 3.0);
   }
 
+  // wording::Of (core/src/wording.cpp, its doctests): no sentence known
+  // here, a text is shown as it came.
+  public static func TandemSessionRules_SaidKey(sentence: String) -> String {
+    return "";
+  }
+
+  public static func TandemSessionRules_SaidPart(sentence: String, index: Int32) -> String {
+    return "";
+  }
+
   public static func TandemNative_Arriving() -> Bool {
     return TandemVmGetInt("arriving") != 0;
   }

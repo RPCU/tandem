@@ -49,6 +49,7 @@ add_library(tandem_core STATIC
   src/takedowns.cpp
   src/coop_menu.cpp
   src/session_rules.cpp
+  src/wording.cpp
   src/timebubble.cpp
   src/shaping.cpp
   src/traffic.cpp
