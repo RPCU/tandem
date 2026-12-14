@@ -907,6 +907,9 @@ public:
   // takes its proxies with it, and Npcs.reds Stop freed none of their slots
   // (stale entities, kept into the next session).
   void ForgetNpcPuppets();
+  // Every slot, hold and snap, at a save loaded inside the session (Start):
+  // the old world's bodies and the scripts that held them are gone.
+  void ForgetPuppetsAnew();
   proto::PlayerId PuppetPlayer(std::uint64_t entityHash) const;
   // The animation thread saw a puppet whose movement needs our controller.
   void RequestController(std::uint64_t entityHash);

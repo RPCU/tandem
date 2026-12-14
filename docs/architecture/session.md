@@ -64,7 +64,9 @@ the player's detach request (research §13.349), so `OnPlayerDetach` never
 ends the session and the new `TandemSystem`'s `BeginSession` calls
 `Runtime::Start` again with the net thread running: that call is the
 sign. It forgets what a guest's story did to the old world
-(`Story::WorldAnew`) and the net thread tells the scripts the welcome
+(`Story::WorldAnew`) and every puppet slot, hold and snap of the old
+world's bodies (`Runtime::ForgetPuppetsAnew`: no script lets go of them),
+and the net thread tells the scripts the welcome
 again (`InSession`, a `PlayerJoined` for each player present, a guest's
 story from its record: `Endpoint::StoryNow`), as at a join (2026-12-14,
 read offline, not run: `session-load-host`, `session-load-guest`).
