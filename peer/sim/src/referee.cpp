@@ -2778,8 +2778,13 @@ void Referee::Note(const p::Message &message, bool sent) {
               m_listen.erase(player);
               std::erase_if(m_listenEarly,
                             [&](const auto &entry) { return entry.first.first == player; });
-              // A game that comes back counts its words from 1 again.
+              // A game that comes back counts its words from 1 again, and
+              // its streams (a chaos guest back under its old id whose last
+              // run sent one Cue: "Cue 1 after 1", sim-fuzz --players 3,
+              // seed 603047).
               std::erase_if(m_revisions,
+                            [&](const auto &entry) { return entry.first.second == player; });
+              std::erase_if(m_seqs,
                             [&](const auto &entry) { return entry.first.second == player; });
             }
           for (const auto player : next)
