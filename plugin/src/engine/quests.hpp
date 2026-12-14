@@ -40,6 +40,8 @@ void RemoveQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
 // the guest's quests are never frozen). "quest routers": the node classes a
 // router's graph may hold (story::kGatingNodes) and the graphs' fields, by
 // RTTI (off: no phase is a router, what one starts waits as the story's).
+// "story no return": the checkpoint class's pointOfNoReturn flag, by RTTI
+// (off: TakeNoReturnCheckpoint is never true).
 bool CheckQuests();
 
 // Game thread. The hook is in and the engine layouts are the measured ones.
@@ -92,4 +94,10 @@ std::string QuestFreezeReport();
 bool PassWorldToggles(bool on);
 // How many such nodes ran through the freeze so far.
 std::uint64_t WorldTogglesPassed();
+// Game thread, each tick: our quest system ran a checkpoint flagged
+// pointOfNoReturn (questCheckpointNodeDefinition, by RTTI; research story.md
+// §13.389) since the last call: the save the game loads after an ending.
+// One of a scene's own quest nodes is never seen (they bypass the hook,
+// §13.240): Phantom Liberty's (q307) is not. "story no return" off: never.
+bool TakeNoReturnCheckpoint();
 } // namespace tandem::plugin::engine

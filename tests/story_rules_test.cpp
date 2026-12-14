@@ -156,11 +156,18 @@ TEST_CASE("story rules: a phase's owner by the listed phases above it, a quest's
 }
 
 TEST_CASE("story rules: the point of no return is told by the host in a session") {
-  CHECK(story::TellNoReturn(true, true, true));
-  // A guest's game runs no ending; solo, the game's own prompt alone.
-  CHECK_FALSE(story::TellNoReturn(true, false, true));
-  CHECK_FALSE(story::TellNoReturn(true, true, false));
-  CHECK_FALSE(story::TellNoReturn(false, true, true));
+  // The checkpoint flagged pointOfNoReturn is the passing itself; the
+  // rewards prompt after an ending the other way the game says it.
+  CHECK(story::TellNoReturn(true, false, true, true) == proto::kNoReturnCheckpoint);
+  CHECK(story::TellNoReturn(false, true, true, true) == proto::kNoReturnPrompt);
+  CHECK(story::TellNoReturn(true, true, true, true) == proto::kNoReturnCheckpoint);
+  CHECK(story::TellNoReturn(false, false, true, true) == 0);
+  // A guest's game runs no ending; solo, the game's own warning alone.
+  CHECK(story::TellNoReturn(true, true, false, true) == 0);
+  CHECK(story::TellNoReturn(true, true, true, false) == 0);
+  // Whatever it answers, the message carries it.
+  CHECK(proto::Fits(proto::NoReturn{.how = story::TellNoReturn(true, false, true, true)}));
+  CHECK(proto::Fits(proto::NoReturn{.how = story::TellNoReturn(false, true, true, true)}));
 }
 
 TEST_CASE("story rules: the credits end the session of the game they roll on") {
