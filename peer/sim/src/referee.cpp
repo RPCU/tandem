@@ -2685,6 +2685,21 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
                   std::format("the host's epoch went from {} back to {}", m_hostEpoch, m.epoch));
             m_hostEpoch = std::max(m_hostEpoch, m.epoch);
           } else {
+            // A join epoch is a game's first word. Heard again from a player
+            // we knew, it may be a game back under its old id that took its
+            // place before the old link timed out (Endpoint's takeover: no
+            // roster without it in between, so the leave's rule below never
+            // ran): its streams and revisions count from 1 again (sim-fuzz
+            // --players 4, seed 7021: a chaos guest vanished and back within
+            // 4 s, its last run's one Cue then "Cue 1 after 1"). Its own
+            // repeats of that word as it joins only forget numbers it is
+            // still starting.
+            if (m.reason == p::kEpochJoin && m.player != m_self && m_epochs.contains(m.player)) {
+              std::erase_if(m_seqs,
+                            [&](const auto &entry) { return entry.first.second == m.player; });
+              std::erase_if(m_revisions,
+                            [&](const auto &entry) { return entry.first.second == m.player; });
+            }
             auto &last = m_epochs[m.player];
             if (m.epoch < last && m.reason != p::kEpochJoin)
               Add("epoch.backwards", std::format("player {}'s epoch went from {} back to {}",

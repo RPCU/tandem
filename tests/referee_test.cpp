@@ -300,6 +300,23 @@ TEST_CASE("referee: a game back under its old id numbers its streams from 1") {
   CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 
+TEST_CASE("referee: a game back under its old id before its link timed out counts from 1") {
+  // sim-fuzz --players 4, seed 7021: the host's takeover kept it in the
+  // roster; its new game's join epoch is the only word of it.
+  auto guest = Guest();
+  guest.Received(1, proto::Epoch{.player = 3, .epoch = 1, .reason = proto::kEpochJoin}, kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 2 * kSecond);
+  guest.Received(1, proto::Epoch{.player = 3, .epoch = 2, .reason = proto::kEpochFastTravel},
+                 3 * kSecond);
+  guest.Received(1, proto::Epoch{.player = 3, .epoch = 1, .reason = proto::kEpochJoin},
+                 4 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 5 * kSecond);
+  CHECK(Rules(guest).empty());
+  // A repeat of its new game's own is one.
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 6 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
+}
+
 TEST_CASE("referee: a network is breached once while the record says so") {
   auto guest = Guest();
   const proto::Breach first{.player = 3, .entity = 0xacce, .cls = 7, .flags = proto::kBreachApply};
