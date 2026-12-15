@@ -324,7 +324,11 @@ queues at most: …`.
   second of coming back. A join's connect is capped the same way: its tries
   came at 0, 0.5, 1.5 and 3.5 s, none after that before the join gives up
   at the timeout (a host that starts listening late, a lossy link that
-  loses the early tries).
+  loses the early tries). So is the host's answer to it, which the guest's
+  own tries cannot hurry (the host ignores a connect it knows): over 60 ms,
+  6 % lost in bursts, 2 joins in 247 were told "could not reach the host"
+  (sim-fuzz seed 503240, a game of another release never refused in
+  words). And what a closing connection still owes (a `Refused`, a `Bye`).
 
 ## In game (not run here)
 

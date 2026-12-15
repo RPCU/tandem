@@ -80,6 +80,9 @@ public:
   // An outage (a cable pulled, a Wi-Fi drop): while on, every datagram both
   // ways is lost, whatever the shape says.
   void SetOutage(bool on);
+  // Only the way back: what the target says is lost, what it is told
+  // arrives (a host that hears a join whose answers do not get through).
+  void SetBackOutage(bool on);
 
 private:
   struct Impl;

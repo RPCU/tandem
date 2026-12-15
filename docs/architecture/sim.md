@@ -362,10 +362,12 @@ Chaos guests leave, vanish and return as in a pair.
 
 Every wire is refereed. `PartyCheck` (`game.cpp`) holds, with the pair's
 graces (again after anyone comes or goes; a guest still in the host's old
-session, its goodbye lost, is not of the new one): each guest to the host as the
+session, its goodbye lost, is not of the new one; one knocking as the host
+quit, unwelcomed when it hosts again, is, on that connection): each guest to the host as the
 golden traces' pairs are (`sim::EndpointRecords`, the device record's
 digest among them); every V's life on every
-guest and every V's presence on every game; the NPC domain each guest
+guest and every V's presence on every game (a copy behind while its owner's
+next revision came less than the grace ago is on its way: `PresenceTrail`); the NPC domain each guest
 shows, record by record; one game per NPC across all the worlds at every
 moment (told at once), none that nobody runs or that the record gives to
 another; each guest's link over 5 s (the busiest is in the result; at the

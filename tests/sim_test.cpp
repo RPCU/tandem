@@ -395,6 +395,60 @@ TEST_CASE("sim: a party of four plays on through late joins, a refused game and 
   CHECK(result.refusal->starts_with("refused: "));
 }
 
+// A party's check on a V's presence (sim-fuzz --players 3, seed 903027): a
+// copy one change behind, the next on its way, is no difference; one left
+// behind longer is.
+TEST_CASE("sim: a presence on its way is not a presence that differs") {
+  constexpr std::uint64_t kS = 1'000'000, kGrace = 6 * kS;
+  sim::PresenceTrail trail;
+  trail.Saw(1, 1 * kS);
+  trail.Saw(3, 2 * kS); // 2 came between two looks
+  trail.Saw(4, 3 * kS);
+  // The copy holds 1: 2 or 3 came about 2 s ago.
+  CHECK(trail.InFlight(1, 4 * kS, kGrace));
+  CHECK(trail.InFlight(3, 4 * kS, kGrace));
+  // Long after the next came, the copy is stuck.
+  CHECK_FALSE(trail.InFlight(1, 9 * kS, kGrace));
+  CHECK(trail.InFlight(3, 8 * kS, kGrace));
+  CHECK_FALSE(trail.InFlight(3, 10 * kS, kGrace));
+  // Not behind: nothing is on its way.
+  CHECK_FALSE(trail.InFlight(4, 4 * kS, kGrace));
+  // Before the first revision seen, only the one right after it tells.
+  sim::PresenceTrail late;
+  late.Saw(5, 1 * kS);
+  late.Saw(6, 2 * kS);
+  CHECK(late.InFlight(4, 3 * kS, kGrace));
+  CHECK_FALSE(late.InFlight(2, 3 * kS, kGrace));
+  // A new endpoint counts from 1 again: its old revisions go.
+  late.Saw(1, 4 * kS);
+  late.Saw(2, 5 * kS);
+  CHECK(late.InFlight(1, 6 * kS, kGrace));
+  CHECK_FALSE(late.InFlight(5, 6 * kS, kGrace));
+}
+
+// A guest that knocks in the frame the host quits: the same connection is
+// welcomed by the host that hosts again, in the new session (sim-fuzz
+// --players 3, seeds 604119 and 604146: counted as never back).
+TEST_CASE("sim: a guest knocking as the host quits is of the host's next session") {
+  const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
+  sim::Coverage coverage;
+  const auto result = sim::RunParty({.personas = {"companion", "companion", "companion"},
+                                     .seed = 7,
+                                     .seconds = 12.,
+                                     .pace = 4.f,
+                                     .timing = fast,
+                                     .playDir = "no-recordings",
+                                     .joinAt = {0., 0.5},
+                                     .hostQuitsAt = 0.5},
+                                    coverage);
+  for (const auto &finding : result.findings)
+    MESSAGE(finding);
+  CHECK(result.guestsJoined == 2);
+  CHECK(result.backAfterHost == 2);
+  CHECK(result.violations == 0);
+  CHECK(result.checkFailures == 0);
+}
+
 // tandem-peer sim's V: a real V's saved body keys (male first), random
 // clothes of its seed; no keys, no body to say.
 TEST_CASE("sim look: the saved body keys, male by default") {

@@ -21,7 +21,10 @@ others stay on what was decided, and what happens when they do not.
   the stream where it was made. A domain that differs **twice in a row**
   (the first may race the journal snapshot on the bulk channel) is asked
   for again (`ResyncRequest`, at most once per 5 s per domain; the host
-  answers at most every 2.5 s per guest). A guest whose game missed what its endpoint
+  answers at most every 2.5 s per guest, what is asked sooner owed and
+  answered when the 2.5 s are over, every domain asked meanwhile at once:
+  dropped, it left a guest that had forgotten its copies to ask without
+  them, sim-fuzz seeds 607043 and 607099). A guest whose game missed what its endpoint
   heard (a full queue between the net thread and the game: a stall, a
   loading screen) asks the same way for NPCs, the world and the players,
   at most once per 10 s, an overflow inside those 10 s (the answer itself

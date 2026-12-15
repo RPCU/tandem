@@ -191,6 +191,39 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage);
 // port (the guests' games try again, as the plugin does), a game of another
 // release knocking and being refused in words. Refereed on every wire and
 // checked game against game (PartyCheck, game.cpp; sim.md, "A party").
+
+// The revisions a V's own presence went through, each when a party's check
+// first saw it (every 250 ms). A copy on another game that is behind is on
+// its way while the owner's next revision after it came less than
+// `withinUs` ago: a V whose health falls through a fight changes faster
+// than a lossy link's resends bring it (sim-fuzz --players 3, seed 903027).
+// A copy that stays behind, or holds other words for the same revision, is
+// still a difference.
+class PresenceTrail {
+public:
+  void Saw(std::uint32_t revision, std::uint64_t nowUs) {
+    if (!m_seen.empty() && revision < m_seen.back().first)
+      m_seen.clear(); // a new endpoint counts from 1 again
+    if (m_seen.empty() || revision > m_seen.back().first)
+      m_seen.emplace_back(revision, nowUs);
+    while (m_seen.size() > 256)
+      m_seen.pop_front();
+  }
+  bool InFlight(std::uint32_t copy, std::uint64_t nowUs, std::uint64_t withinUs) const {
+    auto next = m_seen.begin();
+    while (next != m_seen.end() && next->first <= copy)
+      ++next;
+    // (Before the first revision seen, only the one right after the copy's
+    // tells when it came.)
+    if (next == m_seen.end() || (next == m_seen.begin() && next->first != copy + 1))
+      return false;
+    return nowUs - next->second < withinUs;
+  }
+
+private:
+  std::deque<std::pair<std::uint32_t, std::uint64_t>> m_seen; // revision, first seen
+};
+
 struct PartyOptions {
   std::vector<std::string> personas{"companion", "companion", "companion"}; // [0] hosts
   std::uint64_t seed{1};

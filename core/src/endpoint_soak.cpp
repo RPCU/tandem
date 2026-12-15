@@ -100,6 +100,7 @@ std::vector<Endpoint::Stale> Endpoint::StaleRecords() const {
   check("epochs seen", m_seenHost, playerKnown);
   check("guest epochs", m_guestEpoch, playerKnown);
   check("resync times", m_resyncAtUs, playerKnown);
+  check("resyncs owed", m_resyncOwed, playerKnown);
   check("mods", m_theirMods, playerKnown);
   check("area owners", m_areaOwners, playerKnown);
   return out;
