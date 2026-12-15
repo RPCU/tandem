@@ -96,6 +96,13 @@ public class TandemTradeTable {
   public func Start(game: GameInstance, system: ref<TandemSystem>) -> Void {
     this.m_game = game;
     this.m_system = system;
+    // A world's first table. A save loaded inside the session left our
+    // seat as the old world had it (the old scripts never heard their end):
+    // a trade still open closes, and what we held for it stays with the V
+    // that held it, never given into this world's V (trade.md).
+    if TandemTrade.TradeWorldGone() {
+      TandemNative.Log("trade: a world loaded inside the session: the old world's trade is closed, what we held for it stays with the V that held it");
+    }
   }
 
   // ---- every frame in a session (TandemSystem.OnTick) ----
@@ -1136,25 +1143,27 @@ public class TandemTradeTable {
   // One line: what each side gives and asks, and who agrees.
   public func Title() -> String {
     let name = this.NameOf(this.m_with);
-    let theirs = s"\(name): \(TandemTrade.TradeItemCount(1)) items, \(TandemTrade.TradeMoney(1)) eddies";
+    let theirs = TandemText.F("Trade-SideHolds", s"\(TandemTrade.TradeItemCount(1))", s"\(TandemTrade.TradeMoney(1))");
     if TandemTrade.TradeAsks(1) > 0 {
-      theirs += s", asks \(TandemTrade.TradeAsks(1))";
+      theirs = TandemText.F("Trade-SideAsks", theirs, s"\(TandemTrade.TradeAsks(1))");
     }
     if TandemTrade.TradeTheyConfirmed() {
-      theirs += " - AGREED";
+      theirs = TandemText.F("Trade-SideAgreed", theirs);
     }
-    let ours = s"You: \(ArraySize(this.m_stacks)) items, \(this.m_money) eddies";
+    let ours = TandemText.F("Trade-SideHolds", s"\(ArraySize(this.m_stacks))", s"\(this.m_money)");
     if this.m_asks > 0 {
-      ours += s", ask \(this.m_asks)";
+      ours = TandemText.F("Trade-SideAsks", ours, s"\(this.m_asks)");
     }
     if TandemTrade.TradeWeConfirmed() {
-      ours += " - AGREED";
+      ours = TandemText.F("Trade-SideAgreed", ours);
     }
-    return s"\(theirs)   |   \(ours)";
+    let left = TandemText.F("Trade-SideOf", name, theirs);
+    let right = TandemText.F("Trade-SideYou", ours);
+    return s"\(left)   |   \(right)";
   }
 
   public func AgreeLabel() -> String {
-    return TandemTrade.TradeWeConfirmed() ? "Take back your agreement" : "Agree to the trade";
+    return TandemText.Get(TandemTrade.TradeWeConfirmed() ? "Trade-AgreeBack" : "Trade-Agree");
   }
 
   public func Money() -> Int32 {
@@ -1391,8 +1400,8 @@ public func TandemTradeRefresh() -> Void {
   this.PopulateVendorInventory();
   inkTextRef.SetText(this.m_vendorName, table.Title());
   this.m_buttonHintsController.AddButtonHint(n"sell_junk", table.AgreeLabel());
-  this.m_buttonHintsController.AddButtonHint(n"drop_item", "Eddies you give");
-  this.m_buttonHintsController.AddButtonHint(n"disassemble_item", "Eddies you ask for");
+  this.m_buttonHintsController.AddButtonHint(n"drop_item", TandemText.Get("Trade-HintGive"));
+  this.m_buttonHintsController.AddButtonHint(n"disassemble_item", TandemText.Get("Trade-HintAsk"));
 }
 
 // Closed by the trade (done, or over): as the player's own Close.

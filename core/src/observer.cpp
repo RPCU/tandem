@@ -132,11 +132,11 @@ bool SkipHeld(std::uint64_t skipSignUs, std::uint64_t nowUs) {
 
 bool StalledAfterSession(std::uint64_t sessionGoneUs, std::uint64_t lastTickUs, bool held,
                          std::uint64_t nowUs) {
-  if (sessionGoneUs == 0 || held)
+  if (sessionGoneUs == 0 || held || nowUs < sessionGoneUs ||
+      nowUs - sessionGoneUs > kAfterSessionWatchUs)
     return false;
   const auto since = lastTickUs > sessionGoneUs ? lastTickUs : sessionGoneUs;
-  return since - sessionGoneUs <= kAfterSessionWatchUs && nowUs > since &&
-         nowUs - since > kAfterSessionSilentUs;
+  return nowUs > since && nowUs - since > kAfterSessionSilentUs;
 }
 
 std::optional<Hit> Classify(char level, std::string_view line) {

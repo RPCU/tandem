@@ -203,9 +203,9 @@ public class TandemCoop {
   public static func ReportText() -> String {
     let path = TandemNative.WriteReport();
     if StrLen(path) == 0 {
-      return "The report could not be written. tandem's log in red4ext/logs says why.";
+      return TandemText.Get("Report-Failed");
     }
-    return s"Written in the game's folder:\n\(path)\n\nIt holds tandem's log, the end of the redscript and RED4ext logs, the versions of the game and the mods tandem needs, tandem.ini without its relay token and join code, and the last session's summary. Attach it to your bug report.";
+    return TandemText.F("Report-Written", path);
   }
 
   // The session in a few lines, then who is in it.
@@ -213,7 +213,7 @@ public class TandemCoop {
     let lines: array<String>;
     let problems = TandemNative.CompatProblems();
     if ArraySize(problems) > 0 {
-      ArrayPush(lines, "Co-op is off: a startup check failed");
+      ArrayPush(lines, TandemText.T(english, "Status-CompatOff"));
       for line in TandemDegradedSay.StatusLines(english) {
         ArrayPush(lines, line);
       }
@@ -289,7 +289,7 @@ public class TandemCoop {
     let warnings = TandemNative.CompatWarnings();
     let differences = ArraySize(warnings);
     if differences > 0 {
-      ArrayPush(lines, s"\(differences) difference(s) between your games: see tandem's log");
+      ArrayPush(lines, TandemText.FE(english, "Status-Differences", s"\(differences)"));
     }
     // What this game runs without, the fallbacks it took, and what the other
     // players' games said (Degraded.reds): kept here after their notices.

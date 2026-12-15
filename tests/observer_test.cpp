@@ -118,10 +118,15 @@ TEST_CASE("observer: a game that hangs as its session ends is a stall") {
   // Ticking on after the end: only a silence of 5 s counts.
   CHECK_FALSE(observer::StalledAfterSession(100 * s, 130 * s, false, 133 * s));
   CHECK(observer::StalledAfterSession(100 * s, 130 * s, false, 136 * s));
-  // A silence that starts more than a minute after the end (the game
-  // quitting later on): not this report's.
-  CHECK(observer::StalledAfterSession(100 * s, 160 * s, false, 170 * s));
+  // A silence within the minute after the end: reported within it.
+  CHECK(observer::StalledAfterSession(100 * s, 150 * s, false, 156 * s));
+  // Past the minute, nothing, however long the silence: the game quitting
+  // later on, a solo time skip, a pause menu left for the shutdown.
+  CHECK_FALSE(observer::StalledAfterSession(100 * s, 150 * s, false, 161 * s));
   CHECK_FALSE(observer::StalledAfterSession(100 * s, 161 * s, false, 170 * s));
+  CHECK_FALSE(observer::StalledAfterSession(100 * s, 99 * s, false, 3600 * s));
+  // A clock read before the end: nothing.
+  CHECK_FALSE(observer::StalledAfterSession(100 * s, 99 * s, false, 99 * s));
 }
 
 TEST_CASE("observer: every trigger kind has a name, and the name gives it back") {

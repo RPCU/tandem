@@ -78,8 +78,11 @@ version …`); an unknown one is shown as it came.
 - **The lint** (`tools/check-strings.py`, `task strings:check`, run by
   `task scripts:check`, so by every deploy, and by `task check`): a literal
   with words in a player-facing place is refused (a notice, a widget's
-  `SetText`, a popup, a hint, a choice, the progress bar, a regroup label,
-  a variable named `text`, `label`, `header`, `bottom` or `title`); every
+  `SetText`, a popup, a hint, a button hint, a choice, the progress bar, a
+  regroup label, the status panel's `ArrayPush(lines, …)`, a variable
+  named `text`, `label`, `header`, `bottom` or `title`, and a literal
+  returned as is by a function named `…Text`, `…Label`, `…Title` or
+  `…Line(s)` that such a line calls, as `TandemCoop.ReportText`); every
   key the scripts name exists; every English key has a French one with the
   same placeholders, and back. A line only for tests says
   `// text: test only` (the `story hub` and `story line` commands). It
@@ -145,6 +148,8 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Menu-Report` | Write a bug report | Écrire un rapport de bug | Coop.reds |
 | `Popup-CoopOff` | Co-op is off | Coop désactivée | Coop.reds |
 | `Popup-Report` | Bug report | Rapport de bug | Coop.reds |
+| `Report-Failed` | The report could not be written. tandem's log in red4ext/logs says why. | Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi. | Coop.reds |
+| `Report-Written` | Written in the game's folder: {1} It holds tandem's log, … Attach it to your bug report. | Écrit dans le dossier du jeu : {1} Il contient le journal de tandem, … Joignez-le à votre rapport de bug. | Coop.reds |
 | `Menu-Recent` | {1} ({2}) | {1} ({2}) | Coop.reds |
 | `Menu-Settings` | Settings | Paramètres | Coop.reds |
 
@@ -173,6 +178,8 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Party-Kilometres` | {1} km | {1} km | PartyHud.reds |
 | `Session-NeedsExpansion` | Co-op is off: tandem needs Phantom Liberty on every player's game | Coop désactivée : tandem demande Phantom Liberty dans le jeu de chaque joueur | System.reds |
 | `Status-None` | Not in a session | Aucune session | Coop.reds |
+| `Status-CompatOff` | Co-op is off: a startup check failed | Coop désactivée : une vérification au démarrage a échoué | Coop.reds |
+| `Status-Differences` | {1} difference(s) between your games: see tandem's log | {1} différence(s) entre vos jeux : voir le journal de tandem | Coop.reds |
 | `Status-Host` | {1} (host) | {1} (hôte) | Coop.reds |
 | `Status-You` | {1} (you) | {1} (vous) | Coop.reds |
 | `Status-Ping` | {1} - {2} ms | {1} - {2} ms | Coop.reds |
@@ -570,6 +577,15 @@ in either: `TandemText.Said`, above.
 | `Trade-YouHave` | You have {1} eddies | Vous avez {1} eddies | Trade.reds |
 | `Trade-InputGive` | Eddies you give (now {1}) | Eddies que vous donnez (actuellement {1}) | Trade.reds |
 | `Trade-InputAsk` | Eddies you ask for in return (now {1}) | Eddies que vous demandez en retour (actuellement {1}) | Trade.reds |
+| `Trade-SideOf` | {1}: {2} | {1} : {2} | Trade.reds |
+| `Trade-SideYou` | You: {1} | Vous : {1} | Trade.reds |
+| `Trade-SideHolds` | {1} items, {2} eddies | {1} objets, {2} eddies | Trade.reds |
+| `Trade-SideAsks` | {1}, asks {2} | {1}, demande {2} | Trade.reds |
+| `Trade-SideAgreed` | {1} - AGREED | {1} - D'ACCORD | Trade.reds |
+| `Trade-Agree` | Agree to the trade | Accepter l'échange | Trade.reds |
+| `Trade-AgreeBack` | Take back your agreement | Retirer votre accord | Trade.reds |
+| `Trade-HintGive` | Eddies you give | Eddies que vous donnez | Trade.reds |
+| `Trade-HintAsk` | Eddies you ask for | Eddies que vous demandez | Trade.reds |
 | `Trade-Declined` | {1} declined to trade | {1} a refusé l'échange | Trade.reds |
 | `Trade-NoAnswer` | {1} did not answer | {1} n'a pas répondu | Trade.reds |
 | `Trade-TooFar` | Trade ended: {1} is too far | Échange terminé : {1} est trop loin | Trade.reds |
