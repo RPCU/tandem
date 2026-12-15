@@ -62,7 +62,7 @@ std::vector<proto::HitTaken> PresenceState::TakeHitsTaken(std::uint64_t nowUs) {
 
 bool PresenceState::SubmitStatusVisuals(std::vector<std::uint64_t> records) {
   auto set = presence::StatusSet(std::move(records));
-  if (set == m_statusSent)
+  if (m_statusSent && set == *m_statusSent)
     return false;
   m_statusSent = set;
   std::lock_guard _(m_lock);
@@ -190,6 +190,10 @@ void PresenceState::Reset() {
     std::lock_guard _(m_lock);
     // Our own presence stays: it is still true in the next session.
     m_localCues.clear();
+    // A hit is of its moment: none of an ended session's is told or shown
+    // in the next one.
+    m_localHitsTaken.clear();
+    m_hitsTaken.clear();
     m_remote.clear();
     m_cues.clear();
     m_reactions.clear();
