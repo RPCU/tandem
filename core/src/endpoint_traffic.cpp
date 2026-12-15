@@ -204,7 +204,33 @@ void Endpoint::ClaimTraffic(proto::TrafficId id, std::uint64_t seat) {
   else if (!IsHost())
     Send(m_hostPeer, claim);
   else if (const auto peer = PeerOf(TrafficOwnerOf(id)))
-    Send(*peer, claim);
+    PassClaim(*peer, TrafficOwnerOf(id), claim);
+}
+
+void Endpoint::PassClaim(net::PeerId peer, proto::PlayerId owner,
+                         const proto::TrafficClaim &claim) {
+  Send(peer, claim);
+  // The first one is kept (the first claim wins): a give crossing it drops it.
+  m_trafficClaims.try_emplace(claim.id,
+                              TrafficClaimSent{.claim = claim, .to = owner, .atUs = net::NowUs()});
+}
+
+void Endpoint::RouteClaimOn(proto::TrafficId id, proto::PlayerId was, proto::PlayerId now,
+                            std::vector<SessionEvent> &out) {
+  const auto it = m_trafficClaims.find(id);
+  if (it == m_trafficClaims.end() || it->second.to != was || was == now)
+    return;
+  const auto sent = it->second;
+  m_trafficClaims.erase(it);
+  // Too old (its V may be out of the car again), or of a player gone.
+  const auto claimer = sent.claim.player;
+  if (net::NowUs() - sent.atUs > kTrafficClaimUs ||
+      (claimer != m_you && !m_players.contains(claimer)))
+    return;
+  if (now == m_you)
+    TakeTraffic(claimer, id, out);
+  else if (const auto peer = PeerOf(now))
+    PassClaim(*peer, now, sent.claim);
 }
 
 void Endpoint::ForgetTraffic(proto::TrafficId id) {
@@ -219,6 +245,7 @@ void Endpoint::ForgetTraffic(proto::TrafficId id) {
   m_trafficGiven.erase(id);
   m_trafficTook.erase(id);
   m_trafficAccepted.erase(id);
+  m_trafficClaims.erase(id);
   ForgetStreetVehicle(id);
   // Whoever sat in it is out. The host says so for everyone but the NPC's
   // owner (whose game takes its real NPCs out itself).
@@ -674,6 +701,9 @@ void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,
     }
     MoveNpc(npc, now, std::move(rider), out);
   }
+  // A claim passed on to the old owner, which gave the vehicle away before
+  // it came (so dropped it): to the new owner, after its state.
+  RouteClaimOn(id, was, now, out);
 }
 
 void Endpoint::DropTraffic(proto::TrafficId id, std::vector<SessionEvent> &out) {
@@ -875,7 +905,7 @@ bool Endpoint::OnGuestTraffic(net::PeerId peer, proto::PlayerId player,
             if (owner == m_you)
               TakeTraffic(player, mine.id, out);
             else if (const auto to = PeerOf(owner))
-              Send(*to, mine);
+              PassClaim(*to, owner, mine);
             return true;
           },
           [](const auto &) { return false; },
@@ -1035,7 +1065,9 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
             return true;
           },
           [&](const proto::TrafficClaim &claim) {
-            if (claim.player != m_you && claim.player != proto::kNoPlayer)
+            // Our own too: one the host passed on to the game we were given
+            // the vehicle by, which had given it away (RouteClaimOn).
+            if (claim.player != proto::kNoPlayer)
               TakeTraffic(claim.player, claim.id, out);
             return true;
           },
