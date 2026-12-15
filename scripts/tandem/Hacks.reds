@@ -425,8 +425,10 @@ public class TandemHacks extends ScriptableSystem {
     let who = TandemHacks.PlayerOf(game, evt.instigatorEntityID);
     TandemNative.SendNpcStatus(id, who, effect, true);
     TandemCommsNative.PartnerEffect(id, who, effect, true, TandemComms.EffectSeconds(npc, effect));
-    // A guest's loud quickhack: what the game does for ours.
-    if who != 0u && who != hacks.You() && ArrayContains(tags, n"Quickhack") && !ArrayContains(tags, n"Stealth") {
+    // A guest's loud quickhack: what the game does for ours, when its queue
+    // allows the NPC to notice (a queued hack's DisallowsAwarenessBumpInQueue,
+    // as vanilla's OnStatusEffectApplied asks).
+    if who != 0u && who != hacks.You() && ArrayContains(tags, n"Quickhack") && !ArrayContains(tags, n"Stealth") && QuickHackableQueueHelper.IsAwarenessBumpingAllowed(npc) {
       hacks.Victim(npc, id, who, effect);
     }
   }
@@ -480,8 +482,13 @@ public class TandemHacks extends ScriptableSystem {
     npc.m_tandemHackAlertAt = this.m_now;
     NPCStatesComponent.AlertPuppet(npc);
     AIActionHelper.TryChangingAttitudeToHostile(npc, puppet);
-    TandemNative.SendPlayerHack(player, id, t"AIQuickHack.HackRevealPosition", 1);
-    TandemNative.Log(s"hacks: npc \(id) noticed player \(player)'s quickhack (\(TandemNames.Of(effect))): alerted, hostile, tracing them");
+    // A boss traces no one outside its fight (NPCPuppet
+    // .RevealPlayerPositionIfNeeded).
+    let traces = !ScriptedPuppet.IsBoss(npc) || Equals(npc.GetHighLevelStateFromBlackboard(), gamedataNPCHighLevelState.Combat);
+    if traces {
+      TandemNative.SendPlayerHack(player, id, t"AIQuickHack.HackRevealPosition", 1);
+    }
+    TandemNative.Log(s"hacks: npc \(id) noticed player \(player)'s quickhack (\(TandemNames.Of(effect))): alerted, hostile\(traces ? ", tracing them" : " (a boss out of its fight: no trace)")");
   }
 
   // Guest: an effect on the host's NPC from another V's hack, or one that
