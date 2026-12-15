@@ -1300,7 +1300,22 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.AskGunner(static_cast<proto::VehicleRef>(n(0)), n(1), n(2) != 0);
   else if (method == "FreeGunner")
     endpoint.FreeGunner(static_cast<proto::VehicleRef>(n(0)));
-  else if (method == "AskDevice" || method == "GiveNpc" || method == "GiveTraffic") {
+  else if (method == "SendRigPose" || method == "SendRigTracks") {
+    if (args.size() < 5)
+      return false;
+    const auto npc = static_cast<proto::NpcId>(n(0));
+    const auto part = static_cast<std::uint8_t>(n(1));
+    const auto rig = static_cast<std::uint32_t>(n(2));
+    if (method == "SendRigPose") {
+      const auto reference = Endpoint::TracedBones(args[3]);
+      const auto pose = Endpoint::TracedBones(args[4]);
+      endpoint.SendRigPose(npc, part, rig, reference, pose);
+    } else {
+      const auto reference = Endpoint::TracedFloats(args[3]);
+      const auto values = Endpoint::TracedFloats(args[4]);
+      endpoint.SendRigTracks(npc, part, rig, reference, values);
+    }
+  } else if (method == "AskDevice" || method == "GiveNpc" || method == "GiveTraffic") {
     const auto m = message(0);
     if (!m)
       return false;

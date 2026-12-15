@@ -349,6 +349,12 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
           Say(std::format("sim: player {} left", e.player));
           if (m_world)
             m_world->OnPlayerLeft(e.player, nowUs, out);
+        } else if constexpr (std::is_same_v<E, events::HostNpcHold>) {
+          // The host freed another player's hold on an NPC our world runs:
+          // that player's game left, or is a new one back under its id
+          // (Endpoint::FreeHoldsOf), and holds nothing.
+          if (m_world && e.hold.player == p::kNoPlayer)
+            m_world->LetGo(e.hold.npc, nowUs);
         } else if constexpr (std::is_same_v<E, events::Ended>) {
           Say("sim: session ended: " + e.reason);
         } else if constexpr (std::is_same_v<E, events::Resync>) {

@@ -1502,7 +1502,9 @@ public:
     // A call of the game's that says no message of its own (PinNpc...):
     // its name and arguments, as trace::ApplyInvoke makes it again.
     struct Arg {
-      std::uint8_t kind{}; // 0 a number, 1 an encoded message, 2 a list of numbers
+      // 0 a number, 1 bytes (an encoded message, or floats: TraceFloats),
+      // 2 a list of numbers
+      std::uint8_t kind{};
       std::uint64_t number{};
       std::vector<std::byte> bytes;
       std::vector<std::uint64_t> list;
@@ -1518,6 +1520,13 @@ public:
   static Tracer::Arg TraceList(const std::vector<std::uint64_t> &list) {
     return {.kind = 2, .list = list};
   }
+  // Floats as bytes, each one's bits little-endian; a rig's bones as their
+  // floats (translation x, y, z, then rotation i, j, k, r). And back: what
+  // does not divide into whole floats (bones) is left out.
+  static Tracer::Arg TraceFloats(std::span<const float> values);
+  static Tracer::Arg TraceBones(std::span<const rig::Bone> bones);
+  static std::vector<float> TracedFloats(const Tracer::Arg &arg);
+  static std::vector<rig::Bone> TracedBones(const Tracer::Arg &arg);
 
   // An endpoint with no socket (net::Session::Offline): a trace's replay
   // injects what the network said through OfflineSession().
@@ -1599,6 +1608,11 @@ private:
   bool HoldsNow(const proto::NpcHold &hold) const {
     return hold.player == proto::kNoPlayer || m_players.contains(hold.player);
   }
+  // Host: what `player`'s game held ends for everyone (but `except`) and for
+  // our own game: it left, or a fresh game took its place (OnHello).
+  void FreeHoldsOf(proto::PlayerId player, net::PeerId except, std::vector<SessionEvent> &out);
+  // Host: the revives `player`'s game was giving end for every downed V.
+  void CancelRevivesBy(proto::PlayerId player, std::vector<SessionEvent> &out);
   // To `to`, from an owner: ours (true), or passed on.
   bool RouteToPlayer(proto::PlayerId to, const proto::Message &message, proto::PlayerId from);
   // Host: a guest's messages as the owner of NPCs (false: not one of those).

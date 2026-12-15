@@ -10,9 +10,11 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <csignal>
 #include <cstdlib>
+#include <cstring>
 #include <format>
 #include <functional>
 #include <thread>
@@ -155,6 +157,67 @@ private:
   std::string m_binary;
   std::uint16_t m_port;
   pid_t m_pid{};
+};
+
+// A relay of the test's making, no process (wire.go's framing): it answers
+// each host registration (RegisterHost: the first, its refreshes and
+// probes) with Registered, or with the error `refuse` while the secret is
+// `refused` (a relay holding that session for another address).
+class FakeRelay {
+public:
+  using Secret = std::array<std::uint8_t, 16>;
+  explicit FakeRelay(std::uint16_t port) : m_port(port) {
+    m_fd = ::socket(AF_INET, SOCK_DGRAM, 0);
+    sockaddr_in at{};
+    at.sin_family = AF_INET;
+    at.sin_port = htons(port);
+    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    m_bound = m_fd >= 0 && ::bind(m_fd, reinterpret_cast<const sockaddr *>(&at), sizeof at) == 0 &&
+              ::fcntl(m_fd, F_SETFL, O_NONBLOCK) == 0;
+  }
+  ~FakeRelay() {
+    if (m_fd >= 0)
+      ::close(m_fd);
+  }
+  FakeRelay(const FakeRelay &) = delete;
+  FakeRelay &operator=(const FakeRelay &) = delete;
+  bool Bound() const { return m_bound; }
+  net::RelayOptions Options() const { return {.address = "127.0.0.1", .port = m_port}; }
+
+  std::uint8_t refuse{};
+  Secret refused{};
+  std::vector<Secret> secrets; // each one registered with, in order
+
+  void Serve() {
+    std::uint8_t buffer[1600];
+    for (;;) {
+      sockaddr_in from{};
+      socklen_t fromSize = sizeof from;
+      const auto n = ::recvfrom(m_fd, buffer, sizeof buffer, 0, reinterpret_cast<sockaddr *>(&from),
+                                &fromSize);
+      if (n <= 0)
+        return;
+      // RegisterHost (1): magic, type, the secret, the token.
+      if (n < 5 + 16 || std::memcmp(buffer, "TNR1", 4) != 0 || buffer[4] != 1)
+        continue;
+      Secret secret{};
+      std::memcpy(secret.data(), buffer + 5, secret.size());
+      if (secrets.empty() || secrets.back() != secret)
+        secrets.push_back(secret);
+      std::vector<std::uint8_t> answer{'T', 'N', 'R', '1'};
+      if (refuse != 0 && secret == refused)
+        answer.insert(answer.end(), {6, refuse}); // Error
+      else
+        answer.insert(answer.end(), {3, 0, 0}); // Registered, channel 0
+      ::sendto(m_fd, answer.data(), answer.size(), 0, reinterpret_cast<const sockaddr *>(&from),
+               fromSize);
+    }
+  }
+
+private:
+  std::uint16_t m_port;
+  int m_fd{-1};
+  bool m_bound{};
 };
 
 // The host's join code, once the relay gave it.
@@ -314,6 +377,56 @@ TEST_CASE("a guest whose relay does not answer is told so") {
                      net::RelayOptions{.address = "127.0.0.1", .port = NextPort(), .code = "nope"}},
       error, kFast));
   CHECK(error == "not a join code: nope");
+}
+
+TEST_CASE("a registered host whose relay refuses it leaves Ready: registered anew") {
+  // Our public address changed mid-session (a NAT that mapped us anew): the
+  // relay keeps the session for the old address, and answers our probes
+  // with ErrSessionTaken (5). Not a relay that hears us (2026-12-15: it was
+  // Ready for the 2 min the old session took to idle out).
+  const auto port = NextPort(); // before the relay's: its port + 1 is checked
+  FakeRelay relay(NextPort());
+  REQUIRE(relay.Bound());
+  auto options = relay.Options();
+  options.times = kFastRelay;
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast, options);
+  REQUIRE_MESSAGE(host, error);
+  const auto state = [&] {
+    const auto status = host->Relay();
+    return status ? status->state : net::RelayStatus::State::Failed;
+  };
+  const auto until = [&](const std::function<bool()> &done, std::chrono::milliseconds limit) {
+    return Pump(
+        {host.get()},
+        [&](std::size_t, const auto &) {
+          relay.Serve();
+          return done();
+        },
+        limit);
+  };
+  REQUIRE(until([&] { return state() == net::RelayStatus::State::Ready; }, 3s));
+  REQUIRE(relay.secrets.size() == 1);
+  relay.refused = relay.secrets[0];
+  relay.refuse = 5;
+  // Its next probe (idleProbeMs: no relayed guest) is refused: out of Ready,
+  // in words.
+  std::string said;
+  REQUIRE(until(
+      [&] {
+        const auto status = host->Relay();
+        if (status && status->state != net::RelayStatus::State::Ready)
+          said = status->error;
+        return !said.empty();
+      },
+      4s));
+  CHECK(said.find("address changed") != std::string::npos);
+  // Registered again at once under another secret (a session of its own),
+  // which the relay takes.
+  REQUIRE(until([&] { return state() == net::RelayStatus::State::Ready; }, 3s));
+  REQUIRE(relay.secrets.size() == 2);
+  CHECK(relay.secrets[1] != relay.secrets[0]);
+  CHECK(host->Relay()->error.empty());
 }
 
 TEST_SUITE("relay") {

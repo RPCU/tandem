@@ -173,6 +173,9 @@ public:
   void SetLevel(std::uint8_t level) { m_level = level; }
   void SkipTo(std::int32_t gameSeconds);
   void OnPlayerLeft(proto::PlayerId player, std::uint64_t nowUs, Outbox &out);
+  // The host freed another player's hold on an NPC of ours (that player
+  // left, or a new game of it came back under its id): ours lets go too.
+  void LetGo(proto::NpcId id, std::uint64_t nowUs);
   // Our world was rebuilt around our V (a fast travel): every NPC goes, and
   // new ones come where we are now.
   void Rebuild(std::uint64_t nowUs, Outbox &out);
