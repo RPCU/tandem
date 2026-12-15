@@ -359,7 +359,11 @@ TEST_CASE("the host's save load: no vendor said dead before it is dead, on any g
   a->SendNpcGone({.npc = stall, .reason = proto::kGoneDead, .killer = a->You()});
   REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
     heard(i, events);
-    return heard.books[0].Dead(kStall) && heard.books[1].Dead(kClinic);
+    // (The stall's death comes back to its own game from the host: wait
+    // for every word, not the first two.)
+    // (The host's own kill is its game's to know: never said back to it.)
+    return heard.books[0].Dead(kStall) && host->DeadVendors().size() == 2 &&
+           heard.books[1].Dead(kStall) && heard.books[1].Dead(kClinic);
   }));
   CHECK(host->DeadVendors().size() == 2);
   CHECK(a->DeadVendors().size() == 2);
