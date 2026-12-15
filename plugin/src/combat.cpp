@@ -213,6 +213,11 @@ std::vector<Combat::HandedAttack> Combat::TakeHandedAttacks() {
 void Combat::EndSession() {
   {
     std::lock_guard _(m_lock);
+    // What one session said or was to say reaches no other (an area hit on
+    // our V, a death for the ledger, a strike on an NPC id the next session
+    // gives someone else).
+    m_inbound.clear();
+    m_outbound.clear();
     m_vendors.Clear();
     m_bosses.clear();
     m_attitudes.clear();

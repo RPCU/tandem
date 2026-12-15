@@ -396,3 +396,40 @@ TEST_CASE("the host's save load: no vendor said dead before it is dead, on any g
   CHECK(heard.rewinds[1] == 1);
   CHECK(a->DeadVendors().size() == 1);
 }
+
+TEST_CASE("the host's save load keeps a guest's knocked-out vendor: its death after it counts") {
+  // The guest's world did not load: the vendor it knocked out still lies
+  // there, and killing it after the host's load is a death like any other.
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  REQUIRE((host && a));
+  Heard heard;
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return a->IsJoined() && host->Players().size() == 2;
+  }));
+  const auto npc = regions::MakeNpcId(a->You(), 1);
+  a->SendNpcSpawn({.npc = npc, .record = 1});
+  CHECK(a->SendCombat(proto::NpcVendor{.npc = npc, .entity = kStall}));
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return host->NpcVendors().contains(npc);
+  }));
+  a->SendNpcGone({.npc = npc, .reason = proto::kGoneKnockedOut, .killer = a->You()});
+  PumpFor({host.get(), a.get()}, 100ms, std::ref(heard));
+  CHECK(host->DeadVendors().empty());
+
+  host->OurWorldAnew();
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return heard.rewinds[0] == 1 && heard.rewinds[1] == 1;
+  }));
+  a->SendNpcGone({.npc = npc, .reason = proto::kGoneDead, .killer = a->You()});
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    heard(i, events);
+    return heard.books[0].Dead(kStall);
+  }));
+  CHECK(host->DeadVendors().contains(kStall));
+}

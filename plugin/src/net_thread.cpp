@@ -388,6 +388,9 @@ struct NetThread::Impl {
     // Nothing queued for or from the last session reaches this one.
     runtime.ResetSession();
     Regions::Get().Reset();
+    // (A session that ended without the endpoint's word, ours left: its
+    // vendors, hits and rules.)
+    Combat::Get().EndSession();
     std::string error;
     // (Without Phantom Liberty no session starts, unless compat = off: then
     // the other side refuses us, in words.)
@@ -909,8 +912,22 @@ struct NetThread::Impl {
                 // A body's rest: drawn on our copy (Corpses.reds).
                 else if (const auto *corpse = std::get_if<proto::CorpsePose>(&e.message))
                   runtime.PushCorpsePose(*corpse);
-                else
+                else {
+                  // The host's save load: forgotten here at once, not when
+                  // the scripts drain the inbox (TandemFight.TakeEvents runs
+                  // in TandemOutcomes.Tick, after TandemNpcs.Share): the
+                  // host's new scripts' first share asked DiedBy before it,
+                  // and buried for good every NPC of the old world's deaths
+                  // that its reload ran again (a replayed fight's enemies,
+                  // its quest waiting on them). Applied again in its order
+                  // with the inbox (an older death or vendor still there is
+                  // below the new floor, or forgotten again).
+                  if (const auto *rewound = std::get_if<proto::WorldRewound>(&e.message)) {
+                    Regions::Get().Rewind(rewound->deaths);
+                    Combat::Get().ForgetDeadVendors();
+                  }
                   Combat::Get().PushInbound(e.message);
+                }
               } else if constexpr (std::is_same_v<E, events::Trade>) {
                 TradeLink::Get().PushInbound(e.message);
               } else if constexpr (std::is_same_v<E, events::NpcActionBy>) {
