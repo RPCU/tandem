@@ -150,6 +150,9 @@ struct TandemDeviceNative : Red::IScriptable {
   static std::int32_t ReplayOf(bool loaded, float playingLeft) {
     return static_cast<std::int32_t>(devices::ReplayOf(loaded, playingLeft));
   }
+  static bool Turned(bool controlled, bool attitudeChanged, bool questForced, bool questFriendly) {
+    return devices::Turned(controlled, attitudeChanged, questForced, questFriendly);
+  }
   static std::int32_t SeenFlags(std::int32_t flags, bool known, std::int32_t wanted,
                                 float endedAgo) {
     return devices::SeenFlags(static_cast<std::uint16_t>(flags), known,
@@ -206,6 +209,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(SendHack);
   RTTI_METHOD(TakeHacks);
   RTTI_METHOD(ReplayOf);
+  RTTI_METHOD(Turned);
   RTTI_METHOD(SeenFlags);
   RTTI_METHOD(ToldFlags);
   RTTI_METHOD(Matches);

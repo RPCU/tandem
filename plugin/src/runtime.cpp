@@ -602,8 +602,8 @@ void Runtime::Stop() {
     m_hackEvents.clear();
     m_lootOutbox.clear();
     m_lootInbox.clear();
-    m_deviceOutbox.clear();
-    m_deviceInbox.clear();
+    m_deviceOutbox.Clear();
+    m_deviceInbox.Clear();
     m_breachOutbox.clear();
     m_breachInbox.clear();
     m_objectOutbox.clear();
@@ -1566,28 +1566,29 @@ std::vector<proto::Message> Runtime::TakeLoot() {
 
 void Runtime::SubmitDevice(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_deviceOutbox.size() < 2048)
-    m_deviceOutbox.push_back(std::move(message));
+  m_deviceOutbox.Push(std::move(message));
 }
 
 std::vector<proto::Message> Runtime::TakeDeviceOutbox() {
   std::lock_guard _(m_lock);
-  return std::exchange(m_deviceOutbox, {});
+  return m_deviceOutbox.Take(m_deviceOutbox.Size());
 }
 
 void Runtime::PushDevice(proto::Message message) {
   std::lock_guard _(m_lock);
   // Room for a whole record at a join (devices::kMaxDevices) and more; what
   // does not fit is put right by the device digest.
-  if (m_deviceInbox.size() < 8192)
-    m_deviceInbox.push_back(std::move(message));
-  else
-    ++m_overflows;
+  m_deviceInbox.Push(std::move(message));
 }
 
 std::vector<proto::Message> Runtime::TakeDevices() {
   std::lock_guard _(m_lock);
-  return std::exchange(m_deviceInbox, {});
+  return m_deviceInbox.Take(devices::kDevicePage);
+}
+
+std::uint64_t Runtime::TakeDevicesDropped() {
+  std::lock_guard _(m_lock);
+  return m_deviceOutbox.TakeDropped() + m_deviceInbox.TakeDropped();
 }
 
 void Runtime::SubmitBreach(proto::Breach breach) {
@@ -1937,8 +1938,8 @@ void Runtime::ResetSession() {
     // Bags, claims, revives and offers name the old session's numbers.
     m_lootOutbox.clear();
     m_lootInbox.clear();
-    m_deviceOutbox.clear();
-    m_deviceInbox.clear();
+    m_deviceOutbox.Clear();
+    m_deviceInbox.Clear();
     m_breachOutbox.clear();
     m_breachInbox.clear();
     m_objectOutbox.clear();

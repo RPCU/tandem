@@ -326,7 +326,7 @@ public class TandemTurrets extends ScriptableSystem {
     // Turned (any player's doing) or in another player's hands: it has no V
     // to say (Devices.reds turns our copy for every V on the tick).
     let turret = this.Body(entity);
-    if IsDefined(turret) && (turret.GetDevicePS().IsAttitudeChanged() || turret.TandemInHands()) {
+    if IsDefined(turret) && (TandemDevices.Turned(turret.GetDevicePS()) || turret.TandemInHands()) {
       TandemNative.LogDebug(s"turrets: our copy of \(TandemNative.EntityHex(entity)) locked our V while turned: not said");
       return;
     }
@@ -958,7 +958,7 @@ public func TandemHeld(seconds: Float) -> Void {
 @addMethod(SensorDevice)
 public func TandemEngage(target: ref<GameObject>) -> Bool {
   let ps = this.GetDevicePS();
-  if !IsDefined(target) || !IsDefined(ps) || !ps.IsON() || ps.IsAttitudeChanged() || ps.IsControlledByPlayer() || this.TandemInHands() {
+  if !IsDefined(target) || !IsDefined(ps) || !ps.IsON() || TandemDevices.Turned(ps) || this.TandemInHands() {
     return false;
   }
   let mine = this.GetAttitudeAgent();
@@ -1012,7 +1012,7 @@ public func TandemTakeGates(target: ref<GameObject>) -> String {
   }
   let health = GameInstance.GetStatPoolsSystem(this.GetGame()).GetStatPoolValue(Cast<StatsObjectID>(target.GetEntityID()), gamedataStatPoolType.Health, true);
   let forced = EntityID.IsDefined(ps.GetForcedTargetID());
-  return s"gates: on \(ps.IsON()), turned \(ps.IsAttitudeChanged()), controlled \(ps.IsControlledByPlayer()), in hands \(this.TandemInHands()), target's agent \(IsDefined(target.GetAttitudeAgent())), its health \(health) %, defeated \(ScriptedPuppet.IsDefeated(target)), follow mode \(ps.IsInFollowMode()), a forced target \(forced), attitude to it \(EnumInt(GameObject.GetAttitudeTowards(this, target)))";
+  return s"gates: on \(ps.IsON()), turned \(TandemDevices.Turned(ps)) (attitude changed \(ps.IsAttitudeChanged()), by a quest \(ps.tandemQuestAttitude)), controlled \(ps.IsControlledByPlayer()), in hands \(this.TandemInHands()), target's agent \(IsDefined(target.GetAttitudeAgent())), its health \(health) %, defeated \(ScriptedPuppet.IsDefeated(target)), follow mode \(ps.IsInFollowMode()), a forced target \(forced), attitude to it \(EnumInt(GameObject.GetAttitudeTowards(this, target)))";
 }
 
 // For the log (turret-host, turret-guest: a lock that never fired, a take
