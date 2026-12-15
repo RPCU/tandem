@@ -129,6 +129,11 @@ struct TandemBossRules : Red::IScriptable {
     return bosses::CloakedSeen(cloaked, detection);
   }
 
+  // A proxy plays its owner's AI event (bosses::PlaysAiEvent).
+  static bool PlaysAiEvent(bool firstWord, bool pulse) {
+    return bosses::PlaysAiEvent(firstWord, pulse);
+  }
+
   RTTI_IMPL_TYPEINFO(TandemBossRules);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -151,4 +156,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBossRules, "TandemBossRules", {
   RTTI_METHOD(InSmasherView);
   RTTI_METHOD(CerberusDetects);
   RTTI_METHOD(CloakedSeen);
+  RTTI_METHOD(PlaysAiEvent);
 });

@@ -196,6 +196,44 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   neither, no armour), a stand-in melee record cannot be blocked (only an
   `Attack_Melee` record can, `ProcessDefensiveState`),
   status effects on the host's puppet (they stay there, unsynced).
+- **Hits between NPCs** (protocol 52; `Combat.reds` `StrikerOf`,
+  `ReportOf`, `NpcStrikes`; `Outcomes.reds` `TakeNpcStrike`; rules in
+  `combat.hpp`): NPCs owned by different games fight each other (a
+  companion pinned to the host against gangers a guest's game runs at a
+  region's edge, two gangs of two games). One game computes each hit, the
+  attacker's, and the target's owner applies it to its own NPC, as for a
+  V's: our NPC's hit (its gun, blade, grenade, explosion: the hit's
+  instigator is the NPC) on a proxy is measured at `DealDamages` like our
+  V's and sent to that NPC's owner as an NPC's strike (`NpcStrike` with
+  `kStrikeByNpc`, `attacker` our NPC's session id, 0 for one with none),
+  never on a friend (`combat::ReportOf`: vanilla's own quick exit drops a
+  hit whose target is friendly to its instigator, unless it may shoot
+  through friends), with no XP, no last blow and no kill of ours (no V of
+  ours struck). Automatic fire goes merged, one strike per attacker and
+  target each 200 ms (`combat::NpcStrikeMerger`, in the plugin's outbound
+  queue: health and poise summed into the last hit's shape; a lethal or
+  special hit at once with what waited; budget_test's gang war of eight
+  pairs). The endpoint sends one only by an NPC it speaks for, on one it
+  does not run (a hit whose attacker was handed over in between is
+  dropped: its new owner's world fights now); the host routes it to the
+  target's current owner (an owner that changed in flight gets it), whose
+  game makes it a hit of its body of the attacker (its proxy there, or its
+  own if it came to it since) through its damage pipeline as a V's strike
+  goes (`IsStrike`; a strike is no proxy's own hit, `IsProxyComputed`): the
+  NPC's hit reaction, its threat turned on that NPC (`InjectThreat`), its
+  damage history and `Kill` naming that NPC, so `KillerOf` names no player
+  (`NoteHitBy` 0: no player's kill, no reward; `NpcGone` and the death
+  ledger's killer `kNoPlayer`). With no body of the attacker there, the
+  pools alone; a fist fight's opponent takes none; a scene's actor is
+  refused as for a V. On the attacker's game a proxy's own hits stay
+  dropped (`IsProxyComputed`), so each hit lands once. Referee: the
+  attacker is an NPC its striker's game runs (or ran a moment ago),
+  never the target, named with the flag only; the simulated games' gangs
+  fight across games (`HostWorld::CrossFire`). Scenario
+  `regions-npc-fight` (not run; test command `npc punch N by npc`). Open:
+  an NPC's status effects on a proxy (burning from its grenade: applied on
+  the proxy only, not forwarded), devices and cars that hit another game's
+  NPC.
 - **Quickhacks** (`scripts/tandem/Hacks.reds`, milestone 5): a guest's
   quickhack on a proxy runs in its own game as in solo (panel, RAM, its
   cooldown and queue, upload bar, the effect on the proxy, whose effects

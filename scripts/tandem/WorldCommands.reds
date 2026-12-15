@@ -276,25 +276,33 @@ public abstract class TandemWorldCommands {
       // "npc punch ganger": lethal, on the nearest standing proxy that is
       // no civilian (NearestStandingProxy; loot-corpse: a crowd NPC's
       // record rolls no loot, and a fresh npcs.rec may put one nearest).
+      // "npc punch N by npc": made by the nearest NPC we run instead of our
+      // V (an NPC's strike to the proxy's owner: combat.md, "Hits between
+      // NPCs").
       let burn = Equals(command, "npc punch burn");
       let ganger = Equals(command, "npc punch ganger");
-      let rest = StrAfterFirst(command, "punch ");
+      let byNpc = StrEndsWith(command, " by npc");
+      let rest = StrAfterFirst(byNpc ? StrBeforeLast(command, " by npc") : command, "punch ");
       let on = 0u;
       if StrContains(rest, " npc ") {
         on = Cast<Uint32>(StringToInt(StrAfterFirst(rest, " npc "), 0));
         rest = StrBeforeFirst(rest, " npc ");
       }
-      let amount = burn ? 10.0 : StrLen(command) > 10 && !ganger ? StringToFloat(rest, 0.0) : 0.0;
+      let amount = burn ? 10.0 : StrLen(rest) > 0 && !ganger ? StringToFloat(rest, 0.0) : 0.0;
       let player = GetPlayer(system.GetGameInstance());
+      let striker: ref<GameObject> = player;
+      if byNpc {
+        striker = IsDefined(system.m_npcs) ? system.m_npcs.NearestOwn(player.GetWorldPosition()) : null;
+      }
       let target: ref<ScriptedPuppet>;
       if IsDefined(system.m_npcs) {
         target = on != 0u ? system.m_npcs.ReadyProxy(on) : ganger ? system.m_npcs.NearestStandingProxy(player.GetWorldPosition()) : system.m_npcs.NearestProxy(player.GetWorldPosition());
       }
-      if IsDefined(target) {
+      if IsDefined(target) && IsDefined(striker) {
         let context: AttackInitContext;
         context.record = TweakDBInterface.GetAttackRecord(t"Attacks.VehicleImpact");
-        context.instigator = player;
-        context.source = player;
+        context.instigator = striker;
+        context.source = striker;
         let hit = new gameHitEvent();
         hit.attackData = new AttackData();
         hit.target = target;
@@ -309,13 +317,13 @@ public abstract class TandemWorldCommands {
         } else {
           hit.attackData.AddFlag(hitFlag.Kill, n"tandem_test");
         }
-        hit.attackData.SetSource(player);
-        hit.attackData.SetInstigator(player);
+        hit.attackData.SetSource(striker);
+        hit.attackData.SetInstigator(striker);
         hit.attackData.SetAttackDefinition(IAttack.Create(context));
         GameInstance.GetDamageSystem(system.GetGameInstance()).QueueHitEvent(hit, target);
-        TandemNative.Log(s"npc punch: \(EntityID.ToDebugStringDecimal(target.GetEntityID())) \(TandemNames.Of(target.GetRecordID()))");
+        TandemNative.Log(s"npc punch: \(EntityID.ToDebugStringDecimal(target.GetEntityID())) \(TandemNames.Of(target.GetRecordID()))\(byNpc ? s" by our npc \(system.SharedNpcOf(striker.GetEntityID()))" : "")");
       } else {
-        TandemNative.Log("npc punch: no proxy");
+        TandemNative.Log(IsDefined(striker) ? "npc punch: no proxy" : "npc punch: no NPC of ours to strike with");
       }
     } else if Equals(command, "npc down here") || Equals(command, "npc defeat") || Equals(command, "npc defeat off") || StrBeginsWith(command, "npc defeat by ") {
       // (test, npcs.md "Outcomes") "npc down here": the nearest proxy put

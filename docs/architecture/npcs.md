@@ -304,8 +304,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   owner's game alone decides which, by its engine's own state
   (`IsUnconscious`, `IsDefeated`, `IsDead`), whatever put it there: every
   way of fighting a guest's game computes reaches the owner as a strike,
-  effect, hack or action (`combat.md`, `combat-coverage.md`), and the owner
-  says the result, never the cause. A knock-out is `NpcGone` 3 (the body
+  effect, hack or action (`combat.md`, `combat-coverage.md`), another
+  game's NPC's hit as an NPC's strike (its killer no player: `combat.md`,
+  "Hits between NPCs"), and the owner says the result, never the cause. A knock-out is `NpcGone` 3 (the body
   stays, a target: a strike, hit or pick up of it goes to its owner's game,
   a guest's as the host's, `Endpoint::BodyOwner`; until 2026-12-14 a body a
   guest ran heard none, and one handed over was asked of its announcer), a death `NpcGone` 1, a disposal `NpcGone` 2; a body's

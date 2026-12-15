@@ -10,8 +10,10 @@
 // each function says; floats are `float`, as the script's.
 
 #include <cstdint>
+#include <map>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace tandem::bosses {
@@ -153,4 +155,31 @@ struct AiHeard {
 // n-th event of that name, new when no component had heard it n times. So
 // every repeat counts, and another component's copy does not.
 bool NewAiEvent(std::span<const AiHeard> before, const AiHeard &heard);
+// A pulse: an AI event its behaviour sends again and again while a state
+// holds (Cerberus's `eye_flare_red`, `stop_eye_flare_yellow` and
+// `CerberusStopScan` every ~130 ms while it does not scan: research
+// combat.md §13.218), where a state's event is sent once, as it changes
+// (Oda's `BladesOn`, Kurt's `KnifeOn`, a scanner's `ScanLong`: each starts
+// something its component keeps until another event or its death undoes
+// it, final.reds (2.51):289625-292543). The owner calls an event a pulse
+// when the same NPC's behaviour sent it within kPulseWithinUs before; a
+// proxy that comes late does not play a pulse (its next one comes by
+// itself, and a flare played late is a flare that never was), only a
+// state (PlaysAiEvent). Kept per NPC and event, the stale ones dropped past
+// kMaxPulses.
+inline constexpr std::uint64_t kPulseWithinUs = 1'000'000;
+inline constexpr std::size_t kMaxPulses = 256;
+class PulseBook {
+public:
+  // An event heard now (each once, NewAiEvent): whether it is a pulse.
+  bool Heard(std::uint64_t entity, std::uint64_t name, std::uint64_t nowUs);
+  std::size_t Size() const { return m_last.size(); }
+
+private:
+  std::map<std::pair<std::uint64_t, std::uint64_t>, std::uint64_t> m_last;
+};
+// A proxy plays its owner's new AI event: each new count while it follows
+// the NPC; on its first word (a proxy that comes late), the last event only
+// when it is no pulse.
+bool PlaysAiEvent(bool firstWord, bool pulse);
 } // namespace tandem::bosses

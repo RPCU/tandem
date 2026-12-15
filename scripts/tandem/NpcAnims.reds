@@ -727,6 +727,7 @@ public class TandemNpcAnims {
               TandemNative.LogDebug(s"npc anims: event (\(NameToString(event.cls))): npc \(sent.npc)\(TandemNpcAnims.Diff(sent.anim, anim, changed))");
               anim.aiEvent = sent.anim.aiEvent;
               anim.aiSeq = sent.anim.aiSeq;
+              anim.flags = anim.flags | (sent.anim.flags & 4);
               sent.anim = anim;
               this.m_byEvent += 1;
               this.Send(anim);
@@ -834,6 +835,7 @@ public class TandemNpcAnims {
       }
       anim.aiEvent = sent.anim.aiEvent;
       anim.aiSeq = sent.anim.aiSeq;
+      anim.flags = anim.flags | (sent.anim.flags & 4);
       sent.anim = anim;
       this.Send(anim);
       return;
@@ -916,8 +918,10 @@ public class TandemNpcAnims {
 
   // Owner: an AI event the NPC's behaviour sent its own components (a
   // boss's: Bosses.reds), sent with its states at once, counted so each one
-  // plays once on every proxy. False: the NPC is not one we send.
-  public func AiEvent(id: Uint32, name: CName) -> Bool {
+  // plays once on every proxy; a pulse (its behaviour repeats it:
+  // bosses::PulseBook) flagged (proto::kNpcAnimAiPulse), so a proxy that
+  // comes late does not play it. False: the NPC is not one we send.
+  public func AiEvent(id: Uint32, name: CName, pulse: Bool) -> Bool {
     let sent = this.FindSent(id);
     if !IsDefined(sent) {
       return false;
@@ -925,6 +929,7 @@ public class TandemNpcAnims {
     let anim = sent.anim;
     anim.aiEvent = name;
     anim.aiSeq = anim.aiSeq >= 255 ? 1 : anim.aiSeq + 1;
+    anim.flags = pulse ? anim.flags | 4 : anim.flags & ~4;
     sent.anim = anim;
     this.Send(anim);
     return true;
@@ -1222,8 +1227,11 @@ public class TandemNpcAnims {
       // A new count is one more AI event (Cerberus's eye flares and scan
       // stop come three in a tick): kept for Apply, which plays each. A
       // proxy not ready yet keeps the latest 32 (the body plays the latest
-      // state; older ones were before it was there).
-      if anim.aiSeq != 0 && anim.aiSeq != proxy.anim.aiSeq && IsNameValid(anim.aiEvent) {
+      // state; older ones were before it was there). A proxy's first word
+      // (one that comes late) plays the owner's last event only when it is
+      // no pulse: a state (blades out), not an eye flare its behaviour
+      // repeats (bosses::PlaysAiEvent).
+      if anim.aiSeq != 0 && anim.aiSeq != proxy.anim.aiSeq && IsNameValid(anim.aiEvent) && TandemBossRules.PlaysAiEvent(proxy.anim.aiSeq == 0, (anim.flags & 4) != 0) {
         if ArraySize(proxy.aiEvents) >= 32 {
           ArrayErase(proxy.aiEvents, 0);
           ArrayErase(proxy.aiSeqs, 0);

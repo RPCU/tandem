@@ -5642,6 +5642,14 @@ bool Endpoint::SendCombat(proto::Message message) {
   }
   if (auto *strike = std::get_if<proto::NpcStrike>(&message)) {
     strike->player = m_you;
+    // An NPC's strike (combat.md, "Hits between NPCs"): by one of ours (or
+    // one with no session id), on one we do not run; with the flag only.
+    if (strike->attacker != 0 && !(strike->flags & proto::kStrikeByNpc))
+      return false;
+    if ((strike->flags & proto::kStrikeByNpc) &&
+        ((strike->attacker != 0 && !SpeaksFor(strike->attacker)) || SpeaksFor(strike->npc) ||
+         strike->attacker == strike->npc))
+      return false;
     if (!IsHost()) {
       Send(m_hostPeer, message);
       return true;

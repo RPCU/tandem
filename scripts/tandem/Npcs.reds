@@ -3841,6 +3841,24 @@ public class TandemNpcs {
   // lies defeated, alive, as a fist fight leaves one (DefeatedWithRecover),
   // or the nearest one lying so gets up: SayHealth says it to the others
   // (NpcHealth kNpcDefeated; npcs.md, "Outcomes").
+  // (test, "npc punch N by npc") The nearest NPC we run that stands, no
+  // civilian (null: none): the attacker of an NPC's hit on a proxy.
+  public func NearestOwn(at: Vector4) -> ref<ScriptedPuppet> {
+    let best: ref<ScriptedPuppet>;
+    let bestDistance = 1000000.0;
+    for known in this.m_known {
+      let body = GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet;
+      if !known.dead && IsDefined(body) && !body.IsDead() && !body.IsCharacterCivilian() {
+        let distance = Vector4.Distance(body.GetWorldPosition(), at);
+        if distance < bestDistance {
+          best = body;
+          bestDistance = distance;
+        }
+      }
+    }
+    return best;
+  }
+
   public func DefeatTest(at: Vector4, off: Bool, by: Uint32) -> Void {
     let best: ref<NPCPuppet>;
     let bestNpc = 0u;

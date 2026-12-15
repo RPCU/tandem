@@ -509,8 +509,50 @@ public abstract class TandemCombat {
     return MaxF(would, 0.0);
   }
 
+  // Who struck a proxy (combat::Striker): 1 our V, 2 an NPC our game runs
+  // (its shot, blade, grenade or explosion: the hit names the NPC its
+  // instigator), 0 anyone else (a remote V's puppet, another proxy: their
+  // game's hits). A device's blast our V set off is the host's copy's to
+  // deal to the real NPC (Devices.reds): ours shows it only.
+  public static func StrikerOf(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Int32 {
+    let instigator = hitEvent.attackData.GetInstigator();
+    if !IsDefined(instigator) || TandemDevices.IsDeviceHit(hitEvent) {
+      return 0;
+    }
+    if instigator.IsPlayer() {
+      return 1;
+    }
+    return IsDefined(instigator as ScriptedPuppet) && TandemOwn.Entity(game, instigator.GetEntityID()) ? 2 : 0;
+  }
+
+  // What a hit on a proxy sends its owner (combat::ReportOf): 0 nothing, 1
+  // our V's strike, 2 our NPC's. Vanilla drops an NPC's hit on a friend
+  // (its quick exit, final.reds (2.51):177153) unless it may shoot through
+  // friends; asked again here, as the rule says.
+  public static func ReportOf(game: GameInstance, hitEvent: ref<gameHitEvent>, damage: Float, instantKill: Bool) -> Int32 {
+    let striker = TandemCombat.StrikerOf(game, hitEvent);
+    let instigator = hitEvent.attackData.GetInstigator();
+    let friendly = striker == 2 && Equals(GameObject.GetAttitudeBetween(hitEvent.target, instigator), EAIAttitude.AIA_Friendly);
+    let throughFriends = striker == 2 && (hitEvent.attackData.HasFlag(hitFlag.FriendlyFire) || StatusEffectSystem.ObjectHasStatusEffect(instigator, t"BaseStatusEffect.DoNotBlockShootingOnFriendlyFire"));
+    return IsDefined(TandemOutcomes.Of(game)) ? TandemCombatRules.ReportOf(striker, friendly, throughFriends, damage, instantKill) : 0;
+  }
+
+  // Our NPC's hit on another game's NPC (its proxy here): to that NPC's
+  // owner, an NPC's strike (proto::kStrikeByNpc) named by our NPC's
+  // session id, whose game applies it with its copy of our NPC as the
+  // attacker. No XP, no last blow of ours: no V of ours struck.
+  public static func NpcStrikes(game: GameInstance, npc: Uint32, hitEvent: ref<gameHitEvent>, damage: Float, flags: Int32) -> Void {
+    let outcomes = TandemOutcomes.Of(game);
+    let instigator = hitEvent.attackData.GetInstigator();
+    let system = TandemCombat.System(game);
+    let attacker = IsDefined(system) && IsDefined(instigator) ? system.SharedNpcOf(instigator.GetEntityID()) : 0u;
+    outcomes.Measured(hitEvent, npc, damage, flags | 1024, attacker);
+    TandemNative.LogDebug(s"combat: our npc \(attacker)'s hit on proxy \(npc) for \(damage), for its owner");
+  }
+
   // A hit on a proxy: what it would take, measured, not applied; sent to
-  // the NPC's owner when it is our V's; the game's feedback for it.
+  // the NPC's owner when it is our V's or our NPC's; the game's feedback
+  // for it.
   public static func DealOnProxy(game: GameInstance, npc: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
     let lost: array<SDamageDealt>;
     StatPoolsManager.ApplyDamage(hitEvent, false, lost);
@@ -522,15 +564,17 @@ public abstract class TandemCombat {
     }
     let instigator = hitEvent.attackData.GetInstigator();
     let outcomes = TandemOutcomes.Of(game);
-    // A device's blast our V set off: the host's copy of it does the damage
-    // to the real NPC (Devices.reds), ours shows it only.
-    let ours = IsDefined(instigator) && instigator.IsPlayer() && IsDefined(outcomes) && !TandemDevices.IsDeviceHit(hitEvent);
+    let ours = TandemCombat.StrikerOf(game, hitEvent) == 1 && IsDefined(outcomes);
     // What goes to the owner; the rest (XP, last blow, feedback) is what
     // this proxy took here.
     let damage = ours ? TandemCombat.ForOwnerToJudge(npc, hitEvent, measured) : measured;
-    if damage > 0.0 && ours {
+    let report = TandemCombat.ReportOf(game, hitEvent, damage, false);
+    if report == 2 {
+      TandemCombat.NpcStrikes(game, npc, hitEvent, damage, TandemOutcomes.StrikeFlags(hitEvent, damage, TandemCombat.Health(game, hitEvent.target)));
+    }
+    if report == 1 {
       // Sent when its pipeline ends, with the poise it took (Outcomes.reds).
-      outcomes.Measured(hitEvent, npc, damage, TandemOutcomes.StrikeFlags(hitEvent, damage, TandemCombat.Health(game, hitEvent.target)));
+      outcomes.Measured(hitEvent, npc, damage, TandemOutcomes.StrikeFlags(hitEvent, damage, TandemCombat.Health(game, hitEvent.target)), 0u);
       let xp = TandemCombat.AwardDamageExperience(game, hitEvent, measured);
       TandemNative.LogDebug(s"combat: hit on proxy \(npc) for \(damage), for the host (skill XP for \(xp)% of its health queued)");
       // It takes the last of the health this proxy has here: a kill, or a
@@ -571,12 +615,14 @@ public abstract class TandemCombat {
   public static func InstantKillOnProxy(game: GameInstance, npc: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
     hitEvent.attackData.AddFlag(hitFlag.DealNoDamage, n"tandem_proxy");
     hitEvent.attackData.AddFlag(hitFlag.DontShowDamageFloater, n"tandem_proxy");
-    let instigator = hitEvent.attackData.GetInstigator();
     let outcomes = TandemOutcomes.Of(game);
-    if IsDefined(instigator) && instigator.IsPlayer() && IsDefined(outcomes) {
-      outcomes.Measured(hitEvent, npc, 0.0, TandemOutcomes.StrikeFlags(hitEvent, 0.0, 0.0) | 8);
+    let report = TandemCombat.ReportOf(game, hitEvent, 0.0, true);
+    if report == 1 {
+      outcomes.Measured(hitEvent, npc, 0.0, TandemOutcomes.StrikeFlags(hitEvent, 0.0, 0.0) | 8, 0u);
       TandemNative.Log(s"combat: instant kill on proxy \(npc), for the host");
       TandemCombat.System(game).LastOfHealth(npc, 0.0, TandemCombat.Health(game, hitEvent.target), false);
+    } else if report == 2 {
+      TandemCombat.NpcStrikes(game, npc, hitEvent, 0.0, TandemOutcomes.StrikeFlags(hitEvent, 0.0, 0.0) | 8);
     }
   }
 

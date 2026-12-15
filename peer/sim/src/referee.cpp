@@ -1063,6 +1063,9 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   const auto record = m_npcs.find(NpcOf(message));
   const bool leftRecord = regions::Announcer(NpcOf(message)) == m_self && record != m_npcs.end() &&
                           !record->second.live;
+  // An NPC's strike passed on: by an NPC its striker's game runs.
+  if (const auto *strike = std::get_if<p::NpcStrike>(&message))
+    CheckNpcStriker(strike->player, *strike);
   if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self && !leftRecord &&
       !m_gaveAway.contains(NpcOf(message)) &&
       !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < 5'000'000) &&
@@ -1190,8 +1193,11 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                    std::isfinite(m.minHealth) && Finite(m.position) && Finite(m.direction);
           // Known flags only (kStrikeLeftHand, v16: the off hand's hit is a
           // strike like the right's, never another message).
-          inRange =
-              (!finite || (m.damage >= 0.f && m.poise >= 0.f)) && (m.flags & ~p::kStrikeFlags) == 0;
+          // An NPC's strike (v52) names its attacker with the flag only,
+          // never the NPC it struck.
+          inRange = (!finite || (m.damage >= 0.f && m.poise >= 0.f)) &&
+                    (m.flags & ~p::kStrikeFlags) == 0 &&
+                    (m.attacker == 0 || ((m.flags & p::kStrikeByNpc) && m.attacker != m.npc));
         } else if constexpr (std::is_same_v<M, p::PlayerHit> || std::is_same_v<M, p::AreaHit>) {
           finite = std::isfinite(m.physical) && std::isfinite(m.thermal) &&
                    std::isfinite(m.electric) && std::isfinite(m.chemical) && Finite(m.position) &&
@@ -1199,9 +1205,12 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = !finite || (m.physical >= 0.f && m.thermal >= 0.f && m.electric >= 0.f &&
                                 m.chemical >= 0.f);
         } else if constexpr (std::is_same_v<M, p::NpcAnims>) {
-          // An AI event and its count come together (none: both 0).
+          // An AI event and its count come together (none: both 0); a
+          // pulse is an event's (v52); known flags.
           inRange = std::ranges::all_of(m.npcs, [](const p::NpcAnim &anim) {
-            return (anim.aiEvent == 0) == (anim.aiSeq == 0);
+            return (anim.aiEvent == 0) == (anim.aiSeq == 0) &&
+                   (anim.flags & ~p::kNpcAnimFlags) == 0 &&
+                   (!(anim.flags & p::kNpcAnimAiPulse) || anim.aiSeq != 0);
           });
         } else if constexpr (std::is_same_v<M, p::NpcHealth>) {
           finite = std::isfinite(m.health);
@@ -1649,6 +1658,23 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
   m_seqs[key] = seq->second;
 }
 
+// An NPC's strike (kStrikeByNpc, combat.md "Hits between NPCs") is made by
+// an NPC its striker's game runs: one of its own range, one the session
+// gave it, or one it ran a moment ago (its hit crossed the hand-over).
+void Referee::CheckNpcStriker(p::PlayerId striker, const p::NpcStrike &strike) {
+  if (!(strike.flags & p::kStrikeByNpc) || strike.attacker == 0 ||
+      !m_npcs.contains(strike.attacker) || striker == p::kNoPlayer)
+    return;
+  const auto was = m_npcWas.find(strike.attacker);
+  const bool crossed = was != m_npcWas.end() && was->second.first == striker &&
+                       m_nowUs - was->second.second < 5'000'000;
+  if (OwnerOf(strike.attacker) != striker && regions::Announcer(strike.attacker) != striker &&
+      !crossed)
+    Add("authority.not-yours",
+        std::format("player {}'s NPC strike on npc {} names npc {}, which player {} runs", striker,
+                    strike.npc, strike.attacker, OwnerOf(strike.attacker)));
+}
+
 void Referee::CheckOneShot(p::PlayerId from, const p::Message &message,
                            const std::vector<std::byte> &bytes) {
   if (!IsAny<p::NpcStrike, p::NpcHit, p::AreaHit, p::PlayerHit, p::ShotHit, p::NpcWound>(message))
@@ -1899,6 +1925,7 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
     whileDown("breaches a network");
   } else if (const auto *strike = std::get_if<p::NpcStrike>(&message)) {
     NeedNpc(strike->npc, name);
+    CheckNpcStriker(from, *strike);
   } else if (const auto *effect = std::get_if<p::NpcEffect>(&message)) {
     NeedNpc(effect->npc, name);
   } else if (const auto *shotHit = std::get_if<p::ShotHit>(&message)) {

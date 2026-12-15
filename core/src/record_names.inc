@@ -503,6 +503,7 @@
 {0x314e9a1966ull, "MantisBladesAttacks.GrandFinaleAttackTargetDamage"},
 {0x31546c1621ull, "Condition.CoverThrowGrenadeSelectorCondition_Hard"},
 {0x315919d268ull, "Condition.CoverHackSelectorCondition_Hard_inline0"},
+{0x31680b396full, "BaseStatusEffect.DoNotBlockShootingOnFriendlyFire"},
 {0x3186e271ddull, "GameplayRestriction.BodyCarryingActionRestriction"},
 {0x31b070aa0dull, "Constants.DamageSystem.maxPercentDamagePerHitHard"},
 {0x31d9c235b6ull, "Condition.ValidVisibilityToTargetDistance_inline1"},

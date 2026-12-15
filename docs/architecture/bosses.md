@@ -152,7 +152,14 @@ of the boss's own machinery from that word.
   `AIEvent` on the proxy, whose own components play it: every count in
   order, several in one tick included (the proxy keeps them until it
   plays, the latest 32 while its body is not ready), the last one for a
-  latecomer.
+  latecomer unless it is a pulse: an event the behaviour sent again
+  within a second (Cerberus's eye flares and scan stops every ~130 ms,
+  research §13.218), where a state's event (Oda's blades, Kurt's knife, a
+  scanner's scan) is sent once as it changes; the owner flags it
+  (`bosses::PulseBook` in `Combat::QueueBossAiEvent`, protocol 52:
+  `NpcAnim` `kNpcAnimAiPulse`) and a proxy's first word plays no pulse
+  (`bosses::PlaysAiEvent`): a flare played late is one that never was,
+  and the next comes by itself.
 - **A scripted kill of a V** (`ScriptedKill`, protocol 27): Cerberus's
   `CerberusRangedKillTask` on a guest's puppet is not run on the puppet
   (its V's stream would put it back) but queued

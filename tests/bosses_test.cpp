@@ -218,3 +218,27 @@ TEST_CASE("A boss's AI events: each one once, however many components heard it; 
   CHECK(queued({{kBoss, kCerberus, kFlare}, {kOther, kCerberus, kFlare}}) ==
         std::vector<std::uint64_t>{kFlare, kFlare});
 }
+
+TEST_CASE("A boss's AI event its behaviour repeats is a pulse: a late proxy does not play it") {
+  bosses::PulseBook book;
+  constexpr std::uint64_t cerberus = 7, oda = 8, flare = 100, blades = 200;
+  // Cerberus's eye flare every 130 ms: the first is no pulse, the next are.
+  CHECK_FALSE(book.Heard(cerberus, flare, 1'000'000));
+  CHECK(book.Heard(cerberus, flare, 1'130'000));
+  CHECK(book.Heard(cerberus, flare, 1'260'000));
+  // Oda's blades, once each change: a state. Another NPC's flare is its own.
+  CHECK_FALSE(book.Heard(oda, blades, 1'300'000));
+  CHECK_FALSE(book.Heard(oda, flare, 1'300'000));
+  CHECK_FALSE(book.Heard(oda, blades, 5'000'000));
+  // A flare after a long quiet is no pulse again.
+  CHECK_FALSE(book.Heard(cerberus, flare, 3'000'000));
+  // Stale entries go past kMaxPulses.
+  for (std::uint64_t name = 1; name <= bosses::kMaxPulses + 10; ++name)
+    book.Heard(cerberus, 1000 + name, 10'000'000 + name * 10'000);
+  CHECK(book.Size() <= bosses::kMaxPulses + 1);
+  // A proxy that follows plays every new count; one that comes late, no pulse.
+  CHECK(bosses::PlaysAiEvent(false, true));
+  CHECK(bosses::PlaysAiEvent(false, false));
+  CHECK(bosses::PlaysAiEvent(true, false));
+  CHECK_FALSE(bosses::PlaysAiEvent(true, true));
+}

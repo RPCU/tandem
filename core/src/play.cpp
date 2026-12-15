@@ -193,9 +193,14 @@ std::optional<proto::Message> Adapt(proto::Message message, const Mapping &mappi
                            std::is_same_v<M, proto::VehicleState>) {
           Shift(m.position, mapping.offset);
           return true;
-        } else if constexpr (std::is_same_v<M, proto::NpcHit> ||
-                             std::is_same_v<M, proto::NpcStrike>) {
+        } else if constexpr (std::is_same_v<M, proto::NpcHit>) {
           Shift(m.position, mapping.offset);
+          return npc(m.npc, &m.position);
+        } else if constexpr (std::is_same_v<M, proto::NpcStrike>) {
+          Shift(m.position, mapping.offset);
+          // An NPC's strike: its attacker as it maps, else one with no id.
+          if (m.attacker != 0 && !npc(m.attacker, nullptr))
+            m.attacker = 0;
           return npc(m.npc, &m.position);
         } else if constexpr (std::is_same_v<M, proto::ShotHit>) {
           Shift(m.position, mapping.offset);

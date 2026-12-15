@@ -123,7 +123,11 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // kNoReturnCheckpoint (the host's quest system ran a checkpoint flagged
 // pointOfNoReturn, research story.md §13.389); a game of 50 cannot read
 // either.
-inline constexpr std::uint16_t kProtocolVersion = 51;
+// 52: NpcStrike.attacker and kStrikeByNpc (an NPC's hit on another game's
+// NPC, reported by the attacker's owner: combat.md, "Hits between NPCs"),
+// NpcAnim's kNpcAnimAiPulse (a boss's AI event its behaviour repeats: a
+// proxy that comes late does not play it); a game of 51 cannot read either.
+inline constexpr std::uint16_t kProtocolVersion = 52;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -1091,6 +1095,11 @@ struct GameOver {
 // late joiners. The values are the game's enums (engine-knowledge §13.21).
 inline constexpr std::uint8_t kNpcAnimWeaponDrawn = 1; // something in its right hand
 inline constexpr std::uint8_t kNpcAnimInWorkspot = 2;  // workspot below is valid
+// aiEvent is a pulse (v52): its behaviour sent it again within
+// bosses::kPulseWithin (Cerberus's eye flares, its scan stops): a proxy
+// that comes late does not play it, the next one comes by itself.
+inline constexpr std::uint8_t kNpcAnimAiPulse = 4;
+inline constexpr std::uint8_t kNpcAnimFlags = 7; // every kNpcAnim*
 struct NpcAnim {
   NpcId npc{};
   std::uint8_t highLevel{5}; // gamedataNPCHighLevelState (Relaxed 5, Combat 2, Alerted 0…)
@@ -1139,7 +1148,8 @@ struct NpcShot {
 // body part and kind of hit shape it landed on). The host applies it as
 // given (combat.hpp StrikeLoss) and plays the real reaction, wounds and
 // dismemberment on its NPC. Supersedes NpcHit, which the host still takes.
-// Guest to host, never relayed.
+// Any game to the NPC's owner (through the host); with kStrikeByNpc, an NPC
+// of the sender's game struck it (combat.md, "Hits between NPCs").
 inline constexpr std::uint16_t kStrikeWeakSpot = 1, kStrikeCritical = 2, kStrikeMelee = 4,
                                kStrikeInstantKill = 8, // finisher, Kill flag: health to 0
     kStrikeNonlethal = 16,                             // hitFlag.Nonlethal: knocks out
@@ -1147,8 +1157,9 @@ inline constexpr std::uint16_t kStrikeWeakSpot = 1, kStrikeCritical = 2, kStrike
     kStrikeKillingBlow = 64,                           // hitFlag.WasKillingBlow on the proxy
     kStrikeHeadshot = 128,                             // hitFlag.Headshot
     kStrikeForceDismember = 256,                       // hitFlag.ForceDismember
-    kStrikeLeftHand = 512;                          // made with the weapon in the left hand (v16)
-inline constexpr std::uint16_t kStrikeFlags = 1023; // every kStrike*
+    kStrikeLeftHand = 512, // made with the weapon in the left hand (v16)
+    kStrikeByNpc = 1024;   // by an NPC the sender's game runs, `attacker` (v52)
+inline constexpr std::uint16_t kStrikeFlags = 2047; // every kStrike*
 inline constexpr std::uint8_t kNoZone = 255;
 struct NpcStrike {   // Event channel
   PlayerId player{}; // who hit: set by the host from the connection
@@ -1164,6 +1175,10 @@ struct NpcStrike {   // Event channel
   std::uint64_t attack{};     // TweakDB id of the attack record (0: unknown)
   Vec3 position;              // where it landed, and the way it went
   Vec3 direction;
+  // kStrikeByNpc (v52): the NPC that struck, one the sender's game runs (0:
+  // one with no session id); the owner makes it the hit of its copy of
+  // that NPC. Without the flag the sender's V struck, and this is 0.
+  NpcId attacker{};
   friend bool operator==(const NpcStrike &, const NpcStrike &) = default;
 };
 

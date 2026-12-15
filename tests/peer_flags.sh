@@ -22,7 +22,7 @@ declare -A value=(
   ["--hit-you-melee"]=on ["--hit-you-kind"]=explosion ["--hit-record"]=Character.x
   ["--throw-kind"]=knife ["--arms"]=mantis ["--strike-attack"]=Attacks.x ["--strike-you"]=4
   ["--drive-through"]=--check ["--protocol"]=26 ["--hello-layout"]=old
-  ["--region-placed"]=a0b1c2d3e4f5 ["--region-kill-at"]=10 ["--region-immortal"]=said ["--hack-interrupt"]=3 ["--reveal-device"]=a0b1c2d3e4f5@6 ["--contest"]=duel
+  ["--region-placed"]=a0b1c2d3e4f5 ["--region-kill-at"]=10 ["--region-npc-strike"]=45 ["--region-immortal"]=said ["--hack-interrupt"]=3 ["--reveal-device"]=a0b1c2d3e4f5@6 ["--contest"]=duel
   ["--fracture"]="a0b1c2d3e4f5:glass:1,2,3@4" ["--prop"]="a0b1c2d3e4f5:1,2,3@4" ["--push-prop"]="a0b1c2d3e4f5:1,2,3@4" ["--turret-seen"]=a0b1c2d3e4f5@3 ["--turret-shots"]=2 ["--turret-hands"]="a0b1c2d3e4f5:1,2,3@4" ["--turret-hands-for"]=20
   ["--footsteps"]=--check ["--throw-bounce"]=--check
   ["--charge"]=6 ["--hack-traffic"]=5 ["--hover"]=1 ["--link-answer-after"]=3 ["--link-outcome"]=decline
