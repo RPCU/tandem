@@ -157,7 +157,8 @@ constexpr const char *kStoryWriters[] = {
     "questPhoneManagerNodeDefinition",
     "questMappinManagerNodeDefinition",
 };
-// And the scenes they play with V (71 in 2.50's file: each character's
+// And the scenes they play with V (61, started by 71 scene nodes, in
+// 2.50's file: each character's
 // default dialogue with its greeting and talk choices, its holocall, a
 // romance's interactions, a named vendor's; research story.md §13.247,
 // §13.249): one that is a quest's (or mixed, its quest options not closed
@@ -934,16 +935,26 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
                               : held || kind == story::FrozenNode::OwnConversation         ? 0
                               : conversations::KindOf(scene) == conversations::Kind::Quest ? 1
                                                                                            : 2;
-  bool firstOfPhase = false, overflowed = false, firstQuiet = false;
+  bool firstOfPhase = false, overflowed = false, firstQuiet = false, ended = false;
   {
     std::lock_guard _(g_lock);
-    ++g_refused;
+    // The freeze ended since the check above (SetQuestFreeze, DropQuestFreeze
+    // on the game thread, this node on a job thread): its held list is
+    // emptied already, and a signal kept now outlived it into the next
+    // freeze, given back at that one's end (another world's, another
+    // session's: the node ran twice). Their flip comes before their lock, so
+    // under it the flag is theirs: the node runs.
+    ended = !g_active.load(std::memory_order_relaxed);
+    if (!ended)
+      ++g_refused;
     // (A node classed by the phase it starts said so as it was met.)
-    firstOfPhase = held && !byStart && g_frozenPhases.insert(hash).second;
+    firstOfPhase = !ended && held && !byStart && g_frozenPhases.insert(hash).second;
     // Kept once per signal: the engine wakes some nodes (scenes, phones)
     // again and again while they wait.
     auto key = std::make_tuple(path, nodeId, socketName);
-    if (!held) {
+    if (ended) {
+      // (Run below, outside the lock.)
+    } else if (!held) {
       ++g_dropped;
       firstQuiet = g_quietScenes.insert({hash, nodeId, reason}).second;
     } else if (g_heldKeys.contains(key)) {
@@ -955,6 +966,8 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
       g_held.push_back({std::move(path), nodeId, socketName, gig, activity});
     }
   }
+  if (ended)
+    return Run(phase, node, context, socket, outputs);
   if (firstOfPhase)
     log::Debug("quest: freezing {} phase {:#x} (resource {:#x}, depth {}, node {})",
                gig                          ? "gig"

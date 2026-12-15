@@ -352,6 +352,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
       const char *why = "tandem.ini quest_freeze, scene_privacy and scene_replay off";
       engine::FeatureNotAsked(engine::feature::kQuestNodes, why);
       engine::FeatureSwitchedOff(engine::feature::kQuestFreeze, why);
+      // Its checkpoint is seen by that hook alone: a host's point of no
+      // return told only by the rewards prompt after an ending.
+      engine::FeatureSwitchedOff(engine::feature::kStoryNoReturn, why);
     }
     // (test) Scenes started outside their quest (engine/scenetest.cpp).
     engine::InstallSceneTest(sdk, handle, runtime.config.sceneTest);
