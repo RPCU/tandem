@@ -92,6 +92,10 @@ public class TandemLedger {
   private let m_bodies: array<ref<TandemLedgerBody>>;
   // The placed NPCs we saw die as proxies: their corpse is here already.
   private let m_witnessed: array<EntityID>;
+  // ...and when (the ledger's clock): one whose death the session no longer
+  // holds (the host's save load forgot it) is let go, so a later death of
+  // that NPC out of our sight lays its body.
+  private let m_witnessedAt: array<Float>;
   // The placed NPCs we keep out, which of ours stands for each, and the
   // body of it we hid (one that streams in again is another, hidden again).
   private let m_keptIds: array<EntityID>;
@@ -196,8 +200,10 @@ public class TandemLedger {
     if EntityID.IsDefined(entity) && !ArrayContains(this.m_witnessed, entity) {
       if ArraySize(this.m_witnessed) >= 256 {
         ArrayErase(this.m_witnessed, 0);
+        ArrayErase(this.m_witnessedAt, 0);
       }
       ArrayPush(this.m_witnessed, entity);
+      ArrayPush(this.m_witnessedAt, this.m_last);
     }
   }
 
@@ -213,6 +219,7 @@ public class TandemLedger {
       return;
     }
     this.m_last = now;
+    this.ForgetWitnessed(now);
     for death in TandemRegions.TakeDeaths() {
       TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(death.entity)) \(TandemNames.Of(death.record)) \(death.knockedOut ? "knocked out" : "died") in player \(death.by)'s game at (\(death.x), \(death.y), \(death.z))\(death.by == you ? " (ours)" : "")");
     }
@@ -250,6 +257,19 @@ public class TandemLedger {
       }
     }
     this.Lay(now);
+  }
+
+  // A death seen here that the session holds no more, 10 s on (its word may
+  // come after its proxy's fall): forgotten by the host's save load.
+  private func ForgetWitnessed(now: Float) -> Void {
+    let i = ArraySize(this.m_witnessed) - 1;
+    while i >= 0 {
+      if now - this.m_witnessedAt[i] > 10.0 && TandemRegions.DiedBy(this.m_witnessed[i]) == 0u {
+        ArrayErase(this.m_witnessed, i);
+        ArrayErase(this.m_witnessedAt, i);
+      }
+      i -= 1;
+    }
   }
 
   // The deaths whose NPC no proxy here shows alive: a body laid beside it
@@ -340,6 +360,7 @@ public class TandemLedger {
   public func End() -> Void {
     this.Clear();
     ArrayClear(this.m_witnessed);
+    ArrayClear(this.m_witnessedAt);
   }
 
   // (test, tools/game.sh cmd "ledger near" | "ledger goto") the nearest

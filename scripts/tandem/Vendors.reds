@@ -246,7 +246,11 @@ public class TandemVendors {
     if !EntityID.IsDynamic(id) {
       return false;
     }
-    if GameInstance.GetDynamicEntitySystem().IsTagged(id, n"Tandem.Proxy") {
+    // A proxy; a ledger's body (Ledger.reds: a vendor fallen in another
+    // game, Viktor's); a proxy taken over and spawned again (Npcs.reds
+    // Respawn): every spawn of theirs was a new saved vendor.
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if entities.IsTagged(id, n"Tandem.Proxy") || entities.IsTagged(id, n"Tandem.Body") || entities.IsTagged(id, n"Tandem.Adopted") {
       return true;
     }
     let system = TandemSystem.Of(owner.GetGame());

@@ -3159,7 +3159,13 @@ void Endpoint::OurRecordsAnew() {
   m_rewound = rewound;
   m_deaths.Forget(rewound.deaths);
   m_deadVendors.clear();
-  m_downVendors.clear();
+  // A partner's knocked-out vendor lies in its own world, which did not
+  // load: its death later is a death after the load, everyone's. Only ours
+  // go (our bodies were said gone above; m_downPlaced is our game's alone).
+  std::erase_if(m_downVendors, [&](const auto &down) {
+    const auto owner = m_corpseOwner.find(down.first);
+    return owner == m_corpseOwner.end() || owner->second == m_you;
+  });
   m_downPlaced.clear();
   Broadcast(rewound);
   m_pending.push_back(events::Combat{rewound});
