@@ -35,6 +35,9 @@ struct Room {
   trade::Table table;
   std::map<proto::PlayerId, Seat> seats;
   std::set<proto::PlayerId> present;
+  // In the session, but their link silent (the endpoint's `present` leaves
+  // them out: trade::kLiveUs).
+  std::set<proto::PlayerId> silent;
   std::uint64_t now{1'000'000};
   std::map<proto::PlayerId, std::vector<Seat::Event>> events;
   std::map<proto::PlayerId, std::set<proto::TradeId>> ledger;
@@ -58,9 +61,12 @@ struct Room {
           continue;
         if (!present.contains(from))
           continue;
-        if (const auto *t = std::get_if<proto::Trade>(&message))
-          ToPlayers(table.On(from, *t, now, present));
-        else if (const auto *o = std::get_if<proto::TradeOffer>(&message))
+        if (const auto *t = std::get_if<proto::Trade>(&message)) {
+          auto live = present;
+          for (const auto player : silent)
+            live.erase(player);
+          ToPlayers(table.On(from, *t, now, live));
+        } else if (const auto *o = std::get_if<proto::TradeOffer>(&message))
           ToPlayers(table.On(from, *o, now));
       }
   }
@@ -730,6 +736,132 @@ TEST_CASE("the escrow comes back on every word that takes our agreement off, onc
     room.Pass(1);
     CHECK(Count(room, 1, Kind::Returned) == 0);
   }
+}
+
+TEST_CASE("the escrow: a late answer never gives back what a newer agreement holds") {
+  // Pass 5 (2026-12-15): an answer of the host's about an older agreement
+  // (our withdrawal's, or a confirmation their offer crossed) gave back what
+  // we held for a newer one, which the host counted: its commit then took
+  // our side out of the inventory as there was (`trade unheld`), the
+  // receiver getting what we had sold since from nothing.
+  Room room{1, 2};
+  room.Open();
+  room.Offer(1, {Item(0xA)});
+  room.Offer(2, {}, 100);
+  SUBCASE("our withdrawal crosses their new offer") {
+    room.Confirm(1);
+    auto withdraw = room.S(1).Withdraw();
+    room.Offer(2, {}, 90); // the host passes it on: our hold comes back
+    REQUIRE(Count(room, 1, Kind::Returned) == 1);
+    CHECK_FALSE(room.S(1).Holding());
+    // The withdrawal's answer is still to come: no agreement before it.
+    CHECK(room.S(1).Withdrawing());
+    CHECK(room.S(1).Confirm().empty());
+    room.ToHost(1, withdraw);
+    CHECK_FALSE(room.S(1).Withdrawing());
+    room.Confirm(1);
+    REQUIRE(room.S(1).Holding());
+    room.Confirm(2);
+    REQUIRE(room.applied[1] == 1);
+    CHECK(trade::Empty(room.S(1).Remove()));
+    CHECK(Count(room, 1, Kind::Returned) == 1);
+    CHECK(room.S(2).Take().items == std::vector{Item(0xA)});
+  }
+  SUBCASE("our confirmation crosses their new offer, and we agree again") {
+    auto older = room.S(1).Confirm();
+    REQUIRE(room.S(1).Holding());
+    // The host has their new offer first, then our older confirmation: it
+    // passes the offer on, then answers the confirmation (the offer again,
+    // a Withdraw). All on their way to us.
+    std::vector<proto::Message> toOne;
+    room.lose = [&](auto, auto to, const auto &message) {
+      if (to != 1)
+        return false;
+      toOne.push_back(message);
+      return true;
+    };
+    room.Offer(2, {}, 90);
+    room.ToHost(1, older);
+    room.lose = nullptr;
+    REQUIRE(toOne.size() == 3);
+    room.Hear(1, toOne[0]); // their offer: our hold comes back
+    REQUIRE(Count(room, 1, Kind::Returned) == 1);
+    room.Confirm(1); // to the table as it is now
+    REQUIRE(room.S(1).Holding());
+    // The answer to the older one: about a hold already given back; the
+    // newer agreement stands (the host counts it).
+    room.Hear(1, toOne[1]);
+    room.Hear(1, toOne[2]);
+    CHECK(room.S(1).Holding());
+    CHECK(room.S(1).WeConfirmed());
+    CHECK(Count(room, 1, Kind::Returned) == 1);
+    room.Confirm(2);
+    REQUIRE(room.applied[1] == 1);
+    CHECK(trade::Empty(room.S(1).Remove()));
+    CHECK(room.S(1).Take().money == 90);
+  }
+  SUBCASE("a commit that came before our session ended is applied with what we held") {
+    std::vector<proto::Message> late;
+    room.lose = [&](auto, auto to, const auto &message) {
+      if (to == 1 && std::holds_alternative<proto::TradeCommit>(message)) {
+        late.push_back(message);
+        return true;
+      }
+      return false;
+    };
+    room.Confirm(1);
+    room.Confirm(2);
+    REQUIRE(late.size() == 1);
+    room.S(1).SetYou(0); // the session ends before our game reads it
+    room.Hear(1, late[0]);
+    CHECK(room.Saw(1, Kind::Commit));
+    CHECK_FALSE(room.S(1).Holding());
+    CHECK(trade::Empty(room.S(1).Remove()));
+    CHECK(Count(room, 1, Kind::Returned) == 0);
+    room.Pass(1);
+    CHECK(Count(room, 1, Kind::Returned) == 0);
+  }
+}
+
+TEST_CASE("a party whose link went silent is not committed to: both agree again") {
+  // Its agreement came earlier; a commit on a link that has gone silent
+  // would reach it only if the link comes back: if it does not, it gives
+  // back what it held at its session's end while the other side is done
+  // (pass 5, 2026-12-15: the two generals' window, down to kLiveUs).
+  Room room{1, 2};
+  room.Open();
+  room.Offer(1, {Item(0xA)});
+  room.Offer(2, {}, 100);
+  room.Confirm(2);
+  REQUIRE(room.S(2).Holding());
+  std::vector<proto::Message> toTwo;
+  room.silent = {2};
+  room.lose = [&](auto, auto to, const auto &message) {
+    if (to != 2)
+      return false;
+    toTwo.push_back(message);
+    return true;
+  };
+  room.Confirm(1);
+  CHECK(room.applied.empty());
+  CHECK(room.table.Committed() == 0);
+  CHECK_FALSE(room.S(1).Holding());
+  CHECK(Count(room, 1, Kind::Returned) == 1);
+  CHECK_FALSE(room.S(1).TheyConfirmed());
+  // The link comes back with what the host said meanwhile: 2's agreement
+  // is off too, its side back.
+  room.silent.clear();
+  room.lose = nullptr;
+  for (const auto &message : toTwo)
+    room.Hear(2, message);
+  CHECK_FALSE(room.S(2).Holding());
+  CHECK(Count(room, 2, Kind::Returned) == 1);
+  room.Confirm(2);
+  room.Confirm(1);
+  CHECK(room.applied[1] == 1);
+  CHECK(room.applied[2] == 1);
+  CHECK(trade::Empty(room.S(1).Remove()));
+  CHECK(trade::Empty(room.S(2).Remove()));
 }
 
 TEST_CASE("settling a commit against what was held") {

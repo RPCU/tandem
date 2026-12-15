@@ -911,10 +911,14 @@ public class TandemVRecord {
     let i = 0;
     while i < count {
       let item = TandemTrade.TradeItemAt(4, i);
+      // A stack travels with seed 0; our inventory, which the rest of the
+      // snapshot read, keeps it under its id's own seed (FromTDBID's), as
+      // GiveBack makes it again: counted under that one, the same stack.
+      let seed = ItemID.GetRngSeed(TandemTradeTable.IdOf(item.record, item.seed));
       // (One taken back from a locker of before: that locker's at home.)
-      let quantity = item.quantity - this.TakeOut(item.record, item.seed, item.quantity);
+      let quantity = item.quantity - this.TakeOut(item.record, seed, item.quantity);
       if quantity > 0 {
-        TandemWorldOverlay.SnapItem(1, item.record, item.seed, quantity);
+        TandemWorldOverlay.SnapItem(1, item.record, seed, quantity);
       }
       if item.seed != 0u {
         TandemWorldOverlay.SnapItemData(1, item.record, item.seed);

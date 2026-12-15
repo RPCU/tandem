@@ -189,6 +189,23 @@ struct TandemTrade : Red::IScriptable {
     return had;
   }
 
+  // Our session ends, our world staying (TandemTradeTable.End, after the
+  // host's words already here are applied): an open trade closes, and the
+  // host's word on what we hold can no longer reach us, so it comes back
+  // now (side 5), not at the next session's first tick (the table that
+  // reads it ends with this session: the V went on without it, saves no
+  // longer locked). True: something came back.
+  static bool TradeSessionOver() {
+    auto &seat = Seat();
+    TradeLink::Get().Send(seat.Close(proto::TradeReason::Cancelled));
+    seat.SetYou(proto::kNoPlayer);
+    const auto heard = seat.Tick(net::NowUs());
+    TradeLink::Get().Send(heard.send);
+    return std::ranges::any_of(heard.events, [](const trade::Seat::Event &event) {
+      return event.kind == trade::Seat::Event::Kind::Returned;
+    });
+  }
+
   // ---- what happened ----
 
   // Since the last call, oldest first. After a commit (kind 8) or a
@@ -358,6 +375,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrade, "TandemTrade", {
   RTTI_METHOD(TradeWithdraw);
   RTTI_METHOD(TradeClose);
   RTTI_METHOD(TradeWorldGone);
+  RTTI_METHOD(TradeSessionOver);
   RTTI_METHOD(TradeTakeEvents);
   RTTI_METHOD(TradeState);
   RTTI_METHOD(TradeWith);
