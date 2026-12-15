@@ -362,6 +362,15 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
     receiver keeps "Missed call from NAME" for one that rang out or came
     while busy. Hang-up (`PhoneReject` held on the call, either side)
     breaks the link: both calls end.
+  - A call of the game's comes first: ours is not placed while one rings
+    or is on, nor its refusal's status line. One that comes after ours
+    replaces it on the phone (`PhoneSystem.TriggerCall` keeps one call): a
+    ring or a call of ours waits to be placed again once the phone is
+    free, one on the call or showing its status is over, and no end of
+    ours is queued over the game's call (an `EndCall` from
+    `tandem_partner_*` took a quest's ringing call off the HUD, its fact
+    never answered: the quest waited for good; read offline 2026-12-15,
+    not run).
   - No contact (`gameJournalContact` not as measured): the request is the
     notice and hints alone, `partner call` fallback.
   - Test commands: `comms holocall` (ours, then the phone's call: its
@@ -430,7 +439,7 @@ busy | ignore`), `pair-phone-call` and `pair-phone-choices` (two games).
 close`, `phone pick TEXT` (a row of the open list by its text, chosen as
   the call key does; never one of the game's contacts), `phone call | trade
 | join | invite NAME` (a row's action without the list); `comms decline`.
-  Scenarios (not run yet): `phone-link` (our call answered, hung up),
+  Scenarios (`coverage.md` has each one's state): `phone-link` (our call answered, hung up),
   `phone-ring` (theirs rings here, declined, answered from the phone),
   `phone-trade` (a trade 40 m apart, as a guest), `phone-regroup` (ask
   them here, declined; join them).
