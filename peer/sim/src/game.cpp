@@ -1475,6 +1475,7 @@ public:
       m_links.clear();
       m_roster.clear();
       m_twice.clear();
+      m_trails.clear();
       return;
     }
     const auto hostId = h->You();
@@ -1520,20 +1521,33 @@ public:
       Expect(who, "the NPC domain it shows", domain.empty(), domain, nowUs);
       Bandwidth(who, *games[i], in.size() - 1, nowUs);
     }
-    // Each V's presence, as its own game keeps it, on every other game.
+    // Each V's presence, as its own game keeps it, on every other game: the
+    // same, or its owner's last but one while the next is on its way
+    // (PresenceTrail).
+    std::erase_if(m_trails, [&](const auto &entry) {
+      const auto game = in.find(entry.first);
+      return game == in.end() || game->second != entry.second.game ||
+             game->second->Sessions() != entry.second.sessions;
+    });
     for (const auto &[owner, game] : in) {
       const auto &mine = game->Wire()->Presences();
       const auto own = mine.find(owner);
       if (own == mine.end())
         continue; // its endpoint does not keep its own
+      const OwnTrail fresh{.game = game, .sessions = game->Sessions()};
+      auto &trail = m_trails.try_emplace(owner, fresh).first->second.trail;
+      trail.Saw(own->second.revision, nowUs);
       for (std::size_t i = 0; i < games.size(); ++i) {
         const auto *e = games[i] ? games[i]->Wire() : nullptr;
         if (!e || !e->IsJoined() || !in.contains(e->You()) || e->You() == owner)
           continue;
         const auto got = e->Presences().find(owner);
+        const bool known = got != e->Presences().end();
+        const bool coming = known && got->second.revision < own->second.revision &&
+                            trail.InFlight(got->second.revision, nowUs, m_graceUs);
         Expect(i == 0 ? std::string{"the session"} : std::format("guest {}", i),
                std::format("player {}'s presence", owner),
-               got != e->Presences().end() && got->second == own->second, {}, nowUs);
+               (known && got->second == own->second) || coming, {}, nowUs);
       }
     }
     // Regions (regions.md): one game per NPC at every moment, whoever hands
@@ -1654,6 +1668,13 @@ private:
     net::Traffic from;
   };
   std::map<std::string, Link> m_links;
+  // Each V's own presence revisions, for the game and session that keeps it.
+  struct OwnTrail {
+    const Game *game{};
+    std::uint32_t sessions{};
+    PresenceTrail trail;
+  };
+  std::map<p::PlayerId, OwnTrail> m_trails;
   std::map<std::string, std::uint64_t> m_joinedUs, m_since;
   std::set<p::PlayerId> m_roster;
   std::set<std::string> m_told, m_touched;
@@ -1740,6 +1761,12 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   // session gave another (sim-fuzz --players 4, seed 604023: its old world's
   // NPCs counted as the new session's player 3 running the new host's).
   std::vector<std::uint32_t> sessionsAtQuit(guestCount);
+  // A guest still knocking when the host quit (its connection made, no
+  // Welcome yet) and not welcomed by the time the host hosts again: that
+  // same connection is welcomed by the new host (its Hello said again), of
+  // the new session with no new Start (sim-fuzz --players 3, seeds 604119
+  // and 604146: guests back at once, counted as never back).
+  std::vector<bool> knockingAtQuit(guestCount);
   // The game of another release: its Hello says the protocol before ours.
   const auto oldProtocol = static_cast<std::uint16_t>(p::kProtocolVersion - 1);
   std::unique_ptr<Endpoint> stranger;
@@ -1778,8 +1805,10 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       collect(*host, true);
       host.reset();
       hostBackAt = t + 2.;
-      for (std::size_t i = 0; i < guestCount; ++i)
+      for (std::size_t i = 0; i < guestCount; ++i) {
         sessionsAtQuit[i] = guests[i] ? guests[i]->Sessions() : 0;
+        knockingAtQuit[i] = guests[i] && guests[i]->Wire() && !guests[i]->Joined();
+      }
     }
     if (!host && t >= hostBackAt) {
       host = std::make_unique<Game>(optionsOf(0, options.seed + 15'485'863, port, true), coverage);
@@ -1789,6 +1818,12 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         break;
       }
       hostAgain = true;
+      // (A Welcome the old host sent as it quit has landed by now: one
+      // still unwelcomed knocks on the new host.)
+      for (std::size_t i = 0; i < guestCount; ++i)
+        if (knockingAtQuit[i] && guests[i] && guests[i]->Wire() && !guests[i]->Joined() &&
+            guests[i]->Sessions() == sessionsAtQuit[i] && sessionsAtQuit[i] > 0)
+          --sessionsAtQuit[i];
       say("party: the host hosts again");
     }
     // A game loads a save of its own inside the session, once.

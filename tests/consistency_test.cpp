@@ -646,3 +646,58 @@ TEST_CASE("a guest whose game missed the host's word asks for it again and hears
   // The host asks nobody.
   host->AskResync(proto::kDomainWorld);
 }
+
+TEST_CASE("a resync asked inside the host's cooldown is answered when it ends, not dropped") {
+  // sim-fuzz --players 4, seeds 607043 and 607099: a guest's save load asked
+  // for the players' domain 1.5 s after a digest's ask for the NPCs'; the
+  // host dropped it (one resync per guest each half cooldown), and the
+  // guest, which forgets the others' word in what it asks for, kept no copy
+  // of the others' car lending and paint, which no digest heals.
+  constexpr Timing kCooled{.digest = 100ms, .resyncCooldown = 1s};
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kCooled);
+  REQUIRE_MESSAGE(host, error);
+  REQUIRE(host->SendCombat(proto::CarLend{.lend = proto::Lend::WithOwner}));
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, kCooled);
+  REQUIRE_MESSAGE(guest, error);
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) {
+    return guest->IsJoined() && guest->CarLends().contains(host->You());
+  }));
+  int answers = 0;
+  const auto count = [&](std::size_t i, const std::vector<SessionEvent> &events) {
+    if (i == 0)
+      answers += static_cast<int>(std::ranges::count_if(events, [](const SessionEvent &event) {
+        return std::holds_alternative<events::Resync>(event);
+      }));
+  };
+  guest->AskResync(proto::kDomainNpcs);
+  REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t i, const auto &events) {
+    count(i, events);
+    return answers == 1;
+  }));
+  // At once again (a save load of the guest's): its copy of the host's
+  // lending goes, to be heard anew...
+  guest->AskResync(proto::kDomainPlayers);
+  CHECK_FALSE(guest->CarLends().contains(host->You()));
+  // ...in the host's answer once its half cooldown (500 ms) is over.
+  CHECK(Pump(
+      {host.get(), guest.get()},
+      [&](std::size_t i, const auto &events) {
+        count(i, events);
+        return guest->CarLends().contains(host->You());
+      },
+      2s));
+  CHECK(answers == 2);
+  REQUIRE(guest->CarLends().contains(host->You()));
+  CHECK(guest->CarLends().at(host->You()).lend == proto::Lend::WithOwner);
+  // Nothing more owed: no third answer.
+  Pump(
+      {host.get(), guest.get()},
+      [&](std::size_t i, const auto &events) {
+        count(i, events);
+        return false;
+      },
+      700ms);
+  CHECK(answers == 2);
+}

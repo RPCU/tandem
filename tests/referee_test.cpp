@@ -252,6 +252,30 @@ TEST_CASE("referee: a request for an NPC crosses our refusal of it") {
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a give answered twice moves nothing the second time") {
+  // sim-fuzz --players 4, seed 507225: the host asked player 3 for its NPC
+  // again (the first answer slow on a lossy link), took it on the first
+  // answer, its world was rebuilt and player 2 inherited the NPC; then the
+  // second answer came. The endpoint drops it (OnGiven): player 2 runs it.
+  auto host = Host();
+  const proto::NpcId npc = regions::MakeNpcId(3, 1);
+  host.Received(3, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  host.Sent(3, proto::NpcHandover{.npc = npc, .to = 1}, kSecond);
+  host.Sent(3, proto::NpcHandover{.npc = npc, .to = 1}, 2 * kSecond);
+  host.Received(3, proto::NpcHandoverState{.npc = npc, .from = 3, .to = 1}, 3 * kSecond);
+  host.Sent(0, proto::NpcOwner{.npc = npc, .owner = 1}, 3 * kSecond);
+  host.Sent(
+      2,
+      proto::NpcHandoverState{.npc = npc, .from = 1, .to = 2, .flags = proto::kHandoverInherited},
+      3 * kSecond);
+  host.Received(3, proto::NpcHandoverState{.npc = npc, .from = 3, .to = 1}, 4 * kSecond);
+  CHECK(Rules(host).empty());
+  // Long after: player 2's word on it is its own.
+  host.Received(2, proto::NpcVoice{.npc = npc, .context = 1}, 9 * kSecond);
+  host.Received(2, proto::NpcGone{.npc = npc}, 9 * kSecond);
+  CHECK(Rules(host).empty());
+}
+
 TEST_CASE("referee: a refused car goes back to its giver; a request crossing the refusal is not "
           "ours to refuse") {
   // The endpoint gives a refused vehicle back to its giver (traffic.md,

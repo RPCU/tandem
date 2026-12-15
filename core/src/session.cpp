@@ -159,13 +159,23 @@ struct Session::Impl {
   // wait is capped at a tenth of the timeout (100 to 500 ms). A join's
   // connect too: its tries came at 0, 0.5, 1.5 and 3.5 s, so a host that
   // began listening (or a lossy link that lost a try) after 3.5 s was never
-  // tried again before the join gave up at 5 s.
+  // tried again before the join gave up at 5 s. The host's answer to it as
+  // well (ACKNOWLEDGING_CONNECT): the guest's own tries are ignored once the
+  // host knows the connection (the same connect id), so two or three of the
+  // host's answers lost (or the guest's acknowledgement of one) and the next
+  // came past the join's 5 s: "could not reach the host" for a host that
+  // was there (sim-fuzz seed 503240, a game of another release never told
+  // its refusal; 2 joins in 247 over 60 ms, 6 % lost in bursts). And what a
+  // closing connection still owes (DISCONNECT_LATER: a Refused, a Bye).
   void CapResends() const {
     const auto cap = std::clamp<enet_uint32>(timeoutMs / 10, 100, 500);
     for (std::size_t i = 0; i < host->peerCount; ++i) {
       auto *peer = &host->peers[i];
-      if ((peer->state != ENET_PEER_STATE_CONNECTED && peer->state != ENET_PEER_STATE_CONNECTING) ||
-          enet_list_empty(&peer->sentReliableCommands))
+      const bool capped = peer->state == ENET_PEER_STATE_CONNECTED ||
+                          peer->state == ENET_PEER_STATE_CONNECTING ||
+                          peer->state == ENET_PEER_STATE_ACKNOWLEDGING_CONNECT ||
+                          peer->state == ENET_PEER_STATE_DISCONNECT_LATER;
+      if (!capped || enet_list_empty(&peer->sentReliableCommands))
         continue;
       for (auto it = enet_list_begin(&peer->sentReliableCommands);
            it != enet_list_end(&peer->sentReliableCommands); it = enet_list_next(it)) {

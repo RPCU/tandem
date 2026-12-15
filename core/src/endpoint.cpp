@@ -409,6 +409,8 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
       OnGuestEvent(event, out);
     if (m_tryRelay)
       break; // the rest is the direct attempt's
+    if (m_ended)
+      break; // one end, the first (a refusal, not the disconnect after it)
   }
 
   if (m_tracer)
@@ -450,6 +452,7 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
   }
   if (IsHost() && !m_ended) {
     DropStrangers();
+    AnswerOwedResyncs(out);
     UpdateDevicesAnew();
     SendDigests();
     Arbitrate(out);
@@ -480,6 +483,33 @@ void Endpoint::DropStrangers() {
     ++m_strangersDropped;
     return true;
   });
+}
+
+// Host: the resyncs a guest asked inside its cooldown (the ResyncRequest
+// handler), answered once it is over: every domain asked meanwhile, at once.
+// The clock is read only while one is owed (a trace without any reads it as
+// it was recorded).
+void Endpoint::AnswerOwedResyncs(std::vector<SessionEvent> &out) {
+  if (m_resyncOwed.empty())
+    return;
+  const auto now = net::NowUs();
+  for (auto it = m_resyncOwed.begin(); it != m_resyncOwed.end();) {
+    const auto player = it->first;
+    const auto domains = it->second;
+    auto &last = m_resyncAtUs[player];
+    if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2) {
+      ++it;
+      continue;
+    }
+    it = m_resyncOwed.erase(it);
+    const auto peer = std::ranges::find_if(
+        m_playerOfPeer, [&](const auto &entry) { return entry.second == player; });
+    if (peer == m_playerOfPeer.end())
+      continue;
+    last = now;
+    SendDomainsTo(peer->first, domains, true);
+    out.push_back(events::Resync{player, domains});
+  }
 }
 
 // Host: each guest's digest, every `digest` interval, and sooner to a guest
@@ -1075,13 +1105,25 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
             },
             [&](const proto::ResyncRequest &request) {
               // At most one resync per cooldown and guest: a guest that
-              // keeps asking (a bug) cannot flood the link.
+              // keeps asking (a bug) cannot flood the link. One asked
+              // inside it is owed, answered as it ends (AnswerOwedResyncs),
+              // never dropped: the guest forgot its copies of the others'
+              // word in those domains to ask (AskResync), and only the
+              // answer brings them back (sim-fuzz --players 4, seeds 607043
+              // and 607099: a save load's ask 1.5 s after a digest's, the
+              // others' car lending and paint gone from that guest for good).
               const auto now = net::NowUs();
               auto &last = m_resyncAtUs[player];
-              if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2)
+              auto domains = static_cast<std::uint8_t>(request.domains & proto::kAllDomains);
+              if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2) {
+                m_resyncOwed[player] |= domains;
                 return;
+              }
               last = now;
-              const auto domains = static_cast<std::uint8_t>(request.domains & proto::kAllDomains);
+              if (const auto owed = m_resyncOwed.find(player); owed != m_resyncOwed.end()) {
+                domains |= owed->second;
+                m_resyncOwed.erase(owed);
+              }
               SendDomainsTo(event.peer, domains, true);
               out.push_back(events::Resync{player, domains});
             },
@@ -1257,6 +1299,7 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   m_seenHost.erase(player);
   m_guestEpoch.erase(player);
   m_resyncAtUs.erase(player);
+  m_resyncOwed.erase(player);
   // What it changed stays changed (a device is the world's, not a
   // player's); only its requests still waiting for our game go.
   m_deviceSetAtUs.erase(player);

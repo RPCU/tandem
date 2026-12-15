@@ -2386,6 +2386,11 @@ private:
   std::uint64_t m_nextDigestUs{};
   std::set<proto::PlayerId> m_digestSoon;
   std::map<proto::PlayerId, std::uint64_t> m_resyncAtUs;
+  // Host: the domains each guest asked again inside that cooldown, owed to
+  // it when the cooldown is over (never dropped: the guest forgot its copies
+  // to ask).
+  std::map<proto::PlayerId, std::uint8_t> m_resyncOwed;
+  void AnswerOwedResyncs(std::vector<SessionEvent> &out);
   // Guest: its checks, and what came before the Welcome (the bulk channel
   // can overtake it). Anyone: the bodies of the NPCs it shows that died or
   // were knocked out, by the NpcGone reason they lie by, until their owner's
