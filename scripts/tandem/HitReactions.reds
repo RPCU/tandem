@@ -28,7 +28,9 @@ public class TandemReactionsSync {
   private let m_game: GameInstance;
   // Guest: proxies that died with no death reaction from the host yet.
   private let m_deaths: array<ref<TandemPendingDeath>>;
-  // Guest: proxies whose death the host's reaction already played.
+  // Guest: proxies whose death the host's reaction already played, one
+  // entry a death reaction or a ragdoll (a ragdoll's end takes its entry
+  // back: an NPC thrown that got up dies again with its own word, or none).
   private let m_played: array<Uint32>;
   private let m_sent: Int32;
   private let m_shown: Int32;
@@ -52,6 +54,13 @@ public class TandemReactionsSync {
   public func ResayForTests() -> Void {
     ArrayClear(this.m_logged);
     this.m_sent = 0;
+  }
+
+  // The session ended: its NPC numbers go with it (the next session gives
+  // them again), so do its deaths waiting and played.
+  public func End() -> Void {
+    ArrayClear(this.m_deaths);
+    ArrayClear(this.m_played);
   }
 
   private func Once(key: CName, text: String) -> Void {
@@ -204,6 +213,10 @@ public class TandemReactionsSync {
     let way = new Vector4(reaction.x, reaction.y, reaction.z, 0.0);
     if type == 0 {
       body.QueueEvent(CreateDisableRagdollEvent(n"tandem_host"));
+      // Its ragdoll's entry back: kept, a later death of this NPC with no
+      // reaction (killed outside its AI's death task, or the word lost) read
+      // as played, and the dead proxy stayed standing.
+      ArrayRemove(this.m_played, reaction.npc);
     } else if type == 6 {
       ArrayPush(this.m_played, reaction.npc);
       if !body.IsRagdolling() {

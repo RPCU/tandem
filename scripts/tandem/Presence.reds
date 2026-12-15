@@ -228,6 +228,9 @@ public class TandemPresenceSync {
     if IsDefined(this.m_hitsTaken) {
       this.m_hitsTaken.End();
     }
+    if IsDefined(this.m_reactions) {
+      this.m_reactions.End();
+    }
     if IsDefined(this.m_corpses) {
       this.m_corpses.End();
     }
