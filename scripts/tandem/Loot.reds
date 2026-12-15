@@ -130,7 +130,6 @@ public class TandemLoot extends ScriptableSystem {
   private let m_you: Uint32;
   // We host the session (read while in one: EndSession comes after it).
   private let m_host: Bool;
-  private let m_nextToken: Uint32;
   private let m_items: array<ref<TandemWorldItem>>;
   private let m_seen: array<ref<TandemLootSeen>>;
   // Important items co-op gave our V, and those still on their way in.
@@ -303,8 +302,8 @@ public class TandemLoot extends ScriptableSystem {
       TandemDegraded.Fallback("loot not shared", "the game would not drop our items as a bag: dropped the usual way");
       return false;
     }
-    this.m_nextToken += 1u;
-    item.token = this.m_nextToken;
+    // (New for this game run: a bag of a world before a load keeps its own.)
+    item.token = TandemNative.NextDropToken();
     item.dropper = this.m_you;
     item.ownDrop = true;
     item.position = at;
@@ -372,8 +371,8 @@ public class TandemLoot extends ScriptableSystem {
     ArrayPush(records, stack.record);
     ArrayPush(seeds, stack.seed);
     ArrayPush(quantities, quantity);
-    this.m_nextToken += 1u;
-    item.token = this.m_nextToken;
+    // (New for this game run: a bag of a world before a load keeps its own.)
+    item.token = TandemNative.NextDropToken();
     item.dropper = this.m_you;
     item.ownDrop = true;
     item.position = at;
@@ -683,6 +682,19 @@ public class TandemLoot extends ScriptableSystem {
             }
           }
           let ok = GameInstance.GetLootManager(game).SpawnItemDropOfManyItems(holder, instructions, n"playerDropBag", item.position);
+          if !ok {
+            // No bag: what we gave its holder to drop comes back out (our
+            // V kept it for nothing until pass 5), and no copy is bound.
+            for stack in item.stacks {
+              if !stack.taken {
+                this.RemoveFrom(holder, stack, stack.quantity);
+                if viaUs {
+                  ArrayRemove(this.m_giving, stack.record);
+                }
+              }
+            }
+            TandemDegraded.Fallback("loot not shared", s"world item \(item.id): the game would not drop our copy of its bag");
+          }
           item.spawned = true;
           item.spawnedAt = now;
           item.holder = holder.GetEntityID();

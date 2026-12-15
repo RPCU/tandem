@@ -1083,6 +1083,14 @@ public class TandemDevices extends ScriptableSystem {
       device.status = TandemDevices.StatusOf(ps);
       device.flags = TandemDevices.FlagsOf(ps);
       device.value = TandemDevices.ValueOf(ps);
+      // Our own state too (as Look, OnHostWord): the hack's change keeps
+      // the device, and the session's end put back 0/0/0 (ForceOFF, every
+      // bit cleared) where nothing had read it (pass 5, 2026-12-15).
+      if !device.kept {
+        device.ownStatus = device.status;
+        device.ownFlags = device.flags;
+        device.ownValue = device.value;
+      }
     }
     device.hackBy = hack.player;
     device.hackUntil = now + hack.left;

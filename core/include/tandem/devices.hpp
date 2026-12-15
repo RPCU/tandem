@@ -78,9 +78,14 @@ public:
   bool Forget(const Key &key) { return m_devices.erase(key) > 0; }
   // The same on the host and on a guest that has every record.
   std::uint32_t Digest() const;
+  // Host: new devices a full record left out (Report, Judge's Full), told
+  // as `device not recorded`.
+  std::uint64_t Refused() const { return m_refused; }
+  void Refuse() { ++m_refused; }
 
 private:
   std::map<Key, proto::DeviceState> m_devices;
+  std::uint64_t m_refused{};
 };
 
 // Host: a save of ours loaded inside the session (Endpoint::OurWorldAnew,
@@ -333,7 +338,8 @@ private:
 // component, a nameless piece by the metre cell it broke in. The host keeps
 // every break it relays, a guest every break the host sent it (its own
 // back too), so the two match and the world digest covers them. Full: a
-// new piece is neither kept nor relayed (a guest's record could not follow).
+// new piece takes the place of the oldest (Forgotten counts those: a player
+// who comes later sees them whole).
 inline constexpr std::size_t kMaxFractureRecord = 2048;
 inline constexpr float kFractureCell = 1.f;
 
@@ -349,6 +355,7 @@ public:
   // the order it heard it in.
   std::uint32_t Digest() const;
   const std::vector<proto::Fracture> &InOrder() const { return m_order; }
+  std::uint64_t Forgotten() const { return m_forgotten; }
 
 private:
   using Piece = std::pair<std::uint64_t, std::uint64_t>; // entity, component (or cell)
@@ -356,6 +363,7 @@ private:
   std::set<Piece> m_keys;
   std::vector<proto::Fracture> m_order;
   std::uint32_t m_sum{};
+  std::uint64_t m_forgotten{};
 };
 
 // Guest: when to ask for the record again. As for the other domains

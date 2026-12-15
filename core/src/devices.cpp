@@ -11,8 +11,10 @@ std::optional<proto::DeviceState> Ledger::Report(proto::DeviceState state, bool 
   const auto key = KeyOf(state);
   const auto it = m_devices.find(key);
   if (it == m_devices.end()) {
-    if (m_devices.size() >= kMaxDevices)
+    if (m_devices.size() >= kMaxDevices) {
+      ++m_refused;
       return std::nullopt;
+    }
     state.revision = 1;
     m_devices.emplace(key, state);
     // The session learns what the device is (someone asked): a record to
@@ -382,11 +384,20 @@ FractureRecord::Piece FractureRecord::KeyOf(const proto::Fracture &fracture) {
 }
 
 bool FractureRecord::Note(const proto::Fracture &fracture) {
-  if (Full())
-    return false;
   const auto key = KeyOf(fracture);
-  if (!m_keys.insert(key).second)
+  if (m_keys.contains(key))
     return false;
+  if (Full()) {
+    // The oldest piece makes room (every game's record forgets the same:
+    // all note in the host's order). Refused, a long session's breaks
+    // stopped reaching even the players there (pass 5, 2026-12-15).
+    const auto oldest = KeyOf(m_order.front());
+    m_keys.erase(oldest);
+    m_sum -= consistency::Hasher{}.Add(oldest.first).Add(oldest.second).Value();
+    m_order.erase(m_order.begin());
+    ++m_forgotten;
+  }
+  m_keys.insert(key);
   m_order.push_back(fracture);
   m_sum += consistency::Hasher{}.Add(key.first).Add(key.second).Value();
   return true;

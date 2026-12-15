@@ -492,9 +492,21 @@ struct TandemObjects : Red::IScriptable {
             .qr = prop->orientation.r};
   }
 
-  // Another game moves this prop now (ours holds its instance to it).
+  // Another game moves this prop now (ours holds its instance to it). Not
+  // once that game has said nothing of it for props::kHoldUs (as
+  // PropDrawn): a motion whose rest never came as news (its owner gone, or
+  // the record's) left the prop another's for good, our V's touches on it
+  // skipped (pass 5, 2026-12-15).
   static bool PropTheirs(Red::EntityID entity, std::int32_t part) {
-    return Props().theirs.contains(KeyOf(entity, part));
+    auto &store = Props();
+    const auto it = store.theirs.find(KeyOf(entity, part));
+    if (it == store.theirs.end())
+      return false;
+    if (Runtime::Get().HostNowUs() > it->second.track.LastUs() + props::kHoldUs) {
+      store.theirs.erase(it);
+      return false;
+    }
+    return true;
   }
 
   // Another game's motion of this prop not taken here (a piece waiting for

@@ -233,14 +233,19 @@ TEST_CASE("the record of rests: the newest rest of each prop, bounded, its diges
   REQUIRE(nearest.size() == 1);
   CHECK(nearest.front().entity == kCone);
   CHECK(host.Around({7.f, 2.f, 3.f}, 100.f, 1).front().entity == kBin);
-  // Full: a new prop is not kept; a known one still moves.
+  // Full: a new prop takes the oldest's place (news, passed on: the players
+  // there hear it); a known one still moves.
   props::Record full;
   for (std::size_t i = 0; i < props::kMaxRecord; ++i)
     full.Note({.entity = 100 + i, .position = {static_cast<float>(i), 0.f, 0.f}});
   CHECK(full.Full());
-  CHECK_FALSE(full.Note({.entity = 1, .position = {-5.f, 0.f, 0.f}}));
+  CHECK(full.Note({.entity = 1, .position = {-5.f, 0.f, 0.f}}));
   CHECK(full.Refused() == 1);
-  CHECK(full.Note({.entity = 100, .position = {-5.f, 0.f, 0.f}}));
+  CHECK(full.Size() == props::kMaxRecord);
+  CHECK_FALSE(full.Knows({100, 0}));
+  CHECK(full.Knows({1, 0}));
+  CHECK(full.InOrder().back().entity == 1);
+  CHECK(full.Note({.entity = 101, .position = {-5.f, 0.f, 0.f}}));
 }
 
 TEST_CASE("a touch on a prop another game runs: told once it moved, put back unanswered, dropped "

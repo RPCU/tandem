@@ -673,7 +673,10 @@ pickup while they set the V) our own bags are not shown to the new world
 (`Endpoint::OurWorldAnew`); then `OurBagsAnew` shows them, or claims each
 stack for us and gives it to nobody, so the host takes it out of every
 game and nobody picks it up (the pack's copy is the real one). Bags are
-ours by the token of each drop since our last load (`m_droppedTokens`).
+ours by the token of each drop in the session (`m_droppedTokens`), asked
+about at every load: a bag shown after one load (the record given) is in
+the pack again when a later load is of a save from before it (kept per load
+until pass 5, 2026-12-15: shown, and in the pack).
 Tests: `endpoint_test.cpp` ("the host loads a save inside the session…"),
 `saving_test.cpp`. Read offline; not run.
 

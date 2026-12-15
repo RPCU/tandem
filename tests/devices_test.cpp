@@ -339,6 +339,22 @@ TEST_CASE("a device that comes into a guest's world: the host says what it is wh
   CHECK(s.hostGame.asked == 2);
   CHECK(s.aGame.words == 2);
   CHECK(s.host->Devices().Size() == 1);
+  // One the host's game has as the guest's copy is: nothing to say, and
+  // nothing recorded (every device a guest streamed in filled the record:
+  // pass 5, 2026-12-15).
+  const devices::Key bin{44, 45};
+  s.hostGame.world[bin] = {proto::kDeviceOn, 0, 7};
+  s.a->AskDevice({.entity = 44, .cls = 45, .status = proto::kDeviceOn, .value = 7});
+  REQUIRE(s.Run([&] { return s.hostGame.asked == 3; }));
+  s.RunFor(100ms);
+  CHECK(s.aGame.words == 2);
+  CHECK(s.host->Devices().Size() == 1);
+  CHECK(s.host->Devices().Find(bin) == nullptr);
+  // Later made something by the host's game: recorded then, and told.
+  s.hostGame.world[bin] = {proto::kDeviceOff, 0, 7};
+  s.host->ReportDevice({.entity = 44, .cls = 45, .status = proto::kDeviceOff, .value = 7});
+  REQUIRE(s.Run([&] { return s.aGame.words == 3; }));
+  CHECK(s.host->Devices().Size() == 2);
 }
 
 TEST_CASE("a guest converges on the host's devices although a third of them is lost") {
@@ -742,14 +758,24 @@ TEST_CASE("the fracture record keeps a piece once, by its name or its metre, in 
   CHECK(guest.Note(pane));
   CHECK(guest.Note(part));
   CHECK(guest.Digest() == host.Digest());
-  // Bounded: full, a new piece is not kept; a known one is still known.
-  devices::FractureRecord full;
-  for (std::size_t i = 0; i < devices::kMaxFractureRecord; ++i)
+  // Bounded: full, a new piece takes the oldest's place (kept and relayed:
+  // the players there see it break); every game's record forgets the same.
+  devices::FractureRecord full, follower;
+  for (std::size_t i = 0; i < devices::kMaxFractureRecord; ++i) {
     full.Note({.at = {static_cast<float>(i) * 2.f, 0.f, 0.f}});
+    follower.Note({.at = {static_cast<float>(i) * 2.f, 0.f, 0.f}});
+  }
   CHECK(full.Full());
-  CHECK_FALSE(full.Note({.at = {-50.f, 0.f, 0.f}}));
   CHECK(full.Has({.at = {0.5f, 0.f, 0.f}}));
-  CHECK_FALSE(full.Has({.at = {-50.f, 0.f, 0.f}}));
+  CHECK(full.Note({.at = {-50.f, 0.f, 0.f}}));
+  CHECK(full.Has({.at = {-50.f, 0.f, 0.f}}));
+  CHECK_FALSE(full.Has({.at = {0.5f, 0.f, 0.f}}));
+  CHECK(full.Size() == devices::kMaxFractureRecord);
+  CHECK(full.Forgotten() == 1);
+  CHECK(full.Has({.at = {2.f, 0.f, 0.f}}));
+  CHECK(follower.Note({.at = {-50.f, 0.f, 0.f}}));
+  CHECK(follower.Digest() == full.Digest());
+  CHECK_FALSE(full.Note({.at = {-50.f, 0.f, 0.f}}));
 }
 
 TEST_CASE("glass: what broke before a player joined is broken for it, and every record is the "

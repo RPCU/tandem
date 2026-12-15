@@ -65,7 +65,7 @@
   not run). **A guest's own save load**: every bag lying in the session
   is shown to its new world from its endpoint's copy of the host's word
   (`Endpoint::KeepWorldItem`; pass 4, read offline, not run); those its V
-  dropped before the load wait for the trip home's verdict: shown when its
+  dropped in the session wait for the trip home's verdict, at every load: shown when its
   V is given the record they left, else claimed and given to nobody (its
   pack, a save's from before them, holds the items: `Endpoint::OurBagsAnew`,
   [`progression.md`](progression.md), "Own bags after a load"). Mock player

@@ -221,6 +221,7 @@ names of `engine-access.md`.
 | `v slowed as entity` | degraded | fallback | `Time.reds` `SlowSelf` | our V slowed as an entity |
 | `radio not matched` | degraded | fallback | `Radio.reds` | a car's radio stays on another station |
 | `device not matched` | degraded | fallback | `Devices.reds` `Look` | a device stays as ours has it |
+| `device not recorded` | degraded | fallback | `net_thread.cpp` (`devices::Ledger` full, 4096) | a device new to the session is each game's own |
 | `device hack not played` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack not played on our copy (an action this version cannot build): its state follows, no look, no stimulus |
 | `device hack unattributed` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack played with no executor (its puppet not in our world): its NPCs react, the crime names nobody |
 | `police not spawned` | degraded | fallback | `Police.reds` `TakeSpawn` | units on foot fill in |
@@ -240,7 +241,7 @@ names of `engine-access.md`.
 | `summoned car unseen` | degraded | fallback | `Summons.reds` (no copy could be spawned of a partner's summoned car) | the car appears only when its owner gets in (its `Seat` spawns a copy) |
 | `prop not held` | degraded | fallback | `Props.reds` `Hold` (the entity here has no physical body of that index, nor a break of ours that let its pieces go) | another game's moving prop not shown moving here (`props.md`) |
 | `prop put back` | degraded | fallback | `Props.reds` `Answer` (no word in 2 s from the game that runs our area) | our instance of a prop we touched put back where it stood |
-| `prop not recorded` | degraded | fallback | `net_thread.cpp` (`props::Record` full, 1024) | a prop moved after that stands unmoved for a player who comes later |
+| `prop not recorded` | degraded | fallback | `net_thread.cpp` (`props::Record` full, 1024: the oldest forgotten) | a prop moved long before stands unmoved for a player who comes later |
 | `prop held colliding` | degraded | fallback | `Props.reds` `Freeze` (a world node's body whose node has no `filterData` to put back: a dynamic mesh or physical destruction node, `engine/nodeprops.cpp` `NodeHold`) | held or put somewhere kinematic with its collisions: it may shove its neighbours; never zeroed for good (it fell through everything once given back) |
 | `boss state` | degraded | fallback | `Bosses.reds` (a proxy whose weak spots are not its owner's count, or an owner's effect record our game lacks; the owner: a boss in a paired animation with a puppet, or wearing more effects or weak spots than a `BossState` carries, 24 and 32) | the boss proxy shows its own phase effects or plates for what differs; a paired grab plays on the owner's game only (`bosses.md`, Known limits) |
 | `held device unshared` | degraded | fallback | `RemoteView.reds` `Sample` (a device the takeover holds that is no sensor device: no aim to share) | its copies do not turn with our V's hands ([`remote-views.md`](remote-views.md)) |
