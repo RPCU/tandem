@@ -33,7 +33,9 @@ public:
   void SubmitHitTaken(const proto::HitTaken &hit);
   std::vector<proto::HitTaken> TakeLocalHitsTaken();
   // The status effects that show on our V (any order); true when the set
-  // changed (it goes out then).
+  // changed (it goes out then). The first of a game run goes out even
+  // empty: a game back from a crash under its old id (session.md) clears
+  // what its old game showed on its puppet everywhere.
   bool SubmitStatusVisuals(std::vector<std::uint64_t> records);
   std::optional<std::vector<std::uint64_t>> TakeStatusVisuals();
 
@@ -98,7 +100,7 @@ private:
   std::vector<proto::NpcReaction> m_reactions;                          // m_lock
   std::vector<consistency::Timed<proto::NpcVoice>> m_voices;            // m_lock
   std::vector<consistency::Timed<LocalVoice>> m_localVoices;            // m_lock
-  std::vector<std::uint64_t> m_statusSent;                              // game thread
+  std::optional<std::vector<std::uint64_t>> m_statusSent;               // game thread
   std::optional<std::vector<std::uint64_t>> m_statusLocal;              // m_lock
   std::map<proto::PlayerId, std::vector<std::uint64_t>> m_statusRemote; // m_lock
   std::uint32_t m_statusChanges{};                                      // m_lock
