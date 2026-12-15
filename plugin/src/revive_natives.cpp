@@ -102,6 +102,7 @@ struct TandemReviveRules : Red::IScriptable {
     return revive::ShowsStart(shown, reviver);
   }
   static float Progress(float now, float since) { return revive::Progress(now, since); }
+  static bool CarHolds(bool seated, float speed) { return revive::CarHolds(seated, speed); }
   static float SeenDistance(float w, float distance) { return revive::SeenDistance(w, distance); }
   // A reviver's done (revive::Done): 0 refused, 1 waits, 2 revived.
   static std::int32_t DoneOf(float distance, float speed, bool seated) {
@@ -251,6 +252,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(AfterLossWaits);
   RTTI_METHOD(ShowsStart);
   RTTI_METHOD(Progress);
+  RTTI_METHOD(CarHolds);
   RTTI_METHOD(SeenDistance);
   RTTI_METHOD(DoneOf);
   RTTI_METHOD(WaitingOf);

@@ -420,6 +420,10 @@ TEST_CASE("revive: our hold, 10 s, let go past 2.5 m (3 m seated), when hit, pau
   // Their car moves: paused; on foot, a speed is no matter.
   CHECK(hold(true, revive::kDown, 1.0f, true, false, 25.0f, 50.0f, 1.1f) == Hold::Paused);
   CHECK(hold(true, revive::kDown, 1.0f, false, false, 15.0f, 50.0f, 9.0f) == Hold::Runs);
+  // ...and the downed V's bar holds by the same rule, from its own seat.
+  CHECK(revive::CarHolds(true, 1.1f));
+  CHECK_FALSE(revive::CarHolds(true, revive::kStill));
+  CHECK_FALSE(revive::CarHolds(false, 9.0f));
   // The key: a press starts on the prompt's target, a release lets go (not
   // a test's hold).
   CHECK(revive::KeyOf(true, false, 0, 4, false) == 1);

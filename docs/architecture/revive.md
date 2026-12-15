@@ -162,7 +162,10 @@ IsDeathMenuBlocked` (wrapped, `TandemRevive.KeepsWorld`) says blocked, so
 VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   (the downed V's speed over 1 m/s, from its position, on both games) the
   prompt does not show and a hold already running waits, its bar saying
-  so; the downed V's game, which decides, keeps a done that comes while
+  so; the downed V's bar waits with it, by the same rule read from its
+  own seat and speed (`revive::CarHolds`, `Revive.reds`
+  `FollowReviverPause`: no word on the wire), so it no longer fills
+  while the reviver's hold is paused; the downed V's game, which decides, keeps a done that comes while
   its car moves and takes it once the car has stopped (the reviver still
   within 4 m, no cancel since, 30 s at most). The stand-up is the game's
   in the seat. **A wrecked, upside-down or sunken car** (`IsDestroyed`,

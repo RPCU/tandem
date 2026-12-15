@@ -193,6 +193,10 @@ public class TandemRevive {
   // Our hold waits while the car the downed V sits in moves; our V kept
   // from the car's own door prompt while it revives someone seated.
   private let m_holdPaused: Bool;
+  // Down, seated in a moving car: a reviver's hold waits (CarHolds), and
+  // our bar with it; the down tick's last time.
+  private let m_barPaused: Bool;
+  private let m_downTickAt: Float;
   private let m_lastRevival: Float;
   private let m_carRestricted: Bool;
 
@@ -565,6 +569,8 @@ public class TandemRevive {
     this.m_release = false;
     this.m_ours = false;
     this.m_viewSaid = false;
+    this.m_barPaused = false;
+    this.m_downTickAt = 0.0;
     this.ClearRevivers();
     this.m_calmSince = -1.0;
     this.m_aloneSince = -1.0;
@@ -678,7 +684,10 @@ public class TandemRevive {
         car.ForceBrakesUntilStoppedOrFor(20.0);
       }
     }
+    let dt = this.m_downTickAt > 0.0 ? MaxF(this.m_now - this.m_downTickAt, 0.0) : 0.0;
+    this.m_downTickAt = this.m_now;
     if this.m_reviver != 0u && this.m_bar == 2 {
+      this.FollowReviverPause(player, dt);
       this.SetBar(TandemReviveRules.Progress(this.m_now, this.m_reviverAt));
     }
     if TandemReviveRules.DropDue(this.m_now, this.m_lastDrop) {
@@ -692,6 +701,29 @@ public class TandemRevive {
     if TandemReviveRules.ViewDue(this.m_viewSaid, this.m_now, this.m_downAt) {
       this.m_viewSaid = true;
       this.SayView(player);
+    }
+  }
+
+  // Our car moves under our seated V: our revivers' holds wait, their
+  // progress kept (TandemReviveRules.CarHolds, the rule their games read
+  // from our seen speed), so our bar and their starts wait as well.
+  private func FollowReviverPause(player: ref<PlayerPuppet>, dt: Float) -> Void {
+    let held = TandemReviveRules.CarHolds(VehicleComponent.IsMountedToVehicle(this.m_game, player), this.m_speed);
+    if held {
+      this.m_reviverAt += dt;
+      let i = 0;
+      while i < ArraySize(this.m_reviverStarts) {
+        this.m_reviverStarts[i] += dt;
+        i += 1;
+      }
+      if !this.m_barPaused {
+        this.m_barPaused = true;
+        this.SetBarBottom(TandemText.Get("Revive-CarMoving"));
+        TandemNative.Log(s"revive: \(this.NameOf(this.m_reviver))'s revive of us waits: our car moves (\(this.m_speed) m/s)");
+      }
+    } else if this.m_barPaused {
+      this.m_barPaused = false;
+      this.SetBarBottom(TandemText.Get("Revive-StayDown"));
     }
   }
 
@@ -851,6 +883,7 @@ public class TandemRevive {
   private func ShowReviver(reviver: Uint32, at: Float) -> Void {
     this.m_reviver = reviver;
     this.m_reviverAt = at;
+    this.m_barPaused = false;
     this.ShowBar(2, TandemText.F("Revive-RevivingYou", this.NameOf(reviver)), TandemText.Get("Revive-StayDown"));
   }
 

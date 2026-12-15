@@ -271,6 +271,8 @@ float HoldLeft(std::uint32_t holding, std::uint32_t player, float now, float hol
   return std::max(0.0f, kHold - (now - holdAt));
 }
 
+bool CarHolds(bool seated, float speed) { return seated && speed > kStill; }
+
 Hold HoldOf(bool able, std::int32_t life, float distance, bool seated, bool testHold, float now,
             float holdAt, float health, float holdHealth, float partnerSpeed) {
   if (!able || distance < 0.0f || life != kDown)
@@ -279,7 +281,7 @@ Hold HoldOf(bool able, std::int32_t life, float distance, bool seated, bool test
     return Hold::Away;
   if (health < holdHealth - kHitBy)
     return Hold::Hit;
-  if (seated && partnerSpeed > kStill)
+  if (CarHolds(seated, partnerSpeed))
     return Hold::Paused;
   return Progress(now, holdAt) >= 1.0f ? Hold::Done : Hold::Runs;
 }

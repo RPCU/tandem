@@ -284,6 +284,11 @@ inline constexpr float kSeatedLetGo = 3.0f;
 inline constexpr float kTestGrace = 2.0f;
 // Health lost that is a hit (percents).
 inline constexpr float kHitBy = 0.5f;
+// A seated downed V's revive waits while its car moves (Paused): the
+// reviver's hold keeps its progress, and the downed V's bar follows it,
+// from its own seat and speed (no word on the wire: both games read the
+// same rule, the reviver from the downed V's seen speed).
+bool CarHolds(bool seated, float speed);
 // `distance` < 0: no puppet.
 Hold HoldOf(bool able, std::int32_t life, float distance, bool seated, bool testHold, float now,
             float holdAt, float health, float holdHealth, float partnerSpeed);
