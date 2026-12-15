@@ -624,6 +624,58 @@ TEST_CASE("takedowns: an action is answered only to the game that asked it, not 
   CHECK(answersHeard({host.get(), back.get()}) == 1);
 }
 
+TEST_CASE("takedowns: a game back under its old id holds nothing its old game held") {
+  // Pass 5: the host's takeover kept the old game's grabs and region hold;
+  // its puppet stays, so the NPC's game never saw "its holder is gone": the
+  // NPC stayed in the grab, or on the shoulder, for good, and the player's
+  // group waited on a gig its new game never held.
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
+  REQUIRE((host && a && b));
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return a->IsJoined() && b->IsJoined() && b->Players().size() == 3;
+  }));
+  const auto id = a->You();
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  host->SendNpcSpawn({.npc = 8, .record = 1});
+  host->SendNpcHold({.npc = 7, .player = id, .how = proto::NpcHoldKind::Carried});
+  host->SendNpcHold({.npc = 8, .player = host->You(), .how = proto::NpcHoldKind::Grappled});
+  a->SetRegionHold(true);
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return b->NpcHolds().contains(7) && b->NpcHolds().contains(8) &&
+           host->RegionHolders().contains(id);
+  }));
+
+  // a's game crashes and comes back under its id before its link timed out.
+  a.reset();
+  PumpFor({host.get(), b.get()}, kFast.takeover + 100ms);
+  auto back = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE(back);
+  bool returned = false, ourGameFreed = false;
+  REQUIRE(Pump({host.get(), back.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    returned |= i == 0 && Has<events::PlayerReturned>(events);
+    for (const auto &event : events)
+      if (const auto *hold = std::get_if<events::HostNpcHold>(&event);
+          i == 0 && hold && hold->hold.npc == 7 && hold->hold.player == proto::kNoPlayer)
+        ourGameFreed = true;
+    return back->IsJoined() && returned && !b->NpcHolds().contains(7);
+  }));
+  REQUIRE(back->You() == id);
+  // Its old game's hold ended for everyone, our own game included; the
+  // host's own hold stands; its region hold ended.
+  CHECK(ourGameFreed);
+  CHECK(!host->NpcHolds().contains(7));
+  CHECK(host->NpcHolds().contains(8));
+  CHECK(b->NpcHolds().contains(8));
+  CHECK(!host->RegionHolders().contains(id));
+  PumpFor({host.get(), back.get(), b.get()}, 200ms);
+  CHECK(!b->RegionHolders().contains(id));
+  CHECK(!back->NpcHolds().contains(7));
+}
+
 TEST_CASE("an NPC's hit on a guest reaches that guest only, whole") {
   const auto port = NextPort();
   std::string error;
@@ -1165,6 +1217,22 @@ TEST_CASE(
       if (i == 1)
         seen[1].Add(events);
     });
+    CHECK(seen[1].items.empty());
+  }
+  SUBCASE("another load before the verdict: the bag still waits for it") {
+    // Pass 5: the second load forgot the first's waiting bags (their tokens
+    // cleared then) and showed them unasked, twice its items where the
+    // save was from before the drop.
+    a->OurWorldAnew();
+    PumpFor({host.get(), a.get()}, 200ms, [&](std::size_t i, const auto &events) {
+      if (i == 1)
+        seen[1].Add(events);
+    });
+    CHECK(seen[1].items.empty());
+    a->OurBagsAnew(false);
+    REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) {
+      return !host->WorldItems().contains(theirs) && a->WorldItems().empty();
+    }));
     CHECK(seen[1].items.empty());
   }
 }

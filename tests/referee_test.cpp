@@ -1570,6 +1570,33 @@ TEST_CASE("referee: a waypoint, a tracked objective included, is its player's, a
   CHECK(Rules(guest).empty());
 }
 
+TEST_CASE("referee: a hold of a player's old game ends when a new game of it comes back") {
+  // Pass 5: a game back under its old id before its link timed out (the
+  // host's takeover) kept its old game's grabs: the NPC stayed in a grab, or
+  // on the puppet's shoulder, nobody's game would ever end.
+  auto guest = Guest();
+  guest.Received(1, proto::Epoch{.player = 3, .epoch = 1, .reason = proto::kEpochJoin}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = 1}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = 2}, kSecond);
+  guest.Received(1, proto::NpcHold{.npc = 1, .player = 3, .how = proto::NpcHoldKind::Carried},
+                 2 * kSecond);
+  guest.Received(1, proto::NpcHold{.npc = 2, .player = 3, .how = proto::NpcHoldKind::Carried},
+                 2 * kSecond);
+  // Back: its join epoch again. The host frees npc 1 at once; npc 2 never.
+  guest.Received(1, proto::NpcHold{.npc = 1}, 5 * kSecond);
+  guest.Received(1, proto::Epoch{.player = 3, .epoch = 1, .reason = proto::kEpochJoin},
+                 5 * kSecond);
+  guest.Tick(6 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(8 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"stuck.after-return"});
+  // Its new game's own hold is its own.
+  guest.Received(1, proto::NpcHold{.npc = 1, .player = 3, .how = proto::NpcHoldKind::Carried},
+                 9 * kSecond);
+  guest.Tick(12 * kSecond);
+  CHECK(Rules(guest).empty());
+}
+
 TEST_CASE("referee: states held and never released") {
   auto guest = Guest();
   guest.Received(1, proto::NpcSpawn{.npc = 1}, kSecond);

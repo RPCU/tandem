@@ -608,11 +608,21 @@ calls it lost 2 s later. While lost (`RelayLink::Holding`, at most
 `kHoldMs`, 20 s) the session does not judge the peers it carries (their
 ENet backstop is set past the hold when they connect), the link asks every
 0.5 s, and the relay's refusals are not taken as final (a restarted replica
-says "no session" until the host is back). When it answers, the host asks
+says "no session" until the host is back). A refusal never counts as
+hearing the relay. A registered host refused with session taken (5) moved:
+its public address changed (NAT rebinding, an address renewed) and the
+relay holds its session for the old one until that idles out (2 min); it
+registers at once under a new secret (`RelayLink::OnRefused`: a new
+session, its status error says so; relayed guests come back by host ID or
+code, a code not kept changes). Its host ID refused (2, no session; 7)
+reads `hostBound` unknown; 2 also calls the relay lost at once and asks it
+(its answer: Registered, a relay that restarted, or 5). When it answers, the host asks
 for its code back and each relayed peer gets a ping and a full timeout to
 be heard again. Past the hold a guest's link fails (its session ends, and
 the plugin joins again by secret at `RelayStatus::at` every 5 s,
-`net_thread.cpp`), and a host's starts over at the configured address
+`net_thread.cpp`; a secret the relay no longer has, `net::kRelayNoSession`,
+is dropped for the host's ID from its card, else tandem.ini's ID or the
+code, and with none the guest stops), and a host's starts over at the configured address
 (another replica, a new code). Before this, a relay gap longer than the
 5 s session timeout ended every relayed session: guests came back as new
 players after the host's 20 s refresh. These waits (and a host's choice

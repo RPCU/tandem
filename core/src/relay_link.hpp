@@ -85,6 +85,10 @@ private:
   void ToRelay(const std::vector<std::uint8_t> &bytes, enet_uint32 now);
   void OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 now);
   void OnError(std::uint8_t code);
+  // Host, registered: a refusal (its session taken or not found).
+  void OnRefused(std::uint8_t code, enet_uint32 now);
+  // Host: a secret drawn for a new session.
+  void NewSecret();
   void OnRedirect(const std::uint8_t *body, std::size_t length, enet_uint32 now);
   // Host: registering anew at the configured address (after a failure, or
   // a relay that stayed silent).

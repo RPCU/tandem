@@ -1128,7 +1128,20 @@ public class TandemTakedowns extends ScriptableSystem {
       return; // ours: our V already plays it
     }
     if this.Owns(event.npc) {
-      return; // an NPC we run: HostKeep frees it when its holder is gone
+      // An NPC we run: HostKeep frees it when its holder is gone. The host's
+      // release of another player's hold on it says that player's game is
+      // gone, or is a new one back under its id whose puppet stays (it
+      // holds nothing: Endpoint::FreeHoldsOf), so ours lets go now.
+      let ours = this.Find(event.npc);
+      if event.player == 0u && IsDefined(ours) && ours.player != this.m_you {
+        let body = this.BodyOf(event.npc);
+        if IsDefined(body) {
+          this.Free(body, ours, true);
+        }
+        this.Forget(event.npc);
+        TandemNative.Log(s"takedowns: \(event.npc) let go: player \(ours.player)'s game holds it no more");
+      }
+      return;
     }
     let game = this.GetGameInstance();
     let proxy = this.BodyOf(event.npc);

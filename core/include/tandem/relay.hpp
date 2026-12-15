@@ -38,6 +38,15 @@
 namespace tandem::net {
 inline constexpr std::uint16_t kDefaultRelayPort = 27460;
 inline constexpr std::size_t kJoinCodeSize = 6;
+// A guest's link failed with these words: the relay has no session for its
+// secret (ErrNoSession: the host left, or its game restarted with a new
+// one). The plugin joins again by the host's ID or code, not by the secret.
+inline constexpr std::string_view kRelayNoSession =
+    "the session is not on the relay (the host left)";
+// ...and a join by a host ID refused: the host takes none (HostJoinable not
+// set: invite only, or full).
+inline constexpr std::string_view kRelayHostNotOpen =
+    "the host is not open to a join by its ID (invite only, or full)";
 
 using RelaySecret = std::array<std::uint8_t, 16>;
 using RelayToken = std::array<std::uint8_t, 32>;

@@ -386,11 +386,14 @@ void Endpoint::NoteVendorGone(const proto::NpcGone &gone, std::vector<SessionEve
 }
 
 void Endpoint::NoteDeath(const proto::NpcGone &gone) {
+  // A knocked-out body that goes any other way (away, disposed of) is not
+  // killed where it lay any more: forgotten, or the record filled up with
+  // them in a long session and a later knock-out was never upgraded.
+  auto down = m_downPlaced.extract(gone.npc);
   if (gone.reason != proto::kGoneDead && gone.reason != proto::kGoneKnockedOut)
     return;
   const auto placed = m_npcPlaced.find(gone.npc);
   const auto spawn = m_npcs.find(gone.npc);
-  auto down = m_downPlaced.extract(gone.npc);
   proto::NpcDeath death;
   if (placed != m_npcPlaced.end() && spawn != m_npcs.end()) {
     // Where our game last said it stood (SendNpcStates keeps the spawn there).
@@ -736,6 +739,8 @@ void Endpoint::InheritNpcsOf(proto::PlayerId owner, bool gone, std::vector<Sessi
     if (Sees(m_you, owner))
       out.push_back(events::HostNpcGone{away});
     m_corpseWitnesses.erase(it->first);
+    m_corpses.erase(it->first);
+    m_askers.erase(it->first);
     it = m_corpseOwner.erase(it);
   }
 }

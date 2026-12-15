@@ -284,6 +284,9 @@ private:
   std::map<std::pair<proto::PlayerId, proto::PlayerId>, Since> m_revives; // reviver, target
   std::map<proto::PlayerId, std::uint64_t> m_wasDownUs;                   // last seen down at
   std::map<proto::PlayerId, std::uint64_t> m_leftUs;                      // left the roster at
+  // A game back under a player id we knew (its join epoch), when: its old
+  // game's holds are freed (Endpoint::FreeHoldsOf).
+  std::map<proto::PlayerId, std::uint64_t> m_returnedUs;
   std::optional<Since> m_ringing;
   // One-shots.
   std::set<std::pair<std::uint64_t, std::uint32_t>> m_rewards;

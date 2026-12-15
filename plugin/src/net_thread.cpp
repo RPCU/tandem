@@ -109,6 +109,9 @@ struct NetThread::Impl {
   // Guest: the host's card heard and noted on its recent entry.
   std::optional<net::HostKey> hostKey;
   std::optional<proto::HostCard> cardNoted;
+  // Guest: the secret died (the host's game restarted: the relay has no
+  // session for it), and the host's card gave its ID: joined again by it.
+  std::optional<net::HostId> rejoinHostId;
   // Consistency: what the player is told (never twice in a short while),
   // and whether our last session was lost (to say we are back).
   consistency::NoticeGate notices;
@@ -189,7 +192,9 @@ struct NetThread::Impl {
 
   // Once in the session, joining again goes by its secret alone: the code
   // has likely expired, and a host that restarted has a new code anyway (a
-  // stale code would only spend the relay's lookups).
+  // stale code would only spend the relay's lookups). A secret the relay no
+  // longer knows is dropped (Run): then the host's ID, tandem.ini's or its
+  // card's, else the code.
   std::optional<net::RelayOptions> RelayOf() const {
     if (config.relay.empty())
       return std::nullopt;
@@ -209,6 +214,8 @@ struct NetThread::Impl {
       options.hostOpen = config.campaign != Config::Campaign::Invite;
     } else if (!relaySecret && !config.hostId.empty()) {
       options.hostId = net::ParseHostId(config.hostId);
+    } else if (!relaySecret && rejoinHostId) {
+      options.hostId = rejoinHostId;
     }
     if (relaySecret && !relayAt.empty()) {
       net::ParseRelayAddress(relayAt, options.address, options.port);
@@ -293,6 +300,35 @@ struct NetThread::Impl {
         log::Warn("not joining again: {}", ended);
         Publish(SessionStatus::State::Failed, ended);
         return;
+      }
+      // Joined again by the session's secret, the relay has no session for
+      // it any more (the host's game left or restarted with a new one): it
+      // is dead. The host's ID from its card finds its new session once it
+      // is back (asked every 5 s, as tandem.ini's ID; the code if the host
+      // is not open to a join by its ID), else tandem.ini's ID or the code;
+      // with none, nothing can.
+      if (relaySecret && ended.find(net::kRelayNoSession) != std::string::npos) {
+        relaySecret.reset();
+        relayAt.clear();
+        rejoinHostId.reset();
+        if (cardNoted)
+          rejoinHostId = cardNoted->id;
+        codeTries = 0;
+        if (!rejoinHostId && config.hostId.empty() && config.joinCode.empty()) {
+          log::Warn("not joining again: {}, and no host ID or join code finds its new session",
+                    ended);
+          Publish(SessionStatus::State::Failed, std::string(net::kRelayNoSession));
+          return;
+        }
+        log::Info("the session's secret is gone from the relay: joining again by the host's {}",
+                  rejoinHostId || !config.hostId.empty() ? "ID" : "join code");
+      } else if (rejoinHostId && !relaySecret && config.hostId.empty() &&
+                 !config.joinCode.empty() &&
+                 ended.find(net::kRelayHostNotOpen) != std::string::npos) {
+        // Not open to a join by its card's ID (invite only): the code, its
+        // 3 tries.
+        rejoinHostId.reset();
+        codeTries = 0;
       }
       if (!config.joinCode.empty() && !relaySecret && codeTries >= 3) {
         log::Warn("not joining again: code {} led to no session",
