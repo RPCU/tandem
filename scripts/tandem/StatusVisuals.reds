@@ -301,6 +301,10 @@ public class TandemStatusVisuals {
       this.Forget(shown);
       shown.body = body.GetEntityID();
     }
+    // The hands first, before anything starts: a material begun this frame
+    // (Show) is put on the weapons held now, which FollowWeapons after it
+    // read as newly drawn (its first frame, a new body) and enabled again.
+    this.FollowWeapons(shown, body);
     if moved || rebuilt || NotEquals(hidden, shown.hidden) {
       shown.hidden = hidden;
       let wanted: array<TweakDBID>;
@@ -309,7 +313,6 @@ public class TandemStatusVisuals {
       }
       this.Show(shown, body, wanted);
     }
-    this.FollowWeapons(shown, body);
   }
 
   // A material on its weapons stays on what its hands hold: a weapon drawn
