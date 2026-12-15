@@ -185,12 +185,16 @@ TEST_CASE("posture: the join, far from the host's cinematic, once a scene") {
   CHECK(answer.stance == Stance::Free);
   CHECK(answer.offer == Offer::Join);
   CHECK_FALSE(answer.joinGated);
-  // Nearer (JoinOffer 0, as it is): it stays up.
-  CHECK(posture.Update(Beside(90.f, 4)).offer == Offer::Join);
   // Taken (the regroup is under way): closed, not offered again this scene.
   posture.Taken(Offer::Join);
   CHECK(posture.Answer().offer == Offer::None);
   CHECK(posture.Update(far).offer == Offer::None);
+  // Walked within reach (JoinOffer 0): spent, not offered again this scene
+  // (pressed beside the host it was a loading screen to where we stood).
+  story::Posture walked;
+  CHECK(walked.Update(far).offer == Offer::Join);
+  CHECK(walked.Update(Beside(90.f, 4)).offer == Offer::None);
+  CHECK(walked.Update(far).offer == Offer::None);
   // The cinematic ends (JoinOffer 2), another begins: offered anew.
   CHECK(posture.Update(Beside(150.f, 3)).offer == Offer::None);
   CHECK(posture.Update(far).offer == Offer::Join);
@@ -243,8 +247,9 @@ TEST_CASE("posture: a place to watch a staged scene from, once a play") {
   CHECK(posture.Update(next).offer == Offer::Place);
   posture.Taken(Offer::Place);
   CHECK(posture.Update(next).offer != Offer::Place);
-  // Never: no staged scene, a tier 2 one, the scene not replayed here, far.
-  for (int which = 0; which < 4; ++which) {
+  // Never: no staged scene, a tier 2 one, the scene not replayed here, far,
+  // our V in a vehicle (the place is a teleport: a seat holds against it).
+  for (int which = 0; which < 5; ++which) {
     story::Posture none;
     auto in = staged(which == 3 ? 60.f : 45.f);
     if (which == 0)
@@ -253,6 +258,8 @@ TEST_CASE("posture: a place to watch a staged scene from, once a play") {
       in.sceneTier = 2;
     else if (which == 2)
       in.sceneOn = false;
+    else if (which == 4)
+      in.watch.inVehicle = true;
     INFO("case " << which);
     CHECK(none.Update(in).offer != Offer::Place);
   }

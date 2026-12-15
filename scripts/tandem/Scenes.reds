@@ -63,10 +63,11 @@ public class TandemScenePlaced {
 // (guest).
 public class TandemSceneFrame extends DelayCallback {
   public let scenes: wref<TandemScenes>;
+  public let chain: Int32;
 
   public func Call() -> Void {
     if IsDefined(this.scenes) {
-      this.scenes.Frame();
+      this.scenes.Frame(this.chain);
     }
   }
 }
@@ -108,8 +109,20 @@ public class TandemScenes {
   private let m_cameraMode: Bool;
   private let m_hostTier: Int32;
   private let m_frameOn: Bool;
+  // "Leave the camera": its key pressed since the camera went live.
+  private let m_cameraOffArmed: Bool;
+  // The chain of frames running (each frame schedules the next), and when
+  // its last frame came (real time): one dropped is started anew
+  // (StartFrames), as the curtain's (Curtain.reds Run).
+  private let m_frameChain: Int32;
+  private let m_frameLast: Float;
   private let m_camera: EntityID;
   private let m_cameraAsked: Bool;
+  // A watch camera blending back to our own eyes (Deactivate's 0.4 s): its
+  // entity deleted once the blend is over, not in the middle of it (the
+  // blend's source gone under it), at this real time (0: none waits).
+  private let m_cameraOld: EntityID;
+  private let m_cameraOldAt: Float;
   private let m_cameraLive: Bool;
   private let m_cameraOff: Bool;
   private let m_cameraLogged: Bool;
@@ -761,6 +774,8 @@ public class TandemScenes {
     }
     ArrayClear(this.m_voices);
     this.End();
+    // (No tick of ours after the session to wait for its blend.)
+    this.DeleteOldCamera(true);
     TandemStory.ActorsClear();
   }
 
@@ -783,6 +798,7 @@ public class TandemScenes {
   }
 
   public func GuestTick(now: Float) -> Void {
+    this.DeleteOldCamera();
     if this.m_mode == 0 || now - this.m_lastTick < 0.2 {
       return;
     }
@@ -1028,11 +1044,18 @@ public class TandemScenes {
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
     TandemNative.HookRan(n"Scenes.TandemScenes.OnAction");
     // Watching through the host's camera: the key leaves it.
-    if this.m_cameraLive && Equals(ListenerAction.GetName(action), n"Choice1")
-      && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
-      this.m_cameraOff = true;
-      TandemNative.Log("scene: the player leaves the host's camera");
-      return true;
+    // Only a press seen while the camera is live arms its release: one
+    // begun before (the same key picked a dialogue option as the cutscene
+    // began) left the camera at once.
+    if this.m_cameraLive && Equals(ListenerAction.GetName(action), n"Choice1") {
+      if ListenerAction.IsButtonJustPressed(action) {
+        this.m_cameraOffArmed = true;
+      } else if this.m_cameraOffArmed && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
+        this.m_cameraOffArmed = false;
+        this.m_cameraOff = true;
+        TandemNative.Log("scene: the player leaves the host's camera");
+        return true;
+      }
     }
     if this.m_watchOpen {
       let step = TandemOfferKey.Step(this.m_game, action, this.m_watchHeld);
@@ -1063,6 +1086,10 @@ public class TandemScenes {
       TandemNative.Log("scene: no place to watch from (no scene, or the host is not drawn)");
       return;
     }
+    if TandemScenes.Seated(this.m_game, player) {
+      TandemNative.Log("scene: no place to watch from (our V is seated: a vehicle or a workspot)");
+      return;
+    }
     this.ListBodies(true);
     let own = player.GetWorldPosition();
     let spot = TandemStory.WatchSpot(host.X, host.Y, host.Z, own.X, own.Y, own.Z);
@@ -1082,11 +1109,24 @@ public class TandemScenes {
     TandemNative.Log(s"scene: watching from \(ground.point.X) \(ground.point.Y) \(ground.point.Z)");
   }
 
+  // Our V sits in a vehicle or a workspot (final.reds 2.51 VehicleComponent
+  // .IsMountedToVehicle, WorkspotGameSystem.IsActorInWorkspot): never moved
+  // by a teleport of ours.
+  public static func Seated(game: GameInstance, player: ref<PlayerPuppet>) -> Bool {
+    return VehicleComponent.IsMountedToVehicle(game, player) || GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player);
+  }
+
   // An actor walked into where our V stands: a small step out, each tick,
   // until clear (the scene's actors go where the host's scene puts them).
   private func KeepClear() -> Void {
     let player = GetPlayer(this.m_game);
     if !this.m_on || ArraySize(this.m_actors) == 0 || !IsDefined(player) {
+      return;
+    }
+    // Seated (a car, a ride along beside an NPC driver, a workspot): the
+    // seat holds our V; a teleport out of it every check fought the mount.
+    if TandemScenes.Seated(this.m_game, player) {
+      this.m_pushed = false;
       return;
     }
     this.ListBodies(false);
@@ -1120,8 +1160,20 @@ public class TandemScenes {
   }
 
   private func StartFrames() -> Void {
+    let now = TandemClock.Real(this.m_game);
+    // The frames stopped coming while we thought them running (their
+    // callback dropped): nothing started them again, and what only a frame
+    // does never happened ("Stop watching", our own eyes back, the host's
+    // view live). A chain anew; the old one, should it come back, is not
+    // ours any more.
+    if this.m_frameOn && now - this.m_frameLast > 1.0 {
+      this.m_frameOn = false;
+      TandemNative.Log("scene: its frames had stopped: started again");
+    }
     if !this.m_frameOn && this.WantsFrames() {
       this.m_frameOn = true;
+      this.m_frameLast = now;
+      this.m_frameChain += 1;
       this.ScheduleFrame();
     }
   }
@@ -1129,11 +1181,16 @@ public class TandemScenes {
   private func ScheduleFrame() -> Void {
     let frame = new TandemSceneFrame();
     frame.scenes = this;
+    frame.chain = this.m_frameChain;
     // 0 s: the next frame. Real time: not slowed by time dilation.
     GameInstance.GetDelaySystem(this.m_game).DelayCallback(frame, 0.0, false);
   }
 
-  public func Frame() -> Void {
+  public func Frame(chain: Int32) -> Void {
+    if chain != this.m_frameChain {
+      return;
+    }
+    this.m_frameLast = TandemClock.Real(this.m_game);
     if this.m_play != 0 && (this.m_hostTier == 5 || this.m_testCamera) {
       this.HostFrame();
     } else if this.m_on && this.m_tier == 5 {
@@ -1214,6 +1271,7 @@ public class TandemScenes {
       let player = GetPlayer(this.m_game);
       if IsDefined(player) {
         TandemText.Hint(this.m_game, n"TandemCamera", n"Choice1", true, TandemText.Get("Scene-LeaveCamera"), inkInputHintHoldIndicationType.Press);
+        this.m_cameraOffArmed = false;
         player.RegisterInputListener(this, n"Choice1");
       }
       TandemNative.Log(s"scene: watching through the host's camera (fov \(view.fov))");
@@ -1222,8 +1280,11 @@ public class TandemScenes {
 
   // Our own eyes again; the camera body goes.
   private func ReleaseCamera() -> Void {
+    this.DeleteOldCamera();
+    let blending = false;
     if this.m_cameraLive {
       this.m_cameraLive = false;
+      blending = true;
       let body = GameInstance.FindEntityByID(this.m_game, this.m_camera);
       let lens = IsDefined(body) ? body.FindComponentByType(n"gameCameraComponent") as CameraComponent : null;
       if IsDefined(lens) {
@@ -1238,8 +1299,24 @@ public class TandemScenes {
     }
     if this.m_cameraAsked {
       this.m_cameraAsked = false;
-      TandemEntities.Delete(this.m_camera);
+      if blending {
+        this.DeleteOldCamera();
+        this.m_cameraOld = this.m_camera;
+        this.m_cameraOldAt = TandemClock.Real(this.m_game) + 0.5;
+      } else {
+        TandemEntities.Delete(this.m_camera);
+      }
     }
+  }
+
+  // The camera that blended back, deleted once its blend is over (`force`:
+  // now, the session ends).
+  private func DeleteOldCamera(opt force: Bool) -> Void {
+    if this.m_cameraOldAt <= 0.0 || (!force && TandemClock.Real(this.m_game) < this.m_cameraOldAt) {
+      return;
+    }
+    this.m_cameraOldAt = 0.0;
+    TandemEntities.Delete(this.m_cameraOld);
   }
 
   // ---- commands (tools/game.sh cmd story scene …) ----

@@ -110,6 +110,11 @@ void Story::WorldAnew() {
   for (auto &slot : m_posePaused)
     slot.store(0);
   SetPrivate(false);
+  // Who watches through our eyes is the new script's to learn again from
+  // the others' flags, told again (their StoryState): its spectators start
+  // empty, and one that stopped meanwhile never said so to it, so our view
+  // went out for nobody for the rest of the session.
+  m_viewWanted = false;
 }
 
 void Story::Note(const StoryInbound &inbound) {

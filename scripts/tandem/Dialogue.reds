@@ -457,7 +457,11 @@ public class TandemDialogue {
       }
       return;
     }
-    let selected = this.m_shown ? this.m_cursor : (this.m_call ? this.m_callCursor : -1);
+    // The widget has one cursor, the active hub's: while the game's own hub
+    // is active (our V's own conversation, a vendor's talk) it is that hub's,
+    // and ours forced on it moved the highlight off the option the game
+    // would pick (read offline 2026-12-15). Ours is drawn inactive then.
+    let selected = this.GameHubActive() ? -1 : (this.m_shown ? this.m_cursor : (this.m_call ? this.m_callCursor : -1));
     // A call's (phone-style) hub: held and shown is drawn (TandemHolding);
     // a stand-in's: every option spawned too.
     let call = this.m_call && !this.m_shown;
@@ -789,6 +793,9 @@ public class TandemDialogue {
     let distance = this.m_story.DistanceToHost();
     if !phoneLock && (distance < 0.0 || distance > 25.0 || this.m_story.HostBusy()) {
       TandemNative.Log(s"choice: hub not shown (\(this.m_story.HostBusy() ? "the host's private scene" : "too far from the host"))");
+      // The host's hub before this one, still held, is not the host's any
+      // more: its options stayed up until the host picked or closed.
+      this.CloseHub();
       return;
     }
     let data: ListChoiceHubData;
@@ -993,7 +1000,10 @@ public class TandemDialogue {
     }
     let name = ListenerAction.GetName(action);
     let count = ArraySize(this.m_pendingTexts);
-    if count == 0 {
+    // The game's own hub active: its keys and the board's cursor are its own
+    // (as for a call's choices above): ours moved the game's selection and
+    // its apply sent the host a suggestion of ours.
+    if count == 0 || this.GameHubActive() {
       return false;
     }
     if ListenerAction.IsButtonJustPressed(action) && (Equals(name, n"ChoiceScrollUp") || Equals(name, n"ChoiceScrollDown")) {
