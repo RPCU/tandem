@@ -133,6 +133,8 @@ Waiting WaitingOf(bool present, float now, float since, float speed) {
   return Waiting::Keep;
 }
 
+bool ReviverStale(float now, float since) { return now - since > kReviverStale; }
+
 bool Calm(std::int32_t flags) { return (flags & kFights) == 0; }
 
 float CalmSince(bool calm, float since, float now) {

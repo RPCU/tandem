@@ -648,6 +648,10 @@ public class TandemTakedowns extends ScriptableSystem {
   private func HostKeep(held: ref<TandemHeldNpc>) -> Bool {
     let body = this.BodyOf(held.npc);
     if !IsDefined(body) {
+      // Its body is gone from our world (streamed out with its holder's
+      // puppet): the hold ends for everyone too, not only here.
+      this.Announce(held.npc, 0u, 0, n"None");
+      TandemNative.Log(s"takedowns: \(held.npc) let go: its body left our world");
       return false;
     }
     if held.player == this.m_you {
@@ -820,7 +824,10 @@ public class TandemTakedowns extends ScriptableSystem {
     let dead = IsDefined(body) && body.IsDead();
     let defeated = IsDefined(body) && ScriptedPuppet.IsDefeated(body);
     let unconscious = IsDefined(body) && ScriptedPuppet.IsUnconscious(body);
-    return TandemTakedownRules.Early(IsDefined(body), IsDefined(puppet), IsDefined(held) && held.player != event.player, event.action, dead, defeated, unconscious);
+    // A proxy is no body of ours to act on: handed to another game between
+    // the request's arrival and this tick, its owner answers no more here.
+    let ours = IsDefined(body) && !TandemOwn.IsProxy(this.GetGameInstance(), body.GetEntityID());
+    return TandemTakedownRules.Early(ours, IsDefined(puppet), IsDefined(held) && held.player != event.player, event.action, dead, defeated, unconscious);
   }
 
   // A finisher's condition gone, a carry of one standing, a drop or throw of

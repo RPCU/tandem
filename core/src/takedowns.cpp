@@ -89,5 +89,7 @@ std::int32_t Late(std::int32_t kind, bool finisherHolds, bool dead, bool defeate
   return 0;
 }
 
-bool NeedsScene(std::int32_t kind) { return kind != kRelease; }
+bool NeedsScene(std::int32_t kind) {
+  return kind != kRelease && kind != kDrop && kind != kThrow && kind != kDispose;
+}
 } // namespace tandem::takedowns

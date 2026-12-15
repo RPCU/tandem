@@ -59,12 +59,18 @@ TEST_CASE("a guest's request: nothing here, someone else's, a grab of one down")
   CHECK(Early(true, true, false, kPickUp, true, false, false) == 0);
 }
 
-TEST_CASE("the reach is asked of grabs and pick-ups, the scene of all but a release") {
+TEST_CASE("the reach is asked of grabs and pick-ups, the scene of all but a let-go") {
   CHECK(NeedsReach(kGrab));
   CHECK(NeedsReach(kPickUp));
   CHECK_FALSE(NeedsReach(kTakedown));
   CHECK(NeedsScene(kGrab));
+  CHECK(NeedsScene(kTakedown));
+  CHECK(NeedsScene(kPickUp));
+  // A V that let go on its own game: refused, the body stayed on its puppet.
   CHECK_FALSE(NeedsScene(kRelease));
+  CHECK_FALSE(NeedsScene(kDrop));
+  CHECK_FALSE(NeedsScene(kThrow));
+  CHECK_FALSE(NeedsScene(kDispose));
 }
 
 TEST_CASE("a guest's request: a finisher's condition, a carry, a drop of what they hold") {

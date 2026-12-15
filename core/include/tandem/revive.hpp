@@ -173,6 +173,13 @@ enum class Waiting : std::uint8_t {
 };
 inline constexpr float kWaitFor = 30.0f;
 Waiting WaitingOf(bool present, float now, float since, float speed);
+// A reviver whose hold, started at `since`, said neither its stop nor its
+// done in kHold + kWaitFor (its game's scripts began anew under it: the
+// host's save load runs no session end, research re.md §13.349): no longer
+// one reviving us, else its bar stood full and our kDownFor never ran. A
+// done it says later still stands us up.
+inline constexpr float kReviverStale = kHold + kWaitFor;
+bool ReviverStale(float now, float since);
 
 // ---- out: the respawn ----
 

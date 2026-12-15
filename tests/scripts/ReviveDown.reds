@@ -37,6 +37,17 @@ public abstract class VmStubsReviveDown {
   public static func TandemReviveRules_Progress(now: Float, since: Float) -> Float {
     return (now - since) / 10.0;
   }
+
+  // kReviverStale 40 s.
+  public static func TandemReviveRules_ReviverStale(now: Float, since: Float) -> Bool {
+    return now - since > 40.0;
+  }
+}
+
+@addMethod(TandemRevive)
+public func VmTestReviversGone(others: array<Uint32>, now: Float) -> Void {
+  this.m_now = now;
+  this.ReviversGone(others);
 }
 
 @addMethod(TandemRevive)
@@ -84,6 +95,19 @@ public class TandemVmTestReviveDown {
     TandemVmEqualStr(revive.VmTestRevivers(), "shown 2 reviving 1 waiting 0", "on our bar");
     revive.VmTestRevivedBy(2u, 1);
     TandemVmEqualStr(TandemVmGetStr("log"), "revive: Judy stopped reviving us", "said");
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 0 reviving 0 waiting 0", "off our bar");
+  }
+
+  // Judy's hold says nothing more (her game's scripts began anew under it,
+  // her save load): kept 40 s, then off our bar, our 120 s run again.
+  public static func TestSilentReviver() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    revive.VmTestRevivedBy(2u, 0);
+    revive.VmTestReviversGone([2u], 140.0);
+    TandemVmEqualStr(revive.VmTestRevivers(), "shown 2 reviving 1 waiting 0", "40 s: still reviving");
+    revive.VmTestReviversGone([2u], 141.0);
+    TandemVmEqualStr(TandemVmGetStr("log"), "revive: our reviver (player 2) said nothing more of its hold in 40 s: reviving us no more", "said");
     TandemVmEqualStr(revive.VmTestRevivers(), "shown 0 reviving 0 waiting 0", "off our bar");
   }
 
