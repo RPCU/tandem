@@ -2068,6 +2068,20 @@ private:
     return it != m_trafficHandoffs.end() && (it->second.from == player || it->second.to == player);
   }
   std::map<proto::TrafficId, std::uint64_t> m_trafficRefusedUntilUs;
+  // Host: the first claim passed on to a vehicle's owner, until the vehicle
+  // goes. A guest that gave the vehicle away before the claim reached it
+  // drops it (no longer its own): when the host then moves the vehicle, the
+  // claim goes on to its new owner (RouteClaimOn), kTrafficClaimUs at most.
+  struct TrafficClaimSent {
+    proto::TrafficClaim claim;
+    proto::PlayerId to{};
+    std::uint64_t atUs{};
+  };
+  std::map<proto::TrafficId, TrafficClaimSent> m_trafficClaims;
+  static constexpr std::uint64_t kTrafficClaimUs = 3'000'000;
+  void PassClaim(net::PeerId peer, proto::PlayerId owner, const proto::TrafficClaim &claim);
+  void RouteClaimOn(proto::TrafficId id, proto::PlayerId was, proto::PlayerId now,
+                    std::vector<SessionEvent> &out);
   // Host: since when each player's game shows each vehicle (its proxy's
   // body), as each arbitration found it: none is handed to a game sooner
   // (traffic::ShownLongEnough).

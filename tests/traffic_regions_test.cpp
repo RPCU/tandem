@@ -9,6 +9,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <functional>
 
 using namespace std::chrono_literals;
@@ -38,6 +39,9 @@ struct Game {
   std::vector<proto::Chase> chases;
   int duplicateSpawns{}, strayGones{}, moved{}, hits{}, vehicleHits{}, statuses{}, lost{};
   bool refuse{}, fail{};
+  // holdGives: a give asked of us waits (Give, by the test).
+  bool holdGives{};
+  std::vector<events::TrafficGive> heldGives;
   // late: a take is not answered (our game is behind a loading screen); the
   // test answers for it (held).
   bool late{};
@@ -52,6 +56,18 @@ struct Game {
   void Drive(proto::TrafficId id, proto::Vec3 at) {
     where[id] = at;
     endpoint->SendTrafficStates({.cars = {{.id = id, .position = at}}});
+  }
+
+  void Give(const events::TrafficGive &give) {
+    // Our body stays as its proxy.
+    running.erase(give.id);
+    proxies.insert(give.id);
+    endpoint->GiveTraffic({.id = give.id,
+                           .to = give.to,
+                           .position = where[give.id],
+                           .velocity = {0.f, 7.f, 0.f},
+                           .health = 0.6f,
+                           .flags = proto::kTrafficLights});
   }
 
   void See(const std::vector<SessionEvent> &events) {
@@ -74,19 +90,15 @@ struct Game {
         chases.push_back(chase->chase);
       } else if (const auto *give = std::get_if<events::TrafficGive>(&event)) {
         asked.push_back(give->id);
+        if (holdGives) {
+          heldGives.push_back(*give);
+          continue;
+        }
         if (refuse) {
           endpoint->AnswerTraffic(give->id, false);
           continue;
         }
-        // Our body stays as its proxy.
-        running.erase(give->id);
-        proxies.insert(give->id);
-        endpoint->GiveTraffic({.id = give->id,
-                               .to = give->to,
-                               .position = where[give->id],
-                               .velocity = {0.f, 7.f, 0.f},
-                               .health = 0.6f,
-                               .flags = proto::kTrafficLights});
+        Give(*give);
       } else if (const auto *take = std::get_if<events::TrafficTake>(&event)) {
         if (late) {
           held.push_back(take->state.id);
@@ -461,6 +473,55 @@ TEST_CASE("a vehicle handed to a third player: the others show it from its new o
   REQUIRE(s->Until([&] { return s->a->TrafficOwnerOf(car) == 1u; }));
   CHECK(s->ga.proxies.contains(car));
   CHECK(s->ga.duplicateSpawns == 0);
+}
+
+// A claim the host passed on to the vehicle's owner, which gave it away
+// before the claim reached it: `claimer` 'a' or the host, b gives the car
+// to `taker`.
+void ClaimCrossesGive(bool hostTakes, bool hostClaims) {
+  auto s = Start(true);
+  Place(*s->host, 0);
+  Place(*s->a, -40.f);
+  Place(*s->b, hostTakes ? 60.f : 100.f);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 2 && s->b->OwnsArea(); }));
+  const float at = hostTakes ? 50.f : 80.f;
+  s->gb.Announce(1, {at, 0.f, 0.f});
+  const auto car = MakeTrafficId(s->b->You(), 1);
+  REQUIRE(s->Until([&] { return s->h.proxies.contains(car) && s->ga.proxies.contains(car); }));
+  if (!hostTakes)
+    Place(*s->a, 75.f); // 5 m from the car, the host 80 m: a takes it
+  s->For(1600ms);       // shown long enough everywhere (traffic::ShownLongEnough)
+  // b walks off; the host asks b to give the car, b's game takes its time.
+  s->gb.holdGives = true;
+  Place(*s->b, hostTakes ? 140.f : 170.f);
+  REQUIRE(s->Until([&] { return !s->gb.heldGives.empty(); }));
+  // A V gets into it: the host passes the claim on to b, which has not
+  // heard it yet when its game gives the car.
+  auto &claimer = hostClaims ? *s->host : *s->a;
+  claimer.ClaimTraffic(car, 1);
+  const auto deadline = std::chrono::steady_clock::now() + 200ms;
+  while (std::chrono::steady_clock::now() < deadline) {
+    s->h.See(s->host->Update(1ms));
+    s->ga.See(s->a->Update(1ms));
+  }
+  s->gb.Give(s->gb.heldGives.front());
+  // The claim is granted all the same, by the car's new owner.
+  const auto taken = [&](const Game &game) {
+    return std::ranges::any_of(game.left, [&](const proto::TrafficGone &gone) {
+      return gone.id == car && gone.reason == proto::kTrafficTaken && gone.player == claimer.You();
+    });
+  };
+  REQUIRE(s->Until([&] { return taken(s->h) && taken(s->ga) && taken(s->gb); }));
+  CHECK_FALSE(s->host->SharedTraffic().contains(car));
+  CHECK_FALSE(s->a->OwnsTraffic(car));
+  CHECK(s->h.running.empty());
+  CHECK(s->ga.running.empty());
+}
+
+TEST_CASE("a claim that crosses its car's hand-over goes on to the new owner") {
+  SUBCASE("the host takes the car, a guest claims it") { ClaimCrossesGive(true, false); }
+  SUBCASE("the host takes the car and claims it") { ClaimCrossesGive(true, true); }
+  SUBCASE("the guest that takes the car claims it") { ClaimCrossesGive(false, false); }
 }
 
 TEST_CASE("a vehicle handed over keeps its dents: its new owner's word is newer than its giver's") {
