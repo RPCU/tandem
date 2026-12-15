@@ -227,10 +227,17 @@ struct TandemWheels : Red::IScriptable {
   static bool HideForGood(Red::Handle<Red::ent::Entity> entity) {
     if (!entity)
       return false;
-    std::scoped_lock lock(g_disposeLock);
-    if (g_hides.size() < 512)
-      g_hides.push_back({entity, 0});
-    return true;
+    {
+      std::scoped_lock lock(g_disposeLock);
+      if (g_hides.size() < 512) {
+        g_hides.push_back({entity, 0});
+        return true;
+      }
+    }
+    // Not queued: the body stays shown (never silently, AGENTS.md).
+    Degradations::Get().Fallback("body not hidden",
+                                 "512 bodies of ours wait to be hidden: one more is left shown");
+    return false;
   }
 
   // The riders of our crowd cars near another V (engine/riders.hpp,

@@ -190,8 +190,8 @@ constexpr Info kCatalogue[] = {
      "a vehicle or a rider of ours where another game runs the street could not be removed: it "
      "stays on our screen only"},
     {"body not hidden", Degraded, Fallback,
-     "a body of ours held back had a scene request pending for 10 s and was not hidden: it may "
-     "show again"},
+     "a body of ours held back was not hidden (a scene request pending on it for 10 s, or 512 "
+     "waiting): it may show again"},
     // The engine's world state (engine/worldstate.cpp), then its fallback.
     {"world nodes", Degraded, State,
      "a guest in the host's world keeps its own story's world nodes and prefab variants (a "
