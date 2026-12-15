@@ -49,8 +49,11 @@
       times a second), its puppet hidden everywhere (`Transit` `Along`, kind
       4, which no game sends any more; its notice `Transit-RidingAlong`
       gone). As in GTA Online and Far Cry, a full
-      car cannot be entered; the restrictions a save made while carried
-      kept are still cleared when a game loads.
+      car cannot be entered. Until 2026-12-15 every session start took
+      those eight restrictions off our V (`TandemTransit.Restrict`) for a
+      save made while carried, which no release made (the carry went
+      before 0.2.0): it took a quest's own off too (a hub's `NoCombat`, a
+      scene's `NoMovement` or `Invulnerable`). Gone.
     - _Follow_ (chosen, or no free seat): nothing is done to the guest's V,
       the host's seat restrictions included (`Restrictions.reds` `IsRide`,
       core `records::kRide`: before 2026-12-13 a guest within 40 m wore the
@@ -72,8 +75,7 @@
       Heist's escape).
     - _An answer holds for the ride_ (by its vehicle, until the host rides
       nothing): the host's fast-forward or seat change does not ask again.
-      A game that loads clears the restrictions a save could have kept. A
-      guest that vanishes is the host's PlayerLeft as always.
+      A guest that vanishes is the host's PlayerLeft as always.
     - _Rejected: an extra seat on the guest's copy only._ The host's game
       owns the car and its seats; the copy must look like the host's car
       (an extra body would sit where the host's world has nobody, or in
@@ -94,8 +96,8 @@
     that world when one is where the rider is (the entity the rider rides,
     if streamed there too, or the observer's own train, within 60/150 m,
     kept until 300 m), in the rider's seat if free; otherwise it is hidden
-    (PuppetVisibility.reds, reason `metro`; `along` for a guest riding
-    along, `noseat` for a puppet with no free seat), placed along the
+    (PuppetVisibility.reds, reason `metro`; `noseat` for a puppet with no
+    free seat), placed along the
     ride twice a second so the map marker follows, with a notice ("… is
     riding the NCART toward Japantown South"). When the ride ends it is
     shown again where the rider is, the exit station ("… got off the
@@ -109,16 +111,14 @@
     rider, is the interpolation's teleport (Time and smoothing): the
     puppet is put there. A fast-forwarded train (≈ 250 m/s, 8 m per
     state) is motion, not a teleport.
-  - _Follow-up: a guest gunner's fire._ Shots from a seat already travel as
-    `Shot` and hits as `NpcHit` (the guest's own weapon). A vehicle's
-    mounted weapons (the Basilisk's guns, a gunner seat's turret) belong to
-    the vehicle's owner: the gunner's game would aim its copy's weapon,
-    send `VehicleFire{vehicle owner, weapon slot, target point, projectiles}`
-    to the owner (through the host), which fires its real weapon
-    (`VehicleObject.NPCShoot` / the weapon's own trigger) so the damage is
-    the host's world's; every other game plays the effect on its copy.
-    Not done; NPCs driving vehicles that carry no player (chases) are the
-    host's AI vehicles of the authority table, also not shared yet.
+  - _Follow-up, built: a guest gunner's fire._ shots from a seat travel as `Shot`, hits as
+    `NpcHit` (the guest's own weapon); a vehicle's mounted weapons and its
+    gunner seat are the vehicle owner's to give (`GunnerRequest`,
+    `MountedFire`: the owner's real guns fire at the gunner's point, their
+    hits the gunner's game's; the
+    `VehicleFire{vehicle owner, weapon slot, target point, projectiles}`
+    planned here before it was built), and NPC chase cars are shared world
+    vehicles (`Chase`): [`vehicle-combat.md`](vehicle-combat.md).
   - Not yet verified in game: scenarios `metro`, `ride`, `scene-ride`,
     `scene-ride-full` (a two-seat car: follow, not asked),
     `scene-ride-follow` (a free back seat, follow chosen);

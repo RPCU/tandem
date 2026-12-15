@@ -427,7 +427,8 @@ the wheel, no AI driver):
   Combat; tandem's restrictions keep the V unarmed. `NoWeapons` alone does
   not holster a weapon already drawn (`OnGameplayRestrictionAdded` has no
   branch for it, `:179041`); `NoCombat` does (`ForceEmptyHands`,
-  `:540418`): `TandemTransit.Restrict` now puts both on. [2.5-untested]
+  `:540418`): `TandemTransit.Restrict` put both on (the carry and it are
+  gone since 2026-11-27 and 2026-12-15, `transit.md`). [2.5-untested]
 
 ### 13.101 Removing a car copy: the stub path, and what crashed (2026-11-21, game 2.50, exe read)
 

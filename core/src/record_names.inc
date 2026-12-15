@@ -417,7 +417,6 @@
 {0x271224515aull, "Condition.HackSelectorCondition_inline0"},
 {0x2715bd569full, "Condition.DontShootCombatTarget_inline2"},
 {0x2722018685ull, "AttachmentSlots.ProjectileLauncherRound"},
-{0x275852a3b9ull, "GameplayRestriction.NoWorldInteractions"},
 {0x275d867d40ull, "GameplayRestriction.FocusModeLocomotion"},
 {0x27624ea5d5ull, "Condition.HackSelectorCondition_inline5"},
 {0x276b93e6eaull, "GameplayRestriction.BodyCarryingGeneric"},
