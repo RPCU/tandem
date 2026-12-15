@@ -353,13 +353,22 @@ public class TandemTurrets extends ScriptableSystem {
           turret.TandemShooting(false);
         }
       }
-      let has = IsDefined(turret) && IsDefined(ours) && turret.GetCurrentlyFollowedTarget() == ours && TandemTurrets.HostFires(turret);
+      let follows = IsDefined(turret) && IsDefined(ours) && turret.GetCurrentlyFollowedTarget() == ours;
+      let has = follows && TandemTurrets.HostFires(turret);
       if known.seen && !has {
         known.seen = false;
         TandemObjects.Fire(known.entity, 4, 0u, 0u, EntityID.FromHash(0ul), new Vector4(0.0, 0.0, 0.0, 1.0));
         TandemNative.Log(s"turrets: our copy of \(TandemNative.EntityHex(known.entity)) lost our V: said to the host");
         if known.own && IsDefined(turret) {
           turret.TandemOwnFire(false);
+        }
+        // Still on our V, but no longer the host's to fire (we left its
+        // link): the start we held is ours now, as alone (Release's rule).
+        // Vanilla starts a burst only on a new lock, so held it stayed
+        // silent while it followed us.
+        if follows && !known.own {
+          this.Resume(turret);
+          TandemNative.Log(s"turrets: our copy of \(TandemNative.EntityHex(known.entity)) still has our V, the host's fire no more: ours fires");
         }
         known.own = false;
       } else if known.seen && !known.own && now - known.heardAt > 1.5 && now - known.saidAt > 1.5 {
@@ -623,7 +632,7 @@ public class TandemTurrets extends ScriptableSystem {
     if turret.GetDevicePS().IsControlledByPlayer() {
       // In our V's hands for now (our claim on its way to a refusal): the
       // holder's hold goes on, our copy follows it again once our V is out.
-      if IsDefined(known) && event.value < 2 {
+      if IsDefined(known) && (event.value & 2) == 0 {
         known.handsHeard = now;
       }
       return;

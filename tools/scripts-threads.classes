@@ -111,6 +111,7 @@ RoadBlock < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < 
 ScannerControlComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 ScriptedPuppet < gamePuppet < gamePuppetBase < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
+ScriptedWeakspotObject < WeakspotObject < GameObject < GameEntity < Entity < IScriptable
 SecurityLocker < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SecurityTurret < SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable

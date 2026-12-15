@@ -781,6 +781,12 @@ public class TandemShots {
       this.m_waitingFor = "no proxy";
       return false;
     }
+    // Its NPC died since (its death came first, or the shot waited for the
+    // proxy): a corpse fires nothing, and is handed no weapon to loot.
+    if proxy.IsDead() {
+      TandemNative.LogDebug(s"shots: npc \(shot.npc)'s shot dropped: its proxy is a corpse");
+      return true;
+    }
     if (shot.flags & 4) != 0 {
       return this.Grab(shot, proxy, player);
     }
