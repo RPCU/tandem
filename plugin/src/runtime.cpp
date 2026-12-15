@@ -43,12 +43,19 @@ Runtime &Runtime::Get() {
 void Runtime::Start(proto::Body body) {
   bool guest = false;
   bool anew = false;
+  // The loaded V has the other body: the session's identity (our Hello,
+  // the host's roster) and every puppet of us are the old one's, and no
+  // message says a body again inside a session.
+  bool otherBody = false;
+  proto::Body before{};
   {
     std::lock_guard _(m_lock);
     anew = m_net != nullptr;
     if (!anew && m_choice.role == Config::Role::Off)
       return;
     guest = m_choice.role == Config::Role::Join;
+    before = m_body;
+    otherBody = anew && body != m_body && m_choice.role != Config::Role::Off;
   }
   if (anew) {
     // A save loaded inside the session (TakeWorldAnew): what a guest's
@@ -58,14 +65,29 @@ void Runtime::Start(proto::Body body) {
     ForgetActorPoses();
     ForgetPuppetsAnew();
     engine::ForgetPoseWorld();
+    {
+      // The old world's bodies at rest (PushCorpsePose): none is in this one.
+      std::lock_guard _(m_posesLock);
+      m_corpses.clear();
+      m_corpseArrivals.clear();
+    }
     // Our crowd held off where another game ran the old world's street: the
     // new scripts never saw it off (Npcs.reds m_quiet), so nothing turned it
     // on again. Theirs to hold off again where it still is so.
     engine::WantCrowdSpawnersOff(false);
-    m_worldAnew.store(true);
-    log::Info("session: a world loaded inside the session: our scripts are new, told the "
-              "session again");
-    return;
+    if (!otherBody) {
+      m_worldAnew.store(true);
+      log::Info("session: a world loaded inside the session: our scripts are new, told the "
+                "session again");
+      return;
+    }
+    // The session again as a fresh one, as the game would start it at this
+    // load: a guest leaves (Bye) and joins with the new body, a host's
+    // guests join it again (their net threads retry every 5 s).
+    log::Info("session: a world loaded inside the session with a V of the other body ({} -> "
+              "{}): the session starts again for it",
+              static_cast<int>(before), static_cast<int>(body));
+    Stop();
   }
   // Outside our lock: the recorder's solo drain takes it under its own.
   // (Start and Stop only run on the game thread.)
@@ -91,6 +113,10 @@ void Runtime::Start(proto::Body body) {
   else
     what = std::format(" of {}:{}", session.address, session.port);
   log::Info("session: starting as {}{}", NameOf(session.role), what);
+  // The new net thread's watchdog starts from this session's first tick,
+  // not from a stamp of the last one's (a false "paused for 5 s", then
+  // "back after" minutes).
+  m_lastFrameUs.store(0, std::memory_order_relaxed);
   m_net = std::make_unique<NetThread>(session, body);
   Observer::Get().SessionStarted(std::format("{}{}", NameOf(session.role), what));
 }

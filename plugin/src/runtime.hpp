@@ -856,7 +856,9 @@ public:
   void SetVehicleSmoothing(bool on) { m_vehicleSmoothing.store(on); }
   std::uint64_t HostNowUs() const;
 
-  // Watchdog: the game thread stamps each frame (TakeEvents, every tick);
+  // Watchdog: the game thread stamps each frame (ScriptTickBegin, every
+  // script tick, solo too; TakeEvents in a session), zeroed as a session
+  // starts (Start: none of the last session's stamps is the new one's);
   // the net thread reports a game thread that went silent. Under Proton a
   // crash looks like a freeze (the crash handler waits): this says so in
   // the log, for tools/game.sh and the scenarios.

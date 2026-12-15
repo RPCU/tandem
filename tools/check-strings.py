@@ -30,9 +30,20 @@ SINK = re.compile(
     r"\.(message|localizedName|localizedLabel|title|text|speakerName|label)\s*=[^=]"
     r"|SetText\(|GenericMessageNotification\.|ShowBar\(|\bNotice\w*\(|\bSay\(|\bHint\("
     r"|UI_HUDProgressBar\.(Header|BottomText|CompletedText|FailedText)|OfferRegroup\("
+    r"|AddButtonHint\("
+    # The co-op menu's status panel (Coop.reds StatusLines and its parts).
+    r"|\bArrayPush\(\s*lines\s*,"
     # A text made first and shown after: name the variable so.
     r"|\b(let\s+)?(text|label|header|bottom|title)\s*(:\s*String\s*)?(=|\+=)[^=]"
 )
+# A function of ours named for a text (…Text, …Label, …Title, …Line(s))
+# whose String a sink line shows (`TandemCoop.ReportText()` in a popup,
+# `table.AgreeLabel()` in a hint): a literal it returns as is (`return "…"`,
+# `return c ? "…" : "…"`) is a sink too.
+FUNC = re.compile(r"\bfunc\s+(\w+)\s*\(")
+CALLED = re.compile(r"\b(\w+)\(")
+TEXT_FUNC = re.compile(r"(Text|Label|Title|Lines?)$")
+RETURNED = re.compile(r"(\breturn|\?|\s:)\s*$")
 # A string literal (not a name, TweakDB id or resource path), with its prefix.
 LITERAL = re.compile(r'(?<![A-Za-z0-9_])([nrt]?|s)"((?:[^"\\]|\\.)*)"')
 KEY = re.compile(r"^[A-Z][A-Za-z]*(-[A-Z][A-Za-z0-9]*)+$")
@@ -102,10 +113,25 @@ def main():
                 errors.append(f"{TEXT.name}: {key}: {name} has {placeholders(table[key])}, English {placeholders(source[key])}")
     known = {k[len("Tandem-") :] for k in source}
 
+    # Our functions that answer a String, and those of them a sink line calls.
+    strings, shown = set(), set()
+    for path in sorted(scripts.glob("*.reds")):
+        if path == TEXT:
+            continue
+        for raw in path.read_text().splitlines():
+            line = code_of(raw)
+            m = re.search(r"\bfunc\s+(\w+)\s*\([^)]*\)\s*->\s*String\b", line)
+            if m:
+                strings.add(m.group(1))
+            if SINK.search(line) and ALLOW not in raw:
+                shown.update(CALLED.findall(line))
+    shown = {name for name in shown & strings if TEXT_FUNC.search(name)}
+
     used = set()
     for path in sorted(scripts.glob("*.reds")):
         lines = path.read_text().splitlines()
         in_package = False
+        function = ""
         for number, raw in enumerate(lines, 1):
             if path == TEXT:
                 # Only the code of Text.reds uses keys; its packages define them.
@@ -114,7 +140,11 @@ def main():
                 if in_package:
                     continue
             line = code_of(raw)
+            m = FUNC.search(line)
+            if m:
+                function = m.group(1)
             sink = SINK.search(line) and ALLOW not in raw and path != TEXT
+            returns = function in shown and "return" in line and ALLOW not in raw and path != TEXT
             for m in LITERAL.finditer(line):
                 prefix, value = m.group(1), m.group(2)
                 if prefix in ("n", "r", "t"):
@@ -129,7 +159,7 @@ def main():
                     if re.search(r"TandemText\.\w+\([^()]*$|\bNotice\w*\(|\bAdd\(", before):
                         errors.append(f"{path.name}:{number}: no key {value} in Text.reds")
                     continue
-                if not sink:
+                if not sink and not (returns and RETURNED.search(before)):
                     continue
                 words = re.sub(r"\\\([^)]*\)", "", value)
                 if re.search(r"[A-Za-z]{2,}", words):

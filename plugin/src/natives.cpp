@@ -2291,8 +2291,14 @@ struct TandemNative : Red::IScriptable {
   static void LogDebug(Red::CString text) { log::Debug("[script] {}", text.c_str()); }
 
   // ---- the thread probe (threads.hpp; docs/architecture/testing.md) ----
-  // TandemSystem.OnTick begins and ends (its thread: the game thread).
-  static void ScriptTickBegin() { threads::TickBegin(); }
+  // TandemSystem.OnTick begins and ends (its thread: the game thread). Its
+  // beginning stamps the watchdog's frame too (Runtime::NoteGameFrame), in
+  // a session or not: solo, nothing else does, and the stall watch after a
+  // session (stall.cpp) read a stale stamp as a game silent ever since.
+  static void ScriptTickBegin() {
+    Runtime::Get().NoteGameFrame();
+    threads::TickBegin();
+  }
   static void ScriptTickEnd() { threads::TickEnd(); }
   // Any thread: are we on the game thread (the last script tick's)?
   static bool OnGameThread() { return threads::OnGameThread(); }

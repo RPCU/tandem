@@ -118,7 +118,8 @@ public class TandemText {
       "the host is not online",
       "the host is not open to a join by its ID (invite only, or full)",
       "your game has no Phantom Liberty: tandem needs the expansion on every player's game",
-      "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game"
+      "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game",
+      "our public address changed: registering anew on the relay"
     ];
     let keys = [
       "Reason-Full", "Reason-HostGone", "Reason-Unreachable", "Reason-Connecting",
@@ -136,7 +137,8 @@ public class TandemText {
       "Reason-HostOffline",
       "Reason-HostNotOpen",
       "Reason-NoExpansion",
-      "Reason-HostNoExpansion"
+      "Reason-HostNoExpansion",
+      "Reason-RelayMoved"
     ];
 
     let i = 0;
@@ -331,6 +333,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Popup-CoopOff", "Co-op is off");
     this.Text("Tandem-Session-NeedsExpansion", "Co-op is off: tandem needs Phantom Liberty on every player's game");
     this.Text("Tandem-Popup-Report", "Bug report");
+    this.Text("Tandem-Report-Failed", "The report could not be written. tandem's log in red4ext/logs says why.");
+    this.Text("Tandem-Report-Written", "Written in the game's folder:\n{1}\n\nIt holds tandem's log, the end of the redscript and RED4ext logs, the versions of the game and the mods tandem needs, tandem.ini without its relay token and join code, and the last session's summary. Attach it to your bug report.");
     this.Text("Tandem-Menu-Recent", "{1} ({2})");
     // Its status panel.
     this.Text("Tandem-Status-HostAtLoad", "You host when your game loads (port {1})");
@@ -355,6 +359,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Status-Connecting", "Connecting to {1}...");
     this.Text("Tandem-Status-JoinFailed", "Could not join {1}");
     this.Text("Tandem-Status-None", "Not in a session");
+    this.Text("Tandem-Status-CompatOff", "Co-op is off: a startup check failed");
+    this.Text("Tandem-Status-Differences", "{1} difference(s) between your games: see tandem's log");
     this.Text("Tandem-Status-Host", "{1} (host)");
     this.Text("Tandem-Status-You", "{1} (you)");
     this.Text("Tandem-Status-Ping", "{1} - {2} ms");
@@ -570,6 +576,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelaySocket", "could not open a socket to the relay");
     this.Text("Tandem-Reason-RelayReconnecting", "the relay went silent: reconnecting");
     this.Text("Tandem-Reason-RelayLost", "lost the relay");
+    this.Text("Tandem-Reason-RelayMoved", "our public address changed: registering anew on the relay");
     this.Text("Tandem-Reason-RelayLoop", "the relay's servers disagree (sent on twice)");
     this.Text("Tandem-Reason-RelayIpv6", "the relay sent us to an address we cannot reach (IPv6)");
     this.Text("Tandem-Reason-RelayDraining", "the relay is restarting: try again in a moment");
@@ -795,6 +802,15 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Trade-YouHave", "You have {1} eddies");
     this.Text("Tandem-Trade-InputGive", "Eddies you give (now {1})");
     this.Text("Tandem-Trade-InputAsk", "Eddies you ask for in return (now {1})");
+    this.Text("Tandem-Trade-SideOf", "{1}: {2}");
+    this.Text("Tandem-Trade-SideYou", "You: {1}");
+    this.Text("Tandem-Trade-SideHolds", "{1} items, {2} eddies");
+    this.Text("Tandem-Trade-SideAsks", "{1}, asks {2}");
+    this.Text("Tandem-Trade-SideAgreed", "{1} - AGREED");
+    this.Text("Tandem-Trade-Agree", "Agree to the trade");
+    this.Text("Tandem-Trade-AgreeBack", "Take back your agreement");
+    this.Text("Tandem-Trade-HintGive", "Eddies you give");
+    this.Text("Tandem-Trade-HintAsk", "Eddies you ask for");
     this.Text("Tandem-Trade-Declined", "{1} declined to trade");
     this.Text("Tandem-Trade-NoAnswer", "{1} did not answer");
     this.Text("Tandem-Trade-TooFar", "Trade ended: {1} is too far");
@@ -1012,6 +1028,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Popup-CoopOff", "Coop désactivée");
     this.Text("Tandem-Session-NeedsExpansion", "Coop désactivée : tandem demande Phantom Liberty dans le jeu de chaque joueur");
     this.Text("Tandem-Popup-Report", "Rapport de bug");
+    this.Text("Tandem-Report-Failed", "Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi.");
+    this.Text("Tandem-Report-Written", "Écrit dans le dossier du jeu :\n{1}\n\nIl contient le journal de tandem, la fin des journaux de redscript et de RED4ext, les versions du jeu et des mods dont tandem a besoin, tandem.ini sans son jeton de relais ni son code d'invitation, et le résumé de la dernière session. Joignez-le à votre rapport de bug.");
     this.Text("Tandem-Menu-Recent", "{1} ({2})");
     this.Text("Tandem-Status-HostAtLoad", "Vous hébergez dès le chargement de votre partie (port {1})");
     this.Text("Tandem-Status-HostFailed", "Hébergement impossible : {1}");
@@ -1035,6 +1053,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Status-Connecting", "Connexion à {1}...");
     this.Text("Tandem-Status-JoinFailed", "Impossible de rejoindre {1}");
     this.Text("Tandem-Status-None", "Aucune session");
+    this.Text("Tandem-Status-CompatOff", "Coop désactivée : une vérification au démarrage a échoué");
+    this.Text("Tandem-Status-Differences", "{1} différence(s) entre vos jeux : voir le journal de tandem");
     this.Text("Tandem-Status-Host", "{1} (hôte)");
     this.Text("Tandem-Status-You", "{1} (vous)");
     this.Text("Tandem-Status-Ping", "{1} - {2} ms");
@@ -1247,6 +1267,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelaySocket", "impossible d'ouvrir une connexion vers le relais");
     this.Text("Tandem-Reason-RelayReconnecting", "le relais ne répond plus : reconnexion");
     this.Text("Tandem-Reason-RelayLost", "relais perdu");
+    this.Text("Tandem-Reason-RelayMoved", "notre adresse publique a changé : nouvel enregistrement sur le relais");
     this.Text("Tandem-Reason-RelayLoop", "les serveurs du relais se contredisent (renvoyé deux fois)");
     this.Text("Tandem-Reason-RelayIpv6", "le relais nous envoie vers une adresse injoignable (IPv6)");
     this.Text("Tandem-Reason-RelayDraining", "le relais redémarre : réessayez dans un instant");
@@ -1463,6 +1484,15 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Trade-YouHave", "Vous avez {1} eddies");
     this.Text("Tandem-Trade-InputGive", "Eddies que vous donnez (actuellement {1})");
     this.Text("Tandem-Trade-InputAsk", "Eddies que vous demandez en retour (actuellement {1})");
+    this.Text("Tandem-Trade-SideOf", "{1} : {2}");
+    this.Text("Tandem-Trade-SideYou", "Vous : {1}");
+    this.Text("Tandem-Trade-SideHolds", "{1} objets, {2} eddies");
+    this.Text("Tandem-Trade-SideAsks", "{1}, demande {2}");
+    this.Text("Tandem-Trade-SideAgreed", "{1} - D'ACCORD");
+    this.Text("Tandem-Trade-Agree", "Accepter l'échange");
+    this.Text("Tandem-Trade-AgreeBack", "Retirer votre accord");
+    this.Text("Tandem-Trade-HintGive", "Eddies que vous donnez");
+    this.Text("Tandem-Trade-HintAsk", "Eddies que vous demandez");
     this.Text("Tandem-Trade-Declined", "{1} a refusé l'échange");
     this.Text("Tandem-Trade-NoAnswer", "{1} n'a pas répondu");
     this.Text("Tandem-Trade-TooFar", "Échange terminé : {1} est trop loin");

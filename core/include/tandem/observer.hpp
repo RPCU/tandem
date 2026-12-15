@@ -101,9 +101,11 @@ bool SkipHeld(std::uint64_t skipSignUs, std::uint64_t nowUs);
 // The stall report after a session (plugin/src/stall.cpp): its end takes the
 // net thread, and the watchdog with it, so a game that hangs as it leaves
 // said nothing (a partner frozen after "controller detached", twice in b30).
-// For a hang that starts within kAfterSessionWatchUs of the session's end
-// (`sessionGoneUs`): the script tick silent kAfterSessionSilentUs (counted
-// from the end at the latest) while the game is not held (HeldNotStalled).
+// Within kAfterSessionWatchUs of the session's end (`sessionGoneUs`): the
+// script tick silent kAfterSessionSilentUs (counted from the end at the
+// latest) while the game is not held (HeldNotStalled). Nothing after that
+// window, however long the silence: a solo time skip or the game's
+// shutdown later on is not a hang as the session left.
 inline constexpr std::uint64_t kAfterSessionWatchUs = 60'000'000;
 inline constexpr std::uint64_t kAfterSessionSilentUs = 5'000'000;
 bool StalledAfterSession(std::uint64_t sessionGoneUs, std::uint64_t lastTickUs, bool held,
