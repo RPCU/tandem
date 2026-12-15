@@ -425,6 +425,22 @@ TEST_CASE("referee: a revive crosses the host's word that a V back from a crash 
   CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
 }
 
+TEST_CASE("referee: a revive crosses the host's word that a V that lay down left") {
+  // sim-fuzz party seed 7019 (#744): player 2 went down, vanished and was
+  // timed out; player 3's revive, started while 2 still lay down on its
+  // screen, reached the host 0.8 s after 2 left (a lossy link).
+  auto host = Host();
+  host.Received(2, proto::Vitals{.player = 2, .life = proto::Life::Down}, kSecond);
+  host.Sent(0, proto::Roster{{{1, "us", {}}, {3, "b", {}}}}, 20 * kSecond);
+  host.Received(3, proto::Revive{.player = 3, .target = 2, .step = proto::ReviveStep::Start},
+                20 * kSecond + 800'000);
+  CHECK(Rules(host).empty());
+  // Long after, a revive of a V that is gone and never lay down since.
+  host.Received(3, proto::Revive{.player = 3, .target = 2, .step = proto::ReviveStep::Start},
+                30 * kSecond);
+  CHECK(Broke(host, "authority.revive-not-down"));
+}
+
 TEST_CASE("referee: a quickhack on a shared vehicle is a player's, passed on, never back") {
   auto guest = Guest();
   const auto hosts = proto::MakeTrafficId(1, 1);
