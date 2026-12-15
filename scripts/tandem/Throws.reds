@@ -641,18 +641,33 @@ public class TandemThrows {
     }
   }
 
-  public func Ended(event: TandemFightEvent) -> Void {
-    for copy in this.m_copies {
-      if copy.player == event.player && copy.id == event.id {
-        copy.ended = true;
-        copy.endHow = event.level;
-        copy.endAt = new Vector4(event.x, event.y, event.z, 1.0);
-        copy.endedAt = this.Now();
-        if IsDefined(copy.object) {
-          this.Finish(copy);
-        }
-        return;
+  // The newest copy of that player's number: a thrower's game numbers its
+  // throws from 1 again once its world is built again (a save loaded, a
+  // game back from a crash), while a copy of its old world's (a stuck knife,
+  // 2 min) may still wait here under the same number.
+  private func CopyOf(player: Uint32, id: Uint32) -> ref<TandemThrowCopy> {
+    let i = ArraySize(this.m_copies) - 1;
+    while i >= 0 {
+      let copy = this.m_copies[i];
+      if copy.player == player && copy.id == id {
+        return copy;
       }
+      i -= 1;
+    }
+    return null;
+  }
+
+  public func Ended(event: TandemFightEvent) -> Void {
+    let copy = this.CopyOf(event.player, event.id);
+    if !IsDefined(copy) {
+      return;
+    }
+    copy.ended = true;
+    copy.endHow = event.level;
+    copy.endAt = new Vector4(event.x, event.y, event.z, 1.0);
+    copy.endedAt = this.Now();
+    if IsDefined(copy.object) {
+      this.Finish(copy);
     }
   }
 
@@ -660,25 +675,21 @@ public class TandemThrows {
   // put on its path (TandemFight.PathFix: left alone within 1.5 m in flight,
   // 0.4 m lying still).
   public func OnPath(event: TandemFightEvent) -> Void {
-    for copy in this.m_copies {
-      if copy.player == event.player && copy.id == event.id {
-        let grenade = copy.object as BaseGrenade;
-        if !IsDefined(grenade) || copy.ended {
-          return;
-        }
-        let at = new Vector4(event.x, event.y, event.z, 1.0);
-        let velocity = new Vector4(event.dx, event.dy, event.dz, 0.0);
-        let here = grenade.GetWorldPosition();
-        let fix = TandemFight.PathFix(here, at, velocity);
-        if fix != 0 {
-          let record = TweakDBInterface.GetGrenadeRecord(copy.item);
-          let gravity = IsDefined(record) && IsDefined(record.DeliveryMethod()) ? record.DeliveryMethod().AccelerationZ() : -9.8;
-          grenade.TandemFollow(at, velocity, gravity, fix == 2);
-          this.m_pathsFixed += 1;
-          TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id) was \(Vector4.Distance(here, at)) m off the real one's path: put on it (\(fix == 2 ? "flying on" : "lying still"))");
-        }
-        return;
-      }
+    let copy = this.CopyOf(event.player, event.id);
+    let grenade = IsDefined(copy) ? copy.object as BaseGrenade : null;
+    if !IsDefined(grenade) || copy.ended {
+      return;
+    }
+    let at = new Vector4(event.x, event.y, event.z, 1.0);
+    let velocity = new Vector4(event.dx, event.dy, event.dz, 0.0);
+    let here = grenade.GetWorldPosition();
+    let fix = TandemFight.PathFix(here, at, velocity);
+    if fix != 0 {
+      let record = TweakDBInterface.GetGrenadeRecord(copy.item);
+      let gravity = IsDefined(record) && IsDefined(record.DeliveryMethod()) ? record.DeliveryMethod().AccelerationZ() : -9.8;
+      grenade.TandemFollow(at, velocity, gravity, fix == 2);
+      this.m_pathsFixed += 1;
+      TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id) was \(Vector4.Distance(here, at)) m off the real one's path: put on it (\(fix == 2 ? "flying on" : "lying still"))");
     }
   }
 
