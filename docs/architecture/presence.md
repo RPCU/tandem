@@ -90,7 +90,7 @@ one run with `cmd presence vo onPlayerHit` decides.
 | an NPC is hit hard: impact, stagger, pain, knockdown | **nothing**: those are tasks of the NPC's AI, and a proxy has none | the host sends the reaction with the animation feature its AI filled; the proxy launches the same animation action (`ActionHitReactionScriptProxy`) with it | the action plays with the brain off; the proxy stays where the host has it |
 | an NPC blocks, parries, has its guard broken | nothing | the same (feature + `PlayBlock` / `PlayParry`) | — |
 | an NPC ragdolls (explosion, fall, thrown) and gets up | only a knock-out ragdolled | every ragdoll, with its impulse, and its end | getting up without its AI |
-| an NPC dies | the proxy is killed: no death animation plays without the AI | the host's death animation (direction, body part, variation) or its ragdoll; a proxy told neither within 0.6 s ragdolls, so a dead proxy never stands; one dead in a seat plays the seat's death instead (`VehicleDeathTask` sends no reaction and keeps its body out of ragdoll; its type by `presence::SeatDeathType`, 2026-12-14, not run) | the animation matches the host's |
+| an NPC dies | the proxy is killed: no death animation plays without the AI | the host's death animation (direction, body part, variation) or its ragdoll; a proxy told neither within 0.6 s ragdolls, so a dead proxy never stands (a ragdoll it got up from does not count, nor anything of an ended session); one dead in a seat plays the seat's death instead (`VehicleDeathTask` sends no reaction and keeps its body out of ragdoll; its type by `presence::SeatDeathType`, 2026-12-14, not run) | the animation matches the host's |
 | a V is hit (shot, struck, caught in a blast) | on the host only: the hit reaction of an NPC shot its guest reported (queued with no hit shape, so the hit reaction component returned at once: nothing played) | on every game, **the hit it was** (`HitTaken`, below): queued on the puppet through the game's own damage pipeline, dealing nothing, so the hit reaction component picks the direction, the body part and the variation as for any hit; a flinch over its pose the way the hit went (0.45 s); the body never moves from where its player has it | direction and body part match the hit (`cmd presence hit [npc]`); the flinch reads well at each strength |
 | a V loses health to no hit (burning, poison, a fall) or its hit is not told (a lost message) | — | the fall of its health: a twitch from the front on the belly and a flinch, a quarter of a second after the fall, unless a hit was shown on the puppet around it | `cmd presence flinch` |
 | a V staggers, is knocked down | its body does it (pose stream; `Felled` places the body freely) | unchanged: the owner's body is the truth | — |
@@ -365,7 +365,9 @@ effects for that status effect, never its gameplay
   sends the set when it changes (`StatusVisuals`: sorted, at most 16,
   `presence::StatusSet`; the host stamps the player, keeps everyone's
   latest for late joiners and in a resync, an empty set too, and relays
-  it). A repeat is neither sent nor applied.
+  it). A repeat is neither sent nor applied; a game run's first set goes
+  out even empty, so a game back from a crash under its old id
+  ([`session.md`](session.md)) clears what its old game showed.
 - **Played, not applied.** The receiver plays each record the way
   `GameObject.OnStatusEffectApplied` plays any status effect on a
   character: `StartEffectEvent` for each VFX name, `PlaySoundEvent` for each
