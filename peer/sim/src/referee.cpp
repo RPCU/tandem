@@ -2780,6 +2780,10 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
                             [&](const auto &entry) { return entry.first.second == m.player; });
               std::erase_if(m_revisions,
                             [&](const auto &entry) { return entry.first.second == m.player; });
+              // (The first word of a burst: its own repeats are not a return.)
+              auto &back = m_returnedUs[m.player];
+              if (back == 0 || m_nowUs - back > 10'000'000)
+                back = m_nowUs;
             }
             auto &last = m_epochs[m.player];
             if (m.epoch < last && m.reason != p::kEpochJoin)
@@ -3228,10 +3232,24 @@ void Referee::Tick(std::uint64_t nowUs) {
       const auto it = record.find(entry.first);
       return it == record.end() || it->second.player != entry.second.player;
     });
+  // A hold its old game made, still standing after a new game of that
+  // player came back under its id (Endpoint::FreeHoldsOf; pass 5: frozen in
+  // the old grab, or on the puppet's shoulder, for good).
+  const auto oldGames = [&](const Held &held) {
+    const auto back = m_returnedUs.find(held.player);
+    return back != m_returnedUs.end() && held.sinceUs < back->second &&
+           nowUs - back->second > limits.holdAfterLeaveUs;
+  };
   for (auto &[npc, held] : m_holds) {
     if (held.flagged)
       continue;
-    if (gone(held.player)) {
+    if (oldGames(held)) {
+      held.flagged = true;
+      Add("stuck.after-return",
+          std::format("npc {} is still held by player {}'s old game, {:.0f} s after its new one "
+                      "came back",
+                      npc, held.player, seconds(m_returnedUs[held.player])));
+    } else if (gone(held.player)) {
       held.flagged = true;
       Add("stuck.after-leave", std::format("npc {} is still held by player {}, who left {:.0f} s "
                                            "ago",

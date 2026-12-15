@@ -440,14 +440,7 @@ RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
   } else {
     m_enetListen.host = Loopback();
     m_enetListen.port = enetPort;
-    // A new secret per session: the relay knows the session by it, and
-    // only its host, from its own address, may ask for its code.
-    for (std::size_t i = 0; i < m_secret.size(); i += 4) {
-      const auto word = random();
-      for (std::size_t j = 0; j < 4; ++j)
-        m_secret[i + j] = static_cast<std::uint8_t>(word >> (8 * j));
-    }
-    m_haveSecret = true;
+    NewSecret();
     m_phase = Phase::Registering;
     if (m_homes.size() > 1) {
       StartOver(m_startMs); // the nearest first
@@ -455,6 +448,18 @@ RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
     }
   }
   SendRequest(m_startMs);
+}
+
+// Host: a new secret per session: the relay knows the session by it, and
+// only its host, from its own address, may ask for its code.
+void RelayLink::NewSecret() {
+  std::random_device random;
+  for (std::size_t i = 0; i < m_secret.size(); i += 4) {
+    const auto word = random();
+    for (std::size_t j = 0; j < 4; ++j)
+      m_secret[i + j] = static_cast<std::uint8_t>(word >> (8 * j));
+  }
+  m_haveSecret = true;
 }
 
 void RelayLink::Probe(const ENetAddress &to) {
@@ -747,7 +752,11 @@ void RelayLink::OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 
   if (size < kHeader || std::memcmp(data, kMagic, 4) != 0)
     return;
   const auto quiet = Since(now, m_heardMs);
-  m_heardMs = now;
+  // A refusal is not the relay having us: registered, one answers the
+  // probes of a relay that lost our session (OnRefused), which must not
+  // pass for alive.
+  if (data[4] != kError)
+    m_heardMs = now;
   const auto *body = data + kHeader;
   const auto length = size - kHeader;
   switch (data[4]) {
@@ -758,10 +767,11 @@ void RelayLink::OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 
     if (m_phase == Phase::Ready) {
       // Our probe answered: the relay is there (again). It may have
       // restarted, our code with it: asked for at once.
+      const bool wasLost = m_lost;
       m_lost = false;
       if (m_role == Role::Guest) {
         m_channel = Be16(body);
-      } else if (quiet >= m_options.times.probeMs) {
+      } else if (wasLost || quiet >= m_options.times.probeMs) {
         m_codeRequestMs = now - kRefreshMs;
         m_addressesSent = false; // and what it knew of our addresses
       }
@@ -800,11 +810,15 @@ void RelayLink::OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 
       OnIntroduce(body, length, now);
     break;
   case kError:
-    // Registered, a refusal answers a probe of a relay that restarted and
-    // does not have our session yet (its host is not back): asked again
-    // until the hold ends.
-    if (length == 1 && m_phase != Phase::Ready)
+    // Registered, a guest's refusal answers a probe of a relay that
+    // restarted and does not have our session yet (its host is not back):
+    // asked again until the hold ends. A host's says what it lost.
+    if (length != 1)
+      break;
+    if (m_phase != Phase::Ready)
       OnError(body[0]);
+    else if (m_role == Role::Host)
+      OnRefused(body[0], now);
     break;
   case kRedirect:
     // Registered, a host is sent on only for its host ID (to its owner).
@@ -820,8 +834,7 @@ void RelayLink::OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 
   case kHostState:
     // A guest joining by a host ID that may not: in words, no retry.
     if (m_role == Role::Guest && m_phase == Phase::Resolving && length == 1)
-      Fail(body[0] == 1 ? "the host is not open to a join by its ID (invite only, or full)"
-                        : "the host is not online");
+      Fail(body[0] == 1 ? std::string(kRelayHostNotOpen) : std::string("the host is not online"));
     break;
   case kHostSession: {
     if (m_role != Role::Guest || m_phase != Phase::Resolving || length < m_secret.size() + 1)
@@ -1152,7 +1165,7 @@ void RelayLink::OnError(std::uint8_t code) {
       m_redirects = 0;
       SendRequest(enet_time_get());
     } else {
-      Fail("the session is not on the relay (the host left)");
+      Fail(std::string(kRelayNoSession));
     }
     break;
   case 3:
@@ -1181,6 +1194,37 @@ void RelayLink::OnError(std::uint8_t code) {
   default:
     Fail("the relay refused us (error " + std::to_string(code) + ")");
     break;
+  }
+}
+
+// Host, registered: a refusal from the relay in use (relay.go answers
+// neither a refresh nor a code request of ours with one while it has us).
+// 5, session taken, answers our registration: the relay holds our session
+// for another address until that one idles out (2 min): ours changed (a NAT
+// that mapped us anew, an address renewed). Registered at once under a new
+// secret, a new session (its guests come back by our host ID or the code;
+// a code not kept is another; the old session's guests are cut off with
+// it), the status error saying so until the relay takes us. 2, no session,
+// and 7, slow down, answer our host ID: not bound; 2 says the relay has no
+// session of ours from this
+// address (it restarted, or ours changed), so it is lost (its relayed
+// players held) and asked at once, as a relay that went silent: its answer
+// says which (Registered, or 5). Each takes a registration in between: no
+// loop; the host ID is bound again on its own 20 s round.
+void RelayLink::OnRefused(std::uint8_t code, enet_uint32 now) {
+  if (code == 2 || code == 5 || code == 7)
+    m_status.hostBound = HostPresence::Unknown;
+  if (code == 5) {
+    NewSecret();
+    StartOver(now);
+    m_status.error = "our public address changed: registering anew on the relay";
+    return;
+  }
+  if (code == 2 && !m_lost) {
+    m_lost = true;
+    m_lostMs = now;
+    if (Since(now, m_requestMs) >= kResendMs)
+      SendRequest(now);
   }
 }
 
@@ -1284,7 +1328,7 @@ void RelayLink::Timers(enet_uint32 now) {
       StartOver(now);
       return;
     }
-    if (silent >= probeMs && Since(now, m_requestMs) >= kResendMs)
+    if ((silent >= probeMs || m_lost) && Since(now, m_requestMs) >= kResendMs)
       SendRequest(now);
   }
 

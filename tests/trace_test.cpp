@@ -2,6 +2,9 @@
 // session replayed through the same core with nothing changed, a change seen
 // as a diff, and the traces kept in tests/data/traces replayed clean.
 
+#include "ports.hpp"
+#include "slowdown.hpp"
+#include "tandem/rigpose.hpp"
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/golden.hpp"
 #include "tandem/trace.hpp"
@@ -9,7 +12,9 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
+#include <functional>
 #include <unistd.h>
 
 using namespace std::chrono_literals;
@@ -158,6 +163,79 @@ TEST_CASE("trace: what the core would send differently is a diff") {
   CHECK(replay.Result().diffCount >= 1);
   REQUIRE_FALSE(replay.Result().diffs.empty());
   CHECK(replay.Result().diffs.front().what.find("Digest") != std::string::npos);
+}
+
+TEST_CASE("trace: a face's bones and tracks (SendRigPose, SendRigTracks) replay clean") {
+  const Timing fast{.timeout = 1000ms, .takeover = 400ms};
+  const auto port = test::NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, fast);
+  REQUIRE_MESSAGE(host, error);
+  trace::Recorder recorder(*host, {.note = "rig"});
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, fast);
+  REQUIRE_MESSAGE(guest, error);
+  const auto pump = [&](const std::function<bool()> &done, std::chrono::milliseconds limit) {
+    const auto deadline = std::chrono::steady_clock::now() + test::Patience(limit);
+    while (std::chrono::steady_clock::now() < deadline) {
+      host->Update(1ms);
+      guest->Update(1ms);
+      if (done())
+        return true;
+    }
+    return false;
+  };
+  REQUIRE(pump([&] { return guest->IsJoined() && host->Players().size() == 2; }, 3s));
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  REQUIRE(pump([&] { return guest->SharedNpcs().contains(7); }, 3s));
+  // Bones and floats that are not round in any base: each bit kept.
+  std::vector<rig::Bone> reference(24);
+  for (std::size_t b = 0; b < reference.size(); ++b)
+    reference[b].translation = {0.1f * static_cast<float>(b), -0.37f, 1.f / 3.f};
+  auto pose = reference;
+  const std::vector<float> rest(12, 0.25f);
+  auto values = rest;
+  const auto hash = rig::RigHash(std::vector<std::uint64_t>{4, 5, 6});
+  for (int frame = 0; frame < 30; ++frame) {
+    pose[5].translation.z = 0.004f * std::sin(static_cast<float>(frame) * 0.3f);
+    pose[9].rotation.i = 0.02f * std::cos(static_cast<float>(frame) * 0.2f);
+    values[4] = 0.5f + 0.5f * std::sin(static_cast<float>(frame) * 0.3f);
+    host->SendRigPose(7, proto::kRigFace, hash, reference, pose);
+    host->SendRigTracks(7, proto::kRigFace, hash + 1, rest, values);
+    host->SendRigPose(55, proto::kRigFace, hash, reference, pose); // not shared: nothing
+    pump([] { return false; }, 8ms);
+  }
+  recorder.Detach();
+  const auto recorded = recorder.Snapshot();
+  std::size_t invoked = 0, poses = 0, tracks = 0;
+  for (const auto &entry : recorded.entries) {
+    if (entry.kind == trace::Kind::Invoke &&
+        (entry.text == "SendRigPose" || entry.text == "SendRigTracks"))
+      ++invoked;
+    if (entry.kind != trace::Kind::Out)
+      continue;
+    const auto message = entry.Decoded();
+    poses += message && std::holds_alternative<proto::RigPose>(*message) ? 1 : 0;
+    tracks += message && std::holds_alternative<proto::RigTracks>(*message) ? 1 : 0;
+  }
+  CHECK(invoked == 90);
+  CHECK(poses >= 3);
+  CHECK(tracks >= 3);
+  // Replayed: the same frames, from the bones and floats as recorded.
+  trace::Replayer replay(recorded);
+  std::size_t replayedPoses = 0, replayedTracks = 0;
+  replay.OnStep([&] {
+    for (const auto &[to, message] : replay.StepSent()) {
+      replayedPoses += std::holds_alternative<proto::RigPose>(message) ? 1 : 0;
+      replayedTracks += std::holds_alternative<proto::RigTracks>(message) ? 1 : 0;
+    }
+  });
+  replay.Run();
+  INFO(replay.Result().Summary());
+  CHECK(replay.Result().Clean());
+  CHECK(replay.Result().unapplied == 0);
+  CHECK(replay.Result().clockOff == 0);
+  CHECK(replayedPoses == poses);
+  CHECK(replayedTracks == tracks);
 }
 
 TEST_CASE("trace: scrubbed, the names are gone and the replay is the same") {

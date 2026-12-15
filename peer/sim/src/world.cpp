@@ -1588,6 +1588,23 @@ void HostWorld::OnPlayerLeft(p::PlayerId player, std::uint64_t nowUs, Outbox &ou
   (void)out;
 }
 
+void HostWorld::LetGo(p::NpcId id, std::uint64_t nowUs) {
+  auto *npc = Find(id);
+  if (!npc || npc->holder == p::kNoPlayer)
+    return;
+  // The endpoint told everyone it is free; ours is free too (as on a leave).
+  const auto by = npc->holder;
+  npc->holder = p::kNoPlayer;
+  npc->hold = p::NpcHoldKind::None;
+  if (npc->Alive()) {
+    npc->mode = NpcMode::Alerted;
+    npc->modeUntilUs = nowUs + 4'000'000;
+  }
+  std::erase_if(m_endings,
+                [&](const Ending &ending) { return ending.npc == id && ending.by == by; });
+  Hit("npc.freed-on-leave");
+}
+
 bool HostWorld::Give(p::NpcId id, p::PlayerId to, p::NpcHandoverState &state) {
   const auto *npc = Find(id);
   if (!npc || !npc->Alive() || npc->holder != p::kNoPlayer || npc->spec.boss)

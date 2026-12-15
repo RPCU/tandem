@@ -226,7 +226,11 @@ not merged yet).
   players filled the guest slots: "could not reach the host"); a player
   back on a new connection while its old one is silent takes its place at
   once, with its id, puppet and seat, even in a full session; a live
-  player cannot be replaced. Measured on loopback with the timings scaled
+  player cannot be replaced. What its old game held or did ends as at a
+  leave (`Endpoint::FreeHoldsOf`: its grabs and carried bodies freed for
+  every game, ours by `HostNpcHold`, since its puppet stays; its region
+  hold, revives, open trades, quest objects, turrets; linked with nobody
+  until its first state; pass 5, referee `stuck.after-return`). Measured on loopback with the timings scaled
   to 1 s / 0.4 s: crash and hang reported in 1.00 s, a vanished host in
   1.00 s, back in the session 0.52 s after a crash; with the mock player
   and the real timings, killed (`kill -9`) guest or host gone after 4.5 s

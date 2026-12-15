@@ -12,6 +12,7 @@
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <utility>
 
@@ -331,6 +332,58 @@ std::vector<SessionEvent> Endpoint::Update(std::chrono::milliseconds wait) {
 
 Endpoint::Tracer::Arg Endpoint::TraceMessage(const proto::Message &message) {
   return {.kind = 1, .bytes = proto::Encode(message)};
+}
+
+namespace {
+void PutFloat(std::vector<std::byte> &out, float value) {
+  const auto bits = std::bit_cast<std::uint32_t>(value);
+  for (int i = 0; i < 4; ++i)
+    out.push_back(static_cast<std::byte>((bits >> (8 * i)) & 0xFFu));
+}
+std::vector<float> GetFloats(const std::vector<std::byte> &bytes) {
+  std::vector<float> out;
+  out.reserve(bytes.size() / 4);
+  for (std::size_t at = 0; at + 4 <= bytes.size(); at += 4) {
+    std::uint32_t bits = 0;
+    for (std::size_t i = 0; i < 4; ++i)
+      bits |= static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(bytes[at + i])) << (8 * i);
+    out.push_back(std::bit_cast<float>(bits));
+  }
+  return out;
+}
+} // namespace
+
+Endpoint::Tracer::Arg Endpoint::TraceFloats(std::span<const float> values) {
+  Tracer::Arg arg{.kind = 1};
+  arg.bytes.reserve(values.size() * 4);
+  for (const float value : values)
+    PutFloat(arg.bytes, value);
+  return arg;
+}
+
+Endpoint::Tracer::Arg Endpoint::TraceBones(std::span<const rig::Bone> bones) {
+  Tracer::Arg arg{.kind = 1};
+  arg.bytes.reserve(bones.size() * 28);
+  for (const auto &bone : bones)
+    for (const float value : {bone.translation.x, bone.translation.y, bone.translation.z,
+                              bone.rotation.i, bone.rotation.j, bone.rotation.k, bone.rotation.r})
+      PutFloat(arg.bytes, value);
+  return arg;
+}
+
+std::vector<float> Endpoint::TracedFloats(const Tracer::Arg &arg) {
+  return arg.kind == 1 ? GetFloats(arg.bytes) : std::vector<float>{};
+}
+
+std::vector<rig::Bone> Endpoint::TracedBones(const Tracer::Arg &arg) {
+  const auto values = TracedFloats(arg);
+  std::vector<rig::Bone> bones(values.size() / 7);
+  for (std::size_t b = 0; b < bones.size(); ++b) {
+    const float *v = values.data() + b * 7;
+    bones[b].translation = {v[0], v[1], v[2]};
+    bones[b].rotation = {v[3], v[4], v[5], v[6]};
+  }
+  return bones;
 }
 
 std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
@@ -1153,18 +1206,15 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   // goes to its heir unheld, and one that goes with it is released on the
   // wire (sim-fuzz: an NPC it held and ran, dropped with it in silence, was
   // still held by it in what the host had said: stuck.after-leave).
-  for (auto it = m_npcHolds.begin(); it != m_npcHolds.end();) {
-    if (it->second.player == player) {
-      Broadcast(proto::NpcHold{.npc = it->first});
-      it = m_npcHolds.erase(it);
-    } else {
-      ++it;
-    }
-  }
+  FreeHoldsOf(player, peer, out);
   // The NPCs it ran: to the players near them, or gone (regions).
   InheritTrafficOf(player, true, out);
   InheritNpcsOf(player, true, out);
   NpcsLeftByGone(player);
+  // It saw no body fall: a joiner given its id later never heard of them
+  // (player ids cycle through kMaxPlayerId; ids.unknown-npc).
+  for (auto &[npc, witnesses] : m_corpseWitnesses)
+    witnesses.erase(player);
   // It holds no region any more.
   if (m_holders.erase(player) > 0)
     Broadcast(proto::RegionHold{.player = player, .held = false});
@@ -1248,10 +1298,35 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   ForgetComms(player);
   // Its car, its gunner seats, its weapons in a vehicle, the chases after it.
   ForgetVehiclesOf(player, out, true);
-  // It may have been reviving someone (it cannot say it stopped: a player
-  // can vanish at any moment): every downed V hears its revive is off.
+  CancelRevivesBy(player, out);
+  ForgetListen(player, out);
+  out.push_back(events::PlayerLeft{player});
+  BroadcastRoster();
+  // The last V up left: whoever is left down has nobody to revive them.
+  CheckLost(out);
+}
+
+void Endpoint::FreeHoldsOf(proto::PlayerId player, net::PeerId except,
+                           std::vector<SessionEvent> &out) {
+  for (auto it = m_npcHolds.begin(); it != m_npcHolds.end();) {
+    if (it->second.player != player) {
+      ++it;
+      continue;
+    }
+    const proto::NpcHold free{.npc = it->first};
+    Broadcast(free, except);
+    // Our game too, when it shows the NPC: the one that runs it lets go.
+    if (Sees(m_you, NpcOwnerOrAnnouncer(it->first)))
+      out.push_back(events::HostNpcHold{free});
+    it = m_npcHolds.erase(it);
+  }
+}
+
+void Endpoint::CancelRevivesBy(proto::PlayerId player, std::vector<SessionEvent> &out) {
+  // It cannot say it stopped (a player can vanish at any moment): every
+  // other downed V hears its revive is off.
   for (const auto &[id, vitals] : m_lives) {
-    if (vitals.life != proto::Life::Down)
+    if (id == player || vitals.life != proto::Life::Down)
       continue;
     const proto::Revive off{.player = player, .target = id, .step = proto::ReviveStep::Cancel};
     if (id == m_you)
@@ -1259,11 +1334,6 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
     else if (const auto to = PeerOf(id))
       Send(*to, off);
   }
-  ForgetListen(player, out);
-  out.push_back(events::PlayerLeft{player});
-  BroadcastRoster();
-  // The last V up left: whoever is left down has nobody to revive them.
-  CheckLost(out);
 }
 
 void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
@@ -1317,12 +1387,26 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     m_session->Drop(oldPeer);
     m_playerOfPeer[peer] = player;
     m_players[player].body = hello.body;
+    // A fresh game holds nothing its old one held: the grabs and carried
+    // bodies end for everyone, first, as at a leave (RemovePlayer), and our
+    // own game hears it too (its puppet stays, so its "holder gone" never
+    // comes: the NPC stayed in the old grab for good), and its region hold
+    // ends (its new game holds none until it says so).
+    FreeHoldsOf(player, peer, out);
+    if (m_holders.erase(player) > 0)
+      Broadcast(proto::RegionHold{.player = player, .held = false}, peer);
     // A fresh game, born into our world as it is now: the NPCs its old one
     // ran are not in it, and where it is we do not know yet.
     InheritTrafficOf(player, true, out);
     InheritNpcsOf(player, true, out);
     NpcsLeftByGone(player); // (those its old game ran: not its new one's)
     m_places[player] = {};
+    // Linked with nobody until its first state says where it is, as a joiner
+    // (regions.md §7: shown every owner's NPCs on a guess, dropped at once).
+    if (std::ranges::any_of(m_places, [](const auto &place) { return place.second.known; })) {
+      m_links.Wait(player);
+      m_placeWaits[player] = net::NowUs() + Us(m_timing.placeWait);
+    }
     ForgetStreams(player);
     // ...hearing no conversation (its old game's scene ends for its
     // listeners; one it listened to is said to its new game again when it
@@ -1333,6 +1417,15 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     // its own)...
     m_hacksAsked.erase(player);
     ForgetActionsAsked(player);
+    // ...using no quest object, no turret, in no call or story gate of its
+    // old game's, trading with nobody (a deal decided stands, as at a
+    // leave), reviving nobody...
+    m_interactReferee.Forget(player);
+    m_turretHolds.Forget(player);
+    m_story.Forget(player, m_you);
+    m_calls.Forget(player, m_you);
+    RouteTrade(m_trades.Drop(player, proto::TradeReason::Gone), out);
+    CancelRevivesBy(player, out);
     // ...nor did it see any body fall.
     for (auto &[npc, witnesses] : m_corpseWitnesses)
       witnesses.erase(player);
@@ -2964,6 +3057,9 @@ void Endpoint::SendActorPose(proto::ActorPose pose) {
 
 void Endpoint::SendRigPose(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
                            std::span<const rig::Bone> reference, std::span<const rig::Bone> pose) {
+  if (m_tracer)
+    m_tracer->Invoke("SendRigPose", {TraceNumber(npc), TraceNumber(part), TraceNumber(rigHash),
+                                     TraceBones(reference), TraceBones(pose)});
   if (m_ended || part > proto::kRigFace || reference.empty() || reference.size() != pose.size() ||
       pose.size() > proto::kMaxRigBones)
     return;
@@ -3004,6 +3100,9 @@ void Endpoint::SendRigPose(proto::NpcId npc, std::uint8_t part, std::uint32_t ri
 
 void Endpoint::SendRigTracks(proto::NpcId npc, std::uint8_t part, std::uint32_t rigHash,
                              std::span<const float> reference, std::span<const float> values) {
+  if (m_tracer)
+    m_tracer->Invoke("SendRigTracks", {TraceNumber(npc), TraceNumber(part), TraceNumber(rigHash),
+                                       TraceFloats(reference), TraceFloats(values)});
   if (m_ended || part > proto::kRigFace || reference.empty() || reference.size() != values.size() ||
       values.size() > proto::kMaxRigTracks)
     return;

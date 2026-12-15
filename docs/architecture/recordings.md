@@ -166,7 +166,9 @@ when its `Poll()` returned, the net events it was handed, what it sent, the
 events it reported; one with nothing of these is a small `Idle` entry, its
 timers having run), each call of the game's that says something (the
 record tap's messages, `Endpoint::Record`) or nothing of its own (`PinNpc`,
-`BumpEpoch`, `SetLevelGap`…: an `Invoke`, its name and arguments), the
+`BumpEpoch`, `SetLevelGap`…: an `Invoke`, its name and arguments; a
+face's `SendRigPose`/`SendRigTracks` carry their bones and floats as bytes,
+each float's bits little-endian, `Endpoint::TraceBones`/`TraceFloats`), the
 leave. Taken by the endpoint's `Tracer` (null: off, one check per call); a
 new public call that changes what the endpoint keeps or says traces itself
 (`Record`, `m_tracer->Call` or `Invoke`, and its line in `trace::ApplyCall`
