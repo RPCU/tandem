@@ -140,6 +140,45 @@ TEST_CASE("a join begun before the host listens gets in once it does, before its
   CHECK_FALSE(ended);
 }
 
+TEST_CASE("a join whose host's answers are lost for a while gets in once they pass, before its "
+          "time is up") {
+  // The host's answer to a connect is tried again as ENet backs off (0, 0.5,
+  // 1.5, 3.5 s), and the guest's own tries are ignored once the host knows
+  // the connection: two or three answers lost, and the next came past the
+  // join's time. sim-fuzz seed 503240: a game of another release told
+  // "could not reach the host", never its refusal (session.cpp, CapResends:
+  // one every 300 ms here).
+  const Timing timing{.timeout = 3'000ms, .takeover = 800ms};
+  std::string error;
+  auto host = Endpoint::Host({"host"}, 0, error, timing);
+  REQUIRE_MESSAGE(host, error);
+  auto shaper = net::Shaper::Start(0, "127.0.0.1", host->LocalPort(), {.latencyMs = 5}, error, 77);
+  REQUIRE_MESSAGE(shaper, error);
+  shaper->SetBackOutage(true);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", shaper->Port(), error, timing);
+  REQUIRE_MESSAGE(guest, error);
+  bool ended = false;
+  const auto pump = [&] {
+    host->Update(1ms);
+    for (const auto &event : guest->Update(1ms))
+      ended |= std::holds_alternative<events::Ended>(event);
+  };
+  // The host hears the join; its answers are lost for 1.7 s: ENet's own
+  // next try would be at 3.5 s, past the join's 3 s.
+  const auto start = std::chrono::steady_clock::now();
+  while (std::chrono::steady_clock::now() - start < 1700ms)
+    pump();
+  REQUIRE_FALSE(ended);
+  REQUIRE_FALSE(guest->IsJoined());
+  shaper->SetBackOutage(false);
+  while (!ended && !(guest->IsJoined() && host->Players().size() == 2) &&
+         std::chrono::steady_clock::now() - start < 3s)
+    pump();
+  CHECK(guest->IsJoined());
+  CHECK(host->Players().size() == 2);
+  CHECK_FALSE(ended);
+}
+
 TEST_CASE("an outage shorter than the timeout is ridden out; a longer one ends, and joining works "
           "again") {
   const Timing timing{.timeout = 2'000ms, .takeover = 800ms};

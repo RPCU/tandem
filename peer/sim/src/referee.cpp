@@ -2862,6 +2862,14 @@ void Referee::Note(const p::Message &message, bool sent) {
           // The giver's state makes the receiver its owner (the receiver
           // learns it from this, not from an NpcOwner). Inherited (its
           // owner's world was rebuilt, nobody asked it): as a vehicle's.
+          // Host: a give from a game that no longer runs it moves nothing
+          // (Endpoint::OnGiven drops it): a guest's answer to a request
+          // the host sent again, landing after its first answer and after
+          // the host's world was rebuilt and the NPC inherited by another
+          // game (sim-fuzz --players 4, seed 507225: player 4's own word
+          // on it then read as not its).
+          if (m_host && !sent && OwnerOf(m.npc) != m.from)
+            return;
           if (sent && !m_host && m.to != m_self) {
             m_gaveAway[m.npc] = m.to;
             m_gaveAwayUs[m.npc] = m_nowUs;

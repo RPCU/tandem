@@ -101,7 +101,8 @@ struct Shaper::Impl {
   std::vector<std::uint8_t> buffer = std::vector<std::uint8_t>(kMaxDatagram);
   std::atomic<std::uint64_t> passed{}, lost{}, reordered{};
   std::atomic<std::uint64_t> bytesUp{}, bytesDown{};
-  std::atomic<bool> outage{};
+  std::atomic<bool> outage{}, backOutage{};
+  const std::atomic<bool> noCut{}; // the way there is cut only by `outage`
   std::jthread thread;
 
   Impl(LinkShape shape, std::uint64_t seed) : up(shape, seed), down(shape, seed * 7919 + 1) {}
@@ -124,7 +125,7 @@ struct Shaper::Impl {
   // Every datagram waiting on `socket`, through `model`, to go out of `from`.
   template <class To>
   void Drain(ENetSocket socket, LinkModel &model, std::atomic<std::uint64_t> &bytes,
-             To &&destination) {
+             const std::atomic<bool> &cut, To &&destination) {
     for (;;) {
       ENetAddress sender{};
       ENetBuffer chunk; // field order differs between platforms: no braces
@@ -139,7 +140,7 @@ struct Shaper::Impl {
       if (!destination(sender, from, to))
         continue;
       bytes += static_cast<std::uint64_t>(size);
-      if (outage.load())
+      if (outage.load() || cut.load())
         continue;
       if (const auto at = model.Release(now))
         queue.push({*at, order++, from, to,
@@ -189,7 +190,7 @@ struct Shaper::Impl {
         continue;
 
       if (ENET_SOCKETSET_CHECK(ready, listen))
-        Drain(listen, up, bytesUp,
+        Drain(listen, up, bytesUp, noCut,
               [&](const ENetAddress &sender, ENetSocket &from, ENetAddress &to) {
                 const auto *client = ClientOf(sender, NowUs());
                 if (!client)
@@ -202,7 +203,7 @@ struct Shaper::Impl {
       const auto known = clients;
       for (const auto &client : known)
         if (ENET_SOCKETSET_CHECK(ready, client.upstream))
-          Drain(client.upstream, down, bytesDown,
+          Drain(client.upstream, down, bytesDown, backOutage,
                 [&](const ENetAddress &, ENetSocket &from, ENetAddress &to) {
                   from = listen;
                   to = client.address;
@@ -262,4 +263,6 @@ Shaper::Counters Shaper::Stats() const {
 }
 
 void Shaper::SetOutage(bool on) { m_impl->outage = on; }
+
+void Shaper::SetBackOutage(bool on) { m_impl->backOutage = on; }
 } // namespace tandem::net
