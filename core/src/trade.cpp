@@ -197,18 +197,23 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
     if (!deal.confirmed[other])
       break;
     // Both agree to the same table. A sale's price must be met, and there
-    // must be something to trade; else both are asked again.
-    if (deal.offers[0].asks > deal.offers[1].money || deal.offers[1].asks > deal.offers[0].money ||
-        (Empty(deal.offers[0]) && Empty(deal.offers[1]))) {
+    // must be something to trade; and the other party (which agreed
+    // earlier) must still hear us: a commit lost on a link that went silent
+    // would leave it as before and this one done. Else both are asked again.
+    const bool unmet = deal.offers[0].asks > deal.offers[1].money ||
+                       deal.offers[1].asks > deal.offers[0].money ||
+                       (Empty(deal.offers[0]) && Empty(deal.offers[1]));
+    if (unmet || !present.contains(deal.party[other])) {
       for (const int s : {0, 1}) {
         deal.confirmed[s] = false;
-        out.push_back({deal.party[s], proto::Trade{.id = deal.id,
-                                                   .from = deal.party[s],
-                                                   .to = deal.party[s],
-                                                   .verb = TradeVerb::Withdraw,
-                                                   .reason = TradeReason::Invalid,
-                                                   .mine = deal.offers[s].revision,
-                                                   .theirs = deal.offers[1 - s].revision}});
+        out.push_back(
+            {deal.party[s], proto::Trade{.id = deal.id,
+                                         .from = deal.party[s],
+                                         .to = deal.party[s],
+                                         .verb = TradeVerb::Withdraw,
+                                         .reason = unmet ? TradeReason::Invalid : TradeReason::Gone,
+                                         .mine = deal.offers[s].revision,
+                                         .theirs = deal.offers[1 - s].revision}});
       }
       break;
     }
@@ -345,6 +350,7 @@ void Seat::Leave() {
   m_with = proto::kNoPlayer;
   m_mine = m_theirs = {};
   m_weConfirmed = m_theyConfirmed = false;
+  m_staleDue = false;
   // (A withdrawal of what we still hold waits for the host's word on it.)
   if (!Holding())
     m_withdrawing = false;
@@ -362,11 +368,12 @@ void Seat::SetYou(proto::PlayerId you) {
     m_returnDue = true;
 }
 
-void Seat::GiveBack(Heard &heard, proto::TradeId id) {
+void Seat::GiveBack(Heard &heard, proto::TradeId id, bool answered) {
   if (!Holding() || (id != 0 && id != m_held.id))
     return;
   m_returned = std::exchange(m_held, {});
-  m_withdrawing = false;
+  if (answered)
+    m_withdrawing = false;
   heard.events.push_back({Event::Kind::Returned, m_returned.player, proto::TradeReason::None});
 }
 
@@ -471,23 +478,34 @@ std::vector<proto::Message> Seat::Abandon() {
 Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
   using Kind = Event::Kind;
   Heard heard;
+  // Their offer came again just before: this is the host's answer to a
+  // confirmation of ours that offer crossed (only that message).
+  const bool stale = std::exchange(m_staleDue, false);
+  const auto *commit = std::get_if<proto::TradeCommit>(&message);
+  // A commit for what we hold came while we were in its session (the
+  // endpoint let it through then): it is applied with what we hold, even
+  // if our session has ended since. Nothing of it comes back.
+  const bool heldFor = commit && Holding() && m_held.id == commit->id;
+  if (heldFor)
+    m_returnDue = false;
   if (std::exchange(m_returnDue, false))
     GiveBack(heard, 0);
-  if (const auto *commit = std::get_if<proto::TradeCommit>(&message)) {
-    // Decided, whatever we think of the table by now: it is applied.
-    const bool first = commit->first.player == m_you;
-    if (!first && commit->second.player != m_you)
+  if (commit) {
+    // Decided, whatever we think of the table by now: it is applied. Ours
+    // by the player we held it as (our session may have ended since).
+    const auto me = heldFor ? m_held.player : m_you;
+    const bool first = commit->first.player == me;
+    if (!first && commit->second.player != me)
       return heard; // not ours
     m_give = first ? commit->first : commit->second;
     m_take = first ? commit->second : commit->first;
     // What we held for it is what it gives (Settle: nothing left over); a
-    // commit we hold nothing for (our session ended between, an old self's)
-    // takes its side out of our inventory now.
+    // commit we hold nothing for (our world went away between, an old
+    // self's) takes its side out of our inventory now.
     const proto::TradeOffer none{};
-    const bool held = Holding() && m_held.id == commit->id;
-    auto settled = Settle(held ? m_held : none, m_give);
+    auto settled = Settle(heldFor ? m_held : none, m_give);
     m_remove = std::move(settled.remove);
-    if (held) {
+    if (heldFor) {
       m_held = {};
       m_withdrawing = false;
       if (!Empty(settled.restore)) {
@@ -505,13 +523,20 @@ Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
       heard.send.push_back(NotThere(offer->id, offer->player));
       return heard;
     }
-    if (m_state != State::Open || offer->player != m_with || offer->revision <= m_theirs.revision)
+    if (m_state != State::Open || offer->player != m_with || offer->revision <= m_theirs.revision) {
+      // The one we have, again: the host tells a confirmation of ours that
+      // named an older one what the table holds, then answers it (next).
+      if (m_state == State::Open && offer->player == m_with && offer->revision != 0 &&
+          offer->revision == m_theirs.revision)
+        m_staleDue = true;
       return heard;
+    }
     m_theirs = *offer;
     m_weConfirmed = m_theyConfirmed = false;
     // The host passes an offer on only at an open table, both agreements
-    // off: ours can no longer be committed.
-    GiveBack(heard, offer->id);
+    // off: ours can no longer be committed. A withdrawal of ours on its way
+    // still waits for its answer (no new agreement can cross it).
+    GiveBack(heard, offer->id, false);
     heard.events.push_back({Kind::Offer, m_with, proto::TradeReason::None});
     return heard;
   }
@@ -520,9 +545,15 @@ Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
     return heard;
   // The host's word that our agreement is off (a close, the trade over, or
   // its Withdraw to us of ours): what we held for it comes back. Only the
-  // host says those to us (a partner's withdrawal names the partner).
-  if (trade->verb == proto::TradeVerb::Close ||
-      (trade->verb == proto::TradeVerb::Withdraw && trade->from == m_you)) {
+  // host says those to us (a partner's withdrawal names the partner). Not
+  // its answer to a confirmation their offer crossed (`stale`): that
+  // agreement's hold came back with the offer; what we hold now is for a
+  // newer one, which the host counts.
+  // (Such an answer says no reason; a reset of both agreements says why.)
+  const bool olderAnswer = stale && trade->verb == proto::TradeVerb::Withdraw &&
+                           trade->from == m_you && trade->reason == proto::TradeReason::None;
+  if (!olderAnswer && (trade->verb == proto::TradeVerb::Close ||
+                       (trade->verb == proto::TradeVerb::Withdraw && trade->from == m_you))) {
     if (trade->id == m_id || (Holding() && trade->id == m_held.id))
       m_withdrawing = false;
     GiveBack(heard, trade->id);
@@ -583,14 +614,18 @@ Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
       break;
     if (trade->from == m_you) {
       // The host's word on our own confirmation: it did not count. If it
-      // has another offer of ours than we do, ours is sent again.
-      m_weConfirmed = false;
-      if (trade->reason == proto::TradeReason::Invalid)
-        m_theyConfirmed = false;
+      // has another offer of ours than we do, ours is sent again. (One it
+      // answers late, an older one than we hold for: the newer stands.)
       if (trade->mine != m_mine.revision) {
         ++m_mine.revision;
         heard.send.push_back(m_mine);
       }
+      if (olderAnswer && Holding())
+        break;
+      m_weConfirmed = false;
+      // (Both agreements are off: the price unmet, or our partner silent.)
+      if (trade->reason == proto::TradeReason::Invalid || trade->reason == proto::TradeReason::Gone)
+        m_theyConfirmed = false;
       heard.events.push_back({Kind::Unconfirmed, m_with, trade->reason});
     } else if (m_theyConfirmed) {
       m_theyConfirmed = false;

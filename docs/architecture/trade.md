@@ -111,10 +111,21 @@ asker                    host (Table)                    asked
   cannot change and we cannot agree again, so the host only ever commits
   what each side holds: an item removed between agreeing and the commit
   (sold, dropped, used, a quest taking it), which reached the receiver
-  until 2026-12-15 (Apply's "stacks short"), cannot be on the table. No
-  save of a game while its side is held (`tandem-trade` save lock). A
-  guest's V record counts what it holds as its own (`TandemVRecord.SnapHeld`)
-  and is written at once after a commit or a give-back (`Durable`). Our
+  until 2026-12-15 (Apply's "stacks short"), cannot be on the table. A
+  late answer never gives back a newer hold (pass 5): after their changed
+  offer gave our hold back, a withdrawal of ours on its way still blocks a
+  new agreement until its answer, and the host's answer to a confirmation
+  that offer crossed (the offer again, then a reasonless `Withdraw`) is
+  known as such and left alone. A commit that reached our game is applied
+  with what we held even if our session ended before the game read it.
+  Our session ending with our world staying (the menu's Leave, another
+  session) gives back at once (`TradeSessionOver`, after the host's words
+  already here), not at the next session's first tick. No save of a game
+  while its side is out of its inventory (`tandem-trade` save lock, set
+  from side 4 again every tick: no path leaves it on). A guest's V record
+  counts what it holds as its own (`TandemVRecord.SnapHeld`, a stack under
+  its inventory seed) and is written at once after a commit or a give-back
+  (`Durable`). Our
   world going away (a load, quitting) closes the trade and gives nothing
   back into the next world's V (`TradeWorldGone`): the V that held it
   went with its world, its record keeping it.
@@ -134,13 +145,18 @@ asker                    host (Table)                    asked
   telling a player that is gone. What cannot be closed, by any protocol
   between two games that each keep their own durable state over a link
   that can drop its last message (the two generals' problem): a party
-  that vanishes in the one network trip between the host's commit and its
-  own record of it (receipt, then the record's write) leaves the other
-  side done and itself as before. Every other moment ends both as before
-  or both done. The window is that trip (tens of milliseconds) plus the
-  record's write, no longer the 5 s between record writes; what it can
+  that vanishes between the host's commit and its own record of it
+  (receipt, then the record's write) leaves the other side done and itself
+  as before. Every other moment ends both as before or both done. The host
+  commits only to a party whose link spoke within `trade::kLiveUs` (2 s,
+  its pings: the endpoint's `Present`); else both agreements are off
+  (`Withdraw`, reason `Gone`, "NAME can't be reached right now") and both
+  agree again once it is back. Until pass 5 a link gone silent (dropped
+  only at the 5 s timeout) took the commit for its whole silence. The
+  window is that 2 s plus the trip and the record's write; what it can
   make is the vanished side's own side twice (its record still holds it,
-  the other got it), never something from nothing.
+  the other got it) and the other side's lost, never something from
+  nothing.
 - **The whole item.** A unique item travels as its record and seed, the
   stats its game saved on it (quality, tier, upgrade count, level, crafted
   and bought flags) and the parts the player installed, each with its slot
@@ -175,7 +191,8 @@ host stamps who speaks from the connection; a guest cannot send a commit or
 ask in another player's name. The escrow (2026-12-15) changed no message: the host
 answers a `Withdraw` with its own to the withdrawer, and a `Close` with
 `Over` to the closer (the forms it already sent for a stale confirmation
-and a trade it no longer has).
+and a trade it no longer has). Pass 5 neither: a table both agreed to with a
+party gone silent is answered as an unmet price is, its reason `Gone`.
 
 ## Where it is
 
@@ -208,6 +225,11 @@ and a trade it no longer has).
    dilation), and what a fight does to an open screen.
 7. The storage screen opened on a puppet far away (a trade from the
    phone): that nothing of the game's closes it for the distance.
+8. A unique item given back after an agreement (held, then the table
+   changed or closed): made again from its record, seed, the stats the
+   table carries (`Stats()`, 8 of them: `kMaxTradeStats` is 12) and its
+   parts, as a traded one arrives (4). That nothing else of it (a roll the
+   game keeps in a stat not carried) changes is for the game to show.
 
 ## Open, and decisions
 

@@ -166,6 +166,7 @@ void Endpoint::ForgetStreams(proto::PlayerId player) {
   m_relayEncoders.erase(player);
   m_heardState.erase(player);
   m_heardVehicle.erase(player);
+  m_pingedUs.erase(player);
 }
 
 bool Endpoint::Missed(std::map<proto::PlayerId, std::uint32_t> &heard, proto::PlayerId player,
@@ -722,9 +723,10 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
     }
     if (proto::IsTrade(message)) {
       // Its seat's word, in its own name; a commit is never a guest's.
-      if (const auto *trade = std::get_if<proto::Trade>(&message))
-        RouteTrade(m_trades.On(player, *trade, net::NowUs(), Present()), out);
-      else if (const auto *offer = std::get_if<proto::TradeOffer>(&message))
+      if (const auto *trade = std::get_if<proto::Trade>(&message)) {
+        const auto now = net::NowUs();
+        RouteTrade(m_trades.On(player, *trade, now, Present(now)), out);
+      } else if (const auto *offer = std::get_if<proto::TradeOffer>(&message))
         RouteTrade(m_trades.On(player, *offer, net::NowUs()), out);
       return;
     }
@@ -746,7 +748,10 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
     std::visit(
         Overloaded{
             [&](const proto::Ping &ping) {
-              Send(event.peer, proto::Pong{ping.sentUs, HostNowUs()});
+              // Its link is alive (Present: a trade's commit waits for it).
+              const auto at = HostNowUs();
+              m_pingedUs[player] = at;
+              Send(event.peer, proto::Pong{ping.sentUs, at});
             },
             [&](const proto::PlayerState &state) {
               // A guest only speaks for its own V.
@@ -5294,10 +5299,14 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
   // levels their NPC's owner's (above).
 }
 
-std::set<proto::PlayerId> Endpoint::Present() const {
+std::set<proto::PlayerId> Endpoint::Present(std::uint64_t nowUs) const {
   std::set<proto::PlayerId> present;
-  for (const auto &[player, info] : m_players)
-    present.insert(player);
+  for (const auto &[player, info] : m_players) {
+    const auto pinged = m_pingedUs.find(player);
+    if (player == m_you || pinged == m_pingedUs.end() || nowUs < pinged->second ||
+        nowUs - pinged->second < trade::kLiveUs)
+      present.insert(player);
+  }
   return present;
 }
 
@@ -5319,10 +5328,12 @@ void Endpoint::HearTrade(const proto::Message &message, std::vector<SessionEvent
     if (fresh)
       out.push_back(events::Trade{message});
     const proto::Trade applied{.id = commit->id, .from = m_you, .verb = proto::TradeVerb::Applied};
-    if (IsHost())
-      RouteTrade(m_trades.On(m_you, applied, net::NowUs(), Present()), out);
-    else
+    if (IsHost()) {
+      const auto now = net::NowUs();
+      RouteTrade(m_trades.On(m_you, applied, now, Present(now)), out);
+    } else {
       Send(m_hostPeer, applied);
+    }
     return;
   }
   out.push_back(events::Trade{message});
@@ -5336,10 +5347,12 @@ bool Endpoint::SendTrade(proto::Message message) {
   // Who says it is who we are.
   if (auto *trade = std::get_if<proto::Trade>(&message)) {
     trade->from = m_you;
-    if (IsHost())
-      RouteTrade(m_trades.On(m_you, *trade, net::NowUs(), Present()), m_pending);
-    else
+    if (IsHost()) {
+      const auto now = net::NowUs();
+      RouteTrade(m_trades.On(m_you, *trade, now, Present(now)), m_pending);
+    } else {
       Send(m_hostPeer, message);
+    }
     return true;
   }
   if (auto *offer = std::get_if<proto::TradeOffer>(&message)) {

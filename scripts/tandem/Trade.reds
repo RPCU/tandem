@@ -106,6 +106,7 @@ public class TandemTradeTable {
     for event in TandemTrade.TradeTakeEvents() {
       this.On(event);
     }
+    this.SaveLock(this.HeldOut());
     this.Restamp();
     let player = GetPlayer(this.m_game);
     if you == 0u || !IsDefined(player) {
@@ -144,11 +145,23 @@ public class TandemTradeTable {
   // The session is over, or the world goes away (`worldStays` false: what
   // we held for the table went with our V, which its record keeps; nothing
   // is given back into the next world's V).
+  // Our world staying (the co-op menu's Leave, another session), what we
+  // held comes back now: this table, which would read it at the next tick,
+  // ends here, and the V plays on (and saves) without it until another
+  // session (pass 5, 2026-12-15).
   public func End(worldStays: Bool) -> Void {
     this.HidePrompt();
     this.HideAsk();
+    if worldStays {
+      this.Settle();
+    }
     this.CloseTable();
-    if !worldStays && TandemTrade.TradeWorldGone() {
+    if worldStays {
+      if TandemTrade.TradeSessionOver() {
+        this.GiveBack();
+        TandemNative.Log("trade: the session ends: what we held for the table is ours again");
+      }
+    } else if TandemTrade.TradeWorldGone() {
       TandemNative.Log("trade: our world goes away: the trade is closed, what we held for it stays with the V that held it");
     }
     this.SaveLock(false);
@@ -160,6 +173,32 @@ public class TandemTradeTable {
       }
       this.m_listening = false;
     }
+  }
+
+  // The host's words already here that move items (a commit, a give-back),
+  // applied before the session ends; the rest (a request, a screen to
+  // open) no longer matters.
+  private func Settle() -> Void {
+    let rounds = 0;
+    let events = TandemTrade.TradeTakeEvents();
+    while ArraySize(events) > 0 && rounds < 32 {
+      for event in events {
+        if event.kind == 8 {
+          this.Apply(event.player);
+        } else if event.kind == 9 {
+          this.GiveBack();
+        }
+      }
+      events = TandemTrade.TradeTakeEvents();
+      rounds += 1;
+    }
+  }
+
+  // Our side is out of our inventory (side 4: items or eddies held for the
+  // table). The save lock follows it, read again each tick: whatever path
+  // ends a hold, no lock outlives it.
+  private func HeldOut() -> Bool {
+    return TandemTrade.TradeItemCount(4) > 0 || TandemTrade.TradeMoney(4) > 0;
   }
 
   // ---- the prompt, the request ----
@@ -417,6 +456,10 @@ public class TandemTradeTable {
         this.m_dirty = true;
         if event.reason == 9 {
           this.Notice("Trade-PriceMissing", 4.0);
+        } else if event.reason == 7 {
+          // Their link went silent as we agreed: not committed, both agree
+          // again once it is back (trade.md, "A party gone").
+          this.Notice("Phone-Unreachable", 4.0, name);
         }
         TandemNative.Log(s"trade: our agreement did not count (reason \(event.reason))");
         break;
@@ -769,7 +812,7 @@ public class TandemTradeTable {
     if this.m_money > 0 {
       ts.RemoveItem(player, MarketSystem.Money(), this.m_money);
     }
-    this.SaveLock(true);
+    this.SaveLock(this.HeldOut());
   }
 
   // No save of our game while our side is held out of it: a save then would
@@ -792,7 +835,7 @@ public class TandemTradeTable {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       TandemNative.Log("trade: what we held for the table has no V to come back to");
-      this.SaveLock(TandemTrade.TradeHolding());
+      this.SaveLock(this.HeldOut());
       return;
     }
     let stacks = this.Receive(5);
@@ -800,7 +843,7 @@ public class TandemTradeTable {
     if money > 0 {
       GameInstance.GetTransactionSystem(this.m_game).GiveItem(player, MarketSystem.Money(), money);
     }
-    this.SaveLock(TandemTrade.TradeHolding());
+    this.SaveLock(this.HeldOut());
     this.m_dirty = true;
     TandemNative.Log(s"trade: what we held for the table is ours again: \(stacks) stacks and \(money) eddies");
     this.Durable();
@@ -963,7 +1006,7 @@ public class TandemTradeTable {
   private func Apply(with: Uint32) -> Void {
     let player = GetPlayer(this.m_game);
     let ts = GameInstance.GetTransactionSystem(this.m_game);
-    this.SaveLock(TandemTrade.TradeHolding());
+    this.SaveLock(this.HeldOut());
     if !IsDefined(player) {
       TandemNative.Log("trade: a commit with no V to apply it to");
       return;

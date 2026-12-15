@@ -2323,7 +2323,14 @@ private:
   std::set<proto::TradeId> m_tradesApplied;
   void RouteTrade(const std::vector<trade::Out> &outs, std::vector<SessionEvent> &out);
   void HearTrade(const proto::Message &message, std::vector<SessionEvent> &out);
-  std::set<proto::PlayerId> Present() const;
+  // The players in the session whose link is alive at `nowUs`: ourselves,
+  // and each guest whose last ping came within trade::kLiveUs (or none yet:
+  // its Hello just came). A guest gone silent is neither asked to trade nor
+  // committed to (trade.md, "A party gone").
+  std::set<proto::PlayerId> Present(std::uint64_t nowUs) const;
+  // Host: when each guest's last ping came (HostNowUs, the reading its Pong
+  // carries).
+  std::map<proto::PlayerId, std::uint64_t> m_pingedUs;
   // Consistency: our world epoch; guest, the host's and the first NpcStates
   // of it; host, the host epoch each guest has seen and its own epoch.
   std::uint32_t m_epoch{1};

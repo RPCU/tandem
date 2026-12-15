@@ -37,6 +37,10 @@ inline constexpr std::uint64_t kRequestLapseUs = 15'000'000; // an unanswered re
 inline constexpr std::uint64_t kIdleUs = 300'000'000;        // an open trade nobody touches
 inline constexpr std::uint64_t kResendUs = 1'000'000;        // a commit not yet applied
 inline constexpr std::uint64_t kCommitGiveUpUs = 60'000'000; // ...and never answered
+// A guest whose link said nothing for this long (its pings: 4 of them) is
+// not committed to: a commit it might not hear would leave it as before and
+// the other side done (trade.md, "A party gone"). The endpoint's `present`.
+inline constexpr std::uint64_t kLiveUs = 2'000'000;
 
 // An offer the host passes on: within the limits, every stack with a
 // quantity, none listed twice.
@@ -64,7 +68,8 @@ struct Out {
 class Table {
 public:
   // What a player says (`from`: who the connection says it is). `present`:
-  // the players in the session now.
+  // the players in the session whose link is alive now (kLiveUs): asked to
+  // trade, and committed to, only if there.
   std::vector<Out> On(proto::PlayerId from, const proto::Trade &trade, std::uint64_t nowUs,
                       const std::set<proto::PlayerId> &present);
   std::vector<Out> On(proto::PlayerId from, const proto::TradeOffer &offer, std::uint64_t nowUs);
@@ -209,11 +214,17 @@ private:
   bool m_withdrawing{};
   // A give-back the next On or Tick reports (our session ended).
   bool m_returnDue{};
+  // The host sent us their offer again: its answer to a confirmation of
+  // ours that the offer crossed comes next (a Withdraw to us), about an
+  // agreement whose hold the offer gave back already, not a newer one.
+  bool m_staleDue{};
 
   void Leave();
   // What we held goes back (event Returned), if we hold anything for `id`
-  // (0: whatever we hold).
-  void GiveBack(Heard &heard, proto::TradeId id);
+  // (0: whatever we hold). `answered`: the host's word on our agreement
+  // (else, their changed offer: a withdrawal of ours still waits for its
+  // answer, and no agreement is made before it, which could cross it).
+  void GiveBack(Heard &heard, proto::TradeId id, bool answered = true);
   proto::Trade NotThere(proto::TradeId id, proto::PlayerId to) const;
   proto::Trade Say(proto::TradeVerb verb,
                    proto::TradeReason reason = proto::TradeReason::None) const;
