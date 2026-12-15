@@ -98,17 +98,28 @@ private:
 // (DeviceSet): its copy of those goes back to what its own save had, as for
 // a device the session never touched. Nothing is emptied in between: a
 // guest sees the old word until the new one replaces it.
+//
+// The grace runs from our game's first answer: its devices answer only once
+// its new world plays (Devices.reds, past the loading screen). Our V's
+// state comes behind the loading screen already: from it, only a backstop
+// (kAnewBackstopUs) for a new world that has none of the record's devices.
+// Started at our V's first state (until pass 5, 2026-12-15), the grace ran
+// out behind a typical loading screen and every device was forgotten, the
+// guests' copies snapped back to their saves until the late answers came.
 inline constexpr std::uint64_t kAnewGraceUs = 3'000'000;
+inline constexpr std::uint64_t kAnewBackstopUs = 30'000'000;
 class Anew {
 public:
   // The questions: every device of the record (kept until answered or due),
-  // with the grace our game has once heard (Timing::anewGrace).
-  void Begin(const Ledger &record, std::uint64_t graceUs = kAnewGraceUs);
+  // with the grace our game has once it answers (Timing::anewGrace).
+  void Begin(const Ledger &record, std::uint64_t graceUs = kAnewGraceUs,
+             std::uint64_t backstopUs = kAnewBackstopUs);
   bool Asking() const { return m_on; }
   // Our game's word on a device: true when it answers our question (taken
-  // off the list; our game is heard).
+  // off the list). The first starts the grace.
   bool Answer(const Key &key, std::uint64_t nowUs);
-  // Our game is in its new world: the grace starts (once).
+  // Our V is in its new world (its state, maybe behind the loading screen):
+  // the backstop starts (once).
   void Heard(std::uint64_t nowUs);
   // The grace is over: the devices never answered, and the questions end.
   // None: not over yet (or nothing asked).
@@ -118,8 +129,43 @@ public:
 private:
   std::set<Key> m_asked;
   bool m_on{};
+  bool m_answered{};
   std::uint64_t m_graceUs{kAnewGraceUs};
+  std::uint64_t m_backstopUs{kAnewBackstopUs};
   std::uint64_t m_untilUs{}; // 0: our game not heard yet
+};
+
+// A device of a quest's or a player's turned (devices.md, "Turned"): its
+// own state says its attitude was changed (SensorDeviceControllerPS
+// IsAttitudeChanged: the Friendly Mode quickhack and a breach's daemon, the
+// game's SetDeviceFriendly or SetDeviceNeutral; and a quest's
+// QuestForceAttitude), or a player holds it (the takeover). A quest's forces
+// any group (q112, q115, q301, mq015... set "hostile", "neutral",
+// "friendly", "player"): turned only when that group is friendly to the
+// player's. A player's turn after a quest's is a player's.
+bool Turned(bool controlled, bool attitudeChanged, bool questForced, bool questFriendly);
+
+// The plugin's queues of device words between the game thread and the net
+// thread (Runtime): bounded; taken a page at a time by the game (a whole
+// record of questions at a host's load would make it answer thousands in
+// one tick, past the answers' queue); what does not fit is counted, never
+// silently (`device not matched`).
+inline constexpr std::size_t kDevicePage = 512;
+class Queue {
+public:
+  explicit Queue(std::size_t most) : m_most(most) {}
+  // False: full, counted (TakeDropped).
+  bool Push(proto::Message message);
+  // The oldest `most`, in order; the rest wait.
+  std::vector<proto::Message> Take(std::size_t most);
+  std::size_t Size() const { return m_items.size(); }
+  std::uint64_t TakeDropped() { return std::exchange(m_dropped, 0); }
+  void Clear() { m_items.clear(); }
+
+private:
+  std::deque<proto::Message> m_items;
+  std::size_t m_most;
+  std::uint64_t m_dropped{};
 };
 
 // Host: who breached what (Breach Protocol, devices.md). A network is

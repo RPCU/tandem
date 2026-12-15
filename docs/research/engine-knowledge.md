@@ -268,6 +268,7 @@ found through this table, each number once.
 | 13.388 | The endings' credits and the point of no return in the quest data: the base game's and the Tower's open `MenuScenario_FinalBoards`, Phantom Liberty's (q305, q306) `MenuScenario_FinalBoardsEp1` and the game goes on (`loadPointOfNoReturnSave` false); q115's warning is a tutorial popup, `ShowPointOfNoReturnPrompt` the rewards screen after an ending | `story.md` |
 | 13.389 | The point of no return's own signal: `questCheckpointNodeDefinition.pointOfNoReturn`, set on 2 of 4360 checkpoints (q115's in a phase, seen by the quest node hook; q307's in a scene, not); the 124 pausing quest popups are tutorials but for the two warnings, told apart only by a journal path | `story.md` |
 | 13.390 | The quest context's teardown: every `CreateContext` (3144298192) is paired with `0x142c42cc0` (3669494853), which frees the phase stack `CreateContext` grows to 16 and the arrays and maps the run filled; the freeze's replay never called it and leaked them per signal given back | `story.md` |
+| 13.391 | A quest's forced attitude on a camera or turret, against a player's turn: `IsAttitudeChanged` set by a quest's `QuestForceAttitude` (any group: `hostile`, `neutral`, `friendly`, `player`; 33 quest and scene files, q108 to q305) and by the player's `SetDeviceAttitude` (Friendly Mode, a daemon); told apart by the state's own handlers, `OnQuestForceAttitude` against `OnSetDeviceAttitude` | `devices.md` |
 
 ## Top traps (one line each)
 
