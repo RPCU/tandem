@@ -38,8 +38,7 @@
 //   says the car is full and we follow (2026-11-27: the hidden carry of
 //   before, a V mounted to the copy's trunk slot, is gone).
 // - Out of the seat when the ride ends (the host's Transit leaves Scene),
-//   its copy goes, or our V goes down. A game loading back up clears the
-//   restrictions a save made while carried (before 2026-11-27) kept.
+//   its copy goes, or our V goes down.
 // - Follow (chosen, or no free seat): nothing is done to our V; the host's map marker sits on its car
 //   (Markers.reds), and when the host's ride ends the host offers everyone
 //   far from it to join (Travel.reds' regroup, "Join NAME").
@@ -79,14 +78,12 @@ public class TandemTransit {
   private let m_sceneSent: Bool;
   private let m_sceneVehicle: EntityID;
 
+  // (Until 2026-12-15 this took eight restrictions off our V at every
+  // session start, for a save made while carried along, which no release
+  // ever did: the carry went on 2026-11-27, before 0.2.0. It took a quest's
+  // own off too: NoCombat in a hub, a scene's NoMovement or Invulnerable.)
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
-    // A save made while carried along (before 2026-11-27) may have kept
-    // its restrictions.
-    let player = GetPlayer(game);
-    if IsDefined(player) {
-      TandemTransit.Restrict(player, false);
-    }
   }
 
   // The session is over (or the world goes).
@@ -589,30 +586,6 @@ public class TandemTransit {
   // not a seat.
   public static func CarrySlot() -> CName {
     return n"trunk_body";
-  }
-
-  // The restrictions a V carried along wore (status effects, removed by
-  // record): cleared when a game loads, for a save made while carried.
-  public static func Restrict(player: ref<GameObject>, on: Bool) -> Void {
-    if !IsDefined(player) {
-      return;
-    }
-    let records = [
-      t"GameplayRestriction.NoMovement", t"GameplayRestriction.NoJump", t"GameplayRestriction.NoWeapons",
-      // NoWeapons only keeps a weapon from being drawn; NoCombat also puts
-      // one already in hand away (ForceEmptyHands, final.reds:540418): a V
-      // carried along never fights from a seat it does not have.
-      t"GameplayRestriction.NoCombat",
-      t"GameplayRestriction.NoWorldInteractions", t"GameplayRestriction.VehicleNoInteraction",
-      t"GameplayRestriction.ForceCrouch", t"BaseStatusEffect.Invulnerable"
-    ];
-    for record in records {
-      if on {
-        StatusEffectHelper.ApplyStatusEffect(player, record);
-      } else {
-        StatusEffectHelper.RemoveStatusEffect(player, record);
-      }
-    }
   }
 
   // Our V is down (Revive.reds): never carried.

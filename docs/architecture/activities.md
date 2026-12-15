@@ -360,7 +360,9 @@ game and acts.
   join takes it out of its seat and to the grid). Joins are taken on the grid only (up
   to 7); once the race starts a join is refused ("NAME's race has started:
   you watch"). Seated, the joiner's V gets out of any car, is put beside
-  its slot (two abreast, 10 m behind the start line and 7 m per row), its
+  its slot (two abreast, 10 m behind the start line and 7 m per row; a
+  slot is never given twice in a race: a joiner gone leaves its car's copy
+  parked there, and one back under its id races again from a new slot), its
   race car is spawned there (`Tandem.RaceCar`): with tandem.ini
   `race_car = own` (the default, `tandem.ini` only) its garage's active
   car (`VehicleSystem.GetActivePlayerVehicle(Car)`, a spawned copy of that
@@ -421,7 +423,11 @@ game and acts.
   starter leaving or vanishing ends it for everyone: Info abandoned, or 10 s
   without a word ("NAME left the race: it is over"). Over: every joiner
   finished or out, or 60 s after the starter's finish. A joiner's race car
-  goes 5 s after its V got out of it once the race is over for it.
+  goes 5 s after the last one got out of it once the race is over for it:
+  never while its V or a partner's puppet sits in it (a passenger, or a
+  partner at its wheel by its `lend`; it stays a parked car until a load:
+  deleting a car someone sits in froze the game, research `vehicles.md`
+  §13.101).
 - **Not built, and why**: a route the quest's pins do not hold (a quest
   that moves one pin along: then as before, the checkpoints named one by
   one; the race's spline, `questvehicleRacingParams.splineRef`, and the

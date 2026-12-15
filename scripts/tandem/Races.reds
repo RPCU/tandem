@@ -76,6 +76,12 @@ public class TandemRaces {
   private let m_routeAt: Float;
   private let m_racers: array<ref<TandemRacer>>;
   private let m_joiners: array<Uint32>;
+  // Each joiner's grid slot (beside m_joiners), and how many slots this
+  // race gave: a slot is never given twice (a joiner gone keeps its car
+  // there, our copy of it parked for good, so the next one would spawn
+  // onto it).
+  private let m_joinerSlots: array<Int32>;
+  private let m_slotsGiven: Int32;
   private let m_npcs: Int32;
   private let m_fact: Int32;
   private let m_goAt: Float;
@@ -185,13 +191,29 @@ public class TandemRaces {
     if IsDefined(this.m_hud) {
       this.m_hud.SetVisible(false);
     }
-    let player = GetPlayer(this.m_game);
-    let mine: wref<VehicleObject>;
-    let aboard = IsDefined(player) && VehicleComponent.GetVehicle(this.m_game, player, mine) && IsDefined(mine) && mine.GetEntityID() == this.m_ourCar;
-    if EntityID.IsDefined(this.m_ourCar) && !aboard {
+    // (Not while anyone sits in it, our V or a partner's puppet: it stays,
+    // a parked car, until a reload.)
+    if EntityID.IsDefined(this.m_ourCar) && Equals(this.CarHeld(), "") {
       TandemEntities.Delete(this.m_ourCar);
       this.m_ourCar = EntityID.FromHash(0ul);
     }
+  }
+
+  // What keeps our race car (empty: nothing): our V in it, a partner's
+  // puppet seated in it (a passenger, or at its wheel by our lend), anyone
+  // mounted (TandemSystem.OldCopyHeld). A car deleted with someone seated
+  // in it froze the game (research §13.101).
+  private func CarHeld() -> String {
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(system) {
+      return system.OldCopyHeld(this.m_ourCar);
+    }
+    let player = GetPlayer(this.m_game);
+    let mine: wref<VehicleObject>;
+    if IsDefined(player) && VehicleComponent.GetVehicle(this.m_game, player, mine) && IsDefined(mine) && mine.GetEntityID() == this.m_ourCar {
+      return "our V in it";
+    }
+    return "";
   }
 
   // Four times a second (TandemContests.Tick); `you` 0: not in a session.
@@ -330,6 +352,8 @@ public class TandemRaces {
     ArrayClear(this.m_points);
     ArrayClear(this.m_racers);
     ArrayClear(this.m_joiners);
+    ArrayClear(this.m_joinerSlots);
+    this.m_slotsGiven = 0;
     ArrayClear(this.m_rewards);
     ArrayClear(this.m_paid);
     ArrayClear(this.m_standings);
@@ -479,7 +503,7 @@ public class TandemRaces {
     for racer in this.m_racers {
       if TandemRaceRules.GoneQuiet(this.m_phase, racer.who, this.m_you, racer.out, racer.finished, racer.heardAt, this.m_now) {
         racer.out = true;
-        ArrayRemove(this.m_joiners, racer.who);
+        this.RemoveJoiner(racer.who);
         TandemNative.Log(s"races: player \(racer.who) went quiet: out of our race");
         this.Notice("Race-RacerLeft", racer.who);
       }
@@ -553,21 +577,32 @@ public class TandemRaces {
         TandemNative.Log(s"races: player \(player) left our race");
         this.Notice("Race-RacerLeft", player);
       }
-      ArrayRemove(this.m_joiners, player);
+      this.RemoveJoiner(player);
       return;
     }
     // On the grid only, up to the session's players; a late one watches.
     let slot = 0;
     if this.m_phase == 1 {
-      if ArrayContains(this.m_joiners, player) {
-        slot = ArrayFindFirst(this.m_joiners, player) + 1;
+      let i = ArrayFindFirst(this.m_joiners, player);
+      if i >= 0 {
+        slot = this.m_joinerSlots[i];
       } else if ArraySize(this.m_joiners) < 7 {
+        this.m_slotsGiven += 1;
+        slot = this.m_slotsGiven;
         ArrayPush(this.m_joiners, player);
-        slot = ArraySize(this.m_joiners);
-        let racer = new TandemRacer();
-        racer.who = player;
+        ArrayPush(this.m_joinerSlots, slot);
+        // One racer per player: one that left the grid and asks again (a
+        // game back from a crash under its id) races again.
+        let racer = this.FindRacer(player);
+        if !IsDefined(racer) {
+          racer = new TandemRacer();
+          racer.who = player;
+          ArrayPush(this.m_racers, racer);
+        }
+        racer.out = false;
+        racer.finished = false;
+        racer.checkpoint = 0;
         racer.heardAt = this.m_now;
-        ArrayPush(this.m_racers, racer);
         this.Notice("Race-Joined", player);
       }
     }
@@ -575,6 +610,14 @@ public class TandemRaces {
     this.Say(3, player, slot, 0, 0.0, -1.0, TDBID.None());
     if slot > 0 {
       this.SayRoute();
+    }
+  }
+
+  private func RemoveJoiner(player: Uint32) -> Void {
+    let i = ArrayFindFirst(this.m_joiners, player);
+    if i >= 0 {
+      ArrayErase(this.m_joiners, i);
+      ArrayErase(this.m_joinerSlots, i);
     }
   }
 
@@ -686,6 +729,7 @@ public class TandemRaces {
     }
     TandemNative.Log(s"races: our race \(this.m_race) \(abandoned ? "abandoned" : "over")");
     ArrayClear(this.m_joiners);
+    ArrayClear(this.m_joinerSlots);
   }
 
   // A reward our V got: our race's while it runs and 30 s after.
@@ -1443,9 +1487,8 @@ public class TandemRaces {
     if !EntityID.IsDefined(this.m_ourCar) || this.m_joined == 2 || this.m_joined == 3 {
       return;
     }
-    let player = GetPlayer(this.m_game);
-    let mine: wref<VehicleObject>;
-    if IsDefined(player) && VehicleComponent.GetVehicle(this.m_game, player, mine) && IsDefined(mine) && mine.GetEntityID() == this.m_ourCar {
+    // Someone in it: 5 s after the last one got out (TandemSummons.FreeSeconds).
+    if NotEquals(this.CarHeld(), "") {
       this.m_carDropAt = this.m_now;
       return;
     }

@@ -232,11 +232,9 @@ partner's puppet (and the NPCs it carries), which tandem makes friends of V
 occupants are only players' puppets gives V its weapons back
 (`PassengerEvents.OnEnter`, `Wheels.reds`). No record is changed.
 
-**Carried along** (a two-seat car with no seat for a guest,
-`transit.md`): the guest's V has no seat, hence no vehicle state machine and
-no passenger state; tandem's own restrictions keep it unarmed
-(`TandemTransit.Restrict`: `NoWeapons`, and now `NoCombat`, which also puts
-away a weapon already drawn when it boarded).
+A two-seat car with no seat for a guest is not boarded: the guest follows
+(`transit.md`; the carry along, `TandemTransit.Restrict`'s `NoWeapons` and
+`NoCombat`, went on 2026-11-27).
 
 `tools/game.sh cmd wheels draw` draws a gun from a seat the game's way (the
 stand-in pistol, `Items.Preset_V_Unity_Cutscene`, when V has none a seat
@@ -327,10 +325,10 @@ Not built, in the order I would do them:
   look-at probe needs the rig's part name, §13.70); a turret of a vehicle
   the owner does not drive (a parked Basilisk) fires only while its owner's
   game has it as its car or runs it.
-- Windows broken by a hit (the message carries them; nothing reads a
-  window's state yet).
-- A guest's summoned car (`SpawnPlayerVehicle`) shared as its own: today
-  any car a V drives is shared as that V's.
+- Windows broken by a hit (the message carries them; no script reads a
+  vehicle's glass, which shatters in the engine's own physics: which pane a
+  hit broke is for the game to show, so a window broken on one screen
+  stays whole on the others).
 - Quickhacks on vehicles stay `VehicleHack` (`combat.md`); a remote
   driver's car-to-NPC rams by an AI car (a guest's Delamain) are the ride's
   game's like any car.
@@ -364,5 +362,4 @@ one until the next test reset: `testing.md`).
 - **passenger-combat**: the game joins a mock host that drives; our V gets
   into a free seat of the copy and draws a gun. Checks no weapon
   restriction on our V and the vehicle state Combat (mode 2). Look for: V
-  leaning out of the window, aiming and firing, the window open. With
-  `scene-ride-full`: carried along, no weapon can be drawn.
+  leaning out of the window, aiming and firing, the window open.
