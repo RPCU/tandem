@@ -608,10 +608,18 @@ RED4ext::Handle<RED4ext::IScriptable> MakeBody(std::uint32_t proxy, std::uint32_
   return body;
 }
 
-// One reused interface for the scans (the game thread only).
+// One reused interface for the scans (the game thread only). At namespace
+// scope, as the touches' list (NodeTouches): released by
+// RemoveNodePropHooks while the engine is there, not by the DLL's static
+// teardown after it.
+RED4ext::Handle<RED4ext::IScriptable> g_scratch;
+bool g_scratchMade = false;
 RED4ext::Handle<RED4ext::IScriptable> &Scratch() {
-  static RED4ext::Handle<RED4ext::IScriptable> s_body = MakeBody(0, 0);
-  return s_body;
+  if (!g_scratchMade) {
+    g_scratchMade = true;
+    g_scratch = MakeBody(0, 0);
+  }
+  return g_scratch;
 }
 
 bool ReadBody(RED4ext::IScriptable *body, std::uint32_t proxy, std::uint32_t actor,
@@ -641,6 +649,10 @@ struct Seen {
   RED4ext::WeakHandle<RED4ext::ISerializable> weak;
   std::uint8_t kind{};
 };
+// NodeTouches' pass over the bodies near our V, a few each call (the game
+// thread only).
+std::vector<Seen> g_touchList;
+std::size_t g_touchNext = 0;
 std::vector<Seen> Snapshot(const RED4ext::Vector4 &at, float reach) {
   std::vector<Seen> out;
   std::lock_guard _(g_lock);
@@ -741,6 +753,10 @@ void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle 
   g_on = false;
   Unhook(sdk, handle);
   g_shieldCount = 0;
+  // The engine handles we keep, released while the engine is there.
+  g_touchList.clear();
+  g_touchNext = 0;
+  g_scratch.Reset();
   std::unordered_map<std::uint64_t, Noted> dropped;
   std::lock_guard _(g_lock);
   dropped.swap(g_byName);
@@ -990,8 +1006,8 @@ std::vector<NodeBodyRead> NodeTouches(const Red::Vector4 &at, float radius) {
   std::vector<NodeBodyRead> out;
   if (!g_on.load(std::memory_order_relaxed) || !Scratch())
     return out;
-  static std::vector<Seen> s_list;
-  static std::size_t s_next = 0;
+  auto &s_list = g_touchList;
+  auto &s_next = g_touchNext;
   if (s_next >= s_list.size()) {
     s_list = Snapshot(at, radius + kNodeReach);
     s_next = 0;

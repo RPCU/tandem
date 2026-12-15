@@ -133,6 +133,8 @@ constexpr Info kCatalogue[] = {
      "our V is slowed as an entity, not by the player's own time factor"},
     {"radio not matched", Degraded, Fallback, "a car's radio would not take its driver's station"},
     {"device not matched", Degraded, Fallback, "a device would not become what the host has"},
+    {"device not recorded", Degraded, Fallback,
+     "the session's record of devices is full: a new one is each game's own"},
     {"device hack not played", Degraded, Fallback,
      "another player's device quickhack has no action here: only its state follows"},
     {"device hack unattributed", Degraded, Fallback,

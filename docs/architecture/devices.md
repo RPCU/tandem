@@ -198,8 +198,15 @@ two are linked: the bits a guest's request (host) or the host's live word
   it, and everyone has heard that). A vanished host: each guest's session
   ends and its world is put back (below). `tests/devices_test.cpp` kills a
   guest with a request in flight, and the host.
-- **Bounds.** 4096 records; a request for an unknown device when full is
-  dropped; queues are bounded on both sides of the plugin.
+- **Bounds.** 4096 records. A device a guest asks about (it streamed in)
+  is recorded only when the host's game has it otherwise than the guest's
+  copy (`Endpoint::ReportDevice`, `m_deviceAsks`): every device a guest
+  streamed in was recorded, the record full within the first hour of a
+  drive (pass 5, 2026-12-15). Full, a new device (the host's report, a
+  guest's request) is each game's own, told (`device not recorded`). The
+  record of broken pieces (2048) forgets its oldest when full, as the
+  props' record (`prop not recorded`). Queues are bounded on both sides of
+  the plugin.
 
 ## Breach Protocol
 

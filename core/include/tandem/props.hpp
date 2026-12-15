@@ -233,8 +233,9 @@ private:
 // Where moved props came to rest in the session: the host keeps every rest
 // it accepted, a guest every rest the host sent it (its own back too), in
 // the same order, so the two match and the world digest covers them. Full:
-// a prop new to the record is neither kept nor passed on (Refused counts
-// them); one it knows is still updated.
+// a prop new to the record takes the place of the oldest recorded (Refused
+// counts those forgotten: a player who comes later sees them where their
+// sector puts them).
 class Record {
 public:
   // True: news (a prop new to the record, or another rest of one it knows).

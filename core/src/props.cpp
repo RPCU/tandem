@@ -185,8 +185,13 @@ bool Record::Note(const proto::PropRest &rest) {
   auto it = m_rests.find(key);
   if (it == m_rests.end()) {
     if (Full()) {
+      // The oldest recorded makes room (every game's record forgets the
+      // same one: all note in the host's order). Refused, a long session's
+      // rests stopped reaching even the players there, and a prop heard
+      // moving stayed another's for good (pass 5, 2026-12-15).
+      m_rests.erase(m_order.front());
+      m_order.erase(m_order.begin());
       ++m_refused;
-      return false;
     }
     m_rests.emplace(key, rest);
     m_order.push_back(key);

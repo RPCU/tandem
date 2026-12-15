@@ -502,8 +502,9 @@ struct NetThread::Impl {
     // from its start and at every change.
     auto degradedSeen = Degradations::Get().Local().Changes();
     auto degradedSaid = Degradations::Get().Local().Wire();
-    // Moved props the session's full record of rests could not keep.
-    std::uint64_t propsUnrecorded = 0;
+    // Moved props the session's full record of rests could not keep; the
+    // same for broken pieces and devices.
+    std::uint64_t propsUnrecorded = 0, piecesForgotten = 0, devicesUnrecorded = 0;
     endpoint->SendCombat(degradedSaid);
     if (lastSeat)
       endpoint->SetLocalSeat(*lastSeat);
@@ -1872,14 +1873,31 @@ struct NetThread::Impl {
                                    .part = push.part,
                                    .reason = proto::PropRefusal::Late});
       }
-      // Past the session's full record: a player who comes later sees such a
-      // prop where its sector puts it (props.md), a lesser path, told.
+      // Past the session's full record the oldest rests are forgotten: a
+      // player who comes later sees such a prop where its sector puts it
+      // (props.md), a lesser path, told.
       if (const auto refused = endpoint->Props().Refused(); refused > propsUnrecorded) {
         propsUnrecorded = refused;
         Degradations::Get().Fallback(
             "prop not recorded",
-            std::format("the session's record of moved props is full ({} kept): {} not kept",
+            std::format("the session's record of moved props is full ({} kept): the {} oldest "
+                        "forgotten",
                         endpoint->Props().Size(), refused));
+      }
+      if (const auto forgotten = endpoint->Fractures().Forgotten(); forgotten > piecesForgotten) {
+        piecesForgotten = forgotten;
+        Degradations::Get().Fallback(
+            "prop not recorded",
+            std::format("the session's record of broken pieces is full ({} kept): the {} oldest "
+                        "forgotten",
+                        endpoint->Fractures().Size(), forgotten));
+      }
+      if (const auto refused = endpoint->Devices().Refused(); refused > devicesUnrecorded) {
+        devicesUnrecorded = refused;
+        Degradations::Get().Fallback(
+            "device not recorded",
+            std::format("the session's record of devices is full ({} kept): {} new ones not kept",
+                        endpoint->Devices().Size(), refused));
       }
       runtime.SetFractureRecord(static_cast<std::uint32_t>(endpoint->Fractures().Size()),
                                 endpoint->Fractures().Digest());

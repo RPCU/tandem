@@ -1046,6 +1046,12 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               }
               auto mine = ask;
               mine.by = player;
+              // Its copy as its own save has it: our answer is recorded
+              // only if ours differs (ReportDevice). Every device a guest
+              // streamed in went into the record, full within the first
+              // hour of a drive (pass 5, 2026-12-15).
+              if (m_deviceAsks.size() < devices::kMaxDevices)
+                m_deviceAsks[devices::KeyOf(ask)] = devices::WhatOf(ask);
               out.push_back(events::DeviceAsked{mine});
             },
             [&](const proto::DeviceUse &use) { OnDeviceUse(event.peer, player, use, out); },
@@ -3076,9 +3082,11 @@ void Endpoint::OurWorldAnew() {
   }
   // Guest: our new world has no copy of the bags lying in the session (a
   // resync leaves them out: a copy we kept would come twice). Those our V
-  // dropped in the world before wait: their items may be in our pack again
-  // (a save from before the drops), which only the trip home's verdict on
-  // our record tells (OurBagsAnew).
+  // dropped in this session wait: their items may be in our pack again (a
+  // save from before the drops), which only the trip home's verdict on our
+  // record tells (OurBagsAnew). Asked again at every load: one shown after
+  // an earlier load (the record given then) was in our pack too when a
+  // later one loads a save from before it (pass 5, 2026-12-15).
   m_ownBagsAnew.clear();
   for (const auto &[id, item] : m_worldItems) {
     if (item.dropper == m_you && m_droppedTokens.contains(item.token))
@@ -3086,7 +3094,6 @@ void Endpoint::OurWorldAnew() {
     else
       m_pending.push_back(events::WorldItemAppeared{item});
   }
-  m_droppedTokens.clear();
 }
 
 void Endpoint::OurBagsAnew(bool bags) {
@@ -4616,8 +4623,16 @@ void Endpoint::DropWorldItem(proto::WorldItem item) {
     AddWorldItem(m_you, std::move(item), m_pending);
     return;
   }
-  // (Bounded as the host's record: AddWorldItem.)
-  if (m_droppedTokens.size() < 256)
+  // Kept for the session, bounded: when full, the tokens of our bags no
+  // longer lying anywhere make room.
+  constexpr std::size_t kMaxDroppedTokens = 1024;
+  if (m_droppedTokens.size() >= kMaxDroppedTokens)
+    std::erase_if(m_droppedTokens, [&](std::uint32_t token) {
+      return std::ranges::none_of(m_worldItems, [&](const auto &entry) {
+        return entry.second.dropper == m_you && entry.second.token == token;
+      });
+    });
+  if (m_droppedTokens.size() < kMaxDroppedTokens)
     m_droppedTokens.insert(item.token);
   Send(m_hostPeer, item);
 }
@@ -4713,6 +4728,14 @@ void Endpoint::ReportDevice(proto::DeviceState state) {
   // Our new world's answer for a device of the old record (OurWorldAnew):
   // a record to set, never played.
   const bool anew = m_devicesAnew.Answer(key, net::PeekNowUs()) && state.by == proto::kNoPlayer;
+  // Our answer to a guest's question about a device the record lacks: the
+  // same as its copy, nothing to record (asked again when it next comes).
+  if (const auto ask = m_deviceAsks.find(key); ask != m_deviceAsks.end()) {
+    const bool same = ask->second == devices::WhatOf(state);
+    m_deviceAsks.erase(ask);
+    if (same && !anew && state.by == proto::kNoPlayer && !m_devices.Find(key))
+      return;
+  }
   if (const auto changed = m_devices.Report(state, anew))
     Broadcast(*changed);
   // The guest whose request this answers: when our device did not become
@@ -5042,7 +5065,9 @@ void Endpoint::OnDeviceUse(net::PeerId peer, proto::PlayerId player, const proto
     Send(peer, *m_devices.Find(key)); // someone was first: the device as it is
     break;
   case devices::Ledger::Verdict::Same:
+    break;
   case devices::Ledger::Verdict::Full:
+    m_devices.Refuse(); // told (`device not recorded`)
     break;
   }
 }

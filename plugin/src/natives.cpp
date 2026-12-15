@@ -43,6 +43,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cmath>
 #include <filesystem>
@@ -1835,6 +1836,15 @@ struct TandemNative : Red::IScriptable {
   static void KeepPuppetController(std::uint32_t player, bool keep) {
     Runtime::Get().KeepPuppetController(player, keep);
   }
+  // Loot: the token of our next drop (SendWorldItem), new for this game
+  // run. A script's own count began again with each world: after a load
+  // inside the session a bag of the world before, shown at the trip home's
+  // verdict, took the place of a new drop of ours under the same token
+  // (pass 5, 2026-12-15).
+  static std::uint32_t NextDropToken() {
+    static std::atomic<std::uint32_t> s_token{0};
+    return ++s_token;
+  }
   // Loot: our V dropped a bag of stacks from its inventory, or a vending
   // machine (`machine`, none for a bag) dropped what our V bought (a shared
   // world item: the host numbers it, `token` is ours), or picked up a stack
@@ -2657,6 +2667,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(SendNpcHold);
   RTTI_METHOD(SendNpcCue);
   RTTI_METHOD(TakeNpcActions);
+  RTTI_METHOD(NextDropToken);
   RTTI_METHOD(SendWorldItem);
   RTTI_METHOD(TakeWorldItem);
   RTTI_METHOD(TakeLootEvents);

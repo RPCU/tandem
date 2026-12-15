@@ -1137,6 +1137,21 @@ TEST_CASE(
     CHECK(seen[1].items[0].id == theirs);
     CHECK(seen[1].items[0].dropper == a->You());
     CHECK(host->WorldItems().contains(theirs));
+    // A second load, of a save from before the drop (its record held): the
+    // bag shown after the first is in that pack too, so it goes to nobody,
+    // not shown again (pass 5: every load inside the session asks).
+    seen[1] = {};
+    a->OurWorldAnew();
+    PumpFor({host.get(), a.get()}, 200ms, [&](std::size_t i, const auto &events) {
+      if (i == 1)
+        seen[1].Add(events);
+    });
+    CHECK(seen[1].items.empty());
+    a->OurBagsAnew(false);
+    REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) {
+      return !host->WorldItems().contains(theirs) && a->WorldItems().empty();
+    }));
+    CHECK(seen[1].items.empty());
   }
   SUBCASE("its pack is a save's from before the drop: the bag goes to nobody") {
     a->OurBagsAnew(false);

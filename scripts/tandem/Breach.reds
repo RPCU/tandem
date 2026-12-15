@@ -96,8 +96,11 @@ public class TandemBreach extends ScriptableSystem {
     for outcome in TandemStreaming.TakeStreamed(TandemStreamKind.BreachNpc()) {
       this.Outcome(outcome.entity, outcome.attached, true);
     }
-    let events = TandemNative.TakeBreachEvents();
+    // Taken only in a session: a guest's breach granted while our world
+    // loads is applied once it plays (taken and dropped, the network stayed
+    // up here while the record said breached: pass 5, 2026-12-15).
     if you != 0u {
+      let events = TandemNative.TakeBreachEvents();
       for event in events {
         if event.kind == 1 {
           this.Apply(event);

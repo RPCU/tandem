@@ -2177,8 +2177,9 @@ private:
   // own game from calls made between updates (our drops and claims).
   // Guest: m_worldItems as the host said them (KeepWorldItem).
   std::map<proto::WorldItemId, proto::WorldItem> m_worldItems;
-  // Guest: the tokens of the bags our V dropped in this world (cleared at
-  // OurWorldAnew), and our bags of the world before waiting for OurBagsAnew.
+  // Guest: the tokens of the bags our V dropped in this session (every load
+  // inside it asks about them: OurWorldAnew), and those bags waiting for the
+  // trip home's verdict on the last load (OurBagsAnew).
   std::set<std::uint32_t> m_droppedTokens;
   std::set<proto::WorldItemId> m_ownBagsAnew;
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_worldTakers;
@@ -2362,6 +2363,10 @@ private:
   // requests granted and not answered by a report yet, and each guest's
   // last resync. Guest: our requests the host has not answered yet.
   devices::Ledger m_devices;
+  // Host: a guest's question about a device the record lacks, its copy's
+  // state, until our game answers (ReportDevice: recorded only if ours
+  // differs).
+  std::map<devices::Key, devices::What> m_deviceAsks;
   // Host: our own save loaded inside the session, its devices asked again.
   devices::Anew m_devicesAnew;
   // Host: our last save load inside the session (OurRecordsAnew). Guest:
