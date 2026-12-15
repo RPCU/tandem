@@ -274,3 +274,24 @@ func BenchmarkForwardProxied(b *testing.B) {
 		})
 	}
 }
+
+// A full-size datagram behind a PROXY header on each datagram (playit up to
+// 0.15), an IPv6 one with TLVs: it fits the read buffer whole, with room to
+// tell a datagram past MaxPayload (a buffer of headerSize+2+MaxPayload+1
+// bytes cut ENet's largest datagrams, and the relay forwarded the rest).
+func TestFullDatagramBehindProxyHeaderIsReadWhole(t *testing.T) {
+	six := netip.MustParseAddrPort("[2001:db8::5]:7000")
+	header := AppendProxyV2(nil, six, netip.MustParseAddrPort("[::1]:27460"))
+	header = append(header, 0x04, 0x01, 0x00)
+	header = append(header, make([]byte, 256)...) // a PP2_TYPE_NOOP of 256 bytes
+	header[15] += 3
+	header[14] += 1 // (+256 to the header's length)
+	if c, n, _, err := parseProxyV2(append(bytes.Clone(header), Keepalive()...)); err != nil ||
+		c != six || n != len(header) {
+		t.Fatalf("header: %v %d %v", c, n, err)
+	}
+	full := Data(1, make([]byte, MaxPayload))
+	if len(header)+len(full)+1 > readBufferSize {
+		t.Fatalf("a %d-byte datagram does not fit a %d-byte read buffer", len(header)+len(full), readBufferSize)
+	}
+}
