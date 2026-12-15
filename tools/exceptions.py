@@ -338,8 +338,17 @@ def check_dispenses(entries, errors, skipped):
         # Longest name first: one is another's prefix.
         has = {e for e in events if re.search(e.encode() + rb"(?![A-Za-z])", data)}
         seen[by_hash.get(key, f"{key:016x}")] = has
-    if seen != DISPENSES:
-        for path in sorted(set(seen) | set(DISPENSES)):
+    # A listed file the cache never fetched (a partial crawl) is unread, not
+    # empty: it is not checked rather than said to dispense nothing.
+    def in_cache(path):
+        key = f"{rdar.fnv1a64(path):016x}"
+        return any((files / key[:2]).glob(key + ".*"))
+
+    absent = {p for p in DISPENSES if p not in seen and not in_cache(p)}
+    for path in sorted(absent):
+        skipped.append(f"vending dispense events: {path} is not in the archive cache (a partial crawl)")
+    if {p: v for p, v in seen.items()} != {p: v for p, v in DISPENSES.items() if p not in absent}:
+        for path in sorted(set(seen) | (set(DISPENSES) - absent)):
             if seen.get(path) != DISPENSES.get(path):
                 errors.append(
                     f"vending dispense events: {path}: the game's data has {sorted(seen.get(path, ()))}, "
