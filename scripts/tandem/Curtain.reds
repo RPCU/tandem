@@ -44,6 +44,25 @@ public class TandemCurtain {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
+    let window = IsDefined(layer) ? layer.GetVirtualWindow() : null;
+    if IsDefined(window) {
+      TandemCurtain.Sweep(window);
+    }
+  }
+
+  // A curtain a system of the world before left on the HUD's window (a load
+  // during its black: its frames went with that system, nothing lifted it;
+  // whether the window outlives a world is not known): taken off.
+  private static func Sweep(window: wref<inkVirtualWindow>) -> Void {
+    let stale = 0;
+    while stale < 4 && IsDefined(window.GetWidgetByPathName(n"tandem_curtain")) {
+      window.RemoveChildByName(n"tandem_curtain");
+      stale += 1;
+    }
+    if stale > 0 {
+      TandemNative.Log(s"curtain: \(stale) left on the HUD layer by the world before, taken off");
+    }
   }
 
   public static func MaxClosed() -> Float {
@@ -104,6 +123,7 @@ public class TandemCurtain {
     if !IsDefined(window) {
       return false;
     }
+    TandemCurtain.Sweep(window);
     let black = new inkRectangle();
     black.SetName(n"tandem_curtain");
     black.SetAnchor(inkEAnchor.Fill);

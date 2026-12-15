@@ -493,7 +493,8 @@ enum class Offer : std::uint8_t {
   LeaveCamera = 5
 };
 // A place to watch from is offered beyond the staged scene's actors by
-// kPlaceBeyond, within kPlaceWithin of its middle (on the ground plane).
+// kPlaceBeyond, within kPlaceWithin of its middle (on the ground plane), to
+// a V on foot (taking it is a teleport, which a vehicle's seat holds against).
 inline constexpr float kPlaceBeyond = 4.0f;
 inline constexpr float kPlaceWithin = 60.0f;
 // A join offer the player lets pass this long (host clock) is spent for its

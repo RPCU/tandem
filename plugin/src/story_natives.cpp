@@ -1594,7 +1594,12 @@ struct TandemStory : Red::IScriptable {
   static void MomentCameraSample(float x, float y, float z, float i, float j, float k, float r,
                                  float fov) {
     auto &story = Story::Get();
-    if (!SpectateOn() || !(story.Moment().On() || story.ViewWanted()) || story.Private())
+    // A guest watching through our eyes (its kStorySpectating) gets them
+    // whatever our own spectate switch says: it parks by its own tandem.ini
+    // (reason e, no moment of ours), and with ours off it sat on its own
+    // picture, held still, until it pressed "Stop watching" (read offline,
+    // 2026-12-15).
+    if (story.Private() || !((SpectateOn() && story.Moment().On()) || story.ViewWanted()))
       return;
     const auto now = Runtime::Get().HostNowUs();
     const scene::CameraView view{{x, y, z}, {i, j, k, r}, fov};

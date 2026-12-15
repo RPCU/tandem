@@ -348,13 +348,18 @@ and invulnerable near a tier 4+ one, as before (`Story.reds`,
   our V stands. It must be ground a character can stand on (the
   navigation system's query within 0.75 m), or nothing happens: never into
   a wall. Our V is put there facing the scene. No spot: it stays where it
-  is. Far away (over 100 m) the existing offer to join still applies.
+  is. Far away (over 100 m) the existing offer to join still applies. Not
+  offered to a V in a vehicle, nor taken by one seated in a vehicle or a
+  workspot (`TandemScenes.Seated`): a seat holds against the teleport
+  (2026-12-15, read offline).
 - **Never through an actor.** The actors go where the host's scene puts
   them, and may walk into where our V stands. While a scene is on, five
   times a second: if our V is within 0.45 m of an actor's proxy, it takes
   a step of at most 12 cm out, the short way (`scene::KeepOut`), until
   clear. Below the distance at which the game's own collision already
-  keeps a walking V out, so it never fights the player's own steps.
+  keeps a walking V out, so it never fights the player's own steps. Never
+  a seated V (a car, a ride along beside an NPC driver, a workspot): the
+  step fought the mount every check before 2026-12-15.
 - **The watch camera.** A full cutscene (tier 5) is a scene camera's
   picture, not V's eyes. While the host's V is in tier 5 in a scene it
   announces, its script samples the game's active camera every frame
@@ -372,7 +377,12 @@ and invulnerable near a tier 4+ one, as before (`Story.reds`,
   blend. It is released, with the same blend, when the views stop for 1 s
   (the cutscene or the scene is over, the host is gone), when our V leaves
   the moment, or when the player presses the "Leave the camera" hint
-  (`Choice1`; not offered again in that scene). Never for a private scene:
+  (`Choice1`, a press seen while the camera is live: a release alone, the
+  same key's dialogue pick as the cutscene began, left it at once; not
+  offered again in that scene); its body is deleted once that blend is
+  over (0.5 s), not under it (2026-12-15, read offline). Its frames run on
+  a chain of callbacks that starts anew when none came for a second, as
+  the curtain's. Never for a private scene:
   it is not announced, so nothing is sampled, and the net thread drops
   views while private. `scene_camera = off` keeps a guest's own eyes.
   A guest spectating the host's scripted moment (`story.md`, "Spectating")

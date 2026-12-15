@@ -34,10 +34,11 @@
 
 public class TandemSpectateFrame extends DelayCallback {
   public let spectate: wref<TandemSpectate>;
+  public let chain: Int32;
 
   public func Call() -> Void {
     if IsDefined(this.spectate) {
-      this.spectate.Frame();
+      this.spectate.Frame(this.chain);
     }
   }
 }
@@ -46,6 +47,14 @@ public class TandemSpectate {
   private let m_game: GameInstance;
   private let m_story: wref<TandemStorySystem>;
   private let m_frameOn: Bool;
+  // "Stop watching": its key pressed since the hint came up (a release
+  // alone is not a press of it).
+  private let m_leaveArmed: Bool;
+  // The chain of frames running (each frame schedules the next), and when
+  // its last frame came (real time): one dropped is started anew
+  // (StartFrames), as the curtain's (Curtain.reds Run).
+  private let m_frameChain: Int32;
+  private let m_frameLast: Float;
   // Host: when we last looked at our V, the moment as last decided and its
   // reasons (story::kMoment*).
   private let m_lastScan: Float;
@@ -234,6 +243,9 @@ public class TandemSpectate {
       return;
     }
     this.m_lastCheck = now;
+    // Our frames, running whenever they are wanted (a chain dropped is
+    // started anew here).
+    this.StartFrames();
     let player = GetPlayer(this.m_game);
     let story = this.m_story;
     if !IsDefined(player) || !IsDefined(story) {
@@ -390,6 +402,7 @@ public class TandemSpectate {
     TandemText.Hint(this.m_game, n"TandemSpectate", n"Choice1", true, TandemText.Get("Spectate-Leave"), inkInputHintHoldIndicationType.Press);
     if !this.m_listening {
       this.m_listening = true;
+      this.m_leaveArmed = false;
       player.RegisterInputListener(this, n"Choice1");
     }
     this.Park(player);
@@ -433,7 +446,9 @@ public class TandemSpectate {
     if !IsDefined(system) {
       return;
     }
-    if !this.m_carried && VehicleComponent.IsMountedToVehicle(this.m_game, player) {
+    // Seated (a vehicle, a workspot: a stool, a bed): the seat holds our V,
+    // never teleported out of it.
+    if !this.m_carried && TandemScenes.Seated(this.m_game, player) {
       return;
     }
     // Never across a gate our own story keeps closed (StoryWorld.reds): our
@@ -635,8 +650,20 @@ public class TandemSpectate {
   }
 
   private func StartFrames() -> Void {
+    let now = TandemClock.Real(this.m_game);
+    // The frames stopped coming while we thought them running (their
+    // callback dropped): nothing started them again, and what only a frame
+    // does never happened ("Stop watching", our own eyes back, the host's
+    // view live). A chain anew; the old one, should it come back, is not
+    // ours any more.
+    if this.m_frameOn && now - this.m_frameLast > 1.0 {
+      this.m_frameOn = false;
+      TandemNative.Log("spectate: its frames had stopped: started again");
+    }
     if !this.m_frameOn && this.WantsFrames() {
       this.m_frameOn = true;
+      this.m_frameLast = now;
+      this.m_frameChain += 1;
       this.ScheduleFrame();
     }
   }
@@ -644,11 +671,16 @@ public class TandemSpectate {
   private func ScheduleFrame() -> Void {
     let frame = new TandemSpectateFrame();
     frame.spectate = this;
+    frame.chain = this.m_frameChain;
     // 0 s: the next frame. Real time: not slowed by time dilation.
     GameInstance.GetDelaySystem(this.m_game).DelayCallback(frame, 0.0, false);
   }
 
-  public func Frame() -> Void {
+  public func Frame(chain: Int32) -> Void {
+    if chain != this.m_frameChain {
+      return;
+    }
+    this.m_frameLast = TandemClock.Real(this.m_game);
     // Our view: while our moment lasts, and while a guest watches through
     // it outside one (reason e).
     if this.m_moment || ArraySize(this.m_spectators) > 0 {
@@ -886,9 +918,16 @@ public class TandemSpectate {
   // "Stop watching": only noted here, done on the next frame.
   // job thread safe: sets a field of its own; Frame acts on it.
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
-    if this.m_watching && Equals(ListenerAction.GetName(action), n"Choice1")
-      && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
-      this.m_leaveAsked = true;
+    // A release whose press came before the hint (the same key picked a
+    // dialogue option, ChoiceApply, as the cutscene began) is no choice of
+    // leaving: only a press seen while watching arms the release.
+    if this.m_watching && Equals(ListenerAction.GetName(action), n"Choice1") {
+      if ListenerAction.IsButtonJustPressed(action) {
+        this.m_leaveArmed = true;
+      } else if this.m_leaveArmed && Equals(ListenerAction.GetType(action), gameinputActionType.BUTTON_RELEASED) {
+        this.m_leaveArmed = false;
+        this.m_leaveAsked = true;
+      }
     } else if this.m_offered {
       let step = TandemOfferKey.Step(this.m_game, action, this.m_offerHeld);
       if step == 1 {

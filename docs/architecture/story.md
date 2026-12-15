@@ -30,7 +30,10 @@ and plan: [`story-coop.md`](story-coop.md).
     guest's story phases while it is in a session, the way the engine
     skips a disabled node (result 1, read offline: engine-knowledge §13.15),
     holds each refused signal and gives it back through the root phase's
-    `ExecutePath` when the freeze ends. **Per phase, not global**:
+    `ExecutePath` when the freeze ends. A node met on a job thread as the
+    freeze ends runs: kept then, after the list was given back or dropped,
+    it outlived the freeze into the next and ran twice at that one's end
+    (read offline 2026-12-15). **Per phase, not global**:
     open-world phases (communities, vendors, city scenes, fixers:
     the `phase` lines of `dist/exceptions.txt`) and phases under them keep
     running, so a guest away from the host runs its own surroundings
@@ -116,7 +119,12 @@ and plan: [`story-coop.md`](story-coop.md).
     (ringtone, incoming widget, audio call with the caller's portrait) with
     its phone facts held back. Anyone answers: the first answer wins
     (`story::CallArbiter` on the host's endpoint) and picks up the host's
-    phone. A call the host's phone ends by itself (nobody answered: the
+    phone; a guest's answer heard after the host's own pickup of that ring
+    is too late (`PhoneSystem.m_tandemPicked`: the arbiter had the guest's
+    first, the host's own word reset it, and a guest's reject ended the
+    call the host had answered; read offline 2026-12-15, not run). A
+    guest's phone rings with the incoming tone for a caller's call, the
+    dialling tone for one the host makes. A call the host's phone ends by itself (nobody answered: the
     HUD's timeout; its own call cancelled on the phone key) or answers on
     the phone key goes through `TriggerCall` or `SetPhoneFact`, never
     `OnTriggerCall`: wraps of `OnPhoneTimeoutRequest` and `OnUsePhone` say
@@ -158,8 +166,8 @@ and plan: [`story-coop.md`](story-coop.md).
     Texts come through the journal; a guest's reply goes to the host,
     which applies it if it is a reply (`JournalPhoneChoiceEntry`) still
     open (first reply wins).
-    Who may answer for the host (2026-11-21, not yet run in game; scenario
-    `story-private-calls`): a romance partner's calls and texts are the
+    Who may answer for the host (2026-11-21; scenario `story-private-calls`,
+    passed against the mock player): a romance partner's calls and texts are the
     host's alone (`TandemPhone.HostOnly`: contact ids starting with a
     `contact … host` line of `dist/exceptions.txt`: judy, panam, river,
     kerry; the game marks no contact as romance or lifepath,
@@ -184,7 +192,8 @@ and plan: [`story-coop.md`](story-coop.md).
     within 40 and 20 m of the speaker; its hub stays its owner's, its
     picks read as the owner's V's lines:
     [`scene-replay.md`](scene-replay.md) §14), not as the host's subtitles.
-  - _Choices together_ (2026-11-21, **not yet run in game**): each
+  - _Choices together_ (2026-11-21; `dialogue-marks-*` passed against the
+    mock player): each
     player's cursor is marked on the others' hubs, on the option it is on:
     the player's name in the game's own option tag (the box before an
     option's text, as its lifepath and attribute tags: `[NAME] text`, which
@@ -215,7 +224,13 @@ and plan: [`story-coop.md`](story-coop.md).
     `TandemRelease`; the story tick holds again while an option is missing
     (the game spawns them asynchronously) or the root is hidden. Log:
     `choice: hub N drawn by the game's choice widget`, and `choice: marks
-not drawn on …: WHY` once per reason. To see in game: the tag against
+not drawn on …: WHY` once per reason. The widget has one cursor, the
+    active hub's: while a hub of the guest's own game is active (its own
+    conversation, a vendor's talk) ours is drawn inactive with no cursor of
+    ours forced on it, and the choice keys are the game's (before
+    2026-12-15 the highlight jumped to our cursor on the guest's own hub
+    and its apply sent the host a suggestion; read offline, not run). A
+    host's hub a guest is too far for closes the one before it. To see in game: the tag against
     the game's own, the options of a timed hub. Test: `tandem-peer join
 --hover N` (the mock's cursor on option N of every hub), the story verb
     `hover ID INDEX` (the mock host's). The host's test hub (`cmd story
@@ -232,7 +247,9 @@ hub`) is held until `story hub close` (the test reset drops it).
     once per scene, not across a story gate (`GateBetween`) nor while
     watching; let pass 20 s (`story::kJoinOfferForUs`), it is spent for
     that scene and what waits behind it on the key comes up (the place to
-    watch from, the host's eyes; `story: join offer let pass`): an ignored
+    watch from, the host's eyes; `story: join offer let pass`), and spent
+    too once our V comes within 100 m (pressed there it was a loading
+    screen to where it stood; 2026-12-15, not run): an ignored
     join kept them down for the whole cinematic until 2026-12-14 (read
     offline, not run). Taking it is the regroup action (`TandemTravel.RegroupTo`,
     `travel.md`: its loading screen or hop, our own fast travel locks, the
@@ -405,7 +422,10 @@ story restrict` (report), `story restrict on|off REC` (a test
       its last one (1 before any), paced by the scene budget
       (`Endpoint::SendSceneCamera`): (c) needs it in any moment. It goes out
       too while any guest says it spectates (`kStorySpectating`), moment or
-      not: (e) is no moment of the host's (`TandemStory.SpectateViewWanted`).
+      not: (e) is no moment of the host's (`TandemStory.SpectateViewWanted`),
+      whatever the host's own `spectate` switch says (the guest parks by
+      its own: with the host's off it sat on its own picture, held still;
+      read offline 2026-12-15).
     - _Who watches_ (`story::Spectator`): a guest shares the moment once it
       stands in it (grouped, its own V in this world, within 40 m:
       `InMoment`'s distance), until the moment ends. Then it watches while
@@ -440,7 +460,10 @@ story restrict` (report), `story restrict on|off REC` (a test
       start logs its letter and why
       (`spectate: watching … our V parked: (a) a cutscene…`), a change of
       reason `spectate: still watching, now …`, the end `our own V again
-(the reason is over): …`. "Stop watching" (`Choice1`) declines until
+(the reason is over): …`. "Stop watching" (`Choice1`, a press seen
+      while watching, then its release: a release alone, the same key's
+      dialogue pick as the cutscene began, stopped the watch at once before
+      2026-12-15) declines until
       that reason ends, and the scene's camera for that play
       (`TandemScenes.KeepOwnEyes`: in a cutscene the host's view came back
       at once on it, a second press to leave; read offline 2026-12-14, not
@@ -457,7 +480,12 @@ story restrict` (report), `story restrict on|off REC` (a test
 lifted`); a camera that comes after that lift takes a second short black
       for its cut (`spectate: the camera came after the black lifted`;
       before 2026-12-13 it never went live and the guest stayed parked on
-      its own picture; read offline, not run). One notice per moment: none for (a) and (b), `Spectate-Taken`
+      its own picture; read offline, not run). A curtain a world before
+      left on the HUD's window (a load during its black) is taken off by the
+      next world's (`curtain: N left on the HUD layer`); the watch's frames,
+      a chain of callbacks, start anew when none came for a second, as the
+      curtain's (`spectate: its frames had stopped`; 2026-12-15, read
+      offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
       for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
     - _What watching does_: the host's view on a camera of the guest's own
@@ -479,14 +507,14 @@ lifted`); a camera that comes after that lift takes a second short black
       host's, four times a second (`Follow`), so its game streams the world,
       links with the host's NPCs (`regions.md`) and hears around the
       picture: in the host's vehicle, mounted to the copy's trunk body slot
-      (the ride along's carry, `Transit.reds`; placed in the cabin each
+      (the slot `Transit.reds` `CarrySlot` names; placed in the cabin each
       check if the copy has none); on foot, put on navigation ground 3 m
       short of the host's V on its side when more than 15 m away (once a
       second at most). Only once the picture is the host's: our own eyes
       never see our V moved. Never across a story gate between the two Vs
       (`TandemStoryWorld.GateBetween`: a carry already mounted rides on, as
-      a seat would). Already seated or riding along in the host's ride:
-      not moved. Back: everything undone, the V where it was carried (off
+      a seat would). Already seated (riding along in the host's ride, a
+      car of its own, a workspot: `TandemScenes.Seated`): not moved. Back: everything undone, the V where it was carried (off
       the copy: beside it, on its right); only when the reason ended with
       the host still more than 60 m away (the carry fell short: no ground,
       a loading screen) does the guest join it (`TandemTravel.RegroupTo`,
@@ -704,7 +732,9 @@ test watch|play|off`.
       v-door, whose flat screen stands nearer).
   - _Quest prefabs_ (`scripts/tandem/StoryWorld.reds`,
     `plugin/src/engine/prefabs.cpp`, `core/include/tandem/prefabs.hpp`;
-    engine facts §13.111; built 2026-11-21, nothing run in game). The
+    engine facts §13.111; built 2026-11-21; `prefabs-guest`,
+    `prefabs-host` pass against the mock player, real interiors on two
+    games not run). The
     interiors and props a quest phase streams in (The Pickup's All Foods
     plant, The Heist's Konpeki Plaza) exist only in a game whose quest runs
     that phase: a guest's own quests never do, so the host walked into
@@ -743,7 +773,8 @@ test watch|play|off`.
       `--prefabs REF[,REF]` and the story verb `prefabs`; scenarios
       `prefabs-guest`, `prefabs-host`; `tools/game.sh cmd story prefabs`.
   - _Story gates_ (`StoryWorld.reds`, `core/include/tandem/prefabs.hpp`
-    `gates::`; engine facts §13.112; built 2026-11-21, not run in game). A
+    `gates::`; engine facts §13.112; built 2026-11-21; `gates-guest` passes
+    against the mock player, two games not run). A
     guest earlier in the story than the host is kept where the host walks:
     the Watson lockdown (Act 1 and Playing for Time: fact `q101_done`) and
     Dogtown's gate (fact `ep1_side_content`). Each game sends its own gates

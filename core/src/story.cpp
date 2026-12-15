@@ -693,6 +693,10 @@ const PostureAnswer &Posture::Update(const PostureInput &in) {
     m_joinShown = false;
     break;
   default:
+    // Within reach of the cinematic (JoinOffer 0): an offer up is spent
+    // (pressed beside the host, it took our V there by a loading screen),
+    // not offered again this scene.
+    m_joinOpen = false;
     break;
   }
   // A place to watch a staged scene from: once a play.
@@ -701,7 +705,9 @@ const PostureAnswer &Posture::Update(const PostureInput &in) {
     m_placeOpen = false;
   }
   m_scenePlay = in.scenePlay;
-  bool place = in.sceneOn && in.sceneTier >= 3 && in.staged && !watching;
+  // Not to a V in a vehicle (its own car, the host's ride): the place is a
+  // teleport, which a seat holds against (read offline 2026-12-15).
+  bool place = in.sceneOn && in.sceneTier >= 3 && in.staged && !watching && !in.watch.inVehicle;
   if (place) {
     const float dx = in.watch.guest.x - in.anchor.x, dy = in.watch.guest.y - in.anchor.y;
     const float distance = std::sqrt(dx * dx + dy * dy);
