@@ -99,8 +99,8 @@ public abstract class TandemCombat {
 
   // ---- host: our NPCs' hits on a guest's puppet ----
 
-  // Which hits on a puppet go to its player: an NPC's (or a device's, a
-  // car's), not a V's (players do not hurt each other), and not the damage
+  // Which hits on a puppet go to its player: an NPC's (not a device's or a
+  // car's: below), not a V's (players do not hurt each other), and not the damage
   // ticks of a status effect on the puppet (the player's game runs its own
   // copy of the effect, from the attack that put it there).
   public static func ForwardsToPlayer(hitEvent: ref<gameHitEvent>, game: GameInstance) -> Bool {
@@ -110,6 +110,13 @@ public abstract class TandemCombat {
     // A device's (a turret, a mine, a barrel going up): the player's own
     // game runs its copy of the device against its own V (Devices.reds).
     if TandemDevices.IsDeviceHit(hitEvent) {
+      return false;
+    }
+    // A vehicle running into the puppet: the player's game runs its copy of
+    // the car into its own V (vanilla's OnCarHitPlayer, Wheels.reds
+    // CausedElsewhere), the victim's game's to decide; forwarded too, it was
+    // hit twice.
+    if TandemCombat.IsVehicleCollision(hitEvent) {
       return false;
     }
     let from = hitEvent.attackData.GetInstigator();
@@ -390,10 +397,17 @@ public abstract class TandemCombat {
   public static func HeldInGrab(player: ref<PlayerPuppet>, hitEvent: ref<gameHitEvent>) -> Bool {
     let grabAttack = TandemCombat.IsGrabAttack(hitEvent);
     let by = TandemCombat.InstigatorOf(hitEvent);
+    let now = EngineTime.ToFloat(GameInstance.GetEngineTime(player.GetGame()));
     if grabAttack {
       player.tandemGrabbedBy = by;
+      player.tandemGrabbedAt = now;
     }
-    let held = EntityID.IsDefined(by) && by == player.tandemGrabbedBy && TandemCombat.WearsEffectOf(player, by);
+    // Only while the grab's pair can last (its effects' blows, seconds): the
+    // host's own hits make the proxy their instigator too, and an effect of
+    // theirs (a bleed, a burn) kept every later hit of the proxy's as the
+    // pair's, dealt beside the host's word for it, the rest of the fight.
+    let recent = now - player.tandemGrabbedAt < 20.0;
+    let held = EntityID.IsDefined(by) && by == player.tandemGrabbedBy && recent && TandemCombat.WearsEffectOf(player, by);
     return TandemCombatRules.InPairedGrab(player.HasWorkspotTag(n"Grab"), grabAttack, held);
   }
 
@@ -713,13 +727,37 @@ public abstract class TandemCombat {
     if points <= 0.0 {
       points = 1.0;
     }
-    let drained = MinF(damage * percent / points, percent);
+    // The proxy's pool is lowered only by its owner's word: every hit
+    // before it was measured against the same health, and together they
+    // queued more than 100 % (a shotgun's pellets, a burst). What our hits
+    // took since that word is kept on the hit's target and counted off.
+    let target = hitEvent.target as NPCPuppet;
+    let left = percent;
+    if IsDefined(target) {
+      if target.tandemXpBase != percent {
+        target.tandemXpBase = percent;
+        target.tandemXpTaken = 0.0;
+      }
+      left = MaxF(percent - target.tandemXpTaken, 0.0);
+    }
+    let drained = MinF(damage * percent / points, left);
     if drained > 0.0 {
+      if IsDefined(target) {
+        target.tandemXpTaken += drained;
+      }
       RPGManager.AwardExperienceFromDamage(hitEvent, drained);
     }
     return drained;
   }
 }
+
+// A proxy's health as our skill XP last measured it, and what our hits took
+// of it since (TandemCombat.AwardDamageExperience).
+@addField(NPCPuppet)
+public let tandemXpBase: Float;
+
+@addField(NPCPuppet)
+public let tandemXpTaken: Float;
 
 // A boss's weak spots (WeakspotObject: a plate, a heat sink, a mech's
 // vents), each an entity of its own on its NPC. Our fire on a proxy's
@@ -981,9 +1019,43 @@ private final func ProcessHitReaction(hitEvent: ref<gameHitEvent>) {
   wrappedMethod(hitEvent);
 }
 
-// Guest: the proxy whose grab last held our V (TandemCombat.HeldInGrab).
+// A proxy's weak spot broken here (our fire, or its owner's word: Bosses.reds
+// Spots) breaks the game's way, its look and its collider, but its fact and
+// its blast are the owner's: its owner's real one sets the fact on the game
+// that runs the quest's NPC and fires the attack there. Here the fact landed
+// on our own game, and the blast (instigated by our V, DestroyWeakspot's
+// local player) hit the boss's proxy and its neighbours as our strikes, on
+// top of the owner's own (pass 5). Only the spot's own fields change.
+@addMethod(ScriptedWeakspotObject)
+public func TandemDisarmOnProxy() -> Void {
+  let owner = this.GetOwner();
+  if IsDefined(owner) && TandemOwn.IsProxy(this.GetGame(), owner.GetEntityID()) {
+    this.m_weakspotOnDestroyProperties.m_addFact = n"None";
+    this.m_weakspotOnDestroyProperties.m_attackRecordID = TDBID.None();
+  }
+}
+
+// job thread safe: it reads the session's proxies and writes only the spot's own fields
+@wrapMethod(ScriptedWeakspotObject)
+protected cb func OnWeakspotDestroy(evt: ref<WeakspotDestroyedEvent>) -> Bool {
+  this.TandemDisarmOnProxy();
+  return wrappedMethod(evt);
+}
+
+// job thread safe: as OnWeakspotDestroy above
+@wrapMethod(ScriptedWeakspotObject)
+public final func DestroyWeakspot(opt instigator: wref<GameObject>) -> Void {
+  this.TandemDisarmOnProxy();
+  wrappedMethod(instigator);
+}
+
+// Guest: the proxy whose grab last held our V (TandemCombat.HeldInGrab),
+// and when (engine time).
 @addField(PlayerPuppet)
 public let tandemGrabbedBy: EntityID;
+
+@addField(PlayerPuppet)
+public let tandemGrabbedAt: Float;
 
 @wrapMethod(DamageSystem)
 private final func DealDamages(hitEvent: ref<gameHitEvent>) {
@@ -1084,6 +1156,12 @@ private final func ProcessInstantKill(hitEvent: ref<gameHitEvent>) {
 // (true: handled).
 @addMethod(DamageSystem)
 private final func TandemKillsPuppet(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+  // A puppet is a V: an NPC's power to kill NPCs outright (CanInstaKillNPCs,
+  // DamageManager.ModifyHitData: for any target but a player) is not its
+  // to use on it, as on our own V. Only the hit's own data changes.
+  if hitEvent.attackData.HasFlag(hitFlag.Kill) && TandemCombat.OnPuppet(game, hitEvent) {
+    hitEvent.attackData.RemoveFlag(hitFlag.Kill, n"CanInstaKillNPCs ability");
+  }
   if !hitEvent.projectionPipeline && hitEvent.attackData.HasFlag(hitFlag.Kill) && TandemCombat.OnPuppet(game, hitEvent) {
     TandemCombat.InstantKillOnPuppet(hitEvent);
     if TandemCombat.ForwardsToPlayer(hitEvent, game) {

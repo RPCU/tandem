@@ -39,6 +39,9 @@ public class TandemThrowCopy {
   // When it arrived, and whether we gave the puppet the item to throw.
   public let since: Float;
   public let given: Bool;
+  // How many of that grenade its thrower held before it was given (an NPC's
+  // proxy: its own record's, its corpse's loot, never taken out).
+  public let heldBefore: Int32;
   // A launcher round: the thrower's round put on the puppet's arm.
   public let fitted: Bool;
   public let launched: Bool;
@@ -105,6 +108,8 @@ public class TandemSpentGrenade {
   public let thrower: EntityID;
   public let item: TweakDBID;
   public let at: Float;
+  // What stays in its inventory (-1: none, a puppet's: every one goes).
+  public let keep: Int32;
 }
 
 public class TandemThrows {
@@ -721,6 +726,13 @@ public class TandemThrows {
         if this.Launch(copy, now) {
           copy.launched = true;
           copy.launchedAt = now;
+          // Its end came first (a short throw: the real one went off before
+          // our item spawned): ended now, as Ended does once there is an
+          // object (Bind does it for knives and rounds), or its fuse stayed
+          // held and it lay armed, never going off.
+          if copy.ended && IsDefined(copy.object) {
+            this.Finish(copy);
+          }
         } else if now - copy.since > 1.5 {
           TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id) (\(TandemNames.Of(copy.item))) not shown: no thrower or item to throw it from");
           this.HandBack(copy);
@@ -779,11 +791,11 @@ public class TandemThrows {
   // its inventory once the copy left the hand (RemoveItemFromSlot with its
   // entity kept: the copy is that entity), one more a throw. Taken out 10 s
   // later (PutSpentAway), not now: the copy may still be exploding (Detonate
-  // releases it after its blast) and the item is its entity's. A puppet's
-  // only: an NPC's proxy keeps its own record's grenades (its corpse's loot),
-  // which a count taken out could eat into.
+  // releases it after its blast) and the item is its entity's. An NPC's
+  // proxy keeps its own record's grenades (its corpse's loot): only those
+  // beyond what it held before the give go (`keep`).
   private func Spent(copy: ref<TandemThrowCopy>, now: Float) -> Void {
-    if copy.kind != TandemThrows.GrenadeKind() || !copy.given || (copy.flags & TandemThrows.ByNpcFlag()) != 0 {
+    if copy.kind != TandemThrows.GrenadeKind() || !copy.given {
       return;
     }
     let thrower = this.ThrowerOf(copy);
@@ -794,6 +806,9 @@ public class TandemThrows {
     spent.thrower = thrower.GetEntityID();
     spent.item = copy.item;
     spent.at = now + 10.0;
+    // An NPC's proxy keeps what it had before: only the ones given for its
+    // throws go (each throw left one more on its corpse to loot).
+    spent.keep = (copy.flags & TandemThrows.ByNpcFlag()) != 0 ? copy.heldBefore : -1;
     ArrayPush(this.m_spent, spent);
   }
 
@@ -836,7 +851,7 @@ public class TandemThrows {
       return;
     }
     let transactions = GameInstance.GetTransactionSystem(this.m_game);
-    let count = transactions.GetItemQuantity(thrower, id);
+    let count = transactions.GetItemQuantity(thrower, id) - Max(spent.keep, 0);
     if count > 0 && transactions.RemoveItem(thrower, id, count) {
       TandemNative.LogDebug(s"throws: \(count) spent \(TandemNames.Of(spent.item)) out of a thrower's inventory");
     }
@@ -961,6 +976,7 @@ public class TandemThrows {
         this.PutAway(copy, held);
         transactions.RemoveItemFromSlot(thrower, slot);
         let id = ItemID.FromTDBID(copy.item);
+        copy.heldBefore = transactions.GetItemQuantity(thrower, id);
         transactions.GiveItem(thrower, id, 1);
         transactions.AddItemToSlot(thrower, slot, id);
       }
