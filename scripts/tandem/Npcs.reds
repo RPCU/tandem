@@ -1173,6 +1173,28 @@ public class TandemNpcs {
     }
   }
 
+  // The ids of bodies held back, or just streamed in, that are gone from our
+  // world: one that streams in again (a placed NPC keeps its id) is a new
+  // body, weighed again, not left shown beside its owner's proxy; and the
+  // lists do not grow for hours.
+  private func ForgetGoneIds() -> Void {
+    let i = ArraySize(this.m_hiddenIds) - 1;
+    while i >= 0 {
+      if !IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_hiddenIds[i])) {
+        ArrayErase(this.m_hiddenIds, i);
+      }
+      i -= 1;
+    }
+    let f = ArraySize(this.m_freshIds) - 1;
+    while f >= 0 {
+      if !IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_freshIds[f])) {
+        ArrayErase(this.m_freshIds, f);
+        ArrayErase(this.m_freshAt, f);
+      }
+      f -= 1;
+    }
+  }
+
   // One of ours another game's proxy stands in for, out of the way: its
   // brain and reactions off, faded or hidden for good.
   private func HoldBack(npc: ref<ScriptedPuppet>, lendable: Bool) -> Void {
@@ -3320,6 +3342,7 @@ public class TandemNpcs {
   // the host has and we lack is spawned, one whose body is gone comes back.
   // Each waits 2 s first, in case the event that fixes it is on its way.
   private func Check(now: Float) -> Void {
+    this.ForgetGoneIds();
     let streamed = this.CheckJumped(now);
     let lost = this.CheckProxies(now, streamed);
     // What the players linked with us share and we do not show.
