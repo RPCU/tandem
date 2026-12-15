@@ -192,6 +192,7 @@ private:
   void CheckValues(const proto::Message &message, std::uint64_t hostUs);
   void CheckRate(proto::PlayerId from, const proto::Message &message, std::size_t bytes);
   void CheckSequence(proto::PlayerId from, const proto::Message &message);
+  void CheckNpcStriker(proto::PlayerId striker, const proto::NpcStrike &strike);
   void CheckOneShot(proto::PlayerId from, const proto::Message &message,
                     const std::vector<std::byte> &bytes);
   // scene-replay.md §14: a listen-in scene, line or body of `owner`.

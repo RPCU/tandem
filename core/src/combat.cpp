@@ -176,4 +176,96 @@ bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools, std::in
                  std::int32_t otherEffectors, bool aiData) {
   return known && stats == 0 && statPools == 0 && items == 0 && otherEffectors == 0 && !aiData;
 }
+ProxyHitReport ReportOf(Striker striker, bool friendly, bool friendlyFire, float damage,
+                        bool instantKill) {
+  if (!(damage > 0.f) && !instantKill)
+    return ProxyHitReport::None;
+  switch (striker) {
+  case Striker::OurV:
+    return ProxyHitReport::OurV;
+  case Striker::OurNpc:
+    return friendly && !friendlyFire ? ProxyHitReport::None : ProxyHitReport::OurNpc;
+  case Striker::Other:
+    break;
+  }
+  return ProxyHitReport::None;
+}
+
+bool Special(const proto::NpcStrike &strike) {
+  return (strike.flags & (proto::kStrikeInstantKill | proto::kStrikeKillingBlow |
+                          proto::kStrikeLeaveOneHp | proto::kStrikeForceDismember)) != 0;
+}
+
+proto::NpcStrike Merged(const proto::NpcStrike &earlier, const proto::NpcStrike &later) {
+  auto out = later;
+  out.damage = std::max(earlier.damage, 0.f) + std::max(later.damage, 0.f);
+  out.poise = std::max(earlier.poise, 0.f) + std::max(later.poise, 0.f);
+  out.minHealth = std::min(earlier.minHealth, later.minHealth);
+  out.flags = static_cast<std::uint16_t>(earlier.flags | later.flags);
+  return out;
+}
+
+std::vector<proto::NpcStrike> NpcStrikeMerger::Offer(const proto::NpcStrike &strike,
+                                                     std::uint64_t nowUs) {
+  if (!(strike.flags & proto::kStrikeByNpc))
+    return {strike};
+  const std::pair key{strike.attacker, strike.npc};
+  auto it = m_pairs.find(key);
+  if (it == m_pairs.end()) {
+    if (m_pairs.size() >= kNpcStrikePairs)
+      return {strike};
+    m_pairs[key] = {.openUs = nowUs};
+    return {strike};
+  }
+  auto &pair = it->second;
+  std::vector<proto::NpcStrike> out;
+  if (nowUs - pair.openUs >= kNpcStrikeWindowUs) {
+    // Its window is over (Due was not asked since): this one goes, with what
+    // waited, and opens the next.
+    const bool apart = pair.held && ((pair.strike.flags & proto::kStrikeNonlethal) !=
+                                     (strike.flags & proto::kStrikeNonlethal));
+    if (apart)
+      out.push_back(pair.strike);
+    out.push_back(pair.held && !apart ? Merged(pair.strike, strike) : strike);
+    pair = {.openUs = nowUs};
+    return out;
+  }
+  const bool nonlethal = strike.flags & proto::kStrikeNonlethal;
+  if (pair.held && ((pair.strike.flags & proto::kStrikeNonlethal) != 0) != nonlethal) {
+    out.push_back(pair.strike);
+    pair.held = false;
+  }
+  if (Special(strike)) {
+    out.push_back(pair.held ? Merged(pair.strike, strike) : strike);
+    pair.held = false;
+    return out;
+  }
+  pair.strike = pair.held ? Merged(pair.strike, strike) : strike;
+  pair.held = true;
+  return out;
+}
+
+std::vector<proto::NpcStrike> NpcStrikeMerger::Due(std::uint64_t nowUs) {
+  std::vector<proto::NpcStrike> out;
+  for (auto it = m_pairs.begin(); it != m_pairs.end();) {
+    auto &pair = it->second;
+    if (nowUs - pair.openUs < kNpcStrikeWindowUs) {
+      ++it;
+      continue;
+    }
+    if (!pair.held) {
+      it = m_pairs.erase(it);
+      continue;
+    }
+    out.push_back(pair.strike);
+    pair = {.openUs = nowUs};
+    ++it;
+  }
+  return out;
+}
+
+std::size_t NpcStrikeMerger::Held() const {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(m_pairs, [](const auto &entry) { return entry.second.held; }));
+}
 } // namespace tandem::combat

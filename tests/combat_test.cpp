@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <limits>
 
 using namespace tandem;
@@ -338,4 +339,88 @@ TEST_CASE("a proxy's own hit acts on nothing by itself, but for a paired grab's 
     CHECK_FALSE(RunsProxyHitStage(ProxyHitStage::Effects, false, grabbed, false));
     CHECK(RunsProxyHitStage(ProxyHitStage::Reaction, false, grabbed, false));
   }
+}
+
+// docs/architecture/combat.md, "Hits between NPCs".
+TEST_CASE("a hit on a proxy is reported by who struck: our V, our NPC, never a friend") {
+  using combat::ProxyHitReport;
+  using combat::ReportOf;
+  using combat::Striker;
+  CHECK(ReportOf(Striker::OurV, false, false, 10.f, false) == ProxyHitReport::OurV);
+  CHECK(ReportOf(Striker::OurNpc, false, false, 10.f, false) == ProxyHitReport::OurNpc);
+  // Nothing measured: nothing, but for an instant kill.
+  CHECK(ReportOf(Striker::OurNpc, false, false, 0.f, false) == ProxyHitReport::None);
+  CHECK(ReportOf(Striker::OurNpc, false, false, 0.f, true) == ProxyHitReport::OurNpc);
+  CHECK(ReportOf(Striker::OurV, false, false, std::nanf(""), false) == ProxyHitReport::None);
+  // A friend of our NPC (one attitude group): vanilla drops the hit, unless
+  // its instigator may shoot through friends.
+  CHECK(ReportOf(Striker::OurNpc, true, false, 10.f, false) == ProxyHitReport::None);
+  CHECK(ReportOf(Striker::OurNpc, true, true, 10.f, false) == ProxyHitReport::OurNpc);
+  // Another game's hit (a proxy's, a remote V's puppet's): theirs.
+  CHECK(ReportOf(Striker::Other, false, false, 10.f, true) == ProxyHitReport::None);
+}
+
+TEST_CASE("an NPC's automatic fire on another game's NPC goes merged, a few strikes a second") {
+  const auto byNpc = [](float damage, std::uint16_t flags = 0, proto::NpcId target = 9) {
+    return proto::NpcStrike{.npc = target,
+                            .damage = damage,
+                            .poise = 1.f,
+                            .flags = static_cast<std::uint16_t>(proto::kStrikeByNpc | flags),
+                            .attackType = 10,
+                            .attacker = 4};
+  };
+  combat::NpcStrikeMerger merger;
+  // The first goes at once; the burst after it waits for its window.
+  auto now = merger.Offer(byNpc(5.f), 1'000'000);
+  REQUIRE(now.size() == 1);
+  CHECK(now[0].damage == 5.f);
+  CHECK(merger.Offer(byNpc(6.f, proto::kStrikeCritical), 1'050'000).empty());
+  CHECK(merger.Offer(byNpc(7.f), 1'100'000).empty());
+  CHECK(merger.Held() == 1);
+  CHECK(merger.Due(1'150'000).empty());
+  auto due = merger.Due(1'200'000);
+  REQUIRE(due.size() == 1);
+  CHECK(due[0].damage == 13.f);
+  CHECK(due[0].poise == 2.f);
+  CHECK((due[0].flags & proto::kStrikeCritical) != 0);
+  CHECK(due[0].attacker == 4);
+  // Fire held on: one strike per window.
+  CHECK(merger.Offer(byNpc(1.f), 1'250'000).empty());
+  CHECK(merger.Due(1'399'999).empty());
+  CHECK(merger.Due(1'400'000).size() == 1);
+  // A hit as its window ends, before Due: one strike with what waited.
+  CHECK(merger.Offer(byNpc(1.f), 1'450'000).empty());
+  auto late = merger.Offer(byNpc(2.f), 1'600'000);
+  REQUIRE(late.size() == 1);
+  CHECK(late[0].damage == 3.f);
+  CHECK(merger.Due(1'799'999).empty());
+  // Quiet: the pair is forgotten, and the next hit goes at once.
+  CHECK(merger.Due(2'000'000).empty());
+  CHECK(merger.Offer(byNpc(2.f), 2'100'000).size() == 1);
+  // A killing blow takes what waited with it, at once.
+  CHECK(merger.Offer(byNpc(3.f), 2'150'000).empty());
+  auto kill = merger.Offer(byNpc(4.f, proto::kStrikeKillingBlow), 2'160'000);
+  REQUIRE(kill.size() == 1);
+  CHECK(kill[0].damage == 7.f);
+  CHECK((kill[0].flags & proto::kStrikeKillingBlow) != 0);
+  CHECK(merger.Held() == 0);
+  // A non-lethal hit and a lethal one stay apart.
+  CHECK(merger.Offer(byNpc(3.f), 2'200'000).empty());
+  auto apart = merger.Offer(byNpc(4.f, proto::kStrikeNonlethal), 2'210'000);
+  REQUIRE(apart.size() == 1);
+  CHECK((apart[0].flags & proto::kStrikeNonlethal) == 0);
+  CHECK(merger.Held() == 1);
+  // Another target is another pair; a V's strike is never held.
+  CHECK(merger.Offer(byNpc(1.f, 0, 10), 2'220'000).size() == 1);
+  CHECK(merger.Offer(proto::NpcStrike{.npc = 9, .damage = 3.f}, 2'230'000).size() == 1);
+  // The lowest minimum health of the merged hits is kept.
+  auto floor = byNpc(1.f);
+  floor.minHealth = 10.f;
+  CHECK(combat::Merged(floor, byNpc(1.f)).minHealth == 0.f);
+  // Beyond kNpcStrikePairs pairs held at once, each goes as it comes.
+  combat::NpcStrikeMerger full;
+  for (proto::NpcId target = 1; target <= combat::kNpcStrikePairs; ++target)
+    CHECK(full.Offer(byNpc(1.f, 0, target), 0).size() == 1);
+  CHECK(full.Offer(byNpc(1.f, 0, 1), 1).empty());
+  CHECK(full.Offer(byNpc(1.f, 0, 999), 1).size() == 1);
 }

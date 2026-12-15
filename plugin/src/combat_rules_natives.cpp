@@ -86,6 +86,15 @@ struct TandemCombatRules : Red::IScriptable {
     return combat::RunsProxyHitStage(static_cast<combat::ProxyHitStage>(stage), onOurV, ourVGrabbed,
                                      defended);
   }
+  // What a hit on a proxy sends its owner (combat::ReportOf).
+  static std::int32_t ReportOf(std::int32_t striker, bool friendly, bool friendlyFire, float damage,
+                               bool instantKill) {
+    const auto who = striker == 1   ? combat::Striker::OurV
+                     : striker == 2 ? combat::Striker::OurNpc
+                                    : combat::Striker::Other;
+    return static_cast<std::int32_t>(
+        combat::ReportOf(who, friendly, friendlyFire, damage, instantKill));
+  }
   // A remote V's status effect worn for real by its puppet: a mark
   // (combat::WornForReal).
   static bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools,
@@ -111,5 +120,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(InPairedGrab);
   RTTI_METHOD(OnlyTargetsGameLands);
   RTTI_METHOD(RunsProxyHitStage);
+  RTTI_METHOD(ReportOf);
   RTTI_METHOD(WornForReal);
 });

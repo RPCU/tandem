@@ -5,6 +5,7 @@
 // apart from Runtime, like the story: its own messages (proto::IsCombat).
 
 #include "tandem/bosses.hpp"
+#include "tandem/combat.hpp"
 #include "tandem/protocol.hpp"
 #include "tandem/vendors.hpp"
 
@@ -94,6 +95,7 @@ public:
   struct BossAiEvent {
     std::uint64_t entity{};
     std::uint64_t name{};
+    bool pulse{}; // its behaviour sent it again within bosses::kPulseWithinUs
   };
   struct BossKill {
     std::uint64_t npc{};
@@ -138,6 +140,9 @@ private:
   std::map<proto::NpcId, std::uint16_t> m_attitudes;
   std::vector<BossAiEvent> m_bossAiEvents;
   std::vector<bosses::AiHeard> m_bossAiHeard; // since the last take, every copy
+  bosses::PulseBook m_bossPulses;
+  combat::NpcStrikeMerger m_npcStrikes; // under m_lock
+  void Queue(proto::Message message);   // under m_lock
   std::vector<BossKill> m_bossKills;
   std::vector<HandedAttack> m_handedAttacks;
   struct Inbound {

@@ -9,6 +9,7 @@
 #include "motion.hpp"
 #include "slowdown.hpp"
 
+#include "tandem/combat.hpp"
 #include "tandem/endpoint.hpp"
 #include "tandem/net_traffic.hpp"
 #include "tandem/pose.hpp"
@@ -102,7 +103,7 @@ Result Run(Play play, bool compact, int guests = 1, double seconds = 4.0) {
   const auto start = net::NowUs();
   const auto warmUp = start + 1'000'000;
   const auto end = warmUp + static_cast<std::uint64_t>(seconds * 1e6);
-  std::uint64_t nextFrame = start, nextNpcs = start, nextEvent = start;
+  std::uint64_t nextFrame = start, nextNpcs = start, nextEvent = start, nextGangWar = start;
   std::uint32_t frame = 0, sceneFrame = 0, npcFrame = 0, trafficFrame = 0;
   std::uint64_t nextTraffic = start, nextProps = start;
   std::uint32_t propRound = 0;
@@ -267,6 +268,23 @@ Result Run(Play play, bool compact, int guests = 1, double seconds = 4.0) {
         joined.front()->SendPropPush({.entity = flying.front().entity,
                                       .position = flying.front().position,
                                       .velocity = {0.f, 4.f, 1.f}});
+    }
+    if (play == Play::Fight && now >= nextGangWar) {
+      // A gang war at a region's edge: eight of the guest's NPCs on eight
+      // of the host's, each pair at the merged ceiling (combat.hpp
+      // NpcStrikeMerger: one strike a window), with no session id of their
+      // own (an NPC's strike: combat.md, "Hits between NPCs").
+      nextGangWar += combat::kNpcStrikeWindowUs;
+      for (proto::NpcId npc = 1; npc <= 8; ++npc)
+        joined.front()->SendCombat(proto::NpcStrike{.npc = npc,
+                                                    .damage = 6.f,
+                                                    .poise = 1.f,
+                                                    .flags = proto::kStrikeByNpc,
+                                                    .attackType = 10,
+                                                    .zone = 1,
+                                                    .attack = 0x1234'5678'9AULL,
+                                                    .position = {1.f, 2.f, 3.f},
+                                                    .direction = {0.f, 1.f, 0.f}});
     }
     if (play == Play::Fight && now >= nextEvent) {
       // Twice a second: a guest's strike, the NPC's health and animation,

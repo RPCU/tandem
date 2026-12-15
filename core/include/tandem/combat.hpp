@@ -8,7 +8,9 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <map>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace tandem::combat {
@@ -246,6 +248,67 @@ bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool 
 // (`otherEffectors`), no AI data; a record our game lacks never.
 bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools, std::int32_t items,
                  std::int32_t otherEffectors, bool aiData);
+
+// ---- Hits between NPCs (docs/architecture/combat.md, "Hits between NPCs") ----
+
+// Who struck a proxy (another game's NPC shown here), as the hit names its
+// instigator: our V; an NPC our game runs (its gun, its blade, its grenade
+// or any projectile of its, its explosion: the hit's instigator is the
+// NPC); anyone else (nobody, a device's blast our V set off, another
+// proxy, a remote V's puppet: their hits are their own game's).
+enum class Striker : std::uint8_t { Other = 0, OurV = 1, OurNpc = 2 };
+
+// What our game sends the proxy's owner for a hit it measured on that
+// proxy (`damage` health points, `instantKill` the Kill flag), whose owner
+// applies it to its real NPC (the owner applies damage to its own NPC; the
+// attacker's game reports the hit):
+//   - our V's: a strike, when it measured damage or killed outright;
+//   - our NPC's: the same, as an NPC's strike (kStrikeByNpc), but never on
+//     a friend: vanilla drops a hit whose target is friendly to its
+//     instigator (DamageSystem's quick exit, final.reds (2.51):177153,
+//     GetAttitudeBetween AIA_Friendly, unless the instigator has
+//     BaseStatusEffect.DoNotBlockShootingOnFriendlyFire: `friendlyFire`),
+//     so two NPCs of one attitude group never hurt each other across games
+//     either;
+//   - anyone else's: nothing (one game computes each hit: theirs).
+enum class ProxyHitReport : std::uint8_t { None = 0, OurV = 1, OurNpc = 2 };
+ProxyHitReport ReportOf(Striker striker, bool friendly, bool friendlyFire, float damage,
+                        bool instantKill);
+
+// Our NPCs' automatic fire on another game's NPC, merged: one strike per
+// attacker and target each kNpcStrikeWindowUs at most (5 a second; a burst
+// of rifle fire is 10 to 15 hits a second), the hits of the window summed
+// (health, poise) into the last one's shape (its attack, zone, part,
+// position), flags joined, the lowest minimum health kept. The first hit of
+// a quiet pair goes at once; a lethal or special one (an instant kill, a
+// killing blow, a hit left 1 HP, a forced dismemberment) goes at once with
+// what waited for its pair; a non-lethal hit and a lethal one never merge.
+// A strike that is no NPC's (no kStrikeByNpc) passes as it is, and so does
+// any beyond kNpcStrikePairs pairs held at once. Budget: every pair of a
+// gang war (budget_test) under the 256 kbit/s.
+inline constexpr std::uint64_t kNpcStrikeWindowUs = 200'000;
+inline constexpr std::size_t kNpcStrikePairs = 64;
+class NpcStrikeMerger {
+public:
+  // A strike our NPC made: what to send now, in order (none: held).
+  std::vector<proto::NpcStrike> Offer(const proto::NpcStrike &strike, std::uint64_t nowUs);
+  // What waited for a window now over, merged, in pair order.
+  std::vector<proto::NpcStrike> Due(std::uint64_t nowUs);
+  std::size_t Held() const;
+  void Clear() { m_pairs.clear(); }
+
+private:
+  struct Pair {
+    std::uint64_t openUs{};
+    bool held{};
+    proto::NpcStrike strike;
+  };
+  std::map<std::pair<proto::NpcId, proto::NpcId>, Pair> m_pairs; // attacker, target
+};
+// Two strikes of one attacker on one target as one (`later` its shape).
+proto::NpcStrike Merged(const proto::NpcStrike &earlier, const proto::NpcStrike &later);
+// A strike that goes at once (InstantKill, KillingBlow, LeaveOneHp, ForceDismember).
+bool Special(const proto::NpcStrike &strike);
 
 // The session's rules (proto::Rules).
 inline bool FriendlyFire(const proto::Rules &rules) {

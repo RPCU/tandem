@@ -491,7 +491,7 @@ Tous sous le dossier du jeu :
 Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 
 ```
-tandem <version>+<commit> loaded (protocol 51)
+tandem <version>+<commit> loaded (protocol 52)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
 RED4ext: 1.31.1
 Codeware: 1.22.0.62800

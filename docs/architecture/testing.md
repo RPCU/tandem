@@ -697,8 +697,12 @@ RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   `--region-placed HEX` says its NPCs are placed in the world (static
   entity ids HEX, HEX+1…: `NpcPlaced`), `--region-kill-at S` has its own V
   kill its first NPC S seconds in: a placed one goes into the session's
-  death ledger (`ledger: …`, `regions.md` §14).
-  Scenarios `regions-apart`, `regions-meet`, `regions-vanish`,
+  death ledger (`ledger: …`, `regions.md` §14). `--region-npc-strike S`
+  has its first NPC strike the nearest NPC another game runs S seconds in,
+  then every 2 s (an NPC's strike, 30 damage: `combat.md`, "Hits between
+  NPCs"); an NPC's strike on one of its own is logged as such and credits
+  no player.
+  Scenarios `regions-apart`, `regions-meet`, `regions-npc-fight`, `regions-vanish`,
   `wheels-guest-area`, `ledger-guest`; two of them meet in `tests/peer_regions.sh`.
 - **course** — runs a scripted course ahead of your V with every way a V
   moves, each with the state machine's own values: jumps, a double jump, a
