@@ -68,6 +68,7 @@ public abstract class TandemSeats {
     puppet.seatRetryAt = 0.0;
     puppet.seatTries = 0;
     puppet.seatYielded = false;
+    puppet.adoptUntil = 0.0;
     // Hidden for want of a seat: seen again (TrySeat hides it again if the
     // new seat is taken too).
     TandemVisibility.Show(game, puppet.player, n"noseat", 0.3);
@@ -85,39 +86,10 @@ public abstract class TandemSeats {
       TandemNative.Log(s"player \(puppet.player): on foot");
       return;
     }
-    // A vehicle it took from the street is its car: the body we have of
-    // it (the real one when we own the area, our proxy otherwise).
-    let adopted = false;
-    if owner == puppet.player && !EntityID.IsDefined(puppet.car) && IsDefined(system.m_traffic) {
-      let taken = system.m_traffic.TakeAdopted(puppet.player);
-      if EntityID.IsDefined(taken) && IsDefined(TandemTraffic.Body(game, taken)) {
-        puppet.car = taken;
-        adopted = true;
-        TandemNative.Log(s"player \(puppet.player): drives the vehicle it took from the street");
-      }
-    }
     let remotely = TandemRemoteRules.IsRemoteSlot(TandemNative.RemoteSeatSlot(puppet.player));
+    let adopted = false;
     if owner == puppet.player && !EntityID.IsDefined(puppet.car) {
-      let at = TandemNative.RemoteVehiclePosition(puppet.player);
-      if at.W == 0.0 && IsDefined(body) {
-        at = body.GetWorldPosition();
-      }
-      at.W = 1.0;
-      // Its own car we have a copy of already (its summoned car, the one it
-      // left parked): that body, never a second one on top of it (driven
-      // remotely, moved by its state from now on).
-      let parked = system.TakeParkedCopy(puppet.player, record, at);
-      if EntityID.IsDefined(parked) {
-        puppet.car = parked;
-        if remotely {
-          TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record)) remotely, its parked copy follows it");
-        } else {
-          TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record)), its parked copy");
-        }
-      } else {
-        puppet.car = TandemVehicles.SpawnCopy(record, at, TandemNative.RemoteVehicleOrientation(puppet.player));
-        TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record))\(remotely ? " remotely" : ""), copy spawning");
-      }
+      adopted = TandemSeats.OwnCar(system, puppet, record, body, remotely, true);
     }
     if remotely {
       // Its body stays where it stands: no seat (remote-views.md).
@@ -132,6 +104,101 @@ public abstract class TandemSeats {
     }
   }
 
+  // The body of a car the player drives itself: true when it is the one it
+  // took from the street. A vehicle it took from the street is its car: the
+  // body we have of it (the real one when we own the area, our proxy
+  // otherwise). Else its own car we have a copy of already (its summoned
+  // car, the one it left parked): that body, never a second one on top of
+  // it (driven remotely, moved by its state from now on). Else, while it
+  // gets into a shared car of that record here whose taking we have not
+  // heard yet (its Seat and its claim travel apart: the claim goes to the
+  // car's owner first, and TrafficGone{taken} comes back later, after a
+  // lost packet or through the host to a third game), no copy for up to
+  // AdoptWait: a copy spawned there stood in the street car's body, two
+  // cars in one place (they collide and burn), the puppet seated in the
+  // copy and the street car left empty. Else a copy of its car.
+  // `first`: from Reseat (the wait starts), else from TrySeat.
+  public static func OwnCar(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, record: TweakDBID, body: ref<GameObject>, remotely: Bool, first: Bool) -> Bool {
+    let game = system.GetGameInstance();
+    if IsDefined(system.m_traffic) {
+      let taken = system.m_traffic.TakeAdopted(puppet.player);
+      if EntityID.IsDefined(taken) && IsDefined(TandemTraffic.Body(game, taken)) {
+        puppet.car = taken;
+        puppet.adoptUntil = 0.0;
+        TandemNative.Log(s"player \(puppet.player): drives the vehicle it took from the street");
+        return true;
+      }
+    }
+    let at = TandemNative.RemoteVehiclePosition(puppet.player);
+    if at.W == 0.0 && IsDefined(body) {
+      at = body.GetWorldPosition();
+    }
+    at.W = 1.0;
+    let parked = system.TakeParkedCopy(puppet.player, record, at);
+    if EntityID.IsDefined(parked) {
+      puppet.car = parked;
+      puppet.adoptUntil = 0.0;
+      if remotely {
+        TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record)) remotely, its parked copy follows it");
+      } else {
+        TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record)), its parked copy");
+      }
+      return false;
+    }
+    if !remotely && IsDefined(system.m_traffic) && system.m_traffic.StreetCarAt(record, at, TandemSeats.AdoptReach()) {
+      if first {
+        puppet.adoptUntil = system.Now() + TandemSeats.AdoptWait();
+        TandemNative.Log(s"player \(puppet.player): gets into a street \(TandemNames.Of(record)) whose taking is not heard yet: its body waited for");
+        return false;
+      }
+      if system.Now() < puppet.adoptUntil {
+        return false;
+      }
+      TandemNative.Log(s"player \(puppet.player): the street \(TandemNames.Of(record)) it got into was not said taken in \(TandemSeats.AdoptWait()) s: a copy of its own");
+    }
+    puppet.adoptUntil = 0.0;
+    puppet.car = TandemVehicles.SpawnCopy(record, at, TandemNative.RemoteVehicleOrientation(puppet.player));
+    TandemNative.Log(s"player \(puppet.player): drives \(TandemNames.Of(record))\(remotely ? " remotely" : ""), copy spawning");
+    return false;
+  }
+
+  // (TrySeat) The body of its own car: none while the street car it got
+  // into is waited for (AwaitsOwnCar).
+  public static func OwnBody(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>) -> ref<GameObject> {
+    if TandemSeats.AwaitsOwnCar(system, puppet, body) {
+      return null;
+    }
+    return TandemTraffic.Body(system.GetGameInstance(), puppet.car);
+  }
+
+  // The street car it got into, waited for (OwnCar): its taking
+  // heard (seated half a second later: its driver's unmount lands first),
+  // or a copy once the wait is over. True: no seat this time.
+  // Its own car's seat (TrySeat asks only then).
+  public static func AwaitsOwnCar(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>) -> Bool {
+    if EntityID.IsDefined(puppet.car) || puppet.adoptUntil <= 0.0 {
+      return false;
+    }
+    let adopted = TandemSeats.OwnCar(system, puppet, TandemNative.RemoteSeatVehicle(puppet.player), body, false, false);
+    if adopted || !EntityID.IsDefined(puppet.car) {
+      puppet.seatRetryAt = system.Now() + (adopted ? 0.5 : 0.2);
+      return true;
+    }
+    return false;
+  }
+
+  // How near a shared car of the record a player sits in must stand for its
+  // taking to be waited for (the puppet's body at its door, or its first
+  // state), and for how long (a claim's round trip through the host to the
+  // owner, a lost packet's resend).
+  public static func AdoptReach() -> Float {
+    return 8.0;
+  }
+
+  public static func AdoptWait() -> Float {
+    return 3.0;
+  }
+
   // Mounts the puppet once its vehicle exists: their own car's copy, our
   // car (they ride with us), or another player's copy.
   public static func TrySeat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
@@ -141,7 +208,7 @@ public abstract class TandemSeats {
     let owner = TandemNative.RemoteSeatOwner(puppet.player);
     let vehicle: wref<GameObject>;
     if owner == puppet.player {
-      vehicle = TandemTraffic.Body(game, puppet.car);
+      vehicle = TandemSeats.OwnBody(system, puppet, body);
     } else if owner == system.m_you {
       let ours: wref<VehicleObject>;
       if VehicleComponent.GetVehicle(game, GetPlayer(game), ours) {

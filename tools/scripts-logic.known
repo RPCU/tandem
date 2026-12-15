@@ -152,7 +152,6 @@ Scenes.reds TandemScenes.HostTick
 Scenes.reds TandemScenes.OnEvent
 Scenes.reds TandemScenes.OnVoice
 Scenes.reds TandemScenes.WantsFrames
-Seats.reds TandemSeats.Reseat
 Shots.reds TandemShots.Announce
 Shots.reds TandemShots.Fire
 Shots.reds TargetShootComponent.TandemShouldHitAsPlayer

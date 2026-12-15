@@ -101,6 +101,9 @@ public class TandemCar {
 public class TandemAdopted {
   public let player: Uint32;
   public let body: EntityID;
+  // How it was moved as a proxy (its kinematic hold, handed to its car
+  // copy's mover when taken: TakeAdopted).
+  public let move: ref<TandemMoved>;
   public let at: Float;
 }
 
@@ -301,6 +304,20 @@ public class TandemTraffic {
   }
 
   private func Detached(entity: EntityID) -> Void {
+    // A dynamic body a player took that left our world: its id is not that
+    // car's any more (the crowd gives ids again, DropMounts), and a new car
+    // under it read as a player's for the rest of the session: never shared
+    // nor taken out where another game runs the street (Eligible), a car on
+    // our screen alone. A placed car keeps its id: still that car. Nor a
+    // body that is still a player's car here (a partner's copy is the body
+    // it took from our street, the car it left parked, our V's own): out of
+    // the list, back in our world it would be announced as our traffic, a
+    // second car on the others' screens.
+    let system = TandemSystem.Of(this.m_game);
+    if !EntityID.IsStatic(entity) && IsDefined(system) && system.LastCarOwnerOf(entity) == 0u
+      && entity != system.m_ownCar {
+      ArrayRemove(this.m_taken, entity);
+    }
     let i = ArraySize(this.m_live) - 1;
     while i >= 0 {
       let vehicle = this.m_live[i];
@@ -666,12 +683,35 @@ public class TandemTraffic {
     while i < ArraySize(this.m_adopted) {
       if this.m_adopted[i].player == player {
         let body = this.m_adopted[i].body;
+        // Moved by the player's states from now on, still held kinematic:
+        // its proxy's mover lets go without giving its physics back (that
+        // release, half a second on, dropped the copy's mover's hold for a
+        // frame).
+        let system = TandemSystem.Of(this.m_game);
+        if IsDefined(system) {
+          system.Moves().HandOver(this.m_adopted[i].move, body);
+        }
         ArrayErase(this.m_adopted, i);
         return body;
       }
       i += 1;
     }
     return EntityID.FromHash(0ul);
+  }
+
+  // A shared vehicle of `record` (ours or a proxy) has its body within
+  // `within` m of `at`: a player getting in there is taking it
+  // (TandemSeats.OwnCar waits for its TrafficGone{taken}).
+  public func StreetCarAt(record: TweakDBID, at: Vector4, within: Float) -> Bool {
+    for car in this.m_cars {
+      if car.record == record {
+        let body = TandemTraffic.Body(this.m_game, car.body);
+        if IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), at) <= within {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   // That player's V drives this shared vehicle remotely (its remote view,
@@ -786,7 +826,11 @@ public class TandemTraffic {
     let at = new Vector4(event.x, event.y, event.z, 1.0);
     let turn = new Quaternion(event.i, event.j, event.k, event.r);
     // A placed vehicle is the same entity in every game: ours is its body.
-    let placed = EntityID.IsDefined(event.entity) ? GameInstance.FindEntityByID(this.m_game, event.entity) as VehicleObject : null;
+    // Not our own instance our V took (sits in, drives, or left as its
+    // car): that is a player's car here, and as a proxy it would be pulled
+    // to where the owner's instance stands, our V with it; a copy shows the
+    // owner's instance instead.
+    let placed = EntityID.IsDefined(event.entity) && !ArrayContains(this.m_taken, event.entity) ? GameInstance.FindEntityByID(this.m_game, event.entity) as VehicleObject : null;
     if IsDefined(placed) && !GameInstance.GetDynamicEntitySystem().IsManaged(event.entity) {
       car.body = event.entity;
       car.own = true;
@@ -961,6 +1005,7 @@ public class TandemTraffic {
     let adopted = new TandemAdopted();
     adopted.player = event.player;
     adopted.body = car.body;
+    adopted.move = car.move;
     adopted.at = this.m_now;
     ArrayPush(this.m_adopted, adopted);
   }
@@ -1212,9 +1257,12 @@ public class TandemTraffic {
     }
     // No proxy any more: its life is its own again (Spare; a body of our
     // own world, a placed car, kept the proxy's immortality after the
-    // session, and one kept for reuse stood there indestructible). One
-    // being taken is its taker's to say (BecomeProxy, OnTake).
-    if IsDefined(gone) && !car.claimed {
+    // session, and one kept for reuse stood there indestructible). One our
+    // V got into (`claimed`: retired by a TrafficGone away or removed that
+    // crossed our claim, or the session's end) is our V's car from now on,
+    // mortal as any (it kept the proxy's god mode for good: an
+    // indestructible car).
+    if IsDefined(gone) {
       TandemTraffic.Spare(this.m_game, gone, false);
     }
     // Someone mounted in it (IMountingFacility.IsMountedToAnything asks

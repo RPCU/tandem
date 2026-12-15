@@ -108,8 +108,7 @@ same rules and the same thresholds:
   by the host: the taker's late refusal (its game was behind a loading
   screen) sends the vehicle back the same way, a repeat of it does
   nothing; answered for it by its endpoint, then refused by its game, the
-  vehicle had nobody running it.
-  left). Offered sooner and dropped on refusal, the host's parked cars were
+  vehicle had nobody running it. Offered sooner and dropped on refusal, the host's parked cars were
   announced anew, handed and refused four times a second
   (pair-crowd-crossings 2026-12-05). **The riders go with it**: every NPC
   seated in the vehicle and owned by the giver is moved to the receiver in
@@ -504,7 +503,15 @@ that moves the vehicle owns it"), with no copy spawned on top of it.
 2. The owner's side of the session (`Endpoint::TakeTraffic`) grants the
    first claim: the vehicle leaves the shared set and **everyone** gets
    `TrafficGone{taken, player}`, the owner's game too. Whoever sat in it
-   is out (`NpcSeat` cleared for all).
+   is out (`NpcSeat` cleared for all). A claim the host passed on to a
+   guest owner that gave the vehicle away before it came (a V getting in
+   just as the car is handed over, most often to that V's own game) is
+   dropped there, no longer its own: the host keeps the first claim it
+   passed on, and when it moves the vehicle it passes it on to the new
+   owner, after the state, within 3 s (`Endpoint::RouteClaimOn`; a game
+   may be passed its own claim; `tests/traffic_regions_test.cpp`). Before,
+   nobody answered it: the giver's crowd car stood beside the claimer's
+   car.
 3. Every game hands the body it has to that player: at the owner's it is
    the real traffic car (its NPCs are put out beside the door with the
    game's own `VehicleHijackEvent`: they flee or fight as when V jacks a
@@ -515,7 +522,11 @@ that moves the vehicle owns it"), with no copy spawned on top of it.
    player's `Seat` arrives, the puppet's car copy is that body
    (`TandemTraffic.TakeAdopted`): the car never pops, and the puppet sits
    where the driver sat, half a second later (the driver's unmount lands
-   first). An NPC put out is watched for 3 s (`TandemEvicted`) and put
+   first). A `Seat` heard before the `TrafficGone{taken}` (the claim goes
+   to the owner first: a lost packet, or a third game hearing through the
+   host) waits for it up to 3 s while a shared car of that record stands
+   within 8 m (`TandemSeats.OwnCar`), never a copy spawned into the street
+   car's body. An NPC put out is watched for 3 s (`TandemEvicted`) and put
    out again while it is back in the car: a rider the occupant spawner
    had just spawned for the partner nearing the car (Occupants) was
    still being seated, and its seat came back (traffic-host on 2.51,
@@ -529,7 +540,11 @@ Two players at the same door: the first claim wins; the other hears the
 same `TrafficGone{taken, winner}`, and its game takes its V out of the seat
 again. A claim on a vehicle that went out of range at that moment is
 answered by the `TrafficGone{away}` already on its way: the claimer keeps
-the car it sits in (it is theirs to drive either way).
+the car it sits in (it is theirs to drive either way), mortal again (the
+proxy's god mode off, `Retire`). A dynamic body our V took that leaves our
+world is out of the taken list (unless it is still a player's car here:
+a partner's copy, a car left parked, our V's own): the crowd gives its id
+again, and a new car under it was never shared.
 
 The crime, if it is one, is the thief's: its own game ran the mount and
 `StealVehicle`, and its own prevention system counts the witnesses (see

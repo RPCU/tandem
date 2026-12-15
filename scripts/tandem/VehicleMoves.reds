@@ -129,6 +129,26 @@ public class TandemVehicleMoves {
     this.m_held = kept;
   }
 
+  // A body a player's car copy is from now on (a proxy a partner took:
+  // TandemTraffic.TakeAdopted): its hold goes to the copy's mover (MoverOf),
+  // as old as it was, so that a copy its driver's states move stays held
+  // and one nothing moves gets its physics back as before (TickHeld).
+  // Released by the proxy's mover half a second on, it fell out of the
+  // copy's hold for a frame ("lost its kinematic hold").
+  public func HandOver(moved: ref<TandemMoved>, body: EntityID) -> Void {
+    if !IsDefined(moved) || !moved.held || moved.body != body {
+      return;
+    }
+    ArrayRemove(this.m_held, moved);
+    moved.held = false;
+    let next = this.MoverOf(body);
+    if !next.held {
+      next.held = true;
+      next.at = moved.at;
+      ArrayPush(this.m_held, next);
+    }
+  }
+
   // A proxy the game is about to blow up: its physics back now and never
   // held again (teleported to its owner's wreck from then on). The game's
   // explosion acts on a simulated car, as vanilla's always does, never on a

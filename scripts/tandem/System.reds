@@ -56,6 +56,9 @@ public class TandemPuppet {
   // It gave its seat up to someone of our world (TandemSeats.CheckSeat):
   // once per seat it is said in.
   public let seatYielded: Bool;
+  // Until when its car's body waits for the street car it got into to be
+  // said taken (TandemSeats.OwnCar; 0: not waiting).
+  public let adoptUntil: Float;
   // Rides (Transit.reds): the rides received we acted on; on the NCART, 1
   // seated in a train of ours, 2 hidden and carried along; that train; when
   // the hidden body was last placed; the notices shown; its last station.
