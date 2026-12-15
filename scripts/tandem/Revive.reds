@@ -94,6 +94,8 @@ public class TandemRevive {
   // Since when nobody else is in the session.
   private let m_aloneSince: Float;
   private let m_lastDrop: Float;
+  // Down at the wheel: the car to brake on the next tick (NoteCar).
+  private let m_brakeDown: Bool;
   // Up again (GotUp): when to look that nothing of the death state is
   // left (0: nothing to check).
   private let m_upCheckAt: Float;
@@ -451,6 +453,9 @@ public class TandemRevive {
   // The session's players changed (TandemSystem.HandleEvents).
   public func InSession() -> Void {
     this.m_backInSession = true;
+    // Our Vitals said again: a session joined anew (after a lost one) knows
+    // nothing of our V's life (it took a downed V for one up).
+    this.m_sent = false;
   }
 
   // The session ended under us (the host quit, crashed or was cut off; we
@@ -572,7 +577,10 @@ public class TandemRevive {
       this.m_madeInvisible = true;
     }
     player.SetSenseObjectType(gamedataSenseObjectType.Deadbody);
-    this.DropThreats(player, player);
+    // The NPCs' threats on us are dropped on the tick (DownTimers, due at
+    // once): this may run in our V's state machine job, beside the NPCs'
+    // own behaviour jobs that use those trackers.
+    this.m_lastDrop = -1.0;
     this.SendOurs(player);
     TandemNative.Log(s"revive: our V is \(life == 1 ? "down" : "out") (\(why))");
     this.m_waiting = 0u;
@@ -642,12 +650,17 @@ public class TandemRevive {
     this.Notice(SimpleMessageType.Negative, "Revive-Out", this.UpNames());
   }
 
-  // Our reviver vanished (no word from it: it left, crashed, was cut off).
+  // Our reviver vanished (no word from it: it left, crashed, was cut off),
+  // or went silent mid-hold (the host's save load began its scripts anew:
+  // no stop, no done; TandemReviveRules.ReviverStale).
   private func ReviversGone(others: array<Uint32>) -> Void {
     let r = ArraySize(this.m_revivers) - 1;
     while r >= 0 {
       if !ArrayContains(others, this.m_revivers[r]) {
         TandemNative.Log(s"revive: our reviver (player \(this.m_revivers[r])) is gone");
+        this.StopReviver(this.m_revivers[r]);
+      } else if TandemReviveRules.ReviverStale(this.m_now, this.m_reviverStarts[r]) {
+        TandemNative.Log(s"revive: our reviver (player \(this.m_revivers[r])) said nothing more of its hold in 40 s: reviving us no more");
         this.StopReviver(this.m_revivers[r]);
       }
       r -= 1;
@@ -657,6 +670,14 @@ public class TandemRevive {
   // The bar of a revive under way, the threats dropped again, the downed
   // view said once.
   private func DownTimers(player: ref<PlayerPuppet>) -> Void {
+    // Down at the wheel (NoteCar): the car braked to a stop.
+    if this.m_brakeDown {
+      this.m_brakeDown = false;
+      let car = GameInstance.FindEntityByID(this.m_game, this.m_downCar) as VehicleObject;
+      if IsDefined(car) {
+        car.ForceBrakesUntilStoppedOrFor(20.0);
+      }
+    }
     if this.m_reviver != 0u && this.m_bar == 2 {
       this.SetBar(TandemReviveRules.Progress(this.m_now, this.m_reviverAt));
     }
@@ -1105,9 +1126,8 @@ public class TandemRevive {
     this.m_downCar = car.GetEntityID();
     this.m_downSlot = slot;
     let driver = VehicleComponent.IsDriver(this.m_game, player);
-    if driver {
-      car.ForceBrakesUntilStoppedOrFor(20.0);
-    }
+    // Braked on the tick (DownTimers), not in the state machine's job.
+    this.m_brakeDown = driver;
     TandemNative.Log(s"revive: our V is down in its seat (\(NameToString(slot))\(driver ? ", at the wheel: braking" : ""))");
   }
 

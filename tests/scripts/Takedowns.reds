@@ -62,7 +62,7 @@ public abstract class VmStubsTakedowns {
   }
 
   public static func TandemTakedownRules_NeedsScene(kind: Int32) -> Bool {
-    return kind != 2;
+    return kind != 2 && kind != 8 && kind != 9 && kind != 10;
   }
 
   // TandemVmSetInt("reach", 1): in reach as the guest saw it.

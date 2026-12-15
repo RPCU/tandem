@@ -111,6 +111,7 @@ struct TandemReviveRules : Red::IScriptable {
   static std::int32_t WaitingOf(bool present, float now, float since, float speed) {
     return static_cast<std::int32_t>(revive::WaitingOf(present, now, since, speed));
   }
+  static bool ReviverStale(float now, float since) { return revive::ReviverStale(now, since); }
 
   // ---- out: the respawn ----
   static bool Calm(std::int32_t flags) { return revive::Calm(flags); }
@@ -253,6 +254,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(SeenDistance);
   RTTI_METHOD(DoneOf);
   RTTI_METHOD(WaitingOf);
+  RTTI_METHOD(ReviverStale);
   RTTI_METHOD(Calm);
   RTTI_METHOD(CalmSince);
   RTTI_METHOD(RespawnWhy);

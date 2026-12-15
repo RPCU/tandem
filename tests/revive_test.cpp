@@ -227,6 +227,14 @@ TEST_CASE("revive: alone and down, our V dies after 3 s, 120 s after a lost sess
   CHECK_FALSE(revive::AfterLossWaits(true, 100.0f, 100.0f));
 }
 
+TEST_CASE("revive: a reviver silent 40 s after its start reviving us no more") {
+  CHECK(revive::kReviverStale == 40.0f);
+  CHECK_FALSE(revive::ReviverStale(50.0f, 10.0f));
+  CHECK(revive::ReviverStale(50.5f, 10.0f));
+  // (A hold restarted is a new start.)
+  CHECK_FALSE(revive::ReviverStale(50.5f, 45.0f));
+}
+
 TEST_CASE("revive: a reviver's start, its bar, its done within 4 m") {
   CHECK(revive::ShowsStart(0, 7));
   CHECK(revive::ShowsStart(7, 7));

@@ -76,6 +76,8 @@ public native class TandemReviveRules extends IScriptable {
   public static native func DoneOf(distance: Float, speed: Float, seated: Bool) -> Int32
   // A waiting done: 0 keep, 1 drop, 2 go.
   public static native func WaitingOf(present: Bool, now: Float, since: Float, speed: Float) -> Int32
+  // A reviver silent 40 s after its start (its game's scripts began anew).
+  public static native func ReviverStale(now: Float, since: Float) -> Bool
 
   // ---- out: the respawn ----
   public static native func Calm(flags: Int32) -> Bool

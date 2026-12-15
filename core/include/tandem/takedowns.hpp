@@ -35,7 +35,9 @@ float HostHoldFor(std::int32_t kind);
 // Checked in that order, in stages so the script asks the costly ones
 // (the reach's rewind, the scene) only when they decide:
 //   Early, then the reach when NeedsReach, then Late, then the scene when
-//   NeedsScene; the first refusal stands (0: none yet).
+//   NeedsScene; the first refusal stands (0: none yet). A let-go (release,
+//   drop, throw, disposal) needs no scene check: its V has already let go
+//   on its own game, and a refusal left the body on its puppet here.
 std::int32_t Early(bool body, bool puppet, bool heldByOther, std::int32_t kind, bool dead,
                    bool defeated, bool unconscious);
 bool NeedsReach(std::int32_t kind);
