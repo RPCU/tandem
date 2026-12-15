@@ -222,7 +222,8 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   protocol 38 (`NpcLevel` grew: the old ones no longer decode), again
   2026-12-13 for protocol 47 (`World` and `WorldItem` grew), again
   2026-12-14 for protocol 49 (`NpcGone` grew), again 2026-12-14 for
-  protocol 50 (`Welcome` grew). Real games'
+  protocol 50 (`Welcome` grew), again 2026-12-15 (pass 5: a device a
+  guest asks about recorded only when the host's differs). Real games'
   join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in
