@@ -259,6 +259,7 @@ public class TandemStealth {
       TandemNative.Log("stealth: session over, out of the host's combat");
     }
     this.m_detecting = 0;
+    this.m_cloakedInCombat = false;
     ArrayClear(this.m_marked);
     if this.m_meter > 0.0 || this.m_meterHostile > 0.0 {
       this.WriteMeter(0.0, 0.0);
@@ -302,9 +303,10 @@ public class TandemStealth {
     let ours = TandemStealth.BitOf(this.m_you);
     let highest = 0.0;
     let hostile = 0.0;
-    let entities = GameInstance.GetDynamicEntitySystem();
+    let shown: array<Uint32>;
     for proxy in npcs.Proxies() {
-      let body = entities.GetEntity(proxy.id) as NPCPuppet;
+      ArrayPush(shown, proxy.npc);
+      let body = npcs.ProxyBody(proxy.id) as NPCPuppet;
       if IsDefined(body) && !proxy.dead {
         let level = TandemNative.NpcAwareness(proxy.npc);
         if (TandemNative.NpcDetected(proxy.npc) & ours) != 0 {
@@ -317,6 +319,14 @@ public class TandemStealth {
           hostile = MaxF(hostile, level);
         }
       }
+    }
+    // The marks of proxies we show no more (gone, handed over to us).
+    let i = ArraySize(this.m_marked) - 1;
+    while i >= 0 {
+      if !ArrayContains(shown, this.m_marked[i]) {
+        ArrayErase(this.m_marked, i);
+      }
+      i -= 1;
     }
     if AbsF(highest - this.m_meter) >= 0.01 || AbsF(hostile - this.m_meterHostile) >= 0.01 || (highest == 0.0 && this.m_meter > 0.0) {
       this.WriteMeter(highest, hostile);
@@ -346,12 +356,16 @@ public class TandemStealth {
       return;
     }
     let marked = ArrayContains(this.m_marked, npc);
-    if on && !marked {
+    if on {
+      // (A proxy marked before may be a new body since: streamed out and
+      // in again, handed over and back. Its mappin is looked at each time.)
       if !senses.HasSenseMappin() {
         senses.CreateSenseMappin();
       }
-      ArrayPush(this.m_marked, npc);
-    } else if !on && marked {
+      if !marked {
+        ArrayPush(this.m_marked, npc);
+      }
+    } else if marked {
       senses.RemoveSenseMappin();
       ArrayRemove(this.m_marked, npc);
     }
@@ -437,6 +451,11 @@ public class TandemStealth {
       if IsDefined(puppet) {
         let applied = this.AppliedOf(p);
         if changes != applied.changes || puppet.GetEntityID() != applied.on {
+          // A new body (the puppet spawned again): the camo effect we gave
+          // went with the old one, so it is given again.
+          if puppet.GetEntityID() != applied.on {
+            applied.camo = TDBID.None();
+          }
           applied.changes = changes;
           applied.on = puppet.GetEntityID();
           this.Apply(p, puppet, player, applied);

@@ -383,7 +383,11 @@ and apply, research `engine/presence.md` §13.162).
   more, linked again or not; a death where a knock-out lay keeps the
   knock-out's witnesses). Watched 20 s from
   the fall: a body that slides on more than 10 cm from what was sent is
-  sent again (`CorpseDrift`, 3 times at most). A body with no ragdoll physics yet (a
+  sent again (`CorpseDrift`, 3 times at most). A body held (carried on a
+  shoulder, grappled; not a vehicle's seat, which its copies take too) is
+  watched while held, 2 minutes at most, then anew from where it is let go
+  (pass 5: a stash's carry past 20 s left it unposed, with nothing said);
+  one never read when its watch ends: `corpse pose` fallback. A body with no ragdoll physics yet (a
   death animation: a gorilla arm's kill, arms-host 2026-11-29) is made to
   ragdoll (`TandemCorpses.Ragdoll`, as a copy: out of its workspot,
   animated though unseen, then `CreateForceRagdollEvent`, asked again each
@@ -927,7 +931,11 @@ map and comes by an hour later. Built and tested without the game.
   the vendors said dead before it (`proto::WorldRewound`, protocol 51:
   `Deaths::Forget`, `Regions::Rewind`, `vendors::Book::ForgetDead`: the
   plugin's `DiedBy` and `VendorDead` say they live; the scripts bury those
-  vendors no more, `TandemVendors.Watch`); a later death of one is a new
+  vendors no more, `TandemVendors.Watch`). The plugin forgets on the net
+  thread as the word comes out of the endpoint, and again in its order in
+  the combat inbox: the scripts drain that inbox after `TandemNpcs.Share`,
+  whose first round in the host's new world buried for good the reloaded
+  fight's enemies (pass 5). A later death of one is a new
   entry, numbered on (the referee's
   `ledger.forgotten`, `ledger.rewound-back`). What a game hid stays hidden
   until it streams out; a guest's world keeps its own bodies by its game's

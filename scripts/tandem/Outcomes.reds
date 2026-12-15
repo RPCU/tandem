@@ -710,7 +710,7 @@ public class TandemOutcomes {
   }
 
   private func Wound(event: TandemFightEvent, you: Uint32, npcs: ref<TandemNpcs>) -> Void {
-    let proxy = GameInstance.GetDynamicEntitySystem().GetEntity(npcs.AnyProxy(event.npc)) as GameObject;
+    let proxy = npcs.ProxyBody(npcs.AnyProxy(event.npc)) as GameObject;
     if !IsDefined(proxy) {
       return;
     }

@@ -44,6 +44,8 @@ public class TandemUpload {
   public let action: TweakDBID;
   public let endsAt: Float;
   public let traceable: Bool;
+  // The body it runs on (the session's ids are gone at its end).
+  public let entity: EntityID;
 }
 
 // Guest: an effect put on a proxy because the host's NPC has it.
@@ -164,6 +166,15 @@ public class TandemHacks extends ScriptableSystem {
   private func Reset() -> Void {
     this.EndCarMarks(GetGameInstance(), true);
     this.m_carHeld = null;
+    // Uploads still running for players gone with the session: what we held
+    // on their NPC for them comes off (alone it stayed "being hacked").
+    for upload in this.m_uploads {
+      let npc = GameInstance.FindEntityByID(GetGameInstance(), upload.entity) as ScriptedPuppet;
+      if IsDefined(npc) && !npc.HasActiveQuickHackUpload() {
+        StatusEffectHelper.RemoveStatusEffect(npc, t"AIQuickHackStatusEffect.BeingHacked");
+        StatusEffectHelper.RemoveStatusEffect(npc, t"AIQuickHackStatusEffect.BeingHackedWithTraceableHack");
+      }
+    }
     ArrayClear(this.m_uploads);
     ArrayClear(this.m_mirrored);
   }
@@ -268,6 +279,7 @@ public class TandemHacks extends ScriptableSystem {
     upload.action = event.action;
     upload.endsAt = this.m_now + MaxF(event.seconds, 0.0);
     upload.traceable = (event.flags & 1) != 0;
+    upload.entity = npc.GetEntityID();
     ArrayPush(this.m_uploads, upload);
     TandemHacks.HoldBeingHacked(npc, upload, puppet.GetEntityID());
     TandemNative.SendNpcHackState(event.npc, event.player, event.action, 0, event.seconds);

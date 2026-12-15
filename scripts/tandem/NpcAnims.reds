@@ -157,6 +157,13 @@ public final static func Fire(
       }
       TandemStreaming.QueuePoint(TandemPointKind.DeviceShot(), turret.GetEntityID(), IsDefined(target) ? target.GetEntityID() : EntityID.FromHash(0ul), n"None", at, 0);
     } else if !turret.m_tandemOwnFire && TandemTurrets.HostFires(turret) && !TandemStreaming.IsPassing(turret.GetEntityID()) {
+      // A burst at our V that started before the host's fire was ours to
+      // follow (we linked with it mid-fight): its lock is said as the held
+      // ShootStart says it (queued; TandemTurrets.Locked says it once), or
+      // the host's turret never took our puppet and nobody fired at us.
+      if IsDefined(target) && target.IsPlayer() {
+        TandemStreaming.QueuePoint(TandemPointKind.DeviceAim(), turret.GetEntityID(), target.GetEntityID(), n"None", target.GetWorldPosition(), 3);
+      }
       return;
     }
   }
@@ -1007,13 +1014,28 @@ public class TandemNpcAnims {
 
   // A proxy given a new body (Npcs.reds Rebody): the old body's workspot
   // and its hold go with it; the new one enters its owner's from the start.
+  // The owner's last state is applied to it once it is ready (its stance,
+  // weapon, look-at, hostility: the old body's went with it, and Apply runs
+  // only on a change).
   public func NewBody(id: Uint32) -> Void {
     for proxy in this.m_proxies {
-      if proxy.npc == id && IsDefined(proxy.spot) {
-        if proxy.spot.state != 0 {
-          TandemNative.HoldPuppet(TandemNative.NpcPuppetId(id), false);
+      if proxy.npc == id {
+        if IsDefined(proxy.spot) {
+          if proxy.spot.state != 0 {
+            TandemNative.HoldPuppet(TandemNative.NpcPuppetId(id), false);
+          }
+          proxy.spot = new TandemSpot();
         }
-        proxy.spot = new TandemSpot();
+        // (As Follow starts a proxy: a body standing relaxed, nobody targeted.)
+        proxy.shown.highLevel = 5;
+        proxy.shown.upperBody = 6;
+        proxy.shown.stance = 3;
+        proxy.shown.target = 0u;
+        proxy.look = null;
+        proxy.lookAt = 0u;
+        proxy.seated = false;
+        proxy.seatCheckedAt = 0.0;
+        proxy.dirty = true;
       }
     }
   }
