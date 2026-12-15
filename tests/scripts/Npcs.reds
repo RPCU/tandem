@@ -48,6 +48,12 @@ public abstract class VmStubsNpcs {
     return left > 0.1 && count < 8;
   }
 
+  // The plugin's plan of crowd null areas: nothing to place or remove.
+  public static func TandemRegions_NullSteps(now: Float, on: Bool) -> array<TandemNullStep> {
+    let none: array<TandemNullStep>;
+    return none;
+  }
+
   // TandemVmSetInt("holds", 1): our V holds its region.
   public static func TandemRegions_Holds(player: Uint32) -> Bool {
     return TandemVmGetInt("holds") != 0;

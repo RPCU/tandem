@@ -2050,6 +2050,7 @@ public class TandemRevive {
       return;
     }
     this.m_livesSeen = changes;
+    this.ForgetGoneLives(others);
     if mark {
       this.m_lastMark = this.m_now;
     }
@@ -2072,6 +2073,19 @@ public class TandemRevive {
         this.Mark(body, life);
         this.DropThreats(player, body);
       }
+    }
+  }
+
+  // A partner gone is forgotten: back up after leaving down, it was told
+  // "up" as if revived.
+  private func ForgetGoneLives(others: array<Uint32>) -> Void {
+    let k = ArraySize(this.m_known) - 1;
+    while k >= 0 {
+      if !ArrayContains(others, this.m_known[k]) {
+        ArrayErase(this.m_known, k);
+        ArrayErase(this.m_knownLife, k);
+      }
+      k -= 1;
     }
   }
 
