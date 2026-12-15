@@ -1209,8 +1209,16 @@ func (s *Server) ServeAll(ctx context.Context, direct, front []*net.UDPConn) err
 	return nil
 }
 
+// The read buffer: any UDP datagram whole. The largest a client sends is a
+// header, a channel and MaxPayload (one byte more tells it is too large),
+// but an agent of playit up to 0.15 puts a PROXY v2 header (28 bytes for
+// IPv4, 52 for IPv6, TLVs after) on each datagram: in a buffer of that
+// largest size, ENet's full datagrams lost their end and the rest was
+// forwarded as if whole (TestFullDatagramBehindProxyHeaderIsReadWhole).
+const readBufferSize = 1 << 16
+
 func (s *Server) read(ctx context.Context, conn *net.UDPConn, p port, w *worker) {
-	buf := make([]byte, headerSize+2+MaxPayload+1)
+	buf := make([]byte, readBufferSize)
 	for {
 		n, from, err := conn.ReadFromUDPAddrPort(buf)
 		if err != nil {
