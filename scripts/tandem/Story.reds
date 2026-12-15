@@ -395,6 +395,13 @@ public class TandemStorySystem extends ScriptableSystem {
     if IsDefined(this.m_phone) {
       this.m_phone.Stop();
     }
+    // Its subtitle and choice board listeners too: left on, a session begun
+    // again in this world (the co-op menu: left, then joined) had a second
+    // TandemListen beside the new one's, each line and pick of ours said
+    // twice to the players near.
+    if IsDefined(this.m_listen) {
+      this.m_listen.Stop();
+    }
     if this.m_listening && IsDefined(this.m_journal) {
       this.m_journal.UnregisterScriptCallback(this, n"OnJournalState");
       this.m_journal.UnregisterScriptCallback(this, n"OnJournalTracked");
