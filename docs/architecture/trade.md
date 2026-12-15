@@ -107,7 +107,10 @@ asker                    host (Table)                    asked
   parts): the other side's change, a price not met, a stale confirmation,
   our withdrawal acknowledged (the host answers every `Withdraw` with its
   own, to the withdrawer), a close (the host answers a closer with `Over`,
-  even about a trade it forgot), our session's end. While held, our side
+  even about a trade it forgot), our session's end (at once, into the V in
+  play: `TandemTradeTable.End` hears what is waiting, then
+  `TradeSessionOver`, `Seat::End`; the save lock held until it is back;
+  test "the escrow comes back…"). While held, our side
   cannot change and we cannot agree again, so the host only ever commits
   what each side holds: an item removed between agreeing and the commit
   (sold, dropped, used, a quest taking it), which reached the receiver
@@ -116,7 +119,9 @@ asker                    host (Table)                    asked
   guest's V record counts what it holds as its own (`TandemVRecord.SnapHeld`)
   and is written at once after a commit or a give-back (`Durable`). Our
   world going away (a load, quitting) closes the trade and gives nothing
-  back into the next world's V (`TradeWorldGone`): the V that held it
+  back into the next world's V (`TradeWorldGone`; a load inside the
+  session, whose old scripts never hear their end: at the new world's
+  first table, `TandemTradeTable.Start`): the V that held it
   went with its world, its record keeping it.
 - **Applied once.** Every message names its trade (the asker's player id
   and its own count). The commit is sent again every second until its

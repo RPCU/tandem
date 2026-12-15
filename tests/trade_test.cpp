@@ -723,6 +723,28 @@ TEST_CASE("the escrow comes back on every word that takes our agreement off, onc
     CHECK_FALSE(room.S(1).Holding());
     CHECK(Count(room, 1, Kind::Returned) == 1);
   }
+  SUBCASE("our session ends, our world stays: closed, given back at once, once") {
+    const auto heard = room.S(1).End();
+    CHECK_FALSE(room.S(1).Holding());
+    REQUIRE(heard.events.size() == 1);
+    CHECK(heard.events[0].kind == Kind::Returned);
+    CHECK(room.S(1).Returned().items == std::vector{Item(0xA)});
+    CHECK(room.S(1).Is() == Seat::State::None);
+    room.ToHost(1, heard.send);
+    CHECK(room.ClosedWith(2) == TradeReason::Away);
+    room.S(1).SetYou(0);
+    room.Pass(1);
+    CHECK(Count(room, 1, Kind::Returned) == 0);
+  }
+  SUBCASE("our session ended first (the host gone): End gives it back at once all the same") {
+    room.S(1).SetYou(0);
+    const auto heard = room.S(1).End();
+    CHECK(heard.send.empty());
+    REQUIRE(heard.events.size() == 1);
+    CHECK(heard.events[0].kind == Kind::Returned);
+    room.Pass(1);
+    CHECK(Count(room, 1, Kind::Returned) == 0);
+  }
   SUBCASE("our world goes away with our V: closed, nothing given back") {
     room.ToHost(1, room.S(1).Abandon());
     CHECK_FALSE(room.S(1).Holding());

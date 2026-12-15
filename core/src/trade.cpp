@@ -468,6 +468,15 @@ std::vector<proto::Message> Seat::Abandon() {
   return bye;
 }
 
+Seat::Heard Seat::End() {
+  Heard heard;
+  heard.send = Close(proto::TradeReason::Away);
+  m_returnDue = false;
+  GiveBack(heard, 0);
+  m_withdrawing = false;
+  return heard;
+}
+
 Seat::Heard Seat::On(const proto::Message &message, std::uint64_t nowUs) {
   using Kind = Event::Kind;
   Heard heard;

@@ -57,6 +57,9 @@ public native class TandemTrade extends IScriptable {
   // Our world goes away: an open trade closes, what we held for it stays
   // with the V that held it (true: something was closed or held).
   public static native func TradeWorldGone() -> Bool
+  // Our session ends, our world stays: an open trade closes, what we held
+  // for it comes back now (true: side 5, to be put back at once).
+  public static native func TradeSessionOver() -> Bool
   // What happened since the last call. Nothing follows a commit (kind 8)
   // or a give-back (kind 9) in the same call: their sides are read first.
   public static native func TradeTakeEvents() -> array<TandemTradeEvent>

@@ -188,6 +188,16 @@ struct TandemTrade : Red::IScriptable {
     TradeLink::Get().Send(seat.Abandon());
     return had;
   }
+  // Our session ends, our world stays (TandemTradeTable.End): an open trade
+  // closes, and what we held for it comes back now (side 5, trade::Seat::End).
+  // True: something came back, to be put into our inventory at once.
+  static bool TradeSessionOver() {
+    const auto heard = Seat().End();
+    TradeLink::Get().Send(heard.send);
+    return std::ranges::any_of(heard.events, [](const trade::Seat::Event &event) {
+      return event.kind == trade::Seat::Event::Kind::Returned;
+    });
+  }
 
   // ---- what happened ----
 
@@ -358,6 +368,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrade, "TandemTrade", {
   RTTI_METHOD(TradeWithdraw);
   RTTI_METHOD(TradeClose);
   RTTI_METHOD(TradeWorldGone);
+  RTTI_METHOD(TradeSessionOver);
   RTTI_METHOD(TradeTakeEvents);
   RTTI_METHOD(TradeState);
   RTTI_METHOD(TradeWith);

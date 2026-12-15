@@ -96,6 +96,13 @@ public class TandemTradeTable {
   public func Start(game: GameInstance, system: ref<TandemSystem>) -> Void {
     this.m_game = game;
     this.m_system = system;
+    // A world's first table. A save loaded inside the session left our
+    // seat as the old world had it (the old scripts never heard their end):
+    // a trade still open closes, and what we held for it stays with the V
+    // that held it, never given into this world's V (trade.md).
+    if TandemTrade.TradeWorldGone() {
+      TandemNative.Log("trade: a world loaded inside the session: the old world's trade is closed, what we held for it stays with the V that held it");
+    }
   }
 
   // ---- every frame in a session (TandemSystem.OnTick) ----
@@ -141,10 +148,22 @@ public class TandemTradeTable {
     }
   }
 
-  // The session is over, or the world goes away (`worldStays` false: what
-  // we held for the table went with our V, which its record keeps; nothing
-  // is given back into the next world's V).
+  // The session is over (`worldStays`: what we held for the table comes
+  // back now), or the world goes away (`worldStays` false: what we held went
+  // with our V, which its record keeps; nothing is given back into the next
+  // world's V).
   public func End(worldStays: Bool) -> Void {
+    if worldStays {
+      // Our session's end, our world staying: what the host said that we
+      // have not heard yet first (a commit applied, a give-back), then what
+      // our seat still holds comes back now (TradeSessionOver: no host's
+      // word will come about it), into the V in play. The save lock stays
+      // on until it is back (GiveBack).
+      this.TakeAll();
+      if TandemTrade.TradeSessionOver() {
+        this.GiveBack();
+      }
+    }
     this.HidePrompt();
     this.HideAsk();
     this.CloseTable();
@@ -159,6 +178,20 @@ public class TandemTradeTable {
         player.UnregisterInputListener(this, n"PhoneInteract");
       }
       this.m_listening = false;
+    }
+  }
+
+  // Every event waiting, now (TradeTakeEvents stops after a commit or a
+  // give-back: their sides are read before the next call).
+  private func TakeAll() -> Void {
+    let rounds = 0;
+    let events = TandemTrade.TradeTakeEvents();
+    while ArraySize(events) > 0 && rounds < 32 {
+      for event in events {
+        this.On(event);
+      }
+      rounds += 1;
+      events = TandemTrade.TradeTakeEvents();
     }
   }
 
@@ -1093,25 +1126,27 @@ public class TandemTradeTable {
   // One line: what each side gives and asks, and who agrees.
   public func Title() -> String {
     let name = this.NameOf(this.m_with);
-    let theirs = s"\(name): \(TandemTrade.TradeItemCount(1)) items, \(TandemTrade.TradeMoney(1)) eddies";
+    let theirs = TandemText.F("Trade-SideHolds", s"\(TandemTrade.TradeItemCount(1))", s"\(TandemTrade.TradeMoney(1))");
     if TandemTrade.TradeAsks(1) > 0 {
-      theirs += s", asks \(TandemTrade.TradeAsks(1))";
+      theirs = TandemText.F("Trade-SideAsks", theirs, s"\(TandemTrade.TradeAsks(1))");
     }
     if TandemTrade.TradeTheyConfirmed() {
-      theirs += " - AGREED";
+      theirs = TandemText.F("Trade-SideAgreed", theirs);
     }
-    let ours = s"You: \(ArraySize(this.m_stacks)) items, \(this.m_money) eddies";
+    let ours = TandemText.F("Trade-SideHolds", s"\(ArraySize(this.m_stacks))", s"\(this.m_money)");
     if this.m_asks > 0 {
-      ours += s", ask \(this.m_asks)";
+      ours = TandemText.F("Trade-SideAsks", ours, s"\(this.m_asks)");
     }
     if TandemTrade.TradeWeConfirmed() {
-      ours += " - AGREED";
+      ours = TandemText.F("Trade-SideAgreed", ours);
     }
-    return s"\(theirs)   |   \(ours)";
+    let left = TandemText.F("Trade-SideOf", name, theirs);
+    let right = TandemText.F("Trade-SideYou", ours);
+    return s"\(left)   |   \(right)";
   }
 
   public func AgreeLabel() -> String {
-    return TandemTrade.TradeWeConfirmed() ? "Take back your agreement" : "Agree to the trade";
+    return TandemText.Get(TandemTrade.TradeWeConfirmed() ? "Trade-AgreeBack" : "Trade-Agree");
   }
 
   public func Money() -> Int32 {
@@ -1348,8 +1383,8 @@ public func TandemTradeRefresh() -> Void {
   this.PopulateVendorInventory();
   inkTextRef.SetText(this.m_vendorName, table.Title());
   this.m_buttonHintsController.AddButtonHint(n"sell_junk", table.AgreeLabel());
-  this.m_buttonHintsController.AddButtonHint(n"drop_item", "Eddies you give");
-  this.m_buttonHintsController.AddButtonHint(n"disassemble_item", "Eddies you ask for");
+  this.m_buttonHintsController.AddButtonHint(n"drop_item", TandemText.Get("Trade-HintGive"));
+  this.m_buttonHintsController.AddButtonHint(n"disassemble_item", TandemText.Get("Trade-HintAsk"));
 }
 
 // Closed by the trade (done, or over): as the player's own Close.

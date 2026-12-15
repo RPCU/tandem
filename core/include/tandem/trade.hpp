@@ -168,6 +168,11 @@ public:
   // closes (Away), and what we held is not given back (it went with the V
   // that held it: a guest's record keeps it). Answers what to send.
   std::vector<proto::Message> Abandon();
+  // Our session ends and our world stays (we leave it, or it left us): what
+  // is open closes (Away), and what we hold comes back now (Returned, once):
+  // no host's word will come about it, and the V it goes back to is the one
+  // in play (later, a next session's first tick, it could be another save's).
+  Heard End();
 
   // What the host says (a Trade, a TradeOffer, or a TradeCommit the
   // endpoint let through: it comes once per trade).
