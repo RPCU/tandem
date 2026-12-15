@@ -70,6 +70,9 @@ public native class TandemReviveRules extends IScriptable {
   // ---- someone reviving our V ----
   public static native func ShowsStart(shown: Uint32, reviver: Uint32) -> Bool
   public static native func Progress(now: Float, since: Float) -> Float
+  // A seated downed V's revive waits while its car moves: the reviver's
+  // hold pauses, and the downed V's bar with it (its own seat and speed).
+  public static native func CarHolds(seated: Bool, speed: Float) -> Bool
   // A position's distance, -1 when not known (W 0).
   public static native func SeenDistance(w: Float, distance: Float) -> Float
   // A reviver's done: 0 refused, 1 waits, 2 revived.
