@@ -33,6 +33,11 @@ public abstract class VmStubsDevices {
     TandemVmSetStr("hackSent", s"\(EntityID.GetHash(entity)) \(NameToString(cls)) kind \(kind) \(seconds) s");
   }
 
+  // As core devices::Turned.
+  public static func TandemDeviceNative_Turned(controlled: Bool, attitudeChanged: Bool, questForced: Bool, questFriendly: Bool) -> Bool {
+    return controlled || (attitudeChanged && (!questForced || questFriendly));
+  }
+
   // As core devices::ReplayOf.
   public static func TandemDeviceNative_ReplayOf(loaded: Bool, playingLeft: Float) -> Int32 {
     if !loaded {
@@ -137,5 +142,34 @@ public class TandemVmTestDevices {
     TandemVmEqualInt(TandemDevices.HackKindOf(new QuickHackHighPitchNoise()), 5, "its noise");
     TandemVmEqualInt(TandemDevices.HackKindOf(new QuickHackToggleON()), -1, "a switch is its state's");
     TandemVmEqualInt(TandemDevices.HackKindOf(null), -1, "none");
+  }
+
+  // A camera or turret turned: the player's Friendly Mode (the game's
+  // SetDeviceFriendly sets IsAttitudeChanged) is a turn; a quest's force of
+  // the same flag to "hostile" or "neutral" is none (q112, q115, q301,
+  // mq015), to "friendly" or "player" one; a player's turn after a quest's
+  // is a turn again (pass 5, 2026-12-15).
+  public static func TestTurnedByAPlayerOrAQuest() -> Void {
+    let turret = new SecurityTurretControllerPS();
+    TandemVmAssert(!TandemDevices.Turned(turret), "untouched: not turned");
+    // Friendly Mode: the PS's SetDeviceAttitude (our wrap), then the flag.
+    TandemDevices.PlayerTurned(turret);
+    turret.SetIsAttitudeChanged(true);
+    TandemVmAssert(TandemDevices.Turned(turret), "Friendly Mode turns it");
+    let camera = new SurveillanceCameraControllerPS();
+    // A quest forces a hostile group: the same flag, no turn.
+    TandemDevices.QuestForced(camera, false);
+    camera.SetIsAttitudeChanged(true);
+    TandemVmAssert(!TandemDevices.Turned(camera), "a quest's hostile force is no turn");
+    // A quest forces the player's group: a turn.
+    TandemDevices.QuestForced(camera, true);
+    TandemVmAssert(TandemDevices.Turned(camera), "a quest's force to a friendly group is");
+    // A quest's hostile force, then a player's Friendly Mode: turned.
+    TandemDevices.QuestForced(camera, false);
+    TandemDevices.PlayerTurned(camera);
+    TandemVmAssert(TandemDevices.Turned(camera), "a player's turn after a quest's");
+    // The vanilla flag cleared (its security system on again): not turned.
+    camera.SetIsAttitudeChanged(false);
+    TandemVmAssert(!TandemDevices.Turned(camera), "the flag cleared");
   }
 }

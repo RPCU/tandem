@@ -30,9 +30,11 @@ std::optional<proto::DeviceState> Ledger::Report(proto::DeviceState state, bool 
   return state;
 }
 
-void Anew::Begin(const Ledger &record, std::uint64_t graceUs) {
+void Anew::Begin(const Ledger &record, std::uint64_t graceUs, std::uint64_t backstopUs) {
   m_asked.clear();
   m_graceUs = graceUs;
+  m_backstopUs = backstopUs;
+  m_answered = false;
   for (const auto &[key, state] : record.All())
     m_asked.insert(key);
   m_on = true;
@@ -42,13 +44,41 @@ void Anew::Begin(const Ledger &record, std::uint64_t graceUs) {
 bool Anew::Answer(const Key &key, std::uint64_t nowUs) {
   if (!m_on)
     return false;
-  Heard(nowUs);
+  if (!m_answered) {
+    m_answered = true;
+    const auto grace = std::max<std::uint64_t>(nowUs + m_graceUs, 1);
+    m_untilUs = m_untilUs == 0 ? grace : std::min(m_untilUs, grace);
+  }
   return m_asked.erase(key) > 0;
 }
 
 void Anew::Heard(std::uint64_t nowUs) {
   if (m_on && m_untilUs == 0)
-    m_untilUs = std::max<std::uint64_t>(nowUs + m_graceUs, 1);
+    m_untilUs = std::max<std::uint64_t>(nowUs + m_backstopUs, 1);
+}
+
+bool Turned(bool controlled, bool attitudeChanged, bool questForced, bool questFriendly) {
+  return controlled || (attitudeChanged && (!questForced || questFriendly));
+}
+
+bool Queue::Push(proto::Message message) {
+  if (m_items.size() >= m_most) {
+    ++m_dropped;
+    return false;
+  }
+  m_items.push_back(std::move(message));
+  return true;
+}
+
+std::vector<proto::Message> Queue::Take(std::size_t most) {
+  std::vector<proto::Message> out;
+  const auto n = std::min(most, m_items.size());
+  out.reserve(n);
+  for (std::size_t i = 0; i < n; ++i) {
+    out.push_back(std::move(m_items.front()));
+    m_items.pop_front();
+  }
+  return out;
 }
 
 std::optional<std::vector<Key>> Anew::Due(std::uint64_t nowUs) {
@@ -62,6 +92,7 @@ std::optional<std::vector<Key>> Anew::Due(std::uint64_t nowUs) {
 void Anew::Clear() {
   m_asked.clear();
   m_on = false;
+  m_answered = false;
   m_untilUs = 0;
 }
 

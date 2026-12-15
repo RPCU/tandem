@@ -1479,3 +1479,30 @@ class, create = 1)`: the id's entry found or inserted in the map at
   `OnAsked`) cover an id the world lacks, which gets a fresh default
   object (a dynamic id is never followed: `Follows`). Answers §13.30's
   "To verify" item 2, never-visited half. [2.51-offline]
+
+### 13.390 A quest's forced attitude on a camera or turret, against a player's turn (2026-12-15, the 2.50 quest data and the 2.51 scripts read; offline, not run)
+
+- **The same flag.** `SensorDeviceControllerPS.m_isAttitudeChanged` (persistent,
+  `IsAttitudeChanged`) is set by three paths (final-2.51.reds): the entity's
+  `SensorDevice.OnQuestForceAttitude` (135698: `ClearInitialAttitude`, the
+  attitude group from the action's `prop.first`, then the flag), and its
+  `SetDeviceFriendly` (136101) and `SetDeviceNeutral` (136071), both from
+  `OnSetDeviceAttitude` (the `SetDeviceAttitude` action: Friendly Mode, a
+  breach's daemon; group the player's, or neutral to it). It is cleared by the
+  state's `OnSecuritySystemEnabled` (138096).
+- **Distinct sources.** The quest's comes through the state's
+  `OnQuestForceAttitude` (138259, `protected final`, an `EntityNotificationType`:
+  sent on to the entity when the group is a valid name), the player's through
+  the state's `OnSetDeviceAttitude` (138252; `SurveillanceCameraControllerPS`
+  overrides it and calls super, 149327; the turret's and the sniper nest's
+  states inherit it).
+- **Who uses it.** 33 files of the 2.50 quest and scene cache name the action
+  `QuestForceAttitude`: q000 (the VR tutorial), q108 (scenes 14a, 15b, 15c),
+  q112 (03 infiltration, 06 abduction, encounter bugfixes), q113 (12 CEO floor),
+  q114 (02 main attack), q115 (05 jungle, 07 netrunners' nest, solo nest, solo
+  smasher), q116 (smasher), mq015 (02 restaurant combat), mq062 (hook, escape
+  final choice), q301 (its phase, border combat, 06a shuttle arrival scene),
+  q302, q303 (06b paradise technical, 07b lobby combat), q304 (car retrieval and
+  its loading area, inner and outer garage), q305 (03 ambush), the Dogtown
+  combat zone gate. The groups they name include `hostile`, `neutral`,
+  `friendly` and `player`.

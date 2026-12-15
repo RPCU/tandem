@@ -182,16 +182,35 @@ two are linked: the bits a guest's request (host) or the host's live word
   asked of it as a guest's question (`devices::Anew`,
   `Endpoint::OurRecordsAnew`): what it answers is set quietly on every
   copy (`Ledger::Report` quiet: a barrel its save has blown up is a
-  wreck, never a blast); once its V is heard and `Timing::anewGrace` (3 s)
-  has passed, the devices it said nothing of (none in its new world) are
-  forgotten and every guest gets the record again (`DeviceSet`: its copy
+  wreck, never a blast); `Timing::anewGrace` (3 s) after its first answer
+  (its devices answer once its new world plays, past the loading screen;
+  its V's state, sent behind it, starts only a 30 s backstop,
+  `kAnewBackstopUs`: from that state the grace ran out behind a typical
+  loading screen, pass 5), the devices it said nothing of (none in its new
+  world) are forgotten and every guest gets the record again (`DeviceSet`: its copy
   of them back as its own save had it, as for a device the session never
   touched). Nothing is emptied before: a guest sees the old word until
-  the new one replaces it. Its networks' breaches are forgotten with it
+  the new one replaces it. The plugin's device queues (`devices::Queue`)
+  hand the game 512 words a tick (`kDevicePage`), so a record of thousands
+  is answered over a few ticks, not past the answers' queue (2048: dropped
+  until pass 5); what does not fit either queue is told (`device not
+matched`). Its networks' breaches are forgotten with it
   (`Breaches::ForgetNetworks`; an NPC's stay: ids are never used again,
   and a guest's NPC still runs). A guest's load asks the whole record again
   (`AskResync` with `kDomainDevices`: `DeviceSet`). Read offline, not
   run (`session-load-host`).
+- **Turned.** A camera or turret is friendly to every V (`BitFriendly`,
+  `TandemDevices.Turned`, rule `devices::Turned`) when a player holds it,
+  or its state's `IsAttitudeChanged` is a player's: the game's
+  `SetDeviceFriendly`/`SetDeviceNeutral` (Friendly Mode, a breach's
+  daemon) set it, and so does a quest's `QuestForceAttitude` to any group
+  (research §13.390). Told apart by our wraps of
+  `SensorDeviceControllerPS`: its `OnQuestForceAttitude` marks the state's
+  persistent `tandemQuestAttitude` (and `tandemQuestFriendly`: the group is
+  the player's or friendly to it), its `OnSetDeviceAttitude` (a player's
+  turn, ours from KeepFriendly too) clears it. A quest's force to a
+  hostile or neutral group is no turn (until pass 5 its turrets took no V
+  for a target, in every game). VM test `TestTurnedByAPlayerOrAQuest`.
 - **An actor that vanishes.** A device is the world's, not a player's:
   what a vanished guest changed stays changed; its request still with the
   host's game is forgotten (the device is whatever the host's game made

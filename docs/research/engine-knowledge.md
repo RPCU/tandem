@@ -267,6 +267,7 @@ found through this table, each number once.
 | 13.352 | A device's state is always there: `GetConstAccessToPSObject` finds or makes the id's entry (create 1), reads its data back or makes the class's default object; a placed device's data is its world's (`persistentStateData`), so a never-visited device has its initial state | `devices.md` |
 | 13.388 | The endings' credits and the point of no return in the quest data: the base game's and the Tower's open `MenuScenario_FinalBoards`, Phantom Liberty's (q305, q306) `MenuScenario_FinalBoardsEp1` and the game goes on (`loadPointOfNoReturnSave` false); q115's warning is a tutorial popup, `ShowPointOfNoReturnPrompt` the rewards screen after an ending | `story.md` |
 | 13.389 | The point of no return's own signal: `questCheckpointNodeDefinition.pointOfNoReturn`, set on 2 of 4360 checkpoints (q115's in a phase, seen by the quest node hook; q307's in a scene, not); the 124 pausing quest popups are tutorials but for the two warnings, told apart only by a journal path | `story.md` |
+| 13.390 | A quest's forced attitude on a camera or turret, against a player's turn: `IsAttitudeChanged` set by a quest's `QuestForceAttitude` (any group: `hostile`, `neutral`, `friendly`, `player`; 33 quest and scene files, q108 to q305) and by the player's `SetDeviceAttitude` (Friendly Mode, a daemon); told apart by the state's own handlers, `OnQuestForceAttitude` against `OnSetDeviceAttitude` | `devices.md` |
 
 ## Top traps (one line each)
 
