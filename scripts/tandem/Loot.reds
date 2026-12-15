@@ -50,6 +50,9 @@ public class TandemWorldStack {
   public let claimed: Bool;
   // How many of it our V had at the last look (to see it arrive).
   public let had: Int32;
+  // A copy: how many of it its holder had before it was given (what is
+  // left there beyond it, the drop did not take; -1: not given).
+  public let holderHad: Int32;
 }
 
 public class TandemWorldItem {
@@ -557,11 +560,21 @@ public class TandemLoot extends ScriptableSystem {
       }
       stack.had = this.CountIn(player, stack);
     }
-    // A copy: what the game left in its holder's inventory, if anything.
+    // A copy: what the game left in its holder's inventory, if anything (the
+    // drop moves the given items into the bag, as a V's own drop: only what
+    // the holder has beyond what it had before is ours to take back, never
+    // its own; our V's MaxDocs went with a partner's dropped ones).
     if item.spawned {
       let holder = GameInstance.FindEntityByID(this.GetGameInstance(), item.holder) as GameObject;
-      for stack in item.stacks {
-        this.RemoveFrom(holder, stack, stack.quantity);
+      if IsDefined(holder) {
+        for stack in item.stacks {
+          if stack.holderHad >= 0 {
+            let extra = Min(this.CountIn(holder, stack) - stack.holderHad, stack.quantity);
+            if extra > 0 {
+              this.RemoveFrom(holder, stack, extra);
+            }
+          }
+        }
       }
     }
     TandemNative.Log(s"loot: world item \(item.id)\(item.ownDrop ? " (ours)" : "") found in our world");
@@ -658,11 +671,13 @@ public class TandemLoot extends ScriptableSystem {
           let ts = GameInstance.GetTransactionSystem(game);
           let instructions: array<DropInstruction>;
           for stack in item.stacks {
+            stack.holderHad = -1;
             if !stack.taken {
               let id = TandemLoot.ItemOf(stack);
               if viaUs {
                 ArrayPush(this.m_giving, stack.record);
               }
+              stack.holderHad = this.CountIn(holder, stack);
               ts.GiveItem(holder, id, stack.quantity);
               ArrayPush(instructions, DropInstruction.Create(id, stack.quantity));
             }
@@ -907,7 +922,9 @@ public class TandemLoot extends ScriptableSystem {
     let system = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"TandemSystem") as TandemSystem;
     let body: ref<ScriptedPuppet>;
     if IsDefined(system) {
-      body = GameInstance.GetDynamicEntitySystem().GetEntity(system.ProxyOfNpc(event.id)) as ScriptedPuppet;
+      // (A native proxy, our own body handed over in place, is no spawned entity.)
+      let npcs = system.NpcsSync();
+      body = IsDefined(npcs) ? npcs.ProxyBody(system.ProxyOfNpc(event.id)) as ScriptedPuppet : null;
     }
     if !IsDefined(body) || !TDBID.IsValid(event.record) {
       TandemNative.Log(s"loot: \(TandemNames.Of(event.record)) on npc \(event.id)'s corpse: no proxy of it here, or not in our game");

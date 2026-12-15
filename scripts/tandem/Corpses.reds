@@ -29,6 +29,9 @@ public class TandemCorpseWatch {
   // Its body had no physics body yet (a death animation): made to ragdoll
   // then, and read again each second, 10 s at most.
   public let forcedAt: Float;
+  // Held since (carried on a shoulder, grappled, seated): watched anew once
+  // let go, where it then lies.
+  public let carried: Bool;
 }
 
 public class TandemCorpseShown {
@@ -220,8 +223,33 @@ public class TandemCorpses {
     let kept: array<ref<TandemCorpseWatch>>;
     for watch in this.m_watched {
       let body = GameInstance.FindEntityByID(this.m_game, watch.id) as ScriptedPuppet;
-      if !IsDefined(body) || now - watch.since > 20.0 {
-        // Gone, or long at rest: no more watched.
+      // (Dead in a vehicle's seat is the seat's pose, which its copies take
+      // too: no carry.)
+      let seated = IsDefined(body) && VehicleComponent.IsMountedToVehicle(this.m_game, body);
+      let held = IsDefined(body) && !seated && TandemCorpses.Mounted(body);
+      if watch.carried && IsDefined(body) && !held {
+        // Let go: read where it now lies, as a body just fallen.
+        watch.carried = false;
+        this.Release(watch);
+        watch.since = now;
+        watch.stillSince = now;
+        watch.last = new Vector4(0.0, 0.0, 0.0, 0.0);
+        watch.sends = 0;
+        watch.forcedAt = 0.0;
+        TandemNative.LogDebug(s"corpse: npc \(watch.npc) let go: read again where it lies");
+      }
+      if held && now - watch.since < 120.0 {
+        // Carried (a stealth stash), grappled, seated: its ragdoll is off
+        // while it is mounted; read once it is let go, two minutes at most.
+        watch.carried = true;
+        ArrayPush(kept, watch);
+      } else if !IsDefined(body) || now - watch.since > 20.0 {
+        // Gone, or long at rest: no more watched. One never sent is a
+        // lesser path: the other games' copies lie as their own falls left
+        // them.
+        if IsDefined(body) && watch.sends == 0 && !seated {
+          TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body was never read (held \(RoundF(now - watch.since)) s); the other games' copies lie as their own falls left them");
+        }
         TandemPresence.ForgetCorpse(watch.npc);
         this.Release(watch);
       } else if watch.sends == 0 && watch.forcedAt > 0.0 {
@@ -261,6 +289,12 @@ public class TandemCorpses {
       }
     }
     this.m_watched = kept;
+  }
+
+  // Mounted to something (a V's shoulder or arms, a seat).
+  public static func Mounted(body: ref<ScriptedPuppet>) -> Bool {
+    let mount = GameInstance.GetMountingFacility(body.GetGame()).GetMountingInfoSingleWithObjects(body);
+    return EntityID.IsDefined(mount.childId);
   }
 
   // Its body not read (why): made to ragdoll and read again, dropped after

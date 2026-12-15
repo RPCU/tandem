@@ -501,6 +501,11 @@ public class TandemNpcs {
     this.m_focus = new TandemAnimFocus();
     this.m_focus.Start(game);
     this.m_share = 1.0;
+    // The plugin's plan of null areas outlives our scripts (a save loaded
+    // inside the session runs no Stop): forgotten, so each cover is placed
+    // anew here, not taken for placed already (our crowd spawned inside it
+    // until its next step). The old world's areas went with it.
+    TandemRegions.NullSteps(0.0, false);
   }
 
   // The recorder, solo (System.reds RecordTick): the NPCs around our V as a
@@ -613,7 +618,8 @@ public class TandemNpcs {
       let proxy: ref<ScriptedPuppet>;
       let known = hit.npc != 0u ? this.FindProxy(hit.npc) : null;
       if IsDefined(known) {
-        proxy = GameInstance.GetDynamicEntitySystem().GetEntity(known.id) as ScriptedPuppet;
+        // (A body of our own game handed over in place is no spawned entity.)
+        proxy = this.ProxyBody(known.id) as ScriptedPuppet;
       }
       let event = TandemCombat.PlayerHitEvent(this.m_game, hit, proxy);
       if IsDefined(event) {
@@ -752,6 +758,12 @@ public class TandemNpcs {
     // Host: our NPCs are scaled to our V again, and for one player.
     for known in this.m_known {
       this.m_levels.Release(known, known.id);
+      // A proxy we took over is one of our spawned entities, the game never
+      // streams it out (Gone): it goes with the session as the proxies do,
+      // or it stood for good beside our own copy shown again below.
+      if known.managed {
+        TandemEntities.Delete(known.id);
+      }
     }
     this.m_scaling.End();
     this.m_ledger.End();
@@ -4385,6 +4397,7 @@ public class TandemNpcs {
       TandemNative.Log(s"regions: handover in: npc \(npc) from player \(event.player) refused, no live proxy here");
       return;
     }
+    this.LendBackTaken(npc);
     TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(npc));
     // A rider of a shared vehicle handed to us with it (traffic.md, "Who
     // owns an area") stays in its seat: it drives our car now. Any other
@@ -4394,6 +4407,7 @@ public class TandemNpcs {
     if !rides {
       this.Unseat(proxy);
     }
+    this.ShowTaken(proxy, body);
     this.m_anims.Drop(npc);
     let known = new TandemNpcKnown();
     if rides {
@@ -4413,6 +4427,9 @@ public class TandemNpcs {
     known.wokeAt = proxy.down ? 0.0 : this.m_now;
     known.record = proxy.record;
     known.appearance = proxy.appearance;
+    // Its placed id, as an NPC we announced has (PlacedTaken: no other of
+    // ours is announced under it, two live NPCs under one id).
+    known.placed = TandemRegions.PlacedOf(npc);
     // Its body's own record (DropReborn compares it each round).
     let taken = this.ProxyBody(proxy.id) as NPCPuppet;
     if IsDefined(taken) {
@@ -4439,6 +4456,27 @@ public class TandemNpcs {
     this.Restore(body, event);
     TandemRegions.Adopt(npc, true);
     TandemNative.Log(s"regions: handover in: npc \(npc) from player \(event.player) health \(event.health) effects \(event.effects) target player \(event.target)\((event.flags & 16) != 0 ? " (inherited)" : "")");
+  }
+
+  // A proxy faded out for our own copy lent to our V (a talk), taken over:
+  // ours is held back again and the proxy shown with its collision before it
+  // runs here (else two copies awake, and ours faded for good once our V
+  // walked off: TakeBack found no proxy).
+  private func LendBackTaken(npc: Uint32) -> Void {
+    let lent = ArrayFindFirst(this.m_lentProxies, npc);
+    if lent >= 0 {
+      let own = this.m_lentIds[lent];
+      this.TakeBack(own, GameInstance.FindEntityByID(this.m_game, own) as ScriptedPuppet);
+    }
+  }
+
+  // A proxy taken over that waited out of sight for its seat (SeatHeld):
+  // ours on foot now, seen.
+  private func ShowTaken(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Void {
+    if proxy.seatWaits {
+      proxy.seatWaits = false;
+      TandemVisibility.Fade(this.m_game, body, true, 0.3);
+    }
   }
 
   // What came with an NPC taken over, put on its body here: health, guard,
@@ -4509,6 +4547,13 @@ public class TandemNpcs {
     known.id = TandemEntities.Create(spec);
     known.pendingUntil = this.m_now + 3.0;
     known.health = health / 100.0;
+    // A new body: our level modifier and our senses' reach went with the old
+    // one (as a proxy's Rebody): worked out again at the next round.
+    known.levelGen = -1;
+    known.levelSeen = false;
+    known.levelMod = null;
+    known.levelShift = 0.0;
+    known.sightTick = 0.0;
     TandemNative.Log(s"regions: npc \(known.npc) did not wake up: spawned again in place");
     TandemDegraded.Fallback("proxy respawned", s"npc \(known.npc) did not wake up: spawned again in place");
   }

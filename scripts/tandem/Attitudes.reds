@@ -613,9 +613,8 @@ public class TandemAttitudes {
       bit *= 2;
       p += 1u;
     }
-    let entities = GameInstance.GetDynamicEntitySystem();
     for proxy in npcs.Proxies() {
-      let body = entities.GetEntity(proxy.id) as NPCPuppet;
+      let body = npcs.ProxyBody(proxy.id) as NPCPuppet;
       let agent = IsDefined(body) && !proxy.dead ? body.GetAttitudeAgent() : null;
       if IsDefined(agent) {
         this.MirrorOne(proxy, agent, vs, present, you);
@@ -660,9 +659,8 @@ public class TandemAttitudes {
     }
     if Equals(command, "npc attitude report") {
       let shown = 0;
-      let entities = GameInstance.GetDynamicEntitySystem();
       for proxy in npcs.Proxies() {
-        let body = entities.GetEntity(proxy.id) as NPCPuppet;
+        let body = npcs.ProxyBody(proxy.id) as NPCPuppet;
         if IsDefined(body) && Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition()) < 30.0 {
           let said = TandemNpcRules.AttitudeOf(TandemFight.NpcAttitudes(proxy.npc), system.m_you);
           TandemNative.Log(s"npc attitude: proxy \(proxy.npc) to our V \(EnumInt(GameObject.GetAttitudeTowards(body, player))) (its owner's word \(said))");

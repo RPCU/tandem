@@ -286,7 +286,9 @@ public class TandemPolice {
     let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
     let victim: ref<GameObject>;
     if IsDefined(system) && event.npc != 0u {
-      victim = GameInstance.GetDynamicEntitySystem().GetEntity(system.ProxyOfNpc(event.npc)) as GameObject;
+      // (A native proxy, our own body handed over in place, is no spawned entity.)
+      let npcs = system.NpcsSync();
+      victim = IsDefined(npcs) ? npcs.ProxyBody(system.ProxyOfNpc(event.npc)) as GameObject : null;
     }
     TandemNative.Log(s"police: crime seen by the area's owner: kind \(event.reason), npc \(event.npc), flags \(event.flags)");
     // Ours, whoever else is chased here (PreventionSystem.TandemNotOurs).
@@ -326,7 +328,7 @@ public class TandemPolice {
       for npc in npcs.ProxyIds() {
         if (TandemNative.NpcDetected(npc) & bit) != 0 {
           let id = system.ProxyOfNpc(npc);
-          let body = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+          let body = npcs.ProxyBody(id) as ScriptedPuppet;
           if IsDefined(body) && body.IsPrevention() {
             ArrayPush(seen, npc);
             ArrayPush(bodies, id);
