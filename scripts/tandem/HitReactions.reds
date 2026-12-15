@@ -30,6 +30,10 @@ public class TandemReactionsSync {
   private let m_deaths: array<ref<TandemPendingDeath>>;
   // Guest: proxies whose death the host's reaction already played.
   private let m_played: array<Uint32>;
+  // ...and when (a ragdoll of one alive, or a death never matched, is let
+  // go after 5 s: the list grew for hours, and an old entry swallowed a
+  // later death's fallback).
+  private let m_playedAt: array<Float>;
   private let m_sent: Int32;
   private let m_shown: Int32;
   private let m_shownByType: array<Int32>;
@@ -140,10 +144,13 @@ public class TandemReactionsSync {
     // standing. One dead in a seat plays the seat's death as its owner's NPC
     // does (VehicleDeathTask sends nothing: it overrides PlayHitReactionAction
     // and keeps the body out of ragdoll), not a ragdoll in the seat.
+    this.ForgetPlayed(now);
     let waiting: array<ref<TandemPendingDeath>>;
     for death in this.m_deaths {
-      if ArrayContains(this.m_played, death.npc) {
-        ArrayRemove(this.m_played, death.npc);
+      let played = ArrayFindFirst(this.m_played, death.npc);
+      if played >= 0 {
+        ArrayErase(this.m_played, played);
+        ArrayErase(this.m_playedAt, played);
       } else if now - death.at < 0.6 {
         ArrayPush(waiting, death);
       } else {
@@ -155,6 +162,18 @@ public class TandemReactionsSync {
       }
     }
     this.m_deaths = waiting;
+  }
+
+  // The reactions played 5 s ago or more (m_playedAt).
+  private func ForgetPlayed(now: Float) -> Void {
+    let p = ArraySize(this.m_played) - 1;
+    while p >= 0 {
+      if now - this.m_playedAt[p] > 5.0 || now < this.m_playedAt[p] {
+        ArrayErase(this.m_played, p);
+        ArrayErase(this.m_playedAt, p);
+      }
+      p -= 1;
+    }
   }
 
   // A proxy dead in a seat: the seat's own death animation, as
@@ -206,6 +225,7 @@ public class TandemReactionsSync {
       body.QueueEvent(CreateDisableRagdollEvent(n"tandem_host"));
     } else if type == 6 {
       ArrayPush(this.m_played, reaction.npc);
+      ArrayPush(this.m_playedAt, this.Now());
       if !body.IsRagdolling() {
         body.QueueEvent(CreateForceRagdollEvent(n"tandem_host"));
         if !Vector4.IsZero(way) {
@@ -254,6 +274,7 @@ public class TandemReactionsSync {
         AnimationControllerComponent.ApplyFeatureToReplicate(body, n"hit", data);
         if type == 7 {
           ArrayPush(this.m_played, reaction.npc);
+          ArrayPush(this.m_playedAt, this.Now());
         }
       }
     }
