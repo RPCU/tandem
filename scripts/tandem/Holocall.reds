@@ -78,6 +78,14 @@ public class TandemHolocall {
     if this.m_player != player || this.m_mode != 2 {
       return;
     }
+    // Not placed while a call of the game's has the phone: neither our call
+    // nor its status over that one (the request's notice says why).
+    if TandemHolocall.GameCallUp(this.m_game) {
+      TandemNative.Log(s"holocall: \(this.m_name): \(status) (not shown: a call of the game's has the phone)");
+      this.m_placed = -1;
+      this.Clear();
+      return;
+    }
     // Refused before our tick placed it (busy: at once): placed now, so
     // that the call view says why.
     if this.m_placed < 0 {
@@ -176,6 +184,24 @@ public class TandemHolocall {
     return IsDefined(call) ? call.Contact(contact) : null;
   }
 
+  // A call of the game's own rings or is on (the UI_ComDevice board's: not a
+  // partner's, which is ours, placed with the phone's own).
+  public static func GameCallUp(game: GameInstance) -> Bool {
+    let blackboard = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_ComDevice);
+    if !IsDefined(blackboard) {
+      return false;
+    }
+    let info = blackboard.GetVariant(GetAllBlackboardDefs().UI_ComDevice.PhoneCallInformation);
+    if !IsDefined(info) {
+      return false;
+    }
+    let call = FromVariant<PhoneCallInformation>(info);
+    if TandemHolocall.IsPartner(call.contactName) {
+      return false;
+    }
+    return Equals(call.callPhase, questPhoneCallPhase.IncomingCall) || Equals(call.callPhase, questPhoneCallPhase.StartCall);
+  }
+
   public static func IsPartner(contact: CName) -> Bool {
     return StrBeginsWith(NameToString(contact), "tandem_partner_");
   }
@@ -204,9 +230,23 @@ public class TandemHolocall {
     if this.m_mode == 0 {
       return;
     }
-    if gameCall && this.m_placed < 0 {
+    if gameCall {
       // The game's call has the phone: ours is not placed (the link stays
-      // as it is; the request's notice and hints say it).
+      // as it is; the request's notice and hints say it). One that came
+      // after ours replaced it (PhoneSystem.TriggerCall keeps one call):
+      // ours is no longer on the phone, and no end of ours may follow, or
+      // it ended the game's call in its place (a quest's ringing call gone
+      // from the HUD, its fact never answered: the quest waited for good;
+      // read offline 2026-12-15). Ringing or calling: placed again once the
+      // phone is free; on the call or its status shown: over.
+      if this.m_placed >= 0 {
+        TandemNative.Log(s"holocall: a call of the game's took the phone from ours with \(this.m_name)");
+        this.m_placed = -1;
+        this.ShowHint(false);
+        if this.m_mode >= 3 {
+          this.Clear();
+        }
+      }
       return;
     }
     switch this.m_mode {
@@ -398,8 +438,10 @@ public class TandemHolocall {
 
   // The call ended: the phone system's own end (the call view closes with
   // its animation), nothing of ours left.
+  // Our call's end only while the phone still holds ours, never over a call
+  // of the game's that came since (the tick has not seen it yet).
   private func Clear() -> Void {
-    if this.m_placed >= 0 && this.m_player != 0u {
+    if this.m_placed >= 0 && this.m_player != 0u && !TandemHolocall.GameCallUp(this.m_game) {
       let request = new questTriggerCallRequest();
       let id = StringToName(s"tandem_partner_\(this.m_player)");
       request.caller = id;

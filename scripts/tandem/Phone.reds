@@ -86,9 +86,12 @@ public class TandemPhone {
     let answered = event.player != 0u;
     if phase == 1 && !answered {
       if NotEquals(this.m_contact, event.contact) || this.m_phase != 1 {
-        // Ringing, as the host's PhoneSystem does (final.reds:240569).
-        audio.Play(n"ui_phone_incoming_call");
-        TandemNative.Log(s"phone: incoming call from \(NameToString(event.contact))");
+        // Ringing, as the host's PhoneSystem does (OnTriggerCall, final.reds
+        // 2.51:230243): the incoming ringtone for a caller's call, the
+        // dialling tone for the host's own (kCallPlayerCalling, 4).
+        let outgoing = (event.flags & 4) != 0;
+        audio.Play(outgoing ? n"ui_phone_initiation_call" : n"ui_phone_incoming_call");
+        TandemNative.Log(s"phone: \(outgoing ? "the host calls" : "incoming call from") \(NameToString(event.contact))");
       }
     } else {
       audio.Play(n"ui_phone_incoming_call_stop");
@@ -321,6 +324,15 @@ public let m_tandemEndedAt: Float;
 @addField(PhoneSystem)
 public let m_tandemAnswering: Bool;
 
+// Host: the ringing call this phone picked up (our own answer or reject,
+// or a guest's applied): a guest's answer heard after it is too late. Our
+// pickup and a guest's crossed: the endpoint's arbiter had the guest's
+// first, our own call's word then reset it, and the guest's reject, read
+// on the next tick, ended the call we had answered (read offline,
+// 2026-12-15). None again at the next call's ring.
+@addField(PhoneSystem)
+public let m_tandemPicked: CName;
+
 // Guest: the host's call on our HUD (blackboard, widget, portrait).
 @addMethod(PhoneSystem)
 public final func TandemPresent(contact: CName, phase: Int32, playerCalling: Bool, rejectable: Bool, visuals: Int32) -> Void {
@@ -338,7 +350,8 @@ public final func TandemPresent(contact: CName, phase: Int32, playerCalling: Boo
 @addMethod(PhoneSystem)
 public final func TandemAnswerFor(contact: CName, reject: Bool) -> Bool {
   if NotEquals(this.m_LastCallInformation.callPhase, questPhoneCallPhase.IncomingCall)
-    || NotEquals(this.m_LastCallInformation.contactName, contact) {
+    || NotEquals(this.m_LastCallInformation.contactName, contact)
+    || Equals(this.m_tandemPicked, contact) {
     return false;
   }
   let request = new PickupPhoneRequest();
@@ -418,6 +431,9 @@ private final func OnTriggerCall(request: ref<questTriggerCallRequest>) {
       return;
     }
   }
+  if Equals(request.callPhase, questPhoneCallPhase.IncomingCall) {
+    this.m_tandemPicked = n"None";
+  }
   let before = this.m_LastCallInformation;
   wrappedMethod(request);
   this.TandemSendIfChanged(before);
@@ -476,6 +492,9 @@ private final func OnUsePhone(request: ref<UsePhoneRequest>) {
   if !ringing || TandemHolocall.IsPartner(before.contactName) {
     return;
   }
+  if !before.isPlayerCalling {
+    this.m_tandemPicked = before.contactName;
+  }
   this.TandemSendIfChanged(before);
   let story = TandemStorySystem.Get(this.GetGameInstance());
   if !before.isPlayerCalling && IsDefined(story) && story.IsHostInSession() {
@@ -512,6 +531,9 @@ private final func OnPickupPhone(request: ref<PickupPhoneRequest>) {
   let ringing = Equals(this.m_LastCallInformation.callPhase, questPhoneCallPhase.IncomingCall)
     && Equals(request.CallInformation.contactName, this.m_LastCallInformation.contactName);
   wrappedMethod(request);
+  if ringing {
+    this.m_tandemPicked = request.CallInformation.contactName;
+  }
   if IsDefined(story) && story.IsHostInSession() && ringing && !this.m_tandemAnswering {
     let info = this.m_LastCallInformation;
     TandemStory.SendCall(info.contactName, EnumInt(info.callPhase), EnumInt(info.callMode), EnumInt(info.visuals), request.shouldBeRejected ? 16 : 0, story.You());

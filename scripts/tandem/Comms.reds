@@ -1037,20 +1037,7 @@ public class TandemComms {
 
   // A call of the game's own is ringing or on (its keys are its own then).
   private func CallUp() -> Bool {
-    let blackboard = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice);
-    if !IsDefined(blackboard) {
-      return false;
-    }
-    let info = blackboard.GetVariant(GetAllBlackboardDefs().UI_ComDevice.PhoneCallInformation);
-    if !IsDefined(info) {
-      return false;
-    }
-    let call = FromVariant<PhoneCallInformation>(info);
-    // A partner's call is ours (Holocall.reds), placed with the phone's own.
-    if TandemHolocall.IsPartner(call.contactName) {
-      return false;
-    }
-    return Equals(call.callPhase, questPhoneCallPhase.IncomingCall) || Equals(call.callPhase, questPhoneCallPhase.StartCall);
+    return TandemHolocall.GameCallUp(this.m_game);
   }
 
   public func Holocall() -> ref<TandemHolocall> {
