@@ -1315,8 +1315,8 @@ void Endpoint::FreeHoldsOf(proto::PlayerId player, net::PeerId except,
     }
     const proto::NpcHold free{.npc = it->first};
     Broadcast(free, except);
-    // Our game too, when it shows the NPC: the one that runs it lets go.
-    if (Sees(m_you, NpcOwnerOrAnnouncer(it->first)))
+    // Our game too, when it runs the NPC (it lets go) or shows it.
+    if (const auto owner = NpcOwnerOrAnnouncer(it->first); owner == m_you || Sees(m_you, owner))
       out.push_back(events::HostNpcHold{free});
     it = m_npcHolds.erase(it);
   }
