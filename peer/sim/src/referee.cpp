@@ -2812,6 +2812,13 @@ void Referee::Note(const p::Message &message, bool sent) {
           for (const auto player : m_players)
             if (!next.contains(player)) {
               m_leftUs[player] = m_nowUs;
+              // Down as it went: a revive another game started while it lay
+              // there crosses the word that it left (sim-fuzz party seed
+              // 7019: player 2 down, vanished and timed out; player 3's
+              // revive came 0.8 s after, on a lossy link).
+              if (const auto life = m_lives.find(player);
+                  life != m_lives.end() && life->second.life == p::Life::Down)
+                m_wasDownUs[player] = m_nowUs;
               m_lives.erase(player);
               std::erase_if(m_revives,
                             [&](const auto &entry) { return entry.first.second == player; });
