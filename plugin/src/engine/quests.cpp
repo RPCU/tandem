@@ -105,6 +105,13 @@ namespace tandem::plugin::engine {
 namespace {
 constexpr std::uint32_t kExecuteNode = 3227858325;
 constexpr std::uint32_t kCreateContext = 3144298192;
+// Its teardown (0x142c42cc0 on 2.51): every one of the engine's 15 callers of
+// CreateContext calls it on that context when done (the same 15 functions,
+// the same count each). It frees the phase stack CreateContext itself grows
+// to 16 (+0xF8, red::DynamicBuffer::ResizeBuffer at 0x142c47604) and the
+// arrays and maps the run filled (+0xE0, +0xC0, +0x80, +0x30). Without it each
+// signal given back leaked them (research story.md §13.390).
+constexpr std::uint32_t kDestroyContext = 3669494853;
 
 constexpr std::size_t kPhaseSize = 0x110, kPhaseResource = 0x30, kPhasePath = 0x70;
 constexpr std::size_t kResourceSize = 0x40, kResourcePath = 0x30;
@@ -185,6 +192,7 @@ using ExecuteNodeFn = std::uint8_t (*)(void *phase, void *node, void *context, c
                                        void *outputs);
 using CreateContextFn = void *(*)(void *system, void *context, std::int32_t, std::int8_t,
                                   std::int32_t, std::int32_t);
+using DestroyContextFn = void (*)(void *context);
 using ExecutePathFn = std::uint8_t (*)(void *phase, void *context,
                                        const RED4ext::DynArray<std::uint16_t> *path,
                                        std::uint16_t node, std::uint64_t socket, void *outputs);
@@ -194,6 +202,7 @@ void *g_target = nullptr;
 // CheckQuests: the context's constructor and the two functions the root
 // phase's slot may hold (0: not in this game).
 CreateContextFn g_createContext = nullptr;
+DestroyContextFn g_destroyContext = nullptr;
 std::uintptr_t g_rootExecutePath = 0, g_phaseExecutePath = 0;
 std::atomic_bool g_replayOk{false};
 std::atomic_bool g_active{false};
@@ -1053,6 +1062,10 @@ std::size_t Replay(void *system, void *root, ExecutePathFn executePath, const He
     path.PushBack(id);
   RED4ext::DynArray<std::array<std::byte, 16>> outputs; // QuestNodeSocket[]
   executePath(root, context.data(), &path, held.node, held.socket, &outputs);
+  // The engine's own teardown of what CreateContext and the run allocated.
+  // (A context found larger than measured, above, is left as it is: the
+  // freeze turns off.)
+  g_destroyContext(context.data());
   return 0;
 }
 // Gives held signals back to their phases, in the order they came. Game
@@ -1200,9 +1213,11 @@ bool CheckQuests() {
   // must not start.
   const auto f = feature::kQuestFreeze;
   g_createContext = Find<CreateContextFn>(f, "QuestsSystem::CreateContext", kCreateContext);
+  g_destroyContext = Find<DestroyContextFn>(f, "the quest context's teardown", kDestroyContext);
   g_rootExecutePath = FindAddress(f, "the root phase's ExecutePath", kRootExecutePath);
   g_phaseExecutePath = FindAddress(f, "the quest phase's ExecutePath", kPhaseExecutePath);
-  const bool replay = g_createContext && g_rootExecutePath && g_phaseExecutePath;
+  const bool replay =
+      g_createContext && g_destroyContext && g_rootExecutePath && g_phaseExecutePath;
   // The side characters' nodes that write the story and their scenes, told
   // by class: without them their journal, phone and map pins would run on
   // a frozen guest, and their dialogues start for its V.
