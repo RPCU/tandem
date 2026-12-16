@@ -1223,3 +1223,17 @@ TEST_CASE("under loss in both directions a trade is applied by both sides, once,
     CHECK(s.a.seat.Take().money == 50);
   }
 }
+
+TEST_CASE("a seat's trade ids start where it is told: a game back under its old id asks anew") {
+  // Pass 6: a game back from a crash keeps its player id, and its ids
+  // counted from 1 again were its old game's (ignored by the table as over).
+  trade::Seat seat;
+  seat.SetYou(2);
+  seat.StartCountAt(41);
+  const auto said = seat.Ask(3, 0);
+  REQUIRE(said.size() == 1);
+  const auto *request = std::get_if<proto::Trade>(&said.front());
+  REQUIRE(request);
+  CHECK(request->id == proto::MakeTradeId(2, 42));
+  CHECK(seat.Id() == proto::MakeTradeId(2, 42));
+}
