@@ -819,15 +819,9 @@ Red::Handle<Red::IScriptable> NodeBody(std::uint64_t node, std::uint32_t instanc
   return MakeBody(held.proxy, instance);
 }
 
-// The simulation filter its node gives its bodies (its `filterData`, RTTI:
-// the node's own, as the sector has it). False: none to read.
-bool OwnFilter(const Held &held, RED4ext::physics::SimulationFilter &out) {
-  auto *node = Read<RED4ext::ISerializable *>(held.instance, kNode);
-  auto *type = node ? node->GetType() : nullptr;
-  auto *property = type ? type->GetProperty("filterData") : nullptr;
-  if (!property)
-    return false;
-  const auto *data = property->GetValuePtr<RED4ext::Handle<RED4ext::ISerializable>>(node);
+// The simulation filter of a physicsFilterData (its own RTTI). False: none.
+bool FilterOf(const RED4ext::Handle<RED4ext::ISerializable> *data,
+              RED4ext::physics::SimulationFilter &out) {
   if (!data || !*data)
     return false;
   auto *dataType = data->GetPtr()->GetType();
@@ -838,14 +832,67 @@ bool OwnFilter(const Held &held, RED4ext::physics::SimulationFilter &out) {
   return true;
 }
 
+// A physical destruction node's filter, the same for every piece: its
+// pieces take the filter of their level (`destructionLevelData`, one
+// `filterData` each, RTTI), and which level a body is cannot be read, so
+// only a node whose levels all have one filter has one to put back. In the
+// 2.50 sectors round Watson (pass 6, tools/archive's cached 2.50 files),
+// 455 of 1,662 such nodes: the rest name "Destructible" and "Debris" by
+// level. False: none read, or not one for every level.
+bool LevelsFilter(RED4ext::ISerializable *node, RED4ext::CClass *type,
+                  RED4ext::physics::SimulationFilter &out) {
+  auto *levels = type->GetProperty("destructionLevelData");
+  if (!levels || !levels->type || levels->type->GetType() != RED4ext::ERTTIType::Array)
+    return false;
+  auto *array = static_cast<RED4ext::CRTTIBaseArrayType *>(levels->type);
+  auto *element = array->GetInnerType();
+  if (!element || element->GetType() != RED4ext::ERTTIType::Class)
+    return false;
+  auto *data = static_cast<RED4ext::CClass *>(element)->GetProperty("filterData");
+  if (!data)
+    return false;
+  auto *instance = levels->GetValuePtr<void>(node);
+  const auto count = instance ? array->GetLength(instance) : 0u;
+  if (count == 0)
+    return false;
+  for (std::uint32_t i = 0; i < count; ++i) {
+    auto *level = array->GetElement(instance, i);
+    RED4ext::physics::SimulationFilter filter{};
+    if (!level ||
+        !FilterOf(data->GetValuePtr<RED4ext::Handle<RED4ext::ISerializable>>(level), filter))
+      return false;
+    if (i > 0 && (filter.mask1 != out.mask1 || filter.mask2 != out.mask2))
+      return false;
+    out = filter;
+  }
+  return true;
+}
+
+// The simulation filter its node gives its bodies (its `filterData`, RTTI:
+// the node's own, as the sector has it; a physical destruction node's, the
+// one of all its levels). False: none to read.
+bool OwnFilter(const Held &held, RED4ext::physics::SimulationFilter &out) {
+  auto *node = Read<RED4ext::ISerializable *>(held.instance, kNode);
+  auto *type = node ? node->GetType() : nullptr;
+  if (!type)
+    return false;
+  if (held.kind == Kind::Pieces)
+    return LevelsFilter(node, type, out);
+  auto *property = type->GetProperty("filterData");
+  if (!property)
+    return false;
+  return FilterOf(property->GetValuePtr<RED4ext::Handle<RED4ext::ISerializable>>(node), out);
+}
+
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
   Held found;
   if (!g_on.load(std::memory_order_relaxed) || !Find(node, found) || instance >= found.bodies)
     return false;
   // Held: zeroed only when its node's own filter can be put back (no
-  // getter reads a body's: a dynamic mesh or physical destruction node has
-  // no `filterData`, and a zeroed body of one, given back dynamic, would
-  // fall through everything, for good). False: left as it is.
+  // getter reads a body's: a dynamic mesh node has no `filterData`, a
+  // physical destruction node one per level of its pieces, and a zeroed body
+  // of one, given back dynamic, would fall through everything, for good).
+  // False: left as it is.
   RED4ext::physics::SimulationFilter own{};
   if (!OwnFilter(found, own))
     return false;
