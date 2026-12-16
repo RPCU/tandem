@@ -79,7 +79,9 @@ void SetPhaseNotes(bool on);
 // `maxAgeMs` (a scene's node runs again and again while it plays). Any thread.
 std::vector<std::uint64_t> RecentPhases(std::uint32_t maxAgeMs);
 // How many signals are held now, and whether more came than could be held
-// (then the guest's own story lost some: its leave must reload a save).
+// or a give-back could not run some (then the guest's own story lost some:
+// its leave must reload a save; the latter is still said after the freeze's
+// end, until the next freeze begins or one is dropped).
 std::uint32_t QuestFreezeHeld();
 bool QuestFreezeOverflowed();
 // One line of counters (refused / allowed per class of phase).

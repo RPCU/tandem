@@ -364,15 +364,26 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.m_heldEarly = false;
+    let lost = false;
     if this.m_frozen {
+      lost = TandemStory.FreezeLost();
       TandemStory.Freeze(false);
+      lost = lost || TandemStory.FreezeLost();
       this.m_frozen = false;
+    }
+    TandemNative.Log(s"quest: own quests resumed, no welcome came (\(TandemStory.FreezeReport()))");
+    if lost || this.m_journalDamaged {
+      // Signals of our own story lost (more than could be held, or not
+      // given back): never a save without them, as at a leave.
+      this.m_journalDamaged = true;
+      TandemNative.Log("save: stays locked (our story could not be put back exactly): load your last save");
+      this.Notice("Story-NotRestored");
+      return;
     }
     if this.m_saveLocked {
       this.m_saveLocked = false;
       SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
     }
-    TandemNative.Log(s"quest: own quests resumed, no welcome came (\(TandemStory.FreezeReport()))");
   }
 
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
@@ -1507,20 +1518,7 @@ public class TandemStorySystem extends ScriptableSystem {
     } else {
       TandemNative.Log(s"journal: restore mismatch: \(mismatches) of \(restored) entries differ");
     }
-    let lost = false;
-    if this.m_frozen {
-      lost = TandemStory.FreezeLost();
-      if TandemWorldOverlay.TripHome() {
-        // The host's world is still on ours (its facts): a held signal given
-        // back now would run our story on them. Our own save loads next.
-        TandemStory.FreezeDrop();
-        lost = false;
-      } else {
-        TandemStory.Freeze(false);
-      }
-      this.m_frozen = false;
-      TandemNative.Log(s"quest: own quests resumed (\(TandemStory.FreezeReport()))");
-    }
+    let lost = this.EndFreeze();
     if mismatches > 0 || lost || this.m_journalDamaged {
       // Never a save that differs from our own story: saving stays locked;
       // the way out is our last save. Once damaged, a later session's clean
@@ -1540,6 +1538,28 @@ public class TandemStorySystem extends ScriptableSystem {
     // session is left either; the next save keeps our V's gains and the
     // co-op reward ledger.
     TandemNative.Log("save: our story is back as it was");
+  }
+
+  // The leave's end of our freeze. True: signals of our own story were lost
+  // (more than could be held, or a give-back that could not run them).
+  private func EndFreeze() -> Bool {
+    if !this.m_frozen {
+      return false;
+    }
+    this.m_frozen = false;
+    if TandemWorldOverlay.TripHome() {
+      // The host's world is still on ours (its facts): a held signal given
+      // back now would run our story on them. Our own save loads next.
+      TandemStory.FreezeDrop();
+      TandemNative.Log(s"quest: own quests resumed (\(TandemStory.FreezeReport()))");
+      return false;
+    }
+    let lost = TandemStory.FreezeLost();
+    TandemStory.Freeze(false);
+    // (Read again: the give-back's own losses are said after it.)
+    lost = TandemStory.FreezeLost() || lost;
+    TandemNative.Log(s"quest: own quests resumed (\(TandemStory.FreezeReport()))");
+    return lost;
   }
 
   // What of the host's story is still in our game (Saves.reds; the bits are
