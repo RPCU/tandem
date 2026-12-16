@@ -255,6 +255,9 @@ bool Endpoint::OnHostProps(const proto::Message &message, std::vector<SessionEve
     // ours stays silent about them.
     if (states->owner == m_you || states->owner == proto::kNoPlayer)
       return true;
+    // (Those silent past their hold first, as the host does: one entry per
+    // prop ever heard stayed for the session.)
+    m_propSpeakers.Expire(now);
     for (const auto &prop : states->props)
       m_propSpeakers.Heard({prop.entity, prop.part}, states->owner, now);
     out.push_back(events::PropsMoved{*states});

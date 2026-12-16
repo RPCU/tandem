@@ -308,10 +308,32 @@ void Endpoint::GiveGunner(const proto::GunnerRequest &request, std::vector<Sessi
 
 void Endpoint::ForgetVehiclesOf(proto::PlayerId player, std::vector<SessionEvent> &out,
                                 bool broadcast, bool returning) {
-  m_vehicleDamage.erase(proto::PlayerCar(player));
+  // A game back under its id (a takeover: no leave for the others to hear)
+  // is a new game; what is said of its old one is said anew to everyone but
+  // it (pass 6: the others kept its old car's dents and weapons, their
+  // players digest apart until its new game happened to say them).
+  const auto except = returning ? PeerOf(player).value_or(0) : net::PeerId{};
+  const auto car = proto::PlayerCar(player);
+  if (const auto it = m_vehicleDamage.find(car); it != m_vehicleDamage.end()) {
+    if (returning && broadcast) {
+      // Its car a new one, whole until its game says otherwise: kept and
+      // said newer than the old one's last word (its new game's first word,
+      // revision 1, supersedes it: vehiclecombat::Supersedes).
+      const proto::VehicleDamage whole{
+          .vehicle = car, .revision = it->second.revision + 1, .record = it->second.record};
+      it->second = whole;
+      Broadcast(whole, except);
+      out.push_back(events::RemoteVehicleDamage{whole});
+    } else {
+      m_vehicleDamage.erase(it);
+    }
+  }
   // Its weapons in a vehicle: none, for everyone.
-  if (m_seatCombat.erase(player) > 0)
+  if (m_seatCombat.erase(player) > 0) {
+    if (returning && broadcast)
+      Broadcast(proto::VehicleCombat{.player = player}, except);
     out.push_back(events::RemoteVehicleCombat{{.player = player}});
+  }
   // The seats it held, and the seats of its vehicle: free.
   std::vector<proto::VehicleRef> freed;
   for (const auto &[vehicle, gunner] : m_gunners)
@@ -355,7 +377,15 @@ void Endpoint::ForgetStreetVehicle(proto::TrafficId id) {
   const auto vehicle = proto::StreetCar(id);
   m_vehicleDamage.erase(vehicle);
   m_chases.erase(id);
-  m_gunners.erase(vehicle);
+  if (const auto it = m_gunners.find(vehicle); it != m_gunners.end()) {
+    // Host: whoever sat at its gun is off it everywhere. Every game keeps
+    // (and hashes) every seat, but only those that see the car's owner
+    // hear it go: a game that never saw it kept the seat for good, its
+    // players digest apart (pass 6).
+    if (IsHost())
+      Broadcast(proto::Gunner{.vehicle = vehicle, .revision = it->second.revision + 1});
+    m_gunners.erase(it);
+  }
   m_turrets.Free(vehicle);
 }
 
