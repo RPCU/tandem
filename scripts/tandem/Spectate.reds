@@ -244,8 +244,12 @@ public class TandemSpectate {
     }
     this.m_lastCheck = now;
     // Our frames, running whenever they are wanted (a chain dropped is
-    // started anew here).
+    // started anew here), and the curtain's.
     this.StartFrames();
+    let curtain = IsDefined(this.m_story) ? this.m_story.Curtain() : null;
+    if IsDefined(curtain) {
+      curtain.Keep();
+    }
     let player = GetPlayer(this.m_game);
     let story = this.m_story;
     if !IsDefined(player) || !IsDefined(story) {
