@@ -598,9 +598,42 @@ proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
                           &m_waypoints, &m_regionsSent},
                          self)})
                      .Add(std::uint64_t{VehiclePlayersDigest(self)})
+                     .Add(std::uint64_t{CarWordsDigest(self)})
                      .Value(),
       .npcCount = count,
   };
+}
+
+std::uint32_t Endpoint::CarWordsDigest(proto::PlayerId self) const {
+  consistency::Hasher hash;
+  for (const auto &[id, lend] : m_lends)
+    if (id != self)
+      hash.Add(std::uint64_t{id}).Add(std::uint64_t{static_cast<std::uint8_t>(lend.lend)});
+  hash.Add(std::uint64_t{0xC0});
+  for (const auto &[id, paint] : m_paints)
+    if (id != self)
+      hash.Add(std::uint64_t{id})
+          .Add(paint.vehicle)
+          .Add(std::uint64_t{paint.flags})
+          .Add(std::uint64_t{paint.primaryR} << 16 | std::uint64_t{paint.primaryG} << 8 |
+               paint.primaryB)
+          .Add(std::uint64_t{paint.secondaryR} << 16 | std::uint64_t{paint.secondaryG} << 8 |
+               paint.secondaryB)
+          .Add(paint.lightsHue)
+          .Add(paint.unique)
+          .Add(paint.model);
+  hash.Add(std::uint64_t{0xC1});
+  for (const auto &[id, car] : m_ownCars)
+    if (id != self)
+      hash.Add(std::uint64_t{id}).Add(car.vehicle).Add(std::uint64_t{car.flags});
+  hash.Add(std::uint64_t{0xC2});
+  for (const auto &[id, degraded] : m_degraded)
+    if (id != self) {
+      hash.Add(std::uint64_t{id}).Add(std::uint64_t{degraded.entries.size()});
+      for (const auto &entry : degraded.entries)
+        hash.Add(entry.id).Add(std::uint64_t{entry.flags});
+    }
+  return hash.Value();
 }
 
 bool Endpoint::Send(net::PeerId peer, const proto::Message &message) {
@@ -1671,6 +1704,14 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
           Send(peer, proto::Link{.player = id});
         if (!m_waypoints.contains(id))
           Send(peer, proto::Waypoint{.player = id});
+        // Stock paint, no car out, nothing off: what is kept nowhere, said so
+        // (a copy that kept an old word drops it; CarWordsDigest).
+        if (!m_paints.contains(id))
+          Send(peer, proto::CarPaint{.player = id});
+        if (!m_ownCars.contains(id))
+          Send(peer, proto::OwnCar{.player = id});
+        if (!m_degraded.contains(id))
+          Send(peer, proto::Degraded{.player = id});
       }
     // Who is down or out (the newcomer's own is its game's).
     for (const auto &[id, vitals] : m_lives)

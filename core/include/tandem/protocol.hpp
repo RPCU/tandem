@@ -132,7 +132,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // device's or the vehicle's game); NpcEffect.by, attacker and source (a
 // status effect another game's NPC or turret put on a proxy: who put it,
 // as a strike names its striker); a game of 52 cannot read either.
-inline constexpr std::uint16_t kProtocolVersion = 53;
+// 54: the players digest holds the others' car lends, paints, summoned cars
+// and degradations (consistency.md), and a players resync says who has none
+// of the last three: a game of 53 hashes it otherwise.
+inline constexpr std::uint16_t kProtocolVersion = 54;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are

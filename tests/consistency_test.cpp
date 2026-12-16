@@ -576,6 +576,65 @@ TEST_CASE("a story resync converges when the host never said its world or activi
   CHECK(guest->LocalDigest().story == host->LocalDigest().story);
 }
 
+TEST_CASE(
+    "the others' car lends, paints, summoned cars and degradations heal through the digests") {
+  // Pass 6: these four were in no digest, so a copy lost other than through
+  // a cooldown never healed (a partner refused a car it may drive, a car
+  // painted or parked on one screen only, a degradation never shown).
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kQuick);
+  REQUIRE_MESSAGE(host, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, kQuick);
+  REQUIRE_MESSAGE(guest, error);
+  REQUIRE(Pump({host.get(), guest.get()},
+               [&](std::size_t, const auto &) { return guest->IsJoined(); }));
+  const auto hostId = host->You();
+  // Each change lost on its way: the guest's copy is what nobody said.
+  host->SetFaults({.drop = 1.0});
+  REQUIRE(host->SendCombat(proto::CarLend{.lend = proto::Lend::Never}));
+  REQUIRE(host->SendCombat(
+      proto::CarPaint{.vehicle = 9, .flags = proto::kPaintPrimary, .primaryR = 255}));
+  REQUIRE(host->SendCombat(proto::OwnCar{.vehicle = 9, .position = {6.f, 0.f, 0.f}}));
+  REQUIRE(host->SendCombat(proto::Degraded{.entries = {{.id = "workspots"}}}));
+  Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) { return false; }, 50ms);
+  host->SetFaults({});
+  CHECK(Pump(
+      {host.get(), guest.get()},
+      [&](std::size_t, const auto &) {
+        return guest->Checks().Requests() > 0 && guest->CarLends().contains(hostId) &&
+               guest->CarPaints().contains(hostId) && guest->OwnCars().contains(hostId) &&
+               guest->Degradations().contains(hostId);
+      },
+      3s));
+  CHECK(guest->CarLends().at(hostId).lend == proto::Lend::Never);
+  CHECK(guest->CarPaints().at(hostId).primaryR == 255);
+  CHECK(guest->OwnCars().at(hostId).vehicle == 9);
+  CHECK(guest->Degradations().at(hostId).entries.front().id == "workspots");
+
+  // Now each back to what is kept nowhere (stock paint, no car out, nothing
+  // off), lost again: the resync says so, and the guest drops its copies.
+  host->SetFaults({.drop = 1.0});
+  REQUIRE(host->SendCombat(proto::CarLend{.lend = proto::Lend::Crew}));
+  REQUIRE(host->SendCombat(proto::CarPaint{.vehicle = 9}));
+  REQUIRE(host->SendCombat(proto::OwnCar{}));
+  REQUIRE(host->SendCombat(proto::Degraded{}));
+  Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) { return false; }, 50ms);
+  host->SetFaults({});
+  CHECK(Pump(
+      {host.get(), guest.get()},
+      [&](std::size_t, const auto &) {
+        return guest->CarLends().at(hostId).lend == proto::Lend::Crew &&
+               guest->CarPaints().empty() && guest->OwnCars().empty() &&
+               guest->Degradations().empty();
+      },
+      3s));
+  // Settled: more digests find nothing to fix.
+  const auto requests = guest->Checks().Requests();
+  Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) { return false; }, 600ms);
+  CHECK(guest->Checks().Requests() == requests);
+}
+
 TEST_CASE("a guest whose game missed the host's word asks for it again and hears it anew") {
   const auto port = NextPort();
   std::string error;
