@@ -606,6 +606,41 @@ TEST_CASE(
   CHECK(s.aGame.world[far].status == proto::kDeviceOn);
 }
 
+TEST_CASE("the host's load: a device a guest asked about, the same then, is asked of the new "
+          "world") {
+  // Pass 6: one our old world had as the guest's copy was not recorded, so
+  // the host's load never asked its new world about it, and the guest's
+  // copy kept the old world's state while it stayed streamed in.
+  auto s = Start(false, {.digest = 100ms, .resyncCooldown = 200ms, .anewGrace = 300ms});
+  const devices::Key bin{44, 45};
+  s.hostGame.world[bin] = {proto::kDeviceOn, 0, 7};
+  s.a->AskDevice({.entity = 44, .cls = 45, .status = proto::kDeviceOn, .value = 7});
+  REQUIRE(s.Run([&] { return s.hostGame.asked == 1; }));
+  s.RunFor(100ms);
+  CHECK(s.host->Devices().Find(bin) == nullptr);
+  CHECK_FALSE(s.aGame.world.contains(bin));
+  // The host's save has it off: asked again, recorded, and told.
+  s.hostGame.world[bin] = {proto::kDeviceOff, 0, 7};
+  s.host->OurWorldAnew();
+  REQUIRE(s.Run([&] {
+    return s.aGame.world.contains(bin) && s.aGame.world[bin].status == proto::kDeviceOff;
+  }));
+  CHECK(s.hostGame.asked == 2);
+  REQUIRE(s.host->Devices().Find(bin) != nullptr);
+  // The grace over, it stays (answered): nothing forgotten.
+  REQUIRE(s.Run([&] { return !s.host->DevicesAnew(); }));
+  CHECK(s.host->Devices().Find(bin) != nullptr);
+  // One the same in the new world too is still not recorded.
+  const devices::Key box{46, 47};
+  s.hostGame.world[box] = {proto::kDeviceOn, 0, 1};
+  s.a->AskDevice({.entity = 46, .cls = 47, .status = proto::kDeviceOn, .value = 1});
+  REQUIRE(s.Run([&] { return s.hostGame.asked == 3; }));
+  s.host->OurWorldAnew();
+  REQUIRE(s.Run([&] { return s.hostGame.asked >= 5; }));
+  s.RunFor(100ms);
+  CHECK(s.host->Devices().Find(box) == nullptr);
+}
+
 TEST_CASE("the host's load: its V's state behind the loading screen does not end the grace") {
   // Pass 5 (2026-12-15): the grace began at the host's first state after
   // the load, sent behind the loading screen; its game answers once it
