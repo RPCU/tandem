@@ -141,12 +141,21 @@ TEST_CASE("sim: NPCs of two games fight each other through NPC strikes") {
       .record = sim::TweakDBID("Character.kab_tyger_claws_biker1_ranged1_saratoga_ma"),
       .position = {40.f, 40.f, 0.f}};
   std::map<proto::NpcId, std::vector<std::uint64_t>> sentAt; // by attacker
+  std::vector<std::uint64_t> sentryAt;                       // the host's sentry's
   for (std::uint64_t t = kSecond; t < 30 * kSecond; t += 50'000) {
     out.clear();
     // Our V stands among them: they fight it, and the rival beside it.
     world.Tick(t, scene, self, out);
     for (const auto &o : out)
       if (const auto *strike = std::get_if<proto::NpcStrike>(&o.message)) {
+        // The host's sentry by its V fires too: a device's strike (v53).
+        if (strike->flags & proto::kStrikeByDevice) {
+          CHECK(strike->attacker == 0);
+          CHECK(strike->source != 0);
+          CHECK(strike->npc == rival);
+          sentryAt.push_back(t);
+          continue;
+        }
         CHECK((strike->flags & proto::kStrikeByNpc) != 0);
         CHECK(world.Runs(strike->attacker));
         CHECK(strike->npc == rival);
@@ -155,6 +164,9 @@ TEST_CASE("sim: NPCs of two games fight each other through NPC strikes") {
   }
   REQUIRE_FALSE(sentAt.empty());
   CHECK(coverage.Hits("npc.cross-strike") > 0);
+  CHECK_FALSE(sentryAt.empty());
+  for (std::size_t i = 1; i < sentryAt.size(); ++i)
+    CHECK(sentryAt[i] - sentryAt[i - 1] >= combat::kNpcStrikeWindowUs - 50'000);
   // Never more than one strike of a pair a window (a burst merged).
   for (const auto &[attacker, times] : sentAt)
     for (std::size_t i = 1; i < times.size(); ++i)
