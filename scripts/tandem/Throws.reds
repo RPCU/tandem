@@ -56,6 +56,9 @@ public class TandemThrowCopy {
   public let endHow: Int32;
   public let endAt: Vector4;
   public let endedAt: Float;
+  // Its end was played on the copy (a grenade not yet set up by its launch
+  // event takes none: Finish is tried again on the tick).
+  public let finished: Bool;
 }
 
 // What a projectile's hook (its entity's events, on job threads) or our V's
@@ -727,12 +730,7 @@ public class TandemThrows {
           copy.launched = true;
           copy.launchedAt = now;
           // Its end came first (a short throw: the real one went off before
-          // our item spawned): ended now, as Ended does once there is an
-          // object (Bind does it for knives and rounds), or its fuse stayed
-          // held and it lay armed, never going off.
-          if copy.ended && IsDefined(copy.object) {
-            this.Finish(copy);
-          }
+          // our item spawned): ended once its launch has set it up (below).
         } else if now - copy.since > 1.5 {
           TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id) (\(TandemNames.Of(copy.item))) not shown: no thrower or item to throw it from");
           this.HandBack(copy);
@@ -770,7 +768,21 @@ public class TandemThrows {
           keep = false;
         }
       } else if copy.ended {
+        // Its end came before its launch event set the copy up (the real
+        // one went off before ours flew: a short throw, or the end in the
+        // frame of the launch): BaseGrenade.TandemEnd does nothing to an
+        // object not set up yet, and the launch then held its fuse, so it
+        // lay armed for good, never going off. Tried each frame, 3 s at most.
         keep = false;
+        if !copy.finished {
+          if !this.Finish(copy) {
+            if now - copy.launchedAt < 3.0 {
+              keep = true;
+            } else {
+              TandemNative.Log(s"throws: player \(copy.player)'s throw \(copy.id) ended before its copy flew, and its copy never did");
+            }
+          }
+        }
       } else if now - copy.launchedAt > 15.0 {
         // No end came (its thrower gone): it goes quietly.
         this.Finish(copy, 2);
@@ -1101,27 +1113,35 @@ public class TandemThrows {
     ArrayPush(this.m_copyIds, object.GetEntityID());
   }
 
-  // The real one's end, on its copy.
-  private func Finish(copy: ref<TandemThrowCopy>, opt how: Int32) -> Void {
+  // The real one's end, on its copy. False: not played (no copy, or one its
+  // launch has not set up yet).
+  private func Finish(copy: ref<TandemThrowCopy>, opt how: Int32) -> Bool {
     let object = copy.object;
     if !IsDefined(object) {
-      return;
+      return false;
     }
     let end = copy.ended ? copy.endHow : how;
     let at = copy.ended ? copy.endAt : object.GetWorldPosition();
     let grenade = object as BaseGrenade;
     let knife = object as MeleeProjectile;
     let round = object as ProjectileLauncherRound;
+    let played = true;
     if IsDefined(grenade) {
-      grenade.TandemEnd(end, at);
+      played = grenade.TandemEnd(end, at);
     } else if IsDefined(knife) {
       knife.TandemEnd(end, at);
     } else if IsDefined(round) {
+      // Bound once its shot ran (set up): one not alive ended on its own.
       round.TandemEnd(end, at);
     }
+    if !played {
+      return false;
+    }
+    copy.finished = true;
     // Each one (debug): said once per game run, a second scenario's throw
     // was never heard (combat-throw-host after another, 2026-11-22).
     TandemNative.LogDebug(s"throws: player \(copy.player)'s throw \(copy.id) ended here (\(end))");
+    return true;
   }
 
   // A grenade copy's own fuse waits for the real one's end.
@@ -1312,11 +1332,12 @@ public func TandemFollow(at: Vector4, velocity: Vector4, gravity: Float, flying:
   this.m_projectileComponent.AddParabolic(ParabolicTrajectoryParams.GetAccelVelParabolicParams(new Vector4(0.0, 0.0, gravity, 0.0), speed));
 }
 
-// A copy's end: where the real one ended, as it ended.
+// A copy's end: where the real one ended, as it ended. False: not set up
+// yet (its launch event not run: m_isAlive comes with its Reset).
 @addMethod(BaseGrenade)
-public func TandemEnd(how: Int32, at: Vector4) -> Void {
+public func TandemEnd(how: Int32, at: Vector4) -> Bool {
   if !this.m_isAlive {
-    return;
+    return false;
   }
   this.m_projectileComponent.ClearTrajectories();
   GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, new EulerAngles());
@@ -1325,6 +1346,7 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
   } else if how == 2 {
     this.Release(true);
   }
+  return true;
 }
 
 // A copy of another V's blade is known from its set-up (its owner a
