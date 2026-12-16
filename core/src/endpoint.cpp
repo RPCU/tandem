@@ -924,6 +924,13 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
             [&](const proto::Seat &seat) {
               auto relayed = seat;
               relayed.player = player;
+              // In the car of a player who is not in the session (a word
+              // that overtook that player's leave, a seat brought from
+              // another session): on foot, as its game makes it at the
+              // leave. A gone player's name reaches nobody, a joiner given
+              // its id later least of all.
+              if (relayed.owner != proto::kNoPlayer && !m_players.contains(relayed.owner))
+                relayed = proto::Seat{.player = player, .revision = relayed.revision};
               if (!Keep(m_seats, relayed))
                 return; // a repeat: nothing new for anyone
               Broadcast(relayed, event.peer);
@@ -1304,6 +1311,18 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   m_appearances.erase(player);
   m_held.erase(player);
   m_seats.erase(player);
+  // Whoever sat in its car is on foot (each game lets its V out of the copy
+  // of a car whose owner is gone, a tick later): said now, so that no seat
+  // naming it reaches a joiner in between, nor one given its id later. The
+  // host's own "none" (revision 0); our own game lets our V out itself.
+  for (auto &[id, seat] : m_seats) {
+    if (seat.owner != player)
+      continue;
+    seat = proto::Seat{.player = id};
+    Broadcast(seat, PeerOf(id).value_or(0));
+    if (id != m_you)
+      out.push_back(events::RemoteSeat{seat});
+  }
   // Its bags stay in the world, nobody's: a joiner never heard of it
   // (ids.unknown-player), and a player back under its id is a fresh game.
   for (auto &[id, item] : m_worldItems)
