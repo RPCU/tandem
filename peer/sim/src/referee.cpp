@@ -732,6 +732,13 @@ bool Referee::CarRanBy(p::TrafficId car, p::PlayerId player, std::uint64_t withi
   return at != was->second.end() && m_nowUs - at->second < withinUs;
 }
 
+std::uint64_t Referee::CrossingUs() const {
+  // The State channel's words are never sent again: a link's delay. A
+  // reliable one sent before its sender heard of a move may come as late as
+  // its resends allow (CheckValues' reliable lag).
+  return m_lossy ? 3'000'000 : std::max<std::uint64_t>(3'000'000, m_options.limits.reliableLagUs);
+}
+
 p::PlayerId Referee::CarOwnerOf(p::TrafficId car) const {
   const auto it = m_carOwners.find(car);
   return it == m_carOwners.end() ? p::TrafficOwner(car) : it->second;
@@ -900,6 +907,9 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     // endpoint, nor in our record: an old owner's "gone" must not take the
     // heir's NPC or vehicle out of it.)
     std::size_t named = 0, crossedOnes = 0;
+    // A word on a vehicle that is not its sender's: the endpoint drops it
+    // (OnGuestTraffic), so it moves nothing in our record either.
+    bool notItsCar = false;
     if (p::ChannelOf(message) != p::Channel::State)
       for (const auto npc : OwnedBy(message)) {
         // A spawn: of its own range, or one it took over (its set again).
@@ -949,11 +959,19 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       // (Any game that ran it a moment ago: it may have changed hands twice
       // within a link's delay, sim-fuzz --players 4, seed 7024: two old
       // owners' "gone" each crossed the move after theirs.)
-      const bool crossed = CarRanBy(*car, from, 3'000'000);
-      if (owner != from && !crossed)
+      // (A reliable word may come as late as its resends: sim-fuzz
+      // --players 4, seed 1105119, a chaos guest's "gone" of its car, sent
+      // as its world was rebuilt, came 3.2 s later, 3.04 s after the host
+      // gave the car to an heir: CrossingUs.)
+      const bool crossed = CarRanBy(*car, from, CrossingUs());
+      if (owner != from && !crossed) {
         Add("authority.not-owner", std::format("player {} sent {} about vehicle {:#x}, which "
                                                "player {} runs",
                                                from, name, *car, owner));
+        // (seed 1105119: the flagged "gone" took the heir's car out of our
+        // record; the heir's own word on it was then "not its".)
+        notItsCar = true;
+      }
       // (sim-fuzz --players 3, 2026-12-13: a guest's "gone" of its vehicle,
       // crossing the host's gift of it to an heir, took the heir's vehicle
       // out of our record: the heir's own word on it was then "not its".)
@@ -973,7 +991,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       // (Its give may cross the host's taking of it, as its other words do:
       // its world rebuilt, the car went to an heir as the giver answered an
       // ask; the host drops that give. sim-fuzz --players 4, seed 7011.)
-      const bool crossed = CarRanBy(given->id, from, 3'000'000);
+      const bool crossed = CarRanBy(given->id, from, CrossingUs());
       // (Dropped by the host: it moves nothing, here either.)
       if (CarOwnerOf(given->id) != from && crossed && !repeat)
         return;
@@ -1022,7 +1040,8 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     CheckOneShot(from, stamped, bytes);
     CheckThrow(from, stamped);
     FromGuest(from, stamped);
-    Note(stamped, false);
+    if (!notItsCar)
+      Note(stamped, false);
     return;
   }
 
