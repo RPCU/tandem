@@ -1194,6 +1194,9 @@ public:
   std::uint64_t FracturesDropped() const { return m_fracturesDropped; }
   // What broke in the session (host: kept; guest: as the host sent it).
   const devices::FractureRecord &Fractures() const { return m_fractureRecord; }
+  // Host: dropped bags not numbered, the session's record of them full
+  // (AddWorldItem): in their dropper's world alone, told (`loot not shared`).
+  std::uint64_t WorldItemsRefused() const { return m_worldItemsRefused; }
   // A device's fire. Host: our turret turned to a target, shot, or went
   // idle (kinds Idle, Aim, Shot), to the guests linked with us; a shot is
   // stamped with the host clock. Guest: our copy of a turret locked our own
@@ -2211,6 +2214,7 @@ private:
   // own game from calls made between updates (our drops and claims).
   // Guest: m_worldItems as the host said them (KeepWorldItem).
   std::map<proto::WorldItemId, proto::WorldItem> m_worldItems;
+  std::uint64_t m_worldItemsRefused{};
   // Guest: the tokens of the bags our V dropped in this session (every load
   // inside it asks about them: OurWorldAnew), and those bags waiting for the
   // trip home's verdict on the last load (OurBagsAnew).

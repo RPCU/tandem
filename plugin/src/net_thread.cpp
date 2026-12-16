@@ -544,6 +544,8 @@ struct NetThread::Impl {
     // Moved props the session's full record of rests could not keep; the
     // same for broken pieces and devices.
     std::uint64_t propsUnrecorded = 0, piecesForgotten = 0, devicesUnrecorded = 0;
+    // Dropped bags past the session's full record of them (host).
+    std::uint64_t bagsUnrecorded = 0;
     endpoint->SendCombat(degradedSaid);
     if (lastSeat)
       endpoint->SetLocalSeat(*lastSeat);
@@ -1962,6 +1964,14 @@ struct NetThread::Impl {
             "device not recorded",
             std::format("the session's record of devices is full ({} kept): {} new ones not kept",
                         endpoint->Devices().Size(), refused));
+      }
+      if (const auto refused = endpoint->WorldItemsRefused(); refused > bagsUnrecorded) {
+        bagsUnrecorded = refused;
+        Degradations::Get().Fallback(
+            "loot not shared",
+            std::format("the session's record of dropped bags is full: {} bag(s) left in their "
+                        "dropper's world alone",
+                        refused));
       }
       runtime.SetFractureRecord(static_cast<std::uint32_t>(endpoint->Fractures().Size()),
                                 endpoint->Fractures().Digest());

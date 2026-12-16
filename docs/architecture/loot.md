@@ -57,9 +57,14 @@
   session ends, its copies of the others' drops go, and so does what is
   left in its own bags: the host keeps those drops (late joiners, anyone
   may take them), so a guest that keeps its own world (no trip home) had
-  them twice, one each (until 2026-12-14); the host's session end keeps
-  every bag in its world, a guest's too (until 2026-12-16 it emptied the
-  guests': a drop nobody took was lost to everyone). **The host's own save load**
+  them twice, one each (until 2026-12-14). The host keeps every bag, its
+  copies of the guests' too (until 2026-12-16 it emptied those: a guest's drop
+  or a can it paid for, never picked up, was then in no world); a guest's
+  drop the host never numbered (its record of 256 bags full: `loot not
+shared`) stays in the guest's world. A claim's answer is waited for
+  before a bag is forgotten, and a stack another player took that our V
+  picked up between two reads (0.25 s) goes back from our V as a lost race
+  does (both kept it until pass 6). **The host's own save load**
   inside the session: the bags its V dropped (and its machines') are
   taken by nobody for everyone (`WorldItemTaken` to nobody: its pack is
   the save's again, the items would have been twice), the others' kept
