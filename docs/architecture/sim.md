@@ -368,7 +368,8 @@ golden traces' pairs are (`sim::EndpointRecords`, the device record's
 digest among them); every V's life on every
 guest and every V's presence on every game (a copy behind while its owner's
 next revision came less than the grace ago is on its way: `PresenceTrail`); the NPC domain each guest
-shows, record by record; one game per NPC across all the worlds at every
+shows, record by record (one same difference past the grace, the copy's value in it, not a run of
+others each healed in time: `LastingDifferences`); one game per NPC across all the worlds at every
 moment (told at once), none that nobody runs or that the record gives to
 another; each guest's link over 5 s (the busiest is in the result; at the
 game's own pace, over 256 kbit/s up or 384 + 256 per further player down is

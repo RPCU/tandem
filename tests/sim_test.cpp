@@ -426,6 +426,74 @@ TEST_CASE("sim: a presence on its way is not a presence that differs") {
   CHECK_FALSE(late.InFlight(5, 6 * kS, kGrace));
 }
 
+// A party's check on a guest's NPC domain (sim-fuzz --players 3, seed
+// 703027): NPCs said gone on the host one after the other in a fight, each
+// heard 0.4 to 2.1 s later over a lossy link, kept the domain apart 6.5 s in
+// a row with no difference older than 2.1 s. Only one same difference past
+// the grace fails the check.
+TEST_CASE("sim: a domain apart by one message on its way after another does not differ") {
+  constexpr std::uint64_t kMs = 1'000, kS = 1'000 * kMs, kGrace = 6 * kS;
+  sim::LastingDifferences seen;
+  // The seed's run, looked at every 250 ms from 16.8 s to 22.8 s: npc 16
+  // gone on the host at 16.791, heard at 17.714; health on its way until
+  // 19.452; npc 17 from 18.913 to 19.975, npc 19 from 20.015 to 20.413,
+  // npc 18 from 20.725 to 22.843.
+  const auto at = [&](std::uint64_t nowUs) {
+    std::vector<std::string> now;
+    const auto in = [&](std::uint64_t from, std::uint64_t to) {
+      return nowUs >= from && nowUs < to;
+    };
+    if (in(16'791 * kMs, 17'714 * kMs))
+      now.push_back("npc 16:guest only (player 1's)");
+    if (in(17'714 * kMs, 19'452 * kMs))
+      now.push_back(
+          std::format("npc 17:health {} here", nowUs < 18'326 * kMs ? "0.800,0x0" : "0.600,0x0"));
+    if (in(18'913 * kMs, 19'975 * kMs))
+      now.push_back("npc 17:guest only (player 1's)");
+    if (in(19'975 * kMs, 20'413 * kMs))
+      now.push_back("npc 19:guest only (player 1's)");
+    if (in(20'413 * kMs, 20'725 * kMs))
+      now.push_back("npc 18:health 0.300,0x0 here");
+    if (in(20'725 * kMs, 22'843 * kMs))
+      now.push_back("npc 18:guest only (player 1's)");
+    return now;
+  };
+  bool apart = true;
+  for (std::uint64_t now = 16'800 * kMs; now < 22'843 * kMs; now += 250 * kMs) {
+    const auto differences = at(now);
+    apart = apart && !differences.empty();
+    seen.Saw(differences, now);
+    CHECK(seen.Lasting(now, kGrace).empty());
+  }
+  CHECK(apart); // the domain was never the same at a look
+  // Healed: nothing left.
+  seen.Saw({}, 23 * kS);
+  CHECK(seen.Oldest(23 * kS) == 0);
+  // One that stays fails at the grace, and only it is named.
+  for (std::uint64_t now = 24 * kS; now <= 30 * kS; now += 250 * kMs) {
+    std::vector<std::string> differences{"npc 18:guest only (player 1's)"};
+    if (now % (2 * kS) == 0)
+      differences.push_back("npc 20:health 0.500,0x0 here");
+    seen.Saw(differences, now);
+    if (now < 30 * kS)
+      CHECK(seen.Lasting(now, kGrace).empty());
+  }
+  const std::vector<std::string> lasting{"npc 18:guest only (player 1's)"};
+  CHECK(seen.Lasting(30 * kS, kGrace) == lasting);
+  CHECK(seen.Oldest(30 * kS) == kGrace);
+  // A copy catching up is a new difference each time it moves.
+  sim::LastingDifferences moving;
+  for (std::uint64_t now = 0; now <= 8 * kS; now += 250 * kMs) {
+    const float health = 1.f - static_cast<float>(now / kS) / 10.f;
+    moving.Saw({std::format("npc 5:health {:.3f},0x0 here", health)}, now);
+  }
+  CHECK(moving.Lasting(8 * kS, kGrace).empty());
+  // Gone at a look: it starts again.
+  moving.Saw({}, 9 * kS);
+  moving.Saw({"npc 5:guest only (player 1's)"}, 10 * kS);
+  CHECK(moving.Oldest(10 * kS) == 0);
+}
+
 // A guest that knocks in the frame the host quits: the same connection is
 // welcomed by the host that hosts again, in the new session (sim-fuzz
 // --players 3, seeds 604119 and 604146: counted as never back).
