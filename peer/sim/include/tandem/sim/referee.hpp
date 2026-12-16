@@ -262,6 +262,8 @@ private:
   std::map<proto::TrafficId, std::map<proto::PlayerId, std::uint64_t>> m_carWas;
   // Whether `player` stopped running `car` less than `withinUs` ago.
   bool CarRanBy(proto::TrafficId car, proto::PlayerId player, std::uint64_t withinUs) const;
+  // How long the message at hand may lag a move its sender had not heard of.
+  std::uint64_t CrossingUs() const;
   // ...and an NPC's: its old owner's word may cross the host's move of it
   // (an heir named as its world was rebuilt: it says its NPCs went).
   std::map<proto::NpcId, std::pair<proto::PlayerId, std::uint64_t>> m_npcWas;

@@ -312,6 +312,34 @@ TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: an old owner's reliable word on a car crosses an inheritance as late as its "
+          "resends") {
+  // sim-fuzz --players 4, seed 1105119: player 4's world rebuilt (a fast
+  // travel), it said its car went; the host, hearing its Epoch first, gave
+  // the car to player 3 (MoveTraffic, inherited). The "gone", lost and sent
+  // again on a chaos link, came 3.04 s after the move: the host drops it.
+  // (Here player 3 is the old owner, player 2 its heir.)
+  auto host = Host();
+  const auto car = proto::MakeTrafficId(3, 1);
+  host.Received(3, proto::TrafficSpawn{.id = car, .record = 5}, kSecond);
+  host.Sent(3, proto::TrafficOwnership{.id = car, .owner = 2}, 2 * kSecond);
+  host.Sent(2,
+            proto::TrafficHandoverState{
+                .id = car, .from = 3, .to = 2, .handover = proto::kHandoverInherited},
+            2 * kSecond);
+  host.Received(3, proto::TrafficGone{.id = car}, 5 * kSecond + 40'000);
+  // Its heir's word on it is its own: the dropped "gone" took nothing away.
+  host.Received(2, proto::TrafficHandoverDone{.id = car, .accepted = true}, 5 * kSecond + 100'000);
+  host.Received(2, proto::TrafficStatus{.id = car, .health = 0.5f}, 5 * kSecond + 100'000);
+  CHECK(Rules(host).empty());
+  // Past any resend, the old owner's word is not its to say; flagged, it
+  // takes nothing from the heir either.
+  host.Received(3, proto::TrafficGone{.id = car}, 9 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+  host.Received(2, proto::TrafficStatus{.id = car, .health = 0.4f}, 9 * kSecond);
+  CHECK(Rules(host).empty());
+}
+
 TEST_CASE("referee: a game back under its old id numbers its streams from 1") {
   // sim-fuzz --players 3, seed 603047: its last run had sent one Cue.
   auto guest = Guest();
