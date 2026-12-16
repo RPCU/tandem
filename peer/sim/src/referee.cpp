@@ -2531,7 +2531,11 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             return;
           // (A new look is the same NPC: its owner's game changed it, a
           // boss's stage, and says it again for those who see it later.)
-          if (known->second.record != m.record)
+          // One first heard of by its NpcGone has no record yet: our game
+          // back under its old id (a fresh referee), its NPCs inherited by
+          // another game we are not linked with, told gone as away, then
+          // shown on the link's resync (sim-fuzz --players 3, seed 803011).
+          if (known->second.announced && known->second.record != m.record)
             Add("ids.reused", std::format("npc {} announced again as another NPC: ids are never "
                                           "reused in a session",
                                           m.npc));
@@ -2900,7 +2904,8 @@ void Referee::Note(const p::Message &message, bool sent) {
           m_everPlayers.insert(m_players.begin(), m_players.end());
         } else if constexpr (std::is_same_v<M, p::NpcSpawn>) {
           // Whoever runs it announces it (the host, or a guest since regions).
-          m_npcs[m.npc] = Npc{.record = m.record, .appearance = m.appearance, .live = true};
+          m_npcs[m.npc] =
+              Npc{.record = m.record, .appearance = m.appearance, .live = true, .announced = true};
         } else if constexpr (std::is_same_v<M, p::NpcOwner>) {
           if (!sent)
             m_gaveAway.erase(m.npc);

@@ -164,6 +164,10 @@ private:
     std::uint8_t goneReason{};
     std::uint64_t goneUs{};
     bool lateFlagged{};
+    // Its spawn was heard or said (record and look known): an NPC first
+    // heard of by its NpcGone (out of view before our game ever saw it)
+    // has no record to compare.
+    bool announced{};
   };
   struct Held {
     proto::PlayerId player{};

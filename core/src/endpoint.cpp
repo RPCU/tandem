@@ -3540,6 +3540,14 @@ void Endpoint::SendNpcActionReply(proto::PlayerId player, const proto::NpcAction
     return;
   if (--asked->second == 0)
     asker->second.erase(asked);
+  // Only while our game still runs it, or its body: our world rebuilt in
+  // the frame the request came (a fast travel), the NPC went to an heir
+  // (the asker itself, say) before our game answered; that answer is
+  // nobody's word now and the request lapses, as a former owner's relayed
+  // one does (sim-fuzz --players 3, seed 804063: "the host sent
+  // NpcActionReply about npc 17, which our game runs").
+  if (!SpeaksFor(reply.npc))
+    return;
   if (const auto peer = PeerOf(player))
     Send(*peer, reply);
 }

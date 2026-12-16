@@ -45,6 +45,10 @@ struct Game {
       noises{}, playerHits{}, cues{}, shotsAt{}, shotHits{}, states{}, lost{}, playerHacks{},
       areaHits{}, npcWords{}, kills{};
   bool refuse{}, fail{};
+  // holdActions: an action asked of our NPC is not answered (our game is
+  // busy); the test answers for it.
+  bool holdActions{};
+  std::vector<proto::NpcAction> heldActions;
   // holdGives: an ask to give is not answered (our game is busy); the test
   // answers for it (gives).
   bool holdGives{};
@@ -144,6 +148,10 @@ struct Game {
         ++hacks;
       else if (const auto *action = std::get_if<events::NpcActionBy>(&event)) {
         ++actions;
+        if (holdActions) {
+          heldActions.push_back(action->action);
+          continue;
+        }
         endpoint->SendNpcActionReply(
             action->action.player,
             {.npc = action->action.npc, .kind = action->action.kind, .accepted = true});
@@ -1319,6 +1327,41 @@ TEST_CASE("an owner whose world is rebuilt leaves its NPCs to who stays; the hos
   CHECK(s->a->OwnsNpc(7));
   CHECK(s->h.lost == 2);
   CHECK(s->h.running.empty());
+}
+
+// sim-fuzz --players 3, seed 804063: the guest asked to act on the host's
+// NPC; the host's world was rebuilt (a fast travel) in the frame the request
+// came, before its game answered, and the guest inherited the NPC: the host's
+// answer reached the game that now runs it.
+TEST_CASE("the host's answer to an action on an NPC it gave away since is not said") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 30);
+  s->h.Announce(7, {28.f, 0.f, 0.f});
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(7); }));
+  s->h.holdActions = true;
+  s->a->SendNpcAction({.npc = 7, .kind = proto::NpcActionKind::Grab});
+  REQUIRE(s->Until([&] { return !s->h.heldActions.empty(); }));
+  const auto asked = s->h.heldActions.front();
+  CHECK(asked.player == s->a->You());
+
+  s->host->BumpEpoch(proto::kEpochFastTravel);
+  CHECK_FALSE(s->host->OwnsNpc(7));
+  s->host->SendNpcActionReply(asked.player,
+                              {.npc = asked.npc, .kind = asked.kind, .accepted = true});
+  REQUIRE(s->Until([&] { return s->ga.running.contains(7); }));
+  s->For(300ms);
+  CHECK(s->ga.replies == 0);
+  CHECK(s->a->OwnsNpc(7));
+
+  // Its own NPC, still its game's: answered as ever.
+  s->h.Announce(8, {31.f, 0.f, 0.f});
+  REQUIRE(s->Until([&] { return s->ga.proxies.contains(8); }));
+  s->h.heldActions.clear();
+  s->a->SendNpcAction({.npc = 8, .kind = proto::NpcActionKind::Grab});
+  REQUIRE(s->Until([&] { return !s->h.heldActions.empty(); }));
+  s->host->SendNpcActionReply(asked.player, {.npc = 8, .kind = asked.kind, .accepted = true});
+  REQUIRE(s->Until([&] { return s->ga.replies == 1; }));
 }
 
 // sim-fuzz --players 4, seed 6004: a guest whose world was rebuilt before an
