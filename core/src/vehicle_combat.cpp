@@ -149,6 +149,12 @@ void OwnBodies::Clear() {
 }
 
 bool Supersedes(const proto::VehicleDamage &kept, const proto::VehicleDamage &incoming) {
+  // A player's game counts its car's revisions from 1 again when it starts
+  // again (back from a crash under its player id): its first word is newer
+  // than anything its old game said. (A shared vehicle's new owner counts on
+  // from its giver's.)
+  if (!proto::IsStreetCar(incoming.vehicle) && incoming.revision == 1 && kept.revision != 1)
+    return true;
   return static_cast<std::int32_t>(incoming.revision - kept.revision) > 0;
 }
 
@@ -294,8 +300,12 @@ proto::Gunner Turrets::Change(proto::VehicleRef vehicle, proto::PlayerId gunner,
 
 std::vector<proto::Gunner> Turrets::Ask(const proto::GunnerRequest &request) {
   std::vector<proto::Gunner> changed;
+  // Never its owner (its own car's guns are its own). A shared vehicle's
+  // owner is not its announcer once handed over: the endpoint refuses its
+  // owner's own asks (pass 6: its announcer, a passenger now, was refused).
   if (request.player == proto::kNoPlayer ||
-      request.player == proto::OwnerOfVehicle(request.vehicle))
+      (!proto::IsStreetCar(request.vehicle) &&
+       request.player == proto::OwnerOfVehicle(request.vehicle)))
     return changed;
   const auto it = m_seats.find(request.vehicle);
   if (request.leave) {
