@@ -230,7 +230,11 @@ not drawn on …: WHY` once per reason. The widget has one cursor, the
     ours forced on it, and the choice keys are the game's (before
     2026-12-15 the highlight jumped to our cursor on the guest's own hub
     and its apply sent the host a suggestion; read offline, not run). A
-    host's hub a guest is too far for closes the one before it. To see in game: the tag against
+    host's hub a guest is too far for closes the one before it. Nor is the
+    board touched then: a stand-in shown or closed while the game's own hub
+    is active is on the widget alone, never written over the game's hubs
+    (which took a vendor's options off for a frame at least; read offline
+    2026-12-16, not run). To see in game: the tag against
     the game's own, the options of a timed hub. Test: `tandem-peer join
 --hover N` (the mock's cursor on option N of every hub), the story verb
     `hover ID INDEX` (the mock host's). The host's test hub (`cmd story
