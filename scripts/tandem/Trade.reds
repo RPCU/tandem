@@ -110,12 +110,17 @@ public class TandemTradeTable {
   public func Tick(now: Float, you: Uint32) -> Void {
     this.m_now = now;
     this.m_you = you;
-    for event in TandemTrade.TradeTakeEvents() {
-      this.On(event);
+    let player = GetPlayer(this.m_game);
+    // The host's words wait for a V to apply them to: a commit or a give
+    // back taken with none was gone (Apply and GiveBack had nowhere to put
+    // what came, pass 6).
+    if IsDefined(player) {
+      for event in TandemTrade.TradeTakeEvents() {
+        this.On(event);
+      }
     }
     this.SaveLock(this.HeldOut());
     this.Restamp();
-    let player = GetPlayer(this.m_game);
     if you == 0u || !IsDefined(player) {
       // Out of the session: whatever was open went with it.
       this.HidePrompt();
