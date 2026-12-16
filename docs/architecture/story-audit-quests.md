@@ -12,7 +12,7 @@ class them; its flags are the instances where a rule's answer is to check in gam
 | --- | --- | --- | --- | --- |
 | `teleport` | The quest teleports the host's V outside a scene of tier 2+ | a guest within 40 m in the last 8 s goes along (Travel.reds TakenAlong); a farther one gets one offer, Join NAME | 759 | 76 |
 | `teleport-scene` | The scene teleports the host's V | a guest in the moment watches once the host is over 150 m away (Spectator, reason c); nearer, it stays where it stood | 127 | 41 |
-| `inventory-gate` | The quest waits on an item in the host's V's inventory that is no session item (not tagged Quest, no keycard) | the condition reads the host's V's inventory alone (questInventory_ConditionType, §13.347): a guest's pickup of it never satisfies it, unless the pickup was a quest interaction done by the host's V (Interact.reds); a Quest-tagged item or a keycard goes to the host's V whoever looted it (loot.md) | 415 | 158 |
+| `inventory-gate` | The quest waits on an item in the host's V's inventory that is no session item (not tagged Quest, no keycard) | the condition reads the host's V's inventory alone (questInventory_ConditionType, §13.347): a guest's pickup of it never satisfies it, unless the pickup was a quest interaction done by the host's V (Interact.reds); a Quest-tagged item or a keycard goes to the host's V whoever looted it (loot.md) | 417 | 158 |
 | `mount-driver` | The quest waits for the host's V at the wheel | the condition reads the host's own V only (questCharacterMount_ConditionType, §13.347): a guest in that driver's seat blocks it until it leaves; the host's scene vehicle refuses a guest the wheel (transit.md), any other car does not (a limit) | 118 | 33 |
 | `trigger-vehicle` | An area fires for a vehicle, not for V | it fires for the host's own body of that vehicle crossing it, whoever drives (§13.347): a host's car a guest drives by hand-over counts; a guest's own car is a copy on the host and never does (a limit) | 128 | 13 |
 | `no-return` | A point of no return or an end-game save | the host's own warning; a guest is told nothing (plan 7) | 96 | 3 |
@@ -24,7 +24,7 @@ class them; its flags are the instances where a rule's answer is to check in gam
 | `guest-teleport` | An open-world phase teleports V | a guest's own game moves its V | 54 | 6 |
 | `guest-tier` | An open-world phase sets V's tier | a guest's own game holds its V | 4 | 2 |
 | `root-node` | A node of the root graph that is no flow node | the root runs on a guest (quests.cpp OwnerOf) | 1 | 1 |
-| `class-by-parent` | A phase met both under the open world and under the story | its class on a guest depends on which parent started it | 59 | 6 |
+| `class-by-parent` | A phase met both under the open world and under the story | its class on a guest depends on which parent started it | 60 | 6 |
 | `router` | A story phase the router rule runs on a guest | its gating nodes run; each phase it starts is classed by itself | 28 | 3 |
 
 ## Restrictions
@@ -39,7 +39,7 @@ moment; **own** the host's own activity.
 <!-- prettier-ignore -->
 | Record | Tags | Rule | Times |
 | --- | --- | --- | --- |
-| `GameplayRestriction.NoPhone` | NoPhone | phone | 216 |
+| `GameplayRestriction.NoPhone` | NoPhone | phone | 217 |
 | `GameplayRestriction.NoCombat` | NoCombat, NoQuickHacks, NoGrenadeOrGadget | weapons | 200 |
 | `GameplayRestriction.NoTimeSkip` | NoTimeSkip | worn | 149 |
 | `GameplayRestriction.VehicleNoSummoning` | VehicleNoSummoning | ride | 106 |
@@ -897,17 +897,17 @@ V must mount (Driver) 3; area trigger (the host's V) 23; condition on V's equipp
 
 ### mq058
 
-V must mount (any seat) 7; area trigger (the host's V) 4; call 1; condition on V's equipped item 2; condition on V's inventory 3; condition on V's prereq 1; condition on detection or combat 5; hub 2; interaction awaited 10; item taken from V 3; message 73; minigame 1; restriction: own 2; restriction: phone 5; restriction: ride 12; restriction: weapons 3; restriction: worn 2; reward 1; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 1.
+V must mount (any seat) 8; area trigger (the host's V) 4; call 1; condition on V's equipped item 2; condition on V's inventory 3; condition on V's prereq 1; condition on detection or combat 5; hub 2; interaction awaited 10; item taken from V 3; message 73; minigame 1; restriction: own 2; restriction: phone 5; restriction: ride 12; restriction: weapons 3; restriction: worn 2; reward 1; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 1.
 
 - `inventory-gate` (3): `mq058_quest_hook.questphase` (item 0xbf5e188ec)
 
 ### mq059
 
-V must mount (any seat) 4; area trigger (the host's V) 31; checkpoint: saveLock 1; condition on V's body type 1; condition on V's inventory 1; condition on V's inventory (a session item: the host's V gets it) 1; condition on V's lifepath 2; condition on detection or combat 1; hub 1; interaction awaited 14; item taken from V 1; message 17; minigame 1; restriction: ride 2; reward 1; scene: tier 2 to 4 (in the moment) 1.
+V must mount (any seat) 4; area trigger (the host's V) 30; checkpoint: saveLock 1; condition on V's body type 1; condition on V's inventory 1; condition on V's inventory (a session item: the host's V gets it) 1; condition on V's lifepath 2; condition on detection or combat 1; hub 1; interaction awaited 14; item taken from V 1; message 18; minigame 1; restriction: ride 2; reward 1; scene: tier 2 to 4 (in the moment) 1.
 
 ### mq060
 
-V must mount (Driver) 16; area trigger (the host's V) 29; checkpoint: saveLock 1; condition on V's equipped item 2; condition on V's money 1; fade 5; hub 3; hub option on V's money 1; interaction awaited 2; message 4; plays as another character 1; restriction: mode 2; restriction: own 1; restriction: phone 2; restriction: weapons 2; restriction: worn 5; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 3; teleport of V (phase) 1; teleport of V (scene) 7; time set 4.
+V must mount (Driver) 16; area trigger (the host's V) 30; checkpoint: saveLock 1; condition on V's equipped item 2; condition on V's money 1; fade 5; hub 3; hub option on V's money 1; interaction awaited 2; message 4; plays as another character 1; restriction: mode 2; restriction: own 1; restriction: phone 2; restriction: weapons 2; restriction: worn 5; scene: tier 1 (free) 1; scene: tier 2 to 4 (in the moment) 3; teleport of V (phase) 1; teleport of V (scene) 7; time set 4.
 
 - `mount-driver` (16): `mq060_docks.questphase` (#mq060_muramasa_naked); `mq060_docks.questphase` (#mq060_muramasa_naked_as); `mq060_docks.questphase` (#mq060_muramasa_naked_as_nr); `mq060_docks.questphase` (#mq060_muramasa_naked_as_ns); `mq060_docks.questphase` (#mq060_muramasa_naked_as_ns_nr); `mq060_docks.questphase` (#mq060_muramasa_naked_nr); and 10 more
 
@@ -917,7 +917,7 @@ V must mount (Driver) 16; area trigger (the host's V) 29; checkpoint: saveLock 1
 
 ### mq061
 
-V must mount (any seat) 26; area trigger (the host's V) 122; call 48; condition on V's build 2; condition on V's inventory 2; condition on detection or combat 68; fade 14; hub 38; hub option on V's build 1; interaction awaited 2; item given to V 1; item taken from V 6; message 7; restriction: mode 6; restriction: own 8; restriction: ride 2; restriction: weapons 3; restriction: worn 4; reward 1; scene: tier 1 (free) 2; scene: tier 2 to 4 (in the moment) 12; teleport of V (scene) 1.
+V must mount (any seat) 11; area trigger (the host's V) 97; call 45; condition on V's build 2; condition on V's inventory 2; condition on detection or combat 40; fade 14; hub 38; hub option on V's build 1; interaction awaited 2; item given to V 1; item taken from V 6; message 7; restriction: mode 6; restriction: own 8; restriction: ride 2; restriction: weapons 3; restriction: worn 4; reward 1; scene: tier 1 (free) 2; scene: tier 2 to 4 (in the moment) 12; teleport of V (scene) 1.
 
 - `inventory-gate` (2): `mq061_kabuki.questphase` (item 0x1b3aa8e193)
 
@@ -925,7 +925,7 @@ V must mount (any seat) 26; area trigger (the host's V) 122; call 48; condition 
 
 ### mq062
 
-area trigger (an NPC or a vehicle) 2; area trigger (the host's V) 104; call 38; condition on V's body type 4; condition on V's difficulty 4; condition on V's equipped item 21; condition on V's gender 1; condition on V's inventory 6; condition on V's inventory (a session item: the host's V gets it) 5; condition on V's lifepath 15; condition on V's prereq 22; condition on V's stat 3; condition on detection or combat 47; fade 7; hub 84; hub option on V's lifepath 2; hub: timed 8; interaction awaited 76; item given to V 9; item taken from V 13; message 118; minigame 2; restriction: mode 1; restriction: own 2; restriction: phone 6; restriction: ride 1; restriction: weapons 1; restriction: worn 14; reward 5; scene: tier 1 (free) 5; scene: tier 2 to 4 (in the moment) 12; teleport of V (phase) 2; teleport of V (scene) 4; tier 2 set by a phase 1; time set 8.
+area trigger (an NPC or a vehicle) 3; area trigger (the host's V) 105; call 38; condition on V's body type 4; condition on V's difficulty 4; condition on V's equipped item 21; condition on V's gender 1; condition on V's inventory 6; condition on V's inventory (a session item: the host's V gets it) 5; condition on V's lifepath 15; condition on V's prereq 22; condition on V's stat 3; condition on detection or combat 47; fade 7; hub 93; hub option on V's lifepath 2; hub: timed 8; interaction awaited 76; item given to V 9; item taken from V 13; message 118; minigame 2; restriction: mode 1; restriction: own 2; restriction: phone 6; restriction: ride 1; restriction: weapons 1; restriction: worn 14; reward 5; scene: tier 1 (free) 5; scene: tier 2 to 4 (in the moment) 12; teleport of V (phase) 2; teleport of V (scene) 4; tier 2 set by a phase 1; time set 8.
 
 - `inventory-gate` (1): `mq062_stealth_monitoring.questphase` (Keycards.mq062_stealth_monitoring_computer_keycard)
 
@@ -949,6 +949,6 @@ Flags: `class-by-parent` 2, `guest-teleport` 2, `inventory-gate` 149, `mount-dri
 
 ## Open world and the rest
 
-3 entries, together: V must mount (Driver) 1; V must mount (any seat) 137; area trigger (an NPC or a vehicle) 218; area trigger (the host's V) 4830; call 539; checkpoint: saveLock 20; condition on V's account reward 41; condition on V's body type 64; condition on V's build 8; condition on V's difficulty 107; condition on V's equipped item 23; condition on V's gender 57; condition on V's inventory 160; condition on V's inventory (a session item: the host's V gets it) 24; condition on V's lifepath 97; condition on V's money 13; condition on V's stat 8; condition on V's street cred 26; condition on detection or combat 332; fade 74; hub 412; hub option on V's build 4; hub option on V's inv 1; hub option on V's lifepath 3; hub option on V's money 9; hub: timed 3; interaction awaited 394; item given to V 20; item taken from V 30; message 114; plays as another character 1; restriction: mode 16; restriction: own 19; restriction: phone 40; restriction: ride 14; restriction: weapons 27; restriction: worn 57; reward 47; scene: a partner among others (shared) 4; scene: private while V is undressed 7; scene: tier 1 (free) 119; scene: tier 2 to 4 (in the moment) 92; teleport of V (phase) 50; teleport of V (scene) 32; tier 2 set by a phase 4; tier 3 set by a phase 1; time set 37.
+3 entries, together: V must mount (Driver) 1; V must mount (any seat) 137; area trigger (an NPC or a vehicle) 218; area trigger (the host's V) 4833; call 539; checkpoint: saveLock 20; condition on V's account reward 41; condition on V's body type 64; condition on V's build 8; condition on V's difficulty 107; condition on V's equipped item 29; condition on V's gender 57; condition on V's inventory 162; condition on V's inventory (a session item: the host's V gets it) 24; condition on V's lifepath 97; condition on V's money 13; condition on V's stat 8; condition on V's street cred 26; condition on detection or combat 332; fade 74; hub 412; hub option on V's build 4; hub option on V's inv 1; hub option on V's lifepath 3; hub option on V's money 9; hub: timed 3; interaction awaited 394; item given to V 22; item taken from V 30; message 150; plays as another character 1; restriction: mode 16; restriction: own 19; restriction: phone 41; restriction: ride 14; restriction: weapons 27; restriction: worn 57; reward 48; scene: a partner among others (shared) 4; scene: private while V is undressed 7; scene: tier 1 (free) 119; scene: tier 2 to 4 (in the moment) 92; teleport of V (phase) 50; teleport of V (scene) 32; tier 2 set by a phase 4; tier 3 set by a phase 1; time set 37.
 
-Flags: `class-by-parent` 55, `guest-story-scene` 7, `guest-teleport` 49, `guest-tier` 3, `inventory-gate` 130, `mount-driver` 1, `root-node` 1, `router` 27, `scene-missing` 2, `scene-no-player` 2, `teleport` 76, `teleport-scene` 3, `trigger-vehicle` 57.
+Flags: `class-by-parent` 56, `guest-story-scene` 7, `guest-teleport` 49, `guest-tier` 3, `inventory-gate` 132, `mount-driver` 1, `root-node` 1, `router` 27, `scene-missing` 2, `scene-no-player` 2, `teleport` 76, `teleport-scene` 3, `trigger-vehicle` 57.

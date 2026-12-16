@@ -200,7 +200,9 @@ undressed`, `a partner among others`), no longer as the flags
 - **Defaults.** A property the file omits has its class's default; where
   that default was not checked in the exe (`questTriggerCondition.type`
   absent in 55% of 21,883), the tool keeps it apart (`default`).
-- **The version.** The archives cached are 2.51's (2026-12-14). Against
+- **The version.** The archives cached are 2.51's (2026-12-14), and so
+  is the baseline (written on the game machine's full cache, 2026-12-16;
+  every catalogue `exceptions:check --strict` regenerates matched). Against
   2.50's baseline, 2.51 moved seven: mq058 (one more mount), mq059 (other
   instances), mq060 (one more area trigger), mq061 (mounts 26 to 11, area
   triggers 122 to 97, calls 48 to 45, combat conditions 68 to 40), mq062
