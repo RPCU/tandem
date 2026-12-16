@@ -379,6 +379,26 @@ TEST_CASE("referee: our death of an NPC crossing the host's move of it to an hei
   CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
 }
 
+TEST_CASE("referee: an NPC first heard of gone, then shown, is not another NPC") {
+  // sim-fuzz --players 3, seed 803011: our game back under its old id (a
+  // fresh referee); the host gave the NPCs of our old run to player 3, told
+  // us they were away (we were not linked with 3), then showed them on the
+  // link's resync.
+  auto guest = Guest();
+  const proto::NpcId oldRun = regions::MakeNpcId(2, 1);
+  guest.Received(1, proto::Regions{.revision = 1, .pairs = {1, 1, 2, 2, 3, 3}}, kSecond);
+  guest.Received(1, proto::NpcOwner{.npc = oldRun, .owner = 3}, kSecond);
+  guest.Received(1, proto::NpcGone{.npc = oldRun, .reason = proto::kGoneAway}, kSecond);
+  guest.Received(1, proto::Regions{.revision = 2, .pairs = {1, 1, 2, 2, 3, 3, 2, 3}},
+                 kSecond + 100'000);
+  guest.Received(1, proto::NpcSpawn{.npc = oldRun, .record = 7}, kSecond + 100'000);
+  CHECK(Rules(guest).empty());
+  // Announced once, the same id as another record: reused.
+  guest.Received(1, proto::NpcGone{.npc = oldRun, .reason = proto::kGoneAway}, 2 * kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = oldRun, .record = 8}, 3 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+}
+
 TEST_CASE("referee: a request for an NPC that left the record goes to its announcer") {
   // sim-fuzz --players 4, seed 604010: the host inherited player 2's NPC,
   // let it go (its NpcSet to player 2 left it out), then passed player 2 a
