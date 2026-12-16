@@ -743,14 +743,39 @@ await() {
   done
   return 1
 }
+# loaded PATTERN SECS: expect a line a save's load says once it plays,
+# Space every 12 s while it has not come: on an instance (2.51 without Load
+# Begone) the loading screen ends on "Press Space to continue" and the game
+# waits there (coop-campaign-open, sweep 2026-12-16). The Steam game's Load
+# Begone passes it: there, a plain expect.
+loaded() {
+  local start=$SECONDS
+  if [ -n "$instance" ] && [ "$instance" != main ]; then
+    while ((SECONDS - start < $2)); do
+      await "$1" 12 >/dev/null && break
+      note "a loading screen may wait for a key: Space"
+      $game key 57 >/dev/null 2>&1 || true
+    done
+  fi
+  expect "$1" $(($2 - (SECONDS - start) > 1 ? $2 - (SECONDS - start) : 1))
+}
 # menu_up: past the title screen an exit to the main menu lands on (2.51
 # without Load Begone: "Press Space to continue", 2026-12-14). The menu, and
 # its command tick (Coop.reds OnTandemTick), come only after a key; Space
 # only while a command is not taken (Space on the menu itself would pick).
+# Up means a command taken twice, 5 s apart: the menu took commands, showed
+# a co-op page, then the title screen came over it and took no more
+# (coop-arrive-load, coop-join-errors, coop-continue-campaign, sweep
+# 2026-12-16, the title in each failure's screenshot). [unknown] whether
+# 5 s is enough: not yet run in game.
 menu_up() {
-  local i f="$dir/red4ext/plugins/tandem/tandem.cmd"
+  local i f="$dir/red4ext/plugins/tandem/tandem.cmd" ask
+  ask="cat > '$f.new' && mv -f '$f.new' '$f'; for i in \$(seq 1 100); do [ -e '$f' ] || exit 0; sleep 0.05; done; exit 1"
   for i in 1 2 3 4 5 6; do
-    printf 'coop status\n' | remote "cat > '$f.new' && mv -f '$f.new' '$f'; for i in \$(seq 1 100); do [ -e '$f' ] || exit 0; sleep 0.05; done; exit 1" && return 0
+    if printf 'coop status\n' | remote "$ask"; then
+      sleep 5 # (the title screen's late arrival, above)
+      printf 'coop status\n' | remote "$ask" && return 0
+    fi
     note "the title screen holds the main menu: Space ($i)"
     $game key 57 >/dev/null 2>&1 || true
     sleep 3

@@ -406,6 +406,14 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   that must not change) or a screenshot stays, as short as its outcome
   needs, with a comment.
 
+- **Keys an instance waits for** (2.51 instances have no Load Begone): an
+  exit to the main menu can land on the title screen, "Press Space to
+  continue" (`menu_up`: Space until the menu takes a command twice, 5 s
+  apart), and a save loaded from the menu ends on the loading screen's
+  prompt (`loaded REGEX SECS`: an `expect` that presses Space every 12 s
+  until the line comes; a plain `expect` on the Steam game). The 5 s and
+  the 12 s are `[unknown]` (sweep 2026-12-16; not yet run in game).
+
 - **Order** (`--list` prints it): the two games' ones after the others,
   then grouped by `ensure` line, role and
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,

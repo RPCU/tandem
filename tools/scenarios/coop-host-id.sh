@@ -26,7 +26,7 @@ menu_up
 cmd coop join "$code"
 expect 'coop: main menu page save:' 15
 cmd coop pick continue
-expect 'session: starting as join of code' 120
+loaded 'session: starting as join of code' 120
 expect 'in the session as player [0-9]+' 60
 expect "the host's ID heard: [0-9a-f]{8}" 30
 expect 'campaign: our V noted for id:[0-9a-f]{32}' 10
@@ -55,7 +55,7 @@ expect 'coop: main menu: tandem-peer is joinable: by its host ID' 10
 expect 'coop: main menu page save:.*Your V from last time' 15
 cmd coop pick your v from last time
 expect 'join by host ID through relay' 10
-expect 'session: starting as join' 120
+loaded 'session: starting as join' 120
 expect 'in the session as player [0-9]+' 60
 reject 'session: starting as join of code'
 expect_peer '\+ player [0-9]+ \(' 30

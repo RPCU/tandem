@@ -24,7 +24,7 @@ cmd coop join "$here:27450"
 expect 'coop: main menu page save:.*Create a new V.*Continue' 15
 cmd coop pick continue
 expect 'session: the join arrives beside the host' 10
-expect 'session: starting as join of' 90
+loaded 'session: starting as join of' 90
 expect 'in the session as player [0-9]+' 60
 expect 'campaign: our V noted for [0-9.]+:[0-9]+ \(playthrough' 30
 expect 'coop notice: Joined tandem-peer.s session \[Session-JoinedOf\]' 150
@@ -33,13 +33,13 @@ expect 'coop: left the session' 10
 # Back in our own world: the save it can make now, offered in words.
 expect 'coop notice: Back in your own world\. Your V keeps all it earned in tandem-peer.s game.*\[Saves-Offer\]' 60
 # The next time: the host in Join a game, our V from last time first.
+# The main menu up, its saves read again after its world came (a pick
+# taken while it reads them loads nothing: coop-campaign-open). One read
+# per exit, from the mark before it (a second expect of it after the exit
+# waited for a read that never came, sweep 2026-12-16).
+mark
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
-expect 'campaign: reading the metadata of [0-9]+ save' 30
-menu_up
-# The main menu up, its saves read again after its world came (a pick
-# taken while it reads them loads nothing: coop-campaign-open).
-mark
 # (On 2.51 the menu reads its saves before its world line, which a second
 # exit did not log at all: the read is the menu's sign.)
 expect 'campaign: reading the metadata of [0-9]+ save' 30
@@ -57,7 +57,7 @@ mark
 cmd coop pick your v from last time
 expect 'coop: main menu: joining with your V from last time: save [0-9]+' 10
 expect 'session: the join arrives beside the host' 10
-expect 'session: starting as join of' 120
+loaded 'session: starting as join of' 120
 expect 'in the session as player [0-9]+' 60
 expect 'coop notice: Joined tandem-peer.s session \[Session-JoinedOf\]' 150
 cmd coop leave

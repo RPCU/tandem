@@ -1362,7 +1362,7 @@ def format_leads(fmt):
 # ---------------------------------------------------------------- scenarios
 # (The partner of a two-game scenario is a game too.)
 GAME_CALLS = {"expect": 1, "reject": 1, "at_most": 2, "expect_partner": 1, "reject_partner": 1,
-              "await_report": 2, "await_preport": 2}
+              "await_report": 2, "await_preport": 2, "loaded": 1}
 # A query's WHAT after these many words: query VAR WHAT, await_value VAR OP
 # WANT SECS WHAT, await_changed VAR BEFORE HOW SECS WHAT (tools/scenario.sh).
 QUERY_CALLS = {"query": 2, "pquery": 2, "await_value": 5, "await_pvalue": 5, "await_changed": 5}
@@ -1810,7 +1810,7 @@ ONE_WORD_RE = "(?:)"  # before a one-word variable in a pattern (ere_to_python)
 
 
 # What waits for a line to come (not what counts or refuses one).
-AWAITED = {"expect", "expect_partner", "expect_peer", "expect_peer2", "await_report", "await_preport"}
+AWAITED = {"expect", "loaded", "expect_partner", "expect_peer", "expect_peer2", "await_report", "await_preport"}
 # A number of a pattern's own text, between words ("m: 0 s", "upgraded 2.00 ").
 NUMBER = re.compile(r"(?<![\w.])-?[0-9]+(?:\.[0-9]+)?(?![\w.])")
 

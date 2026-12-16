@@ -20,7 +20,7 @@ cmd coop join 192.0.2.1:27450
 expect 'coop: main menu page save:' 15
 cmd coop pick continue
 expect 'session: the join arrives beside the host' 10
-expect 'session: starting as join of 192\.0\.2\.1' 120
+loaded 'session: starting as join of 192\.0\.2\.1' 120
 expect 'coop notice: Can.t reach 192\.0\.2\.1:[0-9]+ yet .*\[Session-JoinRetrying\]' 120
 expect 'join: given up on 192\.0\.2\.1:[0-9]+: no answer for a minute' 120
 expect 'coop notice: Couldn.t join 192\.0\.2\.1:[0-9]+: .*\[Session-JoinGaveUp\]' 10
@@ -52,7 +52,7 @@ expect 'setting: relay = .* \(saved to tandem.ini\)' 10
 cmd coop join AAA-AAA
 expect 'coop: main menu page save:' 15
 cmd coop pick continue
-expect 'session: starting as join of code AAA-AAA' 120
+loaded 'session: starting as join of code AAA-AAA' 120
 expect 'join: given up on code AAA-AAA: (no session has this join code|the join code led to no session)' 120
 expect 'coop notice: Couldn.t join code AAA-AAA: .*\[Session-JoinGaveUp\]' 10
 cmd coop set relay "$old"
