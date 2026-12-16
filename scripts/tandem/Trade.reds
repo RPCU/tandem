@@ -725,7 +725,8 @@ public class TandemTradeTable {
     }
     let player = GetPlayer(this.m_game);
     let have = GameInstance.GetTransactionSystem(this.m_game).GetItemQuantity(player, MarketSystem.Money());
-    this.m_money = Max(Min(money, have), 0);
+    // (The protocol carries at most 99,999,999: proto::kMaxTradeMoney.)
+    this.m_money = Max(Min(Min(money, have), 99999999), 0);
     if money > have {
       this.Notice("Trade-YouHave", 3.0, s"\(have)");
     }
@@ -736,7 +737,7 @@ public class TandemTradeTable {
     if this.Frozen() {
       return;
     }
-    this.m_asks = Max(asks, 0);
+    this.m_asks = Max(Min(asks, 99999999), 0);
     this.SendOffer();
   }
 
@@ -810,16 +811,40 @@ public class TandemTradeTable {
 
   // We agreed: our side leaves our inventory now, all of it (StillHeld read
   // it in this same frame), held by the seat (side 4) until the host's word.
+  // Exactly what the seat holds leaves, never our own list's figures: a give
+  // back or a commit counts side 4 (the seat clamps eddies to the protocol's
+  // most; removed beyond it, the rest was gone for good, pass 6).
   private func Hold() -> Void {
     let player = GetPlayer(this.m_game);
     let ts = GameInstance.GetTransactionSystem(this.m_game);
     for stack in this.m_stacks {
-      ts.RemoveItem(player, stack.id, stack.quantity);
+      let held = this.HeldOf(stack.id);
+      if held > 0 {
+        ts.RemoveItem(player, stack.id, held);
+      }
     }
-    if this.m_money > 0 {
-      ts.RemoveItem(player, MarketSystem.Money(), this.m_money);
+    let money = TandemTrade.TradeMoney(4);
+    if money > 0 {
+      ts.RemoveItem(player, MarketSystem.Money(), money);
     }
     this.SaveLock(this.HeldOut());
+  }
+
+  // How many of that item the seat holds for the table (side 4, by record
+  // and seed as SendOffer wrote it).
+  private func HeldOf(id: ItemID) -> Int32 {
+    let seed = Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) ? ItemID.GetRngSeed(id) : 0u;
+    let record = ItemID.GetTDBID(id);
+    let count = TandemTrade.TradeItemCount(4);
+    let i = 0;
+    while i < count {
+      let item = TandemTrade.TradeItemAt(4, i);
+      if item.record == record && item.seed == seed {
+        return item.quantity;
+      }
+      i += 1;
+    }
+    return 0;
   }
 
   // No save of our game while our side is held out of it: a save then would
