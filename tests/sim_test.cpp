@@ -407,6 +407,62 @@ TEST_CASE("sim: a reviver that is hit or goes down calls its revive off") {
   CHECK(v.Self().life == proto::Life::Out);
 }
 
+// A save loaded inside the session puts our V on foot, and its game says so,
+// as the game's new scripts do (sim-fuzz --players 4, seed 5019: the host
+// rode in player 2's car, loaded a save and said nothing; player 2 left, and
+// the host's seat, still in player 2's car, went to a guest joining again).
+TEST_CASE("sim: a V riding when a save of its own loads says it is on foot") {
+  sim::Persona rider{.name = "rider", .what = "rides in its partner's car"};
+  rider.weights[static_cast<std::size_t>(sim::Goal::Ride)] = 1.f;
+  sim::Motion motion;
+  const sim::SimV::Config config{.host = true};
+  sim::SimV v(rider, config, sim::Random(1), nullptr, &motion);
+  sim::Scene scene;
+  scene.self = scene.host = 1;
+  scene.players[2] = {
+      .id = 2,
+      .heard = true,
+      .position = config.start + proto::Vec3{2.f, 0.f, 0.f},
+      .seat = {.player = 2, .vehicle = 0x277002deb0, .seat = 0xb000b1d029d0cea0, .owner = 2}};
+  sim::Outbox out;
+  std::uint64_t now = kSecond;
+  for (; now < 6 * kSecond && v.Self().seat.vehicle == 0; now += 33'000)
+    v.Tick(now, scene, out);
+  REQUIRE(v.Self().seat.vehicle != 0);
+  CHECK(v.Self().seat.owner == 2);
+  struct Said {
+    std::vector<proto::Seat> seats;
+    bool up{};
+  };
+  const auto read = [](const sim::Outbox &said) {
+    Said found;
+    for (const auto &outgoing : said) {
+      if (const auto *seat = std::get_if<proto::Seat>(&outgoing.message))
+        found.seats.push_back(*seat);
+      if (const auto *vitals = std::get_if<proto::Vitals>(&outgoing.message))
+        found.up = vitals->life == proto::Life::Up;
+    }
+    return found;
+  };
+  out.clear();
+  v.SaveLoaded(now + 100'000, out);
+  CHECK(v.Self().seat.vehicle == 0);
+  auto said = read(out);
+  REQUIRE(said.seats.size() == 1);
+  CHECK(said.seats[0].vehicle == 0);
+  CHECK(said.seats[0].owner == proto::kNoPlayer);
+  CHECK_FALSE(said.up); // up already: nothing to say of its life
+  // Down when the save loads: up again, said too.
+  v.HitBy({.player = 1, .physical = 500.f}, now + 200'000, scene, out);
+  REQUIRE(v.Self().life != proto::Life::Up);
+  out.clear();
+  v.SaveLoaded(now + 300'000, out);
+  CHECK(v.Self().life == proto::Life::Up);
+  said = read(out);
+  CHECK(said.seats.size() == 1);
+  CHECK(said.up);
+}
+
 // Simulated games against each other, refereed both ways: no rule broken,
 // the world and its record in step.
 TEST_CASE("sim: simulated games against each other break no rule") {

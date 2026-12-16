@@ -362,7 +362,9 @@ session none the worse; one seed in four the host loads a save of its own
 inside the session at 30–35 % of the run, one in four the last guest at
 50 %, one in four both (`Game::LoadSave`: what the net thread does at
 `Runtime::TakeWorldAnew`, `Endpoint::OurWorldAnew` and a guest's
-`AskResync`, its world's NPCs, cars, doors and V's state the save's).
+`AskResync`, its world's NPCs, cars, doors and V's state the save's, said
+again as the game's new scripts say it: its look, its hands, on foot,
+`SimV::SaveLoaded`).
 Chaos guests leave, vanish and return as in a pair.
 
 Every wire is refereed. `PartyCheck` (`game.cpp`) holds, with the pair's

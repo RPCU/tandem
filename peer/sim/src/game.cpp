@@ -274,12 +274,8 @@ void Game::LoadSave() {
   m_holding = false;
   m_streets.Rejoined();
   m_social.Rejoined();
-  const bool wasUp = m_v.Self().life == p::Life::Up;
-  m_v.Rejoined(nowUs);
   Outbox out;
-  m_v.Introduce(out);
-  if (!wasUp)
-    out.push_back({p::Vitals{.life = p::Life::Up}});
+  m_v.SaveLoaded(nowUs, out);
   Route(out, nowUs);
 }
 
