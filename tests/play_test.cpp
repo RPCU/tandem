@@ -150,6 +150,14 @@ TEST_CASE("a replay stands for the recorded player: positions, cars, NPCs, times
   CHECK(std::get<proto::NpcAction>(*play::Adapt(proto::NpcAction{.npc = 42}, mapping, 0)).npc ==
         101);
   CHECK_FALSE(play::Adapt(proto::NpcHit{.npc = 7}, mapping, 0));
+  // An effect an NPC put: its attacker as it maps, else one with no id.
+  const auto put = play::Adapt(
+      proto::NpcEffect{.npc = 42, .by = proto::kStrikeByNpc, .attacker = 42}, mapping, 0);
+  CHECK(std::get<proto::NpcEffect>(*put).npc == 101);
+  CHECK(std::get<proto::NpcEffect>(*put).attacker == 101);
+  const auto unmapped = play::Adapt(
+      proto::NpcEffect{.npc = 42, .by = proto::kStrikeByNpc, .attacker = 7}, mapping, 0);
+  CHECK(std::get<proto::NpcEffect>(*unmapped).attacker == 0);
   // Absolute times move with the replay.
   const auto radio = play::Adapt(proto::VehicleRadio{.trackStartUs = 1000}, mapping, 500);
   CHECK(std::get<proto::VehicleRadio>(*radio).trackStartUs == 1500);

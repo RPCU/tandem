@@ -120,6 +120,11 @@ struct TandemCombatRules : Red::IScriptable {
                                                    : combat::ProxyHitReport::None;
     return combat::StrikerBy(answer, driver);
   }
+  // A status effect another game's striker put on our NPC's proxy, put on
+  // our NPC (combat::PutsStrikersEffect).
+  static bool PutsStrikersEffect(std::int32_t by, bool body, bool damageOverTime) {
+    return combat::PutsStrikersEffect(static_cast<std::uint16_t>(by), body, damageOverTime);
+  }
   // A remote V's status effect worn for real by its puppet: a mark
   // (combat::WornForReal).
   static bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools,
@@ -149,5 +154,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(ForwardsEffectOf);
   RTTI_METHOD(StrikerOf);
   RTTI_METHOD(StrikerBy);
+  RTTI_METHOD(PutsStrikersEffect);
   RTTI_METHOD(WornForReal);
 });

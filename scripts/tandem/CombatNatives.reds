@@ -223,6 +223,11 @@ public native class TandemCombatRules extends IScriptable {
   // The proto::kStrikeBy* bits naming a reported striker (ReportOf's
   // answer; driver: the vehicle's driver has a session id).
   public static native func StrikerBy(report: Int32, driver: Bool) -> Int32
+  // The owner: a status effect another game's striker (by: its kStrikeBy
+  // bits) put on our NPC's proxy is put on our NPC (body: we have one of
+  // that striker), but an NPC's damage over time with no body of it here
+  // (combat::PutsStrikersEffect).
+  public static native func PutsStrikersEffect(by: Int32, body: Bool, damageOverTime: Bool) -> Bool
   // Every game: a remote V's status effect worn for real by its puppet, a
   // mark with no gameplay (no stats, stat pools, items, non-visual
   // effectors or AI data): what NPCs read on their target (a boss's grab).

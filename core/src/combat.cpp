@@ -212,6 +212,12 @@ ProxyHitReport ForwardsEffectOf(Striker striker, bool everyCopy) {
   return ProxyHitReport::None;
 }
 
+bool PutsStrikersEffect(std::uint16_t by, bool body, bool damageOverTime) {
+  const bool npcOnly =
+      (by & proto::kStrikeByNpc) && !(by & (proto::kStrikeByDevice | proto::kStrikeByVehicle));
+  return body || !npcOnly || !damageOverTime;
+}
+
 Striker StrikerOf(const HitFacts &hit) {
   if (hit.vehicleCollision)
     return hit.byOurV ? Striker::OurV : hit.vehicleOurs ? Striker::OurVehicle : Striker::Other;
