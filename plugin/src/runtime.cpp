@@ -26,6 +26,7 @@
 #include "tandem/scaling.hpp"
 #include "tandem/session.hpp"
 #include "tandem/settings.hpp"
+#include "tandem/takedowns.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -1429,12 +1430,12 @@ std::vector<ActionEvent> Runtime::TakeActionEvents() {
   // A player's request that waited behind a stall or a loading screen is void:
   // its V's grab or takedown is over on its game, which may not even be the
   // one now under that id (soak-host 2026-12-05, a stall of 144 s). The
-  // endpoint expects no answer past Endpoint::kAskLapsedUs. Answers, holds
-  // and cues are state: kept.
+  // endpoint expects no answer past Endpoint::kAskLapsedUs. A let-go stands
+  // (takedowns::VoidWhenLate). Answers, holds and cues are state: kept.
   const auto now = net::NowUs();
   std::erase_if(m_actionEvents, [&](const ActionEvent &event) {
     return event.kind == ActionEvent::Kind::Request && now > event.atUs &&
-           now - event.atUs > 3'000'000;
+           now - event.atUs > takedowns::kRequestStaleUs && takedowns::VoidWhenLate(event.action);
   });
   NoteDepth(3, m_actionEvents.size());
   return std::exchange(m_actionEvents, {});

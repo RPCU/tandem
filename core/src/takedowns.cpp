@@ -92,4 +92,8 @@ std::int32_t Late(std::int32_t kind, bool finisherHolds, bool dead, bool defeate
 bool NeedsScene(std::int32_t kind) {
   return kind != kRelease && kind != kDrop && kind != kThrow && kind != kDispose;
 }
+
+bool VoidWhenLate(std::int32_t kind) {
+  return kind != kRelease && kind != kDrop && kind != kThrow && kind != kDispose;
+}
 } // namespace tandem::takedowns

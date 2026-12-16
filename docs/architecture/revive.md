@@ -290,7 +290,6 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   fallback); in a car (built 2026-11-21, above): whether the stand-up and
   the forced exit play right from the death state in a seat; whether the
   fast travel's jump and loading screen play right from the death state
-  (Viktor's); the reviver's own kneeling animation;
-  localized prompt texts; whether `BaseStatusEffect.SecondHeart` (applied
+  (Viktor's); the reviver's own kneeling animation; whether `BaseStatusEffect.SecondHeart` (applied
   by the stand-up we reuse) starts the Second Heart cooldown of a V that
   has the cyberware.

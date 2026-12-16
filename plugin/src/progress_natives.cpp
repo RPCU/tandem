@@ -331,11 +331,12 @@ struct TandemProgress : Red::IScriptable {
     return out;
   }
   // Our scripts begin anew (a session, or a save loaded inside one): the
-  // dead vendors are told again (a guest's resync, the news its new world
-  // buries them by; a host's load forgot them). Who is a vendor stays: a
-  // host's load hears no partner's NpcVendor again. A session's end clears
-  // both (Combat::EndSession).
-  static void VendorsReset() { Combat::Get().ForgetDeadVendors(); }
+  // dead vendors held are told again, the news its new world buries them
+  // by (a guest's endpoint passes each once: its resync tells none again;
+  // a host's load forgot its own before, WorldRewound). Who is a vendor
+  // stays: a host's load hears no partner's NpcVendor again. A session's
+  // end clears both (Combat::EndSession).
+  static void VendorsReset() { Combat::Get().RetellDeadVendors(); }
   // May our V trade with that vendor now (vendors::Shop: 0 open, 1 not a
   // vendor, 2 no placed vendor, 3 out of reach, 4 dead, 5 not now, 6 not in
   // our world, 7 locked for us)?

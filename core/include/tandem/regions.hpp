@@ -80,6 +80,16 @@ inline constexpr proto::PlayerId Announcer(proto::NpcId npc) {
   return (npc >> kNpcCounterBits) + 1;
 }
 
+// A game's new epoch (proto::Epoch's reason) takes its NPCs out of its
+// world: the players left behind inherit those near them, the rest go
+// (Endpoint::InheritNpcsOf). Not a join, nor a game that stood still and is
+// back (photo mode, kEpochFrozen): its world was not rebuilt, its NPCs are
+// where they were, and handed over blind (no target carried) the enemies of
+// a fight lost their brain on its game for nothing.
+inline constexpr bool NpcsLeftOnEpoch(std::uint8_t reason) {
+  return reason != proto::kEpochJoin && reason != proto::kEpochFrozen;
+}
+
 // Where regions overlap the host ranks first, then the lowest player id.
 inline constexpr bool Outranks(proto::PlayerId a, proto::PlayerId b, proto::PlayerId host = 1) {
   if (a == b)

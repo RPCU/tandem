@@ -590,7 +590,9 @@ replaced. Twins of placed NPCs are merged at once (§3).
   proxies are deleted, bodies it had lent (given away in place) wake up
   again, its density returns. A guest alone in its region notices nothing
   but the notice.
-- **An owner's world is rebuilt** (`Epoch`: fast travel, loading screen):
+- **An owner's world is rebuilt** (`Epoch`: fast travel, loading screen,
+  a time skip; never a game back from photo mode, whose world stood still:
+  `regions::NpcsLeftOnEpoch`):
   the players it leaves behind inherit its NPCs that are near them (not
   the pinned or seated ones: a companion travels with its owner). The owner's
   endpoint hears `NpcOwner` for each and its game stops running them. The

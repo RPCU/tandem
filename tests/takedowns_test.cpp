@@ -73,6 +73,17 @@ TEST_CASE("the reach is asked of grabs and pick-ups, the scene of all but a let-
   CHECK_FALSE(NeedsScene(kDispose));
 }
 
+TEST_CASE("a request held up past its time is void, but a let-go: the owner would keep the body") {
+  CHECK(VoidWhenLate(kGrab));
+  CHECK(VoidWhenLate(kTakedown));
+  CHECK(VoidWhenLate(kFinisher));
+  CHECK(VoidWhenLate(kPickUp));
+  CHECK_FALSE(VoidWhenLate(kRelease));
+  CHECK_FALSE(VoidWhenLate(kDrop));
+  CHECK_FALSE(VoidWhenLate(kThrow));
+  CHECK_FALSE(VoidWhenLate(kDispose));
+}
+
 TEST_CASE("a guest's request: a finisher's condition, a carry, a drop of what they hold") {
   CHECK(Late(kFinisher, false, false, false, false, false, false) == 3);
   CHECK(Late(kFinisher, true, false, false, false, false, false) == 0);

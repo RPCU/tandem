@@ -737,8 +737,9 @@ and frame. Same message and wire form; the receiving side is unchanged.
   quest phases) without breaking systems that expect them. With regions
   only the overlap of two regions is suppressed (`regions.md` §6: the
   crowd's density or a null area, new spawns hidden, own traffic held
-  back); traffic follows `Endpoint::AreaOwner`. Open: removing a car of
-  ours that is already in the overlap.
+  back); traffic follows `Endpoint::AreaOwner`; a car of ours already in
+  the overlap is taken out of our world with its riders
+  (`overlap_despawn = remove`, regions.md §6).
 - **A second V is welcome wherever the first is.** In co-op every V
   starts with the attitudes the player has: friendly to friendly NPCs
   (fixers, allies, quest characters, vendors), neutral to the neutral,

@@ -729,17 +729,18 @@ public class TandemLoot extends ScriptableSystem {
     return holder;
   }
 
-  // The session is over: copies of the others' drops were the host's world
-  // and go. A guest's own drops are the host's world items too, which the
-  // host keeps (for late joiners, and anyone to take): what is left in our
-  // own bag goes with the session, else it was there twice once we keep
-  // our world (no trip home: host_world off, a new V's join, a join's save
-  // that failed), one for us and one for the host. The host's own bags
-  // stay, ours again.
+  // The session is over. Guest: copies of the others' drops were the
+  // host's world and go; our own drops are the host's world items too,
+  // which the host keeps (for late joiners, and anyone to take): what is
+  // left in our own bag goes with the session, else it was there twice once
+  // we keep our world (no trip home: host_world off, a new V's join, a
+  // join's save that failed), one for us and one for the host. Host: every
+  // bag stays in our world, ours again, a guest's too (its game emptied its
+  // own: gone from ours as well, a drop nobody took was lost to everyone).
   private func EndSession() -> Void {
     let left = 0;
     for item in this.m_items {
-      if !item.ownDrop || !this.m_host {
+      if !this.m_host {
         let object = this.ObjectOf(item);
         for stack in item.stacks {
           if !stack.taken {
@@ -760,6 +761,9 @@ public class TandemLoot extends ScriptableSystem {
     // A gift that never arrived is not on its way any more: a later loot of
     // the same item is ours, not swallowed as co-op's.
     ArrayClear(this.m_giving);
+    // What co-op gave is ours now: a later session's loot of it is news to
+    // its partner, not a second copy.
+    ArrayClear(this.m_given);
   }
 
   // Every stack gone: nothing left to track.

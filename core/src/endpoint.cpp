@@ -737,7 +737,7 @@ void Endpoint::BumpEpoch(std::uint8_t reason) {
     // when our V left them (traffic::LeftOnRebuild).
     if (traffic::LeftOnRebuild(reason))
       InheritTrafficOf(m_you, false, m_pending);
-    if (reason != proto::kEpochJoin)
+    if (regions::NpcsLeftOnEpoch(reason))
       InheritNpcsOf(m_you, false, m_pending);
     // Our V is no longer beside whoever it traded with.
     if (reason != proto::kEpochJoin)
@@ -1217,7 +1217,8 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
                 // V left them (traffic::LeftOnRebuild).
                 if (traffic::LeftOnRebuild(relayed.reason))
                   InheritTrafficOf(player, false, out);
-                InheritNpcsOf(player, false, out);
+                if (regions::NpcsLeftOnEpoch(relayed.reason))
+                  InheritNpcsOf(player, false, out);
                 out.push_back(events::EpochChanged{relayed});
                 // Its world was rebuilt: check it soon.
                 m_digestSoon.insert(player);

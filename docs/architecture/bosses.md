@@ -316,9 +316,10 @@ attack … starts at puppet`, `… action fails on its condition`) say what
 2. **A quest's own target**: quest nodes that aim an attack at "the
    player" (`questUseWeapon_ChimeraMetalstorm_NodeType`) aim at the host's
    V, the quest's player; both games see it.
-3. **Facts a proxy's component writes** (Oda's `q112_*`, a weak spot's
-   `m_addFact`) land on the guest's game too; its own story is frozen in
-   the host's (`story.md`), so they move nothing there.
+3. **Facts a proxy's component writes** (Oda's `q112_*`) land on the
+   guest's game too; its own story is frozen in the host's (`story.md`), so
+   they move nothing there. A proxy's weak spot writes none, nor fires its
+   blast (`TandemDisarmOnProxy`, `Combat.reds`): the owner's real one does.
 4. **`boss hits`** counts our V's health drops near a fighting boss, not
    the boss's attacks one by one; `boss targets` is the owner's top threat,
    sampled twice a second.

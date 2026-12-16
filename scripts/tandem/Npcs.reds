@@ -582,12 +582,23 @@ public class TandemNpcs {
 
   // A proxy leaves: deleted when it is ours; a body of the game's own (an
   // NPC of ours we handed over) is hidden for good instead: it belongs to
-  // another player's world now.
+  // another player's world now. One that holds a weapon is faded out the
+  // animation system's way, as HoldBack does: HideIrreversibly on an armed
+  // NPC took the game down a moment later (engine/npcs.md §13.154).
   private func Dispose(proxy: ref<TandemNpcProxy>) -> Void {
     if proxy.native {
       let body = GameInstance.FindEntityByID(this.m_game, proxy.id) as ScriptedPuppet;
       if IsDefined(body) && !ArrayContains(this.m_hiddenIds, proxy.id) {
-        TandemWheels.HideForGood(body);
+        let transactions = GameInstance.GetTransactionSystem(this.m_game);
+        let right = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
+        let left = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponLeft");
+        if IsDefined(right) || IsDefined(left) {
+          TandemVisibility.Fade(this.m_game, body, false, 0.0);
+          this.m_faded += 1;
+          ArrayPush(this.m_fadedIds, proxy.id);
+        } else {
+          TandemWheels.HideForGood(body);
+        }
         ArrayPush(this.m_hiddenIds, proxy.id);
       }
     } else {
@@ -746,6 +757,10 @@ public class TandemNpcs {
         if IsDefined(own) && !proxy.dead {
           TandemProxies.Wake(own);
         }
+        // Faded out while it waited for its seat (SeatHeld): seen again.
+        if IsDefined(own) && proxy.seatWaits {
+          TandemVisibility.Fade(this.m_game, own, true, 0.3);
+        }
       } else {
         TandemEntities.Delete(proxy.id);
       }
@@ -762,7 +777,7 @@ public class TandemNpcs {
       // streams it out (Gone): it goes with the session as the proxies do,
       // or it stood for good beside our own copy shown again below.
       if known.managed {
-        TandemEntities.Delete(known.id);
+        this.DeleteTaken(known);
       }
     }
     this.m_scaling.End();
@@ -1193,6 +1208,15 @@ public class TandemNpcs {
       }
       f -= 1;
     }
+    // A faded body gone (streamed out): its id may come back as another,
+    // which the session's end would wake and fade in (ShowHeldBack).
+    let d = ArraySize(this.m_fadedIds) - 1;
+    while d >= 0 {
+      if !IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_fadedIds[d])) {
+        ArrayErase(this.m_fadedIds, d);
+      }
+      d -= 1;
+    }
   }
 
   // One of ours another game's proxy stands in for, out of the way: its
@@ -1495,6 +1519,20 @@ public class TandemNpcs {
     }
     for proxy in this.m_proxies {
       if !proxy.dead && !proxy.down && TandemRegions.PlacedOf(proxy.npc) == entity {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // One we run, alive, is that placed NPC (a quest NPC of ours the ledger
+  // spared, Ledger.reds Buries): the ledger lays no body of it beside it.
+  public func RunsAlive(entity: EntityID) -> Bool {
+    if !EntityID.IsDefined(entity) {
+      return false;
+    }
+    for known in this.m_known {
+      if known.placed == entity && !known.dead && !known.down {
         return true;
       }
     }
@@ -2179,11 +2217,23 @@ public class TandemNpcs {
     // A proxy we took over is one of our spawned entities: the game
     // would never stream it out.
     if known.managed {
-      TandemEntities.Delete(known.id);
+      this.DeleteTaken(known);
     }
     // No longer shared: scaled to our V again, for one player.
     this.m_levels.Release(known, known.id);
     this.m_scaling.Release(known.npc);
+  }
+
+  // A proxy we took over (one of our spawned entities) deleted, out of its
+  // seat first as a proxy is (Unseat): deleted mounted, a rider kept with
+  // its street car was freed under its vehicle's seat (only a deletion
+  // after the unmount is proven fine: vehicles.md §13.6).
+  private func DeleteTaken(known: ref<TandemNpcKnown>) -> Void {
+    let body = GameInstance.FindEntityByID(this.m_game, known.id) as GameObject;
+    if IsDefined(body) && EntityID.IsDefined(known.seatVehicle) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, known.id, GameInstance.FindEntityByID(this.m_game, known.seatVehicle) as VehicleObject) {
+      TandemVehicles.Unseat(this.m_game, body, known.seatVehicle, known.seat);
+    }
+    TandemEntities.Delete(known.id);
   }
 
   // The vehicle carrying our V that our game runs (our car, a ride, the
@@ -4677,8 +4727,19 @@ public class TandemNpcs {
       // Ours alone again (announced afresh if still around), or a corpse:
       // our modifier off it first.
       this.m_levels.Release(known, known.id);
+      this.LetTakenGo(known, body);
     }
     TandemNative.Log(s"regions: npc \(npc) is no longer ours (now player \(owner)'s)");
+  }
+
+  // Nobody runs it now: a living body we spawned (a proxy taken over) is no
+  // NPC of our own world. Announced afresh, it was nobody's to delete (not
+  // managed then) and stood on after the session: it goes with the
+  // session's word, out of its seat first.
+  private func LetTakenGo(known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>) -> Void {
+    if known.managed && IsDefined(body) && !body.IsDead() {
+      this.DeleteTaken(known);
+    }
   }
 
   public func LedgerReport() -> String {

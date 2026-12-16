@@ -228,6 +228,9 @@ public class TandemVendors {
 
   // A new NPC of ours that is the copy of a vendor the session says died.
   public static func IsBuried(body: ref<ScriptedPuppet>) -> Bool {
+    if TandemVendors.Spared(body) {
+      return false;
+    }
     for id in TandemVendors.IdsOf(body) {
       if TandemProgress.VendorDead(id) {
         return true;
@@ -685,10 +688,17 @@ public class TandemVendors {
     }
     let npcs = this.m_system.Npcs();
     let own = this.FindOwn(entity);
-    let hidden = IsDefined(npcs) && IsDefined(own) && npcs.Bury(own.GetEntityID());
+    let hidden = IsDefined(npcs) && IsDefined(own) && !TandemVendors.Spared(own) && npcs.Bury(own.GetEntityID());
     ArrayPush(this.m_buried, entity);
     ArrayPush(this.m_buriedBodies, own);
     TandemNative.Log(s"vendor: \(TandemNative.EntityHex(entity)) died in the session: our own copy \(hidden ? "hidden" : "is not here, or is the dead one")");
+  }
+
+  // Our own copy of a dead vendor that is a quest's NPC stays, as the
+  // ledger spares one (Ledger.reds Buries): unless the host's game killed
+  // it, the story (the host's) may still need it here.
+  public static func Spared(own: ref<ScriptedPuppet>) -> Bool {
+    return TandemLedger.QuestNpc(own) && TandemRegions.DiedBy(TandemPlaced.IdOf(own)) != 1u;
   }
 
   // A buried vendor's body that streamed in again is a new one: hidden too.
@@ -708,7 +718,7 @@ public class TandemVendors {
         let body = this.FindOwn(entity);
         if IsDefined(body) && body != this.m_buriedBodies[i] {
           this.m_buriedBodies[i] = body;
-          if IsDefined(npcs) && npcs.Bury(body.GetEntityID()) {
+          if IsDefined(npcs) && !TandemVendors.Spared(body) && npcs.Bury(body.GetEntityID()) {
             TandemNative.Log(s"vendor: \(TandemNative.EntityHex(entity)) streamed in again: hidden (it died in the session)");
           }
         }

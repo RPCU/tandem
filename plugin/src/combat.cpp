@@ -124,6 +124,11 @@ void Combat::ForgetDeadVendors() {
   m_vendors.ForgetDead();
 }
 
+void Combat::RetellDeadVendors() {
+  std::lock_guard _(m_lock);
+  m_vendors.Retell();
+}
+
 void Combat::ClearVendors() {
   std::lock_guard _(m_lock);
   m_vendors.Clear();
