@@ -263,6 +263,12 @@ bool Placed::Due(const Key &key, const proto::Vec3 &rest, const proto::Vec3 &pos
   return put == m_put.end() || Distance(put->second, rest) > 0.001f;
 }
 
+bool TellOwnRest(Record &record, Placed &placed, const proto::PropRest &rest) {
+  const bool news = record.Note(rest);
+  placed.Put({rest.entity, rest.part}, rest.position);
+  return news;
+}
+
 void Placed::Keep(const proto::Vec3 &at, float radius) {
   std::erase_if(m_put, [&](const auto &put) { return !(Distance(put.second, at) <= radius); });
 }

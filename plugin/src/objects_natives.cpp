@@ -424,7 +424,9 @@ struct TandemObjects : Red::IScriptable {
                          .part = key.second,
                          .position = VecOf(position),
                          .orientation = QuatOf(orientation)};
-    Props().record.Note(rest);
+    // In the record, and put already: our body lies there (Props.reds Check
+    // puts it again only once it streamed out and in).
+    props::TellOwnRest(Props().record, Props().placed, rest);
     ++Props().restsTold;
     Runtime::Get().SubmitObject(rest);
   }

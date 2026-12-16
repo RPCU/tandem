@@ -286,6 +286,14 @@ private:
   std::map<Key, proto::Vec3> m_put;
 };
 
+// A rest of a prop our game runs, told: in the record, and put already (our
+// body lies there). The check of what streamed in puts it again only once
+// the body streamed out and in; not marked, it put our own prop back on our
+// rest whenever it moved on unfollowed after it (devices-vending,
+// police-host-cars 2026-12-16: a vending machine's part, a fence's, held
+// kinematic over and over). True: news for the record (Record::Note).
+bool TellOwnRest(Record &record, Placed &placed, const proto::PropRest &rest);
+
 // One prop another game runs, as its states arrived: drawn kDrawDelayUs in
 // the past, linear between two states (the orientation normalized between
 // them), carried on along its last velocity at most kExtrapolateUs, then
