@@ -1611,6 +1611,9 @@ private:
   bool HoldsNow(const proto::NpcHold &hold) const {
     return hold.player == proto::kNoPlayer || m_players.contains(hold.player);
   }
+  // Host: the NPCs seated in `player`'s car are out (it left, or its car
+  // went with its old game).
+  void UnseatNpcsIn(proto::PlayerId player, std::vector<SessionEvent> &out);
   // Host: what `player`'s game held ends for everyone (but `except`) and for
   // our own game: it left, or a fresh game took its place (OnHello).
   void FreeHoldsOf(proto::PlayerId player, net::PeerId except, std::vector<SessionEvent> &out);
@@ -1781,6 +1784,10 @@ private:
   };
   static constexpr std::uint64_t kAskLapsedUs = 10'000'000;
   std::map<proto::NpcId, std::deque<Asker>> m_askers;
+  // One more, after the lapsed ones (and the oldest beyond 64: a game that
+  // asks again and again of an NPC whose owner never answers grew it for
+  // the NPC's whole life).
+  void PushAsker(proto::NpcId npc, proto::PlayerId player, proto::NpcActionKind kind);
   // Host: the actions each player asked of our NPCs (NpcActionBy: NPC, kind,
   // how many), until our game answers one. An answer nobody asked is for a
   // request of an earlier game under that id (our game thread stalled across
@@ -2055,7 +2062,8 @@ private:
   std::uint32_t m_transitRevision{};
   std::map<proto::PlayerId, proto::Transit> m_transits;
   void SendLocalTransitNow();
-  void NoteTransit(const proto::Transit &transit);
+  // False: a repeat (as it was already), nothing to say.
+  bool NoteTransit(const proto::Transit &transit);
   // Host: our NPCs seated in a player's vehicle.
   std::map<proto::NpcId, proto::NpcSeat> m_npcSeats;
   // World vehicles shared now and how each stands (owner: its record, for
