@@ -27,7 +27,13 @@ can always reach it. A `Hello` under the name of a player whose connection
 has been silent for **2 s** replaces that connection at once: the player
 keeps its id, so the others keep its puppet and seat (no `PlayerLeft`, no
 `PlayerJoined`; the host sees `PlayerReturned`), and the new game resends
-its look, held items and seat. A live player (heard within 2 s) cannot be
+its look, held items and seat. What its old game held ends for everyone
+(`FreeHoldsOf`, `CancelRevivesBy`; the NPCs seated in its car get out,
+`UnseatNpcsIn`); its car is a new one, whole (a `VehicleDamage` one
+revision past the old car's, its new game's revision 1 newer still:
+`vehiclecombat::Supersedes`), its weapons in a vehicle none, its trade ids
+start elsewhere (`trade::Seat::StartCountAt`, random per process: its old
+game's were over at the host's table). A live player (heard within 2 s) cannot be
 replaced: a namesake joins as another player, shown as "a (2)". A returning
 player is matched by the name it asked for (`Hello::name`, sanitized), not
 the one the session shows it under. A guest numbers its states

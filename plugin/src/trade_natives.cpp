@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <random>
 
 namespace tandem::plugin {
 // One thing that happened at the table (kinds in TradeNatives.reds).
@@ -60,7 +61,13 @@ struct Table {
 };
 
 Table &TheTable() {
-  static Table table;
+  static Table table = [] {
+    Table fresh;
+    // Not the ids of a game this one replaces under its player id
+    // (trade::Seat::StartCountAt).
+    fresh.seat.StartCountAt(std::random_device{}());
+    return fresh;
+  }();
   return table;
 }
 

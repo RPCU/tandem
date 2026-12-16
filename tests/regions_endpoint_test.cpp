@@ -1125,13 +1125,16 @@ TEST_CASE("a strike on a body or a pick up reaches the body's owner, though anot
   REQUIRE(s->Until([&] { return !s->h.proxies.contains(npc) && !s->ga.proxies.contains(npc); }));
   const auto strikes = s->gb.strikes, hits = s->gb.hits, actions = s->gb.actions;
   const auto aStrikes = s->ga.strikes, aHits = s->ga.hits, aActions = s->ga.actions;
-  // a and the host hit it, strike it, pick it up: b's game hears each.
+  // a and the host hit it, strike it, pick it up: b's game hears each (the
+  // host's own strike too: pass 6, it asked the record, which no longer
+  // holds a body, and said nothing).
   s->a->SendNpcHit({.npc = npc, .damage = 5.f});
   s->a->SendCombat(proto::NpcStrike{.npc = npc, .damage = 5.f});
   s->host->SendNpcHit({.npc = npc, .damage = 5.f});
+  CHECK(s->host->SendCombat(proto::NpcStrike{.npc = npc, .damage = 5.f}));
   s->a->SendNpcAction({.npc = npc, .kind = proto::NpcActionKind::PickUp});
   REQUIRE(s->Until([&] {
-    return s->gb.hits == hits + 2 && s->gb.strikes == strikes + 1 && s->gb.actions == actions + 1;
+    return s->gb.hits == hits + 2 && s->gb.strikes == strikes + 2 && s->gb.actions == actions + 1;
   }));
   // ...and b's answer to the pick up reaches a.
   REQUIRE(s->Until([&] { return s->ga.replies == 1; }));
