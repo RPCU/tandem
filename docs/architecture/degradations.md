@@ -225,7 +225,7 @@ names of `engine-access.md`.
 | `device hack not played` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack not played on our copy (an action this version cannot build): its state follows, no look, no stimulus |
 | `device hack unattributed` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack played with no executor (its puppet not in our world): its NPCs react, the crime names nobody |
 | `police not spawned` | degraded | fallback | `Police.reds` `TakeSpawn` | units on foot fill in |
-| `quest signals dropped` | degraded | fallback | `engine/quests.cpp` | signals held for a frozen story are lost |
+| `quest signals dropped` | degraded | fallback | `engine/quests.cpp` | signals held for a frozen story are lost (more than 4096 held, or a give-back that could not run them): the guest's saving stays locked at its leave (`Story.reds` `EndFreeze`, `ReleaseEarly`) |
 | `no room` | degraded | fallback | `runtime.cpp`, `engine/posestream.cpp` | no slot for another puppet, pose or rig (an NPC proxy first takes an idle one's or waits: `npcs.md`, "The budget") |
 | `events dropped` | degraded | fallback | `net_thread.cpp` (`Runtime`, `Combat` queues) | a queue between the net thread and the game was full (a stall, a loading screen): its events were dropped; a guest whose inbound combat queue overflowed asks the host's NPCs, world and players again (`Endpoint::AskResync`) |
 | `puppet not driven` | degraded | fallback | `engine/hooks.cpp` | a puppet without a move component |

@@ -281,6 +281,12 @@ std::set<std::pair<std::uint32_t, std::uint16_t>> g_tracedNodes;
 std::vector<Held> g_held;
 std::set<std::tuple<Path, std::uint16_t, std::uint64_t>> g_heldKeys;
 bool g_overflow = false;
+// Held signals a give-back could not run (no quests system, a layout that
+// changed, a context larger than measured): lost as an overflow's are, so
+// the guest's save stays locked (QuestFreezeOverflowed). Kept past the
+// freeze's end, for the leave that reads it after; cleared as a freeze
+// begins and when one is dropped (our own save loads next).
+std::atomic_bool g_lostSignals{false};
 std::uint64_t g_refused = 0, g_passed = 0, g_repeats = 0, g_dropped = 0;
 std::set<std::uint32_t> g_frozenPhases;
 // Dropped, each logged once per reason: a node refused at the join (its
@@ -1078,6 +1084,7 @@ int GiveBack(const std::vector<Held> &held) {
   if (!root) {
     log::Error("quest: no quests system: {} held signals dropped", held.size());
     Degradations::Get().Fallback("quest signals dropped", "no quests system to give them back to");
+    g_lostSignals = !held.empty() || g_lostSignals;
     return -1;
   }
   const auto executePath = g_replayOk.load() ? ExecutePathOf(root) : nullptr;
@@ -1087,6 +1094,7 @@ int GiveBack(const std::vector<Held> &held) {
                held.size());
     Degradations::Get().Fallback("quest signals dropped",
                                  "the quest phases are not laid out as on 2.51");
+    g_lostSignals = !held.empty() || g_lostSignals;
     return -1;
   }
   auto *lock = reinterpret_cast<RED4ext::SharedSpinLock *>(
@@ -1105,6 +1113,7 @@ int GiveBack(const std::vector<Held> &held) {
   lock->Unlock();
   t_replaying = false;
   if (overrun) {
+    g_lostSignals = true;
     g_replayOk = false;
     FeatureOff(feature::kQuestFreeze,
                std::format("the quest context is larger than the 0x{:X} bytes measured on 2.51 "
@@ -1289,8 +1298,10 @@ bool SetQuestFreeze(bool on) {
   if (on) {
     if (!QuestFreezeAvailable())
       return false;
-    if (!g_active.exchange(true))
+    if (!g_active.exchange(true)) {
+      g_lostSignals = false;
       log::Info("quest: own quests frozen");
+    }
     return true;
   }
   if (!g_active.exchange(false))
@@ -1334,6 +1345,7 @@ int DropQuestFreeze() {
   }
   ReopenConversations();
   ReopenStoryChoices();
+  g_lostSignals = false;
   log::Info("quest: own quests' freeze ends, {} held signals dropped (our own save loads next)",
             dropped);
   return static_cast<int>(dropped);
@@ -1464,7 +1476,7 @@ std::uint32_t QuestFreezeHeld() {
 
 bool QuestFreezeOverflowed() {
   std::lock_guard _(g_lock);
-  return g_overflow;
+  return g_overflow || g_lostSignals;
 }
 
 std::string QuestFreezeReport() {

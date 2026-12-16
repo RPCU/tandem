@@ -53,7 +53,7 @@ Story, side and minor quests, gigs and activities as the host plays them
 | A braindance, cyberspace, Johnny | 11 braindance scenes, 73 cyberspace effects, 61 replacer nodes | watched | none found |
 | A call or a message | 813 calls, 517 messages | rings for all, first answer | none |
 | A reward | 744 reward nodes; 426 items given to V, 330 taken | each game pays its own V; an item node gives the host's V only | whether a quest's item (an iconic weapon) should reach a guest: not designed |
-| A point of no return, an ending | 2 points of no return (q115, q307), 94 end-game saves, the base game's credits (and the Tower's), Phantom Liberty's credits in q305 and q306 (the game goes on after them) | the base game's credits end the session, guests home; Phantom Liberty's do not | finding 6: neither point of no return told |
+| A point of no return, an ending | 2 points of no return (q115, q307), 94 end-game saves, the base game's credits (and the Tower's), Phantom Liberty's credits in q305 and q306 (the game goes on after them) | the base game's credits end the session, guests home; Phantom Liberty's do not | finding 6: Phantom Liberty's point of no return not told (a scene's node; the base game's is) |
 | A quest teleport | 692 in phases, 244 in scenes; 1,414 fades, 1,512 time sets | within 40 m in the last 8 s: along; else one offer, which a guest's own quest locks do not hold | finding 7 (fixed) |
 
 ## Findings
