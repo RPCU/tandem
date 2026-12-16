@@ -425,6 +425,27 @@ TEST_CASE("a rest of the record is put on our body once, not in a loop on one th
   CHECK(placed.Size() == 1);
 }
 
+TEST_CASE("a rest our game told is put already: our prop that moves on after it is not put back") {
+  props::Record record;
+  props::Placed placed;
+  const props::Key part{kBin, 5};
+  const proto::Vec3 rest{-1371.07f, 1292.03f, 41.67f};
+  const proto::Vec3 slid{-1371.4f, 1292.03f, 41.5f};
+  CHECK(props::TellOwnRest(record, placed,
+                           {.owner = 1, .entity = kBin, .part = 5, .position = rest}));
+  REQUIRE(record.Find(part) != nullptr);
+  // Our physics moved it on unfollowed (devices-vending 2026-12-16): ours, left.
+  CHECK_FALSE(placed.Due(part, record.Find(part)->position, slid));
+  // The same rest again is no news; still ours, still left.
+  CHECK_FALSE(props::TellOwnRest(record, placed,
+                                 {.owner = 1, .entity = kBin, .part = 5, .position = rest}));
+  CHECK_FALSE(placed.Due(part, rest, slid));
+  // Streamed out and in again (the sector put it back where it stood): our
+  // rest is put there once.
+  placed.Keep({0.f, 0.f, 0.f}, 120.f);
+  CHECK(placed.Due(part, rest, slid));
+}
+
 TEST_CASE("another game's prop is drawn between its states, carried on a little, then held") {
   props::Track track;
   CHECK(track.Add(1'000'000, {.entity = kBin, .position = {0.f, 0.f, 0.f}}));
