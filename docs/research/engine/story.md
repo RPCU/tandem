@@ -3067,3 +3067,27 @@ last point.
   §13.240), a new address (story-coop.md, principle 6). Phantom
   Liberty's point of no return stays untold; its credits still send the
   guests home.
+
+### 13.390 The quest context's teardown: every `CreateContext` is paired with `0x142c42cc0`, which frees what it and the run allocated (2026-12-16, the 2.51 exe: `tools/re/asm.py`, `xref.py`, Ghidra; not run)
+
+- `QuestsSystem::CreateContext` (3144298192, `0x142c474b0`) [2.51-offline]
+  fills the 0x340-byte context: empty arrays at +0x58, +0xB0, +0xE0 and
+  +0xF8 (their buffer the static `0x1446f10b8`), the phase context at
+  +0x110 (vtable `0x1449035c0`), the back pointer at +0x330; then, its
+  phase stack (+0xF8, capacity +0x100) under 16, grows it to 16 entries of
+  8 bytes (`red::DynamicBuffer::ResizeBuffer`, `0x14029a500`, at
+  `0x142c47604`): a heap block on every call.
+- Its teardown is `0x142c42cc0` (3669494853) [2.51-offline]: it frees the
+  phase stack (+0xF8), the 0x18-byte array at +0xE0 (each element's +8
+  released first), what sits at +0xC0, the map at +0x80…+0xB0 and the one
+  at +0x30…+0x58, each through its allocator (the vtable at +0x58, +0xB0,
+  slot +0x20). The engine's 15 callers of `CreateContext` (`xref.py`) are
+  exactly its 15 callers, the same count in each (two in `0x142c434f0` and
+  in `0x142c45ab0`): every context the engine makes, it tears down.
+- Codeware's `QuestPhaseExecutor` frees only the phase stack (its
+  `QuestContext`'s `DynArray` member). The quest freeze's replay
+  (`engine/quests.cpp` `Replay`) built the context on its own stack and
+  never released it: each signal given back leaked the phase stack and
+  whatever its run had put in the others, up to 4096 signals per freeze's
+  end. It calls `0x142c42cc0` on it after `ExecutePath` now (a hash, found
+  with `CreateContext`; missing: the freeze stays off).
