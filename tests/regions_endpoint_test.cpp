@@ -62,6 +62,7 @@ struct Game {
   proto::PlayerId leader{};
   std::map<proto::NpcId, float> levels; // the owners' NpcLevel
   std::vector<proto::Defended> defended;
+  std::vector<proto::NpcStrike> struck; // every strike heard
   float giveHealth{0.4f};
   // The ledger (regions.md §14): the placed NPCs said, the deaths heard.
   std::map<proto::NpcId, std::uint64_t> placed;
@@ -105,6 +106,8 @@ struct Game {
         ++hits;
       else if (const auto *combat = std::get_if<events::Combat>(&event)) {
         strikes += std::holds_alternative<proto::NpcStrike>(combat->message) ? 1 : 0;
+        if (const auto *strike = std::get_if<proto::NpcStrike>(&combat->message))
+          struck.push_back(*strike);
         areaHits += std::holds_alternative<proto::AreaHit>(combat->message) ? 1 : 0;
         kills += std::holds_alternative<proto::ScriptedKill>(combat->message) ? 1 : 0;
         if (const auto *level = std::get_if<proto::NpcLevel>(&combat->message))
@@ -521,6 +524,63 @@ TEST_CASE("hits, effects, hacks, actions and shots reach the NPC's owner, whoeve
   s->b->SendNoise({.stim = 1});
   REQUIRE(s->Until([&] { return s->ga.shotHits == 1 && s->ga.noises == 1 && s->h.noises == 1; }));
   CHECK(s->gb.noises == 0);
+}
+
+// docs/architecture/combat.md, "Hits between NPCs".
+TEST_CASE("an NPC's strike on another game's NPC reaches its owner, named by its attacker") {
+  auto s = Start(true);
+  s->h.Announce(5);
+  s->ga.Announce(1);
+  const auto guests = MakeNpcId(s->a->You(), 1);
+  REQUIRE(s->Until([&] { return s->gb.proxies.size() == 2 && s->h.proxies.size() == 1; }));
+  const auto byNpc = [](proto::NpcId npc, proto::NpcId attacker) {
+    return proto::NpcStrike{
+        .npc = npc, .damage = 6.f, .flags = proto::kStrikeByNpc, .attacker = attacker};
+  };
+  // a's ganger shoots the host's: to the host, in a's name.
+  CHECK(s->a->SendCombat(byNpc(5, guests)));
+  // The host's shoots a's: straight to a.
+  CHECK(s->host->SendCombat(byNpc(guests, 5)));
+  REQUIRE(s->Until([&] { return s->h.strikes == 1 && s->ga.strikes == 1; }));
+  REQUIRE(s->h.struck.size() == 1);
+  CHECK(s->h.struck[0].attacker == guests);
+  CHECK(s->h.struck[0].player == s->a->You());
+  CHECK((s->h.struck[0].flags & proto::kStrikeByNpc) != 0);
+  CHECK(s->ga.struck.back().attacker == 5);
+  CHECK(s->ga.struck.back().player == s->host->You());
+  // Never in another game's NPC's name, never on one of its own NPCs, never
+  // an attacker without the flag, nor an NPC striking itself.
+  CHECK_FALSE(s->b->SendCombat(byNpc(5, guests)));
+  CHECK_FALSE(s->a->SendCombat(byNpc(guests, 5)));
+  CHECK_FALSE(s->a->SendCombat(proto::NpcStrike{.npc = 5, .damage = 6.f, .attacker = guests}));
+  CHECK_FALSE(s->host->SendCombat(byNpc(5, 5)));
+  // One with no session id of its own strikes all the same.
+  CHECK(s->b->SendCombat(byNpc(guests, 0)));
+  REQUIRE(s->Until([&] { return s->ga.strikes == 2; }));
+  CHECK(s->ga.struck.back().attacker == 0);
+  CHECK(s->ga.struck.back().player == s->b->You());
+  // The host's turret shoots a's NPC (a device names its entity, no
+  // attacker); a's car of no session id runs into the host's NPC.
+  CHECK(s->host->SendCombat(proto::NpcStrike{
+      .npc = guests, .damage = 4.f, .flags = proto::kStrikeByDevice, .source = 0xC0FFEE}));
+  CHECK(s->a->SendCombat(
+      proto::NpcStrike{.npc = 5, .damage = 60.f, .flags = proto::kStrikeByVehicle}));
+  REQUIRE(s->Until([&] { return s->ga.strikes == 3 && s->h.strikes == 2; }));
+  CHECK(s->ga.struck.back().source == 0xC0FFEE);
+  CHECK((s->h.struck.back().flags & proto::kStrikeByVehicle) != 0);
+  // ...never a device with an attacker, nor a vehicle a's game does not run.
+  CHECK_FALSE(s->host->SendCombat(proto::NpcStrike{
+      .npc = guests, .flags = proto::kStrikeByDevice, .attacker = 5, .source = 0xC0FFEE}));
+  CHECK_FALSE(s->a->SendCombat(proto::NpcStrike{
+      .npc = 5, .flags = proto::kStrikeByVehicle, .source = proto::MakeTrafficId(1, 9)}));
+  // a's ganger sets the host's NPC alight: its effect, named by it; b may
+  // not name it.
+  const auto effectsBefore = s->h.effects;
+  s->b->SendNpcEffect({.npc = 5, .effects = {0x11}, .by = proto::kStrikeByNpc, .attacker = guests});
+  s->a->SendNpcEffect({.npc = 5, .effects = {0x11}, .by = proto::kStrikeByNpc, .attacker = guests});
+  REQUIRE(s->Until([&] { return s->h.effects == effectsBefore + 1; }));
+  s->For(200ms);
+  CHECK(s->h.effects == effectsBefore + 1);
 }
 
 TEST_CASE("an NPC's attitudes are its owner's word, through the host to who shows it") {

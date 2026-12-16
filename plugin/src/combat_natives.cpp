@@ -45,6 +45,8 @@ struct TandemFightEvent {
   float dx{}, dy{}, dz{};
   std::uint32_t id{};
   std::uint32_t target{};
+  std::uint32_t attacker{};
+  std::uint64_t source{}; // 1: a device's entity, a vehicle's TrafficId (kStrikeBy*)
 };
 static_assert(alignof(TandemFightEvent) <= 8, "the script VM aligns struct locals to 8");
 
@@ -52,6 +54,7 @@ static_assert(alignof(TandemFightEvent) <= 8, "the script VM aligns struct local
 struct TandemBossAiEvent {
   Red::EntityID entity;
   Red::CName name;
+  bool pulse{};
 };
 struct TandemBossKill {
   Red::EntityID npc;
@@ -108,6 +111,8 @@ TandemFightEvent EventOf(const proto::Message &message) {
            .attack = Red::TweakDBID(s->attack)};
     out.x = s->position.x, out.y = s->position.y, out.z = s->position.z;
     out.dx = s->direction.x, out.dy = s->direction.y, out.dz = s->direction.z;
+    out.attacker = s->attacker;
+    out.source = s->source;
   } else if (const auto *w = std::get_if<proto::NpcWound>(&message)) {
     out = {.kind = kWound, .npc = w->npc, .player = w->player, .part = w->part, .shape = w->wound};
     out.x = w->position.x, out.y = w->position.y, out.z = w->position.z;
@@ -192,11 +197,15 @@ TandemFightEvent EventOf(const proto::Message &message) {
 } // namespace
 
 struct TandemFight : Red::IScriptable {
-  // Guest: our hit on the host's NPC (its proxy), with its whole outcome.
+  // Our hit on another game's NPC (its proxy), with its whole outcome: our
+  // V's, or (proto::kStrikeByNpc in flags) our NPC `attacker`'s.
   static void SendStrike(std::uint32_t npc, float damage, float poise, float minHealth,
                          std::int32_t flags, std::int32_t attackType, std::int32_t zone,
                          std::int32_t part, std::int32_t shape, Red::TweakDBID attack,
-                         Red::Vector4 position, Red::Vector4 direction) {
+                         Red::Vector4 position, Red::Vector4 direction, std::uint32_t attacker,
+                         std::uint64_t source) {
+    const bool byNpc = (flags & proto::kStrikeByNpc) != 0;
+    const bool bySource = (flags & (proto::kStrikeByDevice | proto::kStrikeByVehicle)) != 0;
     Combat::Get().Send(proto::NpcStrike{
         .npc = npc,
         .damage = damage,
@@ -209,7 +218,9 @@ struct TandemFight : Red::IScriptable {
         .shape = static_cast<std::int8_t>(std::clamp(shape, -1, 3)),
         .attack = attack.value,
         .position = Vec(position),
-        .direction = Vec(direction)});
+        .direction = Vec(direction),
+        .attacker = byNpc ? attacker : 0,
+        .source = bySource ? source : 0});
   }
   // Host: one of our NPCs lost a limb (gameDismBodyPart) or got a wound.
   static void SendWound(std::uint32_t npc, std::uint32_t player, std::int32_t part,
@@ -402,7 +413,9 @@ struct TandemFight : Red::IScriptable {
   static Red::DynArray<TandemBossAiEvent> TakeBossAiEvents() {
     Red::DynArray<TandemBossAiEvent> out;
     for (const auto &event : Combat::Get().TakeBossAiEvents())
-      out.PushBack({.entity = Red::EntityID(event.entity), .name = Red::CName(event.name)});
+      out.PushBack({.entity = Red::EntityID(event.entity),
+                    .name = Red::CName(event.name),
+                    .pulse = event.pulse});
     return out;
   }
   static Red::DynArray<TandemBossKill> TakeBossKills() {
@@ -562,11 +575,14 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFightEvent, "TandemFightEvent", {
   RTTI_PROPERTY(dz);
   RTTI_PROPERTY(id);
   RTTI_PROPERTY(target);
+  RTTI_PROPERTY(attacker);
+  RTTI_PROPERTY(source);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemBossAiEvent, "TandemBossAiEvent", {
   RTTI_PROPERTY(entity);
   RTTI_PROPERTY(name);
+  RTTI_PROPERTY(pulse);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemBossKill, "TandemBossKill", {

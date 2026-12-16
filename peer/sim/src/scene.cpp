@@ -1,5 +1,6 @@
 #include "tandem/sim/scene.hpp"
 
+#include "tandem/bosses.hpp"
 #include "tandem/remote_views.hpp"
 #include "tandem/sim/names.hpp"
 #include "tandem/traffic.hpp"
@@ -71,10 +72,13 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
           else
             turrets[e.hands.entity] = {e.hands.player, nowUs};
         } else if constexpr (std::is_same_v<E, events::HostNpcAnims>) {
-          // Each new count of an AI event is played once more by the proxy.
+          // Each new count of an AI event is played once more by the proxy;
+          // its first word only when the event is no pulse (bosses.hpp).
           for (const auto &anim : e.anims.npcs)
             if (const auto it = npcs.find(anim.npc); it != npcs.end() && anim.aiSeq != 0) {
-              if (anim.aiSeq != it->second.aiSeq)
+              if (anim.aiSeq != it->second.aiSeq &&
+                  bosses::PlaysAiEvent(it->second.aiSeq == 0,
+                                       (anim.flags & p::kNpcAnimAiPulse) != 0))
                 ++it->second.aiPlayed;
               it->second.aiSeq = anim.aiSeq;
             }

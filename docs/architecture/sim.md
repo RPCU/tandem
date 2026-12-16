@@ -90,7 +90,12 @@ by distance, its visibility, crouching and camo (meter rising, detection,
 `NpcCue` CombatStart to that player's game, losing them after 8 s unseen);
 ranged NPCs keep their distance and fire in bursts (`NpcShotAt` to a guest,
 whose game decides the hit; `NpcShot` for everyone), melee ones close in
-(`PlayerHit`), netrunners hack guests (`PlayerHack`). It answers guests by
+(`PlayerHit`), netrunners hack guests (`PlayerHack`); its fighters fire at
+a rival gang's NPC another game runs (a proxy within 25 m, 2 m for a blade;
+one of their own record is a friend) as NPC strikes, merged per pair
+(`HostWorld::CrossFire`, `combat::NpcStrikeMerger`, `combat.md` "Hits
+between NPCs"), and a boss's eye flares are a pulse (`bosses::PulseBook`).
+It answers guests by
 the real host's rules: strikes by `combat::StrikeLoss` (non-lethal knocks
 out, health and poise, guard broken, wounds, a dead NPC ignores hits),
 effects and uploads (one upload at a time per target, `NpcHackState`

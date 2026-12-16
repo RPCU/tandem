@@ -115,6 +115,7 @@ ScriptedWeakspotObject < WeakspotObject < GameObject < GameEntity < Entity < ISc
 SecurityLocker < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SecurityTurret < SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+SensorDeviceControllerPS < ExplosiveDeviceControllerPS < BasicDistractionDeviceControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SetTimeDilationEffector < Effector < IScriptable
 SetTopThreatToCombatTarget < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 ShardNotificationController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

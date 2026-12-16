@@ -224,5 +224,4 @@ Wheels.reds TandemWheelsSync.OnHit
 Wheels.reds TandemWheelsSync.OurHit
 Wheels.reds TandemWheelsSync.SampleCombat
 Wheels.reds TandemWheelsSync.SampleOwn
-Wheels.reds TandemWheelsSync.VehicleHit
 World.reds TandemWorld.Follow

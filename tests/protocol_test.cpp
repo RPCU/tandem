@@ -478,6 +478,8 @@ TEST_CASE("NPC animation states are reliable and small, their shots unreliable")
   CHECK(Encode(NpcAnims{.npcs = {NpcAnim{}}}).size() < 64);
   // A boss's AI event rides with its states (bosses.md).
   RoundTrips(NpcAnims{.npcs = {NpcAnim{.npc = 3, .aiEvent = 0x1234'5678'9abcULL, .aiSeq = 7}}});
+  RoundTrips(NpcAnims{
+      .npcs = {NpcAnim{.npc = 3, .flags = kNpcAnimAiPulse, .aiEvent = 0x1234, .aiSeq = 8}}});
   crowd.npcs.resize(kMaxNpcAnims + 1);
   CHECK_FALSE(Decode(Encode(crowd)).has_value());
 }
@@ -496,7 +498,37 @@ TEST_CASE("hit outcomes survive encoding, travel reliably and are refused out of
                        .attack = 0x1234567890ULL,
                        .position = {1, 2, 3},
                        .direction = {0, 1, 0}});
-  RoundTrips(NpcWound{.npc = 7, .player = 2, .part = 1, .wound = 0, .position = {1, 2, 3}});
+  // An NPC's strike (v52): its attacker, an NPC of the sender's game.
+  CHECK(kProtocolVersion >= 52);
+  RoundTrips(NpcStrike{.player = 3,
+                       .npc = 7,
+                       .damage = 13.f,
+                       .poise = 2.f,
+                       .flags = kStrikeByNpc | kStrikeCritical,
+                       .attackType = 10,
+                       .zone = 1,
+                       .attack = 0x55,
+                       .position = {1, 2, 3},
+                       .direction = {0, 1, 0},
+                       .attacker = 0x0300'0001});
+  CHECK((kStrikeFlags & kStrikeByNpc) != 0);
+  // A device's and a vehicle's (v53): its entity, its TrafficId and driver.
+  CHECK(kProtocolVersion >= 53);
+  RoundTrips(NpcStrike{.npc = 7,
+                       .damage = 4.f,
+                       .flags = kStrikeByDevice,
+                       .attackType = 10,
+                       .source = 0xABCD'EF01'2345'6789ULL});
+  RoundTrips(NpcStrike{.npc = 7,
+                       .damage = 60.f,
+                       .flags = kStrikeByVehicle | kStrikeByNpc,
+                       .attackType = 1,
+                       .attacker = 0x0300'0001,
+                       .source = 0x0300'0005});
+  CHECK(Encode(NpcStrike{.flags = kStrikeByDevice, .source = ~0ULL}).size() < 80);
+  RoundTrips(NpcEffect{
+      .player = 3, .npc = 7, .effects = {0x11, 0x22}, .by = kStrikeByNpc, .attacker = 0x0300'0001});
+  RoundTrips(NpcEffect{.npc = 7, .effects = {0x11}, .by = kStrikeByDevice, .source = 0xC0FFEE});
   RoundTrips(NpcPoise{.npc = 7, .poise = 0.25f});
   RoundTrips(Difficulty{.level = 2});
   RoundTrips(AreaHit{.from = 3,

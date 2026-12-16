@@ -176,4 +176,159 @@ bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools, std::in
                  std::int32_t otherEffectors, bool aiData) {
   return known && stats == 0 && statPools == 0 && items == 0 && otherEffectors == 0 && !aiData;
 }
+ProxyHitReport ReportOf(Striker striker, bool friendly, bool friendlyFire, float damage,
+                        bool instantKill, bool everyCopy) {
+  if ((!(damage > 0.f) && !instantKill) || everyCopy)
+    return ProxyHitReport::None;
+  const bool spared = friendly && !friendlyFire;
+  switch (striker) {
+  case Striker::OurV:
+    return ProxyHitReport::OurV;
+  case Striker::OurNpc:
+    return spared ? ProxyHitReport::None : ProxyHitReport::OurNpc;
+  case Striker::OurDevice:
+    return spared ? ProxyHitReport::None : ProxyHitReport::OurDevice;
+  case Striker::OurVehicle:
+    return spared ? ProxyHitReport::None : ProxyHitReport::OurVehicle;
+  case Striker::Other:
+    break;
+  }
+  return ProxyHitReport::None;
+}
+
+ProxyHitReport ForwardsEffectOf(Striker striker, bool everyCopy) {
+  switch (striker) {
+  case Striker::OurV:
+    return ProxyHitReport::OurV;
+  case Striker::OurNpc:
+    return ProxyHitReport::OurNpc;
+  case Striker::OurDevice:
+    return everyCopy ? ProxyHitReport::None : ProxyHitReport::OurDevice;
+  case Striker::OurVehicle:
+    return ProxyHitReport::OurVehicle;
+  case Striker::Other:
+    break;
+  }
+  return ProxyHitReport::None;
+}
+
+Striker StrikerOf(const HitFacts &hit) {
+  if (hit.vehicleCollision)
+    return hit.byOurV ? Striker::OurV : hit.vehicleOurs ? Striker::OurVehicle : Striker::Other;
+  if (hit.device)
+    return hit.byOurV ? Striker::OurV : hit.byRemoteV ? Striker::Other : Striker::OurDevice;
+  if (!hit.instigator)
+    return Striker::Other;
+  if (hit.byOurV)
+    return Striker::OurV;
+  return hit.byOurNpc ? Striker::OurNpc : Striker::Other;
+}
+
+std::uint16_t StrikerBy(ProxyHitReport report, bool driver) {
+  switch (report) {
+  case ProxyHitReport::OurNpc:
+    return proto::kStrikeByNpc;
+  case ProxyHitReport::OurDevice:
+    return proto::kStrikeByDevice;
+  case ProxyHitReport::OurVehicle:
+    return static_cast<std::uint16_t>(proto::kStrikeByVehicle | (driver ? proto::kStrikeByNpc : 0));
+  case ProxyHitReport::None:
+  case ProxyHitReport::OurV:
+    break;
+  }
+  return 0;
+}
+
+bool StrikerFits(std::uint16_t by, proto::NpcId attacker, std::uint64_t source, proto::NpcId npc) {
+  if (by & ~proto::kStrikeBy)
+    return false;
+  const bool byNpc = by & proto::kStrikeByNpc, device = by & proto::kStrikeByDevice,
+             vehicle = by & proto::kStrikeByVehicle;
+  if (device && (vehicle || byNpc || attacker != 0))
+    return false;
+  if (attacker != 0 && (!byNpc || attacker == npc))
+    return false;
+  if (source != 0 && !device && !vehicle)
+    return false;
+  return !vehicle || source <= 0xFFFF'FFFFULL;
+}
+
+bool Special(const proto::NpcStrike &strike) {
+  return (strike.flags & (proto::kStrikeInstantKill | proto::kStrikeKillingBlow |
+                          proto::kStrikeLeaveOneHp | proto::kStrikeForceDismember)) != 0;
+}
+
+proto::NpcStrike Merged(const proto::NpcStrike &earlier, const proto::NpcStrike &later) {
+  auto out = later;
+  out.damage = std::max(earlier.damage, 0.f) + std::max(later.damage, 0.f);
+  out.poise = std::max(earlier.poise, 0.f) + std::max(later.poise, 0.f);
+  out.minHealth = std::min(earlier.minHealth, later.minHealth);
+  out.flags = static_cast<std::uint16_t>(earlier.flags | later.flags);
+  return out;
+}
+
+std::vector<proto::NpcStrike> NpcStrikeMerger::Offer(const proto::NpcStrike &strike,
+                                                     std::uint64_t nowUs) {
+  if (!(strike.flags & proto::kStrikeBy))
+    return {strike};
+  const std::tuple key{static_cast<std::uint16_t>(strike.flags & proto::kStrikeBy), strike.attacker,
+                       strike.source, strike.npc};
+  auto it = m_pairs.find(key);
+  if (it == m_pairs.end()) {
+    if (m_pairs.size() >= kNpcStrikePairs)
+      return {strike};
+    m_pairs[key] = {.openUs = nowUs};
+    return {strike};
+  }
+  auto &pair = it->second;
+  std::vector<proto::NpcStrike> out;
+  if (nowUs - pair.openUs >= kNpcStrikeWindowUs) {
+    // Its window is over (Due was not asked since): this one goes, with what
+    // waited, and opens the next.
+    const bool apart = pair.held && ((pair.strike.flags & proto::kStrikeNonlethal) !=
+                                     (strike.flags & proto::kStrikeNonlethal));
+    if (apart)
+      out.push_back(pair.strike);
+    out.push_back(pair.held && !apart ? Merged(pair.strike, strike) : strike);
+    pair = {.openUs = nowUs};
+    return out;
+  }
+  const bool nonlethal = strike.flags & proto::kStrikeNonlethal;
+  if (pair.held && ((pair.strike.flags & proto::kStrikeNonlethal) != 0) != nonlethal) {
+    out.push_back(pair.strike);
+    pair.held = false;
+  }
+  if (Special(strike)) {
+    out.push_back(pair.held ? Merged(pair.strike, strike) : strike);
+    pair.held = false;
+    return out;
+  }
+  pair.strike = pair.held ? Merged(pair.strike, strike) : strike;
+  pair.held = true;
+  return out;
+}
+
+std::vector<proto::NpcStrike> NpcStrikeMerger::Due(std::uint64_t nowUs) {
+  std::vector<proto::NpcStrike> out;
+  for (auto it = m_pairs.begin(); it != m_pairs.end();) {
+    auto &pair = it->second;
+    if (nowUs - pair.openUs < kNpcStrikeWindowUs) {
+      ++it;
+      continue;
+    }
+    if (!pair.held) {
+      it = m_pairs.erase(it);
+      continue;
+    }
+    out.push_back(pair.strike);
+    pair = {.openUs = nowUs};
+    ++it;
+  }
+  return out;
+}
+
+std::size_t NpcStrikeMerger::Held() const {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(m_pairs, [](const auto &entry) { return entry.second.held; }));
+}
 } // namespace tandem::combat

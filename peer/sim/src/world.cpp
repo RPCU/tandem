@@ -36,6 +36,12 @@ const std::uint64_t kPhases[] = {TweakDBID("Oda.Phase1"), TweakDBID("Oda.Phase2"
 const std::uint64_t kEmergency = TweakDBID("Oda.Emergency");
 // Its behaviour's AI events for its own components (OdaComponent.OnAIEvent).
 const std::uint64_t kBladesOn = CName("BladesOn"), kBladesOff = CName("BladesOff");
+// ...and Cerberus's, a pulse its behaviour repeats (research §13.218).
+const std::uint64_t kEyeFlare = CName("eye_flare_red");
+const std::uint64_t kBurning = TweakDBID("BaseStatusEffect.Burning");
+// The host's sentry: a placed turret's entity (a static hash, the same on
+// every game).
+constexpr std::uint64_t kSentry = 0x00C0'FFEE'5E47'0001ULL;
 // Where its scripted kill sends its target (CerberusRangedKillTask.Activate).
 constexpr p::Vec3 kKillPlace{-2174.81f, -2376.33f, -192.68f};
 constexpr std::uint64_t kBossSayUs = 2'000'000; // bosses::kSayEvery
@@ -179,6 +185,15 @@ HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
                                 "npc.boss-spot",
                                 "npc.boss-unmasked",
                                 "npc.boss-ai",
+                                "npc.boss-ai-pulse",
+                                "npc.cross-strike",
+                                "npc.cross-merged",
+                                "npc.cross-friendly",
+                                "npc.cross-hit",
+                                "npc.cross-kill",
+                                "npc.cross-effect",
+                                "npc.sentry-strike",
+                                "npc.striker-effect",
                                 "npc.scripted-kill",
                                 "npc.voice",
                                 "npc.voice-trigger",
@@ -613,6 +628,7 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
   std::vector<p::NpcId> gone;
   for (auto &[id, npc] : m_npcs) {
     Think(npc, dt, nowUs, scene, self, out);
+    CrossFire(npc, nowUs, scene, out);
     // Bodies are cleared after a while; the living that everyone left go.
     if (npc.body && npc.holder == p::kNoPlayer && nowUs - npc.goneAtUs > m_config.corpseUs) {
       out.push_back({p::NpcGone{.npc = id, .reason = p::kGoneAway}});
@@ -636,6 +652,12 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
   for (const auto id : gone)
     m_npcs.erase(id);
 
+  SentryFire(nowUs, scene, self.position, out);
+  // Our NPCs' fire on other games' NPCs whose window is over, merged.
+  for (auto &strike : m_crossStrikes.Due(nowUs)) {
+    out.push_back({strike});
+    Hit("npc.cross-merged");
+  }
   Scale(nowUs, scene, self, out);
   for (auto &[id, npc] : m_npcs)
     if (npc.restAtUs != 0 && nowUs >= npc.restAtUs && npc.body && npc.holder == p::kNoPlayer) {
@@ -723,6 +745,8 @@ void HostWorld::Animate(SimNpc &npc, p::NpcAnims &changed) {
   }
   anim.aiEvent = npc.aiEvent;
   anim.aiSeq = npc.aiSeq;
+  if (npc.aiPulse && npc.aiSeq != 0)
+    anim.flags = static_cast<std::uint8_t>(anim.flags | p::kNpcAnimAiPulse);
   if (anim == npc.anim)
     return;
   npc.anim = anim;
@@ -856,6 +880,104 @@ void HostWorld::Melee(SimNpc &npc, const SeenPlayer &target, Outbox &out) {
   }
 }
 
+void HostWorld::CrossFire(SimNpc &npc, std::uint64_t nowUs, const Scene &scene, Outbox &out) {
+  if (!npc.Alive() || npc.spec.kind == NpcKind::Civilian || npc.spec.boss ||
+      (npc.mode != NpcMode::Combat && npc.mode != NpcMode::Alerted) || nowUs < npc.nextCrossUs)
+    return;
+  const SeenNpc *nearest = nullptr;
+  float best = npc.spec.kind == NpcKind::Melee ? 2.f : 25.f;
+  for (const auto &[id, seen] : scene.npcs)
+    if (!seen.ours && seen.live && !seen.body && !seen.dead && !Runs(id))
+      if (const float d = Distance(npc.position, seen.position); d < best) {
+        best = d;
+        nearest = &seen;
+      }
+  if (!nearest) {
+    npc.nextCrossUs = nowUs + 1'000'000;
+    npc.crossBurst = 0;
+    return;
+  }
+  // A burst of shots 100 ms apart (a rifle's), then a pause.
+  if (npc.crossBurst <= 0)
+    npc.crossBurst = 4;
+  npc.nextCrossUs = nowUs + (--npc.crossBurst > 0
+                                 ? 100'000
+                                 : static_cast<std::uint64_t>(m_random.Between(1.5f, 3.f) * 1e6f));
+  const bool melee = npc.spec.kind == NpcKind::Melee;
+  const float damage = melee ? 14.f : 6.f;
+  // One gang (one record) is one attitude group: friends, never hurt.
+  const bool friendly = nearest->record == TweakDBID(npc.spec.record);
+  if (combat::ReportOf(combat::Striker::OurNpc, friendly, false, damage, false, false) !=
+      combat::ProxyHitReport::OurNpc) {
+    Hit("npc.cross-friendly");
+    return;
+  }
+  npc.yaw = YawTo(npc.position, nearest->position);
+  const p::NpcStrike strike{
+      .npc = nearest->id,
+      .damage = damage,
+      .poise = melee ? 8.f : 1.f,
+      .flags = static_cast<std::uint16_t>(p::kStrikeByNpc | (melee ? p::kStrikeMelee : 0)),
+      .attackType = melee ? kMeleeAttack : kRanged,
+      .zone = 1, // ChestLeft
+      .shape = 0,
+      .attack = TweakDBID(melee ? "Attacks.ForwardPush" : "Attacks.REMOVE_BulletWithDamage"),
+      .position = nearest->position,
+      .direction = Forward(npc.yaw),
+      .attacker = npc.id};
+  for (auto &now : m_crossStrikes.Offer(strike, nowUs))
+    out.push_back({now});
+  if (!melee)
+    out.push_back({p::NpcShot{.npc = npc.id, .effect = kFxShoot, .target = nearest->position}});
+  Hit("npc.cross-strike");
+  // A blade sets it alight now and then (a hot blade): the effect it put on the proxy goes
+  // to its owner too, put by our NPC (combat.hpp ForwardsEffectOf).
+  if (melee && m_random.Chance(0.3) &&
+      combat::ForwardsEffectOf(combat::Striker::OurNpc, false) == combat::ProxyHitReport::OurNpc) {
+    out.push_back({p::NpcEffect{
+        .npc = nearest->id, .effects = {kBurning}, .by = p::kStrikeByNpc, .attacker = npc.id}});
+    Hit("npc.cross-effect");
+  }
+}
+
+void HostWorld::SentryFire(std::uint64_t nowUs, const Scene &scene, const p::Vec3 &at,
+                           Outbox &out) {
+  // The host's sentry by its V (devices.md, "A device's fire": the host
+  // fires, the copies draw): a burst at the nearest proxy of another game's
+  // NPC within its reach, each shot a device's strike, merged.
+  if (!m_config.host || nowUs < m_nextSentryUs)
+    return;
+  const SeenNpc *nearest = nullptr;
+  float best = 30.f;
+  for (const auto &[id, seen] : scene.npcs)
+    if (!seen.ours && seen.live && !seen.body && !seen.dead && !Runs(id))
+      if (const float d = Distance(at, seen.position); d < best) {
+        best = d;
+        nearest = &seen;
+      }
+  m_nextSentryUs = nowUs + (nearest && --m_sentryBurst > 0
+                                ? 150'000
+                                : static_cast<std::uint64_t>(m_random.Between(3.f, 6.f) * 1e6f));
+  if (m_sentryBurst <= 0)
+    m_sentryBurst = 5;
+  if (!nearest || combat::ReportOf(combat::Striker::OurDevice, false, false, 4.f, false, false) !=
+                      combat::ProxyHitReport::OurDevice)
+    return;
+  const p::NpcStrike strike{.npc = nearest->id,
+                            .damage = 4.f,
+                            .flags = p::kStrikeByDevice,
+                            .attackType = kRanged,
+                            .zone = 1,
+                            .shape = 0,
+                            .attack = TweakDBID("Attacks.REMOVE_BulletWithDamage"),
+                            .position = nearest->position,
+                            .direction = {0.f, 1.f, 0.f},
+                            .source = kSentry};
+  for (auto &now : m_crossStrikes.Offer(strike, nowUs))
+    out.push_back({now});
+  Hit("npc.sentry-strike");
+}
+
 void HostWorld::Think(SimNpc &npc, float dt, std::uint64_t nowUs, const Scene &scene,
                       const SeenPlayer &self, Outbox &out) {
   if (npc.body)
@@ -964,13 +1086,22 @@ void HostWorld::Think(SimNpc &npc, float dt, std::uint64_t nowUs, const Scene &s
     m_fought = true;
     // A boss's behaviour tells its own components (its blades): each
     // event counted, its proxies play it once per count.
+    // Now and then a burst of eye flares, 130 ms apart: a pulse (its
+    // proxies that come late do not play it).
     if (npc.spec.boss && nowUs >= npc.nextAiUs) {
       if (npc.nextAiUs != 0) {
-        npc.aiEvent = npc.aiEvent == kBladesOn ? kBladesOff : kBladesOn;
+        if (npc.flares == 0 && m_random.Chance(0.3))
+          npc.flares = 5;
+        const std::uint64_t event =
+            npc.flares > 0 ? kEyeFlare : (npc.aiEvent == kBladesOn ? kBladesOff : kBladesOn);
+        npc.aiEvent = event;
         npc.aiSeq = npc.aiSeq == 255 ? 1 : static_cast<std::uint8_t>(npc.aiSeq + 1);
-        Hit("npc.boss-ai");
+        npc.aiPulse = m_pulses.Heard(npc.id, event, nowUs);
+        Hit(npc.aiPulse ? "npc.boss-ai-pulse" : "npc.boss-ai");
       }
-      npc.nextAiUs = nowUs + static_cast<std::uint64_t>(m_random.Between(2.f, 5.f) * 1e6f);
+      npc.nextAiUs = nowUs + (npc.flares > 0 && --npc.flares > 0
+                                  ? 130'000
+                                  : static_cast<std::uint64_t>(m_random.Between(2.f, 5.f) * 1e6f));
     }
     if (m_random.Chance(0.003))
       Voice(npc, "vo_combat_taunt", true, nowUs, out);
@@ -1023,7 +1154,17 @@ void HostWorld::Think(SimNpc &npc, float dt, std::uint64_t nowUs, const Scene &s
   }
 }
 
-void HostWorld::OnStrike(const p::NpcStrike &strike, std::uint64_t nowUs, Outbox &out) {
+void HostWorld::OnStrike(const p::NpcStrike &given, std::uint64_t nowUs, Outbox &out) {
+  // Another game's NPC's, device's or vehicle's strike (combat.md, "Hits
+  // between NPCs"): by the same rules, but no player struck: no crime, no
+  // cue, no kill credit; it turns on nobody we know (its attacker is a
+  // proxy here).
+  auto strike = given;
+  const bool byNpc = strike.flags & p::kStrikeBy;
+  if (byNpc) {
+    strike.player = p::kNoPlayer;
+    Hit("npc.cross-hit");
+  }
   auto *npc = Find(strike.npc);
   // A dead NPC ignores hits; one that is gone was never there to hit.
   if (!npc || npc->mode == NpcMode::Dead) {
@@ -1073,7 +1214,7 @@ void HostWorld::OnStrike(const p::NpcStrike &strike, std::uint64_t nowUs, Outbox
     if (npc->poise <= 0.f && npc->mode != NpcMode::Held) {
       npc->mode = NpcMode::Staggered;
       npc->modeUntilUs = nowUs + 2'000'000;
-      if (strike.player != m_self)
+      if (strike.player != m_self && strike.player != p::kNoPlayer)
         out.push_back({p::NpcCue{
             .npc = npc->id, .player = strike.player, .cue = p::NpcCueKind::PoiseBroken}});
       Hit("npc.poise-broken");
@@ -1084,11 +1225,14 @@ void HostWorld::OnStrike(const p::NpcStrike &strike, std::uint64_t nowUs, Outbox
       out.push_back({p::NpcHealth{.npc = npc->id, .health = npc->health / npc->spec.health}});
     if ((strike.flags & p::kStrikeLeaveOneHp) || strike.minHealth > 0.f)
       Hit("npc.kill-capped");
-    // It turns on whoever hit it.
-    if (npc->Alive() && npc->mode != NpcMode::Held)
+    // It turns on whoever hit it (a V; another game's NPC is no target of
+    // our sim's NPCs, which fight Vs).
+    if (npc->Alive() && npc->mode != NpcMode::Held && strike.player != p::kNoPlayer)
       Detect(*npc, strike.player, nowUs, out);
     return;
   }
+  if (byNpc)
+    Hit("npc.cross-kill");
   if (strike.flags & p::kStrikeNonlethal) {
     Free(*npc, out);
     Fall(*npc, false, strike.player, nowUs, out);
@@ -1109,7 +1253,13 @@ void HostWorld::OnStrike(const p::NpcStrike &strike, std::uint64_t nowUs, Outbox
   Fall(*npc, true, strike.player, nowUs, out);
 }
 
-void HostWorld::OnEffect(const p::NpcEffect &effect, std::uint64_t nowUs, Outbox &out) {
+void HostWorld::OnEffect(const p::NpcEffect &given, std::uint64_t nowUs, Outbox &out) {
+  // Put by another game's NPC, device or vehicle (v53): no player's.
+  auto effect = given;
+  if (effect.by != 0) {
+    effect.player = p::kNoPlayer;
+    Hit("npc.striker-effect");
+  }
   auto *npc = Find(effect.npc);
   if (!npc || !npc->Alive())
     return;
@@ -1527,6 +1677,10 @@ void HostWorld::Forget() {
   m_everSpawned = false; // the next session's world streams in at once
   m_awarenessShown = false;
   m_paused = false;
+  // Our NPCs' strikes still held name the session's NPCs: none for the next
+  // (a held one went to a host come back before it announced that id:
+  // sim-fuzz --players 3, seed 4020).
+  m_crossStrikes.Clear();
 }
 
 void HostWorld::Rebuild(std::uint64_t nowUs, Outbox &out) {
@@ -1541,6 +1695,7 @@ void HostWorld::Rebuild(std::uint64_t nowUs, Outbox &out) {
   m_uploads.clear();
   m_endings.clear();
   m_bubbles.Clear();
+  m_crossStrikes.Clear(); // their attackers went with them
   // The place we came to has its own people, once it has streamed in.
   m_waveAtUs = nowUs + 2'000'000;
   m_nextStatesUs = nowUs + 500'000;

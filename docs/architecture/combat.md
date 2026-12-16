@@ -196,6 +196,72 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   neither, no armour), a stand-in melee record cannot be blocked (only an
   `Attack_Melee` record can, `ProcessDefensiveState`),
   status effects on the host's puppet (they stay there, unsynced).
+- **Hits between NPCs** (protocol 52; `Combat.reds` `StrikerOf`,
+  `ReportOf`, `NpcStrikes`; `Outcomes.reds` `TakeNpcStrike`; rules in
+  `combat.hpp`): NPCs owned by different games fight each other (a
+  companion pinned to the host against gangers a guest's game runs at a
+  region's edge, two gangs of two games). One game computes each hit, the
+  attacker's, and the target's owner applies it to its own NPC, as for a
+  V's: our NPC's hit (its gun, blade, grenade, explosion: the hit's
+  instigator is the NPC) on a proxy is measured at `DealDamages` like our
+  V's and sent to that NPC's owner as an NPC's strike (`NpcStrike` with
+  `kStrikeByNpc`, `attacker` our NPC's session id, 0 for one with none),
+  never on a friend (`combat::ReportOf`: vanilla's own quick exit drops a
+  hit whose target is friendly to its instigator, unless it may shoot
+  through friends), with no XP, no last blow and no kill of ours (no V of
+  ours struck). Automatic fire goes merged, one strike per attacker and
+  target each 200 ms (`combat::NpcStrikeMerger`, in the plugin's outbound
+  queue: health and poise summed into the last hit's shape; a lethal or
+  special hit at once with what waited; budget_test's gang war of eight
+  pairs). The endpoint sends one only by an NPC it speaks for, on one it
+  does not run (a hit whose attacker was handed over in between is
+  dropped: its new owner's world fights now); the host routes it to the
+  target's current owner (an owner that changed in flight gets it), whose
+  game makes it a hit of its body of the attacker (its proxy there, or its
+  own if it came to it since) through its damage pipeline as a V's strike
+  goes (`IsStrike`; a strike is no proxy's own hit, `IsProxyComputed`): the
+  NPC's hit reaction, its threat turned on that NPC (`InjectThreat`), its
+  damage history and `Kill` naming that NPC, so `KillerOf` names no player
+  (`NoteHitBy` 0: no player's kill, no reward; `NpcGone` and the death
+  ledger's killer `kNoPlayer`). With no body of the attacker there, the
+  pools alone; a fist fight's opponent takes none; a scene's actor is
+  refused as for a V. On the attacker's game a proxy's own hits stay
+  dropped (`IsProxyComputed`), so each hit lands once. Referee: the
+  attacker is an NPC its striker's game runs (or ran a moment ago),
+  never the target, named with the flag only; the simulated games' gangs
+  fight across games (`HostWorld::CrossFire`). Scenario
+  `regions-npc-fight` (not run; test command `npc punch N by npc`).
+  **Their status effects** (protocol 53): one our NPC puts on a proxy
+  (its grenade's burning, a blade's bleed, a shock) goes to the owner as
+  a V's does (`TandemCombat.ForwardEffect`, `NpcEffect`), naming who put
+  it (`by`, `attacker`, `source`: as a strike names its striker,
+  `combat::StrikerFits`; `combat::ForwardsEffectOf`); the owner puts it on
+  its NPC from its body of that striker (`Npcs.reds`
+  `ApplyStrikersEffect`; from nobody when it has none), its damage ticks
+  the striker's game's (they come as its strikes; the owner's own, from a
+  proxy, deal nothing). **Devices and vehicles** (protocol 53): a
+  turret's shot is real on the game that runs the turret only (the host's;
+  a guest's copy draws it, or fires alone where the host runs none:
+  devices.md, "A device's fire"), so that game reports its hit on a proxy
+  as a device's strike (`kStrikeByDevice`, `source` the placed device's
+  entity, the same on every game; no player's, but a turret a V controls,
+  whose shots are that V's strike); a blast, a trap and a device's
+  effect ticking are played by every game on its own copy, each hurting
+  its own NPCs (a V's barrel from its puppet everywhere: `Devices.reds`
+  `TandemDetonate`), and never reported (`everyCopy`,
+  `TandemCombat.EveryCopy`). A world vehicle's collision is its owner's
+  game's (`vehiclecombat::CollisionOurs`: a copy of another game's world
+  vehicle is a copy, its collisions with our NPCs dropped,
+  `TandemWheelsSync.CollisionOurs`; with a V the V's game decides, as
+  before, traffic.md): a car of our world (driven by our NPC or nobody)
+  running into a proxy sends a vehicle's strike (`kStrikeByVehicle`,
+  `source` its TrafficId, its driver as `attacker`) and its ram (`NpcRam`,
+  the knock-down); a V's car stays its driver's strike. The owner applies
+  a device's or a vehicle's strike from its copy of it (`StrikerBody`,
+  `SourceBody`: the device by its entity, the car by its TrafficId, its
+  proxy of the driver as instigator), its killer no player's; merged per
+  striker and target like an NPC's (a turret's burst). The simulated host
+  runs a sentry by its V (`HostWorld::SentryFire`).
 - **Quickhacks** (`scripts/tandem/Hacks.reds`, milestone 5): a guest's
   quickhack on a proxy runs in its own game as in solo (panel, RAM, its
   cooldown and queue, upload bar, the effect on the proxy, whose effects

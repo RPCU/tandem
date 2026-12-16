@@ -36,4 +36,7 @@ public native class TandemBossRules extends IScriptable {
   public static native func InSmasherView(angleDegrees: Float) -> Bool
   public static native func CerberusDetects(detection: Float) -> Bool
   public static native func CloakedSeen(cloaked: Bool, detection: Float) -> Bool
+  // A proxy plays its owner's new AI event: every one while it follows; on
+  // its first word (it came late), the last one only when it is no pulse.
+  public static native func PlaysAiEvent(firstWord: Bool, pulse: Bool) -> Bool
 }

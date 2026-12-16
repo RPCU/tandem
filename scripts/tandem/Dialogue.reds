@@ -820,14 +820,20 @@ public class TandemDialogue {
       ArrayPush(data.choices, choice);
       i += 1;
     }
-    let hubs: DialogChoiceHubs;
-    ArrayPush(hubs.choiceHubs, data);
-    let board = this.Board(false);
-    let defs = GetAllBlackboardDefs().UIInteractions;
-    board.SetVariant(defs.DialogChoiceHubs, ToVariant(hubs), true);
-    board.SetInt(defs.ActiveChoiceHubID, data.id, true);
     this.m_cursor = 0;
-    board.SetInt(defs.SelectedIndex, 0, true);
+    // The board is the game's own while one of its hubs is active (our V's
+    // own conversation, a vendor's talk): ours written over it took the
+    // game's options off and made ours the active one, for a frame at least.
+    // Then ours is on the widget alone (the hold, drawn inactive).
+    if !this.GameHubActive() {
+      let hubs: DialogChoiceHubs;
+      ArrayPush(hubs.choiceHubs, data);
+      let board = this.Board(false);
+      let defs = GetAllBlackboardDefs().UIInteractions;
+      board.SetVariant(defs.DialogChoiceHubs, ToVariant(hubs), true);
+      board.SetInt(defs.ActiveChoiceHubID, data.id, true);
+      board.SetInt(defs.SelectedIndex, 0, true);
+    }
     // (A call's choices give way to the story's.)
     this.m_call = false;
     this.Listen(true);
@@ -844,13 +850,19 @@ public class TandemDialogue {
       return;
     }
     this.m_shown = false;
+    // The board's hubs are the game's own while one of its hubs is active
+    // (our V's own conversation, a vendor's talk): emptied, its options went
+    // for a frame or more. Then ours is only on the widget (the hold).
+    let gameHub = this.GameHubActive();
     this.ClearMarks();
     this.Unhold();
-    let hubs: DialogChoiceHubs;
-    let board = this.Board(false);
-    board.SetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs, ToVariant(hubs), true);
+    if !gameHub {
+      let hubs: DialogChoiceHubs;
+      let board = this.Board(false);
+      board.SetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs, ToVariant(hubs), true);
+    }
     this.Listen(false);
-    TandemNative.Log("choice: hub closed");
+    TandemNative.Log(s"choice: hub closed\(gameHub ? " (the board left to the game's own hub)" : "")");
   }
 
   private func Listen(on: Bool) -> Void {
@@ -931,7 +943,9 @@ public class TandemDialogue {
   private func GameHubActive() -> Bool {
     let board = this.Board(false);
     let active = board.GetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID);
-    if active < 0 || active == this.m_held.id {
+    // Ours, whichever: the one held, a stand-in written before it
+    // (StandIn: 7700000 on), a call's (TandemHolocall.HubId: 7790000 on).
+    if active < 0 || active == this.m_held.id || (active >= 7700000 && active < 7800000) {
       return false;
     }
     let value = board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs);
@@ -1095,11 +1109,14 @@ public class TandemDialogue {
       }
     } else if Equals(command, "story hub close") {
       this.m_testHub = false;
+      let gameHub = this.GameHubActive();
       this.Unhold();
-      let hubs: DialogChoiceHubs;
-      let board = this.Board(false);
-      board.SetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs, ToVariant(hubs), true);
-      board.SetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID, -1, true);
+      if !gameHub {
+        let hubs: DialogChoiceHubs;
+        let board = this.Board(false);
+        board.SetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs, ToVariant(hubs), true);
+        board.SetInt(GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID, -1, true);
+      }
       TandemNative.Log("story: test hub closed");
     } else if StrBeginsWith(command, "story hub") {
       this.m_testHub = true;

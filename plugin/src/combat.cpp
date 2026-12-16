@@ -28,6 +28,8 @@ void Combat::PushInbound(proto::Message message) {
 
 std::vector<proto::Message> Combat::TakeOutbound() {
   std::lock_guard _(m_lock);
+  for (auto &due : m_npcStrikes.Due(net::NowUs()))
+    Queue(std::move(due));
   return std::exchange(m_outbound, {});
 }
 
@@ -173,7 +175,9 @@ void Combat::QueueBossAiEvent(const bosses::AiHeard &heard) {
   const bool fresh = bosses::NewAiEvent(m_bossAiHeard, heard);
   m_bossAiHeard.push_back(heard);
   if (fresh && m_bossAiEvents.size() < 64)
-    m_bossAiEvents.push_back({.entity = heard.entity, .name = heard.name});
+    m_bossAiEvents.push_back({.entity = heard.entity,
+                              .name = heard.name,
+                              .pulse = m_bossPulses.Heard(heard.entity, heard.name, net::NowUs())});
   else if (fresh)
     ++m_overflows;
 }
@@ -218,6 +222,7 @@ void Combat::EndSession() {
     // gives someone else).
     m_inbound.clear();
     m_outbound.clear();
+    m_npcStrikes.Clear();
     m_vendors.Clear();
     m_bosses.clear();
     m_attitudes.clear();
@@ -235,6 +240,19 @@ void Combat::EndSession() {
 
 void Combat::Send(proto::Message message) {
   std::lock_guard _(m_lock);
+  // Our NPCs', devices' and vehicles' hits on other games' NPCs: merged per
+  // pair, a few a second
+  // (combat::NpcStrikeMerger; the rest when TakeOutbound finds them due).
+  if (const auto *strike = std::get_if<proto::NpcStrike>(&message);
+      strike && (strike->flags & proto::kStrikeBy)) {
+    for (auto &now : m_npcStrikes.Offer(*strike, net::NowUs()))
+      Queue(std::move(now));
+    return;
+  }
+  Queue(std::move(message));
+}
+
+void Combat::Queue(proto::Message message) {
   if (m_outbound.size() < kMaxQueued)
     m_outbound.push_back(std::move(message));
   else

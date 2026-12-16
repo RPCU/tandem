@@ -59,6 +59,11 @@ public native struct TandemNpcEvent {
   native let dx: Float;
   native let dy: Float;
   native let dz: Float;
+  // 5 effect: who put it besides a V (flags: 4 an NPC, 8 a device, 16 a
+  // vehicle: proto::kStrikeBy* >> 8): the NPC (0: one with no session id),
+  // the device's entity or the vehicle's TrafficId.
+  native let attacker: Uint32;
+  native let source: Uint64;
 }
 
 // The co-op menu's view of the session (Coop.reds).
@@ -457,7 +462,9 @@ public native class TandemNative extends IScriptable {
   public static native func SendNpcGone(npc: Uint32, reason: Int32, killer: Uint32, flags: Int32)
   public static native func SendNpcHealth(npc: Uint32, health: Float, flags: Int32)
   public static native func SendNpcHit(npc: Uint32, damage: Float, flags: Int32, position: Vector4, direction: Vector4)
-  public static native func SendNpcEffect(npc: Uint32, effects: array<TweakDBID>)
+  // by: 0 our V's, else proto::kStrikeBy* bits (1024 our NPC attacker,
+  // 2048 our device source, 4096 our vehicle source).
+  public static native func SendNpcEffect(npc: Uint32, effects: array<TweakDBID>, by: Int32, attacker: Uint32, source: Uint64)
   public static native func SendPlayerHit(player: Uint32, npc: Uint32, physical: Float, thermal: Float, electric: Float, chemical: Float, attackType: Int32, flags: Int32, pierce: Float, position: Vector4, direction: Vector4, attack: TweakDBID, weapon: TweakDBID)
   public static native func TakePlayerHits() -> array<TandemPlayerHit>
   public static native func SendShotAt(player: Uint32, npc: Uint32, attack: TweakDBID, weapon: TweakDBID, tbh: Float, trigger: Int32, factor: Float, flags: Int32)

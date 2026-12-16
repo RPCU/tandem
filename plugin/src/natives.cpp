@@ -124,6 +124,9 @@ struct TandemNpcEvent {
   float amount{};         // 3 hit: damage; 4 health: fraction 0..1
   std::int32_t flags{};   // 3 hit: proto::kHit*; 2 gone: proto::kGone* flags
   float dx{}, dy{}, dz{}; // 3 hit: its direction (x, y, z: where it landed)
+  // 5 effect: who put it, as a strike names its striker (flags: kStrikeBy*)
+  std::uint32_t attacker{};
+  std::uint64_t source{};
 };
 static_assert(alignof(TandemNpcEvent) <= 8, "the script VM aligns struct locals to 8");
 
@@ -1538,9 +1541,14 @@ struct TandemNative : Red::IScriptable {
                                  .position = {position.X, position.Y, position.Z},
                                  .direction = {direction.X, direction.Y, direction.Z}});
   }
-  // Guest: status effects our hit put on the host's NPC (its proxy).
-  static void SendNpcEffect(std::uint32_t npc, Red::DynArray<Red::TweakDBID> effects) {
-    proto::NpcEffect message{.npc = npc};
+  // Status effects our hit put on another game's NPC (its proxy): our V's
+  // (by 0), or another striker's (kStrikeBy* bits, attacker, source).
+  static void SendNpcEffect(std::uint32_t npc, Red::DynArray<Red::TweakDBID> effects,
+                            std::int32_t by, std::uint32_t attacker, std::uint64_t source) {
+    proto::NpcEffect message{.npc = npc,
+                             .by = static_cast<std::uint16_t>(by & proto::kStrikeBy),
+                             .attacker = attacker,
+                             .source = source};
     for (std::uint32_t i = 0; i < effects.Size() && i < proto::kMaxNpcEffects; ++i)
       message.effects.push_back(effects[i].value);
     if (!message.effects.empty())
@@ -1706,11 +1714,26 @@ struct TandemNative : Red::IScriptable {
               ? ModRecords::Get().Resolve(mods::Kind::Effect, s.record, {}, event.player)
               : s.record;
       const auto appearance = spawn && record != s.record ? 0 : s.appearance;
-      out.EmplaceBack(TandemNpcEvent{static_cast<std::int32_t>(event.kind), s.npc,
-                                     Red::TweakDBID(record), Red::CName(appearance), s.position.x,
-                                     s.position.y, s.position.z, turn.i, turn.j, turn.k, turn.r,
-                                     event.reason, event.player, event.amount, event.flags,
-                                     event.direction.x, event.direction.y, event.direction.z});
+      out.EmplaceBack(TandemNpcEvent{static_cast<std::int32_t>(event.kind),
+                                     s.npc,
+                                     Red::TweakDBID(record),
+                                     Red::CName(appearance),
+                                     s.position.x,
+                                     s.position.y,
+                                     s.position.z,
+                                     turn.i,
+                                     turn.j,
+                                     turn.k,
+                                     turn.r,
+                                     event.reason,
+                                     event.player,
+                                     event.amount,
+                                     event.flags,
+                                     event.direction.x,
+                                     event.direction.y,
+                                     event.direction.z,
+                                     event.attacker,
+                                     event.source});
     }
     return out;
   }
@@ -2346,6 +2369,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcEvent, "TandemNpcEvent", {
   RTTI_PROPERTY(dx);
   RTTI_PROPERTY(dy);
   RTTI_PROPERTY(dz);
+  RTTI_PROPERTY(attacker);
+  RTTI_PROPERTY(source);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcAnim, "TandemNpcAnim", {

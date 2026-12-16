@@ -4,6 +4,7 @@
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/looks.hpp"
 
+#include "tandem/combat.hpp"
 #include "tandem/regions.hpp"
 
 #include <doctest/doctest.h>
@@ -112,6 +113,81 @@ TEST_CASE("sim: the host's world answers by the real host's rules") {
   CHECK(deaths == 1);
   CHECK(coverage.Hits("npc.death") == 1);
   CHECK(coverage.Hits("npc.hit-ignored") > 0);
+}
+
+// docs/architecture/combat.md, "Hits between NPCs": our gangers fighting
+// fire at a rival gang's NPC another game runs (its proxy here) as NPC
+// strikes, merged per pair; a friend of theirs (one record) is never hit;
+// another game's NPC's strike on ours credits no player.
+TEST_CASE("sim: NPCs of two games fight each other through NPC strikes") {
+  sim::Coverage coverage;
+  sim::HostWorld world({.npcs = 4, .bossShare = 0}, sim::Random(11), &coverage);
+  sim::Scene scene;
+  scene.self = scene.host = 1;
+  scene.players[2] = {.id = 2, .heard = true, .position = {3.f, 0.f, 0.f}};
+  sim::SeenPlayer self{.id = 1, .heard = true, .position = {0.f, 0.f, 0.f}};
+  sim::Outbox out;
+  world.Tick(kSecond, scene, self, out);
+  REQUIRE(world.Alive() >= 4);
+  // A rival (another record) and a friend of the Tyger Claws, both another
+  // game's, among ours.
+  const auto rival = regions::MakeNpcId(2, 1), friendOf = regions::MakeNpcId(2, 2);
+  scene.npcs[rival] = {.id = rival,
+                       .record =
+                           sim::TweakDBID("Character.rcr_sixthstreet_hooligan_melee1_knife_wa"),
+                       .position = {2.f, 2.f, 0.f}};
+  scene.npcs[friendOf] = {
+      .id = friendOf,
+      .record = sim::TweakDBID("Character.kab_tyger_claws_biker1_ranged1_saratoga_ma"),
+      .position = {40.f, 40.f, 0.f}};
+  std::map<proto::NpcId, std::vector<std::uint64_t>> sentAt; // by attacker
+  std::vector<std::uint64_t> sentryAt;                       // the host's sentry's
+  for (std::uint64_t t = kSecond; t < 30 * kSecond; t += 50'000) {
+    out.clear();
+    // Our V stands among them: they fight it, and the rival beside it.
+    world.Tick(t, scene, self, out);
+    for (const auto &o : out)
+      if (const auto *strike = std::get_if<proto::NpcStrike>(&o.message)) {
+        // The host's sentry by its V fires too: a device's strike (v53).
+        if (strike->flags & proto::kStrikeByDevice) {
+          CHECK(strike->attacker == 0);
+          CHECK(strike->source != 0);
+          CHECK(strike->npc == rival);
+          sentryAt.push_back(t);
+          continue;
+        }
+        CHECK((strike->flags & proto::kStrikeByNpc) != 0);
+        CHECK(world.Runs(strike->attacker));
+        CHECK(strike->npc == rival);
+        sentAt[strike->attacker].push_back(t);
+      }
+  }
+  REQUIRE_FALSE(sentAt.empty());
+  CHECK(coverage.Hits("npc.cross-strike") > 0);
+  CHECK_FALSE(sentryAt.empty());
+  for (std::size_t i = 1; i < sentryAt.size(); ++i)
+    CHECK(sentryAt[i] - sentryAt[i - 1] >= combat::kNpcStrikeWindowUs - 50'000);
+  // Never more than one strike of a pair a window (a burst merged).
+  for (const auto &[attacker, times] : sentAt)
+    for (std::size_t i = 1; i < times.size(); ++i)
+      CHECK(times[i] - times[i - 1] >= combat::kNpcStrikeWindowUs - 50'000);
+  // Another game's NPC kills one of ours: no player's kill, no crime.
+  const auto ours = world.Npcs().begin()->first;
+  out.clear();
+  world.OnStrike(
+      {.player = 2, .npc = ours, .damage = 1000.f, .flags = proto::kStrikeByNpc, .attacker = rival},
+      31 * kSecond, out);
+  bool died = false;
+  for (const auto &o : out) {
+    CHECK_FALSE(std::holds_alternative<proto::Crime>(o.message));
+    CHECK_FALSE(std::holds_alternative<proto::NpcDefeat>(o.message));
+    if (const auto *gone = std::get_if<proto::NpcGone>(&o.message); gone && gone->npc == ours) {
+      died = gone->reason == proto::kGoneDead;
+      CHECK(gone->killer == proto::kNoPlayer);
+    }
+  }
+  CHECK(died);
+  CHECK(coverage.Hits("npc.cross-kill") == 1);
 }
 
 // Per-player regions (regions.md): a guest's game runs the NPCs round its V

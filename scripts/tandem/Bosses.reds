@@ -723,8 +723,8 @@ public class TandemBosses {
       let body = npc != 0u ? this.Find(npc) : null;
       // Ours only: a proxy hears the events its owner sends it (NpcAnims).
       if IsDefined(body) && body.own && npcs.Owns(npc) {
-        if npcs.Anims().AiEvent(npc, event.name) {
-          TandemNative.Log(s"bosses: our boss \(npc)'s AI event \(NameToString(event.name)) to its proxies");
+        if npcs.Anims().AiEvent(npc, event.name, event.pulse) {
+          TandemNative.Log(s"bosses: our boss \(npc)'s AI event \(NameToString(event.name)) to its proxies\(event.pulse ? " (a pulse)" : "")");
         }
       }
     }

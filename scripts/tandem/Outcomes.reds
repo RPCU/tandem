@@ -40,8 +40,18 @@ public class TandemStrike {
   public let direction: Vector4;
   // Guest: the proxy's poise (points) when the hit's pipeline began.
   public let poiseBefore: Float;
-  // Host: the guest's puppet, whose hit this is.
+  // Host: the guest's puppet, whose hit this is (or, for an NPC's strike,
+  // our body of that NPC: its proxy here, or ours).
   public let instigator: wref<GameObject>;
+  // An NPC's strike (flags proto::kStrikeByNpc): the striking NPC (0: one
+  // with no session id); a vehicle's: its driver. Combat.md, "Hits between
+  // NPCs".
+  public let attacker: Uint32;
+  // A device's (kStrikeByDevice): its entity; a vehicle's
+  // (kStrikeByVehicle): its TrafficId.
+  public let source: Uint64;
+  // Owner: our copy of that device or vehicle (the hit's source).
+  public let sourceBody: wref<GameObject>;
 }
 
 // A hit's strike, kept on the hit itself: ours on a proxy, measured in its
@@ -285,10 +295,13 @@ public class TandemOutcomes {
     return flags;
   }
 
-  // Our hit on proxy `npc`, measured: kept until its pipeline ends.
-  public func Measured(hitEvent: ref<gameHitEvent>, npc: Uint32, damage: Float, flags: Int32) -> Void {
+  // Our hit on proxy `npc`, measured: kept until its pipeline ends; our
+  // V's, or our NPC `attacker`'s (flags with proto::kStrikeByNpc).
+  public func Measured(hitEvent: ref<gameHitEvent>, npc: Uint32, damage: Float, flags: Int32, attacker: Uint32, source: Uint64) -> Void {
     let strike = new TandemStrike();
     strike.npc = npc;
+    strike.attacker = attacker;
+    strike.source = source;
     strike.damage = damage;
     strike.flags = flags;
     strike.minHealth = hitEvent.attackData.GetMinimumHealthPercent();
@@ -367,8 +380,8 @@ public class TandemOutcomes {
   }
 
   private func SendStrike(strike: ref<TandemStrike>, poise: Float) -> Void {
-    TandemFight.SendStrike(strike.npc, strike.damage, poise, strike.minHealth, strike.flags, strike.attackType, strike.zone, strike.part, strike.shape, strike.attack, strike.position, strike.direction);
-    TandemNative.LogDebug(s"outcomes: strike on proxy \(strike.npc): \(strike.damage) health, \(poise) poise, flags \(strike.flags), zone \(strike.zone), part \(strike.part), attack \(TandemNames.Of(strike.attack))");
+    TandemFight.SendStrike(strike.npc, strike.damage, poise, strike.minHealth, strike.flags, strike.attackType, strike.zone, strike.part, strike.shape, strike.attack, strike.position, strike.direction, strike.attacker, strike.source);
+    TandemNative.LogDebug(s"outcomes: strike on proxy \(strike.npc)\((strike.flags & 7168) != 0 ? s" by our \(TandemOutcomes.StrikerText(strike))" : ""): \(strike.damage) health, \(poise) poise, flags \(strike.flags), zone \(strike.zone), part \(strike.part), attack \(TandemNames.Of(strike.attack))");
   }
 
   // ---- host: guests' strikes on our NPCs ----
@@ -390,6 +403,10 @@ public class TandemOutcomes {
     let body = GameInstance.FindEntityByID(this.m_game, npcs.EntityOfNpc(event.npc)) as ScriptedPuppet;
     if !IsDefined(body) || body.IsDead() {
       TandemNative.Log(s"outcomes: player \(event.player)'s strike on \(event.npc): no live NPC");
+      return;
+    }
+    if (event.flags & 7168) != 0 {
+      this.TakeNpcStrike(event, body, npcs);
       return;
     }
     // Host: a guest's hit on an actor of our V's scene is refused while the
@@ -422,6 +439,7 @@ public class TandemOutcomes {
     strike.position = new Vector4(event.x, event.y, event.z, 1.0);
     strike.direction = new Vector4(event.dx, event.dy, event.dz, 0.0);
     strike.instigator = TandemNpcs.PuppetOf(this.m_game, event.player);
+    strike.sourceBody = strike.instigator;
     if !IsDefined(strike.instigator) {
       // No puppet to hit from (not spawned yet): the pools only, and none
       // for an NPC our game cannot hurt now. The pipeline's own check
@@ -441,6 +459,87 @@ public class TandemOutcomes {
     GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, body);
     // A hostile NPC turns on whoever hit it (Reactions.reds).
     TandemReactions.OnGuestHit(body, strike.instigator);
+  }
+
+  // Our body of another game's striker (TakeNpcStrike, an effect it put:
+  // Npcs.reds): its NPC (its proxy here; ours, if it came to us since), our
+  // copy of its device (a placed one's entity is the same everywhere), or
+  // our copy of its vehicle, driven by its NPC when it has one. by:
+  // proto::kStrikeBy* bits. Null: none here.
+  public static func StrikerBody(game: GameInstance, npcs: ref<TandemNpcs>, by: Int32, attacker: Uint32, source: Uint64) -> ref<GameObject> {
+    if attacker != 0u {
+      let npc = GameInstance.FindEntityByID(game, npcs.EntityOfNpc(attacker)) as GameObject;
+      if IsDefined(npc) {
+        return npc;
+      }
+    }
+    return TandemOutcomes.SourceBody(game, by, source);
+  }
+
+  // Our copy of the device or the vehicle a striker named (null: none).
+  public static func SourceBody(game: GameInstance, by: Int32, source: Uint64) -> ref<GameObject> {
+    if source == 0ul {
+      return null;
+    }
+    if (by & 2048) != 0 {
+      return GameInstance.FindEntityByID(game, EntityID.FromHash(source)) as GameObject;
+    }
+    let traffic = TandemTraffic.Of(game);
+    return (by & 4096) != 0 && IsDefined(traffic) ? GameInstance.FindEntityByID(game, traffic.BodyOf(Cast<Uint32>(source))) as GameObject : null;
+  }
+
+  // Another game's NPC, device or vehicle struck one we run (combat.md,
+  // "Hits between NPCs"): a hit of our body of that striker (StrikerBody)
+  // on ours, through our pipeline as a player's strike goes, so the NPC
+  // reacts, its threat turns on that NPC, and its killer (damage history,
+  // Kill) is that striker: no player's kill, no XP (NoteHitBy 0).
+  private func TakeNpcStrike(event: TandemFightEvent, body: ref<ScriptedPuppet>, npcs: ref<TandemNpcs>) -> Void {
+    let attacker = TandemOutcomes.StrikerBody(this.m_game, npcs, event.flags, event.attacker, event.source);
+    let story = TandemStorySystem.Get(this.m_game);
+    if IsDefined(story) && IsDefined(story.Restrictions())
+      && story.Restrictions().RefusesHit(body, event.npc, event.player, "an NPC's strike") {
+      return;
+    }
+    // A fist fight's opponent takes no NPC's hit (Contests.reds).
+    if TandemContests.InFight(body) {
+      TandemNative.Log(s"outcomes: player \(event.player)'s striker's strike on \(event.npc) dropped: a fist fight's");
+      return;
+    }
+    npcs.NoteHitBy(event.npc, 0u);
+    let strike = new TandemStrike();
+    strike.npc = event.npc;
+    strike.player = event.player;
+    strike.attacker = event.attacker;
+    strike.source = event.source;
+    let sourceBody = TandemOutcomes.SourceBody(this.m_game, event.flags, event.source);
+    strike.sourceBody = IsDefined(sourceBody) ? sourceBody : attacker;
+    strike.damage = event.damage;
+    strike.poise = event.poise;
+    strike.minHealth = event.minHealth;
+    strike.flags = event.flags;
+    strike.attackType = event.attackType;
+    strike.zone = event.zone;
+    strike.part = event.part;
+    strike.shape = event.shape;
+    strike.attack = event.attack;
+    strike.position = new Vector4(event.x, event.y, event.z, 1.0);
+    strike.direction = new Vector4(event.dx, event.dy, event.dz, 0.0);
+    strike.instigator = attacker;
+    TandemNative.Log(s"outcomes: npc \(event.npc) struck by \(TandemOutcomes.StrikerText(strike)): \(FloatToStringPrec(event.damage, 1)) health\(IsDefined(attacker) ? "" : " (no body of it here: the pools only)")");
+    if !IsDefined(attacker) {
+      if TandemOutcomes.Invulnerable(body) {
+        return;
+      }
+      this.ApplyPools(body, strike, null);
+      return;
+    }
+    let hit = this.StrikeHit(body, strike);
+    hit.tandemStrike = strike;
+    GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, body);
+    // It turns on the NPC that hit it, as on its own NPC's hit.
+    if !body.IsCharacterCivilian() && Equals(GameObject.GetAttitudeBetween(body, attacker), EAIAttitude.AIA_Hostile) {
+      TargetTrackingExtension.InjectThreat(body, attacker);
+    }
   }
 
   // Vanilla never kills this NPC by a hit before it lies defeated
@@ -483,6 +582,18 @@ public class TandemOutcomes {
     return weapon;
   }
 
+  // "player 2", "npc 33554433 of player 2" (an NPC's strike), "device
+  // 1234 of player 2", "vehicle 33554437 of player 2", for the log.
+  public static func StrikerText(strike: ref<TandemStrike>) -> String {
+    if (strike.flags & 2048) != 0 {
+      return s"device \(strike.source) of player \(strike.player)";
+    }
+    if (strike.flags & 4096) != 0 {
+      return s"vehicle \(strike.source) of player \(strike.player)";
+    }
+    return (strike.flags & 1024) != 0 ? s"npc \(strike.attacker) of player \(strike.player)" : s"player \(strike.player)";
+  }
+
   // "Items.X (Cyb_MantisBlades)", or "no weapon".
   public static func WeaponText(weapon: wref<WeaponObject>) -> String {
     if !IsDefined(weapon) {
@@ -511,10 +622,13 @@ public class TandemOutcomes {
         TandemNative.LogDebug(s"outcomes: \(strike.npc) struck by player \(strike.player) with its left hand's weapon, which its puppet does not hold: the hit is its active weapon's");
       }
     }
+    // A vehicle's or a device's: our copy of it is the hit's source (else
+    // the instigator itself: TakeStrike, TakeNpcStrike).
+    let source = strike.sourceBody;
     let context: AttackInitContext;
     context.record = record;
     context.instigator = instigator;
-    context.source = instigator;
+    context.source = source;
     context.weapon = weapon;
     let hit = new gameHitEvent();
     hit.attackData = new AttackData();
@@ -523,7 +637,7 @@ public class TandemOutcomes {
     hit.hitDirection = strike.direction;
     hit.attackData.SetAttackDefinition(IAttack.Create(context));
     hit.attackData.SetInstigator(instigator);
-    hit.attackData.SetSource(instigator);
+    hit.attackData.SetSource(source);
     hit.attackData.SetWeapon(weapon);
     hit.attackData.SetAttackType(IntEnum<gamedataAttackType>(strike.attackType));
     hit.attackData.SetAttackPosition(instigator.GetWorldPosition());
@@ -588,7 +702,7 @@ public class TandemOutcomes {
     let loss = this.ApplyPools(body, strike, hitEvent.attackData.GetInstigator());
     // The weapon its puppet struck with, here: an arm's cyberware (mantis
     // blades, gorilla arms, monowire) is held as one (combat-coverage.md).
-    TandemNative.LogDebug(s"outcomes: npc \(strike.npc) took player \(strike.player)'s strike (\(TandemNames.Of(strike.attack))): \(FloatToStringPrec(loss, 1)) health, with \(TandemOutcomes.WeaponText(hitEvent.attackData.GetWeapon()))");
+    TandemNative.LogDebug(s"outcomes: npc \(strike.npc) took \(TandemOutcomes.StrikerText(strike))'s strike (\(TandemNames.Of(strike.attack))): \(FloatToStringPrec(loss, 1)) health, with \(TandemOutcomes.WeaponText(hitEvent.attackData.GetWeapon()))");
     hitEvent.attackData.AddFlag(hitFlag.SuccessfulAttack, n"tandem_strike");
     if loss > 0.0 {
       let received = new gameDamageReceivedEvent();
@@ -614,7 +728,7 @@ public class TandemOutcomes {
     if strike.poise > 0.0 && body.CanReceivePoiseDamage() {
       pools.RequestChangingStatPoolValue(id, gamedataStatPoolType.Poise, -strike.poise, instigator, false, false);
     }
-    TandemNative.LogDebug(s"outcomes: \(strike.npc) struck by player \(strike.player): \(loss) of \(health) health, \(strike.poise) poise, flags \(strike.flags), zone \(strike.zone)");
+    TandemNative.LogDebug(s"outcomes: \(strike.npc) struck by \(TandemOutcomes.StrikerText(strike)): \(loss) of \(health) health, \(strike.poise) poise, flags \(strike.flags), zone \(strike.zone)");
     // A lethal strike kills, as the guest's game measured it: the health
     // pool alone stops at the defeat mechanic's 0.1 % (NPCDeathListener),
     // and the hit reaction that kills a defeated NPC in vanilla's own hit
@@ -1128,6 +1242,12 @@ public class TandemOutcomes {
     }
     let system = TandemCombat.System(game);
     if !IsDefined(system) || system.You() == 0u || system.IsForwardedHit(hitEvent) {
+      return false;
+    }
+    // Another game's NPC's strike on ours, made from our proxy of it: that
+    // game computed it (TakeNpcStrike), and it plays here.
+    let outcomes = system.Outcomes();
+    if IsDefined(outcomes) && outcomes.IsStrike(hitEvent) {
       return false;
     }
     let shots = TandemShots.Of(game);

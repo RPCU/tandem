@@ -1399,7 +1399,9 @@ TEST_CASE("referee: rates, sizes and values") {
   referee.Received(3, proto::NpcStrike{.npc = 1, .damage = 5.f, .flags = proto::kStrikeLeftHand},
                    now);
   CHECK_FALSE(Broke(referee, "value.range"));
-  referee.Received(3, proto::NpcStrike{.npc = 1, .damage = 5.f, .flags = 1024}, now);
+  // (1024 is kStrikeByNpc since v52, 2048 and 4096 a device's and a
+  // vehicle's since v53: the first unknown flag is 8192.)
+  referee.Received(3, proto::NpcStrike{.npc = 1, .damage = 5.f, .flags = 8192}, now);
   CHECK(Broke(referee, "value.range"));
   // A state made on another clock.
   referee.Received(3, proto::PlayerState{.seq = 2, .timeUs = now - 9 * kSecond}, now, now);
@@ -2916,4 +2918,120 @@ TEST_CASE("referee: a point of no return is the host's word, in a known way") {
   auto host = Host();
   host.Received(2, proto::NoReturn{}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+}
+
+// docs/architecture/combat.md, "Hits between NPCs".
+TEST_CASE("referee: an NPC's strike is made by an NPC its striker's game runs") {
+  const auto guests = regions::MakeNpcId(2, 1), others = regions::MakeNpcId(3, 1);
+  const auto has = [](const std::vector<std::string> &rules, std::string_view rule) {
+    return std::ranges::find(rules, rule) != rules.end();
+  };
+  auto host = Host();
+  host.Sent(0, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  host.Received(2, proto::NpcSpawn{.npc = guests, .record = 1}, kSecond);
+  host.Received(3, proto::NpcSpawn{.npc = others, .record = 1}, kSecond);
+  // Guest 2's ganger shoots the host's.
+  host.Received(
+      2,
+      proto::NpcStrike{.npc = 1, .damage = 6.f, .flags = proto::kStrikeByNpc, .attacker = guests},
+      kSecond);
+  // One with no session id of its own.
+  host.Received(2, proto::NpcStrike{.npc = 1, .damage = 6.f, .flags = proto::kStrikeByNpc},
+                kSecond);
+  CHECK(Rules(host).empty());
+  // In the name of guest 3's NPC: not guest 2's to say.
+  host.Received(
+      2,
+      proto::NpcStrike{.npc = 1, .damage = 6.f, .flags = proto::kStrikeByNpc, .attacker = others},
+      kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+  // An attacker without the flag; an NPC that struck itself.
+  host.Received(2, proto::NpcStrike{.npc = 1, .damage = 6.f, .attacker = guests}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"value.range"});
+  host.Received(2,
+                proto::NpcStrike{
+                    .npc = guests, .damage = 6.f, .flags = proto::kStrikeByNpc, .attacker = guests},
+                kSecond);
+  CHECK(has(Rules(host), "value.range"));
+  // Passed to the NPC's owner: in the striker's name, by its NPC.
+  auto guest = Guest();
+  guest.Sent(1, proto::NpcSpawn{.npc = guests, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = others, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  guest.Received(1,
+                 proto::NpcStrike{.player = 3,
+                                  .npc = guests,
+                                  .damage = 6.f,
+                                  .flags = proto::kStrikeByNpc,
+                                  .attacker = others},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(
+      1,
+      proto::NpcStrike{
+          .player = 3, .npc = guests, .damage = 6.f, .flags = proto::kStrikeByNpc, .attacker = 1},
+      kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-yours"});
+  // A boss's AI event its behaviour repeats is a pulse; a pulse names an event.
+  guest.Received(
+      1,
+      proto::NpcAnims{
+          .npcs = {proto::NpcAnim{
+              .npc = 1, .flags = proto::kNpcAnimAiPulse, .aiEvent = 0x1234, .aiSeq = 3}}},
+      kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(
+      1, proto::NpcAnims{.npcs = {proto::NpcAnim{.npc = 1, .flags = proto::kNpcAnimAiPulse}}},
+      kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+}
+
+TEST_CASE("referee: a device's and a vehicle's strike, an NPC's effect, as their striker fits") {
+  const auto guests = regions::MakeNpcId(2, 1), others = regions::MakeNpcId(3, 1);
+  auto host = Host();
+  host.Sent(0, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  host.Received(2, proto::NpcSpawn{.npc = guests, .record = 1}, kSecond);
+  host.Received(3, proto::NpcSpawn{.npc = others, .record = 1}, kSecond);
+  // A turret's shot (a device names no attacker); a car of guest 2's world,
+  // its driver guest 2's NPC; a burning guest 2's NPC put on the host's.
+  host.Received(2,
+                proto::NpcStrike{
+                    .npc = 1, .damage = 4.f, .flags = proto::kStrikeByDevice, .source = 0xC0FFEE},
+                kSecond);
+  host.Received(2,
+                proto::NpcStrike{.npc = 1,
+                                 .damage = 60.f,
+                                 .flags = proto::kStrikeByVehicle | proto::kStrikeByNpc,
+                                 .attacker = guests,
+                                 .source = proto::MakeTrafficId(2, 5)},
+                kSecond);
+  host.Received(
+      2,
+      proto::NpcEffect{.npc = 1, .effects = {0x11}, .by = proto::kStrikeByNpc, .attacker = guests},
+      kSecond);
+  CHECK(Rules(host).empty());
+  // Guest 3's car, guest 3's NPC: not guest 2's to name.
+  host.Received(2,
+                proto::NpcStrike{.npc = 1,
+                                 .damage = 60.f,
+                                 .flags = proto::kStrikeByVehicle,
+                                 .source = proto::MakeTrafficId(3, 5)},
+                kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+  host.Received(
+      2,
+      proto::NpcEffect{.npc = 1, .effects = {0x11}, .by = proto::kStrikeByNpc, .attacker = others},
+      kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+  // A device with an attacker; an effect's attacker without its bit.
+  host.Received(2,
+                proto::NpcStrike{.npc = 1,
+                                 .damage = 4.f,
+                                 .flags = proto::kStrikeByDevice,
+                                 .attacker = guests,
+                                 .source = 0xC0FFEE},
+                kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"value.range"});
+  host.Received(2, proto::NpcEffect{.npc = 1, .effects = {0x11}, .attacker = guests}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"value.range"});
 }

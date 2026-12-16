@@ -483,6 +483,10 @@ struct Options {
   // long in, by our own V (-1: never): the session's ledger remembers it.
   std::uint64_t regionPlaced{};
   int regionKillAtSeconds{-1};
+  // region: this long in, our first NPC strikes the nearest NPC another
+  // game runs, as an NPC's strike (kStrikeByNpc: combat.md, "Hits between
+  // NPCs"), and again every 2 s, 30 damage each (-1: never).
+  int regionNpcStrikeSeconds{-1};
   // region: our NPCs cannot die (a quest's immortal): their health floors
   // at 1 %, and "said" tells the others so (NpcHealth kNpcProtected),
   // "silent" does not ("": mortal).
@@ -716,6 +720,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     entity ids HEX, HEX+1... (NpcPlaced): twins by identity, and\n"
          "                     their deaths go into the session's ledger (NpcDeath)\n"
          "  --region-kill-at S region: our first NPC dies S seconds in, by our own V\n"
+         "  --region-npc-strike S region: our first NPC strikes the nearest NPC another\n"
+         "                     game runs S seconds in, then every 2 s (an NPC's strike)\n"
          "  --region-defeat-at S region: our first NPC lies defeated, alive, S seconds in\n"
          "                     (NpcHealth kNpcDefeated)\n"
          "  --region-defeat-by N region: ...by player N's hit (NpcDefeat: the defeat's\n"
@@ -2010,6 +2016,8 @@ Options Parse(int argc, char **argv) {
         Usage(std::format("--region-placed: {} is not an entity id in hex", entity));
     } else if (flag == "--region-kill-at")
       options.regionKillAtSeconds = Number<int>(value);
+    else if (flag == "--region-npc-strike")
+      options.regionNpcStrikeSeconds = Number<int>(value);
     else if (flag == "--region-defeat-at")
       options.regionDefeatAtSeconds = Number<int>(value);
     else if (flag == "--region-defeat-by")
@@ -3601,6 +3609,40 @@ public:
             endpoint.You());
       }
     }
+    // --region-npc-strike: our first NPC fights the nearest NPC another game
+    // runs (a gang war at a region's edge): its hits are NPC strikes.
+    if (m_options.regionNpcStrikeSeconds >= 0 &&
+        nowUs - m_startUs >=
+            static_cast<std::uint64_t>(m_options.regionNpcStrikeSeconds) * 1'000'000 &&
+        nowUs >= m_nextNpcStrikeUs) {
+      m_nextNpcStrikeUs = nowUs + 2'000'000;
+      const auto first = tandem::regions::MakeNpcId(endpoint.You(), 1);
+      const auto own = m_npcs.find(first);
+      const proto::NpcSpawn *nearest = nullptr;
+      float best = 1e9f;
+      const auto others = endpoint.ProxiedNpcs();
+      for (const auto &[npc, spawn] : others) {
+        const float dx = spawn.position.x - (own != m_npcs.end() ? own->second.position.x : at.x);
+        const float dy = spawn.position.y - (own != m_npcs.end() ? own->second.position.y : at.y);
+        if (const float d = dx * dx + dy * dy; d < best) {
+          best = d;
+          nearest = &spawn;
+        }
+      }
+      if (own != m_npcs.end() && nearest) {
+        const bool sent = endpoint.SendCombat(proto::NpcStrike{.npc = nearest->npc,
+                                                               .damage = 30.f,
+                                                               .flags = proto::kStrikeByNpc,
+                                                               .attackType = 10, // Ranged
+                                                               .zone = 1,        // ChestLeft
+                                                               .shape = 0,       // Flesh
+                                                               .position = nearest->position,
+                                                               .direction = {0.f, 1.f, 0.f},
+                                                               .attacker = first});
+        Log("region: our npc {} struck npc {}: 30 damage{} (--region-npc-strike)", first,
+            nearest->npc, sent ? "" : ", NOT sent");
+      }
+    }
     // --region-defeat-at, --region-up-at: our first NPC lies defeated, alive,
     // then gets up (NpcHealth kNpcDefeated, said with its health).
     for (const bool up : {false, true}) {
@@ -3799,9 +3841,24 @@ public:
             owner->was);
       return true;
     }
-    // Strikes and hits on the NPCs we run: health down, dead at zero.
+    // A status effect another game's NPC, device or vehicle put on one of
+    // ours (v53): said, as the game would put it on from its body of it.
+    if (const auto *effect = std::get_if<events::NpcEffectBy>(&event);
+        effect && effect->effect.by != 0 && m_npcs.contains(effect->effect.npc)) {
+      Log("region: player {}'s {} {:#x} put {} effect(s) on our npc {}", effect->effect.player,
+          (effect->effect.by & proto::kStrikeByDevice)    ? "device"
+          : (effect->effect.by & proto::kStrikeByVehicle) ? "vehicle"
+                                                          : "npc",
+          (effect->effect.by & proto::kStrikeByNpc) ? std::uint64_t{effect->effect.attacker}
+                                                    : effect->effect.source,
+          effect->effect.effects.size(), effect->effect.npc);
+      return true;
+    }
+    // Strikes and hits on the NPCs we run: health down, dead at zero. An
+    // NPC's strike (kStrikeByNpc) is no player's: its kill credits nobody.
     proto::NpcId hit = 0;
     proto::PlayerId by = 0;
+    proto::NpcId byNpc = 0;
     float damage = 0.f;
     bool lethal = false;
     if (const auto *plain = std::get_if<events::NpcHitBy>(&event)) {
@@ -3815,6 +3872,19 @@ public:
         by = strike->player;
         damage = strike->damage;
         lethal = strike->flags & proto::kStrikeInstantKill;
+        if (strike->flags & proto::kStrikeBy) {
+          byNpc = strike->attacker;
+          if (strike->flags & proto::kStrikeByDevice)
+            Log("region: device {:#x} of player {} struck our npc {}: {:.0f} damage",
+                strike->source, by, hit, damage);
+          else if (strike->flags & proto::kStrikeByVehicle)
+            Log("region: vehicle {:#x} of player {} struck our npc {}: {:.0f} damage",
+                strike->source, by, hit, damage);
+          else
+            Log("region: npc {} of player {} struck our npc {}: {:.0f} damage", byNpc, by, hit,
+                damage);
+          by = proto::kNoPlayer;
+        }
       }
     }
     const auto it = m_npcs.find(hit);
@@ -3893,6 +3963,7 @@ private:
   std::map<tandem::proto::NpcId, Npc> m_npcs;
   bool m_announced{};
   bool m_killed{};
+  std::uint64_t m_nextNpcStrikeUs{}; // --region-npc-strike
   bool m_defeatSaid{}, m_upSaid{};
   std::uint64_t m_startUs{};
   std::uint64_t m_lastStatesUs{};

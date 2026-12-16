@@ -1,6 +1,7 @@
 #include "tandem/endpoint.hpp"
 
 #include "tandem/activity.hpp"
+#include "tandem/combat.hpp"
 #include "tandem/compat.hpp"
 #include "tandem/elsewhere.hpp"
 #include "tandem/names.hpp"
@@ -3668,11 +3669,26 @@ void Endpoint::SendNpcShot(const proto::NpcShot &shot) {
   ShareNpc(shot, m_you, target.value_or(0));
 }
 
+bool Endpoint::StrikerSays(std::uint16_t by, proto::NpcId attacker, std::uint64_t source,
+                           proto::NpcId npc) const {
+  if (!combat::StrikerFits(by, attacker, source, npc))
+    return false;
+  if (by == 0)
+    return true;
+  if (SpeaksFor(npc) || (attacker != 0 && !SpeaksFor(attacker)))
+    return false;
+  return !(by & proto::kStrikeByVehicle) || source == 0 ||
+         OwnsTraffic(static_cast<proto::TrafficId>(source));
+}
+
 void Endpoint::SendNpcEffect(const proto::NpcEffect &effect) {
   Record(effect);
   if (m_tap)
     m_tap(effect);
   if (!IsJoined() || m_ended)
+    return;
+  // Put by another striker than our V: as a strike names it (StrikerSays).
+  if (!StrikerSays(effect.by, effect.attacker, effect.source, effect.npc))
     return;
   auto mine = effect;
   mine.player = m_you;
@@ -5792,6 +5808,12 @@ bool Endpoint::SendCombat(proto::Message message) {
   }
   if (auto *strike = std::get_if<proto::NpcStrike>(&message)) {
     strike->player = m_you;
+    // Another striker than our V (combat.md, "Hits between NPCs"): named
+    // as it fits, by an NPC or a vehicle of ours (or one with no session
+    // id), on an NPC we do not run.
+    if (!StrikerSays(static_cast<std::uint16_t>(strike->flags & proto::kStrikeBy), strike->attacker,
+                     strike->source, strike->npc))
+      return false;
     if (!IsHost()) {
       Send(m_hostPeer, message);
       return true;

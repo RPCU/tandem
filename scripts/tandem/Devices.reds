@@ -221,6 +221,43 @@ public class TandemDevices extends ScriptableSystem {
     return status > 1 ? 1 : status;
   }
 
+  // A camera or turret turned (devices::Turned): held by a player, or its
+  // attitude changed by a player (Friendly Mode, a breach's daemon: the
+  // game's SetDeviceAttitude), or by a quest's QuestForceAttitude to a group
+  // friendly to the player's. A quest's "hostile" or "neutral" (q112, q115,
+  // q301, mq015: research devices.md) sets the same IsAttitudeChanged: read
+  // as friendly, its turrets took no V for a target in every game.
+  public static func Turned(sensor: ref<SensorDeviceControllerPS>) -> Bool {
+    if !IsDefined(sensor) {
+      return false;
+    }
+    return TandemDeviceNative.Turned(sensor.IsControlledByPlayer(), sensor.IsAttitudeChanged(), sensor.tandemQuestAttitude, sensor.tandemQuestFriendly);
+  }
+
+  // Whose change of the attitude it was (the wraps at the end of this
+  // file): a quest's force, to a group friendly to the player's or not; or
+  // a player's turn, whatever a quest forced before.
+  public static func QuestForced(sensor: ref<SensorDeviceControllerPS>, friendly: Bool) -> Void {
+    sensor.tandemQuestAttitude = true;
+    sensor.tandemQuestFriendly = friendly;
+  }
+
+  public static func PlayerTurned(sensor: ref<SensorDeviceControllerPS>) -> Void {
+    sensor.tandemQuestAttitude = false;
+  }
+
+  // A quest's attitude group, as the player sees it: the player's own, or
+  // one friendly to it.
+  public static func FriendlyToPlayer(game: GameInstance, group: CName) -> Bool {
+    let player = GetPlayer(game);
+    let agent = IsDefined(player) ? player.GetAttitudeAgent() : null;
+    if !IsDefined(agent) || !IsNameValid(group) {
+      return false;
+    }
+    let ours = agent.GetAttitudeGroup();
+    return Equals(group, ours) || Equals(GameInstance.GetAttitudeSystem(game).GetAttitudeRelation(group, ours), EAIAttitude.AIA_Friendly);
+  }
+
   private static func FlagsOf(ps: ref<ScriptableDeviceComponentPS>) -> Int32 {
     let flags = 0;
     if EnumInt(ps.GetDurabilityState()) >= 2 {
@@ -260,7 +297,7 @@ public class TandemDevices extends ScriptableSystem {
     // or in a player's hands (the takeover): friendly to every V in every
     // other game while it lasts.
     let sensor = ps as SensorDeviceControllerPS;
-    if IsDefined(sensor) && (sensor.IsAttitudeChanged() || sensor.IsControlledByPlayer()) {
+    if IsDefined(sensor) && TandemDevices.Turned(sensor) {
       flags += TandemDevices.BitFriendly();
     }
     let point = ps as AccessPointControllerPS;
@@ -1844,6 +1881,8 @@ public class TandemDevices extends ScriptableSystem {
     let sensor = ps as SensorDeviceControllerPS;
     if IsDefined(sensor) && !sensor.IsControlledByPlayer() && TandemDevices.Differ(flags, has, TandemDevices.BitFriendly()) {
       if TandemDevices.Has(flags, TandemDevices.BitFriendly()) {
+        // A player's turn, in another game: no quest's force here any more.
+        TandemDevices.PlayerTurned(sensor);
         sensor.SetIsAttitudeChanged(true);
         if loaded {
           this.KeepFriendly(device, ps, true);
@@ -2056,7 +2095,7 @@ public class TandemDevices extends ScriptableSystem {
     if !IsDefined(body) {
       return;
     }
-    if !sensor.IsAttitudeChanged() {
+    if !TandemDevices.Turned(sensor) {
       if device.befriended {
         this.Unbefriend(device);
       }
@@ -3109,7 +3148,7 @@ public func TandemOwnSideHostile(ours: CName) -> Bool {
 public func SetAsIntrestingTarget(target: wref<GameObject>) -> Bool {
   if IsDefined(target) && TandemNative.IsStarted() {
     let ps = this.GetDevicePS();
-    if IsDefined(ps) && ps.IsAttitudeChanged() && !ps.IsControlledByPlayer() && TandemDevices.IsAnyV(this.GetGame(), target) {
+    if IsDefined(ps) && TandemDevices.Turned(ps) && !ps.IsControlledByPlayer() && TandemDevices.IsAnyV(this.GetGame(), target) {
       return false;
     }
   }
@@ -3120,4 +3159,37 @@ public func SetAsIntrestingTarget(target: wref<GameObject>) -> Bool {
 @addMethod(ScriptableDeviceComponentPS)
 public func TandemSetQuickHacked(hacked: Bool) -> Void {
   this.m_wasQuickHacked = hacked;
+}
+
+// ---- a quest's attitude against a player's turn (TandemDevices.Turned) ----
+
+// A quest forced this device's attitude group (QuestForceAttitude), and
+// whether that group is friendly to the player's. Saved with the device's
+// state, as IsAttitudeChanged is: a load keeps knowing whose change it was.
+@addField(SensorDeviceControllerPS)
+public persistent let tandemQuestAttitude: Bool;
+
+@addField(SensorDeviceControllerPS)
+public persistent let tandemQuestFriendly: Bool;
+
+// A quest's force of the attitude group (its entity then sets the group and
+// IsAttitudeChanged: SensorDevice.OnQuestForceAttitude).
+// job thread safe: reads the event, the player's attitude group and the
+// attitude system, writes only this state's own fields.
+@wrapMethod(SensorDeviceControllerPS)
+protected final func OnQuestForceAttitude(evt: ref<QuestForceAttitude>) -> EntityNotificationType {
+  let group = IsDefined(evt) && IsDefined(evt.prop) ? FromVariant<CName>(evt.prop.first) : n"None";
+  if IsNameValid(group) {
+    TandemDevices.QuestForced(this, TandemDevices.FriendlyToPlayer(this.GetGameInstance(), group));
+  }
+  return wrappedMethod(evt);
+}
+
+// A player's turn (Friendly Mode, a breach's daemon, our KeepFriendly):
+// whatever a quest forced before, the change is now a player's.
+// job thread safe: writes only this state's own field.
+@wrapMethod(SensorDeviceControllerPS)
+protected func OnSetDeviceAttitude(evt: ref<SetDeviceAttitude>) -> EntityNotificationType {
+  TandemDevices.PlayerTurned(this);
+  return wrappedMethod(evt);
 }

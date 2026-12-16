@@ -248,6 +248,8 @@ SecurityTurret.ShootStart 64f20f95508e 2.51
 SensorDevice.CreateLookAt ab5ccd1ab2c8 2.51
 SensorDevice.DetermineLightScanRefs ee8b39121d49 2.51
 SensorDevice.SetAsIntrestingTarget 90af5f38da71 2.51
+SensorDeviceControllerPS.OnQuestForceAttitude c0036bcedb4e ?
+SensorDeviceControllerPS.OnSetDeviceAttitude 243a2a2d0519 ?
 SetTimeDilationEffector.ActionOn 4eab65007d76 2.51
 SetTopThreatToCombatTarget.SetCombatTarget 9ee77a885648 2.51
 ShardNotificationController.OnInitialize f12651fc5735 2.51

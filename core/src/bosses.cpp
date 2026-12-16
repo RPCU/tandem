@@ -148,4 +148,18 @@ bool NewAiEvent(std::span<const AiHeard> before, const AiHeard &heard) {
       counted = std::max(counted, countOf(a.component));
   return countOf(heard.component) + 1 > counted;
 }
+bool PulseBook::Heard(std::uint64_t entity, std::uint64_t name, std::uint64_t nowUs) {
+  const std::pair key{entity, name};
+  const auto it = m_last.find(key);
+  const bool pulse =
+      it != m_last.end() && nowUs >= it->second && nowUs - it->second < kPulseWithinUs;
+  m_last[key] = nowUs;
+  if (m_last.size() > kMaxPulses)
+    std::erase_if(m_last, [&](const auto &entry) {
+      return entry.first != key && (nowUs < entry.second || nowUs - entry.second >= kPulseWithinUs);
+    });
+  return pulse;
+}
+
+bool PlaysAiEvent(bool firstWord, bool pulse) { return !(firstWord && pulse); }
 } // namespace tandem::bosses

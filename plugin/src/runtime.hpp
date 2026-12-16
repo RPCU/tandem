@@ -7,6 +7,7 @@
 
 #include "tandem/compat.hpp"
 #include "tandem/consistency.hpp"
+#include "tandem/devices.hpp"
 #include "tandem/elsewhere.hpp"
 #include "tandem/hosts.hpp"
 #include "tandem/interact.hpp"
@@ -55,6 +56,9 @@ struct NpcEvent {
   float amount{};           // Hit: damage (health points); Health: fraction 0..1
   std::uint8_t flags{};     // Hit: proto::kHit*; Health: proto::kNpcProtected; Gone: kGone*
   proto::Vec3 direction;    // Hit: its way (spawn.position: where it landed)
+  // Effect: who put it, besides a V (flags: proto::kStrikeBy* bits).
+  proto::NpcId attacker{};
+  std::uint64_t source{};
 };
 
 // Quickhacks for the scripts (scripts/tandem/Hacks.reds), net -> game thread.
@@ -752,11 +756,14 @@ public:
   // one that came into our world (guest: DeviceState, kDeviceAsk). Net ->
   // game: the host's word (DeviceState), a guest's question (DeviceState,
   // kDeviceAsk) or request (DeviceUse), the record sent again (DeviceSet).
-  // Both queued, bounded.
+  // Both queued, bounded (devices::Queue); the game takes a page a tick
+  // (devices::kDevicePage: a host's load asks about the whole record); what
+  // did not fit either way is counted (TakeDevicesDropped).
   void SubmitDevice(proto::Message message);
   std::vector<proto::Message> TakeDeviceOutbox();
   void PushDevice(proto::Message message);
   std::vector<proto::Message> TakeDevices();
+  std::uint64_t TakeDevicesDropped();
 
   // Breach Protocol (scripts/tandem/Breach.reds). Game -> net: our V's
   // breach (proto::Breach). Net -> game: another player's breach to apply
@@ -1021,7 +1028,7 @@ private:
   mutable std::mutex m_heldLock;
   std::set<proto::PlayerId> m_heldPuppets;                            // m_heldLock
   std::vector<proto::Message> m_lootOutbox, m_lootInbox;              // m_lock
-  std::vector<proto::Message> m_deviceOutbox, m_deviceInbox;          // m_lock
+  devices::Queue m_deviceOutbox{2048}, m_deviceInbox{8192};           // m_lock
   std::vector<proto::Breach> m_breachOutbox;                          // m_lock
   std::vector<proto::Message> m_breachInbox;                          // m_lock
   std::vector<proto::Message> m_objectOutbox, m_objectInbox;          // m_lock

@@ -30,6 +30,10 @@ public native class TandemDeviceNative extends IScriptable {
   // Whether our copy plays one: 0 play, 1 not in our world, 2 playing one
   // still (playingLeft: seconds left of it).
   public static native func ReplayOf(loaded: Bool, playingLeft: Float) -> Int32
+  // A camera or turret turned (devices::Turned): held by a player, or its
+  // attitude changed by a player's turn, or by a quest's to a group friendly
+  // to the player's.
+  public static native func Turned(controlled: Bool, attitudeChanged: Bool, questForced: Bool, questFriendly: Bool) -> Bool
   // The flags our look takes our copy to have: glitching still for a
   // moment after the hack it played ended (endedAgo seconds ago, < 0: none),
   // while the session's word (known, wanted) glitches or says nothing.

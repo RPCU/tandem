@@ -8,7 +8,10 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <map>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace tandem::combat {
@@ -246,6 +249,126 @@ bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool 
 // (`otherEffectors`), no AI data; a record our game lacks never.
 bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools, std::int32_t items,
                  std::int32_t otherEffectors, bool aiData);
+
+// ---- Hits between NPCs (docs/architecture/combat.md, "Hits between NPCs") ----
+
+// Who struck a proxy (another game's NPC shown here), as the hit names its
+// instigator and source: our V (a turret it controls, a car it drives
+// too); an NPC our game runs (its gun, its blade, its grenade or any
+// projectile of its, its explosion: the hit's instigator is the NPC); a
+// device whose hit was real here (a turret's shot: copies elsewhere draw
+// it; a barrel's blast: every game plays its own copy's); a world vehicle
+// whose collisions are ours (a car of our world, its driver one of our
+// NPCs or nobody: a copy's are its owner's); anyone else (nobody, another
+// proxy, a remote V's puppet: their hits are their own game's).
+enum class Striker : std::uint8_t {
+  Other = 0,
+  OurV = 1,
+  OurNpc = 2,
+  OurDevice = 3,
+  OurVehicle = 4
+};
+// What a hit (or the instigator of an effect) says of who struck, as the
+// scripts read it (Combat.reds StrikerOf, ForwardEffect).
+struct HitFacts {
+  bool instigator{};       // it names one
+  bool byOurV{};           // our V (IsPlayer)
+  bool byRemoteV{};        // a remote V's puppet
+  bool byOurNpc{};         // an NPC our game runs (not a proxy)
+  bool vehicleCollision{}; // a vehicle ran into it (its source a vehicle)
+  bool vehicleOurs{};      // ...whose collisions are ours (Wheels.reds CollisionOurs)
+  bool device{};           // a device's (its source or its instigator)
+};
+// A vehicle's collision is its driver's V's, else the vehicle's game's
+// when ours; a device's hit our V's when our V set it off or controls it,
+// a remote V's (theirs), else the device's; then our V, our NPC, others.
+Striker StrikerOf(const HitFacts &hit);
+
+// What our game sends the proxy's owner for a hit it measured on that
+// proxy (`damage` health points, `instantKill` the Kill flag), whose owner
+// applies it to its real NPC (the owner applies damage to its own NPC; the
+// attacker's game reports the hit):
+//   - our V's: a strike, when it measured damage or killed outright;
+//   - our NPC's: the same, as an NPC's strike (kStrikeByNpc), but never on
+//     a friend: vanilla drops a hit whose target is friendly to its
+//     instigator (DamageSystem's quick exit, final.reds (2.51):177153,
+//     GetAttitudeBetween AIA_Friendly, unless the instigator has
+//     BaseStatusEffect.DoNotBlockShootingOnFriendlyFire: `friendlyFire`),
+//     so two NPCs of one attitude group never hurt each other across games
+//     either;
+//   - our device's or our vehicle's: the same, a device's strike
+//     (kStrikeByDevice) or a vehicle's (kStrikeByVehicle), never on a friend
+//     of it (a vehicle's collision may always hurt: vanilla flags it
+//     FriendlyFire);
+//   - a hit every game plays on its own copy (`everyCopy`: a device's
+//     blast or trap, a device's effect ticking, set off where it is, each
+//     owner's copy hurting its own NPCs; our V's barrel goes off everywhere
+//     from its puppet, Devices.reds TandemDetonate): nothing, ours or a
+//     device's;
+//   - anyone else's: nothing (one game computes each hit: theirs).
+enum class ProxyHitReport : std::uint8_t {
+  None = 0,
+  OurV = 1,
+  OurNpc = 2,
+  OurDevice = 3,
+  OurVehicle = 4
+};
+ProxyHitReport ReportOf(Striker striker, bool friendly, bool friendlyFire, float damage,
+                        bool instantKill, bool everyCopy);
+// A status effect put on a proxy, sent to its owner by who put it (the
+// same answers): our V's (NpcEffect, as before), our NPC's, our device's
+// (not one every game plays), our vehicle's; anyone else's stays a look.
+ProxyHitReport ForwardsEffectOf(Striker striker, bool everyCopy);
+// Who struck, as a strike's flags or an effect's `by` name it with its
+// `attacker` and `source` (protocol.hpp kStrikeBy): none of the bits, the
+// sender's V (no attacker, no source); kStrikeByNpc alone, an NPC of the
+// sender's game (`attacker` its id, 0 for one with none, never `npc`
+// itself); kStrikeByDevice alone, a device (`source` its entity, no
+// attacker); kStrikeByVehicle, a world vehicle (`source` its TrafficId, 0
+// for one of no session id, never above 32 bits), with kStrikeByNpc and
+// its driver as `attacker` when it has one.
+bool StrikerFits(std::uint16_t by, proto::NpcId attacker, std::uint64_t source, proto::NpcId npc);
+// The kStrikeBy bits naming a reported striker (ReportOf's or
+// ForwardsEffectOf's answer): an NPC's, a device's, a vehicle's (and its
+// driver's, `driver`: it has a session id); none for our V's.
+std::uint16_t StrikerBy(ProxyHitReport report, bool driver);
+
+// Our NPCs' automatic fire on another game's NPC, merged: one strike per
+// attacker and target each kNpcStrikeWindowUs at most (5 a second; a burst
+// of rifle fire is 10 to 15 hits a second), the hits of the window summed
+// (health, poise) into the last one's shape (its attack, zone, part,
+// position), flags joined, the lowest minimum health kept. The first hit of
+// a quiet pair goes at once; a lethal or special one (an instant kill, a
+// killing blow, a hit left 1 HP, a forced dismemberment) goes at once with
+// what waited for its pair; a non-lethal hit and a lethal one never merge.
+// A device's or a vehicle's strike merges the same way, per source and
+// target (a turret's burst). A V's strike (no kStrikeBy) passes as it is,
+// and so does any beyond kNpcStrikePairs pairs held at once. Budget: every pair of a
+// gang war (budget_test) under the 256 kbit/s.
+inline constexpr std::uint64_t kNpcStrikeWindowUs = 200'000;
+inline constexpr std::size_t kNpcStrikePairs = 64;
+class NpcStrikeMerger {
+public:
+  // A strike our NPC made: what to send now, in order (none: held).
+  std::vector<proto::NpcStrike> Offer(const proto::NpcStrike &strike, std::uint64_t nowUs);
+  // What waited for a window now over, merged, in pair order.
+  std::vector<proto::NpcStrike> Due(std::uint64_t nowUs);
+  std::size_t Held() const;
+  void Clear() { m_pairs.clear(); }
+
+private:
+  struct Pair {
+    std::uint64_t openUs{};
+    bool held{};
+    proto::NpcStrike strike;
+  };
+  // Who struck (its kStrikeBy bits, attacker, source), and its target.
+  std::map<std::tuple<std::uint16_t, proto::NpcId, std::uint64_t, proto::NpcId>, Pair> m_pairs;
+};
+// Two strikes of one attacker on one target as one (`later` its shape).
+proto::NpcStrike Merged(const proto::NpcStrike &earlier, const proto::NpcStrike &later);
+// A strike that goes at once (InstantKill, KillingBlow, LeaveOneHp, ForceDismember).
+bool Special(const proto::NpcStrike &strike);
 
 // The session's rules (proto::Rules).
 inline bool FriendlyFire(const proto::Rules &rules) {

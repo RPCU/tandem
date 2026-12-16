@@ -57,7 +57,25 @@ struct Game {
   Endpoint *endpoint{};
   std::map<devices::Key, devices::What> world; // our game's own devices
   bool refuse{};
+  // Behind its loading screen: questions wait for it to play (Answer).
+  bool loading{};
+  std::vector<proto::DeviceState> waiting;
   int words{}, quiet{}, asked{}, requested{}, resets{}, resyncs{};
+
+  void Answer(const proto::DeviceState &question) {
+    const auto key = devices::KeyOf(question);
+    if (const auto it = world.find(key); it != world.end())
+      endpoint->ReportDevice({.entity = key.entity,
+                              .cls = key.cls,
+                              .status = it->second.status,
+                              .flags = it->second.flags,
+                              .value = it->second.value});
+  }
+  void Plays() {
+    loading = false;
+    for (const auto &question : std::exchange(waiting, {}))
+      Answer(question);
+  }
   proto::PlayerId lastBy{};
 
   void See(const std::vector<SessionEvent> &events) {
@@ -70,13 +88,10 @@ struct Game {
       } else if (const auto *ask = std::get_if<events::DeviceAsked>(&event)) {
         ++asked;
         // Our game has it: this is what it is here.
-        const auto key = devices::KeyOf(ask->state);
-        if (const auto it = world.find(key); it != world.end())
-          endpoint->ReportDevice({.entity = key.entity,
-                                  .cls = key.cls,
-                                  .status = it->second.status,
-                                  .flags = it->second.flags,
-                                  .value = it->second.value});
+        if (loading)
+          waiting.push_back(ask->state);
+        else
+          Answer(ask->state);
       } else if (const auto *use = std::get_if<events::DeviceRequested>(&event)) {
         ++requested;
         const auto key = devices::KeyOf(use->use);
@@ -460,13 +475,25 @@ TEST_CASE(
   CHECK(*due == std::vector<devices::Key>{lift});
   CHECK_FALSE(anew.Asking());
   CHECK_FALSE(anew.Due(7000));
-  // Heard by its V's state before any answer: the grace starts there, once.
-  anew.Begin(record, 1000);
+  // Its V's state comes behind the loading screen: only the backstop starts
+  // there (once); the grace runs from its first answer, once it plays
+  // (pass 5: the grace ran out behind a loading screen, every device lost).
+  anew.Begin(record, 1000, 50'000);
   anew.Heard(10'000);
   anew.Heard(20'000);
-  const auto all = anew.Due(11'000);
+  CHECK_FALSE(anew.Due(11'000));
+  CHECK_FALSE(anew.Due(59'999));
+  const auto all = anew.Due(60'000);
   REQUIRE(all.has_value());
   CHECK(all->size() == 2);
+  // Heard, then its first answer 40 ms on: the grace from the answer.
+  anew.Begin(record, 1000, 50'000);
+  anew.Heard(100'000);
+  CHECK(anew.Answer(lift, 140'000));
+  CHECK_FALSE(anew.Due(140'999));
+  const auto rest = anew.Due(141'000);
+  REQUIRE(rest.has_value());
+  CHECK(*rest == std::vector<devices::Key>{kDoorKey});
 
   // Its answer is set quietly: a change, never played (a barrel its save
   // has blown up would blow up on every screen).
@@ -478,6 +505,59 @@ TEST_CASE(
   CHECK(record.Forget(lift));
   CHECK_FALSE(record.Forget(lift));
   CHECK(record.Size() == 1);
+}
+
+TEST_CASE("a turned camera or turret: a player's turn, or a quest's to a group friendly to V") {
+  using devices::Turned;
+  // The player's: Friendly Mode, a breach's daemon (and its copy, as the
+  // session's word sets it), or held (the takeover).
+  CHECK(Turned(false, true, false, false));
+  CHECK(Turned(true, false, false, false));
+  CHECK_FALSE(Turned(false, false, false, false));
+  // A quest's force: "hostile" or "neutral" is no turn; "friendly" or
+  // "player" is.
+  CHECK_FALSE(Turned(false, true, true, false));
+  CHECK(Turned(false, true, true, true));
+  // Held by a player, whatever the quest said.
+  CHECK(Turned(true, true, true, false));
+}
+
+TEST_CASE("the device queues: thousands of answers at a load go through, a page at a time") {
+  // A host's load asks its new world about every device of the record (up
+  // to 4096): answered in one tick, those past the answers' queue (2048)
+  // were dropped, never said (pass 5).
+  devices::Queue questions(8192), answers(2048);
+  for (std::uint32_t i = 0; i < 4096; ++i)
+    CHECK(questions.Push(proto::DeviceState{.entity = 1000 + i, .how = proto::kDeviceAsk}));
+  std::size_t answered = 0, ticks = 0;
+  while (questions.Size() > 0) {
+    // The game's tick: a page of questions, each answered.
+    const auto page = questions.Take(devices::kDevicePage);
+    CHECK(page.size() <= devices::kDevicePage);
+    for (const auto &question : page)
+      answers.Push(question);
+    // The net thread's poll: every answer to the endpoint.
+    answered += answers.Take(answers.Size()).size();
+    ++ticks;
+  }
+  CHECK(answered == 4096);
+  CHECK(ticks == 4096 / devices::kDevicePage);
+  CHECK(answers.TakeDropped() == 0);
+  // In order, the rest waiting.
+  questions.Push(proto::DeviceState{.entity = 1});
+  questions.Push(proto::DeviceState{.entity = 2});
+  const auto one = questions.Take(1);
+  REQUIRE(one.size() == 1);
+  const auto *first = std::get_if<proto::DeviceState>(&one[0]);
+  REQUIRE(first != nullptr);
+  CHECK(first->entity == 1);
+  CHECK(questions.Size() == 1);
+  // Full: refused and counted, never silently.
+  devices::Queue small(1);
+  CHECK(small.Push(proto::DeviceState{.entity = 3}));
+  CHECK_FALSE(small.Push(proto::DeviceState{.entity = 4}));
+  CHECK(small.TakeDropped() == 1);
+  CHECK(small.TakeDropped() == 0);
 }
 
 TEST_CASE(
@@ -524,6 +604,38 @@ TEST_CASE(
   s.a->AskDevice({.entity = 42, .cls = 43, .status = proto::kDeviceOff});
   REQUIRE(s.Run([&] { return s.a->Devices().Find(far) != nullptr; }));
   CHECK(s.aGame.world[far].status == proto::kDeviceOn);
+}
+
+TEST_CASE("the host's load: its V's state behind the loading screen does not end the grace") {
+  // Pass 5 (2026-12-15): the grace began at the host's first state after
+  // the load, sent behind the loading screen; its game answers once it
+  // plays, after it: every device was forgotten, the guests' copies snapped
+  // back to their saves until the late answers re-added them.
+  auto s = Start(false, {.digest = 100ms, .resyncCooldown = 200ms, .anewGrace = 300ms});
+  const devices::Key lift{kLift, kLiftClass};
+  s.hostGame.world[kDoorKey] = {proto::kDeviceOn, proto::kDeviceOpen, proto::kDeviceNoValue};
+  s.hostGame.world[lift] = {proto::kDeviceOn, 0, 3};
+  s.host->ReportDevice(Door(proto::kDeviceOpen, s.host->You()));
+  s.host->ReportDevice(
+      {.entity = kLift, .cls = kLiftClass, .status = proto::kDeviceOn, .value = 3});
+  REQUIRE(s.Run([&] { return s.a->Devices().Size() == 2; }));
+  s.hostGame.loading = true;
+  s.host->OurWorldAnew();
+  // A second of loading screen, the host's V sending its state all along.
+  const auto until = std::chrono::steady_clock::now() + 1s;
+  while (std::chrono::steady_clock::now() < until) {
+    s.host->SendLocalState({.position = {1.f, 2.f, 3.f}});
+    s.RunFor(20ms);
+  }
+  CHECK(s.host->DevicesAnew());
+  CHECK(s.host->Devices().Size() == 2);
+  CHECK(s.aGame.resets == 0);
+  // It plays: its answers, then the grace; nothing it has is forgotten.
+  s.hostGame.Plays();
+  REQUIRE(s.Run([&] { return !s.host->DevicesAnew(); }));
+  CHECK(s.host->Devices().Size() == 2);
+  REQUIRE(s.Run([&] { return s.a->Devices().Digest() == s.host->Devices().Digest(); }));
+  CHECK(s.a->Devices().Size() == 2);
 }
 
 TEST_CASE("a guest's load asks the host's device record again") {

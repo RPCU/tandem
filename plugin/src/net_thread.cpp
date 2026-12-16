@@ -935,7 +935,10 @@ struct NetThread::Impl {
                 for (const auto effect : e.effect.effects)
                   runtime.PushNpcEvent({.kind = NpcEvent::Kind::Effect,
                                         .spawn = {.npc = e.effect.npc, .record = effect},
-                                        .player = e.effect.player});
+                                        .player = e.effect.player,
+                                        .flags = static_cast<std::uint8_t>(e.effect.by >> 8),
+                                        .attacker = e.effect.attacker,
+                                        .source = e.effect.source});
               } else if constexpr (std::is_same_v<E, events::NpcHitBy>) {
                 // An older guest's hit: applied as a strike (Outcomes.reds).
                 Combat::Get().PushInbound(combat::FromHit(e.hit));
@@ -1945,6 +1948,14 @@ struct NetThread::Impl {
                         "forgotten",
                         endpoint->Fractures().Size(), forgotten));
       }
+      // A device word past the plugin's queues (the game takes a page a
+      // tick, devices::kDevicePage): lost, so told.
+      if (const auto dropped = runtime.TakeDevicesDropped(); dropped > 0)
+        Degradations::Get().Fallback(
+            "device not matched",
+            std::format("{} device word(s) did not fit the plugin's queues: those devices stay "
+                        "as each game has them until the next digest",
+                        dropped));
       if (const auto refused = endpoint->Devices().Refused(); refused > devicesUnrecorded) {
         devicesUnrecorded = refused;
         Degradations::Get().Fallback(

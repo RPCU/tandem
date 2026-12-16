@@ -15,6 +15,13 @@
 #include <vector>
 
 namespace tandem::plugin {
+namespace {
+combat::Striker StrikerNamed(std::int32_t striker) {
+  return striker >= 1 && striker <= 4 ? static_cast<combat::Striker>(striker)
+                                      : combat::Striker::Other;
+}
+} // namespace
+
 struct TandemCombatRules : Red::IScriptable {
   // A hit another game computed, on our V (combat::Allowance, CapForwarded).
   static float Allowance(float prevention, float recordMultiplier) {
@@ -86,6 +93,33 @@ struct TandemCombatRules : Red::IScriptable {
     return combat::RunsProxyHitStage(static_cast<combat::ProxyHitStage>(stage), onOurV, ourVGrabbed,
                                      defended);
   }
+  // What a hit on a proxy sends its owner (combat::ReportOf), and a status
+  // effect on it (combat::ForwardsEffectOf); striker as combat::Striker.
+  static std::int32_t ReportOf(std::int32_t striker, bool friendly, bool friendlyFire, float damage,
+                               bool instantKill, bool everyCopy) {
+    return static_cast<std::int32_t>(combat::ReportOf(StrikerNamed(striker), friendly, friendlyFire,
+                                                      damage, instantKill, everyCopy));
+  }
+  static std::int32_t ForwardsEffectOf(std::int32_t striker, bool everyCopy) {
+    return static_cast<std::int32_t>(combat::ForwardsEffectOf(StrikerNamed(striker), everyCopy));
+  }
+  // Who struck (combat::StrikerOf), and the kStrikeBy bits naming a
+  // reported striker (combat::StrikerBy).
+  static std::int32_t StrikerOf(bool instigator, bool byOurV, bool byRemoteV, bool byOurNpc,
+                                bool vehicleCollision, bool vehicleOurs, bool device) {
+    return static_cast<std::int32_t>(combat::StrikerOf({.instigator = instigator,
+                                                        .byOurV = byOurV,
+                                                        .byRemoteV = byRemoteV,
+                                                        .byOurNpc = byOurNpc,
+                                                        .vehicleCollision = vehicleCollision,
+                                                        .vehicleOurs = vehicleOurs,
+                                                        .device = device}));
+  }
+  static std::int32_t StrikerBy(std::int32_t report, bool driver) {
+    const auto answer = report >= 1 && report <= 4 ? static_cast<combat::ProxyHitReport>(report)
+                                                   : combat::ProxyHitReport::None;
+    return combat::StrikerBy(answer, driver);
+  }
   // A remote V's status effect worn for real by its puppet: a mark
   // (combat::WornForReal).
   static bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools,
@@ -111,5 +145,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(InPairedGrab);
   RTTI_METHOD(OnlyTargetsGameLands);
   RTTI_METHOD(RunsProxyHitStage);
+  RTTI_METHOD(ReportOf);
+  RTTI_METHOD(ForwardsEffectOf);
+  RTTI_METHOD(StrikerOf);
+  RTTI_METHOD(StrikerBy);
   RTTI_METHOD(WornForReal);
 });
