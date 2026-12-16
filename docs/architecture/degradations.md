@@ -199,7 +199,7 @@ names of `engine-access.md`.
 | `taken car copied` | degraded | fallback | `Seats.reds` `OwnCar` (a partner sits in a street car of that record within 8 m whose `TrafficGone{taken}` did not come in 3 s) | a copy of the partner's car spawned where the street car stands: two bodies in one place (`traffic.md`, "A car a player takes") |
 | `proxy respawned` | degraded | fallback | `Npcs.reds` (`Check`, `Respawn`) | a proxy lost its body or did not wake up |
 | `npc state polled` | degraded | fallback | `NpcAnims.reds` `Sample` | a change the events missed, caught by the 2 s poll |
-| `loot not shared` | degraded | fallback | `Loot.reds` `Drop` | items dropped the game's usual way |
+| `loot not shared` | degraded | fallback | `Loot.reds` `Drop`, `SpawnCopies` (our copy of a bag the game would not drop); `net_thread.cpp` (the host's record of dropped bags full, 256: `Endpoint::WorldItemsRefused`) | items dropped the game's usual way; a copy not made, what its holder was given taken back; a bag past the full record left in its dropper's world alone (kept there at the session's end) |
 | `vending can` | degraded | fallback | `Loot.reds` `SpawnCopies` (no copy of the machine within 30 m of our V, 5 s after its can was said) | another V's can lies in a bag where it fell, not dropped by the machine (`loot.md`) |
 | `record substituted` | degraded | fallback | `plugin/src/mods.cpp` (every substitute the resolver decides), `Npcs.reds` (an attack), `Loot.reds`, `Paint.reds`, `StatusVisuals.reds`, `Trade.reds` | another game's record unknown here (`mod-compat.md`) |
 | `trade unheld` | degraded | fallback | `Trade.reds` (`Apply`) | a commit giving items the seat did not hold for it: never by the seat's rules (`trade::Settle`, [`trade.md`](trade.md)) |
