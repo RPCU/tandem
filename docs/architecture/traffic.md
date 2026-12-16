@@ -532,7 +532,8 @@ that moves the vehicle owns it"), with no copy spawned on top of it.
    to the owner first: a lost packet, or a third game hearing through the
    host) waits for it up to 3 s while a shared car of that record stands
    within 8 m (`TandemSeats.OwnCar`), never a copy spawned into the street
-   car's body. An NPC put out is watched for 3 s (`TandemEvicted`) and put
+   car's body; past 3 s a copy of its car spawns there, said as the
+   `taken car copied` fallback. An NPC put out is watched for 3 s (`TandemEvicted`) and put
    out again while it is back in the car: a rider the occupant spawner
    had just spawned for the partner nearing the car (Occupants) was
    still being seated, and its seat came back (traffic-host on 2.51,

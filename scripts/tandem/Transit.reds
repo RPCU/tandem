@@ -77,6 +77,9 @@ public class TandemTransit {
   // its end offers the far ones to join us.
   private let m_sceneSent: Bool;
   private let m_sceneVehicle: EntityID;
+  // The NCART train our V last got off (none: none, or it rides it
+  // again): no partner's puppet is seated in it any more (TrainFor).
+  private let m_leftTrain: EntityID;
 
   // (Until 2026-12-15 this took eight restrictions off our V at every
   // session start, for a save made while carried along, which no release
@@ -84,6 +87,21 @@ public class TandemTransit {
   // own off too: NoCombat in a hub, a scene's NoMovement or Invulnerable.)
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+  }
+
+  // The session is over and our world stays: our V out of a partner's
+  // scene ride's seat (its copy no longer moves), as when the ride ends
+  // (Invites). Before End, while the copy is still where it was.
+  public func LeaveRide() -> Void {
+    if this.m_seatedBy == 0u {
+      return;
+    }
+    let player = GetPlayer(this.m_game);
+    if IsDefined(player) && VehicleComponent.IsMountedToVehicle(this.m_game, player) {
+      TandemVehicles.Unseat(this.m_game, player, this.m_seatedCar, this.m_seatedSlot);
+      TandemNative.Log(s"ride: the session ended in player \(this.m_seatedBy)'s scene ride: out of its seat");
+    }
+    this.m_seatedBy = 0u;
   }
 
   // The session is over (or the world goes).
@@ -167,6 +185,16 @@ public class TandemTransit {
     if this.m_sent && kind == this.m_sentKind && flags == this.m_sentFlags && at == this.m_sentAt && next == this.m_sentNext
       && vehicleId == this.m_sentVehicle && Equals(seat, this.m_sentSeat) {
       return;
+    }
+    // Off the train we rode: our game's train, which our ride's end may
+    // take out of the world (a car deleted with a body seated in it froze
+    // the game, research §13.101): a partner's puppet seated in it gets off
+    // now (TrainFor), hidden and carried along if it rides on.
+    if this.m_sent && this.m_sentKind == 1 && (kind != 1 || vehicleId != this.m_sentVehicle) {
+      this.m_leftTrain = this.m_sentVehicle;
+    }
+    if kind == 1 && vehicleId == this.m_leftTrain {
+      this.m_leftTrain = EntityID.FromHash(0ul);
     }
     TandemNative.SendTransit(kind, flags, at, next, vehicleId, seat, carrier);
     // The host's scene ride is over: whoever followed from afar is offered
@@ -303,7 +331,8 @@ public class TandemTransit {
     }
     let keep = puppet.transitMode == 1 ? 300.0 : 0.0;
     let theirs = GameInstance.FindEntityByID(this.m_game, TandemNative.RemoteTransitVehicle(puppet.player)) as ncartMetroObject;
-    if IsDefined(theirs) && Vector4.Distance(theirs.GetWorldPosition(), spot) < MaxF(keep, 60.0) {
+    // (never the train our V got off: our ride's end may take it away)
+    if IsDefined(theirs) && theirs.GetEntityID() != this.m_leftTrain && Vector4.Distance(theirs.GetWorldPosition(), spot) < MaxF(keep, 60.0) {
       return theirs;
     }
     let player = GetPlayer(this.m_game);

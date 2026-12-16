@@ -96,7 +96,11 @@ Decided by the user 2026-11-19 (the recommended defaults):
   the guest named only, never from a guest, never to a late joiner).
 - Scripts: `scripts/tandem/Garage.reds` (the host's watch, the guest's
   credit, the purchase wrap, `tools/game.sh cmd garage [summon]`).
-- Driving a partner's car: `proto::CarLend` (appended; per-player state
+- Driving a partner's car: `proto::CarLend` (appended; said once by the
+  scripts as they start the plugin, and kept by the plugin for every
+  session: `Combat::EndSession`, which drops what a session left queued,
+  keeps it, since the net thread's first session starts after it was said
+  (dropped, no session heard it: `garage-lend`, 2026-12-16); per-player state
   on the combat path with the levels: kept by every endpoint, the host's
   copy for late joiners and resyncs, a repeat applied nowhere, forgotten
   when the player leaves or vanishes; not a one-shot), `sync::MayDrive`

@@ -196,6 +196,7 @@ names of `engine-access.md`.
 | `prompt drawn` | degraded | fallback | `Prompts.reds` (`Adopt`, `Fallback`), `Body.reds` | one body's prompt is drawn |
 | `vehicle teleported` | degraded | fallback | `VehicleMoves.reds` `MoveBody` (a body that does not follow, a move refused), `Vehicles.reds` | one vehicle teleported, not moved |
 | `street body respawned` | degraded | fallback | `Traffic.reds` `Check` | a street vehicle's body was gone, spawned again |
+| `taken car copied` | degraded | fallback | `Seats.reds` `OwnCar` (a partner sits in a street car of that record within 8 m whose `TrafficGone{taken}` did not come in 3 s) | a copy of the partner's car spawned where the street car stands: two bodies in one place (`traffic.md`, "A car a player takes") |
 | `proxy respawned` | degraded | fallback | `Npcs.reds` (`Check`, `Respawn`) | a proxy lost its body or did not wake up |
 | `npc state polled` | degraded | fallback | `NpcAnims.reds` `Sample` | a change the events missed, caught by the 2 s poll |
 | `loot not shared` | degraded | fallback | `Loot.reds` `Drop` | items dropped the game's usual way |
