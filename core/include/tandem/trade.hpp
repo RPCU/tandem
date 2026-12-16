@@ -160,6 +160,12 @@ public:
 
   // Our player id in the session (0: not in one; whatever was open is gone).
   void SetYou(proto::PlayerId you);
+  // Where our trade ids start counting. A game back from a crash keeps its
+  // player id (a takeover), and its ids counted from 1 again were those of
+  // its old game's deals: the host's table ignored them as over, and a
+  // partner that had applied one never applied the new commit (pass 6).
+  // The plugin starts each process somewhere else (a random start).
+  void StartCountAt(std::uint32_t count) { m_count = count; }
 
   // Our moves. Each returns what to send to the host (nothing: not now).
   std::vector<proto::Message> Ask(proto::PlayerId to, std::uint64_t nowUs);
