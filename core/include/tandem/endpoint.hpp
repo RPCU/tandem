@@ -2410,6 +2410,10 @@ private:
   // state, until our game answers (ReportDevice: recorded only if ours
   // differs).
   std::map<devices::Key, devices::What> m_deviceAsks;
+  // Host: those our game answered the same as the guest's copy (nothing
+  // recorded): asked of our new world again after our own save load
+  // (OurRecordsAnew), else a guest's copy kept the old world's state.
+  std::map<devices::Key, devices::What> m_deviceSame;
   // Host: our own save loaded inside the session, its devices asked again.
   devices::Anew m_devicesAnew;
   // Host: our last save load inside the session (OurRecordsAnew). Guest:

@@ -3297,6 +3297,20 @@ void Endpoint::OurRecordsAnew() {
     asked.by = proto::kNoPlayer;
     m_pending.push_back(events::DeviceAsked{asked});
   }
+  // And those a guest asked about that our old world had as its copy (not
+  // recorded): our new world may have them otherwise. Asked as the guest's
+  // question again, so only an answer that differs is recorded and told
+  // (pass 6: until then such a copy kept the old world's state).
+  for (const auto &[key, what] : std::exchange(m_deviceSame, {})) {
+    if (m_devices.Find(key) || m_deviceAsks.size() >= devices::kMaxDevices)
+      continue;
+    m_deviceAsks[key] = what;
+    m_pending.push_back(events::DeviceAsked{proto::DeviceState{.entity = key.entity,
+                                                               .cls = key.cls,
+                                                               .status = what.status,
+                                                               .flags = what.flags,
+                                                               .value = what.value}});
+  }
   // Breached in our old world: our new one says what its networks are.
   // (An NPC's breach stays: ours are gone with their ids, never used again,
   // and a guest's NPC still runs in its world.)
@@ -4908,9 +4922,15 @@ void Endpoint::ReportDevice(proto::DeviceState state) {
   if (const auto ask = m_deviceAsks.find(key); ask != m_deviceAsks.end()) {
     const bool same = ask->second == devices::WhatOf(state);
     m_deviceAsks.erase(ask);
-    if (same && !anew && state.by == proto::kNoPlayer && !m_devices.Find(key))
+    if (same && !anew && state.by == proto::kNoPlayer && !m_devices.Find(key)) {
+      // Asked again after our own save load (OurRecordsAnew): the guests'
+      // copies of it are their worlds' as our old one was.
+      if (m_deviceSame.size() < devices::kMaxDevices || m_deviceSame.contains(key))
+        m_deviceSame[key] = devices::WhatOf(state);
       return;
+    }
   }
+  m_deviceSame.erase(key);
   if (const auto changed = m_devices.Report(state, anew))
     Broadcast(*changed);
   // The guest whose request this answers: when our device did not become
