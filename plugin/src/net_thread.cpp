@@ -1956,7 +1956,8 @@ struct NetThread::Impl {
         Degradations::Get().Fallback(
             "device not matched",
             std::format("{} device word(s) did not fit the plugin's queues: those devices stay "
-                        "as each game has them until the next digest",
+                        "as each game has them (a guest's copy until the device comes into its "
+                        "world again: the endpoint's record, and so its digest, has the word)",
                         dropped));
       if (const auto refused = endpoint->Devices().Refused(); refused > devicesUnrecorded) {
         devicesUnrecorded = refused;
