@@ -472,7 +472,21 @@ game_port=$port
 cmd() {
   local text="$*"
   text=${text//27450/$game_port}
-  $game cmd "$text" >/dev/null || fail "command not taken: $text"
+  $game cmd "$text" >/dev/null && return 0
+  # On the main menu (menu_up), 2.51 closes the menu for its title screen
+  # a moment after it first shows, its page kept (Coop.reds OnUninitialize,
+  # "coop: main menu closed"; coop-arrive-load 2026-12-16): the command is
+  # taken back, the menu brought up again (its page restored), and, once it
+  # has read its saves again (a pick taken while it reads them loads
+  # nothing: coop-campaign-open), sent again.
+  if [ -n "$on_menu" ]; then
+    note "the title screen came back over the main menu: the command again after a Space"
+    remote "rm -f '$dir/red4ext/plugins/tandem/tandem.cmd'"
+    menu_up
+    pause 3 # settle: the menu's saves read again
+    $game cmd "$text" >/dev/null && return 0
+  fi
+  fail "command not taken: $text"
 }
 # The pilot's own log (each step, its checks, the pad's safety) is kept in
 # $cache/pilot.log (.cache/pilot.log) and goes with a failure's evidence.
@@ -747,8 +761,10 @@ await() {
 # without Load Begone: "Press Space to continue", 2026-12-14). The menu, and
 # its command tick (Coop.reds OnTandemTick), come only after a key; Space
 # only while a command is not taken (Space on the menu itself would pick).
+on_menu=''
 menu_up() {
   local i f="$dir/red4ext/plugins/tandem/tandem.cmd"
+  on_menu=1
   for i in 1 2 3 4 5 6; do
     printf 'coop status\n' | remote "cat > '$f.new' && mv -f '$f.new' '$f'; for i in \$(seq 1 100); do [ -e '$f' ] || exit 0; sleep 0.05; done; exit 1" && return 0
     note "the title screen holds the main menu: Space ($i)"

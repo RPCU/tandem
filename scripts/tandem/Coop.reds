@@ -1217,6 +1217,9 @@ protected cb func OnUninitialize() -> Bool {
   TandemCampaignNative.SavesStop();
   if IsDefined(this.m_tandem) {
     this.m_tandem.Stop();
+    // (2.51 closes it for its title screen a moment after it first shows:
+    // no command is taken until a key opens it again; tools/scenario.sh cmd.)
+    TandemNative.Log(s"coop: main menu closed (page \(TandemCoopMenu.PageName(this.m_tandem.page)))");
     if NotEquals(this.m_tandem.page, TandemCoopPage.Root) {
       TandemCampaignNative.KeepPage(this.m_tandem.Kept());
     }
