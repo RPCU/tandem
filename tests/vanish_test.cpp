@@ -95,6 +95,58 @@ TEST_CASE("a guest that vanishes paused, in a Sandevistan and holding an NPC fre
   CHECK(s.host->NpcHolds().empty());
 }
 
+TEST_CASE("a seat in the car of a player who left is on foot, and no joiner hears that player") {
+  auto s = Three();
+  const auto gone = s.a->You();
+  const auto rider = s.b->You();
+  // b rides in a's car.
+  s.b->SetLocalSeat({.vehicle = 77, .seat = 5, .owner = gone});
+  REQUIRE(Pump(s.All(), [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *seat = std::get_if<events::RemoteSeat>(&event); seat && i == 0)
+        return seat->seat.player == rider && seat->seat.owner == gone;
+    return false;
+  }));
+
+  s.a.reset(); // no goodbye
+  std::optional<proto::Seat> atHost;
+  REQUIRE(Pump(s.All(), [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *seat = std::get_if<events::RemoteSeat>(&event); seat && i == 0)
+        atHost = seat->seat;
+    return atHost && s.host->Players().size() == 2;
+  }));
+  CHECK(*atHost == proto::Seat{.player = rider}); // on foot, the host's own "none"
+
+  // A joiner hears b on foot, and no seat naming the player who left; nor
+  // when b's word in that car overtook the leave and comes now.
+  const auto port = s.host->LocalPort();
+  std::string error;
+  auto late = Endpoint::Join({"late"}, "127.0.0.1", port, error, kFast);
+  REQUIRE_MESSAGE(late, error);
+  std::vector<proto::Seat> heard;
+  const auto all = [&] { return std::vector<Endpoint *>{s.host.get(), s.b.get(), late.get()}; };
+  REQUIRE(Pump(all(), [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *seat = std::get_if<events::RemoteSeat>(&event); seat && i == 2)
+        heard.push_back(seat->seat);
+    return !heard.empty();
+  }));
+  s.b->SetLocalSeat({.vehicle = 77, .seat = 5, .owner = gone});
+  Pump(all(), [&](std::size_t i, const auto &events) {
+    for (const auto &event : events)
+      if (const auto *seat = std::get_if<events::RemoteSeat>(&event); seat && i == 2)
+        heard.push_back(seat->seat);
+    return heard.size() >= 2;
+  });
+  REQUIRE(heard.size() >= 2);
+  for (const auto &seat : heard) {
+    CHECK(seat.player == rider);
+    CHECK(seat.owner == proto::kNoPlayer);
+    CHECK(seat.vehicle == 0);
+  }
+}
+
 TEST_CASE("a guest that vanishes in another world is back in the city for everyone") {
   auto s = Three();
   const auto gone = s.a->You();
