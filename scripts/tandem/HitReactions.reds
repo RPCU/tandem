@@ -65,6 +65,7 @@ public class TandemReactionsSync {
   public func End() -> Void {
     ArrayClear(this.m_deaths);
     ArrayClear(this.m_played);
+    ArrayClear(this.m_playedAt);
   }
 
   private func Once(key: CName, text: String) -> Void {
@@ -234,8 +235,13 @@ public class TandemReactionsSync {
       body.QueueEvent(CreateDisableRagdollEvent(n"tandem_host"));
       // Its ragdoll's entry back: kept, a later death of this NPC with no
       // reaction (killed outside its AI's death task, or the word lost) read
-      // as played, and the dead proxy stayed standing.
-      ArrayRemove(this.m_played, reaction.npc);
+      // as played, and the dead proxy stayed standing. By index, with its
+      // time: the two lists are read side by side (ForgetPlayed).
+      let played = ArrayFindFirst(this.m_played, reaction.npc);
+      if played >= 0 {
+        ArrayErase(this.m_played, played);
+        ArrayErase(this.m_playedAt, played);
+      }
     } else if type == 6 {
       ArrayPush(this.m_played, reaction.npc);
       ArrayPush(this.m_playedAt, this.Now());

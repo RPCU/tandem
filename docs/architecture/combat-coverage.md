@@ -176,7 +176,11 @@ grenades and every V's thrown object unseen on the other game) and the
   copy's fuse is held (`m_detonationTimerActive` off); at `ThrowEnd` it is
   put where the real one ended and detonated, stuck or released there (the
   newest copy of that number: a thrower's world built again, a save
-  loaded, numbers from 1 while an old stuck knife may wait). No
+  loaded, numbers from 1 while an old stuck knife may wait). An end that
+  came before the copy's launch event set it up (`m_isAlive` comes with its
+  `Reset`: a short throw, or the end in the launch's frame) is played once
+  it is, tried each frame for 3 s (`BaseGrenade.TandemEnd` answers false
+  before; ended then, the launch held its fuse and it lay armed). No
   end in 15 s: released quietly; its thrower leaving releases it at once
   (`TandemThrows.Left`: left in flight without it, a cutting grenade's own
   homing ended its copy 8.6 s in, combat-throw-kinds 2026-12-07). A throw that waited more
