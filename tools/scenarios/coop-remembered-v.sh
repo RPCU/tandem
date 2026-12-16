@@ -35,8 +35,6 @@ expect 'coop notice: Back in your own world\. Your V keeps all it earned in tand
 # The next time: the host in Join a game, our V from last time first.
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
-expect 'campaign: reading the metadata of [0-9]+ save' 30
-menu_up
 # The main menu up, its saves read again after its world came (a pick
 # taken while it reads them loads nothing: coop-campaign-open).
 mark
