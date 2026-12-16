@@ -314,12 +314,15 @@ void Endpoint::AnswerTraffic(proto::TrafficId id, bool accepted) {
     OnTrafficDone(m_you, done, m_pending);
     return;
   }
-  const bool took = m_trafficTook.contains(id);
-  if (took && accepted)
+  // A take is answered once: a refusal after our game accepted is of a give
+  // the host asked of us since (ours to keep running; pass 6: forgotten
+  // here, it ran on in our game unheard, a frozen copy for the others).
+  const bool answering = m_trafficTook.contains(id) && !m_trafficAccepted.contains(id);
+  if (answering && accepted)
     m_trafficAccepted.insert(id);
   Send(m_hostPeer, done);
   // Given to us and we cannot run it: the host tells everyone it is gone.
-  if (took && !accepted)
+  if (answering && !accepted)
     ForgetTraffic(id);
 }
 
@@ -618,6 +621,9 @@ void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,
     spawn.position = state.position;
     spawn.orientation = state.orientation;
   }
+  // A giver's place no world has: the taker puts it where the record has it.
+  if (!Finite(state.position))
+    state.position = spawn.position;
   const proto::TrafficStatus status{
       .id = id,
       .health = state.health,
@@ -671,10 +677,16 @@ void Endpoint::MoveTraffic(proto::TrafficId id, proto::PlayerId now,
   m_trafficUnanswered.erase(id);
   m_trafficHandoffs[id] = {
       .from = was, .to = now, .state = state, .sentUs = net::NowUs(), .tries = 0};
-  if (now == m_you)
+  if (now == m_you) {
+    // Its gun's seat is ours to give from now on (the arbitration lives
+    // with the owner: pass 6, a gunner's leave asked of an heir that never
+    // knew the seat was refused, the gunner shown on the gun everywhere).
+    if (const auto gunner = m_gunners.find(proto::StreetCar(id)); gunner != m_gunners.end())
+      m_turrets.Set(gunner->second);
     out.push_back(events::TrafficTake{state});
-  else if (const auto peer = PeerOf(now))
+  } else if (const auto peer = PeerOf(now)) {
     Send(*peer, state);
+  }
   // Whoever rides in it goes with it: the same owner for a car and its
   // driver (their seat is kept: no hand-over asks for a seated NPC).
   std::vector<proto::NpcId> riders;
@@ -816,8 +828,15 @@ bool Endpoint::OnGuestTraffic(net::PeerId peer, proto::PlayerId player,
             ForgetTraffic(gone.id);
             if (gone.reason == proto::kTrafficTaken) {
               // A claim it granted: every game hands its body to the taker.
-              if (!m_players.contains(gone.player))
+              // A taker gone since: it simply went, for who saw it (pass 6:
+              // said to nobody, our own game's proxy stayed for good).
+              if (!m_players.contains(gone.player)) {
+                const proto::TrafficGone away{.id = gone.id, .reason = proto::kTrafficAway};
+                ShareTraffic(away, player, peer);
+                if (here)
+                  out.push_back(events::TrafficLeft{away});
                 return true;
+              }
               Broadcast(gone, peer);
               out.push_back(events::TrafficLeft{gone});
               return true;
@@ -947,8 +966,15 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
             return true;
           },
           [&](const proto::TrafficGone &gone) {
-            if (!m_traffic.contains(gone.id))
-              return true; // never shared with us, or said already
+            if (!m_traffic.contains(gone.id)) {
+              // Never shared with us, or said already; what we kept of it
+              // without its record (an owner said ahead of a spawn, our give)
+              // goes: a stale owner outlived it into its next spawn, our
+              // traffic digest apart from the host's for good (pass 6).
+              m_trafficOwner.erase(gone.id);
+              m_trafficGiven.erase(gone.id);
+              return true;
+            }
             // Ours too: the host let go of it (whoever it was given to left).
             ForgetTraffic(gone.id);
             out.push_back(events::TrafficLeft{gone});
@@ -976,6 +1002,10 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
               ForgetTraffic(id);
               out.push_back(events::TrafficLeft{{.id = id, .reason = proto::kTrafficAway}});
             }
+            // (Owners kept of vehicles we neither have nor are shown, the same.)
+            std::erase_if(m_trafficOwner, [&](const auto &entry) {
+              return !m_traffic.contains(entry.first) && !shared.contains(entry.first);
+            });
             return true;
           },
           [&](const proto::TrafficOwnership &owner) {
@@ -1038,6 +1068,10 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
             m_trafficGiven.erase(state.id);
             m_trafficTook.insert(state.id);
             m_trafficAccepted.erase(state.id);
+            // Its gun's seat is ours to give from now on (MoveTraffic).
+            if (const auto gunner = m_gunners.find(proto::StreetCar(state.id));
+                gunner != m_gunners.end())
+              m_turrets.Set(gunner->second);
             // The record follows the state: ours to say from now on.
             auto &spawn = m_traffic[state.id];
             if ((state.handover & proto::kHandoverInherited) == 0 && Finite(state.position)) {

@@ -621,6 +621,30 @@ TEST_CASE("an owner may refuse; a receiver that cannot run it gives it back to i
   CHECK(s->h.strayGones + s->ga.strayGones == 0);
 }
 
+TEST_CASE("a guest that took a car and refuses to give it on keeps running it") {
+  // Pass 6: its refusal of the give was read as a refusal of the take it
+  // had accepted long before, and its endpoint forgot the car its game
+  // still ran (the others' copies frozen, hand-overs asked for ever).
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 70);
+  REQUIRE(s->Until([&] { return s->a->Linked().size() == 1; }));
+  // The host's car beside a's V: a takes it.
+  s->h.Announce(1, {100.f, 0.f, 0.f});
+  const auto car = MakeTrafficId(s->host->You(), 1);
+  REQUIRE(s->Until([&] { return s->ga.running.contains(car) && s->a->OwnsTraffic(car); }, 8s));
+  // The host's V goes to it, a's away: asked to give it, a's game refuses.
+  s->ga.refuse = true;
+  Place(*s->host, 110);
+  Place(*s->a, 220);
+  REQUIRE(s->Until([&] { return !s->ga.asked.empty(); }, 8s));
+  s->For(500ms);
+  CHECK(s->a->OwnsTraffic(car));
+  CHECK(s->a->SharedTraffic().contains(car));
+  CHECK(s->host->TrafficOwnerOf(car) == s->a->You());
+  CHECK(s->ga.left.empty());
+}
+
 TEST_CASE("a taker that answers late: its refusal still sends the vehicle back, once") {
   auto s = Start();
   Place(*s->host, 0);
