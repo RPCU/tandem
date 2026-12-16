@@ -1139,6 +1139,13 @@ public class TandemDevices extends ScriptableSystem {
       // What it makes of our copy, said in the hacker's name.
       device.by = hack.player;
       device.answerAt = device.settleUntil;
+    } else {
+      // A guest: what the hack makes of our copy is the session's, put back
+      // as our own save had it when the session ends (End, PutBack: nothing
+      // when it is the same). Its change, absorbed while settling and then
+      // the host's word, left `kept` off: a spent trap or a blown radio
+      // stayed in our own world, and its next save (pass 6).
+      device.kept = true;
     }
     let said = s"devices: \(TandemDevices.Name(device)) plays \(what) (\(hack.left) s of \(hack.seconds)), from \(IsDefined(puppet) ? "its puppet" : "nobody")";
     this.RunHack(device, ps, action, hack.kind, now, now + hack.left, said);
