@@ -357,7 +357,10 @@ and invulnerable near a tier 4+ one, as before (`Story.reds`,
   times a second: if our V is within 0.45 m of an actor's proxy, it takes
   a step of at most 12 cm out, the short way (`scene::KeepOut`), until
   clear. Below the distance at which the game's own collision already
-  keeps a walking V out, so it never fights the player's own steps. Never
+  keeps a walking V out, so it never fights the player's own steps. The
+  step lands on ground a character stands on (the navigation system's
+  query within 0.3 m) or is not taken: never into a wall (2026-12-16,
+  read offline). Never
   a seated V (a car, a ride along beside an NPC driver, a workspot): the
   step fought the mount every check before 2026-12-15.
 - **The watch camera.** A full cutscene (tier 5) is a scene camera's
@@ -380,7 +383,9 @@ and invulnerable near a tier 4+ one, as before (`Story.reds`,
   (`Choice1`, a press seen while the camera is live: a release alone, the
   same key's dialogue pick as the cutscene began, left it at once; not
   offered again in that scene); its body is deleted once that blend is
-  over (0.5 s), not under it (2026-12-15, read offline). Its frames run on
+  over (0.5 s), not under it (2026-12-15, read offline); one still
+  blending when the next is let go is deleted then (it leaked before
+  2026-12-16). Its frames run on
   a chain of callbacks that starts anew when none came for a second, as
   the curtain's. Never for a private scene:
   it is not announced, so nothing is sampled, and the net thread drops

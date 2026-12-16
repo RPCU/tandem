@@ -102,7 +102,10 @@ and plan: [`story-coop.md`](story-coop.md).
     the session's first snapshot of it (an entry the mirror never touched
     must be as it was; one new since is the guest's own game's, kept). Each
     step logs its counts and the first entries that differ. A
-    mismatch keeps saving locked and says "load your last save", until a
+    mismatch, or a held signal of the guest's own story lost (`quest
+signals dropped`: more than 4096 held, or a give-back that could not
+    run; at the leave and at `ReleaseEarly`), keeps saving locked and says
+    "load your last save", until a
     save is loaded (a later session's clean restore does not unlock it:
     its baseline is the damaged journal). The
     design's final step (one save, then its reload) is `Saves.reds`'s, by
@@ -124,7 +127,14 @@ and plan: [`story-coop.md`](story-coop.md).
     first, the host's own word reset it, and a guest's reject ended the
     call the host had answered; read offline 2026-12-15, not run). A
     guest's phone rings with the incoming tone for a caller's call, the
-    dialling tone for one the host makes. A call the host's phone ends by itself (nobody answered: the
+    dialling tone for one the host makes. A frozen, grouped guest's dial
+    (its dialer lists the host's contacts) is the host's phone's call
+    (`PhoneAction` dial, `TandemPhone.GuestDial` / `Dialled`): refused on
+    the guest for a contact of the host's alone, apart, or while the host's
+    call is on its phone (in words), on the host while its phone has a call
+    or cannot call (logged); placed locally it was a call of the guest's own
+    world, its `phonecall_player_*` fact given back to its quests at the
+    resume (read offline 2026-12-16, not run). A call the host's phone ends by itself (nobody answered: the
     HUD's timeout; its own call cancelled on the phone key) or answers on
     the phone key goes through `TriggerCall` or `SetPhoneFact`, never
     `OnTriggerCall`: wraps of `OnPhoneTimeoutRequest` and `OnUsePhone` say
@@ -489,7 +499,10 @@ lifted`); a camera that comes after that lift takes a second short black
       next world's (`curtain: N left on the HUD layer`); the watch's frames,
       a chain of callbacks, start anew when none came for a second, as the
       curtain's (`spectate: its frames had stopped`; 2026-12-15, read
-      offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
+      offline); the curtain's own chain is checked four times a second by
+      the watch's check (`TandemCurtain.Keep`: before 2026-12-16 only its
+      next Close or Open restarted it, and one dropped while black stayed
+      black; read offline). One notice per moment: none for (a) and (b), `Spectate-Taken`
       for (c), `Spectate-Watching` for (d) and (f), none for (g), `Spectate-Missing` for (e) (in
       place of `Prefabs-Missing`); the "Stop watching" hint as before.
     - _What watching does_: the host's view on a camera of the guest's own

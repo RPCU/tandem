@@ -1136,8 +1136,17 @@ public class TandemScenes {
       this.m_pushed = false;
       return;
     }
+    // Never into a wall or onto furniture (as Watch): the step lands on
+    // ground a character stands on, or is not taken. Unchecked, steps of
+    // 12 cm away from an actor could walk our V into the wall behind it
+    // (read offline, 2026-12-16).
+    let target = new Vector4(own.X + step.X, own.Y + step.Y, own.Z, 1.0);
+    let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(target, 0.3, player);
+    if NotEquals(ground.status, worldNavigationRequestStatus.OK) {
+      return;
+    }
     let rotation = Quaternion.ToEulerAngles(player.GetWorldOrientation());
-    GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, new Vector4(own.X + step.X, own.Y + step.Y, own.Z, 1.0), rotation);
+    GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, ground.point, rotation);
     if !this.m_pushed {
       this.m_pushed = true;
       TandemNative.Log("scene: our V steps out of an actor's way");
@@ -1300,7 +1309,10 @@ public class TandemScenes {
     if this.m_cameraAsked {
       this.m_cameraAsked = false;
       if blending {
-        this.DeleteOldCamera();
+        // One still blending from an earlier release (a camera asked and let
+        // go again within its 0.5 s) goes now: its one slot is this one's,
+        // and overwritten it was never deleted (read offline, 2026-12-16).
+        this.DeleteOldCamera(true);
         this.m_cameraOld = this.m_camera;
         this.m_cameraOldAt = TandemClock.Real(this.m_game) + 0.5;
       } else {

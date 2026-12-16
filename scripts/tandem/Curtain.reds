@@ -96,6 +96,19 @@ public class TandemCurtain {
     return this.m_target >= 1.0;
   }
 
+  // Four times a second from its owner's check (Spectate.reds GuestTick):
+  // a chain of frames that stopped while the curtain is up or moving is
+  // started anew. Run alone restarted it, only on the next Close or Open:
+  // one dropped while black (a regroup's loading screen right after the
+  // lift was asked, Spectate.reds FinishNow) left the screen black, and a
+  // switch waiting for IsClosed waited, until the next watch (read offline,
+  // 2026-12-16).
+  public func Keep() -> Void {
+    if this.m_running || this.m_target > 0.0 || this.m_opacity > 0.0 || this.m_openAt > 0.0 {
+      this.Run();
+    }
+  }
+
   // Fully black now (or nothing to draw on): the switch may happen.
   public func IsClosed() -> Bool {
     return !IsDefined(this.m_widget) || this.m_opacity >= 0.99;
