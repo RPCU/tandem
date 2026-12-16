@@ -425,6 +425,12 @@ struct TandemObjects : Red::IScriptable {
                          .position = VecOf(position),
                          .orientation = QuatOf(orientation)};
     Props().record.Note(rest);
+    // Our body lies there: the check of what streamed in (Props.reds Check)
+    // puts our own rest again only once the body streamed out and in. Not
+    // marked, it put our own prop back on our rest whenever it moved on
+    // unfollowed after it (a vending machine's part near its break,
+    // devices-vending 2026-12-16: held kinematic, "prop held colliding").
+    Props().placed.Put(key, rest.position);
     ++Props().restsTold;
     Runtime::Get().SubmitObject(rest);
   }
