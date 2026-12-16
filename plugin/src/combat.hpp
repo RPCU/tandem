@@ -75,6 +75,8 @@ public:
   std::vector<std::uint64_t> TakeDeadVendors();
   // The host's save load: no vendor said dead before it is dead now.
   void ForgetDeadVendors();
+  // Our scripts begin anew: the dead vendors held are news again (vendors::Book::Retell).
+  void RetellDeadVendors();
   void ClearVendors();
   // Each boss's scripted state its owner said (proto::BossState,
   // bosses.md), noted the same way for Bosses.reds; none: an empty one.

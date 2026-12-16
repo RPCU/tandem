@@ -89,6 +89,8 @@ void Book::ForgetDead() {
   m_news.clear();
 }
 
+void Book::Retell() { m_news.assign(m_dead.begin(), m_dead.end()); }
+
 void Book::Clear() {
   m_live.clear();
   m_dead.clear();

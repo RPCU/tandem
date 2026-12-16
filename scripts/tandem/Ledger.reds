@@ -272,13 +272,16 @@ public class TandemLedger {
     }
   }
 
-  // The deaths whose NPC no proxy here shows alive: a body laid beside it
-  // was the same person twice, looted twice (its owner's world runs it while
-  // the death is on its way, or before its game buries it).
+  // The deaths whose NPC no proxy here shows alive, nor one we run (a quest
+  // NPC a partner killed in its own world, which Buries spares; one not
+  // buried yet, in a fight): a body laid beside it was the same person
+  // twice, looted twice (its owner's world runs it while the death is on its
+  // way, or before its game buries it).
   private static func NotAlive(deaths: array<TandemDeath>, npcs: ref<TandemNpcs>) -> array<TandemDeath> {
     let out: array<TandemDeath>;
     for death in deaths {
-      if !IsDefined(npcs) || !npcs.ShowsAlive(death.entity) {
+      let shown = IsDefined(npcs) && (npcs.ShowsAlive(death.entity) || npcs.RunsAlive(death.entity));
+      if !shown {
         ArrayPush(out, death);
       }
     }

@@ -67,6 +67,16 @@ TEST_CASE("npc ids name the game that announced them; the host's are as they alw
   CHECK(MakeNpcId(2, 1) != MakeNpcId(3, 1));
 }
 
+TEST_CASE("a new epoch takes a game's NPCs out of its world, but a join or a frozen game's") {
+  CHECK(regions::NpcsLeftOnEpoch(proto::kEpochLoading));
+  CHECK(regions::NpcsLeftOnEpoch(proto::kEpochFastTravel));
+  // The clock jumped: the crowd is new.
+  CHECK(regions::NpcsLeftOnEpoch(proto::kEpochTimeSkip));
+  CHECK_FALSE(regions::NpcsLeftOnEpoch(proto::kEpochJoin));
+  // Out of photo mode: nothing was rebuilt, its NPCs stay its own.
+  CHECK_FALSE(regions::NpcsLeftOnEpoch(proto::kEpochFrozen));
+}
+
 TEST_CASE("the host ranks first, then the lowest player id") {
   CHECK(Outranks(1, 2));
   CHECK_FALSE(Outranks(2, 1));

@@ -45,4 +45,12 @@ inline constexpr float kReach = 6.0f; // m, as the guest saw them (lagcomp.hpp)
 std::int32_t Late(std::int32_t kind, bool finisherHolds, bool dead, bool defeated, bool unconscious,
                   bool held, bool heldByThem);
 bool NeedsScene(std::int32_t kind);
+
+// A guest's request that waited longer than kRequestStaleUs on the owner
+// (a stall, a loading screen) is void: its V's grab or takedown is over on
+// its game. Not a let-go (release, drop, throw, disposal): it only ends what
+// that V holds, and voided it left the body on its puppet here for good
+// (the owner keeps a hold until its let-go, HostKeep).
+inline constexpr std::uint64_t kRequestStaleUs = 3'000'000;
+bool VoidWhenLate(std::int32_t kind);
 } // namespace tandem::takedowns

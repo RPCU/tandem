@@ -57,7 +57,9 @@
   session ends, its copies of the others' drops go, and so does what is
   left in its own bags: the host keeps those drops (late joiners, anyone
   may take them), so a guest that keeps its own world (no trip home) had
-  them twice, one each (until 2026-12-14). **The host's own save load**
+  them twice, one each (until 2026-12-14); the host's session end keeps
+  every bag in its world, a guest's too (until 2026-12-16 it emptied the
+  guests': a drop nobody took was lost to everyone). **The host's own save load**
   inside the session: the bags its V dropped (and its machines') are
   taken by nobody for everyone (`WorldItemTaken` to nobody: its pack is
   the save's again, the items would have been twice), the others' kept

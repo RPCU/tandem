@@ -127,6 +127,18 @@ TEST_CASE("the book keeps each vendor's entity and the session's dead, once each
   CHECK(book.TakeDead() == std::vector<std::uint64_t>{0x78});
   CHECK(book.TakeDead().empty());
   CHECK(book.DeadCount() == 1);
+  // Our scripts begin anew (a guest's save load: its endpoint says no
+  // death twice, so nothing else tells it): the deaths held are news again.
+  book.Retell();
+  CHECK(book.Dead(0x78));
+  CHECK(book.TakeDead() == std::vector<std::uint64_t>{0x78});
+  CHECK(book.TakeDead().empty());
+  // The host's load forgot them first (WorldRewound): nothing to retell.
+  book.ForgetDead();
+  book.Retell();
+  CHECK(book.TakeDead().empty());
+  CHECK(book.Note({.entity = 0x78, .flags = proto::kVendorDead}));
+  book.TakeDead();
 
   // Bounded: a flood of names never grows it past its caps.
   for (std::uint32_t i = 1; i <= vendors::Book::kMaxLive + 50; ++i)

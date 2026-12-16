@@ -872,8 +872,13 @@ public class TandemTakedowns extends ScriptableSystem {
     this.CutShort(body, puppet, event);
     if kind != 1 {
       // Whatever follows a grapple (a takedown, a release, the shoulder):
-      // out of its holder's arms first, as vanilla unmounts its prey.
-      this.Ungrapple(body, this.Find(event.npc));
+      // out of its holder's arms first, as vanilla unmounts its prey. A
+      // release from another than its holder (its own grab refused, then
+      // let go: three players) leaves the holder's grapple alone.
+      let holding = this.Find(event.npc);
+      if kind != 2 || !IsDefined(holding) || holding.player == event.player {
+        this.Ungrapple(body, holding);
+      }
     }
     if kind == 1 {
       let grabbed = this.Hold(event.npc, event.player, 1, event.name);

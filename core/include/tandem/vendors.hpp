@@ -85,6 +85,11 @@ public:
   // vendor said dead before it is dead in its new world; those said since
   // follow. The live vendors stay.
   void ForgetDead();
+  // Our scripts begin anew (a save loaded inside the session: a guest's,
+  // or the host's after ForgetDead): every death still held is news again,
+  // its new world buries those vendors by it. A guest's endpoint passes a
+  // dead vendor on once, so its resync tells it none again.
+  void Retell();
   // A new session.
   void Clear();
 

@@ -491,6 +491,22 @@ public class TandemHacks extends ScriptableSystem {
     TandemNative.Log(s"hacks: npc \(id) noticed player \(player)'s quickhack (\(TandemNames.Of(effect))): alerted, hostile\(traces ? ", tracing them" : " (a boss out of its fight: no trace)")");
   }
 
+  // Those of proxies gone or dead since (their word "off" never comes) go
+  // before the list grows long: a session of many hours.
+  private func PruneMirrored(game: GameInstance) -> Void {
+    if ArraySize(this.m_mirrored) < 64 {
+      return;
+    }
+    let live: array<ref<TandemMirroredEffect>>;
+    for held in this.m_mirrored {
+      let body = TandemHacks.NpcEntity(game, held.npc);
+      if IsDefined(body) && !body.IsDead() {
+        ArrayPush(live, held);
+      }
+    }
+    this.m_mirrored = live;
+  }
+
   // Guest: an effect on the host's NPC from another V's hack, or one that
   // left it: on our proxy as well.
   private func MirrorEffect(game: GameInstance, event: TandemHackEvent) -> Void {
@@ -502,6 +518,7 @@ public class TandemHacks extends ScriptableSystem {
     if applied && IsDefined(proxy) && !proxy.IsDead() && !StatusEffectSystem.ObjectHasStatusEffect(proxy, event.action) {
       let puppet = TandemNpcs.PuppetOf(game, event.player);
       TandemHacks.Put(proxy, event.action, IsDefined(puppet) ? puppet.GetEntityID() : EntityID());
+      this.PruneMirrored(game);
       let mirrored = new TandemMirroredEffect();
       mirrored.npc = event.npc;
       mirrored.effect = event.action;
