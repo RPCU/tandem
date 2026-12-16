@@ -2352,6 +2352,11 @@ private:
   std::map<proto::PlayerId, proto::Degraded> m_degraded;
   void SendLocalDegradedNow();
   bool NoteDegraded(const proto::Degraded &degraded, std::vector<SessionEvent> &out);
+  // The players domain's part of these four (lends, paints, summoned cars,
+  // degradations), all but `self`'s own: a copy lost other than through a
+  // cooldown heals through the digest and its resync. A summoned car's
+  // place is left out (state, as positions are).
+  std::uint32_t CarWordsDigest(proto::PlayerId self) const;
   // Trade. Host: the table, and its word passed on (to our own game: an
   // event). Every game: the trades whose commit it has applied.
   trade::Table m_trades;
