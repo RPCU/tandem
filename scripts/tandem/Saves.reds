@@ -235,11 +235,13 @@ public class TandemSaves {
         break;
       case 3:
         this.m_asked = false;
+        this.RecordOnLeave();
         TandemNative.Log(TandemWorldOverlay.TripHome() ? "save: home: our V's record is written; it is given at the next load" : "save: back from co-op: saved");
         this.AfterSave(true);
         break;
       case 4:
         this.m_asked = false;
+        this.RecordOnLeave();
         TandemNative.Log(TandemWorldOverlay.TripHome() ? "save: home: loading our own save (the host's world is never saved)" : "save: back from co-op: saved; loading that save");
         GameInstance.GetSystemRequestsHandler().LoadLastCheckpoint(true);
         break;
@@ -334,6 +336,23 @@ public class TandemSaves {
     let money = IsDefined(player) ? GameInstance.GetTransactionSystem(this.m_game).GetItemQuantity(player, MarketSystem.Money()) : -1;
     TandemNative.Log(s"save: guest: our V is saved (its record written whole, money \(money)); the host's world is not, the join's save stays our world's");
     TandemText.NoticeAs(this.m_game, SimpleMessageType.Neutral, 8.0, "Saves-GuestCharacter");
+  }
+
+  // Home (the host's world applied): our V's record as it leaves, written
+  // before our save loads or the game exits (VRecord.reds WriteOnLeave; the
+  // plugin wrote the last 5 s snapshot already).
+  private func RecordOnLeave() -> Void {
+    if !TandemWorldOverlay.TripHome() {
+      return;
+    }
+    let story = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemStorySystem") as TandemStorySystem;
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    let record = IsDefined(world) ? world.Record() : null;
+    if IsDefined(record) && record.WriteOnLeave() {
+      TandemNative.Log("save: home: our V's record written as it leaves the session");
+    } else {
+      TandemNative.Log("save: home: our V's record not written again as it leaves (the last write, at most 5 s old, stands)");
+    }
   }
 
   // Why a checkpoint cannot leave now, as a key of Text.reds ("": it can).

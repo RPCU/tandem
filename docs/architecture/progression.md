@@ -570,7 +570,10 @@ and `VRecord.reds`:
    (`vrecord-<stamp>.txt`: "The records waiting", below) every 5 s, at a save the player asks for (whole: "A guest's save in a
    session") and on the way out.
 3. **Out** (leave, the host's goodbye, the host lost for 5 s, the pause
-   menu's Exit, a checkpoint): the record written, the session ended, then
+   menu's Exit, a checkpoint): the session ended, the record written with
+   the V as it leaves, read whole once more (`TandemVRecord.WriteOnLeave`,
+   from `Saves.reds`; until pass 6 only the last 5 s snapshot was, and a
+   reward or a pick-up of the session's last seconds was lost at home), then
    `LoadLastCheckpoint` (no save between: the newest is the join's).
    The join ends with it: no retry every 5 s (each failed try held our own
    story and the save behind it); solo until a session is chosen again (the

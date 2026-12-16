@@ -303,6 +303,25 @@ public class TandemVRecord {
     if !TandemWorldOverlay.Overlay() {
       return false;
     }
+    return this.WriteWhole();
+  }
+
+  // The way out of a session whose record is in force (Saves.reds: Leave's
+  // Home mode, as our own save is about to load or the game to exit, the
+  // session already over): our V as it leaves, written whole. The 5 s write
+  // left out what came in its last seconds (a quest's reward as the host
+  // quit, a pick-up just before the menu's Leave): lost at home (pass 6).
+  // False: no record in force, or not written.
+  public func WriteOnLeave() -> Bool {
+    if !TandemWorldOverlay.TripHome() || !IsDefined(GetPlayer(this.m_game)) {
+      return false;
+    }
+    return this.WriteWhole();
+  }
+
+  // Our V now into the record, every unique item's own state read at once,
+  // and the record written.
+  private func WriteWhole() -> Bool {
     this.Snapshot(1);
     let count = ArraySize(this.m_dataItems);
     let i = 0;
