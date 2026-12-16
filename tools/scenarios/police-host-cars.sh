@@ -5,6 +5,11 @@
 # test field it found none (2026-11-21: "no place for a car out of player
 # N's sight (0 found)", units on foot only). POLICE_AT (a fixture or "X Y Z
 # [YAW]", default drake-ave, testing.md "Fixtures") is a street.
+# A broken piece of a physical destruction node near the spot (a bin, a
+# barrel), held or put at its rest, keeps its collisions: its pieces
+# take their level's filter and a body's level cannot be read (props.md,
+# "Held"; the 2026-12-16 sweep failed on it). Not this test's subject.
+allow_fallback "prop held colliding"
 ensure host
 # Cars and the AV are off by default until proven in game: on for this test.
 cmd police cars on
