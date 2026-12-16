@@ -212,6 +212,20 @@ void SimV::Rejoined(std::uint64_t nowUs) {
   m_goal = Goal::Follow;
 }
 
+void SimV::SaveLoaded(std::uint64_t nowUs, Outbox &out) {
+  const bool wasUp = m_self.life == p::Life::Up;
+  Rejoined(nowUs);
+  Introduce(out);
+  // The game's new scripts send their seat at their first tick, sent or not
+  // before (Seats.reds: m_sentSeat starts false): on foot. Without it the
+  // session kept our V in the seat it had before the load, in the car of a
+  // player who may leave since (sim-fuzz --players 4, seed 5019: the host's
+  // seat named player 2, gone, to a guest joining again).
+  out.push_back({p::Seat{}});
+  if (!wasUp)
+    out.push_back({p::Vitals{.life = p::Life::Up}});
+}
+
 void SimV::Hold(std::uint64_t right, Outbox &out) {
   if (right == m_held)
     return;

@@ -70,6 +70,10 @@ public:
   void HitBy(const proto::PlayerHit &hit, std::uint64_t nowUs, const Scene &scene, Outbox &out);
   // A new session (a rejoin): what the old one knew of us is gone.
   void Rejoined(std::uint64_t nowUs);
+  // A save of ours loaded inside the session (Game::LoadSave): our V as the
+  // save left it (up, on foot, empty-handed), said again as the game's new
+  // scripts say it.
+  void SaveLoaded(std::uint64_t nowUs, Outbox &out);
   // Our V's look, held items, life... for a new connection to send again.
   void Introduce(Outbox &out) const;
 
