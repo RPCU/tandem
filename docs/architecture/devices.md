@@ -221,7 +221,11 @@ matched`). Its networks' breaches are forgotten with it
   is recorded only when the host's game has it otherwise than the guest's
   copy (`Endpoint::ReportDevice`, `m_deviceAsks`): every device a guest
   streamed in was recorded, the record full within the first hour of a
-  drive (pass 5, 2026-12-15). Full, a new device (the host's report, a
+  drive (pass 5, 2026-12-15). Those answered the same are kept aside
+  (`m_deviceSame`, 4096) and asked of the host's new world at its own save
+  load with the record's (`OurRecordsAnew`): one it has otherwise is then
+  recorded and told (until pass 6 a guest's copy kept the old world's
+  state). Full, a new device (the host's report, a
   guest's request) is each game's own, told (`device not recorded`). The
   record of broken pieces (2048) forgets its oldest when full, as the
   props' record (`prop not recorded`). Queues are bounded on both sides of
