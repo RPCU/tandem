@@ -801,8 +801,13 @@ public class TandemWheelsSync {
     if IsDefined(outcomes) && outcomes.IsStrike(hit) {
       return false;
     }
+    // Not a vehicle's explosion: every game blows up its own copy, each
+    // hurting its own NPCs, and none reports it (TandemCombat.EveryCopy).
+    // Since #761 a street proxy is a copy too, and its blast hurt nobody
+    // here nor anywhere else (the owner's own blast reached our NPCs' proxies
+    // only, unreported).
     let source = hit.attackData.GetSource();
-    if IsDefined(source) && IsDefined(source as VehicleObject) && !TandemWheelsSync.CollisionOurs(game, system, source as VehicleObject) {
+    if IsDefined(source) && IsDefined(source as VehicleObject) && !TandemWheelsSync.CollisionOurs(game, system, source as VehicleObject) && !TandemCombat.IsVehicleExplosion(hit) {
       return true;
     }
     // Our vehicle's guns, fired for a remote gunner: its game decides.

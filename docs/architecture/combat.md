@@ -249,7 +249,12 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   effect ticking are played by every game on its own copy, each hurting
   its own NPCs (a V's barrel from its puppet everywhere: `Devices.reds`
   `TandemDetonate`), and never reported (`everyCopy`,
-  `TandemCombat.EveryCopy`). A world vehicle's collision is its owner's
+  `TandemCombat.EveryCopy`); so is a vehicle's explosion (every game blows
+  up its own copy of the wreck, `Attacks.CarMediumKill` with the vehicle as
+  source: `TandemCombat.IsVehicleExplosion`, kept by
+  `TandemWheelsSync.CausedElsewhere`, which drops the rest a copy causes;
+  between protocol 53's change and pass 6 a street proxy's blast hurt our
+  NPCs nowhere). A world vehicle's collision is its owner's
   game's (`vehiclecombat::CollisionOurs`: a copy of another game's world
   vehicle is a copy, its collisions with our NPCs dropped,
   `TandemWheelsSync.CollisionOurs`; with a V the V's game decides, as
