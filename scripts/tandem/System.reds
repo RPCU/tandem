@@ -2590,8 +2590,10 @@ public class TandemSystem extends ScriptableSystem {
           if IsDefined(this.m_world) {
             this.m_world.End(false);
           }
-          // Riding along: out, while the copy is still where it was.
+          // Seated in a partner's scene ride: out, while the copy is still
+          // where it was.
           if IsDefined(this.m_transit) {
+            this.m_transit.LeaveRide();
             this.m_transit.End();
           }
           this.RemoveAllPuppets();

@@ -4,6 +4,7 @@
 #include "tandem/session.hpp"
 
 #include <utility>
+#include <vector>
 
 namespace tandem::plugin {
 namespace {
@@ -221,7 +222,14 @@ void Combat::EndSession() {
     // our V, a death for the ledger, a strike on an NPC id the next session
     // gives someone else).
     m_inbound.clear();
-    m_outbound.clear();
+    // Except who may drive our cars: the scripts say it once, as they start
+    // the plugin (TandemSystem.BeginSession), before the net thread's first
+    // session runs this; the net thread keeps it for every session
+    // (lastLend). Dropped, no session ever heard it (garage-lend,
+    // 2026-12-16).
+    std::erase_if(m_outbound, [](const proto::Message &message) {
+      return !std::holds_alternative<proto::CarLend>(message);
+    });
     m_npcStrikes.Clear();
     m_vendors.Clear();
     m_bosses.clear();

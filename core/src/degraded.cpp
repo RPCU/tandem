@@ -248,6 +248,10 @@ constexpr Info kCatalogue[] = {
     {"story no return", Degraded, State,
      "the host passing the point of no return is not told to its guests: they hear of the ending "
      "only at its credits"},
+    // A partner's V in a street car never said taken (Seats.reds OwnCar).
+    {"taken car copied", Degraded, Fallback,
+     "a partner got into a street car whose taking we never heard: a copy of its car stands in "
+     "that car's place"},
 };
 
 std::size_t OrderOf(std::string_view id) {

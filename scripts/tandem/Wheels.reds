@@ -866,7 +866,8 @@ public class TandemWheelsSync {
       let flags = TandemWheels.RamFlags(Vector4.Length(relative), crowd);
       TandemWheels.SendRam(npc, evt.vehicleVelocity, target.GetWorldPosition(), flags);
       this.m_rams += 1;
-      TandemNative.Log(s"wheels: our car ran into npc \(npc) at \(Vector4.Length(relative)) m/s (flags \(flags))");
+      // (debug: a line per hit, and our traffic's cars run into proxies too)
+      TandemNative.LogDebug(s"wheels: our vehicle \(TandemNames.Of(source.GetRecordID())) ran into npc \(npc) at \(Vector4.Length(relative)) m/s (flags \(flags))");
     }
     return true;
   }

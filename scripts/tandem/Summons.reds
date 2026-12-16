@@ -118,9 +118,13 @@ public class TandemSummons {
     // The old copies an earlier scenario left: out of the world and off the
     // list, and the removed count from zero (garage-summon-other read 3
     // removed for its 1: two earlier runs' copies went with it).
+    // Never one anyone sits in or holds (TandemSystem.RemoveOldCopy: a car
+    // deleted with someone seated froze the game, research §13.101): it
+    // stays parked, nobody's.
+    let system = TandemSystem.Of(this.m_game);
     for old in this.m_old {
-      if EntityID.IsDefined(old.body) {
-        TandemEntities.Delete(old.body);
+      if EntityID.IsDefined(old.body) && IsDefined(system) && !system.RemoveOldCopy(old.body) {
+        TandemNative.Log(s"summons: player \(old.player)'s old \(TandemNames.Of(old.record)) kept at the test reset: \(system.OldCopyHeld(old.body))");
       }
     }
     ArrayClear(this.m_old);

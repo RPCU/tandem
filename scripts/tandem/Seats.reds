@@ -155,6 +155,9 @@ public abstract class TandemSeats {
         return false;
       }
       TandemNative.Log(s"player \(puppet.player): the street \(TandemNames.Of(record)) it got into was not said taken in \(TandemSeats.AdoptWait()) s: a copy of its own");
+      // Two cars where one stands (the street car's body and this copy):
+      // the lesser path, said (AGENTS.md, no silent fallback).
+      TandemDegraded.Fallback("taken car copied", s"player \(puppet.player)'s street \(TandemNames.Of(record)) was not said taken in \(TandemSeats.AdoptWait()) s: a copy of its car spawned where it stands");
     }
     puppet.adoptUntil = 0.0;
     puppet.car = TandemVehicles.SpawnCopy(record, at, TandemNative.RemoteVehicleOrientation(puppet.player));

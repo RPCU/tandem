@@ -65,8 +65,10 @@
       Travel.reds), so a guest left behind is brought to the destination
       if it says yes.
     - _The end, whatever ends it_: the host's V rides nothing any more (or
-      another vehicle), the copy goes, or the guest goes down (a downed V is
-      never asked): out of its seat. A shooting section inside the ride (V
+      another vehicle), the copy goes, the guest goes down (a downed V is
+      never asked), or the session ends with the guest's world staying
+      (`TandemTransit.LeaveRide`: the copy no longer moves): out of its
+      seat. A shooting section inside the ride (V
       leans out: the state machine leaves Scene for Combat, no cinematic
       tier, no `VehicleScene` tag) is sent as `Ride` and is the same ride:
       the guest keeps its seat, and the host's regroup offer waits for the
@@ -95,7 +97,11 @@
     run the other's quest. Elsewhere the rider's puppet sits in a train of
     that world when one is where the rider is (the entity the rider rides,
     if streamed there too, or the observer's own train, within 60/150 m,
-    kept until 300 m), in the rider's seat if free; otherwise it is hidden
+    kept until 300 m; never the train the observer just got off, which its
+    own ride's end may take out of the world with the puppet seated, the
+    freeze of engine `vehicles.md` §13.101: the puppet gets off it within a
+    quarter second, `TandemTransit.m_leftTrain`), in the rider's seat if
+    free; otherwise it is hidden
     (PuppetVisibility.reds, reason `metro`; `noseat` for a puppet with no
     free seat), placed along the
     ride twice a second so the map marker follows, with a notice ("… is
