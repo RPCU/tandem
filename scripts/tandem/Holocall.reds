@@ -60,6 +60,13 @@ public class TandemHolocall {
     if this.m_mode == 3 && this.m_player == player {
       return;
     }
+    // What the phone shows ends first (another player's ring, call or our
+    // call to them; their ring or our refused call's status line): kept, its
+    // phase stood for ours (Place saw that phase already given), so ours was
+    // never placed and the old ring or status stayed on the phone.
+    if this.m_mode != 0 && !(this.m_mode == 2 && this.m_player == player) {
+      this.Clear();
+    }
     this.Set(player, name, 2, now);
     this.m_ours = true;
   }

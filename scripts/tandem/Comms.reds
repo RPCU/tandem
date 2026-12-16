@@ -1370,13 +1370,11 @@ public class TandemComms {
     }
   }
 
-  // As Travel.reds: the HUD's simple on-screen message.
-  // TODO: localized strings (like the pause notice).
-  // A notice by its key (Text.reds).
+  // As Travel.reds: the HUD's simple on-screen message, by its key
+  // (Text.reds: English and French).
   private func Notice(key: String, opt a: String, opt b: String) -> Void {
     TandemText.NoticeAs(this.m_game, SimpleMessageType.Neutral, 4.0, key, a, b);
   }
-
 
   private func PlayerNamed(name: String) -> Uint32 {
     if !IsDefined(this.m_system) {
