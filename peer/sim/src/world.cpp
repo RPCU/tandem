@@ -1599,6 +1599,10 @@ void HostWorld::Forget() {
   m_everSpawned = false; // the next session's world streams in at once
   m_awarenessShown = false;
   m_paused = false;
+  // Our NPCs' strikes still held name the session's NPCs: none for the next
+  // (a held one went to a host come back before it announced that id:
+  // sim-fuzz --players 3, seed 4020).
+  m_crossStrikes.Clear();
 }
 
 void HostWorld::Rebuild(std::uint64_t nowUs, Outbox &out) {
@@ -1613,6 +1617,7 @@ void HostWorld::Rebuild(std::uint64_t nowUs, Outbox &out) {
   m_uploads.clear();
   m_endings.clear();
   m_bubbles.Clear();
+  m_crossStrikes.Clear(); // their attackers went with them
   // The place we came to has its own people, once it has streamed in.
   m_waveAtUs = nowUs + 2'000'000;
   m_nextStatesUs = nowUs + 500'000;
