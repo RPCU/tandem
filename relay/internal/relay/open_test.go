@@ -63,6 +63,11 @@ func TestProofsAreChecked(t *testing.T) {
 	c, _ := ParseReply(out.data)
 	good := SolveChallenge(secret, c)
 	other := [SecretSize]byte{7, 7}
+	// One whose own proof the good nonce does not also happen to meet (one
+	// in 2^Bits: CI on 2026-12-16 met it).
+	for powHolds(c.MAC, other, good, c.Bits) {
+		other[2]++
+	}
 
 	wrongNonce := good + 1
 	for powHolds(c.MAC, secret, wrongNonce, c.Bits) {
