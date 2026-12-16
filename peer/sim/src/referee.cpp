@@ -3,6 +3,7 @@
 #include "tandem/remote_views.hpp"
 #include "tandem/sim/names.hpp"
 
+#include "tandem/combat.hpp"
 #include "tandem/comms.hpp"
 #include "tandem/consistency.hpp"
 #include "tandem/hostworld.hpp"
@@ -1063,9 +1064,13 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   const auto record = m_npcs.find(NpcOf(message));
   const bool leftRecord = regions::Announcer(NpcOf(message)) == m_self && record != m_npcs.end() &&
                           !record->second.live;
-  // An NPC's strike passed on: by an NPC its striker's game runs.
+  // An NPC's or a vehicle's strike or effect passed on: by one its
+  // striker's game runs.
   if (const auto *strike = std::get_if<p::NpcStrike>(&message))
-    CheckNpcStriker(strike->player, *strike);
+    CheckNpcStriker(strike->player, static_cast<std::uint16_t>(strike->flags & p::kStrikeBy),
+                    strike->attacker, strike->source, strike->npc);
+  if (const auto *effect = std::get_if<p::NpcEffect>(&message))
+    CheckNpcStriker(effect->player, effect->by, effect->attacker, effect->source, effect->npc);
   if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self && !leftRecord &&
       !m_gaveAway.contains(NpcOf(message)) &&
       !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < 5'000'000) &&
@@ -1193,11 +1198,16 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                    std::isfinite(m.minHealth) && Finite(m.position) && Finite(m.direction);
           // Known flags only (kStrikeLeftHand, v16: the off hand's hit is a
           // strike like the right's, never another message).
-          // An NPC's strike (v52) names its attacker with the flag only,
-          // never the NPC it struck.
+          // Another striker than a V (v52, v53) is named as it fits
+          // (combat::StrikerFits: an NPC never the one it struck, a device
+          // by its entity, a vehicle by its TrafficId and its driver).
           inRange = (!finite || (m.damage >= 0.f && m.poise >= 0.f)) &&
                     (m.flags & ~p::kStrikeFlags) == 0 &&
-                    (m.attacker == 0 || ((m.flags & p::kStrikeByNpc) && m.attacker != m.npc));
+                    combat::StrikerFits(static_cast<std::uint16_t>(m.flags & p::kStrikeBy),
+                                        m.attacker, m.source, m.npc);
+        } else if constexpr (std::is_same_v<M, p::NpcEffect>) {
+          // Who put it (v53), as a strike names its striker.
+          inRange = combat::StrikerFits(m.by, m.attacker, m.source, m.npc);
         } else if constexpr (std::is_same_v<M, p::PlayerHit> || std::is_same_v<M, p::AreaHit>) {
           finite = std::isfinite(m.physical) && std::isfinite(m.thermal) &&
                    std::isfinite(m.electric) && std::isfinite(m.chemical) && Finite(m.position) &&
@@ -1658,21 +1668,34 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
   m_seqs[key] = seq->second;
 }
 
-// An NPC's strike (kStrikeByNpc, combat.md "Hits between NPCs") is made by
-// an NPC its striker's game runs: one of its own range, one the session
-// gave it, or one it ran a moment ago (its hit crossed the hand-over).
-void Referee::CheckNpcStriker(p::PlayerId striker, const p::NpcStrike &strike) {
-  if (!(strike.flags & p::kStrikeByNpc) || strike.attacker == 0 ||
-      !m_npcs.contains(strike.attacker) || striker == p::kNoPlayer)
+// An NPC's strike or effect (kStrikeByNpc, combat.md "Hits between NPCs")
+// is made by an NPC its striker's game runs: one of its own range, one the
+// session gave it, or one it ran a moment ago (its hit crossed the
+// hand-over); a vehicle's by a world vehicle that game runs (or ran a
+// moment ago). A device's names none: the host runs every device, and a
+// guest's copy fires alone where the host's game runs none.
+void Referee::CheckNpcStriker(p::PlayerId striker, std::uint16_t by, p::NpcId attacker,
+                              std::uint64_t source, p::NpcId npc) {
+  if (striker == p::kNoPlayer)
     return;
-  const auto was = m_npcWas.find(strike.attacker);
-  const bool crossed = was != m_npcWas.end() && was->second.first == striker &&
-                       m_nowUs - was->second.second < 5'000'000;
-  if (OwnerOf(strike.attacker) != striker && regions::Announcer(strike.attacker) != striker &&
-      !crossed)
-    Add("authority.not-yours",
-        std::format("player {}'s NPC strike on npc {} names npc {}, which player {} runs", striker,
-                    strike.npc, strike.attacker, OwnerOf(strike.attacker)));
+  if ((by & p::kStrikeByNpc) && attacker != 0 && m_npcs.contains(attacker)) {
+    const auto was = m_npcWas.find(attacker);
+    const bool crossed = was != m_npcWas.end() && was->second.first == striker &&
+                         m_nowUs - was->second.second < 5'000'000;
+    if (OwnerOf(attacker) != striker && regions::Announcer(attacker) != striker && !crossed)
+      Add("authority.not-yours",
+          std::format("player {}'s NPC strike on npc {} names npc {}, which player {} runs",
+                      striker, npc, attacker, OwnerOf(attacker)));
+  }
+  if ((by & p::kStrikeByVehicle) && source != 0) {
+    const auto car = static_cast<p::TrafficId>(source);
+    if (CarOwnerOf(car) != striker && p::TrafficOwner(car) != striker &&
+        !CarRanBy(car, striker, 5'000'000))
+      Add("authority.not-yours",
+          std::format("player {}'s vehicle strike on npc {} names vehicle {:#x}, which player {} "
+                      "runs",
+                      striker, npc, car, CarOwnerOf(car)));
+  }
 }
 
 void Referee::CheckOneShot(p::PlayerId from, const p::Message &message,
@@ -1925,9 +1948,11 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
     whileDown("breaches a network");
   } else if (const auto *strike = std::get_if<p::NpcStrike>(&message)) {
     NeedNpc(strike->npc, name);
-    CheckNpcStriker(from, *strike);
+    CheckNpcStriker(from, static_cast<std::uint16_t>(strike->flags & p::kStrikeBy),
+                    strike->attacker, strike->source, strike->npc);
   } else if (const auto *effect = std::get_if<p::NpcEffect>(&message)) {
     NeedNpc(effect->npc, name);
+    CheckNpcStriker(from, effect->by, effect->attacker, effect->source, effect->npc);
   } else if (const auto *shotHit = std::get_if<p::ShotHit>(&message)) {
     NeedNpc(shotHit->npc, name);
   } else if (const auto *hack = std::get_if<p::NpcHack>(&message)) {

@@ -227,7 +227,7 @@ protected cb func OnDodgeToAvoidCombatEvent(evt: ref<DodgeToAvoidCombatEvent>) -
   if justDodged && !cooldown && !failure {
     let ids: array<TweakDBID>;
     ArrayPush(ids, t"BaseStatusEffect.MemoryWipeOnDodge");
-    TandemNative.SendNpcEffect(npc, ids);
+    TandemNative.SendNpcEffect(npc, ids, 0, 0u, 0ul);
     TandemNative.Log(s"reactions: second chance on \(npc): we dodged, does it still see us?");
   }
   return false;

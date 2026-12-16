@@ -56,6 +56,9 @@ struct NpcEvent {
   float amount{};           // Hit: damage (health points); Health: fraction 0..1
   std::uint8_t flags{};     // Hit: proto::kHit*; Health: proto::kNpcProtected; Gone: kGone*
   proto::Vec3 direction;    // Hit: its way (spawn.position: where it landed)
+  // Effect: who put it, besides a V (flags: proto::kStrikeBy* bits).
+  proto::NpcId attacker{};
+  std::uint64_t source{};
 };
 
 // Quickhacks for the scripts (scripts/tandem/Hacks.reds), net -> game thread.

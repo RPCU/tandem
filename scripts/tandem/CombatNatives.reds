@@ -62,6 +62,9 @@ public native struct TandemFightEvent {
   native let target: Uint32;
   // 1 with proto::kStrikeByNpc: the striker's NPC (0: one with no session id).
   native let attacker: Uint32;
+  // 1 with kStrikeByDevice: the device's entity; kStrikeByVehicle: the
+  // world vehicle's TrafficId (0: none).
+  native let source: Uint64;
 }
 
 // What a boss's behaviour did that its proxies must do (Bosses.reds): an
@@ -93,7 +96,7 @@ public native struct TandemHandedAttack {
 public native class TandemFight extends IScriptable {
   // Our hit on another game's NPC: our V's, or (flags proto::kStrikeByNpc,
   // 1024) our NPC attacker's, merged per pair (combat::NpcStrikeMerger).
-  public static native func SendStrike(npc: Uint32, damage: Float, poise: Float, minHealth: Float, flags: Int32, attackType: Int32, zone: Int32, part: Int32, shape: Int32, attack: TweakDBID, position: Vector4, direction: Vector4, attacker: Uint32)
+  public static native func SendStrike(npc: Uint32, damage: Float, poise: Float, minHealth: Float, flags: Int32, attackType: Int32, zone: Int32, part: Int32, shape: Int32, attack: TweakDBID, position: Vector4, direction: Vector4, attacker: Uint32, source: Uint64)
   public static native func SendWound(npc: Uint32, player: Uint32, part: Int32, wound: Int32, position: Vector4)
   public static native func SendPoise(npc: Uint32, poise: Float)
   public static native func SendDifficulty(level: Int32)
@@ -203,7 +206,23 @@ public native class TandemCombatRules extends IScriptable {
   // 0 nothing, 1 our V's strike, 2 our NPC's (kStrikeByNpc). striker: 0
   // another's, 1 our V, 2 an NPC our game runs; never on a friend of our
   // NPC, unless it may shoot through friends.
-  public static native func ReportOf(striker: Int32, friendly: Bool, friendlyFire: Bool, damage: Float, instantKill: Bool) -> Int32
+  // 3 our device's (kStrikeByDevice), 4 our vehicle's (kStrikeByVehicle);
+  // striker 3 a device whose hit was real here, 4 a vehicle whose
+  // collisions are ours; nothing for a hit every game plays on its own copy
+  // (everyCopy: a barrel's blast, a trap).
+  public static native func ReportOf(striker: Int32, friendly: Bool, friendlyFire: Bool, damage: Float, instantKill: Bool, everyCopy: Bool) -> Int32
+  // Every game: a status effect on a proxy sent to its owner by who put it
+  // (combat::ForwardsEffectOf): the same answers, a device's unless every
+  // game plays it.
+  public static native func ForwardsEffectOf(striker: Int32, everyCopy: Bool) -> Int32
+  // Every game: who struck (combat::StrikerOf, as ReportOf's striker): a
+  // vehicle's collision its driving V's, else the vehicle's game's when
+  // ours; a device's our V's when our V set it off, a remote V's theirs,
+  // else the device's; then our V, our NPC, nobody of ours.
+  public static native func StrikerOf(instigator: Bool, byOurV: Bool, byRemoteV: Bool, byOurNpc: Bool, vehicleCollision: Bool, vehicleOurs: Bool, device: Bool) -> Int32
+  // The proto::kStrikeBy* bits naming a reported striker (ReportOf's
+  // answer; driver: the vehicle's driver has a session id).
+  public static native func StrikerBy(report: Int32, driver: Bool) -> Int32
   // Every game: a remote V's status effect worn for real by its puppet, a
   // mark with no gameplay (no stats, stat pools, items, non-visual
   // effectors or AI data): what NPCs read on their target (a boss's grab).

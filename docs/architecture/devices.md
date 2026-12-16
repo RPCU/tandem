@@ -609,6 +609,11 @@ not run in game; engine facts §13.90. Code: `scripts/tandem/Turrets.reds`
   hears it within one); a shot is a one-shot; `Seen` is kept per guest (16
   turrets at most) and dropped with the guest (`ForgetDevicesSeeing`); the
   session's end gives every copy back to its game.
+- **Its hits on another game's NPC**: the game that fires (the host, or
+  a guest's copy firing alone) reports each to the NPC's owner as a
+  device's strike, its entity the turret's (`combat.md`, "Hits between
+  NPCs"); its copies' drawn bullets hit nobody. A blast or a trap is
+  played on every copy and never reported.
 - Tests: `tests/devices_test.cpp` ("a device's fire: …"),
   `tests/referee_test.cpp`, `tests/peer_devices.sh`; the mock player's
   `--turret-seen ENTITY[@S]` (guest) and `--turret-shots N` (host: a burst

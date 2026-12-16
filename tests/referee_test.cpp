@@ -2913,3 +2913,53 @@ TEST_CASE("referee: an NPC's strike is made by an NPC its striker's game runs") 
       kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
 }
+
+TEST_CASE("referee: a device's and a vehicle's strike, an NPC's effect, as their striker fits") {
+  const auto guests = regions::MakeNpcId(2, 1), others = regions::MakeNpcId(3, 1);
+  auto host = Host();
+  host.Sent(0, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  host.Received(2, proto::NpcSpawn{.npc = guests, .record = 1}, kSecond);
+  host.Received(3, proto::NpcSpawn{.npc = others, .record = 1}, kSecond);
+  // A turret's shot (a device names no attacker); a car of guest 2's world,
+  // its driver guest 2's NPC; a burning guest 2's NPC put on the host's.
+  host.Received(2,
+                proto::NpcStrike{
+                    .npc = 1, .damage = 4.f, .flags = proto::kStrikeByDevice, .source = 0xC0FFEE},
+                kSecond);
+  host.Received(2,
+                proto::NpcStrike{.npc = 1,
+                                 .damage = 60.f,
+                                 .flags = proto::kStrikeByVehicle | proto::kStrikeByNpc,
+                                 .attacker = guests,
+                                 .source = proto::MakeTrafficId(2, 5)},
+                kSecond);
+  host.Received(
+      2,
+      proto::NpcEffect{.npc = 1, .effects = {0x11}, .by = proto::kStrikeByNpc, .attacker = guests},
+      kSecond);
+  CHECK(Rules(host).empty());
+  // Guest 3's car, guest 3's NPC: not guest 2's to name.
+  host.Received(2,
+                proto::NpcStrike{.npc = 1,
+                                 .damage = 60.f,
+                                 .flags = proto::kStrikeByVehicle,
+                                 .source = proto::MakeTrafficId(3, 5)},
+                kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+  host.Received(
+      2,
+      proto::NpcEffect{.npc = 1, .effects = {0x11}, .by = proto::kStrikeByNpc, .attacker = others},
+      kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-yours"});
+  // A device with an attacker; an effect's attacker without its bit.
+  host.Received(2,
+                proto::NpcStrike{.npc = 1,
+                                 .damage = 4.f,
+                                 .flags = proto::kStrikeByDevice,
+                                 .attacker = guests,
+                                 .source = 0xC0FFEE},
+                kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"value.range"});
+  host.Received(2, proto::NpcEffect{.npc = 1, .effects = {0x11}, .attacker = guests}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"value.range"});
+}

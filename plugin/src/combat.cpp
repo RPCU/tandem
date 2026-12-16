@@ -240,10 +240,11 @@ void Combat::EndSession() {
 
 void Combat::Send(proto::Message message) {
   std::lock_guard _(m_lock);
-  // Our NPCs' hits on other games' NPCs: merged per pair, a few a second
+  // Our NPCs', devices' and vehicles' hits on other games' NPCs: merged per
+  // pair, a few a second
   // (combat::NpcStrikeMerger; the rest when TakeOutbound finds them due).
   if (const auto *strike = std::get_if<proto::NpcStrike>(&message);
-      strike && (strike->flags & proto::kStrikeByNpc)) {
+      strike && (strike->flags & proto::kStrikeBy)) {
     for (auto &now : m_npcStrikes.Offer(*strike, net::NowUs()))
       Queue(std::move(now));
     return;

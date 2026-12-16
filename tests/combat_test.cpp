@@ -346,18 +346,60 @@ TEST_CASE("a hit on a proxy is reported by who struck: our V, our NPC, never a f
   using combat::ProxyHitReport;
   using combat::ReportOf;
   using combat::Striker;
-  CHECK(ReportOf(Striker::OurV, false, false, 10.f, false) == ProxyHitReport::OurV);
-  CHECK(ReportOf(Striker::OurNpc, false, false, 10.f, false) == ProxyHitReport::OurNpc);
+  CHECK(ReportOf(Striker::OurV, false, false, 10.f, false, false) == ProxyHitReport::OurV);
+  CHECK(ReportOf(Striker::OurNpc, false, false, 10.f, false, false) == ProxyHitReport::OurNpc);
   // Nothing measured: nothing, but for an instant kill.
-  CHECK(ReportOf(Striker::OurNpc, false, false, 0.f, false) == ProxyHitReport::None);
-  CHECK(ReportOf(Striker::OurNpc, false, false, 0.f, true) == ProxyHitReport::OurNpc);
-  CHECK(ReportOf(Striker::OurV, false, false, std::nanf(""), false) == ProxyHitReport::None);
+  CHECK(ReportOf(Striker::OurNpc, false, false, 0.f, false, false) == ProxyHitReport::None);
+  CHECK(ReportOf(Striker::OurNpc, false, false, 0.f, true, false) == ProxyHitReport::OurNpc);
+  CHECK(ReportOf(Striker::OurV, false, false, std::nanf(""), false, false) == ProxyHitReport::None);
   // A friend of our NPC (one attitude group): vanilla drops the hit, unless
   // its instigator may shoot through friends.
-  CHECK(ReportOf(Striker::OurNpc, true, false, 10.f, false) == ProxyHitReport::None);
-  CHECK(ReportOf(Striker::OurNpc, true, true, 10.f, false) == ProxyHitReport::OurNpc);
+  CHECK(ReportOf(Striker::OurNpc, true, false, 10.f, false, false) == ProxyHitReport::None);
+  CHECK(ReportOf(Striker::OurNpc, true, true, 10.f, false, false) == ProxyHitReport::OurNpc);
   // Another game's hit (a proxy's, a remote V's puppet's): theirs.
-  CHECK(ReportOf(Striker::Other, false, false, 10.f, true) == ProxyHitReport::None);
+  CHECK(ReportOf(Striker::Other, false, false, 10.f, true, false) == ProxyHitReport::None);
+  // A device's real hit here (a turret's shot), a vehicle of our world's
+  // collision: theirs to report, never on a friend but a collision's
+  // (FriendlyFire: through friends).
+  CHECK(ReportOf(Striker::OurDevice, false, false, 4.f, false, false) == ProxyHitReport::OurDevice);
+  CHECK(ReportOf(Striker::OurDevice, true, false, 4.f, false, false) == ProxyHitReport::None);
+  CHECK(ReportOf(Striker::OurVehicle, true, true, 60.f, false, false) ==
+        ProxyHitReport::OurVehicle);
+  // One every game plays on its own copy (a barrel's blast, our V's too): none.
+  CHECK(ReportOf(Striker::OurDevice, false, false, 40.f, false, true) == ProxyHitReport::None);
+  CHECK(ReportOf(Striker::OurV, false, false, 40.f, false, true) == ProxyHitReport::None);
+}
+
+TEST_CASE("a status effect on a proxy goes to its owner by who put it") {
+  using combat::ForwardsEffectOf;
+  using combat::ProxyHitReport;
+  using combat::Striker;
+  CHECK(ForwardsEffectOf(Striker::OurV, false) == ProxyHitReport::OurV);
+  CHECK(ForwardsEffectOf(Striker::OurNpc, false) == ProxyHitReport::OurNpc);
+  CHECK(ForwardsEffectOf(Striker::OurDevice, false) == ProxyHitReport::OurDevice);
+  CHECK(ForwardsEffectOf(Striker::OurDevice, true) == ProxyHitReport::None);
+  CHECK(ForwardsEffectOf(Striker::OurVehicle, false) == ProxyHitReport::OurVehicle);
+  CHECK(ForwardsEffectOf(Striker::Other, false) == ProxyHitReport::None);
+}
+
+TEST_CASE("a striker is named as it fits: a V, an NPC, a device, a vehicle and its driver") {
+  using combat::StrikerFits;
+  constexpr proto::NpcId npc = 9, ours = 0x0200'0001;
+  CHECK(StrikerFits(0, 0, 0, npc));
+  CHECK_FALSE(StrikerFits(0, ours, 0, npc));
+  CHECK_FALSE(StrikerFits(0, 0, 5, npc));
+  CHECK(StrikerFits(proto::kStrikeByNpc, ours, 0, npc));
+  CHECK(StrikerFits(proto::kStrikeByNpc, 0, 0, npc));
+  CHECK_FALSE(StrikerFits(proto::kStrikeByNpc, npc, 0, npc));
+  CHECK_FALSE(StrikerFits(proto::kStrikeByNpc, ours, 5, npc));
+  CHECK(StrikerFits(proto::kStrikeByDevice, 0, 0xABCD'0000'1234ULL, npc));
+  CHECK_FALSE(StrikerFits(proto::kStrikeByDevice | proto::kStrikeByNpc, ours, 5, npc));
+  CHECK_FALSE(StrikerFits(proto::kStrikeByDevice | proto::kStrikeByVehicle, 0, 5, npc));
+  CHECK(StrikerFits(proto::kStrikeByVehicle, 0, 0x0200'0005, npc));
+  CHECK(StrikerFits(proto::kStrikeByVehicle | proto::kStrikeByNpc, ours, 0x0200'0005, npc));
+  CHECK_FALSE(StrikerFits(proto::kStrikeByVehicle, ours, 0x0200'0005, npc));
+  CHECK_FALSE(StrikerFits(proto::kStrikeByVehicle, 0, 0x1'0000'0000ULL, npc));
+  CHECK_FALSE(StrikerFits(proto::kStrikeCritical, 0, 0, npc));
 }
 
 TEST_CASE("an NPC's automatic fire on another game's NPC goes merged, a few strikes a second") {
@@ -423,4 +465,47 @@ TEST_CASE("an NPC's automatic fire on another game's NPC goes merged, a few stri
     CHECK(full.Offer(byNpc(1.f, 0, target), 0).size() == 1);
   CHECK(full.Offer(byNpc(1.f, 0, 1), 1).empty());
   CHECK(full.Offer(byNpc(1.f, 0, 999), 1).size() == 1);
+  // A turret's burst merges per device and target, apart from an NPC's.
+  combat::NpcStrikeMerger turret;
+  const proto::NpcStrike shot{
+      .npc = 9, .damage = 4.f, .flags = proto::kStrikeByDevice, .source = 0xC0FFEE};
+  CHECK(turret.Offer(shot, 0).size() == 1);
+  CHECK(turret.Offer(shot, 50'000).empty());
+  CHECK(turret.Offer(byNpc(1.f), 60'000).size() == 1);
+  auto burst = turret.Due(200'000);
+  REQUIRE(burst.size() == 1);
+  CHECK(burst[0].source == 0xC0FFEE);
+}
+
+TEST_CASE("who struck a proxy, by what the hit says; the bits that name it") {
+  using combat::HitFacts;
+  using combat::ProxyHitReport;
+  using combat::Striker;
+  using combat::StrikerOf;
+  CHECK(StrikerOf({}) == Striker::Other);
+  CHECK(StrikerOf({.instigator = true, .byOurV = true}) == Striker::OurV);
+  CHECK(StrikerOf({.instigator = true, .byOurNpc = true}) == Striker::OurNpc);
+  CHECK(StrikerOf({.instigator = true, .byRemoteV = true}) == Striker::Other);
+  // A vehicle's collision: our V at its wheel, else a vehicle of ours, else
+  // a copy's (its owner's game's), even with our NPC at its wheel.
+  CHECK(StrikerOf({.instigator = true, .byOurV = true, .vehicleCollision = true}) == Striker::OurV);
+  CHECK(
+      StrikerOf(
+          {.instigator = true, .byOurNpc = true, .vehicleCollision = true, .vehicleOurs = true}) ==
+      Striker::OurVehicle);
+  CHECK(StrikerOf({.vehicleCollision = true, .vehicleOurs = true}) == Striker::OurVehicle);
+  CHECK(StrikerOf({.instigator = true, .byOurNpc = true, .vehicleCollision = true}) ==
+        Striker::Other);
+  // A device's: our V's when it set it off, a remote V's theirs, else the
+  // device's, whatever NPC it names.
+  CHECK(StrikerOf({.instigator = true, .byOurV = true, .device = true}) == Striker::OurV);
+  CHECK(StrikerOf({.instigator = true, .byRemoteV = true, .device = true}) == Striker::Other);
+  CHECK(StrikerOf({.instigator = true, .device = true}) == Striker::OurDevice);
+  CHECK(StrikerOf({.device = true}) == Striker::OurDevice);
+  CHECK(combat::StrikerBy(ProxyHitReport::OurV, false) == 0);
+  CHECK(combat::StrikerBy(ProxyHitReport::OurNpc, false) == proto::kStrikeByNpc);
+  CHECK(combat::StrikerBy(ProxyHitReport::OurDevice, true) == proto::kStrikeByDevice);
+  CHECK(combat::StrikerBy(ProxyHitReport::OurVehicle, false) == proto::kStrikeByVehicle);
+  CHECK(combat::StrikerBy(ProxyHitReport::OurVehicle, true) ==
+        (proto::kStrikeByVehicle | proto::kStrikeByNpc));
 }

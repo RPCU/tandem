@@ -463,6 +463,12 @@ Each game simulates the side it owns, and never the other.
   owner's `TrafficStatus` then says what it really is.
 - Two players ramming the same traffic car: two pushes on the one real
   car, in the order the owner gets them.
+- **A traffic car running into another game's NPC** is the car's
+  owner's: the real car hits the NPC's proxy there, and that game sends a
+  vehicle's strike and its ram to the NPC's owner (`combat.md`, "Hits
+  between NPCs"); the copy's own collision with the real NPC on the
+  owner's game is dropped (`TandemWheelsSync.CollisionOurs`: a copy of a
+  world vehicle another game runs is a copy), so it is hit once.
 - A traffic car hitting a player's parked car, or a player on foot: the
   owner's car is moved by the owner; the parked car belongs to whoever
   drove it last (its copy elsewhere is not pushed), and a V on foot is

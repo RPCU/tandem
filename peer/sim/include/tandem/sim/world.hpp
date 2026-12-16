@@ -244,6 +244,9 @@ private:
   // of a rival gang (another record; one of its own is a friend): NPC
   // strikes, merged (combat::NpcStrikeMerger).
   void CrossFire(SimNpc &npc, std::uint64_t nowUs, const Scene &scene, Outbox &out);
+  // Host: its sentry by its V fires at another game's NPC near (device
+  // strikes, kStrikeByDevice).
+  void SentryFire(std::uint64_t nowUs, const Scene &scene, const proto::Vec3 &at, Outbox &out);
   void Fall(SimNpc &npc, bool dead, proto::PlayerId by, std::uint64_t nowUs, Outbox &out);
   // A crime of a V (a civilian hurt, killed or witnessing a fight).
   void Crime(const SimNpc &npc, proto::PlayerId by, proto::CrimeKind kind, float amount,
@@ -302,6 +305,8 @@ private:
   };
   std::vector<Ending> m_endings;
   combat::NpcStrikeMerger m_crossStrikes;
+  std::uint64_t m_nextSentryUs{};
+  int m_sentryBurst{5};
   bosses::PulseBook m_pulses;
 };
 } // namespace tandem::sim

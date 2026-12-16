@@ -38,6 +38,10 @@ const std::uint64_t kEmergency = TweakDBID("Oda.Emergency");
 const std::uint64_t kBladesOn = CName("BladesOn"), kBladesOff = CName("BladesOff");
 // ...and Cerberus's, a pulse its behaviour repeats (research §13.218).
 const std::uint64_t kEyeFlare = CName("eye_flare_red");
+const std::uint64_t kBurning = TweakDBID("BaseStatusEffect.Burning");
+// The host's sentry: a placed turret's entity (a static hash, the same on
+// every game).
+constexpr std::uint64_t kSentry = 0x00C0'FFEE'5E47'0001ULL;
 // Where its scripted kill sends its target (CerberusRangedKillTask.Activate).
 constexpr p::Vec3 kKillPlace{-2174.81f, -2376.33f, -192.68f};
 constexpr std::uint64_t kBossSayUs = 2'000'000; // bosses::kSayEvery
@@ -187,6 +191,9 @@ HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
                                 "npc.cross-friendly",
                                 "npc.cross-hit",
                                 "npc.cross-kill",
+                                "npc.cross-effect",
+                                "npc.sentry-strike",
+                                "npc.striker-effect",
                                 "npc.scripted-kill",
                                 "npc.voice",
                                 "npc.voice-trigger",
@@ -645,6 +652,7 @@ void HostWorld::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlayer &
   for (const auto id : gone)
     m_npcs.erase(id);
 
+  SentryFire(nowUs, scene, self.position, out);
   // Our NPCs' fire on other games' NPCs whose window is over, merged.
   for (auto &strike : m_crossStrikes.Due(nowUs)) {
     out.push_back({strike});
@@ -899,7 +907,7 @@ void HostWorld::CrossFire(SimNpc &npc, std::uint64_t nowUs, const Scene &scene, 
   const float damage = melee ? 14.f : 6.f;
   // One gang (one record) is one attitude group: friends, never hurt.
   const bool friendly = nearest->record == TweakDBID(npc.spec.record);
-  if (combat::ReportOf(combat::Striker::OurNpc, friendly, false, damage, false) !=
+  if (combat::ReportOf(combat::Striker::OurNpc, friendly, false, damage, false, false) !=
       combat::ProxyHitReport::OurNpc) {
     Hit("npc.cross-friendly");
     return;
@@ -922,6 +930,52 @@ void HostWorld::CrossFire(SimNpc &npc, std::uint64_t nowUs, const Scene &scene, 
   if (!melee)
     out.push_back({p::NpcShot{.npc = npc.id, .effect = kFxShoot, .target = nearest->position}});
   Hit("npc.cross-strike");
+  // A blade sets it alight now and then (a hot blade): the effect it put on the proxy goes
+  // to its owner too, put by our NPC (combat.hpp ForwardsEffectOf).
+  if (melee && m_random.Chance(0.3) &&
+      combat::ForwardsEffectOf(combat::Striker::OurNpc, false) == combat::ProxyHitReport::OurNpc) {
+    out.push_back({p::NpcEffect{
+        .npc = nearest->id, .effects = {kBurning}, .by = p::kStrikeByNpc, .attacker = npc.id}});
+    Hit("npc.cross-effect");
+  }
+}
+
+void HostWorld::SentryFire(std::uint64_t nowUs, const Scene &scene, const p::Vec3 &at,
+                           Outbox &out) {
+  // The host's sentry by its V (devices.md, "A device's fire": the host
+  // fires, the copies draw): a burst at the nearest proxy of another game's
+  // NPC within its reach, each shot a device's strike, merged.
+  if (!m_config.host || nowUs < m_nextSentryUs)
+    return;
+  const SeenNpc *nearest = nullptr;
+  float best = 30.f;
+  for (const auto &[id, seen] : scene.npcs)
+    if (!seen.ours && seen.live && !seen.body && !seen.dead && !Runs(id))
+      if (const float d = Distance(at, seen.position); d < best) {
+        best = d;
+        nearest = &seen;
+      }
+  m_nextSentryUs = nowUs + (nearest && --m_sentryBurst > 0
+                                ? 150'000
+                                : static_cast<std::uint64_t>(m_random.Between(3.f, 6.f) * 1e6f));
+  if (m_sentryBurst <= 0)
+    m_sentryBurst = 5;
+  if (!nearest || combat::ReportOf(combat::Striker::OurDevice, false, false, 4.f, false, false) !=
+                      combat::ProxyHitReport::OurDevice)
+    return;
+  const p::NpcStrike strike{.npc = nearest->id,
+                            .damage = 4.f,
+                            .flags = p::kStrikeByDevice,
+                            .attackType = kRanged,
+                            .zone = 1,
+                            .shape = 0,
+                            .attack = TweakDBID("Attacks.REMOVE_BulletWithDamage"),
+                            .position = nearest->position,
+                            .direction = {0.f, 1.f, 0.f},
+                            .source = kSentry};
+  for (auto &now : m_crossStrikes.Offer(strike, nowUs))
+    out.push_back({now});
+  Hit("npc.sentry-strike");
 }
 
 void HostWorld::Think(SimNpc &npc, float dt, std::uint64_t nowUs, const Scene &scene,
@@ -1101,11 +1155,12 @@ void HostWorld::Think(SimNpc &npc, float dt, std::uint64_t nowUs, const Scene &s
 }
 
 void HostWorld::OnStrike(const p::NpcStrike &given, std::uint64_t nowUs, Outbox &out) {
-  // Another game's NPC's strike (combat.md, "Hits between NPCs"): by the
-  // same rules, but no player struck: no crime, no cue, no kill credit; it
-  // turns on nobody we know (its attacker is a proxy here).
+  // Another game's NPC's, device's or vehicle's strike (combat.md, "Hits
+  // between NPCs"): by the same rules, but no player struck: no crime, no
+  // cue, no kill credit; it turns on nobody we know (its attacker is a
+  // proxy here).
   auto strike = given;
-  const bool byNpc = strike.flags & p::kStrikeByNpc;
+  const bool byNpc = strike.flags & p::kStrikeBy;
   if (byNpc) {
     strike.player = p::kNoPlayer;
     Hit("npc.cross-hit");
@@ -1198,7 +1253,13 @@ void HostWorld::OnStrike(const p::NpcStrike &given, std::uint64_t nowUs, Outbox 
   Fall(*npc, true, strike.player, nowUs, out);
 }
 
-void HostWorld::OnEffect(const p::NpcEffect &effect, std::uint64_t nowUs, Outbox &out) {
+void HostWorld::OnEffect(const p::NpcEffect &given, std::uint64_t nowUs, Outbox &out) {
+  // Put by another game's NPC, device or vehicle (v53): no player's.
+  auto effect = given;
+  if (effect.by != 0) {
+    effect.player = p::kNoPlayer;
+    Hit("npc.striker-effect");
+  }
   auto *npc = Find(effect.npc);
   if (!npc || !npc->Alive())
     return;
