@@ -94,6 +94,7 @@
 {0x15b200477dull, "AIActionTarget.Player"},
 {0x15c7b214acull, "BaseStatusEffect.Stun"},
 {0x15f72cfaebull, "Attacks.VehicleImpact"},
+{0x15fec78ea4ull, "Attacks.CarMediumKill"},
 {0x1600a28d68ull, "QuickHack.FreePingHack"},
 {0x161227ab66ull, "Condition.CombatTarget"},
 {0x161430be9dull, "Character.TandemPuppet"},

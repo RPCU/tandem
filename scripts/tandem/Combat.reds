@@ -538,9 +538,26 @@ public abstract class TandemCombat {
   // game's NPCs; Devices.reds), but a turret's own shot (the host's turret
   // fires, its copies draw it: devices.md, "A device's fire"); a device's
   // effect ticking on it (the owner's copy of the effect ticks there).
+  // A vehicle's explosion too: every game blows up its own copy of a
+  // wreck (Traffic.reds Show, Wheels.reds Apply), each hurting its own
+  // game's NPCs (TandemWheelsSync.CausedElsewhere keeps it).
   public static func EveryCopy(hitEvent: ref<gameHitEvent>) -> Bool {
+    if TandemCombat.IsVehicleExplosion(hitEvent) {
+      return true;
+    }
     let device = TandemCombat.DeviceOf(hitEvent);
     return IsDefined(device) && (!IsDefined(device as SecurityTurret) || AttackData.IsDoT(hitEvent.attackData));
+  }
+
+  // A vehicle's own explosion (VehicleComponent.ExplodeVehicle, final-2.51.reds
+  // 63529: its blast, Attacks.CarMediumKill, the vehicle its source).
+  public static func IsVehicleExplosion(hitEvent: ref<gameHitEvent>) -> Bool {
+    if !IsDefined(hitEvent.attackData.GetSource() as VehicleObject) {
+      return false;
+    }
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    let record = IsDefined(definition) ? definition.GetRecord() : null;
+    return IsDefined(record) && record.GetID() == t"Attacks.CarMediumKill";
   }
 
   // What a hit on a proxy sends its owner (combat::ReportOf): 0 nothing, 1

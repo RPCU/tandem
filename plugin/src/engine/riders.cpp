@@ -41,6 +41,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guards.hpp"
 #include "riders.hpp"
 #include "riders_thunk.hpp"
 
@@ -477,6 +478,10 @@ void RunRiderSpawns() {
   }
   std::uint32_t spawned = 0;
   for (const auto &vehicle : now) {
+    // Not a car leaving our world since it was asked for (streamed out, a
+    // world unloading): its spawner's riders would spawn into nothing.
+    if (EntityDetached(vehicle.GetPtr()))
+      continue;
     auto *spawner = reinterpret_cast<std::uint8_t *>(SpawnerOf(vehicle.GetPtr()));
     if (!spawner)
       continue;
