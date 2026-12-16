@@ -4843,9 +4843,12 @@ void Endpoint::AddWorldItem(proto::PlayerId dropper, proto::WorldItem item,
   // Bounded: a guest cannot fill the host's memory with bags.
   constexpr std::size_t kMaxWorldItems = 256;
   std::erase_if(item.stacks, [](const auto &stack) { return !stack.record || !stack.quantity; });
-  if (item.stacks.empty() || item.stacks.size() > proto::kMaxWorldItemStacks ||
-      m_worldItems.size() >= kMaxWorldItems)
+  if (item.stacks.empty() || item.stacks.size() > proto::kMaxWorldItemStacks)
     return;
+  if (m_worldItems.size() >= kMaxWorldItems) {
+    ++m_worldItemsRefused; // told (net thread: `loot not shared`)
+    return;
+  }
   item.id = m_nextWorldItem++;
   item.dropper = dropper;
   m_worldItems[item.id] = item;

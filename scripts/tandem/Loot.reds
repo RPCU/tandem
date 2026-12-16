@@ -442,7 +442,8 @@ public class TandemLoot extends ScriptableSystem {
       if event.quantity <= 0 && !known.taken && !known.ours {
         known.taken = true;
         let removed = this.RemoveFrom(this.ObjectOf(item), known, known.quantity);
-        TandemNative.Log(s"loot: world item \(item.id) stack \(event.stack) was already taken on the host: \(removed) removed from our copy");
+        let back = this.TakenFromUs(item, known, removed, 0u);
+        TandemNative.Log(s"loot: world item \(item.id) stack \(event.stack) was already taken on the host: \(removed) removed from our copy, \(back) from our V");
         this.Forget(item);
       }
       return;
@@ -503,9 +504,34 @@ public class TandemLoot extends ScriptableSystem {
     } else {
       stack.taken = true;
       let removed = this.RemoveFrom(this.ObjectOf(item), stack, stack.quantity);
-      TandemNative.Log(s"loot: \(this.NameOf(event.player)) took world item \(item.id) stack \(event.stack) (\(what)): \(removed) removed from our copy");
+      let back = this.TakenFromUs(item, stack, removed, event.player);
+      TandemNative.Log(s"loot: \(this.NameOf(event.player)) took world item \(item.id) stack \(event.stack) (\(what)): \(removed) removed from our copy, \(back) from our V");
     }
     this.Forget(item);
+  }
+
+  // Another player has a stack our copy no longer held all of: our V picked
+  // it up since the last Watch (0.25 s), before its claim was sent. What it
+  // got of it since then goes back to nobody, as a race lost (the winner
+  // has it in their game); left with our V, the stack was in two games
+  // (pass 6). Only for a bag of our world Watch reads (bound: `had` is what
+  // our V held at its last read). Answers how many.
+  private func TakenFromUs(item: ref<TandemWorldItem>, stack: ref<TandemWorldStack>, removed: Int32, winner: Uint32) -> Int32 {
+    if removed >= stack.quantity || !EntityID.IsDefined(item.entity) || !IsDefined(this.ObjectOf(item)) {
+      return 0;
+    }
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(player) {
+      return 0;
+    }
+    let extra = Min(this.CountIn(player, stack) - stack.had, stack.quantity - removed);
+    if extra <= 0 {
+      return 0;
+    }
+    let back = this.RemoveFrom(player, stack, extra);
+    let name = this.NameOf(winner);
+    TandemText.NoticeAs(this.GetGameInstance(), SimpleMessageType.Neutral, 4.0, winner == 0u ? "Loot-Taken" : "Loot-TakenBy", name);
+    return back;
   }
 
   // ---- our world's copy of each item ----
@@ -687,7 +713,11 @@ public class TandemLoot extends ScriptableSystem {
             // V kept it for nothing until pass 5), and no copy is bound.
             for stack in item.stacks {
               if !stack.taken {
-                this.RemoveFrom(holder, stack, stack.quantity);
+                // Only what it was given (never its own: as BindTo).
+                let extra = Min(this.CountIn(holder, stack) - stack.holderHad, stack.quantity);
+                if extra > 0 {
+                  this.RemoveFrom(holder, stack, extra);
+                }
                 if viaUs {
                   ArrayRemove(this.m_giving, stack.record);
                 }
@@ -729,17 +759,20 @@ public class TandemLoot extends ScriptableSystem {
     return holder;
   }
 
-  // The session is over: copies of the others' drops were the host's world
-  // and go. A guest's own drops are the host's world items too, which the
-  // host keeps (for late joiners, and anyone to take): what is left in our
-  // own bag goes with the session, else it was there twice once we keep
-  // our world (no trip home: host_world off, a new V's join, a join's save
-  // that failed), one for us and one for the host. The host's own bags
-  // stay, ours again.
+  // The session is over. A guest: copies of the others' drops were the
+  // host's world and go. Its own drops are the host's world items too,
+  // which the host keeps (for late joiners, and anyone to take): what is
+  // left in our own bag goes with the session, else it was there twice once
+  // we keep our world (no trip home: host_world off, a new V's join, a
+  // join's save that failed), one for us and one for the host; but not a
+  // drop the host never numbered (its record full, or the session gone
+  // first): it is in our world alone. The host keeps every bag, its own and
+  // its copies of the guests' (until pass 6 it emptied those: a guest's
+  // drop nobody had picked up, a can it paid for, was then in no world).
   private func EndSession() -> Void {
     let left = 0;
     for item in this.m_items {
-      if !item.ownDrop || !this.m_host {
+      if !this.m_host && !(item.ownDrop && item.id == 0u) {
         let object = this.ObjectOf(item);
         for stack in item.stacks {
           if !stack.taken {
@@ -768,8 +801,11 @@ public class TandemLoot extends ScriptableSystem {
       return;
     }
     for stack in item.stacks {
-      if stack.ours && !stack.claimed {
-        return; // our claim is still to send
+      if stack.ours && !stack.taken {
+        // Our claim is still to send, or its answer still to come: forgotten
+        // now, a race lost to a claim the host took first was never given
+        // back (both kept the stack, pass 6).
+        return;
       }
     }
     ArrayRemove(this.m_items, item);
