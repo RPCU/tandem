@@ -551,6 +551,28 @@ TEST_CASE("an NPC's strike on another game's NPC reaches its owner, named by its
   REQUIRE(s->Until([&] { return s->ga.strikes == 2; }));
   CHECK(s->ga.struck.back().attacker == 0);
   CHECK(s->ga.struck.back().player == s->b->You());
+  // The host's turret shoots a's NPC (a device names its entity, no
+  // attacker); a's car of no session id runs into the host's NPC.
+  CHECK(s->host->SendCombat(proto::NpcStrike{
+      .npc = guests, .damage = 4.f, .flags = proto::kStrikeByDevice, .source = 0xC0FFEE}));
+  CHECK(s->a->SendCombat(
+      proto::NpcStrike{.npc = 5, .damage = 60.f, .flags = proto::kStrikeByVehicle}));
+  REQUIRE(s->Until([&] { return s->ga.strikes == 3 && s->h.strikes == 2; }));
+  CHECK(s->ga.struck.back().source == 0xC0FFEE);
+  CHECK((s->h.struck.back().flags & proto::kStrikeByVehicle) != 0);
+  // ...never a device with an attacker, nor a vehicle a's game does not run.
+  CHECK_FALSE(s->host->SendCombat(proto::NpcStrike{
+      .npc = guests, .flags = proto::kStrikeByDevice, .attacker = 5, .source = 0xC0FFEE}));
+  CHECK_FALSE(s->a->SendCombat(proto::NpcStrike{
+      .npc = 5, .flags = proto::kStrikeByVehicle, .source = proto::MakeTrafficId(1, 9)}));
+  // a's ganger sets the host's NPC alight: its effect, named by it; b may
+  // not name it.
+  const auto effectsBefore = s->h.effects;
+  s->b->SendNpcEffect({.npc = 5, .effects = {0x11}, .by = proto::kStrikeByNpc, .attacker = guests});
+  s->a->SendNpcEffect({.npc = 5, .effects = {0x11}, .by = proto::kStrikeByNpc, .attacker = guests});
+  REQUIRE(s->Until([&] { return s->h.effects == effectsBefore + 1; }));
+  s->For(200ms);
+  CHECK(s->h.effects == effectsBefore + 1);
 }
 
 TEST_CASE("an NPC's attitudes are its owner's word, through the host to who shows it") {

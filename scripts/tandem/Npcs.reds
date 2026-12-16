@@ -2626,6 +2626,11 @@ public class TandemNpcs {
     if !IsDefined(body) || TandemNpcRules.EffectDropped(body.IsDead(), TandemOutcomes.IsRelicMark(event.record), TandemCombat.IsOwnMarker(event.record), TDBID.IsValid(event.record)) {
       return true;
     }
+    // Put by another game's NPC, device or vehicle (flags 4, 8, 16).
+    if (event.flags & 28) != 0 {
+      this.ApplyStrikersEffect(event, body);
+      return true;
+    }
     // A guest's quickhack landing on an actor of our V's scene, during it:
     // refused like its upload (Hacks.reds, Restrictions.reds' backstop).
     let record = TweakDBInterface.GetStatusEffectRecord(event.record);
@@ -2654,6 +2659,25 @@ public class TandemNpcs {
     // held says if our game refused it or its behaviour never ran.
     TandemNative.LogDebug(s"npcs: \(event.npc) gets \(TandemNames.Of(event.record)) from player \(event.player) (crowd \(body.IsCrowd()), state \(EnumInt(body.GetHighLevelStateFromBlackboard())), on it \(StatusEffectSystem.ObjectHasStatusEffect(body, event.record)))");
     return true;
+  }
+
+  // A status effect another game's NPC, device or vehicle put on our NPC
+  // (its proxy there: combat.md, "Hits between NPCs"): put on it from our
+  // body of that striker (Outcomes.reds StrikerBody), or from nobody when we
+  // have none (it does not wait: no puppet comes for it). Its damage ticks
+  // are that game's (they come as its strikes; ours from a proxy deal
+  // nothing, a device's copy's are ours and none come). A fist fight's
+  // opponent takes none, as it takes no NPC's strike.
+  private func ApplyStrikersEffect(event: TandemNpcEvent, body: ref<ScriptedPuppet>) -> Void {
+    if TandemContests.InFight(body) {
+      return;
+    }
+    let by = (event.flags & 4) != 0 ? 1024 : 0;
+    by = by | ((event.flags & 8) != 0 ? 2048 : 0) | ((event.flags & 16) != 0 ? 4096 : 0);
+    let from = TandemOutcomes.StrikerBody(this.m_game, this, by, event.attacker, event.source);
+    let instigator = IsDefined(from) ? from.GetEntityID() : EntityID();
+    StatusEffectHelper.ApplyStatusEffect(body, event.record, instigator);
+    TandemNative.Log(s"npcs: \(event.npc) gets \(TandemNames.Of(event.record)) from player \(event.player)'s \((by & 2048) != 0 ? "device" : (by & 4096) != 0 ? "vehicle" : "npc") \((by & 1024) != 0 ? Cast<Uint64>(event.attacker) : event.source)\(IsDefined(from) ? "" : " (no body of it here)")");
   }
 
   // Our game cannot kill this NPC now: god mode (a quest's immortality or

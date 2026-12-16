@@ -899,7 +899,10 @@ struct NetThread::Impl {
                 for (const auto effect : e.effect.effects)
                   runtime.PushNpcEvent({.kind = NpcEvent::Kind::Effect,
                                         .spawn = {.npc = e.effect.npc, .record = effect},
-                                        .player = e.effect.player});
+                                        .player = e.effect.player,
+                                        .flags = static_cast<std::uint8_t>(e.effect.by >> 8),
+                                        .attacker = e.effect.attacker,
+                                        .source = e.effect.source});
               } else if constexpr (std::is_same_v<E, events::NpcHitBy>) {
                 // An older guest's hit: applied as a strike (Outcomes.reds).
                 Combat::Get().PushInbound(combat::FromHit(e.hit));

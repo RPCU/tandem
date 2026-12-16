@@ -127,7 +127,12 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // NPC, reported by the attacker's owner: combat.md, "Hits between NPCs"),
 // NpcAnim's kNpcAnimAiPulse (a boss's AI event its behaviour repeats: a
 // proxy that comes late does not play it); a game of 51 cannot read either.
-inline constexpr std::uint16_t kProtocolVersion = 52;
+// 53: NpcStrike.source and kStrikeByDevice, kStrikeByVehicle (a turret's
+// shot, a world vehicle's collision on another game's NPC, reported by the
+// device's or the vehicle's game); NpcEffect.by, attacker and source (a
+// status effect another game's NPC or turret put on a proxy: who put it,
+// as a strike names its striker); a game of 52 cannot read either.
+inline constexpr std::uint16_t kProtocolVersion = 53;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -503,6 +508,11 @@ struct NpcEffect {   // Event channel
   PlayerId player{}; // who: set by the host from the connection
   NpcId npc{};
   std::vector<std::uint64_t> effects; // TweakDB ids of status effect records
+  // Who put them (v53), as a strike names its striker (kStrikeBy* bits,
+  // `attacker`, `source`: NpcStrike); none: the sender's V.
+  std::uint16_t by{};
+  NpcId attacker{};
+  std::uint64_t source{};
   friend bool operator==(const NpcEffect &, const NpcEffect &) = default;
 };
 
@@ -1157,9 +1167,14 @@ inline constexpr std::uint16_t kStrikeWeakSpot = 1, kStrikeCritical = 2, kStrike
     kStrikeKillingBlow = 64,                           // hitFlag.WasKillingBlow on the proxy
     kStrikeHeadshot = 128,                             // hitFlag.Headshot
     kStrikeForceDismember = 256,                       // hitFlag.ForceDismember
-    kStrikeLeftHand = 512, // made with the weapon in the left hand (v16)
-    kStrikeByNpc = 1024;   // by an NPC the sender's game runs, `attacker` (v52)
-inline constexpr std::uint16_t kStrikeFlags = 2047; // every kStrike*
+    kStrikeLeftHand = 512,   // made with the weapon in the left hand (v16)
+    kStrikeByNpc = 1024,     // by an NPC the sender's game runs, `attacker` (v52)
+    kStrikeByDevice = 2048,  // by a device, `source` its entity (v53)
+    kStrikeByVehicle = 4096; // by a world vehicle, `source` its TrafficId (v53)
+inline constexpr std::uint16_t kStrikeFlags = 8191; // every kStrike*
+// Who struck, of a strike's flags (or an effect's `by`): none of them, the
+// sender's V (combat.hpp StrikerFits).
+inline constexpr std::uint16_t kStrikeBy = kStrikeByNpc | kStrikeByDevice | kStrikeByVehicle;
 inline constexpr std::uint8_t kNoZone = 255;
 struct NpcStrike {   // Event channel
   PlayerId player{}; // who hit: set by the host from the connection
@@ -1177,8 +1192,13 @@ struct NpcStrike {   // Event channel
   Vec3 direction;
   // kStrikeByNpc (v52): the NPC that struck, one the sender's game runs (0:
   // one with no session id); the owner makes it the hit of its copy of
-  // that NPC. Without the flag the sender's V struck, and this is 0.
+  // that NPC. Without the flag the sender's V struck, and this is 0. A
+  // vehicle's: its driver.
   NpcId attacker{};
+  // kStrikeByDevice (v53): the device's entity (a placed one: the same on
+  // every game); kStrikeByVehicle: the world vehicle's TrafficId (0: one
+  // of no session id). 0 otherwise.
+  std::uint64_t source{};
   friend bool operator==(const NpcStrike &, const NpcStrike &) = default;
 };
 

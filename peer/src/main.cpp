@@ -3841,6 +3841,19 @@ public:
             owner->was);
       return true;
     }
+    // A status effect another game's NPC, device or vehicle put on one of
+    // ours (v53): said, as the game would put it on from its body of it.
+    if (const auto *effect = std::get_if<events::NpcEffectBy>(&event);
+        effect && effect->effect.by != 0 && m_npcs.contains(effect->effect.npc)) {
+      Log("region: player {}'s {} {:#x} put {} effect(s) on our npc {}", effect->effect.player,
+          (effect->effect.by & proto::kStrikeByDevice)    ? "device"
+          : (effect->effect.by & proto::kStrikeByVehicle) ? "vehicle"
+                                                          : "npc",
+          (effect->effect.by & proto::kStrikeByNpc) ? std::uint64_t{effect->effect.attacker}
+                                                    : effect->effect.source,
+          effect->effect.effects.size(), effect->effect.npc);
+      return true;
+    }
     // Strikes and hits on the NPCs we run: health down, dead at zero. An
     // NPC's strike (kStrikeByNpc) is no player's: its kill credits nobody.
     proto::NpcId hit = 0;
@@ -3859,10 +3872,17 @@ public:
         by = strike->player;
         damage = strike->damage;
         lethal = strike->flags & proto::kStrikeInstantKill;
-        if (strike->flags & proto::kStrikeByNpc) {
+        if (strike->flags & proto::kStrikeBy) {
           byNpc = strike->attacker;
-          Log("region: npc {} of player {} struck our npc {}: {:.0f} damage", byNpc, by, hit,
-              damage);
+          if (strike->flags & proto::kStrikeByDevice)
+            Log("region: device {:#x} of player {} struck our npc {}: {:.0f} damage",
+                strike->source, by, hit, damage);
+          else if (strike->flags & proto::kStrikeByVehicle)
+            Log("region: vehicle {:#x} of player {} struck our npc {}: {:.0f} damage",
+                strike->source, by, hit, damage);
+          else
+            Log("region: npc {} of player {} struck our npc {}: {:.0f} damage", byNpc, by, hit,
+                damage);
           by = proto::kNoPlayer;
         }
       }

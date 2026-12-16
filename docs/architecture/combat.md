@@ -230,10 +230,38 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   attacker is an NPC its striker's game runs (or ran a moment ago),
   never the target, named with the flag only; the simulated games' gangs
   fight across games (`HostWorld::CrossFire`). Scenario
-  `regions-npc-fight` (not run; test command `npc punch N by npc`). Open:
-  an NPC's status effects on a proxy (burning from its grenade: applied on
-  the proxy only, not forwarded), devices and cars that hit another game's
-  NPC.
+  `regions-npc-fight` (not run; test command `npc punch N by npc`).
+  **Their status effects** (protocol 53): one our NPC puts on a proxy
+  (its grenade's burning, a blade's bleed, a shock) goes to the owner as
+  a V's does (`TandemCombat.ForwardEffect`, `NpcEffect`), naming who put
+  it (`by`, `attacker`, `source`: as a strike names its striker,
+  `combat::StrikerFits`; `combat::ForwardsEffectOf`); the owner puts it on
+  its NPC from its body of that striker (`Npcs.reds`
+  `ApplyStrikersEffect`; from nobody when it has none), its damage ticks
+  the striker's game's (they come as its strikes; the owner's own, from a
+  proxy, deal nothing). **Devices and vehicles** (protocol 53): a
+  turret's shot is real on the game that runs the turret only (the host's;
+  a guest's copy draws it, or fires alone where the host runs none:
+  devices.md, "A device's fire"), so that game reports its hit on a proxy
+  as a device's strike (`kStrikeByDevice`, `source` the placed device's
+  entity, the same on every game; no player's, but a turret a V controls,
+  whose shots are that V's strike); a blast, a trap and a device's
+  effect ticking are played by every game on its own copy, each hurting
+  its own NPCs (a V's barrel from its puppet everywhere: `Devices.reds`
+  `TandemDetonate`), and never reported (`everyCopy`,
+  `TandemCombat.EveryCopy`). A world vehicle's collision is its owner's
+  game's (`vehiclecombat::CollisionOurs`: a copy of another game's world
+  vehicle is a copy, its collisions with our NPCs dropped,
+  `TandemWheelsSync.CollisionOurs`; with a V the V's game decides, as
+  before, traffic.md): a car of our world (driven by our NPC or nobody)
+  running into a proxy sends a vehicle's strike (`kStrikeByVehicle`,
+  `source` its TrafficId, its driver as `attacker`) and its ram (`NpcRam`,
+  the knock-down); a V's car stays its driver's strike. The owner applies
+  a device's or a vehicle's strike from its copy of it (`StrikerBody`,
+  `SourceBody`: the device by its entity, the car by its TrafficId, its
+  proxy of the driver as instigator), its killer no player's; merged per
+  striker and target like an NPC's (a turret's burst). The simulated host
+  runs a sentry by its V (`HostWorld::SentryFire`).
 - **Quickhacks** (`scripts/tandem/Hacks.reds`, milestone 5): a guest's
   quickhack on a proxy runs in its own game as in solo (panel, RAM, its
   cooldown and queue, upload bar, the effect on the proxy, whose effects

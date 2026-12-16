@@ -1656,6 +1656,12 @@ private:
   void NoteGroup(std::vector<SessionEvent> &out);
   // We run this NPC, or its body is the corpse of one we ran.
   bool SpeaksFor(proto::NpcId npc) const;
+  // A strike's or an effect's striker (kStrikeBy* bits, attacker, source)
+  // as our game may name it: it fits (combat::StrikerFits); another than
+  // our V only on an NPC we do not run, by an NPC we speak for (or one
+  // with no session id), a vehicle we run (or one with none).
+  bool StrikerSays(std::uint16_t by, proto::NpcId attacker, std::uint64_t source,
+                   proto::NpcId npc) const;
   // SendNpcGone's work, unrecorded (OurWorldAnew records itself).
   void SayGone(const proto::NpcGone &gone);
   // Host: NpcOwner, or for a body (dead, knocked out) the owner it had:
