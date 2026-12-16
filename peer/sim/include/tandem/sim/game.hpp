@@ -19,6 +19,7 @@
 #include "tandem/sim/world.hpp"
 #include "tandem/trace.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -222,6 +223,46 @@ public:
 
 private:
   std::deque<std::pair<std::uint32_t, std::uint64_t>> m_seen; // revision, first seen
+};
+
+// The differences a party's check sees in one domain at each look (every
+// 250 ms), each since the first look that saw it: the domain differs for
+// good when one same difference lasts past the grace, not while one message
+// on its way follows another. A fight on a lossy link (6% lost in bursts)
+// kept a guest's NPC domain apart for 6.5 s in a row, npc 16, 17, 19 and 18
+// said gone on the host and each heard 0.4 to 2.1 s later (sim-fuzz
+// --players 3, seed 703027). A difference names its copy's value where it
+// has one: a copy catching up is a new difference each time it moves.
+class LastingDifferences {
+public:
+  // This look's differences; one not among them has healed.
+  void Saw(const std::vector<std::string> &now, std::uint64_t nowUs) {
+    std::map<std::string, std::uint64_t> kept;
+    for (const auto &difference : now) {
+      const auto old = m_since.find(difference);
+      kept.emplace(difference, old == m_since.end() ? nowUs : old->second);
+    }
+    m_since = std::move(kept);
+  }
+  // Those seen at every look for `withinUs` or longer, in order.
+  std::vector<std::string> Lasting(std::uint64_t nowUs, std::uint64_t withinUs) const {
+    std::vector<std::string> lasting;
+    for (const auto &[difference, since] : m_since)
+      if (nowUs - since >= withinUs)
+        lasting.push_back(difference);
+    return lasting;
+  }
+  // How long the oldest has lasted (0: none).
+  std::uint64_t Oldest(std::uint64_t nowUs) const {
+    std::uint64_t oldest = 0;
+    for (const auto &[difference, since] : m_since)
+      oldest = std::max(oldest, nowUs - since);
+    return oldest;
+  }
+  void Clear() { m_since.clear(); }
+
+private:
+  std::map<std::string, std::uint64_t> m_since; // difference, first seen
 };
 
 struct PartyOptions {

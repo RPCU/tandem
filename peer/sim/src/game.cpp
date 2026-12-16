@@ -1388,10 +1388,11 @@ const std::pair<const char *, net::LinkShape> kPartyLinks[] = {
 // The NPC domain of the digests (consistency.md), record by record: what a
 // guest shows as the host's record has it for that guest (the NPCs of the
 // owners linked with it, their health, holds, owners, scales and bosses;
-// their vehicles, statuses and chases). "": the same.
-std::string NpcDomainApart(const Endpoint &h, const Endpoint &g) {
+// their vehicles, statuses and chases). Each difference names the guest's
+// copy where it has a value (LastingDifferences); none: the same.
+std::vector<std::string> NpcDomainApart(const Endpoint &h, const Endpoint &g) {
   const auto guestId = g.You();
-  std::string apart;
+  std::vector<std::string> apart;
   const auto shownBy = [&](const Endpoint &e, p::PlayerId owner) {
     return owner != guestId && (&e == &g || h.Links().Linked(owner, guestId));
   };
@@ -1408,20 +1409,28 @@ std::string NpcDomainApart(const Endpoint &h, const Endpoint &g) {
     const bool inH = h.SharedNpcs().contains(npc) && shownBy(h, h.NpcOwner(npc));
     const bool inG = g.SharedNpcs().contains(npc) && shownBy(g, g.NpcOwner(npc));
     if (inH != inG) {
-      apart += std::format(" npc {}:{} (player {}'s)", npc, inH ? "host only" : "guest only",
-                           inH ? h.NpcOwner(npc) : g.NpcOwner(npc));
+      apart.push_back(std::format("npc {}:{} (player {}'s)", npc, inH ? "host only" : "guest only",
+                                  inH ? h.NpcOwner(npc) : g.NpcOwner(npc)));
       continue;
     }
-    if (h.SharedNpcs().at(npc).record != g.SharedNpcs().at(npc).record)
-      apart += std::format(" npc {}:record", npc);
-    if (value(h.NpcHealths(), npc) != value(g.NpcHealths(), npc))
-      apart += std::format(" npc {}:health", npc);
-    if (value(h.NpcHolds(), npc) != value(g.NpcHolds(), npc))
-      apart += std::format(" npc {}:hold", npc);
+    if (const auto here = g.SharedNpcs().at(npc).record; h.SharedNpcs().at(npc).record != here)
+      apart.push_back(std::format("npc {}:record {:#x} here", npc, here));
+    if (const auto here = value(g.NpcHealths(), npc); value(h.NpcHealths(), npc) != here)
+      apart.push_back(std::format("npc {}:health {} here", npc,
+                                  here ? std::format("{:.3f},{:#x}", here->health, here->flags)
+                                       : std::string{"none"}));
+    if (const auto here = value(g.NpcHolds(), npc); value(h.NpcHolds(), npc) != here)
+      apart.push_back(
+          std::format("npc {}:hold {} here", npc,
+                      here ? std::format("{},{}", here->player, static_cast<int>(here->how))
+                           : std::string{"none"}));
     if (h.NpcOwner(npc) != g.NpcOwner(npc))
-      apart += std::format(" npc {}:owner {}/{}", npc, h.NpcOwner(npc), g.NpcOwner(npc));
-    if (value(h.BossStates(), npc) != value(g.BossStates(), npc))
-      apart += std::format(" npc {}:boss", npc);
+      apart.push_back(std::format("npc {}:owner {}/{}", npc, h.NpcOwner(npc), g.NpcOwner(npc)));
+    if (const auto here = value(g.BossStates(), npc); value(h.BossStates(), npc) != here)
+      apart.push_back(std::format(
+          "npc {}:boss {} here", npc,
+          here ? std::format("{:.3f},{},{}", here->health, here->effects.size(), here->spots.size())
+               : std::string{"none"}));
   }
   const auto carShown = [&](const Endpoint &e, p::TrafficId car) {
     const auto owner = e.TrafficOwnerOf(car);
@@ -1435,15 +1444,18 @@ std::string NpcDomainApart(const Endpoint &h, const Endpoint &g) {
         cars.insert(car);
   for (const auto car : cars) {
     if (carShown(h, car) != carShown(g, car)) {
-      apart += std::format(" car {:#x}:{}", car, carShown(h, car) ? "host only" : "guest only");
+      apart.push_back(
+          std::format("car {:#x}:{}", car, carShown(h, car) ? "host only" : "guest only"));
       continue;
     }
     const auto chase = [&](const Endpoint &e) {
       const auto it = e.Chases().find(car);
       return it == e.Chases().end() ? std::nullopt : std::optional{it->second};
     };
-    if (chase(h) != chase(g))
-      apart += std::format(" car {:#x}:chase", car);
+    if (const auto here = chase(g); chase(h) != here)
+      apart.push_back(std::format("car {:#x}:chase {} here", car,
+                                  here ? std::format("{},{:#x}", here->target, here->flags)
+                                       : std::string{"none"}));
   }
   return apart;
 }
@@ -1476,6 +1488,7 @@ public:
       m_roster.clear();
       m_twice.clear();
       m_trails.clear();
+      m_domains.clear();
       return;
     }
     const auto hostId = h->You();
@@ -1505,6 +1518,7 @@ public:
       if (!g || !g->IsJoined() || !in.contains(g->You())) {
         m_joinedUs.erase(who);
         m_links.erase(who);
+        m_domains.erase(who);
         continue;
       }
       m_joinedUs.try_emplace(who, nowUs);
@@ -1517,8 +1531,7 @@ public:
                                static_cast<int>(lifeOf(*h, player)),
                                static_cast<int>(lifeOf(*g, player)));
       Expect(who, "the players' lives", lives.empty(), lives, nowUs);
-      const auto domain = NpcDomainApart(*h, *g);
-      Expect(who, "the NPC domain it shows", domain.empty(), domain, nowUs);
+      ExpectLasting(who, "the NPC domain it shows", NpcDomainApart(*h, *g), nowUs);
       Bandwidth(who, *games[i], in.size() - 1, nowUs);
     }
     // Each V's presence, as its own game keeps it, on every other game: the
@@ -1627,6 +1640,31 @@ private:
                                      detail.empty() ? "" : " (" + detail + ")"));
   }
 
+  // A domain record by record: one same difference past the grace is a
+  // failed check, a run of others each healed in time is not
+  // (LastingDifferences).
+  void ExpectLasting(const std::string &who, const std::string &what,
+                     const std::vector<std::string> &differences, std::uint64_t nowUs) {
+    const auto key = who + ": " + what;
+    auto &seen = m_domains[who];
+    const auto joined = m_joinedUs.find(who);
+    const auto session = m_joinedUs.find("the session");
+    if ((joined != m_joinedUs.end() && nowUs - joined->second < m_graceUs) ||
+        (session != m_joinedUs.end() && nowUs - session->second < m_graceUs)) {
+      seen.Clear();
+      return;
+    }
+    seen.Saw(differences, nowUs);
+    const auto lasting = seen.Lasting(nowUs, m_graceUs);
+    if (lasting.empty() || !m_told.insert(key).second)
+      return;
+    std::string detail;
+    for (const auto &difference : lasting)
+      detail += " " + difference;
+    m_findings.push_back(std::format("sim-check: party: {} differs for {:.1f} s ({})", key,
+                                     static_cast<double>(seen.Oldest(nowUs)) / 1e6, detail));
+  }
+
   // A guest's link over 5 s (netcode.md: 256 kbit/s each way for a pair, a
   // fight's NPCs half as much again down, each further player a V more).
   void Bandwidth(const std::string &who, const Game &game, std::size_t others,
@@ -1675,6 +1713,7 @@ private:
     PresenceTrail trail;
   };
   std::map<p::PlayerId, OwnTrail> m_trails;
+  std::map<std::string, LastingDifferences> m_domains; // each guest's NPC domain
   std::map<std::string, std::uint64_t> m_joinedUs, m_since;
   std::set<p::PlayerId> m_roster;
   std::set<std::string> m_told, m_touched;
