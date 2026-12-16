@@ -1355,7 +1355,8 @@ TEST_CASE("referee: rates, sizes and values") {
   referee.Received(3, proto::NpcStrike{.npc = 1, .damage = 5.f, .flags = proto::kStrikeLeftHand},
                    now);
   CHECK_FALSE(Broke(referee, "value.range"));
-  referee.Received(3, proto::NpcStrike{.npc = 1, .damage = 5.f, .flags = 1024}, now);
+  // (1024 is kStrikeByNpc since v52: the first unknown flag is 2048.)
+  referee.Received(3, proto::NpcStrike{.npc = 1, .damage = 5.f, .flags = 2048}, now);
   CHECK(Broke(referee, "value.range"));
   // A state made on another clock.
   referee.Received(3, proto::PlayerState{.seq = 2, .timeUs = now - 9 * kSecond}, now, now);
