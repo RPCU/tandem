@@ -120,6 +120,15 @@ proto::PlayerId Endpoint::BodyOwner(proto::NpcId npc) const {
   return corpse != m_corpseOwner.end() ? corpse->second : proto::kNoPlayer;
 }
 
+void Endpoint::PushAsker(proto::NpcId npc, proto::PlayerId player, proto::NpcActionKind kind) {
+  auto &queue = m_askers[npc];
+  const auto now = net::NowUs();
+  while (!queue.empty() && (queue.size() >= 64 ||
+                            (now > queue.front().atUs && now - queue.front().atUs > kAskLapsedUs)))
+    queue.pop_front();
+  queue.push_back({player, kind, now});
+}
+
 bool Endpoint::RouteToOwner(proto::NpcId npc, const proto::Message &stamped, proto::PlayerId from) {
   // A body (knocked out, dead) is its owner's to answer for: a strike that
   // kills it where it lies, a pick up (npcs.md, "Outcomes"; its announcer
@@ -1299,7 +1308,7 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
             // Passed on to a guest: its answer comes back to this player.
             if (const auto owner = BodyOwner(mine.npc);
                 owner != proto::kNoPlayer && owner != m_you && owner != player)
-              m_askers[mine.npc].push_back({player, mine.kind, net::NowUs()});
+              PushAsker(mine.npc, player, mine.kind);
             if (RouteToOwner(mine.npc, mine, player)) {
               NoteActionAsked(mine);
               out.push_back(events::NpcActionBy{mine});
