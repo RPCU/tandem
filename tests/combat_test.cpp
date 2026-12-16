@@ -382,6 +382,25 @@ TEST_CASE("a status effect on a proxy goes to its owner by who put it") {
   CHECK(ForwardsEffectOf(Striker::Other, false) == ProxyHitReport::None);
 }
 
+TEST_CASE("an NPC's damage over time with no body of that NPC at the owner is not put on twice") {
+  using combat::PutsStrikersEffect;
+  constexpr std::uint16_t npc = proto::kStrikeByNpc;
+  // From its body (a proxy): the owner's ticks deal nothing, the striker's
+  // come as strikes.
+  CHECK(PutsStrikersEffect(npc, true, true));
+  // From nobody: its ticks would hurt the NPC here as well.
+  CHECK_FALSE(PutsStrikersEffect(npc, false, true));
+  // Its look and behaviour alone (no ticks): from nobody all the same.
+  CHECK(PutsStrikersEffect(npc, false, false));
+  // A device's or a vehicle's (driven or not): their copy's ticks are the
+  // only ones, the striker's game reports none.
+  CHECK(PutsStrikersEffect(proto::kStrikeByDevice, false, true));
+  CHECK(PutsStrikersEffect(proto::kStrikeByVehicle, false, true));
+  CHECK(PutsStrikersEffect(proto::kStrikeByVehicle | npc, false, true));
+  // A V's (no bits) never comes here, and goes on as before.
+  CHECK(PutsStrikersEffect(0, false, true));
+}
+
 TEST_CASE("a striker is named as it fits: a V, an NPC, a device, a vehicle and its driver") {
   using combat::StrikerFits;
   constexpr proto::NpcId npc = 9, ours = 0x0200'0001;

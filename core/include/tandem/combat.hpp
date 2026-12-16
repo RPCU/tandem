@@ -319,6 +319,15 @@ ProxyHitReport ReportOf(Striker striker, bool friendly, bool friendlyFire, float
 // same answers): our V's (NpcEffect, as before), our NPC's, our device's
 // (not one every game plays), our vehicle's; anyone else's stays a look.
 ProxyHitReport ForwardsEffectOf(Striker striker, bool everyCopy);
+// The owner: whether it puts on its NPC a status effect another game's
+// striker put on its proxy (`by` its kStrikeBy bits), from its body of that
+// striker (`body`; else from nobody). The effect's damage ticks are the
+// striker's game's (its strikes); the owner's own deal nothing from a
+// proxy, and a device's or a vehicle's copy's are the only ones (that game
+// reports none). An NPC's damage over time (`damageOverTime`: the record's
+// gameplay tag DoT) with no body of that NPC here is not put on: from
+// nobody its ticks would hurt the NPC here too, twice its damage.
+bool PutsStrikersEffect(std::uint16_t by, bool body, bool damageOverTime);
 // Who struck, as a strike's flags or an effect's `by` name it with its
 // `attacker` and `source` (protocol.hpp kStrikeBy): none of the bits, the
 // sender's V (no attacker, no source); kStrikeByNpc alone, an NPC of the

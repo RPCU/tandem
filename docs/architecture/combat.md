@@ -237,9 +237,12 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   it (`by`, `attacker`, `source`: as a strike names its striker,
   `combat::StrikerFits`; `combat::ForwardsEffectOf`); the owner puts it on
   its NPC from its body of that striker (`Npcs.reds`
-  `ApplyStrikersEffect`; from nobody when it has none), its damage ticks
-  the striker's game's (they come as its strikes; the owner's own, from a
-  proxy, deal nothing). **Devices and vehicles** (protocol 53): a
+  `ApplyStrikersEffect`; a vehicle's from its copy of the vehicle; from
+  nobody when it has none), its damage ticks the striker's game's (they
+  come as its strikes; the owner's own, from a proxy, deal nothing), so an
+  NPC's damage over time (tag `DoT`) with no body of that NPC at the owner
+  is not put on (`combat::PutsStrikersEffect`: from nobody its ticks would
+  hurt it twice). **Devices and vehicles** (protocol 53): a
   turret's shot is real on the game that runs the turret only (the host's;
   a guest's copy draws it, or fires alone where the host runs none:
   devices.md, "A device's fire"), so that game reports its hit on a proxy

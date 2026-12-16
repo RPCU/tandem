@@ -205,8 +205,13 @@ std::optional<proto::Message> Adapt(proto::Message message, const Mapping &mappi
         } else if constexpr (std::is_same_v<M, proto::ShotHit>) {
           Shift(m.position, mapping.offset);
           return npc(m.npc, &m.position);
-        } else if constexpr (std::is_same_v<M, proto::NpcEffect> ||
-                             std::is_same_v<M, proto::NpcHack> ||
+        } else if constexpr (std::is_same_v<M, proto::NpcEffect>) {
+          // Put by an NPC: its attacker as it maps, else one with no id (as
+          // a strike's, above).
+          if (m.attacker != 0 && !npc(m.attacker, nullptr))
+            m.attacker = 0;
+          return npc(m.npc, nullptr);
+        } else if constexpr (std::is_same_v<M, proto::NpcHack> ||
                              std::is_same_v<M, proto::NpcAction>) {
           return npc(m.npc, nullptr);
         } else if constexpr (std::is_same_v<M, proto::AreaHit>) {

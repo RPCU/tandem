@@ -2663,10 +2663,15 @@ public class TandemNpcs {
 
   // A status effect another game's NPC, device or vehicle put on our NPC
   // (its proxy there: combat.md, "Hits between NPCs"): put on it from our
-  // body of that striker (Outcomes.reds StrikerBody), or from nobody when we
-  // have none (it does not wait: no puppet comes for it). Its damage ticks
-  // are that game's (they come as its strikes; ours from a proxy deal
-  // nothing, a device's copy's are ours and none come). A fist fight's
+  // body of that striker (Outcomes.reds StrikerBody; a vehicle's from our
+  // copy of it, its instigator there too, never its driver: a proxy's ticks
+  // deal nothing here, and that game reports none), or from nobody when we
+  // have none
+  // (it does not wait: no puppet comes for it). Its damage ticks are that
+  // game's (they come as its strikes; ours from a proxy deal nothing, a
+  // device's or a vehicle's copy's are ours and none come). So an NPC's
+  // damage over time (tag DoT) with no body of that NPC here is not put on
+  // ours: from nobody its ticks would hurt it here as well. A fist fight's
   // opponent takes none, as it takes no NPC's strike.
   private func ApplyStrikersEffect(event: TandemNpcEvent, body: ref<ScriptedPuppet>) -> Void {
     if TandemContests.InFight(body) {
@@ -2674,7 +2679,12 @@ public class TandemNpcs {
     }
     let by = (event.flags & 4) != 0 ? 1024 : 0;
     by = by | ((event.flags & 8) != 0 ? 2048 : 0) | ((event.flags & 16) != 0 ? 4096 : 0);
-    let from = TandemOutcomes.StrikerBody(this.m_game, this, by, event.attacker, event.source);
+    let from = (by & 4096) != 0 ? TandemOutcomes.SourceBody(this.m_game, by, event.source) : TandemOutcomes.StrikerBody(this.m_game, this, by, event.attacker, event.source);
+    let record = TweakDBInterface.GetStatusEffectRecord(event.record);
+    if !TandemCombatRules.PutsStrikersEffect(by, IsDefined(from), IsDefined(record) && record.GameplayTagsContains(n"DoT")) {
+      TandemNative.Log(s"npcs: \(event.npc)'s \(TandemNames.Of(event.record)) from player \(event.player)'s npc \(event.attacker) not put on it: no body of that npc here, and its ticks come as that game's strikes");
+      return;
+    }
     let instigator = IsDefined(from) ? from.GetEntityID() : EntityID();
     StatusEffectHelper.ApplyStatusEffect(body, event.record, instigator);
     TandemNative.Log(s"npcs: \(event.npc) gets \(TandemNames.Of(event.record)) from player \(event.player)'s \((by & 2048) != 0 ? "device" : (by & 4096) != 0 ? "vehicle" : "npc") \((by & 1024) != 0 ? Cast<Uint64>(event.attacker) : event.source)\(IsDefined(from) ? "" : " (no body of it here)")");
