@@ -6634,11 +6634,13 @@ int main(int argc, char **argv) {
                       use->seq, tandem::interact::VerdictName(use->verdict));
                 }
               }
-              // As a scripted host: a guest's answer that counted.
+              // As a scripted host: a guest's answer that counted, or its dial.
               if (const auto *action = std::get_if<proto::PhoneAction>(&e.message);
                   action && options.host)
                 Log("phone: {} by player {}",
-                    action->action == proto::kPhoneReject ? "rejected" : "answered",
+                    action->action == proto::kPhoneReject ? "rejected"
+                    : action->action == proto::kPhoneDial ? "dialled"
+                                                          : "answered",
                     action->player);
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteTransit>) {
               constexpr const char *kKinds[] = {"none", "metro", "ride", "scene", "along"};

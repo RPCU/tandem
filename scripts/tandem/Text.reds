@@ -594,6 +594,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Phone-HostOnly", "Only {1} can answer this contact: it is theirs alone");
     this.Text("Tandem-Phone-Away", "Too far from {1}: you can only answer calls that leave no choice");
     this.Text("Tandem-Phone-AwayReply", "Too far from {1} to reply for them");
+    this.Text("Tandem-Phone-HostOnlyDial", "Only {1} can call this contact: it is theirs alone");
+    this.Text("Tandem-Phone-AwayDial", "Too far from {1} to call for them");
     this.Text("Tandem-Dialogue-Suggests", "{1} suggests: {2}");
     this.Text("Tandem-Dialogue-Suggested", "Suggested: {1}");
     // A player's mark on the option they suggest (Dialogue.reds).
@@ -1268,6 +1270,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Phone-HostOnly", "Seul(e) {1} peut répondre à ce contact : il lui est réservé");
     this.Text("Tandem-Phone-Away", "Trop loin de {1} : vous ne pouvez répondre qu'aux appels qui ne laissent pas de choix");
     this.Text("Tandem-Phone-AwayReply", "Trop loin de {1} pour répondre à sa place");
+    this.Text("Tandem-Phone-HostOnlyDial", "Seul(e) {1} peut appeler ce contact : il lui est réservé");
+    this.Text("Tandem-Phone-AwayDial", "Trop loin de {1} pour appeler à sa place");
     this.Text("Tandem-Dialogue-Suggests", "{1} suggère : {2}");
     this.Text("Tandem-Dialogue-Suggested", "Suggéré : {1}");
     this.Text("Tandem-Dialogue-MarkSuggests", "{1} suggère");

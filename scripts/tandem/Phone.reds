@@ -204,6 +204,110 @@ public class TandemPhone {
     return "";
   }
 
+  // Our V dials a contact (the dialer's CallSelectedContact and the
+  // messenger's call, final.reds 2.51:413207, :349237, :357589, :392665:
+  // caller "Player", ringing, a contact named). Not the HUD's own call put
+  // back at its OnInitialize (CreateTriggerCallRequestFromPhoneCallInformation,
+  // :396011, :412781: caller "player"), which on a guest is the host's call
+  // it presents.
+  public static func IsDial(request: ref<questTriggerCallRequest>) -> Bool {
+    return Equals(request.caller, n"Player")
+      && Equals(request.callPhase, questPhoneCallPhase.IncomingCall)
+      && IsNameValid(request.addressee)
+      && NotEquals(request.addressee, n"Player") && NotEquals(request.addressee, n"player");
+  }
+
+  // Guest, frozen and grouped: our V dials one of the host's contacts (the
+  // dialer lists the mirrored journal's): the host's phone makes the call
+  // (OnGuestAction, Dialled), which comes back to every phone as the host's.
+  // Placed on our phone, it was a call of our own world's whose
+  // phonecall_player_* fact our frozen quests got back at the resume. True:
+  // taken (sent or refused), not for our phone.
+  public static func TakeDial(phone: ref<PhoneSystem>, request: ref<questTriggerCallRequest>) -> Bool {
+    if !TandemPhone.IsDial(request) {
+      return false;
+    }
+    let story = TandemStorySystem.Get(phone.GetGameInstance());
+    if !IsDefined(story) || !story.Mirroring() || !story.Grouped() {
+      return false;
+    }
+    // The contact list closes as for a call placed (OnTriggerCall's own).
+    phone.TandemCloseContacts();
+    TandemPhone.GuestDial(story, request.addressee);
+    return true;
+  }
+
+  // Guest: our dial goes to the host's phone, unless it is not ours to make
+  // (a contact of the host's alone; apart from the host) or a call of the
+  // host's is on our phone (one phone, one call): said, nothing dialled.
+  public static func GuestDial(story: ref<TandemStorySystem>, contact: CName) -> Void {
+    let host = story.NameOf(TandemStory.HostId());
+    let why = TandemPhone.Refusal(story, NameToString(contact), true);
+    if StrLen(why) == 0 && story.InHostCall() {
+      why = "Phone-Busy";
+    }
+    if StrLen(why) > 0 {
+      let key = why;
+      if Equals(why, "Phone-HostOnly") {
+        key = "Phone-HostOnlyDial";
+      } else if Equals(why, "Phone-Away") {
+        key = "Phone-AwayDial";
+      }
+      story.Notice(key, host);
+      TandemNative.Log(s"phone: our call to \(NameToString(contact)) not sent (\(why))");
+      return;
+    }
+    TandemStory.SendPhoneAction(3, contact);
+    TandemNative.Log(s"phone: our call to \(NameToString(contact)) sent to the host's phone");
+  }
+
+  // Host: a guest dialled one of our contacts: our phone makes the call, as
+  // our own dialer would (NewHudPhoneGameController.CallSelectedContact,
+  // final.reds 2.51:413207); our quests decide whether it is answered, and
+  // its phases go to every phone (OnTriggerCall, below). Not while a call is
+  // up, nor when our own phone could not call now (combat, a scene).
+  private func Dialled(player: Uint32, contact: CName, phone: ref<PhoneSystem>) -> Void {
+    let name = NameToString(contact);
+    let why = this.RefusedFor(player, name, true);
+    if StrLen(why) == 0 && (!IsDefined(phone) || phone.TandemOwnCallUp()) {
+      why = "our phone has a call";
+    }
+    if StrLen(why) == 0 && !phone.IsCallingEnabled() {
+      why = "our phone cannot call now";
+    }
+    if StrLen(why) == 0 && !TandemPhone.IsContact(this.m_game, name) {
+      why = "not a contact of ours";
+    }
+    if StrLen(why) > 0 {
+      TandemNative.Log(s"phone: player \(player)'s call to \(name) refused (\(why))");
+      return;
+    }
+    let request = new questTriggerCallRequest();
+    request.addressee = contact;
+    request.caller = n"Player";
+    request.callPhase = questPhoneCallPhase.IncomingCall;
+    request.callMode = questPhoneCallMode.Video;
+    GameInstance.QueueScriptableSystemRequest(this.m_game, n"PhoneSystem", request);
+    TandemNative.Log(s"phone: player \(player) calls \(name) on our phone");
+  }
+
+  // A journal contact of ours by its id (the call UI's own look-up,
+  // NewHudPhoneGameController.GetIncomingContact).
+  public static func IsContact(game: GameInstance, id: String) -> Bool {
+    let journal = GameInstance.GetJournalManager(game);
+    let context: JournalRequestContext;
+    context.stateFilter.active = true;
+    context.stateFilter.inactive = true;
+    let contacts: array<wref<JournalEntry>>;
+    journal.GetContacts(context, contacts);
+    for entry in contacts {
+      if IsDefined(entry) && Equals(entry.GetId(), id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Host: the same rule for a guest's act that reached us (a guest's game
   // refuses it first, with the reason on its screen; this is the host's
   // word). Linked with us is the host's view of "not apart".
@@ -225,8 +329,7 @@ public class TandemPhone {
     }
     let phone = TandemPhone.Phone(this.m_game);
     if event.index == 3 {
-      // TODO: queue questTriggerCallRequest{caller = Player} for the contact.
-      TandemNative.Log(s"phone: player \(event.player) dials \(NameToString(event.contact)) (not yet)");
+      this.Dialled(event.player, event.contact, phone);
       return;
     }
     let reject = event.index == 2;
@@ -287,7 +390,18 @@ public class TandemPhone {
   // ---- test commands (story-host.sh) ----
 
   // story call CONTACT | story call end CONTACT: our quests would.
+  // story call dial CONTACT: our V's dialer would (CallSelectedContact).
   public func Command(command: String) -> Void {
+    if StrBeginsWith(command, "story call dial ") {
+      let dialled = new questTriggerCallRequest();
+      dialled.addressee = StringToName(StrAfterFirst(command, "story call dial "));
+      dialled.caller = n"Player";
+      dialled.callPhase = questPhoneCallPhase.IncomingCall;
+      dialled.callMode = questPhoneCallMode.Video;
+      GameInstance.QueueScriptableSystemRequest(this.m_game, n"PhoneSystem", dialled);
+      TandemNative.Log(s"story: our call to \(NameToString(dialled.addressee)) queued");
+      return;
+    }
     let ending = StrBeginsWith(command, "story call end ");
     let contact = StringToName(ending ? StrAfterFirst(command, "story call end ") : StrAfterFirst(command, "story call "));
     let request = new questTriggerCallRequest();
@@ -344,6 +458,12 @@ public final func TandemPresent(contact: CName, phase: Int32, playerCalling: Boo
     this.m_tandemEnded = contact;
     this.m_tandemEndedAt = EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance()));
   }
+}
+
+// The contact list closed, as a call placed closes it.
+@addMethod(PhoneSystem)
+public final func TandemCloseContacts() -> Void {
+  this.ToggleContacts(false);
 }
 
 // Host: a guest answered first: the pickup our HUD would make (:408455).
@@ -423,20 +543,66 @@ private final func OnTriggerCall(request: ref<questTriggerCallRequest>) {
     wrappedMethod(request);
     return;
   }
-  if this.m_tandemMirror && Equals(request.callPhase, questPhoneCallPhase.IncomingCall) {
-    let guest = TandemStorySystem.Get(this.GetGameInstance());
-    if IsDefined(guest) && guest.IsGuest() && guest.Apart() {
-      GameInstance.GetDelaySystem(this.GetGameInstance()).DelayScriptableSystemRequest(n"PhoneSystem", request, 5.0);
-      TandemNative.Log("phone: our own call waits for the host's call to end");
-      return;
-    }
+  // Guest, frozen and grouped: our V's dial is the host's phone's call.
+  if TandemPhone.TakeDial(this, request) {
+    return;
   }
-  if Equals(request.callPhase, questPhoneCallPhase.IncomingCall) {
-    this.m_tandemPicked = n"None";
+  // Guest: the host's call we present (1: put back by the HUD, shown again;
+  // 2: a call of our own while apart, waits).
+  let held = this.TandemMirrorHolds(request);
+  if held == 1 {
+    wrappedMethod(request);
+    return;
   }
+  if held == 2 {
+    return;
+  }
+  this.TandemNoteRing(request);
   let before = this.m_LastCallInformation;
   wrappedMethod(request);
   this.TandemSendIfChanged(before);
+}
+
+// Guest, while the host's call is on our phone: 1 the request is that call,
+// put back by the HUD at its OnInitialize (shown again as it is, never
+// taken for a call of our own: delayed, it rang as ours once the host's had
+// ended, its phone facts ours); 2 a call of our own, apart from the host:
+// it waits five seconds and tries again (one phone, one call; grouped, our
+// quests are frozen); 0 neither.
+@addMethod(PhoneSystem)
+private final func TandemMirrorHolds(request: ref<questTriggerCallRequest>) -> Int32 {
+  if !this.m_tandemMirror {
+    return 0;
+  }
+  if this.TandemSameCall(request) {
+    return 1;
+  }
+  let guest = TandemStorySystem.Get(this.GetGameInstance());
+  if Equals(request.callPhase, questPhoneCallPhase.IncomingCall) && IsDefined(guest) && guest.IsGuest() && guest.Apart() {
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayScriptableSystemRequest(n"PhoneSystem", request, 5.0);
+    TandemNative.Log("phone: our own call waits for the host's call to end");
+    return 2;
+  }
+  return 0;
+}
+
+// A new ring: nobody picked it up yet. The same ring put back by the HUD's
+// OnInitialize keeps its pickup (a guest's answer after ours stays late).
+@addMethod(PhoneSystem)
+private final func TandemNoteRing(request: ref<questTriggerCallRequest>) -> Void {
+  if Equals(request.callPhase, questPhoneCallPhase.IncomingCall) && !this.TandemSameCall(request) {
+    this.m_tandemPicked = n"None";
+  }
+}
+
+// The request is the call the phone holds now, phase and contact (the HUD
+// puts its call back so at its OnInitialize, final.reds 2.51:396011).
+@addMethod(PhoneSystem)
+private final func TandemSameCall(request: ref<questTriggerCallRequest>) -> Bool {
+  let player = Equals(request.caller, n"Player") || Equals(request.caller, n"player");
+  let contact = player ? request.addressee : request.caller;
+  return Equals(request.callPhase, this.m_LastCallInformation.callPhase)
+    && Equals(contact, this.m_LastCallInformation.contactName);
 }
 
 // Host: our call as it stands now goes to the guests, when it changed since

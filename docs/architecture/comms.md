@@ -6,11 +6,12 @@ coordinate the way the game already talks to one player: its scanner tag,
 its mappins (world, minimap, world map), its outlines, its prompts and
 input hints, its phone's call widgets. Nothing here adds a widget of its own.
 
-**State (2026-11-19).** Built and compiled against the game's scripts
-(`task scripts:check`: 0 errors, 0 warnings); core logic and the session
-relay tested (`tests/comms_test.cpp`, `tests/protocol_test.cpp`). **Nothing
-here has run in the game yet**: the game machine was off limits. Engine
-facts and their tags: [`../research/engine/ui.md`](../research/engine/ui.md)
+**State.** Built 2026-11-19 on; core logic and the session relay tested
+(`tests/comms_test.cpp`, `tests/protocol_test.cpp`); the scenarios' state
+in game (pings, waypoints, the objective, the team target, a partner's
+quickhacks, the phone's list, a partner's call and its outcomes passed on
+2.51): [`coverage.md`](coverage.md), "Comms and the phone". Engine facts
+and their tags: [`../research/engine/ui.md`](../research/engine/ui.md)
 §13.39.
 
 ## Decisions
@@ -370,7 +371,9 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
     ours is queued over the game's call (an `EndCall` from
     `tandem_partner_*` took a quest's ringing call off the HUD, its fact
     never answered: the quest waited for good; read offline 2026-12-15,
-    not run).
+    not run). A call of ours ends what the phone shows first (another
+    player's ring or call, a refused call's status line): kept, its phase
+    stood for ours and ours was never placed (read offline 2026-12-16).
   - No contact (`gameJournalContact` not as measured): the request is the
     notice and hints alone, `partner call` fallback.
   - Test commands: `comms holocall` (ours, then the phone's call: its
@@ -595,4 +598,3 @@ The audit's rows ([`consistency.md`](consistency.md)), in short:
   own pulse, a breach) are not shared.
 - A tag of an entity that exists only in one game (a dynamic one that is
   not a shared NPC: a car copy, a body) is not sent.
-- Localized strings for the notices and labels.

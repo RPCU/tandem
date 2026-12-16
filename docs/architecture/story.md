@@ -134,7 +134,12 @@ signals dropped`: more than 4096 held, or a give-back that could not
     call is on its phone (in words), on the host while its phone has a call
     or cannot call (logged); placed locally it was a call of the guest's own
     world, its `phonecall_player_*` fact given back to its quests at the
-    resume (read offline 2026-12-16, not run). A call the host's phone ends by itself (nobody answered: the
+    resume (read offline 2026-12-16, not run). The HUD puts the phone's
+    call back at its `OnInitialize` (caller `player`): on a guest, the
+    host's call it presents is shown again, never delayed as a call of its
+    own (once the host's had ended it rang as the guest's, its facts the
+    guest's world's); on the host, the same ring keeps its pickup
+    (`TandemSameCall`). A call the host's phone ends by itself (nobody answered: the
     HUD's timeout; its own call cancelled on the phone key) or answers on
     the phone key goes through `TriggerCall` or `SetPhoneFact`, never
     `OnTriggerCall`: wraps of `OnPhoneTimeoutRequest` and `OnUsePhone` say
