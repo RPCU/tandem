@@ -406,6 +406,15 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   that must not change) or a screenshot stays, as short as its outcome
   needs, with a comment.
 
+- **Keys an instance waits for** (2.51 instances have no Load Begone): an
+  exit to the main menu can land on the title screen, "Press Space to
+  continue" (`menu_up`, and `cmd` sends a command the title kept again
+  after it), and a save loaded from the menu can end on the loading
+  screen's prompt (`loaded REGEX SECS`: an `expect` that presses Space every
+  12 s until the line comes; a plain `expect` on the Steam game;
+  coop-campaign-open's second load waited there, sweep 2026-12-16). The
+  12 s is `[unknown]`: not yet run in game.
+
 - **Order** (`--list` prints it): the two games' ones after the others,
   then grouped by `ensure` line, role and
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,

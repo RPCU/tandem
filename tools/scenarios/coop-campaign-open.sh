@@ -21,7 +21,7 @@ await 'main menu world: not a game' 10 >/dev/null || note "no main menu world li
 menu_up
 cmd coop continue
 expect "coop: main menu: the game's own Continue" 10
-expect 'campaign: a world loaded at [0-9.]+ s of playthrough time, playthrough .*: a co-op campaign' 120
+loaded 'campaign: a world loaded at [0-9.]+ s of playthrough time, playthrough .*: a co-op campaign' 120
 expect 'campaign: a co-op campaign loaded: open, hosting as it loads' 10
 expect "session: starting as host on UDP $gport" 10
 expect 'coop notice: Co-op campaign open: friends can drop in \[Session-CampaignOpen\]' 120
@@ -54,7 +54,7 @@ await 'main menu world: not a game' 10 >/dev/null || note "no main menu world li
 menu_up
 mark
 cmd coop continue
-expect 'campaign: a co-op campaign loaded: closed, played alone' 120
+loaded 'campaign: a co-op campaign loaded: closed, played alone' 120
 expect 'coop notice: Co-op campaign, closed: .*\[Session-CampaignClosed\]' 120
 pause 5 # settle: 5 s of the closed campaign, in which no session may start
 reject 'session: starting as host'

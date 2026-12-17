@@ -24,7 +24,7 @@ cmd coop join "$here:27450"
 expect 'coop: main menu page save:.*Create a new V.*Continue' 15
 cmd coop pick continue
 expect 'session: the join arrives beside the host' 10
-expect 'session: starting as join of' 90
+loaded 'session: starting as join of' 90
 expect 'in the session as player [0-9]+' 60
 expect 'campaign: our V noted for [0-9.]+:[0-9]+ \(playthrough' 30
 expect 'coop notice: Joined tandem-peer.s session \[Session-JoinedOf\]' 150
@@ -55,7 +55,7 @@ mark
 cmd coop pick your v from last time
 expect 'coop: main menu: joining with your V from last time: save [0-9]+' 10
 expect 'session: the join arrives beside the host' 10
-expect 'session: starting as join of' 120
+loaded 'session: starting as join of' 120
 expect 'in the session as player [0-9]+' 60
 expect 'coop notice: Joined tandem-peer.s session \[Session-JoinedOf\]' 150
 cmd coop leave
