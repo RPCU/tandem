@@ -646,7 +646,10 @@ replaced. Twins of placed NPCs are merged at once (§3).
   points at them: 2.51's TweakDB, 2275 records of priority `Quest`), so one
   the host's V had left 80 m behind was handed to a guest beside it, its
   brain off on the host's game, whose quest commands it (2026-12-13, by
-  reading; `handover-story-npc`, not run). One seated, held or in a takedown
+  reading; `handover-story-npc`, not run). Its game pins it again every
+  5 s while it runs it (`TandemNpcs.RePin`): a quest's mark that comes
+  after it was announced pins it too, and a pin that reached the endpoint
+  before its spawn (dropped there) is said again. One seated, held or in a takedown
   is refused when asked (`npcs::GiveRefused`). They are never handed over
   and never inherited;
   far from the host they are simply not shared, as before. A guest's own

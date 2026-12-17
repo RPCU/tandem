@@ -57,6 +57,8 @@ public class TandemNpcKnown {
   public let managed: Bool;
   public let wokeAt: Float;
   public let pendingUntil: Float;
+  // When it was last said pinned (DropReborn, RePin; 0: never).
+  public let pinAt: Float;
   public let record: TweakDBID;
   public let appearance: CName;
   // Where its body stood at the last round (DropReborn), once read.
@@ -1717,13 +1719,15 @@ public class TandemNpcs {
         let at = body.GetWorldPosition();
         let record = body.GetRecordID();
         let jumped = known.atSet ? Vector4.Distance(at, known.at) : -1.0;
-        let fixed = EntityID.IsDefined(known.placed) || known.managed || TandemRegionRules.Pinned(body);
+        let pinned = TandemRegionRules.Pinned(body);
+        let fixed = EntityID.IsDefined(known.placed) || known.managed || pinned;
         if TandemNpcRules.Reborn(record == known.record, jumped, fixed) {
           TandemNative.Log(s"npcs: our npc \(known.npc)'s entity is another NPC now (\(TandemNames.Of(known.record)) then \(TandemNames.Of(record)), \(FloatToStringPrec(jumped, 1)) m from its last place): gone, a candidate again");
           this.Gone(known);
         } else {
           known.at = at;
           known.atSet = true;
+          this.RePin(known, pinned);
           ArrayPush(kept, known);
         }
       } else {
@@ -1731,6 +1735,19 @@ public class TandemNpcs {
       }
     }
     this.m_known = kept;
+  }
+
+  // A quest's NPC we run is pinned to us (ours for good: regions.md §14)
+  // also when its quest marked it after we announced it (IsQuest comes
+  // late), and again every 5 s: a pin that reached the endpoint before its
+  // spawn (the two queues of one round) was dropped there, and the NPC
+  // could be handed over in the middle of its quest. Said again, it is
+  // nothing (the endpoint keeps one pin per NPC).
+  private func RePin(known: ref<TandemNpcKnown>, pinned: Bool) -> Void {
+    if pinned && (known.pinAt <= 0.0 || this.m_now - known.pinAt >= 5.0) {
+      known.pinAt = this.m_now;
+      TandemRegions.Pin(known.npc);
+    }
   }
 
   // Which of the NPCs a round looks at are shared (npcs::Shares): every
@@ -2227,13 +2244,16 @@ public class TandemNpcs {
   // A proxy we took over (one of our spawned entities) deleted, out of its
   // seat first as a proxy is (Unseat): deleted mounted, a rider kept with
   // its street car was freed under its vehicle's seat (only a deletion
-  // after the unmount is proven fine: vehicles.md §13.6).
+  // after the unmount is proven fine: vehicles.md §13.6). Its corpse leaves
+  // what it still holds as a loot bag, as a proxy's does (Remove).
   private func DeleteTaken(known: ref<TandemNpcKnown>) -> Void {
     let body = GameInstance.FindEntityByID(this.m_game, known.id) as GameObject;
     if IsDefined(body) && EntityID.IsDefined(known.seatVehicle) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, known.id, GameInstance.FindEntityByID(this.m_game, known.seatVehicle) as VehicleObject) {
       TandemVehicles.Unseat(this.m_game, body, known.seatVehicle, known.seat);
     }
-    TandemEntities.Delete(known.id);
+    if !TandemLoot.LeaveCorpse(this.m_game, known.id) {
+      TandemEntities.Delete(known.id);
+    }
   }
 
   // The vehicle carrying our V that our game runs (our car, a ride, the
@@ -3001,7 +3021,11 @@ public class TandemNpcs {
   // workspot or standing (npcs::SlotFrom); else this one waits. None idle:
   // RegisterPuppet says "no room", a true failure.
   private func FreeSlot(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, now: Float) -> Bool {
-    let here = GetPlayer(this.m_game).GetWorldPosition();
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return false;
+    }
+    let here = player.GetWorldPosition();
     let holders: array<ref<TandemNpcProxy>>;
     let distances: array<Float>;
     let idle: array<Bool>;
@@ -4256,6 +4280,10 @@ public class TandemNpcs {
   // gave our V stays given.)
   private func Rebody(proxy: ref<TandemNpcProxy>, down: Bool, why: String) -> Void {
     let old = this.ProxyBody(proxy.id) as GameObject;
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(old) && !IsDefined(player) {
+      return; // no body nor V to place it by (a loading screen): asked again later
+    }
     let spec = new DynamicEntitySpec();
     spec.recordID = proxy.record;
     spec.appearanceName = proxy.appearance;
@@ -4263,7 +4291,7 @@ public class TandemNpcs {
       spec.position = old.GetWorldPosition();
       spec.orientation = old.GetWorldOrientation();
     } else {
-      spec.position = GetPlayer(this.m_game).GetWorldPosition();
+      spec.position = player.GetWorldPosition();
     }
     spec.alwaysSpawned = true;
     spec.persistState = false;
