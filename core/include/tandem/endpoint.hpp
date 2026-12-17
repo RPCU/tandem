@@ -2408,8 +2408,16 @@ private:
   devices::Ledger m_devices;
   // Host: a guest's question about a device the record lacks, its copy's
   // state, until our game answers (ReportDevice: recorded only if ours
-  // differs).
-  std::map<devices::Key, devices::What> m_deviceAsks;
+  // differs); who asked (kNoPlayer: our own load's) and when. One our game
+  // never answers (no state for it) goes after devices::kAskForgetUs, or
+  // with its guest: it held a slot for good and, at 4096, every answer was
+  // recorded again (pass 6).
+  struct DeviceAsk {
+    devices::What what;
+    proto::PlayerId player{};
+    std::uint64_t atUs{};
+  };
+  std::map<devices::Key, DeviceAsk> m_deviceAsks;
   // Host: those our game answered the same as the guest's copy (nothing
   // recorded): asked of our new world again after our own save load
   // (OurRecordsAnew), else a guest's copy kept the old world's state.
