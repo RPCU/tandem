@@ -108,6 +108,9 @@ private:
 // guests' copies snapped back to their saves until the late answers came.
 inline constexpr std::uint64_t kAnewGraceUs = 3'000'000;
 inline constexpr std::uint64_t kAnewBackstopUs = 30'000'000;
+// A question our game has not answered for this long is forgotten (the
+// endpoint's asks: its answer, if it ever comes, is then recorded).
+inline constexpr std::uint64_t kAskForgetUs = kAnewBackstopUs;
 class Anew {
 public:
   // The questions: every device of the record (kept until answered or due),
