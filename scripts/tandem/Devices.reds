@@ -76,6 +76,14 @@ public class TandemDevice {
   public let ownStatus: Int32;
   public let ownFlags: Int32;
   public let ownValue: Int32;
+  // ...and a camera's or turret's own attitude, as its save had it (bits:
+  // 1 changed, 2 by a quest, 4 to a group friendly to the player's; its
+  // entity's group when it was in our world): FlagsOf folds them into one
+  // bit, and a quest's hostile force a host's word turned and turned back
+  // was lost from our save (pass 6).
+  public let ownAttitudeRead: Bool;
+  public let ownAttitude: Int32;
+  public let ownGroup: CName;
   // We are changing it ourselves until then: what it does meanwhile is not
   // our V's doing (guest), and is not reported half-way (host).
   public let settleUntil: Float;
@@ -256,6 +264,27 @@ public class TandemDevices extends ScriptableSystem {
     }
     let ours = agent.GetAttitudeGroup();
     return Equals(group, ours) || Equals(GameInstance.GetAttitudeSystem(game).GetAttitudeRelation(group, ours), EAIAttitude.AIA_Friendly);
+  }
+
+  // A camera's or turret's attitude as its state keeps it (bits: 1
+  // changed, 2 by a quest, 4 to a group friendly to the player's); -1: not
+  // one.
+  public static func AttitudeOf(ps: ref<ScriptableDeviceComponentPS>) -> Int32 {
+    let sensor = ps as SensorDeviceControllerPS;
+    if !IsDefined(sensor) {
+      return -1;
+    }
+    let bits = 0;
+    if sensor.IsAttitudeChanged() {
+      bits += 1;
+    }
+    if sensor.tandemQuestAttitude {
+      bits += 2;
+    }
+    if sensor.tandemQuestFriendly {
+      bits += 4;
+    }
+    return bits;
   }
 
   private static func FlagsOf(ps: ref<ScriptableDeviceComponentPS>) -> Int32 {
@@ -600,6 +629,7 @@ public class TandemDevices extends ScriptableSystem {
     device.seen = false;
     device.known = false;
     device.kept = false;
+    device.ownAttitudeRead = false;
     device.stale = false;
     device.dirty = false;
     device.by = 0u;
@@ -651,11 +681,43 @@ public class TandemDevices extends ScriptableSystem {
     if !IsDefined(ps) {
       return false;
     }
-    if TandemDevices.StatusOf(ps) == device.ownStatus && TandemDevices.FlagsOf(ps) == device.ownFlags && TandemDevices.ValueOf(ps) == device.ownValue {
+    let same = TandemDevices.StatusOf(ps) == device.ownStatus && TandemDevices.FlagsOf(ps) == device.ownFlags && TandemDevices.ValueOf(ps) == device.ownValue;
+    let attitudeSame = !device.ownAttitudeRead || TandemDevices.AttitudeOf(ps) == device.ownAttitude;
+    if same && attitudeSame {
       return false;
     }
-    this.Apply(device, ps, device.ownStatus, device.ownFlags, device.ownValue, true, 0u);
+    if !same {
+      this.Apply(device, ps, device.ownStatus, device.ownFlags, device.ownValue, true, 0u);
+    }
+    if !attitudeSame {
+      this.PutBackAttitude(device, ps);
+    }
     return true;
+  }
+
+  // A camera's or turret's own attitude, read with its own state.
+  private func KeepOwnAttitude(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>) -> Void {
+    device.ownAttitude = TandemDevices.AttitudeOf(ps);
+    device.ownAttitudeRead = device.ownAttitude >= 0;
+    let body = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as SensorDevice;
+    let agent = IsDefined(body) ? body.GetAttitudeAgent() : null;
+    device.ownGroup = IsDefined(agent) ? agent.GetAttitudeGroup() : n"None";
+  }
+
+  // ...given back as its save had it: whose change it was, and its group.
+  private func PutBackAttitude(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>) -> Void {
+    let sensor = ps as SensorDeviceControllerPS;
+    if !IsDefined(sensor) {
+      return;
+    }
+    sensor.SetIsAttitudeChanged((device.ownAttitude & 1) != 0);
+    sensor.tandemQuestAttitude = (device.ownAttitude & 2) != 0;
+    sensor.tandemQuestFriendly = (device.ownAttitude & 4) != 0;
+    let body = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as SensorDevice;
+    let agent = IsDefined(body) ? body.GetAttitudeAgent() : null;
+    if IsDefined(agent) && IsNameValid(device.ownGroup) {
+      agent.SetAttitudeGroup(device.ownGroup);
+    }
   }
 
   // Every frame of a session (TandemSystem.OnTick). you: our player id,
@@ -821,6 +883,7 @@ public class TandemDevices extends ScriptableSystem {
         device.ownStatus = status;
         device.ownFlags = flags;
         device.ownValue = value;
+        this.KeepOwnAttitude(device, ps);
       }
       if !device.known {
         // What is it in the session? (Answered only when it differs.)
@@ -1127,6 +1190,7 @@ public class TandemDevices extends ScriptableSystem {
         device.ownStatus = device.status;
         device.ownFlags = device.flags;
         device.ownValue = device.value;
+        this.KeepOwnAttitude(device, ps);
       }
     }
     device.hackBy = hack.player;
@@ -1695,6 +1759,7 @@ public class TandemDevices extends ScriptableSystem {
         device.ownStatus = status;
         device.ownFlags = flags;
         device.ownValue = value;
+        this.KeepOwnAttitude(device, ps);
       }
     }
     device.status = status;
