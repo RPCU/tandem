@@ -1,5 +1,7 @@
 #include "regions.hpp"
 
+#include "log.hpp"
+
 #include "tandem/openworld.hpp"
 
 #include <algorithm>
@@ -17,6 +19,8 @@ void Regions::Push(RegionEvent event) {
   // (the host retries a hand-over that got no answer).
   if (m_events.size() < 512)
     m_events.push_back(std::move(event));
+  else
+    ++m_dropped;
 }
 
 void Regions::SetOwners(std::map<proto::NpcId, proto::PlayerId> owners) {
@@ -141,14 +145,27 @@ std::vector<proto::NpcDeath> Regions::TakeDeaths() {
 }
 
 std::vector<RegionEvent> Regions::Take() {
-  std::lock_guard _(m_lock);
-  return std::exchange(m_events, {});
+  std::uint32_t dropped = 0;
+  std::vector<RegionEvent> out;
+  {
+    std::lock_guard _(m_lock);
+    dropped = std::exchange(m_dropped, 0);
+    out = std::exchange(m_events, {});
+  }
+  // A hand-over dropped is retried by the host (its answer never came); said
+  // all the same, never silent.
+  if (dropped > 0)
+    log::Info("regions: {} event(s) or answer(s) dropped, their queue full (nobody drained it)",
+              dropped);
+  return out;
 }
 
 void Regions::Answer(RegionAnswer answer) {
   std::lock_guard _(m_lock);
   if (m_answers.size() < 512)
     m_answers.push_back(std::move(answer));
+  else
+    ++m_dropped;
 }
 
 proto::PlayerId Regions::OwnerOf(proto::NpcId npc) {

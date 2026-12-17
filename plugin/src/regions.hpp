@@ -118,6 +118,9 @@ private:
   std::mutex m_lock;
   std::vector<RegionEvent> m_events;
   std::vector<RegionAnswer> m_answers;
+  // Events and answers dropped, their queue full (nobody drained it: a long
+  // stall), said by the next take (log after the lock).
+  std::uint32_t m_dropped{};
   std::map<proto::NpcId, proto::PlayerId> m_owners;
   std::vector<proto::PlayerId> m_linked;
   proto::PlayerId m_leader{};
