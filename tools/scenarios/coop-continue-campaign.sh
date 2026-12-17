@@ -39,7 +39,7 @@ shot coop-continue-campaign-menu
 mark
 cmd coop pick continue co-op campaign
 expect "coop: main menu: continuing the co-op campaign: save $campaign_save " 10
-expect 'campaign: a world loaded at [0-9.]+ s of playthrough time, playthrough [^n]' 120
+loaded 'campaign: a world loaded at [0-9.]+ s of playthrough time, playthrough [^n]' 120
 expect "session: starting as host on UDP $gport" 30
 expect "hosting on UDP $gport" 10
 expect 'campaign: this world is a co-op campaign \(playthrough [^n]' 10

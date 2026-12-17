@@ -20,7 +20,7 @@ cmd coop join "$here:27450"
 expect 'coop: main menu page save:.*Create a new V.*Continue' 15
 cmd coop pick continue
 expect 'session: the join arrives beside the host' 10
-expect 'session: starting as join of' 90
+loaded 'session: starting as join of' 90
 expect 'quest: own quests held from the load' 30
 expect 'in the session as player [0-9]+' 30
 expect 'arrival: joining tandem-peer behind the fast travel.s loading screen' 60

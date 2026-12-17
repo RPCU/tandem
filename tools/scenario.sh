@@ -757,6 +757,22 @@ await() {
   done
   return 1
 }
+# loaded PATTERN SECS: expect a line a save's load says once it plays,
+# Space every 12 s while it has not come: on an instance (2.51 without Load
+# Begone) the loading screen ends on "Press Space to continue" and the game
+# waits there (coop-campaign-open, sweep 2026-12-16). The Steam game's Load
+# Begone passes it: there, a plain expect.
+loaded() {
+  local start=$SECONDS
+  if [ -n "$instance" ] && [ "$instance" != main ]; then
+    while ((SECONDS - start < $2)); do
+      await "$1" 12 >/dev/null && break
+      note "a loading screen may wait for a key: Space"
+      $game key 57 >/dev/null 2>&1 || true
+    done
+  fi
+  expect "$1" $(($2 - (SECONDS - start) > 1 ? $2 - (SECONDS - start) : 1))
+}
 # menu_up: past the title screen an exit to the main menu lands on (2.51
 # without Load Begone: "Press Space to continue", 2026-12-14). The menu, and
 # its command tick (Coop.reds OnTandemTick), come only after a key; Space
