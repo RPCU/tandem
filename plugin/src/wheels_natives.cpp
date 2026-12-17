@@ -752,6 +752,24 @@ namespace {
 // detach phase) before it is given up: 10 s at 60 frames a second.
 constexpr std::uint32_t kHideWait = 600;
 
+// Whether someone of ours got into a body since its removal was asked for
+// (our V, a partner's puppet, a pinned NPC: Traffic.reds
+// TandemTraffic.DisposalHeld), asked as it is finally removed (the scene may
+// refuse it up to 10 s). A car removed with someone seated froze the game
+// (research engine/vehicles.md §13.101). No answer (the script missing):
+// removed as before, said once.
+bool DisposalHeld(const Red::Handle<Red::ent::Entity> &entity) {
+  bool held = false;
+  Red::Handle<Red::ent::Entity> asked = entity;
+  if (!Red::CallStatic("TandemTraffic", "DisposalHeld", held, asked)) {
+    static bool s_said = false;
+    if (!std::exchange(s_said, true))
+      log::Warn("dispose: TandemTraffic.DisposalHeld could not be asked: bodies removed unasked");
+    return false;
+  }
+  return held;
+}
+
 // Game thread, every frame: up to eight of the bodies the scripts hide for
 // good (HideForGood).
 void RunHides() {
@@ -873,6 +891,13 @@ void RunDisposals() {
     if (!entity)
       continue;
     const auto waits = takeWaits(entity);
+    // Someone got into it meanwhile: it stays, out of the queue.
+    if (DisposalHeld(entity)) {
+      takeSystemOnly(entity);
+      Degradations::Get().Fallback("body not removed",
+                                   "someone got into a vehicle of ours before its removal: kept");
+      continue;
+    }
     // A crowd manager's agent (a traffic car, a passer-by, often detached in
     // the crowd's pool) goes only its manager's way: freed behind it, the
     // crowd's walk wrote through it (vehicles.md §13.192). Not knowing, no
