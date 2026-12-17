@@ -546,6 +546,10 @@ struct NetThread::Impl {
     std::uint64_t propsUnrecorded = 0, piecesForgotten = 0, devicesUnrecorded = 0;
     // Dropped bags past the session's full record of them (host).
     std::uint64_t bagsUnrecorded = 0;
+    // Guest: device words the plugin's queues dropped, the host's record to
+    // ask again (rate-limited).
+    bool devicesResyncOwed = false;
+    std::uint64_t devicesResyncUs = 0;
     endpoint->SendCombat(degradedSaid);
     if (lastSeat)
       endpoint->SetLocalSeat(*lastSeat);
@@ -1952,13 +1956,25 @@ struct NetThread::Impl {
       }
       // A device word past the plugin's queues (the game takes a page a
       // tick, devices::kDevicePage): lost, so told.
-      if (const auto dropped = runtime.TakeDevicesDropped(); dropped > 0)
+      // A guest asks the host's record again (DeviceSet: its endpoint's
+      // record, which had the words, is replaced, so the game hears them
+      // anew): its digest matched the host's and nothing else would have
+      // put the copies right until each device came into its world again.
+      // At most every 10 s, owed until then.
+      if (const auto dropped = runtime.TakeDevicesDropped(); dropped > 0) {
+        devicesResyncOwed = devicesResyncOwed || !endpoint->IsHost();
         Degradations::Get().Fallback(
             "device not matched",
-            std::format("{} device word(s) did not fit the plugin's queues: those devices stay "
-                        "as each game has them (a guest's copy until the device comes into its "
-                        "world again: the endpoint's record, and so its digest, has the word)",
-                        dropped));
+            std::format("{} device word(s) did not fit the plugin's queues: {}", dropped,
+                        endpoint->IsHost() ? "those devices stay as our game has them"
+                                           : "the host's device record asked again"));
+      }
+      if (devicesResyncOwed && endpoint->IsJoined() && !endpoint->IsHost() &&
+          net::NowUs() - devicesResyncUs >= 10'000'000) {
+        devicesResyncOwed = false;
+        devicesResyncUs = net::NowUs();
+        endpoint->AskResync(proto::kDomainDevices);
+      }
       if (const auto refused = endpoint->Devices().Refused(); refused > devicesUnrecorded) {
         devicesUnrecorded = refused;
         Degradations::Get().Fallback(
