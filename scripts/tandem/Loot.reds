@@ -132,6 +132,11 @@ public class TandemLoot extends ScriptableSystem {
   private let m_host: Bool;
   private let m_items: array<ref<TandemWorldItem>>;
   private let m_seen: array<ref<TandemLootSeen>>;
+  // Guest: bags of a session that ended whose bodies were out of our world
+  // then (EndSession could not empty them): emptied when they come back
+  // (Leftovers). Kept, they were in our world and the host's both (no trip
+  // home: host_world off, a join's save that failed; pass 6).
+  private let m_leftover: array<ref<TandemWorldItem>>;
   // Important items co-op gave our V, and those still on their way in.
   private let m_given: array<TweakDBID>;
   private let m_giving: array<TweakDBID>;
@@ -157,6 +162,7 @@ public class TandemLoot extends ScriptableSystem {
     this.m_you = 0u;
     ArrayClear(this.m_items);
     ArrayClear(this.m_seen);
+    ArrayClear(this.m_leftover);
     TandemStreaming.TakeStreamed(TandemStreamKind.Loot());
     // Bags (gameLootBag) and single item drops (gameItemDropObject).
     let callbacks = GameInstance.GetCallbackSystem();
@@ -169,6 +175,7 @@ public class TandemLoot extends ScriptableSystem {
     this.m_inGame = false;
     ArrayClear(this.m_items);
     ArrayClear(this.m_seen);
+    ArrayClear(this.m_leftover);
   }
 
   // Bags and item drops appearing (any: only those near a world item matter).
@@ -184,7 +191,7 @@ public class TandemLoot extends ScriptableSystem {
 
   private func Seen() -> Void {
     let streamed = TandemStreaming.TakeStreamed(TandemStreamKind.Loot());
-    if this.m_you == 0u {
+    if this.m_you == 0u && ArraySize(this.m_leftover) == 0 {
       return;
     }
     for event in streamed {
@@ -233,6 +240,7 @@ public class TandemLoot extends ScriptableSystem {
       this.m_host = TandemNative.IsHost();
     }
     this.Seen();
+    this.Leftovers();
     let events = TandemNative.TakeLootEvents();
     if you != 0u {
       for event in events {
@@ -774,6 +782,11 @@ public class TandemLoot extends ScriptableSystem {
     for item in this.m_items {
       if !this.m_host && !(item.ownDrop && item.id == 0u) {
         let object = this.ObjectOf(item);
+        if !IsDefined(object) && IsDefined(this.FirstLeft(item)) && ArraySize(this.m_leftover) < 64 {
+          // Out of our world now: emptied when it comes back (Leftovers).
+          item.entity = EntityID.FromHash(0ul);
+          ArrayPush(this.m_leftover, item);
+        }
         for stack in item.stacks {
           if !stack.taken {
             let removed = this.RemoveFrom(object, stack, stack.quantity);
@@ -796,6 +809,51 @@ public class TandemLoot extends ScriptableSystem {
     // What co-op gave is ours now: a later session's loot of it is news to
     // its partner, not a second copy.
     ArrayClear(this.m_given);
+  }
+
+  // A bag of a session that ended, back in our world: a loot object that
+  // appeared within 3 m of where it lay holding its first stack left (as
+  // Bind finds one) has what is left of its stacks taken out.
+  // script logic: the engine's reads (the bags seen, their contents) to
+  // find each one again, as Bind; no rule.
+  private func Leftovers() -> Void {
+    if ArraySize(this.m_leftover) == 0 {
+      return;
+    }
+    let now = this.Now();
+    let kept: array<ref<TandemLootSeen>>;
+    for seen in this.m_seen {
+      if now - seen.at < 15.0 {
+        ArrayPush(kept, seen);
+      }
+    }
+    this.m_seen = kept;
+    let i = ArraySize(this.m_leftover) - 1;
+    while i >= 0 {
+      let item = this.m_leftover[i];
+      let first = this.FirstLeft(item);
+      let found: ref<GameObject>;
+      if IsDefined(first) {
+        for seen in this.m_seen {
+          let object = GameInstance.FindEntityByID(this.GetGameInstance(), seen.id) as GameObject;
+          if IsDefined(object) && Vector4.Distance(object.GetWorldPosition(), item.position) < 3.0 && this.CountIn(object, first) > 0 {
+            found = object;
+          }
+        }
+      }
+      if !IsDefined(first) || IsDefined(found) {
+        let removed = 0;
+        for stack in item.stacks {
+          if !stack.taken {
+            stack.taken = true;
+            removed += this.RemoveFrom(found, stack, stack.quantity);
+          }
+        }
+        TandemNative.Log(s"loot: world item \(item.id) of the session before is back in our world: \(removed) item(s) taken out (the host's world keeps them)");
+        ArrayErase(this.m_leftover, i);
+      }
+      i -= 1;
+    }
   }
 
   // Every stack gone: nothing left to track.
