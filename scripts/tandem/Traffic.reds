@@ -942,11 +942,13 @@ public class TandemTraffic {
       let retired = GameInstance.GetDynamicEntitySystem().GetEntity(this.m_retired[i].body) as GameObject;
       let same = !IsNameValid(appearance) || IsDefined(retired) && Equals(retired.GetCurrentAppearanceName(), appearance);
       // (one whose physics are not ready is not teleported: TandemVehicles.Teleport)
-      if this.m_retired[i].record == record && same && (!IsDefined(retired) || TandemWheels.PhysicsReady(retired)) {
+      // (not one a player sits in: its body stays where it was retired)
+      if this.m_retired[i].record == record && same && (!IsDefined(retired) || TandemWheels.PhysicsReady(retired)) && !this.PlayerIn(retired as VehicleObject) {
         let body = this.m_retired[i].body;
         ArrayErase(this.m_retired, i);
         let entity = GameInstance.GetDynamicEntitySystem().GetEntity(body) as GameObject;
         if IsDefined(entity) {
+          this.UnseatProxies(entity as VehicleObject);
           TandemVehicles.Teleport(this.m_game, entity, position, Quaternion.ToEulerAngles(orientation));
           return body;
         }
@@ -955,6 +957,86 @@ public class TandemTraffic {
       }
     }
     return EntityID.FromHash(0ul);
+  }
+
+  // A player (our V, a partner's puppet) sits in `body`: its seats read as
+  // Remove reads them, and the puppets' own seats (TandemSystem.SeatedInBy).
+  private func PlayerIn(body: ref<VehicleObject>) -> Bool {
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(body) || !IsDefined(system) {
+      return false;
+    }
+    if system.SeatedInBy(body.GetEntityID()) {
+      return true;
+    }
+    let mounting = GameInstance.GetMountingFacility(this.m_game);
+    let seats: array<wref<VehicleSeat_Record>>;
+    VehicleComponent.GetSeats(this.m_game, body, seats);
+    for seat in seats {
+      let slotId: MountingSlotId;
+      slotId.id = seat.SeatName();
+      let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
+      let child = EntityID.IsDefined(info.childId) ? GameInstance.FindEntityByID(this.m_game, info.childId) as GameObject : null;
+      if IsDefined(child) && TandemTrafficRules.SeatsPlayer(child.IsPlayer(), system.PlayerOfPuppet(child.GetEntityID())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // A retired body taken for another vehicle: an NPC proxy left seated in it
+  // (its NpcSeat out lost, or still on its way) is out of its seat first,
+  // not carried to the new vehicle's place (its owner's states move it on).
+  private func UnseatProxies(body: ref<VehicleObject>) -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(body) || !IsDefined(system) {
+      return;
+    }
+    let mounting = GameInstance.GetMountingFacility(this.m_game);
+    let seats: array<wref<VehicleSeat_Record>>;
+    VehicleComponent.GetSeats(this.m_game, body, seats);
+    for seat in seats {
+      let slotId: MountingSlotId;
+      slotId.id = seat.SeatName();
+      let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
+      let npc = EntityID.IsDefined(info.childId) ? GameInstance.FindEntityByID(this.m_game, info.childId) as ScriptedPuppet : null;
+      if IsDefined(npc) && system.NpcOfProxy(npc.GetEntityID()) != 0u {
+        TandemVehicles.Unseat(this.m_game, npc, body.GetEntityID(), slotId.id);
+        TandemNative.Log(s"street: npc \(system.NpcOfProxy(npc.GetEntityID())) was still seated in a retired body taken again: out of its seat");
+      }
+    }
+  }
+
+  // The plugin, as it finally removes a body of ours it was asked to
+  // (wheels_natives.cpp RunDisposals, up to 10 s after Remove queued it while
+  // the scene refused it): someone of ours got into it since (our V, a
+  // partner's puppet, a pinned NPC), so it stays. A car deleted with someone
+  // seated froze the game (research engine/vehicles.md §13.101). Game thread.
+  public static func DisposalHeld(entity: ref<Entity>) -> Bool {
+    let vehicle = entity as VehicleObject;
+    let game = GetGameInstance();
+    let system = TandemSystem.Of(game);
+    if !IsDefined(vehicle) || !IsDefined(system) {
+      return false;
+    }
+    let id = vehicle.GetEntityID();
+    let player = GetPlayer(game);
+    if system.SeatedInBy(id) || (IsDefined(player) && VehicleComponent.IsMountedToProvidedVehicle(game, player.GetEntityID(), vehicle)) {
+      return true;
+    }
+    let mounting = GameInstance.GetMountingFacility(game);
+    let seats: array<wref<VehicleSeat_Record>>;
+    VehicleComponent.GetSeats(game, vehicle, seats);
+    for seat in seats {
+      let slotId: MountingSlotId;
+      slotId.id = seat.SeatName();
+      let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), id, slotId);
+      let npc = EntityID.IsDefined(info.childId) ? GameInstance.FindEntityByID(game, info.childId) as ScriptedPuppet : null;
+      if IsDefined(npc) && TandemTrafficRules.SeatKept(npc.IsPlayer(), system.PlayerOfPuppet(npc.GetEntityID()), TandemRegionRules.Pinned(npc)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // No longer shared: out of range, removed, or a player's car now.
