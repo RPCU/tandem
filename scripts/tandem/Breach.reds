@@ -403,6 +403,9 @@ public class TandemBreach extends ScriptableSystem {
     let puppet = object as ScriptedPuppet;
     if !IsDefined(device) && !IsDefined(puppet) {
       TandemNative.Log(s"breach: \(TandemNative.EntityHex(entity)) is gone from our world: its outcome is dropped");
+      if npc {
+        TandemBreach.EndNpcBreach(this.GetGameInstance());
+      }
       return;
     }
     let status = new AccessPointMiniGameStatus();
@@ -414,6 +417,22 @@ public class TandemBreach extends ScriptableSystem {
       device.TandemBreachStatus(status);
     }
     TandemStreaming.SetPassing(EntityID.FromHash(0ul));
+  }
+
+  // What an NPC's own handling of the outcome ends that is not its own
+  // (ScriptedPuppet.OnAccessPointMiniGameStatus, final-2.51.reds 23258): the
+  // network blackboard's breach and the breach's slowed time. An NPC gone
+  // while its outcome was held (a proxy deleted within kBreachHoldUs) had
+  // none to run it: both stayed, the world slowed (pass 6).
+  public static func EndNpcBreach(game: GameInstance) -> Void {
+    let def = GetAllBlackboardDefs().NetworkBlackboard;
+    let board = GameInstance.GetBlackboardSystem(game).Get(def);
+    if IsDefined(board) {
+      board.SetString(def.NetworkName, "");
+      board.SetEntityID(def.DeviceID, EntityID.FromHash(0ul));
+    }
+    let ease = TweakDBInterface.GetCName(t"timeSystem.nanoWireBreach.easeOutCurve", n"DiveEaseOut");
+    GameInstance.GetTimeSystem(game).UnsetTimeDilation(n"NetworkBreach", ease);
   }
 
   private static func NameOf(player: Uint32) -> String {
