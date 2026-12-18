@@ -225,7 +225,12 @@ matched`). Its networks' breaches are forgotten with it
   (`m_deviceSame`, 4096) and asked of the host's new world at its own save
   load with the record's (`OurRecordsAnew`): one it has otherwise is then
   recorded and told (until pass 6 a guest's copy kept the old world's
-  state). Full, a new device (the host's report, a
+  state). A question the host's game never answers is forgotten after
+  30 s (`devices::kAskForgetUs`) or with its guest. Device words the
+  plugin's queues drop on a guest ask the host's record again
+  (`AskResync`, every 10 s at most). A camera's or turret's own attitude
+  (changed, by a quest, to a friendly group; its group) is put back with
+  its state at a guest's leave. Full, a new device (the host's report, a
   guest's request) is each game's own, told (`device not recorded`). The
   record of broken pieces (2048) forgets its oldest when full, as the
   props' record (`prop not recorded`). Queues are bounded on both sides of

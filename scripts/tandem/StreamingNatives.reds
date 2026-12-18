@@ -126,4 +126,8 @@ public abstract class TandemObjectKind {
   // A vehicle's dents or a part off, as its component heard them (object:
   // a TandemDentNews; Wheels.reds TakeDents).
   public static func Dent() -> Int32 { return 3; }
+  // An important item come into our V's inventory (object: its item data;
+  // a: its quantity; b: 1 a quest's prop; Loot.reds Added, from
+  // PlayerPuppet.OnItemAddedToInventory).
+  public static func ItemAdded() -> Int32 { return 4; }
 }
