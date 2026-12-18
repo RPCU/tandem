@@ -1,5 +1,6 @@
 # A door V opens is open for the other player; the other player closes it and it closes here
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-02 (ingame-test, b32)
 # Where: DEVICES_AT ("X Y Z", default V's flat: its own door is 200 m around).
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --device-answer closed --device-after 3

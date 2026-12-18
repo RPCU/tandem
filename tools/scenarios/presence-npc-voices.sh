@@ -1,5 +1,6 @@
 # As a guest of a replayed host: the host's NPCs' voice lines and voice triggers (NpcVoice) said by our proxies' own voices, and the count in the presence report
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-02 (ingame-test, b32)
 ensure join
 peer host --mode idle --body male --replay recordings/npcs.rec --voice-npcs 2 --voice-trigger tandem_test
 expect 'in the session as player' 30

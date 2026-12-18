@@ -1,5 +1,6 @@
 # As a host: our V pushes a body of the other world nodes (a physical destruction node's piece, a dynamic mesh), our game finds it moving and follows it, and it rests in the mock guest's view where it lies here
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-06 (ingame-test, instances a and c)
 # Where: the sectors' data (node_prop dynprop: a drum 24 m from the reset,
 # else a coffee machine 71 m east).
 # Verdict: as props-host: found moving, followed; the guest's rest is
