@@ -241,6 +241,7 @@ public class TandemLoot extends ScriptableSystem {
     }
     this.Seen();
     this.Leftovers();
+    this.TakeAdded(you);
     let events = TandemNative.TakeLootEvents();
     if you != 0u {
       for event in events {
@@ -940,6 +941,10 @@ public class TandemLoot extends ScriptableSystem {
   }
 
   // Something came into our V's inventory (PlayerPuppet wrap below).
+  // From the inventory's own callback, which may run beside the script
+  // tick: it only reads and queues (TandemObjectKind.ItemAdded); the loot
+  // tick acts (TakeAdded). Until pass 6 it wrote m_giving and the story's
+  // session items in place, while the tick pushed into m_giving.
   public static func Added(owner: ref<GameObject>, id: ItemID, data: wref<gameItemData>) -> Void {
     if TandemNative.You() == 0u || !IsDefined(owner) || !TandemLoot.Important(data) {
       return;
@@ -948,9 +953,35 @@ public class TandemLoot extends ScriptableSystem {
     if !IsDefined(player) || owner.GetEntityID() != player.GetEntityID() {
       return;
     }
-    let loot = TandemLoot.Get(owner.GetGame());
-    if IsDefined(loot) {
-      loot.OurImportant(id, data.GetQuantity(), false, TandemLoot.QuestProp(data));
+    let strong: ref<gameItemData> = data;
+    TandemStreaming.QueueObject(TandemObjectKind.ItemAdded(), strong, Cast<Float>(data.GetQuantity()), TandemLoot.QuestProp(data) ? 1.0 : 0.0);
+  }
+
+  // The important items come into our V's inventory since the last tick:
+  // each one our V still holds is ours (OurImportant). One gone again since
+  // is news of nothing, but a co-op gift's arrival all the same: a copy of
+  // another's bag dropped through our V (SpawnCopies) passes through our
+  // inventory into the bag within the tick, and its gift is taken off
+  // m_giving as when this ran in the callback.
+  private func TakeAdded(you: Uint32) -> Void {
+    let added = TandemStreaming.TakeObjects(TandemObjectKind.ItemAdded());
+    if you == 0u || ArraySize(added) == 0 {
+      return;
+    }
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(player) {
+      return;
+    }
+    let ts = GameInstance.GetTransactionSystem(this.GetGameInstance());
+    for queued in added {
+      let data = queued.object as gameItemData;
+      if IsDefined(data) {
+        if ts.HasItem(player, data.GetID()) {
+          this.OurImportant(data.GetID(), Cast<Int32>(queued.a), false, queued.b > 0.0);
+        } else if ArrayContains(this.m_giving, ItemID.GetTDBID(data.GetID())) {
+          ArrayRemove(this.m_giving, ItemID.GetTDBID(data.GetID()));
+        }
+      }
     }
   }
 
@@ -1339,9 +1370,10 @@ protected cb func OnCloseMenu(userData: ref<IScriptable>) -> Bool {
 
 // Everything that comes into our V's inventory: quest and important items
 // go to every player (TandemLoot.Added).
+// job thread safe: reads the event, the item's tags and the player, and
+// enqueues (TandemObjectKind.ItemAdded); the loot tick acts on it.
 @wrapMethod(PlayerPuppet)
 protected cb func OnItemAddedToInventory(evt: ref<ItemAddedEvent>) -> Bool {
-  TandemNative.HookRan(n"Loot.PlayerPuppet.OnItemAddedToInventory");
   let result = wrappedMethod(evt);
   TandemLoot.Added(this, evt.itemID, evt.itemData);
   return result;

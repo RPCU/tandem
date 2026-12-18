@@ -64,7 +64,10 @@
 shared`) stays in the guest's world. A claim's answer is waited for
   before a bag is forgotten, and a stack another player took that our V
   picked up between two reads (0.25 s) goes back from our V as a lost race
-  does (both kept it until pass 6). **The host's own save load**
+  does (both kept it until pass 6). A guest's bag out of its world at the
+  session's end is emptied when it comes back (`Leftovers`). Important
+  items arriving in our V's inventory are queued by its callback and
+  handled on the loot tick (`TakeAdded`). **The host's own save load**
   inside the session: the bags its V dropped (and its machines') are
   taken by nobody for everyone (`WorldItemTaken` to nobody: its pack is
   the save's again, the items would have been twice), the others' kept
