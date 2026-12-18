@@ -1,5 +1,6 @@
 # As a guest of a replayed host whose NPC's grenade blast, then pressure wave, hits our V: each runs on our V by our game's rules (the attack's own record) and lowers its health
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-05 (passes.txt, instance a)
 # combat-coverage.md ("Area attacks, explosions, fire": `PlayerHit`, the
 # target's side on the guest). The mock host's NPC names the game's own
 # records (Attacks.FragGrenade, Attacks.PressureWave): no stand-in.
