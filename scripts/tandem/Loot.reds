@@ -711,15 +711,15 @@ public class TandemLoot extends ScriptableSystem {
           if !ok {
             // No bag: what we gave its holder to drop comes back out (our
             // V kept it for nothing until pass 5), and no copy is bound.
+            // Its gift stays on its way (m_giving): the item's arrival,
+            // queued, takes it (OurImportant); taken out here first, that
+            // arrival went out as our own loot, an important item shared.
             for stack in item.stacks {
               if !stack.taken {
                 // Only what it was given (never its own: as BindTo).
                 let extra = Min(this.CountIn(holder, stack) - stack.holderHad, stack.quantity);
                 if extra > 0 {
                   this.RemoveFrom(holder, stack, extra);
-                }
-                if viaUs {
-                  ArrayRemove(this.m_giving, stack.record);
                 }
               }
             }
