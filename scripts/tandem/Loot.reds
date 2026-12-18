@@ -132,6 +132,11 @@ public class TandemLoot extends ScriptableSystem {
   private let m_host: Bool;
   private let m_items: array<ref<TandemWorldItem>>;
   private let m_seen: array<ref<TandemLootSeen>>;
+  // Guest: bags of a session that ended whose bodies were out of our world
+  // then (EndSession could not empty them): emptied when they come back
+  // (Leftovers). Kept, they were in our world and the host's both (no trip
+  // home: host_world off, a join's save that failed; pass 6).
+  private let m_leftover: array<ref<TandemWorldItem>>;
   // Important items co-op gave our V, and those still on their way in.
   private let m_given: array<TweakDBID>;
   private let m_giving: array<TweakDBID>;
@@ -157,6 +162,7 @@ public class TandemLoot extends ScriptableSystem {
     this.m_you = 0u;
     ArrayClear(this.m_items);
     ArrayClear(this.m_seen);
+    ArrayClear(this.m_leftover);
     TandemStreaming.TakeStreamed(TandemStreamKind.Loot());
     // Bags (gameLootBag) and single item drops (gameItemDropObject).
     let callbacks = GameInstance.GetCallbackSystem();
@@ -169,6 +175,7 @@ public class TandemLoot extends ScriptableSystem {
     this.m_inGame = false;
     ArrayClear(this.m_items);
     ArrayClear(this.m_seen);
+    ArrayClear(this.m_leftover);
   }
 
   // Bags and item drops appearing (any: only those near a world item matter).
@@ -184,7 +191,7 @@ public class TandemLoot extends ScriptableSystem {
 
   private func Seen() -> Void {
     let streamed = TandemStreaming.TakeStreamed(TandemStreamKind.Loot());
-    if this.m_you == 0u {
+    if this.m_you == 0u && ArraySize(this.m_leftover) == 0 {
       return;
     }
     for event in streamed {
@@ -233,6 +240,8 @@ public class TandemLoot extends ScriptableSystem {
       this.m_host = TandemNative.IsHost();
     }
     this.Seen();
+    this.Leftovers();
+    this.TakeAdded(you);
     let events = TandemNative.TakeLootEvents();
     if you != 0u {
       for event in events {
@@ -774,6 +783,11 @@ public class TandemLoot extends ScriptableSystem {
     for item in this.m_items {
       if !this.m_host && !(item.ownDrop && item.id == 0u) {
         let object = this.ObjectOf(item);
+        if !IsDefined(object) && IsDefined(this.FirstLeft(item)) && ArraySize(this.m_leftover) < 64 {
+          // Out of our world now: emptied when it comes back (Leftovers).
+          item.entity = EntityID.FromHash(0ul);
+          ArrayPush(this.m_leftover, item);
+        }
         for stack in item.stacks {
           if !stack.taken {
             let removed = this.RemoveFrom(object, stack, stack.quantity);
@@ -796,6 +810,51 @@ public class TandemLoot extends ScriptableSystem {
     // What co-op gave is ours now: a later session's loot of it is news to
     // its partner, not a second copy.
     ArrayClear(this.m_given);
+  }
+
+  // A bag of a session that ended, back in our world: a loot object that
+  // appeared within 3 m of where it lay holding its first stack left (as
+  // Bind finds one) has what is left of its stacks taken out.
+  // script logic: the engine's reads (the bags seen, their contents) to
+  // find each one again, as Bind; no rule.
+  private func Leftovers() -> Void {
+    if ArraySize(this.m_leftover) == 0 {
+      return;
+    }
+    let now = this.Now();
+    let kept: array<ref<TandemLootSeen>>;
+    for seen in this.m_seen {
+      if now - seen.at < 15.0 {
+        ArrayPush(kept, seen);
+      }
+    }
+    this.m_seen = kept;
+    let i = ArraySize(this.m_leftover) - 1;
+    while i >= 0 {
+      let item = this.m_leftover[i];
+      let first = this.FirstLeft(item);
+      let found: ref<GameObject>;
+      if IsDefined(first) {
+        for seen in this.m_seen {
+          let object = GameInstance.FindEntityByID(this.GetGameInstance(), seen.id) as GameObject;
+          if IsDefined(object) && Vector4.Distance(object.GetWorldPosition(), item.position) < 3.0 && this.CountIn(object, first) > 0 {
+            found = object;
+          }
+        }
+      }
+      if !IsDefined(first) || IsDefined(found) {
+        let removed = 0;
+        for stack in item.stacks {
+          if !stack.taken {
+            stack.taken = true;
+            removed += this.RemoveFrom(found, stack, stack.quantity);
+          }
+        }
+        TandemNative.Log(s"loot: world item \(item.id) of the session before is back in our world: \(removed) item(s) taken out (the host's world keeps them)");
+        ArrayErase(this.m_leftover, i);
+      }
+      i -= 1;
+    }
   }
 
   // Every stack gone: nothing left to track.
@@ -882,6 +941,10 @@ public class TandemLoot extends ScriptableSystem {
   }
 
   // Something came into our V's inventory (PlayerPuppet wrap below).
+  // From the inventory's own callback, which may run beside the script
+  // tick: it only reads and queues (TandemObjectKind.ItemAdded); the loot
+  // tick acts (TakeAdded). Until pass 6 it wrote m_giving and the story's
+  // session items in place, while the tick pushed into m_giving.
   public static func Added(owner: ref<GameObject>, id: ItemID, data: wref<gameItemData>) -> Void {
     if TandemNative.You() == 0u || !IsDefined(owner) || !TandemLoot.Important(data) {
       return;
@@ -890,9 +953,35 @@ public class TandemLoot extends ScriptableSystem {
     if !IsDefined(player) || owner.GetEntityID() != player.GetEntityID() {
       return;
     }
-    let loot = TandemLoot.Get(owner.GetGame());
-    if IsDefined(loot) {
-      loot.OurImportant(id, data.GetQuantity(), false, TandemLoot.QuestProp(data));
+    let strong: ref<gameItemData> = data;
+    TandemStreaming.QueueObject(TandemObjectKind.ItemAdded(), strong, Cast<Float>(data.GetQuantity()), TandemLoot.QuestProp(data) ? 1.0 : 0.0);
+  }
+
+  // The important items come into our V's inventory since the last tick:
+  // each one our V still holds is ours (OurImportant). One gone again since
+  // is news of nothing, but a co-op gift's arrival all the same: a copy of
+  // another's bag dropped through our V (SpawnCopies) passes through our
+  // inventory into the bag within the tick, and its gift is taken off
+  // m_giving as when this ran in the callback.
+  private func TakeAdded(you: Uint32) -> Void {
+    let added = TandemStreaming.TakeObjects(TandemObjectKind.ItemAdded());
+    if you == 0u || ArraySize(added) == 0 {
+      return;
+    }
+    let player = GetPlayer(this.GetGameInstance());
+    if !IsDefined(player) {
+      return;
+    }
+    let ts = GameInstance.GetTransactionSystem(this.GetGameInstance());
+    for queued in added {
+      let data = queued.object as gameItemData;
+      if IsDefined(data) {
+        if ts.HasItem(player, data.GetID()) {
+          this.OurImportant(data.GetID(), Cast<Int32>(queued.a), false, queued.b > 0.0);
+        } else if ArrayContains(this.m_giving, ItemID.GetTDBID(data.GetID())) {
+          ArrayRemove(this.m_giving, ItemID.GetTDBID(data.GetID()));
+        }
+      }
     }
   }
 
@@ -1281,9 +1370,10 @@ protected cb func OnCloseMenu(userData: ref<IScriptable>) -> Bool {
 
 // Everything that comes into our V's inventory: quest and important items
 // go to every player (TandemLoot.Added).
+// job thread safe: reads the event, the item's tags and the player, and
+// enqueues (TandemObjectKind.ItemAdded); the loot tick acts on it.
 @wrapMethod(PlayerPuppet)
 protected cb func OnItemAddedToInventory(evt: ref<ItemAddedEvent>) -> Bool {
-  TandemNative.HookRan(n"Loot.PlayerPuppet.OnItemAddedToInventory");
   let result = wrappedMethod(evt);
   TandemLoot.Added(this, evt.itemID, evt.itemData);
   return result;

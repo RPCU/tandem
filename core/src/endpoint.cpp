@@ -538,6 +538,10 @@ void Endpoint::SendDigests() {
   std::erase_if(m_deviceUses, [&](const auto &entry) {
     return now - entry.second.atUs > 2 * Us(m_timing.resyncCooldown);
   });
+  // A question our game never answered (no state for that device).
+  std::erase_if(m_deviceAsks, [&](const auto &entry) {
+    return now > entry.second.atUs && now - entry.second.atUs > devices::kAskForgetUs;
+  });
 }
 
 proto::DeviceDigest Endpoint::DeviceDigestNow() const {
@@ -1147,7 +1151,8 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               // streamed in went into the record, full within the first
               // hour of a drive (pass 5, 2026-12-15).
               if (m_deviceAsks.size() < devices::kMaxDevices)
-                m_deviceAsks[devices::KeyOf(ask)] = devices::WhatOf(ask);
+                m_deviceAsks[devices::KeyOf(ask)] = {
+                    .what = devices::WhatOf(ask), .player = player, .atUs = net::NowUs()};
               out.push_back(events::DeviceAsked{mine});
             },
             [&](const proto::DeviceUse &use) { OnDeviceUse(event.peer, player, use, out); },
@@ -1305,6 +1310,7 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   // player's); only its requests still waiting for our game go.
   m_deviceSetAtUs.erase(player);
   std::erase_if(m_deviceUses, [&](const auto &entry) { return entry.second.player == player; });
+  std::erase_if(m_deviceAsks, [&](const auto &entry) { return entry.second.player == player; });
   // The turrets that had its V have nobody there any more.
   ForgetDevicesSeeing(player, out);
   m_fractureRate.erase(player);
@@ -3305,7 +3311,7 @@ void Endpoint::OurRecordsAnew() {
   for (const auto &[key, what] : std::exchange(m_deviceSame, {})) {
     if (m_devices.Find(key) || m_deviceAsks.size() >= devices::kMaxDevices)
       continue;
-    m_deviceAsks[key] = what;
+    m_deviceAsks[key] = {.what = what, .player = proto::kNoPlayer, .atUs = net::NowUs()};
     m_pending.push_back(events::DeviceAsked{proto::DeviceState{.entity = key.entity,
                                                                .cls = key.cls,
                                                                .status = what.status,
@@ -4921,7 +4927,7 @@ void Endpoint::ReportDevice(proto::DeviceState state) {
   // Our answer to a guest's question about a device the record lacks: the
   // same as its copy, nothing to record (asked again when it next comes).
   if (const auto ask = m_deviceAsks.find(key); ask != m_deviceAsks.end()) {
-    const bool same = ask->second == devices::WhatOf(state);
+    const bool same = ask->second.what == devices::WhatOf(state);
     m_deviceAsks.erase(ask);
     if (same && !anew && state.by == proto::kNoPlayer && !m_devices.Find(key)) {
       // Asked again after our own save load (OurRecordsAnew): the guests'
