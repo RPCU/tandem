@@ -1,5 +1,6 @@
 # As a guest: the mock host moves a world node's body near V (held to its word, then at its rest), and our V's push on it is the host's to give
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-06 (ingame-test, instance a)
 # Where: the sectors' data (node_prop, as props-host: a cardboard piece by the test
 # field, a world node's body, no entity).
 # Verdict: our body is held while the host moves it, then lies at each rest

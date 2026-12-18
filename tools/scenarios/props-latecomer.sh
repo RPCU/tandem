@@ -1,5 +1,6 @@
 # As a guest: a world node's body, which the mock host moved before we joined, lies here where the session's record has it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-06 (ingame-test, instance a)
 # Where: the sectors' data (node_prop, as props-guest).
 # Verdict: our body is put at the record's rest within 0.25 m (test query
 # prop), never shown moving, and is not kinematic (our part: the pile's
