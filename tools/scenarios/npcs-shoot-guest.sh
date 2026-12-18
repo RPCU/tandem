@@ -1,5 +1,6 @@
 # As a guest of a replayed host whose NPC fires at it every 3 s: our game fires the shot from the NPC's proxy and decides the hit
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-06 (passes.txt, instance a)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --shoot-you 3
 expect 'in the session as player' 30

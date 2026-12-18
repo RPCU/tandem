@@ -1,5 +1,6 @@
 # As a guest of a replayed host whose NPC fires a smart gun at it every 3 s: the NPC's proxy fires guided rounds that home on our V, and our game decides the hits
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-06 (passes.txt, instance a)
 ensure join
 host_world recordings/npcs.rec --mode idle --body female --shoot-you 3 \
   --shot-weapon Items.Preset_Yukimura_Default --shot-smart
