@@ -415,6 +415,7 @@
 {0x26b906025eull, "Condition.CheckChosenExposureMethodAll"},
 {0x26c8996667ull, "MinigameAction.ICEBrokenMinigameMedium"},
 {0x26d783190full, "GameplayRestriction.BodyCarryingNoDrop"},
+{0x26e6e58097ull, "timeSystem.nanoWireBreach.easeOutCurve"},
 {0x271224515aull, "Condition.HackSelectorCondition_inline0"},
 {0x2715bd569full, "Condition.DontShootCombatTarget_inline2"},
 {0x2722018685ull, "AttachmentSlots.ProjectileLauncherRound"},
