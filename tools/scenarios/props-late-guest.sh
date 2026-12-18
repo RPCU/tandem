@@ -1,5 +1,6 @@
 # As a host: our V pushes a world node's body before any guest; a mock guest that joins later hears where it rests, from the session's record
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-06 (ingame-test, instances a and c)
 # Where: the sectors' data (node_prop, as props-host).
 # Verdict: the late guest's welcome carries the body's rest (the host's
 # record), within 0.25 m of where our body lies.

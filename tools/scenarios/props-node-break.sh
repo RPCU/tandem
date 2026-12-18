@@ -1,5 +1,6 @@
 # As a host: a world node's instance (a bag, a newspaper) breaks here, and the mock guest hears the break as any break, of that instance
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-06 (ingame-test, instances a and c)
 # Where: the sectors' data (node_prop nodebreak: a destructible node by
 # the test field, the first still whole: a break lasts).
 # Verdict: broken here (test query prop) the engine's way, the break told

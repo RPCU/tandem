@@ -1,5 +1,6 @@
 # As a guest: the mock host's world node instance breaks, and ours breaks the engine's way
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-06 (ingame-test, instance a)
 # Where: the sectors' data (node_prop nodebreak, as props-node-break).
 # Verdict: the host's break (a Fracture of the instance) reaches our game,
 # which breaks its own instance (test query prop: broken).
