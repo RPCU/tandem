@@ -538,6 +538,10 @@ void Endpoint::SendDigests() {
   std::erase_if(m_deviceUses, [&](const auto &entry) {
     return now - entry.second.atUs > 2 * Us(m_timing.resyncCooldown);
   });
+  // A guest's question our game had nothing to answer with, the same way.
+  std::erase_if(m_deviceAsks, [&](const auto &entry) {
+    return now > entry.second.atUs && now - entry.second.atUs > 2 * Us(m_timing.resyncCooldown);
+  });
 }
 
 proto::DeviceDigest Endpoint::DeviceDigestNow() const {
@@ -598,9 +602,42 @@ proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
                           &m_waypoints, &m_regionsSent},
                          self)})
                      .Add(std::uint64_t{VehiclePlayersDigest(self)})
+                     .Add(std::uint64_t{CarWordsDigest(self)})
                      .Value(),
       .npcCount = count,
   };
+}
+
+std::uint32_t Endpoint::CarWordsDigest(proto::PlayerId self) const {
+  consistency::Hasher hash;
+  for (const auto &[id, lend] : m_lends)
+    if (id != self)
+      hash.Add(std::uint64_t{id}).Add(std::uint64_t{static_cast<std::uint8_t>(lend.lend)});
+  hash.Add(std::uint64_t{0xC0});
+  for (const auto &[id, paint] : m_paints)
+    if (id != self)
+      hash.Add(std::uint64_t{id})
+          .Add(paint.vehicle)
+          .Add(std::uint64_t{paint.flags})
+          .Add(std::uint64_t{paint.primaryR} << 16 | std::uint64_t{paint.primaryG} << 8 |
+               paint.primaryB)
+          .Add(std::uint64_t{paint.secondaryR} << 16 | std::uint64_t{paint.secondaryG} << 8 |
+               paint.secondaryB)
+          .Add(paint.lightsHue)
+          .Add(paint.unique)
+          .Add(paint.model);
+  hash.Add(std::uint64_t{0xC1});
+  for (const auto &[id, car] : m_ownCars)
+    if (id != self)
+      hash.Add(std::uint64_t{id}).Add(car.vehicle).Add(std::uint64_t{car.flags});
+  hash.Add(std::uint64_t{0xC2});
+  for (const auto &[id, degraded] : m_degraded)
+    if (id != self) {
+      hash.Add(std::uint64_t{id}).Add(std::uint64_t{degraded.entries.size()});
+      for (const auto &entry : degraded.entries)
+        hash.Add(entry.id).Add(std::uint64_t{entry.flags});
+    }
+  return hash.Value();
 }
 
 bool Endpoint::Send(net::PeerId peer, const proto::Message &message) {
@@ -891,6 +928,13 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
             [&](const proto::Seat &seat) {
               auto relayed = seat;
               relayed.player = player;
+              // In the car of a player who is not in the session (a word
+              // that overtook that player's leave, a seat brought from
+              // another session): on foot, as its game makes it at the
+              // leave. A gone player's name reaches nobody, a joiner given
+              // its id later least of all.
+              if (relayed.owner != proto::kNoPlayer && !m_players.contains(relayed.owner))
+                relayed = proto::Seat{.player = player, .revision = relayed.revision};
               if (!Keep(m_seats, relayed))
                 return; // a repeat: nothing new for anyone
               Broadcast(relayed, event.peer);
@@ -1086,7 +1130,8 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               // A guest only rides in its own name.
               auto relayed = transit;
               relayed.player = player;
-              NoteTransit(relayed);
+              if (!NoteTransit(relayed))
+                return; // a repeat: nothing new for anyone
               Broadcast(relayed, event.peer);
               out.push_back(events::RemoteTransit{relayed});
             },
@@ -1146,8 +1191,9 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               // only if ours differs (ReportDevice). Every device a guest
               // streamed in went into the record, full within the first
               // hour of a drive (pass 5, 2026-12-15).
-              if (m_deviceAsks.size() < devices::kMaxDevices)
-                m_deviceAsks[devices::KeyOf(ask)] = devices::WhatOf(ask);
+              if (const auto key = devices::KeyOf(ask);
+                  m_deviceAsks.size() < devices::kMaxDevices || m_deviceAsks.contains(key))
+                m_deviceAsks[key] = {devices::WhatOf(ask), net::PeekNowUs()};
               out.push_back(events::DeviceAsked{mine});
             },
             [&](const proto::DeviceUse &use) { OnDeviceUse(event.peer, player, use, out); },
@@ -1272,6 +1318,18 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   m_appearances.erase(player);
   m_held.erase(player);
   m_seats.erase(player);
+  // Whoever sat in its car is on foot (each game lets its V out of the copy
+  // of a car whose owner is gone, a tick later): said now, so that no seat
+  // naming it reaches a joiner in between, nor one given its id later. The
+  // host's own "none" (revision 0); our own game lets our V out itself.
+  for (auto &[id, seat] : m_seats) {
+    if (seat.owner != player)
+      continue;
+    seat = proto::Seat{.player = id};
+    Broadcast(seat, PeerOf(id).value_or(0));
+    if (id != m_you)
+      out.push_back(events::RemoteSeat{seat});
+  }
   // Its bags stay in the world, nobody's: a joiner never heard of it
   // (ids.unknown-player), and a player back under its id is a fresh game.
   for (auto &[id, item] : m_worldItems)
@@ -1282,15 +1340,8 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   m_presences.erase(player);
   m_statusVisuals.erase(player);
   m_transits.erase(player);
-  // Our NPCs seated in its vehicle: out (its copy stays parked elsewhere).
-  for (auto it = m_npcSeats.begin(); it != m_npcSeats.end();) {
-    if (it->second.owner != player) {
-      ++it;
-      continue;
-    }
-    Broadcast(proto::NpcSeat{.npc = it->first});
-    it = m_npcSeats.erase(it);
-  }
+  // The NPCs seated in its vehicle: out (its copy stays parked elsewhere).
+  UnseatNpcsIn(player, out);
   m_story.Forget(player, m_you);
   m_calls.Forget(player, m_you);
   // Its quest interactions with our game are void (what our game already
@@ -1309,6 +1360,7 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   ForgetDevicesSeeing(player, out);
   m_fractureRate.erase(player);
   m_turretHolds.Forget(player);
+  m_propSpeakers.Forget(player); // it speaks for no prop
   // Gone while in the pause menu: no longer pausing anyone.
   if (NotePaused(player, false)) {
     Broadcast(proto::Pause{player, false});
@@ -1348,6 +1400,27 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   BroadcastRoster();
   // The last V up left: whoever is left down has nobody to revive them.
   CheckLost(out);
+}
+
+// Host: the NPCs seated in this player's car are out, said as a vehicle's
+// going says it (ForgetTraffic): to whoever sees each NPC but its owner,
+// whose game takes its real NPC out itself, and to our game when it shows
+// one of another owner's (pass 6: broadcast to everyone, the owner's game
+// was told about its own NPC and ours never heard).
+void Endpoint::UnseatNpcsIn(proto::PlayerId player, std::vector<SessionEvent> &out) {
+  for (auto it = m_npcSeats.begin(); it != m_npcSeats.end();) {
+    if (it->second.owner != player) {
+      ++it;
+      continue;
+    }
+    const auto owner = NpcOwnerOrAnnouncer(it->first);
+    const proto::NpcSeat off{.npc = it->first};
+    const auto ownerPeer = PeerOf(owner);
+    ShareNpc(off, owner, ownerPeer ? *ownerPeer : 0);
+    if (owner != m_you && Sees(m_you, owner))
+      out.push_back(events::HostNpcSeat{off});
+    it = m_npcSeats.erase(it);
+  }
 }
 
 void Endpoint::FreeHoldsOf(proto::PlayerId player, net::PeerId except,
@@ -1496,8 +1569,9 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     EndCommsOf(player, peer, out);
     // ...seen by no turret (its copies of them start over)...
     ForgetDevicesSeeing(player, out);
-    // ...in no gunner seat, its car a new one...
+    // ...in no gunner seat, its car a new one, nobody's NPC in it...
     ForgetVehiclesOf(player, out, true, true);
+    UnseatNpcsIn(player, out);
     // ...with no car summoned, its own stock paint and nothing turned off
     // until its new game says so (its old car went with its old game:
     // sim-fuzz, a chaos guest back from a crash, 2026-11-29)...
@@ -1661,8 +1735,11 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
           Send(peer, proto::Elsewhere{.player = id});
         if (!m_activities.contains(id))
           Send(peer, proto::Activity{.player = id});
-        if (LifeOf(id) == proto::Life::Up)
-          Send(peer, proto::Vitals{.player = id});
+        // Up, with its flags (in combat: a partner's respawn waits for it).
+        if (LifeOf(id) == proto::Life::Up) {
+          const auto kept = m_lives.find(id);
+          Send(peer, kept != m_lives.end() ? kept->second : proto::Vitals{.player = id});
+        }
         if (!m_transits.contains(id))
           Send(peer, proto::Transit{.player = id});
         if (!m_heat.contains(id))
@@ -1671,10 +1748,19 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
           Send(peer, proto::Link{.player = id});
         if (!m_waypoints.contains(id))
           Send(peer, proto::Waypoint{.player = id});
+        // Stock paint, no car out, nothing off: what is kept nowhere, said so
+        // (a copy that kept an old word drops it; CarWordsDigest).
+        if (!m_paints.contains(id))
+          Send(peer, proto::CarPaint{.player = id});
+        if (!m_ownCars.contains(id))
+          Send(peer, proto::OwnCar{.player = id});
+        if (!m_degraded.contains(id))
+          Send(peer, proto::Degraded{.player = id});
       }
-    // Who is down or out (the newcomer's own is its game's).
+    // Who is down or out, or up in combat (the newcomer's own is its game's;
+    // a resync said the up ones above).
     for (const auto &[id, vitals] : m_lives)
-      if (id != them && vitals.life != proto::Life::Up)
+      if (id != them && (vitals.life != proto::Life::Up || (!resync && vitals.flags != 0)))
         Send(peer, vitals);
   }
   if (domains & proto::kDomainWorld) {
@@ -2247,7 +2333,10 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             m_players = std::move(next);
           },
           [&](const proto::PlayerState &state) {
-            if (state.player == m_you)
+            // (Of a player the roster has not brought or has taken away: a
+            // late state on its unreliable channel would make it a place,
+            // a V near us that is not there.)
+            if (state.player == m_you || !m_players.contains(state.player))
               return;
             m_places[state.player] = {.position = state.position, .known = true};
             NotePosition(state);
@@ -2257,7 +2346,10 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             if (pose.player != m_you)
               out.push_back(events::RemotePose{pose});
           },
-          [&](const proto::PoseFrame &frame) { OnRemotePoseFrame(frame, m_hostPeer, out); },
+          [&](const proto::PoseFrame &frame) {
+            if (m_players.contains(frame.player))
+              OnRemotePoseFrame(frame, m_hostPeer, out);
+          },
           [&](const proto::Appearance &appearance) {
             if (appearance.player != m_you && Keep(m_appearances, appearance))
               out.push_back(events::RemoteAppearance{appearance});
@@ -2303,7 +2395,10 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               out.push_back(events::HostNpcSpawn{spawn});
             if (known)
               return;
+            // (A body of that id we said fell is not ours to speak for any
+            // more: SpeaksFor.)
             m_corpses.erase(spawn.npc);
+            m_corpseOwner.erase(spawn.npc);
             out.push_back(events::HostNpcSpawn{spawn});
           },
           [&](const proto::NpcStates &states) {
@@ -2451,6 +2546,8 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_npcSeats.erase(it->first);
               m_actorDecoders.erase(it->first);
               m_shotAt.erase(it->first);
+              // (A give of ours the host has placed since, as NpcGone.)
+              m_given.erase(it->first);
               out.push_back(events::HostNpcGone{{.npc = it->first, .reason = 0}});
               it = m_npcs.erase(it);
             }
@@ -2537,9 +2634,9 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               out.push_back(events::RemoteTimeEffect{safe});
           },
           [&](const proto::Transit &transit) {
-            if (transit.player == m_you)
+            // A repeat (a resync) is applied nowhere.
+            if (transit.player == m_you || !NoteTransit(transit))
               return;
-            NoteTransit(transit);
             out.push_back(events::RemoteTransit{transit});
           },
           [&](const proto::NpcSeat &seat) { out.push_back(events::HostNpcSeat{seat}); },
@@ -2603,10 +2700,11 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             if (vitals.player == m_you || vitals.player == proto::kNoPlayer)
               return;
             // As we have it already (a resync, a repeat): said once. A V we
-            // know nothing of is up.
+            // know nothing of is up and calm (an up V in combat is news: a
+            // respawn beside it waits for the fight to end).
             const auto it = m_lives.find(vitals.player);
             if (it == m_lives.end()
-                    ? vitals.life == proto::Life::Up
+                    ? vitals.life == proto::Life::Up && vitals.flags == 0
                     : it->second.life == vitals.life && it->second.flags == vitals.flags)
               return;
             m_lives[vitals.player] = vitals;
@@ -3305,7 +3403,7 @@ void Endpoint::OurRecordsAnew() {
   for (const auto &[key, what] : std::exchange(m_deviceSame, {})) {
     if (m_devices.Find(key) || m_deviceAsks.size() >= devices::kMaxDevices)
       continue;
-    m_deviceAsks[key] = what;
+    m_deviceAsks[key] = {what, net::PeekNowUs()};
     m_pending.push_back(events::DeviceAsked{proto::DeviceState{.entity = key.entity,
                                                                .cls = key.cls,
                                                                .status = what.status,
@@ -3422,7 +3520,7 @@ void Endpoint::SendNpcAction(const proto::NpcAction &action) {
   // The host's own action on a guest's NPC: its answer comes back to us.
   if (IsHost())
     if (const auto owner = BodyOwner(mine.npc); owner != proto::kNoPlayer && owner != m_you)
-      m_askers[mine.npc].push_back({m_you, mine.kind, net::NowUs()});
+      PushAsker(mine.npc, m_you, mine.kind);
   AskOwner(mine.npc, mine);
 }
 
@@ -3529,7 +3627,7 @@ void Endpoint::OnSubstitutes(proto::PlayerId player, proto::Substitutes substitu
     const auto seer = m_players.find(substitutes.seer);
     out.push_back(events::SubstitutesFrom{substitutes, seer != m_players.end() ? seer->second.name
                                                                                : std::string()});
-  } else if (IsHost()) {
+  } else if (IsHost() && substitutes.owner != player) { // never back to who said it
     if (const auto peer = PeerOf(substitutes.owner))
       Send(*peer, substitutes);
   }
@@ -4716,11 +4814,10 @@ void Endpoint::SendLocalTransitNow() {
     Send(m_hostPeer, *m_localTransit);
 }
 
-void Endpoint::NoteTransit(const proto::Transit &transit) {
+bool Endpoint::NoteTransit(const proto::Transit &transit) {
   if (transit.kind == proto::TransitKind::None)
-    m_transits.erase(transit.player);
-  else
-    m_transits[transit.player] = transit;
+    return m_transits.erase(transit.player) > 0;
+  return Keep(m_transits, transit);
 }
 
 void Endpoint::SetLocalHeat(proto::Heat heat) {
@@ -4921,7 +5018,7 @@ void Endpoint::ReportDevice(proto::DeviceState state) {
   // Our answer to a guest's question about a device the record lacks: the
   // same as its copy, nothing to record (asked again when it next comes).
   if (const auto ask = m_deviceAsks.find(key); ask != m_deviceAsks.end()) {
-    const bool same = ask->second == devices::WhatOf(state);
+    const bool same = ask->second.what == devices::WhatOf(state);
     m_deviceAsks.erase(ask);
     if (same && !anew && state.by == proto::kNoPlayer && !m_devices.Find(key)) {
       // Asked again after our own save load (OurRecordsAnew): the guests'
@@ -5252,10 +5349,14 @@ void Endpoint::OnDeviceUse(net::PeerId peer, proto::PlayerId player, const proto
     return;
   }
   switch (m_devices.Judge(mine)) {
-  case devices::Ledger::Verdict::Grant:
-    m_deviceUses[key] = {player, devices::WhatOf(mine), net::NowUs(), {}};
+  case devices::Ledger::Verdict::Grant: {
+    // (Its second request while its first is with our game: whoever asked
+    // meanwhile still hears what the device became.)
+    auto late = std::move(m_deviceUses[key].late);
+    m_deviceUses[key] = {player, devices::WhatOf(mine), net::NowUs(), std::move(late)};
     out.push_back(events::DeviceRequested{mine});
     break;
+  }
   case devices::Ledger::Verdict::Stale:
     ++m_deviceStale;
     Send(peer, *m_devices.Find(key)); // someone was first: the device as it is
@@ -5842,9 +5943,11 @@ bool Endpoint::SendCombat(proto::Message message) {
       Send(m_hostPeer, message);
       return true;
     }
-    // The host's hit on a guest's NPC; on its own, its game's business.
-    const auto owner = NpcOwner(strike->npc);
-    if (owner == proto::kNoPlayer || owner == m_you)
+    // The host's hit on a guest's NPC, or on the body of one (knocked out:
+    // its owner kills it where it lies), or on one that just left its
+    // record (RouteToOwner, as a guest's strike goes); on its own, its
+    // game's business.
+    if (SpeaksFor(strike->npc))
       return false;
     RouteToOwner(strike->npc, message, m_you);
     return true;

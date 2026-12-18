@@ -282,6 +282,13 @@ TEST_CASE("a damage state is newer by its revision, across the wrap") {
   CHECK_FALSE(vc::Supersedes({.revision = 5}, {.revision = 5}));
   CHECK_FALSE(vc::Supersedes({.revision = 6}, {.revision = 5}));
   CHECK(vc::Supersedes({.revision = 0xFFFFFFF0u}, {.revision = 3}));
+  // A player's game started again (back from a crash under its id) counts
+  // from 1: newer than its old game's; a shared vehicle's count goes on.
+  CHECK(vc::Supersedes({.vehicle = 2, .revision = 40}, {.vehicle = 2, .revision = 1}));
+  CHECK_FALSE(vc::Supersedes({.vehicle = 2, .revision = 1}, {.vehicle = 2, .revision = 1}));
+  const auto street = proto::StreetCar(proto::MakeTrafficId(2, 7));
+  CHECK_FALSE(
+      vc::Supersedes({.vehicle = street, .revision = 40}, {.vehicle = street, .revision = 1}));
 }
 
 TEST_CASE("a copy blows up only when it hears of it at once, and never twice") {

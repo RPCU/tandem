@@ -24,7 +24,8 @@ std::array<std::uint8_t, proto::kDamageGrid> PackGrid(std::span<const float> cel
 float GridCell(const std::array<std::uint8_t, proto::kDamageGrid> &grid, std::size_t cell);
 
 // `incoming` is newer than `kept` (the same vehicle's): its revision is
-// later, counting round the 32-bit wrap.
+// later, counting round the 32-bit wrap; a player's car's revision 1 is
+// always newer (its game started again).
 bool Supersedes(const proto::VehicleDamage &kept, const proto::VehicleDamage &incoming);
 
 // ---- the destruction grid ----
