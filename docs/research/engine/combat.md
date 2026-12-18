@@ -984,6 +984,14 @@ instance a, partner c).
   report now says whether the puppet's grafted visible object is on
   (`its visible object on`). [2.5-verified] for the reach and the grab
   scene, the cause of the taunt open
+- **Settled (2026-12-05 and 12-06, in game, main of those days).** The
+  taunt was the puppet unseen: vanilla switches its grafted visible
+  object off (§13.206, now held on: `combat::PuppetSeen`), the AI's
+  player-only conditions refused it (§13.208) and our NPCs' senses did
+  not trace it past their tick distance from our V (§13.232). With
+  those, pair-combat-target (the knife gangers' blows on the partner's
+  V), boss-sasquatch and boss-animals passed (`~/.cache/tandem/passes.txt`,
+  2026-12-06). [2.5-verified] on 2.50, not run on 2.51
 - **Placide's and the droid's rounds (b30).** Still announced neither
   way: no `shots:` line on the host after #387, and 44 (Placide) and 112
   (droid) of the proxy's own type-10 hits dropped on the partner. Shots at
