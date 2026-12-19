@@ -49,6 +49,16 @@ TEST_CASE("coop menu: each page's entries") {
   CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true}) ==
         V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::Report, Action::Settings,
           Action::Back});
+  // Records waiting for another V: set aside, out of a session only.
+  CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .waiting = true}) ==
+        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::SetAside, Action::Report,
+          Action::Settings, Action::Back});
+  CHECK(
+      coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .waiting = true}) ==
+      V{Action::Mods, Action::Leave, Action::Report, Action::Settings, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .waiting = true}) ==
+        V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress, Action::Report,
+          Action::Settings, Action::Back});
   // The main menu's Co-op page.
   CHECK(coopmenu::Entries({.page = Page::Coop}) ==
         V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress, Action::Report,

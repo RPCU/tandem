@@ -992,6 +992,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-HostWorld-Carried", "You are in the host's world. Your V has what it earned last session: it is saved when you go home");
     this.Text("Tandem-HostWorld-Held", "Your V's co-op gains wait for the save you joined from: load it to get them");
     this.Text("Tandem-HostWorld-Waiting", "Co-op gains from an earlier session are kept: they wait for the save that session was joined from. Load it to get them");
+    this.Text("Tandem-Menu-SetAside", "Set aside earlier co-op gains");
+    this.Text("Tandem-HostWorld-SetAsideAsk", "Set aside {1} earlier co-op record(s)? No V gets them any more; their files stay");
+    this.Text("Tandem-HostWorld-SetAside", "{1} earlier co-op record(s) set aside");
     this.Text("Tandem-Strand-Back", "Back where you joined: {1}'s story had you somewhere yours hasn't reached");
     this.Text("Tandem-HostWorld-SaveNow", "Your V's co-op gains are given but not saved yet: save now to keep them");
     this.Text("Tandem-HostWorld-StorageLocked", "Co-op: your stash and car trunks stay as your own save has them: nothing goes in or out in the host's world");
@@ -1670,6 +1673,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-HostWorld-Carried", "Vous êtes dans le monde de l'hôte. Votre V a ce qu'il a gagné à la dernière session : ce sera sauvegardé à votre retour");
     this.Text("Tandem-HostWorld-Held", "Les gains de coop de votre V attendent la sauvegarde d'où vous avez rejoint : chargez-la pour les obtenir");
     this.Text("Tandem-HostWorld-Waiting", "Les gains de coop d'une session précédente sont gardés : ils attendent la sauvegarde d'où cette session a été rejointe. Chargez-la pour les obtenir");
+    this.Text("Tandem-Menu-SetAside", "Mettre de côté les anciens gains de coop");
+    this.Text("Tandem-HostWorld-SetAsideAsk", "Mettre de côté {1} ancien(s) enregistrement(s) de coop ? Plus aucun V ne les reçoit ; leurs fichiers restent");
+    this.Text("Tandem-HostWorld-SetAside", "{1} ancien(s) enregistrement(s) de coop mis de côté");
     this.Text("Tandem-Strand-Back", "De retour là où vous avez rejoint : l'histoire de {1} vous avait mené là où la vôtre n'est pas encore");
     this.Text("Tandem-HostWorld-SaveNow", "Les gains de coop de votre V sont donnés mais pas encore sauvegardés : sauvegardez pour les garder");
     this.Text("Tandem-HostWorld-StorageLocked", "Coop : votre planque et vos coffres de voiture restent tels que votre sauvegarde les a : rien n'y entre ni n'en sort dans le monde de l'hôte");
