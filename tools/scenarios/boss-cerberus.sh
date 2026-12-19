@@ -1,5 +1,6 @@
 # Two games: Cerberus (q305) as vanilla runs it, hunting the partner: the host's boss detects and targets the partner, its grab (its only attack, a kill) lands on the partner's game and the partner's V goes out and gets up, its scan heard by the partner's proxy, the partner cloaked seen cloaked, the partner's hits leave it unhurt on both games, its scripted kill done to the partner's V on the partner's game, its removal on both
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
+# regression: passed in game 2026-12-06 (passes.txt, instance a)
 # needs two games
 # BOSS_RECORD: another Character record (or kind:boss|chimera|cerberus,
 # name:PART, as `boss spawn` takes it); default kind:cerberus.
