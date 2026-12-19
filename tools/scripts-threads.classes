@@ -37,6 +37,7 @@ Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DismembermentComponent < IComponent < IScriptable
 DisplayGlass < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DisposalDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+DroneComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 DropEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
 ElectricLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 ExplosiveDeviceControllerPS < BasicDistractionDeviceControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable

@@ -720,11 +720,11 @@ public class TandemBosses {
     let heard = TandemFight.TakeBossAiEvents();
     for event in heard {
       let npc = TandemHacks.NpcOf(this.m_game, event.entity);
-      let body = npc != 0u ? this.Find(npc) : null;
-      // Ours only: a proxy hears the events its owner sends it (NpcAnims).
-      if IsDefined(body) && body.own && npcs.Owns(npc) {
+      // Ours only, a boss or not (a drone's pose): a proxy hears the events
+      // its owner sends it (NpcAnims); one we do not send is dropped there.
+      if npc != 0u && npcs.Owns(npc) {
         if npcs.Anims().AiEvent(npc, event.name, event.pulse) {
-          TandemNative.Log(s"bosses: our boss \(npc)'s AI event \(NameToString(event.name)) to its proxies\(event.pulse ? " (a pulse)" : "")");
+          TandemNative.Log(s"bosses: our npc \(npc)'s AI event \(NameToString(event.name)) to its proxies\(event.pulse ? " (a pulse)" : "")");
         }
       }
     }
@@ -1263,6 +1263,20 @@ protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
 protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
   let result = wrappedMethod(aiEvent);
   TandemBosses.Heard(this.GetOwner(), this.GetClassName(), aiEvent);
+  return result;
+}
+
+// A drone's combat and relaxed poses: its behaviour's AI events, which its
+// DroneComponent turns into the pose's animation feature (final.reds 2.51:
+// 290603). Only those two: its other events are its ReactionManager's (a
+// reprimand, a pending reaction), the owner's alone.
+// job thread safe: it calls the wrapped handler and queues the event's name (TandemBosses.Heard: a native that only queues).
+@wrapMethod(DroneComponent)
+protected cb func OnAIEvent(aiEvent: ref<AIEvent>) -> Bool {
+  let result = wrappedMethod(aiEvent);
+  if IsDefined(aiEvent) && (Equals(aiEvent.name, n"CombatPose") || Equals(aiEvent.name, n"RelaxedPose")) {
+    TandemBosses.Heard(this.GetOwner(), this.GetClassName(), aiEvent);
+  }
   return result;
 }
 

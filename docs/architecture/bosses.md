@@ -143,7 +143,8 @@ of the boss's own machinery from that word.
   `aiSeq`): the events a boss's behaviour sends its own components (Oda's
   `BladesOn`/`BladesOff`/`StealthMode`, Kurt's `KnifeOn`/`KnifeOff` and
   `ScannerOn`/`ScannerOff`, Cerberus's `CerberusScan`, eye flares, a
-  scanner's `ScanShort`/`ScanLong`/`ScanDanger`/`StopScanning`) are heard on
+  scanner's `ScanShort`/`ScanLong`/`ScanDanger`/`StopScanning`; a drone's
+  `CombatPose`/`RelaxedPose`, any drone's) are heard on
   the owner (a wrap of each component's `OnAIEvent` queues the name:
   `TandemFight.QueueBossAiEvent` with the component's class), sent with
   the NPC's animation states once however many of its components heard it
@@ -283,8 +284,10 @@ master)`; `workDynamicSyncBindCommandData`, `workSyncAnimClip` in RTTI).
    component or AI script starts one on its target, and what a behaviour
    tree's `AIUseWorkspotCommand` plays is in its data, not in a script. A
    proxy already replays its NPC's half (`NpcAnim.workspot`); the V's half,
-   the pair's other entry, is not in the NPC's workspot instance. So it is
-   not built; the owner registers it when it happens (`boss state`
+   the pair's other entry, is not in the NPC's workspot instance. So the
+   pair with the puppet on the owner's screen is not built (its device or
+   reference, workspots and sync name are the behaviour's data, readable
+   only in game); the owner registers it when it happens (`boss state`
    fallback: a boss in a workspot with a puppet within 3 m), for the
    in-game runs to name the record. In game (§13.206) the owner's boss
    (Sasquatch, the animals' boss, Cerberus) starts its grab at the puppet
@@ -325,9 +328,13 @@ attack … starts at puppet`, `… action fails on its condition`) say what
    sampled twice a second.
 5. **Weak spots are not scaled** (above: on purpose, to revisit with the
    first group fight).
-6. **AI events of other components** than the five wrapped (a drone's, a
-   non-boss NPC's) are not forwarded: only a boss's are (`TandemBosses`
-   finds the NPC among its bosses).
+6. **AI events of other components**: the five boss components' and a
+   drone's poses (`DroneComponent`'s `CombatPose`, `RelaxedPose`, its pose
+   animation feature; final.reds 2.51:290603) go to the proxies of any NPC
+   we own, boss or not (not run in game: no drone record is checked for a
+   scenario yet). The only other vanilla handler,
+   `ReactionManagerComponent`'s (a reprimand, a pending reaction), is the
+   owner's: not forwarded, on purpose.
 
 ## In-game checklist
 
