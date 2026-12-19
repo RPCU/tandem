@@ -2825,6 +2825,7 @@ private:
 //                                SPEAKER: host for our V, or a name)
 //   hide                         the last line goes
 //   hub ID TITLE|OPTION|...      a choice hub (no options: closed)
+//   timedhub ID SECONDS TITLE|OPTION|...  the same, timed (its timer begins as it is sent)
 //   pick ID INDEX                the host picks (every hub closes)
 //   hover ID INDEX               the host's cursor on an option (marked on
 //                                the guests' hubs)
@@ -3151,9 +3152,17 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
     }
     if (step.verb == "hide")
       return proto::Subtitle{.line = lastLine, .flags = proto::kLineHide};
-    if (step.verb == "hub" && !a.empty()) {
+    // `timedhub ID SECONDS TITLE|…`: the game's timed hub (its timer begins
+    // as it is sent).
+    if ((step.verb == "hub" || step.verb == "timedhub") && !a.empty()) {
+      const bool timed = step.verb == "timedhub" && a.size() >= 2;
       proto::ChoiceHub hub{.hub = std::stoi(a[0])};
-      const auto rest = step.rest.substr(step.rest.find(a[0]) + a[0].size());
+      auto after = step.rest.find(a[0]) + a[0].size();
+      if (timed) {
+        hub.timedSeconds = std::stof(a[1]);
+        after = step.rest.find(a[1], after) + a[1].size();
+      }
+      const auto rest = step.rest.substr(after);
       if (const auto bar = rest.find('|'); bar != std::string::npos) {
         hub.title = rest.substr(rest.find_first_not_of(' '), bar - rest.find_first_not_of(' '));
         std::size_t start = bar + 1;
@@ -8846,8 +8855,12 @@ int main(int argc, char **argv) {
             for (const auto &[id, info] : endpoint->Players())
               if (id != endpoint->You())
                 endpoint->SendStory(*message, id);
-          } else
+          } else {
+            if (auto *hub = std::get_if<tandem::proto::ChoiceHub>(&*message);
+                hub && hub->timedSeconds > 0.f)
+              hub->timedStartUs = endpoint->HostNowUs();
             endpoint->SendStory(*message);
+          }
           Log("story step: {} {}", step.verb, step.rest);
         } else
           Log("story step not understood: {} {}", step.verb, step.rest);

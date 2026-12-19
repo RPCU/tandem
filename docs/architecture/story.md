@@ -249,8 +249,19 @@ not drawn on …: WHY` once per reason. The widget has one cursor, the
     board touched then: a stand-in shown or closed while the game's own hub
     is active is on the widget alone, never written over the game's hubs
     (which took a vendor's options off for a frame at least; read offline
-    2026-12-16, not run). To see in game: the tag against
-    the game's own, the options of a timed hub. Test: `tandem-peer join
+    2026-12-16, not run). A timed hub (the game's own timer,
+    `ListChoiceHubData.timeProvider`) goes with its length and when it
+    began on the host clock (`proto::ChoiceHub` `timedSeconds`,
+    `timedStartUs`, `story::TimedStart`); a guest's stand-in, which has no
+    time provider, gets the game's own timer bar in its hub widget
+    (`DialogHubLogicController.TandemTimer`, as vanilla's `SetupTimeBar`),
+    run as far as the host's (`story::TimedProgress`); the host's game
+    closes it when it runs out (2026-12-19, not run: scenario
+    `story-probe-moment-timed`, the mock's story verb `timedhub`). Our hub
+    or its marks undrawn for a reason of ours (no choice widget, no hub of
+    that id, its options never spawned) past 3 s registers the fallback
+    `choice widget` once per hub (`story::ChoiceDrawFailed`); the log
+    lines stay. To see in game: the tag against the game's own. Test: `tandem-peer join
 --hover N` (the mock's cursor on option N of every hub), the story verb
     `hover ID INDEX` (the mock host's). The host's test hub (`cmd story
 hub`) is held until `story hub close` (the test reset drops it).
