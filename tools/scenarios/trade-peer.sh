@@ -40,6 +40,9 @@ expect 'trade: .* accepted' 10
 cmd trade give Items.CommonMaterial1 2
 expect 'trade: give Items.CommonMaterial1 x2: true' 10
 expect_peer 'trade: their side: 1 stacks, 0 eddies' 10
+# Our side of the screen, if it is up: what is all on the table left out,
+# our ammunition listed (trade.md, Open 2 and 5).
+note "$(since | grep -E 'trade: our side of the screen lists' | tail -1)"
 # What is not for trade is refused with its reason (our money has its own line).
 cmd trade give Items.money 1
 expect 'trade: Items.money not put on the table: eddies have their own line' 10

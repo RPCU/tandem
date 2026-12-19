@@ -48,7 +48,7 @@
 // KIND: door autodoor (opens itself) lift camera turret sentry (not the
 // police's) barrel (whole) mine (a placed trap, whole) ap radio vending
 // billboard tv speaker jukebox arcade light fusebox generator activated
-// any, or a device's entity (hex, as near names it: the partner goes to our
+// locker (a club's security locker) any, or a device's entity (hex, as near names it: the partner goes to our
 // door, locked or not in its world). near and
 // goto look 200 m around our V (goto puts it beside the device, or M m from
 // it on our side), the rest 40 m.
@@ -2477,6 +2477,11 @@ public class TandemDevices extends ScriptableSystem {
     if Equals(kind, "activated") {
       return IsDefined(ps as ActivatedDeviceControllerPS);
     }
+    // A club's or a venue's security locker (VRecord.reds, "security
+    // lockers").
+    if Equals(kind, "locker") {
+      return IsDefined(ps as SecurityLockerControllerPS);
+    }
     return false;
   }
 
@@ -2576,7 +2581,7 @@ public class TandemDevices extends ScriptableSystem {
       j += 1;
     }
     TandemNative.Log(s"fixture: devices within \(radius) m: \(total) (\(listed))");
-    let kinds: array<String> = ["door", "autodoor", "lift", "camera", "turret", "sentry", "nest", "barrel", "mine", "ap", "radio", "vending", "billboard", "tv", "speaker", "jukebox", "arcade", "light", "fusebox", "generator", "activated"];
+    let kinds: array<String> = ["door", "autodoor", "lift", "camera", "turret", "sentry", "nest", "barrel", "mine", "ap", "radio", "vending", "billboard", "tv", "speaker", "jukebox", "arcade", "light", "fusebox", "generator", "activated", "locker"];
     for kind in kinds {
       let distance = 200.0;
       let device = this.Nearest(kind, distance);
