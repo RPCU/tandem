@@ -38,6 +38,19 @@ public native struct TandemActivityStep {
   native let track: Bool;
 }
 
+// The host's pin on an entity of its tracked objective (HostPins): the
+// objective's and its phase's path hashes, the NPC it is on (0: another
+// entity), the pin's gamedataMappinVariant, where it is on the host's game.
+public native struct TandemQuestPin {
+  native let objective: Uint32;
+  native let phase: Uint32;
+  native let npc: Uint32;
+  native let variant: Int32;
+  native let x: Float;
+  native let y: Float;
+  native let z: Float;
+}
+
 public native struct TandemStoryEvent {
   // 1 in the session (player: us, hash: the host), 2 session ended,
   // 3 player joined, 4 player left;
@@ -71,6 +84,8 @@ public native struct TandemStoryEvent {
   // 47 the host's open-world activities done changed (player: the host,
   // index: how many; shown on our pins by TandemStory.ActivitiesSteps);
   // 48 the host passed a point of no return (player: the host; told once);
+  // 49 the host's objectives changed (player: the host, index: counters,
+  // extra: pins; read by HostCounter and HostPins);
   // scene replay (a guest; docs/architecture/scene-replay.md):
   // 50 the host's scene begins (line: the scene, hash: its play, state: the
   // host's tier, flags: 1 skipping 2 held 8 staged, duration: seconds it has
@@ -428,6 +443,21 @@ public native class TandemStory extends IScriptable {
   // (story::CreditsEndSession).
   public static native func NoteCredits() -> Void;
   public static native func CreditsEndSession(inSession: Bool) -> Bool;
+  // Objectives a guest can read (story-coop.md plan 5). Host: an objective's
+  // counter changed (the journal's callback, any thread: queued), taken on
+  // the tick; the set built, sent when it is news (story::ObjectivesNews).
+  public static native func CounterSeen(objective: Uint32) -> Void;
+  public static native func CountersSeen() -> array<Uint32>;
+  public static native func ObjectivesBegin() -> Void;
+  public static native func ObjectiveCounter(objective: Uint32, value: Int32) -> Void;
+  public static native func ObjectivePin(objective: Uint32, phase: Uint32, npc: Uint32, variant: Int32, x: Float, y: Float, z: Float) -> Void;
+  public static native func ObjectivesSend() -> Bool;
+  // Guest: the host's counter of an objective (-1: none said; any thread),
+  // its pins, and what to do for one (story::PinFor: 0 the game's own pin,
+  // 1 ours on the NPC's proxy, 2 ours where the host's is).
+  public static native func HostCounter(objective: Uint32) -> Int32;
+  public static native func HostPins() -> array<TandemQuestPin>;
+  public static native func PinFor(proxyHere: Bool, ownDistance: Float) -> Int32;
   // A lock on our own fast travel (its reason) holds a join of another
   // player: a moment's always, a quest's unless our story is frozen
   // (story::JoinHeldBy).

@@ -218,6 +218,32 @@ TEST_CASE("the story record keeps the host's prefabs and every player's gates fo
   CHECK(record.Digest() == none);
 }
 
+TEST_CASE("the story record keeps the host's objectives for joiners") {
+  story::Record record;
+  const auto none = record.Digest();
+  CHECK(record.ForJoiner().empty());
+  // The first word, an empty set too, is news and is said to a joiner.
+  CHECK(record.Note(proto::QuestObjectives{.player = 1}));
+  CHECK_FALSE(record.Note(proto::QuestObjectives{.player = 1}));
+  CHECK(record.ForJoiner().size() == 1);
+  const auto empty = record.Digest();
+  CHECK(empty != none);
+  CHECK(record.Note(proto::QuestObjectives{.player = 1, .counters = {{5, 2}}}));
+  const auto counted = record.Digest();
+  CHECK(counted != empty);
+  // A pin's place moves too often for the digest: its objective and NPC count.
+  proto::QuestObjectives pinned{.player = 1, .counters = {{5, 2}}, .pins = {{.objective = 5}}};
+  CHECK(record.Note(pinned));
+  const auto withPin = record.Digest();
+  CHECK(withPin != counted);
+  pinned.pins[0].position.x = 40.f;
+  CHECK(record.Note(pinned));
+  CHECK(record.Digest() == withPin);
+  const auto joiner = record.ForJoiner();
+  REQUIRE(joiner.size() == 1);
+  CHECK(std::get<proto::QuestObjectives>(joiner[0]) == pinned);
+}
+
 TEST_CASE("world prefabs and story gates through the endpoints") {
   const auto port = NextPort();
   std::string error;

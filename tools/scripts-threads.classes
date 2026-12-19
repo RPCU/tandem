@@ -4,6 +4,7 @@
 # with `tools/scripts-threads.py --classes VANILLA.reds` when a class is wrapped
 # for the first time, or add its line by hand (a class the decompiled scripts
 # do not declare: its name alone).
+ABaseQuestObjectiveWrapper < AJournalEntryWrapper < ABaseWrapper < IScriptable
 AIActionTarget < IScriptable
 AIDeathReactionsTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 AIHitReactionTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
@@ -99,7 +100,9 @@ PoliceAgentRegistry < IScriptable
 PopupsManager < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 PreventionSystem < ScriptableSystem < IScriptableSystem < IScriptable
 ProjectileLauncherRound < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
+QuestDetailsObjectiveController < inkLogicController < inkILogicController < IScriptable
 QuestMappinController < BaseQuestMappinController < BaseInteractionMappinController < BaseMappinBaseController < inkLogicController < inkILogicController < IScriptable
+QuestTrackerObjectiveLogicController < inkLogicController < inkILogicController < IScriptable
 QuickHackMappinController < BaseInteractionMappinController < BaseMappinBaseController < inkLogicController < inkILogicController < IScriptable
 QuickMeleeEvents < WeaponEventsTransition < WeaponTransition < DefaultTransition < StateFunctor < IScriptable
 QuickSlotsManager < ScriptableComponent < GameComponent < IComponent < IScriptable

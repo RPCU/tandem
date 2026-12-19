@@ -45,6 +45,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace Red {
 RTTI_MAP_TYPE_NAME(CRUID, "CRUID");
@@ -127,7 +128,28 @@ struct TandemActivityStep {
   bool track{};
 };
 
+// The host's pin on an entity of its tracked objective, for a guest to show
+// (TandemStory.HostPins; proto::QuestPin).
+struct TandemQuestPin {
+  std::uint32_t objective{};
+  std::uint32_t phase{};
+  std::uint32_t npc{};
+  std::int32_t variant{};
+  float x{}, y{}, z{};
+};
+static_assert(alignof(TandemQuestPin) <= 8, "the script VM aligns struct locals to 8");
+
 namespace {
+// Objectives a guest can read (story-coop.md plan 5). Host: the counters
+// whose change the journal's callback queued (CounterSeen, any thread;
+// taken on the tick), the set being built and the last one sent (game
+// thread). Guest: the host's set as it came (TakeEvents, game thread; read
+// by the trackers' wraps, any thread: HostCounter).
+std::mutex g_objectivesLock;
+std::vector<std::uint32_t> g_countersSeen;
+proto::QuestObjectives g_objectivesBuilt, g_objectivesSent;
+bool g_objectivesSaid{};
+proto::QuestObjectives g_hostObjectives;
 // Our V is undressed by its quest (NoteUndressed, from the stash's event
 // callbacks, any thread; read on the tick by PrivateUndressed).
 std::atomic_bool g_undressed{false};
@@ -168,6 +190,7 @@ enum Kind : std::int32_t {
   kGates = 46,
   kOpenWorld = 47,
   kNoReturn = 48,
+  kObjectives = 49,
   kSceneBegin = 50,
   kSceneChange = 51,
   kSceneEnd = 52,
@@ -340,6 +363,13 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     Story::Get().ListenStage() = {};
     Runtime::Get().ForgetActorPoses();
     Story::Get().ClearCamera();
+    {
+      std::scoped_lock lock(g_objectivesLock);
+      g_hostObjectives = {};
+      g_objectivesSent = {};
+      g_objectivesSaid = false;
+      g_countersSeen.clear();
+    }
     out.EmplaceBack(TandemStoryEvent{.kind = kEnded});
     return;
   case K::Joined:
@@ -490,6 +520,16 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     out.EmplaceBack(TandemStoryEvent{.kind = kOpenWorld,
                                      .player = done->player,
                                      .index = static_cast<std::int32_t>(done->markers.size())});
+  } else if (const auto *objectives = std::get_if<proto::QuestObjectives>(&m)) {
+    {
+      std::scoped_lock lock(g_objectivesLock);
+      g_hostObjectives = *objectives;
+    }
+    out.EmplaceBack(
+        TandemStoryEvent{.kind = kObjectives,
+                         .player = objectives->player,
+                         .index = static_cast<std::int32_t>(objectives->counters.size()),
+                         .extra = static_cast<std::int32_t>(objectives->pins.size())});
   } else if (std::holds_alternative<proto::NoReturn>(m)) {
     constexpr proto::PlayerId host = 1; // the story's: the host's (always player 1)
     out.EmplaceBack(TandemStoryEvent{.kind = kNoReturn, .player = host});
@@ -2210,6 +2250,83 @@ struct TandemStory : Red::IScriptable {
   }
   // From any thread (the final boards' menu scenario): the credits roll.
   static void NoteCredits() { g_credits.store(true, std::memory_order_relaxed); }
+
+  // ---- objectives a guest can read (story-coop.md plan 5) ----
+
+  // Host, any thread (the journal's Counter callback): that objective's
+  // counter changed; read on the tick.
+  static void CounterSeen(std::uint32_t objective) {
+    std::scoped_lock lock(g_objectivesLock);
+    if (g_countersSeen.size() < proto::kMaxObjectiveCounters * 4)
+      g_countersSeen.push_back(objective);
+  }
+
+  // Host, the tick: the objectives whose counter changed since (each once).
+  static Red::DynArray<std::uint32_t> CountersSeen() {
+    std::vector<std::uint32_t> seen;
+    {
+      std::scoped_lock lock(g_objectivesLock);
+      seen.swap(g_countersSeen);
+    }
+    std::ranges::sort(seen);
+    seen.erase(std::unique(seen.begin(), seen.end()), seen.end());
+    Red::DynArray<std::uint32_t> out;
+    for (const auto objective : seen)
+      out.PushBack(objective);
+    return out;
+  }
+
+  // Host, the tick: the set being built, then each counter and pin of it.
+  static void ObjectivesBegin() { g_objectivesBuilt = {}; }
+  static void ObjectiveCounter(std::uint32_t objective, std::int32_t value) {
+    if (g_objectivesBuilt.counters.size() < proto::kMaxObjectiveCounters)
+      g_objectivesBuilt.counters.push_back({objective, value});
+  }
+  static void ObjectivePin(std::uint32_t objective, std::uint32_t phase, std::uint32_t npc,
+                           std::int32_t variant, float x, float y, float z) {
+    if (g_objectivesBuilt.pins.size() < proto::kMaxQuestPins)
+      g_objectivesBuilt.pins.push_back({objective, phase, npc,
+                                        static_cast<std::uint8_t>(std::clamp(variant, 0, 255)),
+                                        proto::Vec3{x, y, z}});
+  }
+  // The set built goes to the guests if it is news (story::ObjectivesNews),
+  // or the first of the session; true: sent.
+  static bool ObjectivesSend() {
+    auto set = g_objectivesBuilt;
+    std::ranges::stable_sort(set.counters, {}, &proto::ObjectiveCounter::objective);
+    std::ranges::stable_sort(set.pins, {}, &proto::QuestPin::objective);
+    if (g_objectivesSaid && !story::ObjectivesNews(g_objectivesSent, set))
+      return false;
+    g_objectivesSaid = true;
+    g_objectivesSent = set;
+    Story::Get().Send(std::move(set));
+    return true;
+  }
+
+  // Guest, any thread: the host's counter of that objective (-1: none said).
+  static std::int32_t HostCounter(std::uint32_t objective) {
+    std::scoped_lock lock(g_objectivesLock);
+    for (const auto &counter : g_hostObjectives.counters)
+      if (counter.objective == objective)
+        return counter.value;
+    return -1;
+  }
+
+  // Guest, the tick: the host's pins.
+  static Red::DynArray<TandemQuestPin> HostPins() {
+    std::scoped_lock lock(g_objectivesLock);
+    Red::DynArray<TandemQuestPin> out;
+    for (const auto &pin : g_hostObjectives.pins)
+      out.PushBack({pin.objective, pin.phase, pin.npc, pin.variant, pin.position.x, pin.position.y,
+                    pin.position.z});
+    return out;
+  }
+
+  // Guest, the tick: what to do for the host's pin (story::PinFor).
+  static std::int32_t PinFor(bool proxyHere, float ownDistance) {
+    return story::PinFor(proxyHere, ownDistance);
+  }
+
   // Game thread, each tick: the credits began since the last call and we
   // are in a session: it ends now (story::CreditsEndSession).
   static bool CreditsEndSession(bool inSession) {
@@ -2333,6 +2450,16 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivityStep, "TandemActivityStep", {
   RTTI_PROPERTY(marker);
   RTTI_PROPERTY(phase);
   RTTI_PROPERTY(track);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemQuestPin, "TandemQuestPin", {
+  RTTI_PROPERTY(objective);
+  RTTI_PROPERTY(phase);
+  RTTI_PROPERTY(npc);
+  RTTI_PROPERTY(variant);
+  RTTI_PROPERTY(x);
+  RTTI_PROPERTY(y);
+  RTTI_PROPERTY(z);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
@@ -2547,6 +2674,15 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrivateForced);
   RTTI_METHOD(NoteCredits);
   RTTI_METHOD(CreditsEndSession);
+  RTTI_METHOD(CounterSeen);
+  RTTI_METHOD(CountersSeen);
+  RTTI_METHOD(ObjectivesBegin);
+  RTTI_METHOD(ObjectiveCounter);
+  RTTI_METHOD(ObjectivePin);
+  RTTI_METHOD(ObjectivesSend);
+  RTTI_METHOD(HostCounter);
+  RTTI_METHOD(HostPins);
+  RTTI_METHOD(PinFor);
   RTTI_METHOD(JoinHeldBy);
   RTTI_METHOD(NoteNoReturn);
   RTTI_METHOD(NoteNoReturnCheckpoint);

@@ -386,6 +386,7 @@
 {0x24b18dd786ull, "MinigameAction.NetworkCameraShutdown"},
 {0x24b1c90490ull, "GameplayRestriction.PhoneInterrupted"},
 {0x24b4aa89a8ull, "BaseStatusEffect.DismemberedHandLeft"},
+{0x24b8cc2e83ull, "Mappins.QuestDynamicMappinDefinition"},
 {0x24c72a1943ull, "BaseStatusEffect.DismemberedLegRight"},
 {0x24ca24c75dull, "GameplayRestriction.VehicleBlockExit"},
 {0x24ef69a40full, "Vehicle.v_standard25_mizutani_hozuki"},

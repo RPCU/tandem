@@ -2550,6 +2550,36 @@ TEST_CASE("the host past a point of no return: a story one-shot, reliable, appen
   CHECK_FALSE(Decode(Encode(NoReturn{.how = 3})).has_value());
 }
 
+TEST_CASE("the host's objectives: a story message, reliable, kept, appended") {
+  const QuestObjectives objectives{
+      .player = 1,
+      .counters = {{.objective = 5, .value = 2}, {.objective = 9, .value = 0}},
+      .pins = {
+          {.objective = 9, .phase = 4, .npc = 77, .variant = 3, .position = {10.f, -2.5f, 31.f}}}};
+  RoundTrips(objectives);
+  RoundTrips(QuestObjectives{.player = 1});
+  CHECK(Message(objectives).index() == Message(WorldRewound{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(objectives)) == "QuestObjectives");
+  CHECK(ChannelOf(objectives) == Channel::Event);
+  CHECK(IsReliable(objectives));
+  CHECK(IsStory(objectives));
+  CHECK_FALSE(tandem::consistency::IsOneShot(objectives));
+  // Unsorted, repeated, an objective 0, a pin nowhere, too many: refused.
+  CHECK_FALSE(Decode(Encode(QuestObjectives{.counters = {{9, 1}, {5, 1}}})).has_value());
+  CHECK_FALSE(Decode(Encode(QuestObjectives{.counters = {{5, 1}, {5, 2}}})).has_value());
+  CHECK_FALSE(Decode(Encode(QuestObjectives{.counters = {{0, 1}}})).has_value());
+  QuestObjectives nowhere{.pins = {{.objective = 3}}};
+  nowhere.pins[0].position.y = std::numeric_limits<float>::infinity();
+  CHECK_FALSE(Decode(Encode(nowhere)).has_value());
+  QuestObjectives many;
+  for (std::uint32_t i = 0; i <= kMaxQuestPins; ++i)
+    many.pins.push_back({.objective = i + 1});
+  CHECK_FALSE(Decode(Encode(many)).has_value());
+  many.pins.pop_back();
+  CHECK(Decode(Encode(many)).has_value());
+}
+
 TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
   const WorldRewound rewound{.loads = 2, .deaths = 41};
   RoundTrips(rewound);

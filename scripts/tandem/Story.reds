@@ -28,6 +28,8 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_journal: wref<JournalManager>;
   private let m_phone: ref<TandemPhone>;
   private let m_dialogue: ref<TandemDialogue>;
+  // Objectives a guest can read: counters and the tracked pin (Objectives.reds).
+  private let m_objectives: ref<TandemObjectives>;
   private let m_scenes: ref<TandemScenes>;
   // Listen in (Listen.reds): our minor conversations for the players near,
   // theirs for us. What our V's scene is to the others: 0 open, 1 listened
@@ -252,6 +254,8 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_phone.Start(this.GetGameInstance(), this);
     this.m_dialogue = new TandemDialogue();
     this.m_dialogue.Start(this.GetGameInstance(), this);
+    this.m_objectives = new TandemObjectives();
+    this.m_objectives.Start(this.GetGameInstance(), this.m_journal);
     // The ledger as this save has it (and the rewards of a save from
     // before it).
     TandemStory.CarryLoad(this.m_ledger);
@@ -402,6 +406,9 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     if IsDefined(this.m_dialogue) {
       this.m_dialogue.Stop();
+    }
+    if IsDefined(this.m_objectives) {
+      this.m_objectives.Stop();
     }
     if IsDefined(this.m_phone) {
       this.m_phone.Stop();
@@ -873,6 +880,9 @@ public class TandemStorySystem extends ScriptableSystem {
         case 33:
           this.m_dialogue.OnEvent(event);
           break;
+        case 49:
+          this.m_objectives.OnHostObjectives();
+          break;
         case 40:
           this.NoteTier(event.player, event.state, event.flags);
           if event.player == this.m_host && !this.m_isHost {
@@ -986,6 +996,7 @@ public class TandemStorySystem extends ScriptableSystem {
     TandemNative.Log("story: hosting the story");
     this.Listen();
     this.m_dialogue.HostStart();
+    this.m_objectives.HostStart();
     this.m_snapshotOwed = true;
     this.m_trackedOwed = true;
   }
@@ -1008,6 +1019,7 @@ public class TandemStorySystem extends ScriptableSystem {
         ArrayPush(notify, false);
       }
       TandemStory.SendJournal(true, hashes, states, notify);
+      this.m_objectives.FromSnapshot(hashes);
       ArrayClear(this.m_changedHashes);
       ArrayClear(this.m_changedStates);
       ArrayClear(this.m_changedNotify);
@@ -1031,6 +1043,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_scenes.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate, this.m_dialogue.HubOpen());
     // The restrictions on our V a guest beside it shares.
     this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
+    this.m_objectives.HostTick(this.Now());
     // Our scripted moment, for the guests beside us to watch (Spectate.reds).
     // A conversation listened in is no moment to watch: the players near
     // hear it, one who walks off leaves it (scene-replay.md §14), never
@@ -1194,6 +1207,7 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   private func GuestTick() -> Void {
+    this.m_objectives.GuestTick(this.Now());
     // An autosave may have been queued since (a quest checkpoint of an
     // open-world phase): dropped every few seconds while locked.
     if this.m_saveLocked && TandemStory.AutosaveDue(this.Now(), this.m_lastAutosaveDrop) {
@@ -1490,6 +1504,7 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     this.m_phone.Close();
     this.m_dialogue.Close();
+    this.m_objectives.ClearPins();
     this.m_scenes.Leave();
     this.m_listen.Leave();
     this.m_spectate.Leave();
@@ -2528,6 +2543,10 @@ public class TandemStorySystem extends ScriptableSystem {
       TandemNative.Log(TandemStory.CarryReport());
     } else if Equals(command, "story carry") {
       TandemNative.Log(TandemStory.CarryReport());
+    } else if Equals(command, "story objectives") || Equals(command, "story objectives test") {
+      // What a guest's tracker reads of the host's objectives; test: the
+      // host's tracked objective said with a counter of 3 (story-probe-objective).
+      this.m_objectives.Command(Equals(command, "story objectives test"), this.m_isHost);
     } else if StrBeginsWith(command, "story call") || StrBeginsWith(command, "story line") || StrBeginsWith(command, "story hub") {
       if StrBeginsWith(command, "story call") {
         this.m_phone.Command(command);
