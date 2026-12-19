@@ -1279,7 +1279,7 @@ the join; `hostworld-save` the same after the player's save.
 
 ### Safety
 
-- `tandem.ini` `host_world = on|off` (on by default since 2026-11-30: the overlay crash of 2026-11-29, a guest dead 2–3 s after the overlay applied at exe+0x22ca442, is gone since #349, none in 26 runs; hostworld-crash-facts 5/5 on 8e5b337e, hostworld-leave 3/3 after #379 and #380: runs before those scenarios' current checks, which `coverage.md` records as not run): off, the guest keeps its own
+- `tandem.ini` `host_world = on|off` (on by default since 2026-11-30, on patch 2.50: the overlay crash of 2026-11-29, a guest dead 2–3 s after the overlay applied at exe+0x22ca442, was gone since #349, none in 26 runs; hostworld-crash-facts 5/5 on 8e5b337e, hostworld-leave 3/3 after #379 and #380, runs before those scenarios' current checks, which `coverage.md` records as not run; on 2.51 not run): off, the guest keeps its own
   world and the old leave steps (`leave`, `progression.md`). The test
   roles (`tools/game.sh role`) set it off, so every other scenario keeps
   its guest in its own world; the `hostworld-*` scenarios turn it on.
