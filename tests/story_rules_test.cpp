@@ -177,6 +177,34 @@ TEST_CASE("story rules: the credits end the session of the game they roll on") {
   CHECK_FALSE(story::CreditsEndSession(false, true));
 }
 
+TEST_CASE("story rules: a timed hub's timer, the host's on a guest") {
+  // Untimed: nothing begins, nothing runs.
+  CHECK(story::TimedStart(0.f, 0.5f, 10'000'000) == 0);
+  CHECK(story::TimedProgress(0.f, 5'000'000, 10'000'000) == 0.f);
+  // 10 s, a quarter run on the host at 20 s: begun at 17.5 s.
+  const auto start = story::TimedStart(10.f, 0.25f, 20'000'000);
+  CHECK(start == 17'500'000);
+  // The guest hears it at 21 s: 35 % run; at 30 s it ran out.
+  CHECK(story::TimedProgress(10.f, start, 21'000'000) == doctest::Approx(0.35f));
+  CHECK(story::TimedProgress(10.f, start, 30'000'000) == 1.f);
+  // A clock behind the start (a guest's estimate a little short): not begun.
+  CHECK(story::TimedProgress(10.f, start, 17'000'000) == 0.f);
+  // Progress outside 0 to 1 is held to it; a start never reads "untimed".
+  CHECK(story::TimedStart(10.f, 2.f, 20'000'000) == 10'000'000);
+  CHECK(story::TimedStart(10.f, 1.f, 5'000'000) == 1);
+}
+
+TEST_CASE("story rules: the choice widget's failures, registered after a grace") {
+  // Ours to fix: no widget, no hub of that id, its options never spawned.
+  for (const int why : {-1, 1, 2}) {
+    CHECK_FALSE(story::ChoiceDrawFailed(why, 0.5f));
+    CHECK(story::ChoiceDrawFailed(why, story::kChoiceDrawGrace));
+  }
+  // The game's choice: a hidden hub, a hidden widget (a menu); drawn.
+  for (const int why : {0, 3, 4})
+    CHECK_FALSE(story::ChoiceDrawFailed(why, 60.f));
+}
+
 TEST_CASE("story rules: our own fast travel locks and a join of another player") {
   // A moment that passes holds a join, frozen story or not.
   for (const auto *moment :

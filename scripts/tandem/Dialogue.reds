@@ -49,6 +49,13 @@ public class TandemDialogue {
   private let m_listening: Bool;
   private let m_holdSaid: Int32;
   private let m_marksWhy: String;
+  // Either: why the choice widget does not draw our held hub (0: it does;
+  // the codes of TandemWhy), and how long our hub or its marks have stayed
+  // undrawn for a reason of ours (-1: drawn), the hub whose failure was
+  // registered (story::ChoiceDrawFailed, fallback `choice widget`).
+  private let m_holdWhy: Int32;
+  private let m_drawFailSince: Float;
+  private let m_drawFailSaid: Int32;
 
   // Guest: the host's hub as it arrives, and what we show.
   private let m_pendingHub: Int32;
@@ -57,6 +64,12 @@ public class TandemDialogue {
   private let m_pendingTitle: String;
   private let m_pendingTexts: array<String>;
   private let m_pendingTypes: array<Int32>;
+  // A timed hub's timer as the host's runs (0: not timed): its seconds, the
+  // share run when it came; shown, its seconds and when it runs out here.
+  private let m_pendingTimed: Float;
+  private let m_pendingProgress: Float;
+  private let m_timedSeconds: Float;
+  private let m_timedEndsAt: Float;
   private let m_shown: Bool;
   private let m_shownHub: Int32;
   private let m_cursor: Int32;
@@ -97,6 +110,8 @@ public class TandemDialogue {
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
     this.m_story = story;
+    this.m_drawFailSince = -1.0;
+    this.m_drawFailSaid = -1;
     // Our own board from the start: the overheard lines of proxies are
     // logged (OnOwnLine), and a line another game sends is shown once.
     if !this.m_ownListening {
@@ -146,7 +161,7 @@ public class TandemDialogue {
     }
     let none: array<String>;
     let noTypes: array<Int32>;
-    TandemStory.SendHub(0, 0, "", none, noTypes, 0.0);
+    TandemStory.SendHub(0, 0, "", none, noTypes, 0.0, 0.0);
   }
 
   // The host's hub is up: its scene waits for the choice (Scenes.reds).
@@ -278,7 +293,15 @@ public class TandemDialogue {
       if hub.id == this.m_activeHub && ArraySize(hub.choices) > 0 {
         let texts: array<String>;
         let types: array<Int32>;
-        let key = s"\(hub.id) \(hub.title)";
+        // A timed hub (the game's own timer): its length and the share run,
+        // for the guests' timer to run with ours.
+        let timed = 0.0;
+        let progress = 0.0;
+        if IsDefined(hub.timeProvider) {
+          timed = hub.timeProvider.GetDuration();
+          progress = hub.timeProvider.GetCurrentProgress();
+        }
+        let key = s"\(hub.id) \(hub.title) \(timed > 0.0)";
         for choice in hub.choices {
           let bits = 0;
           let t = 0;
@@ -297,8 +320,8 @@ public class TandemDialogue {
         if this.m_sentOpen && Equals(key, this.m_sentKey) {
           return;
         }
-        TandemStory.SendHub(hub.id, hub.isPhoneLockActive ? 1 : 0, hub.title, texts, types, 0.0);
-        TandemNative.Log(s"choice: our hub \(hub.id) sent (\(ArraySize(texts)) options)");
+        TandemStory.SendHub(hub.id, hub.isPhoneLockActive ? 1 : 0, hub.title, texts, types, timed, progress);
+        TandemNative.Log(s"choice: our hub \(hub.id) sent (\(ArraySize(texts)) options\(timed > 0.0 ? s", timed \(timed) s" : ""))");
         this.m_sentOpen = true;
         this.m_sentHub = hub.id;
         this.m_sentKey = key;
@@ -315,7 +338,7 @@ public class TandemDialogue {
       }
       let none: array<String>;
       let noTypes: array<Int32>;
-      TandemStory.SendHub(this.m_sentHub, 0, "", none, noTypes, 0.0);
+      TandemStory.SendHub(this.m_sentHub, 0, "", none, noTypes, 0.0, 0.0);
       TandemNative.Log("choice: our hub closed");
       this.m_sentOpen = false;
       this.m_sentKey = "";
@@ -418,6 +441,37 @@ public class TandemDialogue {
       this.DrawMarks();
     }
     this.SuggestWaits();
+    // Our held hub, else the marks wanted on our hub: what keeps them off.
+    let why = 0;
+    if this.m_holds {
+      why = this.m_holdWhy;
+    } else {
+      if ArraySize(this.m_markPlayers) > 0 && this.OurHub() >= 0 {
+        why = this.m_marksCode;
+      }
+    }
+    this.DrawWatch(why);
+  }
+
+  // script logic: the clock of one widget answer; the verdict is core's
+  // (story::ChoiceDrawFailed).
+  // A hub of ours or its marks the game's choice widget leaves undrawn past
+  // the grace, for a reason of ours: registered once per hub (fallback
+  // `choice widget`), its reason said in the log as before.
+  private func DrawWatch(why: Int32) -> Void {
+    if why == 0 {
+      this.m_drawFailSince = -1.0;
+      return;
+    }
+    if this.m_drawFailSince < 0.0 || this.m_now < this.m_drawFailSince {
+      this.m_drawFailSince = this.m_now;
+      return;
+    }
+    let hub = this.m_holds ? this.m_held.id : this.OurHub();
+    if hub != this.m_drawFailSaid && TandemStory.ChoiceDrawFailed(why, this.m_now - this.m_drawFailSince) {
+      this.m_drawFailSaid = hub;
+      TandemDegraded.Fallback("choice widget", s"hub \(hub): \(why < 0 ? "no choice widget on the HUD layer" : TandemDialogue.WhyNot(why))");
+    }
   }
 
   // A hub of ours on the game's choice widget until Unhold: the widget
@@ -451,6 +505,7 @@ public class TandemDialogue {
     }
     let widget = this.Widget();
     if !IsDefined(widget) {
+      this.m_holdWhy = -1;
       if this.m_holdSaid != 1 {
         this.m_holdSaid = 1;
         TandemNative.Log(s"choice: hub \(this.m_held.id) not drawn yet: no choice widget on the HUD layer");
@@ -470,6 +525,12 @@ public class TandemDialogue {
       widget.TandemHold(this.m_held, selected);
       this.m_holdDirty = false;
       drawn = call ? widget.TandemHolding(this.m_held.id, selected) : widget.TandemHeldDrawn(this.m_held.id, selected);
+    }
+    this.m_holdWhy = drawn ? 0 : widget.TandemWhy(this.m_held.id);
+    // The host's timer on our stand-in, on the game's own bar (once per
+    // drawn hub: a redrawn hub widget gets it again).
+    if drawn && !call && this.m_timedSeconds > 0.0 && this.m_now < this.m_timedEndsAt {
+      widget.TandemTimer(this.m_held.id, this.m_timedSeconds, 1.0 - (this.m_timedEndsAt - this.m_now) / this.m_timedSeconds);
     }
     if drawn && this.m_holdSaid != 2 {
       this.m_holdSaid = 2;
@@ -763,6 +824,8 @@ public class TandemDialogue {
     this.m_pendingCount = event.index;
     this.m_pendingFlags = event.flags;
     this.m_pendingTitle = event.name;
+    this.m_pendingTimed = event.duration;
+    this.m_pendingProgress = event.x;
     ArrayClear(this.m_pendingTexts);
     ArrayClear(this.m_pendingTypes);
     if event.index == 0 {
@@ -786,6 +849,8 @@ public class TandemDialogue {
     return 7700000 + (hub % 100000);
   }
 
+  // script logic: builds the game's hub data from the host's (option types
+  // bit by bit) and writes it where the game reads it; no rule of its own.
   private func PresentHub() -> Void {
     // A call's hub (the game's phone lock, or a hub while we present the
     // host's call) is everyone's on the call; the rest, within earshot.
@@ -821,6 +886,10 @@ public class TandemDialogue {
       i += 1;
     }
     this.m_cursor = 0;
+    // The host's timer, run here from the share it had run (the game's own
+    // timer bar, drawn on the tick once the hub is: TandemTimer).
+    this.m_timedSeconds = this.m_pendingTimed > 0.0 && this.m_pendingProgress < 1.0 ? this.m_pendingTimed : 0.0;
+    this.m_timedEndsAt = this.m_now + (1.0 - this.m_pendingProgress) * this.m_timedSeconds;
     // The board is the game's own while one of its hubs is active (our V's
     // own conversation, a vendor's talk): ours written over it took the
     // game's options off and made ours the active one, for a frame at least.
@@ -1360,6 +1429,14 @@ public final func TandemMarks(hub: Int32, indexes: array<Int32>, labels: array<S
     this.m_tandemMarkLabels = labels;
     this.OnInteractionsChanged();
   }
+  return this.TandemWhy(hub);
+}
+
+// 0: hub `hub` is drawn with its options and visible; else why not (1 no
+// hub of that id, 2 its options not spawned, 3 it is hidden, 4 this widget
+// is hidden).
+@addMethod(dialogWidgetGameController)
+public final func TandemWhy(hub: Int32) -> Int32 {
   if hub < 0 {
     return 1;
   }
@@ -1375,6 +1452,18 @@ public final func TandemMarks(hub: Int32, indexes: array<Int32>, labels: array<S
   return 1;
 }
 
+// The host's timer on our hub `id` (story tick only): the game's own timer
+// bar, `seconds` long, `progress` (0 to 1) run. False: no such hub drawn.
+@addMethod(dialogWidgetGameController)
+public final func TandemTimer(id: Int32, seconds: Float, progress: Float) -> Bool {
+  for controller in this.m_hubControllers {
+    if IsDefined(controller) && controller.GetId() == id {
+      return controller.TandemTimer(seconds, progress);
+    }
+  }
+  return false;
+}
+
 // Whether this widget's root is on screen: the root the controller draws in
 // (GetRootWidget), shown and not faded out. Not m_root: that is the root cast
 // to inkCanvas, null when the root is another panel; it read "hidden" while
@@ -1384,6 +1473,61 @@ public final func TandemMarks(hub: Int32, indexes: array<Int32>, labels: array<S
 public final func TandemRootVisible() -> Bool {
   let root = this.GetRootWidget();
   return IsDefined(root) && root.IsVisible() && root.GetOpacity() > 0.0;
+}
+
+// Our timer bar (a stand-in hub has no time provider: the game draws none).
+@addField(DialogHubLogicController)
+private let m_tandemBar: wref<DialogChoiceTimerController>;
+
+@addField(DialogHubLogicController)
+private let m_tandemBarHub: Int32;
+
+// The game's timer bar in this hub's holder, as UpdateDialogHubData's
+// SetupTimeBar spawns it for a timed hub (final.reds 2.51:405558), started
+// at `progress`; once per hub. True: a bar is up (the game's own or ours).
+@addMethod(DialogHubLogicController)
+public final func TandemTimer(seconds: Float, progress: Float) -> Bool {
+  if this.m_hasProgressBar {
+    return true;
+  }
+  if IsDefined(this.m_tandemBar) && this.m_tandemBarHub == this.m_data.id {
+    return true;
+  }
+  this.TandemTimerOff();
+  let holder = inkWidgetRef.Get(this.m_progressBarHolder) as inkCompoundWidget;
+  if !IsDefined(holder) {
+    return false;
+  }
+  let bar = this.SpawnFromLocal(holder, n"progress_bar");
+  this.m_tandemBar = IsDefined(bar) ? bar.GetController() as DialogChoiceTimerController : null;
+  if !IsDefined(this.m_tandemBar) {
+    return false;
+  }
+  this.m_tandemBarHub = this.m_data.id;
+  this.m_tandemBar.StartProgressBarAnim(seconds, ClampF(progress, 0.0, 1.0));
+  return true;
+}
+
+@addMethod(DialogHubLogicController)
+public final func TandemTimerOff() -> Void {
+  if !IsDefined(this.m_tandemBar) {
+    return;
+  }
+  let holder = inkWidgetRef.Get(this.m_progressBarHolder) as inkCompoundWidget;
+  if IsDefined(holder) {
+    holder.RemoveChild(this.m_tandemBar.GetRootWidget());
+  }
+  this.m_tandemBar = null;
+}
+
+// job thread safe: this hub widget's own fields and children only. A hub
+// widget the choice widget reuses for another hub drops our bar.
+@wrapMethod(DialogHubLogicController)
+public final func SetData(const value: script_ref<ListChoiceHubData>, isSelected: Bool, selectedInd: Int32, hasAboveElements: Bool, hasBelowElements: Bool, currentNum: Int32, argTotalCountAcrossHubs: Int32) -> Void {
+  wrappedMethod(value, isSelected, selectedInd, hasAboveElements, hasBelowElements, currentNum, argTotalCountAcrossHubs);
+  if IsDefined(this.m_tandemBar) && this.m_tandemBarHub != this.m_data.id {
+    this.TandemTimerOff();
+  }
 }
 
 @addMethod(DialogHubLogicController)
