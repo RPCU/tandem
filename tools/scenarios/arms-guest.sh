@@ -1,5 +1,6 @@
 # As a guest, our V's arm cyberware on the host's NPCs: mantis blades, gorilla arms and monowire installed and drawn, swung and charged at a proxy by the pilot, each hit a melee strike naming its attack record, the charged ones strong melee, the status effects they put on the proxy sent to its owner, none of the proxy's own swings stunning our V
 # shellcheck shell=bash disable=SC2317,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
+# regression: passed in game 2026-12-06 (passes.txt, instance c)
 # combat-coverage.md, "Arm cyberware". The swings are the game's own (the
 # pilot's pad: light taps, then the trigger held for the charged attack).
 ensure join
