@@ -1,6 +1,7 @@
 # The vanilla methods scripts/tandem wraps, each with the digest of its body as
 # it was read and the game version (tools/scripts-wraps.py; task wraps:check).
 # A row that changes: read the game's method again beside our wrap first.
+ABaseQuestObjectiveWrapper.Init 9d1d8c806bf9 ?
 AIActionTarget.BossThreatCalculation 43f815b4501c 2.51
 AIActionTarget.RegularThreatCalculation 49efabfc5b36 2.51
 AIActionTarget.UpdateThreatsValue 7f13374b1801 2.51
@@ -215,8 +216,10 @@ ProjectileLauncherRound.ExecuteGameEffect b33bdd16aa70 2.51
 ProjectileLauncherRound.OnShoot 633934cd4127 2.51
 ProjectileLauncherRound.OnShootTarget fbc357ccadeb 2.51
 ProjectileLauncherRound.Release c2f0f4adeea5 2.51
+QuestDetailsObjectiveController.Setup fac06bfcfc05 ?
 QuestMappinController.OnUpdate 0103e51471e9 2.51
 QuestMappinController.UpdateIcon fd1cde221ff9 2.51
+QuestTrackerObjectiveLogicController.SetData 8d1a9afd9e03 ?
 QuickHackMappinController.OnIntro 15ac299b44e6 2.51
 QuickHackMappinController.UpdateView 62e63dd612d6 2.51
 QuickMeleeEvents.OnEnter 3a2a66786934 2.51
