@@ -64,6 +64,7 @@ Device.OnAccessPointMiniGameStatus 95c3008e7c7c 2.51
 Device.OnActionPing 9e0f01de4484 2.51
 Device.OnDetach 56c06326153b 2.51
 Device.OnGameAttached f26da251ebc5 2.51
+DialogHubLogicController.SetData 11c4d6903ce4 ?
 DismembermentComponent.OnDismemberment 02026715de83 2.51
 DismembermentComponent.OnDismembermentDebris e57a923eb8d0 2.51
 DismembermentComponent.OnDismembermentExplosion a4c47a698379 2.51
