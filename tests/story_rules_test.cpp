@@ -207,6 +207,47 @@ TEST_CASE("story rules: the choice widget's failures, registered after a grace")
     CHECK_FALSE(story::ChoiceDrawFailed(why, 60.f));
 }
 
+TEST_CASE("story rules: the host's objectives, news to send") {
+  const proto::QuestObjectives none;
+  proto::QuestObjectives one{.counters = {{.objective = 7, .value = 1}}};
+  CHECK(story::ObjectivesNews(none, one));
+  CHECK_FALSE(story::ObjectivesNews(one, one));
+  auto counted = one;
+  counted.counters[0].value = 2;
+  CHECK(story::ObjectivesNews(one, counted));
+  // A pin on no NPC: news once it moved 5 m; on an NPC, 25 m (the proxy
+  // carries a guest's).
+  auto pinned = one;
+  pinned.pins = {{.objective = 7, .phase = 3, .position = {0.f, 0.f, 0.f}}};
+  CHECK(story::ObjectivesNews(one, pinned));
+  auto moved = pinned;
+  moved.pins[0].position.x = 4.f;
+  CHECK_FALSE(story::ObjectivesNews(pinned, moved));
+  moved.pins[0].position.x = 5.f;
+  CHECK(story::ObjectivesNews(pinned, moved));
+  auto onNpc = pinned;
+  onNpc.pins[0].npc = 12;
+  CHECK(story::ObjectivesNews(pinned, onNpc));
+  auto npcMoved = onNpc;
+  npcMoved.pins[0].position.y = 20.f;
+  CHECK_FALSE(story::ObjectivesNews(onNpc, npcMoved));
+  npcMoved.pins[0].position.y = 25.f;
+  CHECK(story::ObjectivesNews(onNpc, npcMoved));
+  auto other = pinned;
+  other.pins[0].variant = 4;
+  CHECK(story::ObjectivesNews(pinned, other));
+}
+
+TEST_CASE("story rules: a guest's pin for the host's") {
+  // The game's own pin resolves where the host's is: nothing of ours.
+  CHECK(story::PinFor(true, 3.f) == story::kPinOwn);
+  CHECK(story::PinFor(false, story::kPinSameMetres) == story::kPinOwn);
+  // Elsewhere, or none: ours, on the proxy when we have it.
+  CHECK(story::PinFor(true, 40.f) == story::kPinOnProxy);
+  CHECK(story::PinFor(true, -1.f) == story::kPinOnProxy);
+  CHECK(story::PinFor(false, -1.f) == story::kPinAtPlace);
+}
+
 TEST_CASE("story rules: our own fast travel locks and a join of another player") {
   // A moment that passes holds a join, frozen story or not.
   for (const auto *moment :

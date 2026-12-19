@@ -115,8 +115,24 @@ signals dropped`: more than 4096 held, or a give-back that could not
     sounds) and tracked quest; quest pins follow the journal. Shown only on
     a frozen guest; any other game sees the host's tracked objective as its
     shared waypoint, "NAME's objective" (`WaypointKind::Objective`,
-    [`comms.md`](comms.md) decision 4). Entity-bound pins and objective
-    counters: step 2.
+    [`comms.md`](comms.md) decision 4). What the mirror cannot carry by
+    entry states (`Objectives.reds`, `proto::QuestObjectives`, protocol
+    55): the host's objective counters (the quest system's, no script
+    setter: the host reads `GetObjectiveCurrentCounter` of each active
+    objective with a counter, on the journal's `Counter` callback and twice
+    a second, and says the whole set when `story::ObjectivesNews`); a
+    guest's tracker, quest details and journal show the host's counter
+    (wraps of `QuestTrackerObjectiveLogicController.SetData`,
+    `QuestDetailsObjectiveController.Setup`,
+    `ABaseQuestObjectiveWrapper.Init`, which only read). The tracked
+    objective's pin on an entity its quest spawned (a dynamic NPC or entity
+    pin: on a guest that entity is a proxy, another entity id, or nothing):
+    the host says where it is and the NPC it is on; a guest whose own pin of
+    that objective is not within 10 m of it gets one of ours
+    (`Mappins.QuestDynamicMappinDefinition`, the host's variant) on the
+    NPC's proxy, else at the place, which takes the game's own pin's
+    tracking (`story::PinFor`, `SetMappinTrackingAlternative`). Host
+    state: in the story digest and the joiner's resync.
   - _Calls and texts_ (`Phone.reds`): the host's `PhoneSystem` phases go to
     every phone; a guest presents them through its own `PhoneSystem`
     (ringtone, incoming widget, audio call with the caller's portrait) with

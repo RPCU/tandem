@@ -4593,6 +4593,31 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
     Broadcast(message);
     return;
   }
+  if (auto *objectives = std::get_if<proto::QuestObjectives>(&message)) {
+    objectives->player = m_you;
+    // One set, said one way: by objective, each once, none at 0, a pin
+    // somewhere (Decode refuses any other on the guest's side).
+    auto &counters = objectives->counters;
+    std::erase_if(counters, [](const auto &c) { return c.objective == 0; });
+    std::ranges::stable_sort(counters, {}, &proto::ObjectiveCounter::objective);
+    counters.erase(std::ranges::unique(counters, {}, &proto::ObjectiveCounter::objective).begin(),
+                   counters.end());
+    if (counters.size() > proto::kMaxObjectiveCounters)
+      counters.resize(proto::kMaxObjectiveCounters);
+    auto &pins = objectives->pins;
+    std::erase_if(pins, [](const proto::QuestPin &pin) {
+      return pin.objective == 0 || !std::isfinite(pin.position.x) ||
+             !std::isfinite(pin.position.y) || !std::isfinite(pin.position.z);
+    });
+    std::ranges::stable_sort(pins, {}, &proto::QuestPin::objective);
+    pins.erase(std::ranges::unique(pins, {}, &proto::QuestPin::objective).begin(), pins.end());
+    if (pins.size() > proto::kMaxQuestPins)
+      pins.resize(proto::kMaxQuestPins);
+    if (!m_story.Note(message))
+      return;
+    Broadcast(message);
+    return;
+  }
   if (auto *done = std::get_if<proto::OpenWorldDone>(&message)) {
     done->player = m_you;
     // One set, said one way, as the prefabs (no marker is 0).

@@ -2935,6 +2935,20 @@ TEST_CASE("referee: the host's rain wetness is 0..1 or none") {
   CHECK(Rules(guest) == std::vector<std::string>{"value.not-finite"});
 }
 
+TEST_CASE("referee: the objectives are the host's story, each once") {
+  auto guest = Guest();
+  guest.Received(1, proto::QuestObjectives{.player = 1, .counters = {{5, 2}}}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::QuestObjectives{.player = 3, .counters = {{5, 2}}}, kSecond);
+  CHECK(Broke(guest, "authority.host-only"));
+  auto again = Guest();
+  again.Received(1, proto::QuestObjectives{.player = 1, .counters = {{5, 2}, {5, 3}}}, kSecond);
+  CHECK(Rules(again) == std::vector<std::string>{"value.range"});
+  auto host = Host();
+  host.Received(2, proto::QuestObjectives{.player = 2}, kSecond);
+  CHECK(Broke(host, "authority.host-only"));
+}
+
 TEST_CASE("referee: a point of no return is the host's word, in a known way") {
   auto guest = Guest();
   guest.Received(1, proto::NoReturn{}, kSecond);
