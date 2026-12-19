@@ -33,6 +33,9 @@ std::vector<Action> Entries(const MenuState &state) {
       out.push_back(A::HostNow);
       out.push_back(A::JoinPage);
       out.push_back(A::JoinAddress);
+      // Records waiting for a save that may be gone: the player's way out.
+      if (state.waiting)
+        out.push_back(A::SetAside);
     }
     out.push_back(A::Report);
   } else if (state.page == Page::Coop) {

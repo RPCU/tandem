@@ -9,7 +9,7 @@ public native class TandemCoopRules extends IScriptable {
   public static native func Up(page: Int32) -> Int32
   // The page's fixed entries in order (after the Join list's hosts and the
   // Settings page's rows).
-  public static native func Entries(page: Int32, problems: Bool, inGame: Bool, inSession: Bool, hosting: Bool, code: Bool, campaign: Bool, fromMenu: Bool, hostKey: Bool, lastV: Bool, saves: Int32) -> array<Int32>
+  public static native func Entries(page: Int32, problems: Bool, inGame: Bool, inSession: Bool, hosting: Bool, code: Bool, campaign: Bool, fromMenu: Bool, hostKey: Bool, lastV: Bool, saves: Int32, waiting: Bool) -> array<Int32>
   // The session's status line: 0 HostAtLoad, 1 HostFailed, 2 Hosting, 3
   // JoinAtLoad, 4 in the session, 5 Retrying, 6 JoinFailed, 7 Connecting,
   // 8 none.

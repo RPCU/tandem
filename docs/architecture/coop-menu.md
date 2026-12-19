@@ -303,7 +303,9 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   one is chosen), Write a bug report, Co-op settings, Back; the join's V
   page: Your V from last time (a known host), Create a new V, Continue,
   Load game, Back; pause menu Co-op → Host this game,
-  Join a game, Join by address, or in a session Invite and New join code
+  Join a game, Join by address, Set aside earlier co-op gains (while a
+  record waits for another V: `progression.md`, "Open, with what was
+  taken", 1), or in a session Invite and New join code
   (host), Partners' mods, Leave session; then Write a bug report, Co-op
   settings, Back. No entry reads as one of the game's own or another mod's
   ("Settings", "Mods", "Mod Settings": `Menu-Settings` is "Co-op settings", not the game's `UI-Labels-Settings`,
