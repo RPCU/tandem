@@ -135,7 +135,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 55: QuestObjectives appended (the host's objective counters and its
+// tracked objective's pin on an entity, for a guest's tracker: story-coop.md
+// plan 5; a game of 54 cannot read it).
+inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -4159,6 +4162,40 @@ struct WorldRewound {
 // A load counted (loads from 1).
 bool Fits(const WorldRewound &rewound);
 
+// What a guest's tracker cannot read from its own game (appended, protocol
+// 55; story-coop.md plan 5, story.md "Journal, tracker, markers"): the
+// host's objective counters ("3/5": the quest system's, no script setter,
+// JournalManager.GetObjectiveCurrentCounter) and its tracked objective's
+// pin on an entity its quest spawned (an NPC: a guest has it as a proxy,
+// another entity id; else where it is). Host to guests, Event channel, a
+// story message; the whole set each time, kept by the host (story::Record)
+// and said whole to a joiner and at a resync once the host's game said it,
+// an empty set too; a repeat changes nothing. Each list sorted by
+// objective, each objective once.
+struct ObjectiveCounter {
+  std::uint32_t objective{}; // the objective entry's path hash (GetEntryHash)
+  std::int32_t value{};      // its current counter on the host's game
+  friend bool operator==(const ObjectiveCounter &, const ObjectiveCounter &) = default;
+};
+struct QuestPin {
+  std::uint32_t objective{}; // the objective entry's path hash
+  std::uint32_t phase{};     // its phase entry's
+  NpcId npc{};               // the NPC the pin is on (0: another entity, or one not shared)
+  std::uint8_t variant{};    // gamedataMappinVariant of the host's pin
+  Vec3 position{};           // where it is on the host's game
+  friend bool operator==(const QuestPin &, const QuestPin &) = default;
+};
+inline constexpr std::size_t kMaxObjectiveCounters = 128, kMaxQuestPins = 8;
+struct QuestObjectives {
+  PlayerId player{}; // the host (stamped)
+  std::vector<ObjectiveCounter> counters;
+  std::vector<QuestPin> pins;
+  friend bool operator==(const QuestObjectives &, const QuestObjectives &) = default;
+};
+// Within its sizes, each list sorted by objective and each once, no
+// objective 0, every position finite.
+bool Fits(const QuestObjectives &objectives);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4184,7 +4221,7 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4195,7 +4232,7 @@ bool operator==(const Message &a, const Message &b);
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
 // WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes,
-// NoReturn):
+// NoReturn, QuestObjectives):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),

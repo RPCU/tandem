@@ -67,6 +67,14 @@ bool Record::Note(const proto::Message &message) {
     m_restrictions = *restrictions;
     return changed;
   }
+  if (const auto *objectives = std::get_if<proto::QuestObjectives>(&message)) {
+    // The whole set each time: a repeat changes nothing, the first word (an
+    // empty one too) is news.
+    const bool changed = !m_objectivesSaid || *objectives != m_objectives;
+    m_objectives = *objectives;
+    m_objectivesSaid = true;
+    return changed;
+  }
   if (const auto *prefabs = std::get_if<proto::WorldPrefabs>(&message)) {
     // The whole set each time, as the restrictions: a repeat changes nothing.
     const bool changed = prefabs->prefabs != m_prefabs.prefabs;
@@ -202,6 +210,15 @@ std::uint32_t Record::Digest(const std::function<bool(proto::NpcId)> &shown) con
   hash.Add(std::uint64_t{m_prefabs.prefabs.size()} | std::uint64_t{1} << 40);
   for (const auto prefab : m_prefabs.prefabs)
     hash.Add(prefab);
+  // The host's objectives: a counter lost would read wrong on a guest's
+  // tracker until the next change; a pin's place moves too often (its
+  // objective and NPC only).
+  hash.Add(std::uint64_t{m_objectives.counters.size()} | std::uint64_t{1} << 43 |
+           std::uint64_t{m_objectivesSaid} << 44);
+  for (const auto &counter : m_objectives.counters)
+    hash.Add(std::uint64_t{counter.objective}).Add(static_cast<std::uint64_t>(counter.value));
+  for (const auto &pin : m_objectives.pins)
+    hash.Add(std::uint64_t{pin.objective} << 32 | pin.npc);
   // The host's open-world activities done: one lost would show a done
   // hustle open on a guest's map (and run it) for good.
   hash.Add(std::uint64_t{m_openWorld.markers.size()} | std::uint64_t{1} << 41 |
@@ -287,6 +304,8 @@ std::vector<proto::Message> Record::ForJoiner(std::uint64_t hostNowUs) const {
     out.push_back(m_prefabs);
   if (m_openWorldSaid)
     out.push_back(m_openWorld);
+  if (m_objectivesSaid)
+    out.push_back(m_objectives);
   if (m_hostWorldSaid)
     out.push_back(m_hostWorld);
   if (m_hostNodesSaid)
@@ -894,6 +913,30 @@ float TimedProgress(float seconds, std::uint64_t startUs, std::uint64_t nowUs) {
 bool ChoiceDrawFailed(std::int32_t why, float waited) {
   const bool ours = why == -1 || why == 1 || why == 2;
   return ours && waited >= kChoiceDrawGrace;
+}
+
+bool ObjectivesNews(const proto::QuestObjectives &sent, const proto::QuestObjectives &now) {
+  if (sent.counters != now.counters || sent.pins.size() != now.pins.size())
+    return true;
+  for (std::size_t i = 0; i < now.pins.size(); ++i) {
+    const auto &a = sent.pins[i];
+    const auto &b = now.pins[i];
+    if (a.objective != b.objective || a.phase != b.phase || a.npc != b.npc ||
+        a.variant != b.variant)
+      return true;
+    const float dx = a.position.x - b.position.x, dy = a.position.y - b.position.y,
+                dz = a.position.z - b.position.z;
+    const float limit = b.npc != 0 ? kPinNpcMoveMetres : kPinMoveMetres;
+    if (dx * dx + dy * dy + dz * dz >= limit * limit)
+      return true;
+  }
+  return false;
+}
+
+std::int32_t PinFor(bool proxyHere, float ownDistance) {
+  if (ownDistance >= 0.f && ownDistance <= kPinSameMetres)
+    return kPinOwn;
+  return proxyHere ? kPinOnProxy : kPinAtPlace;
 }
 
 std::uint8_t TellNoReturn(bool checkpoint, bool prompted, bool host, bool inSession) {

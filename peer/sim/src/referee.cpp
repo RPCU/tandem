@@ -47,6 +47,7 @@ TANDEM_SAID_BY(Host, QuestReward)
 TANDEM_SAID_BY(Host, StoryEffect)
 // The host past a point of no return: its story's word (story-coop.md).
 TANDEM_SAID_BY(Host, NoReturn)
+TANDEM_SAID_BY(Host, QuestObjectives)
 // The host's save load inside the session: its world's word (consistency.md).
 TANDEM_SAID_BY(Host, WorldRewound)
 TANDEM_SAID_BY(Host, GameOver)
@@ -1483,6 +1484,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::WorldRewound>) {
           // A load counted from 1.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::QuestObjectives>) {
+          // Within its sizes, each objective once, sorted, every pin somewhere.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
                     m.levelGap <= p::kMaxLevelGap;
@@ -2363,6 +2367,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
         } else if constexpr (std::is_same_v<M, p::StoryGates>) {
           // Every player's own word, passed on: never ours sent back.
           notOurs(m.player);
+        } else if constexpr (std::is_same_v<M, p::QuestObjectives>) {
+          // The host's journal: its objectives' counters and pins.
+          if (m.player != m_hostPlayer)
+            Add("authority.host-only",
+                std::format(
+                    "quest objectives said to be player {}'s: only the host's story has them",
+                    m.player));
         } else if constexpr (std::is_same_v<M, p::WorldPrefabs>) {
           // The host's world: what its own quests loaded.
           if (m.player != m_hostPlayer)
