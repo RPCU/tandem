@@ -52,7 +52,8 @@ public native struct TandemStoryEvent {
   // 30 a dialogue line (line, index: type, flags: 1 hide 2 persistent,
   // duration, player: a V speaking, npc, name, text);
   // 31 the host's choice hub (extra: hub id, flags: 1 phone lock, index:
-  // options, duration: timed seconds, name: title; no options: closed),
+  // options, duration: timed seconds, x: the share of them run, name:
+  // title; no options: closed),
   // 32 one option (extra: hub, index, flags: type bits, text);
   // 33 a cursor (player, extra: hub, index, state: 0 hover 1 suggest 2 picked);
   // 40 a player's story state (player, state: tier, flags: 1 braindance
@@ -153,7 +154,7 @@ public native class TandemStory extends IScriptable {
   public static native func SendPhoneAction(action: Int32, contact: CName) -> Void;
   public static native func SendReply(entry: Uint32) -> Void;
   public static native func SendLine(line: Uint64, type: Int32, flags: Int32, duration: Float, speakerPlayer: Uint32, speakerName: String, text: String) -> Void;
-  public static native func SendHub(hub: Int32, flags: Int32, title: String, texts: array<String>, types: array<Int32>, timed: Float) -> Void;
+  public static native func SendHub(hub: Int32, flags: Int32, title: String, texts: array<String>, types: array<Int32>, timed: Float, progress: Float) -> Void;
   public static native func SendCursor(hub: Int32, index: Int32, kind: Int32) -> Void;
   public static native func SendState(tier: Int32, flags: Int32) -> Void;
   public static native func QuestMoved(questHash: Uint32, x: Float, y: Float, z: Float) -> Void;
@@ -433,6 +434,10 @@ public native class TandemStory extends IScriptable {
   // (story::CreditsEndSession).
   public static native func NoteCredits() -> Void;
   public static native func CreditsEndSession(inSession: Bool) -> Bool;
+  // The choice widget left our hub or its marks undrawn `waited` seconds
+  // for `why` (TandemWhy's codes, -1 no widget): a failure to register
+  // (story::ChoiceDrawFailed).
+  public static native func ChoiceDrawFailed(why: Int32, waited: Float) -> Bool;
   // A lock on our own fast travel (its reason) holds a join of another
   // player: a moment's always, a quest's unless our story is frozen
   // (story::JoinHeldBy).

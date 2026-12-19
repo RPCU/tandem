@@ -627,6 +627,23 @@ struct ArrivalAnswer {
 ArrivalAnswer Arrival(const proto::Vec3 &host, float hostYaw, std::uint8_t hostTier,
                       bool hostMoment, bool hostWatch, bool spectate,
                       const proto::SceneState &scene);
+// A timed dialogue hub (the game's own timer, ListChoiceHubData.timeProvider):
+// the host sends when its timer began on the host clock, `progress` (0 to 1)
+// of `seconds` run at `nowUs` (proto::ChoiceHub::timedStartUs); a guest
+// shows the same timer at the share of it run by `nowUs` (0 to 1; 0 when
+// not timed or not begun, 1 once it ran out).
+std::uint64_t TimedStart(float seconds, float progress, std::uint64_t nowUs);
+float TimedProgress(float seconds, std::uint64_t startUs, std::uint64_t nowUs);
+// The game's choice widget has not drawn our hub, or the others' marks on
+// it, for `waited` seconds, for the reason `why`
+// (dialogWidgetGameController.TandemMarks: -1 no choice widget, 1 no hub of
+// that id, 2 its options never spawned, 3 the hub's own widget hidden, 4 the
+// widget hidden): a failure to register (fallback `choice widget`) once
+// kChoiceDrawGrace has passed. The widget hidden (a menu, the HUD off) or
+// the hub hidden by it (another hub's turn) is the game's choice, never one;
+// options spawn asynchronously, a frame or two.
+inline constexpr float kChoiceDrawGrace = 3.f;
+bool ChoiceDrawFailed(std::int32_t why, float waited);
 // Our game passed a point of no return: its quest system ran a checkpoint
 // flagged pointOfNoReturn (`checkpoint`: questCheckpointNodeDefinition, the
 // save the game loads after an ending; research story.md §13.389), or it

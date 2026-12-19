@@ -34,6 +34,7 @@ DestructibleMasterDevice < InteractiveMasterDevice < InteractiveDevice < Device 
 DestructibleMasterLight < DestructibleMasterDevice < InteractiveMasterDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DestructibleRoadSign < BaseDestructibleDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+DialogHubLogicController < inkLogicController < inkILogicController < IScriptable
 DismembermentComponent < IComponent < IScriptable
 DisplayGlass < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DisposalDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable

@@ -876,6 +876,26 @@ ArrivalAnswer Arrival(const proto::Vec3 &host, float hostYaw, std::uint8_t hostT
   return out;
 }
 
+std::uint64_t TimedStart(float seconds, float progress, std::uint64_t nowUs) {
+  if (!(seconds > 0.f))
+    return 0;
+  const double run = static_cast<double>(std::clamp(progress, 0.f, 1.f)) * seconds * 1e6;
+  const auto runUs = static_cast<std::uint64_t>(run);
+  return nowUs > runUs ? nowUs - runUs : 1;
+}
+
+float TimedProgress(float seconds, std::uint64_t startUs, std::uint64_t nowUs) {
+  if (!(seconds > 0.f) || startUs == 0 || nowUs <= startUs)
+    return 0.f;
+  const double share = static_cast<double>(nowUs - startUs) / (static_cast<double>(seconds) * 1e6);
+  return static_cast<float>(std::min(share, 1.0));
+}
+
+bool ChoiceDrawFailed(std::int32_t why, float waited) {
+  const bool ours = why == -1 || why == 1 || why == 2;
+  return ours && waited >= kChoiceDrawGrace;
+}
+
 std::uint8_t TellNoReturn(bool checkpoint, bool prompted, bool host, bool inSession) {
   if (!host || !inSession)
     return 0;
