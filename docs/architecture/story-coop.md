@@ -45,6 +45,12 @@ when an entry is allowed: [The exception rule](#the-exception-rule).
 - **No quest has been played by two games with a verdict.** Every row of
   [`scripted-moments.md`](scripted-moments.md) is still a reading of the
   scripts.
+- Where the docs disagreed (settled 2026-12-18): `coverage.md` is the
+  record of every scenario's result (`story.md` points at it); the
+  `hostworld-*` runs `story.md`'s Safety note counts were on 2.50
+  (2026-11-30), none on 2.51; `scene_replay` is on by default
+  (`scene-replay.md`); a watcher is still carried with the host
+  (`transit.md`, `Spectate.reds` `Follow`), the ride's own carry gone.
 
 ## The model
 

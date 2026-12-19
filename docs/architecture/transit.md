@@ -48,8 +48,10 @@
       mounted to the copy's `trunk_body` slot (or placed in the cabin 5
       times a second), its puppet hidden everywhere (`Transit` `Along`, kind
       4, which no game sends any more; its notice `Transit-RidingAlong`
-      gone). As in GTA Online and Far Cry, a full
-      car cannot be entered. Until 2026-12-15 every session start took
+      gone). A guest watching the host's moment is still carried with the
+      host's V, unseen (`Spectate.reds` `Follow`, [`story.md`](story.md),
+      "Spectating"): the watch's carry, not the ride's. As in GTA Online
+      and Far Cry, a full car cannot be entered. Until 2026-12-15 every session start took
       those eight restrictions off our V (`TandemTransit.Restrict`) for a
       save made while carried, which no release made (the carry went
       before 0.2.0): it took a quest's own off too (a hub's `NoCombat`, a
