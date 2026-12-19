@@ -367,18 +367,22 @@ public class TandemStoryWorld {
   // loaded of the host's world, off again; everything forgotten. `now` is
   // Story.reds' clock (sim time), the one StrandTick is given.
   public func Leave(isGuest: Bool, now: Float) -> Void {
-    if isGuest {
+    if isGuest && TandemWorldOverlay.TripHome() {
+      // One way home: our own save loads next, its world and our V where
+      // it had them; the host's prefabs are forgotten, none turned off in
+      // place, no stranded step.
+      let left = TandemStory.PrefabsForget();
+      TandemNative.Log(s"prefabs: \(left) of the host's quest prefab(s) not turned off in place: the trip home loads our own save");
+    } else if isGuest {
       let off = TandemStory.PrefabsLift();
       if off > 0 {
         TandemNative.Log(s"prefabs: \(off) of the host's quest prefab(s) off again (leave)");
       }
-      // The trip home loads our own save: our V is where it had it. Else
-      // (host_world off, or no join's save) it may stand where our own
-      // story has nothing: checked a second on, the prefabs gone.
-      if !TandemWorldOverlay.TripHome() {
-        this.m_strandAt = now + 1.0;
-        this.m_strandLifted = off > 0;
-      }
+      // The second way home (host_world off, or no join's save): our V may
+      // stand where our own story has nothing: checked a second on, the
+      // prefabs gone.
+      this.m_strandAt = now + 1.0;
+      this.m_strandLifted = off > 0;
     }
     this.m_ours = 0;
     this.m_hostPrefabs = 0;

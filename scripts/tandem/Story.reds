@@ -1451,6 +1451,33 @@ public class TandemStorySystem extends ScriptableSystem {
     }
   }
 
+  // The leave's journal (GuestLeave): with the trip home (`home`) nothing,
+  // our own save loads next; else every touched entry as it was, the whole
+  // journal checked against the baseline, our own tracked quest again.
+  // How many entries differ.
+  private func PutJournalBack(home: Bool) -> Int32 {
+    if home {
+      TandemNative.Log(s"journal: not put back in place (\(ArraySize(this.m_touched)) entries): the trip home loads our own save");
+      this.m_ownTrackedKept = false;
+      return 0;
+    }
+    let mismatches = 0;
+    if ArraySize(this.m_touched) > 0 {
+      mismatches = this.RestoreEntries(this.m_touched, this.m_touchedBefore, "leave");
+    }
+    mismatches += this.CheckBaseline();
+    if this.m_ownTrackedKept {
+      let own = this.m_journal.GetEntry(this.m_ownTracked);
+      if IsDefined(own) {
+        this.m_journal.TrackEntry(own);
+      } else {
+        this.m_journal.UntrackEntry();
+      }
+      this.m_ownTrackedKept = false;
+    }
+    return mismatches;
+  }
+
   // Leaving (we quit, or the host is gone): close what the mirrors opened,
   // put the journal back, resume our own quests, unlock saving.
   private func GuestLeave() -> Void {
@@ -1479,22 +1506,15 @@ public class TandemStorySystem extends ScriptableSystem {
     TandemStory.Grouped(true);
     this.m_hostFlags = 0;
     this.m_hostTier = 0;
-    // Every entry the mirror changed, as it was; then the whole journal
+    // One way home (story-coop.md, decision 7): with the host's world on
+    // ours, our own save loads next and brings our journal back whole;
+    // nothing is put back in place (a put-back checked against a world
+    // still the host's told the player its story was damaged, as it loaded).
+    // Else (tandem.ini host_world = off, or no join's save: registered)
+    // every entry the mirror changed, as it was; then the whole journal
     // against the baseline (what the engine's rules changed beside them).
-    let mismatches = 0;
-    if ArraySize(this.m_touched) > 0 {
-      mismatches = this.RestoreEntries(this.m_touched, this.m_touchedBefore, "leave");
-    }
-    mismatches += this.CheckBaseline();
-    if this.m_ownTrackedKept {
-      let own = this.m_journal.GetEntry(this.m_ownTracked);
-      if IsDefined(own) {
-        this.m_journal.TrackEntry(own);
-      } else {
-        this.m_journal.UntrackEntry();
-      }
-      this.m_ownTrackedKept = false;
-    }
+    let home = TandemWorldOverlay.TripHome();
+    let mismatches = this.PutJournalBack(home);
     // Our activity pins as our own world has them (nothing of the host's
     // reaches our save): after the journal is put back, whose entries the
     // engine's pins follow (an activity's pin read done after the put-back
@@ -1513,13 +1533,11 @@ public class TandemStorySystem extends ScriptableSystem {
     ArrayClear(this.m_given);
     ArrayClear(this.m_givenStates);
     this.m_wasApart = false;
-    if mismatches == 0 {
-      TandemNative.Log(s"journal: restored, digest matches baseline (\(restored) entries)");
-    } else {
-      TandemNative.Log(s"journal: restore mismatch: \(mismatches) of \(restored) entries differ");
+    if !home {
+      TandemNative.Log(mismatches == 0 ? s"journal: restored, digest matches baseline (\(restored) entries)" : s"journal: restore mismatch: \(mismatches) of \(restored) entries differ");
     }
     let lost = this.EndFreeze();
-    if mismatches > 0 || lost || this.m_journalDamaged {
+    if !home && (mismatches > 0 || lost || this.m_journalDamaged) {
       // Never a save that differs from our own story: saving stays locked;
       // the way out is our last save. Once damaged, a later session's clean
       // restore does not unlock it either (it restores the damaged journal).

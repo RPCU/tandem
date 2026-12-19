@@ -1047,6 +1047,17 @@ struct TandemStory : Red::IScriptable {
     return static_cast<std::int32_t>(off);
   }
 
+  // Guest: the trip home's leave (story-coop.md, decision 7): our own save
+  // loads next, so nothing is turned off in place; what we turned on is
+  // forgotten (a mirror that kept it would turn our own world's off at the
+  // next session's leave). Answers how many of ours were on.
+  static std::int32_t PrefabsForget() {
+    auto &mirror = Story::Get().Prefabs();
+    const auto ours = mirror.Ours().size();
+    mirror.Lift([](std::uint64_t) { return prefabs::Local{}; });
+    return static_cast<std::int32_t>(ours);
+  }
+
   // `cmd story prefabs`: the handler's counts, the host's set, ours.
   static Red::CString PrefabsReport() {
     auto &mirror = Story::Get().Prefabs();
@@ -2393,6 +2404,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(SendRestrictions);
   RTTI_METHOD(PrefabsTick);
   RTTI_METHOD(PrefabsLift);
+  RTTI_METHOD(PrefabsForget);
   RTTI_METHOD(PrefabsReport);
   RTTI_METHOD(ActivitiesGrouped);
   RTTI_METHOD(KeepConversations);

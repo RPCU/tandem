@@ -319,6 +319,7 @@ stalled() {
 
 ensure() {
   local output status=0
+  case " $* " in *" host_world=on "*) own_world_ours=0 ;; esac
   output=$($game ensure "$@" 2>&1) || status=$?
   while IFS= read -r line; do echo "  $line"; done <<<"$output"
   if grep -q 'redscript compile errors' <<<"$output"; then
@@ -1446,6 +1447,17 @@ expect_degraded() {
   echo "  declared: the game runs without '$1'"
 }
 allow_fallback() { degraded_allowed+=("$1"); }
+# The test roles keep their own world (host_world = off, tools/game.sh
+# role): the second way home, which a guest registers as chosen ("host
+# world"; story-coop.md, decision 7). Allowed until hostworld-* pass on two
+# games and the roles take the trip home; a game ensured with host_world=on
+# (ours, or the partner's PARTNER_KEYS) is on the one way home.
+own_world_ours=1
+own_world_partner=1
+own_world_allowed() {
+  [ "$own_world_ours" = 1 ] || [ "$own_world_partner" = 1 ] || return 0
+  args+=(--allow 'host world')
+}
 no_silent_fallback() {
   local args=() id output status=0
   # (A scenario that ends out of the game, in the main menu or with the game
@@ -1456,6 +1468,7 @@ no_silent_fallback() {
   fi
   for id in "${degraded_expected[@]}"; do args+=(--expect "$id"); done
   for id in "${degraded_allowed[@]}"; do args+=(--allow "$id"); done
+  own_world_allowed
   output=$($game degraded "${args[@]}" 2>&1) || status=$?
   if [ "$status" != 0 ]; then
     while IFS= read -r line; do echo "  $line"; done <<<"$output"
@@ -1580,6 +1593,7 @@ partner_join() {
     fail "the partner game ($partner) is not running this build: it failed to start twice in this sweep ($(tail -1 "$state" | cut -d' ' -f2- | cut -c1-160))"
   fi
   # Started once ours plays (two starts at once trip the engine's watchdog).
+  case " ${PARTNER_KEYS:-} " in *" host_world=on "*) own_world_partner=0 ;; esac
   # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
   output=$(pgame ensure off ${PARTNER_KEYS:-} 2>&1) || status=$?
   while IFS= read -r line; do echo "  partner: $line"; done <<<"$output"
@@ -2185,6 +2199,7 @@ partner_checks() {
   [ -z "$names" ] || fail "the partner's script hooks ran beside its script tick (testing.md): $names"
   for id in "${degraded_expected[@]}"; do args+=(--allow "$id"); done
   for id in "${degraded_allowed[@]}"; do args+=(--allow "$id"); done
+  own_world_allowed
   output=$(pgame degraded "${args[@]}" 2>&1) || status=$?
   if [ "$status" != 0 ]; then
     while IFS= read -r line; do echo "  partner: $line"; done <<<"$output"

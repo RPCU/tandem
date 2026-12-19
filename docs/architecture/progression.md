@@ -685,7 +685,9 @@ Tests: `endpoint_test.cpp` ("the host loads a save inside the session…"),
 
 The old steps (`leave = stay|save|reload`, below) are the path with
 `host_world = off`: the guest's world was never the host's, so it is put
-back in place (as is a session whose join's save failed). A `checkpoint`
+back in place (as is a session whose join's save failed); both are
+registered (`host world`, chosen or state). With the trip home the leave
+puts nothing back in place (one way home: `story.md`, "Going home"). A `checkpoint`
 with the host's world on writes the record and joins again, nothing
 loaded: the record already bounds a crash's loss to 5 s, and the same
 record goes on into the session joined again (`vrecord::Continues`: a
