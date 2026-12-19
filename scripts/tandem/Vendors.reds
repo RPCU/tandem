@@ -58,6 +58,9 @@ public class TandemVendors {
   // The vendor the last scan found fit for a prompt (0: none): offered to
   // the game's own interaction every tick (Prompts.reds).
   private let m_offerNpc: Uint32;
+  // The vendor that greeted our V last, and when (Greet).
+  private let m_greetedNpc: Uint32;
+  private let m_greetedAt: Float;
   private let m_offerBody: wref<ScriptedPuppet>;
   // Our own vendors the session says died: hidden, watched (a body that
   // streams in again is a new one).
@@ -525,6 +528,7 @@ public class TandemVendors {
       this.HidePrompt();
       return;
     }
+    this.Greet(npc, body);
     this.m_shop = shop;
     this.m_offerNpc = npc;
     this.m_offerBody = body;
@@ -565,6 +569,22 @@ public class TandemVendors {
     }
     this.m_target = npc;
     this.m_body = body;
+  }
+
+  // The vendor greets our V as it comes beside it, as vanilla's look-at
+  // reaction does for the player of its own game (ReactionManagerComponent
+  // .TriggerFacialLookAtReaction: VO "greeting"). Another game's vendor is a
+  // proxy whose own lines are left unsaid (NpcVoices.reds: its owner's word
+  // says them, and its owner's reaction looks at its own V only): ours says
+  // it, once an approach, not twice within 30 s.
+  private func Greet(npc: Uint32, body: ref<ScriptedPuppet>) -> Void {
+    if npc == this.m_offerNpc || (npc == this.m_greetedNpc && this.m_now - this.m_greetedAt < 30.0) {
+      return;
+    }
+    this.m_greetedNpc = npc;
+    this.m_greetedAt = this.m_now;
+    GameObject.PlayVoiceOver(body, n"greeting", n"Scripts:TandemNpcVoice");
+    TandemNative.Log(s"vendor: \(TandemVendors.NameOf(body)) greets our V (npc \(npc))");
   }
 
   private func HidePrompt() -> Void {

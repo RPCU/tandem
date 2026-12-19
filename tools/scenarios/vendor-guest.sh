@@ -62,6 +62,9 @@ note "$(since | grep -E '  npc [0-9]+: .*entity' | tail -1)"
 # options closed (pair-listen-vendor): his ripperdoc's choice, SHOP_CHOICE,
 # first on his hub, opens our own Viktor's screen as in single player.
 expect 'vendor: beside .*: (trade prompt shown|no trade prompt while a conversation holds our V)|prompts: vendor offered on .* through the game.s interaction' 10
+# Beside it, the vendor greets our V (its proxy's voice, ours to say), unless
+# its own conversation holds our V.
+note "$(since | grep -E 'vendor: .* greets our V' | tail -1)"
 if since | has -E 'vendor: beside .*: no trade prompt while a conversation holds our V'; then
   shop_choice=${SHOP_CHOICE:-Need to think on replacing my implants.}
   hub=''
