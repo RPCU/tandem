@@ -563,6 +563,16 @@ std::size_t Waiting(const std::vector<Shelved> &shelf, std::string_view except) 
   }));
 }
 
+std::vector<std::string> ToSetAside(const std::vector<Shelved> &shelf, std::string_view except) {
+  std::vector<std::string> files;
+  for (const auto &shelved : shelf)
+    if (!shelved.record.applied && (except.empty() || shelved.file != except))
+      files.push_back(shelved.file);
+  return files;
+}
+
+std::string AsideName(std::string_view file) { return std::string("aside-").append(file); }
+
 std::string Held(const std::vector<Shelved> &shelf, const Snapshot &loaded) {
   const auto *newest = Newest(shelf);
   if (!newest)

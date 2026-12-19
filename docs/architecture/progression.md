@@ -529,9 +529,17 @@ world`, said): no record; the V's gains are in memory until the leave's
 
 Each "decided by default, 2026-12-13" (Decisions, 10 to 17).
 
-1. **A held record's way out.** Kept for ever, said once a run (taken).
-   Or: an action in the co-op menu to give it to the loaded V (a way to
-   move gains between characters), or to drop it.
+1. **A held record's way out.** Kept, said once a run, until the player
+   sets it aside (built 2026-12-19, not run in game): the pause menu's
+   Co-op page, out of a session, shows "Set aside earlier co-op gains"
+   while a record waits for another V (`coopmenu::Entries`, `waiting`);
+   asked yes or no, then every record waiting but the one in hand is
+   renamed `aside-vrecord-<stamp>.txt` (its `.bak` too: `vrecord::
+ToSetAside`, `AsideName`; `RecordsSetAside`), never deleted: no V takes
+   it any more, and renamed back it waits again. Giving one to another V
+   is not built: `Restore` sets the loaded V to the record's state, so it
+   would take that V's own items (a way to move gains between characters
+   needs a differences-only give).
 2. **The stash.** Refused in the host's world (taken 2026-12-14: its
    screen moves nothing while the record is in force). Or: the stash in
    the record, set back at home (needs the game).
@@ -647,8 +655,9 @@ held`, the newest's differences and how many wait: `vrecord::Held`). A
 session begun with records waiting for another V tells the player
 (`HostWorld-Waiting`: the earlier gains are kept and wait for the save that
 session was joined from). Rules: `tests/vrecord_test.cpp` ("v records: …");
-in game: `hostworld-held-kept`. Not handled: a record whose save is gone
-waits for ever (held at each load, said once a game run); two records
+in game: `hostworld-held-kept`. A record whose save is gone waits
+(held at each load, said once a game run) until the player sets it aside
+("Open, with what was taken", 1, above; `hostworld-held-kept` checks it); two records
 from the same save give the one the save is owed, else the newest (the
 other was another future of that V: since 2026-12-13 a session begun on a
 waiting record goes on with it, so none is made that way). A join by Load game with a save that

@@ -53,6 +53,9 @@
 //                             state): deposit or retrieve; none: no locker
 //   test query vitem weapons  how many weapons our V carries (equipped or
 //                             not)
+//   test query vitem waiting  how many records wait (this session's aside)
+//   test query vitem aside    the co-op menu's "set aside" without its
+//                             popup: how many records were renamed aside
 //
 // Nothing here is saved (a test game never saves); the trip home loads the
 // test save, so what was done is gone with it unless the record brings it.
@@ -128,6 +131,13 @@ public abstract class TandemVRecordTest {
     }
     if Equals(verb, "stamps") {
       return s"\(story.RecordOwed()) \(story.RecordTook())";
+    }
+    if Equals(verb, "waiting") {
+      return s"\(TandemWorldOverlay.RecordsWaiting())";
+    }
+    // The co-op menu's "set aside", without its popup: how many.
+    if Equals(verb, "aside") {
+      return s"\(TandemWorldOverlay.RecordsSetAside())";
     }
     if Equals(verb, "took") && ArraySize(words) >= 3 {
       story.RecordStamps(story.RecordOwed(), StringToUint64(words[2]));

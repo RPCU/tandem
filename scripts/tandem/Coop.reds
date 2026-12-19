@@ -92,6 +92,7 @@ enum TandemCoopAction {
   NewV = 20,
   ContinueCampaign = 21,
   LastV = 22,
+  SetAside = 23,
 }
 
 // One of our entries in a menu's list: the vanilla item data (its label is
@@ -710,7 +711,7 @@ public class TandemCoopMenu {
     // host's last first (a guest may make a new one), the game's own; the
     // settings ("Co-op settings", the recorder among them, not the game's
     // own word); Back.
-    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves);
+    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves, TandemWorldOverlay.RecordsWaiting() > 0);
     let lastV = TandemText.F("Menu-LastV", s"\(last.level)", last.location);
     for action in entries {
       this.AddEntry(action, lastV);
@@ -780,6 +781,9 @@ public class TandemCoopMenu {
         break;
       case 22:
         this.Add("Menu-LastV", TandemCoopAction.LastV, lastV);
+        break;
+      case 23:
+        this.Add("Menu-SetAside", TandemCoopAction.SetAside);
         break;
       default:
         break;
@@ -1885,6 +1889,29 @@ private func TandemCursor() -> Void {
   this.SetCursorOverWidget(inkCompoundRef.GetWidgetByIndex(this.m_menuList, row));
 }
 
+// The co-op menu's "set aside" popup's token (TandemActivate).
+@addField(PauseMenuGameController)
+private let m_tandemAsideToken: ref<inkGameNotificationToken>;
+
+// Yes: every record waiting but this session's is set aside (renamed, the
+// files kept), said in a popup; anything else keeps them waiting.
+@addMethod(PauseMenuGameController)
+protected cb func OnTandemSetAsideAnswer(data: ref<inkGameNotificationData>) -> Bool {
+  this.m_tandemAsideToken = null;
+  let close = data as GenericMessageNotificationCloseData;
+  if !IsDefined(close) || NotEquals(close.result, GenericMessageNotificationResult.Yes) {
+    TandemNative.Log("coop: pause menu: the records waiting are kept");
+    return true;
+  }
+  let count = TandemWorldOverlay.RecordsSetAside();
+  TandemNative.Log(s"coop: pause menu: \(count) record(s) waiting set aside");
+  if IsDefined(this.m_tandem) {
+    this.TandemGo(TandemCoopPage.Coop);
+  }
+  GenericMessageNotification.Show(this, TandemText.Get("Menu-SetAside"), TandemText.F("HostWorld-SetAside", s"\(count)"), GenericMessageNotificationType.OK);
+  return true;
+}
+
 // The pause menu's Exit as a guest (progression.md, decision 7): held here,
 // re-run once our V is saved (Saves.reds), or at once when the player says
 // to exit without the save. The popup's token, and the item to re-run.
@@ -2205,6 +2232,12 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
       system.CoopJoin(item.target);
       this.TandemGo(TandemCoopPage.Coop);
     }
+  } else if Equals(action, TandemCoopAction.SetAside) {
+    // Records waiting for a save that may be gone (progression.md, "The
+    // records waiting"): asked first, then renamed aside, never deleted.
+    let waiting = TandemWorldOverlay.RecordsWaiting();
+    this.m_tandemAsideToken = GenericMessageNotification.Show(this, TandemText.Get("Menu-SetAside"), TandemText.F("HostWorld-SetAsideAsk", s"\(waiting)"), GenericMessageNotificationType.YesNo);
+    this.m_tandemAsideToken.RegisterListener(this, n"OnTandemSetAsideAnswer");
   } else if Equals(action, TandemCoopAction.Invite) {
     GenericMessageNotification.Show(this, TandemText.Get("Menu-Invite"), TandemCoop.InviteText(), GenericMessageNotificationType.OK);
   } else if Equals(action, TandemCoopAction.Mods) {
