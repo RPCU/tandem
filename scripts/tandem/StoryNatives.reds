@@ -369,6 +369,11 @@ public native class TandemStory extends IScriptable {
   public static native func SceneBodies() -> Void;
   public static native func SceneBody(x: Float, y: Float, z: Float) -> Void;
   public static native func WatchSpot(hostX: Float, hostY: Float, hostZ: Float, x: Float, y: Float, z: Float) -> Vector4;
+  // Arriving in a moment (story::Arrival, story-coop.md decision 6): where
+  // our V lands beside the host (W: its yaw); ArrivalKind of that answer:
+  // 1 at the staged scene's edge, 2 watching from the loading screen's end.
+  public static native func ArrivalSpot(hostX: Float, hostY: Float, hostZ: Float, hostYaw: Float, hostTier: Int32, hostMoment: Bool, hostWatch: Bool) -> Vector4;
+  public static native func ArrivalKind() -> Int32;
   public static native func KeepOut(x: Float, y: Float, z: Float, radius: Float, maxStep: Float) -> Vector4;
   public static native func ActorSource(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func SceneRigs() -> Bool;
