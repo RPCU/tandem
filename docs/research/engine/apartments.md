@@ -137,3 +137,32 @@ gameItemUnequipContexts }` (native, `:236604`; contexts `:11162`,
   music is the scene's, in the game that plays it.
 - **`Sleep`** is also a status effect type and tag NPCs sleep with
   (`:148802`, reactions `:148505`); nothing shows V's bed using it.
+
+### 13.392 A home's interaction scene, told by the scene's own data: no signal holds (2026-12-18, the 3880 scenes of the 2.51 archive cache read with `tools/archive/homes.py` over `storyaudit.py`'s extraction; not run)
+
+What was tried (`story-coop.md`, inventory 10: the 13 scenes of V's homes,
+`plugin/src/activity_natives.cpp`'s list until 2026-12-18), each against
+the 13 (hits / homes found / other scenes / homes missed) [2.51-static]:
+
+| Signal                                              | Hits | Homes | Others | Missed |
+| --------------------------------------------------- | ---- | ----- | ------ | ------ |
+| category `minorQuests` or `voiceset`                | 835  | 10    | 825    | 3      |
+| V the only player actor, no NPC but `johnny_mirror` | 118  | 7     | 111    | 6      |
+| actor `johnny_mirror`                               | 14   | 10    | 4      | 3      |
+| actor `v_tpp_mirror_*`                              | 50   | 3     | 47     | 10     |
+| either mirror actor                                 | 64   | 13    | 51     | 0      |
+| reads fact `apartment_on`                           | 9    | 9     | 0      | 4      |
+| reads fact `censorship_nudity`                      | 23   | 10    | 13     | 3      |
+
+- The homes' categories differ (`minorQuests`: V's first apartment, the
+  Dogtown safehouse; `voiceset`: the bought apartments and the partners'
+  homes; `otherOpenWorld`: the three mirrors); the partners' homes cast the
+  partner. The plugin reads only the category and the actors at run time
+  (`engine/scenes.cpp`): none of these holds.
+- `apartment_on`, the game's own flag, is read by 9 of the 10 interaction
+  scenes and no other scene (not the safehouse's, not the mirrors'): a
+  fact name, and the facts a scene reads are not read at run time. It also
+  shows the list misses no home of 2.51 (the four bought apartments are in
+  it since 2026-11-28).
+- So the 13 are the exception file's `scene … home` lines
+  (`dist/exceptions.txt`), read by `TandemActivity.ApartmentScene`.

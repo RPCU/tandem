@@ -146,10 +146,17 @@ TEST_CASE("the shipped exception file: every line read, the verdicts of 2026-12-
         std::vector<std::string>{R"(base\quest\side_quests\sq028\scenes\sq028_05_sex.scene)",
                                  R"(base\quest\side_quests\sq030\scenes\sq030_09_pier.scene)"});
   CHECK(list.Keys(Kind::Scene, "public").empty());
+  // V's homes' interaction scenes, which no signal tells (research
+  // apartments.md §13.392; plugin/src/activity_natives.cpp's list until
+  // 2026-12-18).
+  const auto homes = list.Keys(Kind::Scene, "home");
+  CHECK(homes.size() == 13);
+  CHECK(homes.front() == R"(base\quest\minor_quests\mq000\scenes\mq000_01_apartment.scene)");
   CHECK(list.Keys(Kind::Interact, "host").empty());
   CHECK(list.Keys(Kind::Interact, "allow").empty());
-  // 53 phases (2 of them the story's), 6 actors, 4 contacts, 2 scenes.
-  CHECK(list.Size() == 53 + 6 + 4 + 2);
+  // 53 phases (2 of them the story's), 6 actors, 4 contacts, 2 private
+  // scenes, 13 homes' scenes.
+  CHECK(list.Size() == 53 + 6 + 4 + 2 + 13);
 }
 
 TEST_CASE("a contact that is the host's alone: by the start of its id, any case") {

@@ -11,10 +11,16 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <variant>
 #include <vector>
 
 namespace tandem::plugin {
+// V's homes' interaction scenes, from the exception list's `scene … home`
+// lines (exceptions.cpp: at plugin load, and again when an entry went
+// stale); TandemActivity.ApartmentScene asks them.
+void SetHomeScenes(const std::vector<std::string> &paths);
+
 // A time skip, for the scripts: asked of us, a vote on ours, or how one
 // ended.
 struct SkipEvent {

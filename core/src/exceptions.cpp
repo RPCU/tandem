@@ -13,7 +13,7 @@ constexpr std::array kMomentVerdicts{"watch"sv, "play"sv};
 constexpr std::array kPhaseVerdicts{"world"sv, "activity"sv, "gig"sv, "story"sv};
 constexpr std::array kActorVerdicts{"private"sv};
 constexpr std::array kContactVerdicts{"host"sv};
-constexpr std::array kSceneVerdicts{"private"sv, "public"sv};
+constexpr std::array kSceneVerdicts{"private"sv, "public"sv, "home"sv};
 constexpr std::array kInteractVerdicts{"host"sv, "allow"sv};
 constexpr std::array kNames{"moment"sv, "phase"sv, "actor"sv, "contact"sv, "scene"sv, "interact"sv};
 

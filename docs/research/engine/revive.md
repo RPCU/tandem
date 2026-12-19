@@ -131,7 +131,7 @@ false)` (177828). [2.5-untested]
 
 ### 13.110 Viktor's clinic: where, and when the story has it (2026-11-21, game data and final.reds read, not run)
 
-Used by `Revive.reds` (`VikSpot`, `VikOutOfReach`, `FollowFar`).
+Used by `Revive.reds` until 2026-12-18 (`VikSpot`, `VikOutOfReach`; its jump, `FollowFar`, stays); the far respawn now goes to the nearest ripperdoc pin of the map (`revive.md`, "At a ripperdoc").
 
 - **Where.** The game's journal quest mappins (exported from the 2.x
   journal by the RED modding wiki, "Reference: Quest Ids", updated

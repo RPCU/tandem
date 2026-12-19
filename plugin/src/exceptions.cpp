@@ -3,6 +3,8 @@
 
 #include "exceptions.hpp"
 
+#include "activity.hpp"
+
 #include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/quests.hpp"
@@ -41,6 +43,7 @@ void Apply(const exceptions::List &list) {
   engine::SetFreezePhases(list.Keys(Kind::Phase, "world"), list.Keys(Kind::Phase, "gig"),
                           list.Keys(Kind::Phase, "activity"), list.Keys(Kind::Phase, "story"));
   SetMoments(list);
+  SetHomeScenes(list.Keys(Kind::Scene, "home"));
 }
 
 // The resource path an entry names ("": none: a hash, a piece of a journal
@@ -100,13 +103,15 @@ void LoadExceptions(const std::filesystem::path &file, const Config &config) {
                                    g_file));
   }
   log::Info("exceptions: {} entries ({} from {}, the rest from tandem.ini): {} phases, {} "
-            "moments, {} private actors, {} host-only contacts, {} scenes, {} quest objects",
+            "moments, {} private actors, {} host-only contacts, {} scenes, {} homes' scenes, {} "
+            "quest objects",
             list.Size(), fromFile, g_file,
             list.Keys(Kind::Phase, "world").size() + list.Keys(Kind::Phase, "activity").size() +
                 list.Keys(Kind::Phase, "gig").size() + list.Keys(Kind::Phase, "story").size(),
             list.Keys(Kind::Moment, "watch").size() + list.Keys(Kind::Moment, "play").size(),
             list.Keys(Kind::Actor, "private").size(), list.Keys(Kind::Contact, "host").size(),
             list.Keys(Kind::Scene, "private").size() + list.Keys(Kind::Scene, "public").size(),
+            list.Keys(Kind::Scene, "home").size(),
             list.Keys(Kind::Interact, "host").size() + list.Keys(Kind::Interact, "allow").size());
   Apply(list);
   Keep(std::move(list));
