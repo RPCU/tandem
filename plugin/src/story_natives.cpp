@@ -419,7 +419,9 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
                                      .index = static_cast<std::int32_t>(hub->options.size()),
                                      .extra = hub->hub,
                                      .duration = hub->timedSeconds,
-                                     .name = Red::CString(hub->title.c_str())});
+                                     .name = Red::CString(hub->title.c_str()),
+                                     .x = story::TimedProgress(hub->timedSeconds, hub->timedStartUs,
+                                                               Runtime::Get().HostNowUs())});
     for (std::size_t i = 0; i < hub->options.size(); ++i)
       out.EmplaceBack(TandemStoryEvent{.kind = kHubOption,
                                        .flags = hub->options[i].types,
@@ -671,12 +673,14 @@ struct TandemStory : Red::IScriptable {
   // Host: its active dialogue hub (no options: closed).
   static void SendHub(std::int32_t hub, std::int32_t flags, Red::CString title,
                       Red::DynArray<Red::CString> texts, Red::DynArray<std::int32_t> types,
-                      float timed) {
+                      float timed, float progress) {
+    // A timed hub: when its timer began on the host clock (story::TimedStart).
     proto::ChoiceHub message{.hub = hub,
                              .flags = Byte(flags),
                              .title = proto::CutText(title.c_str(), proto::kMaxChoiceBytes),
-                             .timedSeconds = timed,
-                             .timedStartUs = timed > 0.f ? Runtime::Get().HostNowUs() : 0};
+                             .timedSeconds = timed > 0.f ? timed : 0.f,
+                             .timedStartUs =
+                                 story::TimedStart(timed, progress, Runtime::Get().HostNowUs())};
     for (std::uint32_t i = 0; i < texts.Size() && message.options.size() < proto::kMaxChoiceOptions;
          ++i)
       message.options.push_back({proto::CutText(texts[i].c_str(), proto::kMaxChoiceBytes),
@@ -2212,6 +2216,12 @@ struct TandemStory : Red::IScriptable {
   static void NoteCredits() { g_credits.store(true, std::memory_order_relaxed); }
   // Game thread, each tick: the credits began since the last call and we
   // are in a session: it ends now (story::CreditsEndSession).
+  // The choice widget left our hub or its marks undrawn `waited` seconds for
+  // `why`: a failure to register (story::ChoiceDrawFailed).
+  static bool ChoiceDrawFailed(std::int32_t why, float waited) {
+    return story::ChoiceDrawFailed(why, waited);
+  }
+
   static bool CreditsEndSession(bool inSession) {
     return story::CreditsEndSession(g_credits.exchange(false, std::memory_order_relaxed),
                                     inSession);
@@ -2547,6 +2557,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrivateForced);
   RTTI_METHOD(NoteCredits);
   RTTI_METHOD(CreditsEndSession);
+  RTTI_METHOD(ChoiceDrawFailed);
   RTTI_METHOD(JoinHeldBy);
   RTTI_METHOD(NoteNoReturn);
   RTTI_METHOD(NoteNoReturnCheckpoint);
