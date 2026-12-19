@@ -854,6 +854,28 @@ bool PrivateUndressed(bool undressed, std::int32_t tier) { return undressed && t
 
 bool CreditsEndSession(bool credits, bool inSession) { return credits && inSession; }
 
+ArrivalAnswer Arrival(const proto::Vec3 &host, float hostYaw, std::uint8_t hostTier,
+                      bool hostMoment, bool hostWatch, bool spectate,
+                      const proto::SceneState &scene) {
+  ArrivalAnswer out;
+  out.spot = {host.x + std::sin(hostYaw) * kArriveBehindMetres,
+              host.y - std::cos(hostYaw) * kArriveBehindMetres, host.z};
+  out.yaw = hostYaw;
+  if (!hostMoment)
+    return out;
+  out.watch = spectate && (hostWatch || hostTier >= 5);
+  if (hostTier < 2)
+    return out;
+  const auto edge = scene::WatchSpot(scene, {}, host, out.spot);
+  if (!edge.found ||
+      std::hypot(edge.position.x - host.x, edge.position.y - host.y) > kArriveEdgeMetres)
+    return out;
+  out.spot = edge.position;
+  out.yaw = edge.yaw;
+  out.edge = true;
+  return out;
+}
+
 std::uint8_t TellNoReturn(bool checkpoint, bool prompted, bool host, bool inSession) {
   if (!host || !inSession)
     return 0;

@@ -606,6 +606,27 @@ bool PrivateUndressed(bool undressed, std::int32_t tier);
 // menu, which detaches no player (a host kept hosting from it), or loads
 // the save before the point of no return under the session.
 bool CreditsEndSession(bool credits, bool inSession);
+// Arriving in a moment (story-coop.md decision 6, plan 6): where a guest
+// the co-op menu's join brings to the host lands behind the fast travel's
+// loading screen, decided before it goes. Into the host's moment of tier 2
+// and up whose scene is staged here: at the scene's edge (scene::WatchSpot
+// from the spot behind the host: beside it, out of its line of sight to the
+// actors, facing them), within kArriveEdgeMetres of the host, in the moment
+// from its own V; else kArriveBehindMetres behind the host, its way. Into a
+// moment only the host's view shows (tier 5 and up, or kStoryWatch), with
+// watching on (`spectate`: tandem.ini spectate): watching from the loading
+// screen's end (`watch`: the curtain over it until the watch begins,
+// Travel.reds).
+inline constexpr float kArriveBehindMetres = 2.f, kArriveEdgeMetres = 20.f;
+struct ArrivalAnswer {
+  proto::Vec3 spot;
+  float yaw{}; // the way it faces (forward is +Y turned by the yaw)
+  bool edge{}; // at the staged scene's edge
+  bool watch{};
+};
+ArrivalAnswer Arrival(const proto::Vec3 &host, float hostYaw, std::uint8_t hostTier,
+                      bool hostMoment, bool hostWatch, bool spectate,
+                      const proto::SceneState &scene);
 // Our game passed a point of no return: its quest system ran a checkpoint
 // flagged pointOfNoReturn (`checkpoint`: questCheckpointNodeDefinition, the
 // save the game loads after an ending; research story.md §13.389), or it

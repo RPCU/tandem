@@ -133,6 +133,10 @@ public class TandemTravel {
   // waited 90 s for an unsaid reason, 2026-11-29).
   private let m_arrivalWhy: String;
   private let m_arriving: Bool;
+  // The arrival lands in the host's moment only its view shows: the curtain
+  // over the loading screen's end until our watch begins (story::Arrival).
+  private let m_arriveWatch: Bool;
+  private let m_arriveCurtain: Bool;
 
   // How long the arrival waits for our V to be free to go, and how near
   // the host it must land not to be moved again after the loading screen.
@@ -384,12 +388,44 @@ public class TandemTravel {
     if IsDefined(travel) && !travel.IsFastTravelEnabled() {
       TandemNative.Log(s"arrival: our own fast travel locks are on (\(travel.TandemLocks()): our story's, held in the session): not for the arrival");
     }
+    this.Go(local, host, at, yaw, distance);
+  }
+
+  // The arrival's jump, behind the fast travel's loading screen.
+  private func Go(local: ref<PlayerPuppet>, host: Uint32, at: Vector4, yaw: Float, distance: Float) -> Void {
+    let name = this.NameOf(host);
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
     this.m_arriving = true;
+    // Where we land and how we live the host's moment, decided now, under
+    // the loading screen (story::Arrival): at its staged scene's edge, or
+    // behind the host; watching from the first frame a cinematic.
+    let story = TandemStorySystem.Get(this.m_game);
+    let flags = IsDefined(story) ? story.StoryFlagsOf(host) : 0;
+    let tier = IsDefined(story) ? story.TierOf(host) : 0;
+    let spot = TandemStory.ArrivalSpot(at.X, at.Y, at.Z, yaw, tier, (flags & 16) != 0, (flags & 64) != 0);
+    let kind = TandemStory.ArrivalKind();
+    this.m_arriveWatch = (kind & 2) != 0;
+    this.m_arriveCurtain = false;
     this.BeginTrip(TDBID.None(), 0ul, host);
-    this.TeleportHidden(local, this.Behind(at, yaw), yaw);
-    TandemNative.Log(s"arrival: joining \(name) behind the fast travel's loading screen (\(RoundF(distance)) m)");
+    this.TeleportHidden(local, new Vector4(spot.X, spot.Y, spot.Z, 1.0), spot.W);
+    TandemNative.Log(s"arrival: joining \(name) behind the fast travel's loading screen (\(RoundF(distance)) m)\((kind & 1) != 0 ? ", at its scene's edge" : "")\(this.m_arriveWatch ? ", watching its moment" : "")");
+  }
+
+  // The loading screen of an arrival into a moment only the host's view
+  // shows is over: black at once until the watch begins (Spectate.reds
+  // starts it on its next check; the curtain lifts by itself at worst).
+  private func ArrivalCurtain() -> Void {
+    if !this.m_arriving || !this.m_arriveWatch || this.m_arriveCurtain || !this.m_loadingEnded {
+      return;
+    }
+    this.m_arriveCurtain = true;
+    let story = TandemStorySystem.Get(this.m_game);
+    let curtain = IsDefined(story) ? story.Curtain() : null;
+    if IsDefined(curtain) {
+      curtain.Close(0.05);
+      TandemNative.Log("arrival: into the host's moment: black until we watch it");
+    }
   }
 
   // The trip is over (FollowTrip): near enough, we stay where the loading
@@ -591,6 +627,7 @@ public class TandemTravel {
       }
       return;
     }
+    this.ArrivalCurtain();
     if this.m_loadingEnded {
       let since = this.m_world - this.m_loadingEndedAt;
       if since < 1.5 || this.m_world - this.m_landedAt < 1.5 {

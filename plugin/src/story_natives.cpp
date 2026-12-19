@@ -128,6 +128,8 @@ struct TandemActivityStep {
 };
 
 namespace {
+// What the last arrival's spot was (ArrivalSpot; game thread).
+std::int32_t g_arrivalKind{};
 // Our V is undressed by its quest (NoteUndressed, from the stash's event
 // callbacks, any thread; read on the tick by PrivateUndressed).
 std::atomic_bool g_undressed{false};
@@ -2012,6 +2014,18 @@ struct TandemStory : Red::IScriptable {
       return {0.f, 0.f, 0.f, 1000.f};
     return {spot.position.x, spot.position.y, spot.position.z, spot.yaw};
   }
+  // Arriving in a moment (story::Arrival): where our V lands beside the
+  // host behind the loading screen, X Y Z and the yaw in W; ArrivalKind:
+  // what the last answer was (1 at the staged scene's edge, 2 watching from
+  // the loading screen's end). Game thread.
+  static Red::Vector4 ArrivalSpot(float hostX, float hostY, float hostZ, float hostYaw,
+                                  std::int32_t hostTier, bool hostMoment, bool hostWatch) {
+    const auto answer = story::Arrival({hostX, hostY, hostZ}, hostYaw, Byte(hostTier), hostMoment,
+                                       hostWatch, SpectateOn(), Story::Get().Replay().State());
+    g_arrivalKind = (answer.edge ? 1 : 0) | (answer.watch ? 2 : 0);
+    return {answer.spot.x, answer.spot.y, answer.spot.z, answer.yaw};
+  }
+  static std::int32_t ArrivalKind() { return g_arrivalKind; }
   // The step that takes our V out of an actor it stands in (W: its length;
   // 0: clear).
   static Red::Vector4 KeepOut(float x, float y, float z, float radius, float maxStep) {
@@ -2509,6 +2523,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(SceneBodies);
   RTTI_METHOD(SceneBody);
   RTTI_METHOD(WatchSpot);
+  RTTI_METHOD(ArrivalSpot);
+  RTTI_METHOD(ArrivalKind);
   RTTI_METHOD(KeepOut);
   RTTI_METHOD(ActorSource);
   RTTI_METHOD(ActorBind);

@@ -89,6 +89,15 @@
   30 m of the host it stays where it landed (no visible hop), else the last
   metres as a regroup's. One notice: "Joined NAME's session". No
   `RegroupAnswer`: the host already hears "NAME joined the session".
+  Into the host's moment (`story::Arrival`, story-coop.md decision 6,
+  2026-12-19, not run; scenarios `coop-arrive-moment`,
+  `coop-arrive-cutscene`): the spot is decided before the jump; a scene
+  of tier 2 and up staged within 20 m of the host puts our V at its edge
+  (`scene::WatchSpot` from the spot behind the host: beside it, out of its
+  line of sight, facing the actors), in the moment from its own eyes; a
+  moment only the host's view shows (tier 5, `kStoryWatch`, with
+  `spectate` on) closes the curtain on the first tick after the loading
+  screen's end, and the watch (`Spectate.reds`) starts behind it.
 - **Seen arriving** (`PuppetDriving.reds` `SnapPuppet`, 2026-11-27, not yet run
   in game; scenario `arrival-fade`): a partner's puppet whose body is put
   more than 25 m from where it was (a join's arrival, a fast travel, a
