@@ -109,8 +109,9 @@ player's alone.
 - _The bed's sleep (and nap)_: the scene moves the clock; seen as a jump
   over 600 game seconds in a tick in an apartment's scene
   (`TandemActivity.ApartmentScene`: V's homes', the partners' homes' and
-  Dogtown's safehouse's interaction scenes, ten in all, named by 2.50's
-  archives), or in a workspot
+  Dogtown's safehouse's interaction scenes and three homes' mirrors, the
+  exception file's 13 `scene … home` lines: no signal of a scene tells
+  them, research §13.392), or in a workspot
   while no other scene plays (core `activity::JumpIsSleep`), it is asked as
   a sleep. Its length is the bed's: the scenario logs it. A story scene
   that seats V and moves the clock (a wait, a night at a camp) is the
@@ -187,8 +188,8 @@ player's alone.
 -> B, clock +N s, buffs gained: …)`); while it lasts and 5 s after, a
     change of the clothes shown sends our look at once
     (`TandemSystem.RefreshLook`). The scene is the one whose quest node ran
-    last (`TandemActivity.OurScene`), an apartment's when it is in
-    `activity_natives.cpp`'s list (`ApartmentScene`). Buffs gained are the
+    last (`TandemActivity.OurScene`), an apartment's when the exception
+    file lists it `home` (`ApartmentScene`). Buffs gained are the
     status effects of type `Housing`.
   - _Theirs_: a busy player's puppet is held (`HoldPuppet`) and put at
     its anchor, plays the same workspot (`TandemSpot`, the NPC proxies'

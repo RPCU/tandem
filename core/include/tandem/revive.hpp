@@ -212,7 +212,7 @@ bool Moving(bool car, bool sunken, bool testNoSpot, float partnerSpeed);
 enum class NoSpot : std::uint8_t {
   Wait = 0, // a moving car, or leaving refused: kSpotWait for a spot
   Near = 1, // leaving refused: up near where we lie
-  Far = 2,  // Viktor's, else a fast travel point
+  Far = 2,  // a ripperdoc of our map, else a fast travel point
 };
 inline constexpr float kSpotWait = 10.0f;
 NoSpot NoSpotOf(bool moving, bool refused, float now, float since);
@@ -236,10 +236,15 @@ inline constexpr float kHeadUnder = 1.7f;
 inline constexpr float kDeepFloor = 1.8f;
 bool HeadUnder(float depth);
 bool FloorDeep(float floor);
-// Viktor's clinic out of our story's reach: 0 in reach, 1 a test, 2 Vik
-// not met (q001_ripperdoc_done), 3 Watson's lockdown (no q101_done) with
-// our V outside Watson.
-std::int32_t VikReach(bool test, bool met, bool lockdownOver, bool inWatson);
+// The far respawn's ripperdoc (story-coop.md, inventory 9): of the map's
+// ripperdoc pins (`ServicePointRipperdocVariant`), each pin's phase
+// (gamedataMappinPhase: 0 completed, 1 default, 2 discovered, 3 undiscovered;
+// -1 not active) and distance from our V, the nearest our map shows (any
+// phase but undiscovered, active): its index; -1 none, or a test (the
+// nearest fast travel point then). No story fact: what our story has not
+// opened, our map does not show.
+std::int32_t FarRipperdoc(std::span<const std::int32_t> phases, std::span<const float> distances,
+                          bool test);
 // The far respawn's loading screen: 0 wait, 1 ended kFarSettle ago, 2 none
 // seen in kFarMax.
 inline constexpr float kFarSettle = 1.5f;

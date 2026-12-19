@@ -66,7 +66,7 @@ VERDICTS = {
     "phase": ("world", "activity", "gig", "story"),
     "actor": ("private",),
     "contact": ("host",),
-    "scene": ("private", "public"),
+    "scene": ("private", "public", "home"),
     "interact": ("host", "allow"),
 }
 
