@@ -304,10 +304,22 @@ Edge cases:
   `integration`); a vendor record missing in the guest's game is "not in
   our world".
 
+The vendor greets our V as it comes beside it (built 2026-12-19, not run
+in game): vanilla's look-at reaction says VO `greeting` for its own game's
+V only, and a proxy's own lines are left unsaid (its owner's word says
+them), so our game says it on the proxy, once an approach, not twice within
+30 s (`TandemVendors.Greet`).
+
 Not built: the ripperdoc's chair for a partner's ripperdoc (the guest's
 screen opens where it stands; at its own ripperdoc, away from the host, the
-chair's scene plays as in solo); the vendor's greeting lines (its proxy has
-no voice of its own).
+chair's scene plays as in solo). The chair is a section of the ripperdoc's
+own scene (its workspots `player__sit_ripper_chair_lean_back__01`…:
+research `story.md`), started by its quest graph from the conversation's
+choice; scripts have no call that starts a scene, and the scene's actor
+would be our own hidden ripperdoc, not the partner's in front of our V.
+Where the ripperdoc's own conversation holds our V (Viktor), its choice
+runs our own scene, the chair with it if the scene has it (to see in
+game: `vendor-guest`).
 
 To check in game (scenario `vendor-guest`): the prompt beside the proxy
 (or, Viktor's dialogue holding our V, his shop's choice opening his screen),
