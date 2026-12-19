@@ -12,9 +12,9 @@ Engine facts and their sources: [`research/scene-replay.md`](../research/scene-r
 
 **State (2026-11-20)**: designed, built through the protocol, the core
 logic, the plugin, the scripts and the mock player; tested without the
-game (loopback). **Nothing is verified in game.** It is off unless
-`tandem.ini` says `scene_replay = on` (faces and other rigs: `scene_rigs =
-on` too); the scenarios turn it on. The second part (props, the watch
+game (loopback). **Nothing is verified in game.** On by default
+(`dist/tandem.ini`, `scene_replay = on`; faces and other rigs: `scene_rigs
+= on` too); the scenarios turn it on. The second part (props, the watch
 camera, the budget, faces and other rigs) was merged without waiting for
 CI: its C++ has not been compiled by its author.
 
