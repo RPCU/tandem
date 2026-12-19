@@ -62,6 +62,8 @@ public class TandemHostWorld {
   // What our save was owed before the join's save's stamp (put back when
   // that save is not written).
   private let m_owedBefore: Uint64;
+  // The second way home chosen (tandem.ini host_world = off), registered.
+  private let m_offChosen: Bool;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -92,6 +94,18 @@ public class TandemHostWorld {
     }
   }
 
+  // One way home (story-coop.md, decision 7): the trip home. A guest whose
+  // tandem.ini keeps its own world takes the second way, in place (the
+  // journal, pins and prefabs put back, `leave`, the gates' notices, the
+  // stranded step): kept selectable until hostworld-* pass in game, and
+  // registered as the switch it is.
+  private func OwnWorldChosen(isHost: Bool, inSession: Bool) -> Void {
+    if inSession && !isHost && !TandemWorldOverlay.Enabled() && !this.m_offChosen {
+      this.m_offChosen = true;
+      TandemDegraded.Chosen("host world", "tandem.ini host_world = off: our own world, the way home in place");
+    }
+  }
+
   // On the story's tick (ten times a second).
   public func Tick(now: Float, isHost: Bool, inSession: Bool, playing: Bool) -> Void {
     this.m_now = now;
@@ -115,6 +129,7 @@ public class TandemHostWorld {
       }
     }
     this.m_record.Tick(now, isHost, inSession, playing);
+    this.OwnWorldChosen(isHost, inSession);
     if !TandemWorldOverlay.Enabled() || !inSession || !playing {
       if !inSession {
         this.m_said = false;

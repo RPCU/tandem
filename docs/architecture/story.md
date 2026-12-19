@@ -1200,6 +1200,18 @@ Scenario `strand-dogtown`.
 
 ### Going home (`progression.md`, "The trip home")
 
+**One way home** (`story-coop.md`, decision 7; built 2026-12-18, not run
+in game): with the trip home, the leave puts nothing back in place: the
+journal's entries, its tracked quest, the activity pins and the host's
+prefabs are forgotten (`PrefabsForget`, `ActivitiesLift` unapplied), no
+stranded step, no restore check (one against a world still the host's
+told the player its story was damaged as the save loaded). The in-place
+way (the put-backs, `leave`, the gates' notices, `StrandTick`) runs only
+for a guest whose world stayed its own, always registered: `tandem.ini`
+`host_world = off` as chosen (`host world`, `HostWorld.reds`; the test
+roles' until `hostworld-*` pass on two games, allowed by
+`tools/scenario.sh`), no join's save as its state (`VRecord.reds`).
+
 The overlay is never put back in place: once the guest's open world has
 woken on the host's facts it has moved on (a phase past its pause
 condition never returns to it), so no in-memory undo can be proven

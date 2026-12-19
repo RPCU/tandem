@@ -186,10 +186,11 @@ What the design changes in them:
   host's game shows.
 - **5, the hub's failure is registered**, not logged.
 - **10, one way home.** With the host's world on, every way out loads the
-  guest's save: the in-place put-backs (journal `RestoreEntries`, activity
-  pins, prefabs, the `leave` steps, the gate notices and the stranded
-  step) are a second path kept for `host_world = off` and the test roles
-  (decision 7).
+  guest's save and nothing is put back in place (built 2026-12-18); the
+  in-place put-backs (journal `RestoreEntries`, activity pins, prefabs,
+  the `leave` steps, the gate notices and the stranded step) are a second
+  path kept for `host_world = off` and the test roles until `hostworld-*`
+  pass, registered as `host world` (decision 7).
 
 ## The inventory
 
@@ -358,7 +359,7 @@ regression set and its rows in `coverage.md`.
 | 5 | **Objectives a guest can read.** Entity-bound pins and objective counters through the journal mirror. | `story-probe-objective` (a counter and a pin on the partner's tracker) | — |
 | 6 | **Arriving in a moment** (decision 6). The posture decided under the loading screen; the scene's edge from the staged scene. | `coop-arrive-moment`, `coop-arrive-cutscene` | the arrival beside the host whatever it does |
 | 7 | **The endings and the join notes** (decisions 5, 3). The point of no return told once; the credits send guests home; "done in co-op with NAME" in the co-op menu, the spoiler notice at a join. | **the point of no return and the credits built 2026-12-14, not run in game**: doctests (`story_rules_test.cpp`, `protocol_test.cpp`, `referee_test.cpp`); `story-noreturn`, `story-noreturn-host` (the command half of `story-probe-ending`; the guest's record applied at home still to write); the base game's point of no return told by its checkpoint's `pointOfNoReturn` flag, Phantom Liberty's not (a scene's node, §13.389), Phantom Liberty's credits leave the session going; the join notes not built; `story-join-notes` | — |
-| 8 | **One way home** (decision 7): the gates go (inventory 7). | `hostworld-*` on a pair, then the whole regression set with the host's world on | the named gates and their facts, the in-place put-backs, `leave`, `StrandTick` |
+| 8 | **One way home** (decision 7): the gates go (inventory 7). | **built 2026-12-18 as far as the game allows, not run in game**: with the trip home the leave puts nothing back in place (`story.md`, "Going home"); the in-place way kept for a guest whose world stayed its own, registered (`host world`: chosen by `host_world = off`, the test roles' and allowed by `tools/scenario.sh`; state without a join's save). To run: `hostworld-*` on a pair, then the whole regression set with the host's world on (the roles' `host_world = off` dropped); then the in-place code, `leave` and the gates go | the named gates and their facts, the in-place put-backs, `leave`, `StrandTick` |
 | 9 | **The last names in code** (inventory 9, 10): the far respawn by the ripperdoc pin's type; a home's scene by what the scene says. Each measured first; one that no signal finds becomes an exception line with its section. | the far respawn on a save before and after Act 1; a home's interactions in a bought apartment | Viktor's coordinate and facts; the five apartment scene paths |
 | 10 | **Signals for the exceptions left** (inventory 2, 3, 8), one research spike each, recorded whether it holds or fails: romance from the scenes' own data; a phase's class from its node classes. | the tool's verdicts against the file's, 0 differing, before any entry goes | entries of the exception file |
 | 11 | **To measure, then a rule or nothing**: a quest's "unseen" condition and a guest's detection; a braindance's layers on a watcher; the host's reload after the credits; the game's own fade in place of our black (no script lever found, §13.160). | a probe each | the black of `Curtain.reds`, if a lever is found |

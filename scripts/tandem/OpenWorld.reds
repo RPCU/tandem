@@ -308,7 +308,13 @@ public class TandemOpenWorld {
   // we set, back to its own phase; our activities run again.
   public func Leave(isGuest: Bool, now: Float) -> Void {
     ArrayClear(this.m_lifted);
-    if isGuest {
+    if isGuest && TandemWorldOverlay.TripHome() {
+      // One way home: our own save loads next, its pins with it; what the
+      // host's set changed is forgotten, nothing set back in place.
+      let forgot = TandemStory.ActivitiesLift();
+      TandemNative.Log(s"openworld: \(ArraySize(forgot)) pin(s) not set back in place: the trip home loads our own save");
+      TandemStory.ActivitiesGrouped(true);
+    } else if isGuest {
       // A fresh scan: the journal's put-back, just before, may have made
       // the map's pins anew (the ones scanned in the session then show
       // nothing: set back, read back, and the map's own still done,
