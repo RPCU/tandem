@@ -219,6 +219,7 @@
 {0x1c0bffbf68ull, "GameplayRestriction.NoSprint"},
 {0x1c15982adfull, "Character.Player_Puppet_Base"},
 {0x1c2b7bd41cull, "BaseStatusEffect.Dismembered"},
+{0x1c3c198788ull, "BaseStatPools.WeakspotHealth"},
 {0x1c42bf61cbull, "Items.Preset_Machete_Default"},
 {0x1c461d1c53ull, "Items.Preset_Liberty_Default"},
 {0x1c4e464820ull, "Items.FormalPants_03_rich_02"},
