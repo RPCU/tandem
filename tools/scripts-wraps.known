@@ -85,6 +85,7 @@ ForceMoveInCombatWhistleEffector.ActionOn 8e9a6d7d345c 2.51
 FullscreenVendorGameController.OnHandleGlobalRelease 86c3d19d7c56 2.51
 FullscreenVendorGameController.OnSetUserData cd9e86bab7ff 2.51
 FullscreenVendorGameController.OnUninitialize 951f3bd94bb9 2.51
+FullscreenVendorGameController.PopulatePlayerInventory b118d6633ef5 ?
 FullscreenVendorGameController.SetTimeDilatation 3867498df985 2.51
 GameObject.OnPhysicalDestructionEvent 1ef2555cb84c 2.51
 GameObject.OnVehicleHit 91d7fdffed77 2.51
