@@ -1,0 +1,26 @@
+# A grab, then our V downed with the NPC in its arms: an end of the grapple
+# with no state of its own (TakedownUtils.CleanUpGrappleState, stealth.md),
+# which our game tells the NPC's owner as a let-go. Needs a session (alone,
+# going down kills V); the other player revives V.
+limit 180
+needs veh == 0
+needs session == 1
+sim session
+sim npc neutral 0 6
+if role == guest
+  act target proxy
+else
+  if npcs == 0
+    cmd npc spawn 1
+  end
+  until npcs > 0 timeout 20
+  act target nearest
+end
+walk target within 1.6 pace walk timeout 30
+act takedown grab
+until takedown != 0 timeout 6
+wait 2
+act hurt all
+until down == 1 timeout 10
+until takedown == 0 timeout 10
+until down == 0 timeout 90

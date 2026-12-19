@@ -828,8 +828,11 @@ out of our world`, and with `LEDGER_AWAY`, once our V is teleported
 
 See the tags in [`../research/engine/regions.md`](../research/engine/regions.md).
 
-1. **Waking a proxy** (`AIHumanComponent.Toggle(true)` after `false`) is
-   untested on 2.50. The respawn fallback needs nothing untested but shows
+1. **Waking a proxy** (`AIHumanComponent.Toggle(true)` after `false`)
+   held on 2.50: 212 NPC handovers in the 49 kept scenario logs of
+   2026-11-29 to 12-06 (pairs, soaks, crowd crossings), not one
+   `did not wake up`; on 2.51 no log was kept (regions-meet passed 12-14
+   and 12-16). The respawn fallback (`proxy respawned`) stays: it shows
    one frame of swap and loses the animation in progress.
 2. **An adopted ambient NPC** is no longer in a community: it stands or
    wanders by its record's default behaviour until it leaves the shared

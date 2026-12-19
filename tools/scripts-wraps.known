@@ -72,6 +72,7 @@ DisplayGlass.OnPhysicalDestructionEvent a00c6165cb83 2.51
 DisposalDevice.OnDisposeBody 55bc52cd5967 2.51
 DisposalDevice.OnNonlethalTakedownAndDisposeBody 1ca43c489447 2.51
 DisposalDevice.OnTakedownAndDisposeBody 17cd110f5568 2.51
+DroneComponent.OnAIEvent 1062f80660a7 ?
 DropEvents.OnEnter d859a8614a02 2.51
 ElectricLight.OnPhysicalDestructionEvent ba6d095d624f 2.51
 ExplosiveDeviceControllerPS.SetExplodedState f79a2b965ae1 2.51

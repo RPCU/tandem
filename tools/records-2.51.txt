@@ -22,6 +22,7 @@ BaseStatusEffect.FirstAidWhiffV0
 BaseStatusEffect.GorillaArmsOnePunchNPCMark
 BaseStatusEffect.Invulnerable
 BaseStatusEffect.JohnnySicknessLow
+BaseStatusEffect.LocomotionMalfunction
 BaseStatusEffect.MemoryWipeOnDodge
 BaseStatusEffect.OpticalCamoCoolPerkShort
 BaseStatusEffect.PlayerBurning
@@ -31,6 +32,7 @@ BaseStatusEffect.Stun
 BaseStatusEffect.SuicideWithWeapon
 BaseStatusEffect.SystemCollapse
 BaseStatusEffect.Unconscious
+BaseStatusEffect.WeaponMalfunction
 Character.Judy -
 Character.Panam -
 Character.Placide boss
@@ -135,11 +137,13 @@ Oda.Phase2
 PhoneAvatars.Avatar_Unknown
 QuestRewards.MinigameMoney
 QuickHack.BlindHack
+QuickHack.LocomotionMalfunctionHack
 QuickHack.OverheatLvl1Hack
 QuickHack.OverloadHack
 QuickHack.OverloadLvl1Hack
 QuickHack.SuicideHackBase
 QuickHack.SystemCollapseLvl3Hack
+QuickHack.WeaponMalfunctionHack
 StrongArmsAttacks.OnePunchAttackTargetDamage
 Vehicle.v_sport2_porsche_911turbo
 Vehicle.v_sportbike1_yaiba_kusanagi
