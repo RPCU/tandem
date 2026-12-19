@@ -33,6 +33,10 @@ public class TandemScaled {
   public let mods: array<ref<gameStatModifierData>>;
   // The Health multiplier those modifiers put on it (1 or 0: none).
   public let multiplier: Float;
+  // Its weak spots' health modifiers (bosses.md, "Health scaled"): each
+  // spot's entity and the modifier on it.
+  public let spots: array<EntityID>;
+  public let spotMods: array<ref<gameStatModifierData>>;
   // Owner: hostile to a V once (only those are scaled), and the count last said.
   public let hostile: Bool;
   public let sent: Int32;
@@ -71,6 +75,8 @@ public class TandemScaling {
           entry.id = id;
           entry.players = 1;
           ArrayClear(entry.mods);
+          ArrayClear(entry.spots);
+          ArrayClear(entry.spotMods);
           entry.multiplier = 1.0;
         }
         return entry;
@@ -229,6 +235,10 @@ public class TandemScaling {
     let health = TandemProgress.EnemyScalingHealth();
     let wanted = rule ? Max(players, 1) : 1;
     if wanted == entry.players && (wanted == 1 || AbsF(health - entry.health) < 0.001) {
+      // A weak spot spawned after its NPC was scaled (they come late).
+      if wanted > 1 {
+        this.ScaleSpots(entry, body, entry.multiplier);
+      }
       return;
     }
     let id = Cast<StatsObjectID>(body.GetEntityID());
@@ -259,6 +269,10 @@ public class TandemScaling {
     if healthShare > 0.0 {
       pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.Health, healthShare, null, true);
     }
+    this.ScaleSpots(entry, body, 1.0);
+    if wanted > 1 {
+      this.ScaleSpots(entry, body, multiplier);
+    }
     if poiseShare >= 0.0 {
       pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.Poise, poiseShare, null, true);
     }
@@ -272,6 +286,69 @@ public class TandemScaling {
       this.m_told = true;
       TandemCoop.Notice(this.m_game, "Scaling-On");
     }
+  }
+
+  // Its weak spots' health (each spot's WeakspotHealth pool, whose maximum
+  // is the stat its pool record names) by its own health's factor, each
+  // spot's share kept: two players break a plate in the solo fight's time,
+  // as they take its health (bosses.md, "Health scaled"). Factor 1: ours
+  // off. Only the spots not scaled yet: called again each round for those
+  // that spawn late. Owner and proxy alike (a guest's hit and a BossState
+  // say a spot's health in percent).
+  private func ScaleSpots(entry: ref<TandemScaled>, body: ref<ScriptedPuppet>, factor: Float) -> Void {
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    let pools = GameInstance.GetStatPoolsSystem(this.m_game);
+    if factor < 1.0001 {
+      let i = 0;
+      while i < ArraySize(entry.spots) {
+        let id = Cast<StatsObjectID>(entry.spots[i]);
+        let share = pools.GetStatPoolValue(id, gamedataStatPoolType.WeakspotHealth, true);
+        stats.RemoveModifier(id, entry.spotMods[i]);
+        if share > 0.0 {
+          pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.WeakspotHealth, share, null, true);
+        }
+        i += 1;
+      }
+      ArrayClear(entry.spots);
+      ArrayClear(entry.spotMods);
+      return;
+    }
+    let stat = TandemScaling.SpotStat();
+    let spots = TandemWeakSpots.Of(body);
+    for spot in spots {
+      let at = IsDefined(spot) ? spot.GetEntityID() : EntityID.FromHash(0ul);
+      // (A broken one is left alone: its pool at its minimum.)
+      if EntityID.IsDefined(at) && !ArrayContains(entry.spots, at) && !spot.IsDead() {
+        if Equals(stat, gamedataStatType.Invalid) {
+          TandemDegraded.Fallback("weak spot scaling", s"npc \(entry.npc): no stat for the WeakspotHealth pool (BaseStatPools.WeakspotHealth): its weak spots keep their solo health");
+          return;
+        }
+        let id = Cast<StatsObjectID>(at);
+        let share = pools.GetStatPoolValue(id, gamedataStatPoolType.WeakspotHealth, true);
+        let before = pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.WeakspotHealth);
+        let modifier = RPGManager.CreateStatModifier(stat, gameStatModifierType.Multiplier, factor);
+        // Kept even when refused: tried once, said once.
+        ArrayPush(entry.spots, at);
+        ArrayPush(entry.spotMods, modifier);
+        if stats.AddModifier(id, modifier) && share > 0.0 {
+          pools.RequestSettingStatPoolValue(id, gamedataStatPoolType.WeakspotHealth, share, null, true);
+        }
+        let after = pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.WeakspotHealth);
+        if after <= before {
+          TandemDegraded.Fallback("weak spot scaling", s"npc \(entry.npc): weak spot \(EntityID.ToDebugStringDecimal(at))'s health stayed \(before) under x\(factor) on \(EnumValueToString("gamedataStatType", Cast<Int64>(EnumInt(stat))))");
+        } else {
+          TandemNative.LogDebug(s"scaling: npc \(entry.npc)'s weak spot \(EntityID.ToDebugStringDecimal(at)): health x\(factor) (max \(before) -> \(after), \(share) % kept)");
+        }
+      }
+    }
+  }
+
+  // The stat the WeakspotHealth pool's maximum is (its pool record's), or
+  // Invalid when the game has no such record.
+  public static func SpotStat() -> gamedataStatType {
+    let record = TweakDBInterface.GetStatPoolRecord(t"BaseStatPools.WeakspotHealth");
+    let stat = IsDefined(record) ? record.Stat() : null;
+    return IsDefined(stat) ? stat.StatType() : gamedataStatType.Invalid;
   }
 
   private func Put(entry: ref<TandemScaled>, stats: ref<StatsSystem>, id: StatsObjectID, stat: gamedataStatType, value: Float) -> Void {
