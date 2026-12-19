@@ -47,6 +47,12 @@
 //                             the move's wrap asks only whether our world's
 //                             storage is locked, Trade.reds): kept or moved;
 //                             none: no puppet
+//   test query vitem locker   our V uses the nearest security locker
+//                             within 10 m as its interaction would (the
+//                             locker's own action, queued to its device
+//                             state): deposit or retrieve; none: no locker
+//   test query vitem weapons  how many weapons our V carries (equipped or
+//                             not)
 //
 // Nothing here is saved (a test game never saves); the trip home loads the
 // test save, so what was done is gone with it unless the record brings it.
@@ -111,6 +117,12 @@ public abstract class TandemVRecordTest {
     if Equals(verb, "storage") {
       return TandemVRecordTest.Storage(game, player);
     }
+    if Equals(verb, "locker") {
+      return TandemVRecordTest.Locker(game, player);
+    }
+    if Equals(verb, "weapons") {
+      return s"\(TandemVRecordTest.Weapons(game, player))";
+    }
     if !IsDefined(story) {
       return "none";
     }
@@ -123,6 +135,37 @@ public abstract class TandemVRecordTest {
       return s"\(TandemWorldOverlay.RecordsWaiting())";
     }
     return "none";
+  }
+
+  // As SecurityLockerControllerPS.ActionUseSecurityLocker (final.reds
+  // (2.51):510766) builds the interaction's action: its state says which.
+  private static func Locker(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    let devices = TandemDevices.Get(game);
+    let locker = IsDefined(devices) ? devices.NearestOf("locker", 10.0) as Device : null;
+    let ps = IsDefined(locker) ? locker.GetDevicePS() as SecurityLockerControllerPS : null;
+    if !IsDefined(ps) {
+      return "none";
+    }
+    let action = new UseSecurityLocker();
+    action.clearanceLevel = 2;
+    action.SetProperties(ps.GetIsStoringPlayerEquipement());
+    action.SetExecutor(player);
+    action.SetUp(ps);
+    action.AddDeviceName(ps.GetDeviceName());
+    GameInstance.GetPersistencySystem(game).QueuePSDeviceEvent(action);
+    return ps.GetIsStoringPlayerEquipement() ? "retrieve" : "deposit";
+  }
+
+  private static func Weapons(game: GameInstance, player: ref<PlayerPuppet>) -> Int32 {
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(game).GetItemList(player, items);
+    let count = 0;
+    for data in items {
+      if IsDefined(data) && RPGManager.IsItemWeapon(data.GetID()) {
+        count += 1;
+      }
+    }
+    return count;
   }
 
   private static func Storage(game: GameInstance, player: ref<PlayerPuppet>) -> String {

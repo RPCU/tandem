@@ -67,7 +67,7 @@ order (each refusal says why on the HUD):
 | not broken; not permanent food (eaten on arrival); stacks are fine                                               | the game would refuse or merge it                                                              |
 | not a skill book, a readable, a money shard                                                                      | the game uses them up the moment they are given                                                |
 | not a grenade, an inhaler, an injector                                                                           | counted in charges, and the stash screen refuses them too                                      |
-| crafting components and ammunition: always                                                                       | plain stacks (the stash screen hides ammunition: by command only, for now)                     |
+| crafting components and ammunition: always                                                                       | plain stacks (ammunition: our side lists it, the stash screen does not)                        |
 | eddies: their own line                                                                                           | `MarketSystem.Money()`                                                                         |
 | vehicles, cyberware in the body, recipes: no                                                                     | not inventory items, or equipped                                                               |
 
@@ -233,23 +233,28 @@ party gone silent is answered as an unmet price is, its reason `Gone`.
 
 ## Open, and decisions
 
-The defaults below as built were accepted by the user on 2026-11-19; 5 has
-no default yet.
+The defaults below as built were accepted by the user on 2026-11-19; 2 and
+5 were built on 2026-12-18.
 
 1. **On by default** since 0.2.1 (the user, 2026-12-07, `trade-peer`
    passed in game). A game with `trade = off` refuses requests: "NAME
    does not trade".
-2. **Our own items on the table still show in our inventory side** (they
-   have not moved): a second click says "on the table already". Hiding
-   them means rebuilding the screen's player list; worth it once the
-   screen is proven.
+2. **Our own items on the table leave our inventory side** (built
+   2026-12-18, not run in game): the screen's player list is rebuilt at
+   each refresh of the table (`FullscreenVendorGameController
+.PopulatePlayerInventory`, wrapped): a stack all on the table is not
+   listed, one partly there shows what is left (the list's own
+   `OverrideQuantity`). Nothing has moved: they are back in the list as
+   they come off the table.
 3. **One screen for both modes**, or a separate "sell" entry in the
    prompt? Built as one: asking a price makes it a sale.
 4. **Iconic items** are never traded (they are every player's by the loot
    rule). If iconics should be giftable, they need to leave the "shared to
    everyone" rule first.
-5. **Ammunition** is tradable by rule but the stash screen hides it. A
-   line for it like the eddies line, or leave it out?
+5. **Ammunition** has its line on our side, like any stack (built
+   2026-12-18, not run in game): the storage screen leaves it out, so the
+   same wrap lists each ammunition stack of ours it lacks
+   (`gamedataItemType.Con_Ammo`); a click puts it up as any stack.
 6. **Distance and combat** are each game's own check (2 m to start from
    the prompt, any distance from the phone; 5 m ends a table opened within
    5 m). The host checks who is in the session, who is down and whose
