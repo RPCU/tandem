@@ -179,6 +179,9 @@ constexpr Info kCatalogue[] = {
      "put back): it may shove what it passes"},
     {"boss state", Degraded, Fallback,
      "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
+    {"weak spot scaling", Degraded, Fallback,
+     "an enemy's weak spots kept their solo health while its health is scaled for the players "
+     "near it: they break faster than the rest of it"},
     {"held device unshared", Degraded, Fallback,
      "a device in a V's hands is no sensor device: the other games' copies do not turn with it"},
     {"listen hub", Degraded, Fallback,
@@ -252,6 +255,10 @@ constexpr Info kCatalogue[] = {
     {"taken car copied", Degraded, Fallback,
      "a partner got into a street car whose taking we never heard: a copy of its car stands in "
      "that car's place"},
+    // The game's choice widget and our hub (Dialogue.reds, story::ChoiceDrawFailed).
+    {"choice widget", Degraded, Fallback,
+     "the game's choice widget did not draw the host's hub, or the other players' marks on it: "
+     "the options or the cursors are missing on screen"},
 };
 
 std::size_t OrderOf(std::string_view id) {
