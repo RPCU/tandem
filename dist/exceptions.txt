@@ -11,7 +11,7 @@
 #   phase    a .questphase resource path            world | activity | gig | story
 #   actor    a word of a scene actor's name         private
 #   contact  the start of a phone contact's id      host
-#   scene    a .scene resource path                 private | public
+#   scene    a .scene resource path                 private | public | home
 #   interact a TweakDB record's name                host | allow
 #
 # tandem.ini adds lines without touching this file:
@@ -119,6 +119,23 @@ contact kerry host  # romance partner: no contact type says so; 2026-11-18; §13
 # undress nobody and cast more than the partner (§13.347).
 scene base\quest\side_quests\sq028\scenes\sq028_05_sex.scene private  # Kerry's night on the yacht: no UndressPlayer event, cast kerry, johnny and the yacht (3 actors); 2026-12-13; §13.347
 scene base\quest\side_quests\sq030\scenes\sq030_09_pier.scene private  # Judy's night and the morning on the pier: no UndressPlayer event, cast Judy, Johnny and Evelyn (3 actors); 2026-12-13; §13.347
+
+# ---- V's homes' interaction scenes (activities.md, "Apartments"): a clock
+# jump in one is a bed's sleep, its interactions are a home's. No signal of
+# the scene tells them (§13.392: by category, by actor, by the facts read).
+scene base\quest\minor_quests\mq000\scenes\mq000_01_apartment.scene home  # V's first apartment's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene dlc\dlc6_apart\scenes\dlc6_apart_judy_apartment_interactions.scene home  # a partner's home's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene dlc\dlc6_apart\scenes\dlc6_apart_kerry_villa_interactions.scene home  # a partner's home's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene dlc\dlc6_apart\scenes\dlc6_apart_panam_camp_interactions.scene home  # a partner's home's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene dlc\dlc6_apart\scenes\dlc6_apart_river_trailer_interactions.scene home  # a partner's home's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene dlc\dlc6_apart\loc_dlc6_apart_cct_dtn\quest\scenes\dlc6_apart_cct_dtn_interactions.scene home  # a bought apartment's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene dlc\dlc6_apart\loc_dlc6_apart_hey_gle\quest\scenes\dlc6_apart_hey_gle_interactions.scene home  # a bought apartment's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene dlc\dlc6_apart\loc_dlc6_apart_wat_nid\quest\scenes\dlc6_apart_wat_nid_interactions.scene home  # a bought apartment's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene dlc\dlc6_apart\loc_dlc6_apart_wbr_jpn\quest\scenes\dlc6_apart_wbr_jpn_interactions.scene home  # a bought apartment's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene ep1\quest\minor_quests\mq300\scenes\mq300_safehouse_interactions.scene home  # Dogtown's safehouse's interactions: no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene base\open_world\scenes\mirrors\mirror_scene_v_penthouse.scene home  # a home's mirror (an open-world mirror scene of the home): no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene base\open_world\scenes\mirrors\mirror_scene_judys_apartment.scene home  # a home's mirror (an open-world mirror scene of the home): no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
+scene base\open_world\scenes\mirrors\mirror_scene_peralez_penthouse.scene home  # a home's mirror (an open-world mirror scene of the home): no category, actor or fact read tells the 13 apart; 2026-12-18; §13.392
 
 # ---- Quest objects the casting rule gets wrong (story.md): host, only
 # the host's V may use it; allow, a guest's use is asked of the host as any

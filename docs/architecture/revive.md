@@ -20,7 +20,7 @@
   (`DoneOf`: 4 m, a moving car waits; `WaitingOf`: 30 s), the alone and
   lost waits (`AloneDies`: 3 s, 120 s), the respawn's when and where
   (`RespawnWhy`: 3 s calm or 30 s out, `NearestUp`, `SpotOf`, `NoSpotOf`:
-  10 s, `FootFit`, `CarOut`, `HeadUnder`/`FloorDeep`, `VikReach`, `FarUp`),
+  10 s, `FootFit`, `CarOut`, `HeadUnder`/`FloorDeep`, `FarRipperdoc`, `FarUp`),
   what is sent (`VitalsFlags`, `SendVitals`) and every timer and range.
   `Revive.reds` reads the game into values, asks `TandemReviveRules`
   (`ReviveNatives.reds`, `plugin/src/revive_natives.cpp`) and acts; its
@@ -184,21 +184,27 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   lift to a shore or the surface). A V whose head is under water, or whose
   water has its floor more than 1.8 m under the surface (a static
   raycast), or that is down in a sunken car, is **out at once** (no revive
-  there) and gets up **at Viktor's clinic** (below), while another V is up
+  there) and gets up **at a ripperdoc** (below), while another V is up
   and leaving is allowed (else near: "No far respawn", below); with none
   up the session's loss decides. A V at its floor while swimming
   enters the death state as on land (`SwimmingDecisions.ToDeath` wrapped:
   vanilla leaves swimming for death only at the health minimum).
-- **At Viktor's** (2026-11-21; engine facts §13.110): V gets up on the
-  clinic's floor in Little China, facing the ripper's chair, "Vik patched
-  you up". The jump is a fast travel's (Travel.reds `TravelToMarker`'s
-  steps: the fast travel's loading screen asked for, the teleport,
-  `NotifyFastTravelStart`, the epoch moved on), out of a seat first; V is
-  stood up once that loading screen has ended and the world has run 1.5 s
-  (30 s at most). Before Vik is met (`q001_ripperdoc_done`) or, during
-  Watson's lockdown (`q101_done` not set), with our V outside Watson: our
-  fast travel point nearest to where V lay (its marker, as the fast travel
-  does), "Patched up, back on your feet at POINT"; none found: it waits.
+- **At a ripperdoc** (2026-12-18, replacing Viktor's coordinate and
+  story facts: `story-coop.md`, inventory 9; not run in game): the
+  ripperdoc our map shows nearest to where V lay, by the pin's type
+  (`MappinSystem.GetMappins(Map)`, variant `ServicePointRipperdocVariant`,
+  active, any phase but undiscovered: core `revive::FarRipperdoc`), "Patched
+  up at a ripperdoc". What our story has not opened our map does not show
+  (to check in game: an Act 1 map outside Watson; no vanilla script calls
+  `GetMappins`). The jump is a fast travel's (Travel.reds
+  `TravelToMarker`'s steps: the fast travel's loading screen asked for, the
+  teleport, `NotifyFastTravelStart`, the epoch moved on), out of a seat
+  first; once there V is put on the navmesh's nearest point within 3 m of
+  the pin (the pin is where the map draws it: to measure), and stood up
+  once that loading screen has ended and the world has run 1.5 s (30 s at
+  most). No ripperdoc on our map: our fast travel point nearest to where V
+  lay (its marker, as the fast travel does), "Patched up, back on your
+  feet at POINT"; none found: it waits.
   The partners' party HUD and markers follow the V's new position.
 - **Where a respawn puts you** (2026-11-21; was 1.5 m behind the partner's
   position of the moment, its yaw, wherever that was: in a car, in a wall,
@@ -217,19 +223,20 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   seat and no spot on foot: beside the car once it is below 2 m/s, when
   that is dry navmesh and the car is not under water; a moving car gets
   10 s to stop; (4) else (no navmesh at its spot, elsewhere, a sunken car,
-  no ground beside it, still moving) **at Viktor's**, not waiting. A V
+  no ground beside it, still moving) **at a ripperdoc**, not waiting. A V
   seated elsewhere is put out of its seat first. `tools/game.sh cmd revive
 out` (out at once), `revive water N|off` (as if N m under water),
   `revive wreck` (its car taken as wrecked), `revive unseat`, `revive
-nospot [off]` (no spot beside a partner fits), `revive novik [off]`
-  (Viktor's out of the story's reach); scenarios `revive-car`,
-  `revive-wreck`, `revive-water` (up at Viktor's), `respawn-car`,
-  `respawn-foot`, `respawn-viktor` (no fit spot), `respawn-point` (Vik out
-  of reach). **None of this has run in game**; `revive-water` uses a
+nospot [off]` (no spot beside a partner fits), `revive nodoc [off]`
+  (no ripperdoc on our map; until 2026-12-18 `revive novik [off]` and
+  core `VikReach`); scenarios `revive-car`,
+  `revive-wreck`, `revive-water` (up at a ripperdoc), `respawn-car`,
+  `respawn-foot`, `respawn-ripperdoc` (no fit spot), `respawn-point` (no
+  ripperdoc). **None of this has run in game**; `revive-water` uses a
   pretend depth (no real water spot is known to the scenarios).
 - **No far respawn out of a locked quest area** (2026-11-21, the user's
-  call: a jump to Viktor's from Konpeki Plaza or a Phantom Liberty
-  mission would leave no way back). A far respawn (Viktor's, a fast
+  call: a jump to a ripperdoc from Konpeki Plaza or a Phantom Liberty
+  mission would leave no way back). A far respawn (a ripperdoc, a fast
   travel point) only when the game itself would let that V fast travel
   now. Our own game's test (`TandemRevive.TravelLock`): no
   `BlockFastTravel` status effect on V
@@ -290,6 +297,6 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   fallback); in a car (built 2026-11-21, above): whether the stand-up and
   the forced exit play right from the death state in a seat; whether the
   fast travel's jump and loading screen play right from the death state
-  (Viktor's); the reviver's own kneeling animation; whether `BaseStatusEffect.SecondHeart` (applied
+  (a ripperdoc); the reviver's own kneeling animation; whether `BaseStatusEffect.SecondHeart` (applied
   by the stand-up we reuse) starts the Second Heart cooldown of a V that
   has the cyberware.

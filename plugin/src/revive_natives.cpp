@@ -155,8 +155,11 @@ struct TandemReviveRules : Red::IScriptable {
   }
   static bool HeadUnder(float depth) { return revive::HeadUnder(depth); }
   static bool FloorDeep(float floor) { return revive::FloorDeep(floor); }
-  static std::int32_t VikReach(bool test, bool met, bool lockdownOver, bool inWatson) {
-    return revive::VikReach(test, met, lockdownOver, inWatson);
+  static std::int32_t FarRipperdoc(Red::DynArray<std::int32_t> phases,
+                                   Red::DynArray<float> distances, bool test) {
+    const std::vector<std::int32_t> p(phases.begin(), phases.end());
+    const std::vector<float> d(distances.begin(), distances.end());
+    return revive::FarRipperdoc(p, d, test);
   }
   static std::int32_t FarUp(float endedAt, float now, float farAt) {
     return revive::FarUp(endedAt, now, farAt);
@@ -271,7 +274,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(CarOut);
   RTTI_METHOD(HeadUnder);
   RTTI_METHOD(FloorDeep);
-  RTTI_METHOD(VikReach);
+  RTTI_METHOD(FarRipperdoc);
   RTTI_METHOD(FarUp);
   RTTI_METHOD(Able);
   RTTI_METHOD(Revivable);

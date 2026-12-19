@@ -25,7 +25,7 @@ expect 'revive: up: the state machine is past its death state' 10
 expect_peer 'player [0-9]+ is up' 10
 cmd revive nospot off
 expect 'revive nospot: the real spots' 5
-reject "respawn at Viktor's clinic"
+reject 'respawn at a ripperdoc'
 reject 'respawn at our fast travel point'
 reject 'revive: on the way, the fast travel.s loading screen'
 # Look for: our V standing where it lay, the mock's marker beside it.

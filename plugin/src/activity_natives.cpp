@@ -28,10 +28,31 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <mutex>
+#include <string>
 #include <utility>
 #include <vector>
 
 namespace tandem::plugin {
+namespace {
+// The scenes V's homes run their interactions in (shower, bed, coffee, the
+// cat, the guitar...): docs/architecture/activities.md, "Apartments". No
+// signal of a scene tells them (research apartments.md §13.392): the
+// exception file's `scene … home` lines (exceptions.cpp, SetHomeScenes),
+// by their path's hash.
+std::mutex g_homeLock;
+std::vector<std::uint64_t> g_homeScenes;
+} // namespace
+
+void SetHomeScenes(const std::vector<std::string> &paths) {
+  std::vector<std::uint64_t> hashes;
+  hashes.reserve(paths.size());
+  for (const auto &path : paths)
+    hashes.push_back(RED4ext::ResourcePath(path.c_str()).hash);
+  std::lock_guard _(g_homeLock);
+  g_homeScenes = std::move(hashes);
+}
+
 // A player's activity (proto::Activity; plain fields: the script VM aligns
 // struct locals to 8).
 struct TandemBusyState {
@@ -202,28 +223,6 @@ TandemBusyState ToScript(const proto::Activity &state) {
   out.traffic = state.traffic;
   return out;
 }
-
-// The scenes V's homes run their interactions in (shower, bed, coffee, the
-// cat, the guitar...): docs/architecture/activities.md, "Apartments";
-// engine-knowledge §13.85. Read from the game's resource list (Codeware's
-// KnownHashes), and the four bought apartments', the partners' homes' and
-// Dogtown's safehouse's from the game's archives (tools/archive: paths.txt,
-// 2.50's, crawled 2026-11-28).
-constexpr const char *kApartmentScenes[] = {
-    R"(base\quest\minor_quests\mq000\scenes\mq000_01_apartment.scene)",
-    R"(dlc\dlc6_apart\scenes\dlc6_apart_judy_apartment_interactions.scene)",
-    R"(dlc\dlc6_apart\scenes\dlc6_apart_kerry_villa_interactions.scene)",
-    R"(dlc\dlc6_apart\scenes\dlc6_apart_panam_camp_interactions.scene)",
-    R"(dlc\dlc6_apart\scenes\dlc6_apart_river_trailer_interactions.scene)",
-    R"(dlc\dlc6_apart\loc_dlc6_apart_cct_dtn\quest\scenes\dlc6_apart_cct_dtn_interactions.scene)",
-    R"(dlc\dlc6_apart\loc_dlc6_apart_hey_gle\quest\scenes\dlc6_apart_hey_gle_interactions.scene)",
-    R"(dlc\dlc6_apart\loc_dlc6_apart_wat_nid\quest\scenes\dlc6_apart_wat_nid_interactions.scene)",
-    R"(dlc\dlc6_apart\loc_dlc6_apart_wbr_jpn\quest\scenes\dlc6_apart_wbr_jpn_interactions.scene)",
-    R"(ep1\quest\minor_quests\mq300\scenes\mq300_safehouse_interactions.scene)",
-    R"(base\open_world\scenes\mirrors\mirror_scene_v_penthouse.scene)",
-    R"(base\open_world\scenes\mirrors\mirror_scene_judys_apartment.scene)",
-    R"(base\open_world\scenes\mirrors\mirror_scene_peralez_penthouse.scene)",
-};
 
 TandemSkipEvent ToScript(const SkipEvent &event) {
   TandemSkipEvent out;
@@ -426,13 +425,10 @@ struct TandemActivity : Red::IScriptable {
   }
   // That scene is one of V's homes' interactions.
   static bool ApartmentScene(std::uint64_t scene) {
-    static const auto hashes = [] {
-      std::array<std::uint64_t, std::size(kApartmentScenes)> out{};
-      for (std::size_t i = 0; i < out.size(); ++i)
-        out[i] = RED4ext::ResourcePath(kApartmentScenes[i]).hash;
-      return out;
-    }();
-    return scene != 0 && std::ranges::find(hashes, scene) != hashes.end();
+    if (scene == 0)
+      return false;
+    std::lock_guard _(g_homeLock);
+    return std::ranges::find(g_homeScenes, scene) != g_homeScenes.end();
   }
 
   // Our clock jumped with no wheel: a bed's sleep (asked of the others) or

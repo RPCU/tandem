@@ -219,14 +219,20 @@ bool HeadUnder(float depth) { return depth >= kHeadUnder; }
 
 bool FloorDeep(float floor) { return floor >= kDeepFloor; }
 
-std::int32_t VikReach(bool test, bool met, bool lockdownOver, bool inWatson) {
+std::int32_t FarRipperdoc(std::span<const std::int32_t> phases, std::span<const float> distances,
+                          bool test) {
   if (test)
-    return 1;
-  if (!met)
-    return 2;
-  if (!lockdownOver && !inWatson)
-    return 3;
-  return 0;
+    return -1;
+  std::int32_t best = -1;
+  const auto n = std::min(phases.size(), distances.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    const auto phase = phases[i];
+    if (phase < 0 || phase > 2 || distances[i] < 0.0f)
+      continue;
+    if (best < 0 || distances[i] < distances[static_cast<std::size_t>(best)])
+      best = static_cast<std::int32_t>(i);
+  }
+  return best;
 }
 
 std::int32_t FarUp(float endedAt, float now, float farAt) {

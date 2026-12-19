@@ -364,7 +364,6 @@
 {0x2373a978adull, "BaseStatusEffect.DismemberedArmLeft"},
 {0x23855ecb6dull, "Tandem.ShootPause_ChestViewWithin3m"},
 {0x238e808036ull, "Character.ma_std_rcr_11_cyberpsycho"},
-{0x239e19249aull, "PreventionSystem.GetCurrentDistrict"},
 {0x23a0705e16ull, "BaseStatusEffect.PlayerInvulnerable"},
 {0x23aac19ae3ull, "MinigameAction.NetworkLootMaterials"},
 {0x23cd9a639aull, "Condition.NotMinAccuracyValue0dot95"},

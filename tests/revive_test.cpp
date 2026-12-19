@@ -332,7 +332,7 @@ TEST_CASE("revive: where a respawn puts you") {
   CHECK(revive::Speed(8.0f, 1.9f, true, true) == 8.0f / 1.9f);
 }
 
-TEST_CASE("revive: down in a car, in deep water, Viktor's, the far respawn's wait") {
+TEST_CASE("revive: down in a car, in deep water, the far respawn's ripperdoc and wait") {
   CHECK(revive::CarOut(true, true, true, 2.0f) == 1);
   CHECK(revive::CarOut(false, true, true, 0.0f) == 2);
   CHECK(revive::CarOut(false, false, true, 0.0f) == 3);
@@ -343,11 +343,22 @@ TEST_CASE("revive: down in a car, in deep water, Viktor's, the far respawn's wai
   CHECK_FALSE(revive::HeadUnder(1.69f));
   CHECK(revive::FloorDeep(1.8f));
   CHECK_FALSE(revive::FloorDeep(1.79f));
-  CHECK(revive::VikReach(false, true, true, false) == 0);
-  CHECK(revive::VikReach(false, true, false, true) == 0);
-  CHECK(revive::VikReach(true, true, true, true) == 1);
-  CHECK(revive::VikReach(false, false, true, true) == 2);
-  CHECK(revive::VikReach(false, true, false, false) == 3);
+  // The nearest ripperdoc our map shows: undiscovered (3) and inactive (-1)
+  // pins never, completed, default and discovered alike.
+  {
+    const std::int32_t phases[] = {3, 2, -1, 0, 1};
+    const float distances[] = {10.0f, 400.0f, 20.0f, 300.0f, 350.0f};
+    CHECK(revive::FarRipperdoc(phases, distances, false) == 3);
+    CHECK(revive::FarRipperdoc(phases, distances, true) == -1);
+    const std::int32_t hidden[] = {3, -1, 5};
+    const float far[] = {1.0f, 2.0f, 3.0f};
+    CHECK(revive::FarRipperdoc(hidden, far, false) == -1);
+    CHECK(revive::FarRipperdoc({}, {}, false) == -1);
+    // Ties: the first.
+    const std::int32_t two[] = {2, 2};
+    const float same[] = {5.0f, 5.0f};
+    CHECK(revive::FarRipperdoc(two, same, false) == 0);
+  }
   CHECK(revive::FarUp(-1.0f, 29.9f, 0.0f) == 0);
   CHECK(revive::FarUp(-1.0f, 30.0f, 0.0f) == 2);
   CHECK(revive::FarUp(10.0f, 11.4f, 0.0f) == 0);
