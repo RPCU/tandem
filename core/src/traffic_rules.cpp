@@ -248,6 +248,22 @@ std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed,
   return flags;
 }
 
+std::int32_t CarLamps(std::int32_t engine, bool hornOn, float sinceHorn, std::int32_t doors) {
+  std::int32_t lamps = 0;
+  if (engine > 0)
+    lamps |= engine & (proto::kTrafficBrake | proto::kTrafficReverse | proto::kTrafficBlinkLeft |
+                       proto::kTrafficBlinkRight);
+  if (hornOn || (sinceHorn >= 0.f && sinceHorn < kHornHeld))
+    lamps |= proto::kTrafficHorn;
+  lamps |= (doors << 8) & proto::kTrafficDoors;
+  return lamps;
+}
+
+std::int32_t LampTurn(std::int32_t before, std::int32_t after, std::int32_t mask) {
+  const bool was = (before & mask) != 0, is = (after & mask) != 0;
+  return was == is ? 0 : is ? 1 : -1;
+}
+
 std::int32_t AttackFlags(std::string_view attackType) {
   if (attackType == "Explosion" || attackType == "PressureWave")
     return 2;

@@ -507,6 +507,7 @@ struct Options {
   bool regionKnockout{};
   bool regionDriver{};
   bool regionChase{};
+  bool regionLamps{};
   bool check{}; // parse the options, then exit
   // Down and out: our V goes down (revivable) or out N s after another player
   // is there (-1: never); a downed other V is revived after N s (-1: never).
@@ -742,6 +743,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     and a hit at the floor sends nothing\n"
          "  --region-driver    region: our last NPC drives our first car (NpcSeat)\n"
          "  --region-chase     region: our first car chases the first player we meet\n"
+         "  --region-lamps     region: our first car shows its lamps, horn and a door in\n"
+         "                     turn, 2 s each (TrafficEntry lamps)\n"
          "  --name NAME        player name (default tandem-peer)\n"
          "  --body B           female | male: the puppet rig others see (default female)\n"
          "  --look L           random | echo: random clothes of its own (default), on a\n"
@@ -1668,6 +1671,10 @@ Options Parse(int argc, char **argv) {
     }
     if (flag == "--region-chase") {
       options.regionChase = true;
+      continue;
+    }
+    if (flag == "--region-lamps") {
+      options.regionLamps = true;
       continue;
     }
     if (flag == "--region-knockout") {
@@ -3791,11 +3798,35 @@ public:
       const auto was = car.position;
       car.position = CarAround(at, car.slot);
       const Vec3 velocity{(car.position.x - was.x) * 10.f, (car.position.y - was.y) * 10.f, 0.f};
-      cars.cars.push_back(tandem::traffic::Pack(
-          {.id = id, .position = car.position, .orientation = {}, .velocity = velocity}));
+      cars.cars.push_back(tandem::traffic::Pack({.id = id,
+                                                 .position = car.position,
+                                                 .orientation = {},
+                                                 .velocity = velocity,
+                                                 .lamps = car.slot == 0 ? Lamps(nowUs) : 0}));
     }
     if (!cars.cars.empty())
       endpoint.SendTrafficStates(std::move(cars));
+  }
+
+  // --region-lamps: our first car's lamps, horn and front left door in
+  // turn, 2 s each, then 2 s of nothing (each change logged once).
+  std::uint16_t Lamps(std::uint64_t nowUs) {
+    namespace proto = tandem::proto;
+    if (!m_options.regionLamps)
+      return 0;
+    static constexpr std::uint16_t kTurns[] = {proto::kTrafficBrake,
+                                               proto::kTrafficReverse,
+                                               proto::kTrafficBlinkLeft,
+                                               proto::kTrafficBlinkRight,
+                                               proto::kTrafficHorn,
+                                               proto::kTrafficDoorOpen << 0,
+                                               0};
+    const auto lamps = kTurns[(nowUs / 2'000'000) % std::size(kTurns)];
+    if (lamps != m_lampsSaid) {
+      m_lampsSaid = lamps;
+      Log("street: our first vehicle's lamps {} (--region-lamps)", lamps);
+    }
+    return lamps;
   }
 
   // True: the event was about the NPCs we run, and is dealt with.
@@ -4019,6 +4050,7 @@ private:
   }
   std::map<tandem::proto::TrafficId, Car> m_cars;
   bool m_chased{}, m_carsAnnounced{};
+  std::uint16_t m_lampsSaid{};
   // A ring 3 m around our V.
   static Vec3 Around(const Vec3 &at, int slot) {
     const float angle = 0.9f * static_cast<float>(slot);

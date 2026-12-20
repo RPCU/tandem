@@ -665,7 +665,10 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       given && given->effects.size() > kMaxNpcEffects)
     return std::nullopt;
   if (const auto *cars = std::get_if<TrafficStates>(&message);
-      cars && cars->cars.size() > kMaxTrafficPerState)
+      cars && (cars->cars.size() > kMaxTrafficPerState ||
+               std::ranges::any_of(cars->cars, [](const TrafficEntry &car) {
+                 return (car.lamps & ~kTrafficLamps) != 0;
+               })))
     return std::nullopt;
   if (const auto *set = std::get_if<TrafficSet>(&message); set && set->ids.size() > kMaxTrafficSet)
     return std::nullopt;
