@@ -514,6 +514,10 @@ query prop ID/PART`): two pieces of a cardboard pile 16 m from where the
   their bodies.
 - Whether `PhysicalCollisionEvent` reaches every placed physics entity
   (§13.169, unverified): `props-host` tells (no touch: no share).
+- A dynamic mesh node's body held for another game keeps its collisions
+  (`prop held colliding`, declared where the scenarios meet one): its
+  filter is not on its node, and the body has no getter; the property
+  path that may read it is research §13.394, to settle in game.
 - Rotation speed (protocol 55, `PropEntry.spin`, read from two reads of
   its orientation, `props::SpinOf`): a copy turns each state on at its own
   spin and blends them (`props::Track`), so a prop tumbling more than half
