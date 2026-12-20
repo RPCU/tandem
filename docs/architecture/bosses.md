@@ -82,10 +82,14 @@ of the boss's own machinery from that word.
   damage take 1.6 ÷ 2 = 0.8 of the solo fight's damage time, and the
   windows a timer holds (Smasher's emergency, the Chimera's repair, an
   invulnerable phase) do not scale. So a two-player boss lasts a little
-  less than alone, never longer: no lighter boss curve is needed. Weak
-  spots are not scaled (their `WeakspotHealth` pools): two players break
-  them twice as fast, the Destiny way of rewarding aim. To revisit after
-  the first group fight (`enemy_scaling_health`, the host's).
+  less than alone, never longer: no lighter boss curve is needed. Its
+  weak spots are scaled by the same factor (`Scaling.reds` `ScaleSpots`: a
+  Multiplier on the stat the `WeakspotHealth` pool's record,
+  `BaseStatPools.WeakspotHealth`, names, each spot's share kept, a spot
+  spawned late scaled on the next round, on the owner and every proxy;
+  shares travel in percent), so a plate takes two players the solo
+  fight's time too; a spot whose maximum does not move registers `weak
+spot scaling`. The factor follows `enemy_scaling_health`, the host's.
 - **Weak spots break on both.** A guest's fire: its proxy's breaks on its
   screen and its share goes to the owner (`WeakSpotHit`); the owner's
   break (its own V's fire, a hack, a phase) reaches every proxy as the
@@ -326,8 +330,9 @@ attack … starts at puppet`, `… action fails on its condition`) say what
 4. **`boss hits`** counts our V's health drops near a fighting boss, not
    the boss's attacks one by one; `boss targets` is the owner's top threat,
    sampled twice a second.
-5. **Weak spots are not scaled** (above: on purpose, to revisit with the
-   first group fight).
+5. **Weak spots scaled** (above) on the stat of `BaseStatPools.WeakspotHealth`,
+   read from the game at run time; not run in game (`enemy-scaling` does not
+   break a spot): `weak spot scaling` says a spot it could not scale.
 6. **AI events of other components**: the five boss components' and a
    drone's poses (`DroneComponent`'s `CombatPose`, `RelaxedPose`, its pose
    animation feature; final.reds 2.51:290603) go to the proxies of any NPC
