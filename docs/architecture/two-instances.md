@@ -726,14 +726,21 @@ headless on that GPU; XTEST input, mouse and keys.
    the two wineservers, or tandem's guest path? Next: two games with no
    build running, then the same roles swapped, `bt` at once when it stops.
 2. **Starts under load and the engine's 120 s watchdog**: start the second
-   game only once the first plays, and with no build on anya. A test runner
-   should detect it (no "system attached" within 3 minutes), `stop` and
-   start again.
-3. **Builds against games**: the build slots' processes need a scope of low
-   CPU weight (or the tests a time without builds); `nice` is not enough.
+   game only once the first plays (`TANDEM_PARALLEL`: one start at a time,
+   `tools/game.sh`), and with no build on anya. Built (2026-12-19, not run
+   in game): a start that never reaches the menu is stopped and launched
+   again (`tools/game.sh` `start`, `TANDEM_START_RETRIES`, 1 by default;
+   `start retried (N)` in the scenario's output); a redscript error or a
+   save that does not load is not retried.
+3. **Builds against games**: built: the build slots run in a systemd scope
+   of CPU weight 10 and IO weight 10 (`tools/build-slot.sh`), the games in
+   theirs of `INSTANCE_CPU_WEIGHT` (100) and on `INSTANCE_CPUS` if given;
+   `nice` alone did not reach across cgroups (`tools/remote.sh`). Not yet
+   measured: a sweep beside a build.
 4. **Sound**: two games play at once (unheard: anya's session streams
-   video only). A null sink per instance (`INSTANCE_ENV='PULSE_SINK=…'`) if
-   it matters.
+   video only; `INSTANCE_SETTINGS` sets the game's volume to 0). Built:
+   `INSTANCE_SOUND=null` gives an instance a null sink of its own
+   (`module-null-sink` `tandem-NAME`, `PULSE_SINK`; not run on anya).
 5. **Input without gamescope**: what an unfocused game does. Moot while
    gamescope works.
 

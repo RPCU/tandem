@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What a play session left behind (the observer, docs/architecture/observer.md).
 
-    tools/observer-report.py [PATH] [--session STAMP] [--trail] [--list]
+    tools/observer-report.py [PATH] [--session STAMP] [--trail] [--list] [--names FILE]
 
 PATH: a folder of observer files (default .cache/observer, which
 `tools/game.sh fetch-observer` fills from the Steam game; an instance's:
@@ -9,7 +9,10 @@ PATH: a folder of observer files (default .cache/observer, which
 session (or STAMP's): its span, the sessions, districts, scenes and story
 changes of its trail, the triggers by kind, the worst moments, each capture,
 and the plugin's last summary. --trail prints every row of the trail too;
---list the sessions there are.
+--list the sessions there are. Hashes are written `name (0x…)` where the
+names file knows them (--names; default .cache/observer-names.tsv, which
+`python3 -I tools/archive/observer_names.py` writes from the game data the
+archive crawl read: scenes, journal paths, tandem's TweakDB records).
 """
 
 import argparse
@@ -17,6 +20,30 @@ import collections
 import pathlib
 import re
 import sys
+
+HEX = re.compile(r"\b0x[0-9a-f]+\b")
+NAMES: dict[int, str] = {}
+
+
+def load_names(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as file:
+            for line in file:
+                value, _, name = line.rstrip("\n").partition("\t")
+                if name:
+                    NAMES[int(value, 16)] = name
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def named(text):
+    """Every hash of `text` the names file knows, as `name (0x…)`."""
+    if not NAMES:
+        return text
+    return HEX.sub(lambda m: f"{NAMES[int(m.group(), 16)]} ({m.group()})"
+                   if int(m.group(), 16) in NAMES else m.group(), text)
+
 
 ROW_GAP = re.compile(r" \(\+(\d+) since the last row\)")
 TRIGGER = re.compile(r"^(?P<kind>[a-z-]+) \((?P<severity>\d+)\)(?P<rest>.*)$")
@@ -30,7 +57,7 @@ def read_trail(path):
                 continue
             parts = line.rstrip("\n").split("\t", 3)
             if len(parts) == 4:
-                rows.append({"time": parts[0], "t": parts[1], "kind": parts[2], "text": parts[3]})
+                rows.append({"time": parts[0], "t": parts[1], "kind": parts[2], "text": named(parts[3])})
     return rows
 
 
@@ -124,7 +151,11 @@ def main():
     parser.add_argument("--session", help="a session's STAMP (YYYYMMDD-HHMMSS)")
     parser.add_argument("--trail", action="store_true", help="every row of the trail too")
     parser.add_argument("--list", action="store_true", help="the sessions there are")
+    parser.add_argument("--names", default=".cache/observer-names.tsv",
+                        help="HASH<TAB>NAME lines (tools/archive/observer_names.py)")
     args = parser.parse_args()
+    if not load_names(args.names) and args.names != parser.get_default("names"):
+        print(f"no names read from {args.names}", file=sys.stderr)
     path = pathlib.Path(args.path)
     if path.is_file():
         report(path.parent, path, args.trail)

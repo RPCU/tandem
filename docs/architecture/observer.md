@@ -191,8 +191,15 @@ of quest phases.
   captures at the load, a manual capture with its context and log, the
   summary. Not yet seen: a stall, drift, respawn or one-sided capture, a
   scene's rows, a guest's trail.
-- Hashes are not names: the report could resolve journal paths and scene
-  resources with a dump of the game's data.
+- Hashes named (built 2026-12-20): `python3 -I tools/archive/observer_names.py`
+  writes `.cache/observer-names.tsv` from the game data the archive crawl
+  read (every depot path by FNV-1a 64: scenes, phases; every journal path a
+  quest phase, scene or quest file names by Murmur3 32, seed 0x5EEDBA5E, as
+  Codeware hands it to `GetEntryByHash`; tandem's TweakDB records): 105616
+  names, 15916 of them journal paths, from 2.51's crawl. `tools/observer-report.py`
+  writes each hash it knows as `name (0x…)` (`--names`). Not yet run on a
+  real trail: the journal hash's seed is Codeware's, not read from the exe
+  (the journal manager keeps the hashes in a map built at load).
 - Seen in game 2026-11-23 (scenario `pause-own`): a 5.8 s pause menu says
   `paused`, then `back`; the frames after each close 33 ms (the instance's
   30 fps), the longest of 30 34 ms. Not yet seen: the loading screen's

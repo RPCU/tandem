@@ -99,6 +99,9 @@
 #   INSTANCE_PORT         27450 (role)
 #   INSTANCE_GAME_ARGS    arguments for Cyberpunk2077.exe (none)
 #   INSTANCE_ENV          more VAR=VALUE for the game, space separated
+#   INSTANCE_SOUND        shared | null: null gives the game a null sink of
+#                         its own (PulseAudio/PipeWire module-null-sink
+#                         tandem-NAME, PULSE_SINK): two games' sound apart
 #   INSTANCE_SETTINGS     1 | 0: create applies settings (INSTANCE_TEXTURES Low,
 #                         INSTANCE_VOLUME 0)
 #   INSTANCE_LANGUAGE     settings: the on-screen language (en-us, fr-fr...;
@@ -152,7 +155,7 @@ if [ "$host" != local ]; then
   for variable in GAME_DIR TANDEM_INSTANCES USER_COMPATDATA STEAM_ROOT PROTON_DIR INSTANCE_MIRROR \
     INSTANCE_PREFIX INSTANCE_LAUNCHER INSTANCE_RUNTIME INSTANCE_FHS INSTANCE_DISPLAY INSTANCE_SIZE INSTANCE_FPS \
     INSTANCE_SANDBOX INSTANCE_HIDE_STEAM INSTANCE_SCOPE INSTANCE_MEMORY_MAX INSTANCE_CPU_WEIGHT INSTANCE_CPUS INSTANCE_MIN_FREE_MB \
-    INSTANCE_PORT INSTANCE_GAME_ARGS INSTANCE_ENV INSTANCE_PAD INSTANCE_SETTINGS INSTANCE_TEXTURES INSTANCE_VOLUME INSTANCE_LANGUAGE INSTANCE_ALLOW_FOREIGN; do
+    INSTANCE_PORT INSTANCE_GAME_ARGS INSTANCE_ENV INSTANCE_SOUND INSTANCE_PAD INSTANCE_SETTINGS INSTANCE_TEXTURES INSTANCE_VOLUME INSTANCE_LANGUAGE INSTANCE_ALLOW_FOREIGN; do
     [ -z "${!variable+set}" ] || forward+=("$variable=${!variable}")
   done
   options=()
@@ -707,6 +710,18 @@ start() {
   local pad
   pad=$(pad_of)
   environment+=("SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x045e/$pad")
+  # Its own sound sink (two-instances.md, blocker 4): nothing heard, and
+  # nothing mixed with another game's on the machine's device.
+  if [ "${INSTANCE_SOUND:-shared}" = null ]; then
+    if command -v pactl >/dev/null; then
+      [ "$(pactl list short sinks 2>/dev/null | grep -c "[[:space:]]tandem-${name}[[:space:]]")" -gt 0 ] ||
+        pactl load-module module-null-sink "sink_name=tandem-$name" >/dev/null ||
+        note "INSTANCE_SOUND=null: the null sink could not be made, the default sink plays"
+      environment+=("PULSE_SINK=tandem-$name")
+    else
+      note "INSTANCE_SOUND=null: no pactl, the default sink plays"
+    fi
+  fi
   local extra
   for extra in ${INSTANCE_ENV:-}; do environment+=("$extra"); done
   # No Steam identity: nothing the game could report to the client.

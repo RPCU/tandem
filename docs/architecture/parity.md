@@ -92,8 +92,9 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    `two-instances.md`, "Scenarios on two games") act on one game and read
    the other, each ending with both games' dumps of that device compared;
    not yet run. Row 15's flames are not readable: looked at in
-   `pair-devices-barrel`; automatic doors and mines have no scenario (no
-   fixture is known for either).
+   `pair-devices-barrel`; automatic doors (`pair-devices-autodoor`) and
+   mines (`pair-devices-mine`, Dogtown's of `tools/scenarios/placed.txt`)
+   have theirs; the apartment's cat (row 24) `pair-cat`, not run.
 8. **Open-world activities** (row 20): built (`OpenWorldDone`, protocol
    28, not run in game): the leader's world decides, a grouped guest's
    pins show it and its own activities wait; nothing reaches its save.
@@ -210,6 +211,9 @@ readable" above.
 ## Open
 
 - Not yet run in game: the targeting query's reach (which classes it
-  returns at 100 m; item drops and props are expected to be missing) and
-  the three situations to measure (on foot together, riding, fighting
-  near devices).
+  returns at 100 m; item drops and props are expected to be missing).
+  Ready (2026-12-20): scenario `parity-reach` dumps at two spots on foot
+  and `tools/world-compare.py --reach LOG` lists each class's count by
+  distance band and the farthest seen, and names the classes cut short.
+  Left: the other two situations (riding, fighting near devices), by the
+  same tool on a dump taken there.
