@@ -271,6 +271,9 @@ SpeedExitingEvents.OnEnter 544f1b5fbd7d 2.51
 StatusEffectManagerComponent.OnStatusEffectApplied 02699cb55dbc 2.51
 StimBroadcasterComponent.TriggerSingleBroadcast 807b9d354711 2.51
 SwimmingDecisions.ToDeath 18ef89bd5703 2.51
+SystemCollapseLifetimeEffector.Uninitialize c688cf3b6ec4 2.51
+SystemCollapseModifyRevealBarEffector.ActionOn 4dcf9d867eae 2.51
+SystemCollapseModifyRevealBarEffector.RepeatedAction e4fe31aa0e87 2.51
 TakedownGameEffectHelper.FillTakedownData 5358c1c572e9 2.51
 TakedownReleasePreyEvents.OnEnter e011103bc677 2.51
 TakedownUtils.CleanUpGrappleState 32decf9f71db 2.51
