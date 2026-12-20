@@ -127,6 +127,9 @@ bool Record::Note(const proto::Message &message) {
       m_cast.reset();
       m_props.clear();
       m_placed.clear();
+      m_grips.clear();
+      m_section.reset();
+      m_look.reset();
       std::erase_if(m_lines, [](const proto::SceneLine &line) { return line.play != 0; });
     }
     // An end always says so (the guest lets its proxies go).
@@ -144,8 +147,10 @@ bool Record::Note(const proto::Message &message) {
   if (const auto *prop = std::get_if<proto::SceneProp>(&message)) {
     if (!m_scene || m_scene->play != prop->play)
       return false; // of a play that is over
-    if (prop->flags & proto::kPropGone)
+    if (prop->flags & proto::kPropGone) {
+      m_grips.erase(prop->prop);
       return m_props.erase(prop->prop) > 0;
+    }
     const auto it = m_props.find(prop->prop);
     if (it != m_props.end() && it->second == *prop)
       return false;
@@ -165,6 +170,28 @@ bool Record::Note(const proto::Message &message) {
     if (it == m_placed.end() && m_placed.size() >= proto::kMaxSceneProps)
       return false;
     m_placed[place->prop] = *place;
+    return true;
+  }
+  // A held prop's grip, the section, the picture: the latest of the play.
+  if (const auto *grip = std::get_if<proto::SceneGrip>(&message)) {
+    if (!m_scene || m_scene->play != grip->play || !m_props.contains(grip->prop))
+      return false; // of a play that is over, or of a prop nobody holds
+    const auto it = m_grips.find(grip->prop);
+    if (it != m_grips.end() && it->second == *grip)
+      return false;
+    m_grips[grip->prop] = *grip;
+    return true;
+  }
+  if (const auto *section = std::get_if<proto::SceneSection>(&message)) {
+    if (!m_scene || m_scene->play != section->play || m_section == *section)
+      return false;
+    m_section = *section;
+    return true;
+  }
+  if (const auto *look = std::get_if<proto::SceneLook>(&message)) {
+    if (!m_scene || m_scene->play != look->play || m_look == *look)
+      return false;
+    m_look = *look;
     return true;
   }
   if (const auto *line = std::get_if<proto::SceneLine>(&message)) {
@@ -280,6 +307,9 @@ std::vector<proto::Message> Record::SceneCastNow() const {
     out.push_back(*m_cast);
   for (const auto &[id, prop] : m_props)
     out.push_back(prop);
+  // Their grips after them (a guest keeps a grip only of a prop it holds).
+  for (const auto &[id, grip] : m_grips)
+    out.push_back(grip);
   return out;
 }
 
@@ -342,6 +372,12 @@ std::vector<proto::Message> Record::ForJoiner(std::uint64_t hostNowUs) const {
       out.push_back(prop);
     for (const auto &[id, place] : m_placed)
       out.push_back(place);
+    for (const auto &[id, grip] : m_grips)
+      out.push_back(grip);
+    if (m_section)
+      out.push_back(*m_section);
+    if (m_look)
+      out.push_back(*m_look);
   }
   for (const auto &line : m_lines) {
     const float seconds = line.duration > 0.f ? line.duration : scene::kUnknownLineSeconds;

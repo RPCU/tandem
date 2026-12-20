@@ -1,5 +1,7 @@
 #include "tandem/scene.hpp"
 
+#include "tandem/pose.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -28,6 +30,25 @@ float YawTo(const proto::Vec3 &from, const proto::Vec3 &to) {
 float PlaceTurn(const proto::Quat &a, const proto::Quat &b) {
   const float dot = std::abs(a.i * b.i + a.j * b.j + a.k * b.k + a.r * b.r);
   return 2.f * std::acos(std::min(dot, 1.f));
+}
+
+float Length(const proto::Vec3 &v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+
+proto::Vec3 Rotate(const proto::Quat &q, const proto::Vec3 &v) {
+  const auto r = pose::Multiply(pose::Multiply(q, {v.x, v.y, v.z, 0.f}), pose::Conjugate(q));
+  return {r.i, r.j, r.k};
+}
+
+// a · b, and a⁻¹ (unit orientations).
+Placement Compose(const Placement &a, const Placement &b) {
+  const auto moved = Rotate(a.orientation, b.position);
+  return {{a.position.x + moved.x, a.position.y + moved.y, a.position.z + moved.z},
+          pose::Normalized(pose::Multiply(a.orientation, b.orientation))};
+}
+Placement Inverse(const Placement &a) {
+  const auto back = pose::Conjugate(a.orientation);
+  const auto moved = Rotate(back, a.position);
+  return {{-moved.x, -moved.y, -moved.z}, back};
 }
 
 bool IsScenes(const proto::SceneLine &line) {
@@ -71,6 +92,9 @@ std::vector<proto::Message> Stage::Update(const HostSample &sample, std::uint64_
       m_lines.clear();
       m_props.clear();
       m_placed.clear();
+      m_grips.clear();
+      m_section = {};
+      m_look = {};
     }
     return out;
   }
@@ -89,6 +113,9 @@ std::vector<proto::Message> Stage::Update(const HostSample &sample, std::uint64_
     m_lines.clear();
     m_props.clear();
     m_placed.clear();
+    m_grips.clear();
+    m_section = {};
+    m_look = {};
     m_propCount = 0;
   }
   if (begin || named)
@@ -182,6 +209,36 @@ std::vector<proto::Message> Stage::Update(const HostSample &sample, std::uint64_
   }
   m_props = std::move(held);
 
+  // Where each held prop sits in its hand: said after the prop, again once it
+  // moved in the hand; a prop that went (or was never measured) has none.
+  std::map<std::uint32_t, proto::SceneGrip> grips;
+  for (const auto &prop : sample.props) {
+    const auto it = m_props.find(prop.key);
+    if (!prop.gripped || it == m_props.end() || it->second.record != prop.record ||
+        grips.contains(it->second.prop))
+      continue;
+    proto::SceneGrip grip{.play = m_play,
+                          .prop = it->second.prop,
+                          .offset = prop.grip,
+                          .rotation = pose::Normalized(prop.gripRotation)};
+    if (!proto::Fits(grip))
+      continue;
+    const auto was = m_grips.find(grip.prop);
+    if (was != m_grips.end()) {
+      const proto::Vec3 d{grip.offset.x - was->second.offset.x,
+                          grip.offset.y - was->second.offset.y,
+                          grip.offset.z - was->second.offset.z};
+      if (Length(d) <= kGripMoveMetres &&
+          PlaceTurn(grip.rotation, was->second.rotation) <= kGripTurnRadians) {
+        grips.emplace(grip.prop, was->second);
+        continue;
+      }
+    }
+    grips.emplace(grip.prop, grip);
+    out.push_back(grip);
+  }
+  m_grips = std::move(grips);
+
   // What nobody holds: said where it is, again once it moved, gone when no
   // longer seen (or held: then it is a SceneProp).
   std::map<std::uint64_t, Placed> placed;
@@ -226,6 +283,32 @@ std::vector<proto::Message> Stage::Update(const HostSample &sample, std::uint64_
       out.push_back(now.said);
   }
   m_placed = std::move(placed);
+
+  // The section the scene system says it entered last, from then on.
+  if (sample.section != 0 && sample.section != m_section.section) {
+    m_section = {.play = m_play,
+                 .section = sample.section,
+                 .sinceUs = sample.sectionUs != 0 && sample.sectionUs <= hostNowUs
+                                ? sample.sectionUs
+                                : hostNowUs};
+    out.push_back(m_section);
+  }
+
+  // The picture: the latest fade, with its time.
+  auto look = m_look;
+  look.play = m_play;
+  for (const auto &fade : sample.fades) {
+    look.fade = fade.in ? proto::kFadeIn : proto::kFadeOut;
+    look.color = fade.color;
+    look.fadeSeconds =
+        std::isfinite(fade.seconds) ? std::clamp(fade.seconds, 0.f, proto::kMaxFadeSeconds) : 0.f;
+    look.timeUs = hostNowUs;
+  }
+  // A scene never faded says nothing.
+  if (look != m_look && look.fade != proto::kFadeNone) {
+    m_look = look;
+    out.push_back(look);
+  }
   return out;
 }
 
@@ -320,6 +403,9 @@ void Replay::Leave(std::vector<Cue> &out, std::uint8_t flags) {
   for (const auto &[id, place] : m_placed)
     out.push_back({.kind = Cue::Kind::PlaceGone, .place = place});
   m_placed.clear();
+  m_grips.clear();
+  m_section = {};
+  m_look = {};
   for (const auto &actor : m_cast)
     out.push_back({.kind = Cue::Kind::ActorGone, .actor = actor});
   m_cast.clear();
@@ -327,6 +413,58 @@ void Replay::Leave(std::vector<Cue> &out, std::uint8_t flags) {
   ended.flags = flags;
   m_state = {};
   out.push_back({.kind = Cue::Kind::End, .state = ended});
+}
+
+const proto::SceneGrip *Replay::GripOf(std::uint32_t prop) const {
+  const auto it = m_grips.find(prop);
+  return it == m_grips.end() ? nullptr : &it->second;
+}
+
+float Replay::SectionSeconds(std::uint64_t hostNowUs) const {
+  if (m_section.section == 0 || hostNowUs <= m_section.sinceUs)
+    return 0.f;
+  return static_cast<float>(static_cast<double>(hostNowUs - m_section.sinceUs) / 1e6);
+}
+
+LookNow Replay::Look(std::uint64_t hostNowUs) const {
+  if (!On() || m_look.play != m_state.play)
+    return {};
+  return LookAt(m_look, hostNowUs);
+}
+
+LookNow LookAt(const proto::SceneLook &look, std::uint64_t nowUs) {
+  LookNow now{.color = {look.color[0], look.color[1], look.color[2]}};
+  if (look.fade == proto::kFadeNone)
+    return now;
+  const float since = nowUs > look.timeUs
+                          ? static_cast<float>(static_cast<double>(nowUs - look.timeUs) / 1e6)
+                          : 0.f;
+  const float t = look.fadeSeconds > 0.f ? std::clamp(since / look.fadeSeconds, 0.f, 1.f) : 1.f;
+  const float alpha = static_cast<float>(look.color[3]) / 255.f;
+  if (look.fade == proto::kFadeIn)
+    now.fade = (1.f - t) * alpha;
+  else if (since <= look.fadeSeconds + kFadeHoldSeconds)
+    now.fade = t * alpha;
+  return now;
+}
+
+std::optional<Placement> GripOf(const Placement &slot, const Placement &item) {
+  const auto &q = slot.orientation;
+  if (!(q.i * q.i + q.j * q.j + q.k * q.k + q.r * q.r > 1e-6f))
+    return std::nullopt; // no orientation at all
+  const auto turn = pose::Normalized(slot.orientation);
+  const auto own = pose::Normalized(item.orientation);
+  const auto grip = Compose(Inverse({slot.position, turn}), {item.position, own});
+  if (!(Length(grip.position) <= proto::kGripMaxMetres))
+    return std::nullopt;
+  return grip;
+}
+
+Placement GripLocal(const Placement &local, const Placement &now, const Placement &wanted) {
+  const Placement l{local.position, pose::Normalized(local.orientation)};
+  const Placement n{now.position, pose::Normalized(now.orientation)};
+  const Placement w{wanted.position, pose::Normalized(wanted.orientation)};
+  return Compose(Compose(l, Inverse(n)), w);
 }
 
 const proto::ScenePlace *Replay::PlaceOf(std::uint32_t prop) const {
@@ -392,6 +530,7 @@ std::vector<Cue> Replay::Note(const proto::Message &message, std::uint64_t hostN
       if (it != m_props.end()) {
         out.push_back({.kind = Cue::Kind::PropGone, .prop = it->second});
         m_props.erase(it);
+        m_grips.erase(prop->prop);
       }
       return out;
     }
@@ -418,6 +557,32 @@ std::vector<Cue> Replay::Note(const proto::Message &message, std::uint64_t hostN
       return out; // a repeat (a resync), or more than a scene holds
     m_placed[place->prop] = *place;
     out.push_back({.kind = Cue::Kind::Place, .place = *place});
+    return out;
+  }
+  if (const auto *grip = std::get_if<proto::SceneGrip>(&message)) {
+    // Of a prop held in our play; a repeat changes nothing.
+    if (!On() || grip->play != m_state.play || !m_props.contains(grip->prop))
+      return out;
+    const auto it = m_grips.find(grip->prop);
+    if (it != m_grips.end() && it->second == *grip)
+      return out;
+    m_grips[grip->prop] = *grip;
+    out.push_back({.kind = Cue::Kind::Grip, .grip = *grip});
+    return out;
+  }
+  if (const auto *section = std::get_if<proto::SceneSection>(&message)) {
+    if (!On() || section->play != m_state.play || *section == m_section)
+      return out;
+    m_section = *section;
+    out.push_back(
+        {.kind = Cue::Kind::Section, .section = *section, .seconds = SectionSeconds(hostNowUs)});
+    return out;
+  }
+  if (const auto *look = std::get_if<proto::SceneLook>(&message)) {
+    if (!On() || look->play != m_state.play || *look == m_look)
+      return out;
+    m_look = *look;
+    out.push_back({.kind = Cue::Kind::Look, .look = *look});
     return out;
   }
   if (const auto *line = std::get_if<proto::SceneLine>(&message)) {
