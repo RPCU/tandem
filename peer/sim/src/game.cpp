@@ -78,8 +78,10 @@ Game::Game(GameOptions options, Coverage &coverage)
     }
     if (steps.empty())
       steps = DefaultStory();
-    m_story = std::make_unique<StoryDirector>(std::move(steps), &coverage);
+    m_story = std::make_unique<StoryDirector>(std::move(steps), &coverage, m_options.pace);
   }
+  if (m_options.legacyWire)
+    m_coverage.Declare("v.hit-as-npc-hit");
   m_coverage.Declare("session.rejoin");
   m_coverage.Declare("session.vanish");
   m_coverage.Declare("session.leave");
@@ -166,6 +168,9 @@ bool Game::Connect(std::string &error) {
         *m_endpoint,
         trace::Recorder::Options{.path = path, .note = m_options.host ? "sim host" : "sim guest"});
   }
+  // The wire as before netcode.md (after the trace starts: its replay sets it too).
+  if (m_options.legacyWire)
+    m_endpoint->SetCompact(false);
   m_scene = {};
   m_applied = {};
   m_stale.clear();
@@ -641,6 +646,19 @@ void Game::Route(Outbox &out, std::uint64_t nowUs) {
         for (auto &next : back)
           queue.push_back(std::move(next));
       }
+    }
+    // A game on the older wire asks for its V's plain hits on another game's
+    // NPC as NpcHit (the request NpcStrike superseded; every owner still
+    // applies it): its weak spot, critical and melee bits are the same.
+    if (const auto *strike = std::get_if<p::NpcStrike>(&message);
+        strike && m_options.legacyWire && !m_world->Runs(strike->npc) &&
+        (strike->flags & ~(p::kStrikeWeakSpot | p::kStrikeCritical | p::kStrikeMelee)) == 0) {
+      message = p::Message(p::NpcHit{.npc = strike->npc,
+                                     .damage = strike->damage,
+                                     .flags = static_cast<std::uint8_t>(strike->flags),
+                                     .position = strike->position,
+                                     .direction = strike->direction});
+      m_coverage.Hit("v.hit-as-npc-hit");
     }
     if (!Deliver(*m_endpoint, outgoing) && !m_undeliverable[message.index()]) {
       m_undeliverable[message.index()] = true;
@@ -1325,7 +1343,8 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
              .log = prefixed("host: "),
              .traceFile = options.traceDir.empty() ? std::filesystem::path{}
                                                    : options.traceDir / "host.ttrace",
-             .wire = options.wire},
+             .wire = options.wire,
+             .legacyWire = options.hostLegacy},
             coverage);
   std::string error;
   if (!host.Start(error)) {
@@ -1344,7 +1363,8 @@ PairResult RunPair(const PairOptions &options, Coverage &coverage) {
               .log = prefixed("guest: "),
               .traceFile = options.traceDir.empty() ? std::filesystem::path{}
                                                     : options.traceDir / "guest.ttrace",
-              .wire = options.wire},
+              .wire = options.wire,
+              .legacyWire = options.guestLegacy},
              coverage);
   if (!guest.Start(error)) {
     result.findings.push_back("sim-check: the guest did not start: " + error);
@@ -1769,6 +1789,7 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
     if (index < options.links.size())
       game.link = options.links[index];
     game.wire = options.wire;
+    game.legacyWire = index < options.legacy.size() && options.legacy[index];
     if (!options.traceDir.empty())
       game.traceFile = options.traceDir / (index == 0 ? (again ? std::string{"host-again.ttrace"}
                                                                : std::string{"host.ttrace"})
@@ -2207,12 +2228,15 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       for (std::size_t i = 0; i < players; ++i) {
         const auto &persona = names[(seed * (i + 1) + seed / names.size() + i) % names.size()];
         party.personas.push_back(persona);
+        // One game in three on the older wire (GameOptions::legacyWire).
+        party.legacy.push_back((seed + 2 * i) % 3 == 2);
         // Its network: every other game its persona's own, the rest a
         // profile by seed.
         const auto &[link, shape] = kPartyLinks[(seed / 7 + i * 3) % std::size(kPartyLinks)];
         party.links.push_back((seed + i) % 2 == 0 ? std::optional{shape} : std::nullopt);
-        cast += std::format("{}{}{}", i == 0 ? "" : " ", persona,
-                            (seed + i) % 2 == 0 ? std::format("/{}", link) : "");
+        cast += std::format("{}{}{}{}", i == 0 ? "" : " ", persona,
+                            (seed + i) % 2 == 0 ? std::format("/{}", link) : "",
+                            party.legacy.back() ? "/legacy" : "");
       }
       party.log = seedLog();
       if (!keepDir.empty()) {
@@ -2259,7 +2283,11 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
                        .playDir = options.playDir,
                        .storyFile = options.storyFile,
                        .traceDir =
-                           traceDir.empty() ? traceDir : traceDir / std::format("seed-{}", seed)};
+                           traceDir.empty() ? traceDir : traceDir / std::format("seed-{}", seed),
+                       // One host in three and one guest in four on the older
+                       // wire (GameOptions::legacyWire).
+                       .hostLegacy = seed % 3 == 2,
+                       .guestLegacy = seed % 4 == 1};
       pair.log = seedLog();
       if (!keepDir.empty()) {
         pair.traceDir = keepDir / std::format("seed-{}", seed);
@@ -2273,9 +2301,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       const bool ok = result.joined && result.violations == 0 && result.checkFailures == 0;
       failed += ok ? 0 : 1;
       const auto said = std::format(
-          "sim-fuzz: seed {} host {} guest {}: {} ({} violation(s), {} hint(s), {} "
+          "sim-fuzz: seed {} host {}{} guest {}{}: {} ({} violation(s), {} hint(s), {} "
           "failed check(s), {} guest session(s){})",
-          seed, hostPersona, guestPersona, ok ? "ok" : "FAILED", result.violations, result.hints,
+          seed, hostPersona, pair.hostLegacy ? "/legacy" : "", guestPersona,
+          pair.guestLegacy ? "/legacy" : "", ok ? "ok" : "FAILED", result.violations, result.hints,
           result.checkFailures, result.guestSessions, result.joined ? "" : ", never joined");
       Log("{}", said);
       for (const auto &finding : result.findings)
