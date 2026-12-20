@@ -108,6 +108,11 @@ public native class TandemWheels extends IScriptable {
   // waiting); CanRemoveLeftover: the gate is on.
   public static native func CanRemoveLeftover() -> Bool
   public static native func RemoveLeftover(entity: ref<Entity>) -> Bool
+  // Any other deletion of a vehicle of ours (TandemEntities.Delete), the
+  // same way (TandemEntities.DeleteNow). False: not queued (the gate off, or
+  // 256 waiting). VehiclesWaiting: how many wait.
+  public static native func DeleteVehicle(entity: ref<Entity>) -> Bool
+  public static native func VehiclesWaiting() -> Int32
   // The riders of our crowd cars near another V (engine traffic-police.md
   // §13.221): the other Vs' places (three at most; none lets them go), kept
   // in our world by the population system, and a car of ours whose occupant
