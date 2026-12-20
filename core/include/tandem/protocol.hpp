@@ -146,6 +146,8 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 56: StoryProgress appended (the host's story mark, for a joiner's notes:
 // quest-carryover.md stage A2; a game of 54 cannot read it; 55 is
 // QuestObjectives' on its own branch).
+// 55: PlayerAway appended (a guest silent past the timeout keeps its id and
+// place for the grace time: session.md, "Away"; a game of 54 cannot read it).
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -4223,6 +4225,21 @@ struct StoryProgress {
   friend bool operator==(const StoryProgress &, const StoryProgress &) = default;
 };
 bool Fits(const StoryProgress &progress);
+// A guest's link went silent past the timeout and its place is kept for the
+// grace time (appended, protocol 55; session.md, "Away"): its id, its name
+// and its slot stay; whatever its game held, ran or did is let go as at a
+// leave, and its body goes from every game. `away` 0: it is back (a Hello
+// under its name within the grace time: the same id; its new game says its
+// look, seat and state again). Past the grace time it leaves (the roster
+// without it). Host to guests, Event channel, state: kept by each endpoint,
+// said to a joiner and in a players resync, a repeat applied nowhere.
+struct PlayerAway {
+  PlayerId player{};
+  std::uint8_t away{1}; // 1 away, 0 back
+  friend bool operator==(const PlayerAway &, const PlayerAway &) = default;
+};
+// A player id of the session's range and a known `away`.
+bool Fits(const PlayerAway &away);
 
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
@@ -4250,7 +4267,7 @@ using MessageVariant = std::variant<
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
-    StoryProgress>;
+    StoryProgress, PlayerAway>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

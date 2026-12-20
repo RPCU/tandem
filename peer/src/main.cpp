@@ -5144,7 +5144,8 @@ int main(int argc, char **argv) {
         tandem::proto::kProtocolVersion);
   if (options.link.Active() && (options.host || !target.address.empty())) {
     if (options.host) {
-      endpoint = tandem::Endpoint::Host(identity, 0, error, {}, options.relay);
+      endpoint = tandem::Endpoint::Host(identity, 0, error, {.grace = tandem::kPlayerGrace},
+                                        options.relay);
       if (endpoint)
         shaper = tandem::net::Shaper::Start(options.port, "127.0.0.1", endpoint->LocalPort(),
                                             options.link, error);
@@ -5160,9 +5161,9 @@ int main(int argc, char **argv) {
     if (!shaper)
       endpoint.reset();
   } else {
-    endpoint = options.host
-                   ? tandem::Endpoint::Host(identity, options.port, error, {}, options.relay)
-                   : tandem::Endpoint::Join(identity, target, error);
+    endpoint = options.host ? tandem::Endpoint::Host(identity, options.port, error,
+                                                     {.grace = tandem::kPlayerGrace}, options.relay)
+                            : tandem::Endpoint::Join(identity, target, error);
   }
   // A host ID: told to the guests at their welcome (proto::HostCard).
   if (endpoint && options.host && options.relay && options.relay->hostKey) {
@@ -6035,6 +6036,9 @@ int main(int argc, char **argv) {
               Log("- player {}", e.player);
             else if constexpr (std::is_same_v<E, tandem::events::PlayerReturned>)
               Log("= player {} ({}) is back", e.player.id, e.player.name);
+            else if constexpr (std::is_same_v<E, tandem::events::PlayerAway>)
+              Log("{} player {} ({}) {}", e.away ? "~" : "=", e.player.id, e.player.name,
+                  e.away ? "away, its place kept" : "back from away");
             else if constexpr (std::is_same_v<E, tandem::events::NamedAs>)
               Log("the session shows us as {} ({} is taken)", e.shown, e.asked);
             else if constexpr (std::is_same_v<E, tandem::events::RemoteState>) {

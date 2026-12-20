@@ -46,6 +46,34 @@ the one the session shows it under. A guest numbers its states
 from the host clock's millisecond at its `Welcome`, so what it sends after
 coming back is newer than what it sent before.
 
+**Away** (protocol 55, `proto::PlayerAway`, `Timing::grace`): a welcomed
+guest lost without a goodbye (the timeout, ENet's disconnect) is away for
+the grace time, **180 s** in the plugin's and the mock player's hosts
+(`kPlayerGrace`; 0 in the tests' `Timing`, where it leaves at the timeout).
+Its id, name and slot stay (the roster keeps it); everything its game
+held, ran or did goes at once as at a leave (`Endpoint::DropPlayer`, with
+`keep`: NPCs and vehicles to heirs, holds, seats, trades, revives, time
+skips, its car's words); it counts in nothing that asks who is here (region
+links and heirs, the time skip's voters, a trade's partners, `CheckLost`:
+the last V up away is a lost session). The host says `PlayerAway` to the
+guests (and to a joiner, and in a players resync; its id joins the players
+digest), each forgets what it kept of that player as at a leave
+(`ForgetPlayerHere`), and every game takes its body away with the notice
+"NAME lost the connection: their place is kept for 3 minutes"
+(`Session-PlayerAway`). A `Hello` under its asked name within the grace
+time gets the same id and name back (`PlayerAway` with `away` 0, "NAME is
+back", its body built again from what its new game says: its old game's
+state is gone with it, a crash's restart or a guest whose own session
+ended on the silence); past it, it leaves (`PlayerLeft`, the roster
+without it, "NAME left the session"). A joiner who finds the session full
+but for away players takes the slot of the one whose grace time ends
+first (that one leaves then). Traces carry the grace time (`trace.hpp`
+version 2; a trace of 1 reads as none). Tests: "a guest silent past the
+timeout is away…", "an away player not back within the grace time
+leaves…", "a joiner takes an away player's slot…"
+(`tests/endpoint_test.cpp`), referee `away.broken` and away as a leave for
+`stuck.after-leave`; scenario `vanish-back` (not run).
+
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and
 comment signs dropped, 16 characters at most, nothing left is `V`) and
