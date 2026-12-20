@@ -571,9 +571,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
 }
 
 bool KeepsCode(const Config &config) {
-  // A kept code is a token's: an open host gets a new one every session.
-  if (config.relayToken == net::RelayToken{})
-    return false;
+  // A token's kept code, or an open host's by its host key (relay.md, "Kept
+  // codes": RegisterHostOpenKeep).
   if (config.campaign == Config::Campaign::Open)
     return true;
   return config.campaign == Config::Campaign::Closed && config.keepCode;

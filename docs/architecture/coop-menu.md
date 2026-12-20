@@ -170,8 +170,9 @@ convert.
   chosen, by the host's rule `campaign` (a row of the settings page,
   the host's only: no row on a guest in a session, `TandemSettings.HostOnly`;
   not one of `Rules`): `open` (the default) hosts at once, with the relay's
-  kept code when tandem.ini has a `relay_token` (`KeepsCode`: the same code
-  every session, so friends drop in with the one they have); `invite` hosts
+  kept code (`KeepsCode`: the same code every session, so friends drop in
+  with the one they have; a token's, else, on an open relay, its host
+  key's: relay.md, "Kept codes"); `invite` hosts
   with a new code each session; `closed` plays alone ("Co-op campaign,
   closed: …", `Session-CampaignClosed`) until Host this game. Opened: "Co-op
   campaign open: friends can drop in" (`Session-CampaignOpen`), then the
@@ -503,10 +504,7 @@ pause menu's New join code since 2026-11-19.)
   a host before loading (today a guest learns in game, in words, that the
   host is unreachable or refuses it, and plays on in its own world), the
   online state of a host joined by address alone (it has no host ID
-  unless it hosts on a relay), kept codes for hosts
-  without a relay token (a relay feature: today an open host's code
-  changes every session and as it expires, so a friend needs the current
-  one), options (max
+  unless it hosts on a relay), options (max
   players), a lobby list, the entry's place in the list (appended after
   the menu's own items: an insertion would need a wrap of the overloaded
   `AddMenuItem`). Labels are keyed texts (`strings.md`, done 2026-11-19);
