@@ -36,6 +36,11 @@ public abstract class VmStubsListen {
     return null;
   }
 
+  // Each line heard for the first time (presence::HeardLines).
+  public static func TandemPresence_FirstVoicing(line: Uint64) -> Bool {
+    return true;
+  }
+
   public static func TandemSync_Players() -> array<TandemSyncPlayer> {
     let none: array<TandemSyncPlayer>;
     return none;

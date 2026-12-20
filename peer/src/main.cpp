@@ -626,6 +626,9 @@ struct Options {
   // --voice-trigger: with --voice-npcs, half a period after each line that
   // NPC says this voice trigger too (variation 1, 2, 3 of 3: kVoiceTrigger).
   std::string voiceTrigger;
+  // --voice-line: with --voice-npcs, a quarter period after each line that
+  // NPC says this dialog line (its string id: kVoiceLine).
+  std::uint64_t voiceLine{0};
   std::string holdRecord;     // what our V holds in its right hand ("": nothing said)
   std::string holdLeftRecord; // ...and in its left (--hold-left: dual wielding)
   int holsterAtSeconds{-1};   // put it away N s in, for 5 s (-1: never)
@@ -922,6 +925,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     later its body's rest is said where it stood (CorpsePose)\n"
          "  --voice-trigger NAME  with --voice-npcs: half a period after each line, that\n"
          "                     NPC says the voice trigger NAME (variation 1-3 of 3, NpcVoice)\n"
+         "  --voice-line ID    with --voice-npcs: a quarter period after each line, that NPC\n"
+         "                     says the dialog line ID (a string id, as the engine starts\n"
+         "                     one: NpcVoice kVoiceLine)\n"
          "  --hack-npcs N      join: upload a quickhack on one of the host's NPCs every N\n"
          "                     seconds (1.5 s upload), then land its effect\n"
          "  --hack-action REC  --hack-npcs: the quickhack (default QuickHack.BlindHack)\n"
@@ -2084,6 +2090,8 @@ Options Parse(int argc, char **argv) {
       options.corpseNpcsSeconds = std::max(2, Number<int>(value));
     else if (flag == "--voice-trigger")
       options.voiceTrigger = value;
+    else if (flag == "--voice-line")
+      options.voiceLine = Number<std::uint64_t>(value);
     else if (flag == "--hold")
       options.holdRecord = value;
     else if (flag == "--hold-left")
@@ -5601,6 +5609,7 @@ int main(int argc, char **argv) {
   std::optional<std::chrono::steady_clock::time_point> nextTrigger;
   tandem::proto::NpcId triggerNpc{};
   std::uint16_t triggerStep = 0;
+  std::optional<std::chrono::steady_clock::time_point> nextLine;
   // --charge: when the current charge began, the step last said and when.
   auto nextCharge = nextShot, chargeSaid = nextShot;
   std::optional<std::chrono::steady_clock::time_point> chargeFrom;
@@ -9697,6 +9706,10 @@ int main(int argc, char **argv) {
         nextTrigger = now + std::chrono::milliseconds(options.voiceNpcsSeconds * 500);
         triggerNpc = npc;
       }
+      if (options.voiceLine) {
+        nextLine = now + std::chrono::milliseconds(options.voiceNpcsSeconds * 250);
+        triggerNpc = npc;
+      }
     }
     // --voice-trigger: the same NPC's voice trigger, half a period later
     // (past the owner's one line an NPC in kNpcVoiceGapUs).
@@ -9710,6 +9723,16 @@ int main(int argc, char **argv) {
                               .variations = 3,
                               .voContext = tandem::proto::kVoContextDefault});
       Log("npc {} says trigger {} variation {} of 3", triggerNpc, options.voiceTrigger, variation);
+    }
+    // --voice-line: the same NPC's dialog line, a quarter period later, as
+    // the engine starts one on it (a chat scene's: kVoiceLine).
+    if (nextLine && now >= *nextLine) {
+      nextLine.reset();
+      endpoint->SendNpcVoice({.npc = triggerNpc,
+                              .context = options.voiceLine,
+                              .flags = tandem::proto::kVoiceLine,
+                              .voContext = 1});
+      Log("npc {} says dialog line {}", triggerNpc, options.voiceLine);
     }
     // --corpse-npcs: one of the NPCs we share dies; its body's rest (a real
     // ganger's settled ragdoll, sim::GangerRest) 1 s later where it stood.
