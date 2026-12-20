@@ -41,6 +41,7 @@ enum class Action : std::int32_t {
   NewV = 20,
   ContinueCampaign = 21,
   LastV = 22,
+  DoneCoop = 23, // the pause menu: the story quests done in co-op (carry::DoneInCoop)
 };
 
 struct MenuState {
@@ -54,6 +55,7 @@ struct MenuState {
   bool fromMenu{};  // the session was chosen in the co-op menu (Solo goes back)
   bool hostKey{};   // the Save page knows its host (a recent host's key)
   bool lastV{};     // the V that host was last joined with is known
+  bool done{};      // our V's ledger has story quests done in co-op (DoneCoop)
   std::int32_t saves{};
 };
 // The page's fixed entries in order. The Join list's recent hosts come

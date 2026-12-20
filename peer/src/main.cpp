@@ -2826,6 +2826,7 @@ private:
 //   hide                         the last line goes
 //   hub ID TITLE|OPTION|...      a choice hub (no options: closed)
 //   pick ID INDEX                the host picks (every hub closes)
+//   progress N [ending] [ep1]    the host's story mark: N main quests done (join notes)
 //   hover ID INDEX               the host's cursor on an option (marked on
 //                                the guests' hubs)
 //   tier N                       the host's scene tier (1..5)
@@ -3166,6 +3167,15 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
         }
       }
       return hub;
+    }
+    // `progress MAINDONE [ending] [ep1]`: the host's story mark (join notes).
+    if (step.verb == "progress" && !a.empty()) {
+      proto::StoryProgress progress{.mainDone = static_cast<std::uint16_t>(std::stoi(a[0]))};
+      for (std::size_t i = 1; i < a.size(); ++i)
+        progress.flags |= a[i] == "ending" ? proto::kProgressEnding
+                          : a[i] == "ep1"  ? proto::kProgressEp1
+                                           : 0;
+      return progress;
     }
     if (step.verb == "pick" && a.size() >= 2)
       return proto::ChoiceCursor{.hub = std::stoi(a[0]),

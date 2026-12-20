@@ -34,6 +34,8 @@ std::vector<Action> Entries(const MenuState &state) {
       out.push_back(A::JoinPage);
       out.push_back(A::JoinAddress);
     }
+    if (state.done)
+      out.push_back(A::DoneCoop);
     out.push_back(A::Report);
   } else if (state.page == Page::Coop) {
     if (state.campaign)

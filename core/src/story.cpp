@@ -67,6 +67,12 @@ bool Record::Note(const proto::Message &message) {
     m_restrictions = *restrictions;
     return changed;
   }
+  if (const auto *progress = std::get_if<proto::StoryProgress>(&message)) {
+    const bool changed = !m_progressSaid || *progress != m_progress;
+    m_progress = *progress;
+    m_progressSaid = true;
+    return changed;
+  }
   if (const auto *prefabs = std::get_if<proto::WorldPrefabs>(&message)) {
     // The whole set each time, as the restrictions: a repeat changes nothing.
     const bool changed = prefabs->prefabs != m_prefabs.prefabs;
@@ -202,6 +208,9 @@ std::uint32_t Record::Digest(const std::function<bool(proto::NpcId)> &shown) con
   hash.Add(std::uint64_t{m_prefabs.prefabs.size()} | std::uint64_t{1} << 40);
   for (const auto prefab : m_prefabs.prefabs)
     hash.Add(prefab);
+  // The host's story mark: a joiner's notes read it.
+  hash.Add(std::uint64_t{m_progress.mainDone} | std::uint64_t{m_progress.flags} << 16 |
+           std::uint64_t{m_progressSaid} << 24 | std::uint64_t{1} << 48);
   // The host's open-world activities done: one lost would show a done
   // hustle open on a guest's map (and run it) for good.
   hash.Add(std::uint64_t{m_openWorld.markers.size()} | std::uint64_t{1} << 41 |
@@ -287,6 +296,8 @@ std::vector<proto::Message> Record::ForJoiner(std::uint64_t hostNowUs) const {
     out.push_back(m_prefabs);
   if (m_openWorldSaid)
     out.push_back(m_openWorld);
+  if (m_progressSaid)
+    out.push_back(m_progress);
   if (m_hostWorldSaid)
     out.push_back(m_hostWorld);
   if (m_hostNodesSaid)

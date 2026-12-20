@@ -90,6 +90,8 @@ private:
   std::vector<proto::SceneLine> m_lines;                // begun and not cut, newest last
   proto::StoryRestrictions m_restrictions;              // on the host's V now (empty: none)
   proto::WorldPrefabs m_prefabs;                        // the host's quests' now (empty: none)
+  proto::StoryProgress m_progress;                      // the host's story mark (StoryProgress)
+  bool m_progressSaid{};                                // ...said at all this session
   proto::OpenWorldDone m_openWorld;                     // the host's activities done (empty: none)
   bool m_openWorldSaid{};                               // ...said at all this session
   proto::HostWorld m_hostWorld;                         // the host's world (story.md)

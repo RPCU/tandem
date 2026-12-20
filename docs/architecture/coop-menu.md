@@ -44,7 +44,9 @@
   `Join(address, port)`, which only choose; `TandemSystem` starts the
   session when the save loads. The pause menu gets "Co-op" too: Host this
   game / Join a game (start at once), Invite (this machine's addresses and
-  port) / Leave session. `TandemSystem.BeginSession` /
+  port) / Leave session, and Done in co-op once our V's ledger has a story
+  quest (`TandemCoopAction.DoneCoop`, the list in a message box:
+  [`quest-carryover.md`](quest-carryover.md), tier 3). `TandemSystem.BeginSession` /
   `EndSession(worldStays)` are the start and stop: a runtime leave removes
   puppets step by step, deletes the proxies and gives the crowd back, the
   net thread stops (its rejoin loop with it), and the story side gets an

@@ -25,7 +25,7 @@ struct TandemCoopRules : Red::IScriptable {
   static Red::DynArray<std::int32_t> Entries(std::int32_t page, bool problems, bool inGame,
                                              bool inSession, bool hosting, bool code, bool campaign,
                                              bool fromMenu, bool hostKey, bool lastV,
-                                             std::int32_t saves) {
+                                             std::int32_t saves, bool done) {
     Red::DynArray<std::int32_t> out;
     for (const auto action : coopmenu::Entries({.page = static_cast<coopmenu::Page>(page),
                                                 .problems = problems,
@@ -37,7 +37,8 @@ struct TandemCoopRules : Red::IScriptable {
                                                 .fromMenu = fromMenu,
                                                 .hostKey = hostKey,
                                                 .lastV = lastV,
-                                                .saves = saves}))
+                                                .saves = saves,
+                                                .done = done}))
       out.PushBack(static_cast<std::int32_t>(action));
     return out;
   }

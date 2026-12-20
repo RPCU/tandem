@@ -49,6 +49,15 @@ TEST_CASE("coop menu: each page's entries") {
   CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true}) ==
         V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::Report, Action::Settings,
           Action::Back});
+  // Story quests done in co-op: their list, in a game only, before the report.
+  CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .done = true}) ==
+        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::DoneCoop, Action::Report,
+          Action::Settings, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .done = true}) ==
+        V{Action::Mods, Action::Leave, Action::DoneCoop, Action::Report, Action::Settings,
+          Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .done = true}) ==
+        coopmenu::Entries({.page = Page::Coop}));
   // The main menu's Co-op page.
   CHECK(coopmenu::Entries({.page = Page::Coop}) ==
         V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress, Action::Report,

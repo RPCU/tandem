@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -143,6 +144,12 @@ public:
   // The own content whose rewards include this one.
   std::vector<std::uint32_t> OwnPaidFor(std::uint64_t reward) const;
 
+  // The name of a host the guest played with (its entries keep HostHash of
+  // it): "done in co-op with NAME". At most kMaxHostNames, kMaxHostNameBytes
+  // each (longer: cut); the first stands. "" when not known.
+  void NoteHostName(std::string_view name);
+  std::string HostName(std::uint32_t host) const;
+
   const Entry *Find(std::uint32_t quest) const;
   std::vector<Entry> Entries() const;
   // Open-world content finished in co-op that the guest's own world has not
@@ -157,7 +164,7 @@ public:
   void Unpack(std::span<const std::uint64_t> words);
   friend bool operator==(const Ledger &a, const Ledger &b) {
     return a.m_entries == b.m_entries && a.m_paid == b.m_paid && a.m_vehicles == b.m_vehicles &&
-           a.m_own == b.m_own;
+           a.m_own == b.m_own && a.m_hostNames == b.m_hostNames;
   }
 
 private:
@@ -166,7 +173,9 @@ private:
   std::map<std::uint64_t, std::int32_t> m_sessionItems;
   std::map<std::uint64_t, Vehicle> m_vehicles;
   std::map<std::uint32_t, Own> m_own;
+  std::map<std::uint32_t, std::string> m_hostNames; // by HostHash
 };
+inline constexpr std::size_t kMaxHostNames = 32, kMaxHostNameBytes = 64;
 
 // The host's name as an entry keeps it (FNV-1a, 32 bits): "done with NAME"
 // is told by comparing with the name of a host in a later session.
@@ -189,5 +198,10 @@ enum class JoinNote : std::uint8_t {
   HostBehind, // quests the guest has done pay nothing again
 };
 JoinNote NoteFor(const StoryMark &host, const StoryMark &guest);
+
+// "Done in co-op with NAME" (the co-op menu's list, tier 3): the story
+// quests the ledger has (main, side, minor, a vehicle's or an apartment's),
+// those seen to their end first, then the rest, each by its journal hash.
+std::vector<Entry> DoneInCoop(const Ledger &ledger);
 inline constexpr std::uint16_t kAheadBy = 3; // main quests of difference worth a word
 } // namespace tandem::carry

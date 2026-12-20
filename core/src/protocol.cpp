@@ -94,6 +94,8 @@ bool Fits(const NoReturn &passed) {
 
 bool Fits(const WorldRewound &rewound) { return rewound.loads != 0; }
 
+bool Fits(const StoryProgress &progress) { return (progress.flags & ~kProgressFlags) == 0; }
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -736,6 +738,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *rewound = std::get_if<WorldRewound>(&message); rewound && !Fits(*rewound))
     return std::nullopt;
+  if (const auto *progress = std::get_if<StoryProgress>(&message); progress && !Fits(*progress))
+    return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
   if (const auto *listen = std::get_if<ListenScene>(&message); listen && !Fits(*listen))
@@ -949,6 +953,7 @@ bool IsStory(const Message &message) {
          std::holds_alternative<HostWorld>(message) ||
          std::holds_alternative<HostWorldNodes>(message) ||
          std::holds_alternative<NoReturn>(message) ||
+         std::holds_alternative<StoryProgress>(message) ||
          (message.index() >= kId<SceneState> && message.index() <= kId<SceneLine>) ||
          std::holds_alternative<VehicleUnlock>(message);
 }
@@ -1182,7 +1187,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "PropRefused",
                                    "NpcDefeat",
                                    "NoReturn",
-                                   "WorldRewound"};
+                                   "WorldRewound",
+                                   "StoryProgress"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

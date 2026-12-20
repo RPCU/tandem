@@ -4593,6 +4593,14 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
     Broadcast(message);
     return;
   }
+  if (auto *progress = std::get_if<proto::StoryProgress>(&message)) {
+    progress->player = m_you;
+    progress->flags &= proto::kProgressFlags;
+    if (!m_story.Note(message))
+      return;
+    Broadcast(message);
+    return;
+  }
   if (auto *done = std::get_if<proto::OpenWorldDone>(&message)) {
     done->player = m_you;
     // One set, said one way, as the prefabs (no marker is 0).

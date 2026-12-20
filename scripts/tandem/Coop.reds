@@ -92,6 +92,7 @@ enum TandemCoopAction {
   NewV = 20,
   ContinueCampaign = 21,
   LastV = 22,
+  DoneCoop = 23,
 }
 
 // One of our entries in a menu's list: the vanilla item data (its label is
@@ -710,7 +711,7 @@ public class TandemCoopMenu {
     // host's last first (a guest may make a new one), the game's own; the
     // settings ("Co-op settings", the recorder among them, not the game's
     // own word); Back.
-    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves);
+    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves, TandemDoneCoop.Shown(this.inGame));
     let lastV = TandemText.F("Menu-LastV", s"\(last.level)", last.location);
     for action in entries {
       this.AddEntry(action, lastV);
@@ -780,6 +781,9 @@ public class TandemCoopMenu {
         break;
       case 22:
         this.Add("Menu-LastV", TandemCoopAction.LastV, lastV);
+        break;
+      case 23:
+        this.Add("Menu-DoneCoop", TandemCoopAction.DoneCoop);
         break;
       default:
         break;
@@ -2212,6 +2216,8 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
     // the next time.
     TandemMods.AskNames();
     GenericMessageNotification.Show(this, TandemText.Get("Menu-Mods"), TandemMods.MenuText(), GenericMessageNotificationType.OK);
+  } else if Equals(action, TandemCoopAction.DoneCoop) {
+    GenericMessageNotification.Show(this, TandemText.Get("Menu-DoneCoop"), TandemDoneCoop.MenuText(), GenericMessageNotificationType.OK);
   } else if Equals(action, TandemCoopAction.NewCode) {
     TandemNative.RelayNewCode();
     this.TandemGo(TandemCoopPage.Coop);

@@ -28,6 +28,8 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_journal: wref<JournalManager>;
   private let m_phone: ref<TandemPhone>;
   private let m_dialogue: ref<TandemDialogue>;
+  // The join notes: the host's story mark, ours, the note (JoinNotes.reds).
+  private let m_notes: ref<TandemJoinNotes>;
   private let m_scenes: ref<TandemScenes>;
   // Listen in (Listen.reds): our minor conversations for the players near,
   // theirs for us. What our V's scene is to the others: 0 open, 1 listened
@@ -252,6 +254,8 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_phone.Start(this.GetGameInstance(), this);
     this.m_dialogue = new TandemDialogue();
     this.m_dialogue.Start(this.GetGameInstance(), this);
+    this.m_notes = new TandemJoinNotes();
+    this.m_notes.Start(this.GetGameInstance(), this.m_journal);
     // The ledger as this save has it (and the rewards of a save from
     // before it).
     TandemStory.CarryLoad(this.m_ledger);
@@ -402,6 +406,9 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     if IsDefined(this.m_dialogue) {
       this.m_dialogue.Stop();
+    }
+    if IsDefined(this.m_notes) {
+      this.m_notes.Stop();
     }
     if IsDefined(this.m_phone) {
       this.m_phone.Stop();
@@ -986,6 +993,7 @@ public class TandemStorySystem extends ScriptableSystem {
     TandemNative.Log("story: hosting the story");
     this.Listen();
     this.m_dialogue.HostStart();
+    this.m_notes.HostStart();
     this.m_snapshotOwed = true;
     this.m_trackedOwed = true;
   }
@@ -1031,6 +1039,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_scenes.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate, this.m_dialogue.HubOpen());
     // The restrictions on our V a guest beside it shares.
     this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
+    this.m_notes.HostTick(this.Now());
     // Our scripted moment, for the guests beside us to watch (Spectate.reds).
     // A conversation listened in is no moment to watch: the players near
     // hear it, one who walks off leaves it (scene-replay.md §14), never
@@ -1162,6 +1171,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func GuestJoin() -> Void {
     let game = this.GetGameInstance();
     TandemNative.Log("story: joining the host's story");
+    this.m_notes.GuestJoin();
     if IsDefined(this.m_world) {
       this.m_world.Joined();
     }
@@ -1194,6 +1204,7 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   private func GuestTick() -> Void {
+    this.m_notes.GuestTick(this.NameOf(this.m_host));
     // An autosave may have been queued since (a quest checkpoint of an
     // open-world phase): dropped every few seconds while locked.
     if this.m_saveLocked && TandemStory.AutosaveDue(this.Now(), this.m_lastAutosaveDrop) {
