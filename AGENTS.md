@@ -189,7 +189,7 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   before its stub exists, it is freed under the population system
   (`docs/research/engine/vehicles.md` §13.140); a vehicle deleted from a
   script tick beside the scene's detach phase froze the game, so it hands
-  vehicles to the plugin's gated deletion (§13.406).
+  vehicles to the plugin's gated deletion (§13.416).
 - **A wrap is written against one body of the game's method**: a new
   `@wrapMethod` gets its row in `tools/scripts-wraps.known` once the
   vanilla method is read (`tools/scripts-wraps.py write`); after a game

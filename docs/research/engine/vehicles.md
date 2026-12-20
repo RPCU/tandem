@@ -488,7 +488,7 @@ request, callback)` queues a request (0xE0-byte entries at +0x48, under
   ours); oldest first once more than a few are parked. To prove it: a
   scenario that seats a puppet, unmounts it, waits T in {0.3, 1, 2, 5} s
   and runs `vehicle clear`, `tools/game.sh bt` on a freeze. [2.5-untested]
-  Built 2026-12-20 behind the dispose gate, the crash explained: §13.406.
+  Built 2026-12-20 behind the dispose gate, the crash explained: §13.416.
 
 ### 13.140 A dynamic entity deleted before its stub exists: freed under the population system (2026-11-21, game 2.50, exe and Codeware source read)
 
@@ -1473,7 +1473,7 @@ Follows §13.330. Functions by address-library hash (2.51 address).
   "Inside the plugin"), the same point of the song does not (inventory 26);
   the radio's volume is each player's own audio setting.
 
-### 13.406 Why deleting a car someone had just left froze the game, and its safe removal (2026-12-20, the 2.51 exe decompiled; not run)
+### 13.416 Why deleting a car someone had just left froze the game, and its safe removal (2026-12-20, the 2.51 exe decompiled; not run)
 
 - **A deletion is a dispose on the deleting thread.** Codeware's
   `DynamicEntitySystem.DeleteEntity` is the population system's
