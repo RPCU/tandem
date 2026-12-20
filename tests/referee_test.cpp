@@ -1968,6 +1968,23 @@ TEST_CASE("referee: the death ledger is stamped by the host, reported by an NPC'
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
 }
 
+TEST_CASE("referee: a ledger death's body at rest is the host's, of a death the ledger holds") {
+  auto guest = Guest();
+  const proto::DeathPose pose{
+      .entity = 0xA, .position = {1.f, 2.f, 3.f}, .bodies = {{.rotation = {0, 0, 0, 32767}}}};
+  // Before its death: no such death of the ledger.
+  guest.Received(1, pose, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ledger.unknown-pose"});
+  guest.Received(1, proto::NpcDeath{.entity = 0xA, .record = 1, .by = 3, .order = 1}, kSecond);
+  guest.Received(1, pose, 2 * kSecond);
+  guest.Received(1, pose, 3 * kSecond); // a late join's, the same again
+  CHECK(Rules(guest).empty());
+  // A guest never says one.
+  auto host = Host();
+  host.Received(2, pose, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+}
+
 TEST_CASE("referee: the host's save load forgets the ledger before it; a later kill is new") {
   auto guest = Guest();
   const proto::NpcDeath first{.entity = 0xA, .record = 1, .by = 1, .order = 1, .timeUs = 5};

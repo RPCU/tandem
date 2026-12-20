@@ -93,6 +93,25 @@ void Endpoint::ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owne
       Send(peer, corpse);
 }
 
+void Endpoint::NoteDeathPose(const proto::CorpsePose &corpse, std::vector<SessionEvent> &out) {
+  // Host: an owner's body at rest whose NPC is a death of the ledger: kept
+  // with it and told to everyone by the entity every game knows, for the
+  // games that lay that death's body later (DeathPose).
+  const auto death = m_deathOfNpc.find(corpse.npc);
+  if (!IsHost() || death == m_deathOfNpc.end() || !m_deaths.Has(death->second))
+    return;
+  const proto::DeathPose pose{.entity = death->second,
+                              .position = corpse.position,
+                              .yaw = corpse.yaw,
+                              .bodies = corpse.bodies};
+  if (const auto it = m_deathPoses.find(pose.entity);
+      it != m_deathPoses.end() && it->second == pose)
+    return;
+  m_deathPoses[pose.entity] = pose;
+  Broadcast(pose);
+  out.push_back(events::Combat{pose});
+}
+
 void Endpoint::ShareNpcOrBody(const proto::Message &message, proto::NpcId npc,
                               proto::PlayerId owner, net::PeerId except) {
   // A body's word (its death's reaction, its ragdoll) goes to the games
@@ -433,6 +452,12 @@ void Endpoint::RecordDeath(const proto::NpcDeath &death, proto::PlayerId by,
   const auto stamped = m_deaths.Record(death, by, HostNowUs());
   if (!stamped)
     return;
+  // Its body's rest comes by its NPC's id (CorpsePose): which death it is.
+  if (death.npc != 0) {
+    if (m_deathOfNpc.size() >= 2 * proto::kMaxDeaths)
+      m_deathOfNpc.erase(m_deathOfNpc.begin());
+    m_deathOfNpc[death.npc] = death.entity;
+  }
   // Every game keeps its own copy out of its world, linked or not.
   Broadcast(*stamped);
   out.push_back(events::Combat{*stamped});

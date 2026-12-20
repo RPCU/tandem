@@ -62,6 +62,8 @@ if [ -n "${LEDGER_AWAY:-}" ]; then
   cmd teleport "$LEDGER_AWAY"
   expect 'ledger: a body for placed npc' 20
   await_report 13 'ledger: .* 1 bodies shown \(1 laid so far\)' ledger
+  # ...as the host's body lies (its rest, DeathPose, protocol 55).
+  expect "ledger: the body of placed npc .* lies as its owner's did" 15
   shot ledger-guest-body
 fi
 reject 'watchdog: game thread silent'

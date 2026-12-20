@@ -138,7 +138,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 55: DeviceState's kDevicePaused (a lift a quest holds on its way),
 // kDeviceIndestructible and kDeviceInvulnerable (its durability type, a
 // quest's QuestForce* included), a disposal container's uses as its value;
-// PropEntry.spin (a moving prop's rotation speed); a Breach naming both a
+// PropEntry.spin (a moving prop's rotation speed); DeathPose appended (a
+// ledger death's body at rest, for the games that lay its body later); a
+// Breach naming both a
 // network and an NPC from the NPC's runner, the NPC breached by another
 // player, is that player's breach of the network; a game of 54 refuses the
 // bits and cannot read the props.
@@ -4175,6 +4177,23 @@ struct WorldRewound {
 // A load counted (loads from 1).
 bool Fits(const WorldRewound &rewound);
 
+// A ledger death's body at rest (appended, protocol 55; regions.md, "The
+// death ledger"): its owner's CorpsePose, named by the placed NPC's entity
+// every game knows (an NPC id means nothing to a game that never saw it), so
+// a game that lays that death's body later (linked or joined since) lays it
+// as the owner's lies. Host to everyone, the newest of each death kept with
+// the ledger for late joiners (Event channel). Idempotent: the same pose
+// again lays nothing anew.
+struct DeathPose {
+  std::uint64_t entity{};          // the ledger's entity (NpcDeath::entity)
+  Vec3 position;                   // the corpse's world position
+  float yaw{};                     // its heading, radians
+  std::vector<RagdollBody> bodies; // as CorpsePose's
+  friend bool operator==(const DeathPose &, const DeathPose &) = default;
+};
+// An entity, finite numbers, 1 to kMaxRagdollBodies bodies.
+bool Fits(const DeathPose &pose);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4200,7 +4219,7 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, DeathPose>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

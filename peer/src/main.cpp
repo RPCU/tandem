@@ -3603,8 +3603,14 @@ public:
             static_cast<std::uint64_t>(m_options.regionKillAtSeconds) * 1'000'000) {
       m_killed = true;
       const auto first = tandem::regions::MakeNpcId(endpoint.You(), 1);
-      if (m_npcs.erase(first) > 0) {
+      if (const auto own = m_npcs.find(first); own != m_npcs.end()) {
+        const auto where = own->second.position;
+        m_npcs.erase(own);
         endpoint.SendNpcGone({.npc = first, .reason = proto::kGoneDead, .killer = endpoint.You()});
+        // Its body at rest where it fell, as its game reads it (a placed
+        // NPC's: the ledger's DeathPose for whoever lays its body later).
+        endpoint.SendCombat(proto::CorpsePose{
+            .npc = first, .position = where, .bodies = tandem::sim::GangerRest()});
         Log("region: our npc {} died (killer: player {}) (--region-kill-at)", first,
             endpoint.You());
       }
@@ -4641,6 +4647,10 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
         "death {} of the session",
         death->entity, (death->flags & proto::kDeathKnockedOut) != 0 ? "was knocked out" : "died",
         death->by, death->position.x, death->position.y, death->position.z, death->order);
+  if (const auto *pose = std::get_if<proto::DeathPose>(&message))
+    return std::format("ledger: placed npc {:x}'s body lies at ({:.1f}, {:.1f}, {:.1f}), {} bodies",
+                       pose->entity, pose->position.x, pose->position.y, pose->position.z,
+                       pose->bodies.size());
   if (const auto *r = std::get_if<proto::WorldRewound>(&message))
     return std::format("ledger: the host's save load {}: the deaths up to {} and the dead vendors "
                        "before it forgotten",

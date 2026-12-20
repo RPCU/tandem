@@ -18,6 +18,11 @@ public class TandemLedgerBody {
   // Since when its entity exists (0: not yet), and whether it lies there.
   public let seenAt: Float;
   public let laid: Bool;
+  // When it was laid down, and whether it lies as its owner's body did
+  // (proto::DeathPose), or will not (tried 10 s once the pose was told).
+  public let laidAt: Float;
+  public let posedAt: Float;
+  public let posed: Bool;
 }
 
 // A placed NPC's id, the same in every game (undefined: not placed, the
@@ -219,6 +224,7 @@ public class TandemLedger {
       return;
     }
     this.m_last = now;
+    this.Pose(now);
     this.ForgetWitnessed(now);
     for death in TandemRegions.TakeDeaths() {
       TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(death.entity)) \(TandemNames.Of(death.record)) \(death.knockedOut ? "knocked out" : "died") in player \(death.by)'s game at (\(death.x), \(death.y), \(death.z))\(death.by == you ? " (ours)" : "")");
@@ -338,6 +344,7 @@ public class TandemLedger {
             TandemProxies.Pacify(npc);
           } else if now - body.seenAt >= 0.5 {
             body.laid = true;
+            body.laidAt = now;
             this.m_laid += 1;
             if body.knockedOut {
               StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.Unconscious");
@@ -346,6 +353,33 @@ public class TandemLedger {
               npc.Kill(null, true, false);
             }
           }
+        }
+      }
+    }
+  }
+
+  // Each laid body as its owner's lay (its rest told by the host, by the
+  // placed NPC's entity: proto::DeathPose), once its ragdoll takes it: tried
+  // each second, made to ragdoll meanwhile (a body laid with no death played
+  // may have none yet), 10 s at most once the rest is known; then it lies as
+  // laid (`corpse pose`). Before its rest is told (an owner whose body is
+  // still falling, or none read), it waits.
+  private func Pose(now: Float) -> Void {
+    for body in this.m_bodies {
+      if body.laid && !body.posed && now - body.posedAt >= 1.0 {
+        body.posedAt = now;
+        let npc = GameInstance.GetDynamicEntitySystem().GetEntity(body.id) as ScriptedPuppet;
+        let why = IsDefined(npc) ? TandemPresence.LayDeathBody(body.entity, npc) : "no body";
+        if Equals(why, "") {
+          body.posed = true;
+          TandemNative.Log(s"ledger: the body of placed npc \(EntityID.ToDebugString(body.entity)) lies as its owner's did");
+        } else if Equals(why, "its owner's body was not told") {
+          body.laidAt = now; // its 10 s start once it is told
+        } else if now - body.laidAt >= 10.0 {
+          body.posed = true;
+          TandemDegraded.Fallback("corpse pose", s"the body of placed npc \(EntityID.ToDebugString(body.entity)) could not be laid as its owner's in 10 s (\(why)): it lies as laid down");
+        } else if IsDefined(npc) {
+          TandemCorpses.Ragdoll(npc);
         }
       }
     }

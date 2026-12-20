@@ -154,6 +154,9 @@ public native class TandemPresence extends IScriptable {
   public static native func SendCorpse(npc: Uint32, entity: ref<Entity>, position: Vector4, yaw: Float) -> String;
   public static native func TakeCorpses() -> array<TandemCorpse>;
   public static native func LayCorpse(npc: Uint32, entity: ref<Entity>) -> String;
+  // A ledger death's body (Ledger.reds) laid as its owner's lies, by the
+  // placed NPC's entity (proto::DeathPose). "" when done, else why not.
+  public static native func LayDeathBody(placed: EntityID, entity: ref<Entity>) -> String;
   public static native func CorpseApart(npc: Uint32, entity: ref<Entity>) -> Float;
   public static native func CorpseDrift(npc: Uint32, entity: ref<Entity>) -> Float;
   public static native func ForgetCorpse(npc: Uint32) -> Void;

@@ -49,6 +49,8 @@ TANDEM_SAID_BY(Host, StoryEffect)
 TANDEM_SAID_BY(Host, NoReturn)
 // The host's save load inside the session: its world's word (consistency.md).
 TANDEM_SAID_BY(Host, WorldRewound)
+// A ledger death's body at rest: the host's, from its owner's CorpsePose.
+TANDEM_SAID_BY(Host, DeathPose)
 TANDEM_SAID_BY(Host, GameOver)
 TANDEM_SAID_BY(Host, Difficulty)
 TANDEM_SAID_BY(Host, Digest)
@@ -1483,6 +1485,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::WorldRewound>) {
           // A load counted from 1.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::DeathPose>) {
+          // An entity, finite, 1 to 32 bodies.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
                     m.levelGap <= p::kMaxLevelGap;
@@ -2250,6 +2255,14 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             std::erase_if(m_deaths,
                           [&](const auto &entry) { return entry.second.first <= m.deaths; });
           }
+        } else if constexpr (std::is_same_v<M, p::DeathPose>) {
+          // The body of a death the ledger holds (its pose follows its
+          // death, never before it, never after the host forgot it).
+          if (p::Fits(m) && !m_deaths.contains(m.entity))
+            Add("ledger.unknown-pose",
+                std::format("the host told us the body's rest of placed npc {:x}, no death of "
+                            "the ledger",
+                            m.entity));
         } else if constexpr (std::is_same_v<M, p::NpcDeath>) {
           // The ledger: one death per placed NPC, the host's order for it
           // never changing (a resync says the same again), never more than

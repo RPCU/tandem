@@ -2569,3 +2569,32 @@ TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
   // No load counted: refused.
   CHECK_FALSE(Decode(Encode(WorldRewound{.deaths = 3})).has_value());
 }
+
+TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appended") {
+  const DeathPose pose{.entity = 0xABCDEF0123456789ULL,
+                       .position = {10.f, -4.f, 7.5f},
+                       .yaw = 1.25f,
+                       .bodies = {{.offset = {0, 0, 20}, .rotation = {0, 0, 0, 32767}},
+                                  {.offset = {-12, 5, 40}, .rotation = {100, -200, 300, 32000}}}};
+  RoundTrips(pose);
+  CHECK(Message(pose).index() == Message(WorldRewound{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(pose)) == "DeathPose");
+  CHECK(ChannelOf(pose) == Channel::Event);
+  CHECK(IsReliable(pose));
+  CHECK(IsCombat(pose));
+  CHECK_FALSE(tandem::consistency::IsOneShot(pose));
+  // No entity, no bodies, too many, or a number that is none: refused.
+  auto bad = pose;
+  bad.entity = 0;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = pose;
+  bad.bodies.clear();
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = pose;
+  bad.bodies.resize(kMaxRagdollBodies + 1);
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = pose;
+  bad.yaw = NAN;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+}

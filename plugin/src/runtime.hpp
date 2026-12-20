@@ -418,6 +418,10 @@ public:
   std::vector<proto::CorpsePose> TakeCorpseArrivals();
   std::optional<proto::CorpsePose> CorpseOf(proto::NpcId npc);
   void ForgetCorpse(proto::NpcId npc);
+  // A ledger death's body at rest (proto::DeathPose), by its entity: the
+  // newest of each, for the death's body Ledger.reds lays.
+  void PushDeathPose(const proto::DeathPose &pose);
+  std::optional<proto::DeathPose> DeathPoseOf(std::uint64_t entity);
   // Scene replay, other rigs (a face, a body that is not the humanoid one;
   // engine/posestream.cpp). Host: animation job threads submit a rig's pose
   // (the newest of each NPC's rig is kept), the net thread takes them.
@@ -1046,15 +1050,16 @@ private:
   std::uint32_t m_loopSeq{};
   mutable std::mutex m_posesLock;
   std::map<proto::PlayerId, pose::PoseTrack> m_poses;
-  std::map<proto::NpcId, pose::PoseTrack> m_actorPoses; // m_posesLock
-  std::map<proto::NpcId, proto::PoseState> m_actorOut;  // m_posesLock
-  std::map<proto::NpcId, proto::CorpsePose> m_corpses;  // m_posesLock
-  std::vector<proto::CorpsePose> m_corpseArrivals;      // m_posesLock
-  std::uint32_t m_actorPosesIn{};                       // m_posesLock
-  std::map<std::uint64_t, RigSample> m_rigOut;          // m_posesLock, by npc and part
-  std::map<std::uint64_t, rig::Track> m_rigTracks;      // m_posesLock
-  std::uint32_t m_rigPosesIn{};                         // m_posesLock
-  std::map<std::uint64_t, rig::TrackSet> m_trackSets;   // m_posesLock
+  std::map<proto::NpcId, pose::PoseTrack> m_actorPoses;   // m_posesLock
+  std::map<proto::NpcId, proto::PoseState> m_actorOut;    // m_posesLock
+  std::map<proto::NpcId, proto::CorpsePose> m_corpses;    // m_posesLock
+  std::vector<proto::CorpsePose> m_corpseArrivals;        // m_posesLock
+  std::map<std::uint64_t, proto::DeathPose> m_deathPoses; // m_posesLock
+  std::uint32_t m_actorPosesIn{};                         // m_posesLock
+  std::map<std::uint64_t, RigSample> m_rigOut;            // m_posesLock, by npc and part
+  std::map<std::uint64_t, rig::Track> m_rigTracks;        // m_posesLock
+  std::uint32_t m_rigPosesIn{};                           // m_posesLock
+  std::map<std::uint64_t, rig::TrackSet> m_trackSets;     // m_posesLock
 
   mutable std::mutex m_reachLock;
   lagcomp::Book m_reach; // m_reachLock: guests' Vs by player id, our NPCs by kNpcPuppetBase + id
