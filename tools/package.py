@@ -15,12 +15,13 @@ The zip has the game's layout and only what a player needs:
   r6/tweaks/tandem/         *.tweak, *.yaml
 
 and the mods tandem needs, so that the zip alone installs everything
-(docs/architecture/deps.md): RED4ext, Codeware and TweakXL as tools/deps.sh
-built them from deps/ (bin/x64/winmm.dll, red4ext/RED4ext.dll,
-red4ext/plugins/Codeware/, red4ext/plugins/TweakXL/), redscript as
-released (engine/tools/scc.exe and its files); their .pdb files go to the
-symbols zip. The packer refuses a mod built from another deps/ than this
-tree's, or from a checkout (.cache/deps) instead of the pinned sources.
+(docs/architecture/deps.md): RED4ext, Codeware, TweakXL and redscript as
+their authors released them (bin/x64/winmm.dll, red4ext/RED4ext.dll,
+red4ext/plugins/Codeware/, red4ext/plugins/TweakXL/, engine/tools/scc.exe
+and its files: the pinned release zips, unpacked by tools/deps.sh fetch);
+their .pdb files (the pinned symbols zips) go to the symbols zip. The
+packer refuses a mod unpacked from another deps/ than this tree's, or one
+built from source (tools/deps.sh build: not what players get).
 
 Never tandem.ini itself (the player's own: the plugin creates it from
 tandem.default.ini), nor symbols, recordings, logs or test files. The
@@ -65,12 +66,13 @@ LICENCES = [
     ("zpp_bits", "vendor/zpp_bits/LICENSE"),
     # Its release zip, shipped as is (engine/tools/), carries no licence file;
     # RED4ext, Codeware and TweakXL carry theirs in their folders.
-    ("redscript (engine/tools/scc.exe and its files)", "build/deps/src/redscript/LICENSE"),
+    ("redscript (engine/tools/scc.exe and its files)", "build/deps/redscript/source/LICENSE"),
 ]
 
 
-# The mods shipped beside tandem: tools/deps.sh build installs each into
-# build/deps/<name>/install and writes build/deps/<name>/stamp.
+# The mods shipped beside tandem, as released: tools/deps.sh fetch unpacks
+# each into build/deps/<name>/install and writes build/deps/<name>/stamp
+# ("source release"; a source build writes "nix" or its checkouts).
 SHIPPED = ["red4ext", "codeware", "tweakxl", "redscript"]
 
 
@@ -97,12 +99,15 @@ def shipped_mods(allow_dirty):
         built = ROOT / "build" / "deps" / name
         stamp = built / "stamp"
         if not stamp.exists():
-            fail(f"build/deps/{name} is missing: build the mods first (task deps:build)")
+            fail(f"build/deps/{name} is missing: fetch the mods first (task deps:fetch)")
         fields = dict(line.split(" ", 1) for line in stamp.read_text().splitlines())
         if fields.get("deps") != wanted and not allow_dirty:
-            fail(f"build/deps/{name} was built from another deps/: task deps:build")
-        if fields.get("source") != "nix" and not allow_dirty:
-            fail(f"build/deps/{name} was built from {fields.get('source')}: save, drop, rebuild")
+            fail(f"build/deps/{name} was made from another deps/: task deps:fetch")
+        if fields.get("source") != "release" and not allow_dirty:
+            fail(
+                f"build/deps/{name} was built from source ({fields.get('source')}), "
+                "not the official release: task deps:fetch"
+            )
         install = built / "install"
         for path in sorted(install.rglob("*")):
             if not path.is_file():
@@ -199,19 +204,16 @@ def build_section(v, build, commit_date, heading):
             f"{' or newer' if needed else ''} |"
         )
     lines.append(f"| redscript | scripts checked with {v['redscript']} |")
-    # The mods in the zip: their pinned commit and our patches (deps.md).
+    # The mods in the zip: the official releases pinned (deps.md).
     pins = json.loads(read("deps/npins/sources.json"))["pins"]
-    for name, label in (("red4ext", "RED4ext"), ("codeware", "Codeware"), ("tweakxl", "TweakXL")):
-        # RED4ext's SDK is a pin of its own (its FetchContent dependency).
-        owned = [name, "red4ext-sdk"] if name == "red4ext" else [name]
-        patches = sum(
-            len(list((ROOT / "deps" / pin / "patches").glob("*.patch"))) for pin in owned
-        )
-        lines.append(
-            f"| {label} in this zip | `{pins[name]['revision'][:7]}` with {patches} patch(es) of tandem's |"
-        )
-    release = re.search(r"/download/(v[^/]+)/", pins["redscript-release"]["url"])
-    lines.append(f"| redscript in this zip | {release.group(1) if release else '?'}, as released |")
+    for name, label in (
+        ("red4ext", "RED4ext"),
+        ("codeware", "Codeware"),
+        ("tweakxl", "TweakXL"),
+        ("redscript", "redscript"),
+    ):
+        release = re.search(r"/download/(v[^/]+)/", pins[f"{name}-release"]["url"])
+        lines.append(f"| {label} in this zip | {release.group(1) if release else '?'}, as released |")
     for line in git("submodule", "status").splitlines():
         commit, path, *described = line.strip().lstrip("+-").split()
         lines.append(

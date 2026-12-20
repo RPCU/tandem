@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# The mods tandem ships (deps/: RED4ext, Codeware, TweakXL, ArchiveXL) and the
-# libraries they build against: pinned sources (deps/npins), our patches
-# (deps/<name>/patches), built for the release (docs/architecture/deps.md).
+# The mods tandem ships beside it (RED4ext, Codeware, TweakXL, redscript): their
+# official release zips, pinned (deps/npins: <name>-release, <name>-symbols),
+# unpacked for the release zip; and their sources (with ArchiveXL's) and the
+# libraries they build against, pinned with our patches (deps/<name>/patches),
+# built here when a game patch comes before upstream's releases
+# (docs/architecture/deps.md).
 #
+#   tools/deps.sh fetch             the official releases -> build/deps/<name>,
+#                                   staged as the game's folders: build/deps/stage
+#                                   (their .pdb: build/deps/symbols)
 #   tools/deps.sh list              each pin, its revision, our patch count
 #   tools/deps.sh src               every patched source -> build/deps/src
 #   tools/deps.sh edit NAME         a git checkout of NAME's pinned source in
@@ -131,14 +137,24 @@ checkouts() {
 }
 stamp() { printf 'deps %s\nsource %s\n' "$(deps_hash)" "$(checkouts)" >"$bdir/$1/stamp"; }
 
-# redscript is shipped as released (its Windows zip, the redscript-release
-# pin): nothing in it depends on the game's patch.
-install_redscript() {
-  rm -rf "$bdir/redscript"
-  mkdir -p "$bdir/redscript/install"
-  unzip -q "$(upstream_path redscript-release)" -d "$bdir/redscript/install"
-  stamp redscript
+# A mod as its authors released it: its zip (the NAME-release pin) unpacked
+# into build/deps/NAME/install, its symbols zip (NAME-symbols) beside, the
+# stamp saying so ("source release").
+install_release() { # NAME
+  local name=$1
+  rm -rf "${bdir:?}/$name"
+  mkdir -p "$bdir/$name/install"
+  unzip -q "$(upstream_path "$name-release")" -d "$bdir/$name/install"
+  if jq -e --arg n "$name-symbols" '.pins[$n]' "$pins/sources.json" >/dev/null; then
+    unzip -q "$(upstream_path "$name-symbols")" -d "$bdir/$name/install"
+  fi
+  # redscript's zip has no licence file: its source's (the redscript pin).
+  if [ "$name" = redscript ]; then ln -s "$(upstream_path redscript)" "$bdir/$name/source"; fi
+  printf 'deps %s\nsource release\n' "$(deps_hash)" >"$bdir/$name/stamp"
 }
+# What the release zip ships, official builds all (redscript's zip has no
+# symbols).
+released=(red4ext codeware tweakxl redscript)
 
 stage() { # every built mod's install -> build/deps/stage, its .pdb -> symbols
   rm -rf "$bdir/stage" "$bdir/symbols"
@@ -185,6 +201,10 @@ apply_patches() { # NAME: our patches as commits; stops on the first conflict
 }
 
 case "${1:-}" in
+fetch)
+  for name in "${released[@]}"; do install_release "$name"; done
+  stage
+  ;;
 list)
   for name in $(pin_names); do
     rev=$(jq -r --arg n "$name" '.pins[$n] | (.version // .revision // .url)' "$pins/sources.json")
@@ -281,14 +301,14 @@ build)
     [[ " $* " == *" $name "* ]] || continue
     TANDEM_JOBS=auto "$root/tools/build-slot.sh" 1 "$0" build-mod "$name"
   done
-  install_redscript
+  install_release redscript
   stage
   ;;
 build-mod) # internal: one mod, inside the slot `build` holds
   build_mod "$2"
   ;;
 *)
-  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
   exit 1
   ;;
 esac

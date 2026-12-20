@@ -117,19 +117,27 @@ TEST_CASE("a missing or outdated mod turns co-op off; an optional one never does
 }
 
 TEST_CASE("the mods made for patch 2.50 are too old on 2.51; the zip's are not") {
-  // 2.50's last releases end the game on 2.51; the zip ships RED4ext
-  // 1.31.1 (its 2.51 build), Codeware 1.22.0, TweakXL 1.13.0.
+  // 2.50's last releases end the game on 2.51, as do the 2.51 builds before
+  // the releases (RED4ext 1.31.1+f4e4ea7 reported 1.31.1, the 2.51 betas
+  // 1.22.0 and 1.13.0); the zip ships RED4ext 1.32.3, Codeware 1.22.3,
+  // TweakXL 1.13.1 (their file versions).
   auto facts = Good();
-  facts.mods[0].version = compat::Version{1, 31, 0, 0};     // RED4ext
+  facts.mods[0].version = compat::Version{1, 31, 1, 0};     // RED4ext
   facts.mods[1].version = compat::Version{1, 21, 6, 43090}; // Codeware
   facts.mods[2].version = compat::Version{1, 12, 2, 0};     // TweakXL
   auto startup = compat::Check(facts);
   REQUIRE(startup.problems.size() == 3);
-  CHECK(Mentions(startup.problems, "Codeware 1.21.6.43090 is too old: tandem needs 1.22.0"));
-  CHECK(Mentions(startup.problems, "TweakXL 1.12.2 is too old: tandem needs 1.13.0"));
-  facts.mods[0].version = compat::Version{1, 31, 1, 0};
+  CHECK(Mentions(startup.problems, "RED4ext 1.31.1 is too old: tandem needs 1.32.2"));
+  CHECK(Mentions(startup.problems, "Codeware 1.21.6.43090 is too old: tandem needs 1.22.3"));
+  CHECK(Mentions(startup.problems, "TweakXL 1.12.2 is too old: tandem needs 1.13.1"));
+  facts.mods[0].version = compat::Version{1, 32, 1, 0};
   facts.mods[1].version = compat::Version{1, 22, 0, 62800};
   facts.mods[2].version = compat::Version{1, 13, 0, 62804};
+  startup = compat::Check(facts);
+  CHECK(startup.problems.size() == 3);
+  facts.mods[0].version = compat::Version{1, 32, 3, 0};
+  facts.mods[1].version = compat::Version{1, 22, 3, 1604};
+  facts.mods[2].version = compat::Version{1, 13, 1, 8134};
   startup = compat::Check(facts);
   CHECK_FALSE(startup.Blocked());
 }
