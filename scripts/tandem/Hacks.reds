@@ -670,6 +670,12 @@ public class TandemHacks extends ScriptableSystem {
     TandemNative.Log(s"hacks: npc \(npc)'s trace of player \(player) ran to its end: it and \(ArraySize(squad)) squadmate(s) are on them");
   }
 
+  // An effect whose instigator is another V's puppet: that V's doing,
+  // whose game runs its own side of it.
+  public static func ByAnotherV(owner: ref<GameObject>, instigator: ref<GameObject>) -> Bool {
+    return IsDefined(owner) && IsDefined(instigator) && TandemCombat.PuppetPlayer(owner.GetGame(), instigator) != 0u;
+  }
+
   // The listener's TryStartCombat, final.reds:194913.
   private static func StartCombat(target: ref<ScriptedPuppet>, npc: ref<ScriptedPuppet>, tracker: wref<TargetTrackingExtension>) -> Void {
     if IsDefined(npc) && !npc.IsDead() && AIActionHelper.TryChangingAttitudeToHostile(npc, target) {
@@ -1064,4 +1070,34 @@ protected func OnToggleTakeOverControl(evt: ref<ToggleTakeOverControl>) -> Entit
     return EntityNotificationType.DoNotNotifyEntity;
   }
   return wrappedMethod(evt);
+}
+
+// System Collapse from another V on an NPC here (its effect forwarded or
+// mirrored, the caster's puppet its instigator): its trace and RAM cost
+// buffs are the caster's, which its own game gives it, where the effect
+// runs on its target too (final.reds SystemCollapseModifyRevealBarEffector:
+// GetPlayer); here they went to our V (coop-perks §6.2).
+// job thread safe: reads only; skips or calls the wrapped method.
+@wrapMethod(SystemCollapseModifyRevealBarEffector)
+protected func ActionOn(owner: ref<GameObject>) -> Void {
+  if !TandemHacks.ByAnotherV(owner, this.GetInstigator()) {
+    wrappedMethod(owner);
+  }
+}
+
+@wrapMethod(SystemCollapseModifyRevealBarEffector)
+protected func RepeatedAction(owner: ref<GameObject>) -> Void {
+  if !TandemHacks.ByAnotherV(owner, this.GetInstigator()) {
+    wrappedMethod(owner);
+  }
+}
+
+
+// Its end takes the cost buff off the caster: ours only for our own cast.
+// job thread safe: reads only; skips or calls the wrapped method.
+@wrapMethod(SystemCollapseLifetimeEffector)
+protected func Uninitialize(game: GameInstance) -> Void {
+  if !TandemHacks.ByAnotherV(this.GetOwner(), this.GetInstigator()) {
+    wrappedMethod(game);
+  }
 }

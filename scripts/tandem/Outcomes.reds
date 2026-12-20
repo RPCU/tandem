@@ -1217,9 +1217,12 @@ public class TandemOutcomes {
       return false;
     }
     // A blast of our own copy of a device, set off by that V (its puppet the
-    // instigator: Devices.reds TandemDetonate): ours, as our device's.
+    // instigator: Devices.reds TandemDetonate): ours, as our device's. But
+    // not on our own V: that V's game set its own copy off and says what it
+    // did to ours (AreaHit, friendly fire on), or nothing (off).
     if TandemDevices.IsDeviceHit(hitEvent) {
-      return false;
+      let player = GetPlayer(game);
+      return IsDefined(player) && IsDefined(hitEvent.target) && hitEvent.target.GetEntityID() == player.GetEntityID();
     }
     // The game that runs the target replays the V's strikes on it: those
     // stand. An NPC's owner runs it (regions.md); the host runs the rest of
