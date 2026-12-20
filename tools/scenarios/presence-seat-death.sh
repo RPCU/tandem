@@ -1,5 +1,6 @@
 # As a guest: a host's NPC killed in its seat plays the seat's death on its proxy (as VehicleDeathTask on the host), not a ragdoll in the seat
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure join
 host_world - --mode idle --body female --traffic 4 --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 expect 'in the session as player' 30

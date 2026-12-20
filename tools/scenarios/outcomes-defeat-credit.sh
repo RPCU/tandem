@@ -1,5 +1,6 @@
 # As a guest: the host's NPC lies defeated by our hit, its owner says (NpcDefeat): our game pays the defeat as the game pays its own, once (npcs.md, "Outcomes")
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 ensure join
 # The mock host stands 20 m off with one NPC of its own: it lies defeated
 # 20 s in, by the hit of player 2 (us, its first guest).

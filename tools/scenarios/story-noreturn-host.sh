@@ -1,5 +1,6 @@
 # As host: our point of no return is told to the guest; our ending's credits end the session and send it home
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance a)
 # `story noreturn checkpoint`, `story noreturn` and `story credits` stand in
 # for the quest system's checkpoint flagged pointOfNoReturn (research
 # story.md §13.389), the game's prompt (ShowPointOfNoReturnPromptEvent) and

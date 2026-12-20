@@ -1,5 +1,6 @@
 # As a guest: the host's NPC put down on our game alone (an effect that ran here, no word to its owner): 5 s on, a new body stands, as its owner's NPC does (npcs.md, "Outcomes")
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 ensure join
 # The mock host stands 20 m off with one NPC of its own, which nothing hits.
 peer host --mode region --region-far 20 --region-walk-at -1 --region-npcs 1

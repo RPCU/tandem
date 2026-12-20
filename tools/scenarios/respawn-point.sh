@@ -1,5 +1,6 @@
 # As host: our V is out, no spot beside the mock player fits and no ripperdoc is on its map (both a test): it gets up at its fast travel point nearest to where it lay
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20

@@ -1,5 +1,6 @@
 # As a guest, our game loads a save inside the session: the session goes on, our own quests stay frozen and saving locked, the host's story is told again from our record and its restrictions come onto the V that plays now, and the host's bag lies in our new world
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # research §13.349: every script system is new after a load and no player
 # detach comes; before 2026-12-14 a guest's story stopped there and its
 # quest freeze ended (read offline); until pass 4 the session's bags were

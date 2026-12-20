@@ -1,5 +1,6 @@
 # A partner calls us (link = ask): our game rings with its name, the answer and decline hints shown; declined, it rings no more and nothing links; then answered from its row in the phone, linked
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host link=ask
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --link ask --link-at 10

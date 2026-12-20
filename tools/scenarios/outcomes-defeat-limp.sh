@@ -1,5 +1,6 @@
 # As a guest: the host's NPC lies defeated, alive (NpcHealth kNpcDefeated): our proxy lies limp with it, never brought back meanwhile, and stands again as a new body when it gets up (npcs.md, "Outcomes")
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 ensure join
 # The mock host stands 20 m off with one NPC of its own: it lies defeated
 # 20 s in and gets up 35 s in.

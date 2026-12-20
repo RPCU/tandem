@@ -1,5 +1,6 @@
 # As a guest: the host's world on ours (its gates' facts, Dogtown and the Watson lockdown as the host's), and on leaving our own save loaded, every fact as before the join, the session's items as it left them
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/story.md, "The host's world"; progression.md, "The trip
 # home". The mock host says the opposite of our own world for three gates'
 # facts; the overlay sets them, our own open world reacts; the host goes:

@@ -1,5 +1,6 @@
 # A join of the co-op menu into the host's staged conversation (story-coop.md decision 6): our V lands at the scene's edge behind the loading screen, in the host's moment from its own eyes, not watching. The game hosts again at the end
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')

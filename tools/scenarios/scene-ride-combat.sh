@@ -1,5 +1,6 @@
 # As a guest seated in the host's scene ride: the scene turns into a shooting section (the ride goes on as a plain ride); our V keeps its seat until the host gets out
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure join
 # A four-seat car: the NPC drives, the host beside it; a scene for 15 s, a
 # plain ride after it (a chase: V leans out, the state machine leaves Scene),

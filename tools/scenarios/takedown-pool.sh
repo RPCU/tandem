@@ -1,5 +1,6 @@
 # A guest takes down the host's NPCs: the host's NPC spreads no blood pool (vanilla's DefeatTarget, played on the owner for the guest's takedown) and its death says so (NpcGone kGoneNoPool), so no copy spreads one either
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 cmd npc spawn 3
 expect 'npc spawn: 3 gangers' 10

@@ -1,5 +1,6 @@
 # An NPC of our world seated where a partner's puppet sits (as the host's scene seats its companion): the puppet gives the seat up, seated elsewhere or hidden
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --vehicle Vehicle.v_standard25_mahir_supron_player --seat seat_front_right --body female --drive-seconds 40
 expect 'copy spawning' 30

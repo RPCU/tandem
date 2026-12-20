@@ -1,5 +1,6 @@
 # As the host, a guest's control quickhacks on the host's NPCs, Cripple Movement then Weapon Glitch: uploaded, landed on the real NPC by the host
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 # combat-coverage.md ("Control quickhacks"): the upload and its effect go to
 # the NPC's owner, which runs them (hacks-upload's path). Records from 2.51's
 # TweakDB (tools/archive/tweakdb.py, 2026-12-19): each hack's completion

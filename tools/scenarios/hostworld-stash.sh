@@ -1,5 +1,6 @@
 # As a guest in the host's world: the storage screen (our stash, a car's trunk) moves nothing, and says so
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/progression.md, "Not carried" (the stash):
 # progress::Home::StorageLocked and the wrap of VendorDataManager.TransferItem
 # (Trade.reds). Before: an item put in the stash in the host's world was gone

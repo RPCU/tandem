@@ -1,5 +1,6 @@
 # As a guest: the host passing a point of no return is told once in the warning line
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance c)
 ensure join
 peer host --mode mirror --body male --story tools/scenarios/story-noreturn.story
 expect 'in the session as player' 30

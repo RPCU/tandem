@@ -1,5 +1,6 @@
 # As a frozen guest beside the host: our V's dial is the host's phone's call (the mock host hears it), never a call of our own world; a contact of the host's alone is refused in words
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure join quest_freeze=on
 # front: the host stands 3 m in front of our V (grouped, linked).
 peer host --mode front --body male
