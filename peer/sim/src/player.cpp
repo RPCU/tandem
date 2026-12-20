@@ -2407,9 +2407,10 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           if (m_self.life == p::Life::Down)
             SetLife(p::Life::Out, nowUs, out);
         } else if constexpr (std::is_same_v<E, events::RegroupOffered>) {
+          // (Not from a turret's seat: the turret race's hold would end.)
           const bool free = m_self.life == p::Life::Up && m_self.seat.vehicle == 0 &&
                             m_self.place == p::Place::City && m_task.goal != Goal::Metro &&
-                            m_task.goal != Goal::Takedown && !m_paused;
+                            m_task.goal != Goal::Takedown && m_turret == 0 && !m_paused;
           if (free && m_persona.comes && m_random.Chance(0.8)) {
             out.push_back(
                 {p::RegroupAnswer{.to = e.offer.from, .offer = e.offer.offer, .accepted = true}});
