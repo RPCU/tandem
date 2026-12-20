@@ -302,6 +302,26 @@ std::unique_ptr<Session> Session::Listen(std::uint16_t port, std::size_t maxConn
   return std::unique_ptr<Session>(new Session(std::move(impl), true));
 }
 
+bool Session::Probe(const std::string &host, std::uint16_t port,
+                    std::chrono::milliseconds timeout) {
+  std::string error;
+  auto session = Connect(host, port, error, timeout, timeout);
+  if (!session)
+    return false;
+  const auto until = std::chrono::steady_clock::now() + timeout;
+  while (std::chrono::steady_clock::now() < until) {
+    for (const auto &event : session->Poll(std::chrono::milliseconds{50})) {
+      if (event.kind == Event::Kind::Connected) {
+        session->Drop(event.peer);
+        return true;
+      }
+      if (event.kind == Event::Kind::Disconnected)
+        return false;
+    }
+  }
+  return false;
+}
+
 std::unique_ptr<Session> Session::Connect(const std::string &hostName, std::uint16_t port,
                                           std::string &error, std::chrono::milliseconds timeout,
                                           std::chrono::milliseconds connectTimeout) {

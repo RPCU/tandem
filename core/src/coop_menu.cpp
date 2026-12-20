@@ -89,4 +89,13 @@ std::int32_t StatusLine(std::int32_t role, std::int32_t state) {
   }
   return 8;
 }
+std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {
+  if (presence == 2)
+    return 1;
+  if (presence == 1)
+    return 2;
+  if (presence == 0 || reach == 0)
+    return 3;
+  return reach == 1 ? 4 : 0;
+}
 } // namespace tandem::coopmenu

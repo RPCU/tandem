@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <future>
 #include <map>
 #include <set>
 #include <string>
@@ -3833,4 +3834,23 @@ TEST_CASE("a host that takes fewer players refuses the next one in words") {
   const auto refused = EndOf({host.get(), a.get(), b.get()}, 2);
   CHECK(refused.value_or("(still waiting)") == "refused: " + std::string(kSessionFullByHost));
   CHECK(host->Players().size() == 2);
+}
+
+TEST_CASE("a host joined by address is probed: online while it hosts, offline once it is gone") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast);
+  REQUIRE_MESSAGE(host, error);
+  auto online = std::async(std::launch::async,
+                           [port] { return net::Session::Probe("127.0.0.1", port, 1500ms); });
+  while (online.wait_for(0ms) != std::future_status::ready)
+    host->Update(1ms);
+  CHECK(online.get());
+  // The probe said nothing: nobody joined, nobody was refused.
+  PumpFor({host.get()}, 100ms);
+  CHECK(host->Players().size() == 1);
+  host.reset();
+  const auto start = std::chrono::steady_clock::now();
+  CHECK_FALSE(net::Session::Probe("127.0.0.1", port, 500ms));
+  CHECK(SecondsSince(start) < 1.5);
 }
