@@ -1,5 +1,5 @@
 # As host: an NPC of ours sent walking straight through a joined player's body goes around it, as around our own V
-# shellcheck shell=bash disable=SC2317
+# shellcheck shell=bash disable=SC2317,SC2154
 # scripted-moments.md, "An NPC's path through another V": V's template has
 # an influence obstacle the NPCs' movement steers around, the puppet's had
 # none; each body is given a clone of ours (Body.reds MakeObstacle). The
@@ -8,8 +8,18 @@
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20
-expect 'body: our V.s influence obstacle .* taken for the bodies' 20
-expect 'body: female body an obstacle to our NPCs. paths' 20
+# Our V's obstacle is taken, and a body built, once per game: an earlier
+# scenario's said them then (2026-12-20), so this game's whole log is read.
+game_said() {
+  local _
+  for _ in $(seq "$2"); do
+    remote "cd '$dir'; grep -qE \"$1\" \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\"" && return 0
+    pause 1
+  done
+  fail "no '$1' in this game's log"
+}
+game_said "body: our V.s influence obstacle .* taken for the bodies" 20
+game_said "body: female body an obstacle to our NPCs. paths" 20
 reject 'no influence obstacle for the female body'
 pause 3
 cmd npc spawn 1 Character.Judy
