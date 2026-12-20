@@ -12,8 +12,14 @@ proto::Activity Sanitized(proto::Activity state) {
   // plays no workspot: its sort, the object, where the view is (`anchor`)
   // and, for a car, the shared vehicle. A view that is no place is none known.
   if (state.kind == proto::ActivityKind::Remote) {
-    if (state.entry > static_cast<std::uint32_t>(proto::RemoteSort::Device))
+    if (state.entry > static_cast<std::uint32_t>(proto::RemoteSort::Optics))
       state.entry = static_cast<std::uint32_t>(proto::RemoteSort::Other);
+    // Another player's eyes: `device` names that player, never its own.
+    if (state.entry == static_cast<std::uint32_t>(proto::RemoteSort::Optics) &&
+        (state.device == 0 || state.device > proto::kMaxPlayerId || state.device == state.player)) {
+      state.entry = static_cast<std::uint32_t>(proto::RemoteSort::Other);
+      state.device = 0;
+    }
     if (state.entry != static_cast<std::uint32_t>(proto::RemoteSort::Vehicle))
       state.traffic = 0;
     if (!std::isfinite(state.anchor.x) || !std::isfinite(state.anchor.y) ||

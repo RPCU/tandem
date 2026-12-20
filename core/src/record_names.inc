@@ -20,6 +20,7 @@
 {0x0d0a5958d7ull, "Items.Grenade"},
 {0x0d20169435ull, "Tandem.Puppet"},
 {0x0d3c36a8e0ull, "Oda.Emergency"},
+{0x0d4edd9686ull, "Tandem.Optics"},
 {0x0d82232c57ull, "Items.X.field"},
 {0x0de0f45be6ull, "Tandem.Camera"},
 {0x0de5d1cd70ull, "Character.Dex"},

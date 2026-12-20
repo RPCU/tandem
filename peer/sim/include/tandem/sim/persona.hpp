@@ -42,6 +42,7 @@ enum class Goal : std::uint8_t {
   RemoteDrive, // drive its own summoned car remotely, its body on foot
   Steal,       // get into a world vehicle another game shares (a claim), drive it
   Roam,        // go far from the partner, past the regions' link, a while (then back)
+  Optics,      // look through its partner's optics, its body still (remote-views.md)
   Count,
 };
 const char *NameOf(Goal goal);

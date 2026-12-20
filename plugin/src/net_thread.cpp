@@ -8,6 +8,7 @@
 #include "device_hacks.hpp"
 #include "log.hpp"
 #include "mods.hpp"
+#include "optics.hpp"
 #include "perf.hpp"
 #include "presence.hpp"
 #include "recording.hpp"
@@ -849,6 +850,8 @@ struct NetThread::Impl {
                 shared = true;
                 runtime.ForgetRemote(e.player);
                 runtime.PushEvent({ScriptEvent::Kind::PlayerLeft, e.player, {}, {}});
+                // Its view, for those who looked through its optics.
+                Optics::Get().Forget(e.player);
                 // Its car's paint goes with it (a namesake's car is stock).
                 Combat::Get().PushInbound(proto::CarPaint{.player = e.player});
                 // And its summoned car: no one's now (its copy stays parked).
@@ -1478,6 +1481,12 @@ struct NetThread::Impl {
                           e.waypoint.position.x, e.waypoint.position.y, e.waypoint.position.z);
                 Comms::Get().PushInbound(
                     {.kind = CommsInbound::Kind::Message, .message = e.waypoint});
+              } else if constexpr (std::is_same_v<E, events::RemoteOptics>) {
+                // A partner's view, through whose optics we look (a line per
+                // view: debug).
+                log::Debug("optics: player {}'s view (play {}, seq {})", e.view.player,
+                           e.view.camera.play, e.view.camera.seq);
+                Optics::Get().Push(e.view, runtime.HostNowUs());
               } else if constexpr (std::is_same_v<E, events::LinkDeclined>) {
                 log::Info("comms: player {} did not take our link request (reason {})",
                           e.decline.from, e.decline.reason);
@@ -1485,6 +1494,7 @@ struct NetThread::Impl {
                     {.kind = CommsInbound::Kind::Message, .message = e.decline});
               } else if constexpr (std::is_same_v<E, events::Ended>) {
                 Regions::Get().Reset();
+                Optics::Get().Clear();
                 Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
                 Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
                 log::Info("session ended: {}", e.reason);
@@ -1674,6 +1684,9 @@ struct NetThread::Impl {
         }
       if (const auto camera = Story::Get().TakeCamera(); camera && !Story::Get().Private())
         endpoint->SendSceneCamera(*camera);
+      // Our eyes, for those looking through them (never a private scene's).
+      if (const auto view = Optics::Get().Take(); view && !Story::Get().Private())
+        endpoint->SendOpticsView(*view);
       if (auto appearance = runtime.TakeLocalAppearance()) {
         lastAppearance = *appearance;
         endpoint->SetLocalAppearance(std::move(*appearance));

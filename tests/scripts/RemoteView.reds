@@ -6,16 +6,22 @@
 // The rules, as core/src/remote_views.cpp answers them.
 public abstract class VmStubsRemote {
   // RemoteSort: 1 camera, 2 turret, 4 another device held, 3 a car; -1 none.
-  public static func TandemRemoteRules_Sort(held: Bool, camera: Bool, turret: Bool, car: Bool) -> Int32 {
+  public static func TandemRemoteRules_Sort(held: Bool, camera: Bool, turret: Bool, car: Bool, optics: Bool) -> Int32 {
     TandemVmSetStr("sort", s"\(held) \(camera) \(turret) \(car)");
     if held {
       return camera ? 1 : (turret ? 2 : 4);
     }
-    return car ? 3 : -1;
+    if car {
+      return 3;
+    }
+    return optics ? 5 : -1;
   }
 
-  public static func TandemRemoteRules_IsOwnRestriction(noCameraControl: Bool, on: Bool, sort: Int32, questHeld: Bool) -> Bool {
-    return noCameraControl && on && sort != 3 && !questHeld;
+  public static func TandemRemoteRules_IsOwnRestriction(noCameraControl: Bool, noMovement: Bool, on: Bool, sort: Int32, questHeld: Bool) -> Bool {
+    if !on || questHeld || sort == 3 {
+      return false;
+    }
+    return noCameraControl || (noMovement && sort == 5);
   }
 
   public static func TandemRemoteRules_Centre(on: Bool, view: Vector4, body: Vector4) -> Vector4 {

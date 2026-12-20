@@ -2,10 +2,12 @@
 
 #include "tandem/devices.hpp"
 #include "tandem/movement.hpp"
+#include "tandem/optics.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/props.hpp"
 #include "tandem/remote_views.hpp"
 #include "tandem/revive.hpp"
+#include "tandem/scene.hpp"
 
 #include <algorithm>
 #include <array>
@@ -400,6 +402,11 @@ bool SimV::Possible(Goal goal, const Scene &scene) const {
     return !seated && NearProp().has_value();
   case Goal::RemoteView:
     return !seated;
+  case Goal::Optics:
+    // Its partner's eyes, near enough, not looking through another's.
+    return !seated && partner && partner->Present() &&
+           optics::TargetOf(partner->activity) == p::kNoPlayer &&
+           Distance(partner->position, m_body.position) < optics::kReach;
   case Goal::RemoteDrive:
     return !seated && m_ownCar && Distance(m_ownCar->position, m_body.position) < 120.f;
   case Goal::Regroup:
@@ -721,6 +728,15 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
                                .anchor = camera}});
     break;
   }
+  case Goal::Optics:
+    // Through the partner's eyes (its game streams them to us while our
+    // link holds): our body stands where it is.
+    lasts(4.f, 8.f);
+    out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
+                               .device = partner->id,
+                               .entry = static_cast<std::uint32_t>(p::RemoteSort::Optics),
+                               .anchor = partner->position}});
+    break;
   case Goal::RemoteDrive:
     // The take control quickhack on our own car: our body stays, the car
     // goes (its Seat says the slot tandemRemote, its stream is the car's).
@@ -816,6 +832,7 @@ void SimV::Finish(std::uint64_t nowUs, Outbox &out) {
     m_car.reset();
     break;
   case Goal::RemoteView:
+  case Goal::Optics:
     out.push_back({p::Activity{}});
     break;
   case Goal::Turret:
@@ -1425,7 +1442,8 @@ void SimV::Move(float dt, const Scene &scene) {
     car.velocity = Forward(car.yaw) * m_carSpeed;
     car.position = car.position + car.velocity * dt;
     m_body.velocity = {};
-  } else if (m_task.goal == Goal::RemoteView || (m_task.goal == Goal::Turret && m_turret != 0)) {
+  } else if (m_task.goal == Goal::RemoteView || m_task.goal == Goal::Optics ||
+             (m_task.goal == Goal::Turret && m_turret != 0)) {
     m_body.velocity = {}; // its view is elsewhere, its body in its seat
   } else if (m_task.goal == Goal::Metro) {
     const float speed = (m_task.step == 1 ? 200.f : 20.f);
@@ -1476,6 +1494,12 @@ void SimV::Send(std::uint64_t nowUs, Outbox &out) {
                                 .velocity = m_body.velocity,
                                 .stance = m_body.stance,
                                 .flags = m_body.flags}});
+  // Its eyes, for whoever looks through them (the endpoint sends nothing
+  // while nobody does, nor while its body is in another world).
+  if (m_self.place == p::Place::City)
+    out.push_back({p::OpticsView{
+        .camera = tandem::scene::PackCamera(
+            1, {m_body.position + p::Vec3{0.f, 0.f, 1.65f}, QuatOfYaw(m_body.yaw), 70.f}, false)}});
   // Its body's pose beside it (players.md): a walk's swing of the legs and
   // arms by its speed, the spine leaning into it; lying still when down.
   {
@@ -1628,7 +1652,8 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
           continue;
         if (m_self.seat.vehicle != 0 || m_task.goal == Goal::Metro ||
             m_task.goal == Goal::Takedown || m_task.goal == Goal::Turret ||
-            m_task.goal == Goal::RemoteView || m_task.goal == Goal::PushProp)
+            m_task.goal == Goal::RemoteView || m_task.goal == Goal::Optics ||
+            m_task.goal == Goal::PushProp)
           break; // first out of what it is in
         if (Distance(player.position, m_body.position) > 2.f) {
           // What it was doing waits: it goes to them.

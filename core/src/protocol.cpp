@@ -137,6 +137,13 @@ bool Fits(const DeathPose &pose) {
          pose.bodies.size() <= kMaxRagdollBodies;
 }
 
+bool Fits(const OpticsView &view) {
+  const auto &c = view.camera;
+  return view.player != kNoPlayer && view.player <= kMaxPlayerId && c.play != 0 && c.fov > 0.f &&
+         c.fov <= 180.f && c.flags <= kCameraCut && std::isfinite(c.position.x) &&
+         std::isfinite(c.position.y) && std::isfinite(c.position.z);
+}
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -741,7 +748,7 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *activity = std::get_if<Activity>(&message);
       activity && (activity->kind > ActivityKind::Remote ||
                    (activity->kind == ActivityKind::Remote &&
-                    activity->entry > static_cast<std::uint32_t>(RemoteSort::Device))))
+                    activity->entry > static_cast<std::uint32_t>(RemoteSort::Optics))))
     return std::nullopt;
   if (const auto *skip = std::get_if<TimeSkip>(&message); skip && skip->reason > SkipReason::Quest)
     return std::nullopt;
@@ -815,6 +822,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *progress = std::get_if<StoryProgress>(&message); progress && !Fits(*progress))
     return std::nullopt;
   if (const auto *away = std::get_if<PlayerAway>(&message); away && !Fits(*away))
+    return std::nullopt;
+  if (const auto *optics = std::get_if<OpticsView>(&message); optics && !Fits(*optics))
     return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
@@ -1004,6 +1013,7 @@ Channel ChannelOf(const Message &message) {
                  std::holds_alternative<RigPose>(message) ||
                  std::holds_alternative<RigTracks>(message) ||
                  std::holds_alternative<SceneCamera>(message) ||
+                 std::holds_alternative<OpticsView>(message) ||
                  std::holds_alternative<PoseFrame>(message) ||
                  std::holds_alternative<NpcMotion>(message) ||
                  std::holds_alternative<PlayerMotion>(message) ||
@@ -1271,7 +1281,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "StoryProgress",
                                    "PlayerAway",
                                    "DeathPose",
-                                   "HackDone"};
+                                   "HackDone",
+                                   "OpticsView"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

@@ -26,6 +26,7 @@ add_library(tandem_core STATIC
   src/exceptions.cpp
   src/poses.cpp
   src/remote_views.cpp
+  src/optics.cpp
   src/carryover.cpp
   src/owncontent.cpp
   src/scene.cpp
