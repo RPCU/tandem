@@ -625,3 +625,29 @@ TEST_CASE("story rules: arriving in a moment") {
   CHECK(watched.watch);
   CHECK(watched.edge);
 }
+
+TEST_CASE("story: a watching guest's V rides the host's vehicle in its trunk body slot, else at a "
+          "seat slot") {
+  using story::Carry;
+  // A car with the trunk body slot, free: mounted there (the trunk
+  // disposal's place), whatever its seats.
+  CHECK(story::CarryWay(true, false, false, 0) == Carry::Trunk);
+  CHECK(story::CarryWay(true, false, false, -1) == Carry::Trunk);
+  // An AV, the Basilisk, a car with no trunk slot (2.51's files): placed at
+  // its first seat slot; none of them: in its cabin by the old offset.
+  CHECK(story::CarryWay(false, false, false, 0) == Carry::PlaceAtSlot);
+  CHECK(story::CarryWay(false, false, false, 2) == Carry::PlaceAtSlot);
+  CHECK(story::CarryWay(false, false, false, -1) == Carry::PlaceInCabin);
+  // A body already in the trunk (a quest's, a disposal), or our mount did
+  // not hold: placed too.
+  CHECK(story::CarryWay(true, true, false, 1) == Carry::PlaceAtSlot);
+  CHECK(story::CarryWay(true, false, true, 1) == Carry::PlaceAtSlot);
+  CHECK(story::CarryWay(true, false, true, -1) == Carry::PlaceInCabin);
+  // The slots, rear first, then none.
+  CHECK(story::CarryPlaceSlot(0) == "seat_back_left");
+  CHECK(story::CarryPlaceSlot(1) == "seat_back_right");
+  CHECK(story::CarryPlaceSlot(2) == "gunner_back_left");
+  CHECK(story::CarryPlaceSlot(4) == "seat_front_left");
+  CHECK(story::CarryPlaceSlot(5).empty());
+  CHECK(story::CarryPlaceSlot(-1).empty());
+}

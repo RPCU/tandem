@@ -110,8 +110,8 @@ ActivateCameraSetting` (247390) switches settings of V's own camera.
   92792), the slot not being a seat. tandem carries a V riding along that
   way (silent, position kept, slot `trunk_body` of its own copy): whether
   the player's body then follows the car, how its own locomotion and
-  collision behave while mounted, and whether every copy has the slot
-  (bikes, AVs, the tank) are [unverified]; the mount is checked after
+  collision behave while mounted are [unverified]; which copies have the
+  slot was read from the files (§13.410: no AV, bike or Basilisk); the mount is checked after
   0.5 s and a 5 Hz placement takes over when it did not hold.
   `MountEventData.initialTransformLS` (160911) is another way to place a
   mounted child relative to its slot (not used).
