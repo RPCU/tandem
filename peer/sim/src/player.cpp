@@ -192,6 +192,12 @@ void SimV::KickAtWorst(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   Hit("v.chaos-kick-at-worst");
 }
 
+// The walk to a place at a run, in real time: a task's own time is paced,
+// its walk is not.
+std::uint64_t SimV::WalkUs(const p::Vec3 &to) const {
+  return static_cast<std::uint64_t>(Distance(to, m_body.position) / 4.f * 1e6f);
+}
+
 std::uint64_t SimV::Seconds(float low, float high) {
   const float scale = std::max(m_persona.tempo * m_config.pace, 0.05f);
   return static_cast<std::uint64_t>(m_random.Between(low, high) / scale * 1e6f);
@@ -489,6 +495,7 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     m_turretRaced = true;
     if (weights[static_cast<std::size_t>(Goal::Turret)] > 0.f && m_random.Chance(0.5)) {
       Begin(Goal::Turret, nowUs, scene, out);
+      m_turretRace = true;
       Hit("v.turret-race");
       return;
     }
@@ -754,6 +761,7 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
     m_task.where = NearTurret(scene).value_or(m_body.position);
     m_task.entity = devices::PlaceKey(m_task.where);
     m_gait = Gait::Run;
+    m_task.untilUs += WalkUs(m_task.where);
     break;
   }
   case Goal::PushProp: {
@@ -892,6 +900,7 @@ void SimV::Finish(std::uint64_t nowUs, Outbox &out) {
     }
     m_turret = 0;
     m_turretRefused = false;
+    m_turretRace = false;
     break;
   case Goal::Metro:
     m_self.transit = p::TransitKind::None;
@@ -1212,7 +1221,8 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       // In its seat: our view is the turret's (a remote view), our hands on
       // it a while from now, however long the walk took.
       m_turret = task.entity;
-      task.untilUs = std::max(task.untilUs, nowUs + Seconds(8.f, 12.f));
+      task.untilUs =
+          std::max(task.untilUs, nowUs + (m_turretRace ? 15 * kSecond : Seconds(8.f, 12.f)));
       m_nextHandsUs = nowUs;
       m_goalAt = m_body.position;
       out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
@@ -2238,6 +2248,7 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           Begin(Goal::Turret, nowUs, scene, out);
           m_task.where = *place;
           m_task.entity = e.hands.entity;
+          m_task.untilUs = nowUs + Seconds(2.f, 4.f) + WalkUs(*place);
           Hit("v.turret-turn");
         } else if constexpr (std::is_same_v<E, events::PropsMoved>) {
           // Another game's moving props: our instances held to its word.

@@ -610,7 +610,7 @@ TEST_CASE("sim: a guest is refused a turret the host holds, within a short seed"
     const auto result = sim::RunPair({.hostPersona = "companion",
                                       .guestPersona = "chaos",
                                       .seed = seed,
-                                      .seconds = 30.,
+                                      .seconds = 20.,
                                       .pace = 4.f,
                                       .timing = fast,
                                       .playDir = "no-recordings"},
