@@ -56,6 +56,9 @@ public:
   void SetDirect(bool on);
   // Host: another join code now (a kept one: the next salt; Status() has it).
   void NewCode();
+  // Host: our session listed in the lobby list (its players changed, or the
+  // player chose public), or taken off it (none); told at once.
+  void SetListing(std::optional<RelayListing> listing);
 
 private:
   // Choosing: a host probing its relays for the nearest.
@@ -115,6 +118,8 @@ private:
   // Host IDs: the host's binding (to its owner, m_hostAt), its answers.
   void BindHostId(enet_uint32 now);
   void OnHostReply(const std::uint8_t *data, std::size_t size, enet_uint32 now);
+  // The lobby list: our listing (or its end) told to the relay in use.
+  void Announce(enet_uint32 now);
 
   Role m_role;
   RelayOptions m_options;
@@ -203,5 +208,11 @@ private:
   enet_uint32 m_hostBoundMs{};
   bool m_hostBinding{};
   int m_hostRedirects{};
+  // Host: the lobby list. What we say (m_options.listing), whether the relay
+  // has yet to hear it (resent every kResendMs until answered), whether it
+  // may still list us (taken off: told until it answers), when last told.
+  bool m_listingDirty{};
+  bool m_listedOnce{};
+  enet_uint32 m_listedMs{};
 };
 } // namespace tandem::net

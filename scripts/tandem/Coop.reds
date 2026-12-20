@@ -16,6 +16,11 @@
 //              straight to the code's popup)
 //   Save    -> Your V from last time (a known host) | Create a new V |
 //              Continue | Load game | Back (the V to join with)
+//   Lobby   -> Public sessions: the sessions listed on the relays (their
+//              host chose public; LobbyNatives.reds), each joined by its
+//              code, those not joinable from here greyed out with why |
+//              Refresh | Back. The Co-op page's Public session switch
+//              lists ours (tandem.ini's lobby).
 // A co-op campaign (a world the co-op menu hosted; docs/architecture/
 // coop-menu.md, "Campaigns") opens to friends as it loads, by the host's
 // rule (Campaigns.reds OpenCampaign); campaigns.txt knows which saves are one,
@@ -66,6 +71,7 @@ enum TandemCoopPage {
   Join = 3,
   Save = 4,
   Settings = 5,
+  Lobby = 6,
 }
 
 enum TandemCoopAction {
@@ -94,6 +100,10 @@ enum TandemCoopAction {
   LastV = 22,
   SetAside = 23,
   DoneCoop = 24,
+  LobbyPage = 25,
+  LobbyRefresh = 26,
+  LobbyJoin = 27,
+  Public = 28,
 }
 
 // One of our entries in a menu's list: the vanilla item data (its label is
@@ -117,6 +127,9 @@ public class TandemMenuItem extends PauseMenuListItemData {
   // A recent host by address alone: its probe (AddressReachable: 1 answered,
   // 0 not: picking it loads nothing, -1 not known).
   public let reach: Int32;
+  // LobbyJoin (code, hostName: the session's): why it cannot be joined from
+  // here, in words ("" it can).
+  public let why: String;
 }
 
 // What both menus show of the session, and the in-game notices.
@@ -364,6 +377,101 @@ public class TandemCoop {
     return "";
   }
 
+  // ---- Public sessions (the lobby list) ----
+
+  // A public session's row: "NAME: 2/4 players, EU", and why it cannot be
+  // joined from here when it cannot (TandemLobby.Fit, core's rule).
+  public static func LobbyLabel(index: Int32, why: String) -> String {
+    let counts = s"\(TandemLobby.Players(index))/\(TandemLobby.Most(index))";
+    let row = TandemText.F("Lobby-Row", TandemLobby.Name(index), TandemText.F("Lobby-Details", counts, TandemLobby.Region(index)));
+    return StrLen(why) == 0 ? row : TandemText.F("Lobby-RowGrey", row, why);
+  }
+
+  // Why row `index` cannot be joined from here ("" it can).
+  public static func LobbyWhy(index: Int32) -> String {
+    let fit = TandemLobby.Fit(index);
+    if fit == 0 {
+      return "";
+    }
+    if fit == 1 {
+      return TandemText.Get("Lobby-Full");
+    }
+    if fit == 2 {
+      return TandemText.F("Lobby-OtherVersion", TandemLobby.Theirs(index));
+    }
+    if fit == 3 {
+      return TandemText.F("Lobby-OtherGame", TandemLobby.Theirs(index));
+    }
+    return TandemText.Get("Lobby-NoExpansion");
+  }
+
+  // The Public sessions page's status line.
+  public static func LobbyLine() -> String {
+    if !TandemLobby.HasRelay() {
+      return TandemText.Get("Status-LobbyNoRelay");
+    }
+    if TandemLobby.Busy() {
+      return TandemText.Get("Status-LobbyAsking");
+    }
+    let count = TandemLobby.Count();
+    if count == 0 {
+      return TandemText.Get(TandemLobby.Failed() ? "Status-LobbyFailed" : "Status-LobbyEmpty");
+    }
+    return TandemText.Get("Status-Lobby");
+  }
+
+  // Our own session in the list, a status line while we host ("" none).
+  public static func ListedLine() -> String {
+    let listed = TandemLobby.Listed();
+    if listed == 1 {
+      return TandemText.Get("Status-ListedPending");
+    }
+    if listed == 2 {
+      return TandemText.Get("Status-Listed");
+    }
+    if listed == 3 {
+      return TandemText.Get("Status-ListedRefused");
+    }
+    return "";
+  }
+
+  // Our sessions listed or not (tandem.ini's lobby; the Public session switch).
+  public static func IsPublic() -> Bool {
+    return Equals(TandemNative.Setting("lobby"), "public");
+  }
+
+  public static func TogglePublic() -> Void {
+    TandemSettings.Set("lobby", TandemCoop.IsPublic() ? "private" : "public");
+  }
+
+  // coop lobby [refresh] (tools/game.sh cmd): the list as the page has it,
+  // a line, then one per session (scenario coop-lobby); refresh walks it
+  // again first.
+  public static func LobbyCommand(command: String) -> Bool {
+    if !StrBeginsWith(command, "coop lobby") {
+      return false;
+    }
+    if Equals(command, "coop lobby refresh") {
+      let started = TandemLobby.Refresh();
+      TandemNative.Log(s"coop: lobby: refresh \(started ? "started" : "not started (no relay, or too soon)")");
+      return true;
+    }
+    let count = TandemLobby.Count();
+    TandemNative.Log(s"coop: lobby: \(count) session(s)\(TandemLobby.Busy() ? ", asking" : "")");
+    let i = 0;
+    while i < count {
+      let why = TandemCoop.LobbyWhy(i);
+      let row = s"\(TandemLobby.Name(i)) \(TandemLobby.Players(i))/\(TandemLobby.Most(i)) \(TandemLobby.Region(i)) \(TandemLobby.Code(i))";
+      if StrLen(why) == 0 {
+        TandemNative.Log(s"coop: lobby: session \(row): joinable");
+      } else {
+        TandemNative.Log(s"coop: lobby: session \(row): not joinable");
+      }
+      i += 1;
+    }
+    return true;
+  }
+
   // A join code rather than an address (a host name has a dot, or is not
   // six characters of base32).
   public static func IsCode(text: String) -> Bool {
@@ -609,6 +717,8 @@ public class TandemCoopMenu {
     this.joinHostId = kept.joinHostId;
   }
 
+  // script logic: each page's name for the harness's commands (coop menu
+  // PAGE), one branch a page; no rule.
   public static func PageName(page: TandemCoopPage) -> String {
     if Equals(page, TandemCoopPage.Coop) {
       return "coop";
@@ -625,9 +735,13 @@ public class TandemCoopMenu {
     if Equals(page, TandemCoopPage.Settings) {
       return "settings";
     }
+    if Equals(page, TandemCoopPage.Lobby) {
+      return "lobby";
+    }
     return "root";
   }
 
+  // script logic: PageName read back, one branch a page; no rule.
   public static func PageOf(name: String) -> TandemCoopPage {
     if Equals(name, "coop") {
       return TandemCoopPage.Coop;
@@ -643,6 +757,9 @@ public class TandemCoopMenu {
     }
     if Equals(name, "settings") {
       return TandemCoopPage.Settings;
+    }
+    if Equals(name, "lobby") {
+      return TandemCoopPage.Lobby;
     }
     return TandemCoopPage.Root;
   }
@@ -710,6 +827,7 @@ public class TandemCoopMenu {
         item.target = key;
       }
     }
+    this.AddLobbyRows();
     // The rest (TandemCoopRules.Entries): co-op off, the report only; in a
     // game, the session's (another join code: a kept one, the next kept
     // from now on); the main menu's Co-op page, the co-op campaign played
@@ -721,6 +839,22 @@ public class TandemCoopMenu {
     let lastV = TandemText.F("Menu-LastV", s"\(last.level)", last.location);
     for action in entries {
       this.AddEntry(action, lastV);
+    }
+  }
+
+  // The public sessions (the relays' lobby list, judged and ordered by
+  // core), each joined by its code; one not joinable from here greyed out
+  // with why (Tidy). Other pages: none.
+  private func AddLobbyRows() -> Void {
+    let count = Equals(this.page, TandemCoopPage.Lobby) ? TandemLobby.Count() : 0;
+    let i = 0;
+    while i < count {
+      let why = TandemCoop.LobbyWhy(i);
+      let item = this.Add("", TandemCoopAction.LobbyJoin, TandemCoop.LobbyLabel(i, why));
+      item.code = TandemLobby.Code(i);
+      item.hostName = TandemLobby.Name(i);
+      item.why = why;
+      i += 1;
     }
   }
 
@@ -794,6 +928,15 @@ public class TandemCoopMenu {
       case 24:
         this.Add("Menu-DoneCoop", TandemCoopAction.DoneCoop);
         break;
+      case 25:
+        this.Add("Menu-Lobby", TandemCoopAction.LobbyPage);
+        break;
+      case 26:
+        this.Add("Menu-LobbyRefresh", TandemCoopAction.LobbyRefresh);
+        break;
+      case 28:
+        this.Add(TandemCoop.IsPublic() ? "Menu-PublicOn" : "Menu-PublicOff", TandemCoopAction.Public);
+        break;
       default:
         break;
     }
@@ -817,6 +960,10 @@ public class TandemCoopMenu {
         sum = sum * 4 + state;
       }
       return sum;
+    }
+    // Public sessions, either menu: each walk of the list, and while one runs.
+    if Equals(this.page, TandemCoopPage.Lobby) {
+      return TandemLobby.Generation() * 2 + (TandemLobby.Busy() ? 1 : 0);
     }
     if this.inGame {
       return -1;
@@ -863,6 +1010,18 @@ public class TandemCoopMenu {
       list.Refresh();
       rebuilt = true;
     }
+    if Equals(this.page, TandemCoopPage.Lobby) {
+      // A session not joinable from here: greyed out (its why in its label).
+      let i = 0;
+      while i < list.Size() && i < ArraySize(this.items) {
+        let widget = list.GetItemAt(i);
+        let item = this.items[i];
+        if IsDefined(widget) {
+          widget.SetOpacity(StrLen(item.why) > 0 ? 0.4 : 1.0);
+        }
+        i += 1;
+      }
+    }
     if Equals(this.page, TandemCoopPage.Settings) {
       let target = this.Pointed(list);
       if StrLen(target) == 0 {
@@ -878,6 +1037,18 @@ public class TandemCoopMenu {
   // The row the cursor goes to as the page shows (within the list).
   public func Cursor() -> Int32 {
     return this.cursor >= 0 && this.cursor < ArraySize(this.items) ? this.cursor : 0;
+  }
+
+  // The index of the first row doing this (0: none).
+  public func RowOfAction(action: TandemCoopAction) -> Int32 {
+    let i = 0;
+    while i < ArraySize(this.items) {
+      if Equals(this.items[i].coop, action) {
+        return i;
+      }
+      i += 1;
+    }
+    return 0;
   }
 
   // The index of the row that stands for this target (a setting's key).
@@ -1117,6 +1288,10 @@ public class TandemCoopMenu {
     if Equals(this.nextPage, TandemCoopPage.Join) && NotEquals(this.page, TandemCoopPage.Join) {
       TandemNative.QueryPresence();
     }
+    // Public sessions open: the list walked once (Refresh walks it again).
+    if Equals(this.nextPage, TandemCoopPage.Lobby) && NotEquals(this.page, TandemCoopPage.Lobby) {
+      TandemLobby.Refresh();
+    }
     this.page = this.nextPage;
     this.cursor = this.nextCursor;
     return true;
@@ -1155,10 +1330,16 @@ public class TandemCoopMenu {
         ArrayPush(lines, TandemText.F(StrLen(this.hostKey) > 0 && last.index >= 0 ? "Status-ChooseJoinSaveLast" : "Status-ChooseJoinSave", shown));
       } else if Equals(this.page, TandemCoopPage.Join) {
         ArrayPush(lines, TandemText.Get("Status-PickHost"));
+      } else if Equals(this.page, TandemCoopPage.Lobby) {
+        ArrayPush(lines, TandemCoop.LobbyLine());
       } else if Equals(this.page, TandemCoopPage.Settings) {
         ArrayPush(lines, TandemText.Get("Settings-Saved"));
       } else if this.inGame && status.role == 1 && status.state == 3 {
         ArrayPush(lines, TandemCoop.InviteText());
+      }
+      let listed = TandemCoop.ListedLine();
+      if Equals(this.page, TandemCoopPage.Coop) && StrLen(listed) > 0 {
+        ArrayPush(lines, listed);
       }
     }
     this.lineTexts = lines;
@@ -1618,6 +1799,28 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
       this.m_tandem.target = item.target;
       this.TandemGo(TandemCoopPage.Save);
     }
+  } else if Equals(action, TandemCoopAction.LobbyPage) {
+    if !this.TandemAskName(action) {
+      this.TandemGo(TandemCoopPage.Lobby);
+    }
+  } else if Equals(action, TandemCoopAction.LobbyRefresh) {
+    TandemLobby.Refresh();
+  } else if Equals(action, TandemCoopAction.LobbyJoin) {
+    if StrLen(item.why) > 0 {
+      GenericMessageNotification.Show(this, TandemText.Get("Menu-Lobby"), TandemText.F("Popup-LobbyNotJoinable", item.hostName, item.why), GenericMessageNotificationType.OK);
+    } else {
+      // Joined by its join code, the usual way: then the V to play.
+      TandemNative.Log(s"coop: main menu: public session of \(item.hostName): by its code \(item.code)");
+      this.m_tandem.hostName = item.hostName;
+      this.m_tandem.hostKey = TandemCoop.KeyOf(item.code);
+      this.m_tandem.joinHostId = "";
+      this.m_tandem.lastCode = "";
+      this.m_tandem.target = item.code;
+      this.TandemGo(TandemCoopPage.Save);
+    }
+  } else if Equals(action, TandemCoopAction.Public) {
+    TandemCoop.TogglePublic();
+    this.TandemGo(TandemCoopPage.Coop, this.m_tandem.RowOfAction(TandemCoopAction.Public));
   } else if Equals(action, TandemCoopAction.ContinueCampaign) {
     if !this.TandemAskName(action) {
       this.TandemContinueCampaign();
@@ -1745,6 +1948,8 @@ protected cb func OnTandemName(data: ref<inkGameNotificationData>) -> Bool {
     this.TandemContinueCampaign();
   } else if Equals(this.m_tandem.nameFor, TandemCoopAction.JoinAddress) {
     this.TandemAskDirect();
+  } else if Equals(this.m_tandem.nameFor, TandemCoopAction.LobbyPage) {
+    this.TandemGo(TandemCoopPage.Lobby);
   } else {
     this.TandemJoinPage();
   }
@@ -1894,6 +2099,7 @@ private func TandemCommand(command: String) -> Void {
     this.TandemGo(TandemCoopPage.Root);
   } else if Equals(verb, "report") {
     TandemNative.Log(s"coop: report: \(TandemNative.WriteReport())");
+  } else if TandemCoop.LobbyCommand(command) {
   } else if TandemCoop.AnswerName(this.m_tandem, command) {
   } else if TandemSettings.Command(command) {
     if Equals(this.m_tandem.page, TandemCoopPage.Settings) {
@@ -2243,6 +2449,7 @@ protected cb func OnTandemTick(proxy: ref<inkAnimProxy>) -> Bool {
   if StrBeginsWith(command, "coop menu") || StrBeginsWith(command, "coop pick") {
     this.TandemCommand(command);
   } else if TandemCoop.AnswerName(this.m_tandem, command) {
+  } else if TandemCoop.LobbyCommand(command) {
   } else {
     let system = this.CoopSystem();
     if IsDefined(system) {
@@ -2308,6 +2515,26 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
       system.CoopJoin(item.target);
       this.TandemGo(TandemCoopPage.Coop);
     }
+  } else if Equals(action, TandemCoopAction.LobbyPage) {
+    if !this.TandemAskName(action) {
+      this.TandemGo(TandemCoopPage.Lobby);
+    }
+  } else if Equals(action, TandemCoopAction.LobbyRefresh) {
+    TandemLobby.Refresh();
+  } else if Equals(action, TandemCoopAction.LobbyJoin) {
+    if StrLen(item.why) > 0 {
+      GenericMessageNotification.Show(this, TandemText.Get("Menu-Lobby"), TandemText.F("Popup-LobbyNotJoinable", item.hostName, item.why), GenericMessageNotificationType.OK);
+    } else {
+      // Joined at once by its join code, the usual way.
+      TandemNative.Log(s"coop: pause menu: public session of \(item.hostName): by its code \(item.code)");
+      if !system.CoopJoin(item.code) {
+        GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.Get("Popup-NeedsRelay"), GenericMessageNotificationType.OK);
+      }
+      this.TandemGo(TandemCoopPage.Coop);
+    }
+  } else if Equals(action, TandemCoopAction.Public) {
+    TandemCoop.TogglePublic();
+    this.TandemGo(TandemCoopPage.Coop, this.m_tandem.RowOfAction(TandemCoopAction.Public));
   } else if Equals(action, TandemCoopAction.SetAside) {
     // Records waiting for a save that may be gone (progression.md, "The
     // records waiting"): asked first, then renamed aside, never deleted.
@@ -2415,6 +2642,8 @@ protected cb func OnTandemName(data: ref<inkGameNotificationData>) -> Bool {
     this.TandemGo(TandemCoopPage.Coop);
   } else if Equals(this.m_tandem.nameFor, TandemCoopAction.JoinAddress) {
     this.TandemAskDirect();
+  } else if Equals(this.m_tandem.nameFor, TandemCoopAction.LobbyPage) {
+    this.TandemGo(TandemCoopPage.Lobby);
   } else {
     this.TandemJoinPage();
   }

@@ -152,6 +152,8 @@ public:
   void SetDirect(bool on);
   // Host on a relay: another join code (a kept one: its next salt).
   void NewRelayCode();
+  // Host on a relay: our session in its lobby list (none: private).
+  void SetRelayListing(std::optional<RelayListing> listing);
 
 private:
   struct Impl;
