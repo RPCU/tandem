@@ -1452,3 +1452,23 @@ Follows §13.330. Functions by address-library hash (2.51 address).
   found (the engine's glass break, or the component it hides) or measured
   in game.
 
+### 13.402 A car's radio is the game's station: song by name, no position (2026-12-20, the 2.51 exe read; not run)
+
+- **A station is one object per game**, not per car: the audio system
+  (`[0x144FC5C20]+0xC8`, then +0xE0) finds it by name (`0x140A0F8D0`); a
+  car's radio component (vehicle +0x608) holds only which station (+0x15C,
+  an index into a table of names at `0x14500C6D0`, 15 of them; 0x19 and
+  0xF7 two more). `GetRadioReceiverTrackName` (`0x142637280`) reads the
+  station's state (+0x148: 0 playing, its track +0x158; 5, +0x178).
+  [2.51-offline]
+- **A song is asked for by name**: `GameAudioSystem.RequestSongOnRadioStation
+  (station, song)` (`0x141DF0720` → `0x140A0F4E0`) stores the song at
+  +0x1E8 (with whether the station lists it, +0x1F0) under the station's
+  lock (+0x219) for its update to start; nothing there takes a time or an
+  offset. A track is a Wwise event (`audioRadioTrack.trackEventName`): its
+  point is Wwise's own, inside the exe's static sound engine, no seek
+  found. [2.51-offline]
+- So the driver's station and song reach a passenger (`vehicles.md`,
+  "Inside the plugin"), the same point of the song does not (inventory 26);
+  the radio's volume is each player's own audio setting.
+

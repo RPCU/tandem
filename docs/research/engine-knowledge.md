@@ -273,6 +273,7 @@ found through this table, each number once.
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
 | 13.400 | What lights a vehicle's brake and reverse lamps and its indicators (the drive update, the gearbox, the traffic's turn), its horn and doors | `vehicles.md` |
 | 13.401 | A vehicle's glass: the scripts' way to break a pane, none to read one | `vehicles.md` |
+| 13.402 | A car's radio is the game's station: song by name, no position | `vehicles.md` |
 
 ## Top traps (one line each)
 
