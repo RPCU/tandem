@@ -397,6 +397,11 @@ private:
   // Each player's link consent (comms.md) and when it last changed: a tag
   // goes only to the players linked with its sender.
   std::map<proto::PlayerId, std::pair<proto::Link, std::uint64_t>> m_links;
+  // Guest: whose optics our own Activity last said we look through (none:
+  // kNoPlayer), and when it changed: the host passes us that player's view
+  // alone (OpticsView, remote-views.md).
+  proto::PlayerId m_looksAt{};
+  std::uint64_t m_looksAtUs{};
   // Placed NPCs by their entity: one entity is one living NPC at a time.
   std::map<std::uint64_t, proto::NpcId> m_placed;
   // Two living NPCs of one placed entity, of two owners: legal while the

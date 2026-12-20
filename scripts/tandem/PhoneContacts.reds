@@ -10,6 +10,7 @@
 // - Join NAME: fast travel to them (Travel.reds RegroupTo, the world map's
 //   regroup action).
 // - Ask NAME to join you: a regroup offer to them (Travel.reds Offer).
+// - See through NAME's optics: their eyes, our scanner (Optics.reds Look).
 //
 // The rows are the phone's own ContactData, marked by an id of ours
 // ("tandem:PLAYER[:ACTION]"); the wraps at the end of this file put them on
@@ -82,7 +83,8 @@ public class TandemPhoneContacts {
   }
 
   // What can be done with a player: 1 the link (a call), 2 trade (when
-  // trade is on), 3 go to them, 4 ask them here.
+  // trade is on), 3 go to them, 4 ask them here, 5 see through their
+  // optics.
   public func Actions() -> array<Int32> {
     let out: array<Int32>;
     ArrayPush(out, 1);
@@ -91,6 +93,7 @@ public class TandemPhoneContacts {
     }
     ArrayPush(out, 3);
     ArrayPush(out, 4);
+    ArrayPush(out, 5);
     return out;
   }
 
@@ -182,6 +185,9 @@ public class TandemPhoneContacts {
     if action == 3 {
       return TandemText.FE(english, "Travel-Join", name);
     }
+    if action == 5 {
+      return TandemText.FE(english, "Phone-Optics", name);
+    }
     return TandemText.FE(english, "Phone-Invite", name);
   }
 
@@ -195,6 +201,9 @@ public class TandemPhoneContacts {
     }
     if action == 3 {
       return TandemText.FE(english, "Phone-JoinAbout", name);
+    }
+    if action == 5 {
+      return TandemText.T(english, "Phone-OpticsAbout");
     }
     return TandemText.FE(english, "Phone-InviteAbout", name);
   }
@@ -270,13 +279,23 @@ public class TandemPhoneContacts {
       done = IsDefined(trade) && trade.AskFromPhone(player);
     } else if action == 3 {
       done = TandemTravel.RegroupTo(this.m_game, player);
-    } else if action == 4 {
-      done = TandemTravel.OfferRegroup(this.m_game, player, 1, "") != 0u;
-      if done {
-        TandemText.Notice(this.m_game, "Phone-Invited", name);
-      }
+    } else {
+      done = this.DoMore(player, action, name);
     }
     TandemNative.Log(s"phone: \(TandemPhoneContacts.Verb(action)) \(name): \(done)");
+    return done;
+  }
+
+  // Ask them here (4), see through their optics (5).
+  private func DoMore(player: Uint32, action: Int32, name: String) -> Bool {
+    if action == 5 {
+      let optics = this.m_system.Optics();
+      return IsDefined(optics) && optics.Look(player);
+    }
+    let done = TandemTravel.OfferRegroup(this.m_game, player, 1, "") != 0u;
+    if done {
+      TandemText.Notice(this.m_game, "Phone-Invited", name);
+    }
     return done;
   }
 
@@ -313,6 +332,9 @@ public class TandemPhoneContacts {
     }
     if action == 3 {
       return "join";
+    }
+    if action == 5 {
+      return "look through";
     }
     return "invite";
   }

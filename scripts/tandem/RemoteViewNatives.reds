@@ -5,10 +5,12 @@
 
 public native class TandemRemoteRules extends IScriptable {
   // What our V controls: 1 camera, 2 turret, 4 another device the takeover
-  // holds (`held`), 3 a car driven remotely; -1 none.
-  public static native func Sort(held: Bool, camera: Bool, turret: Bool, car: Bool) -> Int32
-  // The takeover's own NoCameraControl, our V's remote view.
-  public static native func IsOwnRestriction(noCameraControl: Bool, on: Bool, sort: Int32, questHeld: Bool) -> Bool
+  // holds (`held`), 3 a car driven remotely, 5 a partner's eyes (`optics`);
+  // -1 none.
+  public static native func Sort(held: Bool, camera: Bool, turret: Bool, car: Bool, optics: Bool) -> Int32
+  // The takeover's own NoCameraControl, our V's remote view (and, through a
+  // partner's optics, its NoMovement).
+  public static native func IsOwnRestriction(noCameraControl: Bool, noMovement: Bool, on: Bool, sort: Int32, questHeld: Bool) -> Bool
   // Our V's time bubble's centre: `view` while it has one, else `body`.
   public static native func Centre(on: Bool, view: Vector4, body: Vector4) -> Vector4
   // Another player's remote view: its sort (-1: none).

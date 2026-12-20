@@ -29,14 +29,17 @@ struct Point {
 
 // What our V controls, from what the game says it holds: the takeover's
 // controlled object (`held`, and whether it is a SurveillanceCamera or a
-// SecurityTurret), else the car it drives remotely (`car`). kNone: neither.
-std::int32_t SortOf(bool held, bool camera, bool turret, bool car);
+// SecurityTurret), else the car it drives remotely (`car`), else a partner's
+// eyes it looks through (`optics`, tandem/optics.hpp). kNone: none.
+std::int32_t SortOf(bool held, bool camera, bool turret, bool car, bool optics);
 
 // The takeover's own NoCameraControl (`noCameraControl`: the record is
 // GameplayRestriction.NoCameraControl) is our V's remote view, not the
 // story's body mode: a held device's (not a car's), unless a quest holds the
-// takeover (`quest`).
-bool IsOwnRestriction(bool noCameraControl, bool on, std::int32_t sort, bool quest);
+// takeover (`quest`). Through a partner's optics our V is held still too
+// (`noMovement`: GameplayRestriction.NoMovement), its own as well.
+bool IsOwnRestriction(bool noCameraControl, bool noMovement, bool on, std::int32_t sort,
+                      bool quest);
 
 // Where a V's time bubble is: its remote view while it has one (`on`), else
 // its body.

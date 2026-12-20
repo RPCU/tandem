@@ -1,7 +1,7 @@
 // The party's test commands (tried by TandemSystem.RunCommand last): the
 // activities (skip, busy, apartment, contest, poses), elsewhere, device,
 // story, quest; the pose probes, components, inspect, respawn, despawn,
-// travel, regroup, puppet limbs, comms, markers, presence, throws report,
+// travel, regroup, puppet limbs, comms, optics, markers, presence, throws report,
 // revive. Out of System.reds, so that a change here re-runs only the
 // scenarios that send them (tools/scenario-inputs.py).
 public abstract class TandemPartyCommands {
@@ -161,6 +161,13 @@ public abstract class TandemPartyCommands {
         system.m_comms.Command(command);
       } else {
         TandemNative.Log("comms: not in a session");
+      }
+    } else if StrBeginsWith(command, "optics") {
+      // Optics.reds: optics look [NAME] | off | report | turn YAW PITCH.
+      if IsDefined(system.m_optics) {
+        system.m_optics.Command(command);
+      } else {
+        TandemNative.Log("optics: not in a session");
       }
     } else if Equals(command, "markers") {
       TandemMarkers.Get(system.GetGameInstance()).Report();

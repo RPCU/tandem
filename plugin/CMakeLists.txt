@@ -94,6 +94,8 @@ add_library(tandem SHARED
   src/campaign_natives.cpp
   src/pose_natives.cpp
   src/remote_view_natives.cpp
+  src/optics.cpp
+  src/optics_natives.cpp
   src/boss_natives.cpp
   src/record_natives.cpp
   src/npc_natives.cpp
