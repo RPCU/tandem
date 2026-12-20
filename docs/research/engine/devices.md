@@ -1537,3 +1537,39 @@ For `parity.md` row 9's "the ad screens' pick" (inventory 68).
   the city's screens) are static data the instance does not expose. The
   loop's phase lives in the video player, unreached. Not built: the pick
   stays each game's (parity.md). [2.51-static]
+
+### 13.399 A dynamic mesh node's body filter: no getter, a property path that may read it (2026-12-20, Ghidra of the 2.51 exe 3.0.88.65183 and its RTTI dump, offline; not run)
+
+Why held dynamic mesh debris keeps its collisions (`prop held colliding`,
+`pair-devices-barrel`, 2026-12-16 sweep): `NodeHold` zeroes a body's
+simulation filter only when it can put the node's own back, and a
+`worldDynamicMeshNode` names none.
+
+- **No getter on the body.** `entPhysicalBodyInterface`'s natives (RTTI):
+  `SetSimulationFilter` (`0x1417d2eb0`) and `SetQueryFilter`, no reader.
+- **Where the filter is.** The node (`worldDynamicMeshNode`: `startAsleep`,
+  `isDebris`, `initialGuess`, navigation settings) and `worldMeshNode`
+  carry no `filterData`. Its bodies come from its mesh: `CMesh.parameters`
+  holds `meshMeshParamPhysics.physicsData` (`physicsSystemResource`: bodies,
+  each `collisionShapes`, each a `physicsICollider` with its own
+  `filterData`, so a filter per shape) or, cooked,
+  `meshMeshParamCompiledPhysics.collection` (`physicsDeferredCollection`,
+  no RTTI inside). A body whose shapes differ has no one filter to put
+  back; `SetSimulationFilter` writes every shape (below).
+- **The property path.** The setter reads its `physicsSimulationFilter`
+  and calls `0x14069ecd0(proxy id, body +0x44, shape 0xFFFFFFFF: all, code
+0x20, the filter, size 0x10)`: queued, or at once through the proxy
+  object's vtable +0x58. The matching reader is `0x1406b4190(object, proxy
+id, body, shape, code, out, size)`: a queued write of that code first,
+  else the proxy object's vtable +0x50 (`IsQueryable`, `0x1417d2560`, reads
+  code 0x29 through it). Whether the physical system proxy's +0x50 answers
+  code 0x20 (a shape's filter) is not read: the exe has no C++ type names
+  to find that class's vtable offline, and a live object (`kLookup`,
+  research §13.312) needs the game.
+- **To settle in game** (read-only, `tools/re/live.py` on a dynamic mesh
+  body): call `0x1406b4190` with code 0x20, shape 0, size 0x10 on a body
+  before any hold; a filter that is neither zero nor garbage, the same
+  after a `SetSimulationFilter` of it, makes `NodeHold` exact for every
+  body whose shapes share one. Until then `prop held colliding` stays the
+  declared fallback (`pair-devices-barrel`, `devices-vending`,
+  `pair-devices-vending`, `police-host-cars`).
