@@ -743,7 +743,12 @@ std::atomic_uint32_t g_noReturnFlag{0};
 std::atomic<void *> g_noReturnNode{nullptr};
 std::atomic_uint64_t g_noReturnAt{0};
 std::atomic_bool g_noReturnPassed{false};
+// Where the last pass was seen (a static string): a phase's node, or a
+// scene's (SceneNodeDetour).
+std::atomic<const char *> g_noReturnWhere{nullptr};
 constexpr std::uint64_t kNoReturnRepeatMs = 30'000;
+constexpr const char *kInPhase = "a quest phase's";
+constexpr const char *kInScene = "a scene's";
 
 // Guarded: whether a node is a checkpoint with its pointOfNoReturn flag set.
 bool FlagsNoReturn(void *node, const RED4ext::CClass *checkpoint, std::uint32_t flag) {
@@ -757,10 +762,11 @@ bool FlagsNoReturn(void *node, const RED4ext::CClass *checkpoint, std::uint32_t 
   }
 }
 
-// Any thread, every node let through: our quest system passing a point of
-// no return is noted for the tick (TakeNoReturnCheckpoint). Only the node's
-// class and one flag are read; two atomics are written.
-void ObserveNoReturn(void *node) {
+// Any thread, every node let through (a phase's, or a scene's own: `where`):
+// our quest system passing a point of no return is noted for the tick
+// (TakeNoReturnCheckpoint). Only the node's class and one flag are read;
+// atomics are written.
+void ObserveNoReturn(void *node, const char *where) {
   auto *checkpoint = g_checkpointClass.load(std::memory_order_relaxed);
   const auto flag = g_noReturnFlag.load(std::memory_order_relaxed);
   if (!checkpoint || !flag || !node || !FlagsNoReturn(node, checkpoint, flag))
@@ -768,8 +774,10 @@ void ObserveNoReturn(void *node) {
   const auto now = NowMs();
   const auto before = g_noReturnNode.exchange(node, std::memory_order_relaxed);
   const auto at = g_noReturnAt.exchange(now, std::memory_order_relaxed);
-  if (before != node || now - at > kNoReturnRepeatMs)
+  if (before != node || now - at > kNoReturnRepeatMs) {
+    g_noReturnWhere.store(where, std::memory_order_relaxed);
     g_noReturnPassed.store(true, std::memory_order_relaxed);
+  }
 }
 
 // A node let through: run. Scene privacy and listening in (scenes.cpp) hear
@@ -781,8 +789,87 @@ void ObserveNoReturn(void *node) {
 // had started for).
 std::uint8_t Run(void *phase, void *node, void *context, const void *socket, void *outputs) {
   ObserveSceneNode(node);
-  ObserveNoReturn(node);
+  ObserveNoReturn(node, kInPhase);
   return g_original(phase, node, context, socket, outputs);
+}
+
+// Phantom Liberty's point of no return (research story.md §13.405): a scene
+// runs its own quest nodes through scnQuestNode's vtable slot +0x148
+// (0x142e24ba0 on 2.51; 2.50's 0x1402b3ccc, §13.240), which calls the
+// embedded node's vfunc +0x168 itself and never reaches ExecuteNode. q307's
+// checkpoint flagged pointOfNoReturn is one (q307_01_pickup.scene node 617,
+// §13.389). Hooked passive, whatever the role: the embedded node read by RTTI,
+// the same flag as a phase's, the original always called. The one address
+// story-coop.md's principle 6 lets in without retiring one (the user,
+// 2026-12-20).
+//
+//   (scnQuestNode *self, work list *work (0x1F0-byte entries, count u32 at
+//    +0xC), a3, a4 (unread), u32 a5, a6, a7, a8, a9) -> void; nine integer
+//   arguments, none read past the ninth, no float. self+0x48: the RTTI
+//   field questNode (Handle<questNodeDefinition>), its instance called at
+//   +0x168 untested: never null.
+constexpr std::uint32_t kSceneQuestNode = 3646963829;
+constexpr std::size_t kSceneQuestNodeSlot = 0x148 / 8;
+constexpr std::uint32_t kSceneQuestNodeField = 0x48;
+// Its first 0x63 bytes on 2.51, to that call: the arguments as above, the
+// handle's read at +0x48. Compared before the hook goes in.
+constexpr std::uint8_t kSceneQuestNodeStart[] = {
+    0x48, 0x89, 0x54, 0x24, 0x10,             // mov [rsp+0x10], rdx
+    0x55, 0x53, 0x57, 0x41, 0x55,             // push rbp; push rbx; push rdi; push r13
+    0x48, 0x8D, 0xAC, 0x24, 0x08, 0xFF, 0xFF, // lea rbp, [rsp-0xF8]
+    0xFF,                                     //
+    0x48, 0x81, 0xEC, 0xF8, 0x01, 0x00, 0x00, // sub rsp, 0x1F8
+    0x44, 0x8B, 0x6A, 0x0C,                   // mov r13d, [rdx+0xC]: the work list's count
+    0x48, 0x8B, 0xF9,                         // mov rdi, rcx
+    0x48, 0x8B, 0x49, 0x48,                   // mov rcx, [rcx+0x48]: the quest node
+    0x48, 0x8B, 0xDA,                         // mov rbx, rdx
+    0x44, 0x8B, 0x8D, 0x40, 0x01, 0x00, 0x00, // mov r9d, [rbp+0x140]: the fifth argument
+    0x44, 0x89, 0xAD, 0x20, 0x01, 0x00, 0x00, // mov [rbp+0x120], r13d
+    0x8B, 0x47, 0x40,                         // mov eax, [rdi+0x40]
+    0x89, 0x45, 0xF8,                         // mov [rbp-8], eax
+    0x33, 0xC0,                               // xor eax, eax
+    0x89, 0x45, 0xFC,                         // mov [rbp-4], eax
+    0x48, 0x89, 0x45, 0x00,                   // mov [rbp], rax
+    0x48, 0x8D, 0x45, 0xF8,                   // lea rax, [rbp-8]
+    0x4C, 0x8B, 0x11,                         // mov r10, [rcx]
+    0x48, 0x89, 0x44, 0x24, 0x28,             // mov [rsp+0x28], rax
+    0x48, 0x8B, 0x85, 0x60, 0x01, 0x00, 0x00, // mov rax, [rbp+0x160]: the ninth argument
+    0x48, 0x89, 0x44, 0x24, 0x20,             // mov [rsp+0x20], rax
+    0x41, 0xFF, 0x92, 0x68, 0x01, 0x00, 0x00, // call [r10+0x168]: the node's own run
+};
+
+using SceneNodeFn = std::uint64_t (*)(void *self, void *work, std::uintptr_t, std::uintptr_t,
+                                      std::uintptr_t, std::uintptr_t, std::uintptr_t,
+                                      std::uintptr_t, std::uintptr_t);
+SceneNodeFn g_sceneOriginal = nullptr;
+void *g_sceneTarget = nullptr;
+// scnQuestNode, set at the first frame once its field is checked (CheckNoReturn):
+// until then, and when off, the hook only calls the original.
+std::atomic<RED4ext::CClass *> g_sceneNodeClass{nullptr};
+std::atomic_uint64_t g_sceneNodes{0}; // scenes' quest nodes seen (story-noreturn-pl)
+
+// Guarded: the quest node a scnQuestNode runs (null: not one).
+void *EmbeddedNode(void *self, const RED4ext::CClass *scene) {
+  __try {
+    auto *type = static_cast<RED4ext::ISerializable *>(self)->GetType();
+    if (!type || !type->IsA(scene))
+      return nullptr;
+    return *reinterpret_cast<void *const *>(static_cast<const std::byte *>(self) +
+                                            kSceneQuestNodeField);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return nullptr;
+  }
+}
+
+// Any thread (the scene system's): two RTTI reads, atomics, the original.
+std::uint64_t SceneNodeDetour(void *self, void *work, std::uintptr_t a3, std::uintptr_t a4,
+                              std::uintptr_t a5, std::uintptr_t a6, std::uintptr_t a7,
+                              std::uintptr_t a8, std::uintptr_t a9) {
+  if (auto *scene = g_sceneNodeClass.load(std::memory_order_relaxed)) {
+    g_sceneNodes.fetch_add(1, std::memory_order_relaxed);
+    ObserveNoReturn(EmbeddedNode(self, scene), kInScene);
+  }
+  return g_sceneOriginal(self, work, a3, a4, a5, a6, a7, a8, a9);
 }
 
 std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, void *outputs) {
@@ -1178,6 +1265,49 @@ void RemoveQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
   g_target = nullptr;
 }
 
+bool InstallSceneNoReturn(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kStoryNoReturn;
+  // A missing hash turns the feature off by itself, saying which.
+  const auto at = FindAddress(f, "scnQuestNode's run of its quest node", kSceneQuestNode);
+  if (!at)
+    return false;
+  if (std::memcmp(reinterpret_cast<const void *>(at), kSceneQuestNodeStart,
+                  sizeof(kSceneQuestNodeStart)) != 0) {
+    std::string seen;
+    for (std::size_t i = 0; i < sizeof(kSceneQuestNodeStart); ++i)
+      seen += std::format("{:02x}", reinterpret_cast<const std::uint8_t *>(at)[i]);
+    log::Error("quest: scnQuestNode's slot +0x{:X} differs from 2.51 (exe+0x{:X}: {})",
+               kSceneQuestNodeSlot * 8,
+               at - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)), seen);
+    FeatureOff(f, "a scene's own quest nodes run by code that differs from 2.51: Phantom "
+                  "Liberty's point of no return (a scene's checkpoint) is not told to the guests");
+    return false;
+  }
+  g_sceneTarget = reinterpret_cast<void *>(at);
+  if (!sdk->hooking->Attach(handle, g_sceneTarget, reinterpret_cast<void *>(&SceneNodeDetour),
+                            reinterpret_cast<void **>(&g_sceneOriginal))) {
+    FeatureOff(f, "could not hook a scene's quest nodes: Phantom Liberty's point of no return "
+                  "(a scene's checkpoint) is not told to the guests");
+    g_sceneTarget = nullptr;
+    return false;
+  }
+  log::Info("quest: scene node hook in (a scene's checkpoint flagged pointOfNoReturn is seen)");
+  return true;
+}
+
+void RemoveSceneNoReturn(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  g_sceneNodeClass = nullptr;
+  if (g_sceneTarget)
+    sdk->hooking->Detach(handle, g_sceneTarget);
+  g_sceneTarget = nullptr;
+}
+
+std::uint64_t SceneQuestNodesSeen() { return g_sceneNodes.load(std::memory_order_relaxed); }
+
+bool SceneNoReturnOn() {
+  return g_sceneNodeClass.load(std::memory_order_relaxed) && FeatureIsOn(feature::kStoryNoReturn);
+}
+
 namespace {
 // The checkpoint's class and flag by RTTI (ObserveNoReturn), whatever the
 // role: the host's game tells its guests, a guest's is never asked.
@@ -1198,12 +1328,20 @@ void CheckNoReturn(bool nodes) {
   }
   g_noReturnFlag = flag->valueOffset;
   g_checkpointClass = type;
+  // A scene's own checkpoint (Phantom Liberty's), through the scene node hook
+  // (not in: its install said why, or tandem.ini left the story's hooks out).
+  // Off (its field elsewhere): turned off, the phase's checkpoint still seen.
+  if (g_sceneTarget && PropertyAt(f, "scnQuestNode", "questNode", kSceneQuestNodeField))
+    g_sceneNodeClass = RED4ext::CRTTISystem::Get()->GetClass("scnQuestNode");
   FeatureOn(f);
 }
 } // namespace
 
-bool TakeNoReturnCheckpoint() {
-  return g_noReturnPassed.exchange(false, std::memory_order_relaxed);
+const char *TakeNoReturnCheckpoint() {
+  if (!g_noReturnPassed.exchange(false, std::memory_order_relaxed))
+    return nullptr;
+  const char *where = g_noReturnWhere.load(std::memory_order_relaxed);
+  return where ? where : kInPhase;
 }
 
 bool CheckQuests() {
