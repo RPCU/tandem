@@ -199,7 +199,7 @@ public class TandemDialogue {
   }
 
   protected cb func OnShowLine(value: Variant) -> Bool {
-    if !this.m_story.IsHostInSession() {
+    if !this.m_story.SendsStory() {
       return false;
     }
     let lines = FromVariant<array<scnDialogLineData>>(value);
@@ -220,25 +220,30 @@ public class TandemDialogue {
       let speaker = 0u;
       if shared {
         if IsDefined(line.speaker) && IsDefined(player) && line.speaker.GetEntityID() == player.GetEntityID() {
-          speaker = this.m_story.You();
+          speaker = this.m_story.SenderId();
         }
         TandemStory.SendLine(TandemStory.LineValue(line.id), kind, line.isPersistent ? 2 : 0, line.duration, speaker, line.speakerName, line.text);
         TandemNative.Log(s"subtitle: sent (type \(kind))");
         // Its voice (scene replay): after the subtitle, so a guest has the
-        // text when the voice starts.
-        this.m_story.Scenes().HostLine(TandemStory.LineValue(line.id), kind, line.speaker, speaker, line.duration);
+        // text when the voice starts. (Not the solo recorder's: no replay.)
+        if this.m_story.IsHostInSession() {
+          this.m_story.Scenes().HostLine(TandemStory.LineValue(line.id), kind, line.speaker, speaker, line.duration);
+        }
       }
     }
   }
 
   protected cb func OnHideLine(value: Variant) -> Bool {
-    if !this.m_story.IsHostInSession() {
+    if !this.m_story.SendsStory() {
       return false;
     }
     let ids = FromVariant<array<CRUID>>(value);
+    let replay = this.m_story.IsHostInSession();
     for id in ids {
       TandemStory.SendLine(TandemStory.LineValue(id), 0, 1, 0.0, 0u, "", "");
-      this.m_story.Scenes().HostLineHidden(TandemStory.LineValue(id));
+      if replay {
+        this.m_story.Scenes().HostLineHidden(TandemStory.LineValue(id));
+      }
     }
   }
 
@@ -255,14 +260,14 @@ public class TandemDialogue {
   }
 
   protected cb func OnSelected(index: Int32) -> Bool {
-    if this.m_story.IsHostInSession() && this.m_sentOpen {
+    if this.m_story.SendsStory() && this.m_sentOpen {
       TandemStory.SendCursor(this.m_sentHub, index, 0);
     }
   }
 
   protected cb func OnAttempted(value: Variant) -> Bool {
     let choice = FromVariant<InteractionAttemptedChoice>(value);
-    if this.m_story.IsHostInSession() && this.m_sentOpen && choice.isSuccess
+    if this.m_story.SendsStory() && this.m_sentOpen && choice.isSuccess
       && Equals(choice.visualizerType, EVisualizerType.Dialog) {
       TandemStory.SendCursor(this.m_sentHub, choice.choiceIdx, 2);
       TandemNative.Log(s"choice: we picked \(choice.choiceIdx)");
@@ -271,7 +276,7 @@ public class TandemDialogue {
 
   // Only the active hub counts (not hubs of NPCs we walk past).
   private func SendActiveHub() -> Void {
-    if !this.m_story.IsHostInSession() {
+    if !this.m_story.SendsStory() {
       return;
     }
     for hub in this.m_hubs.choiceHubs {

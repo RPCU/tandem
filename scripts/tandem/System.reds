@@ -83,6 +83,10 @@ public class TandemPuppet {
   // DriveContact), on the body it was turned off on.
   public let colliderOff: Bool;
   public let colliderBody: EntityID;
+  // Its influence obstacle on (PuppetDriving.reds DriveObstacle), on the
+  // body it was set on.
+  public let obstacleOn: Bool;
+  public let obstacleBody: EntityID;
   // Its body kept by our controller against the game's own (PuppetDriving
   // .reds DriveBody), on the body it was told for.
   public let keepsBody: Bool;
@@ -266,6 +270,10 @@ public class TandemSystem extends ScriptableSystem {
   public let m_recordReady: Bool;
   private let m_recordWorld: ref<TandemWorld>;
   private let m_recordNpcs: ref<TandemNpcs>;
+  // recorder_full (RecordSolo.reds): our V's time effects and our fast
+  // travels, followed by senders of the recorder's own.
+  public let m_recordTime: ref<TandemTime>;
+  public let m_recordTravel: ref<TandemTravel>;
   private let m_recordPoseAt: Float;
   private let m_recordLife: Int32;
   // When we got into the current session (join notices come after it).
@@ -1062,6 +1070,7 @@ public class TandemSystem extends ScriptableSystem {
     TandemSeats.SendSeat(this);
     this.m_recordWorld.RecordTick(this.WorldNow());
     this.m_recordNpcs.RecordTick(now);
+    this.RecordFull(game, now);
     // Down or dead is a death for the index (0 up, 2 out: proto::Life).
     let life = player.IsDead() ? 2 : 0;
     if life != this.m_recordLife {
@@ -1076,6 +1085,36 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.RecorderTick(false);
   }
 
+  // recorder_full: our V's time effects, our fast travels and the devices
+  // around it, as a host says them (the story and loot record from their
+  // own systems' ticks: Story.reds, Loot.reds).
+  private func RecordFull(game: GameInstance, now: Float) -> Void {
+    let streams = TandemNative.RecorderStreams();
+    if TandemRecord.Runs(streams, TandemRecord.TimeBit()) {
+      if !IsDefined(this.m_recordTime) {
+        this.m_recordTime = new TandemTime();
+        this.m_recordTime.Start(game);
+      }
+      this.m_recordTime.RecordTick();
+    }
+    if TandemRecord.Runs(streams, TandemRecord.TravelBit()) {
+      if !IsDefined(this.m_recordTravel) {
+        this.m_recordTravel = new TandemTravel();
+        this.m_recordTravel.Start(game);
+      }
+      this.m_recordTravel.RecordTick(now);
+    }
+    let devices = TandemDevices.Get(game);
+    if IsDefined(devices) && TandemRecord.Runs(streams, TandemRecord.DevicesBit()) {
+      devices.RecordTick(now);
+    }
+  }
+
+  // The recorder's own travel follower (the fast travel wrap, Travel.reds).
+  public func RecordTravel() -> ref<TandemTravel> {
+    return this.m_recordTravel;
+  }
+
   private func EndRecording() -> Void {
     if !this.m_recordReady {
       return;
@@ -1083,6 +1122,15 @@ public class TandemSystem extends ScriptableSystem {
     this.m_recordReady = false;
     this.m_recordWorld = null;
     this.m_recordNpcs = null;
+    this.m_recordTime = null;
+    if IsDefined(this.m_recordTravel) {
+      this.m_recordTravel.Stop();
+      this.m_recordTravel = null;
+    }
+    let devices = TandemDevices.Get(this.GetGameInstance());
+    if IsDefined(devices) {
+      devices.RecordEnd();
+    }
     if !this.m_inGame {
       TandemNative.PoseSource(null);
     }
@@ -1724,7 +1772,15 @@ public class TandemSystem extends ScriptableSystem {
   private static func SoloCommand(command: String) -> Bool {
     // story world: our own world's facts, read solo too (after the trip
     // home: hostworld-leave). test reload: our save loaded again.
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "test reload");
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "test reload") || TandemSystem.RecordCommand(command);
+  }
+
+  // recorder_full, solo (RecordSolo.reds): the commands that make what it
+  // records (a device's change, a drop, a fast travel; "time" is taken
+  // before: ServiceCommands).
+  private static func RecordCommand(command: String) -> Bool {
+    let full = TandemRecord.Runs(TandemNative.RecorderStreams(), TandemRecord.DevicesBit());
+    return full && (StrBeginsWith(command, "device") || StrBeginsWith(command, "loot") || Equals(command, "travel"));
   }
 
   // coop status | coop host [PORT] | coop join ADDRESS[:PORT] | coop address

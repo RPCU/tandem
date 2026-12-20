@@ -374,7 +374,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     else
       engine::FeatureNotAsked(engine::feature::kTrace, "tandem.ini trace and mirror off");
     // The recorder (recording.hpp): its own key, whatever the role.
-    Recording::Get().Configure(runtime.config.recorder,
+    Recording::Get().Configure(runtime.config.recorder, runtime.config.recorderFull,
                                PluginDirectory(handle) / "recordings" / "auto",
                                runtime.config.recorderMaxMb << 20,
                                std::uint64_t{runtime.config.recorderSegmentMinutes} * 60'000'000);
@@ -396,8 +396,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
               : std::format("co-op at load as {}", NameOf(runtime.config.role)),
-          hooks, runtime.config.recorder ? "on" : "off", guard, dismemberment, slide,
-          vehicleTeleport, forceGuard, targeting, crowdSpawn, nodeProps, partnerRiders);
+          hooks,
+          runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
+          guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
+          nodeProps, partnerRiders);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;

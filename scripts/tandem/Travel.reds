@@ -137,6 +137,9 @@ public class TandemTravel {
   // over the loading screen's end until our watch begins (story::Arrival).
   private let m_arriveWatch: Bool;
   private let m_arriveCurtain: Bool;
+  // The recorder's own follower, solo (recorder_full: RecordTick): our
+  // arrivals' offers are recorded, nobody hears them.
+  private let m_recording: Bool;
 
   // How long the arrival waits for our V to be free to go, and how near
   // the host it must land not to be moved again after the loading screen.
@@ -304,6 +307,20 @@ public class TandemTravel {
     this.FollowAlong();
     this.FollowTrip();
     this.WatchJump();
+  }
+
+  // The recorder, solo (System.reds RecordFull, recorder_full): our own
+  // fast travels followed as in a session, each arrival's offer to the
+  // others recorded as a host's game sends it. Nothing else of a session's
+  // (no offer shown, no jump watched, no arrival).
+  public func RecordTick(now: Float) -> Void {
+    this.m_now = now;
+    this.m_world = TandemClock.World(this.m_game);
+    this.m_recording = true;
+    if this.m_trip && !this.m_loadingEnded {
+      TandemNative.LoadingSign();
+    }
+    this.FollowTrip();
   }
 
   // ---- the arrival ----
@@ -656,12 +673,13 @@ public class TandemTravel {
       }
       return;
     }
-    if this.m_you == 0u {
+    if this.m_you == 0u && !this.m_recording {
       return; // not in a session: nobody to offer it to
     }
     let offer = TandemNative.SendRegroup(0u, 0, this.m_tripPoint, TandemNative.NodeRefOf(this.m_tripMarker), at, local.GetWorldOrientation(), "");
     this.m_offeredAt = this.m_now;
-    TandemNative.Log(s"travel: arrived at \(this.PointName(this.m_tripPoint)), offered the others to join (offer \(offer))");
+    let how = this.m_you == 0u ? "recorded the offer to join" : "offered the others to join";
+    TandemNative.Log(s"travel: arrived at \(this.PointName(this.m_tripPoint)), \(how) (offer \(offer))");
   }
 
   // ---- offers ----
@@ -1203,6 +1221,11 @@ private final func PerformFastTravel(player: ref<GameObject>, nodeData: ref<Fast
   let known = IsDefined(nodeData) && this.HasFastTravelPoint(nodeData);
   if known && IsDefined(player) && player.IsPlayer() {
     let travel = TandemTravel.Of(this.GetGameInstance());
+    if !IsDefined(travel) {
+      // Solo, the recorder's own follower (recorder_full), if it records.
+      let system = TandemSystem.Of(this.GetGameInstance());
+      travel = IsDefined(system) ? system.RecordTravel() : null;
+    }
     if IsDefined(travel) {
       travel.Departing(nodeData.GetPointRecord(), TandemNative.NodeRefHash(nodeData.GetMarkerRef()));
     }

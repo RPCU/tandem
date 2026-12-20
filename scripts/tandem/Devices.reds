@@ -167,6 +167,9 @@ public class TandemDevices extends ScriptableSystem {
   // The same once run, until their investigators are looked at again.
   private let m_looking: array<ref<TandemPrimedHack>>;
   private let m_now: Float;
+  // The recorder, solo (recorder_full: RecordTick): our game looks as a
+  // host's, player 1, and only reports.
+  private let m_recording: Bool;
 
   public static func Get(game: GameInstance) -> ref<TandemDevices> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemDevices") as TandemDevices;
@@ -456,7 +459,7 @@ public class TandemDevices extends ScriptableSystem {
       this.Touched(event.entity, event.cls);
     }
     // Out of a session, the hacks queued are nobody's to hear.
-    if this.m_you == 0u {
+    if this.m_you == 0u || this.m_recording {
       let ours = TandemDeviceNative.TakeOurHacks();
       let theirs = TandemDeviceNative.TakeHacks();
       if ArraySize(ours) + ArraySize(theirs) > 0 {
@@ -742,7 +745,29 @@ public class TandemDevices extends ScriptableSystem {
     this.HandleEvents(now);
     this.RunPrimed(now);
     this.LookersReport(now);
-    // What an action just touched, then a share of the ones around us.
+    this.LookAround(now);
+    if now - this.m_marksAt >= 0.5 || now < this.m_marksAt {
+      this.m_marksAt = now;
+      this.UpdateMarks();
+    }
+    // Guest: the host's record came again; what it no longer names goes
+    // back to what our own save had.
+    if this.m_resetAt > 0.0 && now - this.m_resetAt > 3.0 {
+      this.m_resetAt = 0.0;
+      for device in this.m_devices {
+        if device.stale {
+          device.stale = false;
+          if device.kept && this.PutBack(device) {
+            TandemNative.Log(s"devices: \(TandemDevices.Name(device)) is no longer the session's: back as our own save had it");
+          }
+          device.kept = false;
+        }
+      }
+    }
+  }
+
+  // What an action just touched, then a share of the ones around us.
+  private func LookAround(now: Float) -> Void {
     if this.m_dirty {
       this.m_dirty = false;
       let d = ArraySize(this.m_devices) - 1;
@@ -775,23 +800,36 @@ public class TandemDevices extends ScriptableSystem {
         this.Look(device, now, false);
       }
     }
-    if now - this.m_marksAt >= 0.5 || now < this.m_marksAt {
-      this.m_marksAt = now;
-      this.UpdateMarks();
+  }
+
+  // The recorder, solo (System.reds RecordFull, recorder_full): the devices
+  // around our V looked at as a host's game does, each change its word
+  // (player 1's, nobody hears it: the recorder writes it). Reads only: no
+  // camera turned, no hack heard, nothing applied.
+  public func RecordTick(now: Float) -> Void {
+    if !this.m_recording {
+      this.m_recording = true;
+      this.m_you = 1u;
+      this.m_host = true;
+      TandemNative.Log(s"devices: recording \(ArraySize(this.m_devices)) around us (solo)");
     }
-    // Guest: the host's record came again; what it no longer names goes
-    // back to what our own save had.
-    if this.m_resetAt > 0.0 && now - this.m_resetAt > 3.0 {
-      this.m_resetAt = 0.0;
-      for device in this.m_devices {
-        if device.stale {
-          device.stale = false;
-          if device.kept && this.PutBack(device) {
-            TandemNative.Log(s"devices: \(TandemDevices.Name(device)) is no longer the session's: back as our own save had it");
-          }
-          device.kept = false;
-        }
-      }
+    this.m_now = now;
+    this.LookAround(now);
+  }
+
+  // The recorder stopped, or a session begins: the devices are read anew,
+  // as they come into the world, by whatever looks next.
+  public func RecordEnd() -> Void {
+    if !this.m_recording {
+      return;
+    }
+    this.m_recording = false;
+    this.m_you = 0u;
+    this.m_host = false;
+    this.m_dirty = false;
+    for device in this.m_devices {
+      device.seen = false;
+      device.dirty = false;
     }
   }
 
@@ -845,7 +883,9 @@ public class TandemDevices extends ScriptableSystem {
     if !IsDefined(ps) {
       return;
     }
-    this.KeepFriendly(device, ps, false);
+    if !this.m_recording {
+      this.KeepFriendly(device, ps, false);
+    }
     let status = TandemDevices.StatusOf(ps);
     let flags = this.SeenFlagsOf(device, ps, now);
     let value = this.SeenValueOf(device, ps);
