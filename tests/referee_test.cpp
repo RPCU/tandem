@@ -984,7 +984,10 @@ TEST_CASE("referee: a guest apart from the host speaks for its turrets (v56)") {
   host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 2},
                 10 * kSecond + kSecond / 2);
   CHECK(Rules(host).empty());
-  host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 2}, 14 * kSecond);
+  // (Twice a reliable message's lag after the link: 10 s.)
+  host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 2}, 19 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 2}, 21 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
 
   // We (2) and 3 apart from the host: 3's fire comes relayed, and another
@@ -1002,8 +1005,8 @@ TEST_CASE("referee: a guest apart from the host speaks for its turrets (v56)") {
   // Linked with the host: the host speaks, and keeps a copy's word.
   guest.Received(1, proto::Regions{.revision = 2, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 1, 3, 2, 3}},
                  10 * kSecond);
-  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 3}, 14 * kSecond);
-  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Seen, .player = 3}, 14 * kSecond);
+  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 3}, 21 * kSecond);
+  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Seen, .player = 3}, 21 * kSecond);
   CHECK(Rules(guest) ==
         std::vector<std::string>{"authority.turret-speaker", "authority.guest-only"});
 }
