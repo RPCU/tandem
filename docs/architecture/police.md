@@ -236,11 +236,16 @@ it does not (a proxy that does not count as a civilian there, research §13.34 q
     out for it than the level's `RoadblockT1TicketAmount` (one at least),
     the level's `RoadblockT1Cooldown` over (30 s at least). A point ahead of
     that V's car at the middle of the level's `RoadblockadeSpawnRange`
-    (80 to 160 m when it has none: `traffic::RoadblockOrigin`); places a car
-    fits on within 30 m of it (`FindPursuitPointsRangeAsync`, agent size
-    1); the one ahead of the car (within 45 degrees of its forward, at
-    least half the range's near end away) nearest that point
-    (`traffic::RoadblockPick`); a car of the level's pool with two of its
+    (80 to 160 m when it has none: `traffic::RoadblockAhead`,
+    `traffic::RoadblockOrigin`); places a car fits on within 30 m of it
+    (`FindPursuitPointsRangeAsync`, agent size 1); the one ahead of the car
+    (within 45 degrees of its forward, at least half the distance looked
+    ahead away) nearest that point (`traffic::RoadblockPick`). None found
+    (the roads are known only as far as the host's world is streamed: 300 m
+    found none, 2026-12-20): asked again at the next tick half as far ahead
+    (40 m at the nearest, three tries), then the fallback
+    `police not spawned` and a new round 10 s later
+    (`traffic::kRoadblockRetry`). A car of the level's pool with two of its
     crew (`numberNPCsPerCar` 2), the game's own chase vehicle
     (`RequestChaseVehicle`), stopped as it comes
     (`InterruptAllActionAndCommands`), set there across the road
@@ -286,8 +291,14 @@ area and the HUD's zone, which the trespasser's own game runs for its own
 V (its NPCs there are proxies and react to nothing). Log: `trespass:
 player N entered|left security area ID (type N): its security system told`
 (or `nothing to tell (authorized, or the area off)`), `trespass: RECORD saw
-player N cross into its area: the security system told`. Scenario
-`trespass-host`.
+player N cross into its area: the security system told`. At debug: our
+own V's crossings (`trespass: our V entered|left security area ID (type
+N)`), every 2 s while it stands in one whether that area counts each
+remote V's puppet (`IsUserInside`, its trigger's verdict: `trespass:
+security area ID counts player N's puppet: inside|not inside`), and a
+crossing dropped (its puppet or area gone, the area another game's).
+Scenario `trespass-host` (its spots: the first area that counts our V; a
+quest sector's area exists only while its quest streams it).
 
 ## The cases the user asked about
 

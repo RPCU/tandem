@@ -685,6 +685,31 @@ std::uint64_t CName(std::string_view name) {
   return hash;
 }
 
+// A resource path's hash as the game's ResourcePath makes it: quotes and
+// leading separators dropped, every run of `/` or `\` one `\`, lower case,
+// then FNV-1a 64 (RED4ext's ResourcePath::HashSanitized). A path written with
+// `/` hashed raw named no resource: the guest's loader failed it
+// (lipsync-host-line, 2026-12-20).
+std::uint64_t ResourcePath(std::string_view path) {
+  std::string clean;
+  std::size_t i = 0;
+  if (i < path.size() && (path[i] == '"' || path[i] == '\''))
+    ++i;
+  while (i < path.size() && (path[i] == '/' || path[i] == '\\'))
+    ++i;
+  while (i < path.size() && path[i] != '"' && path[i] != '\'') {
+    if (path[i] == '/' || path[i] == '\\') {
+      clean += '\\';
+      while (i < path.size() && (path[i] == '/' || path[i] == '\\'))
+        ++i;
+      continue;
+    }
+    const char c = path[i++];
+    clean += c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c;
+  }
+  return clean.empty() ? 0 : CName(clean);
+}
+
 // The game's radio stations, by ERadioStationList index (final.reds,
 // RadioStationDataProvider.GetStationName).
 constexpr std::string_view kStations[] = {
@@ -3092,9 +3117,9 @@ SceneMessages(const StoryStep &step, SceneScript &script, const tandem::proto::V
       if (a[0] == "off") {
         script.sample = {};
       } else {
-        // A number, or a resource path hashed as the game hashes it (FNV-1a).
+        // A number, or a resource path hashed as the game hashes it.
         const bool number = a[0].find_first_not_of("0123456789abcdefxABCDEFX") == std::string::npos;
-        script.sample.scene = number ? std::stoull(a[0], nullptr, 0) : CName(a[0]);
+        script.sample.scene = number ? std::stoull(a[0], nullptr, 0) : ResourcePath(a[0]);
         script.sample.tier = static_cast<std::uint8_t>(a.size() > 1 ? std::stoi(a[1]) : 4);
         script.sample.rate = 1.f;
       }
@@ -3437,7 +3462,7 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
         else if (a[i] == "paired")
           busy.flags |= proto::kActivityPaired;
         else if (a[i].ends_with(".workspot"))
-          busy.workspot = CName(a[i]); // as the game hashes its path
+          busy.workspot = ResourcePath(a[i]); // as the game hashes its path
       }
       return busy;
     }

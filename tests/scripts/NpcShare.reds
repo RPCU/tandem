@@ -659,8 +659,8 @@ public abstract class VmStubsNpcCheck {
   }
 
   // npcs::MissingFor (kSpawnRange 250 m, kMissing 2 s): 0 wait, 1 far,
-  // 2 spawn, 3 spawn as a fallback.
-  public static func TandemNpcRules_MissingFor(lost: Bool, placed: Bool, distance: Float, first: Float, now: Float) -> Int32 {
+  // 2 spawn, 3 spawn as a fallback (2 while streamed).
+  public static func TandemNpcRules_MissingFor(lost: Bool, streamed: Bool, placed: Bool, distance: Float, first: Float, now: Float) -> Int32 {
     if lost {
       return 2;
     }
@@ -670,7 +670,10 @@ public abstract class VmStubsNpcCheck {
     if first < 0.0 {
       return 2;
     }
-    return now - first >= 2.0 ? 3 : 0;
+    if now - first < 2.0 {
+      return 0;
+    }
+    return streamed ? 2 : 3;
   }
 
   public static func TandemNpcRules_Movable(ready: Bool, dead: Bool, down: Bool, seatWaits: Bool, seated: Bool) -> Bool {

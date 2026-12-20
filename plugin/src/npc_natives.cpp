@@ -273,8 +273,10 @@ struct TandemNpcRules : Red::IScriptable {
   static TandemNpcSince BodyGone(bool kept, float seenAt, bool body, float since, float now) {
     return Of(npcs::BodyGone(kept, seenAt, body, since, now));
   }
-  static std::int32_t MissingFor(bool lost, bool placed, float distance, float first, float now) {
-    return static_cast<std::int32_t>(npcs::MissingFor(lost, placed, distance, first, now));
+  static std::int32_t MissingFor(bool lost, bool streamed, bool placed, float distance, float first,
+                                 float now) {
+    return static_cast<std::int32_t>(
+        npcs::MissingFor(lost, streamed, placed, distance, first, now));
   }
   static bool Movable(bool ready, bool dead, bool down, bool seatWaits, bool seated) {
     return npcs::Movable(ready, dead, down, seatWaits, seated);

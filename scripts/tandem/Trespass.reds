@@ -20,7 +20,9 @@
 // do (job threads): they only read and queue (TandemPointKind.Trespass,
 // TrespassSeen); the tick acts.
 
-// job thread safe: it reads (TandemCombat.PuppetPlayer, the PS's own id) and queues
+// Our own V's crossings too (2 left, 3 entered): which areas it stands in,
+// for the debug log of whether each counts the puppets beside it (Verdicts).
+// job thread safe: it reads (TandemCombat.PuppetPlayer, IsPlayer, the PS's own id) and queues
 @wrapMethod(SecurityAreaControllerPS)
 public final func AreaEntered(evt: ref<AreaEnteredEvent>) -> Void {
   wrappedMethod(evt);
@@ -28,6 +30,8 @@ public final func AreaEntered(evt: ref<AreaEnteredEvent>) -> Void {
     let body = EntityGameInterface.GetEntity(evt.activator) as GameObject;
     if IsDefined(body) && TandemCombat.PuppetPlayer(body.GetGame(), body) != 0u {
       TandemStreaming.QueuePoint(TandemPointKind.Trespass(), this.GetMyEntityID(), body.GetEntityID(), n"", Vector4(0.0, 0.0, 0.0, 0.0), 1);
+    } else if IsDefined(body) && body.IsPlayer() {
+      TandemStreaming.QueuePoint(TandemPointKind.Trespass(), this.GetMyEntityID(), body.GetEntityID(), n"", Vector4(0.0, 0.0, 0.0, 0.0), 3);
     }
   }
 }
@@ -38,6 +42,8 @@ public final func AreaExited(obj: ref<GameObject>) -> Void {
   wrappedMethod(obj);
   if TandemNative.IsStarted() && IsDefined(obj) && TandemCombat.PuppetPlayer(obj.GetGame(), obj) != 0u {
     TandemStreaming.QueuePoint(TandemPointKind.Trespass(), this.GetMyEntityID(), obj.GetEntityID(), n"", Vector4(0.0, 0.0, 0.0, 0.0), 0);
+  } else if TandemNative.IsStarted() && IsDefined(obj) && obj.IsPlayer() {
+    TandemStreaming.QueuePoint(TandemPointKind.Trespass(), this.GetMyEntityID(), obj.GetEntityID(), n"", Vector4(0.0, 0.0, 0.0, 0.0), 2);
   }
 }
 
@@ -98,27 +104,105 @@ public final func TandemPuppetCrossed(crossing: ref<SecurityAreaCrossingPerimete
   this.PropagateEventToAgents(crossing);
 }
 
-public abstract class TandemTrespass {
+public class TandemTrespass {
+  // The security areas our V stands in (its own crossings), and for each
+  // remote V's puppet whether that area counts it (its m_usersInPerimeter:
+  // its trigger's verdict), said when it changes.
+  private let m_areas: array<EntityID>;
+  private let m_verdictAreas: array<EntityID>;
+  private let m_verdictPlayers: array<Uint32>;
+  private let m_verdicts: array<Bool>;
+  private let m_checkedAt: Float;
+
   // Game thread, each tick: the crossings and the guards that saw them.
-  public static func Tick(game: GameInstance, system: ref<TandemSystem>) -> Void {
+  public func Tick(game: GameInstance, system: ref<TandemSystem>, now: Float) -> Void {
     for crossed in TandemStreaming.TakePoints(TandemPointKind.Trespass()) {
-      TandemTrespass.Crossed(game, system, crossed);
+      if crossed.value >= 2 {
+        this.OursCrossed(game, crossed);
+      } else {
+        TandemTrespass.Crossed(game, system, crossed);
+      }
     }
     for seen in TandemStreaming.TakePoints(TandemPointKind.TrespassSeen()) {
       TandemTrespass.Seen(game, system, seen);
     }
+    if ArraySize(this.m_areas) > 0 && now - this.m_checkedAt >= 2.0 {
+      this.m_checkedAt = now;
+      this.Verdicts(game, system);
+    }
+  }
+
+  // Our V crossed an area's edge (the scenario reads whether its spot is in
+  // one at all: an area of a quest's sector exists only while that quest
+  // has it streamed).
+  private func OursCrossed(game: GameInstance, crossed: TandemStreamedPoint) -> Void {
+    let entering = crossed.value == 3;
+    let at = ArrayFindFirst(this.m_areas, crossed.entity);
+    if entering && at < 0 {
+      ArrayPush(this.m_areas, crossed.entity);
+    } else if !entering && at >= 0 {
+      ArrayErase(this.m_areas, at);
+    }
+    let area = GameInstance.FindEntityByID(game, crossed.entity) as SecurityArea;
+    let ps = IsDefined(area) ? area.GetDevicePS() as SecurityAreaControllerPS : null;
+    let kind = IsDefined(ps) ? EnumInt(ps.TandemAreaType()) : -1;
+    TandemNative.LogDebug(s"trespass: our V \(entering ? "entered" : "left") security area \(EntityID.ToDebugString(crossed.entity)) (type \(kind))");
+  }
+
+  // Whether each area our V stands in counts each remote V's puppet: a
+  // puppet beside our V that no area counts was never seen by its trigger
+  // (AreaEntered never came for it), the reason no crossing is told.
+  private func Verdicts(game: GameInstance, system: ref<TandemSystem>) -> Void {
+    let players = system.PuppetPlayers();
+    for id in this.m_areas {
+      let area = GameInstance.FindEntityByID(game, id) as SecurityArea;
+      let ps = IsDefined(area) ? area.GetDevicePS() as SecurityAreaControllerPS : null;
+      if IsDefined(ps) {
+        for player in players {
+          let puppet = system.PuppetOf(player);
+          if IsDefined(puppet) {
+            this.Verdict(id, player, ps.IsUserInside(puppet.GetEntityID()), Vector4.Distance(puppet.GetWorldPosition(), area.GetWorldPosition()));
+          }
+        }
+      }
+    }
+  }
+
+  private func Verdict(area: EntityID, player: Uint32, inside: Bool, metres: Float) -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_verdicts) {
+      if this.m_verdictPlayers[i] == player && Equals(this.m_verdictAreas[i], area) {
+        if Equals(this.m_verdicts[i], inside) {
+          return;
+        }
+        this.m_verdicts[i] = inside;
+        TandemNative.LogDebug(s"trespass: security area \(EntityID.ToDebugString(area)) counts player \(player)'s puppet: \(inside ? "inside" : "not inside") (\(metres) m from the area's origin)");
+        return;
+      }
+      i += 1;
+    }
+    ArrayPush(this.m_verdictAreas, area);
+    ArrayPush(this.m_verdictPlayers, player);
+    ArrayPush(this.m_verdicts, inside);
+    TandemNative.LogDebug(s"trespass: security area \(EntityID.ToDebugString(area)) counts player \(player)'s puppet: \(inside ? "inside" : "not inside") (\(metres) m from the area's origin)");
   }
 
   private static func Crossed(game: GameInstance, system: ref<TandemSystem>, crossed: TandemStreamedPoint) -> Void {
     let puppet = GameInstance.FindEntityByID(game, crossed.other) as GameObject;
     let player = system.PlayerOfPuppet(crossed.other);
     let area = GameInstance.FindEntityByID(game, crossed.entity) as SecurityArea;
-    if player == 0u || !IsDefined(puppet) || !IsDefined(area) || !TandemArea.OwnsAround(player) {
+    if player == 0u || !IsDefined(puppet) || !IsDefined(area) {
+      TandemNative.LogDebug(s"trespass: a crossing of security area \(EntityID.ToDebugString(crossed.entity)) dropped: player \(player), its puppet \(IsDefined(puppet) ? "here" : "gone"), the area \(IsDefined(area) ? "here" : "gone")");
+      return;
+    }
+    if !TandemArea.OwnsAround(player) {
+      TandemNative.LogDebug(s"trespass: player \(player) crossed security area \(EntityID.ToDebugString(crossed.entity)): the area's game is not ours");
       return;
     }
     let ps = area.GetDevicePS() as SecurityAreaControllerPS;
     let entering = crossed.value == 1;
     if !IsDefined(ps) {
+      TandemNative.LogDebug(s"trespass: player \(player) crossed security area \(EntityID.ToDebugString(crossed.entity)): the area has no persistent state");
       return;
     }
     let told = ps.TandemPuppetCrossed(puppet, entering);

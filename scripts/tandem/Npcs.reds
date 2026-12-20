@@ -3478,7 +3478,7 @@ public class TandemNpcs {
         let first = this.MissingSince(npc.npc, now);
         let v = GetPlayer(this.m_game);
         let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
-        let action = TandemNpcRules.MissingFor(ArrayContains(lost, npc.npc), IsDefined(v), away, first, now);
+        let action = TandemNpcRules.MissingFor(ArrayContains(lost, npc.npc), streamed, IsDefined(v), away, first, now);
         if action >= 2 {
           let half = npc.yaw * 0.5;
           this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)));
@@ -3488,6 +3488,8 @@ public class TandemNpcs {
             TandemDegraded.Fallback("proxy respawned", s"proxy \(npc.npc) was missing: spawned from the session's record (\(note))");
           } else if first < 0.0 {
             TandemNative.LogDebug(s"npcs: proxy \(npc.npc) spawned, \(FloatToStringPrec(away, 1)) m from our V (put off while farther)");
+          } else if !ArrayContains(lost, npc.npc) {
+            TandemNative.Log(s"npcs: proxy \(npc.npc) was missing \(FloatToStringPrec(now - first, 1)) s after our world was rebuilt or our V jumped (\(FloatToStringPrec(now - this.m_vJumpedAt, 1)) s ago): spawned from the session's record, no fallback");
           }
         } else {
           ArrayPush(missing, npc.npc);

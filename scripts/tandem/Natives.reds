@@ -555,6 +555,9 @@ public native class TandemNative extends IScriptable {
   public static native func HostWorldChanges() -> Int32
   public static native func HostGameTime() -> Int32
   public static native func HostWeather() -> CName
+  // Our weather not the host's: 0 wait (blending), 1 blend into it, 2 set
+  // it back at once (another mod changed ours; core weather::FollowHost).
+  public static native func FollowHostWeather(hostChanged: Bool, set: Bool, sinceSet: Float) -> Int32
   public static native func SendPaused(paused: Bool)
   public static native func PausedPlayers() -> array<Uint32>
   public static native func PausedChanges() -> Int32

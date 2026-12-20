@@ -678,10 +678,15 @@ public class TandemRevive {
     this.Notice(SimpleMessageType.Negative, keys[notice], notice == 3 ? "" : this.UpNames());
   }
 
-  private func WhileDown(player: ref<PlayerPuppet>, others: array<Uint32>) -> Void {
+  // The revives of us heard since the last tick, in the order they came.
+  private func TakeRevivesOf(player: ref<PlayerPuppet>) -> Void {
     for revive in TandemNative.TakeRevives() {
       this.RevivedBy(player, revive.player, revive.step);
     }
+  }
+
+  private func WhileDown(player: ref<PlayerPuppet>, others: array<Uint32>) -> Void {
+    this.TakeRevivesOf(player);
     this.ReviversGone(others);
     this.DownTimers(player);
     // On the way to a far respawn: nothing else until we are up there (a
@@ -1849,8 +1854,14 @@ public class TandemRevive {
     GameInstance.GetAudioSystem(this.m_game).Play(n"global_death_exit");
   }
 
-  // The host says no V is up any more.
+  // The host says no V is up any more. The revives of us heard before it
+  // come first: the host sends a reviver's stop (its away) or a revive done
+  // ahead of the loss, and a loss read first killed our V and then ignored
+  // them (vanish-down, 2026-12-20).
   private func Lost(player: ref<PlayerPuppet>) -> Void {
+    if TandemReviveRules.Held(this.m_life, this.m_release) {
+      this.TakeRevivesOf(player);
+    }
     TandemNative.Log(s"revive: the session is lost (our V \(this.m_life == 0 ? "up" : "down"))");
     if this.m_life == 0 {
       return;

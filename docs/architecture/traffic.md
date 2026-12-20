@@ -138,7 +138,9 @@ same rules and the same thresholds:
 - **Coming into sight** (not yet run in game). A link that forms sends
   the newly linked game every vehicle of the owner's at once, and a car
   newly shared near a V comes as its owner announces it: a proxy whose
-  body appears in our sight within 50 m (`TandemSight.Seen`) is drawn in
+  body appears in our sight within 50 m (`TandemSight.Seen`, looked for on
+  each tick for a second after its body is ready: `traffic::SightPending`;
+  on its first frame a body may not stand where its owner says) is drawn in
   by the game's own dissolve (`TandemTraffic.DissolveIn`: an
   `enteventsSetDissolveVisibility` show made by the plugin, feature
   `dissolve`, research `story.md` §13.23), never held back (a car missing
@@ -400,7 +402,7 @@ world with it`). A guest's driver who walked to its own crowd car held
   brake lamps and lamps calls (`TandemStreet.ApplyLamps`; the indicator
   blinking on the traffic's curve, which the script's `ToggleLights`
   cannot give), `ToggleHorn`, the quests' door event; `street: vehicle N
-  signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
+signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   ours are not said; horn and doors still are. Scenario `street-lamps`
   (`--region-lamps`). `NPCBlinkers`, a mod of the player's, still runs
   indicators on each game's own traffic.

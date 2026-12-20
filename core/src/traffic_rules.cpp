@@ -112,6 +112,8 @@ bool Rebuilt(float rebuiltAt, float now) {
 
 bool MissingDue(float since, float now) { return now - since > kMissingFor; }
 
+bool SightPending(float readyFor) { return readyFor >= 0.f && readyFor <= kSightWindow; }
+
 bool ProxyChecked(bool mine, bool claimed, bool own, bool body) {
   return !mine && !claimed && (!own || !body);
 }
@@ -315,22 +317,31 @@ proto::Vec3 Flat2(const proto::Vec3 &v) {
 }
 } // namespace
 
-proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float near,
-                            float far) {
+float RoadblockAhead(float near, float far, std::int32_t attempt) {
+  if (attempt < 0 || attempt >= kRoadblockTries)
+    return 0.f;
   if (!(near > 0.f) || !(far >= near)) {
     near = kRoadblockNear;
     far = kRoadblockFar;
   }
+  float ahead = (near + far) / 2.f;
+  for (std::int32_t i = 0; i < attempt; ++i)
+    ahead /= 2.f;
+  return std::max(ahead, kRoadblockClosest);
+}
+
+proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float ahead) {
+  if (!(ahead > 0.f))
+    ahead = RoadblockAhead(0.f, 0.f, 0);
   const proto::Vec3 way = Flat2(forward);
-  const float ahead = (near + far) / 2.f;
   return {at.x + way.x * ahead, at.y + way.y * ahead, at.z};
 }
 
 std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
                            const proto::Vec3 &origin, std::span<const proto::Vec3> points,
-                           float near) {
-  if (!(near > 0.f))
-    near = kRoadblockNear;
+                           float ahead) {
+  if (!(ahead > 0.f))
+    ahead = RoadblockAhead(0.f, 0.f, 0);
   const proto::Vec3 way = Flat2(forward);
   std::int32_t best = -1;
   float bestGap = 0.f;
@@ -338,7 +349,7 @@ std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
     const float dx = points[i].x - at.x;
     const float dy = points[i].y - at.y;
     const float distance = std::sqrt(dx * dx + dy * dy);
-    if (distance < near / 2.f || (dx * way.x + dy * way.y) / distance < 0.7071f)
+    if (distance < ahead / 2.f || (dx * way.x + dy * way.y) / distance < 0.7071f)
       continue;
     const float ox = points[i].x - origin.x;
     const float oy = points[i].y - origin.y;

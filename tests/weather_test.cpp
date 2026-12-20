@@ -24,3 +24,15 @@ TEST_CASE("weather: nothing is set from a word without wetness, or onto one we c
   CHECK_FALSE(weather::SetsWetness(std::numeric_limits<float>::quiet_NaN(), 0.8f));
   CHECK_FALSE(weather::SetsWetness(0.f, std::numeric_limits<float>::quiet_NaN()));
 }
+
+TEST_CASE("weather: a guest blends into a change of the host's, sets back another mod's") {
+  using weather::Follow;
+  // The host's changed (by name), or never set here: blended into.
+  CHECK(weather::FollowHost(true, true, 100.f) == Follow::Blend);
+  CHECK(weather::FollowHost(false, false, 0.f) == Follow::Blend);
+  // The host's the same: ours changed here past the blend is set back,
+  // however many unchanged repeats came meanwhile.
+  CHECK(weather::FollowHost(false, true, weather::kSettle + 1.f) == Follow::SetBack);
+  // Within the blend: left alone.
+  CHECK(weather::FollowHost(false, true, weather::kSettle - 1.f) == Follow::Wait);
+}

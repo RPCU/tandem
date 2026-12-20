@@ -177,6 +177,8 @@ public native class TandemTrafficRules extends IScriptable {
   // world, 2 a fallback.
   public static native func Rebuilt(rebuiltAt: Float, now: Float) -> Bool
   public static native func MissingDue(since: Float, now: Float) -> Bool
+  // A proxy's body newly ready, `readyFor` s ago: still looked for in sight.
+  public static native func SightPending(readyFor: Float) -> Bool
   public static native func ProxyChecked(mine: Bool, claimed: Bool, own: Bool, body: Bool) -> Bool
   // GoneStep: 0 its body there, 1 being spawned, 2 gone from now, 3 gone a
   // while.
@@ -221,12 +223,15 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func LampTurn(before: Int32, after: Int32, mask: Int32) -> Int32
   // Police roadblocks for a remote V (police.md, item 10): due (from three
   // stars, mounted, not blinking, under the level's tickets, after its
-  // cooldown), where it is looked for (ahead of the car), which place (-1
-  // none), the car's forward across the road, taken away once that V is
-  // past it.
+  // cooldown), how far ahead try `attempt` looks (0: no more tries), where
+  // (ahead of the car), which place (-1 none), the car's forward across the
+  // road, taken away once that V is past it, asked again how long after
+  // every try found no place.
   public static native func RoadblockDue(stage: Int32, mounted: Bool, starState: Int32, standing: Int32, limit: Int32, now: Float, next: Float) -> Bool
-  public static native func RoadblockOrigin(at: Vector4, forward: Vector4, near: Float, far: Float) -> Vector4
-  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, near: Float) -> Int32
+  public static native func RoadblockAhead(near: Float, far: Float, attempt: Int32) -> Float
+  public static native func RoadblockOrigin(at: Vector4, forward: Vector4, ahead: Float) -> Vector4
+  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, ahead: Float) -> Int32
   public static native func RoadblockAcross(forward: Vector4) -> Vector4
   public static native func RoadblockLeft(distance: Float, despawn: Float) -> Bool
+  public static native func RoadblockRetry() -> Float
 }

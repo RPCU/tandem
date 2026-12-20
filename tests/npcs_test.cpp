@@ -662,17 +662,23 @@ TEST_CASE("npcs: an orphan goes after 2 s, a lost body comes back after 3, a mis
 TEST_CASE("npcs: a shared NPC with no proxy waits while far, is a fallback only when lost near") {
   using npcs::Missing;
   // Its body just lost: at once, wherever it is.
-  CHECK(npcs::MissingFor(true, true, 900.0f, 10.0f, 10.0f) == Missing::Spawn);
+  CHECK(npcs::MissingFor(true, false, true, 900.0f, 10.0f, 10.0f) == Missing::Spawn);
   // Near and missing: after kMissing, a fallback.
-  CHECK(npcs::MissingFor(false, true, 100.0f, 10.0f, 12.0f) == Missing::Fallback);
-  CHECK(npcs::MissingFor(false, true, 100.0f, 10.0f, 11.9f) == Missing::Wait);
-  CHECK(npcs::MissingFor(false, false, -1.0f, 10.0f, 12.0f) == Missing::Fallback); // no V yet
+  CHECK(npcs::MissingFor(false, false, true, 100.0f, 10.0f, 12.0f) == Missing::Fallback);
+  CHECK(npcs::MissingFor(false, false, true, 100.0f, 10.0f, 11.9f) == Missing::Wait);
+  CHECK(npcs::MissingFor(false, false, false, -1.0f, 10.0f, 12.0f) ==
+        Missing::Fallback); // no V yet
   // Beyond kSpawnRange (pair-car-hack: 253-257 m off): it waits, however long.
-  CHECK(npcs::MissingFor(false, true, 256.5f, 10.0f, 60.0f) == Missing::Far);
-  CHECK(npcs::MissingFor(false, true, 250.1f, -1.0f, 60.0f) == Missing::Far);
+  CHECK(npcs::MissingFor(false, false, true, 256.5f, 10.0f, 60.0f) == Missing::Far);
+  CHECK(npcs::MissingFor(false, false, true, 250.1f, -1.0f, 60.0f) == Missing::Far);
   // Within again after waiting far (or its spawn put off as Far): at once, no fallback.
-  CHECK(npcs::MissingFor(false, true, 250.0f, -1.0f, 60.0f) == Missing::Spawn);
-  CHECK(npcs::MissingFor(false, true, 10.0f, -1.0f, 0.5f) == Missing::Spawn);
+  CHECK(npcs::MissingFor(false, false, true, 250.0f, -1.0f, 60.0f) == Missing::Spawn);
+  CHECK(npcs::MissingFor(false, false, true, 10.0f, -1.0f, 0.5f) == Missing::Spawn);
+  // Our world just rebuilt (or our V jumped): after kMissing, spawned, no
+  // fallback; still waits first, and far ones still wait far.
+  CHECK(npcs::MissingFor(false, true, true, 9.3f, 10.0f, 12.0f) == Missing::Spawn);
+  CHECK(npcs::MissingFor(false, true, true, 9.3f, 10.0f, 11.9f) == Missing::Wait);
+  CHECK(npcs::MissingFor(false, true, true, 256.5f, 10.0f, 60.0f) == Missing::Far);
 }
 
 TEST_CASE("npcs: a body of the game's own kept as a proxy becomes ours, out of sight") {

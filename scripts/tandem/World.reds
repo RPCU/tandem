@@ -18,6 +18,8 @@ public class TandemWorld {
   // Guest: when we last set the host's weather, and how often our weather
   // left it on its own since (another mod changing it here: WeatherSwitcher).
   private let m_weatherSetAt: Float;
+  // The host's weather we last set (a change of the host's is a new name).
+  private let m_hostWeather: CName;
   private let m_overrides: Int32;
   private let m_overrideSince: Float;
   private let m_overrideSaid: Bool;
@@ -81,8 +83,8 @@ public class TandemWorld {
 
   // Guest: the host's clock when ours is more than a minute off (a set every
   // time would restart lighting blends), the host's weather blended in. The
-  // weather is the host's alone: when ours leaves it with no word from the
-  // host (another mod set ours: WeatherSwitcher, a console command), it is
+  // weather is the host's alone: when ours leaves it with no change of the
+  // host's (another mod set ours: WeatherSwitcher, a console command), it is
   // set back at once, above the usual priority, and the player is told once.
   private func Follow(now: Float) -> Void {
     let changes = TandemNative.HostWorldChanges();
@@ -114,14 +116,17 @@ public class TandemWorld {
     if !IsNameValid(weather) || Equals(weather, TandemWorld.Weather(this.m_game)) {
       return;
     }
-    // Ours left the host's long after we set it, and the host said nothing.
-    let overridden = !fresh && this.m_weatherSet && now - this.m_weatherSetAt > 15.0;
-    if !fresh && !overridden {
+    // Ours left the host's long after we set it, and the host's did not
+    // change (its words repeat it unchanged every 10 s).
+    let follow = TandemNative.FollowHostWeather(NotEquals(weather, this.m_hostWeather), this.m_weatherSet, now - this.m_weatherSetAt);
+    if follow == 0 {
       return; // still blending into the host's
     }
+    let overridden = follow == 2;
     let ok = GameInstance.GetWeatherSystem(this.m_game).SetWeather(weather, overridden ? 2.0 : 10.0, 100u);
     this.m_weatherSet = this.m_weatherSet || ok;
     this.m_weatherSetAt = now;
+    this.m_hostWeather = weather;
     if overridden {
       this.Overridden(now);
     }
@@ -163,6 +168,7 @@ public class TandemWorld {
       this.m_timeOffset = 0;
     }
     this.m_applied = 0;
+    this.m_hostWeather = n"";
     this.m_overrides = 0;
     this.m_overrideSaid = false;
   }

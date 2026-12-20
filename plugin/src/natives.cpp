@@ -1339,6 +1339,11 @@ struct TandemNative : Red::IScriptable {
     const auto world = Runtime::Get().HostWorld(changes);
     return world ? Red::CName(world->weather) : Red::CName();
   }
+  // What a guest whose weather is not the host's does (core's
+  // weather::FollowHost): 0 wait, 1 blend into it, 2 set it back at once.
+  static std::int32_t FollowHostWeather(bool hostChanged, bool set, float sinceSet) {
+    return static_cast<std::int32_t>(weather::FollowHost(hostChanged, set, sinceSet));
+  }
 
   // The pause menu pauses everyone: ours opened (true) or closed.
   static void SendPaused(bool paused) { Runtime::Get().SubmitLocalPaused(paused); }
@@ -2821,6 +2826,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(HostWorldChanges);
   RTTI_METHOD(HostGameTime);
   RTTI_METHOD(HostWeather);
+  RTTI_METHOD(FollowHostWeather);
   RTTI_METHOD(SendPaused);
   RTTI_METHOD(PausedPlayers);
   RTTI_METHOD(PausedChanges);
