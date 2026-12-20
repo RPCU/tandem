@@ -2611,3 +2611,22 @@ TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
   // No load counted: refused.
   CHECK_FALSE(Decode(Encode(WorldRewound{.deaths = 3})).has_value());
 }
+
+TEST_CASE("a player away: a session message, reliable, kept, appended") {
+  const PlayerAway away{.player = 3, .away = 1};
+  RoundTrips(away);
+  RoundTrips(PlayerAway{.player = 3, .away = 0});
+  CHECK(Message(away).index() == Message(WorldRewound{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(away)) == "PlayerAway");
+  CHECK(ChannelOf(away) == Channel::Event);
+  CHECK(IsReliable(away));
+  CHECK_FALSE(IsCombat(away));
+  CHECK_FALSE(IsStory(away));
+  // State, said again to a joiner and in a resync: a repeat changes nothing.
+  CHECK_FALSE(tandem::consistency::IsOneShot(away));
+  // Nobody, a player past the range, an unknown `away`: refused.
+  CHECK_FALSE(Decode(Encode(PlayerAway{.player = 0})).has_value());
+  CHECK_FALSE(Decode(Encode(PlayerAway{.player = kMaxPlayerId + 1})).has_value());
+  CHECK_FALSE(Decode(Encode(PlayerAway{.player = 2, .away = 2})).has_value());
+}

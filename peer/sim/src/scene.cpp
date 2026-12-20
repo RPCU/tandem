@@ -32,6 +32,18 @@ void Scene::On(const SessionEvent &event, std::uint64_t nowUs) {
             if (npc.holder == e.player)
               npc.holder = p::kNoPlayer;
           std::erase_if(turrets, [&](const auto &entry) { return entry.second.first == e.player; });
+        } else if constexpr (std::is_same_v<E, events::PlayerAway>) {
+          // Away: nothing of its game's stays (as a leave); back: as returned.
+          if (e.away) {
+            players.erase(e.player.id);
+            for (auto &[id, npc] : npcs)
+              if (npc.holder == e.player.id)
+                npc.holder = p::kNoPlayer;
+            std::erase_if(turrets,
+                          [&](const auto &entry) { return entry.second.first == e.player.id; });
+          } else {
+            players[e.player.id] = SeenPlayer{.id = e.player.id};
+          }
         } else if constexpr (std::is_same_v<E, events::RemoteState>) {
           auto &player = of(e.state.player);
           player.heard = true;

@@ -18,8 +18,8 @@ expect 'revive: our V is down \(revivable\)' 10
 expect 'revive: tandem-peer is reviving us' 15
 expect_peer 'vanishing \(--vanish-at\)' 20
 # 5 s of silence, then the host's own rules: the reviver is gone, nobody is up.
-expect 'player [0-9]+ left' 15
-expect 'coop notice: tandem-peer left the session' 5
+expect 'player [0-9]+ away: silent past the timeout' 15
+expect 'coop notice: tandem-peer lost the connection' 5
 expect 'revive: (our reviver \(player [0-9]+\) is gone|tandem-peer stopped reviving us)' 5
 expect 'revive: our V dies: death screen' 15
 reject 'revive: our V is up at 40 %'

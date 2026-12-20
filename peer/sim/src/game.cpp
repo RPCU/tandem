@@ -241,6 +241,13 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   m_world->Forget();
   m_holding = false;
   m_rejoinAtUs = nowUs + static_cast<std::uint64_t>(m_random.Between(2.f, 4.f) * 1e6f);
+  // With a grace time, a vanished game is back past the timeout (away first).
+  if (!goodbye && m_options.timing.grace.count() > 0)
+    m_rejoinAtUs +=
+        static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(m_options.timing.timeout)
+                .count()) +
+        kSecond;
   m_leaveAtUs = 0;
   m_npcsApartUs.reset();
   m_v.Rejoined(nowUs);
@@ -345,6 +352,12 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
           Say(std::format("sim: player {} left", e.player));
           if (m_world)
             m_world->OnPlayerLeft(e.player, nowUs, out);
+        } else if constexpr (std::is_same_v<E, events::PlayerAway>) {
+          // Away: its game's part is over as at a leave; back: a new game.
+          Say(std::format("sim: player {} ({}) {}", e.player.id, e.player.name,
+                          e.away ? "away" : "back from away"));
+          if (e.away && m_world)
+            m_world->OnPlayerLeft(e.player.id, nowUs, out);
         } else if constexpr (std::is_same_v<E, events::HostNpcHold>) {
           // The host freed another player's hold on an NPC our world runs:
           // that player's game left, or is a new one back under its id
@@ -540,6 +553,9 @@ void Game::Applied(const SessionEvent &event, std::uint64_t nowUs) {
           seen.activities.erase(e.player);
         } else if constexpr (std::is_same_v<E, events::PlayerReturned> ||
                              std::is_same_v<E, events::PlayerJoined>) {
+          seen.cars.erase(e.player.id);
+          seen.activities.erase(e.player.id);
+        } else if constexpr (std::is_same_v<E, events::PlayerAway>) {
           seen.cars.erase(e.player.id);
           seen.activities.erase(e.player.id);
         }
@@ -2173,6 +2189,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
                          .stranger = seed % 2 == 0};
       // One seed in four has the host load a save of its own inside the
       // session, one in four the last guest, one in four both.
+      // One seed in two hosts with a grace time (session.md, "Away"), its
+      // vanished guests back past the timeout: away, then back under their id.
+      if (seed % 2 == 1)
+        party.timing.grace = 20s;
       party.loadsAt.assign(players, 0.);
       if (seed % 4 == 1 || seed % 4 == 3)
         party.loadsAt[0] = seed % 4 == 1 ? 0.35 : 0.3;

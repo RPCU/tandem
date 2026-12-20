@@ -31,7 +31,8 @@
 
 namespace tandem::trace {
 inline constexpr std::uint32_t kMagic = 0x43525454; // "TTRC"
-inline constexpr std::uint16_t kVersion = 1;
+// 2: the header's graceMs (Timing::grace); a trace of 1 is read, its grace 0.
+inline constexpr std::uint16_t kVersion = 2;
 
 enum class Kind : std::uint8_t {
   Update = 0, // an Update() begins
@@ -58,7 +59,7 @@ struct Header {
   std::vector<proto::ModEntry> mods;
   // Its Timing, in milliseconds.
   std::uint32_t timeoutMs{}, takeoverMs{}, digestMs{}, resyncCooldownMs{}, skipAnswerMs{},
-      placeWaitMs{};
+      placeWaitMs{}, graceMs{};
   std::uint64_t startUs{}; // net::NowUs() as it began
   std::string note;        // who recorded it: "tandem-peer host", a scenario's name
 

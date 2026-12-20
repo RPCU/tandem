@@ -178,6 +178,10 @@ struct ScriptEvent {
     // The session shows us under another name (name: it), another player
     // having ours.
     Renamed = 6,
+    // A player is away, its place kept (name, body: its), or back from it
+    // (session.md, "Away").
+    PlayerAway = 7,
+    PlayerBack = 8,
   };
   Kind kind{};
   proto::PlayerId player{};
