@@ -1781,8 +1781,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func OnHostFlags(flags: Int32) -> Void {
     let before = this.m_hostFlags;
     this.m_hostFlags = flags;
-    // TODO: dress the host's puppet as Johnny (Character.Silverhand's look)
-    // for the takeover; until then its V shows, moving as Johnny. The
+    // Its puppet wears Johnny's body while it plays him in place, and the
     // notices (a takeover, a flashback, a braindance) are Elsewhere.reds'.
     let lines = ["story: the host plays as Johnny", "story: the host is V again", "story: the host is in a braindance", "story: the host's quest blocks fast travel (no far respawn)", "story: the host's fast travel is free again"];
     for news in TandemStory.HostFlagNews(before, flags) {

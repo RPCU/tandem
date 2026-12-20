@@ -165,3 +165,24 @@ Character.TandemProbeMaTppE : Character.TandemProbeMaTpp {
 Character.TandemProbeMaTppF : Character.TandemProbeMaTpp {
   reactionPreset = "ReactionPresets.NoReaction";
 }
+
+// A player playing as Johnny in place (a takeover, "Johnny drives":
+// elsewhere.md, core elsewhere::WearsJohnny): the others see Johnny's body
+// where V's stands. Johnny's own NPC record (his template, ep1\quest\
+// primary_characters\johnny_ep1.ent, and look; NPC locomotion of its own),
+// made a puppet the way the stand-ins are. His template's phantom component
+// shows him only in a workspot: Body.reds makes this body's visible in
+// every state while the engine builds it.
+Character.TandemJohnny : Character.Silverhand {
+  reactionPreset = "ReactionPresets.NoReaction";
+  tags -= [ "Invulnerable", "Immortal" ];
+  displayName = "";
+  fullDisplayName = "";
+  alternativeDisplayName = "";
+  baseAttitudeGroup = "tandem_player";
+  affiliation = "Factions.Unaffiliated";
+  voiceTag = "";
+  hideUIElements = true;
+  hideUIDetection = true;
+  objectActions -= [ "GenericInteraction.Talk", "GenericInteraction.ReturnTalk" ];
+}

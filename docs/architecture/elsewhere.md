@@ -53,5 +53,14 @@
     signal of another world (no tagged effect, district or replacer but
     Johnny's in q116): each is a scene, watched as a moment (research
     §13.393). Open: the guest following a host's dive (built: it
-    watches through the host's camera, `story.md`, "Spectating", reason b, with no notice of its own: this one says it), Johnny's look on the puppet, a fade on the
-    puppet instead of a cut.
+    watches through the host's camera, `story.md`, "Spectating", reason b, with no notice of its own: this one says it).
+  - A player as Johnny in place (core `elsewhere::WearsJohnny`: place
+    Johnny, not moved) shows Johnny's body: its puppet is built again from
+    `Character.TandemJohnny` (Johnny's own NPC record as a whole-body
+    puppet, `tweaks/tandem/puppet.tweak`; his phantom component made to
+    show him in every state as the engine builds it, `Body.reds`
+    `ShowPhantom`), which plays Johnny's own glitch in (his phantom's
+    `spawnEffect`); back to V, his glitch out (`teleportStartEffect`) plays
+    0.3 s before their V's body is built again. No record in TweakDB: V
+    shows (`johnny look`). To verify in game (`story-worlds`): the body,
+    the glitches, whether the phantom edit reaches only that body.
