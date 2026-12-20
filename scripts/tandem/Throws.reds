@@ -577,10 +577,24 @@ public class TandemThrows {
     }
     TandemFight.SendThrowEnd(this.m_ourIds[i], how, at);
     this.Once(n"ourEnd", s"throws: our throw \(this.m_ourIds[i]) ended (\(how)), sent");
+    // Our recon grenade's reveal goes to the linked (Comms.reds).
+    let grenade = object as BaseGrenade;
+    if how == 0 && IsDefined(grenade) && TandemThrows.IsRecon(grenade) {
+      let comms = TandemComms.Of(this.m_game);
+      if IsDefined(comms) {
+        comms.ReconRevealed(at, grenade.GetAttackRadius(), grenade.GetAttackDuration());
+      }
+    }
     ArrayErase(this.m_ours, i);
     ArrayErase(this.m_ourIds, i);
     ArrayErase(this.m_ourStuck, i);
     ArrayErase(this.m_ourTracks, i);
+  }
+
+  // A recon grenade (its record's ReconGrenade tag).
+  public static func IsRecon(grenade: ref<BaseGrenade>) -> Bool {
+    let record = TweakDBInterface.GetItemRecord(ItemID.GetTDBID(grenade.GetItemID()));
+    return IsDefined(record) && record.TagsContains(n"ReconGrenade");
   }
 
   public func IsOurObject(object: ref<ItemObject>) -> Bool {

@@ -1553,9 +1553,12 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.mode <= p::LinkMode::Everyone && m.players.size() <= p::kMaxLinkPlayers;
         } else if constexpr (std::is_same_v<M, p::Mark>) {
           finite = Finite(m.position);
-          inRange = m.kind <= p::MarkKind::Target && m.target.kind <= p::TargetKind::Player;
+          inRange = m.kind <= p::MarkKind::Target && m.target.kind <= p::TargetKind::Car;
         } else if constexpr (std::is_same_v<M, p::Tag>) {
-          inRange = m.targets.size() <= p::kMaxTagTargets;
+          inRange = m.targets.size() <= p::kMaxTagTargets &&
+                    std::ranges::all_of(m.targets, [](const p::TargetRef &t) {
+                      return t.kind <= p::TargetKind::Car;
+                    });
         } else if constexpr (std::is_same_v<M, p::TimeSkipVote> ||
                              std::is_same_v<M, p::TimeSkipResult>) {
           inRange = m.why <= p::kSkipWhyMax;
