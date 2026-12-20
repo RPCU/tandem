@@ -11,6 +11,7 @@
 #include "engine/crowd.hpp"
 #include "engine/guards.hpp"
 #include "engine/riders.hpp"
+#include "engine/turret.hpp"
 #include "engine/vehiclemove.hpp"
 #include "log.hpp"
 #include "runtime.hpp"
@@ -141,6 +142,19 @@ struct TandemWheels : Red::IScriptable {
     return engine::VehicleHeld(vehicle.instance);
   }
   // Its whole physics state (engine/vehiclemove.hpp), -1 not readable.
+  // Our vehicle's own guns turned to a remote gunner's world point at each
+  // of its updates for the next half second (engine/turret.hpp); false:
+  // the feature is off or not a vehicle. StopAim: back to its own aim.
+  static bool AimGuns(Red::Handle<Red::ent::Entity> vehicle, float x, float y, float z) {
+    return engine::AimTurret(vehicle.instance, x, y, z);
+  }
+  static void StopAim(Red::Handle<Red::ent::Entity> vehicle) {
+    engine::StopTurret(vehicle.instance);
+  }
+  // The vehicle updates whose aim was a gunner's, since the game started.
+  static std::int32_t GunAims() {
+    return static_cast<std::int32_t>(engine::TurretAims() & 0x7FFFFFFF);
+  }
   static std::int32_t PhysicsState(Red::Handle<Red::ent::Entity> vehicle) {
     return engine::VehiclePhysicsState(vehicle.instance);
   }
@@ -688,6 +702,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CanHold);
   RTTI_METHOD(Hold);
   RTTI_METHOD(Held);
+  RTTI_METHOD(AimGuns);
+  RTTI_METHOD(StopAim);
+  RTTI_METHOD(GunAims);
   RTTI_METHOD(PhysicsState);
   RTTI_METHOD(PhysicsReady);
   RTTI_METHOD(NoteTeleport);

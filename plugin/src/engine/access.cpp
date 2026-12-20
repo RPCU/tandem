@@ -26,6 +26,7 @@
 #include "scenetest.hpp"
 #include "slots.hpp"
 #include "storychoices.hpp"
+#include "turret.hpp"
 #include "vehiclemove.hpp"
 #include "weather.hpp"
 #include "workspots.hpp"
@@ -87,6 +88,7 @@ constexpr std::string_view kOrder[] = {
     feature::kKinematicForceGuard,
     feature::kTargetingGuard,
     feature::kRainWetness,
+    feature::kVehicleTurretAim,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -274,6 +276,7 @@ void CheckAccess() {
   CheckRagdoll();
   CheckRarity();
   CheckWeather();
+  CheckTurretAim();
   CheckActivityMarks();
   CheckPoseData();
   CheckSceneTest();

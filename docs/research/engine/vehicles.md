@@ -1367,3 +1367,51 @@ read from their handlers (`rtti.json`):
   never a car with a pinned NPC aboard
   (`traffic::SeatKept`). Before, every dynamic wheeled vehicle without the
   highlight went, a quest's unmarked car with whoever sat in it too.
+
+### 13.403 A vehicle's guns aim at a world point the update sets; the Basilisk's turret is two animgraph variables (2026-12-20, the 2.51 exe with `tools/re` (disassembly, Ghidra), the Basilisk's entity, rig and animgraph from the game's archives with `tools/archive/rdar.py` and `cr2w.py`, read-only; not run)
+
+Used by `plugin/src/engine/turret.cpp` and `Wheels.reds` `Turret`
+(`architecture/vehicle-combat.md`, "A guest on someone else's gun").
+
+- **The weapons' aim point is `vehicleBaseObject` +0xB34** (three
+  floats, world). The vehicle's update (`0x142621CB0`, 66721519) runs its
+  weapons while a player drives it, or its NPC combat (+0xB74) or +0x6C5
+  is set, and it has weapons (+0xB2C, the count of the array at +0xB20,
+  0x68 bytes each). It first sets the point: from the NPC target
+  (+0xB7C, which `NPCShoot` writes with its request flag +0xB78 and its
+  shot count +0xB88) while a shot is pending; else from the camera aim,
+  the vtable's +0x3A8 (`0x142631920`, 1882525681; the same function in 7
+  vehicle vtables), which casts a ray along the vehicle's camera
+  (+0x548) and stores its end, then where it hit, at +0xB34..+0xB3C.
+  Each weapon whose entry's +0x64 is set then turns its placed component
+  (the entry's +0x10 → +0xB0, local orientation +0xD0) toward the point
+  within its limits (`0x142632290`, 293940795), and fires through
+  `0x1426326A0` (2351967998), which copies the NPC target into the point
+  only when a shot goes. `EnableNPCCombat` sets +0xB74 (`0x14263DE80`)
+  and clears the weapons' disabled bits (+0x538's +0x68, `0x200 << i`).
+  [2.51-offline]
+- **No script call sets the point**: `NPCShoot(point, 0)` still fires a
+  burst (a pending request fires before its count is read), and the
+  camera aim rewrites the point at every update. tandem hooks the camera
+  aim and writes a remote gunner's point after it, for a vehicle given
+  one (`TandemWheels.AimGuns`); NPC combat on runs the weapons of a car
+  nobody drives. [2.51-offline]
+- **The visuals follow the weapons' orientation.** The Basilisk
+  (`vehicleTankBaseObject`, 0xC20; entity
+  `base\vehicles\special\v_militech_basilisk_01__basic_01.ent`, rig
+  `…\rig\v_militech_basilisk_01__basic_01.rig`, 87 bones, animgraph
+  `…\rig\v_militech_basilisk_01__basic_01_anim_graph.animgraph`) turns
+  its turret by the float variables `turret_wide` (yaw, −360 to 360,
+  bone `turret_wide_rot`, RotZ) and `turret_wide_vertical` (−40 to 70,
+  `turret_wide_rot_vertical`, RotX), and its cannons by
+  `cannon_horizontal_rot` (−10 to 10, bone `cannon`) and
+  `cannon_vertical_rot` (−10 to 45). The tank's update (`0x14265C5F0`,
+  3716354595, reached from `0x142707380`) sets `cannon_*` from weapon 0's
+  orientation and `turret_wide` from weapon 1's, through `0x1418AE9F0`
+  (the animation controller's float input), at every update: a script's
+  `AnimationControllerComponent.SetInputFloat` would be overwritten. The
+  graph has no look-at node, so the `LookAtAddEvent` probe of §13.70 could
+  not turn it, whatever the part; that probe (`tools/game.sh cmd wheels
+  turret PART`, `wheels turret off`: a `LookAtAddEvent.SetStaticTarget` on
+  the part, ten times a second) is gone, replaced by the hook.
+  [2.51-offline]
