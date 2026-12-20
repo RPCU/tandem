@@ -545,6 +545,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-quest-routers", "Dogtown's open world for a guest (its vendors, activities and gigs wait with the story)");
     this.Text("Tandem-Degraded-Id-story-no-return", "the host's point of no return told to its guests (they learn of the ending at its credits)");
     this.Text("Tandem-Degraded-Id-game-version", "the game patch tandem was checked against (yours is newer: what changed in it is off)");
+    this.Text("Tandem-Degraded-Id-scene-sections", "the section of the host's scene a watching guest is told of");
+    this.Text("Tandem-Degraded-Id-scene-fades", "the host's scene fades, seen by a watching guest");
+    this.Text("Tandem-Degraded-Id-scene-grip", "a scene prop held by a shared NPC as the host's actor holds it (the item's own grip shows)");
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
     this.Text("Tandem-Session-Joined", "Joined the co-op session");
     this.Text("Tandem-Session-YouLeft", "You left the co-op session");
@@ -1308,6 +1311,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-quest-routers", "le monde ouvert de Dogtown pour un invité (ses vendeurs, activités et contrats attendent avec l'histoire)");
     this.Text("Tandem-Degraded-Id-story-no-return", "le point de non-retour de l'hôte annoncé à ses invités (ils apprennent la fin à son générique)");
     this.Text("Tandem-Degraded-Id-game-version", "le patch du jeu sur lequel tandem a été vérifié (le vôtre est plus récent : ce qui y a changé est désactivé)");
+    this.Text("Tandem-Degraded-Id-scene-sections", "la section de la scène de l'hôte annoncée à un invité qui la regarde");
+    this.Text("Tandem-Degraded-Id-scene-fades", "les fondus de la scène de l'hôte, vus par un invité qui la regarde");
+    this.Text("Tandem-Degraded-Id-scene-grip", "un objet de scène tenu par un PNJ partagé comme l'acteur de l'hôte le tient (l'objet s'affiche dans sa prise par défaut)");
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-Joined", "Vous avez rejoint la session coop");
     this.Text("Tandem-Session-YouLeft", "Vous avez quitté la session coop");

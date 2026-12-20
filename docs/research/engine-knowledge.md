@@ -292,6 +292,7 @@ found through this table, each number once.
 | 13.412 | A boss's grab of V is a `melee.es` finisher pair (six: the animals' boss and Sasquatch, Cerberus front and back, Kurt's three); V's half has sets for the first-person skeletons only, the base rigs listed empty (an empty set was read as authored); `ExtendedWorkspotInfo.playingSyncAnim` says V's pair | `combat.md` |
 | 13.413 | The finisher plays an NPC target as one (no target test; refused only in a workspot; `IsPlayerControlled` picks the player's path, any other entity the NPC's); V's `HitPhysicalQueryMesh` capsule (preset `Player Hitbox`) is the one shape a grab's sweep finds: a puppet carrying a copy is found as V is | `combat.md` |
 | 13.414 | Seeing through another camera with no takeover object: the takeover's hold on V (`NoCameraControl`, the third-person body, the audio listener, `camera_mask`), its axes' scale (0.10 mouse, 3.50 stick, by the zoom), the proxy executor a surveillance camera's alone (`TryGetControlledProxy`), the targeting look-at native | `devices.md` |
+| 13.415 | A scene's sections, its fades, a held prop's grip, from outside it: the scene system's listener registry (vtable +0x268/+0x288), delivery by slot 1 with the instance, section events (0x50: path +0x20, kind 0x10 +0x30, CName +0x40, left +0x48); quest fades by RTTI; the watch camera's DoF not reachable; no scene letterbox; a held prop's grip settable by script | `story.md` |
 
 ## Top traps (one line each)
 

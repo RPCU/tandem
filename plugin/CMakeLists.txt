@@ -140,6 +140,7 @@ add_library(tandem SHARED
   src/engine/lamps.cpp
   src/engine/dissolve.cpp
   src/engine/scenetest.cpp
+  src/engine/scenelook.cpp
   src/engine/vehiclemove.cpp
   src/engine/casts.cpp
   src/engine/workspots.cpp)
