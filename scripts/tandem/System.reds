@@ -3641,7 +3641,9 @@ public class TandemSystem extends ScriptableSystem {
     for deleting in this.m_deleting {
       if !entities.IsManaged(deleting.id) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) never came (no stub)");
-      } else if (entities.IsSpawned(deleting.id) && !TandemWheels.TeleportPending(deleting.id)) || (!entities.IsSpawned(deleting.id) && now - deleting.since > TandemEntities.WaitLimit()) {
+      } else if entities.IsSpawned(deleting.id) && TandemEntities.DeleteGated(deleting.id) {
+        TandemNative.LogDebug(s"entities: vehicle \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
+      } else if (entities.IsSpawned(deleting.id) && !TandemWheels.TeleportPending(deleting.id) && !TandemEntities.GateFull(deleting.id)) || (!entities.IsSpawned(deleting.id) && now - deleting.since > TandemEntities.WaitLimit()) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) deleted \(now - deleting.since) s after it was asked");
         entities.DeleteEntity(deleting.id);
       } else {

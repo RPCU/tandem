@@ -8,7 +8,12 @@
 // one batch; docs/research/engine/vehicles.md §13.140). So every deletion of
 // ours goes through here: at once for a body that exists, at the first tick
 // it does otherwise, or once a teleport of ours queued on it has run
-// (TandemSystem.TickDeleting).
+// (TandemSystem.TickDeleting). A vehicle is deleted by the plugin on the
+// game thread's frame once the dispose gate lets it (DeleteNow below):
+// Codeware's DeleteEntity disposes of the entity at once on its caller's
+// thread, and from a script tick beside the scene's detach phase the scene
+// detached it twice (the freeze of a car someone had just left, research
+// vehicles.md §13.6, §13.396).
 
 public class TandemDeleting {
   public let id: EntityID;
@@ -48,9 +53,13 @@ public abstract class TandemEntities {
     if !entities.IsManaged(id) {
       return;
     }
+    // A vehicle: the gated way (it waits for a queued teleport of ours too).
+    if entities.IsSpawned(id) && TandemEntities.DeleteGated(id) {
+      return;
+    }
     // (not while a teleport of ours is queued on it: the facility runs it
     // later on the body, engine/puppets.md §13.198; deleted on a later tick)
-    if entities.IsSpawned(id) && !TandemWheels.TeleportPending(id) {
+    if entities.IsSpawned(id) && !TandemWheels.TeleportPending(id) && !TandemEntities.GateFull(id) {
       entities.DeleteEntity(id);
       return;
     }
@@ -58,6 +67,33 @@ public abstract class TandemEntities {
     if IsDefined(system) {
       system.DeleteLater(id);
     }
+  }
+
+  // A spawned vehicle of ours handed to the plugin's gated deletion (false:
+  // not a vehicle, or not queued).
+  public static func DeleteGated(id: EntityID) -> Bool {
+    let vehicle = GameInstance.GetDynamicEntitySystem().GetEntity(id) as VehicleObject;
+    return IsDefined(vehicle) && TandemWheels.DeleteVehicle(vehicle);
+  }
+
+  // A vehicle the gated deletion could not take with the gate on (256
+  // waiting): it waits for a later tick, never deleted from here. The gate
+  // off, a vehicle is deleted as before (the `dispose gate` entry says the
+  // crash is not guarded).
+  public static func GateFull(id: EntityID) -> Bool {
+    return TandemWheels.CanRemoveLeftover() && IsDefined(GameInstance.GetDynamicEntitySystem().GetEntity(id) as VehicleObject);
+  }
+
+  // The plugin, on the game thread's frame, the dispose gate passed
+  // (wheels_natives.cpp RunGatedDeletes): the deletion itself.
+  public static func DeleteNow(entity: ref<Entity>) -> Bool {
+    return IsDefined(entity) && GameInstance.GetDynamicEntitySystem().DeleteEntity(entity.GetEntityID());
+  }
+
+  // The plugin, a gated deletion put off: still ours to delete (false: gone
+  // already, dropped from its queue).
+  public static func StillToDelete(entity: ref<Entity>) -> Bool {
+    return IsDefined(entity) && GameInstance.GetDynamicEntitySystem().IsManaged(entity.GetEntityID());
   }
 
   // Every body of ours with this tag.

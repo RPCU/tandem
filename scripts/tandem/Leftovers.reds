@@ -180,7 +180,7 @@ public class TandemLeftovers {
   }
 
   // The plugin, on the game thread's frame, the dispose gate passed for
-  // this body (wheels_natives.cpp RunLeftovers): anyone in it now, or a
+  // this body (wheels_natives.cpp RunGatedDeletes): anyone in it now, or a
   // leaving player's body still there, and it stays (its wait starts
   // again); else deleted. True: deleted.
   // Only fields of the item are written (no array resized): the sweep
@@ -207,7 +207,7 @@ public class TandemLeftovers {
     return item.removed;
   }
 
-  // The plugin, its removal put off by the scene (RunLeftovers): whether the
+  // The plugin, its removal put off by the scene (RunGatedDeletes): whether the
   // body is still ours to remove (on the list, its latest answer "remove");
   // else it is dropped from the plugin's queue (deleted by a test reset,
   // seen again: the sweep hands it again when it may go).

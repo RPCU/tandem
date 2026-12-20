@@ -1403,10 +1403,14 @@ read from their handlers (`rtti.json`):
   was not read. [unverified]
 - **tandem** (`traffic.md`, "Left over"; `scripts/tandem/Leftovers.reds`): a
   body someone sat in is deleted only on the game thread's frame
-  (`TandemWheels.RemoveLeftover`, `wheels_natives.cpp` `RunLeftovers`), the
+  (`TandemWheels.RemoveLeftover`, `wheels_natives.cpp` `RunGatedDeletes`), the
   dispose gate's read just before it (attached, no request pending, the
   phase off: the removal is then queued, not run at once), never with anyone
   mounted in any of its seats (a stale mount whose body is gone included),
   a leaving player's body still there, or less than 5 s since anyone was in
-  it. The gate off, it stays (`car left behind`). A small race remains
+  it. The gate off, it stays (`car left behind`). Every other deletion of a
+  vehicle of ours goes the same gated way (`TandemEntities.Delete`:
+  `TandemWheels.DeleteVehicle`, `TandemEntities.DeleteNow`, four a frame; a
+  summon's old copy, a race car, a retired proxy, a test reset's copies);
+  with the gate off those are deleted as before. A small race remains
   between the gate's read and the engine's own (§13.157). [2.51-offline]
