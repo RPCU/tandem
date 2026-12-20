@@ -663,11 +663,14 @@ scene report`: `face tracks on (R reads, W writes)`, R > 0 on the host,
 - **The scene's section and its true clock**: `SceneState.section` is 0.
   A guest follows the host by what the host shows, so it is not needed
   for (b); it would be for (a).
-- **A V's voice tone apart from its body**: the guest plays the recording
-  of the speaker's body (§5). The tone chosen at character creation is
-  read only from the creation state (`gameuiICharacterCustomizationState.IsBrainGenderMale`,
-  the save's `brainGender` string): a V of one body with the other voice
-  is heard in its body's.
+- **A V's voice tone apart from its body**: built 2026-12-19 (protocol
+  55, not run in game). The creation state the game keeps in play
+  (`GetCharacterCustomizationSystem().GetState()`, which the mirror reads,
+  final.reds 378326) answers `IsBrainGenderMale`; each game sends its V's
+  in its look (`Appearance.voice`), and a V's line plays the recording of
+  that tone (`TandemNative.RemoteVoice`, else its body: §5). To check:
+  `our look sent: … voice …` on a V of one body with the other voice, and
+  its line heard in that voice on the partner.
 - **Approach (a)**, as a spike only, for scenes with no V in them.
 
 ## 13. Risks

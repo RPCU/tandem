@@ -607,7 +607,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteHeldChanges(player: Uint32) -> Int32
   public static native func RemoteHeld(player: Uint32, left: Bool) -> TweakDBID
   public static native func TakeShots() -> array<TandemShot>
-  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
+  // voiceMale: the voice tone chosen at the V's creation (the state's brain
+  // gender), sent with the look.
+  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
@@ -618,6 +620,9 @@ public native class TandemNative extends IScriptable {
   public static native func ApplyStandInLook(entity: ref<Entity>, body: Int32) -> Int32
   // How many body keys the player's latest look has (0: none).
   public static native func RemoteLookKeys(player: Uint32) -> Int32
+  // The voice a player's V speaks with: 1 female, 2 male (its body when its
+  // look did not say), 0 no look heard.
+  public static native func RemoteVoice(player: Uint32) -> Int32
   public static native func PoseSource(entity: ref<Entity>)
   public static native func PoseBind(player: Uint32, entity: ref<Entity>)
   public static native func PoseLoop(player: Uint32)

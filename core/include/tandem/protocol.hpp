@@ -138,6 +138,8 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 55: QuestObjectives appended (the host's objective counters and its
 // tracked objective's pin on an entity, for a guest's tracker: story-coop.md
 // plan 5; a game of 54 cannot read it).
+// 55: Appearance.voice, the V's voice tone apart from its body (a game of
+// 54 cannot read the look).
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -335,6 +337,10 @@ struct Appearance {
   std::vector<AppearanceKey> look;
   std::vector<std::uint64_t> items;
   std::vector<RecordHint> hints; // items[i]'s (fewer: the rest have none)
+  // The voice tone chosen at the V's creation (its brain gender: a body of
+  // one kind may speak with the other's voice); Unknown: as its body. Which
+  // recording its lines play on the others' games (scene-replay.md §5).
+  Body voice{};
   friend bool operator==(const Appearance &, const Appearance &) = default;
 };
 
