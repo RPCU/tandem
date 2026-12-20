@@ -204,7 +204,7 @@ private:
   std::uint64_t m_refusedTurret{}, m_refusedUntilUs{}; // the turret refused us, till when
   bool m_turretRaced{};    // the host's turret race, tried once a guest is near
   bool m_turretRace{};     // ...and run now: its turret held a while in real time
-  bool m_turretAnswered{}; // a guest's: the race answered (its first sight of the host's hands)
+  bool m_turretAnswered{}; // a guest's: the race run (the host refused us once)
   bool m_heardOpenWorld{}; // the host's first word on its open world came
   // Vehicles (vehicle-combat.md, traffic.md): our car's damage as its owner
   // game keeps it, our weapons in it, the gunner seat we hold in another's,

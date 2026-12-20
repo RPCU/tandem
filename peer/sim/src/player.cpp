@@ -2167,6 +2167,7 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             // Not that one again a while: chaos would claim it straight back
             // (the referee's authority.turret-taken).
             m_refusedTurret = e.busy.entity;
+            m_turretAnswered = true; // the race, if it was one, is run
             m_refusedUntilUs = nowUs + 10 * kSecond;
             Hit("v.turret-refused");
           }
@@ -2238,16 +2239,17 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             if (devices::PlaceKey(turret) == e.hands.entity)
               place = turret;
           // From as far as it looks for a turret (NearTurret); chaos drops
-          // whatever it does on foot but a takedown for it. The host's first
-          // hands we see are the turret race's: answered at once, whatever
-          // we do on foot. The host's refusal, TurretBusy,
+          // whatever it does on foot but a takedown for it. The host's
+          // hands are the turret race's: answered at once, whatever we do
+          // on foot, again after anything that ended our walk, till the
+          // host refuses us once. The host's refusal, TurretBusy,
           // crosses in a fuzz run's shards (sim.md, the every-type gate).
           const bool race =
               !m_turretAnswered && scene.self != scene.host && e.hands.player == scene.host;
           const bool idle = m_task.goal == Goal::Follow || m_task.goal == Goal::Wander;
           const bool onFoot = m_self.life == p::Life::Up && m_self.seat.vehicle == 0 && !m_paused &&
                               m_self.place == p::Place::City;
-          const bool free = onFoot && (idle || race ||
+          const bool free = onFoot && (idle || (race && m_task.goal != Goal::Turret) ||
                                        (m_persona.worstMoments && m_task.goal != Goal::Takedown &&
                                         m_task.goal != Goal::Turret));
           if (!place || !free || m_persona.Weight(Goal::Turret) <= 0.f ||
@@ -2261,7 +2263,6 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             if (!m_persona.worstMoments && !m_random.Chance(0.5))
               return;
           }
-          m_turretAnswered = true;
           Finish(nowUs, out);
           Begin(Goal::Turret, nowUs, scene, out);
           m_task.where = *place;
