@@ -270,6 +270,7 @@ found through this table, each number once.
 | 13.390 | The quest context's teardown: every `CreateContext` (3144298192) is paired with `0x142c42cc0` (3669494853), which frees the phase stack `CreateContext` grows to 16 and the arrays and maps the run filled; the freeze's replay never called it and leaked them per signal given back | `story.md` |
 | 13.391 | A quest's forced attitude on a camera or turret, against a player's turn: `IsAttitudeChanged` set by a quest's `QuestForceAttitude` (any group: `hostile`, `neutral`, `friendly`, `player`; 33 quest and scene files, q108 to q305) and by the player's `SetDeviceAttitude` (Friendly Mode, a daemon); told apart by the state's own handlers, `OnQuestForceAttitude` against `OnSetDeviceAttitude` | `devices.md` |
 | 13.392 | A home's interaction scene, told by the scene's own data: no signal holds (category, actors, facts read); the 13 are the exception file's `scene … home` lines | `apartments.md` |
+| 13.393 | A quest's "unseen" condition reads a combat state (the host's V by default, or a named NPC), never detection; a guest's detection counts through the NPC it puts in combat | `story.md` |
 
 ## Top traps (one line each)
 

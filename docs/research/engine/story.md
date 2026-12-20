@@ -3091,3 +3091,31 @@ last point.
   whatever its run had put in the others, up to 4096 signals per freeze's
   end. It calls `0x142c42cc0` on it after `ExecutePath` now (a hash, found
   with `CreateContext`; missing: the freeze stays off).
+
+### 13.393 A quest's "unseen" condition: what it reads, against a guest's detection (2026-12-19, every quest phase and scene of the 2.51 archive cache read with `tools/archive/cr2w.py`, 7299 of 11830 files; not run)
+
+- **No quest condition reads detection.** Of the condition classes whose
+  name speaks of combat, detection, security, alert or stealth, the quest
+  phases use `questCharacterCombat_ConditionType` (1565 in phases, 1948
+  with scenes), `questCharacterTriggeredCombatInSecuritySystem_ConditionType`
+  (11, open-world street violence scenes) and one `CombatPSMPrereq`
+  (mq058); the scenes `scnCheckPlayerCombatInterruptCondition` (139) and
+  `…ReturnCondition` (127). A stealth objective ("don't get spotted")
+  fails on a combat state. [2.51-static]
+- **Whose combat state.** 997 of the phases' combat conditions keep every
+  property at its default (`isPlayer`, written false where it is not:
+  the default is the player, the host's V on the host); the rest name an
+  NPC or a community by `objectRef` (q301's crash site, q305's bunker
+  robots, a cyberpsycho…). [2.51-static]
+- **So, for a guest**: its detection counts when it puts a named NPC
+  into combat (the quest's NPCs are the host's, their AI the host's: a
+  guest's V is their native target, `combat.md`), or the host's V into
+  combat; a guest seen by an NPC the condition does not name, with the
+  host's V calm, fails nothing. Whether the host's V enters combat when an
+  NPC near it fights a guest is the probe `story-probe-unseen` (test
+  queries `combat`, `npc N combat`). No rule in core until it answers.
+- **The other probes of plan 11** have no static answer: a braindance's
+  layers on a watcher (the editor's effects are the host's own render, the
+  watcher's picture a camera of its game), the host's reload after the
+  credits (§13.349 kept the session for a reload in play), the game's own
+  fade (no script lever, §13.160): each needs the game.

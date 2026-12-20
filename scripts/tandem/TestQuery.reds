@@ -248,6 +248,21 @@ public class TandemTestQuery {
           value = TandemTestQuery.Health(game, npc);
         }
       }
+    } else if Equals(what, "combat") {
+      // Our V's combat state, the one a quest's character combat condition
+      // reads by default (isPlayer; research story.md §13.393).
+      if IsDefined(player) {
+        value = player.IsInCombat() ? "combat" : "calm";
+      }
+    } else if Equals(what, "npc") && count > 4 && Equals(words[4], "combat") {
+      // One NPC's combat state here (a quest's condition on a named NPC).
+      let fights = system.Npcs();
+      if IsDefined(fights) {
+        let puppet = GameInstance.FindEntityByID(game, fights.EntityOfNpc(Cast<Uint32>(StringToInt(arg, 0)))) as ScriptedPuppet;
+        if IsDefined(puppet) {
+          value = NPCPuppet.IsInCombat(puppet) ? "combat" : "calm";
+        }
+      }
     } else if Equals(what, "npc") && count > 4 && Equals(words[4], "outcome") {
       // Its body here: up, down, dead or none (Npcs.reds OutcomeOf).
       let shown = system.Npcs();
