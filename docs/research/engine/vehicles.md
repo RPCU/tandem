@@ -1677,3 +1677,30 @@ transform)` (final.reds 2.51:127301; native on `entSlotComponent`) on
   `Vehicles.reds` `OccupantSlot`; scenarios `spectate-ride`,
   `spectate-ride-av`. Whether the mount on `trunk_body` holds a player
   (not a dead NPC) on a moving car stays [unverified] (§13.27).
+
+### 13.417 A vehicle's horn before its attach: `ToggleHorn` reads a component the attach sets up (2026-12-20, a guest's minidump and the 2.51 exe with `tools/re`; not run)
+
+- **The crash.** A guest, 0.25 s after it spawned a proxy of a host's
+  crowd car: access violation reading 0x950 at `0x14264D944`, on the
+  script thread. Script frames: `TandemTraffic.Drive` →
+  `FollowSignals` (locals: word 16, the horn bit alone) →
+  `vehicleBaseObject.ToggleHorn(true)`. [2.51-offline]
+- **`ToggleHorn`** (handler `0x142635720`, function object `0x1462EC228`,
+  registered just before `ToggleSiren`'s): with `toggle` true it calls
+  `0x14264D920` on the vehicle's +0x608, a native object of its own (no
+  RTTI). That reads +0x138 (the vehicle), then +0x948/+0x950 of it,
+  when its byte +0x448 is 2. [2.51-offline]
+- **+0x608's object** is built with +0x138 null and +0x448 at 2
+  (`0x142644950`). `0x142644CF0` sets +0x138 (the only writer found
+  beside it), called by `0x142618E70`, the base vehicle's attach. The
+  vehicle's vtable +0x160 (`0x14265B580`, entity attach) calls
+  `0x142618E70` first. `ToggleSiren` (`0x1426357F0`) never reads +0x138.
+  [2.51-offline]
+- **Entity attach** (`0x1417AC190`): status +0x156 = 3, the components'
+  attach (vtable +0x180), the entity's +0x160, then status 4.
+  `Entity.IsAttached` is status == 4 (2.50 handler `0x140C92AB0`). An
+  entity that `DynamicEntitySystem.GetEntity` returns can be short of
+  that. Once `IsAttached` is true, the horn's object is set up.
+  [2.51-offline]
+- **In tandem**, `TandemTraffic.Drive` takes a proxy's body only once it
+  is attached (`Traffic.reds`).

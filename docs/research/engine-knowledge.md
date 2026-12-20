@@ -294,6 +294,7 @@ found through this table, each number once.
 | 13.414 | Seeing through another camera with no takeover object: the takeover's hold on V (`NoCameraControl`, the third-person body, the audio listener, `camera_mask`), its axes' scale (0.10 mouse, 3.50 stick, by the zoom), the proxy executor a surveillance camera's alone (`TryGetControlledProxy`), the targeting look-at native | `devices.md` |
 | 13.415 | A scene's sections, its fades, a held prop's grip, from outside it: the scene system's listener registry (vtable +0x268/+0x288), delivery by slot 1 with the instance, section events (0x50: path +0x20, kind 0x10 +0x30, CName +0x40, left +0x48); quest fades by RTTI; the watch camera's DoF not reachable; no scene letterbox; a held prop's grip settable by script | `story.md` |
 | 13.416 | Why deleting a car someone had just left froze the game: `RemoveEntity` disposes of it on the caller's thread, §13.157's double detach beside the scene's detach phase (§13.6's freeze); removed only on the game thread's frame through the dispose gate, nobody in it for 5 s | `vehicles.md` |
+| 13.417 | A vehicle's horn before its attach: `ToggleHorn` (`0x142635720`) reads +0x608's +0x138, null until the vehicle's attach (vtable +0x160 → `0x142618E70` → `0x142644CF0`); entity attach sets status 4 after it, so `IsAttached` guards it | `vehicles.md` |
 
 ## Top traps (one line each)
 
