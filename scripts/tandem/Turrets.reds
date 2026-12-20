@@ -459,7 +459,7 @@ public class TandemTurrets extends ScriptableSystem {
       let camera = GameInstance.FindEntityByID(this.GetGameInstance(), watch.entity) as SurveillanceCamera;
       let follows = IsDefined(camera) && IsDefined(ours) && camera.GetCurrentlyFollowedTarget() == ours && !TandemDevices.Turned(camera.GetDevicePS());
       if !follows {
-        TandemObjects.Fire(watch.entity, 4, 0u, 0u, EntityID.FromHash(0ul), new Vector4(0.0, 0.0, 0.0, 1.0));
+        TandemObjects.Fire(watch.entity, 4, 0u, 0u, EntityID.FromHash(0ul), Vector4(0.0, 0.0, 0.0, 1.0));
         TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(watch.entity)) lost our V: said to the host");
         ArrayErase(this.m_cameras, i);
       }

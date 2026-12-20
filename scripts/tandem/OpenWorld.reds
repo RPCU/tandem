@@ -247,7 +247,7 @@ public class TandemOpenWorld {
     for pin in wanted {
       if !ArrayContains(this.m_runningMarkers, pin.marker) {
         let label = TandemText.F("OpenWorld-HostRunning", this.m_story.NameOf(host));
-        ArrayPush(this.m_runningIds, comms.PlaceMarker(new Vector4(pin.x, pin.y, pin.z, 1.0), n"dynamic_event", label, host));
+        ArrayPush(this.m_runningIds, comms.PlaceMarker(Vector4(pin.x, pin.y, pin.z, 1.0), n"dynamic_event", label, host));
         ArrayPush(this.m_runningMarkers, pin.marker);
         TandemNative.Log(s"openworld: the host's running activity \(pin.marker) shown on our map at (\(pin.x), \(pin.y), \(pin.z))");
       }

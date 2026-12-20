@@ -38,7 +38,7 @@ public class TandemJoinNotes {
         }
       }
     }
-    return new Vector2(Cast<Float>(done), ep1 ? 1.0 : 0.0);
+    return Vector2(Cast<Float>(done), ep1 ? 1.0 : 0.0);
   }
 
   // ---- host ----

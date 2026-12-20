@@ -49,11 +49,11 @@ public class TandemPathTest extends DelayCallback {
       return true;
     }
     let through = nearest.GetWorldPosition();
-    let direction = Vector4.Normalize(new Vector4(through.X - from.X, through.Y - from.Y, 0.0, 0.0));
-    let to = new Vector4(through.X + direction.X * 3.0, through.Y + direction.Y * 3.0, through.Z, 1.0);
-    let target = new WorldPosition();
+    let direction = Vector4.Normalize(Vector4(through.X - from.X, through.Y - from.Y, 0.0, 0.0));
+    let to = Vector4(through.X + direction.X * 3.0, through.Y + direction.Y * 3.0, through.Z, 1.0);
+    let target = WorldPosition();
     WorldPosition.SetVector4(target, to);
-    let spec = new AIPositionSpec();
+    let spec = AIPositionSpec();
     AIPositionSpec.SetWorldPosition(spec, target);
     let move = new AIMoveToCommand();
     move.movementTarget = spec;
