@@ -558,7 +558,7 @@ public class TandemComms {
 
   private func ShowMark(e: TandemCommsEvent) -> Void {
     this.HideMark(e.player, e.id);
-    let at = new Vector4(e.x, e.y, e.z, 1.0);
+    let at = Vector4(e.x, e.y, e.z, 1.0);
     let ours = e.player == this.m_you;
     let data = new TandemCommsMappinData();
     data.icon = TandemComms.Icon(e.type);
@@ -671,18 +671,18 @@ public class TandemComms {
   // else half a metre above the object.
   private func RegisterOn(target: ref<GameObject>, data: ref<TandemCommsMappinData>) -> NewMappinID {
     let slot = n"";
-    let offset = new Vector3(0.0, 0.0, 0.5);
+    let offset = Vector3(0.0, 0.0, 0.5);
     if IsDefined(target as VehicleObject) {
       slot = n"vehMappin";
-      offset = new Vector3(0.0, 0.0, 0.0);
+      offset = Vector3(0.0, 0.0, 0.0);
     } else {
       let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
       let slots = target.GetUISlotComponent();
       if IsDefined(slots) && slots.GetSlotTransform(n"roleMappin", transform) {
         slot = n"roleMappin";
-        offset = new Vector3(0.0, 0.0, 0.0);
+        offset = Vector3(0.0, 0.0, 0.0);
       } else if IsDefined(target as ScriptedPuppet) || IsDefined(target as PlayerPuppet) {
-        offset = new Vector3(0.0, 0.0, 2.0);
+        offset = Vector3(0.0, 0.0, 2.0);
       }
     }
     return GameInstance.GetMappinSystem(this.m_game).RegisterMappinWithObject(this.Data(data), target, slot, offset);
@@ -1122,7 +1122,7 @@ public class TandemComms {
     let mappins = GameInstance.GetMappinSystem(this.m_game);
     let id = mappins.GetManuallyTrackedMappinID();
     let kind = 0;
-    let at = new Vector4(0.0, 0.0, 0.0, 1.0);
+    let at = Vector4(0.0, 0.0, 0.0, 1.0);
     if id.value != 0ul {
       let mappin = mappins.GetMappin(id);
       if IsDefined(mappin) && !TandemComms.IsOurs(mappin.GetVariant()) && !TandemMarkers.IsOurs(mappin.GetVariant()) {
@@ -1133,7 +1133,7 @@ public class TandemComms {
       let objective = this.TrackedObjective();
       if objective.W > 0.5 {
         kind = 3;
-        at = new Vector4(objective.X, objective.Y, objective.Z, 1.0);
+        at = Vector4(objective.X, objective.Y, objective.Z, 1.0);
       }
     }
     TandemCommsNative.SetWaypoint(kind, at);
@@ -1145,7 +1145,7 @@ public class TandemComms {
   // Not on a frozen guest: its tracked entry is the host's, already shown
   // by every frozen game's journal and by the host's own Waypoint.
   private func TrackedObjective() -> Vector4 {
-    let none = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let none = Vector4(0.0, 0.0, 0.0, 0.0);
     let story = TandemStorySystem.Get(this.m_game);
     if IsDefined(story) && story.Mirroring() {
       return none;
@@ -1168,7 +1168,7 @@ public class TandemComms {
     let best = none;
     let bestDistance = -1.0;
     for position in positions {
-      let at = new Vector4(position.X, position.Y, position.Z, 1.0);
+      let at = Vector4(position.X, position.Y, position.Z, 1.0);
       let distance = Vector4.Distance(from, at);
       if bestDistance < 0.0 || distance < bestDistance {
         best = at;
@@ -1223,7 +1223,7 @@ public class TandemComms {
     let waypoint = new TandemCommsWaypoint();
     waypoint.player = e.player;
     waypoint.kind = e.type;
-    waypoint.position = new Vector4(e.x, e.y, e.z, 1.0);
+    waypoint.position = Vector4(e.x, e.y, e.z, 1.0);
     let data = new TandemCommsMappinData();
     data.player = e.player;
     data.icon = e.type == 1 ? n"dynamic_event" : n"quest";
@@ -1414,7 +1414,7 @@ public class TandemComms {
       TandemNative.Log(s"comms: \(ArraySize(this.m_marks)) ping marker(s), \(ArraySize(this.m_waypoints)) waypoint marker(s) here");
       for mark in this.m_marks {
         let mappin = GameInstance.GetMappinSystem(this.m_game).GetMappin(mark.mappin);
-        let at = IsDefined(mappin) ? mappin.GetWorldPosition() : new Vector4(0.0, 0.0, 0.0, 0.0);
+        let at = IsDefined(mappin) ? mappin.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 0.0);
         TandemNative.Log(s"comms: ping \(mark.id) of player \(mark.player) (\(TandemComms.Word(mark.kind))) at (\(at.X), \(at.Y), \(at.Z)), visible \(IsDefined(mappin) && mappin.IsVisible())");
       }
       for player in this.m_system.PuppetPlayers() {

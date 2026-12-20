@@ -300,7 +300,7 @@ public abstract class TandemSeats {
     }
     let at = TandemVehicles.InCar(car, body.GetWorldPosition());
     let seat = TandemVehicles.SeatInCar(car, puppet.seatedSlot);
-    let off = seat.W > 0.0 ? Vector4.Length(at - new Vector4(seat.X, seat.Y, seat.Z, 0.0))
+    let off = seat.W > 0.0 ? Vector4.Length(at - Vector4(seat.X, seat.Y, seat.Z, 0.0))
       : AbsF(at.X) > 1.5 || AbsF(at.Y) > 2.5 || at.Z < -1.0 || at.Z > 2.0 ? Vector4.Length(at) : 0.0;
     if off <= 0.5 {
       puppet.seatTries = 0;

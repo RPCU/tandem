@@ -130,7 +130,7 @@ public abstract class TandemVehicles {
     let right = vehicle.GetWorldRight();
     let sides = [2.5, -2.5];
     for side in sides {
-      let beside = new Vector4(center.X + right.X * side, center.Y + right.Y * side, center.Z, 1.0);
+      let beside = Vector4(center.X + right.X * side, center.Y + right.Y * side, center.Z, 1.0);
       let ground = navigation.FindPointInSphereForCharacter(beside, 2.0, child);
       if Equals(ground.status, worldNavigationRequestStatus.OK) {
         let at = ground.point;
@@ -138,7 +138,7 @@ public abstract class TandemVehicles {
         return at;
       }
     }
-    return new Vector4(center.X, center.Y, center.Z + 2.0, 1.0);
+    return Vector4(center.X, center.Y, center.Z + 2.0, 1.0);
   }
 
   // Carries `child` with `parent` from where it stands now (a V riding
@@ -217,16 +217,16 @@ public abstract class TandemVehicles {
       let seat: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
       if IsDefined(slots) && slots.GetSlotTransform(slot, seat) {
         let d = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(seat)) - car.GetWorldPosition();
-        return new Vector4(Vector4.Dot(d, car.GetWorldRight()), Vector4.Dot(d, car.GetWorldForward()), Vector4.Dot(d, car.GetWorldUp()), 1.0);
+        return Vector4(Vector4.Dot(d, car.GetWorldRight()), Vector4.Dot(d, car.GetWorldForward()), Vector4.Dot(d, car.GetWorldUp()), 1.0);
       }
     }
-    return new Vector4(0.0, 0.0, 0.0, 0.0);
+    return Vector4(0.0, 0.0, 0.0, 0.0);
   }
 
   // Along (Y), across (X) and up (Z) the car, from its origin.
   public static func InCar(car: ref<GameObject>, world: Vector4) -> Vector4 {
     let d = world - car.GetWorldPosition();
-    return new Vector4(Vector4.Dot(d, car.GetWorldRight()), Vector4.Dot(d, car.GetWorldForward()), Vector4.Dot(d, car.GetWorldUp()), 0.0);
+    return Vector4(Vector4.Dot(d, car.GetWorldRight()), Vector4.Dot(d, car.GetWorldForward()), Vector4.Dot(d, car.GetWorldUp()), 0.0);
   }
 
   // Someone of our world wants `slot` of `vehicle`, where `child` sits or

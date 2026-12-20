@@ -337,7 +337,7 @@ public class TandemContests {
   // is the tick's (Tick).
   public func DroppedInPipeline(npc: Uint32, by: Uint32, you: Uint32) -> Void {
     if this.Counted(npc, by, you) {
-      TandemStreaming.QueuePoint(TandemPointKind.ContestDropped(), EntityID.FromHash(0ul), EntityID.FromHash(0ul), n"None", new Vector4(0.0, 0.0, 0.0, 0.0), Cast<Int32>(npc));
+      TandemStreaming.QueuePoint(TandemPointKind.ContestDropped(), EntityID.FromHash(0ul), EntityID.FromHash(0ul), n"None", Vector4(0.0, 0.0, 0.0, 0.0), Cast<Int32>(npc));
     }
   }
 

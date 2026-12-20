@@ -203,7 +203,7 @@ public class TandemTakedowns extends ScriptableSystem {
     news.record = TDBID.None();
     news.entity = EntityID.FromHash(0ul);
     news.amount = 0.0;
-    news.direction = new Vector4(0.0, 0.0, 0.0, 0.0);
+    news.direction = Vector4(0.0, 0.0, 0.0, 0.0);
     news.stillHeld = how;
     TandemStreaming.QueueObject(TandemObjectKind.Takedown(), news, 0.0, 0.0);
   }
@@ -957,7 +957,7 @@ public class TandemTakedowns extends ScriptableSystem {
       this.Forget(event.npc);
       if kind == 9 {
         this.NoteActor(event.npc, event.player);
-        TandemTakedowns.Throw(game, body, puppet, new Vector4(event.dx, event.dy, event.dz, 0.0));
+        TandemTakedowns.Throw(game, body, puppet, Vector4(event.dx, event.dy, event.dz, 0.0));
       }
       this.Announce(event.npc, 0u, 0, n"None");
       TandemNative.Log(s"takedowns: \(event.npc) \(kind == 9 ? "thrown" : "dropped") by player \(event.player)");
@@ -1290,7 +1290,7 @@ public class TandemTakedowns extends ScriptableSystem {
     let noEntity = EntityID.FromHash(0ul);
     let forward = player.GetWorldForward();
     let health = GameInstance.GetStatPoolsSystem(this.GetGameInstance()).GetStatPoolValue(Cast<StatsObjectID>(target.GetEntityID()), gamedataStatPoolType.Health, true) / 100.0;
-    this.Act(player, target, kind, name, none, noEntity, health, new Vector4(forward.X * 100.0, forward.Y * 100.0, 20.0, 0.0));
+    this.Act(player, target, kind, name, none, noEntity, health, Vector4(forward.X * 100.0, forward.Y * 100.0, 20.0, 0.0));
   }
 }
 
@@ -1318,7 +1318,7 @@ public final static func FillTakedownData(executionOwner: wref<GameObject>, acti
     if kind != 0 {
       let none = TDBID.None();
       let noEntity = EntityID.FromHash(0ul);
-      TandemTakedowns.Get(activator.GetGame()).OurAction(activator, target, kind, effectTag, none, noEntity, 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+      TandemTakedowns.Get(activator.GetGame()).OurAction(activator, target, kind, effectTag, none, noEntity, 0.0, Vector4(0.0, 0.0, 0.0, 0.0));
     }
   }
   return result;
@@ -1344,7 +1344,7 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   } else {
     let none = TDBID.None();
     let noEntity = EntityID.FromHash(0ul);
-    takedowns.OurAction(scriptInterface.executionOwner, this.stateMachineInitData.target, 2, n"BreakFree", none, noEntity, 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+    takedowns.OurAction(scriptInterface.executionOwner, this.stateMachineInitData.target, 2, n"BreakFree", none, noEntity, 0.0, Vector4(0.0, 0.0, 0.0, 0.0));
   }
 }
 
@@ -1356,7 +1356,7 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   if takedowns.IsOurs(this.stateMachineInitData.target, 1) {
     let none = TDBID.None();
     let noEntity = EntityID.FromHash(0ul);
-    takedowns.OurAction(scriptInterface.executionOwner, this.stateMachineInitData.target, 2, n"ReleasePrey", none, noEntity, 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+    takedowns.OurAction(scriptInterface.executionOwner, this.stateMachineInitData.target, 2, n"ReleasePrey", none, noEntity, 0.0, Vector4(0.0, 0.0, 0.0, 0.0));
   }
 }
 
@@ -1372,7 +1372,7 @@ public final func PlayFinisherGameEffect(const targetPuppet: ref<GameObject>, in
     let record = IsDefined(weapon) ? ItemID.GetTDBID(weapon.GetItemID()) : TDBID.None();
     let noEntity = EntityID.FromHash(0ul);
     let health = GameInstance.GetStatPoolsSystem(instigator.GetGame()).GetStatPoolValue(Cast<StatsObjectID>(targetPuppet.GetEntityID()), gamedataStatPoolType.Health, true) / 100.0;
-    TandemTakedowns.Get(instigator.GetGame()).OurAction(instigator, targetPuppet, 6, finisherName, record, noEntity, health, new Vector4(0.0, 0.0, 0.0, 0.0));
+    TandemTakedowns.Get(instigator.GetGame()).OurAction(instigator, targetPuppet, 6, finisherName, record, noEntity, health, Vector4(0.0, 0.0, 0.0, 0.0));
   }
   return played;
 }
@@ -1383,7 +1383,7 @@ private final func TriggerNewPerkFinisherBluntHold(playerPuppet: ref<PlayerPuppe
   wrappedMethod(playerPuppet, npcPuppet);
   let none = TDBID.None();
   let noEntity = EntityID.FromHash(0ul);
-  TandemTakedowns.Get(this.GetGame()).OurAction(playerPuppet, npcPuppet, 6, n"tandem_blunt_hold", none, noEntity, 1.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+  TandemTakedowns.Get(this.GetGame()).OurAction(playerPuppet, npcPuppet, 6, n"tandem_blunt_hold", none, noEntity, 1.0, Vector4(0.0, 0.0, 0.0, 0.0));
 }
 
 // Carrying: the body's CarriedObject state machine (owner: the body,
@@ -1394,7 +1394,7 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
   wrappedMethod(stateContext, scriptInterface);
   let none = TDBID.None();
   let noEntity = EntityID.FromHash(0ul);
-  TandemTakedowns.Get(scriptInterface.GetGame()).OurAction(scriptInterface.executionOwner, scriptInterface.owner, 7, n"None", none, noEntity, 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+  TandemTakedowns.Get(scriptInterface.GetGame()).OurAction(scriptInterface.executionOwner, scriptInterface.owner, 7, n"None", none, noEntity, 0.0, Vector4(0.0, 0.0, 0.0, 0.0));
 }
 
 @wrapMethod(DropEvents)
@@ -1404,7 +1404,7 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
   if takedowns.IsOurs(scriptInterface.owner, 2) {
     let none = TDBID.None();
     let noEntity = EntityID.FromHash(0ul);
-    takedowns.OurAction(scriptInterface.executionOwner, scriptInterface.owner, 8, n"None", none, noEntity, 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+    takedowns.OurAction(scriptInterface.executionOwner, scriptInterface.owner, 8, n"None", none, noEntity, 0.0, Vector4(0.0, 0.0, 0.0, 0.0));
   }
 }
 
@@ -1510,6 +1510,6 @@ public abstract class TandemDisposal {
   public static func Sent(device: ref<DisposalDevice>, body: wref<NPCPuppet>, how: CName) -> Void {
     let game = device.GetGame();
     let none = TDBID.None();
-    TandemTakedowns.Get(game).OurAction(GetPlayer(game), body, 10, how, none, device.GetEntityID(), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+    TandemTakedowns.Get(game).OurAction(GetPlayer(game), body, 10, how, none, device.GetEntityID(), 0.0, Vector4(0.0, 0.0, 0.0, 0.0));
   }
 }

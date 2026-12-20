@@ -922,7 +922,7 @@ public class TandemActivities {
         TandemNative.HoldPuppet(busy.player, true);
         busy.held = true;
       }
-      let at = new Vector4(busy.state.x, busy.state.y, busy.state.z, 1.0);
+      let at = Vector4(busy.state.x, busy.state.y, busy.state.z, 1.0);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, at, TandemYawAngles(Rad2Deg(busy.state.yaw)));
       busy.placed = true;
       busy.placedAt = this.m_now;

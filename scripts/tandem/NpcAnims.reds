@@ -548,7 +548,7 @@ public class TandemSpot {
     // position given there played the workspot 2.3 km away, rotated about
     // the entity (a seated proxy gone from its bench, 2026-11-23). At the
     // entity's origin: where the body stands.
-    spot.SetLocalTransform(new Vector4(0.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    spot.SetLocalTransform(Vector4(0.0, 0.0, 0.0, 1.0), Quaternion(0.0, 0.0, 0.0, 1.0));
     if hold != 0u {
       TandemNative.HoldPuppet(hold, true);
     }
@@ -1197,7 +1197,7 @@ public class TandemNpcAnims {
     let moved = bestDistance > 50.0;
     if moved {
       let keep = 40.0 / bestDistance;
-      let to = new Vector4(at.X + (from.X - at.X) * keep, at.Y + (from.Y - at.Y) * keep, at.Z + (from.Z - at.Z) * keep, 1.0);
+      let to = Vector4(at.X + (from.X - at.X) * keep, at.Y + (from.Y - at.Y) * keep, at.Z + (from.Z - at.Z) * keep, 1.0);
       TandemTravel.ExpectMove(this.m_game);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
     }
@@ -1253,7 +1253,7 @@ public class TandemNpcAnims {
         let presence = TandemPresenceSync.Of(body.GetGame());
         let weapon = TandemPresenceSync.WeaponOf(body, false);
         if IsDefined(presence) && IsDefined(weapon) && weapon.IsAttached() && (shot.effect == 15 || shot.effect == 16 || shot.effect == 17) {
-          if presence.Bullet(body, weapon, new Vector4(shot.x, shot.y, shot.z, 1.0), now) {
+          if presence.Bullet(body, weapon, Vector4(shot.x, shot.y, shot.z, 1.0), now) {
             this.m_bullets += 1;
             if this.m_bullets == 1 || this.m_bullets % 50 == 0 {
               TandemNative.Log(s"bullet: npc \(shot.npc)'s shot \(this.m_bullets) drawn from its proxy's weapon to (\(shot.x) \(shot.y) \(shot.z))");

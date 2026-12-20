@@ -230,7 +230,7 @@ public class TandemReactionsSync {
 
   private func Show(body: ref<NPCPuppet>, reaction: TandemNpcReaction, you: Uint32) -> Void {
     let type = reaction.type;
-    let way = new Vector4(reaction.x, reaction.y, reaction.z, 0.0);
+    let way = Vector4(reaction.x, reaction.y, reaction.z, 0.0);
     if type == 0 {
       body.QueueEvent(CreateDisableRagdollEvent(n"tandem_host"));
       // Its ragdoll's entry back: kept, a later death of this NPC with no
@@ -372,7 +372,7 @@ public class TandemReactionsSync {
 protected final func SendTwitchDataToAnimationGraph() -> Void {
   TandemNative.HookRan(n"HitReactions.HitReactionComponent.SendTwitchDataToAnimationGraph");
   wrappedMethod();
-  TandemReactionsSync.Started(this.GetOwner(), this.m_animHitReaction, 1, this.GetHitInstigator(), new Vector4(0.0, 0.0, 0.0, 0.0));
+  TandemReactionsSync.Started(this.GetOwner(), this.m_animHitReaction, 1, this.GetHitInstigator(), Vector4(0.0, 0.0, 0.0, 0.0));
 }
 
 // Impact, stagger, pain, knockdown, guard break, block, parry, bump: the
@@ -387,7 +387,7 @@ private final func SendDataToAnimationGraph(context: ScriptExecutionContext) -> 
   if IsDefined(component) {
     let data = component.GetHitReactionData();
     if IsDefined(data) {
-      TandemReactionsSync.Started(owner, data, data.hitType, component.GetHitInstigator(), new Vector4(0.0, 0.0, 0.0, 0.0));
+      TandemReactionsSync.Started(owner, data, data.hitType, component.GetHitInstigator(), Vector4(0.0, 0.0, 0.0, 0.0));
     }
   }
 }
@@ -401,7 +401,7 @@ protected func PlayHitReactionAction(context: ScriptExecutionContext) -> Bool {
   let owner = ScriptExecutionContext.GetOwner(context) as NPCPuppet;
   let component = IsDefined(owner) ? owner.GetHitReactionComponent() : null;
   if IsDefined(component) && IsDefined(this.m_hitData) {
-    TandemReactionsSync.Started(owner, this.m_hitData, 7, component.GetHitInstigator(), new Vector4(0.0, 0.0, 0.0, 0.0));
+    TandemReactionsSync.Started(owner, this.m_hitData, 7, component.GetHitInstigator(), Vector4(0.0, 0.0, 0.0, 0.0));
   }
   return played;
 }
@@ -413,7 +413,7 @@ protected cb func OnRagdollEnabledEvent(evt: ref<RagdollNotifyEnabledEvent>) -> 
   let result = wrappedMethod(evt);
   if TandemNative.IsStarted() && TandemOwn.Entity(this.GetGame(), this.GetEntityID()) {
     let component = this.GetHitReactionComponent();
-    let way = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let way = Vector4(0.0, 0.0, 0.0, 0.0);
     if IsDefined(component) {
       way = component.GetOverridenHitDirection() * MaxF(component.GetRagdollImpulse(), 1.0);
     }
@@ -427,7 +427,7 @@ protected cb func OnRagdollDisabledEvent(evt: ref<RagdollNotifyDisabledEvent>) -
   TandemNative.HookRan(n"HitReactions.NPCPuppet.OnRagdollDisabledEvent");
   let result = wrappedMethod(evt);
   if TandemNative.IsStarted() && TandemOwn.Entity(this.GetGame(), this.GetEntityID()) {
-    TandemReactionsSync.Started(this, null, 0, null, new Vector4(0.0, 0.0, 0.0, 0.0));
+    TandemReactionsSync.Started(this, null, 0, null, Vector4(0.0, 0.0, 0.0, 0.0));
   }
   return result;
 }

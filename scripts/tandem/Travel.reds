@@ -408,7 +408,7 @@ public class TandemTravel {
     this.m_arriveWatch = (kind & 2) != 0;
     this.m_arriveCurtain = false;
     this.BeginTrip(TDBID.None(), 0ul, host);
-    this.TeleportHidden(local, new Vector4(spot.X, spot.Y, spot.Z, 1.0), spot.W);
+    this.TeleportHidden(local, Vector4(spot.X, spot.Y, spot.Z, 1.0), spot.W);
     TandemNative.Log(s"arrival: joining \(name) behind the fast travel's loading screen (\(RoundF(distance)) m)\((kind & 1) != 0 ? ", at its scene's edge" : "")\(this.m_arriveWatch ? ", watching its moment" : "")");
   }
 
@@ -671,7 +671,7 @@ public class TandemTravel {
       return;
     }
     this.m_partner = e.player;
-    let at = new Vector4(e.x, e.y, e.z, 1.0);
+    let at = Vector4(e.x, e.y, e.z, 1.0);
     if e.reason == 0 && TDBID.IsValid(e.point) {
       this.NoteArrival(e.player, e.point, e.marker, at);
     }
@@ -971,7 +971,7 @@ public class TandemTravel {
   // Two metres behind a player at `at` facing `yaw`. The game's forward is
   // +Y turned by yaw: (-sin, cos).
   private func Behind(at: Vector4, yaw: Float) -> Vector4 {
-    return new Vector4(at.X + SinF(yaw) * 2.0, at.Y - CosF(yaw) * 2.0, at.Z, 1.0);
+    return Vector4(at.X + SinF(yaw) * 2.0, at.Y - CosF(yaw) * 2.0, at.Z, 1.0);
   }
 
   // A teleport hidden as a fast travel is (FastTravelSystem.PerformFastTravel,
@@ -1153,7 +1153,7 @@ public class TandemTravel {
         let x = words[2];
         let y = words[3];
         let z = words[4];
-        let to = new Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
+        let to = Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, to, TandemYawAngles(0.0));
         TandemNative.Log(s"travel: (test) our V taken to (\(to.X), \(to.Y), \(to.Z))");
       }
