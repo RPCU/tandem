@@ -303,6 +303,29 @@ TEST_CASE("the melee grabs that find a player alone land only on their target's 
   CHECK_FALSE(combat::OnlyTargetsGameLands("", ""));
 }
 
+TEST_CASE("a boss's grab at a puppet is decided by its owner's sweep, once") {
+  using combat::GrabStep;
+  using combat::OwnersGrab;
+  // The puppet carries V's capsule: held while the attack may still find it.
+  CHECK(OwnersGrab(true, false, 0.f) == GrabStep::Hold);
+  CHECK(OwnersGrab(true, false, combat::kOwnersGrabWindow - 0.01f) == GrabStep::Hold);
+  // Its sweep found the puppet: handed to that V's game, which plays V's half.
+  CHECK(OwnersGrab(true, true, 0.5f) == GrabStep::Send);
+  CHECK(OwnersGrab(true, true, 10.f) == GrabStep::Send);
+  // Missed on the owner's game: no grab on any game.
+  CHECK(OwnersGrab(true, false, combat::kOwnersGrabWindow) == GrabStep::Drop);
+  // Not the owner's to decide (no capsule, owner_grab = off, the capsule
+  // never found): handed at once, as before.
+  CHECK(OwnersGrab(false, false, 0.f) == GrabStep::Send);
+  CHECK(OwnersGrab(false, false, 10.f) == GrabStep::Send);
+
+  CHECK(combat::OwnerDecidesGrab(true, true, 0));
+  CHECK(combat::OwnerDecidesGrab(true, true, combat::kGrabMissesToFallBack - 1));
+  CHECK_FALSE(combat::OwnerDecidesGrab(true, true, combat::kGrabMissesToFallBack));
+  CHECK_FALSE(combat::OwnerDecidesGrab(false, true, 0));
+  CHECK_FALSE(combat::OwnerDecidesGrab(true, false, 0));
+}
+
 TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {
   // The boss's grab blows while our V is held in its workspot (boss-animals).
   CHECK(combat::KeepsProxyHit(true, true));

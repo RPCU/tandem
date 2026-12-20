@@ -87,6 +87,15 @@ struct TandemCombatRules : Red::IScriptable {
     const char *tag = effectTag.ToString();
     return combat::OnlyTargetsGameLands(name ? name : "", tag ? tag : "");
   }
+  // The NPC's owner: a boss's grab at a puppet, each tick (combat::OwnersGrab):
+  // 0 hand it to that V's game, 1 hold, 2 drop (it missed here).
+  static std::int32_t OwnersGrab(bool ownerDecides, bool landed, float age) {
+    return static_cast<std::int32_t>(combat::OwnersGrab(ownerDecides, landed, age));
+  }
+  // Whether our sweep decides a boss's grab at a puppet (combat::OwnerDecidesGrab).
+  static bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t missesInARow) {
+    return combat::OwnerDecidesGrab(ownerGrabOn, puppetHasCapsule, missesInARow);
+  }
   // A stage of a proxy's own hit run here (combat::RunsProxyHitStage): 0
   // damage, 1 hit reaction, 2 status effects and returned damage.
   static bool RunsProxyHitStage(std::int32_t stage, bool onOurV, bool ourVGrabbed, bool defended) {
@@ -149,6 +158,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(KeepsProxyHit);
   RTTI_METHOD(InPairedGrab);
   RTTI_METHOD(OnlyTargetsGameLands);
+  RTTI_METHOD(OwnersGrab);
+  RTTI_METHOD(OwnerDecidesGrab);
   RTTI_METHOD(RunsProxyHitStage);
   RTTI_METHOD(ReportOf);
   RTTI_METHOD(ForwardsEffectOf);

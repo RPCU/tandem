@@ -116,10 +116,13 @@ unlike a camera-authored seat.
   no first-person verdict, no watch, no hold.
 - A scene's pair (q000's corpo grabbing V, tier 3) keeps the rule above:
   the scene's subject, watched or hidden.
-- The boss's half on the game that owns the boss is not played (its grab
-  never met the puppet there, §13.235; the victim's game plays both halves
-  with its proxy): the puppet is pounded where the victim's game puts it,
-  beside the owner's boss.
+- The boss's half on the game that owns the boss: its own grab decided
+  there on the puppet's copy of V's hit capsule, the engine's finisher
+  playing the boss's half against the puppet (`bosses.md`, "A boss's
+  grab"; §13.413); the stream shows V's body in it. Not decided there (no
+  capsule, `owner_grab = off`), the grab never meets the puppet (§13.235;
+  the victim's game plays both halves with its proxy): the puppet is
+  pounded where the victim's game puts it, beside the owner's boss.
 - An empty set is no set (`engine/poses.cpp`, `tools/archive/poses.py`):
   until 2026-12-20 both read a rig listed with no anim set as authored,
   so a grab's workspot read as "authored for this body" and the puppet

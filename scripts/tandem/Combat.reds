@@ -1269,9 +1269,14 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
 }
 
 // A hit on a remote player's puppet: sent to that player's game when it is
-// ours to send, or our blast's share of it to a partner.
+// ours to send, or our blast's share of it to a partner; but a boss's grab
+// of ours that found its capsule and that grab's blows, which that game
+// plays itself (Grabs.reds OwnsHit).
 @addMethod(DamageSystem)
 private final func TandemDealOnPuppet(game: GameInstance, victim: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
+  if TandemGrabs.OwnsHit(game, hitEvent) {
+    return;
+  }
   if TandemCombat.OursToSend(game, hitEvent) && TandemCombat.ForwardsToPlayer(hitEvent, game) {
     TandemCombat.SendPlayerHit(game, victim, hitEvent, this.GetArmorPenetrationValue(hitEvent.attackData.GetWeapon(), hitEvent));
     // Our companions stand by that V (Reactions.reds).
