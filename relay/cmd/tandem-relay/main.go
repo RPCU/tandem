@@ -76,6 +76,14 @@ func serve(args []string) error {
 	regions := fs.String("regions", env("TANDEM_RELAY_REGIONS", ""),
 		"every region's entrance (ip:port), in region order, comma-separated (none: one region)")
 	region := fs.Int("region", 0, "this replica's region, an index in --regions (TANDEM_RELAY_REGION)")
+	fs.StringVar(&cfg.RegionName, "region-name", env("TANDEM_RELAY_REGION_NAME", ""),
+		"this region's label in the co-op menu's Public sessions (\"EU\"; 12 printable ASCII bytes at most; none: the menu names the relay)")
+	fs.IntVar(&cfg.ListBurst, "list-burst", cfg.ListBurst,
+		"lobby list pages one source may ask for at once, then one per --list-interval")
+	fs.DurationVar(&cfg.ListInterval, "list-interval", cfg.ListInterval,
+		"after the burst, one lobby list page per source this often")
+	fs.IntVar(&cfg.MaxListsPerMinute, "max-lists", cfg.MaxListsPerMinute,
+		"lobby list pages per minute, from everyone together, for the whole world (each replica of each region takes its share)")
 	fs.BoolVar(&cfg.ProxyProtocol, "proxy-protocol", env("TANDEM_RELAY_PROXY_PROTOCOL", "") == "on",
 		"behind a tunnel sending PROXY v2 headers (playit.gg): take each client's address from them")
 	trusted := fs.String("trusted-proxies", env("TANDEM_RELAY_TRUSTED_PROXIES", "127.0.0.1/32,::1/128"),
