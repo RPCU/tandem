@@ -19,8 +19,14 @@
 // tick says it): a copy that strayed from it (it bounced off something one game
 // alone has) is put back on the real one's path.
 //
-// The host also sends its NPCs' grenades (kThrowByNpc), launched on the
-// guests from the NPC's proxy: the damage is the host's (PlayerHit).
+// The host also sends its NPCs' grenades and thrown knives (kThrowByNpc),
+// launched on the guests from the NPC's proxy: the damage is the host's
+// (PlayerHit). An NPC's knife (ThrowableKnifeNPC, an item thrown from its
+// hand as a grenade is: AISubActionThrowItem.ThrowItem) flies from the
+// proxy's hand along the real one's course and stops where it stuck; it
+// is never caught by a V here, whose hit is the owner's to say. An NPC's
+// launcher fires through its weapon (AIWeapon.Fire): its rounds are its
+// shots (NpcShot, NpcShotAt), drawn from the proxy's weapon.
 //
 // A thrown knife is retrieved by its owner only: the real one lies in the
 // owner's world (vanilla's pickup), the copies refuse every interaction and
@@ -302,19 +308,33 @@ public class TandemThrows {
     }
   }
 
-  // A projectile that left a hand: ours, our NPC's grenade (an NPC we run:
-  // the host's, or a guest's own, regions.md), or a puppet's copy to bind.
+  // A projectile that left a hand: ours, our NPC's grenade or knife (an
+  // NPC we run: the host's, or a guest's own, regions.md), or a puppet's
+  // copy to bind. A proxy's own throw is a copy (ours bound at its launch).
   private func Shot(news: ref<TandemThrowNews>) -> Void {
     if TandemThrows.IsOurs(this.m_game, news.owner) {
       this.OnOurThrow(news);
-    } else if news.kind == TandemThrows.GrenadeKind() {
-      let npc = TandemThrows.NpcOf(this.m_game, news.owner);
-      if npc != 0u && TandemOwn.Npc(this.m_game, npc) {
+      return;
+    }
+    let npc = TandemThrows.NpcOf(this.m_game, news.owner);
+    if npc != 0u {
+      if TandemThrows.ByNpcKind(news.kind) && TandemOwn.Npc(this.m_game, npc) {
         this.OnNpcThrow(news, npc);
       }
-    } else if TandemCombat.PuppetPlayer(this.m_game, news.owner) != 0u {
+    } else if news.kind != TandemThrows.GrenadeKind() && TandemCombat.PuppetPlayer(this.m_game, news.owner) != 0u {
       this.Bind(news.object, news.owner);
     }
+  }
+
+  // What an NPC throws that the others see: a grenade, a knife.
+  public static func ByNpcKind(kind: Int32) -> Bool {
+    return kind == TandemThrows.GrenadeKind() || kind == TandemThrows.KnifeKind();
+  }
+
+  // A copy whose item its thrower is given in the left hand and launched
+  // from there (LaunchFromHand): a grenade, or an NPC's knife.
+  public static func FromHand(copy: ref<TandemThrowCopy>) -> Bool {
+    return copy.kind == TandemThrows.GrenadeKind() || (copy.kind == TandemThrows.KnifeKind() && (copy.flags & TandemThrows.ByNpcFlag()) != 0);
   }
 
   // Our V's grenade, knife or launcher round left the hand (its OnShoot).
@@ -344,13 +364,14 @@ public class TandemThrows {
     this.SendOurs(copy);
   }
 
-  // The host's NPC threw a grenade: the guests launch it from its proxy.
+  // The host's NPC threw a grenade or a knife: the guests launch it from
+  // its proxy.
   private func OnNpcThrow(news: ref<TandemThrowNews>, npc: Uint32) -> Void {
     let object = news.object;
     let copy = new TandemThrowCopy();
     copy.id = this.m_next;
     this.m_next += 1u;
-    copy.kind = TandemThrows.GrenadeKind();
+    copy.kind = news.kind;
     copy.flags = news.flags | TandemThrows.ByNpcFlag();
     copy.item = news.item;
     copy.origin = Vector4.IsZero(news.origin) ? news.position : news.origin;
@@ -740,9 +761,9 @@ public class TandemThrows {
         // Knives and rounds: their projectile reports in (Bind) within a
         // moment; one that never does was not spawned. A grenade is bound
         // at its launch: gone, it was destroyed before its end.
-        if copy.kind == TandemThrows.GrenadeKind() {
+        if TandemThrows.FromHand(copy) {
           if !copy.ended {
-            this.Once(n"grenadeGone", s"throws: player \(copy.player)'s grenade \(copy.id) launched, its copy gone before its end");
+            this.Once(n"grenadeGone", s"throws: player \(copy.player)'s \(copy.kind == TandemThrows.GrenadeKind() ? "grenade" : "knife") \(copy.id) launched, its copy gone before its end");
           }
           keep = false;
         } else if now - copy.launchedAt > 2.0 {
@@ -807,7 +828,7 @@ public class TandemThrows {
   // proxy keeps its own record's grenades (its corpse's loot): only those
   // beyond what it held before the give go (`keep`).
   private func Spent(copy: ref<TandemThrowCopy>, now: Float) -> Void {
-    if copy.kind != TandemThrows.GrenadeKind() || !copy.given {
+    if !TandemThrows.FromHand(copy) || !copy.given {
       return;
     }
     let thrower = this.ThrowerOf(copy);
@@ -851,7 +872,7 @@ public class TandemThrows {
       return;
     }
     for copy in this.m_copies {
-      if copy.kind == TandemThrows.GrenadeKind() && copy.item == spent.item {
+      if TandemThrows.FromHand(copy) && copy.item == spent.item {
         let theirs = this.ThrowerOf(copy);
         if IsDefined(theirs) && theirs.GetEntityID() == spent.thrower {
           return;
@@ -876,6 +897,9 @@ public class TandemThrows {
     }
     if copy.kind == TandemThrows.GrenadeKind() {
       return this.LaunchGrenade(copy, thrower);
+    }
+    if TandemThrows.FromHand(copy) {
+      return this.LaunchNpcKnife(copy, thrower);
     }
     let launcher = copy.kind == TandemThrows.LauncherKind();
     let item = launcher ? this.LauncherArm(copy, thrower) : GameInstance.GetTransactionSystem(this.m_game).GetItemInSlot(thrower, t"AttachmentSlots.WeaponRight");
@@ -981,24 +1005,8 @@ public class TandemThrows {
   private func LaunchGrenade(copy: ref<TandemThrowCopy>, thrower: ref<GameObject>) -> Bool {
     let transactions = GameInstance.GetTransactionSystem(this.m_game);
     let slot = t"AttachmentSlots.WeaponLeft";
-    let held = transactions.GetItemInSlot(thrower, slot);
-    if !IsDefined(held) || ItemID.GetTDBID(held.GetItemID()) != copy.item {
-      if !copy.given {
-        copy.given = true;
-        this.PutAway(copy, held);
-        transactions.RemoveItemFromSlot(thrower, slot);
-        let id = ItemID.FromTDBID(copy.item);
-        copy.heldBefore = transactions.GetItemQuantity(thrower, id);
-        transactions.GiveItem(thrower, id, 1);
-        transactions.AddItemToSlot(thrower, slot, id);
-      }
-      return false;
-    }
-    // In the slot but still spawning (its entity is there before the slot's
-    // spawn is done): RemoveItemFromSlot destroys it then, whatever its
-    // shouldDestroyEntity says (engine/presence.md §13.97). Launched once
-    // it is done, a frame or a few later.
-    if transactions.IsSlotSpawningItem(thrower, slot, held.GetItemID()) {
+    let held = this.InHand(copy, thrower);
+    if !IsDefined(held) {
       return false;
     }
     let grenade = held as BaseGrenade;
@@ -1036,6 +1044,83 @@ public class TandemThrows {
     }
     // Once per kind of grenade: combat-throw-kinds throws eight in a row.
     this.Once(StringToName(s"grenade \(TandemNames.Of(copy.item))"), s"throws: player \(copy.player)'s grenade \(copy.id) (\(TandemNames.Of(copy.item))) launched from \((copy.flags & TandemThrows.ByNpcFlag()) != 0 ? "its proxy" : "their puppet") at \(Vector4.Length(copy.velocity)) m/s");
+    return true;
+  }
+
+  // The copy's item in the thrower's left hand, its spawn done; null until
+  // then (given at the first ask).
+  private func InHand(copy: ref<TandemThrowCopy>, thrower: ref<GameObject>) -> ref<ItemObject> {
+    let transactions = GameInstance.GetTransactionSystem(this.m_game);
+    let slot = t"AttachmentSlots.WeaponLeft";
+    let held = transactions.GetItemInSlot(thrower, slot);
+    if !IsDefined(held) || ItemID.GetTDBID(held.GetItemID()) != copy.item {
+      if !copy.given {
+        copy.given = true;
+        this.PutAway(copy, held);
+        transactions.RemoveItemFromSlot(thrower, slot);
+        let id = ItemID.FromTDBID(copy.item);
+        copy.heldBefore = transactions.GetItemQuantity(thrower, id);
+        transactions.GiveItem(thrower, id, 1);
+        transactions.AddItemToSlot(thrower, slot, id);
+      }
+      return null;
+    }
+    // In the slot but still spawning (its entity is there before the slot's
+    // spawn is done): RemoveItemFromSlot destroys it then, whatever its
+    // shouldDestroyEntity says (engine/presence.md §13.97). Launched once
+    // it is done, a frame or a few later.
+    if transactions.IsSlotSpawningItem(thrower, slot, held.GetItemID()) {
+      return null;
+    }
+    return held;
+  }
+
+  // An NPC's thrown knife: the item from the proxy's left hand, as the AI
+  // throws it (AISubActionThrowItem.ThrowItem), along the real one's
+  // course (its measured launch, the record's fall), never caught by a V
+  // here: whom the real one hit is its owner's to say (PlayerHit), and
+  // the copy hitting our V would play the knife's hit on it
+  // (ThrowableKnifeNPC.OnCollision) for a throw that may have missed.
+  private func LaunchNpcKnife(copy: ref<TandemThrowCopy>, thrower: ref<GameObject>) -> Bool {
+    let held = this.InHand(copy, thrower);
+    if !IsDefined(held) {
+      return false;
+    }
+    let knife = held as ThrowableKnifeNPC;
+    if !IsDefined(knife) {
+      this.Once(n"notKnife", s"throws: \(TandemNames.Of(copy.item)) is not an NPC's throwing knife here");
+      return false;
+    }
+    let record = TweakDBInterface.GetGrenadeRecord(copy.item);
+    let gravity = IsDefined(record) && IsDefined(record.DeliveryMethod()) ? record.DeliveryMethod().AccelerationZ() : 0.0;
+    let launch = new gameprojectileSetUpAndLaunchEvent();
+    launch.launchParams.launchMode = gameprojectileELaunchMode.FromLogic;
+    launch.launchParams.logicalPositionProvider = TandemThrows.At(copy.origin);
+    launch.launchParams.logicalOrientationProvider = TandemThrows.Towards(copy.velocity);
+    launch.launchParams.visualPositionProvider = TandemThrows.At(copy.origin);
+    launch.launchParams.visualOrientationProvider = TandemThrows.Towards(copy.velocity);
+    launch.lerpMultiplier = 15.0;
+    launch.owner = thrower;
+    launch.trajectoryParams = ParabolicTrajectoryParams.GetAccelVelParabolicParams(new Vector4(0.0, 0.0, gravity, 0.0), Vector4.Length(copy.velocity));
+    let params = launch.projectileParams;
+    let player = GetPlayer(this.m_game);
+    if IsDefined(player) {
+      gameprojectileWeaponParams.AddObjectToIgnoreCollisionWith(params, player.GetEntityID());
+    }
+    let system = this.System();
+    if IsDefined(system) {
+      for other in system.PuppetPlayers() {
+        let puppet = system.PuppetOf(other);
+        if IsDefined(puppet) {
+          gameprojectileWeaponParams.AddObjectToIgnoreCollisionWith(params, puppet.GetEntityID());
+        }
+      }
+    }
+    launch.projectileParams = params;
+    this.Adopt(copy, knife);
+    knife.QueueEvent(launch);
+    GameInstance.GetTransactionSystem(this.m_game).RemoveItemFromSlot(thrower, t"AttachmentSlots.WeaponLeft", false);
+    this.Once(StringToName(s"knife \(TandemNames.Of(copy.item))"), s"throws: npc \(copy.npc)'s knife \(copy.id) (\(TandemNames.Of(copy.item))) launched from its proxy at \(Vector4.Length(copy.velocity)) m/s");
     return true;
   }
 
@@ -1124,12 +1209,15 @@ public class TandemThrows {
     let at = copy.ended ? copy.endAt : object.GetWorldPosition();
     let grenade = object as BaseGrenade;
     let knife = object as MeleeProjectile;
+    let npcKnife = object as ThrowableKnifeNPC;
     let round = object as ProjectileLauncherRound;
     let played = true;
     if IsDefined(grenade) {
       played = grenade.TandemEnd(end, at);
     } else if IsDefined(knife) {
       knife.TandemEnd(end, at);
+    } else if IsDefined(npcKnife) {
+      npcKnife.TandemEnd(end, at);
     } else if IsDefined(round) {
       // Bound once its shot ran (set up): one not alive ended on its own.
       round.TandemEnd(end, at);
@@ -1436,6 +1524,53 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
   if how == 2 {
     this.m_tandemRelease = true;
     this.TryToReleaseProjectile();
+    return;
+  }
+  this.m_projectileComponent.ClearTrajectories();
+  GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, new EulerAngles());
+}
+
+// An NPC's thrown knife leaves its hand (OnShootTarget calls OnShoot), on
+// whatever thread: queued for the tick (TandemThrows.Drain: ours to say
+// when it is our NPC's).
+@wrapMethod(ThrowableKnifeNPC)
+protected cb func OnShoot(eventData: ref<gameprojectileShootEvent>) -> Bool {
+  let result = wrappedMethod(eventData);
+  if IsDefined(TandemThrows.Of(this.GetGame())) {
+    TandemThrows.QueueShot(this, eventData, TandemThrows.KnifeKind(), 0, ItemID.GetTDBID(this.GetItemID()));
+  }
+  return result;
+}
+
+// It stopped: stuck where it hit (said once: TandemThrows.OnOurEnd), or in
+// a V, where vanilla hides it (a player) and the copies go (a V's body is
+// not where it is on another game). Queued: the tick says our NPC's.
+@wrapMethod(ThrowableKnifeNPC)
+protected cb func OnCollision(eventData: ref<gameprojectileHitEvent>) -> Bool {
+  let wasStopped = this.m_projectileStopped;
+  let result = wrappedMethod(eventData);
+  if !wasStopped && this.m_projectileStopped && IsDefined(TandemThrows.Of(this.GetGame())) && IsDefined(eventData) && ArraySize(eventData.hitInstances) > 0 {
+    let first = eventData.hitInstances[0];
+    let hit = this.GetObject(first);
+    let inAV = IsDefined(hit) && (hit.IsPlayer() || TandemCombat.PuppetPlayer(this.GetGame(), hit) != 0u);
+    TandemThrows.QueueEnd(this, inAV ? 2 : 1);
+  }
+  return result;
+}
+
+// Its time is up (or a copy's end): released. Queued as its end.
+@wrapMethod(ThrowableKnifeNPC)
+protected final func ReleaseKnife() -> Void {
+  if IsDefined(TandemThrows.Of(this.GetGame())) {
+    TandemThrows.QueueEnd(this, 2);
+  }
+  wrappedMethod();
+}
+
+@addMethod(ThrowableKnifeNPC)
+public func TandemEnd(how: Int32, at: Vector4) -> Void {
+  if how == 2 {
+    this.ReleaseKnife();
     return;
   }
   this.m_projectileComponent.ClearTrajectories();

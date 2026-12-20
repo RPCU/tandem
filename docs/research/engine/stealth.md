@@ -247,15 +247,27 @@ target, effectName, effectTag, opt statusEffect)` (252966) runs
   `ForceMoveInCombatWhistleEffector.Initialize/ActionOn` (317768, the local
   player's position), `UpdateWhistlePosition.Activate` (317836),
   `PlayerPuppet.OnDodgeToAvoidCombatEvent` (39682, reads the NPC's senses,
-  which a proxy has off). Still "the player" and left as TODO:
-  `ForceMoveInCombatEffector.StartMovement`'s facing target (317559),
-  `ApplyLegendaryWhistleEffector` (317913), `NPCPuppet.OnQuickHackEffectApplied`
-  (126593, quickhack alerts: the quickhack work), `SpreadInitEffector`
-  (316185), `SetFriendlyEffector` (315998),
-  `ScriptedPuppet.ProcessQuickHackQueueOnDefeat` (21698),
-  `SenseComponent.ReevaluateDetectionOverwrite` (156337),
-  `DamageSystem.IsImmune` (86146), `GorillaArmsOnePunchNPCMark` (126464),
-  `DisposalDevice`'s local player (210051). [2.5-untested]
+  which a proxy has off). The rest, each for the V it is about (2.51 lines;
+  2026-12-20, read in the 2.51 scripts):
+  `ForceMoveInCombatEffector.StartMovement`'s facing target (315505): a
+  guest's whistle faces its puppet (`tandemFacing`, Reactions.reds);
+  `ApplyLegendaryWhistleEffector` (315704): the guest's puppet is the
+  instigator of `WhistleLvl4`/`_TurnAway`; `SetFriendlyEffector` (314320,
+  a take-over): the NPC joins the guest's puppet's attitude group, friendly
+  to it, no squad joined (a puppet leads none) and the take-over perk
+  (`CanBuffMechanicalsOnTakeControl`) still read from the host's V;
+  `SenseComponent.OnHighLevelChanged` (139001, the caller of
+  `ReevaluateDetectionOverwrite` for the local V): every puppet too
+  (Stealth.reds), devices already (Devices.reds);
+  `NPCPuppet.OnQuickHackEffectApplied` (107897): a guest's effect alerts
+  and traces (Hacks.reds, `Victim`); `SpreadInitEffector` (314504) and
+  `DamageSystem.IsImmune` (176839, the poisoned-by-throwable perk) run on
+  the attacker's game, where the hit or the quickhack is computed, its V
+  the local one; `ScriptedPuppet.ProcessQuickHackQueueOnDefeat` (22049,
+  RAM back and healing for a queue): where the upload runs, the caster's
+  game (its proxy holds the upload); `GorillaArmsOnePunchNPCMark` (109022):
+  a relic mark forwarded and kept on the NPC (Outcomes.reds
+  `IsRelicMark`); `DisposalDevice` (208400): Takedowns.reds. [2.5-untested]
 
 ### 13.91 A V's movement noise, and the gates that ask for the player (2026-11-20, read in final.reds, not run)
 
