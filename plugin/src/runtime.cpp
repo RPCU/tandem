@@ -401,29 +401,52 @@ std::optional<net::HostKey> Runtime::HostKey() {
   return key;
 }
 
-void Runtime::QueryPresence(std::vector<net::HostId> ids) {
-  if (ids.empty() || config.relay.empty() || m_presenceBusy.exchange(true))
+void Runtime::QueryPresence(std::vector<net::HostId> ids,
+                            std::vector<std::pair<std::string, std::uint16_t>> addresses) {
+  if (config.relay.empty())
+    ids.clear(); // (only the addresses: no relay to ask)
+  if ((ids.empty() && addresses.empty()) || m_presenceBusy.exchange(true))
     return;
   if (m_presenceThread.joinable())
     m_presenceThread.join();
   // The relay as it is now, copied here (the game thread): the settings page
   // may change it while the thread asks.
-  m_presenceThread =
-      std::jthread([this, ids = std::move(ids), relay = config.relay, port = config.relayPort] {
-        std::string why;
-        const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
-        std::size_t known = 0;
-        {
-          std::lock_guard _(m_presenceLock);
-          for (std::size_t i = 0; i < ids.size(); ++i) {
-            m_presence[ids[i]] = states[i];
-            known += states[i] != net::HostPresence::Unknown;
-          }
-        }
-        log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(),
-                  known, why.empty() ? "" : ": " + why);
-        m_presenceBusy = false;
-      });
+  m_presenceThread = std::jthread([this, ids = std::move(ids), addresses = std::move(addresses),
+                                   relay = config.relay, port = config.relayPort] {
+    // The address hosts first, each answering a connect or not.
+    std::size_t up = 0;
+    for (const auto &[address, at] : addresses) {
+      const bool answers = net::Session::Probe(address, at, std::chrono::milliseconds{1500});
+      up += answers;
+      std::lock_guard _(m_presenceLock);
+      m_reachable[{address, at}] = answers;
+    }
+    if (!addresses.empty())
+      log::Info("presence: {} recent host(s) by address probed, {} answered", addresses.size(), up);
+    if (ids.empty()) {
+      m_presenceBusy = false;
+      return;
+    }
+    std::string why;
+    const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
+    std::size_t known = 0;
+    {
+      std::lock_guard _(m_presenceLock);
+      for (std::size_t i = 0; i < ids.size(); ++i) {
+        m_presence[ids[i]] = states[i];
+        known += states[i] != net::HostPresence::Unknown;
+      }
+    }
+    log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(), known,
+              why.empty() ? "" : ": " + why);
+    m_presenceBusy = false;
+  });
+}
+
+std::int32_t Runtime::ReachableOf(const std::string &address, std::uint16_t port) const {
+  std::lock_guard _(m_presenceLock);
+  const auto it = m_reachable.find({address, port});
+  return it == m_reachable.end() ? -1 : (it->second ? 1 : 0);
 }
 
 net::HostPresence Runtime::PresenceOf(const net::HostId &id) const {

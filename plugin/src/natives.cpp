@@ -1510,10 +1510,19 @@ struct TandemNative : Red::IScriptable {
   // only, or full), 2 joinable, -1 not known (yet, or no relay).
   static void QueryPresence() {
     std::vector<net::HostId> ids;
-    for (const auto &recent : Runtime::Get().RecentHosts())
+    std::vector<std::pair<std::string, std::uint16_t>> addresses;
+    for (const auto &recent : Runtime::Get().RecentHosts()) {
       if (const auto id = net::ParseHostId(recent.hostId))
         ids.push_back(*id);
-    Runtime::Get().QueryPresence(std::move(ids));
+      else if (recent.code.empty() && !recent.address.empty())
+        addresses.emplace_back(recent.address, recent.port);
+    }
+    Runtime::Get().QueryPresence(std::move(ids), std::move(addresses));
+  }
+  // A recent host joined by address and with no ID, probed as the Join list
+  // opened (QueryPresence): 1 it answers, 0 it does not, -1 not known yet.
+  static std::int32_t AddressReachable(Red::CString address, std::int32_t port) {
+    return Runtime::Get().ReachableOf(address.c_str(), static_cast<std::uint16_t>(port));
   }
   static std::int32_t HostPresenceOf(Red::CString id) {
     const auto parsed = net::ParseHostId(id.c_str());
@@ -2819,6 +2828,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(JoinByHost);
   RTTI_METHOD(QueryPresence);
   RTTI_METHOD(HostPresenceOf);
+  RTTI_METHOD(AddressReachable);
   RTTI_METHOD(RecordStart);
   RTTI_METHOD(RecordStop);
   RTTI_METHOD(IsJoinCode);

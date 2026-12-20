@@ -224,8 +224,14 @@ convert.
   host is always by code or address. A join by ID that may not says so
   ("their game is not open to you now (invite only, or full): ask them for
   a code", `Reason-HostNotOpen`; "they are not online now",
-  `Reason-HostOffline`) and gives up at once. An address host has no
-  badge unless it also hosts on a relay. Scenario `coop-host-id` (the harness's
+  `Reason-HostOffline`) and gives up at once. A recent host by address
+  alone (no ID, no code) is probed as the list opens, on the same thread
+  (`net::Session::Probe`: an ENet connect, closed before any Hello, 1.5 s;
+  `TandemNative.AddressReachable`): "NAME (online, ADDRESS)" when it
+  answers, "NAME (offline)" when not (`coopmenu::RecentRow`); an
+  unanswered one loads no save and joins nothing ("NAME's game does not
+  answer at ADDRESS…", `Popup-HostUnreachable`), tried again when the list
+  opens again (not run in game). Scenario `coop-host-id` (the harness's
   own relay, `relay_here`; the mock player's `--host-key`,
   `--host-invite`).
 - **How the menu knows a save's playthrough**: the game names one only in

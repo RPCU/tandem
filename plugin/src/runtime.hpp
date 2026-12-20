@@ -335,8 +335,12 @@ public:
   std::optional<net::HostKey> HostKey();
   // The Join list's presence: asked of the relay on a thread of its own
   // (QueryPresence), read back by ID (Unknown until it answered).
-  void QueryPresence(std::vector<net::HostId> ids);
+  // ...and probes the recent hosts joined by address alone (Session::Probe).
+  void QueryPresence(std::vector<net::HostId> ids,
+                     std::vector<std::pair<std::string, std::uint16_t>> addresses = {});
   net::HostPresence PresenceOf(const net::HostId &id) const;
+  // 1 an address host answered its probe, 0 it did not, -1 not probed yet.
+  std::int32_t ReachableOf(const std::string &address, std::uint16_t port) const;
 
   // tandem-relay, net thread -> game thread: the host's join code to show
   // ("K7Q-2M9", "" none yet or no relay) and what the link is doing (""
@@ -979,6 +983,7 @@ private:
   // The Join list's presence (QueryPresence), and its thread.
   mutable std::mutex m_presenceLock;
   std::map<net::HostId, net::HostPresence> m_presence;
+  std::map<std::pair<std::string, std::uint16_t>, bool> m_reachable;
   std::jthread m_presenceThread;
   std::atomic<bool> m_presenceBusy{false};
   mutable std::mutex m_compatLock;
