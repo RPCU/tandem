@@ -476,6 +476,12 @@ TEST_CASE(
   CHECK_FALSE(npcs::EffectDropped(true, true, false, true));
   CHECK(npcs::EffectDropped(false, false, true, true));
   CHECK(npcs::EffectDropped(false, false, false, false));
+  // A harmful effect is its player's hit for the kill; a covert quickhack's
+  // mark or lure, or a buff, is none.
+  CHECK(npcs::EffectIsHit(true, false));
+  CHECK_FALSE(npcs::EffectIsHit(true, true));
+  CHECK_FALSE(npcs::EffectIsHit(false, false));
+  CHECK_FALSE(npcs::EffectIsHit(false, true));
   CHECK(npcs::EffectWaits(0.0f, 9.9f));
   CHECK_FALSE(npcs::EffectWaits(0.0f, 10.0f));
 }
