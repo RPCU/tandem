@@ -13,15 +13,15 @@ public abstract class TandemCampaigns {
     let seconds = EngineTime.ToFloat(GameInstance.GetPlaythroughTime(system.GetGameInstance()));
     let status = TandemNative.SessionStatus();
     let hosting = status.role == 1 && status.fromMenu;
-    system.m_campaign = TandemCampaignNative.WorldLoaded(seconds, system.m_campaign);
+    system.SetCampaign(TandemCampaignNative.WorldLoaded(seconds, system.Campaign()));
     system.m_campaignNotice = "";
     if hosting {
-      if !system.m_campaign {
+      if !system.Campaign() {
         TandemCampaigns.MarkCampaign(system);
       }
       return;
     }
-    if !system.m_campaign {
+    if !system.Campaign() {
       return;
     }
     if status.role != 0 {
@@ -47,7 +47,7 @@ public abstract class TandemCampaigns {
   // This world is a co-op campaign from now on (the pause menu's Host this
   // game; the main menu's hosts at the load): saved with it.
   public static func MarkCampaign(system: ref<TandemSystem>) -> Void {
-    system.m_campaign = true;
+    system.SetCampaign(true);
     TandemCampaignNative.Mark(true);
   }
 
@@ -66,13 +66,13 @@ public abstract class TandemCampaigns {
     if Equals(arg, "mark") {
       TandemCampaigns.MarkCampaign(system);
     } else if Equals(arg, "unmark") {
-      system.m_campaign = false;
+      system.SetCampaign(false);
       TandemCampaignNative.Mark(false);
     } else if Equals(arg, "next") {
       TandemCampaignNative.TestNext();
       TandemNative.Log("campaign: the next world loads as a co-op campaign");
     }
     TandemNative.Log(TandemCampaignNative.CampaignReport());
-    TandemNative.Log(s"campaign: rule \(TandemNative.Setting("campaign")), system save says co-op campaign: \(system.m_campaign)");
+    TandemNative.Log(s"campaign: rule \(TandemNative.Setting("campaign")), system save says co-op campaign: \(system.Campaign())");
   }
 }

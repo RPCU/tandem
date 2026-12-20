@@ -181,7 +181,7 @@ public class TandemVehicleChurn {
       let ahead = 12.0 + 6.0 * Cast<Float>(i);
       let spec = new DynamicEntitySpec();
       spec.recordID = TDBID.Create("Vehicle.v_standard2_archer_hella_player");
-      spec.position = new Vector4(center.X + forward.X * ahead, center.Y + forward.Y * ahead, center.Z, 1.0);
+      spec.position = Vector4(center.X + forward.X * ahead, center.Y + forward.Y * ahead, center.Z, 1.0);
       spec.alwaysSpawned = true;
       spec.persistState = false;
       spec.persistSpawn = false;

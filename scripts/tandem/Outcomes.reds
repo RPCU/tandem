@@ -439,8 +439,8 @@ public class TandemOutcomes {
     strike.part = event.part;
     strike.shape = event.shape;
     strike.attack = event.attack;
-    strike.position = new Vector4(event.x, event.y, event.z, 1.0);
-    strike.direction = new Vector4(event.dx, event.dy, event.dz, 0.0);
+    strike.position = Vector4(event.x, event.y, event.z, 1.0);
+    strike.direction = Vector4(event.dx, event.dy, event.dz, 0.0);
     strike.instigator = TandemNpcs.PuppetOf(this.m_game, event.player);
     strike.sourceBody = strike.instigator;
     if !IsDefined(strike.instigator) {
@@ -525,8 +525,8 @@ public class TandemOutcomes {
     strike.part = event.part;
     strike.shape = event.shape;
     strike.attack = event.attack;
-    strike.position = new Vector4(event.x, event.y, event.z, 1.0);
-    strike.direction = new Vector4(event.dx, event.dy, event.dz, 0.0);
+    strike.position = Vector4(event.x, event.y, event.z, 1.0);
+    strike.direction = Vector4(event.dx, event.dy, event.dz, 0.0);
     strike.instigator = attacker;
     TandemNative.Log(s"outcomes: npc \(event.npc) struck by \(TandemOutcomes.StrikerText(strike)): \(FloatToStringPrec(event.damage, 1)) health\(IsDefined(attacker) ? "" : " (no body of it here: the pools only)")");
     if !IsDefined(attacker) {
@@ -833,7 +833,7 @@ public class TandemOutcomes {
     }
     let part = TandemOutcomes.PartOf(event.part);
     let wound = TandemOutcomes.WoundOf(event.shape);
-    let at = new Vector4(event.x, event.y, event.z, 1.0);
+    let at = Vector4(event.x, event.y, event.z, 1.0);
     if event.player == you {
       // Our hit: the game's own request (its sound, our on-dismember perk).
       this.m_replaying = true;
@@ -1118,8 +1118,8 @@ public class TandemOutcomes {
     let hit = new gameHitEvent();
     hit.attackData = new AttackData();
     hit.target = player;
-    hit.hitPosition = new Vector4(event.x, event.y, event.z, 1.0);
-    hit.hitDirection = new Vector4(event.dx, event.dy, event.dz, 0.0);
+    hit.hitPosition = Vector4(event.x, event.y, event.z, 1.0);
+    hit.hitDirection = Vector4(event.dx, event.dy, event.dz, 0.0);
     hit.attackData.SetAttackDefinition(IAttack.Create(context));
     hit.attackData.SetInstigator(attacker);
     hit.attackData.SetSource(source);

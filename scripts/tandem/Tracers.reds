@@ -16,7 +16,7 @@
 public abstract class TandemTracers {
   // Where the weapon's barrel ends (its Muzzle slot), else the weapon.
   public static func Muzzle(weapon: ref<WeaponObject>) -> Vector4 {
-    let at = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let at = Vector4(0.0, 0.0, 0.0, 0.0);
     let muzzle = IPositionProvider.CreateSlotPositionProvider(weapon, n"Muzzle");
     if !IsDefined(muzzle) || !muzzle.CalculatePosition(at) || Vector4.IsZero(at) {
       at = weapon.GetWorldPosition();
@@ -68,7 +68,7 @@ public abstract class TandemTracers {
     if !FxResource.IsValid(resource) {
       return false;
     }
-    let transform = new WorldTransform();
+    let transform = WorldTransform();
     WorldTransform.SetPosition(transform, from);
     WorldTransform.SetOrientationFromDir(transform, Vector4.Normalize(to - from));
     let fx = GameInstance.GetFxSystem(weapon.GetGame()).SpawnEffect(resource, transform);

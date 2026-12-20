@@ -172,7 +172,7 @@ public class TandemRideWatch {
         let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as ScriptedPuppet;
         if IsDefined(car) && IsDefined(body) {
           let hips: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
-          let hipsAt = new Vector4(0.0, 0.0, 0.0, 0.0);
+          let hipsAt = Vector4(0.0, 0.0, 0.0, 0.0);
           if IsDefined(body.GetSlotComponent()) && body.GetSlotComponent().GetSlotTransform(n"Hips", hips) {
             hipsAt = TandemVehicles.InCar(car, WorldPosition.ToVector4(WorldTransform.GetWorldPosition(hips)));
           }

@@ -1097,11 +1097,11 @@ public class TandemNpcs {
       }
       if step.place {
         let box: Box;
-        box.Min = new Vector4(-60.0, -60.0, -40.0, 1.0);
-        box.Max = new Vector4(60.0, 60.0, 40.0, 1.0);
+        box.Min = Vector4(-60.0, -60.0, -40.0, 1.0);
+        box.Max = Vector4(60.0, 60.0, 40.0, 1.0);
         let at: WorldTransform; // assigned on every path
         WorldTransform.SetIdentity(at);
-        WorldTransform.SetPosition(at, new Vector4(step.x, step.y, step.z, 1.0));
+        WorldTransform.SetPosition(at, Vector4(step.x, step.y, step.z, 1.0));
         let id = crowd.EnableDynamicCrowdNullArea(box, at, false, 12.0);
         ArrayPush(this.m_nullPlayers, step.player);
         ArrayPush(this.m_nullIds, id);
@@ -2880,7 +2880,7 @@ public class TandemNpcs {
   // A spawn announced. Never two proxies of one NPC (a spawn after the checks
   // put it back already).
   private func FollowSpawn(event: TandemNpcEvent, now: Float) -> Void {
-    let at = new Vector4(event.x, event.y, event.z, 1.0);
+    let at = Vector4(event.x, event.y, event.z, 1.0);
     let player = GetPlayer(this.m_game);
     let distance = 0.0;
     if IsDefined(player) {
@@ -2909,7 +2909,7 @@ public class TandemNpcs {
         pending.since = now;
         ArrayPush(this.m_twins, pending);
       }
-      this.SpawnProxy(event.npc, event.record, event.appearance, at, new Quaternion(event.i, event.j, event.k, event.r));
+      this.SpawnProxy(event.npc, event.record, event.appearance, at, Quaternion(event.i, event.j, event.k, event.r));
     }
   }
 
@@ -3472,11 +3472,11 @@ public class TandemNpcs {
       if !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) {
         let first = this.MissingSince(npc.npc, now);
         let v = GetPlayer(this.m_game);
-        let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), new Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
+        let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
         let action = TandemNpcRules.MissingFor(ArrayContains(lost, npc.npc), IsDefined(v), away, first, now);
         if action >= 2 {
           let half = npc.yaw * 0.5;
-          this.SpawnProxy(npc.npc, npc.record, npc.appearance, new Vector4(npc.x, npc.y, npc.z, 1.0), new Quaternion(0.0, 0.0, SinF(half), CosF(half)));
+          this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)));
           if action == 3 {
             let note = s"\(this.GoneNote(npc.npc, now)); our V \(FloatToStringPrec(away, 1)) m from it, our last jump \(FloatToStringPrec(now - this.m_vJumpedAt, 1)) s ago";
             TandemNative.Log(s"consistency: proxy \(npc.npc) was missing, spawned from the session's record (\(note))");
@@ -3605,7 +3605,7 @@ public class TandemNpcs {
   // one 0.5.) Out of sight, or 10 s in sight (20 s when far): npcs::Stray,
   // PutBack.
   private func CheckStray(npc: TandemSyncNpc, far: ref<TandemNpcProxy>, farBody: ref<GameObject>, now: Float) -> Void {
-    let told = new Vector4(npc.x, npc.y, npc.z, 1.0);
+    let told = Vector4(npc.x, npc.y, npc.z, 1.0);
     let off = Vector4.Distance(farBody.GetWorldPosition(), told);
     // A copy playing a pair with our V (a boss's finisher grab on our V:
     // research §13.209) stays in it, wherever its owner is.

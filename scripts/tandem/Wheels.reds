@@ -888,8 +888,8 @@ public class TandemWheelsSync {
       return;
     }
     if (event.a & 1) != 0 {
-      let velocity = new Vector4(event.dx, event.dy, event.dz, 0.0);
-      let at = new Vector4(event.x, event.y, event.z, 1.0);
+      let velocity = Vector4(event.dx, event.dy, event.dz, 0.0);
+      let at = Vector4(event.x, event.y, event.z, 1.0);
       npc.QueueEvent(CreateForceRagdollEvent(n"tandem_ram"));
       // An NPC's mass, roughly, times the car's velocity.
       npc.QueueEvent(CreateRagdollApplyImpulseEvent(at, velocity * 70.0, 0.5));
@@ -998,7 +998,7 @@ public class TandemWheelsSync {
     let mounted: wref<VehicleObject>;
     let speed = Vector4.Length(car.GetLinearVelocity());
     if !IsDefined(player) || VehicleComponent.GetVehicle(this.m_game, player, mounted) || this.m_now - this.m_rollingSince > TandemWheels.RollSeconds() || speed < TandemWheels.RestSpeed() {
-      TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), new Vector4(0.0, 0.0, 0.0, 0.0));
+      TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), Vector4(0.0, 0.0, 0.0, 0.0));
       this.m_rolling = null;
       TandemNative.Log("wheels: our car rolled to a stop");
       return;
@@ -1116,7 +1116,7 @@ public class TandemWheelsSync {
     if !IsDefined(body) || (event.x == 0.0 && event.y == 0.0 && event.z == 0.0) {
       return;
     }
-    let target = new Vector4(event.x, event.y, event.z, 1.0);
+    let target = Vector4(event.x, event.y, event.z, 1.0);
     if TandemWheels.OwnerOf(event.vehicle) == this.m_you {
       // Our own vehicle, fired by the remote gunner who holds its seat: our
       // real guns fire where that gunner aimed, so we and everyone else see
@@ -1295,7 +1295,7 @@ public class TandemWheelsSync {
       return;
     }
     let none = EntityID.FromHash(0ul);
-    TandemStreaming.QueuePoint(TandemPointKind.Chase(), driver.GetEntityID(), IsDefined(target) ? target.GetEntityID() : none, IsDefined(target) ? n"target" : n"None", new Vector4(0.0, 0.0, 0.0, 0.0), 0);
+    TandemStreaming.QueuePoint(TandemPointKind.Chase(), driver.GetEntityID(), IsDefined(target) ? target.GetEntityID() : none, IsDefined(target) ? n"target" : n"None", Vector4(0.0, 0.0, 0.0, 0.0), 0);
   }
 
   // The tick: a queued chase, on the bodies as they are now (one gone since

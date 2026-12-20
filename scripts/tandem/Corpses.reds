@@ -205,7 +205,7 @@ public class TandemCorpses {
     watch.id = id;
     watch.since = now;
     watch.stillSince = now;
-    watch.last = new Vector4(0.0, 0.0, 0.0, 0.0);
+    watch.last = Vector4(0.0, 0.0, 0.0, 0.0);
     ArrayPush(this.m_watched, watch);
   }
 
@@ -233,7 +233,7 @@ public class TandemCorpses {
         this.Release(watch);
         watch.since = now;
         watch.stillSince = now;
-        watch.last = new Vector4(0.0, 0.0, 0.0, 0.0);
+        watch.last = Vector4(0.0, 0.0, 0.0, 0.0);
         watch.sends = 0;
         watch.forcedAt = 0.0;
         TandemNative.LogDebug(s"corpse: npc \(watch.npc) let go: read again where it lies");
@@ -693,7 +693,7 @@ public class TandemCorpsesTest {
         npc.Kill(player, false, false);
         let at = npc.GetWorldPosition();
         let angle = Cast<Float>(n) * 2.1;
-        let way = new Vector4(CosF(angle) * 6.0, SinF(angle) * 6.0, 3.0, 0.0);
+        let way = Vector4(CosF(angle) * 6.0, SinF(angle) * 6.0, 3.0, 0.0);
         npc.QueueEvent(CreateForceRagdollEvent(n"tandem_test"));
         GameInstance.GetDelaySystem(game).DelayEvent(npc, CreateRagdollApplyImpulseEvent(at, way, 5.0), 0.1, false);
         n += 1;

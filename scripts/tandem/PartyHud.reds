@@ -82,7 +82,7 @@ public class TandemPlateAnchor {
     this.inScreen = projection.IsInScreen();
     this.updates += 1;
     if IsDefined(this.plate) {
-      this.plate.SetMargin(new inkMargin(this.x, this.y, 0.0, 0.0));
+      this.plate.SetMargin(inkMargin(this.x, this.y, 0.0, 0.0));
     }
   }
 }
@@ -382,8 +382,8 @@ public class TandemPartyHud {
     root.SetFitToContent(true);
     root.SetAnchor(inkEAnchor.TopLeft);
     // Scaled about its top left corner (Layout).
-    root.SetRenderTransformPivot(new Vector2(0.0, 0.0));
-    root.SetMargin(new inkMargin(this.m_left, this.m_top, 0.0, 0.0));
+    root.SetRenderTransformPivot(Vector2(0.0, 0.0));
+    root.SetMargin(inkMargin(this.m_left, this.m_top, 0.0, 0.0));
     root.SetInteractive(false);
     root.Reparent(window);
     this.m_root = root;
@@ -437,7 +437,7 @@ public class TandemPartyHud {
   private static func Block(name: CName, width: Float, height: Float, style: CName, player: Uint32, opacity: Float) -> ref<inkRectangle> {
     let block = new inkRectangle();
     block.SetName(name);
-    block.SetSize(new Vector2(width, height));
+    block.SetSize(Vector2(width, height));
     TandemPartyHud.Tint(block, style, player);
     block.SetOpacity(opacity);
     block.SetInteractive(false);
@@ -473,7 +473,7 @@ public class TandemPartyHud {
     let root = new inkVerticalPanel();
     root.SetName(n"tandem_party_entry");
     root.SetFitToContent(true);
-    root.SetMargin(new inkMargin(0.0, 0.0, 0.0, 28.0));
+    root.SetMargin(inkMargin(0.0, 0.0, 0.0, 28.0));
     root.SetInteractive(false);
     root.SetVisible(false);
     root.Reparent(this.m_root);
@@ -492,7 +492,7 @@ public class TandemPartyHud {
     stars.SetName(n"stars");
     stars.SetFitToContent(true);
     stars.SetVAlign(inkEVerticalAlign.Center);
-    stars.SetMargin(new inkMargin(16.0, 0.0, 0.0, 0.0));
+    stars.SetMargin(inkMargin(16.0, 0.0, 0.0, 0.0));
     stars.SetInteractive(false);
     stars.SetVisible(false);
     stars.Reparent(title);
@@ -501,8 +501,8 @@ public class TandemPartyHud {
     while i < 5 {
       let star = new inkImage();
       star.SetName(n"star");
-      star.SetSize(new Vector2(30.0, 30.0));
-      star.SetMargin(new inkMargin(0.0, 0.0, 4.0, 0.0));
+      star.SetSize(Vector2(30.0, 30.0));
+      star.SetMargin(inkMargin(0.0, 0.0, 4.0, 0.0));
       star.SetInteractive(false);
       star.Reparent(stars);
       ArrayPush(entry.starImages, star);
@@ -513,8 +513,8 @@ public class TandemPartyHud {
     // The health bar: a dim track and its fill.
     let track = new inkCanvas();
     track.SetName(n"health");
-    track.SetSize(new Vector2(TandemPartyHud.BarWidth(), 10.0));
-    track.SetMargin(new inkMargin(0.0, 6.0, 0.0, 6.0));
+    track.SetSize(Vector2(TandemPartyHud.BarWidth(), 10.0));
+    track.SetMargin(inkMargin(0.0, 6.0, 0.0, 6.0));
     track.SetInteractive(false);
     track.Reparent(root);
     let back = TandemPartyHud.Block(n"track", TandemPartyHud.BarWidth(), 10.0, n"", player, 0.25);
@@ -539,23 +539,23 @@ public class TandemPartyHud {
     // A chevron of two bars, pointing up, turned about its centre.
     let arrow = new inkCanvas();
     arrow.SetName(n"arrow");
-    arrow.SetSize(new Vector2(32.0, 32.0));
-    arrow.SetMargin(new inkMargin(0.0, 4.0, 14.0, 0.0));
-    arrow.SetRenderTransformPivot(new Vector2(0.5, 0.5));
+    arrow.SetSize(Vector2(32.0, 32.0));
+    arrow.SetMargin(inkMargin(0.0, 4.0, 14.0, 0.0));
+    arrow.SetRenderTransformPivot(Vector2(0.5, 0.5));
     arrow.SetInteractive(false);
     arrow.Reparent(where);
     let leftBar = TandemPartyHud.Block(n"left", 5.0, 22.0, n"", player, 1.0);
     leftBar.SetAnchor(inkEAnchor.Centered);
-    leftBar.SetAnchorPoint(new Vector2(0.5, 0.5));
-    leftBar.SetRenderTransformPivot(new Vector2(0.5, 0.5));
-    leftBar.SetTranslation(new Vector2(-6.0, 0.0));
+    leftBar.SetAnchorPoint(Vector2(0.5, 0.5));
+    leftBar.SetRenderTransformPivot(Vector2(0.5, 0.5));
+    leftBar.SetTranslation(Vector2(-6.0, 0.0));
     leftBar.SetRotation(35.0);
     leftBar.Reparent(arrow);
     let rightBar = TandemPartyHud.Block(n"right", 5.0, 22.0, n"", player, 1.0);
     rightBar.SetAnchor(inkEAnchor.Centered);
-    rightBar.SetAnchorPoint(new Vector2(0.5, 0.5));
-    rightBar.SetRenderTransformPivot(new Vector2(0.5, 0.5));
-    rightBar.SetTranslation(new Vector2(6.0, 0.0));
+    rightBar.SetAnchorPoint(Vector2(0.5, 0.5));
+    rightBar.SetRenderTransformPivot(Vector2(0.5, 0.5));
+    rightBar.SetTranslation(Vector2(6.0, 0.0));
     rightBar.SetRotation(-35.0);
     rightBar.Reparent(arrow);
     entry.arrow = arrow;
@@ -568,8 +568,8 @@ public class TandemPartyHud {
     plate.SetName(n"tandem_nameplate");
     plate.SetFitToContent(true);
     plate.SetAnchor(inkEAnchor.TopLeft);
-    plate.SetAnchorPoint(new Vector2(0.5, 1.0));
-    plate.SetRenderTransformPivot(new Vector2(0.5, 1.0));
+    plate.SetAnchorPoint(Vector2(0.5, 1.0));
+    plate.SetRenderTransformPivot(Vector2(0.5, 1.0));
     plate.SetInteractive(false);
     plate.SetVisible(false);
     plate.Reparent(this.m_plates);
@@ -879,10 +879,10 @@ public class TandemPartyHud {
     let data: inkScreenProjectionData;
     if IsNameValid(slot) {
       data.entity = body;
-      data.fixedWorldOffset = new Vector4(0.0, 0.0, lift, 0.0);
+      data.fixedWorldOffset = Vector4(0.0, 0.0, lift, 0.0);
     } else {
       data.entity = null;
-      data.fixedWorldOffset = new Vector4(0.0, 0.0, 0.0, 0.0);
+      data.fixedWorldOffset = Vector4(0.0, 0.0, 0.0, 0.0);
     }
     data.slotComponentName = component;
     data.slotName = slot;
@@ -890,7 +890,7 @@ public class TandemPartyHud {
     data.staticWorldPosition = at;
     data.userData = anchor;
     data.adjustWithDistance = false;
-    data.extraOffsetAtMaxDistance = new Vector3(0.0, 0.0, 0.0);
+    data.extraOffsetAtMaxDistance = Vector3(0.0, 0.0, 0.0);
     anchor.projection = this.m_host.TandemProject(data);
     if !IsDefined(anchor.projection) {
       return null;
@@ -991,7 +991,7 @@ public class TandemPartyHud {
     }
     if engine {
       entry.plate.Reparent(this.m_projected);
-      entry.plate.SetMargin(new inkMargin(entry.head.x, entry.head.y, 0.0, 0.0));
+      entry.plate.SetMargin(inkMargin(entry.head.x, entry.head.y, 0.0, 0.0));
       entry.head.plate = entry.plate;
     } else {
       if IsDefined(entry.head) {
@@ -1135,8 +1135,8 @@ public class TandemPartyHud {
     }
     this.m_compact = compact;
     this.m_listOn = Equals(why, "");
-    this.m_root.SetScale(new Vector2(this.m_scale, this.m_scale));
-    this.m_root.SetMargin(new inkMargin(left * this.m_scale, top * this.m_scale, 0.0, 0.0));
+    this.m_root.SetScale(Vector2(this.m_scale, this.m_scale));
+    this.m_root.SetMargin(inkMargin(left * this.m_scale, top * this.m_scale, 0.0, 0.0));
     let place = call ? "below the holocall" : "under the health bar";
     let yields = (call ? ", holocall up" : "") + (choices ? ", choice hub up" : "") + (boss ? ", boss bar up (top centre: nothing to yield)" : "");
     let layout = s"\(place) (\(compact ? "compact" : "full")) at \(left) \(top), HUD \(RoundF(this.m_width)) x \(RoundF(this.m_height)) drawn at \(this.m_scale) (window \(RoundF(this.m_windowWidth)) x \(RoundF(this.m_windowHeight)), the game's inverse UI scale \(this.m_inverse))\(yields)";
@@ -1291,10 +1291,10 @@ public class TandemPartyHud {
       // name over the head alone.
       let linked = TandemCommsNative.LinkState(player) == 3;
       entry.root.SetVisible(linked);
-      entry.root.SetMargin(new inkMargin(0.0, 0.0, 0.0, this.m_compact ? 12.0 : 28.0));
+      entry.root.SetMargin(inkMargin(0.0, 0.0, 0.0, this.m_compact ? 12.0 : 28.0));
       let left = IsDefined(revive) ? revive.HoldLeft(player) : -1.0;
       entry.name.SetText(TandemPartyHud.NameOf(player));
-      entry.bar.SetSize(new Vector2(TandemPartyHud.BarWidth() * ClampF(health, 0.0, 1.0), 10.0));
+      entry.bar.SetSize(Vector2(TandemPartyHud.BarWidth() * ClampF(health, 0.0, 1.0), 10.0));
       let text = TandemPartyHud.StateText(status, place, left);
       let stage = this.Wanted(entry, player, now);
       if StrLen(text) == 0 && stage > 0 && !this.m_starArt {
@@ -1390,10 +1390,10 @@ public class TandemPartyHud {
         if placed {
           // Under the carrier's root: its units, its scale; the place is
           // the engine's listener's (TandemPlateAnchor.OnProjected).
-          entry.plate.SetScale(new Vector2(scale, scale));
+          entry.plate.SetScale(Vector2(scale, scale));
         } else {
-          entry.plate.SetMargin(new inkMargin(point.x * this.m_windowWidth, point.y * this.m_windowHeight, 0.0, 0.0));
-          entry.plate.SetScale(new Vector2(scale * this.m_scale, scale * this.m_scale));
+          entry.plate.SetMargin(inkMargin(point.x * this.m_windowWidth, point.y * this.m_windowHeight, 0.0, 0.0));
+          entry.plate.SetScale(Vector2(scale * this.m_scale, scale * this.m_scale));
         }
         entry.plate.SetOpacity(opacity);
         entry.plateName.SetText(TandemPartyHud.NameOf(player));
@@ -1423,7 +1423,7 @@ public class TandemPartyHud {
   // The active camera's position; our V's eyes when the camera system has
   // none (the transform is not left unset: AGENTS.md, value-type locals).
   private func CameraPosition(cameras: ref<CameraSystem>) -> Vector4 {
-    let eyes = new Vector4(0.0, 0.0, 0.0, 1.0);
+    let eyes = Vector4(0.0, 0.0, 0.0, 1.0);
     let player = GetPlayer(this.m_game);
     if IsDefined(player) {
       eyes = player.GetWorldPosition();
@@ -1483,7 +1483,7 @@ public class TandemPartyHud {
       this.m_left = StringToFloat(StrBeforeFirst(rest, " "));
       this.m_top = StringToFloat(StrAfterFirst(rest, " "));
       if IsDefined(this.m_root) {
-        this.m_root.SetMargin(new inkMargin(this.m_left * this.m_scale, this.m_top * this.m_scale, 0.0, 0.0));
+        this.m_root.SetMargin(inkMargin(this.m_left * this.m_scale, this.m_top * this.m_scale, 0.0, 0.0));
       }
       TandemNative.Log(s"hud: party widget at \(this.m_left) \(this.m_top)");
     } else if Equals(command, "fov v") || Equals(command, "fov h") {

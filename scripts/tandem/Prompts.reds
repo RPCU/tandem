@@ -862,7 +862,7 @@ public class TandemPrompts {
     // 30° off the line to the NPC, so neither stands in the other's way.
     let c = 0.866;
     let sn = 0.5;
-    let off = new Vector4(way.X * c - way.Y * sn, way.X * sn + way.Y * c, 0.0, 0.0);
+    let off = Vector4(way.X * c - way.Y * sn, way.X * sn + way.Y * c, 0.0, 0.0);
     let to = at + off * 1.3;
     to.W = 1.0;
     let toward = at - to;

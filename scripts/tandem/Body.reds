@@ -76,7 +76,8 @@ public class TandemBodies {
     this.m_male.record = "Character.TandemDonorMa";
 
     let callbacks = GameInstance.GetCallbackSystem();
-    for record in [this.m_female.record, this.m_male.record, TandemBodies.FemaleRecord(), TandemBodies.MaleRecord()] {
+    let records = [this.m_female.record, this.m_male.record, TandemBodies.FemaleRecord(), TandemBodies.MaleRecord()];
+    for record in records {
       callbacks.RegisterCallback(n"Entity/Extract", this, n"OnExtract")
         .AddTarget(EntityTarget.RecordID(TDBID.Create(record)));
     }

@@ -485,7 +485,7 @@ public class TandemPilot {
       let y = words[4];
       let z = words[5];
       this.m_lookTarget = false;
-      this.m_lookAt = new Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
+      this.m_lookAt = Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
       if ArraySize(words) > 6 {
         let text = words[6];
         seconds = StringToFloat(text, 1.0);

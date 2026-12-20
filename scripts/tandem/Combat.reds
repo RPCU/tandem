@@ -190,7 +190,7 @@ public abstract class TandemCombat {
     // No proxy (the NPC is not shared with us): no attacker, our V as the
     // source (a hit with no source is dropped: CheckForQuickExit).
     let source: ref<GameObject> = player;
-    let at = new Vector4(hit.x, hit.y, hit.z, 1.0);
+    let at = Vector4(hit.x, hit.y, hit.z, 1.0);
     if IsDefined(proxy) {
       source = proxy;
       at = proxy.GetWorldPosition();
@@ -200,7 +200,7 @@ public abstract class TandemCombat {
     // falloff left nothing, vanilla's no_valid_damage (npcs-blast-guest,
     // 2026-11-29): the blast's hit is at the hit's place.
     if AttackData.IsExplosion(IntEnum<gamedataAttackType>(hit.attackType)) {
-      at = new Vector4(hit.x, hit.y, hit.z, 1.0);
+      at = Vector4(hit.x, hit.y, hit.z, 1.0);
     }
     let context: AttackInitContext;
     context.record = record;
@@ -210,8 +210,8 @@ public abstract class TandemCombat {
     let event = new gameHitEvent();
     event.attackData = new AttackData();
     event.target = player;
-    event.hitPosition = new Vector4(hit.x, hit.y, hit.z, 1.0);
-    event.hitDirection = new Vector4(hit.dx, hit.dy, hit.dz, 0.0);
+    event.hitPosition = Vector4(hit.x, hit.y, hit.z, 1.0);
+    event.hitDirection = Vector4(hit.dx, hit.dy, hit.dz, 0.0);
     event.attackData.SetAttackDefinition(IAttack.Create(context));
     event.attackData.SetInstigator(proxy);
     event.attackData.SetSource(source);
@@ -1113,11 +1113,11 @@ public abstract class TandemWeakSpots {
         // A native struct local is not cleared by the script VM: every
         // field the shot reads is set (as Presence.reds, Bullet).
         params.targetPosition = at;
-        params.smartGunSpreadOnHitPlane = new Vector3(0.0, 0.0, 0.0);
+        params.smartGunSpreadOnHitPlane = Vector3(0.0, 0.0, 0.0);
         params.charge = 0.0;
         params.smartGunAccuracy = 0.0;
         params.smartGunIsProjectileGuided = false;
-        params.hitPlaneOffset = new Vector4(0.0, 0.0, 0.0, 0.0);
+        params.hitPlaneOffset = Vector4(0.0, 0.0, 0.0, 0.0);
         params.shootingOffset = 0.0;
         params.ignoreWeaponOwnerCollision = true;
         params.range = 0.0;

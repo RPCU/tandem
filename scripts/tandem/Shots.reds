@@ -520,7 +520,7 @@ public class TandemShots {
     }
     // None: then whom the action's target record names (AIWeapon.Fire's).
     let target: wref<GameObject>;
-    let at = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let at = Vector4(0.0, 0.0, 0.0, 0.0);
     AIActionTarget.Get(context, record.Target(), false, target, at);
     let whom = !IsDefined(target) ? "nobody" : TandemThreats.IsPuppet(target) ? "a puppet" : target.IsPlayer() ? "our V" : NameToString(target.GetClassName());
     return s"none of its early returns (its \(held), its action's target \(whom), point \(Vector4.IsZero(at) ? "none" : s"\(Vector4.Distance(at, owner.GetWorldPosition())) m from it"))";
@@ -589,7 +589,7 @@ public class TandemShots {
     }
     let toward = chest - npc.GetWorldPosition();
     let forward = npc.GetWorldForward();
-    let facing = Vector4.GetAngleDegAroundAxis(toward, forward, new Vector4(0.0, 0.0, 1.0, 0.0));
+    let facing = Vector4.GetAngleDegAroundAxis(toward, forward, Vector4(0.0, 0.0, 1.0, 0.0));
     let threat: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
     if !TargetTrackingExtension.GetTrackedLocation(context, combat, threat) {
       return s", facing \(facing) degrees off its Chest slot, not a threat of its tracker";
@@ -710,7 +710,7 @@ public class TandemShots {
       let npcs = system.NpcsSync();
       let shooter = IsDefined(npcs) ? GameInstance.FindEntityByID(this.m_game, npcs.EntityOfNpc(hit.npc)) as GameObject : null;
       if IsDefined(body) && IsDefined(shooter) && !body.IsDead() {
-        TandemShots.ShowHit(body, shooter, hit.player, new Vector4(hit.x, hit.y, hit.z, 1.0), new Vector4(hit.dx, hit.dy, hit.dz, 0.0));
+        TandemShots.ShowHit(body, shooter, hit.player, Vector4(hit.x, hit.y, hit.z, 1.0), Vector4(hit.dx, hit.dy, hit.dz, 0.0));
       }
       this.Once(n"report", s"shots: player \(hit.player) reports npc \(hit.npc)'s shot hit their V (shown on the puppet: \(IsDefined(body) && IsDefined(shooter)))");
     }
@@ -726,7 +726,7 @@ public class TandemShots {
       return;
     }
     let feet = body.GetWorldPosition();
-    let offset = new Vector4(at.X - feet.X, at.Y - feet.Y, at.Z - feet.Z, 0.0);
+    let offset = Vector4(at.X - feet.X, at.Y - feet.Y, at.Z - feet.Z, 0.0);
     hits.Queue(body, shooter, TweakDBInterface.GetAttackRecord(t"Attacks.REMOVE_BulletWithDamage"), 10, at, way, TandemHitsTaken.ZoneAt(body, offset), 0, false);
     hits.NoteShown(player);
   }
@@ -869,7 +869,7 @@ public class TandemShots {
       }
     }
     let guided = IsDefined(component);
-    let aim = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let aim = Vector4(0.0, 0.0, 0.0, 0.0);
     let head = guided ? IPositionProvider.CreatePlacedComponentPositionProvider(component) : IPositionProvider.CreateSlotPositionProvider(player, n"Head");
     if !IsDefined(head) || !head.CalculatePosition(aim) {
       aim = player.GetWorldPosition();
@@ -879,7 +879,7 @@ public class TandemShots {
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let weaponStats = Cast<StatsObjectID>(weapon.GetEntityID());
     let maxSpread = stats.GetStatValue(weaponStats, gamedataStatType.SpreadMaxAI);
-    let offset = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let offset = Vector4(0.0, 0.0, 0.0, 0.0);
     let target = player.GetTargetShootComponent();
     let miss = false;
     if IsDefined(target) {
@@ -893,7 +893,7 @@ public class TandemShots {
     params.shootingOffset = stats.GetStatValue(weaponStats, gamedataStatType.ShootingOffsetAI);
     // A native struct local is not cleared by the script VM: the smart
     // fields are set on both paths.
-    params.smartGunSpreadOnHitPlane = new Vector3(0.0, 0.0, 0.0);
+    params.smartGunSpreadOnHitPlane = Vector3(0.0, 0.0, 0.0);
     params.smartGunAccuracy = guided ? 1.0 : 0.0;
     params.smartGunIsProjectileGuided = guided;
     params.trackedTargetComponent = component;

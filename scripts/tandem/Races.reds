@@ -257,7 +257,7 @@ public class TandemRaces {
           this.OnReward(event.record);
         }
       } else if open && event.part == 1 {
-        ArrayPush(this.m_readPoints, new Vector4(event.x, event.y, event.z, 1.0));
+        ArrayPush(this.m_readPoints, Vector4(event.x, event.y, event.z, 1.0));
       } else if open && event.part == 2 {
         ArrayPush(this.m_readEntries, event);
       }
@@ -696,7 +696,7 @@ public class TandemRaces {
       }
     }
     TandemActivity.StageRaceStandings(who, passed, places, flags, agos);
-    TandemActivity.SendRace(5, this.m_you, 0u, this.m_race, 0, 0, this.m_count, 0.0, 0.0, -1.0, TDBID.None(), 0u, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemActivity.SendRace(5, this.m_you, 0u, this.m_race, 0, 0, this.m_count, 0.0, 0.0, -1.0, TDBID.None(), 0u, Vector4(0.0, 0.0, 0.0, 1.0));
   }
 
   private func SayInfo() -> Void {
@@ -715,7 +715,7 @@ public class TandemRaces {
     let starter = theirs ? this.m_starter : this.m_you;
     let race = theirs ? this.m_theirRace : this.m_race;
     let count = theirs ? this.m_theirCount : this.m_count;
-    TandemActivity.SendRace(kind, starter, to, race, arg, checkpoint, count, metres, 0.0, ago, record, questHash, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemActivity.SendRace(kind, starter, to, race, arg, checkpoint, count, metres, 0.0, ago, record, questHash, Vector4(0.0, 0.0, 0.0, 1.0));
   }
 
   // Our race ended: abandoned (we left it, the session ended) or over.
@@ -825,7 +825,7 @@ public class TandemRaces {
         let marked: array<Vector4>;
         if GameInstance.GetMappinSystem(this.m_game).GetQuestMappinPositionsByObjective(Cast<Uint32>(journal.GetEntryHash(tracked)), positions) {
           for at in positions {
-            TandemRaces.AddPoint(marked, new Vector4(at.X, at.Y, at.Z, 1.0));
+            TandemRaces.AddPoint(marked, Vector4(at.X, at.Y, at.Z, 1.0));
           }
         }
         route = this.Fit(marked);
@@ -853,9 +853,9 @@ public class TandemRaces {
     let children = this.ChildrenOf(entry);
     for child in children {
       if IsDefined(child as JournalQuestMapPinBase) {
-        let at = new Vector3(0.0, 0.0, 0.0);
+        let at = Vector3(0.0, 0.0, 0.0);
         if mappins.GetQuestMappinPosition(Cast<Uint32>(journal.GetEntryHash(child)), at) {
-          TandemRaces.AddPoint(out, new Vector4(at.X, at.Y, at.Z, 1.0));
+          TandemRaces.AddPoint(out, Vector4(at.X, at.Y, at.Z, 1.0));
         }
       }
     }
@@ -1008,7 +1008,7 @@ public class TandemRaces {
     let before = this.m_theirPhase;
     this.m_theirPhase = head.arg;
     this.m_theirCount = head.checkpoints;
-    this.m_theirStart = new Vector4(head.x, head.y, head.z, 1.0);
+    this.m_theirStart = Vector4(head.x, head.y, head.z, 1.0);
     this.m_theirHeading = head.heading;
     this.m_theirCar = head.record;
     this.m_theirQuest = head.questHash;
@@ -1262,12 +1262,12 @@ public class TandemRaces {
       }
       let spot = this.SlotAt(this.m_slot);
       let side = this.Right();
-      let stand = new Vector4(spot.X + side.X * 3.0, spot.Y + side.Y * 3.0, spot.Z + 0.5, 1.0);
+      let stand = Vector4(spot.X + side.X * 3.0, spot.Y + side.Y * 3.0, spot.Z + 0.5, 1.0);
       TandemTravel.ExpectMove(this.m_game);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, stand, TandemYawAngles(this.m_theirHeading));
       let spec = new DynamicEntitySpec();
       spec.recordID = record;
-      spec.position = new Vector4(spot.X, spot.Y, spot.Z + 0.3, 1.0);
+      spec.position = Vector4(spot.X, spot.Y, spot.Z + 0.3, 1.0);
       spec.orientation = EulerAngles.ToQuat(TandemYawAngles(this.m_theirHeading));
       spec.alwaysSpawned = true;
       spec.persistState = false;
@@ -1330,7 +1330,7 @@ public class TandemRaces {
     let side = this.Right();
     let back = 10.0 + 7.0 * Cast<Float>((slot - 1) / 2);
     let across = slot % 2 == 1 ? -2.5 : 2.5;
-    return new Vector4(this.m_theirStart.X - forward.X * back + side.X * across, this.m_theirStart.Y - forward.Y * back + side.Y * across, this.m_theirStart.Z, 1.0);
+    return Vector4(this.m_theirStart.X - forward.X * back + side.X * across, this.m_theirStart.Y - forward.Y * back + side.Y * across, this.m_theirStart.Z, 1.0);
   }
 
   private func Forward() -> Vector4 {
@@ -1722,13 +1722,13 @@ public class TandemRaces {
     root.SetName(n"tandem_race");
     root.SetFitToContent(true);
     root.SetAnchor(inkEAnchor.TopRight);
-    root.SetAnchorPoint(new Vector2(1.0, 0.0));
+    root.SetAnchorPoint(Vector2(1.0, 0.0));
     // HUD units (3840 x 2160) in a window of pixels: drawn at the window's
     // scale, about its top right corner (PartyHud.reds, WindowScale).
     let scale = TandemPartyHud.WindowScale(this.m_game);
-    root.SetRenderTransformPivot(new Vector2(1.0, 0.0));
-    root.SetScale(new Vector2(scale, scale));
-    root.SetMargin(new inkMargin(0.0, 760.0 * scale, 120.0 * scale, 0.0));
+    root.SetRenderTransformPivot(Vector2(1.0, 0.0));
+    root.SetScale(Vector2(scale, scale));
+    root.SetMargin(inkMargin(0.0, 760.0 * scale, 120.0 * scale, 0.0));
     root.SetInteractive(false);
     root.Reparent(window);
     this.m_hud = root;
