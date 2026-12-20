@@ -253,6 +253,10 @@ constexpr Info kCatalogue[] = {
     {"dissolve", Degraded, State,
      "a proxy car that comes into our sight near us (a link formed, a car newly shared) appears "
      "at once instead of dissolving in"},
+    // A vehicle's guns turned to a remote gunner's aim (engine/turret.cpp).
+    {"vehicle turret aim", Degraded, State,
+     "a vehicle's own guns turn to a remote gunner's aim only when they fire; between shots "
+     "they follow their driver's camera"},
     // A proxy's own shots reaching a guest's V (Shots.reds, SayRounds).
     {"shot rounds", Degraded, State,
      "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "

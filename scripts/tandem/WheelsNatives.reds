@@ -76,6 +76,13 @@ public native class TandemWheels extends IScriptable {
   public static native func CanHold() -> Bool
   public static native func Hold(vehicle: ref<Entity>, on: Bool) -> Bool
   public static native func Held(vehicle: ref<Entity>) -> Bool
+  // Our vehicle's own guns turned to a remote gunner's world point at each
+  // of its updates for the next half second (false: the feature is off, or
+  // not a vehicle); StopAim: back to its own aim; GunAims: the updates
+  // aimed so, since the game started.
+  public static native func AimGuns(vehicle: ref<Entity>, x: Float, y: Float, z: Float) -> Bool
+  public static native func StopAim(vehicle: ref<Entity>) -> Void
+  public static native func GunAims() -> Int32
   // Its whole physics state (0x1 traffic, 0x100 our hold…), -1 not readable.
   public static native func PhysicsState(vehicle: ref<Entity>) -> Int32
   // Our teleports of a vehicle (TandemVehicles.Teleport): its physics ready

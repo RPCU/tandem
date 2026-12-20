@@ -1,4 +1,4 @@
-# As host, at the wheel of an armed vehicle (a Basilisk, a car with mounted guns): a guest takes our vehicle's gun; where it aims and fires, our real vehicle fires (seen and heard here and by everyone), and what those shots hit is the guest's game's, never ours; then the turret look-at probe
+# As host, at the wheel of an armed vehicle (a Basilisk, a car with mounted guns): a guest takes our vehicle's gun; where it aims and fires, our real vehicle fires (seen and heard here and by everyone), and what those shots hit is the guest's game's, never ours; between shots our guns follow its aim
 # shellcheck shell=bash disable=SC2317
 # Our V calls an armed car of its garage and takes the wheel (garage armed,
 # then take_car: the pilot's summon-car and mount-car). A test save with no
@@ -21,15 +21,13 @@ expect_peer 'gunner: fire' 10
 expect 'wheels: our vehicle 1 fires for its gunner, player [0-9]+ \(1 shot\(s\), armed (true|false)\)' 10
 note "armed: $(since | grep -oE 'armed (true|false)' | tail -1)"
 shot gunner-turret-fire
-# The probe (research/engine/vehicles.md §13.70): a look-at on a part of
-# the vehicle's rig turns its turret to the gunner's aim, if the part is
-# the turret's. Look for the barrel following the guest's slow sweep.
-cmd wheels turret turret
-expect 'wheels: turret look-at part turret' 5
-pause 4 # settle: the screenshot shows the barrel turned to the gunner's aim
-shot gunner-turret-look
-cmd wheels turret off
+# Between shots our guns turn to its aim (research/engine/vehicles.md
+# §13.407): the engine's aim point is the gunner's at each update.
+expect 'wheels: our vehicle 1 aims its guns for its gunner, player [0-9]+' 10
+pause 4 # settle: the screenshot shows the barrel turned to the gunner's sweep
+shot gunner-turret-aim
 cmd wheels
-expect 'wheels: our car .* [1-9][0-9]* turret shots for a gunner' 10
+expect 'wheels: our car .* [1-9][0-9]* turret shots for a gunner, [1-9][0-9]* gun aims' 10
+reject 'vehicle turret aim is off'
 expect_peer 'gunner: left the seat' 30
 reject 'watchdog: game thread silent'
