@@ -302,6 +302,15 @@ constexpr Info kCatalogue[] = {
     {"game version", Degraded, State,
      "this game is a newer patch than tandem was checked against: what its startup checks found "
      "changed is off, the rest runs unproven"},
+    // A boss's grab of a remote V not decided by the owner's sweep
+    // (combat::OwnersGrab: owner_grab = off, a puppet without V's capsule,
+    // its capsule never found), and one so decided that missed our V here.
+    {"boss grab handed", Degraded, State,
+     "a boss's grab of another player is played on their game only: our boss does not hold "
+     "their body"},
+    {"boss grab missed", Degraded, Fallback,
+     "a boss's grab its owner's game decided missed our V here: the others see our V held, we "
+     "do not"},
 };
 
 std::size_t OrderOf(std::string_view id) {
