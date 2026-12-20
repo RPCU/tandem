@@ -138,7 +138,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 55: DeviceState's kDevicePaused (a lift a quest holds on its way),
 // kDeviceIndestructible and kDeviceInvulnerable (its durability type, a
 // quest's QuestForce* included), a disposal container's uses as its value;
-// PropEntry.spin (a moving prop's rotation speed); a game of 54 refuses the
+// PropEntry.spin (a moving prop's rotation speed); a Breach naming both a
+// network and an NPC from the NPC's runner, the NPC breached by another
+// player, is that player's breach of the network; a game of 54 refuses the
 // bits and cannot read the props.
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
@@ -2902,11 +2904,12 @@ inline constexpr std::uint8_t kBreachRemote = 1; // the Breach Protocol quickhac
 inline constexpr std::uint8_t kBreachFailed = 2; // the minigame was lost: the network is alerted
 inline constexpr std::uint8_t kBreachApply = 4;  // host to the other games: granted, apply it
 inline constexpr std::uint8_t kBreachFlags = 7;
-struct Breach {                        // Event channel
-  PlayerId player{};                   // who breached: set by the host from the connection
-  std::uint64_t entity{};              // the access point's static id (0: none, an NPC's own squad)
-  std::uint64_t cls{};                 // its persistent state's class
-  NpcId npc{};                         // the NPC breached through the quickhack (0: none)
+struct Breach {           // Event channel
+  PlayerId player{};      // who breached: set by the host from the connection
+  std::uint64_t entity{}; // the access point's static id (0: none, an NPC's own squad)
+  std::uint64_t cls{};    // its persistent state's class
+  NpcId npc{}; // the NPC breached through the quickhack (0: none); with `entity`, from the
+               // NPC's runner once another player breached it: that NPC's network, for them
   std::vector<std::uint64_t> programs; // the daemons uploaded (MinigameAction records)
   std::vector<std::uint64_t> traps;    // the traps the grid set off (MinigameTraps records)
   std::uint8_t flags{};                // kBreach*
