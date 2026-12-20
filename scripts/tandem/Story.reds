@@ -65,6 +65,9 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_changedStates: array<Int32>;
   private let m_changedNotify: array<Bool>;
   private let m_trackedOwed: Bool;
+  // The recorder, solo (recorder_full: RecordStory): our story sent as a
+  // host's game sends it, for the recorder alone.
+  private let m_recording: Bool;
   private let m_listening: Bool;
   private let m_ourTier: Int32;
 
@@ -451,6 +454,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_playing = TandemStory.Playing(this.m_playing, this.Now(), this.m_attachedAt);
     this.HandleEvents();
     let solo = TandemStory.Solo(this.m_you, this.m_playing);
+    this.RecordStory();
     // The host's world and our V's record (HostWorld.reds, VRecord.reds):
     // in a session or not (the record is given after a load).
     if IsDefined(this.m_hostWorld) {
@@ -621,6 +625,19 @@ public class TandemStorySystem extends ScriptableSystem {
 
   public func IsHostInSession() -> Bool {
     return this.m_you != 0u && this.m_isHost;
+  }
+
+  // Our story goes out as a host's: hosting a session, or the recorder's
+  // solo (recorder_full, RecordStory: nobody hears it, the recorder writes
+  // it).
+  public func SendsStory() -> Bool {
+    return this.IsHostInSession() || this.m_recording;
+  }
+
+  // Our player id in what our story says: the session's, or the host's 1
+  // of a solo recording.
+  public func SenderId() -> Uint32 {
+    return this.m_you != 0u ? this.m_you : 1u;
   }
 
   // The host's story is mirrored into this guest's own systems (journal,
@@ -1010,6 +1027,24 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   private func HostTick() -> Void {
+    this.SendJournalNews();
+    // The scene our game plays, for the guests to watch (Scenes.reds).
+    this.m_scenes.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate, this.m_dialogue.HubOpen());
+    // The restrictions on our V a guest beside it shares.
+    this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
+    this.m_objectives.HostTick(this.Now());
+    this.m_notes.HostTick(this.Now());
+    // Our scripted moment, for the guests beside us to watch (Spectate.reds).
+    // A conversation listened in is no moment to watch: the players near
+    // hear it, one who walks off leaves it (scene-replay.md §14), never
+    // taken back to watch it.
+    this.m_spectate.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate || this.m_share == 1);
+  }
+
+  // The journal as a host sends it: whole when owed (the session's start, a
+  // save we loaded, a solo recording's start), then its changes, and the
+  // tracked quest.
+  private func SendJournalNews() -> Void {
     if this.m_snapshotOwed {
       this.m_snapshotOwed = false;
       // Our world anew (the session's start, a save we loaded): a hub or a
@@ -1047,17 +1082,39 @@ public class TandemStorySystem extends ScriptableSystem {
       let tracked = this.m_journal.GetTrackedEntry();
       TandemStory.SendTracked(IsDefined(tracked) ? Cast<Uint32>(this.m_journal.GetEntryHash(tracked)) : 0u);
     }
-    // The scene our game plays, for the guests to watch (Scenes.reds).
-    this.m_scenes.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate, this.m_dialogue.HubOpen());
-    // The restrictions on our V a guest beside it shares.
-    this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
-    this.m_objectives.HostTick(this.Now());
-    this.m_notes.HostTick(this.Now());
-    // Our scripted moment, for the guests beside us to watch (Spectate.reds).
-    // A conversation listened in is no moment to watch: the players near
-    // hear it, one who walks off leaves it (scene-replay.md §14), never
-    // taken back to watch it.
-    this.m_spectate.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate || this.m_share == 1);
+  }
+
+  // The recorder, solo (recorder_full: RecordSolo.reds): from the tick it
+  // records, the journal, the tracked quest, our scene tier and flags, our
+  // subtitles, hubs and calls (Dialogue.reds, Phone.reds) go out as a
+  // host's game sends them. Not the scene replay, restrictions or moments:
+  // they run for the guests beside our V.
+  private func RecordStory() -> Void {
+    let on = !this.InSession() && TandemRecord.Story();
+    if NotEquals(on, this.m_recording) {
+      this.m_recording = on;
+      ArrayClear(this.m_changedHashes);
+      ArrayClear(this.m_changedStates);
+      ArrayClear(this.m_changedNotify);
+      if on {
+        TandemNative.Log("story: recording solo play");
+        this.m_dialogue.HostStart();
+        this.m_snapshotOwed = true;
+        this.m_trackedOwed = true;
+      }
+    }
+    if !on || !this.m_playing {
+      return;
+    }
+    this.SendJournalNews();
+    if TandemStory.FlagsDue(this.Now(), this.m_lastFlagsCheck) {
+      this.m_lastFlagsCheck = this.Now();
+      let flags = this.FlagsNow(true);
+      if flags != this.m_ourFlags {
+        this.m_ourFlags = flags;
+        TandemStory.SendState(this.m_ourTier, flags);
+      }
+    }
   }
 
   // JournalManager callbacks (signature of JournalNotificationQueue's,
@@ -1082,6 +1139,12 @@ public class TandemStorySystem extends ScriptableSystem {
           this.m_lastQuestAt = this.Now();
         }
       }
+      // The recorder, solo: the change as a host sends it (RecordStory).
+      if this.m_recording {
+        ArrayPush(this.m_changedHashes, hash);
+        ArrayPush(this.m_changedStates, EnumInt(this.m_journal.GetEntryState(entry)));
+        ArrayPush(this.m_changedNotify, Equals(notifyOption, JournalNotifyOption.Notify));
+      }
       return false;
     }
     ArrayPush(this.m_changedHashes, hash);
@@ -1098,7 +1161,7 @@ public class TandemStorySystem extends ScriptableSystem {
 
   protected cb func OnJournalTracked(hash: Uint32, className: CName, notifyOption: JournalNotifyOption, changeType: JournalChangeType) -> Bool {
     TandemNative.HookRan(n"Story.TandemStorySystem.OnJournalTracked");
-    if this.IsHostInSession() {
+    if this.SendsStory() {
       this.m_trackedOwed = true;
     }
   }
@@ -1734,7 +1797,7 @@ public class TandemStorySystem extends ScriptableSystem {
   // Our scene tier changed (PlayerPuppet.OnSceneTierChange, final.reds:43746).
   public func OnOurTier(tier: Int32) -> Void {
     this.m_ourTier = tier;
-    if this.InSession() {
+    if this.InSession() || this.m_recording {
       TandemStory.SendState(tier, this.m_ourFlags);
       if this.m_isHost {
         TandemNative.Log(s"story: our scene tier \(tier)");
@@ -1762,20 +1825,25 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.m_lastFlagsCheck = this.Now();
-    let boards = GameInstance.GetBlackboardSystem(this.GetGameInstance());
-    let braindance = boards.Get(GetAllBlackboardDefs().Braindance).GetBool(GetAllBlackboardDefs().Braindance.IsActive);
-    let johnny = boards.Get(GetAllBlackboardDefs().UI_PlayerStats).GetBool(GetAllBlackboardDefs().UI_PlayerStats.isReplacer);
-    // Spectating (Spectate.reds): the host's scripted moment, a guest
-    // watching it. Our quest locks fast travel (Revive.reds TravelLock): a
-    // guest's V stays in the area when it respawns.
-    let locked = this.m_isHost && StrLen(TandemRevive.TravelLock(this.GetGameInstance())) > 0;
-    let flags = TandemStory.OurFlags(braindance, johnny, this.m_inPrivate, this.m_isHost, this.m_spectate.HostMoment(), TandemStory.SpectateHostWatch(), this.m_spectate.Watching(), locked);
+    let flags = this.FlagsNow(this.m_isHost);
     this.m_spectate.KeepSpectatorsHidden();
     if flags != this.m_ourFlags {
       this.m_ourFlags = flags;
       TandemStory.SendState(this.m_ourTier, flags);
       TandemNative.Log(s"story: our story flags \(flags) (1 braindance, 2 Johnny, 8 private, 16 moment, 32 spectating, 64 to watch, 128 no fast travel)");
     }
+  }
+
+  // Our story flags as the game has them now (as a host's or a guest's).
+  private func FlagsNow(host: Bool) -> Int32 {
+    let boards = GameInstance.GetBlackboardSystem(this.GetGameInstance());
+    let braindance = boards.Get(GetAllBlackboardDefs().Braindance).GetBool(GetAllBlackboardDefs().Braindance.IsActive);
+    let johnny = boards.Get(GetAllBlackboardDefs().UI_PlayerStats).GetBool(GetAllBlackboardDefs().UI_PlayerStats.isReplacer);
+    // Spectating (Spectate.reds): the host's scripted moment, a guest
+    // watching it. Our quest locks fast travel (Revive.reds TravelLock): a
+    // guest's V stays in the area when it respawns.
+    let locked = host && StrLen(TandemRevive.TravelLock(this.GetGameInstance())) > 0;
+    return TandemStory.OurFlags(braindance, johnny, this.m_inPrivate, host, this.m_spectate.HostMoment(), TandemStory.SpectateHostWatch(), this.m_spectate.Watching(), locked);
   }
 
   private func OnHostFlags(flags: Int32) -> Void {

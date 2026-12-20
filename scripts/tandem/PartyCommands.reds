@@ -135,6 +135,9 @@ public abstract class TandemPartyCommands {
     } else if Equals(command, "travel") || StrBeginsWith(command, "regroup") {
       if IsDefined(system.m_travel) {
         system.m_travel.Command(command);
+      } else if IsDefined(system.m_recordTravel) {
+        // Solo, the recorder's own follower (recorder_full).
+        system.m_recordTravel.Command(command);
       }
     } else if StrBeginsWith(command, "puppet limbs") {
       // (test, Outcomes.reds) puppet limbs [NAME]: every way to cut or

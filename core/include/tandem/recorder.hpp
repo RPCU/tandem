@@ -60,6 +60,32 @@ struct Options {
   proto::Body body{};
 };
 
+// What a game with no session records (`tandem.ini` `recorder`, and
+// `recorder_full` for the rest; recordings.md, "The recorder"): its own
+// senders, run as a host's would be for a guest, by stream. In a session
+// none run for the recorder: the session's own do, and the record tap hears
+// them.
+inline constexpr std::uint32_t kSoloBase = 1;     // our V (state, look, held items, seat, car,
+                                                  // shots, pose, life), the world's time and
+                                                  // weather, the NPCs, the street, combat
+inline constexpr std::uint32_t kSoloStory = 2;    // journal, tracked quest, scene tier and flags,
+                                                  // subtitles, choice hubs, calls
+inline constexpr std::uint32_t kSoloTime = 4;     // our V's time effects
+inline constexpr std::uint32_t kSoloTravel = 8;   // our fast travels, as regroup offers
+inline constexpr std::uint32_t kSoloLoot = 16;    // our drops, machines' drops, important items
+inline constexpr std::uint32_t kSoloDevices = 32; // the devices' states, as a host says them
+inline constexpr std::uint32_t kSoloFull =
+    kSoloStory | kSoloTime | kSoloTravel | kSoloLoot | kSoloDevices;
+
+// The streams a game's senders run for the recorder now: none in a
+// session or when it does not record; the base ones solo; all of them solo
+// with `full` (recorder_full).
+std::uint32_t SoloStreams(bool recording, bool session, bool full);
+// The stream a message our game submitted belongs to (one kSolo* bit):
+// the solo writer keeps it only when that stream runs. A device's question
+// or request (a guest's) belongs to none: solo, nobody would answer it.
+std::uint32_t SoloStreamOf(const proto::Message &message);
+
 // One index.jsonl line (no trailing newline).
 struct IndexLine {
   std::string file;

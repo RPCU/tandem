@@ -119,6 +119,43 @@ void Summary::Add(const proto::Message &message) {
       message);
 }
 
+std::uint32_t SoloStreams(bool recording, bool session, bool full) {
+  if (!recording || session)
+    return 0;
+  return full ? kSoloBase | kSoloFull : kSoloBase;
+}
+
+std::uint32_t SoloStreamOf(const proto::Message &message) {
+  return std::visit(
+      [](const auto &m) -> std::uint32_t {
+        using M = std::decay_t<decltype(m)>;
+        if constexpr (std::is_same_v<M, proto::Journal> || std::is_same_v<M, proto::Tracked> ||
+                      std::is_same_v<M, proto::StoryState> || std::is_same_v<M, proto::Subtitle> ||
+                      std::is_same_v<M, proto::ChoiceHub> ||
+                      std::is_same_v<M, proto::ChoiceCursor> ||
+                      std::is_same_v<M, proto::PhoneCall> || std::is_same_v<M, proto::QuestReward>)
+          return kSoloStory;
+        else if constexpr (std::is_same_v<M, proto::TimeEffect>)
+          return kSoloTime;
+        else if constexpr (std::is_same_v<M, proto::Regroup> ||
+                           std::is_same_v<M, proto::RegroupAnswer>)
+          return kSoloTravel;
+        else if constexpr (std::is_same_v<M, proto::WorldItem> ||
+                           std::is_same_v<M, proto::WorldItemTaken> ||
+                           std::is_same_v<M, proto::SharedItem>)
+          return kSoloLoot;
+        else if constexpr (std::is_same_v<M, proto::DeviceState>)
+          return m.how == proto::kDeviceAsk ? 0 : kSoloDevices;
+        else if constexpr (std::is_same_v<M, proto::DeviceHack>)
+          return kSoloDevices;
+        else if constexpr (std::is_same_v<M, proto::DeviceUse>)
+          return 0;
+        else
+          return kSoloBase;
+      },
+      message);
+}
+
 std::vector<std::string> Summary::Tags() const {
   std::vector<std::string> tags;
   if (shots > 0 || hits > 0)

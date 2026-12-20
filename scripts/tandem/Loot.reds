@@ -155,7 +155,9 @@ public class TandemLoot extends ScriptableSystem {
   // At the load, or when the co-op menu starts a session in a loaded game
   // (TandemSystem.BeginSession): once per game, after a session was chosen.
   public func Begin() -> Void {
-    if this.m_inGame || !TandemNative.IsConfigured() {
+    // Solo too while the recorder is on (recorder_full records our drops and
+    // important items: RecordAdded, DropShared, Dispensed).
+    if this.m_inGame || !TandemNative.IsConfigured() && !TandemNative.RecorderOn() {
       return;
     }
     this.m_inGame = true;
@@ -268,7 +270,11 @@ public class TandemLoot extends ScriptableSystem {
   // drop them as vanilla's RPGManager.DropManyItems does, in one bag, and
   // share it; false: not in a session, vanilla drops them.
   public static func DropShared(player: wref<PlayerPuppet>, queue: array<ItemModParams>) -> Bool {
-    if !IsDefined(player) || ArraySize(queue) == 0 || TandemNative.You() == 0u {
+    if !IsDefined(player) || ArraySize(queue) == 0 {
+      return false;
+    }
+    if TandemNative.You() == 0u {
+      TandemLoot.RecordDrop(player, queue);
       return false;
     }
     let loot = TandemLoot.Get(player.GetGame());
@@ -322,6 +328,62 @@ public class TandemLoot extends ScriptableSystem {
     return true;
   }
 
+  // ---- the recorder, solo (recorder_full: RecordSolo.reds) ----
+
+  // What our V drops, as a session's drop says it (a token of this run, no
+  // number: no host); vanilla drops it as solo does.
+  private static func RecordDrop(player: wref<PlayerPuppet>, queue: array<ItemModParams>) -> Void {
+    if !TandemRecord.Loot() {
+      return;
+    }
+    let records: array<TweakDBID>;
+    let seeds: array<Uint32>;
+    let quantities: array<Int32>;
+    for entry in queue {
+      if entry.quantity > 0 && ArraySize(records) < 16 {
+        let stack = TandemLoot.StackOf(entry.itemID, entry.quantity);
+        ArrayPush(records, stack.record);
+        ArrayPush(seeds, stack.seed);
+        ArrayPush(quantities, stack.quantity);
+      }
+    }
+    if ArraySize(records) == 0 {
+      return;
+    }
+    let token = TandemNative.NextDropToken();
+    TandemNative.SendWorldItem(token, player.GetWorldPosition(), records, seeds, quantities, EntityID.FromHash(0ul));
+    TandemNative.Log(s"loot: we dropped \(ArraySize(records)) stack(s) (\(TandemNames.Of(records[0])) x\(quantities[0])...): recorded, token \(token)");
+  }
+
+  // What a machine dropped for our V, as a session's says it.
+  private static func RecordMachine(machine: ref<VendingMachine>, id: ItemID, quantity: Int32, at: Vector4) -> Void {
+    let stack = TandemLoot.StackOf(id, quantity);
+    let records = [stack.record];
+    let seeds = [stack.seed];
+    let quantities = [quantity];
+    let token = TandemNative.NextDropToken();
+    TandemNative.SendWorldItem(token, at, records, seeds, quantities, machine.GetEntityID());
+    TandemNative.Log(s"loot: machine \(TandemNative.EntityHex(machine.GetEntityID())) dropped our \(TandemNames.Of(stack.record)): recorded, token \(token)");
+  }
+
+  // The important items come into our V's inventory since the last tick
+  // (Added), each one our V still holds as a session's word of it.
+  private func RecordAdded(added: array<TandemQueuedObject>) -> Void {
+    let player = GetPlayer(this.GetGameInstance());
+    if ArraySize(added) == 0 || !IsDefined(player) || !TandemRecord.Loot() {
+      return;
+    }
+    let ts = GameInstance.GetTransactionSystem(this.GetGameInstance());
+    for queued in added {
+      let data = queued.object as gameItemData;
+      if IsDefined(data) && ts.HasItem(player, data.GetID()) {
+        let stack = TandemLoot.StackOf(data.GetID(), Cast<Int32>(queued.a));
+        TandemNative.SendSharedItem(0, 0u, stack.record, stack.seed, stack.quantity);
+        TandemNative.Log(s"loot: we got \(TandemNames.Of(stack.record)) x\(stack.quantity): recorded");
+      }
+    }
+  }
+
   // ---- what a vending machine drops for our V ----
 
   // Our V's money (the test command's line).
@@ -361,7 +423,13 @@ public class TandemLoot extends ScriptableSystem {
   // host; our own can is the one the machine dropped (found by Bind as our
   // drop's bag is).
   public static func Dispensed(machine: ref<VendingMachine>, id: ItemID, quantity: Int32, at: Vector4) -> Void {
-    if !IsDefined(machine) || TandemNative.You() == 0u || !ItemID.IsValid(id) || quantity <= 0 {
+    if !IsDefined(machine) || !ItemID.IsValid(id) || quantity <= 0 {
+      return;
+    }
+    if TandemNative.You() == 0u {
+      if TandemRecord.Loot() {
+        TandemLoot.RecordMachine(machine, id, quantity, at);
+      }
       return;
     }
     let loot = TandemLoot.Get(machine.GetGame());
@@ -946,7 +1014,7 @@ public class TandemLoot extends ScriptableSystem {
   // tick acts (TakeAdded). Until pass 6 it wrote m_giving and the story's
   // session items in place, while the tick pushed into m_giving.
   public static func Added(owner: ref<GameObject>, id: ItemID, data: wref<gameItemData>) -> Void {
-    if TandemNative.You() == 0u || !IsDefined(owner) || !TandemLoot.Important(data) {
+    if TandemNative.You() == 0u && !TandemRecord.Loot() || !IsDefined(owner) || !TandemLoot.Important(data) {
       return;
     }
     let player = GetPlayer(owner.GetGame());
@@ -965,7 +1033,12 @@ public class TandemLoot extends ScriptableSystem {
   // m_giving as when this ran in the callback.
   private func TakeAdded(you: Uint32) -> Void {
     let added = TandemStreaming.TakeObjects(TandemObjectKind.ItemAdded());
-    if you == 0u || ArraySize(added) == 0 {
+    if you == 0u {
+      // Solo: the recorder's (recorder_full), else nobody's.
+      this.RecordAdded(added);
+      return;
+    }
+    if ArraySize(added) == 0 {
       return;
     }
     let player = GetPlayer(this.GetGameInstance());
@@ -1143,6 +1216,10 @@ public class TandemLoot extends ScriptableSystem {
       let queue: array<ItemModParams>;
       ArrayPush(queue, entry);
       let shared = TandemLoot.DropShared(player, queue);
+      if !shared && TandemNative.You() == 0u {
+        // Solo (the recorder's, recorder_full): vanilla's drop, as the menu's.
+        RPGManager.DropManyItems(game, player, queue);
+      }
       TandemNative.Log(s"loot drop: \(name) x\(count), shared \(shared)");
     } else if StrBeginsWith(command, "loot share ") {
       // As if our V had looted an important item: given here, then shared.
@@ -1391,7 +1468,8 @@ protected cb func OnItemAddedToInventory(evt: ref<ItemAddedEvent>) -> Bool {
 @wrapMethod(Vendor)
 public final func DispenseItemFromVendor(position: Vector4, opt itemID: ItemID) -> Void {
   let machine = this.m_vendorObject as VendingMachine;
-  if !IsDefined(machine) || TandemNative.You() == 0u {
+  // Solo: vanilla's, recorded when the recorder records loot (Dispensed).
+  if !IsDefined(machine) || TandemNative.You() == 0u && !TandemRecord.Loot() {
     wrappedMethod(position, itemID);
     return;
   }
@@ -1415,7 +1493,7 @@ public final func DispenseItemFromVendor(position: Vector4, opt itemID: ItemID) 
 @wrapMethod(Vendor)
 public final func DispenseItemStackFromVendor(position: Vector4, itemID: ItemID, amount: Int32, opt bypassStock: Bool) -> Void {
   let machine = this.m_vendorObject as VendingMachine;
-  if !IsDefined(machine) || TandemNative.You() == 0u {
+  if !IsDefined(machine) || TandemNative.You() == 0u && !TandemRecord.Loot() {
     wrappedMethod(position, itemID, amount, bypassStock);
     return;
   }

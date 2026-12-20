@@ -172,6 +172,8 @@ public class TandemTime {
   // it, without opening the menu.
   private let m_menuUntil: Float;
   private let m_menuName: String;
+  // The recorder's own sender, solo (recorder_full: RecordTick): no notice.
+  private let m_quiet: Bool;
 
   public static func CounterSlots() -> Int32 {
     return 16;
@@ -264,6 +266,24 @@ public class TandemTime {
     this.Apply(system, exempt);
     this.Measure(now);
     this.m_shots.Tick();
+  }
+
+  // The recorder, solo (System.reds RecordFull, recorder_full): our V's
+  // time abilities as a session sends them. Reads only (but a test's own
+  // dilation): nothing taken back, no bubble, no notice.
+  public func RecordTick() -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    this.m_quiet = true;
+    let times = GameInstance.GetTimeSystem(this.m_game);
+    // (test) "time test|scan|other|menu": its dilation ends here as in a
+    // session.
+    let now = this.RealNow();
+    this.EndTest(times, now);
+    this.EndMenu(now);
+    this.SendOurs(times, player);
   }
 
   // Our V's time abilities, to the others when they change.
@@ -374,7 +394,9 @@ public class TandemTime {
     if factor < 1.0 && !this.m_unexplainedSaid {
       this.m_unexplainedSaid = true;
       TandemNative.Log(s"time: a slow motion of no reason we know slows our world to \(factor): shared as a time bubble");
-      TandemText.Notice(this.m_game, "Time-ModSlow");
+      if !this.m_quiet {
+        TandemText.Notice(this.m_game, "Time-ModSlow");
+      }
     }
     return factor;
   }
