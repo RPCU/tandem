@@ -142,14 +142,16 @@ player's alone.
 
 - **Wire** (`core/include/tandem/protocol.hpp`, appended, no version
   bump): `Activity` (a player's state: kind, flags `kActivityAnchored`,
-  `kActivityLying`, `kActivityFrozen`, the device, the workspot's path
+  `kActivityLying`, `kActivityFrozen`, `kActivityPaired` (protocol 55: its
+  V's half of a pair with an NPC, `activity::Paired`; `fpp-poses.md`), the device, the workspot's path
   hash, entry and animation, the anchor and heading); `TimeSkip`,
   `TimeSkipVote`, `TimeSkipResult` (one-shots). All on the Event channel.
   `kEpochTimeSkip` and `kEpochFrozen` name two more reasons for an epoch.
 - **Core** (`core/src/activity.cpp`, `endpoint.cpp`; tests in
   `tests/activity_test.cpp`): `activity::Sanitized` says what a received
   state may mean (an unknown kind is none, a broken anchor is no place,
-  only a bed or a workspot lies, a workspot game is never frozen). The host
+  only a bed or a workspot lies, a workspot game is never frozen, a pair is
+  a named workspot's). The host
   stamps each `Activity` with its sender, keeps everyone's for late joiners
   and relays it; a player who leaves, vanishes or comes back from a crash
   is free again for everyone. `activity::SkipArbiter`, on the host, keeps

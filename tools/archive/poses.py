@@ -153,11 +153,16 @@ def workspot_row(reader: Reader, tree: dict, used: set[str]) -> dict:
     for entry in tree.get("finalAnimsets", []) or []:
         rig = entry.get("rig") or ""
         kind = classify_rig(rig)
-        rigs.append(rdar.fnv1a64(rig) if rig else 0)
         setup = entry.get("animations") or {}
         paths = [x.get("animSet") for x in (setup.get("cinematics", []) or []) if isinstance(x, dict)]
         paths += [x.get("animSet") for x in (setup.get("gameplay", []) or []) if isinstance(x, dict)]
         paths += [p for p in (entry.get("loadingHandles", []) or []) if isinstance(p, str)]
+        # A rig listed with no anim set holds no animation for it: every
+        # boss grab's victim workspot lists the base rigs so, empty
+        # (research combat.md §13.394; the run-time read skips them too).
+        if not [p for p in paths if p]:
+            continue
+        rigs.append(rdar.fnv1a64(rig) if rig else 0)
         have = set()
         for p in paths:
             if p:

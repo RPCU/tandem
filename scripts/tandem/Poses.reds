@@ -9,7 +9,9 @@
 // - a player in a workspot (its Activity): the workspot resource is loaded
 //   here (Codeware's depot) and its final anim sets' rigs are matched
 //   against the puppet's own (TandemPoses.WorkspotPose): authored for it,
-//   the puppet plays it (Activities.reds asks Plays); not, it is hidden;
+//   the puppet plays it (Activities.reds asks Plays); not, it is hidden,
+//   unless its game says its V plays its half of a pair with an NPC (a
+//   boss's grab of it: Activity flag 8), which the pose stream shows;
 // - the host's V in tier 4 (Tier4_FPPCinematic, the scene's own tier): a
 //   conversation; the scene animates its first-person body. The puppet
 //   idles on its own graph (its pose stream paused: TandemStory.PausePose),
@@ -142,9 +144,13 @@ public class TandemFppPoses {
     // Its workspot, as Activities.reds plays it (a workspot, a bed, a
     // minigame, a shop).
     let workspot = 0ul;
+    let paired = false;
     for state in states {
       if state.player == body.player && (state.kind == 1 || state.kind == 2 || state.kind == 4 || state.kind == 5) {
         workspot = state.workspot;
+        // Its half of a pair with an NPC (a boss's grab of it): the pose
+        // stream shows it (kActivityPaired, activity::Paired on its game).
+        paired = (state.flags & 8) != 0;
       }
     }
     // While its rig is still being looked for, a workspot is not read: it
@@ -176,7 +182,7 @@ public class TandemFppPoses {
       this.ReadScene(body);
     }
     let shared = isHost && TandemStory.SpectateShared();
-    let bits = TandemPoses.PoseUpdate(body.player, workspot != 0ul, rigPending ? 0 : body.spot, tier, body.sceneAuthored, shared, TandemStory.SpectateOn(), body.rig != 0ul);
+    let bits = TandemPoses.PoseUpdate(body.player, workspot != 0ul, rigPending ? 0 : body.spot, tier, body.sceneAuthored, shared, TandemStory.SpectateOn(), body.rig != 0ul, paired);
     if bits != body.bits {
       TandemNative.Log(s"poses: player \(body.player): \(TandemFppPoses.Describe(bits))\(workspot != 0ul ? s" (workspot \(workspot))" : "")\(tier == 4 ? s" (a first-person cinematic, scene \(body.scene))" : "")");
     }
@@ -307,6 +313,9 @@ public class TandemFppPoses {
     }
     if (bits & 32) != 0 {
       said += ", its data unread";
+    }
+    if (bits & 64) != 0 {
+      said += ", its half of a pair with an NPC (the pose stream)";
     }
     return said;
   }

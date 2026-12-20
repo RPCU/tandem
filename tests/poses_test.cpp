@@ -217,6 +217,56 @@ TEST_CASE("a conversation's first-person cinematic shows the body idle; unreadab
   CHECK(v.unread);
 }
 
+TEST_CASE("a boss's grab: its V half is the first person's alone, the pose stream shows it") {
+  // animal_boss_grab_player.workspot (melee.es' `grab` finisher, the animals'
+  // boss and Sasquatch): sets for player_{man,woman}_skeleton.rig; man_base,
+  // man_big, man_fat and woman_base listed with no anim set, which the
+  // run-time read and the audit leave out (research combat.md §13.394).
+  const std::array grab{kManFpp, kWomanFpp};
+  CHECK(poses::ForRig(kWomanBase, grab, true) == Authored::FirstPersonOnly);
+  CHECK(poses::ForRig(kManBase, grab, true) == Authored::FirstPersonOnly);
+  int grabs = 0;
+  for (const auto &row : Audit())
+    if (row.path.find("0x511d8ea2cd40c016") != std::string::npos ||
+        row.path.find("0x08055a033756aed9") != std::string::npos) {
+      INFO(row.path, " ", row.gender);
+      CHECK(row.verdict == "fpp-only");
+      CHECK(poses::ForRig(row.gender == "wa" ? kWomanBase : kManBase, row.rigs, true) ==
+            Authored::FirstPersonOnly);
+      ++grabs;
+    }
+  CHECK(grabs == 4);
+
+  poses::PoseRule rule;
+  std::uint64_t now = 1'000'000;
+  // Its game says the pair (kActivityPaired): the pose stream, never hidden,
+  // never watched, whatever the workspot authors or whether it is read.
+  poses::PoseInput in{.workspot = true, .spot = Authored::Unknown, .shared = true, .paired = true};
+  auto v = rule.Update(in, now);
+  CHECK(v.show == Show::Body);
+  CHECK(v.paired);
+  in.spot = Authored::FirstPersonOnly;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Body);
+  CHECK_FALSE(v.firstPerson);
+  CHECK_FALSE(v.watch);
+  // Without the flag (a game of protocol 54): hidden, a first-person pose.
+  in.paired = false;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Hidden);
+  CHECK(v.firstPerson);
+  // Paired again: shown at once, no hold of the hidden pose before it.
+  in.paired = true;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Body);
+  // Up after the pair: its own body, no hold after it.
+  in = {};
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Body);
+  CHECK_FALSE(v.firstPerson);
+  CHECK_FALSE(v.paired);
+}
+
 TEST_CASE("first-person poses: a workspot before the puppet's rig is known is not read yet") {
   poses::PoseRule rule;
   std::uint64_t now = 1'000'000;

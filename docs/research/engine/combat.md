@@ -2307,3 +2307,52 @@ blow`), which put it out (`killed outright`, god mode or not) and up
   `m_tandemRelease` for a reused projectile) and refuses all three until
   its owner's word (`combat::BladeGoes`; combat-coverage.md, "Throws").
   [2.5-untested]
+
+### 13.394 A boss's grab of V is a finisher pair whose V half has no third-person animation (2026-12-20, `melee.es` and the six pairs' workspots and anim sets read offline from the 2.50 archive cache with `tools/archive/cr2w.py`, the 2.51 scripts and RTTI; not run)
+
+Source: `base\gameplay\game_effects\melee.es` (`ecfcd0d6152cee6b`), the
+workspots it imports and their anim sets, in `~/.cache/tandem/archive-2.50`;
+`final-2.51.reds` (`WorkspotGameSystem`, `ExtendedWorkspotInfo`); `rtti.json`
+of 2.51 (`workWorkspotAnimsetEntry`, `animAnimSetup`,
+`gameRegular1v1FinisherScenario`).
+
+- **The pairs.** Each grab tag of `melee` (§13.235) has a
+  `gameEffectExecutor_Finisher` (`alwaysUseEntryAnims`) with one
+  `gameRegular1v1FinisherScenario`: `attackerWorkspot`, `targetWorkspot`,
+  `syncData[].syncAnimSlotName`, pivot
+  `AttackerStandsStill_TargetSlidesAndRotates`. Six: `grab`
+  (`takedowns\animal_boss_grab_enemy.workspot` /
+  `animal_boss_grab_player.workspot` = `0x511d8ea2cd40c016`, slot
+  `ground_and_pound_sync_start`), `cerberus_grab_01`
+  (`enemy_cerberus_takedown` / `player_cerberus_takedown`, the same slot,
+  clip `finisher_01`), `cerberus_grab_back` (`…_back`, `0x08055a033756aed9`,
+  clip `finisher_back`), `kurt_takedown_01`, `_02`, `_far_02`
+  (`kurtz_{far,close}_takedown_{enemy,player}[_02]`, slots
+  `kurtz_far_takedown_01`, `kurtz_close_takedown_01`,
+  `kurtz_far_takedown_02`; two attach Kurt's knife, `KurtKnife`).
+  [2.5-verified]
+- **V's half is the first person's alone.** Every target workspot has
+  anim sets for `player_man_skeleton.rig` and `player_woman_skeleton.rig`
+  only (`pma_male_ground_and_pound_sync`, `pma_ground_and_pound_sync`,
+  `pma`/`pwa_005__militech_cerberus_takedown_sync`, `pma`/`pwa_kurtz_takedown`);
+  `man_base`, `man_big`, `man_fat`, `woman_base` are listed with no anim set
+  (`animations` empty, its `hash` the FNV offset basis), and the pair plays
+  the target workspot, so nothing plays V's half on a base rig (the named
+  paths hold `mm_`, `pma_` and `mch_` sets of these clips only; the
+  animation archive was not read whole). The attacker workspots have the
+  boss's rig (`man_massive`, `mch_005__militech_cerberus`, `man_big`).
+  So no third-person body can play V's half. [2.5-verified]
+- **An empty set was read as authored.** `engine/poses.cpp` and
+  `tools/archive/poses.py` took every listed rig: the grab's workspot read
+  as authored for the puppet (`v-poses-2.50.tsv`: "tpp"), and the owner's
+  puppet tried to play it (§13.209: "which the puppet then played"). Both
+  now skip a set with no cinematic, gameplay or loading anim set; the audit
+  rerun offline from the cache. [2.5-verified] the data, [2.5-untested] the
+  fix
+- **V's game knows it is in a pair.** `WorkspotGameSystem.GetExtendedInfo(V)`
+  gives `ExtendedWorkspotInfo.playingSyncAnim` (vanilla reads `isActive` of
+  it for the player, `GrappleMountDecisions`); whether it is true through
+  a finisher's clips is for the game to show (`activities: our V plays its
+  half of a pair with an NPC`). The pose stream already carries V's whole
+  body (`pose-streaming.md`): Tandem shows the pair that way
+  (`fpp-poses.md`, "A pair with an NPC"). [2.5-untested]

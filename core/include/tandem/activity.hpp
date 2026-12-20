@@ -37,6 +37,15 @@ inline bool Anchored(const proto::Activity &state) {
   return state.kind != proto::ActivityKind::None && (state.flags & proto::kActivityAnchored) != 0;
 }
 
+// Our V plays its half of a pair with an NPC (kActivityPaired): in a
+// workspot playing a synchronized animation (the game's own word,
+// ExtendedWorkspotInfo.playingSyncAnim: a boss's grab of it, research
+// combat.md §13.394; a takedown it does), outside a scene (tier 3 and up: a
+// scene's pair is its own, watched or hidden by fpp-poses.md's rule). Held
+// from the first synchronized frame until it leaves that workspot: a pair's
+// pause between two synchronized clips is still the pair.
+bool Paired(bool inSpot, bool playingSync, std::int32_t tier, bool wasPaired, bool sameSpot);
+
 // A remote view (ActivityKind::Remote): where its player's view is, when
 // it says (a view at the origin is none known).
 inline std::optional<proto::Vec3> ViewOf(const proto::Activity &state) {

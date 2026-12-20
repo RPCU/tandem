@@ -1445,10 +1445,13 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.entity != 0 && m.holder != p::kNoPlayer;
         } else if constexpr (std::is_same_v<M, p::Activity>) {
           // As activity::Sanitized leaves it: a remote view holds no body and
-          // names a shared vehicle only as a car; no other kind names one.
+          // names a shared vehicle only as a car; no other kind names one. A
+          // pair (kActivityPaired) is a workspot's, one it names.
           finite = Finite(m.anchor) && std::isfinite(m.yaw);
           const auto car = static_cast<std::uint32_t>(p::RemoteSort::Vehicle);
-          inRange = m.kind <= p::ActivityKind::Remote &&
+          const bool paired = (m.flags & p::kActivityPaired) != 0;
+          inRange = m.kind <= p::ActivityKind::Remote && (m.flags & ~p::kActivityFlags) == 0 &&
+                    (!paired || (m.kind == p::ActivityKind::Workspot && m.workspot != 0)) &&
                     (m.kind == p::ActivityKind::Remote
                          ? m.entry <= static_cast<std::uint32_t>(p::RemoteSort::Device) &&
                                m.flags == 0 && (m.traffic == 0 || m.entry == car)

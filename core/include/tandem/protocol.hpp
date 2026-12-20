@@ -135,7 +135,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 55: Activity's kActivityPaired (its V plays its half of a pair with an
+// NPC, a boss's grab: the others show it by the pose stream, fpp-poses.md);
+// a game of 54 drops the flag and hides that V.
+inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -2134,7 +2137,12 @@ enum class ContestSort : std::uint8_t {
 inline constexpr std::uint8_t kActivityAnchored = 1; // `anchor`, `yaw`: hold the body there
 inline constexpr std::uint8_t kActivityLying = 2;    // lying, not sitting or standing
 inline constexpr std::uint8_t kActivityFrozen = 4;   // that game stands still meanwhile
-inline constexpr std::uint8_t kActivityFlags = 7;
+// A workspot: its V plays its half of a pair with an NPC outside a scene (a
+// boss's grab of it, a takedown: activity::Paired), a half authored for the
+// first-person body alone; the others show it by the pose stream, V's own
+// body in the pair (fpp-poses.md, "A pair with an NPC").
+inline constexpr std::uint8_t kActivityPaired = 8;
+inline constexpr std::uint8_t kActivityFlags = 15;
 struct Activity {
   PlayerId player{};
   ActivityKind kind{};

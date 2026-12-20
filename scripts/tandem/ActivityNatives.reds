@@ -7,7 +7,8 @@ public native struct TandemBusyState {
   // 6 a menu, 7 photo mode, 8 a contest, 9 a remote view (entry: its sort,
   // RemoteView.reds; device: the object)
   native let kind: Int32;
-  // 1 anchored: hold the body at x, y, z, yaw; 2 lying; 4 its game stands still
+  // 1 anchored: hold the body at x, y, z, yaw; 2 lying; 4 its game stands
+  // still; 8 its half of a pair with an NPC (the pose stream shows it)
   native let flags: Int32;
   // the device used (its EntityID hash), the workspot resource's path hash,
   // its tree entry, the animation playing
@@ -112,6 +113,9 @@ public native class TandemActivity extends IScriptable {
   // Our clock jumped with no wheel: a bed's sleep (asked) or the story's
   // (said): core activity::JumpIsSleep.
   public static native func JumpIsSleep(inWorkspot: Bool, apartmentScene: Bool, otherScene: Bool) -> Bool;
+  // Our V plays its half of a pair with an NPC (flag 8: a boss's grab of
+  // it, a takedown): core activity::Paired.
+  public static native func Paired(inSpot: Bool, playingSync: Bool, tier: Int32, wasPaired: Bool, sameSpot: Bool) -> Bool;
 }
 
 // A racer's crossing of its checkpoints: how many, when the last, from

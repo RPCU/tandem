@@ -15,6 +15,22 @@
 using namespace std::chrono_literals;
 using namespace tandem;
 
+TEST_CASE(
+    "our V's pair with an NPC: a synchronized workspot outside a scene, held until it leaves") {
+  // A boss's grab: in its workspot, playing the synchronized clip.
+  CHECK(activity::Paired(true, true, 1, false, true));
+  // Its pause clip between two synchronized ones: still the pair.
+  CHECK(activity::Paired(true, false, 1, true, true));
+  // Out of the workspot, or into another one: over.
+  CHECK_FALSE(activity::Paired(false, false, 1, true, true));
+  CHECK_FALSE(activity::Paired(true, false, 1, true, false));
+  // A bench: never synchronized.
+  CHECK_FALSE(activity::Paired(true, false, 0, false, true));
+  // A scene's pair (q000's corpo grabbing V, tier 3) is the scene's.
+  CHECK_FALSE(activity::Paired(true, true, 3, false, true));
+  CHECK_FALSE(activity::Paired(true, false, 4, true, true));
+}
+
 TEST_CASE("a received activity says only what it can mean") {
   using proto::ActivityKind;
   // An unknown kind is nothing, and nothing has no fields.
@@ -30,7 +46,8 @@ TEST_CASE("a received activity says only what it can mean") {
                                      .workspot = 9,
                                      .entry = 3,
                                      .anchor = {std::numeric_limits<float>::quiet_NaN(), 0, 0}});
-  CHECK(broken.flags == 0);
+  // (A pair stays: a workspot it names.)
+  CHECK(broken.flags == proto::kActivityPaired);
   CHECK(broken.anchor == proto::Vec3{});
   CHECK(broken.workspot == 9);
   // A body lies only in a bed or a workspot, and only where it is held.
@@ -54,6 +71,17 @@ TEST_CASE("a received activity says only what it can mean") {
                                    .workspot = 4});
   CHECK_FALSE(activity::Frozen(seat));
   CHECK(activity::Anchored(seat));
+  // A pair with an NPC is a workspot's, one it names: not a bed's, not an
+  // unnamed one's.
+  CHECK(activity::Sanitized({.kind = ActivityKind::Workspot,
+                             .flags = proto::kActivityPaired | proto::kActivityAnchored,
+                             .workspot = 4})
+            .flags == (proto::kActivityPaired | proto::kActivityAnchored));
+  CHECK(activity::Sanitized(
+            {.kind = ActivityKind::Sleep, .flags = proto::kActivityPaired, .workspot = 4})
+            .flags == 0);
+  CHECK(activity::Sanitized({.kind = ActivityKind::Workspot, .flags = proto::kActivityPaired})
+            .flags == 0);
   // No workspot: no entry or animation of one.
   auto bare = activity::Sanitized({.kind = ActivityKind::Screen, .entry = 3, .anim = 8});
   CHECK(bare.entry == 0);

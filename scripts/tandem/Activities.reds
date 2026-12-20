@@ -90,6 +90,10 @@ public class TandemActivities {
   private let m_entry: Int32;
   private let m_anchor: Vector4;
   private let m_facing: Quaternion;
+  // Our V in its half of a pair with an NPC (activity::Paired), in which
+  // workspot (0: not read yet).
+  private let m_paired: Bool;
+  private let m_pairedSpot: Uint64;
   private let m_test: Int32;
   // (test) `busy workspot HASH`: the workspot resource our test kind says
   // (fpp-poses.md: the others' puppets read it; our V plays nothing).
@@ -335,6 +339,22 @@ public class TandemActivities {
     }
     if this.m_test != 0 && this.m_testSpot != 0ul {
       workspot = this.m_testSpot;
+    }
+    // Our V's half of a pair with an NPC (a boss's grab of it, research
+    // combat.md §13.394; a takedown): the game's own word that it plays a
+    // synchronized animation, held until it leaves that workspot
+    // (activity::Paired). Its half is the first person's alone: the others
+    // show it by the pose stream (fpp-poses.md, "A pair with an NPC").
+    let info = inSpot ? spots.GetExtendedInfo(player) : null;
+    let sync = IsDefined(info) && info.playingSyncAnim;
+    let paired = TandemActivity.Paired(inSpot, sync, PlayerPuppet.GetSceneTier(player), this.m_paired, this.m_pairedSpot == 0ul || workspot == this.m_pairedSpot);
+    if NotEquals(paired, this.m_paired) {
+      TandemNative.Log(s"activities: our V \(paired ? "plays its half of a pair with an NPC" : "is out of its pair") (workspot \(workspot))");
+    }
+    this.m_paired = paired;
+    this.m_pairedSpot = paired ? workspot : 0ul;
+    if paired && kind == 1 && workspot != 0ul {
+      flags += 8;
     }
     if kind != 0 && kind != 9 && this.StandsStill() {
       flags += 4;

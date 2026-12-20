@@ -29,6 +29,16 @@ const char *Name(Authored authored) {
 PoseVerdict PoseRule::Update(const PoseInput &in, std::uint64_t nowUs) {
   PoseVerdict now{};
   bool known = true;
+  if (in.workspot && in.paired) {
+    // Its half of a pair with an NPC: the pose stream, V's own body in it,
+    // whatever its workspot authors (the other half is an NPC's, played
+    // beside it on the game that runs the pair). No hold after it: the pair
+    // ends standing or down, a pose the stream has.
+    now.paired = true;
+    m_held = false;
+    m_last = now;
+    return now;
+  }
   if (in.workspot) {
     // A rig not known yet with nothing read: not read yet (the script
     // reads no workspot while it looks for the rig), not unreadable.
