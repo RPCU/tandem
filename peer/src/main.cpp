@@ -8029,7 +8029,10 @@ int main(int argc, char **argv) {
         busy.flags |= tandem::proto::kActivityLying;
       if (!options.activityWorkspot.empty())
         busy.workspot = CName(options.activityWorkspot);
-      if (kind == tandem::proto::ActivityKind::Photo || kind == tandem::proto::ActivityKind::Menu)
+      // A game that stands still meanwhile (a breach slows its time to near
+      // nothing): its poses stop.
+      if (kind == tandem::proto::ActivityKind::Photo || kind == tandem::proto::ActivityKind::Menu ||
+          kind == tandem::proto::ActivityKind::Minigame)
         busy.flags |= tandem::proto::kActivityFrozen;
       endpoint->SetLocalActivity(busy);
       Log("busy: {} (flags {:#x})", ActivityName(kind), busy.flags);

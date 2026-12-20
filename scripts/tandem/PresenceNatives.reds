@@ -165,6 +165,9 @@ public native class TandemPresence extends IScriptable {
   // 2 off): its opacity (0: not shown) and its scale.
   public static native func NameplateOpacity(distance: Float, mode: Int32) -> Float;
   public static native func NameplateScale(distance: Float, mode: Int32) -> Float;
+  // The sign over a V standing in a menu or a remote view (Status 5, 6) at
+  // `distance`, whatever the nameplates mode: its opacity (0: none).
+  public static native func StandingSign(status: Int32, distance: Float) -> Float;
   // A proxy dead in a seat with no death reaction from its owner: the seat's
   // death animation (1 slumped, 2 the driver fighting, 3 thrown: a ragdoll).
   // A material on a puppet's weapons, its hands' weapons then and now

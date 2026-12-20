@@ -373,6 +373,12 @@ PlateLook NameplateLookOf(float distance, Nameplates mode) {
   return {1.f + (kNameplateFarOpacity - 1.f) * far, 1.f + (kNameplateFarScale - 1.f) * far};
 }
 
+float StandingSignOpacity(Status status, float distance) {
+  if (status != Status::Menu && status != Status::Remote)
+    return 0.f;
+  return NameplateOpacity(distance);
+}
+
 void Flinch::Hit(float strength, const proto::Vec3 &direction, const proto::Vec3 &forward,
                  std::uint64_t nowUs) {
   strength = std::clamp(strength, 0.f, 1.f);

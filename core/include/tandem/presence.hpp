@@ -225,6 +225,13 @@ struct PlateLook {
 };
 PlateLook NameplateLookOf(float distance, Nameplates mode);
 
+// The sign over a partner who stands there without playing: in a menu
+// (the pause menu, the inventory, the map…) or looking through a remote
+// view. It shows up close whatever tandem.ini `nameplates` says (a V that
+// does not move when walked up to says why), fading as the near nameplate
+// does: its opacity, 0 for every other status.
+float StandingSignOpacity(Status status, float distance);
+
 // ---- a puppet that is hit ----
 
 // A flinch laid over the puppet's pose: the upper body is knocked the way

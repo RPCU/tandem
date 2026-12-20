@@ -119,6 +119,10 @@ public class TandemPartyEntry {
   // The nameplate over the puppet.
   public let plate: ref<inkVerticalPanel>;
   public let plateName: ref<inkText>;
+  // Under the name: why a V that stands there does not play (in a menu, a
+  // remote view), up close whatever the nameplates mode (time.md, menus).
+  public let plateSign: ref<inkText>;
+  public let signOn: Bool;
   // A wanted partner's stars beside the name (police.md, "The partner's
   // stars"); the game's own art once taken from its wanted bar.
   public let stars: ref<inkHorizontalPanel>;
@@ -220,6 +224,11 @@ public class TandemPartyHud {
   private let m_projection: Int32;
   private let m_tripped: String;
   private let m_path: String;
+  // Who holds the world paused (Pause.reds), drawn every frame by the
+  // plugin's frame call while the world stands still: our tick and the
+  // game's notification queue both wait for the world (time.md, menus).
+  private let m_pauseNote: ref<inkText>;
+  private let m_pauseText: String;
 
   public static func BarWidth() -> Float {
     return 420.0;
@@ -264,6 +273,11 @@ public class TandemPartyHud {
     if IsDefined(this.m_projected) {
       this.m_projected.Reparent(null);
     }
+    if IsDefined(this.m_pauseNote) {
+      this.m_pauseNote.Reparent(null);
+    }
+    this.m_pauseNote = null;
+    this.m_pauseText = "";
     this.m_root = null;
     this.m_plates = null;
     this.m_projected = null;
@@ -372,6 +386,34 @@ public class TandemPartyHud {
     this.m_root = root;
     TandemNative.Log("hud: party widget built on the HUD layer");
     return true;
+  }
+
+  // The world held paused by another player's pause menu: who, centred near
+  // the top of the screen until it runs again ("": nobody). Called every
+  // frame (TandemPause.Frame); the widget changes only with the text.
+  public func PausedBy(text: String) -> Void {
+    if Equals(text, this.m_pauseText) {
+      return;
+    }
+    this.m_pauseText = text;
+    if !IsDefined(this.m_pauseNote) {
+      let window = this.Window();
+      if !IsDefined(window) || StrLen(text) == 0 {
+        return;
+      }
+      let note = TandemPartyHud.Text(n"tandem_paused_by", 44, n"Medium", n"MainColors.Blue", 0u);
+      note.SetAnchor(inkEAnchor.TopCenter);
+      note.SetAnchorPoint(new Vector2(0.5, 0.0));
+      note.SetHAlign(inkEHorizontalAlign.Center);
+      note.Reparent(window);
+      this.m_pauseNote = note;
+    }
+    let scale = this.m_scale > 0.0 ? this.m_scale : 1.0;
+    this.m_pauseNote.SetScale(new Vector2(scale, scale));
+    this.m_pauseNote.SetMargin(new inkMargin(0.0, 260.0 * scale, 0.0, 0.0));
+    this.m_pauseNote.SetText(text);
+    this.m_pauseNote.SetVisible(StrLen(text) > 0);
+    TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or
@@ -532,6 +574,10 @@ public class TandemPartyHud {
     entry.plateName = TandemPartyHud.Text(n"name", 32, n"Medium", n"", player);
     entry.plateName.SetHAlign(inkEHorizontalAlign.Center);
     entry.plateName.Reparent(plate);
+    entry.plateSign = TandemPartyHud.Text(n"sign", 26, n"Regular", n"", player);
+    entry.plateSign.SetHAlign(inkEHorizontalAlign.Center);
+    entry.plateSign.SetVisible(false);
+    entry.plateSign.Reparent(plate);
 
     ArrayPush(this.m_entries, entry);
     TandemNative.Log(s"hud: entry for player \(player) (\(TandemPartyHud.NameOf(player)))");
@@ -1318,11 +1364,26 @@ public class TandemPartyHud {
         mode = 0;
       }
       let opacity = TandemPresence.NameplateOpacity(far, mode);
-      let plateOn = IsDefined(body) && !hiddenBody && headSeen && opacity > 0.0 && status != 3;
+      // The sign of a V standing in a menu or a remote view (core decides).
+      let sign = TandemPresence.StandingSign(status, far);
+      let plateOn = IsDefined(body) && !hiddenBody && headSeen && (opacity > 0.0 || sign > 0.0) && status != 3;
+      let signOn = plateOn && sign > 0.0;
       entry.plate.SetVisible(plateOn);
-      entry.plateNow = plateOn;
+      entry.plateNow = plateOn && opacity > 0.0;
+      entry.plateName.SetVisible(opacity > 0.0);
+      entry.plateSign.SetVisible(signOn);
+      if signOn {
+        entry.plateSign.SetText(TandemPartyHud.StateText(status, place, left));
+      }
+      if NotEquals(signOn, entry.signOn) {
+        entry.signOn = signOn;
+        let said = TandemPartyHud.StateText(status, place, left, true);
+        TandemNative.Log(signOn ? s"hud: player \(player)'s sign shown [\(said)]" : s"hud: player \(player)'s sign gone");
+      }
       if plateOn {
-        let scale = TandemPresence.NameplateScale(far, mode);
+        // A sign alone (nameplates off) at its full size up close.
+        let scale = opacity > 0.0 ? TandemPresence.NameplateScale(far, mode) : 1.0;
+        opacity = MaxF(opacity, sign);
         if placed {
           // Under the carrier's root: its units, its scale; the place is
           // the engine's listener's (TandemPlateAnchor.OnProjected).

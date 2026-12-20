@@ -140,6 +140,31 @@ TEST_CASE("a clock that jumped: a bed's sleep is asked, the story's is said") {
   CHECK_FALSE(activity::JumpIsSleep(false, false, false));
 }
 
+TEST_CASE("a puppet busy at a screen or a minigame idles with a tablet when its poses stop") {
+  using proto::ActivityKind;
+  const auto frozen = proto::kActivityAnchored | proto::kActivityFrozen;
+  // Its own workspot first, frozen or not.
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Workspot, .workspot = 9}, true) == 9);
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Minigame, .flags = frozen, .workspot = 9},
+                                  false) == 9);
+  // A breach or a screen whose game stands still, or with no poses here.
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Minigame, .flags = frozen}, true) ==
+        activity::kIdleTabletWorkspot);
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Screen, .flags = frozen}, true) ==
+        activity::kIdleTabletWorkspot);
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Screen}, false) ==
+        activity::kIdleTabletWorkspot);
+  // Its poses still come: they show what it does.
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Screen}, true) == 0);
+  // Other kinds keep their own look (a menu: the sign over it; photo mode).
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Menu, .flags = frozen}, false) == 0);
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Photo, .flags = frozen}, false) == 0);
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::None}, false) == 0);
+  // A kind that plays no workspot of its own says none.
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Photo, .workspot = 9}, true) == 0);
+  CHECK(activity::ShownWorkspotOf({.kind = ActivityKind::Screen, .workspot = 9}, true) == 0);
+}
+
 TEST_CASE("the time skip arbiter: every other player says yes, or nothing moves") {
   activity::SkipArbiter arbiter;
   const proto::TimeSkip skip{.from = 2,

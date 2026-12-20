@@ -553,6 +553,11 @@ struct TandemPresence : Red::IScriptable {
   static float NameplateScale(float distance, std::int32_t mode) {
     return presence::NameplateLookOf(distance, PlatesOf(mode)).scale;
   }
+  static float StandingSign(std::int32_t status, float distance) {
+    if (status < 0 || status > static_cast<std::int32_t>(presence::Status::Remote))
+      return 0.f;
+    return presence::StandingSignOpacity(static_cast<presence::Status>(status), distance);
+  }
   static std::int32_t WeaponMaterialMoves(std::uint64_t oldRight, std::uint64_t oldLeft,
                                           std::uint64_t right, std::uint64_t left) {
     return static_cast<std::int32_t>(presence::WeaponMaterialMoves(oldRight, oldLeft, right, left));
@@ -697,6 +702,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(RoundedMetres);
   RTTI_METHOD(NameplateOpacity);
   RTTI_METHOD(NameplateScale);
+  RTTI_METHOD(StandingSign);
   RTTI_METHOD(WeaponMaterialMoves);
   RTTI_METHOD(SeatDeathType);
   RTTI_METHOD(SendStatusVisuals);
