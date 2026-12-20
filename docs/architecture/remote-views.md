@@ -22,6 +22,9 @@ scenarios at the end are the checks.
 | a sniper nest (Phantom Liberty), another device | the same | any other device (sort 4) |
 | a car or a bike driven remotely | the take control quickhack (`TakeControlVehicleClassHack`), a quest node | the state machine's `EntityIDVehicleRemoteControlled`, the car `IsVehicleRemoteControlled` (sort 3) |
 
+tandem adds one: **a partner's optics** (sort 5, below), a linked V's
+eyes on a camera of ours.
+
 Not remote views: Flathead has no player view in 2.50; photo mode is an
 activity, braindances and Johnny are other worlds
 ([`elsewhere.md`](elsewhere.md)); a quest's camera animation is the
@@ -103,6 +106,68 @@ centred on its remote view at X Y Z`.
   its camera is not streamed; a quest that holds the takeover
   (`IsInputLockedFromQuest`) is, as before.
 
+## Through a partner's optics
+
+A linked V looks through another player's eyes (players.md, "Players
+linking up"): its view and what its scanner tags there, and quickhacks on
+what it sees, with its own deck. Engine facts: research `devices.md`
+§13.414. Code: `scripts/tandem/Optics.reds`, core `tandem/optics.hpp`
+(doctests `tests/optics_test.cpp`), `plugin/src/optics.hpp`.
+
+- **Asked**: the phone's "See through NAME's optics" (`PhoneContacts.reds`,
+  action 5; the phone is the game's, closed in combat) or `tools/game.sh
+cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
+  puppet here, our link with it held (both consent, `comms.md`), it in the
+  city (no braindance, cyberspace, Johnny) and not looking through
+  another's, its V within 200 m of ours (`optics::kReach`, as a view links:
+  `regions::kViewReach`), our V up, on foot, in no scene tier 2 to 5 and
+  no remote view of its own. A no is told in words (`Optics-*`).
+- **Said** as our Activity: `ActivityKind::Remote`, `RemoteSort::Optics`
+  (protocol 55), `device` the partner's player id (never ourselves:
+  `activity::Sanitized`), `anchor` where its view is. So everything above
+  holds for it: the host links us where the view is, our time bubble
+  centres there, the partners' party entry says "Through optics"
+  (`Party-Optics`), and its hold is our own (`IsOwnRestriction`), never a
+  scripted moment.
+- **Held as the takeover holds V** (`TakeOverControlSystem`, §13.414):
+  `NoMovement` and `NoCameraControl` on our V, its third-person body drawn
+  (`ActivateTPPRepresentationEvent`), the audio listener on the camera
+  (`SetBDCameraListenerOverride`). A camera body of ours
+  (`simple_free_camera.ent`, as the watch camera's) sits 0.3 m ahead of the
+  partner's eyes (`optics::kEyeAhead`: its puppet's head and hit shapes
+  behind it), its puppet's head hidden (`TandemSpectate.HideHeadOf`). The
+  camera axes turn our gaze off theirs as the takeover turns a camera (0.1
+  degree a mouse unit, 3.5 a stick's, by the zoom; 70 degrees aside, 45 up
+  or down, never past 85: `optics::Turned`, `EyeOf`, no roll). Choice1
+  leaves ("Back to your own eyes").
+- **The view**: the watched game sends `OpticsView` (protocol 55: the
+  active camera as `SceneCamera`, at most 44 bytes, State channel) only while a
+  linked player's Activity looks through it: its script offers the active
+  camera each frame (`TandemOpticsRules.Submit`: never from a private
+  scene nor another world, `optics::Shares`), the endpoint paces it to 30
+  a second (`optics::kViewEveryUs`), numbers its streams (a stream starts
+  anew after 1 s without a view, its first view a cut) and sends it to the
+  host, which stamps it and passes it to each player whose Activity names
+  the sender and whose link holds (`Endpoint::DeliverOptics`, a guest's
+  rate held to 40 a second). The watcher draws it through
+  `scene::CameraTrack`, as a scene's camera. The watched player reads
+  "NAME sees through your optics" (`Optics-Watched`) and its end.
+- **Ends**: Choice1, `optics::KeepLooking` four times a second (the same
+  rules, the partner let go past 220 m, `kLeaveReach`; no view for 3 s,
+  `kSilentSeconds`), the session's end, a test reset.
+- **Scans and quickhacks**: our scanner and quickhacks are our game's own,
+  on the proxies our game shows; their effects go to each NPC's owner
+  (`Hacks.reds`, `combat.md`), costs and cooldowns our deck's. No script
+  redirects the targeting look-at in a takeover: the engine casts it from
+  the active camera, we expect (§13.414). Measured each second while
+  looking (`CheckAim`: `optics::FollowsOf`, the look-at against the view's
+  ray and our V's eyes'); our V's eyes twice in a row registers `optics own
+eyes`. The quickhack's own range and line of sight are native and
+  unmeasured.
+- Not shared: the partner's HUD (its scanner's panels, its mappins): what
+  we see tagged is what our own scanner tags in the picture, and the
+  partner's tags that reach us anyway over the link (`comms.md`).
+
 ## Where the rules live
 
 Every decision above is a function of core `tandem/remote_views.hpp`
@@ -114,7 +179,10 @@ acts. `SortOf` (what our V controls; another player's sort), `ViewOf`,
 `kRemoteSlot`, `RemoteDriverOf`, `TakenBy`, `RefusedTheirs` (CarTheirs or
 CarBusy), `OurOwnCar`, `Changed` (Sample's log lines), `SayUnshared`,
 `SayView` (said again each 8 m, `kResendMetres`), `SelfFactor` (our V not
-slowed in a view). The others' views are read from the plugin's copy of
+slowed in a view). A partner's optics: `tandem/optics.hpp` (`MayLook`,
+`KeepLooking`, `KeyOf`, `WatchersOf`, `TargetOf`, `Shares`, `Turned`,
+`EyeOf`, `FollowsOf`) through `TandemOpticsRules`
+(`plugin/src/optics_natives.cpp`, `OpticsNatives.reds`). The others' views are read from the plugin's copy of
 their activities. Script only: the game's reads, the log and HUD words
 (`SortName`, `PartyKey`), the test commands.
 
@@ -122,6 +190,9 @@ their activities. Script only: the game's reads, the log and HUD words
 
 - `held device unshared`: a device the takeover holds that is no sensor
   device (a quest's own device): it has no aim to share.
+- `optics own eyes`: through a partner's optics, the targeting look-at
+  follows our own V's eyes, not the view: scans and quickhacks reach what
+  our V sees.
 
 ## Tests
 
@@ -133,7 +204,17 @@ their activities. Script only: the game's reads, the log and HUD words
   `tests/protocol_test.cpp`, `tests/referee_test.cpp` (`value.range`:
   a remote view as its game leaves it).
 - Core: `tests/devices_test.cpp` (a held device no id names, by its place).
-- The mock player: `--activity remote` (a camera's view 20 m off its V).
+- Core: `tests/optics_test.cpp` (the optics rules; a view to those who look
+  alone, paced, through the host, stopped with the look or the link),
+  `tests/referee_test.cpp` (`optics.unwatched`, `authority.not-linked`),
+  `tests/budget_test.cpp` ("through the host's optics").
+- The mock player: `--activity remote` (a camera's view 20 m off its V);
+  `--optics-look N` (through player N's eyes; its own view to whoever
+  looks). The simulated games look through their partner's (`Goal::Optics`).
+- Scenarios against the mock player: `optics-look` (both ways),
+  `optics-hack` (a quickhack on what the view looks at). In game: `optics
+look [NAME]`, `optics off`, `optics report`, `optics turn YAW PITCH`,
+  `optics hack [RECORD]`.
 - In game: `tools/game.sh cmd remote` (ours and the others'), `remote
 camera`, `remote turret` (a sentry, not the police's), `remote car` (`theirs`: only a car another game runs, within 120 m), `remote own` (our summoned car), `remote push SPEED` (ahead, or back when a vehicle or a wall stands ahead and nothing behind), `remote
 off`; queries `remote [player N]`, `traffic ID position`.
@@ -145,6 +226,11 @@ off`; queries `remote [player N]`, `traffic ID position`.
 
 ## Open
 
+- Through a partner's optics, measured in no game yet: whether the
+  targeting system casts from the free camera (`optics own eyes`), the
+  camera axes' signs, the quickhack's reach from a far V, the third-person
+  body and listener without a takeover object; a key to look in combat
+  (the phone is closed then).
 - Measured in no game yet: the remote range (`player.vehicleQuickHacks.
 maxRange`), whether `focusMode` slows time through a camera, the
   partner's copy of a held camera turning (`CreateLookAt` on a

@@ -46,10 +46,10 @@ its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`, or its Desk is none of `ok`, `fixed (#N)`, `risk: …`, `–`,
 or its Game-only is empty, or `–` on a covered row or not on an uncovered one.
 
-**Counts** (2026-12-20, `task coverage:check` and the Last in game column): 362
-features, 354 covered, 8 uncovered (each blocked or not built, the row
+**Counts** (2026-12-20, `task coverage:check` and the Last in game column): 365
+features, 359 covered, 6 uncovered (each blocked or not built, the row
 says why); 213 whose every scenario passed in game, 242 with at least one,
-248 with one in the regression set. 419 scenarios, 283 in the regression
+248 with one in the regression set. 424 scenarios, 283 in the regression
 set; the last sweep (2.51, 2026-12-16) passed 238 of 250.
 
 ## The regression set
@@ -388,6 +388,8 @@ vanilla's scripts name them). Written 2026-11-29 for listening in
 | Story | The exception file resolved in this game: no entry pruned as stale | [story-coop](story-coop.md) | `exceptions-resolved` | solo | pass 12-20 (2.51) | `exceptions-resolved` | risk: `ResourceExists` (unverified) denies some paths, Dogtown's open world waits on a frozen guest | the depot's answers on 2.51 |
 | Story | The guest's story frozen; the host's journal, calls, lines, hub, rewards mirrored | [story](story.md) | `story-guest`, `story-host`, `story-probe-pair` | mock, pair | pass 12-14 (2.51); story-probe-pair: pass 12-20 (2.51) | `story-guest`, `story-host`, `story-probe-pair` | ok: Story.reds on core's rules (a7a30a40) answers as before, its log lines byte-identical | the journal, the quest system's freeze, the hub and the rewards |
 | Story | A save loaded inside the session: the session goes on, the new world's scripts told it again (host: the guest's puppet, the story hosted anew; guest: own quests frozen still, the host's story from its record, its restrictions on the V that plays, the session's bags in its new world, its own after the trip home's verdict; the host's records of its world its new world's: devices asked of it, its bags gone, the session's deaths and dead vendors before it forgotten on both games) | [story](story.md) | `session-load-host`, `session-load-guest` | mock | pass 12-20 (2.51) | `session-load-host`, `session-load-guest` | risk: research §13.349 read offline (scripts new, no player detach); the death screen's reload after a lost session goes the same way, the guest up again beside the host's V (`revive.md`); the replayed welcome's notices (a guest's "joined" on the host); whether the new world's quest nodes run before its player attaches (the freeze still on then, `WorldAnew` drops what it held: the guest's log, `quest: a world loaded inside the session … N signal(s) … dropped`, against `quest report` before the load) | both games' play after the load: puppets, the journal, a scene cast anew |
+| Remote views | Through a partner's optics, both ways: its eyes on a camera of ours, our V held, our view to the one looking | [remote-views](remote-views.md) | `optics-look` | mock | not run | – | risk: the free camera's picture at the partner's eyes (its head hidden), the camera axes' signs, the takeover's hold and third-person body on a V with no takeover object | the camera at the partner's eyes, the hold, the look-around |
+| Remote views | Quickhacks through a partner's optics: the look-at on the view, the upload to the NPC's owner | [remote-views](remote-views.md) | `optics-hack` | mock | not run | – | risk: whether the targeting system casts from the active camera with no takeover object (`optics own eyes` says it does not); the quickhack's range and line of sight from a far V (research `devices.md` §13.414) | the targeting look-at and the quickhack's reach |
 | Story | The quest trace (phases, journal nodes) | [quest-carryover](quest-carryover.md) | `quest-trace` | solo | pass 12-16 (2.51) | `quest-trace` | ok | the quest system's phases and nodes |
 | Story | Story gates told in words | [story](story.md) | `gates-guest` | mock | pass 12-16 (2.51) | `gates-guest` | ok | the gate's notice on screen |
 | Story | Quest prefabs loaded while grouped | [story](story.md) | `prefabs-guest`, `prefabs-host` | mock | pass 12-16 (2.51) | `prefabs-guest`, `prefabs-host` | ok | the prefabs streamed in |
