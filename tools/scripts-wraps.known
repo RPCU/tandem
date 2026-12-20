@@ -295,6 +295,7 @@ VehicleObject.DamagePipelineFinalized c1696000ecc3 2.51
 VehicleObject.OnDetach a2352050e4a7 2.51
 VehicleObject.OnGameAttached 399c10c3cb66 2.51
 VehicleObject.OnMountingEvent f4e11c8cab43 2.51
+VehicleObject.OnTrafficAudioEvent d1fa48708d8b ?
 VehicleObject.OnVehicleBumpEvent c9034260a112 2.51
 Vendor.DispenseItemFromVendor 035b22ba6af6 2.51
 Vendor.DispenseItemStackFromVendor 49c7b0ef4848 2.51
