@@ -326,8 +326,15 @@ public class TandemRevive {
     // quest's Immortal god mode (ours is refused, Second Heart's is
     // vanilla's rule, asked first), or a fist fight, whose blows leave V
     // its last point for the quest to end the fight on.
-    let kept = gods.HasGodMode(id, gameGodModeType.Immortal) || TandemContests.InFight(owner);
+    let kept = TandemRevive.KeptAlive(owner);
     return TandemReviveRules.AtFloor(pools.GetStatPoolValue(Cast<StatsObjectID>(id), gamedataStatPoolType.Health, true), kept);
+  }
+
+  // The game itself keeps our V alive at its floor: a quest's Immortal god
+  // mode or a fist fight's last point.
+  public static func KeptAlive(owner: wref<GameObject>) -> Bool {
+    let gods = GameInstance.GetGodModeSystem(owner.GetGame());
+    return gods.HasGodMode(owner.GetEntityID(), gameGodModeType.Immortal) || TandemContests.InFight(owner);
   }
 
   // (test) "god on" or "god immortal" in a session: our V under our Immortal
@@ -2380,6 +2387,23 @@ public class TandemRevive {
       if this.m_holding == 0u {
         TandemNative.Log("revive hold: nobody down");
       }
+    } else if Equals(command, "revive kept fight") || Equals(command, "revive kept off") {
+      // (test) our V in a fist fight (the game's GameplayRestriction.
+      // FistFight, Beat on the Brat's): the game keeps it at its last point,
+      // it never goes down (AtFloor); "off": the fight over, health back.
+      let stats = Cast<StatsObjectID>(player.GetEntityID());
+      if Equals(command, "revive kept fight") {
+        StatusEffectHelper.ApplyStatusEffect(player, TandemContests.FightEffect());
+        TandemNative.Log("revive kept: our V in a fist fight (test)");
+      } else {
+        StatusEffectHelper.RemoveStatusEffect(player, TandemContests.FightEffect());
+        GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(stats, gamedataStatPoolType.Health, 100.0, null, true);
+        TandemNative.Log("revive kept: the fight over, our V's health back (test)");
+      }
+    } else if Equals(command, "revive floor") {
+      // (test) our V's health at the floor a fight's blows leave it at (1 %).
+      GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, 1.0, null, true);
+      TandemNative.Log(s"revive floor: our V's health to 1 % (kept by the game: \(TandemRevive.KeptAlive(player)))");
     } else if Equals(command, "revive fresh") {
       // (test) as if our V had never been revived: the next fall is a
       // revivable down, not out (the 300 s cooldown of an earlier test).
