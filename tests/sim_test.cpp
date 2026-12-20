@@ -624,6 +624,46 @@ TEST_CASE("sim: a guest is refused a turret the host holds, within a short seed"
   CHECK(crossed);
 }
 
+// The car run (sim.md): a speedrunner's first pick once its partner is
+// near. Its message crosses within a short seed, one of eight at most: the
+// fuzz's every-type gate rests on it.
+namespace {
+void CarRunCrosses(const char *host, const char *guest, const char *type) {
+  const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
+  bool crossed = false;
+  for (std::uint64_t seed = 1; seed <= 8 && !crossed; ++seed) {
+    CAPTURE(seed);
+    sim::Coverage coverage;
+    const auto result = sim::RunPair({.hostPersona = host,
+                                      .guestPersona = guest,
+                                      .seed = seed,
+                                      .seconds = 30.,
+                                      .pace = 4.f,
+                                      .timing = fast,
+                                      .playDir = "no-recordings"},
+                                     coverage);
+    CHECK(result.joined);
+    CHECK(result.violations == 0);
+    const auto never = coverage.NeverSeen();
+    crossed = std::ranges::find(never, std::string(type)) == never.end();
+    MESSAGE(std::format("seed {}: {} {}", seed, type, crossed ? "crossed" : "not crossed"));
+  }
+  CHECK(crossed);
+}
+} // namespace
+
+TEST_CASE("sim: a guest steals a car of the host's street, within a short seed") {
+  CarRunCrosses("speedrunner", "speedrunner", "TrafficClaim");
+}
+
+TEST_CASE("sim: a guest's stolen car bumps the host's, within a short seed") {
+  CarRunCrosses("speedrunner", "speedrunner", "VehicleBump");
+}
+
+TEST_CASE("sim: a hostile guest shoots the host's car on sight, within a short seed") {
+  CarRunCrosses("speedrunner", "chaos", "VehicleHit");
+}
+
 // A party (sim.md, "A party"): four games, the guests arriving in turn
 // through networks of their own, a game of another release refused in
 // words, the host quitting and hosting again on its port.

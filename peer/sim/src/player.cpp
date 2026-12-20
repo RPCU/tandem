@@ -95,6 +95,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.being-revived",
                                 "v.turret-turn",
                                 "v.turret-race",
+                                "v.car-run",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -503,6 +504,29 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     Hit("v.turret-race");
     return;
   }
+  // The car run (a V that lives in cars: speedrunner): its first pick once
+  // its partner is near. The host drives its car and waits at the wheel; a
+  // guest steals a car of the host's street (TrafficClaim) and drives it
+  // into the host's (VehicleBump): the fuzz's every-type gate. Till then
+  // (no partner yet, no car to steal) it wanders near, six times at most.
+  if (m_persona.carRun && !m_carRunDone) {
+    const auto *partner = scene.Partner();
+    const auto goal = scene.self == scene.host ? Goal::Drive : Goal::Steal;
+    if (partner && partner->Present() && Distance(partner->position, m_body.position) < 60.f &&
+        weights[static_cast<std::size_t>(goal)] > 0.f) {
+      m_carRunDone = true;
+      Begin(goal, nowUs, scene, out);
+      m_carRun = true;
+      m_task.untilUs = std::max(m_task.untilUs, nowUs + 25 * kSecond);
+      Hit("v.car-run");
+      return;
+    }
+    if (m_carRunWaits < 6 && m_self.seat.vehicle == 0) {
+      ++m_carRunWaits;
+      Begin(Goal::Wander, nowUs, scene, out);
+      return;
+    }
+  }
   if (total <= 0.f) {
     Begin(Goal::Wander, nowUs, scene, out);
     return;
@@ -841,6 +865,7 @@ void SimV::Finish(std::uint64_t nowUs, Outbox &out) {
   case Goal::Drive:
   case Goal::Ride:
   case Goal::Steal:
+    m_carRun = false;
     if (m_task.goal == Goal::Drive)
       LeaveRace(out);
     if (m_seatCombat != p::SeatCombat::None) {
@@ -1139,8 +1164,11 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       GetIn(out);
       task.step = -1;
     }
-    // At the wheel: now and then a street race, someone near to race.
-    if (task.step == -1 && m_random.Chance(0.35))
+    // At the wheel: now and then a street race, someone near to race. The
+    // car run's host waits there for its partner's car (a bump lets it go).
+    if (task.step == -1 && m_carRun)
+      m_brakedUntilUs = nowUs + 20 * kSecond;
+    else if (task.step == -1 && m_random.Chance(0.35))
       StartRace(nowUs, scene, out);
     if (task.step < 0 || Distance(m_car->position, m_goalAt) < 6.f) {
       task.step = 0;
@@ -1175,6 +1203,9 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       Hit("v.claim");
     } else if (task.step == 1 && nowUs >= task.nextUs) {
       end(); // never answered: someone else's, or gone
+    } else if (task.step == 2 && m_carRun && m_car && partner && partner->Driving() &&
+               partner->car && Distance(partner->car->position, m_car->position) < 200.f) {
+      m_goalAt = partner->car->position; // the car run: into its partner's car
     } else if (task.step == 2 && (!m_car || Distance(m_car->position, m_goalAt) < 6.f)) {
       const float angle = m_random.Between(0.f, 2.f * kPi);
       m_goalAt = m_body.position +
@@ -1304,6 +1335,30 @@ const SeenCar *SimV::NearCar(const Scene &scene, float within, bool parked) cons
 void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   if (m_self.life != p::Life::Up)
     return;
+  // Hostile, on foot: its partner's car within 40 m takes its bullets once,
+  // whatever it does (VehicleHit: the fuzz's every-type gate). A tyre of
+  // one driven, a window of one parked.
+  if (const auto *partner = scene.Partner(); m_persona.hostile && !m_carShot && partner &&
+                                             m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
+                                             m_self.place == p::Place::City) {
+    const bool driven = partner->Driving() && partner->car &&
+                        Distance(partner->car->position, m_body.position) < 40.f;
+    const bool parked = !driven && partner->ownCar && partner->ownCar->vehicle != 0 &&
+                        Distance(partner->ownCar->position, m_body.position) < 40.f;
+    if (driven || parked) {
+      const auto at = driven ? partner->car->position : partner->ownCar->position;
+      m_carShot = true;
+      out.push_back({p::VehicleHit{
+          .vehicle = p::PlayerCar(partner->id),
+          .damage = m_random.Between(20.f, 60.f),
+          .flags = driven ? p::kVehicleHitTyre : p::kVehicleHitWindow,
+          .tyre = static_cast<std::int8_t>(driven ? static_cast<int>(m_random.Index(4)) : -1),
+          .window = static_cast<std::int8_t>(driven ? -1 : 0),
+          .position = at + p::Vec3{0.f, 0.f, 0.5f},
+          .direction = Forward(YawTo(m_body.position, at))}});
+      Hit("v.car-shot");
+    }
+  }
   const bool driving = m_car && m_self.seat.vehicle != 0 && !m_remote &&
                        (m_task.goal == Goal::Drive || m_task.goal == Goal::Steal);
   // Driver combat: a gun out of the window, or the car's own weapons.
@@ -1362,6 +1417,8 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
                                              nowUs - m_bumpUs > 2 * kSecond &&
                                              Distance(partner->car->position, car.position) < 4.f) {
     m_bumpUs = nowUs;
+    if (m_task.goal == Goal::Steal)
+      m_carRun = false; // the car run's bump given: it drives on
     out.push_back({p::VehicleBump{.other = partner->id,
                                   .impulse = car.velocity * 0.2f,
                                   .position = (car.position + partner->car->position) * 0.5f}});
@@ -1803,10 +1860,12 @@ void SimV::Move(float dt, const Scene &scene) {
   } else if (m_car && m_self.seat.vehicle != 0) {
     auto &car = *m_car;
     const bool braked = m_lastUs < m_brakedUntilUs;
-    const float target = braked ? 0.f : 12.f;
-    m_carSpeed += std::clamp(target - m_carSpeed, -8.f * dt, 4.f * dt);
     const float want = YawTo(car.position, m_goalAt);
     const float turn = std::remainder(want - car.yaw, 2.f * kPi);
+    // The car run's chase slows in a tight turn: it never circles its mark.
+    const bool tight = m_carRun && m_task.goal == Goal::Steal && std::abs(turn) > 0.8f;
+    const float target = braked ? 0.f : tight ? 4.f : 12.f;
+    m_carSpeed += std::clamp(target - m_carSpeed, -8.f * dt, 4.f * dt);
     car.yaw += std::clamp(turn, -0.8f * dt, 0.8f * dt);
     car.velocity = Forward(car.yaw) * m_carSpeed;
     car.position = car.position + car.velocity * dt;
@@ -2226,6 +2285,8 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           }
         } else if constexpr (std::is_same_v<E, events::VehicleBumpBy>) {
           Hit("v.bumped");
+          if (m_carRun && m_task.goal == Goal::Drive)
+            m_brakedUntilUs = 0; // the car run's wait is over
         } else if constexpr (std::is_same_v<E, events::ChaseChanged>) {
           if (e.chase.target == m_self.id)
             Hit("v.chased");
