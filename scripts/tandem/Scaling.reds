@@ -295,6 +295,8 @@ public class TandemScaling {
   // off. Only the spots not scaled yet: called again each round for those
   // that spawn late. Owner and proxy alike (a guest's hit and a BossState
   // say a spot's health in percent).
+  // script logic: a loop over the game's stat pools, each step a game call
+  // (read, guard, set); the factor itself comes from core.
   private func ScaleSpots(entry: ref<TandemScaled>, body: ref<ScriptedPuppet>, factor: Float) -> Void {
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
