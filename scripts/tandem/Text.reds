@@ -617,6 +617,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Story-Busy", "{1} is busy");
     this.Text("Tandem-Story-Join", "Join {1}");
     this.Text("Tandem-Story-NoReturn", "{1} passed the point of no return: the ending follows. At its credits you go home");
+    this.Text("Tandem-Story-NoteAhead", "{1} is further in the story: spoilers ahead. Nothing of it is applied to your V");
+    this.Text("Tandem-Story-NoteEnding", "{1} is playing the ending. You can watch; at its credits you go home");
+    this.Text("Tandem-Story-NoteBehind", "{1} is behind you in the story: rewards of quests you have done are not paid again");
     this.Text("Tandem-Scene-InScene", "{1} is in a scene");
     this.Text("Tandem-Scene-Watch", "Watch the scene");
     this.Text("Tandem-Scene-LeaveCamera", "Leave the camera");
@@ -650,6 +653,12 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Loot-TakenBy", "{1} picked it up first");
     // Other mods (Mods.reds, docs/architecture/mod-compat.md).
     this.Text("Tandem-Menu-Mods", "Partners' mods");
+    this.Text("Tandem-Menu-DoneCoop", "Done in co-op");
+    this.Text("Tandem-Done-Line", "{1}: with {2}");
+    this.Text("Tandem-Done-LineUnfinished", "{1}: with {2}, not finished");
+    this.Text("Tandem-Done-SomeHost", "a partner");
+    this.Text("Tandem-Done-Unknown", "A quest");
+    this.Text("Tandem-Done-None", "Nothing done in co-op yet");
     this.Text("Tandem-Mods-TheyHave", "{1} has mods you don't ({2})");
     this.Text("Tandem-Mods-YouHave", "You have mods {1} doesn't ({2})");
     this.Text("Tandem-Mods-Same", "{1} has the same mods as you");
@@ -1312,6 +1321,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Story-Busy", "{1} est occupé(e)");
     this.Text("Tandem-Story-Join", "Rejoindre {1}");
     this.Text("Tandem-Story-NoReturn", "{1} a passé le point de non-retour : la fin suit. À son générique, vous rentrez chez vous");
+    this.Text("Tandem-Story-NoteAhead", "{1} est plus loin dans l'histoire : attention aux spoilers. Rien n'en est appliqué à votre V");
+    this.Text("Tandem-Story-NoteEnding", "{1} joue la fin. Vous pouvez regarder ; à son générique, vous rentrez chez vous");
+    this.Text("Tandem-Story-NoteBehind", "{1} est moins loin que vous dans l'histoire : les récompenses des quêtes déjà faites ne sont pas payées deux fois");
     this.Text("Tandem-Scene-InScene", "{1} est dans une scène");
     this.Text("Tandem-Scene-Watch", "Regarder la scène");
     this.Text("Tandem-Scene-LeaveCamera", "Quitter la caméra");
@@ -1342,6 +1354,12 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Loot-TakenBy", "{1} l'a ramassé avant vous");
     // Other mods (Mods.reds, docs/architecture/mod-compat.md).
     this.Text("Tandem-Menu-Mods", "Mods des partenaires");
+    this.Text("Tandem-Menu-DoneCoop", "Fait en coop");
+    this.Text("Tandem-Done-Line", "{1} : avec {2}");
+    this.Text("Tandem-Done-LineUnfinished", "{1} : avec {2}, pas terminée");
+    this.Text("Tandem-Done-SomeHost", "un partenaire");
+    this.Text("Tandem-Done-Unknown", "Une quête");
+    this.Text("Tandem-Done-None", "Rien de fait en coop pour l'instant");
     this.Text("Tandem-Mods-TheyHave", "{1} a des mods que vous n'avez pas ({2})");
     this.Text("Tandem-Mods-YouHave", "Vous avez des mods que {1} n'a pas ({2})");
     this.Text("Tandem-Mods-Same", "{1} a les mêmes mods que vous");

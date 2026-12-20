@@ -365,3 +365,18 @@ TEST_CASE("gates: a guest left on the closed side of its own story goes back to 
   CHECK(Back(dogtownClosed, inDogtown, {far}, at) == inDogtown);
   CHECK_FALSE(Back(dogtownClosed, std::nullopt, {inDogtown}, at).has_value());
 }
+
+TEST_CASE("the story record keeps the host's story mark for joiners") {
+  story::Record record;
+  const auto none = record.Digest();
+  CHECK(record.Note(proto::StoryProgress{.player = 1, .mainDone = 4}));
+  CHECK_FALSE(record.Note(proto::StoryProgress{.player = 1, .mainDone = 4}));
+  const auto four = record.Digest();
+  CHECK(four != none);
+  CHECK(record.Note(
+      proto::StoryProgress{.player = 1, .mainDone = 4, .flags = proto::kProgressEnding}));
+  CHECK(record.Digest() != four);
+  const auto joiner = record.ForJoiner();
+  REQUIRE(joiner.size() == 1);
+  CHECK(std::get<proto::StoryProgress>(joiner[0]).flags == proto::kProgressEnding);
+}

@@ -111,6 +111,8 @@ bool Fits(const QuestObjectives &objectives) {
   });
 }
 
+bool Fits(const StoryProgress &progress) { return (progress.flags & ~kProgressFlags) == 0; }
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -756,6 +758,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *objectives = std::get_if<QuestObjectives>(&message);
       objectives && !Fits(*objectives))
     return std::nullopt;
+  if (const auto *progress = std::get_if<StoryProgress>(&message); progress && !Fits(*progress))
+    return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
   if (const auto *listen = std::get_if<ListenScene>(&message); listen && !Fits(*listen))
@@ -970,6 +974,7 @@ bool IsStory(const Message &message) {
          std::holds_alternative<HostWorldNodes>(message) ||
          std::holds_alternative<NoReturn>(message) ||
          std::holds_alternative<QuestObjectives>(message) ||
+         std::holds_alternative<StoryProgress>(message) ||
          (message.index() >= kId<SceneState> && message.index() <= kId<SceneLine>) ||
          std::holds_alternative<VehicleUnlock>(message);
 }
@@ -1204,7 +1209,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "NpcDefeat",
                                    "NoReturn",
                                    "WorldRewound",
-                                   "QuestObjectives"};
+                                   "QuestObjectives",
+                                   "StoryProgress"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

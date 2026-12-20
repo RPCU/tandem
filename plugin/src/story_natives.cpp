@@ -139,6 +139,13 @@ struct TandemQuestPin {
 };
 static_assert(alignof(TandemQuestPin) <= 8, "the script VM aligns struct locals to 8");
 
+// A story quest done in co-op (TandemStory.CarryDone; carry::DoneInCoop).
+struct TandemCarryDone {
+  std::uint32_t quest{}; // its journal hash
+  std::uint32_t host{};  // carry::HostHash of the host's name
+  bool completed{};
+};
+
 namespace {
 // What the last arrival's spot was (ArrivalSpot; game thread).
 std::int32_t g_arrivalKind{};
@@ -152,6 +159,14 @@ std::vector<std::uint32_t> g_countersSeen;
 proto::QuestObjectives g_objectivesBuilt, g_objectivesSent;
 bool g_objectivesSaid{};
 proto::QuestObjectives g_hostObjectives;
+// The join notes (quest-carryover.md stage A2): we passed our point of no
+// return in this session (TellNoReturn); the host's story mark as it came
+// (TakeEvents) and ours at our welcome (OwnProgress); the note told. Game
+// thread.
+bool g_pastNoReturn{};
+proto::StoryProgress g_hostProgress;
+bool g_hostProgressSaid{}, g_ownProgressSaid{}, g_noteTold{};
+carry::StoryMark g_ownProgress;
 // Our V is undressed by its quest (NoteUndressed, from the stash's event
 // callbacks, any thread; read on the tick by PrivateUndressed).
 std::atomic_bool g_undressed{false};
@@ -372,6 +387,9 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
       g_objectivesSaid = false;
       g_countersSeen.clear();
     }
+    g_pastNoReturn = false;
+    g_hostProgress = {};
+    g_hostProgressSaid = g_ownProgressSaid = g_noteTold = false;
     out.EmplaceBack(TandemStoryEvent{.kind = kEnded});
     return;
   case K::Joined:
@@ -534,6 +552,9 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
                          .player = objectives->player,
                          .index = static_cast<std::int32_t>(objectives->counters.size()),
                          .extra = static_cast<std::int32_t>(objectives->pins.size())});
+  } else if (const auto *progress = std::get_if<proto::StoryProgress>(&m)) {
+    g_hostProgress = *progress;
+    g_hostProgressSaid = true;
   } else if (std::holds_alternative<proto::NoReturn>(m)) {
     constexpr proto::PlayerId host = 1; // the story's: the host's (always player 1)
     out.EmplaceBack(TandemStoryEvent{.kind = kNoReturn, .player = host});
@@ -819,6 +840,7 @@ struct TandemStory : Red::IScriptable {
     const auto type =
         kind >= 0 && kind <= 9 ? static_cast<carry::QuestKind>(kind) : carry::QuestKind::Unknown;
     TheLedger().NoteQuest(quest, type, state, carry::HostHash(host.c_str()));
+    TheLedger().NoteHostName(host.c_str());
   }
   // The host's quest reached its end with us.
   static void CarryCompleted(std::uint32_t quest) { TheLedger().NoteCompleted(quest); }
@@ -830,6 +852,20 @@ struct TandemStory : Red::IScriptable {
   // Our own story pays `reward` for `quest`: false when co-op paid it.
   static bool CarryOwnPays(std::uint32_t quest, Red::TweakDBID reward) {
     return TheLedger().PayInOwnStory(quest, reward.value);
+  }
+  // The co-op menu's "done in co-op" list (carry::DoneInCoop), its size,
+  // and a name as the ledger keeps it (carry::HostHash).
+  static Red::DynArray<TandemCarryDone> CarryDone() {
+    Red::DynArray<TandemCarryDone> out;
+    for (const auto &entry : carry::DoneInCoop(TheLedger()))
+      out.PushBack({entry.quest, entry.host, entry.completed});
+    return out;
+  }
+  static std::int32_t CarryDoneCount() {
+    return static_cast<std::int32_t>(carry::DoneInCoop(TheLedger()).size());
+  }
+  static Red::CString CarryHostName(std::uint32_t host) {
+    return Red::CString(TheLedger().HostName(host).c_str());
   }
   // "done with NAME": the quest was played with a host of that name.
   static bool CarryWith(std::uint32_t quest, Red::CString host) {
@@ -2375,6 +2411,8 @@ struct TandemStory : Red::IScriptable {
     const bool tested = g_noReturnCheckpoint.exchange(false, std::memory_order_relaxed);
     const bool checkpoint = seen || tested;
     const bool prompted = g_noReturn.exchange(false, std::memory_order_relaxed);
+    if (checkpoint || prompted)
+      g_pastNoReturn = true; // our story mark says it (SendProgress)
     const auto how = story::TellNoReturn(checkpoint, prompted, host, inSession);
     if (how == 0)
       return false;
@@ -2383,6 +2421,47 @@ struct TandemStory : Red::IScriptable {
     Story::Get().Send(proto::NoReturn{.how = how});
     return true;
   }
+  // ---- the join notes (quest-carryover.md stage A2) ----
+
+  // Host, every few seconds: our story mark (the endpoint says it when it
+  // changed). Past our point of no return: this session's (TellNoReturn).
+  static bool PastNoReturn() { return g_pastNoReturn; }
+  static void SendProgress(std::int32_t mainDone, bool ep1, bool ending) {
+    Story::Get().Send(proto::StoryProgress{
+        .mainDone = static_cast<std::uint16_t>(std::clamp(mainDone, 0, 0xffff)),
+        .flags = static_cast<std::uint8_t>((ending ? proto::kProgressEnding : 0) |
+                                           (ep1 ? proto::kProgressEp1 : 0))});
+  }
+  // Guest, at our welcome (before the host's journal replaces ours).
+  static void OwnProgress(std::int32_t mainDone, bool ep1) {
+    g_ownProgress = {.mainDone = static_cast<std::uint16_t>(std::clamp(mainDone, 0, 0xffff)),
+                     .ep1Started = ep1};
+    g_ownProgressSaid = true;
+  }
+  // Guest, the tick: once both marks are known, the note (carry::NoteFor:
+  // 0 none, 1 the host ahead, 2 playing the ending, 3 behind), once a
+  // session; 0 after.
+  static std::int32_t JoinNote() {
+    if (g_noteTold || !g_hostProgressSaid || !g_ownProgressSaid)
+      return 0;
+    g_noteTold = true;
+    const carry::StoryMark host{.mainDone = g_hostProgress.mainDone,
+                                .pointOfNoReturn =
+                                    (g_hostProgress.flags & proto::kProgressEnding) != 0,
+                                .ep1Started = (g_hostProgress.flags & proto::kProgressEp1) != 0};
+    switch (carry::NoteFor(host, g_ownProgress)) {
+    case carry::JoinNote::HostAhead:
+      return 1;
+    case carry::JoinNote::HostEnding:
+      return 2;
+    case carry::JoinNote::HostBehind:
+      return 3;
+    case carry::JoinNote::None:
+      break;
+    }
+    return 0;
+  }
+
   // A lock on our own fast travel holds a join of another player
   // (story::JoinHeldBy; Travel.reds, FastTravelSystem.TandemJoinLock).
   static bool JoinHeldBy(const Red::CString &reason, bool storyFrozen) {
@@ -2486,6 +2565,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemQuestPin, "TandemQuestPin", {
   RTTI_PROPERTY(z);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemCarryDone, "TandemCarryDone", {
+  RTTI_PROPERTY(quest);
+  RTTI_PROPERTY(host);
+  RTTI_PROPERTY(completed);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(StoryOn);
   RTTI_METHOD(FreezeAvailable);
@@ -2530,6 +2615,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(CarryCompleted);
   RTTI_METHOD(CarryPay);
   RTTI_METHOD(CarryOwnPays);
+  RTTI_METHOD(CarryDone);
+  RTTI_METHOD(CarryDoneCount);
+  RTTI_METHOD(CarryHostName);
   RTTI_METHOD(CarryWith);
   RTTI_METHOD(CarryReport);
   RTTI_METHOD(OwnWatch);
@@ -2710,6 +2798,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(HostCounter);
   RTTI_METHOD(HostPins);
   RTTI_METHOD(PinFor);
+  RTTI_METHOD(PastNoReturn);
+  RTTI_METHOD(SendProgress);
+  RTTI_METHOD(OwnProgress);
+  RTTI_METHOD(JoinNote);
   RTTI_METHOD(JoinHeldBy);
   RTTI_METHOD(NoteNoReturn);
   RTTI_METHOD(NoteNoReturnCheckpoint);

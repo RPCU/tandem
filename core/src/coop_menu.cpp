@@ -37,6 +37,8 @@ std::vector<Action> Entries(const MenuState &state) {
       if (state.waiting)
         out.push_back(A::SetAside);
     }
+    if (state.done)
+      out.push_back(A::DoneCoop);
     out.push_back(A::Report);
   } else if (state.page == Page::Coop) {
     if (state.campaign)
