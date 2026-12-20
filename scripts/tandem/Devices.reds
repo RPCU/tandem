@@ -172,6 +172,40 @@ public class TandemDevices extends ScriptableSystem {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemDevices") as TandemDevices;
   }
 
+  // The attitude groups of the cameras and turrets in our world within
+  // `radius` of these places, and of their security systems: V's relations
+  // to them must reach the puppets though no NPC of theirs is near
+  // (Attitudes.reds, See).
+  public func SensorGroupsNear(places: array<Vector4>, radius: Float) -> array<CName> {
+    let groups: array<CName>;
+    for device in this.m_devices {
+      let body = device.attached ? GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as SensorDevice : null;
+      if IsDefined(body) && TandemDevices.Within(body.GetWorldPosition(), places, radius) {
+        let agent = body.GetAttitudeAgent();
+        TandemDevices.AddGroup(groups, IsDefined(agent) ? agent.GetAttitudeGroup() : n"None");
+        let ps = body.GetDevicePS();
+        let security = IsDefined(ps) ? ps.GetSecuritySystem() : null;
+        TandemDevices.AddGroup(groups, IsDefined(security) ? security.GetSecuritySystemAttitudeGroupName() : n"None");
+      }
+    }
+    return groups;
+  }
+
+  private static func AddGroup(out groups: array<CName>, group: CName) -> Void {
+    if IsNameValid(group) && !ArrayContains(groups, group) {
+      ArrayPush(groups, group);
+    }
+  }
+
+  private static func Within(at: Vector4, places: array<Vector4>, radius: Float) -> Bool {
+    for place in places {
+      if Vector4.Distance(at, place) <= radius {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // ---- what a device is ----
 
   public static func BitOpen() -> Int32 { return 1; }

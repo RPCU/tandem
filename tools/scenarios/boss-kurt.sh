@@ -7,3 +7,6 @@
 # To look at: his knife and pistol looks on both screens, the boss bar on both.
 BOSS_AI_EVENT=KnifeOn
 boss_fight "${BOSS_RECORD:-Character.q304_kurt_miniboss}" boss-kurt
+# His thrown knives (ThrowableKnifeNPC): a copy from his proxy on the partner, if he threw one.
+reject_partner 'is not an NPC.s throwing knife here'
+if psince | grep -qE "throws: npc [0-9]+'s knife [0-9]+ .* launched from its proxy"; then note "his knife flew from his proxy on the partner"; fi
