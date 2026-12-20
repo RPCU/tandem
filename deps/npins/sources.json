@@ -35,6 +35,20 @@
       "hash": "sha256-VX7URJa/VcAE/cS59Q5nAxZBoKFjb2ZcnM2LX3//4MM=",
       "frozen": true
     },
+    "codeware-release": {
+      "type": "Url",
+      "url": "https://github.com/psiberx/cp2077-codeware/releases/download/v1.22.3/Codeware-1.22.3.zip",
+      "unpack": false,
+      "hash": "sha256-HrNF9N9xzlsl2D9Xteuw2lOkUfTS1NIBPeNpzCYug3o=",
+      "frozen": true
+    },
+    "codeware-symbols": {
+      "type": "Url",
+      "url": "https://github.com/psiberx/cp2077-codeware/releases/download/v1.22.3/Codeware-1.22.3-pdb.zip",
+      "unpack": false,
+      "hash": "sha256-o5XL/U/MUHW3gaoS4wIMm+qr/SHl9ZzmHLOtzq7CFAU=",
+      "frozen": true
+    },
     "detours": {
       "type": "Git",
       "repository": {
@@ -131,6 +145,13 @@
       "hash": "sha256-G3DJ18PKLuoOEBRiSK8kDGidxLhxd0Fd0enJV3CXjFI=",
       "frozen": true
     },
+    "red4ext-release": {
+      "type": "Url",
+      "url": "https://github.com/wopss/RED4ext/releases/download/v1.32.3/red4ext-1.32.3.zip",
+      "unpack": false,
+      "hash": "sha256-RM1nL2QEAfi4rwkmb4fzDM8ipJg7rBpGUao7iNuykWU=",
+      "frozen": true
+    },
     "red4ext-sdk": {
       "type": "Git",
       "repository": {
@@ -143,6 +164,13 @@
       "revision": "0f5eba42a4cf3a1161ad3de0b4ed6f1901ec169e",
       "url": "https://github.com/wopss/RED4ext.SDK/archive/0f5eba42a4cf3a1161ad3de0b4ed6f1901ec169e.tar.gz",
       "hash": "sha256-xPm3x1Fb4BgqFXjeguyBJ1SqcFciNc7FfM20gJ7iKnQ=",
+      "frozen": true
+    },
+    "red4ext-symbols": {
+      "type": "Url",
+      "url": "https://github.com/wopss/RED4ext/releases/download/v1.32.3/red4ext-symbols-1.32.3.zip",
+      "unpack": false,
+      "hash": "sha256-CCOhFsVlYFErimkx/6tXJmUku+968nNrvU5mQx9tfP8=",
       "frozen": true
     },
     "redscript": {
@@ -246,6 +274,20 @@
       "revision": "30d4ab86ceb9b8b076d56a19785280b71ad0cf51",
       "url": null,
       "hash": "sha256-ciiUg7xTJjPHZkb8a7LPGHkbzPKNXqE5t+hY6disjko=",
+      "frozen": true
+    },
+    "tweakxl-release": {
+      "type": "Url",
+      "url": "https://github.com/psiberx/cp2077-tweak-xl/releases/download/v1.13.1/TweakXL-1.13.1.zip",
+      "unpack": false,
+      "hash": "sha256-bMUTiW1FD4KBoY8gyhITncdoAICLzZgBRtL6wtQyoc0=",
+      "frozen": true
+    },
+    "tweakxl-symbols": {
+      "type": "Url",
+      "url": "https://github.com/psiberx/cp2077-tweak-xl/releases/download/v1.13.1/TweakXL-1.13.1-pdb.zip",
+      "unpack": false,
+      "hash": "sha256-bK9PKMExTNhifoWNCUDrfmN/4rbIkVwTTMe751+9LXg=",
       "frozen": true
     },
     "wil": {

@@ -57,13 +57,13 @@ red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
 r6/scripts/tandem/        *.reds
 r6/tweaks/tandem/         *.tweak
 bin/x64/winmm.dll, red4ext/RED4ext.dll, red4ext/plugins/Codeware/,
-red4ext/plugins/TweakXL/  the mods tandem needs, as tools/deps.sh built them
+red4ext/plugins/TweakXL/  the mods tandem needs, as their authors released them
 engine/, r6/config/       redscript, as released
 ```
 
 The zip alone installs everything (`deps.md`, "In the release"): `task
-deps:build` first; the packer refuses a mod built from another `deps/` or
-from a checkout.
+deps:fetch` first (`task package` runs it); the packer refuses a mod from
+another `deps/` or built from source instead of its official release.
 
 Rules the packer enforces (it stops with a message):
 
@@ -484,14 +484,16 @@ Everything above was built and unit-tested; the game has not run it.
    RED4ext, Codeware and TweakXL. If one of those DLLs has no version
    resource the log says "version not read" (a warning, not a block): the
    minimum-version check is then blind for that mod.
-2. The versions in `compat::kRequirements` are the 2.51 set (2026-12-14):
-   the file versions of the zip's builds (`tools/deps.sh build`, read from
-   their version resources: RED4ext 1.31.1.0, Codeware 1.22.0.N, TweakXL
-   1.13.0.N, ArchiveXL 1.29.0), since the mods made for 2.50 (Codeware
-   1.21.x, TweakXL 1.12.x) end the game on 2.51. RED4ext's 2.51 build
-   still says 1.31.1, as does the official 1.31.1, which loads no plugin
-   on 2.51 (so this check never runs under it). Check the log's versions
-   on a game installed from the zip.
+2. The versions in `compat::kRequirements` are the 2.51 releases'
+   (2026-12-20): RED4ext 1.32.2 (1.32.0 loads plugins on 2.51, 1.32.2
+   redscript mods under REDmod or mod.io), Codeware 1.22.3 and TweakXL
+   1.13.1 (the zip's, read from their version resources: 1.22.3.1604,
+   1.13.1.8134), ArchiveXL 1.29.0 (reported only). Was (2026-12-14): the
+   zip's own builds, RED4ext 1.31.1.0, Codeware 1.22.0.N, TweakXL
+   1.13.0.N; the mods made for 2.50 (Codeware 1.21.x, TweakXL 1.12.x) end
+   the game on 2.51, and the official 1.31.1 loads no plugin on 2.51 (so
+   this check never runs under it). Check the log's versions on a game
+   installed from the zip.
 3. The Co-op page's new entry and both popups (`GenericMessageNotification`
    from the main menu and the pause menu), and `coop report` from
    `tools/game.sh cmd`.

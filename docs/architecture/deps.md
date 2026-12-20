@@ -1,16 +1,20 @@
 # The mods tandem ships: deps/
 
-tandem ships its own builds of the four mods it needs: RED4ext, Codeware,
-TweakXL and ArchiveXL. They are built on Linux like `tandem.dll`
-(clang-cl, lld-link, the xwin sysroot), from pinned sources with our
-patches, and staged as the game's folders.
+tandem's release zip carries the mods it needs as their authors released
+them: RED4ext, Codeware, TweakXL and redscript, each official zip pinned
+(`<name>-release`, its symbols `<name>-symbols`) and unpacked by
+`tools/deps.sh fetch`. Their sources (ArchiveXL's too) stay pinned with
+our patches and build on Linux like `tandem.dll` (clang-cl, lld-link, the
+xwin sysroot): what tandem shipped for patch 2.51 before upstream's
+releases (0.3.0: RED4ext 1.31.1+f4e4ea7 and the betas), ready for the
+next patch that comes first (below, "Official releases").
 
 ## Layout
 
 <!-- prettier-ignore -->
 | Path | What |
 | --- | --- |
-| `deps/npins/sources.json` | the pins: the four mods, RED4ext's FetchContent libraries (detours, fmt, red4ext-sdk, redscript, simdjson, spdlog, toml11, wil), the xmake-repo libraries of psiberx's mods (tiltedcore, mimalloc, minhook, hopscotch-map, yaml-cpp, spdlog) and `archivexl-release` (ArchiveXL's release zip, for its packed bundle). A mod's own git submodules (its RED4ext.SDK fork, wil, nameof, semver, clip, pegtl) come inside its pin |
+| `deps/npins/sources.json` | the pins: the official release zips the release ships (`red4ext-release`, `red4ext-symbols`, `codeware-release`, `codeware-symbols`, `tweakxl-release`, `tweakxl-symbols`, `redscript-release`); the four mods' sources, RED4ext's FetchContent libraries (detours, fmt, red4ext-sdk, redscript, simdjson, spdlog, toml11, wil), the xmake-repo libraries of psiberx's mods (tiltedcore, mimalloc, minhook, hopscotch-map, yaml-cpp, spdlog) and `archivexl-release` (ArchiveXL's release zip, for its packed bundle). A mod's own git submodules (its RED4ext.SDK fork, wil, nameof, semver, clip, pegtl) come inside its pin |
 | `deps/default.nix` | each pin with its patches applied: `nix-build deps -A src.all` |
 | `deps/<name>/patches/*.patch` | our patches to a pin, applied in name order |
 | `deps/<mod>/CMakeLists.txt` | our CMake build of an xmake mod (codeware, tweakxl, archivexl) |
@@ -21,14 +25,20 @@ patches, and staged as the game's folders.
 | `deps/cmake/casefix.py` | links for includes written with Windows' case |
 | `tools/deps.sh` | the loop below |
 | `build/deps/src/<name>` | each patched source (read only, the Nix store) |
-| `build/deps/<mod>/` | a mod's build; `install/`: its files alone |
-| `build/deps/stage/` | the four mods as the game's folders (`bin/x64/winmm.dll`, `red4ext/RED4ext.dll`, `red4ext/plugins/<Mod>/`, `r6/…`), what the release zips hold |
+| `build/deps/<mod>/` | a mod's build, or its official release unpacked (`fetch`); `install/`: its files alone; `stamp`: which |
+| `build/deps/stage/` | the mods as the game's folders (`bin/x64/winmm.dll`, `red4ext/RED4ext.dll`, `red4ext/plugins/<Mod>/`, `r6/…`), what the release zips hold |
 | `build/deps/symbols/` | their `.pdb`, in the same folders |
 
 ## The loop
 
-`tools/deps.sh` (`task deps:src`, `task deps:build`):
+`tools/deps.sh` (`task deps:fetch`, `task deps:src`, `task deps:build`):
 
+- `fetch`: the official releases the zip ships (RED4ext, Codeware,
+  TweakXL, redscript): each `<name>-release` zip, and its `<name>-symbols`
+  zip, unpacked into `build/deps/<name>/install`, stamped `source release`;
+  then `stage` and `symbols`. Moving one: `npins -d deps/npins add url URL
+  --name NAME-release --frozen` (and `-symbols`), the requirement in
+  `compat::kRequirements` and the guides.
 - `list`: each pin, its revision, our patch count, a checkout if any.
 - `src`: every patched source into `build/deps/src`.
 - `edit NAME`: a git checkout of the pin in `.cache/deps/NAME`, our patches
@@ -40,16 +50,16 @@ patches, and staged as the game's folders.
   (fix, `git am --continue`), `save`, `drop`. A RED4ext bump also updates
   `deps/red4ext/version.cmake`; an ArchiveXL bump, the `archivexl-release`
   pin to the release zip of the same version when its `ArchiveXL.archive`
-  changed:
+  changed (1.29.2's is still 1.28.13's):
   `npins -d deps/npins add url URL --name archivexl-release --frozen`;
-  a bump of a psiberx mod to a release, its version patch ("Game patch
-  2.51").
+  a bump of a psiberx mod to a commit between releases, a version patch
+  (their `xmake.lua` says the release before; "Game patch 2.51").
 - `build [MOD…]`: red4ext, codeware, tweakxl, archivexl in that order (or
   those named), each configured (Ninja, Release, `deps/cmake/toolchain.cmake`)
   and built under build slot 1 (`TANDEM_JOBS=auto`, at most 6 jobs: 14 GB of
   RAM), installed into `build/deps/<mod>/install`; then `stage` and
   `symbols` are made anew from every built mod. No network: every source is
-  a pin.
+  a pin. A built mod is not packaged (the packer wants `source release`).
 
 ccache is not used: the mods compile through precompiled headers, which
 ccache does not cache under clang-cl.
@@ -64,8 +74,9 @@ Its own CMake, as is, with:
   its CMake writes `include/RED4ext/Version.hpp` into its own tree.
 - Its version: git lookup off (`CMAKE_DISABLE_FIND_PACKAGE_Git`),
   `deps/red4ext/version.cmake` included after `project()` (the release tag
-  at or before the pin, the pin's revision as metadata: `1.31.1+f4e4ea7`).
-  The official release has `1.31.1` (no metadata).
+  at or before the pin, the pin's revision as metadata: `1.32.3+0c618e6`).
+  The official release has `1.32.3` (no metadata). 0.3.0's build said
+  `1.31.1+f4e4ea7`: `f4e4ea7` is v1.32.0's commit, tagged a day later.
 - Install as upstream's: `bin/x64/winmm.dll` (the loader),
   `red4ext/RED4ext.dll`, `red4ext/LICENSE.txt`,
   `red4ext/THIRD_PARTY_LICENSES.txt`; its thin LTO
@@ -114,8 +125,9 @@ psiberx's mods build with xmake (`xmake.lua`) and package with
   (`support/hints/*`).
 - `compose-redscripts.ps1` is `bundle_reds.py`: one file per module, each
   source's comment, blank, `module` and `import` lines dropped, CRLF, ASCII.
-  The three mods' bundles are the betas' byte for byte
-  (`Codeware.Global.reds` too: the pins are the betas' source).
+  The three mods' bundles were the betas' byte for byte
+  (`Codeware.Global.reds` too) when the pins were the betas' source; at
+  the release tags, not built yet.
 
 `ArchiveXL.archive` is WolvenKit's packing of `bundle/source/raw`, not in
 the repository: it comes from an official release zip
@@ -148,10 +160,63 @@ is 1.28.13's zip: 1.29.0-beta.2's `ArchiveXL.archive` is the same file
 | Pin | Patch | Why |
 | --- | --- | --- |
 | red4ext | `ShowLastErrorMessage`'s default `L""` | clang checks a template's unused default argument (`""` is no `wstring_view`) |
-| red4ext | `Compat250`: the SDK hashes 2.51 removed, answered for 2.50 plugins | below, "2.50 plugins on 2.51" |
+| red4ext | `Compat250`: the SDK hashes 2.51 removed, answered for 2.50 plugins | below, "2.50 plugins on 2.51"; not shipped since the official releases |
+| red4ext-sdk (RED4ext's) | the 2.51 series, six commits (no `ISerializable` one) | v1.32.3 still builds against `0f5eba42`, which holds the 25 gone hashes |
 | codeware, tweakxl, archivexl | `using ERTTIType` in `namespace Red` (`lib/Red/Alias.hpp`) | clang refuses `Red::ERTTIType` found twice through `Red`'s using-directives |
-| codeware, tweakxl, archivexl | `set_version` in `xmake.lua` | the version of the beta release built from the pin (below, "Game patch 2.51") |
-| codeware, tweakxl, archivexl | `RED4EXT_INLINE` on `PackageLayoutLoader(void*, uint32_t)` (their RED4ext.SDK's `Package-inl.hpp`) | a definition in a header without `inline`: cl compiles it into the precompiled header's object alone, clang into every file (duplicate symbols). `-fpch-codegen` (cl's model) emits every inline function of the header too, and some name a pure virtual destructor never defined |
+| codeware, tweakxl, archivexl | `RED4EXT_INLINE` on `PackageLayoutLoader(void*, uint32_t)` (their RED4ext.SDK's `Package-inl.hpp`) | a definition in a header without `inline`: cl compiles it into the precompiled header's object alone, clang into every file (duplicate symbols). `-fpch-codegen` (cl's model) emits every inline function of the header too, and some name a pure virtual destructor never defined. Upstream since wopss PR 249 (`f9b8e142`, 2026-12-20), after the SDK the releases vendor (`a8387fdd`) |
+| tweakxl | the 2.51 series: memory, RTTI and scripting, resources, TweakDB, GpuApi (five commits) | 1.13.1 vendors psiberx's fork `6061e6e6`: its own jobs and `ISerializable` port (PR 246, the same hashes as ours), 19 gone hashes left |
+
+Dropped at the release tags (2026-12-20): the `set_version` patches (the
+tags' `xmake.lua` say 1.22.3, 1.13.1, 1.29.2) and the 2.51 series of
+Codeware and ArchiveXL, which vendor wopss `a8387fdd` (PR 241, upstream's
+own port).
+
+## Official releases
+
+State on 2026-12-20: every mod has a release for 2.51, and the zip ships
+them (`tools/deps.sh fetch`); nothing of ours is needed to run them.
+tandem's log names their file versions (`RED4ext: 1.32.3`,
+`Codeware: 1.22.3.1604`, `TweakXL: 1.13.1.8134`); 0.3.0's own builds
+showed `RED4ext: 1.31.1`, `Codeware: 1.22.0.62800`, `TweakXL: 1.13.0.62804`.
+
+<!-- prettier-ignore -->
+| Mod | Shipped | Source pin | Of ours still needed |
+| --- | --- | --- | --- |
+| RED4ext | 1.32.3 (`0c618e68`; 2.51 since 1.32.0, our old pin `f4e4ea78`; then mod.io, a script-reload crash, redscript mods with REDmod or mod.io, an empty blob path without redscript) | v1.32.3 | nothing to run it; `Compat250` only for 2.50-era plugins (below) |
+| RED4ext.SDK | (tandem's plugin) | — | `plugin/sdk-patches` until a release has PR 241 (below, "tandem's SDK") |
+| Codeware | 1.22.3 (mod.io, sensor components' initialisation, `Resource/Load` after `LoadExports`, a stub deleted after its entity state) | v1.22.3 | nothing |
+| TweakXL | 1.13.1 (TweakDBID string registration) | v1.13.1 | nothing |
+| ArchiveXL | not shipped (1.29.2: mappins, garment layering, cooked node deletion) | v1.29.2 | nothing |
+| redscript | 0.5.32 (below, "redscript") | — | — |
+
+Codeware 1.22.3's callbacks are the beta's (below): `Component/Toggle`
+from scripts only, `Entity/Initialize` and `Entity/Reassemble` before the
+engine's functions. That is upstream's 2.51 behaviour for every player,
+no longer a difference of the zip's Codeware (0.3.0's known limit).
+
+## redscript
+
+The zip ships 0.5.32 (`redscript-release`), the one Codeware 1.22 needs:
+redscript 1.0 (a rewrite, 1.0.5 on GitHub, 2026-12-06) refuses
+Codeware's own scripts (`OVERRIDE_RETURN_TYPE_MISMATCH`, the proxy mesh
+node's `GetInnerNode`; cp2077-codeware#72), so a game with 1.0 runs no
+script mod at all; psiberx holds the fix until 1.0 is on Nexus Mods.
+Our scripts compile on both: `scripts:check` runs 0.5.32 and 1.0.5
+(`nix/redscript.nix`, `redscript05` and `redscript`), on copies of the
+inputs (1.0 offers to rewrite old scripts in place), the Codeware copy
+renamed as that fix does for 1.0. On 1.0 none of ours may say an error,
+even one the game tolerates (`ErrorAllowedAtRuntime`: inaccessible
+members, less visible overrides, temporaries); other mods' errors are
+counted, not ours to fix. What 1.0 changed for us (2026-12-20): structs
+built without `new` (`Vector4(…)`; 0.5.32 compiles both to the same
+bytecode), members private by default (`TandemSystem.m_campaign` read
+through `Campaign()`/`SetCampaign`), overrides as visible as what they
+override (`OnAttach`, `OnDetach`, `IsSavingLocked`,
+`OnForceBrakeComplete` public), no field of a call's result
+(`Transform.GetPosition(frame).Z`). redscript-vm (`scripts:test`) runs
+0.5.32's bundle, its crates at 0.5.32. Ship 1.0.x when Codeware compiles
+on it: the `redscript-release` pin, `compat::kRedscriptVersion`, the
+guides.
 
 ## Game patch 2.51
 
@@ -195,7 +260,8 @@ State on 2026-12-13 (research `re.md` §13.314, "Upstream's ports"):
   subsystem, their messages giving the proof; measured statically and in
   live memory. Drop the series from a copy once its upstream has the table
   (wopss wants PR 241 and 246 as one).
-- **RED4ext**: upstream's `master` (2.51 support, no release yet).
+- **RED4ext**: upstream's `master` (2.51 support, no release yet; it
+  became v1.32.0).
 
 A missing hash would show as a RED4ext message box at the first use.
 
@@ -223,22 +289,35 @@ a hash a plugin uses of its own (Codeware's 89 gone ones in an old
 Codeware, any plugin's own address table): those need the plugin
 updated; an unknown hash still answers 0.
 
+Not shipped since the official releases (2026-12-20): official RED4ext
+1.32.x has no such bridge (`Addresses::Resolve` answers 0, the old
+plugin's SDK shows "Failed to find the address for the hash" and ends the
+game at its first use of one of the 25, as on any 2.51 game without
+tandem). Keeping it would mean shipping a RED4ext nobody else runs (clang,
+static CRT), behind upstream's fixes, overwritten by the first update a
+player or a mod manager installs; the plugins that need it are those not
+updated for 2.51, which break the same way for every player. The patch
+stays in `deps/red4ext/patches` (it applies to v1.32.3) for a source
+build.
+
 ## In the release
 
 The release zip (`task package`, `tools/package.py`) installs tandem and
-the mods it needs in one extraction: RED4ext, Codeware and TweakXL as
-`tools/deps.sh build` made them (`build/deps/<name>/install`), redscript as
-its authors released it (the `redscript-release` pin, unzipped by the same
-build: its zip has no licence file, so its LICENSE goes into tandem's
-THIRD-PARTY-LICENSES.txt). Their `.pdb` files go to the symbols zip.
-ArchiveXL is built but not shipped (tandem does not need it).
+the mods it needs in one extraction: RED4ext, Codeware, TweakXL and
+redscript as their authors released them (the `<name>-release` pins,
+unpacked by `tools/deps.sh fetch` into `build/deps/<name>/install`; the
+`<name>-symbols` zips' `.pdb` go to the symbols zip; redscript's zip has
+no licence file, so its source's LICENSE goes into tandem's
+THIRD-PARTY-LICENSES.txt). ArchiveXL is not shipped (tandem does not need
+it).
 
-Each build writes `build/deps/<name>/stamp`: a hash of every file of
-`deps/` and of `tools/deps.sh` (`deps_hash`), and `nix` or the checkouts
-it read. The packer recomputes the hash and refuses a mod built from
-another `deps/` or from a checkout (`--allow-dirty` aside, never for a
-release). `tools/release-check.sh` checks each mod's main file is in the
-zip and nothing of theirs lies outside their folders.
+Each fetch or build writes `build/deps/<name>/stamp`: a hash of every
+file of `deps/` and of `tools/deps.sh` (`deps_hash`), and `release` (an
+official zip), `nix` or the checkouts a build read. The packer recomputes
+the hash and refuses a mod from another `deps/` or not `release`
+(`--allow-dirty` aside, never for a release). `tools/release-check.sh`
+checks each mod's main file is in the zip and nothing of theirs lies
+outside their folders.
 
 ## tandem's SDK
 
@@ -253,6 +332,17 @@ above, rebased on tandem's SDK commit (made in a checkout with
 the 25 gone functions (`Handle_DecWeakRef` at 42 places): without the
 series it ends the game on 2.51 at the first weak handle released.
 
+Upstream's port (2026-12-20): not in SDK 1.1.0 (`73092eaa`, 2026-12-09,
+before it); on `master` since PR 241 (`a8387fdd`, 2026-12-17, what
+Codeware 1.22.3 and ArchiveXL 1.29.2 vendor), no release yet. Its moved
+hashes are ours (`CClass_sub_80` 0x4F59184B, `CClass_sub_88` 0x83DD18F1,
+`JobHandle_dtor` 0x5C900795, `JobQueue_SyncWait` 0x8A38109C); the rest is
+another API (no `Handle_DecWeakRef`, `NativeFunction` for
+`ScriptingFunction_t`, a `job::Builder` `JobQueue`, `CString`'s storage
+bits, vtables set in place of constructors). Moving tandem onto it means
+porting the plugin's calls and a game to prove it: keep the series until
+a release has PR 241, then move `vendor/RED4ext.SDK` there and drop it.
+
 Case-only include mismatches (`RED4ext/rtti/` for `RTTI/`,
 `AnimKeyFrames.hpp`) need no patch: `casefix.py` links them, in
 RED4ext.SDK's writable copy, and in a directory last on each psiberx mod's
@@ -260,7 +350,8 @@ include path.
 
 ## Against the official builds
 
-Checked on each build (`llvm-readobj --coff-exports/--coff-imports`,
+For a source build (0.3.0 shipped them; the zip now ships the official
+ones). Checked on each build (`llvm-readobj --coff-exports/--coff-imports`,
 the release zips' file lists):
 
 - Same exports: the plugins `Main`, `Query`, `Supports`; `RED4ext.dll`
