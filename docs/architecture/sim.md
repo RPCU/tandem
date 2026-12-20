@@ -251,7 +251,9 @@ at once (chaos claims one another holds; a V that likes turrets, seeing
 another V's hands on a turret within 50 m while it follows or wanders,
 wants its turn: chaos at once and from whatever it does on foot but a
 takedown, the others half the time; the host's first pick once a guest
-is within 40 m takes a field turret half the time, the turret race). The field's props are five
+is within 40 m takes a field turret half the time, the turret race; a
+V in a turret's seat holds it 8 to 12 s, a test proves the refusal
+crosses within a short seed). The field's props are five
 placed entities and four bodies of two world nodes (`FieldProps`: a node
 named by `props::NodeId`, a body by its instance; a hard kick, over 4 m/s,
 breaks a node's body: a `Fracture` of its instance, `props::NodePart`, and
