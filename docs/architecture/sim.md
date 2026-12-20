@@ -249,7 +249,8 @@ hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
 the NPC we fight), let go at the end; refused (`TurretBusy`), we let go
 at once (chaos claims one another holds; a V that likes turrets, seeing
 another V's hands on a turret within 30 m while it follows or wanders,
-wants its turn: chaos at once, the others half the time). The field's props are five
+wants its turn: chaos at once, from 50 m and whatever it does on foot
+but a takedown, the others half the time). The field's props are five
 placed entities and four bodies of two world nodes (`FieldProps`: a node
 named by `props::NodeId`, a body by its instance; a hard kick, over 4 m/s,
 breaks a node's body: a `Fracture` of its instance, `props::NodePart`, and
