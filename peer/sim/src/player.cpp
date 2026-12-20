@@ -94,6 +94,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.revive-other",
                                 "v.being-revived",
                                 "v.turret-turn",
+                                "v.turret-race",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -478,6 +479,19 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   if (m_persona.region > 0.f && !m_rebuilt && m_task.startUs == 0) {
     Begin(Goal::FastTravel, nowUs, scene, out);
     return;
+  }
+  // The turret race: the host's first pick once a guest is near takes a
+  // field turret half the time, for a guest that likes turrets to want its
+  // turn and be refused (TurretBusy; the fuzz's every-type gate).
+  if (const auto *partner = scene.Partner(); !m_turretRaced && scene.self == scene.host &&
+                                             partner && partner->Present() &&
+                                             Distance(partner->position, m_body.position) < 40.f) {
+    m_turretRaced = true;
+    if (weights[static_cast<std::size_t>(Goal::Turret)] > 0.f && m_random.Chance(0.5)) {
+      Begin(Goal::Turret, nowUs, scene, out);
+      Hit("v.turret-race");
+      return;
+    }
   }
   if (total <= 0.f) {
     Begin(Goal::Wander, nowUs, scene, out);
@@ -2204,8 +2218,8 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           for (const auto &turret : FieldTurrets(m_config.start))
             if (devices::PlaceKey(turret) == e.hands.entity)
               place = turret;
-          // Chaos drops whatever it does on foot for it, from as far as it
-          // looks for a turret (NearTurret): the host's refusal, TurretBusy,
+          // From as far as it looks for a turret (NearTurret); chaos drops
+          // whatever it does on foot for it: the host's refusal, TurretBusy,
           // crosses in a fuzz run's shards (sim.md, the every-type gate).
           const bool idle = m_task.goal == Goal::Follow || m_task.goal == Goal::Wander;
           const bool free = (idle || (m_persona.worstMoments && m_task.goal != Goal::Takedown &&
@@ -2213,7 +2227,7 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
                             m_self.life == p::Life::Up && m_self.seat.vehicle == 0 && !m_paused &&
                             m_self.place == p::Place::City;
           if (!place || !free || nowUs < m_turnUs || m_persona.Weight(Goal::Turret) <= 0.f ||
-              Distance(*place, m_body.position) > (m_persona.worstMoments ? 50.f : 30.f))
+              Distance(*place, m_body.position) > 50.f)
             return;
           m_turnUs = nowUs + Seconds(8.f, 15.f);
           if (!m_persona.worstMoments && !m_random.Chance(0.5))
