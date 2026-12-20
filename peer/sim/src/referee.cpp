@@ -1227,7 +1227,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           timeUs = m.timeUs;
           finite = std::isfinite(m.tbh) && std::isfinite(m.factor);
           inRange = (!finite || (m.factor > 0.f && m.factor <= 1.001f)) &&
-                    (m.flags & ~p::kShotAtFlags) == 0;
+                    (m.flags & ~p::kShotAtFlags) == 0 &&
+                    // A grab that landed is a grab (v55).
+                    (!(m.flags & p::kShotAtLanded) || (m.flags & p::kShotAtMelee));
         } else if constexpr (std::is_same_v<M, p::Cue>) {
           // A shot's end, a bounce, a swing's landing: a real place; a
           // charge: one of its steps, how charged (0..1), a hand (v16).

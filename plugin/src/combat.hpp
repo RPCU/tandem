@@ -112,11 +112,14 @@ public:
   // NPC of ours started at a puppet that only that V's game lands
   // (combat::OnlyTargetsGameLands), queued for Shots.reds' tick, which
   // hands it over (NpcShotAt, kShotAtMelee). `action`: the
-  // AISubActionAttackWithWeapon record.
+  // AISubActionAttackWithWeapon record. `landed`: not an attack started but
+  // one whose hit found the puppet's capsule here (the damage pipeline's
+  // job: combat::OwnersGrab), `action` none.
   struct HandedAttack {
     std::uint64_t npc{};
     std::uint64_t target{};
     std::uint64_t action{};
+    bool landed{};
   };
   void QueueHandedAttack(HandedAttack attack);
   std::vector<HandedAttack> TakeHandedAttacks();

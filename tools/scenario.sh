@@ -1973,7 +1973,10 @@ compare() {
 # partner's V on its own game. BOSS_GRAB=1: its one attack is a grab that
 # kills (Cerberus's, research §13.209), no ordinary blow or shot: the
 # grab's blow lands on the partner's game, whose V goes out and gets up
-# (revive.md). BOSS_INVULNERABLE=1: it cannot be hurt (Cerberus's record:
+# (revive.md). BOSS_GRAB_OWNER=1 (with BOSS_GRAB): that grab is decided by
+# our sweep on the partner's puppet's capsule (Grabs.reds): it lands there,
+# our boss plays its half with the puppet, and the partner's V plays its
+# own half on its game. BOSS_INVULNERABLE=1: it cannot be hurt (Cerberus's record:
 # immortal, IsInvulnerable, no health): the partner's hits leave its
 # health as it was on both games.
 boss_fight() {
@@ -2068,6 +2071,12 @@ boss_fight() {
     expect_partner_from "$pfile" "$pline" 'revive: our V is up' 30
     if since | has -E "shots: npc [0-9]+'s [^ ]+ at player $me handed to their game"; then
       note "its grab at the partner's puppet was handed to the partner's game"
+    fi
+    if [ -n "${BOSS_GRAB_OWNER:-}" ]; then
+      # Decided here: our sweep found the puppet's capsule (one grab, ours);
+      # the partner's proxy made it at its V for V's half, as told.
+      expect "grabs: npc [0-9]+'s grab landed on player $me's puppet here" 40
+      expect_partner_from "$pfile" "$pline" "grabs: npc [0-9]+'s grab, decided on its owner's game, holds our V" 20
     fi
     shot "$name-grab"
     pshot "$name-grab-partner"

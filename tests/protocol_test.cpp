@@ -110,6 +110,12 @@ TEST_CASE("every message survives encoding") {
   // makes it with the AI's own sub action (v42).
   RoundTrips(NpcShotAt{
       .player = 2, .npc = 7, .timeUs = 10, .attack = 0x260e9c7bcdULL, .flags = kShotAtMelee});
+  // One its owner's sweep decided on the puppet's capsule (v55).
+  RoundTrips(NpcShotAt{.player = 2,
+                       .npc = 7,
+                       .timeUs = 11,
+                       .attack = 0x260e9c7bcdULL,
+                       .flags = kShotAtMelee | kShotAtLanded});
   RoundTrips(ShotHit{.player = 2, .npc = 7, .position = {1, 2, 3}, .direction = {0, -1, 0}});
   CHECK(std::string(NameOf(NpcShotAt{})) == "NpcShotAt");
   CHECK(std::string(NameOf(ShotHit{})) == "ShotHit");
