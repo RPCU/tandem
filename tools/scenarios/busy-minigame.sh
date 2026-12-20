@@ -1,5 +1,6 @@
 # Another player in a breach (a minigame whose game stands still): its puppet is held where it stood and idles with a tablet from the game's files, then is free again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --activity minigame --activity-at 6 --activity-for 15
 expect 'joined \(player [0-9]+' 20

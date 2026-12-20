@@ -8,11 +8,14 @@ ensure host
 cmd where
 expect 'where: [-0-9.]+ ' 5
 read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $2, $3, $4 }')
-# Facing +Y (yaw 0), the mock's street 35 m ahead.
+# Facing +Y (yaw 0), the mock's street ahead.
 at "$x $y $z 0"
 address=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 mark
-peer join "$address":27450 --name near --mode region --region-at "$x,$(awk -v y="$y" 'BEGIN { print y + 35 }'),$z" \
+# The mock's cars stand about 40 m east of its point (2026-12-20: at 50 m
+# from our V, 50 degrees off its view, none counted in sight): its point
+# 35 m west of that, 25 m ahead, puts them ahead of our V.
+peer join "$address":27450 --name near --mode region --region-at "$(awk -v x="$x" 'BEGIN { print x - 35 }'),$(awk -v y="$y" 'BEGIN { print y + 25 }'),$z" \
   --region-far 35 --region-walk-at -1 --region-npcs 0 --region-cars 3
 expect 'in the session as player|joined \(player' 30
 expect 'regions: linked with player [2-9]' 30

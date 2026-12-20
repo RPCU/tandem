@@ -1,5 +1,6 @@
 # As a guest: the host's timed hub shows the game's own timer bar, run as far as the host's (story-coop.md plan 2), and closes with it; no `choice widget` fallback
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance c)
 ensure join
 peer host --mode front --body male --story tools/scenarios/story-probe-moment-timed.story
 expect 'in the session as player' 30

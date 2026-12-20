@@ -1,5 +1,6 @@
 # As a guest: a scene's animation plays on the host's V outside a workspot (a tier-3 scene's, q105's dollhouse): the puppet idles on its own graph, then its own body again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # fpp-poses.md: every scene animation of the player is first person only
 # (research engine/story.md §13.183); the host's game says one plays on its
 # V (PlayerState's kMoveSceneAnim, protocol 55) and the puppet idles, as in

@@ -1,5 +1,6 @@
 # As a guest of a replayed host: a dialog line the engine started on one of the host's NPCs (NpcVoice kVoiceLine) queued on our proxy of it, once, and counted in the presence report
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance c)
 ensure join
 # The line: q105's first line (V's, as a stand-in: a string id the game has),
 # said by a ganger's proxy; its subtitle is the game's own chatter widget's.

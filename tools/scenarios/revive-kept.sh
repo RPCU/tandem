@@ -1,5 +1,6 @@
 # As host: our V in a fist fight (Beat on the Brat's restriction) at its last point with the mock player in the session never goes down: the game keeps it alive for the quest to end the fight
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20
