@@ -274,26 +274,28 @@ order:
 
 ## Known limits
 
-1. **A paired grab of a guest.** The engine's paired animation is a
-   workspot pair: the V's half through `PlayInDevice(device, V, camera,
-playerWorkspot, deviceWorkspot, syncName, duration)`, the NPC's through
+1. **A boss's grab of another game's V.** The grab is a finisher pair
+   in the game's data (`melee.es`' `gameEffectExecutor_Finisher`, a
+   `gameRegular1v1FinisherScenario`: the boss's workspot, V's, one sync
+   slot; research §13.412), not a script's (`PlayInDevice`,
    `PlayNpcInWorkspot(npc, master = V, reference, npcWorkspot, syncName,
-duration)` (the disposal devices, `final.reds (2.50):208539`; a car's
-   trunk, `:64190`), or a dynamic bind (`SendDynamicSyncBindSignal(actor,
-master)`; `workDynamicSyncBindCommandData`, `workSyncAnimClip` in RTTI).
-   Each takes any game object, so each game could play a pair with its own
-   V and its own proxy, given the device or reference, both workspots and
-   the sync name. But every pair the scripts start with V is V's own
-   (takedowns, disposals, the trunk), already played on V's game; no boss
-   component or AI script starts one on its target, and what a behaviour
-   tree's `AIUseWorkspotCommand` plays is in its data, not in a script. A
-   proxy already replays its NPC's half (`NpcAnim.workspot`); the V's half,
-   the pair's other entry, is not in the NPC's workspot instance. So the
-   pair with the puppet on the owner's screen is not built (its device or
-   reference, workspots and sync name are the behaviour's data, readable
-   only in game); the owner registers it when it happens (`boss state`
-   fallback: a boss in a workspot with a puppet within 3 m), for the
-   in-game runs to name the record. In game (§13.206) the owner's boss
+duration)`, `final.reds (2.50):208539`, `:64190`, and
+   `SendDynamicSyncBindSignal` start only V's own pairs; a behaviour
+   tree's `AIUseWorkspotCommand` is data). V's half of all six (the
+   animals' boss and Sasquatch, Cerberus front and back, Kurt's three) is
+   authored for the first-person skeletons only, the base rigs listed
+   empty: no puppet can play it. **V's half is shown by the pose stream**:
+   the victim's game says its V is in a pair (`kActivityPaired`,
+   `activity::Paired`) and every other game shows that V's body in the
+   pair, posed by its stream (`fpp-poses.md`, "A pair with an NPC";
+   scenario `fpp-pose-grab`, not run). The boss's half plays only on the
+   victim's game, by its proxy (`NpcAnim.workspot` replays the owner's
+   workspots, not this one, which the proxy starts itself); the owner's
+   boss goes on with its fight, so the owner sees the V pounded beside the
+   boss, not under it: a pair on the owner would need its boss in the
+   attacker workspot against the puppet, which its grab never meets
+   (§13.235). The owner registers a boss in a workspot with a puppet within
+   3 m (`boss state` fallback), for the in-game runs to name the record. In game (§13.206) the owner's boss
    (Sasquatch, the animals' boss, Cerberus) starts its grab at the puppet
    every 1 to 1.4 s and nothing of it reaches the puppet, while the
    victim's game plays the pair with its own V and the proxy: that game
