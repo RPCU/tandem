@@ -38,6 +38,18 @@
 //	JoinHost      (26) host ID (16) | zero padding to 64 bytes
 //	HostSession   (27) secret (16) | family (1) | address (0, 4 or 16) | port (0 or 2)  relay -> guest
 //	RegisterHostOpenKeep (28) RegisterHostOpen's fields | keep secret (14)
+//	Announce      (29) secret (16) | flags (1) | players (1) | max (1) | protocol (2) | game (2) | release (3) | name length (1) | name | zero padding to 64 bytes
+//	Listed        (30) state (1)                   relay -> host
+//	ListSessions  (31) region (1) | shard (1) | after code (6) | zero padding to 64..1200 bytes
+//	SessionList   (32) region (1) | shard (1) | next region (1) | next shard (1) | label length (1) | label | count (1) |
+//	                   count x (code (6) | flags (1) | players (1) | max (1) | protocol (2) | game (2) | release (3) | name length (1) | name)  relay -> anyone
+//
+// The lobby list (lobby.go): a registered host whose player chose "public"
+// lists its session (Announce, every refresh; flags 0 takes it off), shown
+// while it has a live join code. Anyone asks for a page (ListSessions, the
+// request padded to the page it may hold: no reply is larger), walking
+// every replica of every region with the cursor each page names; an entry
+// is the session's join code and what the co-op menu shows, no address.
 //
 // Host IDs (hostid.go): a host game keeps a permanent random host key; its
 // host ID is HostIDOf(key), which the host's game gives its guests. A
@@ -305,6 +317,9 @@ type datagram struct {
 	hostKey [HostIDSize]byte
 	hostID  [HostIDSize]byte
 	at      netip.AddrPort
+	// Announce: the listing; ListSessions: where the page starts.
+	listing Listing
+	cursor  listCursor
 }
 
 func parse(b []byte) (datagram, error) {
@@ -413,6 +428,8 @@ func parse(b []byte) (datagram, error) {
 			return d, errMalformed
 		}
 		copy(d.hostID[:], body[:HostIDSize])
+	case typeAnnounce, typeListSessions:
+		return parseLobby(d, b)
 	default:
 		return d, errMalformed
 	}
@@ -729,6 +746,12 @@ type Reply struct {
 	HasHostState bool
 	HostState    byte
 	At           netip.AddrPort
+	// Listed (HasListed): the host's listing, ListedNot, ListedShown or
+	// ListedRefused. SessionList (HasPage): a page of the lobby list.
+	HasListed   bool
+	ListedState byte
+	HasPage     bool
+	Page        SessionPage
 }
 
 // ParseReply decodes a relay -> client datagram.
@@ -829,6 +852,8 @@ func ParseReply(b []byte) (Reply, error) {
 			Introduced: true, Channel: binary.BigEndian.Uint16(body), Nonce: binary.BigEndian.Uint32(body[2:]),
 			PeerFlags: body[6], Peer: at(body[7:]), PeerLAN: at(body[13:]),
 		}, nil
+	case typeListed, typeSessionList:
+		return parseLobbyReply(b)
 	}
 	return Reply{}, errMalformed
 }
