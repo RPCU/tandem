@@ -1506,3 +1506,34 @@ class, create = 1)`: the id's entry found or inserted in the map at
   its loading area, inner and outer garage), q305 (03 ambush), the Dogtown
   combat zone gate. The groups they name include `hostile`, `neutral`,
   `friendly` and `player`.
+
+### 13.394 An ad screen's pick and its loop: native, no handle a script or the session can set (2026-12-20, the 2.51 RTTI dump and final.reds 2.51 read; offline, not run)
+
+For `parity.md` row 9's "the ad screens' pick" (inventory 68).
+
+- **Two kinds of screen.** A placed ad is a world node,
+  `worldAdvertisementNode` (a `worldStaticMeshNode`, 200 bytes): `format`
+  (`AdvertisementFormat`), `adGroupTDBID` (an `AdvertisementGroup` record),
+  `enableOverride`, `adOverrideTDBID`, `adVersion`, `glitchValue`,
+  `lightsData`. Its instance, `worldAdvertisementNodeInstance` (496 bytes),
+  has no RTTI property and no function. A device's screen (billboards,
+  vending machines, `LcdScreen`s with ads: final.reds 489751, 203596, 495440, 510873) is an `AdvertisementWidgetComponent` (816 bytes) with the same
+  fields at +688 (`format`), +692 (`adGroupTDBID`), +708 (`enableOverride`),
+  +712 (`adOverrideTDBID`), +720 (`adVersion`), +724
+  (`useOnlyAttachedLights`) and one function, `GetLocalizedDescription`;
+  scripts hold it as a bare `IComponent` (`m_advUiComponent`) and never read
+  it. [2.51-verified offline: RTTI dump]
+- **The pick.** Both name a group, not an ad (unless the node's own
+  override is on); which of the group's `Advertisements` plays, and where
+  its video loop stands, is decided inside the widget's native code: no
+  property, no event, no script callback carries the chosen ad or the
+  loop's time. The script side has only `AdvertisementGroup_Record
+.Advertisements`/`IncludedGroups` (static TweakDB data). [2.51-verified
+  offline: RTTI dump and scripts]
+- **What sharing would take.** A device's screen could be made to show one
+  ad on every game by writing `enableOverride` and `adOverrideTDBID` on its
+  component before its widget spawns (Codeware reflection), from the host's
+  word, but the host's own pick is unreadable to say; world nodes (most of
+  the city's screens) are static data the instance does not expose. The
+  loop's phase lives in the video player, unreached. Not built: the pick
+  stays each game's (parity.md). [2.51-static]

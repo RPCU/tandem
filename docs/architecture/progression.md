@@ -748,8 +748,19 @@ itself). What is kept today, and what is not:
 | What the guest did itself | `host_world = off` (a checkpoint) | the host's world (the record) |
 | --- | --- | --- |
 | rewards: XP, street cred, money, items, iconics | kept (its own world, saved) | kept (the record) |
-| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; not its quest graph's position (no API): its scene can play again at its spot |
+| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; not its quest graph's position (no setter: research `story.md` §13.395): its scene can play again at its spot |
 | not paid twice at home | yes (done in its own save) | yes: the rewards our own world paid for it are in the ledger, held back at home a moment after it is set and at its pin |
+
+The graph position, decided 2026-12-20 (inventory 61): not built offline.
+No call sets a phase's place (§13.395); the freeze's own levers could stand
+in (the done gig's nodes refused at home, its output node run on its
+success socket through `ExecutePath`), but which socket is a gig's success,
+and whether a fixer's loop waits on it or on the `*_done` facts already
+set, is unmeasured, and a wrong socket would end that gig as failed in the
+player's save for good. Until a gig's phase is read in game
+(`tools/game.sh cmd quest trace on` on `own-hustle-home`), a gig done apart
+may set its scene again at its spot at home; its rewards are never paid
+twice (the ledger) and its journal and facts say done.
 
 Built 2026-12-06, not run in game (`quest-carryover.md`, "A guest's own
 content at home"): the record notes each of the guest's own completions

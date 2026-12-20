@@ -105,8 +105,12 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    (`rain-wetness`, `pair-world`) and a vending machine's can dropped by
    every game's machine (`vending-can`, `pair-vending-can`). Found: no
    lightning and no bird flocks in the game (§13.342). Left: the radio's
-   playback position (the audio engine's), the ad screens' pick (native,
-   not measured), the loops' phase.
+   playback position (the audio engine's); the ad screens' pick and their
+   loops' phase (native: a world ad node and a device's
+   `AdvertisementWidgetComponent` name a group, the chosen ad and the
+   video's time are not exposed, research `devices.md` §13.394; a device's
+   override could be written, but the host's own pick cannot be read to
+   say): each game's own, decided 2026-12-20 (inventory 68).
 10. **The host's world** (rows 10, 26b): built (`HostWorld`, protocol 31;
     `HostWorldNodes`, protocol 33; not run in game): the world-visible facts,
     the story's community entries, world nodes and prefab variants,
