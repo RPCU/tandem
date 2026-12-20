@@ -13,3 +13,6 @@
 [submodule "vendor/zpp_bits"]
 	path = vendor/zpp_bits
 	url = https://github.com/eyalz800/zpp_bits
+[submodule "vendor/monocypher"]
+	path = vendor/monocypher
+	url = https://github.com/LoupVaillant/Monocypher

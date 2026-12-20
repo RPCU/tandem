@@ -63,6 +63,7 @@ LICENCES = [
     ("nameof (in RedLib)", "vendor/RedLib/vendor/nameof/LICENSE"),
     ("ENet", "vendor/enet/LICENSE"),
     ("zpp_bits", "vendor/zpp_bits/LICENSE"),
+    ("Monocypher", "vendor/monocypher/LICENCE.md"),
     # Its release zip, shipped as is (engine/tools/), carries no licence file;
     # RED4ext, Codeware and TweakXL carry theirs in their folders.
     ("redscript (engine/tools/scc.exe and its files)", "build/deps/src/redscript/LICENSE"),

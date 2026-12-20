@@ -10,6 +10,7 @@ add_library(tandem_core STATIC
   src/relay.cpp
   src/lookup.cpp
   src/sha256.cpp
+  src/seal.cpp
   src/consistency.cpp
   src/endpoint.cpp
   src/session_event.cpp
@@ -94,7 +95,7 @@ add_library(tandem_core STATIC
   src/twins.cpp
   src/observer.cpp)
 target_include_directories(tandem_core PUBLIC include)
-target_link_libraries(tandem_core PUBLIC enet zpp_bits)
+target_link_libraries(tandem_core PUBLIC enet zpp_bits PRIVATE monocypher)
 target_compile_features(tandem_core PUBLIC cxx_std_23)
 # The build's name, "0.2.0+2fa03ca": the release and the commit it was built
 # from (the release alone outside git; TANDEM_BUILD_ID replaces it). Players

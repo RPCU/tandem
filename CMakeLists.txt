@@ -53,6 +53,13 @@ else()
     HAS_INET_PTON=1 HAS_INET_NTOP=1 HAS_MSGHDR_FLAGS=1 HAS_SOCKLEN_T=1)
 endif()
 
+# Monocypher: X25519 and XChaCha20-Poly1305 for the datagram seal (tandem/seal.hpp).
+add_library(monocypher STATIC "${CMAKE_SOURCE_DIR}/vendor/monocypher/src/monocypher.c")
+target_include_directories(monocypher SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/vendor/monocypher/src")
+if(WIN32)
+  target_compile_options(monocypher PRIVATE -Wno-everything)
+endif()
+
 add_library(zpp_bits INTERFACE)
 target_include_directories(zpp_bits SYSTEM INTERFACE "${CMAKE_SOURCE_DIR}/vendor/zpp_bits")
 

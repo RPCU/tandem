@@ -138,8 +138,8 @@ address (`coop-menu.md`), as `role = join` with `address` would, its last
 address kept as `last_address`. IPv4 only (ENet): an IPv6 address is
 refused in words (`hosts::Check`, `tests/hosts_test.cpp`).
 
-**Encryption and IPv6: the design** (decided 2026-12-20, not built; item
-85 of the 0.4.0 inventory). ENet (vendored, not edited) speaks IPv4 and
+**Encryption and IPv6: the design** (decided 2026-12-20; item 85 of the
+0.4.0 inventory; built: the seal, below). ENet (vendored, not edited) speaks IPv4 and
 sends datagrams in clear, and its compressor hook cannot carry a MAC (it
 keeps a "compressed" datagram only when it is smaller) nor knows the peer.
 So both go in a **socket shim** of ours, as the relay path already does
@@ -151,7 +151,7 @@ So both go in a **socket shim** of ours, as the relay path already does
   and nothing above `Session` changes.
 - Per remote: an X25519 handshake (ephemeral keys, two datagrams before
   ENet's connect goes through; HKDF-SHA-256 of the shared secret and both
-  public keys gives a key each way) and ChaCha20-Poly1305 per datagram
+  public keys gives a key each way) and XChaCha20-Poly1305 per datagram
   (a 64-bit counter as the nonce, a 64-datagram replay window). Overhead:
   24 bytes a datagram (counter 8, tag 16), inside `budget_test.cpp`'s
   margin.
@@ -170,6 +170,15 @@ So both go in a **socket shim** of ours, as the relay path already does
   Monocypher's X25519.
 - C++ primitives: a vendored single-file library under an MIT/BSD/CC0
   licence (Monocypher, CC0/BSD-2), a submodule.
+
+Built: **the seal** (`tandem/seal.hpp`, `core/src/seal.cpp`, Monocypher
+4.0.3 in `vendor/monocypher`): `SealKeysOf` (X25519, then HKDF-SHA-256
+salted `tandem seal 1` over the initiator's then the responder's public
+key; none for a low-order key), `Sealer` (counter, cipher text, tag:
+`kSealOverhead` 24 bytes; never a nonce twice) and `Opener` (refuses a
+forged, changed, cut, repeated or too old datagram; only one that opens
+moves the window); `HmacSha256` and `HkdfSha256` beside `Sha256`.
+`seal_test.cpp` checks RFC 4231, 5869 and 7748's vectors.
 
 What is left to build: the shim (`Session`), the handshake and pinning,
 the relay's sealed registration (wire types appended in `wire.go` and

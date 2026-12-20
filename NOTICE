@@ -45,6 +45,12 @@ THIRD-PARTY-LICENSES.txt of a release.
     https://github.com/eyalz800/zpp_bits          LICENSE
     In: tandem.dll, tandem-report.exe, tandem-peer (message encoding).
 
+  Monocypher         vendor/monocypher    ab2b16d (4.0.3)      BSD-2-Clause or CC0-1.0
+    Copyright (c) 2017-2023 Loup Vaillant, Michael Savage, Fabio Scotoni
+    https://github.com/LoupVaillant/Monocypher    LICENCE.md
+    In: tandem.dll, tandem-report.exe, tandem-peer (X25519 and
+    XChaCha20-Poly1305: the datagram seal).
+
 tandem.dll and tandem-report.exe are linked statically against Microsoft's
 C and C++ run-time libraries (the redistributable static CRT and STL of
 the MSVC toolset).

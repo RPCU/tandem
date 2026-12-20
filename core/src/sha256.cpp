@@ -1,5 +1,6 @@
 #include "sha256.hpp"
 
+#include <algorithm>
 #include <bit>
 
 namespace tandem::net {
@@ -86,5 +87,47 @@ int LeadingZeroBits(const Sha256Digest &digest) {
     zeros += 8;
   }
   return zeros;
+}
+Sha256Digest HmacSha256(std::span<const std::uint8_t> key, std::span<const std::uint8_t> message) {
+  // RFC 2104: a key longer than the block is hashed first, then padded.
+  std::uint8_t block[64] = {};
+  if (key.size() > sizeof block) {
+    const auto hashed = Sha256(key);
+    std::copy(hashed.begin(), hashed.end(), block);
+  } else {
+    std::copy(key.begin(), key.end(), block);
+  }
+  std::vector<std::uint8_t> inner(sizeof block + message.size());
+  for (std::size_t i = 0; i < sizeof block; ++i)
+    inner[i] = block[i] ^ 0x36;
+  std::copy(message.begin(), message.end(), inner.begin() + sizeof block);
+  const auto innerDigest = Sha256(inner);
+  std::uint8_t outer[sizeof block + 32];
+  for (std::size_t i = 0; i < sizeof block; ++i)
+    outer[i] = block[i] ^ 0x5c;
+  std::copy(innerDigest.begin(), innerDigest.end(), outer + sizeof block);
+  return Sha256(outer);
+}
+
+std::vector<std::uint8_t> HkdfSha256(std::span<const std::uint8_t> salt,
+                                     std::span<const std::uint8_t> ikm,
+                                     std::span<const std::uint8_t> info, std::size_t length) {
+  length = std::min<std::size_t>(length, 255 * 32);
+  // RFC 5869, 2.2: no salt is a salt of 32 zeros.
+  const std::uint8_t zeros[32] = {};
+  const auto prk = HmacSha256(salt.empty() ? std::span<const std::uint8_t>(zeros) : salt, ikm);
+  std::vector<std::uint8_t> out;
+  out.reserve(length);
+  std::vector<std::uint8_t> block;
+  for (std::uint8_t counter = 1; out.size() < length; ++counter) {
+    // T(n) = HMAC(PRK, T(n-1) | info | n)
+    block.insert(block.end(), info.begin(), info.end());
+    block.push_back(counter);
+    const auto t = HmacSha256(prk, block);
+    const auto take = std::min<std::size_t>(t.size(), length - out.size());
+    out.insert(out.end(), t.begin(), t.begin() + static_cast<std::ptrdiff_t>(take));
+    block.assign(t.begin(), t.end());
+  }
+  return out;
 }
 } // namespace tandem::net
