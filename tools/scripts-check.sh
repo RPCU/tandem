@@ -4,15 +4,17 @@
 # The game runs redscript's scc on every launch, over r6/scripts plus the
 # script folders RED4ext plugins register (Codeware, ArchiveXL, ...), against
 # the original script bundle. One error disables every script in the game.
-# This runs the same scc (nix/redscript.nix, the game's version) over the same
-# inputs: the game's bundle and the other mods' scripts, copied read-only from
-# GAME_HOST into the shared cache, and our scripts from this working tree.
+# This runs scc 0.5.32 (what tandem's zip ships) and 1.0.5 (nix/redscript.nix)
+# over the same inputs: the game's bundle and the other mods' scripts, copied
+# read-only from GAME_HOST into the shared cache, and our scripts from this
+# working tree.
 #
 # Usage: tools/scripts-check.sh [DIR]   (exit 1 on a compile error; warnings pass)
 #        DIR: our scripts, default scripts/tandem (another copy, to try a change)
 # Env:   GAME_HOST (anya), GAME_DIR, TANDEM_REDSCRIPT_BASE (the cache),
 #        TANDEM_BUNDLE_OUT (a path: the compiled bundle copied there, for
-#        tools/scripts-test.sh; the game's data: never committed).
+#        tools/scripts-test.sh; the game's data: never committed; 0.5.32's),
+#        TANDEM_REDSCRIPT_VERSIONS (default "0.5.32 1.0.5").
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -61,20 +63,35 @@ lock_held_by_ancestor() {
   return 1
 }
 
-# The compiler: built once per nix/redscript.nix, kept as a GC root in the cache.
-key=$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)
-scc_link=$cache/redscript/scc-$key
-if [ ! -x "$scc_link/bin/scc" ]; then
-  mkdir -p "$cache/redscript"
-  echo "scripts:check: building the redscript compiler (once)" >&2
-  build=(nix-build "$root" -A redscript -o "$scc_link" --cores 8 --max-jobs 1)
-  if lock_held_by_ancestor; then
-    "${build[@]}" >&2
-  else
-    flock "$lock" "${build[@]}" >&2
+# The compilers: one per version, built once per nix/redscript.nix, kept as
+# GC roots in the cache. 0.5.32 is what tandem's release zip ships (and what
+# Codeware 1.22 needs); 1.0.x, the rewrite, is what players move to next.
+# Our scripts must compile on both (docs/architecture/deps.md, "redscript").
+versions=${TANDEM_REDSCRIPT_VERSIONS:-0.5.32 1.0.5}
+scc_for() { # VERSION -> the path of its scc, built if missing
+  local version=$1 attr key link
+  case $version in
+  0.5.32) attr=redscript05 ;;
+  1.0.5) attr=redscript ;;
+  *)
+    echo "scripts:check: no redscript $version in nix/redscript.nix" >&2
+    exit 2
+    ;;
+  esac
+  key=$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)
+  link=$cache/redscript/scc-$version-$key
+  if [ ! -x "$link/bin/scc" ]; then
+    mkdir -p "$cache/redscript"
+    echo "scripts:check: building the redscript compiler $version (once)" >&2
+    local build=(nix-build "$root" -A "$attr" -o "$link" --cores 8 --max-jobs 1)
+    if lock_held_by_ancestor; then
+      "${build[@]}" >&2
+    else
+      flock "$lock" "${build[@]}" >&2
+    fi
   fi
-fi
-scc=$scc_link/bin/scc
+  echo "$link/bin/scc"
+}
 
 # The base, read-only from the game: its original bundle, the other mods'
 # r6/scripts, and the .reds files under red4ext/plugins. Ours are excluded.
@@ -105,60 +122,122 @@ flock -s 9
 bundle=$base/r6/cache/final.redscripts
 [ -f "$bundle.bk" ] && bundle=$bundle.bk
 
-# A throwaway r6/ for scc: scripts/ links the other mods and our tree, the
-# plugins' folders go through the paths file, as RED4ext passes them.
+# A throwaway r6/ for scc, one per version: scripts/ holds copies of the
+# other mods' scripts and of ours, the plugins' folders copies too, through
+# the paths file, as RED4ext passes them. Copies, not links: redscript 1.0
+# offers to migrate old scripts in place (a dialog; none appears here, but
+# a later version might apply it), and it must never touch our tree or the
+# cache.
 mkdir -p "$cache/redscript-check"
 work=$(mktemp -d "$cache/redscript-check/run.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/r6/scripts" "$work/r6/cache" "$work/r6/logs"
-for entry in "$base"/r6/scripts/*; do
-  [ -e "$entry" ] && ln -s "$entry" "$work/r6/scripts/"
-done
-ln -s "$ours" "$work/r6/scripts/tandem"
-ln -s "$bundle" "$work/r6/cache/final.redscripts"
-for entry in "$base"/red4ext/plugins/*; do
-  # (A plugin with no script of its own: its folder stays empty.)
-  [ -n "$(find "$entry" -name '*.reds' -print -quit 2>/dev/null)" ] && printf '%s\n' "$entry"
-done >"$work/paths.txt"
 
-status=0
-"$scc" -compile "$work/r6/scripts" -compilePathsFile "$work/paths.txt" \
-  -outputCacheFile "$work/r6/cache/final.redscripts.modded" >"$work/out.log" 2>&1 || status=$?
-
-# The game's log, minus the list of compiled files, with paths as in the game
-# (r6/scripts/..., red4ext/plugins/...) and ours as in this tree. On stdout
-# when it compiles (warnings), on stderr when it does not.
-report() {
-  awk '
-    /Compiling files in/ { print; skip = 1; next }
-    skip && /^\[/ { skip = 0 }
-    !skip
-  ' "$work/out.log" | sed \
-    -e "s|$work/r6/scripts/tandem/|${ours#"$root"/}/|g" \
-    -e "s|$work/r6/scripts|r6/scripts|g" \
-    -e "s|$base/red4ext/plugins/|red4ext/plugins/|g" \
-    -e "s|$work/r6/cache/|r6/cache/|g"
+# Each version's log lines with paths as in the game (r6/scripts/...,
+# red4ext/plugins/...) and ours as in this tree.
+paths() { # DIR
+  sed -e "s|$1/r6/scripts/tandem/|${ours#"$root"/}/|g" \
+    -e "s|$1/r6/scripts|r6/scripts|g" \
+    -e "s|$1/plugins/|red4ext/plugins/|g" \
+    -e "s|$1/r6/cache/|r6/cache/|g"
 }
 
-version=$(readlink "$scc_link" | sed 's/^.*-redscript-scc-//')
-errors=$(grep -c '^\[ERROR.*\] At ' "$work/out.log" || true)
-warnings=$(grep -c '^\[WARN' "$work/out.log" || true)
-if [ "$status" -ne 0 ] || grep -q '^\[ERROR' "$work/out.log"; then
-  report >&2
-  echo "scripts:check: FAILED, $errors error(s), $warnings warning(s) (redscript $version): the game would run no scripts" >&2
-  exit 1
-fi
-report
-# And what compiles and the VM misreads, seen in the compiled code: a
-# conditional's null written into a wref (its old object released as a
-# strong reference). The decompiler: built once, as tools/scripts-decompile.sh.
-cli=$cache/redscript/cli-$key
-if [ ! -x "$cli/bin/redscript-cli" ]; then
-  echo "scripts:check: building the redscript decompiler (once)" >&2
-  nix-build "$root" -A redscriptCli -o "$cli" --cores 8 --max-jobs 1 >&2
-fi
-"$cli/bin/redscript-cli" decompile -i "$work/r6/cache/final.redscripts.modded" \
-  -o "$work/decompiled.reds" -m code -v >/dev/null 2>&1
-python3 "$root/tools/scripts-wrefnull.py" "$work/decompiled.reds" "$ours"
-[ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$work/r6/cache/final.redscripts.modded" "$TANDEM_BUNDLE_OUT"
-echo "scripts:check: ok, $warnings warning(s) (redscript $version)"
+# The diagnostics of LEVEL (ERROR, WARN) whose location is in our tree.
+ours_blocks() { # LEVEL REPORT
+  awk -v ours="${ours#"$root"/}/" -v level="$1" '
+    /^\[/ { if (keep) printf "%s", block; block = ""; keep = 0; head = $0 }
+    { block = block $0 "\n" }
+    index($0, "--> " ours) && index(head, "[" level) == 1 { keep = 1 }
+    END { if (keep) printf "%s", block }
+  ' "$2"
+}
+
+failed=0
+summary=()
+for version in $versions; do
+  scc=$(scc_for "$version")
+  dir=$work/$version
+  mkdir -p "$dir/r6/scripts" "$dir/r6/cache" "$dir/r6/logs" "$dir/plugins"
+  for entry in "$base"/r6/scripts/*; do
+    [ -e "$entry" ] && cp -rL "$entry" "$dir/r6/scripts/"
+  done
+  cp -r "$ours" "$dir/r6/scripts/tandem"
+  # (scc 0.5 compiles in place when no .bk exists: a copy, never the cache's.)
+  cp "$bundle" "$dir/r6/cache/final.redscripts"
+  for entry in "$base"/red4ext/plugins/*; do
+    # (A plugin with no script of its own: its folder stays empty.)
+    if [ -n "$(find "$entry" -name '*.reds' -print -quit 2>/dev/null)" ]; then
+      cp -r "$entry" "$dir/plugins/"
+      printf '%s\n' "$dir/plugins/${entry##*/}"
+    fi
+  done >"$dir/paths.txt"
+  if [[ $version == 1.* ]] && [ -f "$dir/plugins/Codeware/Scripts/Codeware.Global.reds" ]; then
+    # Codeware 1.22 does not compile on redscript 1.0 (cp2077-codeware#72: the
+    # proxy mesh node's GetInnerNode overrides with another return type); its
+    # fix waits for redscript 1.0 on Nexus. Renamed here as that fix does, so
+    # the compile reaches our scripts' every stage.
+    sed -i 's/func GetInnerNode(index: Int32) -> script_ref<worldCookedGenericProxyMeshInnerNode>/func GetProxyInnerNode(index: Int32) -> script_ref<worldCookedGenericProxyMeshInnerNode>/' \
+      "$dir/plugins/Codeware/Scripts/Codeware.Global.reds"
+  fi
+  status=0
+  # No display: no dialog (1.0's migration offer, its error report).
+  (cd "$dir" && env -u DISPLAY -u WAYLAND_DISPLAY "$scc" -compile "$dir/r6/scripts" \
+    -compilePathsFile "$dir/paths.txt" \
+    -outputCacheFile "$dir/r6/cache/final.redscripts.modded") >"$dir/out.log" 2>&1 || status=$?
+  # 0.5 logs to its output, 1.0 to r6/logs (its output: dialog helpers' noise).
+  log=$dir/out.log
+  [ -s "$dir/r6/logs/redscript_rCURRENT.log" ] && log=$dir/r6/logs/redscript_rCURRENT.log
+  # One diagnostic per block: its first line and the lines up to the next.
+  awk '
+    /Compiling files in|Compiling [0-9]+ files/ { print; skip = 1; next }
+    skip && /^\[/ { skip = 0 }
+    !skip
+  ' "$log" | paths "$dir" >"$dir/report"
+  # Ours: a diagnostic whose location is in our tree.
+  mine=$(awk -v ours="${ours#"$root"/}/" '
+    /^\[(ERROR|WARN)/ { level = substr($1, 2); next }
+    level != "" && index($0, "--> " ours) { count[level]++; level = "" }
+    END { printf "%d %d", count["ERROR"], count["WARN"] }
+  ' "$dir/report")
+  errors=${mine% *}
+  warnings=${mine#* }
+  if [[ $version == 0.* ]]; then
+    # 0.5: the game's verdict is scc's (any error anywhere stops every script).
+    if [ "$status" -ne 0 ] || grep -q '^\[ERROR' "$dir/report"; then
+      cat "$dir/report" >&2
+      echo "scripts:check: FAILED on redscript $version, $(grep -c '^\[ERROR.*\] At ' "$dir/report" || true) error(s): the game would run no scripts" >&2
+      failed=1
+      continue
+    fi
+    # And what compiles and the VM misreads, seen in the compiled code: a
+    # conditional's null written into a wref (its old object released as a
+    # strong reference). The decompiler: built once, as tools/scripts-decompile.sh.
+    cli=$cache/redscript/cli-$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)
+    if [ ! -x "$cli/bin/redscript-cli" ]; then
+      echo "scripts:check: building the redscript decompiler (once)" >&2
+      nix-build "$root" -A redscriptCli -o "$cli" --cores 8 --max-jobs 1 >&2
+    fi
+    "$cli/bin/redscript-cli" decompile -i "$dir/r6/cache/final.redscripts.modded" \
+      -o "$dir/decompiled.reds" -m code -v >/dev/null 2>&1
+    if ! python3 "$root/tools/scripts-wrefnull.py" "$dir/decompiled.reds" "$ours"; then
+      failed=1
+      continue
+    fi
+    [ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$dir/r6/cache/final.redscripts.modded" "$TANDEM_BUNDLE_OUT"
+    summary+=("redscript $version: ok, $(grep -c '^\[WARN' "$dir/report" || true) warning(s)")
+  else
+    # 1.0: ours must say no error, even one the game tolerates (1.0's
+    # "allowed at runtime": a later version may refuse it); other mods'
+    # errors are theirs (the player's mods, not updated for 1.0).
+    if [ "$errors" -gt 0 ]; then
+      ours_blocks ERROR "$dir/report" >&2
+      echo "scripts:check: FAILED on redscript $version, $errors error(s) in our scripts" >&2
+      failed=1
+      continue
+    fi
+    ours_blocks WARN "$dir/report"
+    others=$(grep -c '^\[ERROR.*\] error\[' "$dir/report" || true)
+    summary+=("redscript $version: ok, $warnings warning(s) in ours${others:+, $others error(s) in other mods}")
+  fi
+done
+[ "$failed" -eq 0 ] || exit 1
+for line in "${summary[@]}"; do echo "scripts:check: $line"; done
