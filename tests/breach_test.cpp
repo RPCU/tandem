@@ -7,6 +7,7 @@
 #include "ports.hpp"
 #include "tandem/devices.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/regions.hpp"
 
 #include <doctest/doctest.h>
 
@@ -379,18 +380,19 @@ TEST_CASE("a breach through a device reaches several networks: paid only when ev
 TEST_CASE("a guest that runs an NPC another player breached names its network: breached in the "
           "breacher's name, nobody answered") {
   auto s = Start(true);
-  // b runs NPC 9 (announced by it); a breaches it through the quickhack.
-  s.b->SendNpcSpawn({.npc = 9, .record = 1});
-  REQUIRE(s.Run([&] { return s.a->SharedNpcs().contains(9); }));
-  s.a->SendBreach({.npc = 9, .programs = {kLowerIce}, .flags = proto::kBreachRemote});
+  // b runs an NPC (announced by it); a breaches it through the quickhack.
+  const auto npc = regions::MakeNpcId(s.b->You(), 9);
+  s.b->SendNpcSpawn({.npc = npc, .record = 1});
+  REQUIRE(s.Run([&] { return s.a->SharedNpcs().contains(npc); }));
+  s.a->SendBreach({.npc = npc, .programs = {kLowerIce}, .flags = proto::kBreachRemote});
   REQUIRE(s.Run([&] { return !s.aGame.answers.empty() && !s.bGame.applied.empty(); }));
   CHECK(s.aGame.answers[0].verdict == proto::BreachVerdict::Granted);
-  CHECK(s.bGame.applied[0].npc == 9);
-  // b's game finds NPC 9's network (its device link) and names it with the
+  CHECK(s.bGame.applied[0].npc == npc);
+  // b's game finds the NPC's network (its device link) and names it with the
   // NPC: the host breaches it for a.
   s.b->SendBreach({.entity = kAp,
                    .cls = kApClass,
-                   .npc = 9,
+                   .npc = npc,
                    .programs = {kLowerIce},
                    .flags = proto::kBreachRemote});
   REQUIRE(s.Run([&] {
@@ -405,7 +407,7 @@ TEST_CASE("a guest that runs an NPC another player breached names its network: b
   CHECK(s.aGame.answers.size() == 1);
   // A guest naming a network with an NPC it does not run is its own breach
   // of that network (refused: a has it).
-  s.a->SendBreach({.entity = kAp, .cls = kApClass, .npc = 9, .programs = {kLowerIce}});
+  s.a->SendBreach({.entity = kAp, .cls = kApClass, .npc = npc, .programs = {kLowerIce}});
   REQUIRE(s.Run([&] { return s.aGame.answers.size() == 2; }));
   CHECK(s.aGame.answers[1].verdict != proto::BreachVerdict::Granted);
 }
