@@ -988,6 +988,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Menu-RecentOffline", "{1} (offline)");
     this.Text("Tandem-Menu-RecentReachable", "{1} (online, {2})");
     this.Text("Tandem-Popup-HostUnreachable", "{1}'s game does not answer at {2}: they are not hosting now, or a firewall blocks the port");
+    this.Text("Tandem-Popup-AddressUnreachable", "No game answers at {1}: nobody hosts there now, or a firewall blocks the port");
+    this.Text("Tandem-Popup-AddressChecking", "Still waiting for an answer from {1}: try again in a moment");
     this.Text("Tandem-HostWorld-JoinSaving", "Co-op: saving your own world before you join...");
     this.Text("Tandem-HostWorld-In", "You are in the host's world: its open areas and its story's people. Your own save is untouched");
     this.Text("Tandem-HostWorld-Home", "Back in your own world. Your V keeps what it earned in co-op: saved");
@@ -1668,6 +1670,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Menu-RecentOffline", "{1} (hors ligne)");
     this.Text("Tandem-Menu-RecentReachable", "{1} (en ligne, {2})");
     this.Text("Tandem-Popup-HostUnreachable", "Le jeu de {1} ne répond pas à {2} : il n'héberge pas en ce moment, ou un pare-feu bloque le port");
+    this.Text("Tandem-Popup-AddressUnreachable", "Aucun jeu ne répond à {1} : personne n'y héberge en ce moment, ou un pare-feu bloque le port");
+    this.Text("Tandem-Popup-AddressChecking", "Toujours en attente d'une réponse de {1} : réessayez dans un instant");
     this.Text("Tandem-HostWorld-JoinSaving", "Coop : sauvegarde de votre propre monde avant de rejoindre...");
     this.Text("Tandem-HostWorld-In", "Vous êtes dans le monde de l'hôte : ses zones ouvertes et les personnages de son histoire. Votre sauvegarde reste intacte");
     this.Text("Tandem-HostWorld-Home", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé");

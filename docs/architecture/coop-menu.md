@@ -229,7 +229,14 @@ convert.
   answers, "NAME (offline)" when not (`coopmenu::RecentRow`); an
   unanswered one loads no save and joins nothing ("NAME's game does not
   answer at ADDRESS…", `Popup-HostUnreachable`), tried again when the list
-  opens again (not run in game). Scenario `coop-host-id` (the harness's
+  opens again (not run in game). An address typed in the main menu's Join
+  by address is probed as it is typed (`TandemNative.ProbeAddress`, its own
+  thread, `Runtime::ProbeAddress`) while a save is picked; picking one
+  loads it only once the probe answered: "No game answers at ADDRESS…"
+  (`Popup-AddressUnreachable`, probed again) or "Still waiting for an
+  answer…" (`Popup-AddressChecking`) instead; a recent address host picked
+  before its probe came back gets the same check (not run in game). The
+  pause menu's joins load nothing before the host answers. Scenario `coop-host-id` (the harness's
   own relay, `relay_here`; the mock player's `--host-key`,
   `--host-invite`).
 - **How the menu knows a save's playthrough**: the game names one only in
@@ -509,9 +516,9 @@ pause menu's New join code since 2026-11-19.)
   per host, joins in words ([Campaigns](#campaigns)). Done (not run in
   game): the online state of a host joined by address alone, and a recent
   address host that does not answer is not loaded for (One-click rejoin,
-  the online badge); max players (a tandem.ini key, session.md). Still
-  open: a typed address is not tested before loading, nor whether a host
-  that answers would take us (full, another protocol: said in game, in
+  the online badge), and a typed address probed before a save loads; max
+  players (a tandem.ini key, session.md). Still
+  open: whether a host that answers would take us (full, another protocol: said in game, in
   words, as before); a lobby list (a public list of sessions on the relay:
   the relay's rules today keep sessions and host IDs unlistable, relay.md;
   the user's call). The entry's place (done, not run in game): right
