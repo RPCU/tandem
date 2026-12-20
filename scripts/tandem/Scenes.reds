@@ -47,6 +47,11 @@ public class TandemSceneHeld {
   // In the hand of this body now.
   public let placed: Bool;
   public let on: EntityID;
+  // Its grip (the host's, TandemStory.SceneGripLocal): set on the item, and
+  // checked a tick later; the tries left.
+  public let gripSet: Bool;
+  public let gripChecked: Bool;
+  public let gripTries: Int32;
 }
 
 // Guest: something the host's scene set down that nobody holds, spawned
@@ -101,6 +106,8 @@ public class TandemScenes {
   private let m_voices: array<ref<TandemSceneVoice>>;
   private let m_held: array<ref<TandemSceneHeld>>;
   private let m_placed: array<ref<TandemScenePlaced>>;
+  // Guest: the host's fade over the watch camera's picture (SceneLook.reds).
+  private let m_fade: ref<TandemSceneFade>;
 
   // The watch camera (tandem.ini scene_camera). Host: our tier as last
   // sampled. Guest: the camera body we asked for, whether the picture is
@@ -341,7 +348,24 @@ public class TandemScenes {
     if !TDBID.IsValid(record) {
       return;
     }
-    TandemStory.SceneProp(EntityID.ToHash(item.GetEntityID()), record, npc, npc == 0u ? TandemStory.You() : 0u, IsDefined(right) && !IsDefined(left));
+    let key = EntityID.ToHash(item.GetEntityID());
+    let leftHand = IsDefined(right) && !IsDefined(left);
+    TandemStory.SceneProp(key, record, npc, npc == 0u ? TandemStory.You() : 0u, leftHand);
+    this.HostGrip(key, holder, item, leftHand);
+  }
+
+  // Where the item sits against the hand's slot that holds it (the hand
+  // the prop is said to be in), for the guests' copies (SceneGrip). A body
+  // whose hands cannot be read says none.
+  private func HostGrip(key: Uint64, holder: ref<GameObject>, item: ref<ItemObject>, leftHand: Bool) -> Void {
+    let puppet = holder as ScriptedPuppet;
+    let slots = IsDefined(puppet) ? puppet.GetSlotComponent() : null;
+    let hand = new WorldTransform();
+    if !IsDefined(slots) || !slots.GetSlotTransform(leftHand ? n"LeftHand" : n"RightHand", hand) {
+      return;
+    }
+    let handAt = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(hand));
+    TandemStory.ScenePropGrip(key, handAt, WorldTransform.GetOrientation(hand), item.GetWorldPosition(), item.GetWorldOrientation());
   }
 
   // `at` is within a hand's reach of one of the body's hands, or its hands
@@ -502,6 +526,15 @@ public class TandemScenes {
       case 63:
         this.OnPlacedGone(event.hash);
         break;
+      case 64:
+        this.OnGrip(event.hash);
+        break;
+      case 65:
+        TandemNative.Log(s"scene: the host's scene is in section \(event.line) (\(event.duration) s in)");
+        break;
+      case 66:
+        TandemNative.Log(s"scene: the host's scene fades \(event.state == 2 ? "in" : "out") over \(event.duration) s");
+        break;
       default:
         break;
     }
@@ -588,6 +621,9 @@ public class TandemScenes {
     held.npc = event.npc;
     held.player = event.player;
     held.left = (event.flags & 2) != 0;
+    held.gripSet = false;
+    held.gripChecked = false;
+    held.gripTries = 3;
     TandemNative.Log(s"scene: prop \(held.prop) (\(TandemNames.Of(held.record))) held by npc \(held.npc), player \(held.player)\(held.left ? ", left hand" : "")");
     this.m_lastTick = 0.0;
   }
@@ -733,10 +769,90 @@ public class TandemScenes {
           let ok = TandemWeapons.Hold(body, this.HandSlot(held.left), held.record);
           held.placed = true;
           held.on = body.GetEntityID();
+          held.gripSet = false;
+          held.gripChecked = false;
+          held.gripTries = 3;
           TandemNative.Log(s"scene: prop \(held.prop) in the hand of npc \(held.npc), player \(held.player)\(ok ? "" : " (the slot refused it)")");
         }
       }
     }
+  }
+
+  // The host said where a held prop sits in its hand: set again.
+  private func OnGrip(prop: Uint32) -> Void {
+    for held in this.m_held {
+      if held.prop == prop {
+        held.gripSet = false;
+        held.gripChecked = false;
+        held.gripTries = 3;
+      }
+    }
+  }
+
+  // Each held prop in its hand as the host's: its grip set once the item is
+  // in the hand, checked on the next tick.
+  private func GripProps() -> Void {
+    for held in this.m_held {
+      if held.placed && (!held.gripSet || !held.gripChecked) && held.gripTries > 0 {
+        let body = GameInstance.FindEntityByID(this.m_game, held.on) as GameObject;
+        let item = IsDefined(body) ? GameInstance.GetTransactionSystem(this.m_game).GetItemInSlot(body, this.HandSlot(held.left)) : null;
+        if IsDefined(item) && Equals(ItemID.GetTDBID(item.GetItemID()), held.record) {
+          this.ApplyGrip(held, body, item);
+        }
+      }
+    }
+  }
+
+  // The item's root component: the placed one bound to none of its own.
+  private func GripRoot(item: ref<Entity>) -> ref<IPlacedComponent> {
+    let components = item.GetComponents();
+    let names: array<CName>;
+    for component in components {
+      ArrayPush(names, component.GetName());
+    }
+    for component in components {
+      let placed = component as IPlacedComponent;
+      let binding = IsDefined(placed) ? placed.parentTransform : null;
+      if IsDefined(placed) && (!IsDefined(binding) || !ArrayContains(names, binding.bindName)) {
+        return placed;
+      }
+    }
+    return null;
+  }
+
+  // Set (or, the tick after, checked): the host's grip as the root
+  // component's local transform. Not where it was wanted once set: the
+  // item's own grip stays, said once (scene grip).
+  private func ApplyGrip(held: ref<TandemSceneHeld>, body: ref<GameObject>, item: ref<ItemObject>) -> Void {
+    let puppet = body as ScriptedPuppet;
+    let slots = IsDefined(puppet) ? puppet.GetSlotComponent() : null;
+    let hand = new WorldTransform();
+    let root = this.GripRoot(item);
+    if !IsDefined(slots) || !IsDefined(root) || !slots.GetSlotTransform(held.left ? n"LeftHand" : n"RightHand", hand) {
+      held.gripTries -= 1;
+      return;
+    }
+    let world = root.GetLocalToWorld();
+    let handAt = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(hand));
+    let grip = TandemStory.SceneGripLocal(held.prop, handAt, WorldTransform.GetOrientation(hand), Matrix.GetTranslation(world), Matrix.ToQuat(world), root.GetLocalPosition(), root.GetLocalOrientation());
+    if !grip.on {
+      held.gripSet = true;
+      held.gripChecked = true;
+      return;
+    }
+    if held.gripSet {
+      held.gripChecked = true;
+      if grip.off >= 0.0 && grip.off <= 0.02 {
+        TandemNative.Log(s"scene: prop \(held.prop) sits in its hand as the host's");
+      } else {
+        TandemNative.Log(s"scene: prop \(held.prop) did not take the host's grip (\(grip.off) m off)");
+        TandemDegraded.Fallback("scene grip", s"prop \(held.prop) did not take the host's grip (\(grip.off) m off)");
+      }
+      return;
+    }
+    root.SetLocalTransform(new Vector4(grip.x, grip.y, grip.z, 1.0), new Quaternion(grip.i, grip.j, grip.k, grip.r));
+    held.gripSet = true;
+    TandemNative.Log(s"scene: prop \(held.prop) set to the host's grip (\(grip.off) m off before)");
   }
 
   // The scene is over, or the session is: every proxy is its own again, no
@@ -843,6 +959,7 @@ public class TandemScenes {
       }
     }
     this.PlaceProps();
+    this.GripProps();
     this.MoveProps();
     this.StartFrames();
     this.UpdateWatch();
@@ -1295,11 +1412,18 @@ public class TandemScenes {
       }
       TandemNative.Log(s"scene: watching through the host's camera (fov \(view.fov))");
     }
+    if !IsDefined(this.m_fade) {
+      this.m_fade = new TandemSceneFade();
+    }
+    this.m_fade.Draw(TandemStory.SceneLookNow());
   }
 
   // Our own eyes again; the camera body goes.
   private func ReleaseCamera() -> Void {
     this.DeleteOldCamera();
+    if IsDefined(this.m_fade) {
+      this.m_fade.Clear();
+    }
     let blending = false;
     if this.m_cameraLive {
       this.m_cameraLive = false;
@@ -1349,6 +1473,7 @@ public class TandemScenes {
       TandemSceneTest.Command(this.m_game, command);
     } else if Equals(command, "story scene report") {
       TandemNative.Log(TandemStory.SceneReport());
+      TandemNative.Log(s"scene: section \(TandemStory.SceneSection()) (\(TandemStory.SceneSectionSeconds()) s in); \(TandemStory.SceneLookReport())");
       TandemNative.Log(s"scene: mode \(this.m_mode), on \(this.m_on), tier \(this.m_tier), flags \(this.m_flags), \(ArraySize(this.m_actors)) actor(s), \(ArraySize(this.m_voices)) voice(s), \(ArraySize(this.m_held)) prop(s), announced play \(this.m_play), camera \(this.m_cameraLive ? "followed" : "ours"), \(TandemStory.SceneViews()) view(s) heard");
     } else if Equals(command, "story scene watch") {
       this.Watch();
