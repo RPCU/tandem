@@ -6,6 +6,12 @@
 // test sets ("bits:PLAYER"), and records what it was asked.
 
 public abstract class VmStubsPoses {
+  // Its own workspot, as core activity::ShownWorkspotOf for these tests'
+  // kinds (no screen or minigame idles here).
+  public static func TandemActivity_ShownWorkspot(kind: Int32, flags: Int32, workspot: Uint64) -> Uint64 {
+    return kind == 1 || kind == 2 || kind == 4 || kind == 5 ? workspot : 0ul;
+  }
+
   public static func TandemPoses_PoseUpdate(player: Uint32, workspot: Bool, spot: Int32, tier: Int32, scene: Int32, shared: Bool, spectate: Bool, rigKnown: Bool) -> Int32 {
     TandemVmSetStr("pose", s"\(player) \(workspot) \(spot) \(tier) \(scene) \(shared) \(spectate) \(rigKnown)");
     return TandemVmGetInt(s"bits:\(player)");

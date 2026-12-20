@@ -6,6 +6,11 @@
 // The natives the listener asks, as core answers them (listen::Hears: the
 // voice within 40 m, the subtitle within 20 m).
 public abstract class VmStubsListen {
+  // No voice tone said: each V's line in its body's recording.
+  public static func TandemNative_RemoteVoice(player: Uint32) -> Int32 {
+    return 0;
+  }
+
   public static func TandemStory_ListenHears(metres: Float) -> Int32 {
     if metres < 0.0 {
       return 0;
