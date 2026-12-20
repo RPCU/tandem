@@ -2353,7 +2353,7 @@ of 2.51 (`workWorkspotAnimsetEntry`, `animAnimSetup`,
   gives `ExtendedWorkspotInfo.playingSyncAnim` (vanilla reads `isActive` of
   it for the player, `GrappleMountDecisions`); whether it is true through
   a finisher's clips is for the game to show (`activities: our V plays its
-  half of a pair with an NPC`). The pose stream already carries V's whole
+half of a pair with an NPC`). The pose stream already carries V's whole
   body (`pose-streaming.md`): Tandem shows the pair that way
   (`fpp-poses.md`, "A pair with an NPC"). [2.5-untested]
 
@@ -2384,7 +2384,7 @@ Source: the 2.50 exe (`.cache/re/Cyberpunk2077.exe`, `rtti.json`'s vtables);
   played) and a pair whose sync slot neither workspot holds
   (`0x142a844dc`); it stops the attacker's own workspot, then starts each
   half by the entity's kind: `IsPlayerControlled` (`gameObject+0x1fc &
-  4`, `0x142604f6c`, §13.121) takes the player's path (`0x1407e5744`),
+4`, `0x142604f6c`, §13.121) takes the player's path (`0x1407e5744`),
   any other entity the NPC's (`0x142a84760`). So a puppet (an `NPCPuppet`,
   not player-controlled) is played the target workspot as an NPC; its
   workspot has no anim set for the base rigs (§13.412): what that plays on
@@ -2406,7 +2406,7 @@ Source: the 2.50 exe (`.cache/re/Cyberpunk2077.exe`, `rtti.json`'s vtables);
   `PuppetDriving.reds` does the Player Blocker. Whether a clone of a live
   component carries its filter, and whether the sweep then finds it, is
   for the game to show (`grabs: npc N's grab landed on player P's puppet
-  here`, scenario `boss-grab-owner`). [2.5-verified] the data,
+here`, scenario `boss-grab-owner`). [2.5-verified] the data,
   [2.5-untested] the clone
 - **V's half needs V's game.** The player's path is reached only from a
   finisher on V's own game (no script entry point starts it: `StartFinisherEvent`

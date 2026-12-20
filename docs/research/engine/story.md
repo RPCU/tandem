@@ -3191,6 +3191,7 @@ For `progression.md`'s "not its quest graph's position" (inventory 61).
   watcher's picture a camera of its game), the host's reload after the
   credits (§13.349 kept the session for a reload in play), the game's own
   fade (no script lever, §13.160): each needs the game.
+
 ### 13.397 A quest phase's class from its node classes: no signature holds (2026-12-19, the 3430 quest phases of the 2.51 archive cache read with `tools/archive/signals.py phases`; not run)
 
 Each phase's set of node and data classes, against the exception file's
@@ -3324,10 +3325,10 @@ hook never sees (§13.240). All [2.51-offline] but the last point.
   its slot +0x148 holds `0x142e24ba0` (hash 3646963829, the body: no jump
   stub; 2.50's `0x1402b3ccc`, §13.240), the exe's only pointer to it, no
   direct call. `(scnQuestNode *self, work list *work, a3, a4, u32 a5, a6,
-  a7, a8, a9) -> void`: nine integer arguments (a4 and the float
+a7, a8, a9) -> void`: nine integer arguments (a4 and the float
   registers unread, nothing past the ninth); it loads `self+0x48` and calls
   that node's vfunc +0x168 untested (`rcx, work, a3, a5, a9, &{self+0x40
-  u32, 0, 0}`), then walks the work list's entries (0x1F0 bytes, count u32
+u32, 0, 0}`), then walks the work list's entries (0x1F0 bytes, count u32
   at +0xC) the node added, stamping each with `self+0x40`. A checkpoint's
   +0x168 is the signal-stopping nodes' `0x142b7f150` (hash 2256484101).
 - **What the hook reads** (`engine/quests.cpp` `SceneNodeDetour`, hooked
@@ -3346,6 +3347,7 @@ hook never sees (§13.240). All [2.51-offline] but the last point.
   step: `story-noreturn-pl` counts the hook's nodes as it plays.
 - **Run in game** [unverified]: not yet (`story-noreturn-pl`; the real one:
   the host playing q307 with a guest).
+
 ### 13.415 A scene's sections, its fades, a held prop's grip and the watch camera's look, from outside the scene (2026-12-20, the 2.51 exe 3.0.88.65183: `tools/re/asm.py`, `addr.py`, Ghidra, the live RTTI dump; final.reds 2.51; offline, not run)
 
 For `scene-replay.md` §12 (inventory 78). All [2.51-offline].
