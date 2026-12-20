@@ -26,11 +26,19 @@
 //   private on|off               the host is in a private scene
 //   world PLACE [moved] [settled] the host's V in another world (cyberspace,
 //                                braindance, johnny, other; city: back)
+//   text HASH [CHOICE...]        a text in the phone's thread (its journal
+//                                entry, notified) and the replies its
+//                                readers may pick (choice entries, active)
+//   noreturn prompt|checkpoint   past the point of no return (once: a
+//                                replayed quest says nothing)
 // The director's own (the mock player's --story logs them as not understood):
 //   await answer|suggest SECS    the clock stops until a guest answers the
 //                                call (suggests an option), SECS at most
 //   cinematic SECS               a cinematic: tier 5 for SECS, then tier 1
 //   loop SECS                    start again SECS later (rewards are paid once)
+// The story's clock runs at the game's pace (GameOptions::pace), its waits
+// and cinematics as many times shorter: a 30 s fuzz seed at pace 4 plays the
+// whole default story, its scene too.
 
 #include "tandem/sim/coverage.hpp"
 #include "tandem/sim/scene.hpp"
@@ -63,7 +71,7 @@ std::optional<proto::Message> StoryMessage(const StoryStep &step, std::uint64_t 
 
 class StoryDirector {
 public:
-  StoryDirector(std::vector<StoryStep> steps, Coverage *coverage);
+  StoryDirector(std::vector<StoryStep> steps, Coverage *coverage, float pace = 1.f);
 
   // What guests do about the story (events::Story on the host).
   void On(const SessionEvent &event);
@@ -92,6 +100,7 @@ private:
 
   std::vector<StoryStep> m_steps;
   Coverage *m_coverage{};
+  float m_pace{1.f};
   std::size_t m_next{};
   double m_clock{}; // seconds on the story's clock
   std::uint64_t m_lastUs{};

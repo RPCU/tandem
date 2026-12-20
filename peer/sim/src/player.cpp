@@ -5,6 +5,7 @@
 #include "tandem/optics.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/props.hpp"
+#include "tandem/races.hpp"
 #include "tandem/remote_views.hpp"
 #include "tandem/revive.hpp"
 #include "tandem/scene.hpp"
@@ -92,8 +93,16 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.revived",
                                 "v.revive-other",
                                 "v.being-revived",
+                                "v.turret-turn",
+                                "v.race-start",
+                                "v.race-join",
+                                "v.race-seated",
+                                "v.race-checkpoint",
+                                "v.race-over",
+                                "v.prop-push-late",
                                 "v.answer-call",
                                 "v.suggest",
+                                "v.text-reply",
                                 "v.regroup-yes",
                                 "v.regroup-no",
                                 "v.take-item",
@@ -161,9 +170,25 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
     if (m_persona.worstMoments)
       for (const char *feature :
            {"v.chaos-strike-at-rebuild", "v.chaos-grab-dead", "v.chaos-grab-held",
-            "v.chaos-early-release", "v.chaos-turret-taken", "v.turret-refused"})
+            "v.chaos-early-release", "v.chaos-turret-taken", "v.turret-refused",
+            "v.chaos-kick-at-worst"})
         m_coverage->Declare(feature);
   }
+}
+
+// Chaos, as another game stands still (a load, a death screen): a kick at
+// the prop nearest, legal at the worst time (the push goes to the game that
+// runs our area: standing still, it answers late).
+void SimV::KickAtWorst(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
+  const bool free = m_task.goal != Goal::Takedown && m_task.goal != Goal::Turret &&
+                    m_task.goal != Goal::PushProp && m_self.seat.vehicle == 0 && !m_paused &&
+                    m_self.place == p::Place::City;
+  if (!free || nowUs < m_chaosKickUs || !NearProp())
+    return;
+  m_chaosKickUs = nowUs + 5 * kSecond;
+  Finish(nowUs, out);
+  Begin(Goal::PushProp, nowUs, scene, out);
+  Hit("v.chaos-kick-at-worst");
 }
 
 std::uint64_t SimV::Seconds(float low, float high) {
@@ -183,6 +208,8 @@ void SimV::Introduce(Outbox &out) const {
 }
 
 void SimV::Rejoined(std::uint64_t nowUs) {
+  m_replyUs = 0;
+  m_race.reset();
   m_self.life = p::Life::Up;
   m_self.seat = {};
   m_self.abilities = 0;
@@ -218,6 +245,7 @@ void SimV::Rejoined(std::uint64_t nowUs) {
 void SimV::SaveLoaded(std::uint64_t nowUs, Outbox &out) {
   const bool wasUp = m_self.life == p::Life::Up;
   Rejoined(nowUs);
+  m_stillUntilUs = nowUs + Seconds(1.5f, 2.5f); // its loading screen
   Introduce(out);
   // The game's new scripts send their seat at their first tick, sent or not
   // before (Seats.reds: m_sentSeat starts false): on foot. Without it the
@@ -293,8 +321,8 @@ void SimV::Travel(const p::Vec3 &to, std::uint8_t reason, std::uint64_t nowUs, O
   m_goalAt = to;
   out.push_back({p::Epoch{.reason = reason}});
   m_rebuilt = true;
+  m_stillUntilUs = nowUs + Seconds(1.5f, 2.5f); // its loading screen
   Hit("v.epoch");
-  (void)nowUs;
 }
 
 void SimV::SayCar(std::uint8_t flags, Outbox &out) {
@@ -428,7 +456,7 @@ bool SimV::Possible(Goal goal, const Scene &scene) const {
            (m_persona.hostile && partner && partner->ownCar &&
             Distance(partner->ownCar->position, m_body.position) < 40.f);
   case Goal::Steal:
-    return !seated && NearCar(scene, 40.f) != nullptr;
+    return !seated && (NearCar(scene, 40.f) != nullptr || NearCar(scene, 60.f, true) != nullptr);
   case Goal::Dial:
     return !m_config.host;
   case Goal::Elsewhere:
@@ -683,7 +711,10 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
   }
   case Goal::Steal: {
     lasts(20.f, 35.f);
-    const auto *car = NearCar(scene, 40.f);
+    // A parked one first: a car on the move is seldom caught on foot.
+    const auto *car = NearCar(scene, 60.f, true);
+    if (!car)
+      car = NearCar(scene, 40.f);
     m_task.entity = car ? car->id : 0;
     m_stolenRecord = car ? car->record : 0;
     m_task.step = 0;
@@ -785,6 +816,8 @@ void SimV::Finish(std::uint64_t nowUs, Outbox &out) {
   case Goal::Drive:
   case Goal::Ride:
   case Goal::Steal:
+    if (m_task.goal == Goal::Drive)
+      LeaveRace(out);
     if (m_seatCombat != p::SeatCombat::None) {
       m_seatCombat = p::SeatCombat::None;
       out.push_back({p::VehicleCombat{}});
@@ -1077,6 +1110,9 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       GetIn(out);
       task.step = -1;
     }
+    // At the wheel: now and then a street race, someone near to race.
+    if (task.step == -1 && m_random.Chance(0.35))
+      StartRace(nowUs, scene, out);
     if (task.step < 0 || Distance(m_car->position, m_goalAt) < 6.f) {
       task.step = 0;
       const float angle = m_random.Between(0.f, 2.f * kPi);
@@ -1099,8 +1135,10 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
         end();
         return;
       }
-      m_goalAt = it->second.position;
-      if (Distance(it->second.position, m_body.position) > 2.5f)
+      // (One on the move: cut in ahead of it.)
+      const bool parked = it->second.flags & p::kTrafficParked;
+      m_goalAt = parked ? it->second.position : it->second.position + Forward(it->second.yaw) * 4.f;
+      if (Distance(it->second.position, m_body.position) > 3.f)
         return;
       task.step = 1;
       task.nextUs = nowUs + 3 * kSecond;
@@ -1213,10 +1251,11 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   }
 }
 
-const SeenCar *SimV::NearCar(const Scene &scene, float within) const {
+const SeenCar *SimV::NearCar(const Scene &scene, float within, bool parked) const {
   const SeenCar *best = nullptr;
   for (const auto &[id, car] : scene.traffic) {
-    if (car.ours || (car.flags & p::kTrafficDestroyed))
+    if (car.ours || (car.flags & p::kTrafficDestroyed) ||
+        (parked && !(car.flags & p::kTrafficParked)))
       continue;
     const float distance = Distance(car.position, m_body.position);
     if (distance < within) {
@@ -1340,6 +1379,282 @@ void SimV::Hands(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       flags |= p::kHandsFiring;
   }
   out.push_back({p::TurretHands{.entity = m_turret, .at = at, .flags = flags}});
+}
+
+// ---- Street races (activities.md, "Races") ----
+// A race of ours: three checkpoints down the road ahead of our car's start
+// line, its quest a hash of the sim's own; the grid waits for joiners a few
+// seconds (real ones: a car must reach it), the board every 3 s while
+// someone races us, over once every racer finished or 8 s after we did.
+namespace {
+constexpr std::uint32_t kRaceQuest = 0x7ACE'0001u;
+constexpr float kRaceLeg = 60.f;
+constexpr int kRaceCheckpoints = 3;
+} // namespace
+
+p::Race SimV::RaceWord(p::RaceKind kind) const {
+  const auto &race = *m_race;
+  p::Race word{.starter = race.starter,
+               .race = race.id,
+               .kind = kind,
+               .checkpoints = static_cast<std::uint16_t>(race.points.size()),
+               .quest = kRaceQuest};
+  if (kind == p::RaceKind::Info) {
+    word.arg = race.phase;
+    word.at = race.at;
+    word.heading = race.yaw * 180.f / kPi;
+    word.record = TweakDBID(m_config.car);
+    word.points = race.points;
+  } else if (kind == p::RaceKind::Route) {
+    word.points = race.points;
+  } else if (kind == p::RaceKind::Standings) {
+    word.entries.push_back(
+        {.who = m_self.id,
+         .checkpoint = race.passed,
+         .flags = static_cast<std::uint8_t>(race.finishedUs ? p::kRacerFinished : 0)});
+    for (const auto &[who, racer] : race.racers)
+      word.entries.push_back(
+          {.who = who,
+           .checkpoint = racer.checkpoint,
+           .flags = static_cast<std::uint8_t>(racer.finished ? p::kRacerFinished : 0)});
+    std::ranges::stable_sort(word.entries, [](const p::RaceEntry &a, const p::RaceEntry &b) {
+      const bool aDone = a.flags & p::kRacerFinished, bDone = b.flags & p::kRacerFinished;
+      return aDone != bDone ? aDone : a.checkpoint > b.checkpoint;
+    });
+    for (std::size_t i = 0; i < word.entries.size(); ++i)
+      word.entries[i].place = static_cast<std::uint8_t>(i + 1);
+  }
+  return word;
+}
+
+void SimV::StartRace(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
+  // At our car's wheel, another V near enough to come and race us.
+  if (m_race || !m_car || m_self.seat.vehicle == 0 || m_remote)
+    return;
+  const bool someone = std::ranges::any_of(scene.players, [&](const auto &entry) {
+    return entry.second.Present() && Distance(entry.second.position, m_body.position) < 80.f;
+  });
+  if (!someone)
+    return;
+  Race race{.starter = m_self.id,
+            .id = ++m_racesStarted,
+            .phase = p::kRaceGrid,
+            .at = m_car->position,
+            .yaw = m_car->yaw};
+  for (int i = 1; i <= kRaceCheckpoints; ++i)
+    race.points.push_back(m_car->position + Forward(m_car->yaw) * (kRaceLeg * i) +
+                          Forward(m_car->yaw + kPi / 2.f) * m_random.Between(-15.f, 15.f));
+  race.phaseUs = nowUs + static_cast<std::uint64_t>(m_random.Between(4.f, 6.f) * 1e6f);
+  race.nextInfoUs = nowUs;
+  m_race = std::move(race);
+  m_brakedUntilUs = m_race->phaseUs; // on the grid
+  m_task.untilUs = std::max(m_task.untilUs, nowUs + 30 * kSecond);
+  out.push_back({RaceWord(p::RaceKind::Route)});
+  Hit("v.race-start");
+}
+
+void SimV::RaceTick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
+  if (!m_race)
+    return;
+  auto &race = *m_race;
+  const bool ours = race.starter == m_self.id;
+  const bool driving = m_task.goal == Goal::Drive && m_car && m_self.seat.vehicle != 0 && !m_remote;
+  // Our car through the checkpoints, in order.
+  const auto drive = [&] {
+    if (!driving || race.passed >= race.points.size())
+      return false;
+    m_goalAt = race.points[race.passed];
+    if (Distance(m_car->position, m_goalAt) > races::kRadius)
+      return false;
+    ++race.passed;
+    Hit("v.race-checkpoint");
+    return true;
+  };
+  if (!ours) {
+    // The starter went quiet: its race is gone for us.
+    if (nowUs - race.heardUs > 15 * kSecond) {
+      m_race.reset();
+      return;
+    }
+    if (race.phase == p::kRaceGrid && driving) {
+      // To its start line, and wait there.
+      m_goalAt = race.at;
+      if (Distance(m_car->position, race.at) < 10.f)
+        m_brakedUntilUs = nowUs + 200'000;
+    } else if (race.phase == p::kRaceRunning && race.seated && drive()) {
+      const bool done = race.passed >= race.points.size();
+      p::Race progress = RaceWord(p::RaceKind::Progress);
+      progress.checkpoint = race.passed;
+      progress.arg = done ? 1 : 0;
+      progress.metres = done ? 0.f : Distance(m_car->position, race.points[race.passed]);
+      out.push_back({std::move(progress)});
+    }
+    return;
+  }
+  if (race.phase == p::kRaceGrid && driving)
+    m_goalAt = race.points.front(); // facing down the road, braked
+  if (race.phase == p::kRaceGrid && nowUs >= race.phaseUs) {
+    race.phase = p::kRaceRunning;
+    race.phaseUs = nowUs;
+    race.nextInfoUs = nowUs;
+    m_task.untilUs = std::max(m_task.untilUs, nowUs + 30 * kSecond);
+    Hit("v.race-run");
+  }
+  if (race.phase == p::kRaceRunning) {
+    if (drive() && race.passed >= race.points.size())
+      race.finishedUs = nowUs;
+    if (!race.racers.empty() && nowUs >= race.nextBoardUs) {
+      race.nextBoardUs = nowUs + 3 * kSecond;
+      out.push_back({RaceWord(p::RaceKind::Standings)});
+    }
+    const bool everyone =
+        std::ranges::all_of(race.racers, [](const auto &entry) { return entry.second.finished; });
+    if ((race.finishedUs && (everyone || nowUs - race.finishedUs > 8 * kSecond)) ||
+        nowUs - race.phaseUs > 45 * kSecond) {
+      // Over: the last board, each joiner that finished paid, the end.
+      if (!race.racers.empty())
+        out.push_back({RaceWord(p::RaceKind::Standings)});
+      const auto board = RaceWord(p::RaceKind::Standings);
+      for (const auto &entry : board.entries) {
+        if (entry.who == m_self.id || !(entry.flags & p::kRacerFinished))
+          continue;
+        p::Race reward = RaceWord(p::RaceKind::Reward);
+        reward.to = entry.who;
+        reward.arg = entry.place;
+        reward.record = TweakDBID("Items.money");
+        out.push_back({std::move(reward)});
+        Hit("v.race-paid");
+      }
+      race.phase = p::kRaceOver;
+      out.push_back({RaceWord(p::RaceKind::Info)});
+      m_race.reset();
+      Hit("v.race-over");
+      return;
+    }
+  }
+  if (nowUs >= race.nextInfoUs) {
+    race.nextInfoUs = nowUs + static_cast<std::uint64_t>(races::kInfoEvery * 1e6f);
+    out.push_back({RaceWord(p::RaceKind::Info)});
+  }
+  (void)scene;
+}
+
+void SimV::HeardRace(const p::Race &word, std::uint64_t nowUs, const Scene &scene, Outbox &out) {
+  if (word.player == m_self.id)
+    return;
+  if (m_race && m_race->starter == m_self.id) {
+    // Ours: the joiners' word.
+    auto &race = *m_race;
+    if (word.starter != m_self.id || word.race != race.id)
+      return;
+    if (word.kind == p::RaceKind::Join && word.arg != 0 && !race.racers.contains(word.player)) {
+      // Seated while on the grid; a race under way has no slot left.
+      const bool seat = race.phase == p::kRaceGrid && race.racers.size() < 7;
+      p::Race answer = RaceWord(p::RaceKind::Seat);
+      answer.to = word.player;
+      answer.arg = seat ? static_cast<std::uint8_t>(race.racers.size() + 2) : 0;
+      if (seat)
+        race.racers[word.player] = {.slot = answer.arg};
+      out.push_back({std::move(answer)});
+      out.push_back({RaceWord(p::RaceKind::Route)});
+      Hit(seat ? "v.race-seat" : "v.race-full");
+    } else if (word.kind == p::RaceKind::Join && word.arg == 0) {
+      race.racers.erase(word.player);
+    } else if (word.kind == p::RaceKind::Progress) {
+      if (const auto it = race.racers.find(word.player); it != race.racers.end()) {
+        it->second.checkpoint = word.checkpoint;
+        it->second.finished = word.arg == 1;
+      }
+    }
+    return;
+  }
+  const bool mine = m_race && m_race->starter == word.starter && m_race->id == word.race;
+  if (mine)
+    m_race->heardUs = nowUs;
+  switch (word.kind) {
+  case p::RaceKind::Info: {
+    if (mine) {
+      m_race->phase = word.arg;
+      if (!races::Open(word.arg)) {
+        m_race.reset();
+        Hit("v.race-over");
+      }
+      return;
+    }
+    // Another V's grid near us: one that likes driving comes and races, in
+    // its own car.
+    if (m_race || word.arg != p::kRaceGrid || nowUs < m_raceJoinUs || word.points.empty())
+      return;
+    m_raceJoinUs = nowUs + 20 * kSecond;
+    const bool free =
+        (m_task.goal == Goal::Follow || m_task.goal == Goal::Wander ||
+         (m_task.goal == Goal::Drive && m_car && m_self.seat.vehicle != 0 && !m_remote)) &&
+        m_self.life == p::Life::Up && m_self.place == p::Place::City && !m_paused &&
+        (m_self.seat.vehicle == 0 || m_task.goal == Goal::Drive);
+    if (!free || m_persona.Weight(Goal::Drive) <= 0.f ||
+        Distance(word.at, m_body.position) > 80.f ||
+        !m_random.Chance(m_persona.worstMoments ? 0.9 : 0.6))
+      return;
+    m_race = Race{.starter = word.starter,
+                  .id = word.race,
+                  .phase = word.arg,
+                  .at = word.at,
+                  .yaw = word.heading * kPi / 180.f,
+                  .points = word.points,
+                  .heardUs = nowUs};
+    p::Race join = RaceWord(p::RaceKind::Join);
+    join.arg = 1;
+    out.push_back({std::move(join)});
+    if (m_task.goal != Goal::Drive) {
+      Finish(nowUs, out);
+      Begin(Goal::Drive, nowUs, scene, out);
+    }
+    m_task.untilUs = std::max(m_task.untilUs, nowUs + 30 * kSecond);
+    Hit("v.race-join");
+    return;
+  }
+  case p::RaceKind::Route:
+    if (mine && !word.points.empty())
+      m_race->points = word.points;
+    return;
+  case p::RaceKind::Seat:
+    if (!mine || word.to != m_self.id)
+      return;
+    if (word.arg == 0) {
+      m_race.reset();
+      return;
+    }
+    m_race->seated = true;
+    Hit("v.race-seated");
+    return;
+  case p::RaceKind::Reward:
+    if (word.to == m_self.id)
+      Hit("v.race-reward");
+    return;
+  case p::RaceKind::Standings:
+    if (mine)
+      Hit("v.race-board");
+    return;
+  default:
+    return;
+  }
+}
+
+void SimV::LeaveRace(Outbox &out) {
+  if (!m_race)
+    return;
+  if (m_race->starter == m_self.id) {
+    if (races::Open(m_race->phase)) {
+      m_race->phase = p::kRaceAbandoned;
+      out.push_back({RaceWord(p::RaceKind::Info)});
+      Hit("v.race-abandoned");
+    }
+  } else if (races::Open(m_race->phase) && m_race->passed < m_race->points.size()) {
+    p::Race leave = RaceWord(p::RaceKind::Join);
+    leave.arg = 0;
+    out.push_back({std::move(leave)});
+  }
+  m_race.reset();
 }
 
 void SimV::Push(const props::Key &key, const Scene &scene, Outbox &out) {
@@ -1586,6 +1901,18 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     return true;
   });
 
+  // Chaos: another V on its death screen, its game standing still.
+  if (m_persona.worstMoments && m_self.life == p::Life::Up) {
+    for (const auto &[id, player] : scene.players) {
+      if (player.life != p::Life::Out) {
+        m_seenOut.erase(id);
+      } else if (m_seenOut.insert(id).second) {
+        KickAtWorst(nowUs, scene, out);
+        break;
+      }
+    }
+  }
+
   // The host's call and hubs (a guest that answers).
   if (!m_config.host && m_persona.answers) {
     if (scene.call && scene.call->phase == 1 && scene.call->answeredBy == p::kNoPlayer) {
@@ -1607,6 +1934,13 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     } else if (scene.hub->hub != m_lastHub) {
       m_lastHub = scene.hub->hub;
       m_suggestUs = nowUs + Seconds(1.f, 2.f);
+    }
+    // A text of the host's with replies: one picked (the host's game takes
+    // the first that comes).
+    if (m_replyUs && nowUs >= m_replyUs && m_self.life == p::Life::Up) {
+      m_replyUs = 0;
+      out.push_back({p::PhoneReply{.choiceEntry = m_replyEntry}});
+      Hit("v.text-reply");
     }
     if (m_suggestUs && nowUs >= m_suggestUs && scene.hub) {
       m_suggestUs = 0;
@@ -1681,6 +2015,7 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       Work(nowUs, scene, out);
     }
   }
+  RaceTick(nowUs, scene, out);
   Move(dt, scene);
   Vehicles(nowUs, scene, out);
   Props(nowUs, dt, scene, out);
@@ -1692,6 +2027,10 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
 
 void SimV::Heard(const p::Message &message, std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   auto &task = m_task;
+  if (const auto *race = std::get_if<p::Race>(&message)) {
+    HeardRace(*race, nowUs, scene, out);
+    return;
+  }
   if (const auto *reply = std::get_if<p::NpcActionReply>(&message)) {
     if (task.goal == Goal::Fight && reply->kind == p::NpcActionKind::Finisher) {
       task.asked = false;
@@ -1854,8 +2193,31 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           if (e.chase.target == m_self.id)
             Hit("v.chased");
         } else if constexpr (std::is_same_v<E, events::TurretHeld>) {
-          if (!(e.hands.flags & p::kHandsLetGo))
-            Hit("v.turret-seen");
+          if (e.hands.flags & p::kHandsLetGo)
+            return;
+          Hit("v.turret-seen");
+          // Another V on a field turret near us: a V that likes turrets wants
+          // its turn (chaos at once, the others half the time) and puts its
+          // hands on it, refused while the other holds it (the host's word:
+          // TurretBusy to a guest).
+          std::optional<p::Vec3> place;
+          for (const auto &turret : FieldTurrets(m_config.start))
+            if (devices::PlaceKey(turret) == e.hands.entity)
+              place = turret;
+          const bool free = (m_task.goal == Goal::Follow || m_task.goal == Goal::Wander) &&
+                            m_self.life == p::Life::Up && m_self.seat.vehicle == 0 && !m_paused &&
+                            m_self.place == p::Place::City;
+          if (!place || !free || nowUs < m_turnUs || m_persona.Weight(Goal::Turret) <= 0.f ||
+              Distance(*place, m_body.position) > 30.f)
+            return;
+          m_turnUs = nowUs + Seconds(8.f, 15.f);
+          if (!m_persona.worstMoments && !m_random.Chance(0.5))
+            return;
+          Finish(nowUs, out);
+          Begin(Goal::Turret, nowUs, scene, out);
+          m_task.where = *place;
+          m_task.entity = e.hands.entity;
+          Hit("v.turret-turn");
         } else if constexpr (std::is_same_v<E, events::PropsMoved>) {
           // Another game's moving props: our instances held to its word.
           for (const auto &entry : e.states.props) {
@@ -1898,6 +2260,17 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           // given, followed already (our states answer), or refused, never
           // left to wait (soak-guest 2026-12-06: a broken one and pieces
           // past our state budget went unanswered, put back on the guest).
+          // Our world stands still (our V's death screen, a loading
+          // screen): our script takes no word of it, and the plugin's net
+          // thread answers it late (props::PushUnheard), theirs to say.
+          if (StandsStill(nowUs)) {
+            out.push_back({p::PropRefused{.player = e.push.player,
+                                          .entity = e.push.entity,
+                                          .part = e.push.part,
+                                          .reason = p::PropRefusal::Late}});
+            Hit("v.prop-push-late");
+            return;
+          }
           auto [it, fresh] = m_props.try_emplace({e.push.entity, e.push.part});
           if (fresh)
             it->second.position = e.push.position;
@@ -1938,6 +2311,15 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           if (e.seat.seat == CName(remote_views::kRemoteSlot))
             Hit("v.saw-remote-drive");
         } else if constexpr (std::is_same_v<E, events::Story>) {
+          // A text in the host's phone thread (its entry notified) with the
+          // replies its readers may pick (the entries it made active): a
+          // guest that answers picks one a moment later.
+          if (const auto *text = std::get_if<p::Journal>(&e.message);
+              text && !m_config.host && m_persona.answers && !text->snapshot &&
+              text->entries.size() >= 2 && text->entries.front().notify) {
+            m_replyEntry = text->entries[1 + m_random.Index(text->entries.size() - 1)].hash;
+            m_replyUs = nowUs + Seconds(1.f, 3.f);
+          }
           // A guest grouped with the host credits what it saw done (a set
           // that adds to the first).
           const auto *done = std::get_if<p::OpenWorldDone>(&e.message);
@@ -2003,9 +2385,11 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             return;
           Hit(e.taken.taker == m_self.id ? "v.item-taken" : "v.item-lost");
         } else if constexpr (std::is_same_v<E, events::EpochChanged>) {
-          // Chaos: a hit aimed at the world that was just rebuilt.
+          // Chaos: a hit aimed at the world that was just rebuilt, a kick at
+          // a prop of it (its game, loading, answers late).
           if (!m_persona.worstMoments || m_self.life != p::Life::Up)
             return;
+          KickAtWorst(nowUs, scene, out);
           for (const auto &[id, npc] : scene.npcs)
             if (npc.live) {
               out.push_back({p::NpcStrike{.npc = id, .damage = 10.f, .attackType = kAttackRanged}});
