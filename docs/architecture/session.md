@@ -216,11 +216,26 @@ the relay itself is still reached over IPv4. Tests:
 side unsealed, sealing off), `seal_session_test.cpp` (endpoints),
 `relay_test.cpp` (sealed through the relay).
 
-What is left to build: the plugin's and the mock player's use of it
-(a seal key per game, pins kept per host, forgotten from the co-op menu,
-a degradation when a peer does not seal), the relay's sealed
-registration (wire types appended in `wire.go` and `relay.cpp`
-together), and the relay reached over IPv6.
+**In the game** (`net_thread.cpp`): every session goes through the shim
+(IPv6 addresses too), sealed unless tandem.ini's `seal = off` (the
+`unsealed` state, chosen). A host seals with its key, `seal.key` beside
+tandem.ini (its X25519 secret, 64 hex digits, made once at random; one
+that is not a key is kept as `seal.key.bad` and a new one made; one that
+cannot be read: no sealing that session, `unsealed`). A guest pins the
+key its last join proved, on the host's entry in `recent.txt` (`seal:HEX`,
+`hosts::PinOf`, `NoteSealKey`; by ID or by address, never for a code: no
+host is known before its welcome). A host whose key is not the pinned one
+ends the join with `Reason-SealKeyChanged`; its Join list row then says
+its key changed (`Menu-RecentKeyChanged`), and picking it forgets the
+old key (`TandemNative.ForgetSealKey`, `Popup-KeyForgotten`): picked
+again, it is joined and its new key learnt. A guest's host, or a host's
+guest, that does not seal registers `unsealed` (over with the session,
+or when the last such guest leaves). The mock player seals the same way
+(testing.md, its flags).
+
+What is left to build: the relay's sealed registration (wire types
+appended in `wire.go` and `relay.cpp` together), and the relay reached
+over IPv6.
 
 ## Inside the plugin
 

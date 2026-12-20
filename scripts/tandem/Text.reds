@@ -119,7 +119,8 @@ public class TandemText {
       "the host is not open to a join by its ID (invite only, or full)",
       "your game has no Phantom Liberty: tandem needs the expansion on every player's game",
       "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game",
-      "our public address changed: registering anew on the relay"
+      "our public address changed: registering anew on the relay",
+      "the host's game has another key than the one this game knows for it"
     ];
     let keys = [
       "Reason-Full", "Reason-HostGone", "Reason-Unreachable", "Reason-Connecting",
@@ -138,7 +139,8 @@ public class TandemText {
       "Reason-HostNotOpen",
       "Reason-NoExpansion",
       "Reason-HostNoExpansion",
-      "Reason-RelayMoved"
+      "Reason-RelayMoved",
+      "Reason-SealKeyChanged"
     ];
 
     let i = 0;
@@ -465,6 +467,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-teleported", "a vehicle teleported instead of moved smoothly");
     this.Text("Tandem-Degraded-Id-street-body-respawned", "a street vehicle that vanished was spawned again");
     this.Text("Tandem-Degraded-Id-taken-car-copied", "a street car a partner got into, shown twice: a copy of their car stands where it stands");
+    this.Text("Tandem-Degraded-Id-unsealed", "encryption of the traffic with a game that does not seal (or with every game: seal = off)");
     this.Text("Tandem-Degraded-Id-proxy-respawned", "a shared NPC that vanished was spawned again");
     this.Text("Tandem-Degraded-Id-npc-state-polled", "an NPC's change of state was caught late");
     this.Text("Tandem-Degraded-Id-loot-not-shared", "dropped items were not shared");
@@ -576,6 +579,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayReconnecting", "the relay went silent: reconnecting");
     this.Text("Tandem-Reason-RelayLost", "lost the relay");
     this.Text("Tandem-Reason-RelayMoved", "our public address changed: registering anew on the relay");
+    this.Text("Tandem-Reason-SealKeyChanged", "the host's game has another key than last time (the co-op menu's Join list can forget the old one)");
     this.Text("Tandem-Reason-RelayLoop", "the relay's servers disagree (sent on twice)");
     this.Text("Tandem-Reason-RelayIpv6", "the relay sent us to an address we cannot reach (IPv6)");
     this.Text("Tandem-Reason-RelayDraining", "the relay is restarting: try again in a moment");
@@ -986,6 +990,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Menu-RecentOnline", "{1} (online, not open to you)");
     this.Text("Tandem-Menu-RecentOffline", "{1} (offline)");
     this.Text("Tandem-Menu-RecentReachable", "{1} (online, {2})");
+    this.Text("Tandem-Menu-RecentKeyChanged", "{1} (its game's key changed: pick to forget the old one)");
+    this.Text("Tandem-Popup-KeyForgotten", "{1}'s game answered with another key than last time, so it was not joined. Its old key is forgotten: pick it again to join and trust its new key, only if you know they reinstalled the game or moved to another computer");
     this.Text("Tandem-Popup-HostUnreachable", "{1}'s game does not answer at {2}: they are not hosting now, or a firewall blocks the port");
     this.Text("Tandem-HostWorld-JoinSaving", "Co-op: saving your own world before you join...");
     this.Text("Tandem-HostWorld-In", "You are in the host's world: its open areas and its story's people. Your own save is untouched");
@@ -1158,6 +1164,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-teleported", "un véhicule téléporté au lieu d'être déplacé en douceur");
     this.Text("Tandem-Degraded-Id-street-body-respawned", "un véhicule de rue disparu a été recréé");
     this.Text("Tandem-Degraded-Id-taken-car-copied", "une voiture de rue où un partenaire est monté, montrée deux fois : une copie de sa voiture se tient à sa place");
+    this.Text("Tandem-Degraded-Id-unsealed", "le chiffrement du trafic avec un jeu qui ne chiffre pas (ou avec tous : seal = off)");
     this.Text("Tandem-Degraded-Id-proxy-respawned", "un PNJ partagé disparu a été recréé");
     this.Text("Tandem-Degraded-Id-npc-state-polled", "un changement d'état d'un PNJ a été détecté en retard");
     this.Text("Tandem-Degraded-Id-loot-not-shared", "des objets lâchés n'ont pas été partagés");
@@ -1270,6 +1277,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayReconnecting", "le relais ne répond plus : reconnexion");
     this.Text("Tandem-Reason-RelayLost", "relais perdu");
     this.Text("Tandem-Reason-RelayMoved", "notre adresse publique a changé : nouvel enregistrement sur le relais");
+    this.Text("Tandem-Reason-SealKeyChanged", "le jeu de l'hôte a une autre clé que la dernière fois (la liste Rejoindre du menu coop peut oublier l'ancienne)");
     this.Text("Tandem-Reason-RelayLoop", "les serveurs du relais se contredisent (renvoyé deux fois)");
     this.Text("Tandem-Reason-RelayIpv6", "le relais nous envoie vers une adresse injoignable (IPv6)");
     this.Text("Tandem-Reason-RelayDraining", "le relais redémarre : réessayez dans un instant");
@@ -1665,6 +1673,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Menu-RecentOnline", "{1} (en ligne, pas ouvert pour vous)");
     this.Text("Tandem-Menu-RecentOffline", "{1} (hors ligne)");
     this.Text("Tandem-Menu-RecentReachable", "{1} (en ligne, {2})");
+    this.Text("Tandem-Menu-RecentKeyChanged", "{1} (la clé de son jeu a changé : choisir pour oublier l'ancienne)");
+    this.Text("Tandem-Popup-KeyForgotten", "Le jeu de {1} a répondu avec une autre clé que la dernière fois : il n'a pas été rejoint. Son ancienne clé est oubliée : choisissez-le à nouveau pour le rejoindre et faire confiance à sa nouvelle clé, seulement si vous savez qu'il a réinstallé le jeu ou changé d'ordinateur");
     this.Text("Tandem-Popup-HostUnreachable", "Le jeu de {1} ne répond pas à {2} : il n'héberge pas en ce moment, ou un pare-feu bloque le port");
     this.Text("Tandem-HostWorld-JoinSaving", "Coop : sauvegarde de votre propre monde avant de rejoindre...");
     this.Text("Tandem-HostWorld-In", "Vous êtes dans le monde de l'hôte : ses zones ouvertes et les personnages de son histoire. Votre sauvegarde reste intacte");

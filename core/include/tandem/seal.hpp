@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace tandem::net {
@@ -23,6 +25,11 @@ struct KeyPair {
 
 // A key pair from 32 random bytes (X25519 clamps them).
 KeyPair KeyPairOf(const Key32 &random);
+
+// A key as 64 lower-case hex digits (seal.key, recent.txt's pins), and
+// back (none: not 64 hex digits, any case).
+std::string SealKeyText(const Key32 &key);
+std::optional<Key32> ParseSealKey(std::string_view text);
 
 // 32 bytes from the system's generator (std::random_device: getrandom or
 // /dev/urandom on Linux, rand_s on Windows).

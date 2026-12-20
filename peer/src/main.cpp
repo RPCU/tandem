@@ -358,6 +358,15 @@ struct Options {
   std::optional<tandem::net::RelayOptions> relay;
   // --host-invite: a host ID bound, but not open to a join by it.
   bool hostInvite{};
+  // --seal on|off (session.md, "Encryption and IPv6"): sealed through the
+  // shim, as the game; off: a game that does not seal. --seal-key: the
+  // host's seal secret (default: the mock's own, the same every run, so a
+  // game that joined it before finds the key it pinned).
+  bool seal{true};
+  tandem::net::Key32 sealKey = *tandem::net::ParseSealKey(
+      "7e6d6f636b2d706c617965722d7365616c2d6b6579000000000000000000007e");
+  // --seal-pin HEX: join: the host's key pinned (refused if it differs).
+  std::optional<tandem::net::Key32> sealPin;
   std::string code;
   // metro: board this long into the session, ride this long.
   int metroAtSeconds{5};
@@ -699,6 +708,11 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     the relay and told to guests (proto::HostCard), joinable\n"
          "                     by it unless --host-invite\n"
          "  --host-invite      host: with --host-key, not open to a join by the host ID\n"
+         "  --seal on|off      seal every datagram through the shim, as the game (default\n"
+         "                     on); off: a game that does not seal\n"
+         "  --seal-key HEX     host: its seal secret (64 hex digits; default: the mock's\n"
+         "                     own, the same every run)\n"
+         "  --seal-pin HEX     join: the host's seal key pinned (64 hex digits)\n"
          "  --code CODE        join: the host's join code (needs --relay)\n"
          "  --mode M           mirror | ghost | front | drive | course | path | metro |\n"
          "                     watch | region | idle (default mirror)\n"
@@ -2336,6 +2350,20 @@ Options Parse(int argc, char **argv) {
       if (!options.relay)
         options.relay.emplace();
       options.relay->token = *token;
+    } else if (flag == "--seal") {
+      if (value != "on" && value != "off")
+        Usage("--seal is on or off");
+      options.seal = value == "on";
+    } else if (flag == "--seal-key") {
+      const auto key = tandem::net::ParseSealKey(value);
+      if (!key)
+        Usage("--seal-key is 64 hex digits");
+      options.sealKey = *key;
+    } else if (flag == "--seal-pin") {
+      const auto key = tandem::net::ParseSealKey(value);
+      if (!key)
+        Usage("--seal-pin is 64 hex digits");
+      options.sealPin = *key;
     } else if (flag == "--host-key") {
       const auto key = tandem::net::ParseHostId(value);
       if (!key)
@@ -5095,9 +5123,14 @@ int main(int argc, char **argv) {
 
   std::string error;
   // A guest with a code but no address goes through the relay only.
+  // Always through the shim (IPv6 too), sealed unless --seal off.
+  const tandem::net::SealOptions seal{.seal = options.seal,
+                                      .own = tandem::net::KeyPairOf(options.sealKey),
+                                      .pinned = options.sealPin};
   const tandem::JoinTarget target{.address = options.address,
                                   .port = options.port,
-                                  .relay = options.code.empty() ? std::nullopt : options.relay};
+                                  .relay = options.code.empty() ? std::nullopt : options.relay,
+                                  .seal = seal};
   // A bad network: the shaper takes the public side of the direct link
   // (host: the port the others join; guest: a local port the endpoint joins),
   // the endpoint sits behind it on loopback. The relay path is not shaped.
@@ -5114,7 +5147,7 @@ int main(int argc, char **argv) {
         tandem::proto::kProtocolVersion);
   if (options.link.Active() && (options.host || !target.address.empty())) {
     if (options.host) {
-      endpoint = tandem::Endpoint::Host(identity, 0, error, {}, options.relay);
+      endpoint = tandem::Endpoint::Host(identity, 0, error, {}, options.relay, seal);
       if (endpoint)
         shaper = tandem::net::Shaper::Start(options.port, "127.0.0.1", endpoint->LocalPort(),
                                             options.link, error);
@@ -5131,7 +5164,7 @@ int main(int argc, char **argv) {
       endpoint.reset();
   } else {
     endpoint = options.host
-                   ? tandem::Endpoint::Host(identity, options.port, error, {}, options.relay)
+                   ? tandem::Endpoint::Host(identity, options.port, error, {}, options.relay, seal)
                    : tandem::Endpoint::Join(identity, target, error);
   }
   // A host ID: told to the guests at their welcome (proto::HostCard).
@@ -5982,6 +6015,10 @@ int main(int argc, char **argv) {
             using E = std::decay_t<decltype(e)>;
             if constexpr (std::is_same_v<E, tandem::events::Joined>) {
               Log("in the session: player {}, host {}", e.you, e.host);
+              if (const auto sealed = endpoint->SealOf(e.host))
+                Log("seal: {} with the host at {}",
+                    sealed->state == tandem::net::SealState::Sealed ? "sealed" : "not sealed",
+                    sealed->address);
               if (!options.recordSessionFile.empty() && !sessionOut.IsOpen()) {
                 std::string saveError;
                 if (sessionOut.Open(options.recordSessionFile,
@@ -5999,9 +6036,13 @@ int main(int argc, char **argv) {
                   Log("--record-session: {}", saveError);
                 }
               }
-            } else if constexpr (std::is_same_v<E, tandem::events::PlayerJoined>)
+            } else if constexpr (std::is_same_v<E, tandem::events::PlayerJoined>) {
               Log("+ player {} ({})", e.player.id, e.player.name);
-            else if constexpr (std::is_same_v<E, tandem::events::PlayerLeft>)
+              if (const auto sealed = endpoint->SealOf(e.player.id); sealed && endpoint->IsHost())
+                Log("seal: {} with player {} at {}",
+                    sealed->state == tandem::net::SealState::Sealed ? "sealed" : "not sealed",
+                    e.player.id, sealed->address);
+            } else if constexpr (std::is_same_v<E, tandem::events::PlayerLeft>)
               Log("- player {}", e.player);
             else if constexpr (std::is_same_v<E, tandem::events::PlayerReturned>)
               Log("= player {} ({}) is back", e.player.id, e.player.name);

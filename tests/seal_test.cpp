@@ -158,6 +158,17 @@ TEST_CASE("seal: older than the window, changed, cut or another key's: refused")
   CHECK(opener.Open(real));
 }
 
+TEST_CASE("seal: keys as text, and back") {
+  const auto key = Key("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
+  CHECK(net::SealKeyText(key) ==
+        "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
+  CHECK(net::ParseSealKey(net::SealKeyText(key)) == key);
+  CHECK(net::ParseSealKey("77076D0A7318A57D3C16C17251B26645DF4C2F87EBC0992AB177FBA51DB92C2A") ==
+        key);
+  CHECK_FALSE(net::ParseSealKey("77076d0a"));
+  CHECK_FALSE(net::ParseSealKey(std::string(63, 'a') + "g"));
+}
+
 TEST_CASE("seal: two random key pairs agree") {
   const auto a = net::KeyPairOf(net::RandomKey());
   const auto b = net::KeyPairOf(net::RandomKey());

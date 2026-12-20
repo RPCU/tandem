@@ -265,6 +265,43 @@ TEST_CASE("recent hosts keep their host ID, and are found by it") {
   CHECK(hosts::ParseRecent("id:xyz 192.0.2.1:1 a\nid:" + id + "\n").empty());
 }
 
+TEST_CASE("recent hosts keep their seal key: pinned by ID or address, never for a code") {
+  std::vector<hosts::Recent> list;
+  hosts::Remember(list, {"192.0.2.10", 27450}, "Panam");
+  hosts::RememberCode(list, "K7Q2M9", "Judy");
+  const std::string id(32, 'a');
+  CHECK(hosts::NoteHostId(list, std::nullopt, "Judy", id));
+  const std::string key(64, 'c'), other(64, 'd');
+  const hosts::Joined byAddress{.address = {"192.0.2.10", 27450}};
+  const hosts::Joined byId{.hostId = id};
+  const hosts::Joined byCode{.joinCode = "K7Q2M9"};
+  // Nothing pinned before a join proved a key.
+  CHECK(hosts::PinOf(list, byAddress).empty());
+  CHECK(hosts::NoteSealKey(list, byAddress, "Panam", key));
+  CHECK(hosts::NoteSealKey(list, byCode, "judy", other));
+  CHECK_FALSE(hosts::NoteSealKey(list, byCode, "nobody", other));
+  CHECK_FALSE(hosts::NoteSealKey(list, byAddress, "Panam", "not hex"));
+  CHECK(hosts::PinOf(list, byAddress) == key);
+  CHECK(hosts::PinOf(list, byId) == other);
+  // A code names no host before its welcome: nothing to pin.
+  CHECK(hosts::PinOf(list, byCode).empty());
+  // Kept across another join, the file, and a new code.
+  hosts::Remember(list, {"192.0.2.10", 27450}, "");
+  hosts::RememberCode(list, "ABC234", "Judy");
+  CHECK(hosts::PinOf(list, byAddress) == key);
+  CHECK(hosts::PinOf(list, byId) == other);
+  const auto text = hosts::FormatRecent(list);
+  CHECK(text.find("seal:" + key + " 192.0.2.10:27450") != std::string::npos);
+  CHECK(text.find("id:" + id + " seal:" + other + " code:ABC234") != std::string::npos);
+  CHECK(hosts::ParseRecent(text) == list);
+  CHECK(hosts::ParseRecent("seal:abc 192.0.2.1:1 a\n").empty());
+  // Forgotten from the menu, by its campaign key.
+  CHECK(hosts::ForgetSealKey(list, hosts::KeyOf(list[1])));
+  CHECK_FALSE(hosts::ForgetSealKey(list, hosts::KeyOf(list[1])));
+  CHECK(hosts::PinOf(list, byAddress).empty());
+  CHECK(hosts::PinOf(list, byId) == other);
+}
+
 TEST_CASE("recent hosts joined by a code: known by name, the newest code kept") {
   std::vector<hosts::Recent> list;
   hosts::Remember(list, {"192.0.2.10", 27450}, "Panam");

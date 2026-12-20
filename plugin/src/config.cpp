@@ -368,6 +368,13 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       config.link = Config::Link::Off;
     else
       return Bad("link is auto, ask or off");
+  } else if (key == "seal") {
+    if (value == "on")
+      config.seal = true;
+    else if (value == "off")
+      config.seal = false;
+    else
+      return Bad("seal is on or off");
   } else if (key == "direct") {
     if (value == "auto" || value == "on")
       config.direct = true;
@@ -555,6 +562,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return config.timeHostFull ? "full" : "bubble";
   if (key == "direct")
     return config.direct ? "auto" : "off";
+  if (key == "seal")
+    return OnOff(config.seal);
   if (key == "link")
     return config.link == Config::Link::Ask   ? "ask"
            : config.link == Config::Link::Off ? "off"

@@ -400,6 +400,77 @@ std::optional<net::HostKey> Runtime::HostKey() {
   return key;
 }
 
+std::optional<net::KeyPair> Runtime::SealKey() {
+  std::lock_guard _(m_recentLock);
+  if (config.sealKeyFile.empty())
+    return std::nullopt;
+  // The key guests pin for this game: once made, never made again over a
+  // file that is there (a new one would be refused by every guest).
+  std::error_code error;
+  if (std::filesystem::exists(config.sealKeyFile, error) || error) {
+    const auto text = files::ReadWhole(config.sealKeyFile);
+    if (!text) {
+      log::Warn("{} could not be read: no sealing this session",
+                log::Shown(config.sealKeyFile.filename()));
+      return std::nullopt;
+    }
+    const auto trimmed = text->substr(0, text->find_first_of(" \r\n"));
+    if (const auto secret = net::ParseSealKey(trimmed))
+      return net::KeyPairOf(*secret);
+    auto aside = config.sealKeyFile;
+    aside += ".bad";
+    std::filesystem::rename(config.sealKeyFile, aside, error);
+    log::Warn("{} is not a seal key: kept as {}, a new key is made (guests that knew this game "
+              "are told its key changed)",
+              log::Shown(config.sealKeyFile.filename()), log::Shown(aside.filename()));
+  }
+  const auto secret = net::RandomKey();
+  if (!files::WriteWhole(config.sealKeyFile, net::SealKeyText(secret) + "\n")) {
+    log::Warn("could not write {}: no sealing this session",
+              log::Shown(config.sealKeyFile.filename()));
+    return std::nullopt;
+  }
+  log::Info("seal key made: {}", log::Shown(config.sealKeyFile.filename()));
+  return net::KeyPairOf(secret);
+}
+
+std::optional<net::Key32> Runtime::PinFor(const hosts::Joined &joined) const {
+  return net::ParseSealKey(hosts::PinOf(RecentHosts(), joined));
+}
+
+void Runtime::NoteSealKey(const hosts::Joined &joined, std::string name, const net::Key32 &key) {
+  UpdateRecent(config.recentFile, m_recentLock, [&](std::vector<hosts::Recent> &list) {
+    return hosts::NoteSealKey(list, joined, name, net::SealKeyText(key));
+  });
+}
+
+bool Runtime::ForgetSealKey(std::string key) {
+  bool forgot = false;
+  UpdateRecent(config.recentFile, m_recentLock, [&](std::vector<hosts::Recent> &list) {
+    forgot = hosts::ForgetSealKey(list, key);
+    return forgot;
+  });
+  {
+    std::lock_guard _(m_presenceLock);
+    m_keyRefused.erase(key);
+  }
+  if (forgot)
+    log::Info("coop: a recent host's seal key forgotten: its next join learns it again");
+  return forgot;
+}
+
+void Runtime::NoteKeyRefused(std::string key) {
+  if (key.empty())
+    return;
+  std::lock_guard _(m_presenceLock);
+  m_keyRefused.insert(std::move(key));
+}
+
+bool Runtime::KeyRefused(const std::string &key) const {
+  std::lock_guard _(m_presenceLock);
+  return m_keyRefused.contains(key);
+}
+
 void Runtime::QueryPresence(std::vector<net::HostId> ids,
                             std::vector<std::pair<std::string, std::uint16_t>> addresses) {
   if (config.relay.empty())

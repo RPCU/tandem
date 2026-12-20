@@ -745,6 +745,13 @@ RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   ID on the relay and tells it to guests (`HostCard`), logging `host ID
 HEX (open to a join by it)`; `--host-invite`: bound, not open to a join
   by it (relay.md, "Host IDs"; scenario `coop-host-id`).
+- Sealing (any mode; session.md, "Encryption and IPv6"): through the
+  socket shim and sealed by default, as the game, logging `seal: sealed
+  with the host at ADDRESS` (guest) or `seal: sealed with player N at
+  ADDRESS` (host); `--seal off`: a game that does not seal; `--seal-key
+  HEX` (64 hex digits, host): its seal secret, else the mock's own, the
+  same every run (a game pins it); `--seal-pin HEX` (join): the host's
+  key pinned (scenarios `seal-plain`, `seal-key`).
 - `--protocol N` (any mode): a game of another release: its Hello says
   protocol N (`Identity::protocol`), and as a host it takes only guests of
   N; `--hello-layout old` lays its Hello out as protocol 6's, which no later

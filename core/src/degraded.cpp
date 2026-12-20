@@ -252,6 +252,10 @@ constexpr Info kCatalogue[] = {
     {"taken car copied", Degraded, Fallback,
      "a partner got into a street car whose taking we never heard: a copy of its car stands in "
      "that car's place"},
+    // The datagram seal (net_thread.cpp; session.md, "Encryption and IPv6").
+    {"unsealed", Degraded, State,
+     "our traffic with a game that does not seal (an older build, or seal = off) goes "
+     "unencrypted"},
 };
 
 std::size_t OrderOf(std::string_view id) {

@@ -18,6 +18,13 @@ std::string_view Trim(std::string_view text) {
   return text.substr(first, last - first + 1);
 }
 
+// `size` lower-case hex digits.
+bool LowerHex(std::string_view text, std::size_t size) {
+  return text.size() == size && std::ranges::all_of(text, [](char c) {
+           return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+         });
+}
+
 // A code entry for this host name (any case).
 bool SameName(const Recent &recent, std::string_view name) {
   return !recent.code.empty() && recent.name.size() == name.size() &&
@@ -208,19 +215,24 @@ std::vector<Recent> ParseRecent(std::string_view text) {
     const auto end = text.find('\n');
     auto line = Trim(text.substr(0, end));
     text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
-    // The host's ID first, when it is known: 32 hex digits.
-    std::string hostId;
-    if (line.starts_with("id:")) {
+    // The host's ID first, when it is known (32 hex digits), then its seal
+    // key (64).
+    std::string hostId, sealKey;
+    const auto prefix = [&](std::string_view tag, std::size_t size, std::string &into) {
+      if (!line.starts_with(tag))
+        return true;
       const auto space = line.find(' ');
-      const auto id =
-          line.substr(3, space == std::string_view::npos ? std::string_view::npos : space - 3);
-      if (id.size() != 32 || !std::ranges::all_of(id, [](char c) {
-            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-          }))
-        continue;
-      hostId = std::string(id);
+      const auto value =
+          line.substr(tag.size(), space == std::string_view::npos ? std::string_view::npos
+                                                                  : space - tag.size());
+      if (!LowerHex(value, size))
+        return false;
+      into = std::string(value);
       line = space == std::string_view::npos ? std::string_view{} : Trim(line.substr(space));
-    }
+      return true;
+    };
+    if (!prefix("id:", 32, hostId) || !prefix("seal:", 64, sealKey))
+      continue;
     const auto space = line.find(' ');
     const auto where = line.substr(0, space);
     std::string name =
@@ -233,7 +245,8 @@ std::vector<Recent> ParseRecent(std::string_view text) {
                          });
       if (valid && !name.empty() &&
           std::ranges::none_of(out, [&](const Recent &r) { return SameName(r, name); }))
-        out.push_back({{}, std::move(name), std::string(code), std::move(hostId)});
+        out.push_back(
+            {{}, std::move(name), std::string(code), std::move(hostId), std::move(sealKey)});
       continue;
     }
     // A line without a port is not one we wrote.
@@ -243,7 +256,7 @@ std::vector<Recent> ParseRecent(std::string_view text) {
     if (!target || std::ranges::any_of(
                        out, [&](const Recent &r) { return r.code.empty() && r.target == *target; }))
       continue;
-    out.push_back({*target, std::move(name), {}, std::move(hostId)});
+    out.push_back({*target, std::move(name), {}, std::move(hostId), std::move(sealKey)});
   }
   return out;
 }
@@ -253,6 +266,8 @@ std::string FormatRecent(const std::vector<Recent> &list) {
   for (const auto &recent : list) {
     if (!recent.hostId.empty())
       out += "id:" + recent.hostId + ' ';
+    if (!recent.sealKey.empty())
+      out += "seal:" + recent.sealKey + ' ';
     out += recent.code.empty() ? Format(recent.target) : "code:" + recent.code;
     if (!recent.name.empty())
       out += ' ' + recent.name;
@@ -267,14 +282,16 @@ void Remember(std::vector<Recent> &list, const Target &target, std::string name)
   std::ranges::replace(name, '\r', ' ');
   const auto old = std::ranges::find_if(
       list, [&](const Recent &r) { return r.code.empty() && r.target == target; });
-  std::string hostId;
+  std::string hostId, sealKey;
   if (old != list.end()) {
     if (name.empty())
       name = old->name;
     hostId = std::move(old->hostId);
+    sealKey = std::move(old->sealKey);
     list.erase(old);
   }
-  list.insert(list.begin(), Recent{target, std::move(name), {}, std::move(hostId)});
+  list.insert(list.begin(),
+              Recent{target, std::move(name), {}, std::move(hostId), std::move(sealKey)});
   if (list.size() > kMaxRecent)
     list.resize(kMaxRecent);
 }
@@ -284,12 +301,16 @@ void RememberCode(std::vector<Recent> &list, std::string code, std::string name)
   std::ranges::replace(name, '\r', ' ');
   if (name.empty() || code.empty())
     return;
-  std::string hostId;
-  for (auto &r : list)
+  std::string hostId, sealKey;
+  for (auto &r : list) {
     if (SameName(r, name) && !r.hostId.empty())
       hostId = std::move(r.hostId);
+    if (SameName(r, name) && !r.sealKey.empty())
+      sealKey = std::move(r.sealKey);
+  }
   std::erase_if(list, [&](const Recent &r) { return SameName(r, name); });
-  list.insert(list.begin(), Recent{{}, std::move(name), std::move(code), std::move(hostId)});
+  list.insert(list.begin(),
+              Recent{{}, std::move(name), std::move(code), std::move(hostId), std::move(sealKey)});
   if (list.size() > kMaxRecent)
     list.resize(kMaxRecent);
 }
@@ -360,5 +381,50 @@ std::optional<Target> CardTarget(const Joined &joined) {
   if (joined.joinCode.empty() && joined.hostId.empty())
     return joined.address;
   return std::nullopt;
+}
+
+namespace {
+// The entry a join came by (WelcomedBy's way); none for a code without the
+// host's name.
+bool CameBy(const Recent &r, const Joined &joined, std::string_view hostName) {
+  if (!joined.hostId.empty())
+    return r.hostId == joined.hostId;
+  if (joined.joinCode.empty())
+    return r.code.empty() && r.target == joined.address;
+  return !hostName.empty() && SameName(r, hostName);
+}
+
+Recent *EntryOf(std::vector<Recent> &list, const Joined &joined, std::string_view hostName) {
+  const auto found =
+      std::ranges::find_if(list, [&](const Recent &r) { return CameBy(r, joined, hostName); });
+  return found == list.end() ? nullptr : &*found;
+}
+} // namespace
+
+std::string PinOf(const std::vector<Recent> &list, const Joined &joined) {
+  if (!joined.joinCode.empty())
+    return {};
+  const auto found =
+      std::ranges::find_if(list, [&](const Recent &r) { return CameBy(r, joined, {}); });
+  return found == list.end() ? std::string{} : found->sealKey;
+}
+
+bool NoteSealKey(std::vector<Recent> &list, const Joined &joined, std::string_view hostName,
+                 std::string key) {
+  auto *entry = EntryOf(list, joined, hostName);
+  if (!entry || !LowerHex(key, 64))
+    return false;
+  entry->sealKey = std::move(key);
+  return true;
+}
+
+bool ForgetSealKey(std::vector<Recent> &list, std::string_view key) {
+  bool forgot = false;
+  for (auto &recent : list)
+    if (KeyOf(recent) == key && !recent.sealKey.empty()) {
+      recent.sealKey.clear();
+      forgot = true;
+    }
+  return forgot;
 }
 } // namespace tandem::hosts

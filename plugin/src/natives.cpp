@@ -162,6 +162,8 @@ struct TandemHost {
   Red::CString code;   // its last join code ("K7Q-2M9"), "" by address
   Red::CString key;    // what campaigns.txt knows it by (campaigns::HostOf...)
   Red::CString hostId; // its host ID on the relay, once it said it; "" else
+  Red::CString target; // "address:port" to join ("[IPv6]:port"), "" for a join code
+  bool keyRefused{};   // its last join refused its seal key (not the pinned one)
 };
 // Guest: one of the host's NPCs hit our V (proto::PlayerHit). Plain fields,
 // as above.
@@ -477,11 +479,13 @@ struct TandemNative : Red::IScriptable {
       if (recent.code.empty()) {
         host.address = Red::CString(recent.target.address.c_str());
         host.port = recent.target.port;
+        host.target = Red::CString(hosts::Format(recent.target).c_str());
       } else {
         host.code = Red::CString(net::DisplayJoinCode(recent.code).c_str());
       }
       host.hostId = Red::CString(recent.hostId.c_str());
       host.key = Red::CString(hosts::KeyOf(recent).c_str());
+      host.keyRefused = Runtime::Get().KeyRefused(hosts::KeyOf(recent));
       out.EmplaceBack(host);
     }
     return out;
@@ -1480,6 +1484,9 @@ struct TandemNative : Red::IScriptable {
   static std::int32_t AddressReachable(Red::CString address, std::int32_t port) {
     return Runtime::Get().ReachableOf(address.c_str(), static_cast<std::uint16_t>(port));
   }
+  // Forget a recent host's seal key (its TandemHost.key): its next join
+  // learns the key again (false: it had none).
+  static bool ForgetSealKey(Red::CString key) { return Runtime::Get().ForgetSealKey(key.c_str()); }
   static std::int32_t HostPresenceOf(Red::CString id) {
     const auto parsed = net::ParseHostId(id.c_str());
     if (!parsed)
@@ -2586,6 +2593,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemHost, "TandemHost", {
   RTTI_PROPERTY(code);
   RTTI_PROPERTY(key);
   RTTI_PROPERTY(hostId);
+  RTTI_PROPERTY(target);
+  RTTI_PROPERTY(keyRefused);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemTimeChange, "TandemTimeChange", {
@@ -2782,6 +2791,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(QueryPresence);
   RTTI_METHOD(HostPresenceOf);
   RTTI_METHOD(AddressReachable);
+  RTTI_METHOD(ForgetSealKey);
   RTTI_METHOD(RecordStart);
   RTTI_METHOD(RecordStop);
   RTTI_METHOD(IsJoinCode);

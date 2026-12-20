@@ -33,6 +33,39 @@ KeyPair KeyPairOf(const Key32 &random) {
   return pair;
 }
 
+std::string SealKeyText(const Key32 &key) {
+  static constexpr char kHex[] = "0123456789abcdef";
+  std::string out;
+  out.reserve(64);
+  for (const auto byte : key) {
+    out.push_back(kHex[byte >> 4]);
+    out.push_back(kHex[byte & 0xF]);
+  }
+  return out;
+}
+
+std::optional<Key32> ParseSealKey(std::string_view text) {
+  if (text.size() != 64)
+    return std::nullopt;
+  const auto digit = [](char c) -> int {
+    if (c >= '0' && c <= '9')
+      return c - '0';
+    if (c >= 'a' && c <= 'f')
+      return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+      return c - 'A' + 10;
+    return -1;
+  };
+  Key32 key{};
+  for (std::size_t i = 0; i < key.size(); ++i) {
+    const int high = digit(text[2 * i]), low = digit(text[2 * i + 1]);
+    if (high < 0 || low < 0)
+      return std::nullopt;
+    key[i] = static_cast<std::uint8_t>(high << 4 | low);
+  }
+  return key;
+}
+
 Key32 RandomKey() {
   std::random_device random;
   Key32 key{};

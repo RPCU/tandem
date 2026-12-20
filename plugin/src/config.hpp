@@ -161,6 +161,8 @@
 //   code = new           ; keep: the host's join code is the relay's kept one for
 //                        ; its token, the same every session (code_salt picks
 //                        ; which; the co-op menu's New code moves it on)
+//   seal = on            ; seal every datagram (X25519, XChaCha20-Poly1305) with a
+//                        ; game that seals; off: unencrypted (a degradation)
 //   direct = auto        ; through a relay: try a direct path to the other side
 //                        ; (hole punching, docs/architecture/relay.md), the relay
 //                        ; kept as the fallback; off: always through the relay
@@ -194,6 +196,9 @@ struct Config {
   std::vector<std::string> relayMore;
   // Through the relay: a direct path set up by its introductions (`direct`).
   bool direct{true};
+  // Every datagram sealed with a game that seals (`seal`; session.md,
+  // "Encryption and IPv6"); off: as ENet sends them, a chosen degradation.
+  bool seal{true};
   // Host: the relay's kept code for our token (`code = keep`), and its salt
   // (the "new code" action moves it on and saves it).
   bool keepCode{false};
@@ -356,6 +361,9 @@ struct Config {
   // host.key, this game's permanent host key (net::HostKey, 32 hex digits;
   // made at its first hosting on a relay, never in the repository).
   std::filesystem::path hostKeyFile;
+  // This game's seal key (its X25519 secret, 64 hex digits): made once, the
+  // key guests pin for it (recent.txt's seal:).
+  std::filesystem::path sealKeyFile;
   // Guest: the host's world on ours (docs/architecture/story.md, "The
   // host's world"), every way out loading our own save (progression.md,
   // "The trip home"); off: our own world and the `leave` steps.

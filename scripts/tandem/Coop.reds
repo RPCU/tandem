@@ -115,6 +115,8 @@ public class TandemMenuItem extends PauseMenuListItemData {
   // A recent host by address alone: its probe (AddressReachable: 1 answered,
   // 0 not: picking it loads nothing, -1 not known).
   public let reach: Int32;
+  // Its last join refused its seal key: picking it forgets the key.
+  public let keyRefused: Bool;
 }
 
 // What both menus show of the session, and the in-game notices.
@@ -657,6 +659,38 @@ public class TandemCoopMenu {
     return item;
   }
 
+  // A host joined before: its row on the Join page, its state in words.
+  private func AddRecent(host: TandemHost) -> Void {
+    let address = host.target;
+    let label = StrLen(host.name) > 0 ? TandemText.F("Menu-Recent", host.name, address) : address;
+    if StrLen(host.code) > 0 {
+      label = TandemText.F("Menu-RecentCode", host.name);
+      address = "";
+    }
+    // Its state, from the relay, once it answered (QueryPresence).
+    let presence = StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) : -1;
+    // One by address alone (no ID: it does not host on a relay): its
+    // probe (never "joinable": that is the relay's word).
+    let reach = StrLen(host.hostId) == 0 && StrLen(host.code) == 0 ? TandemNative.AddressReachable(host.address, host.port) : -1;
+    let row = TandemCoopRules.RecentRow(presence, reach);
+    let keys = ["", "Menu-RecentJoinable", "Menu-RecentOnline", "Menu-RecentOffline", "Menu-RecentReachable"];
+    if row > 0 {
+      label = TandemText.F(keys[row], host.name, address);
+    }
+    if host.keyRefused {
+      label = TandemText.F("Menu-RecentKeyChanged", host.name);
+    }
+    let item = this.Add("", TandemCoopAction.JoinRecent, label);
+    item.target = address;
+    item.code = host.code;
+    item.hostKey = host.key;
+    item.hostName = host.name;
+    item.hostId = host.hostId;
+    item.presence = presence;
+    item.reach = reach;
+    item.keyRefused = host.keyRefused;
+  }
+
   // The items of the page (on the root page, only our entry: the menu's
   // own come first).
   public func Build(saves: Int32, inSession: Bool) -> Void {
@@ -672,30 +706,7 @@ public class TandemCoopMenu {
       // their name: a code changes from session to session).
       let recent = TandemNative.RecentHosts();
       for host in recent {
-        let address = s"\(host.address):\(host.port)";
-        let label = StrLen(host.name) > 0 ? TandemText.F("Menu-Recent", host.name, address) : address;
-        if StrLen(host.code) > 0 {
-          label = TandemText.F("Menu-RecentCode", host.name);
-          address = "";
-        }
-        // Its state, from the relay, once it answered (QueryPresence).
-        let presence = StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) : -1;
-        // One by address alone (no ID: it does not host on a relay): its
-        // probe (never "joinable": that is the relay's word).
-        let reach = StrLen(host.hostId) == 0 && StrLen(host.code) == 0 ? TandemNative.AddressReachable(host.address, host.port) : -1;
-        let row = TandemCoopRules.RecentRow(presence, reach);
-        let keys = ["", "Menu-RecentJoinable", "Menu-RecentOnline", "Menu-RecentOffline", "Menu-RecentReachable"];
-        if row > 0 {
-          label = TandemText.F(keys[row], host.name, address);
-        }
-        let item = this.Add("", TandemCoopAction.JoinRecent, label);
-        item.target = address;
-        item.code = host.code;
-        item.hostKey = host.key;
-        item.hostName = host.name;
-        item.hostId = host.hostId;
-        item.presence = presence;
-        item.reach = reach;
+        this.AddRecent(host);
       }
     } else if Equals(this.page, TandemCoopPage.Settings) {
       this.sessionNow = inSession || TandemNative.IsStarted();
@@ -1578,6 +1589,8 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
     }
   } else if Equals(action, TandemCoopAction.EnterAddress) {
     this.TandemAskAddress();
+  } else if Equals(action, TandemCoopAction.JoinRecent) && item.keyRefused {
+    this.TandemForgetKey(item);
   } else if Equals(action, TandemCoopAction.JoinRecent) {
     this.m_tandem.hostKey = item.hostKey;
     this.m_tandem.hostName = item.hostName;
@@ -1780,6 +1793,17 @@ protected cb func OnTandemAddress(data: ref<inkGameNotificationData>) -> Bool {
 }
 
 // Join by address: the popup, then the save to join with.
+// A recent host whose last join refused its seal key (another game at that
+// address, or one reinstalled): picked, its key is forgotten and the popup
+// says so; picked again, it is joined and its new key learnt.
+@addMethod(SingleplayerMenuGameController)
+private func TandemForgetKey(item: ref<TandemMenuItem>) -> Void {
+  TandemNative.ForgetSealKey(item.hostKey);
+  TandemNative.Log(s"coop: main menu: \(item.hostName)'s seal key forgotten (its last join refused it)");
+  GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.F("Popup-KeyForgotten", item.hostName), GenericMessageNotificationType.OK);
+  this.TandemGo(TandemCoopPage.Join);
+}
+
 @addMethod(SingleplayerMenuGameController)
 private func TandemAskDirect() -> Void {
   this.m_tandem.inputToken = GenericMessageNotification.ShowInput(this, TandemText.Get("Menu-JoinAddress"), TandemCoop.DirectPrompt(), GenericMessageNotificationType.ConfirmCancel);
@@ -2246,6 +2270,8 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
     }
   } else if Equals(action, TandemCoopAction.EnterAddress) {
     this.TandemAskAddress();
+  } else if Equals(action, TandemCoopAction.JoinRecent) && item.keyRefused {
+    this.TandemForgetKey(item);
   } else if Equals(action, TandemCoopAction.JoinRecent) {
     if item.presence == 2 {
       // Online and open: joined at once by its ID, no code.
@@ -2419,6 +2445,17 @@ protected cb func OnTandemAddress(data: ref<inkGameNotificationData>) -> Bool {
 }
 
 // Join by address: the popup, then joined at once.
+// A recent host whose last join refused its seal key (another game at that
+// address, or one reinstalled): picked, its key is forgotten and the popup
+// says so; picked again, it is joined and its new key learnt.
+@addMethod(PauseMenuGameController)
+private func TandemForgetKey(item: ref<TandemMenuItem>) -> Void {
+  TandemNative.ForgetSealKey(item.hostKey);
+  TandemNative.Log(s"coop: pause menu: \(item.hostName)'s seal key forgotten (its last join refused it)");
+  GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.F("Popup-KeyForgotten", item.hostName), GenericMessageNotificationType.OK);
+  this.TandemGo(TandemCoopPage.Join);
+}
+
 @addMethod(PauseMenuGameController)
 private func TandemAskDirect() -> Void {
   this.m_tandem.inputToken = GenericMessageNotification.ShowInput(this, TandemText.Get("Menu-JoinAddress"), TandemCoop.DirectPrompt(), GenericMessageNotificationType.ConfirmCancel);

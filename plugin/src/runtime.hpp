@@ -18,6 +18,7 @@
 #include "tandem/presence.hpp"
 #include "tandem/protocol.hpp"
 #include "tandem/rigpose.hpp"
+#include "tandem/seal.hpp"
 #include "tandem/session.hpp"
 #include "tandem/timebubble.hpp"
 #include "tandem/traffic.hpp"
@@ -329,6 +330,20 @@ public:
   bool JoinByHostId(std::string_view id);
   // This game's host key (host.key: made once, at random, when missing).
   std::optional<net::HostKey> HostKey();
+  // This game's seal key pair (seal.key: its secret, made once, at random,
+  // when missing; none when the file is there and cannot be read).
+  std::optional<net::KeyPair> SealKey();
+  // The host's seal key pinned for this join (recent.txt), if any.
+  std::optional<net::Key32> PinFor(const hosts::Joined &joined) const;
+  // The host's key proven at the join, kept on its recent entry.
+  void NoteSealKey(const hosts::Joined &joined, std::string name, const net::Key32 &key);
+  // The co-op menu forgets a recent host's key (hosts::KeyOf's key): false
+  // when it had none.
+  bool ForgetSealKey(std::string key);
+  // Net thread: a join ended with net::kSealKeyChanged (the host's key, by
+  // its recent key); the Join list says so until the key is forgotten.
+  void NoteKeyRefused(std::string key);
+  bool KeyRefused(const std::string &key) const;
   // The Join list's presence: asked of the relay on a thread of its own
   // (QueryPresence), read back by ID (Unknown until it answered).
   // ...and probes the recent hosts joined by address alone (Session::Probe).
@@ -967,6 +982,7 @@ private:
   mutable std::mutex m_presenceLock;
   std::map<net::HostId, net::HostPresence> m_presence;
   std::map<std::pair<std::string, std::uint16_t>, bool> m_reachable;
+  std::set<std::string> m_keyRefused; // m_presenceLock
   std::jthread m_presenceThread;
   std::atomic<bool> m_presenceBusy{false};
   mutable std::mutex m_compatLock;

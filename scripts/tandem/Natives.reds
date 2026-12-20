@@ -112,6 +112,10 @@ public native struct TandemHost {
   native let key: String;
   // its host ID on the relay, once it said it; "" else
   native let hostId: String;
+  // "address:port" to join ("[IPv6]:port"), "" for a join code
+  native let target: String;
+  // its last join refused its seal key (another key than the pinned one)
+  native let keyRefused: Bool;
 }
 
 public native struct TandemHackEvent {
@@ -678,6 +682,9 @@ public native class TandemNative extends IScriptable {
   // A recent host joined by address alone, probed as the Join list opened
   // (QueryPresence): 1 it answers, 0 it does not, -1 not probed yet.
   public static native func AddressReachable(address: String, port: Int32) -> Int32
+  // Forget a recent host's seal key (its TandemHost.key): its next join
+  // learns the key again (false: it had none).
+  public static native func ForgetSealKey(key: String) -> Bool
   public static native func RecordStart(name: String) -> Bool
   public static native func RecordStop()
   public static native func IsJoinCode(text: String) -> Bool

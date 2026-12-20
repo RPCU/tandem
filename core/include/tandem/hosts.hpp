@@ -53,6 +53,9 @@ struct Recent {
   // The host's ID on the relay (32 hex digits, its proto::HostCard), once
   // it said it: the Join list asks whether it is online, and joins by it.
   std::string hostId;
+  // The host's seal key (64 hex digits, tandem/seal.hpp), proven at a join:
+  // pinned for the next join by ID or by address; "" none yet, or forgotten.
+  std::string sealKey;
 
   bool operator==(const Recent &) const = default;
 };
@@ -60,7 +63,8 @@ struct Recent {
 inline constexpr std::size_t kMaxRecent = 8;
 
 // The file's text: "address:port name" or "code:K7Q2M9 name" per line,
-// after "id:HEX " when the host's ID is known; bad lines are skipped.
+// after "id:HEX " when the host's ID is known and "seal:HEX " when its seal
+// key is; bad lines are skipped.
 std::vector<Recent> ParseRecent(std::string_view text);
 std::string FormatRecent(const std::vector<Recent> &list);
 // `target` first: an older entry for it is dropped (its name kept when the
@@ -108,4 +112,17 @@ Welcome WelcomedBy(const Joined &joined, std::string_view hostName);
 // The host's card heard (its ID): the recent entry to keep it on, by
 // address when joined by address (else by the host's name, NoteHostId).
 std::optional<Target> CardTarget(const Joined &joined);
+
+// The host's seal key pinned for this join (net::SealOptions::pinned): its
+// entry's, by ID when joined by it, else by address when no code; "" for a
+// code (its host is not known before the welcome) or an entry with none.
+std::string PinOf(const std::vector<Recent> &list, const Joined &joined);
+// The host's seal key proven at the join, kept on the entry of the way we
+// came (WelcomedBy's: by ID, by address, by a code's host name). False: no
+// such entry, or not a key (64 hex digits).
+bool NoteSealKey(std::vector<Recent> &list, const Joined &joined, std::string_view hostName,
+                 std::string key);
+// The co-op menu forgets a host's key (KeyOf's `key`): its next join learns
+// it again. False: no entry of that key had one.
+bool ForgetSealKey(std::vector<Recent> &list, std::string_view key);
 } // namespace tandem::hosts

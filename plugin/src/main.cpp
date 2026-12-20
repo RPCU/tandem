@@ -245,6 +245,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     runtime.config.recentFile = files.recent;
     runtime.config.campaignsFile = files.campaigns;
     runtime.config.hostKeyFile = files.config.parent_path() / "host.key";
+    runtime.config.sealKeyFile = files.config.parent_path() / "seal.key";
     runtime.config.vrecordDir = files.config.parent_path();
     tandem::plugin::campaign::SetFile(files.campaigns);
     tandem::plugin::ConfigureComms(runtime.config);

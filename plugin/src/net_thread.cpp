@@ -36,6 +36,7 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <set>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -473,9 +474,28 @@ struct NetThread::Impl {
     }
     if (byCode)
       target.relay = relay;
+    // Sealing (session.md, "Encryption and IPv6"): always through the shim
+    // (IPv6 addresses too), every datagram sealed unless seal = off; a
+    // guest pins the key its last join with this host proved.
+    net::SealOptions seal{.seal = config.seal};
+    if (!config.seal) {
+      Degradations::Get().Start("unsealed", "seal = off in tandem.ini: nothing is encrypted", true);
+    } else if (config.role == Config::Role::Host) {
+      if (const auto key = runtime.SealKey()) {
+        seal.own = *key;
+      } else {
+        seal.seal = false;
+        Degradations::Get().Start("unsealed",
+                                  "seal.key could not be read or written: this session's "
+                                  "traffic is not encrypted");
+      }
+    } else {
+      seal.pinned = runtime.PinFor(JoinedOf(config));
+    }
+    target.seal = seal;
     std::unique_ptr<Endpoint> endpoint;
     if (config.role == Config::Role::Host) {
-      endpoint = Endpoint::Host(identity, config.port, error, {}, relay);
+      endpoint = Endpoint::Host(identity, config.port, error, {}, relay, seal);
     } else if (byCode && !relay)
       error = "a join code needs a relay (relay = host:port in tandem.ini)";
     else
@@ -514,6 +534,8 @@ struct NetThread::Impl {
             {}, endpoint.get());
     std::string endReason, refusal;
     bool wasIn = false; // hosting, or welcomed by a host
+    // Host: the players whose games do not seal (the "unsealed" state).
+    std::set<proto::PlayerId> unsealed;
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
     bool devicesAnew = false;
@@ -764,1426 +786,1430 @@ struct NetThread::Impl {
       for (const auto &event : endpoint->Update(2ms)) {
         std::visit(
             [&](const auto &e) {
-              using E = std::decay_t<decltype(e)>;
-              if constexpr (std::is_same_v<E, events::Joined>) {
-                log::Info("in the session as player {} (host {}{})", e.you, e.host,
-                          endpoint->ThroughRelay() ? ", through the relay" : "");
-                if (const auto secret = endpoint->RelaySessionSecret()) {
-                  relaySecret = secret;
-                  if (const auto relay = endpoint->Relay())
-                    relayAt = relay->at;
-                }
-                wasIn = true;
-                // Our ids from now on: past any the session's record held
-                // under our player id (an earlier run of our game that
-                // crashed, a player that left: heirs may still run those).
-                if (!endpoint->IsHost()) {
-                  const auto floors = endpoint->WelcomeFloors();
-                  SeedNpcIds(floors.npc);
-                  SeedTrafficIds(floors.traffic);
-                }
-                // Nothing silent: one line at the session's start and end,
-                // and the player is told again what holds.
-                Degradations::Get().BeginSession();
-                if (const auto line = Degradations::Get().Local().Summary();
-                    line == "degraded: none")
-                  log::Info("session start: {}", line);
-                else
-                  log::Warn("session start: {}", line);
-                runtime.NotePlayerName(e.you, config.name);
-                runtime.SetYou(e.you);
-                Recording::Get().Joined(endpoint->IsHost(), e.you, e.host);
-                runtime.PushEvent({ScriptEvent::Kind::InSession, e.you, {}, body});
-                Publish(SessionStatus::State::InSession, {}, endpoint.get());
-                // Joined: worth offering again (the host's name comes with the
-                // roster), on the entry of the way we came (hosts::WelcomedBy):
-                // a host-ID join moves that host's line first, never adds an
-                // address row; a code's waits for the host's name.
-                if (!endpoint->IsHost()) {
-                  using Entry = hosts::Welcome::Entry;
-                  const auto entry = hosts::WelcomedBy(JoinedOf(config), {}).entry;
-                  if (entry == Entry::ById)
-                    runtime.RememberHostById(config.hostId, {});
-                  else if (entry == Entry::ByAddress)
-                    runtime.RememberHost({config.address, config.port}, {});
-                }
-                shared = true;
-                Story::Get().PushInbound(
-                    {.kind = StoryInbound::Kind::InSession, .player = e.you, .host = e.host});
-                Comms::Get().PushInbound({.kind = CommsInbound::Kind::InSession, .player = e.you});
-              } else if constexpr (std::is_same_v<E, events::PlayerJoined>) {
-                log::Info("{} joined (player {}, body {})", e.player.name, e.player.id,
-                          static_cast<int>(e.player.body));
-                runtime.NotePlayerName(e.player.id, e.player.name);
-                if (!endpoint->IsHost() && e.player.id == endpoint->HostPlayer()) {
-                  // The host, offered again next time, and our V as the one
-                  // we join it with (campaigns.hpp): by address, or by its
-                  // name when we came with a join code; by its ID when we
-                  // came by it (hosts::WelcomedBy).
-                  const auto welcome = hosts::WelcomedBy(JoinedOf(config), e.player.name);
-                  using Entry = hosts::Welcome::Entry;
-                  if (welcome.entry == Entry::ById)
-                    runtime.RememberHostById(config.hostId, e.player.name);
-                  else if (welcome.entry == Entry::ByAddress)
-                    runtime.RememberHost({config.address, config.port}, e.player.name);
-                  else if (welcome.entry == Entry::ByCode)
-                    runtime.RememberCodeHost(config.joinCode, e.player.name);
-                  if (!welcome.key.empty())
-                    campaign::JoinedWith(welcome.key);
-                }
-                shared = true;
-                runtime.PushEvent(
-                    {ScriptEvent::Kind::PlayerJoined, e.player.id, e.player.name, e.player.body});
-                Story::Get().PushInbound(
-                    {.kind = StoryInbound::Kind::Joined, .player = e.player.id});
-                Comms::Get().PushInbound(
-                    {.kind = CommsInbound::Kind::Joined, .player = e.player.id});
-              } else if constexpr (std::is_same_v<E, events::PlayerLeft>) {
-                log::Info("player {} left", e.player);
-                shared = true;
-                runtime.ForgetRemote(e.player);
-                runtime.PushEvent({ScriptEvent::Kind::PlayerLeft, e.player, {}, {}});
-                // Its car's paint goes with it (a namesake's car is stock).
-                Combat::Get().PushInbound(proto::CarPaint{.player = e.player});
-                // And its summoned car: no one's now (its copy stays parked).
-                Combat::Get().PushInbound(proto::OwnCar{.player = e.player});
-                // And what its game ran without.
-                Combat::Get().PushInbound(proto::Degraded{.player = e.player});
-                Story::Get().PushInbound({.kind = StoryInbound::Kind::Left, .player = e.player});
-                Comms::Get().PushInbound({.kind = CommsInbound::Kind::Left, .player = e.player});
-              } else if constexpr (std::is_same_v<E, events::NamedAs>) {
-                // Another player has our name: the session shows us as "V (2)".
-                log::Info("the session shows us as {} ({} is taken)", e.shown, e.asked);
-                runtime.NotePlayerName(endpoint->You(), e.shown);
-                runtime.PushEvent({ScriptEvent::Kind::Renamed, endpoint->You(), e.shown, {}});
-              } else if constexpr (std::is_same_v<E, events::PlayerReturned>) {
-                // Its puppet and seat stay; its new game sends its look again.
-                log::Info("{} is back on a new connection (player {})", e.player.name, e.player.id);
-              } else if constexpr (std::is_same_v<E, events::RemoteInstall>) {
-                // Another player's game against ours: told on screen, kept
-                // for the menu and the report; never a reason to refuse.
-                log::Info("{} (player {}) runs tandem {}, game {}, scripts {:016x}, tweaks "
-                          "{:016x}, {} other mod(s) {:016x}",
-                          e.name, e.player, e.install.build,
-                          e.install.game.empty() ? "?" : e.install.game, e.install.scripts,
-                          e.install.tweaks, e.install.modCount, e.install.mods);
-                for (const auto &line : e.differences) {
-                  runtime.NoteDifference(line);
-                  summary.notes.push_back(line);
-                  Notice(line, line, 600'000'000);
-                }
-              } else if constexpr (std::is_same_v<E, events::RemoteMods>) {
-                ModRecords::Get().OnCompared(e);
-                if (e.comparison.Differ())
-                  summary.notes.push_back(mods::Describe(e.comparison, e.name));
-              } else if constexpr (std::is_same_v<E, events::ModNamesFrom>) {
-                ModRecords::Get().OnNames(e);
-              } else if constexpr (std::is_same_v<E, events::SubstitutesFrom>) {
-                ModRecords::Get().OnSeen(e);
-              } else if constexpr (std::is_same_v<E, events::JoinRefused>) {
-                // Anyone who reaches the port is refused as often as it asks,
-                // under as many names: what is kept and shown of it is bounded
-                // (a notice every 5 s at most, 64 notes in the report).
-                runtime.NoteDifference(e.notice);
-                if (summary.notes.size() < 64)
-                  summary.notes.push_back(e.notice);
-                if (notices.Allow("refused", net::NowUs(), 5'000'000))
-                  Notice("refused " + e.name, e.notice);
-              } else if constexpr (std::is_same_v<E, events::RemoteState>) {
-                runtime.PushRemote(e.state, e.recovered);
-              } else if constexpr (std::is_same_v<E, events::RemotePose>) {
-                runtime.PushRemotePose(e.pose);
-              } else if constexpr (std::is_same_v<E, events::HostActorPose>) {
-                runtime.PushActorPose(e.pose);
-              } else if constexpr (std::is_same_v<E, events::RemoteHeld>) {
-                runtime.PushRemoteHeld(e.held);
-              } else if constexpr (std::is_same_v<E, events::RemoteShot>) {
-                runtime.PushRemoteShot(e.shot);
-              } else if constexpr (std::is_same_v<E, events::RemoteSeat>) {
-                log::Info("player {}: seat {:#x} in vehicle {:#x} of player {}", e.seat.player,
-                          e.seat.seat, e.seat.vehicle, e.seat.owner);
-                runtime.PushRemoteSeat(e.seat);
-              } else if constexpr (std::is_same_v<E, events::RemoteVehicle>) {
-                runtime.PushRemoteVehicle(e.vehicle);
-              } else if constexpr (std::is_same_v<E, events::RemoteTransit>) {
-                log::Info("player {}: ride {} (flags {:#x}, station {} next {}, seat {:#x})",
-                          e.transit.player, static_cast<int>(e.transit.kind), e.transit.flags,
-                          e.transit.at, e.transit.next, e.transit.seat);
-                runtime.PushRemoteTransit(e.transit);
-              } else if constexpr (std::is_same_v<E, events::HostNpcSeat>) {
-                runtime.PushNpcEvent({.kind = NpcEvent::Kind::Seat,
-                                      .spawn = {.npc = e.seat.npc, .appearance = e.seat.seat},
-                                      .player = e.seat.owner});
-              } else if constexpr (std::is_same_v<E, events::RemoteVehicleRadio>) {
-                log::Info("player {}: car radio {}, station {}, track {:#x}{}", e.radio.player,
-                          e.radio.on ? "on" : "off", e.radio.station, e.radio.track,
-                          e.radio.trackStartUs ? " (start known)" : "");
-                runtime.PushRemoteRadio(e.radio);
-              } else if constexpr (std::is_same_v<E, events::HostWorld>) {
-                runtime.PushHostWorld(e.world);
-              } else if constexpr (std::is_same_v<E, events::HostNpcSpawn>) {
-                shared = true;
-                runtime.PushNpcEvent({NpcEvent::Kind::Spawn, e.spawn, 0});
-              } else if constexpr (std::is_same_v<E, events::HostNpcGone>) {
-                shared = true;
-                runtime.PushNpcEvent({.kind = NpcEvent::Kind::Gone,
-                                      .spawn = {.npc = e.gone.npc},
-                                      .reason = e.gone.reason,
-                                      .player = e.gone.killer,
-                                      .flags = e.gone.flags});
-                runtime.ForgetRemote(kNpcPuppetBase + e.gone.npc);
-              } else if constexpr (std::is_same_v<E, events::HostNpcHealth>) {
-                runtime.PushNpcEvent({.kind = NpcEvent::Kind::Health,
-                                      .spawn = {.npc = e.health.npc},
-                                      .amount = e.health.health,
-                                      .flags = e.health.flags});
-              } else if constexpr (std::is_same_v<E, events::NpcEffectBy>) {
-                for (const auto effect : e.effect.effects)
-                  runtime.PushNpcEvent({.kind = NpcEvent::Kind::Effect,
-                                        .spawn = {.npc = e.effect.npc, .record = effect},
-                                        .player = e.effect.player,
-                                        .flags = static_cast<std::uint8_t>(e.effect.by >> 8),
-                                        .attacker = e.effect.attacker,
-                                        .source = e.effect.source});
-              } else if constexpr (std::is_same_v<E, events::NpcHitBy>) {
-                // An older guest's hit: applied as a strike (Outcomes.reds).
-                Combat::Get().PushInbound(combat::FromHit(e.hit));
-              } else if constexpr (std::is_same_v<E, events::Combat>) {
-                // A street race's word: Races.reds (activity.hpp), not the hits'.
-                if (const auto *race = std::get_if<proto::Race>(&e.message))
-                  Activities::Get().PushRace({.kind = RaceNote::Kind::Heard, .race = *race});
-                // Another game's traffic lights: Lights.reds (TandemStreet).
-                else if (const auto *lights = std::get_if<proto::TrafficLights>(&e.message))
-                  runtime.PushLights(*lights);
-                // A body's rest: drawn on our copy (Corpses.reds).
-                else if (const auto *corpse = std::get_if<proto::CorpsePose>(&e.message))
-                  runtime.PushCorpsePose(*corpse);
-                else {
-                  // The host's save load: forgotten here at once, not when
-                  // the scripts drain the inbox (TandemFight.TakeEvents runs
-                  // in TandemOutcomes.Tick, after TandemNpcs.Share): the
-                  // host's new scripts' first share asked DiedBy before it,
-                  // and buried for good every NPC of the old world's deaths
-                  // that its reload ran again (a replayed fight's enemies,
-                  // its quest waiting on them). Applied again in its order
-                  // with the inbox (an older death or vendor still there is
-                  // below the new floor, or forgotten again).
-                  if (const auto *rewound = std::get_if<proto::WorldRewound>(&e.message)) {
-                    Regions::Get().Rewind(rewound->deaths);
-                    Combat::Get().ForgetDeadVendors();
-                  }
-                  Combat::Get().PushInbound(e.message);
-                }
-              } else if constexpr (std::is_same_v<E, events::Trade>) {
-                TradeLink::Get().PushInbound(e.message);
-              } else if constexpr (std::is_same_v<E, events::NpcActionBy>) {
-                const auto &a = e.action;
-                runtime.PushActionEvent({.kind = ActionEvent::Kind::Request,
-                                         .npc = a.npc,
-                                         .player = a.player,
-                                         .action = static_cast<std::uint8_t>(a.kind),
-                                         .name = a.name,
-                                         .item = a.item,
-                                         .amount = a.amount,
-                                         .direction = a.direction});
-              } else if constexpr (std::is_same_v<E, events::NpcActionAnswered>) {
-                const auto &r = e.reply;
-                runtime.PushActionEvent({.kind = ActionEvent::Kind::Reply,
-                                         .npc = r.npc,
-                                         .action = static_cast<std::uint8_t>(r.kind),
-                                         .accepted = r.accepted,
-                                         .reason = r.reason});
-              } else if constexpr (std::is_same_v<E, events::HostNpcHold>) {
-                const auto &h = e.hold;
-                runtime.PushActionEvent({.kind = ActionEvent::Kind::Hold,
-                                         .npc = h.npc,
-                                         .player = h.player,
-                                         .action = static_cast<std::uint8_t>(h.how),
-                                         .name = h.name});
-              } else if constexpr (std::is_same_v<E, events::HostNpcCue>) {
-                runtime.PushActionEvent({.kind = ActionEvent::Kind::Cue,
-                                         .npc = e.cue.npc,
-                                         .player = e.cue.player,
-                                         .action = static_cast<std::uint8_t>(e.cue.cue)});
-              } else if constexpr (std::is_same_v<E, events::NpcHackBy>) {
-                runtime.PushHackEvent({.kind = HackEvent::Kind::Upload,
-                                       .npc = e.hack.npc,
-                                       .player = e.hack.player,
-                                       .action = e.hack.action,
-                                       .flags = e.hack.flags,
-                                       .seconds = static_cast<float>(e.hack.uploadMs) / 1000.f});
-              } else if constexpr (std::is_same_v<E, events::HostNpcHackState>) {
-                runtime.PushHackEvent({.kind = HackEvent::Kind::State,
-                                       .npc = e.state.npc,
-                                       .player = e.state.player,
-                                       .action = e.state.action,
-                                       .state = static_cast<std::int32_t>(e.state.step),
-                                       .seconds = static_cast<float>(e.state.uploadMs) / 1000.f});
-              } else if constexpr (std::is_same_v<E, events::HostNpcStatus>) {
-                runtime.PushHackEvent({.kind = HackEvent::Kind::Status,
-                                       .npc = e.status.npc,
-                                       .player = e.status.player,
-                                       .action = e.status.effect,
-                                       .state = e.status.applied ? 1 : 0});
-              } else if constexpr (std::is_same_v<E, events::HostPlayerHack>) {
-                log::Info("npc {} hacks our V ({:#x})", e.hack.npc, e.hack.action);
-                runtime.PushHackEvent({.kind = HackEvent::Kind::PlayerHack,
-                                       .npc = e.hack.npc,
-                                       .player = e.hack.player,
-                                       .action = e.hack.action,
-                                       .flags = e.hack.flags});
-              } else if constexpr (std::is_same_v<E, events::VehicleHackOn>) {
-                log::Info("player {} hacked the car we drive ({})", e.hack.player,
-                          static_cast<int>(e.hack.hack));
-                runtime.PushHackEvent({.kind = HackEvent::Kind::Car,
-                                       .player = e.hack.player,
-                                       .state = static_cast<std::int32_t>(e.hack.hack),
-                                       .seconds = e.hack.seconds});
-              } else if constexpr (std::is_same_v<E, events::TrafficHacked>) {
-                log::Info("player {} hacked vehicle {:#x} ({}, {:.1f} s{})", e.hack.player,
-                          e.hack.id, static_cast<int>(e.hack.hack), e.hack.seconds,
-                          e.ours ? ", ours to apply" : "");
-                runtime.PushHackEvent({.kind = HackEvent::Kind::Traffic,
-                                       .npc = e.hack.id,
-                                       .player = e.hack.player,
-                                       .state = static_cast<std::int32_t>(e.hack.hack),
-                                       .flags = e.ours ? 1 : 0,
-                                       .seconds = e.hack.seconds});
-              } else if constexpr (std::is_same_v<E, events::HitByNpc>) {
-                runtime.PushPlayerHit(e.hit);
-              } else if constexpr (std::is_same_v<E, events::ShotAtUs>) {
-                runtime.PushShotAt(e.shot);
-              } else if constexpr (std::is_same_v<E, events::ShotHitBy>) {
-                runtime.PushShotHit(e.hit);
-              } else if constexpr (std::is_same_v<E, events::TrafficSpawned>) {
-                street = true;
-                runtime.PushStreetEvent(
-                    {.kind = StreetEvent::Kind::Spawn, .spawn = e.spawn, .flags = e.spawn.flags});
-              } else if constexpr (std::is_same_v<E, events::TrafficMoved>) {
-                runtime.PushTrafficStates(e.states);
-              } else if constexpr (std::is_same_v<E, events::TrafficLeft>) {
-                street = true;
-                if (e.gone.reason == proto::kTrafficTaken)
-                  log::Info("street: vehicle {:#x} is player {}'s car now", e.gone.id,
-                            e.gone.player);
-                runtime.PushStreetEvent({.kind = StreetEvent::Kind::Gone,
-                                         .spawn = {.id = e.gone.id},
-                                         .reason = e.gone.reason,
-                                         .player = e.gone.player});
-                runtime.ForgetTraffic(e.gone.id);
-              } else if constexpr (std::is_same_v<E, events::TrafficChanged>) {
-                street = true;
-                runtime.PushStreetEvent({.kind = StreetEvent::Kind::Status,
-                                         .spawn = {.id = e.status.id},
-                                         .flags = e.status.flags,
-                                         .amount = e.status.health});
-              } else if constexpr (std::is_same_v<E, events::TrafficGive>) {
-                street = true;
-                log::Info("street: the host asks us to give vehicle {:#x} to player {}", e.id,
-                          e.to);
-                runtime.PushStreetEvent(
-                    {.kind = StreetEvent::Kind::Give, .spawn = {.id = e.id}, .player = e.to});
-              } else if constexpr (std::is_same_v<E, events::TrafficTake>) {
-                street = true;
-                const auto &s = e.state;
-                log::Info("street: vehicle {:#x} is ours now (from player {}{})", s.id, s.from,
-                          (s.handover & proto::kHandoverInherited) ? ", inherited" : "");
-                // Ours to move now: the giver's track is of no use (a new one
-                // starts if it is ever another game's again).
-                runtime.ForgetTraffic(s.id);
-                runtime.PushStreetEvent({.kind = StreetEvent::Kind::Take,
-                                         .spawn = {.id = s.id,
-                                                   .position = s.position,
-                                                   .orientation = s.orientation,
-                                                   .flags = s.flags},
-                                         .flags = s.flags,
-                                         .reason = s.handover,
-                                         .player = s.from,
-                                         .amount = s.health,
-                                         .vector = s.velocity});
-              } else if constexpr (std::is_same_v<E, events::TrafficOwnerChanged>) {
-                street = true;
-                log::Info("street: vehicle {:#x} is run by player {} now (was {})", e.id, e.owner,
-                          e.was);
-                runtime.PushStreetEvent({.kind = StreetEvent::Kind::Owner,
-                                         .spawn = {.id = e.id},
-                                         .reason = static_cast<std::int32_t>(e.was),
-                                         .player = e.owner});
-              } else if constexpr (std::is_same_v<E, events::TrafficHitBy>) {
-                runtime.PushStreetEvent({.kind = StreetEvent::Kind::Hit,
-                                         .spawn = {.id = e.hit.id, .position = e.hit.position},
-                                         .flags = e.hit.flags,
-                                         .player = e.hit.player,
-                                         .amount = e.hit.damage,
-                                         .vector = e.hit.impulse});
-              } else if constexpr (std::is_same_v<E, events::RemoteHeat>) {
-                log::Info("player {}: wanted level {} (state {})", e.heat.player, e.heat.stage,
-                          static_cast<int>(e.heat.state));
-                runtime.PushRemoteHeat(e.heat);
-              } else if constexpr (std::is_same_v<E, events::RemoteVehicleDamage>) {
-                const auto &d = e.damage;
-                log::Info("wheels: vehicle {:#x} of player {}: health {:.2f}, flags {:#x}, tyres "
-                          "{:#x}, {} part(s) off",
-                          d.vehicle, endpoint->VehicleOwner(d.vehicle), d.health, d.flags, d.tyres,
-                          d.parts.size());
-                runtime.PushVehicleDamage(d);
-              } else if constexpr (std::is_same_v<E, events::VehicleHitBy>) {
-                runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Hit,
-                                         .player = e.hit.player,
-                                         .vehicle = e.hit.vehicle,
-                                         .a = e.hit.flags,
-                                         .b = e.hit.tyre,
-                                         .c = e.hit.window,
-                                         .amount = e.hit.damage,
-                                         .position = e.hit.position,
-                                         .vector = e.hit.direction});
-              } else if constexpr (std::is_same_v<E, events::RemoteVehicleExit>) {
-                log::Info("wheels: player {} left vehicle {:#x} the hard way (kind {}, flags {})",
-                          e.exit.player, e.exit.vehicle, static_cast<int>(e.exit.kind),
-                          e.exit.flags);
-                runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Exit,
-                                         .player = e.exit.player,
-                                         .vehicle = e.exit.vehicle,
-                                         .a = static_cast<std::int32_t>(e.exit.kind),
-                                         .b = e.exit.flags,
-                                         .vector = e.exit.velocity});
-              } else if constexpr (std::is_same_v<E, events::RemoteVehicleCombat>) {
-                runtime.SetSeatCombat(e.combat);
-                runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Combat,
-                                         .player = e.combat.player,
-                                         .vehicle = e.combat.vehicle,
-                                         .a = static_cast<std::int32_t>(e.combat.mode),
-                                         .id = e.combat.weapon});
-              } else if constexpr (std::is_same_v<E, events::RemoteMountedFire>) {
-                runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Fire,
-                                         .player = e.fire.player,
-                                         .vehicle = e.fire.vehicle,
-                                         .id = e.fire.weapon,
-                                         .id2 = e.fire.slot,
-                                         .position = e.fire.target});
-              } else if constexpr (std::is_same_v<E, events::GunnerChanged>) {
-                log::Info("wheels: vehicle {:#x}: gunner {}", e.gunner.vehicle, e.gunner.gunner);
-                runtime.SetGunner(e.gunner);
-                runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Gunner,
-                                         .player = e.gunner.gunner,
-                                         .vehicle = e.gunner.vehicle,
-                                         .id = e.gunner.seat});
-              } else if constexpr (std::is_same_v<E, events::RemoteGunnerAim>) {
-                runtime.PushGunnerAim(e.aim);
-              } else if constexpr (std::is_same_v<E, events::VehicleBumpBy>) {
-                runtime.PushBump(e.bump);
-              } else if constexpr (std::is_same_v<E, events::NpcRamBy>) {
-                runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Ram,
-                                         .player = e.ram.player,
-                                         .a = e.ram.flags,
-                                         .npc = e.ram.npc,
-                                         .position = e.ram.position,
-                                         .vector = e.ram.velocity});
-              } else if constexpr (std::is_same_v<E, events::ChaseChanged>) {
-                log::Info("wheels: vehicle {:#x} chases player {}", e.chase.vehicle,
-                          e.chase.target);
-                runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Chase,
-                                         .player = e.chase.target,
-                                         .vehicle = e.chase.vehicle,
-                                         .a = e.chase.flags});
-              } else if constexpr (std::is_same_v<E, events::CrimeReported>) {
-                log::Info("police: our V's crime seen by the area's owner (kind {}, npc {})",
-                          static_cast<int>(e.crime.kind), e.crime.npc);
-                runtime.PushStreetEvent(
-                    {.kind = StreetEvent::Kind::Crime,
-                     .spawn = {.id = e.crime.traffic, .position = e.crime.position},
-                     .flags = e.crime.flags,
-                     .reason = static_cast<std::int32_t>(e.crime.kind),
-                     .amount = e.crime.amount,
-                     .npc = e.crime.npc,
-                     .attack = e.crime.attackType});
-              } else if constexpr (std::is_same_v<E, events::HostNpcStates>) {
-                runtime.PushNpcStates(e.states, endpoint->You());
-              } else if constexpr (std::is_same_v<E, events::HostNpcAwareness>) {
-                runtime.PushNpcAwareness(e.awareness, endpoint->You());
-              } else if constexpr (std::is_same_v<E, events::RemoteStealth>) {
-                log::Info("player {}: stealth flags {:#x}, visibility {:.2f}, camo {:#x}",
-                          e.stealth.player, e.stealth.flags, e.stealth.visibility, e.stealth.camo);
-                runtime.PushRemoteStealth(e.stealth);
-              } else if constexpr (std::is_same_v<E, events::NoiseBy>) {
-                runtime.PushRemoteNoise(e.noise);
-              } else if constexpr (std::is_same_v<E, events::HostNpcAnims>) {
-                runtime.PushNpcAnims(e.anims);
-              } else if constexpr (std::is_same_v<E, events::HostNpcShot>) {
-                runtime.PushNpcShot(e.shot);
-              } else if constexpr (std::is_same_v<E, events::HostNpcReaction>) {
-                PresenceState::Get().PushReaction(e.reaction);
-              } else if constexpr (std::is_same_v<E, events::HostNpcVoice>) {
-                PresenceState::Get().PushVoice(e.voice, net::NowUs());
-              } else if constexpr (std::is_same_v<E, events::RemotePresence>) {
-                PresenceState::Get().PushRemote(e.presence);
-              } else if constexpr (std::is_same_v<E, events::RemoteCue>) {
-                PresenceState::Get().PushCue(e.cue, net::NowUs());
-              } else if constexpr (std::is_same_v<E, events::RemoteHitTaken>) {
-                PresenceState::Get().PushHitTaken(e.hit, net::NowUs());
-              } else if constexpr (std::is_same_v<E, events::RemoteStatusVisuals>) {
-                log::Info("player {}: {} status effect(s) show on its V (revision {})",
-                          e.visuals.player, e.visuals.records.size(), e.visuals.revision);
-                PresenceState::Get().PushStatusVisuals(e.visuals);
-              } else if constexpr (std::is_same_v<E, events::RemoteAppearance>) {
-                log::Info("player {}: look of {} keys and {} items (revision {})",
-                          e.appearance.player, e.appearance.look.size(), e.appearance.items.size(),
-                          e.appearance.revision);
-                runtime.PushRemoteAppearance(e.appearance);
-              } else if constexpr (std::is_same_v<E, events::PauseChanged>) {
-                log::Info("player {} {} (pause menu)", e.pause.player,
-                          e.pause.paused ? "paused" : "resumed");
-                PublishPaused(*endpoint);
-              } else if constexpr (std::is_same_v<E, events::RegroupOffered>) {
-                log::Info("player {} offers to join them (offer {}, reason {}, point {:#x}, at "
-                          "({:.1f}, {:.1f}, {:.1f}))",
-                          e.offer.from, e.offer.offer, static_cast<int>(e.offer.reason),
-                          e.offer.point, e.offer.position.x, e.offer.position.y,
-                          e.offer.position.z);
-                runtime.PushRegroupEvent({.kind = RegroupEvent::Kind::Offer, .offer = e.offer});
-              } else if constexpr (std::is_same_v<E, events::RegroupAnswered>) {
-                log::Info("player {} {} our offer {}", e.answer.from,
-                          e.answer.accepted ? "accepted" : "declined", e.answer.offer);
-                runtime.PushRegroupEvent({.kind = RegroupEvent::Kind::Answer, .answer = e.answer});
-              } else if constexpr (std::is_same_v<E, events::RemoteVitals>) {
-                log::Info("player {}: life {} (flags {:#x})", e.vitals.player,
-                          static_cast<int>(e.vitals.life), e.vitals.flags);
-              } else if constexpr (std::is_same_v<E, events::ReviveBy>) {
-                log::Info("player {} revives our V: step {}", e.revive.player,
-                          static_cast<int>(e.revive.step));
-                runtime.PushRevive(e.revive);
-              } else if constexpr (std::is_same_v<E, events::SessionLost>) {
-                log::Info("session lost: no V is up (loss {})", e.over.round);
-                runtime.NoteSessionLost();
-              } else if constexpr (std::is_same_v<E, events::Listened>) {
-                // Another player's conversation we listen in on: the story
-                // script's (its bodies come as HostActorPose).
-                Story::Get().PushInbound(
-                    {.kind = StoryInbound::Kind::Message, .message = e.message});
-              } else if constexpr (std::is_same_v<E, events::Story>) {
-                // The host's camera is a stream: straight to its track, not
-                // through the script's queue.
-                if (const auto *camera = std::get_if<proto::SceneCamera>(&e.message))
-                  Story::Get().PushCamera(*camera);
-                else if (const auto *face = std::get_if<proto::RigPose>(&e.message))
-                  runtime.PushRigPose(*face);
-                else if (const auto *tracks = std::get_if<proto::RigTracks>(&e.message))
-                  runtime.PushRigTracks(*tracks);
-                else
-                  Story::Get().PushInbound(
-                      {.kind = StoryInbound::Kind::Message, .message = e.message});
-              } else if constexpr (std::is_same_v<E, events::RemoteTimeEffect>) {
-                log::Info("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
-                          e.effect.abilities, e.effect.scale);
-                runtime.PushRemoteTime(e.effect);
-              } else if constexpr (std::is_same_v<E, events::RemoteElsewhere>) {
-                log::Info("player {}: place {} (flags {:#x}, body at {:.1f} {:.1f} {:.1f})",
-                          e.state.player, static_cast<int>(e.state.place), e.state.flags,
-                          e.state.anchor.x, e.state.anchor.y, e.state.anchor.z);
-                runtime.PushRemoteElsewhere(e.state);
-              } else if constexpr (std::is_same_v<E, events::RemoteActivity>) {
-                log::Info("player {}: busy {} (flags {:#x}, workspot {:#x} entry {}, device {:#x})",
-                          e.state.player, static_cast<int>(e.state.kind), e.state.flags,
-                          e.state.workspot, e.state.entry, e.state.device);
-                Activities::Get().PushRemote(e.state);
-              } else if constexpr (std::is_same_v<E, events::TimeSkipAsked>) {
-                log::Info("player {} asks to skip time to {} (request {}, reason {})", e.skip.from,
-                          e.skip.toSeconds, e.skip.request, static_cast<int>(e.skip.reason));
-                Activities::Get().PushEvent({.kind = SkipEvent::Kind::Asked, .skip = e.skip});
-              } else if constexpr (std::is_same_v<E, events::TimeSkipVoted>) {
-                log::Info("player {} {} our time skip {}", e.vote.from,
-                          e.vote.accepted ? "accepted" : "declined", e.vote.request);
-                Activities::Get().PushEvent({.kind = SkipEvent::Kind::Voted, .vote = e.vote});
-              } else if constexpr (std::is_same_v<E, events::TimeSkipEnded>) {
-                log::Info("time skip {} of player {}: outcome {} (by {}, why {}), {} -> {}",
-                          e.result.request, e.result.asker, static_cast<int>(e.result.outcome),
-                          e.result.by, e.result.why, e.result.fromSeconds, e.result.toSeconds);
-                Activities::Get().PushEvent({.kind = SkipEvent::Kind::Ended, .result = e.result});
-              } else if constexpr (std::is_same_v<E, events::WorldItemAppeared>) {
-                log::Info("loot: world item {} dropped by player {} ({} stacks, token {})",
-                          e.item.id, e.item.dropper, e.item.stacks.size(), e.item.token);
-                runtime.PushLoot(e.item);
-              } else if constexpr (std::is_same_v<E, events::WorldItemTakenBy>) {
-                log::Info("loot: world item {} stack {} taken by player {}", e.taken.id,
-                          e.taken.stack, e.taken.taker);
-                runtime.PushLoot(e.taken);
-              } else if constexpr (std::is_same_v<E, events::SharedItemFrom>) {
-                log::Info("loot: player {} shares item {:#x} x{} ({}, npc {})", e.item.player,
-                          e.item.item.record, e.item.item.quantity,
-                          e.item.kind == proto::kSharedOnCorpse ? "on a corpse" : "looted",
-                          e.item.npc);
-                runtime.PushLoot(e.item);
-              } else if constexpr (std::is_same_v<E, events::HostDevice>) {
-                runtime.PushDevice(e.state);
-              } else if constexpr (std::is_same_v<E, events::DeviceAsked>) {
-                auto asked = e.state;
-                asked.how = proto::kDeviceAsk;
-                runtime.PushDevice(asked);
-              } else if constexpr (std::is_same_v<E, events::DeviceRequested>) {
-                log::Info("devices: player {} operated {:x} ({:#x}): status {}, flags {:#x}, "
-                          "value {}",
-                          e.use.player, e.use.entity, e.use.cls, static_cast<int>(e.use.status),
-                          e.use.flags, e.use.value);
-                runtime.PushDevice(e.use);
-              } else if constexpr (std::is_same_v<E, events::DeviceHacked>) {
-                log::Info("devices: player {}'s hack (kind {}) of {:x} ({:#x}): {:.1f} s left of "
-                          "{:.1f}, ours to play",
-                          e.hack.player, static_cast<int>(e.hack.kind), e.hack.entity, e.hack.cls,
-                          e.left, e.hack.seconds);
-                device_hacks::Push(
-                    {.hack = e.hack, .hostNowUs = endpoint->HostNowUs(), .heardUs = net::NowUs()});
-              } else if constexpr (std::is_same_v<E, events::BreachBy>) {
-                log::Info("breach: player {}'s of network {:x} ({:#x}), npc {}: {} daemon(s), "
-                          "{} trap(s), flags {:#x}: ours to apply",
-                          e.breach.player, e.breach.entity, e.breach.cls, e.breach.npc,
-                          e.breach.programs.size(), e.breach.traps.size(), e.breach.flags);
-                runtime.PushBreach(e.breach);
-              } else if constexpr (std::is_same_v<E, events::BreachAnswered>) {
-                log::Info("breach: the host's answer on network {:x}, npc {}: verdict {}, by "
-                          "player {}",
-                          e.result.entity, e.result.npc, static_cast<int>(e.result.verdict),
-                          e.result.by);
-                runtime.PushBreach(e.result);
-              } else if constexpr (std::is_same_v<E, events::Fractured>) {
-                runtime.PushObject(e.fracture);
-              } else if constexpr (std::is_same_v<E, events::PropsMoved>) {
-                runtime.PushObject(e.states);
-              } else if constexpr (std::is_same_v<E, events::PropRested>) {
-                runtime.PushObject(e.rest);
-              } else if constexpr (std::is_same_v<E, events::PropPushed>) {
-                runtime.PushPropPush(e.push);
-              } else if constexpr (std::is_same_v<E, events::PropPushRefused>) {
-                log::Info("props: player {} cannot give our push on {:x} part {}: {}",
-                          e.refused.owner, e.refused.entity, e.refused.part,
-                          e.refused.reason == proto::PropRefusal::Broken ? "broken in its world"
-                          : e.refused.reason == proto::PropRefusal::Late
-                              ? "its world took no word of it in time, ours to say"
-                          : e.refused.reason == proto::PropRefusal::Yours
-                              ? "our game speaks for it already, ours to say"
-                              : "no such body in its world, ours to say");
-                runtime.PushObject(e.refused);
-              } else if constexpr (std::is_same_v<E, events::DeviceFired>) {
-                runtime.PushObject(e.fire);
-              } else if constexpr (std::is_same_v<E, events::TurretHeld>) {
-                runtime.PushObject(e.hands);
-              } else if constexpr (std::is_same_v<E, events::TurretRefused>) {
-                log::Info("turrets: our claim on {:x} refused: player {} holds it", e.busy.entity,
-                          e.busy.holder);
-                runtime.PushObject(e.busy);
-              } else if constexpr (std::is_same_v<E, events::DevicesReset>) {
-                log::Info("devices: the host sends its record again");
-                runtime.PushDevice(proto::DeviceSet{});
-              } else if constexpr (std::is_same_v<E, events::Resync>) {
-                if (e.player == endpoint->You()) {
-                  log::Info("resync: asking the host for {} (our copy differed from its digest)",
-                            Domains(e.domains));
-                  // The world alone heals silently (a clock, a weather).
-                  if (e.domains &
-                      (proto::kDomainNpcs | proto::kDomainStory | proto::kDomainPlayers))
-                    Notice("resync", "Resyncing with the host...");
-                } else {
-                  log::Info("resync: player {} asked for {}", e.player, Domains(e.domains));
-                }
-              } else if constexpr (std::is_same_v<E, events::EpochChanged>) {
-                log::Info("epoch: player {}'s world was rebuilt ({}, epoch {})", e.epoch.player,
-                          EpochReason(e.epoch.reason), e.epoch.epoch);
-              } else if constexpr (std::is_same_v<E, events::RegionsChanged>) {
-                std::string who;
-                for (const auto player : e.linked)
-                  who += (who.empty() ? "" : ", ") + std::to_string(player);
-                log::Info("regions: linked with {} (leader: player {})",
-                          who.empty() ? std::string("nobody: our world is our own")
-                                      : "player " + who,
-                          e.leader);
-                shared = true;
-                Regions::Get().SetLinked(e.linked);
-                Regions::Get().Push({.kind = RegionEvent::Kind::Linked});
-              } else if constexpr (std::is_same_v<E, events::NpcGive>) {
-                Regions::Get().Push(
-                    {.kind = RegionEvent::Kind::Give, .npc = e.npc, .player = e.to});
-              } else if constexpr (std::is_same_v<E, events::NpcTake>) {
-                log::Info("regions: npc {} is ours to run, from player {} ({})", e.state.npc,
-                          e.state.from,
-                          e.state.flags & proto::kHandoverInherited ? "inherited" : "handed over");
-                shared = true;
-                // Its track ends here: our game moves it from now on.
-                runtime.ForgetRemote(kNpcPuppetBase + e.state.npc);
-                Regions::Get().Push({.kind = RegionEvent::Kind::Take,
-                                     .npc = e.state.npc,
-                                     .player = e.state.from,
-                                     .state = e.state});
-              } else if constexpr (std::is_same_v<E, events::NpcOwnerChanged>) {
-                log::Info("regions: npc {} is now run by player {} (was {})", e.npc, e.owner,
-                          e.was);
-                shared = true;
-                Regions::Get().Push({.kind = RegionEvent::Kind::Owner,
-                                     .npc = e.npc,
-                                     .player = e.owner,
-                                     .was = e.was});
-              } else if constexpr (std::is_same_v<E, events::MarkFrom>) {
-                log::Info("comms: player {} pinged (mark {}, kind {}, target {}:{:#x}, at ({:.1f}, "
-                          "{:.1f}, {:.1f}))",
-                          e.mark.from, e.mark.id, static_cast<int>(e.mark.kind),
-                          static_cast<int>(e.mark.target.kind), e.mark.target.id, e.mark.position.x,
-                          e.mark.position.y, e.mark.position.z);
-                Comms::Get().PushInbound({.kind = CommsInbound::Kind::Message, .message = e.mark});
-              } else if constexpr (std::is_same_v<E, events::TagFrom>) {
-                log::Info("comms: player {} {} {} target(s) ({})", e.tag.from,
-                          e.tag.on ? "tagged" : "untagged", e.tag.targets.size(),
-                          e.tag.reason == proto::TagReason::Reveal ? "reveal" : "scan");
-                Comms::Get().PushInbound({.kind = CommsInbound::Kind::Message, .message = e.tag});
-              } else if constexpr (std::is_same_v<E, events::RemoteLink>) {
-                log::Info("comms: player {}'s link: mode {}, {} listed", e.link.player,
-                          static_cast<int>(e.link.mode), e.link.players.size());
-                Comms::Get().PushInbound({.kind = CommsInbound::Kind::Message, .message = e.link});
-              } else if constexpr (std::is_same_v<E, events::RemoteWaypoint>) {
-                log::Info("comms: player {}'s waypoint: kind {} at ({:.1f}, {:.1f}, {:.1f})",
-                          e.waypoint.player, static_cast<int>(e.waypoint.kind),
-                          e.waypoint.position.x, e.waypoint.position.y, e.waypoint.position.z);
-                Comms::Get().PushInbound(
-                    {.kind = CommsInbound::Kind::Message, .message = e.waypoint});
-              } else if constexpr (std::is_same_v<E, events::LinkDeclined>) {
-                log::Info("comms: player {} did not take our link request (reason {})",
-                          e.decline.from, e.decline.reason);
-                Comms::Get().PushInbound(
-                    {.kind = CommsInbound::Kind::Message, .message = e.decline});
-              } else if constexpr (std::is_same_v<E, events::Ended>) {
-                Regions::Get().Reset();
-                Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
-                Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
-                log::Info("session ended: {}", e.reason);
-                runtime.SetYou(0);
-                runtime.SetRemotePaused({});
-                runtime.SetOthersLives({});
-                // Nobody of this session is anywhere for us any more.
-                runtime.ClearRemoteElsewhere();
-                Activities::Get().EndSession();
-                // The session's vendors, lends and rules (an NPC id or a
-                // player number the next one reuses is someone else's).
-                Combat::Get().EndSession();
-                // Our seat and ride are said again to the next session
-                // only when they name nobody of this one.
-                if (lastSeat && !consistency::CarriesOver(*lastSeat))
-                  lastSeat.reset();
-                if (lastTransit && !consistency::CarriesOver(*lastTransit))
-                  lastTransit.reset();
-                // The next session's players start afresh (a restarted host
-                // counts its states from the start again).
-                for (const auto &[id, info] : endpoint->Players())
-                  if (id != endpoint->You())
-                    runtime.ForgetRemote(id);
-                runtime.PushEvent({ScriptEvent::Kind::SessionEnded, 0, e.reason, {}});
-                // Refused for our version or for Phantom Liberty: said on
-                // screen (the session's end is only said to a player who
-                // was in it).
-                if (compat::IsFinalRefusal(e.reason)) {
-                  const std::string_view words = e.reason;
-                  const auto text =
-                      "Could not join: " +
-                      std::string(words.substr(words.starts_with("refused: ") ? 9 : 0));
-                  refusal = text;
-                  summary.notes.push_back(text);
-                  Notice("version", text);
-                }
-                endReason = e.reason;
-                runtime.ResetSession();
-                ended = true;
-              }
-            },
-            event);
-      }
-      stall::NetBeat(stall::kTake);
-      const Perf::Scope pass(Work::NetPass);
-      if (street && !ended)
-        ShareStreet(runtime, *endpoint);
-      summary.peakPlayers = std::max(summary.peakPlayers, endpoint->Players().size());
-      // Events dropped because a queue was full (the game was not taking
-      // them: a stall, a loading screen): a fallback of the catalogue, never
-      // a log line alone; a guest whose game missed the session's word on
-      // its NPCs, the world or the players asks the host for it again.
-      {
-        const auto combat = Combat::Get().TakeOverflows();
-        if (const auto lost = runtime.TakeOverflows() + combat.dropped)
-          Degradations::Get().Fallback(
-              "events dropped",
-              std::format("{} event(s) dropped, a queue was full (the game was not taking them)",
-                          lost));
-        // Once in 10 s at most: while the game is still not taking them,
-        // what the host sends again would only be dropped again. An overflow
-        // inside those 10 s (the last ask's answer dropped too, the game
-        // still stalled) keeps the ask owed until they are over: taken and
-        // forgotten, the game missed that answer for good.
-        overflowResyncOwed = overflowResyncOwed || combat.inbound;
-        if (ended || endpoint->IsHost()) {
-          overflowResyncOwed = false;
-        } else if (overflowResyncOwed && endpoint->IsJoined() &&
-                   net::NowUs() - overflowResyncUs >= 10'000'000) {
-          overflowResyncOwed = false;
-          overflowResyncUs = net::NowUs();
-          endpoint->AskResync(proto::kDomainNpcs | proto::kDomainWorld | proto::kDomainPlayers);
-        }
-      }
-      // Our world was rebuilt (a fast travel, Consistency.reds).
-      if (const auto reason = runtime.TakeEpochRequest(); reason && !ended) {
-        endpoint->BumpEpoch(*reason);
-        log::Info("epoch: our world was rebuilt ({}), epoch {}", EpochReason(*reason),
-                  endpoint->WorldEpoch());
-      }
-
-      if (auto status = endpoint->Relay()) {
-        status->codeSecondsLeft = 0; // not a change worth a line
-        if (status != relayShown) {
-          if (!status->code.empty() && (!relayShown || relayShown->code != status->code))
-            log::Info("join code {} (relay {}:{}, replica {})", net::DisplayJoinCode(status->code),
-                      config.relay, config.relayPort, status->at);
-          if (!status->error.empty() && (!relayShown || relayShown->error != status->error))
-            log::Warn("relay: {}", status->error);
-          else if (status->state == net::RelayStatus::State::Ready &&
-                   (!relayShown || relayShown->state != status->state))
-            log::Info("relay: registered");
-          if (status->direct != (relayShown ? relayShown->direct : 0))
-            log::Info("relay: {} direct path(s) up", status->direct);
-          if (status->nat != (relayShown ? relayShown->nat : net::NatMapping::Unknown))
-            log::Info("relay: connection check: public {}{}, {}", status->publicAddress,
-                      status->portKept ? " (our own port)" : "",
-                      status->nat == net::NatMapping::Stable ? "direct connections likely"
-                                                             : "relay only (symmetric NAT)");
-          runtime.SetRelay(status->code.empty() ? "" : net::DisplayJoinCode(status->code),
-                           StatusText(*status));
-          runtime.SetRelayDetails({.kept = status->codeKept,
-                                   .check = std::string(net::DirectOutlook(*status)),
-                                   .direct = static_cast<std::int32_t>(status->direct)});
-          relayShown = status;
-        }
-      }
-      // The settings page's `direct`, and the co-op menu's New join code.
-      if (const bool direct = runtime.directOn; direct != directApplied) {
-        endpoint->SetDirect(direct);
-        directApplied = direct;
-      }
-      if (const auto asked = runtime.newCodeRequests.load(); asked != newCodesAsked) {
-        newCodesAsked = asked;
-        endpoint->NewRelayCode();
-      }
-
-      runtime.SetClockOffset(static_cast<std::int64_t>(endpoint->HostNowUs()) -
-                             static_cast<std::int64_t>(net::NowUs()));
-      if (auto request = runtime.TakeRecordingRequest())
-        Record(*request, *endpoint);
-      // Our V's state (the script tick) and pose (the animation job) come a
-      // few ms apart: the first waits up to kCoalesceUs for the other, so
-      // both go in one datagram (netcode.md: 32 bytes of headers saved 30
-      // times a second). Without a pose stream the state goes at once.
-      if (auto local = runtime.TakeLocal()) {
-        Story::Get().FilterLocal(*local); // a private scene: held where it began
-        if (!pendingLocal)
-          pendingSinceUs = net::NowUs();
-        pendingLocal = local;
-      }
-      // A private scene, or a game standing still (photo mode, a menu that
-      // stops it): no poses, so the others' puppet idles on its own graph.
-      if (auto pose = runtime.TakeLocalPose();
-          pose && !Story::Get().Private() && !Activities::Get().LocalFrozen()) {
-        if (!pendingPose && !pendingLocal)
-          pendingSinceUs = net::NowUs();
-        pendingPose = pose;
-        lastPoseUs = net::NowUs();
-      }
-      if (pendingLocal || pendingPose) {
-        const auto nowUs = net::NowUs();
-        const bool poseLive = lastPoseUs && nowUs - lastPoseUs < 200'000;
-        if ((pendingLocal && pendingPose) || (pendingLocal && !poseLive) ||
-            nowUs - pendingSinceUs >= kCoalesceUs) {
-          if (pendingLocal)
-            endpoint->SendLocalState(*std::exchange(pendingLocal, std::nullopt));
-          if (pendingPose)
-            endpoint->SendLocalPose(*std::exchange(pendingPose, std::nullopt));
-        }
-      }
-      for (const auto &pose : runtime.TakeActorPoses())
-        if (!Story::Get().Private())
-          endpoint->SendActorPose(pose);
-      for (const auto &sample : runtime.TakeRigPoses())
-        if (!Story::Get().Private() && sample.reference) {
-          endpoint->SendRigPose(sample.npc, sample.part, sample.hash, *sample.reference,
-                                sample.pose);
-          if (sample.trackReference && !sample.tracks.empty())
-            endpoint->SendRigTracks(sample.npc, sample.part, sample.trackHash,
-                                    *sample.trackReference, sample.tracks);
-        }
-      if (const auto camera = Story::Get().TakeCamera(); camera && !Story::Get().Private())
-        endpoint->SendSceneCamera(*camera);
-      if (auto appearance = runtime.TakeLocalAppearance()) {
-        lastAppearance = *appearance;
-        endpoint->SetLocalAppearance(std::move(*appearance));
-      }
-      if (auto held = runtime.TakeLocalHeld()) {
-        lastHeld = *held;
-        endpoint->SetLocalHeld(*held);
-      }
-      for (const auto &shot : runtime.TakeLocalShots())
-        endpoint->SendLocalShot(shot);
-      if (auto seat = runtime.TakeLocalSeat()) {
-        lastSeat = *seat;
-        endpoint->SetLocalSeat(*seat);
-      }
-      if (auto vehicle = runtime.TakeLocalVehicle())
-        endpoint->SendLocalVehicle(*vehicle);
-      if (auto transit = runtime.TakeLocalTransit()) {
-        lastTransit = *transit;
-        endpoint->SetLocalTransit(*transit);
-        log::Info("our ride {} (flags {:#x}, station {} next {})", static_cast<int>(transit->kind),
-                  transit->flags, transit->at, transit->next);
-      }
-      for (const auto &radio : runtime.TakeLocalRadios()) {
-        lastRadio = radio;
-        endpoint->SetLocalVehicleRadio(radio);
-      }
-      if (auto paused = runtime.TakeLocalPaused()) {
-        lastPaused = *paused;
-        endpoint->SetLocalPaused(*paused);
-        log::Info("our pause menu {}", *paused ? "opened: pausing everyone" : "closed");
-      }
-      if (auto time = runtime.TakeLocalTime()) {
-        lastTime = *time;
-        endpoint->SetLocalTimeEffect(*time);
-        log::Info("our time abilities {:#x} (world speed {:.2f})", time->abilities, time->scale);
-      }
-      if (auto away = runtime.TakeLocalElsewhere()) {
-        lastElsewhere = *away;
-        endpoint->SetLocalElsewhere(*away);
-        log::Info("our place {} (flags {:#x})", static_cast<int>(away->place), away->flags);
-      }
-      if (auto busy = Activities::Get().TakeLocal()) {
-        lastActivity = *busy;
-        endpoint->SetLocalActivity(*busy);
-        log::Info("our V busy {} (flags {:#x}, workspot {:#x})", static_cast<int>(busy->kind),
-                  busy->flags, busy->workspot);
-      }
-      for (const auto &message : Activities::Get().TakeOutbound())
-        std::visit(
-            [&](const auto &m) {
-              using M = std::decay_t<decltype(m)>;
-              if constexpr (std::is_same_v<M, SkipAsk>) {
-                const auto request = endpoint->AskTimeSkip(m.reason, m.fromSeconds, m.toSeconds);
-                log::Info("asked to skip time {} -> {} (request {}, reason {})", m.fromSeconds,
-                          m.toSeconds, request, static_cast<int>(m.reason));
-              } else if constexpr (std::is_same_v<M, SkipAnswer>) {
-                endpoint->AnswerTimeSkip(m.asker, m.request, m.accepted, m.why);
-              } else {
-                endpoint->WithdrawTimeSkip();
-              }
-            },
-            message);
-      if (auto world = runtime.TakeWorld())
-        endpoint->SetWorld(*world);
-      for (const auto &message : runtime.TakeNpcOutbox()) {
-        // (The record's owners follow at the next pass: `announced`.)
-        if (std::holds_alternative<proto::NpcSpawn>(message) ||
-            std::holds_alternative<proto::NpcGone>(message))
-          announced = true;
-        if (const auto *spawn = std::get_if<proto::NpcSpawn>(&message))
-          endpoint->SendNpcSpawn(*spawn);
-        else if (const auto *gone = std::get_if<proto::NpcGone>(&message))
-          endpoint->SendNpcGone(*gone);
-        else if (const auto *health = std::get_if<proto::NpcHealth>(&message))
-          endpoint->SendNpcHealth(*health);
-        else if (const auto *hit = std::get_if<proto::NpcHit>(&message))
-          endpoint->SendNpcHit(*hit);
-        else if (const auto *effect = std::get_if<proto::NpcEffect>(&message))
-          endpoint->SendNpcEffect(*effect);
-        else if (const auto *seat = std::get_if<proto::NpcSeat>(&message))
-          endpoint->SendNpcSeat(*seat);
-        else if (const auto *action = std::get_if<proto::NpcAction>(&message))
-          endpoint->SendNpcAction(*action);
-        else if (const auto *hold = std::get_if<proto::NpcHold>(&message))
-          endpoint->SendNpcHold(*hold);
-        else if (const auto *cue = std::get_if<proto::NpcCue>(&message))
-          endpoint->SendNpcCue(*cue);
-        else if (const auto *anims = std::get_if<proto::NpcAnims>(&message))
-          endpoint->SendNpcAnims(*anims);
-        else if (const auto *shot = std::get_if<proto::NpcShot>(&message))
-          endpoint->SendNpcShot(*shot);
-        else if (const auto *reaction = std::get_if<proto::NpcReaction>(&message))
-          endpoint->SendNpcReaction(*reaction);
-        else if (const auto *voice = std::get_if<proto::NpcVoice>(&message))
-          endpoint->SendNpcVoice(*voice);
-        else if (const auto *hit = std::get_if<proto::PlayerHit>(&message);
-                 hit && !endpoint->SendPlayerHit(*hit))
-          log::Info("hit on player {} dropped: not in the session, not our NPC's, or its game "
-                    "does not show it",
-                    hit->player);
-        else if (const auto *shot = std::get_if<proto::NpcShotAt>(&message);
-                 shot && !endpoint->SendNpcShotAt(*shot))
-          log::Info("shot at player {} dropped: not in the session, not our NPC's, or its game "
-                    "does not show it",
-                    shot->player);
-        else if (const auto *report = std::get_if<proto::ShotHit>(&message))
-          endpoint->SendShotHit(*report);
-      }
-      for (const auto &message : runtime.TakeHackOutbox()) {
-        if (const auto *hack = std::get_if<proto::NpcHack>(&message))
-          endpoint->SendNpcHack(*hack);
-        else if (const auto *state = std::get_if<proto::NpcHackState>(&message))
-          endpoint->SendNpcHackState(*state);
-        else if (const auto *status = std::get_if<proto::NpcStatus>(&message))
-          endpoint->SendNpcStatus(*status);
-        else if (const auto *player = std::get_if<proto::PlayerHack>(&message))
-          endpoint->SendPlayerHack(*player);
-        else if (const auto *car = std::get_if<proto::VehicleHack>(&message))
-          endpoint->SendVehicleHack(*car);
-        else if (const auto *street = std::get_if<proto::TrafficHack>(&message))
-          endpoint->SendTrafficHack(*street);
-      }
-      for (const auto &[player, reply] : runtime.TakeNpcReplies())
-        endpoint->SendNpcActionReply(player, reply);
-      // Our answers on hand-overs, after what our game said of its NPCs (a
-      // pin follows its spawn).
-      for (auto &answer : Regions::Get().TakeAnswers()) {
-        shared = true;
-        if (auto *state = std::get_if<proto::NpcHandoverState>(&answer)) {
-          log::Info("regions: npc {} handed over to player {}", state->npc, state->to);
-          endpoint->GiveNpc(std::move(*state));
-        } else if (const auto *refuse = std::get_if<RegionRefuse>(&answer)) {
-          endpoint->RefuseNpc(refuse->npc);
-        } else if (const auto *adopt = std::get_if<RegionAdopt>(&answer)) {
-          if (!adopt->accepted)
-            log::Warn("regions: npc {} could not be taken over, it goes", adopt->npc);
-          endpoint->AdoptNpc(adopt->npc, adopt->accepted);
-        } else if (const auto *pin = std::get_if<RegionPin>(&answer)) {
-          endpoint->PinNpc(pin->npc);
-        } else if (const auto *hold = std::get_if<RegionHeld>(&answer)) {
-          log::Info("regions: our region is {}",
-                    hold->held ? "held (a quest of our own runs here)" : "no longer held");
-          endpoint->SetRegionHold(hold->held);
-        }
-      }
-      if (shared && !ended) {
-        // What our game shows as proxies (the NPCs of the owners linked with
-        // us), and who runs every NPC of the session's record, ours too.
-        runtime.SetShared(endpoint->ProxiedNpcs(), endpoint->Players());
-        std::map<proto::NpcId, proto::PlayerId> owners;
-        for (const auto &[npc, spawn] : endpoint->SharedNpcs())
-          owners[npc] = endpoint->NpcOwner(npc);
-        Regions::Get().SetOwners(std::move(owners));
-        Regions::Get().SetLinked(endpoint->Linked());
-        Regions::Get().SetGroup(endpoint->RegionLeader(), endpoint->RegionHolders());
-      }
-      // Who runs each area changes with where the Vs stand (UpdateAreas, each
-      // arbitration), not only with what sets `shared`: read at the links'
-      // change, before the next arbitration, a guest kept its own area while
-      // it stood 2 m from the host's V, and ran its own traffic lights
-      // (pair-traffic-lights, b32).
-      if (!ended && endpoint->AreaOwners() != areasSaid) {
-        areasSaid = endpoint->AreaOwners();
-        Regions::Get().SetAreas(areasSaid);
-      }
-      // How far our V stands from the host's, every pass: the quest freeze
-      // asks whose world leads here as a side character's conversation
-      // starts (Regions::OwnLeadsNow), right after a teleport too.
-      if (!ended)
-        Regions::Get().SetHostApart(
-            endpoint->You(), endpoint->PlayersApart(endpoint->You(), endpoint->HostPlayer()));
-      for (auto &npcs : runtime.TakeNpcStates())
-        endpoint->SendNpcStates(std::move(npcs.states), npcs.partial);
-      // The street: what its owner says of its vehicles, then where they are.
-      bool streetSaid = false;
-      for (const auto &message : runtime.TakeStreetOutbox()) {
-        if (const auto *spawn = std::get_if<proto::TrafficSpawn>(&message)) {
-          endpoint->SendTrafficSpawn(*spawn);
-          streetSaid = true;
-        } else if (const auto *gone = std::get_if<proto::TrafficGone>(&message)) {
-          endpoint->SendTrafficGone(*gone);
-          runtime.ForgetTraffic(gone->id);
-          streetSaid = true;
-        } else if (const auto *status = std::get_if<proto::TrafficStatus>(&message)) {
-          endpoint->SendTrafficStatus(*status);
-          streetSaid = true;
-        } else if (const auto *hit = std::get_if<proto::TrafficHit>(&message)) {
-          endpoint->SendTrafficHit(*hit);
-        } else if (const auto *claim = std::get_if<proto::TrafficClaim>(&message)) {
-          endpoint->ClaimTraffic(claim->id, claim->seat);
-          streetSaid = true;
-        } else if (const auto *given = std::get_if<proto::TrafficHandoverState>(&message)) {
-          log::Info("street: vehicle {:#x} given to player {}", given->id, given->to);
-          endpoint->GiveTraffic(*given);
-          streetSaid = true;
-        } else if (const auto *done = std::get_if<proto::TrafficHandoverDone>(&message)) {
-          endpoint->AnswerTraffic(done->id, done->accepted);
-          streetSaid = true;
-        } else if (const auto *crime = std::get_if<proto::Crime>(&message);
-                   crime && !endpoint->SendCrime(*crime)) {
-          log::Info("crime of player {} dropped: not a guest in the session", crime->player);
-        }
-      }
-      if (streetSaid)
-        ShareStreet(runtime, *endpoint);
-      for (auto &cars : runtime.TakeTrafficStates())
-        endpoint->SendTrafficStates(std::move(cars));
-      // Vehicle combat: what our game says of its vehicles and our V in them.
-      for (auto &message : runtime.TakeWheelsOutbox())
-        std::visit(
-            [&](auto &m) {
-              using M = std::decay_t<decltype(m)>;
-              if constexpr (std::is_same_v<M, proto::VehicleDamage>)
-                endpoint->SetVehicleDamage(m);
-              else if constexpr (std::is_same_v<M, proto::VehicleHit>)
-                endpoint->SendVehicleHit(m);
-              else if constexpr (std::is_same_v<M, proto::VehicleExit>)
-                endpoint->SendVehicleExit(m);
-              else if constexpr (std::is_same_v<M, proto::VehicleCombat>)
-                endpoint->SetLocalVehicleCombat(m);
-              else if constexpr (std::is_same_v<M, proto::MountedFire>)
-                endpoint->SendMountedFire(m);
-              else if constexpr (std::is_same_v<M, proto::GunnerRequest>)
-                endpoint->AskGunner(m.vehicle, m.seat, m.leave);
-              else if constexpr (std::is_same_v<M, proto::Gunner>)
-                endpoint->FreeGunner(m.vehicle); // our game could not seat them
-              else if constexpr (std::is_same_v<M, proto::GunnerAim>)
-                endpoint->SendGunnerAim(m);
-              else if constexpr (std::is_same_v<M, proto::VehicleBump>)
-                endpoint->SendVehicleBump(m);
-              else if constexpr (std::is_same_v<M, proto::NpcRam>)
-                endpoint->SendNpcRam(m);
-              else if constexpr (std::is_same_v<M, proto::Chase>)
-                endpoint->SendChase(m);
-            },
-            message);
-      if (auto heat = runtime.TakeLocalHeat()) {
-        lastHeat = heat;
-        if (heat->stage == 0)
-          lastHeat.reset();
-        endpoint->SetLocalHeat(*heat);
-        log::Info("our wanted level {} (state {})", heat->stage, static_cast<int>(heat->state));
-      }
-      if (auto awareness = runtime.TakeNpcAwareness())
-        endpoint->SendNpcAwareness(std::move(*awareness));
-      if (auto stealth = runtime.TakeLocalStealth()) {
-        lastStealth = *stealth;
-        endpoint->SetLocalStealth(*stealth);
-      }
-      for (const auto &noise : runtime.TakeLocalNoises())
-        endpoint->SendNoise(noise);
-      for (auto &[message, to] : Story::Get().TakeOutbound()) {
-        // Listen in (scene-replay.md §14): our conversation, not the story's.
-        if (std::holds_alternative<proto::ListenScene>(message) ||
-            std::holds_alternative<proto::ListenLine>(message))
-          endpoint->SendListen(std::move(message));
-        else
-          endpoint->SendStory(std::move(message), to);
-      }
-      for (auto &message : Comms::Get().TakeOutbound()) {
-        if (auto *mark = std::get_if<proto::Mark>(&message))
-          endpoint->SendMark(*mark);
-        else if (auto *tag = std::get_if<proto::Tag>(&message))
-          endpoint->SendTag(std::move(*tag));
-        else if (auto *link = std::get_if<proto::Link>(&message))
-          endpoint->SetLocalLink(std::move(*link));
-        else if (const auto *waypoint = std::get_if<proto::Waypoint>(&message))
-          endpoint->SetLocalWaypoint(*waypoint);
-        else if (const auto *decline = std::get_if<proto::LinkDecline>(&message))
-          endpoint->SendLinkDecline(*decline);
-      }
-      // Other mods: what our game shows of others' records, names asked for.
-      for (const auto &told : ModRecords::Get().TakeTold())
-        endpoint->SendSubstitutes(told);
-      for (const auto player : ModRecords::Get().TakeNameAsks())
-        endpoint->AskModNames(player);
-      for (auto &message : runtime.TakeRegroupOutbox()) {
-        if (auto *offer = std::get_if<proto::Regroup>(&message))
-          endpoint->SendRegroup(std::move(*offer));
-        else if (const auto *answer = std::get_if<proto::RegroupAnswer>(&message))
-          endpoint->SendRegroupAnswer(*answer);
-      }
-      for (auto &message : runtime.TakeDeviceOutbox()) {
-        if (const auto *state = std::get_if<proto::DeviceState>(&message)) {
-          if (state->how == proto::kDeviceAsk)
-            endpoint->AskDevice(*state);
-          else
-            endpoint->ReportDevice(*state);
-        } else if (const auto *use = std::get_if<proto::DeviceUse>(&message)) {
-          endpoint->UseDevice(*use);
-        } else if (const auto *hack = std::get_if<proto::DeviceHack>(&message)) {
-          endpoint->SendDeviceHack(*hack);
-        }
-      }
-      for (const auto &message : runtime.TakeObjectOutbox()) {
-        if (const auto *fracture = std::get_if<proto::Fracture>(&message))
-          endpoint->SendFracture(*fracture);
-        else if (const auto *fire = std::get_if<proto::DeviceFire>(&message))
-          endpoint->SendDeviceFire(*fire);
-        else if (const auto *hands = std::get_if<proto::TurretHands>(&message))
-          endpoint->SendTurretHands(*hands);
-        else if (const auto *states = std::get_if<proto::PropStates>(&message))
-          endpoint->SendPropStates(*states);
-        else if (const auto *rest = std::get_if<proto::PropRest>(&message))
-          endpoint->SendPropRest(*rest);
-        else if (const auto *push = std::get_if<proto::PropPush>(&message))
-          endpoint->SendPropPush(*push);
-        else if (const auto *refused = std::get_if<proto::PropRefused>(&message))
-          endpoint->SendPropRefused(*refused);
-      }
-      // Another V's pushes our script took no word of in time (our world
-      // stands still: a menu, our V's death screen, a loading screen):
-      // answered, theirs to say, never left to wait (props::PushUnheard).
-      for (const auto &push : runtime.TakeUnheardPushes(net::NowUs())) {
-        log::Info("props: player {}'s push on {:x} part {}: our world took no word of it in "
-                  "{} ms: answered, theirs to say",
-                  push.player, push.entity, push.part, props::kPushUnheardUs / 1000);
-        endpoint->SendPropRefused({.player = push.player,
-                                   .entity = push.entity,
-                                   .part = push.part,
-                                   .reason = proto::PropRefusal::Late});
-      }
-      // Past the session's full record the oldest rests are forgotten: a
-      // player who comes later sees such a prop where its sector puts it
-      // (props.md), a lesser path, told.
-      if (const auto refused = endpoint->Props().Refused(); refused > propsUnrecorded) {
-        propsUnrecorded = refused;
-        Degradations::Get().Fallback(
-            "prop not recorded",
-            std::format("the session's record of moved props is full ({} kept): the {} oldest "
-                        "forgotten",
-                        endpoint->Props().Size(), refused));
-      }
-      if (const auto forgotten = endpoint->Fractures().Forgotten(); forgotten > piecesForgotten) {
-        piecesForgotten = forgotten;
-        Degradations::Get().Fallback(
-            "prop not recorded",
-            std::format("the session's record of broken pieces is full ({} kept): the {} oldest "
-                        "forgotten",
-                        endpoint->Fractures().Size(), forgotten));
-      }
-      // A device word past the plugin's queues (the game takes a page a
-      // tick, devices::kDevicePage): lost, so told.
-      // A guest asks the host's record again (DeviceSet: its endpoint's
-      // record, which had the words, is replaced, so the game hears them
-      // anew): its digest matched the host's and nothing else would have
-      // put the copies right until each device came into its world again.
-      // At most every 10 s, owed until then.
-      if (const auto dropped = runtime.TakeDevicesDropped(); dropped > 0) {
-        devicesResyncOwed = devicesResyncOwed || !endpoint->IsHost();
-        Degradations::Get().Fallback(
-            "device not matched",
-            std::format("{} device word(s) did not fit the plugin's queues: {}", dropped,
-                        endpoint->IsHost() ? "those devices stay as our game has them"
-                                           : "the host's device record asked again"));
-      }
-      if (devicesResyncOwed && endpoint->IsJoined() && !endpoint->IsHost() &&
-          net::NowUs() - devicesResyncUs >= 10'000'000) {
-        devicesResyncOwed = false;
-        devicesResyncUs = net::NowUs();
-        endpoint->AskResync(proto::kDomainDevices);
-      }
-      if (const auto refused = endpoint->Devices().Refused(); refused > devicesUnrecorded) {
-        devicesUnrecorded = refused;
-        Degradations::Get().Fallback(
-            "device not recorded",
-            std::format("the session's record of devices is full ({} kept): {} new ones not kept",
-                        endpoint->Devices().Size(), refused));
-      }
-      if (const auto refused = endpoint->WorldItemsRefused(); refused > bagsUnrecorded) {
-        bagsUnrecorded = refused;
-        Degradations::Get().Fallback(
-            "loot not shared",
-            std::format("the session's record of dropped bags is full: {} bag(s) left in their "
-                        "dropper's world alone",
-                        refused));
-      }
-      runtime.SetFractureRecord(static_cast<std::uint32_t>(endpoint->Fractures().Size()),
-                                endpoint->Fractures().Digest());
-      for (auto &breach : runtime.TakeBreachOutbox()) {
-        log::Info("breach: ours of network {:x} ({:#x}), npc {}: {} daemon(s), {} trap(s), "
-                  "flags {:#x}",
-                  breach.entity, breach.cls, breach.npc, breach.programs.size(),
-                  breach.traps.size(), breach.flags);
-        endpoint->SendBreach(std::move(breach));
-      }
-      for (auto &message : runtime.TakeLootOutbox()) {
-        if (auto *item = std::get_if<proto::WorldItem>(&message))
-          endpoint->DropWorldItem(std::move(*item));
-        else if (const auto *taken = std::get_if<proto::WorldItemTaken>(&message))
-          endpoint->TakeWorldItem(taken->id, taken->stack);
-        else if (const auto *shared = std::get_if<proto::SharedItem>(&message))
-          endpoint->SendSharedItem(*shared);
-      }
-      if (auto vitals = runtime.TakeLocalVitals()) {
-        lastVitals = *vitals;
-        endpoint->SetLocalVitals(*vitals);
-        log::Info("our V: life {} (flags {:#x})", static_cast<int>(vitals->life), vitals->flags);
-      }
-      for (const auto &revive : runtime.TakeLocalRevives())
-        endpoint->SendRevive(revive);
-      if (auto presence = PresenceState::Get().TakeLocal()) {
-        lastPresence = *presence;
-        endpoint->SetLocalPresence(*presence);
-      }
-      for (const auto &cue : PresenceState::Get().TakeLocalCues())
-        endpoint->SendLocalCue(cue);
-      for (const auto &hit : PresenceState::Get().TakeLocalHitsTaken())
-        endpoint->SendLocalHitTaken(hit);
-      if (auto visuals = PresenceState::Get().TakeStatusVisuals()) {
-        lastStatusVisuals = *visuals;
-        endpoint->SetLocalStatusVisuals(std::move(*visuals));
-      }
-      if (!ended)
-        PublishLives(*endpoint);
-      // Guest: the host's card (its host ID on the relay), kept on its recent
-      // entry once its name is known, and our V noted for it by the ID.
-      if (!endpoint->IsHost())
-        if (const auto card = endpoint->HostCardHeard(); card && card != cardNoted) {
-          const auto host = endpoint->Players().find(endpoint->HostPlayer());
-          if (host != endpoint->Players().end() && !host->second.name.empty()) {
-            cardNoted = card;
-            const auto id = net::HostIdText(card->id);
-            runtime.NoteRecentHostId(hosts::CardTarget(JoinedOf(config)), host->second.name, id);
-            campaign::JoinedWith(campaigns::HostOfId(id));
-            log::Info("the host's ID heard: {}…", id.substr(0, 8));
+          using E = std::decay_t<decltype(e)>;
+          if constexpr (std::is_same_v<E, events::Joined>) {
+            log::Info("in the session as player {} (host {}{})", e.you, e.host,
+                      endpoint->ThroughRelay() ? ", through the relay" : "");
+            if (const auto secret = endpoint->RelaySessionSecret()) {
+              relaySecret = secret;
+              if (const auto relay = endpoint->Relay())
+                relayAt = relay->at;
+            }
+            wasIn = true;
+            // Our ids from now on: past any the session's record held
+            // under our player id (an earlier run of our game that
+            // crashed, a player that left: heirs may still run those).
+            if (!endpoint->IsHost()) {
+              const auto floors = endpoint->WelcomeFloors();
+              SeedNpcIds(floors.npc);
+              SeedTrafficIds(floors.traffic);
+            }
+            // A host whose game does not seal: said, as any lesser path.
+            if (!endpoint->IsHost() && config.seal) {
+              const auto sealed = endpoint->SealOf(e.host);
+              if (sealed && sealed->state == net::SealState::Plain)
+                Degradations::Get().Start(
+                    "unsealed",
+                    "the host's game does not seal: our traffic with it is not encrypted");
+              log::Info("session: {} with the host at {}",
+                        sealed && sealed->state == net::SealState::Sealed ? "sealed" : "not sealed",
+                        sealed ? sealed->address : "?");
+            }
+            // Nothing silent: one line at the session's start and end,
+            // and the player is told again what holds.
+            Degradations::Get().BeginSession();
+            if (const auto line = Degradations::Get().Local().Summary(); line == "degraded: none")
+              log::Info("session start: {}", line);
+            else
+              log::Warn("session start: {}", line);
+            runtime.NotePlayerName(e.you, config.name);
+            runtime.SetYou(e.you);
+            Recording::Get().Joined(endpoint->IsHost(), e.you, e.host);
+            runtime.PushEvent({ScriptEvent::Kind::InSession, e.you, {}, body});
+            Publish(SessionStatus::State::InSession, {}, endpoint.get());
+            // Joined: worth offering again (the host's name comes with the
+            // roster), on the entry of the way we came (hosts::WelcomedBy):
+            // a host-ID join moves that host's line first, never adds an
+            // address row; a code's waits for the host's name.
+            if (!endpoint->IsHost()) {
+              using Entry = hosts::Welcome::Entry;
+              const auto entry = hosts::WelcomedBy(JoinedOf(config), {}).entry;
+              if (entry == Entry::ById)
+                runtime.RememberHostById(config.hostId, {});
+              else if (entry == Entry::ByAddress)
+                runtime.RememberHost({config.address, config.port}, {});
+            }
+            shared = true;
+            Story::Get().PushInbound(
+                {.kind = StoryInbound::Kind::InSession, .player = e.you, .host = e.host});
+            Comms::Get().PushInbound({.kind = CommsInbound::Kind::InSession, .player = e.you});
+          } else if constexpr (std::is_same_v<E, events::PlayerJoined>) {
+            log::Info("{} joined (player {}, body {})", e.player.name, e.player.id,
+                      static_cast<int>(e.player.body));
+            runtime.NotePlayerName(e.player.id, e.player.name);
+            if (const auto sealed = endpoint->SealOf(e.player.id);
+                endpoint->IsHost() && config.seal && sealed &&
+                sealed->state == net::SealState::Plain && unsealed.insert(e.player.id).second)
+              Degradations::Get().Start(
+                  "unsealed", std::format("{}'s game does not seal: our traffic with it is not "
+                                          "encrypted",
+                                          e.player.name));
+            // The host, offered again next time, and our V as the one
+            // we join it with (campaigns.hpp): by address, or by its
+            // name when we came with a join code; by its ID when we
+            // came by it (hosts::WelcomedBy).
+            const auto welcome = hosts::WelcomedBy(JoinedOf(config), e.player.name);
+            using Entry = hosts::Welcome::Entry;
+            if (welcome.entry == Entry::ById)
+              runtime.RememberHostById(config.hostId, e.player.name);
+            else if (welcome.entry == Entry::ByAddress)
+              runtime.RememberHost({config.address, config.port}, e.player.name);
+            else if (welcome.entry == Entry::ByCode)
+              runtime.RememberCodeHost(config.joinCode, e.player.name);
+            // The host's seal key, proven: pinned for the next join.
+            if (const auto sealed = endpoint->SealOf(e.player.id);
+                sealed && sealed->state == net::SealState::Sealed && sealed->hostStatic)
+              runtime.NoteSealKey(JoinedOf(config), e.player.name, *sealed->hostStatic);
+            if (!welcome.key.empty())
+              campaign::JoinedWith(welcome.key);
           }
-        }
-      for (auto &message : TradeLink::Get().TakeOutbound())
-        endpoint->SendTrade(message);
-      for (auto &message : Combat::Get().TakeOutbound()) {
-        if (const auto *lend = std::get_if<proto::CarLend>(&message))
-          lastLend = *lend;
-        if (const auto *paint = std::get_if<proto::CarPaint>(&message))
-          lastPaint = *paint;
-        if (const auto *car = std::get_if<proto::OwnCar>(&message))
-          lastOwnCar = *car;
-        if (!endpoint->SendCombat(message))
-          if (const auto *area = std::get_if<proto::AreaHit>(&message))
-            log::Info("hit on player {} dropped: not in the session, or friendly fire is off",
-                      area->player);
+          shared = true;
+          runtime.PushEvent(
+              {ScriptEvent::Kind::PlayerJoined, e.player.id, e.player.name, e.player.body});
+          Story::Get().PushInbound({.kind = StoryInbound::Kind::Joined, .player = e.player.id});
+          Comms::Get().PushInbound({.kind = CommsInbound::Kind::Joined, .player = e.player.id});
+              } else if constexpr (std::is_same_v<E, events::PlayerLeft>) {
+          log::Info("player {} left", e.player);
+          if (unsealed.erase(e.player) && unsealed.empty() && config.seal)
+            Degradations::Get().End("unsealed");
+          shared = true;
+          runtime.ForgetRemote(e.player);
+          runtime.PushEvent({ScriptEvent::Kind::PlayerLeft, e.player, {}, {}});
+          // Its car's paint goes with it (a namesake's car is stock).
+          Combat::Get().PushInbound(proto::CarPaint{.player = e.player});
+          // And its summoned car: no one's now (its copy stays parked).
+          Combat::Get().PushInbound(proto::OwnCar{.player = e.player});
+          // And what its game ran without.
+          Combat::Get().PushInbound(proto::Degraded{.player = e.player});
+          Story::Get().PushInbound({.kind = StoryInbound::Kind::Left, .player = e.player});
+          Comms::Get().PushInbound({.kind = CommsInbound::Kind::Left, .player = e.player});
+              } else if constexpr (std::is_same_v<E, events::NamedAs>) {
+          // Another player has our name: the session shows us as "V (2)".
+          log::Info("the session shows us as {} ({} is taken)", e.shown, e.asked);
+          runtime.NotePlayerName(endpoint->You(), e.shown);
+          runtime.PushEvent({ScriptEvent::Kind::Renamed, endpoint->You(), e.shown, {}});
+              } else if constexpr (std::is_same_v<E, events::PlayerReturned>) {
+          // Its puppet and seat stay; its new game sends its look again.
+          log::Info("{} is back on a new connection (player {})", e.player.name, e.player.id);
+              } else if constexpr (std::is_same_v<E, events::RemoteInstall>) {
+          // Another player's game against ours: told on screen, kept
+          // for the menu and the report; never a reason to refuse.
+          log::Info("{} (player {}) runs tandem {}, game {}, scripts {:016x}, tweaks "
+                    "{:016x}, {} other mod(s) {:016x}",
+                    e.name, e.player, e.install.build,
+                    e.install.game.empty() ? "?" : e.install.game, e.install.scripts,
+                    e.install.tweaks, e.install.modCount, e.install.mods);
+          for (const auto &line : e.differences) {
+            runtime.NoteDifference(line);
+            summary.notes.push_back(line);
+            Notice(line, line, 600'000'000);
+          }
+              } else if constexpr (std::is_same_v<E, events::RemoteMods>) {
+          ModRecords::Get().OnCompared(e);
+          if (e.comparison.Differ())
+            summary.notes.push_back(mods::Describe(e.comparison, e.name));
+              } else if constexpr (std::is_same_v<E, events::ModNamesFrom>) {
+          ModRecords::Get().OnNames(e);
+              } else if constexpr (std::is_same_v<E, events::SubstitutesFrom>) {
+          ModRecords::Get().OnSeen(e);
+              } else if constexpr (std::is_same_v<E, events::JoinRefused>) {
+          // Anyone who reaches the port is refused as often as it asks,
+          // under as many names: what is kept and shown of it is bounded
+          // (a notice every 5 s at most, 64 notes in the report).
+          runtime.NoteDifference(e.notice);
+          if (summary.notes.size() < 64)
+            summary.notes.push_back(e.notice);
+          if (notices.Allow("refused", net::NowUs(), 5'000'000))
+            Notice("refused " + e.name, e.notice);
+              } else if constexpr (std::is_same_v<E, events::RemoteState>) {
+          runtime.PushRemote(e.state, e.recovered);
+              } else if constexpr (std::is_same_v<E, events::RemotePose>) {
+          runtime.PushRemotePose(e.pose);
+              } else if constexpr (std::is_same_v<E, events::HostActorPose>) {
+          runtime.PushActorPose(e.pose);
+              } else if constexpr (std::is_same_v<E, events::RemoteHeld>) {
+          runtime.PushRemoteHeld(e.held);
+              } else if constexpr (std::is_same_v<E, events::RemoteShot>) {
+          runtime.PushRemoteShot(e.shot);
+              } else if constexpr (std::is_same_v<E, events::RemoteSeat>) {
+          log::Info("player {}: seat {:#x} in vehicle {:#x} of player {}", e.seat.player,
+                    e.seat.seat, e.seat.vehicle, e.seat.owner);
+          runtime.PushRemoteSeat(e.seat);
+              } else if constexpr (std::is_same_v<E, events::RemoteVehicle>) {
+          runtime.PushRemoteVehicle(e.vehicle);
+              } else if constexpr (std::is_same_v<E, events::RemoteTransit>) {
+          log::Info("player {}: ride {} (flags {:#x}, station {} next {}, seat {:#x})",
+                    e.transit.player, static_cast<int>(e.transit.kind), e.transit.flags,
+                    e.transit.at, e.transit.next, e.transit.seat);
+          runtime.PushRemoteTransit(e.transit);
+              } else if constexpr (std::is_same_v<E, events::HostNpcSeat>) {
+          runtime.PushNpcEvent({.kind = NpcEvent::Kind::Seat,
+                                .spawn = {.npc = e.seat.npc, .appearance = e.seat.seat},
+                                .player = e.seat.owner});
+              } else if constexpr (std::is_same_v<E, events::RemoteVehicleRadio>) {
+          log::Info("player {}: car radio {}, station {}, track {:#x}{}", e.radio.player,
+                    e.radio.on ? "on" : "off", e.radio.station, e.radio.track,
+                    e.radio.trackStartUs ? " (start known)" : "");
+          runtime.PushRemoteRadio(e.radio);
+              } else if constexpr (std::is_same_v<E, events::HostWorld>) {
+          runtime.PushHostWorld(e.world);
+              } else if constexpr (std::is_same_v<E, events::HostNpcSpawn>) {
+          shared = true;
+          runtime.PushNpcEvent({NpcEvent::Kind::Spawn, e.spawn, 0});
+              } else if constexpr (std::is_same_v<E, events::HostNpcGone>) {
+          shared = true;
+          runtime.PushNpcEvent({.kind = NpcEvent::Kind::Gone,
+                                .spawn = {.npc = e.gone.npc},
+                                .reason = e.gone.reason,
+                                .player = e.gone.killer,
+                                .flags = e.gone.flags});
+          runtime.ForgetRemote(kNpcPuppetBase + e.gone.npc);
+              } else if constexpr (std::is_same_v<E, events::HostNpcHealth>) {
+          runtime.PushNpcEvent({.kind = NpcEvent::Kind::Health,
+                                .spawn = {.npc = e.health.npc},
+                                .amount = e.health.health,
+                                .flags = e.health.flags});
+              } else if constexpr (std::is_same_v<E, events::NpcEffectBy>) {
+          for (const auto effect : e.effect.effects)
+            runtime.PushNpcEvent({.kind = NpcEvent::Kind::Effect,
+                                  .spawn = {.npc = e.effect.npc, .record = effect},
+                                  .player = e.effect.player,
+                                  .flags = static_cast<std::uint8_t>(e.effect.by >> 8),
+                                  .attacker = e.effect.attacker,
+                                  .source = e.effect.source});
+              } else if constexpr (std::is_same_v<E, events::NpcHitBy>) {
+          // An older guest's hit: applied as a strike (Outcomes.reds).
+          Combat::Get().PushInbound(combat::FromHit(e.hit));
+              } else if constexpr (std::is_same_v<E, events::Combat>) {
+          // A street race's word: Races.reds (activity.hpp), not the hits'.
+          if (const auto *race = std::get_if<proto::Race>(&e.message))
+            Activities::Get().PushRace({.kind = RaceNote::Kind::Heard, .race = *race});
+          // Another game's traffic lights: Lights.reds (TandemStreet).
+          else if (const auto *lights = std::get_if<proto::TrafficLights>(&e.message))
+            runtime.PushLights(*lights);
+          // A body's rest: drawn on our copy (Corpses.reds).
+          else if (const auto *corpse = std::get_if<proto::CorpsePose>(&e.message))
+            runtime.PushCorpsePose(*corpse);
+          else {
+            // The host's save load: forgotten here at once, not when
+            // the scripts drain the inbox (TandemFight.TakeEvents runs
+            // in TandemOutcomes.Tick, after TandemNpcs.Share): the
+            // host's new scripts' first share asked DiedBy before it,
+            // and buried for good every NPC of the old world's deaths
+            // that its reload ran again (a replayed fight's enemies,
+            // its quest waiting on them). Applied again in its order
+            // with the inbox (an older death or vendor still there is
+            // below the new floor, or forgotten again).
+            if (const auto *rewound = std::get_if<proto::WorldRewound>(&e.message)) {
+              Regions::Get().Rewind(rewound->deaths);
+              Combat::Get().ForgetDeadVendors();
+            }
+            Combat::Get().PushInbound(e.message);
+          }
+              } else if constexpr (std::is_same_v<E, events::Trade>) {
+          TradeLink::Get().PushInbound(e.message);
+              } else if constexpr (std::is_same_v<E, events::NpcActionBy>) {
+          const auto &a = e.action;
+          runtime.PushActionEvent({.kind = ActionEvent::Kind::Request,
+                                   .npc = a.npc,
+                                   .player = a.player,
+                                   .action = static_cast<std::uint8_t>(a.kind),
+                                   .name = a.name,
+                                   .item = a.item,
+                                   .amount = a.amount,
+                                   .direction = a.direction});
+              } else if constexpr (std::is_same_v<E, events::NpcActionAnswered>) {
+          const auto &r = e.reply;
+          runtime.PushActionEvent({.kind = ActionEvent::Kind::Reply,
+                                   .npc = r.npc,
+                                   .action = static_cast<std::uint8_t>(r.kind),
+                                   .accepted = r.accepted,
+                                   .reason = r.reason});
+              } else if constexpr (std::is_same_v<E, events::HostNpcHold>) {
+          const auto &h = e.hold;
+          runtime.PushActionEvent({.kind = ActionEvent::Kind::Hold,
+                                   .npc = h.npc,
+                                   .player = h.player,
+                                   .action = static_cast<std::uint8_t>(h.how),
+                                   .name = h.name});
+              } else if constexpr (std::is_same_v<E, events::HostNpcCue>) {
+          runtime.PushActionEvent({.kind = ActionEvent::Kind::Cue,
+                                   .npc = e.cue.npc,
+                                   .player = e.cue.player,
+                                   .action = static_cast<std::uint8_t>(e.cue.cue)});
+              } else if constexpr (std::is_same_v<E, events::NpcHackBy>) {
+          runtime.PushHackEvent({.kind = HackEvent::Kind::Upload,
+                                 .npc = e.hack.npc,
+                                 .player = e.hack.player,
+                                 .action = e.hack.action,
+                                 .flags = e.hack.flags,
+                                 .seconds = static_cast<float>(e.hack.uploadMs) / 1000.f});
+              } else if constexpr (std::is_same_v<E, events::HostNpcHackState>) {
+          runtime.PushHackEvent({.kind = HackEvent::Kind::State,
+                                 .npc = e.state.npc,
+                                 .player = e.state.player,
+                                 .action = e.state.action,
+                                 .state = static_cast<std::int32_t>(e.state.step),
+                                 .seconds = static_cast<float>(e.state.uploadMs) / 1000.f});
+              } else if constexpr (std::is_same_v<E, events::HostNpcStatus>) {
+          runtime.PushHackEvent({.kind = HackEvent::Kind::Status,
+                                 .npc = e.status.npc,
+                                 .player = e.status.player,
+                                 .action = e.status.effect,
+                                 .state = e.status.applied ? 1 : 0});
+              } else if constexpr (std::is_same_v<E, events::HostPlayerHack>) {
+          log::Info("npc {} hacks our V ({:#x})", e.hack.npc, e.hack.action);
+          runtime.PushHackEvent({.kind = HackEvent::Kind::PlayerHack,
+                                 .npc = e.hack.npc,
+                                 .player = e.hack.player,
+                                 .action = e.hack.action,
+                                 .flags = e.hack.flags});
+              } else if constexpr (std::is_same_v<E, events::VehicleHackOn>) {
+          log::Info("player {} hacked the car we drive ({})", e.hack.player,
+                    static_cast<int>(e.hack.hack));
+          runtime.PushHackEvent({.kind = HackEvent::Kind::Car,
+                                 .player = e.hack.player,
+                                 .state = static_cast<std::int32_t>(e.hack.hack),
+                                 .seconds = e.hack.seconds});
+              } else if constexpr (std::is_same_v<E, events::TrafficHacked>) {
+          log::Info("player {} hacked vehicle {:#x} ({}, {:.1f} s{})", e.hack.player, e.hack.id,
+                    static_cast<int>(e.hack.hack), e.hack.seconds, e.ours ? ", ours to apply" : "");
+          runtime.PushHackEvent({.kind = HackEvent::Kind::Traffic,
+                                 .npc = e.hack.id,
+                                 .player = e.hack.player,
+                                 .state = static_cast<std::int32_t>(e.hack.hack),
+                                 .flags = e.ours ? 1 : 0,
+                                 .seconds = e.hack.seconds});
+              } else if constexpr (std::is_same_v<E, events::HitByNpc>) {
+          runtime.PushPlayerHit(e.hit);
+              } else if constexpr (std::is_same_v<E, events::ShotAtUs>) {
+          runtime.PushShotAt(e.shot);
+              } else if constexpr (std::is_same_v<E, events::ShotHitBy>) {
+          runtime.PushShotHit(e.hit);
+              } else if constexpr (std::is_same_v<E, events::TrafficSpawned>) {
+          street = true;
+          runtime.PushStreetEvent(
+              {.kind = StreetEvent::Kind::Spawn, .spawn = e.spawn, .flags = e.spawn.flags});
+              } else if constexpr (std::is_same_v<E, events::TrafficMoved>) {
+          runtime.PushTrafficStates(e.states);
+              } else if constexpr (std::is_same_v<E, events::TrafficLeft>) {
+          street = true;
+          if (e.gone.reason == proto::kTrafficTaken)
+            log::Info("street: vehicle {:#x} is player {}'s car now", e.gone.id, e.gone.player);
+          runtime.PushStreetEvent({.kind = StreetEvent::Kind::Gone,
+                                   .spawn = {.id = e.gone.id},
+                                   .reason = e.gone.reason,
+                                   .player = e.gone.player});
+          runtime.ForgetTraffic(e.gone.id);
+              } else if constexpr (std::is_same_v<E, events::TrafficChanged>) {
+          street = true;
+          runtime.PushStreetEvent({.kind = StreetEvent::Kind::Status,
+                                   .spawn = {.id = e.status.id},
+                                   .flags = e.status.flags,
+                                   .amount = e.status.health});
+              } else if constexpr (std::is_same_v<E, events::TrafficGive>) {
+          street = true;
+          log::Info("street: the host asks us to give vehicle {:#x} to player {}", e.id, e.to);
+          runtime.PushStreetEvent(
+              {.kind = StreetEvent::Kind::Give, .spawn = {.id = e.id}, .player = e.to});
+              } else if constexpr (std::is_same_v<E, events::TrafficTake>) {
+          street = true;
+          const auto &s = e.state;
+          log::Info("street: vehicle {:#x} is ours now (from player {}{})", s.id, s.from,
+                    (s.handover & proto::kHandoverInherited) ? ", inherited" : "");
+          // Ours to move now: the giver's track is of no use (a new one
+          // starts if it is ever another game's again).
+          runtime.ForgetTraffic(s.id);
+          runtime.PushStreetEvent({.kind = StreetEvent::Kind::Take,
+                                   .spawn = {.id = s.id,
+                                             .position = s.position,
+                                             .orientation = s.orientation,
+                                             .flags = s.flags},
+                                   .flags = s.flags,
+                                   .reason = s.handover,
+                                   .player = s.from,
+                                   .amount = s.health,
+                                   .vector = s.velocity});
+              } else if constexpr (std::is_same_v<E, events::TrafficOwnerChanged>) {
+          street = true;
+          log::Info("street: vehicle {:#x} is run by player {} now (was {})", e.id, e.owner, e.was);
+          runtime.PushStreetEvent({.kind = StreetEvent::Kind::Owner,
+                                   .spawn = {.id = e.id},
+                                   .reason = static_cast<std::int32_t>(e.was),
+                                   .player = e.owner});
+              } else if constexpr (std::is_same_v<E, events::TrafficHitBy>) {
+          runtime.PushStreetEvent({.kind = StreetEvent::Kind::Hit,
+                                   .spawn = {.id = e.hit.id, .position = e.hit.position},
+                                   .flags = e.hit.flags,
+                                   .player = e.hit.player,
+                                   .amount = e.hit.damage,
+                                   .vector = e.hit.impulse});
+              } else if constexpr (std::is_same_v<E, events::RemoteHeat>) {
+          log::Info("player {}: wanted level {} (state {})", e.heat.player, e.heat.stage,
+                    static_cast<int>(e.heat.state));
+          runtime.PushRemoteHeat(e.heat);
+              } else if constexpr (std::is_same_v<E, events::RemoteVehicleDamage>) {
+          const auto &d = e.damage;
+          log::Info("wheels: vehicle {:#x} of player {}: health {:.2f}, flags {:#x}, tyres "
+                    "{:#x}, {} part(s) off",
+                    d.vehicle, endpoint->VehicleOwner(d.vehicle), d.health, d.flags, d.tyres,
+                    d.parts.size());
+          runtime.PushVehicleDamage(d);
+              } else if constexpr (std::is_same_v<E, events::VehicleHitBy>) {
+          runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Hit,
+                                   .player = e.hit.player,
+                                   .vehicle = e.hit.vehicle,
+                                   .a = e.hit.flags,
+                                   .b = e.hit.tyre,
+                                   .c = e.hit.window,
+                                   .amount = e.hit.damage,
+                                   .position = e.hit.position,
+                                   .vector = e.hit.direction});
+              } else if constexpr (std::is_same_v<E, events::RemoteVehicleExit>) {
+          log::Info("wheels: player {} left vehicle {:#x} the hard way (kind {}, flags {})",
+                    e.exit.player, e.exit.vehicle, static_cast<int>(e.exit.kind), e.exit.flags);
+          runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Exit,
+                                   .player = e.exit.player,
+                                   .vehicle = e.exit.vehicle,
+                                   .a = static_cast<std::int32_t>(e.exit.kind),
+                                   .b = e.exit.flags,
+                                   .vector = e.exit.velocity});
+              } else if constexpr (std::is_same_v<E, events::RemoteVehicleCombat>) {
+          runtime.SetSeatCombat(e.combat);
+          runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Combat,
+                                   .player = e.combat.player,
+                                   .vehicle = e.combat.vehicle,
+                                   .a = static_cast<std::int32_t>(e.combat.mode),
+                                   .id = e.combat.weapon});
+              } else if constexpr (std::is_same_v<E, events::RemoteMountedFire>) {
+          runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Fire,
+                                   .player = e.fire.player,
+                                   .vehicle = e.fire.vehicle,
+                                   .id = e.fire.weapon,
+                                   .id2 = e.fire.slot,
+                                   .position = e.fire.target});
+              } else if constexpr (std::is_same_v<E, events::GunnerChanged>) {
+          log::Info("wheels: vehicle {:#x}: gunner {}", e.gunner.vehicle, e.gunner.gunner);
+          runtime.SetGunner(e.gunner);
+          runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Gunner,
+                                   .player = e.gunner.gunner,
+                                   .vehicle = e.gunner.vehicle,
+                                   .id = e.gunner.seat});
+              } else if constexpr (std::is_same_v<E, events::RemoteGunnerAim>) {
+          runtime.PushGunnerAim(e.aim);
+              } else if constexpr (std::is_same_v<E, events::VehicleBumpBy>) {
+          runtime.PushBump(e.bump);
+              } else if constexpr (std::is_same_v<E, events::NpcRamBy>) {
+          runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Ram,
+                                   .player = e.ram.player,
+                                   .a = e.ram.flags,
+                                   .npc = e.ram.npc,
+                                   .position = e.ram.position,
+                                   .vector = e.ram.velocity});
+              } else if constexpr (std::is_same_v<E, events::ChaseChanged>) {
+          log::Info("wheels: vehicle {:#x} chases player {}", e.chase.vehicle, e.chase.target);
+          runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Chase,
+                                   .player = e.chase.target,
+                                   .vehicle = e.chase.vehicle,
+                                   .a = e.chase.flags});
+              } else if constexpr (std::is_same_v<E, events::CrimeReported>) {
+          log::Info("police: our V's crime seen by the area's owner (kind {}, npc {})",
+                    static_cast<int>(e.crime.kind), e.crime.npc);
+          runtime.PushStreetEvent({.kind = StreetEvent::Kind::Crime,
+                                   .spawn = {.id = e.crime.traffic, .position = e.crime.position},
+                                   .flags = e.crime.flags,
+                                   .reason = static_cast<std::int32_t>(e.crime.kind),
+                                   .amount = e.crime.amount,
+                                   .npc = e.crime.npc,
+                                   .attack = e.crime.attackType});
+              } else if constexpr (std::is_same_v<E, events::HostNpcStates>) {
+          runtime.PushNpcStates(e.states, endpoint->You());
+              } else if constexpr (std::is_same_v<E, events::HostNpcAwareness>) {
+          runtime.PushNpcAwareness(e.awareness, endpoint->You());
+              } else if constexpr (std::is_same_v<E, events::RemoteStealth>) {
+          log::Info("player {}: stealth flags {:#x}, visibility {:.2f}, camo {:#x}",
+                    e.stealth.player, e.stealth.flags, e.stealth.visibility, e.stealth.camo);
+          runtime.PushRemoteStealth(e.stealth);
+              } else if constexpr (std::is_same_v<E, events::NoiseBy>) {
+          runtime.PushRemoteNoise(e.noise);
+              } else if constexpr (std::is_same_v<E, events::HostNpcAnims>) {
+          runtime.PushNpcAnims(e.anims);
+              } else if constexpr (std::is_same_v<E, events::HostNpcShot>) {
+          runtime.PushNpcShot(e.shot);
+              } else if constexpr (std::is_same_v<E, events::HostNpcReaction>) {
+          PresenceState::Get().PushReaction(e.reaction);
+              } else if constexpr (std::is_same_v<E, events::HostNpcVoice>) {
+          PresenceState::Get().PushVoice(e.voice, net::NowUs());
+              } else if constexpr (std::is_same_v<E, events::RemotePresence>) {
+          PresenceState::Get().PushRemote(e.presence);
+              } else if constexpr (std::is_same_v<E, events::RemoteCue>) {
+          PresenceState::Get().PushCue(e.cue, net::NowUs());
+              } else if constexpr (std::is_same_v<E, events::RemoteHitTaken>) {
+          PresenceState::Get().PushHitTaken(e.hit, net::NowUs());
+              } else if constexpr (std::is_same_v<E, events::RemoteStatusVisuals>) {
+          log::Info("player {}: {} status effect(s) show on its V (revision {})", e.visuals.player,
+                    e.visuals.records.size(), e.visuals.revision);
+          PresenceState::Get().PushStatusVisuals(e.visuals);
+              } else if constexpr (std::is_same_v<E, events::RemoteAppearance>) {
+          log::Info("player {}: look of {} keys and {} items (revision {})", e.appearance.player,
+                    e.appearance.look.size(), e.appearance.items.size(), e.appearance.revision);
+          runtime.PushRemoteAppearance(e.appearance);
+              } else if constexpr (std::is_same_v<E, events::PauseChanged>) {
+          log::Info("player {} {} (pause menu)", e.pause.player,
+                    e.pause.paused ? "paused" : "resumed");
+          PublishPaused(*endpoint);
+              } else if constexpr (std::is_same_v<E, events::RegroupOffered>) {
+          log::Info("player {} offers to join them (offer {}, reason {}, point {:#x}, at "
+                    "({:.1f}, {:.1f}, {:.1f}))",
+                    e.offer.from, e.offer.offer, static_cast<int>(e.offer.reason), e.offer.point,
+                    e.offer.position.x, e.offer.position.y, e.offer.position.z);
+          runtime.PushRegroupEvent({.kind = RegroupEvent::Kind::Offer, .offer = e.offer});
+              } else if constexpr (std::is_same_v<E, events::RegroupAnswered>) {
+          log::Info("player {} {} our offer {}", e.answer.from,
+                    e.answer.accepted ? "accepted" : "declined", e.answer.offer);
+          runtime.PushRegroupEvent({.kind = RegroupEvent::Kind::Answer, .answer = e.answer});
+              } else if constexpr (std::is_same_v<E, events::RemoteVitals>) {
+          log::Info("player {}: life {} (flags {:#x})", e.vitals.player,
+                    static_cast<int>(e.vitals.life), e.vitals.flags);
+              } else if constexpr (std::is_same_v<E, events::ReviveBy>) {
+          log::Info("player {} revives our V: step {}", e.revive.player,
+                    static_cast<int>(e.revive.step));
+          runtime.PushRevive(e.revive);
+              } else if constexpr (std::is_same_v<E, events::SessionLost>) {
+          log::Info("session lost: no V is up (loss {})", e.over.round);
+          runtime.NoteSessionLost();
+              } else if constexpr (std::is_same_v<E, events::Listened>) {
+          // Another player's conversation we listen in on: the story
+          // script's (its bodies come as HostActorPose).
+          Story::Get().PushInbound({.kind = StoryInbound::Kind::Message, .message = e.message});
+              } else if constexpr (std::is_same_v<E, events::Story>) {
+          // The host's camera is a stream: straight to its track, not
+          // through the script's queue.
+          if (const auto *camera = std::get_if<proto::SceneCamera>(&e.message))
+            Story::Get().PushCamera(*camera);
+          else if (const auto *face = std::get_if<proto::RigPose>(&e.message))
+            runtime.PushRigPose(*face);
+          else if (const auto *tracks = std::get_if<proto::RigTracks>(&e.message))
+            runtime.PushRigTracks(*tracks);
+          else
+            Story::Get().PushInbound({.kind = StoryInbound::Kind::Message, .message = e.message});
+              } else if constexpr (std::is_same_v<E, events::RemoteTimeEffect>) {
+          log::Info("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
+                    e.effect.abilities, e.effect.scale);
+          runtime.PushRemoteTime(e.effect);
+              } else if constexpr (std::is_same_v<E, events::RemoteElsewhere>) {
+          log::Info("player {}: place {} (flags {:#x}, body at {:.1f} {:.1f} {:.1f})",
+                    e.state.player, static_cast<int>(e.state.place), e.state.flags,
+                    e.state.anchor.x, e.state.anchor.y, e.state.anchor.z);
+          runtime.PushRemoteElsewhere(e.state);
+              } else if constexpr (std::is_same_v<E, events::RemoteActivity>) {
+          log::Info("player {}: busy {} (flags {:#x}, workspot {:#x} entry {}, device {:#x})",
+                    e.state.player, static_cast<int>(e.state.kind), e.state.flags, e.state.workspot,
+                    e.state.entry, e.state.device);
+          Activities::Get().PushRemote(e.state);
+              } else if constexpr (std::is_same_v<E, events::TimeSkipAsked>) {
+          log::Info("player {} asks to skip time to {} (request {}, reason {})", e.skip.from,
+                    e.skip.toSeconds, e.skip.request, static_cast<int>(e.skip.reason));
+          Activities::Get().PushEvent({.kind = SkipEvent::Kind::Asked, .skip = e.skip});
+              } else if constexpr (std::is_same_v<E, events::TimeSkipVoted>) {
+          log::Info("player {} {} our time skip {}", e.vote.from,
+                    e.vote.accepted ? "accepted" : "declined", e.vote.request);
+          Activities::Get().PushEvent({.kind = SkipEvent::Kind::Voted, .vote = e.vote});
+              } else if constexpr (std::is_same_v<E, events::TimeSkipEnded>) {
+          log::Info("time skip {} of player {}: outcome {} (by {}, why {}), {} -> {}",
+                    e.result.request, e.result.asker, static_cast<int>(e.result.outcome),
+                    e.result.by, e.result.why, e.result.fromSeconds, e.result.toSeconds);
+          Activities::Get().PushEvent({.kind = SkipEvent::Kind::Ended, .result = e.result});
+              } else if constexpr (std::is_same_v<E, events::WorldItemAppeared>) {
+          log::Info("loot: world item {} dropped by player {} ({} stacks, token {})", e.item.id,
+                    e.item.dropper, e.item.stacks.size(), e.item.token);
+          runtime.PushLoot(e.item);
+              } else if constexpr (std::is_same_v<E, events::WorldItemTakenBy>) {
+          log::Info("loot: world item {} stack {} taken by player {}", e.taken.id, e.taken.stack,
+                    e.taken.taker);
+          runtime.PushLoot(e.taken);
+              } else if constexpr (std::is_same_v<E, events::SharedItemFrom>) {
+          log::Info("loot: player {} shares item {:#x} x{} ({}, npc {})", e.item.player,
+                    e.item.item.record, e.item.item.quantity,
+                    e.item.kind == proto::kSharedOnCorpse ? "on a corpse" : "looted", e.item.npc);
+          runtime.PushLoot(e.item);
+              } else if constexpr (std::is_same_v<E, events::HostDevice>) {
+          runtime.PushDevice(e.state);
+              } else if constexpr (std::is_same_v<E, events::DeviceAsked>) {
+          auto asked = e.state;
+          asked.how = proto::kDeviceAsk;
+          runtime.PushDevice(asked);
+              } else if constexpr (std::is_same_v<E, events::DeviceRequested>) {
+          log::Info("devices: player {} operated {:x} ({:#x}): status {}, flags {:#x}, "
+                    "value {}",
+                    e.use.player, e.use.entity, e.use.cls, static_cast<int>(e.use.status),
+                    e.use.flags, e.use.value);
+          runtime.PushDevice(e.use);
+              } else if constexpr (std::is_same_v<E, events::DeviceHacked>) {
+          log::Info("devices: player {}'s hack (kind {}) of {:x} ({:#x}): {:.1f} s left of "
+                    "{:.1f}, ours to play",
+                    e.hack.player, static_cast<int>(e.hack.kind), e.hack.entity, e.hack.cls, e.left,
+                    e.hack.seconds);
+          device_hacks::Push(
+              {.hack = e.hack, .hostNowUs = endpoint->HostNowUs(), .heardUs = net::NowUs()});
+              } else if constexpr (std::is_same_v<E, events::BreachBy>) {
+          log::Info("breach: player {}'s of network {:x} ({:#x}), npc {}: {} daemon(s), "
+                    "{} trap(s), flags {:#x}: ours to apply",
+                    e.breach.player, e.breach.entity, e.breach.cls, e.breach.npc,
+                    e.breach.programs.size(), e.breach.traps.size(), e.breach.flags);
+          runtime.PushBreach(e.breach);
+              } else if constexpr (std::is_same_v<E, events::BreachAnswered>) {
+          log::Info("breach: the host's answer on network {:x}, npc {}: verdict {}, by "
+                    "player {}",
+                    e.result.entity, e.result.npc, static_cast<int>(e.result.verdict), e.result.by);
+          runtime.PushBreach(e.result);
+              } else if constexpr (std::is_same_v<E, events::Fractured>) {
+          runtime.PushObject(e.fracture);
+              } else if constexpr (std::is_same_v<E, events::PropsMoved>) {
+          runtime.PushObject(e.states);
+              } else if constexpr (std::is_same_v<E, events::PropRested>) {
+          runtime.PushObject(e.rest);
+              } else if constexpr (std::is_same_v<E, events::PropPushed>) {
+          runtime.PushPropPush(e.push);
+              } else if constexpr (std::is_same_v<E, events::PropPushRefused>) {
+          log::Info("props: player {} cannot give our push on {:x} part {}: {}", e.refused.owner,
+                    e.refused.entity, e.refused.part,
+                    e.refused.reason == proto::PropRefusal::Broken ? "broken in its world"
+                    : e.refused.reason == proto::PropRefusal::Late
+                        ? "its world took no word of it in time, ours to say"
+                    : e.refused.reason == proto::PropRefusal::Yours
+                        ? "our game speaks for it already, ours to say"
+                        : "no such body in its world, ours to say");
+          runtime.PushObject(e.refused);
+              } else if constexpr (std::is_same_v<E, events::DeviceFired>) {
+          runtime.PushObject(e.fire);
+              } else if constexpr (std::is_same_v<E, events::TurretHeld>) {
+          runtime.PushObject(e.hands);
+              } else if constexpr (std::is_same_v<E, events::TurretRefused>) {
+          log::Info("turrets: our claim on {:x} refused: player {} holds it", e.busy.entity,
+                    e.busy.holder);
+          runtime.PushObject(e.busy);
+              } else if constexpr (std::is_same_v<E, events::DevicesReset>) {
+          log::Info("devices: the host sends its record again");
+          runtime.PushDevice(proto::DeviceSet{});
+              } else if constexpr (std::is_same_v<E, events::Resync>) {
+          if (e.player == endpoint->You()) {
+            log::Info("resync: asking the host for {} (our copy differed from its digest)",
+                      Domains(e.domains));
+            // The world alone heals silently (a clock, a weather).
+            if (e.domains & (proto::kDomainNpcs | proto::kDomainStory | proto::kDomainPlayers))
+              Notice("resync", "Resyncing with the host...");
+          } else {
+            log::Info("resync: player {} asked for {}", e.player, Domains(e.domains));
+          }
+              } else if constexpr (std::is_same_v<E, events::EpochChanged>) {
+          log::Info("epoch: player {}'s world was rebuilt ({}, epoch {})", e.epoch.player,
+                    EpochReason(e.epoch.reason), e.epoch.epoch);
+              } else if constexpr (std::is_same_v<E, events::RegionsChanged>) {
+          std::string who;
+          for (const auto player : e.linked)
+            who += (who.empty() ? "" : ", ") + std::to_string(player);
+          log::Info("regions: linked with {} (leader: player {})",
+                    who.empty() ? std::string("nobody: our world is our own") : "player " + who,
+                    e.leader);
+          shared = true;
+          Regions::Get().SetLinked(e.linked);
+          Regions::Get().Push({.kind = RegionEvent::Kind::Linked});
+              } else if constexpr (std::is_same_v<E, events::NpcGive>) {
+          Regions::Get().Push({.kind = RegionEvent::Kind::Give, .npc = e.npc, .player = e.to});
+              } else if constexpr (std::is_same_v<E, events::NpcTake>) {
+          log::Info("regions: npc {} is ours to run, from player {} ({})", e.state.npc,
+                    e.state.from,
+                    e.state.flags & proto::kHandoverInherited ? "inherited" : "handed over");
+          shared = true;
+          // Its track ends here: our game moves it from now on.
+          runtime.ForgetRemote(kNpcPuppetBase + e.state.npc);
+          Regions::Get().Push({.kind = RegionEvent::Kind::Take,
+                               .npc = e.state.npc,
+                               .player = e.state.from,
+                               .state = e.state});
+              } else if constexpr (std::is_same_v<E, events::NpcOwnerChanged>) {
+          log::Info("regions: npc {} is now run by player {} (was {})", e.npc, e.owner, e.was);
+          shared = true;
+          Regions::Get().Push(
+              {.kind = RegionEvent::Kind::Owner, .npc = e.npc, .player = e.owner, .was = e.was});
+              } else if constexpr (std::is_same_v<E, events::MarkFrom>) {
+          log::Info("comms: player {} pinged (mark {}, kind {}, target {}:{:#x}, at ({:.1f}, "
+                    "{:.1f}, {:.1f}))",
+                    e.mark.from, e.mark.id, static_cast<int>(e.mark.kind),
+                    static_cast<int>(e.mark.target.kind), e.mark.target.id, e.mark.position.x,
+                    e.mark.position.y, e.mark.position.z);
+          Comms::Get().PushInbound({.kind = CommsInbound::Kind::Message, .message = e.mark});
+              } else if constexpr (std::is_same_v<E, events::TagFrom>) {
+          log::Info("comms: player {} {} {} target(s) ({})", e.tag.from,
+                    e.tag.on ? "tagged" : "untagged", e.tag.targets.size(),
+                    e.tag.reason == proto::TagReason::Reveal ? "reveal" : "scan");
+          Comms::Get().PushInbound({.kind = CommsInbound::Kind::Message, .message = e.tag});
+              } else if constexpr (std::is_same_v<E, events::RemoteLink>) {
+          log::Info("comms: player {}'s link: mode {}, {} listed", e.link.player,
+                    static_cast<int>(e.link.mode), e.link.players.size());
+          Comms::Get().PushInbound({.kind = CommsInbound::Kind::Message, .message = e.link});
+              } else if constexpr (std::is_same_v<E, events::RemoteWaypoint>) {
+          log::Info("comms: player {}'s waypoint: kind {} at ({:.1f}, {:.1f}, {:.1f})",
+                    e.waypoint.player, static_cast<int>(e.waypoint.kind), e.waypoint.position.x,
+                    e.waypoint.position.y, e.waypoint.position.z);
+          Comms::Get().PushInbound({.kind = CommsInbound::Kind::Message, .message = e.waypoint});
+              } else if constexpr (std::is_same_v<E, events::LinkDeclined>) {
+          log::Info("comms: player {} did not take our link request (reason {})", e.decline.from,
+                    e.decline.reason);
+          Comms::Get().PushInbound({.kind = CommsInbound::Kind::Message, .message = e.decline});
+              } else if constexpr (std::is_same_v<E, events::Ended>) {
+          Regions::Get().Reset();
+          Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
+          Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
+          log::Info("session ended: {}", e.reason);
+          // The host's key is not the one pinned: the Join list offers
+          // to forget it (a reinstalled game, or another at that address).
+          if (e.reason == net::kSealKeyChanged)
+            runtime.NoteKeyRefused(hosts::WelcomedBy(JoinedOf(config), {}).key);
+          runtime.SetYou(0);
+          runtime.SetRemotePaused({});
+          runtime.SetOthersLives({});
+          // Nobody of this session is anywhere for us any more.
+          runtime.ClearRemoteElsewhere();
+          Activities::Get().EndSession();
+          // The session's vendors, lends and rules (an NPC id or a
+          // player number the next one reuses is someone else's).
+          Combat::Get().EndSession();
+          // Our seat and ride are said again to the next session
+          // only when they name nobody of this one.
+          if (lastSeat && !consistency::CarriesOver(*lastSeat))
+            lastSeat.reset();
+          if (lastTransit && !consistency::CarriesOver(*lastTransit))
+            lastTransit.reset();
+          // The next session's players start afresh (a restarted host
+          // counts its states from the start again).
+          for (const auto &[id, info] : endpoint->Players())
+            if (id != endpoint->You())
+              runtime.ForgetRemote(id);
+          runtime.PushEvent({ScriptEvent::Kind::SessionEnded, 0, e.reason, {}});
+          // Refused for our version or for Phantom Liberty: said on
+          // screen (the session's end is only said to a player who
+          // was in it).
+          if (compat::IsFinalRefusal(e.reason)) {
+            const std::string_view words = e.reason;
+            const auto text = "Could not join: " +
+                              std::string(words.substr(words.starts_with("refused: ") ? 9 : 0));
+            refusal = text;
+            summary.notes.push_back(text);
+            Notice("version", text);
+          }
+          endReason = e.reason;
+          runtime.ResetSession();
+          ended = true;
+              }
+      },
+            event);
+    }
+    stall::NetBeat(stall::kTake);
+    const Perf::Scope pass(Work::NetPass);
+    if (street && !ended)
+      ShareStreet(runtime, *endpoint);
+    summary.peakPlayers = std::max(summary.peakPlayers, endpoint->Players().size());
+    // Events dropped because a queue was full (the game was not taking
+    // them: a stall, a loading screen): a fallback of the catalogue, never
+    // a log line alone; a guest whose game missed the session's word on
+    // its NPCs, the world or the players asks the host for it again.
+    {
+      const auto combat = Combat::Get().TakeOverflows();
+      if (const auto lost = runtime.TakeOverflows() + combat.dropped)
+        Degradations::Get().Fallback(
+            "events dropped",
+            std::format("{} event(s) dropped, a queue was full (the game was not taking them)",
+                        lost));
+      // Once in 10 s at most: while the game is still not taking them,
+      // what the host sends again would only be dropped again. An overflow
+      // inside those 10 s (the last ask's answer dropped too, the game
+      // still stalled) keeps the ask owed until they are over: taken and
+      // forgotten, the game missed that answer for good.
+      overflowResyncOwed = overflowResyncOwed || combat.inbound;
+      if (ended || endpoint->IsHost()) {
+        overflowResyncOwed = false;
+      } else if (overflowResyncOwed && endpoint->IsJoined() &&
+                 net::NowUs() - overflowResyncUs >= 10'000'000) {
+        overflowResyncOwed = false;
+        overflowResyncUs = net::NowUs();
+        endpoint->AskResync(proto::kDomainNpcs | proto::kDomainWorld | proto::kDomainPlayers);
       }
-      // A state of ours started or ended: the session is told (a fallback
-      // counted changes nothing of what it is told).
-      if (const auto changes = Degradations::Get().Local().Changes(); changes != degradedSeen) {
-        degradedSeen = changes;
-        if (auto wire = Degradations::Get().Local().Wire(); !(wire == degradedSaid)) {
-          degradedSaid = std::move(wire);
-          endpoint->SendCombat(degradedSaid);
-        }
-      }
-      Combat::Get().SetRules(endpoint->Rules());
+    }
+    // Our world was rebuilt (a fast travel, Consistency.reds).
+    if (const auto reason = runtime.TakeEpochRequest(); reason && !ended) {
+      endpoint->BumpEpoch(*reason);
+      log::Info("epoch: our world was rebuilt ({}), epoch {}", EpochReason(*reason),
+                endpoint->WorldEpoch());
+    }
 
-      stall::NetBeat(stall::kReport);
-      if (const auto now = std::chrono::steady_clock::now(); now >= nextStatus && !ended) {
-        nextStatus = now + 500ms;
-        Publish(endpoint->IsJoined() ? SessionStatus::State::InSession
-                                     : SessionStatus::State::Connecting,
-                {}, endpoint.get());
-      }
-      if (const auto now = std::chrono::steady_clock::now();
-          now >= nextMinute || runtime.TakePerfReport()) {
-        const bool asked = now < nextMinute;
-        if (!asked)
-          nextMinute = now + 60s;
-        const auto traffic = endpoint->Traffic();
-        const auto delta = traffic - lastTraffic;
-        const auto nowUs = net::NowUs();
-        const double seconds = static_cast<double>(nowUs - lastTrafficUs) / 1e6;
-        lastTraffic = traffic;
-        lastTrafficUs = nowUs;
-        const auto c = endpoint->Counters();
-        const auto line = std::format(
-            "traffic: {}; poses {} keys of {} frames ({} thinned), {} over another key; states "
-            "held {}, thinned {}; npcs {} compact, {} whole",
-            net::Summary(delta, seconds), c.poseKeys, c.poseFrames, c.poseSkipped, c.poseOtherKey,
-            c.statesHeld, c.statesSkipped, c.npcMotions, c.npcWhole);
-        const auto perf = std::format("perf: {}; queues at most: {}", Perf::Get().Report(),
-                                      runtime.QueueReport());
-        if (asked) {
-          log::Always("{}", line);
-          log::Always("{}", perf);
-        } else {
-          log::Info("{}", line);
-          log::Info("{}", perf);
-        }
-        if (log::Enabled(log::Level::Debug))
-          log::Debug("traffic table ({:.0f} s):\n{}", seconds, net::Table(delta, seconds));
-      }
-      if (const auto now = std::chrono::steady_clock::now(); now >= nextReport) {
-        nextReport = now + 10s;
-        const auto link = endpoint->HostLinkStats();
-        if (link) {
-          summary.rttMs = static_cast<std::int32_t>(link->rttMs);
-          summary.lossPercent = link->packetLoss * 100;
-        }
-        log::Debug(
-            "{} player(s){}", endpoint->Players().size(),
-            link ? std::format(", rtt {} ms, loss {:.1f}%", link->rttMs, link->packetLoss * 100)
-                 : "");
-        // Consistency: only when something happened.
-        if (const auto &checks = endpoint->Checks(); checks.Requests() != reportedRequests) {
-          reportedRequests = checks.Requests();
-          log::Info("consistency: {} digest mismatch(es), {} resync(s) asked", checks.Mismatches(),
-                    checks.Requests());
-        }
-        if (endpoint->Fenced())
-          log::Info("consistency: {} guest request(s) aimed at an older world dropped",
-                    endpoint->Fenced());
-        for (const auto &[id, info] : endpoint->Players()) {
-          if (id == endpoint->You())
-            continue;
-          if (const auto stats = runtime.StatsOf(id))
-            log::Debug("  player {}: {} states, {} dropped, {} poses, drawn {} ms behind (jitter "
-                       "{} ms, transit {} ms, every {} ms)",
-                       id, stats->received, stats->dropped, runtime.PosesReceived(id),
-                       stats->delayUs / 1000, stats->jitterUs / 1000, stats->transitUs / 1000,
-                       stats->intervalUs / 1000);
-        }
+    if (auto status = endpoint->Relay()) {
+      status->codeSecondsLeft = 0; // not a change worth a line
+      if (status != relayShown) {
+        if (!status->code.empty() && (!relayShown || relayShown->code != status->code))
+          log::Info("join code {} (relay {}:{}, replica {})", net::DisplayJoinCode(status->code),
+                    config.relay, config.relayPort, status->at);
+        if (!status->error.empty() && (!relayShown || relayShown->error != status->error))
+          log::Warn("relay: {}", status->error);
+        else if (status->state == net::RelayStatus::State::Ready &&
+                 (!relayShown || relayShown->state != status->state))
+          log::Info("relay: registered");
+        if (status->direct != (relayShown ? relayShown->direct : 0))
+          log::Info("relay: {} direct path(s) up", status->direct);
+        if (status->nat != (relayShown ? relayShown->nat : net::NatMapping::Unknown))
+          log::Info("relay: connection check: public {}{}, {}", status->publicAddress,
+                    status->portKept ? " (our own port)" : "",
+                    status->nat == net::NatMapping::Stable ? "direct connections likely"
+                                                           : "relay only (symmetric NAT)");
+        runtime.SetRelay(status->code.empty() ? "" : net::DisplayJoinCode(status->code),
+                         StatusText(*status));
+        runtime.SetRelayDetails({.kept = status->codeKept,
+                                 .check = std::string(net::DirectOutlook(*status)),
+                                 .direct = static_cast<std::int32_t>(status->direct)});
+        relayShown = status;
       }
     }
-    runtime.SetYou(0);
-    // Nobody in this session pauses us any more; its code is gone.
-    runtime.SetRemotePaused({});
-    runtime.ClearRemoteElsewhere();
-    Activities::Get().EndSession();
-    runtime.SetRelay("", "");
-    summary.relay = endpoint->ThroughRelay() || (endpoint->IsHost() && relay.has_value());
-    summary.seconds = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(
-                                                     std::chrono::steady_clock::now() - startedAt)
-                                                     .count());
-    summary.ended = !endReason.empty()      ? endReason
-                    : stop.stop_requested() ? "left (the co-op menu, or the game closed)"
-                                            : "the session ended";
-    summary.mismatches = endpoint->Checks().Mismatches();
-    summary.resyncs = endpoint->Checks().Requests();
-    if (wasIn) {
-      const auto line = Degradations::Get().Local().Summary();
-      if (line == "degraded: none") {
-        log::Info("session end: {}", line);
+    // The settings page's `direct`, and the co-op menu's New join code.
+    if (const bool direct = runtime.directOn; direct != directApplied) {
+      endpoint->SetDirect(direct);
+      directApplied = direct;
+    }
+    if (const auto asked = runtime.newCodeRequests.load(); asked != newCodesAsked) {
+      newCodesAsked = asked;
+      endpoint->NewRelayCode();
+    }
+
+    runtime.SetClockOffset(static_cast<std::int64_t>(endpoint->HostNowUs()) -
+                           static_cast<std::int64_t>(net::NowUs()));
+    if (auto request = runtime.TakeRecordingRequest())
+      Record(*request, *endpoint);
+    // Our V's state (the script tick) and pose (the animation job) come a
+    // few ms apart: the first waits up to kCoalesceUs for the other, so
+    // both go in one datagram (netcode.md: 32 bytes of headers saved 30
+    // times a second). Without a pose stream the state goes at once.
+    if (auto local = runtime.TakeLocal()) {
+      Story::Get().FilterLocal(*local); // a private scene: held where it began
+      if (!pendingLocal)
+        pendingSinceUs = net::NowUs();
+      pendingLocal = local;
+    }
+    // A private scene, or a game standing still (photo mode, a menu that
+    // stops it): no poses, so the others' puppet idles on its own graph.
+    if (auto pose = runtime.TakeLocalPose();
+        pose && !Story::Get().Private() && !Activities::Get().LocalFrozen()) {
+      if (!pendingPose && !pendingLocal)
+        pendingSinceUs = net::NowUs();
+      pendingPose = pose;
+      lastPoseUs = net::NowUs();
+    }
+    if (pendingLocal || pendingPose) {
+      const auto nowUs = net::NowUs();
+      const bool poseLive = lastPoseUs && nowUs - lastPoseUs < 200'000;
+      if ((pendingLocal && pendingPose) || (pendingLocal && !poseLive) ||
+          nowUs - pendingSinceUs >= kCoalesceUs) {
+        if (pendingLocal)
+          endpoint->SendLocalState(*std::exchange(pendingLocal, std::nullopt));
+        if (pendingPose)
+          endpoint->SendLocalPose(*std::exchange(pendingPose, std::nullopt));
+      }
+    }
+    for (const auto &pose : runtime.TakeActorPoses())
+      if (!Story::Get().Private())
+        endpoint->SendActorPose(pose);
+    for (const auto &sample : runtime.TakeRigPoses())
+      if (!Story::Get().Private() && sample.reference) {
+        endpoint->SendRigPose(sample.npc, sample.part, sample.hash, *sample.reference, sample.pose);
+        if (sample.trackReference && !sample.tracks.empty())
+          endpoint->SendRigTracks(sample.npc, sample.part, sample.trackHash, *sample.trackReference,
+                                  sample.tracks);
+      }
+    if (const auto camera = Story::Get().TakeCamera(); camera && !Story::Get().Private())
+      endpoint->SendSceneCamera(*camera);
+    if (auto appearance = runtime.TakeLocalAppearance()) {
+      lastAppearance = *appearance;
+      endpoint->SetLocalAppearance(std::move(*appearance));
+    }
+    if (auto held = runtime.TakeLocalHeld()) {
+      lastHeld = *held;
+      endpoint->SetLocalHeld(*held);
+    }
+    for (const auto &shot : runtime.TakeLocalShots())
+      endpoint->SendLocalShot(shot);
+    if (auto seat = runtime.TakeLocalSeat()) {
+      lastSeat = *seat;
+      endpoint->SetLocalSeat(*seat);
+    }
+    if (auto vehicle = runtime.TakeLocalVehicle())
+      endpoint->SendLocalVehicle(*vehicle);
+    if (auto transit = runtime.TakeLocalTransit()) {
+      lastTransit = *transit;
+      endpoint->SetLocalTransit(*transit);
+      log::Info("our ride {} (flags {:#x}, station {} next {})", static_cast<int>(transit->kind),
+                transit->flags, transit->at, transit->next);
+    }
+    for (const auto &radio : runtime.TakeLocalRadios()) {
+      lastRadio = radio;
+      endpoint->SetLocalVehicleRadio(radio);
+    }
+    if (auto paused = runtime.TakeLocalPaused()) {
+      lastPaused = *paused;
+      endpoint->SetLocalPaused(*paused);
+      log::Info("our pause menu {}", *paused ? "opened: pausing everyone" : "closed");
+    }
+    if (auto time = runtime.TakeLocalTime()) {
+      lastTime = *time;
+      endpoint->SetLocalTimeEffect(*time);
+      log::Info("our time abilities {:#x} (world speed {:.2f})", time->abilities, time->scale);
+    }
+    if (auto away = runtime.TakeLocalElsewhere()) {
+      lastElsewhere = *away;
+      endpoint->SetLocalElsewhere(*away);
+      log::Info("our place {} (flags {:#x})", static_cast<int>(away->place), away->flags);
+    }
+    if (auto busy = Activities::Get().TakeLocal()) {
+      lastActivity = *busy;
+      endpoint->SetLocalActivity(*busy);
+      log::Info("our V busy {} (flags {:#x}, workspot {:#x})", static_cast<int>(busy->kind),
+                busy->flags, busy->workspot);
+    }
+    for (const auto &message : Activities::Get().TakeOutbound())
+      std::visit(
+          [&](const auto &m) {
+            using M = std::decay_t<decltype(m)>;
+            if constexpr (std::is_same_v<M, SkipAsk>) {
+              const auto request = endpoint->AskTimeSkip(m.reason, m.fromSeconds, m.toSeconds);
+              log::Info("asked to skip time {} -> {} (request {}, reason {})", m.fromSeconds,
+                        m.toSeconds, request, static_cast<int>(m.reason));
+            } else if constexpr (std::is_same_v<M, SkipAnswer>) {
+              endpoint->AnswerTimeSkip(m.asker, m.request, m.accepted, m.why);
+            } else {
+              endpoint->WithdrawTimeSkip();
+            }
+          },
+          message);
+    if (auto world = runtime.TakeWorld())
+      endpoint->SetWorld(*world);
+    for (const auto &message : runtime.TakeNpcOutbox()) {
+      // (The record's owners follow at the next pass: `announced`.)
+      if (std::holds_alternative<proto::NpcSpawn>(message) ||
+          std::holds_alternative<proto::NpcGone>(message))
+        announced = true;
+      if (const auto *spawn = std::get_if<proto::NpcSpawn>(&message))
+        endpoint->SendNpcSpawn(*spawn);
+      else if (const auto *gone = std::get_if<proto::NpcGone>(&message))
+        endpoint->SendNpcGone(*gone);
+      else if (const auto *health = std::get_if<proto::NpcHealth>(&message))
+        endpoint->SendNpcHealth(*health);
+      else if (const auto *hit = std::get_if<proto::NpcHit>(&message))
+        endpoint->SendNpcHit(*hit);
+      else if (const auto *effect = std::get_if<proto::NpcEffect>(&message))
+        endpoint->SendNpcEffect(*effect);
+      else if (const auto *seat = std::get_if<proto::NpcSeat>(&message))
+        endpoint->SendNpcSeat(*seat);
+      else if (const auto *action = std::get_if<proto::NpcAction>(&message))
+        endpoint->SendNpcAction(*action);
+      else if (const auto *hold = std::get_if<proto::NpcHold>(&message))
+        endpoint->SendNpcHold(*hold);
+      else if (const auto *cue = std::get_if<proto::NpcCue>(&message))
+        endpoint->SendNpcCue(*cue);
+      else if (const auto *anims = std::get_if<proto::NpcAnims>(&message))
+        endpoint->SendNpcAnims(*anims);
+      else if (const auto *shot = std::get_if<proto::NpcShot>(&message))
+        endpoint->SendNpcShot(*shot);
+      else if (const auto *reaction = std::get_if<proto::NpcReaction>(&message))
+        endpoint->SendNpcReaction(*reaction);
+      else if (const auto *voice = std::get_if<proto::NpcVoice>(&message))
+        endpoint->SendNpcVoice(*voice);
+      else if (const auto *hit = std::get_if<proto::PlayerHit>(&message);
+               hit && !endpoint->SendPlayerHit(*hit))
+        log::Info("hit on player {} dropped: not in the session, not our NPC's, or its game "
+                  "does not show it",
+                  hit->player);
+      else if (const auto *shot = std::get_if<proto::NpcShotAt>(&message);
+               shot && !endpoint->SendNpcShotAt(*shot))
+        log::Info("shot at player {} dropped: not in the session, not our NPC's, or its game "
+                  "does not show it",
+                  shot->player);
+      else if (const auto *report = std::get_if<proto::ShotHit>(&message))
+        endpoint->SendShotHit(*report);
+    }
+    for (const auto &message : runtime.TakeHackOutbox()) {
+      if (const auto *hack = std::get_if<proto::NpcHack>(&message))
+        endpoint->SendNpcHack(*hack);
+      else if (const auto *state = std::get_if<proto::NpcHackState>(&message))
+        endpoint->SendNpcHackState(*state);
+      else if (const auto *status = std::get_if<proto::NpcStatus>(&message))
+        endpoint->SendNpcStatus(*status);
+      else if (const auto *player = std::get_if<proto::PlayerHack>(&message))
+        endpoint->SendPlayerHack(*player);
+      else if (const auto *car = std::get_if<proto::VehicleHack>(&message))
+        endpoint->SendVehicleHack(*car);
+      else if (const auto *street = std::get_if<proto::TrafficHack>(&message))
+        endpoint->SendTrafficHack(*street);
+    }
+    for (const auto &[player, reply] : runtime.TakeNpcReplies())
+      endpoint->SendNpcActionReply(player, reply);
+    // Our answers on hand-overs, after what our game said of its NPCs (a
+    // pin follows its spawn).
+    for (auto &answer : Regions::Get().TakeAnswers()) {
+      shared = true;
+      if (auto *state = std::get_if<proto::NpcHandoverState>(&answer)) {
+        log::Info("regions: npc {} handed over to player {}", state->npc, state->to);
+        endpoint->GiveNpc(std::move(*state));
+      } else if (const auto *refuse = std::get_if<RegionRefuse>(&answer)) {
+        endpoint->RefuseNpc(refuse->npc);
+      } else if (const auto *adopt = std::get_if<RegionAdopt>(&answer)) {
+        if (!adopt->accepted)
+          log::Warn("regions: npc {} could not be taken over, it goes", adopt->npc);
+        endpoint->AdoptNpc(adopt->npc, adopt->accepted);
+      } else if (const auto *pin = std::get_if<RegionPin>(&answer)) {
+        endpoint->PinNpc(pin->npc);
+      } else if (const auto *hold = std::get_if<RegionHeld>(&answer)) {
+        log::Info("regions: our region is {}",
+                  hold->held ? "held (a quest of our own runs here)" : "no longer held");
+        endpoint->SetRegionHold(hold->held);
+      }
+    }
+    if (shared && !ended) {
+      // What our game shows as proxies (the NPCs of the owners linked with
+      // us), and who runs every NPC of the session's record, ours too.
+      runtime.SetShared(endpoint->ProxiedNpcs(), endpoint->Players());
+      std::map<proto::NpcId, proto::PlayerId> owners;
+      for (const auto &[npc, spawn] : endpoint->SharedNpcs())
+        owners[npc] = endpoint->NpcOwner(npc);
+      Regions::Get().SetOwners(std::move(owners));
+      Regions::Get().SetLinked(endpoint->Linked());
+      Regions::Get().SetGroup(endpoint->RegionLeader(), endpoint->RegionHolders());
+    }
+    // Who runs each area changes with where the Vs stand (UpdateAreas, each
+    // arbitration), not only with what sets `shared`: read at the links'
+    // change, before the next arbitration, a guest kept its own area while
+    // it stood 2 m from the host's V, and ran its own traffic lights
+    // (pair-traffic-lights, b32).
+    if (!ended && endpoint->AreaOwners() != areasSaid) {
+      areasSaid = endpoint->AreaOwners();
+      Regions::Get().SetAreas(areasSaid);
+    }
+    // How far our V stands from the host's, every pass: the quest freeze
+    // asks whose world leads here as a side character's conversation
+    // starts (Regions::OwnLeadsNow), right after a teleport too.
+    if (!ended)
+      Regions::Get().SetHostApart(endpoint->You(),
+                                  endpoint->PlayersApart(endpoint->You(), endpoint->HostPlayer()));
+    for (auto &npcs : runtime.TakeNpcStates())
+      endpoint->SendNpcStates(std::move(npcs.states), npcs.partial);
+    // The street: what its owner says of its vehicles, then where they are.
+    bool streetSaid = false;
+    for (const auto &message : runtime.TakeStreetOutbox()) {
+      if (const auto *spawn = std::get_if<proto::TrafficSpawn>(&message)) {
+        endpoint->SendTrafficSpawn(*spawn);
+        streetSaid = true;
+      } else if (const auto *gone = std::get_if<proto::TrafficGone>(&message)) {
+        endpoint->SendTrafficGone(*gone);
+        runtime.ForgetTraffic(gone->id);
+        streetSaid = true;
+      } else if (const auto *status = std::get_if<proto::TrafficStatus>(&message)) {
+        endpoint->SendTrafficStatus(*status);
+        streetSaid = true;
+      } else if (const auto *hit = std::get_if<proto::TrafficHit>(&message)) {
+        endpoint->SendTrafficHit(*hit);
+      } else if (const auto *claim = std::get_if<proto::TrafficClaim>(&message)) {
+        endpoint->ClaimTraffic(claim->id, claim->seat);
+        streetSaid = true;
+      } else if (const auto *given = std::get_if<proto::TrafficHandoverState>(&message)) {
+        log::Info("street: vehicle {:#x} given to player {}", given->id, given->to);
+        endpoint->GiveTraffic(*given);
+        streetSaid = true;
+      } else if (const auto *done = std::get_if<proto::TrafficHandoverDone>(&message)) {
+        endpoint->AnswerTraffic(done->id, done->accepted);
+        streetSaid = true;
+      } else if (const auto *crime = std::get_if<proto::Crime>(&message);
+                 crime && !endpoint->SendCrime(*crime)) {
+        log::Info("crime of player {} dropped: not a guest in the session", crime->player);
+      }
+    }
+    if (streetSaid)
+      ShareStreet(runtime, *endpoint);
+    for (auto &cars : runtime.TakeTrafficStates())
+      endpoint->SendTrafficStates(std::move(cars));
+    // Vehicle combat: what our game says of its vehicles and our V in them.
+    for (auto &message : runtime.TakeWheelsOutbox())
+      std::visit(
+          [&](auto &m) {
+            using M = std::decay_t<decltype(m)>;
+            if constexpr (std::is_same_v<M, proto::VehicleDamage>)
+              endpoint->SetVehicleDamage(m);
+            else if constexpr (std::is_same_v<M, proto::VehicleHit>)
+              endpoint->SendVehicleHit(m);
+            else if constexpr (std::is_same_v<M, proto::VehicleExit>)
+              endpoint->SendVehicleExit(m);
+            else if constexpr (std::is_same_v<M, proto::VehicleCombat>)
+              endpoint->SetLocalVehicleCombat(m);
+            else if constexpr (std::is_same_v<M, proto::MountedFire>)
+              endpoint->SendMountedFire(m);
+            else if constexpr (std::is_same_v<M, proto::GunnerRequest>)
+              endpoint->AskGunner(m.vehicle, m.seat, m.leave);
+            else if constexpr (std::is_same_v<M, proto::Gunner>)
+              endpoint->FreeGunner(m.vehicle); // our game could not seat them
+            else if constexpr (std::is_same_v<M, proto::GunnerAim>)
+              endpoint->SendGunnerAim(m);
+            else if constexpr (std::is_same_v<M, proto::VehicleBump>)
+              endpoint->SendVehicleBump(m);
+            else if constexpr (std::is_same_v<M, proto::NpcRam>)
+              endpoint->SendNpcRam(m);
+            else if constexpr (std::is_same_v<M, proto::Chase>)
+              endpoint->SendChase(m);
+          },
+          message);
+    if (auto heat = runtime.TakeLocalHeat()) {
+      lastHeat = heat;
+      if (heat->stage == 0)
+        lastHeat.reset();
+      endpoint->SetLocalHeat(*heat);
+      log::Info("our wanted level {} (state {})", heat->stage, static_cast<int>(heat->state));
+    }
+    if (auto awareness = runtime.TakeNpcAwareness())
+      endpoint->SendNpcAwareness(std::move(*awareness));
+    if (auto stealth = runtime.TakeLocalStealth()) {
+      lastStealth = *stealth;
+      endpoint->SetLocalStealth(*stealth);
+    }
+    for (const auto &noise : runtime.TakeLocalNoises())
+      endpoint->SendNoise(noise);
+    for (auto &[message, to] : Story::Get().TakeOutbound()) {
+      // Listen in (scene-replay.md §14): our conversation, not the story's.
+      if (std::holds_alternative<proto::ListenScene>(message) ||
+          std::holds_alternative<proto::ListenLine>(message))
+        endpoint->SendListen(std::move(message));
+      else
+        endpoint->SendStory(std::move(message), to);
+    }
+    for (auto &message : Comms::Get().TakeOutbound()) {
+      if (auto *mark = std::get_if<proto::Mark>(&message))
+        endpoint->SendMark(*mark);
+      else if (auto *tag = std::get_if<proto::Tag>(&message))
+        endpoint->SendTag(std::move(*tag));
+      else if (auto *link = std::get_if<proto::Link>(&message))
+        endpoint->SetLocalLink(std::move(*link));
+      else if (const auto *waypoint = std::get_if<proto::Waypoint>(&message))
+        endpoint->SetLocalWaypoint(*waypoint);
+      else if (const auto *decline = std::get_if<proto::LinkDecline>(&message))
+        endpoint->SendLinkDecline(*decline);
+    }
+    // Other mods: what our game shows of others' records, names asked for.
+    for (const auto &told : ModRecords::Get().TakeTold())
+      endpoint->SendSubstitutes(told);
+    for (const auto player : ModRecords::Get().TakeNameAsks())
+      endpoint->AskModNames(player);
+    for (auto &message : runtime.TakeRegroupOutbox()) {
+      if (auto *offer = std::get_if<proto::Regroup>(&message))
+        endpoint->SendRegroup(std::move(*offer));
+      else if (const auto *answer = std::get_if<proto::RegroupAnswer>(&message))
+        endpoint->SendRegroupAnswer(*answer);
+    }
+    for (auto &message : runtime.TakeDeviceOutbox()) {
+      if (const auto *state = std::get_if<proto::DeviceState>(&message)) {
+        if (state->how == proto::kDeviceAsk)
+          endpoint->AskDevice(*state);
+        else
+          endpoint->ReportDevice(*state);
+      } else if (const auto *use = std::get_if<proto::DeviceUse>(&message)) {
+        endpoint->UseDevice(*use);
+      } else if (const auto *hack = std::get_if<proto::DeviceHack>(&message)) {
+        endpoint->SendDeviceHack(*hack);
+      }
+    }
+    for (const auto &message : runtime.TakeObjectOutbox()) {
+      if (const auto *fracture = std::get_if<proto::Fracture>(&message))
+        endpoint->SendFracture(*fracture);
+      else if (const auto *fire = std::get_if<proto::DeviceFire>(&message))
+        endpoint->SendDeviceFire(*fire);
+      else if (const auto *hands = std::get_if<proto::TurretHands>(&message))
+        endpoint->SendTurretHands(*hands);
+      else if (const auto *states = std::get_if<proto::PropStates>(&message))
+        endpoint->SendPropStates(*states);
+      else if (const auto *rest = std::get_if<proto::PropRest>(&message))
+        endpoint->SendPropRest(*rest);
+      else if (const auto *push = std::get_if<proto::PropPush>(&message))
+        endpoint->SendPropPush(*push);
+      else if (const auto *refused = std::get_if<proto::PropRefused>(&message))
+        endpoint->SendPropRefused(*refused);
+    }
+    // Another V's pushes our script took no word of in time (our world
+    // stands still: a menu, our V's death screen, a loading screen):
+    // answered, theirs to say, never left to wait (props::PushUnheard).
+    for (const auto &push : runtime.TakeUnheardPushes(net::NowUs())) {
+      log::Info("props: player {}'s push on {:x} part {}: our world took no word of it in "
+                "{} ms: answered, theirs to say",
+                push.player, push.entity, push.part, props::kPushUnheardUs / 1000);
+      endpoint->SendPropRefused({.player = push.player,
+                                 .entity = push.entity,
+                                 .part = push.part,
+                                 .reason = proto::PropRefusal::Late});
+    }
+    // Past the session's full record the oldest rests are forgotten: a
+    // player who comes later sees such a prop where its sector puts it
+    // (props.md), a lesser path, told.
+    if (const auto refused = endpoint->Props().Refused(); refused > propsUnrecorded) {
+      propsUnrecorded = refused;
+      Degradations::Get().Fallback(
+          "prop not recorded",
+          std::format("the session's record of moved props is full ({} kept): the {} oldest "
+                      "forgotten",
+                      endpoint->Props().Size(), refused));
+    }
+    if (const auto forgotten = endpoint->Fractures().Forgotten(); forgotten > piecesForgotten) {
+      piecesForgotten = forgotten;
+      Degradations::Get().Fallback(
+          "prop not recorded",
+          std::format("the session's record of broken pieces is full ({} kept): the {} oldest "
+                      "forgotten",
+                      endpoint->Fractures().Size(), forgotten));
+    }
+    // A device word past the plugin's queues (the game takes a page a
+    // tick, devices::kDevicePage): lost, so told.
+    // A guest asks the host's record again (DeviceSet: its endpoint's
+    // record, which had the words, is replaced, so the game hears them
+    // anew): its digest matched the host's and nothing else would have
+    // put the copies right until each device came into its world again.
+    // At most every 10 s, owed until then.
+    if (const auto dropped = runtime.TakeDevicesDropped(); dropped > 0) {
+      devicesResyncOwed = devicesResyncOwed || !endpoint->IsHost();
+      Degradations::Get().Fallback(
+          "device not matched",
+          std::format("{} device word(s) did not fit the plugin's queues: {}", dropped,
+                      endpoint->IsHost() ? "those devices stay as our game has them"
+                                         : "the host's device record asked again"));
+    }
+    if (devicesResyncOwed && endpoint->IsJoined() && !endpoint->IsHost() &&
+        net::NowUs() - devicesResyncUs >= 10'000'000) {
+      devicesResyncOwed = false;
+      devicesResyncUs = net::NowUs();
+      endpoint->AskResync(proto::kDomainDevices);
+    }
+    if (const auto refused = endpoint->Devices().Refused(); refused > devicesUnrecorded) {
+      devicesUnrecorded = refused;
+      Degradations::Get().Fallback(
+          "device not recorded",
+          std::format("the session's record of devices is full ({} kept): {} new ones not kept",
+                      endpoint->Devices().Size(), refused));
+    }
+    if (const auto refused = endpoint->WorldItemsRefused(); refused > bagsUnrecorded) {
+      bagsUnrecorded = refused;
+      Degradations::Get().Fallback(
+          "loot not shared",
+          std::format("the session's record of dropped bags is full: {} bag(s) left in their "
+                      "dropper's world alone",
+                      refused));
+    }
+    runtime.SetFractureRecord(static_cast<std::uint32_t>(endpoint->Fractures().Size()),
+                              endpoint->Fractures().Digest());
+    for (auto &breach : runtime.TakeBreachOutbox()) {
+      log::Info("breach: ours of network {:x} ({:#x}), npc {}: {} daemon(s), {} trap(s), "
+                "flags {:#x}",
+                breach.entity, breach.cls, breach.npc, breach.programs.size(), breach.traps.size(),
+                breach.flags);
+      endpoint->SendBreach(std::move(breach));
+    }
+    for (auto &message : runtime.TakeLootOutbox()) {
+      if (auto *item = std::get_if<proto::WorldItem>(&message))
+        endpoint->DropWorldItem(std::move(*item));
+      else if (const auto *taken = std::get_if<proto::WorldItemTaken>(&message))
+        endpoint->TakeWorldItem(taken->id, taken->stack);
+      else if (const auto *shared = std::get_if<proto::SharedItem>(&message))
+        endpoint->SendSharedItem(*shared);
+    }
+    if (auto vitals = runtime.TakeLocalVitals()) {
+      lastVitals = *vitals;
+      endpoint->SetLocalVitals(*vitals);
+      log::Info("our V: life {} (flags {:#x})", static_cast<int>(vitals->life), vitals->flags);
+    }
+    for (const auto &revive : runtime.TakeLocalRevives())
+      endpoint->SendRevive(revive);
+    if (auto presence = PresenceState::Get().TakeLocal()) {
+      lastPresence = *presence;
+      endpoint->SetLocalPresence(*presence);
+    }
+    for (const auto &cue : PresenceState::Get().TakeLocalCues())
+      endpoint->SendLocalCue(cue);
+    for (const auto &hit : PresenceState::Get().TakeLocalHitsTaken())
+      endpoint->SendLocalHitTaken(hit);
+    if (auto visuals = PresenceState::Get().TakeStatusVisuals()) {
+      lastStatusVisuals = *visuals;
+      endpoint->SetLocalStatusVisuals(std::move(*visuals));
+    }
+    if (!ended)
+      PublishLives(*endpoint);
+    // Guest: the host's card (its host ID on the relay), kept on its recent
+    // entry once its name is known, and our V noted for it by the ID.
+    if (!endpoint->IsHost())
+      if (const auto card = endpoint->HostCardHeard(); card && card != cardNoted) {
+        const auto host = endpoint->Players().find(endpoint->HostPlayer());
+        if (host != endpoint->Players().end() && !host->second.name.empty()) {
+          cardNoted = card;
+          const auto id = net::HostIdText(card->id);
+          runtime.NoteRecentHostId(hosts::CardTarget(JoinedOf(config)), host->second.name, id);
+          campaign::JoinedWith(campaigns::HostOfId(id));
+          log::Info("the host's ID heard: {}…", id.substr(0, 8));
+        }
+      }
+    for (auto &message : TradeLink::Get().TakeOutbound())
+      endpoint->SendTrade(message);
+    for (auto &message : Combat::Get().TakeOutbound()) {
+      if (const auto *lend = std::get_if<proto::CarLend>(&message))
+        lastLend = *lend;
+      if (const auto *paint = std::get_if<proto::CarPaint>(&message))
+        lastPaint = *paint;
+      if (const auto *car = std::get_if<proto::OwnCar>(&message))
+        lastOwnCar = *car;
+      if (!endpoint->SendCombat(message))
+        if (const auto *area = std::get_if<proto::AreaHit>(&message))
+          log::Info("hit on player {} dropped: not in the session, or friendly fire is off",
+                    area->player);
+    }
+    // A state of ours started or ended: the session is told (a fallback
+    // counted changes nothing of what it is told).
+    if (const auto changes = Degradations::Get().Local().Changes(); changes != degradedSeen) {
+      degradedSeen = changes;
+      if (auto wire = Degradations::Get().Local().Wire(); !(wire == degradedSaid)) {
+        degradedSaid = std::move(wire);
+        endpoint->SendCombat(degradedSaid);
+      }
+    }
+    Combat::Get().SetRules(endpoint->Rules());
+
+    stall::NetBeat(stall::kReport);
+    if (const auto now = std::chrono::steady_clock::now(); now >= nextStatus && !ended) {
+      nextStatus = now + 500ms;
+      Publish(endpoint->IsJoined() ? SessionStatus::State::InSession
+                                   : SessionStatus::State::Connecting,
+              {}, endpoint.get());
+    }
+    if (const auto now = std::chrono::steady_clock::now();
+        now >= nextMinute || runtime.TakePerfReport()) {
+      const bool asked = now < nextMinute;
+      if (!asked)
+        nextMinute = now + 60s;
+      const auto traffic = endpoint->Traffic();
+      const auto delta = traffic - lastTraffic;
+      const auto nowUs = net::NowUs();
+      const double seconds = static_cast<double>(nowUs - lastTrafficUs) / 1e6;
+      lastTraffic = traffic;
+      lastTrafficUs = nowUs;
+      const auto c = endpoint->Counters();
+      const auto line = std::format(
+          "traffic: {}; poses {} keys of {} frames ({} thinned), {} over another key; states "
+          "held {}, thinned {}; npcs {} compact, {} whole",
+          net::Summary(delta, seconds), c.poseKeys, c.poseFrames, c.poseSkipped, c.poseOtherKey,
+          c.statesHeld, c.statesSkipped, c.npcMotions, c.npcWhole);
+      const auto perf =
+          std::format("perf: {}; queues at most: {}", Perf::Get().Report(), runtime.QueueReport());
+      if (asked) {
+        log::Always("{}", line);
+        log::Always("{}", perf);
       } else {
-        log::Warn("session end: {}", line);
-        summary.notes.push_back(line);
+        log::Info("{}", line);
+        log::Info("{}", perf);
+      }
+      if (log::Enabled(log::Level::Debug))
+        log::Debug("traffic table ({:.0f} s):\n{}", seconds, net::Table(delta, seconds));
+    }
+    if (const auto now = std::chrono::steady_clock::now(); now >= nextReport) {
+      nextReport = now + 10s;
+      const auto link = endpoint->HostLinkStats();
+      if (link) {
+        summary.rttMs = static_cast<std::int32_t>(link->rttMs);
+        summary.lossPercent = link->packetLoss * 100;
+      }
+      log::Debug("{} player(s){}", endpoint->Players().size(),
+                 link
+                     ? std::format(", rtt {} ms, loss {:.1f}%", link->rttMs, link->packetLoss * 100)
+                     : "");
+      // Consistency: only when something happened.
+      if (const auto &checks = endpoint->Checks(); checks.Requests() != reportedRequests) {
+        reportedRequests = checks.Requests();
+        log::Info("consistency: {} digest mismatch(es), {} resync(s) asked", checks.Mismatches(),
+                  checks.Requests());
+      }
+      if (endpoint->Fenced())
+        log::Info("consistency: {} guest request(s) aimed at an older world dropped",
+                  endpoint->Fenced());
+      for (const auto &[id, info] : endpoint->Players()) {
+        if (id == endpoint->You())
+          continue;
+        if (const auto stats = runtime.StatsOf(id))
+          log::Debug("  player {}: {} states, {} dropped, {} poses, drawn {} ms behind (jitter "
+                     "{} ms, transit {} ms, every {} ms)",
+                     id, stats->received, stats->dropped, runtime.PosesReceived(id),
+                     stats->delayUs / 1000, stats->jitterUs / 1000, stats->transitUs / 1000,
+                     stats->intervalUs / 1000);
       }
     }
-    Degradations::Get().EndSession();
-    // For the bug report (tandem/report.hpp): the last session only. Not a
-    // guest's tries at a host that is gone: they would write over the
-    // session that mattered every 5 s.
-    if (wasIn || !refusal.empty())
-      if (std::ofstream file(config.commandFile.parent_path() / "last-session.txt",
-                             std::ios::trunc);
-          file)
-        file << report::Format(summary);
-    // After the session's own reset, so the menu still says it.
-    if (!refusal.empty())
-      runtime.NoteDifference(refusal);
-    endpoint->Leave(stop.stop_requested() ? "left the session" : "the game closed");
-    if (golden) {
-      log::Info("golden: {} entries, {} KB{}", golden->Entries(), golden->Bytes() >> 10,
-                golden->Full() || golden->Failed() ? " (" + golden->Error() + ")" : "");
-      golden.reset();
-    }
-    // Stopped (the co-op menu's Leave, another choice, the game left): the
-    // story side ends its session too (a guest gets its own story back).
-    if (stop.stop_requested() && !ended) {
-      Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
-      Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
-    }
-    return endReason.empty() ? std::string("the session ended") : endReason;
   }
+  runtime.SetYou(0);
+  // Nobody in this session pauses us any more; its code is gone.
+  runtime.SetRemotePaused({});
+  runtime.ClearRemoteElsewhere();
+  Activities::Get().EndSession();
+  runtime.SetRelay("", "");
+  summary.relay = endpoint->ThroughRelay() || (endpoint->IsHost() && relay.has_value());
+  summary.seconds = static_cast<std::uint64_t>(
+      std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - startedAt)
+          .count());
+  summary.ended = !endReason.empty()      ? endReason
+                  : stop.stop_requested() ? "left (the co-op menu, or the game closed)"
+                                          : "the session ended";
+  summary.mismatches = endpoint->Checks().Mismatches();
+  summary.resyncs = endpoint->Checks().Requests();
+  if (wasIn) {
+    const auto line = Degradations::Get().Local().Summary();
+    if (line == "degraded: none") {
+      log::Info("session end: {}", line);
+    } else {
+      log::Warn("session end: {}", line);
+      summary.notes.push_back(line);
+    }
+  }
+  // A guest's unsealed host, a host's unsealed guests: theirs, this
+  // session's (seal = off stays: the player's choice).
+  if (config.seal)
+    Degradations::Get().End("unsealed");
+  Degradations::Get().EndSession();
+  // For the bug report (tandem/report.hpp): the last session only. Not a
+  // guest's tries at a host that is gone: they would write over the
+  // session that mattered every 5 s.
+  if (wasIn || !refusal.empty())
+    if (std::ofstream file(config.commandFile.parent_path() / "last-session.txt", std::ios::trunc);
+        file)
+      file << report::Format(summary);
+  // After the session's own reset, so the menu still says it.
+  if (!refusal.empty())
+    runtime.NoteDifference(refusal);
+  endpoint->Leave(stop.stop_requested() ? "left the session" : "the game closed");
+  if (golden) {
+    log::Info("golden: {} entries, {} KB{}", golden->Entries(), golden->Bytes() >> 10,
+              golden->Full() || golden->Failed() ? " (" + golden->Error() + ")" : "");
+    golden.reset();
+  }
+  // Stopped (the co-op menu's Leave, another choice, the game left): the
+  // story side ends its session too (a guest gets its own story back).
+  if (stop.stop_requested() && !ended) {
+    Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
+    Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
+  }
+  return endReason.empty() ? std::string("the session ended") : endReason;
+}
 };
 
 NetThread::NetThread(Config config, proto::Body body) : m_impl(std::make_unique<Impl>()) {
