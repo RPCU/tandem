@@ -210,6 +210,7 @@ private:
   // An owner's word on an NPC that left our view (authority.not-shared).
   void NeedShown(proto::NpcId npc, const char *what);
   void NeedPlayer(proto::PlayerId player, const char *what);
+  void ForgetGone(proto::PlayerId player);
   // A player's lasting word (its car, its activity) while it is in the session.
   void NeedPresent(proto::PlayerId player, const char *what);
   // A word an NPC says alive (a boss's state, its scripted kill).
@@ -236,6 +237,7 @@ private:
 
   // The record.
   std::set<proto::PlayerId> m_players, m_everPlayers;
+  std::set<proto::PlayerId> m_away; // the host's PlayerAway: its place kept
   // A name on the State channel that no roster has brought yet (it rides
   // another channel than the roster: NeedPlayer), what named it and when.
   std::map<proto::PlayerId, std::pair<std::string, std::uint64_t>> m_unknownEarly;

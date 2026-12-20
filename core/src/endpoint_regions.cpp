@@ -55,7 +55,7 @@ bool Endpoint::LinkedWith(proto::PlayerId player) const {
 std::vector<proto::PlayerId> Endpoint::Linked() const {
   std::vector<proto::PlayerId> out;
   for (const auto &[id, info] : m_players)
-    if (id != m_you && m_links.Linked(m_you, id))
+    if (id != m_you && !m_away.contains(id) && m_links.Linked(m_you, id))
       out.push_back(id);
   return out;
 }
@@ -172,7 +172,8 @@ proto::PlayerId Endpoint::RegionLeader() const {
     return proto::kNoPlayer;
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players)
-    players.insert(id);
+    if (!m_away.contains(id)) // (an away player's place is nowhere: session.md, "Away")
+      players.insert(id);
   return regions::Leader(regions::GroupOf(m_you, players, m_links), m_host, m_holders);
 }
 
@@ -190,7 +191,8 @@ proto::PlayerId Endpoint::AreaOwner(proto::PlayerId player) const {
     return it->second;
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players)
-    players.insert(id);
+    if (!m_away.contains(id)) // (an away player's place is nowhere: session.md, "Away")
+      players.insert(id);
   return regions::AreaOwner(player, players, m_places, m_links, m_host, m_holders);
 }
 
@@ -201,7 +203,8 @@ void Endpoint::UpdateAreas() {
   m_nextAreasUs = now + kArbitrationUs;
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players)
-    players.insert(id);
+    if (!m_away.contains(id)) // (an away player's place is nowhere: session.md, "Away")
+      players.insert(id);
   std::map<proto::PlayerId, proto::PlayerId> next;
   for (const auto player : players) {
     const auto was = m_areaOwners.find(player);
@@ -558,7 +561,8 @@ void Endpoint::SendRegionsTo(std::optional<net::PeerId> peer) {
 void Endpoint::SendRegionsNow() {
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players)
-    players.insert(id);
+    if (!m_away.contains(id)) // (an away player's place is nowhere: session.md, "Away")
+      players.insert(id);
   if (auto pairs = m_links.Pairs(players); pairs != m_regionsSent) {
     m_regionsSent = std::move(pairs);
     ++m_regionsRevision;
@@ -702,7 +706,7 @@ void Endpoint::DropNpc(proto::NpcId npc, std::vector<SessionEvent> &out) {
 void Endpoint::InheritNpcsOf(proto::PlayerId owner, bool gone, std::vector<SessionEvent> &out) {
   std::set<proto::PlayerId> candidates;
   for (const auto &[id, info] : m_players)
-    if (id != owner && m_links.Linked(id, owner))
+    if (id != owner && !m_away.contains(id) && m_links.Linked(id, owner))
       candidates.insert(id);
   std::vector<proto::NpcId> theirs;
   for (const auto &[npc, spawn] : m_npcs)
@@ -831,6 +835,8 @@ void Endpoint::Arbitrate(std::vector<SessionEvent> &out) {
   // Everyone in the session has a place (unknown until its first state).
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players) {
+    if (m_away.contains(id))
+      continue;
     players.insert(id);
     m_places.try_emplace(id);
   }

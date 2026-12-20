@@ -49,6 +49,8 @@ TANDEM_SAID_BY(Host, StoryEffect)
 TANDEM_SAID_BY(Host, NoReturn)
 // The host's save load inside the session: its world's word (consistency.md).
 TANDEM_SAID_BY(Host, WorldRewound)
+// A player away, its place kept: the session's word (session.md, "Away").
+TANDEM_SAID_BY(Host, PlayerAway)
 TANDEM_SAID_BY(Host, GameOver)
 TANDEM_SAID_BY(Host, Difficulty)
 TANDEM_SAID_BY(Host, Digest)
@@ -701,8 +703,37 @@ void Referee::NeedShown(p::NpcId npc, const char *what) {
 }
 
 void Referee::NeedPresent(p::PlayerId player, const char *what) {
-  if (player != p::kNoPlayer && m_leftUs.contains(player) && !m_players.contains(player))
-    Add("stuck.after-leave", std::format("{} of player {}, who left the session", what, player));
+  if (player != p::kNoPlayer && m_leftUs.contains(player) &&
+      (!m_players.contains(player) || m_away.contains(player)))
+    Add("stuck.after-leave", std::format("{} of player {}, who {} the session", what, player,
+                                         m_away.contains(player) ? "is away from" : "left"));
+}
+
+// A player gone from the roster, or away (PlayerAway): what its game said
+// is over, and a game that comes back counts its words afresh.
+void Referee::ForgetGone(p::PlayerId player) {
+  m_leftUs[player] = m_nowUs;
+  // Down as it went: a revive another game started while it lay
+  // there crosses the word that it left (sim-fuzz party seed
+  // 7019: player 2 down, vanished and timed out; player 3's
+  // revive came 0.8 s after, on a lossy link).
+  if (const auto life = m_lives.find(player);
+      life != m_lives.end() && life->second.life == p::Life::Down)
+    m_wasDownUs[player] = m_nowUs;
+  m_lives.erase(player);
+  std::erase_if(m_revives, [&](const auto &entry) { return entry.first.second == player; });
+  m_seats.erase(player);
+  m_epochOwed.erase(player);
+  // Its listen-in scene went with it (a body whose cast it never
+  // got out: nothing more will come).
+  m_listen.erase(player);
+  std::erase_if(m_listenEarly, [&](const auto &entry) { return entry.first.first == player; });
+  // A game that comes back counts its words from 1 again, and
+  // its streams (a chaos guest back under its old id whose last
+  // run sent one Cue: "Cue 1 after 1", sim-fuzz --players 3,
+  // seed 603047).
+  std::erase_if(m_revisions, [&](const auto &entry) { return entry.first.second == player; });
+  std::erase_if(m_seqs, [&](const auto &entry) { return entry.first.second == player; });
 }
 
 void Referee::NeedPlayer(p::PlayerId player, const char *what) {
@@ -1482,6 +1513,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::WorldRewound>) {
           // A load counted from 1.
+          inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
+          // A player of the session's range, away or back.
           inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
@@ -2348,6 +2382,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           }
           if (ids.size() > 1 + kMaxGuests)
             Add("roster.broken", std::format("{} players in the roster", ids.size()));
+        } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
+          // A guest of the roster: never the host, never ourselves (we are
+          // here to hear it).
+          if (m.player == m_self || m.player == m_hostPlayer || !m_players.contains(m.player))
+            Add("away.broken", std::format("player {} said {} (us {}, host {}, {} the roster)",
+                                           m.player, m.away ? "away" : "back", m_self, m_hostPlayer,
+                                           m_players.contains(m.player) ? "in" : "not in"));
         } else if constexpr (std::is_same_v<M, p::PlayerState> || std::is_same_v<M, p::PoseState> ||
                              std::is_same_v<M, p::Shot>) {
           // State channel: it may overtake the roster that brings its player.
@@ -2882,6 +2923,17 @@ void Referee::Note(const p::Message &message, bool sent) {
         if constexpr (std::is_same_v<M, p::Regions>) {
           if (hostsWord)
             m_regionLinks.Set(m);
+        } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
+          // Away: its game's words are over as at a leave (its holds must
+          // go, holdAfterLeaveUs); back: a new game, counting afresh.
+          if (!hostsWord)
+            return;
+          if (m.away) {
+            if (m_away.insert(m.player).second)
+              ForgetGone(m.player);
+          } else if (m_away.erase(m.player) > 0) {
+            m_leftUs.erase(m.player);
+          }
         } else if constexpr (std::is_same_v<M, p::Roster>) {
           if (!hostsWord)
             return;
@@ -2889,36 +2941,12 @@ void Referee::Note(const p::Message &message, bool sent) {
           for (const auto &player : m.players)
             next.insert(player.id);
           for (const auto player : m_players)
-            if (!next.contains(player)) {
-              m_leftUs[player] = m_nowUs;
-              // Down as it went: a revive another game started while it lay
-              // there crosses the word that it left (sim-fuzz party seed
-              // 7019: player 2 down, vanished and timed out; player 3's
-              // revive came 0.8 s after, on a lossy link).
-              if (const auto life = m_lives.find(player);
-                  life != m_lives.end() && life->second.life == p::Life::Down)
-                m_wasDownUs[player] = m_nowUs;
-              m_lives.erase(player);
-              std::erase_if(m_revives,
-                            [&](const auto &entry) { return entry.first.second == player; });
-              m_seats.erase(player);
-              m_epochOwed.erase(player);
-              // Its listen-in scene went with it (a body whose cast it never
-              // got out: nothing more will come).
-              m_listen.erase(player);
-              std::erase_if(m_listenEarly,
-                            [&](const auto &entry) { return entry.first.first == player; });
-              // A game that comes back counts its words from 1 again, and
-              // its streams (a chaos guest back under its old id whose last
-              // run sent one Cue: "Cue 1 after 1", sim-fuzz --players 3,
-              // seed 603047).
-              std::erase_if(m_revisions,
-                            [&](const auto &entry) { return entry.first.second == player; });
-              std::erase_if(m_seqs,
-                            [&](const auto &entry) { return entry.first.second == player; });
-            }
+            if (!next.contains(player))
+              ForgetGone(player);
+          std::erase_if(m_away, [&](p::PlayerId player) { return !next.contains(player); });
           for (const auto player : next)
-            m_leftUs.erase(player);
+            if (!m_away.contains(player))
+              m_leftUs.erase(player);
           m_players = std::move(next);
           m_everPlayers.insert(m_players.begin(), m_players.end());
         } else if constexpr (std::is_same_v<M, p::NpcSpawn>) {

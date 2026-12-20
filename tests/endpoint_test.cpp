@@ -3667,3 +3667,154 @@ TEST_CASE("connections that never say Hello do not keep the session's places") {
   CHECK(host->StrangersDropped() == strangers.size());
   CHECK(closed <= strangers.size());
 }
+
+namespace {
+// Liveness with a grace time (session.md, "Away"), scaled down as kFast.
+constexpr Timing kGrace{.timeout = 1000ms, .takeover = 400ms, .grace = 1500ms};
+
+// The away events one endpoint reported: (player, away).
+struct AwaySeen {
+  std::vector<std::pair<proto::PlayerId, bool>> away;
+  std::vector<proto::PlayerId> left;
+  void Note(const std::vector<SessionEvent> &events) {
+    for (const auto &event : events) {
+      if (const auto *a = std::get_if<events::PlayerAway>(&event))
+        away.emplace_back(a->player.id, a->away);
+      if (const auto *l = std::get_if<events::PlayerLeft>(&event))
+        left.push_back(l->player);
+    }
+  }
+};
+} // namespace
+
+TEST_CASE("a guest silent past the timeout is away, then back under its id, its name kept") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kGrace);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kGrace);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kGrace);
+  REQUIRE((host && a && b));
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return host->Players().size() == 3 && a->IsJoined() && b->IsJoined();
+  }));
+  const auto id = a->You();
+
+  // No goodbye: away at the timeout, everywhere, not gone.
+  a.reset();
+  AwaySeen atHost, atB;
+  const Seen watch = [&](std::size_t i, const auto &events) {
+    (i == 0 ? atHost : atB).Note(events);
+  };
+  REQUIRE(Pump({host.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    watch(i, events);
+    return !atHost.away.empty() && !atB.away.empty();
+  }));
+  CHECK(atHost.away.front() == std::pair{id, true});
+  CHECK(atB.away.front() == std::pair{id, true});
+  CHECK(host->IsAway(id));
+  CHECK(b->IsAway(id));
+  CHECK(host->Players().size() == 3); // its place kept
+  CHECK(atHost.left.empty());
+
+  // Back within the grace time: the same id, said back to the others.
+  auto back = Endpoint::Join({"a"}, "127.0.0.1", port, error, kGrace);
+  REQUIRE(back);
+  REQUIRE(Pump({host.get(), b.get(), back.get()}, [&](std::size_t i, const auto &events) {
+    if (i < 2)
+      watch(i, events);
+    return back->IsJoined() && atB.away.size() == 2;
+  }));
+  CHECK(back->You() == id);
+  CHECK(atHost.away.back() == std::pair{id, false});
+  CHECK(atB.away.back() == std::pair{id, false});
+  CHECK_FALSE(host->IsAway(id));
+  CHECK_FALSE(b->IsAway(id));
+  CHECK(host->Players().at(id).name == "a");
+
+  // Past the old grace time: nobody saw it leave.
+  PumpFor({host.get(), b.get(), back.get()}, kGrace.grace, watch);
+  CHECK(atHost.left.empty());
+  CHECK(atB.left.empty());
+  CHECK(host->Players().size() == 3);
+}
+
+TEST_CASE("an away player not back within the grace time leaves; a joiner hears who is away") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kGrace);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kGrace);
+  REQUIRE((host && a));
+  REQUIRE(Pump({host.get(), a.get()},
+               [&](std::size_t, const auto &) { return host->Players().size() == 2; }));
+  const auto id = a->You();
+  a.reset();
+  AwaySeen atHost, atLate;
+  REQUIRE(Pump({host.get()}, [&](std::size_t, const auto &events) {
+    atHost.Note(events);
+    return !atHost.away.empty();
+  }));
+  const auto awayAt = std::chrono::steady_clock::now();
+
+  // Someone joins meanwhile: it hears that a is away (its body is not built).
+  auto late = Endpoint::Join({"late"}, "127.0.0.1", port, error, kGrace);
+  REQUIRE(late);
+  REQUIRE(Pump({host.get(), late.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      atLate.Note(events);
+    else
+      atHost.Note(events);
+    return late->IsJoined() && late->IsAway(id);
+  }));
+  CHECK(atLate.away == std::vector{std::pair{id, true}});
+
+  // The grace time ends: it leaves, for everyone.
+  REQUIRE(Pump(
+      {host.get(), late.get()},
+      [&](std::size_t i, const auto &events) {
+        (i == 0 ? atHost : atLate).Note(events);
+        return !atHost.left.empty() && !atLate.left.empty();
+      },
+      1ms, 3s));
+  const auto took = SecondsSince(awayAt);
+  MESSAGE("away player left " << took << " s after it went away (grace 1.5 s)");
+  CHECK(took > 1.2);
+  CHECK(atHost.left == std::vector{id});
+  CHECK(atLate.left == std::vector{id});
+  CHECK_FALSE(host->IsAway(id));
+  CHECK_FALSE(late->IsAway(id));
+  CHECK(host->Players().size() == 2);
+}
+
+TEST_CASE("a joiner takes an away player's slot in a full session; one under its name returns") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kGrace);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kGrace);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kGrace);
+  auto c = Endpoint::Join({"c"}, "127.0.0.1", port, error, kGrace);
+  REQUIRE((host && a && b && c));
+  REQUIRE(Pump({host.get(), a.get(), b.get(), c.get()}, [&](std::size_t, const auto &) {
+    return host->Players().size() == 4 && a->IsJoined() && b->IsJoined() && c->IsJoined();
+  }));
+  const auto id = a->You();
+  a.reset();
+  AwaySeen atHost;
+  REQUIRE(Pump({host.get(), b.get(), c.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 0)
+      atHost.Note(events);
+    return host->IsAway(id);
+  }));
+
+  // Someone new: the only slot is a's, so a leaves now and d is in.
+  auto d = Endpoint::Join({"d"}, "127.0.0.1", port, error, kGrace);
+  REQUIRE(d);
+  REQUIRE(Pump({host.get(), b.get(), c.get(), d.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 0)
+      atHost.Note(events);
+    return d->IsJoined();
+  }));
+  CHECK(atHost.left == std::vector{id});
+  CHECK_FALSE(host->IsAway(id));
+  CHECK(host->Players().size() == 4);
+  CHECK(d->You() != id);
+}

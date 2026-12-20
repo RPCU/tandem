@@ -531,6 +531,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Session-YouLeft", "You left the co-op session");
     this.Text("Tandem-Session-PlayerJoined", "{1} joined the session");
     this.Text("Tandem-Session-PlayerLeft", "{1} left the session");
+    this.Text("Tandem-Session-PlayerAway", "{1} lost the connection: their place is kept for 3 minutes");
+    this.Text("Tandem-Session-PlayerBack", "{1} is back");
     this.Text("Tandem-Session-Ended", "Co-op session ended: {1}");
     this.Text("Tandem-Session-Resync", "Resyncing with the host...");
     this.Text("Tandem-Reason-Refused", "refused: {1}");
@@ -1223,6 +1225,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Session-YouLeft", "Vous avez quitté la session coop");
     this.Text("Tandem-Session-PlayerJoined", "{1} a rejoint la session");
     this.Text("Tandem-Session-PlayerLeft", "{1} a quitté la session");
+    this.Text("Tandem-Session-PlayerAway", "{1} a perdu la connexion : sa place est gardée 3 minutes");
+    this.Text("Tandem-Session-PlayerBack", "{1} est de retour");
     this.Text("Tandem-Session-Ended", "Session coop terminée : {1}");
     this.Text("Tandem-Session-Resync", "Resynchronisation avec l'hôte...");
     this.Text("Tandem-Reason-Refused", "refusé : {1}");

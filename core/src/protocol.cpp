@@ -94,6 +94,10 @@ bool Fits(const NoReturn &passed) {
 
 bool Fits(const WorldRewound &rewound) { return rewound.loads != 0; }
 
+bool Fits(const PlayerAway &away) {
+  return away.player != kNoPlayer && away.player <= kMaxPlayerId && away.away <= 1;
+}
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -736,6 +740,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *rewound = std::get_if<WorldRewound>(&message); rewound && !Fits(*rewound))
     return std::nullopt;
+  if (const auto *away = std::get_if<PlayerAway>(&message); away && !Fits(*away))
+    return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
   if (const auto *listen = std::get_if<ListenScene>(&message); listen && !Fits(*listen))
@@ -1182,7 +1188,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "PropRefused",
                                    "NpcDefeat",
                                    "NoReturn",
-                                   "WorldRewound"};
+                                   "WorldRewound",
+                                   "PlayerAway"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

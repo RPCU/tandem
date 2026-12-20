@@ -3063,3 +3063,32 @@ TEST_CASE("referee: a device's and a vehicle's strike, an NPC's effect, as their
   host.Received(2, proto::NpcEffect{.npc = 1, .effects = {0x11}, .attacker = guests}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"value.range"});
 }
+
+TEST_CASE("referee: a player away keeps its place, its words over until it is back") {
+  const auto camera = static_cast<std::uint32_t>(proto::RemoteSort::Camera);
+  auto guest = Guest();
+  guest.Received(1, proto::PlayerAway{.player = 3}, 2 * kSecond);
+  // Said again (a resync): nothing new. What an away player is: no car out,
+  // doing nothing.
+  guest.Received(1, proto::PlayerAway{.player = 3}, 2 * kSecond);
+  guest.Received(1, proto::OwnCar{.player = 3}, 2 * kSecond);
+  guest.Received(1, proto::Activity{.player = 3}, 2 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::OwnCar{.player = 3, .vehicle = 9}, 2 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"stuck.after-leave"});
+  // Back: its new game's own again.
+  guest.Received(1, proto::PlayerAway{.player = 3, .away = 0}, 3 * kSecond);
+  guest.Received(1,
+                 proto::Activity{.player = 3, .kind = proto::ActivityKind::Remote, .entry = camera},
+                 3 * kSecond);
+  CHECK(Rules(guest).empty());
+  // Never the host, never ourselves, never a player outside the roster.
+  guest.Received(1, proto::PlayerAway{.player = 1}, 3 * kSecond);
+  guest.Received(1, proto::PlayerAway{.player = 2}, 3 * kSecond);
+  guest.Received(1, proto::PlayerAway{.player = 5}, 3 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"away.broken", "away.broken", "away.broken"});
+  // Never a guest's word.
+  auto host = Host();
+  host.Received(2, proto::PlayerAway{.player = 3}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+}
