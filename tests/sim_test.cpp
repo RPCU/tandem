@@ -598,6 +598,32 @@ TEST_CASE("sim: simulated games against each other break no rule") {
   }
 }
 
+// The turret race (sim.md): the host on a field turret once its guest is
+// near, a chaos guest wanting its turn, the host's refusal (TurretBusy)
+// within a short seed. The fuzz's every-type gate rests on it.
+TEST_CASE("sim: a guest is refused a turret the host holds, within a short seed") {
+  const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
+  bool crossed = false;
+  for (std::uint64_t seed = 1; seed <= 6 && !crossed; ++seed) {
+    CAPTURE(seed);
+    sim::Coverage coverage;
+    const auto result = sim::RunPair({.hostPersona = "companion",
+                                      .guestPersona = "chaos",
+                                      .seed = seed,
+                                      .seconds = 30.,
+                                      .pace = 4.f,
+                                      .timing = fast,
+                                      .playDir = "no-recordings"},
+                                     coverage);
+    CHECK(result.joined);
+    CHECK(result.violations == 0);
+    const auto never = coverage.NeverSeen();
+    crossed = std::ranges::find(never, std::string("TurretBusy")) == never.end();
+    MESSAGE(std::format("seed {}: TurretBusy {}", seed, crossed ? "crossed" : "not crossed"));
+  }
+  CHECK(crossed);
+}
+
 // A party (sim.md, "A party"): four games, the guests arriving in turn
 // through networks of their own, a game of another release refused in
 // words, the host quitting and hosting again on its port.

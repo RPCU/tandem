@@ -41,7 +41,7 @@ std::uint8_t Bit(p::PlayerId player) {
 
 constexpr float kPropFriction = 3.f; // m/s² a kicked prop slows by on the ground
 constexpr float kPropReach = 1.6f;   // a V kicks a prop this close
-constexpr float kTurretReach = 1.2f; // and takes a turret this close
+constexpr float kTurretReach = 2.f;  // and takes a turret this close (a recorded stride's)
 } // namespace
 
 std::vector<FieldObject> FieldProps(const p::Vec3 &start) {
@@ -1209,8 +1209,10 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       m_goalAt = task.where;
       if (Distance(task.where, m_body.position) > kTurretReach)
         return;
-      // In its seat: our view is the turret's (a remote view), our hands on it.
+      // In its seat: our view is the turret's (a remote view), our hands on
+      // it a while from now, however long the walk took.
       m_turret = task.entity;
+      task.untilUs = std::max(task.untilUs, nowUs + Seconds(8.f, 12.f));
       m_nextHandsUs = nowUs;
       m_goalAt = m_body.position;
       out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
