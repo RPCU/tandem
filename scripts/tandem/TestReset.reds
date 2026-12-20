@@ -45,6 +45,9 @@ public class TandemTestReset {
   private let m_wasNear: Bool;
   // A game with no session: step 1 only, then Solo (StartSolo).
   private let m_solo: Bool;
+  // (step 3) Solo's ready line, said once our vehicles' gated deletions
+  // are done (TandemWheels.VehiclesWaiting).
+  private let m_deferred: String;
   // Frames in a row our pause menu stood over a running reset (Frame).
   private let m_menuFrames: Int32;
 
@@ -164,7 +167,22 @@ public class TandemTestReset {
       TandemNative.Log(s"test reset: failed (solo: \(stuck)\(still))");
       return;
     }
-    TandemNative.Log(s"test reset: ready (solo: nothing to reset\(still))");
+    let line = s"test reset: ready (solo: nothing to reset\(still))";
+    let reset = system.TestReset();
+    if TandemWheels.VehiclesWaiting() > 0 && IsDefined(reset) {
+      reset.Defer(line, system.Now());
+      return;
+    }
+    TandemNative.Log(line);
+  }
+
+  // (solo) Ready once the vehicles we asked to delete are gone: the plugin
+  // deletes them on the game thread's frame through the dispose gate
+  // (Entities.reds), a few frames on (step 3, 10 s at most).
+  public func Defer(line: String, now: Float) -> Void {
+    this.m_deferred = line;
+    this.m_step = 3;
+    this.m_since = now;
   }
 
   // (solo) Every body of ours tagged by a test (Tandem.Test: `device
@@ -433,6 +451,15 @@ public class TandemTestReset {
     if this.m_step == 0 {
       return;
     }
+    if this.m_step == 3 {
+      let waiting = TandemWheels.VehiclesWaiting();
+      if waiting == 0 || now - this.m_since > 10.0 {
+        this.m_step = 0;
+        let still = waiting > 0 ? s" (\(waiting) car(s) of ours still being deleted)" : "";
+        TandemNative.Log(this.m_deferred + still);
+      }
+      return;
+    }
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
@@ -506,7 +533,8 @@ public class TandemTestReset {
     this.m_lastTick = now;
     let near = Vector4.Distance(at, TandemTestReset.Field()) < 3.0;
     let least = this.m_wasNear ? 0.5 : 3.0;
-    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near;
+    // (and our vehicles' gated deletions done: Entities.reds)
+    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near && TandemWheels.VehiclesWaiting() == 0;
     if !settled && now - this.m_since < 20.0 {
       return;
     }
@@ -580,6 +608,10 @@ public class TandemTestReset {
     }
     if health < 99.0 {
       ArrayPush(this.m_left, s"health \(RoundF(health)) %");
+    }
+    let deleting = TandemWheels.VehiclesWaiting();
+    if deleting > 0 {
+      ArrayPush(this.m_left, s"\(deleting) car(s) of ours still being deleted");
     }
     // A car `garage armed` lent, locked again: sent away when V left its
     // seat, gone since (Garage.reds ReturnLent).
