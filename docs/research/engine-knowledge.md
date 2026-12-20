@@ -287,6 +287,8 @@ found through this table, each number once.
 | 13.407 | A vehicle's guns aim at a world point the update sets; the Basilisk's turret is two animgraph variables | `vehicles.md` |
 | 13.408 | A pane of a vehicle's glass, broken: its component turned off (`0x1426D3F70`), a bit of the persistent state; scripts read it as the component's `IsEnabled` | `vehicles.md` |
 | 13.409 | A car radio's song point: Wwise's own calls (`PostEvent`, `SeekOnEvent`, `GetSourcePlayPosition`) are exports of the exe; the game's sounds are posted with themselves as the cookie, their event CName at +0x08 | `vehicles.md` |
+| 13.410 | Where a body rides in a vehicle: the `trunk_body` occupant slot of `OccupantSlots`, absent from the Excalibur, the Manticore, the Basilisk, every bike and about three cars in four; `canStoreBody` is not the slot, `SlotComponent.GetSlotTransform` reads it | `vehicles.md` |
+| 13.411 | The NPCs' paths go around V by its `influenceObstacle` (a `gameinfluenceObstacleComponent` of V's template); the puppets' template has none; V's first-person body exists only as the player entity's own template | `puppets.md` |
 
 ## Top traps (one line each)
 

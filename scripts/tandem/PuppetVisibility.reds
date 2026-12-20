@@ -58,6 +58,23 @@ public class TandemVisibility {
     return IsDefined(visibility) && IsDefined(visibility.Find(player));
   }
 
+  // Hidden because its body is not where its V stands: another world
+  // (elsewhere), the metro, a car with no seat for it (noseat), an
+  // arrival's jump. The other reasons hide a body that is there.
+  public static func Away(game: GameInstance, player: Uint32) -> Bool {
+    let visibility = TandemVisibility.Get(game);
+    let hidden = IsDefined(visibility) ? visibility.Find(player) : null;
+    if !IsDefined(hidden) {
+      return false;
+    }
+    for reason in [n"elsewhere", n"metro", n"noseat", n"arrival"] {
+      if ArrayContains(hidden.reasons, reason) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
     ArrayClear(this.m_hidden);
