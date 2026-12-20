@@ -168,6 +168,8 @@ public class TandemSystem extends ScriptableSystem {
   private let m_asked: array<ref<TandemAsked>>;
   // How the vehicles other games run are moved here (VehicleMoves.reds).
   private let m_moves: ref<TandemVehicleMoves>;
+  // Bodies someone sat in that a session left over (Leftovers.reds).
+  private let m_leftovers: ref<TandemLeftovers>;
   private let m_savesRead: Bool;
   public let m_leaving: array<ref<TandemLeaving>>;
   // Bodies to delete once they exist (Entities.reds).
@@ -355,6 +357,48 @@ public class TandemSystem extends ScriptableSystem {
   // frames disposed of them (or of a body of its own under the same id).
   public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
+    this.Leftovers().Forget();
+  }
+
+  // Bodies someone sat in that a session left over: each goes once settled
+  // and out of sight (Leftovers.reds; made at its first ask).
+  public func Leftovers() -> ref<TandemLeftovers> {
+    if !IsDefined(this.m_leftovers) {
+      this.m_leftovers = new TandemLeftovers();
+    }
+    return this.m_leftovers;
+  }
+
+  // No session: the parked car copies (a partner's car, a summoned car's old
+  // copy, one a leaving puppet's car became) are no one's any more, ours to
+  // remove once settled (Leftovers.reds), off the parked list.
+  private func LeaveParked() -> Void {
+    if ArraySize(this.m_parked) == 0 {
+      return;
+    }
+    let now = this.Now();
+    for id in this.m_parked {
+      this.Leftovers().Add(id, now);
+    }
+    ArrayClear(this.m_parked);
+    ArrayClear(this.m_parkedOwner);
+    ArrayClear(this.m_parkedOwners);
+  }
+
+  // A left-over copy removed (Leftovers.reds): off the parked list if it is
+  // on it (a session started since).
+  public func ForgetParked(id: EntityID) -> Void {
+    let i = ArrayFindFirst(this.m_parked, id);
+    if i < 0 {
+      return;
+    }
+    ArrayErase(this.m_parked, i);
+    if i < ArraySize(this.m_parkedOwner) {
+      ArrayErase(this.m_parkedOwner, i);
+    }
+    if i < ArraySize(this.m_parkedOwners) {
+      ArrayErase(this.m_parkedOwners, i);
+    }
   }
 
   // How the vehicles other games run are moved here (VehicleMoves.reds):
@@ -590,6 +634,15 @@ public class TandemSystem extends ScriptableSystem {
     this.RemoveAllPuppets();
     this.ForgetCarOwners();
     this.EndStreet();
+    // The street's proxies someone sat in, kept for reuse until now: ours to
+    // remove once settled (Leftovers.reds); the parked copies follow from
+    // the tick (LeaveParked: a leaving puppet's car is parked a few frames on).
+    if IsDefined(this.m_traffic) {
+      let now = this.Now();
+      for id in this.m_traffic.TakeRetired() {
+        this.Leftovers().Add(id, now);
+      }
+    }
     if !worldStays {
       // Nothing left to delete step by step.
       ArrayClear(this.m_leaving);
@@ -1324,6 +1377,8 @@ public class TandemSystem extends ScriptableSystem {
     // wraps that may run on job threads: StreamingNatives.reds).
     this.DrainStreamed();
     this.TickDeleting();
+    // Bodies someone sat in that a session left over, session or not.
+    this.Leftovers().Sweep(this, this.Now());
     // The warning line's waiting notices, each in its turn, session or not
     // (Text.reds).
     TandemText.Tick(this.GetGameInstance());
@@ -1332,6 +1387,7 @@ public class TandemSystem extends ScriptableSystem {
       // (tools/game.sh cmd coop ...), and the recorder's senders, every
       // frame while it records.
       this.ProcessLeaving();
+      this.LeaveParked();
       // The bodies the session held kinematic (a partner's car copy, a
       // proxy, our own car a partner drove) get their physics back: nothing
       // moves them any more (they stayed frozen where the session left them
@@ -2049,6 +2105,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayClear(this.m_parkedOwner);
     ArrayClear(this.m_parkedOwners);
     this.m_rideCar = EntityID.FromHash(0ul);
+    this.Leftovers().ClearTest();
     TandemNative.Log(s"test reset: \(deleted) car copies deleted");
   }
 
