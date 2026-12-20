@@ -620,7 +620,7 @@ not run in game; engine facts §13.90. Code: `scripts/tandem/Turrets.reds`
   friendly to, the game's own choice). Held 1.5 s against the copy's own
   changes (`DetermineLightScanRefs` wrapped; the laser is set again with
   each aim, said every second).
-- **A guest apart from the host speaks for its area** (v55): the game
+- **A guest apart from the host speaks for its area** (v56): the game
   that speaks for a player's turrets (`devices::TurretSpeaker`) is the
   host's for the host and every player linked with it; for a player apart,
   its area's owner (`regions::AreaOwner`: the lowest id of the group, the

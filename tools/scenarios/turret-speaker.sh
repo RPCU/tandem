@@ -1,6 +1,6 @@
 # As a guest 400 m from the host with a second guest beside us: our area is ours, so our turrets speak for it; the other guest's copy locking its V is passed to us by the host, our turret takes its puppet and its shots reach that guest in our name
 # shellcheck shell=bash disable=SC2317,SC2154
-# devices.md, "A device's fire" (v55: devices::TurretSpeaker, RouteFire).
+# devices.md, "A device's fire" (v56: devices::TurretSpeaker, RouteFire).
 # Where: TURRET_AT (as turret-guest: a "sentry" within 200 m; unset:
 # find_spot sentry 0 200). The mock host stands 400 m away (region mode, no
 # NPCs); the second mock guest (peer2, region mode) stands 3 m beside V and

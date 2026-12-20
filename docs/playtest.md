@@ -53,7 +53,7 @@ Each player, without the other:
       found, and has **no** `startup check:` line:
 
       ```
-      tandem <version>+<commit> loaded (protocol 55)
+      tandem <version>+<commit> loaded (protocol 56)
       game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
       RED4ext: 1.31.1
       Codeware: 1.22.0.…

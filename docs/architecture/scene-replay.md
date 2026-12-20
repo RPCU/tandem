@@ -116,8 +116,8 @@ reliable and ordered.
 - Times are host-clock microseconds (`uint64_t`): a guest that hears of a
   scene or a line late knows how far in it is.
 - `SceneState.section` stays 0: the section travels in `SceneSection`
-  (protocol 55), a message of its own, so that recorded sessions (golden
-  traces) still decode. The last three rows are protocol 55.
+  (protocol 56), a message of its own, so that recorded sessions (golden
+  traces) still decode. The last three rows are protocol 56.
 - The staging area is the middle of the host's V and the actors that show,
   the distance of the farthest from it, and the way the host's V faces it.
 - Cost: bounded. The scene's streams (each actor's body, the camera)
@@ -524,7 +524,7 @@ they change too often, and a wrong one heals with the next change.
   the digest hashes which, not where), `TandemStory.ScenePlaced` /
   `ScenePlaceOf` / `PathHash` / `PathOf`, `Scenes.reds` (`HostPlaced`,
   `OnPlaced`, `MoveProps`); story events 62 and 63.
-- **Sections, grips, fades** (protocol 55): `SceneSection`, `SceneGrip`,
+- **Sections, grips, fades** (protocol 56): `SceneSection`, `SceneGrip`,
   `SceneLook` (story messages, kept by `story::Record` for joiners, the
   grips also with the cast, `SceneCastNow`; none hashed: they move too
   often), `scene::GripOf` / `GripLocal` / `LookAt`, the stage's and the
@@ -716,7 +716,7 @@ in its hand`.
   ([`fpp-poses.md`](fpp-poses.md), "V's face"; research file §4,
   `engine/story.md` §13.184, §13.403); an NPC's face is still copied from
   the host's (§5), whose game plays its clip.
-- **A held prop's grip**: built (§3, §4, protocol 55). What stays: the
+- **A held prop's grip**: built (§3, §4, protocol 56). What stays: the
   host measures the item entity against the hand's slot, the guest sets
   the item's root component; on an item whose root component is not what
   places it the grip does not take (`scene grip`, a fallback). The scene's
@@ -743,7 +743,7 @@ in its hand`.
   graph runs another way than a quest phase's (§13.164): not seen, not
   drawn (the scene node hook, §13.405, reaches those nodes; not wired for
   fades). Fades: built for a quest phase's (§3).
-- **The scene's section**: built (§3, protocol 55), for watchers (the
+- **The scene's section**: built (§3, protocol 56), for watchers (the
   report, the log) and for (a) one day. The guest's replay does not use
   it: (b) follows the host by what the host shows.
 - **A V's voice tone apart from its body**: built 2026-12-19 (protocol

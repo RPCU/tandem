@@ -110,7 +110,7 @@ TEST_CASE("every message survives encoding") {
   // makes it with the AI's own sub action (v42).
   RoundTrips(NpcShotAt{
       .player = 2, .npc = 7, .timeUs = 10, .attack = 0x260e9c7bcdULL, .flags = kShotAtMelee});
-  // One its owner's sweep decided on the puppet's capsule (v55).
+  // One its owner's sweep decided on the puppet's capsule (v56).
   RoundTrips(NpcShotAt{.player = 2,
                        .npc = 7,
                        .timeUs = 11,
@@ -1725,7 +1725,7 @@ TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, a
     CHECK(std::abs(charge.at.x - std::clamp(level, 0.f, 1.f)) <= 0.5f / kChargeLevels + 1e-6f);
   }
   CHECK(ChargeLevel(std::nanf("")) == 0.f);
-  // A V's area abilities, played on its puppet (v55): a ground slam's reach,
+  // A V's area abilities, played on its puppet (v56): a ground slam's reach,
   // a chain lightning's start and links, a cyberware explosion.
   RoundTrips(Cue{
       .player = 2, .seq = 81, .kind = CueKind::Slam, .arg = kSlamSteps, .at = {10.f, -4.f, 7.f}});
@@ -1781,7 +1781,7 @@ TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, a
   CHECK_FALSE(Decode(Encode(Cue{.kind = static_cast<CueKind>(0)})).has_value());
   CHECK_FALSE(Decode(Encode(Cue{.kind = static_cast<CueKind>(8)})).has_value());
   CHECK(static_cast<int>(kCueKindMax) == 7);
-  // Each kind's own args, no other (a game of 54 refused kinds 5 to 7).
+  // Each kind's own args, no other (a game of 55 refused kinds 5 to 7).
   CHECK(Decode(Encode(Cue{.kind = CueKind::Slam, .arg = 0})).has_value());
   CHECK_FALSE(Decode(Encode(Cue{.kind = CueKind::Slam, .arg = kSlamSteps + 1})).has_value());
   CHECK_FALSE(Decode(Encode(Cue{.kind = CueKind::ChainLightning, .arg = 2})).has_value());
@@ -2265,7 +2265,7 @@ TEST_CASE("activities and time skips: survive encoding, small, reliable, unknown
                       .entry = static_cast<std::uint32_t>(RemoteSort::Vehicle),
                       .anchor = {40.5f, -18.f, 6.75f},
                       .traffic = 0x01000007u});
-  // Through another player's eyes (protocol 55): `device` names that player.
+  // Through another player's eyes (protocol 56): `device` names that player.
   RoundTrips(Activity{.player = 2,
                       .kind = ActivityKind::Remote,
                       .device = 3,
@@ -2828,7 +2828,7 @@ TEST_CASE("a scene's section, a held prop's grip, its picture: story messages, a
   CHECK(Message(section).index() == Message(OpticsView{}).index() + 1); // appended
   CHECK(Message(grip).index() == Message(section).index() + 1);
   CHECK(Message(look).index() == Message(grip).index() + 1);
-  CHECK(kProtocolVersion >= 55);
+  CHECK(kProtocolVersion >= 56);
   CHECK(std::string_view(NameOf(section)) == "SceneSection");
   CHECK(std::string_view(NameOf(grip)) == "SceneGrip");
   CHECK(std::string_view(NameOf(look)) == "SceneLook");

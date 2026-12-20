@@ -142,7 +142,7 @@ player's alone.
 
 - **Wire** (`core/include/tandem/protocol.hpp`, appended, no version
   bump): `Activity` (a player's state: kind, flags `kActivityAnchored`,
-  `kActivityLying`, `kActivityFrozen`, `kActivityPaired` (protocol 55: its
+  `kActivityLying`, `kActivityFrozen`, `kActivityPaired` (protocol 56: its
   V's half of a pair with an NPC, `activity::Paired`; `fpp-poses.md`), the device, the workspot's path
   hash, entry and animation, the anchor and heading); `TimeSkip`,
   `TimeSkipVote`, `TimeSkipResult` (one-shots). All on the Event channel.
