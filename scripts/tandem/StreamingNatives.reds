@@ -108,6 +108,12 @@ public abstract class TandemPointKind {
   // An NPC's behaviour (job threads): a vehicle's driver chases a target,
   // or none (entity: the driver; other: the target; Wheels.reds Chases).
   public static func Chase() -> Int32 { return 8; }
+  // A remote V's puppet crossed a security area's edge (entity: the area;
+  // other: the puppet; value: 1 in, 0 out; Trespass.reds).
+  public static func Trespass() -> Int32 { return 9; }
+  // A guard saw it cross in (entity: the guard; other: the puppet; the
+  // puppet's place; Trespass.reds).
+  public static func TrespassSeen() -> Int32 { return 10; }
 }
 
 // The object queues (kObjectKinds in the .cpp).
