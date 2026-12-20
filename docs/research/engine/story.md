@@ -3135,3 +3135,25 @@ For `elsewhere.md`'s open line (inventory 80). Other worlds are told by the
   body. Not added to the detector; no exception entry (no moment needs
   one). To confirm on two games: `story-probe-moment-cutscene` on a save
   at q116 or q306.
+
+### 13.395 A gig's graph position at home: no setter; the freeze's own two levers would stand in, unmeasured (2026-12-20, the 2.51 RTTI dump, `plugin/src/engine/quests.cpp`'s measured layouts, Codeware's `QuestsSystem.hpp`; offline, not run)
+
+For `progression.md`'s "not its quest graph's position" (inventory 61).
+
+- **No setter.** `questQuestsSystem`'s script functions are `GetFact`,
+  `GetFactStr`, `SetFact`, `SetFactStr`, `RegisterListener`,
+  `UnregisterListener`, `RegisterEntity`, `UnregisterEntity`,
+  `GetGameplayTimerData` (2.51 RTTI): nothing moves a phase. Codeware's
+  `StopPhase`/`RestartPhase` vfuncs stay commented out ("Open-world
+  completion state", above). [2.51-verified offline: RTTI dump]
+- **What the freeze already reaches** (`engine/quests.cpp`, §13.15,
+  §13.256): every node a phase runs passes `QuestPhaseInstance::ExecuteNode`
+  (refused by returning 1), and the root phase's `ExecutePath` (vfunc
+  +0x120) runs a node of a phase as if its signal had just come. So a gig
+  the ledger says was done apart could, at home, have its phase's nodes
+  refused (its scene never set again) and its output node run on its
+  success socket (the fixer's graph told it ended). Which output socket a
+  gig's success is, and whether a fixer's loop waits on it or on the
+  `*_done` facts already set, is in each gig's phase data and was never
+  measured: an output run on the wrong socket would end a gig as failed for
+  good in that save. Not built offline (`progression.md`). [2.51-static]

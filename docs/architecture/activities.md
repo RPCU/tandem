@@ -525,10 +525,25 @@ is built now.
   its slots, the apartment scene's class (private or not), the buff
   records' names (`HousingStatusEffect.Rested`, `Refreshed`, `Energized`:
   community names), the bed's durations, the four bought apartments'
-  phases (for `exceptions.txt`) and Northside's scene. Open: the music of quest
-  props is heard only in the game that plays it; a guest with its own cat
-  sees two in H10; nothing claims a bed or a shower, so two players can
-  use the same one, each game showing its own V in it.
+  phases (for `exceptions.txt`) and Northside's scene. Decided 2026-12-20
+  (inventory 66), each to verify in game (`apartment-tour`,
+  `apartment-bed`, `apartment-shower` on two games):
+  - _The music of quest props_ (record players, the guitar) is the
+    apartment scene's own sound, heard in the game that plays the scene: a
+    partner's game plays no scene and has no word of which section's
+    sound events run (the scene resource is not read for them). The
+    partner sees the player busy at the prop; the music stays that game's.
+  - _Two cats in H10_: the guest's own cat is its own `mq000` NPC; it gives
+    way to the host's proxy as any twin (regions.md §3) when it has an id
+    both games share (static, or its spawner and community entry:
+    `TandemPlaced`) or stands within 2.5 m of the proxy with the same
+    record. Which holds for Nibbles is not known offline: the tour's log
+    says (`regions: our npc … is the twin of …`); with neither, two cats.
+  - _Beds and showers_: nothing claims them. Each is a section of each
+    game's own apartment scene, whose choice our game cannot refuse for
+    another player's sake without stopping that game's own quest; two
+    players in one bed each see their own V in it and the other's puppet
+    there too, faded when the scene is private (the private-scene rule).
 - Contests, to verify in game: the restriction on V and on the opponent in
   a Beat on the Brat fight (`cmd contest report` during one), the proxy
   wearing it on the other game, a watcher's punch dropped with its notice,
