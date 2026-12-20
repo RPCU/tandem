@@ -382,10 +382,12 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
     hits need nothing more (its game slows them); a V in a vehicle, dead
     or downed is not slowed; three bubbles: the strongest; host in a
     guest's bubble and the reverse are the same rule; the factor is
-    always given back when the session or the world ends. Open: no native
-    sound or screen cue exists for being slowed (vanilla never slows V
-    from outside), and leaving a bubble on foot is not sticky (a V at its
-    edge can flicker between speeds: add a margin if seen).
+    always given back when the session or the world ends. Vanilla never
+    slows V from outside, so no cue of its own exists: the game's soft
+    slow motion is played while slowed (_A cue while slowed_, above). Not
+    sticky, with a margin: a V already slowed stays in the bubble
+    `TimeBubbles::kMargin` (15 m) past its edge (`PlayerFactor`'s
+    `inside`), so one walking along it does not flicker between speeds.
 
   And then (2026-11-18, the user: unchanged for the ability's user):
   - the host keeps the game's own global dilation too (`time_host = full`

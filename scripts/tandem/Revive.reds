@@ -31,10 +31,10 @@
 // Down in a seat, our V stays there (vanilla's dies seated) and is revived
 // from beside the car once it has stopped; a wreck puts it out beside the
 // car first. Down in deep water (or in a sunken car), it is out at once and
-// gets up at Viktor's clinic. An out V gets up in a free seat of the
+// gets up at a ripperdoc clinic. An out V gets up in a free seat of the
 // partner's car, else at the partner's last fit spot on foot, else at
-// Viktor's (our fast travel point nearest to it where the story has no Vik
-// for us) (revive.md, "Where a respawn puts you"). Never far away where the
+// the nearest ripperdoc our map shows (else our nearest fast travel point)
+// (revive.md, "Where a respawn puts you"). Never far away where the
 // game would not let that V fast travel (the host's quest locks it, or our
 // own game): then up where it lies, out of its seat, at the water's surface.
 
@@ -137,7 +137,7 @@ public class TandemRevive {
   private let m_seatedSlot: CName;
   // Since when no respawn spot beside the partner is found (-1: not yet).
   private let m_noSpotSince: Float;
-  // A respawn far away (Viktor's clinic, else a fast travel point of ours):
+  // A respawn far away (a ripperdoc of our map, else a fast travel point of ours):
   // 0 none, 1 the jump due at m_farAt (out of a seat first), 2 jumped, the
   // fast travel's loading screen running (since m_farAt, its end seen at
   // m_farEndedAt). Where, facing (degrees), the point's marker (0: the
@@ -151,10 +151,12 @@ public class TandemRevive {
   private let m_farKey: String;
   private let m_farName: String;
   private let m_farSaidNone: Bool;
+  // That respawn is a ripperdoc's pin (its floor found once there).
+  private let m_farDoc: Bool;
   // (test) "revive nospot": no spot beside a partner fits (as with no
-  // navmesh there); "revive novik": Viktor's is out of our story's reach.
+  // navmesh there); "revive nodoc": no ripperdoc on our map.
   private let m_testNoSpot: Bool;
-  private let m_testNoVik: Bool;
+  private let m_testNoDoc: Bool;
   // Leaving is refused (fast travel blocked): where we get up near (W 0:
   // where we lie; set where we lie is no place to stand: deep water, a
   // sunken car) and how it is said. (test) "revive locked": our game's
@@ -614,7 +616,7 @@ public class TandemRevive {
       return;
     }
     // Twice a second: in a car, kept in the seat, out of a wreck; in deep
-    // water, out and up at Viktor's.
+    // water, out and up at a ripperdoc.
     if TandemReviveRules.WaterDue(this.m_placeAt, this.m_now, this.m_lastWater) {
       this.m_lastWater = this.m_now;
       this.InCar(player);
@@ -941,7 +943,7 @@ public class TandemRevive {
   // free seat of the car it drives or rides; else at its last spot on foot
   // (our navmesh, dry, in our city), 1.5 m behind it when that is clear;
   // else beside its stopped car when that is dry ground; never beside a
-  // car on the move (10 s for it to stop); else at Viktor's (RespawnFar),
+  // car on the move (10 s for it to stop); else at a ripperdoc (RespawnFar),
   // unless leaving is refused (fast travel blocked): then 10 s for a spot
   // beside it, and up near where we lie (RespawnNear). False: nowhere yet
   // (tried again).
@@ -1025,7 +1027,7 @@ public class TandemRevive {
 
   // No spot beside the partner: a car on the move may stop (10 s for it);
   // leaving refused, 10 s for a spot beside the partner (it may step onto
-  // ground of ours); then up near where we lie or at Viktor's.
+  // ground of ours); then up near where we lie or at a ripperdoc.
   private func NoSpot(player: ref<PlayerPuppet>, partner: Uint32, name: String, why: String, car: ref<VehicleObject>, sunken: Bool) -> Bool {
     let first = this.m_noSpotSince < 0.0;
     this.m_noSpotSince = TandemReviveRules.Started(this.m_noSpotSince, this.m_now);
@@ -1188,7 +1190,7 @@ public class TandemRevive {
     }
     let whys = ["", "wrecked", "upside down", "under water"];
     let why = whys[leave];
-    // Sunk: deep water's rule (out, up at Viktor's), out of the seat first.
+    // Sunk: deep water's rule (out, up at a ripperdoc), out of the seat first.
     if leave == 3 && this.Drowned(player, "a sunken car") {
       this.m_downCar = none;
       return;
@@ -1203,7 +1205,7 @@ public class TandemRevive {
 
   // Twice a second while down: in water deeper than V's height (head
   // under, or a floor more than 1.8 m under the surface) nobody reaches
-  // it: out at once, up at Viktor's (revive.md, "Down in deep water").
+  // it: out at once, up at a ripperdoc (revive.md, "Down in deep water").
   private func InWater(player: ref<PlayerPuppet>) -> Void {
     if VehicleComponent.IsMountedToVehicle(this.m_game, player) {
       return;
@@ -1221,7 +1223,7 @@ public class TandemRevive {
   }
 
   // Down where nobody can reach it (deep water, a sunken car): out at once
-  // and up at Viktor's, unless no other V is up (the session's loss then
+  // and up at a ripperdoc, unless no other V is up (the session's loss then
   // decides: Lost). Leaving refused (fast travel blocked): out, and up
   // beside a partner as any out V (MaybeRespawn), else at the water's
   // surface over where it lies (out of the car first). True if it goes.
@@ -1355,56 +1357,28 @@ public class TandemRevive {
     return 30.0;
   }
 
-  // ---- a far respawn: Viktor's clinic, else a fast travel point ----
+  // ---- a far respawn: a ripperdoc of our map, else a fast travel point ----
 
-  // Where Vik patches V up: on the clinic's floor, 4.4 m from Viktor's own
-  // spot (#ws_victor_vector_default, -1542.59 1230.24 11.52), facing the
-  // ripper's chair (#q307_mp_viktor_chair, -1546.67 1234.67 12.30): the
-  // journal's quest mappins (engine-knowledge §13.110).
-  public static func VikSpot() -> Vector4 {
-    return new Vector4(-1546.726, 1227.393, 11.520, 1.0);
-  }
-
-  // Degrees; the game's forward is +Y turned by yaw (-sin, cos): the chair
-  // lies 7.3 m along +Y.
-  public static func VikYaw() -> Float {
-    return -0.45;
-  }
-
-  // Why Viktor's is out of our story's reach ("": it is not). Not met yet:
-  // the fact vanilla's ripperdoc tutorial reads (q001_ripperdoc_done,
-  // final.reds 42352, 387895). Watson's lockdown (Act 1, until
-  // q101_done; final.reds 332681 gates the Act 1 tarot on it): the clinic
-  // only from inside Watson.
-  private func VikOutOfReach() -> String {
-    let quests = GameInstance.GetQuestsSystem(this.m_game);
-    let reach = TandemReviveRules.VikReach(this.m_testNoVik, quests.GetFact(n"q001_ripperdoc_done") >= 1, quests.GetFact(n"q101_done") >= 1, this.InWatson());
-    let whys = ["", "a test", "Vik not met yet", "Watson's lockdown, our V outside Watson"];
-    return whys[reach];
-  }
-
-  // Our V's district is Watson or one of its own (the district manager's,
-  // PreventionSystem.GetCurrentDistrict, final.reds 138920; parents up to
-  // three levels, as District.GetRadioEntryName walks them).
-  private func InWatson() -> Bool {
-    let prevention = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PreventionSystem") as PreventionSystem;
-    if !IsDefined(prevention) {
-      return false;
-    }
-    let district = prevention.GetCurrentDistrict();
-    if !IsDefined(district) {
-      return false;
-    }
-    let record: wref<District_Record> = district.GetDistrictRecord();
-    let level = 0;
-    while IsDefined(record) && level < 4 {
-      if Equals(record.Type(), gamedataDistrict.Watson) {
-        return true;
+  // The ripperdoc pin our map shows nearest to `at` (story-coop.md,
+  // inventory 9: by the pin's type, ServicePointRipperdocVariant, never a
+  // named clinic or a story fact; core revive::FarRipperdoc): null when
+  // none, or "revive nodoc".
+  private func NearestRipperdoc(at: Vector4) -> ref<IMappin> {
+    let all: array<ref<IMappin>>;
+    GameInstance.GetMappinSystem(this.m_game).GetMappins(gamemappinsMappinTargetType.Map, all);
+    let pins: array<ref<IMappin>>;
+    let phases: array<Int32>;
+    let distances: array<Float>;
+    for mappin in all {
+      if IsDefined(mappin) && Equals(mappin.GetVariant(), gamedataMappinVariant.ServicePointRipperdocVariant) {
+        ArrayPush(pins, mappin);
+        ArrayPush(phases, mappin.IsActive() ? EnumInt(mappin.GetPhase()) : -1);
+        ArrayPush(distances, Vector4.Distance(mappin.GetWorldPosition(), at));
       }
-      record = record.ParentDistrict();
-      level += 1;
     }
-    return false;
+    let i = TandemReviveRules.FarRipperdoc(phases, distances, this.m_testNoDoc);
+    TandemNative.Log(s"revive: \(ArraySize(pins)) ripperdoc pin(s) on our map, \(i >= 0 ? s"the nearest shown \(distances[i]) m away" : "none shown")\(this.m_testNoDoc ? " (a test: none)" : "")");
+    return i >= 0 ? pins[i] : null;
   }
 
   // Our fast travel point (on our world map) nearest to `at`, at any
@@ -1432,24 +1406,25 @@ public class TandemRevive {
     return best;
   }
 
-  // Up far away: at Viktor's clinic, else (out of our story's reach) at
-  // our fast travel point nearest to where we lie. Out of a seat first;
-  // then the jump (FollowFar). False: nowhere (tried again).
+  // Up far away: at the ripperdoc our map shows nearest to where we lie,
+  // else at our fast travel point nearest to it. Out of a seat first; then
+  // the jump (FollowFar). False: nowhere (tried again).
   private func RespawnFar(player: ref<PlayerPuppet>, why: String) -> Bool {
-    let reach = this.VikOutOfReach();
-    if StrLen(reach) == 0 {
-      this.m_farTo = TandemRevive.VikSpot();
-      this.m_farYaw = TandemRevive.VikYaw();
+    let doc = this.NearestRipperdoc(player.GetWorldPosition());
+    this.m_farDoc = IsDefined(doc);
+    if IsDefined(doc) {
+      this.m_farTo = doc.GetWorldPosition();
+      this.m_farYaw = player.GetWorldYaw();
       this.m_farMarker = 0ul;
-      this.m_farKey = "Revive-AtViktor";
-      this.m_farName = "";
-      TandemNative.Log(s"revive: respawn at Viktor's clinic (\(why))");
+      this.m_farKey = "Revive-AtRipperdoc";
+      this.m_farName = doc.GetDisplayName();
+      TandemNative.Log(s"revive: respawn at a ripperdoc of our map \(this.m_farName) (\(this.m_farTo.X), \(this.m_farTo.Y), \(this.m_farTo.Z)) (\(why))");
     } else {
       let point = this.NearestPoint(player.GetWorldPosition());
       if !IsDefined(point) {
         if !this.m_farSaidNone {
           this.m_farSaidNone = true;
-          TandemNative.Log(s"revive: no respawn at Viktor's (\(reach)) and no fast travel point of ours: we wait (\(why))");
+          TandemNative.Log(s"revive: no ripperdoc on our map and no fast travel point of ours: we wait (\(why))");
         }
         return false;
       }
@@ -1459,7 +1434,7 @@ public class TandemRevive {
       this.m_farMarker = TandemNative.NodeRefHash(point.GetMarkerRef());
       this.m_farKey = "Revive-AtPoint";
       this.m_farName = GetLocalizedText(point.GetPointDisplayName());
-      TandemNative.Log(s"revive: respawn at our fast travel point \(this.m_farName) (\(why); Viktor's: \(reach))");
+      TandemNative.Log(s"revive: respawn at our fast travel point \(this.m_farName) (\(why); no ripperdoc on our map)");
     }
     this.m_farStage = 1;
     this.m_farAt = this.m_now;
@@ -1473,7 +1448,7 @@ public class TandemRevive {
   // The jump the way a fast travel makes it (Travel.reds TravelToMarker;
   // FastTravelSystem.PerformFastTravel, final.reds 50415): the fast
   // travel's loading screen asked for, the teleport (to the point's marker,
-  // or Viktor's spot), the UI told, the world rebuilt around us. Its end
+  // or the ripperdoc's pin), the UI told, the world rebuilt around us. Its end
   // flag is cleared first so that its next true is this travel's. Up once
   // it has ended and the world has run 1.5 s behind it (as FollowTrip
   // waits), else after 30 s.
@@ -1512,10 +1487,32 @@ public class TandemRevive {
       return;
     }
     TandemNative.Log(up == 1 ? "revive: there, the loading screen ended" : "revive: there? no end of the loading screen in 30 s");
+    if this.m_farDoc {
+      this.FloorAtPin(player);
+    }
     this.m_farStage = 0;
     this.m_lost = false;
     this.Notice(SimpleMessageType.Neutral, this.m_farKey, this.m_farName);
     this.Release(player);
+  }
+
+  // A ripperdoc pin's place is where the map draws it (a door, a sign):
+  // once its world is loaded, our V stands on the navmesh's nearest point
+  // within 3 m (to measure in game: whether the pin's place is a floor).
+  // None: it stays where the pin is, said.
+  private func FloorAtPin(player: ref<PlayerPuppet>) -> Void {
+    let at = player.GetWorldPosition();
+    let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(at, 3.0, player);
+    if NotEquals(ground.status, worldNavigationRequestStatus.OK) {
+      TandemNative.Log("revive: no navmesh within 3 m of the ripperdoc's pin: up where the pin is");
+      return;
+    }
+    let spot = new Vector4(ground.point.X, ground.point.Y, ground.point.Z, 1.0);
+    let moved = Vector4.Distance(spot, at);
+    if moved > 0.3 {
+      GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, spot, TandemYawAngles(player.GetWorldYaw()));
+    }
+    TandemNative.Log(s"revive: on the ripperdoc's floor, \(moved) m from its pin");
   }
 
   // Not under water (half a metre of it at most).
@@ -2274,7 +2271,7 @@ public class TandemRevive {
       TandemNative.Log(s"revive water: \(this.m_testDepth > 0.0 ? s"as if \(this.m_testDepth) m under water" : "the real water")");
     } else if StrBeginsWith(command, "revive nospot") {
       // (test) no spot beside a partner fits, as with no navmesh there
-      // (a respawn goes to Viktor's); "revive nospot off": the real spots.
+      // (a respawn goes to a ripperdoc); "revive nospot off": the real spots.
       this.m_testNoSpot = !StrEndsWith(command, " off");
       TandemNative.Log(s"revive nospot: \(this.m_testNoSpot ? "no spot beside a partner fits" : "the real spots")");
     } else if StrBeginsWith(command, "revive locked") {
@@ -2282,11 +2279,11 @@ public class TandemRevive {
       // refused: up near); "revive locked off": the game's own locks.
       this.m_testLocked = !StrEndsWith(command, " off");
       TandemNative.Log(s"revive locked: \(this.m_testLocked ? "our fast travel taken as blocked" : "the game's own locks")");
-    } else if StrBeginsWith(command, "revive novik") {
-      // (test) Viktor's is out of our story's reach (a far respawn goes to
-      // our nearest fast travel point); "revive novik off": the story's.
-      this.m_testNoVik = !StrEndsWith(command, " off");
-      TandemNative.Log(s"revive novik: \(this.m_testNoVik ? "Viktor's out of reach" : "the story decides")");
+    } else if StrBeginsWith(command, "revive nodoc") {
+      // (test) no ripperdoc on our map (a far respawn goes to our nearest
+      // fast travel point); "revive nodoc off": our map's.
+      this.m_testNoDoc = !StrEndsWith(command, " off");
+      TandemNative.Log(s"revive nodoc: \(this.m_testNoDoc ? "no ripperdoc on our map" : "our map's ripperdocs")");
     } else if Equals(command, "revive wreck") {
       // (test) the vehicle our V went down in is taken as wrecked.
       this.m_testWreck = true;
@@ -2324,7 +2321,7 @@ public class TandemRevive {
       this.m_testWreck = false;
       this.m_testOut = false;
       this.m_testNoSpot = false;
-      this.m_testNoVik = false;
+      this.m_testNoDoc = false;
       this.m_testLocked = false;
       // Still down or out from an earlier test: up first.
       if this.m_life != 0 && !this.m_dying {
@@ -2334,11 +2331,10 @@ public class TandemRevive {
       TandemNative.Log("revive fresh: no recent revive");
     } else if Equals(command, "revive report") {
       let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
-      let reach = this.VikOutOfReach();
       let refused = this.LeaveRefused();
       TandemNative.Log(s"revive report: leaving \(StrLen(refused) == 0 ? "allowed" : s"refused, fast travel blocked (\(refused))"), our game's fast travel lock: \(this.m_testLocked ? "a test" : StrLen(TandemRevive.TravelLock(this.m_game)) > 0 ? TandemRevive.TravelLock(this.m_game) : "none")");
       TandemNative.Log(s"revive report: our V life \(this.m_life), health \(health) %, protected \(this.m_protected), invulnerable \(this.m_invulnerable), released \(this.m_release), lost \(this.m_lost), dying \(this.m_dying), left down \(IsDefined(this.m_system) && this.m_system.LeftDown()), \(this.UpOthers()) other(s) up, revived \(RoundF(this.m_now - this.m_revivedAt)) s ago");
-      TandemNative.Log(s"revive report: our V in a seat \(EntityID.IsDefined(this.m_downCar)) (\(NameToString(this.m_downSlot))), speed \(this.m_speed) m/s, a revive waiting \(this.m_waiting != 0u), far respawn \(this.m_farStage), Viktor's \(StrLen(reach) == 0 ? "in reach" : reach), a seat to take \(EntityID.IsDefined(this.m_seatCar))");
+      TandemNative.Log(s"revive report: our V in a seat \(EntityID.IsDefined(this.m_downCar)) (\(NameToString(this.m_downSlot))), speed \(this.m_speed) m/s, a revive waiting \(this.m_waiting != 0u), far respawn \(this.m_farStage), a ripperdoc's \(this.m_farDoc), a seat to take \(EntityID.IsDefined(this.m_seatCar))");
       for p in this.Others() {
         let foot = ArrayContains(this.m_footPlayers, p);
         TandemNative.Log(s"revive report: \(this.NameOf(p)) life \(TandemNative.RemoteLife(p)), flags \(TandemNative.RemoteVitalsFlags(p)), puppet \(IsDefined(this.PuppetOf(p))), seated \(this.Seated(p)), speed \(this.SpeedOf(p)) m/s, a spot on foot \(foot)");

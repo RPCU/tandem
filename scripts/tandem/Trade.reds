@@ -660,6 +660,12 @@ public class TandemTradeTable {
     this.TakeBack(data.GetID(), amount);
   }
 
+  // How much of an item of ours is on the table (0: none).
+  public func OnTable(id: ItemID) -> Int32 {
+    let stack = this.FindStack(id);
+    return IsDefined(stack) ? stack.quantity : 0;
+  }
+
   private func FindStack(id: ItemID) -> ref<TandemTradeStack> {
     for stack in this.m_stacks {
       if stack.id == id {
@@ -1428,10 +1434,71 @@ public func TandemTradeRefresh() -> Void {
   }
   this.m_tandemTrade = true;
   this.PopulateVendorInventory();
+  this.PopulatePlayerInventory();
   inkTextRef.SetText(this.m_vendorName, table.Title());
   this.m_buttonHintsController.AddButtonHint(n"sell_junk", table.AgreeLabel());
   this.m_buttonHintsController.AddButtonHint(n"drop_item", TandemText.Get("Trade-HintGive"));
   this.m_buttonHintsController.AddButtonHint(n"disassemble_item", TandemText.Get("Trade-HintAsk"));
+}
+
+// Our side of the screen at a trade table (trade.md, "The table"): what is
+// on the table is not listed again, a stack partly there shows what is
+// left (the list's own quantity override), and our ammunition, which the
+// storage screen leaves out, gets its line like any stack (a click puts it
+// up; trade::WhyNot takes it). Elsewhere the screen's own list.
+@wrapMethod(FullscreenVendorGameController)
+private final func PopulatePlayerInventory() -> Void {
+  wrappedMethod();
+  let table = TandemTradeTable.Of(GetGameInstance());
+  if !this.m_tandemTrade || !IsDefined(table) || !IsDefined(this.m_storageUserData) {
+    return;
+  }
+  let shown: array<ref<IScriptable>>;
+  let ids: array<ItemID>;
+  let entries = this.m_playerDataSource.GetArray();
+  for entry in entries {
+    let wrapped = entry as VendorUIInventoryItemData;
+    if IsDefined(wrapped) && IsDefined(wrapped.Item) {
+      ArrayPush(ids, wrapped.Item.GetID());
+      if this.TandemTradeLeft(table, wrapped) {
+        ArrayPush(shown, wrapped);
+      }
+    }
+  }
+  let kept = ArraySize(shown);
+  this.TandemTradeAmmo(table, ids, shown);
+  this.m_playerDataSource.Reset(shown);
+  TandemNative.Log(s"trade: our side of the screen lists \(ArraySize(shown)) (\(ArraySize(ids) - kept) all on the table left out, \(ArraySize(shown) - kept) ammunition)");
+}
+
+// False: all of it is on the table. Else what is left is what it shows.
+@addMethod(FullscreenVendorGameController)
+private func TandemTradeLeft(table: ref<TandemTradeTable>, wrapped: ref<VendorUIInventoryItemData>) -> Bool {
+  let on = table.OnTable(wrapped.Item.GetID());
+  if on <= 0 {
+    return true;
+  }
+  let left = wrapped.Item.GetQuantity() - on;
+  wrapped.OverrideQuantity = left;
+  return left > 0;
+}
+
+// Our ammunition not listed yet, a line each, less what is on the table.
+@addMethod(FullscreenVendorGameController)
+private func TandemTradeAmmo(table: ref<TandemTradeTable>, ids: array<ItemID>, out shown: array<ref<IScriptable>>) -> Void {
+  let items: array<wref<gameItemData>>;
+  GameInstance.GetTransactionSystem(this.m_player.GetGame()).GetItemList(this.m_player, items);
+  for data in items {
+    if IsDefined(data) && Equals(RPGManager.GetItemType(data.GetID()), gamedataItemType.Con_Ammo) && !ArrayContains(ids, data.GetID()) {
+      let wrapped = new VendorUIInventoryItemData();
+      wrapped.Item = UIInventoryItem.Make(this.m_player, data, this.m_uiInventorySystem.GetInventoryItemsManager());
+      wrapped.IsVendorItem = false;
+      wrapped.DisplayContextData = this.m_playerItemDisplayContext;
+      if this.TandemTradeLeft(table, wrapped) {
+        ArrayPush(shown, wrapped);
+      }
+    }
+  }
 }
 
 // Closed by the trade (done, or over): as the player's own Close.

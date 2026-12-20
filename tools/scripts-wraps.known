@@ -73,6 +73,7 @@ DisplayGlass.OnPhysicalDestructionEvent a00c6165cb83 2.51
 DisposalDevice.OnDisposeBody 55bc52cd5967 2.51
 DisposalDevice.OnNonlethalTakedownAndDisposeBody 1ca43c489447 2.51
 DisposalDevice.OnTakedownAndDisposeBody 17cd110f5568 2.51
+DroneComponent.OnAIEvent 1062f80660a7 ?
 DropEvents.OnEnter d859a8614a02 2.51
 ElectricLight.OnPhysicalDestructionEvent ba6d095d624f 2.51
 ExplosiveDeviceControllerPS.SetExplodedState f79a2b965ae1 2.51
@@ -86,6 +87,7 @@ ForceMoveInCombatWhistleEffector.ActionOn 8e9a6d7d345c 2.51
 FullscreenVendorGameController.OnHandleGlobalRelease 86c3d19d7c56 2.51
 FullscreenVendorGameController.OnSetUserData cd9e86bab7ff 2.51
 FullscreenVendorGameController.OnUninitialize 951f3bd94bb9 2.51
+FullscreenVendorGameController.PopulatePlayerInventory b118d6633ef5 ?
 FullscreenVendorGameController.SetTimeDilatation 3867498df985 2.51
 GameObject.OnPhysicalDestructionEvent 1ef2555cb84c 2.51
 GameObject.OnVehicleHit 91d7fdffed77 2.51

@@ -179,9 +179,6 @@ constexpr Info kCatalogue[] = {
      "put back): it may shove what it passes"},
     {"boss state", Degraded, Fallback,
      "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
-    {"weak spot scaling", Degraded, Fallback,
-     "an enemy's weak spots kept their solo health while its health is scaled for the players "
-     "near it: they break faster than the rest of it"},
     {"held device unshared", Degraded, Fallback,
      "a device in a V's hands is no sensor device: the other games' copies do not turn with it"},
     {"listen hub", Degraded, Fallback,

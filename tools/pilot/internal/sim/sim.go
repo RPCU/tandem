@@ -803,6 +803,11 @@ func (s *Sim) act(action string, args []string) string {
 			}
 			s.Health, s.down, s.downAt = 0, true, s.now
 			s.logf("revive: our V is down")
+			if s.takedown != 0 && s.target != nil {
+				// Vanilla's clean-up: a V downed lets go of what it held.
+				s.logf("takedowns: our release on %d", s.target.ID)
+			}
+			s.takedown = 0
 			return "ok"
 		}
 		percent := num(0, 0)

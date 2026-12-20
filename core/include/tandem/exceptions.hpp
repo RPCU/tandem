@@ -11,7 +11,7 @@
 //   phase    a .questphase resource path            world | activity | gig | story
 //   actor    a word of a scene actor's name         private
 //   contact  the start of a phone contact's id      host
-//   scene    a .scene resource path                 private | public
+//   scene    a .scene resource path                 private | public | home
 //   interact a TweakDB record's name                host | allow
 //
 // Rules only: the plugin reads the file, hashes paths and asks its game

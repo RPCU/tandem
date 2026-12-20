@@ -321,7 +321,8 @@ public class TandemDialogue {
           return;
         }
         TandemStory.SendHub(hub.id, hub.isPhoneLockActive ? 1 : 0, hub.title, texts, types, timed, progress);
-        TandemNative.Log(s"choice: our hub \(hub.id) sent (\(ArraySize(texts)) options\(timed > 0.0 ? s", timed \(timed) s" : ""))");
+        let timedSays = timed > 0.0 ? s", timed \(timed) s" : "";
+        TandemNative.Log(s"choice: our hub \(hub.id) sent (\(ArraySize(texts)) options\(timedSays))");
         this.m_sentOpen = true;
         this.m_sentHub = hub.id;
         this.m_sentKey = key;
@@ -470,7 +471,8 @@ public class TandemDialogue {
     let hub = this.m_holds ? this.m_held.id : this.OurHub();
     if hub != this.m_drawFailSaid && TandemStory.ChoiceDrawFailed(why, this.m_now - this.m_drawFailSince) {
       this.m_drawFailSaid = hub;
-      TandemDegraded.Fallback("choice widget", s"hub \(hub): \(why < 0 ? "no choice widget on the HUD layer" : TandemDialogue.WhyNot(why))");
+      let reason = why < 0 ? "no choice widget on the HUD layer" : TandemDialogue.WhyNot(why);
+      TandemDegraded.Fallback("choice widget", s"hub \(hub): \(reason)");
     }
   }
 

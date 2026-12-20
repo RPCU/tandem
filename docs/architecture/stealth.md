@@ -12,7 +12,7 @@
   release, `FinisherAttackEvents.PlayFinisherGameEffect`, the body's
   `CarriedObject` states and `DisposalDevice`. An end with no state of
   its own is told from vanilla's clean-ups (2026-12-13, by reading, not
-  run): `CarriedObjectEvents.CleanUpCarryStateMachine` (a forced drop by a
+  run; `takedowns-letgo`: a grapple ended by our V downed): `CarriedObjectEvents.CleanUpCarryStateMachine` (a forced drop by a
   scene, a device or a status effect; the state machine removed),
   `TakedownUtils.CleanUpGrappleState` and
   `GrappleForceShovePreyEvents.OnEnter` (our V downed with the NPC in its

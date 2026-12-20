@@ -5,11 +5,13 @@
 // put-back, what is left over, the reward windows.
 
 #include "tandem/conversations.hpp"
+#include "tandem/scene.hpp"
 #include "tandem/story.hpp"
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <initializer_list>
 #include <string_view>
@@ -532,4 +534,53 @@ TEST_CASE("story rules: the reward windows") {
   CHECK_FALSE(story::OwnRewardKnown(true, false, 0, 15.0f, 10.0f));
   CHECK_FALSE(story::OwnRewardKnown(true, false, 7, 20.1f, 10.0f));
   CHECK(story::OwnRewardKnown(true, false, 7, 20.0f, 10.0f));
+}
+
+TEST_CASE("story rules: arriving in a moment") {
+  const proto::Vec3 host{0.f, 0.f, 0.f};
+  const proto::SceneState none;
+  // No moment: 2 m behind the host (facing +Y), its way.
+  auto free = story::Arrival(host, 0.f, 0, false, false, true, none);
+  CHECK(free.spot.x == doctest::Approx(0.f));
+  CHECK(free.spot.y == doctest::Approx(-story::kArriveBehindMetres));
+  CHECK(free.yaw == 0.f);
+  CHECK_FALSE(free.watch);
+  CHECK_FALSE(free.edge);
+  // A moment of restrictions alone (tier 1): behind, in it.
+  CHECK_FALSE(story::Arrival(host, 0.f, 1, true, false, true, none).watch);
+  // A cinematic (tier 5) or a moment only the host's view shows: watching
+  // from the start; no staging known: behind.
+  const auto cut = story::Arrival(host, 0.f, 5, true, false, true, none);
+  CHECK(cut.watch);
+  CHECK_FALSE(cut.edge);
+  CHECK(story::Arrival(host, 0.f, 3, true, true, true, none).watch);
+  // Watching off (tandem.ini spectate = off): in it from our own V.
+  CHECK_FALSE(story::Arrival(host, 0.f, 5, true, true, false, none).watch);
+  // A conversation staged ahead of the host: at its edge, beside the host,
+  // facing its middle, not watching.
+  proto::SceneState staged{.scene = 7,
+                           .tier = 3,
+                           .flags = proto::kSceneStaged,
+                           .anchor = {0.f, 5.f, 0.f},
+                           .radius = 2.f};
+  const auto edge = story::Arrival(host, 0.f, 3, true, false, true, staged);
+  CHECK(edge.edge);
+  CHECK_FALSE(edge.watch);
+  const float fromMiddle = std::hypot(edge.spot.x - 0.f, edge.spot.y - 5.f);
+  CHECK(fromMiddle == doctest::Approx(2.f + scene::kSpotBeyondActors));
+  CHECK(std::hypot(edge.spot.x, edge.spot.y) >= scene::kSpotClearMetres);
+  CHECK(std::hypot(edge.spot.x, edge.spot.y) <= story::kArriveEdgeMetres);
+  // Facing the middle: forward (-sin, cos) points at it.
+  const float fx = -std::sin(edge.yaw), fy = std::cos(edge.yaw);
+  CHECK(fx * (0.f - edge.spot.x) + fy * (5.f - edge.spot.y) == doctest::Approx(fromMiddle));
+  // Staged too far from the host to be its moment's edge: behind it.
+  staged.anchor = {0.f, 60.f, 0.f};
+  const auto far = story::Arrival(host, 0.f, 3, true, false, true, staged);
+  CHECK_FALSE(far.edge);
+  CHECK(far.spot.y == doctest::Approx(-story::kArriveBehindMetres));
+  // A cinematic staged here: watching, and its V parked at the edge.
+  staged.anchor = {0.f, 5.f, 0.f};
+  const auto watched = story::Arrival(host, 0.f, 5, true, true, true, staged);
+  CHECK(watched.watch);
+  CHECK(watched.edge);
 }
