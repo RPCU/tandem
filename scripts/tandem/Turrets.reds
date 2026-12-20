@@ -38,7 +38,8 @@
 // takes the first puppet as a target, as when its guest's copy locked it)
 // | turret take (our V takes control of the nearest turret, as its control
 // panel gives it) | turret provoke (the nearest turret's copy takes our own
-// V as a target). All but take: the nearest turret we follow ("sentry",
+// V as a target) | turret camera (the nearest camera locks our own V, as
+// its senses would). All but take and camera: the nearest turret we follow ("sentry",
 // Devices.reds) when one is within 60 m, else the nearest.
 
 // A turret we speak of (host), or whose copy has our V (guest).
@@ -66,8 +67,19 @@ public class TandemTurret {
   public let handsShotAt: Float;
 }
 
+// A security camera whose copy in a guest's game has that guest's V locked
+// (devices.md, "A camera's watch"): guest, the copy we said has our V; host,
+// a guest's word, our camera feeding our security system with that puppet.
+public class TandemCameraWatch {
+  public let entity: EntityID;
+  public let player: Uint32;
+  public let fedAt: Float;
+}
+
 public class TandemTurrets extends ScriptableSystem {
   private let m_you: Uint32;
+  private let m_cameras: array<ref<TandemCameraWatch>>;
+  private let m_cameraFeeds: Int32;
   private let m_host: Bool;
   private let m_turrets: array<ref<TandemTurret>>;
   // Turrets in another player's hands, and the one in ours (said).
@@ -162,18 +174,16 @@ public class TandemTurrets extends ScriptableSystem {
         this.SayShot(shot);
       }
     } else {
-      for aim in aims {
-        if aim.value == 3 {
-          this.Locked(aim.entity, aim.other, now);
-        }
-      }
+      this.GuestAims(aims, now);
     }
     if now - this.m_lastPoll >= 0.5 || now < this.m_lastPoll {
       this.m_lastPoll = now;
       if this.m_host {
         this.PollHost(now);
+        this.FeedCameras(now);
       } else {
         this.PollGuest(now);
+        this.WatchCameras();
       }
     }
   }
@@ -197,6 +207,7 @@ public class TandemTurrets extends ScriptableSystem {
       }
     }
     ArrayClear(this.m_turrets);
+    ArrayClear(this.m_cameras);
     for known in this.m_hands {
       this.LetGo(known);
     }
@@ -297,6 +308,11 @@ public class TandemTurrets extends ScriptableSystem {
     let system = TandemSystem.Of(this.GetGameInstance());
     let puppet = IsDefined(system) ? system.PuppetOf(player) : null;
     let turret = this.Body(entity);
+    let camera = GameInstance.FindEntityByID(this.GetGameInstance(), entity) as SurveillanceCamera;
+    if !IsDefined(turret) && IsDefined(camera) {
+      this.OnCameraSeen(entity, player, seen);
+      return;
+    }
     if !IsDefined(turret) || !IsDefined(puppet) || !TandemTurrets.Follows(turret) {
       // Not in our world: the guest's game runs its own copy (it hears
       // nothing from us about it).
@@ -311,6 +327,113 @@ public class TandemTurrets extends ScriptableSystem {
     } else {
       turret.TandemDisengage(puppet);
       TandemNative.Log(s"turrets: player \(player)'s copy of \(TandemNative.EntityHex(entity)) lost its V: our turret lets its puppet go");
+    }
+  }
+
+  // Guest: what our copies locked (the hooks' queue): a turret's lock (3),
+  // a camera's (5).
+  private func GuestAims(aims: array<TandemStreamedPoint>, now: Float) -> Void {
+    for aim in aims {
+      if aim.value == 3 {
+        this.Locked(aim.entity, aim.other, now);
+      } else if aim.value == 5 {
+        this.CameraLocked(aim.entity, aim.other);
+      }
+    }
+  }
+
+  // ---- a camera's watch (devices.md, "A camera's watch") ----
+
+  private func FindCamera(entity: EntityID, player: Uint32) -> Int32 {
+    let i = 0;
+    while i < ArraySize(this.m_cameras) {
+      if this.m_cameras[i].entity == entity && this.m_cameras[i].player == player {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  // Host: a guest's copy of our camera has its V, or lost it.
+  private func OnCameraSeen(entity: EntityID, player: Uint32, seen: Bool) -> Void {
+    let at = this.FindCamera(entity, player);
+    if seen && at < 0 {
+      let watch = new TandemCameraWatch();
+      watch.entity = entity;
+      watch.player = player;
+      ArrayPush(this.m_cameras, watch);
+      TandemNative.Log(s"turrets: player \(player)'s copy of camera \(TandemNative.EntityHex(entity)) has its V: ours feeds our security system with its puppet");
+    } else if !seen && at >= 0 {
+      ArrayErase(this.m_cameras, at);
+      TandemNative.Log(s"turrets: player \(player)'s copy of camera \(TandemNative.EntityHex(entity)) lost its V");
+    }
+  }
+
+  // Host: while a guest's copy watches its V, our camera tells our security
+  // system where that V's puppet is, once a second, as the game's camera
+  // does at its lock (SensorDevice.OnTargetLocked: a COMBAT notification
+  // with its target's place): the NPCs it alerted keep learning where the
+  // guest's V is, not only where it was at the alarm. Only while our system
+  // is in combat already (the alarm is the session's word: the guest's copy
+  // raised it) and our camera is on, not turned and on that system.
+  private func FeedCameras(now: Float) -> Void {
+    let system = TandemSystem.Of(this.GetGameInstance());
+    let i = ArraySize(this.m_cameras) - 1;
+    while i >= 0 {
+      let watch = this.m_cameras[i];
+      let camera = GameInstance.FindEntityByID(this.GetGameInstance(), watch.entity) as SurveillanceCamera;
+      let puppet = IsDefined(system) ? system.PuppetOf(watch.player) : null;
+      if !IsDefined(camera) || !IsDefined(puppet) {
+        ArrayErase(this.m_cameras, i);
+      } else {
+        let ps = camera.GetDevicePS();
+        let security = IsDefined(ps) && ps.IsConnectedToSecuritySystem() ? ps.GetSecuritySystem() : null;
+        let combat = IsDefined(security) && Equals(security.GetSecurityState(), ESecuritySystemState.COMBAT);
+        if TandemDeviceNative.CameraFeeds(combat, IsDefined(ps) && ps.IsON(), IsDefined(ps) && TandemDevices.Turned(ps), now - watch.fedAt) {
+          watch.fedAt = now;
+          ps.TriggerSecuritySystemNotification(puppet, puppet.GetWorldPosition(), ESecurityNotificationType.COMBAT);
+          this.m_cameraFeeds += 1;
+          TandemNative.LogDebug(s"turrets: camera \(TandemNative.EntityHex(watch.entity)) feeds player \(watch.player)'s puppet to our security system");
+        }
+      }
+      i -= 1;
+    }
+  }
+
+  // Guest: our copy of a camera locked a target (SensorDevice.OnTargetLocked,
+  // queued): our own V is said to the host.
+  private func CameraLocked(entity: EntityID, target: EntityID) -> Void {
+    let ours = GetPlayer(this.GetGameInstance());
+    let camera = GameInstance.FindEntityByID(this.GetGameInstance(), entity) as SurveillanceCamera;
+    if !IsDefined(ours) || ours.GetEntityID() != target || !IsDefined(camera) || !EntityID.IsStatic(entity) {
+      return;
+    }
+    if TandemDevices.Turned(camera.GetDevicePS()) || this.FindCamera(entity, this.m_you) >= 0 {
+      return;
+    }
+    let watch = new TandemCameraWatch();
+    watch.entity = entity;
+    watch.player = this.m_you;
+    ArrayPush(this.m_cameras, watch);
+    TandemObjects.Fire(entity, 3, 0u, 0u, EntityID.FromHash(0ul), ours.GetWorldPosition());
+    TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(entity)) has our V: said to the host");
+  }
+
+  // Guest: a camera that no longer follows our V (or left our world) says so.
+  private func WatchCameras() -> Void {
+    let ours = GetPlayer(this.GetGameInstance());
+    let i = ArraySize(this.m_cameras) - 1;
+    while i >= 0 {
+      let watch = this.m_cameras[i];
+      let camera = GameInstance.FindEntityByID(this.GetGameInstance(), watch.entity) as SurveillanceCamera;
+      let follows = IsDefined(camera) && IsDefined(ours) && camera.GetCurrentlyFollowedTarget() == ours && !TandemDevices.Turned(camera.GetDevicePS());
+      if !follows {
+        TandemObjects.Fire(watch.entity, 4, 0u, 0u, EntityID.FromHash(0ul), new Vector4(0.0, 0.0, 0.0, 1.0));
+        TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(watch.entity)) lost our V: said to the host");
+        ArrayErase(this.m_cameras, i);
+      }
+      i -= 1;
     }
   }
 
@@ -764,13 +887,33 @@ public class TandemTurrets extends ScriptableSystem {
     return IsDefined(devices) ? devices.NearestOf(kind, 60.0) as SecurityTurret : null;
   }
 
+  // (test) turret camera: the nearest camera within 60 m locks our own V,
+  // as its senses would (RecognizeTarget, then the game's own lock event:
+  // its COMBAT notification, and a guest's watch said to the host).
+  private func CameraCommand() -> Void {
+    let devices = TandemDevices.Get(this.GetGameInstance());
+    let camera = IsDefined(devices) ? devices.NearestOf("camera", 60.0) as SurveillanceCamera : null;
+    let ours = GetPlayer(this.GetGameInstance());
+    if !IsDefined(camera) || !IsDefined(ours) {
+      TandemNative.Log("turrets: no camera within 60 m");
+      return;
+    }
+    let follows = camera.TandemEngage(ours);
+    camera.QueueEvent(new TargetLockedEvent());
+    TandemNative.Log(s"turrets: camera \(TandemNative.EntityHex(camera.GetEntityID())) locks our V (follows \(follows)); \(camera.TandemSenses())");
+  }
+
   public func Command(command: String, now: Float) -> Void {
     let game = this.GetGameInstance();
     let words = StrSplit(command, " ");
     let verb = ArraySize(words) > 1 ? words[1] : "";
     if Equals(verb, "") {
       let role = this.m_host ? "host" : "guest";
-      TandemNative.Log(s"turrets: \(ArraySize(this.m_turrets)) spoken of; shots told \(this.m_shotsSaid), drawn \(this.m_shotsDrawn), real at our V \(this.m_shotsReal); puppets taken as targets \(this.m_engaged); left to our game \(this.m_left) (\(role)); in others' hands \(ArraySize(this.m_hands)), their shots drawn \(this.m_handsDrawn); in ours \(TandemNative.EntityHex(this.m_held)); claims refused \(this.m_refusals); our V controls a device: \(IsDefined(this.OurDevice()))");
+      TandemNative.Log(s"turrets: \(ArraySize(this.m_turrets)) spoken of; shots told \(this.m_shotsSaid), drawn \(this.m_shotsDrawn), real at our V \(this.m_shotsReal); puppets taken as targets \(this.m_engaged); left to our game \(this.m_left) (\(role)); in others' hands \(ArraySize(this.m_hands)), their shots drawn \(this.m_handsDrawn); in ours \(TandemNative.EntityHex(this.m_held)); cameras watching a V \(ArraySize(this.m_cameras)), fed \(this.m_cameraFeeds); claims refused \(this.m_refusals); our V controls a device: \(IsDefined(this.OurDevice()))");
+      return;
+    }
+    if Equals(verb, "camera") {
+      this.CameraCommand();
       return;
     }
     let turret = Equals(verb, "take") ? null : this.Nearest("sentry");
@@ -1071,6 +1214,20 @@ private final func ShootStart() -> Void {
     return;
   }
   wrappedMethod();
+}
+
+// Guest: our copy of a camera locked a target (queued: said on the tick if
+// it is our V; TandemTurrets.CameraLocked).
+@wrapMethod(SensorDevice)
+protected cb func OnTargetLocked(evt: ref<TargetLockedEvent>) -> Bool {
+  let result = wrappedMethod(evt);
+  if TandemNative.IsStarted() && !TandemNative.IsHost() && IsDefined(this as SurveillanceCamera) {
+    let target = this.GetCurrentlyFollowedTarget();
+    if IsDefined(target) {
+      TandemStreaming.QueuePoint(TandemPointKind.DeviceAim(), this.GetEntityID(), target.GetEntityID(), n"None", target.GetWorldPosition(), 5);
+    }
+  }
+  return result;
 }
 
 // Host: our turret turned to a target (queued: said on the tick).

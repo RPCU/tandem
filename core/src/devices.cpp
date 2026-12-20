@@ -519,10 +519,21 @@ std::uint16_t ToldFlags(std::uint16_t flags, float endedAgoS) {
   return ended ? static_cast<std::uint16_t>(flags & ~proto::kDeviceGlitching) : flags;
 }
 
-bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault) {
-  const std::uint16_t compared =
+bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault, bool canPause) {
+  std::uint16_t compared =
       exposedByDefault ? static_cast<std::uint16_t>(~proto::kDeviceExposed) : 0xFFFF;
+  if (!canPause)
+    compared &= static_cast<std::uint16_t>(~proto::kDevicePaused);
   return (flags & compared) == (wanted & compared);
+}
+
+bool ClosesItself(bool automaticDoor, std::uint16_t flags, std::uint16_t wanted) {
+  return automaticDoor && (flags & proto::kDeviceOpen) == 0 && (wanted & proto::kDeviceOpen) != 0 &&
+         (flags | proto::kDeviceOpen) == wanted;
+}
+
+bool CameraFeeds(bool combat, bool on, bool turned, float sinceFedS) {
+  return combat && on && !turned && (sinceFedS >= kCameraFeedS || sinceFedS < 0.f);
 }
 
 bool TellsHack(std::int32_t kind, bool started, bool byOurV) {

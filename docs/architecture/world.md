@@ -46,9 +46,12 @@
   game's own effect of a shared cause (`props.md`, "Which ones"; built,
   not run in game). Bodies and cars hit: NPCs and traffic. Done for takedowns, grapples, finishers
   and carried, thrown and disposed bodies (see `stealth.md`; to verify in
-  game with scenarios `takedowns-host` and `takedowns-guest`). Still open
-  there: the disposal container's own state (door, light, "used") stays the
-  actor's until devices are synced, and loot from a disposed body.
+  game with scenarios `takedowns-host` and `takedowns-guest`). A disposal
+  container's own state (the bodies it still takes, its light, door and
+  frost) is the device record's (`devices.md`, protocol 55), and each game
+  drops its own copy's loot bag where the body goes in, as vanilla's
+  disposal does (`TandemTakedowns.Dispose`; built 2026-12-20, not run in
+  game).
 - **NCPD chases**: heat is per player, police units are the area owner's
   NPCs (`police.md`; research: `research/coop-quests-world.md` §9). Sirens,
   radio chatter and the wanted bar follow the "seen and heard" rule.

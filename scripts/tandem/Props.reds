@@ -42,6 +42,8 @@ public class TandemPropMotion {
   public let part: Int32;
   public let body: ref<PhysicalBodyInterface>;
   public let last: Vector4;
+  // Its orientation at the last read: its spin is read from it.
+  public let lastTurn: Quaternion;
   public let still: Vector4;
   public let stillAt: Float;
   public let readAt: Float;
@@ -671,6 +673,7 @@ public class TandemPropSync extends ScriptableSystem {
     motion.body = body;
     let pose = body.GetTransform();
     motion.last = pose.position;
+    motion.lastTurn = pose.orientation;
     motion.still = pose.position;
     motion.stillAt = now;
     motion.readAt = now;
@@ -911,7 +914,9 @@ public class TandemPropSync extends ScriptableSystem {
     if dt > 0.0 {
       velocity = (pose.position - motion.last) / dt;
     }
+    let turned = motion.lastTurn;
     motion.last = pose.position;
+    motion.lastTurn = pose.orientation;
     motion.readAt = now;
     if Vector4.Distance(pose.position, motion.still) > TandemPropSync.RestMove() {
       motion.still = pose.position;
@@ -924,7 +929,7 @@ public class TandemPropSync extends ScriptableSystem {
       return false;
     }
     if round {
-      TandemObjects.PropMoving(motion.entity, motion.part, pose.position, pose.orientation, velocity);
+      TandemObjects.PropMoving(motion.entity, motion.part, pose.position, pose.orientation, velocity, turned, dt);
       motion.waiting = false;
     }
     return true;

@@ -4,7 +4,7 @@
 # Where: DEVICES_AT (a fixture or "X Y Z": 10 to 40 m from a whole explosive
 # barrel; unset: found in game, find_spot barrel 10 40).
 # To look at: at the join the barrel is its wreck at once, silently, with no
-# explosion; V is not hurt.
+# explosion; V is not hurt; at the leave it stands whole again in place.
 ensure join
 peer host --mode idle --body female
 expect 'in the session as player' 30
@@ -39,11 +39,16 @@ expect_changed "$before" "$after" same
 reject "devices: $barrel $cls set off by"
 reject "devices: $barrel $cls stays whole here"
 shot devices-barrel-record-after
-# Our own world back when we leave (its state whole again); its entity
-# streams in whole once V has been away: V goes far off and the test reset
-# brings it back.
+# Our own world back when we leave: its state whole again, and its wreck
+# made whole in place, in front of us (TandemShowWhole), not only once it
+# streams in again.
 cmd coop leave
 expect 'devices: session over, [0-9]+ followed, [1-9][0-9]* put back as our own save had them' 15
+pause 2
+query back device "$barrel" look
+expect_value "$back" = whole
+reject "devices: $barrel $cls stays a wreck here"
+shot devices-barrel-record-whole
 at arasaka-park
 reject 'watchdog: game thread silent'
 # Back as the harness has a guest: joining the laptop again (the next

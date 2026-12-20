@@ -1079,10 +1079,18 @@ public class TandemTakedowns extends ScriptableSystem {
     GameInstance.GetDelaySystem(game).DelayEvent(body, CreateRagdollApplyImpulseEvent(body.GetWorldPosition(), impulse, 10000.0), 0.1);
   }
 
-  // DisposalDevice.OnDisposeBody / OnWorkspotFinished: dead, marked
-  // disposed, unseen, hidden for good. (The device's own state, its door and
-  // light, stays the guest's: TODO with device sync.)
+  // DisposalDevice.OnDisposeBody / OnWorkspotFinished: its loot left as a
+  // bag where the body goes in (our game's own roll of it, as every corpse's:
+  // loot.md), dead, marked disposed, unseen, hidden for good. The container's
+  // own state (its uses, light and door) is the device record's
+  // (Devices.reds: a disposal container's value).
   public static func Dispose(body: ref<NPCPuppet>, by: ref<GameObject>) -> Void {
+    if !body.WasLootGenerated() {
+      body.ProcessLoot();
+    }
+    if !RPGManager.IsInventoryEmpty(body) {
+      body.DropLootBag();
+    }
     if !body.IsDead() {
       body.Kill(by, true, true);
     }

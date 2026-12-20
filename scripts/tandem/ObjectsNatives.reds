@@ -109,8 +109,9 @@ public native class TandemObjects extends IScriptable {
   // digest, the same on every game that heard it all.
   public static native func Record() -> String
   // ---- physics props (Props.reds) ----
-  // A prop our game runs moves: its state for this round.
-  public static native func PropMoving(entity: EntityID, part: Int32, position: Vector4, orientation: Quaternion, velocity: Vector4)
+  // A prop our game runs moves: its state for this round (its spin read
+  // from its orientation `seconds` before, props::SpinOf).
+  public static native func PropMoving(entity: EntityID, part: Int32, position: Vector4, orientation: Quaternion, velocity: Vector4, previous: Quaternion, seconds: Float)
   // The round's states to the others, nearest to our V first. True: some went.
   public static native func PropsRound(ours: Vector4) -> Bool
   // A prop our game runs came to rest: the session's record.
