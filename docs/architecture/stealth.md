@@ -101,7 +101,8 @@ end | the L s limit: no workspot seen)`. On the owner, the holder's next
   chance's) empties the NPC's whole tracker; the host puts the other Vs it
   hunted back, so only that V gets away (`TandemStealth.OthersHunted`,
   `research/coop-perks.md` §4). A guest's Bait/Whistle walks the NPC to
-  that guest's puppet. TODO list in `research/engine-knowledge.md` §13.17.
+  that guest's puppet. The call sites still acting for the host's V only:
+  [`../research/engine/stealth.md`](../research/engine/stealth.md) §13.46.
 
 - **Movement noise** (`Stealth.reds`, `presence::NoiseGate`; engine facts
   [`../research/engine/stealth.md`](../research/engine/stealth.md) §13.91;

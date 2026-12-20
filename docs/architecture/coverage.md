@@ -12,9 +12,9 @@ test`, `task relay:test` and `task sim:fuzz` ([testing.md](testing.md)).
 - **Kind**: `mock` (against the mock player, `tandem-peer`), `pair` (two
   real games, `# needs two games`: [two-instances.md](two-instances.md),
   "Scenarios on two games"), `solo` (no other player).
-- **Last in game**: the last result known, as of 2026-11-29: the sweep of
-  2026-11-22 (`.cache/sweeps/` of the `sweep` worktree), then the in-game
-  notes of the pull requests merged since (`#N`). `run, no verdict`: run,
+- **Last in game**: the last result known: the sweep of 2026-11-22
+  (`.cache/sweeps/` of the `sweep` worktree), the in-game notes of the pull
+  requests merged since (`#N`), then the 2.51 sweeps below. `run, no verdict`: run,
   no pass recorded. A row whose scenarios differ lists each. `12-14
 (2.51)`, `12-16 (2.51)`: the regression sweeps on patch 2.51 (instances
   a and c, the shipped RED4ext, Codeware 1.22.0, TweakXL 1.13.0): 241 of
@@ -46,10 +46,11 @@ its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`, or its Desk is none of `ok`, `fixed (#N)`, `risk: …`, `–`,
 or its Game-only is empty, or `–` on a covered row or not on an uncovered one.
 
-**Counts** (2026-11-29): 312 features, 303 covered, 9 uncovered (each
-blocked or not built, the row says why); 190 whose every scenario passed
-in game, 219 with at least one, 214 with one in the regression set. 345
-scenarios, 255 passed in game, 250 in the regression set (26 marked after the in-game sweeps of the 29th) (before listening in's four rows: 308, 299 and 341).
+**Counts** (2026-12-20, `task coverage:check` and the Last in game column): 362
+features, 354 covered, 8 uncovered (each blocked or not built, the row
+says why); 213 whose every scenario passed in game, 242 with at least one,
+248 with one in the regression set. 419 scenarios, 283 in the regression
+set; the last sweep (2.51, 2026-12-16) passed 238 of 250.
 
 ## The regression set
 

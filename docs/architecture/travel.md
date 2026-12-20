@@ -111,5 +111,6 @@ arriving from M m away: hidden for the jump`, then `arrived, faded in`.
 
 ## Open problems
 
-- **Region authority** once players spread out (feasibility and a staged
-  plan: `research/coop-regions.md`).
+None of this page's own. Region authority once players spread out is
+built: an owner per NPC and per street ([`regions.md`](regions.md),
+[`traffic.md`](traffic.md)); what is left of it is in those pages.

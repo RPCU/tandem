@@ -222,14 +222,11 @@ moving 1 m in 10 s). Not yet passed in game.
 
 ## Open problems
 
-- **Players linking up.** Written (2026-11-19, to test in game):
-  [`comms.md`](comms.md). A V asks another to link by aiming at them with
-  the scanner's tag key (or is linked from the start, `link = auto`); once
-  both consent, the Ping quickhack's reveals and what each one scans and
-  tags show on both HUDs. Either side can break the link at any time. The
-  link is each player's consent, kept and relayed by the host. Later, on
-  the same link: a netrunner seeing through the other's optics,
-  quickhacks relayed through a partner's link.
+- **Players linking up**: built ([`comms.md`](comms.md): consent by the
+  scanner's tag key or `link = auto`, Ping reveals, scans and tags on both
+  HUDs; `hud-linked` passed 12-14 on 2.51, `comms-link` last failed
+  11-22, `coverage.md`). Left on the same link: a netrunner seeing through
+  the other's optics, quickhacks relayed through a partner's link.
 - **Every way a V moves, on the puppet.** Walking on flat ground works; the
   rest must too: stairs and slopes, ladders, climbing and vaulting
   (mantling ledges), jumps and double jumps, falls and landings, sliding,
