@@ -343,12 +343,12 @@ TEST_CASE("referee: an old owner's reliable word on a car crosses an inheritance
 TEST_CASE("referee: a game back under its old id numbers its streams from 1") {
   // sim-fuzz --players 3, seed 603047: its last run had sent one Cue.
   auto guest = Guest();
-  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, kSecond);
   guest.Received(1, proto::Roster{{{1, "host", {}}, {2, "us", {}}}}, 2 * kSecond);
   guest.Received(1, proto::Roster{{{1, "host", {}}, {2, "us", {}}, {3, "other", {}}}}, 3 * kSecond);
-  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 4 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, 4 * kSecond);
   CHECK(Rules(guest).empty());
-  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 5 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, 5 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 
@@ -357,15 +357,15 @@ TEST_CASE("referee: a game back under its old id before its link timed out count
   // roster; its new game's join epoch is the only word of it.
   auto guest = Guest();
   guest.Received(1, proto::Epoch{.player = 3, .epoch = 1, .reason = proto::kEpochJoin}, kSecond);
-  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 2 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, 2 * kSecond);
   guest.Received(1, proto::Epoch{.player = 3, .epoch = 2, .reason = proto::kEpochFastTravel},
                  3 * kSecond);
   guest.Received(1, proto::Epoch{.player = 3, .epoch = 1, .reason = proto::kEpochJoin},
                  4 * kSecond);
-  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 5 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, 5 * kSecond);
   CHECK(Rules(guest).empty());
   // A repeat of its new game's own is one.
-  guest.Received(1, proto::Cue{.player = 3, .seq = 1}, 6 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, 6 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 
