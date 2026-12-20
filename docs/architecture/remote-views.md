@@ -151,9 +151,17 @@ maxRange`), whether `focusMode` slows time through a camera, the
   `SurveillanceCamera`), V's pose stream while its third-person body
   shows.
 - A spawned sensor device held is turned on another game only when that
-  game spawned one at the same place: vanilla 2.50 spawns no takeover
-  device that we know of (every camera, turret and sniper nest found is a
-  placed one, `Devices.reds` follows only those), so the path is tested in
-  core only. In game: no scenario until a spawner is found.
-- A sniper nest (Dogtown) and a sentry: `NEST_AT`, `TURRET_AT`, else
-  found in game (`at_device`, testing.md "Spots found in game").
+  game spawned one at the same place: the path is tested in core only, as
+  no spawner of one is known. Looked for offline (2026-12-18): no 2.51
+  script spawns a `SecurityTurret`, `SurveillanceCamera` or `SniperNest`
+  (`final-2.51.reds`: no spawn call names one); the 2.50 sectors place
+  every one found as an entity node of their own (static ids: SecurityTurret
+  within 600 m of the test field, the SniperNest of Phantom Liberty's
+  sectors, research §13.210). In game: no
+  scenario until one is met (`turrets: our V holds ID: … (a spawned
+device, by its place)` in a log).
+- Spots: a sniper nest and a sentry have the game's own stands
+  (`tools/scenarios/placed.txt`, tried before any search: the nest q303's
+  atop its tower, the sentry the ceiling turret of Northside's gang ground
+  `ma_wat_nid_11`, 5 m from it), else `NEST_AT`, `TURRET_AT`, else found in
+  game (`at_device`, testing.md "Spots found in game").
