@@ -142,7 +142,11 @@ within half the timeout (2.5 s), without reporting an end in between
 (`JoinTarget` in `endpoint.hpp`). Direct by hand: the co-op menu's Join by
 address (`coop-menu.md`), as `role = join` with `address` would, its last
 address kept as `last_address`. IPv4 only (ENet): an IPv6 address is
-refused in words (`hosts::Check`, `tests/hosts_test.cpp`).
+refused in words (`hosts::Check`, `tests/hosts_test.cpp`). The traffic is
+not encrypted. Neither is planned for 0.4.0 (the user, 2026-12-20): no
+sensitive data crosses the wire (positions, names, the story's state; no
+account, password or payment), and IPv6 is deferred (ENet speaks IPv4
+only; the relay covers NAT).
 
 ## Inside the plugin
 
