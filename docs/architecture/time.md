@@ -11,7 +11,10 @@
   other player is in their pause menu, a game pauses its world as the pause
   menu does (the system requests handler's `PauseGame`, Codeware's
   `GameInstance.GetSystemRequestsHandler`) without opening its own menu,
-  shows "NAME paused the game" (the HUD's `UI_Notifications.WarningMessage`)
+  shows "NAME paused the game" on screen while the world stands still (a
+  note of the party HUD's on the HUD layer, set from `TandemPause.Frame`:
+  the notification queue and our tick wait for the world; log `hud: paused
+  note shown [...]`, to verify in game: `pause`) and in the notifications,
   and resumes when nobody is paused. A world already paused by a menu of
   its own player's (V's death screen, a vendor) is left paused at the
   resume: the pause is that menu's (a guest's pause and resume unpaused a
@@ -300,8 +303,10 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   wardrobe, vendors) does **not** pause in co-op: the others keep playing
   while one levels perks or changes weapons, as in other co-op games. The
   player in such a menu stays in the world, vulnerable, and the others see
-  them standing there ("In a menu" in the party HUD; later: a small sign
-  over their V).
+  them standing there ("In a menu" in the party HUD, and the same words
+  under their nameplate up close, whatever `nameplates` says: core
+  `presence::StandingSignOpacity`, for a remote view too; log `hud: player
+  N's sign shown [In a menu]`).
   Scanning slow-motion, braindances and the like follow their own notes.
   Done (2026-11-18, to verify in game with scenario `pause`): the pause
   menu, see Inside the plugin. (`World.timePaused` still carries only the

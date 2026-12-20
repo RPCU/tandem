@@ -11,6 +11,7 @@
 
 #include "activity.hpp"
 #include "combat.hpp"
+#include "engine/access.hpp"
 #include "engine/scenes.hpp"
 #include "engine/workspots.hpp"
 #include "runtime.hpp"
@@ -431,6 +432,17 @@ struct TandemActivity : Red::IScriptable {
     return std::ranges::find(g_homeScenes, scene) != g_homeScenes.end();
   }
 
+  // A busy player's puppet, the workspot it plays: core
+  // activity::ShownWorkspotOf, with the pose stream's state here (off or
+  // switched off: no poses show what that V does).
+  static std::uint64_t ShownWorkspot(std::int32_t kind, std::int32_t flags,
+                                     std::uint64_t workspot) {
+    proto::Activity state{.kind = static_cast<proto::ActivityKind>(std::clamp(kind, 0, 255)),
+                          .flags = static_cast<std::uint8_t>(std::clamp(flags, 0, 255)),
+                          .workspot = workspot};
+    return activity::ShownWorkspotOf(state, engine::FeatureIsOn(engine::feature::kPoseStream));
+  }
+
   // Our clock jumped with no wheel: a bed's sleep (asked of the others) or
   // the story's (said): core activity::JumpIsSleep.
   static bool JumpIsSleep(bool inWorkspot, bool apartmentScene, bool otherScene) {
@@ -717,6 +729,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivity, "TandemActivity", {
   RTTI_METHOD(Workspot);
   RTTI_METHOD(ApartmentScene);
   RTTI_METHOD(JumpIsSleep);
+  RTTI_METHOD(ShownWorkspot);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceTrack, "TandemRaceTrack", {
