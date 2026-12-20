@@ -486,6 +486,11 @@ bool Board::Casts(proto::PlayerId owner, proto::NpcId npc) const {
   return it != m_owners.end() && it->second.replay.On() && it->second.replay.Acts(npc);
 }
 
+std::uint64_t Board::SceneOf(proto::PlayerId owner) const {
+  const auto it = m_owners.find(owner);
+  return it != m_owners.end() && it->second.replay.On() ? it->second.replay.State().scene : 0;
+}
+
 std::size_t Board::Scenes() const {
   return static_cast<std::size_t>(
       std::ranges::count_if(m_owners, [](const auto &entry) { return entry.second.replay.On(); }));

@@ -234,6 +234,8 @@ public:
   void Tick(std::uint64_t hostNowUs);
   // `owner`'s scene casts `npc` now (its ListenPose is drawn).
   bool Casts(proto::PlayerId owner, proto::NpcId npc) const;
+  // `owner`'s scene being listened in: its path hash (0: none).
+  std::uint64_t SceneOf(proto::PlayerId owner) const;
   std::size_t Scenes() const;
   std::size_t Speaking() const;
 

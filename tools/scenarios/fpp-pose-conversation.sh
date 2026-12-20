@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2317
 # regression: passed in game 2026-11-28 (#171)
 ensure join scene_replay=on
-# The host V's line: its puppet's mouth has no lever yet (fpp-poses.md).
+# The host V's line: a mock id, in no screenplay, so no clip (fpp-poses.md).
 allow_fallback 'v lipsync'
 # front: the host stands 3 m in front of our V, so we share its moment.
 peer host --mode front --body female --story tools/scenarios/fpp-pose-conversation.story

@@ -603,9 +603,12 @@ public class TandemListen {
     if byOwner {
       let tone = TandemNative.RemoteVoice(event.player);
       TandemStory.VoiceGender(voice, tone > 0 ? tone : this.BodyKind(event.player));
-      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth does not follow it (a line's lipsync plays only inside its own scene)");
     }
     speaker.QueueEvent(voice);
+    // Its mouth: the line's own clip (the plugin says v lipsync if not).
+    if byOwner {
+      TandemStory.LipsyncSpeak(speaker, event.line, event.player, true, this.BodyKind(event.player), event.duration, TandemVoiceLanguage(this.m_game));
+    }
     let spoken = new TandemListenVoice();
     spoken.owner = event.player;
     spoken.line = event.line;
@@ -624,6 +627,7 @@ public class TandemListen {
       stop.fadeOut = 0.2;
       speaker.QueueEvent(stop);
     }
+    TandemStory.LipsyncStop(voice.speaker, voice.line);
     this.m_story.Dialogue().HideListened(voice.line);
   }
 
@@ -684,4 +688,15 @@ public class TandemListen {
   public func Report() -> String {
     return s"listen: ours play \(this.m_play) (\(ArraySize(this.m_sources)) bodies, \(ArraySize(this.m_faces)) faces read); listening to \(ArraySize(this.m_scenes)) conversation(s), \(ArraySize(this.m_actors)) actor(s), \(ArraySize(this.m_voices)) voice(s)";
   }
+}
+
+// The voice-over language (/language VoiceOver: en-us, fr-fr…), "" when it
+// is not read: a V's line's lipsync set follows it (TandemStory.LipsyncSpeak).
+public func TandemVoiceLanguage(game: GameInstance) -> String {
+  let settings = GameInstance.GetSettingsSystem(game);
+  if !IsDefined(settings) {
+    return "";
+  }
+  let setting = settings.GetVar(n"/language", n"VoiceOver") as ConfigVarListName;
+  return IsDefined(setting) ? NameToString(setting.GetValue()) : "";
 }

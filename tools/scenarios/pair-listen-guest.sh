@@ -16,8 +16,8 @@
 scene=${SCENE:-base\\quest\\tertiary_characters\\default_dialogues\\victor_vector_default.scene}
 entry=${ENTRY-victor_vector_default_start}
 # A listen-in scene's hub is its owner's to choose (we read it: an engine
-# limit, the game's one choice widget); the V's mouth does not follow its
-# line (an engine limit: fpp-poses.md, "V's face"); a workspot the scene puts the V
+# limit, the game's one choice widget); a V line whose clip cannot be played
+# on its puppet (fpp-poses.md, "V's face"); a workspot the scene puts the V
 # in is a puppet's own fallback (activities.md).
 allow_fallback "listen hub"
 allow_fallback "v lipsync"

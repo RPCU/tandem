@@ -1,5 +1,5 @@
 """Signals for the exception file's entries (docs/architecture/story-coop.md,
-plan 10; research docs/research/engine/story.md §13.394, §13.395), from the
+plan 10; research docs/research/engine/story.md §13.397, §13.398), from the
 archive cache (~/.cache/tandem/archive/files, read as CR2W):
 
 - phases: each quest phase's set of node classes; for each `phase` verdict
