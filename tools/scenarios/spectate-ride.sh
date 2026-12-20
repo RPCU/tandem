@@ -13,6 +13,9 @@ expect 'spectate: watching .*our V parked: \(c\) the host.s V taken beyond our r
 expect 'curtain: black' 5
 expect 'spectate: watching through the host.s camera' 10
 expect 'spectate: our V carried along in the host.s vehicle' 10
+# The mock's car (the Archer Hella) has the trunk body slot (research
+# §13.410): our V rides in it, mounted, no placement fallback.
+expect 'spectate: the host.s vehicle copy has a free trunk body slot' 5
 cmd story spectate report
 expect 'watching true \(why: \(c\)' 5
 # 25 s: the moment is over: our own V again, put down beside the car.
