@@ -490,7 +490,7 @@ public class TandemPropSync extends ScriptableSystem {
   // ---- touches ----
 
   private func Touched(point: TandemStreamedPoint, ours: ref<PlayerPuppet>, here: Vector4, owns: Bool, now: Float) -> Void {
-    let at = new Vector4(point.x, point.y, point.z, 1.0);
+    let at = Vector4(point.x, point.y, point.z, 1.0);
     if Vector4.Distance(here, at) > TandemPropSync.Range() {
       return;
     }
@@ -559,7 +559,7 @@ public class TandemPropSync extends ScriptableSystem {
   private func NodeBroke(touch: TandemPropEvent) -> Void {
     this.StopFollowing(touch.entity, touch.part);
     this.Answered(touch.entity, touch.part);
-    let at = new Vector4(touch.x, touch.y, touch.z, 1.0);
+    let at = Vector4(touch.x, touch.y, touch.z, 1.0);
     if TandemObjects.NodeBroke(touch.entity, touch.part, at) {
       this.LogSome(s"props: node \(TandemNative.EntityHex(touch.entity))/\(touch.part) broke here: told");
     }
@@ -910,7 +910,7 @@ public class TandemPropSync extends ScriptableSystem {
   // it still moves.
   private func FollowOne(motion: ref<TandemPropMotion>, pose: Transform, now: Float, round: Bool) -> Bool {
     let dt = now - motion.readAt;
-    let velocity = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let velocity = Vector4(0.0, 0.0, 0.0, 0.0);
     if dt > 0.0 {
       velocity = (pose.position - motion.last) / dt;
     }
@@ -1031,7 +1031,7 @@ public class TandemPropSync extends ScriptableSystem {
     for held in this.m_held {
       let pose = TandemObjects.PropDrawn(held.entity, held.part);
       if pose.found {
-        let where = new Transform(new Vector4(pose.x, pose.y, pose.z, 1.0), new Quaternion(pose.qi, pose.qj, pose.qk, pose.qr));
+        let where = Transform(Vector4(pose.x, pose.y, pose.z, 1.0), Quaternion(pose.qi, pose.qj, pose.qk, pose.qr));
         held.body.SetTransform(where);
         ArrayPush(still, held);
       } else {
@@ -1046,7 +1046,7 @@ public class TandemPropSync extends ScriptableSystem {
 
   // Where another game's prop came to rest (or the record's, `checked`).
   private func Rest(event: TandemPropEvent) -> Void {
-    let rest = new Transform(new Vector4(event.x, event.y, event.z, 1.0), new Quaternion(event.qi, event.qj, event.qk, event.qr));
+    let rest = Transform(Vector4(event.x, event.y, event.z, 1.0), Quaternion(event.qi, event.qj, event.qk, event.qr));
     let index = this.HeldIndex(event.entity, event.part);
     let body: ref<PhysicalBodyInterface>;
     let wasKinematic = false;
@@ -1095,7 +1095,7 @@ public class TandemPropSync extends ScriptableSystem {
       this.Waits(event.entity, event.part, event.player);
       return;
     }
-    let velocity = new Vector4(event.vx, event.vy, event.vz, 0.0);
+    let velocity = Vector4(event.vx, event.vy, event.vz, 0.0);
     this.StopPlacing(event.entity, event.part);
     TandemObjects.NodeWake(event.entity, event.part, false);
     body.SetIsKinematic(false);
@@ -1329,7 +1329,7 @@ public class TandemPropSync extends ScriptableSystem {
     } else if Equals(verb, "push") {
       let way = Vector4.Normalize(object.GetWorldPosition() - ours.GetWorldPosition());
       let along = toward ? -speed : speed;
-      let velocity = new Vector4(way.X * along, way.Y * along, 1.0, 0.0);
+      let velocity = Vector4(way.X * along, way.Y * along, 1.0, 0.0);
       let now = EngineTime.ToFloat(GameInstance.GetEngineTime(game));
       // As our V's touch: ours to move, else a push to the owner.
       if TandemArea.Owns() || this.m_you == 0u {
@@ -1383,7 +1383,7 @@ public class TandemPropSync extends ScriptableSystem {
     }
     let way = Vector4.Normalize(pose.position - ours.GetWorldPosition());
     let along = toward ? -speed : speed;
-    let velocity = new Vector4(way.X * along, way.Y * along, 1.0, 0.0);
+    let velocity = Vector4(way.X * along, way.Y * along, 1.0, 0.0);
     let now = EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance()));
     let theirs = !TandemArea.Owns() && this.m_you != 0u;
     // Where it stood (the test reset puts it back there).
@@ -1409,7 +1409,7 @@ public class TandemPropSync extends ScriptableSystem {
     let bodies = TandemObjects.NodeBodies(here, radius);
     for node in bodies {
       let body = TandemObjects.NodeBody(node.entity, node.part) as PhysicalBodyInterface;
-      let at = new Vector4(node.x, node.y, node.z, 1.0);
+      let at = Vector4(node.x, node.y, node.z, 1.0);
       if IsDefined(body) {
         TandemNative.Log(s"props: node \(TandemNative.EntityHex(node.entity))/\(node.part) at \(FloatToStringPrec(node.x, 2)) \(FloatToStringPrec(node.y, 2)) \(FloatToStringPrec(node.z, 2)), \(FloatToStringPrec(Vector4.Distance(here, at), 1)) m: simulated \(body.IsSimulated()) kinematic \(body.IsKinematic())");
       }

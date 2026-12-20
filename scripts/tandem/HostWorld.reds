@@ -260,7 +260,7 @@ public class TandemHostWorld {
     if IsDefined(entity) {
       return true;
     }
-    let transform = new Transform(new Vector4(0.0, 0.0, 0.0, 1.0), new Quaternion(0.0, 0.0, 0.0, 1.0));
+    let transform = Transform(Vector4(0.0, 0.0, 0.0, 1.0), Quaternion(0.0, 0.0, 0.0, 1.0));
     if !GameInstance.GetNodeTransform(this.m_game, global, transform) {
       return false;
     }

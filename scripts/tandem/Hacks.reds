@@ -69,7 +69,7 @@ public class TandemCarBrakesOver extends vehicleForceBrakesCallbackListener {
   public let interrupted: Bool;
 
   // job thread safe: it only sets its own fields; TandemHacks reads them on the tick.
-  protected cb func OnForceBrakeComplete(wasInterrupted: Bool) -> Bool {
+  public cb func OnForceBrakeComplete(wasInterrupted: Bool) -> Bool {
     this.interrupted = wasInterrupted;
     this.over = true;
     return true;

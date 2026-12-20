@@ -117,7 +117,7 @@ public class TandemRemoteView {
     let queries = GameInstance.GetSpatialQueriesSystem(game);
     let centre = car.GetWorldPosition() + car.GetWorldForward() * (5.5 * way);
     centre.Z += 1.0;
-    let extents = new Vector4(0.9, 2.3, 0.4, 0.0);
+    let extents = Vector4(0.9, 2.3, 0.4, 0.0);
     let turn = Quaternion.ToEulerAngles(car.GetWorldOrientation());
     let hit: TraceResult; // assigned on every path
     if queries.Overlap(extents, centre, turn, n"Vehicle", hit) {
@@ -190,7 +190,7 @@ public class TandemRemoteView {
   // (test) TestQuery.reds "remote [player N]": "SORT X Y Z TRAFFIC", none.
   public static func Query(game: GameInstance, player: Uint32) -> String {
     let sort = -1;
-    let at = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let at = Vector4(0.0, 0.0, 0.0, 0.0);
     let traffic = 0u;
     if player == 0u {
       let ours = TandemRemoteView.Ours(game);
@@ -203,7 +203,7 @@ public class TandemRemoteView {
       for busy in TandemActivity.Others() {
         if busy.player == player && busy.kind == 9 {
           sort = busy.entry;
-          at = new Vector4(busy.viewX, busy.viewY, busy.viewZ, 1.0);
+          at = Vector4(busy.viewX, busy.viewY, busy.viewZ, 1.0);
           traffic = busy.traffic;
         }
       }

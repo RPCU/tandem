@@ -945,7 +945,7 @@ public class TandemPolice {
         WorldTransform.SetPosition(transform, at);
         WorldTransform.SetOrientationFromDir(transform, Vector4.Normalize2D(puppet.GetWorldPosition() - at));
         let ticket = spawner.RequestUnitSpawn(characterRecords[sent % ArraySize(characterRecords)], transform);
-        this.AddTicket(ticket, player, 0, new Vector4(0.0, 0.0, 0.0, 0.0));
+        this.AddTicket(ticket, player, 0, Vector4(0.0, 0.0, 0.0, 0.0));
         sent += 1;
       }
     }
@@ -1021,7 +1021,7 @@ public class TandemPolice {
       // around the puppet, out of its sight, is about that V.
       let target = puppet.GetWorldPosition();
       if !Vector4.IsXYZZero(point) {
-        let at = new Vector4(point.X, point.Y, point.Z + 0.3, 1.0);
+        let at = Vector4(point.X, point.Y, point.Z + 0.3, 1.0);
         let turn = Vector4.ToRotation(Vector4.Normalize2D(target - at));
         if !TandemVehicles.Teleport(this.m_game, vehicle, at, turn) {
           car.placePending = true;
@@ -1149,8 +1149,8 @@ public class TandemPolice {
           data = table.Strategy7();
       }
     }
-    let range = new Vector2(80.0, 200.0);
-    let angles = new Vector2(0.0, 360.0);
+    let range = Vector2(80.0, 200.0);
+    let angles = Vector2(0.0, 360.0);
     let direct = 50.0;
     if IsDefined(data) {
       range = data.VehicleSpawnDistanceRange();
@@ -1261,7 +1261,7 @@ public class TandemPolice {
       return;
     }
     let heat = this.HeatData(stage);
-    let range = IsDefined(heat) ? heat.VehicleSpawnDistanceRange() : new Vector2(0.0, 0.0);
+    let range = IsDefined(heat) ? heat.VehicleSpawnDistanceRange() : Vector2(0.0, 0.0);
     let near = range.X > 0.0 ? range.X : 40.0;
     let far = range.Y > near ? range.Y : near + 60.0;
     let search = this.m_carSearch;
@@ -1311,7 +1311,7 @@ public class TandemPolice {
   // units on foot fill in.
   private func PlaceCar(player: Uint32, puppet: ref<GameObject>, points: array<Vector4>) -> Int32 {
     let from = puppet.GetWorldPosition();
-    let place = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let place = Vector4(0.0, 0.0, 0.0, 0.0);
     for point in points {
       if Vector4.IsXYZZero(place) && TandemPolice.OutOfSight(player, from, point) {
         place = point;
@@ -1435,7 +1435,7 @@ public class TandemPolice {
     let record = pick == 1 ? t"Vehicle.max_tac_av1" : pick == 2 ? t"Vehicle.max_tac_av2" : t"Vehicle.max_tac_av3";
     let ticket = GameInstance.GetPreventionSpawnSystem(this.m_game).RequestAVSpawnAtLocation(record, Cast<Vector3>(place));
     ArrayPush(this.m_avFor, player);
-    this.AddTicket(ticket, player, 2, new Vector4(0.0, 0.0, 0.0, 0.0));
+    this.AddTicket(ticket, player, 2, Vector4(0.0, 0.0, 0.0, 0.0));
     TandemNative.Log(s"police: AV \(TandemNames.Of(record)) asked for player \(player), \(Vector4.Distance(place, from)) m from it");
     return 1;
   }

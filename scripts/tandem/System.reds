@@ -315,6 +315,14 @@ public class TandemSystem extends ScriptableSystem {
   // the co-op menu hosted, saved with it. It opens to friends as it loads,
   // by the host's rule (tandem.ini campaign), Continue or Load game alike.
   private persistent let m_campaign: Bool;
+  // Read and set by TandemCampaigns (Campaigns.reds): the field stays private,
+  // as saves know it.
+  public func Campaign() -> Bool {
+    return this.m_campaign;
+  }
+  public func SetCampaign(on: Bool) -> Void {
+    this.m_campaign = on;
+  }
   // Its notice, said once the world plays (not behind the loading screen).
   public let m_campaignNotice: String;
   // A join the co-op menu chose, before its first welcome (WatchJoin): the
@@ -322,7 +330,7 @@ public class TandemSystem extends ScriptableSystem {
   private let m_joinSaid: String;
   private let m_hostFailSaid: Bool;
 
-  private func OnAttach() -> Void {
+  public func OnAttach() -> Void {
     if TandemNative.IsConfigured() {
       TandemNative.Log("system attached");
     }
@@ -345,7 +353,7 @@ public class TandemSystem extends ScriptableSystem {
   // (the engine drops its request; research §13.349). The bodies queued to
   // be removed or hidden were that world's: left queued, the next world's
   // frames disposed of them (or of a body of its own under the same id).
-  private func OnDetach() -> Void {
+  public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
   }
 
@@ -713,7 +721,7 @@ public class TandemSystem extends ScriptableSystem {
   // The test pilot played in this game (Pilot.reds): nothing of a test
   // reaches the player's saves, until the game ends. Out of a session, until
   // our own world is back (Saves.reds). The rule: progress::SavingLocked.
-  private func IsSavingLocked() -> Bool {
+  public func IsSavingLocked() -> Bool {
     let cleaning = false;
     if IsDefined(this.m_saves) {
       cleaning = this.m_saves.Locked();
@@ -1712,13 +1720,13 @@ public class TandemSystem extends ScriptableSystem {
       // teleport home | teleport X Y Z [YAW]
       let space = " ";
       let words = StrSplit(command, space);
-      let to = new Vector4(-915.0, 1879.5, 36.3, 1.0);
+      let to = Vector4(-915.0, 1879.5, 36.3, 1.0);
       let yaw = 0.0;
       if ArraySize(words) >= 4 {
         let x = words[1];
         let y = words[2];
         let z = words[3];
-        to = new Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
+        to = Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
         if ArraySize(words) >= 5 {
           let w = words[4];
           yaw = StringToFloat(w);
@@ -2477,7 +2485,7 @@ public class TandemSystem extends ScriptableSystem {
     }
 
     let position = player.GetWorldPosition();
-    let velocity = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let velocity = Vector4(0.0, 0.0, 0.0, 0.0);
     if this.m_haveLast && now > this.m_lastSampleTime {
       let dt = now - this.m_lastSampleTime;
       velocity.X = (position.X - this.m_lastPosition.X) / dt;
@@ -2500,12 +2508,12 @@ public class TandemSystem extends ScriptableSystem {
       let mounted = VehicleComponent.GetVehicle(game, player, vehicle) && IsDefined(vehicle);
       let body = this.m_elsewhere.Sample(position, orientation, mounted);
       if body.held {
-        position = new Vector4(body.x, body.y, body.z, 1.0);
+        position = Vector4(body.x, body.y, body.z, 1.0);
         orientation.i = body.i;
         orientation.j = body.j;
         orientation.k = body.k;
         orientation.r = body.r;
-        velocity = new Vector4(0.0, 0.0, 0.0, 0.0);
+        velocity = Vector4(0.0, 0.0, 0.0, 0.0);
         flags = 0;
       }
     }

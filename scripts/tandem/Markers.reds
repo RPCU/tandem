@@ -71,15 +71,15 @@ public class TandemMarkers extends ScriptableSystem {
   // protanopia, deuteranopia and tritanopia (docs/architecture/players.md).
   public static func ColorOf(player: Uint32) -> HDRColor {
     switch player {
-      case 1u: return new HDRColor(0.369, 0.965, 1.0, 1.0); // cyan
-      case 2u: return new HDRColor(1.0, 0.882, 0.31, 1.0); // yellow
-      case 3u: return new HDRColor(0.369, 1.0, 0.565, 1.0); // green
-      case 4u: return new HDRColor(1.0, 0.38, 0.75, 1.0); // pink
-      case 5u: return new HDRColor(1.0, 0.56, 0.2, 1.0); // orange
-      case 6u: return new HDRColor(0.66, 0.5, 1.0, 1.0); // violet
-      case 7u: return new HDRColor(1.0, 0.33, 0.33, 1.0); // red
-      case 8u: return new HDRColor(0.55, 0.75, 1.0, 1.0); // sky blue
-      default: return new HDRColor(1.0, 1.0, 1.0, 1.0); // nobody's
+      case 1u: return HDRColor(0.369, 0.965, 1.0, 1.0); // cyan
+      case 2u: return HDRColor(1.0, 0.882, 0.31, 1.0); // yellow
+      case 3u: return HDRColor(0.369, 1.0, 0.565, 1.0); // green
+      case 4u: return HDRColor(1.0, 0.38, 0.75, 1.0); // pink
+      case 5u: return HDRColor(1.0, 0.56, 0.2, 1.0); // orange
+      case 6u: return HDRColor(0.66, 0.5, 1.0, 1.0); // violet
+      case 7u: return HDRColor(1.0, 0.33, 0.33, 1.0); // red
+      case 8u: return HDRColor(0.55, 0.75, 1.0, 1.0); // sky blue
+      default: return HDRColor(1.0, 1.0, 1.0, 1.0); // nobody's
     }
   }
 
@@ -97,9 +97,9 @@ public class TandemMarkers extends ScriptableSystem {
     let first = (Cast<Int32>(now * 2.0) % 2) == 0;
     let state = TandemStreet.HeatState(player);
     if state == 2 || state == 3 {
-      return first ? own : new HDRColor(0.55, 0.55, 0.55, 1.0);
+      return first ? own : HDRColor(0.55, 0.55, 0.55, 1.0);
     }
-    return first ? new HDRColor(1.0, 0.24, 0.27, 1.0) : new HDRColor(0.27, 0.53, 1.0, 1.0);
+    return first ? HDRColor(1.0, 0.24, 0.27, 1.0) : HDRColor(0.27, 0.53, 1.0, 1.0);
   }
 
   // A wanted player's line on the world map (empty: not wanted).
@@ -452,7 +452,7 @@ public class TandemMarkers extends ScriptableSystem {
     data.active = true;
     data.visibleThroughWalls = true;
     let slot = n"vehMappin";
-    let offset = new Vector3(0.0, 0.0, 0.0);
+    let offset = Vector3(0.0, 0.0, 0.0);
     if !inCar {
       // Above the head: the slot NPC markers use, when the body has it (V's
       // cutscene body may not), else 2 m above its feet.
@@ -462,7 +462,7 @@ public class TandemMarkers extends ScriptableSystem {
         slot = n"roleMappin";
       } else {
         slot = n"";
-        offset = new Vector3(0.0, 0.0, 2.0);
+        offset = Vector3(0.0, 0.0, 2.0);
       }
     }
     marker.mappin = GameInstance.GetMappinSystem(this.GetGameInstance()).RegisterMappinWithObject(data, target, slot, offset);

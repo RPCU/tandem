@@ -264,9 +264,9 @@ public class TandemVehicleMoves {
       return; // a pause: no world time passed
     }
     let is = car.GetWorldPosition();
-    let to = new Vector4(position.X, position.Y, position.Z, 1.0);
+    let to = Vector4(position.X, position.Y, position.Z, 1.0);
     let gap = Vector4.Distance(is, to);
-    let last = new Vector4(moved.x, moved.y, moved.z, 1.0);
+    let last = Vector4(moved.x, moved.y, moved.z, 1.0);
     if !first && moved.kinematic {
       // How far the body is from where the last move sent it, and whether
       // it moved at all.
@@ -274,7 +274,7 @@ public class TandemVehicleMoves {
       if error > this.m_moveError {
         this.m_moveError = error;
       }
-      let before = new Vector4(moved.px, moved.py, moved.pz, 1.0);
+      let before = Vector4(moved.px, moved.py, moved.pz, 1.0);
       // moves::StallStep: 1 woken now, 2 given up, 4 it followed; stalls / 8.
       let stall = TandemMoveRules.StallStep(Vector4.Distance(before, last), Vector4.Distance(is, before), gap, moved.stalls, moved.woken);
       moved.stalls = stall / 8;
@@ -403,7 +403,7 @@ public class TandemVehicleMoves {
     if !IsDefined(moved) || !moved.placed || moved.rested || moved.body != car.GetEntityID() {
       return;
     }
-    this.MoveBody(moved, car, new Vector4(moved.x, moved.y, moved.z, 1.0), new Quaternion(moved.i, moved.j, moved.k, moved.r));
+    this.MoveBody(moved, car, Vector4(moved.x, moved.y, moved.z, 1.0), Quaternion(moved.i, moved.j, moved.k, moved.r));
   }
 
   private func Moved(moved: ref<TandemMoved>, to: Vector4, orientation: Quaternion, now: Float) -> Void {

@@ -354,7 +354,7 @@ public class TandemScenes {
     }
     let read = false;
     for name in [n"RightHand", n"LeftHand"] {
-      let hand = new WorldTransform();
+      let hand = WorldTransform();
       if slots.GetSlotTransform(name, hand) {
         read = true;
         if Vector4.Distance(WorldPosition.ToVector4(WorldTransform.GetWorldPosition(hand)), at) < 0.35 {
@@ -648,8 +648,8 @@ public class TandemScenes {
     if NotEquals(place.appearance, n"None") {
       spec.appearanceName = place.appearance;
     }
-    spec.position = new Vector4(place.x, place.y, place.z, 1.0);
-    spec.orientation = new Quaternion(place.i, place.j, place.k, place.r);
+    spec.position = Vector4(place.x, place.y, place.z, 1.0);
+    spec.orientation = Quaternion(place.i, place.j, place.k, place.r);
     spec.alwaysSpawned = true;
     spec.persistState = false;
     spec.persistSpawn = false;
@@ -666,8 +666,8 @@ public class TandemScenes {
 
   // Where the host says it is now, if it moved.
   private func MovePlaced(placed: ref<TandemScenePlaced>, place: TandemScenePlace) -> Void {
-    let at = new Vector4(place.x, place.y, place.z, 1.0);
-    let turn = new Quaternion(place.i, place.j, place.k, place.r);
+    let at = Vector4(place.x, place.y, place.z, 1.0);
+    let turn = Quaternion(place.i, place.j, place.k, place.r);
     let body = GameInstance.FindEntityByID(this.m_game, placed.id);
     if !IsDefined(body) {
       placed.at = at;
@@ -684,7 +684,7 @@ public class TandemScenes {
     if IsDefined(object) {
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(object, at, Quaternion.ToEulerAngles(turn));
     } else {
-      let moved = new WorldTransform();
+      let moved = WorldTransform();
       WorldTransform.SetPosition(moved, at);
       WorldTransform.SetOrientation(moved, turn);
       body.SetWorldTransform(moved);
@@ -1109,7 +1109,7 @@ public class TandemScenes {
     }
     // Never into a wall or onto furniture: the nearest ground a character
     // stands on, or nothing.
-    let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(new Vector4(spot.X, spot.Y, spot.Z, 1.0), 0.75, player);
+    let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(Vector4(spot.X, spot.Y, spot.Z, 1.0), 0.75, player);
     if NotEquals(ground.status, worldNavigationRequestStatus.OK) {
       TandemNative.Log("scene: no place to watch from (no ground there)");
       return;
@@ -1150,7 +1150,7 @@ public class TandemScenes {
     // ground a character stands on, or is not taken. Unchecked, steps of
     // 12 cm away from an actor could walk our V into the wall behind it
     // (read offline, 2026-12-16).
-    let target = new Vector4(own.X + step.X, own.Y + step.Y, own.Z, 1.0);
+    let target = Vector4(own.X + step.X, own.Y + step.Y, own.Z, 1.0);
     let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(target, 0.3, player);
     if NotEquals(ground.status, worldNavigationRequestStatus.OK) {
       return;
@@ -1242,8 +1242,8 @@ public class TandemScenes {
       this.ReleaseCamera();
       return;
     }
-    let position = new Vector4(view.x, view.y, view.z, 1.0);
-    let orientation = new Quaternion(view.i, view.j, view.k, view.r);
+    let position = Vector4(view.x, view.y, view.z, 1.0);
+    let orientation = Quaternion(view.i, view.j, view.k, view.r);
     if !this.m_cameraAsked {
       let spec = new DynamicEntitySpec();
       spec.templatePath = r"base\\entities\\cameras\\simple_free_camera.ent";
