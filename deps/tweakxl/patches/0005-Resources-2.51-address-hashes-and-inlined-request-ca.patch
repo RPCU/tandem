@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:38:53 +0100
-Subject: [PATCH 06/10] Resources: 2.51 address hashes and inlined request
- cancel / load by path
+Subject: [PATCH 5/7] Resources: 2.51 address hashes and inlined request cancel
+ / load by path
 
 - ResourceLoader_IssueLoadingRequestByPath is inlined on 2.51: LoadAsync(path) issues a default
   ResourceRequest with the path, the same 0x30-byte request the game builds (path, 0x100 at 0x18, -1
@@ -17,10 +17,10 @@ Subject: [PATCH 06/10] Resources: 2.51 address hashes and inlined request
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 diff --git a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
-index 02817b93..d92f5a3f 100644
+index 7c44672..1858108 100644
 --- a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
 +++ b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
-@@ -201,7 +201,6 @@ constexpr std::uint32_t PackageObjectLoader_LoadAsync = 3819248393;
+@@ -199,7 +199,6 @@ constexpr std::uint32_t PackageObjectLoader_LoadAsync = 3819248393;
  #pragma endregion
  
  #pragma region EntityLayoutLoader
@@ -28,7 +28,7 @@ index 02817b93..d92f5a3f 100644
  constexpr std::uint32_t EntityLayoutLoader_OnReadUserLayout = 1632836642;
  constexpr std::uint32_t EntityLayoutLoader_Load = 1285757088;
  #pragma endregion
-@@ -218,7 +217,6 @@ constexpr std::uint32_t ResourceDepot = 0x659A0FC7;
+@@ -216,7 +215,6 @@ constexpr std::uint32_t ResourceDepot = 0x659A0FC7;
  constexpr std::uint32_t ResourceLoader = 0x783C1034;
  constexpr std::uint32_t ResourceLoader_FindTokenFast = 0xC86F39B7;
  constexpr std::uint32_t ResourceLoader_IssueLoadingRequest = 2365013187;
@@ -36,7 +36,7 @@ index 02817b93..d92f5a3f 100644
  #pragma endregion
  
  #pragma region ResourceBank
-@@ -227,15 +225,13 @@ constexpr std::uint32_t ResourceBank_GetResource = 3341491448;
+@@ -225,15 +223,13 @@ constexpr std::uint32_t ResourceBank_GetResource = 3341491448;
  
  #pragma region ResourceReference
  constexpr std::uint32_t ResourceReference_Load = 0xEB0DA9;
@@ -54,7 +54,7 @@ index 02817b93..d92f5a3f 100644
  #pragma endregion
  
 diff --git a/vendor/RED4ext.SDK/include/RED4ext/ResourceLoader.hpp b/vendor/RED4ext.SDK/include/RED4ext/ResourceLoader.hpp
-index 7fc13f3b..af477c95 100644
+index 7fc13f3..af477c9 100644
 --- a/vendor/RED4ext.SDK/include/RED4ext/ResourceLoader.hpp
 +++ b/vendor/RED4ext.SDK/include/RED4ext/ResourceLoader.hpp
 @@ -32,9 +32,21 @@ struct ResourceToken
