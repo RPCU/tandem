@@ -128,11 +128,20 @@ bool Fits(const ListenLine &line) {
 }
 
 bool Fits(const NpcVoice &voice) {
-  return voice.context != 0 && voice.delayMs <= kNpcVoiceMaxDelayMs &&
-         (voice.flags & ~kVoiceFlags) == 0 &&
-         ((voice.flags & kVoiceTrigger) != 0
-              ? voice.voContext <= kVoContextMinorActivity || voice.voContext == kVoContextDefault
-              : voice.variation == 0 && voice.variations == 0 && voice.voContext == 0);
+  const bool trigger = (voice.flags & kVoiceTrigger) != 0;
+  const bool line = (voice.flags & kVoiceLine) != 0;
+  const bool knownContext =
+      voice.voContext <= kVoContextMinorActivity || voice.voContext == kVoContextDefault;
+  if (voice.context == 0 || voice.delayMs > kNpcVoiceMaxDelayMs ||
+      (voice.flags & ~kVoiceFlags) != 0 || (trigger && line))
+    return false;
+  if (trigger)
+    return knownContext && voice.expression == 0;
+  if (line)
+    return knownContext && voice.expression <= kVoExpressionMax && voice.variation == 0 &&
+           voice.variations == 0;
+  return voice.variation == 0 && voice.variations == 0 && voice.voContext == 0 &&
+         voice.expression == 0;
 }
 
 bool Fits(const OwnCar &car) {

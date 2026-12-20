@@ -58,7 +58,8 @@ public:
   // ---- any thread (the voice wrap may run on a job thread) -> game thread ----
   // A voice line the game started on one of our entities (NpcVoices.reds):
   // its entity, context and delay (a trigger: its base name, variation and
-  // their number, kVoiceTrigger); the tick sends those of our shared NPCs.
+  // their number, kVoiceTrigger; a dialog line, kVoiceLine: its string id,
+  // VO context and expression); the tick sends those of our shared NPCs.
   struct LocalVoice {
     std::uint64_t entity{};
     std::uint64_t context{};
@@ -67,6 +68,7 @@ public:
     std::uint16_t variation{};
     std::uint16_t variations{};
     std::uint8_t voContext{};
+    std::uint8_t expression{};
   };
   void QueueLocalVoice(const LocalVoice &voice, std::uint64_t nowUs);
   std::vector<LocalVoice> TakeLocalVoices(std::uint64_t nowUs);
@@ -78,6 +80,8 @@ public:
 
   // ---- game thread only ----
   presence::Observer &ObserverOf(proto::PlayerId player) { return m_observers[player]; }
+  // The dialog lines voiced here (one line, one voice: presence::HeardLines).
+  presence::HeardLines &HeardLines() { return m_heardLines; }
 
   // ---- game thread sets, animation job threads read ----
   void Flinch(proto::PlayerId player, float strength, const proto::Vec3 &direction,
@@ -105,6 +109,7 @@ private:
   std::map<proto::PlayerId, std::vector<std::uint64_t>> m_statusRemote; // m_lock
   std::uint32_t m_statusChanges{};                                      // m_lock
   std::map<proto::PlayerId, presence::Observer> m_observers;            // game thread
+  presence::HeardLines m_heardLines;                                    // game thread
   std::mutex m_flinchLock;
   std::map<proto::PlayerId, presence::Flinch> m_flinches; // m_flinchLock
 };

@@ -8,7 +8,9 @@
 // it reaches the NPC as one event, SoundPlayVo (entGameplayVOEvent, queued
 // on the entity: research §13.159). The audio system's own picks (combat and
 // idle chatter: a voice trigger, its base name and variation) reach it as
-// another, entTriggerVOEvent (research §13.172). A proxy has no brain to
+// another, entTriggerVOEvent (research §13.172). A dialog line the engine
+// starts on it (a scene's, a voiceset's, a community chat's) reaches it as a
+// third, the audio's DialogLineEvent (research story.md §13.395). A proxy has no brain to
 // start them: the owner says which context or trigger its NPC was asked
 // for, and every proxy asks its own voice for the same one. One voice per
 // NPC: on a proxy, a line our own game's scripts start (its local hit, a
@@ -21,6 +23,8 @@ public class TandemNpcVoices {
   private let m_unshown: Int32;
   private let m_triggersSent: Int32;
   private let m_triggersSaid: Int32;
+  private let m_linesSent: Int32;
+  private let m_linesSaid: Int32;
   // A trigger the audio system of our own game picked for a proxy: heard
   // beside its owner's (an event cannot be held back): counted to know.
   private let m_proxyTriggers: Int32;
@@ -33,7 +37,9 @@ public class TandemNpcVoices {
     // Ours: the lines our shared NPCs started (queued by the handlers below).
     let ours = TandemPresence.TakeLocalNpcVoices();
     for line in ours {
-      if line.trigger && TandemPresence.IsNpcProxy(line.entity) {
+      if line.spoken {
+        this.SendSpoken(system, line);
+      } else if line.trigger && TandemPresence.IsNpcProxy(line.entity) {
         this.m_proxyTriggers += 1;
         if this.m_proxyTriggers == 1 {
           TandemNative.Log(s"voice: a proxy's own trigger \(NameToString(line.context)) (our game's audio picked it for another game's NPC: heard beside the owner's)");
@@ -72,7 +78,9 @@ public class TandemNpcVoices {
       if !IsDefined(body) {
         this.m_unshown += 1;
       } else {
-        if line.trigger {
+        if line.spoken {
+          this.SaySpoken(body, line);
+        } else if line.trigger {
           TandemNpcVoices.Trigger(body, line.context, line.variation, line.variations, line.voContext, n"Scripts:TandemNpcVoice");
           this.m_triggersSaid += 1;
           if this.m_triggersSaid == 1 {
@@ -90,6 +98,48 @@ public class TandemNpcVoices {
           }
         }
       }
+    }
+  }
+
+  // A dialog line queued on an NPC here (by the engine, or by our scripts
+  // from another game's word): heard from now. One of our shared NPCs' that
+  // was not heard yet goes to the games linked with us.
+  private func SendSpoken(system: ref<TandemSystem>, line: TandemLocalVoice) -> Void {
+    if !TandemPresence.FirstVoicing(line.line) {
+      return;
+    }
+    let npc = system.SharedNpcOf(line.entity);
+    if npc == 0u || !TandemOwn.Entity(this.m_game, line.entity) {
+      return;
+    }
+    TandemPresence.SendNpcLine(npc, line.line, line.voContext, line.expression);
+    this.m_linesSent += 1;
+    if this.m_linesSent == 1 {
+      TandemNative.Log(s"voice: npc \(npc) says line \(line.line) (the first of our NPCs' dialog lines, sent to the games linked with us)");
+    } else {
+      TandemNative.LogDebug(s"voice: npc \(npc) says line \(line.line)");
+    }
+  }
+
+  // The owner's dialog line on our proxy, unless it reached it already (scene
+  // replay, a listen-in, the engine here): queued as the engine queues it.
+  private func SaySpoken(body: ref<GameObject>, line: TandemNpcVoice) -> Void {
+    if !TandemPresence.FirstVoicing(line.line) {
+      TandemNative.LogDebug(s"voice: proxy \(line.npc)'s line \(line.line) heard already");
+      return;
+    }
+    let data: audioDialogLineEventData;
+    data.stringId = TandemStory.LineId(line.line);
+    data.context = IntEnum<locVoiceoverContext>(line.voContext);
+    data.expression = IntEnum<locVoiceoverExpression>(line.expression);
+    let voice = new DialogLineEvent();
+    voice.data = data;
+    body.QueueEvent(voice);
+    this.m_linesSaid += 1;
+    if this.m_linesSaid == 1 {
+      TandemNative.Log(s"voice: proxy \(line.npc) says the owner's line \(line.line) (the first dialog line heard)");
+    } else {
+      TandemNative.LogDebug(s"voice: proxy \(line.npc) says the owner's line \(line.line)");
     }
   }
 
@@ -152,7 +202,7 @@ public class TandemNpcVoices {
   }
 
   public func Report() -> Void {
-    TandemNative.Log(s"voice: sent \(this.m_sent) (our NPCs), said \(this.m_said) (proxies), \(this.m_unshown) for no proxy here; triggers sent \(this.m_triggersSent), said \(this.m_triggersSaid), a proxy's own \(this.m_proxyTriggers)");
+    TandemNative.Log(s"voice: sent \(this.m_sent) (our NPCs), said \(this.m_said) (proxies), \(this.m_unshown) for no proxy here; triggers sent \(this.m_triggersSent), said \(this.m_triggersSaid), a proxy's own \(this.m_proxyTriggers); dialog lines sent \(this.m_linesSent), said \(this.m_linesSaid)");
   }
 }
 
@@ -187,6 +237,19 @@ protected cb func OnTandemGameplayVo(evt: ref<SoundPlayVo>) -> Bool {
     if !TandemPresence.IsNpcProxy(id) {
       TandemPresence.QueueNpcVoice(id, evt.voContext, 0.0, true);
     }
+  }
+  return false;
+}
+
+// Every dialog line queued on an NPC: the engine's (a scene's line, a
+// voiceset's bark, a community chat's: its gameaudioeventsDialogLine queued
+// on the speaker, research story.md §13.395) and ours on a proxy. Queued
+// through a native (an entity's events may run on a job thread); the tick
+// sends those of our shared NPCs not heard yet and marks every one heard.
+@addMethod(ScriptedPuppet)
+protected cb func OnTandemDialogLine(evt: ref<DialogLineEvent>) -> Bool {
+  if TandemNative.IsStarted() && IsDefined(evt) && this.IsNPC() && !evt.data.isPlayer {
+    TandemPresence.QueueNpcLine(this.GetEntityID(), TandemStory.LineValue(evt.data.stringId), EnumInt(evt.data.context), EnumInt(evt.data.expression));
   }
   return false;
 }

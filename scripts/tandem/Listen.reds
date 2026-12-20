@@ -567,7 +567,8 @@ public class TandemListen {
     let from = IsDefined(speaker) ? speaker : this.m_story.PuppetOf(event.player);
     let metres = IsDefined(from) ? Vector4.Distance(from.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
     let heard = TandemStory.ListenHears(metres);
-    let voiced = (heard & 1) != 0 && IsDefined(speaker) && !picked;
+    // Once a line (its NPC's owner may say it too: NpcVoices.reds).
+    let voiced = (heard & 1) != 0 && IsDefined(speaker) && !picked && TandemPresence.FirstVoicing(event.line);
     if voiced {
       this.Voice(event, speaker);
     }

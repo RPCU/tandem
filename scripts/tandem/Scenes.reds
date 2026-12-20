@@ -877,6 +877,11 @@ public class TandemScenes {
       TandemNative.Log("scene: line not voiced (out of earshot)");
       return;
     }
+    // Once a line: its NPC's owner may have said it already (NpcVoices.reds).
+    if !TandemPresence.FirstVoicing(event.line) {
+      TandemNative.Log("scene: line not voiced (heard already)");
+      return;
+    }
     let data: audioDialogLineEventData;
     data.stringId = TandemStory.LineId(event.line);
     data.context = locVoiceoverContext.Vo_Context_Quest;

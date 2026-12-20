@@ -128,6 +128,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.turret-seen",
                                 "v.heard-voice",
                                 "v.heard-voice-trigger",
+                                "v.heard-voice-line",
                                 "v.heard-boss",
                                 "v.boss-ai",
                                 "v.scripted-kill",
@@ -1884,7 +1885,9 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           }
           Hit("v.prop-push-taken");
         } else if constexpr (std::is_same_v<E, events::HostNpcVoice>) {
-          Hit(e.voice.flags & p::kVoiceTrigger ? "v.heard-voice-trigger" : "v.heard-voice");
+          Hit(e.voice.flags & p::kVoiceTrigger ? "v.heard-voice-trigger"
+              : e.voice.flags & p::kVoiceLine  ? "v.heard-voice-line"
+                                               : "v.heard-voice");
         } else if constexpr (std::is_same_v<E, events::HostNpcAnims>) {
           for (const auto &anim : e.anims.npcs)
             if (anim.aiEvent != 0) {

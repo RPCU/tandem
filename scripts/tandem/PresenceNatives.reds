@@ -68,7 +68,8 @@ public native struct TandemNpcReaction {
 }
 
 // A voice line the game started on one of our entities (NpcVoices.reds).
-// A trigger: context is its base name, with its variation and their number.
+// A trigger: context is its base name, with its variation and their number;
+// a dialog line (spoken): its string id, VO context and expression.
 public native struct TandemLocalVoice {
   native let entity: EntityID;
   native let context: CName;
@@ -80,6 +81,11 @@ public native struct TandemLocalVoice {
   native let variations: Uint32;
   // locVoiceoverContext
   native let voContext: Int32;
+  // A dialog line the engine started: its string id, its expression.
+  native let spoken: Bool;
+  native let line: Uint64;
+  // locVoiceoverExpression
+  native let expression: Int32;
 }
 
 // A voice line of an NPC we show (proto::NpcVoice); a trigger as above.
@@ -94,6 +100,11 @@ public native struct TandemNpcVoice {
   native let variations: Uint32;
   // locVoiceoverContext
   native let voContext: Int32;
+  // A dialog line the engine started: its string id, its expression.
+  native let spoken: Bool;
+  native let line: Uint64;
+  // locVoiceoverExpression
+  native let expression: Int32;
 }
 
 // A body at rest another game told (proto::CorpsePose).
@@ -147,6 +158,13 @@ public native class TandemPresence extends IScriptable {
   public static native func SendNpcVoice(npc: Uint32, context: CName, delay: Float, inVehicle: Bool) -> Void;
   public static native func SendNpcTriggerVoice(npc: Uint32, trigger: CName, variation: Uint32, variations: Uint32, voContext: Int32) -> Void;
   public static native func TakeNpcVoices() -> array<TandemNpcVoice>;
+  // A dialog line the engine started on one of our entities (any thread:
+  // only queues), sent for one of our shared NPCs; whether a line is voiced
+  // here for the first time (it is from now) or was lately (game thread).
+  public static native func QueueNpcLine(entity: EntityID, line: Uint64, voContext: Int32, expression: Int32) -> Void;
+  public static native func SendNpcLine(npc: Uint32, line: Uint64, voContext: Int32, expression: Int32) -> Void;
+  public static native func FirstVoicing(line: Uint64) -> Bool;
+  public static native func LineHeard(line: Uint64) -> Bool;
   // Bodies at rest (Corpses.reds). Owner: a settled body's ragdoll read and
   // sent with its place ("" when sent, else why not). Every other game: the
   // bodies told, a copy's ragdoll laid as its owner's lies ("" when done,

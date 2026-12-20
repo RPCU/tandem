@@ -135,7 +135,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 55: NpcVoice carries a dialog line the engine started on the NPC
+// (kVoiceLine, its string id, VO context and NpcVoice.expression appended):
+// a game of 54 cannot read it.
+inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -3634,9 +3637,17 @@ bool Fits(const TrafficLights &lights);
 // `voContext` the VO context it overrides with (locVoiceoverContext, 5 the
 // engine's default), and every proxy says that very variation. A context
 // line carries none of them.
+// kVoiceLine (protocol 55): a dialog line the engine started on the NPC
+// (a scene's, a voiceset's or a community chat's: the engine's
+// gameaudioeventsDialogLine queued on the entity, research story.md
+// §13.395): `context` is the line's string id, `voContext` its
+// locVoiceoverContext, `expression` its locVoiceoverExpression; every proxy
+// queues the same line on itself. Not with kVoiceTrigger.
 inline constexpr std::uint8_t kVoiceInVehicle = 1; // canPlayInVehicle
 inline constexpr std::uint8_t kVoiceTrigger = 2;   // a voice trigger (entTriggerVOEvent)
-inline constexpr std::uint8_t kVoiceFlags = kVoiceInVehicle | kVoiceTrigger;
+inline constexpr std::uint8_t kVoiceLine = 4;      // a dialog line (gameaudioeventsDialogLine)
+inline constexpr std::uint8_t kVoiceFlags = kVoiceInVehicle | kVoiceTrigger | kVoiceLine;
+inline constexpr std::uint8_t kVoExpressionMax = 11;       // Vo_Expression_Helmet, the last
 inline constexpr std::uint8_t kVoContextMinorActivity = 3; // the last before the default
 inline constexpr std::uint8_t kVoContextDefault = 5;       // Default_Vo_Context
 inline constexpr std::uint16_t kNpcVoiceMaxDelayMs = 10'000;
@@ -3650,12 +3661,15 @@ struct NpcVoice {
   std::uint8_t flags{};       // kVoice*
   std::uint16_t variation{};  // kVoiceTrigger: triggerVariationIndex
   std::uint16_t variations{}; // kVoiceTrigger: triggerVariationNumber
-  std::uint8_t voContext{};   // kVoiceTrigger: overridingVoContext (kVoContext*)
+  std::uint8_t voContext{};   // kVoiceTrigger: overridingVoContext; kVoiceLine: the
+                              // line's context (kVoContext*)
+  std::uint8_t expression{};  // kVoiceLine: locVoiceoverExpression (protocol 55)
   friend bool operator==(const NpcVoice &, const NpcVoice &) = default;
 };
 // A context, a delay within kNpcVoiceMaxDelayMs, flags this version knows;
-// a variation and a VO context (one locVoiceoverContext knows) only on a
-// trigger.
+// a variation only on a trigger, a VO context (one locVoiceoverContext
+// knows) on a trigger or a line, an expression (at most kVoExpressionMax)
+// only on a line, never both a trigger and a line.
 bool Fits(const NpcVoice &voice);
 
 // Where and how a dead or knocked-out NPC's body came to rest (appended,
