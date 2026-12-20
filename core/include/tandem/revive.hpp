@@ -313,4 +313,12 @@ bool SendVitals(bool sent, std::int32_t life, std::int32_t flags, std::int32_t s
 std::int32_t LifeNotice(std::int32_t was, std::int32_t life);
 // A downed (4) or out (1) puppet's outline.
 std::int32_t Outline(std::int32_t life);
+// A downed or out partner's puppet on foot, when no pose shows its owner's
+// death state here (`posesShown` false: the pose stream off): the workspot
+// it lies in instead (0: none; its poses, or its seat's death animation,
+// show it). `base\workspots\common\ground\
+// generic__lie_ground_lean_back__knockdown__01.workspot` (generic male and
+// female average sets), its path hashed as the game hashes it.
+inline constexpr std::uint64_t kDownedWorkspot = 0xdf2ff8afb6a50a0eull;
+std::uint64_t DownedPose(std::int32_t life, bool posesShown, bool seated);
 } // namespace tandem::revive

@@ -321,4 +321,9 @@ std::int32_t LifeNotice(std::int32_t was, std::int32_t life) {
 }
 
 std::int32_t Outline(std::int32_t life) { return life == kDown ? 4 : 1; }
+
+std::uint64_t DownedPose(std::int32_t life, bool posesShown, bool seated) {
+  const bool down = life == kDown || life == kOut;
+  return down && !posesShown && !seated ? kDownedWorkspot : 0u;
+}
 } // namespace tandem::revive

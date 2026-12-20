@@ -7,6 +7,8 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "engine/access.hpp"
+
 #include "tandem/revive.hpp"
 
 #include <RedLib.hpp>
@@ -213,6 +215,10 @@ struct TandemReviveRules : Red::IScriptable {
     return revive::LifeNotice(was, life);
   }
   static std::int32_t Outline(std::int32_t life) { return revive::Outline(life); }
+  // With the pose stream's state here (core revive::DownedPose).
+  static std::uint64_t DownedPose(std::int32_t life, bool seated) {
+    return revive::DownedPose(life, engine::FeatureIsOn(engine::feature::kPoseStream), seated);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemReviveRules);
   RTTI_IMPL_ALLOCATOR();
@@ -290,4 +296,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(SendVitals);
   RTTI_METHOD(LifeNotice);
   RTTI_METHOD(Outline);
+  RTTI_METHOD(DownedPose);
 });

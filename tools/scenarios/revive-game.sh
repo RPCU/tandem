@@ -14,8 +14,11 @@ pause 2 # settle: the screenshot shows the game's hold prompt on the body
 shot revive-hold-prompt
 cmd revive hold
 expect 'revive: reviving tandem-peer \(test hold\)' 5
+# Our V kneels (the game's own crouch) while it holds the revive.
+expect 'revive: our V kneels at the revive' 5
 expect_peer 'player 1 starts reviving us' 5
 expect 'revive: we revived tandem-peer' 15
+expect 'revive: our V stands up from the revive' 5
 expect_peer 'player 1 revived us' 5
 expect_peer 'our V is up \(revived by player 1\)' 5
 expect 'revive: tandem-peer is up' 5
