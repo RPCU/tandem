@@ -331,9 +331,11 @@ TEST_CASE("sim: the default story says every story message within a fuzz seed") 
     }
   }
   for (const char *type :
-       {"SceneState", "SceneCast", "SceneLine", "ScenePlace", "SceneProp", "SceneCamera",
-        "ActorPose", "StoryRestrictions", "WorldPrefabs", "QuestReward", "VehicleUnlock",
-        "NoReturn", "HostWorld", "HostWorldNodes", "StoryEffect", "Elsewhere"}) {
+       {"SceneState",    "SceneCast",       "SceneLine",         "ScenePlace",     "SceneProp",
+        "SceneCamera",   "ActorPose",       "StoryRestrictions", "WorldPrefabs",   "QuestReward",
+        "VehicleUnlock", "NoReturn",        "HostWorld",         "HostWorldNodes", "StoryEffect",
+        "Elsewhere",     "QuestObjectives", "StoryProgress",     "SceneSection",   "SceneGrip",
+        "SceneLook"}) {
     CAPTURE(type);
     REQUIRE(first.contains(type));
     CHECK(first.at(type) < 25 * kSecond); // a 30 s seed, its guest in after a few

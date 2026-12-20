@@ -23,7 +23,9 @@ constexpr const char *kDefaultStory = R"(# The sim's own quest: every story mess
 1 tracked 1000002
 2 hostworld 3
 2 hostnodes 4
+3 progress 12 ep1
 3 journal 1000004 2 notify
+4 objectives 2
 5 call judy 1
 5 await answer 8
 6 call judy 2
@@ -45,17 +47,23 @@ constexpr const char *kDefaultStory = R"(# The sim's own quest: every story mess
 29 private off
 30 scene 0x5CE1A0001 4
 30 restrict on
+30 scenesection 0x5EC7100001
 31 cinematic 5
 32 sceneprop Items.Preset_Lexington_Default
 32 sceneline 0x9001
+32 scenegrip
+32 scenelook out 0.5
 33 sceneplace 0xBEEF0001
 35 sceneline 0x9002
+35 scenesection 0x5EC7100002
+35 scenelook in 0.5
 36 sceneprop off
 36 sceneplace off
 37 scene end
 37 restrict off
 37 reward QuestRewards.MinigameMoney 1000002
 38 journal 1000002 3 notify
+38 objectives 3
 38 unlock Vehicle.v_sport2_quadra_type66_player 1000002
 39 text 0x7E000001 0x7E000002 0x7E000003
 40 replacer on
@@ -249,6 +257,29 @@ std::optional<p::Message> StoryMessage(const StoryStep &step, std::uint64_t &las
         text.entries.push_back({Hash32(a[i]), 1, 0});
       return text;
     }
+    // The host's objective counters ("2/5") and its tracked pin
+    // (story-coop.md plan 5): the first N counters, each objective once.
+    if (step.verb == "objectives" && !a.empty()) {
+      p::QuestObjectives objectives;
+      const auto count = std::min<std::size_t>(std::stoul(a[0]), p::kMaxObjectiveCounters);
+      for (std::size_t i = 0; i < count; ++i)
+        objectives.counters.push_back({.objective = 0x0B000001u + static_cast<std::uint32_t>(i),
+                                       .value = static_cast<std::int32_t>(i + 1)});
+      objectives.pins.push_back(
+          {.objective = 0x0B000001u, .phase = 0x0B100001u, .position = {12.f, -4.f, 1.f}});
+      return objectives;
+    }
+    // The host's story mark for a joiner's notes (quest-carryover.md A2).
+    if (step.verb == "progress" && !a.empty()) {
+      p::StoryProgress progress{.mainDone = static_cast<std::uint16_t>(std::stoul(a[0]))};
+      for (std::size_t i = 1; i < a.size(); ++i) {
+        if (a[i] == "ending")
+          progress.flags |= p::kProgressEnding;
+        else if (a[i] == "ep1")
+          progress.flags |= p::kProgressEp1;
+      }
+      return progress;
+    }
     // Past the point of no return (story-coop.md): what told the host's game.
     if (step.verb == "noreturn")
       return p::NoReturn{.how = !a.empty() && a[0] == "prompt" ? p::kNoReturnPrompt
@@ -271,7 +302,8 @@ StoryDirector::StoryDirector(std::vector<StoryStep> steps, Coverage *coverage, f
           "story.scene",       "story.scene-end",     "story.scene-line",    "story.scene-prop",
           "story.scene-place", "story.restrict",      "story.prefabs",       "story.text",
           "story.unlock",      "story.actor-pose",    "story.camera",        "story.interact",
-          "story.hostworld",   "story.hostnodes",     "story.noreturn"})
+          "story.hostworld",   "story.hostnodes",     "story.noreturn",      "story.objectives",
+          "story.progress",    "story.scene-section", "story.scene-grip",    "story.scene-look"})
       m_coverage->Declare(feature);
 }
 
@@ -481,6 +513,31 @@ void StoryDirector::Play(const StoryStep &step, std::uint64_t nowUs, const Scene
       prop.holderPlayer = self.id;
     out.push_back({prop});
     Hit("story.scene-prop");
+    return;
+  }
+  // The scene's section and its clock, a held prop's grip, the quest's
+  // fades on the watch camera (scene-replay.md, "Sections, grips, fades").
+  if (step.verb == "scenesection" && !a.empty() && m_sceneOn) {
+    out.push_back({p::SceneSection{
+        .play = m_play, .section = std::stoull(a[0], nullptr, 0), .sinceUs = net::NowUs()}});
+    Hit("story.scene-section");
+    return;
+  }
+  if (step.verb == "scenegrip" && m_sceneOn && m_held) {
+    out.push_back({p::SceneGrip{.play = m_play,
+                                .prop = *m_held,
+                                .offset = {0.04f, 0.02f, -0.01f},
+                                .rotation = QuatOfYaw(0.3f)}});
+    Hit("story.scene-grip");
+    return;
+  }
+  if (step.verb == "scenelook" && !a.empty() && m_sceneOn) {
+    out.push_back({p::SceneLook{.play = m_play,
+                                .timeUs = net::NowUs(),
+                                .fade = a[0] == "in" ? p::kFadeIn : p::kFadeOut,
+                                .color = {0, 0, 0, 255},
+                                .fadeSeconds = static_cast<float>(seconds(1, 0.5))}});
+    Hit("story.scene-look");
     return;
   }
   if (step.verb == "sceneplace" && !a.empty() && m_sceneOn) {
