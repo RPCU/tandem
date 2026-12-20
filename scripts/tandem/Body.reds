@@ -184,7 +184,35 @@ public class TandemBodies {
       this.Graft("male", this.m_male, components);
       this.MakeVisible("male", this.m_male, builder);
       this.MakeInteractive("male", this.m_male, builder, components);
+    } else if Equals(id, TDBID.Create(TandemBodies.JohnnyRecord())) {
+      TandemBodies.ShowPhantom(components);
     }
+  }
+
+  // A player as Johnny (Character.TandemJohnny, tweaks/tandem/puppet.tweak).
+  public static func JohnnyRecord() -> String {
+    return "Character.TandemJohnny";
+  }
+
+  // Johnny's template carries a phantom component (gamePhantomEntitySystem:
+  // research scene-replay.md §7) that shows him only while a workspot plays
+  // him; a puppet walks by its movement controller (root motion): this
+  // body's is made visible in every state, while the engine builds it.
+  public static func ShowPhantom(components: array<ref<IComponent>>) -> Void {
+    for component in components {
+      let phantom = component as gamePhantomEntityComponent;
+      if IsDefined(phantom) {
+        let params = phantom.params;
+        ArrayClear(params.phantomVisibleStates);
+        ArrayPush(params.phantomVisibleStates, gamePhantomEntityState.RootMotion);
+        ArrayPush(params.phantomVisibleStates, gamePhantomEntityState.Workspot);
+        ArrayPush(params.phantomVisibleStates, gamePhantomEntityState.MoveOnSpline);
+        phantom.params = params;
+        TandemNative.Log("body: Johnny's body visible in every phantom state");
+        return;
+      }
+    }
+    TandemNative.Log("body: Johnny's body has no phantom component");
   }
 
   private func Capture(donor: ref<TandemDonor>, components: array<ref<IComponent>>) -> Void {
