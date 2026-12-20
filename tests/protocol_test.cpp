@@ -2586,8 +2586,9 @@ TEST_CASE("a player away: a session message, reliable, kept, appended") {
 }
 
 TEST_CASE("host migration's messages: reliable state, appended") {
-  const HeirCard card{.hostId = {1, 2, 3}, .port = 27450};
-  const Succession succession{.heir = 3, .hostId = {1, 2, 3}, .ipv4 = 0xC0000201, .port = 27450};
+  const HeirCard card{.hostId = {1, 2, 3}, .port = 27450, .relaySecret = {4, 5, 6}};
+  const Succession succession{
+      .heir = 3, .hostId = {1, 2, 3}, .ipv4 = 0xC0000201, .port = 27450, .relaySecret = {4, 5, 6}};
   RoundTrips(card);
   RoundTrips(succession);
   RoundTrips(Succession{});                                          // nobody can host

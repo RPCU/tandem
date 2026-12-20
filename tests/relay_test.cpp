@@ -512,6 +512,27 @@ TEST_SUITE("relay") {
     CHECK(took < test::Patience(2s));
   }
 
+  TEST_CASE("a migration's heir hosts with the secret its card promised; a guest joins by it") {
+    NEEDS_RELAY(relay);
+    std::string error;
+    // The secret the heir's HeirCard gave (session.md, "Host migration").
+    const net::RelaySecret promised{0x48, 0x65, 0x69, 0x72, 1, 2, 3, 4};
+    auto asHeir = *relay;
+    asHeir.secret = promised;
+    auto heir = Endpoint::Host({"heir"}, NextPort(), error, {}, asHeir);
+    REQUIRE_MESSAGE(heir, error);
+    REQUIRE(Pump({heir.get()}, [&](std::size_t, const auto &) {
+      return heir->Relay() && heir->Relay()->state == net::RelayStatus::State::Ready;
+    }));
+    auto bySecret = *relay;
+    bySecret.secret = promised; // no code, no host ID
+    auto guest = Endpoint::Join({"guest"}, JoinTarget{.relay = bySecret}, error);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(AllJoined({heir.get(), guest.get()}));
+    CHECK(guest->ThroughRelay());
+    CHECK(guest->RelaySessionSecret() == promised);
+  }
+
   TEST_CASE("direct and relayed guests share a session; the secret joins again") {
     NEEDS_RELAY(relay);
     std::string error;

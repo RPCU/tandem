@@ -36,6 +36,7 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <random>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -112,6 +113,9 @@ struct NetThread::Impl {
   // succession as we heard it, and who we were in it.
   std::optional<proto::Succession> lastSuccession;
   proto::PlayerId lastYou{};
+  // The relay secret our card promised (drawn at each join): the one we
+  // register with if we become the host, the others joining by it.
+  std::optional<net::RelaySecret> heirSecret;
   std::optional<proto::HostCard> cardNoted;
   // Guest: the secret died (the host's game restarted: the relay has no
   // session for it), and the host's card gave its ID: joined again by it.
@@ -292,7 +296,9 @@ struct NetThread::Impl {
       Runtime::Get().BecomeHost();
       config.joinCode.clear();
       config.hostId.clear();
-      relaySecret.reset();
+      // Registered with the secret our card gave: the others join by it
+      // (RelayOptions::secret), an invite-only campaign too.
+      relaySecret = config.relay.empty() ? std::nullopt : heirSecret;
       relayAt.clear();
       Notice("migration", "The host is gone: you host the session now");
       return true;
@@ -305,8 +311,17 @@ struct NetThread::Impl {
     config.joinCode.clear();
     config.hostId.clear();
     rejoinHostId.reset();
-    if (anyId && !config.relay.empty())
+    // The heir's relay session by its secret first; once that is gone (the
+    // heir registered anew), by its host ID: its card stands for the old
+    // host's from now on.
+    cardNoted.reset();
+    if (anyId && !config.relay.empty()) {
       rejoinHostId = succession.hostId;
+      cardNoted = proto::HostCard{.id = succession.hostId};
+    }
+    if (!config.relay.empty() &&
+        std::ranges::any_of(succession.relaySecret, [](auto b) { return b != 0; }))
+      relaySecret = succession.relaySecret;
     if (succession.ipv4 != 0) {
       config.address =
           std::format("{}.{}.{}.{}", succession.ipv4 >> 24, (succession.ipv4 >> 16) & 255,
@@ -318,7 +333,7 @@ struct NetThread::Impl {
       config.addressSet = false;
     }
     Notice("migration", "The host is gone: joining the player who hosts now");
-    return rejoinHostId.has_value() || succession.ipv4 != 0;
+    return relaySecret.has_value() || rejoinHostId.has_value() || succession.ipv4 != 0;
   }
 
   // A guest whose session ends (host gone, unreachable, timed out) tries
@@ -547,6 +562,13 @@ struct NetThread::Impl {
           hostKey = runtime.HostKey();
         if (hostKey)
           card.hostId = net::HostIdOf(*hostKey);
+        // A new one each session (the system's generator, rand_s on
+        // Windows, as host.key's): only this session's players know it.
+        std::random_device random;
+        heirSecret.emplace();
+        for (auto &byte : *heirSecret)
+          byte = static_cast<std::uint8_t>(random());
+        card.relaySecret = *heirSecret;
       }
       endpoint->SetHeirCard(card);
     }

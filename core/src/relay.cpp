@@ -440,7 +440,12 @@ RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
   } else {
     m_enetListen.host = Loopback();
     m_enetListen.port = enetPort;
-    NewSecret();
+    if (m_options.secret) {
+      m_secret = *m_options.secret;
+      m_haveSecret = true;
+    } else {
+      NewSecret();
+    }
     m_phase = Phase::Registering;
     if (m_homes.size() > 1) {
       StartOver(m_startMs); // the nearest first

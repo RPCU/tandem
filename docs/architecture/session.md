@@ -72,8 +72,8 @@ leaves…", "a joiner takes an away player's slot…"
 `stuck.after-leave`; scenario `vanish-back` (not run).
 
 **Host migration** (protocol 56, `proto::HeirCard`, `proto::Succession`;
-first step built 2026-12-20, read offline, scenario `migrate-heir` not
-run). The authority model has one owner per piece of state and the host
+the relay secret, protocol 57; built 2026-12-20, read offline, scenario
+`migrate-heir` not run). The authority model has one owner per piece of state and the host
 owns the story, the world's clock and weather and every arbitration: a
 guest cannot take those over mid-session (its game never ran the host's
 story; the host's save is the host's). So migration is a **new session
@@ -83,33 +83,66 @@ guest waiting for the old host: the same thing as a host change by hand
 
 - Each guest's endpoint says its **card** (`HeirCard`: its host ID on
   tandem.ini's relay, the key made at that moment if this game never
-  hosted; the port it would host on, 27450) at its welcome
+  hosted; the port it would host on, 27450; the relay secret it would
+  register with, drawn at each join) at its welcome
   (`Endpoint::SetHeirCard`). The host keeps the cards of the guests
   present.
 - The host names the **heir** (`sessionrules::Heir`, doctest): of the
   guests present (not away) with a card, one every other can reach through
   the relay (a host ID) first, else one its own link reaches directly
   (`Session::DirectAddressOf`), the lowest id within each. It says
-  `Succession` (the heir, its host ID, its address and port when direct)
-  to every guest when it changes, to a joiner and in a players resync.
+  `Succession` (the heir, its host ID, its address and port when direct,
+  its card's relay secret) to every guest when it changes, to a joiner and
+  in a players resync.
   The heir's address goes to the session's other guests (as a hole
   punch's introduction does).
 - When the host **vanishes** (the timeout: "the host is gone"; a host
   that leaves with a goodbye ends the session as before), the plugin's
   net thread reads the last succession (`MigrateTo`): the heir's game
   becomes the host of its own world at once (`Runtime::BecomeHost`, no
-  load; its relay and host key as its card said; "The host is gone: you
-  host the session now"); every other guest joins the heir instead of the
-  old host, by its host ID on the relay, else at its address ("…joining
-  the player who hosts now"), with the usual retries every 5 s. Their own
-  worlds come back at the old session's end as at any end, and the heir's
+  load; its relay and host key as its card said, its relay session
+  registered with its card's secret, `RelayOptions::secret`; "The host is
+  gone: you host the session now"); every other guest joins the heir
+  instead of the old host: on the relay by that secret (no code, and an
+  invite-only heir too: only the session's players were told it), then by
+  its host ID once the secret is gone (the heir registered anew; its card
+  stands for the old host's), else at its address ("…joining the player
+  who hosts now"), with the usual retries every 5 s. Their own worlds
+  come back at the old session's end as at any end, and the heir's
   session is a join like any other (arrival, story from the heir's save).
-- Not built yet (next steps): the guests carrying over the old session's
-  party state into the heir's (seats, lends), a heir that cannot open its
-  port (a direct-only heir behind NAT: the others' joins fail and they go
-  on retrying the old host's address after 3 tries), and the old host
-  coming back (it hosts a session of its own; its guests are in the
-  heir's).
+- The heir's clock: a host lost (not left) leaves each guest's clock as
+  the host set it (`World.End`, only on a leave by choice), so the heir
+  hosts on at the old host's time of day; its weather blends back to its
+  own cycle in 10 s (`ResetWeather`), then its guests follow it.
+
+What does not carry over, and why (each follows from the authority table:
+one owner per piece of state, the host owning the world):
+
+- **The story and the world's facts** (quest phases, facts, journal,
+  scene progress, devices, placed loot): the old host's game ran them from
+  its own save, which never leaves its machine; the heir's game never ran
+  them, and only a load can put a world's facts into a game, which drops
+  every player. The heir's session goes on from the heir's own save, as a
+  host change by hand does.
+- **The NPCs the old host ran** (and their vehicles): they lived in its
+  game only; the guests had proxies, which cannot become NPCs with the
+  old host's state (AI, scene roles, quest links). They go with its
+  session; the heir's own NPCs (it ran those of its regions, regions.md)
+  stay as they are in its world and its guests see them as at any join.
+  Within a running session an owner that vanishes hands its NPCs and
+  vehicles to heirs within 80 m (regions.md, traffic.md): that needs the
+  session's endpoints, which a host's departure ends.
+- **What the host arbitrated** (loot claims, seats, revives, regroups,
+  hits in flight): one-shots of the old session, flushed with it
+  (consistency.md, Mechanisms); asked again in the heir's.
+- Not built yet: the guests carrying over the old session's party state
+  into the heir's (seats, lends: each player's own, it could be said again
+  at the join), the heir's seal key on its card (pinned by the others
+  before they join it: needs the seal, `tandem/seal.hpp`, on the same
+  branch), a heir that cannot open its port (a direct-only heir behind
+  NAT: the others' joins fail and they go on retrying the old host's
+  address after 3 tries), and the old host coming back (it hosts a
+  session of its own; its guests are in the heir's).
 
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and

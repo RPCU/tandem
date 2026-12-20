@@ -3843,13 +3843,15 @@ TEST_CASE("host migration: the host names the heir every guest can reach, and th
   auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
   REQUIRE((host && a && b));
   // a hosts on a relay (a host ID), b only directly; both on port 27451.
-  a->SetHeirCard({.hostId = {7, 7}, .port = 27451});
+  a->SetHeirCard({.hostId = {7, 7}, .port = 27451, .relaySecret = {5, 5}});
   b->SetHeirCard({.port = 27452});
   REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
     const auto heard = b->SuccessionHeard();
     return a->IsJoined() && heard && heard->heir == a->You();
   }));
   CHECK(b->SuccessionHeard()->hostId == std::array<std::uint8_t, 16>{7, 7});
+  // The secret a's relay session will have: b joins it by that.
+  CHECK(b->SuccessionHeard()->relaySecret == std::array<std::uint8_t, 16>{5, 5});
   CHECK(a->SuccessionHeard()->heir == a->You()); // the heir knows it too
   // a leaves: b is the heir, reached at its address (loopback: direct).
   const auto bId = b->You();
@@ -3862,4 +3864,5 @@ TEST_CASE("host migration: the host names the heir every guest can reach, and th
   CHECK(last.ipv4 == 0x7F000001);
   CHECK(last.port == 27452);
   CHECK(last.hostId == std::array<std::uint8_t, 16>{});
+  CHECK(last.relaySecret == std::array<std::uint8_t, 16>{});
 }

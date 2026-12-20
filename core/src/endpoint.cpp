@@ -2083,6 +2083,7 @@ void Endpoint::UpdateSuccession() {
   if (next.heir != proto::kNoPlayer) {
     const auto &card = m_heirCards.at(next.heir);
     next.hostId = card.hostId;
+    next.relaySecret = card.relaySecret;
     if (const auto at = m_session->DirectAddressOf(peers.at(next.heir))) {
       next.ipv4 = at->first;
       next.port = card.port;

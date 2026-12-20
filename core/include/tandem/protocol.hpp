@@ -140,7 +140,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 56: HeirCard and Succession appended (host migration: the guest that
 // hosts when the host vanishes, and how the others reach it: session.md,
 // "Host migration"; a game of 55 cannot read them).
-inline constexpr std::uint16_t kProtocolVersion = 56;
+// 57: HeirCard and Succession carry the relay secret the heir registers its
+// session with: the others join it by the secret, an invite-only heir too
+// (a game of 56 reads neither).
+inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -4185,10 +4188,13 @@ bool Fits(const PlayerAway &away);
 // the relay (zero: none: it hosts on no relay) and the UDP port it would
 // host on (0: it cannot host). Guest to host, at its welcome and as it
 // changes; the host stamps who. Event channel, state: the host keeps each
-// guest's, a repeat changes nothing.
+// guest's, a repeat changes nothing. relaySecret (protocol 57): the secret
+// it registers its relay session with if it hosts (zero: none, a random
+// one then), drawn at its join and told only to the session's players.
 struct HeirCard {
   std::array<std::uint8_t, 16> hostId{};
   std::uint16_t port{};
+  std::array<std::uint8_t, 16> relaySecret{};
   friend bool operator==(const HeirCard &, const HeirCard &) = default;
 };
 // The guest that hosts if the host vanishes (no goodbye), and how the others
@@ -4201,6 +4207,7 @@ struct Succession {
   std::array<std::uint8_t, 16> hostId{};
   std::uint32_t ipv4{}; // network order as bytes a.b.c.d -> a<<24|b<<16|c<<8|d
   std::uint16_t port{};
+  std::array<std::uint8_t, 16> relaySecret{}; // the heir's card's (protocol 57)
   friend bool operator==(const Succession &, const Succession &) = default;
 };
 // heir 0, or a guest's id of the range.

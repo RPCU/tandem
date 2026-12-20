@@ -107,6 +107,8 @@ struct RelayOptions {
   RelayToken token{};
   // Guest: the session's secret when known (joined before), else its code.
   // With both, a secret the relay no longer knows falls back to the code.
+  // Host: the secret to register with (a migration's heir: its guests were
+  // told it), else a random one; a session registered anew draws another.
   std::optional<RelaySecret> secret;
   std::string code;
   // A direct path between host and guest, set up through the relay (hole
