@@ -795,6 +795,22 @@ TEST_CASE("referee: a turret we hold is ours: the host passes no other hands on 
   CHECK(Rules(guest).empty());
 }
 
+TEST_CASE("referee: the host's running open-world pin is never done too") {
+  auto guest = Guest();
+  guest.Received(1,
+                 proto::OpenWorldDone{.player = 1,
+                                      .markers = {3, 5},
+                                      .active = {{.marker = 9, .position = {1.f, 2.f, 3.f}}}},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1,
+                 proto::OpenWorldDone{.player = 1,
+                                      .markers = {3, 5, 9},
+                                      .active = {{.marker = 9, .position = {1.f, 2.f, 3.f}}}},
+                 kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"story.active-done"});
+}
+
 TEST_CASE("referee: an open-world activity done stays done; one host, one card") {
   auto guest = Guest();
   guest.Received(1, proto::OpenWorldDone{.player = 1, .markers = {3, 5}}, kSecond);

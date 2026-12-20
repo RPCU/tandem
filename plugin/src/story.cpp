@@ -145,6 +145,8 @@ void Story::Note(const StoryInbound &inbound) {
     m_openWorldSent.clear();
     m_openWorldSaid = false;
     m_openWorldAdded.clear();
+    m_openWorldRunning.clear();
+    m_openWorldRunningSent.clear();
     m_gatesSent = -1;
     m_gates.clear();
     m_gateWatcher.Clear();

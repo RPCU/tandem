@@ -146,6 +146,14 @@ struct TandemCarryDone {
   bool completed{};
 };
 
+// One running pin of the host's world (an airdrop): its marker (journal
+// path hash) and where it stands.
+struct TandemActivityAt {
+  std::uint32_t marker{};
+  float x{}, y{}, z{};
+};
+static_assert(alignof(TandemActivityAt) <= 8, "the script VM aligns struct locals to 8");
+
 namespace {
 // What the last arrival's spot was (ArrivalSpot; game thread).
 std::int32_t g_arrivalKind{};
@@ -1182,12 +1190,16 @@ struct TandemStory : Red::IScriptable {
                                      Red::DynArray<std::int32_t> phases) {
     auto &story = Story::Get();
     const auto done = openworld::DoneOf(Pins(markers, phases));
-    if (!story.OpenWorldSaid() || done != story.OpenWorldSent()) {
-      log::Info("openworld: our world has {} NCPD activit{} done, said to the guests", done.size(),
-                done.size() == 1 ? "y" : "ies");
+    const auto &running = story.OpenWorldRunning();
+    if (!story.OpenWorldSaid() || done != story.OpenWorldSent() ||
+        running != story.OpenWorldRunningSent()) {
+      log::Info("openworld: our world has {} NCPD activit{} done and {} airdrop(s) running, said "
+                "to the guests",
+                done.size(), done.size() == 1 ? "y" : "ies", running.size());
       story.OpenWorldSent() = done;
+      story.OpenWorldRunningSent() = running;
       story.OpenWorldSaid() = true;
-      story.Send(proto::OpenWorldDone{.markers = done});
+      story.Send(proto::OpenWorldDone{.markers = done, .active = running});
     }
     return static_cast<std::int32_t>(done.size());
   }
@@ -1247,6 +1259,32 @@ struct TandemStory : Red::IScriptable {
   // of the journal folder its entry is in ("" none).
   static bool ActivityPin(std::int32_t variant, Red::CString folder) {
     return openworld::IsActivityPin(variant, folder.c_str());
+  }
+
+  // Whether a point-of-interest pin is one that shows only while its
+  // activity runs (Dogtown's airdrops: openworld::IsRunningPin).
+  static bool RunningPin(std::int32_t variant, Red::CString folder) {
+    return openworld::IsRunningPin(variant, folder.c_str());
+  }
+
+  // Host, before ActivitiesSend: our running pins now, where each stands.
+  static void ActivitiesRunning(Red::DynArray<std::uint32_t> markers, Red::DynArray<float> x,
+                                Red::DynArray<float> y, Red::DynArray<float> z) {
+    std::vector<proto::OpenWorldActive> pins;
+    const auto n = std::min({markers.Size(), x.Size(), y.Size(), z.Size()});
+    for (std::uint32_t i = 0; i < n; ++i)
+      pins.push_back({.marker = markers[i], .position = {x[i], y[i], z[i]}});
+    Story::Get().OpenWorldRunning() = openworld::ActiveOf(std::move(pins));
+  }
+
+  // Guest: the host's running pins to show on our map (none unless the
+  // host's world leads where we stand: `mirrored`).
+  static Red::DynArray<TandemActivityAt> ActivitiesHostRunning(bool mirrored) {
+    Red::DynArray<TandemActivityAt> out;
+    for (const auto &pin : Story::Get().OpenWorld().Active(mirrored))
+      out.EmplaceBack(TandemActivityAt{
+          .marker = pin.marker, .x = pin.position.x, .y = pin.position.y, .z = pin.position.z});
+    return out;
   }
 
   // A pin's phase, the engine's way (engine/mappins.hpp): false when the
@@ -2565,6 +2603,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemQuestPin, "TandemQuestPin", {
   RTTI_PROPERTY(z);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemActivityAt, "TandemActivityAt", {
+  RTTI_PROPERTY(marker);
+  RTTI_PROPERTY(x);
+  RTTI_PROPERTY(y);
+  RTTI_PROPERTY(z);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCarryDone, "TandemCarryDone", {
   RTTI_PROPERTY(quest);
   RTTI_PROPERTY(host);
@@ -2656,6 +2701,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ActivityCredited);
   RTTI_METHOD(ActivityOwnState);
   RTTI_METHOD(ActivityPin);
+  RTTI_METHOD(RunningPin);
+  RTTI_METHOD(ActivitiesRunning);
+  RTTI_METHOD(ActivitiesHostRunning);
   RTTI_METHOD(SetPoiPhase);
   RTTI_METHOD(TrackPin);
   RTTI_METHOD(ActivitiesReport);

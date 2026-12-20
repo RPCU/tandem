@@ -15,6 +15,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -392,6 +393,50 @@ TEST_CASE("open world: a pin the host's world matches again is put back with its
   CHECK(mirror.Update(true, map.Pins()) == std::vector<Step>{{kFar, kDiscovered, true}});
   CHECK(mirror.Ours().empty());
   CHECK(mirror.Untracked().empty());
+}
+
+TEST_CASE("open world: the host's running airdrops, one way, shown while its world leads") {
+  // Dogtown's airdrops and car deliveries: no phase, shown while they run.
+  CHECK(IsRunningPin(kCourierSandboxVariant, "sandbox_activities"));
+  CHECK_FALSE(IsRunningPin(kCourierSandboxVariant, ""));
+  CHECK_FALSE(IsRunningPin(kBountyHuntVariant, "sandbox_activities"));
+  // Said one way: no 0, nothing not where it stands, by marker, each once.
+  const auto active = ActiveOf({{.marker = 7, .position = {7.f, 0.f, 0.f}},
+                                {.marker = 0, .position = {1.f, 1.f, 1.f}},
+                                {.marker = 3, .position = {3.f, 0.f, 0.f}},
+                                {.marker = 5, .position = {std::nanf(""), 0.f, 0.f}},
+                                {.marker = 7, .position = {8.f, 0.f, 0.f}}});
+  REQUIRE(active.size() == 2);
+  CHECK(active[0].marker == 3);
+  CHECK(active[1].marker == 7);
+  CHECK(active[1].position.x == 7.f);
+  std::vector<proto::OpenWorldActive> many;
+  for (std::uint32_t i = 20; i > 0; --i)
+    many.push_back({.marker = i});
+  CHECK(ActiveOf(many).size() == proto::kMaxOpenWorldActive);
+  CHECK(ActiveOf(many).front().marker == 1);
+  // A guest's map: the host's while the host's world leads where it stands.
+  Mirror mirror;
+  CHECK(mirror.Active(true).empty());
+  mirror.Host(proto::OpenWorldDone{.player = 1, .active = active});
+  CHECK(mirror.Active(true) == active);
+  CHECK(mirror.Active(false).empty());
+  // The host's drop over: gone from our map too.
+  mirror.Host(proto::OpenWorldDone{.player = 1});
+  CHECK(mirror.Active(true).empty());
+  mirror.Host(proto::OpenWorldDone{.player = 1, .active = active});
+  mirror.Lift();
+  CHECK(mirror.Active(true).empty());
+  // The story record: a drop starting or ending is news, its repeat is not;
+  // the digest of a record with none is the one it had before (golden traces).
+  story::Record record;
+  CHECK(record.Note(proto::OpenWorldDone{.player = 1}));
+  const auto none = record.Digest();
+  CHECK(record.Note(proto::OpenWorldDone{.player = 1, .active = active}));
+  CHECK_FALSE(record.Note(proto::OpenWorldDone{.player = 1, .active = active}));
+  CHECK(record.Digest() != none);
+  CHECK(record.Note(proto::OpenWorldDone{.player = 1}));
+  CHECK(record.Digest() == none);
 }
 
 TEST_CASE("open world: the story record keeps the host's set, one change at a time") {

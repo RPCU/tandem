@@ -101,8 +101,10 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    28, not run in game): the leader's world decides, a grouped guest's
    pins show it and its own activities wait; nothing reaches its save.
    Dogtown's (2026-12-06) by the same classes as the city's. Left: running
-   `openworld-guest`, `openworld-host` and `openworld-dogtown`; where the
-   host's airdrop is, on a guest's map.
+   `openworld-guest`, `openworld-host` and `openworld-dogtown`. The host's
+   running airdrops and car deliveries on a grouped guest's map
+   (`OpenWorldDone.active`, protocol 57; `story.md`, "Open-world
+   activities"; not run in game).
 9. **Ambient** (rows 17, 21, 22, 24, 25, 30; 2026-12-11): built (protocol
    47, not run in game): the host's rain wetness on every guest
    (`rain-wetness`, `pair-world`) and a vending machine's can dropped by

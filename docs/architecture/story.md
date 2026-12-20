@@ -1001,10 +1001,19 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
         §13.168) are never done, so no done set names them. Grouped, the
         host's game runs the drop (its NPCs and vehicles shared as any of
         its NPCs, its reward by the reward rule) while the guest's own
-        drops wait; the guest's map does not show where the host's drop
-        is (the active drop's journal entry, `sandbox_activities/sa_ep1_3*`,
-        is not mirrored), and whether the host's crate shows and opens on
-        the guest is not known (its quest's prefab and loot).
+        drops wait. **Where the host's drop is** (built 2026-12-20,
+        protocol 57, not run in game): every 10 s the host reads its
+        running pins (`openworld::IsRunningPin`: the courier variant in a
+        `sandbox_activities` folder, active and visible) and sends each (the active drop's journal entry,
+        `sandbox_activities/sa_ep1_3*`) by its journal path hash and position with its done set
+        (`OpenWorldDone.active`, at most 8, one way: `openworld::ActiveOf`);
+        a guest whose map shows the host's world (`Mirror::Active`, the
+        mirror's own `mirrored`) marks each as "NAME's activity"
+        (`OpenWorld-HostRunning`, the host's colour, `TandemComms
+.PlaceMarker`), unmarked when the host's drop ends, apart, or at
+        the leave (`openworld-dogtown` notes the lines). Whether the host's
+        crate shows and opens on the guest is not known (its quest's prefab
+        and loot).
       - A third player holding its region leads a world that sends no
         word: a guest grouped under it keeps its own pins. Two-player
         sessions never meet it, and with three it lasts only while that

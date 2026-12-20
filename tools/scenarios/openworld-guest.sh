@@ -22,12 +22,17 @@ note "open here: $marker (phase $own); done here: ${ours:-none}"
 # The one the host finishes with us later: a marker no map has (the
 # ledger's path only).
 later=2050821214
+# With it, an airdrop the host's world runs (Dogtown's, at the dogtown
+# fixture; a marker no map has): marked on our map while grouped, gone
+# once the host's later set has none (story.md, "Open-world activities").
 peer host --mode front --body male --activities "$(printf '%x' "$marker")" \
+  --activities-running "bee@-1811.4/-2326.7/40.5" \
   --activities-then "$(printf '%x,%x' "$marker" "$later")" --activities-then-at 25
 expect 'in the session as player' 30
 expect 'openworld: the host.s world has 1 NCPD activity done' 15
 expect 'openworld: our NCPD activities wait: the host.s world leads here' 10
 expect 'openworld: [1-9][0-9]* of [1-9][0-9]* pin\(s\) set to the host.s' 10
+expect 'openworld: the host.s running activity 3054 shown on our map at \(-1811' 10
 mark
 cmd story activity "$marker"
 expect "openworld: activity $marker phase 0 at " 10
@@ -38,6 +43,7 @@ fi
 # Finished with us near the host: credited once.
 mark
 expect 'openworld: the host.s world has 2 NCPD activities done' 30
+expect 'openworld: the host.s running activity 3054 off our map' 10
 expect "ledger: activity $later done with " 10
 pause 4 # settle: a second credit would come in this window (the check below: once)
 [ "$(since | grep -c "ledger: activity $later done with ")" = 1 ] || fail "activity $later credited more than once"

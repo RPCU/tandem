@@ -157,6 +157,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // network and an NPC from the NPC's runner, the NPC breached by another
 // player, is that player's breach of the network; a game of 54 refuses the
 // bits and cannot read the props.
+// 57: OpenWorldDone.active (the Dogtown airdrops and car deliveries the
+// host's world runs now, where: a grouped guest's map shows them); a game
+// of 56 cannot read it.
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -3758,10 +3761,22 @@ bool Fits(const OwnCar &car);
 // late joiners, in the story digest, an explicit "none" in a story resync,
 // as WorldPrefabs. A guest grouped with the host shows the host's phase on
 // its own pins and credits what it saw done; nothing reaches its save.
+// `active` (protocol 57): the pins of the host's world that have no phase and
+// show only while their activity runs (Dogtown's airdrops and El Capitan's
+// car deliveries, variant Zzz09_CourierSandboxActivityVariant, research
+// story.md §13.168), each by its journal path hash and where it stands;
+// sorted by marker, each once, no 0. A grouped guest's map shows them.
 inline constexpr std::size_t kMaxOpenWorldDone = 512;
+inline constexpr std::size_t kMaxOpenWorldActive = 8;
+struct OpenWorldActive {
+  std::uint32_t marker{};
+  Vec3 position;
+  friend bool operator==(const OpenWorldActive &, const OpenWorldActive &) = default;
+};
 struct OpenWorldDone {
   PlayerId player{}; // whose world (the host): set by the host's endpoint
   std::vector<std::uint32_t> markers;
+  std::vector<OpenWorldActive> active;
   friend bool operator==(const OpenWorldDone &, const OpenWorldDone &) = default;
 };
 

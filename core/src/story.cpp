@@ -91,7 +91,8 @@ bool Record::Note(const proto::Message &message) {
     // The whole set each time, as the prefabs: a repeat changes nothing.
     // The first one, an empty one too, is news: a guest's mirror waits for
     // the host's word before it shows anything (openworld::Mirror).
-    const bool changed = !m_openWorldSaid || done->markers != m_openWorld.markers;
+    const bool changed = !m_openWorldSaid || done->markers != m_openWorld.markers ||
+                         done->active != m_openWorld.active;
     m_openWorld = *done;
     m_openWorldSaid = true;
     return changed;
@@ -234,6 +235,15 @@ std::uint32_t Record::Digest(const std::function<bool(proto::NpcId)> &shown) con
            std::uint64_t{m_openWorldSaid} << 42);
   for (const auto marker : m_openWorld.markers)
     hash.Add(std::uint64_t{marker});
+  // Its airdrops running now (protocol 57): one lost would keep a guest's
+  // map without the host's drop, or with one long gone. Hashed only when
+  // there is one (a session without digests as before: the golden traces).
+  if (!m_openWorld.active.empty()) {
+    hash.Add(std::uint64_t{m_openWorld.active.size()} | std::uint64_t{1} << 43);
+    for (const auto &pin : m_openWorld.active)
+      hash.Add(std::uint64_t{pin.marker} |
+               std::uint64_t{static_cast<std::uint32_t>(std::lround(pin.position.x))} << 32);
+  }
   // The host's world: a change lost would keep a guest's gates and story
   // people as they were for good. Hashed only once said (a session without
   // it digests as before: the golden traces).
