@@ -106,15 +106,18 @@ reliable and ordered.
 | `SceneProp` | Event | a prop is held, changes hands, goes | `play`, the prop's number in the play, the item's TweakDB id, its holder (`NpcId` or `PlayerId`), flags (gone, left hand); a story message, 26 bytes |
 | `ScenePlace` | Event | a prop is set down, moves, goes | `play`, the prop's number, its entity template's path hash, its appearance, position, orientation, flags (gone); a story message, 53 bytes |
 | `RigTracks` | State | with a face's `RigPose`, paced | `NpcId`, rig part, seq, host-clock time, the hash and count of the rig's float tracks, the tracks that moved (4 bytes each) |
+| `SceneSection` | Event | the host's scene entered a section | `play`, the section's CName hash, host clock when it entered; a story message, kept (the latest) |
+| `SceneGrip` | Event | after a held prop's `SceneProp`, again when it moved 1 cm or 0.05 rad in the hand | `play`, the prop's number, the item's position and orientation against the hand's slot (within 0.5 m); a story message, kept with its prop |
+| `SceneLook` | Event | the host's quest began a fade | `play`, host clock when it began, out or in, its RGBA, its seconds (at most 30); a story message, kept (the latest); never in a private scene |
 
 - `play` counts the host's scenes in a session. A scene played again is
   another play; a cast or a line names its play, so what belongs to a scene
   that is over is void wherever it arrives.
 - Times are host-clock microseconds (`uint64_t`): a guest that hears of a
   scene or a line late knows how far in it is.
-- `section` (the scene node playing) is in `SceneState` and always 0: the
-  host cannot read it today. It is there so that the day it can, the
-  message does not change.
+- `SceneState.section` stays 0: the section travels in `SceneSection`
+  (protocol 55), a message of its own, so that recorded sessions (golden
+  traces) still decode. The last three rows are protocol 55.
 - The staging area is the middle of the host's V and the actors that show,
   the distance of the farthest from it, and the way the host's V faces it.
 - Cost: bounded. The scene's streams (each actor's body, the camera)
@@ -188,6 +191,26 @@ reliable and ordered.
   path hash; its appearance; its transform), said again when it moved 3 cm
   or 0.05 rad (at most twice a second), gone when it is no longer seen or
   someone holds it (then it is a `SceneProp`, another number).
+- **Grip** (`HostGrip`): where a prop held at a hand sits against that
+  hand's slot (`SlotComponent.GetSlotTransform`, `RightHand` or
+  `LeftHand` as the prop is said to be in; the item entity's world
+  transform), `scene::GripOf` in the plugin; said after the prop
+  (`SceneGrip`), again once it moved 1 cm or 0.05 rad in the hand; farther
+  than 0.5 m is no grip. An item in an actor's `WeaponLeft` slot has none
+  (the game's attachment puts it there on both games).
+- **Sections** (`engine/scenelook.cpp`): a listener of ours is registered
+  with the scene system for the scene playing (by its resource path, the
+  one the quest node named; an unnamed scene has none) and let go when it
+  ends or another plays. The scene system hands it the instance's section
+  events (entered, left: research `story.md` §13.410); each is queued, and
+  the next sample takes the last section entered with its time (`SceneSection`,
+  once per section). A section entered before the listener was there (the
+  node seen a sample late) is not heard: the next one is.
+- **Fades** (`engine/scenelook.cpp`): the quest hook sees a quest phase's
+  `questSetFadeInOut_NodeType` run (by RTTI: colour, seconds, in or out),
+  queued; a sample within 2 s says it (`SceneLook`, the latest fade with
+  its host time) while a scene is announced. A scene's own embedded quest
+  nodes are not seen by the hook (§13.164).
 - **Changes only**: the stage says a staging area again only when it moved
   0.75 m and at most twice a second; the cast when it differs; the rest at
   once (fast-forward, a hub holding the scene's time, the tier).
@@ -209,9 +232,12 @@ without the game); the script applies them (`Scenes.reds`):
 | a line begins | queues the dialog line event on the speaker (the proxy, the host's puppet, or our own V for a holocall), from the right second |
 | a line stops | queues the stop event |
 | a prop is held | once the holder's body is there (an actor's proxy, a player's puppet), the item goes in its hand slot (`TandemWeapons.Hold`) |
+| a prop's grip is said | once the item is in the hand: its root component (the placed component bound to none of its own, Codeware's `parentTransform`) gets the local transform that puts the item where the host's sits against the same hand slot (`scene::GripLocal`: local · now⁻¹ · wanted), checked the next tick (2 cm); not taken: `scene grip` (a fallback) |
 | a prop is gone | out of that hand, if it is still what the hand holds; every prop goes before the scene's end releases the actors |
 | a prop is set down | spawned from the same template and appearance where the host says (Codeware's dynamic entities); moved there when it moves |
 | it is taken away | that entity deleted; the scene's end deletes every one |
+| a section is entered | logged with how long ago (`cmd story scene report`: the section and its seconds) |
+| a fade begins | while the watch camera is live, a full-screen rectangle of its colour on the HUD layer (`SceneLook.reds`), its opacity from `scene::LookAt` each frame: a fade-out from clear to its colour over its seconds, held at most 10 s after (no fade-in came), a fade-in back; taken off with the camera |
 | the scene is over | every actor released, the offer closed |
 
 - A proxy keeps everything it had: its place still comes from the host's
@@ -440,6 +466,8 @@ him, no scene running) only the first point applies.
 | poses lost or late (unreliable) | the track interpolates between the two around the drawn time and holds past the newest, as for players; older sequence numbers are dropped | `pose_test` (the track) |
 | the camera's views stop, or are lost | unreliable: a lost view is skipped (the track blends over it); none for 1 s: the guest's own camera, whether or not the scene's end was heard | `scene_test` (camera track, endpoints) |
 | the camera body does not spawn | nothing is activated: the guest keeps its own eyes (logged once if the body has no camera component) | in game |
+| a fade-out with no fade-in heard | held at its colour 10 s after its end, then let go: a guest never stays dark | `scene_test` (replay) |
+| a prop's grip does not take (the root component is not what places the item) | logged, `scene grip` registered; the item keeps its own grip | in game |
 | scene replay off on one side | a guest with it off ignores the scene messages; a host with it off announces nothing. Both keep today's behaviour | by construction |
 
 Digests: only what lasts and changes rarely is hashed (which scene, which
@@ -496,8 +524,17 @@ they change too often, and a wrong one heals with the next change.
   the digest hashes which, not where), `TandemStory.ScenePlaced` /
   `ScenePlaceOf` / `PathHash` / `PathOf`, `Scenes.reds` (`HostPlaced`,
   `OnPlaced`, `MoveProps`); story events 62 and 63.
+- **Sections, grips, fades** (protocol 55): `SceneSection`, `SceneGrip`,
+  `SceneLook` (story messages, kept by `story::Record` for joiners, the
+  grips also with the cast, `SceneCastNow`; none hashed: they move too
+  often), `scene::GripOf` / `GripLocal` / `LookAt`, the stage's and the
+  replay's state, `engine/scenelook.cpp` (features `scene sections`,
+  `scene fades`), `TandemStory.ScenePropGrip` / `SceneGripLocal` /
+  `SceneLookNow` / `SceneSection` / `SceneSectionSeconds` /
+  `SceneLookReport`, story events 64 to 66, `Scenes.reds` (`HostGrip`,
+  `GripProps`, `ApplyGrip`), `SceneLook.reds`.
 - **Mock player** (`peer/src/main.cpp`): story verbs `scene`, `cast`,
-  `prop`, `face`, `camera`, `skip`, `voice`, `cut`; its scene's actors take the pose it sends; as a
+  `prop`, `grip`, `section`, `fade`, `face`, `camera`, `skip`, `voice`, `cut`; its scene's actors take the pose it sends; as a
   guest it logs what it hears.
 - **Config** (`tandem.ini`): `scene_replay = on | noposes | off` (on by default);
   `scene_camera = on | off` (the watch camera); `scene_rigs = off | on`
@@ -511,9 +548,11 @@ the two functions by address-library hash that the pose stream already
 hooks, behind its existing layout checks (`entAnimatedComponent` and
 `animRig` sizes; the source skeleton has every body bone; the target rig
 maps all 71; the first sampled pose has the rig's bone count and is in
-local space). **No new hook or hash**; one raw offset pair (a sampled
+local space). **No new hook**; one raw offset pair (a sampled
 pose's float tracks, +0x0C and +0x38), behind its own check (§5, float
-tracks).
+tracks). The sections call the scene system's own registration by two
+hashes, through its vtable, behind byte checks of the code that reads the
+events (`engine-access.md`, scene sections).
 
 ## 10. Tests
 
@@ -548,6 +587,16 @@ tracks).
   a joiner and hashed by which, not where; the guest's cues in order; the record and
   its digest; through endpoints (only the host's word, a late joiner gets
   them); the referee (an unknown holder);
+- grips, sections, fades: the grip's math (a turned slot, the local
+  transform under a binding the guest cannot read), the stage (after the
+  prop, a tremble not said, a move said, too far, unmeasured), the section
+  with its time (one to come is now), a fade said once, two in a sample,
+  forgotten with the play, none in a private scene; the replay (a grip of
+  a prop not held, gone with it; the section's clock; a fade-out over its
+  time, held, let go; a fade-in; nothing after the end); the record (for
+  a joiner, with the cast, not hashed, gone with the play); through
+  endpoints (the host's only, a joiner gets them); the referee (out of
+  range, not finite);
 - through real endpoints over loopback UDP: a guest watches; a guest
   cannot speak for the scene; poses only for known NPCs and only from the
   host; a second guest joins 2 s in and seeks; the end; the host destroyed
@@ -638,7 +687,25 @@ scene report`: `face tracks on (R reads, W writes)`, R > 0 on the host,
     in research file §3 becomes `[verified-2.5]` with the right values;
     the same recording both times: the field does nothing outside a scene
     (`off`).
-11. The earlier story scenarios still pass (`story-guest`, `story-host`,
+11. Sections. **`task scenario -- scene-section`** (guest of a scripted
+    host): `scene: the host's scene is in section …`, the report's section
+    and seconds. As host in a real scene (`story-scene-play`, or the first
+    with Jackie): `scene sections: listening to 0x…`, then `scene: section
+0x… entered`, and `scene: play N is in section 0x… (said)`. Decides
+    it: does the scene system call our listener (a crash in the instance
+    update names it), are the sections the scene's own names.
+12. Grip. **`task scenario -- scene-grip`**: `scene: prop 1 set to the
+host's grip`, then `sits in its hand as the host's`, or `did not take`
+    with `scene grip`. To see: the inhaler turned as the host's grip says.
+    As host in a real scene with a held glass: `scene: prop N sits at (…)
+in its hand`.
+13. Fades. **`task scenario -- scene-fade`** (a scripted cutscene with a
+    fade out and in): `scene: the host's fade drawn over our picture`,
+    then `taken off`. To see: the picture darkens and comes back. As host:
+    `scene: a fade out over … begins` in a real quest fade (a quest's
+    black screen before a scene); is the HUD layer drawn over a cutscene's
+    picture at all.
+14. The earlier story scenarios still pass (`story-guest`, `story-host`,
     `story-johnny`, `story-private`): the subtitle path changed (stand-in
     ids).
 
@@ -649,26 +716,53 @@ scene report`: `face tracks on (R reads, W writes)`, R > 0 on the host,
   outside a scene, and the game's own barks are scenes (research file §4,
   `engine/story.md` §13.184). The face's bones and float tracks are
   copied instead (§5).
-- **A held prop's exact grip**: a held prop sits in the hand's attachment
-  slot, not on the scene's own slot and offset
-  (`scneventsAttachPropToPerformer` names a slot of the performer and an
-  offset). Nothing reflected reads them from a running scene (the scene
-  system's 0x10d0 bytes are unknown to the SDK), and nothing in scripts
-  attaches an item with an offset of our choosing: the host could measure
-  the offset (the item's transform against its hand slot's), the guest
-  could not apply it. Props the scene finds in the world are there
-  already; whether they move with the scene is to see in game.
-- **The watch camera's depth of field and effects** (a cutscene's blur,
-  letterbox, fades): only place, direction and field of view travel.
-- **The scene's section and its true clock**: `SceneState.section` is 0.
-  A guest follows the host by what the host shows, so it is not needed
-  for (b); it would be for (a).
+- **A held prop's grip**: built (§3, §4, protocol 55). What stays: the
+  host measures the item entity against the hand's slot, the guest sets
+  the item's root component; on an item whose root component is not what
+  places it the grip does not take (`scene grip`, a fallback). The scene's
+  own attachment (`scneventsAttachPropToPerformer`: a slot of the
+  performer and an offset) is not read: it is compiled into the running
+  scene's tracks, and the measured grip says the same thing.
+- **The watch camera's depth of field**: not built. The scene's
+  `scneventsCameraParamsEvent` (`dofIntensity`, `dofNearBlur`,
+  `dofNearFocus`, `dofFarBlur`, `dofFarFocus`) is compiled into the
+  scene's tracks (0x142e9eb70 copies them to a track entry at
+  +0x84..+0x94); the host's camera system keeps the active camera's data
+  (`gameCameraSystem.GetActiveCameraData`, 0x90 bytes from +0x500) with
+  only `rotation` and the field of view reflected; and a camera of ours
+  takes depth of field only from animation parameters (`animParamdof*`),
+  which the spawned `simple_free_camera.ent` has no graph to feed. Both
+  sides would need raw offsets nothing checks (research `story.md`
+  §13.410).
+- **Letterbox**: nothing to replicate. No scene event draws bars (the 2.51
+  RTTI's 25 scene events, `scnevents*`: none); the game's only black bars are
+  its UI's against the screen's aspect (`gameuiGameSystemUI.GetBlackBarsSizes`,
+  each player's own screen) and photo mode's (`gameuiSetBlackBarsEvent`)
+  (§13.410).
+- **Fades the hook does not see**: a fade node inside a scene's own quest
+  graph runs another way than a quest phase's (§13.164): not seen, not
+  drawn. Fades: built for a quest phase's (§3).
+- **The scene's section**: built (§3, protocol 55), for watchers (the
+  report, the log) and for (a) one day. The guest's replay does not use
+  it: (b) follows the host by what the host shows.
 - **A V's voice tone apart from its body**: the guest plays the recording
   of the speaker's body (§5). The tone chosen at character creation is
   read only from the creation state (`gameuiICharacterCustomizationState.IsBrainGenderMale`,
   the save's `brainGender` string): a V of one body with the other voice
   is heard in its body's.
-- **Approach (a)**, as a spike only, for scenes with no V in them.
+- **Approach (a)** (a guest plays its own copy of a scene with no V in
+  it): not built; the spike (`scenetest.cpp`, `story scene play`) stays a
+  test. Proven on 2.5 (research `story.md` §13.180, in game 2026-11-28):
+  the scene system's own entry plays a quest scene outside its quest; but
+  request 6 does not end a running scene [2.5-verified], so a copy the
+  host's scene left (a skip, an interruption, the host gone) cannot be
+  stopped; a scene's own quest nodes run beside the freeze and are never
+  refused (§13.164 [2.5-static]): a copy would play its facts, journal and
+  rewards on the guest's frozen story; and handing a copy's actor to a
+  proxy (the dispatcher hook sees every actor, §13.270) was never tried.
+  What a copy would need first is a way to stop it; the section listener
+  (§3) is the drift detector it would then use (the host's section and
+  clock against the copy's own).
 
 ## 13. Risks
 
