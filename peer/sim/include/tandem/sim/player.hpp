@@ -141,6 +141,7 @@ private:
   std::optional<props::Key> NearProp() const;
   std::optional<proto::Vec3> NearTurret(const Scene &scene) const;
   std::uint64_t Seconds(float low, float high);
+  std::uint64_t WalkUs(const proto::Vec3 &to) const;
   void Hit(std::string_view feature) {
     if (m_coverage)
       m_coverage->Hit(feature);
@@ -201,6 +202,7 @@ private:
   std::uint64_t m_turnUs{}; // when another's turret may tempt us again
   bool m_turretRefused{};
   bool m_turretRaced{};    // the host's turret race, tried once a guest is near
+  bool m_turretRace{};     // ...and run now: its turret held a while in real time
   bool m_heardOpenWorld{}; // the host's first word on its open world came
   // Vehicles (vehicle-combat.md, traffic.md): our car's damage as its owner
   // game keeps it, our weapons in it, the gunner seat we hold in another's,
