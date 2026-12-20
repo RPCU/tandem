@@ -3305,7 +3305,7 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
             set.active.push_back(running);
           start = comma + 1;
         }
-      set.active = openworld::ActiveOf(std::move(set.active));
+      set.active = tandem::openworld::ActiveOf(std::move(set.active));
       return set;
     }
     if (step.verb == "gates" && !a.empty())
