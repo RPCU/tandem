@@ -2457,13 +2457,22 @@ struct TandemStory : Red::IScriptable {
   static void NoteNoReturnCheckpoint() {
     g_noReturnCheckpoint.store(true, std::memory_order_relaxed);
   }
+  // (test) The scene node hook (engine/quests.cpp, story-noreturn-pl): the
+  // scenes' quest nodes it saw, and whether it reads their checkpoints.
+  static Red::CString NoReturnScenes() {
+    const auto line =
+        std::format("story: scene quest nodes seen {} (scene node hook {})",
+                    engine::SceneQuestNodesSeen(), engine::SceneNoReturnOn() ? "on" : "off");
+    return Red::CString(line.c_str());
+  }
   // Game thread, each tick: our quest system ran its point-of-no-return
   // checkpoint (engine/quests.cpp, research story.md §13.389), or the prompt
   // was shown, since the last call; the host in a session tells its guests
   // (story::TellNoReturn), once per pass.
   static bool TellNoReturn(bool host, bool inSession) {
-    // Both taken every tick, whichever is set.
-    const bool seen = engine::TakeNoReturnCheckpoint();
+    // Both taken every tick, whichever is set. Where it ran: a phase's node
+    // (the base game's) or a scene's (Phantom Liberty's, research §13.405).
+    const char *seen = engine::TakeNoReturnCheckpoint();
     const bool tested = g_noReturnCheckpoint.exchange(false, std::memory_order_relaxed);
     const bool checkpoint = seen || tested;
     const bool prompted = g_noReturn.exchange(false, std::memory_order_relaxed);
@@ -2473,7 +2482,9 @@ struct TandemStory : Red::IScriptable {
     if (how == 0)
       return false;
     log::Info("story: our point of no return, by {}",
-              how == proto::kNoReturnCheckpoint ? "its checkpoint" : "the rewards prompt");
+              how != proto::kNoReturnCheckpoint
+                  ? std::string("the rewards prompt")
+                  : std::format("its checkpoint ({})", seen ? seen : "a test's"));
     Story::Get().Send(proto::NoReturn{.how = how});
     return true;
   }
@@ -2874,6 +2885,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(NoteNoReturn);
   RTTI_METHOD(NoteNoReturnCheckpoint);
   RTTI_METHOD(TellNoReturn);
+  RTTI_METHOD(NoReturnScenes);
   RTTI_METHOD(SameState);
   RTTI_METHOD(PutBackTo);
   RTTI_METHOD(ThroughActive);
