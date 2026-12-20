@@ -1472,7 +1472,7 @@ TEST_CASE("the world's objects: fractures and a device's fire survive encoding, 
   CHECK(Encode(Fracture{}).size() <= 44);
   CHECK(Encode(DeviceFire{}).size() <= 48);
   CHECK_FALSE(Decode(Encode(DeviceFire{.kind = static_cast<DeviceFireKind>(5)})).has_value());
-  CHECK_FALSE(Decode(Encode(DeviceFire{.target = {static_cast<TargetKind>(4), 1}})).has_value());
+  CHECK_FALSE(Decode(Encode(DeviceFire{.target = {static_cast<TargetKind>(6), 1}})).has_value());
 }
 
 TEST_CASE("what a proxy cannot do survives encoding, for its owner: reliable, small, combat") {
@@ -2535,11 +2535,12 @@ TEST_CASE("physics props: motion on the state channel, rests and pushes reliable
   CHECK(std::string_view(NameOf(states)) == "PropStates");
   CHECK(std::string_view(NameOf(PropRest{})) == "PropRest");
   CHECK(std::string_view(NameOf(PropPush{})) == "PropPush");
-  // A full round stays small: 16 props in under 600 bytes.
+  // A full round stays small: 16 props (39 bytes each, with their spin) in
+  // under 700 bytes, 7 kB/s at 10 Hz.
   PropStates full{.owner = 2, .timeUs = 1};
   for (std::uint64_t i = 1; i <= kMaxPropsPerState; ++i)
     full.props.push_back({.entity = i});
-  CHECK(Encode(full).size() < 600);
+  CHECK(Encode(full).size() < 700);
   // More than a round, a prop that is no entity: refused.
   full.props.push_back({.entity = 99});
   CHECK_FALSE(Decode(Encode(full)).has_value());

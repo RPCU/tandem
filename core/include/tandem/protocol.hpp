@@ -150,7 +150,8 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // running), TrafficEntry.lamps (brake and reverse lamps, indicators, horn,
 // doors), NpcVoice's kVoiceLine with its string id, VO context and
 // expression, TargetKind Traffic and Car (a tag of a vehicle only one game
-// runs). A game of 54 cannot read them.
+// runs); Degraded carries up to 64 entries (the catalogue's states outgrew
+// 48). A game of 54 cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -3623,7 +3624,7 @@ HitTaken Snapped(HitTaken hit);
 inline constexpr std::uint8_t kDegradedChosen = 1; // the player's own tandem.ini switch
 inline constexpr std::uint8_t kDegradedCore = 2;   // co-op cannot be right without it
 inline constexpr std::uint8_t kDegradedFlags = 3;
-inline constexpr std::size_t kMaxDegraded = 48;
+inline constexpr std::size_t kMaxDegraded = 64;
 inline constexpr std::size_t kMaxDegradedId = 32;
 struct DegradedEntry {
   std::string id; // degraded::Catalogue()'s, or one a newer build knows
