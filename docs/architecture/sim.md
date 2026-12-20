@@ -252,7 +252,8 @@ another V's hands on a turret within 50 m while it follows or wanders,
 wants its turn: chaos at once and from whatever it does on foot but a
 takedown, the others half the time; the host's first pick once a guest
 is within 40 m takes a field turret if it likes them, the turret race,
-and holds it 30 s of real time, a guest answering the host's hands at
+and holds it 30 s of real time (raced again, three times at most, while
+a down or a load cuts the hold short), a guest answering the host's hands at
 once, whatever it does on foot, till the host refuses it once; a turret's task counts its walk at half a
 run in real time, apart from its paced time; a test proves the refusal
 crosses within a short seed). The field's props are five
