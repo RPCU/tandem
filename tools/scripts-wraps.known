@@ -66,6 +66,7 @@ Device.OnAccessPointMiniGameStatus 95c3008e7c7c 2.51
 Device.OnActionPing 9e0f01de4484 2.51
 Device.OnDetach 56c06326153b 2.51
 Device.OnGameAttached f26da251ebc5 2.51
+Device.OnScanningLookedAt 6fcbb825f298 2.51
 DialogHubLogicController.SetData 11c4d6903ce4 ?
 DismembermentComponent.OnDismemberment 02026715de83 2.51
 DismembermentComponent.OnDismembermentDebris e57a923eb8d0 2.51
@@ -78,6 +79,7 @@ DisposalDevice.OnTakedownAndDisposeBody 17cd110f5568 2.51
 DroneComponent.OnAIEvent 1062f80660a7 ?
 DropEvents.OnEnter d859a8614a02 2.51
 ElectricLight.OnPhysicalDestructionEvent ba6d095d624f 2.51
+ExplosiveDevice.ToggleVisibility 227fd03feecb 2.51
 ExplosiveDeviceControllerPS.SetExplodedState f79a2b965ae1 2.51
 FastTravelSystem.PerformFastTravel 592cb4f76b18 2.51
 FindNavmeshPointAroundThePlayer.Activate 4225e78371ee 2.51
@@ -232,6 +234,7 @@ QuickhacksListGameController.ApplyQuickHack 8424c39b4c50 2.51
 QuickhacksListGameController.ApplyQuickhackSelection 73770f281644 2.51
 QuickhacksListGameController.OnQuickhackStarted ee1cf34895c2 2.51
 ReactionManagerComponent.OnReactionBehaviorStatus 6809e1d1ac7c 2.51
+ReactionManagerComponent.OnSecurityAreaCrossingPerimeter 6b8a64eb6747 2.51
 ReactionManagerComponent.ReactOnPlayerStealthStim d4a867f23db7 2.51
 ReactionManagerComponent.ShouldEventBeProcessed 512b2865d8e6 2.51
 ReactionManagerComponent.ShouldStimBeProcessed a8b93b931b0d 2.51
@@ -252,12 +255,15 @@ ScriptedPuppet.OnWorkspotStartedEvent 16ee9d6baf22 2.51
 ScriptedPuppet.TriggerNewPerkFinisherBluntHold 8bacdd84c0c6 2.51
 ScriptedWeakspotObject.DestroyWeakspot 894348e1f656 ?
 ScriptedWeakspotObject.OnWeakspotDestroy 6a9a4ed5c99f ?
+SecurityAreaControllerPS.AreaEntered 7518e5f6ab13 2.51
+SecurityAreaControllerPS.AreaExited cd01492abe36 2.51
 SecurityLocker.OnUseSecurityLocker deb74d6b187b ?
 SecurityTurret.OnCurrentTargetAppears 665dc7eda500 2.51
 SecurityTurret.ShootStart 64f20f95508e 2.51
 SenseComponent.OnHighLevelChanged 79834e03f331 2.51
 SensorDevice.CreateLookAt ab5ccd1ab2c8 2.51
 SensorDevice.DetermineLightScanRefs ee8b39121d49 2.51
+SensorDevice.OnTargetLocked f8305164b7c6 2.51
 SensorDevice.SetAsIntrestingTarget 90af5f38da71 2.51
 SensorDeviceControllerPS.OnQuestForceAttitude c0036bcedb4e ?
 SensorDeviceControllerPS.OnSetDeviceAttitude 243a2a2d0519 ?
@@ -311,6 +317,7 @@ VehicleObject.DamagePipelineFinalized c1696000ecc3 2.51
 VehicleObject.OnDetach a2352050e4a7 2.51
 VehicleObject.OnGameAttached 399c10c3cb66 2.51
 VehicleObject.OnMountingEvent f4e11c8cab43 2.51
+VehicleObject.OnTrafficAudioEvent d1fa48708d8b 2.51
 VehicleObject.OnVehicleBumpEvent c9034260a112 2.51
 Vendor.DispenseItemFromVendor 035b22ba6af6 2.51
 Vendor.DispenseItemStackFromVendor 49c7b0ef4848 2.51
@@ -328,5 +335,6 @@ dialogWidgetGameController.UpdateDialogsData d66ff618c4c1 2.51
 gameDestructibleSpotsSystem.OnNotifyAboutFracture 2347ea89c70c 2.51
 gameuiInGameMenuGameController.HandleQuickSave b864c1d26a9f 2.51
 gameuiInventoryGameController.OnCloseMenu 29f8495ac828 2.51
+gameuiMenuItemListGameController.AddMenuItem c2b0ff911403 2.51
 gameuiVehicleShopGameController.OnVehicleShopPurchaseEventEvent db737b882345 2.51
 hudCarRaceController.OnForwardVehicleRaceUIEvent 120df5c05aee 2.51
