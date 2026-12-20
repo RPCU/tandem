@@ -345,6 +345,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // passes through until a session turns it on.
     if (runtime.config.questFreeze || runtime.config.scenePrivacy || runtime.config.sceneReplay) {
       engine::InstallQuestFreeze(sdk, handle, runtime.config.questFreeze);
+      // A scene's own checkpoint (Phantom Liberty's point of no return),
+      // which that hook never sees.
+      engine::InstallSceneNoReturn(sdk, handle);
       // The talk choices a frozen guest's V is not offered (engine/storychoices.cpp).
       if (runtime.config.questFreeze)
         engine::InstallStoryChoices(sdk, handle);
@@ -352,7 +355,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
       const char *why = "tandem.ini quest_freeze, scene_privacy and scene_replay off";
       engine::FeatureNotAsked(engine::feature::kQuestNodes, why);
       engine::FeatureSwitchedOff(engine::feature::kQuestFreeze, why);
-      // Its checkpoint is seen by that hook alone: a host's point of no
+      // Its checkpoint is seen by those hooks alone: a host's point of no
       // return told only by the rewards prompt after an ending.
       engine::FeatureSwitchedOff(engine::feature::kStoryNoReturn, why);
     }
@@ -421,6 +424,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveTrace(g_sdk, handle);
     engine::RemoveBoundary(g_sdk, handle);
     engine::RemoveQuestFreeze(g_sdk, handle);
+    engine::RemoveSceneNoReturn(g_sdk, handle);
     engine::RemoveStoryChoices(g_sdk, handle);
     engine::RemoveSceneTest(g_sdk, handle);
     engine::RemovePoseHook();

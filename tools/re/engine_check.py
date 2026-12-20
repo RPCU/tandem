@@ -813,6 +813,8 @@ SLOTS = [
     ("worldstate.cpp", "questWorldStateSystem", "kSetVariantsSlot * 8", "kSetVariants", "is"),
     ("quests.cpp", "questPhaseInstance", "kExecutePathSlot * 8", "kPhaseExecutePath", "is"),
     ("quests.cpp", None, "kExecutePathSlot * 8", "kRootExecutePath", "is"),
+    # The scene node hook's function (hooked by hash, its bytes compared): scnQuestNode's own.
+    ("quests.cpp", "scnQuestNode", "kSceneQuestNodeSlot * 8", "kSceneQuestNode", "is"),
     ("nodeprops.cpp", None, "2 * 8", "kHitHash", "is"),  # the listener at +kListener, not RTTI's
 ]
 

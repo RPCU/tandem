@@ -2485,18 +2485,23 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_forcedPrivate = Equals(command, "story private on");
       this.m_lastPrivateCheck = 0.0;
       TandemNative.Log(s"story: test private scene \(this.m_forcedPrivate ? "on" : "off")");
-    } else if Equals(command, "story noreturn") || Equals(command, "story noreturn checkpoint") || Equals(command, "story credits") {
+    } else if Equals(command, "story noreturn") || Equals(command, "story noreturn checkpoint") || Equals(command, "story noreturn scenes") || Equals(command, "story credits") {
       // (test) as if our game showed the point-of-no-return prompt, or its
       // quest system ran the checkpoint flagged pointOfNoReturn, or it
-      // rolled an ending's credits (story-noreturn-host).
-      if Equals(command, "story noreturn") {
-        TandemStory.NoteNoReturn();
-      } else if Equals(command, "story noreturn checkpoint") {
-        TandemStory.NoteNoReturnCheckpoint();
+      // rolled an ending's credits (story-noreturn-host); what the scene
+      // node hook saw (story-noreturn-pl).
+      if Equals(command, "story noreturn scenes") {
+        TandemNative.Log(TandemStory.NoReturnScenes());
       } else {
-        TandemStory.NoteCredits();
+        if Equals(command, "story noreturn") {
+          TandemStory.NoteNoReturn();
+        } else if Equals(command, "story noreturn checkpoint") {
+          TandemStory.NoteNoReturnCheckpoint();
+        } else {
+          TandemStory.NoteCredits();
+        }
+        TandemNative.Log(s"story: (test) \(command)");
       }
-      TandemNative.Log(s"story: (test) \(command)");
     } else if StrBeginsWith(command, "story scene") {
       this.m_scenes.Command(command);
     } else if Equals(command, "story listen") {

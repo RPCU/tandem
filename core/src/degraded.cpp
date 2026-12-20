@@ -244,7 +244,8 @@ constexpr Info kCatalogue[] = {
     {"quest routers", Degraded, State,
      "a story phase that only gates the open world is not told from the story: what it starts "
      "(Dogtown's vendors, encounters, activities and gigs) waits on a guest as the story does"},
-    // The checkpoint's pointOfNoReturn flag by RTTI (engine/quests.cpp).
+    // The checkpoint's pointOfNoReturn flag by RTTI, in a phase's node or a
+    // scene's (the scene node hook; engine/quests.cpp).
     {"story no return", Degraded, State,
      "the host passing the point of no return is not told to its guests: they hear of the ending "
      "only at its credits"},
