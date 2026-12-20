@@ -135,8 +135,8 @@ it does not (a proxy that does not count as a civilian there, research §13.34 q
    `Vehicle.max_tac_av1/2/3`) at a point 15–40 m from the puppet out of its
    sight (or the first found, or the puppet's own position). Its MaxTac are
    units for that player. The AV is a world vehicle like the cars
-   (`Traffic.reds` shares it: `traffic::Shareable` takes an AV of the
-   police's class or with police aboard, never the NCART), its MaxTac
+   (`Traffic.reds` shares it: `traffic::Shareable` takes any AV, never the
+   NCART), its MaxTac
    seated in its proxy while aboard (unshared, their seats went unsent: the
    `workspot unread` fallback, police-host-cars 2026-11-30). The game's own `RequestAVSpawnAtPosition` is not
    used: it also stops our V's car, and the follower's copy of it is the one
