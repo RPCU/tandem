@@ -506,12 +506,15 @@ pause menu's New join code since 2026-11-19.)
   codes (see [Invites](#invites-the-in-game-flow-for-the-main-menu)); and
   (2026-11-18, to verify in game) everything in Inside the plugin, co-op
   menu; (2026-11-28, to verify in game) co-op campaigns, the guest's V
-  per host, joins in words ([Campaigns](#campaigns)). Still open: testing
-  a host before loading (today a guest learns in game, in words, that the
-  host is unreachable or refuses it, and plays on in its own world), the
-  online state of a host joined by address alone (it has no host ID
-  unless it hosts on a relay), options (max
-  players), a lobby list. The entry's place (done, not run in game): right
+  per host, joins in words ([Campaigns](#campaigns)). Done (not run in
+  game): the online state of a host joined by address alone, and a recent
+  address host that does not answer is not loaded for (One-click rejoin,
+  the online badge); max players (a tandem.ini key, session.md). Still
+  open: a typed address is not tested before loading, nor whether a host
+  that answers would take us (full, another protocol: said in game, in
+  words, as before); a lobby list (a public list of sessions on the relay:
+  the relay's rules today keep sessions and host IDs unlistable, relay.md;
+  the user's call). The entry's place (done, not run in game): right
   after the game's Load game in the main and pause menus, by a wrap of
   `gameuiMenuItemListGameController.AddMenuItem`'s event overload (Load
   game's `OnSwitchToLoadGame`); last, as before, in a menu that lists no
