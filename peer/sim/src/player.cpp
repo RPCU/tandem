@@ -2204,11 +2204,16 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           for (const auto &turret : FieldTurrets(m_config.start))
             if (devices::PlaceKey(turret) == e.hands.entity)
               place = turret;
-          const bool free = (m_task.goal == Goal::Follow || m_task.goal == Goal::Wander) &&
+          // Chaos drops whatever it does on foot for it, from as far as it
+          // looks for a turret (NearTurret): the host's refusal, TurretBusy,
+          // crosses in a fuzz run's shards (sim.md, the every-type gate).
+          const bool idle = m_task.goal == Goal::Follow || m_task.goal == Goal::Wander;
+          const bool free = (idle || (m_persona.worstMoments && m_task.goal != Goal::Takedown &&
+                                      m_task.goal != Goal::Turret)) &&
                             m_self.life == p::Life::Up && m_self.seat.vehicle == 0 && !m_paused &&
                             m_self.place == p::Place::City;
           if (!place || !free || nowUs < m_turnUs || m_persona.Weight(Goal::Turret) <= 0.f ||
-              Distance(*place, m_body.position) > 30.f)
+              Distance(*place, m_body.position) > (m_persona.worstMoments ? 50.f : 30.f))
             return;
           m_turnUs = nowUs + Seconds(8.f, 15.f);
           if (!m_persona.worstMoments && !m_random.Chance(0.5))
