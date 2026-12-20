@@ -356,7 +356,9 @@ seat|stream` (a seated puppet's hips: their height only, or its
   with scenario `radio`; see Inside the plugin): the driver's on/off,
   station and song reach the passengers. Not possible with the game's scripts: the same point of
   a song (no playback position to read or seek; the song is asked for by
-  name) and the driver's volume (a per-player setting, left alone).
+  name) and the driver's volume (a per-player setting, left alone);
+  research `vehicles.md` §13.402: a station is one object per game, asked
+  for a song by name, no offset taken.
 - **Getting in and out of a car, every way.** (The hard exits and the car
   rolling on with nobody at the wheel: `vehicle-combat.md`.) Built
   (2026-12-20, not run in game: scenario `seat-moves`): a puppet that
