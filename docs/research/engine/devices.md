@@ -1537,3 +1537,50 @@ For `parity.md` row 9's "the ad screens' pick" (inventory 68).
   the city's screens) are static data the instance does not expose. The
   loop's phase lives in the video player, unreached. Not built: the pick
   stays each game's (parity.md). [2.51-static]
+
+### 13.425 Seeing through another camera with no takeover object: what the camera takeover does to V, and what the targeting reads (2026-12-20, final.reds 2.51 read; offline, not run)
+
+For a partner's optics (`remote-views.md`, "Through a partner's optics"):
+a V looks through a camera body of ours at the partner's eyes, with no
+device under `TakeOverControlSystem`.
+
+- **What the takeover does to V** (final.reds 2.51): `RegisterSystemOnInput`
+  (133822) applies `GameplayRestriction.NoCameraControl` and listens to
+  `CameraX`, `CameraY`, `CameraMouseX`, `CameraMouseY` (and the Jcms and
+  gyro axes, `DeviceAttack`); `EnablePlayerTPPRepresenation` (133993)
+  queues `ActivateTPPRepresentationEvent` on V, calls
+  `AudioSystem.SetBDCameraListenerOverride(true)` and starts the
+  `camera_mask` effect (not for a sniper nest); undone with
+  `DeactivateTPPRepresentationEvent` (unless V sits in a car whose
+  third-person camera is on), `SetBDCameraListenerOverride(false)`,
+  `camera_mask` stopped. tandem copies all but `camera_mask` (a camera's
+  overlay, wrong on a person's eyes) and adds `NoMovement` (the takeover's
+  V never walks: its camera is elsewhere). [2.5-untested]
+- **Its look-around** (`OnAction`, 134026): an X axis's value times 0.10
+  for a mouse (or Jcms), 3.50 for a stick, divided by `|ZoomLevel|`
+  (`PlayerStateMachine.ZoomLevel`), clamped to ±180 and queued on the
+  controlled device as `TCSInputXAxisEvent` (the sign of `-value` turned
+  back: `value * modifier`); a Y axis the same, negated
+  (`TCSInputYAxisEvent`). The device turns itself; which way a positive
+  value turns is the device's code, not read. tandem's own camera takes
+  the same scale (`optics::kMouseDegrees`, `kPadDegrees`); the signs are a
+  guess until seen. [2.5-untested]
+- **The proxy executor is a camera's alone**: `GameObject.
+TryGetControlledProxy` (13170) returns the takeover's object only when V
+  wears `NoCameraControl`, a device is controlled and it is a surveillance
+  camera; `ProcessRPGAction` (26588) makes it the action's proxy executor
+  (where a quickhack is cast from), and `IsPlayerReachablePrereq` (312207,
+  an NPC's path to V) measures from it. With no takeover object, an action
+  has no proxy: its executor is V. [2.5-untested]
+- **The targeting look-at**: `TargetingSystem.GetLookAtObject` and
+  `GetLookAtPosition` (128521, 128525) are native; no script moves the
+  look-at's origin during a takeover, V stays the controlled object
+  (§13.182), yet V scans and quickhacks what the camera shows: the engine
+  casts from the active camera, presumably, not from V's head. Whether a
+  free camera of a script's (`simple_free_camera.ent`, a
+  `gameCameraComponent` activated) counts as that camera is not known:
+  measured each second while looking (`Optics.reds` `CheckAim`, `optics
+own eyes`). [native]
+- **The quickhack's range and line of sight** from a V whose camera is far
+  from its body: native (the quickhack menu's own checks), not read.
+  [native]

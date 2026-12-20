@@ -273,6 +273,7 @@ found through this table, each number once.
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
 | 13.394 | An ad screen's pick and loop are native: a world node or a device's `AdvertisementWidgetComponent` names a group, the chosen ad and loop phase are not exposed | `devices.md` |
 | 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured | `story.md` |
+| 13.425 | Seeing through another camera with no takeover object: the takeover's hold on V (`NoCameraControl`, the third-person body, the audio listener, `camera_mask`), its axes' scale (0.10 mouse, 3.50 stick, by the zoom), the proxy executor a surveillance camera's alone (`TryGetControlledProxy`), the targeting look-at native | `devices.md` |
 
 ## Top traps (one line each)
 

@@ -319,7 +319,11 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   - **Join NAME**: fast travel to them, as the world map's regroup action
     (`TandemTravel.RegroupTo`);
   - **Ask NAME to join you**: a regroup offer to them alone (reason 1,
-    asked; `TandemTravel.OfferRegroup`).
+    asked; `TandemTravel.OfferRegroup`);
+  - **See through NAME's optics**: their eyes on a camera of ours, our
+    scanner and quickhacks on what they see, while linked
+    ([`remote-views.md`](remote-views.md), "Through a partner's optics";
+    `TandemOptics.Look`).
 
   A chosen row closes the phone; the action runs on our next tick
   (`TandemPhoneContacts.Tick`), when the list's modal context and its slowed

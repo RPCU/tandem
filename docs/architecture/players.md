@@ -225,8 +225,11 @@ moving 1 m in 10 s). Not yet passed in game.
 - **Players linking up**: built ([`comms.md`](comms.md): consent by the
   scanner's tag key or `link = auto`, Ping reveals, scans and tags on both
   HUDs; `hud-linked` passed 12-14 on 2.51, `comms-link` last failed
-  11-22, `coverage.md`). Left on the same link: a netrunner seeing through
-  the other's optics, quickhacks relayed through a partner's link.
+  11-22, `coverage.md`). Seeing through a partner's optics and
+  quickhacking what it sees: built, run in no game
+  ([`remote-views.md`](remote-views.md), "Through a partner's optics";
+  `optics-look`, `optics-hack`): whether the game aims quickhacks from
+  the view is measured as it runs (`optics own eyes`).
 - **Every way a V moves, on the puppet.** Walking on flat ground works; the
   rest must too: stairs and slopes, ladders, climbing and vaulting
   (mantling ledges), jumps and double jumps, falls and landings, sliding,

@@ -234,7 +234,10 @@ it stops where it stands (flags 0); a fast travel leaves it behind (no car
 out). Parked within 120 m, we may drive it remotely: `Seat`'s slot
 `tandemRemote`, an `Activity` of kind Remote (sort Vehicle, said again
 every 8 m), the car's stream while our body stands. A camera's view is an
-`Activity` (sort Camera); a turret is taken by its place (the field's two
+`Activity` (sort Camera); a partner's eyes (`optics`, within 200 m) an
+`Activity` of sort Optics naming it, our body still, while every V offers
+its own view each tick (`OpticsView`: its endpoint sends it only to one
+looking, linked; the referee's `optics.unwatched`); a turret is taken by its place (the field's two
 are spawned: `devices::PlaceKey`), our view its own (sort Turret), our
 hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
 the NPC we fight), let go at the end; refused (`TurretBusy`), we let go

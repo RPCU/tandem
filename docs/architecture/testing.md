@@ -892,6 +892,9 @@ yes|no|ignore|sleep` (sleep: it goes to bed too, a sleep of its own to
   player is there, anchored where it stands, for `--activity-for S` s
   (default 15; 0: for good); `--contest duel|race|range` makes that a
   contest of a sort (a duel names the first NPC it knows as its opponent).
+  `--optics-look N` looks through player N's optics at the same times
+  (remote-views.md); its own view goes every frame to whoever looks
+  through it (the endpoint sends nothing otherwise).
   A host story's `activity KIND [anchored]
 [lying] [frozen]` and `skip HOURS [wait|sleep|quest]` do the same.
   The game side: `tools/game.sh cmd skip ask HOURS`, `skip accept`, `skip
