@@ -59,6 +59,17 @@ public class TandemPuppet {
   // Until when its car's body waits for the street car it got into to be
   // said taken (TandemSeats.OwnCar; 0: not waiting).
   public let adoptUntil: Float;
+  // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
+  // StartExit; vehicles.md, "Getting in and out"): until when (0: none), in
+  // which car and seat, out or in; whether the seat it is due was asked for
+  // while it stood on foot; its player's last hard way out of a seat
+  // (VehicleExit, Wheels.reds; 0: none).
+  public let seatMoveUntil: Float;
+  public let seatMoveCar: EntityID;
+  public let seatMoveSlot: CName;
+  public let seatMoveOut: Bool;
+  public let seatFromFoot: Bool;
+  public let hardExitAt: Float;
   // Rides (Transit.reds): the rides received we acted on; on the NCART, 1
   // seated in a train of ours, 2 hidden and carried along; that train; when
   // the hidden body was last placed; the notices shown; its last station.
@@ -3551,6 +3562,7 @@ public class TandemSystem extends ScriptableSystem {
     let game = this.GetGameInstance();
     TandemNative.PoseBind(puppet.player, null);
     TandemNative.UnregisterPuppet(puppet.player);
+    TandemNative.SeatMoving(puppet.player, false);
     TandemMarkers.Hide(game, puppet.player);
     if IsDefined(this.m_presence) {
       this.m_presence.Forget(puppet.player);

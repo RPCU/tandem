@@ -401,6 +401,12 @@ public:
   // with the same delay as the player's position.
   void PushRemotePose(const proto::PoseState &pose);
   bool PoseOf(proto::PlayerId player, pose::Pose &out);
+  // A puppet playing the engine's entry or exit of a seat (Seats.reds): its
+  // pose stream off meanwhile, so the vehicle's own animation shows (its
+  // player's carries its first-person one). Game thread writes, animation
+  // jobs read.
+  void SeatMoving(proto::PlayerId player, bool moving);
+  bool IsSeatMoving(proto::PlayerId player) const;
   std::uint32_t PosesReceived(proto::PlayerId player);
 
   // Scene replay (docs/architecture/scene-replay.md): the body poses of a
@@ -1049,6 +1055,7 @@ private:
   std::atomic_bool m_coreRefused{false};
   std::uint32_t m_loopSeq{};
   mutable std::mutex m_posesLock;
+  std::array<std::atomic<proto::PlayerId>, 8> m_seatMoving{};
   std::map<proto::PlayerId, pose::PoseTrack> m_poses;
   std::map<proto::NpcId, pose::PoseTrack> m_actorPoses; // m_posesLock
   std::map<proto::NpcId, proto::PoseState> m_actorOut;  // m_posesLock

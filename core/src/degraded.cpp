@@ -123,6 +123,9 @@ constexpr Info kCatalogue[] = {
     {"pose not playable", Degraded, Fallback,
      "a scene has a third-person animation of V that nothing plays on a puppet outside the "
      "scene: watched through the host's eyes, or hidden"},
+    {"seat move", Degraded, Fallback,
+     "the engine's entry of a seat did not seat a player's puppet: seated again at once, popping "
+     "into its seat"},
     {"scene camera missing", Degraded, Fallback,
      "a scene's camera body has no camera: our own eyes stay"},
     {"carried by placement", Degraded, Fallback,

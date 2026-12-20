@@ -358,16 +358,42 @@ seat|stream` (a seated puppet's hips: their height only, or its
   a song (no playback position to read or seek; the song is asked for by
   name) and the driver's volume (a per-player setting, left alone).
 - **Getting in and out of a car, every way.** (The hard exits and the car
-  rolling on with nobody at the wheel: `vehicle-combat.md`.) Today a puppet is mounted
-  and unmounted instantly, so it pops in and out of the seat. It must look
-  like the game: the enter and exit animations, and every way out:
-  - jumping out of a moving car (the bail-out roll), and the car rolling on
-    with nobody at the wheel until it stops;
-  - being thrown out or ejected by a crash, and dying at the wheel;
-  - the car exploding while someone sits in it, or being stolen by another
-    player;
-  - a motorbike's mount and dismount, and falling off one;
-  - leaving the session mid-drive (unplanned disconnects).
+  rolling on with nobody at the wheel: `vehicle-combat.md`.) Built
+  (2026-12-20, not run in game: scenario `seat-moves`): a puppet that
+  walked to a car standing still (within 6 m, slower than 1 m/s) is
+  mounted in its seat as before, then plays the car's own entry, the
+  vehicle's `OccupantSlots` workspot as V's vehicle state machine plays it
+  (`WorkspotGameSystem.MountToVehicle(car, body, 0, 0, n"OccupantSlots",
+  slot, [], n"default", …)`, `EnteringEvents.OnEnter`, final-2.51.reds
+  547557), its door opened (`VehicleExternalDoorRequestEvent`, as an NPC's
+  exit asks it); out by the door onto its feet, the car's exit
+  (`UnmountFromVehicle(car, body, false, …, n"default")`, as an NPC's exit,
+  476305), the seat's mount let go and our controller back once it is
+  over. Meanwhile its pose stream is off (`Runtime::SeatMoving`: its
+  player's carries the first-person entry), for the vehicle's authored
+  entry time (data package `Entering + SlideDuration`, held between 1 and
+  3 s). No slide: the AI's slide to a seat is what crashed a riding guest
+  (research `npcs.md` §13.154), and no AI action runs; only with the slide
+  guard on (`TandemNative.EngineOn("slide guard")`). After the entry the
+  body must sit mounted in the seat's workspot
+  (`WorkspotGameSystem.IsInVehicleWorkspot`), else it is seated again at
+  once (fallback `seat move`). Instantly as before: an arrival in a seat,
+  a change of seat, a moving car, the guard off, and a hard way out (a
+  `VehicleExit` of that player within 3 s): the bail roll, the throw, the
+  fall off a bike are its player's own body in the pose stream, and our
+  controller goes back on 0.1 s after (0.5 s otherwise). A bike is a
+  vehicle like any other: its mount and dismount are its own workspot's.
+  Rules: core `puppets::EnterMove`, `ExitMove`, `SeatMoveSeconds`,
+  `SeatMoveTook`, `ReattachDelay` (`puppet_rules.hpp`); scripts
+  `Seats.reds` (`LeaveSeat`, `SitDown`, `StartEntry`, `StartExit`,
+  `EndMove`), `Vehicles.reds` (`EnterSeat`, `ExitSeat`). Still to see in
+  game: that the entry plays on a body mounted instantly (else the
+  fallback says so), and how it reads beside the remote V's own timing
+  (its seat is sent at the start of its entry). Other ways out: blown out
+  of an exploding car is a hard way out (`vehicle-combat.md`); a car
+  taken by another player is a lend by its owner's word (`garage.md`); a
+  driver who vanishes leaves its car parked as it stood
+  (`vehicle-combat.md`, Consistency).
 
   The driver's game owns the car while it is driven. Once nobody drives
   it, the car (still moving) belongs to the host, which simulates it to a
