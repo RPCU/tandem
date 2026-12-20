@@ -2272,6 +2272,17 @@ struct TandemStory : Red::IScriptable {
 
   // ---- the story system's rules (story.hpp, "The story system's own
   // rules"): pure, they only convert and call core ----
+  // The carry of a watching guest's V in the host's vehicle: 0 its trunk
+  // body slot, 1 placed at a seat slot, 2 placed in its cabin.
+  static std::int32_t CarryWay(bool trunkSlot, bool trunkTaken, bool mountFailed,
+                               std::int32_t placeSlot) {
+    return static_cast<std::int32_t>(
+        story::CarryWay(trunkSlot, trunkTaken, mountFailed, placeSlot));
+  }
+  static Red::CName CarryPlaceSlot(std::int32_t index) {
+    const auto slot = story::CarryPlaceSlot(index);
+    return slot.empty() ? Red::CName() : Red::CName(std::string(slot).c_str());
+  }
   static bool FlagsDue(float now, float last) {
     return story::Every(now, last, story::kFlagsEvery);
   }
@@ -2842,6 +2853,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(LineValue);
   RTTI_METHOD(VoiceGender);
   RTTI_METHOD(StandInLine);
+  RTTI_METHOD(CarryWay);
+  RTTI_METHOD(CarryPlaceSlot);
   RTTI_METHOD(FlagsDue);
   RTTI_METHOD(PrivateDue);
   RTTI_METHOD(CompanionsDue);
