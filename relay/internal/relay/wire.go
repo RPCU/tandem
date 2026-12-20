@@ -451,7 +451,8 @@ func RegisterHostOpen(secret [SecretSize]byte, c Reply, nonce uint64) []byte {
 // RegisterHostOpenKeep builds an open host's registration asking for its
 // kept code: RegisterHostOpen's, then its keep secret (KeepSecret).
 func RegisterHostOpenKeep(secret [SecretSize]byte, c Reply, nonce uint64,
-	keep [KeepSecretSize]byte) []byte {
+	keep [KeepSecretSize]byte,
+) []byte {
 	b := RegisterHostOpen(secret, c, nonce)
 	b[4] = byte(typeRegisterHostOpenKeep)
 	copy(b[headerSize+SecretSize+5+ChallengeMACSize+8:], keep[:])
