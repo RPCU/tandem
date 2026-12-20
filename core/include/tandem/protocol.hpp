@@ -1968,7 +1968,23 @@ enum class CueKind : std::uint8_t {
   // hand travel in a byte each (v17): `at` is {ChargeLevel(level), the
   // hand, 0} (Endpoint::SendLocalCue makes it so).
   Charge = 4,
+  // A ground slam (a superhero landing, Berserk's): `at` where its wave
+  // starts, arg how far it reaches (the fall's share of its longest,
+  // 0..kSlamSteps). (v55)
+  Slam = 5,
+  // Chain lightning (TriggerAttackOnNearbyEnemiesEffector): arg
+  // kChainStart, `at` where the struck NPC was hit; then a kChainLink per
+  // NPC it jumps on to, `at` that NPC's chest, drawn from the start. (v55)
+  ChainLightning = 6,
+  // A cyberware explosion (InitiateCyberwareExplosionEffector): `at` the V,
+  // where it went off; arg 0. (v55)
+  CyberwareExplosion = 7,
 };
+inline constexpr CueKind kCueKindMax = CueKind::CyberwareExplosion;
+inline constexpr std::uint8_t kSlamSteps = 100;                // Slam's arg: 0..1 of its reach
+inline constexpr std::uint8_t kChainStart = 0, kChainLink = 1; // ChainLightning's arg
+// Whether a cue's arg is one its kind has.
+bool CueArgFits(CueKind kind, std::uint8_t arg);
 inline constexpr std::uint8_t kTraceLeftHand = 1;  // from the left hand's weapon
 inline constexpr std::uint8_t kTraceCharacter = 2; // it ended on a character (flesh, no decal)
 inline constexpr std::uint8_t kTraceNothing = 4;   // it hit nothing: `at` is as far as it flew
@@ -2055,6 +2071,9 @@ struct Install {           // Event channel
 enum class ThrowKind : std::uint8_t { Grenade = 0, Knife = 1, Launcher = 2, Smart = 3 };
 inline constexpr std::uint8_t kThrowSticky = 1, kThrowHoming = 2, kThrowCharged = 4,
                               kThrowQuick = 8;
+// The host's NPC threw it (a grenade, a knife; `npc` is the thrower, not
+// a target): the guests launch it from the NPC's proxy.
+inline constexpr std::uint8_t kThrowByNpc = 16;
 // Smart: the round left the weapon in the thrower's left hand (v16).
 inline constexpr std::uint8_t kThrowLeftHand = 32;
 struct Throw {
@@ -3235,17 +3254,24 @@ struct Fracture {
 // else is drawn and hurts nobody. Sensing stays each game's own (the game's
 // sensing code knows the local player only): a guest whose copy locked its
 // V says so, and the host's turret takes that V's puppet as a target.
+// A guest apart from the host (not linked with it) has the turrets of its
+// area spoken for by that area's owner (devices::TurretSpeaker): the
+// owner's turret fires (Idle, Aim, Shot with `player` its own, relayed by
+// the host to the players who see it), and the host passes a Seen or Lost
+// on to it, `player` the V seen (v55).
 enum class DeviceFireKind : std::uint8_t {
-  Idle = 0, // host: it follows nobody any more
-  Aim = 1,  // host: it turned to `target` (said again every second while it does)
-  Shot = 2, // host: one shot of its weapon at `target`
+  Idle = 0, // speaker (the host, or the area's owner): it follows nobody any more
+  Aim = 1,  // speaker: it turned to `target` (said again every second while it does)
+  Shot = 2, // speaker: one shot of its weapon at `target`
   Seen = 3, // guest: my copy of it has locked my V
   Lost = 4, // guest: ...and no longer has
 };
 struct DeviceFire {
   std::uint64_t entity{}; // the device's static id
   DeviceFireKind kind{};
-  PlayerId player{};      // Seen, Lost: whose V (set by the host from the connection)
+  // Seen, Lost: whose V; Idle, Aim, Shot: the speaker if not the host
+  // (set by the host from the connection)
+  PlayerId player{};
   TargetRef target;       // Aim, Shot: a player's V, a shared NPC, a placed entity (None: `at`)
   Vec3 at;                // Aim, Shot: where the target was on the host
   std::uint64_t timeUs{}; // Shot: host clock when it fired
