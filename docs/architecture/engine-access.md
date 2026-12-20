@@ -95,7 +95,7 @@ Layouts and hashes below were measured on 2.50.
 | crowd spawners (`crowd.cpp`) | 2843676965 (the crowd's enable), 1426265232 (the community update), 3834778093, 2891845843 (the disable and enable requests), 3508214325 (a manager's spawn, hooked), 2024542248 (a manager's update, its only caller) | the spawn's and the update's whole code by digest (2.51), before the hook is installed; the enable's 0x58 bytes (managers +0x640, count +0x650, +0x248, parked +0x670 +0x9C), the update's read of the active count (+0x6D4 at +0x9D); `gameCommunitySystem` 0x110 bytes (its crowd at +0xD0); at each use, the system's class, the crowd's vtable in the game's image and its slots +0x18, +0x20 the two requests (a mismatch turns the feature off) | where another game runs the street, our crowd still spawns there (`../research/engine/traffic-police.md` §13.158) |
 | node props (`nodeprops.cpp`) | 3963887076, 1233000486, 1000610741 (the instanced destructible, dynamic mesh and physical destruction nodes' own attach, vtable slot 0x168, hooked), 3903528408, 1183651866, 944970665 (their detach, slot 0x170, hooked; 2.50's `WorldNodeInstance_Attach`/`_Detach`, 3515291207 and 3473806907, are inlined in 2.51), 624308217 (`WorldNodeInstance_Initialize`), 2774868580 (`entPhysicalBodyInterface.GetTransform`), 1292248277 (the instanced node's hit listener: its break; hooked, a shielded instance's hit handed on as a wake alone), 1570510966 (a physics proxy's object) and 352523151 (the ragdoll's apply, in which 2.50's `PhysicsProxy_GetNumActors`, 1627852665, is inlined: the actor count is the object's vtable +0x48), 1392061280 (`entPhysicalDestructionComponent.CreatePhysicalBodyInterface`) | every code check at load, before the hooks: the detaches', the hit listener's, GetTransform's, the lookup's and the inlined actor count's code by digest; the instanced attach's reads of the proxy (+0x160), its node's count (+0xC4) and its notices (+0x222); the initialize's copy of the pose (+0x30, +0x40) and its node's handle (+0x60); the dynamic mesh node's read of its proxy (+0x108), the physical destruction node's (+0x1E8), a destruction component's (+0x310, put in its body's +0x40 with the actor at +0x44); RTTI: `worldInstancedDestructibleMeshNodeInstance` 0x230, `worldDynamicMeshNodeInstance` 0x1B0, `worldPhysicalDestructionNodeInstance` 0x240, `worldINodeInstance` 0x90, `entPhysicalBodyInterface` 0x48, `entPhysicalDestructionComponent` 0x340, `worldInstancedDestructibleMeshNode.instanceTransforms` +0xB8 and `.systemsToNotifyFlags` +0xB6; an instance noted only inside the engine's attach (+0x8C bit 0x04); at each use, an instance attached (+0x8C bit 0x20) whose vtable's slot 0x168 is its class's attach; a break only on an instance still present (+0x1F8) with a destruction controller (+0x168) and its listener (+0x100) whose vtable's slot 2 is the hit measured | props that are world nodes are not shared (`../research/engine/devices.md` §13.212, §13.312), nor the pieces of an entity's break (§13.222) |
 | crowd agents (`crowd.cpp` `MarkIfCrowdAgent`, `wheels_natives.cpp` `RunDisposals`, `CrowdSpawned` with `guards.cpp` `StubClassOf`) | 18551433 (the crowd's update, the agents' walk inlined in it on 2.51), 1160780740 (a manager's cleanup), 2024542248 (a manager's update), 4056026290 (the engine's spin lock, called), 951721852 (`RegisterEntity`: the drop mark, inlined there on 2.51, done by tandem the same way; 2.50's 1535907055, 3005747560, 2588612770 are gone), 2121601085 (`IsVehicleParked`: the stub's class read) | each function's whole code by digest (2.51); `IsVehicleParked`'s read at +0x2A (FindStub of the id +0x48, the state +0x30, its class +0xB8 compared with `<PARKED_CROWD>`), the layout `StubClassOf` reads through the dispose gate's checked FindStub; `RegisterEntity`'s inline mark at +0x60 (state +0x30, lock +0xD1, mark +0xD0) calling that spin lock; the crowd as `crowd spawners` checks it; at each use, a manager's agents (+0xD8, count +0xE4, 0x18 bytes, stub +0x10) read under its lock +0xF8, the stub's state +0x30 and its entity +0xA8 | none of our crowd's bodies the population system spawned is removed where another game runs the street (`../research/engine/vehicles.md` §13.192) |
-| npc rarity (`rarity.cpp`, `TandemNative.SetNpcRarity`, `Levels.reds` `ProxyRarity`) | 2703957113 (`gamePuppet.GetNPCRarity`'s native), 1543507853 (the rarity's stat modifiers onto the body, called: `void (gamePuppet *)`; 2.51 inlined the record read, 3567983931, into it) | `gamePuppet` 0x618; the native's read of the rarity (+0x588 at +0x08); the apply's checks of the record's id (+0x58C at +0x13, its length +0x590 at +0x23, read at +0x30), its list of the modifiers it put on (+0x578 at +0xB2) and its stats system (+0x568 at +0x215); at each call, a `gamePuppet` by RTTI, the record `NPCRarity.<name>` in TweakDB; the apply only on a body with none listed (size +0x584 = 0) and a stats system | an NPC's copy keeps the rarity its own body got (`../research/engine/combat.md` §13.223) |
+| npc rarity (`rarity.cpp`, `TandemNative.SetNpcRarity`, `Levels.reds` `ProxyRarity`) | 2703957113 (`gamePuppet.GetNPCRarity`'s native), 1543507853 (the rarity's stat modifiers onto the body, called: `void (gamePuppet *)`; 2.51 inlined the record read, 3567983931, into it) | derived from the code at startup ("Derived offsets", below): the rarity from the native's `mov eax,[rcx+X]` (2.51 +0x588), the record's id from the apply's test and read of it (+0x58C, both the same), its length byte 4 bytes on (+0x590), `mov r14,rcx` there, the list of the modifiers it put on (+0x578, its size 12 bytes in) and its stats system (+0x568), each within its function's first 0x20 to 0x260 bytes; every field inside `gamePuppet` as RTTI sizes it; at each call, a `gamePuppet` by RTTI, the record `NPCRarity.<name>` in TweakDB; the apply only on a body with none listed (size +0x584 = 0) and a stats system | an NPC's copy keeps the rarity its own body got (`../research/engine/combat.md` §13.223) |
 | rain wetness (`weather.cpp`, `TandemNative.SendWorld`, `FollowRainWetness`, `World.reds`) | 368513926 (the moisture's and puddles' integration), 606740149 (the weather system's update), 2502239461 and 1647125598 (`worldWeatherScriptInterface.GetRainMoisture`, `GetRainPuddles`'s natives): their code compared, none called | `worldRuntimeSystemWeather` 0x230, `worldWeatherScriptInterface` 0x50; the integration's reads of +0x108 (at +0x00) and +0x100 (+0x0E) and its stores to +0x100 and +0x104 (+0x89), the update's test of +0x84 (+0x9E), each getter's system at +0x40 and its override weight +0x120 (+0x03), its value +0x100 or +0x104 (+0x28); at each call, the interface by RTTI and the system behind it by its native type | a guest's wet streets and puddles stay its own rain's (`../research/engine/time.md` §13.341) |
 | ragdoll state (`ragdoll.cpp`, `TandemPresence.SendCorpse`, `LayCorpse`) | 352523151 (slot 53, called on a stand-in: 2.51 inlined 646325763 into it), 1828463752, 1570510966 | the bytes of the component's apply (its state at +0x58 and the ragdoll's id at +0x1F4 its only reads of the component; the state's transforms, size, at rest) and of the bodies' read (a ragdoll is type 0x0C), the read's lookup the one called; at each call, the component's vtable slot 53 the measured apply, the ragdoll's body count the one told | `corpse pose` per body: a copy lies as its own fall left it (`../research/engine/presence.md` §13.162) |
 | body slots (`slots.cpp`, `TandemBody.AddSlot`, `RenameSlots`) | — | `entSlotComponent` 0x1A0, `.slots` +0x120, `.fallbackSlots` +0x130; `entSlot` 0x30, `slotName` +0x0, `boneName` +0x8, `relativePosition` +0x10, `relativeRotation` +0x20; at each call, the name index at +0x150 (empty, or every slot's name leads to it; its allocator in the game's image) and no bindings at +0x140 yet (not attached); the name and id written through their RTTI properties; the same on 2.51 (§13.284) | `AddSlot` answers why not: a puppet's body has no `grapple` slot, a grappled NPC is held by the per-tick fallback (`../research/engine/stealth.md` §13.46) |
@@ -127,6 +127,46 @@ controller's own layouts (`animation.hpp`, `controller.hpp`: no RTTI class),
 the quest context's fields (+0xF8, read guarded for the trace and the phase
 notes only).
 
+## Derived offsets
+
+Milestone 12 (update resistance): an offset the engine's own code reads
+is taken from that code at startup, not compared with a number measured
+on one patch. `tandem/codescan.hpp` looks for a pattern (hex, `??` the
+displacement) in the first bytes of the function and reads it; every
+match must agree, and the feature checks the relations between its
+fields (the same field read two ways, a length byte beside its id, every
+field inside its RTTI class). A patch that moves the field, or the
+instruction inside its function, keeps the feature on; the log names the
+value when it is not 2.51's. Built for `npc rarity` (`rarity.cpp`
+`kDerived`); `engine_check.py` reads such tables (`derive`) and does the
+same search on the exe.
+
+Not derivable: what the plugin reads through the SDK's structs (the
+`static_assert`ed members: `entIComponent`, `animRig`, the slot component:
+compile-time, guarded by `PropertyAt` and `ClassSizeIs`), the layouts of
+objects no code we find reads at a known place (the quest context, the
+animation driver), and a function's signature. A class whose RTTI
+property moved turns its feature off with the new offset in the log;
+`tools/re/patch_diff.py` lists them all for the next build.
+
+## A new patch
+
+1. `tools/re/rtti_dump.py` on the new game (live), its exe and RED4ext's
+   new `cyberpunk2077_addresses.json` into a folder like `.cache/re`.
+2. `task patch:diff -- OLD NEW` (`tools/re/patch_diff.py`): the startup
+   checks OLD passed that NEW fails, by feature, each with the new value
+   where it can be found (a property's offset, a class's size, the same
+   bytes a few bytes off, a digest's code moved); tandem's hashes gone from
+   the address library; the classes and enums tandem names that changed
+   (an enum whose values moved is data on the wire or in a save: 2.51's
+   `gamedataStatType`, `release.md`). Exit 0: nothing tandem uses
+   changed. Run on 2.50 → 2.51: 0 of 2.51's checks fail, 42 named classes
+   or enums changed (the device classes' fields 0x10 down, `entIPlacedComponent.worldTransform`
+   gone, `gamedataStatType` 94 values moved); 2.51 → 2.50: 111 checks fail
+   in 19 features, 17 of them with the bytes found nearby.
+3. Until `compat::kGame` is bumped, a newer game runs behind those checks
+   (`release.md`, "A newer game", the `game version` state).
+
 ## Verifying
 
 - **Offline, before any game**: `task engine:check` (`tools/re/engine_check.py`)
@@ -138,8 +178,8 @@ notes only).
   consumed fails it, with or without the exe (CI runs it on the sources
   only): a new kind of check gets its reader there. Not read: the PhysX
   methods (`forceguard.cpp`, no `PhysX3_x64.dll` in the cache), the SDK's
-  `sizeof(anim::Rig)`. On 2.51 (2026-12-15): 121 code checks, 86 layout
-  checks, 96 hashes, none differ; on 2.50's exe only 10 of the code checks
+  `sizeof(anim::Rig)`. On 2.51 (2026-12-19): 121 code checks, 85 layout
+  checks, 97 hashes, none differ; on 2.50's exe only 10 of the code checks
   pass, as they must.
 - The 2.50 functions 2.51 inlined, which the SDK series and RED4ext's
   Compat250 redo in C++: `tools/re/compat250_check.py` (same task) runs each

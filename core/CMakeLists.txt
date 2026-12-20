@@ -59,6 +59,7 @@ add_library(tandem_core STATIC
   src/lagcomp.cpp
   src/elsewhere.cpp
   src/compat.cpp
+  src/codescan.cpp
   src/degraded.cpp
   src/degraded_rules.cpp
   src/notices.cpp

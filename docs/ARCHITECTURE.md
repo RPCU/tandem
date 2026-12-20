@@ -311,7 +311,7 @@ each subsystem its topic file's open problems.
 | 9 | First release | a zip two friends install and play from (✓ 0.2.0, 2026-12-07: patch 2.50, protocol 45; 0.2.1 the same day, trade on by default; `release.md`) |
 | 10 | Patch 2.51 | tandem plays on 2.51 (exe 3.0.88.65183, out 2026-12-08) (branch `game-2.51`: engine access ported offline, reviewed against the exe and live memory; RED4ext.SDK's address table ported (25 hashes, `plugin/sdk-patches`), Codeware ported by us; RED4ext, Codeware, TweakXL load on 2.51; to do: the regression sweep on 2.51, the release) |
 | 11 | One install | the release zip installs tandem and the mods it needs in one extraction: RED4ext, Codeware, TweakXL (built here from pinned sources with our patches, `deps.md`) and redscript (built and packed on `game-2.51`; in game with 10) |
-| 12 | Update resistance | a game patch costs a check, not a port: the exact version gate relaxed behind startup self-checks, offsets derived at startup, a tool that diffs two patches (not started) |
+| 12 | Update resistance | a game patch costs a check, not a port: the exact version gate relaxed behind startup self-checks (a newer game runs as the `game version` state, `release.md`), offsets derived at startup where the engine's code reads them (`npc rarity`; `engine-access.md`, "Derived offsets"), a tool that diffs two patches (`task patch:diff`, "A new patch") (built 2026-12-19, offline; not run on a real newer patch) |
 
 Alongside every milestone from 2 on: the simulated second game (record,
 replay, scripted players, network shaping) covers what that milestone

@@ -251,7 +251,11 @@ constexpr Info kCatalogue[] = {
     // A partner's V in a street car never said taken (Seats.reds OwnCar).
     {"taken car copied", Degraded, Fallback,
      "a partner got into a street car whose taking we never heard: a copy of its car stands in "
-     "that car's place"},
+     "that car's place"}, // A game newer than the one this build was checked on (compat::Check,
+    // main.cpp CheckInstallation): run behind the engine's self-checks.
+    {"game version", Degraded, State,
+     "this game is a newer patch than tandem was checked against: what its startup checks found "
+     "changed is off, the rest runs unproven"},
 };
 
 std::size_t OrderOf(std::string_view id) {

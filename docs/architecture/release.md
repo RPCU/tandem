@@ -172,15 +172,15 @@ bt` and a player's crash need the `.pdb` of the exact build.
 `CheckInstallation` (`main.cpp`) runs once when RED4ext loads the plugin,
 logs what it found, and keeps it in `Runtime::installation`.
 
-| Checked                           | How                                                                         | When it fails                                  |
-| --------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------- |
-| the game is patch 2.51            | the executable's file version is `compat::kGame` (3.0.88.65183, patch 2.51) | co-op off                                      |
-| RED4ext ≥ 1.31.1                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                      |
-| Codeware ≥ 1.22.0                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                      |
-| TweakXL ≥ 1.13.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                      |
-| redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more) |
-| tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                          | co-op off                                      |
-| a version that cannot be read     | a DLL without a version resource                                            | a line in the log                              |
+| Checked                           | How                                                                         | When it fails                                                                                                                                      |
+| --------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the game is patch 2.51            | the executable's file version is `compat::kGame` (3.0.88.65183, patch 2.51) | older, or another major version: co-op off; newer (same major): the `game version` state, each engine feature behind its own startup check (below) |
+| RED4ext ≥ 1.31.1                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                                                                                                                          |
+| Codeware ≥ 1.22.0                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
+| TweakXL ≥ 1.13.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
+| redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more)                                                                                                     |
+| tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                          | co-op off                                                                                                                                          |
+| a version that cannot be read     | a DLL without a version resource                                            | a line in the log                                                                                                                                  |
 
 ArchiveXL is read and reported, never required: tandem ships no archive.
 
@@ -216,6 +216,20 @@ movement, pose stream, quest nodes, quest freeze) blocks the same way, with
 its own sentence in `Runtime::Problems` (`degraded::CoreProblem`, shown in
 the player's language by `TandemDegradedSay.CoreText`); it is known at the
 first frame, so the hooks stay, passing through.
+
+**A newer game** (milestone 12, update resistance): a file version above
+`compat::kGame` with the same major part is not refused. `compat::Check`
+words it (`Startup::unverified`), `CheckInstallation` registers the
+`game version` state (`degradations.md`: the player, the other players
+and every scenario see it) and the hooks go in as on 2.51: every engine
+feature runs only past its own startup check (`engine-access.md`: the
+hash in the new address library, the layouts by RTTI, the code by its
+bytes), a core one off is no session. What no check sees: a function's
+signature found by hash (`engine-access.md`, the list at its end), an enum
+that moved (2.51's `gamedataStatType`, below: a trade's item stats
+between two patches, a V record of another patch, which waits). Before
+calling a new patch supported, run `tools/re/patch_diff.py` on its exe
+(`engine-access.md`, "A new patch"), then bump `kGame`.
 
 **Co-op off** (`Runtime::Blocked`) means: no hook is installed (the game
 runs as without tandem), `Runtime::Choose` refuses any session (so
