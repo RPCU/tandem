@@ -62,7 +62,10 @@ if [ "${1:-}" = --golden ]; then
   if [ ! -f "$then_bundle" ]; then
     mkdir -p "$work/then"
     git -C "$root" archive "$rev" scripts/tandem | tar -x -C "$work/then"
-    TANDEM_BUNDLE_OUT=$then_bundle "$root/tools/scripts-check.sh" "$work/then/scripts/tandem" >&2
+    # (Its bundle alone: 0.5.32's, what the VM runs; an older REV need not
+    # compile on redscript 1.0.)
+    TANDEM_REDSCRIPT_VERSIONS=0.5.32 TANDEM_BUNDLE_OUT=$then_bundle \
+      "$root/tools/scripts-check.sh" "$work/then/scripts/tandem" >&2
   fi
   "$vm/bin/redscript-sh" "$then_bundle" "$work/none" --golden "$@" >"$work/then.log" 2>"$work/then.err"
   entries=$(grep -c '^E ' "$work/now.log" || true)
