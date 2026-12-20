@@ -2062,7 +2062,7 @@ TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context
   CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12})).has_value());
   CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .delayMs = kNpcVoiceMaxDelayMs + 1}))
                   .has_value());
-  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = 4})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = 8})).has_value());
   // A voice trigger (protocol 27): its base name, the variation the owner's
   // audio picked and their number; still small.
   const NpcVoice trigger{.npc = 12,
@@ -2081,6 +2081,31 @@ TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context
   CHECK_FALSE(
       Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceTrigger, .voContext = 4}))
           .has_value());
+  // A dialog line the engine started on the NPC (protocol 55): its string
+  // id, its VO context and expression; still small.
+  const NpcVoice spoken{.npc = 12,
+                        .context = 0x14CA'C22F'732B'6000ULL,
+                        .flags = kVoiceLine,
+                        .voContext = 1,
+                        .expression = 0};
+  RoundTrips(spoken);
+  RoundTrips(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine, .expression = 11});
+  CHECK(Encode(spoken).size() < 24);
+  // An expression only on a line, within locVoiceoverExpression; a line is
+  // no trigger and has no variation.
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .expression = 2})).has_value());
+  CHECK_FALSE(
+      Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceTrigger, .expression = 2}))
+          .has_value());
+  CHECK_FALSE(
+      Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine, .expression = 12}))
+          .has_value());
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine | kVoiceTrigger}))
+                  .has_value());
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine, .variation = 1}))
+                  .has_value());
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine, .voContext = 4}))
+                  .has_value());
 }
 
 TEST_CASE("a summoned car survives encoding: reliable, small, appended, one form for none") {

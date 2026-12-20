@@ -2163,6 +2163,20 @@ TEST_CASE("referee: an NPC's voice line is its owner's word, about an NPC it sho
   CHECK(Rules(guest).empty());
   guest.Received(1, proto::NpcVoice{.npc = 7, .context = 0x97, .variation = 2}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+  // A dialog line the engine started on it (protocol 55); an expression
+  // locVoiceoverExpression does not know.
+  guest.Received(1,
+                 proto::NpcVoice{.npc = 7,
+                                 .context = 0x14CAC22F732B6000ULL,
+                                 .flags = proto::kVoiceLine,
+                                 .voContext = 1,
+                                 .expression = 2},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(
+      1, proto::NpcVoice{.npc = 7, .context = 0x96, .flags = proto::kVoiceLine, .expression = 40},
+      kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
   // Gone from our view: its owner's lines are for the games that show it.
   guest.Received(1, proto::NpcGone{.npc = 7, .reason = proto::kGoneAway}, 2 * kSecond);
   guest.Received(1, proto::NpcVoice{.npc = 7, .context = 0x99}, 5 * kSecond);

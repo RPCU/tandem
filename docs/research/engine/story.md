@@ -3287,3 +3287,27 @@ unless tagged otherwise.
   shows first: the set's rig against the puppet's face component's
   (`entAnimatedComponent.rig`; the code refuses a set on another rig),
   then the mouth on screen.
+
+### 13.404 A dialog line the scene system voices is an event queued on its speaker (2026-12-20, the 2.51 exe: `tools/re/xref.py`, Ghidra; not run)
+
+For NPC lines the engine starts (`npcs.md`, "Voices", `kVoiceLine`).
+[2.51-offline]
+
+- `gameaudioeventsDialogLine` (0x68, `redEvent`, vtable `0x14475e638`,
+  `data` an `audioDialogLineEventData` at +0x40: `stringId`, `context`,
+  `expression`, `isPlayer`, `isRewind`, `isHolocall`, `customVoEvent`,
+  `seekTime`, `playbackSpeedParameter`) is built in three places: its
+  RTTI constructor, `0x142eebc50` (2891796383) and code at `0x142f7bcd2`,
+  both in the scene system. `gameaudioeventsStopDialogLine` (0x50,
+  vtable `0x14475efc8`) likewise (`0x142eebed0`, `0x142f7c7cb`).
+- `0x142eebc50` fills the data (the string id at +0x40, context and
+  expression +0x48/+0x49, `isPlayer` +0x50 from the speaker against the
+  player, the seek and speed +0x60/+0x64) and, unless its last argument is
+  set, **appends the event to the speaker entity's event queue** (entity
+  +0xD8, under the spin lock at +0x133, skipped while the entity's status
+  +0x156 is 6 or 7: detached): the same queue `Entity.QueueEvent` fills,
+  so a `cb func` on the speaker's class with that event hears every line
+  the scene system voices on it, a voiceset's bark and a community chat's
+  as a story scene's. With the last argument set, the event goes to the
+  audio system directly (`0x140a0abc0` on a global's +0x140 +0x230; which
+  lines: not traced, the holocall path [unverified]).

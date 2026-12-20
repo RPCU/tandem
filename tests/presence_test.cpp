@@ -584,3 +584,24 @@ TEST_CASE("a material on a puppet's weapons follows its hands") {
   // A second pistol drawn into the left hand.
   CHECK(WeaponMaterialMoves(10, 0, 10, 21) == presence::kWeaponOnLeft);
 }
+
+TEST_CASE("a dialog line reaching a body by two paths is voiced once") {
+  presence::HeardLines heard;
+  constexpr std::uint64_t kLine = 0x14CAC22F732B6000ULL;
+  CHECK(heard.First(kLine, 1'000'000));
+  // Its owner's NpcVoice line after scene replay's SceneLine: left.
+  CHECK_FALSE(heard.First(kLine, 1'500'000));
+  CHECK(heard.Heard(kLine, 2'000'000));
+  CHECK(heard.First(kLine + 1, 2'000'000));
+  // Said again long after (a repeated bark): voiced again.
+  CHECK(heard.First(kLine, 1'000'000 + presence::HeardLines::kWindowUs));
+  // No line: never voiced by this rule.
+  CHECK_FALSE(heard.First(0, 1'000'000));
+  CHECK_FALSE(heard.Heard(0, 1'000'000));
+  // Bounded: the oldest goes first.
+  presence::HeardLines many;
+  for (std::uint64_t i = 1; i <= presence::HeardLines::kMax + 1; ++i)
+    CHECK(many.First(i, 1'000'000));
+  CHECK_FALSE(many.Heard(1, 1'000'000));
+  CHECK(many.Heard(presence::HeardLines::kMax + 1, 1'000'000));
+}

@@ -670,11 +670,31 @@ NPC's own voice. A proxy has no brain to start them.
   our own game's audio picks for a proxy cannot be held back (an event)
   and is heard beside the owner's: counted (`a proxy's own` in the
   report; the first logged) to learn whether it happens.
+- **Dialog lines the engine starts** (protocol 55, not run in game): a
+  line of a scene the owner's game runs on its NPC (a community chat, a
+  voiceset's or a street story's scene, a quest scene no player is in)
+  reaches the NPC as a third event, the audio's `DialogLineEvent`
+  (`gameaudioeventsDialogLine`, queued on the speaker by the scene
+  system's line handler: research `story.md` §13.404). A third handler
+  (`OnTandemDialogLine`) queues each (`QueueNpcLine`, queue only; a V's
+  line, `isPlayer`, is left out); the tick sends one of our shared NPCs'
+  as `NpcVoice` with `kVoiceLine` (`context` the line's string id,
+  `voContext` and `expression` its own), under the same limits; every
+  proxy queues the same `DialogLineEvent` on itself, so its own voice
+  says it in its game's language and the game's chatter widget shows it.
+- **One voice a line**: a line can reach a body by several paths (scene
+  replay's `SceneLine` and the owner's `NpcVoice` line for the host's
+  scenes, a listen-in's `ListenLine`, the engine's own scene on a proxy).
+  Each game keeps the lines voiced in the last 30 s
+  (`presence::HeardLines`, `TandemPresence.FirstVoicing`): the first path
+  voices it, the others leave it (`Scenes.reds` `OnVoice`, `Listen.reds`
+  `Voice`, `NpcVoices.reds` `SaySpoken`); a line we voiced from another
+  game's word is never sent back (`SendSpoken`).
 - **Not covered**: `answeringEntityID` (a squad's reply to another NPC:
   sent with none) and the trigger event's 20 unnamed bytes (`+0x50`, from
-  the audio system's request: left zero, §13.172). Scene lines are scene
-  replay's (`SceneLine`, the dialog line event queued on the speaker's
-  proxy: `scene-replay.md`), barks of a scene too.
+  the audio system's request: left zero, §13.172). Scene lines are also
+  scene replay's (`SceneLine`, the dialog line event queued on the
+  speaker's proxy: `scene-replay.md`), with their subtitles and timing.
 - **Their subtitles** are each game's own: the chatter widget
   (`ChattersGameController`) shows an overheard line from the same
   `UIGameData.ShowDialogLine` board the game fills when a voice plays, by

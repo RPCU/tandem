@@ -281,6 +281,7 @@ found through this table, each number once.
 | 13.401 | A vehicle's glass: the scripts' way to break a pane, none to read one | `vehicles.md` |
 | 13.402 | A car's radio is the game's station: song by name, no position | `vehicles.md` |
 | 13.403 | A V's line's own clip without a scene: the facial mixer slot's fields and per-frame time, `entSceneAnimSetEvent`'s null target (every animated component), the clip names and English set in the scene's screenplay and player actors, the lipmap's path | `story.md` |
+| 13.404 | A dialog line the scene system voices (`0x142eebc50`, 2891796383) is a `gameaudioeventsDialogLine` appended to its speaker's event queue (entity +0xD8): a `cb func` on the speaker hears every line, a voiceset's or a chat's too | `story.md` |
 
 ## Top traps (one line each)
 

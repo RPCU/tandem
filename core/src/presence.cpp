@@ -474,3 +474,25 @@ std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool 
   return kSeatDeathSlumped;
 }
 } // namespace tandem::presence
+
+namespace tandem::presence {
+bool HeardLines::Heard(std::uint64_t line, std::uint64_t nowUs) const {
+  return line != 0 && std::ranges::any_of(m_heard, [&](const auto &entry) {
+           return entry.first == line && nowUs - entry.second < kWindowUs;
+         });
+}
+
+bool HeardLines::First(std::uint64_t line, std::uint64_t nowUs) {
+  if (line == 0)
+    return false;
+  if (Heard(line, nowUs))
+    return false;
+  std::erase_if(m_heard, [&](const auto &entry) {
+    return entry.first == line || nowUs - entry.second >= kWindowUs;
+  });
+  if (m_heard.size() >= kMax)
+    m_heard.erase(m_heard.begin());
+  m_heard.emplace_back(line, nowUs);
+  return true;
+}
+} // namespace tandem::presence

@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace tandem::presence {
@@ -335,4 +336,23 @@ std::uint32_t WeaponMaterialMoves(std::uint64_t oldRight, std::uint64_t oldLeft,
 inline constexpr std::int32_t kSeatDeathSlumped = 1, kSeatDeathDriverFighting = 2,
                               kSeatDeathThrown = 3;
 std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool fighting);
+
+// A dialog line voiced on this game (npcs.md, "Voices"): one line may reach
+// a body by several paths (the engine's own scene on it, scene replay's
+// SceneLine, a listen-in's ListenLine, its owner's NpcVoice line); the
+// first voices it, the others leave it. Game thread.
+class HeardLines {
+public:
+  // How long a line stays heard (longer than a line runs).
+  static constexpr std::uint64_t kWindowUs = 30'000'000;
+  static constexpr std::size_t kMax = 256;
+  // Whether `line` (a string id, never 0) was not heard in the last
+  // kWindowUs; it is heard from now. 0 is never heard.
+  bool First(std::uint64_t line, std::uint64_t nowUs);
+  // Whether it was heard, without marking it.
+  bool Heard(std::uint64_t line, std::uint64_t nowUs) const;
+
+private:
+  std::vector<std::pair<std::uint64_t, std::uint64_t>> m_heard; // line, when
+};
 } // namespace tandem::presence
