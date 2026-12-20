@@ -11,6 +11,7 @@
 #include "engine/access.hpp"
 #include "engine/casts.hpp"
 #include "engine/conversations.hpp"
+#include "engine/lipsync.hpp"
 #include "engine/mappins.hpp"
 #include "engine/posestream.hpp"
 #include "engine/prefabs.hpp"
@@ -26,6 +27,7 @@
 
 #include "tandem/carryover.hpp"
 #include "tandem/interact.hpp"
+#include "tandem/lipsync.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/owncontent.hpp"
 #include "tandem/story.hpp"
@@ -2067,6 +2069,22 @@ struct TandemStory : Red::IScriptable {
     if (SceneRigs() || !entity)
       engine::BindPoseRig(npc, proto::kRigFace, true, entity);
   }
+  // A V's line on its puppet: its own lipsync clip on the puppet's face
+  // (engine/lipsync.hpp). `listen`: a line of `player`'s listen-in scene,
+  // else of the host's scene; `body` 1 female, 2 male (VoiceGender's).
+  static void LipsyncSpeak(Red::Handle<Red::ent::Entity> speaker, std::uint64_t line,
+                           std::uint32_t player, bool listen, std::int32_t body, float seek,
+                           Red::CString voiceLanguage) {
+    auto &story = Story::Get();
+    const auto scene = listen ? story.Listen().SceneOf(static_cast<proto::PlayerId>(player))
+                              : story.Replay().State().scene;
+    engine::LipsyncSpeak(speaker, line, scene,
+                         lipsync::FemaleFirst(body, Runtime::Get().config.sceneVoiceGender), seek,
+                         voiceLanguage.c_str());
+  }
+  static void LipsyncStop(Red::EntityID speaker, std::uint64_t line) {
+    engine::LipsyncStop(speaker.hash, line);
+  }
   static void FaceBind(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity) {
     if (SceneRigs() || !entity)
       engine::BindPoseRig(npc, proto::kRigFace, false, entity);
@@ -2532,6 +2550,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(SceneSpeakers);
   RTTI_METHOD(FaceSource);
   RTTI_METHOD(FaceBind);
+  RTTI_METHOD(LipsyncSpeak);
+  RTTI_METHOD(LipsyncStop);
   RTTI_METHOD(ActorsClear);
   RTTI_METHOD(SceneReport);
   RTTI_METHOD(LineId);

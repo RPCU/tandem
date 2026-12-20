@@ -3135,3 +3135,74 @@ For `elsewhere.md`'s open line (inventory 80). Other worlds are told by the
   body. Not added to the detector; no exception entry (no moment needs
   one). To confirm on two games: `story-probe-moment-cutscene` on a save
   at q116 or q306.
+
+### 13.394 A V's line's own clip without a scene: what the facial mixer slot reads, where the set and the names are, and the set's attach (2026-12-20, the 2.51 exe: `tools/re`, Ghidra; the cooked `q105_00_holocall_judy.scene` read with `tools/archive/cr2w.py`; not run)
+
+Continues §13.331; what `engine/lipsync.cpp` is built on. [2.51-offline]
+unless tagged otherwise.
+
+- **The slot's fields** (`0x1407ce090`, 3272485395, the fill): from an
+  `animMixerSlotParams` entry (0x58) the slot takes the clip by the name
+  at +0x00, else +0x08 (`0x1409a0410`, name lookup in the listener's set
+  context), then slot +0x1C ← entry +0x14, +0x18 ← +0x10, +0x20 ← +0x1C,
+  +0x24 ← +0x20, +0x28 ← +0x24 (0 when byte +0x48 is set), +0x2C the
+  clip's `duration` (`animAnimation` +0x98).
+- **How the lipsync slot plays** (the facial node's sample,
+  `0x1407d2780`, 1243097888, vtable slot 37 of `0x1444ac120`): only on a
+  frame whose node byte +0x200 is set (the listener sets it when the
+  params had entries; the sample clears it after each frame), with slot
+  +0x28 > 0 as its weight, sampling the clip at slot +0x1C
+  (`0x1409a10f0`). Slot +0x18…+0x24 feed the clip's events
+  (`0x1407cdfc0`, only when +0x24 > 0). The lipsync slot is not advanced
+  by the node (`0x1407cde70` runs on the looped slots only): **the time
+  comes with each batch, so params are pushed every frame of the line**,
+  as the scene's dialog event does while it runs; a frame without one
+  leaves the mouth to the rest of the graph.
+- **The scene's entry** (`0x142f208d0`, 2980327566): a copy of the
+  command's +0x20…+0x78, then the names (the scene's `scnAnimName`
+  first, swapped by the performer's byte +9), +0x38 the facial byte,
+  +0x24 the 0xB0 entry's +0x18 (the weight), +0x48/+0x50 the name's type;
+  for a lipsync entry with a time, +0x10 and +0x14 both set to it plus an
+  audio latency term (`fRam0x144d325f0` × a constant).
+- **`entSceneAnimSetEvent`'s handler** (`0x1418b2ea0`, 3789299141) is two
+  tail calls: +0x50 set: `0x1418b2c70(controller, &event+0x40, target 0)`;
+  clear: `0x1418b2dd0` (the remove list, controller +0xE8). The sets'
+  element (0x18): a `Handle<animAnimSet>` (instance, ref count) and a
+  byte, matched together on remove; what the byte means: not traced (0
+  used). The controller's flush `0x1418b23d0` (1129126086) hands each list
+  to every component of its entity that is an animated one, through its
+  animation object (component +0x40/+0x48): `0x14183bde0` adds each set
+  (a count per set and byte; a target that is neither null nor that
+  component skips it), `0x14183c320` removes. **A null target: every
+  animated component of the entity takes the set**, the face's among them.
+- **`entAnimGraphCustomDataEvent`'s handler** (`0x1418b2c30`, 2286886888)
+  passes its +0x40/+0x48 handle to `0x1418ae8f0` with the bool 0. Both
+  events reach the controller queued on the entity, as `AnimExternalEvent`
+  does (`Entity.QueueEvent`, vanilla `final.reds`).
+- **The set and the clip names are in the scene** (the cooked
+  `base\quest\main_quests\part1\q105\scenes\q105_00_holocall_judy.scene`,
+  read offline) [2.5-static]: `screenplayStore.lines[]`
+  (`scnscreenplayDialogLine`, 0x28) names each line's clips,
+  `maleLipsyncAnimationName` `m_14CAC22F732B6000` and
+  `femaleLipsyncAnimationName` `f_14CAC22F732B6000` for `locstringId`
+  1498223335105585152 (0x14CAC22F732B6000: `<m|f>_` and the locstring
+  id in 16 hex digits), its `speaker` an actor id; `playerActors[]`
+  (`scnPlayerActorDef`, 0x100: `actorId` 1, `voicetagId`
+  1103967280742240864, `lipsyncAnimSet` +0xD8 id 1) indexes
+  `resouresReferences.lipsyncAnimSets[]` (`scnLipsyncAnimSetSRRef`,
+  0x20: `asyncRefLipsyncAnimSet` +0x18), here
+  `…\q105\scenes\lipsync\en\q105_00_holocall_judy\v.anims` (and
+  `judy.anims` for the NPC): the scene names its English sets.
+- **The lipmap's path** (`0x142f12e00`, 1488657506, 2.51's
+  `Localization_LoadLipsyncs`; `0x140356ae4` on 2.50, called once from
+  `0x1402c92f4`): `base\localization\` + the language string at the
+  localization settings' +0x198 + `.` + `lipmap`, loaded into the
+  manager's +0x180/+0x188; the voice-over setting's values are codes such
+  as `ru-ru` (vanilla `final.reds`, `/language VoiceOver`). That the
+  lipmap's `scenePaths` are the scenes' path hashes (the key the per-actor
+  load binary searches, `instance+0xB8`): not traced, [unverified]; an
+  English voice does not need it.
+- Not seen in a running game: any of it played. What `lipsync-host-line`
+  shows first: the set's rig against the puppet's face component's
+  (`entAnimatedComponent.rig`; the code refuses a set on another rig),
+  then the mouth on screen.

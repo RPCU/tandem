@@ -11,6 +11,7 @@
 #include "crowd.hpp"
 #include "guards.hpp"
 #include "hooks.hpp"
+#include "lipsync.hpp"
 #include "look.hpp"
 #include "mappins.hpp"
 #include "nodeprops.hpp"
@@ -87,6 +88,7 @@ constexpr std::string_view kOrder[] = {
     feature::kKinematicForceGuard,
     feature::kTargetingGuard,
     feature::kRainWetness,
+    feature::kLipsync,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -280,6 +282,7 @@ void CheckAccess() {
   CheckScenePrivacy();
   CheckConversations();
   CheckStoryChoices();
+  CheckLipsync();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())

@@ -1,9 +1,9 @@
 # Soak: the game as a guest of the simulated host (PERSONA, default companion; SEED; MINUTES, default 10): its NPCs fight, its story plays, nothing the referee rejects either way
 # shellcheck shell=bash disable=SC2317
 ensure join
-# The host's V lines voiced on its puppet: the mouth does not follow them,
-# an engine limit (a line's lipsync plays only inside its own scene:
-# fpp-poses.md, "V's face").
+# The host's V lines voiced on its puppet: mock ids, in no scene's
+# screenplay, so their clips are not played on its face (fpp-poses.md,
+# "V's face").
 allow_fallback 'v lipsync'
 # A conversation listened in waits on its owner's choice: its picks are
 # read, not its options, an engine limit (the game's one choice widget:

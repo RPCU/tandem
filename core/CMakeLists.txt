@@ -30,6 +30,7 @@ add_library(tandem_core STATIC
   src/owncontent.cpp
   src/scene.cpp
   src/listen.cpp
+  src/lipsync.cpp
   src/rigpose.cpp
   src/combat.cpp
   src/interpolation.cpp

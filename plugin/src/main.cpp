@@ -10,6 +10,7 @@
 #include "engine/forceguard.hpp"
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
+#include "engine/lipsync.hpp"
 #include "engine/nodeprops.hpp"
 #include "engine/pose.hpp"
 #include "engine/posestream.hpp"
@@ -123,6 +124,8 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   tandem::plugin::engine::RunCrowdSpawners();
   // The riders of our crowd cars near another V (Traffic.reds Riders).
   tandem::plugin::engine::RunRiderSpawns();
+  // A V's line on its puppet's face: each line's lipsync clip, at its time.
+  tandem::plugin::engine::RunLipsync();
   // Once, at the first frame: what of the engine this game lets us use
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
   if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked()) {
