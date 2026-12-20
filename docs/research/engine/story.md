@@ -3091,3 +3091,47 @@ last point.
   whatever its run had put in the others, up to 4096 signals per freeze's
   end. It calls `0x142c42cc0` on it after `ExecutePath` now (a hash, found
   with `CreateContext`; missing: the freeze stays off).
+
+### 13.393 Blackwall, Songbird's cyberspace and Mikoshi: what tells another world there (2026-12-20, every cached quest phase and scene of q110, q113 to q116, q201, q303 to q307 in the 2.51 archive cache, read with `tools/archive/cr2w.py`, their status effects and restrictions resolved in the 2.51 TweakDB, `tools/archive/tweakdb.py`; final.reds 2.51; not run)
+
+For `elsewhere.md`'s open line (inventory 80). Other worlds are told by the
+`Braindance` blackboard, a status effect tagged `Cyberspace` or
+`CyberspacePresence`, a `*Cyberspace` district, a replacer record
+(`Elsewhere.reds`). All [2.5-static].
+
+- **The tagged restriction is the base game's alone**:
+  `GameplayRestriction.Cyberspace` (tags `Cyberspace`, `CyberspacePresence`,
+  `Tier2Locomotion`, `BlockAllHubMenu`, `NoScanning`, `NoRadialMenus`,
+  `NoZooming`, `NoPhone`, `ForceStand`…) is set by
+  `q110_cyberspace_manager.questphase` only, beside
+  `questSetCyberspacePostFX_NodeType` (the datamosh) and a player status
+  effect. The districts `Coastview_q110Cyberspace`,
+  `CorpoPlaza_q201Cyberspace` and `LittleChina_Q101Cyberspace`
+  (`gamedataDistrict`) are the other base-game ones; none is Mikoshi's or
+  Phantom Liberty's.
+- **Mikoshi** (q116): `q116_cyberspace.questphase` swaps V for Johnny
+  (`questReplacer_NodeType`, `#johnny_replacer`: the replacer test already
+  holds) and adds `GameplayRestriction.NoPhone`; `q116_04_mikoshi_intro`
+  and `q116_05_mikoshi.scene` add `ForceStand`, `NoJump`, `NoScanning`,
+  nothing tagged as another world, no district. Their moment is told by
+  the scene tier (the posture rule: watched).
+- **Phantom Liberty** (q303 to q307, the cached files): no status effect
+  or restriction tagged `Cyberspace` or `CyberspacePresence`, no
+  `questSetCyberspacePostFX`, no district, no replacer. Songbird's
+  Blackwall channeling (`q306_04b_blackwallchanneling.questphase`) runs
+  `questTimeDilation_World` and fact checks; its other cyberspace moments
+  (`q305_07_brain_hack.scene` and the like) add only breathing camera
+  effects (`BreathingHeavy`, tag `CameraAnimation`) and generic
+  restrictions. The concert's braindance (`q303_06d_concert_braindance`)
+  is a braindance (the blackboard). The `BlackwallMark` and
+  `BlackwallBrainMeltDeathAnimation` tags are on NPCs (the Blackwall
+  gateway's power, final.reds 2.51:427630, :462480), not on V.
+- **What follows**: no generic signal marks these three as another world;
+  each plays as a scene, which the moment rule already reads (scene tier,
+  the `CameraAnimation` tag, restrictions), so a guest beside the host
+  watches them as any moment. What another world adds beyond that (the
+  body kept where it was, the others' puppets hidden from a V away) does
+  not apply: V's entity is the scene's camera there, not flown away from a
+  body. Not added to the detector; no exception entry (no moment needs
+  one). To confirm on two games: `story-probe-moment-cutscene` on a save
+  at q116 or q306.
