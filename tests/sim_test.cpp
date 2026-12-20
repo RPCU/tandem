@@ -322,7 +322,7 @@ TEST_CASE("sim: the default story says every story message within a fuzz seed") 
       ++said[name];
       first.try_emplace(name, t);
       if (const auto *journal = std::get_if<proto::Journal>(&outgoing.message);
-          journal && journal->entries.size() > 1)
+          journal && !journal->snapshot && journal->entries.size() > 1)
         for (std::size_t i = 1; i < journal->entries.size(); ++i)
           replies.insert(journal->entries[i].hash);
       if (std::holds_alternative<proto::QuestReward>(outgoing.message) ||
