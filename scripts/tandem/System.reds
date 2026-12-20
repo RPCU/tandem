@@ -721,11 +721,12 @@ public class TandemSystem extends ScriptableSystem {
     return TandemSaveRules.SavingLocked(TandemPilotNative.SavesLocked(), this.m_leftDown, this.ReviveDown(), this.m_inGame, this.m_you, TandemNative.IsHost(), cleaning, this.FollowsHost());
   }
 
-  // Our V is down or out now (Revive.reds).
+  // Our V is down or out now, or kneels at a revive (Revive.reds: its
+  // crouch is the hold's, never a save's).
   private func ReviveDown() -> Bool {
     let down = false;
     if IsDefined(this.m_revive) {
-      down = this.m_revive.IsDown();
+      down = this.m_revive.IsDown() || this.m_revive.Kneeling();
     }
     return down;
   }
@@ -3097,19 +3098,23 @@ public class TandemSystem extends ScriptableSystem {
 
   // A player plays as Johnny in place, or is V again (Elsewhere.reds): its
   // puppet built again, as his body or as their V.
-  public func WearJohnny(player: Uint32, on: Bool) -> Void {
-    if Equals(on, ArrayContains(this.m_johnnyPlayers, player)) {
+  public func WearJohnny(wearer: Uint32, on: Bool) -> Void {
+    if Equals(on, ArrayContains(this.m_johnnyPlayers, wearer)) {
       return;
     }
     if on {
-      ArrayPush(this.m_johnnyPlayers, player);
+      ArrayPush(this.m_johnnyPlayers, wearer);
     } else {
-      ArrayRemove(this.m_johnnyPlayers, player);
+      ArrayRemove(this.m_johnnyPlayers, wearer);
     }
-    if !ArrayContains(this.m_rebuild, player) {
-      ArrayPush(this.m_rebuild, player);
+    if !ArrayContains(this.m_rebuild, wearer) {
+      ArrayPush(this.m_rebuild, wearer);
     }
-    TandemNative.Log(s"player \(player): \(on ? "plays as Johnny: his body" : "is V again: their body")");
+    if on {
+      TandemNative.Log(s"player \(wearer): plays as Johnny: his body");
+    } else {
+      TandemNative.Log(s"player \(wearer): is V again: their body");
+    }
   }
 
   // Puppets to build again (a stand-in body, or their V back), the way the
