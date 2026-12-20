@@ -13,7 +13,8 @@
   fist fight's last point, `hitFlag.CannotKillPlayer`: our own override
   being refused, §13.224, a V at the floor is only ever one of those, and
   going down laid it in the death state under the quest's own ending;
-  2026-12-13, by reading, not run),
+  2026-12-13, by reading; scenario `revive-kept`, a fist fight's floor by
+  `cmd revive kept fight` and `revive floor`, not run),
   the holds on the state machine (`Held`, `KeepsWorld`), the hold of a
   revive (`HoldOf`: 10 s, let go past 2.5 m or 3 m seated, hit, paused
   while the car moves; `KeyOf`, `Closer`, `PressStarts`), a done's check
