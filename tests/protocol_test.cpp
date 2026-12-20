@@ -2265,6 +2265,12 @@ TEST_CASE("activities and time skips: survive encoding, small, reliable, unknown
                       .entry = static_cast<std::uint32_t>(RemoteSort::Vehicle),
                       .anchor = {40.5f, -18.f, 6.75f},
                       .traffic = 0x01000007u});
+  // Through another player's eyes (protocol 55): `device` names that player.
+  RoundTrips(Activity{.player = 2,
+                      .kind = ActivityKind::Remote,
+                      .device = 3,
+                      .entry = static_cast<std::uint32_t>(RemoteSort::Optics),
+                      .anchor = {12.f, 4.5f, 1.75f}});
   RoundTrips(TimeSkip{.from = 3,
                       .request = 4,
                       .reason = SkipReason::Sleep,
@@ -2292,7 +2298,7 @@ TEST_CASE("activities and time skips: survive encoding, small, reliable, unknown
   CHECK(std::string(NameOf(TimeSkipResult{})) == "TimeSkipResult");
   // What this version does not know is refused.
   CHECK_FALSE(Decode(Encode(Activity{.kind = static_cast<ActivityKind>(10)})).has_value());
-  CHECK_FALSE(Decode(Encode(Activity{.kind = ActivityKind::Remote, .entry = 5})).has_value());
+  CHECK_FALSE(Decode(Encode(Activity{.kind = ActivityKind::Remote, .entry = 6})).has_value());
   CHECK_FALSE(Decode(Encode(TimeSkip{.reason = static_cast<SkipReason>(3)})).has_value());
   CHECK_FALSE(Decode(Encode(TimeSkipVote{.why = kSkipWhyMax + 1})).has_value());
   CHECK_FALSE(Decode(Encode(TimeSkipResult{.outcome = static_cast<SkipOutcome>(5)})).has_value());
@@ -2764,4 +2770,45 @@ TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appe
   bad = pose;
   bad.yaw = NAN;
   CHECK_FALSE(Decode(Encode(bad)).has_value());
+}
+
+TEST_CASE("a player's eyes survive encoding, stream small on the state channel, and refuse "
+          "what no camera has") {
+  OpticsView view{.player = 3,
+                  .camera = {.play = 2,
+                             .seq = 77,
+                             .timeUs = 1'700'000'000'000'000ull,
+                             .position = {-1500.5f, 1200.25f, 31.75f},
+                             .fov = 68.f,
+                             .flags = kCameraCut}};
+  view.camera.orientation = {9, 8, 7, 6, 5};
+  RoundTrips(view);
+  CHECK(Message(view).index() == Message(HackDone{}).index() + 1); // appended
+  CHECK(ChannelOf(OpticsView{}) == Channel::State);
+  CHECK_FALSE(IsReliable(OpticsView{}));
+  CHECK_FALSE(IsStory(OpticsView{}));
+  CHECK_FALSE(IsCombat(OpticsView{}));
+  // 30 a second: within a pose frame's size.
+  CHECK(Encode(view).size() <= 44);
+  CHECK(std::string(NameOf(OpticsView{})) == "OpticsView");
+  // No player, one past the range, no stream, a camera with no angle, flags
+  // of another version, a place that is no number: refused.
+  for (const auto broken : {
+           OpticsView{.player = 0, .camera = view.camera},
+           OpticsView{.player = kMaxPlayerId + 1, .camera = view.camera},
+       }) {
+    CHECK_FALSE(Decode(Encode(broken)).has_value());
+  }
+  auto odd = view;
+  odd.camera.play = 0;
+  CHECK_FALSE(Decode(Encode(odd)).has_value());
+  odd = view;
+  odd.camera.fov = 0.f;
+  CHECK_FALSE(Decode(Encode(odd)).has_value());
+  odd = view;
+  odd.camera.flags = 2;
+  CHECK_FALSE(Decode(Encode(odd)).has_value());
+  odd = view;
+  odd.camera.position.y = std::numeric_limits<float>::infinity();
+  CHECK_FALSE(Decode(Encode(odd)).has_value());
 }

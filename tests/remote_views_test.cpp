@@ -11,7 +11,7 @@ using namespace tandem;
 using namespace tandem::remote_views;
 
 namespace {
-constexpr std::int32_t kOther = 0, kCamera = 1, kTurret = 2, kVehicle = 3, kDevice = 4;
+constexpr std::int32_t kOther = 0, kCamera = 1, kTurret = 2, kVehicle = 3, kDevice = 4, kOptics = 5;
 
 proto::Activity Remote(proto::PlayerId player, std::uint32_t sort, proto::Vec3 view,
                        std::uint32_t traffic = 0) {
@@ -29,28 +29,39 @@ proto::Activity Busy(proto::PlayerId player, proto::ActivityKind kind, std::uint
 } // namespace
 
 TEST_CASE("remote views: what our V controls, from what the game says it holds") {
-  CHECK(SortOf(true, true, false, false) == kCamera);
-  CHECK(SortOf(true, false, true, false) == kTurret);
-  CHECK(SortOf(true, false, false, false) == kDevice); // a sniper nest, a quest's device
+  CHECK(SortOf(true, true, false, false, false) == kCamera);
+  CHECK(SortOf(true, false, true, false, false) == kTurret);
+  CHECK(SortOf(true, false, false, false, false) == kDevice); // a sniper nest, a quest's device
   // The takeover's object comes first: a car driven remotely beside it is not read.
-  CHECK(SortOf(true, true, false, true) == kCamera);
-  CHECK(SortOf(true, false, false, true) == kDevice);
-  CHECK(SortOf(false, false, false, true) == kVehicle);
-  CHECK(SortOf(false, false, false, false) == kNone);
+  CHECK(SortOf(true, true, false, true, false) == kCamera);
+  CHECK(SortOf(true, false, false, true, false) == kDevice);
+  CHECK(SortOf(false, false, false, true, false) == kVehicle);
+  CHECK(SortOf(false, false, false, false, false) == kNone);
   // Only a held object is a camera or a turret.
-  CHECK(SortOf(false, true, true, false) == kNone);
+  CHECK(SortOf(false, true, true, false, false) == kNone);
+  // A partner's eyes, only with nothing else held (a takeover or a car
+  // begun while looking: the look ends, optics.hpp's Busy).
+  CHECK(SortOf(false, false, false, false, true) == kOptics);
+  CHECK(SortOf(true, true, false, false, true) == kCamera);
+  CHECK(SortOf(false, false, false, true, true) == kVehicle);
 }
 
 TEST_CASE("remote views: the takeover's NoCameraControl is our view, not the story's") {
-  CHECK(IsOwnRestriction(true, true, kCamera, false));
-  CHECK(IsOwnRestriction(true, true, kTurret, false));
-  CHECK(IsOwnRestriction(true, true, kDevice, false));
-  CHECK(IsOwnRestriction(true, true, kOther, false));
+  CHECK(IsOwnRestriction(true, false, true, kCamera, false));
+  CHECK(IsOwnRestriction(true, false, true, kTurret, false));
+  CHECK(IsOwnRestriction(true, false, true, kDevice, false));
+  CHECK(IsOwnRestriction(true, false, true, kOther, false));
   // Another restriction, no view, a car driven remotely, the quest's takeover.
-  CHECK_FALSE(IsOwnRestriction(false, true, kCamera, false));
-  CHECK_FALSE(IsOwnRestriction(true, false, kNone, false));
-  CHECK_FALSE(IsOwnRestriction(true, true, kVehicle, false));
-  CHECK_FALSE(IsOwnRestriction(true, true, kCamera, true));
+  CHECK_FALSE(IsOwnRestriction(false, false, true, kCamera, false));
+  CHECK_FALSE(IsOwnRestriction(true, false, false, kNone, false));
+  CHECK_FALSE(IsOwnRestriction(true, false, true, kVehicle, false));
+  CHECK_FALSE(IsOwnRestriction(true, false, true, kCamera, true));
+  // Through a partner's optics our V is held still and its camera too: both ours.
+  CHECK(IsOwnRestriction(true, false, true, kOptics, false));
+  CHECK(IsOwnRestriction(false, true, true, kOptics, false));
+  // NoMovement under a device's takeover, or with no view, is the story's.
+  CHECK_FALSE(IsOwnRestriction(false, true, true, kCamera, false));
+  CHECK_FALSE(IsOwnRestriction(false, true, false, kNone, false));
 }
 
 TEST_CASE("remote views: our bubble is centred on the view while there is one") {

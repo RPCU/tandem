@@ -2185,6 +2185,10 @@ enum class RemoteSort : std::uint8_t {
   Turret = 2,  // a security turret (SecurityTurret)
   Vehicle = 3, // a car or a bike driven remotely (the take control quickhack)
   Device = 4,  // another device the takeover holds (a sniper nest, a quest's)
+  // Through another player's eyes (tandem/optics.hpp; protocol 55): `device`
+  // is that player's id, `anchor` where its view is; its game streams its
+  // view to this player alone (OpticsView).
+  Optics = 5,
 };
 // What a Contest is (Activity::entry, which names no workspot then; engine
 // facts: research/engine/story.md §13.92). Read from the game's own data
@@ -4365,6 +4369,21 @@ struct HackDone {
   NpcId npc{};       // the netrunner
   friend bool operator==(const HackDone &, const HackDone &) = default;
 };
+// What a player's eyes see, for the linked players who look through them
+// (appended, protocol 55; remote-views.md, "Through a partner's optics";
+// the rules: tandem/optics.hpp). Its game's active camera, sent only while a
+// linked player's Activity is a remote view of sort Optics naming it (the
+// host delivers it to those players alone), paced to 30 a second, never from
+// a private scene or another world. State channel, a stream drawn through
+// scene::CameraTrack: `camera.play` numbers the stream (from 1: a look begun
+// anew starts it again), an older or repeated view is dropped.
+struct OpticsView {
+  PlayerId player{}; // set by the host from the connection
+  SceneCamera camera;
+  friend bool operator==(const OpticsView &, const OpticsView &) = default;
+};
+// A player of the session's range, a stream numbered, a view a camera has.
+bool Fits(const OpticsView &view);
 
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
@@ -4392,7 +4411,7 @@ using MessageVariant = std::variant<
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
-    StoryProgress, PlayerAway, DeathPose, HackDone>;
+    StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

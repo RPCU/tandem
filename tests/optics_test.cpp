@@ -1,0 +1,289 @@
+// Through a partner's optics without the game (docs/architecture/remote-views.md,
+// "Through a partner's optics"): the rules of Optics.reds (tandem/optics.hpp)
+// and the view's way through a session over loopback.
+
+#include "slowdown.hpp"
+#include "tandem/endpoint.hpp"
+#include "tandem/interpolation.hpp"
+#include "tandem/optics.hpp"
+
+#include <doctest/doctest.h>
+
+#include <chrono>
+#include <cmath>
+#include <functional>
+#include <map>
+#include <optional>
+#include <vector>
+
+using namespace std::chrono_literals;
+using namespace tandem;
+using optics::Why;
+
+namespace {
+constexpr auto kOptics = static_cast<std::uint32_t>(proto::RemoteSort::Optics);
+
+optics::Ask Fine() { return {.session = true, .linked = true, .distance = 40.f}; }
+
+proto::Activity Looking(proto::PlayerId player, proto::PlayerId at) {
+  return {.player = player, .kind = proto::ActivityKind::Remote, .device = at, .entry = kOptics};
+}
+
+proto::Vec3 Forward(const proto::Quat &q) {
+  // +Y turned by q.
+  const float x = 2.f * (q.i * q.j - q.r * q.k);
+  const float y = 1.f - 2.f * (q.i * q.i + q.k * q.k);
+  const float z = 2.f * (q.j * q.k + q.r * q.i);
+  return {x, y, z};
+}
+} // namespace
+
+TEST_CASE("optics: a look begins only linked, near, in this world, our V free") {
+  CHECK(optics::MayLook(Fine()) == Why::Yes);
+  auto ask = Fine();
+  ask.session = false;
+  CHECK(optics::MayLook(ask) == Why::NoSession);
+  ask = Fine();
+  ask.linked = false;
+  CHECK(optics::MayLook(ask) == Why::NotLinked);
+  ask = Fine();
+  ask.theyElsewhere = true;
+  CHECK(optics::MayLook(ask) == Why::Elsewhere);
+  // Our V busy: down, in a car, in a scene, in a camera of its own.
+  for (const auto busy : {&optics::Ask::ourDown, &optics::Ask::ourMounted, &optics::Ask::ourScene,
+                          &optics::Ask::ourRemote}) {
+    ask = Fine();
+    ask.*busy = true;
+    CHECK(optics::MayLook(ask) == Why::Busy);
+  }
+  // No chains: one looking through another's eyes shows nothing of its own.
+  ask = Fine();
+  ask.theyLook = true;
+  CHECK(optics::MayLook(ask) == Why::Chained);
+  // Far, or nowhere known.
+  ask = Fine();
+  ask.distance = optics::kReach + 1.f;
+  CHECK(optics::MayLook(ask) == Why::Far);
+  ask.distance = -1.f;
+  CHECK(optics::MayLook(ask) == Why::Far);
+  ask.distance = std::nanf("");
+  CHECK(optics::MayLook(ask) == Why::Far);
+  // Each reason has its words.
+  CHECK(std::string(optics::KeyOf(Why::NotLinked)) == "Optics-NotLinked");
+  CHECK(std::string(optics::KeyOf(Why::Silent)) == "Optics-Silent");
+}
+
+TEST_CASE("optics: a look goes on a little farther, and ends when the view stops coming") {
+  auto ask = Fine();
+  ask.distance = optics::kReach + 10.f;
+  CHECK(optics::MayLook(ask) == Why::Far);
+  CHECK(optics::KeepLooking(ask) == Why::Yes);
+  ask.distance = optics::kLeaveReach + 1.f;
+  CHECK(optics::KeepLooking(ask) == Why::Far);
+  ask = Fine();
+  ask.silent = optics::kSilentSeconds - 0.1f;
+  CHECK(optics::KeepLooking(ask) == Why::Yes);
+  ask.silent = optics::kSilentSeconds + 0.1f;
+  CHECK(optics::KeepLooking(ask) == Why::Silent);
+  // The partner begins looking through someone else's eyes: ours end.
+  ask = Fine();
+  ask.theyLook = true;
+  CHECK(optics::KeepLooking(ask) == Why::Chained);
+}
+
+TEST_CASE("optics: who looks through whom, from the activities") {
+  std::map<proto::PlayerId, proto::Activity> all{
+      {2, Looking(2, 1)},
+      {3, Looking(3, 1)},
+      {4, Looking(4, 2)},
+      {5, {.player = 5, .kind = proto::ActivityKind::Remote, .device = 1, .entry = 1}}};
+  CHECK(optics::WatchersOf(all, 1) == std::vector<proto::PlayerId>{2, 3});
+  CHECK(optics::WatchersOf(all, 2) == std::vector<proto::PlayerId>{4});
+  CHECK(optics::WatchersOf(all, 3).empty());
+  CHECK(optics::TargetOf(all[2]) == 1);
+  // A camera's takeover names a device, no player.
+  CHECK(optics::TargetOf(all[5]) == proto::kNoPlayer);
+  // Itself, or one past the range: nobody.
+  CHECK(optics::TargetOf(Looking(2, 2)) == proto::kNoPlayer);
+  CHECK(optics::TargetOf(Looking(2, proto::kMaxPlayerId + 1)) == proto::kNoPlayer);
+  CHECK_FALSE(optics::Looks(Looking(2, 1), proto::kNoPlayer));
+}
+
+TEST_CASE("optics: our view is shared while watched, never from a private scene or elsewhere") {
+  CHECK(optics::Shares(1, false, false));
+  CHECK(optics::Shares(3, false, false));
+  CHECK_FALSE(optics::Shares(0, false, false));
+  CHECK_FALSE(optics::Shares(1, true, false));
+  CHECK_FALSE(optics::Shares(1, false, true));
+}
+
+TEST_CASE("optics: the watcher turns its gaze as the camera takeover turns, within bounds") {
+  optics::Turn turn;
+  // A mouse moved right turns right (the yaw, counted left, goes down).
+  turn = optics::Turned(turn, false, 100.f, true, 1.f);
+  CHECK(turn.yaw == doctest::Approx(-10.f));
+  // A pad's stick: 3.5 degrees a unit; the zoom slows both.
+  turn = optics::Turned({}, false, -1.f, false, 2.f);
+  CHECK(turn.yaw == doctest::Approx(1.75f));
+  turn = optics::Turned({}, true, 50.f, true, 0.5f); // a zoom below 1 counts as 1
+  CHECK(turn.pitch == doctest::Approx(5.f));
+  // Held within the bounds.
+  turn = optics::Turned({}, false, -10000.f, true, 1.f);
+  CHECK(turn.yaw == doctest::Approx(optics::kMaxTurnYaw));
+  turn = optics::Turned({}, true, -10000.f, true, 1.f);
+  CHECK(turn.pitch == doctest::Approx(-optics::kMaxTurnPitch));
+  // What is no number changes nothing.
+  CHECK(optics::Turned({3.f, 4.f}, true, std::nanf(""), true, 1.f) == optics::Turn{3.f, 4.f});
+}
+
+TEST_CASE("optics: the camera sits ahead of the partner's eyes, turned without roll") {
+  // The partner looks along +Y, level.
+  const proto::Quat level{0.f, 0.f, 0.f, 1.f};
+  auto eye = optics::EyeOf({10.f, 20.f, 1.7f}, level, {});
+  CHECK(eye.position.x == doctest::Approx(10.f));
+  CHECK(eye.position.y == doctest::Approx(20.f + optics::kEyeAhead));
+  CHECK(eye.position.z == doctest::Approx(1.7f));
+  // Turned 90 degrees left: it looks along -X.
+  eye = optics::EyeOf({0.f, 0.f, 0.f}, level, {90.f, 0.f});
+  auto forward = Forward(eye.orientation);
+  CHECK(forward.x == doctest::Approx(-1.f).epsilon(1e-4));
+  CHECK(forward.y == doctest::Approx(0.f).scale(1.f));
+  CHECK(eye.position.x == doctest::Approx(-optics::kEyeAhead));
+  // The partner looks 30 degrees up and 45 left; ours turns 10 more up: 40
+  // up, 45 left, and the horizon stays level (no roll: right has no Z).
+  const auto partner = optics::EyeOf({0.f, 0.f, 0.f}, level, {45.f, 30.f}).orientation;
+  CHECK(sync::YawOf(partner) == doctest::Approx(0.7854f).epsilon(1e-3));
+  CHECK(optics::PitchOf(partner) == doctest::Approx(0.5236f).epsilon(1e-3));
+  eye = optics::EyeOf({0.f, 0.f, 0.f}, partner, {0.f, 10.f});
+  CHECK(optics::PitchOf(eye.orientation) == doctest::Approx(0.6981f).epsilon(1e-3));
+  CHECK(sync::YawOf(eye.orientation) == doctest::Approx(0.7854f).epsilon(1e-3));
+  const auto &q = eye.orientation;
+  const float rightZ = 2.f * (q.i * q.k - q.r * q.j); // +X turned by q, its Z
+  CHECK(rightZ == doctest::Approx(0.f).scale(1.f));
+  // Never past straight up.
+  eye = optics::EyeOf({0.f, 0.f, 0.f}, partner, {0.f, 80.f});
+  CHECK(optics::PitchOf(eye.orientation) <= optics::kMaxPitch * 3.14159f / 180.f + 1e-4f);
+}
+
+TEST_CASE("optics: what the look-at follows, the optics camera's ray or our own eyes'") {
+  const proto::Vec3 at{0.f, 0.f, 0.f}, forward{0.f, 1.f, 0.f};
+  const proto::Vec3 own{100.f, 0.f, 0.f}, ownForward{1.f, 0.f, 0.f};
+  using optics::Follows;
+  CHECK(optics::FollowsOf(false, {}, at, forward, own, ownForward) == Follows::Nothing);
+  CHECK(optics::FollowsOf(true, {0.5f, 30.f, 0.f}, at, forward, own, ownForward) ==
+        Follows::Optics);
+  CHECK(optics::FollowsOf(true, {130.f, 0.4f, 0.f}, at, forward, own, ownForward) == Follows::Own);
+  CHECK(optics::FollowsOf(true, {50.f, 50.f, 50.f}, at, forward, own, ownForward) ==
+        Follows::Neither);
+  // Behind the camera is no point of its ray.
+  CHECK(optics::FollowsOf(true, {0.f, -30.f, 0.f}, at, forward, own, ownForward) ==
+        Follows::Neither);
+}
+
+namespace {
+struct Heard {
+  std::vector<proto::OpticsView> views;
+};
+
+void Run(const std::vector<Endpoint *> &endpoints, std::vector<Heard> &heard,
+         const std::function<void()> &each, const std::function<bool()> &done) {
+  heard.resize(endpoints.size());
+  const auto cap = std::chrono::steady_clock::now() + test::Patience(5s);
+  std::optional<std::chrono::steady_clock::time_point> settled;
+  while (!settled || std::chrono::steady_clock::now() < *settled) {
+    if (!settled && (done() || std::chrono::steady_clock::now() >= cap))
+      settled = std::chrono::steady_clock::now() + 150ms;
+    if (each)
+      each();
+    for (std::size_t i = 0; i < endpoints.size(); ++i)
+      for (const auto &event : endpoints[i]->Update(1ms))
+        if (const auto *view = std::get_if<events::RemoteOptics>(&event))
+          heard[i].views.push_back(view->view);
+  }
+}
+
+proto::OpticsView View(float x) {
+  return {.camera = scene::PackCamera(1, {{x, 2.f, 1.7f}, {0.f, 0.f, 0.f, 1.f}, 70.f}, false)};
+}
+} // namespace
+
+TEST_CASE("optics in a session: a view goes to those who look through it alone, paced, and "
+          "stops with the look or the link") {
+  std::string error;
+  auto host = Endpoint::Host({"host"}, 0, error);
+  REQUIRE_MESSAGE(host, error);
+  const auto port = host->LocalPort();
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(a, error);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(b, error);
+  std::vector<Heard> heard;
+  std::vector<Endpoint *> all{host.get(), a.get(), b.get()};
+  Run(all, heard, {},
+      [&] { return a->IsJoined() && b->IsJoined() && host->Players().size() == 3; });
+  REQUIRE(a->You() == 2);
+  REQUIRE(b->You() == 3);
+  for (auto *endpoint : all)
+    endpoint->SetLocalLink({.mode = proto::LinkMode::Everyone});
+  Run(all, heard, {}, [&] { return host->CommsLinks().size() == 3; });
+
+  // Nobody looks: nothing is sent.
+  CHECK_FALSE(host->SendOpticsView(View(1.f)));
+  CHECK_FALSE(a->SendOpticsView(View(1.f)));
+
+  SUBCASE("a guest looks through the host's eyes: the host's view reaches it alone") {
+    a->SetLocalActivity(Looking(0, 1));
+    Run(all, heard, {}, [&] { return host->Activities().contains(2); });
+    int sent = 0;
+    const auto start = std::chrono::steady_clock::now();
+    Run(
+        all, heard, [&] { sent += host->SendOpticsView(View(static_cast<float>(sent))) ? 1 : 0; },
+        [&] { return std::chrono::steady_clock::now() - start > 500ms; });
+    // Paced: some 20 in the 0.65 s it ran, not one a loop.
+    CHECK(sent >= 5);
+    CHECK(sent <= 25);
+    REQUIRE_FALSE(heard[1].views.empty());
+    CHECK(heard[2].views.empty());
+    CHECK(heard[1].views.front().player == 1);
+    CHECK((heard[1].views.front().camera.flags & proto::kCameraCut) != 0);
+    CHECK(heard[1].views.front().camera.play == 1);
+    CHECK(heard[1].views.back().camera.seq > heard[1].views.front().camera.seq);
+
+    SUBCASE("the look ends: the host sends no more") {
+      a->SetLocalActivity({});
+      Run(all, heard, {}, [&] { return !host->Activities().contains(2); });
+      CHECK_FALSE(host->SendOpticsView(View(9.f)));
+    }
+    SUBCASE("the guest's link ends: the host sends no more") {
+      a->SetLocalLink({.mode = proto::LinkMode::Off});
+      Run(all, heard, {}, [&] { return !comms::Linked(host->CommsLinks(), 1, 2); });
+      CHECK_FALSE(host->SendOpticsView(View(9.f)));
+    }
+  }
+
+  SUBCASE("a guest looks through another guest's eyes: through the host, to it alone") {
+    b->SetLocalActivity(Looking(0, 2));
+    Run(all, heard, {},
+        [&] { return host->Activities().contains(3) && a->Activities().contains(3); });
+    int sent = 0;
+    Run(
+        all, heard, [&] { sent += a->SendOpticsView(View(static_cast<float>(sent))) ? 1 : 0; },
+        [&] { return heard[2].views.size() >= 3; });
+    REQUIRE(heard[2].views.size() >= 3);
+    CHECK(heard[2].views.front().player == 2); // stamped by the host
+    CHECK(heard[0].views.empty());
+    CHECK(heard[1].views.empty());
+  }
+
+  SUBCASE("the host looks through a guest's eyes") {
+    host->SetLocalActivity(Looking(0, 3));
+    Run(all, heard, {}, [&] { return b->Activities().contains(1); });
+    int sent = 0;
+    Run(
+        all, heard, [&] { sent += b->SendOpticsView(View(static_cast<float>(sent))) ? 1 : 0; },
+        [&] { return heard[0].views.size() >= 3; });
+    REQUIRE(heard[0].views.size() >= 3);
+    CHECK(heard[0].views.front().player == 3);
+    CHECK(heard[1].views.empty());
+  }
+}
