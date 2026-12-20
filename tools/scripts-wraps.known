@@ -312,5 +312,6 @@ dialogWidgetGameController.UpdateDialogsData d66ff618c4c1 2.51
 gameDestructibleSpotsSystem.OnNotifyAboutFracture 2347ea89c70c 2.51
 gameuiInGameMenuGameController.HandleQuickSave b864c1d26a9f 2.51
 gameuiInventoryGameController.OnCloseMenu 29f8495ac828 2.51
+gameuiMenuItemListGameController.AddMenuItem c2b0ff911403 2.51
 gameuiVehicleShopGameController.OnVehicleShopPurchaseEventEvent db737b882345 2.51
 hudCarRaceController.OnForwardVehicleRaceUIEvent 120df5c05aee 2.51
