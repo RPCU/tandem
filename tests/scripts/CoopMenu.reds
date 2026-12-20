@@ -15,7 +15,7 @@ public abstract class VmStubsCoopMenu {
     return page == 4 ? 3 : 0;
   }
 
-  public static func TandemCoopRules_Entries(page: Int32, problems: Bool, inGame: Bool, inSession: Bool, hosting: Bool, code: Bool, campaign: Bool, fromMenu: Bool, hostKey: Bool, lastV: Bool, saves: Int32) -> array<Int32> {
+  public static func TandemCoopRules_Entries(page: Int32, problems: Bool, inGame: Bool, inSession: Bool, hosting: Bool, code: Bool, campaign: Bool, fromMenu: Bool, hostKey: Bool, lastV: Bool, saves: Int32, waiting: Bool) -> array<Int32> {
     TandemVmSetStr("entries", s"\(page) \(problems) \(inGame) \(inSession) \(hosting) \(code) \(campaign) \(fromMenu) \(hostKey) \(lastV) \(saves)");
     let out: array<Int32>;
     if page == 0 {
@@ -41,6 +41,10 @@ public abstract class VmStubsCoopMenu {
         ArrayPush(out, 9);
         ArrayPush(out, 3);
         ArrayPush(out, 17);
+        // A record waiting for a save that may be gone: set it aside.
+        if waiting {
+          ArrayPush(out, 23);
+        }
       }
       ArrayPush(out, 15);
     } else if page == 1 {
