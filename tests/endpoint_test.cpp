@@ -3745,8 +3745,9 @@ TEST_CASE("an away player not back within the grace time leaves; a joiner hears 
   auto host = Endpoint::Host({"host"}, port, error, kGrace);
   auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kGrace);
   REQUIRE((host && a));
-  REQUIRE(Pump({host.get(), a.get()},
-               [&](std::size_t, const auto &) { return host->Players().size() == 2; }));
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) {
+    return host->Players().size() == 2 && a->IsJoined();
+  }));
   const auto id = a->You();
   a.reset();
   AwaySeen atHost, atLate;
