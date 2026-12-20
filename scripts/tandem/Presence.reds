@@ -70,6 +70,13 @@ public class TandemHeardPuppet {
   // 2 the dive's), its strokes so far.
   public let water: Int32;
   public let strokes: Int32;
+  // Its abilities (AbilityCues.reds): its chain lightning's last start and
+  // when it came, and how many slams, chains and explosions were played.
+  public let chainFrom: Vector4;
+  public let chainAt: Float;
+  public let slams: Int32;
+  public let chains: Int32;
+  public let explosions: Int32;
 
   public func Hand(left: Bool) -> ref<TandemHeardHand> {
     return left ? this.leftHand : this.rightHand;
@@ -1015,6 +1022,8 @@ public class TandemPresenceSync {
             heard.sounds += 1;
             TandemNative.Log(s"audio: player \(cue.player) melee hit (the weapon's own MeleeHit effects, flags \(cue.arg))");
           }
+        } else if cue.kind >= 5 {
+          TandemAbilityCues.Play(this.m_game, body, heard, cue.kind, cue.arg, at, now);
         }
       }
     }

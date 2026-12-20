@@ -253,6 +253,33 @@ private:
   std::vector<Held> m_holds;
 };
 
+// ---- A device's fire: who speaks for a turret (devices.md) ----
+//
+// The game that speaks for the turrets around `player`: its copy of each
+// fires on its own and it says each one's aim and shots (DeviceFire), which
+// every other copy there follows and draws. The host, for itself and for a
+// guest linked with it (the host's world is the one played there); for a
+// guest apart from the host, the game that owns that guest's area
+// (regions::AreaOwner: its own, or a guest that outranks it near it; none
+// known: its own). So two guests near each other and far from the host see
+// one turret fire one way, at whichever of them it took.
+proto::PlayerId TurretSpeaker(proto::PlayerId player, proto::PlayerId host, bool linkedWithHost,
+                              proto::PlayerId areaOwner);
+// Host: where a guest's word on a turret goes. A speaker's own Aim, Shot or
+// Idle (`player` speaks for itself) is passed to the players linked with
+// it (Relay); a Seen or Lost goes to the speaker of its sender: our own
+// game (Ours) when that is us, the speaker's (Speaker) when it is another
+// guest; anything else goes nowhere (Drop: a word not that game's to say,
+// or a copy that fires on its own and tells nobody).
+enum class FireRoute : std::uint8_t { Drop, Ours, Speaker, Relay };
+FireRoute RouteFire(proto::DeviceFireKind kind, proto::PlayerId player, proto::PlayerId speaker,
+                    proto::PlayerId host);
+// A guest: whether a turret's word the host passed us is ours to apply. Its
+// fire (Idle, Aim, Shot) from our speaker only (the host's says none:
+// kNoPlayer); a Seen or Lost of another player's copy when we speak.
+bool HearsFire(proto::DeviceFireKind kind, proto::PlayerId from, proto::PlayerId you,
+               proto::PlayerId speaker, proto::PlayerId host);
+
 // ---- A turret in a player's hands (devices.md) ----
 //
 // A held device no id names in every game (spawned: a dynamic EntityID) is

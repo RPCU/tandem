@@ -115,6 +115,7 @@ InVehicleCombatDecorator.Deactivate 236126f9d19d 2.51
 IncomingCallGameController.GetIncomingContact 9c4b6c91c974 2.51
 InitialLoadingScreenLogicController.OnInitialize a716f24f0c3d 2.51
 InitialLoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
+InitiateCyberwareExplosionEffector.RepeatedAction 495dfdbf9d30 2.51
 Inventory.OnInteractionUsed 4d205274641c 2.51
 InvisibleSceneStash.OnQuestDressPlayer a7f36ea7ecb3 ?
 InvisibleSceneStash.OnQuestUndressPlayer d6b2f9823ed2 ?
@@ -286,6 +287,7 @@ SmasherFindTeleportPositionAroundTarget.IsInPlayersFOV 5850e78b0fb1 2.51
 SpeedExitingEvents.OnEnter 544f1b5fbd7d 2.51
 StatusEffectManagerComponent.OnStatusEffectApplied 02699cb55dbc 2.51
 StimBroadcasterComponent.TriggerSingleBroadcast 807b9d354711 2.51
+SuperheroLandEvents.SpawmGroundSlamAoEAttack 6dc54798c650 2.51
 SwimmingDecisions.ToDeath 18ef89bd5703 2.51
 SystemCollapseLifetimeEffector.Uninitialize c688cf3b6ec4 2.51
 SystemCollapseModifyRevealBarEffector.ActionOn 4dcf9d867eae 2.51
@@ -303,6 +305,7 @@ TimeskipGameController.Cancel d841f407e14a 2.51
 TimeskipGameController.OnUninitialize c90b11ecc2e6 2.51
 TrafficLight.OnTrafficLightChangeEvent 597c76315f9c 2.51
 TrafficZebra.OnTrafficLightChangeEvent 2d53a2ecf436 2.51
+TriggerAttackOnNearbyEnemiesEffector.SendHitEvent 7bf2e645b866 2.51
 UpdateWhistlePosition.Activate 60626fda7bd5 2.51
 UploadFromNPCToPlayerListener.OnStatPoolMaxValueReached 0efb445eef76 2.51
 UploadFromNPCToPlayerListener.OnStatPoolValueChanged e891e558215c 2.51

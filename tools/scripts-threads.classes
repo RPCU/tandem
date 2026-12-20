@@ -64,6 +64,7 @@ ImmediateExitWithForceEvents < ExitingEventsBase < VehicleEventsTransition < Veh
 InVehicleCombatDecorator < AIVehicleTaskAbstract < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 IncomingCallGameController < gameuiNewPhoneRelatedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 InitialLoadingScreenLogicController < ILoadingLogicController < inkLogicController < inkILogicController < IScriptable
+InitiateCyberwareExplosionEffector < Effector < IScriptable
 Inventory < GameComponent < IComponent < IScriptable
 InvisibleSceneStash < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 IsTargetObjectPlayer < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
@@ -137,6 +138,7 @@ SmasherFindTeleportPositionAroundTarget < AIbehaviortaskScript < AIBehaviorScrip
 SpeedExitingEvents < ExitingEvents < ExitingEventsBase < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
 StatusEffectManagerComponent < AIMandatoryComponents < AIRelatedComponents < ScriptableComponent < GameComponent < IComponent < IScriptable
 StimBroadcasterComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
+SuperheroLandEvents < AbstractLandEvents < LocomotionGroundEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 SwimmingDecisions < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 SystemCollapseLifetimeEffector < Effector < IScriptable
 SystemCollapseModifyRevealBarEffector < Effector < IScriptable
@@ -149,6 +151,7 @@ TimeDilationHelper < IScriptable
 TimeskipGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 TrafficZebra < TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+TriggerAttackOnNearbyEnemiesEffector < Effector < IScriptable
 UpdateWhistlePosition < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 UploadFromNPCToPlayerListener < QuickHackUploadListener < ActionUploadListener < CustomValueStatPoolsListener < ScriptStatPoolsListener < IStatPoolsListener < IScriptable
 VehicleComponent < ScriptableDeviceComponent < DeviceComponent < GameComponent < IComponent < IScriptable

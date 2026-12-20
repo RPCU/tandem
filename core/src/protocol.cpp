@@ -349,6 +349,24 @@ template <class Archive> zpp::bits::errc serialize(Archive &in, VehicleMotion &m
   return in(motion.before.offset, motion.before.orientation, motion.before.velocity);
 }
 
+bool CueArgFits(CueKind kind, std::uint8_t arg) {
+  switch (kind) {
+  case CueKind::Trace:
+  case CueKind::MeleeHit:
+  case CueKind::Ricochet:
+    return (arg & ~kTraceFlags) == 0;
+  case CueKind::Charge:
+    return arg <= kChargeMax;
+  case CueKind::Slam:
+    return arg <= kSlamSteps;
+  case CueKind::ChainLightning:
+    return arg == kChainStart || arg == kChainLink;
+  case CueKind::CyberwareExplosion:
+    return arg == 0;
+  }
+  return false;
+}
+
 // A cue: the player in a byte; a charge's `at` is its level and its hand, a
 // byte each (kChargeLevels steps: ChargeLevel), the other kinds' a place.
 template <class Archive> zpp::bits::errc serialize(Archive &out, const Cue &cue) {
@@ -690,11 +708,9 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       crime && (crime->kind < CrimeKind::Witness || crime->kind > CrimeKind::Kill))
     return std::nullopt;
   if (const auto *cue = std::get_if<Cue>(&message);
-      cue &&
-      (cue->kind < CueKind::Trace || cue->kind > CueKind::Charge ||
-       (cue->kind == CueKind::Charge ? cue->arg > kChargeMax || (cue->at.y != kChargeRightHand &&
-                                                                 cue->at.y != kChargeLeftHand)
-                                     : (cue->arg & ~kTraceFlags) != 0)))
+      cue && (!CueArgFits(cue->kind, cue->arg) ||
+              (cue->kind == CueKind::Charge && cue->at.y != kChargeRightHand &&
+               cue->at.y != kChargeLeftHand)))
     return std::nullopt;
   if (const auto *reaction = std::get_if<NpcReaction>(&message);
       reaction && reaction->type > kReactionMax)
