@@ -73,10 +73,12 @@ struct TandemPoses : Red::IScriptable {
   // 0 its body, 1 the workspot, 2 hidden), 4 a first-person pose, 8 watched
   // through its eyes, 16 a third-person animation nothing plays here, 32 its
   // data unread, 64 a scene's animation plays on that V (its game's
-  // kMoveSceneAnim, as drawn: protocol 55). `spot`, `scene`: poses::Authored.
+  // kMoveSceneAnim, as drawn: protocol 55), 128 its half of a pair with an
+  // NPC (the pose stream shows it). `spot`, `scene`: poses::Authored;
+  // `paired`: kActivityPaired.
   static std::int32_t PoseUpdate(std::uint32_t player, bool workspot, std::int32_t spot,
                                  std::int32_t tier, std::int32_t scene, bool shared, bool spectate,
-                                 bool rigKnown) {
+                                 bool rigKnown, bool paired) {
     const poses::PoseInput in{.workspot = workspot,
                               .spot = static_cast<poses::Authored>(spot & 3),
                               .tier = static_cast<std::uint8_t>(tier),
@@ -85,10 +87,12 @@ struct TandemPoses : Red::IScriptable {
                               .spectate = spectate,
                               .rigKnown = rigKnown,
                               .sceneAnim =
-                                  movement::Unpack(Runtime::Get().ViewOf(player).flags).sceneAnim};
+                                  movement::Unpack(Runtime::Get().ViewOf(player).flags).sceneAnim,
+                              .paired = paired};
     const auto v = g_rules[player].Update(in, net::NowUs());
     return static_cast<std::int32_t>(v.show) | (v.firstPerson ? 4 : 0) | (v.watch ? 8 : 0) |
-           (v.unplayable ? 16 : 0) | (v.unread ? 32 : 0) | (in.sceneAnim ? 64 : 0);
+           (v.unplayable ? 16 : 0) | (v.unread ? 32 : 0) | (in.sceneAnim ? 64 : 0) |
+           (v.paired ? 128 : 0);
   }
 
   // Guest: the scene the host's replay names (its resource path hash; 0:

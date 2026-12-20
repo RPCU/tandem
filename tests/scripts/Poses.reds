@@ -1,7 +1,8 @@
 // scripts/tandem/Poses.reds outside the game: what each tick passes
 // TandemPoses.PoseUpdate (the rule, core/include/tandem/poses.hpp) and does
 // with its bits (show & 3: 1 plays its workspot, 2 hidden, 3 idles; 4 a
-// first-person pose, 8 watched, 16 not playable, 32 unread). The rule holds
+// first-person pose, 8 watched, 16 not playable, 32 unread, 64 a pair with
+// an NPC: the pose stream). The rule holds
 // its answers over time (core's Rules::Update): here it answers what the
 // test sets ("bits:PLAYER"), and records what it was asked.
 
@@ -12,8 +13,9 @@ public abstract class VmStubsPoses {
     return kind == 1 || kind == 2 || kind == 4 || kind == 5 ? workspot : 0ul;
   }
 
-  public static func TandemPoses_PoseUpdate(player: Uint32, workspot: Bool, spot: Int32, tier: Int32, scene: Int32, shared: Bool, spectate: Bool, rigKnown: Bool) -> Int32 {
+  public static func TandemPoses_PoseUpdate(player: Uint32, workspot: Bool, spot: Int32, tier: Int32, scene: Int32, shared: Bool, spectate: Bool, rigKnown: Bool, paired: Bool) -> Int32 {
     TandemVmSetStr("pose", s"\(player) \(workspot) \(spot) \(tier) \(scene) \(shared) \(spectate) \(rigKnown)");
+    TandemVmSetStr("paired", s"\(paired)");
     return TandemVmGetInt(s"bits:\(player)");
   }
 
@@ -67,9 +69,15 @@ public class VmPoses {
 
   // Another player in a workspot (an Activity of kind 1).
   public static func InWorkspot(player: Uint32, workspot: Uint64) -> Void {
+    VmPoses.InWorkspotFlags(player, workspot, 0);
+  }
+
+  // ... with its flags (8: its half of a pair with an NPC).
+  public static func InWorkspotFlags(player: Uint32, workspot: Uint64, flags: Int32) -> Void {
     let state: TandemBusyState;
     state.player = player;
     state.kind = 1;
+    state.flags = flags;
     state.workspot = workspot;
     ArrayClear(VmPoses.Get().states);
     ArrayPush(VmPoses.Get().states, state);
@@ -162,6 +170,27 @@ public class TandemVmTestPoses {
     poses.Tick(1.9, 1u);
     TandemVmEqualStr(system.vmVisibility.vmLog[1], "-2 pose", "shown again");
     TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 2, "once each");
+  }
+
+  // A boss's grab of that V (its Activity's flag 8): the rule asked with the
+  // pair, which it answers with its stream (128), never hidden.
+  public static func TestPairShowsTheStream() -> Void {
+    let system: ref<VmTandemSystem>;
+    let story: ref<VmStory>;
+    let poses = VmPoses.Scene(system, story);
+    poses.VmTestRig(2u, 4242ul);
+    VmPoses.InWorkspotFlags(2u, 5844984721276190742ul, 9);
+    TandemVmSetInt("spot", 2);
+    TandemVmSetInt("bits:2", 128);
+    poses.Tick(1.0, 1u);
+    TandemVmEqualStr(TandemVmGetStr("paired"), "true", "asked with the pair");
+    TandemVmEqualStr(TandemVmGetStr("log"), "poses: player 2: its own body, its half of a pair with an NPC (the pose stream) (workspot 5844984721276190742)", "said");
+    TandemVmAssert(!IsDefined(system.vmVisibility) || ArraySize(system.vmVisibility.vmLog) == 0, "never hidden");
+    TandemVmAssert(!poses.Plays(2u, 5844984721276190742ul), "not played on its own graph");
+    // Without the flag: asked without it.
+    VmPoses.InWorkspotFlags(2u, 5844984721276190742ul, 1);
+    poses.Tick(1.3, 1u);
+    TandemVmEqualStr(TandemVmGetStr("paired"), "false", "no pair said");
   }
 
   // Idle (3): its pose stream paused while it idles; unread data (32) is a

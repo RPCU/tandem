@@ -758,9 +758,10 @@ public class TandemBosses {
   }
 
   // Owner: a paired animation of the boss with a V's puppet (a workspot both
-  // are in, within 3 m: a grab). The puppet's V plays its own body on its
-  // own game; nothing tells it to take the pair's other half (bosses.md,
-  // limit "a paired grab"): said, once a fight.
+  // are in, within 3 m). A boss's grab of that V is played on its game (its
+  // proxy's half and its V's, which the puppet shows by its pose stream:
+  // fpp-poses.md, "A pair with an NPC"); a pair played here instead is not
+  // that game's (bosses.md, limit "a boss's grab"): said, once a fight.
   private func Paired(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, system: ref<TandemSystem>) -> Void {
     if body.fellBack {
       return;
