@@ -127,7 +127,7 @@ public class TandemObjectSync extends ScriptableSystem {
   // ---- ours ----
 
   private func Ours(point: TandemStreamedPoint) -> Void {
-    let at = new Vector4(point.x, point.y, point.z, 1.0);
+    let at = Vector4(point.x, point.y, point.z, 1.0);
     // A part has a name every game knows only on a placed entity.
     let named = EntityID.IsDefined(point.entity) && EntityID.IsStatic(point.entity) && IsNameValid(point.name);
     let entity = named ? point.entity : EntityID.FromHash(0ul);
@@ -163,7 +163,7 @@ public class TandemObjectSync extends ScriptableSystem {
     let entity = event.entity;
     let name = event.name;
     let player = event.player;
-    let at = new Vector4(event.x, event.y, event.z, 1.0);
+    let at = Vector4(event.x, event.y, event.z, 1.0);
     let distance = Vector4.Distance(ours.GetWorldPosition(), at);
     // Past our reach, a part by its name in our world breaks now (a pane
     // the partner shot across the street, 150 m off: it waited for our V
@@ -255,7 +255,7 @@ public class TandemObjectSync extends ScriptableSystem {
       this.LogSome(s"glass: player \(event.player) broke \(what): fractured here, \(FloatToStringPrec(distance, 0)) m from our V");
       return true;
     }
-    TandemObjects.Replaying(event.entity, event.name, new Vector4(event.x, event.y, event.z, 1.0));
+    TandemObjects.Replaying(event.entity, event.name, Vector4(event.x, event.y, event.z, 1.0));
     TandemObjectSync.Trigger(part);
     TandemNative.LogDebug(s"glass: player \(event.player) broke \(what), \(FloatToStringPrec(distance, 0)) m from our V: triggered here, waits until it shows");
     return false;

@@ -140,8 +140,8 @@ public class TandemCurtain {
     let black = new inkRectangle();
     black.SetName(n"tandem_curtain");
     black.SetAnchor(inkEAnchor.Fill);
-    black.SetSize(new Vector2(3840.0, 2160.0));
-    black.SetTintColor(new HDRColor(0.0, 0.0, 0.0, 1.0));
+    black.SetSize(Vector2(3840.0, 2160.0));
+    black.SetTintColor(HDRColor(0.0, 0.0, 0.0, 1.0));
     black.SetOpacity(0.0);
     black.SetVisible(false);
     black.SetInteractive(false);

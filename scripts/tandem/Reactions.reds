@@ -273,7 +273,7 @@ protected func Activate(context: ScriptExecutionContext) -> Void {
     return;
   }
   let proxy: ref<GameObject>;
-  let position = new Vector4(0.0, 0.0, 0.0, 0.0);
+  let position = Vector4(0.0, 0.0, 0.0, 0.0);
   if !UpdateWhistlePosition.TryGetDesiredWhistlePosition(owner, caster.GetWorldPosition(), position, proxy) {
     return;
   }

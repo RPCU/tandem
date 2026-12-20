@@ -151,7 +151,7 @@ public class TandemInteract {
 
   private func Ask(entity: EntityID, choice: CName, detail: Uint64, flags: Int32, what: String) -> ref<TandemAsk> {
     let player = GetPlayer(this.m_game);
-    let at = IsDefined(player) ? player.GetWorldPosition() : new Vector4(0.0, 0.0, 0.0, 1.0);
+    let at = IsDefined(player) ? player.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 1.0);
     let ask = new TandemAsk();
     ask.seq = TandemStory.SendInteract(entity, choice, detail, this.m_layer, flags, at.X, at.Y, at.Z);
     ask.entity = entity;

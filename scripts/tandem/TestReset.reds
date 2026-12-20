@@ -20,7 +20,7 @@
 public class TandemTestReset {
   // The test field: "teleport home", an empty street corner.
   public static func Field() -> Vector4 {
-    return new Vector4(-915.0, 1879.5, 36.19, 1.0);
+    return Vector4(-915.0, 1879.5, 36.19, 1.0);
   }
 
   private let m_game: GameInstance;

@@ -328,7 +328,7 @@ public abstract class TandemThreats {
     }
     let from = npc.GetWorldPosition();
     let to = who.GetWorldPosition();
-    let way = Vector4.Normalize2D(new Vector4(to.X - from.X, to.Y - from.Y, 0.0, 0.0));
+    let way = Vector4.Normalize2D(Vector4(to.X - from.X, to.Y - from.Y, 0.0, 0.0));
     let forward = Vector4.Normalize2D(npc.GetWorldForward());
     if Vector4.IsZero(way) || Vector4.IsZero(forward) {
       return 1000.0;
@@ -410,11 +410,11 @@ public abstract class TandemThreats {
     }
     let from = player.GetWorldPosition();
     let at = puppet.GetWorldPosition();
-    let away = Vector4.Normalize2D(new Vector4(at.X - from.X, at.Y - from.Y, 0.0, 0.0));
+    let away = Vector4.Normalize2D(Vector4(at.X - from.X, at.Y - from.Y, 0.0, 0.0));
     if Vector4.IsZero(away) {
       away = player.GetWorldForward();
     }
-    let side = new Vector4(-away.Y, away.X, 0.0, 0.0);
+    let side = Vector4(-away.Y, away.X, 0.0, 0.0);
     // Aside: 4 m off the line from our V to the puppet, to its side, so
     // that from them the two Vs are far apart (whom they face is told).
     let out = away;
@@ -423,14 +423,14 @@ public abstract class TandemThreats {
       out = side;
       along = away;
     }
-    let facing = Quaternion.BuildFromDirectionVector(new Vector4(-out.X, -out.Y, 0.0, 0.0), new Vector4(0.0, 0.0, 1.0, 0.0));
+    let facing = Quaternion.BuildFromDirectionVector(Vector4(-out.X, -out.Y, 0.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0));
     let k = -1.0;
     while k <= 1.0 {
-      let spot = new Vector4(at.X + out.X * 4.0 + along.X * 2.0 * k, at.Y + out.Y * 4.0 + along.Y * 2.0 * k, at.Z, 1.0);
+      let spot = Vector4(at.X + out.X * 4.0 + along.X * 2.0 * k, at.Y + out.Y * 4.0 + along.Y * 2.0 * k, at.Z, 1.0);
       system.SpawnTestHostile(record, spot, facing, hostileToV);
       k += 2.0;
     }
-    let mid = new Vector4(at.X + out.X * 4.0, at.Y + out.Y * 4.0, at.Z, 1.0);
+    let mid = Vector4(at.X + out.X * 4.0, at.Y + out.Y * 4.0, at.Z, 1.0);
     TandemNative.Log(s"threats: 2 hostiles (\(TandemNames.Of(record))\(hostileToV ? "" : ", to the puppets only")) by player \(players[0])'s puppet, \(FloatToStringPrec(Vector4.Distance(mid, at), 1)) m from it, \(FloatToStringPrec(Vector4.Distance(mid, from), 1)) m from our V");
   }
 }
