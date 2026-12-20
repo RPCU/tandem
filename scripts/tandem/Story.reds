@@ -967,6 +967,9 @@ public class TandemStorySystem extends ScriptableSystem {
         case 58:
         case 62:
         case 63:
+        case 64:
+        case 65:
+        case 66:
           if !this.m_isHost {
             this.m_scenes.OnEvent(event);
           }
