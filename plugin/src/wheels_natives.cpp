@@ -730,6 +730,7 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::SeatMoveTook(mounted, inSeatWorkspot);
   }
   static float ReattachDelay(float sinceHardExit) { return puppets::ReattachDelay(sinceHardExit); }
+  static bool ObstacleOn(bool mounted, bool away) { return puppets::ObstacleOn(mounted, away); }
 
   RTTI_IMPL_TYPEINFO(TandemPuppetRules);
   RTTI_IMPL_ALLOCATOR();
@@ -1144,4 +1145,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(SeatMoveSeconds);
   RTTI_METHOD(SeatMoveTook);
   RTTI_METHOD(ReattachDelay);
+  RTTI_METHOD(ObstacleOn);
 });

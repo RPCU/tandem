@@ -246,4 +246,7 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func SeatMoveTook(mounted: Bool, inSeatWorkspot: Bool) -> Bool
   // Out at once: seconds until our controller goes back (sinceHardExit < 0: none).
   public static native func ReattachDelay(sinceHardExit: Float) -> Float
+  // Its influence obstacle on (scripted-moments.md, "An NPC's path through
+  // another V"): not mounted, not away from where its V stands.
+  public static native func ObstacleOn(mounted: Bool, away: Bool) -> Bool
 }
