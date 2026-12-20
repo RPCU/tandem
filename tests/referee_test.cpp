@@ -724,6 +724,35 @@ TEST_CASE("referee: a player's car and its activity go with it") {
   CHECK(Rules(guest).empty());
 }
 
+TEST_CASE("referee: a V's pair with an NPC is a workspot's, one it names") {
+  auto guest = Guest();
+  guest.Received(1,
+                 proto::Activity{.player = 1,
+                                 .kind = proto::ActivityKind::Workspot,
+                                 .flags = proto::kActivityAnchored | proto::kActivityPaired,
+                                 .workspot = 0x511d8ea2cd40c016ull},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  // On a bed, or in a workspot it does not name; a flag this version lacks.
+  guest.Received(1,
+                 proto::Activity{.player = 1,
+                                 .kind = proto::ActivityKind::Sleep,
+                                 .flags = proto::kActivityPaired,
+                                 .workspot = 4},
+                 kSecond);
+  guest.Received(1,
+                 proto::Activity{.player = 1,
+                                 .kind = proto::ActivityKind::Workspot,
+                                 .flags = proto::kActivityPaired},
+                 kSecond);
+  guest.Received(
+      1,
+      proto::Activity{
+          .player = 1, .kind = proto::ActivityKind::Workspot, .flags = 16, .workspot = 4},
+      kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range", "value.range", "value.range"});
+}
+
 TEST_CASE("referee: a death's no-pool flag is a death's, and known") {
   auto guest = Guest();
   guest.Received(1, proto::NpcSpawn{.npc = 5, .record = 9}, kSecond);

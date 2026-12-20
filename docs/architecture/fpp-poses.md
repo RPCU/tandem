@@ -60,7 +60,8 @@ The user, 2026-11-28, for conversations: "free, V shown idle".
 | The other player's V | What its puppet shows | A guest in the host's moment |
 | --- | --- | --- |
 | in a workspot with a set for the puppet's rig (a bench, the q101 floor) | plays it on its own graph (`Activities.reds`, `TandemSpot`): seated, lying | plays on from its own V |
-| in a workspot whose sets are for other rigs only (the wheelchair, a ripperdoc's chair, q101's bed, shower, crawl, grabs) | hidden (`TandemVisibility` reason `pose`, the game's fade) | watches through the host's eyes: spectating (f), the curtain, held 3 s |
+| in a workspot whose sets are for other rigs only (the wheelchair, a ripperdoc's chair, q101's bed, shower, crawl, a scene's grab) | hidden (`TandemVisibility` reason `pose`, the game's fade) | watches through the host's eyes: spectating (f), the curtain, held 3 s |
+| in its half of a pair with an NPC outside a scene (a boss's grab of it, a takedown: its Activity's `kActivityPaired`) | the pose stream, V's own body in the pair; never hidden, no hold | plays on from its own V |
 | in a tier 2 to 4 conversation, no such workspot (tier 4: the scene animates its first-person body), or a scene's animation on it at any tier (its game's flag: 47 scenes at tier 3, q105's dollhouse) | its own idle, standing (`TandemStory.PausePose`: its graph, not the pose stream); its lines voiced on it | plays on from its own V; a hint (the game's own, the player's binding for `Choice1`) offers the host's eyes for the moment (g), pressed again: back |
 | ... and the scene's player actor has a set for the puppet's rig (none in 2.50) | idle, `pose not playable` (nothing plays a scene's animation outside its scene) | as above |
 | a tier 5 cutscene | as before | watches (a), as before |
@@ -87,6 +88,40 @@ The user, 2026-11-28, for conversations: "free, V shown idle".
 - While watched (f) the puppet stays hidden: from the host's eyes the
   first-person body's arms are the first-person animation's, which the
   puppet's third-person arms would not match.
+
+## A pair with an NPC
+
+A boss's grab of a V is a pair (`gameRegular1v1FinisherScenario` in
+`melee.es`: the boss's workspot and V's, one sync slot); V's half of every
+one in the game's data (the animals' boss and Sasquatch, Cerberus front and
+back, Kurt's three) has sets for the first-person skeletons only, the base
+rigs listed with no anim set (research [`engine/combat.md`](../research/engine/combat.md)
+§13.412): no third-person animation of it exists, so the puppet cannot
+play it. The pose stream already carries it: V's game reads its V's
+full-body pose and retargets it onto the puppet's rig, as for every move
+(`players.md`, "Body poses"). So a V in a pair shows by its stream, never
+hidden: a gameplay move of V's whole body beside an NPC every game sees,
+unlike a camera-authored seat.
+
+- **Its game says it** (`Activities.reds`, `activity::Paired`): our V in
+  a workspot whose animation the game says is synchronized
+  (`ExtendedWorkspotInfo.playingSyncAnim`), at tier 2 or under, held until
+  it leaves that workspot; `kActivityPaired` on its `Activity` (protocol
+  55; `activity::Sanitized` keeps it only on a workspot it names).
+- **The others show the stream** (`Poses.reds`, `poses::PoseRule`): a
+  workspot with the flag is `Body` whatever its sets, never `Workspot` (a
+  synchronized half played alone on the puppet would not meet its NPC),
+  no first-person verdict, no watch, no hold.
+- A scene's pair (q000's corpo grabbing V, tier 3) keeps the rule above:
+  the scene's subject, watched or hidden.
+- The boss's half on the game that owns the boss is not played (its grab
+  never met the puppet there, §13.235; the victim's game plays both halves
+  with its proxy): the puppet is pounded where the victim's game puts it,
+  beside the owner's boss.
+- An empty set is no set (`engine/poses.cpp`, `tools/archive/poses.py`):
+  until 2026-12-20 both read a rig listed with no anim set as authored,
+  so a grab's workspot read as "authored for this body" and the puppet
+  tried to play it with nothing for its rig.
 
 ## How the plugin knows, at run time
 
@@ -238,11 +273,12 @@ HASH`), `Spectate.reds` (`hostPose`, the offer, test `story
 spectate choose`), `Scenes.reds` (the place offer, `LipsyncSpeak`).
 - V's face: `engine/lipsync.cpp`, core `tandem/lipsync.hpp`,
   `TandemStory.LipsyncSpeak`/`LipsyncStop` (`story_natives.cpp`).
-- Mock player: `--activity-workspot PATH`, the story's `activity workspot
+- Mock player: `--activity-workspot PATH` (`--activity-paired yes`: in a
+  pair), the story's `activity workspot
 PATH.workspot`, `--scene-anim FROM-TO` (the flag in its states).
 - Degradations: `pose data` (state), `pose data unread`, `pose not
 playable`, `v lipsync` (fallbacks); `lipsync` (state, the engine feature).
-- Scenarios: `fpp-pose-wheelchair` (hidden), `fpp-pose-floor` (played),
+- Scenarios: `fpp-pose-wheelchair` (hidden), `fpp-pose-floor` (played), `fpp-pose-grab` (a pair: the stream, not run),
   `fpp-pose-conversation` (a vanilla scene at tier 4: idle, free, the
   offer, (g) chosen and left, a V line; it was `fpp-pose-cinematic`, a
   forced watch, before the conversation rule), `fpp-pose-scene-anim` (the

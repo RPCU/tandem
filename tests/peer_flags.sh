@@ -39,6 +39,7 @@ declare -A value=(
   ["--offer-regroup"]=10 ["--regroup-answer"]=no
   ["--ask-skip"]=8 ["--skip-hours"]=2 ["--skip-reason"]=sleep ["--skip-answer"]=no
   ["--activity"]=workspot ["--activity-at"]=4 ["--activity-for"]=10 ["--activity-workspot"]='base\workspots\x.workspot'
+  ["--activity-paired"]=yes
   ["--latency"]=120 ["--jitter"]=40 ["--loss"]=5 ["--reorder"]=2.5 ["--burst"]=3
   ["--traffic-report"]=--check ["--legacy-wire"]=--check
   ["--drop-item"]=Items.FirstAidWhiffV0 ["--loot-quest"]=Keycards.x ["--take-items"]=2 ["--remove-corpses"]=5

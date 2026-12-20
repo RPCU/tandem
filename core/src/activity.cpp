@@ -64,11 +64,20 @@ proto::Activity Sanitized(proto::Activity state) {
     state.entry = 0;
     state.anim = 0;
   }
+  // A pair is a workspot's, one it names.
+  if (state.kind != proto::ActivityKind::Workspot || state.workspot == 0)
+    state.flags &= static_cast<std::uint8_t>(~proto::kActivityPaired);
   // A game in a workspot animation runs: frozen is for screens that stop it.
   if (state.kind == proto::ActivityKind::Workspot || state.kind == proto::ActivityKind::Sleep ||
       state.kind == proto::ActivityKind::Contest)
     state.flags &= static_cast<std::uint8_t>(~proto::kActivityFrozen);
   return state;
+}
+
+bool Paired(bool inSpot, bool playingSync, std::int32_t tier, bool wasPaired, bool sameSpot) {
+  if (!inSpot || tier >= 3)
+    return false;
+  return playingSync || (wasPaired && sameSpot);
 }
 
 proto::TimeSkipResult SkipArbiter::Conclude(proto::SkipOutcome outcome, proto::PlayerId by,

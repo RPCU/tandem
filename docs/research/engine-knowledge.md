@@ -289,6 +289,7 @@ found through this table, each number once.
 | 13.409 | A car radio's song point: Wwise's own calls (`PostEvent`, `SeekOnEvent`, `GetSourcePlayPosition`) are exports of the exe; the game's sounds are posted with themselves as the cookie, their event CName at +0x08 | `vehicles.md` |
 | 13.410 | Where a body rides in a vehicle: the `trunk_body` occupant slot of `OccupantSlots`, absent from the Excalibur, the Manticore, the Basilisk, every bike and about three cars in four; `canStoreBody` is not the slot, `SlotComponent.GetSlotTransform` reads it | `vehicles.md` |
 | 13.411 | The NPCs' paths go around V by its `influenceObstacle` (a `gameinfluenceObstacleComponent` of V's template); the puppets' template has none; V's first-person body exists only as the player entity's own template | `puppets.md` |
+| 13.412 | A boss's grab of V is a `melee.es` finisher pair (six: the animals' boss and Sasquatch, Cerberus front and back, Kurt's three); V's half has sets for the first-person skeletons only, the base rigs listed empty (an empty set was read as authored); `ExtendedWorkspotInfo.playingSyncAnim` says V's pair | `combat.md` |
 
 ## Top traps (one line each)
 

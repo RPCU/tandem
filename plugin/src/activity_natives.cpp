@@ -449,6 +449,13 @@ struct TandemActivity : Red::IScriptable {
     return activity::JumpIsSleep(inWorkspot, apartmentScene, otherScene);
   }
 
+  // Our V plays its half of a pair with an NPC (Activity flag 8): core
+  // activity::Paired.
+  static bool Paired(bool inSpot, bool playingSync, std::int32_t tier, bool wasPaired,
+                     bool sameSpot) {
+    return activity::Paired(inSpot, playingSync, tier, wasPaired, sameSpot);
+  }
+
   RTTI_IMPL_TYPEINFO(TandemActivity);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -730,6 +737,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivity, "TandemActivity", {
   RTTI_METHOD(ApartmentScene);
   RTTI_METHOD(JumpIsSleep);
   RTTI_METHOD(ShownWorkspot);
+  RTTI_METHOD(Paired);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceTrack, "TandemRaceTrack", {
