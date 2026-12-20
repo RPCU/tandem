@@ -103,7 +103,12 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   session shows what `TandemDegraded.TakeNews` queued (a state that started
   or ended, the first fallback of an id, another player's game), one
   notice at a time: entries of one kind about one game in one sentence, the
-  next 6 s later (the HUD's line shows one message); the states
+  next 6 s later (the HUD's line shows one message). **Notices** on a bad
+  day (`degraded::Pacer`, its doctest in `tests/degraded_rules_test.cpp`):
+  at most 3 such notices within 60 s; past them, everything queued is told
+  once as a count (`Degraded-Many`, the entries' `many`), then nothing new
+  until 60 s have passed (it stays queued); a batch that ends the session
+  is never held back and is told first. The states
   that hold are queued again when a session is entered. Its notices are
   always shown (`TandemText.Importance` 2, whatever `notices` says). The
   status panel (`TandemCoop.StatusLines`, the pause menu's Co-op page and
@@ -129,9 +134,10 @@ something that is not what happens, with nothing the player can do about it:
 - **The protocol** is core by the handshake: a guest of another version is
   refused in words (`release.md`, "At a join"). **The natives** are checked
   before a build leaves (`task natives:check`, CI) and the scripts' and
-  build's fingerprints are compared at a join (`Install`, a warning); a
-  check at run time of the installed scripts against the DLL is not done
-  (open problem below).
+  build's fingerprints are compared at a join (`Install`, a warning); at
+  run time, the installed scripts' native declarations are compared with
+  the RTTI the DLL registered once at the first frame (`scripts natives`,
+  degraded: a type the check cannot name is compared by count only).
 
 Degraded, not core: **vehicle move** (teleports still show the car where it
 is), **looks** and **look keys** (stand-in bodies), **quest prefabs** (the
@@ -163,6 +169,7 @@ names of `engine-access.md`.
 | `slide guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on an NPC proxy seated in a vehicle is not guarded (`../research/engine/npcs.md` §13.154) |
 | `vehicle teleport guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on a vehicle teleported while its physics are not ready (a car just spawned or being removed) is not guarded (`../research/engine/puppets.md` §13.198) |
 | `kinematic force guard` | degraded | state | `engine/forceguard.cpp` (PhysX3_x64.dll's code) | a force on a body held kinematic (another game's car, a prop another game moves) is not stopped: the physics step can crash (`../research/engine/vehicles.md` §13.237) |
+| `scripts natives` | degraded | state | `scripts_check.cpp` | the installed `r6/scripts/tandem/*Natives.reds` declare natives this DLL does not register as they say (another release's scripts): each difference logged (`scripts natives: …`), checked once at the first frame (`natives::Compare`, `tests/natives_contract_test.cpp`) |
 | `targeting guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V taking control before the targeting system is attached to the world (at a load) is not guarded (`../research/engine/re.md` §13.244) |
 | `partner riders` | degraded | state | `engine/riders.cpp` (code, classes) | a crowd car of ours near another V and far from ours has nobody at its wheel on either game (`../research/engine/traffic-police.md` §13.221) |
 | `npc rarity` | degraded | state | `engine/rarity.cpp` (code, class size) | an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a rarity scales can differ from its owner's (`../research/engine/combat.md` §13.223) |
@@ -306,10 +313,5 @@ substituted`).
   relations do not take on 2.50, `npc state polled`, `body incomplete` at a
   first spawn, `vehicle teleported` for a body the move refuses). Each is
   either fixed, or declared in its scenario with the reason.
-- A check at run time that the installed scripts' natives are the DLL's
-  (a stale `r6/scripts/tandem` beside a new DLL): `natives:check` runs
-  before a deploy and a package, not on the player's machine.
 - The texts of the ids were not read in game (lengths in the notice line,
   the French).
-- A notice per first fallback may be too many on a bad day; the count is in
-  the status panel either way.
