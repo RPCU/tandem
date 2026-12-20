@@ -491,16 +491,10 @@ pause menu's New join code since 2026-11-19.)
 
 ## Open problems
 
-- **Co-op from the main menu.** Today a session is set up in `tandem.ini`
-  (role, address). Goal: a co-op entry in the game's main menu, where a
-  player hosts (with one of their saves) or picks whom to join — friends'
-  sessions, a join code from an invite, the relay for players behind NAT —
-  and then loads straight into the host's world with their own V. Options
-  (name, privacy, max players) live there too; `tandem.ini` stays for
-  tests. Part of milestone 7 (invites, relay). Done: the relay and join
-  codes (see [Invites](#invites-the-in-game-flow-for-the-main-menu)); and
-  (2026-11-18, to verify in game) everything in Inside the plugin, co-op
-  menu; (2026-11-28, to verify in game) co-op campaigns, the guest's V
+- **Co-op from the main menu**: built (milestone 7, shipped in 0.2.0): the
+  main and pause menus host with a save or join a friend, a code or an
+  address, through the relay behind NAT ([Invites](#invites-the-in-game-flow-for-the-main-menu),
+  Inside the plugin), co-op campaigns, the guest's V
   per host, joins in words ([Campaigns](#campaigns)). Still open: testing
   a host before loading (today a guest learns in game, in words, that the
   host is unreachable or refuses it, and plays on in its own world), the

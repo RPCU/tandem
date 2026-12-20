@@ -53,7 +53,9 @@
       those eight restrictions off our V (`TandemTransit.Restrict`) for a
       save made while carried, which no release made (the carry went
       before 0.2.0): it took a quest's own off too (a hub's `NoCombat`, a
-      scene's `NoMovement` or `Invulnerable`). Gone.
+      scene's `NoMovement` or `Invulnerable`). Gone. Still carried: a
+      guest watching the host's view (`Spectate.reds` `Follow`, mounted to
+      the copy of the host's vehicle), which is the watch, not a ride.
     - _Follow_ (chosen, or no free seat): nothing is done to the guest's V,
       the host's seat restrictions included (`Restrictions.reds` `IsRide`,
       core `records::kRide`: before 2026-12-13 a guest within 40 m wore the
