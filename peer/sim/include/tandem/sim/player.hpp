@@ -200,6 +200,7 @@ private:
   std::uint64_t m_turret{}, m_nextHandsUs{};
   std::uint64_t m_turnUs{}; // when another's turret may tempt us again
   bool m_turretRefused{};
+  bool m_turretRaced{};    // the host's turret race, tried once a guest is near
   bool m_heardOpenWorld{}; // the host's first word on its open world came
   // Vehicles (vehicle-combat.md, traffic.md): our car's damage as its owner
   // game keeps it, our weapons in it, the gunner seat we hold in another's,
