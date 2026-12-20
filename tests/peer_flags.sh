@@ -47,7 +47,7 @@ declare -A value=(
   ["--drop"]=0.2 ["--dup"]=0.2 ["--fault-seed"]=7 ["--vanish-at"]=20
   ["--held-record"]=Items.x:Wea_Handgun:Weapon ["--vehicle-record"]=Vehicle.x:Car:2 ["--look-piece"]=Items.x:Clo_Legs
   ["--npc-record"]=Character.x:Human:Female ["--unknown"]="Items.x,Vehicle.x"
-  ["--car-damage"]=5 ["--exit-at"]=8 ["--exit-kind"]=knocked ["--bump"]=3 ["--shoot-cars"]=4
+  ["--car-damage"]=5 ["--exit-at"]=8 ["--scene-anim"]=2-6 ["--exit-kind"]=knocked ["--bump"]=3 ["--shoot-cars"]=4
   ["--gunner"]=5 ["--gunner-seat"]=seat_back_left ["--ram-npcs"]=3 ["--chase"]=5
   ["--device"]="1a2b3c4d5e6f7788:DoorControllerPS:open,unlocked@8" ["--device-answer"]=closed ["--device-after"]=2 ["--device-hack"]="1a2b3c4d5e6f7788:TVControllerPS:distract:12@8"
   ["--breach"]="a0b1c2d3e4f50617:AccessPointControllerPS@4" ["--programs"]="NetworkCameraShutdown,0x1234" ["--breach-failed"]=--check

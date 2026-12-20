@@ -61,20 +61,25 @@ enum class Detailed : std::uint8_t {
 // gamePSMSwimming, PSM `Swimming`: Climbing is getting out of the water.
 enum class Swim : std::uint8_t { None = 0, Surface = 1, Diving = 2, Climbing = 3 };
 
-// PlayerState::flags.
+// PlayerState::flags (bits 11-14 free).
 inline constexpr std::uint16_t kDetailedMask = 0x1F; // bits 0-4: Detailed
 inline constexpr unsigned kSwimShift = 5;            // bits 5-6: Swim
 inline constexpr std::uint16_t kSwimMask = 0x3 << kSwimShift;
 inline constexpr std::uint16_t kMoveElevator = 1 << 7; // PSM IsPlayerInsideMovingElevator
 inline constexpr std::uint16_t kMoveWorkspot = 1 << 8; // PSM IsInWorkspot (seated, using a device)
 inline constexpr std::uint16_t kMoveFelled = 1 << 9;   // PSM Felled (knocked down)
-inline constexpr std::uint16_t kMoveKnown = 1 << 15;   // the sender filled the bits above
+// A scene's animation plays on V's body outside a workspot (protocol 55: the
+// player state machine's IsSceneAnimationActive, read where vanilla's
+// ForceIdle state asks it). Every scene animation of the player is first
+// person only (research story.md §13.183): its puppet idles (poses.hpp).
+inline constexpr std::uint16_t kMoveSceneAnim = 1 << 10;
+inline constexpr std::uint16_t kMoveKnown = 1 << 15; // the sender filled the bits above
 
 struct Movement {
   bool known{};
   Detailed detailed{};
   Swim swim{};
-  bool elevator{}, workspot{}, felled{};
+  bool elevator{}, workspot{}, felled{}, sceneAnim{};
   friend bool operator==(const Movement &, const Movement &) = default;
 };
 
@@ -88,7 +93,7 @@ enum class Placement : std::uint8_t {
   Climb,    // vaulting, mantling a ledge, climbing out of the water
   Ladder,   // on a ladder
   Swim,     // on the surface or diving
-  Platform, // in a moving elevator or a workspot: carried by something
+  Platform, // in a moving elevator, a workspot or a scene's animation: carried by something
   Down,     // knocked down, felled: the body is the physics'
 };
 

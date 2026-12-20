@@ -45,6 +45,7 @@ FastTravelSystem < ScriptableSystem < IScriptableSystem < IScriptable
 FindNavmeshPointAroundThePlayer < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 FinisherAttackEvents < FinisherTransition < DefaultTransition < StateFunctor < IScriptable
 FocusModeTaggingSystem < ScriptableSystem < IScriptableSystem < IScriptable
+ForceIdleDecisions < LocomotionGroundDecisions < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 ForceMoveInCombatWhistleEffector < ForceMoveInCombatEffector < Effector < IScriptable
 FullscreenVendorGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 GameObject < GameEntity < Entity < IScriptable

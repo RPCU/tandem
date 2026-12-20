@@ -45,6 +45,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <format>
@@ -76,6 +77,17 @@ proto::Body BodyOf(std::int32_t body) {
   default:
     return proto::Body::Unknown;
   }
+}
+
+// When our V's player state machine last said a scene's animation plays on
+// it (SceneAnimationSeen, from its ForceIdle state's checks, a job thread),
+// steady clock milliseconds; 0: never.
+std::atomic<std::int64_t> g_sceneAnimationSeenMs{0};
+
+std::int64_t SteadyMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
 }
 } // namespace
 
@@ -666,6 +678,19 @@ struct TandemNative : Red::IScriptable {
   // Placement: 0 ground, 1 air, 2 climb, 3 ladder, 4 swim, 5 platform, 6 down).
   static std::int32_t RemotePlacement(std::uint32_t player) {
     return static_cast<std::int32_t>(movement::PlacementOf(Runtime::Get().ViewOf(player).flags));
+  }
+
+  // Our V's player state machine says a scene's animation plays on it
+  // (StateGameScriptInterface.IsSceneAnimationActive, Movement.reds): only
+  // stores the time, so a job thread may call it.
+  static void SceneAnimationSeen() { g_sceneAnimationSeenMs.store(SteadyMs()); }
+
+  // A scene's animation plays on our V: said within the last 0.3 s (the
+  // state machine asks every frame while V is held by it; any way out of
+  // that state, a forced one too, stops the saying).
+  static bool SceneAnimation() {
+    const auto seen = g_sceneAnimationSeenMs.load();
+    return seen != 0 && SteadyMs() - seen < 300;
   }
 
   // Where a remote player is drawn now (spawn position, debug).
@@ -2638,6 +2663,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteStance);
   RTTI_METHOD(TakeSnap);
   RTTI_METHOD(RemotePlacement);
+  RTTI_METHOD(SceneAnimationSeen);
+  RTTI_METHOD(SceneAnimation);
   RTTI_METHOD(PuppetRecord);
   RTTI_METHOD(IsProbe);
   RTTI_METHOD(ClipLengths);

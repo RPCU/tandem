@@ -634,6 +634,9 @@ struct Options {
   // car chases the guest this long in, for 20 s (-1: never).
   int carDamageSeconds{-1};
   int exitAtSeconds{-1};
+  // --scene-anim FROM-TO: seconds after the start during which our V says a
+  // scene's animation plays on it (movement.hpp kMoveSceneAnim).
+  int sceneAnimFrom{-1}, sceneAnimTo{-1};
   tandem::proto::ExitKind exitKind{tandem::proto::ExitKind::Bail};
   int bumpSeconds{0};
   int shootCarsSeconds{0};
@@ -1166,6 +1169,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     tyre, the front bumper off), burns 4 s later, blows up 4 s\n"
          "                     after that (VehicleDamage: every copy the same)\n"
          "  --exit-at N        drive: leave the car N seconds after we sit, the hard way\n"
+         "  --scene-anim FROM-TO  our V's states say a scene's animation plays on it\n"
+         "                     from FROM to TO seconds after the start (its puppet idles)\n"
          "  --exit-kind K      --exit-at: bail | thrown | knocked | dead | exploded (default\n"
          "                     bail: jump out on the move; the car rolls on to a stop)\n"
          "  --bump N           drive: push the car another player drives every N seconds\n"
@@ -2423,6 +2428,12 @@ Options Parse(int argc, char **argv) {
       options.carDamageSeconds = Number<int>(value);
     } else if (flag == "--exit-at") {
       options.exitAtSeconds = Number<int>(value);
+    } else if (flag == "--scene-anim") {
+      const auto dash = value.find('-');
+      if (dash == std::string_view::npos)
+        Usage("--scene-anim is FROM-TO (seconds)");
+      options.sceneAnimFrom = Number<int>(value.substr(0, dash));
+      options.sceneAnimTo = Number<int>(value.substr(dash + 1));
     } else if (flag == "--exit-kind") {
       using tandem::proto::ExitKind;
       const std::map<std::string_view, ExitKind> kinds{{"bail", ExitKind::Bail},
@@ -7233,6 +7244,16 @@ int main(int argc, char **argv) {
         state = heldBody;
       else if (state)
         lastState = *state;
+      if (state && options.sceneAnimFrom >= 0) {
+        const auto second = static_cast<int>((tandem::net::NowUs() - startUs) / 1'000'000);
+        if (second >= options.sceneAnimFrom && second < options.sceneAnimTo) {
+          auto move = tandem::movement::Unpack(state->flags);
+          if (!move.known)
+            move = {.known = true, .detailed = tandem::movement::Detailed::Stand};
+          move.sceneAnim = true;
+          state->flags = tandem::movement::Pack(move);
+        }
+      }
       if (state) {
         endpoint->SendLocalState(*state);
         lastSent = state->position;

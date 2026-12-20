@@ -135,7 +135,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 55: PlayerState.flags kMoveSceneAnim (a scene's animation plays on that V
+// outside a workspot: its puppet idles, fpp-poses.md; movement.hpp); a game
+// of 54 shows the first-person animation's pose on the puppet.
+inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -270,7 +273,7 @@ struct PlayerState {
   Quat orientation;
   Vec3 velocity;
   std::uint8_t stance{}; // locomotion state, see the plugin
-  std::uint16_t flags{}; // how it moves: tandem/movement.hpp (bits 10-14 free)
+  std::uint16_t flags{}; // how it moves: tandem/movement.hpp (bits 11-14 free)
   friend bool operator==(const PlayerState &, const PlayerState &) = default;
 };
 
