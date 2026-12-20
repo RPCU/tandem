@@ -3157,3 +3157,76 @@ For `progression.md`'s "not its quest graph's position" (inventory 61).
   `*_done` facts already set, is in each gig's phase data and was never
   measured: an output run on the wrong socket would end a gig as failed for
   good in that save. Not built offline (`progression.md`). [2.51-static]
+
+### 13.410 A scene's sections, its fades, a held prop's grip and the watch camera's look, from outside the scene (2026-12-20, the 2.51 exe 3.0.88.65183: `tools/re/asm.py`, `addr.py`, Ghidra, the live RTTI dump; final.reds 2.51; offline, not run)
+
+For `scene-replay.md` §12 (inventory 78). All [2.51-offline].
+
+- **The scene system's listeners.** `scnSceneSystem` (RTTI size 0x10D0,
+  vtable 0x144914108) holds at +0x50 a registry: {listener, scene resource
+  path} pairs (entries +0x50, u32 capacity +0x58, count +0x5C, 0x10 each),
+  its running instances (+0x60, count +0x6C) and {listener, instance}
+  pairs (+0x70, count +0x7C), under the spin lock at +0xA0. Vtable +0x268
+  (address library 919149358, 0x142de54e0) registers: `(system, path,
+listener)`, the lock taken, then 0x142efde80 appends the pair and gives
+  the listener to every running instance whose path (+0xB8) is that one
+  (0x142ebbc30: into the instance's set +0x10, count +0x20, under its lock
+  +0xA0; not when its state +0x78 is 8). Vtable +0x288 (1463425954,
+  0x142de5540) takes the pair out (0x142efe060): from each instance's set,
+  then from the registry, whose count it lowers by one **even when the
+  pair is not there** (its move of the tail then runs `(count − index − 1)
+× 0x10` with index = count: over the array): a pair is removed only
+  while it is seen in the registry.
+- **Delivery.** The instance's update (2380012562, 0x142ebb0b0) takes the
+  instance's lock shared and, at +0x4C7 (`mov rbx,[r14+0x10]; mov
+eax,[r14+0x20]`), walks its set and calls each listener's vtable slot 1
+  with the instance (+0x4E0: `mov rcx,[rbx]; mov rdx,r14; mov rax,[rcx];
+call [rax+8]`). The instance starts with the DynArray of its events
+  (entries, u32 capacity, u32 size). Its thread is the update's (not
+  proven to be the game thread): a listener only copies.
+- **An event** is 0x50 bytes, as the game's own listener reads them
+  (`questSectionNode_ConditionType`'s, OnEvents 732375914, 0x142eaa870:
+  `lea rdx,[rdx+rdx*4]; shl rdx,4` at +0x0D): +0x00 the instance id
+  (scene, owner, a byte, hash: the scene field is the resource path
+  `CreateSceneInstance`, 171003153, was given), +0x20 the scene's path
+  (`cmp r10,[rax+0x20]` at +0x25), +0x28 a version (compared with the
+  listener's range), +0x30 the kind (`cmp dword [rax+0x30],0x10` at +0x3A:
+  0x10 a section; 1 to 0xD the instance's state outputs, posted by
+  0x142de8010; 0xF a labelled event), +0x40 the section's CName, +0x48 0
+  entered, 1 left (`movups xmm0,[rax+0x40]` at +0x40, then `cmp dword
+[rsp+0x28],1` at +0x6C and `,0` at +0x73). The condition's types
+  (`questSceneConditionType`): IsInside 1, IsOutside 2, Entered 3, Exited 4. The game's listener object: vtable 0x144929520, slot 0 a thunk to its
+  owner's type (`sub rcx,0x38`), slot 1 OnEvents, slot 2 the destructor's
+  thunk; delivery calls slot 1 only.
+- **Fades.** `questRenderFxManagerNodeDefinition` (0x58: `type`, a handle,
+  +0x48) of type `questSetFadeInOut_NodeType` (0x48: `fadeColor` Color
+  +0x38, RGBA bytes; `duration` Float +0x3C; `fadeIn` Bool +0x40), all
+  reflected: a quest phase's fade is read as the quest hook runs it.
+- **The watch camera's depth of field.** `scneventsCameraParamsEvent`
+  (`fovValue` +0x60, `dofIntensity` +0x68, `dofNearBlur` +0x6C,
+  `dofNearFocus` +0x70, `dofFarBlur` +0x74, `dofFarFocus` +0x78,
+  `cameraOverrideSettings` +0x91: override and reset bits for FOV and DoF)
+  is compiled into the scene's tracks (0x142e9eb70 copies the five to a
+  track entry at +0x84..+0x94). `gameCameraSystem.GetActiveCameraData`
+  (native 0x1423eb4a0) copies 0x90 bytes from the camera system's +0x500
+  (`entCameraData`: +0x10 rotation, +0x20 the FOV `GetActiveCameraFOV`
+  reads at +0x520; +0x24..+0x8C unreflected floats and a bool). A
+  `gameCameraComponent` takes depth of field from animation parameters
+  (`animParamdof*`) only; `simple_free_camera.ent` has no animation graph.
+  Neither side is reachable without raw offsets of unknown meaning.
+- **Letterbox.** No scene event draws bars: the 25 `scnevents*` classes
+  that are scene events (`AttachPropTo*`, `Camera*`, `PlayRidCameraAnim`,
+  `UIAnimation*`, `VFX*`, …) have none. The game's black bars are its
+  UI's against the screen's aspect (`gameuiGameSystemUI.GetBlackBarsSizes`,
+  final.reds 2.51:43104) and photo mode's (`gameuiSetBlackBarsEvent`,
+  `OnSetBlackBars` :360015): each player's own screen.
+- **A held prop's grip.** `IPlacedComponent.GetLocalToWorld`,
+  `GetLocalPosition`, `GetLocalOrientation`, `SetLocalTransform(pos,
+rot)` are vanilla script natives (final.reds 2.51:19991-20011);
+  Codeware reflects `IPlacedComponent.parentTransform`
+  (`entITransformBinding`: `entIBinding.bindName`,
+  `entHardTransformBinding.slotName`) and `localTransform`.
+  `SlotComponent.GetSlotTransform` reads a hand's slot (`RightHand`,
+  `LeftHand`). So a guest can set where its copy of an item sits against
+  its holder's hand; that the item's root component is what places it
+  under the attachment is not proven (the guest checks it the next tick).

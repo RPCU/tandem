@@ -14,6 +14,31 @@ public native struct TandemSceneView {
   native let fov: Float;
 }
 
+// Guest: where to set a held prop's root component for the host's grip (on
+// false: no grip said) and how far it sits from it now, metres (-1: not at
+// the hand).
+public native struct TandemSceneGrip {
+  native let on: Bool;
+  native let off: Float;
+  native let x: Float;
+  native let y: Float;
+  native let z: Float;
+  native let i: Float;
+  native let j: Float;
+  native let k: Float;
+  native let r: Float;
+}
+
+// Guest: the host's scene's fade to draw over the picture now (on false:
+// none), its colour 0 to 1.
+public native struct TandemSceneLook {
+  native let on: Bool;
+  native let fade: Float;
+  native let red: Float;
+  native let green: Float;
+  native let blue: Float;
+}
+
 // A prop the host's scene set down that nobody holds (on false: none now):
 // its template (TandemStory.PathOf), appearance and transform.
 public native struct TandemScenePlace {
@@ -84,6 +109,10 @@ public native struct TandemStoryEvent {
   // npc or player: who holds it, flags: 2 in its left hand), 58 the prop is
   // gone (hash); 62 a prop nobody holds is set down, or moved (hash: its
   // number; where: TandemStory.ScenePlaceOf), 63 it is gone (hash);
+  // 64 a held prop's grip was said (hash: the prop's number; where:
+  // TandemStory.SceneGripLocal); 65 the scene entered a section (line: its
+  // name, duration: seconds since), 66 a fade began (state: 1 out, 2 in,
+  // duration: its seconds; what to draw: TandemStory.SceneLookNow);
   // listen in (any game; docs/architecture/scene-replay.md §14), player:
   // the conversation's owner: 70 its conversation begins (line: the scene,
   // hash: its play, flags: 2 held 8 staged), 71 it changed, 72 it is over;
@@ -337,6 +366,12 @@ public native class TandemStory extends IScriptable {
   public static native func SceneProp(key: Uint64, record: TweakDBID, holderNpc: Uint32, holderPlayer: Uint32, leftHand: Bool) -> Void;
   public static native func ScenePlaced(key: Uint64, entity: Uint64, appearance: CName, x: Float, y: Float, z: Float, i: Float, j: Float, k: Float, r: Float) -> Void;
   public static native func ScenePlaceOf(prop: Uint32) -> TandemScenePlace;
+  public static native func ScenePropGrip(key: Uint64, hand: Vector4, handTurn: Quaternion, item: Vector4, itemTurn: Quaternion) -> Bool;
+  public static native func SceneGripLocal(prop: Uint32, hand: Vector4, handTurn: Quaternion, item: Vector4, itemTurn: Quaternion, local: Vector4, localTurn: Quaternion) -> TandemSceneGrip;
+  public static native func SceneLookNow() -> TandemSceneLook;
+  public static native func SceneSection() -> Uint64;
+  public static native func SceneSectionSeconds() -> Float;
+  public static native func SceneLookReport() -> String;
   public static native func PathHash(path: ResRef) -> Uint64;
   public static native func PathOf(hash: Uint64) -> ResRef;
   public static native func SceneHolds(npc: Uint32, player: Uint32) -> Bool;

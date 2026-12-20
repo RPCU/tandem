@@ -131,6 +131,7 @@ add_library(tandem SHARED
   src/engine/rarity.cpp
   src/engine/weather.cpp
   src/engine/scenetest.cpp
+  src/engine/scenelook.cpp
   src/engine/vehiclemove.cpp
   src/engine/casts.cpp
   src/engine/workspots.cpp)

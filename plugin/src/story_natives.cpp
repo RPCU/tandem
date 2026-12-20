@@ -15,6 +15,7 @@
 #include "engine/posestream.hpp"
 #include "engine/prefabs.hpp"
 #include "engine/quests.hpp"
+#include "engine/scenelook.hpp"
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
 #include "engine/storychoices.hpp"
@@ -28,6 +29,7 @@
 #include "tandem/interact.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/owncontent.hpp"
+#include "tandem/session.hpp"
 #include "tandem/story.hpp"
 
 #include <RED4ext/ResourcePath.hpp>
@@ -119,6 +121,26 @@ struct TandemScenePlace {
 };
 static_assert(alignof(TandemScenePlace) <= 8, "the script VM aligns struct locals to 8");
 
+// Guest: where to set a held prop's root component so that it sits in its
+// proxy's hand as the host's (TandemStory.SceneGripLocal; on false: no grip
+// said), and how far it sits from that now, metres.
+struct TandemSceneGrip {
+  bool on{};
+  float off{};
+  float x{}, y{}, z{};
+  float i{}, j{}, k{}, r{1.f};
+};
+static_assert(alignof(TandemSceneGrip) <= 8, "the script VM aligns struct locals to 8");
+
+// Guest: what to draw over the watch camera's picture now (the host's fade;
+// on false: nothing), its colour 0 to 1.
+struct TandemSceneLook {
+  bool on{};
+  float fade{};
+  float red{}, green{}, blue{};
+};
+static_assert(alignof(TandemSceneLook) <= 8, "the script VM aligns struct locals to 8");
+
 // One activity pin to set: its marker (journal path hash) to `phase`
 // (gamedataMappinPhase); `track`: the player's track given back after.
 struct TandemActivityStep {
@@ -183,6 +205,9 @@ enum Kind : std::int32_t {
   kInteractAnswer = 61,
   kScenePlace = 62,
   kScenePlaceGone = 63,
+  kSceneGrip = 64,
+  kSceneSection = 65,
+  kSceneLook = 66,
   kListenBegin = 70,
   kListenChange = 71,
   kListenEnd = 72,
@@ -269,6 +294,21 @@ void Flatten(const scene::Cue &cue, Red::DynArray<TandemStoryEvent> &out) {
     out.EmplaceBack(TandemStoryEvent{.kind = cue.kind == K::Place ? kScenePlace : kScenePlaceGone,
                                      .hash = cue.place.prop});
     return;
+  case K::Grip:
+    out.EmplaceBack(TandemStoryEvent{.kind = kSceneGrip, .hash = cue.grip.prop});
+    return;
+  case K::Section:
+    out.EmplaceBack(TandemStoryEvent{.kind = kSceneSection,
+                                     .hash = cue.section.play,
+                                     .line = cue.section.section,
+                                     .duration = cue.seconds});
+    return;
+  case K::Look:
+    out.EmplaceBack(TandemStoryEvent{.kind = kSceneLook,
+                                     .hash = cue.look.play,
+                                     .state = cue.look.fade,
+                                     .duration = cue.look.fadeSeconds});
+    return;
   }
 }
 
@@ -323,7 +363,10 @@ bool IsScene(const proto::Message &message) {
          std::holds_alternative<proto::SceneCast>(message) ||
          std::holds_alternative<proto::SceneLine>(message) ||
          std::holds_alternative<proto::SceneProp>(message) ||
-         std::holds_alternative<proto::ScenePlace>(message);
+         std::holds_alternative<proto::ScenePlace>(message) ||
+         std::holds_alternative<proto::SceneGrip>(message) ||
+         std::holds_alternative<proto::SceneSection>(message) ||
+         std::holds_alternative<proto::SceneLook>(message);
 }
 
 void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
@@ -1692,6 +1735,84 @@ struct TandemStory : Red::IScriptable {
     if (props.size() < proto::kMaxSceneProps)
       props.push_back({key, record.value, holderNpc, holderPlayer, leftHand});
   }
+  // Host: where the prop `key` (said by SceneProp just before) sits against
+  // the hand's slot holding it, both in the world (scene::GripOf). False:
+  // no such prop, or too far from the hand to be a grip.
+  static bool ScenePropGrip(std::uint64_t key, Red::Vector4 hand, Red::Quaternion handTurn,
+                            Red::Vector4 item, Red::Quaternion itemTurn) {
+    const auto grip =
+        scene::GripOf({{hand.X, hand.Y, hand.Z}, {handTurn.i, handTurn.j, handTurn.k, handTurn.r}},
+                      {{item.X, item.Y, item.Z}, {itemTurn.i, itemTurn.j, itemTurn.k, itemTurn.r}});
+    if (!grip)
+      return false;
+    for (auto &prop : Story::Get().Props())
+      if (prop.key == key) {
+        prop.gripped = true;
+        prop.grip = grip->position;
+        prop.gripRotation = grip->orientation;
+        return true;
+      }
+    return false;
+  }
+  // Guest: the host's grip of `prop`, as the local transform to give the
+  // item's root component (now at `local` against its parent, the item at
+  // `item` in the world, the hand's slot at `hand`): scene::GripLocal.
+  static TandemSceneGrip SceneGripLocal(std::uint32_t prop, Red::Vector4 hand,
+                                        Red::Quaternion handTurn, Red::Vector4 item,
+                                        Red::Quaternion itemTurn, Red::Vector4 local,
+                                        Red::Quaternion localTurn) {
+    const auto *wanted = Story::Get().Replay().GripOf(prop);
+    if (!wanted)
+      return {};
+    const auto now =
+        scene::GripOf({{hand.X, hand.Y, hand.Z}, {handTurn.i, handTurn.j, handTurn.k, handTurn.r}},
+                      {{item.X, item.Y, item.Z}, {itemTurn.i, itemTurn.j, itemTurn.k, itemTurn.r}});
+    if (!now)
+      return {.on = true, .off = -1.f}; // no slot, or the item is not at the hand at all
+    const scene::Placement goal{wanted->offset, wanted->rotation};
+    const auto set = scene::GripLocal(
+        {{local.X, local.Y, local.Z}, {localTurn.i, localTurn.j, localTurn.k, localTurn.r}}, *now,
+        goal);
+    const float dx = now->position.x - goal.position.x, dy = now->position.y - goal.position.y,
+                dz = now->position.z - goal.position.z;
+    return {.on = true,
+            .off = std::sqrt(dx * dx + dy * dy + dz * dz),
+            .x = set.position.x,
+            .y = set.position.y,
+            .z = set.position.z,
+            .i = set.orientation.i,
+            .j = set.orientation.j,
+            .k = set.orientation.k,
+            .r = set.orientation.r};
+  }
+  // Guest: the host's scene's fade to draw now (scene::Replay::Look).
+  static TandemSceneLook SceneLookNow() {
+    const auto look = Story::Get().Replay().Look(Runtime::Get().HostNowUs());
+    if (!(look.fade > 0.f))
+      return {};
+    return {.on = true,
+            .fade = look.fade,
+            .red = static_cast<float>(look.color[0]) / 255.f,
+            .green = static_cast<float>(look.color[1]) / 255.f,
+            .blue = static_cast<float>(look.color[2]) / 255.f};
+  }
+  // Guest: the host's scene's section now (0: none said) and how long it has
+  // played; host: ours, as last said.
+  static std::uint64_t SceneSection() {
+    auto &story = Story::Get();
+    return story.Stage().On() ? story.HeardSection().section : story.Replay().Section().section;
+  }
+  static float SceneSectionSeconds() {
+    auto &story = Story::Get();
+    const auto now = Runtime::Get().HostNowUs();
+    if (!story.Stage().On())
+      return story.Replay().SectionSeconds(now);
+    const auto since = story.HeardSection().atUs;
+    return since != 0 && now > since ? static_cast<float>(static_cast<double>(now - since) / 1e6)
+                                     : 0.f;
+  }
+  // The engine's side of it: the section listener and the fades heard.
+  static Red::CString SceneLookReport() { return Red::CString(engine::SceneLookReport().c_str()); }
   // Host: an item entity of our scene that nobody holds, where it is, for
   // the next SceneSample. `entity`: its template (PathHash).
   static void ScenePlaced(std::uint64_t key, std::uint64_t entity, Red::CName appearance, float x,
@@ -1751,9 +1872,40 @@ struct TandemStory : Red::IScriptable {
       if (sample.scene == 0)
         sample.scene = scene::kUnnamedScene;
     }
+    // The scene system's sections of the scene playing, the fades our
+    // quests began (engine/scenelook.cpp): heard on other threads, taken here.
+    const auto hostNow = Runtime::Get().HostNowUs();
+    const auto steadyNow = net::NowUs();
+    const auto hostAt = [&](std::uint64_t atUs) {
+      const auto ago = steadyNow > atUs ? steadyNow - atUs : 0;
+      return hostNow > ago ? hostNow - ago : hostNow;
+    };
+    const auto path = sample.scene != scene::kUnnamedScene ? sample.scene : 0;
+    engine::FollowSceneSections(path);
+    auto &section = story.HeardSection();
+    if (section.scene != path)
+      section = {.scene = path}; // another scene: its sections are its own
+    for (const auto &heard : engine::TakeSceneSections()) {
+      log::Info("scene: section {:#x} {} ({:#x})", heard.section,
+                heard.entered ? "entered" : "left", heard.path);
+      if (heard.entered && heard.path == path && path != 0) {
+        section.section = heard.section;
+        section.atUs = hostAt(heard.atUs);
+      }
+    }
+    sample.section = section.section;
+    sample.sectionUs = section.atUs;
+    for (const auto &fade : engine::TakeFades()) {
+      log::Info("scene: a fade {} over {:.1f} s begins (#{:02x}{:02x}{:02x}{:02x})",
+                fade.in ? "in" : "out", fade.seconds, fade.color[0], fade.color[1], fade.color[2],
+                fade.color[3]);
+      // A fade heard long before this sample (no scene was sampled): over.
+      if (steadyNow - fade.atUs < 2'000'000)
+        sample.fades.push_back({.in = fade.in, .color = fade.color, .seconds = fade.seconds});
+    }
     const auto before = story.Stage().On() ? story.Stage().Play() : 0u;
     const auto named = story.Stage().On() ? story.Stage().State().scene : 0u;
-    for (auto &message : story.Stage().Update(sample, Runtime::Get().HostNowUs())) {
+    for (auto &message : story.Stage().Update(sample, hostNow)) {
       if (const auto *state = std::get_if<proto::SceneState>(&message)) {
         if (state->scene == 0)
           log::Info("scene: play {} is over{}", state->play,
@@ -1773,6 +1925,14 @@ struct TandemStory : Red::IScriptable {
         log::Debug("scene: prop {} ({:#x}) {} at ({:.2f}, {:.2f}, {:.2f})", place->prop,
                    place->entity, place->flags & proto::kPropGone ? "gone" : "set down",
                    place->position.x, place->position.y, place->position.z);
+      else if (const auto *grip = std::get_if<proto::SceneGrip>(&message))
+        log::Info("scene: prop {} sits at ({:.3f}, {:.3f}, {:.3f}) in its hand", grip->prop,
+                  grip->offset.x, grip->offset.y, grip->offset.z);
+      else if (const auto *section = std::get_if<proto::SceneSection>(&message))
+        log::Info("scene: play {} is in section {:#x} (said)", section->play, section->section);
+      else if (const auto *look = std::get_if<proto::SceneLook>(&message))
+        log::Info("scene: play {} fades {} (said)", look->play,
+                  look->fade == proto::kFadeIn ? "in" : "out");
       story.Send(std::move(message));
     }
     return story.Stage().On() ? static_cast<std::int32_t>(story.Stage().Play()) : 0;
@@ -2343,6 +2503,26 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemScenePlace, "TandemScenePlace", {
   RTTI_PROPERTY(r);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemSceneGrip, "TandemSceneGrip", {
+  RTTI_PROPERTY(on);
+  RTTI_PROPERTY(off);
+  RTTI_PROPERTY(x);
+  RTTI_PROPERTY(y);
+  RTTI_PROPERTY(z);
+  RTTI_PROPERTY(i);
+  RTTI_PROPERTY(j);
+  RTTI_PROPERTY(k);
+  RTTI_PROPERTY(r);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemSceneLook, "TandemSceneLook", {
+  RTTI_PROPERTY(on);
+  RTTI_PROPERTY(fade);
+  RTTI_PROPERTY(red);
+  RTTI_PROPERTY(green);
+  RTTI_PROPERTY(blue);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemActivityStep, "TandemActivityStep", {
   RTTI_PROPERTY(marker);
   RTTI_PROPERTY(phase);
@@ -2466,6 +2646,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(SceneProp);
   RTTI_METHOD(ScenePlaced);
   RTTI_METHOD(ScenePlaceOf);
+  RTTI_METHOD(ScenePropGrip);
+  RTTI_METHOD(SceneGripLocal);
+  RTTI_METHOD(SceneLookNow);
+  RTTI_METHOD(SceneSection);
+  RTTI_METHOD(SceneSectionSeconds);
+  RTTI_METHOD(SceneLookReport);
   RTTI_METHOD(PathHash);
   RTTI_METHOD(PathOf);
   RTTI_METHOD(SceneHolds);

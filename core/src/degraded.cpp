@@ -252,6 +252,14 @@ constexpr Info kCatalogue[] = {
     {"taken car copied", Degraded, Fallback,
      "a partner got into a street car whose taking we never heard: a copy of its car stands in "
      "that car's place"},
+    // The scene system's section listeners, its quests' fades (engine/scenelook.cpp).
+    {"scene sections", Degraded, State,
+     "a watching guest is not told which section of the host's scene plays, nor since when"},
+    {"scene fades", Degraded, State, "a watching guest does not see the host's scene fade"},
+    // A held prop's grip that did not take on a guest's proxy (Scenes.reds ApplyGrip).
+    {"scene grip", Degraded, Fallback,
+     "a prop of the host's scene sits in a proxy's hand as the item's own grip puts it, not as "
+     "the host's actor holds it"},
 };
 
 std::size_t OrderOf(std::string_view id) {

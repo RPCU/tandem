@@ -22,6 +22,7 @@
 #include "ragdoll.hpp"
 #include "rarity.hpp"
 #include "riders.hpp"
+#include "scenelook.hpp"
 #include "scenes.hpp"
 #include "scenetest.hpp"
 #include "slots.hpp"
@@ -80,6 +81,8 @@ constexpr std::string_view kOrder[] = {
     feature::kPoseData,
     feature::kSceneTest,
     feature::kScenePrivacy,
+    feature::kSceneSections,
+    feature::kSceneFades,
     feature::kConversationOptions,
     feature::kVehicleTeleportGuard,
     feature::kPartnerRiders,
@@ -280,6 +283,8 @@ void CheckAccess() {
   CheckScenePrivacy();
   CheckConversations();
   CheckStoryChoices();
+  CheckSceneSections();
+  CheckSceneFades();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())

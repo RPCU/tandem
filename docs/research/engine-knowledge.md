@@ -273,6 +273,7 @@ found through this table, each number once.
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
 | 13.394 | An ad screen's pick and loop are native: a world node or a device's `AdvertisementWidgetComponent` names a group, the chosen ad and loop phase are not exposed | `devices.md` |
 | 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured | `story.md` |
+| 13.410 | A scene's sections, its fades, a held prop's grip, from outside it: the scene system's listener registry (vtable +0x268/+0x288), delivery by slot 1 with the instance, section events (0x50: path +0x20, kind 0x10 +0x30, CName +0x40, left +0x48); quest fades by RTTI; the watch camera's DoF not reachable; no scene letterbox; a held prop's grip settable by script | `story.md` |
 
 ## Top traps (one line each)
 
