@@ -561,7 +561,13 @@ is built now.
   wearing it on the other game, a watcher's punch dropped with its notice,
   the racing system's word during a street race, a shooting competition's
   tag. Races: the checklist in "Races".
-- A fitting idle for a screen or a minigame when the pose stream is off
-  (a tablet or phone workspot from the game files).
+- A partner at a screen or in a minigame whose poses stop (its game
+  stands still, or the pose stream is off here) idles with a tablet
+  instead of standing still: core `activity::ShownWorkspotOf` picks
+  `generic__stand_ground_tablet__use__03.workspot` (generic male and female
+  anim sets, its archive dependencies read 2026-12-20), played from its
+  start (no owner's entry: `TandemSpot` takes entry -1) and only when
+  `TandemFppPoses.Plays` finds a set for the puppet's rig; to verify in
+  game (`busy-minigame`).
 - The wheel's own time dilation stands the asker's world still while it
   waits; the host's stands the world still for everyone (`time.md`, menus).

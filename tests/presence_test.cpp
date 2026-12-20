@@ -476,6 +476,18 @@ TEST_SUITE("presence") {
     CHECK(presence::NameplateLookOf(3.f, Nameplates::Off).opacity == 0.f);
   }
 
+  TEST_CASE("the sign over a V that stands in a menu or a remote view") {
+    using presence::Status;
+    CHECK(presence::StandingSignOpacity(Status::Menu, 3.f) == 1.f);
+    CHECK(presence::StandingSignOpacity(Status::Remote, 3.f) == 1.f);
+    CHECK(presence::StandingSignOpacity(Status::Menu, 16.f) == doctest::Approx(0.5f));
+    CHECK(presence::StandingSignOpacity(Status::Menu, 25.f) == 0.f);
+    // Every other state has its own look (down, a scene) or none.
+    for (const auto other :
+         {Status::Up, Status::Down, Status::Out, Status::Elsewhere, Status::Scene})
+      CHECK(presence::StandingSignOpacity(other, 3.f) == 0.f);
+  }
+
   TEST_CASE("a hit puppet flinches the way the hit went and comes back to rest") {
     const proto::Vec3 north{0.f, 1.f, 0.f};
     presence::Flinch flinch;

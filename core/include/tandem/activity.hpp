@@ -63,6 +63,28 @@ inline bool JumpIsSleep(bool inWorkspot, bool apartmentScene, bool otherScene) {
   return apartmentScene || (inWorkspot && !otherScene);
 }
 
+// A busy player's puppet, the workspot it plays (0: none, it stands on its
+// own graph). Its own workspot when it says one (in a workspot, a bed, a
+// minigame or a shop; the other kinds' are not played). A screen up close (a
+// terminal, a shard) or a minigame (breach protocol) has none, and its
+// poses stop while that game stands still (Frozen) or never come (the pose
+// stream off here, `posesShown` false): the puppet then plays a tablet's
+// standing idle from the game's files instead of standing still.
+// `base\workspots\common\ground\generic__stand_ground_tablet__use__03.workspot`
+// (its anim sets: generic male and female average, both V's rigs' bodies),
+// its path hashed as the game hashes it (FNV-1a 64).
+inline constexpr std::uint64_t kIdleTabletWorkspot = 0x25fe401d5a4268edull;
+inline std::uint64_t ShownWorkspotOf(const proto::Activity &state, bool posesShown) {
+  using proto::ActivityKind;
+  const bool playsOwn = state.kind == ActivityKind::Workspot || state.kind == ActivityKind::Sleep ||
+                        state.kind == ActivityKind::Minigame || state.kind == ActivityKind::Shop;
+  if (playsOwn && state.workspot != 0)
+    return state.workspot;
+  const bool idles =
+      state.kind == proto::ActivityKind::Screen || state.kind == proto::ActivityKind::Minigame;
+  return idles && (Frozen(state) || !posesShown) ? kIdleTabletWorkspot : 0u;
+}
+
 // What stands in the way of a skip, whoever asks (the session's record).
 struct Blocker {
   std::uint8_t why{}; // proto::kSkip*; kSkipNoReason: nothing

@@ -932,14 +932,18 @@ public class TandemActivities {
     if anchored && this.m_now - busy.placedAt < 0.5 && !busy.ending {
       return true;
     }
-    let want = busy.state.kind == 1 || busy.state.kind == 2 || busy.state.kind == 4 || busy.state.kind == 5 ? busy.state.workspot : 0ul;
+    // Its own workspot, or a tablet's idle at a screen or a minigame whose
+    // poses stop (core activity::ShownWorkspotOf; played from its start,
+    // no entry of the owner's to jump to).
+    let want = TandemActivity.ShownWorkspot(busy.state.kind, busy.state.flags, busy.state.workspot);
+    let entry = want != 0ul && want != busy.state.workspot ? -1 : busy.state.entry;
     // Only a workspot with an anim set for the puppet's own rig: a pose only
     // the first-person body has is hidden instead (Poses.reds).
     let poses = IsDefined(this.m_system) ? this.m_system.Poses() : null;
     if want != 0ul && IsDefined(poses) && !poses.Plays(busy.player, want) {
       want = 0ul;
     }
-    busy.spot.Step(this.m_game, body, 0u, want, busy.state.entry, this.m_now, s"activities: puppet \(busy.player)");
+    busy.spot.Step(this.m_game, body, 0u, want, entry, this.m_now, s"activities: puppet \(busy.player)");
     if busy.ending && !busy.spot.Playing() && busy.spot.state == 0 {
       if busy.held {
         TandemNative.HoldPuppet(busy.player, false);
