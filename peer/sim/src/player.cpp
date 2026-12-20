@@ -487,13 +487,14 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     return;
   }
   // The turret race: the host's first pick once a guest is near takes a
-  // field turret half the time, for a guest that likes turrets to want its
-  // turn and be refused (TurretBusy; the fuzz's every-type gate).
+  // field turret (if it likes turrets and one is near), for a guest that
+  // likes turrets to want its turn and be refused (TurretBusy; the fuzz's
+  // every-type gate).
   if (const auto *partner = scene.Partner(); !m_turretRaced && scene.self == scene.host &&
                                              partner && partner->Present() &&
                                              Distance(partner->position, m_body.position) < 40.f) {
     m_turretRaced = true;
-    if (weights[static_cast<std::size_t>(Goal::Turret)] > 0.f && m_random.Chance(0.5)) {
+    if (weights[static_cast<std::size_t>(Goal::Turret)] > 0.f) {
       Begin(Goal::Turret, nowUs, scene, out);
       m_turretRace = true;
       Hit("v.turret-race");
