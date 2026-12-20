@@ -117,6 +117,12 @@ bool Fits(const PlayerAway &away) {
   return away.player != kNoPlayer && away.player <= kMaxPlayerId && away.away <= 1;
 }
 
+bool Fits(const DeathPose &pose) {
+  return pose.entity != 0 && std::isfinite(pose.position.x) && std::isfinite(pose.position.y) &&
+         std::isfinite(pose.position.z) && std::isfinite(pose.yaw) && !pose.bodies.empty() &&
+         pose.bodies.size() <= kMaxRagdollBodies;
+}
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -757,6 +763,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *passed = std::get_if<NoReturn>(&message); passed && !Fits(*passed))
     return std::nullopt;
+  if (const auto *pose = std::get_if<DeathPose>(&message); pose && !Fits(*pose))
+    return std::nullopt;
   if (const auto *rewound = std::get_if<WorldRewound>(&message); rewound && !Fits(*rewound))
     return std::nullopt;
   if (const auto *objectives = std::get_if<QuestObjectives>(&message);
@@ -1002,6 +1010,7 @@ bool IsCombat(const Message &message) {
          std::holds_alternative<NpcAttitude>(message) ||
          std::holds_alternative<NpcRarity>(message) || std::holds_alternative<NpcDefeat>(message) ||
          std::holds_alternative<WorldRewound>(message) ||
+         std::holds_alternative<DeathPose>(message) ||
          std::holds_alternative<ScriptedKill>(message);
 }
 
@@ -1217,7 +1226,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "WorldRewound",
                                    "QuestObjectives",
                                    "StoryProgress",
-                                   "PlayerAway"};
+                                   "PlayerAway",
+                                   "DeathPose"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

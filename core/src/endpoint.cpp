@@ -733,6 +733,7 @@ void Endpoint::AskResync(std::uint8_t domains) {
     m_difficulty.reset();
     m_sessionLevel.reset();
     m_deaths.Clear();
+    m_deathPoses.clear();
     // (The host's last load comes first, with the vendors said dead since.)
     m_rewound.reset();
     // (Time and weather: a load of ours has its save's until the next World.)
@@ -1888,6 +1889,10 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     // that was lost.
     for (const auto &death : m_deaths.InOrder())
       Send(peer, death);
+    // ...and their bodies' rests, for the bodies its game lays.
+    for (const auto &[entity, pose] : m_deathPoses)
+      if (m_deaths.Has(entity))
+        Send(peer, pose);
     // What broke in the session: broken for who was not there.
     for (const auto &fracture : m_fractureRecord.InOrder())
       Send(peer, fracture);
@@ -2267,6 +2272,15 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
     if (const auto *death = std::get_if<proto::NpcDeath>(&message)) {
       if (!m_deaths.Note(*death))
         return;
+    }
+    // A ledger death's body at rest: of a death we know, once.
+    if (const auto *pose = std::get_if<proto::DeathPose>(&message)) {
+      if (!m_deaths.Has(pose->entity))
+        return;
+      if (const auto it = m_deathPoses.find(pose->entity);
+          it != m_deathPoses.end() && it->second == *pose)
+        return;
+      m_deathPoses[pose->entity] = *pose;
     }
     // The host's save load: the ledger's deaths and the dead vendors before
     // it are not its new world's. Once per load (a resync says it again).
@@ -5573,6 +5587,8 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
       else
         ShareCorpse(*std::get_if<proto::CorpsePose>(&message), player, *peer);
     }
+    if (!wound)
+      NoteDeathPose(*std::get_if<proto::CorpsePose>(&message), out);
     if (Sees(m_you, player))
       out.push_back(events::Combat{message});
   } else if (const auto *poise = std::get_if<proto::NpcPoise>(&message)) {
@@ -6136,10 +6152,12 @@ bool Endpoint::SendCombat(proto::Message message) {
   if (const auto *corpse = std::get_if<proto::CorpsePose>(&message)) {
     if (!proto::Fits(*corpse) || !SpeaksFor(corpse->npc))
       return false;
-    if (IsHost())
+    if (IsHost()) {
       ShareCorpse(*corpse, m_you);
-    else
+      NoteDeathPose(*corpse, m_pending);
+    } else {
       Send(m_hostPeer, message);
+    }
     return true;
   }
   // ...and the player whose hit left it defeated, alive (npcs.md,
@@ -6351,7 +6369,8 @@ bool Endpoint::SendCombat(proto::Message message) {
   // A death of the ledger is the endpoint's to say (NoteDeath), never the
   // game's; so is the host's save load (OurWorldAnew).
   if (std::holds_alternative<proto::NpcDeath>(message) ||
-      std::holds_alternative<proto::WorldRewound>(message))
+      std::holds_alternative<proto::WorldRewound>(message) ||
+      std::holds_alternative<proto::DeathPose>(message))
     return false;
   // One of our NPCs is placed in the world.
   if (const auto *placed = std::get_if<proto::NpcPlaced>(&message)) {

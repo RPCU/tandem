@@ -1910,6 +1910,37 @@ TEST_CASE("the ledger outlives its reporter; an heir's kill of a placed NPC is t
   CHECK(s->b->Deaths().Find(kClerk)->order == 2);
 }
 
+TEST_CASE("a ledger death's body at rest reaches the games that lay its body later, by its "
+          "entity") {
+  auto s = Start(true);
+  Place(*s->host, 0);
+  Place(*s->a, 30);
+  Place(*s->b, 1000);
+  REQUIRE(s->Until([&] { return s->b->Apart() && s->host->LinkedWith(s->a->You()); }));
+  const auto guard = Placed(s->ga, 1, kGuard, {10.f, 0.f, 0.f});
+  REQUIRE(s->Until([&] { return s->h.proxies.size() == 1 && s->h.placed.size() == 1; }));
+  s->a->SendNpcGone({.npc = guard, .reason = proto::kGoneDead, .killer = s->a->You()});
+  REQUIRE(s->Until([&] { return s->b->Deaths().Has(kGuard); }));
+  // Its owner's body comes to rest: kept with the ledger by its entity, and
+  // told to b, which never saw the NPC (it lays the death's body itself).
+  const std::vector<proto::RagdollBody> bodies{
+      {.offset = {0, 0, 10}, .rotation = {0, 0, 0, 32767}}};
+  CHECK(s->a->SendCombat(
+      proto::CorpsePose{.npc = guard, .position = {10.f, 0.f, 0.2f}, .bodies = bodies}));
+  REQUIRE(s->Until([&] { return s->b->DeathPoses().contains(kGuard); }));
+  CHECK(s->host->DeathPoses().at(kGuard).position.z == doctest::Approx(0.2f));
+  CHECK(s->b->DeathPoses().at(kGuard).bodies == bodies);
+  // A body that is no ledger death's (an NPC never placed) is told nowhere.
+  s->ga.Announce(2, {12.f, 0.f, 0.f});
+  const auto thug = MakeNpcId(s->a->You(), 2);
+  REQUIRE(s->Until([&] { return s->h.proxies.contains(thug); }));
+  s->a->SendNpcGone({.npc = thug, .reason = proto::kGoneDead, .killer = s->a->You()});
+  CHECK(s->a->SendCombat(
+      proto::CorpsePose{.npc = thug, .position = {12.f, 0.f, 0.f}, .bodies = bodies}));
+  s->For(200ms);
+  CHECK(s->host->DeathPoses().size() == 1);
+}
+
 TEST_CASE("the host's save load forgets every death before it, everywhere; a later kill is new") {
   // The host dies mid-fight and reloads (#709): its new world runs again
   // every NPC the session saw die before, its own kills and a guest's (a
