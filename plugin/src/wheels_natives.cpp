@@ -73,6 +73,15 @@ struct Hide {
   std::uint32_t frames{};
 };
 std::vector<Hide> g_hides;
+// The bodies of ours someone sat in that a session left over (Leftovers.reds),
+// deleted on the game thread's frame (RunLeftovers), with the times each was
+// put off. Under g_disposeLock.
+struct LeftoverWait {
+  Red::Handle<Red::ent::Entity> entity;
+  std::uint32_t frames{};
+};
+std::vector<LeftoverWait> g_leftovers;
+constexpr std::size_t kLeftoversMost = 64;
 bool Finite(const Red::Vector4 &v) {
   return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z);
 }
@@ -213,14 +222,37 @@ struct TandemWheels : Red::IScriptable {
     std::vector<Red::Handle<Red::ent::Entity>> disposals, systemOnly;
     std::vector<Hide> hides;
     std::vector<Watched> watched;
+    std::vector<LeftoverWait> leftovers;
     {
       std::scoped_lock lock(g_disposeLock);
+      leftovers.swap(g_leftovers);
       disposals.swap(g_disposals);
       systemOnly.swap(g_systemOnly);
       hides.swap(g_hides);
       watched.swap(g_watched);
       g_disposalWaits.clear();
     }
+  }
+  // A body of ours someone sat in, left over by a session (Leftovers.reds):
+  // deleted (DynamicEntitySystem.DeleteEntity, through the script) on the
+  // game thread's frame once the dispose gate lets it, nobody in it then.
+  // That deletion disposes of the entity at once on its caller's thread
+  // (the population system's RemoveEntity, research vehicles.md §13.406):
+  // from a script tick beside the scene's detach phase, the scene detached
+  // it twice, the freeze of §13.6. False: not queued (the gate off, or 64
+  // waiting): the body stays, the caller says so.
+  static bool CanRemoveLeftover() { return engine::DisposeGateOn(); }
+  static bool RemoveLeftover(Red::Handle<Red::ent::Entity> entity) {
+    if (!entity || !engine::DisposeGateOn())
+      return false;
+    std::scoped_lock lock(g_disposeLock);
+    for (const auto &waiting : g_leftovers)
+      if (waiting.entity.instance == entity.instance)
+        return true;
+    if (g_leftovers.size() >= kLeftoversMost)
+      return false;
+    g_leftovers.push_back({entity, 0});
+    return true;
   }
   // gamePuppet.HideIrreversibly done the engine's way for a body of ours we
   // hold back (Npcs.reds Suppress, a body handed over, a disposed corpse):
@@ -717,6 +749,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CrowdSpawned);
   RTTI_METHOD(ForgetDisposals);
   RTTI_METHOD(HideForGood);
+  RTTI_METHOD(CanRemoveLeftover);
+  RTTI_METHOD(RemoveLeftover);
   RTTI_METHOD(SetPartnerPlaces);
   RTTI_METHOD(SpawnRiders);
   RTTI_METHOD(CarOf);
@@ -871,11 +905,54 @@ void RunWatched() {
   g_watched.insert(g_watched.end(), std::make_move_iterator(kept.begin()),
                    std::make_move_iterator(kept.end()));
 }
+
+// Game thread, every frame: the first left-over body (RemoveLeftover), once
+// its scene is quiet (attached, no request pending, outside the detach
+// phase: the gate) and no teleport of ours is queued on it; the script then
+// looks again for anyone in it and deletes it. Put off 600 times: given up,
+// the body stays (`car left behind`); the script queues it again later.
+void RunLeftovers() {
+  LeftoverWait now;
+  {
+    std::scoped_lock lock(g_disposeLock);
+    if (g_leftovers.empty())
+      return;
+    now = std::move(g_leftovers.front());
+    g_leftovers.erase(g_leftovers.begin());
+  }
+  if (!now.entity)
+    return;
+  if (!DisposeAllowed(now.entity.instance, true) ||
+      TeleportPending(now.entity.instance->entityID.hash)) {
+    // No longer the script's to remove (deleted by a test reset, seen
+    // again, taken off its list): out of the queue, nothing said.
+    bool listed = false;
+    Red::Handle<Red::ent::Entity> asked = now.entity;
+    if (!Red::CallStatic("TandemLeftovers", "Listed", listed, asked) || !listed)
+      return;
+    if (++now.frames >= kDisposalTries) {
+      Degradations::Get().Fallback("car left behind",
+                                   "its scene refused its removal 600 times: it stays for now");
+      return;
+    }
+    std::scoped_lock lock(g_disposeLock);
+    g_leftovers.push_back(std::move(now));
+    return;
+  }
+  bool removed = false;
+  Red::Handle<Red::ent::Entity> asked = now.entity;
+  if (!Red::CallStatic("TandemLeftovers", "RemoveNow", removed, asked)) {
+    static bool s_said = false;
+    if (!std::exchange(s_said, true))
+      log::Warn("leftovers: TandemLeftovers.RemoveNow could not be asked: nothing removed");
+  }
+}
 } // namespace
 
 void RunDisposals() {
   RunHides();
   RunWatched();
+  RunLeftovers();
   std::vector<Red::Handle<Red::ent::Entity>> now;
   {
     std::scoped_lock lock(g_disposeLock);
