@@ -49,7 +49,12 @@ public class TandemDegradedSay {
     // (degraded::NoticeOf: 0 another player's, 1 theirs back, 2 ours back,
     // 3 a fallback, 4 a switch chosen, 5 off.)
     let notice = TandemDegradedRules.NoticeOf(first.player != 0u, first.over, first.fallback, first.chosen);
-    if notice <= 1 {
+    if first.many {
+      // A bad day (degraded::Pacer): the rest at once, as a count; the
+      // status panel lists them.
+      let count = s"\(ArraySize(news))";
+      TandemText.Say(game, SimpleMessageType.Negative, 10.0, "Degraded-Many", TandemText.F("Degraded-Many", count), TandemText.FE(true, "Degraded-Many", count));
+    } else if notice <= 1 {
       let who = TandemCoop.NameOf(first.player);
       let key = notice == 1 ? "Degraded-OtherBack" : "Degraded-Other";
       TandemText.Say(game, SimpleMessageType.Negative, 10.0, key, TandemText.F(key, who, what), TandemText.FE(true, key, who, english));

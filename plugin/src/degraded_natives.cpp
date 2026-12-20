@@ -35,6 +35,7 @@ struct TandemDegradedEntry {
   bool chosen{};
   bool fallback{};      // taken once (counted), not a state that holds
   bool over{};          // news only: the state ended
+  bool many{};          // news only: told with the rest queued, as a count
   std::int32_t count{}; // a fallback's times
 };
 static_assert(alignof(TandemDegradedEntry) <= 8, "the script VM aligns struct locals to 8");
@@ -61,7 +62,8 @@ std::uint64_t SteadyUs() {
 std::mutex g_lineMutex;
 notices::Line g_line;
 
-TandemDegradedEntry ForScripts(const degraded::Entry &entry, proto::PlayerId player, bool over) {
+TandemDegradedEntry ForScripts(const degraded::Entry &entry, proto::PlayerId player, bool over,
+                               bool many = false) {
   return {.player = player,
           .id = Red::CString(entry.id.c_str()),
           .reason = Red::CString(entry.reason.c_str()),
@@ -69,6 +71,7 @@ TandemDegradedEntry ForScripts(const degraded::Entry &entry, proto::PlayerId pla
           .chosen = entry.chosen,
           .fallback = entry.kind == degraded::Kind::Fallback,
           .over = over,
+          .many = many,
           .count = static_cast<std::int32_t>(entry.count)};
 }
 } // namespace
@@ -124,7 +127,7 @@ struct TandemDegraded : Red::IScriptable {
                                        std::chrono::steady_clock::now().time_since_epoch())
                                        .count());
     for (const auto &news : Degradations::Get().TakeNews(now))
-      out.EmplaceBack(ForScripts(news.entry, news.player, news.over));
+      out.EmplaceBack(ForScripts(news.entry, news.player, news.over, news.many));
     return out;
   }
   // True once after a session tandem.ini or the menu had chosen was dropped
@@ -258,6 +261,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDegradedEntry, "TandemDegradedEntry", {
   RTTI_PROPERTY(chosen);
   RTTI_PROPERTY(fallback);
   RTTI_PROPERTY(over);
+  RTTI_PROPERTY(many);
   RTTI_PROPERTY(count);
 });
 

@@ -416,6 +416,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Chosen", "By your settings, co-op runs without: {1}");
     this.Text("Tandem-Degraded-Back", "Back to normal: {1}");
     this.Text("Tandem-Degraded-Fallback", "Co-op fell back: {1}");
+    this.Text("Tandem-Degraded-Many", "Co-op runs with less in {1} more ways: the co-op menu's status panel lists them");
     this.Text("Tandem-Degraded-Other", "{1}'s game runs without: {2}");
     this.Text("Tandem-Degraded-OtherBack", "{1}'s game is back to normal: {2}");
     this.Text("Tandem-Degraded-StatusOff", "Runs without: {1}");
@@ -438,6 +439,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "the guard against an engine crash when a car is moved as it appears or goes");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "the guard against a physics crash on a held car or prop");
     this.Text("Tandem-Degraded-Id-targeting-guard", "the guard against an engine crash as a game loads");
+    this.Text("Tandem-Degraded-Id-scripts-natives", "tandem's scripts of the same release as its DLL (install both again)");
     this.Text("Tandem-Degraded-Id-partner-riders", "drivers and passengers in the cars near another player when your V is far from them");
     this.Text("Tandem-Degraded-Id-npc-rarity", "an NPC's rarity as the game that runs it has it (boss bars, boss rules, the damage it scales)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "the host's wet streets and puddles after rain");
@@ -1127,6 +1129,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Chosen", "Selon vos réglages, la coop fonctionne sans : {1}");
     this.Text("Tandem-Degraded-Back", "De retour à la normale : {1}");
     this.Text("Tandem-Degraded-Fallback", "La coop s'est rabattue sur un repli : {1}");
+    this.Text("Tandem-Degraded-Many", "La coop tourne réduite de {1} autres façons : le panneau d'état du menu coop les liste");
     this.Text("Tandem-Degraded-Other", "Le jeu de {1} fonctionne sans : {2}");
     this.Text("Tandem-Degraded-OtherBack", "Le jeu de {1} est revenu à la normale : {2}");
     this.Text("Tandem-Degraded-StatusOff", "Fonctionne sans : {1}");
@@ -1149,6 +1152,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "la protection contre un plantage du moteur quand une voiture est déplacée au moment où elle apparaît ou disparaît");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "la protection contre un plantage de la physique sur une voiture ou un objet tenu");
     this.Text("Tandem-Degraded-Id-targeting-guard", "la protection contre un plantage du moteur au chargement d'une partie");
+    this.Text("Tandem-Degraded-Id-scripts-natives", "les scripts de tandem de la même version que sa DLL (réinstaller les deux)");
     this.Text("Tandem-Degraded-Id-partner-riders", "les conducteurs et passagers des voitures proches d'un autre joueur quand votre V en est loin");
     this.Text("Tandem-Degraded-Id-npc-rarity", "la rareté d'un PNJ telle que l'a le jeu qui le fait tourner (barres de boss, règles des boss, les dégâts qu'elle module)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "les rues mouillées et les flaques de l'hôte après la pluie");

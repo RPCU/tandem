@@ -122,6 +122,7 @@ void Degradations::BeginSession() {
   m_remote.clear();
   m_news.clear();
   m_nextNewsUs = 0;
+  m_pacer.Reset();
   // The states only: a fallback taken before this session was said then.
   for (const auto &entry : entries)
     if (entry.kind == degraded::Kind::State)
@@ -138,6 +139,27 @@ std::vector<Degradations::News> Degradations::TakeNews(std::uint64_t nowUs) {
   std::lock_guard _(m_lock);
   if (m_news.empty() || nowUs < m_nextNewsUs)
     return {};
+  const auto ends = [](const News &news) {
+    return degraded::EndsSession(news.entry.klass == degraded::Class::Core, news.entry.chosen,
+                                 news.over, news.entry.kind == degraded::Kind::Fallback,
+                                 news.player != 0);
+  };
+  const auto ending = std::ranges::find_if(m_news, ends);
+  const auto pace = m_pacer.Next(nowUs, ending != m_news.end());
+  if (pace == degraded::Pace::Quiet)
+    return {};
+  if (pace == degraded::Pace::Summary) {
+    // A bad day: everything queued, once, as a count.
+    auto out = std::move(m_news);
+    m_news.clear();
+    for (auto &news : out)
+      news.many = true;
+    m_nextNewsUs = nowUs + kNewsGapUs;
+    return out;
+  }
+  // A session that ends is told first.
+  if (ending != m_news.end() && ending != m_news.begin())
+    std::rotate(m_news.begin(), ending, ending + 1);
   // One notice: what reads as one sentence with the first queued.
   const auto sort = [](const News &news) {
     return news.over                                     ? 0
