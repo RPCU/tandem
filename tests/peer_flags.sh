@@ -54,7 +54,7 @@ declare -A value=(
   ["--interact"]="5eed00000000aa01:QuestCustomAction:0x1234@3" ["--interact-answer"]=host-only
   ["--region-far"]=1000 ["--region-npcs"]=3 ["--region-record"]=Character.x ["--region-walk-at"]=10
   ["--region-leave-at"]=20 ["--region-leave-linked"]=3 ["--region-speed"]=25 ["--region-cars"]=2
-  ["--region-driver"]=--check ["--region-chase"]=--check
+  ["--region-driver"]=--check ["--region-chase"]=--check ["--region-lamps"]=--check
   ["--region-at"]="1,2,3" ["--region-defeat-at"]=10 ["--region-defeat-by"]=2 ["--region-up-at"]=20 ["--region-knockout"]=--check
   ["--traffic"]=4 ["--traffic-at"]=30 ["--traffic-vehicle"]=Vehicle.x ["--wreck-at"]=10 ["--dent-traffic"]=20 ["--ram-traffic"]=3 ["--steal-at"]=12 ["--steal-driven"]=--check
   ["--heat"]=3 ["--heat-at"]=5 ["--heat-for"]=20 ["--crime-at"]=8

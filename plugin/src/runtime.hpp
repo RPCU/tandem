@@ -603,6 +603,9 @@ public:
   void ForgetTraffic(proto::TrafficId id);
   // Where to draw a shared vehicle now (game thread).
   sync::VehicleView TrafficOf(proto::TrafficId id);
+  // Its lamps, horn and doors (proto::kTrafficLamps) as its owner showed them
+  // at the moment it is drawn at (game thread; 0 when nothing says).
+  std::uint16_t TrafficLampsOf(proto::TrafficId id);
   // The session's record of the shared vehicles, for the scripts' checks.
   // The session's record of the shared vehicles (net thread, when it
   // changed): every one we know, the ones we show as proxies, who runs each.
@@ -1009,7 +1012,10 @@ private:
   std::map<proto::TrafficId, sync::VehicleTrack> m_trafficTracks;   // m_tracksLock
   // Each shared vehicle's stream, for the delay it is drawn with: a car
   // near a V comes 30 times a second, a far one 10 times or less.
-  std::map<proto::TrafficId, sync::Track> m_trafficPace;                       // m_tracksLock
+  std::map<proto::TrafficId, sync::Track> m_trafficPace; // m_tracksLock
+  // Each one's lamps as its states said them, oldest first (at most 16).
+  std::map<proto::TrafficId, std::vector<std::pair<std::uint64_t, std::uint16_t>>>
+      m_trafficLamps;                                                          // m_tracksLock
   std::vector<NpcEvent> m_npcEvents;                                           // m_lock
   std::vector<proto::Message> m_wheelsOutbox;                                  // m_lock
   std::vector<WheelsEvent> m_wheelsEvents;                                     // m_lock

@@ -269,7 +269,9 @@ TEST_CASE("every message survives encoding") {
       .seq = 4,
       .timeUs = 5'000'000,
       .cars = {
-          {.id = 9, .position = {1, 2, 3}, .orientation = {1, -2, 3}, .velocity = {-4, 5, 6}}}});
+          {.id = 9, .position = {1, 2, 3}, .orientation = {1, -2, 3}, .velocity = {-4, 5, 6}},
+          {.id = 10,
+           .lamps = kTrafficBrake | kTrafficBlinkRight | kTrafficHorn | (kTrafficDoorOpen << 3)}}});
   RoundTrips(TrafficGone{.id = 9, .reason = kTrafficTaken, .player = 2});
   RoundTrips(TrafficStatus{.id = 9, .health = 0.25f, .flags = kTrafficBurning});
   RoundTrips(TrafficHit{.player = 2,
@@ -682,7 +684,13 @@ TEST_CASE("an appearance past its limits is refused") {
   {
     TrafficStates full;
     full.cars.resize(kMaxTrafficPerState);
-    CHECK(Encode(full).size() <= 28 * kMaxTrafficPerState + 24);
+    CHECK(Encode(full).size() <= 30 * kMaxTrafficPerState + 24);
+    // Lamps nobody knows: refused.
+    TrafficStates odd;
+    odd.cars.push_back({.id = 1, .lamps = 0x4000});
+    CHECK_FALSE(Decode(Encode(odd)).has_value());
+    odd.cars[0].lamps = kTrafficLamps;
+    CHECK(Decode(Encode(odd)).has_value());
     full.cars.resize(kMaxTrafficPerState + 1);
     CHECK_FALSE(Decode(Encode(full)).has_value());
     TrafficSet set;

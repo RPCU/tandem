@@ -11,6 +11,7 @@
 #include "crowd.hpp"
 #include "guards.hpp"
 #include "hooks.hpp"
+#include "lamps.hpp"
 #include "look.hpp"
 #include "mappins.hpp"
 #include "nodeprops.hpp"
@@ -87,6 +88,7 @@ constexpr std::string_view kOrder[] = {
     feature::kKinematicForceGuard,
     feature::kTargetingGuard,
     feature::kRainWetness,
+    feature::kVehicleLamps,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -274,6 +276,7 @@ void CheckAccess() {
   CheckRagdoll();
   CheckRarity();
   CheckWeather();
+  CheckLamps();
   CheckActivityMarks();
   CheckPoseData();
   CheckSceneTest();

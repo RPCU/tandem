@@ -10,6 +10,7 @@
 
 #include "combat.hpp"
 #include "engine/crowd.hpp"
+#include "engine/lamps.hpp"
 #include "mods.hpp"
 #include "regions.hpp"
 #include "runtime.hpp"
@@ -134,13 +135,14 @@ struct TandemStreet : Red::IScriptable {
         .orientation = {orientation.i, orientation.j, orientation.k, orientation.r},
         .flags = static_cast<std::uint16_t>(flags)});
   }
-  // Area owner, ten times a second: every shared vehicle as it is now, and
-  // where the players are. What moved goes out, the nearest first.
+  // Area owner, ten times a second: every shared vehicle as it is now (its
+  // lamps, horn and doors: proto::kTrafficLamps, traffic::CarLamps), and
+  // where the players are. What moved or changed goes out, the nearest first.
   static void SendStates(Red::DynArray<std::uint32_t> ids, Red::DynArray<Red::Vector4> positions,
                          Red::DynArray<Red::Quaternion> orientations,
-                         Red::DynArray<Red::Vector4> velocities,
+                         Red::DynArray<Red::Vector4> velocities, Red::DynArray<std::int32_t> lamps,
                          Red::DynArray<Red::Vector4> viewers) {
-    Submit(ids, positions, orientations, velocities, viewers, false);
+    Submit(ids, positions, orientations, velocities, lamps, viewers, false);
   }
   // Between two rounds: the cars near a V (Traffic.reds ShareNear), the
   // moving ones go (traffic::PickNear).
@@ -148,23 +150,28 @@ struct TandemStreet : Red::IScriptable {
                              Red::DynArray<Red::Vector4> positions,
                              Red::DynArray<Red::Quaternion> orientations,
                              Red::DynArray<Red::Vector4> velocities,
+                             Red::DynArray<std::int32_t> lamps,
                              Red::DynArray<Red::Vector4> viewers) {
-    Submit(ids, positions, orientations, velocities, viewers, true);
+    Submit(ids, positions, orientations, velocities, lamps, viewers, true);
   }
   static void Submit(const Red::DynArray<std::uint32_t> &ids,
                      const Red::DynArray<Red::Vector4> &positions,
                      const Red::DynArray<Red::Quaternion> &orientations,
                      const Red::DynArray<Red::Vector4> &velocities,
+                     const Red::DynArray<std::int32_t> &lamps,
                      const Red::DynArray<Red::Vector4> &viewers, bool nearOnly) {
     std::vector<traffic::Car> cars;
     for (std::uint32_t n = 0; n < ids.Size() && n < positions.Size() && n < orientations.Size() &&
                               n < velocities.Size() && cars.size() < proto::kMaxTrafficSet;
          ++n)
-      cars.push_back({.id = ids[n],
-                      .position = {positions[n].X, positions[n].Y, positions[n].Z},
-                      .orientation = {orientations[n].i, orientations[n].j, orientations[n].k,
-                                      orientations[n].r},
-                      .velocity = {velocities[n].X, velocities[n].Y, velocities[n].Z}});
+      cars.push_back(
+          {.id = ids[n],
+           .position = {positions[n].X, positions[n].Y, positions[n].Z},
+           .orientation = {orientations[n].i, orientations[n].j, orientations[n].k,
+                           orientations[n].r},
+           .velocity = {velocities[n].X, velocities[n].Y, velocities[n].Z},
+           .lamps = static_cast<std::uint16_t>(
+               n < lamps.Size() ? lamps[n] & static_cast<std::int32_t>(proto::kTrafficLamps) : 0)});
     std::vector<proto::Vec3> eyes;
     for (std::uint32_t n = 0; n < viewers.Size(); ++n)
       eyes.push_back({viewers[n].X, viewers[n].Y, viewers[n].Z});
@@ -257,6 +264,20 @@ struct TandemStreet : Red::IScriptable {
   static Red::Vector4 Velocity(std::uint32_t id) {
     const auto view = Runtime::Get().TrafficOf(id);
     return {view.velocity.x, view.velocity.y, view.velocity.z, 0.f};
+  }
+  // Its lamps, horn and doors as its owner shows them at that moment
+  // (proto::kTrafficLamps; 0 when nothing says).
+  static std::int32_t LampsOf(std::uint32_t id) { return Runtime::Get().TrafficLampsOf(id); }
+  // Its brake and reverse lamps and indicators as our engine lit them
+  // (engine/lamps.hpp; -1: the feature "vehicle lamps" is off, or no vehicle).
+  static std::int32_t ReadLamps(Red::Handle<Red::IScriptable> vehicle) {
+    return engine::ReadLamps(vehicle.GetPtr());
+  }
+  // A proxy's: its controller shows `after` where it showed `before`
+  // (false: the feature is off, or no controller).
+  static bool ApplyLamps(Red::Handle<Red::IScriptable> controller, std::int32_t before,
+                         std::int32_t after) {
+    return engine::ApplyLamps(controller.GetPtr(), before, after);
   }
   // The vehicles shared now that another game runs, as the session's record
   // has them: the proxies our game must show, no more, no less.
@@ -539,6 +560,13 @@ struct TandemTrafficRules : Red::IScriptable {
   static std::int32_t AttackFlags(Red::CString attackType) {
     return traffic::AttackFlags(attackType.c_str());
   }
+  static std::int32_t CarLamps(std::int32_t engine, bool hornOn, float sinceHorn,
+                               std::int32_t doors) {
+    return traffic::CarLamps(engine, hornOn, sinceHorn, doors);
+  }
+  static std::int32_t LampTurn(std::int32_t before, std::int32_t after, std::int32_t mask) {
+    return traffic::LampTurn(before, after, mask);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemTrafficRules);
   RTTI_IMPL_ALLOCATOR();
@@ -620,6 +648,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreet, "TandemStreet", {
   RTTI_METHOD(Position);
   RTTI_METHOD(Orientation);
   RTTI_METHOD(Velocity);
+  RTTI_METHOD(LampsOf);
+  RTTI_METHOD(ReadLamps);
+  RTTI_METHOD(ApplyLamps);
   RTTI_METHOD(Shared);
   RTTI_METHOD(IsShared);
   RTTI_METHOD(SendHeat);
@@ -682,4 +713,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(RetireStep);
   RTTI_METHOD(CarFlags);
   RTTI_METHOD(AttackFlags);
+  RTTI_METHOD(CarLamps);
+  RTTI_METHOD(LampTurn);
 });

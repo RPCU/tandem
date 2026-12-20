@@ -2086,6 +2086,12 @@ void Runtime::PushTrafficStates(const proto::TrafficStates &states) {
                                     .orientation = car.orientation,
                                     .velocity = car.velocity};
     m_trafficTracks[entry.id].Push(state);
+    auto &lamps = m_trafficLamps[entry.id];
+    if (lamps.empty() || lamps.back().first <= states.timeUs) {
+      lamps.emplace_back(states.timeUs, car.lamps);
+      if (lamps.size() > 16)
+        lamps.erase(lamps.begin());
+    }
     m_trafficPace.try_emplace(entry.id, 30)
         .first->second.Push({.seq = state.seq, .timeUs = state.timeUs, .position = state.position},
                             arrival);
@@ -2096,6 +2102,7 @@ void Runtime::ForgetTraffic(proto::TrafficId id) {
   std::lock_guard _(m_tracksLock);
   m_trafficTracks.erase(id);
   m_trafficPace.erase(id);
+  m_trafficLamps.erase(id);
 }
 
 sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
@@ -2116,6 +2123,25 @@ sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
   const auto target = now > delay ? now - delay : 0;
   return m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(net::NowUs(), target)
                                                             : car->second.At(target);
+}
+
+std::uint16_t Runtime::TrafficLampsOf(proto::TrafficId id) {
+  // At the same moment TrafficOf draws it: a car's brake lamps light as it
+  // is seen slowing, not 100 ms before.
+  const auto now = HostNowUs();
+  std::lock_guard _(m_tracksLock);
+  const auto lamps = m_trafficLamps.find(id);
+  if (lamps == m_trafficLamps.end() || lamps->second.empty())
+    return 0;
+  std::uint64_t delay = 200'000;
+  if (const auto pace = m_trafficPace.find(id); pace != m_trafficPace.end())
+    delay = pace->second.DelayUs();
+  const auto target = now > delay ? now - delay : 0;
+  auto shown = lamps->second.front().second;
+  for (const auto &[at, word] : lamps->second)
+    if (at <= target)
+      shown = word;
+  return shown;
 }
 
 void Runtime::SetSharedTraffic(const std::map<proto::TrafficId, proto::TrafficSpawn> &traffic,

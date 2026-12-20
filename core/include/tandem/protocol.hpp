@@ -135,7 +135,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 56: TrafficEntry.lamps (a moving world vehicle's brake and reverse lamps,
+// indicators, horn and open doors, its owner's: traffic.md, "Lamps, horn
+// and doors"); a game of 55 cannot read a TrafficStates.
+inline constexpr std::uint16_t kProtocolVersion = 56;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -1740,7 +1743,21 @@ struct TrafficSpawn { // Event channel; kept by the owner's side for late joiner
   friend bool operator==(const TrafficSpawn &, const TrafficSpawn &) = default;
 };
 
-// One moving vehicle in a TrafficStates: 28 bytes. The orientation is the
+// TrafficEntry::lamps (v56): what its owner's game shows of it now. The
+// four lamps as the engine lit them (research vehicles.md §13.400), its horn
+// sounding, and each door open (bit kTrafficDoorOpen << the door's
+// EVehicleDoor: seat_front_left 0 ... hood 5).
+inline constexpr std::uint16_t kTrafficBrake = 1;        // brake lamps bright
+inline constexpr std::uint16_t kTrafficReverse = 2;      // reverse lamps on
+inline constexpr std::uint16_t kTrafficBlinkLeft = 4;    // left indicator
+inline constexpr std::uint16_t kTrafficBlinkRight = 8;   // right indicator
+inline constexpr std::uint16_t kTrafficHorn = 16;        // its horn sounds
+inline constexpr std::uint16_t kTrafficDoorOpen = 0x100; // << door, 6 doors
+inline constexpr std::uint16_t kTrafficDoors = 0x3F00;
+inline constexpr std::uint16_t kTrafficLamps = kTrafficBrake | kTrafficReverse | kTrafficBlinkLeft |
+                                               kTrafficBlinkRight | kTrafficHorn | kTrafficDoors;
+
+// One moving vehicle in a TrafficStates: 30 bytes. The orientation is the
 // quaternion's i, j, k with r >= 0, each in 1/32767; the velocity in cm/s
 // (tandem/traffic.hpp packs and unpacks both).
 struct TrafficEntry {
@@ -1748,10 +1765,11 @@ struct TrafficEntry {
   Vec3 position;
   std::array<std::int16_t, 3> orientation{};
   std::array<std::int16_t, 3> velocity{};
+  std::uint16_t lamps{}; // kTraffic{Brake,Reverse,BlinkLeft,BlinkRight,Horn,DoorOpen} (v56)
   friend bool operator==(const TrafficEntry &, const TrafficEntry &) = default;
 };
 
-// At 10 Hz a full packet is 32 x 28 bytes: under 9 kB/s per guest, whatever
+// At 10 Hz a full packet is 32 x 30 bytes: under 10 kB/s per guest, whatever
 // the street holds (the owner picks the nearest moving ones, traffic.hpp).
 inline constexpr std::size_t kMaxTrafficPerState = 32;
 

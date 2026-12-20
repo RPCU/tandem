@@ -271,6 +271,7 @@ found through this table, each number once.
 | 13.391 | A quest's forced attitude on a camera or turret, against a player's turn: `IsAttitudeChanged` set by a quest's `QuestForceAttitude` (any group: `hostile`, `neutral`, `friendly`, `player`; 33 quest and scene files, q108 to q305) and by the player's `SetDeviceAttitude` (Friendly Mode, a daemon); told apart by the state's own handlers, `OnQuestForceAttitude` against `OnSetDeviceAttitude` | `devices.md` |
 | 13.392 | A home's interaction scene, told by the scene's own data: no signal holds (category, actors, facts read); the 13 are the exception file's `scene … home` lines | `apartments.md` |
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
+| 13.400 | What lights a vehicle's brake and reverse lamps and its indicators (the drive update, the gearbox, the traffic's turn), its horn and doors | `vehicles.md` |
 
 ## Top traps (one line each)
 
