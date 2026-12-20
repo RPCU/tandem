@@ -135,6 +135,17 @@ struct TandemCommsNative : Red::IScriptable {
                      TargetOf(npc, 0, entity));
   }
 
+  // A tag of a vehicle only one game runs (kind 4: a shared traffic
+  // vehicle, `id` its TrafficId; 5: a player's car, `id` that player).
+  static void TagVehicle(std::int32_t reason, bool on, std::int32_t seconds, std::int32_t kind,
+                         std::uint32_t id) {
+    if ((kind != 4 && kind != 5) || id == 0)
+      return;
+    Comms::Get().Tag(reason == 1 ? proto::TagReason::Reveal : proto::TagReason::Scan, on,
+                     static_cast<std::uint8_t>(std::clamp(seconds, 0, 255)),
+                     {static_cast<proto::TargetKind>(kind), id});
+  }
+
   // Link with a player (on) or break it; false: link = off, or not a player.
   static bool SetLink(std::uint32_t player, bool on) { return Comms::Get().SetConsent(player, on); }
   // Their link request not taken (reason: proto::kLinkDecline*): they are
@@ -299,6 +310,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsNative, "TandemCommsNative", {
   RTTI_METHOD(PartnerEffect);
   RTTI_METHOD(PartnerDevice);
   RTTI_METHOD(Tag);
+  RTTI_METHOD(TagVehicle);
   RTTI_METHOD(SetLink);
   RTTI_METHOD(DeclineLink);
   RTTI_METHOD(LinkState);

@@ -843,7 +843,7 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       commit && (!Fits(commit->first) || !Fits(commit->second)))
     return std::nullopt;
   // Comms: kinds the receiver does not know, lists past their caps.
-  const auto target = [](const TargetRef &ref) { return ref.kind <= TargetKind::Player; };
+  const auto target = [](const TargetRef &ref) { return ref.kind <= TargetKind::Car; };
   if (const auto *mark = std::get_if<Mark>(&message);
       mark && (mark->kind > MarkKind::Target || !target(mark->target)))
     return std::nullopt;
