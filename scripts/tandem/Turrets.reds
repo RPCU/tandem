@@ -65,6 +65,8 @@ public class TandemTurret {
   public let handsHeard: Float;
   public let handsFiring: Bool;
   public let handsShotAt: Float;
+  // Its weapon's cycle time, read once (0: not yet).
+  public let cycle: Float;
 }
 
 // A security camera whose copy in a guest's game has that guest's V locked
@@ -698,13 +700,42 @@ public class TandemTurrets extends ScriptableSystem {
       return;
     }
     this.m_heldSaidAt = now;
-    let forward = Vector4.Normalize(GameInstance.GetCameraSystem(this.GetGameInstance()).GetActiveCameraForward());
-    let from = turret.GetWorldPosition();
-    let at = new Vector4(from.X + forward.X * 40.0, from.Y + forward.Y * 40.0, from.Z + forward.Z * 40.0, 1.0);
+    let at = this.HeldAimPoint(turret);
     let gun = turret as SecurityTurret;
     let nest = turret as SniperNest;
     let firing = IsDefined(gun) && gun.TandemIsShooting() || IsDefined(nest) && nest.TandemIsShooting();
     TandemObjects.Hands(held, at, (firing ? 1 : 0) + (byPlace ? 4 : 0));
+  }
+
+  // Where the turret in our V's hands points: what is under the crosshair
+  // (the object the targeting system has there, or the first static surface
+  // along the active camera, within 200 m), else 200 m out along it. Its
+  // copies draw their fire there (40 m out before 2026-12-20: a nearer or
+  // farther target was drawn along the same line).
+  private func HeldAimPoint(turret: ref<GameObject>) -> Vector4 {
+    let game = this.GetGameInstance();
+    let cameras = GameInstance.GetCameraSystem(game);
+    let forward = Vector4.Normalize(cameras.GetActiveCameraForward());
+    let view: Transform;
+    let from = turret.GetWorldPosition();
+    if cameras.GetActiveCameraWorldTransform(view) {
+      from = view.position;
+    }
+    let far = new Vector4(from.X + forward.X * 200.0, from.Y + forward.Y * 200.0, from.Z + forward.Z * 200.0, 1.0);
+    let ours = GetPlayer(game);
+    let looked = IsDefined(ours) ? GameInstance.GetTargetingSystem(game).GetLookAtObject(ours, false, false) : null;
+    if IsDefined(looked) && looked != turret && Vector4.Distance(looked.GetWorldPosition(), from) < 200.0 {
+      let place = looked.GetWorldPosition();
+      if IsDefined(looked as ScriptedPuppet) {
+        place.Z += 1.2; // its chest, not its feet
+      }
+      return place;
+    }
+    let wall: TraceResult;
+    if GameInstance.GetSpatialQueriesSystem(game).SyncRaycastByCollisionGroup(from + forward * 1.5, far, n"Static", wall, true, false) && TraceResult.IsValid(wall) {
+      return Vector4.Vector3To4(wall.position);
+    }
+    return far;
   }
 
   public static func HandsEvery() -> Float { return 0.2; }
@@ -777,6 +808,8 @@ public class TandemTurrets extends ScriptableSystem {
       if IsDefined(gun) {
         gun.TandemStop();
       }
+      // Its own senses' look off, as the game's takeover does.
+      turret.TandemHeldLook(true);
       TandemNative.Log(s"turrets: \(TandemNative.EntityHex(event.entity)) is in player \(event.player)'s hands: our copy follows it\(IsDefined(gun) ? "" : " (a camera)")");
     }
     known.hands = event.player;
@@ -797,7 +830,7 @@ public class TandemTurrets extends ScriptableSystem {
       if now - known.handsHeard > TandemTurrets.HandsHold() || now < known.handsHeard {
         this.LetGo(known);
         ArrayErase(this.m_hands, i);
-      } else if known.handsFiring && (now - known.handsShotAt >= TandemTurrets.HandsShotEvery() || now < known.handsShotAt) {
+      } else if known.handsFiring && (now - known.handsShotAt >= this.ShotEvery(known) || now < known.handsShotAt) {
         known.handsShotAt = now;
         this.DrawHandsShot(known, now);
       } else if !known.handsFiring && known.shooting && now - known.handsShotAt > 0.3 {
@@ -809,6 +842,18 @@ public class TandemTurrets extends ScriptableSystem {
       }
       i -= 1;
     }
+  }
+
+  // A held turret's drawn fire rate: its weapon's own (the CycleTime stat of
+  // our copy's weapon), HandsShotEvery when it has none.
+  private func ShotEvery(known: ref<TandemTurret>) -> Float {
+    if known.cycle <= 0.0 {
+      let sensor = this.Sensor(known.body);
+      let weapon = IsDefined(sensor) ? GameInstance.GetTransactionSystem(this.GetGameInstance()).GetItemInSlot(sensor, t"AttachmentSlots.WeaponRight") as WeaponObject : null;
+      let cycle = IsDefined(weapon) ? GameInstance.GetStatsSystem(this.GetGameInstance()).GetStatValue(Cast<StatsObjectID>(weapon.GetEntityID()), gamedataStatType.CycleTime) : 0.0;
+      known.cycle = cycle >= 0.03 ? cycle : TandemTurrets.HandsShotEvery();
+    }
+    return known.cycle;
   }
 
   // One shot of the controller's fire on our copy: its weapon's tracer and
@@ -871,6 +916,7 @@ public class TandemTurrets extends ScriptableSystem {
     if IsDefined(turret) {
       turret.TandemInHandsFor(0.0);
       turret.TandemHeld(0.0);
+      turret.TandemHeldLook(false);
       let gun = turret as SecurityTurret;
       if known.shooting && IsDefined(gun) {
         gun.TandemShooting(false);
@@ -988,6 +1034,25 @@ public let m_tandemLookUntil: Float;
 @addMethod(SensorDevice)
 public func TandemInHandsFor(seconds: Float) -> Void {
   this.m_tandemHandsUntil = seconds > 0.0 ? EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGame())) + seconds : 0.0;
+}
+
+// A copy in another player's hands looks as the game's takeover makes the
+// held one (SensorDevice.OnTCSTakeOverControlActivate): no vision cone, no
+// scan effect, no detection sound; let go, its own senses' look again
+// (OnTCSTakeOverControlDeactivate's resolve).
+@addMethod(SensorDevice)
+public func TandemHeldLook(held: Bool) -> Void {
+  if held {
+    this.ToggleAreaIndicator(false);
+    if this.IsTaggedinFocusMode() {
+      this.TerminateGameEffect(this.m_visionConeEffectInstance);
+    }
+    this.TerminateGameEffect(this.m_scanGameEffect);
+    this.ToggleActiveEffect(false);
+    GameObject.StopSoundEvent(this, this.m_soundDetectionLoop);
+  } else {
+    this.StartBehaviourResolve(ESensorDeviceStates.IDLE);
+  }
 }
 
 @addMethod(SensorDevice)
