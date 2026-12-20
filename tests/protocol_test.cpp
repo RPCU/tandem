@@ -50,7 +50,8 @@ TEST_CASE("every message survives encoding") {
                         .revision = 3,
                         .body = Body::Female,
                         .look = {{0x1111, 0x2222}, {0x3333, 0x4444}},
-                        .items = {0x15e213846eULL}});
+                        .items = {0x15e213846eULL},
+                        .voice = Body::Male});
   RoundTrips(Held{.player = 2, .revision = 4, .right = 0x1234567890ULL, .left = 0});
   RoundTrips(Shot{.player = 2, .seq = 9, .hand = Hand::Left, .effect = 17});
   RoundTrips(

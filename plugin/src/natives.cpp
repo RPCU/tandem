@@ -892,13 +892,16 @@ struct TandemNative : Red::IScriptable {
   static void PoseSeatedHips(std::int32_t mode) { engine::PoseSeatedHips(mode); }
   static void VehicleSmoothing(bool on) { Runtime::Get().SetVehicleSmoothing(on); }
 
-  // Our V's look (customization keys + the clothes shown), sent when it
-  // changes. Answers the number of look keys (0: the state was not usable).
+  // Our V's look (customization keys + the clothes shown, its voice tone),
+  // sent when it changes. Answers the number of look keys (0: the state was
+  // not usable).
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
-                   Red::DynArray<Red::TweakDBID> items, Red::DynArray<TandemRecordHint> hints) {
+                   bool voiceMale, Red::DynArray<Red::TweakDBID> items,
+                   Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
+    appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
     appearance.look = engine::CollectLook(state, male);
     for (std::uint32_t i = 0; i < items.size(); ++i)
       if (appearance.items.size() < proto::kMaxAppearanceItems) {
@@ -961,6 +964,16 @@ struct TandemNative : Red::IScriptable {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
     return appearance ? static_cast<std::int32_t>(appearance->look.size()) : 0;
+  }
+  // The voice a player's V speaks with (1 female, 2 male; its body when its
+  // look did not say; 0 no look heard).
+  static std::int32_t RemoteVoice(std::uint32_t player) {
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    if (!appearance)
+      return 0;
+    return static_cast<std::int32_t>(appearance->voice != proto::Body::Unknown ? appearance->voice
+                                                                               : appearance->body);
   }
 
   // A stand-in for a puppet whose own look is missing or failed (body: 1
@@ -2810,6 +2823,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ApplyRemoteLook);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
+  RTTI_METHOD(RemoteVoice);
   RTTI_METHOD(PoseSource);
   RTTI_METHOD(PoseBind);
   RTTI_METHOD(PoseLoop);
