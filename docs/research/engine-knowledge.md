@@ -286,6 +286,7 @@ found through this table, each number once.
 | 13.406 | Why deleting a car someone had just left froze the game: `RemoveEntity` disposes of it on the caller's thread, §13.157's double detach beside the scene's detach phase (§13.6's freeze); removed only on the game thread's frame through the dispose gate, nobody in it for 5 s | `vehicles.md` |
 | 13.407 | A vehicle's guns aim at a world point the update sets; the Basilisk's turret is two animgraph variables | `vehicles.md` |
 | 13.408 | A pane of a vehicle's glass, broken: its component turned off (`0x1426D3F70`), a bit of the persistent state; scripts read it as the component's `IsEnabled` | `vehicles.md` |
+| 13.409 | A car radio's song point: Wwise's own calls (`PostEvent`, `SeekOnEvent`, `GetSourcePlayPosition`) are exports of the exe; the game's sounds are posted with themselves as the cookie, their event CName at +0x08 | `vehicles.md` |
 
 ## Top traps (one line each)
 
