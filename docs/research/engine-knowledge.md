@@ -280,6 +280,7 @@ found through this table, each number once.
 | 13.400 | What lights a vehicle's brake and reverse lamps and its indicators (the drive update, the gearbox, the traffic's turn), its horn and doors | `vehicles.md` |
 | 13.401 | A vehicle's glass: the scripts' way to break a pane, none to read one | `vehicles.md` |
 | 13.402 | A car's radio is the game's station: song by name, no position | `vehicles.md` |
+| 13.403 | A V's line's own clip without a scene: the facial mixer slot's fields and per-frame time, `entSceneAnimSetEvent`'s null target (every animated component), the clip names and English set in the scene's screenplay and player actors, the lipmap's path | `story.md` |
 
 ## Top traps (one line each)
 

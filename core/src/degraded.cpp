@@ -120,8 +120,8 @@ constexpr Info kCatalogue[] = {
      "a player's workspot or scene, or its puppet's rig, could not be read: its puppet is "
      "hidden there"},
     {"v lipsync", Degraded, Fallback,
-     "a V's line on its puppet: its mouth does not follow it (a line's lipsync clip plays only "
-     "inside its own scene)"},
+     "a V's line on its puppet: its mouth does not follow it (its lipsync clip could not be "
+     "played there)"},
     {"pose not playable", Degraded, Fallback,
      "a scene has a third-person animation of V that nothing plays on a puppet outside the "
      "scene: watched through the host's eyes, or hidden"},
@@ -234,6 +234,10 @@ constexpr Info kCatalogue[] = {
     {"npc rarity", Degraded, State,
      "an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a "
      "rarity scales can differ from the game that runs it"},
+    // A V's line's own lipsync clip on its puppet (engine/lipsync.cpp).
+    {"lipsync", Degraded, State,
+     "a V's line on its puppet leaves its mouth still: the face graph's lipsync slot or the "
+     "animation events are not as measured"},
     // The rain's wetness (engine/weather.cpp).
     {"rain wetness", Degraded, State,
      "a guest's streets are as wet and its puddles as big as its own rain made them since it "

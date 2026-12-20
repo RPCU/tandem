@@ -425,6 +425,12 @@ public native class TandemStory extends IScriptable {
   public static native func SceneSpeakers() -> array<Uint32>;
   public static native func FaceSource(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func FaceBind(npc: Uint32, entity: ref<Entity>) -> Void;
+  // A V's line on its puppet: the line's own lipsync clip on its face
+  // (listen: a line of the player's listen-in scene, else the host's
+  // scene; body 1 female, 2 male; seek: seconds into the line; the voice
+  // language, as /language VoiceOver says it). Off or not found: v lipsync.
+  public static native func LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, body: Int32, seek: Float, voiceLanguage: String) -> Void;
+  public static native func LipsyncStop(speaker: EntityID, line: Uint64) -> Void;
   public static native func ActorBind(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func ActorsClear() -> Void;
   public static native func SceneReport() -> String;

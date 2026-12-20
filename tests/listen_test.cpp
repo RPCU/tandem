@@ -787,3 +787,13 @@ TEST_CASE("a listener's game back from a crash under its id is told the scene ag
     return Count(atBack.cues, Kind::Voice) == 1;
   }));
 }
+
+TEST_CASE("the scene an owner is listened in on: its path hash, while it plays") {
+  listen::Board board;
+  CHECK(board.SceneOf(2) == 0);
+  board.Note(proto::ListenScene{.player = 2, .play = 1, .scene = 0xABCDEFull}, kT0);
+  CHECK(board.SceneOf(2) == 0xABCDEFull);
+  CHECK(board.SceneOf(3) == 0);
+  board.Note(proto::ListenScene{.player = 2, .play = 1, .scene = 0}, kT0 + kSecond);
+  CHECK(board.SceneOf(2) == 0);
+}

@@ -896,12 +896,10 @@ public class TandemScenes {
     let gendered = data.isPlayer && TandemStory.VoiceGender(voice, this.VoiceOf(event.player));
     speaker.QueueEvent(voice);
     if data.isPlayer {
-      // A V's mouth: its clip (m_/f_<string id> on the player head's rig) is
-      // in our archives, but only a running scene plays a line's lipsync
-      // (even an NPC's bark is a voiceset scene); this event is the audio
-      // system's, so the puppet's mouth stays still: an engine limit
-      // (docs/architecture/fpp-poses.md, "V's face").
-      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth does not follow it (a line's lipsync plays only inside its own scene)");
+      // A V's mouth: the line's own clip on its puppet's face, as its scene
+      // plays it (docs/architecture/fpp-poses.md, "V's face"); the plugin
+      // says v lipsync when it cannot.
+      TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, this.BodyOf(event.player), event.duration, TandemVoiceLanguage(this.m_game));
     }
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;
@@ -937,6 +935,7 @@ public class TandemScenes {
       stop.fadeOut = 0.2;
       speaker.QueueEvent(stop);
     }
+    TandemStory.LipsyncStop(voice.speaker, voice.line);
   }
 
   private func OnVoiceStop(line: Uint64) -> Void {
