@@ -24,8 +24,10 @@ class Recording {
 public:
   static Recording &Get();
 
-  // At load: whether tandem.ini asks for it, and where (`dir`), how.
-  void Configure(bool enabled, std::filesystem::path dir, std::uint64_t maxBytes,
+  // At load: whether tandem.ini asks for it (`full`: recorder_full, the
+  // story, time effects, travel, loot and devices solo too), and where
+  // (`dir`), how.
+  void Configure(bool enabled, bool full, std::filesystem::path dir, std::uint64_t maxBytes,
                  std::uint64_t segmentUs);
   // Game thread: a game is loaded (the writer starts, once per run);
   // its world is gone (the segment closes).
@@ -36,6 +38,9 @@ public:
   bool Enabled() const { return m_enabled.load(); }
   // Recording now (enabled, a game loaded, not failed).
   bool Active() const;
+  // Any thread: the streams the scripts' senders run for it now, with no
+  // session (record::SoloStreams: 0 in one, or when not recording).
+  std::uint32_t SoloStreams() const;
   // The segment being written, or why not ("off", "waiting for a game", "failed").
   std::string Status() const;
   void Cut();
@@ -61,6 +66,7 @@ private:
   std::string Cost();
 
   std::atomic<bool> m_enabled{false};
+  std::atomic<bool> m_full{false};
   std::atomic<bool> m_loaded{false};
   std::atomic<bool> m_session{false};
   std::atomic<proto::Body> m_body{};

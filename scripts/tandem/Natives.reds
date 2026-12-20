@@ -399,6 +399,7 @@ public native class TandemNative extends IScriptable {
   public static native func RecorderOn() -> Bool
   public static native func Recording() -> Bool
   public static native func RecorderPose() -> Bool
+  public static native func RecorderStreams() -> Uint32
   public static native func RecorderStart(body: Int32)
   public static native func RecorderLeft()
   public static native func RecorderTick(begin: Bool)

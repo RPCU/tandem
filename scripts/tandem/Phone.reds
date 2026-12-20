@@ -612,7 +612,7 @@ private final func TandemSendIfChanged(before: PhoneCallInformation) -> Void {
   let story = TandemStorySystem.Get(this.GetGameInstance());
   let changed = NotEquals(before.callPhase, this.m_LastCallInformation.callPhase)
     || NotEquals(before.contactName, this.m_LastCallInformation.contactName);
-  if IsDefined(story) && story.IsHostInSession() && changed {
+  if IsDefined(story) && story.SendsStory() && changed {
     let info = this.m_LastCallInformation;
     let flags = 0;
     if info.isRejectable {
@@ -663,8 +663,8 @@ private final func OnUsePhone(request: ref<UsePhoneRequest>) {
   }
   this.TandemSendIfChanged(before);
   let story = TandemStorySystem.Get(this.GetGameInstance());
-  if !before.isPlayerCalling && IsDefined(story) && story.IsHostInSession() {
-    TandemStory.SendCall(before.contactName, EnumInt(before.callPhase), EnumInt(before.callMode), EnumInt(before.visuals), 0, story.You());
+  if !before.isPlayerCalling && IsDefined(story) && story.SendsStory() {
+    TandemStory.SendCall(before.contactName, EnumInt(before.callPhase), EnumInt(before.callMode), EnumInt(before.visuals), 0, story.SenderId());
   }
 }
 
@@ -700,9 +700,9 @@ private final func OnPickupPhone(request: ref<PickupPhoneRequest>) {
   if ringing {
     this.m_tandemPicked = request.CallInformation.contactName;
   }
-  if IsDefined(story) && story.IsHostInSession() && ringing && !this.m_tandemAnswering {
+  if IsDefined(story) && story.SendsStory() && ringing && !this.m_tandemAnswering {
     let info = this.m_LastCallInformation;
-    TandemStory.SendCall(info.contactName, EnumInt(info.callPhase), EnumInt(info.callMode), EnumInt(info.visuals), request.shouldBeRejected ? 16 : 0, story.You());
+    TandemStory.SendCall(info.contactName, EnumInt(info.callPhase), EnumInt(info.callMode), EnumInt(info.visuals), request.shouldBeRejected ? 16 : 0, story.SenderId());
   }
 }
 
