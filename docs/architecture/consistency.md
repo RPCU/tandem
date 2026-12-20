@@ -219,8 +219,10 @@ not merged yet).
   its own), removes every proxy and puppet, gives its game its own world
   back (spawning, prevention, quest progression that was suppressed), and
   can rejoin a new session; a short drop — a guest that comes back within a
-  grace time takes its puppet and seat back instead of respawning; the host
-  migrating to another player is out of scope at first. Done (2026-11-18,
+  grace time takes its puppet and seat back instead of respawning. Host
+  migration is not planned: the design has one host (the user,
+  2026-12-20); when it goes, the session ends for everyone with a notice
+  (session.md, Liveness). Done (2026-11-18,
   scenario `npcs-guest`): when the host goes, a guest removes the proxies
   and puppets, gets its crowd back, and tries to join again every 5 s; on
   its return the guest's look, held items and seat go to the new session.
