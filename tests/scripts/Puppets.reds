@@ -78,6 +78,10 @@ public abstract class VmStubsPuppets {
     return flat <= (off ? 2.5 : 1.5);
   }
 
+  public static func TandemPuppetRules_ObstacleOn(mounted: Bool, away: Bool) -> Bool {
+    return !mounted && !away;
+  }
+
   public static func TandemNative_RemoteAppearanceChanges(player: Uint32) -> Int32 {
     return TandemVmGetInt("lookChanges");
   }
