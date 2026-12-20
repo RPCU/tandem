@@ -488,6 +488,7 @@ request, callback)` queues a request (0xE0-byte entries at +0x48, under
   ours); oldest first once more than a few are parked. To prove it: a
   scenario that seats a puppet, unmounts it, waits T in {0.3, 1, 2, 5} s
   and runs `vehicle clear`, `tools/game.sh bt` on a freeze. [2.5-untested]
+  Built 2026-12-20 behind the dispose gate, the crash explained: §13.406.
 
 ### 13.140 A dynamic entity deleted before its stub exists: freed under the population system (2026-11-21, game 2.50, exe and Codeware source read)
 
@@ -1472,3 +1473,44 @@ Follows §13.330. Functions by address-library hash (2.51 address).
   "Inside the plugin"), the same point of the song does not (inventory 26);
   the radio's volume is each player's own audio setting.
 
+### 13.406 Why deleting a car someone had just left froze the game, and its safe removal (2026-12-20, the 2.51 exe decompiled; not run)
+
+- **A deletion is a dispose on the deleting thread.** Codeware's
+  `DynamicEntitySystem.DeleteEntity` is the population system's
+  `RemoveEntity`, then `DeleteStub` (§13.101). On 2.51 `RemoveEntity`
+  (slot +0x1F8, hash 46405381, `0x142789100`) finds the stub (the stub
+  system's +0x1D0), takes a registration still pending out of the list at
+  +0x60 (lock +0x58), appends the id to the removed list +0x78 (lock +0x70)
+  and, for an entity it spawned (its map at +0x1D8, the entity at the
+  entry's +0x10), calls `0x1417ACB70` at once, then the stub system's
+  +0x200 (the stub forgets its entity). `0x1417ACB70` is the entity's
+  dispose (`entEntity.Dispose`'s, `engine/guards.cpp`): with its status
+  +0x156 in 2..5 it posts a removal (type 3) to its scene
+  (`**(entity+0xB8)`, `0x1418E5A00` → `0x1418E5F50`, §13.157's request),
+  else it only sets +0x15C bit 8. [2.51-offline]
+- **So it is §13.157's crash.** While the scene's async detach phase is on
+  (scene +0x229F5C) that request runs at once on the caller's thread
+  (detach, Uninitialize), and an entity already in the phase's batch is
+  detached on two threads: §13.6's stack is that (the fault inside
+  `EntityScene/DetachAsync`, `0x140DBB958` on 2.50, an entity's own virtual
+  call on an entity already freed). Our script ticks may run on job threads
+  beside the phase (§13.157), and §13.6's `vehicle clear` deleted from one.
+  [2.51-offline]
+- **Why a car someone had just left**: an entity is in the batch only with
+  a request pending (its +0x68 & 0xF, where the scene de-duplicates them).
+  The car deleted with its occupant seated or 0.3 s after an unmount crashed;
+  deleted 1.5 s after its occupant's body went (§13.101), and in every sweep
+  since (`drive`'s `vehicle clear`, `garage-summon-other`'s old copy after
+  5 s, each test reset's `ClearTestCars`), it never did. The likeliest: a
+  mount or an unmount (the occupant's transform parented to a seat slot and
+  back) leaves the car a scene request in flight for a while. Which request
+  was not read. [unverified]
+- **tandem** (`traffic.md`, "Left over"; `scripts/tandem/Leftovers.reds`): a
+  body someone sat in is deleted only on the game thread's frame
+  (`TandemWheels.RemoveLeftover`, `wheels_natives.cpp` `RunLeftovers`), the
+  dispose gate's read just before it (attached, no request pending, the
+  phase off: the removal is then queued, not run at once), never with anyone
+  mounted in any of its seats (a stale mount whose body is gone included),
+  a leaving player's body still there, or less than 5 s since anyone was in
+  it. The gate off, it stays (`car left behind`). A small race remains
+  between the gate's read and the engine's own (§13.157). [2.51-offline]

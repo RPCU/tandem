@@ -102,6 +102,12 @@ public native class TandemWheels extends IScriptable {
   // a crowd manager's passer-by is taken out by its manager, any other body
   // hidden outside the scene's detach phase (never from a script tick).
   public static native func HideForGood(entity: ref<Entity>) -> Bool
+  // A body of ours someone sat in, left over by a session (Leftovers.reds):
+  // deleted on the game thread's frame once the dispose gate lets it
+  // (TandemLeftovers.RemoveNow). False: not queued (the gate off, or 64
+  // waiting); CanRemoveLeftover: the gate is on.
+  public static native func CanRemoveLeftover() -> Bool
+  public static native func RemoveLeftover(entity: ref<Entity>) -> Bool
   // The riders of our crowd cars near another V (engine traffic-police.md
   // §13.221): the other Vs' places (three at most; none lets them go), kept
   // in our world by the population system, and a car of ours whose occupant

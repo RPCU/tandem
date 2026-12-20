@@ -552,6 +552,16 @@ struct TandemTrafficRules : Red::IScriptable {
     return static_cast<std::int32_t>(
         traffic::RetireStep(own, defined, managed, seated, claimed, mounted));
   }
+  // A body someone sat in, left over by a session (Leftovers.reds): 0 removed,
+  // else why it stays (traffic::Leftover), and those words.
+  static std::int32_t LeftoverStep(bool gate, bool occupied, bool leaving, float freeFor, bool held,
+                                   bool inView, float distance) {
+    return static_cast<std::int32_t>(
+        traffic::LeftoverStep(gate, occupied, leaving, freeFor, held, inView, distance));
+  }
+  static Red::CString LeftoverWhy(std::int32_t step) {
+    return traffic::LeftoverWhy(static_cast<traffic::Leftover>(step));
+  }
   static std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed,
                                bool siren, bool lit, bool panic, bool abandoned) {
     return traffic::CarFlags(driver, remote, prevention, destroyed, siren, lit, panic, abandoned);
@@ -736,6 +746,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(StaysInOurTraffic);
   RTTI_METHOD(DrivesOn);
   RTTI_METHOD(RetireStep);
+  RTTI_METHOD(LeftoverStep);
+  RTTI_METHOD(LeftoverWhy);
   RTTI_METHOD(CarFlags);
   RTTI_METHOD(AttackFlags);
   RTTI_METHOD(CarLamps);

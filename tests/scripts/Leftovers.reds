@@ -1,0 +1,130 @@
+// scripts/tandem/Leftovers.reds outside the game: a body someone sat in,
+// left over by a session, goes once settled (nobody in it for 5 s, no
+// leaving player's body) and out of sight; its deletion is the plugin's,
+// handed over (TandemWheels.RemoveLeftover) and done by RemoveNow; the
+// dispose gate off, it stays and says so.
+
+// The rule as core/src/traffic_rules.cpp answers it (kLeftoverFreeSeconds 5,
+// kLeftoverNear 40, kLeftoverFar 120).
+public abstract class VmStubsLeftovers {
+  public static func TandemTrafficRules_LeftoverStep(gate: Bool, occupied: Bool, leaving: Bool, freeFor: Float, held: Bool, inView: Bool, distance: Float) -> Int32 {
+    if occupied {
+      return 1;
+    }
+    if leaving {
+      return 2;
+    }
+    if freeFor < 5.0 {
+      return 3;
+    }
+    if held {
+      return 4;
+    }
+    if distance < 40.0 || (inView && distance < 120.0) {
+      return 5;
+    }
+    return gate ? 0 : 6;
+  }
+
+  public static func TandemTrafficRules_LeftoverWhy(step: Int32) -> String {
+    return IntToString(step);
+  }
+
+  public static func TandemWheels_CanRemoveLeftover() -> Bool {
+    return TandemVmGetInt("noGate") == 0;
+  }
+
+  public static func TandemWheels_RemoveLeftover(entity: ref<Entity>) -> Bool {
+    TandemVmSetInt("leftoversQueued", TandemVmGetInt("leftoversQueued") + 1);
+    return true;
+  }
+
+  public static func TandemWheels_Held(vehicle: ref<Entity>) -> Bool {
+    return false;
+  }
+
+  public static func DynamicEntitySystem_DeleteEntity(entityID: EntityID) -> Bool {
+    TandemVmSetInt("deleted", TandemVmGetInt("deleted") + 1);
+    return true;
+  }
+
+  // Nothing in our camera's view until set.
+  public static func CameraSystem_IsInCameraFrustum(targetObject: ref<GameObject>, objectHeight: Float, objectRadius: Float) -> Bool {
+    return TandemVmGetInt("inView") == 1;
+  }
+}
+
+public class TandemVmTestLeftovers {
+  // A partner's car copy left 200 m behind our V: settled 5 s on, handed to
+  // the plugin, deleted by RemoveNow, off the list at the next sweep.
+  public static func TestALeftoverGoesOnceSettledAndOutOfSight() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let car = VmScene.Car(8801ul, t"Vehicle.Test", new Vector4(0.0, -200.0, 0.0, 1.0));
+    let leftovers = system.Leftovers();
+    leftovers.Add(car.GetEntityID(), 10.0);
+    leftovers.Add(car.GetEntityID(), 10.0);
+    TandemVmEqualInt(leftovers.Count(), 1, "one body, added once");
+    leftovers.Sweep(system, 10.0);
+    TandemVmEqualStr(leftovers.Query("why"), "3", "nobody in it for less than 5 s");
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "not handed yet");
+    TandemVmAssert(!TandemLeftovers.Listed(car), "not the plugin's to remove yet");
+    leftovers.Sweep(system, 15.5);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 1, "settled and out of sight: handed to the plugin");
+    leftovers.Sweep(system, 16.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 1, "handed once while it waits there");
+    TandemVmAssert(TandemLeftovers.Listed(car), "the plugin's to remove");
+    TandemVmAssert(TandemLeftovers.RemoveNow(car), "deleted on the game thread's frame");
+    TandemVmAssert(!TandemLeftovers.RemoveNow(car), "once");
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "through the dynamic entity system");
+    leftovers.Sweep(system, 16.5);
+    TandemVmEqualInt(leftovers.Count(), 0, "off the list");
+    TandemVmEqualStr(leftovers.Query("removed"), "1", "counted");
+    TandemVmEqualStr(leftovers.Query("why"), "none", "nothing waits");
+  }
+
+  // Near our V it stays; a leaving player's body still there keeps it, and
+  // RemoveNow refuses it then too.
+  public static func TestALeftoverStaysNearOrWhileAPlayerLeaves() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let near = VmScene.Car(8802ul, t"Vehicle.Test", new Vector4(0.0, -10.0, 0.0, 1.0));
+    let leftovers = system.Leftovers();
+    leftovers.Add(near.GetEntityID(), 10.0);
+    leftovers.Sweep(system, 20.0);
+    TandemVmEqualStr(leftovers.Query("why"), "5", "10 m from our V: in our sight");
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "not handed");
+    TandemVmAssert(!TandemLeftovers.RemoveNow(near), "the plugin's removal refused: its latest answer is not remove");
+    TandemVmPlace(near, near.GetEntityID(), new Vector4(0.0, -200.0, 0.0, 1.0), 0.0);
+    let leaving = new TandemLeaving();
+    leaving.player = 2u;
+    ArrayPush(system.m_leaving, leaving);
+    leftovers.Sweep(system, 21.0);
+    TandemVmEqualStr(leftovers.Query("why"), "2", "a leaving player's body still there");
+    ArrayClear(system.m_leaving);
+    leftovers.Sweep(system, 22.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 1, "gone: handed");
+    ArrayPush(system.m_leaving, leaving);
+    TandemVmAssert(!TandemLeftovers.RemoveNow(near), "a player leaving meanwhile: refused as it was removed");
+    TandemVmEqualInt(leftovers.Count(), 1, "still on the list");
+  }
+
+  // The dispose gate off: the body stays, said once (`car left behind`).
+  public static func TestNoGateLeavesItAndSaysSo() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("noGate", 1);
+    let system = VmTandemSystem.Register();
+    let car = VmScene.Car(8803ul, t"Vehicle.Test", new Vector4(0.0, -200.0, 0.0, 1.0));
+    let leftovers = system.Leftovers();
+    leftovers.Add(car.GetEntityID(), 10.0);
+    leftovers.Sweep(system, 20.0);
+    leftovers.Sweep(system, 21.0);
+    TandemVmEqualStr(leftovers.Query("why"), "6", "the dispose gate is off");
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "never handed");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said once");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "car left behind: "), "as car left behind");
+  }
+}

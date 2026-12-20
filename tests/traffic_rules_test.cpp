@@ -4,11 +4,13 @@
 
 #include "tandem/traffic.hpp"
 
+#include <cmath>
 #include <doctest/doctest.h>
-
+#include <string>
 #include <vector>
 
 using namespace tandem;
+using traffic::Leftover;
 using traffic::Respawned;
 using traffic::Retire;
 using traffic::Wreck;
@@ -200,6 +202,24 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK(traffic::RetireStep(false, true, true, false, false, true) == Retire::Reuse);
   CHECK(traffic::RetireStep(false, true, true, false, true, false) == Retire::Leave);
   CHECK(traffic::RetireStep(false, true, true, false, false, false) == Retire::Delete);
+  // leftover(gate, occupied, leaving, freeFor, held, inView, distance)
+  CHECK(traffic::LeftoverStep(true, false, false, 5.f, false, false, 40.f) == Leftover::Remove);
+  CHECK(traffic::LeftoverStep(true, false, false, 60.f, false, true, 120.f) == Leftover::Remove);
+  CHECK(traffic::LeftoverStep(true, true, false, 60.f, false, false, 500.f) == Leftover::Occupied);
+  CHECK(traffic::LeftoverStep(true, true, true, 60.f, true, true, 1.f) == Leftover::Occupied);
+  CHECK(traffic::LeftoverStep(true, false, true, 60.f, false, false, 500.f) == Leftover::Leaving);
+  CHECK(traffic::LeftoverStep(true, false, false, 4.9f, false, false, 500.f) ==
+        Leftover::Unsettled);
+  CHECK(traffic::LeftoverStep(true, false, false, std::nanf(""), false, false, 500.f) ==
+        Leftover::Unsettled);
+  CHECK(traffic::LeftoverStep(true, false, false, 60.f, true, false, 500.f) == Leftover::Held);
+  CHECK(traffic::LeftoverStep(true, false, false, 60.f, false, false, 39.9f) == Leftover::Seen);
+  CHECK(traffic::LeftoverStep(true, false, false, 60.f, false, true, 119.f) == Leftover::Seen);
+  CHECK(traffic::LeftoverStep(true, false, false, 60.f, false, false, std::nanf("")) ==
+        Leftover::Seen);
+  CHECK(traffic::LeftoverStep(false, false, false, 60.f, false, false, 500.f) == Leftover::NoGate);
+  CHECK(std::string(traffic::LeftoverWhy(Leftover::Remove)).empty());
+  CHECK(std::string(traffic::LeftoverWhy(Leftover::Seen)) == "in our sight");
   CHECK(traffic::CarFlags(true, false, false, false, false, false, false, false) == 0);
   CHECK(traffic::CarFlags(false, false, false, false, false, false, false, false) == 1);
   CHECK(traffic::CarFlags(false, true, false, false, false, false, false, false) == 0);
