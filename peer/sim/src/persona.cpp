@@ -75,6 +75,7 @@ const std::vector<Persona> &Personas() {
                              {Goal::Steal, 2.f},
                              {Goal::Roam, 1.5f}});
     speedrunner.tempo = 1.5f;
+    speedrunner.carRun = true;
     out.push_back(std::move(speedrunner));
     // The companion of the player's own sessions (tools/play-session.sh):
     // nothing that stops the real player's game. No going down (a down V

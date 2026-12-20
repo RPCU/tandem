@@ -292,7 +292,15 @@ the partner's car as a passenger and aims and fires it (`GunnerRequest`,
 `Gunner`, `GunnerAim`), bumps the partner's car (`VehicleBump`), runs
 NPCs down (`NpcRam` with its strike) and runs into world vehicles
 (`TrafficHit`), quickhacks one (`TrafficHack`) or, hostile, shoots out the
-partner's tyre (`VehicleHit`: the owner says its car's `VehicleDamage`). A
+partner's tyre (`VehicleHit`: the owner says its car's `VehicleDamage`;
+also, once a session from whatever it does on foot, the partner's car
+within 40 m, a tyre of one driven, a window of one parked). The car run,
+a speedrunner's first pick once its partner is within 60 m (till then it
+wanders near, six times at most): the host drives its car and waits 20 s
+at the wheel, a bump letting it go; a guest steals a car of the host's
+street and drives it into the host's, slowing in a tight turn
+(`TrafficClaim`, `VehicleBump`; tests prove each, and the hostile shot,
+cross within a short seed: the every-type gate). A
 weak spot it breaks on a boss's proxy goes to the boss's owner
 (`WeakSpotHit`), and a netrunner's trace that ran to its end on our V too
 (`HackTraced`).
@@ -378,7 +386,7 @@ spot shots are its strikes' `kStrikeWeakSpot`, drained in its own world).
 | `companion` | near its partner (4 m), fights with it, rides with it, revives it; turrets, props, a camera, a remote drive now and then; roams far a while | — |
 | `loner` | 400 m away in its own region (its world's NPCs, shared with nobody), drives its summoned car and drives it remotely, fast travels | never comes to regroup offers, never revives |
 | `chaos` | everything, twice as fast; hits right after a world is rebuilt and kicks a prop of it, grabs what just died or someone else holds, lets go early, claims a turret another V holds, kicks props another game moves and a prop as another V goes out (its game standing still), roams far | leaves and joins again every 45 s, half the time with no goodbye; 40 ms, 60 ms jitter, 15% loss, 5% reordered each way |
-| `speedrunner` | fast travel, cars (summoned, driven remotely), the metro, Sandevistan, roams far | — |
+| `speedrunner` | the car run first; fast travel, cars (summoned, driven remotely), the metro, Sandevistan, roams far | — |
 | `partner` | as `companion` (turrets, props, a camera, no remote drive), but never goes down by itself (downed by an NPC and not revived within a minute, it is out, then up beside its partner), pauses, hacks a car, calls or goes elsewhere: the bot of the player's own sessions (`tools/play-session.sh`), so it never stops their game (a V down blocks waiting) | — |
 
 ## A party

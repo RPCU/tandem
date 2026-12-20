@@ -204,6 +204,10 @@ private:
   std::uint64_t m_refusedTurret{}, m_refusedUntilUs{}; // the turret refused us, till when
   int m_turretRaces{};     // the host's turret races begun (a guest near)
   bool m_turretRaceDone{}; // ...and one held to its end
+  bool m_carRun{};         // the car run now (Pick): a drive, or a steal and a bump
+  bool m_carRunDone{};     // ...begun once
+  int m_carRunWaits{};     // ...and the wanders near before it
+  bool m_carShot{};        // hostile: its partner's car shot once on sight
   bool m_turretRace{};     // ...and run now: its turret held a while in real time
   bool m_turretAnswered{}; // a guest's: the race run (the host refused us once)
   bool m_heardOpenWorld{}; // the host's first word on its open world came
