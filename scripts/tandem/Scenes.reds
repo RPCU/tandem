@@ -773,6 +773,9 @@ public class TandemScenes {
           held.gripChecked = false;
           held.gripTries = 3;
           TandemNative.Log(s"scene: prop \(held.prop) in the hand of npc \(held.npc), player \(held.player)\(ok ? "" : " (the slot refused it)")");
+          if !ok {
+            TandemDegraded.Fallback("scene prop not held", s"prop \(held.prop) (\(TandemNames.Of(held.record))) of npc \(held.npc), player \(held.player): the \(held.left ? "left" : "right") hand's slot refused it");
+          }
         }
       }
     }

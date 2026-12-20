@@ -131,6 +131,8 @@ constexpr Info kCatalogue[] = {
      "into its seat"},
     {"scene camera missing", Degraded, Fallback,
      "a scene's camera body has no camera: our own eyes stay"},
+    {"scene prop not held", Degraded, Fallback,
+     "a scene's prop would not go in its holder's hand (its slot refused the item): not shown"},
     {"carried by placement", Degraded, Fallback,
      "no free trunk body slot to carry our V: placed at the car's seat slot four times a second"},
     {"revive ended by hand", Degraded, Fallback, "a revived V's death effects were ended by hand"},

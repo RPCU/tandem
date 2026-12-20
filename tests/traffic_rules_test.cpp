@@ -428,6 +428,10 @@ TEST_CASE("police roadblocks: a try that found no place looks nearer, then gives
   CHECK(traffic::RoadblockPick(at, east, origin, points, near) == 0);
   CHECK(traffic::RoadblockPick(at, east, origin, points, 300.f) == -1);
   CHECK(traffic::kRoadblockRetry > 0.f);
+  // Asked round the car, in a ring either side of the distance ahead.
+  CHECK(traffic::RoadblockRingMin(75.f) == doctest::Approx(45.f));
+  CHECK(traffic::RoadblockRingMax(75.f) == doctest::Approx(105.f));
+  CHECK(traffic::RoadblockRingMin(20.f) == 0.f);
 }
 
 TEST_CASE("police roadblocks: the car across the road, taken away once the V is past it") {

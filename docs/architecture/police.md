@@ -237,8 +237,10 @@ it does not (a proxy that does not count as a civilian there, research §13.34 q
     the level's `RoadblockT1Cooldown` over (30 s at least). A point ahead of
     that V's car at the middle of the level's `RoadblockadeSpawnRange`
     (80 to 160 m when it has none: `traffic::RoadblockAhead`,
-    `traffic::RoadblockOrigin`); places a car fits on within 30 m of it
-    (`FindPursuitPointsRangeAsync`, agent size 1); the one ahead of the car
+    `traffic::RoadblockOrigin`); places a car fits on round that V's car,
+    30 m either side of that distance (`FindPursuitPointsRangeAsync`, agent
+    size 1, 16 places, `traffic::RoadblockRingMin`/`Max`: asked round the
+    point ahead itself, drake-ave found none, 2026-12-20); the one ahead of the car
     (within 45 degrees of its forward, at least half the distance looked
     ahead away) nearest that point (`traffic::RoadblockPick`). None found
     (the roads are known only as far as the host's world is streamed: 300 m

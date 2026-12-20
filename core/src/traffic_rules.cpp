@@ -337,6 +337,9 @@ proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, f
   return {at.x + way.x * ahead, at.y + way.y * ahead, at.z};
 }
 
+float RoadblockRingMin(float ahead) { return std::max(ahead - kRoadblockSearch, 0.f); }
+float RoadblockRingMax(float ahead) { return std::max(ahead, 0.f) + kRoadblockSearch; }
+
 std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
                            const proto::Vec3 &origin, std::span<const proto::Vec3> points,
                            float ahead) {

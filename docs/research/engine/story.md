@@ -3277,6 +3277,15 @@ unless tagged otherwise.
   0x20: `asyncRefLipsyncAnimSet` +0x18), here
   `…\q105\scenes\lipsync\en\q105_00_holocall_judy\v.anims` (and
   `judy.anims` for the NPC): the scene names its English sets.
+- **Not every V line has a clip** (2026-12-20, `lipsync-host-line` in
+  game, then the set read with `tools/archive/rdar.py`) [2.51-tested]: the
+  set the guest loaded for q105's V, `0x230be3d426920e87` =
+  `base\localization\en-us\lipsync\base\quest\main_quests\part1\q105\scenes\q105_00_holocall_judy\v.anims`
+  (`lang_en_voice.archive`), holds 12 clips, the m_/f_ of
+  14CAC8407C2B6000, 14CACE50BC2B6000, 17341E3E8F2B6000, 1734364ABC2B6000,
+  17343A300E2B600C, and m_17342C0F4B2B6000, f_17342C0F4A2B6018,
+  m_17343A300E2B6000; V's screenplay lines 14CAC22F732B6000 and
+  14CACA48532B6000 have none (`its clip … is not in its lipsync set`).
 - **The lipmap's path** (`0x142f12e00`, 1488657506, 2.51's
   `Localization_LoadLipsyncs`; `0x140356ae4` on 2.50, called once from
   `0x1402c92f4`): `base\localization\` + the language string at the

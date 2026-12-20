@@ -1502,11 +1502,16 @@ public class TandemPolice {
     this.m_pointsAt = this.m_now;
     this.m_pointsVehicle = record.GetID();
     this.m_pointsCrew = crew;
+    // Round the car (on the road, as SendCar asks round the puppet), in a
+    // ring either side of the distance ahead; 16 places, the one ahead
+    // nearest the point ahead taken (PlaceRoadblock).
     let origins: array<Vector4>;
-    ArrayPush(origins, this.m_roadblockOrigin);
+    ArrayPush(origins, this.m_roadblockFrom);
+    let near = TandemTrafficRules.RoadblockRingMin(this.m_roadblockAhead);
+    let far = TandemTrafficRules.RoadblockRingMax(this.m_roadblockAhead);
     // NavGenAgentSize 1: Vehicle (SendCar), points a car fits on.
-    GameInstance.GetPreventionSpawnSystem(this.m_game).FindPursuitPointsRangeAsync(origins, 0.0, 30.0, 8u, crew, false, IntEnum<NavGenAgentSize>(1), this, "OnPursuitPoints");
-    TandemNative.Log(s"police: a place for a roadblock asked ahead of player \(player) (level \(stage), \(TandemNames.Of(record.GetID())), \(Vector4.Distance(this.m_roadblockOrigin, this.m_roadblockFrom)) m ahead)");
+    GameInstance.GetPreventionSpawnSystem(this.m_game).FindPursuitPointsRangeAsync(origins, near, far, 16u, crew, false, IntEnum<NavGenAgentSize>(1), this, "OnPursuitPoints");
+    TandemNative.Log(s"police: a place for a roadblock asked ahead of player \(player) (level \(stage), \(TandemNames.Of(record.GetID())), \(Vector4.Distance(this.m_roadblockOrigin, this.m_roadblockFrom)) m ahead, round its car at \(near)-\(far) m)");
   }
 
   private func RoadblocksFor(player: Uint32) -> Int32 {
