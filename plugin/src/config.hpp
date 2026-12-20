@@ -10,6 +10,8 @@
 //   recorder_max_mb = 2048        ; the oldest segments go beyond this
 //   recorder_segment_minutes = 10
 //   recorder_pose = on   ; off: no body poses in the recordings
+//   recorder_full = off  ; on: solo, the story, time effects, travel, loot
+//                        ; and devices too (record::SoloStreams)
 //   address = 127.0.0.1  ; join: the host's address
 //   port = 27450
 //   name = V             ; the name the others see: 1 to 16 characters, no ; or #
@@ -216,6 +218,9 @@ struct Config {
   std::uint64_t recorderMaxMb{2048};
   std::uint32_t recorderSegmentMinutes{10};
   bool recorderPose{true};
+  // Solo, the story, time effects, fast travels, loot and devices are
+  // recorded too (their senders run as a host's: recordings.md).
+  bool recorderFull{false};
   // The observer (observer.hpp, docs/architecture/observer.md).
   bool observer{false};
   float observerDriftM{5.f};
