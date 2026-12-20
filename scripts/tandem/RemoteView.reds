@@ -42,6 +42,8 @@ public class TandemRemoteRead {
   public let traffic: Uint32;
   // The quest holds the takeover (TakeOverControlSystem.IsInputLockedFromQuest).
   public let quest: Bool;
+  // Through a partner's optics (sort 5, Optics.reds): whose (0: none).
+  public let player: Uint32;
 }
 
 public class TandemRemoteView {
@@ -73,10 +75,17 @@ public class TandemRemoteView {
     }
     let control = GameInstance.GetScriptableSystemsContainer(game).Get(n"TakeOverControlSystem") as TakeOverControlSystem;
     let held = IsDefined(control) ? control.GetControlledObject() : null;
-    // The takeover's object first; a car driven remotely only without one.
+    // The takeover's object first; a car driven remotely only without one; a
+    // partner's eyes (Optics.reds) only without either.
     let car = !IsDefined(held) ? TandemRemoteView.OurCar(game, player) : null;
-    out.sort = TandemRemoteRules.Sort(IsDefined(held), IsDefined(held as SurveillanceCamera), IsDefined(held as SecurityTurret), IsDefined(car));
+    let looking = !IsDefined(held) && !IsDefined(car) ? TandemOptics.Looking(game) : 0u;
+    out.sort = TandemRemoteRules.Sort(IsDefined(held), IsDefined(held as SurveillanceCamera), IsDefined(held as SecurityTurret), IsDefined(car), looking != 0u);
     out.on = out.sort >= 0;
+    if looking != 0u {
+      out.player = looking;
+      out.view = TandemOptics.ViewPlace(game);
+      return out;
+    }
     if IsDefined(held) {
       out.object = held;
       out.view = held.GetWorldPosition();
@@ -139,10 +148,12 @@ public class TandemRemoteView {
   // The takeover's own NoCameraControl is our V's remote view, not the
   // story's body mode (Spectate.reds: no scripted moment of it), unless a
   // quest holds the takeover.
+  // Through a partner's optics, the NoMovement that holds our V still is
+  // ours too (Optics.reds).
   public static func IsOwnRestriction(game: GameInstance, record: wref<StatusEffect_Record>) -> Bool {
-    let noCameraControl = IsDefined(record) && record.GetID() == t"GameplayRestriction.NoCameraControl";
+    let id = IsDefined(record) ? record.GetID() : TDBID.None();
     let ours = TandemRemoteView.Ours(game);
-    return TandemRemoteRules.IsOwnRestriction(noCameraControl, ours.on, ours.sort, ours.quest);
+    return TandemRemoteRules.IsOwnRestriction(id == t"GameplayRestriction.NoCameraControl", id == t"GameplayRestriction.NoMovement", ours.on, ours.sort, ours.quest);
   }
 
   // ---- the others' ----
@@ -211,7 +222,7 @@ public class TandemRemoteView {
     if sort < 0 {
       return "none";
     }
-    let names = ["other", "camera", "turret", "vehicle", "device"];
+    let names = ["other", "camera", "turret", "vehicle", "device", "optics"];
     let name = sort < ArraySize(names) ? names[sort] : "other";
     return s"\(name) \(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2)) \(traffic)";
   }
@@ -278,6 +289,8 @@ public class TandemRemoteView {
         return "drives remotely";
       case 4:
         return "holds device";
+      case 5:
+        return "looks through a partner's optics";
       default:
         return "looks through";
     }
@@ -292,6 +305,8 @@ public class TandemRemoteView {
         return "Party-Turret";
       case 3:
         return "Party-RemoteCar";
+      case 5:
+        return "Party-Optics";
       default:
         return "Party-Remote";
     }
