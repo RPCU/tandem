@@ -276,6 +276,7 @@ found through this table, each number once.
 | 13.396 | A quest's "unseen" condition reads a combat state (the host's V by default, or a named NPC), never detection; a guest's detection counts through the NPC it puts in combat | `story.md` |
 | 13.397 | A quest phase's class from its node classes: no signature holds (22 unlisted phases share a world phase's exact class set) | `story.md` |
 | 13.398 | A romance partner's contact from the journal's data: no field says so (the four keep every field at its default, as 130 others) | `story.md` |
+| 13.399 | A dynamic mesh node's body filter: no getter on the body, none on the node (per shape in its mesh's physics resource); the setter's property path (code 0x20 through the proxy's vtable +0x58) has a reader (+0x50, `0x1406b4190`) not proven to answer it | `devices.md` |
 
 ## Top traps (one line each)
 
