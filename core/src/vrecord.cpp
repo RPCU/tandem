@@ -526,6 +526,14 @@ std::vector<std::string> Taken(const std::vector<Shelved> &shelf, const Stamps &
 
 bool Continues(const Hand &hand) { return !hand.file.empty() && !hand.record.applied; }
 
+bool KeepsHand(const Hand &hand, bool giving) {
+  return hand.owing || (giving && !hand.file.empty());
+}
+
+Fix RestoreFor(const Hand &hand, const Snapshot &actual) {
+  return hand.file.empty() ? Fix{} : Restore(hand.record.now, actual);
+}
+
 bool Begin(Hand &hand, std::uint64_t stamp, const Snapshot &baseline,
            const std::vector<std::string> &taken) {
   if (Continues(hand)) {

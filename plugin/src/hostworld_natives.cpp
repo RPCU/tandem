@@ -572,8 +572,9 @@ struct TandemWorldOverlay : Red::IScriptable {
   static bool RecordLoad() {
     auto &story = Story::Get();
     story.VShelf().clear();
-    // (a record owing stays in hand: its V is in memory, not this read's)
-    if (!story.VHand().owing)
+    // (a record being given or owing stays in hand: its V is in memory, not
+    // this read's)
+    if (!vrecord::KeepsHand(story.VHand(), story.Home().Step() == progress::HomeStep::Giving))
       story.VHand() = {};
     const auto &dir = Runtime::Get().config.vrecordDir;
     const auto read = [](const std::filesystem::path &path) {
@@ -673,7 +674,7 @@ struct TandemWorldOverlay : Red::IScriptable {
   // (snapshot 3, read just before); answers how many steps.
   static std::int32_t FixTake() {
     auto &story = Story::Get();
-    story.VFix() = vrecord::Restore(story.VRecord().now, story.VActual());
+    story.VFix() = vrecord::RestoreFor(story.VHand(), story.VActual());
     return static_cast<std::int32_t>(story.VFix().Size());
   }
   // The development's steps: a name and a number each (XP to add, the

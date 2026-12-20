@@ -949,3 +949,29 @@ TEST_CASE("v journeys: joins, crashes and failed saves lose nothing and give not
     CHECK(model.v == model.durable);
   }
 }
+
+TEST_CASE("home: a read of the records mid-giving keeps the record in hand") {
+  // hostworld-save, 2026-12-20: the test reset read the records from disk
+  // while the gains were given round by round; the hand let go, the next
+  // round took an empty record for the V's target and took every eddie,
+  // item and slot of the V in memory.
+  Hand hand;
+  hand.file = "vrecord-1797780630645.txt";
+  hand.record.now = Base();
+  hand.record.now.money += 777;
+  CHECK(KeepsHand(hand, true));        // being given: kept
+  CHECK_FALSE(KeepsHand(hand, false)); // a load, nothing given: let go
+  hand.owing = true;
+  CHECK(KeepsHand(hand, false));        // given, in no save yet: kept
+  CHECK_FALSE(KeepsHand(Hand{}, true)); // nothing in hand: nothing kept
+
+  // A round's steps: the record's V against the V as it stands.
+  const auto fix = RestoreFor(hand, Base());
+  CHECK(fix.money == 777);
+  CHECK(fix.items.empty());
+  CHECK(fix.loadout.empty());
+  // No record in hand: no step at all, never the empty V for a target.
+  const auto none = RestoreFor(Hand{}, Base());
+  CHECK(none.Empty());
+  CHECK(none.money == 0);
+}

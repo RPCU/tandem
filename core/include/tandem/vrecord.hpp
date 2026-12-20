@@ -234,6 +234,16 @@ struct Hand {
 // V in memory holds its gains, the save on disk does not: one record
 // carries both sessions home.
 bool Continues(const Hand &hand);
+// A read of the records on disk (a load, a session begun in a loaded game,
+// a test's reset) lets go of the record in hand, unless its gains are on
+// their way into the V in memory: being given round by round (`giving`), or
+// given and in no save yet (`owing`). Let go mid-giving, the next round
+// took the empty record for the V's target: every eddie, item and slot
+// taken (hostworld-save, 2026-12-20).
+bool KeepsHand(const Hand &hand, bool giving);
+// A round's steps: the record in hand's V against `actual`; none without
+// a record in hand (never an empty record's V for a target).
+Fix RestoreFor(const Hand &hand, const Snapshot &actual);
 // A session's record begins, its file named by `stamp` (the join's save's
 // when one was written, else the wall clock now) moved past the names in
 // `taken`. One that Continues goes on instead, its baseline, session and
