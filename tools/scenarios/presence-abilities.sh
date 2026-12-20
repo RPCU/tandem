@@ -1,7 +1,7 @@
 # A partner's ground slam, chain lightning and cyberware explosion play on its puppet here (the game's own attack effects from its body), and hurt nobody here
 # shellcheck shell=bash disable=SC2317,SC2154
 # combat-coverage.md, "Berserk, ground slam, superhero landing" and
-# "Cyberware abilities": Cue Slam, ChainLightning, CyberwareExplosion (v55),
+# "Cyberware abilities": Cue Slam, ChainLightning, CyberwareExplosion (v56),
 # played from the puppet (AbilityCues.reds), whose hits are dropped
 # (Outcomes.reds IsRemoteComputed). The mock guest stands 3 m beside V and
 # uses one every 4 s, in turn.

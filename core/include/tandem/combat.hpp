@@ -225,7 +225,7 @@ bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTa
 // it at its V for V's half (only a finisher on that game plays it); one that
 // missed is dropped, on every game. Without the capsule (or with
 // `owner_grab = off`, or after kGrabMissesToFallBack misses in a row: the
-// capsule is not found) it is handed at once, as before protocol 55.
+// capsule is not found) it is handed at once, as before protocol 56.
 enum class GrabStep : std::uint8_t { Send, Hold, Drop };
 inline constexpr float kOwnersGrabWindow = 3.0f;
 inline constexpr std::int32_t kGrabMissesToFallBack = 3;

@@ -510,7 +510,7 @@ All under the game's folder:
 The first lines of tandem's log say what it found:
 
 ```
-tandem <version>+<commit> loaded (protocol 55)
+tandem <version>+<commit> loaded (protocol 56)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
 RED4ext: 1.32.3
 Codeware: 1.22.3.1604
