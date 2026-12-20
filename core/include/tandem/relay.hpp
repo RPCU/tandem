@@ -57,6 +57,12 @@ using RelayToken = std::array<std::uint8_t, 32>;
 using HostKey = std::array<std::uint8_t, 16>;
 using HostId = std::array<std::uint8_t, 16>;
 HostId HostIdOf(const HostKey &key);
+// An open host's kept-code secret (relay.KeepSecret): 14 bytes of SHA-256 of
+// a label, its host key and its salt. With it, a host with no relay token
+// keeps its join code across sessions (RegisterHostOpenKeep, relay.md "Kept
+// codes"); only the key's holder has it.
+using KeepSecret = std::array<std::uint8_t, 14>;
+KeepSecret KeepSecretOf(const HostKey &key, std::uint32_t salt);
 // "00ff…" (32 hex digits) and back.
 std::string HostIdText(const HostId &id);
 std::optional<HostId> ParseHostId(std::string_view hex);

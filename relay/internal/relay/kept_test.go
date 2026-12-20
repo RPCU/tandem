@@ -123,3 +123,63 @@ func TestKeptCodesLiveOnTheirTokensReplica(t *testing.T) {
 		t.Fatalf("draining owner: %+v", r)
 	}
 }
+
+// openKeepHost registers an open host asking for its kept code, as the
+// client does: challenged first, then its proof and its keep secret.
+func openKeepHost(t *testing.T, s *Server, from netip.AddrPort, sec [SecretSize]byte,
+	keep [KeepSecretSize]byte, now time.Time) Reply {
+	t.Helper()
+	out, ok := s.handle(from, RegisterHostKeep(sec, noToken, 0), now)
+	c := mustReply(t, out, ok)
+	if !c.Challenged {
+		t.Fatalf("challenge: %+v", c)
+	}
+	return mustHandle(t, s, from, RegisterHostOpenKeep(sec, c, SolveChallenge(sec, c), keep), now)
+}
+
+func TestAnOpenHostKeepsItsCodeByItsKey(t *testing.T) {
+	now := time.Now()
+	s := openServer(t)
+	key := [HostIDSize]byte{1, 2, 3}
+	if r := openKeepHost(t, s, hostA, secret, KeepSecret(key, 1), now); !r.Registered {
+		t.Fatalf("open keep: %+v", r)
+	}
+	first := mustHandle(t, s, hostA, RequestCode(secret, false), now)
+	if len(first.Code) != CodeSize || first.CodeLeft != KeptCodeLeft {
+		t.Fatalf("kept code: %+v", first)
+	}
+	if s.openCount() != 1 {
+		t.Fatalf("%d open sessions: the open caps apply", s.openCount())
+	}
+	// Its next session (another secret, address, proof): the same code.
+	gone := now.Add(s.cfg.IdleTimeout + time.Second)
+	s.sweep(gone)
+	other := [SecretSize]byte{42}
+	openKeepHost(t, s, guestB, other, KeepSecret(key, 1), gone)
+	if r := mustHandle(t, s, guestB, RequestCode(other, false), gone); r.Code != first.Code {
+		t.Fatalf("next session: %+v, want %s", r, first.Code)
+	}
+	// Another salt, sent again by the registered host: another code at once.
+	again := mustHandle(t, s, guestB, RegisterHost(other, noToken), gone) // a refresh: no proof
+	if !again.Registered {
+		t.Fatalf("refresh: %+v", again)
+	}
+	c := Reply{Stamp: 0, Bits: 0}
+	mustHandle(t, s, guestB, RegisterHostOpenKeep(other, c, 0, KeepSecret(key, 2)), gone)
+	second := mustHandle(t, s, guestB, RequestCode(other, false), gone)
+	if second.Code == first.Code || second.CodeLeft != KeptCodeLeft {
+		t.Fatalf("new salt: %+v", second)
+	}
+	// Another key: another code; nobody gets one without its key.
+	third := [SecretSize]byte{43}
+	openKeepHost(t, s, nobody, third, KeepSecret([HostIDSize]byte{9}, 2), gone)
+	if r := mustHandle(t, s, nobody, RequestCode(third, false), gone); r.Code == second.Code {
+		t.Fatal("two keys share a kept code")
+	}
+	// A closed relay takes no open host, kept code or not.
+	closed := newServer(t)
+	closed.cfg.Open = false
+	if r := mustHandle(t, closed, hostA, RegisterHostOpenKeep(secret, c, 0, KeepSecret(key, 1)), now); r.Error != ErrBadToken {
+		t.Fatalf("closed relay: %+v", r)
+	}
+}
