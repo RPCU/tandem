@@ -78,7 +78,6 @@ Loot.reds TandemLoot.Run
 Loot.reds TandemLoot.SpawnCopies
 Loot.reds TandemLoot.Watch
 Markers.reds QuestMappinController.OnUpdate
-Markers.reds TandemMarkers.ColorOf
 Markers.reds TandemMarkers.ParseMetres
 Markers.reds TandemMarkers.Tick
 Mods.reds TandemMods.CategoryKey

@@ -476,12 +476,12 @@ public class TandemSpectate {
       return;
     }
     this.m_followedAt = now;
-    let back = Vector4.Normalize(new Vector4(here.X - at.X, here.Y - at.Y, 0.0, 0.0));
-    let spot = new Vector4(at.X + back.X * 3.0, at.Y + back.Y * 3.0, at.Z, 1.0);
+    let back = Vector4.Normalize(Vector4(here.X - at.X, here.Y - at.Y, 0.0, 0.0));
+    let spot = Vector4(at.X + back.X * 3.0, at.Y + back.Y * 3.0, at.Z, 1.0);
     let navigation = GameInstance.GetAINavigationSystem(this.m_game);
     let ground = navigation.FindPointInSphereForCharacter(spot, 1.5, player);
     if NotEquals(ground.status, worldNavigationRequestStatus.OK) {
-      ground = navigation.FindPointInSphereForCharacter(new Vector4(at.X, at.Y, at.Z, 1.0), 3.0, player);
+      ground = navigation.FindPointInSphereForCharacter(Vector4(at.X, at.Y, at.Z, 1.0), 3.0, player);
     }
     if NotEquals(ground.status, worldNavigationRequestStatus.OK) {
       TandemNative.LogDebug("spectate: no ground near the host's V to carry ours to");
@@ -535,7 +535,7 @@ public class TandemSpectate {
   private func PlaceIn(player: ref<PlayerPuppet>, car: ref<VehicleObject>) -> Void {
     let forward = car.GetWorldForward();
     let at = car.GetWorldPosition();
-    let spot = new Vector4(at.X - forward.X * 0.45, at.Y - forward.Y * 0.45, at.Z + 0.2, 1.0);
+    let spot = Vector4(at.X - forward.X * 0.45, at.Y - forward.Y * 0.45, at.Z + 0.2, 1.0);
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, spot, car.GetWorldOrientation().ToEulerAngles());
   }
 
@@ -552,7 +552,7 @@ public class TandemSpectate {
     if placeOut && IsDefined(car) {
       let right = car.GetWorldRight();
       let at = car.GetWorldPosition();
-      let spot = new Vector4(at.X + right.X * 2.5, at.Y + right.Y * 2.5, at.Z, 1.0);
+      let spot = Vector4(at.X + right.X * 2.5, at.Y + right.Y * 2.5, at.Z, 1.0);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, spot, car.GetWorldOrientation().ToEulerAngles());
     }
     this.m_carried = false;
@@ -748,8 +748,8 @@ public class TandemSpectate {
       // picture stays.
       return;
     }
-    let position = new Vector4(view.x, view.y, view.z, 1.0);
-    let orientation = new Quaternion(view.i, view.j, view.k, view.r);
+    let position = Vector4(view.x, view.y, view.z, 1.0);
+    let orientation = Quaternion(view.i, view.j, view.k, view.r);
     if !this.m_cameraAsked {
       let spec = new DynamicEntitySpec();
       spec.templatePath = r"base\\entities\\cameras\\simple_free_camera.ent";

@@ -26,7 +26,7 @@ public abstract class TandemRideCommands {
           for seat in seats {
             let name = seat.SeatName();
             let at = TandemVehicles.SeatInCar(copy, name);
-            let who = GameInstance.GetMountingFacility(system.GetGameInstance()).GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), copy.GetEntityID(), new MountingSlotId(name));
+            let who = GameInstance.GetMountingFacility(system.GetGameInstance()).GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), copy.GetEntityID(), MountingSlotId(name));
             line += s" \(NameToString(name)) (slot \(at.W > 0.0), child \(EntityID.ToDebugStringDecimal(who.childId)))";
           }
           TandemNative.Log(s"vehicle seats: player \(puppet.player)'s car \(EntityID.ToDebugStringDecimal(copy.GetEntityID())):\(line); our V \(EntityID.ToDebugStringDecimal(GetPlayer(system.GetGameInstance()).GetEntityID()))");

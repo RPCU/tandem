@@ -29,7 +29,7 @@ public abstract class TandemStrandTest {
       value = TandemStrandTest.IntoDogtown(game, player);
       let words = StrSplit(asked, " ");
       if Equals(value, "none") && ArraySize(words) >= 5 {
-        let at = new Vector4(StringToFloat(words[2]), StringToFloat(words[3]), StringToFloat(words[4]), 1.0);
+        let at = Vector4(StringToFloat(words[2]), StringToFloat(words[3]), StringToFloat(words[4]), 1.0);
         TandemStrandTest.LoadingScreen(game);
         let orientation = player.GetWorldOrientation();
         GameInstance.GetTeleportationFacility(game).Teleport(player, at, Quaternion.ToEulerAngles(orientation));

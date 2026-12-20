@@ -182,7 +182,7 @@ public class TandemHitsTaken {
     let share = whole > 0.0 ? ClampF(took / whole, 0.0, 1.0) : 0.0;
     let at = hitEvent.hitPosition;
     let feet = player.GetWorldPosition();
-    let offset = new Vector4(at.X - feet.X, at.Y - feet.Y, at.Z - feet.Z, 0.0);
+    let offset = Vector4(at.X - feet.X, at.Y - feet.Y, at.Z - feet.Z, 0.0);
     TandemPresence.SendHitTaken(by, attacker, attack, EnumInt(type), flags, zone, shape, share, offset, hitEvent.hitDirection);
     this.m_told += 1;
     let who = TandemHitsTaken.Who(by, attacker);
@@ -234,7 +234,7 @@ public class TandemHitsTaken {
     if !IsDefined(hits) || !IsDefined(from) || hitEvent.attackData.HasFlag(hitFlag.DealNoDamage) {
       return;
     }
-    TandemStreaming.QueuePoint(TandemPointKind.NativeHit(), from.GetEntityID(), EntityID.FromHash(0ul), n"None", new Vector4(hits.m_now, 0.0, 0.0, 0.0), Cast<Int32>(victim));
+    TandemStreaming.QueuePoint(TandemPointKind.NativeHit(), from.GetEntityID(), EntityID.FromHash(0ul), n"None", Vector4(hits.m_now, 0.0, 0.0, 0.0), Cast<Int32>(victim));
   }
 
   // The tick: the native hits the pipeline queued, kept as Native kept
@@ -348,8 +348,8 @@ public class TandemHitsTaken {
       TandemNative.LogDebug(s"hit taken: player \(hit.player)'s, by \(who): our own game showed it as it landed");
       return;
     }
-    let way = new Vector4(hit.dx, hit.dy, hit.dz, 0.0);
-    let offset = new Vector4(hit.x, hit.y, hit.z, 0.0);
+    let way = Vector4(hit.dx, hit.dy, hit.dz, 0.0);
+    let offset = Vector4(hit.x, hit.y, hit.z, 0.0);
     let zone = hit.zone >= 0 && hit.zone <= 9 ? hit.zone : TandemHitsTaken.ZoneAt(body, offset);
     let direction = TandemHitsTaken.DirectionOf(body, way);
     let part = TandemHitsTaken.PartOf(zone);

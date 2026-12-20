@@ -282,7 +282,7 @@ public class TandemTurrets extends ScriptableSystem {
       return; // a stray of a copy in another player's hands
     }
     this.Track(shot.entity);
-    this.Say(shot.entity, 2, shot.other, new Vector4(shot.x, shot.y, shot.z, 1.0));
+    this.Say(shot.entity, 2, shot.other, Vector4(shot.x, shot.y, shot.z, 1.0));
     this.m_shotsSaid += 1;
     if this.m_shotsSaid == 1 || this.m_shotsSaid % 50 == 0 {
       TandemNative.Log(s"turrets: our turret \(TandemNative.EntityHex(shot.entity)) fires at \(TandemNative.EntityHex(shot.other)): told to the guests (\(this.m_shotsSaid) shot(s) so far)");
@@ -300,7 +300,7 @@ public class TandemTurrets extends ScriptableSystem {
       }
       if !IsDefined(target) {
         // It follows nobody (or left our world): said once.
-        TandemObjects.Fire(known.entity, 0, 0u, 0u, EntityID.FromHash(0ul), new Vector4(0.0, 0.0, 0.0, 1.0));
+        TandemObjects.Fire(known.entity, 0, 0u, 0u, EntityID.FromHash(0ul), Vector4(0.0, 0.0, 0.0, 1.0));
         ArrayErase(this.m_turrets, i);
       } else if now - known.saidAt >= 1.0 {
         known.saidAt = now;
@@ -488,7 +488,7 @@ public class TandemTurrets extends ScriptableSystem {
       let has = follows && TandemTurrets.HostFires(turret);
       if known.seen && !has {
         known.seen = false;
-        TandemObjects.Fire(known.entity, 4, 0u, 0u, EntityID.FromHash(0ul), new Vector4(0.0, 0.0, 0.0, 1.0));
+        TandemObjects.Fire(known.entity, 4, 0u, 0u, EntityID.FromHash(0ul), Vector4(0.0, 0.0, 0.0, 1.0));
         TandemNative.Log(s"turrets: our copy of \(TandemNative.EntityHex(known.entity)) lost our V: said to the host");
         if known.own && IsDefined(turret) {
           turret.TandemOwnFire(false);
@@ -563,7 +563,7 @@ public class TandemTurrets extends ScriptableSystem {
       turret.TandemHostLook(true);
     }
     let target = this.TargetOf(event);
-    let at = new Vector4(event.x, event.y, event.z, 1.0);
+    let at = Vector4(event.x, event.y, event.z, 1.0);
     this.Aim(turret, target, at);
     if event.value == 2 {
       this.Shoot(known, turret, target, at, now);
@@ -689,7 +689,7 @@ public class TandemTurrets extends ScriptableSystem {
       held = EntityID.FromHash(0ul);
     }
     if EntityID.IsDefined(this.m_held) && this.m_held != held {
-      TandemObjects.Hands(this.m_held, new Vector4(0.0, 0.0, 0.0, 1.0), this.m_heldByPlace ? 6 : 2);
+      TandemObjects.Hands(this.m_held, Vector4(0.0, 0.0, 0.0, 1.0), this.m_heldByPlace ? 6 : 2);
       TandemNative.Log(s"turrets: our V let go of \(TandemNative.EntityHex(this.m_held)): said");
       this.m_held = EntityID.FromHash(0ul);
     }
@@ -727,7 +727,7 @@ public class TandemTurrets extends ScriptableSystem {
     if cameras.GetActiveCameraWorldTransform(view) {
       from = view.position;
     }
-    let far = new Vector4(from.X + forward.X * 200.0, from.Y + forward.Y * 200.0, from.Z + forward.Z * 200.0, 1.0);
+    let far = Vector4(from.X + forward.X * 200.0, from.Y + forward.Y * 200.0, from.Z + forward.Z * 200.0, 1.0);
     let ours = GetPlayer(game);
     let looked = IsDefined(ours) ? GameInstance.GetTargetingSystem(game).GetLookAtObject(ours, false, false) : null;
     if IsDefined(looked) && looked != turret && Vector4.Distance(looked.GetWorldPosition(), from) < 200.0 {
@@ -820,7 +820,7 @@ public class TandemTurrets extends ScriptableSystem {
     }
     known.hands = event.player;
     known.handsHeard = now;
-    known.handsAt = new Vector4(event.x, event.y, event.z, 1.0);
+    known.handsAt = Vector4(event.x, event.y, event.z, 1.0);
     known.handsFiring = (event.value & 1) != 0;
     turret.TandemInHandsFor(TandemTurrets.HandsHold());
     let place = known.handsAt;
@@ -1142,7 +1142,7 @@ public func TandemFireAt(weapon: ref<WeaponObject>, target: ref<GameObject>) -> 
 public func TandemAim(target: ref<GameObject>, at: Vector4, seconds: Float) -> Void {
   this.m_tandemAimUntil = 0.0;
   if IsDefined(target) {
-    this.CreateLookAt(new Vector4(0.0, 0.0, 0.0, 0.0), target);
+    this.CreateLookAt(Vector4(0.0, 0.0, 0.0, 0.0), target);
   } else {
     this.CreateLookAt(at);
   }

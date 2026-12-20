@@ -133,7 +133,7 @@ public class TandemSummons {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
-    this.m_saidAt = new Vector4(0.0, 0.0, 0.0, 0.0);
+    this.m_saidAt = Vector4(0.0, 0.0, 0.0, 0.0);
     this.m_lastOld = TDBID.None();
   }
 
@@ -187,8 +187,8 @@ public class TandemSummons {
   private func SayAs(car: ref<VehicleObject>, moving: Bool, arrived: Bool) -> Void {
     let none = TDBID.None();
     let record = IsDefined(car) ? car.GetRecordID() : none;
-    let at = IsDefined(car) ? car.GetWorldPosition() : new Vector4(0.0, 0.0, 0.0, 0.0);
-    let facing = IsDefined(car) ? car.GetWorldOrientation() : new Quaternion(0.0, 0.0, 0.0, 1.0);
+    let at = IsDefined(car) ? car.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 0.0);
+    let facing = IsDefined(car) ? car.GetWorldOrientation() : Quaternion(0.0, 0.0, 0.0, 1.0);
     TandemNative.SendOwnCar(record, (moving ? 1 : 0) + (arrived ? 2 : 0), at, facing, TandemMods.VehicleHint(record));
     this.m_said = true;
     this.m_saidCar = IsDefined(car) ? car.GetEntityID() : EntityID.FromHash(0ul);
@@ -279,7 +279,7 @@ public class TandemSummons {
   // What the rule said of our car this tick (TandemSummonRules.OursStep).
   public func Act(car: ref<VehicleObject>, step: Int32, still: Float, velocity: Vector4) -> Void {
     let at = car.GetWorldPosition();
-    let rest = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let rest = Vector4(0.0, 0.0, 0.0, 0.0);
     switch step {
       case 1:
         // Moving on its own: its transform for the copies, as a driven car's.
@@ -504,11 +504,11 @@ public class TandemSummons {
     let there = body.GetWorldPosition();
     let direction = Vector4.Normalize2D(there - at);
     if !toward {
-      direction = new Vector4(-direction.X, -direction.Y, 0.0, 0.0);
+      direction = Vector4(-direction.X, -direction.Y, 0.0, 0.0);
     }
     // Half a metre along the new heading: a teleport onto the very spot
     // turned nothing (still "in our camera's view" facing away, 2026-11-28).
-    let to = new Vector4(at.X + direction.X * 0.5, at.Y + direction.Y * 0.5, at.Z, 1.0);
+    let to = Vector4(at.X + direction.X * 0.5, at.Y + direction.Y * 0.5, at.Z, 1.0);
     TandemTravel.ExpectMove(game);
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, Vector4.ToRotation(direction));
     // And the view itself, the targeting system's way (as the pilot's look).
@@ -533,7 +533,7 @@ public class TandemSummons {
     request.bptMaxSwitches = 0.0;
     request.bptMinInputMag = 0.0;
     request.bptMinResetInputMag = 0.0;
-    request.lookAtTarget = new Vector4(to.X + direction.X * 20.0, to.Y + direction.Y * 20.0, to.Z + 1.6, 1.0);
+    request.lookAtTarget = Vector4(to.X + direction.X * 20.0, to.Y + direction.Y * 20.0, to.Z + 1.6, 1.0);
     let targeting = GameInstance.GetTargetingSystem(game);
     targeting.BreakAimSnap(player);
     targeting.LookAt(player, request);
@@ -589,7 +589,7 @@ public class TandemSummons {
           entry.record = record;
           entry.body = EntityID.FromHash(0ul);
           entry.changes = -1;
-          entry.mark = new Vector4(0.0, 0.0, 0.0, 0.0);
+          entry.mark = Vector4(0.0, 0.0, 0.0, 0.0);
           ArrayPush(this.m_cars, entry);
         }
         this.Show(entry, system, here);
@@ -745,7 +745,7 @@ public class TandemSummons {
     }
     let game = this.m_game;
     let player = GetPlayer(game);
-    let here = IsDefined(player) ? player.GetWorldPosition() : new Vector4(0.0, 0.0, 0.0, 0.0);
+    let here = IsDefined(player) ? player.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 0.0);
     let ours = TandemSummons.OurCar(game);
     let line = s"garage cars: ours \(IsDefined(ours) ? TandemNames.Of(ours.GetRecordID()) : "none")";
     if IsDefined(ours) {

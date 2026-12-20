@@ -1596,7 +1596,7 @@ public class TandemDevices extends ScriptableSystem {
   // TriggerArreaEffectDistraction), else the device itself.
   public static func InvestigationSpot(body: ref<Device>) -> Vector4 {
     if !IsDefined(body) {
-      return new Vector4(0.0, 0.0, 0.0, 1.0);
+      return Vector4(0.0, 0.0, 0.0, 1.0);
     }
     let spots = body.GetNodePosition();
     return ArraySize(spots) > 0 ? spots[0] : body.GetWorldPosition();
@@ -1643,12 +1643,12 @@ public class TandemDevices extends ScriptableSystem {
     let spots: array<Vector4>;
     let game = body.GetGame();
     let there = body.GetWorldPosition();
-    let side = new Vector4(-way.Y, way.X, 0.0, 0.0);
+    let side = Vector4(-way.Y, way.X, 0.0, 0.0);
     let others = body.GetNPCsAroundObject(far + 4.0);
     let n = 0;
     while n < count {
       let offset = (Cast<Float>(n) - Cast<Float>(count - 1) * 0.5) * 2.0;
-      let want = new Vector4(there.X + way.X * far + side.X * offset, there.Y + way.Y * far + side.Y * offset, there.Z, 1.0);
+      let want = Vector4(there.X + way.X * far + side.X * offset, there.Y + way.Y * far + side.Y * offset, there.Z, 1.0);
       let ground = GameInstance.GetNavigationSystem(game).FindPointInSphereOnlyHumanNavmesh(want, 1.0, NavGenAgentSize.Human, false);
       let walk = Equals(ground.status, worldNavigationRequestStatus.OK) ? TandemDevices.WalkLength(game, ground.point, goal) : -1.0;
       if walk < 0.0 || walk > Vector4.Distance(ground.point, goal) * 1.3 + 1.0 || TandemDevices.Crowded(others, ground.point) || TandemDevices.PassesBy(game, ground.point, goal, doors, 2.5) {
@@ -2772,7 +2772,7 @@ public class TandemDevices extends ScriptableSystem {
     let there = body.GetWorldPosition();
     let out = player.GetWorldPosition() - there;
     out.Z = 0.0;
-    out = Vector4.Length(out) > 0.1 ? Vector4.Normalize(out) : new Vector4(1.0, 0.0, 0.0, 0.0);
+    out = Vector4.Length(out) > 0.1 ? Vector4.Normalize(out) : Vector4(1.0, 0.0, 0.0, 0.0);
     let goal = TandemDevices.InvestigationSpot(body as Device);
     let doors = this.LiftDoorsNear(there, far + 6.0);
     let turned = 0.0;
@@ -2787,7 +2787,7 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     out = Vector4.RotByAngleXY(out, turned);
-    let facing = Quaternion.BuildFromDirectionVector(new Vector4(-out.X, -out.Y, 0.0, 0.0), new Vector4(0.0, 0.0, 1.0, 0.0));
+    let facing = Quaternion.BuildFromDirectionVector(Vector4(-out.X, -out.Y, 0.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0));
     let who = StrLen(record) > 0 ? TDBID.Create(record) : t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
     let n = 0;
     while n < count {
@@ -2924,7 +2924,7 @@ public class TandemDevices extends ScriptableSystem {
     let back = player.GetWorldPosition() - there;
     back.Z = 0.0;
     let far = Vector4.Length(back);
-    let to = far > 0.1 ? there + back * (metres / far) : there + new Vector4(metres, 0.0, 0.0, 0.0);
+    let to = far > 0.1 ? there + back * (metres / far) : there + Vector4(metres, 0.0, 0.0, 0.0);
     to.W = 1.0;
     TandemTravel.ExpectMove(game);
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, player.GetWorldOrientation().ToEulerAngles());
@@ -3182,7 +3182,7 @@ public final func TandemShowExploded() -> Bool {
   this.RemoveEnvironmentalHazardStimuli();
   let light = new ChangeLightEvent();
   light.settings.strength = 0.0;
-  light.settings.color = new Color(Cast<Uint8>(0), Cast<Uint8>(0), Cast<Uint8>(0), Cast<Uint8>(0));
+  light.settings.color = Color(Cast<Uint8>(0), Cast<Uint8>(0), Cast<Uint8>(0), Cast<Uint8>(0));
   this.QueueEvent(light);
   this.ToggleVisibility(false);
   return !IsDefined(this.m_mesh) || !this.m_mesh.IsEnabled();

@@ -734,7 +734,7 @@ public class TandemBosses {
       let npc = TandemHacks.NpcOf(this.m_game, kill.npc);
       let player = IsDefined(system) ? system.PlayerOfPuppet(kill.target) : 0u;
       if npc != 0u && player != 0u && npcs.Owns(npc) {
-        TandemFight.SendScriptedKill(player, npc, new Vector4(kill.x, kill.y, kill.z, 1.0));
+        TandemFight.SendScriptedKill(player, npc, Vector4(kill.x, kill.y, kill.z, 1.0));
         TandemNative.Log(s"bosses: our npc \(npc)'s scripted kill of player \(player)'s V: sent to their game");
       }
     }
@@ -750,8 +750,8 @@ public class TandemBosses {
       TandemNative.Log(s"bosses: npc \(event.npc)'s scripted kill of our V dropped (no proxy of it here)");
       return;
     }
-    let to = new Vector4(event.x, event.y, event.z, 1.0);
-    let facing = new EulerAngles();
+    let to = Vector4(event.x, event.y, event.z, 1.0);
+    let facing = EulerAngles();
     facing.Yaw = player.GetWorldYaw();
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, facing);
     TandemNative.Log(s"bosses: npc \(event.npc)'s scripted kill sends our V to \(to.X) \(to.Y) \(to.Z), as its owner's game did its puppet");
@@ -1071,7 +1071,7 @@ public class TandemBosses {
         let players = system.PuppetPlayers();
         let puppet = ArraySize(players) > 0 ? system.PuppetOf(players[0]) : null;
         if IsDefined(puppet) {
-          TandemFight.QueueBossKill(npc.GetEntityID(), puppet.GetEntityID(), new Vector4(-2174.81, -2376.33, -192.68, 1.0));
+          TandemFight.QueueBossKill(npc.GetEntityID(), puppet.GetEntityID(), Vector4(-2174.81, -2376.33, -192.68, 1.0));
           TandemNative.Log(s"bosses: our boss \(body.npc)'s scripted kill of player \(players[0])'s puppet (test)");
         } else {
           TandemNative.Log("bosses: scripted-kill: no puppet");
@@ -1293,7 +1293,7 @@ protected func Activate(context: ScriptExecutionContext) -> Void {
     wrappedMethod(context);
     return;
   }
-  TandemFight.QueueBossKill(owner.GetEntityID(), target.GetEntityID(), new Vector4(-2174.81, -2376.33, -192.68, 1.0));
+  TandemFight.QueueBossKill(owner.GetEntityID(), target.GetEntityID(), Vector4(-2174.81, -2376.33, -192.68, 1.0));
 }
 
 // Cerberus out of reach of its combat target walks to a navmesh point
@@ -1311,11 +1311,11 @@ protected func Activate(context: ScriptExecutionContext) -> Void {
   }
   let at = target.GetWorldPosition();
   let navigation = GameInstance.GetAINavigationSystem(owner.GetGame());
-  let tolerance = Equals(owner.GetNPCType(), gamedataNPCType.Cerberus) ? new Vector4(3.00, 3.00, 5.00, 1.00) : new Vector4(0.50, 0.50, 0.50, 1.00);
+  let tolerance = Equals(owner.GetNPCType(), gamedataNPCType.Cerberus) ? Vector4(3.00, 3.00, 5.00, 1.00) : Vector4(0.50, 0.50, 0.50, 1.00);
   let point = at;
   if !navigation.IsPointOnNavmesh(owner, at, 0.20) {
     let found = navigation.FindPointInBoxForCharacter(at, tolerance, owner);
-    let around = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let around = Vector4(0.0, 0.0, 0.0, 0.0);
     if Equals(found.status, worldNavigationRequestStatus.OK) {
       point = found.point;
     } else if navigation.TryToFindNavmeshPointAroundPoint(owner, at, target.GetWorldOrientation(), tolerance, 5, 3.00, around, true) {

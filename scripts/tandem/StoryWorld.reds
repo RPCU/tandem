@@ -53,7 +53,7 @@ public class TandemStoryWorld {
     this.m_game = game;
     this.m_story = story;
     this.m_ourGates = -1;
-    this.m_joinedAt = new Vector4(0.0, 0.0, 0.0, 0.0);
+    this.m_joinedAt = Vector4(0.0, 0.0, 0.0, 0.0);
     this.m_joinedWhere = 0;
     this.m_joined = false;
     this.m_strandAt = 0.0;
@@ -91,8 +91,8 @@ public class TandemStoryWorld {
     let ours = this.OurGates();
     let at = player.GetWorldPosition();
     let hit: TraceResult;
-    let below = new Vector4(at.X, at.Y, at.Z - 3.0, 1.0);
-    let from = new Vector4(at.X, at.Y, at.Z + 0.5, 1.0);
+    let below = Vector4(at.X, at.Y, at.Z - 3.0, 1.0);
+    let from = Vector4(at.X, at.Y, at.Z + 0.5, 1.0);
     let grounded = GameInstance.GetSpatialQueriesSystem(this.m_game).SyncRaycastByCollisionGroup(from, below, n"Static", hit, true, false) && TraceResult.IsValid(hit);
     // (On the sides of the gates it joined from, no gate strands it: its
     // own story had it there.)
