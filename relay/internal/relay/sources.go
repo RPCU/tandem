@@ -69,7 +69,7 @@ func (s *Server) observe(from netip.AddrPort) {
 // samples reports whether a datagram of this kind is a source sample.
 func samples(kind msgType) bool {
 	switch kind {
-	case typeRegisterHost, typeRegisterHostKeep, typeRegisterGuest, typeRejoinGuest, typeResolveCode, typeProbe:
+	case typeRegisterHost, typeRegisterHostKeep, typeRegisterGuest, typeRejoinGuest, typeResolveCode, typeProbe, typeListSessions:
 		return true
 	}
 	return false

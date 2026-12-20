@@ -65,6 +65,18 @@ type Config struct {
 	HostLookupBurst     int
 	HostLookupInterval  time.Duration
 
+	// The lobby list (lobby.go): a listing lives this long after its host's
+	// last Announce. List requests per source: a burst, then one per
+	// interval, on a bucket of their own (never the code lookups'); and per
+	// minute from everyone, for the whole world (each replica of each region
+	// takes its share). RegionName: the label each page carries (printable
+	// ASCII, MaxRegionLabel bytes at most; empty: the menu names the relay).
+	ListingTTL        time.Duration
+	ListBurst         int
+	ListInterval      time.Duration
+	MaxListsPerMinute int
+	RegionName        string
+
 	// A guest's Addresses are answered (two introductions) at most this often.
 	IntroduceInterval time.Duration
 
@@ -135,6 +147,12 @@ func DefaultConfig() Config {
 		HostLookupBurst:    16,
 		HostLookupInterval: 2 * time.Second,
 
+		// A menu refresh walks a page per replica, a few for a busy one.
+		ListingTTL:        time.Minute,
+		ListBurst:         8,
+		ListInterval:      time.Second,
+		MaxListsPerMinute: 1200,
+
 		IntroduceInterval: 2 * time.Second,
 
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
@@ -157,6 +175,9 @@ func DefaultConfig() Config {
 func (c Config) Validate() error {
 	if c.Open && (c.PowBits < 0 || c.PowBits > 32 || c.OpenRate <= 0 || c.OpenBurst <= 0) {
 		return errors.New("open mode: the proof of work is 0 to 32 bits, the bandwidth positive")
+	}
+	if !printableLabel(c.RegionName) {
+		return fmt.Errorf("the region name is %d bytes of printable ASCII at most", MaxRegionLabel)
 	}
 	if c.ProxyProtocol && len(c.TrustedProxies) == 0 {
 		return errors.New("the PROXY protocol needs the proxies to trust")
@@ -252,6 +273,8 @@ type session struct {
 	// bandwidth, are kept. Immutable.
 	open   bool
 	source netip.Prefix
+	// Under Server.mu: its host's listing in the lobby list (nil: private).
+	listing *listing
 }
 
 func (sess *session) guest(channel uint16) *client {
@@ -371,6 +394,14 @@ type Server struct {
 	hosts         map[[HostIDSize]byte]*hostBinding
 	hostsBySource map[netip.Prefix]int
 	hostLookups   map[netip.Prefix]*lookupBucket
+	// The lobby list (lobby.go): list requests per source, our share of the
+	// world's per minute and those of the minute that started at
+	// listWindow, and a page's scratch.
+	listLookups map[netip.Prefix]*lookupBucket
+	listCap     int
+	listWindow  time.Time
+	lists       int
+	listScratch []*session
 	// Behind a proxy: each of its sockets' client (proxy.go).
 	flows map[netip.AddrPort]flow
 	// Open mode (open.go): the challenges' key, those used (until stale),
@@ -395,6 +426,7 @@ func NewServer(cfg Config, log *slog.Logger) *Server {
 		epoch:    now,
 		started:  now,
 		failCap:  (cfg.MaxCodeFailuresPerMinute + shares - 1) / shares,
+		listCap:  (cfg.MaxListsPerMinute + shares - 1) / shares,
 		sessions: map[[SecretSize]byte]*session{},
 		codes:    map[string]*session{},
 		lookups:  map[netip.Prefix]*lookupBucket{},
@@ -403,6 +435,7 @@ func NewServer(cfg Config, log *slog.Logger) *Server {
 		hosts:         map[[HostIDSize]byte]*hostBinding{},
 		hostsBySource: map[netip.Prefix]int{},
 		hostLookups:   map[netip.Prefix]*lookupBucket{},
+		listLookups:   map[netip.Prefix]*lookupBucket{},
 
 		powKey:         newPowKey(),
 		usedChallenges: map[[ChallengeMACSize]byte]time.Time{},
@@ -579,6 +612,10 @@ func (s *Server) control(out []byte, from, who netip.AddrPort, d datagram, size 
 		return s.bindHost(out, from, who, d, now)
 	case typeQueryHost, typeJoinHost:
 		return s.lookupHost(out, from, who, d, now)
+	case typeAnnounce:
+		return s.announce(out, from, d, size, now)
+	case typeListSessions:
+		return s.listSessions(out, from, who, d, size, now)
 	}
 	return out, false
 }
@@ -618,6 +655,9 @@ func (s *Server) front(out []byte, from, who netip.AddrPort, d datagram, now tim
 	case typeHostID, typeQueryHost, typeJoinHost:
 		// To the ID's owner: its bindings are there.
 		return s.frontHost(out, d)
+	case typeListSessions:
+		// To the replica the cursor names (the first: ours in our region).
+		return s.frontList(out, from, who, d, now)
 	}
 	s.Metrics.dropped(dropUnknown)
 	return out, false
@@ -1146,6 +1186,7 @@ func (s *Server) sweep(now time.Time) {
 		}
 	}
 	s.sweepHosts(now)
+	s.sweepLists(now)
 }
 
 // Counts returns the live sessions and clients.
