@@ -959,7 +959,7 @@ TEST_CASE("referee: a device's fire is the host's turret's, what a copy sees a g
                                                  "value.range", "ids.unknown-player"});
 }
 
-TEST_CASE("referee: a guest apart from the host speaks for its turrets (v55)") {
+TEST_CASE("referee: a guest apart from the host speaks for its turrets (v56)") {
   using Kind = proto::DeviceFireKind;
   const proto::TargetRef them{proto::TargetKind::Player, 3};
   // Players 2 and 3 linked together, apart from the host: 2's turrets fire
@@ -1585,7 +1585,7 @@ TEST_CASE("referee: rates, sizes and values") {
       proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = kSecond + 2, .flags = proto::kShotAtMelee},
       kSecond, kSecond);
   CHECK(Rules(guest).empty());
-  // One its owner's sweep decided (v55): known, with the melee flag only.
+  // One its owner's sweep decided (v56): known, with the melee flag only.
   guest.Received(1,
                  proto::NpcShotAt{.player = 2,
                                   .npc = 1,

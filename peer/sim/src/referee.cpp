@@ -941,7 +941,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
          std::get<p::QuestInteract>(message).verdict != p::kInteractAsk) ||
         // What a device turns to and shoots at is the host's turret's doing
         // (a guest says only that its copy sees its own V), but for a guest
-        // apart from the host, which speaks for its own turrets (v55:
+        // apart from the host, which speaks for its own turrets (v56:
         // devices::TurretSpeaker).
         (std::holds_alternative<p::DeviceFire>(message) &&
          std::get<p::DeviceFire>(message).kind <= p::DeviceFireKind::Shot &&
@@ -1116,7 +1116,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       (std::holds_alternative<p::QuestInteract>(message) &&
        std::get<p::QuestInteract>(message).verdict == p::kInteractAsk) ||
       // A copy seeing its V is a guest's word, passed to us only when we
-      // speak for our turrets, apart from the host (v55).
+      // speak for our turrets, apart from the host (v56).
       (std::holds_alternative<p::DeviceFire>(message) &&
        std::get<p::DeviceFire>(message).kind > p::DeviceFireKind::Shot &&
        (std::get<p::DeviceFire>(message).player == p::kNoPlayer ||
@@ -1249,11 +1249,11 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = std::isfinite(m.tbh) && std::isfinite(m.factor);
           inRange = (!finite || (m.factor > 0.f && m.factor <= 1.001f)) &&
                     (m.flags & ~p::kShotAtFlags) == 0 &&
-                    // A grab that landed is a grab (v55).
+                    // A grab that landed is a grab (v56).
                     (!(m.flags & p::kShotAtLanded) || (m.flags & p::kShotAtMelee));
         } else if constexpr (std::is_same_v<M, p::Cue>) {
           // A shot's end, a bounce, a swing's landing, a slam, a chain's
-          // link, an explosion: a real place, an arg of its kind (v55); a
+          // link, an explosion: a real place, an arg of its kind (v56); a
           // charge: one of its steps, how charged (0..1), a hand (v16).
           finite = Finite(m.at);
           inRange = p::CueArgFits(m.kind, m.arg) &&
@@ -2474,7 +2474,7 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           if (m.target.kind == p::TargetKind::Player)
             NeedPlayer(static_cast<p::PlayerId>(m.target.id), name);
           // A turret's doing in a guest's name: that guest speaks for its
-          // turrets, apart from the host, and is never us (v55).
+          // turrets, apart from the host, and is never us (v56).
           if (m.kind <= p::DeviceFireKind::Shot && m.player != p::kNoPlayer &&
               (m.player == m_self || !ApartFromHost(m.player)))
             Add("authority.turret-speaker",

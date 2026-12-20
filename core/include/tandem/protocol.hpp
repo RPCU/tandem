@@ -152,7 +152,22 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // expression, TargetKind Traffic and Car (a tag of a vehicle only one game
 // runs); Degraded carries up to 64 entries (the catalogue's states outgrew
 // 48). A game of 54 cannot read them.
-inline constexpr std::uint16_t kProtocolVersion = 55;
+// 56 (one bump for the second 2026-12-20 train): appended OpticsView (a
+// player's eyes for the linked players who look through them,
+// remote-views.md "Through a partner's optics"), SceneSection, SceneGrip and
+// SceneLook (a scene's section and its clock, a held prop's grip, the quest's
+// fades on the watch camera: scene-replay.md); fields: RemoteSort::Optics (an
+// Activity's remote view through another player's eyes, `device` that
+// player), Activity's kActivityPaired (its V plays its half of a pair with an
+// NPC, a boss's grab: the others show it by the pose stream, fpp-poses.md),
+// NpcShotAt's kShotAtLanded (a boss's grab decided by its owner's sweep on
+// the puppet's capsule, combat::OwnersGrab), CueKind Slam, ChainLightning and
+// CyberwareExplosion (a V's area abilities, played on its puppet), Throw's
+// kThrowByNpc (an NPC's grenade or knife), DeviceFire from a turret's speaker
+// that is not the host (a guest apart from it whose area is its own:
+// devices.md, "A device's fire") and a Seen or Lost the host passes to that
+// speaker. A game of 55 cannot read them.
+inline constexpr std::uint16_t kProtocolVersion = 56;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -1419,7 +1434,7 @@ inline constexpr std::uint8_t kShotAtTracked = 2; // the AI tracks its target: a
 // makes it from its proxy with the AI's own sub action, named by `attack`.
 inline constexpr std::uint8_t kShotAtMelee = 4;
 // With kShotAtMelee: the grab landed on its owner's game (its sweep found
-// the puppet's capsule, combat::OwnersGrab; v55), whose boss plays its half
+// the puppet's capsule, combat::OwnersGrab; v56), whose boss plays its half
 // against the puppet: the target's game plays it as decided, and says a
 // grab of its proxy that missed its V (degradation "boss grab missed").
 inline constexpr std::uint8_t kShotAtLanded = 8;
@@ -1970,14 +1985,14 @@ enum class CueKind : std::uint8_t {
   Charge = 4,
   // A ground slam (a superhero landing, Berserk's): `at` where its wave
   // starts, arg how far it reaches (the fall's share of its longest,
-  // 0..kSlamSteps). (v55)
+  // 0..kSlamSteps). (v56)
   Slam = 5,
   // Chain lightning (TriggerAttackOnNearbyEnemiesEffector): arg
   // kChainStart, `at` where the struck NPC was hit; then a kChainLink per
-  // NPC it jumps on to, `at` that NPC's chest, drawn from the start. (v55)
+  // NPC it jumps on to, `at` that NPC's chest, drawn from the start. (v56)
   ChainLightning = 6,
   // A cyberware explosion (InitiateCyberwareExplosionEffector): `at` the V,
-  // where it went off; arg 0. (v55)
+  // where it went off; arg 0. (v56)
   CyberwareExplosion = 7,
 };
 inline constexpr CueKind kCueKindMax = CueKind::CyberwareExplosion;
@@ -2186,7 +2201,7 @@ enum class RemoteSort : std::uint8_t {
   Turret = 2,  // a security turret (SecurityTurret)
   Vehicle = 3, // a car or a bike driven remotely (the take control quickhack)
   Device = 4,  // another device the takeover holds (a sniper nest, a quest's)
-  // Through another player's eyes (tandem/optics.hpp; protocol 55): `device`
+  // Through another player's eyes (tandem/optics.hpp; protocol 56): `device`
   // is that player's id, `anchor` where its view is; its game streams its
   // view to this player alone (OpticsView).
   Optics = 5,
@@ -3262,7 +3277,7 @@ struct Fracture {
 // area spoken for by that area's owner (devices::TurretSpeaker): the
 // owner's turret fires (Idle, Aim, Shot with `player` its own, relayed by
 // the host to the players who see it), and the host passes a Seen or Lost
-// on to it, `player` the V seen (v55).
+// on to it, `player` the V seen (v56).
 enum class DeviceFireKind : std::uint8_t {
   Idle = 0, // speaker (the host, or the area's owner): it follows nobody any more
   Aim = 1,  // speaker: it turned to `target` (said again every second while it does)
@@ -4371,7 +4386,7 @@ struct HackDone {
   friend bool operator==(const HackDone &, const HackDone &) = default;
 };
 // What a player's eyes see, for the linked players who look through them
-// (appended, protocol 55; remote-views.md, "Through a partner's optics";
+// (appended, protocol 56; remote-views.md, "Through a partner's optics";
 // the rules: tandem/optics.hpp). Its game's active camera, sent only while a
 // linked player's Activity is a remote view of sort Optics naming it (the
 // host delivers it to those players alone), paced to 30 a second, never from

@@ -123,7 +123,7 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   `regions::kViewReach`), our V up, on foot, in no scene tier 2 to 5 and
   no remote view of its own. A no is told in words (`Optics-*`).
 - **Said** as our Activity: `ActivityKind::Remote`, `RemoteSort::Optics`
-  (protocol 55), `device` the partner's player id (never ourselves:
+  (protocol 56), `device` the partner's player id (never ourselves:
   `activity::Sanitized`), `anchor` where its view is. So everything above
   holds for it: the host links us where the view is, our time bubble
   centres there, the partners' party entry says "Through optics"
@@ -140,7 +140,7 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   degree a mouse unit, 3.5 a stick's, by the zoom; 70 degrees aside, 45 up
   or down, never past 85: `optics::Turned`, `EyeOf`, no roll). Choice1
   leaves ("Back to your own eyes").
-- **The view**: the watched game sends `OpticsView` (protocol 55: the
+- **The view**: the watched game sends `OpticsView` (protocol 56: the
   active camera as `SceneCamera`, at most 44 bytes, State channel) only while a
   linked player's Activity looks through it: its script offers the active
   camera each frame (`TandemOpticsRules.Submit`: never from a private
