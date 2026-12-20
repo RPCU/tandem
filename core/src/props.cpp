@@ -135,7 +135,8 @@ proto::PropEntry Pack(const Prop &prop) {
           .part = prop.part,
           .position = prop.position,
           .orientation = traffic::PackOrientation(prop.orientation),
-          .velocity = traffic::PackVelocity(prop.velocity)};
+          .velocity = traffic::PackVelocity(prop.velocity),
+          .spin = PackSpin(prop.spin)};
 }
 
 Prop Unpack(const proto::PropEntry &entry) {
@@ -143,7 +144,55 @@ Prop Unpack(const proto::PropEntry &entry) {
           .part = entry.part,
           .position = entry.position,
           .orientation = traffic::UnpackOrientation(entry.orientation),
-          .velocity = traffic::UnpackVelocity(entry.velocity)};
+          .velocity = traffic::UnpackVelocity(entry.velocity),
+          .spin = UnpackSpin(entry.spin)};
+}
+
+std::array<std::int16_t, 3> PackSpin(const proto::Vec3 &spin) {
+  const auto step = [](float value) -> std::int16_t {
+    if (!std::isfinite(value))
+      return 0;
+    const float steps = std::clamp(value / kSpinStep, -32767.f, 32767.f);
+    return static_cast<std::int16_t>(std::lround(steps));
+  };
+  return {step(spin.x), step(spin.y), step(spin.z)};
+}
+
+proto::Vec3 UnpackSpin(const std::array<std::int16_t, 3> &packed) {
+  return {packed[0] * kSpinStep, packed[1] * kSpinStep, packed[2] * kSpinStep};
+}
+
+proto::Vec3 SpinOf(const proto::Quat &from, const proto::Quat &to, float seconds) {
+  if (!(seconds > 0.f))
+    return {};
+  // delta = to * conjugate(from): the world rotation between them.
+  const proto::Quat c{-from.i, -from.j, -from.k, from.r};
+  proto::Quat d{to.r * c.i + to.i * c.r + to.j * c.k - to.k * c.j,
+                to.r * c.j - to.i * c.k + to.j * c.r + to.k * c.i,
+                to.r * c.k + to.i * c.j - to.j * c.i + to.k * c.r,
+                to.r * c.r - to.i * c.i - to.j * c.j - to.k * c.k};
+  if (d.r < 0.f)
+    d = {-d.i, -d.j, -d.k, -d.r};
+  const float s = std::sqrt(d.i * d.i + d.j * d.j + d.k * d.k);
+  if (!std::isfinite(s) || s < 1e-7f)
+    return {};
+  const float angle = 2.f * std::atan2(s, d.r);
+  const float rate = angle / seconds / s;
+  return {d.i * rate, d.j * rate, d.k * rate};
+}
+
+proto::Quat Turn(const proto::Quat &q, const proto::Vec3 &spin, float seconds) {
+  const proto::Vec3 w{spin.x * seconds, spin.y * seconds, spin.z * seconds};
+  const float angle = std::sqrt(w.x * w.x + w.y * w.y + w.z * w.z);
+  if (!std::isfinite(angle) || angle < 1e-7f)
+    return q;
+  const float half = 0.5f * angle;
+  const float k = std::sin(half) / angle;
+  const proto::Quat d{w.x * k, w.y * k, w.z * k, std::cos(half)};
+  // d * q: turned about world axes.
+  return {
+      d.r * q.i + d.i * q.r + d.j * q.k - d.k * q.j, d.r * q.j - d.i * q.k + d.j * q.r + d.k * q.i,
+      d.r * q.k + d.i * q.j - d.j * q.i + d.k * q.r, d.r * q.r - d.i * q.i - d.j * q.j - d.k * q.k};
 }
 
 bool Speakers::Claim(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea) {
@@ -302,8 +351,13 @@ std::optional<Prop> Track::At(std::uint64_t timeUs) const {
     const float t = static_cast<float>(timeUs - t0) / static_cast<float>(t1 - t0);
     Prop out = b;
     out.position = Lerp(a.position, b.position, t);
-    out.orientation = Nlerp(a.orientation, b.orientation, t);
+    // Each state turned on at its own spin to this moment, blended: with no
+    // spin it is the plain blend between the two.
+    const float span = static_cast<float>(t1 - t0) / 1e6f;
+    out.orientation = Nlerp(Turn(a.orientation, a.spin, t * span),
+                            Turn(b.orientation, b.spin, (t - 1.f) * span), t);
     out.velocity = Lerp(a.velocity, b.velocity, t);
+    out.spin = Lerp(a.spin, b.spin, t);
     return out;
   }
   // Past the last state: carried on along its velocity a little, then held.
@@ -314,6 +368,7 @@ std::optional<Prop> Track::At(std::uint64_t timeUs) const {
   out.position = {prop.position.x + prop.velocity.x * ahead,
                   prop.position.y + prop.velocity.y * ahead,
                   prop.position.z + prop.velocity.z * ahead};
+  out.orientation = Turn(prop.orientation, prop.spin, ahead);
   return out;
 }
 

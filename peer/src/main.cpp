@@ -5791,12 +5791,12 @@ int main(int argc, char **argv) {
                                  const tandem::devices::What &what) {
     using namespace tandem::proto;
     constexpr std::pair<std::uint16_t, std::string_view> kBits[] = {
-        {kDeviceOpen, "open"},          {kDeviceLocked, "locked"},
-        {kDeviceSealed, "sealed"},      {kDeviceBroken, "broken"},
-        {kDeviceExploded, "exploded"},  {kDeviceHacked, "hacked"},
-        {kDeviceFriendly, "friendly"},  {kDeviceExposed, "exposed"},
-        {kDeviceBreached, "breached"},  {kDeviceMoving, "moving"},
-        {kDeviceGlitching, "glitching"}};
+        {kDeviceOpen, "open"},           {kDeviceLocked, "locked"},
+        {kDeviceSealed, "sealed"},       {kDeviceBroken, "broken"},
+        {kDeviceExploded, "exploded"},   {kDeviceHacked, "hacked"},
+        {kDeviceFriendly, "friendly"},   {kDeviceExposed, "exposed"},
+        {kDeviceBreached, "breached"},   {kDeviceMoving, "moving"},
+        {kDeviceGlitching, "glitching"}, {kDevicePaused, "paused"}};
     std::string bits;
     for (const auto &[bit, word] : kBits)
       if (what.flags & bit)

@@ -148,6 +148,11 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // QuestObjectives' on its own branch).
 // 55: PlayerAway appended (a guest silent past the timeout keeps its id and
 // place for the grace time: session.md, "Away"; a game of 54 cannot read it).
+// 55: DeviceState's kDevicePaused (a lift a quest holds on its way),
+// kDeviceIndestructible and kDeviceInvulnerable (its durability type, a
+// quest's QuestForce* included), a disposal container's uses as its value;
+// PropEntry.spin (a moving prop's rotation speed); a game of 54 refuses the
+// bits and cannot read the props.
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -1465,7 +1470,12 @@ inline constexpr std::uint16_t kDeviceExposed = 128;    // its quickhacks are op
 inline constexpr std::uint16_t kDeviceBreached = 256;   // access point: the network is breached
 inline constexpr std::uint16_t kDeviceMoving = 512;     // lift: on its way to `value`
 inline constexpr std::uint16_t kDeviceGlitching = 1024; // distracting (a glitch, a malfunction)
-inline constexpr std::uint16_t kDeviceStateBits = 2047;
+inline constexpr std::uint16_t kDevicePaused = 2048;    // lift: a quest holds it on its way
+// Its durability type (EDeviceDurabilityType; neither: DESTRUCTIBLE), a
+// quest's QuestForceIndestructible or QuestForceInvulnerable included.
+inline constexpr std::uint16_t kDeviceIndestructible = 4096;
+inline constexpr std::uint16_t kDeviceInvulnerable = 8192;
+inline constexpr std::uint16_t kDeviceStateBits = 16383;
 // How a DeviceState travels (not part of what the device is):
 inline constexpr std::uint8_t kDeviceLive = 0; // it just changed: shown the game's way
 inline constexpr std::uint8_t kDeviceQuiet =
@@ -1487,7 +1497,8 @@ struct DeviceState {
   std::uint64_t cls{};                // its persistent state's class name
   std::int8_t status{};               // kDeviceDisabled .. kDeviceOn
   std::uint16_t flags{};              // kDevice* state bits
-  std::int32_t value{kDeviceNoValue}; // lift: floor; radio, TV: station; security system: state
+  std::int32_t value{kDeviceNoValue}; // lift: floor; radio, TV: station; security system: state;
+                                      // disposal container: uses left
   std::uint32_t revision{}; // the host's count of its changes (a guest's: the one it has seen)
   PlayerId by{};            // who changed it last (kNoPlayer: the host's world)
   std::uint8_t how{};       // kDeviceLive, kDeviceQuiet, kDeviceAsk
@@ -3763,17 +3774,19 @@ struct OpenWorldDone {
 // no other game's word about it (props::Speakers, first word wins, until
 // kPropHoldUs after its last).
 
-// One moving prop in a PropStates: 33 bytes. Orientation and velocity are
-// packed as a TrafficEntry's (traffic::PackOrientation, PackVelocity).
+// One moving prop in a PropStates: 39 bytes. Orientation and velocity are
+// packed as a TrafficEntry's (traffic::PackOrientation, PackVelocity), its spin
+// in steps of props::kSpinStep rad/s.
 struct PropEntry {
   std::uint64_t entity{};
   std::uint8_t part{};
   Vec3 position;
   std::array<std::int16_t, 3> orientation{};
   std::array<std::int16_t, 3> velocity{};
+  std::array<std::int16_t, 3> spin{}; // its rotation speed, world axes (props::PackSpin)
   friend bool operator==(const PropEntry &, const PropEntry &) = default;
 };
-// At 10 Hz a full packet is 16 props: under 5 kB/s however many fly.
+// At 10 Hz a full packet is 16 props: under 7 kB/s however many fly.
 inline constexpr std::size_t kMaxPropsPerState = 16;
 struct PropStates {       // State channel, ~10 Hz while any prop of ours moves
   PlayerId owner{};       // whose game simulates them: set by the host from the connection
