@@ -342,6 +342,9 @@ struct Config {
   // each session), closed (played alone until Host this game).
   enum class Campaign { Open, Invite, Closed };
   Campaign campaign{Campaign::Open};
+  // Host: the players a session takes at most, the host with them (2..4;
+  // Timing::guests is one fewer). From the next session.
+  int maxPlayers{4};
   // The log's level: 1 warn, 2 info, 3 debug (log::Level).
   int logLevel{2};
   // Not from the file: tandem.cmd next to it, a command for the running game;

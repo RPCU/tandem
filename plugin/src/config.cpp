@@ -398,6 +398,10 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       config.campaign = Config::Campaign::Closed;
     else
       return Bad("campaign is open, invite or closed");
+  } else if (key == "max_players") {
+    if (value != "2" && value != "3" && value != "4")
+      return Bad("max_players is 2, 3 or 4");
+    config.maxPlayers = value[0] - '0';
   } else if (key == "log") {
     if (value == "warn" || value == "quiet")
       config.logLevel = 1;
@@ -567,6 +571,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return config.campaign == Config::Campaign::Invite   ? "invite"
            : config.campaign == Config::Campaign::Closed ? "closed"
                                                          : "open";
+  if (key == "max_players")
+    return std::to_string(config.maxPlayers);
   return {};
 }
 
