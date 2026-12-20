@@ -1,5 +1,6 @@
 # The parity checker's reach: which classes the targeting query returns within 100 m of our V on foot in a busy street, and how far (parity.md, "Open")
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # A measurement, not a verdict on co-op: the dump is read by
 # tools/world-compare.py --reach (per class, its count by distance band
 # and the farthest seen). Item drops and props are expected missing. Left

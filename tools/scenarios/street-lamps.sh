@@ -1,5 +1,6 @@
 # As host: a guest's world vehicle shows its owner's brake and reverse lamps, indicators, horn and an open door here: each change reaches its proxy, the engine's own lamps calls taking it (the feature "vehicle lamps" on)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance c)
 ensure host
 address=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 peer join "$address":27450 --name far --mode region --region-far 400 --region-walk-at 5 \
