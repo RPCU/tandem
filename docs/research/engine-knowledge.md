@@ -291,6 +291,7 @@ found through this table, each number once.
 | 13.411 | The NPCs' paths go around V by its `influenceObstacle` (a `gameinfluenceObstacleComponent` of V's template); the puppets' template has none; V's first-person body exists only as the player entity's own template | `puppets.md` |
 | 13.412 | A boss's grab of V is a `melee.es` finisher pair (six: the animals' boss and Sasquatch, Cerberus front and back, Kurt's three); V's half has sets for the first-person skeletons only, the base rigs listed empty (an empty set was read as authored); `ExtendedWorkspotInfo.playingSyncAnim` says V's pair | `combat.md` |
 | 13.413 | The finisher plays an NPC target as one (no target test; refused only in a workspot; `IsPlayerControlled` picks the player's path, any other entity the NPC's); V's `HitPhysicalQueryMesh` capsule (preset `Player Hitbox`) is the one shape a grab's sweep finds: a puppet carrying a copy is found as V is | `combat.md` |
+| 13.414 | Seeing through another camera with no takeover object: the takeover's hold on V (`NoCameraControl`, the third-person body, the audio listener, `camera_mask`), its axes' scale (0.10 mouse, 3.50 stick, by the zoom), the proxy executor a surveillance camera's alone (`TryGetControlledProxy`), the targeting look-at native | `devices.md` |
 
 ## Top traps (one line each)
 
