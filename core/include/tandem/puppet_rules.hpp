@@ -112,4 +112,14 @@ bool SeatMoveTook(bool mounted, bool inSeatWorkspot);
 // seconds (once the body is unmounted); sooner after a hard way out, its
 // player's body thrown off in the pose stream. `sinceHardExit` < 0: none.
 float ReattachDelay(float sinceHardExit);
+// Its influence obstacle (scripted-moments.md, "An NPC's path through
+// another V"; research §13.411): our own V's template carries a
+// gameinfluenceObstacleComponent, which puts the player on the influence
+// map the NPCs' movement steers around; the copy's template
+// (player_{wa,ma}_tpp_cutscene.ent) has none, so our NPCs walked their
+// paths through the other V. The copy is given ours, on while it stands
+// where its V stands: off while it is mounted (the vehicle is the obstacle)
+// or `away` (hidden because its body is not where its V is: another world,
+// the metro, a full car, an arrival's jump).
+bool ObstacleOn(bool mounted, bool away);
 } // namespace tandem::puppets

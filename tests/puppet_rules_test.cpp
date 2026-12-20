@@ -152,3 +152,14 @@ TEST_CASE("a puppet gets into and out of a seat the engine's way only beside a s
   CHECK(puppets::ReattachDelay(0.4f) == doctest::Approx(0.1f));
   CHECK(puppets::ReattachDelay(puppets::kHardExitSeconds + 1.f) == doctest::Approx(0.5f));
 }
+
+TEST_CASE("the copy of another V is an obstacle to our NPCs where its V stands") {
+  // On foot where its V stands (a bench, a pose hidden for want of its
+  // animation, a spectator parked by the host): our NPCs path around it.
+  CHECK(puppets::ObstacleOn(false, false));
+  // Mounted: the vehicle is the obstacle; away (another world, the metro, a
+  // full car, an arrival's jump): nothing stands there.
+  CHECK_FALSE(puppets::ObstacleOn(true, false));
+  CHECK_FALSE(puppets::ObstacleOn(false, true));
+  CHECK_FALSE(puppets::ObstacleOn(true, true));
+}
