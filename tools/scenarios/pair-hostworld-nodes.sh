@@ -1,5 +1,6 @@
 # Two games: the partner joins our world and takes our story's world nodes and prefab variants (a quest's barricades and set dressing): every one it can switch is switched, out of its V's reach and through its quest freeze, and neither game crashes; home again by its own save
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # docs/architecture/story.md, "The host's world", item 5; engine facts
 # §13.193 (questWorldStateSystem's maps, read behind the layout check). Best

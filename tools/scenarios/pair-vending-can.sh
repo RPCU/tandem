@@ -1,5 +1,6 @@
 # Two games: our V buys at the vending machine beside both Vs; what it drops falls from the machine on both screens, and the partner picks its copy up: gone from ours
 # shellcheck shell=bash disable=SC2317,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # parity.md row 25, loot.md "A vending machine's sale": the buyer's game drops
 # it, the partner's copy of the machine drops its own, the first V to pick

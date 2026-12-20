@@ -1,5 +1,6 @@
 # Two games, an NPC's attitude to each V is its owner's: one of ours our game turns on the partner's V (the game's own provoke, no shot) is hostile to the partner's V on its game within a second, and neutral again once ours calms it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # npcs.md, "Attitudes". The partner's lines (debug): `attitudes: proxy N to
 # our V A (its owner's word)` when its proxy takes our word; `npc attitude

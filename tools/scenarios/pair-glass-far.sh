@@ -2,7 +2,8 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # Where: GLASS_AT (as pair-glass; unset: found in game, find_glass). Our
-# V then stands GLASS_FAR m (150) west of it, the partner beside it.
+# V then stands GLASS_FAR m (150) west of it (else east, south or north),
+# the partner beside it.
 # Verdict: the partner's game breaks the entity found, our game triggers
 # its part while our V is far (the entity streamed in) and shows it
 # fractured within seconds; never "which waited for us". Our game may not
@@ -18,9 +19,20 @@ read -r gx gy gz <<<"$glass_spot"
 py=$(awk -v y="$gy" 'BEGIN { print y - 2.0 }')
 pat "$gx $py $gz 0"
 far=${GLASS_FAR:-150}
-fx=$(awk -v x="$gx" -v d="$far" 'BEGIN { print x - d }')
-# Our V far west of it, looking east at it.
-at "$fx $gy $gz 270" try || fail "our V could not stand $far m west of the glass"
+# Our V far west of it, looking east at it; else east, south or north,
+# facing it (west of the barrel spot's glass, inside the ground, the
+# teleport did not take, 2026-12-20).
+stood=''
+for side in "-1 0 270" "1 0 90" "0 -1 0" "0 1 180"; do
+  read -r sx sy yaw <<<"$side"
+  fx=$(awk -v x="$gx" -v d="$far" -v s="$sx" 'BEGIN { print x + s * d }')
+  fy=$(awk -v y="$gy" -v d="$far" -v s="$sy" 'BEGIN { print y + s * d }')
+  if at "$fx $fy $gz $yaw" try; then
+    stood=1
+    break
+  fi
+done
+[ -n "$stood" ] || fail "our V could not stand $far m from the glass (west, east, south or north)"
 pause 4 # settle: our world streamed round our V's new place
 mark
 pmark

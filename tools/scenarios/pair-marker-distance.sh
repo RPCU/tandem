@@ -1,5 +1,6 @@
 # Two games: the distance each shows to the other V (the world label, the off-screen arrow's and party entry's text, read back from the widgets) against the true one (our V to the other V's own reported place) every second, standing, walking and sprinting, driving, one V high above the other, beyond the puppet's range, right after a teleport, in another world, as a passenger; a sample off by more than max(5 m, 5 %) fails
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # The lines (Markers.reds): `markers distance: player P: true T m, puppet U
 # m, mappin M m; party "TEXT" = N m shown|hidden ok|off; puppet ok|off;

@@ -1,5 +1,6 @@
 # Two games: our V said to sit in q101's wheelchair (first-person anim sets only): the partner hides our puppet; said to lie on q101's floor (base rigs too): the partner plays it; a screenshot of each game each time
 # shellcheck shell=bash disable=SC2154
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # To look at (two pairs of screenshots): in the wheelchair pair, the
 # partner's screen has no puppet of ours (no body lying or T-posed where we

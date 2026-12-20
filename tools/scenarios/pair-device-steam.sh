@@ -1,5 +1,6 @@
 # Two games: the partner (a guest) sets off a trap (steam, an industrial arm: an activated device); our copy plays the same activation from its puppet (its animation, its steam, its hit on the NPCs our game runs), marked "Hacked by" on ours a moment, and both end in the same state
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # devices.md, "A device's quickhack, on every copy" (ActivateDevice on an
 # ActivatedDeviceControllerPS).

@@ -1,5 +1,6 @@
 # Two games: our V takes a sniper nest: the partner's copy of it turns with our hands and draws its fire, its party entry says "Remote control", and our time bubble centres on the nest
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # Where: NEST_AT (a fixture or "X Y Z": a sniper nest within 60 m, Phantom
 # Liberty's Dogtown), else found (find_spot).
