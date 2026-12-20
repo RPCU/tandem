@@ -7,8 +7,10 @@
 3 tier 4
 3 scene base/quest/main_quests/prologue/q001/scenes/q001_01_intro.scene 4
 4 cast own
-# A prop: in the actor's right hand, handed to the host (left hand), put away.
-5 prop 1 Items.FirstAidWhiffV0 own
+# A prop: in the actor's left hand (the inhaler's only placement slot,
+# WeaponLeft: the right hand's refused it, scene-grip 2026-12-20), handed to
+# the host (left hand), put away.
+5 prop 1 Items.FirstAidWhiffV0 own left
 6 line 1 Jackie Hey, chica. You hear me?
 6 voice 1000001 own 5
 9 line 1 host Loud and clear.

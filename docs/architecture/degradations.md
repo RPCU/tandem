@@ -236,6 +236,7 @@ names of `engine-access.md`.
 | `pose not playable` | degraded | fallback | `Poses.reds` `Step` (the host's tier 4 scene has a body set for the puppet's rig) | the puppet idles: nothing plays a scene's animation on a puppet outside the scene (`fpp-poses.md`) |
 | `seat move` | degraded | fallback | `Seats.reds` `EndMove` (the engine's entry over, the body not mounted in the seat's workspot) | the puppet seated again at once, popping into its seat (`vehicles.md`, "Getting in and out") |
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
+| `scene prop not held` | degraded | fallback | `Scenes.reds` `PlaceProps` (the hand's slot refused the item: not in its `placementSlots`) | the prop not shown in that hand |
 | `carried by placement` | degraded | fallback | `Spectate.reds` (the copy has no free trunk body slot: an AV, a bike, the Basilisk, most cars; or our mount did not hold) | our V placed at the car's seat slot four times a second |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |
 | `race watched` | degraded | fallback | `Races.reds` `Place` | not in the race car in time: we watch |

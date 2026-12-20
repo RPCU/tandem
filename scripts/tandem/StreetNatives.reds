@@ -234,4 +234,7 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func RoadblockAcross(forward: Vector4) -> Vector4
   public static native func RoadblockLeft(distance: Float, despawn: Float) -> Bool
   public static native func RoadblockRetry() -> Float
+  // The ring round that V's car its places are asked in.
+  public static native func RoadblockRingMin(ahead: Float) -> Float
+  public static native func RoadblockRingMax(ahead: Float) -> Float
 }

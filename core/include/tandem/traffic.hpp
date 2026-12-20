@@ -383,6 +383,14 @@ float RoadblockAhead(float near, float far, std::int32_t attempt);
 // The point looked round: `ahead` metres (RoadblockAhead) ahead of that V
 // on its car's way, on the ground plane.
 proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float ahead);
+// The places are asked for round that V's car (on the road: the navigation
+// query starts from it), in a ring kRoadblockSearch either side of `ahead`:
+// asked round the point ahead itself (in a block, or off the road's
+// height), every try found none at drake-ave, while a car's places round
+// the puppet came at 40-120 m (police-host-roadblock, 2026-12-20).
+inline constexpr float kRoadblockSearch = 30.f;
+float RoadblockRingMin(float ahead);
+float RoadblockRingMax(float ahead);
 // Which place found: one ahead of that V (within 45 degrees of its car's
 // forward) at least half of `ahead` from it, the nearest to the origin; -1
 // when none is.
