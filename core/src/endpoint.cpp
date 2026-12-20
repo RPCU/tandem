@@ -4511,7 +4511,9 @@ bool Endpoint::DeliverOptics(const proto::OpticsView &view, net::PeerId except) 
 }
 
 bool Endpoint::SendOpticsView(proto::OpticsView view) {
-  if (m_tracer)
+  // Stamped before it is traced: a view of nobody does not decode at replay.
+  view.player = m_you;
+  if (m_tracer && m_you != proto::kNoPlayer)
     m_tracer->Call(proto::Message(view));
   if (!IsJoined() || m_ended || !Watched(m_you))
     return false;
