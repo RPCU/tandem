@@ -463,3 +463,13 @@ TEST_CASE("revive: what is sent, what is shown of the others") {
   CHECK(revive::Outline(revive::kDown) == 4);
   CHECK(revive::Outline(revive::kOut) == 1);
 }
+
+TEST_CASE("a downed puppet lies in a workspot only when no pose shows its owner's") {
+  CHECK(revive::DownedPose(revive::kDown, false, false) == revive::kDownedWorkspot);
+  CHECK(revive::DownedPose(revive::kOut, false, false) == revive::kDownedWorkspot);
+  // Its poses show the owner's own death state.
+  CHECK(revive::DownedPose(revive::kDown, true, false) == 0);
+  // Seated: the seat's death animation.
+  CHECK(revive::DownedPose(revive::kDown, false, true) == 0);
+  CHECK(revive::DownedPose(revive::kUp, false, false) == 0);
+}

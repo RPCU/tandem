@@ -84,6 +84,13 @@ public class TandemRevive {
   // reviver stops), and since when.
   private let m_reviver: Uint32;
   private let m_reviverAt: Float;
+  // Our V kneels (crouches, the game's own GameplayRestriction.ForceCrouch)
+  // while it holds a revive: every game sees it in our poses.
+  private let m_kneeling: Bool;
+  // Downed partners' puppets lying in a workspot (no pose stream here):
+  // whose, and the workspot player of each.
+  private let m_downPlayers: array<Uint32>;
+  private let m_downSpots: array<ref<TandemSpot>>;
   private let m_revivers: array<Uint32>;
   // Since when nobody revives our downed V (it went down, the last revive
   // stopped): out after 120 s (TandemReviveRules.GivesUp).
@@ -282,7 +289,10 @@ public class TandemRevive {
       this.Unprotect(player);
       this.Vulnerable(player);
       this.KeepFromCar(player, false);
+      this.Kneel(player, false);
     }
+    ArrayClear(this.m_downPlayers);
+    ArrayClear(this.m_downSpots);
     this.m_listening = false;
     let none = EntityID.FromHash(0ul);
     this.m_seatCar = none;
@@ -453,6 +463,64 @@ public class TandemRevive {
       this.WhileDown(player, others);
     } else {
       this.Revivals(player, others);
+    }
+    this.Kneel(player, this.m_holding != 0u);
+    this.DownedPoses(others);
+  }
+
+  // Our V kneels at a revive it holds, as the game crouches V (its
+  // ForceCrouch restriction, a sniper nest's): seen in our poses by every
+  // other game, the hold's own camera low in ours.
+  private func Kneel(player: ref<PlayerPuppet>, on: Bool) -> Void {
+    if Equals(on, this.m_kneeling) {
+      return;
+    }
+    this.m_kneeling = on;
+    if on {
+      StatusEffectHelper.ApplyStatusEffect(player, t"GameplayRestriction.ForceCrouch");
+    } else {
+      StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.ForceCrouch");
+    }
+    TandemNative.Log(s"revive: our V \(on ? "kneels at the revive" : "stands up from the revive")");
+  }
+
+  // Our V kneels at a revive (no save meanwhile: its crouch is the hold's).
+  public func Kneeling() -> Bool {
+    return this.m_kneeling;
+  }
+
+  // A downed or out partner's puppet on foot with no pose stream here lies
+  // in a workspot (core revive::DownedPose); up again, it gets up.
+  private func DownedPoses(others: array<Uint32>) -> Void {
+    for p in others {
+      let want = TandemReviveRules.DownedPose(TandemNative.RemoteLife(p), TDBID.IsValid(TandemNative.RemoteSeatVehicle(p)));
+      let i = ArrayFindFirst(this.m_downPlayers, p);
+      if want != 0ul && i < 0 {
+        ArrayPush(this.m_downPlayers, p);
+        ArrayPush(this.m_downSpots, new TandemSpot());
+        i = ArraySize(this.m_downPlayers) - 1;
+        TandemNative.Log(s"revive: \(this.NameOf(p))'s puppet lies down in workspot \(want) (no pose stream here)");
+      }
+      if i >= 0 {
+        let body = this.PuppetOf(p) as ScriptedPuppet;
+        if IsDefined(body) {
+          this.m_downSpots[i].Step(this.m_game, body, p, want, -1, this.m_now, s"revive: downed puppet \(p)");
+        }
+      }
+    }
+    // Up again and out of the workspot, or gone: done with it.
+    let i = ArraySize(this.m_downPlayers) - 1;
+    while i >= 0 {
+      let p = this.m_downPlayers[i];
+      let spot = this.m_downSpots[i];
+      if !ArrayContains(others, p) || (spot.state == 0 && TandemNative.RemoteLife(p) == 0) {
+        if ArrayContains(others, p) {
+          TandemNative.Log(s"revive: \(this.NameOf(p))'s puppet is up from its workspot");
+        }
+        ArrayErase(this.m_downPlayers, i);
+        ArrayErase(this.m_downSpots, i);
+      }
+      i -= 1;
     }
   }
 
