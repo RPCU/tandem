@@ -16,6 +16,16 @@ mine 10 40 -2288.29 -2934.09 122.72
 # nest: SniperNest. The one sector-placed nest in Phantom Liberty's 2186
 # sectors: q303's, atop a tower (-1864.96 -2315.96 345.27).
 nest 0 60 -1902.84 -2285.49 345.26
+# sentry: SecurityTurret not the police's (IsPartOfPrevention: the
+# security_turret_ceiling_prevention ones of the MaxTac prefabs are). Within
+# 600 m of the test field, 2.50 sectors read 2026-12-18 (5 m from the
+# turret, from `stand --near -927 1874 600 --class SecurityTurret --range
+# 3 30`): Northside's gang ground ma_wat_nid_11's ceiling turret
+# (-786.77 1941.34 38.49), an open-world activity's. Not taken: the
+# prologue's roadblock turrets ({kab,nid}_prolog_ow_roadblocks_turret…,
+# Watson's lockdown only), a fixer's (loc_wat_kab_fixer_01), Kabuki's
+# open-world ceiling turret (no AI spot within 30 m).
+sentry 0 60 -791.51 1939.86 38.46
 # nodeprop ID/PART X Y Z: a world node's body (props.md, "World nodes"),
 # its name in every game and where its sector puts it, from
 #   task re:sectors -- props --near -927 1874 12
