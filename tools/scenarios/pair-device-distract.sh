@@ -17,8 +17,12 @@ device=$(since | grep -oE 'nearest vending [0-9a-f]+' | tail -1 | cut -d' ' -f3)
 note "the machine: $device"
 query place device "$device" where
 expect_value "$place" '~' '^-?[0-9.]+ -?[0-9.]+ -?[0-9.]+$'
-read -r x y z <<<"$place"
-pat "$(awk -v x="$x" 'BEGIN { print x + 4.0 }') $y $z"
+# The partner beside our V (1 m off), whose nearest machine this is: 4 m
+# east of the machine, another one of its row was nearer (1.2 m,
+# 2026-12-20).
+query first position
+read -r fx fy fz _ <<<"$first"
+pat "$(awk -v x="$fx" 'BEGIN { print x + 1.0 }') $fy $fz"
 pnear vending "$device"
 # Only the crowds' NPCs are measured (the street's own stand still).
 crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma

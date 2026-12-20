@@ -1,5 +1,6 @@
 # Two games, a real scene: our game (the host) plays a vanilla scene by the scene system's own entry (story scene play, §13.180) while the partner watches our V from its own, 3 m off; screenshot pairs every few seconds, both games' scene, voice and subtitle lines kept
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # A look, not a verdict on the picture: the pairs (pair-scene-look-N.png
 # and -partner.png) are for a person to read. SCENE (a .scene path) and

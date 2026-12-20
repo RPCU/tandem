@@ -50,6 +50,11 @@ scene_at=${SCENE_AT:-vik-stool}
 PARTNER_KEYS=scene_test=on
 at "${HOST_AT:-vik-garage}"
 partner_join
+# From before the join: the partner's own Viktor talks to its V as it
+# joins at his stool (its save's spot), classed then, and a scene that
+# follows within 2 s is not classed again (scenes.cpp kNewStayUs,
+# 2026-12-20).
+join_file=$pmark_file join_line=$pmark_line
 mark
 pmark
 pat "$scene_at"
@@ -74,7 +79,7 @@ expect_partner 'scene play: state: ' 5
 psince | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(psince | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
 # The partner's game: a minor scene, heard by the players near.
-expect_partner 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
+expect_partner_from "$join_file" "$join_line" 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
 # Its play heard by the players near (Listen.reds, one line a play): the
 # story's "our conversation (tier N) is heard" comes once a run of minor
 # scenes, and Viktor's clinic dialogue, listened in as V walks in, already

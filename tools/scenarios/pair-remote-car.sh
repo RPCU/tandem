@@ -1,5 +1,6 @@
 # Two games: the partner takes control of a parked car our game runs: the car is handed to the partner's game, which drives it from where its V stands; our copy moves with it, our party HUD says "Driving remotely", and the car stays the partner's while it drives
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # Where: the test field (its parked cars are shared by the host's game, the
 # area's owner).

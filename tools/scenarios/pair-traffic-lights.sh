@@ -1,5 +1,6 @@
 # Two games at a crossing: every traffic light both games know shows the same colour on both (the host's: the area owner's), at three moments a light cycle apart
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instances a and c)
 # needs two games
 # traffic.md ("Traffic lights": the area owner's colours are the truth; a
 # follower shows them the light's own way). `compare street`: each light
