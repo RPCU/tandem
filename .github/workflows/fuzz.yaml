@@ -141,6 +141,12 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           grep -E 'sim-fuzz: (soak|[0-9]+ of)' fuzz.log >>"$GITHUB_STEP_SUMMARY" || true
+          # The message types this shard's games never sent nor heard, one a
+          # line, for the coverage job (none written: no report, a crash).
+          mkdir -p fuzz-coverage
+          if line=$(grep -oP 'never crossed either way: \K.*' fuzz.log | tail -1) && [ -n "$line" ]; then
+            tr ' ' '\n' <<<"$line" | grep -vx -- '-' >"fuzz-coverage/shard-$SHARD.txt" || true
+          fi
           # Each failed seed: what it found and the command that plays it
           # again (the artifact holds its traces and its log).
           grep -E 'FAILED|sim-fuzz:   ' fuzz.log >>"$GITHUB_STEP_SUMMARY" || true
@@ -158,9 +164,51 @@ jobs:
           exit 1
 
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fuzz-coverage-${{ matrix.shard }}
+          path: fuzz-coverage/
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: fuzz-failed-${{ matrix.shard }}
           path: fuzz-failed/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Every message type crosses in a run (sim.md, "Coverage"): each type of
+  # proto::Message sent or heard by some simulated game in some shard, on the
+  # run's fixed seeds (25 a shard from 1 + 1000 x shard on a pull request).
+  # A type no shard crossed is a message the referee and the fuzz never test.
+  coverage:
+    name: sim fuzz coverage (every message type)
+    needs: fuzz
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: fuzz-coverage-*
+          path: fuzz-coverage
+          merge-multiple: true
+
+      - name: Every message type crossed in some shard
+        run: |
+          shopt -s nullglob
+          files=(fuzz-coverage/*.txt)
+          echo "coverage: ${#files[@]} of 8 shards reported" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "${#files[@]}" = 0 ]; then
+            echo "::error::no shard reported its coverage"
+            exit 1
+          fi
+          # Never crossed in the run: a type every shard's list holds.
+          never=$(sort "${files[@]}" | uniq -c | awk -v n="${#files[@]}" '$1 == n { print $2 }' | xargs)
+          if [ -n "$never" ]; then
+            echo "coverage: never crossed in any shard: $never" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error::message types no simulated game sent or heard: $never"
+            exit 1
+          fi
+          echo "coverage: every message type crossed in some shard" | tee -a "$GITHUB_STEP_SUMMARY"

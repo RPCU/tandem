@@ -131,6 +131,13 @@ private:
   void Props(std::uint64_t nowUs, float dt, const Scene &scene, Outbox &out);
   void Push(const props::Key &key, const Scene &scene, Outbox &out);
   void Hands(std::uint64_t nowUs, const Scene &scene, Outbox &out);
+  // Street races (activities.md, "Races"): a drive of ours may start one,
+  // a V near its grid joins it in its own car.
+  void StartRace(std::uint64_t nowUs, const Scene &scene, Outbox &out);
+  void RaceTick(std::uint64_t nowUs, const Scene &scene, Outbox &out);
+  void HeardRace(const proto::Race &race, std::uint64_t nowUs, const Scene &scene, Outbox &out);
+  void LeaveRace(Outbox &out); // our drive ends: ours abandoned, theirs left
+  proto::Race RaceWord(proto::RaceKind kind) const;
   std::optional<props::Key> NearProp() const;
   std::optional<proto::Vec3> NearTurret(const Scene &scene) const;
   std::uint64_t Seconds(float low, float high);
@@ -165,11 +172,22 @@ private:
   std::optional<std::pair<proto::PlayerId, std::uint64_t>> m_reviving; // whom, done at
   std::uint64_t m_answerUs{}, m_suggestUs{};
   std::uint64_t m_lastCall{};
+  // A text of the host's we answer: the reply picked, when it goes.
+  std::uint32_t m_replyEntry{};
+  std::uint64_t m_replyUs{};
   std::int32_t m_lastHub{-1};
   std::set<proto::WorldItemId> m_claimed;
   std::map<proto::WorldItemId, std::uint64_t> m_seenItems;
   std::set<proto::NpcId> m_brokenGuard; // their poise broke under our hits
-  std::uint64_t m_chaosUs{};
+  std::uint64_t m_chaosUs{}, m_chaosKickUs{};
+  std::set<proto::PlayerId> m_seenOut; // chaos: the others it saw out
+  // Our world stands still until then (a loading screen), or while our V is
+  // out (its death screen): another V's push gets no word from our script.
+  std::uint64_t m_stillUntilUs{};
+  bool StandsStill(std::uint64_t nowUs) const {
+    return m_self.life == proto::Life::Out || nowUs < m_stillUntilUs;
+  }
+  void KickAtWorst(std::uint64_t nowUs, const Scene &scene, Outbox &out);
   // Our summoned car: as last said; it drives in on its own (summoned), we
   // drive it remotely (our body on foot), where its remote view was said.
   std::optional<proto::OwnCar> m_ownCar;
@@ -180,6 +198,7 @@ private:
   std::uint64_t m_nextPropsUs{};
   props::Budget m_propBudget; // which of ours each round says
   std::uint64_t m_turret{}, m_nextHandsUs{};
+  std::uint64_t m_turnUs{}; // when another's turret may tempt us again
   bool m_turretRefused{};
   bool m_heardOpenWorld{}; // the host's first word on its open world came
   // Vehicles (vehicle-combat.md, traffic.md): our car's damage as its owner
@@ -192,8 +211,33 @@ private:
   bool m_gunner{};
   std::uint64_t m_nextAimUs{}, m_nextFireUs{}, m_bumpUs{}, m_ramUs{}, m_trafficHitUs{};
   std::uint64_t m_stolenRecord{};
+  // The street race we started or joined: its starter, number, phase (ours
+  // as we said it, theirs as heard), start line and checkpoints, how many
+  // we passed; ours: the joiners seated (their slot, checkpoints, finish).
+  struct Racer {
+    std::uint8_t slot{};
+    std::uint16_t checkpoint{};
+    bool finished{};
+  };
+  struct Race {
+    proto::PlayerId starter{};
+    std::uint32_t id{};
+    std::uint8_t phase{};
+    proto::Vec3 at;
+    float yaw{};
+    std::vector<proto::Vec3> points;
+    std::uint16_t passed{};
+    bool seated{}; // theirs: the starter gave us a slot
+    std::uint64_t phaseUs{}, nextInfoUs{}, nextBoardUs{}, heardUs{}, finishedUs{};
+    std::map<proto::PlayerId, Racer> racers;
+  };
+  std::optional<Race> m_race;
+  std::uint32_t m_racesStarted{};
+  std::uint64_t m_raceJoinUs{}; // when another's grid may tempt us again
   void Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out);
-  const SeenCar *NearCar(const Scene &scene, float within) const;
+  // The nearest world vehicle another game runs within `within` (parked: a
+  // parked one only).
+  const SeenCar *NearCar(const Scene &scene, float within, bool parked = false) const;
   // NPC netrunners' traces on our V: whose, when each runs to its end.
   std::vector<std::pair<proto::NpcId, std::uint64_t>> m_traces;
 };
