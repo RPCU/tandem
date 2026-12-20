@@ -116,3 +116,39 @@ TEST_CASE("puppets: its collider off while our V touches it, on again once apart
   CHECK(puppets::ColliderOff(true, 0.8f, -puppets::kContactRiseOn));
   CHECK_FALSE(puppets::ColliderOff(true, -1.0f, 0.0f));
 }
+
+TEST_CASE("a puppet gets into and out of a seat the engine's way only beside a still vehicle") {
+  using puppets::SeatMove;
+  // On foot beside a parked car, the guard on: the engine's entry.
+  CHECK(puppets::EnterMove(true, 2.f, 0.f, true) == SeatMove::Animated);
+  CHECK(puppets::EnterMove(true, puppets::kSeatMoveReach, 0.5f, true) == SeatMove::Animated);
+  // An arrival (far, or not from foot: a change of seat), a moving car, the
+  // guard off: instantly, as before.
+  CHECK(puppets::EnterMove(true, 40.f, 0.f, true) == SeatMove::Instant);
+  CHECK(puppets::EnterMove(true, -1.f, 0.f, true) == SeatMove::Instant);
+  CHECK(puppets::EnterMove(false, 2.f, 0.f, true) == SeatMove::Instant);
+  CHECK(puppets::EnterMove(true, 2.f, 6.f, true) == SeatMove::Instant);
+  CHECK(puppets::EnterMove(true, 2.f, 0.f, false) == SeatMove::Instant);
+  // Out by the door of a still car: the engine's exit; after a hard way out
+  // (the bail roll, the throw: its player's body in the pose stream), out
+  // of a moving car or with the guard off: instantly.
+  CHECK(puppets::ExitMove(-1.f, 0.f, true) == SeatMove::Animated);
+  CHECK(puppets::ExitMove(puppets::kHardExitSeconds + 1.f, 0.f, true) == SeatMove::Animated);
+  CHECK(puppets::ExitMove(0.5f, 0.f, true) == SeatMove::Instant);
+  CHECK(puppets::ExitMove(-1.f, 12.f, true) == SeatMove::Instant);
+  CHECK(puppets::ExitMove(-1.f, 0.f, false) == SeatMove::Instant);
+  // Its length: the vehicle's authored entry, held between 1 and 3 s.
+  CHECK(puppets::SeatMoveSeconds(0.f) == doctest::Approx(1.5f));
+  CHECK(puppets::SeatMoveSeconds(-2.f) == doctest::Approx(1.5f));
+  CHECK(puppets::SeatMoveSeconds(0.4f) == doctest::Approx(1.f));
+  CHECK(puppets::SeatMoveSeconds(2.2f) == doctest::Approx(2.2f));
+  CHECK(puppets::SeatMoveSeconds(9.f) == doctest::Approx(3.f));
+  // Kept only mounted in the seat's workspot.
+  CHECK(puppets::SeatMoveTook(true, true));
+  CHECK_FALSE(puppets::SeatMoveTook(true, false));
+  CHECK_FALSE(puppets::SeatMoveTook(false, true));
+  // Out at once: our controller back in 0.5 s, 0.1 s after a hard way out.
+  CHECK(puppets::ReattachDelay(-1.f) == doctest::Approx(0.5f));
+  CHECK(puppets::ReattachDelay(0.4f) == doctest::Approx(0.1f));
+  CHECK(puppets::ReattachDelay(puppets::kHardExitSeconds + 1.f) == doctest::Approx(0.5f));
+}

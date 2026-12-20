@@ -217,6 +217,7 @@ names of `engine-access.md`.
 | `pose data unread` | degraded | fallback | `Poses.reds` `Step` (a workspot or scene that did not load or read, a puppet whose rig was not read) | that puppet hidden while it is there (`fpp-poses.md`) |
 | `v lipsync` | degraded | fallback | `Scenes.reds` `OnVoice`, `Listen.reds` `Voice` (each V line voiced on a puppet) | its mouth does not follow the line: a line's lipsync plays only inside its own scene, an NPC's bark too (an engine limit: `fpp-poses.md`, "V's face") |
 | `pose not playable` | degraded | fallback | `Poses.reds` `Step` (the host's tier 4 scene has a body set for the puppet's rig) | the puppet idles: nothing plays a scene's animation on a puppet outside the scene (`fpp-poses.md`) |
+| `seat move` | degraded | fallback | `Seats.reds` `EndMove` (the engine's entry over, the body not mounted in the seat's workspot) | the puppet seated again at once, popping into its seat (`vehicles.md`, "Getting in and out") |
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
 | `carried by placement` | degraded | fallback | `Spectate.reds` | our V placed in the car a few times a second |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |

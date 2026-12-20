@@ -212,4 +212,14 @@ public native class TandemPuppetRules extends IScriptable {
   // reach of it (flat: metres on the flat, < 0 no V; rise: up or down);
   // `off`: it is off now.
   public static native func ColliderOff(off: Bool, flat: Float, rise: Float) -> Bool
+  // The engine's own entry or exit of a seat (vehicles.md, "Getting in and
+  // out"): in, from foot within reach of a still vehicle (distance < 0:
+  // unknown); out, no hard way out told for sinceHardExit seconds (< 0:
+  // none); both only with the slide guard on.
+  public static native func EnterMove(fromFoot: Bool, distance: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
+  public static native func ExitMove(sinceHardExit: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
+  public static native func SeatMoveSeconds(authored: Float) -> Float
+  public static native func SeatMoveTook(mounted: Bool, inSeatWorkspot: Bool) -> Bool
+  // Out at once: seconds until our controller goes back (sinceHardExit < 0: none).
+  public static native func ReattachDelay(sinceHardExit: Float) -> Float
 }

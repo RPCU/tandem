@@ -39,6 +39,45 @@ public abstract class TandemVehicles {
     GameInstance.GetMountingFacility(game).Unmount(request);
   }
 
+  // The engine's own entry of a seat, for a body already mounted in it
+  // (TandemSeats.StartEntry): the door opened as for anyone getting in or
+  // out (VehicleExternalDoorRequestEvent, as an NPC's exit asks it,
+  // final-2.51.reds 476283), then the vehicle's `OccupantSlots` workspot
+  // from its entry, as V's vehicle state machine plays it
+  // (EnteringEvents.OnEnter, 547557), with no slide (puppet_rules.hpp
+  // SeatMove: the AI's slide to a seat is what crashed, research §13.154).
+  public static func EnterSeat(game: GameInstance, body: ref<GameObject>, car: ref<VehicleObject>, slot: CName) -> Bool {
+    TandemVehicles.OpenDoor(car, slot);
+    let vars = VehicleComponent.SetAnimsetOverrideForPassenger(body, 1.0);
+    let synced: array<EntityID>;
+    return GameInstance.GetWorkspotSystem(game).MountToVehicle(car, body, 0.0, 0.0, n"OccupantSlots", slot, synced, n"default", vars);
+  }
+
+  // The engine's own exit of a seat (TandemSeats.StartExit), as an NPC's
+  // exit plays it (476305): the door, then the workspot's exit; the seat's
+  // mount is let go once it is over (TandemSeats.EndMove).
+  public static func ExitSeat(game: GameInstance, body: ref<GameObject>, car: ref<VehicleObject>, slot: CName) -> Void {
+    TandemVehicles.OpenDoor(car, slot);
+    GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, body, false, new Vector4(0.0, 0.0, 0.0, 0.0), new Quaternion(0.0, 0.0, 0.0, 1.0), n"default");
+  }
+
+  public static func OpenDoor(car: ref<VehicleObject>, slot: CName) -> Void {
+    let door = new VehicleExternalDoorRequestEvent();
+    door.slotName = car.GetBoneNameFromSlot(slot);
+    door.autoClose = true;
+    car.QueueEvent(door);
+  }
+
+  // How long the vehicle's entry is authored to take (its data package's
+  // Entering + SlideDuration, as VehicleComponent counts V's), 0: unknown.
+  public static func EntrySeconds(game: GameInstance, car: ref<VehicleObject>) -> Float {
+    let data: wref<VehicleDataPackage_Record>;
+    if !VehicleComponent.GetVehicleDataPackage(game, car, data) || !IsDefined(data) {
+      return 0.0;
+    }
+    return data.Entering() + data.SlideDuration();
+  }
+
   // The game's own forced way out of a seat: an instant unmount naming only
   // the one getting out, as the vehicle state machine does for a V killed
   // on a bike or thrown out (ImmediateExitWithForceEvents.Unmount,

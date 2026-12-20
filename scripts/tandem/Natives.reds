@@ -430,6 +430,7 @@ public native class TandemNative extends IScriptable {
   public static native func RemotePlacement(player: Uint32) -> Int32
   public static native func SceneAnimationSeen() -> Void
   public static native func SceneAnimation() -> Bool
+  public static native func SeatMoving(player: Uint32, moving: Bool) -> Void
   public static native func PuppetRecord(body: Int32) -> String
   public static native func IsProbe() -> Bool
   public static native func ClipLengths(entity: ref<Entity>) -> String

@@ -1,5 +1,6 @@
 #include "tandem/puppet_rules.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace tandem::puppets {
@@ -63,5 +64,31 @@ bool ColliderOff(bool off, float flat, float rise) {
   if (flat < 0.0f || std::fabs(rise) > (off ? kContactRiseOn : kContactRise))
     return false;
   return flat <= (off ? kContactOn : kContactOff);
+}
+
+SeatMove EnterMove(bool fromFoot, float distance, float vehicleSpeed, bool guarded) {
+  if (!guarded || !fromFoot || distance < 0.f || distance > kSeatMoveReach ||
+      vehicleSpeed > kSeatMoveStill)
+    return SeatMove::Instant;
+  return SeatMove::Animated;
+}
+
+SeatMove ExitMove(float sinceHardExit, float vehicleSpeed, bool guarded) {
+  if (!guarded || (sinceHardExit >= 0.f && sinceHardExit < kHardExitSeconds) ||
+      vehicleSpeed > kSeatMoveStill)
+    return SeatMove::Instant;
+  return SeatMove::Animated;
+}
+
+float SeatMoveSeconds(float authored) {
+  if (!(authored > 0.f))
+    return 1.5f;
+  return std::clamp(authored, 1.f, 3.f);
+}
+
+bool SeatMoveTook(bool mounted, bool inSeatWorkspot) { return mounted && inSeatWorkspot; }
+
+float ReattachDelay(float sinceHardExit) {
+  return sinceHardExit >= 0.f && sinceHardExit < kHardExitSeconds ? 0.1f : 0.5f;
 }
 } // namespace tandem::puppets

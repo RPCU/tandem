@@ -2382,9 +2382,37 @@ void Runtime::PushRemotePose(const proto::PoseState &pose) {
   m_poses[pose.player].Push(pose);
 }
 
+void Runtime::SeatMoving(proto::PlayerId player, bool moving) {
+  if (player == 0)
+    return;
+  for (auto &slot : m_seatMoving) {
+    if (slot.load() == player) {
+      if (!moving)
+        slot.store(0);
+      return;
+    }
+  }
+  if (moving)
+    for (auto &slot : m_seatMoving) {
+      proto::PlayerId empty = 0;
+      if (slot.compare_exchange_strong(empty, player))
+        return;
+    }
+}
+
+bool Runtime::IsSeatMoving(proto::PlayerId player) const {
+  if (player == 0)
+    return false;
+  for (const auto &slot : m_seatMoving)
+    if (slot.load(std::memory_order_relaxed) == player)
+      return true;
+  return false;
+}
+
 bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {
-  // A player in a private scene: its puppet shows its own idle (story.hpp).
-  if (Story::Get().PosePaused(player))
+  // A player in a private scene: its puppet shows its own idle (story.hpp);
+  // one getting into or out of a seat the engine's way, the vehicle's.
+  if (Story::Get().PosePaused(player) || IsSeatMoving(player))
     return false;
   // Drawn as far in the past as the player's position (interpolation.hpp);
   // a loopback pose, with no network, a fixed two frames.

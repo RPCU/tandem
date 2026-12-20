@@ -51,6 +51,10 @@ public abstract class TandemPuppetDriving {
 
   // Its seat (changed, tried, checked) and its car's copy (DrivePuppets).
   public static func DriveSeat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    // A move of the engine's (into or out of its seat) whose time is up.
+    if puppet.seatMoveUntil > 0.0 && system.Now() >= puppet.seatMoveUntil {
+      TandemSeats.EndMove(system, puppet, false);
+    }
     if TandemPuppetRules.Reseats(puppet.dressed, TandemNative.RemoteSeatChanges(puppet.player) != puppet.seatChanges) {
       TandemSeats.Reseat(system, puppet);
     }
