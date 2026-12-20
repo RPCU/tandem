@@ -2353,7 +2353,7 @@ TEST_CASE("comms: pings, tags, links and waypoints survive encoding, small, reli
   CHECK_FALSE(Decode(Encode(Mark{.kind = static_cast<MarkKind>(8)})).has_value());
   RoundTrips(Mark{
       .from = 2, .id = 9, .kind = MarkKind::Target, .target = {TargetKind::Entity, 0xC0FFEEull}});
-  // A vehicle only one game runs: a traffic vehicle, a player's car (58).
+  // A vehicle only one game runs: a traffic vehicle, a player's car (55).
   RoundTrips(Tag{.from = 2,
                  .reason = TagReason::Scan,
                  .on = true,
@@ -2660,8 +2660,8 @@ TEST_CASE("the host's story mark: a story message, reliable, kept, appended") {
 TEST_CASE("a netrunner's hack done: to its owner, reliable, small, a one-shot, appended") {
   const HackDone done{.player = 3, .npc = 9};
   RoundTrips(done);
-  CHECK(Message(done).index() == Message(WorldRewound{}).index() + 1); // appended
-  CHECK(kProtocolVersion >= 56);
+  CHECK(Message(done).index() == Message(DeathPose{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
   CHECK(std::string_view(NameOf(done)) == "HackDone");
   CHECK(ChannelOf(done) == Channel::Event);
   CHECK(IsReliable(done));
@@ -2690,7 +2690,7 @@ TEST_CASE("a player away: a session message, reliable, kept, appended") {
   const PlayerAway away{.player = 3, .away = 1};
   RoundTrips(away);
   RoundTrips(PlayerAway{.player = 3, .away = 0});
-  CHECK(Message(away).index() == Message(WorldRewound{}).index() + 1); // appended
+  CHECK(Message(away).index() == Message(StoryProgress{}).index() + 1); // appended
   CHECK(kProtocolVersion >= 55);
   CHECK(std::string_view(NameOf(away)) == "PlayerAway");
   CHECK(ChannelOf(away) == Channel::Event);
@@ -2712,7 +2712,7 @@ TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appe
                        .bodies = {{.offset = {0, 0, 20}, .rotation = {0, 0, 0, 32767}},
                                   {.offset = {-12, 5, 40}, .rotation = {100, -200, 300, 32000}}}};
   RoundTrips(pose);
-  CHECK(Message(pose).index() == Message(WorldRewound{}).index() + 1); // appended
+  CHECK(Message(pose).index() == Message(PlayerAway{}).index() + 1); // appended
   CHECK(kProtocolVersion >= 55);
   CHECK(std::string_view(NameOf(pose)) == "DeathPose");
   CHECK(ChannelOf(pose) == Channel::Event);
@@ -2739,10 +2739,10 @@ TEST_CASE("host migration's messages: reliable state, appended") {
   const Succession succession{.heir = 3, .hostId = {1, 2, 3}, .ipv4 = 0xC0000201, .port = 27450};
   RoundTrips(card);
   RoundTrips(succession);
-  RoundTrips(Succession{});                                          // nobody can host
-  CHECK(Message(card).index() == Message(PlayerAway{}).index() + 1); // appended
+  RoundTrips(Succession{});                                        // nobody can host
+  CHECK(Message(card).index() == Message(HackDone{}).index() + 1); // appended
   CHECK(Message(succession).index() == Message(card).index() + 1);
-  CHECK(kProtocolVersion >= 56);
+  CHECK(kProtocolVersion >= 55);
   CHECK(std::string_view(NameOf(card)) == "HeirCard");
   CHECK(std::string_view(NameOf(succession)) == "Succession");
   CHECK(ChannelOf(card) == Channel::Event);

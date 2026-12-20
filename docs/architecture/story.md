@@ -1002,7 +1002,7 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
         host's game runs the drop (its NPCs and vehicles shared as any of
         its NPCs, its reward by the reward rule) while the guest's own
         drops wait. **Where the host's drop is** (built 2026-12-20,
-        protocol 57, not run in game): every 10 s the host reads its
+        protocol 55, not run in game): every 10 s the host reads its
         running pins (`openworld::IsRunningPin`: the courier variant in a
         `sandbox_activities` folder, active and visible) and sends each (the active drop's journal entry,
         `sandbox_activities/sa_ep1_3*`) by its journal path hash and position with its done set

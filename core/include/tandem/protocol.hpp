@@ -135,45 +135,23 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-// 55: QuestObjectives appended (the host's objective counters and its
-// tracked objective's pin on an entity, for a guest's tracker: story-coop.md
-// plan 5; a game of 54 cannot read it).
-// 55: Appearance.voice, the V's voice tone apart from its body (a game of
-// 54 cannot read the look).
-// 55: PlayerState.flags kMoveSceneAnim (a scene's animation plays on that V
-// outside a workspot: its puppet idles, fpp-poses.md; movement.hpp); a game
-// of 54 shows the first-person animation's pose on the puppet.
-// 56: StoryProgress appended (the host's story mark, for a joiner's notes:
-// quest-carryover.md stage A2; a game of 54 cannot read it; 55 is
-// QuestObjectives' on its own branch).
-// 55: PlayerAway appended (a guest silent past the timeout keeps its id and
-// place for the grace time: session.md, "Away"; a game of 54 cannot read it).
-// 55: DeviceState's kDevicePaused (a lift a quest holds on its way),
-// kDeviceIndestructible and kDeviceInvulnerable (its durability type, a
-// quest's QuestForce* included), a disposal container's uses as its value;
-// PropEntry.spin (a moving prop's rotation speed); DeathPose appended (a
-// ledger death's body at rest, for the games that lay its body later); a
-// Breach naming both a
-// network and an NPC from the NPC's runner, the NPC breached by another
-// player, is that player's breach of the network; a game of 54 refuses the
-// bits and cannot read the props.
-// 57: OpenWorldDone.active (the Dogtown airdrops and car deliveries the
-// host's world runs now, where: a grouped guest's map shows them); a game
-// of 56 cannot read it.
-// 56: HackDone appended (an NPC netrunner's hack on a V ran to its end on
-// that V's game: the netrunner's owner ends its AI's hack); a game of 55
-// cannot read it.
-// 56: TrafficEntry.lamps (a moving world vehicle's brake and reverse lamps,
-// indicators, horn and open doors, its owner's: traffic.md, "Lamps, horn
-// and doors"); a game of 55 cannot read a TrafficStates.
-// 55: NpcVoice carries a dialog line the engine started on the NPC
-// (kVoiceLine, its string id, VO context and NpcVoice.expression appended):
-// a game of 54 cannot read it.
-// 56: HeirCard and Succession appended (host migration: the guest that
-// hosts when the host vanishes, and how the others reach it: session.md,
-// "Host migration"; a game of 55 cannot read them).
-// 58: TargetKind Traffic and Car (a tag or a ping of a vehicle only one game
-// runs: a traffic proxy, a player's car copy); a game of 57 drops them.
+// 55 (one bump for the 2026-12-20 train): appended QuestObjectives (the
+// host's objective counters and tracked pin, story-coop.md plan 5),
+// StoryProgress (the host's story mark for a joiner's notes,
+// quest-carryover.md stage A2), PlayerAway (a guest silent past the timeout
+// keeps its id and place for the grace time, session.md "Away"), DeathPose
+// (a ledger death's body at rest), HackDone (an NPC netrunner's hack ran to
+// its end on that V's game), HeirCard and Succession (host migration,
+// session.md); fields: Appearance.voice (the V's voice tone apart from its
+// body), PlayerState.flags kMoveSceneAnim (a scene's animation on that V
+// outside a workspot), DeviceState's kDevicePaused, kDeviceIndestructible,
+// kDeviceInvulnerable and a disposal container's uses, PropEntry.spin, a
+// Breach naming a network and the NPC another player breached,
+// OpenWorldDone.active (the Dogtown airdrops and car deliveries running),
+// TrafficEntry.lamps (brake and reverse lamps, indicators, horn, doors),
+// NpcVoice's kVoiceLine with its string id, VO context and expression,
+// TargetKind Traffic and Car (a tag of a vehicle only one game runs). A game
+// of 54 cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -3811,7 +3789,7 @@ bool Fits(const OwnCar &car);
 // late joiners, in the story digest, an explicit "none" in a story resync,
 // as WorldPrefabs. A guest grouped with the host shows the host's phase on
 // its own pins and credits what it saw done; nothing reaches its save.
-// `active` (protocol 57): the pins of the host's world that have no phase and
+// `active` (protocol 55): the pins of the host's world that have no phase and
 // show only while their activity runs (Dogtown's airdrops and El Capitan's
 // car deliveries, variant Zzz09_CourierSandboxActivityVariant, research
 // story.md §13.168), each by its journal path hash and where it stands;
@@ -4292,7 +4270,7 @@ struct QuestObjectives {
 // Within its sizes, each list sorted by objective and each once, no
 // objective 0, every position finite.
 bool Fits(const QuestObjectives &objectives);
-// The host's story mark (appended, protocol 56; quest-carryover.md stage
+// The host's story mark (appended, protocol 55; quest-carryover.md stage
 // A2, story-coop.md plan 7): how far its story is, for a joining guest's
 // note (carry::NoteFor: spoilers ahead, the ending, quests done pay nothing
 // again). Host to guests, Event channel, a story message; kept by the
@@ -4352,7 +4330,7 @@ struct HackDone {
   friend bool operator==(const HackDone &, const HackDone &) = default;
 };
 
-// Host migration (appended, protocol 56; session.md, "Host migration").
+// Host migration (appended, protocol 55; session.md, "Host migration").
 // A guest's card: how it could host if the host vanished: its host ID on
 // the relay (zero: none: it hosts on no relay) and the UDP port it would
 // host on (0: it cannot host). Guest to host, at its welcome and as it

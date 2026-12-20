@@ -71,7 +71,7 @@ leaves…", "a joiner takes an away player's slot…"
 (`tests/endpoint_test.cpp`), referee `away.broken` and away as a leave for
 `stuck.after-leave`; scenario `vanish-back` (not run).
 
-**Host migration** (protocol 56, `proto::HeirCard`, `proto::Succession`;
+**Host migration** (protocol 55, `proto::HeirCard`, `proto::Succession`;
 first step built 2026-12-20, read offline, scenario `migrate-heir` not
 run). The authority model has one owner per piece of state and the host
 owns the story, the world's clock and weather and every arbitration: a

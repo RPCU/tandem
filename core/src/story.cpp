@@ -235,7 +235,7 @@ std::uint32_t Record::Digest(const std::function<bool(proto::NpcId)> &shown) con
            std::uint64_t{m_openWorldSaid} << 42);
   for (const auto marker : m_openWorld.markers)
     hash.Add(std::uint64_t{marker});
-  // Its airdrops running now (protocol 57): one lost would keep a guest's
+  // Its airdrops running now (protocol 55): one lost would keep a guest's
   // map without the host's drop, or with one long gone. Hashed only when
   // there is one (a session without digests as before: the golden traces).
   if (!m_openWorld.active.empty()) {
