@@ -127,7 +127,8 @@ func TestKeptCodesLiveOnTheirTokensReplica(t *testing.T) {
 // openKeepHost registers an open host asking for its kept code, as the
 // client does: challenged first, then its proof and its keep secret.
 func openKeepHost(t *testing.T, s *Server, from netip.AddrPort, sec [SecretSize]byte,
-	keep [KeepSecretSize]byte, now time.Time) Reply {
+	keep [KeepSecretSize]byte, now time.Time,
+) Reply {
 	t.Helper()
 	out, ok := s.handle(from, RegisterHostKeep(sec, noToken, 0), now)
 	c := mustReply(t, out, ok)
