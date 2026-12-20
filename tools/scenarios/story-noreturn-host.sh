@@ -1,5 +1,5 @@
 # As host: our point of no return is told to the guest; our ending's credits end the session and send it home
-# shellcheck shell=bash disable=SC2317
+# shellcheck shell=bash disable=SC2317,SC2154
 # `story noreturn checkpoint`, `story noreturn` and `story credits` stand in
 # for the quest system's checkpoint flagged pointOfNoReturn (research
 # story.md §13.389), the game's prompt (ShowPointOfNoReturnPromptEvent) and
@@ -18,3 +18,8 @@ cmd story credits
 expect 'story: the credits roll: the session ends here, every guest goes home' 5
 expect_peer 'session ended: left the session' 15
 reject 'watchdog: game thread silent'
+# The credits are followed by the main menu or the point of no return's
+# save in a real game; here the world stays, its co-op ended for the
+# credits and our command tick silent (2026-12-20): the next scenario starts
+# the game again.
+$game stop >/dev/null
