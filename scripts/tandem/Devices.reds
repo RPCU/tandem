@@ -2415,7 +2415,10 @@ public class TandemDevices extends ScriptableSystem {
     }
     if Equals(what, "target") {
       let sensor = body as SensorDevice;
-      let target = IsDefined(sensor) ? sensor.GetCurrentlyFollowedTarget() : null;
+      let target: wref<GameObject> = null;
+      if IsDefined(sensor) {
+        target = sensor.GetCurrentlyFollowedTarget();
+      }
       if !IsDefined(target) {
         return "none";
       }

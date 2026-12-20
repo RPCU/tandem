@@ -619,7 +619,10 @@ public class TandemVendors {
   // The vendor's name as its record says (the shop's own, else the NPC's).
   public static func NameOf(body: ref<ScriptedPuppet>) -> String {
     let character = TweakDBInterface.GetCharacterRecord(body.GetRecordID());
-    let vendor = IsDefined(character) ? character.VendorID() : null;
+    let vendor: wref<Vendor_Record> = null;
+    if IsDefined(character) {
+      vendor = character.VendorID();
+    }
     if IsDefined(vendor) {
       let name = vendor.LocalizedName();
       if StrLen(name) > 0 {

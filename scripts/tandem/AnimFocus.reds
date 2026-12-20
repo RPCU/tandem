@@ -83,7 +83,10 @@ public class TandemAnimFocus {
 
   private static func FightsPuppet(npc: ref<NPCPuppet>) -> Bool {
     let ai = npc.GetAIControllerComponent();
-    let target = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+    let target: wref<GameObject> = null;
+    if IsDefined(ai) {
+      target = FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget"));
+    }
     return TandemThreats.IsPuppet(target);
   }
 }

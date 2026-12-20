@@ -360,7 +360,10 @@ public class TandemScaling {
   // Invalid when the game has no such record.
   public static func SpotStat() -> gamedataStatType {
     let record = TweakDBInterface.GetStatPoolRecord(t"BaseStatPools.WeakspotHealth");
-    let stat = IsDefined(record) ? record.Stat() : null;
+    let stat: wref<Stat_Record> = null;
+    if IsDefined(record) {
+      stat = record.Stat();
+    }
     return IsDefined(stat) ? stat.StatType() : gamedataStatType.Invalid;
   }
 

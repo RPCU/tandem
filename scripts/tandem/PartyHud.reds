@@ -357,7 +357,10 @@ public class TandemPartyHud {
 
   private func Window() -> wref<inkCompoundWidget> {
     let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
-    return IsDefined(layer) ? layer.GetVirtualWindow() : null;
+    if IsDefined(layer) {
+      return layer.GetVirtualWindow();
+    }
+    return null;
   }
 
   private func Build() -> Bool {
@@ -1569,7 +1572,10 @@ public func TandemStarIcon() -> wref<inkImage> {
   }
   let first = this.starsWidget[0];
   let star = inkWidgetRef.GetController(first) as StarController;
-  return IsDefined(star) ? star.TandemIcon() : null;
+  if IsDefined(star) {
+    return star.TandemIcon();
+  }
+  return null;
 }
 
 @addMethod(StarController)

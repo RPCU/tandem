@@ -344,7 +344,10 @@ public class TandemShots {
   public func AimOf(owner: wref<GameObject>, target: ref<GameObject>, point: Vector4) -> ref<GameObject> {
     let npc = owner as ScriptedPuppet;
     let ai = IsDefined(npc) && !IsDefined(target) ? npc.GetAIControllerComponent() : null;
-    let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+    let combat: wref<GameObject> = null;
+    if IsDefined(ai) {
+      combat = FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget"));
+    }
     let distance = -1.0;
     if IsDefined(combat) {
       let at = combat.GetWorldPosition();
@@ -388,7 +391,10 @@ public class TandemShots {
   // action target of type Player, the local V), or another.
   private func SayNamedOther(npc: ref<ScriptedPuppet>, target: ref<GameObject>, point: Vector4) -> Void {
     let ai = npc.GetAIControllerComponent();
-    let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+    let combat: wref<GameObject> = null;
+    if IsDefined(ai) {
+      combat = FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget"));
+    }
     if !IsDefined(combat) || !TandemThreats.IsPuppet(combat) {
       return;
     }
@@ -422,7 +428,10 @@ public class TandemShots {
     let i = ArrayFindFirst(this.m_holdBy, id);
     if i < 0 {
       let ai = npc.GetAIControllerComponent();
-      let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+      let combat: wref<GameObject> = null;
+      if IsDefined(ai) {
+        combat = FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget"));
+      }
       if TandemThreats.IsPuppet(combat) && TandemOwn.Entity(this.m_game, id) {
         // A free slot, else the first one's NPC is forgotten.
         let none = EntityID.FromHash(0ul);
@@ -550,7 +559,10 @@ public class TandemShots {
     // other's to the target; the right arm's aim (2: on).
     let npc = ScriptExecutionContext.GetOwner(context) as ScriptedPuppet;
     let ai = IsDefined(npc) ? npc.GetAIControllerComponent() : null;
-    let combat = IsDefined(ai) ? FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget")) : null;
+    let combat: wref<GameObject> = null;
+    if IsDefined(ai) {
+      combat = FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget"));
+    }
     let senses = IsDefined(npc) ? npc.GetSensesComponent() : null;
     let board = IsDefined(ai) ? ai.GetShootingBlackboard() : null;
     let readings = "";
@@ -801,7 +813,10 @@ public class TandemShots {
     // for ever: a pistol stands in for it.
     let shotWeapon = shot.weapon;
     let item = TweakDBInterface.GetItemRecord(shotWeapon);
-    let category = IsDefined(item) ? item.ItemCategory() : null;
+    let category: wref<ItemCategory_Record> = null;
+    if IsDefined(item) {
+      category = item.ItemCategory();
+    }
     if TDBID.IsValid(shotWeapon) && (!IsDefined(category) || NotEquals(category.Type(), gamedataItemCategory.Weapon)) {
       shotWeapon = t"Items.Preset_Lexington_Default";
     }

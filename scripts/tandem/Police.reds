@@ -483,7 +483,10 @@ public class TandemPolice {
       let chosen = TDBID.None();
       let last = TDBID.None();
       for entry in pool {
-        let character = IsDefined(entry) ? entry.CharacterRecord() : null;
+        let character: wref<Character_Record> = null;
+        if IsDefined(entry) {
+          character = entry.CharacterRecord();
+        }
         if IsDefined(character) && !TDBID.IsValid(chosen) {
           last = character.GetID();
           seen += MaxF(entry.Weight(), 0.0);
@@ -1085,7 +1088,10 @@ public class TandemPolice {
   // cooldown).
   private func TableFor(stage: Int32) -> wref<PreventionHeatTable_Record> {
     let police = this.Prevention();
-    return IsDefined(police) ? police.TandemHeatTable(stage) : null;
+    if IsDefined(police) {
+      return police.TandemHeatTable(stage);
+    }
+    return null;
   }
 
   // The spawn system only finds roads for police cars from the strategies
@@ -1200,7 +1206,10 @@ public class TandemPolice {
     let seen = 0.0;
     let chosen: wref<Vehicle_Record>;
     for entry in pool {
-      let record = IsDefined(entry) ? entry.VehicleRecord() : null;
+      let record: wref<Vehicle_Record> = null;
+      if IsDefined(entry) {
+        record = entry.VehicleRecord();
+      }
       if IsDefined(record) && !IsDefined(chosen) {
         seen += MaxF(entry.Weight(), 0.0);
         if pick <= seen {

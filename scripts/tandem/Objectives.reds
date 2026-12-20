@@ -118,7 +118,10 @@ public class TandemObjectives {
   // one's as 3 under the test); how many.
   private func SayCounters() -> Int32 {
     let counters = 0;
-    let tracked = this.m_testCounter ? this.m_journal.GetTrackedEntry() as JournalQuestObjective : null;
+    let tracked: wref<JournalQuestObjective> = null;
+    if this.m_testCounter {
+      tracked = this.m_journal.GetTrackedEntry() as JournalQuestObjective;
+    }
     let trackedHash = IsDefined(tracked) ? Cast<Uint32>(this.m_journal.GetEntryHash(tracked)) : 0u;
     let i = 0;
     while i < ArraySize(this.m_counterIds) {

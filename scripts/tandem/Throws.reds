@@ -719,7 +719,10 @@ public class TandemThrows {
   // 0.4 m lying still).
   public func OnPath(event: TandemFightEvent) -> Void {
     let copy = this.CopyOf(event.player, event.id);
-    let grenade = IsDefined(copy) ? copy.object as BaseGrenade : null;
+    let grenade: wref<BaseGrenade> = null;
+    if IsDefined(copy) {
+      grenade = copy.object as BaseGrenade;
+    }
     if !IsDefined(grenade) || copy.ended {
       return;
     }

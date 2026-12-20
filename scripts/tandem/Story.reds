@@ -2207,7 +2207,10 @@ public class TandemStorySystem extends ScriptableSystem {
   // A journal entry of a gig (street story, contract, cyberpsycho, courier).
   private func GigEntry(hash: Uint32) -> Bool {
     let entry = this.m_journal.GetEntry(hash);
-    let quest = IsDefined(entry) ? this.QuestOf(entry) : null;
+    let quest: wref<JournalEntry> = null;
+    if IsDefined(entry) {
+      quest = this.QuestOf(entry);
+    }
     if !IsDefined(quest) {
       return false;
     }

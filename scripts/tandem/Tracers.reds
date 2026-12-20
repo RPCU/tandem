@@ -49,7 +49,10 @@ public abstract class TandemTracers {
       return false;
     }
     let record = TweakDBInterface.GetWeaponItemRecord(ItemID.GetTDBID(weapon.GetItemID()));
-    let package = IsDefined(record) ? record.FxPackage() : null;
+    let package: wref<WeaponFxPackage_Record> = null;
+    if IsDefined(record) {
+      package = record.FxPackage();
+    }
     if !IsDefined(package) {
       return false;
     }

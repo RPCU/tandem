@@ -227,7 +227,10 @@ public class TandemHitsTaken {
   // clock's time now, for the tick (TakeNative).
   public static func Native(game: GameInstance, victim: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
     let hits = TandemHitsTaken.Of(game);
-    let from = IsDefined(hitEvent.attackData) ? hitEvent.attackData.GetInstigator() : null;
+    let from: wref<GameObject> = null;
+    if IsDefined(hitEvent.attackData) {
+      from = hitEvent.attackData.GetInstigator();
+    }
     if !IsDefined(hits) || !IsDefined(from) || hitEvent.attackData.HasFlag(hitFlag.DealNoDamage) {
       return;
     }

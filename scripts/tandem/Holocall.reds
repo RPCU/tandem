@@ -188,7 +188,10 @@ public class TandemHolocall {
   public static func ContactOf(game: GameInstance, contact: CName) -> wref<JournalContact> {
     let comms = TandemComms.Of(game);
     let call = IsDefined(comms) ? comms.Holocall() : null;
-    return IsDefined(call) ? call.Contact(contact) : null;
+    if IsDefined(call) {
+      return call.Contact(contact);
+    }
+    return null;
   }
 
   // A call of the game's own rings or is on (the UI_ComDevice board's: not a
@@ -515,7 +518,10 @@ private final func GetIncomingContact(phoneCallInfo: PhoneCallInformation) -> wr
 @addMethod(NewHudPhoneGameController)
 public final func TandemRinging() -> String {
   let widget = this.incomingCallElement.widget;
-  let ring = IsDefined(widget) ? widget.GetController() as IncomingCallLogicController : null;
+  let ring: wref<IncomingCallLogicController> = null;
+  if IsDefined(widget) {
+    ring = widget.GetController() as IncomingCallLogicController;
+  }
   return IsDefined(ring) ? ring.TandemName() : "";
 }
 

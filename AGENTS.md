@@ -220,6 +220,12 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `GetWorldPosition().X` from some other variable: the police forgot
   every remote V's level on the tick it was learnt (2026-11-21;
   `tools/scripts-temporaries.py`).
+- **No `c ? w : null` into a wref**: write the if
+  (`let e: wref<T> = null; if c { e = w; }`). redscript emits that `null` bare, and the VM
+  releases the wref's old object as a strong reference: in a loop it freed
+  a journal entry the journal still held, every host crashed 40 s in
+  (2026-12-20; research `re.md` §13.406; `tools/scripts-wrefnull.py`, run
+  by `scripts:check` on the compiled code).
 - **Keep `TandemSystem.RunCommand` from growing**: a test command goes in
   its domain's command file (`RideCommands.reds`, `WorldCommands.reds`,
   `PartyCommands.reds`…, out of `System.reds`, which every scenario
