@@ -449,7 +449,10 @@ bool Fires(const p::Shot &shot) {
 
 constexpr std::uint64_t kAgainUs = 10'000'000; // a rate finding repeats this seldom
 // A turret claim of ours unrefused this long is ours: the host passes no
-// other player's hands on it while we keep saying ours.
+// other player's hands on it while we keep saying ours. At least a reliable
+// message's lag (Limits::reliableLagUs): the host's refusal, TurretBusy, may
+// come that late on a lossy link while its hands, on the State channel, do
+// not (a chaos guest's claim, refused 2.2 s late, 2026-12-20).
 constexpr std::uint64_t kTurretOursUs = 1'500'000;
 constexpr std::uint64_t kTurretQuietUs = 500'000;
 // A trace's end may come this long after its PlayerHack: its upload alone
@@ -2450,7 +2453,8 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           notOurs(m.player);
           if (const auto held = m_turretsHeld.find(m.entity);
               held != m_turretsHeld.end() && !(m.flags & p::kHandsLetGo) &&
-              m_nowUs - held->second.firstUs > kTurretOursUs &&
+              m_nowUs - held->second.firstUs >
+                  std::max(kTurretOursUs, m_options.limits.reliableLagUs) &&
               m_nowUs - held->second.lastUs < kTurretQuietUs && m.player != m_self)
             Add("authority.turret-two-hands",
                 std::format("the host passed on player {}'s hands on turret {:x}, which we have "

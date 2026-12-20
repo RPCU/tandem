@@ -805,22 +805,25 @@ TEST_CASE("referee: a boss's word is its living NPC's; an AI event comes with it
 
 TEST_CASE("referee: a turret we hold is ours: the host passes no other hands on it") {
   auto guest = Guest();
-  guest.Sent(1, proto::TurretHands{.entity = 7}, kSecond);
-  guest.Sent(1, proto::TurretHands{.entity = 7}, 2 * kSecond);
-  // Within our first second and a half another may have been first (its
-  // refusal of ours on its way).
-  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 2 * kSecond);
+  // Said every 0.8 s from 1 s on.
+  std::uint64_t at = kSecond;
+  for (; at <= 5 * kSecond; at += 800'000)
+    guest.Sent(1, proto::TurretHands{.entity = 7}, at);
+  // Within a reliable message's lag (5 s) another may have been first (its
+  // refusal of ours on its way, late on a lossy link).
+  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 5 * kSecond);
   CHECK(Rules(guest).empty());
-  guest.Sent(1, proto::TurretHands{.entity = 7}, 2 * kSecond + 800'000);
-  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 2 * kSecond + 900'000);
+  for (; at <= 6 * kSecond + 600'000; at += 800'000)
+    guest.Sent(1, proto::TurretHands{.entity = 7}, at);
+  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, at - 700'000);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.turret-two-hands"});
   // Let go, or refused: another's to take.
-  guest.Sent(1, proto::TurretHands{.entity = 7, .flags = proto::kHandsLetGo}, 3 * kSecond);
-  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 3 * kSecond);
-  guest.Sent(1, proto::TurretHands{.entity = 8}, 4 * kSecond);
-  guest.Sent(1, proto::TurretHands{.entity = 8}, 6 * kSecond);
-  guest.Received(1, proto::TurretBusy{.entity = 8, .holder = 3}, 6 * kSecond);
-  guest.Received(1, proto::TurretHands{.player = 3, .entity = 8}, 6 * kSecond);
+  guest.Sent(1, proto::TurretHands{.entity = 7, .flags = proto::kHandsLetGo}, 7 * kSecond);
+  guest.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 7 * kSecond);
+  for (at = 8 * kSecond; at <= 14 * kSecond; at += 800'000)
+    guest.Sent(1, proto::TurretHands{.entity = 8}, at);
+  guest.Received(1, proto::TurretBusy{.entity = 8, .holder = 3}, 14 * kSecond);
+  guest.Received(1, proto::TurretHands{.player = 3, .entity = 8}, 14 * kSecond);
   CHECK(Rules(guest).empty());
 }
 
