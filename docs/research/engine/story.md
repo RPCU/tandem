@@ -3091,3 +3091,31 @@ last point.
   whatever its run had put in the others, up to 4096 signals per freeze's
   end. It calls `0x142c42cc0` on it after `ExecutePath` now (a hash, found
   with `CreateContext`; missing: the freeze stays off).
+
+### 13.394 A quest phase's class from its node classes: no signature holds (2026-12-19, the 3430 quest phases of the 2.51 archive cache read with `tools/archive/signals.py phases`; not run)
+
+Each phase's set of node and data classes, against the exception file's
+53 `phase` verdicts (43 world, 6 activity, 2 gig, 2 story), for each
+verdict the single class held or lacked that best tells its phases from
+every other phase [2.51-static]:
+
+| Verdict  | Listed | Best class                       | Listed hit | Others hit | Unlisted with a listed one's exact class set |
+| -------- | ------ | -------------------------------- | ---------- | ---------- | -------------------------------------------- |
+| world    | 43     | `SetControllerLightColorRequest` | 1          | 0          | 22                                           |
+| activity | 6      | `questTutorial_NodeType`         | 1          | 41         | 1                                            |
+| gig      | 2      | `questTickDelay_ConditionType`   | 1          | 211        | 0                                            |
+| story    | 2      | `SetPoliceSearchArea`            | 1          | 2          | 0                                            |
+
+No class common to all 43 world phases but the four every phase holds;
+22 unlisted phases have exactly a world phase's classes, so no rule on
+node classes (any combination) can tell them. As §13.250 by the journal's
+types: the `phase` lines stay. [2.51-static]
+
+### 13.395 A romance partner's contact, from the journal's own data: no field says so (2026-12-19, every `gameJournalContact` of the 2.51 journals read with `tools/archive/signals.py contacts`; not run)
+
+The 207 contacts carry `id`, `name`, `avatarID`, `entries`, and, set on
+some, `type` (65, all `Texter`) and `isCallableDefault` (64). The four
+`contact … host` partners (Judy, Panam, River, Kerry) keep both at their
+defaults, as 130 other contacts do (Jackie, Takemura, Rogue, Misty…): no
+field of the journal tells a romance partner's phone. With §13.23 and
+§13.347 (scenes): the `actor` and `contact` lines stay. [2.51-static]
