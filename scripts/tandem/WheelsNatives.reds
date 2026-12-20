@@ -177,6 +177,9 @@ public native class TandemWheels extends IScriptable {
   public static native func GridApart(vehicle: Uint32, cells: array<Float>) -> Float
   public static native func DentStep(vehicle: Uint32, you: Uint32, part: Bool, apart: Float) -> Int32
   public static native func DentWait() -> Float
+  // The bit of a vehicle's damage a pane of glass is said by, from its
+  // component's name (window_f 0 … window_b 5, a variant its window's); -1.
+  public static native func WindowBit(component: String) -> Int32
 }
 
 // How a vehicle another game runs is moved here (tandem/moves.hpp, its

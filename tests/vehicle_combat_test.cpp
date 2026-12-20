@@ -687,3 +687,19 @@ TEST_CASE("sent twice: one damage state, one hit, one push") {
   CHECK_FALSE(consistency::IsOneShot(proto::Gunner{}));
   CHECK_FALSE(consistency::IsOneShot(proto::Chase{}));
 }
+
+TEST_CASE("a pane of glass is said by its window's bit, a variant by its window's") {
+  CHECK(vehiclecombat::WindowBit("window_f") == 0);
+  CHECK(vehiclecombat::WindowBit("window_fl") == 1);
+  CHECK(vehiclecombat::WindowBit("window_fr") == 2);
+  CHECK(vehiclecombat::WindowBit("window_bl") == 3);
+  CHECK(vehiclecombat::WindowBit("window_br") == 4);
+  CHECK(vehiclecombat::WindowBit("window_b") == 5);
+  CHECK(vehiclecombat::WindowBit("window_bl_02_01") == 3);
+  CHECK(vehiclecombat::WindowBit("window_br_02_01") == 4);
+  CHECK(vehiclecombat::WindowBit("window_b_02") == 5);
+  CHECK(vehiclecombat::WindowBit("window_blx") == -1);
+  CHECK(vehiclecombat::WindowBit("window") == -1);
+  CHECK(vehiclecombat::WindowBit("canopy_a") == -1);
+  CHECK(vehiclecombat::WindowBit("") == -1);
+}
