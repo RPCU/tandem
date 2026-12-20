@@ -15,6 +15,7 @@ AISubActionShootWithWeapon_Record_Implementation.Update 6d2c68d5fc62 2.51
 AITicketCondition.CheckDistanceRelationToTarget 8c0cfcfc1830 2.51
 AIWeapon.Fire 7edaafec2204 2.51
 AIWeapon.SetAttackBasedOnTimeDilation 9e94f96e2a57 2.51
+ApplyLegendaryWhistleEffector.ActionOn e1b91d763316 2.51
 BackpackMainGameController.OnCloseMenu 3dbc5ff6134f 2.51
 BaseBullet.OnProjectileInitialize 3507e370c317 2.51
 BaseDestructibleDevice.OnPhysicalDestructionEvent 76bd4bc2842e 2.51
@@ -86,6 +87,7 @@ FocusModeTaggingSystem.UntagAll a37ab9f015fd 2.51
 FocusModeTaggingSystem.UntagObject 959ba0395ba9 2.51
 ForceIdleDecisions.EnterCondition 15a775c47716 ?
 ForceIdleDecisions.ToStand 21abeea82c0a ?
+ForceMoveInCombatEffector.StartMovement d93e57a54c3c 2.51
 ForceMoveInCombatWhistleEffector.ActionOn 8e9a6d7d345c 2.51
 FullscreenVendorGameController.OnHandleGlobalRelease 86c3d19d7c56 2.51
 FullscreenVendorGameController.OnSetUserData cd9e86bab7ff 2.51
@@ -253,11 +255,13 @@ ScriptedWeakspotObject.OnWeakspotDestroy 6a9a4ed5c99f ?
 SecurityLocker.OnUseSecurityLocker deb74d6b187b ?
 SecurityTurret.OnCurrentTargetAppears 665dc7eda500 2.51
 SecurityTurret.ShootStart 64f20f95508e 2.51
+SenseComponent.OnHighLevelChanged 79834e03f331 2.51
 SensorDevice.CreateLookAt ab5ccd1ab2c8 2.51
 SensorDevice.DetermineLightScanRefs ee8b39121d49 2.51
 SensorDevice.SetAsIntrestingTarget 90af5f38da71 2.51
 SensorDeviceControllerPS.OnQuestForceAttitude c0036bcedb4e ?
 SensorDeviceControllerPS.OnSetDeviceAttitude 243a2a2d0519 ?
+SetFriendlyEffector.ActionOn 4d182647f8fc 2.51
 SetTimeDilationEffector.ActionOn 4eab65007d76 2.51
 SetTopThreatToCombatTarget.SetCombatTarget 9ee77a885648 2.51
 ShardNotificationController.OnInitialize f12651fc5735 2.51
@@ -284,6 +288,9 @@ TakedownGameEffectHelper.FillTakedownData 5358c1c572e9 2.51
 TakedownReleasePreyEvents.OnEnter e011103bc677 2.51
 TakedownUtils.CleanUpGrappleState 32decf9f71db 2.51
 ThrowEvents.OnExit 413eb30a96e0 2.51
+ThrowableKnifeNPC.OnCollision 91fe454ca85a 2.51
+ThrowableKnifeNPC.OnShoot c57941a728d6 2.51
+ThrowableKnifeNPC.ReleaseKnife 511dd84b8e37 2.51
 TimeDilationHelper.SetTimeDilationWithProfile 13a9603baa38 2.51
 TimeskipGameController.Apply b9398005d787 2.51
 TimeskipGameController.Cancel d841f407e14a 2.51
