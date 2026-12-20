@@ -71,6 +71,7 @@ void Runtime::Start(proto::Body body) {
       std::lock_guard _(m_posesLock);
       m_corpses.clear();
       m_corpseArrivals.clear();
+      m_deathPoses.clear();
     }
     // Our crowd held off where another game ran the old world's street: the
     // new scripts never saw it off (Npcs.reds m_quiet), so nothing turned it
@@ -2463,6 +2464,21 @@ std::optional<proto::CorpsePose> Runtime::CorpseOf(proto::NpcId npc) {
 void Runtime::ForgetCorpse(proto::NpcId npc) {
   std::lock_guard _(m_posesLock);
   m_corpses.erase(npc);
+}
+
+void Runtime::PushDeathPose(const proto::DeathPose &pose) {
+  std::lock_guard _(m_posesLock);
+  if (m_deathPoses.size() >= 2 * proto::kMaxDeaths && !m_deathPoses.contains(pose.entity))
+    m_deathPoses.erase(m_deathPoses.begin());
+  m_deathPoses[pose.entity] = pose;
+}
+
+std::optional<proto::DeathPose> Runtime::DeathPoseOf(std::uint64_t entity) {
+  std::lock_guard _(m_posesLock);
+  const auto it = m_deathPoses.find(entity);
+  if (it == m_deathPoses.end())
+    return std::nullopt;
+  return it->second;
 }
 
 std::vector<proto::ActorPose> Runtime::TakeActorPoses() {

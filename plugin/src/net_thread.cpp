@@ -988,6 +988,9 @@ struct NetThread::Impl {
                 // A body's rest: drawn on our copy (Corpses.reds).
                 else if (const auto *corpse = std::get_if<proto::CorpsePose>(&e.message))
                   runtime.PushCorpsePose(*corpse);
+                // A ledger death's body at rest: Ledger.reds lays its body so.
+                else if (const auto *pose = std::get_if<proto::DeathPose>(&e.message))
+                  runtime.PushDeathPose(*pose);
                 else {
                   // The host's save load: forgotten here at once, not when
                   // the scripts drain the inbox (TandemFight.TakeEvents runs

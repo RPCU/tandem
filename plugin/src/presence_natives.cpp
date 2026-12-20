@@ -435,9 +435,23 @@ struct TandemPresence : Red::IScriptable {
       return "its owner's body was not told";
     if (!entity)
       return "no copy";
+    return Lay(corpse->position, corpse->bodies, entity).c_str();
+  }
+  // A ledger death's body (Ledger.reds) laid as its owner's lies, by the
+  // placed NPC's entity (DeathPose). "" when done, else why not.
+  static Red::CString LayDeathBody(Red::EntityID placed, Red::Handle<Red::ent::Entity> entity) {
+    const auto pose = Runtime::Get().DeathPoseOf(placed.hash);
+    if (!pose)
+      return "its owner's body was not told";
+    if (!entity)
+      return "no body";
+    return Lay(pose->position, pose->bodies, entity).c_str();
+  }
+  static std::string Lay(const proto::Vec3 &position, const std::vector<proto::RagdollBody> &told,
+                         Red::Handle<Red::ent::Entity> &entity) {
     std::vector<engine::RagdollBody> bodies;
-    bodies.reserve(corpse->bodies.size());
-    for (const auto &b : corpse->bodies) {
+    bodies.reserve(told.size());
+    for (const auto &b : told) {
       float q[4];
       double norm = 0;
       for (int c = 0; c < 4; ++c) {
@@ -445,15 +459,15 @@ struct TandemPresence : Red::IScriptable {
         norm += double(q[c]) * q[c];
       }
       const auto scale = norm > 0 ? static_cast<float>(1.0 / std::sqrt(norm)) : 1.f;
-      bodies.push_back({.x = corpse->position.x + b.offset[0] / 100.f,
-                        .y = corpse->position.y + b.offset[1] / 100.f,
-                        .z = corpse->position.z + b.offset[2] / 100.f,
+      bodies.push_back({.x = position.x + b.offset[0] / 100.f,
+                        .y = position.y + b.offset[1] / 100.f,
+                        .z = position.z + b.offset[2] / 100.f,
                         .i = q[0] * scale,
                         .j = q[1] * scale,
                         .k = q[2] * scale,
                         .r = norm > 0 ? q[3] * scale : 1.f});
     }
-    return engine::WriteRagdoll(entity.GetPtr(), bodies).c_str();
+    return engine::WriteRagdoll(entity.GetPtr(), bodies);
   }
   // Every other game: how far the copy's ragdoll's bodies lie from its
   // owner's told ones, the worst of them, in metres; -1 when not readable.
@@ -688,6 +702,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(SendCorpse);
   RTTI_METHOD(TakeCorpses);
   RTTI_METHOD(LayCorpse);
+  RTTI_METHOD(LayDeathBody);
   RTTI_METHOD(CorpseApart);
   RTTI_METHOD(CorpseDrift);
   RTTI_METHOD(ForgetCorpse);

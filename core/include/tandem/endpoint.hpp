@@ -998,6 +998,7 @@ public:
   // NpcDeath is never a game's to say; neither is WorldRewound (OurWorldAnew).
   const std::map<proto::NpcId, proto::NpcPlaced> &PlacedNpcs() const { return m_npcPlaced; }
   const ledger::Deaths &Deaths() const { return m_deaths; }
+  const std::map<std::uint64_t, proto::DeathPose> &DeathPoses() const { return m_deathPoses; }
   // The players in their pause menu, as this game knows them (us included).
   const std::set<proto::PlayerId> &Paused() const { return m_paused; }
   // Our V's time ability (Sandevistan...). Kept: sent now if we are in the
@@ -1755,6 +1756,7 @@ private:
   void ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner, net::PeerId except = 0);
   // An owner's word on an NPC that may be a body by now (a reaction): as
   // ShareNpc, a body's to its witnesses alone.
+  void NoteDeathPose(const proto::CorpsePose &corpse, std::vector<SessionEvent> &out);
   void ShareNpcOrBody(const proto::Message &message, proto::NpcId npc, proto::PlayerId owner,
                       net::PeerId except = 0);
   // Host: NPCs that never change owner, and until when a refused one is left alone.
@@ -2373,6 +2375,10 @@ private:
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlaced;
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlacedEarly;
   ledger::Deaths m_deaths;
+  // A ledger death's body at rest (DeathPose), by its entity; the host's
+  // map of the NPCs whose deaths it recorded to their entities.
+  std::map<std::uint64_t, proto::DeathPose> m_deathPoses;
+  std::map<proto::NpcId, std::uint64_t> m_deathOfNpc;
   // Our placed NPCs knocked out (their records go; a later death is the
   // ledger's still: the same body, killed where it lay).
   std::map<proto::NpcId, proto::NpcDeath> m_downPlaced;
