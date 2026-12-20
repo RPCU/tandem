@@ -2414,11 +2414,12 @@ public class TandemTraffic {
 
   // A vehicle of the world that is nobody's (not a player's garage car,
   // not a copy or a proxy we made, not one a player took): a car or a bike,
-  // and with avs the police's AV, never the NCART (traffic::Shareable). The
-  // share takes the MaxTac AV (police.md, item 5: its crew are seated in its
-  // proxy); what our game removes where another runs the street does not.
+  // and with avs any AV, never the NCART (traffic::Shareable). The share
+  // takes every AV (the MaxTac AV of police.md item 5, its crew seated in
+  // its proxy; a quest's; one the sectors place goes by its static id);
+  // what our game removes where another runs the street does not.
   private func Eligible(vehicle: ref<VehicleObject>, body: EntityID, entities: ref<DynamicEntitySystem>, avs: Bool) -> Bool {
-    return TandemTrafficRules.Shareable(IsDefined(vehicle as WheeledObject), IsDefined(vehicle as AVObject), IsDefined(vehicle as ncartMetroObject), IsDefined(vehicle as PreventionAVObject), vehicle.IsPrevention(), avs, vehicle.IsPlayerVehicle(), entities.IsManaged(body), ArrayContains(this.m_taken, body));
+    return TandemTrafficRules.Shareable(IsDefined(vehicle as WheeledObject), IsDefined(vehicle as AVObject), IsDefined(vehicle as ncartMetroObject), avs, vehicle.IsPlayerVehicle(), entities.IsManaged(body), ArrayContains(this.m_taken, body));
   }
 
   private func FlagsOf(vehicle: ref<VehicleObject>) -> Int32 {

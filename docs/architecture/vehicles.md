@@ -197,11 +197,18 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     (`PhysicsWakeUp`), and at the fifteenth it is teleported for good, with
     a log line (the first five). Five such bodies and none that followed:
     the whole path goes back to teleports, with a line.
-  - **Open before the velocity move could be the default**: what unseats the driver's
-    puppet in a copy that has a speed (and the rider's V then taking its
-    wheel: a copy must never be driven by a passenger's game unasked);
-    collisions of a copy with the rider's own world (damage and hits must
-    stay its owner's); the frame cost; wheels and sound, not looked at.
+  - **Not the default** (decided 2026-11-23: the kinematic body above is,
+    on three 5 min rides). What kept the velocity move from it is answered
+    there: a kinematic copy is not pushed by our world, so it ends where
+    its owner says and our world's contacts with it stay contacts (damage
+    and hits its owner's, `vehicle-combat.md`); the driver's puppet is
+    checked in its seat and seated again (the 2026-11-22 ride that put the
+    riding V at the wheel, the seat check below); its frame cost was
+    measured with the others (the tables above). Left for both: the
+    wheels' turning and the engine's sound on a copy, which no script reads
+    (no wheel getter on `WheeledObject`; the externally driven step that
+    turns them, §13.155, is not the move a copy gets): to judge by eye and
+    ear in game, a copy driven past our V (`ride-kinematic`, `drive`).
   - **Teleports** (`vehicle_move = teleport`, or a `vehicleBaseObject` that
     is not the 0xBC0 bytes measured on 2.50, or a game without the
     function: the plugin logs which once): every body that moves is teleported every
