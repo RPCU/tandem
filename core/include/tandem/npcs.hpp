@@ -232,6 +232,11 @@ bool StoryNpc(bool marked, std::int32_t affiliation, std::int32_t priority);
 // An NPC handed to us is refused when its proxy here is a corpse, its body
 // died, or our V is in another world.
 bool AdoptRefused(bool proxyDead, bool bodyDead, bool away);
+// An NPC handed to us that no community posted (another game's crowd), no
+// story character, not fighting, seated or down, joins our crowd's walk
+// (the quests' "Join Crowd" command) instead of standing where it was
+// taken over: a community's NPC keeps its record's default behaviour.
+bool JoinsCrowd(bool placed, bool story, bool fighting, bool seated, bool down);
 // A rider of a shared vehicle handed to us with it keeps its seat (it
 // drives our car now); any other seat is the giver's vehicle's.
 bool KeepsSeat(bool seated, bool street, bool mine);

@@ -834,9 +834,13 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    `did not wake up`; on 2.51 no log was kept (regions-meet passed 12-14
    and 12-16). The respawn fallback (`proxy respawned`) stays: it shows
    one frame of swap and loses the animation in progress.
-2. **An adopted ambient NPC** is no longer in a community: it stands or
-   wanders by its record's default behaviour until it leaves the shared
-   world.
+2. **An adopted ambient NPC** (another game's crowd: no placed id, no
+   story character, not fighting, seated or down; `npcs::JoinsCrowd`) is
+   sent the quests' `AIJoinCrowdCommand` when taken over (`Npcs.reds`
+   `JoinCrowd`) and walks with our crowd; not run in game (`regions-meet`
+   hands NPCs over: its `joins our crowd` debug line). A community's NPC
+   handed over is no longer in its community here: it stands or wanders by
+   its record's default behaviour until it leaves the shared world.
 3. **Twins**: by identity where the owner named one, else one to one (§3).
    Identity is `TandemPlaced.IdOf` (§14, "Which NPCs"): the NPCs of one
    community entry share an id and are paired among themselves by place.

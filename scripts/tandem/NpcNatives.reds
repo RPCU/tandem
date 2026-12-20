@@ -73,6 +73,8 @@ public native class TandemNpcRules extends IScriptable {
   // record's quest affiliation or its record's spawn priority (-1: none).
   public static native func StoryNpc(marked: Bool, affiliation: Int32, priority: Int32) -> Bool
   public static native func AdoptRefused(proxyDead: Bool, bodyDead: Bool, away: Bool) -> Bool
+  // A handed-over NPC no community posted, free, joins our crowd (npcs::JoinsCrowd).
+  public static native func JoinsCrowd(placed: Bool, story: Bool, fighting: Bool, seated: Bool, down: Bool) -> Bool
   public static native func KeepsSeat(seated: Bool, street: Bool, mine: Bool) -> Bool
   public static native func RestoreEffect(valid: Bool, worn: Bool) -> Bool
   public static native func RestoreTime(valid: Bool, remaining: Float) -> Bool
