@@ -14,6 +14,7 @@
 #include "regions.hpp"
 #include "runtime.hpp"
 
+#include "tandem/devices.hpp"
 #include "tandem/interpolation.hpp"
 #include "tandem/ledger.hpp"
 #include "tandem/regions.hpp"
@@ -225,6 +226,18 @@ struct TandemRegions : Red::IScriptable {
   static bool OwnsArea() {
     const auto you = Runtime::Get().You();
     return you != proto::kNoPlayer && Regions::Get().AreaOwner(you) == you;
+  }
+  // The game that speaks for the turrets around our V (devices::TurretSpeaker:
+  // the host, player 1, while we are linked with it; else our area's owner;
+  // 0: no session).
+  static std::uint32_t TurretSpeaker() {
+    const auto you = Runtime::Get().You();
+    if (you == proto::kNoPlayer)
+      return proto::kNoPlayer;
+    auto &regions = Regions::Get();
+    constexpr proto::PlayerId kHost = 1;
+    return devices::TurretSpeaker(you, kHost, you != kHost && regions.IsLinked(kHost),
+                                  regions.AreaOwner(you));
   }
 
   // The linked player that outranks us and whose V is within `radius` of
@@ -467,6 +480,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(Hold);
   RTTI_METHOD(AreaOwner);
   RTTI_METHOD(OwnsArea);
+  RTTI_METHOD(TurretSpeaker);
   RTTI_METHOD(CoveredBy);
   RTTI_METHOD(Covers);
   RTTI_METHOD(CrowdShare);

@@ -15,6 +15,11 @@
 //   player only): when our copy locks our V we say so, and the host's
 //   turret takes our puppet as a target. A host that says nothing of that
 //   turret for 1.5 s (it is not in its world) leaves it to our game.
+// - Guests apart from the host: the game that owns their area speaks for
+//   their turrets as the host does for its own (TandemTurrets.Speaks,
+//   devices::TurretSpeaker): its copy fires, its aim and shots go through
+//   the host to the players linked with it, and their copies' sight comes
+//   back to it. Below, "host" is whichever game speaks.
 // - Not ours: a turret the player controls, the police's (police.md), a
 //   spawned one (no id every game knows).
 // - A turret in a player's hands (the takeover quickhack, a device's
@@ -82,6 +87,8 @@ public class TandemTurrets extends ScriptableSystem {
   private let m_you: Uint32;
   private let m_cameras: array<ref<TandemCameraWatch>>;
   private let m_cameraFeeds: Int32;
+  // We speak for the turrets around our V (Speaks: the host, or a guest
+  // apart from it whose area is its own): the host's part below is ours.
   private let m_host: Bool;
   private let m_turrets: array<ref<TandemTurret>>;
   // Turrets in another player's hands, and the one in ours (said).
@@ -118,9 +125,17 @@ public class TandemTurrets extends ScriptableSystem {
     return IsDefined(ps) && !ps.IsControlledByPlayer() && !ps.IsPartOfPrevention();
   }
 
-  // Guest, linked with the host: this turret's fire is the host's to decide.
-  public static func HostFires(turret: ref<SecurityTurret>) -> Bool {
-    return TandemNative.IsStarted() && !TandemNative.IsHost() && TandemRegions.IsLinked(1u) && TandemTurrets.Follows(turret);
+  // Our game speaks for the turrets around our V (the host; a guest apart
+  // from it whose area is its own: devices::TurretSpeaker): its copies fire
+  // on their own and their aim and shots are said.
+  public static func Speaks() -> Bool {
+    return TandemNative.IsStarted() && TandemRegions.TurretSpeaker() == TandemNative.You();
+  }
+
+  // Another game speaks for this turret (the host, or the guest that owns
+  // our area apart from the host): its fire is that game's to decide.
+  public static func SpeakerFires(turret: ref<SecurityTurret>) -> Bool {
+    return TandemNative.IsStarted() && TandemRegions.TurretSpeaker() != TandemNative.You() && TandemTurrets.Follows(turret);
   }
 
   private func Find(entity: EntityID) -> ref<TandemTurret> {
@@ -156,11 +171,7 @@ public class TandemTurrets extends ScriptableSystem {
   public func Update(you: Uint32, now: Float) -> Void {
     let shots = TandemStreaming.TakePoints(TandemPointKind.DeviceShot());
     let aims = TandemStreaming.TakePoints(TandemPointKind.DeviceAim());
-    if this.m_you != you {
-      this.Release();
-      this.m_you = you;
-      this.m_host = you != 0u && TandemNative.IsHost();
-    }
+    this.Role(you);
     if you == 0u {
       return;
     }
@@ -187,6 +198,17 @@ public class TandemTurrets extends ScriptableSystem {
         this.PollGuest(now);
         this.WatchCameras();
       }
+    }
+  }
+
+  // Who we are, and whether we speak for our turrets: a change gives every
+  // copy back to its game first.
+  private func Role(you: Uint32) -> Void {
+    let speaks = you != 0u && TandemTurrets.Speaks();
+    if this.m_you != you || NotEquals(this.m_host, speaks) {
+      this.Release();
+      this.m_you = you;
+      this.m_host = speaks;
     }
   }
 
@@ -479,7 +501,7 @@ public class TandemTurrets extends ScriptableSystem {
         }
       }
       let follows = IsDefined(turret) && IsDefined(ours) && turret.GetCurrentlyFollowedTarget() == ours;
-      let has = follows && TandemTurrets.HostFires(turret);
+      let has = follows && TandemTurrets.SpeakerFires(turret);
       if known.seen && !has {
         known.seen = false;
         TandemObjects.Fire(known.entity, 4, 0u, 0u, EntityID.FromHash(0ul), Vector4(0.0, 0.0, 0.0, 1.0));
@@ -622,11 +644,13 @@ public class TandemTurrets extends ScriptableSystem {
       this.Refused(event, now);
       return;
     }
-    if this.m_host {
-      if event.value == 3 || event.value == 4 {
+    // The endpoint passes us another copy's sight only when we speak, and
+    // the speaker's fire only when it is not us (devices::HearsFire).
+    if event.value == 3 || event.value == 4 {
+      if this.m_host {
         this.OnSeen(event.entity, event.player, event.value == 3);
       }
-    } else if event.value <= 2 {
+    } else if event.value <= 2 && !this.m_host {
       this.OnHostFire(event, now);
     }
   }
@@ -1271,7 +1295,7 @@ private final func ShootStart() -> Void {
   if this.TandemInHands() && !TandemStreaming.IsPassing(this.GetEntityID()) {
     return;
   }
-  if !this.m_tandemOwnFire && !TandemStreaming.IsPassing(this.GetEntityID()) && TandemTurrets.HostFires(this) {
+  if !this.m_tandemOwnFire && !TandemStreaming.IsPassing(this.GetEntityID()) && TandemTurrets.SpeakerFires(this) {
     let target = this.GetCurrentlyFollowedTarget();
     if IsDefined(target) {
       TandemStreaming.QueuePoint(TandemPointKind.DeviceAim(), this.GetEntityID(), target.GetEntityID(), n"None", target.GetWorldPosition(), 3);
@@ -1295,11 +1319,12 @@ protected cb func OnTargetLocked(evt: ref<TargetLockedEvent>) -> Bool {
   return result;
 }
 
-// Host: our turret turned to a target (queued: said on the tick).
+// Host (or a guest that speaks for its turrets, apart from the host): our
+// turret turned to a target (queued: said on the tick).
 @wrapMethod(SecurityTurret)
 public func OnCurrentTargetAppears(target: wref<GameObject>) -> Void {
   wrappedMethod(target);
-  if TandemNative.IsStarted() && TandemNative.IsHost() && IsDefined(target) && TandemTurrets.Follows(this) {
+  if TandemTurrets.Speaks() && IsDefined(target) && TandemTurrets.Follows(this) {
     TandemStreaming.QueuePoint(TandemPointKind.DeviceAim(), this.GetEntityID(), target.GetEntityID(), n"None", target.GetWorldPosition(), 1);
   }
 }

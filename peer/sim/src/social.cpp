@@ -378,11 +378,14 @@ void Social::Devices(std::uint64_t nowUs, const Scene &scene, const SimV &v, Out
     Hit("device.hack");
   }
   // The host's security turret: it aims at a guest's V near it and fires;
-  // a guest's copy says when it has locked its own V.
+  // a guest's copy says when it has locked its own V. A guest apart from
+  // the host that speaks for its area's turrets (v55) aims and fires too.
   if (nowUs < m_nextTurretUs)
     return;
   m_nextTurretUs = nowUs + kSecond;
-  if (m_config.host) {
+  if (!m_config.host && !scene.speaksForTurrets)
+    m_turretAim = p::kNoPlayer; // the host, or another, speaks now
+  if (m_config.host || scene.speaksForTurrets) {
     proto::PlayerId target = p::kNoPlayer;
     for (const auto &[id, player] : scene.players)
       if (player.Present() && player.life == p::Life::Up &&
@@ -395,7 +398,7 @@ void Social::Devices(std::uint64_t nowUs, const Scene &scene, const SimV &v, Out
                                    .kind = p::DeviceFireKind::Aim,
                                    .target = at,
                                    .at = player->position}});
-      Hit("device.turret-aim");
+      Hit(m_config.host ? "device.turret-aim" : "device.turret-speaker");
       if (m_random.Chance(0.5)) {
         out.push_back({p::DeviceFire{.entity = kSecurityTurret,
                                      .kind = p::DeviceFireKind::Shot,
@@ -409,7 +412,8 @@ void Social::Devices(std::uint64_t nowUs, const Scene &scene, const SimV &v, Out
       Hit("device.turret-idle");
     }
     m_turretAim = target;
-  } else {
+  }
+  if (!m_config.host) {
     const bool sees = self.life == p::Life::Up && self.place == p::Place::City &&
                       Distance(self.position, kTurretAt) < 25.f;
     if (sees != m_turretSeen) {

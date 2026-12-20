@@ -93,6 +93,10 @@ public native class TandemRegions extends IScriptable {
   // player's region (docs/architecture/regions.md, the area owner).
   public static native func AreaOwner(player: Uint32) -> Uint32
   public static native func OwnsArea() -> Bool
+  // The game that speaks for the turrets around our V: the host's while we
+  // are linked with it, else our area's owner (devices.md, "A device's
+  // fire"; 0: no session).
+  public static native func TurretSpeaker() -> Uint32
   // The linked player that outranks us and whose V is within `radius` of
   // this point (0: none). 2147483648 + player: one that outranks us has not
   // been placed yet: wait before deciding.
