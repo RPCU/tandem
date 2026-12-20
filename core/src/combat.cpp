@@ -159,6 +159,16 @@ bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTa
   return false;
 }
 
+GrabStep OwnersGrab(bool ownerDecides, bool landed, float age) {
+  if (!ownerDecides || landed)
+    return GrabStep::Send;
+  return age < kOwnersGrabWindow ? GrabStep::Hold : GrabStep::Drop;
+}
+
+bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t missesInARow) {
+  return ownerGrabOn && puppetHasCapsule && missesInARow < kGrabMissesToFallBack;
+}
+
 bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool defended) {
   if (KeepsProxyHit(onOurV, ourVGrabbed))
     return true;

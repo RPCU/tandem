@@ -252,6 +252,15 @@ constexpr Info kCatalogue[] = {
     {"taken car copied", Degraded, Fallback,
      "a partner got into a street car whose taking we never heard: a copy of its car stands in "
      "that car's place"},
+    // A boss's grab of a remote V not decided by the owner's sweep
+    // (combat::OwnersGrab: owner_grab = off, a puppet without V's capsule,
+    // its capsule never found), and one so decided that missed our V here.
+    {"boss grab handed", Degraded, State,
+     "a boss's grab of another player is played on their game only: our boss does not hold "
+     "their body"},
+    {"boss grab missed", Degraded, Fallback,
+     "a boss's grab its owner's game decided missed our V here: the others see our V held, we "
+     "do not"},
 };
 
 std::size_t OrderOf(std::string_view id) {

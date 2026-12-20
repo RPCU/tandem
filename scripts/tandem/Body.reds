@@ -56,6 +56,13 @@ public class TandemBodies {
   // tandem.ini native_prompts, read at the start (the graft runs on job
   // threads): off, a body gets no interaction component from its donor.
   private let m_interactive: Bool;
+  // Our V's hit capsule (its HitPhysicalQueryMesh: an entColliderComponent
+  // of the preset "Player Hitbox", the one shape a boss's grab sweeps for:
+  // research §13.398), copied from our V at the start, before any puppet is
+  // built: each puppet carries it as CapsuleName(), off but while a boss of
+  // ours grabs at it (Grabs.reds). None: our V had none (such a grab is
+  // handed over at once).
+  private let m_capsule: ref<IComponent>;
 
   public static func FemaleRecord() -> String {
     return "Character.TandemPuppetWa";
@@ -69,6 +76,7 @@ public class TandemBodies {
     this.m_game = game;
     this.m_active = true;
     this.m_interactive = NotEquals(TandemNative.Setting("native_prompts"), "off");
+    this.m_capsule = TandemBodies.CopyCapsule(GetPlayer(game));
     this.m_startedAt = this.Now();
     this.m_female = new TandemDonor();
     this.m_female.record = "Character.TandemDonorWa";
@@ -180,10 +188,12 @@ public class TandemBodies {
       this.Graft("female", this.m_female, components);
       this.MakeVisible("female", this.m_female, builder);
       this.MakeInteractive("female", this.m_female, builder, components);
+      this.GiveCapsule("female", builder);
     } else if Equals(id, TDBID.Create(TandemBodies.MaleRecord())) {
       this.Graft("male", this.m_male, components);
       this.MakeVisible("male", this.m_male, builder);
       this.MakeInteractive("male", this.m_male, builder, components);
+      this.GiveCapsule("male", builder);
     }
   }
 
@@ -289,6 +299,59 @@ public class TandemBodies {
     }
     builder.GetTemplate().AddComponent(donor.interaction.Clone() as IComponent);
     TandemNative.Log(s"body: \(body) body given \(donor.record)'s Interaction component");
+  }
+
+  // A puppet is found by a boss's grab as its V is by it: our V's own hit
+  // capsule, cloned into the body being built (Grabs.reds arms it).
+  private func GiveCapsule(body: String, builder: ref<EntityBuilderWrapper>) -> Void {
+    if !IsDefined(this.m_capsule) {
+      TandemNative.Log(s"body: no hit capsule of our V for the \(body) body: a boss's grab at it is handed over at once");
+      return;
+    }
+    builder.GetTemplate().AddComponent(this.m_capsule.Clone() as IComponent);
+    TandemNative.Log(s"body: \(body) body given our V's hit capsule (off but while a boss of ours grabs at it)");
+  }
+
+  public static func CapsuleName() -> CName {
+    return n"TandemGrabCapsule";
+  }
+
+  // Our V's HitPhysicalQueryMesh (V's first-person template: a capsule of
+  // the preset "Player Hitbox", query only), copied under CapsuleName()
+  // with an id of its own. None: our V has none.
+  private static func CopyCapsule(player: ref<PlayerPuppet>) -> ref<IComponent> {
+    if !IsDefined(player) {
+      return null;
+    }
+    let components = player.GetComponents();
+    for component in components {
+      if Equals(component.GetName(), n"HitPhysicalQueryMesh") && IsDefined(component as ColliderComponent) {
+        let copy = component.Clone() as IComponent;
+        if IsDefined(copy) {
+          copy.name = TandemBodies.CapsuleName();
+          copy.id = CreateCRUID(8390047925839868263ul);
+          TandemNative.Log("body: our V's hit capsule copied for the puppets");
+        }
+        return copy;
+      }
+    }
+    TandemNative.Log("body: our V has no hit capsule (HitPhysicalQueryMesh): none for the puppets");
+    return null;
+  }
+
+  // A puppet's copy of our V's capsule (GiveCapsule). None: not a puppet,
+  // or built without it.
+  public static func Capsule(body: ref<Entity>) -> ref<ColliderComponent> {
+    if !IsDefined(body) {
+      return null;
+    }
+    let components = body.GetComponents();
+    for component in components {
+      if Equals(component.GetName(), TandemBodies.CapsuleName()) {
+        return component as ColliderComponent;
+      }
+    }
+    return null;
   }
 
   private func Graft(body: String, donor: ref<TandemDonor>, components: array<ref<IComponent>>) -> Void {

@@ -88,6 +88,9 @@ public class TandemShots {
   private let m_ownShots: Int32;
   private let m_ownHits: Int32;
   private let m_unseen: Bool;
+  // A boss's grab of a remote V (Grabs.reds): its slots too exist before
+  // this object is published.
+  private let m_grabs: ref<TandemGrabs>;
 
   public static func AnnouncedSlots() -> Int32 {
     return 128;
@@ -126,6 +129,13 @@ public class TandemShots {
     ArrayResize(this.m_logged, TandemShots.LoggedSlots());
     this.EmptySlots();
     this.EmptyLogged();
+    let grabs = new TandemGrabs();
+    grabs.Start(game);
+    this.m_grabs = grabs;
+  }
+
+  public func Grabs() -> ref<TandemGrabs> {
+    return this.m_grabs;
   }
 
   // Every slot empty, sizes kept (the tick, a session's end, a test reset).
@@ -310,27 +320,16 @@ public class TandemShots {
 
   // The attacks of NPCs we run at a puppet that only its V's game lands
   // (Threats.reds queues them from the AI's job thread): a boss's grab,
-  // whose sweep finds the Player collision layer alone, never a puppet
-  // (research §13.234). Handed to that V's game as a shot is
-  // (NpcShotAt, kShotAtMelee 4), whose proxy makes it at its V with the
-  // AI's own sub action (Grab, below): the hit, its effects and the paired
+  // whose sweep finds the Player collision layer alone (research §13.234):
+  // decided by our sweep on the puppet's capsule, or handed at once
+  // (Grabs.reds). Handed to that V's game as a shot is (NpcShotAt,
+  // kShotAtMelee 4), whose proxy makes it at its V with the AI's own sub
+  // action (Grab, below): the hit, its effects and V's half of the paired
   // finisher are that game's, as vanilla's at its player.
   private func HandAttacks() -> Void {
-    let attacks = TandemFight.TakeHandedAttacks();
-    if ArraySize(attacks) == 0 {
-      return;
-    }
     let system = this.System();
-    if !IsDefined(system) {
-      return;
-    }
-    for attack in attacks {
-      let player = system.PlayerOfPuppet(attack.target);
-      let npc = TandemOwn.Entity(this.m_game, attack.npc) ? system.SharedNpcOf(attack.npc) : 0u;
-      if player != 0u && npc != 0u {
-        TandemNative.SendShotAt(player, npc, attack.action, TDBID.None(), 0.0, 0, 1.0, 4);
-        TandemNative.LogDebug(s"shots: npc \(npc)'s \(TandemNames.Of(attack.action)) at player \(player) handed to their game (its sweep finds a player alone, never a puppet)");
-      }
+    if IsDefined(system) && IsDefined(this.m_grabs) {
+      this.m_grabs.Tick(system, this.Now());
     }
   }
 
@@ -929,7 +928,9 @@ public class TandemShots {
   }
 
   // A grab handed to us (kShotAtMelee): the owner's NPC made it at our
-  // puppet, where its sweep finds nothing (research §13.234). Our proxy of
+  // puppet, at once (its sweep finds no puppet but by its capsule, research
+  // §13.234) or once its sweep found the puppet's capsule there
+  // (kShotAtLanded: its boss plays its half with our puppet). Our proxy of
   // that NPC makes it at our V with the AI's own sub action, vanilla's
   // AttackWithWeapon in the proxy's behaviour context: its sweep meets our
   // V, and the hit (its effects kept as the pair's: TandemCombat.HeldInGrab)
@@ -959,6 +960,11 @@ public class TandemShots {
     }
     let outcome = AISubActionAttackWithWeapon_Record_Implementation.AttackWithWeapon(context, record);
     TandemNative.LogDebug(s"shots: npc \(shot.npc)'s \(TandemNames.Of(shot.attack)) at us made by its proxy, \(Vector4.Distance(proxy.GetWorldPosition(), player.GetWorldPosition())) m from our V: \(EnumInt(outcome))");
+    // Decided on its owner's game (kShotAtLanded 8): our V must play its
+    // half, which only this grab's finisher plays (Grabs.reds Watch).
+    if (shot.flags & 8) != 0 && IsDefined(this.m_grabs) {
+      this.m_grabs.Watch(shot.npc, this.Now());
+    }
     return true;
   }
 

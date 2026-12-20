@@ -479,6 +479,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-placed-entry-shared", "an NPC matched with its own copy in each game (it may show twice)");
     this.Text("Tandem-Degraded-Id-corpse-pose", "a body lying as its owner's lies (it lies as its own fall left it)");
     this.Text("Tandem-Degraded-Id-boss-state", "a boss in the same phase and with the same broken plates as for its host (it shows its own)");
+    this.Text("Tandem-Degraded-Id-boss-grab-handed", "a boss's grab of another player shown on your screen (played on theirs only)");
+    this.Text("Tandem-Degraded-Id-boss-grab-missed", "a boss's grab its host decided, played on your V (it missed you here)");
     this.Text("Tandem-Degraded-Id-body-incomplete", "a player's body is missing a part");
     this.Text("Tandem-Degraded-Id-workspot-not-entered", "an NPC could not take its work spot");
     this.Text("Tandem-Degraded-Id-workspot-unread", "what an NPC sits or leans on, read for the others");
@@ -1171,6 +1173,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-placed-entry-shared", "un PNJ apparié à sa propre copie dans chaque jeu (il peut apparaître deux fois)");
     this.Text("Tandem-Degraded-Id-corpse-pose", "un corps couché comme celui de son propriétaire (il reste comme sa chute l'a laissé)");
     this.Text("Tandem-Degraded-Id-boss-state", "un boss dans la même phase et avec les mêmes plaques brisées que chez son hôte (il montre les siennes)");
+    this.Text("Tandem-Degraded-Id-boss-grab-handed", "la saisie d'un autre joueur par un boss, sur votre écran (jouée sur le sien seulement)");
+    this.Text("Tandem-Degraded-Id-boss-grab-missed", "une saisie de boss décidée par son hôte, jouée sur votre V (elle vous a manqué ici)");
     this.Text("Tandem-Degraded-Id-body-incomplete", "il manque un élément au corps d'un joueur");
     this.Text("Tandem-Degraded-Id-workspot-not-entered", "un PNJ n'a pas pu prendre son poste d'activité");
     this.Text("Tandem-Degraded-Id-workspot-unread", "ce sur quoi un PNJ est assis ou appuyé, lu pour les autres");

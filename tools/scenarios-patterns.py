@@ -109,7 +109,8 @@ NONZERO = r"-?[1-9][0-9]*"
 # hostworld-leave waited for "upgraded 2.00", 2026-11-30).
 PREC = r"-?[0-9]+(?:\.[0-9]*[1-9])?"
 NUMBERS = {INT: "an Int", FLOAT: "a Float (six decimals)", NONZERO: "an Int, not 0", PREC: "FloatToStringPrec's (no trailing zeros)"}
-LONGEST = 48000  # a value's regex beyond this gives up its longest alternatives (LOST)
+LONGEST = 50000  # a value's regex beyond this gives up its longest alternatives (LOST)
+# (48000 until Text.reds's 2026-12-20 keys: the text probe's every text crossed it)
 # A value too long to follow (LONGEST): a wildcard spelt apart, so that a
 # match that needs its words is told from one that does not (unproven).
 LWORD = r"[^\n ]*[^\n :]"

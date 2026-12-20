@@ -67,6 +67,7 @@ struct TandemHandedAttack {
   Red::EntityID npc;
   Red::EntityID target;
   Red::TweakDBID action; // the AISubActionAttackWithWeapon record
+  bool landed;           // its hit found the puppet's capsule here (combat::OwnersGrab)
 };
 
 namespace {
@@ -433,12 +434,18 @@ struct TandemFight : Red::IScriptable {
     Combat::Get().QueueHandedAttack(
         {.npc = npc.hash, .target = target.hash, .action = action.value});
   }
+  // Any thread (the damage pipeline's job): such an attack's hit found the
+  // puppet's capsule here (combat::OwnersGrab), queued for the same tick.
+  static void QueueGrabLanded(Red::EntityID npc, Red::EntityID target) {
+    Combat::Get().QueueHandedAttack({.npc = npc.hash, .target = target.hash, .landed = true});
+  }
   static Red::DynArray<TandemHandedAttack> TakeHandedAttacks() {
     Red::DynArray<TandemHandedAttack> out;
     for (const auto &attack : Combat::Get().TakeHandedAttacks())
       out.PushBack({.npc = Red::EntityID(attack.npc),
                     .target = Red::EntityID(attack.target),
-                    .action = Red::TweakDBID(attack.action)});
+                    .action = Red::TweakDBID(attack.action),
+                    .landed = attack.landed});
     return out;
   }
   // Owner: our NPC's scripted kill of `player`'s V (proto::ScriptedKill).
@@ -597,6 +604,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemHandedAttack, "TandemHandedAttack", {
   RTTI_PROPERTY(npc);
   RTTI_PROPERTY(target);
   RTTI_PROPERTY(action);
+  RTTI_PROPERTY(landed);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
@@ -628,6 +636,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(TakeBossAiEvents);
   RTTI_METHOD(TakeBossKills);
   RTTI_METHOD(QueueHandedAttack);
+  RTTI_METHOD(QueueGrabLanded);
   RTTI_METHOD(TakeHandedAttacks);
   RTTI_METHOD(SendScriptedKill);
   RTTI_METHOD(SendNpcDefeat);

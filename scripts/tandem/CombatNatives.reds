@@ -86,11 +86,14 @@ public native struct TandemBossKill {
 }
 
 // An attack of an NPC of ours at a puppet that only that V's game lands
-// (Shots.reds hands it over): the AI's sub action that made it.
+// (Shots.reds hands it over): the AI's sub action that made it. `landed`:
+// instead, such an attack's hit found the puppet's capsule here
+// (TandemCombatRules.OwnersGrab), no action.
 public native struct TandemHandedAttack {
   native let npc: EntityID;
   native let target: EntityID;
   native let action: TweakDBID;
+  native let landed: Bool;
 }
 
 public native class TandemFight extends IScriptable {
@@ -140,6 +143,9 @@ public native class TandemFight extends IScriptable {
   // Any thread: an attack of ours at a puppet that only its V's game lands,
   // queued for the tick (Shots.reds).
   public static native func QueueHandedAttack(npc: EntityID, target: EntityID, action: TweakDBID)
+  // Any thread (the damage pipeline): such an attack's hit found the
+  // puppet's capsule here, queued for the same tick.
+  public static native func QueueGrabLanded(npc: EntityID, target: EntityID)
   public static native func TakeHandedAttacks() -> array<TandemHandedAttack>
   // Owner: our NPC's scripted kill of that player's V (ScriptedKill).
   public static native func SendScriptedKill(player: Uint32, npc: Uint32, position: Vector4)
@@ -196,8 +202,17 @@ public native class TandemCombatRules extends IScriptable {
   public static native func InPairedGrab(grabTag: Bool, grabAttack: Bool, heldByItsGrab: Bool) -> Bool
   // The NPC's owner: an attack of ours (its record's effect name and tag)
   // that only its target's game lands: a grab whose sweep finds a player
-  // alone, never a puppet. Handed to that V's game (NpcShotAt, melee).
+  // alone, a puppet only by V's capsule (OwnersGrab). Handed to that V's
+  // game (NpcShotAt, melee).
   public static native func OnlyTargetsGameLands(effectName: CName, effectTag: CName) -> Bool
+  // The NPC's owner: a boss's grab at a puppet, each tick until decided: 0
+  // hand it to that V's game (landed here, or not ours to decide), 1 hold
+  // (its sweep may still find the puppet's capsule), 2 drop (it missed).
+  public static native func OwnersGrab(ownerDecides: Bool, landed: Bool, age: Float) -> Int32
+  // The NPC's owner: whether our own sweep decides a boss's grab at a puppet
+  // (owner_grab on, the puppet carries V's capsule, fewer than 3 misses in a
+  // row).
+  public static native func OwnerDecidesGrab(ownerGrabOn: Bool, puppetHasCapsule: Bool, missesInARow: Int32) -> Bool
   // Guest: a stage of a proxy's own hit run here (0 damage, 1 hit reaction,
   // 2 status effects and returned damage): all for a paired grab's blow;
   // else no damage nor effects, and on our V a reaction only once defended.

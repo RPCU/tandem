@@ -1,0 +1,329 @@
+// A boss's grab of another player's V (docs/architecture/bosses.md, "A
+// boss's grab"; research combat.md §13.398). The grab's sweep finds the
+// Player collision layer alone (§13.234): our V's hit capsule, and the
+// copy of it every puppet carries (Body.reds), off but while a boss of ours
+// grabs at that puppet. The NPC's owner decides (combat::OwnersGrab): its
+// own sweep finds the puppet or misses it as it would our V; one that
+// landed puts our boss in its half of the finisher pair with the puppet
+// (the engine's own: an NPC target is played as one) and is handed to that
+// V's game (NpcShotAt, kShotAtMelee | kShotAtLanded), whose proxy makes it
+// at its V: only a finisher there plays V's half (a first-person
+// workspot), which the puppet here shows by the pose stream (fpp-poses.md,
+// "A pair with an NPC"). One that missed is made on no game. Without the
+// capsule (owner_grab = off, a puppet built without it, three misses in a
+// row: never found) a grab is handed at once, as before (degradation
+// "boss grab handed").
+// The tick (Shots.Tick) runs all of it but HeldBy, which the damage
+// pipeline reads from its jobs: fixed slots, written on the tick only.
+public class TandemGrabs {
+  private let m_game: GameInstance;
+  private let m_ownerGrab: Bool;
+  // The owner: grabs of ours at a puppet waiting for our sweep's word.
+  private let m_npc: array<EntityID>;
+  private let m_target: array<EntityID>;
+  private let m_action: array<TweakDBID>;
+  private let m_since: array<Float>;
+  private let m_landed: array<Bool>;
+  // Puppets whose capsule we put on, and when the others were last put off.
+  private let m_armed: array<EntityID>;
+  private let m_idleAt: Float;
+  // This session's grabs in a row that missed.
+  private let m_misses: Int32;
+  // "boss grab handed" registered (or chosen).
+  private let m_handed: Bool;
+  // The pairs a grab of ours that landed holds: the puppet, our NPC, since
+  // when. Fixed slots (HeldSlots()), written on the tick, read by the damage
+  // pipeline's jobs (HeldBy).
+  private let m_heldPuppet: array<EntityID>;
+  private let m_heldBy: array<EntityID>;
+  private let m_heldSince: array<Float>;
+  // A grab its owner decided, made by our proxy at our V: watched until our
+  // V is in its half (any workspot), until m_watchUntil.
+  private let m_watchNpc: Uint32;
+  private let m_watchUntil: Float;
+
+  public static func HeldSlots() -> Int32 {
+    return 8;
+  }
+
+  // How long our V may take to be in a decided grab's half.
+  public static func WatchSeconds() -> Float {
+    return 2.5;
+  }
+
+  // The longest a pair of ours holds a puppet (its blows): past it, over.
+  public static func HeldSeconds() -> Float {
+    return 20.0;
+  }
+
+  // Before Shots() publishes it: the slots exist before a job reads them.
+  public func Start(game: GameInstance) -> Void {
+    this.m_game = game;
+    this.m_ownerGrab = NotEquals(TandemNative.Setting("owner_grab"), "off");
+    ArrayResize(this.m_heldPuppet, TandemGrabs.HeldSlots());
+    ArrayResize(this.m_heldBy, TandemGrabs.HeldSlots());
+    ArrayResize(this.m_heldSince, TandemGrabs.HeldSlots());
+    let none = EntityID.FromHash(0ul);
+    let i = 0;
+    while i < ArraySize(this.m_heldPuppet) {
+      this.m_heldPuppet[i] = none;
+      this.m_heldBy[i] = none;
+      this.m_heldSince[i] = 0.0;
+      i += 1;
+    }
+    if !this.m_ownerGrab {
+      this.m_handed = true;
+      TandemDegraded.Chosen("boss grab handed", "tandem.ini owner_grab = off");
+    }
+  }
+
+  // Every frame (Shots.Tick): what the AI's attacks (Threats.reds) and the
+  // damage pipeline (OwnsHit) queued, then each grab still waiting.
+  public func Tick(system: ref<TandemSystem>, now: Float) -> Void {
+    let attacks = TandemFight.TakeHandedAttacks();
+    for attack in attacks {
+      if attack.landed {
+        this.Landed(attack);
+      } else {
+        this.Started(attack, system, now);
+      }
+    }
+    let i = ArraySize(this.m_npc) - 1;
+    while i >= 0 {
+      let step = TandemCombatRules.OwnersGrab(true, this.m_landed[i], now - this.m_since[i]);
+      if step != 1 {
+        this.Decide(i, step == 0, system, now);
+        ArrayErase(this.m_npc, i);
+        ArrayErase(this.m_target, i);
+        ArrayErase(this.m_action, i);
+        ArrayErase(this.m_since, i);
+        ArrayErase(this.m_landed, i);
+      }
+      i -= 1;
+    }
+    this.Disarm(system, now);
+    this.EndPairs(now);
+    this.Watched(now);
+  }
+
+  // A grab of ours starts at a puppet: armed for our sweep, or handed at
+  // once when the puppet's capsule cannot decide it.
+  private func Started(attack: TandemHandedAttack, system: ref<TandemSystem>, now: Float) -> Void {
+    let player = system.PlayerOfPuppet(attack.target);
+    let npc = TandemOwn.Entity(this.m_game, attack.npc) ? system.SharedNpcOf(attack.npc) : 0u;
+    if player == 0u || npc == 0u || this.Pending(attack.npc, attack.target) >= 0 {
+      return;
+    }
+    let capsule = TandemBodies.Capsule(GameInstance.FindEntityByID(this.m_game, attack.target));
+    if !TandemCombatRules.OwnerDecidesGrab(this.m_ownerGrab, IsDefined(capsule), this.m_misses) {
+      this.SayHanded(player, IsDefined(capsule));
+      this.Send(player, npc, attack.action, false);
+      return;
+    }
+    capsule.Toggle(true);
+    if !ArrayContains(this.m_armed, attack.target) {
+      ArrayPush(this.m_armed, attack.target);
+    }
+    ArrayPush(this.m_npc, attack.npc);
+    ArrayPush(this.m_target, attack.target);
+    ArrayPush(this.m_action, attack.action);
+    ArrayPush(this.m_since, now);
+    ArrayPush(this.m_landed, false);
+    TandemNative.LogDebug(s"grabs: npc \(npc)'s \(TandemNames.Of(attack.action)) at player \(player)'s puppet: its capsule on, our sweep decides");
+  }
+
+  // Its hit found the puppet's capsule (OwnsHit, the damage pipeline).
+  private func Landed(attack: TandemHandedAttack) -> Void {
+    let i = this.Pending(attack.npc, attack.target);
+    if i >= 0 {
+      this.m_landed[i] = true;
+    }
+  }
+
+  private func Pending(npc: EntityID, target: EntityID) -> Int32 {
+    let i = 0;
+    while i < ArraySize(this.m_npc) {
+      if this.m_npc[i] == npc && this.m_target[i] == target {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  // Landed: held here, handed to that V's game. Missed: made nowhere.
+  private func Decide(i: Int32, landed: Bool, system: ref<TandemSystem>, now: Float) -> Void {
+    let player = system.PlayerOfPuppet(this.m_target[i]);
+    let npc = system.SharedNpcOf(this.m_npc[i]);
+    if landed {
+      this.m_misses = 0;
+      this.Hold(this.m_target[i], this.m_npc[i], now);
+      if player != 0u && npc != 0u {
+        this.Send(player, npc, this.m_action[i], true);
+      }
+      TandemNative.Log(s"grabs: npc \(npc)'s grab landed on player \(player)'s puppet here: our boss plays its half with the puppet, their game plays their V's");
+      return;
+    }
+    this.m_misses += 1;
+    TandemNative.Log(s"grabs: npc \(npc)'s grab missed player \(player)'s puppet here (\(this.m_misses) in a row): made on no game");
+    if !TandemCombatRules.OwnerDecidesGrab(this.m_ownerGrab, true, this.m_misses) {
+      this.SayHanded(player, true);
+    }
+  }
+
+  private func Send(player: Uint32, npc: Uint32, action: TweakDBID, landed: Bool) -> Void {
+    TandemNative.SendShotAt(player, npc, action, TDBID.None(), 0.0, 0, 1.0, landed ? 12 : 4);
+    TandemNative.LogDebug(s"shots: npc \(npc)'s \(TandemNames.Of(action)) at player \(player) handed to their game (\(landed ? "it landed on their puppet here" : "not decided here"))");
+  }
+
+  private func SayHanded(player: Uint32, capsule: Bool) -> Void {
+    if this.m_handed {
+      return;
+    }
+    this.m_handed = true;
+    let why = capsule ? s"\(this.m_misses) grabs in a row missed player \(player)'s puppet: its capsule is not found" : s"player \(player)'s puppet carries no hit capsule of our V";
+    TandemDegraded.State("boss grab handed", why);
+  }
+
+  // A pair of ours holds the puppet: in a free slot, or the oldest one's.
+  private func Hold(puppet: EntityID, npc: EntityID, now: Float) -> Void {
+    if ArraySize(this.m_heldSince) == 0 {
+      return;
+    }
+    let pick = 0;
+    let i = 0;
+    while i < ArraySize(this.m_heldSince) {
+      if this.m_heldSince[i] < this.m_heldSince[pick] {
+        pick = i;
+      }
+      i += 1;
+    }
+    this.m_heldPuppet[pick] = puppet;
+    this.m_heldBy[pick] = npc;
+    this.m_heldSince[pick] = now;
+  }
+
+  // A pair is over once our boss is out of its workspot (after a second),
+  // or past HeldSeconds().
+  private func EndPairs(now: Float) -> Void {
+    let spots = GameInstance.GetWorkspotSystem(this.m_game);
+    let none = EntityID.FromHash(0ul);
+    let i = 0;
+    while i < ArraySize(this.m_heldSince) {
+      if this.m_heldSince[i] > 0.0 {
+        let age = now - this.m_heldSince[i];
+        let npc = GameInstance.FindEntityByID(this.m_game, this.m_heldBy[i]) as GameObject;
+        let out = !IsDefined(npc) || !spots.IsActorInWorkspot(npc);
+        if age > TandemGrabs.HeldSeconds() || (age > 1.0 && out) {
+          TandemNative.LogDebug(s"grabs: our npc's pair with a puppet is over after \(age) s");
+          this.m_heldPuppet[i] = none;
+          this.m_heldBy[i] = none;
+          this.m_heldSince[i] = 0.0;
+        }
+      }
+      i += 1;
+    }
+  }
+
+  // Our pair holds this puppet (Bosses.reds Paired: no fallback then).
+  public func Holds(puppet: EntityID) -> Bool {
+    let i = 0;
+    while i < ArraySize(this.m_heldPuppet) {
+      if this.m_heldSince[i] > 0.0 && this.m_heldPuppet[i] == puppet {
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
+  // job thread safe: it reads fixed slots the tick writes, never resized
+  public func HeldBy(puppet: EntityID, npc: EntityID) -> Bool {
+    let i = 0;
+    while i < ArraySize(this.m_heldPuppet) {
+      if this.m_heldSince[i] > 0.0 && this.m_heldPuppet[i] == puppet && this.m_heldBy[i] == npc {
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
+  // Capsules on only while a grab of ours waits on them: the armed ones
+  // done with, at once; every puppet's, each second (a body comes with it
+  // on, and every game has the others' puppets).
+  private func Disarm(system: ref<TandemSystem>, now: Float) -> Void {
+    let i = ArraySize(this.m_armed) - 1;
+    while i >= 0 {
+      let id = this.m_armed[i];
+      if !ArrayContains(this.m_target, id) {
+        let capsule = TandemBodies.Capsule(GameInstance.FindEntityByID(this.m_game, id));
+        if IsDefined(capsule) {
+          capsule.Toggle(false);
+        }
+        ArrayErase(this.m_armed, i);
+      }
+      i -= 1;
+    }
+    if now - this.m_idleAt < 1.0 && now >= this.m_idleAt {
+      return;
+    }
+    this.m_idleAt = now;
+    let players = system.PuppetPlayers();
+    for p in players {
+      let body = system.PuppetOf(p);
+      let capsule = TandemBodies.Capsule(body);
+      if IsDefined(capsule) && capsule.IsEnabled() && !ArrayContains(this.m_armed, body.GetEntityID()) {
+        capsule.Toggle(false);
+      }
+    }
+  }
+
+  // ---- the V grabbed ----
+
+  // A grab its owner decided (kShotAtLanded), made by our proxy at our V
+  // (Shots.reds Grab).
+  public func Watch(npc: Uint32, now: Float) -> Void {
+    this.m_watchNpc = npc;
+    this.m_watchUntil = now + TandemGrabs.WatchSeconds();
+  }
+
+  private func Watched(now: Float) -> Void {
+    if this.m_watchNpc == 0u {
+      return;
+    }
+    let player = GetPlayer(this.m_game);
+    if IsDefined(player) && GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(player) {
+      TandemNative.Log(s"grabs: npc \(this.m_watchNpc)'s grab, decided on its owner's game, holds our V");
+      this.m_watchNpc = 0u;
+      return;
+    }
+    if now >= this.m_watchUntil {
+      TandemDegraded.Fallback("boss grab missed", s"npc \(this.m_watchNpc)'s grab, decided on its owner's game, missed our V here");
+      this.m_watchNpc = 0u;
+    }
+  }
+
+  // The damage pipeline (its jobs), a hit on a remote V's puppet: a grab of
+  // ours that found its capsule (queued: the tick hands it over) or a blow
+  // of the pair it holds (that V's game deals its own pair's blows:
+  // Combat.reds PairedBlow). Neither is sent as a hit.
+  // job thread safe: it reads the hit and fixed slots, and queues (a native)
+  public static func OwnsHit(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    let by = hitEvent.attackData.GetInstigator();
+    let target = hitEvent.target;
+    if !IsDefined(by) || !IsDefined(target) {
+      return false;
+    }
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    let record = IsDefined(definition) ? definition.GetRecord() : null;
+    let effect = record as Attack_GameEffect_Record;
+    if IsDefined(effect) && TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag()) {
+      TandemFight.QueueGrabLanded(by.GetEntityID(), target.GetEntityID());
+      return true;
+    }
+    let shots = TandemShots.Of(game);
+    let grabs = IsDefined(shots) ? shots.Grabs() : null;
+    return IsDefined(grabs) && grabs.HeldBy(target.GetEntityID(), by.GetEntityID());
+  }
+}

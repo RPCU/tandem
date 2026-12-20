@@ -272,6 +272,7 @@ found through this table, each number once.
 | 13.392 | A home's interaction scene, told by the scene's own data: no signal holds (category, actors, facts read); the 13 are the exception file's `scene … home` lines | `apartments.md` |
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
 | 13.394 | A boss's grab of V is a `melee.es` finisher pair (six: the animals' boss and Sasquatch, Cerberus front and back, Kurt's three); V's half has sets for the first-person skeletons only, the base rigs listed empty (an empty set was read as authored); `ExtendedWorkspotInfo.playingSyncAnim` says V's pair | `combat.md` |
+| 13.398 | The finisher plays an NPC target as one (no target test; refused only in a workspot; `IsPlayerControlled` picks the player's path, any other entity the NPC's); V's `HitPhysicalQueryMesh` capsule (preset `Player Hitbox`) is the one shape a grab's sweep finds: a puppet carrying a copy is found as V is | `combat.md` |
 
 ## Top traps (one line each)
 
