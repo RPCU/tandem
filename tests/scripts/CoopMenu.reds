@@ -6,6 +6,25 @@
 // The rules, as core/src/coop_menu.cpp answers them (Entries records its
 // call); the plugin's natives the menu reads answer from the test's state.
 public abstract class VmStubsCoopMenu {
+  // A recent host's row, as core coopmenu::RecentRow answers it.
+  public static func TandemCoopRules_RecentRow(presence: Int32, reach: Int32) -> Int32 {
+    if presence == 2 {
+      return 1;
+    }
+    if presence == 1 {
+      return 2;
+    }
+    if presence == 0 || reach == 0 {
+      return 3;
+    }
+    return reach == 1 ? 4 : 0;
+  }
+
+  // No recent host by address is probed in these tests.
+  public static func TandemNative_AddressReachable(address: String, port: Int32) -> Int32 {
+    return -1;
+  }
+
   // The Co-op page from Host, Join and Settings, Join from Save, the root
   // from the rest.
   public static func TandemCoopRules_Up(page: Int32) -> Int32 {
