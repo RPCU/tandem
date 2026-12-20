@@ -50,6 +50,9 @@ static_assert(kMaxPlayers < proto::kMaxPlayerId, "ids to spare: a freed id is no
 // The reason a guest past kMaxGuests is refused with (the scripts translate it).
 inline constexpr std::string_view kSessionFull = "the session is full (4 players at most)";
 static_assert(kMaxPlayers == 4, "kSessionFull names the maximum");
+// ...and when its host takes fewer (Timing::guests, tandem.ini max_players).
+inline constexpr std::string_view kSessionFullByHost =
+    "the session is full (its host takes fewer players)";
 // Connections beyond kMaxGuests: a player coming back while its old
 // connection is still open, or one to tell that the session is full.
 inline constexpr std::size_t kSpareConnections = 2;
@@ -94,6 +97,9 @@ struct Timing {
   // the timeout (the tests' default; the plugin's and the mock player's
   // hosts take kPlayerGrace).
   std::chrono::milliseconds grace{0};
+  // Host: the guests it takes at most, 1 to kMaxGuests (tandem.ini
+  // max_players, less the host).
+  std::size_t guests{kMaxGuests};
 };
 // The product's grace time: a crashed game restarts, loads and joins within it.
 inline constexpr std::chrono::milliseconds kPlayerGrace{180'000};
@@ -1594,6 +1600,8 @@ private:
   // Host: the id for a new guest, the next free one after the last handed
   // out (2..kMaxPlayerId, round), so an id is reused only after the others.
   proto::PlayerId NextFreePlayer();
+  // Host: the guests it takes (Timing::guests within 1..kMaxGuests).
+  std::size_t Slots() const;
   void SendSessionTo(net::PeerId peer);
   // Host: these domains (kDomain*) as they are now, to one guest. `resync`:
   // its copy may hold what we no longer have (NpcSet first).

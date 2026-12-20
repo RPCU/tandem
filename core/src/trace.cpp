@@ -123,8 +123,10 @@ std::vector<std::byte> HeaderBytes(const Header &h) {
   for (const auto ms :
        {h.timeoutMs, h.takeoverMs, h.digestMs, h.resyncCooldownMs, h.skipAnswerMs, h.placeWaitMs})
     PutLe(out, ms, 4);
-  if (h.version >= 2) // (a trace of 1 written again keeps its layout)
+  if (h.version >= 2) { // (a trace of 1 written again keeps its layout)
     PutLe(out, h.graceMs, 4);
+    PutLe(out, h.guests, 4);
+  }
   PutLe(out, h.startUs, 8);
   PutStr(out, h.note);
   return out;
@@ -160,6 +162,7 @@ bool ReadHeader(Reader &r, Header &h, std::string &error) {
     *ms = static_cast<std::uint32_t>(r.Le(4));
   // Version 1 has no grace time: its endpoint had none.
   h.graceMs = h.version >= 2 ? static_cast<std::uint32_t>(r.Le(4)) : 0;
+  h.guests = h.version >= 2 ? static_cast<std::uint32_t>(r.Le(4)) : kMaxGuests;
   h.startUs = r.Le(8);
   h.note = r.Str();
   if (!r.ok)
@@ -384,6 +387,7 @@ Header Header::Of(const Endpoint &endpoint, std::string note) {
   h.skipAnswerMs = ms(t.skipAnswer);
   h.placeWaitMs = ms(t.placeWait);
   h.graceMs = ms(t.grace);
+  h.guests = static_cast<std::uint32_t>(t.guests);
   h.note = std::move(note);
   return h;
 }
@@ -409,7 +413,8 @@ Timing Header::ToTiming() const {
           .resyncCooldown = milliseconds{resyncCooldownMs},
           .skipAnswer = milliseconds{skipAnswerMs},
           .placeWait = milliseconds{placeWaitMs},
-          .grace = milliseconds{graceMs}};
+          .grace = milliseconds{graceMs},
+          .guests = guests};
 }
 
 std::optional<proto::Message> Entry::Decoded() const {

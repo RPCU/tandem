@@ -3818,3 +3818,19 @@ TEST_CASE("a joiner takes an away player's slot in a full session; one under its
   CHECK(host->Players().size() == 4);
   CHECK(d->You() != id);
 }
+
+TEST_CASE("a host that takes fewer players refuses the next one in words") {
+  const auto port = NextPort();
+  std::string error;
+  Timing two = kFast;
+  two.guests = 1; // max_players = 2
+  auto host = Endpoint::Host({"host"}, port, error, two);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE((host && a));
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) { return a->IsJoined(); }));
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
+  REQUIRE(b);
+  const auto refused = EndOf({host.get(), a.get(), b.get()}, 2);
+  CHECK(refused.value_or("(still waiting)") == "refused: " + std::string(kSessionFullByHost));
+  CHECK(host->Players().size() == 2);
+}
