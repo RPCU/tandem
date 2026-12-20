@@ -1565,3 +1565,37 @@ Used by `plugin/src/engine/turret.cpp` and `Wheels.reds` `Turret`
   turret PART`, `wheels turret off`: a `LookAtAddEvent.SetStaticTarget` on
   the part, ten times a second) is gone, replaced by the hook.
   [2.51-offline]
+
+### 13.408 A pane of a vehicle's glass, broken: its component turned off, a bit of the persistent state (2026-12-20, the 2.51 exe with `tools/re` (disassembly, Ghidra), RTTI and the game's scripts and records; not run)
+
+Used by `Wheels.reds` (`TandemWheelsSync.Windows`, `BreakWindow`,
+`WindowShot`, `VehicleObject.TandemPaneBroken`) and core's
+`vehicle_combat::WindowBit` (`architecture/vehicle-combat.md`).
+
+- **The engine's glass break is `0x1426D3F70` (3958905496).** Per pane
+  (a struct: +0x8 its info, whose +0x40 says it may break and +0x48 holds
+  the intact mesh component; +0x10 the broken component; +0x20 the effect;
+  +0x28 the component's CName), it clears the intact component's
+  `isEnabled` (`entIComponent` +0x8B) through its vtable +0x1E0 (`Toggle`
+  false), turns the broken one on, spawns the effect, and lowers the
+  cabin's acoustic isolation (vehicle +0x608, then +0x4D8 / +0x4DC; less
+  for `window_f`, the CName at 0x14525EFA0).
+- **A script reads a pane's state** as
+  `FindComponentByName(name).IsEnabled()`: false once broken. The panes
+  are the record's: `Vehicle.destruction` → `.glass` (an array of
+  `VehicleDestructibleGlass`), each `.component` (`window_f`, `window_fl`,
+  `window_fr`, `window_bl`, `window_br`, `window_b`, and variants such as
+  `window_bl_02_01`) and `.effect` (`damage_windshield`,
+  `damage_glass_fl`…). The Basilisk has none.
+- **A script breaks one** with `VehicleGlassDestructionEvent{glassName}`
+  queued on the vehicle (the path of a quest's
+  `VehicleQuestWindowDestructionEvent`, final.reds
+  `VehicleComponent.OnVehicleQuestWindowDestructionEvent`, whose enum
+  `vehicleQuestWindowDestruction` numbers `window_f` 0, `fl` 1, `fr` 2,
+  `bl` 3, `br` 4, `b` 5). Vanilla scripts break panes only for quests and
+  on submersion (`DestroyRandomWindow`); a shot's break is native.
+- **The saved state**: `vehiclePersistentDataPS` (0x220) `destruction`
+  (`vehicleDestructionPSData`, +256) keeps `brokenGlass` (Uint32, +120),
+  `brokenLights` (+124), `flatTire` (+128), `windshieldShattered` (+129),
+  `windshieldPoints` and `detachedParts`; nothing in scripts reads them.
+  [2.51-offline]

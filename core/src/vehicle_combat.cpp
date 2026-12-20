@@ -114,6 +114,18 @@ float GridApart(const std::array<std::uint8_t, proto::kDamageGrid> &grid,
   return apart;
 }
 
+int WindowBit(std::string_view component) {
+  static constexpr std::array<std::string_view, 6> kWindows{"window_f",  "window_fl", "window_fr",
+                                                            "window_bl", "window_br", "window_b"};
+  for (std::size_t i = 0; i < kWindows.size(); ++i) {
+    const auto name = kWindows[i];
+    if (component == name || (component.size() > name.size() && component.starts_with(name) &&
+                              component[name.size()] == '_'))
+      return static_cast<int>(i);
+  }
+  return -1;
+}
+
 Dent DentStep(bool shared, bool ours, bool part, float apart) {
   if (!shared)
     return Dent::Ignore;

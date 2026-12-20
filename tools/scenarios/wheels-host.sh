@@ -1,4 +1,4 @@
-# As host, at the wheel: a guest's shots on our car and its flat tyre applied by our game, the guest on our car's gun, its car ramming our NPC, its pushes on our car
+# As host, at the wheel: a guest's shots on our car and its flat tyre and broken windscreen applied by our game, the guest on our car's gun, its car ramming our NPC, its pushes on our car
 # shellcheck shell=bash disable=SC2317
 # Our V calls its car and takes the wheel (take_car: the pilot's
 # summon-car and mount-car), on the test reset's street, people around.
@@ -12,8 +12,13 @@ expect 'wheels: our car is ' 30
 expect_peer 'shot player 1.s car for 150' 30
 expect 'wheels: player [0-9]+ hit vehicle 1 for 150' 10
 expect_peer 'vehicle 0x1 \(of player 1\): health 0\.[0-9]+' 10
-expect 'wheels: player [0-9]+ hit vehicle 1 for 150(\.0+)? \(flags 4, tyre 1\)' 20
+expect 'wheels: player [0-9]+ hit vehicle 1 for 150(\.0+)? \(flags 4, tyre 1, window -1\)' 20
 shot wheels-host-tyre
+# Its third shot breaks our windscreen: our game breaks it, says it back.
+expect 'wheels: player [0-9]+ hit vehicle 1 for 150(\.0+)? \(flags 8, tyre -1, window 0\)' 20
+expect "wheels: our car's windows [1-9]" 10
+expect_peer 'vehicle 0x1 \(of player 1\): .*windows 0x[1-9a-f]' 10
+shot wheels-host-window
 # It asks for our gun: ours to give, its aim and shots come to us.
 expect_peer 'gunner: the seat is ours' 30
 expect 'wheels: vehicle 1: gunner [0-9]+' 10
