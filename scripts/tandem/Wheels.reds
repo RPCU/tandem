@@ -100,9 +100,8 @@ public class TandemWheelsSync {
   // last request; shots played for gunners.
   private let m_gunnerFiredBody: array<EntityID>;
   private let m_gunnerFiredAt: array<Float>;
-  private let m_turretPart: CName;
-  private let m_turretLook: ref<LookAtAddEvent>;
-  private let m_turretLookOn: wref<VehicleObject>;
+  // The vehicle of ours whose guns follow a remote gunner's aim now.
+  private let m_gunsAimed: wref<VehicleObject>;
   private let m_lastTurret: Float;
   private let m_turretShots: Int32;
   // Dents: the shared vehicles we run whose dents or parts changed (said at
@@ -223,7 +222,7 @@ public class TandemWheelsSync {
     ArrayClear(this.m_dentsToSay);
     ArrayClear(this.m_putBack);
     ArrayClear(this.m_putBackAt);
-    this.StopTurretLook();
+    this.StopGuns();
     this.m_rolling = null;
     this.m_gunnerOf = 0u;
     this.m_sent = false;
@@ -234,7 +233,7 @@ public class TandemWheelsSync {
   // (test, tools/game.sh cmd wheels) what we know.
   public func Report() -> String {
     let own = IsDefined(this.m_own) ? TandemNames.Of(this.m_own.GetRecordID()) : "none";
-    return s"wheels: our car \(own) (health \(this.m_sentHealth), flags \(this.m_sentFlags), tyres \(this.m_sentTyres)), \(ArraySize(this.m_copies)) damaged copies, \(this.m_hitsSent) hits sent, \(this.m_hitsTaken) taken, \(this.m_rams) rams, \(this.m_pushes) pushes, \(this.m_dropped) remote collisions dropped, gunner of \(this.m_gunnerOf), \(ArraySize(this.m_chasedBy)) chasing us, \(ArraySize(this.m_chaseIds)) chases said, weapons mode \(this.m_sentMode), \(this.m_turretShots) turret shots for a gunner, turret look \(NameToString(this.m_turretPart)), \(this.m_dentsSaid) street dents said, \(this.m_putBacks) copies' dents put back to their owner's";
+    return s"wheels: our car \(own) (health \(this.m_sentHealth), flags \(this.m_sentFlags), tyres \(this.m_sentTyres)), \(ArraySize(this.m_copies)) damaged copies, \(this.m_hitsSent) hits sent, \(this.m_hitsTaken) taken, \(this.m_rams) rams, \(this.m_pushes) pushes, \(this.m_dropped) remote collisions dropped, gunner of \(this.m_gunnerOf), \(ArraySize(this.m_chasedBy)) chasing us, \(ArraySize(this.m_chaseIds)) chases said, weapons mode \(this.m_sentMode), \(this.m_turretShots) turret shots for a gunner, \(TandemWheels.GunAims()) gun aims, \(this.m_dentsSaid) street dents said, \(this.m_putBacks) copies' dents put back to their owner's";
   }
 
   // (test, tools/game.sh cmd wheels ...)
@@ -276,17 +275,6 @@ public class TandemWheelsSync {
         equipment.QueueRequest(draw);
       }
       TandemNative.Log(s"wheels: draw in \(NameToString(slot)) of vehicle \(this.RefOf(ride, system)) (copy of player \(system.CarOwnerOf(ride.GetEntityID()))): no weapons \(noWeapons), no combat \(noCombat), seat firearms \(firearms), weapon \(ItemID.IsValid(item) ? TandemNames.Of(ItemID.GetTDBID(item)) : "the stand-in")");
-      return;
-    }
-    // (probe, §13.70) "wheels turret PART": turn the turret of our vehicle
-    // a remote gunner holds to that gunner's aim with a look-at on PART of
-    // its rig; "wheels turret off".
-    if StrBeginsWith(command, "wheels turret") {
-      let part = StrReplace(command, "wheels turret", "");
-      part = StrReplace(part, " ", "");
-      this.StopTurretLook();
-      this.m_turretPart = Equals(part, "off") || Equals(part, "") ? n"None" : StringToName(part);
-      TandemNative.Log(s"wheels: turret look-at part \(NameToString(this.m_turretPart))");
       return;
     }
     // The first remote player's car copy here.
@@ -1168,45 +1156,46 @@ public class TandemWheelsSync {
     return i >= 0 && this.m_now - this.m_gunnerFiredAt[i] < 3.0;
   }
 
-  // Ten times a second: a vehicle we run whose gunner seat a remote player
-  // holds. With the probe's part set, its turret is turned to the gunner's
-  // aim by a look-at on that part of its rig (the way a security turret
-  // turns, final.reds:152184); no part known yet that does it.
+  // Ten times a second: our vehicle whose gunner seat a remote player holds.
+  // Its own guns turn to that gunner's aim between shots, as they turn to
+  // its driver's camera: the engine's aim point is the gunner's at each of
+  // its updates (TandemWheels.AimGuns, research vehicles.md §13.407). NPC
+  // combat on runs its weapons with nobody at the wheel (a parked car).
   private func Turret(system: ref<TandemSystem>) -> Void {
-    if !IsNameValid(this.m_turretPart) || this.m_now - this.m_lastTurret < 0.1 {
+    if this.m_now - this.m_lastTurret < 0.1 {
       return;
     }
     this.m_lastTurret = this.m_now;
     let own = this.m_own;
-    if !IsDefined(own) {
-      return;
-    }
     let named = TandemWheels.CarOf(this.m_you);
     let gunner = TandemWheels.GunnerOf(named);
     let aim = TandemWheels.AimOf(named);
-    if gunner == 0u || gunner == this.m_you || aim.W == 0.0 {
-      this.StopTurretLook();
+    if !IsDefined(own) || gunner == 0u || gunner == this.m_you || aim.W == 0.0 {
+      this.StopGuns();
       return;
     }
+    if this.m_gunsAimed != own {
+      this.StopGuns();
+      own.EnableNPCCombat(true);
+      this.m_gunsAimed = own;
+      TandemNative.Log(s"wheels: our vehicle \(named) aims its guns for its gunner, player \(gunner)");
+    }
     let point = TandemWheelsSync.AimPoint(own, aim.X, aim.Y);
-    this.StopTurretLook();
-    let look = new LookAtAddEvent();
-    look.bodyPart = this.m_turretPart;
-    look.SetStaticTarget(point);
-    look.SetStyle(animLookAtStyle.Normal);
-    look.SetLimits(animLookAtLimitDegreesType.None, animLookAtLimitDegreesType.None, animLookAtLimitDistanceType.None, animLookAtLimitDegreesType.None);
-    look.request.transitionSpeed = 30.0;
-    own.QueueEvent(look);
-    this.m_turretLook = look;
-    this.m_turretLookOn = own;
+    TandemWheels.AimGuns(own, point.X, point.Y, point.Z);
   }
 
-  private func StopTurretLook() -> Void {
-    if IsDefined(this.m_turretLook) && IsDefined(this.m_turretLookOn) {
-      LookAtRemoveEvent.QueueRemoveLookatEvent(this.m_turretLookOn, this.m_turretLook);
+  // Our vehicle's guns back to its own aim, its NPC combat off unless it is
+  // firing a burst.
+  private func StopGuns() -> Void {
+    let body = this.m_gunsAimed;
+    this.m_gunsAimed = null;
+    if !IsDefined(body) {
+      return;
     }
-    this.m_turretLook = null;
-    this.m_turretLookOn = null;
+    TandemWheels.StopAim(body);
+    if !body.IsNPCShooting() {
+      body.EnableNPCCombat(false);
+    }
   }
 
   // A gunner's aim (yaw and pitch from the vehicle's forward, radians, left

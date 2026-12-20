@@ -64,6 +64,7 @@ inline constexpr std::string_view kRainWetness = "rain wetness";
 inline constexpr std::string_view kVehicleLamps = "vehicle lamps";
 inline constexpr std::string_view kLipsync = "lipsync";
 inline constexpr std::string_view kDissolve = "dissolve";
+inline constexpr std::string_view kVehicleTurretAim = "vehicle turret aim";
 } // namespace feature
 
 // The address of an address-library hash in this game, 0 when its library

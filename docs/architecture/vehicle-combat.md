@@ -4,7 +4,7 @@ Damage and destruction, guns in and on vehicles, a guest on someone else's
 gun, collisions between players' cars and with NPCs, NPC vehicles chasing
 a player, bikes, and every hard way out of a vehicle. Engine facts and
 their tags: [`research/engine/vehicles.md`](../research/engine/vehicles.md)
-§13.41 and §13.70 (the owner's turret, passenger combat in a copy). **Nothing here has run in the game yet** (written while the game
+§13.41, §13.70 (passenger combat in a copy) and §13.407 (the owner's turret). **Nothing here has run in the game yet** (written while the game
 machine was in use): the core, the mock player and the tests are done and
 pass, the scripts compile, the plugin builds; the scenarios at the end are
 what to run first.
@@ -138,16 +138,19 @@ message changed, no version bump.
    (`TandemWheelsSync.GunnerFired`, in `CausedElsewhere`); the gunner's game
    decided them on its copy. Copies' shots now turn NPC combat on first too
    (vanilla always does; without it `NPCShoot` may do nothing).
-6. **Its aim between shots** has no by-name setter (no function, event,
-   command or anim feature turns a vehicle turret, §13.70). Whether
-   `NPCShoot` turns the turret toward its point is for the game to show.
-   The probe: `tools/game.sh cmd wheels turret PART` turns it with a
-   look-at on that part of the rig at the gunner's aim (`GunnerAim` → a
-   point 50 m out, `LookAtAddEvent.SetStaticTarget`, the way a security
-   turret turns), ten times a second while a remote gunner holds the seat;
-   `wheels turret off` stops it. The part names are in the vehicle's rig
-   (WolvenKit), not in the scripts: until one is found, the turret turns
-   only when it fires, if at all.
+6. **Its aim between shots.** A vehicle's guns turn to a world point its
+   update sets (research §13.407): the driver's camera's, or an NPC's
+   target while it fires; the turret and barrels (the Basilisk's
+   `turret_wide`) follow the guns. No script call sets that point, so the
+   plugin hooks the camera aim and writes the gunner's point after it
+   (`engine/turret.cpp`, feature `vehicle turret aim`): ten times a second
+   while a remote gunner holds the seat, the owner's game gives its
+   vehicle that gunner's aim (`GunnerAim` → a point 50 m out,
+   `TandemWheels.AimGuns`), with NPC combat on so a vehicle nobody drives
+   (a parked Basilisk of the owner's) runs its guns too. When the gunner
+   leaves, the guns go back to the driver's camera and NPC combat off.
+   With the feature off (`vehicle turret aim`, degraded) the guns turn to
+   the gunner's point only when they fire.
 
 ## Collisions
 
@@ -321,10 +324,8 @@ Built in this change:
 
 Not built, in the order I would do them:
 
-- The owner's real turret turning to the gunner's aim between shots (the
-  look-at probe needs the rig's part name, §13.70); a turret of a vehicle
-  the owner does not drive (a parked Basilisk) fires only while its owner's
-  game has it as its car or runs it.
+- A vehicle nobody has had as their car (a quest's parked Basilisk) has no
+  gunner seat to give: the seat is a player's car's.
 - Windows broken by a hit (the message carries them; no script reads a
   vehicle's glass, which shatters in the engine's own physics: which pane a
   hit broke is for the game to show, so a window broken on one screen
@@ -358,9 +359,11 @@ one until the next test reset: `testing.md`).
 - **gunner-turret**: the game hosts at the wheel of an armed vehicle; a mock
   guest takes its gun and fires every 2 s. Checks the seat given and our
   real guns firing for it (`armed true|false` noted: `IsArmedVehicle` of
-  that vehicle), then the look-at probe. Look for: the muzzle, tracer and
+  that vehicle), then its guns following the guest's sweep between shots
+  (`aims its guns`, the gun aims counted). Look for: the muzzle, tracer and
   sound on our vehicle for each guest shot, nothing hurt by them here, the
-  turret pointing where it fires, and whether the probe turns it.
+  turret pointing where it fires and following the guest's sweep between
+  shots.
 - **passenger-combat**: the game joins a mock host that drives; our V gets
   into a free seat of the copy and draws a gun. Checks no weapon
   restriction on our V and the vehicle state Combat (mode 2). Look for: V
