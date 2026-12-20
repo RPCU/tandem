@@ -443,6 +443,38 @@ void Runtime::QueryPresence(std::vector<net::HostId> ids,
   });
 }
 
+void Runtime::ProbeAddress(std::string address, std::uint16_t port) {
+  std::lock_guard _(m_presenceLock);
+  m_reachable.erase({address, port});
+  m_probeQueue.emplace_back(std::move(address), port);
+  if (m_probing)
+    return; // (the running thread takes it)
+  m_probing = true;
+  // The last thread found its queue empty and ended: joined at once.
+  if (m_probeThread.joinable())
+    m_probeThread.join();
+  m_probeThread = std::jthread([this] {
+    for (;;) {
+      std::pair<std::string, std::uint16_t> next;
+      {
+        std::lock_guard _(m_presenceLock);
+        if (m_probeQueue.empty()) {
+          m_probing = false;
+          return;
+        }
+        next = std::move(m_probeQueue.front());
+        m_probeQueue.erase(m_probeQueue.begin());
+      }
+      const bool answers =
+          net::Session::Probe(next.first, next.second, std::chrono::milliseconds{1500});
+      log::Info("presence: {}:{} probed as typed: {}", next.first, next.second,
+                answers ? "it answers" : "no answer");
+      std::lock_guard _(m_presenceLock);
+      m_reachable[next] = answers;
+    }
+  });
+}
+
 std::int32_t Runtime::ReachableOf(const std::string &address, std::uint16_t port) const {
   std::lock_guard _(m_presenceLock);
   const auto it = m_reachable.find({address, port});
