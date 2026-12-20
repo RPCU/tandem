@@ -2527,6 +2527,26 @@ public class TandemNpcs {
       }
     }
     TandemNative.Log(s"npc list: \(ours) ours, \(proxies) proxies, \(unshown) shared without a proxy, \(own) own unshared (\(inSight) in sight) within 200 m; in sight within 50 m since the start: \(this.m_popIn) came, \(this.m_popOut) went, \(this.m_popWaited) of ours held back later for it; \(this.m_strays) proxies put back where their owner says");
+    this.ListTestBodies(around);
+  }
+
+  // (test) The bodies a test spawned (tag Tandem.Test: `device crowd`) that
+  // are none of the above: not ours, and not found by the targeting query
+  // the round and this list ask (GetNPCsAroundObject). A crowd of two had
+  // one listed and one never seen, nothing saying where the other went
+  // (pair-device-distract 2026-12-21).
+  private func ListTestBodies(around: array<ref<NPCPuppet>>) -> Void {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let ids = entities.GetTaggedIDs(n"Tandem.Test");
+    for id in ids {
+      let npc = entities.GetEntity(id) as NPCPuppet;
+      let listed = IsDefined(npc) && ArrayContains(around, npc);
+      if !listed && !IsDefined(this.Find(id)) {
+        let at = IsDefined(npc) ? npc.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 0.0);
+        let spot = IsDefined(npc) ? s"at \(at.X) \(at.Y) \(at.Z), dead \(npc.IsDead()), attached \(npc.IsAttached())" : s"no NPC body (spawned \(entities.IsSpawned(id)), managed \(entities.IsManaged(id)))";
+        TandemNative.Log(s"npc list: test body \(EntityID.ToDebugStringDecimal(id)) not in the targeting query: \(spot)");
+      }
+    }
   }
 
   private func IsPuppet(id: EntityID) -> Bool {

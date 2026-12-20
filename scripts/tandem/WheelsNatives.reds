@@ -243,7 +243,9 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func EnterMove(fromFoot: Bool, distance: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
   public static native func ExitMove(sinceHardExit: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
   public static native func SeatMoveSeconds(authored: Float) -> Float
-  public static native func SeatMoveTook(mounted: Bool, inSeatWorkspot: Bool) -> Bool
+  // After an animated entry, `late` s after its time: 0 kept, 1 waited on
+  // (mounted, not in the seat's workspot yet), 2 seated again.
+  public static native func SeatMoveEnd(mounted: Bool, inSeatWorkspot: Bool, late: Float) -> Int32
   // Out at once: seconds until our controller goes back (sinceHardExit < 0: none).
   public static native func ReattachDelay(sinceHardExit: Float) -> Float
   // Its influence obstacle on (scripted-moments.md, "An NPC's path through

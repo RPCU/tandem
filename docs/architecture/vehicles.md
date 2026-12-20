@@ -398,7 +398,7 @@ slot, [], n"default", …)`, `EnteringEvents.OnEnter`, final-2.51.reds
   controller goes back on 0.1 s after (0.5 s otherwise). A bike is a
   vehicle like any other: its mount and dismount are its own workspot's.
   Rules: core `puppets::EnterMove`, `ExitMove`, `SeatMoveSeconds`,
-  `SeatMoveTook`, `ReattachDelay` (`puppet_rules.hpp`); scripts
+  `SeatMoveEnd`, `ReattachDelay` (`puppet_rules.hpp`); scripts
   `Seats.reds` (`LeaveSeat`, `SitDown`, `StartEntry`, `StartExit`,
   `EndMove`), `Vehicles.reds` (`EnterSeat`, `ExitSeat`). Still to see in
   game: that the entry plays on a body mounted instantly (else the

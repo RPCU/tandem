@@ -86,7 +86,13 @@ float SeatMoveSeconds(float authored) {
   return std::clamp(authored, 1.f, 3.f);
 }
 
-bool SeatMoveTook(bool mounted, bool inSeatWorkspot) { return mounted && inSeatWorkspot; }
+SeatEnd SeatMoveEnd(bool mounted, bool inSeatWorkspot, float late) {
+  if (mounted && inSeatWorkspot)
+    return SeatEnd::Took;
+  if (mounted && late < kSeatSettle)
+    return SeatEnd::Wait;
+  return SeatEnd::Again;
+}
 
 float ReattachDelay(float sinceHardExit) {
   return sinceHardExit >= 0.f && sinceHardExit < kHardExitSeconds ? 0.1f : 0.5f;

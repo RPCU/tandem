@@ -634,8 +634,8 @@ not run in game; engine facts §13.90. Code: `scripts/tandem/Turrets.reds`
   leaves takes its `Seen` with it, and the turrets that had its V hear it
   lost. The referee holds a speaker's fire to a player apart from the
   host (after a link, 2 s of grace and twice a reliable message's lag,
-`reliableLagUs`; a player just welcomed counts as linked then:
-`authority.turret-speaker`, `authority.host-only`). Scenario
+  `reliableLagUs`; a player just welcomed counts as linked then:
+  `authority.turret-speaker`, `authority.host-only`). Scenario
   `turret-speaker` (our game and a second mock guest beside it, the mock
   host 400 m off).
 - **A turret nobody speaks of** (not in the speaker's world): after 1.5 s
