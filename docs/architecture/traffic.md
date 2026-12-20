@@ -135,6 +135,16 @@ same rules and the same thresholds:
   free (`TandemDriveOn`: an impulse, then `AIVehicleJoinTrafficCommand`,
   research §13.70). A parked car or a wreck stays where it stands. Its driver
   wakes up in its seat (Npcs.reds keeps a rider seated on `Take`).
+- **Coming into sight** (not yet run in game). A link that forms sends
+  the newly linked game every vehicle of the owner's at once, and a car
+  newly shared near a V comes as its owner announces it: a proxy whose
+  body appears in our sight within 50 m (`TandemSight.Seen`) is drawn in
+  by the game's own dissolve (`TandemTraffic.DissolveIn`: an
+  `enteventsSetDissolveVisibility` show made by the plugin, feature
+  `dissolve`, research `story.md` §13.23), never held back (a car missing
+  on one screen is a crash on one screen). Feature off: it appears at once
+  (degradation `dissolve`). `street list` counts them ("N came (N
+  dissolved in)"). Scenario `traffic-link-dissolve`.
 - **An owner that vanishes, or whose world is rebuilt**: its vehicles go to
   the highest-ranked player linked with it within 80 m of each
   (`regions::Heir`, `kHandoverInherited`: the record's place and status);
@@ -179,7 +189,7 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
 | Message                | Channel                    | From → to                                   | What                                                                                                                                                 |
 | ---------------------- | -------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TrafficSpawn`         | Event                      | owner → all (kept)                          | id, record, appearance, static entity id or 0, transform, flags                                                                                      |
-| `TrafficStates`        | State, 10 Hz (30 near a V) | owner → all                                 | the vehicles that move: id, position, rotation, velocity (28 bytes)                                                                                  |
+| `TrafficStates`        | State, 10 Hz (30 near a V) | owner → all                                 | the vehicles that move: id, position, rotation, velocity, lamps (30 bytes)                                                                           |
 | `TrafficStatus`        | Event                      | owner → all (kept)                          | health 0..1 and the lasting flags (wreck, siren, parked, panic…)                                                                                     |
 | `TrafficGone`          | Event                      | owner → all                                 | out of range, removed, or **taken** by a player                                                                                                      |
 | `TrafficHit`           | Event, one-shot            | a player's game → owner                     | damage and, for a ram, the push given                                                                                                                |
@@ -256,10 +266,10 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   parked car of ours comes there, and the removal only takes what was
   there before. `ask`: the game's own despawn (`RequestDespawnVehicleAndPassengers`,
   which waits until nobody looks: 39 asked, the cars stayed); `off`.
-- **A packet** holds at most 32 entries of 28 bytes: position as floats,
+- **A packet** holds at most 32 entries of 30 bytes: position as floats,
   the rotation in 6 bytes (the quaternion's i, j, k in 1/32767 with r ≥ 0,
-  under 0.01° of error), the velocity in cm/s. Ten a second is **under
-  9 kB/s per guest whatever the street holds**; a quiet street is a few
+  under 0.01° of error), the velocity in cm/s, the lamps in 2. Ten a second is **under
+  10 kB/s per guest whatever the street holds**; a quiet street is a few
   hundred bytes.
 - **What goes in** (`traffic::Budget`, tested): only vehicles that moved.
   The nearest three quarters of a packet go every round; the rest share
@@ -374,9 +384,26 @@ world with it`). A guest's driver who walked to its own crowd car held
 - **Headlights** are the owner's (flag 32 of the state: a light mode, and
   the car on; a parked crowd car has the mode and is off): a copy gets the
   mode and is turned on, and is checked against its owner's every 2 s (the
-  game sets a copy's lights up after it comes). Brake, reverse and
-  indicator lights are not carried (`NPCBlinkers`, a mod of the player's,
-  runs indicators on each game's own traffic). `vehicle lamps [on|off|engine|mode|sync off]`.
+  game sets a copy's lights up after it comes). `vehicle lamps [on|off|engine|mode|sync off]`.
+- **Lamps, horn and doors** are the owner's too, in each moving vehicle's
+  state (`TrafficEntry.lamps`, protocol 55: `kTrafficBrake`, `Reverse`,
+  `BlinkLeft`, `BlinkRight`, `Horn`, `DoorOpen << door`; a car at rest is
+  said again at once when they change, `traffic::Budget`). The owner reads
+  what its engine lit (`TandemStreet.ReadLamps`, `engine/lamps.cpp`:
+  the brake input the drive update keeps, the gearbox's reverse gear, the
+  traffic's turn; research `vehicles.md` §13.400), its horn (its
+  component's `m_hornOn`, or the crowd's traffic honked it within
+  `traffic::kHornHeld`: `VehicleObject.OnTrafficAudioEvent` counts each
+  honk on the car) and its open doors (its persistent state, twice a
+  second), `traffic::CarLamps`. A proxy shows them as they were at the
+  moment it is drawn at (`Runtime::TrafficLampsOf`): its controller's own
+  brake lamps and lamps calls (`TandemStreet.ApplyLamps`; the indicator
+  blinking on the traffic's curve, which the script's `ToggleLights`
+  cannot give), `ToggleHorn`, the quests' door event; `street: vehicle N
+  signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
+  ours are not said; horn and doors still are. Scenario `street-lamps`
+  (`--region-lamps`). `NPCBlinkers`, a mod of the player's, still runs
+  indicators on each game's own traffic.
 - **Proxy bodies** come eight a quarter second, two a tick, at most (`MaySpawn`;
   four a quarter second before 2026-11-23: an area of 96 took 6 s, now 3; about
   seventy asked for in one tick, our V arriving in an area another game
@@ -724,19 +751,27 @@ Built in this change:
    `--mode region --region-cars N [--region-driver] [--region-chase]`;
    scenario `wheels-guest-area`.
 
-Not built, in the order I would do them:
+- **AVs** are shared as the cars are (`traffic::Shareable`, since
+  2026-12-20; not yet run in game): the police's (the MaxTac AV,
+  `police.md` item 5), a quest's, any but the NCART. One the sectors place
+  has a static id: the others take their own instance of it as its body
+  (as a parked car, "Parked cars by their world ids" above), so it is
+  never doubled; a spawned one is a proxy on its owner's stream, moved as
+  every vehicle another game runs (one function for every class of
+  `vehicleBaseObject`, `vehicles.md`). What our game removes where another
+  runs the street stays cars and bikes (`OneSided`, `HeldBack`).
+- **The probes** this list began with (research §13.34, §13.70) are
+  answered: density 0 does not stop a game's traffic ("One street, one
+  game's vehicles" removes it instead), per-frame teleports gave way to the
+  kinematic body (`vehicles.md`, measured 2026-11-22/23), a crowd car held
+  in its lane (`TandemHold`) and a woken proxy joining traffic
+  (`TandemDriveOn`) are the hand-over's ("No pop, no duplicate" above).
+  Left to see in game: a proxy's wheels turning (`vehicles.md`, "Not the
+  default").
 
-- **Probes first** (research §13.34, §13.70): parked crowd cars under
-  density 0, the cost of 30–40 teleports a frame, a wheel-turning proxy, a
-  given crowd car held in its lane (`TandemHold`), a woken proxy joining
-  traffic (`TandemDriveOn`).
-- Horn, brake and reverse lights, indicators, doors (the flags have room;
-  nothing sends them; headlights are shared, "Headlights" above). The game
-  drives a car's lamps from its controller's light mask (research
-  §13.330); what brightens a brake light per frame is not found, so a
-  proxy's would be a stand-in on a light the engine may own.
-- AVs (but the police's: the MaxTac AV is shared, `police.md` item 5) and
-  the rest that is not a car or a bike are left to each game.
+Not built:
+
+- The rest that is not a car, a bike or an AV is left to each game.
 - A game's own crowd cars where another game runs the street are held
   back (never announced there) and kept from spawning (`regions.md` §6,
   "The overlap, held back": `overlap`, `overlap_despawn`) and removed

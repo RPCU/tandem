@@ -83,6 +83,9 @@ public native class TandemWheels extends IScriptable {
   // deletion waits).
   public static native func PhysicsReady(vehicle: ref<Entity>) -> Bool
   public static native func NoteTeleport(id: EntityID)
+  // The game's drawn fade: an event (an enteventsSetDissolveVisibility) to
+  // queue on an entity, shown or hidden; null when the feature is off.
+  public static native func DissolveEvent(visible: Bool) -> ref<IScriptable>
   public static native func TeleportPending(id: EntityID) -> Bool
   // The engine's removal of an entity (entEntity.Dispose): our own crowd's
   // vehicles and riders where another game runs the street.
@@ -212,4 +215,14 @@ public native class TandemPuppetRules extends IScriptable {
   // reach of it (flat: metres on the flat, < 0 no V; rise: up or down);
   // `off`: it is off now.
   public static native func ColliderOff(off: Bool, flat: Float, rise: Float) -> Bool
+  // The engine's own entry or exit of a seat (vehicles.md, "Getting in and
+  // out"): in, from foot within reach of a still vehicle (distance < 0:
+  // unknown); out, no hard way out told for sinceHardExit seconds (< 0:
+  // none); both only with the slide guard on.
+  public static native func EnterMove(fromFoot: Bool, distance: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
+  public static native func ExitMove(sinceHardExit: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
+  public static native func SeatMoveSeconds(authored: Float) -> Float
+  public static native func SeatMoveTook(mounted: Bool, inSeatWorkspot: Bool) -> Bool
+  // Out at once: seconds until our controller goes back (sinceHardExit < 0: none).
+  public static native func ReattachDelay(sinceHardExit: Float) -> Float
 }

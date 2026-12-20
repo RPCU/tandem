@@ -208,11 +208,13 @@ proto::DeviceState BreachedState(const Key &network, proto::PlayerId player,
 // The breacher's side of the host's grant (devices.md, "Breach Protocol"):
 // a won breach pays its rewards (the datamine's money, components and
 // shards) only once the host has granted it. One hold per minigame won,
-// with each network (or the NPC) it breached; granted for any of them, it
-// is paid; refused for all, it is not, and `by` says who was first. The
+// with each network (or the NPC) it breached, settled once each is
+// answered: granted for all of them, it is paid; refused for any (someone
+// was first: vanilla offers no breach of a device one of whose networks is
+// breached), it is not, and `by` names the first refusal's breacher. The
 // host's game holds its own the same way (its answer comes at once).
 // Unanswered for kBreachHoldUs (a host that froze), or the session over:
-// paid, as alone.
+// paid, as alone, unless a refusal was heard already.
 inline constexpr std::uint64_t kBreachHoldUs = 3'000'000;
 class BreachHolds {
 public:
@@ -226,6 +228,7 @@ public:
     bool paid{};
     proto::PlayerId by{}; // refused: who breached it first (kNoPlayer: the host's world)
     bool answered{};      // false: nobody answered (the hold ran out, the session ended)
+                          // before a refusal
     friend bool operator==(const Decision &, const Decision &) = default;
   };
   // Our breach `hold` waits for the host's word on `target` too.
@@ -245,6 +248,7 @@ private:
     std::vector<Target> waiting;
     proto::PlayerId by{};
     std::uint64_t sinceUs{};
+    bool refused{};
   };
   std::vector<Held> m_holds;
 };
@@ -533,7 +537,11 @@ std::uint16_t ToldFlags(std::uint16_t flags, float endedAgoS);
 // and never sets kDeviceExposed: the bit is not compared, so a breached
 // access point the host has "exposed+breached" matches ours (breach-host,
 // 2026-11-29).
-bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault);
+// A lift our copy has at rest (`canPause` false: its cabin arrived before the
+// word that the host's quest holds it on its way came) cannot be paused:
+// kDevicePaused is not compared, and its floor says the rest.
+bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault,
+             bool canPause = true);
 
 // A lift's movement as the game keeps it (gamePlatformMovementState): 0
 // stopped, 1 paused (a quest holds it: QuestStopElevator, the lift of V's
@@ -549,6 +557,35 @@ inline bool LiftRides(std::int32_t movement) { return movement != 0; }
 // record named before (`last`, < 0: never read): a pause changes nothing.
 // Its target is no help then: unsaved, 0 until its first ride, -1 after
 // each (research devices.md, "m_targetFloor").
+// An automatic door (EDoorType.AUTOMATIC) our copy closed by itself, the
+// session's word still open (devices.md, "Automatic doors"): its closing is
+// each game's own (the game closes it once nobody is in its doorway; on the
+// host the other Vs' puppets count), so a guest neither asks the host for it
+// nor is put back open. Only its opening is asked, at most once a pass: a
+// busy doorway asked twice a pass, and a guest's V standing in it had the
+// host's copy shut on it. `flags` our copy's bits, `wanted` the word's.
+bool ClosesItself(bool automaticDoor, std::uint16_t flags, std::uint16_t wanted);
+
+// Host: whether our camera tells our security system where a guest's V's
+// puppet is now (devices.md, "A camera's watch"), while that guest's copy of
+// it has its V locked: once every kCameraFeedS, while our system is in
+// combat already (the alarm is the session's word), our camera on and not
+// turned. `sinceFedS` since the last (negative: a clock gone back, fed).
+inline constexpr float kCameraFeedS = 1.f;
+bool CameraFeeds(bool combat, bool on, bool turned, float sinceFedS);
+
+// What our copy of a lift does for the session's word on its pause
+// (kDevicePaused; `movement` our copy's gamePlatformMovementState): +1 hold
+// it (QuestStopElevator: on its way, not held), -1 let it go
+// (QuestResumeElevator: held, the word says not), 0 nothing (at rest: it
+// arrived, nothing to hold; or it is so already).
+inline std::int32_t LiftPause(std::int32_t movement, bool paused) {
+  if (paused && (movement == 2 || movement == 3))
+    return 1;
+  if (!paused && movement == 1)
+    return -1;
+  return 0;
+}
 inline std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::int32_t active,
                               std::int32_t last) {
   if (movement == 0)

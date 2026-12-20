@@ -41,6 +41,8 @@ enum class Action : std::int32_t {
   NewV = 20,
   ContinueCampaign = 21,
   LastV = 22,
+  SetAside = 23,
+  DoneCoop = 24, // the pause menu: the story quests done in co-op (carry::DoneInCoop)
 };
 
 struct MenuState {
@@ -54,6 +56,8 @@ struct MenuState {
   bool fromMenu{};  // the session was chosen in the co-op menu (Solo goes back)
   bool hostKey{};   // the Save page knows its host (a recent host's key)
   bool lastV{};     // the V that host was last joined with is known
+  bool waiting{};   // co-op records wait for another V (vrecord::Waiting): SetAside
+  bool done{};      // our V's ledger has story quests done in co-op (DoneCoop)
   std::int32_t saves{};
 };
 // The page's fixed entries in order. The Join list's recent hosts come
@@ -64,4 +68,12 @@ std::vector<Action> Entries(const MenuState &state);
 // Hosting, 3 JoinAtLoad, 4 in the session, 5 Retrying, 6 JoinFailed, 7
 // Connecting, 8 none. `role`, `state`: SessionStatus's.
 std::int32_t StatusLine(std::int32_t role, std::int32_t state);
+
+// A recent host's row on the Join list: 0 its plain label, 1 joinable by
+// its ID, 2 online but not open to a join by it, 3 offline, 4 online (an
+// address host's probe answered). `presence`: the relay's word on its ID
+// (-1 none, 0 offline, 1 online, 2 joinable); `reach`: its address's probe
+// when it has no ID and no code (-1 none, 0 unanswered, 1 answered). An
+// unanswered probe is offline: picking it loads nothing.
+std::int32_t RecentRow(std::int32_t presence, std::int32_t reach);
 } // namespace tandem::coopmenu

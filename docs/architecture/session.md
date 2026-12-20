@@ -17,11 +17,20 @@ up after the same 5 s ("could not reach the host"). After a stall of our
 own (`Poll` not called for a while) peers get a moment to be heard before
 they are judged. A goodbye (`Refused`, `Bye`) is delivered before the
 disconnect that follows it, and a guest's `Bye` removes it at once.
+**One host**: the session is the host's game's. When the host leaves (a
+goodbye) or goes silent for the 5 s, the session ends for every guest with
+a notice ("the host is gone", `Reason-HostGone`), each guest's game gets
+its own world back and tries to join again every 5 s (consistency.md,
+"Unplanned disconnects"). Host migration (a guest taking over) is not
+planned: the design has one host (the user, 2026-12-20).
 
 **Slots and returning players**: the host takes up to `kMaxGuests` (3)
 welcomed guests, 4 players in all (`kMaxPlayers`), and refuses the next
 with "the session is full (4 players at most)" (`kSessionFull`, shown as
-the end notice), but keeps
+the end notice; a host whose tandem.ini `max_players` is 2 or 3,
+`Timing::guests`, takes 1 or 2 and refuses the next with "the session is
+full (its host takes fewer players)", `kSessionFullByHost`; a tandem.ini
+key and `coop set`, not a settings row: the page keeps 10), but keeps
 `kSpareConnections` (2) more ENet connections open, so a returning player
 can always reach it. A `Hello` under the name of a player whose connection
 has been silent for **2 s** replaces that connection at once: the player
@@ -39,6 +48,34 @@ player is matched by the name it asked for (`Hello::name`, sanitized), not
 the one the session shows it under. A guest numbers its states
 from the host clock's millisecond at its `Welcome`, so what it sends after
 coming back is newer than what it sent before.
+
+**Away** (protocol 55, `proto::PlayerAway`, `Timing::grace`): a welcomed
+guest lost without a goodbye (the timeout, ENet's disconnect) is away for
+the grace time, **180 s** in the plugin's and the mock player's hosts
+(`kPlayerGrace`; 0 in the tests' `Timing`, where it leaves at the timeout).
+Its id, name and slot stay (the roster keeps it); everything its game
+held, ran or did goes at once as at a leave (`Endpoint::DropPlayer`, with
+`keep`: NPCs and vehicles to heirs, holds, seats, trades, revives, time
+skips, its car's words); it counts in nothing that asks who is here (region
+links and heirs, the time skip's voters, a trade's partners, `CheckLost`:
+the last V up away is a lost session). The host says `PlayerAway` to the
+guests (and to a joiner, and in a players resync; its id joins the players
+digest), each forgets what it kept of that player as at a leave
+(`ForgetPlayerHere`), and every game takes its body away with the notice
+"NAME lost the connection: their place is kept for 3 minutes"
+(`Session-PlayerAway`). A `Hello` under its asked name within the grace
+time gets the same id and name back (`PlayerAway` with `away` 0, "NAME is
+back", its body built again from what its new game says: its old game's
+state is gone with it, a crash's restart or a guest whose own session
+ended on the silence); past it, it leaves (`PlayerLeft`, the roster
+without it, "NAME left the session"). A joiner who finds the session full
+but for away players takes the slot of the one whose grace time ends
+first (that one leaves then). Traces carry the grace time (`trace.hpp`
+version 2; a trace of 1 reads as none). Tests: "a guest silent past the
+timeout is away…", "an away player not back within the grace time
+leaves…", "a joiner takes an away player's slot…"
+(`tests/endpoint_test.cpp`), referee `away.broken` and away as a leave for
+`stuck.after-leave`; scenario `vanish-back` (not run).
 
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and
@@ -136,7 +173,11 @@ within half the timeout (2.5 s), without reporting an end in between
 (`JoinTarget` in `endpoint.hpp`). Direct by hand: the co-op menu's Join by
 address (`coop-menu.md`), as `role = join` with `address` would, its last
 address kept as `last_address`. IPv4 only (ENet): an IPv6 address is
-refused in words (`hosts::Check`, `tests/hosts_test.cpp`).
+refused in words (`hosts::Check`, `tests/hosts_test.cpp`). The traffic is
+not encrypted. Neither is planned for 0.4.0 (the user, 2026-12-20): no
+sensitive data crosses the wire (positions, names, the story's state; no
+account, password or payment), and IPv6 is deferred (ENet speaks IPv4
+only; the relay covers NAT).
 
 ## Inside the plugin
 

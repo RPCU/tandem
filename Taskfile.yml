@@ -127,6 +127,11 @@ tasks:
           python3 tools/re/engine_check.py {{.CLI_ARGS}}
         fi
 
+  patch:diff:
+    desc: "What a game patch changed for tandem: the startup checks, address library and RTTI of two games' folders (task patch:diff -- OLD NEW [--all])"
+    cmds:
+      - tools/re/run tools/re/patch_diff.py {{.CLI_ARGS}}
+
   docs:check:
     desc: "Docs: links and section numbers resolve, no fact lost since HEAD (task docs:check -- facts --base REV)"
     cmds:

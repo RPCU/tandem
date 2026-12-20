@@ -5,6 +5,7 @@
     tools/world-compare.py A.log B.log [--near 100] [--apart 1.5]
     tools/world-compare.py --instances a c [--near 100] [--shots NAME]
     ... [--only CATEGORY[,CATEGORY]] [--entity HEX]
+    tools/world-compare.py --reach A.log      # one game: what the query finds, by distance
 
 Each game's `parity [M]` dump (scripts/tandem/Parity.reds: `tools/game.sh
 cmd parity`, `tools/instance.sh cmd NAME parity`) is read from its log: the
@@ -328,6 +329,31 @@ def ask(names, radius, shots):
     return [l if l is not None else [] for l in logs]
 
 
+BANDS = (25.0, 50.0, 75.0, 100.0, 150.0)
+
+
+def reach(d):
+    """parity.md, "Open": which classes the targeting query returns, and how
+    far, around our V: per class its count in each distance band (from our
+    V, flat) and the farthest seen. A class whose farthest stays well under
+    the radius asked is cut short by the query (or the streaming)."""
+    by: dict[str, list[float]] = {}
+    for e in list(d["placed"].values()) + d["spawned"]:
+        by.setdefault(e["cls"], []).append(math.dist(e["pos"][:2], d["v"][:2]))
+    print(f"== reach: {sum(map(len, by.values()))} entities in {len(by)} classes, radius asked "
+          f"{d['radius']:g} m; bands " + " ".join(f"<{b:g}" for b in BANDS if b <= d["radius"] * 1.5))
+    for cls, far in sorted(by.items(), key=lambda kv: (-max(kv[1]), kv[0])):
+        bands, lower = [], 0.0
+        for b in BANDS:
+            if b > d["radius"] * 1.5:
+                break
+            bands.append(sum(lower <= x < b for x in far))
+            lower = b
+        print(f"  {cls:<40} {len(far):>4}  farthest {max(far):6.1f} m  " + " ".join(f"{n:>3}" for n in bands))
+    cut = [c for c, far in by.items() if len(far) >= 3 and max(far) < d["radius"] * 0.5]
+    print("== classes seen only within half the radius (3 or more): " + (", ".join(sorted(cut)) or "none"))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("logs", nargs="*")
@@ -337,7 +363,14 @@ def main():
     ap.add_argument("--shots", metavar="NAME", help="with --instances: a screenshot of each, NAME-INSTANCE.png")
     ap.add_argument("--only", metavar="CATEGORIES", help="count only these categories (comma-separated)")
     ap.add_argument("--entity", metavar="HEX", help="devices: only this entity's")
+    ap.add_argument("--reach", metavar="LOG", help="one game's last dump: classes by distance (parity.md)")
     args = ap.parse_args()
+    if args.reach:
+        found = dumps(open(args.reach, errors="replace").readlines())
+        if not found:
+            sys.exit("world-compare: no complete parity dump in " + args.reach)
+        reach(found[-1])
+        return
     if args.instances:
         logs = ask(args.instances, args.near, args.shots)
     elif len(args.logs) == 2:

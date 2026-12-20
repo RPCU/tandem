@@ -178,6 +178,10 @@ struct ScriptEvent {
     // The session shows us under another name (name: it), another player
     // having ours.
     Renamed = 6,
+    // A player is away, its place kept (name, body: its), or back from it
+    // (session.md, "Away").
+    PlayerAway = 7,
+    PlayerBack = 8,
   };
   Kind kind{};
   proto::PlayerId player{};
@@ -331,8 +335,12 @@ public:
   std::optional<net::HostKey> HostKey();
   // The Join list's presence: asked of the relay on a thread of its own
   // (QueryPresence), read back by ID (Unknown until it answered).
-  void QueryPresence(std::vector<net::HostId> ids);
+  // ...and probes the recent hosts joined by address alone (Session::Probe).
+  void QueryPresence(std::vector<net::HostId> ids,
+                     std::vector<std::pair<std::string, std::uint16_t>> addresses = {});
   net::HostPresence PresenceOf(const net::HostId &id) const;
+  // 1 an address host answered its probe, 0 it did not, -1 not probed yet.
+  std::int32_t ReachableOf(const std::string &address, std::uint16_t port) const;
 
   // tandem-relay, net thread -> game thread: the host's join code to show
   // ("K7Q-2M9", "" none yet or no relay) and what the link is doing (""
@@ -397,6 +405,12 @@ public:
   // with the same delay as the player's position.
   void PushRemotePose(const proto::PoseState &pose);
   bool PoseOf(proto::PlayerId player, pose::Pose &out);
+  // A puppet playing the engine's entry or exit of a seat (Seats.reds): its
+  // pose stream off meanwhile, so the vehicle's own animation shows (its
+  // player's carries its first-person one). Game thread writes, animation
+  // jobs read.
+  void SeatMoving(proto::PlayerId player, bool moving);
+  bool IsSeatMoving(proto::PlayerId player) const;
   std::uint32_t PosesReceived(proto::PlayerId player);
 
   // Scene replay (docs/architecture/scene-replay.md): the body poses of a
@@ -418,6 +432,10 @@ public:
   std::vector<proto::CorpsePose> TakeCorpseArrivals();
   std::optional<proto::CorpsePose> CorpseOf(proto::NpcId npc);
   void ForgetCorpse(proto::NpcId npc);
+  // A ledger death's body at rest (proto::DeathPose), by its entity: the
+  // newest of each, for the death's body Ledger.reds lays.
+  void PushDeathPose(const proto::DeathPose &pose);
+  std::optional<proto::DeathPose> DeathPoseOf(std::uint64_t entity);
   // Scene replay, other rigs (a face, a body that is not the humanoid one;
   // engine/posestream.cpp). Host: animation job threads submit a rig's pose
   // (the newest of each NPC's rig is kept), the net thread takes them.
@@ -603,6 +621,9 @@ public:
   void ForgetTraffic(proto::TrafficId id);
   // Where to draw a shared vehicle now (game thread).
   sync::VehicleView TrafficOf(proto::TrafficId id);
+  // Its lamps, horn and doors (proto::kTrafficLamps) as its owner showed them
+  // at the moment it is drawn at (game thread; 0 when nothing says).
+  std::uint16_t TrafficLampsOf(proto::TrafficId id);
   // The session's record of the shared vehicles, for the scripts' checks.
   // The session's record of the shared vehicles (net thread, when it
   // changed): every one we know, the ones we show as proxies, who runs each.
@@ -962,6 +983,7 @@ private:
   // The Join list's presence (QueryPresence), and its thread.
   mutable std::mutex m_presenceLock;
   std::map<net::HostId, net::HostPresence> m_presence;
+  std::map<std::pair<std::string, std::uint16_t>, bool> m_reachable;
   std::jthread m_presenceThread;
   std::atomic<bool> m_presenceBusy{false};
   mutable std::mutex m_compatLock;
@@ -1009,7 +1031,10 @@ private:
   std::map<proto::TrafficId, sync::VehicleTrack> m_trafficTracks;   // m_tracksLock
   // Each shared vehicle's stream, for the delay it is drawn with: a car
   // near a V comes 30 times a second, a far one 10 times or less.
-  std::map<proto::TrafficId, sync::Track> m_trafficPace;                       // m_tracksLock
+  std::map<proto::TrafficId, sync::Track> m_trafficPace; // m_tracksLock
+  // Each one's lamps as its states said them, oldest first (at most 16).
+  std::map<proto::TrafficId, std::vector<std::pair<std::uint64_t, std::uint16_t>>>
+      m_trafficLamps;                                                          // m_tracksLock
   std::vector<NpcEvent> m_npcEvents;                                           // m_lock
   std::vector<proto::Message> m_wheelsOutbox;                                  // m_lock
   std::vector<WheelsEvent> m_wheelsEvents;                                     // m_lock
@@ -1045,16 +1070,18 @@ private:
   std::atomic_bool m_coreRefused{false};
   std::uint32_t m_loopSeq{};
   mutable std::mutex m_posesLock;
+  std::array<std::atomic<proto::PlayerId>, 8> m_seatMoving{};
   std::map<proto::PlayerId, pose::PoseTrack> m_poses;
-  std::map<proto::NpcId, pose::PoseTrack> m_actorPoses; // m_posesLock
-  std::map<proto::NpcId, proto::PoseState> m_actorOut;  // m_posesLock
-  std::map<proto::NpcId, proto::CorpsePose> m_corpses;  // m_posesLock
-  std::vector<proto::CorpsePose> m_corpseArrivals;      // m_posesLock
-  std::uint32_t m_actorPosesIn{};                       // m_posesLock
-  std::map<std::uint64_t, RigSample> m_rigOut;          // m_posesLock, by npc and part
-  std::map<std::uint64_t, rig::Track> m_rigTracks;      // m_posesLock
-  std::uint32_t m_rigPosesIn{};                         // m_posesLock
-  std::map<std::uint64_t, rig::TrackSet> m_trackSets;   // m_posesLock
+  std::map<proto::NpcId, pose::PoseTrack> m_actorPoses;   // m_posesLock
+  std::map<proto::NpcId, proto::PoseState> m_actorOut;    // m_posesLock
+  std::map<proto::NpcId, proto::CorpsePose> m_corpses;    // m_posesLock
+  std::vector<proto::CorpsePose> m_corpseArrivals;        // m_posesLock
+  std::map<std::uint64_t, proto::DeathPose> m_deathPoses; // m_posesLock
+  std::uint32_t m_actorPosesIn{};                         // m_posesLock
+  std::map<std::uint64_t, RigSample> m_rigOut;            // m_posesLock, by npc and part
+  std::map<std::uint64_t, rig::Track> m_rigTracks;        // m_posesLock
+  std::uint32_t m_rigPosesIn{};                           // m_posesLock
+  std::map<std::uint64_t, rig::TrackSet> m_trackSets;     // m_posesLock
 
   mutable std::mutex m_reachLock;
   lagcomp::Book m_reach; // m_reachLock: guests' Vs by player id, our NPCs by kNpcPuppetBase + id

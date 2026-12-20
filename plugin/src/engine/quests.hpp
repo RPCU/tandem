@@ -40,8 +40,9 @@ void RemoveQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
 // the guest's quests are never frozen). "quest routers": the node classes a
 // router's graph may hold (story::kGatingNodes) and the graphs' fields, by
 // RTTI (off: no phase is a router, what one starts waits as the story's).
-// "story no return": the checkpoint class's pointOfNoReturn flag, by RTTI
-// (off: TakeNoReturnCheckpoint is never true).
+// "story no return": the checkpoint class's pointOfNoReturn flag, by RTTI,
+// and scnQuestNode's questNode field for the scene node hook (off:
+// TakeNoReturnCheckpoint answers null, or never "a scene's").
 bool CheckQuests();
 
 // Game thread. The hook is in and the engine layouts are the measured ones.
@@ -96,10 +97,22 @@ std::string QuestFreezeReport();
 bool PassWorldToggles(bool on);
 // How many such nodes ran through the freeze so far.
 std::uint64_t WorldTogglesPassed();
+// At plugin load, with the quest node hook: hook scnQuestNode's run of its
+// embedded quest node (research story.md §13.405), where a scene runs its
+// own nodes past ExecuteNode (§13.240), after comparing its code with 2.51's.
+// Passive: it only reads a checkpoint's pointOfNoReturn flag. Not in: "story
+// no return" off, with why (the phase's checkpoint is still seen).
+bool InstallSceneNoReturn(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
+void RemoveSceneNoReturn(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
+// (test) Scenes' quest nodes the scene node hook saw, and whether it reads
+// them (in, its field checked, "story no return" on).
+std::uint64_t SceneQuestNodesSeen();
+bool SceneNoReturnOn();
 // Game thread, each tick: our quest system ran a checkpoint flagged
 // pointOfNoReturn (questCheckpointNodeDefinition, by RTTI; research story.md
 // §13.389) since the last call: the save the game loads after an ending.
-// One of a scene's own quest nodes is never seen (they bypass the hook,
-// §13.240): Phantom Liberty's (q307) is not. "story no return" off: never.
-bool TakeNoReturnCheckpoint();
+// Answers where it ran ("a quest phase's": the base game's, q115; "a
+// scene's": Phantom Liberty's, q307, through the scene node hook), null for
+// none. "story no return" off: never.
+const char *TakeNoReturnCheckpoint();
 } // namespace tandem::plugin::engine

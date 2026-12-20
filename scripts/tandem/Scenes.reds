@@ -877,6 +877,11 @@ public class TandemScenes {
       TandemNative.Log("scene: line not voiced (out of earshot)");
       return;
     }
+    // Once a line: its NPC's owner may have said it already (NpcVoices.reds).
+    if !TandemPresence.FirstVoicing(event.line) {
+      TandemNative.Log("scene: line not voiced (heard already)");
+      return;
+    }
     let data: audioDialogLineEventData;
     data.stringId = TandemStory.LineId(event.line);
     data.context = locVoiceoverContext.Vo_Context_Quest;
@@ -892,16 +897,14 @@ public class TandemScenes {
     data.seekTime = event.duration;
     let voice = new DialogLineEvent();
     voice.data = data;
-    // A V's line in the recording of that V's body, not of ours.
-    let gendered = data.isPlayer && TandemStory.VoiceGender(voice, this.BodyOf(event.player));
+    // A V's line in the recording of that V's voice tone, not of ours.
+    let gendered = data.isPlayer && TandemStory.VoiceGender(voice, this.VoiceOf(event.player));
     speaker.QueueEvent(voice);
     if data.isPlayer {
-      // A V's mouth: its clip (m_/f_<string id> on the player head's rig) is
-      // in our archives, but only a running scene plays a line's lipsync
-      // (even an NPC's bark is a voiceset scene); this event is the audio
-      // system's, so the puppet's mouth stays still: an engine limit
-      // (docs/architecture/fpp-poses.md, "V's face").
-      TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth does not follow it (a line's lipsync plays only inside its own scene)");
+      // A V's mouth: the line's own clip on its puppet's face, as its scene
+      // plays it (docs/architecture/fpp-poses.md, "V's face"); the plugin
+      // says v lipsync when it cannot.
+      TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, this.BodyOf(event.player), event.duration, TandemVoiceLanguage(this.m_game));
     }
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;
@@ -914,6 +917,12 @@ public class TandemScenes {
   }
 
   // A player's body in the session: 1 female, 2 male, 0 unknown.
+  // The voice a V speaks with: its look's voice tone, else its body.
+  private func VoiceOf(player: Uint32) -> Int32 {
+    let voice = TandemNative.RemoteVoice(player);
+    return voice > 0 ? voice : this.BodyOf(player);
+  }
+
   private func BodyOf(player: Uint32) -> Int32 {
     for info in TandemSync.Players() {
       if info.player == player {
@@ -931,6 +940,7 @@ public class TandemScenes {
       stop.fadeOut = 0.2;
       speaker.QueueEvent(stop);
     }
+    TandemStory.LipsyncStop(voice.speaker, voice.line);
   }
 
   private func OnVoiceStop(line: Uint64) -> Void {

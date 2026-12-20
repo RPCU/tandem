@@ -11,7 +11,10 @@
   other player is in their pause menu, a game pauses its world as the pause
   menu does (the system requests handler's `PauseGame`, Codeware's
   `GameInstance.GetSystemRequestsHandler`) without opening its own menu,
-  shows "NAME paused the game" (the HUD's `UI_Notifications.WarningMessage`)
+  shows "NAME paused the game" on screen while the world stands still (a
+  note of the party HUD's on the HUD layer, set from `TandemPause.Frame`:
+  the notification queue and our tick wait for the world; log `hud: paused
+  note shown [...]`, to verify in game: `pause`) and in the notifications,
   and resumes when nobody is paused. A world already paused by a menu of
   its own player's (V's death screen, a vendor) is left paused at the
   resume: the pause is that menu's (a guest's pause and resume unpaused a
@@ -300,8 +303,10 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   wardrobe, vendors) does **not** pause in co-op: the others keep playing
   while one levels perks or changes weapons, as in other co-op games. The
   player in such a menu stays in the world, vulnerable, and the others see
-  them standing there ("In a menu" in the party HUD; later: a small sign
-  over their V).
+  them standing there ("In a menu" in the party HUD, and the same words
+  under their nameplate up close, whatever `nameplates` says: core
+  `presence::StandingSignOpacity`, for a remote view too; log `hud: player
+  N's sign shown [In a menu]`).
   Scanning slow-motion, braindances and the like follow their own notes.
   Done (2026-11-18, to verify in game with scenario `pause`): the pause
   menu, see Inside the plugin. (`World.timePaused` still carries only the
@@ -358,8 +363,17 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
     §4).
   - _Second chance_ (its dilation is in TweakDB, reason unknown): any
     other dilation left on the host is logged to find it.
-  - Breach timers and network dive: not handled yet (owner-local, real
-    time, `research/coop-time.md` §2.7).
+  - Breach timers and network dive (2026-12-20, read in the 2.51 scripts):
+    the breach screen's `minigame` dilation (0) is a menu's (below,
+    "Menus"): dropped on the host while another player is in the session,
+    so its timer runs on real time and the world on; a guest's stops its
+    own world, as in single player. The dive's `NetworkBreach` (set
+    natively when V jacks in, unset with its ease-out at the minigame's end,
+    `ScriptedPuppet.OnAccessPointMiniGameStatus`; a `BreachViewTimeListener`
+    waits for it to end, `coop-time.md` §8 question 6) is kept, never held
+    or unset, and the NPCs the host shares are exempted from it meanwhile
+    (`TandemTime.Apply`, as with `time_host = full`): the others see them at
+    full speed.
 
   Since then (2026-11-18, same state: not yet run in game):
   - _Perks and implants that slow time_ (Focus, Deadeye's reload, and

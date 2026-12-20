@@ -17,6 +17,8 @@ std::uint16_t Pack(const Movement &movement) {
     flags |= kMoveWorkspot;
   if (movement.felled)
     flags |= kMoveFelled;
+  if (movement.sceneAnim)
+    flags |= kMoveSceneAnim;
   return flags | kMoveKnown;
 }
 
@@ -28,7 +30,8 @@ Movement Unpack(std::uint16_t flags) {
           .swim = static_cast<Swim>((flags & kSwimMask) >> kSwimShift),
           .elevator = (flags & kMoveElevator) != 0,
           .workspot = (flags & kMoveWorkspot) != 0,
-          .felled = (flags & kMoveFelled) != 0};
+          .felled = (flags & kMoveFelled) != 0,
+          .sceneAnim = (flags & kMoveSceneAnim) != 0};
 }
 
 Placement PlacementOf(const Movement &m) {
@@ -42,7 +45,9 @@ Placement PlacementOf(const Movement &m) {
     return Placement::Swim;
   if (m.felled || m.detailed == Detailed::Knockdown || m.detailed == Detailed::Felled)
     return Placement::Down;
-  if (m.elevator || m.workspot)
+  // A scene's animation places the body where the scene has it (off the
+  // navmesh, in the air: carried in a scene).
+  if (m.elevator || m.workspot || m.sceneAnim)
     return Placement::Platform;
   switch (m.detailed) {
   case Detailed::Climb:

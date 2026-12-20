@@ -476,6 +476,18 @@ TEST_SUITE("presence") {
     CHECK(presence::NameplateLookOf(3.f, Nameplates::Off).opacity == 0.f);
   }
 
+  TEST_CASE("the sign over a V that stands in a menu or a remote view") {
+    using presence::Status;
+    CHECK(presence::StandingSignOpacity(Status::Menu, 3.f) == 1.f);
+    CHECK(presence::StandingSignOpacity(Status::Remote, 3.f) == 1.f);
+    CHECK(presence::StandingSignOpacity(Status::Menu, 16.f) == doctest::Approx(0.5f));
+    CHECK(presence::StandingSignOpacity(Status::Menu, 25.f) == 0.f);
+    // Every other state has its own look (down, a scene) or none.
+    for (const auto other :
+         {Status::Up, Status::Down, Status::Out, Status::Elsewhere, Status::Scene})
+      CHECK(presence::StandingSignOpacity(other, 3.f) == 0.f);
+  }
+
   TEST_CASE("a hit puppet flinches the way the hit went and comes back to rest") {
     const proto::Vec3 north{0.f, 1.f, 0.f};
     presence::Flinch flinch;
@@ -571,4 +583,25 @@ TEST_CASE("a material on a puppet's weapons follows its hands") {
   CHECK(WeaponMaterialMoves(10, 0, 0, 10) == 0);
   // A second pistol drawn into the left hand.
   CHECK(WeaponMaterialMoves(10, 0, 10, 21) == presence::kWeaponOnLeft);
+}
+
+TEST_CASE("a dialog line reaching a body by two paths is voiced once") {
+  presence::HeardLines heard;
+  constexpr std::uint64_t kLine = 0x14CAC22F732B6000ULL;
+  CHECK(heard.First(kLine, 1'000'000));
+  // Its owner's NpcVoice line after scene replay's SceneLine: left.
+  CHECK_FALSE(heard.First(kLine, 1'500'000));
+  CHECK(heard.Heard(kLine, 2'000'000));
+  CHECK(heard.First(kLine + 1, 2'000'000));
+  // Said again long after (a repeated bark): voiced again.
+  CHECK(heard.First(kLine, 1'000'000 + presence::HeardLines::kWindowUs));
+  // No line: never voiced by this rule.
+  CHECK_FALSE(heard.First(0, 1'000'000));
+  CHECK_FALSE(heard.Heard(0, 1'000'000));
+  // Bounded: the oldest goes first.
+  presence::HeardLines many;
+  for (std::uint64_t i = 1; i <= presence::HeardLines::kMax + 1; ++i)
+    CHECK(many.First(i, 1'000'000));
+  CHECK_FALSE(many.Heard(1, 1'000'000));
+  CHECK(many.Heard(presence::HeardLines::kMax + 1, 1'000'000));
 }

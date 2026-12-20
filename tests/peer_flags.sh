@@ -28,7 +28,7 @@ declare -A value=(
   ["--charge"]=6 ["--hack-traffic"]=5 ["--hover"]=1 ["--link-answer-after"]=3 ["--link-outcome"]=decline
   ["--no-fast-travel"]=--check ["--ricochet"]=--check ["--shot-smart"]=--check ["--vendor-crowd"]=--check
   ["--story"]=x.story ["--answer"]=1 ["--reply"]=12345 ["--suggest"]=0
-  ["--restrict"]=GameplayRestriction.NoCombat ["--restrict-at"]=2 ["--restrict-for"]=5 ["--prefabs"]="7a3d0c5e9b1f2468,10" ["--activities"]="7a3d0c5e,10" ["--activities-at"]=3 ["--activities-then"]="7a3d0c5e,11" ["--activities-then-at"]=20 ["--host-world"]="watson_prolog_lock=0,ep1_side_content=1;3" ["--gates"]=3 ["--status"]=BaseStatusEffect.Burning@4-10
+  ["--restrict"]=GameplayRestriction.NoCombat ["--restrict-at"]=2 ["--restrict-for"]=5 ["--prefabs"]="7a3d0c5e9b1f2468,10" ["--activities"]="7a3d0c5e,10" ["--activities-at"]=3 ["--activities-running"]="bee@-1811.4/-2326.7/40.5" ["--activities-then"]="7a3d0c5e,11" ["--activities-then-at"]=20 ["--host-world"]="watson_prolog_lock=0,ep1_side_content=1;3" ["--gates"]=3 ["--status"]=BaseStatusEffect.Burning@4-10
   ["--shoot-you"]=3 ["--shot-weapon"]=Items.x
   ["--sandevistan-at"]=10 ["--sandevistan-for"]=5 ["--sandevistan-scale"]=0.25 ["--scan-at"]=10
   ["--metro-at"]=5 ["--metro-for"]=40 ["--seat"]=seat_front_right ["--driver-npc"]=Character.x ["--scene-seconds"]=5
@@ -47,21 +47,21 @@ declare -A value=(
   ["--drop"]=0.2 ["--dup"]=0.2 ["--fault-seed"]=7 ["--vanish-at"]=20
   ["--held-record"]=Items.x:Wea_Handgun:Weapon ["--vehicle-record"]=Vehicle.x:Car:2 ["--look-piece"]=Items.x:Clo_Legs
   ["--npc-record"]=Character.x:Human:Female ["--unknown"]="Items.x,Vehicle.x"
-  ["--car-damage"]=5 ["--exit-at"]=8 ["--exit-kind"]=knocked ["--bump"]=3 ["--shoot-cars"]=4
+  ["--car-damage"]=5 ["--exit-at"]=8 ["--scene-anim"]=2-6 ["--exit-kind"]=knocked ["--bump"]=3 ["--shoot-cars"]=4
   ["--gunner"]=5 ["--gunner-seat"]=seat_back_left ["--ram-npcs"]=3 ["--chase"]=5
   ["--device"]="1a2b3c4d5e6f7788:DoorControllerPS:open,unlocked@8" ["--device-answer"]=closed ["--device-after"]=2 ["--device-hack"]="1a2b3c4d5e6f7788:TVControllerPS:distract:12@8"
   ["--breach"]="a0b1c2d3e4f50617:AccessPointControllerPS@4" ["--programs"]="NetworkCameraShutdown,0x1234" ["--breach-failed"]=--check
   ["--interact"]="5eed00000000aa01:QuestCustomAction:0x1234@3" ["--interact-answer"]=host-only
   ["--region-far"]=1000 ["--region-npcs"]=3 ["--region-record"]=Character.x ["--region-walk-at"]=10
   ["--region-leave-at"]=20 ["--region-leave-linked"]=3 ["--region-speed"]=25 ["--region-cars"]=2
-  ["--region-driver"]=--check ["--region-chase"]=--check
+  ["--region-driver"]=--check ["--region-chase"]=--check ["--region-lamps"]=--check
   ["--region-at"]="1,2,3" ["--region-defeat-at"]=10 ["--region-defeat-by"]=2 ["--region-up-at"]=20 ["--region-knockout"]=--check
   ["--traffic"]=4 ["--traffic-at"]=30 ["--traffic-vehicle"]=Vehicle.x ["--wreck-at"]=10 ["--dent-traffic"]=20 ["--ram-traffic"]=3 ["--steal-at"]=12 ["--steal-driven"]=--check
   ["--heat"]=3 ["--heat-at"]=5 ["--heat-for"]=20 ["--crime-at"]=8
-  ["--hurt"]=4 ["--hurt-hit"]=npc ["--melee"]=5 ["--menu-at"]=10 ["--react-npcs"]=3 ["--voice-npcs"]=3 ["--corpse-npcs"]=8 ["--voice-trigger"]=tandem_test
+  ["--hurt"]=4 ["--hurt-hit"]=npc ["--melee"]=5 ["--menu-at"]=10 ["--react-npcs"]=3 ["--voice-npcs"]=3 ["--corpse-npcs"]=8 ["--voice-trigger"]=tandem_test ["--voice-line"]=1498223335105585152
   ["--hold"]=Items.x ["--hold-left"]=Items.x ["--holster-at"]=10
   ["--level"]=30 ["--npc-level"]=25 ["--lend"]=owner ["--unlock-vehicle"]=Vehicle.x ["--vendor"]="Character.x@1,2,3#1a2b3c4d5e6f7788" ["--vendor-dies"]=10 ["--trade-offer"]=--check ["--trade-accept"]=--check
-  ["--trade-give"]=Items.CommonMaterial1:2 ["--trade-money"]=100 ["--trade-asks"]=50
+  ["--trade-give"]=Items.CommonMaterial1:2 ["--trade-money"]=100 ["--trade-asks"]=50 ["--race-join"]=4
   ["--link"]=ask ["--link-at"]=5 ["--unlink-at"]=9 ["--ping"]=4 ["--tag"]=6 ["--reveal"]=8 ["--waypoint"]="-915,1879.5,36.3" ["--waypoint-kind"]=objective ["--waypoint-clear"]=20 ["--mark-target"]=nearest ["--hack-npc"]=nearest
 )
 flags=$("$peer" --help 2>&1 | grep -oE '^  --[a-z-]+' | tr -d ' ' | sort -u) || true

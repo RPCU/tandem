@@ -449,8 +449,15 @@ and apply, research `engine/presence.md` §13.162).
 - **Not shared**: the light crowd (`Character.LightCrowd_*`) has a ragdoll
   component with no physics body even made to ragdoll: neither read on its
   owner nor laid on a copy (`corpse pose`).
-- **Not kept**: a game that links later, or joins, sees its own ragdoll's
-  rest (as before); the ledger's bodies are still "a place of death" (§14).
+- **A game that links later, or joins** (built 2026-12-20, protocol 55,
+  not run in game): never a witness, it shows no copy of that NPC; a
+  placed NPC's death is the ledger's, and its body (§14) is laid as the
+  owner's lies: the host keeps the owner's `CorpsePose` of a ledger death as
+  a `DeathPose`, named by the placed NPC's entity, tells everyone and late
+  joiners (`Endpoint::NoteDeathPose`), and `Ledger.reds` lays its body with
+  it (`TandemPresence.LayDeathBody`, made to ragdoll and tried each second,
+  10 s at most once told: `corpse pose` fallback). A death no ledger keeps
+  (the crowd, an NPC never placed) has no body there at all, as before.
   Idempotent: a repeat lays the body the same way.
 
 ## 6. Crowd density
@@ -834,9 +841,13 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    `did not wake up`; on 2.51 no log was kept (regions-meet passed 12-14
    and 12-16). The respawn fallback (`proxy respawned`) stays: it shows
    one frame of swap and loses the animation in progress.
-2. **An adopted ambient NPC** is no longer in a community: it stands or
-   wanders by its record's default behaviour until it leaves the shared
-   world.
+2. **An adopted ambient NPC** (another game's crowd: no placed id, no
+   story character, not fighting, seated or down; `npcs::JoinsCrowd`) is
+   sent the quests' `AIJoinCrowdCommand` when taken over (`Npcs.reds`
+   `JoinCrowd`) and walks with our crowd; not run in game (`regions-meet`
+   hands NPCs over: its `joins our crowd` debug line). A community's NPC
+   handed over is no longer in its community here: it stands or wanders by
+   its record's default behaviour until it leaves the shared world.
 3. **Twins**: by identity where the owner named one, else one to one (§3).
    Identity is `TandemPlaced.IdOf` (§14, "Which NPCs"): the NPCs of one
    community entry share an id and are paired among themselves by place.
@@ -964,7 +975,8 @@ map and comes by an hour later. Built and tested without the game.
   (others' kills stay alive in our game), `death_bodies = off`.
 
 **Limits.** An NPC seen from farther than 90 m is alive until our V is
-within 90 m. An entry is a place of death, not a ragdoll's pose. A
+within 90 m. An entry is a place of death; its body's pose comes with its
+`DeathPose` once its owner's body came to rest (above, "Corpses"). A
 community the killer's game respawns later stays hidden in the others. An
 NPC with neither a static id nor a community's stub is not kept
 (`engine/regions.md` §13.94). A report lost on its way to

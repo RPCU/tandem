@@ -25,7 +25,7 @@ struct TandemCoopRules : Red::IScriptable {
   static Red::DynArray<std::int32_t> Entries(std::int32_t page, bool problems, bool inGame,
                                              bool inSession, bool hosting, bool code, bool campaign,
                                              bool fromMenu, bool hostKey, bool lastV,
-                                             std::int32_t saves) {
+                                             std::int32_t saves, bool waiting, bool done) {
     Red::DynArray<std::int32_t> out;
     for (const auto action : coopmenu::Entries({.page = static_cast<coopmenu::Page>(page),
                                                 .problems = problems,
@@ -37,13 +37,19 @@ struct TandemCoopRules : Red::IScriptable {
                                                 .fromMenu = fromMenu,
                                                 .hostKey = hostKey,
                                                 .lastV = lastV,
-                                                .saves = saves}))
+                                                .saves = saves,
+                                                .waiting = waiting,
+                                                .done = done}))
       out.PushBack(static_cast<std::int32_t>(action));
     return out;
   }
   // The session's status line (coopmenu::StatusLine).
   static std::int32_t StatusLine(std::int32_t role, std::int32_t state) {
     return coopmenu::StatusLine(role, state);
+  }
+
+  static std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {
+    return coopmenu::RecentRow(presence, reach);
   }
 
   RTTI_IMPL_TYPEINFO(TandemCoopRules);
@@ -91,6 +97,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
   RTTI_METHOD(Up);
   RTTI_METHOD(Entries);
   RTTI_METHOD(StatusLine);
+  RTTI_METHOD(RecentRow);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {

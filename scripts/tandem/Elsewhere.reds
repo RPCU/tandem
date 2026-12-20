@@ -25,6 +25,12 @@ public class TandemAwayPlayer {
   // moved to where the player really is).
   public let hidden: Bool;
   public let revealAt: Float;
+  // Shown as Johnny (playing him in place), since when his glitch out
+  // plays before V's body comes back (0: it does not), and whether his
+  // body's glitch in is still to play.
+  public let johnny: Bool;
+  public let leaveAt: Float;
+  public let glitchIn: Bool;
 }
 
 public class TandemElsewhere {
@@ -284,6 +290,7 @@ public class TandemElsewhere {
       } else if (known.flags & 1) != 0 && (known.flags & 2) == 0 {
         why = s"they are in \(TandemElsewhere.PlaceName(known.place)), body out of sight";
       }
+      this.Johnny(known, player, system, now);
       let hide = StrLen(why) > 0;
       // The shared set of reasons (PuppetVisibility.reds): a private scene
       // that hides the same puppet keeps it hidden after we let go.
@@ -302,6 +309,63 @@ public class TandemElsewhere {
         TandemNative.Log(s"elsewhere: player \(player)'s puppet shown");
       }
     }
+  }
+
+  // A player as Johnny in place (core elsewhere::WearsJohnny): their puppet
+  // built again as Johnny's body, which glitches in the way he comes (his
+  // phantom's effects, research scene-replay.md §7); back to V, his glitch
+  // out plays first, then their V's body is built again.
+  // script logic: the decision is core's (JohnnyStep); the cases are its
+  // answers acted on, and the glitch waits for the engine's body.
+  private func Johnny(known: ref<TandemAwayPlayer>, player: Uint32, system: ref<TandemSystem>, now: Float) -> Void {
+    let body = system.PuppetOf(player);
+    let leaving = known.leaveAt > 0.0 ? (now >= known.leaveAt ? now - known.leaveAt : 1000.0) : -1.0;
+    switch TandemAway.JohnnyStep(TandemAway.WearsJohnny(known.place, known.flags), known.johnny, leaving) {
+      case 1:
+        known.johnny = true;
+        known.glitchIn = true;
+        system.WearJohnny(player, true);
+        break;
+      case 2:
+        known.leaveAt = now;
+        known.glitchIn = false;
+        TandemElsewhere.Glitch(body, false);
+        break;
+      case 3:
+        known.johnny = false;
+        known.leaveAt = 0.0;
+        system.WearJohnny(player, false);
+        break;
+      case 4:
+        known.leaveAt = 0.0;
+        known.glitchIn = true;
+        break;
+      default:
+        break;
+    }
+    if known.glitchIn && IsDefined(body) && body.IsAttached() && IsDefined(body as ScriptedPuppet) && Equals((body as ScriptedPuppet).GetRecordID(), TDBID.Create(TandemBodies.JohnnyRecord())) {
+      known.glitchIn = false;
+      TandemElsewhere.Glitch(body, true);
+    }
+  }
+
+  // Johnny's own glitch on his body, as he comes (in) or goes.
+  public static func Glitch(body: ref<GameObject>, coming: Bool) -> Void {
+    if !IsDefined(body) {
+      return;
+    }
+    let effect: CName = n"None";
+    let phantom = body.FindComponentByType(n"gamePhantomEntityComponent") as gamePhantomEntityComponent;
+    if IsDefined(phantom) {
+      effect = coming ? phantom.params.spawnEffect : phantom.params.teleportStartEffect;
+      if coming && !IsNameValid(effect) {
+        effect = phantom.params.teleportEndEffect;
+      }
+    }
+    if IsNameValid(effect) {
+      GameObjectEffectHelper.StartEffectEvent(body, effect);
+    }
+    TandemNative.Log(s"elsewhere: Johnny's glitch \(coming ? "in" : "out") (effect \(NameToString(effect)))");
   }
 
   // A player's world changed: a notice the game's way, and the log.

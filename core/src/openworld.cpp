@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <iterator>
 #include <string>
 
@@ -65,6 +66,22 @@ std::vector<std::uint32_t> DoneOf(std::span<const Seen> ours) {
   return done;
 }
 
+bool IsRunningPin(std::int32_t variant, std::string_view folder) {
+  return variant == kCourierSandboxVariant && folder == "sandbox_activities";
+}
+
+std::vector<proto::OpenWorldActive> ActiveOf(std::vector<proto::OpenWorldActive> pins) {
+  std::erase_if(pins, [](const proto::OpenWorldActive &pin) {
+    return pin.marker == 0 || !std::isfinite(pin.position.x) || !std::isfinite(pin.position.y) ||
+           !std::isfinite(pin.position.z);
+  });
+  std::ranges::stable_sort(pins, {}, &proto::OpenWorldActive::marker);
+  pins.erase(std::ranges::unique(pins, {}, &proto::OpenWorldActive::marker).begin(), pins.end());
+  if (pins.size() > proto::kMaxOpenWorldActive)
+    pins.resize(proto::kMaxOpenWorldActive);
+  return pins;
+}
+
 std::uint8_t Wanted(bool doneThere, std::uint8_t own) {
   if (doneThere)
     return kCompleted;
@@ -80,6 +97,7 @@ std::vector<std::uint32_t> Mirror::Host(const proto::OpenWorldDone &message) {
   if (m_heard)
     std::ranges::set_difference(set, m_host, std::back_inserter(added));
   m_host = std::move(set);
+  m_active = ActiveOf(message.active);
   m_heard = true;
   return added;
 }
@@ -126,6 +144,7 @@ std::vector<Step> Mirror::Update(bool grouped, std::span<const Seen> ours) {
 std::vector<Step> Mirror::Lift() {
   auto steps = Release();
   m_host.clear();
+  m_active.clear();
   m_heard = false;
   return steps;
 }

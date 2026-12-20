@@ -521,6 +521,30 @@ struct TandemWorldOverlay : Red::IScriptable {
     auto &story = Story::Get();
     return static_cast<std::int32_t>(vrecord::Waiting(story.VShelf(), story.VRecordFile()));
   }
+  // The co-op menu's "set aside" (vrecord::ToSetAside): every record waiting
+  // but the one in hand is renamed aside (its last-good copy too), never
+  // deleted; answers how many.
+  static std::int32_t RecordsSetAside() {
+    auto &story = Story::Get();
+    const auto &dir = Runtime::Get().config.vrecordDir;
+    std::int32_t count = 0;
+    for (const auto &file : vrecord::ToSetAside(story.VShelf(), story.VRecordFile())) {
+      std::error_code ec;
+      const auto aside = vrecord::AsideName(file);
+      std::filesystem::rename(dir / file, dir / aside, ec);
+      if (ec) {
+        log::Warn("home: {} could not be set aside: {}", file, ec.message());
+        continue;
+      }
+      std::filesystem::rename(std::filesystem::path(dir / file).concat(".bak"),
+                              std::filesystem::path(dir / aside).concat(".bak"), ec);
+      std::erase_if(story.VShelf(),
+                    [&](const vrecord::Shelved &shelved) { return shelved.file == file; });
+      log::Info("home: {} set aside by the player (now {}): no V takes it", file, aside);
+      ++count;
+    }
+    return count;
+  }
   static void RecordLedgerClear() { Story::Get().VRecord().ledger.clear(); }
   // The lockers' items our V took back and no longer has (vrecord::
   // LockerKept), written whole at each snapshot of the V now: those the
@@ -897,6 +921,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(RecordContinues);
   RTTI_METHOD(RecordBegin);
   RTTI_METHOD(RecordsWaiting);
+  RTTI_METHOD(RecordsSetAside);
   RTTI_METHOD(RecordLedgerClear);
   RTTI_METHOD(RecordLedger);
   RTTI_METHOD(RecordLedgerCount);

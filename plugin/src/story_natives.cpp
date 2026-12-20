@@ -11,6 +11,7 @@
 #include "engine/access.hpp"
 #include "engine/casts.hpp"
 #include "engine/conversations.hpp"
+#include "engine/lipsync.hpp"
 #include "engine/mappins.hpp"
 #include "engine/posestream.hpp"
 #include "engine/prefabs.hpp"
@@ -26,6 +27,7 @@
 
 #include "tandem/carryover.hpp"
 #include "tandem/interact.hpp"
+#include "tandem/lipsync.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/owncontent.hpp"
 #include "tandem/story.hpp"
@@ -45,6 +47,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace Red {
 RTTI_MAP_TYPE_NAME(CRUID, "CRUID");
@@ -127,9 +130,53 @@ struct TandemActivityStep {
   bool track{};
 };
 
+// The host's pin on an entity of its tracked objective, for a guest to show
+// (TandemStory.HostPins; proto::QuestPin).
+struct TandemQuestPin {
+  std::uint32_t objective{};
+  std::uint32_t phase{};
+  std::uint32_t npc{};
+  std::int32_t variant{};
+  float x{}, y{}, z{};
+};
+static_assert(alignof(TandemQuestPin) <= 8, "the script VM aligns struct locals to 8");
+
+// A story quest done in co-op (TandemStory.CarryDone; carry::DoneInCoop).
+struct TandemCarryDone {
+  std::uint32_t quest{}; // its journal hash
+  std::uint32_t host{};  // carry::HostHash of the host's name
+  bool completed{};
+};
+
+// One running pin of the host's world (an airdrop): its marker (journal
+// path hash) and where it stands.
+struct TandemActivityAt {
+  std::uint32_t marker{};
+  float x{}, y{}, z{};
+};
+static_assert(alignof(TandemActivityAt) <= 8, "the script VM aligns struct locals to 8");
+
 namespace {
 // What the last arrival's spot was (ArrivalSpot; game thread).
 std::int32_t g_arrivalKind{};
+// Objectives a guest can read (story-coop.md plan 5). Host: the counters
+// whose change the journal's callback queued (CounterSeen, any thread;
+// taken on the tick), the set being built and the last one sent (game
+// thread). Guest: the host's set as it came (TakeEvents, game thread; read
+// by the trackers' wraps, any thread: HostCounter).
+std::mutex g_objectivesLock;
+std::vector<std::uint32_t> g_countersSeen;
+proto::QuestObjectives g_objectivesBuilt, g_objectivesSent;
+bool g_objectivesSaid{};
+proto::QuestObjectives g_hostObjectives;
+// The join notes (quest-carryover.md stage A2): we passed our point of no
+// return in this session (TellNoReturn); the host's story mark as it came
+// (TakeEvents) and ours at our welcome (OwnProgress); the note told. Game
+// thread.
+bool g_pastNoReturn{};
+proto::StoryProgress g_hostProgress;
+bool g_hostProgressSaid{}, g_ownProgressSaid{}, g_noteTold{};
+carry::StoryMark g_ownProgress;
 // Our V is undressed by its quest (NoteUndressed, from the stash's event
 // callbacks, any thread; read on the tick by PrivateUndressed).
 std::atomic_bool g_undressed{false};
@@ -170,6 +217,7 @@ enum Kind : std::int32_t {
   kGates = 46,
   kOpenWorld = 47,
   kNoReturn = 48,
+  kObjectives = 49,
   kSceneBegin = 50,
   kSceneChange = 51,
   kSceneEnd = 52,
@@ -342,6 +390,16 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     Story::Get().ListenStage() = {};
     Runtime::Get().ForgetActorPoses();
     Story::Get().ClearCamera();
+    {
+      std::scoped_lock lock(g_objectivesLock);
+      g_hostObjectives = {};
+      g_objectivesSent = {};
+      g_objectivesSaid = false;
+      g_countersSeen.clear();
+    }
+    g_pastNoReturn = false;
+    g_hostProgress = {};
+    g_hostProgressSaid = g_ownProgressSaid = g_noteTold = false;
     out.EmplaceBack(TandemStoryEvent{.kind = kEnded});
     return;
   case K::Joined:
@@ -421,7 +479,9 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
                                      .index = static_cast<std::int32_t>(hub->options.size()),
                                      .extra = hub->hub,
                                      .duration = hub->timedSeconds,
-                                     .name = Red::CString(hub->title.c_str())});
+                                     .name = Red::CString(hub->title.c_str()),
+                                     .x = story::TimedProgress(hub->timedSeconds, hub->timedStartUs,
+                                                               Runtime::Get().HostNowUs())});
     for (std::size_t i = 0; i < hub->options.size(); ++i)
       out.EmplaceBack(TandemStoryEvent{.kind = kHubOption,
                                        .flags = hub->options[i].types,
@@ -492,6 +552,19 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     out.EmplaceBack(TandemStoryEvent{.kind = kOpenWorld,
                                      .player = done->player,
                                      .index = static_cast<std::int32_t>(done->markers.size())});
+  } else if (const auto *objectives = std::get_if<proto::QuestObjectives>(&m)) {
+    {
+      std::scoped_lock lock(g_objectivesLock);
+      g_hostObjectives = *objectives;
+    }
+    out.EmplaceBack(
+        TandemStoryEvent{.kind = kObjectives,
+                         .player = objectives->player,
+                         .index = static_cast<std::int32_t>(objectives->counters.size()),
+                         .extra = static_cast<std::int32_t>(objectives->pins.size())});
+  } else if (const auto *progress = std::get_if<proto::StoryProgress>(&m)) {
+    g_hostProgress = *progress;
+    g_hostProgressSaid = true;
   } else if (std::holds_alternative<proto::NoReturn>(m)) {
     constexpr proto::PlayerId host = 1; // the story's: the host's (always player 1)
     out.EmplaceBack(TandemStoryEvent{.kind = kNoReturn, .player = host});
@@ -673,12 +746,14 @@ struct TandemStory : Red::IScriptable {
   // Host: its active dialogue hub (no options: closed).
   static void SendHub(std::int32_t hub, std::int32_t flags, Red::CString title,
                       Red::DynArray<Red::CString> texts, Red::DynArray<std::int32_t> types,
-                      float timed) {
+                      float timed, float progress) {
+    // A timed hub: when its timer began on the host clock (story::TimedStart).
     proto::ChoiceHub message{.hub = hub,
                              .flags = Byte(flags),
                              .title = proto::CutText(title.c_str(), proto::kMaxChoiceBytes),
-                             .timedSeconds = timed,
-                             .timedStartUs = timed > 0.f ? Runtime::Get().HostNowUs() : 0};
+                             .timedSeconds = timed > 0.f ? timed : 0.f,
+                             .timedStartUs =
+                                 story::TimedStart(timed, progress, Runtime::Get().HostNowUs())};
     for (std::uint32_t i = 0; i < texts.Size() && message.options.size() < proto::kMaxChoiceOptions;
          ++i)
       message.options.push_back({proto::CutText(texts[i].c_str(), proto::kMaxChoiceBytes),
@@ -775,6 +850,7 @@ struct TandemStory : Red::IScriptable {
     const auto type =
         kind >= 0 && kind <= 9 ? static_cast<carry::QuestKind>(kind) : carry::QuestKind::Unknown;
     TheLedger().NoteQuest(quest, type, state, carry::HostHash(host.c_str()));
+    TheLedger().NoteHostName(host.c_str());
   }
   // The host's quest reached its end with us.
   static void CarryCompleted(std::uint32_t quest) { TheLedger().NoteCompleted(quest); }
@@ -786,6 +862,20 @@ struct TandemStory : Red::IScriptable {
   // Our own story pays `reward` for `quest`: false when co-op paid it.
   static bool CarryOwnPays(std::uint32_t quest, Red::TweakDBID reward) {
     return TheLedger().PayInOwnStory(quest, reward.value);
+  }
+  // The co-op menu's "done in co-op" list (carry::DoneInCoop), its size,
+  // and a name as the ledger keeps it (carry::HostHash).
+  static Red::DynArray<TandemCarryDone> CarryDone() {
+    Red::DynArray<TandemCarryDone> out;
+    for (const auto &entry : carry::DoneInCoop(TheLedger()))
+      out.PushBack({entry.quest, entry.host, entry.completed});
+    return out;
+  }
+  static std::int32_t CarryDoneCount() {
+    return static_cast<std::int32_t>(carry::DoneInCoop(TheLedger()).size());
+  }
+  static Red::CString CarryHostName(std::uint32_t host) {
+    return Red::CString(TheLedger().HostName(host).c_str());
   }
   // "done with NAME": the quest was played with a host of that name.
   static bool CarryWith(std::uint32_t quest, Red::CString host) {
@@ -1102,12 +1192,16 @@ struct TandemStory : Red::IScriptable {
                                      Red::DynArray<std::int32_t> phases) {
     auto &story = Story::Get();
     const auto done = openworld::DoneOf(Pins(markers, phases));
-    if (!story.OpenWorldSaid() || done != story.OpenWorldSent()) {
-      log::Info("openworld: our world has {} NCPD activit{} done, said to the guests", done.size(),
-                done.size() == 1 ? "y" : "ies");
+    const auto &running = story.OpenWorldRunning();
+    if (!story.OpenWorldSaid() || done != story.OpenWorldSent() ||
+        running != story.OpenWorldRunningSent()) {
+      log::Info("openworld: our world has {} NCPD activit{} done and {} airdrop(s) running, said "
+                "to the guests",
+                done.size(), done.size() == 1 ? "y" : "ies", running.size());
       story.OpenWorldSent() = done;
+      story.OpenWorldRunningSent() = running;
       story.OpenWorldSaid() = true;
-      story.Send(proto::OpenWorldDone{.markers = done});
+      story.Send(proto::OpenWorldDone{.markers = done, .active = running});
     }
     return static_cast<std::int32_t>(done.size());
   }
@@ -1167,6 +1261,32 @@ struct TandemStory : Red::IScriptable {
   // of the journal folder its entry is in ("" none).
   static bool ActivityPin(std::int32_t variant, Red::CString folder) {
     return openworld::IsActivityPin(variant, folder.c_str());
+  }
+
+  // Whether a point-of-interest pin is one that shows only while its
+  // activity runs (Dogtown's airdrops: openworld::IsRunningPin).
+  static bool RunningPin(std::int32_t variant, Red::CString folder) {
+    return openworld::IsRunningPin(variant, folder.c_str());
+  }
+
+  // Host, before ActivitiesSend: our running pins now, where each stands.
+  static void ActivitiesRunning(Red::DynArray<std::uint32_t> markers, Red::DynArray<float> x,
+                                Red::DynArray<float> y, Red::DynArray<float> z) {
+    std::vector<proto::OpenWorldActive> pins;
+    const auto n = std::min({markers.Size(), x.Size(), y.Size(), z.Size()});
+    for (std::uint32_t i = 0; i < n; ++i)
+      pins.push_back({.marker = markers[i], .position = {x[i], y[i], z[i]}});
+    Story::Get().OpenWorldRunning() = openworld::ActiveOf(std::move(pins));
+  }
+
+  // Guest: the host's running pins to show on our map (none unless the
+  // host's world leads where we stand: `mirrored`).
+  static Red::DynArray<TandemActivityAt> ActivitiesHostRunning(bool mirrored) {
+    Red::DynArray<TandemActivityAt> out;
+    for (const auto &pin : Story::Get().OpenWorld().Active(mirrored))
+      out.EmplaceBack(TandemActivityAt{
+          .marker = pin.marker, .x = pin.position.x, .y = pin.position.y, .z = pin.position.z});
+    return out;
   }
 
   // A pin's phase, the engine's way (engine/mappins.hpp): false when the
@@ -2067,6 +2187,22 @@ struct TandemStory : Red::IScriptable {
     if (SceneRigs() || !entity)
       engine::BindPoseRig(npc, proto::kRigFace, true, entity);
   }
+  // A V's line on its puppet: its own lipsync clip on the puppet's face
+  // (engine/lipsync.hpp). `listen`: a line of `player`'s listen-in scene,
+  // else of the host's scene; `body` 1 female, 2 male (VoiceGender's).
+  static void LipsyncSpeak(Red::Handle<Red::ent::Entity> speaker, std::uint64_t line,
+                           std::uint32_t player, bool listen, std::int32_t body, float seek,
+                           Red::CString voiceLanguage) {
+    auto &story = Story::Get();
+    const auto scene = listen ? story.Listen().SceneOf(static_cast<proto::PlayerId>(player))
+                              : story.Replay().State().scene;
+    engine::LipsyncSpeak(speaker, line, scene,
+                         lipsync::FemaleFirst(body, Runtime::Get().config.sceneVoiceGender), seek,
+                         voiceLanguage.c_str());
+  }
+  static void LipsyncStop(Red::EntityID speaker, std::uint64_t line) {
+    engine::LipsyncStop(speaker.hash, line);
+  }
   static void FaceBind(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity) {
     if (SceneRigs() || !entity)
       engine::BindPoseRig(npc, proto::kRigFace, false, entity);
@@ -2224,8 +2360,91 @@ struct TandemStory : Red::IScriptable {
   }
   // From any thread (the final boards' menu scenario): the credits roll.
   static void NoteCredits() { g_credits.store(true, std::memory_order_relaxed); }
+
+  // ---- objectives a guest can read (story-coop.md plan 5) ----
+
+  // Host, any thread (the journal's Counter callback): that objective's
+  // counter changed; read on the tick.
+  static void CounterSeen(std::uint32_t objective) {
+    std::scoped_lock lock(g_objectivesLock);
+    if (g_countersSeen.size() < proto::kMaxObjectiveCounters * 4)
+      g_countersSeen.push_back(objective);
+  }
+
+  // Host, the tick: the objectives whose counter changed since (each once).
+  static Red::DynArray<std::uint32_t> CountersSeen() {
+    std::vector<std::uint32_t> seen;
+    {
+      std::scoped_lock lock(g_objectivesLock);
+      seen.swap(g_countersSeen);
+    }
+    std::ranges::sort(seen);
+    seen.erase(std::unique(seen.begin(), seen.end()), seen.end());
+    Red::DynArray<std::uint32_t> out;
+    for (const auto objective : seen)
+      out.PushBack(objective);
+    return out;
+  }
+
+  // Host, the tick: the set being built, then each counter and pin of it.
+  static void ObjectivesBegin() { g_objectivesBuilt = {}; }
+  static void ObjectiveCounter(std::uint32_t objective, std::int32_t value) {
+    if (g_objectivesBuilt.counters.size() < proto::kMaxObjectiveCounters)
+      g_objectivesBuilt.counters.push_back({objective, value});
+  }
+  static void ObjectivePin(std::uint32_t objective, std::uint32_t phase, std::uint32_t npc,
+                           std::int32_t variant, float x, float y, float z) {
+    if (g_objectivesBuilt.pins.size() < proto::kMaxQuestPins)
+      g_objectivesBuilt.pins.push_back({objective, phase, npc,
+                                        static_cast<std::uint8_t>(std::clamp(variant, 0, 255)),
+                                        proto::Vec3{x, y, z}});
+  }
+  // The set built goes to the guests if it is news (story::ObjectivesNews),
+  // or the first of the session; true: sent.
+  static bool ObjectivesSend() {
+    auto set = g_objectivesBuilt;
+    std::ranges::stable_sort(set.counters, {}, &proto::ObjectiveCounter::objective);
+    std::ranges::stable_sort(set.pins, {}, &proto::QuestPin::objective);
+    if (g_objectivesSaid && !story::ObjectivesNews(g_objectivesSent, set))
+      return false;
+    g_objectivesSaid = true;
+    g_objectivesSent = set;
+    Story::Get().Send(std::move(set));
+    return true;
+  }
+
+  // Guest, any thread: the host's counter of that objective (-1: none said).
+  static std::int32_t HostCounter(std::uint32_t objective) {
+    std::scoped_lock lock(g_objectivesLock);
+    for (const auto &counter : g_hostObjectives.counters)
+      if (counter.objective == objective)
+        return counter.value;
+    return -1;
+  }
+
+  // Guest, the tick: the host's pins.
+  static Red::DynArray<TandemQuestPin> HostPins() {
+    std::scoped_lock lock(g_objectivesLock);
+    Red::DynArray<TandemQuestPin> out;
+    for (const auto &pin : g_hostObjectives.pins)
+      out.PushBack({pin.objective, pin.phase, pin.npc, pin.variant, pin.position.x, pin.position.y,
+                    pin.position.z});
+    return out;
+  }
+
+  // Guest, the tick: what to do for the host's pin (story::PinFor).
+  static std::int32_t PinFor(bool proxyHere, float ownDistance) {
+    return story::PinFor(proxyHere, ownDistance);
+  }
+
   // Game thread, each tick: the credits began since the last call and we
   // are in a session: it ends now (story::CreditsEndSession).
+  // The choice widget left our hub or its marks undrawn `waited` seconds for
+  // `why`: a failure to register (story::ChoiceDrawFailed).
+  static bool ChoiceDrawFailed(std::int32_t why, float waited) {
+    return story::ChoiceDrawFailed(why, waited);
+  }
+
   static bool CreditsEndSession(bool inSession) {
     return story::CreditsEndSession(g_credits.exchange(false, std::memory_order_relaxed),
                                     inSession);
@@ -2238,24 +2457,78 @@ struct TandemStory : Red::IScriptable {
   static void NoteNoReturnCheckpoint() {
     g_noReturnCheckpoint.store(true, std::memory_order_relaxed);
   }
+  // (test) The scene node hook (engine/quests.cpp, story-noreturn-pl): the
+  // scenes' quest nodes it saw, and whether it reads their checkpoints.
+  static Red::CString NoReturnScenes() {
+    const auto line =
+        std::format("story: scene quest nodes seen {} (scene node hook {})",
+                    engine::SceneQuestNodesSeen(), engine::SceneNoReturnOn() ? "on" : "off");
+    return Red::CString(line.c_str());
+  }
   // Game thread, each tick: our quest system ran its point-of-no-return
   // checkpoint (engine/quests.cpp, research story.md §13.389), or the prompt
   // was shown, since the last call; the host in a session tells its guests
   // (story::TellNoReturn), once per pass.
   static bool TellNoReturn(bool host, bool inSession) {
-    // Both taken every tick, whichever is set.
-    const bool seen = engine::TakeNoReturnCheckpoint();
+    // Both taken every tick, whichever is set. Where it ran: a phase's node
+    // (the base game's) or a scene's (Phantom Liberty's, research §13.405).
+    const char *seen = engine::TakeNoReturnCheckpoint();
     const bool tested = g_noReturnCheckpoint.exchange(false, std::memory_order_relaxed);
     const bool checkpoint = seen || tested;
     const bool prompted = g_noReturn.exchange(false, std::memory_order_relaxed);
+    if (checkpoint || prompted)
+      g_pastNoReturn = true; // our story mark says it (SendProgress)
     const auto how = story::TellNoReturn(checkpoint, prompted, host, inSession);
     if (how == 0)
       return false;
     log::Info("story: our point of no return, by {}",
-              how == proto::kNoReturnCheckpoint ? "its checkpoint" : "the rewards prompt");
+              how != proto::kNoReturnCheckpoint
+                  ? std::string("the rewards prompt")
+                  : std::format("its checkpoint ({})", seen ? seen : "a test's"));
     Story::Get().Send(proto::NoReturn{.how = how});
     return true;
   }
+  // ---- the join notes (quest-carryover.md stage A2) ----
+
+  // Host, every few seconds: our story mark (the endpoint says it when it
+  // changed). Past our point of no return: this session's (TellNoReturn).
+  static bool PastNoReturn() { return g_pastNoReturn; }
+  static void SendProgress(std::int32_t mainDone, bool ep1, bool ending) {
+    Story::Get().Send(proto::StoryProgress{
+        .mainDone = static_cast<std::uint16_t>(std::clamp(mainDone, 0, 0xffff)),
+        .flags = static_cast<std::uint8_t>((ending ? proto::kProgressEnding : 0) |
+                                           (ep1 ? proto::kProgressEp1 : 0))});
+  }
+  // Guest, at our welcome (before the host's journal replaces ours).
+  static void OwnProgress(std::int32_t mainDone, bool ep1) {
+    g_ownProgress = {.mainDone = static_cast<std::uint16_t>(std::clamp(mainDone, 0, 0xffff)),
+                     .ep1Started = ep1};
+    g_ownProgressSaid = true;
+  }
+  // Guest, the tick: once both marks are known, the note (carry::NoteFor:
+  // 0 none, 1 the host ahead, 2 playing the ending, 3 behind), once a
+  // session; 0 after.
+  static std::int32_t JoinNote() {
+    if (g_noteTold || !g_hostProgressSaid || !g_ownProgressSaid)
+      return 0;
+    g_noteTold = true;
+    const carry::StoryMark host{.mainDone = g_hostProgress.mainDone,
+                                .pointOfNoReturn =
+                                    (g_hostProgress.flags & proto::kProgressEnding) != 0,
+                                .ep1Started = (g_hostProgress.flags & proto::kProgressEp1) != 0};
+    switch (carry::NoteFor(host, g_ownProgress)) {
+    case carry::JoinNote::HostAhead:
+      return 1;
+    case carry::JoinNote::HostEnding:
+      return 2;
+    case carry::JoinNote::HostBehind:
+      return 3;
+    case carry::JoinNote::None:
+      break;
+    }
+    return 0;
+  }
+
   // A lock on our own fast travel holds a join of another player
   // (story::JoinHeldBy; Travel.reds, FastTravelSystem.TandemJoinLock).
   static bool JoinHeldBy(const Red::CString &reason, bool storyFrozen) {
@@ -2349,6 +2622,29 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivityStep, "TandemActivityStep", {
   RTTI_PROPERTY(track);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemQuestPin, "TandemQuestPin", {
+  RTTI_PROPERTY(objective);
+  RTTI_PROPERTY(phase);
+  RTTI_PROPERTY(npc);
+  RTTI_PROPERTY(variant);
+  RTTI_PROPERTY(x);
+  RTTI_PROPERTY(y);
+  RTTI_PROPERTY(z);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemActivityAt, "TandemActivityAt", {
+  RTTI_PROPERTY(marker);
+  RTTI_PROPERTY(x);
+  RTTI_PROPERTY(y);
+  RTTI_PROPERTY(z);
+});
+
+RTTI_DEFINE_CLASS(tandem::plugin::TandemCarryDone, "TandemCarryDone", {
+  RTTI_PROPERTY(quest);
+  RTTI_PROPERTY(host);
+  RTTI_PROPERTY(completed);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(StoryOn);
   RTTI_METHOD(FreezeAvailable);
@@ -2393,6 +2689,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(CarryCompleted);
   RTTI_METHOD(CarryPay);
   RTTI_METHOD(CarryOwnPays);
+  RTTI_METHOD(CarryDone);
+  RTTI_METHOD(CarryDoneCount);
+  RTTI_METHOD(CarryHostName);
   RTTI_METHOD(CarryWith);
   RTTI_METHOD(CarryReport);
   RTTI_METHOD(OwnWatch);
@@ -2431,6 +2730,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ActivityCredited);
   RTTI_METHOD(ActivityOwnState);
   RTTI_METHOD(ActivityPin);
+  RTTI_METHOD(RunningPin);
+  RTTI_METHOD(ActivitiesRunning);
+  RTTI_METHOD(ActivitiesHostRunning);
   RTTI_METHOD(SetPoiPhase);
   RTTI_METHOD(TrackPin);
   RTTI_METHOD(ActivitiesReport);
@@ -2532,6 +2834,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(SceneSpeakers);
   RTTI_METHOD(FaceSource);
   RTTI_METHOD(FaceBind);
+  RTTI_METHOD(LipsyncSpeak);
+  RTTI_METHOD(LipsyncStop);
   RTTI_METHOD(ActorsClear);
   RTTI_METHOD(SceneReport);
   RTTI_METHOD(LineId);
@@ -2563,10 +2867,25 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrivateForced);
   RTTI_METHOD(NoteCredits);
   RTTI_METHOD(CreditsEndSession);
+  RTTI_METHOD(ChoiceDrawFailed);
+  RTTI_METHOD(CounterSeen);
+  RTTI_METHOD(CountersSeen);
+  RTTI_METHOD(ObjectivesBegin);
+  RTTI_METHOD(ObjectiveCounter);
+  RTTI_METHOD(ObjectivePin);
+  RTTI_METHOD(ObjectivesSend);
+  RTTI_METHOD(HostCounter);
+  RTTI_METHOD(HostPins);
+  RTTI_METHOD(PinFor);
+  RTTI_METHOD(PastNoReturn);
+  RTTI_METHOD(SendProgress);
+  RTTI_METHOD(OwnProgress);
+  RTTI_METHOD(JoinNote);
   RTTI_METHOD(JoinHeldBy);
   RTTI_METHOD(NoteNoReturn);
   RTTI_METHOD(NoteNoReturnCheckpoint);
   RTTI_METHOD(TellNoReturn);
+  RTTI_METHOD(NoReturnScenes);
   RTTI_METHOD(SameState);
   RTTI_METHOD(PutBackTo);
   RTTI_METHOD(ThroughActive);

@@ -144,8 +144,13 @@ Liberty) is credited but never applied.
 ### Tier 3: story quests
 
 - **Recorded**, per quest: the host's name, completed or not, rewards paid.
-  Shown in the co-op menu as "done in co-op with NAME" (the journal itself
-  is the guest's own again).
+  Shown in the pause menu's Co-op page as "Done in co-op" (`DoneCoop`, in a
+  game whose ledger has a story quest: `carry::DoneInCoop`, those seen to
+  their end first; each line the quest's title from the guest's own
+  journal and its host's name, which the ledger keeps by `HostHash`,
+  `Ledger::NoteHostName`: 32 names of 64 bytes at most; `JoinNotes.reds`
+  `TandemDoneCoop`; built 2026-12-19, not run). The journal itself is the
+  guest's own again.
 - **Nothing is applied**: choices, scenes, romance and prerequisites
   differ, and the guest's V was not the V in those scenes.
 - **Not paid twice.** When the guest's own story reaches the quest, the
@@ -391,8 +396,7 @@ persistent `m_ledger`); the session items are script state of their own
 Order on leave (inside `TandemStorySystem.GuestLeave`, so `LeftOver` bit 1
 still covers it): close the mirrors, **give the session props back**,
 release the holds, restore the journal, store the ledger's words, end the
-freeze, then unlock. `Saves.reds` saves after that, by its own rules. The
-co-op menu's "done with NAME" list is not built (the log has it).
+freeze, then unlock. `Saves.reds` saves after that, by its own rules.
 
 As proposed before it was built, the calls were `CarryQuest(quest, kind, own, host)`,
 `CarryCompleted(quest)`, `CarryPay(quest, reward) -> Int32` and
@@ -494,9 +498,9 @@ the pass finds each piece done there and only marks it.
 <!-- prettier-ignore -->
 | Case | Rule | Why |
 | --- | --- | --- |
-| host further ahead | the guest is told before joining ("NAME is further in the story: spoilers") when the host has 3 or more main quests more (`carry::NoteFor`); it may join | spoilers are the player's call; nothing of the host's story is applied to the guest anyway |
+| host further ahead | the guest is told once at its join ("NAME is further in the story: spoilers") when the host has 3 or more main quests more (`carry::NoteFor`); it may join | spoilers are the player's call; nothing of the host's story is applied to the guest anyway |
 | items and vehicles from quests the guest has not reached | reward items (iconics) are kept: tier 1. Quest props are removed on leave. Apartments are the host's only. A vehicle the host's garage gets while the guest takes part is **credited** in the ledger, and unlocked in the guest's garage only with `vehicle_rewards = keep` (`garage.md`) | a vehicle unlock is world state of a tier 3 quest (`questEnablePlayerVehicle` from a quest node, not a reward record), and quests test the garage (`questVehicleAvailable_ConditionType`) |
-| the host is past the point of no return | told before joining ("NAME is playing the ending"); it may join and watch; tier 1 only; the ending's reward screen is the host's | the ending is one save's (`inkSaveType.PointOfNoReturn`); a guest's V returns to its own world as it was |
+| the host is past the point of no return | told once at its join ("NAME is playing the ending"); it may join and watch; tier 1 only; the ending's reward screen is the host's | the ending is one save's (`inkSaveType.PointOfNoReturn`); a guest's V returns to its own world as it was |
 | Phantom Liberty | **required for every player** (decided by the user 2026-11-19): a game without it cannot join, checked at join by a flag in `Hello` (protocol 7, the release work). Both own it but only the host's story has begun it: a spoiler like any other, warned (`carry::NoteFor`), allowed; Dogtown rewards are tier 1, its gigs tier 2 credit, applied only once the guest's own story has opened Dogtown | no mixed ownership to handle (`IsEP1`, `IsEp1Entry` answer the same everywhere): journal hashes, reward and item records are the same in every game |
 | host behind: the guest already did the quest | no quest reward (`Pay::DoneAlone`: its own journal had it Succeeded at join); kills, loot and their XP are still its own | "once per quest" in both directions; helping is still worth the loot |
 | divergent choices, romance, lifepath | never carried: tier 3. A choice made in the host's world is the host's | `story.md`, private scenes |
@@ -539,8 +543,8 @@ the pass finds each piece done there and only marks it.
 | Stage | What | Needs |
 | --- | --- | --- |
 | A0 | the ledger and its rules (`core/include/tandem/carryover.hpp`) with tests | done |
-| A1 | natives and script: the ledger in the save, pay rules through it (`Story.reds`, the natives above); session items removed on leave (script, persistent list) | **built** (in game: scenarios `story-session-items`, `garage-guest`); the co-op menu's "done with NAME" list is not |
-| A2 | join notes: the host's story mark in the handshake or a story message, the spoiler and ending notices (Phantom Liberty itself is required at join: the release work, protocol 7) | a story message for the mark |
+| A1 | natives and script: the ledger in the save, pay rules through it (`Story.reds`, the natives above); session items removed on leave (script, persistent list) | **built** (in game: scenarios `story-session-items`, `garage-guest`); the "Done in co-op" list built 2026-12-19, not run |
+| A2 | join notes: the host's story mark in a story message, the spoiler and ending notices (Phantom Liberty itself is required at join: the release work, protocol 7) | **built 2026-12-19, not run**: `proto::StoryProgress` (protocol 55: main quests succeeded, Phantom Liberty begun, past the point of no return), said by the host every 10 s when it changed and kept for joiners; the guest reads its own mark from its journal at its welcome, before the host's replaces it; `carry::NoteFor` picks the note, told once (`JoinNotes.reds`, `TandemStory.JoinNote`); scenario `story-join-notes` (mock) |
 | C2 | spike on a solo game: gig phases by their journal nodes. Tooling done: `tools/game.sh cmd quest trace on` logs each phase's chain and journal nodes. The freeze by ownership (gig phases run apart, wait grouped), the journal and phone rules for owned gigs: built behind "always grouped", so nothing changes until `regions` calls `TandemStorySystem.SetApart`; scenarios `quest-trace` (the spike's log), `story-gigs-apart` (the switch by hand) | the game machine for the spike; `regions` for grouped or apart |
 | C1 | dropped (tier 1 only, 2026-11-21) for the host's content; for the guest's own (2026-12-06): built by the game data instead of a spike ("A guest's own content at home"), not run in game; scenario `own-hustle-home` | the game machine |
 | B | dropped (tier 1 only, 2026-11-21): applying `Pending()` in the guest's world | — |

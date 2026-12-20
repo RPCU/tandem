@@ -260,6 +260,15 @@ bool HeldNews(std::string &said, const std::vector<Shelved> &shelf);
 // session's own, being written).
 std::size_t Waiting(const std::vector<Shelved> &shelf, std::string_view except = {});
 
+// The co-op menu's "set aside" (progression.md, "The records waiting"):
+// the files of every record waiting but `except` (the one in hand), each
+// renamed AsideName, never deleted: no V takes it any more, and the player
+// may put one back by its name. A record whose save is gone waits no more.
+std::vector<std::string> ToSetAside(const std::vector<Shelved> &shelf,
+                                    std::string_view except = {});
+// "aside-vrecord-<stamp>.txt": not a record's name (StampOf), so never read.
+std::string AsideName(std::string_view file);
+
 // Why the loaded V takes none of the records waiting, for the log of a held
 // record: the newest's Mismatch, after their count when there are several
 // ("2 records wait; the newest: xp Level …"); empty when none waits.

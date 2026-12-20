@@ -24,6 +24,12 @@
 //   it done (the engine's setter untracks it, §13.167) is tracked again with
 //   it, the system's own tracker (§13.168), unless the player has tracked
 //   another pin since.
+// - Dogtown's airdrops and El Capitan's car deliveries (pins with no
+//   phase, shown while they run: openworld::IsRunningPin, §13.168): the
+//   host's, where each stands, sent with its done set every ten seconds
+//   (TandemStory.ActivitiesRunning); a grouped guest's map shows each as
+//   "NAME's activity" in the host's colour (TandemComms.PlaceMarker), gone
+//   with the host's drop, apart, or at the leave.
 // Names checked against the 2.50 scripts and Codeware (MappinSystem
 // .GetAllMappins); final.reds lines in the comments.
 
@@ -58,6 +64,11 @@ public class TandemOpenWorld {
   private let m_lifted: array<TandemActivityStep>;
   private let m_liftUntil: Float;
   private let m_liftCheck: Float;
+  // Host: when our running pins were last read. Guest: the host's running
+  // pins on our map (by marker) and their mappins.
+  private let m_lastRunning: Float;
+  private let m_runningMarkers: array<Uint32>;
+  private let m_runningIds: array<NewMappinID>;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -85,6 +96,7 @@ public class TandemOpenWorld {
     }
     let phases = this.Phases();
     if isHost {
+      this.ReadRunning(now);
       TandemStory.ActivitiesSend(this.m_markers, phases);
       return;
     }
@@ -121,6 +133,7 @@ public class TandemOpenWorld {
       this.Rewatch(now);
       phases = this.Phases();
     }
+    this.ShowRunning(mirrored);
     // After the phase is ours again: the tracks put-backs give back.
     this.TrackLater();
     this.Credit(mirrored);
@@ -169,6 +182,74 @@ public class TandemOpenWorld {
         }
       }
     }
+  }
+
+  // Host: our running pins (airdrops, car deliveries) shown now, where
+  // each stands, for the next ActivitiesSend (every ten seconds).
+  private func ReadRunning(now: Float) -> Void {
+    if now - this.m_lastRunning < 10.0 {
+      return;
+    }
+    this.m_lastRunning = now;
+    let markers: array<Uint32>;
+    let xs: array<Float>;
+    let ys: array<Float>;
+    let zs: array<Float>;
+    let system = GameInstance.GetMappinSystem(this.m_game);
+    let journal = GameInstance.GetJournalManager(this.m_game);
+    if IsDefined(system) && IsDefined(journal) {
+      let all = system.GetAllMappins();
+      for mappin in all {
+        let poi = mappin as PointOfInterestMappin;
+        let marker = IsDefined(poi) ? poi.GetJournalPathHash() : 0u;
+        let entry: wref<JournalEntry> = marker != 0u ? journal.GetEntry(marker) : null;
+        if marker != 0u && mappin.IsActive() && mappin.IsVisible() && TandemStory.RunningPin(EnumInt(mappin.GetVariant()), TandemOpenWorld.FolderOf(journal, entry)) {
+          let at = mappin.GetWorldPosition();
+          ArrayPush(markers, marker);
+          ArrayPush(xs, at.X);
+          ArrayPush(ys, at.Y);
+          ArrayPush(zs, at.Z);
+        }
+      }
+    }
+    TandemStory.ActivitiesRunning(markers, xs, ys, zs);
+  }
+
+  // Guest: the host's running pins on our map while its world leads where
+  // we stand (none else): each new one marked, each gone unmarked.
+  private func ShowRunning(mirrored: Bool) -> Void {
+    let wanted = TandemStory.ActivitiesHostRunning(mirrored);
+    let keep: array<Uint32>;
+    for pin in wanted {
+      ArrayPush(keep, pin.marker);
+    }
+    let i = ArraySize(this.m_runningMarkers) - 1;
+    while i >= 0 {
+      if !ArrayContains(keep, this.m_runningMarkers[i]) {
+        this.Unmark(i);
+      }
+      i -= 1;
+    }
+    let comms = TandemComms.Of(this.m_game);
+    if !IsDefined(comms) {
+      return;
+    }
+    let host = this.m_story.HostPlayer();
+    for pin in wanted {
+      if !ArrayContains(this.m_runningMarkers, pin.marker) {
+        let label = TandemText.F("OpenWorld-HostRunning", this.m_story.NameOf(host));
+        ArrayPush(this.m_runningIds, comms.PlaceMarker(new Vector4(pin.x, pin.y, pin.z, 1.0), n"dynamic_event", label, host));
+        ArrayPush(this.m_runningMarkers, pin.marker);
+        TandemNative.Log(s"openworld: the host's running activity \(pin.marker) shown on our map at (\(pin.x), \(pin.y), \(pin.z))");
+      }
+    }
+  }
+
+  private func Unmark(i: Int32) -> Void {
+    GameInstance.GetMappinSystem(this.m_game).UnregisterMappin(this.m_runningIds[i]);
+    TandemNative.Log(s"openworld: the host's running activity \(this.m_runningMarkers[i]) off our map");
+    ArrayErase(this.m_runningIds, i);
+    ArrayErase(this.m_runningMarkers, i);
   }
 
   // Each scanned pin's phase now (gamedataMappinPhase).
@@ -308,6 +389,11 @@ public class TandemOpenWorld {
   // we set, back to its own phase; our activities run again.
   public func Leave(isGuest: Bool, now: Float) -> Void {
     ArrayClear(this.m_lifted);
+    let i = ArraySize(this.m_runningMarkers) - 1;
+    while i >= 0 {
+      this.Unmark(i);
+      i -= 1;
+    }
     if isGuest && TandemWorldOverlay.TripHome() {
       // One way home: our own save loads next, its pins with it; what the
       // host's set changed is forgotten, nothing set back in place.

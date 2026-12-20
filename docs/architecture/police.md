@@ -135,8 +135,8 @@ it does not (a proxy that does not count as a civilian there, research §13.34 q
    `Vehicle.max_tac_av1/2/3`) at a point 15–40 m from the puppet out of its
    sight (or the first found, or the puppet's own position). Its MaxTac are
    units for that player. The AV is a world vehicle like the cars
-   (`Traffic.reds` shares it: `traffic::Shareable` takes an AV of the
-   police's class or with police aboard, never the NCART), its MaxTac
+   (`Traffic.reds` shares it: `traffic::Shareable` takes any AV, never the
+   NCART), its MaxTac
    seated in its proxy while aboard (unshared, their seats went unsent: the
    `workspot unread` fallback, police-host-cars 2026-11-30). The game's own `RequestAVSpawnAtPosition` is not
    used: it also stops our V's car, and the follower's copy of it is the one
@@ -226,11 +226,68 @@ it does not (a proxy that does not count as a civilian there, research §13.34 q
    taken away with whoever is still aboard after 20 s
    (`RequestDespawnVehicleAndPassengers`); the AV too.
 
-What a wanted guest does not get today, and why: roadblocks are placed by
-the native spawn system around "the player" (the road ahead of it, the
-intersection in front), which is the owner's V. With per-player regions a
-player alone in its region owns it and gets the whole chase; the gap is
-only for a wanted guest standing in someone else's area.
+10. **Roadblocks** (not yet run in game). The game's own are placed by the
+    native spawn system ahead of "the player" (`RequestRoadBlockadeSpawn`:
+    the road in front of the local player, no origin to give), so for a
+    remote V the owner builds one from the parts it already uses for cars,
+    when the game's rules would (`ShouldSpawnRoadblockade`,
+    `TryGetRoadblockDataFromHeatStage`; `traffic::RoadblockDue`): from
+    three stars, that V in a vehicle, its stars not blinking, fewer of ours
+    out for it than the level's `RoadblockT1TicketAmount` (one at least),
+    the level's `RoadblockT1Cooldown` over (30 s at least). A point ahead of
+    that V's car at the middle of the level's `RoadblockadeSpawnRange`
+    (80 to 160 m when it has none: `traffic::RoadblockOrigin`); places a car
+    fits on within 30 m of it (`FindPursuitPointsRangeAsync`, agent size
+    1); the one ahead of the car (within 45 degrees of its forward, at
+    least half the range's near end away) nearest that point
+    (`traffic::RoadblockPick`); a car of the level's pool with two of its
+    crew (`numberNPCsPerCar` 2), the game's own chase vehicle
+    (`RequestChaseVehicle`), stopped as it comes
+    (`InterruptAllActionAndCommands`), set there across the road
+    (`traffic::RoadblockAcross`, then `ApplyAvgZOffset` as the game's own:
+    `HandleRoadblockadeUnitSpawned`), its crew told out by the AI's own
+    command (`AIUnmountCommand`) and units for that player on foot
+    (`Police.reds`: `SendRoadblock`, `PlaceRoadblock`, `SetRoadblock`,
+    `Dismount`). Never sent after the puppet, never counted among the chase
+    cars. Left behind (that V farther than the game's
+    `PreventionSystem.roadblockade_spawn_setup.despawnDistance`, 200 m
+    unread: `traffic::RoadblockLeft`) or the stars gone: it stands down
+    with its officers and is taken away as the cars are. Log: `police: a
+   place for a roadblock asked ahead of player N`, `police: roadblock
+   RECORD asked for player N, D m ahead of it`, `… across the road (N
+   aboard)`, `police: roadblock for player N: N officer(s) out`. Scenario
+    `police-host-roadblock`.
+
+## Security areas
+
+A remote V trespassing in a security area of the game that runs the area
+(`scripts/tandem/Trespass.reds`; not yet run in game). Vanilla already
+counts a non-crowd `ScriptedPuppet` inside an area (`SecurityArea.OnAreaEnter`
+puts it in the area's `m_usersInPerimeter`), so a guard that sees a puppet
+there treats it as a trespasser (`ShouldReactToTarget`,
+`IsTargetTresspassingMyZone`). What vanilla gives "the player" alone is the
+crossing: the area tells its security system only of a player-controlled
+body (`ProcessOnEnterRequest`), the system assesses its agents and passes
+the crossing on only for `IsPlayer` (`OnSecurityAreaCrossingPerimeter`),
+and a guard that already sees the trespasser raises the alarm only for
+`IsPlayer` (`ReactionManagerComponent.OnSecurityAreaCrossingPerimeter`).
+For a remote V's puppet: the wraps of `AreaEntered`, `AreaExited` and the
+guard's handler only queue (`TandemPointKind.Trespass`, `TrespassSeen`);
+on the tick, only where `TandemArea.OwnsAround` that player, the area
+tells the crossing as vanilla tells it of the player (its slaves and its
+system hear it unless the puppet is authorized:
+`SecurityAreaControllerPS.TandemPuppetCrossed`), the system has that
+area's agents assess the puppet and passes the crossing to every agent
+(`SecuritySystemControllerPS.TandemPuppetCrossed`), and a guard that saw it
+cross in calls it in (`TriggerSecuritySystemNotification`, `DEFAULT`). A
+security system's state (alarm, blacklist) has one owner, its area's, as
+its guards. Not done for the puppet: the prevention system's restricted
+area and the HUD's zone, which the trespasser's own game runs for its own
+V (its NPCs there are proxies and react to nothing). Log: `trespass:
+player N entered|left security area ID (type N): its security system told`
+(or `nothing to tell (authorized, or the area off)`), `trespass: RECORD saw
+player N cross into its area: the security system told`. Scenario
+`trespass-host`.
 
 ## The cases the user asked about
 
@@ -297,7 +354,7 @@ Built in this change:
    the owner's police as viewers; owner: units for a remote V, attitudes
    by each V's own heat, standing down; crimes attributed), the police
    left out of `Attitudes.reds`'s copying.
-5. **Scenarios**: `police-guest`, `police-host`, `police-host-cars`,
+5. **Scenarios**: `police-guest`, `police-host`, `police-host-cars`, `police-host-roadblock`,
    `police-spare-host`.
 6. **Cars and the AV** for a remote V (above, 4 and 5): scripts only,
    compiled, not run.
@@ -314,12 +371,6 @@ Built in this change:
    fading in and out when about to be dropped. The wanted bar not found on
    the HUD: the level is written in the entry ("Wanted 3/5"), registered
    as the `wanted stars` fallback. Scenario `police-partner-stars`.
-
-Not built:
-
-- Roadblocks for a wanted guest in another game's area (above).
-- Security areas and their own alarm (a guest trespassing in a host's
-  restricted area) are not looked at here.
 
 `police off|on` (test): a lock source of ours (`TandemTest`) on the
 prevention system, the quests' switch (`TogglePreventionSystem`); test

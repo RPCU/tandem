@@ -94,6 +94,15 @@ public class TandemCar {
   // it was last looked at.
   public let speed: Float;
   public let lookedAt: Float;
+  // Lamps, horn and doors (traffic.md, "Lamps, horn and doors"). Ours: its
+  // horn count as last seen (VehicleObject.tandemHorns) and when it last
+  // grew, its open doors and when they were read. A proxy: the word its
+  // body shows (TrafficEntry lamps bits; 0 on a new body).
+  public let horns: Int32;
+  public let hornAt: Float;
+  public let doors: Int32;
+  public let doorsAt: Float;
+  public let signals: Int32;
 }
 
 // A body a player took (TrafficGone taken): that player's car copy here,
@@ -139,6 +148,7 @@ public class TandemTraffic {
   private let m_lastNear: Float;
   private let m_nearBodies: array<wref<VehicleObject>>;
   private let m_nearIds: array<Uint32>;
+  private let m_nearSignals: array<Int32>;
   private let m_nearViewers: array<Vector4>;
   // This round's states (Share: Send), and the nearest one of ours left out
   // of a full share (ShareNew: Place, SwapFar).
@@ -146,6 +156,7 @@ public class TandemTraffic {
   private let m_sendPositions: array<Vector4>;
   private let m_sendOrientations: array<Quaternion>;
   private let m_sendVelocities: array<Vector4>;
+  private let m_sendSignals: array<Int32>;
   private let m_waiting: wref<VehicleObject>;
   private let m_waitingNear: Float;
   private let m_lastCheck: Float;
@@ -163,6 +174,8 @@ public class TandemTraffic {
   // (street list) proxies whose body came or went in sight within 50 m,
   // and rounds a removal of ours waited for being in sight.
   private let m_popIn: Int32;
+  // ...of which the game's dissolve brought in (DissolveIn).
+  private let m_dissolved: Int32;
   private let m_popOut: Int32;
   private let m_popWaited: Int32;
   // (street list) hand-overs refused because our traffic drives the car
@@ -1607,9 +1620,14 @@ public class TandemTraffic {
             car.readyAt = this.m_now;
             if !car.own && TandemSight.Seen(this.m_game, body, 1.5, 2.5) {
               this.m_popIn += 1;
+              if TandemTraffic.DissolveIn(body) {
+                this.m_dissolved += 1;
+              }
             }
             this.Show(car, body, true);
+            car.signals = 0;
           }
+          this.FollowSignals(car, body);
           // The game sets a copy's lights up after it came (and its own
           // state may darken them): checked against the owner's every 2 s.
           if TandemTrafficRules.LampsCheck(this.m_lampsOff, car.lampsAt, this.m_now, car.flags) {
@@ -1822,6 +1840,7 @@ public class TandemTraffic {
     let positions: array<Vector4>;
     let orientations: array<Quaternion>;
     let velocities: array<Vector4>;
+    let signals: array<Int32>;
     let n = ArraySize(this.m_nearIds);
     let i = 0;
     while i < n {
@@ -1831,21 +1850,24 @@ public class TandemTraffic {
         ArrayPush(positions, body.GetWorldPosition());
         ArrayPush(orientations, body.GetWorldOrientation());
         ArrayPush(velocities, body.GetLinearVelocity());
+        ArrayPush(signals, this.m_nearSignals[i]);
       }
       i += 1;
     }
     if ArraySize(ids) > 0 {
-      TandemStreet.SendNearStates(ids, positions, orientations, velocities, this.m_nearViewers);
+      TandemStreet.SendNearStates(ids, positions, orientations, velocities, signals, this.m_nearViewers);
     }
   }
 
   private func Share(system: ref<TandemSystem>) -> Void {
     ArrayClear(this.m_nearBodies);
     ArrayClear(this.m_nearIds);
+    ArrayClear(this.m_nearSignals);
     ArrayClear(this.m_sendIds);
     ArrayClear(this.m_sendPositions);
     ArrayClear(this.m_sendOrientations);
     ArrayClear(this.m_sendVelocities);
+    ArrayClear(this.m_sendSignals);
     this.m_waiting = null;
     this.m_waitingNear = 0.0;
     let player = GetPlayer(this.m_game);
@@ -1906,16 +1928,51 @@ public class TandemTraffic {
     this.m_cars = kept;
     this.m_nearViewers = viewers;
     if ArraySize(this.m_sendIds) > 0 {
-      TandemStreet.SendStates(this.m_sendIds, this.m_sendPositions, this.m_sendOrientations, this.m_sendVelocities, viewers);
+      TandemStreet.SendStates(this.m_sendIds, this.m_sendPositions, this.m_sendOrientations, this.m_sendVelocities, this.m_sendSignals, viewers);
     }
   }
 
   // This round's states (Share): one more.
-  private func Send(id: Uint32, at: Vector4, orientation: Quaternion, velocity: Vector4) -> Void {
+  private func Send(id: Uint32, at: Vector4, orientation: Quaternion, velocity: Vector4, signals: Int32) -> Void {
     ArrayPush(this.m_sendIds, id);
     ArrayPush(this.m_sendPositions, at);
     ArrayPush(this.m_sendOrientations, orientation);
     ArrayPush(this.m_sendVelocities, velocity);
+    ArrayPush(this.m_sendSignals, signals);
+  }
+
+  // (ours) What it shows now: the lamps its engine lit, its horn (its own
+  // component's honk, or the crowd's traffic honked it lately), its open
+  // doors, read twice a second (TandemTrafficRules.CarLamps).
+  private func SignalsOf(car: ref<TandemCar>, body: ref<VehicleObject>) -> Int32 {
+    let horns = body.tandemHorns;
+    if horns != car.horns {
+      car.horns = horns;
+      car.hornAt = this.m_now;
+    }
+    if this.m_now - car.doorsAt >= 0.5 {
+      car.doorsAt = this.m_now;
+      car.doors = TandemTraffic.OpenDoors(body);
+    }
+    let since = car.hornAt > 0.0 ? this.m_now - car.hornAt : -1.0;
+    return TandemTrafficRules.CarLamps(TandemStreet.ReadLamps(body), TandemTraffic.HornOn(body), since, car.doors);
+  }
+
+  // (a proxy) Its owner's lamps, horn and doors on its body: what changed
+  // since it last showed them.
+  private func FollowSignals(car: ref<TandemCar>, body: ref<VehicleObject>) -> Void {
+    let word = TandemStreet.LampsOf(car.id);
+    if word == car.signals {
+      return;
+    }
+    let lamps = TandemStreet.ApplyLamps(body.GetAccessoryController(), car.signals, word);
+    let horn = TandemTrafficRules.LampTurn(car.signals, word, 16);
+    if horn != 0 {
+      body.ToggleHorn(horn > 0);
+    }
+    TandemTraffic.TurnDoors(body, car.signals, word);
+    TandemNative.LogDebug(s"street: vehicle \(car.id) signals \(car.signals) -> \(word) (lamps \(lamps))");
+    car.signals = word;
   }
 
   // The ones we run (Share), wherever their body is (a proxy we woke up
@@ -1957,10 +2014,12 @@ public class TandemTraffic {
           car.seen = true;
           this.Say(car, flags, pools);
           this.Yield(car, body, afoot);
-          this.Send(car.id, body.GetWorldPosition(), body.GetWorldOrientation(), body.GetLinearVelocity());
+          let signals = this.SignalsOf(car, body);
+          this.Send(car.id, body.GetWorldPosition(), body.GetWorldOrientation(), body.GetLinearVelocity(), signals);
           if step == 2 {
             ArrayPush(this.m_nearBodies, body);
             ArrayPush(this.m_nearIds, car.id);
+            ArrayPush(this.m_nearSignals, signals);
           }
         }
       }
@@ -2038,7 +2097,7 @@ public class TandemTraffic {
     let place = TandemTrafficRules.PlaceStep(near, racer, ArraySize(this.m_cars), IsDefined(this.m_waiting), this.m_waitingNear);
     if place == 1 {
       let known = this.Announce(vehicle, body, at);
-      this.Send(known.id, at, vehicle.GetWorldOrientation(), vehicle.GetLinearVelocity());
+      this.Send(known.id, at, vehicle.GetWorldOrientation(), vehicle.GetLinearVelocity(), this.SignalsOf(known, vehicle));
     } else if place == 2 {
       this.m_waiting = vehicle;
       this.m_waitingNear = near;
@@ -2084,12 +2143,13 @@ public class TandemTraffic {
         ArrayErase(this.m_sendPositions, i);
         ArrayErase(this.m_sendOrientations, i);
         ArrayErase(this.m_sendVelocities, i);
+        ArrayErase(this.m_sendSignals, i);
       }
       i -= 1;
     }
     let at = waiting.GetWorldPosition();
     let swapped = this.Announce(waiting, waiting.GetEntityID(), at);
-    this.Send(swapped.id, at, waiting.GetWorldOrientation(), waiting.GetLinearVelocity());
+    this.Send(swapped.id, at, waiting.GetWorldOrientation(), waiting.GetLinearVelocity(), this.SignalsOf(swapped, waiting));
     this.m_swapped += 1;
     TandemNative.LogDebug(s"street: vehicle \(far.id) (\(farNear) m from the nearest V) gives its place to a nearer one (\(this.m_waitingNear) m)");
   }
@@ -2237,7 +2297,7 @@ public class TandemTraffic {
         }
       }
     }
-    TandemNative.Log(s"street list: \(ArraySize(this.m_cars)) vehicle(s), \(bodies) with a body, \(unshared) of our own unshared within \(TandemTraffic.DropRange()) m, \(burnt) proxies wrecked here only; in sight within 50 m since the start: \(this.m_popIn) came, \(this.m_popOut) went, \(this.m_popWaited) removal round(s) of ours waited for it; \(this.m_keptInTraffic) hand-over(s) refused, our traffic driving the car");
+    TandemNative.Log(s"street list: \(ArraySize(this.m_cars)) vehicle(s), \(bodies) with a body, \(unshared) of our own unshared within \(TandemTraffic.DropRange()) m, \(burnt) proxies wrecked here only; in sight within 50 m since the start: \(this.m_popIn) came (\(this.m_dissolved) dissolved in), \(this.m_popOut) went, \(this.m_popWaited) removal round(s) of ours waited for it; \(this.m_keptInTraffic) hand-over(s) refused, our traffic driving the car");
   }
 
   // (test: `street lanes`) the cars we run that someone drives, nearest
@@ -2414,11 +2474,12 @@ public class TandemTraffic {
 
   // A vehicle of the world that is nobody's (not a player's garage car,
   // not a copy or a proxy we made, not one a player took): a car or a bike,
-  // and with avs the police's AV, never the NCART (traffic::Shareable). The
-  // share takes the MaxTac AV (police.md, item 5: its crew are seated in its
-  // proxy); what our game removes where another runs the street does not.
+  // and with avs any AV, never the NCART (traffic::Shareable). The share
+  // takes every AV (the MaxTac AV of police.md item 5, its crew seated in
+  // its proxy; a quest's; one the sectors place goes by its static id);
+  // what our game removes where another runs the street does not.
   private func Eligible(vehicle: ref<VehicleObject>, body: EntityID, entities: ref<DynamicEntitySystem>, avs: Bool) -> Bool {
-    return TandemTrafficRules.Shareable(IsDefined(vehicle as WheeledObject), IsDefined(vehicle as AVObject), IsDefined(vehicle as ncartMetroObject), IsDefined(vehicle as PreventionAVObject), vehicle.IsPrevention(), avs, vehicle.IsPlayerVehicle(), entities.IsManaged(body), ArrayContains(this.m_taken, body));
+    return TandemTrafficRules.Shareable(IsDefined(vehicle as WheeledObject), IsDefined(vehicle as AVObject), IsDefined(vehicle as ncartMetroObject), avs, vehicle.IsPlayerVehicle(), entities.IsManaged(body), ArrayContains(this.m_taken, body));
   }
 
   private func FlagsOf(vehicle: ref<VehicleObject>) -> Int32 {
@@ -2447,6 +2508,19 @@ public class TandemTraffic {
     return s"dents \(sum) parts \(ArraySize(parts))";
   }
 
+  // A proxy whose body came in our sight (a link formed, a car newly
+  // shared near us): the game's own dissolve brings it in instead of a pop
+  // (TandemWheels.DissolveEvent; parity.md row 2). Never held back: the car
+  // is there at once, drawn in. False when the feature "dissolve" is off.
+  public static func DissolveIn(body: ref<VehicleObject>) -> Bool {
+    let evt = TandemWheels.DissolveEvent(true) as Event;
+    if !IsDefined(evt) {
+      return false;
+    }
+    body.QueueEvent(evt);
+    return true;
+  }
+
   // Its headlights, as its controller's state has them (on or high beams):
   // a crowd car lights them itself by the hour and the weather, a copy of
   // it here does not (one car's lit on its owner's screen, dark on the
@@ -2456,6 +2530,56 @@ public class TandemTraffic {
     // and its state Disabled: dark).
     let state = TandemTraffic.ControllerOf(vehicle);
     return IsDefined(state) && NotEquals(state.GetHeadLightMode(), vehicleELightMode.Off) && Equals(state.GetState(), vehicleEState.On);
+  }
+
+  // Its open doors, one bit each (1 << EVehicleDoor: the four seats, the
+  // trunk, the hood), as its persistent state has them.
+  public static func OpenDoors(vehicle: ref<VehicleObject>) -> Int32 {
+    let state = vehicle.GetVehiclePS();
+    let doors = 0;
+    if !IsDefined(state) {
+      return doors;
+    }
+    let bit = 1;
+    let door = 0;
+    while door < 6 {
+      if Equals(state.GetDoorState(IntEnum<EVehicleDoor>(door)), VehicleDoorState.Open) {
+        doors += bit;
+      }
+      bit *= 2;
+      door += 1;
+    }
+    return doors;
+  }
+
+  // Its horn held by its own component (a quest's honk, a player's, its
+  // driver's honks in a panic).
+  public static func HornOn(vehicle: ref<VehicleObject>) -> Bool {
+    let component = vehicle.GetVehicleComponent();
+    return IsDefined(component) && component.m_hornOn;
+  }
+
+  // A proxy's doors opened and closed as its owner's (bits 256 << door of
+  // `before` to `after`): the quests' own door event, on its persistent
+  // state (VehicleComponent.CreateAndSendDefaultStateEvent does the same).
+  public static func TurnDoors(vehicle: ref<VehicleObject>, before: Int32, after: Int32) -> Void {
+    let state = vehicle.GetVehiclePS();
+    if !IsDefined(state) {
+      return;
+    }
+    let bit = 256;
+    let door = 0;
+    while door < 6 {
+      let turn = TandemTrafficRules.LampTurn(before, after, bit);
+      if turn != 0 {
+        let evt = new VehicleQuestChangeDoorStateEvent();
+        evt.door = IntEnum<EVehicleDoor>(door);
+        evt.newState = turn > 0 ? EQuestVehicleDoorState.ForceOpen : EQuestVehicleDoorState.ForceClose;
+        GameInstance.GetPersistencySystem(vehicle.GetGame()).QueuePSEvent(state.GetID(), state.GetClassName(), evt);
+      }
+      bit *= 2;
+      door += 1;
+    }
   }
 
   private static func ControllerOf(vehicle: ref<VehicleObject>) -> ref<vehicleControllerPS> {
@@ -2664,6 +2788,21 @@ protected cb func OnGameAttached() -> Bool {
 protected cb func OnDetach() -> Bool {
   TandemStreaming.QueueStreamed(TandemStreamKind.Vehicle(), this.GetEntityID(), n"None", false);
   return wrappedMethod();
+}
+
+// The crowd's traffic honks a car (its update queues the event, research
+// vehicles.md §13.400): counted on the car itself, which the owner's round
+// reads (TandemTraffic.SignalsOf) to say its horn.
+@addField(VehicleObject)
+public let tandemHorns: Int32;
+
+// job thread safe: writes only its own vehicle's counter, read on the tick.
+@wrapMethod(VehicleObject)
+protected cb func OnTrafficAudioEvent(evt: ref<TrafficAudioEvent>) -> Bool {
+  if Equals(evt.audioAction, audioTrafficVehicleAudioAction.Horn) || Equals(evt.audioAction, audioTrafficVehicleAudioAction.HornForced) {
+    this.tandemHorns += 1;
+  }
+  return wrappedMethod(evt);
 }
 
 // Our V gets into a vehicle: a shared one becomes ours (on the tick).

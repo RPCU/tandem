@@ -13,7 +13,8 @@
   fist fight's last point, `hitFlag.CannotKillPlayer`: our own override
   being refused, §13.224, a V at the floor is only ever one of those, and
   going down laid it in the death state under the quest's own ending;
-  2026-12-13, by reading, not run),
+  2026-12-13, by reading; scenario `revive-kept`, a fist fight's floor by
+  `cmd revive kept fight` and `revive floor`, not run),
   the holds on the state machine (`Held`, `KeepsWorld`), the hold of a
   revive (`HoldOf`: 10 s, let go past 2.5 m or 3 m seated, hit, paused
   while the car moves; `KeyOf`, `Closer`, `PressStarts`), a done's check
@@ -291,12 +292,17 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   game's way since 2026-12-14, above); respawn 3 s after the
   partner leaves combat, or after 30 s out; the last V up leaving the
   session loses it for whoever is left down (host) or leaves the guest's
-  V down until it is alone for 30 s. Open: the puppet
-  of a downed V shows what the owner's third-person body does in its death
-  state (pose stream: to check; a downed animation on the puppet is the
-  fallback); in a car (built 2026-11-21, above): whether the stand-up and
+  V down until it is alone for 30 s. The puppet of a downed V shows what
+  the owner's third-person body does in its death state (pose stream: to
+  check); with no pose stream here it lies in
+  `generic__lie_ground_lean_back__knockdown__01.workspot` (core
+  `revive::DownedPose`, on foot only; `Revive.reds` `DownedPoses`). The
+  reviver kneels: its V takes the game's own crouch
+  (`GameplayRestriction.ForceCrouch`, a sniper nest's) while it holds,
+  seen by every game in its poses, no save meanwhile (`revive-game`, not
+  run). Open: in a car (built 2026-11-21, above): whether the stand-up and
   the forced exit play right from the death state in a seat; whether the
   fast travel's jump and loading screen play right from the death state
-  (a ripperdoc); the reviver's own kneeling animation; whether `BaseStatusEffect.SecondHeart` (applied
+  (a ripperdoc); whether `BaseStatusEffect.SecondHeart` (applied
   by the stand-up we reuse) starts the Second Heart cooldown of a V that
   has the cyberware.

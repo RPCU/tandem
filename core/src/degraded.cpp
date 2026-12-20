@@ -99,6 +99,8 @@ constexpr Info kCatalogue[] = {
     {"look not received", Degraded, Fallback,
      "a player sent no look: a stand-in body (the mock player's case)"},
     {"stand-in look", Degraded, Fallback, "a player's look could not be put on: a stand-in body"},
+    {"johnny look", Degraded, Fallback,
+     "a player playing as Johnny shows its V: Johnny's body could not be built"},
     {"partner call", Degraded, Fallback,
      "the call of a partner could not be placed on the phone: their request is a notice and hints "
      "only"},
@@ -118,11 +120,14 @@ constexpr Info kCatalogue[] = {
      "a player's workspot or scene, or its puppet's rig, could not be read: its puppet is "
      "hidden there"},
     {"v lipsync", Degraded, Fallback,
-     "a V's line on its puppet: its mouth does not follow it (a line's lipsync clip plays only "
-     "inside its own scene)"},
+     "a V's line on its puppet: its mouth does not follow it (its lipsync clip could not be "
+     "played there)"},
     {"pose not playable", Degraded, Fallback,
      "a scene has a third-person animation of V that nothing plays on a puppet outside the "
      "scene: watched through the host's eyes, or hidden"},
+    {"seat move", Degraded, Fallback,
+     "the engine's entry of a seat did not seat a player's puppet: seated again at once, popping "
+     "into its seat"},
     {"scene camera missing", Degraded, Fallback,
      "a scene's camera body has no camera: our own eyes stay"},
     {"carried by placement", Degraded, Fallback,
@@ -179,6 +184,9 @@ constexpr Info kCatalogue[] = {
      "put back): it may shove what it passes"},
     {"boss state", Degraded, Fallback,
      "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
+    {"weak spot scaling", Degraded, Fallback,
+     "an enemy's weak spots kept their solo health while its health is scaled for the players "
+     "near it: they break faster than the rest of it"},
     {"held device unshared", Degraded, Fallback,
      "a device in a V's hands is no sensor device: the other games' copies do not turn with it"},
     {"listen hub", Degraded, Fallback,
@@ -209,6 +217,11 @@ constexpr Info kCatalogue[] = {
     {"kinematic force guard", Degraded, State,
      "a force on a body held kinematic (another game's car, a prop another game moves) is not "
      "stopped: the physics step can crash"},
+    // The installed scripts' natives differ from this DLL's (scripts_check.cpp):
+    // a stale r6/scripts/tandem beside a new DLL.
+    {"scripts natives", Degraded, State,
+     "the installed scripts declare natives this DLL does not register as they say: another "
+     "release's scripts; install the same release's files again"},
     // An engine guard (engine/guards.cpp), off when its code is not 2.50's.
     {"targeting guard", Degraded, State,
      "the engine's crash on V taking control before the targeting system is attached to the "
@@ -221,10 +234,22 @@ constexpr Info kCatalogue[] = {
     {"npc rarity", Degraded, State,
      "an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a "
      "rarity scales can differ from the game that runs it"},
+    // A V's line's own lipsync clip on its puppet (engine/lipsync.cpp).
+    {"lipsync", Degraded, State,
+     "a V's line on its puppet leaves its mouth still: the face graph's lipsync slot or the "
+     "animation events are not as measured"},
     // The rain's wetness (engine/weather.cpp).
     {"rain wetness", Degraded, State,
      "a guest's streets are as wet and its puddles as big as its own rain made them since it "
      "joined, not the host's"},
+    // A vehicle's lamps (engine/lamps.cpp).
+    {"vehicle lamps", Degraded, State,
+     "the brake and reverse lamps and the indicators of a vehicle another game runs stay dark "
+     "here, and ours are not said (its horn and doors still are)"},
+    // The game's drawn fade for a proxy car come into sight (engine/dissolve.cpp).
+    {"dissolve", Degraded, State,
+     "a proxy car that comes into our sight near us (a link formed, a car newly shared) appears "
+     "at once instead of dissolving in"},
     // A proxy's own shots reaching a guest's V (Shots.reds, SayRounds).
     {"shot rounds", Degraded, State,
      "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "
@@ -244,7 +269,8 @@ constexpr Info kCatalogue[] = {
     {"quest routers", Degraded, State,
      "a story phase that only gates the open world is not told from the story: what it starts "
      "(Dogtown's vendors, encounters, activities and gigs) waits on a guest as the story does"},
-    // The checkpoint's pointOfNoReturn flag by RTTI (engine/quests.cpp).
+    // The checkpoint's pointOfNoReturn flag by RTTI, in a phase's node or a
+    // scene's (the scene node hook; engine/quests.cpp).
     {"story no return", Degraded, State,
      "the host passing the point of no return is not told to its guests: they hear of the ending "
      "only at its credits"},
@@ -252,6 +278,15 @@ constexpr Info kCatalogue[] = {
     {"taken car copied", Degraded, Fallback,
      "a partner got into a street car whose taking we never heard: a copy of its car stands in "
      "that car's place"},
+    // The game's choice widget and our hub (Dialogue.reds, story::ChoiceDrawFailed).
+    {"choice widget", Degraded, Fallback,
+     "the game's choice widget did not draw the host's hub, or the other players' marks on it: "
+     "the options or the cursors are missing on screen"},
+    // A game newer than the one this build was checked on (compat::Check,
+    // main.cpp CheckInstallation): run behind the engine's self-checks.
+    {"game version", Degraded, State,
+     "this game is a newer patch than tandem was checked against: what its startup checks found "
+     "changed is off, the rest runs unproven"},
 };
 
 std::size_t OrderOf(std::string_view id) {

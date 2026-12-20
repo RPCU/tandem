@@ -87,6 +87,7 @@ add_library(tandem SHARED
   src/device_natives.cpp
   src/objects_natives.cpp
   src/degradations.cpp
+  src/scripts_check.cpp
   src/exceptions.cpp
   src/degraded_natives.cpp
   src/body_natives.cpp
@@ -119,6 +120,7 @@ add_library(tandem SHARED
   src/engine/posestream.cpp
   src/engine/quests.cpp
   src/engine/conversations.cpp
+  src/engine/lipsync.cpp
   src/engine/storychoices.cpp
   src/engine/prefabs.cpp
   src/engine/worldstate.cpp
@@ -130,6 +132,8 @@ add_library(tandem SHARED
   src/engine/ragdoll.cpp
   src/engine/rarity.cpp
   src/engine/weather.cpp
+  src/engine/lamps.cpp
+  src/engine/dissolve.cpp
   src/engine/scenetest.cpp
   src/engine/vehiclemove.cpp
   src/engine/casts.cpp

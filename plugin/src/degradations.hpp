@@ -50,6 +50,7 @@ public:
     proto::PlayerId player{}; // 0: this game
     degraded::Entry entry;
     bool over{}; // the state ended
+    bool many{}; // told with the rest queued, as a count (degraded::Pacer)
   };
   // Game thread, every tick of a session: the next notice's worth of what
   // was queued, entries of one kind about one game (this game's states that
@@ -65,6 +66,7 @@ private:
   std::map<proto::PlayerId, proto::Degraded> m_remote;
   std::vector<News> m_news;
   std::uint64_t m_nextNewsUs{};
+  degraded::Pacer m_pacer; // a bad day's notices (degradations.md, "Notices")
   void Queue(News news);
 };
 } // namespace tandem::plugin

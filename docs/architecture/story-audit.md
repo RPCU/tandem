@@ -53,7 +53,7 @@ Story, side and minor quests, gigs and activities as the host plays them
 | A braindance, cyberspace, Johnny | 11 braindance scenes, 73 cyberspace effects, 61 replacer nodes | watched | none found |
 | A call or a message | 813 calls, 517 messages | rings for all, first answer | none |
 | A reward | 744 reward nodes; 426 items given to V, 330 taken | each game pays its own V; an item node gives the host's V only | whether a quest's item (an iconic weapon) should reach a guest: not designed |
-| A point of no return, an ending | 2 points of no return (q115, q307), 94 end-game saves, the base game's credits (and the Tower's), Phantom Liberty's credits in q305 and q306 (the game goes on after them) | the base game's credits end the session, guests home; Phantom Liberty's do not | finding 6: Phantom Liberty's point of no return not told (a scene's node; the base game's is) |
+| A point of no return, an ending | 2 points of no return (q115, q307), 94 end-game saves, the base game's credits (and the Tower's), Phantom Liberty's credits in q305 and q306 (the game goes on after them) | the base game's credits end the session, guests home; Phantom Liberty's do not | finding 6: both points of no return told (Phantom Liberty's, a scene's node, by the scene node hook; not run) |
 | A quest teleport | 692 in phases, 244 in scenes; 1,414 fades, 1,512 time sets | within 40 m in the last 8 s: along; else one offer, which a guest's own quest locks do not hold | finding 7 (fixed) |
 
 ## Findings
@@ -122,7 +122,7 @@ undressed`, `a partner among others`), no longer as the flags
    one journal entry of `mq043` or an NCPD activity is counted, not
    flagged), not by the rule. In game: a guest whose save has `mq059` not
    started, `quest trace on`, grouped with a host.
-6. **The endings** (the credits built; the base game's point of no return told, Phantom Liberty's not).
+6. **The endings** (the credits built; both points of no return told, not run).
    The base game's endings and the Tower's (`q307_ending_board`) open
    `MenuScenario_FinalBoards` (not `…Ep1`, below): it ends the host's session as an exit does
    (`story::CreditsEndSession`, asked each tick and each frame:
@@ -140,14 +140,18 @@ undressed`, `a partner among others`), no longer as the flags
    `q307_01_pickup.scene`; research §13.389): the host's quest node hook
    sees q115's run and tells its guests (`proto::NoReturn`
    `kNoReturnCheckpoint`, protocol 51, `story::TellNoReturn`); q307's is a
-   scene's own node, which the hook never sees: Phantom Liberty's is told
-   to nobody (the warning popups are tutorial popups, told apart only by a
-   journal path). `ShowPointOfNoReturnPrompt`
+   scene's own node, which that hook never sees: the scene node hook on
+   `scnQuestNode`'s run of its quest node reads the same flag and tells
+   it the same way (research §13.405; story-coop.md, principle 6's one
+   exception). The warning popups, tutorial popups told apart only by a
+   journal path, are not used. `ShowPointOfNoReturnPrompt`
    (`ShowPointOfNoReturnPromptEvent`, the message's other `how`) is the
    rewards screen shown when the save before it is loaded after an ending,
    past the session's end. In game: `story-noreturn`,
-   `story-noreturn-host` (their test commands); the host plays an ending's
-   credits with a guest, and one of Phantom Liberty's.
+   `story-noreturn-host` (their test commands), `story-noreturn-pl` (the
+   scene node hook reads a playing scene's quest nodes); the host plays an
+   ending's credits with a guest, and one of Phantom Liberty's, past q307's
+   point of no return (the guest told).
 7. **A far guest after a quest teleport could not take its offer**
    (fixed). The guest joins by its own game's fast travel (`Travel.reds`
    `Join`), which refused while its own save held a quest's fast travel

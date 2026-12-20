@@ -71,6 +71,7 @@ void Runtime::Start(proto::Body body) {
       std::lock_guard _(m_posesLock);
       m_corpses.clear();
       m_corpseArrivals.clear();
+      m_deathPoses.clear();
     }
     // Our crowd held off where another game ran the old world's street: the
     // new scripts never saw it off (Npcs.reds m_quiet), so nothing turned it
@@ -400,29 +401,52 @@ std::optional<net::HostKey> Runtime::HostKey() {
   return key;
 }
 
-void Runtime::QueryPresence(std::vector<net::HostId> ids) {
-  if (ids.empty() || config.relay.empty() || m_presenceBusy.exchange(true))
+void Runtime::QueryPresence(std::vector<net::HostId> ids,
+                            std::vector<std::pair<std::string, std::uint16_t>> addresses) {
+  if (config.relay.empty())
+    ids.clear(); // (only the addresses: no relay to ask)
+  if ((ids.empty() && addresses.empty()) || m_presenceBusy.exchange(true))
     return;
   if (m_presenceThread.joinable())
     m_presenceThread.join();
   // The relay as it is now, copied here (the game thread): the settings page
   // may change it while the thread asks.
-  m_presenceThread =
-      std::jthread([this, ids = std::move(ids), relay = config.relay, port = config.relayPort] {
-        std::string why;
-        const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
-        std::size_t known = 0;
-        {
-          std::lock_guard _(m_presenceLock);
-          for (std::size_t i = 0; i < ids.size(); ++i) {
-            m_presence[ids[i]] = states[i];
-            known += states[i] != net::HostPresence::Unknown;
-          }
-        }
-        log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(),
-                  known, why.empty() ? "" : ": " + why);
-        m_presenceBusy = false;
-      });
+  m_presenceThread = std::jthread([this, ids = std::move(ids), addresses = std::move(addresses),
+                                   relay = config.relay, port = config.relayPort] {
+    // The address hosts first, each answering a connect or not.
+    std::size_t up = 0;
+    for (const auto &[address, at] : addresses) {
+      const bool answers = net::Session::Probe(address, at, std::chrono::milliseconds{1500});
+      up += answers;
+      std::lock_guard _(m_presenceLock);
+      m_reachable[{address, at}] = answers;
+    }
+    if (!addresses.empty())
+      log::Info("presence: {} recent host(s) by address probed, {} answered", addresses.size(), up);
+    if (ids.empty()) {
+      m_presenceBusy = false;
+      return;
+    }
+    std::string why;
+    const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
+    std::size_t known = 0;
+    {
+      std::lock_guard _(m_presenceLock);
+      for (std::size_t i = 0; i < ids.size(); ++i) {
+        m_presence[ids[i]] = states[i];
+        known += states[i] != net::HostPresence::Unknown;
+      }
+    }
+    log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(), known,
+              why.empty() ? "" : ": " + why);
+    m_presenceBusy = false;
+  });
+}
+
+std::int32_t Runtime::ReachableOf(const std::string &address, std::uint16_t port) const {
+  std::lock_guard _(m_presenceLock);
+  const auto it = m_reachable.find({address, port});
+  return it == m_reachable.end() ? -1 : (it->second ? 1 : 0);
 }
 
 net::HostPresence Runtime::PresenceOf(const net::HostId &id) const {
@@ -2086,6 +2110,12 @@ void Runtime::PushTrafficStates(const proto::TrafficStates &states) {
                                     .orientation = car.orientation,
                                     .velocity = car.velocity};
     m_trafficTracks[entry.id].Push(state);
+    auto &lamps = m_trafficLamps[entry.id];
+    if (lamps.empty() || lamps.back().first <= states.timeUs) {
+      lamps.emplace_back(states.timeUs, car.lamps);
+      if (lamps.size() > 16)
+        lamps.erase(lamps.begin());
+    }
     m_trafficPace.try_emplace(entry.id, 30)
         .first->second.Push({.seq = state.seq, .timeUs = state.timeUs, .position = state.position},
                             arrival);
@@ -2096,6 +2126,7 @@ void Runtime::ForgetTraffic(proto::TrafficId id) {
   std::lock_guard _(m_tracksLock);
   m_trafficTracks.erase(id);
   m_trafficPace.erase(id);
+  m_trafficLamps.erase(id);
 }
 
 sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
@@ -2116,6 +2147,25 @@ sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
   const auto target = now > delay ? now - delay : 0;
   return m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(net::NowUs(), target)
                                                             : car->second.At(target);
+}
+
+std::uint16_t Runtime::TrafficLampsOf(proto::TrafficId id) {
+  // At the same moment TrafficOf draws it: a car's brake lamps light as it
+  // is seen slowing, not 100 ms before.
+  const auto now = HostNowUs();
+  std::lock_guard _(m_tracksLock);
+  const auto lamps = m_trafficLamps.find(id);
+  if (lamps == m_trafficLamps.end() || lamps->second.empty())
+    return 0;
+  std::uint64_t delay = 200'000;
+  if (const auto pace = m_trafficPace.find(id); pace != m_trafficPace.end())
+    delay = pace->second.DelayUs();
+  const auto target = now > delay ? now - delay : 0;
+  auto shown = lamps->second.front().second;
+  for (const auto &[at, word] : lamps->second)
+    if (at <= target)
+      shown = word;
+  return shown;
 }
 
 void Runtime::SetSharedTraffic(const std::map<proto::TrafficId, proto::TrafficSpawn> &traffic,
@@ -2382,9 +2432,37 @@ void Runtime::PushRemotePose(const proto::PoseState &pose) {
   m_poses[pose.player].Push(pose);
 }
 
+void Runtime::SeatMoving(proto::PlayerId player, bool moving) {
+  if (player == 0)
+    return;
+  for (auto &slot : m_seatMoving) {
+    if (slot.load() == player) {
+      if (!moving)
+        slot.store(0);
+      return;
+    }
+  }
+  if (moving)
+    for (auto &slot : m_seatMoving) {
+      proto::PlayerId empty = 0;
+      if (slot.compare_exchange_strong(empty, player))
+        return;
+    }
+}
+
+bool Runtime::IsSeatMoving(proto::PlayerId player) const {
+  if (player == 0)
+    return false;
+  for (const auto &slot : m_seatMoving)
+    if (slot.load(std::memory_order_relaxed) == player)
+      return true;
+  return false;
+}
+
 bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {
-  // A player in a private scene: its puppet shows its own idle (story.hpp).
-  if (Story::Get().PosePaused(player))
+  // A player in a private scene: its puppet shows its own idle (story.hpp);
+  // one getting into or out of a seat the engine's way, the vehicle's.
+  if (Story::Get().PosePaused(player) || IsSeatMoving(player))
     return false;
   // Drawn as far in the past as the player's position (interpolation.hpp);
   // a loopback pose, with no network, a fixed two frames.
@@ -2435,6 +2513,21 @@ std::optional<proto::CorpsePose> Runtime::CorpseOf(proto::NpcId npc) {
 void Runtime::ForgetCorpse(proto::NpcId npc) {
   std::lock_guard _(m_posesLock);
   m_corpses.erase(npc);
+}
+
+void Runtime::PushDeathPose(const proto::DeathPose &pose) {
+  std::lock_guard _(m_posesLock);
+  if (m_deathPoses.size() >= 2 * proto::kMaxDeaths && !m_deathPoses.contains(pose.entity))
+    m_deathPoses.erase(m_deathPoses.begin());
+  m_deathPoses[pose.entity] = pose;
+}
+
+std::optional<proto::DeathPose> Runtime::DeathPoseOf(std::uint64_t entity) {
+  std::lock_guard _(m_posesLock);
+  const auto it = m_deathPoses.find(entity);
+  if (it == m_deathPoses.end())
+    return std::nullopt;
+  return it->second;
 }
 
 std::vector<proto::ActorPose> Runtime::TakeActorPoses() {

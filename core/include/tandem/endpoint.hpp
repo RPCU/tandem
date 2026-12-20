@@ -50,6 +50,9 @@ static_assert(kMaxPlayers < proto::kMaxPlayerId, "ids to spare: a freed id is no
 // The reason a guest past kMaxGuests is refused with (the scripts translate it).
 inline constexpr std::string_view kSessionFull = "the session is full (4 players at most)";
 static_assert(kMaxPlayers == 4, "kSessionFull names the maximum");
+// ...and when its host takes fewer (Timing::guests, tandem.ini max_players).
+inline constexpr std::string_view kSessionFullByHost =
+    "the session is full (its host takes fewer players)";
 // Connections beyond kMaxGuests: a player coming back while its old
 // connection is still open, or one to tell that the session is full.
 inline constexpr std::size_t kSpareConnections = 2;
@@ -88,7 +91,18 @@ struct Timing {
   // world's game has, once heard, to answer for the old record's devices
   // (devices::Anew, kAnewGraceUs).
   std::chrono::milliseconds anewGrace{3'000};
+  // Host: a guest silent past `timeout` is away this long (session.md,
+  // "Away"): its id, name and slot kept, what its game held or ran let go;
+  // a Hello under its name within it takes them back. 0: none, it leaves at
+  // the timeout (the tests' default; the plugin's and the mock player's
+  // hosts take kPlayerGrace).
+  std::chrono::milliseconds grace{0};
+  // Host: the guests it takes at most, 1 to kMaxGuests (tandem.ini
+  // max_players, less the host).
+  std::size_t guests{kMaxGuests};
 };
+// The product's grace time: a crashed game restarts, loads and joins within it.
+inline constexpr std::chrono::milliseconds kPlayerGrace{180'000};
 
 namespace events {
 // We are in a session (host: listening; guest: welcomed by the host).
@@ -106,6 +120,15 @@ struct PlayerLeft {
 // out; same id, so its puppet and seat stay (no PlayerLeft, no PlayerJoined).
 struct PlayerReturned {
   proto::PlayerInfo player;
+};
+// A player is away (its link silent past the timeout, its place kept for
+// Timing::grace: proto::PlayerAway), or back from it under the same id. Away:
+// what it had here is forgotten as at a leave (its body goes); back: as a
+// join (its new game says its look and state again). Past the grace time:
+// PlayerLeft.
+struct PlayerAway {
+  proto::PlayerInfo player;
+  bool away{};
 };
 struct RemoteState {
   proto::PlayerState state;
@@ -714,7 +737,7 @@ using SessionEventVariant = std::variant<
     events::DeviceFired, events::TurretHeld, events::LinkDeclined, events::TurretRefused,
     events::TrafficHacked, events::RemoteHitTaken, events::HostNpcVoice, events::PropsMoved,
     events::PropRested, events::PropPushed, events::DeviceHacked, events::Listened,
-    events::PropPushRefused>;
+    events::PropPushRefused, events::PlayerAway>;
 // Its copies, moves and conversions compiled in session_event.cpp only, as
 // proto::Message's (tandem/closed_variant.hpp).
 using SessionEvent = ClosedVariant<SessionEventVariant>;
@@ -975,6 +998,7 @@ public:
   // NpcDeath is never a game's to say; neither is WorldRewound (OurWorldAnew).
   const std::map<proto::NpcId, proto::NpcPlaced> &PlacedNpcs() const { return m_npcPlaced; }
   const ledger::Deaths &Deaths() const { return m_deaths; }
+  const std::map<std::uint64_t, proto::DeathPose> &DeathPoses() const { return m_deathPoses; }
   // The players in their pause menu, as this game knows them (us included).
   const std::set<proto::PlayerId> &Paused() const { return m_paused; }
   // Our V's time ability (Sandevistan...). Kept: sent now if we are in the
@@ -1536,6 +1560,8 @@ public:
   static std::unique_ptr<Endpoint> Offline(Identity identity, bool host, Timing timing = {});
   // Host: connections closed for saying no Hello in time (Timing::helloWait).
   std::uint32_t StrangersDropped() const { return m_strangersDropped; }
+  // A player away (PlayerAway), its place kept.
+  bool IsAway(proto::PlayerId player) const { return m_away.contains(player); }
   net::Session *OfflineSession() { return m_offline ? m_session.get() : nullptr; }
 
 private:
@@ -1553,9 +1579,30 @@ private:
   void OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &out);
   void OnHello(net::PeerId peer, const proto::Hello &hello, std::vector<SessionEvent> &out);
   void RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out);
+  // Host: everything of `player` let go as at a leave (`except`: its peer, 0
+  // none). `keep`: its id, name and slot stay, it is away (PlayerAway), not
+  // gone (PlayerLeft and the roster without it).
+  void DropPlayer(proto::PlayerId player, net::PeerId except, bool keep,
+                  std::vector<SessionEvent> &out);
+  // Host: a welcomed connection lost without a goodbye: away for
+  // Timing::grace, or gone at once without one.
+  void PutAway(net::PeerId peer, std::vector<SessionEvent> &out);
+  // Host: an away player whose grace time is over (or whose slot a joiner
+  // needs) leaves.
+  void ExpireAway(std::vector<SessionEvent> &out);
+  void RemoveAway(proto::PlayerId player, std::vector<SessionEvent> &out);
+  // Host: the away players and when their grace time ends (net::NowUs);
+  // guest: the players the host said away (0).
+  std::map<proto::PlayerId, std::uint64_t> m_away;
+  // The away players into a players digest (none: the hash as before).
+  consistency::Hasher &AddAway(consistency::Hasher &hash, proto::PlayerId self) const;
+  // Guest: what we kept of another player, forgotten (it left, or is away).
+  void ForgetPlayerHere(proto::PlayerId player, std::vector<SessionEvent> &out);
   // Host: the id for a new guest, the next free one after the last handed
   // out (2..kMaxPlayerId, round), so an id is reused only after the others.
   proto::PlayerId NextFreePlayer();
+  // Host: the guests it takes (Timing::guests within 1..kMaxGuests).
+  std::size_t Slots() const;
   void SendSessionTo(net::PeerId peer);
   // Host: these domains (kDomain*) as they are now, to one guest. `resync`:
   // its copy may hold what we no longer have (NpcSet first).
@@ -1709,6 +1756,7 @@ private:
   void ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner, net::PeerId except = 0);
   // An owner's word on an NPC that may be a body by now (a reaction): as
   // ShareNpc, a body's to its witnesses alone.
+  void NoteDeathPose(const proto::CorpsePose &corpse, std::vector<SessionEvent> &out);
   void ShareNpcOrBody(const proto::Message &message, proto::NpcId npc, proto::PlayerId owner,
                       net::PeerId except = 0);
   // Host: NPCs that never change owner, and until when a refused one is left alone.
@@ -2327,6 +2375,10 @@ private:
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlaced;
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlacedEarly;
   ledger::Deaths m_deaths;
+  // A ledger death's body at rest (DeathPose), by its entity; the host's
+  // map of the NPCs whose deaths it recorded to their entities.
+  std::map<std::uint64_t, proto::DeathPose> m_deathPoses;
+  std::map<proto::NpcId, std::uint64_t> m_deathOfNpc;
   // Our placed NPCs knocked out (their records go; a later death is the
   // ledger's still: the same body, killed where it lay).
   std::map<proto::NpcId, proto::NpcDeath> m_downPlaced;

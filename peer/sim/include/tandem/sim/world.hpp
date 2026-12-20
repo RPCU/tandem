@@ -174,6 +174,7 @@ public:
   // brings the damage), or killed at speed.
   void OnRam(const proto::NpcRam &ram, std::uint64_t nowUs, Outbox &out);
   void OnTraced(const proto::HackTraced &traced, std::uint64_t nowUs, Outbox &out);
+  void OnHackDone(const proto::HackDone &done);
   void OnWeakSpot(const proto::WeakSpotHit &hit, std::uint64_t nowUs, Outbox &out);
   // The session's rules (enemy scaling) and level (each NPC's), a time skip
   // the session agreed to.

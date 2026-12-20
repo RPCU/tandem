@@ -45,6 +45,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <format>
@@ -76,6 +77,17 @@ proto::Body BodyOf(std::int32_t body) {
   default:
     return proto::Body::Unknown;
   }
+}
+
+// When our V's player state machine last said a scene's animation plays on
+// it (SceneAnimationSeen, from its ForceIdle state's checks, a job thread),
+// steady clock milliseconds; 0: never.
+std::atomic<std::int64_t> g_sceneAnimationSeenMs{0};
+
+std::int64_t SteadyMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
 }
 } // namespace
 
@@ -668,6 +680,25 @@ struct TandemNative : Red::IScriptable {
     return static_cast<std::int32_t>(movement::PlacementOf(Runtime::Get().ViewOf(player).flags));
   }
 
+  // Our V's player state machine says a scene's animation plays on it
+  // (StateGameScriptInterface.IsSceneAnimationActive, Movement.reds): only
+  // stores the time, so a job thread may call it.
+  static void SceneAnimationSeen() { g_sceneAnimationSeenMs.store(SteadyMs()); }
+
+  // A scene's animation plays on our V: said within the last 0.3 s (the
+  // state machine asks every frame while V is held by it; any way out of
+  // that state, a forced one too, stops the saying).
+  static bool SceneAnimation() {
+    const auto seen = g_sceneAnimationSeenMs.load();
+    return seen != 0 && SteadyMs() - seen < 300;
+  }
+
+  // That player's puppet plays the engine's entry or exit of a seat
+  // (Seats.reds): its pose stream off meanwhile.
+  static void SeatMoving(std::uint32_t player, bool moving) {
+    Runtime::Get().SeatMoving(player, moving);
+  }
+
   // Where a remote player is drawn now (spawn position, debug).
   static Red::Vector4 RemotePosition(std::uint32_t player) {
     const auto view = Runtime::Get().ViewOf(player);
@@ -892,13 +923,16 @@ struct TandemNative : Red::IScriptable {
   static void PoseSeatedHips(std::int32_t mode) { engine::PoseSeatedHips(mode); }
   static void VehicleSmoothing(bool on) { Runtime::Get().SetVehicleSmoothing(on); }
 
-  // Our V's look (customization keys + the clothes shown), sent when it
-  // changes. Answers the number of look keys (0: the state was not usable).
+  // Our V's look (customization keys + the clothes shown, its voice tone),
+  // sent when it changes. Answers the number of look keys (0: the state was
+  // not usable).
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
-                   Red::DynArray<Red::TweakDBID> items, Red::DynArray<TandemRecordHint> hints) {
+                   bool voiceMale, Red::DynArray<Red::TweakDBID> items,
+                   Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
+    appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
     appearance.look = engine::CollectLook(state, male);
     for (std::uint32_t i = 0; i < items.size(); ++i)
       if (appearance.items.size() < proto::kMaxAppearanceItems) {
@@ -961,6 +995,16 @@ struct TandemNative : Red::IScriptable {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
     return appearance ? static_cast<std::int32_t>(appearance->look.size()) : 0;
+  }
+  // The voice a player's V speaks with (1 female, 2 male; its body when its
+  // look did not say; 0 no look heard).
+  static std::int32_t RemoteVoice(std::uint32_t player) {
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    if (!appearance)
+      return 0;
+    return static_cast<std::int32_t>(appearance->voice != proto::Body::Unknown ? appearance->voice
+                                                                               : appearance->body);
   }
 
   // A stand-in for a puppet whose own look is missing or failed (body: 1
@@ -1466,10 +1510,19 @@ struct TandemNative : Red::IScriptable {
   // only, or full), 2 joinable, -1 not known (yet, or no relay).
   static void QueryPresence() {
     std::vector<net::HostId> ids;
-    for (const auto &recent : Runtime::Get().RecentHosts())
+    std::vector<std::pair<std::string, std::uint16_t>> addresses;
+    for (const auto &recent : Runtime::Get().RecentHosts()) {
       if (const auto id = net::ParseHostId(recent.hostId))
         ids.push_back(*id);
-    Runtime::Get().QueryPresence(std::move(ids));
+      else if (recent.code.empty() && !recent.target.address.empty())
+        addresses.emplace_back(recent.target.address, recent.target.port);
+    }
+    Runtime::Get().QueryPresence(std::move(ids), std::move(addresses));
+  }
+  // A recent host joined by address and with no ID, probed as the Join list
+  // opened (QueryPresence): 1 it answers, 0 it does not, -1 not known yet.
+  static std::int32_t AddressReachable(Red::CString address, std::int32_t port) {
+    return Runtime::Get().ReachableOf(address.c_str(), static_cast<std::uint16_t>(port));
   }
   static std::int32_t HostPresenceOf(Red::CString id) {
     const auto parsed = net::ParseHostId(id.c_str());
@@ -2638,6 +2691,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteStance);
   RTTI_METHOD(TakeSnap);
   RTTI_METHOD(RemotePlacement);
+  RTTI_METHOD(SceneAnimationSeen);
+  RTTI_METHOD(SceneAnimation);
+  RTTI_METHOD(SeatMoving);
   RTTI_METHOD(PuppetRecord);
   RTTI_METHOD(IsProbe);
   RTTI_METHOD(ClipLengths);
@@ -2772,6 +2828,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(JoinByHost);
   RTTI_METHOD(QueryPresence);
   RTTI_METHOD(HostPresenceOf);
+  RTTI_METHOD(AddressReachable);
   RTTI_METHOD(RecordStart);
   RTTI_METHOD(RecordStop);
   RTTI_METHOD(IsJoinCode);
@@ -2810,6 +2867,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ApplyRemoteLook);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
+  RTTI_METHOD(RemoteVoice);
   RTTI_METHOD(PoseSource);
   RTTI_METHOD(PoseBind);
   RTTI_METHOD(PoseLoop);

@@ -16,10 +16,9 @@ bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known) {
   return (owns || racer) && !held && !away && !known;
 }
 
-bool Shareable(bool wheeled, bool av, bool metro, bool policeClass, bool police, bool avs,
-               bool playerVehicle, bool managed, bool taken) {
-  const bool policeAv = avs && av && !metro && (policeClass || police);
-  return (wheeled || policeAv) && !playerVehicle && !managed && !taken;
+bool Shareable(bool wheeled, bool av, bool metro, bool avs, bool playerVehicle, bool managed,
+               bool taken) {
+  return (wheeled || (avs && av && !metro)) && !playerVehicle && !managed && !taken;
 }
 
 bool Waits(bool racer, bool waiting, float nearest, float waitingNear) {
@@ -246,6 +245,82 @@ std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed,
   if (abandoned)
     flags += 128;
   return flags;
+}
+
+std::int32_t CarLamps(std::int32_t engine, bool hornOn, float sinceHorn, std::int32_t doors) {
+  std::int32_t lamps = 0;
+  if (engine > 0)
+    lamps |= engine & (proto::kTrafficBrake | proto::kTrafficReverse | proto::kTrafficBlinkLeft |
+                       proto::kTrafficBlinkRight);
+  if (hornOn || (sinceHorn >= 0.f && sinceHorn < kHornHeld))
+    lamps |= proto::kTrafficHorn;
+  lamps |= (doors << 8) & proto::kTrafficDoors;
+  return lamps;
+}
+
+std::int32_t LampTurn(std::int32_t before, std::int32_t after, std::int32_t mask) {
+  const bool was = (before & mask) != 0, is = (after & mask) != 0;
+  return was == is ? 0 : is ? 1 : -1;
+}
+
+bool RoadblockDue(std::int32_t stage, bool mounted, std::int32_t starState, std::int32_t out,
+                  std::int32_t limit, float now, float next) {
+  return stage >= kRoadblockFrom && mounted && starState != kStarBlinking &&
+         out < std::max(limit, 1) && now >= next;
+}
+
+namespace {
+proto::Vec3 Flat2(const proto::Vec3 &v) {
+  const float length = std::sqrt(v.x * v.x + v.y * v.y);
+  if (!(length > 1e-4f))
+    return {0.f, 1.f, 0.f};
+  return {v.x / length, v.y / length, 0.f};
+}
+} // namespace
+
+proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float near,
+                            float far) {
+  if (!(near > 0.f) || !(far >= near)) {
+    near = kRoadblockNear;
+    far = kRoadblockFar;
+  }
+  const proto::Vec3 way = Flat2(forward);
+  const float ahead = (near + far) / 2.f;
+  return {at.x + way.x * ahead, at.y + way.y * ahead, at.z};
+}
+
+std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
+                           const proto::Vec3 &origin, std::span<const proto::Vec3> points,
+                           float near) {
+  if (!(near > 0.f))
+    near = kRoadblockNear;
+  const proto::Vec3 way = Flat2(forward);
+  std::int32_t best = -1;
+  float bestGap = 0.f;
+  for (std::size_t i = 0; i < points.size(); ++i) {
+    const float dx = points[i].x - at.x;
+    const float dy = points[i].y - at.y;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    if (distance < near / 2.f || (dx * way.x + dy * way.y) / distance < 0.7071f)
+      continue;
+    const float ox = points[i].x - origin.x;
+    const float oy = points[i].y - origin.y;
+    const float gap = ox * ox + oy * oy;
+    if (best < 0 || gap < bestGap) {
+      best = static_cast<std::int32_t>(i);
+      bestGap = gap;
+    }
+  }
+  return best;
+}
+
+proto::Vec3 RoadblockAcross(const proto::Vec3 &forward) {
+  const proto::Vec3 way = Flat2(forward);
+  return {way.y, -way.x, 0.f};
+}
+
+bool RoadblockLeft(float distance, float despawn) {
+  return distance > (despawn > 0.f ? despawn : kRoadblockDespawn);
 }
 
 std::int32_t AttackFlags(std::string_view attackType) {

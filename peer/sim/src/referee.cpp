@@ -47,8 +47,14 @@ TANDEM_SAID_BY(Host, QuestReward)
 TANDEM_SAID_BY(Host, StoryEffect)
 // The host past a point of no return: its story's word (story-coop.md).
 TANDEM_SAID_BY(Host, NoReturn)
+TANDEM_SAID_BY(Host, QuestObjectives)
+TANDEM_SAID_BY(Host, StoryProgress)
 // The host's save load inside the session: its world's word (consistency.md).
 TANDEM_SAID_BY(Host, WorldRewound)
+// A player away, its place kept: the session's word (session.md, "Away").
+TANDEM_SAID_BY(Host, PlayerAway)
+// A ledger death's body at rest: the host's, from its owner's CorpsePose.
+TANDEM_SAID_BY(Host, DeathPose)
 TANDEM_SAID_BY(Host, GameOver)
 TANDEM_SAID_BY(Host, Difficulty)
 TANDEM_SAID_BY(Host, Digest)
@@ -230,6 +236,7 @@ TANDEM_SAID_BY(Either, Race)
 // What a proxy cannot do, asked of the NPC's owner (AsksOwner).
 TANDEM_SAID_BY(Either, WeakSpotHit)
 TANDEM_SAID_BY(Either, HackTraced)
+TANDEM_SAID_BY(Either, HackDone)
 TANDEM_SAID_BY(Either, TrafficLights)
 // An NPC's voice line: its owner's word (OwnedBy), as its reactions.
 TANDEM_SAID_BY(Either, NpcVoice)
@@ -340,7 +347,7 @@ std::optional<p::TrafficId> TrafficAsked(const p::Message &m) {
 // A request to an NPC's owner (through the host, which stamps the sender).
 bool AsksOwner(const p::Message &m) {
   return IsAny<p::NpcHit, p::NpcStrike, p::NpcEffect, p::NpcHack, p::NpcAction, p::ShotHit,
-               p::Defended, p::WeakSpotHit, p::HackTraced>(m);
+               p::Defended, p::WeakSpotHit, p::HackTraced, p::HackDone>(m);
 }
 p::NpcId NpcOf(const p::Message &m) {
   return std::visit(
@@ -407,10 +414,10 @@ p::PlayerId *SenderOf(p::Message &message) {
                            std::is_same_v<M, p::DeviceFire> || std::is_same_v<M, p::ThrowPath> ||
                            std::is_same_v<M, p::TurretHands> || std::is_same_v<M, p::Race> ||
                            std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::WeakSpotHit> ||
-                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::DeviceHack> ||
-                           std::is_same_v<M, p::ListenScene> || std::is_same_v<M, p::ListenLine> ||
-                           std::is_same_v<M, p::ListenPose> || std::is_same_v<M, p::ListenRig> ||
-                           std::is_same_v<M, p::ListenTracks>)
+                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::HackDone> ||
+                           std::is_same_v<M, p::DeviceHack> || std::is_same_v<M, p::ListenScene> ||
+                           std::is_same_v<M, p::ListenLine> || std::is_same_v<M, p::ListenPose> ||
+                           std::is_same_v<M, p::ListenRig> || std::is_same_v<M, p::ListenTracks>)
           return &m.player;
         else
           return nullptr;
@@ -701,8 +708,37 @@ void Referee::NeedShown(p::NpcId npc, const char *what) {
 }
 
 void Referee::NeedPresent(p::PlayerId player, const char *what) {
-  if (player != p::kNoPlayer && m_leftUs.contains(player) && !m_players.contains(player))
-    Add("stuck.after-leave", std::format("{} of player {}, who left the session", what, player));
+  if (player != p::kNoPlayer && m_leftUs.contains(player) &&
+      (!m_players.contains(player) || m_away.contains(player)))
+    Add("stuck.after-leave", std::format("{} of player {}, who {} the session", what, player,
+                                         m_away.contains(player) ? "is away from" : "left"));
+}
+
+// A player gone from the roster, or away (PlayerAway): what its game said
+// is over, and a game that comes back counts its words afresh.
+void Referee::ForgetGone(p::PlayerId player) {
+  m_leftUs[player] = m_nowUs;
+  // Down as it went: a revive another game started while it lay
+  // there crosses the word that it left (sim-fuzz party seed
+  // 7019: player 2 down, vanished and timed out; player 3's
+  // revive came 0.8 s after, on a lossy link).
+  if (const auto life = m_lives.find(player);
+      life != m_lives.end() && life->second.life == p::Life::Down)
+    m_wasDownUs[player] = m_nowUs;
+  m_lives.erase(player);
+  std::erase_if(m_revives, [&](const auto &entry) { return entry.first.second == player; });
+  m_seats.erase(player);
+  m_epochOwed.erase(player);
+  // Its listen-in scene went with it (a body whose cast it never
+  // got out: nothing more will come).
+  m_listen.erase(player);
+  std::erase_if(m_listenEarly, [&](const auto &entry) { return entry.first.first == player; });
+  // A game that comes back counts its words from 1 again, and
+  // its streams (a chaos guest back under its old id whose last
+  // run sent one Cue: "Cue 1 after 1", sim-fuzz --players 3,
+  // seed 603047).
+  std::erase_if(m_revisions, [&](const auto &entry) { return entry.first.second == player; });
+  std::erase_if(m_seqs, [&](const auto &entry) { return entry.first.second == player; });
 }
 
 void Referee::NeedPlayer(p::PlayerId player, const char *what) {
@@ -802,10 +838,11 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
       m_attacks[{hit->npc, hit->player}] = nowUs;
     else if (const auto *shot = std::get_if<p::NpcShotAt>(&message))
       m_attacks[{shot->npc, shot->player}] = nowUs;
-    else if (const auto *hack = std::get_if<p::PlayerHack>(&message);
-             hack && (hack->flags & p::kPlayerHackReveal))
-      m_traces[{hack->npc, hack->player}] = nowUs;
-    else if (const auto *commit = std::get_if<p::TradeCommit>(&message))
+    else if (const auto *hack = std::get_if<p::PlayerHack>(&message)) {
+      m_hacks[{hack->npc, hack->player}] = nowUs;
+      if (hack->flags & p::kPlayerHackReveal)
+        m_traces[{hack->npc, hack->player}] = nowUs;
+    } else if (const auto *commit = std::get_if<p::TradeCommit>(&message))
       m_commits.insert({to, commit->id});
   } else {
     // Our trades and time skips: the host's word on them answers ours.
@@ -1281,7 +1318,8 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::WorldPrefabs>) {
           inRange = m.prefabs.size() <= p::kMaxWorldPrefabs;
         } else if constexpr (std::is_same_v<M, p::OpenWorldDone>) {
-          inRange = m.markers.size() <= p::kMaxOpenWorldDone;
+          inRange =
+              m.markers.size() <= p::kMaxOpenWorldDone && m.active.size() <= p::kMaxOpenWorldActive;
         } else if constexpr (std::is_same_v<M, p::HostWorld>) {
           // Indices in the catalogue both games compile in (hostworld.hpp),
           // each fact said non-zero, an entry's phase among its own.
@@ -1483,6 +1521,18 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::WorldRewound>) {
           // A load counted from 1.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::QuestObjectives>) {
+          // Within its sizes, each objective once, sorted, every pin somewhere.
+          inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::StoryProgress>) {
+          // Known flags only.
+          inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
+          // A player of the session's range, away or back.
+          inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::DeathPose>) {
+          // An entity, finite, 1 to 32 bodies.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
                     m.levelGap <= p::kMaxLevelGap;
@@ -1496,9 +1546,12 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.mode <= p::LinkMode::Everyone && m.players.size() <= p::kMaxLinkPlayers;
         } else if constexpr (std::is_same_v<M, p::Mark>) {
           finite = Finite(m.position);
-          inRange = m.kind <= p::MarkKind::Target && m.target.kind <= p::TargetKind::Player;
+          inRange = m.kind <= p::MarkKind::Target && m.target.kind <= p::TargetKind::Car;
         } else if constexpr (std::is_same_v<M, p::Tag>) {
-          inRange = m.targets.size() <= p::kMaxTagTargets;
+          inRange = m.targets.size() <= p::kMaxTagTargets &&
+                    std::ranges::all_of(m.targets, [](const p::TargetRef &t) {
+                      return t.kind <= p::TargetKind::Car;
+                    });
         } else if constexpr (std::is_same_v<M, p::TimeSkipVote> ||
                              std::is_same_v<M, p::TimeSkipResult>) {
           inRange = m.why <= p::kSkipWhyMax;
@@ -1928,6 +1981,15 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
       Add("reply.unasked",
           std::format("player {} says npc {}'s trace ran on its V, and it never traced it", from,
                       traced->npc));
+  } else if (const auto *done = std::get_if<p::HackDone>(&message)) {
+    // A hack runs to its end on the V it was uploaded to (a trace the
+    // longest: kTraceEndUs).
+    NeedNpc(done->npc, name);
+    const auto it = m_hacks.find({done->npc, from});
+    if (it == m_hacks.end() || m_nowUs - it->second > kTraceEndUs)
+      Add("reply.unasked",
+          std::format("player {} says npc {}'s hack ran on its V, and it never hacked it", from,
+                      done->npc));
   } else if (const auto *vendor = std::get_if<p::NpcVendor>(&message);
              vendor && (vendor->flags & p::kVendorDead)) {
     Add("authority.host-only",
@@ -2250,6 +2312,14 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             std::erase_if(m_deaths,
                           [&](const auto &entry) { return entry.second.first <= m.deaths; });
           }
+        } else if constexpr (std::is_same_v<M, p::DeathPose>) {
+          // The body of a death the ledger holds (its pose follows its
+          // death, never before it, never after the host forgot it).
+          if (p::Fits(m) && !m_deaths.contains(m.entity))
+            Add("ledger.unknown-pose",
+                std::format("the host told us the body's rest of placed npc {:x}, no death of "
+                            "the ledger",
+                            m.entity));
         } else if constexpr (std::is_same_v<M, p::NpcDeath>) {
           // The ledger: one death per placed NPC, the host's order for it
           // never changing (a resync says the same again), never more than
@@ -2348,6 +2418,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           }
           if (ids.size() > 1 + kMaxGuests)
             Add("roster.broken", std::format("{} players in the roster", ids.size()));
+        } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
+          // A guest of the roster: never the host, never ourselves (we are
+          // here to hear it).
+          if (m.player == m_self || m.player == m_hostPlayer || !m_players.contains(m.player))
+            Add("away.broken", std::format("player {} said {} (us {}, host {}, {} the roster)",
+                                           m.player, m.away ? "away" : "back", m_self, m_hostPlayer,
+                                           m_players.contains(m.player) ? "in" : "not in"));
         } else if constexpr (std::is_same_v<M, p::PlayerState> || std::is_same_v<M, p::PoseState> ||
                              std::is_same_v<M, p::Shot>) {
           // State channel: it may overtake the roster that brings its player.
@@ -2363,6 +2440,19 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
         } else if constexpr (std::is_same_v<M, p::StoryGates>) {
           // Every player's own word, passed on: never ours sent back.
           notOurs(m.player);
+        } else if constexpr (std::is_same_v<M, p::QuestObjectives>) {
+          // The host's journal: its objectives' counters and pins.
+          if (m.player != m_hostPlayer)
+            Add("authority.host-only",
+                std::format(
+                    "quest objectives said to be player {}'s: only the host's story has them",
+                    m.player));
+        } else if constexpr (std::is_same_v<M, p::StoryProgress>) {
+          // The host's story mark.
+          if (m.player != m_hostPlayer)
+            Add("authority.host-only",
+                std::format("a story mark said to be player {}'s: only the host's story has one",
+                            m.player));
         } else if constexpr (std::is_same_v<M, p::WorldPrefabs>) {
           // The host's world: what its own quests loaded.
           if (m.player != m_hostPlayer)
@@ -2401,6 +2491,14 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
                 break;
               }
           m_openWorld = now;
+          // A running pin (an airdrop) has no phase: it is never done too.
+          for (const auto &pin : m.active)
+            if (now.contains(pin.marker)) {
+              Add("story.active-done",
+                  std::format("the host's open-world pin {:#x} said running and done at once",
+                              pin.marker));
+              break;
+            }
         } else if constexpr (std::is_same_v<M, p::HostCard>) {
           // One host, one ID: the same card again changes nothing. (No ID
           // at all is value.range.)
@@ -2882,6 +2980,17 @@ void Referee::Note(const p::Message &message, bool sent) {
         if constexpr (std::is_same_v<M, p::Regions>) {
           if (hostsWord)
             m_regionLinks.Set(m);
+        } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
+          // Away: its game's words are over as at a leave (its holds must
+          // go, holdAfterLeaveUs); back: a new game, counting afresh.
+          if (!hostsWord)
+            return;
+          if (m.away) {
+            if (m_away.insert(m.player).second)
+              ForgetGone(m.player);
+          } else if (m_away.erase(m.player) > 0) {
+            m_leftUs.erase(m.player);
+          }
         } else if constexpr (std::is_same_v<M, p::Roster>) {
           if (!hostsWord)
             return;
@@ -2889,36 +2998,12 @@ void Referee::Note(const p::Message &message, bool sent) {
           for (const auto &player : m.players)
             next.insert(player.id);
           for (const auto player : m_players)
-            if (!next.contains(player)) {
-              m_leftUs[player] = m_nowUs;
-              // Down as it went: a revive another game started while it lay
-              // there crosses the word that it left (sim-fuzz party seed
-              // 7019: player 2 down, vanished and timed out; player 3's
-              // revive came 0.8 s after, on a lossy link).
-              if (const auto life = m_lives.find(player);
-                  life != m_lives.end() && life->second.life == p::Life::Down)
-                m_wasDownUs[player] = m_nowUs;
-              m_lives.erase(player);
-              std::erase_if(m_revives,
-                            [&](const auto &entry) { return entry.first.second == player; });
-              m_seats.erase(player);
-              m_epochOwed.erase(player);
-              // Its listen-in scene went with it (a body whose cast it never
-              // got out: nothing more will come).
-              m_listen.erase(player);
-              std::erase_if(m_listenEarly,
-                            [&](const auto &entry) { return entry.first.first == player; });
-              // A game that comes back counts its words from 1 again, and
-              // its streams (a chaos guest back under its old id whose last
-              // run sent one Cue: "Cue 1 after 1", sim-fuzz --players 3,
-              // seed 603047).
-              std::erase_if(m_revisions,
-                            [&](const auto &entry) { return entry.first.second == player; });
-              std::erase_if(m_seqs,
-                            [&](const auto &entry) { return entry.first.second == player; });
-            }
+            if (!next.contains(player))
+              ForgetGone(player);
+          std::erase_if(m_away, [&](p::PlayerId player) { return !next.contains(player); });
           for (const auto player : next)
-            m_leftUs.erase(player);
+            if (!m_away.contains(player))
+              m_leftUs.erase(player);
           m_players = std::move(next);
           m_everPlayers.insert(m_players.begin(), m_players.end());
         } else if constexpr (std::is_same_v<M, p::NpcSpawn>) {

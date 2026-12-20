@@ -50,14 +50,16 @@ proto::TrafficEntry Pack(const Car &car) {
   return {.id = car.id,
           .position = car.position,
           .orientation = PackOrientation(car.orientation),
-          .velocity = PackVelocity(car.velocity)};
+          .velocity = PackVelocity(car.velocity),
+          .lamps = static_cast<std::uint16_t>(car.lamps & proto::kTrafficLamps)};
 }
 
 Car Unpack(const proto::TrafficEntry &entry) {
   return {.id = entry.id,
           .position = entry.position,
           .orientation = UnpackOrientation(entry.orientation),
-          .velocity = UnpackVelocity(entry.velocity)};
+          .velocity = UnpackVelocity(entry.velocity),
+          .lamps = static_cast<std::uint16_t>(entry.lamps & proto::kTrafficLamps)};
 }
 
 float Nearest(const proto::Vec3 &point, std::span<const proto::Vec3> viewers) {
@@ -87,7 +89,8 @@ Budget::Pick(std::span<const Car> cars, std::span<const proto::Vec3> viewers, st
     const bool resting =
         speed < kRestSpeed && known && Distance(said->second.position, car.position) < 0.05f;
     const std::uint32_t waited = known ? m_round - said->second.round : m_round;
-    if (resting && said->second.resting && waited < kRestEvery)
+    if (resting && said->second.resting && waited < kRestEvery &&
+        said->second.lamps == (car.lamps & proto::kTrafficLamps))
       continue; // said where it stopped: nothing new
     Candidate candidate{&car, Nearest(car.position, viewers), waited, resting};
     // A car that just stopped must be said once more (its last state had
@@ -119,7 +122,9 @@ Budget::Pick(std::span<const Car> cars, std::span<const proto::Vec3> viewers, st
   out.reserve(chosen.size());
   for (const auto *candidate : chosen) {
     out.push_back(Pack(*candidate->car));
-    m_said[candidate->car->id] = {candidate->car->position, m_round, candidate->resting};
+    m_said[candidate->car->id] = {
+        candidate->car->position, m_round, candidate->resting,
+        static_cast<std::uint16_t>(candidate->car->lamps & proto::kTrafficLamps)};
   }
   // Cars no longer offered are forgotten (gone, or out of range).
   if (m_said.size() > cars.size() * 2 + 64)

@@ -196,5 +196,7 @@ private:
   const SeenCar *NearCar(const Scene &scene, float within) const;
   // NPC netrunners' traces on our V: whose, when each runs to its end.
   std::vector<std::pair<proto::NpcId, std::uint64_t>> m_traces;
+  // Other hacks on our V, each with when its upload is done (HackDone).
+  std::vector<std::pair<proto::NpcId, std::uint64_t>> m_uploads;
 };
 } // namespace tandem::sim

@@ -256,6 +256,7 @@ protected cb func OnStatPoolMinValueReached(value: Float) -> Bool {
 @wrapMethod(ForceMoveInCombatWhistleEffector)
 protected func ActionOn(owner: ref<GameObject>) -> Void {
   let caster = TandemReactions.WhistleCaster(owner);
+  this.tandemFacing = caster;
   if IsDefined(caster) {
     this.m_targetPosition = caster.GetWorldPosition();
     TandemNative.Log(s"reactions: whistle leads to player \(TandemReactions.GuestOf(owner.GetGame(), caster))");
@@ -278,4 +279,98 @@ protected func Activate(context: ScriptExecutionContext) -> Void {
   }
   this.SetTarget(context, IsDefined(proxy) ? proxy : caster);
   this.SetPosition(context, position);
+}
+
+// The NPC a forced move ends facing: the guest whose whistle it walks to
+// (set by the whistle's ActionOn above); none: vanilla's, the local player
+// (final.reds 317559).
+@addField(ForceMoveInCombatEffector)
+public let tandemFacing: wref<GameObject>;
+
+// job thread safe: as vanilla's, one command to the owner's AI; it writes
+// only its own effector.
+@wrapMethod(ForceMoveInCombatEffector)
+protected final func StartMovement(owner: ref<GameObject>, end: AIPositionSpec, desiredDistance: Float, movementType: moveMovementType) -> Void {
+  if !IsDefined(this.tandemFacing) {
+    wrappedMethod(owner, end, desiredDistance, movementType);
+    return;
+  }
+  let moveCommand = new AICommsCallMoveToCommand();
+  moveCommand.movementTarget = end;
+  AIPositionSpec.SetEntity(moveCommand.facingTarget, EntityGameInterface.GetEntity(this.tandemFacing.GetEntity()));
+  moveCommand.ignoreNavigation = false;
+  moveCommand.desiredDistanceFromTarget = desiredDistance;
+  moveCommand.movementType = movementType;
+  moveCommand.finishWhenDestinationReached = true;
+  this.m_aiComponent = (owner as ScriptedPuppet).GetAIControllerComponent();
+  this.m_aiComponent.SendCommand(moveCommand);
+  this.m_commandStarted = true;
+}
+
+// Host: the guest's puppet behind an effect on our NPC (the effect's
+// instigator, as a guest's forwarded effect carries it); null: ours, or
+// an NPC's.
+public static func TandemGuestInstigator(owner: ref<GameObject>, instigator: ref<GameObject>) -> ref<GameObject> {
+  if !IsDefined(owner) || !IsDefined(instigator) {
+    return null;
+  }
+  return TandemReactions.GuestOf(owner.GetGame(), instigator) != 0u ? instigator : null;
+}
+
+// Whistle's legendary turn-away, from a guest: the guest's V is its
+// instigator, not ours (vanilla takes GetPlayer: final.reds 317913).
+// job thread safe: vanilla's own status effect calls, for another V.
+@wrapMethod(ApplyLegendaryWhistleEffector)
+protected func ActionOn(owner: ref<GameObject>) -> Void {
+  let caster = TandemGuestInstigator(owner, this.GetInstigator());
+  if !IsDefined(caster) {
+    caster = TandemReactions.WhistleCaster(owner);
+  }
+  if !IsDefined(caster) {
+    wrappedMethod(owner);
+    return;
+  }
+  let instigatorEntityID = caster.GetEntityID();
+  if NPCPuppet.IsInCombat(owner as ScriptedPuppet) || !StatusEffectSystem.ObjectHasStatusEffectWithTag(owner, n"Whistle") || StatusEffectSystem.ObjectHasStatusEffectWithTag(owner, n"WhistleTurnAway") {
+    StatusEffectHelper.RemoveStatusEffectsWithTag(owner, n"WhistleTurnAway");
+    StatusEffectHelper.ApplyStatusEffect(owner, t"BaseStatusEffect.WhistleLvl4", instigatorEntityID, this.GetProxyEntityID());
+    return;
+  }
+  StatusEffectHelper.RemoveStatusEffectsWithTag(owner, n"Whistle");
+  StatusEffectHelper.ApplyStatusEffect(owner, t"BaseStatusEffect.WhistleLvl4_TurnAway", instigatorEntityID, this.GetProxyEntityID());
+}
+
+// A guest's take-over (a drone, mech or android made friendly by its
+// quickhack): our NPC becomes that guest's ally, as vanilla makes it ours
+// (final.reds 315998): in the guest's puppet's attitude group (which has
+// V's relations, Attitudes.reds), friendly to it. No squad to join (a
+// puppet leads none) and no take-over perk read (the caster's, on its own
+// game): the rest is vanilla's.
+// job thread safe: vanilla's own calls, for another V; it writes only its
+// own effector.
+@wrapMethod(SetFriendlyEffector)
+protected func ActionOn(owner: ref<GameObject>) -> Void {
+  let caster = TandemGuestInstigator(owner, this.GetInstigator());
+  if !IsDefined(caster) {
+    wrappedMethod(owner);
+    return;
+  }
+  this.m_target = owner;
+  this.ChangeAttitude(owner, caster);
+  AIActionHelper.SetFriendlyTargetAllSquadMembers(owner);
+  let puppet = owner as ScriptedPuppet;
+  if !IsDefined(puppet) {
+    return;
+  }
+  let currentRole = puppet.GetAIControllerComponent().GetCurrentRole();
+  if IsDefined(currentRole) && Equals(currentRole.GetRoleEnum(), EAIRole.Follower) {
+    AIHumanComponent.SetCurrentRole(owner, new AINoRole());
+  }
+  if Equals(puppet.GetNPCType(), gamedataNPCType.Drone) {
+    this.SetAnimFeature(puppet);
+  }
+  if Equals(puppet.GetNPCType(), gamedataNPCType.Android) && StatusEffectSystem.ObjectHasStatusEffectOfType(owner, gamedataStatusEffectType.AndroidTurnOff) {
+    StatusEffectHelper.ApplyStatusEffect(owner, t"BaseStatusEffect.AndroidTurnOn");
+  }
+  TandemNative.LogDebug(s"reactions: player \(TandemReactions.GuestOf(owner.GetGame(), caster))'s take-over: our npc their ally");
 }

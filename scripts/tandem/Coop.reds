@@ -92,6 +92,8 @@ enum TandemCoopAction {
   NewV = 20,
   ContinueCampaign = 21,
   LastV = 22,
+  SetAside = 23,
+  DoneCoop = 24,
 }
 
 // One of our entries in a menu's list: the vanilla item data (its label is
@@ -112,6 +114,9 @@ public class TandemMenuItem extends PauseMenuListItemData {
   // offline, -1 not known).
   public let hostId: String;
   public let presence: Int32;
+  // A recent host by address alone: its probe (AddressReachable: 1 answered,
+  // 0 not: picking it loads nothing, -1 not known).
+  public let reach: Int32;
 }
 
 // What both menus show of the session, and the in-game notices.
@@ -680,12 +685,13 @@ public class TandemCoopMenu {
         }
         // Its state, from the relay, once it answered (QueryPresence).
         let presence = StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) : -1;
-        if presence == 2 {
-          label = TandemText.F("Menu-RecentJoinable", host.name);
-        } else if presence == 1 {
-          label = TandemText.F("Menu-RecentOnline", host.name);
-        } else if presence == 0 {
-          label = TandemText.F("Menu-RecentOffline", host.name);
+        // One by address alone (no ID: it does not host on a relay): its
+        // probe (never "joinable": that is the relay's word).
+        let reach = StrLen(host.hostId) == 0 && StrLen(host.code) == 0 ? TandemNative.AddressReachable(host.address, host.port) : -1;
+        let row = TandemCoopRules.RecentRow(presence, reach);
+        let keys = ["", "Menu-RecentJoinable", "Menu-RecentOnline", "Menu-RecentOffline", "Menu-RecentReachable"];
+        if row > 0 {
+          label = TandemText.F(keys[row], host.name, address);
         }
         let item = this.Add("", TandemCoopAction.JoinRecent, label);
         item.target = address;
@@ -694,6 +700,7 @@ public class TandemCoopMenu {
         item.hostName = host.name;
         item.hostId = host.hostId;
         item.presence = presence;
+        item.reach = reach;
       }
     } else if Equals(this.page, TandemCoopPage.Settings) {
       this.sessionNow = inSession || TandemNative.IsStarted();
@@ -710,7 +717,7 @@ public class TandemCoopMenu {
     // host's last first (a guest may make a new one), the game's own; the
     // settings ("Co-op settings", the recorder among them, not the game's
     // own word); Back.
-    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves);
+    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves, TandemWorldOverlay.RecordsWaiting() > 0, TandemDoneCoop.Shown(this.inGame));
     let lastV = TandemText.F("Menu-LastV", s"\(last.level)", last.location);
     for action in entries {
       this.AddEntry(action, lastV);
@@ -781,6 +788,12 @@ public class TandemCoopMenu {
       case 22:
         this.Add("Menu-LastV", TandemCoopAction.LastV, lastV);
         break;
+      case 23:
+        this.Add("Menu-SetAside", TandemCoopAction.SetAside);
+        break;
+      case 24:
+        this.Add("Menu-DoneCoop", TandemCoopAction.DoneCoop);
+        break;
       default:
         break;
     }
@@ -800,7 +813,8 @@ public class TandemCoopMenu {
       let sum = 0;
       let recent = TandemNative.RecentHosts();
       for host in recent {
-        sum = sum * 4 + (StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) + 1 : 0);
+        let state = StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) + 1 : TandemNative.AddressReachable(host.address, host.port) + 1;
+        sum = sum * 4 + state;
       }
       return sum;
     }
@@ -1091,8 +1105,9 @@ public class TandemCoopMenu {
       return false;
     }
     this.switching = false;
-    // The Join list opens: the relay asked about its hosts once (each
-    // answer rebuilds it: the menus' tick, Offered).
+    // The Join list opens: the relay asked about its hosts once, those by
+    // address alone probed (each answer rebuilds it: the menus' tick,
+    // Offered).
     if Equals(this.nextPage, TandemCoopPage.Join) && NotEquals(this.page, TandemCoopPage.Join) {
       TandemNative.QueryPresence();
     }
@@ -1187,6 +1202,44 @@ public class TandemCoopMenu {
   }
 }
 
+// ---- the co-op entry's place (both menus) ----
+
+// The game's menus list their items through AddMenuItem: our root items go
+// right after its Load game (both overloads are the game's own; the one
+// with an event is Load game's), not after Exit. A menu that lists no Load
+// game (no save yet) gets them last, as before (TandemPlaced false).
+@addField(gameuiMenuItemListGameController)
+private let m_tandemAfterLoad: array<ref<TandemMenuItem>>;
+
+@addField(gameuiMenuItemListGameController)
+private let m_tandemPlaced: Bool;
+
+@addMethod(gameuiMenuItemListGameController)
+protected func TandemPlaceAfterLoad(items: array<ref<TandemMenuItem>>) -> Void {
+  this.m_tandemAfterLoad = items;
+  this.m_tandemPlaced = false;
+}
+
+// Whether they went after Load game; either way they are pending no more.
+@addMethod(gameuiMenuItemListGameController)
+protected func TandemPlaced() -> Bool {
+  ArrayClear(this.m_tandemAfterLoad);
+  return this.m_tandemPlaced;
+}
+
+// game thread only: a menu controller's list, built by its own
+// PopulateMenuItemList on the UI's tick (no entity, no job).
+@wrapMethod(gameuiMenuItemListGameController)
+protected final func AddMenuItem(const label: script_ref<String>, spawnEvent: CName) -> Void {
+  wrappedMethod(label, spawnEvent);
+  if Equals(spawnEvent, n"OnSwitchToLoadGame") && !this.m_tandemPlaced && ArraySize(this.m_tandemAfterLoad) > 0 {
+    for item in this.m_tandemAfterLoad {
+      this.m_menuListController.PushData(item);
+    }
+    this.m_tandemPlaced = true;
+  }
+}
+
 // ---- the main menu ----
 
 @addField(SingleplayerMenuGameController)
@@ -1230,15 +1283,21 @@ protected cb func OnUninitialize() -> Bool {
 @wrapMethod(SingleplayerMenuGameController)
 private func PopulateMenuItemList() -> Void {
   let root = !IsDefined(this.m_tandem) || Equals(this.m_tandem.page, TandemCoopPage.Root);
-  if root {
-    wrappedMethod();
-  }
   if !IsDefined(this.m_tandem) {
+    wrappedMethod();
     return;
   }
   this.m_tandem.Build(this.m_savesCount, false);
-  for item in this.m_tandem.items {
-    this.m_menuListController.PushData(item);
+  if root {
+    // The co-op entry after the game's Load game (AddMenuItem below), or
+    // last when the game lists no Load game.
+    this.TandemPlaceAfterLoad(this.m_tandem.items);
+    wrappedMethod();
+  }
+  if !root || !this.TandemPlaced() {
+    for item in this.m_tandem.items {
+      this.m_menuListController.PushData(item);
+    }
   }
   this.m_menuListController.Refresh();
   if !root {
@@ -1544,6 +1603,11 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
       // Joined by a code: today's, asked for (the last one as the empty answer).
       this.m_tandem.lastCode = item.code;
       this.TandemAskCodeOf();
+    } else if item.reach == 0 {
+      // By address, and its probe went unanswered: no save is loaded for a
+      // host that is not there (tried again when the Join list opens).
+      TandemNative.Log(s"coop: main menu: \(item.hostName) at \(item.target) did not answer its probe: not loading");
+      GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.F("Popup-HostUnreachable", item.hostName, item.target), GenericMessageNotificationType.OK);
     } else {
       this.m_tandem.target = item.target;
       this.TandemGo(TandemCoopPage.Save);
@@ -1860,16 +1924,22 @@ protected cb func OnUninitialize() -> Bool {
 @wrapMethod(PauseMenuGameController)
 private func PopulateMenuItemList() -> Void {
   let root = !IsDefined(this.m_tandem) || Equals(this.m_tandem.page, TandemCoopPage.Root);
-  if root {
-    wrappedMethod();
-  }
   let system = this.CoopSystem();
   if !IsDefined(this.m_tandem) || !IsDefined(system) {
+    if root {
+      wrappedMethod();
+    }
     return;
   }
   this.m_tandem.Build(0, system.InSession());
-  for item in this.m_tandem.items {
-    this.m_menuListController.PushData(item);
+  if root {
+    this.TandemPlaceAfterLoad(this.m_tandem.items);
+    wrappedMethod();
+  }
+  if !root || !this.TandemPlaced() {
+    for item in this.m_tandem.items {
+      this.m_menuListController.PushData(item);
+    }
   }
   this.m_menuListController.Refresh();
   if !root {
@@ -1883,6 +1953,29 @@ private func TandemCursor() -> Void {
   let row = this.m_tandem.Cursor();
   this.m_menuListController.SetSelectedIndex(row);
   this.SetCursorOverWidget(inkCompoundRef.GetWidgetByIndex(this.m_menuList, row));
+}
+
+// The co-op menu's "set aside" popup's token (TandemActivate).
+@addField(PauseMenuGameController)
+private let m_tandemAsideToken: ref<inkGameNotificationToken>;
+
+// Yes: every record waiting but this session's is set aside (renamed, the
+// files kept), said in a popup; anything else keeps them waiting.
+@addMethod(PauseMenuGameController)
+protected cb func OnTandemSetAsideAnswer(data: ref<inkGameNotificationData>) -> Bool {
+  this.m_tandemAsideToken = null;
+  let close = data as GenericMessageNotificationCloseData;
+  if !IsDefined(close) || NotEquals(close.result, GenericMessageNotificationResult.Yes) {
+    TandemNative.Log("coop: pause menu: the records waiting are kept");
+    return true;
+  }
+  let count = TandemWorldOverlay.RecordsSetAside();
+  TandemNative.Log(s"coop: pause menu: \(count) record(s) waiting set aside");
+  if IsDefined(this.m_tandem) {
+    this.TandemGo(TandemCoopPage.Coop);
+  }
+  GenericMessageNotification.Show(this, TandemText.Get("Menu-SetAside"), TandemText.F("HostWorld-SetAside", s"\(count)"), GenericMessageNotificationType.OK);
+  return true;
 }
 
 // The pause menu's Exit as a guest (progression.md, decision 7): held here,
@@ -2201,10 +2294,20 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
       this.m_tandem.lastCode = item.code;
       this.m_tandem.inputToken = GenericMessageNotification.ShowInput(this, TandemText.Get("Menu-Join"), TandemCoop.CodeOfPrompt(this.m_tandem), GenericMessageNotificationType.ConfirmCancel);
       this.m_tandem.inputToken.RegisterListener(this, n"OnTandemAddress");
+    } else if item.reach == 0 {
+      // By address, its probe unanswered: our session stays as it is.
+      TandemNative.Log(s"coop: pause menu: \(item.hostName) at \(item.target) did not answer its probe: not joining");
+      GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.F("Popup-HostUnreachable", item.hostName, item.target), GenericMessageNotificationType.OK);
     } else {
       system.CoopJoin(item.target);
       this.TandemGo(TandemCoopPage.Coop);
     }
+  } else if Equals(action, TandemCoopAction.SetAside) {
+    // Records waiting for a save that may be gone (progression.md, "The
+    // records waiting"): asked first, then renamed aside, never deleted.
+    let waiting = TandemWorldOverlay.RecordsWaiting();
+    this.m_tandemAsideToken = GenericMessageNotification.Show(this, TandemText.Get("Menu-SetAside"), TandemText.F("HostWorld-SetAsideAsk", s"\(waiting)"), GenericMessageNotificationType.YesNo);
+    this.m_tandemAsideToken.RegisterListener(this, n"OnTandemSetAsideAnswer");
   } else if Equals(action, TandemCoopAction.Invite) {
     GenericMessageNotification.Show(this, TandemText.Get("Menu-Invite"), TandemCoop.InviteText(), GenericMessageNotificationType.OK);
   } else if Equals(action, TandemCoopAction.Mods) {
@@ -2212,6 +2315,8 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
     // the next time.
     TandemMods.AskNames();
     GenericMessageNotification.Show(this, TandemText.Get("Menu-Mods"), TandemMods.MenuText(), GenericMessageNotificationType.OK);
+  } else if Equals(action, TandemCoopAction.DoneCoop) {
+    GenericMessageNotification.Show(this, TandemText.Get("Menu-DoneCoop"), TandemDoneCoop.MenuText(), GenericMessageNotificationType.OK);
   } else if Equals(action, TandemCoopAction.NewCode) {
     TandemNative.RelayNewCode();
     this.TandemGo(TandemCoopPage.Coop);

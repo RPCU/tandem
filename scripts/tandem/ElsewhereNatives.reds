@@ -34,4 +34,11 @@ public native class TandemAway extends IScriptable {
   public static native func Holding() -> Bool;
   public static native func Others() -> array<TandemAwayState>;
   public static native func Changes() -> Uint32;
+  // A player in that state shows Johnny's body in place of its V's (as
+  // Johnny in place, not taken away): core elsewhere::WearsJohnny.
+  public static native func WearsJohnny(place: Int32, flags: Int32) -> Bool;
+  // A puppet as Johnny (`shown`: its body is his; `leaving`: seconds since
+  // his glitch out, negative none): 0 keep, 1 build his body, 2 his glitch
+  // out, 3 their V's body again, 4 he stays (core elsewhere::JohnnyStepOf).
+  public static native func JohnnyStep(wears: Bool, shown: Bool, leaving: Float) -> Int32;
 }

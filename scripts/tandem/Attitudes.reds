@@ -20,7 +20,8 @@
 // - a relation of V's that changed since the records (a quest's or a
 //   security system's persistent change), or every relation when the
 //   records did not take: SetAttitudeRelation between a puppet's group and
-//   each group seen on an NPC around V or a puppet;
+//   each group seen on an NPC, a camera or a turret (or its security
+//   system) around V or a puppet;
 // - each NPC, as it and V see each other, onto the puppet's agent
 //   (AttitudeAgent.SetAttitudeTowards) where that differs from what the
 //   groups give: on the tick after the NPC came into the world
@@ -277,7 +278,8 @@ public class TandemAttitudes {
         ArrayPush(before, this.AsV(npc, vAgent, body));
       }
     }
-    this.See(fresh);
+    let none: array<CName>;
+    this.See(fresh, none);
     this.CopyAgents(now, player, fresh, bodies);
     let i = 0;
     for npc in fresh {
@@ -368,7 +370,10 @@ public class TandemAttitudes {
       return;
     }
     let around = player.GetNPCsAroundObject(60.0);
+    let places: array<Vector4>;
+    ArrayPush(places, player.GetWorldPosition());
     for body in bodies {
+      ArrayPush(places, body.GetWorldPosition());
       let near = body.GetNPCsAroundObject(60.0);
       for npc in near {
         if !ArrayContains(around, npc) {
@@ -376,28 +381,39 @@ public class TandemAttitudes {
         }
       }
     }
-    this.See(around);
+    // The groups of the cameras and turrets around (a security system
+    // with no NPC of its faction near): a puppet takes V's relation to
+    // them as to any group seen.
+    let devices = TandemDevices.Get(this.m_game);
+    let sensors: array<CName>;
+    if IsDefined(devices) {
+      sensors = devices.SensorGroupsNear(places, 60.0);
+    }
+    this.See(around, sensors);
     this.CopyAgents(now, player, around, bodies);
   }
 
-  // The groups of these NPCs that are new to us, and V's relation to every
-  // group seen, where it is new or changed, between the agents of that
-  // group and of ours.
-  private func See(around: array<ref<NPCPuppet>>) -> Void {
+  // The groups of these NPCs (and devices: `extra`) that are new to us,
+  // and V's relation to every group seen, where it is new or changed,
+  // between the agents of that group and of ours.
+  private func See(around: array<ref<NPCPuppet>>, extra: array<CName>) -> Void {
     let vGroup = this.PlayerGroup();
     let added = "";
+    let groups = extra;
     for npc in around {
       let agent = npc.GetAttitudeAgent();
-      if IsDefined(agent) {
-        let npcGroup = agent.GetAttitudeGroup();
-        // The police look at each V as its own heat says (Police.reds):
-        // V's relation to them is never a puppet's.
-        if IsNameValid(npcGroup) && !TandemAttitudes.IsOurs(npcGroup) && NotEquals(npcGroup, vGroup) && NotEquals(npcGroup, n"police") && !npc.IsPrevention() && !ArrayContains(this.m_seen, npcGroup) {
-          ArrayPush(this.m_seen, npcGroup);
-          ArrayPush(this.m_vTowards, -1);
-          ArrayPush(this.m_towardsV, -1);
-          added += s" \(NameToString(npcGroup))";
-        }
+      // The police look at each V as its own heat says (Police.reds):
+      // V's relation to them is never a puppet's.
+      if IsDefined(agent) && !npc.IsPrevention() {
+        ArrayPush(groups, agent.GetAttitudeGroup());
+      }
+    }
+    for group in groups {
+      if IsNameValid(group) && !TandemAttitudes.IsOurs(group) && NotEquals(group, vGroup) && NotEquals(group, n"police") && !ArrayContains(this.m_seen, group) {
+        ArrayPush(this.m_seen, group);
+        ArrayPush(this.m_vTowards, -1);
+        ArrayPush(this.m_towardsV, -1);
+        added += s" \(NameToString(group))";
       }
     }
     if StrLen(added) > 0 {

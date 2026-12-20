@@ -1,6 +1,7 @@
 #include "tandem/carryover.hpp"
 
 #include <algorithm>
+#include <array>
 
 namespace tandem::carry {
 namespace {
@@ -11,7 +12,9 @@ namespace {
 //   3  vehicle: [tag | owned 1 | kept 1 | quest 32], then the vehicle record
 //   4  own:   [tag | gig 1 | quest done 1 | applied 1 | key 32], then 0
 //             (its rewards are paid records under its key)
-constexpr std::uint64_t kEntry = 1, kPaid = 2, kVehicle = 3, kOwn = 4;
+//   5  a host's name, 8 bytes of it: [tag | piece 8 | host 32], then the
+//             bytes (the first in the low byte; a short last piece ends in 0)
+constexpr std::uint64_t kEntry = 1, kPaid = 2, kVehicle = 3, kOwn = 4, kHostName = 5;
 constexpr int kTagShift = 56;
 } // namespace
 
@@ -174,6 +177,14 @@ std::vector<std::uint64_t> Ledger::Pack() const {
                     std::uint64_t{v.kept} << 40 | v.quest);
     words.push_back(record);
   }
+  for (const auto &[host, name] : m_hostNames)
+    for (std::size_t piece = 0; piece * 8 < name.size(); ++piece) {
+      std::uint64_t bytes = 0;
+      for (std::size_t i = 0; i < 8 && piece * 8 + i < name.size(); ++i)
+        bytes |= std::uint64_t{static_cast<std::uint8_t>(name[piece * 8 + i])} << (8 * i);
+      words.push_back(kHostName << kTagShift | std::uint64_t{piece} << 40 | host);
+      words.push_back(bytes);
+    }
   for (const auto &[key, own] : m_own) {
     words.push_back(kOwn << kTagShift | std::uint64_t{own.gig} << 42 |
                     std::uint64_t{own.questDone} << 41 | std::uint64_t{own.applied} << 40 | key);
@@ -183,6 +194,8 @@ std::vector<std::uint64_t> Ledger::Pack() const {
 }
 
 void Ledger::Unpack(std::span<const std::uint64_t> words) {
+  // A name comes in pieces: gathered, then kept (the first name stands).
+  std::map<std::uint32_t, std::array<std::uint64_t, kMaxHostNameBytes / 8>> names;
   // Every record is two words; an unknown tag skips its two.
   for (std::size_t i = 0; i + 1 < words.size(); i += 2) {
     const auto head = words[i], tail = words[i + 1];
@@ -230,10 +243,44 @@ void Ledger::Unpack(std::span<const std::uint64_t> words) {
       }
       break;
     }
+    case kHostName: {
+      const auto piece = (head >> 40) & 0xFF;
+      if (quest != 0 && piece < kMaxHostNameBytes / 8)
+        names[quest][piece] = tail;
+      break;
+    }
     default:
       break;
     }
   }
+  for (const auto &[host, pieces] : names) {
+    std::string name;
+    for (std::size_t i = 0; i < kMaxHostNameBytes; ++i) {
+      const auto c = static_cast<char>((pieces[i / 8] >> (8 * (i % 8))) & 0xFF);
+      if (c == 0)
+        break;
+      name.push_back(c);
+    }
+    if (!name.empty() && m_hostNames.size() < kMaxHostNames)
+      m_hostNames.try_emplace(host, std::move(name));
+  }
+}
+
+void Ledger::NoteHostName(std::string_view name) {
+  if (name.empty() || m_hostNames.size() >= kMaxHostNames)
+    return;
+  // Keyed as the entries name it (the whole name), kept cut.
+  const auto host = HostHash(name);
+  name = name.substr(0, kMaxHostNameBytes);
+  if (const auto zero = name.find('\0'); zero != std::string_view::npos)
+    name = name.substr(0, zero);
+  if (!name.empty())
+    m_hostNames.try_emplace(host, name);
+}
+
+std::string Ledger::HostName(std::uint32_t host) const {
+  const auto it = m_hostNames.find(host);
+  return it == m_hostNames.end() ? std::string{} : it->second;
 }
 
 JoinNote NoteFor(const StoryMark &host, const StoryMark &guest) {
@@ -245,6 +292,15 @@ JoinNote NoteFor(const StoryMark &host, const StoryMark &guest) {
   if (guest.mainDone >= host.mainDone + kAheadBy)
     return JoinNote::HostBehind;
   return JoinNote::None;
+}
+
+std::vector<Entry> DoneInCoop(const Ledger &ledger) {
+  auto out = ledger.Entries();
+  std::erase_if(out, [](const Entry &entry) { return TierOf(entry.kind) != Tier::StoryQuest; });
+  std::ranges::stable_sort(out, [](const Entry &a, const Entry &b) {
+    return a.completed != b.completed ? a.completed : a.quest < b.quest;
+  });
+  return out;
 }
 
 std::uint32_t HostHash(std::string_view name) {

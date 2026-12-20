@@ -46,33 +46,19 @@
   game's own effect of a shared cause (`props.md`, "Which ones"; built,
   not run in game). Bodies and cars hit: NPCs and traffic. Done for takedowns, grapples, finishers
   and carried, thrown and disposed bodies (see `stealth.md`; to verify in
-  game with scenarios `takedowns-host` and `takedowns-guest`). Still open
-  there: the disposal container's own state (door, light, "used") stays the
-  actor's until devices are synced, and loot from a disposed body.
+  game with scenarios `takedowns-host` and `takedowns-guest`). A disposal
+  container's own state (the bodies it still takes, its light, door and
+  frost) is the device record's (`devices.md`, protocol 55), and each game
+  drops its own copy's loot bag where the body goes in, as vanilla's
+  disposal does (`TandemTakedowns.Dispose`; built 2026-12-20, not run in
+  game).
 - **NCPD chases**: heat is per player, police units are the area owner's
   NPCs (`police.md`; research: `research/coop-quests-world.md` §9). Sirens,
   radio chatter and the wanted bar follow the "seen and heard" rule.
-- **Saves** (decided 2026-11-18): **quest progress, NPC lives and the state
-  of the city belong to the host's save; guests join it.** Whatever happens
-  in a session (quests advanced, NPCs killed, doors opened, cars parked,
-  time of day) is recorded by the host's game in the host's save. A guest's
-  game neither saves that world nor brings its own: its world-state saving
-  is locked while in a session, and leaving puts it back in its own world
-  as its save had it. The guest's own, in its own save: its V (level, XP,
-  perks, inventory, money, appearance, as the authority table says). Open:
-  what a guest keeps of a session it played (loot it picked up, XP it
-  earned: yes; quest progress: no, unless it plays that quest in its own
-  game), and rejoining a host's save later.
-
-  Option for later, when players play apart (region limits): **a world
-  ledger on the server.** The simulation cannot leave the players' games
-  (no headless game: NPC AI, physics and fights run only in a copy of
-  Cyberpunk), but the server (the relay, grown) can hold the world's
-  lasting facts: quest facts, the dead, what was looted or destroyed,
-  heat, the clock and weather. It can also decide which game runs which
-  region. Each game writes what happens around its V, and applies on load
-  or on entering a region what it has not seen yet. Each player's save
-  then keeps only their V. Cost: persistent storage, accounts, conflict
-  rules between facts, and replaying facts into a game (quest facts via
-  the quests system; deaths, loot and destroyed objects via their
-  persistent states). Until then the host's save is the source.
+- **Saves**: the world is the host's save, a guest's save keeps its own
+  story and its V, nothing of co-op is ever saved, and what a guest keeps
+  of a session: [`progression.md`](progression.md), "Saves" (built). A
+  world ledger on the server, for players apart, stays an option for
+  later: the server would hold the world's lasting facts (quest facts,
+  the dead, loot, heat, clock) and each game replay what it has not seen;
+  until then the host's save is the source.

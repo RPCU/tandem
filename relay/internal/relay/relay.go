@@ -567,7 +567,7 @@ func (s *Server) control(out []byte, from, who netip.AddrPort, d datagram, size 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch d.kind {
-	case typeRegisterHost, typeRegisterHostKeep, typeRegisterHostOpen:
+	case typeRegisterHost, typeRegisterHostKeep, typeRegisterHostOpen, typeRegisterHostOpenKeep:
 		return s.registerHost(out, from, who, d, now), true
 	case typeRegisterGuest, typeRejoinGuest:
 		return s.registerGuest(out, from, who, d, now), true
@@ -589,7 +589,7 @@ func (s *Server) front(out []byte, from, who netip.AddrPort, d datagram, now tim
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch d.kind {
-	case typeRegisterHostKeep:
+	case typeRegisterHostKeep, typeRegisterHostOpenKeep:
 		// To the replica holding the token's kept codes, unless that is us
 		// and we are draining.
 		if owner := s.keepOwner(d.token); owner != s.cfg.Shard || !s.draining.Load() {
@@ -859,7 +859,7 @@ func (s *Server) resolveCode(out []byte, from, who netip.AddrPort, d datagram, f
 }
 
 func (s *Server) registerHost(out []byte, from, who netip.AddrPort, d datagram, now time.Time) []byte {
-	keep := d.kind == typeRegisterHostKeep
+	keep := d.kind == typeRegisterHostKeep || d.kind == typeRegisterHostOpenKeep
 	// A retry (the host's refreshes and probes) needs only the session's
 	// secret, from the host's address: no token, no proof again.
 	if sess := s.sessions[d.secret]; sess != nil {
@@ -868,16 +868,20 @@ func (s *Server) registerHost(out []byte, from, who netip.AddrPort, d datagram, 
 			return appendError(out, ErrSessionTaken)
 		}
 		sess.host.lastSeen.Store(s.mono(now)) // a retry
-		// Another salt: the host asked for another kept code, at once.
-		if keep && sess.keep && d.salt != sess.salt {
-			sess.salt = d.salt
+		// Another salt (an open host's: another keep secret): the host asked
+		// for another kept code, at once.
+		if keep && sess.keep && (d.salt != sess.salt || d.token != sess.token) &&
+			(d.kind == typeRegisterHostOpenKeep) == sess.open {
+			sess.salt, sess.token = d.salt, d.token
 			s.bindKept(sess, now)
 		}
 		return appendRegistered(out, 0)
 	}
-	// A new session: a host token, or (open) a proof of work, the open
-	// caps, and no kept code (it is a token's).
-	open := d.kind == typeRegisterHostOpen || !s.hostAllowed(d.token)
+	// A new session: a host token, or (open) a proof of work and the open
+	// caps; an open host's kept code is its keep secret's
+	// (RegisterHostOpenKeep).
+	openKeep := d.kind == typeRegisterHostOpenKeep
+	open := d.kind == typeRegisterHostOpen || openKeep || !s.hostAllowed(d.token)
 	source := sourceOf(from)
 	if who.IsValid() {
 		source = sourceOf(who)
@@ -887,10 +891,10 @@ func (s *Server) registerHost(out []byte, from, who netip.AddrPort, d datagram, 
 			s.Metrics.dropped(dropBadToken)
 			return appendError(out, ErrBadToken)
 		}
-		if d.kind != typeRegisterHostOpen || !s.proofHolds(from, d, now) {
+		if (d.kind != typeRegisterHostOpen && !openKeep) || !s.proofHolds(from, d, now) {
 			return s.appendChallenge(out, from, now)
 		}
-		keep = false
+		keep = openKeep
 	}
 	// A kept code lives on one replica: the host goes there (unless that is
 	// us, draining: then it gets a code of its own elsewhere).

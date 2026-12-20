@@ -28,6 +28,10 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_journal: wref<JournalManager>;
   private let m_phone: ref<TandemPhone>;
   private let m_dialogue: ref<TandemDialogue>;
+  // Objectives a guest can read: counters and the tracked pin (Objectives.reds).
+  private let m_objectives: ref<TandemObjectives>;
+  // The join notes: the host's story mark, ours, the note (JoinNotes.reds).
+  private let m_notes: ref<TandemJoinNotes>;
   private let m_scenes: ref<TandemScenes>;
   // Listen in (Listen.reds): our minor conversations for the players near,
   // theirs for us. What our V's scene is to the others: 0 open, 1 listened
@@ -252,6 +256,10 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_phone.Start(this.GetGameInstance(), this);
     this.m_dialogue = new TandemDialogue();
     this.m_dialogue.Start(this.GetGameInstance(), this);
+    this.m_objectives = new TandemObjectives();
+    this.m_objectives.Start(this.GetGameInstance(), this.m_journal);
+    this.m_notes = new TandemJoinNotes();
+    this.m_notes.Start(this.GetGameInstance(), this.m_journal);
     // The ledger as this save has it (and the rewards of a save from
     // before it).
     TandemStory.CarryLoad(this.m_ledger);
@@ -402,6 +410,12 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     if IsDefined(this.m_dialogue) {
       this.m_dialogue.Stop();
+    }
+    if IsDefined(this.m_objectives) {
+      this.m_objectives.Stop();
+    }
+    if IsDefined(this.m_notes) {
+      this.m_notes.Stop();
     }
     if IsDefined(this.m_phone) {
       this.m_phone.Stop();
@@ -873,6 +887,9 @@ public class TandemStorySystem extends ScriptableSystem {
         case 33:
           this.m_dialogue.OnEvent(event);
           break;
+        case 49:
+          this.m_objectives.OnHostObjectives();
+          break;
         case 40:
           this.NoteTier(event.player, event.state, event.flags);
           if event.player == this.m_host && !this.m_isHost {
@@ -986,6 +1003,8 @@ public class TandemStorySystem extends ScriptableSystem {
     TandemNative.Log("story: hosting the story");
     this.Listen();
     this.m_dialogue.HostStart();
+    this.m_objectives.HostStart();
+    this.m_notes.HostStart();
     this.m_snapshotOwed = true;
     this.m_trackedOwed = true;
   }
@@ -1008,6 +1027,7 @@ public class TandemStorySystem extends ScriptableSystem {
         ArrayPush(notify, false);
       }
       TandemStory.SendJournal(true, hashes, states, notify);
+      this.m_objectives.FromSnapshot(hashes);
       ArrayClear(this.m_changedHashes);
       ArrayClear(this.m_changedStates);
       ArrayClear(this.m_changedNotify);
@@ -1031,6 +1051,8 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_scenes.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate, this.m_dialogue.HubOpen());
     // The restrictions on our V a guest beside it shares.
     this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
+    this.m_objectives.HostTick(this.Now());
+    this.m_notes.HostTick(this.Now());
     // Our scripted moment, for the guests beside us to watch (Spectate.reds).
     // A conversation listened in is no moment to watch: the players near
     // hear it, one who walks off leaves it (scene-replay.md §14), never
@@ -1162,6 +1184,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func GuestJoin() -> Void {
     let game = this.GetGameInstance();
     TandemNative.Log("story: joining the host's story");
+    this.m_notes.GuestJoin();
     if IsDefined(this.m_world) {
       this.m_world.Joined();
     }
@@ -1194,6 +1217,8 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   private func GuestTick() -> Void {
+    this.m_objectives.GuestTick(this.Now());
+    this.m_notes.GuestTick(this.NameOf(this.m_host));
     // An autosave may have been queued since (a quest checkpoint of an
     // open-world phase): dropped every few seconds while locked.
     if this.m_saveLocked && TandemStory.AutosaveDue(this.Now(), this.m_lastAutosaveDrop) {
@@ -1490,6 +1515,7 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     this.m_phone.Close();
     this.m_dialogue.Close();
+    this.m_objectives.ClearPins();
     this.m_scenes.Leave();
     this.m_listen.Leave();
     this.m_spectate.Leave();
@@ -1755,8 +1781,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func OnHostFlags(flags: Int32) -> Void {
     let before = this.m_hostFlags;
     this.m_hostFlags = flags;
-    // TODO: dress the host's puppet as Johnny (Character.Silverhand's look)
-    // for the takeover; until then its V shows, moving as Johnny. The
+    // Its puppet wears Johnny's body while it plays him in place, and the
     // notices (a takeover, a flashback, a braindance) are Elsewhere.reds'.
     let lines = ["story: the host plays as Johnny", "story: the host is V again", "story: the host is in a braindance", "story: the host's quest blocks fast travel (no far respawn)", "story: the host's fast travel is free again"];
     for news in TandemStory.HostFlagNews(before, flags) {
@@ -2485,18 +2510,23 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_forcedPrivate = Equals(command, "story private on");
       this.m_lastPrivateCheck = 0.0;
       TandemNative.Log(s"story: test private scene \(this.m_forcedPrivate ? "on" : "off")");
-    } else if Equals(command, "story noreturn") || Equals(command, "story noreturn checkpoint") || Equals(command, "story credits") {
+    } else if Equals(command, "story noreturn") || Equals(command, "story noreturn checkpoint") || Equals(command, "story noreturn scenes") || Equals(command, "story credits") {
       // (test) as if our game showed the point-of-no-return prompt, or its
       // quest system ran the checkpoint flagged pointOfNoReturn, or it
-      // rolled an ending's credits (story-noreturn-host).
-      if Equals(command, "story noreturn") {
-        TandemStory.NoteNoReturn();
-      } else if Equals(command, "story noreturn checkpoint") {
-        TandemStory.NoteNoReturnCheckpoint();
+      // rolled an ending's credits (story-noreturn-host); what the scene
+      // node hook saw (story-noreturn-pl).
+      if Equals(command, "story noreturn scenes") {
+        TandemNative.Log(TandemStory.NoReturnScenes());
       } else {
-        TandemStory.NoteCredits();
+        if Equals(command, "story noreturn") {
+          TandemStory.NoteNoReturn();
+        } else if Equals(command, "story noreturn checkpoint") {
+          TandemStory.NoteNoReturnCheckpoint();
+        } else {
+          TandemStory.NoteCredits();
+        }
+        TandemNative.Log(s"story: (test) \(command)");
       }
-      TandemNative.Log(s"story: (test) \(command)");
     } else if StrBeginsWith(command, "story scene") {
       this.m_scenes.Command(command);
     } else if Equals(command, "story listen") {
@@ -2528,6 +2558,10 @@ public class TandemStorySystem extends ScriptableSystem {
       TandemNative.Log(TandemStory.CarryReport());
     } else if Equals(command, "story carry") {
       TandemNative.Log(TandemStory.CarryReport());
+    } else if Equals(command, "story objectives") || Equals(command, "story objectives test") {
+      // What a guest's tracker reads of the host's objectives; test: the
+      // host's tracked objective said with a counter of 3 (story-probe-objective).
+      this.m_objectives.Command(Equals(command, "story objectives test"), this.m_isHost);
     } else if StrBeginsWith(command, "story call") || StrBeginsWith(command, "story line") || StrBeginsWith(command, "story hub") {
       if StrBeginsWith(command, "story call") {
         this.m_phone.Command(command);

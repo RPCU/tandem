@@ -13,6 +13,8 @@
 
 #include <RedLib.hpp>
 
+#include <algorithm>
+
 namespace tandem::plugin {
 // What to send of our V this sample (plain fields: the script VM aligns
 // struct locals to 8).
@@ -111,6 +113,16 @@ struct TandemAway : Red::IScriptable {
       out.EmplaceBack(ToScript(state));
     return out;
   }
+  // A player's state (place, flags as TandemAwayState): Johnny's body in
+  // place of V's (core elsewhere::WearsJohnny).
+  static bool WearsJohnny(std::int32_t place, std::int32_t flags) {
+    return elsewhere::WearsJohnny(PlaceOf(place),
+                                  static_cast<std::uint8_t>(std::clamp(flags, 0, 255)));
+  }
+  // A puppet as Johnny, what to do now (core elsewhere::JohnnyStepOf).
+  static std::int32_t JohnnyStep(bool wears, bool shown, float leaving) {
+    return static_cast<std::int32_t>(elsewhere::JohnnyStepOf(wears, shown, leaving));
+  }
   static std::uint32_t Changes() {
     std::uint32_t changes = 0;
     Runtime::Get().RemoteElsewhere(changes);
@@ -150,4 +162,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemAway, "TandemAway", {
   RTTI_METHOD(Holding);
   RTTI_METHOD(Others);
   RTTI_METHOD(Changes);
+  RTTI_METHOD(WearsJohnny);
+  RTTI_METHOD(JohnnyStep);
 });

@@ -696,3 +696,28 @@ public class TandemStealth {
     }
   }
 }
+
+// An NPC we run changed its high-level state: vanilla re-evaluates whether
+// its senses ignore the local V (a detection overwrite: a relaxed NPC
+// ignores whom it should not start detecting, final.reds 139010); every
+// remote V's puppet too, or one ignored while it was relaxed stayed
+// ignored once it was alerted (research engine/stealth.md §13.46).
+// job thread safe: the senses' own call on their own NPC, as vanilla's for
+// our V; it only reads the puppets.
+@wrapMethod(SenseComponent)
+protected cb func OnHighLevelChanged(value: Int32) -> Bool {
+  let result = wrappedMethod(value);
+  let state = IntEnum<gamedataNPCHighLevelState>(value);
+  let owner = this.GetOwner();
+  if TandemNative.IsStarted() && IsDefined(owner) && (Equals(state, gamedataNPCHighLevelState.Alerted) || Equals(state, gamedataNPCHighLevelState.Combat) || Equals(state, gamedataNPCHighLevelState.Relaxed)) && !TandemOwn.IsProxy(owner.GetGame(), owner.GetEntityID()) {
+    let p = 1u;
+    while p <= 8u {
+      let puppet = TandemNpcs.PuppetOf(owner.GetGame(), p);
+      if IsDefined(puppet) {
+        this.ReevaluateDetectionOverwrite(puppet);
+      }
+      p += 1u;
+    }
+  }
+  return result;
+}

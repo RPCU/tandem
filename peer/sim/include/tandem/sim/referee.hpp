@@ -210,6 +210,7 @@ private:
   // An owner's word on an NPC that left our view (authority.not-shared).
   void NeedShown(proto::NpcId npc, const char *what);
   void NeedPlayer(proto::PlayerId player, const char *what);
+  void ForgetGone(proto::PlayerId player);
   // A player's lasting word (its car, its activity) while it is in the session.
   void NeedPresent(proto::PlayerId player, const char *what);
   // A word an NPC says alive (a boss's state, its scripted kill).
@@ -236,6 +237,7 @@ private:
 
   // The record.
   std::set<proto::PlayerId> m_players, m_everPlayers;
+  std::set<proto::PlayerId> m_away; // the host's PlayerAway: its place kept
   // A name on the State channel that no roster has brought yet (it rides
   // another channel than the roster: NeedPlayer), what named it and when.
   std::map<proto::PlayerId, std::pair<std::string, std::uint64_t>> m_unknownEarly;
@@ -382,9 +384,10 @@ private:
   void CheckRevision(proto::PlayerId from, const proto::Message &message);
   std::map<TypeAndPlayer, std::pair<std::uint32_t, std::vector<std::byte>>> m_revisions;
   // Host: each NPC's last attack on a player (a hit, a shot at it) and its
-  // traces on a V (what a Defended, a HackTraced answers); the trade commits
-  // sent to each player (what its Applied answers).
-  std::map<std::pair<proto::NpcId, proto::PlayerId>, std::uint64_t> m_attacks, m_traces;
+  // traces and hacks on a V (what a Defended, a HackTraced, a HackDone
+  // answers); the trade commits sent to each player (what its Applied
+  // answers).
+  std::map<std::pair<proto::NpcId, proto::PlayerId>, std::uint64_t> m_attacks, m_traces, m_hacks;
   std::set<std::pair<proto::PlayerId, proto::TradeId>> m_commits;
   // Guest: the trades we are in (asked, or asked into), our time skip
   // requests, whether the other game's Install came.

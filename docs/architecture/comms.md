@@ -466,7 +466,10 @@ other's, before either ships). All on the Event channel.
 
 A target (`TargetRef`) is named the same in every game: a shared NPC by
 its `NpcId` (its proxy on a guest), a placed entity by its static
-`EntityID` hash, a player by id. A receiver that does not find it, or finds
+`EntityID` hash, a player by id, a shared traffic vehicle by its
+`TrafficId` (`Traffic`, protocol 55), a player's car by that player
+(`Car`: the car it drives or left parked, ours on its game, a copy on
+every other: `TandemComms.VehicleRef`, `CarHere`). A receiver that does not find it, or finds
 it more than 15 m from the position that comes with it, shows the place.
 
 ## Inside the plugin
@@ -594,7 +597,16 @@ The audit's rows ([`consistency.md`](consistency.md)), in short:
   sounds (by ear), the outlines of a shared tag and of a reveal on a proxy,
   the input hint beside a regroup offer's.
 - The Ping quickhack's network beams are shared (below, "The Ping's
-  network"), not run in game. Devices revealed by other means (a scan's
-  own pulse, a breach) are not shared.
-- A tag of an entity that exists only in one game (a dynamic one that is
-  not a shared NPC: a car copy, a body) is not sent.
+  network"), not run in game; so is the scanner's own pulse on a device
+  whose network was unknown (a wrap of `Device.OnScanningLookedAt`, sent
+  as a Ping's pulse: the linked also see the device outlined for the
+  pulse's length). Not shared: an NPC's network pulse when scanned (its
+  receiver would outline the NPC without beams), a breach's own network
+  reveal (each game's breach state is shared, `devices.md`).
+- Our recon grenade's reveal (`Throws.reds` at its explosion,
+  `TandemComms.ReconRevealed`): the shared NPCs within its attack's radius
+  revealed for the linked for its length, up to 16; not run in game.
+- A tag of a vehicle only one game runs (a traffic vehicle, a player's car
+  copy) is sent by its shared name (`Traffic`, `Car`; scenario
+  `comms-tag-car`, `cmd comms tag car`); a body only one game has (a
+  dynamic entity that is no shared NPC, car or traffic vehicle) is not.

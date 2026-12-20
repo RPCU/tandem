@@ -438,7 +438,7 @@ void Endpoint::ArbitrateTraffic(std::uint64_t now, std::vector<SessionEvent> &ou
     for (const auto &[id, spawn] : m_traffic) {
       const auto owner = TrafficOwnerOf(id);
       for (const auto &[player, info] : m_players) {
-        if (!Sees(player, owner))
+        if (!Sees(player, owner) || m_away.contains(player))
           continue;
         const auto it = m_trafficShownUs.find({id, player});
         shown[{id, player}] = it != m_trafficShownUs.end() ? it->second : now;
@@ -735,7 +735,7 @@ void Endpoint::DropTraffic(proto::TrafficId id, std::vector<SessionEvent> &out) 
 void Endpoint::InheritTrafficOf(proto::PlayerId owner, bool gone, std::vector<SessionEvent> &out) {
   std::set<proto::PlayerId> candidates;
   for (const auto &[id, info] : m_players)
-    if (id != owner && m_links.Linked(id, owner))
+    if (id != owner && !m_away.contains(id) && m_links.Linked(id, owner))
       candidates.insert(id);
   // A vehicle given to it whose answer has not come was not in the world it
   // rebuilt: the give reached the new one, which answers it (as an NPC's,

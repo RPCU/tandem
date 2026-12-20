@@ -283,7 +283,7 @@ def args_from(body: str, after_open: int) -> list[str]:
 
 
 class Game:
-    def __init__(self):
+    def __init__(self, rtti: Path | None = None):
         import pefile
 
         exe = CACHE / "Cyberpunk2077.exe"
@@ -297,7 +297,7 @@ class Game:
         self.stamp = pe.FILE_HEADER.TimeDateStamp
         self.size = pe.OPTIONAL_HEADER.SizeOfImage
         self.hashes = self._library(CACHE / "cyberpunk2077_addresses.json")
-        rtti = CACHE / "rtti.json"
+        rtti = rtti or CACHE / "rtti.json"
         self.rtti = json.loads(rtti.read_text())["classes"] if rtti.exists() else None
 
     def _library(self, path: Path) -> dict[int, int]:
@@ -531,12 +531,46 @@ def check_tables(run: Run, src: Source):
                 run.same(src, pos, f"{name}: {r['what']} +{r['offset']:#x}",
                          None if at is None else at + r["offset"], expected)
             src.used.add(name)
+        elif {"hash", "window", "pattern", "measured"} <= fields:
+            # Offsets derived from the code at startup (tandem/codescan.hpp):
+            # the pattern found in the window, every match the same value,
+            # that value the one measured.
+            for r in rows:
+                what = f"{name}: {r['what']}"
+                if g is None:
+                    run.count["code"] += 1
+                    continue
+                at = g.hashes.get(r["hash"])
+                if at is None:
+                    run.fail(src, pos, f"{r['what']}: hash {r['hash']} is not in the address list")
+                    continue
+                at = g.follow(at, 4) if follows(src, "DeriveOne") else at
+                values = derive(g.read(at, r["window"]) or b"", r["pattern"])
+                if not values:
+                    run.fail(src, pos, f"{what}: {r['pattern']} not in the first {r['window']:#x} bytes at {at:#x}")
+                elif len(set(values)) > 1:
+                    run.fail(src, pos, f"{what}: {r['pattern']} read two ways: {sorted(set(map(hex, values)))}")
+                elif values[0] != r["measured"]:
+                    run.fail(src, pos, f"{what}: derived {values[0]:#x}, the source measured {r['measured']:#x}")
+                else:
+                    run.ok("code", src, f"{what}: {values[0]:#x} derived at {at:#x}")
+            src.used.add(name)
         elif {"function", "at", "taken", "from", "to", "digest", "targets"} <= fields:
             check_sites(run, src, name, rows, pos)
             src.used.add(name)
         elif {"rva", "start", "lands", "slot"} <= fields:
             check_physx(run, src, name, rows, pos)
             src.used.add(name)
+
+
+def derive(code: bytes, pattern: str) -> list[int]:
+    """tandem/codescan.hpp's FindAll: each match's `??` bytes, little-endian."""
+    toks = [pattern.replace(" ", "")[i:i + 2] for i in range(0, len(pattern.replace(" ", "")), 2)]
+    out = []
+    for o in range(len(code) - len(toks) + 1):
+        if all(t == "??" or code[o + i] == int(t, 16) for i, t in enumerate(toks)):
+            out.append(int.from_bytes(bytes(code[o + i] for i, t in enumerate(toks) if t == "??"), "little"))
+    return out
 
 
 def check_sites(run: Run, src: Source, name: str, rows: list, pos: int):
@@ -813,6 +847,8 @@ SLOTS = [
     ("worldstate.cpp", "questWorldStateSystem", "kSetVariantsSlot * 8", "kSetVariants", "is"),
     ("quests.cpp", "questPhaseInstance", "kExecutePathSlot * 8", "kPhaseExecutePath", "is"),
     ("quests.cpp", None, "kExecutePathSlot * 8", "kRootExecutePath", "is"),
+    # The scene node hook's function (hooked by hash, its bytes compared): scnQuestNode's own.
+    ("quests.cpp", "scnQuestNode", "kSceneQuestNodeSlot * 8", "kSceneQuestNode", "is"),
     ("nodeprops.cpp", None, "2 * 8", "kHitHash", "is"),  # the listener at +kListener, not RTTI's
 ]
 
@@ -915,24 +951,9 @@ def check_hashes(run: Run, src: Source):
     return {h for h, _ in seen}
 
 
-def main():
-    global CACHE
-    if "--cache" in sys.argv:  # another game version's files (its exe, its address list)
-        CACHE = Path(sys.argv[sys.argv.index("--cache") + 1]).resolve()
-    parse_only = "--parse" in sys.argv
-    verbose = "--list" in sys.argv
-    exe = CACHE / "Cyberpunk2077.exe"
-    game = None
-    if not parse_only:
-        if not exe.exists() or not (CACHE / "cyberpunk2077_addresses.json").exists():
-            print(f"engine:check: no game executable in {CACHE} (tools/re/README.md): "
-                  f"only the sources are read")
-        else:
-            try:
-                game = Game()
-            except ImportError:  # plain python3: no pefile
-                print("engine:check: no pefile here (tools/re/run has it): only the sources are read")
-    run = Run(game, verbose)
+def check_all(game: "Game | None", verbose: bool = False, run_class=None) -> tuple["Run", set]:
+    """Every check of plugin/src/engine against `game` (None: the sources only)."""
+    run = (run_class or Run)(game, verbose)
 
     shared: dict = {}
     for header in sorted(ENGINE.glob("*.hpp")):
@@ -964,6 +985,27 @@ def main():
                                          for r in (src.consts[name] if isinstance(src.consts[name], list)
                                                    else [src.consts[name]]) for v in r.values()):
                 run.fail(src, src.text.find(name), f"the table {name} holds code no check of this tool reads")
+    return run, hashes
+
+
+def main():
+    global CACHE
+    if "--cache" in sys.argv:  # another game version's files (its exe, its address list)
+        CACHE = Path(sys.argv[sys.argv.index("--cache") + 1]).resolve()
+    parse_only = "--parse" in sys.argv
+    verbose = "--list" in sys.argv
+    exe = CACHE / "Cyberpunk2077.exe"
+    game = None
+    if not parse_only:
+        if not exe.exists() or not (CACHE / "cyberpunk2077_addresses.json").exists():
+            print(f"engine:check: no game executable in {CACHE} (tools/re/README.md): "
+                  f"only the sources are read")
+        else:
+            try:
+                game = Game()
+            except ImportError:  # plain python3: no pefile
+                print("engine:check: no pefile here (tools/re/run has it): only the sources are read")
+    run, hashes = check_all(game, verbose)
 
     for line in run.failures:
         print("engine:check: " + line)

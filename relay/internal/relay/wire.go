@@ -37,6 +37,7 @@
 //	HostState     (25) state (1)                   relay -> guest
 //	JoinHost      (26) host ID (16) | zero padding to 64 bytes
 //	HostSession   (27) secret (16) | family (1) | address (0, 4 or 16) | port (0 or 2)  relay -> guest
+//	RegisterHostOpenKeep (28) RegisterHostOpen's fields | keep secret (14)
 //
 // Host IDs (hostid.go): a host game keeps a permanent random host key; its
 // host ID is HostIDOf(key), which the host's game gives its guests. A
@@ -67,7 +68,12 @@
 // seconds left 0xFFFF) and dies with the session. Every kept code of a
 // token belongs to one replica (keepOwner): the others redirect there.
 // Sent again with another salt by the registered host, it changes the code
-// at once.
+// at once. An open host (no token) asks for one with RegisterHostOpenKeep:
+// RegisterHostOpen's proof and a keep secret (KeepSecret: 14 bytes of
+// SHA-256 of a label, its host key and its salt) standing for the token;
+// its kept code is the secret's (keptCode of the secret, zero-padded, salt
+// 0), under the open caps, on the secret's replica. Another salt is another
+// secret: sent again by the registered host, it changes the code at once.
 //
 // Probe is answered to anyone, on every port (at most 28 bytes for 64): a
 // client measures its round trip to each relay it may host on, and learns
@@ -116,6 +122,7 @@
 package relay
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"net/netip"
@@ -164,7 +171,14 @@ const (
 	typeHostState        msgType = 25
 	typeJoinHost         msgType = 26
 	typeHostSession      msgType = 27
+	// An open host's registration asking for its kept code (KeepSecretSize
+	// bytes derived from its host key and salt in place of a token).
+	typeRegisterHostOpenKeep msgType = 28
 )
+
+// KeepSecretSize: an open host's kept-code secret (RegisterHostOpenKeep),
+// what fits after RegisterHostOpen's fields in 64 bytes.
+const KeepSecretSize = 14
 
 // HostIDSize is a host key's and a host ID's size, in bytes.
 const HostIDSize = 16
@@ -301,7 +315,7 @@ func parse(b []byte) (datagram, error) {
 	d.kind = msgType(b[4])
 	body := b[headerSize:]
 	switch d.kind {
-	case typeRegisterHostOpen:
+	case typeRegisterHostOpen, typeRegisterHostOpenKeep:
 		if len(b) != registerSize {
 			return d, errMalformed
 		}
@@ -310,6 +324,10 @@ func parse(b []byte) (datagram, error) {
 		d.stamp, d.bits = binary.BigEndian.Uint32(at), at[4]
 		copy(d.mac[:], at[5:5+ChallengeMACSize])
 		d.powNonce = binary.BigEndian.Uint64(at[5+ChallengeMACSize:])
+		if d.kind == typeRegisterHostOpenKeep {
+			// The keep secret stands for a token (the rest of it zeros).
+			copy(d.token[:KeepSecretSize], at[5+ChallengeMACSize+8:])
+		}
 	case typeRegisterHost, typeRegisterHostKeep:
 		if len(b) != registerSize {
 			return d, errMalformed
@@ -425,6 +443,26 @@ func RegisterHostOpen(secret [SecretSize]byte, c Reply, nonce uint64) []byte {
 	b = append(b, c.MAC[:]...)
 	b = binary.BigEndian.AppendUint64(b, nonce)
 	return append(b, make([]byte, registerSize-len(b))...)
+}
+
+// RegisterHostOpenKeep builds an open host's registration asking for its
+// kept code: RegisterHostOpen's, then its keep secret (KeepSecret).
+func RegisterHostOpenKeep(secret [SecretSize]byte, c Reply, nonce uint64,
+	keep [KeepSecretSize]byte,
+) []byte {
+	b := RegisterHostOpen(secret, c, nonce)
+	b[4] = byte(typeRegisterHostOpenKeep)
+	copy(b[headerSize+SecretSize+5+ChallengeMACSize+8:], keep[:])
+	return b
+}
+
+// KeepSecret is an open host's kept-code secret for its host key and salt:
+// only the key's holder has it; another salt, another secret.
+func KeepSecret(key [HostIDSize]byte, salt uint32) (keep [KeepSecretSize]byte) {
+	h := sha256.Sum256(binary.BigEndian.AppendUint32(
+		append([]byte("tandem-kept-code\x00"), key[:]...), salt))
+	copy(keep[:], h[:KeepSecretSize])
+	return keep
 }
 
 // SolveChallenge finds the nonce a challenge asks for, for this secret

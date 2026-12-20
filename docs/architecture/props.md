@@ -292,12 +292,12 @@ push`, another V's push given, held to another game's word, put at a
 
 Appended, protocol 27 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).
 
-| Message       | Channel                      | From → to                                                            | What                                                                                                          |
-| ------------- | ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `PropStates`  | State, 10 Hz while any moves | owner → the players linked with it, through the host                 | up to 16 props of 33 bytes: entity, part, place, pose (6 bytes), velocity (cm/s)                              |
-| `PropRest`    | Event, kept                  | owner → everyone (the record)                                        | entity, part, place, pose                                                                                     |
-| `PropPush`    | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area     | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s)                |
-| `PropRefused` | Event (protocol 40)          | the game a push went to (or the host) → the pusher, through the host | entity, part, why: broken in its world, no such body there, no word of it in time (41), the pusher's own (43) |
+| Message       | Channel                      | From → to                                                            | What                                                                                                                               |
+| ------------- | ---------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `PropStates`  | State, 10 Hz while any moves | owner → the players linked with it, through the host                 | up to 16 props of 39 bytes (until protocol 55, 33 bytes): entity, part, place, pose (6 bytes), velocity (cm/s), spin (1/500 rad/s) |
+| `PropRest`    | Event, kept                  | owner → everyone (the record)                                        | entity, part, place, pose                                                                                                          |
+| `PropPush`    | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area     | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s)                                     |
+| `PropRefused` | Event (protocol 40)          | the game a push went to (or the host) → the pusher, through the host | entity, part, why: broken in its world, no such body there, no word of it in time (41), the pusher's own (43)                      |
 
 The host stamps each with its sender, passes on a word only from the game
 that speaks for the prop or may start to (it runs its area), and counts
@@ -514,4 +514,11 @@ query prop ID/PART`): two pieces of a cardboard pile 16 m from where the
   their bodies.
 - Whether `PhysicalCollisionEvent` reaches every placed physics entity
   (§13.169, unverified): `props-host` tells (no touch: no share).
-- Rotation speed is not sent: a tumbling prop is drawn between poses.
+- A dynamic mesh node's body held for another game keeps its collisions
+  (`prop held colliding`, declared where the scenarios meet one): its
+  filter is not on its node, and the body has no getter; the property
+  path that may read it is research §13.399, to settle in game.
+- Rotation speed (protocol 55, `PropEntry.spin`, read from two reads of
+  its orientation, `props::SpinOf`): a copy turns each state on at its own
+  spin and blends them (`props::Track`), so a prop tumbling more than half
+  a turn between two states turns its own way; not run in game.

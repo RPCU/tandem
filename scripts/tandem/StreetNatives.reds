@@ -99,8 +99,8 @@ public native class TandemStreet extends IScriptable {
   public static native func CarOfSeat(owner: Uint32) -> Uint32
   // Area owner: its world vehicles.
   public static native func SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32)
-  public static native func SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, viewers: array<Vector4>)
-  public static native func SendNearStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, viewers: array<Vector4>)
+  public static native func SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>)
+  public static native func SendNearStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>)
   public static native func SendGone(id: Uint32, reason: Int32)
   public static native func SendStatus(id: Uint32, health: Float, flags: Int32)
   // Anyone: we hit a vehicle another game owns; our V gets into one.
@@ -115,6 +115,14 @@ public native class TandemStreet extends IScriptable {
   public static native func Position(id: Uint32) -> Vector4
   public static native func Orientation(id: Uint32) -> Quaternion
   public static native func Velocity(id: Uint32) -> Vector4
+  // Its lamps, horn and doors as its owner shows them then (TrafficEntry
+  // lamps bits; 0: nothing says).
+  public static native func LampsOf(id: Uint32) -> Int32
+  // Our engine's brake and reverse lamps and indicators of a vehicle (-1:
+  // the feature "vehicle lamps" is off); a proxy's controller turned from
+  // `before` to `after` as the engine turns them (false: off).
+  public static native func ReadLamps(vehicle: ref<IScriptable>) -> Int32
+  public static native func ApplyLamps(controller: ref<IScriptable>, before: Int32, after: Int32) -> Bool
   // The proxies we must show (the vehicles another game runs).
   public static native func Shared() -> array<TandemStreetCar>
   public static native func IsShared(id: Uint32) -> Bool
@@ -139,8 +147,8 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func CarsMax() -> Int32
   public static native func KeepsShared(away: Bool, taken: Bool, nearest: Float, reach: Float) -> Bool
   public static native func MayAnnounce(owns: Bool, racer: Bool, held: Bool, away: Bool, known: Bool) -> Bool
-  // A car or a bike, or with avs the police's AV (not the NCART); nobody's.
-  public static native func Shareable(wheeled: Bool, av: Bool, metro: Bool, policeClass: Bool, police: Bool, avs: Bool, playerVehicle: Bool, managed: Bool, taken: Bool) -> Bool
+  // A car or a bike, or with avs an AV (not the NCART); nobody's.
+  public static native func Shareable(wheeled: Bool, av: Bool, metro: Bool, avs: Bool, playerVehicle: Bool, managed: Bool, taken: Bool) -> Bool
   public static native func Waits(racer: Bool, waiting: Bool, nearest: Float, waitingNear: Float) -> Bool
   public static native func Swaps(waitingNear: Float, farNear: Float) -> Bool
   // A round's share. OursStep: 0 dropped, 1 shared, 2 shared and near a V.
@@ -202,4 +210,19 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func RetireStep(own: Bool, defined: Bool, managed: Bool, seated: Bool, claimed: Bool, mounted: Bool) -> Int32
   public static native func CarFlags(driver: Bool, remote: Bool, prevention: Bool, destroyed: Bool, siren: Bool, lit: Bool, panic: Bool, abandoned: Bool) -> Int32
   public static native func AttackFlags(attackType: String) -> Int32
+  // Lamps, horn and doors (traffic.md): what one of ours shows (engine bits
+  // or -1, its horn, seconds since the traffic honked it or -1, open doors
+  // 1 << EVehicleDoor); what turns on a proxy for `mask` (1 on, -1 off).
+  public static native func CarLamps(engine: Int32, hornOn: Bool, sinceHorn: Float, doors: Int32) -> Int32
+  public static native func LampTurn(before: Int32, after: Int32, mask: Int32) -> Int32
+  // Police roadblocks for a remote V (police.md, item 10): due (from three
+  // stars, mounted, not blinking, under the level's tickets, after its
+  // cooldown), where it is looked for (ahead of the car), which place (-1
+  // none), the car's forward across the road, taken away once that V is
+  // past it.
+  public static native func RoadblockDue(stage: Int32, mounted: Bool, starState: Int32, standing: Int32, limit: Int32, now: Float, next: Float) -> Bool
+  public static native func RoadblockOrigin(at: Vector4, forward: Vector4, near: Float, far: Float) -> Vector4
+  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, near: Float) -> Int32
+  public static native func RoadblockAcross(forward: Vector4) -> Vector4
+  public static native func RoadblockLeft(distance: Float, despawn: Float) -> Bool
 }

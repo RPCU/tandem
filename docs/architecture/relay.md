@@ -98,8 +98,8 @@ per source and in all, and nothing new is answered to strangers:
 **Cost**: the packet path of an open session is ~95–100 ns against ~75–80
 for a token session (both buckets, the second guest lock on the way down,
 two divisions), no allocation (`BenchmarkForwardOpen`, laptop under load).
-A kept code (`code = keep`) is a token's: an open host gets a new code
-each session.
+A kept code (`code = keep`) is a token's, or an open host's by its host
+key (Kept codes, below).
 
 ## Replicas
 
@@ -270,6 +270,16 @@ fallback, and ENet never knows: it keeps talking to the proxy on
   kept from new). The newest session of a token takes its kept code (a
   host back from a crash or a reload before its old session idled out);
   the older one gets a code of its own the next time it asks.
+- **Without a token** (an open relay): the host registers with
+  `RegisterHostOpenKeep` (28: `RegisterHostOpen`'s fields, then a 14-byte
+  keep secret, padded to 64), first challenged like any open host; the
+  secret is `KeepSecret` (SHA-256 of a label, its host key and the salt,
+  `net::KeepSecretOf` in C++) and stands for the token: the kept code, its
+  replica and "the newest session takes it" as above, under the open caps.
+  Only the host key's holder has the secret (112 bits); another salt is
+  another secret. Tests: `TestAnOpenHostKeepsItsCodeByItsKey`
+  (`kept_test.go`), "a kept code with no token…" and the shared vector
+  (`tests/relay_test.cpp`).
 - **New code** (the co-op menu): a kept code's next salt, saved to
   `tandem.ini` (`code_salt`), registered again at once (the same secret:
   the relay rebinds the session); a new one's `RequestCode` renew. A

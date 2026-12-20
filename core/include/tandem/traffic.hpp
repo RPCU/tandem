@@ -30,6 +30,7 @@ struct Car {
   proto::Vec3 position;
   proto::Quat orientation;
   proto::Vec3 velocity;
+  std::uint16_t lamps{}; // proto::kTraffic{Brake,...,DoorOpen}
 };
 
 proto::TrafficEntry Pack(const Car &car);
@@ -50,7 +51,8 @@ inline constexpr float kRestSpeed = 0.15f;
 // nearest to a player go every round and the others take turns in what is
 // left, so a far car is refreshed less often but never starved. Cars at
 // rest are sent once when they stop, then once every `kRestEvery` rounds
-// (the State channel may have lost the last one).
+// (the State channel may have lost the last one), and at once when their
+// lamps, horn or doors change.
 class Budget {
 public:
   static constexpr std::uint32_t kRestEvery = 20; // 2 s at 10 Hz
@@ -70,6 +72,7 @@ private:
     proto::Vec3 position;
     std::uint32_t round{};
     bool resting{};
+    std::uint16_t lamps{};
   };
   std::map<proto::TrafficId, Said> m_said;
   std::uint32_t m_round{};
@@ -117,13 +120,15 @@ bool KeepsShared(bool away, bool taken, float nearest, float reach);
 // city, not known.
 bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known);
 // A vehicle of our world that may be shared: a car or a bike (wheeled), or,
-// with avs, the police's AV (an AV of the police's class, or one with police
-// aboard: the MaxTac AV, police.md item 5), never the NCART (metro); and
-// nobody's: not a player's garage car, not a body we made (a copy, a
-// proxy), not one a player took. Without avs (what our game removes where
-// another runs the street, OneSided and HeldBack): cars and bikes alone.
-bool Shareable(bool wheeled, bool av, bool metro, bool policeClass, bool police, bool avs,
-               bool playerVehicle, bool managed, bool taken);
+// with avs, an AV (the police's, the MaxTac AV of police.md item 5, a
+// quest's, any: one the sectors place has a static id, which the others
+// take their own instance of as its body, as a parked car), never the
+// NCART (metro); and nobody's: not a player's garage car, not a body we
+// made (a copy, a proxy), not one a player took. Without avs (what our game
+// removes where another runs the street, OneSided and HeldBack): cars and
+// bikes alone.
+bool Shareable(bool wheeled, bool av, bool metro, bool avs, bool playerVehicle, bool managed,
+               bool taken);
 // The share full: the nearest one left out (not a racer) waits for a place,
 // and takes the farthest one's when it is kSwapMargin nearer a V.
 inline constexpr float kSwapMargin = 20.f;
@@ -322,6 +327,37 @@ bool DrivesOn(std::int32_t flags, bool remote);
 enum class Retire : std::uint8_t { Leave = 0, Reuse = 1, Delete = 2 };
 Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted);
 
+// Police roadblocks for a remote V wanted in our area (police.md, "Being
+// wanted in an area another game owns", item 10). Due as the prevention
+// system's own (ShouldSpawnRoadblockade, TryGetRoadblockDataFromHeatStage):
+// from three stars, that V in a vehicle, its stars not blinking (EStarState
+// 3), fewer of ours out for it than the level's tickets
+// (RoadblockT1TicketAmount, at least one), the level's cooldown over.
+inline constexpr std::int32_t kRoadblockFrom = 3;
+inline constexpr std::int32_t kStarBlinking = 3;
+bool RoadblockDue(std::int32_t stage, bool mounted, std::int32_t starState, std::int32_t out,
+                  std::int32_t limit, float now, float next);
+// Where its place is looked for: ahead of that V on its car's way, at the
+// middle of the level's RoadblockadeSpawnRange (kRoadblockNear to
+// kRoadblockFar when the level has none), on the ground plane.
+inline constexpr float kRoadblockNear = 80.f;
+inline constexpr float kRoadblockFar = 160.f;
+proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float near,
+                            float far);
+// Which place found: one ahead of that V (within 45 degrees of its car's
+// forward) at least half the range's near end from it, the nearest to the
+// origin; -1 when none is.
+std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
+                           const proto::Vec3 &origin, std::span<const proto::Vec3> points,
+                           float near);
+// The car's forward across the road: that V's way turned a quarter.
+proto::Vec3 RoadblockAcross(const proto::Vec3 &forward);
+// Taken away once that V is farther than the game's own
+// roadblockade_spawn_setup.despawnDistance (kRoadblockDespawn when unread)
+// from it: the V went past or elsewhere, as the game's own roadblocks go.
+inline constexpr float kRoadblockDespawn = 200.f;
+bool RoadblockLeft(float distance, float despawn);
+
 // What a vehicle says of itself (TrafficSpawn, TrafficStatus flags): 1 no
 // driver (and not driven remotely), 2 police, 4 a wreck, 16 its siren, 32
 // lit, 64 in a panic, 128 abandoned.
@@ -329,4 +365,17 @@ std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed,
                       bool lit, bool panic, bool abandoned);
 // Our hit on a proxy (gamedataAttackType's name): 2 a blast, 4 melee, 0 else.
 std::int32_t AttackFlags(std::string_view attackType);
+
+// Lamps, horn and doors (TrafficEntry::lamps; traffic.md, "Lamps, horn and
+// doors"). What one of ours shows now: `engine` the lamps its engine lit
+// (kTrafficBrake | kTrafficReverse | kTrafficBlink*, as the plugin reads
+// them; < 0 when it cannot: none), its horn sounding (`hornOn`: its own
+// component's, a quest's or a player's honk; `sinceHorn`: seconds since the
+// crowd's traffic last honked it, < 0 never), `doors` one bit per open door
+// (1 << EVehicleDoor, six).
+inline constexpr float kHornHeld = 1.f; // a traffic honk shown this long
+std::int32_t CarLamps(std::int32_t engine, bool hornOn, float sinceHorn, std::int32_t doors);
+// A proxy's: what turns between the word it shows (`before`) and its
+// owner's (`after`) for the bits of `mask`: 1 on, -1 off, 0 the same.
+std::int32_t LampTurn(std::int32_t before, std::int32_t after, std::int32_t mask);
 } // namespace tandem::traffic

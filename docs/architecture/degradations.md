@@ -103,7 +103,12 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   session shows what `TandemDegraded.TakeNews` queued (a state that started
   or ended, the first fallback of an id, another player's game), one
   notice at a time: entries of one kind about one game in one sentence, the
-  next 6 s later (the HUD's line shows one message); the states
+  next 6 s later (the HUD's line shows one message). **Notices** on a bad
+  day (`degraded::Pacer`, its doctest in `tests/degraded_rules_test.cpp`):
+  at most 3 such notices within 60 s; past them, everything queued is told
+  once as a count (`Degraded-Many`, the entries' `many`), then nothing new
+  until 60 s have passed (it stays queued); a batch that ends the session
+  is never held back and is told first. The states
   that hold are queued again when a session is entered. Its notices are
   always shown (`TandemText.Importance` 2, whatever `notices` says). The
   status panel (`TandemCoop.StatusLines`, the pause menu's Co-op page and
@@ -129,9 +134,10 @@ something that is not what happens, with nothing the player can do about it:
 - **The protocol** is core by the handshake: a guest of another version is
   refused in words (`release.md`, "At a join"). **The natives** are checked
   before a build leaves (`task natives:check`, CI) and the scripts' and
-  build's fingerprints are compared at a join (`Install`, a warning); a
-  check at run time of the installed scripts against the DLL is not done
-  (open problem below).
+  build's fingerprints are compared at a join (`Install`, a warning); at
+  run time, the installed scripts' native declarations are compared with
+  the RTTI the DLL registered once at the first frame (`scripts natives`,
+  degraded: a type the check cannot name is compared by count only).
 
 Degraded, not core: **vehicle move** (teleports still show the car where it
 is), **looks** and **look keys** (stand-in bodies), **quest prefabs** (the
@@ -163,10 +169,14 @@ names of `engine-access.md`.
 | `slide guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on an NPC proxy seated in a vehicle is not guarded (`../research/engine/npcs.md` §13.154) |
 | `vehicle teleport guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on a vehicle teleported while its physics are not ready (a car just spawned or being removed) is not guarded (`../research/engine/puppets.md` §13.198) |
 | `kinematic force guard` | degraded | state | `engine/forceguard.cpp` (PhysX3_x64.dll's code) | a force on a body held kinematic (another game's car, a prop another game moves) is not stopped: the physics step can crash (`../research/engine/vehicles.md` §13.237) |
+| `scripts natives` | degraded | state | `scripts_check.cpp` | the installed `r6/scripts/tandem/*Natives.reds` declare natives this DLL does not register as they say (another release's scripts): each difference logged (`scripts natives: …`), checked once at the first frame (`natives::Compare`, `tests/natives_contract_test.cpp`) |
 | `targeting guard` | degraded | state | `engine/guards.cpp` | the engine's own crash on V taking control before the targeting system is attached to the world (at a load) is not guarded (`../research/engine/re.md` §13.244) |
 | `partner riders` | degraded | state | `engine/riders.cpp` (code, classes) | a crowd car of ours near another V and far from ours has nobody at its wheel on either game (`../research/engine/traffic-police.md` §13.221) |
 | `npc rarity` | degraded | state | `engine/rarity.cpp` (code, class size) | an NPC's copy keeps the rarity its own body got: boss bars, boss rules and the damage a rarity scales can differ from its owner's (`../research/engine/combat.md` §13.223) |
+| `lipsync` | degraded | state | `engine/lipsync.cpp` (code, class sizes, RTTI layouts) | every V line voiced on a puppet leaves its mouth still (each also a `v lipsync`; `fpp-poses.md`, "V's face"; `../research/engine/story.md` §13.331) |
 | `rain wetness` | degraded | state | `engine/weather.cpp` (code, class sizes) | a guest's streets are as wet, its puddles as big, as its own rain made them since it joined (`world.md`, "Rain"; `../research/engine/time.md` §13.341) |
+| `vehicle lamps` | degraded | state | `engine/lamps.cpp` (code, class sizes) | the brake and reverse lamps and the indicators of a vehicle another game runs stay dark here, and ours are not said; its horn and doors still are (`traffic.md`, "Lamps, horn and doors"; `../research/engine/vehicles.md` §13.400) |
+| `dissolve` | degraded | state | `engine/dissolve.cpp` (class size, parent) | a proxy car that comes into our sight within 50 m appears at once instead of dissolving in (`traffic.md`, "Coming into sight"; `../research/engine/story.md` §13.23) |
 | `stealth scaling` | degraded | state | `StealthScaling.reds` `KeepOurs` (our V without a visible object to carry Visibility × the session's multiplier four checks in a row) | the NPCs our game runs notice our V at single-player speed; over once it holds (`stealth.md`, "Stealth scaling") |
 | `shot rounds` | degraded | state | `Shots.reds` `SayRounds` (3 of a proxy's own ranged hits reached our V though every proxy's `AIWeapon.Fire` is dropped: another path) | a proxy's own shots at our V within 3 s of a shot handed to us count as that shot's (`../research/engine/combat.md` §13.230) |
 | `dispose gate` | degraded | state | `engine/guards.cpp` | the engine's own crash on a car removed while the world detaches is not guarded (`../research/engine/vehicles.md` §13.157) |
@@ -188,7 +198,8 @@ names of `engine-access.md`.
 | `conversation options` | degraded | state | `engine/conversations.cpp` (layout, hash) | a side character's conversation with a quest's talk choice is refused whole on a guest (`story.md`, "A guest's own story waits") |
 | `story choices` | degraded | state | `engine/storychoices.cpp` (hook: the running choice node's options pass; layout: its code, the node and its manager, RTTI, the scene system's scene list) | a quest's scene already under way on a guest keeps its talk choices (`story.md`, "A guest's own story waits") |
 | `quest routers` | degraded | state | `engine/quests.cpp` `CheckQuests` (RTTI: one of `story::kGatingNodes`' classes, or `graphGraphResource.graph`, `graphGraphDefinition.nodes`, `questPhaseNodeDefinition.phaseGraph`, not in this game) | no phase is read as a router (`story::Router`): what one starts waits on a frozen guest as the story's (Phantom Liberty's `ep1_open_world`: Dogtown's vendors, encounters, sandbox activities and Mr. Hands' gigs); the freeze itself stays |
-| `story no return` | degraded | state | `engine/quests.cpp` `CheckNoReturn` (RTTI: `questCheckpointNodeDefinition.pointOfNoReturn`, a `Bool`, not in this game; or the quest node hook's layouts off); `main.cpp`, switched off with the hook (`quest_freeze`, `scene_privacy`, `scene_replay` all off) | the host's point of no return is told to its guests only by the rewards prompt after an ending (`story-coop.md`): in a campaign they hear of the ending at its credits |
+| `story no return` | degraded | state | `engine/quests.cpp` `CheckNoReturn` (RTTI: `questCheckpointNodeDefinition.pointOfNoReturn`, a `Bool`, not in this game; or the quest node hook's layouts off; or `scnQuestNode.questNode` not at +0x48), `InstallSceneNoReturn` (the scene node hook's hash missing, its code not 2.51's, or not hooked); `main.cpp`, switched off with the hook (`quest_freeze`, `scene_privacy`, `scene_replay` all off) | the host's point of no return is told to its guests only by the rewards prompt after an ending (`story-coop.md`): in a campaign they hear of the ending at its credits; the scene node hook alone off: Phantom Liberty's only |
+| `game version` | degraded | state | `main.cpp` `CheckInstallation` (`compat::Check`: the game's file version newer than `compat::kGame`, same major) | the game runs a patch tandem was not checked against: every engine feature whose startup check found it changed is off (its own entry), the rest runs unproven (`release.md`, "At startup") |
 | `interaction casts` | degraded | state | `engine/casts.cpp` | every interaction counts as casting its doer |
 | `scene voice` | degraded | state | `story_natives.cpp` | V's voice in a replayed scene is the game's pick |
 | `nameplate projection` | degraded | state | `PartyHud.reds` (no carrier on the HUD, no slot; `presence hud projection script`) | nameplates placed by our own projection, not the engine's (`presence.md`) |
@@ -197,6 +208,7 @@ names of `engine-access.md`.
 | `vehicle teleported` | degraded | fallback | `VehicleMoves.reds` `MoveBody` (a body that does not follow, a move refused), `Vehicles.reds` | one vehicle teleported, not moved |
 | `street body respawned` | degraded | fallback | `Traffic.reds` `Check` | a street vehicle's body was gone, spawned again |
 | `taken car copied` | degraded | fallback | `Seats.reds` `OwnCar` (a partner sits in a street car of that record within 8 m whose `TrafficGone{taken}` did not come in 3 s) | a copy of the partner's car spawned where the street car stands: two bodies in one place (`traffic.md`, "A car a player takes") |
+| `choice widget` | degraded | fallback | `Dialogue.reds` `DrawMarks`, `ApplyHold` (the game's choice widget missing, without a hub of ours' id, or its options never spawned, for `story::kChoiceDrawGrace` 3 s; a hidden widget or hub is the game's, never one), once per hub | the options or the other players' cursors missing on screen; the choice itself still goes through the host (`story.md`, "Dialogue choices") |
 | `proxy respawned` | degraded | fallback | `Npcs.reds` (`Check`, `Respawn`) | a proxy lost its body or did not wake up |
 | `npc state polled` | degraded | fallback | `NpcAnims.reds` `Sample` | a change the events missed, caught by the 2 s poll |
 | `loot not shared` | degraded | fallback | `Loot.reds` `Drop`, `SpawnCopies` (our copy of a bag the game would not drop); `net_thread.cpp` (the host's record of dropped bags full, 256: `Endpoint::WorldItemsRefused`) | items dropped the game's usual way; a copy not made, what its holder was given taken back; a bag past the full record left in its dropper's world alone (kept there at the session's end) |
@@ -205,6 +217,7 @@ names of `engine-access.md`.
 | `trade unheld` | degraded | fallback | `Trade.reds` (`Apply`) | a commit giving items the seat did not hold for it: never by the seat's rules (`trade::Settle`, [`trade.md`](trade.md)) |
 | `look not received` | degraded | fallback | `System.reds` `StandIn` ("no look received") | a stand-in body; the mock player's case (allowed in every scenario) |
 | `stand-in look` | degraded | fallback | `System.reds` `StandIn` (a look that has no body, still no look) | a stand-in body, or hidden |
+| `johnny look` | degraded | fallback | `System.reds` `SpawnPuppet` (`Character.TandemJohnny` missing from TweakDB) | the player as Johnny shows its V |
 | `partner call` | degraded | fallback | `Holocall.reds` (`PartnerContact` null: `gameJournalContact` not as measured) | a partner's link request rings as a notice and hints, not as the phone's own call (`comms.md`, "The call on screen") |
 | `wanted stars` | degraded | fallback | `PartyHud.reds` `Wanted` (the game's wanted bar not found on the HUD) | a wanted partner's level written in its party entry, not drawn as the game's stars (`police.md`) |
 | `placed entry shared` | degraded | fallback | `Npcs.reds` `Admitted` (a placed id one of our live NPCs carries already: the NPCs of one community entry share it, `TandemPlaced.IdOf`) | shared as an ordinary NPC: no twin in the other games, its death not kept by the ledger (`regions.md`) |
@@ -213,8 +226,9 @@ names of `engine-access.md`.
 | `workspot not entered` | degraded | fallback | `NpcAnims.reds` `Step`, `Enter` (no component: a hand-over's body of the game's own until `Rebody`; the resource refused) | the proxy stands |
 | `workspot unread` | degraded | fallback | `NpcAnims.reds` `NoteUnread` (owner: in a workspot whose instance has no resource, §13.134; or seated 3 s in a vehicle not shared, its seat unsent: a quest NPC, a police unit, one in a fight, down or taken over; any other leaves the share with its vehicle, `npcs::RideOf`) | its copies stand where it sits |
 | `pose data unread` | degraded | fallback | `Poses.reds` `Step` (a workspot or scene that did not load or read, a puppet whose rig was not read) | that puppet hidden while it is there (`fpp-poses.md`) |
-| `v lipsync` | degraded | fallback | `Scenes.reds` `OnVoice`, `Listen.reds` `Voice` (each V line voiced on a puppet) | its mouth does not follow the line: a line's lipsync plays only inside its own scene, an NPC's bark too (an engine limit: `fpp-poses.md`, "V's face") |
+| `v lipsync` | degraded | fallback | `engine/lipsync.cpp` (a V line voiced on a puppet, from `Scenes.reds` `OnVoice`, `Listen.reds` `Voice`) | its mouth does not follow the line: the feature is off, the line's scene is not known or not loaded, its screenplay or set lacks its clip, the voice language has no set for it, or the puppet has no face on the set's rig (the reason says which; `fpp-poses.md`, "V's face") |
 | `pose not playable` | degraded | fallback | `Poses.reds` `Step` (the host's tier 4 scene has a body set for the puppet's rig) | the puppet idles: nothing plays a scene's animation on a puppet outside the scene (`fpp-poses.md`) |
+| `seat move` | degraded | fallback | `Seats.reds` `EndMove` (the engine's entry over, the body not mounted in the seat's workspot) | the puppet seated again at once, popping into its seat (`vehicles.md`, "Getting in and out") |
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
 | `carried by placement` | degraded | fallback | `Spectate.reds` | our V placed in the car a few times a second |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |
@@ -245,6 +259,7 @@ names of `engine-access.md`.
 | `prop not recorded` | degraded | fallback | `net_thread.cpp` (`props::Record` full, 1024: the oldest forgotten) | a prop moved long before stands unmoved for a player who comes later |
 | `prop held colliding` | degraded | fallback | `Props.reds` `Freeze` (a world node's body whose node has no `filterData` to put back: a dynamic mesh node, or a physical destruction node whose levels name different filters, `engine/nodeprops.cpp` `NodeHold`) | held or put somewhere kinematic with its collisions: it may shove its neighbours; never zeroed for good (it fell through everything once given back) |
 | `boss state` | degraded | fallback | `Bosses.reds` (a proxy whose weak spots are not its owner's count, or an owner's effect record our game lacks; the owner: a boss in a paired animation with a puppet, or wearing more effects or weak spots than a `BossState` carries, 24 and 32) | the boss proxy shows its own phase effects or plates for what differs; a paired grab plays on the owner's game only (`bosses.md`, Known limits) |
+| `weak spot scaling` | degraded | fallback | `Scaling.reds` `ScaleSpots` (no stat for the `WeakspotHealth` pool, or a spot's maximum unmoved by our modifier) | that NPC's weak spots keep their solo health while its health is scaled: they break sooner than the rest of it (`bosses.md`, "Health scaled") |
 | `held device unshared` | degraded | fallback | `RemoteView.reds` `Sample` (a device the takeover holds that is no sensor device: no aim to share) | its copies do not turn with our V's hands ([`remote-views.md`](remote-views.md)) |
 | `listen hub` | degraded | fallback | `Listen.reds` `OnScene` (a listened-in scene held by its owner's choice hub, once a play) | the listener reads the lines and the owner's picks, not its options: an engine limit, the game's one choice widget is the listener's own world's (research `engine/story.md` §13.160; [`scene-replay.md`](scene-replay.md) §14) |
 | `listen face` | degraded | fallback | `Listen.reds` `Tick` (each actor bound to an owner's listen-in scene while our `scene_rigs = off`, once an actor) | the NPC's body follows the owner's scene, its face its own (§14) |
@@ -302,10 +317,5 @@ substituted`).
   relations do not take on 2.50, `npc state polled`, `body incomplete` at a
   first spawn, `vehicle teleported` for a body the move refuses). Each is
   either fixed, or declared in its scenario with the reason.
-- A check at run time that the installed scripts' natives are the DLL's
-  (a stale `r6/scripts/tandem` beside a new DLL): `natives:check` runs
-  before a deploy and a package, not on the player's machine.
 - The texts of the ids were not read in game (lengths in the notice line,
   the French).
-- A notice per first fallback may be too many on a bad day; the count is in
-  the status panel either way.

@@ -38,6 +38,36 @@ public native struct TandemActivityStep {
   native let track: Bool;
 }
 
+// The host's pin on an entity of its tracked objective (HostPins): the
+// objective's and its phase's path hashes, the NPC it is on (0: another
+// entity), the pin's gamedataMappinVariant, where it is on the host's game.
+public native struct TandemQuestPin {
+  native let objective: Uint32;
+  native let phase: Uint32;
+  native let npc: Uint32;
+  native let variant: Int32;
+  native let x: Float;
+  native let y: Float;
+  native let z: Float;
+}
+
+// One running pin of the host's world (Dogtown's airdrop, a car
+// delivery): its marker (journal path hash) and where it stands.
+public native struct TandemActivityAt {
+  native let marker: Uint32;
+  native let x: Float;
+  native let y: Float;
+  native let z: Float;
+}
+
+// A story quest done in co-op (CarryDone): its journal hash, its host's
+// name as the ledger keeps it (CarryHostName), seen to its end.
+public native struct TandemCarryDone {
+  native let quest: Uint32;
+  native let host: Uint32;
+  native let completed: Bool;
+}
+
 public native struct TandemStoryEvent {
   // 1 in the session (player: us, hash: the host), 2 session ended,
   // 3 player joined, 4 player left;
@@ -52,7 +82,8 @@ public native struct TandemStoryEvent {
   // 30 a dialogue line (line, index: type, flags: 1 hide 2 persistent,
   // duration, player: a V speaking, npc, name, text);
   // 31 the host's choice hub (extra: hub id, flags: 1 phone lock, index:
-  // options, duration: timed seconds, name: title; no options: closed),
+  // options, duration: timed seconds, x: the share of them run, name:
+  // title; no options: closed),
   // 32 one option (extra: hub, index, flags: type bits, text);
   // 33 a cursor (player, extra: hub, index, state: 0 hover 1 suggest 2 picked);
   // 40 a player's story state (player, state: tier, flags: 1 braindance
@@ -71,6 +102,8 @@ public native struct TandemStoryEvent {
   // 47 the host's open-world activities done changed (player: the host,
   // index: how many; shown on our pins by TandemStory.ActivitiesSteps);
   // 48 the host passed a point of no return (player: the host; told once);
+  // 49 the host's objectives changed (player: the host, index: counters,
+  // extra: pins; read by HostCounter and HostPins);
   // scene replay (a guest; docs/architecture/scene-replay.md):
   // 50 the host's scene begins (line: the scene, hash: its play, state: the
   // host's tier, flags: 1 skipping 2 held 8 staged, duration: seconds it has
@@ -153,7 +186,7 @@ public native class TandemStory extends IScriptable {
   public static native func SendPhoneAction(action: Int32, contact: CName) -> Void;
   public static native func SendReply(entry: Uint32) -> Void;
   public static native func SendLine(line: Uint64, type: Int32, flags: Int32, duration: Float, speakerPlayer: Uint32, speakerName: String, text: String) -> Void;
-  public static native func SendHub(hub: Int32, flags: Int32, title: String, texts: array<String>, types: array<Int32>, timed: Float) -> Void;
+  public static native func SendHub(hub: Int32, flags: Int32, title: String, texts: array<String>, types: array<Int32>, timed: Float, progress: Float) -> Void;
   public static native func SendCursor(hub: Int32, index: Int32, kind: Int32) -> Void;
   public static native func SendState(tier: Int32, flags: Int32) -> Void;
   public static native func QuestMoved(questHash: Uint32, x: Float, y: Float, z: Float) -> Void;
@@ -179,6 +212,12 @@ public native class TandemStory extends IScriptable {
   public static native func CarryCompleted(questHash: Uint32);
   public static native func CarryPay(questHash: Uint32, reward: TweakDBID) -> Int32;
   public static native func CarryOwnPays(questHash: Uint32, reward: TweakDBID) -> Bool;
+  // The co-op menu's "done in co-op" list (carry::DoneInCoop: the story
+  // quests, finished first), its size, a host's name the ledger keeps (""
+  // not known).
+  public static native func CarryDone() -> array<TandemCarryDone>;
+  public static native func CarryDoneCount() -> Int32;
+  public static native func CarryHostName(host: Uint32) -> String;
   public static native func CarryWith(questHash: Uint32, host: String) -> Bool;
   public static native func CarryReport() -> String;
   // Our own content done apart in a session, and made to stand at home
@@ -250,6 +289,12 @@ public native class TandemStory extends IScriptable {
   // scanner's, Dogtown's): its variant (gamedataMappinVariant), the id of
   // its journal entry's folder ("" none).
   public static native func ActivityPin(variant: Int32, folder: String) -> Bool;
+  // Dogtown's airdrops and car deliveries (pins with no phase, shown while
+  // they run: openworld::IsRunningPin). Host, before ActivitiesSend: ours
+  // now. Guest: the host's to show (none unless `mirrored`).
+  public static native func RunningPin(variant: Int32, folder: String) -> Bool;
+  public static native func ActivitiesRunning(markers: array<Uint32>, x: array<Float>, y: array<Float>, z: array<Float>) -> Void;
+  public static native func ActivitiesHostRunning(mirrored: Bool) -> array<TandemActivityAt>;
   public static native func SetPoiPhase(mappin: ref<IMappin>, phase: Int32) -> Bool;
   public static native func TrackPin(system: ref<MappinSystem>, id: Uint64) -> Bool;
   public static native func ActivitiesReport() -> String;
@@ -380,6 +425,12 @@ public native class TandemStory extends IScriptable {
   public static native func SceneSpeakers() -> array<Uint32>;
   public static native func FaceSource(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func FaceBind(npc: Uint32, entity: ref<Entity>) -> Void;
+  // A V's line on its puppet: the line's own lipsync clip on its face
+  // (listen: a line of the player's listen-in scene, else the host's
+  // scene; body 1 female, 2 male; seek: seconds into the line; the voice
+  // language, as /language VoiceOver says it). Off or not found: v lipsync.
+  public static native func LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, body: Int32, seek: Float, voiceLanguage: String) -> Void;
+  public static native func LipsyncStop(speaker: EntityID, line: Uint64) -> Void;
   public static native func ActorBind(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func ActorsClear() -> Void;
   public static native func SceneReport() -> String;
@@ -433,18 +484,47 @@ public native class TandemStory extends IScriptable {
   // (story::CreditsEndSession).
   public static native func NoteCredits() -> Void;
   public static native func CreditsEndSession(inSession: Bool) -> Bool;
+  // The choice widget left our hub or its marks undrawn `waited` seconds
+  // for `why` (TandemWhy's codes, -1 no widget): a failure to register
+  // (story::ChoiceDrawFailed).
+  public static native func ChoiceDrawFailed(why: Int32, waited: Float) -> Bool;
+  // Objectives a guest can read (story-coop.md plan 5). Host: an objective's
+  // counter changed (the journal's callback, any thread: queued), taken on
+  // the tick; the set built, sent when it is news (story::ObjectivesNews).
+  public static native func CounterSeen(objective: Uint32) -> Void;
+  public static native func CountersSeen() -> array<Uint32>;
+  public static native func ObjectivesBegin() -> Void;
+  public static native func ObjectiveCounter(objective: Uint32, value: Int32) -> Void;
+  public static native func ObjectivePin(objective: Uint32, phase: Uint32, npc: Uint32, variant: Int32, x: Float, y: Float, z: Float) -> Void;
+  public static native func ObjectivesSend() -> Bool;
+  // Guest: the host's counter of an objective (-1: none said; any thread),
+  // its pins, and what to do for one (story::PinFor: 0 the game's own pin,
+  // 1 ours on the NPC's proxy, 2 ours where the host's is).
+  public static native func HostCounter(objective: Uint32) -> Int32;
+  public static native func HostPins() -> array<TandemQuestPin>;
+  public static native func PinFor(proxyHere: Bool, ownDistance: Float) -> Int32;
+  // The join notes (quest-carryover.md stage A2). Host: past our point of
+  // no return this session; our story mark said (when it changed). Guest:
+  // our own mark at our welcome; the note once both are known (0 none, 1 the
+  // host further in the story, 2 playing the ending, 3 behind us; once).
+  public static native func PastNoReturn() -> Bool;
+  public static native func SendProgress(mainDone: Int32, ep1: Bool, ending: Bool) -> Void;
+  public static native func OwnProgress(mainDone: Int32, ep1: Bool) -> Void;
+  public static native func JoinNote() -> Int32;
   // A lock on our own fast travel (its reason) holds a join of another
   // player: a moment's always, a quest's unless our story is frozen
   // (story::JoinHeldBy).
   public static native func JoinHeldBy(reason: String, storyFrozen: Bool) -> Bool;
   // The game's point-of-no-return prompt was shown (from any thread: one
   // flag); (test) as if our quest system had run its point-of-no-return
-  // checkpoint (the real one is seen by the plugin's quest node hook); each
-  // tick: the host in a session tells its guests, once
-  // (story::TellNoReturn; true: told now).
+  // checkpoint (the real one is seen by the plugin's quest node hook, a
+  // scene's by its scene node hook); each tick: the host in a session tells
+  // its guests, once (story::TellNoReturn; true: told now). (test) The scene
+  // node hook's count of scenes' quest nodes, and whether it is on.
   public static native func NoteNoReturn() -> Void;
   public static native func NoteNoReturnCheckpoint() -> Void;
   public static native func TellNoReturn(host: Bool, inSession: Bool) -> Bool;
+  public static native func NoReturnScenes() -> String;
   // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
   public static native func SameState(now: Int32, before: Int32) -> Bool;
   public static native func PutBackTo(now: Int32, before: Int32) -> Int32;

@@ -5,9 +5,9 @@
 # What it cannot reach (story.md, "Story probes"): a real cinematic's
 # camera and cast, a vehicle scene, a mission's own branch.
 ensure host
-# The host's line (story line) voiced on the partner's puppet of our V:
-# its mouth does not follow it, an engine limit (a line's lipsync plays only
-# inside its own scene: fpp-poses.md, "V's face").
+# The host's line (story line) voiced on the partner's puppet of our V: a
+# line its clip may not play for (its scene, set or rig: fpp-poses.md,
+# "V's face").
 allow_fallback 'v lipsync'
 partner_join
 mark

@@ -135,7 +135,24 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 55 (one bump for the 2026-12-20 train): appended QuestObjectives (the
+// host's objective counters and tracked pin, story-coop.md plan 5),
+// StoryProgress (the host's story mark for a joiner's notes,
+// quest-carryover.md stage A2), PlayerAway (a guest silent past the timeout
+// keeps its id and place for the grace time, session.md "Away"), DeathPose
+// (a ledger death's body at rest), HackDone (an NPC netrunner's hack ran to
+// its end on that V's game); fields: Appearance.voice (the V's voice tone
+// apart from its body), PlayerState.flags kMoveSceneAnim (a scene's
+// animation on that V outside a workspot), DeviceState's kDevicePaused,
+// kDeviceIndestructible, kDeviceInvulnerable and a disposal container's
+// uses, PropEntry.spin, a Breach naming a network and the NPC another player
+// breached, OpenWorldDone.active (the Dogtown airdrops and car deliveries
+// running), TrafficEntry.lamps (brake and reverse lamps, indicators, horn,
+// doors), NpcVoice's kVoiceLine with its string id, VO context and
+// expression, TargetKind Traffic and Car (a tag of a vehicle only one game
+// runs); Degraded carries up to 64 entries (the catalogue's states outgrew
+// 48). A game of 54 cannot read them.
+inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -270,7 +287,7 @@ struct PlayerState {
   Quat orientation;
   Vec3 velocity;
   std::uint8_t stance{}; // locomotion state, see the plugin
-  std::uint16_t flags{}; // how it moves: tandem/movement.hpp (bits 10-14 free)
+  std::uint16_t flags{}; // how it moves: tandem/movement.hpp (bits 11-14 free)
   friend bool operator==(const PlayerState &, const PlayerState &) = default;
 };
 
@@ -332,6 +349,10 @@ struct Appearance {
   std::vector<AppearanceKey> look;
   std::vector<std::uint64_t> items;
   std::vector<RecordHint> hints; // items[i]'s (fewer: the rest have none)
+  // The voice tone chosen at the V's creation (its brain gender: a body of
+  // one kind may speak with the other's voice); Unknown: as its body. Which
+  // recording its lines play on the others' games (scene-replay.md §5).
+  Body voice{};
   friend bool operator==(const Appearance &, const Appearance &) = default;
 };
 
@@ -1448,7 +1469,12 @@ inline constexpr std::uint16_t kDeviceExposed = 128;    // its quickhacks are op
 inline constexpr std::uint16_t kDeviceBreached = 256;   // access point: the network is breached
 inline constexpr std::uint16_t kDeviceMoving = 512;     // lift: on its way to `value`
 inline constexpr std::uint16_t kDeviceGlitching = 1024; // distracting (a glitch, a malfunction)
-inline constexpr std::uint16_t kDeviceStateBits = 2047;
+inline constexpr std::uint16_t kDevicePaused = 2048;    // lift: a quest holds it on its way
+// Its durability type (EDeviceDurabilityType; neither: DESTRUCTIBLE), a
+// quest's QuestForceIndestructible or QuestForceInvulnerable included.
+inline constexpr std::uint16_t kDeviceIndestructible = 4096;
+inline constexpr std::uint16_t kDeviceInvulnerable = 8192;
+inline constexpr std::uint16_t kDeviceStateBits = 16383;
 // How a DeviceState travels (not part of what the device is):
 inline constexpr std::uint8_t kDeviceLive = 0; // it just changed: shown the game's way
 inline constexpr std::uint8_t kDeviceQuiet =
@@ -1470,7 +1496,8 @@ struct DeviceState {
   std::uint64_t cls{};                // its persistent state's class name
   std::int8_t status{};               // kDeviceDisabled .. kDeviceOn
   std::uint16_t flags{};              // kDevice* state bits
-  std::int32_t value{kDeviceNoValue}; // lift: floor; radio, TV: station; security system: state
+  std::int32_t value{kDeviceNoValue}; // lift: floor; radio, TV: station; security system: state;
+                                      // disposal container: uses left
   std::uint32_t revision{}; // the host's count of its changes (a guest's: the one it has seen)
   PlayerId by{};            // who changed it last (kNoPlayer: the host's world)
   std::uint8_t how{};       // kDeviceLive, kDeviceQuiet, kDeviceAsk
@@ -1740,7 +1767,21 @@ struct TrafficSpawn { // Event channel; kept by the owner's side for late joiner
   friend bool operator==(const TrafficSpawn &, const TrafficSpawn &) = default;
 };
 
-// One moving vehicle in a TrafficStates: 28 bytes. The orientation is the
+// TrafficEntry::lamps (v56): what its owner's game shows of it now. The
+// four lamps as the engine lit them (research vehicles.md §13.400), its horn
+// sounding, and each door open (bit kTrafficDoorOpen << the door's
+// EVehicleDoor: seat_front_left 0 ... hood 5).
+inline constexpr std::uint16_t kTrafficBrake = 1;        // brake lamps bright
+inline constexpr std::uint16_t kTrafficReverse = 2;      // reverse lamps on
+inline constexpr std::uint16_t kTrafficBlinkLeft = 4;    // left indicator
+inline constexpr std::uint16_t kTrafficBlinkRight = 8;   // right indicator
+inline constexpr std::uint16_t kTrafficHorn = 16;        // its horn sounds
+inline constexpr std::uint16_t kTrafficDoorOpen = 0x100; // << door, 6 doors
+inline constexpr std::uint16_t kTrafficDoors = 0x3F00;
+inline constexpr std::uint16_t kTrafficLamps = kTrafficBrake | kTrafficReverse | kTrafficBlinkLeft |
+                                               kTrafficBlinkRight | kTrafficHorn | kTrafficDoors;
+
+// One moving vehicle in a TrafficStates: 30 bytes. The orientation is the
 // quaternion's i, j, k with r >= 0, each in 1/32767; the velocity in cm/s
 // (tandem/traffic.hpp packs and unpacks both).
 struct TrafficEntry {
@@ -1748,10 +1789,11 @@ struct TrafficEntry {
   Vec3 position;
   std::array<std::int16_t, 3> orientation{};
   std::array<std::int16_t, 3> velocity{};
+  std::uint16_t lamps{}; // kTraffic{Brake,Reverse,BlinkLeft,BlinkRight,Horn,DoorOpen} (v56)
   friend bool operator==(const TrafficEntry &, const TrafficEntry &) = default;
 };
 
-// At 10 Hz a full packet is 32 x 28 bytes: under 9 kB/s per guest, whatever
+// At 10 Hz a full packet is 32 x 30 bytes: under 10 kB/s per guest, whatever
 // the street holds (the owner picks the nearest moving ones, traffic.hpp).
 inline constexpr std::size_t kMaxTrafficPerState = 32;
 
@@ -2400,12 +2442,22 @@ struct CarLend {
 
 // What a ping or a tag is about, named the same way in every game: one of the
 // host's shared NPCs (its proxy on a guest), a placed entity (its static
-// EntityID hash: the same in every game), or a player. A receiver that does
-// not find it falls back to the position that comes with it.
-enum class TargetKind : std::uint8_t { None = 0, Npc = 1, Entity = 2, Player = 3 };
+// EntityID hash: the same in every game), a player, a shared traffic vehicle
+// (its TrafficId: the real one on its runner's game, a proxy elsewhere), or
+// a player's car (its PlayerId: the car that player drives or left parked,
+// its copy on every other game). A receiver that does not find it falls back
+// to the position that comes with it.
+enum class TargetKind : std::uint8_t {
+  None = 0,
+  Npc = 1,
+  Entity = 2,
+  Player = 3,
+  Traffic = 4,
+  Car = 5
+};
 struct TargetRef {
   TargetKind kind{};
-  std::uint64_t id{}; // NpcId, EntityID hash or PlayerId
+  std::uint64_t id{}; // NpcId, EntityID hash, PlayerId, TrafficId or the car's PlayerId
   friend bool operator==(const TargetRef &, const TargetRef &) = default;
 };
 
@@ -2891,11 +2943,12 @@ inline constexpr std::uint8_t kBreachRemote = 1; // the Breach Protocol quickhac
 inline constexpr std::uint8_t kBreachFailed = 2; // the minigame was lost: the network is alerted
 inline constexpr std::uint8_t kBreachApply = 4;  // host to the other games: granted, apply it
 inline constexpr std::uint8_t kBreachFlags = 7;
-struct Breach {                        // Event channel
-  PlayerId player{};                   // who breached: set by the host from the connection
-  std::uint64_t entity{};              // the access point's static id (0: none, an NPC's own squad)
-  std::uint64_t cls{};                 // its persistent state's class
-  NpcId npc{};                         // the NPC breached through the quickhack (0: none)
+struct Breach {           // Event channel
+  PlayerId player{};      // who breached: set by the host from the connection
+  std::uint64_t entity{}; // the access point's static id (0: none, an NPC's own squad)
+  std::uint64_t cls{};    // its persistent state's class
+  NpcId npc{}; // the NPC breached through the quickhack (0: none); with `entity`, from the
+               // NPC's runner once another player breached it: that NPC's network, for them
   std::vector<std::uint64_t> programs; // the daemons uploaded (MinigameAction records)
   std::vector<std::uint64_t> traps;    // the traps the grid set off (MinigameTraps records)
   std::uint8_t flags{};                // kBreach*
@@ -3571,7 +3624,7 @@ HitTaken Snapped(HitTaken hit);
 inline constexpr std::uint8_t kDegradedChosen = 1; // the player's own tandem.ini switch
 inline constexpr std::uint8_t kDegradedCore = 2;   // co-op cannot be right without it
 inline constexpr std::uint8_t kDegradedFlags = 3;
-inline constexpr std::size_t kMaxDegraded = 48;
+inline constexpr std::size_t kMaxDegraded = 64;
 inline constexpr std::size_t kMaxDegradedId = 32;
 struct DegradedEntry {
   std::string id; // degraded::Catalogue()'s, or one a newer build knows
@@ -3634,9 +3687,17 @@ bool Fits(const TrafficLights &lights);
 // `voContext` the VO context it overrides with (locVoiceoverContext, 5 the
 // engine's default), and every proxy says that very variation. A context
 // line carries none of them.
+// kVoiceLine (protocol 55): a dialog line the engine started on the NPC
+// (a scene's, a voiceset's or a community chat's: the engine's
+// gameaudioeventsDialogLine queued on the entity, research story.md
+// §13.404): `context` is the line's string id, `voContext` its
+// locVoiceoverContext, `expression` its locVoiceoverExpression; every proxy
+// queues the same line on itself. Not with kVoiceTrigger.
 inline constexpr std::uint8_t kVoiceInVehicle = 1; // canPlayInVehicle
 inline constexpr std::uint8_t kVoiceTrigger = 2;   // a voice trigger (entTriggerVOEvent)
-inline constexpr std::uint8_t kVoiceFlags = kVoiceInVehicle | kVoiceTrigger;
+inline constexpr std::uint8_t kVoiceLine = 4;      // a dialog line (gameaudioeventsDialogLine)
+inline constexpr std::uint8_t kVoiceFlags = kVoiceInVehicle | kVoiceTrigger | kVoiceLine;
+inline constexpr std::uint8_t kVoExpressionMax = 11;       // Vo_Expression_Helmet, the last
 inline constexpr std::uint8_t kVoContextMinorActivity = 3; // the last before the default
 inline constexpr std::uint8_t kVoContextDefault = 5;       // Default_Vo_Context
 inline constexpr std::uint16_t kNpcVoiceMaxDelayMs = 10'000;
@@ -3650,12 +3711,15 @@ struct NpcVoice {
   std::uint8_t flags{};       // kVoice*
   std::uint16_t variation{};  // kVoiceTrigger: triggerVariationIndex
   std::uint16_t variations{}; // kVoiceTrigger: triggerVariationNumber
-  std::uint8_t voContext{};   // kVoiceTrigger: overridingVoContext (kVoContext*)
+  std::uint8_t voContext{};   // kVoiceTrigger: overridingVoContext; kVoiceLine: the
+                              // line's context (kVoContext*)
+  std::uint8_t expression{};  // kVoiceLine: locVoiceoverExpression (protocol 55)
   friend bool operator==(const NpcVoice &, const NpcVoice &) = default;
 };
 // A context, a delay within kNpcVoiceMaxDelayMs, flags this version knows;
-// a variation and a VO context (one locVoiceoverContext knows) only on a
-// trigger.
+// a variation only on a trigger, a VO context (one locVoiceoverContext
+// knows) on a trigger or a line, an expression (at most kVoExpressionMax)
+// only on a line, never both a trigger and a line.
 bool Fits(const NpcVoice &voice);
 
 // Where and how a dead or knocked-out NPC's body came to rest (appended,
@@ -3725,10 +3789,22 @@ bool Fits(const OwnCar &car);
 // late joiners, in the story digest, an explicit "none" in a story resync,
 // as WorldPrefabs. A guest grouped with the host shows the host's phase on
 // its own pins and credits what it saw done; nothing reaches its save.
+// `active` (protocol 55): the pins of the host's world that have no phase and
+// show only while their activity runs (Dogtown's airdrops and El Capitan's
+// car deliveries, variant Zzz09_CourierSandboxActivityVariant, research
+// story.md §13.168), each by its journal path hash and where it stands;
+// sorted by marker, each once, no 0. A grouped guest's map shows them.
 inline constexpr std::size_t kMaxOpenWorldDone = 512;
+inline constexpr std::size_t kMaxOpenWorldActive = 8;
+struct OpenWorldActive {
+  std::uint32_t marker{};
+  Vec3 position;
+  friend bool operator==(const OpenWorldActive &, const OpenWorldActive &) = default;
+};
 struct OpenWorldDone {
   PlayerId player{}; // whose world (the host): set by the host's endpoint
   std::vector<std::uint32_t> markers;
+  std::vector<OpenWorldActive> active;
   friend bool operator==(const OpenWorldDone &, const OpenWorldDone &) = default;
 };
 
@@ -3746,17 +3822,19 @@ struct OpenWorldDone {
 // no other game's word about it (props::Speakers, first word wins, until
 // kPropHoldUs after its last).
 
-// One moving prop in a PropStates: 33 bytes. Orientation and velocity are
-// packed as a TrafficEntry's (traffic::PackOrientation, PackVelocity).
+// One moving prop in a PropStates: 39 bytes. Orientation and velocity are
+// packed as a TrafficEntry's (traffic::PackOrientation, PackVelocity), its spin
+// in steps of props::kSpinStep rad/s.
 struct PropEntry {
   std::uint64_t entity{};
   std::uint8_t part{};
   Vec3 position;
   std::array<std::int16_t, 3> orientation{};
   std::array<std::int16_t, 3> velocity{};
+  std::array<std::int16_t, 3> spin{}; // its rotation speed, world axes (props::PackSpin)
   friend bool operator==(const PropEntry &, const PropEntry &) = default;
 };
-// At 10 Hz a full packet is 16 props: under 5 kB/s however many fly.
+// At 10 Hz a full packet is 16 props: under 7 kB/s however many fly.
 inline constexpr std::size_t kMaxPropsPerState = 16;
 struct PropStates {       // State channel, ~10 Hz while any prop of ours moves
   PlayerId owner{};       // whose game simulates them: set by the host from the connection
@@ -4159,6 +4237,99 @@ struct WorldRewound {
 // A load counted (loads from 1).
 bool Fits(const WorldRewound &rewound);
 
+// What a guest's tracker cannot read from its own game (appended, protocol
+// 55; story-coop.md plan 5, story.md "Journal, tracker, markers"): the
+// host's objective counters ("3/5": the quest system's, no script setter,
+// JournalManager.GetObjectiveCurrentCounter) and its tracked objective's
+// pin on an entity its quest spawned (an NPC: a guest has it as a proxy,
+// another entity id; else where it is). Host to guests, Event channel, a
+// story message; the whole set each time, kept by the host (story::Record)
+// and said whole to a joiner and at a resync once the host's game said it,
+// an empty set too; a repeat changes nothing. Each list sorted by
+// objective, each objective once.
+struct ObjectiveCounter {
+  std::uint32_t objective{}; // the objective entry's path hash (GetEntryHash)
+  std::int32_t value{};      // its current counter on the host's game
+  friend bool operator==(const ObjectiveCounter &, const ObjectiveCounter &) = default;
+};
+struct QuestPin {
+  std::uint32_t objective{}; // the objective entry's path hash
+  std::uint32_t phase{};     // its phase entry's
+  NpcId npc{};               // the NPC the pin is on (0: another entity, or one not shared)
+  std::uint8_t variant{};    // gamedataMappinVariant of the host's pin
+  Vec3 position{};           // where it is on the host's game
+  friend bool operator==(const QuestPin &, const QuestPin &) = default;
+};
+inline constexpr std::size_t kMaxObjectiveCounters = 128, kMaxQuestPins = 8;
+struct QuestObjectives {
+  PlayerId player{}; // the host (stamped)
+  std::vector<ObjectiveCounter> counters;
+  std::vector<QuestPin> pins;
+  friend bool operator==(const QuestObjectives &, const QuestObjectives &) = default;
+};
+// Within its sizes, each list sorted by objective and each once, no
+// objective 0, every position finite.
+bool Fits(const QuestObjectives &objectives);
+// The host's story mark (appended, protocol 55; quest-carryover.md stage
+// A2, story-coop.md plan 7): how far its story is, for a joining guest's
+// note (carry::NoteFor: spoilers ahead, the ending, quests done pay nothing
+// again). Host to guests, Event channel, a story message; kept by the
+// host's story record and said to a joiner and at a resync; a repeat
+// changes nothing.
+inline constexpr std::uint8_t kProgressEnding = 1, // past the point of no return
+    kProgressEp1 = 2,                              // its story has begun Phantom Liberty
+    kProgressFlags = kProgressEnding | kProgressEp1;
+struct StoryProgress {
+  PlayerId player{};        // the host (stamped)
+  std::uint16_t mainDone{}; // main quests succeeded in its journal
+  std::uint8_t flags{};     // kProgress*
+  friend bool operator==(const StoryProgress &, const StoryProgress &) = default;
+};
+bool Fits(const StoryProgress &progress);
+// A guest's link went silent past the timeout and its place is kept for the
+// grace time (appended, protocol 55; session.md, "Away"): its id, its name
+// and its slot stay; whatever its game held, ran or did is let go as at a
+// leave, and its body goes from every game. `away` 0: it is back (a Hello
+// under its name within the grace time: the same id; its new game says its
+// look, seat and state again). Past the grace time it leaves (the roster
+// without it). Host to guests, Event channel, state: kept by each endpoint,
+// said to a joiner and in a players resync, a repeat applied nowhere.
+struct PlayerAway {
+  PlayerId player{};
+  std::uint8_t away{1}; // 1 away, 0 back
+  friend bool operator==(const PlayerAway &, const PlayerAway &) = default;
+};
+// A player id of the session's range and a known `away`.
+bool Fits(const PlayerAway &away);
+// A ledger death's body at rest (appended, protocol 55; regions.md, "The
+// death ledger"): its owner's CorpsePose, named by the placed NPC's entity
+// every game knows (an NPC id means nothing to a game that never saw it), so
+// a game that lays that death's body later (linked or joined since) lays it
+// as the owner's lies. Host to everyone, the newest of each death kept with
+// the ledger for late joiners (Event channel). Idempotent: the same pose
+// again lays nothing anew.
+struct DeathPose {
+  std::uint64_t entity{};          // the ledger's entity (NpcDeath::entity)
+  Vec3 position;                   // the corpse's world position
+  float yaw{};                     // its heading, radians
+  std::vector<RagdollBody> bodies; // as CorpsePose's
+  friend bool operator==(const DeathPose &, const DeathPose &) = default;
+};
+// An entity, finite numbers, 1 to kMaxRagdollBodies bodies.
+bool Fits(const DeathPose &pose);
+// An NPC netrunner's hack on a V (PlayerHack) ran to its end on that V's
+// game (its upload full, UploadFromNPCToPlayerListener
+// .OnStatPoolMaxValueReached): the owner signals HackingCompleted to its
+// netrunner, as the game does there, which ends its AI's hack action
+// (AISubActionQuickHack waits for that signal; without it the netrunner
+// stood hacking). A trace says HackTraced too. Combat path, to the NPC's
+// owner; a one-shot.
+struct HackDone {
+  PlayerId player{}; // the hacked V's: set by the host from the connection
+  NpcId npc{};       // the netrunner
+  friend bool operator==(const HackDone &, const HackDone &) = default;
+};
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4184,7 +4355,8 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
+    StoryProgress, PlayerAway, DeathPose, HackDone>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4195,7 +4367,7 @@ bool operator==(const Message &a, const Message &b);
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
 // WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes,
-// NoReturn):
+// NoReturn, QuestObjectives, StoryProgress):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),

@@ -561,9 +561,9 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   areas (`SecurityAreaControllerPS.AreaEntered`/`AreaExited`: one
   `m_isPlayerInside` per area in a persistent state, which a puppet leaving
   would clear while V is inside) and the senses' breach detection
-  (`OnSecurityAreaCrossingPerimeter`, "breacher is not player"): a trespass
-  is the security system's state (blacklist, alarm), which needs an owner
-  of its own first; NPCs still see a trespassing puppet by their senses.
+  (`OnSecurityAreaCrossingPerimeter`, "breacher is not player"): a
+  puppet's crossing is told to the area's security system by the game
+  that runs the area instead (`police.md`, "Security areas").
   `NPCPuppet.CheckNPCKilledThrowingGrenade`: the local player's "Denied"
   achievement, never a guest's kill. `MechanicalImpactComponent
 .FilterOutVehicleImpact`: a car's hit on an NPC is its driver's game's
@@ -670,11 +670,31 @@ NPC's own voice. A proxy has no brain to start them.
   our own game's audio picks for a proxy cannot be held back (an event)
   and is heard beside the owner's: counted (`a proxy's own` in the
   report; the first logged) to learn whether it happens.
+- **Dialog lines the engine starts** (protocol 55, not run in game): a
+  line of a scene the owner's game runs on its NPC (a community chat, a
+  voiceset's or a street story's scene, a quest scene no player is in)
+  reaches the NPC as a third event, the audio's `DialogLineEvent`
+  (`gameaudioeventsDialogLine`, queued on the speaker by the scene
+  system's line handler: research `story.md` §13.404). A third handler
+  (`OnTandemDialogLine`) queues each (`QueueNpcLine`, queue only; a V's
+  line, `isPlayer`, is left out); the tick sends one of our shared NPCs'
+  as `NpcVoice` with `kVoiceLine` (`context` the line's string id,
+  `voContext` and `expression` its own), under the same limits; every
+  proxy queues the same `DialogLineEvent` on itself, so its own voice
+  says it in its game's language and the game's chatter widget shows it.
+- **One voice a line**: a line can reach a body by several paths (scene
+  replay's `SceneLine` and the owner's `NpcVoice` line for the host's
+  scenes, a listen-in's `ListenLine`, the engine's own scene on a proxy).
+  Each game keeps the lines voiced in the last 30 s
+  (`presence::HeardLines`, `TandemPresence.FirstVoicing`): the first path
+  voices it, the others leave it (`Scenes.reds` `OnVoice`, `Listen.reds`
+  `Voice`, `NpcVoices.reds` `SaySpoken`); a line we voiced from another
+  game's word is never sent back (`SendSpoken`).
 - **Not covered**: `answeringEntityID` (a squad's reply to another NPC:
   sent with none) and the trigger event's 20 unnamed bytes (`+0x50`, from
-  the audio system's request: left zero, §13.172). Scene lines are scene
-  replay's (`SceneLine`, the dialog line event queued on the speaker's
-  proxy: `scene-replay.md`), barks of a scene too.
+  the audio system's request: left zero, §13.172). Scene lines are also
+  scene replay's (`SceneLine`, the dialog line event queued on the
+  speaker's proxy: `scene-replay.md`), with their subtitles and timing.
 - **Their subtitles** are each game's own: the chatter widget
   (`ChattersGameController`) shows an overheard line from the same
   `UIGameData.ShowDialogLine` board the game fills when a voice plays, by
@@ -750,9 +770,12 @@ and frame. Same message and wire form; the receiving side is unchanged.
   V does (provoking a gang, crimes) changes that NPC's attitude to that V
   only, per NPC and per player, by the game's own rules. Done (2026-11-18,
   to verify in game with scenario `puppet-attitude`): see Inside the
-  plugin. Known limits: a group seen only on devices (a turret's security
-  system with no NPC of its faction near) keeps the record's default
-  attitude unless the declared relations took; a group relation V's own deeds change (if a provocation or a
+  plugin. A group seen only on devices (a turret's security system with no NPC
+  of its faction near) is followed too: every 2 s the groups of the
+  cameras and turrets within 60 m of V or a puppet, and of their security
+  systems, join those seen on NPCs (`TandemDevices.SensorGroupsNear`);
+  per-NPC attitudes a quest sets towards V are copied onto each puppet
+  (`CopyAgents`) and from there to the proxies (`NpcAttitude`). Known
+  limit: a group relation V's own deeds change (if a provocation or a
   security breach by V changes a group relation, not a per-NPC attitude)
-  reaches the puppets too; per-NPC attitudes a quest sets towards V are
-  not copied.
+  reaches the puppets too.

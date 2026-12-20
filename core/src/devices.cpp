@@ -208,20 +208,33 @@ std::optional<BreachHolds::Decision> BreachHolds::Answer(const proto::BreachResu
     if (waiting == held->waiting.end())
       continue;
     held->waiting.erase(waiting);
-    Decision decision{.hold = held->hold, .answered = true};
-    if (result.verdict == proto::BreachVerdict::Granted) {
-      // Ours for one of them: the breach stands, whatever the others say.
-      decision.paid = true;
-    } else {
+    // Someone was first on one of them: vanilla offers no breach of a
+    // device any of whose networks is breached (NetworkBreachedPrereq,
+    // ScriptableDeviceComponentPS.IsBreached), so the minigame pays nothing.
+    // The first refusal names who.
+    if (result.verdict != proto::BreachVerdict::Granted && !held->refused) {
+      held->refused = true;
       held->by = result.by;
-      if (!held->waiting.empty())
-        return std::nullopt; // its other networks may still be ours
-      decision.by = held->by;
     }
+    // Settled once every network it reached is answered: an answer left
+    // waiting would settle a later hold of the same network.
+    if (!held->waiting.empty())
+      return std::nullopt;
+    const Decision decision{.hold = held->hold,
+                            .paid = !held->refused,
+                            .by = held->refused ? held->by : proto::kNoPlayer,
+                            .answered = true};
     m_holds.erase(held);
     return decision;
   }
   return std::nullopt;
+}
+
+// A hold settled without every answer: paid as alone, unless a refusal was
+// heard already.
+static BreachHolds::Decision Unanswered(std::uint32_t hold, bool refused, proto::PlayerId by) {
+  return {
+      .hold = hold, .paid = !refused, .by = refused ? by : proto::kNoPlayer, .answered = refused};
 }
 
 std::vector<BreachHolds::Decision> BreachHolds::Expire(std::uint64_t nowUs) {
@@ -229,7 +242,7 @@ std::vector<BreachHolds::Decision> BreachHolds::Expire(std::uint64_t nowUs) {
   std::erase_if(m_holds, [&](const Held &held) {
     if (nowUs < held.sinceUs || nowUs - held.sinceUs < kBreachHoldUs)
       return false;
-    out.push_back({.hold = held.hold, .paid = true});
+    out.push_back(Unanswered(held.hold, held.refused, held.by));
     return true;
   });
   return out;
@@ -238,7 +251,7 @@ std::vector<BreachHolds::Decision> BreachHolds::Expire(std::uint64_t nowUs) {
 std::vector<BreachHolds::Decision> BreachHolds::End() {
   std::vector<Decision> out;
   for (const auto &held : m_holds)
-    out.push_back({.hold = held.hold, .paid = true});
+    out.push_back(Unanswered(held.hold, held.refused, held.by));
   m_holds.clear();
   return out;
 }
@@ -519,10 +532,21 @@ std::uint16_t ToldFlags(std::uint16_t flags, float endedAgoS) {
   return ended ? static_cast<std::uint16_t>(flags & ~proto::kDeviceGlitching) : flags;
 }
 
-bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault) {
-  const std::uint16_t compared =
+bool Matches(std::uint16_t flags, std::uint16_t wanted, bool exposedByDefault, bool canPause) {
+  std::uint16_t compared =
       exposedByDefault ? static_cast<std::uint16_t>(~proto::kDeviceExposed) : 0xFFFF;
+  if (!canPause)
+    compared &= static_cast<std::uint16_t>(~proto::kDevicePaused);
   return (flags & compared) == (wanted & compared);
+}
+
+bool ClosesItself(bool automaticDoor, std::uint16_t flags, std::uint16_t wanted) {
+  return automaticDoor && (flags & proto::kDeviceOpen) == 0 && (wanted & proto::kDeviceOpen) != 0 &&
+         (flags | proto::kDeviceOpen) == wanted;
+}
+
+bool CameraFeeds(bool combat, bool on, bool turned, float sinceFedS) {
+  return combat && on && !turned && (sinceFedS >= kCameraFeedS || sinceFedS < 0.f);
 }
 
 bool TellsHack(std::int32_t kind, bool started, bool byOurV) {

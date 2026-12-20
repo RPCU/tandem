@@ -89,7 +89,8 @@ enum Kind : std::int32_t {
   kBoss = 16,
   kScriptedKill = 17,
   kNpcRarity = 18,
-  kNpcDefeat = 19
+  kNpcDefeat = 19,
+  kHackDone = 20
 };
 
 proto::Vec3 Vec(const Red::Vector4 &v) { return {v.X, v.Y, v.Z}; }
@@ -181,6 +182,8 @@ TandemFightEvent EventOf(const proto::Message &message) {
            .attack = Red::TweakDBID(weak->record)};
   } else if (const auto *traced = std::get_if<proto::HackTraced>(&message)) {
     out = {.kind = kTraced, .npc = traced->npc, .player = traced->player};
+  } else if (const auto *done = std::get_if<proto::HackDone>(&message)) {
+    out = {.kind = kHackDone, .npc = done->npc, .player = done->player};
   } else if (const auto *defeat = std::get_if<proto::NpcDefeat>(&message)) {
     out = {.kind = kNpcDefeat, .npc = defeat->npc, .player = defeat->by};
   } else if (const auto *kill = std::get_if<proto::ScriptedKill>(&message)) {
@@ -345,6 +348,11 @@ struct TandemFight : Red::IScriptable {
   static void SendTraced(std::uint32_t npc) {
     if (npc != 0)
       Combat::Get().Send(proto::HackTraced{.npc = npc});
+  }
+  // NPC `npc`'s hack on our V ran to its end: its owner ends its AI's hack.
+  static void SendHackDone(std::uint32_t npc) {
+    if (npc != 0)
+      Combat::Get().Send(proto::HackDone{.npc = npc});
   }
   // Owner: one of our bosses' scripted state (bosses.md): its health
   // (fraction), the status effects its scripts read (any order: sorted
@@ -617,6 +625,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(SendDefended);
   RTTI_METHOD(SendWeakSpot);
   RTTI_METHOD(SendTraced);
+  RTTI_METHOD(SendHackDone);
   RTTI_METHOD(SendBossState);
   RTTI_METHOD(BossEffects);
   RTTI_METHOD(BossSpots);

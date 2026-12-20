@@ -17,6 +17,20 @@ namespace tandem::proto {
 // variant compiles std::variant's emplace for every alternative.
 static_assert(std::variant_size_v<MessageVariant> <= 256, "a message's id is one byte");
 
+// OpenWorldDone.active: each once, sorted by marker, no 0, where it stands.
+static bool ActiveValid(const std::vector<OpenWorldActive> &active) {
+  if (active.size() > kMaxOpenWorldActive)
+    return false;
+  for (std::size_t i = 0; i < active.size(); ++i) {
+    const auto &pin = active[i];
+    if (pin.marker == 0 || (i > 0 && active[i - 1].marker >= pin.marker) ||
+        !std::isfinite(pin.position.x) || !std::isfinite(pin.position.y) ||
+        !std::isfinite(pin.position.z))
+      return false;
+  }
+  return true;
+}
+
 bool WetnessFits(float wetness) {
   return wetness == kNoWetness || (std::isfinite(wetness) && wetness >= 0.f && wetness <= 1.f);
 }
@@ -94,6 +108,35 @@ bool Fits(const NoReturn &passed) {
 
 bool Fits(const WorldRewound &rewound) { return rewound.loads != 0; }
 
+bool Fits(const QuestObjectives &objectives) {
+  const auto &counters = objectives.counters;
+  const auto &pins = objectives.pins;
+  if (counters.size() > kMaxObjectiveCounters || pins.size() > kMaxQuestPins)
+    return false;
+  const auto byObjective = [](const auto &a, const auto &b) { return a.objective >= b.objective; };
+  if (std::ranges::adjacent_find(counters, byObjective) != counters.end() ||
+      std::ranges::adjacent_find(pins, byObjective) != pins.end())
+    return false;
+  if (std::ranges::any_of(counters, [](const auto &c) { return c.objective == 0; }))
+    return false;
+  return std::ranges::none_of(pins, [](const QuestPin &pin) {
+    return pin.objective == 0 || !std::isfinite(pin.position.x) || !std::isfinite(pin.position.y) ||
+           !std::isfinite(pin.position.z);
+  });
+}
+
+bool Fits(const StoryProgress &progress) { return (progress.flags & ~kProgressFlags) == 0; }
+
+bool Fits(const PlayerAway &away) {
+  return away.player != kNoPlayer && away.player <= kMaxPlayerId && away.away <= 1;
+}
+
+bool Fits(const DeathPose &pose) {
+  return pose.entity != 0 && std::isfinite(pose.position.x) && std::isfinite(pose.position.y) &&
+         std::isfinite(pose.position.z) && std::isfinite(pose.yaw) && !pose.bodies.empty() &&
+         pose.bodies.size() <= kMaxRagdollBodies;
+}
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -128,11 +171,20 @@ bool Fits(const ListenLine &line) {
 }
 
 bool Fits(const NpcVoice &voice) {
-  return voice.context != 0 && voice.delayMs <= kNpcVoiceMaxDelayMs &&
-         (voice.flags & ~kVoiceFlags) == 0 &&
-         ((voice.flags & kVoiceTrigger) != 0
-              ? voice.voContext <= kVoContextMinorActivity || voice.voContext == kVoContextDefault
-              : voice.variation == 0 && voice.variations == 0 && voice.voContext == 0);
+  const bool trigger = (voice.flags & kVoiceTrigger) != 0;
+  const bool line = (voice.flags & kVoiceLine) != 0;
+  const bool knownContext =
+      voice.voContext <= kVoContextMinorActivity || voice.voContext == kVoContextDefault;
+  if (voice.context == 0 || voice.delayMs > kNpcVoiceMaxDelayMs ||
+      (voice.flags & ~kVoiceFlags) != 0 || (trigger && line))
+    return false;
+  if (trigger)
+    return knownContext && voice.expression == 0;
+  if (line)
+    return knownContext && voice.expression <= kVoExpressionMax && voice.variation == 0 &&
+           voice.variations == 0;
+  return voice.variation == 0 && voice.variations == 0 && voice.voContext == 0 &&
+         voice.expression == 0;
 }
 
 bool Fits(const OwnCar &car) {
@@ -622,7 +674,10 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       given && given->effects.size() > kMaxNpcEffects)
     return std::nullopt;
   if (const auto *cars = std::get_if<TrafficStates>(&message);
-      cars && cars->cars.size() > kMaxTrafficPerState)
+      cars && (cars->cars.size() > kMaxTrafficPerState ||
+               std::ranges::any_of(cars->cars, [](const TrafficEntry &car) {
+                 return (car.lamps & ~kTrafficLamps) != 0;
+               })))
     return std::nullopt;
   if (const auto *set = std::get_if<TrafficSet>(&message); set && set->ids.size() > kMaxTrafficSet)
     return std::nullopt;
@@ -734,7 +789,16 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *passed = std::get_if<NoReturn>(&message); passed && !Fits(*passed))
     return std::nullopt;
+  if (const auto *pose = std::get_if<DeathPose>(&message); pose && !Fits(*pose))
+    return std::nullopt;
   if (const auto *rewound = std::get_if<WorldRewound>(&message); rewound && !Fits(*rewound))
+    return std::nullopt;
+  if (const auto *objectives = std::get_if<QuestObjectives>(&message);
+      objectives && !Fits(*objectives))
+    return std::nullopt;
+  if (const auto *progress = std::get_if<StoryProgress>(&message); progress && !Fits(*progress))
+    return std::nullopt;
+  if (const auto *away = std::get_if<PlayerAway>(&message); away && !Fits(*away))
     return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
@@ -779,7 +843,7 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       commit && (!Fits(commit->first) || !Fits(commit->second)))
     return std::nullopt;
   // Comms: kinds the receiver does not know, lists past their caps.
-  const auto target = [](const TargetRef &ref) { return ref.kind <= TargetKind::Player; };
+  const auto target = [](const TargetRef &ref) { return ref.kind <= TargetKind::Car; };
   if (const auto *mark = std::get_if<Mark>(&message);
       mark && (mark->kind > MarkKind::Target || !target(mark->target)))
     return std::nullopt;
@@ -829,7 +893,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       done &&
       (done->markers.size() > kMaxOpenWorldDone ||
        std::ranges::adjacent_find(done->markers, std::greater_equal<>{}) != done->markers.end() ||
-       std::ranges::find(done->markers, std::uint32_t{0}) != done->markers.end()))
+       std::ranges::find(done->markers, std::uint32_t{0}) != done->markers.end() ||
+       !ActiveValid(done->active)))
     return std::nullopt;
   if (const auto *world = std::get_if<HostWorld>(&message);
       world &&
@@ -949,6 +1014,8 @@ bool IsStory(const Message &message) {
          std::holds_alternative<HostWorld>(message) ||
          std::holds_alternative<HostWorldNodes>(message) ||
          std::holds_alternative<NoReturn>(message) ||
+         std::holds_alternative<QuestObjectives>(message) ||
+         std::holds_alternative<StoryProgress>(message) ||
          (message.index() >= kId<SceneState> && message.index() <= kId<SceneLine>) ||
          std::holds_alternative<VehicleUnlock>(message);
 }
@@ -963,13 +1030,14 @@ bool IsCombat(const Message &message) {
          std::holds_alternative<ThrowPath>(message) || std::holds_alternative<NpcPlaced>(message) ||
          std::holds_alternative<NpcDeath>(message) || std::holds_alternative<Race>(message) ||
          std::holds_alternative<WeakSpotHit>(message) ||
-         std::holds_alternative<HackTraced>(message) ||
+         std::holds_alternative<HackTraced>(message) || std::holds_alternative<HackDone>(message) ||
          std::holds_alternative<TrafficLights>(message) ||
          std::holds_alternative<CorpsePose>(message) ||
          std::holds_alternative<BossState>(message) ||
          std::holds_alternative<NpcAttitude>(message) ||
          std::holds_alternative<NpcRarity>(message) || std::holds_alternative<NpcDefeat>(message) ||
          std::holds_alternative<WorldRewound>(message) ||
+         std::holds_alternative<DeathPose>(message) ||
          std::holds_alternative<ScriptedKill>(message);
 }
 
@@ -1182,7 +1250,12 @@ const char *NameOfKind(std::size_t kind) {
                                    "PropRefused",
                                    "NpcDefeat",
                                    "NoReturn",
-                                   "WorldRewound"};
+                                   "WorldRewound",
+                                   "QuestObjectives",
+                                   "StoryProgress",
+                                   "PlayerAway",
+                                   "DeathPose",
+                                   "HackDone"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

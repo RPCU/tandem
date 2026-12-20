@@ -6,6 +6,11 @@
 // The natives the listener asks, as core answers them (listen::Hears: the
 // voice within 40 m, the subtitle within 20 m).
 public abstract class VmStubsListen {
+  // No voice tone said: each V's line in its body's recording.
+  public static func TandemNative_RemoteVoice(player: Uint32) -> Int32 {
+    return 0;
+  }
+
   public static func TandemStory_ListenHears(metres: Float) -> Int32 {
     if metres < 0.0 {
       return 0;
@@ -20,6 +25,25 @@ public abstract class VmStubsListen {
 
   public static func TandemStory_VoiceGender(event: ref<IScriptable>, body: Int32) -> Bool {
     return false;
+  }
+
+  // A V's line on its puppet's face: the plugin's (engine/lipsync.cpp).
+  public static func TandemStory_LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, body: Int32, seek: Float, voiceLanguage: String) -> Void {
+    TandemVmSetInt("lipsyncs", TandemVmGetInt("lipsyncs") + 1);
+  }
+
+  public static func TandemStory_LipsyncStop(speaker: EntityID, line: Uint64) -> Void {
+    TandemVmSetInt("lipsync stops", TandemVmGetInt("lipsync stops") + 1);
+  }
+
+  // The voice language: not read here (the plugin's stub takes "").
+  public static func UserSettings_GetVar(groupPath: CName, varName: CName) -> ref<ConfigVar> {
+    return null;
+  }
+
+  // Each line heard for the first time (presence::HeardLines).
+  public static func TandemPresence_FirstVoicing(line: Uint64) -> Bool {
+    return true;
   }
 
   public static func TandemSync_Players() -> array<TandemSyncPlayer> {
@@ -89,6 +113,8 @@ public class TandemVmTestListen {
   public static func TestHeardByDistance() -> Void {
     VmScene.Reset();
     TandemVmSetInt("fallbacks", 0);
+    TandemVmSetInt("lipsyncs", 0);
+    TandemVmSetInt("lipsync stops", 0);
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let puppet = VmScene.Npc(7002ul, t"Character.Puppet", new Vector4(0.0, 10.0, 0.0, 1.0));
     let story = new VmListenStory();
@@ -131,12 +157,14 @@ public class TandemVmTestListen {
     // Its hub holds it: read, not chosen here; said once.
     listen.OnEvent(TandemVmTestListen.Event(71, 2, 81ul, 0.0, ""));
     listen.OnEvent(TandemVmTestListen.Event(71, 2, 81ul, 0.0, ""));
-    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 3, "listen hub once, beside two v lipsync");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "listen hub once");
+    TandemVmEqualInt(TandemVmGetInt("lipsyncs"), 2, "each line of its V on its puppet's face");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "listen hub: Alan's conversation"), "the hub's fallback");
 
     // Over: its voices stop, its subtitles go, nothing of it stays.
     listen.OnEvent(TandemVmTestListen.Event(72, 0, 0ul, 0.0, ""));
     TandemVmEqualStr(listen.Report(), "listen: ours play 0 (0 bodies, 0 faces read); listening to 0 conversation(s), 0 actor(s), 0 voice(s)", "nothing stays");
     TandemVmAssert(ArraySize(story.vmDialogue.vmHidden) >= 2, "its subtitles hidden");
+    TandemVmAssert(TandemVmGetInt("lipsync stops") >= 2, "its lines' clips stopped with their voices");
   }
 }

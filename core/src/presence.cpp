@@ -373,6 +373,12 @@ PlateLook NameplateLookOf(float distance, Nameplates mode) {
   return {1.f + (kNameplateFarOpacity - 1.f) * far, 1.f + (kNameplateFarScale - 1.f) * far};
 }
 
+float StandingSignOpacity(Status status, float distance) {
+  if (status != Status::Menu && status != Status::Remote)
+    return 0.f;
+  return NameplateOpacity(distance);
+}
+
 void Flinch::Hit(float strength, const proto::Vec3 &direction, const proto::Vec3 &forward,
                  std::uint64_t nowUs) {
   strength = std::clamp(strength, 0.f, 1.f);
@@ -466,5 +472,27 @@ std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool 
   if (fighting)
     return driverSeat ? kSeatDeathDriverFighting : kSeatDeathThrown;
   return kSeatDeathSlumped;
+}
+} // namespace tandem::presence
+
+namespace tandem::presence {
+bool HeardLines::Heard(std::uint64_t line, std::uint64_t nowUs) const {
+  return line != 0 && std::ranges::any_of(m_heard, [&](const auto &entry) {
+           return entry.first == line && nowUs - entry.second < kWindowUs;
+         });
+}
+
+bool HeardLines::First(std::uint64_t line, std::uint64_t nowUs) {
+  if (line == 0)
+    return false;
+  if (Heard(line, nowUs))
+    return false;
+  std::erase_if(m_heard, [&](const auto &entry) {
+    return entry.first == line || nowUs - entry.second >= kWindowUs;
+  });
+  if (m_heard.size() >= kMax)
+    m_heard.erase(m_heard.begin());
+  m_heard.emplace_back(line, nowUs);
+  return true;
 }
 } // namespace tandem::presence

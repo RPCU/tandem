@@ -950,7 +950,8 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
 N` one die every N s and its body's rest follow 1 s later
   (`CorpsePose`, a ganger's ragdoll as one lay, where it stood); with
   `--voice-npcs`, `--voice-trigger NAME` also that voice trigger half a
-  period later (variation 1 to 3 of 3, `kVoiceTrigger`); `--status REC@FROM-TO[,REC@FROM-TO]` puts status effects on its V
+  period later (variation 1 to 3 of 3, `kVoiceTrigger`), `--voice-line ID`
+  that dialog line a quarter period later (`kVoiceLine`); `--status REC@FROM-TO[,REC@FROM-TO]` puts status effects on its V
   from FROM to TO s after another player is there (no TO: kept), sent as
   `StatusVisuals` for the others' puppet of it to show. Presence, cues,
   status visuals, non-twitch reactions and NPC voice lines it hears are

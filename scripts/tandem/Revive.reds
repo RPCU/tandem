@@ -84,6 +84,13 @@ public class TandemRevive {
   // reviver stops), and since when.
   private let m_reviver: Uint32;
   private let m_reviverAt: Float;
+  // Our V kneels (crouches, the game's own GameplayRestriction.ForceCrouch)
+  // while it holds a revive: every game sees it in our poses.
+  private let m_kneeling: Bool;
+  // Downed partners' puppets lying in a workspot (no pose stream here):
+  // whose, and the workspot player of each.
+  private let m_downPlayers: array<Uint32>;
+  private let m_downSpots: array<ref<TandemSpot>>;
   private let m_revivers: array<Uint32>;
   // Since when nobody revives our downed V (it went down, the last revive
   // stopped): out after 120 s (TandemReviveRules.GivesUp).
@@ -282,7 +289,10 @@ public class TandemRevive {
       this.Unprotect(player);
       this.Vulnerable(player);
       this.KeepFromCar(player, false);
+      this.Kneel(player, false);
     }
+    ArrayClear(this.m_downPlayers);
+    ArrayClear(this.m_downSpots);
     this.m_listening = false;
     let none = EntityID.FromHash(0ul);
     this.m_seatCar = none;
@@ -316,8 +326,15 @@ public class TandemRevive {
     // quest's Immortal god mode (ours is refused, Second Heart's is
     // vanilla's rule, asked first), or a fist fight, whose blows leave V
     // its last point for the quest to end the fight on.
-    let kept = gods.HasGodMode(id, gameGodModeType.Immortal) || TandemContests.InFight(owner);
+    let kept = TandemRevive.KeptAlive(owner);
     return TandemReviveRules.AtFloor(pools.GetStatPoolValue(Cast<StatsObjectID>(id), gamedataStatPoolType.Health, true), kept);
+  }
+
+  // The game itself keeps our V alive at its floor: a quest's Immortal god
+  // mode or a fist fight's last point.
+  public static func KeptAlive(owner: wref<GameObject>) -> Bool {
+    let gods = GameInstance.GetGodModeSystem(owner.GetGame());
+    return gods.HasGodMode(owner.GetEntityID(), gameGodModeType.Immortal) || TandemContests.InFight(owner);
   }
 
   // (test) "god on" or "god immortal" in a session: our V under our Immortal
@@ -453,6 +470,64 @@ public class TandemRevive {
       this.WhileDown(player, others);
     } else {
       this.Revivals(player, others);
+    }
+    this.Kneel(player, this.m_holding != 0u);
+    this.DownedPoses(others);
+  }
+
+  // Our V kneels at a revive it holds, as the game crouches V (its
+  // ForceCrouch restriction, a sniper nest's): seen in our poses by every
+  // other game, the hold's own camera low in ours.
+  private func Kneel(player: ref<PlayerPuppet>, on: Bool) -> Void {
+    if Equals(on, this.m_kneeling) {
+      return;
+    }
+    this.m_kneeling = on;
+    if on {
+      StatusEffectHelper.ApplyStatusEffect(player, t"GameplayRestriction.ForceCrouch");
+    } else {
+      StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.ForceCrouch");
+    }
+    TandemNative.Log(s"revive: our V \(on ? "kneels at the revive" : "stands up from the revive")");
+  }
+
+  // Our V kneels at a revive (no save meanwhile: its crouch is the hold's).
+  public func Kneeling() -> Bool {
+    return this.m_kneeling;
+  }
+
+  // A downed or out partner's puppet on foot with no pose stream here lies
+  // in a workspot (core revive::DownedPose); up again, it gets up.
+  private func DownedPoses(others: array<Uint32>) -> Void {
+    for downedPlayer in others {
+      let want = TandemReviveRules.DownedPose(TandemNative.RemoteLife(downedPlayer), TDBID.IsValid(TandemNative.RemoteSeatVehicle(downedPlayer)));
+      let i = ArrayFindFirst(this.m_downPlayers, downedPlayer);
+      if want != 0ul && i < 0 {
+        ArrayPush(this.m_downPlayers, downedPlayer);
+        ArrayPush(this.m_downSpots, new TandemSpot());
+        i = ArraySize(this.m_downPlayers) - 1;
+        TandemNative.Log(s"revive: \(this.NameOf(downedPlayer))'s puppet lies down in workspot \(want) (no pose stream here)");
+      }
+      if i >= 0 {
+        let body = this.PuppetOf(downedPlayer) as ScriptedPuppet;
+        if IsDefined(body) {
+          this.m_downSpots[i].Step(this.m_game, body, downedPlayer, want, -1, this.m_now, s"revive: downed puppet \(downedPlayer)");
+        }
+      }
+    }
+    // Up again and out of the workspot, or gone: done with it.
+    let i = ArraySize(this.m_downPlayers) - 1;
+    while i >= 0 {
+      let p = this.m_downPlayers[i];
+      let spot = this.m_downSpots[i];
+      if !ArrayContains(others, p) || (spot.state == 0 && TandemNative.RemoteLife(p) == 0) {
+        if ArrayContains(others, p) {
+          TandemNative.Log(s"revive: \(this.NameOf(p))'s puppet is up from its workspot");
+        }
+        ArrayErase(this.m_downPlayers, i);
+        ArrayErase(this.m_downSpots, i);
+      }
+      i -= 1;
     }
   }
 
@@ -2312,6 +2387,23 @@ public class TandemRevive {
       if this.m_holding == 0u {
         TandemNative.Log("revive hold: nobody down");
       }
+    } else if Equals(command, "revive kept fight") || Equals(command, "revive kept off") {
+      // (test) our V in a fist fight (the game's GameplayRestriction.
+      // FistFight, Beat on the Brat's): the game keeps it at its last point,
+      // it never goes down (AtFloor); "off": the fight over, health back.
+      let stats = Cast<StatsObjectID>(player.GetEntityID());
+      if Equals(command, "revive kept fight") {
+        StatusEffectHelper.ApplyStatusEffect(player, TandemContests.FightEffect());
+        TandemNative.Log("revive kept: our V in a fist fight (test)");
+      } else {
+        StatusEffectHelper.RemoveStatusEffect(player, TandemContests.FightEffect());
+        GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(stats, gamedataStatPoolType.Health, 100.0, null, true);
+        TandemNative.Log("revive kept: the fight over, our V's health back (test)");
+      }
+    } else if Equals(command, "revive floor") {
+      // (test) our V's health at the floor a fight's blows leave it at (1 %).
+      GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, 1.0, null, true);
+      TandemNative.Log(s"revive floor: our V's health to 1 % (kept by the game: \(TandemRevive.KeptAlive(player)))");
     } else if Equals(command, "revive fresh") {
       // (test) as if our V had never been revived: the next fall is a
       // revivable down, not out (the 300 s cooldown of an earlier test).

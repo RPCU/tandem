@@ -40,6 +40,26 @@ proto::Elsewhere Sanitized(proto::Elsewhere state);
 // Worlds whose start leaves the body behind, teleport or not.
 bool LeavesBody(proto::Place place);
 
+// A player plays as Johnny in place (a takeover in the city, "Johnny
+// drives"): the others see Johnny's body where V's stands, not V. One taken
+// away from its body (a flashback: moved) is not here at all; one whose
+// body was left sitting or lying shows that body, V's.
+bool WearsJohnny(proto::Place place, std::uint8_t flags);
+
+// Another player's puppet as Johnny, each look at it: `wears` what its
+// state says now (WearsJohnny), `shown` whether its body is Johnny's,
+// `leaving` the seconds since his glitch out began (negative: none). His
+// glitch out plays kJohnnyLeaveSeconds before V's body is built again.
+inline constexpr float kJohnnyLeaveSeconds = 0.3f;
+enum class JohnnyStep : std::uint8_t {
+  Keep = 0,
+  Wear = 1,      // build Johnny's body; it glitches in once there
+  GlitchOut = 2, // play his glitch out, begin leaving
+  BackToV = 3,   // build their V's body again
+  Stay = 4,      // Johnny again while leaving: the leave is off
+};
+JohnnyStep JohnnyStepOf(bool wears, bool shown, float leaving);
+
 // One sample of our V, every state sent (30 Hz).
 struct Sample {
   std::uint64_t timeUs{};

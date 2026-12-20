@@ -115,8 +115,24 @@ signals dropped`: more than 4096 held, or a give-back that could not
     sounds) and tracked quest; quest pins follow the journal. Shown only on
     a frozen guest; any other game sees the host's tracked objective as its
     shared waypoint, "NAME's objective" (`WaypointKind::Objective`,
-    [`comms.md`](comms.md) decision 4). Entity-bound pins and objective
-    counters: step 2.
+    [`comms.md`](comms.md) decision 4). What the mirror cannot carry by
+    entry states (`Objectives.reds`, `proto::QuestObjectives`, protocol
+    55): the host's objective counters (the quest system's, no script
+    setter: the host reads `GetObjectiveCurrentCounter` of each active
+    objective with a counter, on the journal's `Counter` callback and twice
+    a second, and says the whole set when `story::ObjectivesNews`); a
+    guest's tracker, quest details and journal show the host's counter
+    (wraps of `QuestTrackerObjectiveLogicController.SetData`,
+    `QuestDetailsObjectiveController.Setup`,
+    `ABaseQuestObjectiveWrapper.Init`, which only read). The tracked
+    objective's pin on an entity its quest spawned (a dynamic NPC or entity
+    pin: on a guest that entity is a proxy, another entity id, or nothing):
+    the host says where it is and the NPC it is on; a guest whose own pin of
+    that objective is not within 10 m of it gets one of ours
+    (`Mappins.QuestDynamicMappinDefinition`, the host's variant) on the
+    NPC's proxy, else at the place, which takes the game's own pin's
+    tracking (`story::PinFor`, `SetMappinTrackingAlternative`). Host
+    state: in the story digest and the joiner's resync.
   - _Calls and texts_ (`Phone.reds`): the host's `PhoneSystem` phases go to
     every phone; a guest presents them through its own `PhoneSystem`
     (ringtone, incoming widget, audio call with the caller's portrait) with
@@ -249,8 +265,19 @@ not drawn on …: WHY` once per reason. The widget has one cursor, the
     board touched then: a stand-in shown or closed while the game's own hub
     is active is on the widget alone, never written over the game's hubs
     (which took a vendor's options off for a frame at least; read offline
-    2026-12-16, not run). To see in game: the tag against
-    the game's own, the options of a timed hub. Test: `tandem-peer join
+    2026-12-16, not run). A timed hub (the game's own timer,
+    `ListChoiceHubData.timeProvider`) goes with its length and when it
+    began on the host clock (`proto::ChoiceHub` `timedSeconds`,
+    `timedStartUs`, `story::TimedStart`); a guest's stand-in, which has no
+    time provider, gets the game's own timer bar in its hub widget
+    (`DialogHubLogicController.TandemTimer`, as vanilla's `SetupTimeBar`),
+    run as far as the host's (`story::TimedProgress`); the host's game
+    closes it when it runs out (2026-12-19, not run: scenario
+    `story-probe-moment-timed`, the mock's story verb `timedhub`). Our hub
+    or its marks undrawn for a reason of ours (no choice widget, no hub of
+    that id, its options never spawned) past 3 s registers the fallback
+    `choice widget` once per hub (`story::ChoiceDrawFailed`); the log
+    lines stay. To see in game: the tag against the game's own. Test: `tandem-peer join
 --hover N` (the mock's cursor on option N of every hub), the story verb
     `hover ID INDEX` (the mock host's). The host's test hub (`cmd story
 hub`) is held until `story hub close` (the test reset drops it).
@@ -974,10 +1001,19 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
         §13.168) are never done, so no done set names them. Grouped, the
         host's game runs the drop (its NPCs and vehicles shared as any of
         its NPCs, its reward by the reward rule) while the guest's own
-        drops wait; the guest's map does not show where the host's drop
-        is (the active drop's journal entry, `sandbox_activities/sa_ep1_3*`,
-        is not mirrored), and whether the host's crate shows and opens on
-        the guest is not known (its quest's prefab and loot).
+        drops wait. **Where the host's drop is** (built 2026-12-20,
+        protocol 55, not run in game): every 10 s the host reads its
+        running pins (`openworld::IsRunningPin`: the courier variant in a
+        `sandbox_activities` folder, active and visible) and sends each (the active drop's journal entry,
+        `sandbox_activities/sa_ep1_3*`) by its journal path hash and position with its done set
+        (`OpenWorldDone.active`, at most 8, one way: `openworld::ActiveOf`);
+        a guest whose map shows the host's world (`Mirror::Active`, the
+        mirror's own `mirrored`) marks each as "NAME's activity"
+        (`OpenWorld-HostRunning`, the host's colour, `TandemComms
+.PlaceMarker`), unmarked when the host's drop ends, apart, or at
+        the leave (`openworld-dogtown` notes the lines). Whether the host's
+        crate shows and opens on the guest is not known (its quest's prefab
+        and loot).
       - A third player holding its region leads a world that sends no
         word: a guest grouped under it keeps its own pins. Two-player
         sessions never meet it, and with three it lasts only while that
@@ -998,14 +1034,10 @@ openworld.hpp`, `engine/mappins.cpp`, the freeze's activity class in
       `tools/game.sh cmd story
 activities`, `cmd story activity open|done|MARKER|track
 MARKER|untrack`.
-  - Not yet verified in game: scenarios `story-guest`, `story-join`, `story-host`, `story-johnny`,
-    `story-private`, `story-private-host`, `story-private-calls`, `story-session-items`,
-    `story-gigs-apart`, `story-restrict-guest`, `story-restrict-host`,
-    `spectate-guest`, `spectate-leave`, `spectate-host`, `spectate-ride`,
-    `spectate-missing`, `interact-guest-pickup`, `interact-guest-hostonly`, `interact-apart-own-gig`,
-    `prefabs-guest`, `prefabs-host`, `gates-guest`, `dialogue-marks-host`,
-    `dialogue-marks-guest`, `openworld-guest`, `openworld-host`,
-    `openworld-dogtown`, `openworld-dogtown-host`.
+  - Verified against the mock player (`coverage.md`, regression set): the
+    story, privacy, restriction, spectate, interaction, prefab, gate,
+    dialogue-mark and open-world scenarios of this page. Not yet verified
+    in game: `openworld-dogtown`, `openworld-dogtown-host`.
 
 ## Story probes
 
@@ -1283,7 +1315,7 @@ the join; `hostworld-save` the same after the player's save.
 
 ### Safety
 
-- `tandem.ini` `host_world = on|off` (on by default since 2026-11-30: the overlay crash of 2026-11-29, a guest dead 2–3 s after the overlay applied at exe+0x22ca442, is gone since #349, none in 26 runs; hostworld-crash-facts 5/5 on 8e5b337e, hostworld-leave 3/3 after #379 and #380): off, the guest keeps its own
+- `tandem.ini` `host_world = on|off` (on by default since 2026-11-30, on patch 2.50: the overlay crash of 2026-11-29, a guest dead 2–3 s after the overlay applied at exe+0x22ca442, was gone since #349, none in 26 runs; hostworld-crash-facts 5/5 on 8e5b337e, hostworld-leave 3/3 after #379 and #380, runs before those scenarios' current checks, which `coverage.md` records as not run; on 2.51 not run): off, the guest keeps its own
   world and the old leave steps (`leave`, `progression.md`). The test
   roles (`tools/game.sh role`) set it off, so every other scenario keeps
   its guest in its own world; the `hostworld-*` scenarios turn it on.

@@ -50,7 +50,8 @@ TEST_CASE("every message survives encoding") {
                         .revision = 3,
                         .body = Body::Female,
                         .look = {{0x1111, 0x2222}, {0x3333, 0x4444}},
-                        .items = {0x15e213846eULL}});
+                        .items = {0x15e213846eULL},
+                        .voice = Body::Male});
   RoundTrips(Held{.player = 2, .revision = 4, .right = 0x1234567890ULL, .left = 0});
   RoundTrips(Shot{.player = 2, .seq = 9, .hand = Hand::Left, .effect = 17});
   RoundTrips(
@@ -269,7 +270,9 @@ TEST_CASE("every message survives encoding") {
       .seq = 4,
       .timeUs = 5'000'000,
       .cars = {
-          {.id = 9, .position = {1, 2, 3}, .orientation = {1, -2, 3}, .velocity = {-4, 5, 6}}}});
+          {.id = 9, .position = {1, 2, 3}, .orientation = {1, -2, 3}, .velocity = {-4, 5, 6}},
+          {.id = 10,
+           .lamps = kTrafficBrake | kTrafficBlinkRight | kTrafficHorn | (kTrafficDoorOpen << 3)}}});
   RoundTrips(TrafficGone{.id = 9, .reason = kTrafficTaken, .player = 2});
   RoundTrips(TrafficStatus{.id = 9, .health = 0.25f, .flags = kTrafficBurning});
   RoundTrips(TrafficHit{.player = 2,
@@ -682,7 +685,13 @@ TEST_CASE("an appearance past its limits is refused") {
   {
     TrafficStates full;
     full.cars.resize(kMaxTrafficPerState);
-    CHECK(Encode(full).size() <= 28 * kMaxTrafficPerState + 24);
+    CHECK(Encode(full).size() <= 30 * kMaxTrafficPerState + 24);
+    // Lamps nobody knows: refused.
+    TrafficStates odd;
+    odd.cars.push_back({.id = 1, .lamps = 0x4000});
+    CHECK_FALSE(Decode(Encode(odd)).has_value());
+    odd.cars[0].lamps = kTrafficLamps;
+    CHECK(Decode(Encode(odd)).has_value());
     full.cars.resize(kMaxTrafficPerState + 1);
     CHECK_FALSE(Decode(Encode(full)).has_value());
     TrafficSet set;
@@ -1000,6 +1009,23 @@ TEST_CASE("the host's world nodes survive encoding, are a story message, and are
 TEST_CASE("open-world activities done survive encoding and are a story message") {
   RoundTrips(OpenWorldDone{.player = 1, .markers = {0x10, 0x8f3a5c2eU}});
   RoundTrips(OpenWorldDone{.player = 1});
+  RoundTrips(OpenWorldDone{.player = 1,
+                           .markers = {0x10},
+                           .active = {{.marker = 0x20, .position = {-1811.f, -2326.f, 40.5f}},
+                                      {.marker = 0x8f3a5c2eU, .position = {1.f, 2.f, 3.f}}}});
+  // Its running pins: sorted, each once, no 0, where they stand, a few.
+  CHECK_FALSE(Decode(Encode(OpenWorldDone{.active = {{.marker = 2}, {.marker = 1}}})).has_value());
+  CHECK_FALSE(Decode(Encode(OpenWorldDone{.active = {{.marker = 1}, {.marker = 1}}})).has_value());
+  CHECK_FALSE(Decode(Encode(OpenWorldDone{.active = {{.marker = 0}}})).has_value());
+  CHECK_FALSE(Decode(Encode(OpenWorldDone{
+                         .active = {{.marker = 1, .position = {std::nanf(""), 0.f, 0.f}}}}))
+                  .has_value());
+  OpenWorldDone drops;
+  for (std::uint32_t i = 0; i <= kMaxOpenWorldActive; ++i)
+    drops.active.push_back({.marker = i + 1});
+  CHECK_FALSE(Decode(Encode(drops)).has_value());
+  drops.active.pop_back();
+  CHECK(Decode(Encode(drops)).has_value());
   CHECK(IsStory(OpenWorldDone{}));
   CHECK(ChannelOf(OpenWorldDone{}) == Channel::Event);
   CHECK(std::string(NameOf(OpenWorldDone{})) == "OpenWorldDone");
@@ -1339,6 +1365,10 @@ TEST_CASE("devices: survive encoding, small, reliable, and only known states pas
                          .by = 3,
                          .how = kDeviceQuiet});
   RoundTrips(DeviceState{.entity = 1, .cls = 2, .status = kDeviceDisabled, .how = kDeviceAsk});
+  // A lift a quest holds; a quest's indestructible or invulnerable device
+  // (protocol 55).
+  RoundTrips(DeviceState{.entity = 3, .cls = 4, .flags = kDevicePaused | kDeviceInvulnerable});
+  RoundTrips(DeviceState{.entity = 3, .cls = 4, .flags = kDeviceIndestructible, .value = 0});
   RoundTrips(DeviceUse{.entity = 0x1122334455667788ULL,
                        .cls = 0x99AABBCCDDEEFF00ULL,
                        .status = kDeviceOn,
@@ -1366,7 +1396,7 @@ TEST_CASE("devices: survive encoding, small, reliable, and only known states pas
   // A status, a state bit or a way of travelling this version does not know.
   CHECK_FALSE(Decode(Encode(DeviceState{.status = 2})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceState{.status = -3})).has_value());
-  CHECK_FALSE(Decode(Encode(DeviceState{.flags = 0x800})).has_value());
+  CHECK_FALSE(Decode(Encode(DeviceState{.flags = 0x4000})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceState{.how = 3})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceUse{.flags = 0x8000})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceUse{.status = 5})).has_value());
@@ -1442,7 +1472,7 @@ TEST_CASE("the world's objects: fractures and a device's fire survive encoding, 
   CHECK(Encode(Fracture{}).size() <= 44);
   CHECK(Encode(DeviceFire{}).size() <= 48);
   CHECK_FALSE(Decode(Encode(DeviceFire{.kind = static_cast<DeviceFireKind>(5)})).has_value());
-  CHECK_FALSE(Decode(Encode(DeviceFire{.target = {static_cast<TargetKind>(4), 1}})).has_value());
+  CHECK_FALSE(Decode(Encode(DeviceFire{.target = {static_cast<TargetKind>(6), 1}})).has_value());
 }
 
 TEST_CASE("what a proxy cannot do survives encoding, for its owner: reliable, small, combat") {
@@ -2032,7 +2062,7 @@ TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context
   CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12})).has_value());
   CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .delayMs = kNpcVoiceMaxDelayMs + 1}))
                   .has_value());
-  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = 4})).has_value());
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = 8})).has_value());
   // A voice trigger (protocol 27): its base name, the variation the owner's
   // audio picked and their number; still small.
   const NpcVoice trigger{.npc = 12,
@@ -2051,6 +2081,31 @@ TEST_CASE("an NPC's voice line is a small reliable one-shot with a known context
   CHECK_FALSE(
       Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceTrigger, .voContext = 4}))
           .has_value());
+  // A dialog line the engine started on the NPC (protocol 55): its string
+  // id, its VO context and expression; still small.
+  const NpcVoice spoken{.npc = 12,
+                        .context = 0x14CA'C22F'732B'6000ULL,
+                        .flags = kVoiceLine,
+                        .voContext = 1,
+                        .expression = 0};
+  RoundTrips(spoken);
+  RoundTrips(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine, .expression = 11});
+  CHECK(Encode(spoken).size() < 24);
+  // An expression only on a line, within locVoiceoverExpression; a line is
+  // no trigger and has no variation.
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .expression = 2})).has_value());
+  CHECK_FALSE(
+      Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceTrigger, .expression = 2}))
+          .has_value());
+  CHECK_FALSE(
+      Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine, .expression = 12}))
+          .has_value());
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine | kVoiceTrigger}))
+                  .has_value());
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine, .variation = 1}))
+                  .has_value());
+  CHECK_FALSE(Decode(Encode(NpcVoice{.npc = 12, .context = 1, .flags = kVoiceLine, .voContext = 4}))
+                  .has_value());
 }
 
 TEST_CASE("a summoned car survives encoding: reliable, small, appended, one form for none") {
@@ -2298,7 +2353,14 @@ TEST_CASE("comms: pings, tags, links and waypoints survive encoding, small, reli
   CHECK_FALSE(Decode(Encode(Mark{.kind = static_cast<MarkKind>(8)})).has_value());
   RoundTrips(Mark{
       .from = 2, .id = 9, .kind = MarkKind::Target, .target = {TargetKind::Entity, 0xC0FFEEull}});
-  CHECK_FALSE(Decode(Encode(Mark{.target = {static_cast<TargetKind>(4), 1}})).has_value());
+  // A vehicle only one game runs: a traffic vehicle, a player's car (55).
+  RoundTrips(Tag{.from = 2,
+                 .reason = TagReason::Scan,
+                 .on = true,
+                 .targets = {{TargetKind::Traffic, 4100}, {TargetKind::Car, 3}}});
+  RoundTrips(Mark{.from = 2, .id = 4, .kind = MarkKind::Spot, .target = {TargetKind::Car, 1}});
+  CHECK_FALSE(Decode(Encode(Mark{.target = {static_cast<TargetKind>(6), 1}})).has_value());
+  CHECK_FALSE(Decode(Encode(Tag{.targets = {{static_cast<TargetKind>(6), 1}}})).has_value());
   CHECK_FALSE(Decode(Encode(Tag{.reason = static_cast<TagReason>(2)})).has_value());
   squad.targets.push_back({TargetKind::Npc, 2});
   CHECK_FALSE(Decode(Encode(squad)).has_value());
@@ -2473,11 +2535,12 @@ TEST_CASE("physics props: motion on the state channel, rests and pushes reliable
   CHECK(std::string_view(NameOf(states)) == "PropStates");
   CHECK(std::string_view(NameOf(PropRest{})) == "PropRest");
   CHECK(std::string_view(NameOf(PropPush{})) == "PropPush");
-  // A full round stays small: 16 props in under 600 bytes.
+  // A full round stays small: 16 props (39 bytes each, with their spin) in
+  // under 700 bytes, 7 kB/s at 10 Hz.
   PropStates full{.owner = 2, .timeUs = 1};
   for (std::uint64_t i = 1; i <= kMaxPropsPerState; ++i)
     full.props.push_back({.entity = i});
-  CHECK(Encode(full).size() < 600);
+  CHECK(Encode(full).size() < 700);
   // More than a round, a prop that is no entity: refused.
   full.props.push_back({.entity = 99});
   CHECK_FALSE(Decode(Encode(full)).has_value());
@@ -2550,6 +2613,64 @@ TEST_CASE("the host past a point of no return: a story one-shot, reliable, appen
   CHECK_FALSE(Decode(Encode(NoReturn{.how = 3})).has_value());
 }
 
+TEST_CASE("the host's objectives: a story message, reliable, kept, appended") {
+  const QuestObjectives objectives{
+      .player = 1,
+      .counters = {{.objective = 5, .value = 2}, {.objective = 9, .value = 0}},
+      .pins = {
+          {.objective = 9, .phase = 4, .npc = 77, .variant = 3, .position = {10.f, -2.5f, 31.f}}}};
+  RoundTrips(objectives);
+  RoundTrips(QuestObjectives{.player = 1});
+  CHECK(Message(objectives).index() == Message(WorldRewound{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(objectives)) == "QuestObjectives");
+  CHECK(ChannelOf(objectives) == Channel::Event);
+  CHECK(IsReliable(objectives));
+  CHECK(IsStory(objectives));
+  CHECK_FALSE(tandem::consistency::IsOneShot(objectives));
+  // Unsorted, repeated, an objective 0, a pin nowhere, too many: refused.
+  CHECK_FALSE(Decode(Encode(QuestObjectives{.counters = {{9, 1}, {5, 1}}})).has_value());
+  CHECK_FALSE(Decode(Encode(QuestObjectives{.counters = {{5, 1}, {5, 2}}})).has_value());
+  CHECK_FALSE(Decode(Encode(QuestObjectives{.counters = {{0, 1}}})).has_value());
+  QuestObjectives nowhere{.pins = {{.objective = 3}}};
+  nowhere.pins[0].position.y = std::numeric_limits<float>::infinity();
+  CHECK_FALSE(Decode(Encode(nowhere)).has_value());
+  QuestObjectives many;
+  for (std::uint32_t i = 0; i <= kMaxQuestPins; ++i)
+    many.pins.push_back({.objective = i + 1});
+  CHECK_FALSE(Decode(Encode(many)).has_value());
+  many.pins.pop_back();
+  CHECK(Decode(Encode(many)).has_value());
+}
+
+TEST_CASE("the host's story mark: a story message, reliable, kept, appended") {
+  const StoryProgress progress{.player = 1, .mainDone = 17, .flags = kProgressEp1};
+  RoundTrips(progress);
+  RoundTrips(StoryProgress{.player = 1, .flags = kProgressFlags});
+  CHECK(Message(progress).index() == Message(QuestObjectives{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(progress)) == "StoryProgress");
+  CHECK(ChannelOf(progress) == Channel::Event);
+  CHECK(IsReliable(progress));
+  CHECK(IsStory(progress));
+  CHECK_FALSE(tandem::consistency::IsOneShot(progress));
+  // An unknown flag: refused.
+  CHECK_FALSE(Decode(Encode(StoryProgress{.flags = 4})).has_value());
+}
+
+TEST_CASE("a netrunner's hack done: to its owner, reliable, small, a one-shot, appended") {
+  const HackDone done{.player = 3, .npc = 9};
+  RoundTrips(done);
+  CHECK(Message(done).index() == Message(DeathPose{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(done)) == "HackDone");
+  CHECK(ChannelOf(done) == Channel::Event);
+  CHECK(IsReliable(done));
+  CHECK(IsCombat(done));
+  CHECK(tandem::consistency::IsOneShot(done));
+  CHECK(Encode(done).size() <= 16);
+}
+
 TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
   const WorldRewound rewound{.loads = 2, .deaths = 41};
   RoundTrips(rewound);
@@ -2564,4 +2685,52 @@ TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
   CHECK_FALSE(tandem::consistency::IsOneShot(rewound));
   // No load counted: refused.
   CHECK_FALSE(Decode(Encode(WorldRewound{.deaths = 3})).has_value());
+}
+
+TEST_CASE("a player away: a session message, reliable, kept, appended") {
+  const PlayerAway away{.player = 3, .away = 1};
+  RoundTrips(away);
+  RoundTrips(PlayerAway{.player = 3, .away = 0});
+  CHECK(Message(away).index() == Message(StoryProgress{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(away)) == "PlayerAway");
+  CHECK(ChannelOf(away) == Channel::Event);
+  CHECK(IsReliable(away));
+  CHECK_FALSE(IsCombat(away));
+  CHECK_FALSE(IsStory(away));
+  // State, said again to a joiner and in a resync: a repeat changes nothing.
+  CHECK_FALSE(tandem::consistency::IsOneShot(away));
+  // Nobody, a player past the range, an unknown `away`: refused.
+  CHECK_FALSE(Decode(Encode(PlayerAway{.player = 0})).has_value());
+  CHECK_FALSE(Decode(Encode(PlayerAway{.player = kMaxPlayerId + 1})).has_value());
+  CHECK_FALSE(Decode(Encode(PlayerAway{.player = 2, .away = 2})).has_value());
+}
+
+TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appended") {
+  const DeathPose pose{.entity = 0xABCDEF0123456789ULL,
+                       .position = {10.f, -4.f, 7.5f},
+                       .yaw = 1.25f,
+                       .bodies = {{.offset = {0, 0, 20}, .rotation = {0, 0, 0, 32767}},
+                                  {.offset = {-12, 5, 40}, .rotation = {100, -200, 300, 32000}}}};
+  RoundTrips(pose);
+  CHECK(Message(pose).index() == Message(PlayerAway{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(pose)) == "DeathPose");
+  CHECK(ChannelOf(pose) == Channel::Event);
+  CHECK(IsReliable(pose));
+  CHECK(IsCombat(pose));
+  CHECK_FALSE(tandem::consistency::IsOneShot(pose));
+  // No entity, no bodies, too many, or a number that is none: refused.
+  auto bad = pose;
+  bad.entity = 0;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = pose;
+  bad.bodies.clear();
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = pose;
+  bad.bodies.resize(kMaxRagdollBodies + 1);
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
+  bad = pose;
+  bad.yaw = NAN;
+  CHECK_FALSE(Decode(Encode(bad)).has_value());
 }

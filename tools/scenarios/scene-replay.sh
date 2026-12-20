@@ -3,8 +3,8 @@
 # regression: passed in game 2026-11-22 (sweep)
 # Scene replay is off by default (not yet verified in game): turned on here.
 ensure join scene_replay=on
-# The host V's line at 9 s: its puppet's mouth has no lever yet (fpp-poses.md,
-# "V's face"), registered for that line.
+# The host V's line at 9 s: a mock id, in no scene's screenplay, so its clip
+# is not played on the puppet's face (fpp-poses.md, "V's face").
 allow_fallback 'v lipsync'
 # front: the host stands 3 m in front of our V and shows our own pose back;
 # its NPC (the scene's actor) takes the same pose, so the proxy mimics our V.

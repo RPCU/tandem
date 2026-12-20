@@ -82,4 +82,34 @@ bool ArrivalDue(float arrivalAt, float now);
 inline constexpr float kContactOff = 1.5f, kContactOn = 2.5f;
 inline constexpr float kContactRise = 2.2f, kContactRiseOn = 3.2f;
 bool ColliderOff(bool off, float flat, float rise);
+// How it gets into and out of a seat (vehicles.md, "Getting in and out").
+// Animated: the engine's own entry or exit of the seat, the vehicle's
+// `OccupantSlots` workspot as V's vehicle state machine plays it
+// (WorkspotGameSystem.MountToVehicle, UnmountFromVehicle), with no slide:
+// the AI's slide to a seat is what crashed a guest (research npcs.md
+// §13.154), and no AI action runs. Only beside a vehicle that stands still
+// (within kSeatMoveReach, slower than kSeatMoveStill), into a seat it
+// walked to on foot (not an arrival, not a change of seat), out of one its
+// player left by the door (no hard way out told within kHardExitSeconds:
+// the bail roll, the throw, the fall off a bike are its player's body, in
+// the pose stream), and with the engine's slide guard on. Else instantly,
+// as before.
+enum class SeatMove : std::uint8_t { Instant = 0, Animated = 1 };
+inline constexpr float kSeatMoveReach = 6.f;   // m from the vehicle
+inline constexpr float kSeatMoveStill = 1.f;   // m/s
+inline constexpr float kHardExitSeconds = 3.f; // since a VehicleExit of that player
+SeatMove EnterMove(bool fromFoot, float distance, float vehicleSpeed, bool guarded);
+// `sinceHardExit` < 0: none told.
+SeatMove ExitMove(float sinceHardExit, float vehicleSpeed, bool guarded);
+// How long an animated move holds the body (the pose stream off; out, the
+// seat kept until it ends): the vehicle's authored entry (its data
+// package's Entering + SlideDuration), between 1 and 3 s; 1.5 s unknown.
+float SeatMoveSeconds(float authored);
+// After an animated entry: kept when the body is mounted in the seat's
+// workspot; else seated again instantly (fallback `seat move`).
+bool SeatMoveTook(bool mounted, bool inSeatWorkspot);
+// Out of a seat at once: our movement controller back after this many
+// seconds (once the body is unmounted); sooner after a hard way out, its
+// player's body thrown off in the pose stream. `sinceHardExit` < 0: none.
+float ReattachDelay(float sinceHardExit);
 } // namespace tandem::puppets

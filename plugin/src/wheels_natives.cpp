@@ -9,6 +9,7 @@
 
 #include "degradations.hpp"
 #include "engine/crowd.hpp"
+#include "engine/dissolve.hpp"
 #include "engine/guards.hpp"
 #include "engine/riders.hpp"
 #include "engine/vehiclemove.hpp"
@@ -151,6 +152,11 @@ struct TandemWheels : Red::IScriptable {
     return vehicle && engine::VehiclePhysicsReady(vehicle.instance);
   }
   static void NoteTeleport(Red::EntityID id) { engine::NoteTeleport(id.hash); }
+  // The game's drawn fade (engine/dissolve.hpp): an event to queue on an
+  // entity, shown or hidden; null when the feature "dissolve" is off.
+  static Red::Handle<Red::IScriptable> DissolveEvent(bool visible) {
+    return engine::DissolveEvent(visible);
+  }
   static bool TeleportPending(Red::EntityID id) { return engine::TeleportPending(id.hash); }
   // The engine's own removal of an entity from the world (entEntity.Dispose,
   // a native the scripts do not declare): our own crowd's vehicles and their
@@ -635,6 +641,19 @@ struct TandemPuppetRules : Red::IScriptable {
   static bool ColliderOff(bool off, float flat, float rise) {
     return puppets::ColliderOff(off, flat, rise);
   }
+  // EnterMove, ExitMove: true for the engine's own entry or exit of the seat.
+  static bool EnterMove(bool fromFoot, float distance, float vehicleSpeed, bool guarded) {
+    return puppets::EnterMove(fromFoot, distance, vehicleSpeed, guarded) ==
+           puppets::SeatMove::Animated;
+  }
+  static bool ExitMove(float sinceHardExit, float vehicleSpeed, bool guarded) {
+    return puppets::ExitMove(sinceHardExit, vehicleSpeed, guarded) == puppets::SeatMove::Animated;
+  }
+  static float SeatMoveSeconds(float authored) { return puppets::SeatMoveSeconds(authored); }
+  static bool SeatMoveTook(bool mounted, bool inSeatWorkspot) {
+    return puppets::SeatMoveTook(mounted, inSeatWorkspot);
+  }
+  static float ReattachDelay(float sinceHardExit) { return puppets::ReattachDelay(sinceHardExit); }
 
   RTTI_IMPL_TYPEINFO(TandemPuppetRules);
   RTTI_IMPL_ALLOCATOR();
@@ -690,6 +709,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(Held);
   RTTI_METHOD(PhysicsState);
   RTTI_METHOD(PhysicsReady);
+  RTTI_METHOD(DissolveEvent);
   RTTI_METHOD(NoteTeleport);
   RTTI_METHOD(TeleportPending);
   RTTI_METHOD(Dispose);
@@ -973,4 +993,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
   RTTI_METHOD(ColliderOff);
+  RTTI_METHOD(EnterMove);
+  RTTI_METHOD(ExitMove);
+  RTTI_METHOD(SeatMoveSeconds);
+  RTTI_METHOD(SeatMoveTook);
+  RTTI_METHOD(ReattachDelay);
 });

@@ -530,9 +530,17 @@ world`, said): no record; the V's gains are in memory until the leave's
 
 Each "decided by default, 2026-12-13" (Decisions, 10 to 17).
 
-1. **A held record's way out.** Kept for ever, said once a run (taken).
-   Or: an action in the co-op menu to give it to the loaded V (a way to
-   move gains between characters), or to drop it.
+1. **A held record's way out.** Kept, said once a run, until the player
+   sets it aside (built 2026-12-19, not run in game): the pause menu's
+   Co-op page, out of a session, shows "Set aside earlier co-op gains"
+   while a record waits for another V (`coopmenu::Entries`, `waiting`);
+   asked yes or no, then every record waiting but the one in hand is
+   renamed `aside-vrecord-<stamp>.txt` (its `.bak` too: `vrecord::
+ToSetAside`, `AsideName`; `RecordsSetAside`), never deleted: no V takes
+   it any more, and renamed back it waits again. Giving one to another V
+   is not built: `Restore` sets the loaded V to the record's state, so it
+   would take that V's own items (a way to move gains between characters
+   needs a differences-only give).
 2. **The stash.** Refused in the host's world (taken 2026-12-14: its
    screen moves nothing while the record is in force). Or: the stash in
    the record, set back at home (needs the game).
@@ -648,8 +656,9 @@ held`, the newest's differences and how many wait: `vrecord::Held`). A
 session begun with records waiting for another V tells the player
 (`HostWorld-Waiting`: the earlier gains are kept and wait for the save that
 session was joined from). Rules: `tests/vrecord_test.cpp` ("v records: …");
-in game: `hostworld-held-kept`. Not handled: a record whose save is gone
-waits for ever (held at each load, said once a game run); two records
+in game: `hostworld-held-kept`. A record whose save is gone waits
+(held at each load, said once a game run) until the player sets it aside
+("Open, with what was taken", 1, above; `hostworld-held-kept` checks it); two records
 from the same save give the one the save is owed, else the newest (the
 other was another future of that V: since 2026-12-13 a session begun on a
 waiting record goes on with it, so none is made that way). A join by Load game with a save that
@@ -749,8 +758,19 @@ itself). What is kept today, and what is not:
 | What the guest did itself | `host_world = off` (a checkpoint) | the host's world (the record) |
 | --- | --- | --- |
 | rewards: XP, street cred, money, items, iconics | kept (its own world, saved) | kept (the record) |
-| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; not its quest graph's position (no API): its scene can play again at its spot |
+| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; not its quest graph's position (no setter: research `story.md` §13.395): its scene can play again at its spot |
 | not paid twice at home | yes (done in its own save) | yes: the rewards our own world paid for it are in the ledger, held back at home a moment after it is set and at its pin |
+
+The graph position, decided 2026-12-20 (inventory 61): not built offline.
+No call sets a phase's place (§13.395); the freeze's own levers could stand
+in (the done gig's nodes refused at home, its output node run on its
+success socket through `ExecutePath`), but which socket is a gig's success,
+and whether a fixer's loop waits on it or on the `*_done` facts already
+set, is unmeasured, and a wrong socket would end that gig as failed in the
+player's save for good. Until a gig's phase is read in game
+(`tools/game.sh cmd quest trace on` on `own-hustle-home`), a gig done apart
+may set its scene again at its spot at home; its rewards are never paid
+twice (the ledger) and its journal and facts say done.
 
 Built 2026-12-06, not run in game (`quest-carryover.md`, "A guest's own
 content at home"): the record notes each of the guest's own completions

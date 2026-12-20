@@ -893,7 +893,7 @@ and its replicated status effects.
 | `ScriptedPuppet.ActivateIntelligencePerks` (`24416-24430`, `Intelligence_Left_Perk_2_3`, squad spread) | needs the NPC's squad, which proxies lack | the request carries "spread to n squadmates"; the host picks them |
 | `SetFriendlyEffector` (`315998`), `ApplyObjectActionEffector` (`315352`) | control hacks join the host's V's attitude group and squad; executor `GetPlayer` | friendly to every V; squad of the caster's puppet; the attitude change replicated to proxies |
 | `PingSquadEffector` (`315552`), `EffectExecutor_PingNetwork` (`492950`), `RefreshPingEffector` (`315815`) | squads and networks exist on the host only; the highlights are information for one player | the host resolves members and devices and sends them back; the caster's game draws them; sharing with the partner is the "players linking up" feature |
-| `SystemCollapseModifyRevealBarEffector` (`303884`), `SystemCollapseLifetimeEffector` (`303877`) | trace and cost buffs of `GetPlayer` | they belong to the caster: sent to the caster's game |
+| `SystemCollapseModifyRevealBarEffector` (`303884`), `SystemCollapseLifetimeEffector` (`303877`) | trace and cost buffs of `GetPlayer` | they belong to the caster: its own game gives them (the effect runs on its proxy there); on the NPC's owner the forwarded effect (its instigator the caster's puppet) gives none (Hacks.reds, built 2026-12-20, its end leaving our own buff alone) |
 | `MadnessEffector` (`315462`, Cyberpsychosis), Memory Wipe Lvl4 (`TryReleaseFromReprimand`), `GrenadeLvl4HackEffector` (`303766`, Suicide / Detonate Grenade) | NPC AI, squads and security system: host state | applied on the host only; suppressed on proxies; kill credit to the caster's puppet |
 
 ### 6.3 Devices and world state

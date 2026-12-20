@@ -12,9 +12,9 @@ Engine facts and their sources: [`research/scene-replay.md`](../research/scene-r
 
 **State (2026-11-20)**: designed, built through the protocol, the core
 logic, the plugin, the scripts and the mock player; tested without the
-game (loopback). **Nothing is verified in game.** It is off unless
-`tandem.ini` says `scene_replay = on` (faces and other rigs: `scene_rigs =
-on` too); the scenarios turn it on. The second part (props, the watch
+game (loopback). **Nothing is verified in game.** It is on by default
+(`dist/tandem.ini` `scene_replay = on`; faces and other rigs: `scene_rigs`);
+`scene_replay = off` turns it off. The second part (props, the watch
 camera, the budget, faces and other rigs) was merged without waiting for
 CI: its C++ has not been compiled by its author.
 
@@ -307,7 +307,7 @@ turns it off by itself, logged).
   blends back to the rig's own animation and is let go). No frame for 2 s:
   nothing is written.
 - **Not the host's V**: its first-person body has no head and no face
-  rig, so its game animates no face to copy; V's face is to be made on the
+  rig, so its game animates no face to copy; V's face is made on the
   guest from the line's own lipsync clip ([`fpp-poses.md`](fpp-poses.md),
   "V's face").
 - **What it costs in fidelity**: within the 22 kbit/s of before a face got 5
@@ -645,10 +645,10 @@ scene report`: `face tracks on (R reads, W writes)`, R > 0 on the host,
 ## 12. Not built, and what would unblock it
 
 - **Lipsync from the line's own animation** (`m_/f_<string id>` in the
-  language's lipsync sets) stays out of reach: nothing reflected plays it
-  outside a scene, and the game's own barks are scenes (research file §4,
-  `engine/story.md` §13.184). The face's bones and float tracks are
-  copied instead (§5).
+  language's lipsync sets) is built for a V's line on its puppet
+  ([`fpp-poses.md`](fpp-poses.md), "V's face"; research file §4,
+  `engine/story.md` §13.184, §13.403); an NPC's face is still copied from
+  the host's (§5), whose game plays its clip.
 - **A held prop's exact grip**: a held prop sits in the hand's attachment
   slot, not on the scene's own slot and offset
   (`scneventsAttachPropToPerformer` names a slot of the performer and an
@@ -663,11 +663,14 @@ scene report`: `face tracks on (R reads, W writes)`, R > 0 on the host,
 - **The scene's section and its true clock**: `SceneState.section` is 0.
   A guest follows the host by what the host shows, so it is not needed
   for (b); it would be for (a).
-- **A V's voice tone apart from its body**: the guest plays the recording
-  of the speaker's body (§5). The tone chosen at character creation is
-  read only from the creation state (`gameuiICharacterCustomizationState.IsBrainGenderMale`,
-  the save's `brainGender` string): a V of one body with the other voice
-  is heard in its body's.
+- **A V's voice tone apart from its body**: built 2026-12-19 (protocol
+  55, not run in game). The creation state the game keeps in play
+  (`GetCharacterCustomizationSystem().GetState()`, which the mirror reads,
+  final.reds 378326) answers `IsBrainGenderMale`; each game sends its V's
+  in its look (`Appearance.voice`), and a V's line plays the recording of
+  that tone (`TandemNative.RemoteVoice`, else its body: §5). To check:
+  `our look sent: … voice …` on a V of one body with the other voice, and
+  its line heard in that voice on the partner.
 - **Approach (a)**, as a spike only, for scenes with no V in them.
 
 ## 13. Risks
@@ -825,7 +828,7 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   face with its body (`FaceBind`) and hears them as the story stage's
   (`events::Story`, written by `engine/posestream.cpp`). `scene_rigs = off`
   on the listener: the copy's face is its own, `listen face` once an
-  actor. A V's mouth: `v lipsync`, as in §5.
+  actor. A V's mouth: its line's own clip, as in §5 (`v lipsync` when not).
 - **A guest talks to an NPC another game runs** as that game's V does:
   its own copy, held back (Misty, whom the host runs: a proxy stood at her
   counter and the guest's own Misty, hidden for good with its brain off,

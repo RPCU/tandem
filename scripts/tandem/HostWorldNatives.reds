@@ -123,6 +123,9 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func RecordBegin() -> Void
   // The records waiting for another V than this session's.
   public static native func RecordsWaiting() -> Int32
+  // The co-op menu's "set aside": every record waiting but this session's
+  // renamed aside-…, never deleted; how many.
+  public static native func RecordsSetAside() -> Int32
   public static native func RecordLedgerClear() -> Void
   // The lockers' items our V took back and no longer has, written whole at
   // each snapshot of the V now (Clear, then one Locker each); read at home.

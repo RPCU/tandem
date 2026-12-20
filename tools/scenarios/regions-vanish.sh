@@ -9,11 +9,11 @@ expect 'puppet [0-9]{8,}: controller handed to the engine' 30
 cmd npc count
 expect 'npcs shared: [0-9]+, .*proxies 3'
 expect_peer 'vanishing \(--vanish-at\)' 40
-expect 'player [0-9]+ left' 15
+expect 'player [0-9]+ away: silent past the timeout' 15
 # Its three NPCs are ours from the moment it is gone: the same bodies, woken up.
 expect 'regions: npc [0-9]{8,} is ours to run, from player [0-9]+ \(inherited\)' 5
 expect 'regions: handover in: npc [0-9]{8,} from player [0-9]+ health [0-9.]+ effects 0 target player 0 \(inherited\)' 5
-expect 'coop notice: far left the session' 5
+expect 'coop notice: far lost the connection' 5
 await_report 36 'npcs shared: [0-9]+, .*ours ([3-9]|[1-9][0-9]+), proxies 0' npc count
 reject 'consistency: proxy [0-9]+ has no NPC on the host, removed'
 reject 'watchdog: game thread silent'

@@ -33,7 +33,12 @@ std::vector<Action> Entries(const MenuState &state) {
       out.push_back(A::HostNow);
       out.push_back(A::JoinPage);
       out.push_back(A::JoinAddress);
+      // Records waiting for a save that may be gone: the player's way out.
+      if (state.waiting)
+        out.push_back(A::SetAside);
     }
+    if (state.done)
+      out.push_back(A::DoneCoop);
     out.push_back(A::Report);
   } else if (state.page == Page::Coop) {
     if (state.campaign)
@@ -83,5 +88,14 @@ std::int32_t StatusLine(std::int32_t role, std::int32_t state) {
     }
   }
   return 8;
+}
+std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {
+  if (presence == 2)
+    return 1;
+  if (presence == 1)
+    return 2;
+  if (presence == 0 || reach == 0)
+    return 3;
+  return reach == 1 ? 4 : 0;
 }
 } // namespace tandem::coopmenu

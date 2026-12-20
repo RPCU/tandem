@@ -29,8 +29,8 @@
   `scripts/tandem/Movement.reds`): beyond walking, a V's game packs its
   player state machine into `PlayerState::flags`, a field that was always
   sent as 0 (no wire change): `LocomotionDetailed` (bits 0–4), `Swimming`
-  (5–6), in a moving elevator (7), in a workspot (8), felled (9), filled
-  (15; NPC states and older senders leave it clear: placed as walking).
+  (5–6), in a moving elevator (7), in a workspot (8), felled (9), a scene's
+  animation on it (10, protocol 55: `fpp-poses.md`), filled (15; NPC states and older senders leave it clear: placed as walking).
   The puppet's controller turns it into a placement (ground, air, climb,
   ladder, swim, platform, down) and asks `movement::Placer` each frame how
   far to move the body: everywhere but on the ground, exactly where the

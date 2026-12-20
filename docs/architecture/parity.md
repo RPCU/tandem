@@ -21,9 +21,9 @@ minute; last: only side by side).
 <!-- prettier-ignore -->
 | # | What | Status | Owner, mechanism (evidence) | What a player notices | Checker |
 | --- | --- | --- | --- | --- | --- |
-| 1 | NPC voices: combat barks, pain, civilians' chatter and screams | partly (not run in game) | the owner's word on each line its NPC's script starts (`NpcVoice`, `npcs.md` "Voices"), said by every proxy's own voice, its subtitle the game's own by its overheard-conversations setting (`npcs.md`, "Their subtitles"); lines the engine starts without the script call are each game's (none on a proxy); scene lines are replayed, a minor conversation's listened in by the players near (`scene-replay.md` §14) | — once heard; a bark the engine starts natively is missing on the partner's proxy | not readable (audio) |
-| 2 | Traffic, parked cars, car colours and lights, traffic and walk lights, pop-in, one-sided collisions | partly (dents built 2026-12-11, not run in game) | area owner's (`traffic.md`): a traffic, parked or police car within 120 m of a V is its owner's, a proxy elsewhere on its owner's stream (kinematic: a V's car hitting it is a contact on that V's game, the push and the reaction its owner's, `TrafficHit`); its record and appearance (the colour), health, wreck and headlights its owner's; a crash's dents and parts off its owner's on every proxy (`traffic.md`, "Dents"; a dent our contact made on a proxy alone put back to its owner's); traffic lights and the crossings' walk markings the area owner's colours (`Lights.reds`, `TrafficLights`, run in game 2026-11-22; the looks, headlights and lights merged from branch `rides-b`); brake, reverse and indicator lamps each game's (§13.330: no per-frame brake lever found); a proxy appears where its owner's car is the moment it is shared, never held back out of sight (a car missing on one screen is a crash on one screen) | brake lamps and indicators lit on one screen only; a street's cars appearing at once when a link forms; until run: dents | `street-compare.py` (look, lamps, wreck, dents), spawned, street (traffic lights) |
-| 3 | Corpses: where they lie and their pose | same (run in game 2026-11-28: copies within 0.01–0.03 m) | a death is the owner's word; every game ragdolls its own proxy, then sets its ragdoll's bodies where the owner's lie, the cut multiplayer's replicated ragdoll state (`CorpsePose`, `regions.md` §5, "Corpses"); a late linker sees its own ragdoll's; a ledger body is laid down with no death played (`regions.md` §14: "a place of death, not a ragdoll's pose") | the same body sprawled another way, metres apart after a blast, a fall or a car; a body that slid down stairs on one screen only | placed, spawned (position) |
+| 1 | NPC voices: combat barks, pain, civilians' chatter and screams | partly (not run in game) | the owner's word on each line its NPC's script starts (`NpcVoice`, `npcs.md` "Voices"), said by every proxy's own voice, its subtitle the game's own by its overheard-conversations setting (`npcs.md`, "Their subtitles"); its audio's triggers and the dialog lines the engine starts (a chat's, a voiceset scene's: `kVoiceLine`) the same way, once a line; scene lines are replayed, a minor conversation's listened in by the players near (`scene-replay.md` §14) | — once heard | not readable (audio) |
+| 2 | Traffic, parked cars, car colours and lights, traffic and walk lights, pop-in, one-sided collisions | partly (dents built 2026-12-11, not run in game) | area owner's (`traffic.md`): a traffic, parked or police car within 120 m of a V is its owner's, a proxy elsewhere on its owner's stream (kinematic: a V's car hitting it is a contact on that V's game, the push and the reaction its owner's, `TrafficHit`); its record and appearance (the colour), health, wreck and headlights its owner's; a crash's dents and parts off its owner's on every proxy (`traffic.md`, "Dents"; a dent our contact made on a proxy alone put back to its owner's); traffic lights and the crossings' walk markings the area owner's colours (`Lights.reds`, `TrafficLights`, run in game 2026-11-22; the looks, headlights and lights merged from branch `rides-b`); brake, reverse and indicator lamps each game's (§13.330: no per-frame brake lever found); a proxy appears where its owner's car is the moment it is shared, never held back out of sight (a car missing on one screen is a crash on one screen), drawn in by the game's dissolve when in sight within 50 m | brake lamps and indicators lit on one screen only; until run: dents, a street's cars dissolving in as a link forms | `street-compare.py` (look, lamps, wreck, dents), spawned, street (traffic lights) |
+| 3 | Corpses: where they lie and their pose | same (run in game 2026-11-28: copies within 0.01–0.03 m) | a death is the owner's word; every game ragdolls its own proxy, then sets its ragdoll's bodies where the owner's lie, the cut multiplayer's replicated ragdoll state (`CorpsePose`, `regions.md` §5, "Corpses"); a late linker lays a placed NPC's ledger body (no death played) as the owner's lies (`DeathPose`, `regions.md` §14); another NPC's death leaves it no body | the same body sprawled another way, metres apart after a blast, a fall or a car; a body that slid down stairs on one screen only | placed, spawned (position) |
 | 4 | Physics props and debris: bins, crates, cones, cans, car parts, limbs | same for placed props and world-node props (run in game 2026-12-05/06, fixed since, not run again); debris each game's own (by design) | a placed prop entity or a world node's body (instanced destructible meshes, about 9 in 10 of a street's movable bodies, §13.171; dynamic mesh and physical destruction nodes too) something moved near a V: its area owner's motion and rest, the others' instance held to it, a touch on another game's prop a push to it, a node instance's break told and broken the engine's way, the rest in the session's record (`props.md`, "World nodes"); off only on a layout mismatch (`node props`); debris with no shared name (car parts, limbs, shards) each game's own effect of a shared cause, by design (`props.md`, "Which ones") | debris falls each game's way; a tumbling prop drawn between poses (no rotation speed sent) | `test query prop ID/PART` on each game; `pair-clutter` by eye |
 | 5 | A player's summoned car (driving in, parked) | same (not run in game) | its owner's game's: said from its arrival (`OwnCar`), its moves that player's car stream, shown as its owner's car copy, the one its `Seat` later sits in (`garage.md` row 1a) | — once run; the old car after another summon stays parked on the others' screens | spawned |
 | 6 | Decals: blood, bullet holes, scorch | partly | a puppet's shot is a real NPC shot on the partner's game, with its impact and decal (`presence.md` §3); a copy's blood pool is the game's own (`BloodPuddleEvent` under its Chest slot) spread once the copy is laid where the owner's body lies (`regions.md`, "Corpses"; built 2026-12-11, not run in game); a proxy's hit reactions are its owner's word, their blood spray each game's; scorch follows the explosion each game runs | holes roughly where the shots went; a long fight's walls differ in detail; a pool on a copy comes once it is laid (3 to 20 s after the death), no pool on a body seen by a game that linked later | not readable (decals); `corpse: proxy N bleeds` lines |
@@ -59,17 +59,22 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
 ### The gaps, in order
 
 1. **Proxies are mute** (row 1): built (`NpcVoice`, protocol 23, not run
-   in game): the owner's script-started lines on every proxy's own voice.
-   Left: lines the engine starts natively, and hearing it.
+   in game): the owner's script-started lines on every proxy's own voice;
+   its audio's triggers (protocol 27) and the dialog lines the engine
+   starts (a chat's, a voiceset scene's: `kVoiceLine`, protocol 55; not
+   run in game), once a line (`npcs.md`, "Voices"). Left: hearing it.
 2. **Traffic and the street** (row 2): shared by its area owner since
    2026-11-22 (cars, looks, headlights, wrecks, traffic and walk lights);
    a crash's dents and parts off built (`traffic.md`, "Dents", not run in
    game: `traffic-dents-guest`, `proof-dents`). Left: brake, reverse and
-   indicator lamps (no engine lever found, §13.330), the pop-in of a
-   street's cars as a link forms.
+   indicator lamps (no engine lever found, §13.330). A street's cars
+   coming in as a link forms dissolve in where in sight (`traffic.md`,
+   "Coming into sight", not run in game).
 3. **Corpse poses** (row 3): done (`CorpsePose`, protocol 24: the
    owner's settled ragdoll's bodies set on every copy's ragdoll, research
-   §13.162; `tools/scenarios/pair-corpse-pose.sh`). Left: a game that links later.
+   §13.162; `tools/scenarios/pair-corpse-pose.sh`); a game that links later
+   lays a placed NPC's ledger body as the owner's lies (`DeathPose`,
+   protocol 55, `regions.md` "Corpses"; not run in game: `ledger-guest`).
 4. **Physics props, blood pools, far glass** (rows 4, 6, 16): props built
    (`props.md`, protocols 27 and 40–44): placed prop entities and
    world-node bodies something moved, by their area owner; run in game
@@ -92,21 +97,28 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    `two-instances.md`, "Scenarios on two games") act on one game and read
    the other, each ending with both games' dumps of that device compared;
    not yet run. Row 15's flames are not readable: looked at in
-   `pair-devices-barrel`; automatic doors and mines have no scenario (no
-   fixture is known for either).
+   `pair-devices-barrel`; automatic doors (`pair-devices-autodoor`) and
+   mines (`pair-devices-mine`, Dogtown's of `tools/scenarios/placed.txt`)
+   have theirs; the apartment's cat (row 24) `pair-cat`, not run.
 8. **Open-world activities** (row 20): built (`OpenWorldDone`, protocol
    28, not run in game): the leader's world decides, a grouped guest's
    pins show it and its own activities wait; nothing reaches its save.
    Dogtown's (2026-12-06) by the same classes as the city's. Left: running
-   `openworld-guest`, `openworld-host` and `openworld-dogtown`; where the
-   host's airdrop is, on a guest's map.
+   `openworld-guest`, `openworld-host` and `openworld-dogtown`. The host's
+   running airdrops and car deliveries on a grouped guest's map
+   (`OpenWorldDone.active`, protocol 55; `story.md`, "Open-world
+   activities"; not run in game).
 9. **Ambient** (rows 17, 21, 22, 24, 25, 30; 2026-12-11): built (protocol
    47, not run in game): the host's rain wetness on every guest
    (`rain-wetness`, `pair-world`) and a vending machine's can dropped by
    every game's machine (`vending-can`, `pair-vending-can`). Found: no
    lightning and no bird flocks in the game (§13.342). Left: the radio's
-   playback position (the audio engine's), the ad screens' pick (native,
-   not measured), the loops' phase.
+   playback position (the audio engine's); the ad screens' pick and their
+   loops' phase (native: a world ad node and a device's
+   `AdvertisementWidgetComponent` name a group, the chosen ad and the
+   video's time are not exposed, research `devices.md` §13.394; a device's
+   override could be written, but the host's own pick cannot be read to
+   say): each game's own, decided 2026-12-20 (inventory 68).
 10. **The host's world** (rows 10, 26b): built (`HostWorld`, protocol 31;
     `HostWorldNodes`, protocol 33; not run in game): the world-visible facts,
     the story's community entries, world nodes and prefab variants,
@@ -210,6 +222,9 @@ readable" above.
 ## Open
 
 - Not yet run in game: the targeting query's reach (which classes it
-  returns at 100 m; item drops and props are expected to be missing) and
-  the three situations to measure (on foot together, riding, fighting
-  near devices).
+  returns at 100 m; item drops and props are expected to be missing).
+  Ready (2026-12-20): scenario `parity-reach` dumps at two spots on foot
+  and `tools/world-compare.py --reach LOG` lists each class's count by
+  distance band and the farthest seen, and names the classes cut short.
+  Left: the other two situations (riding, fighting near devices), by the
+  same tool on a dump taken there.

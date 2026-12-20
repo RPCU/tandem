@@ -55,7 +55,7 @@ bool Endpoint::LinkedWith(proto::PlayerId player) const {
 std::vector<proto::PlayerId> Endpoint::Linked() const {
   std::vector<proto::PlayerId> out;
   for (const auto &[id, info] : m_players)
-    if (id != m_you && m_links.Linked(m_you, id))
+    if (id != m_you && !m_away.contains(id) && m_links.Linked(m_you, id))
       out.push_back(id);
   return out;
 }
@@ -91,6 +91,25 @@ void Endpoint::ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owne
     if (peer != except && Sees(player, owner) &&
         (witnesses == m_corpseWitnesses.end() || witnesses->second.contains(player)))
       Send(peer, corpse);
+}
+
+void Endpoint::NoteDeathPose(const proto::CorpsePose &corpse, std::vector<SessionEvent> &out) {
+  // Host: an owner's body at rest whose NPC is a death of the ledger: kept
+  // with it and told to everyone by the entity every game knows, for the
+  // games that lay that death's body later (DeathPose).
+  const auto death = m_deathOfNpc.find(corpse.npc);
+  if (!IsHost() || death == m_deathOfNpc.end() || !m_deaths.Has(death->second))
+    return;
+  const proto::DeathPose pose{.entity = death->second,
+                              .position = corpse.position,
+                              .yaw = corpse.yaw,
+                              .bodies = corpse.bodies};
+  if (const auto it = m_deathPoses.find(pose.entity);
+      it != m_deathPoses.end() && it->second == pose)
+    return;
+  m_deathPoses[pose.entity] = pose;
+  Broadcast(pose);
+  out.push_back(events::Combat{pose});
 }
 
 void Endpoint::ShareNpcOrBody(const proto::Message &message, proto::NpcId npc,
@@ -172,7 +191,8 @@ proto::PlayerId Endpoint::RegionLeader() const {
     return proto::kNoPlayer;
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players)
-    players.insert(id);
+    if (!m_away.contains(id)) // (an away player's place is nowhere: session.md, "Away")
+      players.insert(id);
   return regions::Leader(regions::GroupOf(m_you, players, m_links), m_host, m_holders);
 }
 
@@ -190,7 +210,8 @@ proto::PlayerId Endpoint::AreaOwner(proto::PlayerId player) const {
     return it->second;
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players)
-    players.insert(id);
+    if (!m_away.contains(id)) // (an away player's place is nowhere: session.md, "Away")
+      players.insert(id);
   return regions::AreaOwner(player, players, m_places, m_links, m_host, m_holders);
 }
 
@@ -201,7 +222,8 @@ void Endpoint::UpdateAreas() {
   m_nextAreasUs = now + kArbitrationUs;
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players)
-    players.insert(id);
+    if (!m_away.contains(id)) // (an away player's place is nowhere: session.md, "Away")
+      players.insert(id);
   std::map<proto::PlayerId, proto::PlayerId> next;
   for (const auto player : players) {
     const auto was = m_areaOwners.find(player);
@@ -433,6 +455,12 @@ void Endpoint::RecordDeath(const proto::NpcDeath &death, proto::PlayerId by,
   const auto stamped = m_deaths.Record(death, by, HostNowUs());
   if (!stamped)
     return;
+  // Its body's rest comes by its NPC's id (CorpsePose): which death it is.
+  if (death.npc != 0) {
+    if (m_deathOfNpc.size() >= 2 * proto::kMaxDeaths)
+      m_deathOfNpc.erase(m_deathOfNpc.begin());
+    m_deathOfNpc[death.npc] = death.entity;
+  }
   // Every game keeps its own copy out of its world, linked or not.
   Broadcast(*stamped);
   out.push_back(events::Combat{*stamped});
@@ -558,7 +586,8 @@ void Endpoint::SendRegionsTo(std::optional<net::PeerId> peer) {
 void Endpoint::SendRegionsNow() {
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players)
-    players.insert(id);
+    if (!m_away.contains(id)) // (an away player's place is nowhere: session.md, "Away")
+      players.insert(id);
   if (auto pairs = m_links.Pairs(players); pairs != m_regionsSent) {
     m_regionsSent = std::move(pairs);
     ++m_regionsRevision;
@@ -702,7 +731,7 @@ void Endpoint::DropNpc(proto::NpcId npc, std::vector<SessionEvent> &out) {
 void Endpoint::InheritNpcsOf(proto::PlayerId owner, bool gone, std::vector<SessionEvent> &out) {
   std::set<proto::PlayerId> candidates;
   for (const auto &[id, info] : m_players)
-    if (id != owner && m_links.Linked(id, owner))
+    if (id != owner && !m_away.contains(id) && m_links.Linked(id, owner))
       candidates.insert(id);
   std::vector<proto::NpcId> theirs;
   for (const auto &[npc, spawn] : m_npcs)
@@ -831,6 +860,8 @@ void Endpoint::Arbitrate(std::vector<SessionEvent> &out) {
   // Everyone in the session has a place (unknown until its first state).
   std::set<proto::PlayerId> players;
   for (const auto &[id, info] : m_players) {
+    if (m_away.contains(id))
+      continue;
     players.insert(id);
     m_places.try_emplace(id);
   }

@@ -429,13 +429,25 @@ game and acts.
   partner at its wheel by its `lend`; it stays a parked car until a load:
   deleting a car someone sits in froze the game, research `vehicles.md`
   §13.101).
-- **Not built, and why**: a route the quest's pins do not hold (a quest
-  that moves one pin along: then as before, the checkpoints named one by
-  one; the race's spline, `questvehicleRacingParams.splineRef`, and the
-  checkpoint signs, `RaceCheckpointSelector`, are other sources, not
-  read); extra entries in the vanilla HUD (above); NPC drivers beyond
-  60 m (an empty seat behind a windscreen); a mock player that races
-  (`tandem-peer` has no race flag: the checks below need two games).
+- **A mock racer** (built 2026-12-20, not run in game): `tandem-peer
+--race-join S` joins every race another game starts while it is on its
+  grid (`Join`), logs its seat and its place in each `Standings`, passes a
+  checkpoint every S s once the race runs (`Progress`, host-clock times),
+  finishes at the last (`race: …` lines): our game starts a race, the mock
+  player is the joiner its standings, rewards and leaving rules read.
+- **Not built, and why** (decided 2026-12-20): a route the quest's pins do
+  not hold (a quest that moves one pin along) is raced as before, the
+  checkpoints named one by one as the starter passes them (Info's
+  `points`): the race's spline (`questvehicleRacingParams.splineRef`, a
+  world node read only through engine layouts not measured) and the
+  checkpoint signs (`RaceCheckpointSelector`) would only give it sooner.
+  Extra entries in the vanilla HUD: never (above: it takes no extra racers
+  and would write that game's `sq024` facts); our own list stands in. NPC
+  drivers beyond 60 m: the racers' cars are shared to 1500 m, their
+  drivers only within the NPC range (an NPC's owner hands it over or lets
+  it go past `regions::kLose`, regions.md §4: sharing a driver farther
+  would take it out of those rules), so a racer car farther off shows an
+  empty seat behind its windscreen at that distance.
 - **Testing**: `tests/protocol_test.cpp` (round trips, caps),
   `endpoint_test.cpp` (relayed, stamped), `referee_test.cpp` (the
   starter's word), `consistency_test.cpp`; in game `tools/game.sh cmd
@@ -525,16 +537,37 @@ is built now.
   its slots, the apartment scene's class (private or not), the buff
   records' names (`HousingStatusEffect.Rested`, `Refreshed`, `Energized`:
   community names), the bed's durations, the four bought apartments'
-  phases (for `exceptions.txt`) and Northside's scene. Open: the music of quest
-  props is heard only in the game that plays it; a guest with its own cat
-  sees two in H10; nothing claims a bed or a shower, so two players can
-  use the same one, each game showing its own V in it.
+  phases (for `exceptions.txt`) and Northside's scene. Decided 2026-12-20
+  (inventory 66), each to verify in game (`apartment-tour`,
+  `apartment-bed`, `apartment-shower` on two games):
+  - _The music of quest props_ (record players, the guitar) is the
+    apartment scene's own sound, heard in the game that plays the scene: a
+    partner's game plays no scene and has no word of which section's
+    sound events run (the scene resource is not read for them). The
+    partner sees the player busy at the prop; the music stays that game's.
+  - _Two cats in H10_: the guest's own cat is its own `mq000` NPC; it gives
+    way to the host's proxy as any twin (regions.md §3) when it has an id
+    both games share (static, or its spawner and community entry:
+    `TandemPlaced`) or stands within 2.5 m of the proxy with the same
+    record. Which holds for Nibbles is not known offline: the tour's log
+    says (`regions: our npc … is the twin of …`); with neither, two cats.
+  - _Beds and showers_: nothing claims them. Each is a section of each
+    game's own apartment scene, whose choice our game cannot refuse for
+    another player's sake without stopping that game's own quest; two
+    players in one bed each see their own V in it and the other's puppet
+    there too, faded when the scene is private (the private-scene rule).
 - Contests, to verify in game: the restriction on V and on the opponent in
   a Beat on the Brat fight (`cmd contest report` during one), the proxy
   wearing it on the other game, a watcher's punch dropped with its notice,
   the racing system's word during a street race, a shooting competition's
   tag. Races: the checklist in "Races".
-- A fitting idle for a screen or a minigame when the pose stream is off
-  (a tablet or phone workspot from the game files).
+- A partner at a screen or in a minigame whose poses stop (its game
+  stands still, or the pose stream is off here) idles with a tablet
+  instead of standing still: core `activity::ShownWorkspotOf` picks
+  `generic__stand_ground_tablet__use__03.workspot` (generic male and female
+  anim sets, its archive dependencies read 2026-12-20), played from its
+  start (no owner's entry: `TandemSpot` takes entry -1) and only when
+  `TandemFppPoses.Plays` finds a set for the puppet's rig; to verify in
+  game (`busy-minigame`).
 - The wheel's own time dilation stands the asker's world still while it
   waits; the host's stands the world still for everyone (`time.md`, menus).

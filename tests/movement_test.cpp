@@ -47,7 +47,8 @@ TEST_CASE("movement flags round-trip and fit beside an unfilled value") {
                      .swim = Swim::Climbing,
                      .elevator = true,
                      .workspot = true,
-                     .felled = true};
+                     .felled = true,
+                     .sceneAnim = true};
   CHECK(movement::Unpack(movement::Pack(all)) == all);
   for (int d = 0; d < 32; ++d)
     for (int s = 0; s < 4; ++s) {
@@ -86,6 +87,11 @@ TEST_CASE("each way of moving has its placement") {
         Placement::Platform);
   CHECK(movement::PlacementOf(movement::Pack(
             {.known = true, .detailed = Detailed::Stand, .felled = true})) == Placement::Down);
+  // A scene's animation carries the body: free, as a workspot.
+  CHECK(movement::PlacementOf(
+            movement::Pack({.known = true, .detailed = Detailed::Stand, .sceneAnim = true})) ==
+        Placement::Platform);
+  CHECK((movement::Pack({.known = true, .sceneAnim = true}) & movement::kMoveSceneAnim) != 0);
   CHECK(movement::FollowsFreely(Placement::Swim));
   CHECK_FALSE(movement::FollowsFreely(Placement::Ground));
 }

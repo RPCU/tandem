@@ -49,6 +49,25 @@ TEST_CASE("coop menu: each page's entries") {
   CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true}) ==
         V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::Report, Action::Settings,
           Action::Back});
+  // Records waiting for another V: set aside, out of a session only.
+  CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .waiting = true}) ==
+        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::SetAside, Action::Report,
+          Action::Settings, Action::Back});
+  CHECK(
+      coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .waiting = true}) ==
+      V{Action::Mods, Action::Leave, Action::Report, Action::Settings, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .waiting = true}) ==
+        V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress, Action::Report,
+          Action::Settings, Action::Back});
+  // Story quests done in co-op: their list, in a game only, before the report.
+  CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .done = true}) ==
+        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::DoneCoop, Action::Report,
+          Action::Settings, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .done = true}) ==
+        V{Action::Mods, Action::Leave, Action::DoneCoop, Action::Report, Action::Settings,
+          Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Coop, .done = true}) ==
+        coopmenu::Entries({.page = Page::Coop}));
   // The main menu's Co-op page.
   CHECK(coopmenu::Entries({.page = Page::Coop}) ==
         V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress, Action::Report,
@@ -79,4 +98,14 @@ TEST_CASE("coop menu: the status line") {
   CHECK(coopmenu::StatusLine(2, 1) == 7);
   CHECK(coopmenu::StatusLine(2, 2) == 7);
   CHECK(coopmenu::StatusLine(0, 3) == 8);
+}
+
+TEST_CASE("co-op menu: a recent host's row, by the relay's word or its address's probe") {
+  // RecentRow(presence, reach)
+  CHECK(coopmenu::RecentRow(-1, -1) == 0); // nothing known: its plain label
+  CHECK(coopmenu::RecentRow(2, -1) == 1);
+  CHECK(coopmenu::RecentRow(1, -1) == 2);
+  CHECK(coopmenu::RecentRow(0, -1) == 3);
+  CHECK(coopmenu::RecentRow(-1, 0) == 3); // its probe unanswered: offline
+  CHECK(coopmenu::RecentRow(-1, 1) == 4);
 }

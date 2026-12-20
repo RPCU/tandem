@@ -61,7 +61,7 @@ The user, 2026-11-28, for conversations: "free, V shown idle".
 | --- | --- | --- |
 | in a workspot with a set for the puppet's rig (a bench, the q101 floor) | plays it on its own graph (`Activities.reds`, `TandemSpot`): seated, lying | plays on from its own V |
 | in a workspot whose sets are for other rigs only (the wheelchair, a ripperdoc's chair, q101's bed, shower, crawl, grabs) | hidden (`TandemVisibility` reason `pose`, the game's fade) | watches through the host's eyes: spectating (f), the curtain, held 3 s |
-| in a tier 2 to 4 conversation, no such workspot (tier 4: the scene animates its first-person body) | its own idle, standing (`TandemStory.PausePose`: its graph, not the pose stream); its lines voiced on it | plays on from its own V; a hint (the game's own, the player's binding for `Choice1`) offers the host's eyes for the moment (g), pressed again: back |
+| in a tier 2 to 4 conversation, no such workspot (tier 4: the scene animates its first-person body), or a scene's animation on it at any tier (its game's flag: 47 scenes at tier 3, q105's dollhouse) | its own idle, standing (`TandemStory.PausePose`: its graph, not the pose stream); its lines voiced on it | plays on from its own V; a hint (the game's own, the player's binding for `Choice1`) offers the host's eyes for the moment (g), pressed again: back |
 | ... and the scene's player actor has a set for the puppet's rig (none in 2.50) | idle, `pose not playable` (nothing plays a scene's animation outside its scene) | as above |
 | a tier 5 cutscene | as before | watches (a), as before |
 | a vehicle seat | the seat path (`NpcSeat`; the templates carry their vehicle sets) | rides along, as before |
@@ -109,14 +109,26 @@ second, before `Activities.reds`):
    `TandemPoses.SceneBodySets` lists its player actors' body sets, each is
    loaded and `TandemPoses.AnimSetRig` reads its rig; `RigsPose` matches.
    Once per scene, then the tokens go.
-4. `poses::PoseRule` (`core/include/tandem/poses.hpp`) decides what the
+4. **A scene's animation on that V outside a workspot**, at any tier (47
+   scenes animate the player at tier 3, q105's dollhouse among them,
+   §13.183): its own game says so, `PlayerState::flags` bit 10
+   (`movement::kMoveSceneAnim`, protocol 55). There only the player state
+   machine knows it (`StateGameScriptInterface.IsSceneAnimationActive`,
+   which vanilla asks in its ForceIdle state's checks: wrapped in
+   `Movement.reds`, the time stored by `TandemNative.SceneAnimationSeen`,
+   sent while said within 0.3 s, so a forced way out ends it too).
+   `TandemPoses.PoseUpdate` reads it from the drawn state (bit 64 of its
+   answer, the log's `a scene's animation plays on its V`): the puppet idles
+   as at tier 4, its body placed freely (`Platform`: the scene places V).
+5. `poses::PoseRule` (`core/include/tandem/poses.hpp`) decides what the
    puppet shows (its body, the workspot, hidden, its own idle); the host's
    first-person-only pose (`HostFirstPerson`) is the spectator's `hostPose`
    (`story::Spectator`, reason (f), `Why::Pose`); the player's choice its
    `chosen` (reason (g), `Why::Chosen`, `Spectate.reds` `Offer`).
 
 No new message: the workspot's hash is in `Activity`, the tier in
-`StoryState`, the scene in `SceneState`. The data is the guest's own copy of
+`StoryState`, the scene in `SceneState`, a scene's animation in
+`PlayerState`'s flags. The data is the guest's own copy of
 the game's, read where it is.
 
 Engine access: RTTI by name only (`engine-access.md`, `pose data`); a class
@@ -135,37 +147,50 @@ or property missing turns it off (every pose read as unread: hidden).
   named `m_`/`f_<string id>` per voice, as NPCs' are; the female head has
   its `animFacialSetup`. (The modding wiki's "V has no lipsync" is about
   its generator, not the game's data.)
-- **Only a running scene plays a line's lipsync**, an NPC's bark too:
-  the game's 1,058 voiceset files are scenes (`base\open_world\voicesets\…\*.scene`,
-  a voicetag's `voicesetScenePath`), and the clip reaches a face through
-  the scene's per-actor set and its `scnDialogLineEvent`'s animation
-  command (§13.184). The guest plays the host V's line on its puppet with
+- **A running scene plays a line's lipsync**, an NPC's bark too (the
+  game's 1,058 voiceset files are scenes, `base\open_world\voicesets\…\*.scene`,
+  a voicetag's `voicesetScenePath`), through its per-actor set and its
+  `scnDialogLineEvent`'s animation command (§13.184, §13.331);
+  the guest voices the host V's line on its puppet with
   `DialogLineEvent` (`isPlayer`, the host V's voice: `scene-replay.md`
-  §5), the audio system's `gameaudioeventsDialogLine`: sound, no clip.
-  Nothing reflected plays a facial clip by name (scripts reach faces only
-  through reaction presets). A scene of our own cast with the puppet would
-  run the host's scene a second time on the guest, against the authority
-  table: not done.
-- **The named lever is not an attach**: `Localization_LoadLipsyncs`
-  (address hash 1488657506, `0x140356ae4` on 2.50) loads the language's
-  lipmap resource into the localization's manager (`+0x180`, `+0x188`),
-  called once from `0x1402c92f4`; it puts no clip on an entity (§13.183).
-  The scene system's own per-actor attachment is still to find with
-  `tools/re`, in game: calling an engine function whose arguments were not
-  seen run would risk the player's game.
-- **The way a line's clip reaches a face is read on 2.51, not run**
-  (§13.331): the scene pushes an `animMixerSlotParams` to the entity's
-  animation controller, heard by the face graph's
-  `animAnimNode_FacialMixerSlot`, which finds the clip by name in the
-  sets attached to it; `entAnimGraphCustomDataEvent` and
-  `entSceneAnimSetEvent` reach both steps without a scene. Three layouts
-  none of which is reflected, and the set's attach target, are unproven:
-  §13.331 lists what a running game must show first (whether the puppet
-  has a `faceEnvelope` face component with that node at all). Not built.
-- So each V line voiced on a puppet registers `v lipsync` (a fallback,
-  an engine limit: its mouth does not follow the line); the scenarios
-  where a V speaks declare it (`story-probe-pair`, `soak-host`,
-  `soak-guest`, the `pair-listen-*` ones).
+  §5), the audio system's: sound, no clip. A scene of our own cast with
+  the puppet would run the host's scene a second time on the guest,
+  against the authority table: not done.
+- **Built: the line's own clip, without a scene** (`engine/lipsync.cpp`,
+  core `tandem/lipsync.hpp`, feature `lipsync`; research §13.331,
+  §13.403; not run in game). Where a V's line is voiced on its puppet
+  (`Scenes.reds` `OnVoice`, `Listen.reds` `Voice`), the script calls
+  `TandemStory.LipsyncSpeak` (the puppet, the line's string id, its
+  owner, the body, how far into the line, the voice-over language); the
+  plugin, on the game thread, each frame:
+  1. loads the line's scene (the host's `SceneState.scene`, or the
+     owner's `ListenScene`: `listen::Board::SceneOf`) and reads, by RTTI
+     name, the line in its screenplay (`screenplayStore.lines`: its
+     speaker, `maleLipsyncAnimationName`, `femaleLipsyncAnimationName`,
+     `m_`/`f_<locstring id in hex>`), the speaker's player actor
+     (`voicetagId`, `lipsyncAnimSet`) and its set
+     (`resouresReferences.lipsyncAnimSets`: the English one,
+     `…\lipsync\en\<scene>\v.anims`);
+  2. takes the voice language's set from its lipmap
+     (`base\localization\<code>.lipmap`: scene, voicetag), else the
+     scene's own for an English voice (`lipsync::SetSource`);
+  3. loads the set, finds the clip in it (the voice's first:
+     `lipsync::FemaleFirst`) and its length, and checks that one of the
+     puppet's animated components is on the set's rig;
+  4. attaches the set (`entSceneAnimSetEvent`, add: every animated
+     component of the puppet takes it), then each frame queues an
+     `entAnimGraphCustomDataEvent` whose `animMixerSlotParams` names the
+     clip at the line's time (`lipsync::ClipTime`), which the face
+     graph's `animAnimNode_FacialMixerSlot` plays in its lipsync slot for
+     that frame; at the clip's end (`lipsync::Plays`), the line's voice
+     stopped (`LipsyncStop`) or the puppet gone, the set is detached (the
+     same event, remove) and the mouth is the face graph's again.
+- Any step that cannot be taken registers `v lipsync` with its reason
+  (the feature off, the scene not known or not loaded, the line or its
+  clip missing, no set for the voice language, no face on the set's rig):
+  the scenarios whose mock lines are not a scene's (`scene-replay`,
+  `story-probe-pair`, `soak-host`, `soak-guest`, the `pair-listen-*`
+  ones) declare it; `lipsync-host-line` plays a real one and refuses it.
 
 ## The other branch (seated pose, V face stream)
 
@@ -210,16 +235,20 @@ indexes and decompressed files cached in `~/.cache/tandem/archive`.
   `pose_natives.cpp` (`TandemPoses`).
 - Scripts: `Poses.reds`, `Activities.reds` (`Plays`; test `busy workspot
 HASH`), `Spectate.reds` (`hostPose`, the offer, test `story
-spectate choose`), `Scenes.reds` (the place offer, `v lipsync`).
+spectate choose`), `Scenes.reds` (the place offer, `LipsyncSpeak`).
+- V's face: `engine/lipsync.cpp`, core `tandem/lipsync.hpp`,
+  `TandemStory.LipsyncSpeak`/`LipsyncStop` (`story_natives.cpp`).
 - Mock player: `--activity-workspot PATH`, the story's `activity workspot
-PATH.workspot`.
+PATH.workspot`, `--scene-anim FROM-TO` (the flag in its states).
 - Degradations: `pose data` (state), `pose data unread`, `pose not
-playable`, `v lipsync` (fallbacks).
+playable`, `v lipsync` (fallbacks); `lipsync` (state, the engine feature).
 - Scenarios: `fpp-pose-wheelchair` (hidden), `fpp-pose-floor` (played),
   `fpp-pose-conversation` (a vanilla scene at tier 4: idle, free, the
   offer, (g) chosen and left, a V line; it was `fpp-pose-cinematic`, a
-  forced watch, before the conversation rule), and on two games `pair-fpp-pose`
-  (`TANDEM_PARTNER`, screenshot pairs).
+  forced watch, before the conversation rule), `fpp-pose-scene-anim` (the
+  host's flag: idle, then its own body), `lipsync-host-line` (a real V
+  line of q105's holocall, its clip played), and on two games
+  `pair-fpp-pose` (`TANDEM_PARTNER`, screenshot pairs).
 
 ## In-game checks
 
@@ -234,18 +263,20 @@ playable`, `v lipsync` (fallbacks).
 4. A real q101_07c on two games: the guest watches the wheelchair and the
    bed through the host's eyes, sees the host lie on the floor, never a
    body posed wrong; in its talks the host stands idle and the guest walks.
-5. The face: a line of the host's V (`fpp-pose-conversation`): the
-   puppet's mouth is expected still (above). If it moves, `v lipsync`
-   goes: remove its fallback.
+5. The face: `lipsync-host-line` (`lipsync: line 14CAC22F732B6000 plays
+on …`, no `v lipsync`); on two games, the puppet's mouth moves with the
+   host V's line, and stops at its end. Not yet seen: whether the set's
+   rig is the puppet's face's for both bodies (a woman's V), and a voice
+   language other than English (its lipmap's key, research §13.403).
 
 ## Open
 
 - Workspots of the base game outside `ep1_2_gamedata.archive`: the scan
   reads the game data archives; a workspot elsewhere is read at run time
   all the same, only the audit misses it.
-- A scene's tier-3 animation of the player outside a workspot (47 scenes,
-  q105's dollhouse among them, §13.183): read as V's own body, so the pose
-  stream shows it. Telling it needs the animation playing on the host's V
-  (a flag the host would send): not built.
+- A scene's animation on V outside a workspot (step 4): built
+  (2026-12-20), not run in game (`fpp-pose-scene-anim` against the mock;
+  a real tier-3 scene, q105's dollhouse, on two games). That the ForceIdle
+  checks run while a scene animates V is read from the scripts, not seen.
 - The puppet hidden while watched: whether showing its body in the host's
   view reads better for some poses is to see in game.

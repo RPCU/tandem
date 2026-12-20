@@ -15,9 +15,10 @@ public native struct TandemCommsEvent {
   // the state it was); waypoints: 0 none, 1 a map pin, 2 a tracked point
   native let type: Int32;
   native let before: Int32;
-  // 0 none, 1 a shared NPC, 2 a placed entity, 3 a player
+  // 0 none, 1 a shared NPC, 2 a placed entity, 3 a player, 4 a shared
+  // traffic vehicle, 5 a player's car
   native let targetKind: Int32;
-  // 1: its NpcId; 3: the player
+  // 1: its NpcId; 3: the player; 4: its TrafficId; 5: whose car
   native let npc: Uint32;
   // 2: the entity (the same in every game)
   native let entity: EntityID;
@@ -55,6 +56,9 @@ public native class TandemCommsNative extends IScriptable {
   // Our scan tag (reason 0) or reveal (1) of a shared NPC or a static
   // entity, to linked players.
   public static native func Tag(reason: Int32, on: Bool, seconds: Int32, npc: Uint32, entity: EntityID)
+  // A tag of a vehicle only one game runs: kind 4 a shared traffic vehicle
+  // (id: its TrafficId), 5 a player's car (id: that player).
+  public static native func TagVehicle(reason: Int32, on: Bool, seconds: Int32, kind: Int32, id: Uint32)
   public static native func SetLink(player: Uint32, on: Bool) -> Bool
   // Their link request not taken (reason 1: another came after it): they
   // are told why.

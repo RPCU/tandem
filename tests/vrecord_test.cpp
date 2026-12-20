@@ -138,6 +138,12 @@ TEST_CASE("v records: each loaded V takes its own; the others wait") {
   c.money = 7;
   CHECK_FALSE(Pick(shelf, c).has_value());
   CHECK(Held(shelf, c) == "2 records wait; the newest: money 7 (the record's 100)");
+  // Set aside from the co-op menu: every one waiting but the one in hand,
+  // under a name that is not a record's (never read again).
+  CHECK(ToSetAside(shelf) == std::vector<std::string>{"vrecord-1000.txt", file});
+  CHECK(ToSetAside(shelf, file) == std::vector<std::string>{"vrecord-1000.txt"});
+  CHECK(AsideName("vrecord-1000.txt") == "aside-vrecord-1000.txt");
+  CHECK_FALSE(StampOf(AsideName("vrecord-1000.txt")).has_value());
   // B loaded (the trip home): B's record, never A's.
   CHECK(Pick(shelf, b) == 1u);
   two.applied = true;

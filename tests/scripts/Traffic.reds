@@ -5,6 +5,16 @@
 
 // The rules as core/src/traffic_rules.cpp answers them (kShownMin 0.02).
 public abstract class VmStubsTraffic {
+  // No lamps, horn or doors on these tests' cars.
+  public static func TandemTrafficRules_CarLamps(engine: Int32, hornOn: Bool, sinceHorn: Float, doors: Int32) -> Int32 {
+    return 0;
+  }
+
+  // No lamps read from the engine here (-1: not read).
+  public static func TandemStreet_ReadLamps(vehicle: ref<IScriptable>) -> Int32 {
+    return -1;
+  }
+
   // Riders for the cars near another V (kRiderReach 45 m, kRiderInterval 0.5 s).
   public static func TandemTrafficRules_AsksRiders(mine: Bool, nearestOther: Float, due: Bool, asked: Bool) -> Bool {
     return mine && nearestOther <= 45.0 && (due || !asked);
@@ -95,8 +105,8 @@ public abstract class VmStubsTraffic {
     return (owns || racer) && !held && !away && !known;
   }
 
-  public static func TandemTrafficRules_Shareable(wheeled: Bool, av: Bool, metro: Bool, policeClass: Bool, police: Bool, avs: Bool, playerVehicle: Bool, managed: Bool, taken: Bool) -> Bool {
-    return (wheeled || (avs && av && !metro && (policeClass || police))) && !playerVehicle && !managed && !taken;
+  public static func TandemTrafficRules_Shareable(wheeled: Bool, av: Bool, metro: Bool, avs: Bool, playerVehicle: Bool, managed: Bool, taken: Bool) -> Bool {
+    return (wheeled || (avs && av && !metro)) && !playerVehicle && !managed && !taken;
   }
 
   public static func TandemTrafficRules_PlaceStep(near: Float, racer: Bool, count: Int32, waiting: Bool, waitingNear: Float) -> Int32 {
@@ -301,7 +311,7 @@ public abstract class VmStubsTraffic {
     VmTraffic.Said(s"spawn \(id)");
   }
 
-  public static func TandemStreet_SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, viewers: array<Vector4>) -> Void {
+  public static func TandemStreet_SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>) -> Void {
     let said = "states";
     for id in ids {
       said += s" \(id)";

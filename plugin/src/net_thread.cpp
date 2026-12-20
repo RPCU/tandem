@@ -475,7 +475,10 @@ struct NetThread::Impl {
       target.relay = relay;
     std::unique_ptr<Endpoint> endpoint;
     if (config.role == Config::Role::Host) {
-      endpoint = Endpoint::Host(identity, config.port, error, {}, relay);
+      endpoint = Endpoint::Host(
+          identity, config.port, error,
+          {.grace = kPlayerGrace, .guests = static_cast<std::size_t>(config.maxPlayers - 1)},
+          relay);
     } else if (byCode && !relay)
       error = "a join code needs a relay (relay = host:port in tandem.ini)";
     else
@@ -856,6 +859,33 @@ struct NetThread::Impl {
                 log::Info("the session shows us as {} ({} is taken)", e.shown, e.asked);
                 runtime.NotePlayerName(endpoint->You(), e.shown);
                 runtime.PushEvent({ScriptEvent::Kind::Renamed, endpoint->You(), e.shown, {}});
+              } else if constexpr (std::is_same_v<E, events::PlayerAway>) {
+                // Its place kept (session.md, "Away"): its body goes as at a
+                // leave and comes back as at a join, under the same id.
+                shared = true;
+                if (e.away) {
+                  log::Info("player {} away: silent past the timeout, its place kept {} s",
+                            e.player.id, kPlayerGrace.count() / 1000);
+                  runtime.ForgetRemote(e.player.id);
+                  runtime.PushEvent(
+                      {ScriptEvent::Kind::PlayerAway, e.player.id, e.player.name, e.player.body});
+                  Combat::Get().PushInbound(proto::CarPaint{.player = e.player.id});
+                  Combat::Get().PushInbound(proto::OwnCar{.player = e.player.id});
+                  Combat::Get().PushInbound(proto::Degraded{.player = e.player.id});
+                  Story::Get().PushInbound(
+                      {.kind = StoryInbound::Kind::Left, .player = e.player.id});
+                  Comms::Get().PushInbound(
+                      {.kind = CommsInbound::Kind::Left, .player = e.player.id});
+                } else {
+                  log::Info("player {} back from away ({})", e.player.id, e.player.name);
+                  runtime.NotePlayerName(e.player.id, e.player.name);
+                  runtime.PushEvent(
+                      {ScriptEvent::Kind::PlayerBack, e.player.id, e.player.name, e.player.body});
+                  Story::Get().PushInbound(
+                      {.kind = StoryInbound::Kind::Joined, .player = e.player.id});
+                  Comms::Get().PushInbound(
+                      {.kind = CommsInbound::Kind::Joined, .player = e.player.id});
+                }
               } else if constexpr (std::is_same_v<E, events::PlayerReturned>) {
                 // Its puppet and seat stay; its new game sends its look again.
                 log::Info("{} is back on a new connection (player {})", e.player.name, e.player.id);
@@ -958,6 +988,9 @@ struct NetThread::Impl {
                 // A body's rest: drawn on our copy (Corpses.reds).
                 else if (const auto *corpse = std::get_if<proto::CorpsePose>(&e.message))
                   runtime.PushCorpsePose(*corpse);
+                // A ledger death's body at rest: Ledger.reds lays its body so.
+                else if (const auto *pose = std::get_if<proto::DeathPose>(&e.message))
+                  runtime.PushDeathPose(*pose);
                 else {
                   // The host's save load: forgotten here at once, not when
                   // the scripts drain the inbox (TandemFight.TakeEvents runs

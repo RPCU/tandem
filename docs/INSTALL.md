@@ -224,7 +224,8 @@ open to anyone: there is nothing to set up. Good to know:
 - It is a free service with no guarantee. A host without a host token can
   have only a few sessions open at once from one address, and each guest's
   traffic is capped (above what tandem needs).
-- The game's traffic is **not encrypted**: whoever runs a relay can read
+- The game's traffic is **not encrypted** (not planned for 0.4.0: no
+  account, password or payment crosses it): whoever runs a relay can read
   it (positions, names, the story's state), and sees the players' IP
   addresses. Play through a relay run by people you trust.
 - With a relay, tandem also tries to connect the players directly (lower
@@ -382,8 +383,9 @@ Honest and short; what tandem does about each is on the status panel.
 - **Young**: some features have only run against a simulated second
   player, or only in the developers' tests. When something looks wrong, a bug report helps
   ([below](#reporting-a-bug)).
-- **Two to four players**, IPv4 only, and the game's traffic is not
-  encrypted.
+- **Two to four players**, IPv4 only (IPv6 deferred: the relay covers
+  NAT), and the game's traffic is not encrypted (no sensitive data
+  crosses it).
 - **Only the host's story moves.** A guest's own quests wait during a
   session and are not advanced by it; only the host chooses in dialogues.
 - **Things each game draws its own way**: blood spatter, bullet holes and
@@ -505,7 +507,7 @@ All under the game's folder:
 The first lines of tandem's log say what it found:
 
 ```
-tandem <version>+<commit> loaded (protocol 54)
+tandem <version>+<commit> loaded (protocol 55)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
 RED4ext: 1.31.1
 Codeware: 1.22.0.62800

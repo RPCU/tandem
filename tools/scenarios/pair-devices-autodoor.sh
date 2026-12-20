@@ -42,7 +42,8 @@ expect "devices: nearest autodoor $door [A-Za-z]+ at [0-9.]+ m: [a-z]+, [a-z+]*o
 shot pair-autodoor-open
 compare devices "$door"
 # The partner walks off (back beside our V): its door shuts itself, and
-# ours with it.
+# ours shuts itself once the partner's puppet left its doorway (each game's
+# own closing: the partner asks for none, devices::ClosesItself).
 pat "$(awk -v x="$x" 'BEGIN { print x + 1.0 }') $y $z"
 # Shut by itself (its flags no longer begin with "open"), 8 s and more.
 await_value shut '~' '^[a-z]+, [^o]' 18 device "$door" state
@@ -56,4 +57,5 @@ expect_partner "devices: nearest autodoor $door " 10
 reject_partner "devices: nearest autodoor $door [A-Za-z]+ at [0-9.]+ m: [a-z]+, [a-z+]*open"
 shot pair-autodoor-shut
 compare devices "$door"
+reject_partner "devices: $door [A-Za-z]+ changed here \\([a-z]+, (plain|locked|indestructible|invulnerable)[a-z+]*, value -?[0-9]+\\): asked of the host"
 reject 'watchdog: game thread silent'

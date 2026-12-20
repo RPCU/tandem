@@ -1310,6 +1310,46 @@ TEST_CASE("devices: with every device exposed by default, the exposed bit is not
   CHECK_FALSE(devices::Matches(proto::kDeviceOpen, 0, true));
 }
 
+TEST_CASE("devices: a lift the host's quest holds is held on our copy on its way, never at rest") {
+  constexpr auto P = proto::kDevicePaused;
+  // gamePlatformMovementState: 0 stopped, 1 paused, 2 up, 3 down.
+  CHECK(devices::LiftPause(2, true) == 1);
+  CHECK(devices::LiftPause(3, true) == 1);
+  CHECK(devices::LiftPause(1, true) == 0);   // held already
+  CHECK(devices::LiftPause(0, true) == 0);   // arrived first: nothing to hold
+  CHECK(devices::LiftPause(1, false) == -1); // let go
+  CHECK(devices::LiftPause(2, false) == 0);
+  CHECK(devices::LiftPause(0, false) == 0);
+  // Ours at rest matches a word that holds it (its floor says the rest);
+  // one on its way does not, until held.
+  CHECK(devices::Matches(0, P, false, false));
+  CHECK_FALSE(devices::Matches(0, P, false, true));
+  CHECK(devices::Matches(P, P, false, true));
+  CHECK_FALSE(devices::Matches(P, 0, false, true));
+}
+
+TEST_CASE("devices: an automatic door's closing is each game's own, its opening asked") {
+  constexpr std::uint16_t O = proto::kDeviceOpen, L = proto::kDeviceLocked,
+                          I = proto::kDeviceIndestructible;
+  // Ours shut by itself, the word open: neither asked nor put back.
+  CHECK(devices::ClosesItself(true, I, O | I));
+  // Not an automatic door, or another bit differs too, or ours is open.
+  CHECK_FALSE(devices::ClosesItself(false, I, O | I));
+  CHECK_FALSE(devices::ClosesItself(true, L, O));
+  CHECK_FALSE(devices::ClosesItself(true, O, 0));
+  CHECK_FALSE(devices::ClosesItself(true, 0, 0));
+}
+
+TEST_CASE("devices: a guest's camera watch feeds the host's security system once a second in "
+          "combat") {
+  CHECK(devices::CameraFeeds(true, true, false, 1.f));
+  CHECK(devices::CameraFeeds(true, true, false, -3.f)); // a clock gone back
+  CHECK_FALSE(devices::CameraFeeds(true, true, false, 0.5f));
+  CHECK_FALSE(devices::CameraFeeds(false, true, false, 5.f)); // no alarm: none raised by us
+  CHECK_FALSE(devices::CameraFeeds(true, false, false, 5.f));
+  CHECK_FALSE(devices::CameraFeeds(true, true, true, 5.f)); // turned: it sees no V
+}
+
 TEST_CASE("a lift a quest paused keeps the floor its record named, and starts no ride") {
   // gamePlatformMovementState: 0 stopped, 1 paused, 2 up, 3 down.
   CHECK_FALSE(devices::LiftRides(0));

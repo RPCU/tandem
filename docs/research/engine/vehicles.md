@@ -1326,7 +1326,7 @@ crowd's traffic state` line, which the one hand-over of a moving crowd
   `GridPoints` its inverse by descent. [2.51-offline]
 - **tandem since**: a shared vehicle's dents and parts off are its owner's
   word on every copy (`traffic.md`, "Dents"); brake, reverse and indicator
-  lamps are not shared.
+  lamps since 2026-12-20 too (§13.400).
 
 ### 13.345 Which vehicles are the crowd's own: `IsCrowdVehicle`, `IsVehicleParked`, the quest bit (2026-12-13, the 2.51 exe read; not run)
 
@@ -1367,3 +1367,108 @@ read from their handlers (`rtti.json`):
   never a car with a pinned NPC aboard
   (`traffic::SeatKept`). Before, every dynamic wheeled vehicle without the
   highlight went, a quest's unmarked car with whoever sat in it too.
+
+### 13.400 What lights a vehicle's brake and reverse lamps and its indicators, and its horn (2026-12-20, the 2.51 exe decompiled, the 2.51 scripts read; not run)
+
+Follows §13.330. Functions by address-library hash (2.51 address).
+
+- **The lamps are the controller's light components**, a list at
+  `vehicleController` (RTTI 0xD8 bytes) +0xB8, count +0xC4, entries of
+  0x18 bytes (a light component handle, its type mask at +0x10:
+  `vehicleELightType` is flags in RTTI, Head 1, Brake 2, LeftBlinker 4,
+  RightBlinker 8, Reverse 16, Interior 32, Utility 64, Default 47, Blinkers
+  12; the script dump's 0..8 are wrong). `0x142694220` walks it and applies
+  a functor to each light whose mask meets the asked one; each functor ends
+  in the light component's parameter set (`0x14226C7A0`: intensity, time,
+  curve, loop). [2.51-offline]
+- **On and off**: the lamps call (1646139387, `0x1426934C0`: `void
+  (controller, bool on, uint32 mask, float time, CName curve, bool loop)`,
+  the curve and loop read from the stack at +0x45, +0x52) sets each light
+  to its own intensity (+0x210) or 0. `ToggleLights` reads its `inTime`,
+  `lerpCurve` and `loop` and drops them (§13.330): a script toggles a lamp
+  steady, never blinking. [2.51-offline]
+- **Brake lamps** (1707347893, `0x142693600`: `void (controller, bool)`,
+  nothing when the state's +0x1F4 freezes the lamps): the Brake lights to
+  intensity 1.0 on; off, back to their own (a tail lamp) while the
+  headlight mode (state +0x1F8) is not Off, else 0. Called only by a
+  wheeled vehicle's drive update (3222407986, `0x14268FF00`, from the
+  physics model's update `0x1426BC610`, 2812745220): when the brake input
+  (vehicle +0x264, or +0x268 in reverse, at least +0x2BC) goes from zero
+  to non-zero, and back; the input it keeps at vehicle +0x2C0 (non-zero:
+  bright; its call at +0x2B0). `SetLightStrength(Brake, 1.0)` gives the
+  same light by script; its reset gives the tail lamp whatever the mode.
+  [2.51-offline]
+- **Reverse lamps**: the gearbox (vehicle +0xBC8 of a
+  `vehicleWheeledBaseObject`, 0xC10 bytes; no RTTI class) gear at +0x1C8
+  (-1 while it shifts, the gear it goes to at +0x1C4); its gear set
+  (3572502876, `0x1426B8C60`, and the shift `0x1426B8970`, 2988707990)
+  turns mask 16 on at gear 0 and off leaving it. [2.51-offline]
+- **Indicators**: a vehicle's update (2709001554, `0x142621270`) reads its
+  traffic agent (vehicle +0x948, §13.345) byte +0x438 (0 none, 1 left, 2
+  right), keeps it at vehicle +0xB42 as a short (-1 left, 0, 1 right;
+  written nowhere else in the exe: a car never in traffic keeps the 0 it
+  was allocated with, not traced) and on a change turns both off, then the
+  one on with time 0, the curve `default_alarm` (`0x2F74DEF21C68AFB0`) and
+  loop on: the blink is the light's looped curve. A copy has no traffic
+  agent: nothing turns its indicators back. [2.51-offline]
+- **The traffic's horn**: the same update builds a
+  `vehicleTrafficAudioEvent` (its `audioAction`, the agent's +0x334, then
+  -1) and queues it on the vehicle, which fires the script's
+  `VehicleObject.OnTrafficAudioEvent` (vanilla's body is empty: the sound
+  is native). Quest, probability and player honks go through
+  `VehicleComponent.ToggleVehicleHorn` (`m_hornOn`) to the native
+  `ToggleHorn`. [2.51-offline]
+- **Doors**: `VehicleComponentPS.GetDoorState(EVehicleDoor)` reads them;
+  `VehicleQuestChangeDoorStateEvent { ForceOpen | ForceClose }` queued on
+  the persistent state opens or closes one (a `VehicleDoorOpen` or
+  `VehicleDoorClose`, final-2.51.reds 145739). [2.51-offline]
+- **tandem since** (`traffic.md`, "Lamps, horn and doors";
+  `plugin/src/engine/lamps.cpp`, feature `vehicle lamps`): the owner reads
+  +0x2C0, the gear and +0xB42; a proxy gets the brake lamps call and the
+  lamps call as the engine makes them, its horn and doors by script.
+
+### 13.401 A vehicle's glass: the scripts' way to break a pane, none to read one (2026-12-20, the 2.51 exe and scripts read; not run)
+
+- **Breaking**: `VehicleGlassDestructionEvent { glassName }` (RTTI
+  `vehicleGlassDestructionEvent`, 0x48 bytes, `glassName` +0x40) queued on
+  the vehicle breaks the pane whose component is that name: vanilla's
+  `VehicleComponent.DestroyRandomWindow` (a damage stage, final-2.51.reds
+  64755) names one of the record's `Destruction().Glass()`
+  (`VehicleDestructibleGlass_Record`: `Component`, `Effect`, `Broken`,
+  `GridCells`, `Threshold`, `IsWindshield`), and
+  `OnVehicleQuestWindowDestructionEvent` (65890) a quest's
+  (`vehicleQuestWindowDestruction`: `window_f`, `_fl`, `_fr`, `_bl`, `_br`,
+  `_b`). [2.51-offline]
+- **Only scripts make that event**: its vtable (`0x144817138`) is
+  referenced by the RTTI constructor alone (`0x1425C6320`), its class
+  getter (`0x1425B9D30`) by its registration alone, its names by RTTI
+  alone; no code holds its CName hash. A pane a bullet or a crash breaks
+  goes another way inside the engine, not found (the record's `GridCells`
+  and `Threshold` suggest the destruction grid, §13.330, untraced; the
+  grid's render update `0x1426D34F0` walks mesh components, no glass).
+  No script reads a pane's state. [2.51-offline]
+- So a copy can break the pane its owner names, but the owner's game
+  cannot tell which pane its engine broke: inventory 23 needs that read
+  found (the engine's glass break, or the component it hides) or measured
+  in game.
+
+### 13.402 A car's radio is the game's station: song by name, no position (2026-12-20, the 2.51 exe read; not run)
+
+- **A station is one object per game**, not per car: the audio system
+  (`[0x144FC5C20]+0xC8`, then +0xE0) finds it by name (`0x140A0F8D0`); a
+  car's radio component (vehicle +0x608) holds only which station (+0x15C,
+  an index into a table of names at `0x14500C6D0`, 15 of them; 0x19 and
+  0xF7 two more). `GetRadioReceiverTrackName` (`0x142637280`) reads the
+  station's state (+0x148: 0 playing, its track +0x158; 5, +0x178).
+  [2.51-offline]
+- **A song is asked for by name**: `GameAudioSystem.RequestSongOnRadioStation
+  (station, song)` (`0x141DF0720` → `0x140A0F4E0`) stores the song at
+  +0x1E8 (with whether the station lists it, +0x1F0) under the station's
+  lock (+0x219) for its update to start; nothing there takes a time or an
+  offset. A track is a Wwise event (`audioRadioTrack.trackEventName`): its
+  point is Wwise's own, inside the exe's static sound engine, no seek
+  found. [2.51-offline]
+- So the driver's station and song reach a passenger (`vehicles.md`,
+  "Inside the plugin"), the same point of the song does not (inventory 26);
+  the radio's volume is each player's own audio setting.
+

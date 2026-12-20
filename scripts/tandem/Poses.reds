@@ -16,7 +16,10 @@
 //   seated where a workspot is authored for it. Its player actor's body
 //   sets are read from the scene the replay names (TandemPoses.HostScene)
 //   and their rigs from each set: one for the puppet's rig is a third-person
-//   animation nothing plays outside the scene (`pose not playable`).
+//   animation nothing plays outside the scene (`pose not playable`);
+// - any player's V that its game says a scene animates outside a workspot
+//   (PlayerState's flag, kMoveSceneAnim: a tier-3 scene's animation, first
+//   person only as every scene's): the same idle (PoseUpdate reads it).
 // A guest that shares the host's moment watches a first-person-only
 // workspot through the host's eyes (spectating, reason f: Spectate.reds asks
 // HostFirstPerson); a conversation only when the player chooses (g).
@@ -140,11 +143,12 @@ public class TandemFppPoses {
       }
     }
     // Its workspot, as Activities.reds plays it (a workspot, a bed, a
-    // minigame, a shop).
+    // minigame, a shop; a tablet's idle at a screen or a minigame whose
+    // poses stop).
     let workspot = 0ul;
     for state in states {
-      if state.player == body.player && (state.kind == 1 || state.kind == 2 || state.kind == 4 || state.kind == 5) {
-        workspot = state.workspot;
+      if state.player == body.player {
+        workspot = TandemActivity.ShownWorkspot(state.kind, state.flags, state.workspot);
       }
     }
     // While its rig is still being looked for, a workspot is not read: it
@@ -307,6 +311,9 @@ public class TandemFppPoses {
     }
     if (bits & 32) != 0 {
       said += ", its data unread";
+    }
+    if (bits & 64) != 0 {
+      said += ", a scene's animation plays on its V";
     }
     return said;
   }

@@ -539,7 +539,66 @@ public class TandemComms {
     return IsDefined(npcs) ? npcs.NpcOfEntity(target.GetEntityID()) : 0u;
   }
 
+  // A vehicle's name in every game (0: none): a shared traffic vehicle by
+  // its TrafficId (`kind` 4), a player's car by that player (5): our own
+  // car, or the copy of a partner's (driven or parked).
+  private func VehicleRef(target: ref<GameObject>, out kind: Int32) -> Uint32 {
+    let vehicle = target as VehicleObject;
+    let system = this.m_system;
+    if !IsDefined(vehicle) || !IsDefined(system) {
+      return 0u;
+    }
+    let body = vehicle.GetEntityID();
+    let traffic = system.Traffic();
+    let id = IsDefined(traffic) ? traffic.IdOfBody(body) : 0u;
+    if id != 0u {
+      kind = 4;
+      return id;
+    }
+    kind = 5;
+    if body == system.m_ownCar || body == this.OurVehicle() {
+      return this.m_you;
+    }
+    return system.CopyOwnerOf(body);
+  }
+
+  // The vehicle our V sits in (none: on foot).
+  private func OurVehicle() -> EntityID {
+    let player = GetPlayer(this.m_game);
+    let none = EntityID.FromHash(0ul);
+    let vehicle = IsDefined(player) ? player.GetMountedVehicle() : null;
+    return IsDefined(vehicle) ? vehicle.GetEntityID() : none;
+  }
+
+  // A player's car here: ours (the one we sit in, else our last own), or
+  // the copy of theirs, driven or parked.
+  private func CarHere(player: Uint32) -> EntityID {
+    let system = this.m_system;
+    let none = EntityID.FromHash(0ul);
+    if !IsDefined(system) {
+      return none;
+    }
+    if player == this.m_you {
+      let mounted = this.OurVehicle();
+      return EntityID.IsDefined(mounted) ? mounted : system.m_ownCar;
+    }
+    let driven = system.CarOf(player);
+    if EntityID.IsDefined(driven) {
+      return driven;
+    }
+    let i = 0;
+    while i < ArraySize(system.m_parked) {
+      if i < ArraySize(system.m_parkedOwner) && system.m_parkedOwner[i] == player {
+        return system.m_parked[i];
+      }
+      i += 1;
+    }
+    return none;
+  }
+
   // The entity a target names here (none: the place will do).
+  // script logic: a lookup per target kind, each a different registry of
+  // this game's entities; nothing to decide.
   private func EntityOf(e: TandemCommsEvent) -> ref<GameObject> {
     if e.targetKind == 1 {
       let npcs = IsDefined(this.m_system) ? this.m_system.NpcsSync() : null;
@@ -550,6 +609,11 @@ public class TandemComms {
       return GameInstance.FindEntityByID(this.m_game, e.entity) as GameObject;
     } else if e.targetKind == 3 && IsDefined(this.m_system) {
       return e.npc == this.m_you ? GetPlayer(this.m_game) : this.m_system.PuppetOf(e.npc);
+    } else if e.targetKind == 4 && IsDefined(this.m_system) {
+      let traffic = this.m_system.Traffic();
+      return IsDefined(traffic) ? GameInstance.FindEntityByID(this.m_game, traffic.BodyOf(e.npc)) as GameObject : null;
+    } else if e.targetKind == 5 {
+      return GameInstance.FindEntityByID(this.m_game, this.CarHere(e.npc)) as GameObject;
     }
     return null;
   }
@@ -705,7 +769,14 @@ public class TandemComms {
     let entity = EntityID.FromHash(0ul);
     if npc == 0u {
       if !EntityID.IsStatic(target.GetEntityID()) {
-        return; // a body only this game has: nobody else could find it
+        // A vehicle only one game runs: by the name every game gives it.
+        let kind = 0;
+        let id = this.VehicleRef(target, kind);
+        if id != 0u {
+          TandemCommsNative.TagVehicle(0, on, 0, kind, id);
+          TandemNative.Log(s"comms: \(on ? "tagged" : "untagged") \(kind == 5 ? "the car of player" : "traffic vehicle") \(id) for the linked");
+        }
+        return; // else a body only this game has: nobody else could find it
       }
       entity = target.GetEntityID();
     }
@@ -735,11 +806,35 @@ public class TandemComms {
     TandemNative.Log(s"comms: ping quickhack \(on ? "revealed" : "ended on") \(sent) shared NPC(s) for the linked (\(seconds) s)");
   }
 
+  // Our recon grenade went off at `at` (Throws.reds): the shared NPCs its
+  // pulse reaches (its attack's radius) revealed for the linked, for its
+  // length, as the Ping's squad is.
+  public func ReconRevealed(at: Vector4, radius: Float, seconds: Float) -> Void {
+    let player = GetPlayer(this.m_game);
+    if this.m_you == 0u || !TandemCommsNative.AnyLinked() || !IsDefined(player) {
+      return;
+    }
+    let length = Clamp(Cast<Int32>(seconds) + 1, 3, 60);
+    let reach = MinF(Vector4.Distance(player.GetWorldPosition(), at) + radius, 100.0);
+    let sent = 0;
+    for body in player.GetNPCsAroundObject(reach) {
+      // Shared NPCs only (ours or proxies): a body only our game has, none.
+      let npc = IsDefined(body) ? this.NpcOf(body) : 0u;
+      if npc != 0u && Vector4.Distance(body.GetWorldPosition(), at) <= radius && sent < 16 {
+        TandemCommsNative.Tag(1, true, length, npc, EntityID.FromHash(0ul));
+        sent += 1;
+      }
+    }
+    TandemNative.Log(s"comms: recon grenade revealed \(sent) shared NPC(s) for the linked (\(radius) m, \(length) s)");
+  }
+
   // Our Ping quickhack reached a device (Device.OnActionPing, queued by the
   // wrap below): the network pulses from it, and its beams to the devices
   // it is linked with are drawn in our game. The linked draw the same from
   // their own copy of that device (Outline).
-  public func NetworkPinged(entity: EntityID) -> Void {
+  // `scan`: the scanner's pulse on a device whose network was unknown
+  // (Device.OnScanningLookedAt), not a Ping: said the same way.
+  public func NetworkPinged(entity: EntityID, scan: Bool) -> Void {
     if this.m_you == 0u || !TandemCommsNative.AnyLinked() || !EntityID.IsStatic(entity) {
       return;
     }
@@ -750,7 +845,7 @@ public class TandemComms {
     let network = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"NetworkSystem") as NetworkSystem;
     let seconds = IsDefined(network) ? Cast<Int32>(network.GetSpacePingDuration()) + 1 : 10;
     TandemCommsNative.Tag(1, true, Clamp(seconds, 3, 60), 0u, entity);
-    TandemNative.Log(s"comms: ping quickhack pulsed the network from device \(TandemNative.EntityHex(entity)) for the linked (\(seconds) s)");
+    TandemNative.Log(s"comms: \(scan ? "our scan" : "ping quickhack") pulsed the network from device \(TandemNative.EntityHex(entity)) for the linked (\(seconds) s)");
   }
 
   private func PingSeconds(root: ref<GameObject>) -> Int32 {
@@ -1449,6 +1544,23 @@ public class TandemComms {
     } else if StrBeginsWith(command, "comms callpick") {
       let text = StrAfterFirst(StrAfterFirst(command, " "), " ");
       TandemNative.Log(s"holocall: pick \(text): \(this.m_holocall.PickChoice(text))");
+    } else if Equals(command, "comms tag car") {
+      // (test) a scanner's tag of the first partner's car copy here.
+      let car = EntityID.FromHash(0ul);
+      if IsDefined(this.m_system) {
+        for p in this.m_system.PuppetPlayers() {
+          if !EntityID.IsDefined(car) {
+            car = this.CarHere(p);
+          }
+        }
+      }
+      let target = GameInstance.FindEntityByID(this.m_game, car) as GameObject;
+      if IsDefined(target) {
+        GameObject.TagObject(target);
+        TandemNative.Log("comms: tagging a partner's car copy (test)");
+      } else {
+        TandemNative.Log("comms: no partner's car copy to tag");
+      }
     } else if Equals(command, "comms tag") {
       let player = GetPlayer(this.m_game);
       let target = IsDefined(player) ? GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, true, true) : null;
@@ -1548,6 +1660,20 @@ protected cb func OnActionPing(evt: ref<PingDevice>) -> Bool {
   let result = wrappedMethod(evt);
   if TandemNative.IsStarted() {
     TandemStreaming.QueueStreamed(TandemStreamKind.NetworkPing(), this.GetEntityID(), n"None", true);
+  }
+  return result;
+}
+
+// The scanner on a device whose network our V does not know yet pulses
+// that network from it (Device.OnScanningLookedAt: PulseNetwork). Shared as
+// a Ping's pulse is (TandemComms.NetworkPinged), queued only: an entity's
+// event handler.
+@wrapMethod(Device)
+protected cb func OnScanningLookedAt(evt: ref<ScanningLookAtEvent>) -> Bool {
+  let unknown = !this.IsNetworkKnownToPlayer();
+  let result = wrappedMethod(evt);
+  if TandemNative.IsStarted() && evt.state && unknown {
+    TandemStreaming.QueueStreamed(TandemStreamKind.NetworkPing(), this.GetEntityID(), n"scan", true);
   }
   return result;
 }

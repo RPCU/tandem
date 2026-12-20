@@ -197,6 +197,7 @@ HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
                                 "npc.scripted-kill",
                                 "npc.voice",
                                 "npc.voice-trigger",
+                                "npc.voice-line",
                                 "npc.reaction",
                                 "npc.death-reaction",
                                 "npc.level",
@@ -208,6 +209,7 @@ HostWorld::HostWorld(Config config, Random random, Coverage *coverage)
                                 "npc.crime-host",
                                 "npc.defended",
                                 "npc.traced",
+                                "npc.hack-done",
                                 "npc.weak-spot-hit",
                                 "npc.rammed",
                                 "world.time-skip",
@@ -389,6 +391,17 @@ void HostWorld::Voice(SimNpc &npc, const char *context, bool trigger, std::uint6
     voice.variations = static_cast<std::uint16_t>(2 + m_random.Index(5));
     voice.variation = static_cast<std::uint16_t>(m_random.Index(voice.variations));
     voice.voContext = contexts[m_random.Index(std::size(contexts))];
+  } else if (m_random.Index(3) == 0) {
+    // A dialog line the engine started on it (a voiceset's or a chat
+    // scene's): its string id (the context's hash stands in), community
+    // context, spoken or another expression.
+    voice.flags = p::kVoiceLine;
+    voice.delayMs = 0;
+    voice.voContext = 1;
+    voice.expression = static_cast<std::uint8_t>(m_random.Index(3));
+    out.push_back({voice});
+    Hit("npc.voice-line");
+    return;
   }
   out.push_back({voice});
   Hit(trigger ? "npc.voice-trigger" : "npc.voice");
@@ -1530,6 +1543,12 @@ void HostWorld::OnDefended(const p::Defended &defended, std::uint64_t nowUs) {
   npc->modeUntilUs = nowUs + (defended.how == p::DefendKind::Parried ? 2'000'000 : 800'000);
   npc->nextMeleeUs = npc->modeUntilUs + 500'000;
   Hit("npc.defended");
+}
+
+void HostWorld::OnHackDone(const p::HackDone &done) {
+  // Its upload ran to its end on the V's game: the netrunner's hack is over.
+  if (auto *runner = Find(done.npc); runner && runner->Alive())
+    Hit("npc.hack-done");
 }
 
 void HostWorld::OnTraced(const p::HackTraced &traced, std::uint64_t nowUs, Outbox &out) {

@@ -6,6 +6,7 @@
 #include "tandem/elsewhere.hpp"
 #include "tandem/names.hpp"
 #include "tandem/npcs.hpp"
+#include "tandem/openworld.hpp"
 #include "tandem/play.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/progress.hpp"
@@ -84,6 +85,7 @@ bool AimsAtWorld(const proto::Message &message) {
          std::holds_alternative<proto::Defended>(message) ||
          std::holds_alternative<proto::WeakSpotHit>(message) ||
          std::holds_alternative<proto::HackTraced>(message) ||
+         std::holds_alternative<proto::HackDone>(message) ||
          std::holds_alternative<proto::Noise>(message) ||
          std::holds_alternative<proto::VehicleHit>(message) ||
          std::holds_alternative<proto::NpcRam>(message) ||
@@ -451,6 +453,7 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
     }
   }
   if (IsHost() && !m_ended) {
+    ExpireAway(out);
     DropStrangers();
     AnswerOwedResyncs(out);
     UpdateDevicesAnew();
@@ -595,17 +598,27 @@ proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
       .story = m_story.Digest([&](proto::NpcId npc) {
         return host ? SharedWith(npc, self) : m_npcs.contains(npc) && NpcOwner(npc) != m_you;
       }),
-      .players = consistency::Hasher{}
-                     .Add(std::uint64_t{consistency::PlayersDigest(
-                         {m_players, m_appearances, m_held, m_seats, m_radios, m_stealth, m_paused,
-                          m_timeEffects, m_lives, m_elsewheres, m_heat, m_activities, &m_commsLinks,
-                          &m_waypoints, &m_regionsSent},
-                         self)})
-                     .Add(std::uint64_t{VehiclePlayersDigest(self)})
-                     .Add(std::uint64_t{CarWordsDigest(self)})
+      .players = AddAway(consistency::Hasher{}
+                             .Add(std::uint64_t{consistency::PlayersDigest(
+                                 {m_players, m_appearances, m_held, m_seats, m_radios, m_stealth,
+                                  m_paused, m_timeEffects, m_lives, m_elsewheres, m_heat,
+                                  m_activities, &m_commsLinks, &m_waypoints, &m_regionsSent},
+                                 self)})
+                             .Add(std::uint64_t{VehiclePlayersDigest(self)})
+                             .Add(std::uint64_t{CarWordsDigest(self)}),
+                         self)
                      .Value(),
       .npcCount = count,
   };
+}
+
+// Who is away, but `self` (nothing added while nobody is: a digest of a
+// session without one is as before PlayerAway).
+consistency::Hasher &Endpoint::AddAway(consistency::Hasher &hash, proto::PlayerId self) const {
+  for (const auto &[id, until] : m_away)
+    if (id != self)
+      hash.Add(std::uint64_t{0xA0 + id});
+  return hash;
 }
 
 std::uint32_t Endpoint::CarWordsDigest(proto::PlayerId self) const {
@@ -722,6 +735,7 @@ void Endpoint::AskResync(std::uint8_t domains) {
     m_difficulty.reset();
     m_sessionLevel.reset();
     m_deaths.Clear();
+    m_deathPoses.clear();
     // (The host's last load comes first, with the vendors said dead since.)
     m_rewound.reset();
     // (Time and weather: a load of ours has its save's until the next World.)
@@ -808,7 +822,8 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
     break;
   case Kind::Disconnected:
     m_strangers.erase(event.peer);
-    RemovePlayer(event.peer, out);
+    // No goodbye (a Bye removed it already): its place is kept a while.
+    PutAway(event.peer, out);
     break;
   case Kind::Received: {
     const auto &message = *event.message;
@@ -1290,6 +1305,44 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
     return;
   const auto player = it->second;
   m_playerOfPeer.erase(it);
+  DropPlayer(player, peer, false, out);
+}
+
+void Endpoint::PutAway(net::PeerId peer, std::vector<SessionEvent> &out) {
+  if (m_timing.grace.count() <= 0) {
+    RemovePlayer(peer, out);
+    return;
+  }
+  const auto it = m_playerOfPeer.find(peer);
+  if (it == m_playerOfPeer.end())
+    return;
+  const auto player = it->second;
+  m_playerOfPeer.erase(it);
+  m_away[player] = net::NowUs() + Us(m_timing.grace);
+  DropPlayer(player, peer, true, out);
+}
+
+void Endpoint::ExpireAway(std::vector<SessionEvent> &out) {
+  // The clock is read only while someone is away (a trace without any reads
+  // it as it was recorded).
+  if (m_away.empty())
+    return;
+  const auto now = net::NowUs();
+  std::vector<proto::PlayerId> over;
+  for (const auto &[player, until] : m_away)
+    if (now >= until)
+      over.push_back(player);
+  for (const auto player : over)
+    RemoveAway(player, out);
+}
+
+void Endpoint::RemoveAway(proto::PlayerId player, std::vector<SessionEvent> &out) {
+  if (m_away.erase(player) > 0)
+    DropPlayer(player, 0, false, out);
+}
+
+void Endpoint::DropPlayer(proto::PlayerId player, net::PeerId peer, bool keep,
+                          std::vector<SessionEvent> &out) {
   // What it held is free again for the others (the host's game lets go of
   // the real NPC itself when the puppet goes); first, so that an NPC it ran
   // goes to its heir unheld, and one that goes with it is released on the
@@ -1310,8 +1363,11 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   m_links.Forget(player);
   m_places.erase(player);
   m_placeWaits.erase(player);
-  m_players.erase(player);
-  m_askedNames.erase(player);
+  // Away: its id, name and slot stay for its return (session.md, "Away").
+  if (!keep) {
+    m_players.erase(player);
+    m_askedNames.erase(player);
+  }
   m_theirMods.erase(player); // (kept for every leaver: sim-fuzz's soak, 2026-12-13)
   m_hacksAsked.erase(player);
   ForgetActionsAsked(player);
@@ -1397,8 +1453,13 @@ void Endpoint::RemovePlayer(net::PeerId peer, std::vector<SessionEvent> &out) {
   ForgetVehiclesOf(player, out, true);
   CancelRevivesBy(player, out);
   ForgetListen(player, out);
-  out.push_back(events::PlayerLeft{player});
-  BroadcastRoster();
+  if (keep) {
+    Broadcast(proto::PlayerAway{.player = player, .away = 1});
+    out.push_back(events::PlayerAway{m_players[player], true});
+  } else {
+    out.push_back(events::PlayerLeft{player});
+    BroadcastRoster();
+  }
   // The last V up left: whoever is left down has nobody to revive them.
   CheckLost(out);
 }
@@ -1606,21 +1667,48 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     return;
   }
 
-  const auto player = m_playerOfPeer.size() < kMaxGuests ? NextFreePlayer() : proto::kNoPlayer;
+  // A player away (session.md, "Away") back within its grace time: its id,
+  // name and slot again. What its old game held went when it went away; its
+  // new game is a joiner's, under the old id.
+  const auto away = std::ranges::find_if(m_away, [&](const auto &entry) {
+    const auto it = m_askedNames.find(entry.first);
+    return it != m_askedNames.end() && it->second == asked;
+  });
+  proto::PlayerId player = proto::kNoPlayer;
+  const bool back = away != m_away.end();
+  if (back) {
+    player = away->first;
+    m_away.erase(away);
+  } else {
+    // A slot held for an away player goes to a joiner when there is no
+    // other: the one whose grace time ends first leaves now.
+    if (m_playerOfPeer.size() + m_away.size() >= Slots() && !m_away.empty())
+      RemoveAway(
+          std::ranges::min_element(m_away, {}, [](const auto &entry) { return entry.second; })
+              ->first,
+          out);
+    if (m_playerOfPeer.size() + m_away.size() < Slots())
+      player = NextFreePlayer();
+  }
   if (player == proto::kNoPlayer) {
-    Send(peer, proto::Refused{std::string(kSessionFull)});
+    Send(peer,
+         proto::Refused{std::string(Slots() < kMaxGuests ? kSessionFullByHost : kSessionFull)});
     m_session->Disconnect(peer);
     return;
   }
 
   m_playerOfPeer[peer] = player;
   m_seenHost[player] = m_epoch;
-  // One name per player: a namesake is shown as "V (2)", "V (3)"...
-  std::vector<std::string> taken;
-  for (const auto &[id, info] : m_players)
-    taken.push_back(info.name);
-  m_askedNames[player] = asked;
-  m_players[player] = {player, names::Unique(asked, taken), hello.body};
+  if (back) {
+    m_players[player].body = hello.body;
+  } else {
+    // One name per player: a namesake is shown as "V (2)", "V (3)"...
+    std::vector<std::string> taken;
+    for (const auto &[id, info] : m_players)
+      taken.push_back(info.name);
+    m_askedNames[player] = asked;
+    m_players[player] = {player, names::Unique(asked, taken), hello.body};
+  }
   // Where it is we do not know yet: linked with nobody until its first
   // state says (regions.md §7), so nothing is shown either way on a guess.
   // In a session nobody has placed yet (a test's), as before: with everyone.
@@ -1635,8 +1723,14 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
             std::chrono::duration_cast<std::chrono::microseconds>(m_timing.placeWait).count());
   }
   Send(peer, WelcomeOf(player));
-  out.push_back(events::PlayerJoined{m_players[player]});
+  if (!back)
+    out.push_back(events::PlayerJoined{m_players[player]});
   BroadcastRoster();
+  if (back) {
+    // The others hear it is back after the roster (its body may differ).
+    Broadcast(proto::PlayerAway{.player = player, .away = 0}, peer);
+    out.push_back(events::PlayerAway{m_players[player], false});
+  }
   // Everyone, the joiner first, hears it is linked with nobody now, not at
   // the next pass (a guest takes a player the host has not named to be
   // linked with everyone).
@@ -1647,6 +1741,10 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
   SendModsTo(peer);
   SendSessionTo(peer);
   CheckLost(out); // a V up again
+}
+
+std::size_t Endpoint::Slots() const {
+  return std::clamp<std::size_t>(m_timing.guests, 1, kMaxGuests);
 }
 
 proto::PlayerId Endpoint::NextFreePlayer() {
@@ -1685,6 +1783,11 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     for (const auto &[id, info] : m_players)
       if (id != them && (resync || m_holders.contains(id)))
         Send(peer, proto::RegionHold{.player = id, .held = m_holders.contains(id)});
+    // Who is away (a joiner: those only; a resync: everyone's word).
+    for (const auto &[id, info] : m_players)
+      if (id != them && id != m_you && (resync || m_away.contains(id)))
+        Send(peer, proto::PlayerAway{.player = id,
+                                     .away = static_cast<std::uint8_t>(m_away.contains(id))});
     // Never a guest's own state back: its game is the owner.
     const auto others = [&](const auto &kept) {
       for (const auto &[id, value] : kept)
@@ -1788,6 +1891,10 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     // that was lost.
     for (const auto &death : m_deaths.InOrder())
       Send(peer, death);
+    // ...and their bodies' rests, for the bodies its game lays.
+    for (const auto &[entity, pose] : m_deathPoses)
+      if (m_deaths.Has(entity))
+        Send(peer, pose);
     // What broke in the session: broken for who was not there.
     for (const auto &fracture : m_fractureRecord.InOrder())
       Send(peer, fracture);
@@ -2040,6 +2147,11 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
         out.push_back(events::Combat{message});
       return;
     }
+    if (const auto *done = std::get_if<proto::HackDone>(&message)) {
+      if (OwnsNpc(done->npc) && done->player != m_you)
+        out.push_back(events::Combat{message});
+      return;
+    }
     if (const auto *area = std::get_if<proto::AreaHit>(&message);
         area && (area->player != m_you || !FriendlyFire()))
       return;
@@ -2167,6 +2279,15 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
     if (const auto *death = std::get_if<proto::NpcDeath>(&message)) {
       if (!m_deaths.Note(*death))
         return;
+    }
+    // A ledger death's body at rest: of a death we know, once.
+    if (const auto *pose = std::get_if<proto::DeathPose>(&message)) {
+      if (!m_deaths.Has(pose->entity))
+        return;
+      if (const auto it = m_deathPoses.find(pose->entity);
+          it != m_deathPoses.end() && it->second == *pose)
+        return;
+      m_deathPoses[pose->entity] = *pose;
     }
     // The host's save load: the ledger's deaths and the dead vendors before
     // it are not its new world's. Once per load (a resync says it again).
@@ -2299,39 +2420,25 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
                 out.push_back(events::PlayerJoined{info});
             for (const auto &[id, info] : m_players)
               if (!next.contains(id)) {
-                if (NotePaused(id, false))
-                  out.push_back(events::PauseChanged{{id, false}});
-                EndTimeOf(id, out, false);
-                EndElsewhereOf(id, out, false);
-                EndActivityOf(id, out, false);
-                // Its state goes with it: a namesake joining later starts afresh.
-                m_appearances.erase(id);
-                m_held.erase(id);
-                m_seats.erase(id);
-                m_radios.erase(id);
-                m_stealth.erase(id);
-                m_presences.erase(id);
-                m_statusVisuals.erase(id);
-                m_transits.erase(id);
-                EndHeatOf(id, out, false);
-                m_lends.erase(id);
-                m_paints.erase(id);
-                m_ownCars.erase(id);
-                m_degraded.erase(id);
-                ForgetVehiclesOf(id, out, false);
-                m_lives.erase(id);
-                m_holders.erase(id);
-                m_places.erase(id);
-                m_areaOwners.erase(id);
-                m_story.Forget(id, m_host);
-                m_hacksAsked.erase(id);
-                m_commsLinks.erase(id);
-                m_waypoints.erase(id);
-                ForgetStreams(id);
-                ForgetListen(id, out);
+                ForgetPlayerHere(id, out);
+                m_away.erase(id);
                 out.push_back(events::PlayerLeft{id});
               }
             m_players = std::move(next);
+          },
+          [&](const proto::PlayerAway &away) {
+            // A repeat (a joiner's, a resync's word) changes nothing.
+            const auto known = m_players.find(away.player);
+            if (away.player == m_you || known == m_players.end() ||
+                m_away.contains(away.player) == (away.away != 0))
+              return;
+            if (away.away) {
+              m_away[away.player] = 0;
+              ForgetPlayerHere(away.player, out);
+            } else {
+              m_away.erase(away.player);
+            }
+            out.push_back(events::PlayerAway{known->second, away.away != 0});
           },
           [&](const proto::PlayerState &state) {
             // (Of a player the roster has not brought or has taken away: a
@@ -2855,6 +2962,39 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
           [](const auto &) {},
       },
       message);
+}
+
+void Endpoint::ForgetPlayerHere(proto::PlayerId id, std::vector<SessionEvent> &out) {
+  if (NotePaused(id, false))
+    out.push_back(events::PauseChanged{{id, false}});
+  EndTimeOf(id, out, false);
+  EndElsewhereOf(id, out, false);
+  EndActivityOf(id, out, false);
+  // Its state goes with it: a namesake joining later starts afresh.
+  m_appearances.erase(id);
+  m_held.erase(id);
+  m_seats.erase(id);
+  m_radios.erase(id);
+  m_stealth.erase(id);
+  m_presences.erase(id);
+  m_statusVisuals.erase(id);
+  m_transits.erase(id);
+  EndHeatOf(id, out, false);
+  m_lends.erase(id);
+  m_paints.erase(id);
+  m_ownCars.erase(id);
+  m_degraded.erase(id);
+  ForgetVehiclesOf(id, out, false);
+  m_lives.erase(id);
+  m_holders.erase(id);
+  m_places.erase(id);
+  m_areaOwners.erase(id);
+  m_story.Forget(id, m_host);
+  m_hacksAsked.erase(id);
+  m_commsLinks.erase(id);
+  m_waypoints.erase(id);
+  ForgetStreams(id);
+  ForgetListen(id, out);
 }
 
 void Endpoint::BroadcastRoster() {
@@ -4410,8 +4550,9 @@ proto::Life Endpoint::LifeOf(proto::PlayerId player) const {
 void Endpoint::CheckLost(std::vector<SessionEvent> &out) {
   if (!IsHost() || m_ended || m_players.empty())
     return;
-  const bool nobodyUp = std::ranges::none_of(
-      m_players, [&](const auto &entry) { return LifeOf(entry.first) == proto::Life::Up; });
+  const bool nobodyUp = std::ranges::none_of(m_players, [&](const auto &entry) {
+    return !m_away.contains(entry.first) && LifeOf(entry.first) == proto::Life::Up;
+  });
   if (!nobodyUp) {
     m_lost = false;
     return;
@@ -4593,6 +4734,39 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
     Broadcast(message);
     return;
   }
+  if (auto *objectives = std::get_if<proto::QuestObjectives>(&message)) {
+    objectives->player = m_you;
+    // One set, said one way: by objective, each once, none at 0, a pin
+    // somewhere (Decode refuses any other on the guest's side).
+    auto &counters = objectives->counters;
+    std::erase_if(counters, [](const auto &c) { return c.objective == 0; });
+    std::ranges::stable_sort(counters, {}, &proto::ObjectiveCounter::objective);
+    counters.erase(std::ranges::unique(counters, {}, &proto::ObjectiveCounter::objective).begin(),
+                   counters.end());
+    if (counters.size() > proto::kMaxObjectiveCounters)
+      counters.resize(proto::kMaxObjectiveCounters);
+    auto &pins = objectives->pins;
+    std::erase_if(pins, [](const proto::QuestPin &pin) {
+      return pin.objective == 0 || !std::isfinite(pin.position.x) ||
+             !std::isfinite(pin.position.y) || !std::isfinite(pin.position.z);
+    });
+    std::ranges::stable_sort(pins, {}, &proto::QuestPin::objective);
+    pins.erase(std::ranges::unique(pins, {}, &proto::QuestPin::objective).begin(), pins.end());
+    if (pins.size() > proto::kMaxQuestPins)
+      pins.resize(proto::kMaxQuestPins);
+    if (!m_story.Note(message))
+      return;
+    Broadcast(message);
+    return;
+  }
+  if (auto *progress = std::get_if<proto::StoryProgress>(&message)) {
+    progress->player = m_you;
+    progress->flags &= proto::kProgressFlags;
+    if (!m_story.Note(message))
+      return;
+    Broadcast(message);
+    return;
+  }
   if (auto *done = std::get_if<proto::OpenWorldDone>(&message)) {
     done->player = m_you;
     // One set, said one way, as the prefabs (no marker is 0).
@@ -4602,6 +4776,7 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
     set.erase(std::unique(set.begin(), set.end()), set.end());
     if (set.size() > proto::kMaxOpenWorldDone)
       set.resize(proto::kMaxOpenWorldDone);
+    done->active = openworld::ActiveOf(std::move(done->active));
     if (!m_story.Note(message))
       return;
     Broadcast(message);
@@ -5264,11 +5439,28 @@ void Endpoint::OnBreach(std::optional<net::PeerId> peer, proto::PlayerId player,
   breach.flags &= proto::kBreachRemote | proto::kBreachFailed;
   if (breach.entity == 0 && breach.npc == 0)
     return;
+  // A guest that runs an NPC another player breached through the quickhack
+  // names the network that NPC is on (its device link: the breacher's proxy
+  // of it has none). Breached in the breacher's name; nobody is answered
+  // (the breacher's own was, on the NPC).
+  bool onBehalf = false;
+  if (peer && breach.entity != 0 && breach.npc != 0 && !(breach.flags & proto::kBreachFailed) &&
+      NpcOwnerOrAnnouncer(breach.npc) == player) {
+    if (const auto breacher = m_breaches.ByNpc(breach.npc);
+        breacher != proto::kNoPlayer && breacher != player) {
+      player = breacher;
+      breach.player = breacher;
+      breach.npc = 0;
+      onBehalf = true;
+    }
+  }
   const devices::Key network{breach.entity, breach.cls};
   // Our own game ran this breach already (the minigame was ours): it is
   // not ours to apply again. Our game's word for another player is.
   const bool ranHere = !peer && player == m_you;
   const auto answer = [&](proto::BreachVerdict verdict, proto::PlayerId by) {
+    if (onBehalf)
+      return;
     const proto::BreachResult result{.entity = breach.entity,
                                      .cls = breach.cls,
                                      .npc = breach.npc,
@@ -5403,6 +5595,8 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
       else
         ShareCorpse(*std::get_if<proto::CorpsePose>(&message), player, *peer);
     }
+    if (!wound)
+      NoteDeathPose(*std::get_if<proto::CorpsePose>(&message), out);
     if (Sees(m_you, player))
       out.push_back(events::Combat{message});
   } else if (const auto *poise = std::get_if<proto::NpcPoise>(&message)) {
@@ -5532,6 +5726,11 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
     stamped.player = player;
     if (RouteToOwner(stamped.npc, stamped, player))
       out.push_back(events::Combat{stamped});
+  } else if (const auto *done = std::get_if<proto::HackDone>(&message)) {
+    auto stamped = *done;
+    stamped.player = player;
+    if (RouteToOwner(stamped.npc, stamped, player))
+      out.push_back(events::Combat{stamped});
   } else if (const auto *npcLevel = std::get_if<proto::NpcLevel>(&message)) {
     // A guest owner's word on its NPC's level: kept (late joiners), for who
     // sees it.
@@ -5625,6 +5824,8 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
 std::set<proto::PlayerId> Endpoint::Present(std::uint64_t nowUs) const {
   std::set<proto::PlayerId> present;
   for (const auto &[player, info] : m_players) {
+    if (m_away.contains(player))
+      continue;
     const auto pinged = m_pingedUs.find(player);
     if (player == m_you || pinged == m_pingedUs.end() || nowUs < pinged->second ||
         nowUs - pinged->second < trade::kLiveUs)
@@ -5964,10 +6165,12 @@ bool Endpoint::SendCombat(proto::Message message) {
   if (const auto *corpse = std::get_if<proto::CorpsePose>(&message)) {
     if (!proto::Fits(*corpse) || !SpeaksFor(corpse->npc))
       return false;
-    if (IsHost())
+    if (IsHost()) {
       ShareCorpse(*corpse, m_you);
-    else
+      NoteDeathPose(*corpse, m_pending);
+    } else {
       Send(m_hostPeer, message);
+    }
     return true;
   }
   // ...and the player whose hit left it defeated, alive (npcs.md,
@@ -6118,6 +6321,8 @@ bool Endpoint::SendCombat(proto::Message message) {
     return toOwner(weak->player, weak->npc);
   if (auto *traced = std::get_if<proto::HackTraced>(&message))
     return toOwner(traced->player, traced->npc);
+  if (auto *done = std::get_if<proto::HackDone>(&message))
+    return toOwner(done->player, done->npc);
   if (const auto *level = std::get_if<proto::NpcLevel>(&message)) {
     // An owner's word on its NPC (the host's, or a guest's own: regions.md),
     // only when it changes. One we are about to share (its spawn is on its
@@ -6179,7 +6384,8 @@ bool Endpoint::SendCombat(proto::Message message) {
   // A death of the ledger is the endpoint's to say (NoteDeath), never the
   // game's; so is the host's save load (OurWorldAnew).
   if (std::holds_alternative<proto::NpcDeath>(message) ||
-      std::holds_alternative<proto::WorldRewound>(message))
+      std::holds_alternative<proto::WorldRewound>(message) ||
+      std::holds_alternative<proto::DeathPose>(message))
     return false;
   // One of our NPCs is placed in the world.
   if (const auto *placed = std::get_if<proto::NpcPlaced>(&message)) {
@@ -6480,7 +6686,7 @@ activity::Blocker Endpoint::SkipBlocker() const {
 void Endpoint::OnTimeSkip(proto::TimeSkip skip, std::vector<SessionEvent> &out) {
   std::set<proto::PlayerId> voters;
   for (const auto &[id, info] : m_players)
-    if (id != skip.from)
+    if (id != skip.from && !m_away.contains(id))
       voters.insert(id);
   const bool fromHost = skip.from == m_you;
   const auto blocker =

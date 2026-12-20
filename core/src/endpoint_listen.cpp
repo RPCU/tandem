@@ -42,7 +42,8 @@ template <class Known> void KeepKnown(proto::ListenScene &scene, const Known &kn
 listen::Where Endpoint::ListenWhere() const {
   listen::Where where;
   for (const auto &[id, info] : m_players)
-    where.players.push_back(id);
+    if (!m_away.contains(id))
+      where.players.push_back(id);
   where.position = [this](proto::PlayerId player) -> std::optional<proto::Vec3> {
     if (player == m_you)
       return m_ownPosition;

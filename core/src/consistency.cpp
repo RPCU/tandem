@@ -381,7 +381,7 @@ bool IsOneShot(const proto::Message &message) {
          std::holds_alternative<Race>(message) || std::holds_alternative<Defended>(message) ||
          // A weak spot's share of a hit, a trace's end: acted on once (npcs.md).
          std::holds_alternative<WeakSpotHit>(message) ||
-         std::holds_alternative<HackTraced>(message) ||
+         std::holds_alternative<HackTraced>(message) || std::holds_alternative<HackDone>(message) ||
          // A refused turret's control: let go and told once (devices.md).
          std::holds_alternative<TurretBusy>(message) || std::holds_alternative<TimeSkip>(message) ||
          std::holds_alternative<TimeSkipVote>(message) ||

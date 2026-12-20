@@ -47,6 +47,7 @@ enum : std::uint8_t {
   kHostState = 25,
   kJoinHost = 26,
   kHostSession = 27,
+  kRegisterHostOpenKeep = 28,
 };
 // relay.FlagHostOpen: a guest may join by our host ID.
 constexpr std::uint8_t kFlagHostOpen = 1;
@@ -247,6 +248,19 @@ HostId HostIdOf(const HostKey &key) {
   HostId id{};
   std::copy_n(digest.begin(), id.size(), id.begin());
   return id;
+}
+
+KeepSecret KeepSecretOf(const HostKey &key, std::uint32_t salt) {
+  // relay.KeepSecret: SHA-256 of a label, the key and the salt (big-endian).
+  constexpr std::string_view kLabel{"tandem-kept-code\0", 17};
+  std::vector<std::uint8_t> message(kLabel.begin(), kLabel.end());
+  message.insert(message.end(), key.begin(), key.end());
+  for (int shift = 24; shift >= 0; shift -= 8)
+    message.push_back(static_cast<std::uint8_t>(salt >> shift));
+  const auto digest = Sha256(message);
+  KeepSecret keep{};
+  std::copy_n(digest.begin(), keep.size(), keep.begin());
+  return keep;
 }
 
 std::string HostIdText(const HostId &id) {
@@ -578,14 +592,20 @@ void RelayLink::SendRequest(enet_uint32 now) {
     bytes = Header(kResolveCode);
     bytes.insert(bytes.end(), m_options.code.begin(), m_options.code.end());
   } else if (m_role == Role::Host && m_solved) {
-    // An open relay's challenge, solved: the session opens with no token.
-    bytes = Header(kRegisterHostOpen);
+    // An open relay's challenge, solved: the session opens with no token
+    // (and its kept code by our host key's keep secret, when we keep one).
+    const bool keep = m_options.keepCode && !m_keepFailed && m_options.hostKey;
+    bytes = Header(keep ? kRegisterHostOpenKeep : kRegisterHostOpen);
     bytes.insert(bytes.end(), m_secret.begin(), m_secret.end());
     bytes.insert(bytes.end(), std::begin(m_challenge.stamp), std::end(m_challenge.stamp));
     bytes.push_back(m_challenge.bits);
     bytes.insert(bytes.end(), std::begin(m_challenge.mac), std::end(m_challenge.mac));
     for (int shift = 56; shift >= 0; shift -= 8)
       bytes.push_back(static_cast<std::uint8_t>(m_powNonce >> shift));
+    if (keep) {
+      const auto secret = KeepSecretOf(*m_options.hostKey, m_options.codeSalt);
+      bytes.insert(bytes.end(), secret.begin(), secret.end());
+    }
   } else if (m_role == Role::Host && m_solving) {
     return; // the solver sends it once it holds
   } else if (m_role == Role::Host) {

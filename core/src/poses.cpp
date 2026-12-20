@@ -47,12 +47,13 @@ PoseVerdict PoseRule::Update(const PoseInput &in, std::uint64_t nowUs) {
       known = false; // loading: what it was a moment ago
       break;
     }
-  } else if (in.tier == 4) {
+  } else if (in.tier == 4 || in.sceneAnim) {
     // Tier4_FPPCinematic: the scene animates its first-person body, a
     // conversation's: the puppet idles on its own graph (the user,
-    // 2026-11-28: "free, V shown idle").
+    // 2026-11-28: "free, V shown idle"). A scene's animation of V at a
+    // lower tier (its game's flag) is first person only as well (§13.183).
     now.show = Show::Idle;
-    now.unplayable = in.rigKnown && in.scene == Authored::ForBody;
+    now.unplayable = in.tier == 4 && in.rigKnown && in.scene == Authored::ForBody;
   }
   if (!known) {
     now = m_last;

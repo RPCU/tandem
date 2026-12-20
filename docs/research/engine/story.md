@@ -378,7 +378,11 @@ visible, transitionTime)` (final.reds:14006, a
   script to queue on the body and, if they do not follow it, on each item
   entity. To learn in game first: what the handler does on a body the
   population system does not manage, how long it takes, the two show kinds,
-  whether item entities follow. Scripts have no other entity fade (2.51's
+  whether item entities follow. Built (2026-12-20, not run): the feature
+  `dissolve` (`plugin/src/engine/dissolve.cpp`, class size and parent
+  checked) makes a show (kind 1) for a proxy car come into sight within
+  50 m (`TandemTraffic.DissolveIn`, `traffic.md` "Coming into sight"):
+  whether a vehicle's meshes follow it is the first thing to see. Scripts have no other entity fade (2.51's
   scripts searched: only UI, decals, the AV's `cloak_on`/`cloak_off` effects
   and the Cloaked status effects' materials, which stay half seen).
   [2.51-offline]
@@ -1681,8 +1685,12 @@ scenes, 2115 workspots, 3905 quest phases in the two game data archives;
   body sets' rigs against it, read at run time, no list (`fpp-poses.md`).
 - A scene's animations of the player are first person in the whole game:
   at tier 4, V's body in a scene has nothing for a puppet. The tier-3 ones
-  (47 scenes) cannot be told from V's free body without reading which
-  animation plays: open.
+  (47 scenes) are told by V's own game: its player state machine's
+  `StateGameScriptInterface.IsSceneAnimationActive()` (`final-2.51.reds`
+  236701, a native of the state interface only), which vanilla asks in
+  `ForceIdleDecisions.EnterCondition` and `ToStand` (549624-549635: V held
+  in ForceIdle while a scene animates it); no blackboard value says it.
+  [2.5-static] Sent as `PlayerState`'s `kMoveSceneAnim` (`fpp-poses.md`).
 - V's face cannot be streamed (no source); its clips are in every game's
   archives, in each language.
 
@@ -3062,11 +3070,9 @@ last point.
   node's class and the flag by RTTI and the host tells its guests
   (`proto::NoReturn`, `how` `kNoReturnCheckpoint`, protocol 51). A scene's
   own quest nodes never reach that hook (§13.240): q307's checkpoint is
-  not seen; reaching it would take a hook on the scene's quest node path
-  (`scnQuestNode`'s slot +0x148 or the signal-stopping node's +0x168,
-  §13.240), a new address (story-coop.md, principle 6). Phantom
-  Liberty's point of no return stays untold; its credits still send the
-  guests home.
+  seen by the scene node hook on `scnQuestNode`'s slot +0x148 instead
+  (§13.405; the one address story-coop.md's principle 6 lets in without
+  retiring one), and told the same way.
 
 ### 13.390 The quest context's teardown: every `CreateContext` is paired with `0x142c42cc0`, which frees what it and the run allocated (2026-12-16, the 2.51 exe: `tools/re/asm.py`, `xref.py`, Ghidra; not run)
 
@@ -3135,3 +3141,208 @@ For `elsewhere.md`'s open line (inventory 80). Other worlds are told by the
   body. Not added to the detector; no exception entry (no moment needs
   one). To confirm on two games: `story-probe-moment-cutscene` on a save
   at q116 or q306.
+
+### 13.395 A gig's graph position at home: no setter; the freeze's own two levers would stand in, unmeasured (2026-12-20, the 2.51 RTTI dump, `plugin/src/engine/quests.cpp`'s measured layouts, Codeware's `QuestsSystem.hpp`; offline, not run)
+
+For `progression.md`'s "not its quest graph's position" (inventory 61).
+
+- **No setter.** `questQuestsSystem`'s script functions are `GetFact`,
+  `GetFactStr`, `SetFact`, `SetFactStr`, `RegisterListener`,
+  `UnregisterListener`, `RegisterEntity`, `UnregisterEntity`,
+  `GetGameplayTimerData` (2.51 RTTI): nothing moves a phase. Codeware's
+  `StopPhase`/`RestartPhase` vfuncs stay commented out ("Open-world
+  completion state", above). [2.51-verified offline: RTTI dump]
+- **What the freeze already reaches** (`engine/quests.cpp`, §13.15,
+  §13.256): every node a phase runs passes `QuestPhaseInstance::ExecuteNode`
+  (refused by returning 1), and the root phase's `ExecutePath` (vfunc
+  +0x120) runs a node of a phase as if its signal had just come. So a gig
+  the ledger says was done apart could, at home, have its phase's nodes
+  refused (its scene never set again) and its output node run on its
+  success socket (the fixer's graph told it ended). Which output socket a
+  gig's success is, and whether a fixer's loop waits on it or on the
+  `*_done` facts already set, is in each gig's phase data and was never
+  measured: an output run on the wrong socket would end a gig as failed for
+  good in that save. Not built offline (`progression.md`). [2.51-static]
+
+### 13.396 A quest's "unseen" condition: what it reads, against a guest's detection (2026-12-19, every quest phase and scene of the 2.51 archive cache read with `tools/archive/cr2w.py`, 7299 of 11830 files; not run)
+
+- **No quest condition reads detection.** Of the condition classes whose
+  name speaks of combat, detection, security, alert or stealth, the quest
+  phases use `questCharacterCombat_ConditionType` (1565 in phases, 1948
+  with scenes), `questCharacterTriggeredCombatInSecuritySystem_ConditionType`
+  (11, open-world street violence scenes) and one `CombatPSMPrereq`
+  (mq058); the scenes `scnCheckPlayerCombatInterruptCondition` (139) and
+  `…ReturnCondition` (127). A stealth objective ("don't get spotted")
+  fails on a combat state. [2.51-static]
+- **Whose combat state.** 997 of the phases' combat conditions keep every
+  property at its default (`isPlayer`, written false where it is not:
+  the default is the player, the host's V on the host); the rest name an
+  NPC or a community by `objectRef` (q301's crash site, q305's bunker
+  robots, a cyberpsycho…). [2.51-static]
+- **So, for a guest**: its detection counts when it puts a named NPC
+  into combat (the quest's NPCs are the host's, their AI the host's: a
+  guest's V is their native target, `combat.md`), or the host's V into
+  combat; a guest seen by an NPC the condition does not name, with the
+  host's V calm, fails nothing. Whether the host's V enters combat when an
+  NPC near it fights a guest is the probe `story-probe-unseen` (test
+  queries `combat`, `npc N combat`). No rule in core until it answers.
+- **The other probes of plan 11** have no static answer: a braindance's
+  layers on a watcher (the editor's effects are the host's own render, the
+  watcher's picture a camera of its game), the host's reload after the
+  credits (§13.349 kept the session for a reload in play), the game's own
+  fade (no script lever, §13.160): each needs the game.
+### 13.397 A quest phase's class from its node classes: no signature holds (2026-12-19, the 3430 quest phases of the 2.51 archive cache read with `tools/archive/signals.py phases`; not run)
+
+Each phase's set of node and data classes, against the exception file's
+53 `phase` verdicts (43 world, 6 activity, 2 gig, 2 story), for each
+verdict the single class held or lacked that best tells its phases from
+every other phase [2.51-static]:
+
+| Verdict  | Listed | Best class                       | Listed hit | Others hit | Unlisted with a listed one's exact class set |
+| -------- | ------ | -------------------------------- | ---------- | ---------- | -------------------------------------------- |
+| world    | 43     | `SetControllerLightColorRequest` | 1          | 0          | 22                                           |
+| activity | 6      | `questTutorial_NodeType`         | 1          | 41         | 1                                            |
+| gig      | 2      | `questTickDelay_ConditionType`   | 1          | 211        | 0                                            |
+| story    | 2      | `SetPoliceSearchArea`            | 1          | 2          | 0                                            |
+
+No class common to all 43 world phases but the four every phase holds;
+22 unlisted phases have exactly a world phase's classes, so no rule on
+node classes (any combination) can tell them. As §13.250 by the journal's
+types: the `phase` lines stay. [2.51-static]
+
+### 13.398 A romance partner's contact, from the journal's own data: no field says so (2026-12-19, every `gameJournalContact` of the 2.51 journals read with `tools/archive/signals.py contacts`; not run)
+
+The 207 contacts carry `id`, `name`, `avatarID`, `entries`, and, set on
+some, `type` (65, all `Texter`) and `isCallableDefault` (64). The four
+`contact … host` partners (Judy, Panam, River, Kerry) keep both at their
+defaults, as 130 other contacts do (Jackie, Takemura, Rogue, Misty…): no
+field of the journal tells a romance partner's phone. With §13.23 and
+§13.347 (scenes): the `actor` and `contact` lines stay. [2.51-static]
+
+### 13.403 A V's line's own clip without a scene: what the facial mixer slot reads, where the set and the names are, and the set's attach (2026-12-20, the 2.51 exe: `tools/re`, Ghidra; the cooked `q105_00_holocall_judy.scene` read with `tools/archive/cr2w.py`; not run)
+
+Continues §13.331; what `engine/lipsync.cpp` is built on. [2.51-offline]
+unless tagged otherwise.
+
+- **The slot's fields** (`0x1407ce090`, 3272485395, the fill): from an
+  `animMixerSlotParams` entry (0x58) the slot takes the clip by the name
+  at +0x00, else +0x08 (`0x1409a0410`, name lookup in the listener's set
+  context), then slot +0x1C ← entry +0x14, +0x18 ← +0x10, +0x20 ← +0x1C,
+  +0x24 ← +0x20, +0x28 ← +0x24 (0 when byte +0x48 is set), +0x2C the
+  clip's `duration` (`animAnimation` +0x98).
+- **How the lipsync slot plays** (the facial node's sample,
+  `0x1407d2780`, 1243097888, vtable slot 37 of `0x1444ac120`): only on a
+  frame whose node byte +0x200 is set (the listener sets it when the
+  params had entries; the sample clears it after each frame), with slot
+  +0x28 > 0 as its weight, sampling the clip at slot +0x1C
+  (`0x1409a10f0`). Slot +0x18…+0x24 feed the clip's events
+  (`0x1407cdfc0`, only when +0x24 > 0). The lipsync slot is not advanced
+  by the node (`0x1407cde70` runs on the looped slots only): **the time
+  comes with each batch, so params are pushed every frame of the line**,
+  as the scene's dialog event does while it runs; a frame without one
+  leaves the mouth to the rest of the graph.
+- **The scene's entry** (`0x142f208d0`, 2980327566): a copy of the
+  command's +0x20…+0x78, then the names (the scene's `scnAnimName`
+  first, swapped by the performer's byte +9), +0x38 the facial byte,
+  +0x24 the 0xB0 entry's +0x18 (the weight), +0x48/+0x50 the name's type;
+  for a lipsync entry with a time, +0x10 and +0x14 both set to it plus an
+  audio latency term (`fRam0x144d325f0` × a constant).
+- **`entSceneAnimSetEvent`'s handler** (`0x1418b2ea0`, 3789299141) is two
+  tail calls: +0x50 set: `0x1418b2c70(controller, &event+0x40, target 0)`;
+  clear: `0x1418b2dd0` (the remove list, controller +0xE8). The sets'
+  element (0x18): a `Handle<animAnimSet>` (instance, ref count) and a
+  byte, matched together on remove; what the byte means: not traced (0
+  used). The controller's flush `0x1418b23d0` (1129126086) hands each list
+  to every component of its entity that is an animated one, through its
+  animation object (component +0x40/+0x48): `0x14183bde0` adds each set
+  (a count per set and byte; a target that is neither null nor that
+  component skips it), `0x14183c320` removes. **A null target: every
+  animated component of the entity takes the set**, the face's among them.
+- **`entAnimGraphCustomDataEvent`'s handler** (`0x1418b2c30`, 2286886888)
+  passes its +0x40/+0x48 handle to `0x1418ae8f0` with the bool 0. Both
+  events reach the controller queued on the entity, as `AnimExternalEvent`
+  does (`Entity.QueueEvent`, vanilla `final.reds`).
+- **The set and the clip names are in the scene** (the cooked
+  `base\quest\main_quests\part1\q105\scenes\q105_00_holocall_judy.scene`,
+  read offline) [2.5-static]: `screenplayStore.lines[]`
+  (`scnscreenplayDialogLine`, 0x28) names each line's clips,
+  `maleLipsyncAnimationName` `m_14CAC22F732B6000` and
+  `femaleLipsyncAnimationName` `f_14CAC22F732B6000` for `locstringId`
+  1498223335105585152 (0x14CAC22F732B6000: `<m|f>_` and the locstring
+  id in 16 hex digits), its `speaker` an actor id; `playerActors[]`
+  (`scnPlayerActorDef`, 0x100: `actorId` 1, `voicetagId`
+  1103967280742240864, `lipsyncAnimSet` +0xD8 id 1) indexes
+  `resouresReferences.lipsyncAnimSets[]` (`scnLipsyncAnimSetSRRef`,
+  0x20: `asyncRefLipsyncAnimSet` +0x18), here
+  `…\q105\scenes\lipsync\en\q105_00_holocall_judy\v.anims` (and
+  `judy.anims` for the NPC): the scene names its English sets.
+- **The lipmap's path** (`0x142f12e00`, 1488657506, 2.51's
+  `Localization_LoadLipsyncs`; `0x140356ae4` on 2.50, called once from
+  `0x1402c92f4`): `base\localization\` + the language string at the
+  localization settings' +0x198 + `.` + `lipmap`, loaded into the
+  manager's +0x180/+0x188; the voice-over setting's values are codes such
+  as `ru-ru` (vanilla `final.reds`, `/language VoiceOver`). That the
+  lipmap's `scenePaths` are the scenes' path hashes (the key the per-actor
+  load binary searches, `instance+0xB8`): not traced, [unverified]; an
+  English voice does not need it.
+- Not seen in a running game: any of it played. What `lipsync-host-line`
+  shows first: the set's rig against the puppet's face component's
+  (`entAnimatedComponent.rig`; the code refuses a set on another rig),
+  then the mouth on screen.
+
+### 13.404 A dialog line the scene system voices is an event queued on its speaker (2026-12-20, the 2.51 exe: `tools/re/xref.py`, Ghidra; not run)
+
+For NPC lines the engine starts (`npcs.md`, "Voices", `kVoiceLine`).
+[2.51-offline]
+
+- `gameaudioeventsDialogLine` (0x68, `redEvent`, vtable `0x14475e638`,
+  `data` an `audioDialogLineEventData` at +0x40: `stringId`, `context`,
+  `expression`, `isPlayer`, `isRewind`, `isHolocall`, `customVoEvent`,
+  `seekTime`, `playbackSpeedParameter`) is built in three places: its
+  RTTI constructor, `0x142eebc50` (2891796383) and code at `0x142f7bcd2`,
+  both in the scene system. `gameaudioeventsStopDialogLine` (0x50,
+  vtable `0x14475efc8`) likewise (`0x142eebed0`, `0x142f7c7cb`).
+- `0x142eebc50` fills the data (the string id at +0x40, context and
+  expression +0x48/+0x49, `isPlayer` +0x50 from the speaker against the
+  player, the seek and speed +0x60/+0x64) and, unless its last argument is
+  set, **appends the event to the speaker entity's event queue** (entity
+  +0xD8, under the spin lock at +0x133, skipped while the entity's status
+  +0x156 is 6 or 7: detached): the same queue `Entity.QueueEvent` fills,
+  so a `cb func` on the speaker's class with that event hears every line
+  the scene system voices on it, a voiceset's bark and a community chat's
+  as a story scene's. With the last argument set, the event goes to the
+  audio system directly (`0x140a0abc0` on a global's +0x140 +0x230; which
+  lines: not traced, the holocall path [unverified]).
+
+### 13.405 Where a scene runs its own quest nodes: scnQuestNode's slot +0x148, the scene node hook (2026-12-20, the 2.51 exe: `tools/re/asm.py`, Ghidra, the RTTI dump, `task engine:check`; q307_01_pickup.scene read with `tools/archive/cr2w.py`; not run)
+
+For Phantom Liberty's point of no return (§13.389), which the quest node
+hook never sees (§13.240). All [2.51-offline] but the last point.
+
+- **The function**: `scnQuestNode` (0x78 bytes, `questNode` a
+  `Handle<questNodeDefinition>` at +0x48), instance vtable `0x144919028`;
+  its slot +0x148 holds `0x142e24ba0` (hash 3646963829, the body: no jump
+  stub; 2.50's `0x1402b3ccc`, §13.240), the exe's only pointer to it, no
+  direct call. `(scnQuestNode *self, work list *work, a3, a4, u32 a5, a6,
+  a7, a8, a9) -> void`: nine integer arguments (a4 and the float
+  registers unread, nothing past the ninth); it loads `self+0x48` and calls
+  that node's vfunc +0x168 untested (`rcx, work, a3, a5, a9, &{self+0x40
+  u32, 0, 0}`), then walks the work list's entries (0x1F0 bytes, count u32
+  at +0xC) the node added, stamping each with `self+0x40`. A checkpoint's
+  +0x168 is the signal-stopping nodes' `0x142b7f150` (hash 2256484101).
+- **What the hook reads** (`engine/quests.cpp` `SceneNodeDetour`, hooked
+  after its first 0x63 bytes, to that call, compare equal): `self`'s RTTI
+  class is `scnQuestNode`, the node at +0x48 a
+  `questCheckpointNodeDefinition` with `pointOfNoReturn` set (§13.389,
+  `ObserveNoReturn`, the phase hook's 30 s repeat rule); the original
+  always runs. `task engine:check`: the bytes, the slot, the field, the
+  hash.
+- **q307's checkpoint in its scene** [2.5-static]: `q307_01_pickup.scene`
+  (528 nodes, 10 entry points) node 617 (`ignoreSaveLocks`,
+  `pointOfNoReturn`); every path from an entry point to it crosses the
+  choices 3474 and 1981 and the journal nodes 1712 and 1714: no test
+  starts it short of the quest. `q101_07c_johnny_triggers.scene`'s entry
+  `johnny_triggers` reaches a quest node (a world data manager) in one
+  step: `story-noreturn-pl` counts the hook's nodes as it plays.
+- **Run in game** [unverified]: not yet (`story-noreturn-pl`; the real one:
+  the host playing q307 with a guest).

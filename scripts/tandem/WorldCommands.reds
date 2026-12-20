@@ -376,6 +376,13 @@ public abstract class TandemWorldCommands {
       TandemPropSync.Get(system.GetGameInstance()).Command(command);
     } else if StrBeginsWith(command, "takedown") {
       TandemTakedowns.Get(system.GetGameInstance()).Command(command);
+    } else if StrBeginsWith(command, "weather mod ") {
+      // (test, mod-compat.md "Weather is the host's") "weather mod NAME":
+      // our weather set as another mod sets it (WeatherSwitcher, a CET
+      // console call): the native setter, at once, its usual priority.
+      let name = StringToName(StrAfterFirst(command, "weather mod "));
+      let ok = GameInstance.GetWeatherSystem(system.GetGameInstance()).SetWeather(name, 0.0, 9u);
+      TandemNative.Log(s"weather mod: \(NameToString(name)) set as a mod would (\(ok))");
     } else {
       return false;
     }

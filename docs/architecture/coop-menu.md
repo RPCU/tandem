@@ -44,7 +44,9 @@
   `Join(address, port)`, which only choose; `TandemSystem` starts the
   session when the save loads. The pause menu gets "Co-op" too: Host this
   game / Join a game (start at once), Invite (this machine's addresses and
-  port) / Leave session. `TandemSystem.BeginSession` /
+  port) / Leave session, and Done in co-op once our V's ledger has a story
+  quest (`TandemCoopAction.DoneCoop`, the list in a message box:
+  [`quest-carryover.md`](quest-carryover.md), tier 3). `TandemSystem.BeginSession` /
   `EndSession(worldStays)` are the start and stop: a runtime leave removes
   puppets step by step, deletes the proxies and gives the crowd back, the
   net thread stops (its rejoin loop with it), and the story side gets an
@@ -170,8 +172,9 @@ convert.
   chosen, by the host's rule `campaign` (a row of the settings page,
   the host's only: no row on a guest in a session, `TandemSettings.HostOnly`;
   not one of `Rules`): `open` (the default) hosts at once, with the relay's
-  kept code when tandem.ini has a `relay_token` (`KeepsCode`: the same code
-  every session, so friends drop in with the one they have); `invite` hosts
+  kept code (`KeepsCode`: the same code every session, so friends drop in
+  with the one they have; a token's, else, on an open relay, its host
+  key's: relay.md, "Kept codes"); `invite` hosts
   with a new code each session; `closed` plays alone ("Co-op campaign,
   closed: …", `Session-CampaignClosed`) until Host this game. Opened: "Co-op
   campaign open: friends can drop in" (`Session-CampaignOpen`), then the
@@ -221,8 +224,14 @@ convert.
   host is always by code or address. A join by ID that may not says so
   ("their game is not open to you now (invite only, or full): ask them for
   a code", `Reason-HostNotOpen`; "they are not online now",
-  `Reason-HostOffline`) and gives up at once. An address host has no
-  badge unless it also hosts on a relay. Scenario `coop-host-id` (the harness's
+  `Reason-HostOffline`) and gives up at once. A recent host by address
+  alone (no ID, no code) is probed as the list opens, on the same thread
+  (`net::Session::Probe`: an ENet connect, closed before any Hello, 1.5 s;
+  `TandemNative.AddressReachable`): "NAME (online, ADDRESS)" when it
+  answers, "NAME (offline)" when not (`coopmenu::RecentRow`); an
+  unanswered one loads no save and joins nothing ("NAME's game does not
+  answer at ADDRESS…", `Popup-HostUnreachable`), tried again when the list
+  opens again (not run in game). Scenario `coop-host-id` (the harness's
   own relay, `relay_here`; the mock player's `--host-key`,
   `--host-invite`).
 - **How the menu knows a save's playthrough**: the game names one only in
@@ -303,7 +312,9 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   one is chosen), Write a bug report, Co-op settings, Back; the join's V
   page: Your V from last time (a known host), Create a new V, Continue,
   Load game, Back; pause menu Co-op → Host this game,
-  Join a game, Join by address, or in a session Invite and New join code
+  Join a game, Join by address, Set aside earlier co-op gains (while a
+  record waits for another V: `progression.md`, "Open, with what was
+  taken", 1), or in a session Invite and New join code
   (host), Partners' mods, Leave session; then Write a bug report, Co-op
   settings, Back. No entry reads as one of the game's own or another mod's
   ("Settings", "Mods", "Mod Settings": `Menu-Settings` is "Co-op settings", not the game's `UI-Labels-Settings`,
@@ -489,25 +500,21 @@ pause menu's New join code since 2026-11-19.)
 
 ## Open problems
 
-- **Co-op from the main menu.** Today a session is set up in `tandem.ini`
-  (role, address). Goal: a co-op entry in the game's main menu, where a
-  player hosts (with one of their saves) or picks whom to join — friends'
-  sessions, a join code from an invite, the relay for players behind NAT —
-  and then loads straight into the host's world with their own V. Options
-  (name, privacy, max players) live there too; `tandem.ini` stays for
-  tests. Part of milestone 7 (invites, relay). Done: the relay and join
-  codes (see [Invites](#invites-the-in-game-flow-for-the-main-menu)); and
-  (2026-11-18, to verify in game) everything in Inside the plugin, co-op
-  menu; (2026-11-28, to verify in game) co-op campaigns, the guest's V
-  per host, joins in words ([Campaigns](#campaigns)). Still open: testing
-  a host before loading (today a guest learns in game, in words, that the
-  host is unreachable or refuses it, and plays on in its own world), the
-  online state of a host joined by address alone (it has no host ID
-  unless it hosts on a relay), kept codes for hosts
-  without a relay token (a relay feature: today an open host's code
-  changes every session and as it expires, so a friend needs the current
-  one), options (max
-  players), a lobby list, the entry's place in the list (appended after
-  the menu's own items: an insertion would need a wrap of the overloaded
-  `AddMenuItem`). Labels are keyed texts (`strings.md`, done 2026-11-19);
+- **Co-op from the main menu**: built (milestone 7, shipped in 0.2.0): the
+  main and pause menus host with a save or join a friend, a code or an
+  address, through the relay behind NAT ([Invites](#invites-the-in-game-flow-for-the-main-menu),
+  Inside the plugin), co-op campaigns, the guest's V
+  per host, joins in words ([Campaigns](#campaigns)). Done (not run in
+  game): the online state of a host joined by address alone, and a recent
+  address host that does not answer is not loaded for (One-click rejoin,
+  the online badge); max players (a tandem.ini key, session.md). Still
+  open: a typed address is not tested before loading, nor whether a host
+  that answers would take us (full, another protocol: said in game, in
+  words, as before); a lobby list (a public list of sessions on the relay:
+  the relay's rules today keep sessions and host IDs unlistable, relay.md;
+  the user's call). The entry's place (done, not run in game): right
+  after the game's Load game in the main and pause menus, by a wrap of
+  `gameuiMenuItemListGameController.AddMenuItem`'s event overload (Load
+  game's `OnSwitchToLoadGame`); last, as before, in a menu that lists no
+  Load game. Labels are keyed texts (`strings.md`, done 2026-11-19);
   `coop pick TEXT` matches a label in the game's language or in English.

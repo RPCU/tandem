@@ -85,17 +85,21 @@ private:
   std::map<std::uint64_t, proto::StoryEffect> m_effects; // on now
   std::optional<proto::SceneState> m_scene;              // playing now
   std::optional<proto::SceneCast> m_cast;
-  std::map<std::uint32_t, proto::SceneProp> m_props;    // held in the play, by prop number
-  std::map<std::uint32_t, proto::ScenePlace> m_placed;  // set down in the play, by prop number
-  std::vector<proto::SceneLine> m_lines;                // begun and not cut, newest last
-  proto::StoryRestrictions m_restrictions;              // on the host's V now (empty: none)
-  proto::WorldPrefabs m_prefabs;                        // the host's quests' now (empty: none)
-  proto::OpenWorldDone m_openWorld;                     // the host's activities done (empty: none)
-  bool m_openWorldSaid{};                               // ...said at all this session
-  proto::HostWorld m_hostWorld;                         // the host's world (story.md)
-  bool m_hostWorldSaid{};                               // ...said at all this session
-  proto::HostWorldNodes m_hostNodes;                    // its world nodes and variants
-  bool m_hostNodesSaid{};                               // ...said at all this session
+  std::map<std::uint32_t, proto::SceneProp> m_props;   // held in the play, by prop number
+  std::map<std::uint32_t, proto::ScenePlace> m_placed; // set down in the play, by prop number
+  std::vector<proto::SceneLine> m_lines;               // begun and not cut, newest last
+  proto::StoryRestrictions m_restrictions;             // on the host's V now (empty: none)
+  proto::WorldPrefabs m_prefabs;                       // the host's quests' now (empty: none)
+  proto::QuestObjectives m_objectives; // the host's objective counters and pin (QuestObjectives)
+  bool m_objectivesSaid{};             // the host's game said them (an empty set too)
+  proto::StoryProgress m_progress;     // the host's story mark (StoryProgress)
+  bool m_progressSaid{};               // ...said at all this session
+  proto::OpenWorldDone m_openWorld;    // the host's activities done (empty: none)
+  bool m_openWorldSaid{};              // ...said at all this session
+  proto::HostWorld m_hostWorld;        // the host's world (story.md)
+  bool m_hostWorldSaid{};              // ...said at all this session
+  proto::HostWorldNodes m_hostNodes;   // its world nodes and variants
+  bool m_hostNodesSaid{};              // ...said at all this session
   std::map<proto::PlayerId, proto::StoryGates> m_gates; // every player's, as said
 };
 // How many begun lines the record keeps (ForJoiner leaves out the ones that
@@ -627,6 +631,37 @@ struct ArrivalAnswer {
 ArrivalAnswer Arrival(const proto::Vec3 &host, float hostYaw, std::uint8_t hostTier,
                       bool hostMoment, bool hostWatch, bool spectate,
                       const proto::SceneState &scene);
+// A timed dialogue hub (the game's own timer, ListChoiceHubData.timeProvider):
+// the host sends when its timer began on the host clock, `progress` (0 to 1)
+// of `seconds` run at `nowUs` (proto::ChoiceHub::timedStartUs); a guest
+// shows the same timer at the share of it run by `nowUs` (0 to 1; 0 when
+// not timed or not begun, 1 once it ran out).
+std::uint64_t TimedStart(float seconds, float progress, std::uint64_t nowUs);
+float TimedProgress(float seconds, std::uint64_t startUs, std::uint64_t nowUs);
+// The game's choice widget has not drawn our hub, or the others' marks on
+// it, for `waited` seconds, for the reason `why`
+// (dialogWidgetGameController.TandemMarks: -1 no choice widget, 1 no hub of
+// that id, 2 its options never spawned, 3 the hub's own widget hidden, 4 the
+// widget hidden): a failure to register (fallback `choice widget`) once
+// kChoiceDrawGrace has passed. The widget hidden (a menu, the HUD off) or
+// the hub hidden by it (another hub's turn) is the game's choice, never one;
+// options spawn asynchronously, a frame or two.
+inline constexpr float kChoiceDrawGrace = 3.f;
+bool ChoiceDrawFailed(std::int32_t why, float waited);
+// Objectives a guest can read (story-coop.md plan 5, proto::QuestObjectives).
+// The host's set is news to send: a counter or a pin added, gone or another
+// (its phase, NPC, variant), a pin on no NPC moved kPinMoveMetres, one on an
+// NPC kPinNpcMoveMetres (a guest that has the proxy follows it itself).
+inline constexpr float kPinMoveMetres = 5.f, kPinNpcMoveMetres = 25.f;
+bool ObjectivesNews(const proto::QuestObjectives &sent, const proto::QuestObjectives &now);
+// A guest and the host's pin: the game's own pin of that objective resolves
+// within kPinSameMetres of the host's (`ownDistance`, -1: none or nowhere):
+// nothing of ours (kPinOwn); else ours, on the NPC's proxy when we have it
+// (kPinOnProxy), else where the host's is (kPinAtPlace). Ours takes the
+// game's own pin's tracking (MappinSystem.SetMappinTrackingAlternative).
+inline constexpr float kPinSameMetres = 10.f;
+inline constexpr std::int32_t kPinOwn = 0, kPinOnProxy = 1, kPinAtPlace = 2;
+std::int32_t PinFor(bool proxyHere, float ownDistance);
 // Our game passed a point of no return: its quest system ran a checkpoint
 // flagged pointOfNoReturn (`checkpoint`: questCheckpointNodeDefinition, the
 // save the game loads after an ending; research story.md §13.389), or it

@@ -428,6 +428,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteStance(player: Uint32) -> Int32
   public static native func TakeSnap(player: Uint32) -> Bool
   public static native func RemotePlacement(player: Uint32) -> Int32
+  public static native func SceneAnimationSeen() -> Void
+  public static native func SceneAnimation() -> Bool
+  public static native func SeatMoving(player: Uint32, moving: Bool) -> Void
   public static native func PuppetRecord(body: Int32) -> String
   public static native func IsProbe() -> Bool
   public static native func ClipLengths(entity: ref<Entity>) -> String
@@ -607,7 +610,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteHeldChanges(player: Uint32) -> Int32
   public static native func RemoteHeld(player: Uint32, left: Bool) -> TweakDBID
   public static native func TakeShots() -> array<TandemShot>
-  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
+  // voiceMale: the voice tone chosen at the V's creation (the state's brain
+  // gender), sent with the look.
+  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
@@ -618,6 +623,9 @@ public native class TandemNative extends IScriptable {
   public static native func ApplyStandInLook(entity: ref<Entity>, body: Int32) -> Int32
   // How many body keys the player's latest look has (0: none).
   public static native func RemoteLookKeys(player: Uint32) -> Int32
+  // The voice a player's V speaks with: 1 female, 2 male (its body when its
+  // look did not say), 0 no look heard.
+  public static native func RemoteVoice(player: Uint32) -> Int32
   public static native func PoseSource(entity: ref<Entity>)
   public static native func PoseBind(player: Uint32, entity: ref<Entity>)
   public static native func PoseLoop(player: Uint32)
@@ -675,6 +683,9 @@ public native class TandemNative extends IScriptable {
   // open to a join by its ID, 2 joinable, -1 not known.
   public static native func QueryPresence()
   public static native func HostPresenceOf(id: String) -> Int32
+  // A recent host joined by address alone, probed as the Join list opened
+  // (QueryPresence): 1 it answers, 0 it does not, -1 not probed yet.
+  public static native func AddressReachable(address: String, port: Int32) -> Int32
   public static native func RecordStart(name: String) -> Bool
   public static native func RecordStop()
   public static native func IsJoinCode(text: String) -> Bool

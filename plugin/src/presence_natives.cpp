@@ -92,7 +92,10 @@ struct TandemLocalVoice {
   bool trigger{};
   std::uint32_t variation{};
   std::uint32_t variations{};
-  std::int32_t voContext{}; // locVoiceoverContext
+  std::int32_t voContext{};  // locVoiceoverContext
+  bool spoken{};             // a dialog line: `line`, `voContext`, `expression`
+  std::uint64_t line{};      // its string id
+  std::int32_t expression{}; // locVoiceoverExpression
 };
 static_assert(alignof(TandemLocalVoice) <= 8, "the script VM aligns struct locals to 8");
 
@@ -105,7 +108,10 @@ struct TandemNpcVoice {
   bool trigger{};
   std::uint32_t variation{};
   std::uint32_t variations{};
-  std::int32_t voContext{}; // locVoiceoverContext
+  std::int32_t voContext{};  // locVoiceoverContext
+  bool spoken{};             // a dialog line: `line`, `voContext`, `expression`
+  std::uint64_t line{};      // its string id
+  std::int32_t expression{}; // locVoiceoverExpression
 };
 static_assert(alignof(TandemNpcVoice) <= 8, "the script VM aligns struct locals to 8");
 
@@ -338,6 +344,34 @@ struct TandemPresence : Red::IScriptable {
          .voContext = VoContext(voContext)},
         net::NowUs());
   }
+  // A line's expression as the wire carries it (one past the enum: spoken).
+  static std::uint8_t VoExpression(std::int32_t value) {
+    return value >= 0 && value <= proto::kVoExpressionMax ? static_cast<std::uint8_t>(value) : 0;
+  }
+  // Any thread: a dialog line the engine started on one of our entities
+  // (its handler of the dialog line event may run on a job thread): a
+  // scene's, a voiceset's, a community chat's. Only queues.
+  static void QueueNpcLine(Red::EntityID entity, std::uint64_t line, std::int32_t voContext,
+                           std::int32_t expression) {
+    if (entity.hash == 0 || line == 0)
+      return;
+    PresenceState::Get().QueueLocalVoice({.entity = entity.hash,
+                                          .context = line,
+                                          .flags = proto::kVoiceLine,
+                                          .voContext = VoContext(voContext),
+                                          .expression = VoExpression(expression)},
+                                         net::NowUs());
+  }
+  // Game thread: whether this dialog line is voiced here for the first time
+  // (presence::HeardLines: it reaches a body by several paths); it is from
+  // now. 0: never.
+  static bool FirstVoicing(std::uint64_t line) {
+    return PresenceState::Get().HeardLines().First(line, net::NowUs());
+  }
+  // Game thread: whether it was voiced here lately, without marking it.
+  static bool LineHeard(std::uint64_t line) {
+    return PresenceState::Get().HeardLines().Heard(line, net::NowUs());
+  }
   // Any thread, lock-free: the entity is our proxy of another game's NPC,
   // whose voice is its owner's word (NpcVoice), not its own game's.
   static bool IsNpcProxy(Red::EntityID entity) {
@@ -355,8 +389,21 @@ struct TandemPresence : Red::IScriptable {
       out.EmplaceBack(TandemLocalVoice{
           Red::EntityID(v.entity), Red::CName(v.context), static_cast<float>(v.delayMs) / 1000.f,
           (v.flags & proto::kVoiceInVehicle) != 0, (v.flags & proto::kVoiceTrigger) != 0,
-          v.variation, v.variations, v.voContext});
+          v.variation, v.variations, v.voContext, (v.flags & proto::kVoiceLine) != 0,
+          (v.flags & proto::kVoiceLine) != 0 ? v.context : 0, v.expression});
     return out;
+  }
+  // Game thread: one of our shared NPCs said a dialog line the engine
+  // started (proto::NpcVoice, kVoiceLine).
+  static void SendNpcLine(std::uint32_t npc, std::uint64_t line, std::int32_t voContext,
+                          std::int32_t expression) {
+    if (line == 0)
+      return;
+    Runtime::Get().SubmitNpcVoice({.npc = npc,
+                                   .context = line,
+                                   .flags = proto::kVoiceLine,
+                                   .voContext = VoContext(voContext),
+                                   .expression = VoExpression(expression)});
   }
   // Game thread: one of our shared NPCs said a line (proto::NpcVoice).
   static void SendNpcVoice(std::uint32_t npc, Red::CName context, float delay, bool inVehicle) {
@@ -435,9 +482,23 @@ struct TandemPresence : Red::IScriptable {
       return "its owner's body was not told";
     if (!entity)
       return "no copy";
+    return Lay(corpse->position, corpse->bodies, entity).c_str();
+  }
+  // A ledger death's body (Ledger.reds) laid as its owner's lies, by the
+  // placed NPC's entity (DeathPose). "" when done, else why not.
+  static Red::CString LayDeathBody(Red::EntityID placed, Red::Handle<Red::ent::Entity> entity) {
+    const auto pose = Runtime::Get().DeathPoseOf(placed.hash);
+    if (!pose)
+      return "its owner's body was not told";
+    if (!entity)
+      return "no body";
+    return Lay(pose->position, pose->bodies, entity).c_str();
+  }
+  static std::string Lay(const proto::Vec3 &position, const std::vector<proto::RagdollBody> &told,
+                         Red::Handle<Red::ent::Entity> &entity) {
     std::vector<engine::RagdollBody> bodies;
-    bodies.reserve(corpse->bodies.size());
-    for (const auto &b : corpse->bodies) {
+    bodies.reserve(told.size());
+    for (const auto &b : told) {
       float q[4];
       double norm = 0;
       for (int c = 0; c < 4; ++c) {
@@ -445,15 +506,15 @@ struct TandemPresence : Red::IScriptable {
         norm += double(q[c]) * q[c];
       }
       const auto scale = norm > 0 ? static_cast<float>(1.0 / std::sqrt(norm)) : 1.f;
-      bodies.push_back({.x = corpse->position.x + b.offset[0] / 100.f,
-                        .y = corpse->position.y + b.offset[1] / 100.f,
-                        .z = corpse->position.z + b.offset[2] / 100.f,
+      bodies.push_back({.x = position.x + b.offset[0] / 100.f,
+                        .y = position.y + b.offset[1] / 100.f,
+                        .z = position.z + b.offset[2] / 100.f,
                         .i = q[0] * scale,
                         .j = q[1] * scale,
                         .k = q[2] * scale,
                         .r = norm > 0 ? q[3] * scale : 1.f});
     }
-    return engine::WriteRagdoll(entity.GetPtr(), bodies).c_str();
+    return engine::WriteRagdoll(entity.GetPtr(), bodies);
   }
   // Every other game: how far the copy's ragdoll's bodies lie from its
   // owner's told ones, the worst of them, in metres; -1 when not readable.
@@ -514,7 +575,8 @@ struct TandemPresence : Red::IScriptable {
       out.EmplaceBack(TandemNpcVoice{
           v.npc, Red::CName(v.context), static_cast<float>(v.delayMs) / 1000.f,
           (v.flags & proto::kVoiceInVehicle) != 0, (v.flags & proto::kVoiceTrigger) != 0,
-          v.variation, v.variations, v.voContext});
+          v.variation, v.variations, v.voContext, (v.flags & proto::kVoiceLine) != 0,
+          (v.flags & proto::kVoiceLine) != 0 ? v.context : 0, v.expression});
     return out;
   }
 
@@ -552,6 +614,11 @@ struct TandemPresence : Red::IScriptable {
   }
   static float NameplateScale(float distance, std::int32_t mode) {
     return presence::NameplateLookOf(distance, PlatesOf(mode)).scale;
+  }
+  static float StandingSign(std::int32_t status, float distance) {
+    if (status < 0 || status > static_cast<std::int32_t>(presence::Status::Remote))
+      return 0.f;
+    return presence::StandingSignOpacity(static_cast<presence::Status>(status), distance);
   }
   static std::int32_t WeaponMaterialMoves(std::uint64_t oldRight, std::uint64_t oldLeft,
                                           std::uint64_t right, std::uint64_t left) {
@@ -629,6 +696,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemLocalVoice, "TandemLocalVoice", {
   RTTI_PROPERTY(variation);
   RTTI_PROPERTY(variations);
   RTTI_PROPERTY(voContext);
+  RTTI_PROPERTY(spoken);
+  RTTI_PROPERTY(line);
+  RTTI_PROPERTY(expression);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcVoice, "TandemNpcVoice", {
@@ -640,6 +710,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcVoice, "TandemNpcVoice", {
   RTTI_PROPERTY(variation);
   RTTI_PROPERTY(variations);
   RTTI_PROPERTY(voContext);
+  RTTI_PROPERTY(spoken);
+  RTTI_PROPERTY(line);
+  RTTI_PROPERTY(expression);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCorpse, "TandemCorpse", {
@@ -684,10 +757,15 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(TakeLocalNpcVoices);
   RTTI_METHOD(SendNpcVoice);
   RTTI_METHOD(SendNpcTriggerVoice);
+  RTTI_METHOD(QueueNpcLine);
+  RTTI_METHOD(SendNpcLine);
+  RTTI_METHOD(FirstVoicing);
+  RTTI_METHOD(LineHeard);
   RTTI_METHOD(TakeNpcVoices);
   RTTI_METHOD(SendCorpse);
   RTTI_METHOD(TakeCorpses);
   RTTI_METHOD(LayCorpse);
+  RTTI_METHOD(LayDeathBody);
   RTTI_METHOD(CorpseApart);
   RTTI_METHOD(CorpseDrift);
   RTTI_METHOD(ForgetCorpse);
@@ -697,6 +775,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(RoundedMetres);
   RTTI_METHOD(NameplateOpacity);
   RTTI_METHOD(NameplateScale);
+  RTTI_METHOD(StandingSign);
   RTTI_METHOD(WeaponMaterialMoves);
   RTTI_METHOD(SeatDeathType);
   RTTI_METHOD(SendStatusVisuals);

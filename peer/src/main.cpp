@@ -140,6 +140,7 @@
 #include "tandem/mods.hpp"
 #include "tandem/movement.hpp"
 #include "tandem/netcode.hpp"
+#include "tandem/openworld.hpp"
 #include "tandem/play.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/presence.hpp"
@@ -325,15 +326,16 @@ struct Options {
   // (AIQuickHackStatusEffect.HackingInterrupted on it for 2 s; -1: never).
   double hackInterruptSeconds{-1.0};
   int hackCarSeconds{0};
-  std::string storyFile;      // host: a scripted story (tools/scenarios/story-host.story)
-  std::string restrictions;   // host: story restrictions on its V (REC[,REC]), as steps
-  double restrictAt{2.0};     // ...this long after a guest is in
-  double restrictFor{0.0};    // ...lifted after this long (0: never)
-  std::string prefabs;        // host: its quests' world prefabs (REF[,REF], hex), as a step
-  std::string activities;     // host: its open-world activities done (HASH[,HASH], hex)
-  std::string hostWorld;      // host: its world's facts and story entries (FACT=V[,...][;I,...])
-  double activitiesAt{2.0};   // ...this long after a guest is in
-  std::string activitiesThen; // ...and this set later (--activities-then-at)
+  std::string storyFile;         // host: a scripted story (tools/scenarios/story-host.story)
+  std::string restrictions;      // host: story restrictions on its V (REC[,REC]), as steps
+  double restrictAt{2.0};        // ...this long after a guest is in
+  double restrictFor{0.0};       // ...lifted after this long (0: never)
+  std::string prefabs;           // host: its quests' world prefabs (REF[,REF], hex), as a step
+  std::string activities;        // host: its open-world activities done (HASH[,HASH], hex)
+  std::string hostWorld;         // host: its world's facts and story entries (FACT=V[,...][;I,...])
+  double activitiesAt{2.0};      // ...this long after a guest is in
+  std::string activitiesRunning; // ...with these running (HASH@X/Y/Z[,...]: its airdrops)
+  std::string activitiesThen;    // ...and this set later (--activities-then-at)
   double activitiesThenAt{0.0};
   int gates{-1};                 // our story gates (proto::kGate* bits), said once in session
   bool noFastTravel{};           // host: its quest blocks fast travel (kStoryNoFastTravel)
@@ -456,6 +458,9 @@ struct Options {
   // once the other side does.
   bool tradeOffer{false};
   bool tradeAccept{false};
+  // --race-join S: join every street race another game starts while it is
+  // on its grid, pass a checkpoint every S seconds once it runs.
+  double raceEvery{0.0};
   std::string tradeGive;
   int tradeMoney{0};
   int tradeAsks{0};
@@ -502,6 +507,7 @@ struct Options {
   bool regionKnockout{};
   bool regionDriver{};
   bool regionChase{};
+  bool regionLamps{};
   bool check{}; // parse the options, then exit
   // Down and out: our V goes down (revivable) or out N s after another player
   // is there (-1: never); a downed other V is revived after N s (-1: never).
@@ -620,6 +626,9 @@ struct Options {
   // --voice-trigger: with --voice-npcs, half a period after each line that
   // NPC says this voice trigger too (variation 1, 2, 3 of 3: kVoiceTrigger).
   std::string voiceTrigger;
+  // --voice-line: with --voice-npcs, a quarter period after each line that
+  // NPC says this dialog line (its string id: kVoiceLine).
+  std::uint64_t voiceLine{0};
   std::string holdRecord;     // what our V holds in its right hand ("": nothing said)
   std::string holdLeftRecord; // ...and in its left (--hold-left: dual wielding)
   int holsterAtSeconds{-1};   // put it away N s in, for 5 s (-1: never)
@@ -634,6 +643,9 @@ struct Options {
   // car chases the guest this long in, for 20 s (-1: never).
   int carDamageSeconds{-1};
   int exitAtSeconds{-1};
+  // --scene-anim FROM-TO: seconds after the start during which our V says a
+  // scene's animation plays on it (movement.hpp kMoveSceneAnim).
+  int sceneAnimFrom{-1}, sceneAnimTo{-1};
   tandem::proto::ExitKind exitKind{tandem::proto::ExitKind::Bail};
   int bumpSeconds{0};
   int shootCarsSeconds{0};
@@ -734,6 +746,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     and a hit at the floor sends nothing\n"
          "  --region-driver    region: our last NPC drives our first car (NpcSeat)\n"
          "  --region-chase     region: our first car chases the first player we meet\n"
+         "  --region-lamps     region: our first car shows its lamps, horn and a door in\n"
+         "                     turn, 2 s each (TrafficEntry lamps)\n"
          "  --name NAME        player name (default tandem-peer)\n"
          "  --body B           female | male: the puppet rig others see (default female)\n"
          "  --look L           random | echo: random clothes of its own (default), on a\n"
@@ -911,6 +925,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     later its body's rest is said where it stood (CorpsePose)\n"
          "  --voice-trigger NAME  with --voice-npcs: half a period after each line, that\n"
          "                     NPC says the voice trigger NAME (variation 1-3 of 3, NpcVoice)\n"
+         "  --voice-line ID    with --voice-npcs: a quarter period after each line, that NPC\n"
+         "                     says the dialog line ID (a string id, as the engine starts\n"
+         "                     one: NpcVoice kVoiceLine)\n"
          "  --hack-npcs N      join: upload a quickhack on one of the host's NPCs every N\n"
          "                     seconds (1.5 s upload), then land its effect\n"
          "  --hack-action REC  --hack-npcs: the quickhack (default QuickHack.BlindHack)\n"
@@ -937,6 +954,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     done (their map pins' journal path hashes, hex), said\n"
          "                     --activities-at S after a guest is in (default 2); join: logs\n"
          "                     the host's set as heard\n"
+         "  --activities-running HASH@X/Y/Z[,...]  host: with --activities, its running\n"
+         "                     pins (Dogtown's airdrops: hex hash, where), none later\n"
          "  --activities-then HASH[,HASH] --activities-then-at S  host: its set later (one\n"
          "                     done with the guest: the guest credits it)\n"
          "  --host-world FACT=V[,FACT=V][;I[,I]]  host: its world (story.md, the host's\n"
@@ -1104,6 +1123,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --trade-offer      ask the first other player to trade, every 20 s until one\n"
          "                     trade is done; we agree once they do\n"
          "  --trade-accept     accept whoever asks us to trade; we agree once they do\n"
+         "  --race-join S      join every street race another game starts on its grid\n"
+         "                     (activities.md, \"Races\"), pass a checkpoint every S s once\n"
+         "                     it runs, finish at its last\n"
          "  --trade-give LIST  what we put on the table: RECORD[:N],... (Items.CommonMaterial1:2)\n"
          "  --trade-money N    the eddies we give\n"
          "  --trade-asks N     the eddies we ask for in return (a sale)\n"
@@ -1166,6 +1188,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     tyre, the front bumper off), burns 4 s later, blows up 4 s\n"
          "                     after that (VehicleDamage: every copy the same)\n"
          "  --exit-at N        drive: leave the car N seconds after we sit, the hard way\n"
+         "  --scene-anim FROM-TO  our V's states say a scene's animation plays on it\n"
+         "                     from FROM to TO seconds after the start (its puppet idles)\n"
          "  --exit-kind K      --exit-at: bail | thrown | knocked | dead | exploded (default\n"
          "                     bail: jump out on the move; the car rolls on to a stop)\n"
          "  --bump N           drive: push the car another player drives every N seconds\n"
@@ -1655,6 +1679,10 @@ Options Parse(int argc, char **argv) {
       options.regionChase = true;
       continue;
     }
+    if (flag == "--region-lamps") {
+      options.regionLamps = true;
+      continue;
+    }
     if (flag == "--region-knockout") {
       options.regionKnockout = true;
       continue;
@@ -1853,6 +1881,8 @@ Options Parse(int argc, char **argv) {
       options.tradeMoney = Number<int>(value);
     else if (flag == "--trade-asks")
       options.tradeAsks = Number<int>(value);
+    else if (flag == "--race-join")
+      options.raceEvery = Number<double>(value);
     else if (flag == "--drop-item")
       options.dropItem = std::string(value);
     else if (flag == "--loot-quest")
@@ -2060,6 +2090,8 @@ Options Parse(int argc, char **argv) {
       options.corpseNpcsSeconds = std::max(2, Number<int>(value));
     else if (flag == "--voice-trigger")
       options.voiceTrigger = value;
+    else if (flag == "--voice-line")
+      options.voiceLine = Number<std::uint64_t>(value);
     else if (flag == "--hold")
       options.holdRecord = value;
     else if (flag == "--hold-left")
@@ -2365,6 +2397,8 @@ Options Parse(int argc, char **argv) {
       options.activities = value;
     } else if (flag == "--activities-at") {
       options.activitiesAt = Number<double>(value);
+    } else if (flag == "--activities-running") {
+      options.activitiesRunning = value;
     } else if (flag == "--activities-then") {
       options.activitiesThen = value;
     } else if (flag == "--activities-then-at") {
@@ -2423,6 +2457,12 @@ Options Parse(int argc, char **argv) {
       options.carDamageSeconds = Number<int>(value);
     } else if (flag == "--exit-at") {
       options.exitAtSeconds = Number<int>(value);
+    } else if (flag == "--scene-anim") {
+      const auto dash = value.find('-');
+      if (dash == std::string_view::npos)
+        Usage("--scene-anim is FROM-TO (seconds)");
+      options.sceneAnimFrom = Number<int>(value.substr(0, dash));
+      options.sceneAnimTo = Number<int>(value.substr(dash + 1));
     } else if (flag == "--exit-kind") {
       using tandem::proto::ExitKind;
       const std::map<std::string_view, ExitKind> kinds{{"bail", ExitKind::Bail},
@@ -2825,7 +2865,9 @@ private:
 //                                SPEAKER: host for our V, or a name)
 //   hide                         the last line goes
 //   hub ID TITLE|OPTION|...      a choice hub (no options: closed)
+//   timedhub ID SECONDS TITLE|OPTION|...  the same, timed (its timer begins as it is sent)
 //   pick ID INDEX                the host picks (every hub closes)
+//   progress N [ending] [ep1]    the host's story mark: N main quests done (join notes)
 //   hover ID INDEX               the host's cursor on an option (marked on
 //                                the guests' hubs)
 //   tier N                       the host's scene tier (1..5)
@@ -2833,9 +2875,10 @@ private:
 //   prefabs REF[,REF]|off        the world prefabs the host's quests have
 //                                loaded (node refs, hex); off: none
 //   gates N                      the host's story gates (proto::kGate* bits)
-//   activities HASH[,HASH]|off   the open-world activities the host's world
-//                                has done (map pins' journal path hashes,
-//                                hex); off: none
+//   activities HASH[,HASH]|off [HASH@X/Y/Z[,...]]   the open-world
+//                                activities the host's world has done (map
+//                                pins' journal path hashes, hex); off: none;
+//                                then its running pins (airdrops) and where
 //   hostworld FACT=V[,FACT=V][;I,I]|off  the host's world: catalogue facts
 //                                and story entries active (hostworld.hpp); off:
 //                                none (not `world`: that one is Elsewhere's)
@@ -3151,9 +3194,17 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
     }
     if (step.verb == "hide")
       return proto::Subtitle{.line = lastLine, .flags = proto::kLineHide};
-    if (step.verb == "hub" && !a.empty()) {
+    // `timedhub ID SECONDS TITLE|…`: the game's timed hub (its timer begins
+    // as it is sent).
+    if ((step.verb == "hub" || step.verb == "timedhub") && !a.empty()) {
+      const bool timed = step.verb == "timedhub" && a.size() >= 2;
       proto::ChoiceHub hub{.hub = std::stoi(a[0])};
-      const auto rest = step.rest.substr(step.rest.find(a[0]) + a[0].size());
+      auto after = step.rest.find(a[0]) + a[0].size();
+      if (timed) {
+        hub.timedSeconds = std::stof(a[1]);
+        after = step.rest.find(a[1], after) + a[1].size();
+      }
+      const auto rest = step.rest.substr(after);
       if (const auto bar = rest.find('|'); bar != std::string::npos) {
         hub.title = rest.substr(rest.find_first_not_of(' '), bar - rest.find_first_not_of(' '));
         std::size_t start = bar + 1;
@@ -3166,6 +3217,15 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
         }
       }
       return hub;
+    }
+    // `progress MAINDONE [ending] [ep1]`: the host's story mark (join notes).
+    if (step.verb == "progress" && !a.empty()) {
+      proto::StoryProgress progress{.mainDone = static_cast<std::uint16_t>(std::stoi(a[0]))};
+      for (std::size_t i = 1; i < a.size(); ++i)
+        progress.flags |= a[i] == "ending" ? proto::kProgressEnding
+                          : a[i] == "ep1"  ? proto::kProgressEp1
+                                           : 0;
+      return progress;
     }
     if (step.verb == "pick" && a.size() >= 2)
       return proto::ChoiceCursor{.hub = std::stoi(a[0]),
@@ -3246,6 +3306,21 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
         }
       std::ranges::sort(set.markers);
       set.markers.erase(std::unique(set.markers.begin(), set.markers.end()), set.markers.end());
+      // Its running pins (airdrops): HASH@X/Y/Z[,HASH@X/Y/Z], hex hashes.
+      if (a.size() > 1 && !a[1].empty())
+        for (std::size_t start = 0; start <= a[1].size();) {
+          const auto comma = std::min(a[1].find(',', start), a[1].size());
+          const auto pin = a[1].substr(start, comma - start);
+          proto::OpenWorldActive running;
+          char at = 0, slash = 0, slash2 = 0;
+          std::istringstream in(pin);
+          in >> std::hex >> running.marker >> std::dec >> at >> running.position.x >> slash >>
+              running.position.y >> slash2 >> running.position.z;
+          if (!in.fail() && at == '@' && slash == '/' && slash2 == '/')
+            set.active.push_back(running);
+          start = comma + 1;
+        }
+      set.active = tandem::openworld::ActiveOf(std::move(set.active));
       return set;
     }
     if (step.verb == "gates" && !a.empty())
@@ -3603,8 +3678,14 @@ public:
             static_cast<std::uint64_t>(m_options.regionKillAtSeconds) * 1'000'000) {
       m_killed = true;
       const auto first = tandem::regions::MakeNpcId(endpoint.You(), 1);
-      if (m_npcs.erase(first) > 0) {
+      if (const auto own = m_npcs.find(first); own != m_npcs.end()) {
+        const auto where = own->second.position;
+        m_npcs.erase(own);
         endpoint.SendNpcGone({.npc = first, .reason = proto::kGoneDead, .killer = endpoint.You()});
+        // Its body at rest where it fell, as its game reads it (a placed
+        // NPC's: the ledger's DeathPose for whoever lays its body later).
+        endpoint.SendCombat(proto::CorpsePose{
+            .npc = first, .position = where, .bodies = tandem::sim::GangerRest()});
         Log("region: our npc {} died (killer: player {}) (--region-kill-at)", first,
             endpoint.You());
       }
@@ -3725,11 +3806,35 @@ public:
       const auto was = car.position;
       car.position = CarAround(at, car.slot);
       const Vec3 velocity{(car.position.x - was.x) * 10.f, (car.position.y - was.y) * 10.f, 0.f};
-      cars.cars.push_back(tandem::traffic::Pack(
-          {.id = id, .position = car.position, .orientation = {}, .velocity = velocity}));
+      cars.cars.push_back(tandem::traffic::Pack({.id = id,
+                                                 .position = car.position,
+                                                 .orientation = {},
+                                                 .velocity = velocity,
+                                                 .lamps = car.slot == 0 ? Lamps(nowUs) : 0}));
     }
     if (!cars.cars.empty())
       endpoint.SendTrafficStates(std::move(cars));
+  }
+
+  // --region-lamps: our first car's lamps, horn and front left door in
+  // turn, 2 s each, then 2 s of nothing (each change logged once).
+  std::uint16_t Lamps(std::uint64_t nowUs) {
+    namespace proto = tandem::proto;
+    if (!m_options.regionLamps)
+      return 0;
+    static constexpr std::uint16_t kTurns[] = {proto::kTrafficBrake,
+                                               proto::kTrafficReverse,
+                                               proto::kTrafficBlinkLeft,
+                                               proto::kTrafficBlinkRight,
+                                               proto::kTrafficHorn,
+                                               proto::kTrafficDoorOpen << 0,
+                                               0};
+    const auto lamps = kTurns[(nowUs / 2'000'000) % std::size(kTurns)];
+    if (lamps != m_lampsSaid) {
+      m_lampsSaid = lamps;
+      Log("street: our first vehicle's lamps {} (--region-lamps)", lamps);
+    }
+    return lamps;
   }
 
   // True: the event was about the NPCs we run, and is dealt with.
@@ -3953,6 +4058,7 @@ private:
   }
   std::map<tandem::proto::TrafficId, Car> m_cars;
   bool m_chased{}, m_carsAnnounced{};
+  std::uint16_t m_lampsSaid{};
   // A ring 3 m around our V.
   static Vec3 Around(const Vec3 &at, int slot) {
     const float angle = 0.9f * static_cast<float>(slot);
@@ -4625,6 +4731,9 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
   if (const auto *t = std::get_if<proto::HackTraced>(&message))
     return std::format("npc {}'s trace of player {} ran to its end: its squad is set on them",
                        t->npc, t->player);
+  if (const auto *h = std::get_if<proto::HackDone>(&message))
+    return std::format("npc {}'s hack on player {} ran to its end: its hack action ends", h->npc,
+                       h->player);
   if (const auto *s = std::get_if<proto::SessionLevel>(&message))
     return std::format("the session's level is {} ({} players)", s->level, s->players);
   if (const auto *n = std::get_if<proto::NpcLevel>(&message))
@@ -4641,6 +4750,10 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
         "death {} of the session",
         death->entity, (death->flags & proto::kDeathKnockedOut) != 0 ? "was knocked out" : "died",
         death->by, death->position.x, death->position.y, death->position.z, death->order);
+  if (const auto *pose = std::get_if<proto::DeathPose>(&message))
+    return std::format("ledger: placed npc {:x}'s body lies at ({:.1f}, {:.1f}, {:.1f}), {} bodies",
+                       pose->entity, pose->position.x, pose->position.y, pose->position.z,
+                       pose->bodies.size());
   if (const auto *r = std::get_if<proto::WorldRewound>(&message))
     return std::format("ledger: the host's save load {}: the deaths up to {} and the dead vendors "
                        "before it forgotten",
@@ -5114,7 +5227,8 @@ int main(int argc, char **argv) {
         tandem::proto::kProtocolVersion);
   if (options.link.Active() && (options.host || !target.address.empty())) {
     if (options.host) {
-      endpoint = tandem::Endpoint::Host(identity, 0, error, {}, options.relay);
+      endpoint = tandem::Endpoint::Host(identity, 0, error, {.grace = tandem::kPlayerGrace},
+                                        options.relay);
       if (endpoint)
         shaper = tandem::net::Shaper::Start(options.port, "127.0.0.1", endpoint->LocalPort(),
                                             options.link, error);
@@ -5130,9 +5244,9 @@ int main(int argc, char **argv) {
     if (!shaper)
       endpoint.reset();
   } else {
-    endpoint = options.host
-                   ? tandem::Endpoint::Host(identity, options.port, error, {}, options.relay)
-                   : tandem::Endpoint::Join(identity, target, error);
+    endpoint = options.host ? tandem::Endpoint::Host(identity, options.port, error,
+                                                     {.grace = tandem::kPlayerGrace}, options.relay)
+                            : tandem::Endpoint::Join(identity, target, error);
   }
   // A host ID: told to the guests at their welcome (proto::HostCard).
   if (endpoint && options.host && options.relay && options.relay->hostKey) {
@@ -5300,6 +5414,78 @@ int main(int argc, char **argv) {
   auto nextVendorState = std::chrono::steady_clock::now();
   // Trade: our seat at the table, when we ask next, the trades done.
   tandem::trade::Seat tradeSeat;
+  // --race-join: the race we are in (activities.md, "Races"): whose, its
+  // number, the checkpoints passed and in all, when the next is passed.
+  struct {
+    tandem::proto::PlayerId starter{};
+    std::uint32_t race{};
+    std::uint16_t passed{}, checkpoints{};
+    bool joined{}, running{}, finished{};
+    std::chrono::steady_clock::time_point next{};
+  } racing;
+  const auto raceHeard = [&](const tandem::proto::Race &race) {
+    namespace proto = tandem::proto;
+    if (options.raceEvery <= 0.0 || race.player == endpoint->You())
+      return;
+    const bool ours = racing.joined && race.starter == racing.starter && race.race == racing.race;
+    if (race.kind == proto::RaceKind::Info && race.arg == proto::kRaceGrid && !ours) {
+      racing = {.starter = race.starter,
+                .race = race.race,
+                .checkpoints = race.checkpoints,
+                .joined = true};
+      endpoint->SendCombat(proto::Race{
+          .starter = race.starter, .race = race.race, .kind = proto::RaceKind::Join, .arg = 1});
+      Log("race: joined player {}'s race {} ({} checkpoints)", race.starter, race.race,
+          race.checkpoints);
+      return;
+    }
+    if (!ours)
+      return;
+    if (race.kind == proto::RaceKind::Seat && race.to == endpoint->You()) {
+      if (race.arg)
+        Log("race: seated in slot {}", race.arg);
+      else
+        Log("race: refused a seat");
+    } else if (race.kind == proto::RaceKind::Route && race.checkpoints > 0) {
+      racing.checkpoints = race.checkpoints;
+    } else if (race.kind == proto::RaceKind::Standings) {
+      for (const auto &entry : race.entries)
+        if (entry.who == endpoint->You())
+          Log("race: our place {} of {} ({} checkpoints{})", entry.place, race.entries.size(),
+              entry.checkpoint, entry.flags & proto::kRacerFinished ? ", finished" : "");
+    } else if (race.kind == proto::RaceKind::Info) {
+      if (race.checkpoints > 0)
+        racing.checkpoints = race.checkpoints;
+      if (race.arg == proto::kRaceRunning && !racing.running) {
+        racing.running = true;
+        racing.next = std::chrono::steady_clock::now() +
+                      std::chrono::milliseconds(static_cast<int>(options.raceEvery * 1000.0));
+        Log("race: player {}'s race {} runs", race.starter, race.race);
+      } else if (race.arg == proto::kRaceOver || race.arg == proto::kRaceAbandoned) {
+        Log("race: player {}'s race {} is {}", race.starter, race.race,
+            race.arg == proto::kRaceOver ? "over" : "abandoned");
+        racing = {};
+      }
+    }
+  };
+  // Each pass of the loop: the next checkpoint once its time came.
+  const auto raceTick = [&](std::chrono::steady_clock::time_point now) {
+    namespace proto = tandem::proto;
+    if (!racing.running || racing.finished || now < racing.next)
+      return;
+    racing.next = now + std::chrono::milliseconds(static_cast<int>(options.raceEvery * 1000.0));
+    ++racing.passed;
+    racing.finished = racing.checkpoints > 0 && racing.passed >= racing.checkpoints;
+    endpoint->SendCombat(proto::Race{.starter = racing.starter,
+                                     .race = racing.race,
+                                     .kind = proto::RaceKind::Progress,
+                                     .arg = static_cast<std::uint8_t>(racing.finished ? 1 : 0),
+                                     .checkpoint = racing.passed,
+                                     .metres = racing.finished ? 0.f : 150.f,
+                                     .timeUs = endpoint->HostNowUs()});
+    Log("race: checkpoint {} of {} passed{}", racing.passed, racing.checkpoints,
+        racing.finished ? ": finished" : "");
+  };
   auto nextTradeAsk = std::chrono::steady_clock::now() + std::chrono::seconds(5);
   int tradesDone = 0;
   const auto tradeSend = [&](const std::vector<tandem::proto::Message> &messages) {
@@ -5423,6 +5609,7 @@ int main(int argc, char **argv) {
   std::optional<std::chrono::steady_clock::time_point> nextTrigger;
   tandem::proto::NpcId triggerNpc{};
   std::uint16_t triggerStep = 0;
+  std::optional<std::chrono::steady_clock::time_point> nextLine;
   // --charge: when the current charge began, the step last said and when.
   auto nextCharge = nextShot, chargeSaid = nextShot;
   std::optional<std::chrono::steady_clock::time_point> chargeFrom;
@@ -5554,7 +5741,7 @@ int main(int argc, char **argv) {
   if (!options.activities.empty()) {
     story.push_back({.at = options.activitiesAt,
                      .verb = "activities",
-                     .args = {options.activities},
+                     .args = {options.activities, options.activitiesRunning},
                      .rest = options.activities});
     if (!options.activitiesThen.empty())
       story.push_back({.at = options.activitiesThenAt,
@@ -5760,12 +5947,12 @@ int main(int argc, char **argv) {
                                  const tandem::devices::What &what) {
     using namespace tandem::proto;
     constexpr std::pair<std::uint16_t, std::string_view> kBits[] = {
-        {kDeviceOpen, "open"},          {kDeviceLocked, "locked"},
-        {kDeviceSealed, "sealed"},      {kDeviceBroken, "broken"},
-        {kDeviceExploded, "exploded"},  {kDeviceHacked, "hacked"},
-        {kDeviceFriendly, "friendly"},  {kDeviceExposed, "exposed"},
-        {kDeviceBreached, "breached"},  {kDeviceMoving, "moving"},
-        {kDeviceGlitching, "glitching"}};
+        {kDeviceOpen, "open"},           {kDeviceLocked, "locked"},
+        {kDeviceSealed, "sealed"},       {kDeviceBroken, "broken"},
+        {kDeviceExploded, "exploded"},   {kDeviceHacked, "hacked"},
+        {kDeviceFriendly, "friendly"},   {kDeviceExposed, "exposed"},
+        {kDeviceBreached, "breached"},   {kDeviceMoving, "moving"},
+        {kDeviceGlitching, "glitching"}, {kDevicePaused, "paused"}};
     std::string bits;
     for (const auto &[bit, word] : kBits)
       if (what.flags & bit)
@@ -6005,6 +6192,9 @@ int main(int argc, char **argv) {
               Log("- player {}", e.player);
             else if constexpr (std::is_same_v<E, tandem::events::PlayerReturned>)
               Log("= player {} ({}) is back", e.player.id, e.player.name);
+            else if constexpr (std::is_same_v<E, tandem::events::PlayerAway>)
+              Log("{} player {} ({}) {}", e.away ? "~" : "=", e.player.id, e.player.name,
+                  e.away ? "away, its place kept" : "back from away");
             else if constexpr (std::is_same_v<E, tandem::events::NamedAs>)
               Log("the session shows us as {} ({} is taken)", e.shown, e.asked);
             else if constexpr (std::is_same_v<E, tandem::events::RemoteState>) {
@@ -6196,6 +6386,8 @@ int main(int argc, char **argv) {
             } else if constexpr (std::is_same_v<E, tandem::events::Combat>) {
               Log("{}", DescribeCombat(e.message));
               namespace proto = tandem::proto;
+              if (const auto *race = std::get_if<proto::Race>(&e.message))
+                raceHeard(*race);
               // As the host of a replay: the strike by the game's rules
               // (100 health, 100 poise each), and what the guests see of it.
               if (const auto *strike = std::get_if<proto::NpcStrike>(&e.message);
@@ -6505,6 +6697,12 @@ int main(int argc, char **argv) {
                     target.kind == tandem::proto::TargetKind::Entity)
                   Log("player {} pulsed the network from device {:x} ({} s)", e.tag.from, target.id,
                       e.tag.seconds);
+                else if (target.kind == tandem::proto::TargetKind::Traffic ||
+                         target.kind == tandem::proto::TargetKind::Car)
+                  Log("player {} {} {} {}", e.tag.from, e.tag.on ? "tagged" : "untagged",
+                      target.kind == tandem::proto::TargetKind::Car ? "the car of player"
+                                                                    : "traffic vehicle",
+                      target.id);
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteLink>) {
               const auto &l = e.link;
               const bool theyAsk = tandem::comms::Consents(&l, endpoint->You());
@@ -7194,6 +7392,7 @@ int main(int argc, char **argv) {
     }
 
     const auto now = std::chrono::steady_clock::now();
+    raceTick(now);
     if (now >= nextSend) {
       nextSend += interval;
       if (nextSend < now)
@@ -7233,6 +7432,16 @@ int main(int argc, char **argv) {
         state = heldBody;
       else if (state)
         lastState = *state;
+      if (state && options.sceneAnimFrom >= 0) {
+        const auto second = static_cast<int>((tandem::net::NowUs() - startUs) / 1'000'000);
+        if (second >= options.sceneAnimFrom && second < options.sceneAnimTo) {
+          auto move = tandem::movement::Unpack(state->flags);
+          if (!move.known)
+            move = {.known = true, .detailed = tandem::movement::Detailed::Stand};
+          move.sceneAnim = true;
+          state->flags = tandem::movement::Pack(move);
+        }
+      }
       if (state) {
         endpoint->SendLocalState(*state);
         lastSent = state->position;
@@ -8029,7 +8238,10 @@ int main(int argc, char **argv) {
         busy.flags |= tandem::proto::kActivityLying;
       if (!options.activityWorkspot.empty())
         busy.workspot = CName(options.activityWorkspot);
-      if (kind == tandem::proto::ActivityKind::Photo || kind == tandem::proto::ActivityKind::Menu)
+      // A game that stands still meanwhile (a breach slows its time to near
+      // nothing): its poses stop.
+      if (kind == tandem::proto::ActivityKind::Photo || kind == tandem::proto::ActivityKind::Menu ||
+          kind == tandem::proto::ActivityKind::Minigame)
         busy.flags |= tandem::proto::kActivityFrozen;
       endpoint->SetLocalActivity(busy);
       Log("busy: {} (flags {:#x})", ActivityName(kind), busy.flags);
@@ -8846,8 +9058,12 @@ int main(int argc, char **argv) {
             for (const auto &[id, info] : endpoint->Players())
               if (id != endpoint->You())
                 endpoint->SendStory(*message, id);
-          } else
+          } else {
+            if (auto *hub = std::get_if<tandem::proto::ChoiceHub>(&*message);
+                hub && hub->timedSeconds > 0.f)
+              hub->timedStartUs = endpoint->HostNowUs();
             endpoint->SendStory(*message);
+          }
           Log("story step: {} {}", step.verb, step.rest);
         } else
           Log("story step not understood: {} {}", step.verb, step.rest);
@@ -9496,6 +9712,10 @@ int main(int argc, char **argv) {
         nextTrigger = now + std::chrono::milliseconds(options.voiceNpcsSeconds * 500);
         triggerNpc = npc;
       }
+      if (options.voiceLine) {
+        nextLine = now + std::chrono::milliseconds(options.voiceNpcsSeconds * 250);
+        triggerNpc = npc;
+      }
     }
     // --voice-trigger: the same NPC's voice trigger, half a period later
     // (past the owner's one line an NPC in kNpcVoiceGapUs).
@@ -9509,6 +9729,16 @@ int main(int argc, char **argv) {
                               .variations = 3,
                               .voContext = tandem::proto::kVoContextDefault});
       Log("npc {} says trigger {} variation {} of 3", triggerNpc, options.voiceTrigger, variation);
+    }
+    // --voice-line: the same NPC's dialog line, a quarter period later, as
+    // the engine starts one on it (a chat scene's: kVoiceLine).
+    if (nextLine && now >= *nextLine) {
+      nextLine.reset();
+      endpoint->SendNpcVoice({.npc = triggerNpc,
+                              .context = options.voiceLine,
+                              .flags = tandem::proto::kVoiceLine,
+                              .voContext = 1});
+      Log("npc {} says dialog line {}", triggerNpc, options.voiceLine);
     }
     // --corpse-npcs: one of the NPCs we share dies; its body's rest (a real
     // ganger's settled ragdoll, sim::GangerRest) 1 s later where it stood.

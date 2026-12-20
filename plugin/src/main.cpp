@@ -10,6 +10,7 @@
 #include "engine/forceguard.hpp"
 #include "engine/guards.hpp"
 #include "engine/hooks.hpp"
+#include "engine/lipsync.hpp"
 #include "engine/nodeprops.hpp"
 #include "engine/pose.hpp"
 #include "engine/posestream.hpp"
@@ -27,6 +28,7 @@
 #include "observer.hpp"
 #include "recording.hpp"
 #include "runtime.hpp"
+#include "scripts_check.hpp"
 #include "stall.hpp"
 #include "story.hpp"
 #include "threads.hpp"
@@ -123,6 +125,8 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   tandem::plugin::engine::RunCrowdSpawners();
   // The riders of our crowd cars near another V (Traffic.reds Riders).
   tandem::plugin::engine::RunRiderSpawns();
+  // A V's line on its puppet's face: each line's lipsync clip, at its time.
+  tandem::plugin::engine::RunLipsync();
   // Once, at the first frame: what of the engine this game lets us use
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
   if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked()) {
@@ -130,6 +134,13 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
     // And, once checked, what of the exception file this game's data lacks.
     if (tandem::plugin::engine::AccessChecked())
       tandem::plugin::ResolveExceptions();
+  }
+  // Once, at the first frame: the installed scripts' natives against ours
+  // (a stale r6/scripts/tandem beside a new DLL: scripts_check.hpp).
+  static bool s_nativesChecked = false;
+  if (!s_nativesChecked) {
+    s_nativesChecked = true;
+    tandem::plugin::CheckInstalledNatives(tandem::plugin::Runtime::Get().installation.game);
   }
   // Golden traces (tandem.ini golden = on): the engine boundary's layout
   // check once our scripts are registered, then it records.
@@ -195,6 +206,10 @@ void CheckInstallation(tandem::plugin::Runtime &runtime, const std::filesystem::
     log::Warn("startup check: {}", warning);
   for (const auto &problem : found.startup.problems)
     log::Error("startup check: {}", problem);
+  // A newer game than kGame: not refused, said (milestone 12). The engine's
+  // startup checks (CheckAccess) decide what of it runs.
+  if (!found.startup.unverified.empty())
+    Degradations::Get().Start("game version", found.startup.unverified);
   if (found.startup.Blocked() && !runtime.config.compat)
     log::Warn("startup check: ignored (compat = off in tandem.ini)");
 }
@@ -345,6 +360,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // passes through until a session turns it on.
     if (runtime.config.questFreeze || runtime.config.scenePrivacy || runtime.config.sceneReplay) {
       engine::InstallQuestFreeze(sdk, handle, runtime.config.questFreeze);
+      // A scene's own checkpoint (Phantom Liberty's point of no return),
+      // which that hook never sees.
+      engine::InstallSceneNoReturn(sdk, handle);
       // The talk choices a frozen guest's V is not offered (engine/storychoices.cpp).
       if (runtime.config.questFreeze)
         engine::InstallStoryChoices(sdk, handle);
@@ -352,7 +370,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
       const char *why = "tandem.ini quest_freeze, scene_privacy and scene_replay off";
       engine::FeatureNotAsked(engine::feature::kQuestNodes, why);
       engine::FeatureSwitchedOff(engine::feature::kQuestFreeze, why);
-      // Its checkpoint is seen by that hook alone: a host's point of no
+      // Its checkpoint is seen by those hooks alone: a host's point of no
       // return told only by the rewards prompt after an ending.
       engine::FeatureSwitchedOff(engine::feature::kStoryNoReturn, why);
     }
@@ -421,6 +439,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveTrace(g_sdk, handle);
     engine::RemoveBoundary(g_sdk, handle);
     engine::RemoveQuestFreeze(g_sdk, handle);
+    engine::RemoveSceneNoReturn(g_sdk, handle);
     engine::RemoveStoryChoices(g_sdk, handle);
     engine::RemoveSceneTest(g_sdk, handle);
     engine::RemovePoseHook();
@@ -440,8 +459,9 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo *info) {
   // Any game version: RED4ext would leave a plugin made for another patch
   // out without a word in game, and our scripts would then call natives
   // that are not there. We load, check the version ourselves
-  // (CheckInstallation, against the same file version RED4ext compares)
-  // and stay inert with a message in the co-op menu.
+  // (CheckInstallation, against the same file version RED4ext compares):
+  // inert with a message in the co-op menu on an older game, behind the
+  // engine's startup checks on a newer one (the `game version` state).
   info->runtime = RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT;
   info->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
 }
