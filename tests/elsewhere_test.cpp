@@ -47,6 +47,32 @@ struct Walk {
 const proto::Vec3 kVoid{-9000.f, 9000.f, -500.f};
 } // namespace
 
+TEST_CASE("a player as Johnny in place wears Johnny's body for the others") {
+  using proto::Place;
+  CHECK(elsewhere::WearsJohnny(Place::Johnny, 0));
+  // A flashback took V away: nothing of it is here.
+  CHECK_FALSE(elsewhere::WearsJohnny(Place::Johnny, proto::kElsewhereMoved));
+  // V's body left sitting (moved and settled): V's body shows.
+  CHECK_FALSE(
+      elsewhere::WearsJohnny(Place::Johnny, proto::kElsewhereMoved | proto::kElsewhereSettled));
+  for (const auto other : {Place::City, Place::Cyberspace, Place::Braindance, Place::Other})
+    CHECK_FALSE(elsewhere::WearsJohnny(other, 0));
+}
+
+TEST_CASE("a puppet as Johnny: built as him, his glitch out, then V again") {
+  using elsewhere::JohnnyStep;
+  using elsewhere::JohnnyStepOf;
+  CHECK(JohnnyStepOf(false, false, -1.f) == JohnnyStep::Keep);
+  CHECK(JohnnyStepOf(true, false, -1.f) == JohnnyStep::Wear);
+  CHECK(JohnnyStepOf(true, true, -1.f) == JohnnyStep::Keep);
+  // V again: his glitch out first, V's body once it has played.
+  CHECK(JohnnyStepOf(false, true, -1.f) == JohnnyStep::GlitchOut);
+  CHECK(JohnnyStepOf(false, true, 0.1f) == JohnnyStep::Keep);
+  CHECK(JohnnyStepOf(false, true, elsewhere::kJohnnyLeaveSeconds) == JohnnyStep::BackToV);
+  // Johnny again before V came back: he stays.
+  CHECK(JohnnyStepOf(true, true, 0.1f) == JohnnyStep::Stay);
+}
+
 TEST_CASE("walking in the city holds nothing and says nothing") {
   Walk walk;
   for (int i = 0; i < 100; ++i) {

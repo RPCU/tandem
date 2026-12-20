@@ -17,9 +17,15 @@ expect 'marker: player 1 off for now' 5
 expect 'elsewhere: player 1 is back from cyberspace' 10
 expect "elsewhere: player 1's puppet shown" 5
 expect 'marker: player 1 back' 5
-# Johnny in the city: the puppet stays.
+# Johnny in the city: the puppet stays, as Johnny's body, glitching in;
+# back, his glitch out, then the host's V again.
 expect "elsewhere: player 1 is in Johnny's body, body in place" 10
+expect 'player 1: plays as Johnny: his body' 5
+expect 'spawning .* \(player 1, Character.TandemJohnny\)' 10
+expect "elsewhere: Johnny's glitch in" 10
 expect "elsewhere: player 1 is back from Johnny's body" 10
+expect "elsewhere: Johnny's glitch out" 5
+expect 'player 1: is V again: their body' 5
 # The host drops in a braindance away from its body: nothing stays hidden.
 expect 'elsewhere: player 1 is in a braindance, body out of sight: hidden' 10
 pkill -x tandem-peer
@@ -28,3 +34,4 @@ expect 'elsewhere: the session is over, 1 player\(s\) back in the city' 10
 reject 'story: weapons lowered'
 reject 'story: join offer shown'
 reject 'watchdog: game thread silent'
+reject 'johnny look'

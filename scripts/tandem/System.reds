@@ -142,6 +142,9 @@ public class TandemSystem extends ScriptableSystem {
   // as one or as their V, once DrivePuppets is done with the list.
   private let m_standInPlayers: array<Uint32>;
   private let m_rebuild: array<Uint32>;
+  // Players shown as Johnny (Elsewhere.reds: playing him in place), their
+  // puppet built from Character.TandemJohnny.
+  private let m_johnnyPlayers: array<Uint32>;
   public let m_gates: ref<TandemGates>;
   public let m_vehicleProbe: ref<TandemVehicleProbe>;
   public let m_vehicleChurn: ref<TandemVehicleChurn>;
@@ -2551,6 +2554,7 @@ public class TandemSystem extends ScriptableSystem {
             this.m_presence.Forget(event.player);
           }
           ArrayRemove(this.m_standInPlayers, event.player);
+          ArrayRemove(this.m_johnnyPlayers, event.player);
           break;
         case 4:
           this.m_you = event.player;
@@ -2618,6 +2622,7 @@ public class TandemSystem extends ScriptableSystem {
             this.m_presence.End();
           }
           ArrayClear(this.m_standInPlayers);
+          ArrayClear(this.m_johnnyPlayers);
           ArrayClear(this.m_missingPlayers);
           ArrayClear(this.m_missingSince);
           break;
@@ -2833,6 +2838,7 @@ public class TandemSystem extends ScriptableSystem {
       // A whole body: not hidden for want of a look.
       TandemVisibility.Show(game, player, n"nolook", 0.3);
     }
+    record = this.JohnnyOr(player, record);
     spec.recordID = TDBID.Create(record);
     if IsDefined(this.m_npcs) {
       this.m_npcs.WatchSpotRecord(spec.recordID);
@@ -2864,7 +2870,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     ArrayPush(this.m_puppets, puppet);
     TandemNative.RegisterPuppet(player, id);
-    TandemNative.Log(s"spawning \(name) (player \(player), \(TandemNative.PuppetRecord(body)))");
+    TandemNative.Log(s"spawning \(name) (player \(player), \(record))");
     TandemMarkers.Show(game, player, name, id);
   }
 
@@ -3050,6 +3056,37 @@ public class TandemSystem extends ScriptableSystem {
 
   public func IsStandInRecord(record: String) -> Bool {
     return StrBeginsWith(record, "Character.TandemStandIn");
+  }
+
+  // Playing as Johnny: his body, whole (no look of V's to wait for); else
+  // `record`, theirs.
+  private func JohnnyOr(player: Uint32, record: String) -> String {
+    if !ArrayContains(this.m_johnnyPlayers, player) || !Equals(this.m_recordOverride, "") {
+      return record;
+    }
+    if !IsDefined(TweakDBInterface.GetCharacterRecord(TDBID.Create(TandemBodies.JohnnyRecord()))) {
+      TandemDegraded.Fallback("johnny look", s"player \(player) plays as Johnny: \(TandemBodies.JohnnyRecord()) is not in TweakDB, their V shows");
+      return record;
+    }
+    TandemVisibility.Show(this.GetGameInstance(), player, n"nolook", 0.0);
+    return TandemBodies.JohnnyRecord();
+  }
+
+  // A player plays as Johnny in place, or is V again (Elsewhere.reds): its
+  // puppet built again, as his body or as their V.
+  public func WearJohnny(player: Uint32, on: Bool) -> Void {
+    if Equals(on, ArrayContains(this.m_johnnyPlayers, player)) {
+      return;
+    }
+    if on {
+      ArrayPush(this.m_johnnyPlayers, player);
+    } else {
+      ArrayRemove(this.m_johnnyPlayers, player);
+    }
+    if !ArrayContains(this.m_rebuild, player) {
+      ArrayPush(this.m_rebuild, player);
+    }
+    TandemNative.Log(s"player \(player): \(on ? "plays as Johnny: his body" : "is V again: their body")");
   }
 
   // Puppets to build again (a stand-in body, or their V back), the way the
@@ -3368,6 +3405,10 @@ public class TandemSystem extends ScriptableSystem {
     // What their game shows (a shower: underwear, or less), never more; our
     // own game's censorship on top (Outfit.reds).
     let items = TandemOutfit.Modest(this.GetGameInstance(), TandemNative.RemoteItems(puppet.player));
+    // Johnny's body (Elsewhere.reds): his own look, theirs again when V is.
+    if Equals(puppet.record, TandemBodies.JohnnyRecord()) {
+      return;
+    }
     // A stand-in body (no look of theirs before): their V again once their
     // look has a body; until then it keeps the donor's own clothes.
     if this.IsStandInRecord(puppet.record) {
