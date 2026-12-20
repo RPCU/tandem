@@ -176,6 +176,33 @@ public class TandemWheelsSync {
     return broken;
   }
 
+  // How many panes of one window are broken (their component off) on a
+  // body: after BreakWindow, those it broke and those broken before (a
+  // copy that rolled over here broke its windscreen itself: BreakWindow
+  // then breaks none, the window broken all the same; wheels-guest
+  // 2026-12-20).
+  public static func PanesBroken(body: ref<VehicleObject>, window: Int32) -> Int32 {
+    let record = body.GetRecord();
+    // No conditional's null into a wref (re.md §13.406).
+    let destruction: wref<VehicleDestruction_Record> = null;
+    if IsDefined(record) {
+      destruction = record.Destruction();
+    }
+    if !IsDefined(destruction) {
+      return 0;
+    }
+    let glass: array<wref<VehicleDestructibleGlass_Record>>;
+    destruction.Glass(glass);
+    let broken = 0;
+    for pane in glass {
+      let name = pane.Component();
+      if TandemWheels.WindowBit(NameToString(name)) == window && body.TandemPaneBroken(name) {
+        broken += 1;
+      }
+    }
+    return broken;
+  }
+
   // The window a shot of ours broke on a copy, -1 for none: a pane broken
   // now that the owner has not said (`known`), first the one it hit.
   public static func WindowShot(body: ref<VehicleObject>, hit: ref<gameHitEvent>, known: Int32) -> Int32 {
@@ -757,7 +784,8 @@ public class TandemWheelsSync {
       let bit = TandemWheelsSync.Bit(w);
       if (damage.windows & bit) != 0 && (copy.windows & bit) == 0 {
         copy.windows = copy.windows | bit;
-        TandemNative.LogDebug(s"wheels: vehicle \(vehicle): window \(w) broken (\(TandemWheelsSync.BreakWindow(body, w)) pane(s))");
+        let now = TandemWheelsSync.BreakWindow(body, w);
+        TandemNative.LogDebug(s"wheels: vehicle \(vehicle): window \(w) broken (\(now) pane(s) now, \(TandemWheelsSync.PanesBroken(body, w)) broken in all)");
       }
       w += 1;
     }

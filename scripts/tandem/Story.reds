@@ -238,7 +238,11 @@ public class TandemStorySystem extends ScriptableSystem {
   public func Begin() -> Void {
     TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
     this.WorldAnew();
-    if !TandemStory.StoryOn() && !TandemWorldOverlay.RecordLoad() {
+    // Solo, the recorder that records the story (recorder_full) starts it
+    // too, once it records (TandemSystem.RecordTick: after the attach,
+    // where no stream ran yet; without it "story: recording solo play"
+    // never came, recorder-full 2026-12-20).
+    if !TandemStory.StoryOn() && !TandemWorldOverlay.RecordLoad() && !TandemRecord.Story() {
       return;
     }
     if this.m_inGame {

@@ -124,7 +124,10 @@ public class TandemOptics {
     let linked = TandemCommsNative.LinkState(player) == 3;
     let elsewhere = TandemElsewhere.IsElsewhere(this.m_game, player);
     let theyLook = TandemOpticsRules.TargetOf(player) != 0u;
-    let at = TandemNative.RemotePosition(player);
+    // Where its V is (TandemMarkers.PlaceOf: the drawn view, else its
+    // puppet; a puppet the engine places has no drawn view: Optics-Far at
+    // 2 m, optics-hack 2026-12-20).
+    let at = TandemMarkers.PlaceOf(this.m_game, player);
     let distance = at.W < 0.5 ? -1.0 : Vector4.Distance(at, v.GetWorldPosition());
     let revive = system.Revive();
     let down = IsDefined(revive) && revive.IsDown();
@@ -170,7 +173,7 @@ public class TandemOptics {
     this.m_ownTwice = 0;
     this.m_leaveAsked = false;
     this.m_leaveArmed = false;
-    this.m_place = TandemNative.RemotePosition(player);
+    this.m_place = TandemMarkers.PlaceOf(this.m_game, player);
     // As the takeover holds V (TakeOverControlSystem.RegisterSystemOnInput,
     // EnablePlayerTPPRepresenation; §13.414): still, its camera not its own,
     // its third-person body drawn, the audio listener on the camera.

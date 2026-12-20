@@ -25,7 +25,9 @@ expect 'wheels: vehicle [0-9]+ chases our V' 10
 # Dents, the tyre, the bumper off; then fire; then the game's own explosion, once.
 expect_peer 'our car: hit: dents' 40
 expect 'wheels: vehicle 0x1 of player 1: health 0\.55.*1 part\(s\) off' 10
-expect 'wheels: vehicle [^:]+: window 0 broken \([1-9]' 10
+# Its panes broken now, or before by the copy's own crash here (the copy
+# rolled over: 0 now, the windscreen broken all the same, 2026-12-20).
+expect 'wheels: vehicle [^:]+: window 0 broken \([0-9]+ pane\(s\) now, [1-9][0-9]* broken in all\)' 10
 shot wheels-guest-dents
 expect_peer 'our car burns' 10
 expect_peer 'our car blew up' 10

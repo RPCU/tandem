@@ -341,7 +341,9 @@ Not built, in the order I would do them:
 `tools/scenario.sh wheels-guest wheels-bike wheels-host gunner-turret
 passenger-combat wheels-guest-area` (`wheels-host` puts our V at the wheel
 of its own car itself, `take_car`; `gunner-turret` an armed car of its
-garage, `garage armed` then `take_car`; a save with none unlocked gets
+garage, `garage armed` then `take_car`: its driver combat
+`MountedWeapons`, not a record that only lists weapons (the Caliburn's
+two: `armed false`, no gun); a save with none unlocked gets
 one until the next test reset: `testing.md`).
 
 - **wheels-guest**: the game joins a mock host that drives round V. Our

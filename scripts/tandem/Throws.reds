@@ -781,6 +781,12 @@ public class TandemThrows {
         if TandemThrows.FromHand(copy) {
           if !copy.ended {
             this.Once(n"grenadeGone", s"throws: player \(copy.player)'s \(copy.kind == TandemThrows.GrenadeKind() ? "grenade" : "knife") \(copy.id) launched, its copy gone before its end");
+          } else if copy.endHow == 1 {
+            // An NPC's knife lies 3 s (projectile.npc_throwable_knife_params
+            // .lifetime), then releases itself, the real one as its copy:
+            // its end here, its owner's word (2) finding no copy left
+            // (combat-throw-npc-knife, 2026-12-20).
+            TandemNative.LogDebug(s"throws: player \(copy.player)'s throw \(copy.id) ended here (2): released at its own time, \(now - copy.endedAt) s after it stuck");
           }
           keep = false;
         } else if now - copy.launchedAt > 2.0 {

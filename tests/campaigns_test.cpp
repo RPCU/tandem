@@ -237,11 +237,14 @@ TEST_CASE("campaign flow: the kept page lasts a moment, and not past a load") {
   const campaigns::Page page{.page = 3, .cursor = 1, .port = 27450, .hostKey = "name:judy"};
   const Clock::time_point t0{std::chrono::seconds(100)};
   tracker.KeepPage(page, t0);
-  CHECK(tracker.TakePage(t0 + std::chrono::seconds(3)) == page);
+  // 2.51's title screen between the two menus: 45 s until a key.
+  CHECK(tracker.TakePage(t0 + std::chrono::seconds(45)) == page);
   // Taken: once.
-  CHECK_FALSE(tracker.TakePage(t0 + std::chrono::seconds(3)));
+  CHECK_FALSE(tracker.TakePage(t0 + std::chrono::seconds(45)));
   tracker.KeepPage(page, t0);
-  CHECK_FALSE(tracker.TakePage(t0 + std::chrono::milliseconds(3001)));
+  CHECK(tracker.TakePage(t0 + std::chrono::minutes(5)) == page);
+  tracker.KeepPage(page, t0);
+  CHECK_FALSE(tracker.TakePage(t0 + std::chrono::minutes(5) + std::chrono::milliseconds(1)));
   tracker.KeepPage(page, t0);
   tracker.Loading(0);
   CHECK_FALSE(tracker.TakePage(t0));

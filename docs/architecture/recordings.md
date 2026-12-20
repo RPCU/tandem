@@ -304,7 +304,8 @@ the story, time effects, travel, loot and devices recorded too, by their
 own senders run as a host's (`RecordSolo.reds`; which ones run is core's
 `record::SoloStreams`, and the solo writer keeps a message only of a
 stream that runs, `record::SoloStreamOf`). The story (`Story.reds`
-`RecordStory`): the journal whole at the start, then its changes, the
+`RecordStory`; its system begun solo once the recorder records,
+`TandemSystem.RecordTick`, as no session begins it): the journal whole at the start, then its changes, the
 tracked quest, our scene tier and flags, our subtitles, choice hubs and
 cursors, our calls (`SendsStory`; player 1 where our id goes). Time
 (`Time.reds` `RecordTick`): our V's time abilities (`TimeEffect`), no

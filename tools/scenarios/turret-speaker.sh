@@ -18,6 +18,13 @@ moved device goto sentry
 expect "devices: at sentry $turret SecurityTurretControllerPS: " 10
 cmd device hostile sentry
 expect "devices: hostile $turret SecurityTurretControllerPS at " 10
+pause 2 # settle: its Friendly Mode undone (no line shows it, and a hack may stay)
+# On, before the session (ours alone then): a save may hold it off, and a
+# turret off takes nobody (TandemEngage: "takes its puppet (false)",
+# "at sentry ...: off" 2026-12-20; turret-guest turns it on too).
+cmd device on sentry
+expect "devices: on $turret SecurityTurretControllerPS at " 10
+await_value state '~' '^on, ' 13 device "$turret" state
 query here position
 read -r x y z _ <<<"$here"
 peer host --name far --mode region --region-far 400 --region-walk-at -1 --region-npcs 0 --body female

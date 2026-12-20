@@ -2,8 +2,10 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # docs/architecture/traffic.md, "Left over". The mock player drives round
 # our V and is still at the wheel when we leave: its puppet is unseated and
-# deleted, its copy parked, then ours to remove. Our V goes 150 m off
-# (beyond 120 m the view does not matter): the copy is deleted on the game
+# deleted, its copy parked, then ours to remove. Our V goes 300 m off
+# (beyond 120 m the view does not matter; 150 m off, -765 on the test
+# field's street, the game put V back where it stood within 6 s, 2026-12-20:
+# 300 m, as glass-latecomer, stands): the copy is deleted on the game
 # thread's frame once nobody has been in it for 5 s and the dispose gate
 # finds its scene quiet. Unattended: every check is read from the log.
 ensure host
@@ -23,11 +25,11 @@ cmd leftovers
 expect 'leftovers: 1 waiting' 5
 query why leftovers why
 note "before our V goes: the copy stays for: $why"
-# Our V goes 150 m off.
+# Our V goes 300 m off.
 cmd where
 expect 'where: [-0-9.]+ ' 5
 read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $2, $3, $4 }')
-far=$(awk -v x="$x" 'BEGIN { print x + 150 }')
+far=$(awk -v x="$x" 'BEGIN { print x + 300 }')
 cmd teleport "$far $y $z"
 expect "leftovers: $VEHICLE removed out of sight, [0-9.]+ m from our V" 30
 await_value left = 0 10 leftovers
