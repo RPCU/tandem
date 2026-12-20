@@ -71,6 +71,7 @@
 #include "access.hpp"
 #include "conversations.hpp"
 #include "quests.hpp"
+#include "scenelook.hpp"
 #include "scenes.hpp"
 #include "storychoices.hpp"
 #include "tandem/conversations.hpp"
@@ -790,6 +791,7 @@ void ObserveNoReturn(void *node, const char *where) {
 std::uint8_t Run(void *phase, void *node, void *context, const void *socket, void *outputs) {
   ObserveSceneNode(node);
   ObserveNoReturn(node, kInPhase);
+  ObserveFade(node);
   return g_original(phase, node, context, socket, outputs);
 }
 

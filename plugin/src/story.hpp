@@ -104,6 +104,12 @@ public:
   std::vector<scene::PropSample> &Props() { return m_props; }
   // Host: what the scene set down that nobody holds, for the next sample.
   std::vector<scene::PlaceSample> &Placed() { return m_placed; }
+  // Host, game thread: the scene system's section our scene entered last
+  // (engine/scenelook.cpp), and when on the host clock (section 0: none heard).
+  struct HeardSectionNow {
+    std::uint64_t scene{}, section{}, atUs{};
+  };
+  HeardSectionNow &HeardSection() { return m_heardSection; }
 
   // The watch camera (scene-replay.md, "The watch camera"). Host, game
   // thread: our game's view now, for the guests (the newest only; the net
@@ -258,6 +264,7 @@ private:
   std::vector<scene::ActorSample> m_actors;
   std::vector<scene::PropSample> m_props;
   std::vector<scene::PlaceSample> m_placed;
+  HeardSectionNow m_heardSection; // game thread
   story::Restrictions m_restrictions;
   std::vector<std::uint64_t> m_removals;
   std::vector<std::uint64_t> m_sent;
