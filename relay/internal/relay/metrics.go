@@ -57,6 +57,19 @@ const (
 
 var refusalNames = [refusals]string{"no_session", "session_full", "too_many_sessions", "session_taken", "draining", "source_busy"}
 
+// Lobby list requests (lobby.go).
+type listResult int
+
+const (
+	listPage listResult = iota
+	listLimited
+	// Sent to the replica (or region) its cursor names.
+	listRedirected
+	listResults
+)
+
+var listNames = [listResults]string{"page", "limited", "redirected"}
+
 type redirectKind int
 
 const (
@@ -88,6 +101,7 @@ type Metrics struct {
 	lookups   [lookupResults]atomic.Uint64
 	refusals  [refusals]atomic.Uint64
 	redirects [redirectKinds]atomic.Uint64
+	lists     [listResults]atomic.Uint64
 	// Guests and hosts introduced to each other for a direct path.
 	introductions atomic.Uint64
 	// Probes answered (round trips, connection checks).
@@ -114,6 +128,8 @@ func (m *Metrics) refused(why refusal) { m.refusals[why].Add(1) }
 
 func (m *Metrics) redirect(kind redirectKind) { m.redirects[kind].Add(1) }
 
+func (m *Metrics) list(result listResult) { m.lists[result].Add(1) }
+
 func (m *Metrics) forwarded(slot, payload int) {
 	c := &m.forward[slot%counterSlots]
 	c.packets.Add(1)
@@ -133,6 +149,8 @@ type Snapshot struct {
 	Lookups                                map[string]uint64
 	Refusals                               map[string]uint64
 	Redirects                              map[string]uint64
+	Lists                                  map[string]uint64
+	Listed                                 int
 	Introductions                          uint64
 	Probes                                 uint64
 	Challenges, Replays                    uint64
@@ -149,7 +167,8 @@ func (s *Server) Snapshot() Snapshot {
 		CodesIssued: m.codes.Load(), CodesReclaimed: m.reclaimed.Load(), Introductions: m.introductions.Load(), Probes: m.probes.Load(),
 		Challenges: m.challenges.Load(), Replays: m.replays.Load(),
 		Drops: map[string]uint64{}, Lookups: map[string]uint64{},
-		Refusals: map[string]uint64{}, Redirects: map[string]uint64{},
+		Refusals: map[string]uint64{}, Redirects: map[string]uint64{}, Lists: map[string]uint64{},
+		Listed:             s.listedCount(),
 		SourceNATSuspected: s.SourceNATSuspected(),
 	}
 	for i := range m.forward {
@@ -167,6 +186,9 @@ func (s *Server) Snapshot() Snapshot {
 	}
 	for i, name := range redirectNames {
 		out.Redirects[name] = m.redirects[i].Load()
+	}
+	for i, name := range listNames {
+		out.Lists[name] = m.lists[i].Load()
 	}
 	return out
 }
@@ -211,5 +233,7 @@ func (s *Server) WriteMetrics(w io.Writer) {
 	counter("tandem_relay_challenges_total", "Open mode: proof-of-work challenges sent.", snap.Challenges)
 	counter("tandem_relay_challenges_replayed_total", "Open mode: proofs refused as used before.", snap.Replays)
 	counter("tandem_relay_introductions_total", "Guests introduced to their host for a direct path.", snap.Introductions)
+	gauge("tandem_relay_listed_sessions", "Sessions in the lobby list now (their host chose public).", snap.Listed)
+	labelled("tandem_relay_session_lists_total", "Lobby list requests, by result.", "result", listNames[:], snap.Lists)
 	labelled("tandem_relay_redirects_total", "Registrations sent to another replica (or from the entrance to us).", "kind", redirectNames[:], snap.Redirects)
 }
