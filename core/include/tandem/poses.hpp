@@ -20,6 +20,13 @@
 //   scenes), told by V's own game (PlayerState's kMoveSceneAnim): the same
 //   idle.
 //
+// A pair with an NPC (a boss's grab of that V, a takedown it does) is the
+// exception: its V half is authored for the first-person body alone (every
+// boss grab's, research combat.md §13.412), but it is a gameplay move of V's
+// whole body beside an NPC every game sees, so the puppet shows the pose
+// stream (V's own body in the pair, as every move of V reaches it), never
+// hidden, never watched.
+//
 // What is never shown: a body posed by an animation made for another rig.
 // The host's V in a first-person-only workspot is watched through its eyes
 // by a guest that shares its moment (spectating, reason f), and hidden
@@ -56,6 +63,7 @@ struct PoseInput {
   // movement.hpp kMoveSceneAnim): first person only in the whole game
   // (§13.183), tier 3 too (47 scenes, q105's dollhouse), as tier 4.
   bool sceneAnim{};
+  bool paired{}; // it plays its half of a pair with an NPC (kActivityPaired)
 };
 
 enum class Show : std::uint8_t {
@@ -71,6 +79,7 @@ struct PoseVerdict {
   bool watch{};       // watched through its eyes (spectating, reason f)
   bool unplayable{};  // a third-person animation exists, nothing plays it here
   bool unread{};      // the data could not be read: hidden all the same
+  bool paired{};      // its half of a pair with an NPC: the pose stream shows it
 };
 
 // How long a first-person pose holds after its signal goes: a scene's

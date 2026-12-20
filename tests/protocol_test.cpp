@@ -2218,7 +2218,7 @@ TEST_CASE("throws, rules and defences of kinds the receiver does not know are re
 TEST_CASE("activities and time skips: survive encoding, small, reliable, unknown kinds refused") {
   RoundTrips(Activity{.player = 2,
                       .kind = ActivityKind::Workspot,
-                      .flags = kActivityAnchored | kActivityLying,
+                      .flags = kActivityAnchored | kActivityLying | kActivityPaired,
                       .device = 0x1122334455667788ull,
                       .workspot = 0x99AABBCCDDEEFF00ull,
                       .entry = 7,

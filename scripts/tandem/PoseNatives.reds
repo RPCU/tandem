@@ -17,8 +17,10 @@ public native class TandemPoses extends IScriptable {
   // One player's puppet, each tick: what it shows (bits 0-1: 0 its body, 1
   // the workspot, 2 hidden), 4 a first-person pose, 8 watched through its
   // eyes, 16 a third-person animation nothing plays here, 32 its data
-  // unread. spot, scene: as WorkspotPose (0 not read yet).
-  public static native func PoseUpdate(player: Uint32, workspot: Bool, spot: Int32, tier: Int32, scene: Int32, shared: Bool, spectate: Bool, rigKnown: Bool) -> Int32
+  // unread, 64 its half of a pair with an NPC (the pose stream shows it).
+  // spot, scene: as WorkspotPose (0 not read yet); paired: its Activity's
+  // flag 8.
+  public static native func PoseUpdate(player: Uint32, workspot: Bool, spot: Int32, tier: Int32, scene: Int32, shared: Bool, spectate: Bool, rigKnown: Bool, paired: Bool) -> Int32
   // Guest: the scene the host's replay names (its resource path hash; 0:
   // none, 1: one with no name).
   public static native func HostScene() -> Uint64

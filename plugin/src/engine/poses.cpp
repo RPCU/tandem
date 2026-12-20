@@ -22,15 +22,17 @@ namespace {
 // Offsets and sizes from the game's RTTI, by name (CheckPoseData).
 struct Layout {
   RED4ext::CClass *workspot{}, *tree{}, *scene{}, *animSet{};
-  std::uint32_t workspotTree{};          // workWorkspotResource, a handle
-  std::uint32_t finalAnimsets{};         // workWorkspotTree
-  std::uint32_t entrySize{}, entryRig{}; // workWorkspotAnimsetEntry
-  std::uint32_t playerActors{}, refs{};  // scnSceneResource
-  std::uint32_t actorSize{}, bodySets{}; // scnPlayerActorDef
-  std::uint32_t idSize{}, id{};          // scnCinematicAnimSetSRRefId
-  std::uint32_t cinematicSets{};         // scnSRRefCollection
-  std::uint32_t setRefSize{}, setRef{};  // scnCinematicAnimSetSRRef
-  std::uint32_t animSetRig{};            // animAnimSet, an rRef
+  std::uint32_t workspotTree{};                     // workWorkspotResource, a handle
+  std::uint32_t finalAnimsets{};                    // workWorkspotTree
+  std::uint32_t entrySize{}, entryRig{};            // workWorkspotAnimsetEntry
+  std::uint32_t entrySetup{}, entryHandles{};       // its animations (animAnimSetup), handles
+  std::uint32_t setupCinematics{}, setupGameplay{}; // animAnimSetup's two set lists
+  std::uint32_t playerActors{}, refs{};             // scnSceneResource
+  std::uint32_t actorSize{}, bodySets{};            // scnPlayerActorDef
+  std::uint32_t idSize{}, id{};                     // scnCinematicAnimSetSRRefId
+  std::uint32_t cinematicSets{};                    // scnSRRefCollection
+  std::uint32_t setRefSize{}, setRef{};             // scnCinematicAnimSetSRRef
+  std::uint32_t animSetRig{};                       // animAnimSet, an rRef
 };
 Layout g_layout;
 std::atomic_bool g_ok{false};
@@ -77,9 +79,19 @@ bool ReadWorkspot(const std::uint8_t *resource, const Layout &l, Rigs &out) {
     const auto sets = ArrayAt(tree + l.finalAnimsets);
     if (sets.size > kMaxItems || (sets.size && !sets.entries))
       return false;
-    for (std::uint32_t i = 0; i < sets.size && out.count < kMaxRigs; ++i)
-      if (const auto rig = PathAt(sets.entries + i * l.entrySize + l.entryRig); rig != 0)
+    for (std::uint32_t i = 0; i < sets.size && out.count < kMaxRigs; ++i) {
+      const auto *entry = sets.entries + i * l.entrySize;
+      // A rig listed with no anim set holds no animation for it: every boss
+      // grab's victim workspot lists the base rigs so, empty (research
+      // combat.md §13.412), and read as authored the puppet tried to play
+      // a workspot with nothing for its rig.
+      const auto setup = entry + l.entrySetup;
+      if (ArrayAt(setup + l.setupCinematics).size == 0 &&
+          ArrayAt(setup + l.setupGameplay).size == 0 && ArrayAt(entry + l.entryHandles).size == 0)
+        continue;
+      if (const auto rig = PathAt(entry + l.entryRig); rig != 0)
         out.hashes[out.count++] = rig;
+    }
     return true;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     return false;
@@ -152,6 +164,7 @@ void CheckPoseData() {
   l.workspot = cls("workWorkspotResource");
   l.tree = cls("workWorkspotTree");
   auto *entry = cls("workWorkspotAnimsetEntry");
+  auto *setup = cls("animAnimSetup");
   l.scene = cls("scnSceneResource");
   auto *actor = cls("scnPlayerActorDef");
   auto *id = cls("scnCinematicAnimSetSRRefId");
@@ -161,6 +174,10 @@ void CheckPoseData() {
   l.workspotTree = at(l.workspot, "workspotTree");
   l.finalAnimsets = at(l.tree, "finalAnimsets");
   l.entryRig = at(entry, "rig");
+  l.entrySetup = at(entry, "animations");
+  l.entryHandles = at(entry, "loadingHandles");
+  l.setupCinematics = at(setup, "cinematics");
+  l.setupGameplay = at(setup, "gameplay");
   l.playerActors = at(l.scene, "playerActors");
   l.refs = at(l.scene, "resouresReferences");
   l.bodySets = at(actor, "bodyCinematicAnimSets");
@@ -180,10 +197,11 @@ void CheckPoseData() {
   g_layout = l;
   g_ok = true;
   FeatureOn(feature::kPoseData);
-  log::Info("poses: workspot tree +{:#x}, final anim sets +{:#x} (each {:#x}, rig +{:#x}); scene "
-            "player actors +{:#x} (each {:#x}, body sets +{:#x}), cinematic sets +{:#x}+{:#x}; "
-            "anim set rig +{:#x}",
-            l.workspotTree, l.finalAnimsets, l.entrySize, l.entryRig, l.playerActors, l.actorSize,
+  log::Info("poses: workspot tree +{:#x}, final anim sets +{:#x} (each {:#x}, rig +{:#x}, sets "
+            "+{:#x}+{:#x}/+{:#x}, handles +{:#x}); scene player actors +{:#x} (each {:#x}, body "
+            "sets +{:#x}), cinematic sets +{:#x}+{:#x}; anim set rig +{:#x}",
+            l.workspotTree, l.finalAnimsets, l.entrySize, l.entryRig, l.entrySetup,
+            l.setupCinematics, l.setupGameplay, l.entryHandles, l.playerActors, l.actorSize,
             l.bodySets, l.refs, l.cinematicSets, l.animSetRig);
 }
 
