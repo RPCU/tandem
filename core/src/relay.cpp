@@ -48,7 +48,21 @@ enum : std::uint8_t {
   kJoinHost = 26,
   kHostSession = 27,
   kRegisterHostOpenKeep = 28,
+  kAnnounce = 29,
+  kListed = 30,
+  kListSessions = 31,
+  kSessionList = 32,
 };
+// Announce's flags (relay.ListPublic, ListExpansion).
+constexpr std::uint8_t kListPublic = 1;
+constexpr std::uint8_t kListExpansion = 2;
+// The lobby list: each page asked for in a request of this size (the page
+// fits in it: about 12 entries), one answer waited for this long, twice; at
+// most this many pages per relay.
+constexpr std::size_t kListRequestSize = 512;
+constexpr enet_uint32 kListPageMs = 700;
+constexpr int kMaxListPages = 64;
+constexpr std::uint8_t kListEnd = 0xFF;
 // relay.FlagHostOpen: a guest may join by our host ID.
 constexpr std::uint8_t kFlagHostOpen = 1;
 // A host lookup of the Join list: one answer waited for this long, asked twice.
@@ -371,6 +385,167 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
   return out;
 }
 
+namespace {
+// One SessionList page (relay.SessionPage): false when malformed.
+struct ListPage {
+  std::uint8_t region{}, shard{}, nextRegion{}, nextShard{};
+  std::string label;
+  std::vector<ListedSession> sessions;
+};
+bool ParseListPage(const std::uint8_t *body, std::size_t length, ListPage &page) {
+  if (length < 6)
+    return false;
+  page.region = body[0];
+  page.shard = body[1];
+  page.nextRegion = body[2];
+  page.nextShard = body[3];
+  const std::size_t labelSize = body[4];
+  if (labelSize > 12 || length < 5 + labelSize + 1)
+    return false;
+  page.label.assign(reinterpret_cast<const char *>(body + 5), labelSize);
+  std::size_t at = 5 + labelSize;
+  const std::size_t count = body[at++];
+  for (std::size_t i = 0; i < count; ++i) {
+    constexpr std::size_t kFixed = kJoinCodeSize + 1 + 1 + 1 + 2 + 2 + 3 + 1;
+    if (length - at < kFixed)
+      return false;
+    ListedSession entry;
+    entry.code.assign(reinterpret_cast<const char *>(body + at), kJoinCodeSize);
+    if (NormalizeJoinCode(entry.code) != entry.code)
+      return false;
+    auto &listing = entry.listing;
+    const auto *p = body + at + kJoinCodeSize;
+    listing.expansion = (p[0] & kListExpansion) != 0;
+    listing.players = p[1];
+    listing.max = p[2];
+    listing.protocol = Be16(p + 3);
+    std::copy_n(p + 5, 2, listing.game.begin());
+    std::copy_n(p + 7, 3, listing.release.begin());
+    const std::size_t nameSize = p[10];
+    at += kFixed;
+    if (nameSize > kMaxListedName || length - at < nameSize)
+      return false;
+    listing.name.assign(reinterpret_cast<const char *>(body + at), nameSize);
+    at += nameSize;
+    page.sessions.push_back(std::move(entry));
+  }
+  return at == length;
+}
+} // namespace
+
+std::vector<ListedSession> ListSessions(const std::vector<std::string> &relays,
+                                        std::uint32_t timeoutMs, std::string *why) {
+  const auto say = [why](std::string text) {
+    if (why)
+      *why = std::move(text);
+  };
+  std::vector<ListedSession> out;
+  if (relays.empty())
+    return out;
+  // Its own use of the sockets (WSAStartup on Windows): the main menu has
+  // no session.
+  if (!AcquireEnet()) {
+    say("the sockets did not start");
+    return out;
+  }
+  struct Held {
+    ~Held() { ReleaseEnet(); }
+  } held;
+  ENetSocket socket = OpenSocket(nullptr);
+  if (socket == ENET_SOCKET_NULL) {
+    say("no socket");
+    return out;
+  }
+  const auto start = enet_time_get();
+  for (const auto &text : relays) {
+    std::string name;
+    std::uint16_t port{};
+    ENetAddress relay{};
+    if (!ParseRelayAddress(text, name, port) || !ResolveIpv4(name, relay)) {
+      say("unknown relay " + text);
+      continue;
+    }
+    relay.port = port;
+    // From the first replica of the first region: each page names the next.
+    ENetAddress to = relay;
+    std::uint8_t region = 0, shard = 0;
+    std::string after;
+    bool walking = true;
+    for (int pages = 0; walking && pages < kMaxListPages; ++pages) {
+      if (Since(enet_time_get(), start) >= timeoutMs) {
+        say("no answer in time");
+        walking = false;
+        break;
+      }
+      {
+        // A late answer to the page before (its retry's) would be taken for
+        // this one's: whatever waits is dropped first.
+        std::uint8_t stale[kListRequestSize];
+        ENetAddress from{};
+        while (ReceiveFrom(socket, from, stale, sizeof stale) > 0) {
+        }
+      }
+      auto bytes = Header(kListSessions);
+      bytes.push_back(region);
+      bytes.push_back(shard);
+      bytes.insert(bytes.end(), after.begin(), after.end());
+      bytes.resize(kListRequestSize); // the page fits in it
+      int redirects = 0, tries = 0;
+      bool done = false;
+      while (!done && walking && tries < 2 && Since(enet_time_get(), start) < timeoutMs) {
+        ++tries;
+        SendTo(socket, to, bytes.data(), bytes.size());
+        const auto sent = enet_time_get();
+        while (!done && walking && Since(enet_time_get(), sent) < kListPageMs) {
+          enet_uint32 condition = ENET_SOCKET_WAIT_RECEIVE;
+          if (enet_socket_wait(socket, &condition, 50) < 0 ||
+              !(condition & ENET_SOCKET_WAIT_RECEIVE))
+            continue;
+          std::uint8_t buffer[kListRequestSize];
+          ENetAddress from{};
+          const auto size = ReceiveFrom(socket, from, buffer, sizeof buffer);
+          if (size < kHeader + 1 || !Same(from, to) || std::memcmp(buffer, kMagic, 4) != 0)
+            continue;
+          ListPage page;
+          if (buffer[4] == kSessionList && ParseListPage(buffer + kHeader, size - kHeader, page)) {
+            for (auto &entry : page.sessions) {
+              after = entry.code;
+              if (std::ranges::any_of(out, [&](const auto &e) { return e.code == entry.code; }))
+                continue; // two relays of one world
+              entry.region = page.label.empty() ? name : page.label;
+              out.push_back(std::move(entry));
+            }
+            if (page.nextRegion == kListEnd) {
+              walking = false;
+            } else if (page.nextRegion != page.region || page.nextShard != page.shard) {
+              region = page.nextRegion;
+              shard = page.nextShard;
+              after.clear();
+            }
+            done = true;
+          } else if (buffer[4] == kRedirect && size == kHeader + 1 + 4 + 2 &&
+                     buffer[kHeader] == 4 && redirects < kMaxRedirects) {
+            std::memcpy(&to.host, buffer + kHeader + 1, 4); // network order already
+            to.port = Be16(buffer + kHeader + 5);
+            ++redirects;
+            tries = 0;
+            break; // asked again there
+          } else if (buffer[4] == kError) {
+            say("the relay refused (error " + std::to_string(buffer[kHeader]) + ")");
+            walking = false;
+          }
+        }
+      }
+      if (!done && walking) {
+        say("the relay did not answer");
+        walking = false;
+      }
+    }
+  }
+  enet_socket_destroy(socket);
+  return out;
+}
+
 std::string_view DirectOutlook(const RelayStatus &status) {
   switch (status.nat) {
   case NatMapping::Stable:
@@ -454,6 +629,8 @@ RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
   } else {
     m_enetListen.host = Loopback();
     m_enetListen.port = enetPort;
+    if (m_options.listing)
+      m_status.listed = ListedState::Pending;
     NewSecret();
     m_phase = Phase::Registering;
     if (m_homes.size() > 1) {
@@ -678,6 +855,8 @@ void RelayLink::StartOver(enet_uint32 now) {
   m_codeKept = false;
   m_hostAt = {}; // our host ID bound again once registered
   m_hostBinding = false;
+  m_listedOnce = false; // the relay we leave forgets our listing with the session
+  m_status.listed = m_options.listing ? ListedState::Pending : ListedState::Off;
   m_solving = m_solved = false; // another relay, another challenge
   if (m_homes.size() > 1) {
     // Several relays: the one answering the soonest now.
@@ -793,7 +972,8 @@ void RelayLink::OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 
         m_channel = Be16(body);
       } else if (wasLost || quiet >= m_options.times.probeMs) {
         m_codeRequestMs = now - kRefreshMs;
-        m_addressesSent = false; // and what it knew of our addresses
+        m_addressesSent = false;                            // and what it knew of our addresses
+        m_listingDirty = m_options.listing || m_listedOnce; // and our listing
       }
       return;
     }
@@ -804,6 +984,9 @@ void RelayLink::OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 
     m_lost = false;
     if (m_role == Role::Guest)
       m_channel = Be16(body);
+    // A host's listing, to this relay (another than before, maybe).
+    m_listingDirty = m_options.listing || m_listedOnce;
+    m_listedMs = now - kRefreshMs;
     m_status.error.clear();
     for (const auto &datagram : m_pending)
       SendTo(m_outer, m_relay, datagram.data(), datagram.size());
@@ -850,6 +1033,17 @@ void RelayLink::OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 
   case kHostBound:
     if (m_role == Role::Host)
       OnHostReply(data, size, now);
+    break;
+  case kListed:
+    if (m_role != Role::Host || length != 1 || body[0] > 2)
+      return;
+    m_status.listed = body[0] == 1   ? ListedState::Listed
+                      : body[0] == 2 ? ListedState::Refused
+                                     : ListedState::Off;
+    if (body[0] == 0)
+      m_listedOnce = false;
+    // Heard as we said it: told again at the next refresh only.
+    m_listingDirty = m_options.listing.has_value() != (body[0] != 0);
     break;
   case kHostState:
     // A guest joining by a host ID that may not: in words, no retry.
@@ -943,6 +1137,41 @@ void RelayLink::BindHostId(enet_uint32 now) {
   SendTo(m_outer, m_hostAt, padded.data(), padded.size());
   m_hostBoundMs = now;
   m_hostBinding = true;
+}
+
+// Host: our listing in the lobby list (flags 0: taken off), to the relay in
+// use, which holds our session.
+void RelayLink::Announce(enet_uint32 now) {
+  auto bytes = Header(kAnnounce);
+  bytes.insert(bytes.end(), m_secret.begin(), m_secret.end());
+  const auto listing = m_options.listing.value_or(RelayListing{});
+  std::uint8_t flags = m_options.listing ? kListPublic : 0;
+  if (listing.expansion)
+    flags |= kListExpansion;
+  bytes.push_back(flags);
+  bytes.push_back(listing.players);
+  bytes.push_back(listing.max);
+  AppendBe16(bytes, listing.protocol);
+  bytes.insert(bytes.end(), listing.game.begin(), listing.game.end());
+  bytes.insert(bytes.end(), listing.release.begin(), listing.release.end());
+  const auto name = std::string_view(listing.name).substr(0, kMaxListedName);
+  bytes.push_back(static_cast<std::uint8_t>(name.size()));
+  bytes.insert(bytes.end(), name.begin(), name.end());
+  ToRelay(Padded(std::move(bytes)), now);
+  m_listedMs = now;
+  if (m_options.listing)
+    m_listedOnce = true;
+}
+
+void RelayLink::SetListing(std::optional<RelayListing> listing) {
+  if (listing == m_options.listing)
+    return;
+  const bool wasPublic = m_options.listing.has_value();
+  m_options.listing = std::move(listing);
+  m_listingDirty = m_options.listing || m_listedOnce;
+  m_listedMs = enet_time_get() - kRefreshMs; // at once
+  if (m_options.listing && !wasPublic)
+    m_status.listed = ListedState::Pending;
 }
 
 void RelayLink::OnHostReply(const std::uint8_t *data, std::size_t size, enet_uint32 now) {
@@ -1389,6 +1618,12 @@ void RelayLink::Timers(enet_uint32 now) {
   if (m_phase == Phase::Ready && !m_lost && m_options.hostKey &&
       (!m_hostBinding || Since(now, m_hostBoundMs) >= kRefreshMs))
     BindHostId(now);
+
+  // The lobby list: our listing (or its end) until the relay says it heard
+  // it, then as often as the registration (it forgets it ListingTTL after).
+  if (m_phase == Phase::Ready && !m_lost && (m_options.listing || m_listedOnce) &&
+      Since(now, m_listedMs) >= (m_listingDirty ? kResendMs : kRefreshMs))
+    Announce(now);
 
   // The code: asked until given, then again as often as the registration
   // (its time left, or back from a relay that restarted).

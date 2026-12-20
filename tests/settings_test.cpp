@@ -51,6 +51,7 @@ TEST_CASE("the page changes its own keys, never the session's") {
   CHECK(settings::IsEditable("party_hud"));
   CHECK(settings::IsEditable("direct"));
   CHECK(settings::IsEditable("link"));
+  CHECK(settings::IsEditable("lobby")); // the co-op menu's Public session switch
   CHECK(settings::IsEditable("pings"));
   CHECK(settings::IsEditable("race_car"));
   // The host's own: whether its co-op campaigns open as they load.

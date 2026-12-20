@@ -442,6 +442,21 @@ configMapGenerator:
   answers none of it: the Join list then shows no state, and a recent
   host joins by code as before.
 
+### The lobby list
+
+- The relay lists the sessions whose host chose **public** in the co-op
+  menu (off by default: [the design](architecture/relay.md#the-lobby-list)),
+  each by its join code, its host's name and players, and the replica's
+  region label: `--region-name eu` (`TANDEM_RELAY_REGION_NAME`, at most 12
+  printable characters; empty: players see the relay's address). Nothing
+  else to configure: list requests have their own per-source limit (8,
+  then one per second: `--list-burst`, `--list-interval`) and a cap for
+  the whole fleet (`--max-lists`, 1200 a minute, each replica of each
+  region its share: give every region the same value). Each replica lists
+  only its own sessions and names the next replica and region, so
+  replicas and regions need the same `--peers` and `--regions` as for
+  codes. An older relay answers none of it: the page then shows nothing.
+
 ### Kept codes and the connection check
 
 - A host with `code = keep` in `tandem.ini` gets the same code every
@@ -1026,6 +1041,9 @@ Flags of `tandem-relay serve`, with their defaults:
 | `--code-ttl`                | `10m`                                  | how long a join code lives (the host's game renews it)                                                                                       |
 | `--code-lookup-burst`       | `5`                                    | join-code lookups one source may make at once; then one per 6 s                                                                              |
 | `--max-code-failures`       | `120`                                  | failed lookups per minute from everyone together, for the whole fleet; past it every lookup waits for the next                               |
+| `--region-name`             | none (`TANDEM_RELAY_REGION_NAME`)      | the region's label in the lobby list (at most 12 printable characters)                                                                       |
+| `--list-burst`              | `8`                                    | lobby list pages one source may ask for at once; then one per `--list-interval` (`1s`)                                                       |
+| `--max-lists`               | `1200`                                 | lobby list pages per minute from everyone together, for the whole fleet                                                                      |
 | `--allow-any-host`          | off                                    | no token check, no proof of work, no open limits: local testing only                                                                         |
 | `--require-token`           | off (`TANDEM_RELAY_REQUIRE_TOKEN=on`)  | only hosts with a token (no open mode)                                                                                                       |
 | `--pow-bits`                | `17`                                   | open mode: the proof of work asked of a host, in bits (each one doubles its cost)                                                            |
@@ -1047,9 +1065,12 @@ Fixed in the code (`relay/internal/relay/relay.go`, `DefaultConfig`):
 What these protect against:
 
 - **Reflection and amplification**: an address that is not registered
-  never gets an answer to data, only to a registration or a code lookup,
-  which must be padded to 64 bytes while the answer is 24 bytes at most
-  (a redirect to an IPv6 replica).
+  never gets an answer to data, only to a registration, a code lookup or
+  a page of the lobby list, which must be padded to 64 bytes while the
+  answer is 24 bytes at most (a redirect to an IPv6 replica); a lobby page
+  fits in the request that asked for it.
+- **Listing private sessions**: none is; a session is listed only while
+  its host says it is public.
 - **Guessing join codes**: a code is 6 characters of base32 (2^30), valid
   ten minutes, at most one per session. With every limit above saturated,
   one hit takes weeks on average. The price: a flood of wrong codes can
@@ -1069,24 +1090,26 @@ metered server.
 - `GET /metrics` is the Prometheus text format (each replica its own:
   scrape the pods, `tandem-relay-pods`, not a load-balanced address):
 
-  | Metric                                    | Type    | What                                                                                                                                                       |
-  | ----------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `tandem_relay_sessions`                   | gauge   | open sessions                                                                                                                                              |
-  | `tandem_relay_clients`                    | gauge   | registered hosts and guests                                                                                                                                |
-  | `tandem_relay_draining`                   | gauge   | 1 while shutting down (no new session)                                                                                                                     |
-  | `tandem_relay_source_nat_suspected`       | gauge   | 1 while client addresses look rewritten on the way ([NATed](#when-the-relay-says-the-addresses-look-nated))                                                |
-  | `tandem_relay_open_sessions`              | gauge   | sessions opened with no token (open mode)                                                                                                                  |
-  | `tandem_relay_challenges_total`           | counter | open mode: proof-of-work challenges sent                                                                                                                   |
-  | `tandem_relay_challenges_replayed_total`  | counter | open mode: proofs refused as used before                                                                                                                   |
-  | `tandem_relay_proxy_flows`                | gauge   | behind a proxy: its sockets whose client a PROXY header named                                                                                              |
-  | `tandem_relay_forwarded_packets_total`    | counter | datagrams forwarded                                                                                                                                        |
-  | `tandem_relay_forwarded_bytes_total`      | counter | payload bytes forwarded                                                                                                                                    |
-  | `tandem_relay_dropped_total{reason}`      | counter | drops: `malformed`, `bad_token`, `unknown_client`, `rate_limited`, `bandwidth` (open mode), `no_channel`; behind a proxy `untrusted_proxy`, `proxy_header` |
-  | `tandem_relay_codes_issued_total`         | counter | join codes issued                                                                                                                                          |
-  | `tandem_relay_codes_reclaimed_total`      | counter | codes given back to their host after a restart                                                                                                             |
-  | `tandem_relay_code_lookups_total{result}` | counter | code lookups: `found`, `unknown`, `limited`, `redirected` (to the owner)                                                                                   |
-  | `tandem_relay_refused_total{reason}`      | counter | registrations refused: `no_session`, `session_full`, `too_many_sessions`, `session_taken`, `draining`, `source_busy`                                       |
-  | `tandem_relay_redirects_total{kind}`      | counter | registrations redirected: `host` (a new session), `guest` (a secret)                                                                                       |
+  | Metric                                     | Type    | What                                                                                                                                                       |
+  | ------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `tandem_relay_sessions`                    | gauge   | open sessions                                                                                                                                              |
+  | `tandem_relay_clients`                     | gauge   | registered hosts and guests                                                                                                                                |
+  | `tandem_relay_draining`                    | gauge   | 1 while shutting down (no new session)                                                                                                                     |
+  | `tandem_relay_source_nat_suspected`        | gauge   | 1 while client addresses look rewritten on the way ([NATed](#when-the-relay-says-the-addresses-look-nated))                                                |
+  | `tandem_relay_open_sessions`               | gauge   | sessions opened with no token (open mode)                                                                                                                  |
+  | `tandem_relay_challenges_total`            | counter | open mode: proof-of-work challenges sent                                                                                                                   |
+  | `tandem_relay_challenges_replayed_total`   | counter | open mode: proofs refused as used before                                                                                                                   |
+  | `tandem_relay_proxy_flows`                 | gauge   | behind a proxy: its sockets whose client a PROXY header named                                                                                              |
+  | `tandem_relay_forwarded_packets_total`     | counter | datagrams forwarded                                                                                                                                        |
+  | `tandem_relay_forwarded_bytes_total`       | counter | payload bytes forwarded                                                                                                                                    |
+  | `tandem_relay_dropped_total{reason}`       | counter | drops: `malformed`, `bad_token`, `unknown_client`, `rate_limited`, `bandwidth` (open mode), `no_channel`; behind a proxy `untrusted_proxy`, `proxy_header` |
+  | `tandem_relay_codes_issued_total`          | counter | join codes issued                                                                                                                                          |
+  | `tandem_relay_codes_reclaimed_total`       | counter | codes given back to their host after a restart                                                                                                             |
+  | `tandem_relay_code_lookups_total{result}`  | counter | code lookups: `found`, `unknown`, `limited`, `redirected` (to the owner)                                                                                   |
+  | `tandem_relay_refused_total{reason}`       | counter | registrations refused: `no_session`, `session_full`, `too_many_sessions`, `session_taken`, `draining`, `source_busy`                                       |
+  | `tandem_relay_redirects_total{kind}`       | counter | registrations redirected: `host` (a new session), `guest` (a secret)                                                                                       |
+  | `tandem_relay_listed_sessions`             | gauge   | sessions in the lobby list (public, a live code)                                                                                                           |
+  | `tandem_relay_session_lists_total{result}` | counter | lobby list requests: `page`, `limited`, `redirected`                                                                                                       |
 
   Worth an alert: `bad_token` rising (someone trying to host without a
   token, or a typo in a friend's `tandem.ini`); `unknown` or `limited`

@@ -11,9 +11,17 @@
 
 namespace tandem::coopmenu {
 // TandemCoopPage's numbers.
-enum class Page : std::int32_t { Root = 0, Coop = 1, Host = 2, Join = 3, Save = 4, Settings = 5 };
-// Where Back (and Esc) leads: the Co-op page from Host, Join and Settings,
-// Join from Save, the root from the rest.
+enum class Page : std::int32_t {
+  Root = 0,
+  Coop = 1,
+  Host = 2,
+  Join = 3,
+  Save = 4,
+  Settings = 5,
+  Lobby = 6, // Public sessions (the lobby list)
+};
+// Where Back (and Esc) leads: the Co-op page from Host, Join, Settings and
+// Public sessions, Join from Save, the root from the rest.
 Page Up(Page page);
 
 // TandemCoopAction's numbers.
@@ -42,7 +50,11 @@ enum class Action : std::int32_t {
   ContinueCampaign = 21,
   LastV = 22,
   SetAside = 23,
-  DoneCoop = 24, // the pause menu: the story quests done in co-op (carry::DoneInCoop)
+  DoneCoop = 24,     // the pause menu: the story quests done in co-op (carry::DoneInCoop)
+  LobbyPage = 25,    // Public sessions
+  LobbyRefresh = 26, // its Refresh
+  LobbyJoin = 27,    // one of its sessions (the script's rows)
+  Public = 28,       // our sessions listed or not (tandem.ini's lobby)
 };
 
 struct MenuState {
@@ -61,7 +73,9 @@ struct MenuState {
   std::int32_t saves{};
 };
 // The page's fixed entries in order. The Join list's recent hosts come
-// before them and the Settings page's rows too: the script's.
+// before them, the Settings page's rows and the Public sessions too: the
+// script's. Public sessions out of a session (a guest joins one), the
+// Public session switch wherever we host or may (not as a guest).
 std::vector<Action> Entries(const MenuState &state);
 
 // The session's status line (Status-* keys): 0 HostAtLoad, 1 HostFailed, 2
