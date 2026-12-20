@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:38:53 +0100
-Subject: [PATCH 08/10] GpuApi: FlushPendingBarriers and D3D12MA CreateResource
+Subject: [PATCH 7/7] GpuApi: FlushPendingBarriers and D3D12MA CreateResource
  are inlined on 2.51
 
 - FlushPendingBarriers: ResourceBarrier(size, entries) on the command list when barriers are pending,
@@ -12,7 +12,7 @@ Subject: [PATCH 08/10] GpuApi: FlushPendingBarriers and D3D12MA CreateResource
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 diff --git a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
-index cff61658..d3ef1315 100644
+index 06be6e4..50db540 100644
 --- a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
 +++ b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
 @@ -81,7 +81,6 @@ constexpr std::uint32_t GetFreeCommandList = 1926836641UL;
@@ -33,7 +33,7 @@ index cff61658..d3ef1315 100644
  
  #pragma region Handle
 diff --git a/vendor/RED4ext.SDK/include/RED4ext/GpuApi/CommandListContext-inl.hpp b/vendor/RED4ext.SDK/include/RED4ext/GpuApi/CommandListContext-inl.hpp
-index cf2e0864..bbf95bbe 100644
+index cf2e086..bbf95bb 100644
 --- a/vendor/RED4ext.SDK/include/RED4ext/GpuApi/CommandListContext-inl.hpp
 +++ b/vendor/RED4ext.SDK/include/RED4ext/GpuApi/CommandListContext-inl.hpp
 @@ -31,9 +31,12 @@ RED4EXT_INLINE void CommandListContext::Close()
@@ -53,7 +53,7 @@ index cf2e0864..bbf95bbe 100644
  
  RED4EXT_INLINE UniquePtr<CommandListContext> AcquireFreeCommandList(CommandListType aType, const StringView& aDebugName,
 diff --git a/vendor/RED4ext.SDK/include/RED4ext/GpuApi/D3D12MemAlloc-inl.hpp b/vendor/RED4ext.SDK/include/RED4ext/GpuApi/D3D12MemAlloc-inl.hpp
-index 3d1e6cf4..df1a5c30 100644
+index 3d1e6cf..df1a5c3 100644
 --- a/vendor/RED4ext.SDK/include/RED4ext/GpuApi/D3D12MemAlloc-inl.hpp
 +++ b/vendor/RED4ext.SDK/include/RED4ext/GpuApi/D3D12MemAlloc-inl.hpp
 @@ -17,9 +17,26 @@ RED4EXT_INLINE HRESULT D3D12MA::Allocator::CreateResource(const ALLOCATION_DESC*
