@@ -929,4 +929,44 @@ TEST_SUITE("relay") {
     CHECK(host->Relay()->codeSalt == 42);
     CHECK(guest->IsJoined());
   }
+
+  TEST_CASE("a kept code with no token: an open host keeps it by its host key") {
+    NEEDS_RELAY(relay);
+    std::string error;
+    auto keep = *relay;
+    keep.token = {}; // open: a proof of work
+    keep.keepCode = true;
+    keep.codeSalt = 7;
+    net::HostKey key{0x4B, 0x45};
+    key[2] = static_cast<std::uint8_t>(NextPort()); // a key of this run's
+    keep.hostKey = key;
+    std::string kept;
+    {
+      auto host = Endpoint::Host({"host"}, NextPort(), error, {}, keep);
+      REQUIRE_MESSAGE(host, error);
+      kept = CodeOf(*host);
+      REQUIRE(kept.size() == net::kJoinCodeSize);
+      CHECK(host->Relay()->codeKept);
+    }
+    // Its next session: the same code.
+    auto host = Endpoint::Host({"host"}, NextPort(), error, {}, keep);
+    REQUIRE_MESSAGE(host, error);
+    CHECK(CodeOf(*host) == kept);
+    CHECK(host->Relay()->codeKept);
+    // Another key: another code.
+    auto other = keep;
+    other.hostKey = net::HostKey{0x4B, 0x46, key[2]};
+    auto stranger = Endpoint::Host({"stranger"}, NextPort(), error, {}, other);
+    REQUIRE_MESSAGE(stranger, error);
+    CHECK(CodeOf(*stranger) != kept);
+  }
+}
+
+TEST_CASE("an open host's keep secret is the relay's (relay.KeepSecret)") {
+  // The Go relay's own value for this key and salt (kept_test.go's helper).
+  const net::HostKey key{1, 2, 3};
+  const net::KeepSecret want{0x42, 0x21, 0xd9, 0x5a, 0x60, 0xd4, 0x52,
+                             0x56, 0xfe, 0xd1, 0xb8, 0x96, 0xbc, 0x8c};
+  CHECK(net::KeepSecretOf(key, 7) == want);
+  CHECK(net::KeepSecretOf(key, 8) != want); // another salt, another secret
 }
