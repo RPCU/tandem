@@ -299,7 +299,26 @@ launch() {
     nohup steam steam://rungameid/1091500 >/dev/null 2>&1 &'
 }
 
+# A start that never reached the menu (the engine's 120 s watchdog under
+# load ends it before "system attached", two-instances.md blocker 2) is
+# stopped and launched again, TANDEM_START_RETRIES times (1); a redscript
+# error, or a save that does not load, is not retried.
 start() {
+  local attempt=0 rc=0
+  while :; do
+    rc=0
+    start_once || rc=$?
+    [ "$rc" = 2 ] || return "$rc"
+    attempt=$((attempt + 1))
+    if [ "$attempt" -gt "${TANDEM_START_RETRIES:-1}" ]; then
+      echo "the game did not start, $attempt times" >&2
+      exit 1
+    fi
+    echo "start retried ($attempt): the game did not reach the menu" >&2
+  done
+}
+
+start_once() {
   keep_pilot=1 stop
   local since
   since=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1")
@@ -312,7 +331,7 @@ start() {
     echo "waiting for the other games' starts" >&2
     flock 9
   fi
-  launch
+  launch || exit 1 # (start_once runs under ||: errexit is off inside)
   echo "launched, loading the latest save"
   # Scripts compile within a minute of launch; a compile error disables
   # every script, so stop at once instead of waiting for lines that will
@@ -343,8 +362,12 @@ start() {
   [ "$instance" = main ] || menu=360
   if ! wait_start 'main menu world|in game|\] playing' "$menu" 900 "$since" >/dev/null; then
     echo "the game did not start (redscript error?):" >&2
-    remote "grep -A4 '\\[ERROR' '$dir/r6/logs/redscript_rCURRENT.log' | head -20" >&2 || true
-    exit 1
+    if remote "grep -q '\\[ERROR' '$dir/r6/logs/redscript_rCURRENT.log'"; then
+      remote "grep -A4 '\\[ERROR' '$dir/r6/logs/redscript_rCURRENT.log' | head -20" >&2 || true
+      exit 1
+    fi
+    [ -z "${TANDEM_PARALLEL:-}" ] || flock -u 9
+    return 2
   fi
   if [ "$instance" != main ]; then
     # Its own mouse and keys: a click on Continue, Space at the loading screen.
