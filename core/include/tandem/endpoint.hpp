@@ -681,6 +681,8 @@ struct JoinTarget {
   // an address too, the relay is tried when the host has not answered
   // directly (NAT) within half the timeout; the switch is not reported.
   std::optional<net::RelayOptions> relay;
+  // Sealed through the socket shim (tandem/seal.hpp; IPv6 addresses too).
+  std::optional<net::SealOptions> seal;
 };
 
 // What Update() reports. Code uses SessionEvent (below).
@@ -723,9 +725,11 @@ class Endpoint {
 public:
   // With `relay`, guests can also join through it, by the join code the
   // relay gives (Relay()->code).
+  // With `seal`: through the socket shim (net::Session::Listen).
   static std::unique_ptr<Endpoint> Host(Identity identity, std::uint16_t port, std::string &error,
                                         Timing timing = {},
-                                        std::optional<net::RelayOptions> relay = std::nullopt);
+                                        std::optional<net::RelayOptions> relay = std::nullopt,
+                                        std::optional<net::SealOptions> seal = std::nullopt);
   static std::unique_ptr<Endpoint> Join(Identity identity, const JoinTarget &target,
                                         std::string &error, Timing timing = {});
   static std::unique_ptr<Endpoint> Join(Identity identity, const std::string &host,
@@ -1442,6 +1446,9 @@ public:
     return m_session->RelaySessionSecret();
   }
   bool ThroughRelay() const { return m_throughRelay; }
+  // Host: a player's sealing; guest: the host's (player 0 or the host's
+  // id). None without the shim, or a player not connected here.
+  std::optional<net::PeerSeal> SealOf(proto::PlayerId player) const;
   // Direct paths set up through the relay (tandem.ini's `direct`): see
   // net::RelayOptions::direct. Changed in a session, at once.
   void SetDirect(bool on) { m_session->SetDirect(on); }
@@ -2518,6 +2525,8 @@ private:
   bool m_ended{};
   // Guest: the relay to try when the host does not answer directly.
   std::optional<net::RelayOptions> m_fallback;
+  // The join's sealing, for the relay tried after a direct join.
+  std::optional<net::SealOptions> m_seal;
   bool m_tryRelay{};
   bool m_throughRelay{};
 };

@@ -135,8 +135,9 @@ tries that first and switches to the relay when the host has not answered
 within half the timeout (2.5 s), without reporting an end in between
 (`JoinTarget` in `endpoint.hpp`). Direct by hand: the co-op menu's Join by
 address (`coop-menu.md`), as `role = join` with `address` would, its last
-address kept as `last_address`. IPv4 only (ENet): an IPv6 address is
-refused in words (`hosts::Check`, `tests/hosts_test.cpp`).
+address kept as `last_address`. An IPv6 address ("[2001:db8::1]:27450",
+or bare on the default port) goes through the socket shim below
+(`hosts::Check`, `tests/hosts_test.cpp`).
 
 **Encryption and IPv6: the design** (decided 2026-12-20; item 85 of the
 0.4.0 inventory; built: the seal, below). ENet (vendored, not edited) speaks IPv4 and
@@ -188,10 +189,38 @@ resent hello with the reply it stored (a new ephemeral key would give
 other keys). `seal_test.cpp` checks RFC 4231, 5869 and 7748's vectors, a
 man in the middle, a forged or changed reply.
 
-What is left to build: the shim (`Session`), where pins are kept,
-the relay's sealed registration (wire types appended in `wire.go` and
-`relay.cpp` together), their tests (loopback, a relay, a replayed and a
-tampered datagram refused), and the hosts' check accepting IPv6.
+**The shim** (`core/src/seal_shim.hpp`; `Session::Listen`, `Connect`,
+`ConnectRelay` and `Endpoint::Host`, `JoinTarget::seal` take
+`net::SealOptions`; none: ENet on its own socket, as before): ENet binds
+127.0.0.1, the shim the network, dual-stack (`DualStack()`; IPv4 alone
+where the system has no IPv6), one 127.0.0.1 socket per remote standing
+for it to ENet (at most 32, forgotten after 60 s silent). On the wire a
+datagram's first byte says what it is: `t` a handshake's, 0x03
+(`kSealedTag`) a sealed one (`kShimOverhead`, 25 bytes on ENet's,
+counted in the session's traffic, and so in `budget_test.cpp`, which runs
+sealed), anything else ENet's own (its first byte's low nibble is 0 or
+0xF for the peer IDs used here). A game that does not seal (an older
+build, or sealing off): a guest hearing no reply within `handshakeMs` (1
+s) goes on unsealed, never with a pinned key; a host takes an unsealed
+guest unless `allowPlain` is off; a remote once sealed never goes back
+to unsealed. A pinned key that does not match ends the join with
+`net::kSealKeyChanged`. `Session::SealOf` / `Endpoint::SealOf`: each
+peer's state, the host's key learnt, the remote's address. Through a
+relay the shim stands in front of `RelayLink` (a guest's shim on
+127.0.0.1, the proxy hearing from it; a host's relay forwards to the
+shim's port), so relayed datagrams are sealed end to end. `Probe` goes
+through a shim too. Addresses: `hosts::Check` takes IPv6
+(`[2001:db8::1]:27450`, bare on the default port), written bracketed;
+the relay itself is still reached over IPv4. Tests:
+`seal_shim_test.cpp` (raw ENet: IPv4 and IPv6 loopback, pinning, each
+side unsealed, sealing off), `seal_session_test.cpp` (endpoints),
+`relay_test.cpp` (sealed through the relay).
+
+What is left to build: the plugin's and the mock player's use of it
+(a seal key per game, pins kept per host, forgotten from the co-op menu,
+a degradation when a peer does not seal), the relay's sealed
+registration (wire types appended in `wire.go` and `relay.cpp`
+together), and the relay reached over IPv6.
 
 ## Inside the plugin
 

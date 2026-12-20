@@ -1410,7 +1410,7 @@ void RelayLink::Timers(enet_uint32 now) {
   }
 }
 
-void RelayLink::Wait(ENetSocket enet, enet_uint32 ms) {
+void RelayLink::Wait(ENetSocket enet, enet_uint32 ms, const std::vector<ENetSocket> &more) {
   ENetSocketSet set;
   ENET_SOCKETSET_EMPTY(set);
   ENetSocket highest = enet;
@@ -1426,6 +1426,8 @@ void RelayLink::Wait(ENetSocket enet, enet_uint32 ms) {
   add(m_inner);
   for (const auto &[id, channel] : m_channels)
     add(channel.socket);
+  for (const auto socket : more)
+    add(socket);
   enet_socketset_select(highest, &set, nullptr, ms);
 }
 

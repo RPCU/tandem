@@ -445,9 +445,6 @@ public class TandemCoop {
     if Equals(problem, "port") {
       return TandemText.F("Address-Port", text);
     }
-    if Equals(problem, "ipv6") {
-      return TandemText.F("Address-Ipv6", text);
-    }
     return TandemText.F("Address-Name", text);
   }
 

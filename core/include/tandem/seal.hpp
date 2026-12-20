@@ -126,4 +126,27 @@ struct SealAccepted {
 std::optional<SealAccepted> ReadSealReply(const KeyPair &guestEphemeral,
                                           std::span<const std::uint8_t> reply,
                                           const std::optional<Key32> &pinned);
+
+// A session's sealing (tandem/session.hpp; the socket shim, session.md).
+struct SealOptions {
+  // Off: no handshake, datagrams as they are (the shim still gives IPv6).
+  bool seal{true};
+  // Host: its static key pair (tandem.ini's seal key).
+  KeyPair own{};
+  // Guest: the host's static key known from before (pinned); none: learnt
+  // now (trust on first use).
+  std::optional<Key32> pinned;
+  // A game that does not seal: a guest that hears no handshake from its
+  // host after `handshakeMs` goes on unsealed (never with a pinned key: a
+  // host known to seal does not stop); a host takes an unsealed guest.
+  bool allowPlain{true};
+  std::uint32_t handshakeMs{1000};
+};
+
+enum class SealState {
+  Handshaking, // guest: the hello sent, no reply yet
+  Sealed,
+  Plain,   // the other side does not seal (allowed)
+  Refused, // guest: the host's static key is not the pinned one
+};
 } // namespace tandem::net

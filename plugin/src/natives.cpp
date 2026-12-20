@@ -413,8 +413,8 @@ struct TandemNative : Red::IScriptable {
     return host;
   }
 
-  // Why ParseAddress refuses it: "" (it does not), "empty", "port", "name",
-  // "ipv6" (hosts::Problem).
+  // Why ParseAddress refuses it: "" (it does not), "empty", "port", "name"
+  // (hosts::Problem).
   static Red::CString AddressProblem(Red::CString text) {
     const auto checked = hosts::Check(text.c_str(), Runtime::Get().config.port);
     return Red::CString(std::string(hosts::ProblemWord(checked.problem)).c_str());

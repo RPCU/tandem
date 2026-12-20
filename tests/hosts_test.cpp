@@ -165,16 +165,38 @@ TEST_CASE("join by address: each refusal says why") {
   CHECK(problem("host..lan") == P::Name);
   CHECK(problem(".lan") == P::Name);
   CHECK(problem(std::string(64, 'a')) == P::Name);
-  // IPv6, bracketed with a port or not: well formed, and refused for it.
-  CHECK(problem("[fd7a:115c:a1e0::1]:27450") == P::Ipv6);
-  CHECK(problem("[::1]") == P::Ipv6);
-  CHECK(problem("fd7a:115c:a1e0::1") == P::Ipv6);
+  // IPv6: bracketed with a port or not, or bare on the default port.
+  CHECK(problem("[fd7a:115c:a1e0::1]:27450") == P::None);
+  CHECK(problem("[::1]") == P::None);
+  CHECK(problem("fd7a:115c:a1e0::1") == P::None);
   CHECK(problem("[::1]:0") == P::Port);
   CHECK(problem("[::1]27450") == P::Port);
   CHECK(problem("[host]:27450") == P::Name);
   CHECK(problem("[::1") == P::Name);
-  CHECK(hosts::ProblemWord(P::Ipv6) == "ipv6");
+  CHECK(problem("[1::2::3]") == P::Name);
+  CHECK(problem("[12345::1]") == P::Name);
+  CHECK(problem("1:2:3:4:5:6:7") == P::Name);
+  CHECK(problem("[]") == P::Name);
   CHECK(hosts::ProblemWord(P::None).empty());
+}
+
+TEST_CASE("join by address: IPv6 addresses, kept and written bracketed") {
+  const auto bracketed = hosts::Parse("[FD7A:115C:A1E0::1]:27451", 27450);
+  REQUIRE(bracketed);
+  CHECK(bracketed->address == "fd7a:115c:a1e0::1");
+  CHECK(bracketed->port == 27451);
+  CHECK(hosts::Format(*bracketed) == "[fd7a:115c:a1e0::1]:27451");
+  CHECK(hosts::Parse(hosts::Format(*bracketed), 27450) == bracketed);
+  const auto bare = hosts::Parse("2001:db8::7", 27450);
+  REQUIRE(bare);
+  CHECK(bare->port == 27450);
+  CHECK(hosts::Parse("[::ffff:192.0.2.1]", 27450));
+  CHECK(hosts::Parse("1:2:3:4:5:6:7:8", 27450));
+  CHECK_FALSE(hosts::Parse("1:2:3:4:5:6:7:8:9", 27450));
+  // A recent host by IPv6 survives the file.
+  std::vector<hosts::Recent> list;
+  hosts::Remember(list, *bracketed, "Mira");
+  CHECK(hosts::ParseRecent(hosts::FormatRecent(list)) == list);
 }
 
 TEST_CASE("join by address: LAN and VPN addresses") {

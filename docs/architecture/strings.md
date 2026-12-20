@@ -309,7 +309,6 @@ into the others as `{1}` or `{2}`.
 | `Address-Empty` | Type the host's address (192.168.1.20, or 192.168.1.20:27450) | Saisissez l'adresse de l'hôte (192.168.1.20, ou 192.168.1.20:27450) | Coop.reds |
 | `Address-Port` | Not a port in {1}: 1 to 65535 after the colon | Port refusé dans {1} : 1 à 65535 après les deux-points | Coop.reds |
 | `Address-Name` | Not a host name or an IPv4 address: {1} | Ni un nom d'hôte ni une adresse IPv4 : {1} | Coop.reds |
-| `Address-Ipv6` | {1} is an IPv6 address: tandem connects over IPv4 only. Use the host's IPv4 address (Tailscale and NetBird give one, 100.x.y.z) | {1} est une adresse IPv6 : tandem se connecte en IPv4 seulement. Utilisez l'adresse IPv4 de l'hôte (Tailscale et NetBird en donnent une, 100.x.y.z) | Coop.reds |
 
 ### The session
 

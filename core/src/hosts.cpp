@@ -41,6 +41,48 @@ bool Ipv6Char(char c) {
   return std::isxdigit(static_cast<unsigned char>(c)) || c == ':' || c == '.';
 }
 
+bool ValidName(std::string_view name);
+
+// An IPv6 address as text: groups of 1 to 4 hex digits, at most one "::",
+// eight groups in all (a dotted IPv4 address at the end counts two).
+bool ValidIpv6(std::string_view text) {
+  if (text.size() < 2 || text.size() > 45 || !std::ranges::all_of(text, Ipv6Char))
+    return false;
+  const auto gap = text.find("::");
+  if (gap != std::string_view::npos && text.find("::", gap + 1) != std::string_view::npos)
+    return false;
+  int groups = 0;
+  const auto count = [&](std::string_view part, bool last) {
+    if (part.empty())
+      return true;
+    for (std::size_t start = 0;;) {
+      const auto colon = part.find(':', start);
+      const auto group =
+          part.substr(start, colon == std::string_view::npos ? colon : colon - start);
+      const bool final = colon == std::string_view::npos;
+      if (final && last && group.find('.') != std::string_view::npos) {
+        if (!ValidName(group) || !std::ranges::all_of(group, [](char c) {
+              return c == '.' || std::isdigit(static_cast<unsigned char>(c));
+            }))
+          return false;
+        groups += 2;
+        return true;
+      }
+      if (group.empty() || group.size() > 4 || !std::ranges::all_of(group, [](char c) {
+            return std::isxdigit(static_cast<unsigned char>(c));
+          }))
+        return false;
+      ++groups;
+      if (final)
+        return true;
+      start = colon + 1;
+    }
+  };
+  if (gap == std::string_view::npos)
+    return count(text, true) && groups == 8;
+  return count(text.substr(0, gap), false) && count(text.substr(gap + 2), true) && groups < 8;
+}
+
 // A port's digits, 1 to 65535.
 std::optional<std::uint16_t> PortOf(std::string_view text) {
   std::uint16_t value{};
@@ -86,8 +128,6 @@ std::string_view ProblemWord(Problem problem) {
     return "port";
   case Problem::Name:
     return "name";
-  case Problem::Ipv6:
-    return "ipv6";
   }
   return "name";
 }
@@ -105,21 +145,34 @@ Checked Check(std::string_view text, std::uint16_t defaultPort) {
   if (text.empty())
     return Refused(Problem::Empty);
   Target target{.port = defaultPort};
+  std::string_view ipv6;
   if (text.front() == '[') {
-    // "[IPv6]" or "[IPv6]:port": its shape checked, then refused.
+    // "[IPv6]" or "[IPv6]:port".
     const auto close = text.find(']');
     if (close == std::string_view::npos)
       return Refused(Problem::Name);
-    const auto inside = text.substr(1, close - 1);
+    ipv6 = text.substr(1, close - 1);
     const auto rest = text.substr(close + 1);
-    if (!rest.empty() && (rest.front() != ':' || !PortOf(rest.substr(1))))
-      return Refused(Problem::Port);
-    if (inside.find(':') == std::string_view::npos || !std::ranges::all_of(inside, Ipv6Char))
-      return Refused(Problem::Name);
-    return Refused(Problem::Ipv6);
+    if (!rest.empty()) {
+      const auto port = rest.front() == ':' ? PortOf(rest.substr(1)) : std::nullopt;
+      if (!port)
+        return Refused(Problem::Port);
+      target.port = *port;
+    }
+  } else if (std::ranges::count(text, ':') > 1) {
+    ipv6 = text; // bare: on the default port
   }
-  if (std::ranges::count(text, ':') > 1)
-    return Refused(std::ranges::all_of(text, Ipv6Char) ? Problem::Ipv6 : Problem::Name);
+  if (!ipv6.empty() || text.front() == '[') {
+    if (!ValidIpv6(ipv6))
+      return Refused(Problem::Name);
+    if (target.port == 0)
+      return Refused(Problem::Port);
+    for (const char c : ipv6)
+      target.address.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    Checked checked;
+    checked.target = std::move(target);
+    return checked;
+  }
   if (const auto colon = text.find(':'); colon != std::string_view::npos) {
     const auto port = PortOf(text.substr(colon + 1));
     if (!port)
@@ -144,6 +197,8 @@ std::optional<Target> Parse(std::string_view text, std::uint16_t defaultPort) {
 }
 
 std::string Format(const Target &target) {
+  if (target.address.find(':') != std::string::npos)
+    return std::format("[{}]:{}", target.address, target.port);
   return std::format("{}:{}", target.address, target.port);
 }
 

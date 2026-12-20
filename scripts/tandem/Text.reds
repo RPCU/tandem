@@ -400,7 +400,6 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Address-Empty", "Type the host's address (192.168.1.20, or 192.168.1.20:27450)");
     this.Text("Tandem-Address-Port", "Not a port in {1}: 1 to 65535 after the colon");
     this.Text("Tandem-Address-Name", "Not a host name or an IPv4 address: {1}");
-    this.Text("Tandem-Address-Ipv6", "{1} is an IPv6 address: tandem connects over IPv4 only. Use the host's IPv4 address (Tailscale and NetBird give one, 100.x.y.z)");
     // The session.
     this.Text("Tandem-Session-Hosting", "Hosting co-op. {1}");
     this.Text("Tandem-Session-Code", "Co-op join code: {1}");
@@ -1097,7 +1096,6 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Address-Empty", "Saisissez l'adresse de l'hôte (192.168.1.20, ou 192.168.1.20:27450)");
     this.Text("Tandem-Address-Port", "Port refusé dans {1} : 1 à 65535 après les deux-points");
     this.Text("Tandem-Address-Name", "Ni un nom d'hôte ni une adresse IPv4 : {1}");
-    this.Text("Tandem-Address-Ipv6", "{1} est une adresse IPv6 : tandem se connecte en IPv4 seulement. Utilisez l'adresse IPv4 de l'hôte (Tailscale et NetBird en donnent une, 100.x.y.z)");
     this.Text("Tandem-Session-Hosting", "Partie coop hébergée. {1}");
     this.Text("Tandem-Session-Code", "Code d'invitation coop : {1}");
     this.Text("Tandem-Session-NoCode", "Pas encore de code d'invitation : {1}");

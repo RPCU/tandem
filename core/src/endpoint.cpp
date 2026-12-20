@@ -240,9 +240,10 @@ Endpoint::Endpoint(std::unique_ptr<net::Session> session, Identity identity, Tim
 }
 
 std::unique_ptr<Endpoint> Endpoint::Host(Identity identity, std::uint16_t port, std::string &error,
-                                         Timing timing, std::optional<net::RelayOptions> relay) {
+                                         Timing timing, std::optional<net::RelayOptions> relay,
+                                         std::optional<net::SealOptions> seal) {
   auto session = net::Session::Listen(port, kMaxGuests + kSpareConnections, error, timing.timeout,
-                                      relay ? &*relay : nullptr);
+                                      relay ? &*relay : nullptr, seal ? &*seal : nullptr);
   if (!session)
     return nullptr;
   auto endpoint =
@@ -284,12 +285,13 @@ std::unique_ptr<Endpoint> Endpoint::Join(Identity identity, const JoinTarget &ta
                                          std::string &error, Timing timing) {
   std::unique_ptr<net::Session> session;
   if (!target.address.empty())
-    session =
-        net::Session::Connect(target.address, target.port, error, timing.timeout,
-                              target.relay ? timing.timeout / 2 : std::chrono::milliseconds{});
+    session = net::Session::Connect(target.address, target.port, error, timing.timeout,
+                                    target.relay ? timing.timeout / 2 : std::chrono::milliseconds{},
+                                    target.seal ? &*target.seal : nullptr);
   const bool throughRelay = !session && target.relay;
   if (throughRelay)
-    session = net::Session::ConnectRelay(*target.relay, error, timing.timeout);
+    session = net::Session::ConnectRelay(*target.relay, error, timing.timeout,
+                                         target.seal ? &*target.seal : nullptr);
   if (!session) {
     if (error.empty())
       error = "no host address and no relay to join through";
@@ -300,6 +302,7 @@ std::unique_ptr<Endpoint> Endpoint::Join(Identity identity, const JoinTarget &ta
   endpoint->m_throughRelay = throughRelay;
   if (!throughRelay)
     endpoint->m_fallback = target.relay;
+  endpoint->m_seal = target.seal;
   if (CreationHook())
     CreationHook()(*endpoint);
   return endpoint;
@@ -423,7 +426,8 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
     const auto relay = std::move(*m_fallback);
     m_fallback.reset();
     std::string error;
-    if (auto session = net::Session::ConnectRelay(relay, error, m_timing.timeout)) {
+    if (auto session = net::Session::ConnectRelay(relay, error, m_timing.timeout,
+                                                  m_seal ? &*m_seal : nullptr)) {
       m_session = std::move(session);
       m_hostPeer = 0;
       m_throughRelay = true;
@@ -3971,6 +3975,13 @@ void Endpoint::SendShotHit(const proto::ShotHit &hit) {
   auto mine = hit;
   mine.player = m_you;
   AskOwner(mine.npc, mine);
+}
+
+std::optional<net::PeerSeal> Endpoint::SealOf(proto::PlayerId player) const {
+  if (!IsHost())
+    return m_hostPeer ? m_session->SealOf(m_hostPeer) : std::nullopt;
+  const auto peer = PeerOf(player);
+  return peer ? m_session->SealOf(*peer) : std::nullopt;
 }
 
 std::optional<net::PeerId> Endpoint::PeerOf(proto::PlayerId player) const {

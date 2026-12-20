@@ -1,6 +1,7 @@
 #include "tandem/session.hpp"
 #include "relay_link.hpp"
 #include "resolve.hpp"
+#include "seal_shim.hpp"
 
 #include "enet_util.hpp"
 
@@ -34,6 +35,22 @@ void ReleaseEnet() {
 }
 
 namespace {
+// Until ENet's socket or one of `more` has something, or `ms` passes.
+void WaitOn(ENetSocket enet, const std::vector<ENetSocket> &more, enet_uint32 ms) {
+  ENetSocketSet set;
+  ENET_SOCKETSET_EMPTY(set);
+  ENetSocket highest = enet;
+  ENET_SOCKETSET_ADD(set, enet);
+  for (const auto socket : more) {
+    if (socket == ENET_SOCKET_NULL)
+      continue;
+    ENET_SOCKETSET_ADD(set, socket);
+    if (socket > highest) // not std::max: windows.h has a max macro
+      highest = socket;
+  }
+  enet_socketset_select(highest, &set, nullptr, ms);
+}
+
 // ENet's millisecond clock wraps; its differences do not.
 enet_uint32 Since(enet_uint32 now, enet_uint32 then) { return now - then; }
 bool Reached(enet_uint32 now, enet_uint32 when) {
@@ -104,6 +121,9 @@ struct Session::Impl {
   enet_uint32 connectTimeoutMs{};
   // Through a relay: the proxy ENet talks to on 127.0.0.1.
   std::unique_ptr<RelayLink> relay;
+  // Sealing and IPv6: ENet on 127.0.0.1, the shim on the network (and in
+  // front of the relay's proxy).
+  std::unique_ptr<SealShim> shim;
   // Our own stalls (a Poll() long after the last) make every peer look
   // silent: it is judged again only after a moment to hear from it.
   enet_uint32 lastPollMs{};
@@ -113,6 +133,11 @@ struct Session::Impl {
   Traffic traffic;
 
   void CollectWire() {
+    if (shim) {
+      const auto [out, in] = shim->TakeExtraBytes();
+      traffic.wire[kSent].bytes += out;
+      traffic.wire[kReceived].bytes += in;
+    }
     traffic.wire[kSent].bytes += std::exchange(host->totalSentData, 0);
     traffic.wire[kSent].messages += std::exchange(host->totalSentPackets, 0);
     traffic.wire[kReceived].bytes += std::exchange(host->totalReceivedData, 0);
@@ -123,6 +148,7 @@ struct Session::Impl {
 
   ~Impl() {
     relay.reset();
+    shim.reset();
     if (host)
       enet_host_destroy(host);
     if (enet)
@@ -198,7 +224,29 @@ struct Session::Impl {
     host->maximumPacketSize = proto::kMaxPacketBytes;
     host->maximumWaitingData = 4 * proto::kMaxPacketBytes;
   }
-  bool Relayed(const ENetPeer *peer) const { return relay && relay->Carries(peer->address); }
+  // Through the shim, ENet's peer is one of the shim's sockets: the relay
+  // knows the address that socket stands for.
+  bool Relayed(const ENetPeer *peer) const {
+    if (!relay)
+      return false;
+    if (!shim)
+      return relay->Carries(peer->address);
+    const auto remote = shim->RemoteOf(peer->address);
+    const auto v4 = remote ? Ipv4Of(*remote) : std::nullopt;
+    return v4 && relay->Carries(*v4);
+  }
+
+  // ENet bound to 127.0.0.1 (a free port), behind the shim.
+  bool BindLoopback(std::size_t peers, ENetAddress &local) {
+    local = {};
+    local.host = ENET_HOST_TO_NET_32(0x7F000001);
+    host = enet_host_create(&local, peers, proto::kChannelCount, 0, 0);
+    if (!host || enet_socket_get_address(host->socket, &local) < 0)
+      return false;
+    local.host = ENET_HOST_TO_NET_32(0x7F000001);
+    Bound();
+    return true;
+  }
 
   static enet_uint32 QuietMs(const ENetPeer *peer) {
     // lastReceiveTime is when the peer last acknowledged something.
@@ -279,7 +327,7 @@ std::vector<Session::Sent> Session::TakeSent() {
 
 std::unique_ptr<Session> Session::Listen(std::uint16_t port, std::size_t maxConnections,
                                          std::string &error, std::chrono::milliseconds timeout,
-                                         const RelayOptions *relay) {
+                                         const RelayOptions *relay, const SealOptions *seal) {
   if (!AcquireEnet()) {
     error = "enet_initialize failed";
     return nullptr;
@@ -287,6 +335,21 @@ std::unique_ptr<Session> Session::Listen(std::uint16_t port, std::size_t maxConn
   auto impl = std::make_unique<Impl>();
   impl->timeoutMs = static_cast<enet_uint32>(timeout.count());
 
+  if (seal) {
+    ENetAddress local{};
+    if (!impl->BindLoopback(maxConnections, local)) {
+      error = "could not create a UDP socket";
+      return nullptr;
+    }
+    impl->shim = SealShim::Host(port, local, *seal, error);
+    if (!impl->shim)
+      return nullptr;
+    // Relayed guests reach the shim from 127.0.0.1, as any other.
+    if (relay)
+      impl->relay = std::make_unique<RelayLink>(RelayLink::Role::Host, *relay, impl->shim->Port(),
+                                                ENetAddress{}, impl->timeoutMs);
+    return std::unique_ptr<Session>(new Session(std::move(impl), true));
+  }
   ENetAddress address{};
   address.host = ENET_HOST_ANY;
   address.port = port;
@@ -305,7 +368,10 @@ std::unique_ptr<Session> Session::Listen(std::uint16_t port, std::size_t maxConn
 bool Session::Probe(const std::string &host, std::uint16_t port,
                     std::chrono::milliseconds timeout) {
   std::string error;
-  auto session = Connect(host, port, error, timeout, timeout);
+  // A host that seals answers the hello; one that does not, ENet's connect
+  // once the shim gave up waiting (a third of the time).
+  SealOptions seal{.handshakeMs = static_cast<std::uint32_t>(timeout.count() / 3)};
+  auto session = Connect(host, port, error, timeout, timeout, &seal);
   if (!session)
     return false;
   const auto until = std::chrono::steady_clock::now() + timeout;
@@ -324,13 +390,42 @@ bool Session::Probe(const std::string &host, std::uint16_t port,
 
 std::unique_ptr<Session> Session::Connect(const std::string &hostName, std::uint16_t port,
                                           std::string &error, std::chrono::milliseconds timeout,
-                                          std::chrono::milliseconds connectTimeout) {
+                                          std::chrono::milliseconds connectTimeout,
+                                          const SealOptions *seal) {
   if (!AcquireEnet()) {
     error = "enet_initialize failed";
     return nullptr;
   }
   auto impl = std::make_unique<Impl>();
   impl->timeoutMs = static_cast<enet_uint32>(timeout.count());
+  impl->connectTimeoutMs = connectTimeout.count() > 0
+                               ? static_cast<enet_uint32>(connectTimeout.count())
+                               : impl->timeoutMs;
+
+  if (seal) {
+    const auto remote = Resolve(hostName, port);
+    if (!remote) {
+      error = "unknown host " + hostName;
+      return nullptr;
+    }
+    ENetAddress local{};
+    if (!impl->BindLoopback(1, local)) {
+      error = "could not create a UDP socket";
+      return nullptr;
+    }
+    impl->shim = SealShim::Guest(*remote, local, false, *seal, error);
+    if (!impl->shim)
+      return nullptr;
+    const auto target = impl->shim->Target();
+    impl->connecting = enet_host_connect(impl->host, &target, proto::kChannelCount, proto::kMagic);
+    if (!impl->connecting) {
+      error = "enet_host_connect failed";
+      return nullptr;
+    }
+    impl->Watch(impl->connecting);
+    impl->connectStartMs = enet_time_get();
+    return std::unique_ptr<Session>(new Session(std::move(impl), false));
+  }
 
   impl->host = enet_host_create(nullptr, 1, proto::kChannelCount, 0, 0);
   if (!impl->host) {
@@ -352,14 +447,12 @@ std::unique_ptr<Session> Session::Connect(const std::string &hostName, std::uint
   }
   impl->Watch(impl->connecting);
   impl->connectStartMs = enet_time_get();
-  impl->connectTimeoutMs = connectTimeout.count() > 0
-                               ? static_cast<enet_uint32>(connectTimeout.count())
-                               : impl->timeoutMs;
   return std::unique_ptr<Session>(new Session(std::move(impl), false));
 }
 
 std::unique_ptr<Session> Session::ConnectRelay(const RelayOptions &relay, std::string &error,
-                                               std::chrono::milliseconds timeout) {
+                                               std::chrono::milliseconds timeout,
+                                               const SealOptions *seal) {
   if (!AcquireEnet()) {
     error = "enet_initialize failed";
     return nullptr;
@@ -377,13 +470,23 @@ std::unique_ptr<Session> Session::ConnectRelay(const RelayOptions &relay, std::s
   }
   impl->Bound();
   local.host = ENET_HOST_TO_NET_32(0x7F000001);
+  // Sealed end to end: the shim (on 127.0.0.1) between ENet and the relay's
+  // proxy, which hears from the shim's socket.
+  if (seal) {
+    impl->shim = SealShim::Guest(std::nullopt, local, true, *seal, error);
+    if (!impl->shim)
+      return nullptr;
+  }
   impl->relay =
-      std::make_unique<RelayLink>(RelayLink::Role::Guest, relay, 0, local, impl->timeoutMs);
+      std::make_unique<RelayLink>(RelayLink::Role::Guest, relay, 0,
+                                  impl->shim ? impl->shim->OuterAddress() : local, impl->timeoutMs);
   if (const auto status = impl->relay->Status(); status.state == RelayStatus::State::Failed) {
     error = status.error;
     return nullptr;
   }
-  const auto target = impl->relay->Target();
+  if (impl->shim)
+    impl->shim->SetRemote(WireOf(impl->relay->Target()));
+  const auto target = impl->shim ? impl->shim->Target() : impl->relay->Target();
   impl->connecting = enet_host_connect(impl->host, &target, proto::kChannelCount, proto::kMagic);
   if (!impl->connecting) {
     error = "enet_host_connect failed";
@@ -409,7 +512,29 @@ std::vector<Event> Session::Poll(std::chrono::milliseconds timeout) {
     }
   };
   const auto wait = static_cast<enet_uint32>(timeout.count());
-  if (auto *relay = m_impl->relay.get(); !relay) {
+  if (auto *shim = m_impl->shim.get()) {
+    // The shim, the relay's proxy (if any) and ENet: each hop is a pump.
+    auto *relay = m_impl->relay.get();
+    const auto pump = [&] {
+      shim->Pump();
+      if (relay)
+        relay->Pump();
+      shim->Pump();
+    };
+    pump();
+    service(0);
+    pump();
+    if (events.empty() && wait > 0) {
+      auto sockets = shim->Sockets();
+      if (relay)
+        relay->Wait(m_impl->host->socket, wait, sockets);
+      else
+        WaitOn(m_impl->host->socket, sockets, wait);
+      pump();
+      service(0);
+      pump();
+    }
+  } else if (auto *relay = m_impl->relay.get(); !relay) {
     service(wait);
   } else {
     // The proxy's sockets and ENet's, waited on together; each service is
@@ -461,6 +586,8 @@ std::vector<Event> Session::Poll(std::chrono::milliseconds timeout) {
     std::string reason;
     if (m_impl->relay && m_impl->relay->Status().state == RelayStatus::State::Failed)
       reason = m_impl->relay->Status().error;
+    if (m_impl->shim && m_impl->shim->State() == SealState::Refused)
+      reason = std::string(kSealKeyChanged);
     if (!reason.empty() || Since(now, m_impl->connectStartMs) >= m_impl->connectTimeoutMs) {
       m_impl->connecting = nullptr;
       events.push_back(
@@ -566,6 +693,22 @@ std::optional<Stats> Session::StatsOf(PeerId id) const {
   };
 }
 
+std::optional<PeerSeal> Session::SealOf(PeerId id) const {
+  if (m_impl->offline || !m_impl->shim)
+    return std::nullopt;
+  auto *peer = m_impl->PeerOf(id);
+  if (!peer)
+    return std::nullopt;
+  const auto state = m_impl->shim->StateOf(peer->address);
+  const auto remote = m_impl->shim->RemoteOf(peer->address);
+  if (!state || !remote)
+    return std::nullopt;
+  PeerSeal seal{.state = *state, .address = TextOf(*remote)};
+  if (!m_isHost)
+    seal.hostStatic = m_impl->shim->HostStatic();
+  return seal;
+}
+
 Traffic Session::TrafficSoFar() const {
   if (m_impl->offline)
     return m_impl->traffic;
@@ -596,6 +739,8 @@ void Session::NewRelayCode() {
 std::uint16_t Session::LocalPort() const {
   if (m_impl->offline)
     return 0;
+  if (m_impl->shim)
+    return m_impl->shim->Port();
   ENetAddress address{};
   if (enet_socket_get_address(m_impl->host->socket, &address) != 0)
     return 0;

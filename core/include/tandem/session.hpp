@@ -7,12 +7,14 @@
 #include "tandem/net_traffic.hpp"
 #include "tandem/protocol.hpp"
 #include "tandem/relay.hpp"
+#include "tandem/seal.hpp"
 
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace tandem::net {
@@ -65,6 +67,21 @@ struct Event {
   std::optional<std::uint16_t> helloVersion;
 };
 
+// A guest refused its host: the host's static key is not the one pinned for
+// it (SealOptions::pinned): another game at that address, or one that made
+// a new key (reinstalled); forgotten in the co-op menu.
+inline constexpr std::string_view kSealKeyChanged =
+    "the host's game has another key than the one this game knows for it";
+
+// A peer's sealing (SealOf).
+struct PeerSeal {
+  SealState state{SealState::Plain};
+  // Guest: the host's static key, once its reply proved it.
+  std::optional<Key32> hostStatic;
+  // Where it is on the network ("203.0.113.4:27450", "[2001:db8::1]:27450").
+  std::string address;
+};
+
 struct Stats {
   std::uint32_t rttMs{};
   std::uint32_t rttVarianceMs{};
@@ -80,26 +97,35 @@ public:
   // `timeout`: see kDefaultTimeout (tests shorten it). With `relay`, the
   // session is also open through that relay (tandem/relay.hpp), for guests
   // that cannot reach `port`; a relay that fails leaves direct guests be.
+  // With `seal`, through the socket shim (seal_shim.hpp): IPv6 as well as
+  // IPv4, and each guest sealed (or unsealed, a game that does not seal).
   static std::unique_ptr<Session> Listen(std::uint16_t port, std::size_t maxConnections,
                                          std::string &error,
                                          std::chrono::milliseconds timeout = kDefaultTimeout,
-                                         const RelayOptions *relay = nullptr);
+                                         const RelayOptions *relay = nullptr,
+                                         const SealOptions *seal = nullptr);
   // A host that does not answer within `connectTimeout` (0: `timeout`) is
   // reported Disconnected.
+  // With `seal`: through the shim (the host may be an IPv6 address or name),
+  // the handshake first; a host whose key is not the pinned one is reported
+  // Disconnected with kSealKeyChanged.
   static std::unique_ptr<Session> Connect(const std::string &host, std::uint16_t port,
                                           std::string &error,
                                           std::chrono::milliseconds timeout = kDefaultTimeout,
-                                          std::chrono::milliseconds connectTimeout = {});
+                                          std::chrono::milliseconds connectTimeout = {},
+                                          const SealOptions *seal = nullptr);
   // The host of a session on a relay, by its secret or join code. Reported
   // Disconnected, with a reason, when the relay refuses or does not answer;
   // the relay and then the host each get `timeout` to answer.
   // Whether a host at `host:port` answers an ENet connect within `timeout`
   // (the co-op menu's online state of a host joined by address; blocking,
   // off the game thread). Nothing is said: the host sees a connection that
-  // closes before its Hello.
+  // closes before its Hello. Through the shim: a host that seals or not, on
+  // IPv4 or IPv6.
   static bool Probe(const std::string &host, std::uint16_t port, std::chrono::milliseconds timeout);
   static std::unique_ptr<Session> ConnectRelay(const RelayOptions &relay, std::string &error,
-                                               std::chrono::milliseconds timeout = kDefaultTimeout);
+                                               std::chrono::milliseconds timeout = kDefaultTimeout,
+                                               const SealOptions *seal = nullptr);
 
   // No socket (a trace's replay, tandem/trace.hpp): Poll() hands out what
   // Inject() queued (a Connected peer is connected until its Disconnected
@@ -135,6 +161,8 @@ public:
   void Flush();
 
   std::optional<Stats> StatsOf(PeerId peer) const;
+  // Through the shim: the peer's sealing; none without the shim.
+  std::optional<PeerSeal> SealOf(PeerId peer) const;
   // Everything sent and received since the session began (tandem/net_traffic.hpp).
   Traffic TrafficSoFar() const;
   std::vector<PeerId> Peers() const;

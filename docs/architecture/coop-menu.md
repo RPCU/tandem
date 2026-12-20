@@ -28,9 +28,9 @@
   Join a game; for a LAN or a VPN such as Tailscale or NetBird, without the
   relay): the same popup asks for `host[:port]` (port: tandem.ini's,
   27450), with the last address as the empty answer; `TandemNative.AddressProblem`
-  (`hosts::Check`: a host name of valid labels, a dotted IPv4 address; an
-  IPv6 one, bracketed or not, refused in words since ENet speaks IPv4
-  only) says why an answer is refused (`Address-*` texts, in a message popup); a good one is saved as `last_address` (`SetSetting`) and joined
+  (`hosts::Check`: a host name of valid labels, a dotted IPv4 address, an
+  IPv6 one bracketed with its port or bare, which the socket shim reaches)
+  says why an answer is refused (`Address-*` texts, in a message popup); a good one is saved as `last_address` (`SetSetting`) and joined
   like `role = join` with `address`: the main menu's save page, the pause
   menu at once (`TandemSystem.CoopJoinDirect`). `coop address [TEXT]` is
   its answer without the popup, in both menus (scenario

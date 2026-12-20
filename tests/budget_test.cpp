@@ -2,7 +2,7 @@
 // played by two (or four) real endpoints over loopback UDP, as the games
 // send (30 Hz states and poses, the host's NPCs at 10 Hz and those within
 // 35 m of a V at 30 Hz, events as they come), measured on the wire (ENet's
-// datagrams, IP and UDP headers
+// datagrams sealed, IP and UDP headers
 // included), each way. The budget holds for the compact wire; the legacy
 // wire (Endpoint::SetCompact(false)) is measured alongside for the record.
 
@@ -71,12 +71,18 @@ struct Result {
 // first guest's (up: guest to host).
 Result Run(Play play, bool compact, int guests = 1, double seconds = 4.0) {
   std::string error;
-  auto host = Endpoint::Host({"host", proto::Body::Female}, 0, error);
+  // Sealed, as the games are (tandem/seal.hpp): each datagram's seal counted.
+  net::Key32 random{};
+  random.fill(0x5E);
+  auto host = Endpoint::Host({"host", proto::Body::Female}, 0, error, {}, std::nullopt,
+                             net::SealOptions{.own = net::KeyPairOf(random)});
   REQUIRE_MESSAGE(host, error);
   std::vector<std::unique_ptr<Endpoint>> joined;
   for (int i = 0; i < guests; ++i) {
-    joined.push_back(Endpoint::Join({std::format("guest{}", i), proto::Body::Male}, "127.0.0.1",
-                                    host->LocalPort(), error));
+    joined.push_back(Endpoint::Join(
+        {std::format("guest{}", i), proto::Body::Male},
+        JoinTarget{.address = "127.0.0.1", .port = host->LocalPort(), .seal = net::SealOptions{}},
+        error));
     REQUIRE_MESSAGE(joined.back(), error);
   }
   std::vector<Endpoint *> all{host.get()};

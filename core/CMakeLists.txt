@@ -11,6 +11,7 @@ add_library(tandem_core STATIC
   src/lookup.cpp
   src/sha256.cpp
   src/seal.cpp
+  src/seal_shim.cpp
   src/consistency.cpp
   src/endpoint.cpp
   src/session_event.cpp

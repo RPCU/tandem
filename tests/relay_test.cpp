@@ -471,6 +471,33 @@ TEST_SUITE("relay") {
     CHECK(*reason == "closing");
   }
 
+  TEST_CASE("sealed end to end through the relay: host and guest each through the shim") {
+    NEEDS_RELAY(relay);
+    std::string error;
+    net::Key32 random{};
+    random.fill(0x51);
+    const net::SealOptions hostSeal{.own = net::KeyPairOf(random)};
+    auto host = Endpoint::Host({"host"}, NextPort(), error, {}, relay, hostSeal);
+    REQUIRE_MESSAGE(host, error);
+    auto byCode = *relay;
+    byCode.code = CodeOf(*host);
+    REQUIRE_FALSE(byCode.code.empty());
+    auto guest = Endpoint::Join(
+        {"guest"},
+        JoinTarget{.relay = byCode, .seal = net::SealOptions{.pinned = hostSeal.own.pub}}, error);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(AllJoined({host.get(), guest.get()}));
+    CHECK(guest->ThroughRelay());
+    const auto atGuest = guest->SealOf(1);
+    REQUIRE(atGuest);
+    CHECK(atGuest->state == net::SealState::Sealed);
+    CHECK(atGuest->hostStatic == hostSeal.own.pub);
+    const auto atHost = host->SealOf(2);
+    REQUIRE(atHost);
+    CHECK(atHost->state == net::SealState::Sealed);
+    CHECK(atHost->address.starts_with("127.0.0.1:"));
+  }
+
   TEST_CASE("a wrong join code ends the join with the relay's reason") {
     NEEDS_RELAY(relay);
     std::string error;

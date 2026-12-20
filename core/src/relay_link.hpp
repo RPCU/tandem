@@ -39,8 +39,9 @@ public:
 
   // Moves what is waiting both ways, resends what went unanswered.
   void Pump();
-  // Until one of the link's sockets or `enet` has something, or `ms` passes.
-  void Wait(ENetSocket enet, enet_uint32 ms);
+  // Until one of the link's sockets, `enet` or one of `more` (the seal
+  // shim's) has something, or `ms` passes.
+  void Wait(ENetSocket enet, enet_uint32 ms, const std::vector<ENetSocket> &more = {});
 
   ENetAddress Target() const { return m_innerAddress; }
   RelayStatus Status() const;
