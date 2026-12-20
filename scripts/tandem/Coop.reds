@@ -643,6 +643,9 @@ public class TandemCoopMenu {
   public let lastCode: String;
   // A recent host joined by its ID (joinable: no code), else "".
   public let joinHostId: String;
+  // The address typed in Join by address, probed as it was typed
+  // (ProbeAddress): no save loads until it answered.
+  public let probed: String;
   // The save the page offered first when it was built (Offered).
   public let builtOffer: Int32;
   public let items: array<ref<TandemMenuItem>>;
@@ -1702,6 +1705,9 @@ private func TandemChoose() -> Bool {
     return true;
   }
   if Equals(this.m_tandem.page, TandemCoopPage.Save) {
+    if !this.TandemProbeAnswered() {
+      return false;
+    }
     if !TandemCoop.ChooseJoin(this.m_tandem.target) {
       TandemNative.Log(s"coop: main menu: \(this.m_tandem.target) not joined: a join code needs a relay (popup)");
       GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.Get("Popup-NeedsRelay"), GenericMessageNotificationType.OK);
@@ -1790,7 +1796,10 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
       TandemNative.Log(s"coop: main menu: \(item.hostName) at \(item.target) did not answer its probe: not loading");
       GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.F("Popup-HostUnreachable", item.hostName, item.target), GenericMessageNotificationType.OK);
     } else {
+      // By address: its probe (QueryPresence's, as the list opened) must
+      // have answered when the save is picked.
       this.m_tandem.target = item.target;
+      this.m_tandem.probed = item.target;
       this.TandemGo(TandemCoopPage.Save);
     }
   } else if Equals(action, TandemCoopAction.LobbyPage) {
@@ -2028,7 +2037,35 @@ private func TandemJoinDirect(typed: String) -> Void {
   this.m_tandem.hostKey = target;
   this.m_tandem.hostName = "";
   this.m_tandem.joinHostId = "";
+  // Probed while a save is picked: none loads for a game that is not there.
+  this.m_tandem.probed = target;
+  let host = TandemNative.ParseAddress(target);
+  TandemNative.ProbeAddress(host.address, host.port);
   this.TandemGo(TandemCoopPage.Save);
+}
+
+// The typed address's probe answered (or the target is not a typed
+// address); else a popup says why, nothing loads, and it is probed again.
+@addMethod(SingleplayerMenuGameController)
+private func TandemProbeAnswered() -> Bool {
+  let target = this.m_tandem.target;
+  if NotEquals(this.m_tandem.probed, target) || StrLen(target) == 0 {
+    return true;
+  }
+  let host = TandemNative.ParseAddress(target);
+  let reach = TandemNative.AddressReachable(host.address, host.port);
+  if reach == 1 {
+    return true;
+  }
+  if reach == 0 {
+    TandemNative.Log(s"coop: main menu: \(target) did not answer its probe: not loading");
+    GenericMessageNotification.Show(this, TandemText.Get("Menu-JoinAddress"), TandemText.F("Popup-AddressUnreachable", target), GenericMessageNotificationType.OK);
+    TandemNative.ProbeAddress(host.address, host.port);
+  } else {
+    TandemNative.Log(s"coop: main menu: \(target) probe not back yet: not loading");
+    GenericMessageNotification.Show(this, TandemText.Get("Menu-JoinAddress"), TandemText.F("Popup-AddressChecking", target), GenericMessageNotificationType.OK);
+  }
+  return false;
 }
 
 // tools/game.sh cmd coop ...: coop menu PAGE | coop menu shown | coop pick

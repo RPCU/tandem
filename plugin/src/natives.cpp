@@ -1539,6 +1539,11 @@ struct TandemNative : Red::IScriptable {
   static std::int32_t AddressReachable(Red::CString address, std::int32_t port) {
     return Runtime::Get().ReachableOf(address.c_str(), static_cast<std::uint16_t>(port));
   }
+  // Probe an address now (typed in the main menu): AddressReachable reads
+  // it back, -1 until it answered or timed out (1.5 s).
+  static void ProbeAddress(Red::CString address, std::int32_t port) {
+    Runtime::Get().ProbeAddress(address.c_str(), static_cast<std::uint16_t>(port));
+  }
   static std::int32_t HostPresenceOf(Red::CString id) {
     const auto parsed = net::ParseHostId(id.c_str());
     if (!parsed)
@@ -2847,6 +2852,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(QueryPresence);
   RTTI_METHOD(HostPresenceOf);
   RTTI_METHOD(AddressReachable);
+  RTTI_METHOD(ProbeAddress);
   RTTI_METHOD(RecordStart);
   RTTI_METHOD(RecordStop);
   RTTI_METHOD(IsJoinCode);
