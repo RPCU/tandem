@@ -49,8 +49,10 @@ The counts (§13.183, per body, woman / man): of 3540 scenes with a player
 actor, 1751 animate it, **all with first-person sets only** (none has a
 body set of its player on a base rig); of the workspots scenes put the
 player in, 440 / 489 are first person only, 32 / 30 have a third-person
-set, 10 / 8 a partial one; of every workspot with a set for V, 727 / 685
-have one for the base rig, 125 / 104 partly, 476 / 538 none.
+set, 10 / 8 a partial one; of every workspot with a set for V, 593 / 565
+have one for the base rig, 125 / 104 partly, 551 / 612 none (727 / 685 and
+476 / 538 before 2026-12-20, when a base rig listed with no anim set still
+counted: 134 / 120 workspots, the boss grabs among them, §13.394).
 
 ## The rule, per class
 
