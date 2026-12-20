@@ -202,4 +202,14 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func RetireStep(own: Bool, defined: Bool, managed: Bool, seated: Bool, claimed: Bool, mounted: Bool) -> Int32
   public static native func CarFlags(driver: Bool, remote: Bool, prevention: Bool, destroyed: Bool, siren: Bool, lit: Bool, panic: Bool, abandoned: Bool) -> Int32
   public static native func AttackFlags(attackType: String) -> Int32
+  // Police roadblocks for a remote V (police.md, item 10): due (from three
+  // stars, mounted, not blinking, under the level's tickets, after its
+  // cooldown), where it is looked for (ahead of the car), which place (-1
+  // none), the car's forward across the road, taken away once that V is
+  // past it.
+  public static native func RoadblockDue(stage: Int32, mounted: Bool, starState: Int32, standing: Int32, limit: Int32, now: Float, next: Float) -> Bool
+  public static native func RoadblockOrigin(at: Vector4, forward: Vector4, near: Float, far: Float) -> Vector4
+  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, near: Float) -> Int32
+  public static native func RoadblockAcross(forward: Vector4) -> Vector4
+  public static native func RoadblockLeft(distance: Float, despawn: Float) -> Bool
 }

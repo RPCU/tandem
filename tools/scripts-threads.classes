@@ -113,6 +113,7 @@ ScannerControlComponent < ScriptableComponent < GameComponent < IComponent < ISc
 ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 ScriptedPuppet < gamePuppet < gamePuppetBase < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
 ScriptedWeakspotObject < WeakspotObject < GameObject < GameEntity < Entity < IScriptable
+SecurityAreaControllerPS < MasterControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SecurityLocker < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SecurityTurret < SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
