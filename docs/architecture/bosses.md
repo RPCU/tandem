@@ -322,7 +322,13 @@ attack … starts at puppet`, `… action fails on its condition`) say what
    target (`FindNavmeshPointAroundThePlayer`, a wrap in `Bosses.reds`).
 2. **A quest's own target**: quest nodes that aim an attack at "the
    player" (`questUseWeapon_ChimeraMetalstorm_NodeType`) aim at the host's
-   V, the quest's player; both games see it.
+   V, the quest's player; both games see it, and its blasts hurt a guest
+   standing in them (`PlayerHit`). The node names no target (2.51 RTTI:
+   size 96, no property of its own beyond `questUseWeapon_NodeType`'s
+   `usageType`, `objectRef`, `overrideShootEffect`, `weaponSlotName`,
+   `attackTDBID`; unlike `questUseWeapon_MissileRainGrid_NodeType`'s
+   `targetRefs`): the item manager's native code picks the player, with no
+   script between to redirect it.
 3. **Facts a proxy's component writes** (Oda's `q112_*`) land on the
    guest's game too; its own story is frozen in the host's (`story.md`), so
    they move nothing there. A proxy's weak spot writes none, nor fires its
