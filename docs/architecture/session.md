@@ -17,6 +17,12 @@ up after the same 5 s ("could not reach the host"). After a stall of our
 own (`Poll` not called for a while) peers get a moment to be heard before
 they are judged. A goodbye (`Refused`, `Bye`) is delivered before the
 disconnect that follows it, and a guest's `Bye` removes it at once.
+**One host**: the session is the host's game's. When the host leaves (a
+goodbye) or goes silent for the 5 s, the session ends for every guest with
+a notice ("the host is gone", `Reason-HostGone`), each guest's game gets
+its own world back and tries to join again every 5 s (consistency.md,
+"Unplanned disconnects"). Host migration (a guest taking over) is not
+planned: the design has one host (the user, 2026-12-20).
 
 **Slots and returning players**: the host takes up to `kMaxGuests` (3)
 welcomed guests, 4 players in all (`kMaxPlayers`), and refuses the next
