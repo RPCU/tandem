@@ -92,6 +92,8 @@ private:
   proto::WorldPrefabs m_prefabs;                       // the host's quests' now (empty: none)
   proto::QuestObjectives m_objectives; // the host's objective counters and pin (QuestObjectives)
   bool m_objectivesSaid{};             // the host's game said them (an empty set too)
+  proto::StoryProgress m_progress;                      // the host's story mark (StoryProgress)
+  bool m_progressSaid{};                                // ...said at all this session
   proto::OpenWorldDone m_openWorld;    // the host's activities done (empty: none)
   bool m_openWorldSaid{};              // ...said at all this session
   proto::HostWorld m_hostWorld;        // the host's world (story.md)

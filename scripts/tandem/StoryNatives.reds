@@ -51,6 +51,14 @@ public native struct TandemQuestPin {
   native let z: Float;
 }
 
+// A story quest done in co-op (CarryDone): its journal hash, its host's
+// name as the ledger keeps it (CarryHostName), seen to its end.
+public native struct TandemCarryDone {
+  native let quest: Uint32;
+  native let host: Uint32;
+  native let completed: Bool;
+}
+
 public native struct TandemStoryEvent {
   // 1 in the session (player: us, hash: the host), 2 session ended,
   // 3 player joined, 4 player left;
@@ -195,6 +203,12 @@ public native class TandemStory extends IScriptable {
   public static native func CarryCompleted(questHash: Uint32);
   public static native func CarryPay(questHash: Uint32, reward: TweakDBID) -> Int32;
   public static native func CarryOwnPays(questHash: Uint32, reward: TweakDBID) -> Bool;
+  // The co-op menu's "done in co-op" list (carry::DoneInCoop: the story
+  // quests, finished first), its size, a host's name the ledger keeps (""
+  // not known).
+  public static native func CarryDone() -> array<TandemCarryDone>;
+  public static native func CarryDoneCount() -> Int32;
+  public static native func CarryHostName(host: Uint32) -> String;
   public static native func CarryWith(questHash: Uint32, host: String) -> Bool;
   public static native func CarryReport() -> String;
   // Our own content done apart in a session, and made to stand at home
@@ -468,6 +482,14 @@ public native class TandemStory extends IScriptable {
   public static native func HostCounter(objective: Uint32) -> Int32;
   public static native func HostPins() -> array<TandemQuestPin>;
   public static native func PinFor(proxyHere: Bool, ownDistance: Float) -> Int32;
+  // The join notes (quest-carryover.md stage A2). Host: past our point of
+  // no return this session; our story mark said (when it changed). Guest:
+  // our own mark at our welcome; the note once both are known (0 none, 1 the
+  // host further in the story, 2 playing the ending, 3 behind us; once).
+  public static native func PastNoReturn() -> Bool;
+  public static native func SendProgress(mainDone: Int32, ep1: Bool, ending: Bool) -> Void;
+  public static native func OwnProgress(mainDone: Int32, ep1: Bool) -> Void;
+  public static native func JoinNote() -> Int32;
   // A lock on our own fast travel (its reason) holds a join of another
   // player: a moment's always, a quest's unless our story is frozen
   // (story::JoinHeldBy).

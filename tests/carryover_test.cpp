@@ -216,3 +216,46 @@ TEST_CASE("the host's name is kept as a stable hash; old rewards move into the l
   CHECK_FALSE(ledger.PayInOwnStory(0x51DE, 0xAAA));
   CHECK(ledger.Entries().empty()); // paid, but no quest taken part in
 }
+
+TEST_CASE("done in co-op: the story quests, those finished first") {
+  Ledger ledger;
+  ledger.NoteQuest(0x30, QuestKind::SideQuest, OwnState::NotStarted, HostHash("Host"));
+  ledger.NoteQuest(0x20, QuestKind::MainQuest, OwnState::NotStarted, HostHash("Host"));
+  ledger.NoteQuest(0x10, QuestKind::StreetStory, OwnState::NotStarted, HostHash("Host"));
+  ledger.NoteQuest(0x40, QuestKind::Unknown, OwnState::Unknown, HostHash("Host"));
+  ledger.NoteCompleted(0x30);
+  const auto done = DoneInCoop(ledger);
+  REQUIRE(done.size() == 2); // a gig and an unattributed reward are not story quests
+  CHECK(done[0].quest == 0x30);
+  CHECK(done[0].completed);
+  CHECK(done[1].quest == 0x20);
+  CHECK(done[1].host == HostHash("Host"));
+  CHECK(DoneInCoop(Ledger{}).empty());
+}
+
+TEST_CASE("the ledger keeps its hosts' names, packed in its words") {
+  Ledger ledger;
+  ledger.NoteQuest(0x20, QuestKind::MainQuest, OwnState::NotStarted, HostHash("Sam"));
+  ledger.NoteHostName("Sam");
+  ledger.NoteHostName("A rather long co-op name, longer than eight bytes");
+  ledger.NoteHostName("Sam"); // the first stands
+  CHECK(ledger.HostName(HostHash("Sam")) == "Sam");
+  CHECK(ledger.HostName(HostHash("Nobody")).empty());
+  Ledger back;
+  back.Unpack(ledger.Pack());
+  CHECK(back == ledger);
+  CHECK(back.HostName(HostHash("A rather long co-op name, longer than eight bytes")) ==
+        "A rather long co-op name, longer than eight bytes");
+  // Exactly eight bytes: no terminating piece needed.
+  Ledger eight;
+  eight.NoteHostName("12345678");
+  Ledger eightBack;
+  eightBack.Unpack(eight.Pack());
+  CHECK(eightBack.HostName(HostHash("12345678")) == "12345678");
+  // Past the cap: not kept.
+  Ledger full;
+  for (std::size_t i = 0; i < kMaxHostNames + 3; ++i)
+    full.NoteHostName("host " + std::to_string(i));
+  CHECK(full.HostName(HostHash("host 0")) == "host 0");
+  CHECK(full.HostName(HostHash("host " + std::to_string(kMaxHostNames))).empty());
+}

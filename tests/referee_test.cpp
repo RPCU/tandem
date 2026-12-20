@@ -2949,6 +2949,20 @@ TEST_CASE("referee: the objectives are the host's story, each once") {
   CHECK(Broke(host, "authority.host-only"));
 }
 
+TEST_CASE("referee: the story mark is the host's, its flags known") {
+  auto guest = Guest();
+  guest.Received(1, proto::StoryProgress{.player = 1, .mainDone = 9}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::StoryProgress{.player = 3, .mainDone = 9}, kSecond);
+  CHECK(Broke(guest, "authority.host-only"));
+  auto odd = Guest();
+  odd.Received(1, proto::StoryProgress{.player = 1, .flags = 8}, kSecond);
+  CHECK(Rules(odd) == std::vector<std::string>{"value.range"});
+  auto host = Host();
+  host.Received(2, proto::StoryProgress{.player = 2}, kSecond);
+  CHECK(Broke(host, "authority.host-only"));
+}
+
 TEST_CASE("referee: a point of no return is the host's word, in a known way") {
   auto guest = Guest();
   guest.Received(1, proto::NoReturn{}, kSecond);

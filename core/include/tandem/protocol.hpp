@@ -143,6 +143,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 55: PlayerState.flags kMoveSceneAnim (a scene's animation plays on that V
 // outside a workspot: its puppet idles, fpp-poses.md; movement.hpp); a game
 // of 54 shows the first-person animation's pose on the puppet.
+// 56: StoryProgress appended (the host's story mark, for a joiner's notes:
+// quest-carryover.md stage A2; a game of 54 cannot read it; 55 is
+// QuestObjectives' on its own branch).
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -4204,6 +4207,22 @@ struct QuestObjectives {
 // Within its sizes, each list sorted by objective and each once, no
 // objective 0, every position finite.
 bool Fits(const QuestObjectives &objectives);
+// The host's story mark (appended, protocol 56; quest-carryover.md stage
+// A2, story-coop.md plan 7): how far its story is, for a joining guest's
+// note (carry::NoteFor: spoilers ahead, the ending, quests done pay nothing
+// again). Host to guests, Event channel, a story message; kept by the
+// host's story record and said to a joiner and at a resync; a repeat
+// changes nothing.
+inline constexpr std::uint8_t kProgressEnding = 1, // past the point of no return
+    kProgressEp1 = 2,                              // its story has begun Phantom Liberty
+    kProgressFlags = kProgressEnding | kProgressEp1;
+struct StoryProgress {
+  PlayerId player{};        // the host (stamped)
+  std::uint16_t mainDone{}; // main quests succeeded in its journal
+  std::uint8_t flags{};     // kProgress*
+  friend bool operator==(const StoryProgress &, const StoryProgress &) = default;
+};
+bool Fits(const StoryProgress &progress);
 
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
@@ -4230,7 +4249,8 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
+    StoryProgress>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4241,7 +4261,7 @@ bool operator==(const Message &a, const Message &b);
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
 // WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes,
-// NoReturn, QuestObjectives):
+// NoReturn, QuestObjectives, StoryProgress):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),

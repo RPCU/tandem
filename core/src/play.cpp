@@ -410,6 +410,7 @@ std::optional<proto::Message> AdaptSession(proto::Message message, const Session
                       std::is_same_v<M, proto::StoryRestrictions> ||
                       std::is_same_v<M, proto::WorldPrefabs> ||
                       std::is_same_v<M, proto::QuestObjectives> ||
+                      std::is_same_v<M, proto::StoryProgress> ||
                       std::is_same_v<M, proto::OpenWorldDone> ||
                       std::is_same_v<M, proto::HostWorld> ||
                       std::is_same_v<M, proto::HostWorldNodes> ||

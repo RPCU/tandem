@@ -2581,6 +2581,21 @@ TEST_CASE("the host's objectives: a story message, reliable, kept, appended") {
   CHECK(Decode(Encode(many)).has_value());
 }
 
+TEST_CASE("the host's story mark: a story message, reliable, kept, appended") {
+  const StoryProgress progress{.player = 1, .mainDone = 17, .flags = kProgressEp1};
+  RoundTrips(progress);
+  RoundTrips(StoryProgress{.player = 1, .flags = kProgressFlags});
+  CHECK(Message(progress).index() == Message(QuestObjectives{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(progress)) == "StoryProgress");
+  CHECK(ChannelOf(progress) == Channel::Event);
+  CHECK(IsReliable(progress));
+  CHECK(IsStory(progress));
+  CHECK_FALSE(tandem::consistency::IsOneShot(progress));
+  // An unknown flag: refused.
+  CHECK_FALSE(Decode(Encode(StoryProgress{.flags = 4})).has_value());
+}
+
 TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
   const WorldRewound rewound{.loads = 2, .deaths = 41};
   RoundTrips(rewound);
