@@ -69,13 +69,39 @@ TEST_CASE("the game and the mods this build was made for pass the startup check"
   CHECK(startup.warnings.empty());
 }
 
-TEST_CASE("another game version turns co-op off and says both versions") {
+TEST_CASE("an older game version turns co-op off and says both versions") {
   auto facts = Good();
   facts.game = compat::Version{3, 0, 80, 51928};
-  const auto startup = compat::Check(facts);
+  auto startup = compat::Check(facts);
   REQUIRE(startup.problems.size() == 1);
   CHECK(Mentions(startup.problems, "2.51"));
   CHECK(Mentions(startup.problems, "3.0.80.51928"));
+  CHECK(startup.unverified.empty());
+  // Patch 2.50 (3.0.88.46235) on a 2.51 build: older by its build number.
+  facts.game = compat::Version{3, 0, 88, 46235};
+  startup = compat::Check(facts);
+  CHECK(startup.Blocked());
+  CHECK(Mentions(startup.problems, "3.0.88.46235"));
+}
+
+TEST_CASE("a newer game runs behind the engine's self-checks, said, not refused") {
+  // Milestone 12: a patch costs a check, not a port. 2.51 was 3.0.88 with a
+  // later build number than 2.50: the next patch may be the same.
+  auto facts = Good();
+  facts.game = compat::Version{3, 0, 88, 70001};
+  auto startup = compat::Check(facts);
+  CHECK_FALSE(startup.Blocked());
+  CHECK(Mentions(startup.warnings, "3.0.88.70001"));
+  CHECK(startup.unverified.find("newer than patch 2.51") != std::string::npos);
+  facts.game = compat::Version{3, 1, 0, 0};
+  CHECK_FALSE(compat::Check(facts).Blocked());
+  // Another generation of the engine is refused like an older one.
+  facts.game = compat::Version{4, 0, 0, 0};
+  startup = compat::Check(facts);
+  CHECK(startup.Blocked());
+  CHECK(startup.unverified.empty());
+  // The game this build was checked on: nothing to say.
+  CHECK(compat::Check(Good()).unverified.empty());
 }
 
 TEST_CASE("a missing or outdated mod turns co-op off; an optional one never does") {

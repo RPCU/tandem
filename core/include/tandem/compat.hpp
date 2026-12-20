@@ -83,6 +83,12 @@ struct Startup {
   std::vector<std::string> problems;
   // Said, nothing more.
   std::vector<std::string> warnings;
+  // A game newer than kGame (milestone 12, update resistance): not refused,
+  // run behind the engine's startup self-checks instead (every hash, layout
+  // and code check of engine-access.md turns its own feature off, a core one
+  // means no session). Why, for the `game version` state the plugin
+  // registers (degradations.md); "" for the game this build was checked on.
+  std::string unverified;
   bool Blocked() const { return !problems.empty(); }
 };
 Startup Check(const Facts &facts);

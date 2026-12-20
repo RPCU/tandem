@@ -259,6 +259,11 @@ constexpr Info kCatalogue[] = {
     {"choice widget", Degraded, Fallback,
      "the game's choice widget did not draw the host's hub, or the other players' marks on it: "
      "the options or the cursors are missing on screen"},
+    // A game newer than the one this build was checked on (compat::Check,
+    // main.cpp CheckInstallation): run behind the engine's self-checks.
+    {"game version", Degraded, State,
+     "this game is a newer patch than tandem was checked against: what its startup checks found "
+     "changed is off, the rest runs unproven"},
 };
 
 std::size_t OrderOf(std::string_view id) {
