@@ -475,7 +475,10 @@ struct NetThread::Impl {
       target.relay = relay;
     std::unique_ptr<Endpoint> endpoint;
     if (config.role == Config::Role::Host) {
-      endpoint = Endpoint::Host(identity, config.port, error, {.grace = kPlayerGrace}, relay);
+      endpoint = Endpoint::Host(
+          identity, config.port, error,
+          {.grace = kPlayerGrace, .guests = static_cast<std::size_t>(config.maxPlayers - 1)},
+          relay);
     } else if (byCode && !relay)
       error = "a join code needs a relay (relay = host:port in tandem.ini)";
     else

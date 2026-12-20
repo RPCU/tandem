@@ -506,8 +506,7 @@ pause menu's New join code since 2026-11-19.)
   unless it hosts on a relay), kept codes for hosts
   without a relay token (a relay feature: today an open host's code
   changes every session and as it expires, so a friend needs the current
-  one), options (max
-  players), a lobby list, the entry's place in the list (appended after
+  one), a lobby list, the entry's place in the list (appended after
   the menu's own items: an insertion would need a wrap of the overloaded
   `AddMenuItem`). Labels are keyed texts (`strings.md`, done 2026-11-19);
   `coop pick TEXT` matches a label in the game's language or in English.

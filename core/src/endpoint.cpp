@@ -1679,16 +1679,17 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
   } else {
     // A slot held for an away player goes to a joiner when there is no
     // other: the one whose grace time ends first leaves now.
-    if (m_playerOfPeer.size() + m_away.size() >= kMaxGuests && !m_away.empty())
+    if (m_playerOfPeer.size() + m_away.size() >= Slots() && !m_away.empty())
       RemoveAway(
           std::ranges::min_element(m_away, {}, [](const auto &entry) { return entry.second; })
               ->first,
           out);
-    if (m_playerOfPeer.size() + m_away.size() < kMaxGuests)
+    if (m_playerOfPeer.size() + m_away.size() < Slots())
       player = NextFreePlayer();
   }
   if (player == proto::kNoPlayer) {
-    Send(peer, proto::Refused{std::string(kSessionFull)});
+    Send(peer,
+         proto::Refused{std::string(Slots() < kMaxGuests ? kSessionFullByHost : kSessionFull)});
     m_session->Disconnect(peer);
     return;
   }
@@ -1737,6 +1738,10 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
   SendModsTo(peer);
   SendSessionTo(peer);
   CheckLost(out); // a V up again
+}
+
+std::size_t Endpoint::Slots() const {
+  return std::clamp<std::size_t>(m_timing.guests, 1, kMaxGuests);
 }
 
 proto::PlayerId Endpoint::NextFreePlayer() {

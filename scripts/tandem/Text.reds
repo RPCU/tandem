@@ -119,7 +119,8 @@ public class TandemText {
       "the host is not open to a join by its ID (invite only, or full)",
       "your game has no Phantom Liberty: tandem needs the expansion on every player's game",
       "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game",
-      "our public address changed: registering anew on the relay"
+      "our public address changed: registering anew on the relay",
+      "the session is full (its host takes fewer players)"
     ];
     let keys = [
       "Reason-Full", "Reason-HostGone", "Reason-Unreachable", "Reason-Connecting",
@@ -138,7 +139,8 @@ public class TandemText {
       "Reason-HostNotOpen",
       "Reason-NoExpansion",
       "Reason-HostNoExpansion",
-      "Reason-RelayMoved"
+      "Reason-RelayMoved",
+      "Reason-FullHost"
     ];
 
     let i = 0;
@@ -538,6 +540,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Refused", "refused: {1}");
     this.Text("Tandem-Reason-Full", "the session is full");
     this.Text("Tandem-Reason-FullMax", "the session is full (4 players at most)");
+    this.Text("Tandem-Reason-FullHost", "the session is full (its host takes fewer players)");
     this.Text("Tandem-Reason-Version", "your tandem and the host's are different releases: both players need the same one");
     this.Text("Tandem-Reason-NoExpansion", "your game has no Phantom Liberty: tandem needs the expansion on every player's game");
     this.Text("Tandem-Reason-HostNoExpansion", "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game");
@@ -1232,6 +1235,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Refused", "refusé : {1}");
     this.Text("Tandem-Reason-Full", "la session est complète");
     this.Text("Tandem-Reason-FullMax", "la session est complète (4 joueurs au plus)");
+    this.Text("Tandem-Reason-FullHost", "la session est complète (son hôte prend moins de joueurs)");
     this.Text("Tandem-Reason-Version", "votre tandem et celui de l'hôte sont deux versions différentes : les deux joueurs doivent installer la même");
     this.Text("Tandem-Reason-NoExpansion", "votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur");
     this.Text("Tandem-Reason-HostNoExpansion", "le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur");

@@ -21,7 +21,10 @@ disconnect that follows it, and a guest's `Bye` removes it at once.
 **Slots and returning players**: the host takes up to `kMaxGuests` (3)
 welcomed guests, 4 players in all (`kMaxPlayers`), and refuses the next
 with "the session is full (4 players at most)" (`kSessionFull`, shown as
-the end notice), but keeps
+the end notice; a host whose tandem.ini `max_players` is 2 or 3,
+`Timing::guests`, takes 1 or 2 and refuses the next with "the session is
+full (its host takes fewer players)", `kSessionFullByHost`; a tandem.ini
+key and `coop set`, not a settings row: the page keeps 10), but keeps
 `kSpareConnections` (2) more ENet connections open, so a returning player
 can always reach it. A `Hello` under the name of a player whose connection
 has been silent for **2 s** replaces that connection at once: the player
