@@ -416,7 +416,7 @@ private:
   // last came into the host's links.
   regions::Links m_regionLinks;
   std::map<proto::PlayerId, std::uint64_t> m_linkedWithHostUs;
-  // A guest apart from the host (a turret's speaker may be: v55), or linked
+  // A guest apart from the host (a turret's speaker may be: v56), or linked
   // with it less than kLinkGraceUs ago (its word as apart still on its way).
   static constexpr std::uint64_t kLinkGraceUs = 2'000'000;
   bool ApartFromHost(proto::PlayerId player) const;

@@ -379,7 +379,7 @@ void Social::Devices(std::uint64_t nowUs, const Scene &scene, const SimV &v, Out
   }
   // The host's security turret: it aims at a guest's V near it and fires;
   // a guest's copy says when it has locked its own V. A guest apart from
-  // the host that speaks for its area's turrets (v55) aims and fires too.
+  // the host that speaks for its area's turrets (v56) aims and fires too.
   if (nowUs < m_nextTurretUs)
     return;
   m_nextTurretUs = nowUs + kSecond;

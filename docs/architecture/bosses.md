@@ -289,7 +289,7 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    `activity::Paired`) and every other game shows that V's body in the
    pair, posed by its stream (`fpp-poses.md`, "A pair with an NPC";
    scenario `fpp-pose-grab`, not run). **The boss's half plays on the
-   owner too** (protocol 55; `owner_grab = on`, the default; research
+   owner too** (protocol 56; `owner_grab = on`, the default; research
    §13.413, scenario `boss-grab-owner`, not run): each puppet carries a
    copy of V's own hit capsule (V's `HitPhysicalQueryMesh`, preset
    `Player Hitbox`: `Body.reds` `GiveCapsule`), off but while a boss of
