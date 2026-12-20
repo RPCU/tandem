@@ -1599,3 +1599,45 @@ Used by `Wheels.reds` (`TandemWheelsSync.Windows`, `BreakWindow`,
   `brokenLights` (+124), `flatTire` (+128), `windshieldShattered` (+129),
   `windshieldPoints` and `detachedParts`; nothing in scripts reads them.
   [2.51-offline]
+
+### 13.409 A car radio's song point: Wwise's own calls, exported by the exe; the game's sounds posted with themselves as the cookie (2026-12-20, the 2.51 exe with `tools/re` (export table, disassembly, Ghidra); not run)
+
+Used by `plugin/src/engine/radio_song.cpp` and `Radio.reds` (`Drive`,
+`FollowPoint`). The station's own code takes no time or offset (a song is
+asked for by name): the seek is Wwise's.
+
+- **The exe exports the Wwise API by its C++ names** (499 exports, 251 of
+  them `AK::SoundEngine`): among them `PostEvent` (by id `0x143C90150`,
+  2586650354), `SeekOnEvent` (by id, ms: `0x143C94390`, 63640013; by
+  percent `0x143C94540`), `GetSourcePlayPosition` (`0x143C8E3F0`,
+  4166718949), `MusicEngine::GetPlayingSegmentInfo` (`0x143C3C7F0`,
+  1691622205), `Query::GetPlayingIDsFromGameObject`,
+  `Query::GetEventIDFromPlayingID` and `GetIDFromString`.
+- **Every sound of the game's is posted by two functions** (`0x1438CFA10`,
+  2111179011, and `0x1438C1FB0`, 1497764821; a third caller of `PostEvent`
+  is `0x1438CA7AB`): one object per sound, its event's CName at +0x08,
+  looked up in the audio event table (`[0x144FD3D78]+0x58`, the Wwise id
+  at +0x30 of the entry, `0x811C9DC5` for none); its game object at
+  [+0x30]+0x10; its flags byte +0x58 (bit 0 or 3: `0x303300` /
+  `0x307F10`, music sync with `AK_EnableGetSourcePlayPosition` and
+  `AK_EnableGetMusicPlayPosition`; bit 4 adds `0x100000`); the callback is
+  `0x1438D4820` (2813533395) and the cookie the object itself; the playing
+  id goes to +0x44. A sound with a start time (+0x10, seconds; folded by
+  +0x54, a loop length) is moved there right after its post by
+  `SeekOnEvent(id, object, ms, false, playing id)`: the game already seeks
+  its own sounds.
+- **A car's song is its station's**: `0x14264D780` (2041320625; the
+  radio component vehicle +0x608, as `GetRadioReceiverTrackName`
+  `0x142637280`, 1817125969, reads it) finds the station by name in the
+  audio system (`[0x144FC5C20]+0xC8`, +0xE0) and returns its song's event
+  CName (+0x158 while it plays, state +0x148 0; +0x178 in state 5).
+  `GetRadioReceiverTrackName` then maps it to the song's localisation key
+  through `audioRadioTracksMetadata` (entries of 0x20: `trackEventName`
+  +0, `primaryLocKey` +0x10): scripts see the key, not the event.
+- So the point of a car's song is Wwise's point of the playing sound whose
+  event CName is the station's song: kept by a hook on `PostEvent` (sounds
+  with a readable point only), read with `GetSourcePlayPosition` (or the
+  music segment's `iCurrentPosition`) and set with `SeekOnEvent` on that
+  playing id. Whether the radio's songs are posted with a readable point
+  is not yet seen in game: if not, the read fails and the song plays
+  from its own point (`radio song unmatched`). [2.51-offline]
