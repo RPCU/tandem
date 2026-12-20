@@ -4607,8 +4607,20 @@ public class TandemNpcs {
     // count differs, and the share of health that came with it is kept.
     this.m_scaling.Handed(npc);
     this.Restore(body, event);
+    this.JoinCrowd(npc, body, known, event);
     TandemRegions.Adopt(npc, true);
     TandemNative.Log(s"regions: handover in: npc \(npc) from player \(event.player) health \(event.health) effects \(event.effects) target player \(event.target)\((event.flags & 16) != 0 ? " (inherited)" : "")");
+  }
+
+  // Another game's crowd NPC taken over (no community here posts it), not
+  // fighting: it walks with our crowd as a quest's "Join Crowd" sends one,
+  // instead of standing where it was handed over (regions.md §13).
+  private func JoinCrowd(npc: Uint32, body: ref<ScriptedPuppet>, known: ref<TandemNpcKnown>, event: TandemRegionEvent) -> Void {
+    let fighting = event.target != 0u || event.hostileTo != 0 || NPCPuppet.IsInCombat(body);
+    if TandemNpcRules.JoinsCrowd(EntityID.IsDefined(known.placed), TandemLedger.QuestNpc(body), fighting, EntityID.IsDefined(known.seatVehicle), known.down) {
+      AIComponent.SendCommand(body, new AIJoinCrowdCommand());
+      TandemNative.LogDebug(s"regions: handover in: npc \(npc) joins our crowd");
+    }
   }
 
   // A proxy faded out for our own copy lent to our V (a talk), taken over:
