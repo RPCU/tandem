@@ -88,10 +88,10 @@ TEST_CASE("a newer game runs behind the engine's self-checks, said, not refused"
   // Milestone 12: a patch costs a check, not a port. 2.51 was 3.0.88 with a
   // later build number than 2.50: the next patch may be the same.
   auto facts = Good();
-  facts.game = compat::Version{3, 0, 88, 70001};
+  facts.game = compat::Version{3, 0, 88, 65400};
   auto startup = compat::Check(facts);
   CHECK_FALSE(startup.Blocked());
-  CHECK(Mentions(startup.warnings, "3.0.88.70001"));
+  CHECK(Mentions(startup.warnings, "3.0.88.65400"));
   CHECK(startup.unverified.find("newer than patch 2.51") != std::string::npos);
   facts.game = compat::Version{3, 1, 0, 0};
   CHECK_FALSE(compat::Check(facts).Blocked());
