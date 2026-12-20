@@ -9,9 +9,9 @@
       },
       "branch": "main",
       "submodules": true,
-      "revision": "daba5177f93842347b2f9a32c07d5f689b5acb8b",
+      "revision": "6ccddda3dccfd0570900fd48a8beb7bfbc5b2b56",
       "url": null,
-      "hash": "sha256-ZAxe1XuL96SFDCsZBSXHs+vmjSNXcXnCpRwQAh61I18=",
+      "hash": "sha256-Jt8Epf0Jd7QUs5ZIIEr+4L7Unh5Yjqx5At5+tyqvISg=",
       "frozen": true
     },
     "archivexl-release": {
@@ -30,9 +30,9 @@
       },
       "branch": "main",
       "submodules": true,
-      "revision": "b73b434109bbd85bfccba1ff8fd92084b846c607",
+      "revision": "63b731e427c718c57b09b25ff0292f15619f9848",
       "url": null,
-      "hash": "sha256-/McQNV+xHFr9fIF1JAZJirY6rPVYIo1rE7wLFu30aCg=",
+      "hash": "sha256-VX7URJa/VcAE/cS59Q5nAxZBoKFjb2ZcnM2LX3//4MM=",
       "frozen": true
     },
     "detours": {
@@ -126,9 +126,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "f4e4ea78bce0274f9350d3096d0856809bf0eb17",
-      "url": "https://github.com/wopss/RED4ext/archive/f4e4ea78bce0274f9350d3096d0856809bf0eb17.tar.gz",
-      "hash": "sha256-16Rx6YO5WwdOemn8q5VbWvH8POF+VvrFbuu3DX8lo2o=",
+      "revision": "0c618e685d93fc86f77be8ee67471593ed61dbd0",
+      "url": "https://github.com/wopss/RED4ext/archive/0c618e685d93fc86f77be8ee67471593ed61dbd0.tar.gz",
+      "hash": "sha256-G3DJ18PKLuoOEBRiSK8kDGidxLhxd0Fd0enJV3CXjFI=",
       "frozen": true
     },
     "red4ext-sdk": {
@@ -243,9 +243,9 @@
       },
       "branch": "master",
       "submodules": true,
-      "revision": "638526cddbebae0f16d3b27ee092e975725cd439",
+      "revision": "30d4ab86ceb9b8b076d56a19785280b71ad0cf51",
       "url": null,
-      "hash": "sha256-QRmlySJFDCSgIfL6Va47v9P+hoQBU+b9Itz5uWuDbKY=",
+      "hash": "sha256-ciiUg7xTJjPHZkb8a7LPGHkbzPKNXqE5t+hY6disjko=",
       "frozen": true
     },
     "wil": {

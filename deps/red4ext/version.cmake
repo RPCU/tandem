@@ -3,8 +3,8 @@
 # and includes this after project(RED4ext): the newest release tag at or
 # before the pin (update it on a bump), the pin's revision as metadata.
 set(RED4EXT_GIT_VERSION_MAJOR 1)
-set(RED4EXT_GIT_VERSION_MINOR 31)
-set(RED4EXT_GIT_VERSION_PATCH 1)
+set(RED4EXT_GIT_VERSION_MINOR 32)
+set(RED4EXT_GIT_VERSION_PATCH 3)
 set(RED4EXT_GIT_VERSION_PRERELEASE "")
 set(RED4EXT_GIT_VERSION
     "${RED4EXT_GIT_VERSION_MAJOR}.${RED4EXT_GIT_VERSION_MINOR}.${RED4EXT_GIT_VERSION_PATCH}")
