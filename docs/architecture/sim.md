@@ -252,7 +252,8 @@ another V's hands on a turret within 50 m while it follows or wanders,
 wants its turn: chaos at once and from whatever it does on foot but a
 takedown, the others half the time; the host's first pick once a guest
 is within 40 m takes a field turret if it likes them, the turret race,
-and holds it 15 s of real time; a turret's task counts its walk at a run
+and holds it 20 s of real time, a guest answering the host's first hands
+it sees at once, from 80 m, whatever it does on foot but a takedown; a turret's task counts its walk at a run
 in real time, apart from its paced time; a test proves the refusal
 crosses within a short seed). The field's props are five
 placed entities and four bodies of two world nodes (`FieldProps`: a node
