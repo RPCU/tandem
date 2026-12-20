@@ -11,7 +11,7 @@
 // then RemoveNow below): Codeware's DeleteEntity disposes of the entity at
 // once on its caller's thread, and from a script tick beside the scene's
 // detach phase the scene detached it twice, the freeze of research
-// vehicles.md §13.6 (explained in §13.406). The dispose gate off: the body
+// vehicles.md §13.6 (explained in §13.416). The dispose gate off: the body
 // stays (`car left behind`).
 //
 // Runs on the script tick (TandemSystem.TickOnce), in a session or out of

@@ -13,7 +13,7 @@
 // Codeware's DeleteEntity disposes of the entity at once on its caller's
 // thread, and from a script tick beside the scene's detach phase the scene
 // detached it twice (the freeze of a car someone had just left, research
-// vehicles.md §13.6, §13.406).
+// vehicles.md §13.6, §13.416).
 
 public class TandemDeleting {
   public let id: EntityID;

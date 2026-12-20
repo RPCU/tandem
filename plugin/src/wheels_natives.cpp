@@ -257,7 +257,7 @@ struct TandemWheels : Red::IScriptable {
   // deleted (DynamicEntitySystem.DeleteEntity, through the script) on the
   // game thread's frame once the dispose gate lets it, nobody in it then.
   // That deletion disposes of the entity at once on its caller's thread
-  // (the population system's RemoveEntity, research vehicles.md §13.406):
+  // (the population system's RemoveEntity, research vehicles.md §13.416):
   // from a script tick beside the scene's detach phase, the scene detached
   // it twice, the freeze of §13.6. False: not queued (the gate off, or 64
   // waiting): the body stays, the caller says so.

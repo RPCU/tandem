@@ -684,7 +684,7 @@ Its deletion is the plugin's, never a script tick's: Codeware's
 `DeleteEntity` disposes of the entity at once on its caller's thread, and
 from a script tick beside the scene's detach phase the scene detached it
 twice, the freeze that kept these bodies until a load (engine
-`vehicles.md` §13.6, explained in §13.406). The sweep (four times a
+`vehicles.md` §13.6, explained in §13.416). The sweep (four times a
 second, in a session or out) hands a settled body to
 `TandemWheels.RemoveLeftover`; on the game thread's frame, one body a frame,
 the dispose gate's read (attached, no scene request pending, outside the

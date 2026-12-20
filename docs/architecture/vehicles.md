@@ -19,7 +19,7 @@
   summoned car, once out of sight and free for 5 s (`garage.md` 1a,
   "Old"), and, once the session is over, every copy left parked, removed
   once settled and out of sight on the game thread's frame through the
-  dispose gate (`traffic.md`, "Left over"; the freeze explained: §13.406). Puppets leave in steps over several frames (out of the seat, then
+  dispose gate (`traffic.md`, "Left over"; the freeze explained: §13.416). Puppets leave in steps over several frames (out of the seat, then
   the body). A V downed in a seat stays in it, is revived from beside the
   car, and an out V may respawn into a partner's free seat
   ([`revive.md`](revive.md)).
