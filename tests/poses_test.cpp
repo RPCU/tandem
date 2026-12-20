@@ -206,6 +206,23 @@ TEST_CASE("a conversation's first-person cinematic shows the body idle; unreadab
   in.tier = 3;
   v = rule.Update(in, now += 250'000);
   CHECK(v.show == Show::Body);
+  // ... unless its game says a scene's animation plays on its V (tier 3:
+  // q105's dollhouse): first person only, idle, never unplayable.
+  in.sceneAnim = true;
+  in.scene = Authored::ForBody;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Idle);
+  CHECK_FALSE(v.unplayable);
+  CHECK_FALSE(v.firstPerson);
+  // A workspot it sits in wins over the flag, as over the tier.
+  in.workspot = true;
+  in.spot = Authored::ForBody;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Workspot);
+  in.workspot = false;
+  in.sceneAnim = false;
+  v = rule.Update(in, now += 250'000);
+  CHECK(v.show == Show::Body);
   // A workspot whose data cannot be read, or a puppet whose rig cannot:
   // hidden, said as unread.
   in = {.workspot = true, .spot = Authored::Unread};

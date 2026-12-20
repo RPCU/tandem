@@ -1681,8 +1681,12 @@ scenes, 2115 workspots, 3905 quest phases in the two game data archives;
   body sets' rigs against it, read at run time, no list (`fpp-poses.md`).
 - A scene's animations of the player are first person in the whole game:
   at tier 4, V's body in a scene has nothing for a puppet. The tier-3 ones
-  (47 scenes) cannot be told from V's free body without reading which
-  animation plays: open.
+  (47 scenes) are told by V's own game: its player state machine's
+  `StateGameScriptInterface.IsSceneAnimationActive()` (`final-2.51.reds`
+  236701, a native of the state interface only), which vanilla asks in
+  `ForceIdleDecisions.EnterCondition` and `ToStand` (549624-549635: V held
+  in ForceIdle while a scene animates it); no blackboard value says it.
+  [2.5-static] Sent as `PlayerState`'s `kMoveSceneAnim` (`fpp-poses.md`).
 - V's face cannot be streamed (no source); its clips are in every game's
   archives, in each language.
 

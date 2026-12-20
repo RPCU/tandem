@@ -11,8 +11,10 @@
 
 #include "engine/poses.hpp"
 #include "log.hpp"
+#include "runtime.hpp"
 #include "story.hpp"
 
+#include "tandem/movement.hpp"
 #include "tandem/poses.hpp"
 #include "tandem/session.hpp"
 
@@ -70,7 +72,8 @@ struct TandemPoses : Red::IScriptable {
   // One player's puppet, each tick (poses::PoseRule): what it shows (bits 0-1:
   // 0 its body, 1 the workspot, 2 hidden), 4 a first-person pose, 8 watched
   // through its eyes, 16 a third-person animation nothing plays here, 32 its
-  // data unread. `spot`, `scene`: poses::Authored.
+  // data unread, 64 a scene's animation plays on that V (its game's
+  // kMoveSceneAnim, as drawn: protocol 55). `spot`, `scene`: poses::Authored.
   static std::int32_t PoseUpdate(std::uint32_t player, bool workspot, std::int32_t spot,
                                  std::int32_t tier, std::int32_t scene, bool shared, bool spectate,
                                  bool rigKnown) {
@@ -80,10 +83,12 @@ struct TandemPoses : Red::IScriptable {
                               .scene = static_cast<poses::Authored>(scene & 3),
                               .shared = shared,
                               .spectate = spectate,
-                              .rigKnown = rigKnown};
+                              .rigKnown = rigKnown,
+                              .sceneAnim =
+                                  movement::Unpack(Runtime::Get().ViewOf(player).flags).sceneAnim};
     const auto v = g_rules[player].Update(in, net::NowUs());
     return static_cast<std::int32_t>(v.show) | (v.firstPerson ? 4 : 0) | (v.watch ? 8 : 0) |
-           (v.unplayable ? 16 : 0) | (v.unread ? 32 : 0);
+           (v.unplayable ? 16 : 0) | (v.unread ? 32 : 0) | (in.sceneAnim ? 64 : 0);
   }
 
   // Guest: the scene the host's replay names (its resource path hash; 0:

@@ -61,7 +61,7 @@ The user, 2026-11-28, for conversations: "free, V shown idle".
 | --- | --- | --- |
 | in a workspot with a set for the puppet's rig (a bench, the q101 floor) | plays it on its own graph (`Activities.reds`, `TandemSpot`): seated, lying | plays on from its own V |
 | in a workspot whose sets are for other rigs only (the wheelchair, a ripperdoc's chair, q101's bed, shower, crawl, grabs) | hidden (`TandemVisibility` reason `pose`, the game's fade) | watches through the host's eyes: spectating (f), the curtain, held 3 s |
-| in a tier 2 to 4 conversation, no such workspot (tier 4: the scene animates its first-person body) | its own idle, standing (`TandemStory.PausePose`: its graph, not the pose stream); its lines voiced on it | plays on from its own V; a hint (the game's own, the player's binding for `Choice1`) offers the host's eyes for the moment (g), pressed again: back |
+| in a tier 2 to 4 conversation, no such workspot (tier 4: the scene animates its first-person body), or a scene's animation on it at any tier (its game's flag: 47 scenes at tier 3, q105's dollhouse) | its own idle, standing (`TandemStory.PausePose`: its graph, not the pose stream); its lines voiced on it | plays on from its own V; a hint (the game's own, the player's binding for `Choice1`) offers the host's eyes for the moment (g), pressed again: back |
 | ... and the scene's player actor has a set for the puppet's rig (none in 2.50) | idle, `pose not playable` (nothing plays a scene's animation outside its scene) | as above |
 | a tier 5 cutscene | as before | watches (a), as before |
 | a vehicle seat | the seat path (`NpcSeat`; the templates carry their vehicle sets) | rides along, as before |
@@ -109,14 +109,26 @@ second, before `Activities.reds`):
    `TandemPoses.SceneBodySets` lists its player actors' body sets, each is
    loaded and `TandemPoses.AnimSetRig` reads its rig; `RigsPose` matches.
    Once per scene, then the tokens go.
-4. `poses::PoseRule` (`core/include/tandem/poses.hpp`) decides what the
+4. **A scene's animation on that V outside a workspot**, at any tier (47
+   scenes animate the player at tier 3, q105's dollhouse among them,
+   §13.183): its own game says so, `PlayerState::flags` bit 10
+   (`movement::kMoveSceneAnim`, protocol 55). There only the player state
+   machine knows it (`StateGameScriptInterface.IsSceneAnimationActive`,
+   which vanilla asks in its ForceIdle state's checks: wrapped in
+   `Movement.reds`, the time stored by `TandemNative.SceneAnimationSeen`,
+   sent while said within 0.3 s, so a forced way out ends it too).
+   `TandemPoses.PoseUpdate` reads it from the drawn state (bit 64 of its
+   answer, the log's `a scene's animation plays on its V`): the puppet idles
+   as at tier 4, its body placed freely (`Platform`: the scene places V).
+5. `poses::PoseRule` (`core/include/tandem/poses.hpp`) decides what the
    puppet shows (its body, the workspot, hidden, its own idle); the host's
    first-person-only pose (`HostFirstPerson`) is the spectator's `hostPose`
    (`story::Spectator`, reason (f), `Why::Pose`); the player's choice its
    `chosen` (reason (g), `Why::Chosen`, `Spectate.reds` `Offer`).
 
 No new message: the workspot's hash is in `Activity`, the tier in
-`StoryState`, the scene in `SceneState`. The data is the guest's own copy of
+`StoryState`, the scene in `SceneState`, a scene's animation in
+`PlayerState`'s flags. The data is the guest's own copy of
 the game's, read where it is.
 
 Engine access: RTTI by name only (`engine-access.md`, `pose data`); a class
@@ -212,13 +224,14 @@ indexes and decompressed files cached in `~/.cache/tandem/archive`.
 HASH`), `Spectate.reds` (`hostPose`, the offer, test `story
 spectate choose`), `Scenes.reds` (the place offer, `v lipsync`).
 - Mock player: `--activity-workspot PATH`, the story's `activity workspot
-PATH.workspot`.
+PATH.workspot`, `--scene-anim FROM-TO` (the flag in its states).
 - Degradations: `pose data` (state), `pose data unread`, `pose not
 playable`, `v lipsync` (fallbacks).
 - Scenarios: `fpp-pose-wheelchair` (hidden), `fpp-pose-floor` (played),
   `fpp-pose-conversation` (a vanilla scene at tier 4: idle, free, the
   offer, (g) chosen and left, a V line; it was `fpp-pose-cinematic`, a
-  forced watch, before the conversation rule), and on two games `pair-fpp-pose`
+  forced watch, before the conversation rule), `fpp-pose-scene-anim` (the
+  host's flag: idle, then its own body), and on two games `pair-fpp-pose`
   (`TANDEM_PARTNER`, screenshot pairs).
 
 ## In-game checks
@@ -243,9 +256,9 @@ playable`, `v lipsync` (fallbacks).
 - Workspots of the base game outside `ep1_2_gamedata.archive`: the scan
   reads the game data archives; a workspot elsewhere is read at run time
   all the same, only the audit misses it.
-- A scene's tier-3 animation of the player outside a workspot (47 scenes,
-  q105's dollhouse among them, §13.183): read as V's own body, so the pose
-  stream shows it. Telling it needs the animation playing on the host's V
-  (a flag the host would send): not built.
+- A scene's animation on V outside a workspot (step 4): built
+  (2026-12-20), not run in game (`fpp-pose-scene-anim` against the mock;
+  a real tier-3 scene, q105's dollhouse, on two games). That the ForceIdle
+  checks run while a scene animates V is read from the scripts, not seen.
 - The puppet hidden while watched: whether showing its body in the host's
   view reads better for some poses is to see in game.

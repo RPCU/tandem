@@ -16,7 +16,10 @@
 //   seated where a workspot is authored for it. Its player actor's body
 //   sets are read from the scene the replay names (TandemPoses.HostScene)
 //   and their rigs from each set: one for the puppet's rig is a third-person
-//   animation nothing plays outside the scene (`pose not playable`).
+//   animation nothing plays outside the scene (`pose not playable`);
+// - any player's V that its game says a scene animates outside a workspot
+//   (PlayerState's flag, kMoveSceneAnim: a tier-3 scene's animation, first
+//   person only as every scene's): the same idle (PoseUpdate reads it).
 // A guest that shares the host's moment watches a first-person-only
 // workspot through the host's eyes (spectating, reason f: Spectate.reds asks
 // HostFirstPerson); a conversation only when the player chooses (g).
@@ -307,6 +310,9 @@ public class TandemFppPoses {
     }
     if (bits & 32) != 0 {
       said += ", its data unread";
+    }
+    if (bits & 64) != 0 {
+      said += ", a scene's animation plays on its V";
     }
     return said;
   }
