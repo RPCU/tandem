@@ -428,6 +428,10 @@ public class TandemPilot {
       // 2026-12-06).
       let record = StrLen(recordText) > 0 ? TDBID.Create(recordText) : TDBID.None();
       let at = player.GetWorldPosition();
+      // What a miss saw (its fail line): NPCs around, of the record, hostile.
+      let around = 0;
+      let ofRecord = 0;
+      let hostiles = 0;
       // (Not another V's puppet, an NPCPuppet too: pair-aggro's partner
       // shot the host's puppet 7 m off, never the hooligan, b30.)
       for npc in player.GetNPCsAroundObject(range > 0.0 ? range : 30.0) {
@@ -436,11 +440,17 @@ public class TandemPilot {
           let hostile = Equals(GameObject.GetAttitudeTowards(npc, player), EAIAttitude.AIA_Hostile);
           let distance = Vector4.Distance(at, npc.GetWorldPosition());
           let wanted = !TDBID.IsValid(record) || npc.GetRecordID() == record;
+          around += 1;
+          ofRecord += wanted ? 1 : 0;
+          hostiles += hostile ? 1 : 0;
           if distance < best && wanted && (hostile || Equals(kind, "nearest")) {
             best = distance;
             this.m_target = npc;
           }
         }
+      }
+      if !IsDefined(this.m_target) {
+        return s"fail:nothing_found_among_\(around)_around_\(ofRecord)_of_the_record_\(hostiles)_hostile";
       }
     } else {
       return "fail:target_nearest|hostile|proxy|view|none";
