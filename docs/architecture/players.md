@@ -218,7 +218,11 @@ and shots (`HitPhysicalQueryMesh`, never switched) still meet the copy.
 The line `player N: its collider off|on again (our V D m away)`, with what
 it switched before the parenthesis closes (`AI collider Collider`), says
 each change. Scenario `pair-same-spot` (both Vs on one spot, neither
-moving 1 m in 10 s). Not yet passed in game.
+moving 1 m in 10 s): passed in game four times since the blocker was
+switched (2026-12-05 23:13, 2026-12-06 09:02, 11:04, 14:30, 2.50; logs
+`its collider off (… AI collider Collider6044)`, the copy 0.00 m from its
+target for 15 s); its two failures in between (04:08, 06:51) were an
+undeclared `prop put back` fallback on the partner, the Vs still.
 
 ## Open problems
 
@@ -257,8 +261,23 @@ moving 1 m in 10 s). Not yet passed in game.
   and the `teleport #` lines tell. To check in game:
   `tandem-peer join <game> --mode course` (scenario `movement-course`),
   then `--save-path` a real jump/ladder/swim session and replay it with
-  `--mode path`. Open: elevators (the cab is each game's own device), being
-  carried (scenes), landing and splash effects, the collision capsule.
+  `--mode path`. Since built elsewhere: elevators (each V carried by its
+  own game's cabin, the cabins leaving together: `devices.md`,
+  `pair-devices-lift`, passed on 2.51); landings and splashes (the
+  landing's plants, voice and `landing_hard` effects, the swimming
+  states' splashes and strokes on the puppet: `presence.md`,
+  `presence-moves`, passed on 2.51); being carried in a scene (the
+  scene's workspot, a grab's, is first person only: hidden or watched;
+  its animation outside a workspot idles the puppet, protocol 55:
+  `fpp-poses.md`; placed freely, `Platform`). The collision capsule is V's
+  own template's (`Collider`, the Player Blocker capsule r 0.3 m, h 1.3,
+  §13.204): switched off while our V touches the copy, on for NPCs,
+  vehicles and the world; shots meet its hit mesh. The engine filters the
+  controller's delta against the world: the logs of 2026-12-01 to 12-06
+  show bodies held on a ledge (227 ground teleports at a rise or drop of
+  more than 0.6 m) and held up above a falling target after a teleport (8
+  air teleports, 0.8 to 2.4 m, one a second), each caught by the
+  placer's snap (`teleport #N`). [2.5-verified] from those logs.
 - **Cyberware, skills and perks in a shared world.** Every ability a V has
   must work in co-op, on real enemies and on the other players' screens,
   with the game's own sound and visual feedback ("seen and heard"): arm

@@ -9,8 +9,8 @@
 
 public abstract class TandemMovement {
   // PlayerState.flags for our V: LocomotionDetailed (bits 0-4), Swimming
-  // (bits 5-6), in a moving elevator (7), in a workspot (8), felled (9),
-  // filled (15).
+  // (bits 5-6), in a moving elevator (7), in a workspot (8), felled (9), a
+  // scene's animation on it (10: protocol 55), filled (15).
   public static func Flags(psm: ref<IBlackboard>) -> Int32 {
     if !IsDefined(psm) {
       return 0;
@@ -34,8 +34,36 @@ public abstract class TandemMovement {
     if psm.GetBool(defs.PlayerStateMachine.Felled) {
       flags += 512;
     }
+    if TandemNative.SceneAnimation() {
+      flags += 1024;
+    }
     return flags;
   }
+}
+
+// A scene's animation on our V outside a workspot (a tier-3 scene's, q105's
+// dollhouse; research story.md §13.183): only the player state machine
+// knows it (StateGameScriptInterface.IsSceneAnimationActive, final-2.51.reds
+// 236701), and vanilla asks it in the ForceIdle state's checks: its entry
+// from the ground states, and its way back to Stand every frame while V is
+// held there (549624-549635). Each wrap reads it and stores the time in the
+// plugin (a native that only stores: these run in the puppets' update jobs);
+// TandemMovement.Flags sends it while said within 0.3 s, so any way out of
+// the state, a forced one too, ends it.
+@wrapMethod(ForceIdleDecisions)
+protected const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  if scriptInterface.IsSceneAnimationActive() {
+    TandemNative.SceneAnimationSeen();
+  }
+  return wrappedMethod(stateContext, scriptInterface);
+}
+
+@wrapMethod(ForceIdleDecisions)
+protected final const func ToStand(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  if scriptInterface.IsSceneAnimationActive() {
+    TandemNative.SceneAnimationSeen();
+  }
+  return wrappedMethod(stateContext, scriptInterface);
 }
 
 // A puppet swims and dives where its player does. An NPC whose head is

@@ -15,7 +15,10 @@
 //   it); its player actor's body sets (playerActors[].bodyCinematicAnimSets)
 //   say whether any is for the puppet's rig, but nothing plays a scene's
 //   animation on a puppet outside that scene: such a pose is registered as
-//   one we cannot play, and the puppet idles all the same.
+//   one we cannot play, and the puppet idles all the same;
+// - a scene's animation on V outside a workspot at any tier (tier 3: 47
+//   scenes), told by V's own game (PlayerState's kMoveSceneAnim): the same
+//   idle.
 //
 // What is never shown: a body posed by an animation made for another rig.
 // The host's V in a first-person-only workspot is watched through its eyes
@@ -49,6 +52,10 @@ struct PoseInput {
   bool shared{};       // we share its moment (it is the host, Spectator)
   bool spectate{true}; // tandem.ini spectate, and not declined
   bool rigKnown{true}; // the puppet's own rig was read
+  // A scene's animation plays on its V outside a workspot (its game's flag,
+  // movement.hpp kMoveSceneAnim): first person only in the whole game
+  // (§13.183), tier 3 too (47 scenes, q105's dollhouse), as tier 4.
+  bool sceneAnim{};
 };
 
 enum class Show : std::uint8_t {
