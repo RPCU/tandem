@@ -893,7 +893,10 @@ yes|no|ignore|sleep` (sleep: it goes to bed too, a sleep of its own to
   (default 15; 0: for good); `--contest duel|race|range` makes that a
   contest of a sort (a duel names the first NPC it knows as its opponent);
   `--activity-paired yes` says its V plays its half of a pair with an NPC
-  in that workspot (`fpp-poses.md`). A host story's `activity KIND [anchored]
+  in that workspot (`fpp-poses.md`). `--optics-look N` looks through
+  player N's optics at the same times (remote-views.md); its own view goes
+  every frame to whoever looks through it (the endpoint sends nothing
+  otherwise). A host story's `activity KIND [anchored]
 [lying] [frozen] [paired]` and `skip HOURS [wait|sleep|quest]` do the same.
   The game side: `tools/game.sh cmd skip ask HOURS`, `skip accept`, `skip
 decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
