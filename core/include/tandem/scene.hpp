@@ -11,6 +11,7 @@
 
 #include "tandem/protocol.hpp"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -35,6 +36,10 @@ struct PropSample {
   proto::NpcId holder{};
   proto::PlayerId holderPlayer{};
   bool leftHand{};
+  // Its grip (GripOf): where it sits against the hand's slot, if measured.
+  bool gripped{};
+  proto::Vec3 grip;
+  proto::Quat gripRotation;
 };
 
 // An item entity of the scene that nobody holds, where it is. `key` as a
@@ -52,6 +57,14 @@ struct PlaceSample {
 // ran longer ago than the plugin looks back).
 inline constexpr std::uint64_t kUnnamedScene = 1;
 
+// A fade the host's quest began (questSetFadeInOut_NodeType), as the quest
+// hook saw it run.
+struct FadeSample {
+  bool in{};                           // back to the picture (else to `color`)
+  std::array<std::uint8_t, 4> color{}; // RGBA
+  float seconds{};
+};
+
 // What the host's game knows now (sampled a few times a second).
 struct HostSample {
   std::uint64_t scene{}; // the scene resource playing (0: none; kUnnamedScene)
@@ -64,6 +77,11 @@ struct HostSample {
   std::vector<ActorSample> actors;
   std::vector<PropSample> props;
   std::vector<PlaceSample> placed;
+  // The scene system's section the host's scene entered last (its CName
+  // hash; 0: none heard) and when, host clock (0: now).
+  std::uint64_t section{};
+  std::uint64_t sectionUs{};
+  std::vector<FadeSample> fades; // begun since the last sample, oldest first
 };
 
 // A staging area that moved less than this, and not longer ago than
@@ -78,14 +96,17 @@ inline constexpr std::uint64_t kPlaceEveryUs = 500'000;
 inline constexpr float kCutSeconds = 0.4f;
 // A speaker's face is streamed this long after its line.
 inline constexpr std::uint64_t kSpeakerTailUs = 500'000;
+// A held prop's grip is said again once it moved this much in the hand.
+inline constexpr float kGripMoveMetres = 0.01f;
+inline constexpr float kGripTurnRadians = 0.05f;
 
 class Stage {
 public:
   // What to send for this sample (SceneState, SceneCast, SceneProp,
-  // ScenePlace), in order. A scene is announced at tier 2 and up, or with an
-  // actor: at tier 1 (full gameplay) with nobody to show there is nothing to
-  // replay. An unnamed sample keeps the play's name; a play with no name
-  // takes the first one seen; another name is another play.
+  // SceneGrip, ScenePlace, SceneSection, SceneLook), in order. A scene is announced at tier 2 and
+  // up, or with an actor: at tier 1 (full gameplay) with nobody to show there is nothing to replay.
+  // An unnamed sample keeps the play's name; a play with no name takes the first one seen; another
+  // name is another play.
   std::vector<proto::Message> Update(const HostSample &sample, std::uint64_t hostNowUs);
   // A voiced line begins. Nothing while no scene is announced and the line
   // is the scene's (a private scene's lines are its own); barks
@@ -120,6 +141,9 @@ private:
   };
   std::map<std::uint64_t, Placed> m_placed; // by the sample's key
   std::uint32_t m_propCount{};
+  std::map<std::uint32_t, proto::SceneGrip> m_grips; // by prop number, as last said
+  proto::SceneSection m_section;                     // as last said (section 0: none)
+  proto::SceneLook m_look;                           // as last said (play 0: none)
 };
 
 // ---- guest ----
@@ -145,6 +169,9 @@ struct Cue {
     PropGone,  // it is no longer there (prop)
     Place,     // a prop nobody holds is there, or moved (place)
     PlaceGone, // it is no longer there (place)
+    Grip,      // a held prop's grip, said or moved (grip)
+    Section,   // the scene entered a section (section; seconds: how long ago)
+    Look,      // a fade began (look)
   };
   Kind kind{};
   proto::SceneState state;
@@ -152,8 +179,24 @@ struct Cue {
   proto::SceneLine line;
   proto::SceneProp prop;
   proto::ScenePlace place;
+  proto::SceneGrip grip;
+  proto::SceneSection section;
+  proto::SceneLook look;
   float seconds{};
 };
+
+// A fade-out held at its colour longer than this after its end is let go
+// (no fade-in came: the host's quest faded in some way we do not see).
+inline constexpr float kFadeHoldSeconds = 10.f;
+// What to draw over a watcher's view at a moment: the fade.
+struct LookNow {
+  float fade{}; // its opacity, 0 to 1
+  std::array<std::uint8_t, 3> color{};
+};
+// The host's SceneLook at host clock `nowUs`: a fade-out goes from clear to
+// its colour over its seconds and holds (at most kFadeHoldSeconds), a
+// fade-in from its colour back.
+LookNow LookAt(const proto::SceneLook &look, std::uint64_t nowUs);
 
 class Replay {
 public:
@@ -179,6 +222,13 @@ public:
   const proto::ScenePlace *PlaceOf(std::uint32_t prop) const;
   // An actor (or a V, with npc 0) holds a prop now.
   bool Holds(proto::NpcId npc, proto::PlayerId player) const;
+  // A held prop's grip (null: none said).
+  const proto::SceneGrip *GripOf(std::uint32_t prop) const;
+  // The section the scene is in (section 0: none said) and how long since.
+  const proto::SceneSection &Section() const { return m_section; }
+  float SectionSeconds(std::uint64_t hostNowUs) const;
+  // What to draw over a watcher's view now (nothing while no scene is on).
+  LookNow Look(std::uint64_t hostNowUs) const;
 
 private:
   void StopVoices(std::vector<Cue> &out, bool sceneOnly);
@@ -193,8 +243,29 @@ private:
   std::map<std::uint64_t, Spoken> m_lines;
   std::map<std::uint32_t, proto::SceneProp> m_props;   // held now, by prop number
   std::map<std::uint32_t, proto::ScenePlace> m_placed; // set down now, by prop number
+  std::map<std::uint32_t, proto::SceneGrip> m_grips;   // held props' grips, by prop number
+  proto::SceneSection m_section;
+  proto::SceneLook m_look;
   std::uint32_t m_stale{};
 };
+
+// ---- a held prop's grip ----
+
+// A place and an orientation: a slot's or an item's in the world, or one
+// against another.
+struct Placement {
+  proto::Vec3 position;
+  proto::Quat orientation;
+};
+// Host: where `item` sits against the hand's `slot` (both in the world).
+// None: farther than proto::kGripMaxMetres (it is no grip), or a slot with
+// no orientation.
+std::optional<Placement> GripOf(const Placement &slot, const Placement &item);
+// Guest: the local transform to give the item's root component so that it
+// sits at `wanted` against the slot (the host's grip) when it sits at `now`
+// against it with `local` (the component's local transform now): local ·
+// now⁻¹ · wanted. The component's parent binding stays as it is.
+Placement GripLocal(const Placement &local, const Placement &now, const Placement &wanted);
 
 // ---- the scene's streams share one budget (host) ----
 
