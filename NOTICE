@@ -66,9 +66,10 @@ nixpkgs CA certificates (MPL-2.0).
     https://github.com/doctest/doctest            LICENSE.txt
     In: tandem-tests only.
 
-  redscript's compiler (scc) is built by nix/redscript.nix to check
-  tandem's scripts as the game would (MIT, jac3km4/redscript). Players get
-  redscript's own release in tandem's zip (section 3).
+  redscript's compiler (scc, 0.5.32 and 1.0.5) is built by
+  nix/redscript.nix to check tandem's scripts as the game would (MIT,
+  jac3km4/redscript). Players get redscript's own release in tandem's zip
+  (section 3).
 
 
 3. Mods tandem needs at run time, shipped in its release zip
@@ -76,10 +77,8 @@ nixpkgs CA certificates (MPL-2.0).
 
 The release zip installs them beside tandem, in the game's folder layout,
 each with its own licence files in its folder. tandem calls their public
-interfaces. Built by tandem from the source pinned in deps/npins with the
-patches in deps/<name>/patches (docs/architecture/deps.md says what each
-patch changes and why; the main ones port the RED4ext.SDK they build
-against to game patch 2.51):
+interfaces. Their authors' official releases, unchanged (the zips pinned
+in deps/npins, docs/architecture/deps.md):
 
   RED4ext    (MIT, Octavian Dima)   bin/x64/winmm.dll, red4ext/RED4ext.dll:
                                     loads tandem.dll
