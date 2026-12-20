@@ -273,7 +273,8 @@ public class TandemNpcAnimProxy {
 // entry of its tree. While it plays, tandem's controller keeps still (the
 // workspot places the body); when the one it follows gets up, the body
 // plays the exit. `hold`: the puppet id this holds while it plays (0: the
-// caller holds it).
+// caller holds it). An entry under 0: the tree plays from its start, never
+// jumped (an idle of ours, with no owner's entry to follow).
 public class TandemSpot {
   // 0 out, 1 entering (since `since`), 2 in, 3 leaving.
   public let state: Int32;
@@ -322,7 +323,11 @@ public class TandemSpot {
       case 1:
         if workspots.IsActorInWorkspot(body) {
           this.state = 2;
-          workspots.SendJumpCommandEnt(body, entry, true);
+          // An entry under 0: none to follow (an idle of ours, Activities.
+          // reds), the tree plays from its start.
+          if entry >= 0 {
+            workspots.SendJumpCommandEnt(body, entry, true);
+          }
           this.entry = entry;
           this.jumpedAt = now;
           TandemNative.Log(s"\(label) in workspot \(want), entry \(this.entry)");
@@ -350,7 +355,9 @@ public class TandemSpot {
         if entry != this.entry {
           this.entry = entry;
           this.jumpedAt = now;
-          workspots.SendJumpCommandEnt(body, this.entry, false);
+          if entry >= 0 {
+            workspots.SendJumpCommandEnt(body, this.entry, false);
+          }
           break;
         }
         // Kept at the owner's entry: played once from its start, the copy's
@@ -358,7 +365,7 @@ public class TandemSpot {
         // (22 copies stood up by themselves in 70 s, 2026-11-23). Jumped to
         // the same entry again before it can (the game's own blend), as the
         // owner's spot keeps the owner there.
-        if now - this.jumpedAt >= this.Period() || now < this.jumpedAt {
+        if this.entry >= 0 && (now - this.jumpedAt >= this.Period() || now < this.jumpedAt) {
           this.jumpedAt = now;
           workspots.SendJumpCommandEnt(body, this.entry, false);
         }

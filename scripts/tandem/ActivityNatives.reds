@@ -112,6 +112,10 @@ public native class TandemActivity extends IScriptable {
   // Our clock jumped with no wheel: a bed's sleep (asked) or the story's
   // (said): core activity::JumpIsSleep.
   public static native func JumpIsSleep(inWorkspot: Bool, apartmentScene: Bool, otherScene: Bool) -> Bool;
+  // A busy player's puppet, the workspot it plays (0: none): its own, or a
+  // tablet's idle at a screen or a minigame whose poses stop (core
+  // activity::ShownWorkspotOf).
+  public static native func ShownWorkspot(kind: Int32, flags: Int32, workspot: Uint64) -> Uint64;
 }
 
 // A racer's crossing of its checkpoints: how many, when the last, from

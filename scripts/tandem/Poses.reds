@@ -143,11 +143,12 @@ public class TandemFppPoses {
       }
     }
     // Its workspot, as Activities.reds plays it (a workspot, a bed, a
-    // minigame, a shop).
+    // minigame, a shop; a tablet's idle at a screen or a minigame whose
+    // poses stop).
     let workspot = 0ul;
     for state in states {
-      if state.player == body.player && (state.kind == 1 || state.kind == 2 || state.kind == 4 || state.kind == 5) {
-        workspot = state.workspot;
+      if state.player == body.player {
+        workspot = TandemActivity.ShownWorkspot(state.kind, state.flags, state.workspot);
       }
     }
     // While its rig is still being looked for, a workspot is not read: it
