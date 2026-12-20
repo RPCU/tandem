@@ -328,7 +328,9 @@ Not built, in the order I would do them:
 - Windows broken by a hit (the message carries them; no script reads a
   vehicle's glass, which shatters in the engine's own physics: which pane a
   hit broke is for the game to show, so a window broken on one screen
-  stays whole on the others).
+  stays whole on the others). A copy's pane can be broken by name
+  (`VehicleGlassDestructionEvent`, research `vehicles.md` §13.401); what is
+  missing is the owner's read of which pane its engine broke.
 - Quickhacks on vehicles stay `VehicleHack` (`combat.md`); a remote
   driver's car-to-NPC rams by an AI car (a guest's Delamain) are the ride's
   game's like any car.
