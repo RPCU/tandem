@@ -1641,3 +1641,38 @@ asked for by name): the seek is Wwise's.
   playing id. Whether the radio's songs are posted with a readable point
   is not yet seen in game: if not, the read fails and the song plays
   from its own point (`radio song unmatched`). [2.51-offline]
+### 13.410 Where a body rides in a vehicle: the `trunk_body` occupant slot, absent from the AVs, the bikes, the Basilisk and three cars in four (2026-12-20, the 2.51 archives read with `tools/archive/rdar.py`, the 2.51 TweakDB with `tools/archive/tweakdb.py`, the RTTI dump of 2.51, final.reds 2.51; not run)
+
+- **The slot is an occupant slot.** A vehicle template's
+  `gameOccupantSlotComponent` named `OccupantSlots` (a subclass of
+  `entSlotComponent`, RTTI: `slots`, `fallbackSlots`, and its own
+  `slotData`) lists the seats and, on some vehicles, `trunk_body`: the
+  Archer Hella's (`v_standard2_archer_hella_player`) holds
+  `seat_front_left`, `seat_front_right`, `seat_back_left`,
+  `seat_back_right`, `trunk_body`, each with a `gameOccupantSlotData`
+  (workspot, role `Passenger`). Vanilla mounts a disposed body there
+  (`VehicleComponent.MountEntityToSlot`, final.reds 2.51:64270, with
+  `preservePositionAfterMounting`) and offers the disposal only when
+  `VehicleDataPackage_Record.CanStoreBody()` (:145024). [2.51-offline]
+- **Who has it.** Read from the templates' compiled data (the slot's name
+  among the package's names): of the Excalibur
+  (`Vehicle.av_rayfield_excalibur`) and the Manticore
+  (`Vehicle.av_militech_manticore`), both four-seat AVs, the Basilisk
+  (`Vehicle.v_militech_basilisk`: four seats and `gunner_back_left`) and the
+  Quadra Type 66, none. Of 65 vehicle templates drawn at random among the
+  356 the TweakDB's vehicle records name (61 found in the archives): 20 of
+  the 24 whose records set `canStoreBody` hold it, 3 of the 37 that do not
+  (no bike among them). So `canStoreBody` is not the slot: a script reads
+  the slot itself. Of 1253 car records, 412 set `canStoreBody`; no bike
+  record does. [2.51-offline]
+- **Read from a script**: `SlotComponent.GetSlotTransform(slot, out
+transform)` (final.reds 2.51:127301; native on `entSlotComponent`) on
+  the vehicle's `OccupantSlots` component answers false for a slot it does
+  not have; `VehicleComponent.HasSlot` (:62110) reads only the seat set
+  record, never `trunk_body`. [2.51-offline]
+- Used: core `story::CarryWay`, `Spectate.reds` `ChooseCarry` (a watching
+  guest's V in the host's vehicle: mounted to `trunk_body` when the copy
+  has it free, else placed at its first seat slot each check);
+  `Vehicles.reds` `OccupantSlot`; scenarios `spectate-ride`,
+  `spectate-ride-av`. Whether the mount on `trunk_body` holds a player
+  (not a dead NPC) on a moving car stays [unverified] (§13.27).
