@@ -46,6 +46,10 @@ struct TandemCoopRules : Red::IScriptable {
     return coopmenu::StatusLine(role, state);
   }
 
+  static std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {
+    return coopmenu::RecentRow(presence, reach);
+  }
+
   RTTI_IMPL_TYPEINFO(TandemCoopRules);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -91,6 +95,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
   RTTI_METHOD(Up);
   RTTI_METHOD(Entries);
   RTTI_METHOD(StatusLine);
+  RTTI_METHOD(RecentRow);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {

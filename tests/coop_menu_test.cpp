@@ -80,3 +80,13 @@ TEST_CASE("coop menu: the status line") {
   CHECK(coopmenu::StatusLine(2, 2) == 7);
   CHECK(coopmenu::StatusLine(0, 3) == 8);
 }
+
+TEST_CASE("co-op menu: a recent host's row, by the relay's word or its address's probe") {
+  // RecentRow(presence, reach)
+  CHECK(coopmenu::RecentRow(-1, -1) == 0); // nothing known: its plain label
+  CHECK(coopmenu::RecentRow(2, -1) == 1);
+  CHECK(coopmenu::RecentRow(1, -1) == 2);
+  CHECK(coopmenu::RecentRow(0, -1) == 3);
+  CHECK(coopmenu::RecentRow(-1, 0) == 3); // its probe unanswered: offline
+  CHECK(coopmenu::RecentRow(-1, 1) == 4);
+}

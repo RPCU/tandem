@@ -112,6 +112,9 @@ public class TandemMenuItem extends PauseMenuListItemData {
   // offline, -1 not known).
   public let hostId: String;
   public let presence: Int32;
+  // A recent host by address alone: its probe (AddressReachable: 1 answered,
+  // 0 not: picking it loads nothing, -1 not known).
+  public let reach: Int32;
 }
 
 // What both menus show of the session, and the in-game notices.
@@ -680,12 +683,13 @@ public class TandemCoopMenu {
         }
         // Its state, from the relay, once it answered (QueryPresence).
         let presence = StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) : -1;
-        if presence == 2 {
-          label = TandemText.F("Menu-RecentJoinable", host.name);
-        } else if presence == 1 {
-          label = TandemText.F("Menu-RecentOnline", host.name);
-        } else if presence == 0 {
-          label = TandemText.F("Menu-RecentOffline", host.name);
+        // One by address alone (no ID: it does not host on a relay): its
+        // probe (never "joinable": that is the relay's word).
+        let reach = StrLen(host.hostId) == 0 && StrLen(host.code) == 0 ? TandemNative.AddressReachable(host.address, host.port) : -1;
+        let row = TandemCoopRules.RecentRow(presence, reach);
+        let keys = ["", "Menu-RecentJoinable", "Menu-RecentOnline", "Menu-RecentOffline", "Menu-RecentReachable"];
+        if row > 0 {
+          label = TandemText.F(keys[row], host.name, address);
         }
         let item = this.Add("", TandemCoopAction.JoinRecent, label);
         item.target = address;
@@ -694,6 +698,7 @@ public class TandemCoopMenu {
         item.hostName = host.name;
         item.hostId = host.hostId;
         item.presence = presence;
+        item.reach = reach;
       }
     } else if Equals(this.page, TandemCoopPage.Settings) {
       this.sessionNow = inSession || TandemNative.IsStarted();
@@ -800,7 +805,8 @@ public class TandemCoopMenu {
       let sum = 0;
       let recent = TandemNative.RecentHosts();
       for host in recent {
-        sum = sum * 4 + (StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) + 1 : 0);
+        let state = StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) + 1 : TandemNative.AddressReachable(host.address, host.port) + 1;
+        sum = sum * 4 + state;
       }
       return sum;
     }
@@ -1091,8 +1097,9 @@ public class TandemCoopMenu {
       return false;
     }
     this.switching = false;
-    // The Join list opens: the relay asked about its hosts once (each
-    // answer rebuilds it: the menus' tick, Offered).
+    // The Join list opens: the relay asked about its hosts once, those by
+    // address alone probed (each answer rebuilds it: the menus' tick,
+    // Offered).
     if Equals(this.nextPage, TandemCoopPage.Join) && NotEquals(this.page, TandemCoopPage.Join) {
       TandemNative.QueryPresence();
     }
@@ -1588,6 +1595,11 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
       // Joined by a code: today's, asked for (the last one as the empty answer).
       this.m_tandem.lastCode = item.code;
       this.TandemAskCodeOf();
+    } else if item.reach == 0 {
+      // By address, and its probe went unanswered: no save is loaded for a
+      // host that is not there (tried again when the Join list opens).
+      TandemNative.Log(s"coop: main menu: \(item.hostName) at \(item.target) did not answer its probe: not loading");
+      GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.F("Popup-HostUnreachable", item.hostName, item.target), GenericMessageNotificationType.OK);
     } else {
       this.m_tandem.target = item.target;
       this.TandemGo(TandemCoopPage.Save);
@@ -2251,6 +2263,10 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
       this.m_tandem.lastCode = item.code;
       this.m_tandem.inputToken = GenericMessageNotification.ShowInput(this, TandemText.Get("Menu-Join"), TandemCoop.CodeOfPrompt(this.m_tandem), GenericMessageNotificationType.ConfirmCancel);
       this.m_tandem.inputToken.RegisterListener(this, n"OnTandemAddress");
+    } else if item.reach == 0 {
+      // By address, its probe unanswered: our session stays as it is.
+      TandemNative.Log(s"coop: pause menu: \(item.hostName) at \(item.target) did not answer its probe: not joining");
+      GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.F("Popup-HostUnreachable", item.hostName, item.target), GenericMessageNotificationType.OK);
     } else {
       system.CoopJoin(item.target);
       this.TandemGo(TandemCoopPage.Coop);

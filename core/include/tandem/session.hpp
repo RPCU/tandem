@@ -93,6 +93,11 @@ public:
   // The host of a session on a relay, by its secret or join code. Reported
   // Disconnected, with a reason, when the relay refuses or does not answer;
   // the relay and then the host each get `timeout` to answer.
+  // Whether a host at `host:port` answers an ENet connect within `timeout`
+  // (the co-op menu's online state of a host joined by address; blocking,
+  // off the game thread). Nothing is said: the host sees a connection that
+  // closes before its Hello.
+  static bool Probe(const std::string &host, std::uint16_t port, std::chrono::milliseconds timeout);
   static std::unique_ptr<Session> ConnectRelay(const RelayOptions &relay, std::string &error,
                                                std::chrono::milliseconds timeout = kDefaultTimeout);
 
