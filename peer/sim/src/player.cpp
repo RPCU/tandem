@@ -383,6 +383,8 @@ std::optional<p::Vec3> SimV::NearTurret(const Scene &scene) const {
   for (const auto &place : FieldTurrets(m_config.start)) {
     if (Distance(place, m_body.position) > 50.f)
       continue;
+    if (devices::PlaceKey(place) == m_refusedTurret && m_lastUs < m_refusedUntilUs)
+      continue; // refused it a moment ago
     // Another V holds it: chaos goes for that one first (the host refuses it).
     const bool held = scene.turrets.contains(devices::PlaceKey(place));
     if (held && m_persona.worstMoments)
@@ -2162,6 +2164,10 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           // Another V holds it: our game lets go at once.
           if (e.busy.entity == m_turret && m_turret != 0 && !m_turretRefused) {
             m_turretRefused = true;
+            // Not that one again a while: chaos would claim it straight back
+            // (the referee's authority.turret-taken).
+            m_refusedTurret = e.busy.entity;
+            m_refusedUntilUs = nowUs + 10 * kSecond;
             Hit("v.turret-refused");
           }
         } else if constexpr (std::is_same_v<E, events::TrafficLeft>) {
@@ -2232,19 +2238,20 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             if (devices::PlaceKey(turret) == e.hands.entity)
               place = turret;
           // From as far as it looks for a turret (NearTurret); chaos drops
-          // whatever it does on foot for it. The host's first hands we see
-          // are the turret race's: answered at once, from 80 m, whatever we
-          // do on foot but a takedown. The host's refusal, TurretBusy,
+          // whatever it does on foot but a takedown for it. The host's first
+          // hands we see are the turret race's: answered at once, from 80 m,
+          // whatever we do on foot. The host's refusal, TurretBusy,
           // crosses in a fuzz run's shards (sim.md, the every-type gate).
           const bool race =
               !m_turretAnswered && scene.self != scene.host && e.hands.player == scene.host;
           const bool idle = m_task.goal == Goal::Follow || m_task.goal == Goal::Wander;
           const bool onFoot = m_self.life == p::Life::Up && m_self.seat.vehicle == 0 && !m_paused &&
                               m_self.place == p::Place::City;
-          const bool free =
-              onFoot && (idle || ((race || m_persona.worstMoments) &&
-                                  m_task.goal != Goal::Takedown && m_task.goal != Goal::Turret));
+          const bool free = onFoot && (idle || race ||
+                                       (m_persona.worstMoments && m_task.goal != Goal::Takedown &&
+                                        m_task.goal != Goal::Turret));
           if (!place || !free || m_persona.Weight(Goal::Turret) <= 0.f ||
+              (e.hands.entity == m_refusedTurret && nowUs < m_refusedUntilUs) ||
               Distance(*place, m_body.position) > (race ? 80.f : 50.f))
             return;
           if (!race) {

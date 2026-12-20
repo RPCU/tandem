@@ -201,6 +201,7 @@ private:
   std::uint64_t m_turret{}, m_nextHandsUs{};
   std::uint64_t m_turnUs{}; // when another's turret may tempt us again
   bool m_turretRefused{};
+  std::uint64_t m_refusedTurret{}, m_refusedUntilUs{}; // the turret refused us, till when
   bool m_turretRaced{};    // the host's turret race, tried once a guest is near
   bool m_turretRace{};     // ...and run now: its turret held a while in real time
   bool m_turretAnswered{}; // a guest's: the race answered (its first sight of the host's hands)
