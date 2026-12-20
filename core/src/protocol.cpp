@@ -144,6 +144,25 @@ bool Fits(const OpticsView &view) {
          std::isfinite(c.position.y) && std::isfinite(c.position.z);
 }
 
+bool Fits(const SceneSection &section) { return section.play != 0 && section.section != 0; }
+
+bool Fits(const SceneGrip &grip) {
+  const auto &o = grip.offset;
+  const auto &q = grip.rotation;
+  if (grip.play == 0 || grip.prop == 0 || !std::isfinite(o.x) || !std::isfinite(o.y) ||
+      !std::isfinite(o.z) || !std::isfinite(q.i) || !std::isfinite(q.j) || !std::isfinite(q.k) ||
+      !std::isfinite(q.r))
+    return false;
+  const float length = std::sqrt(q.i * q.i + q.j * q.j + q.k * q.k + q.r * q.r);
+  return o.x * o.x + o.y * o.y + o.z * o.z <= kGripMaxMetres * kGripMaxMetres &&
+         std::fabs(length - 1.f) <= 0.01f;
+}
+
+bool Fits(const SceneLook &look) {
+  return look.play != 0 && look.fade <= kFadeIn && look.fadeSeconds >= 0.f &&
+         look.fadeSeconds <= kMaxFadeSeconds;
+}
+
 bool Fits(const NpcDefeat &defeat) {
   return defeat.npc != 0 && defeat.by != kNoPlayer && defeat.by <= kMaxPlayerId;
 }
@@ -825,6 +844,12 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *optics = std::get_if<OpticsView>(&message); optics && !Fits(*optics))
     return std::nullopt;
+  if (const auto *section = std::get_if<SceneSection>(&message); section && !Fits(*section))
+    return std::nullopt;
+  if (const auto *grip = std::get_if<SceneGrip>(&message); grip && !Fits(*grip))
+    return std::nullopt;
+  if (const auto *look = std::get_if<SceneLook>(&message); look && !Fits(*look))
+    return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
   if (const auto *listen = std::get_if<ListenScene>(&message); listen && !Fits(*listen))
@@ -1042,6 +1067,7 @@ bool IsStory(const Message &message) {
          std::holds_alternative<NoReturn>(message) ||
          std::holds_alternative<QuestObjectives>(message) ||
          std::holds_alternative<StoryProgress>(message) ||
+         (message.index() >= kId<SceneSection> && message.index() <= kId<SceneLook>) ||
          (message.index() >= kId<SceneState> && message.index() <= kId<SceneLine>) ||
          std::holds_alternative<VehicleUnlock>(message);
 }
@@ -1282,7 +1308,10 @@ const char *NameOfKind(std::size_t kind) {
                                    "PlayerAway",
                                    "DeathPose",
                                    "HackDone",
-                                   "OpticsView"};
+                                   "OpticsView",
+                                   "SceneSection",
+                                   "SceneGrip",
+                                   "SceneLook"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }
