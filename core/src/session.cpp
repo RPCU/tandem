@@ -593,6 +593,11 @@ void Session::NewRelayCode() {
     m_impl->relay->NewCode();
 }
 
+void Session::SetRelayListing(std::optional<RelayListing> listing) {
+  if (m_impl->relay)
+    m_impl->relay->SetListing(std::move(listing));
+}
+
 std::uint16_t Session::LocalPort() const {
   if (m_impl->offline)
     return 0;

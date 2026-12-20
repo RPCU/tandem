@@ -562,6 +562,8 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
     Recording::Get().SetEnabled(config.recorder);
   if (key == "direct")
     directOn = config.direct;
+  if (key == "lobby")
+    lobbyPublic = config.lobbyPublic;
   if (key == "link" || key == "pings")
     ConfigureComms(config);
   // A host's rule changed in the pause menu: sent at once (the scripts'
