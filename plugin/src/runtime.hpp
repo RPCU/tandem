@@ -344,6 +344,9 @@ public:
   net::HostPresence PresenceOf(const net::HostId &id) const;
   // 1 an address host answered its probe, 0 it did not, -1 not probed yet.
   std::int32_t ReachableOf(const std::string &address, std::uint16_t port) const;
+  // One address probed now, on a thread of its own (an address typed in the
+  // main menu): ReachableOf is -1 until it answered or timed out.
+  void ProbeAddress(std::string address, std::uint16_t port);
 
   // tandem-relay, net thread -> game thread: the host's join code to show
   // ("K7Q-2M9", "" none yet or no relay) and what the link is doing (""
@@ -992,6 +995,10 @@ private:
   std::map<std::pair<std::string, std::uint16_t>, bool> m_reachable;
   std::jthread m_presenceThread;
   std::atomic<bool> m_presenceBusy{false};
+  // ProbeAddress's queue (m_presenceLock) and its thread.
+  std::vector<std::pair<std::string, std::uint16_t>> m_probeQueue;
+  bool m_probing{false}; // m_presenceLock
+  std::jthread m_probeThread;
   mutable std::mutex m_compatLock;
   std::vector<std::string> m_differences; // m_compatLock
   proto::Body m_body{};                   // m_lock: the last Start's
