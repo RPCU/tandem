@@ -48,8 +48,10 @@
     (`consistency.md`).
   - Not yet verified in game: scenarios `story-worlds` (a scripted host's
     dives, as a guest), `elsewhere-dive` (our V's, as host, with
-    `tools/game.sh cmd elsewhere test PLACE|off` and a teleport). Open: the
-    signals of the Phantom Liberty Blackwall and Songbird sequences, and of
-    Mikoshi (§13.18), the guest following a host's dive (built: it
+    `tools/game.sh cmd elsewhere test PLACE|off` and a teleport). The
+    Phantom Liberty Blackwall and Songbird sequences and Mikoshi carry no
+    signal of another world (no tagged effect, district or replacer but
+    Johnny's in q116): each is a scene, watched as a moment (research
+    §13.393). Open: the guest following a host's dive (built: it
     watches through the host's camera, `story.md`, "Spectating", reason b, with no notice of its own: this one says it), Johnny's look on the puppet, a fade on the
     puppet instead of a cut.
