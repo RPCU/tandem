@@ -127,6 +127,8 @@ SpeedExitingEvents < ExitingEvents < ExitingEventsBase < VehicleEventsTransition
 StatusEffectManagerComponent < AIMandatoryComponents < AIRelatedComponents < ScriptableComponent < GameComponent < IComponent < IScriptable
 StimBroadcasterComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 SwimmingDecisions < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
+SystemCollapseLifetimeEffector < Effector < IScriptable
+SystemCollapseModifyRevealBarEffector < Effector < IScriptable
 TakedownGameEffectHelper < IScriptable
 TakedownReleasePreyEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 TakedownUtils < IScriptable
