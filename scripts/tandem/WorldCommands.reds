@@ -320,6 +320,13 @@ public abstract class TandemWorldCommands {
         hit.attackData.SetSource(striker);
         hit.attackData.SetInstigator(striker);
         hit.attackData.SetAttackDefinition(IAttack.Create(context));
+        if byNpc {
+          // Forced whatever the two think of each other: the pipeline drops
+          // a hit between friends before its damage (CheckForQuickExit), and
+          // the nearest NPC we run may be no enemy of the proxy's
+          // (regions-npc-fight, 2026-12-20). A real one fights only enemies.
+          hit.attackData.AddFlag(hitFlag.FriendlyFire, n"tandem_test");
+        }
         GameInstance.GetDamageSystem(system.GetGameInstance()).QueueHitEvent(hit, target);
         TandemNative.Log(s"npc punch: \(EntityID.ToDebugStringDecimal(target.GetEntityID())) \(TandemNames.Of(target.GetRecordID()))\(byNpc ? s" by our npc \(system.SharedNpcOf(striker.GetEntityID()))" : "")");
       } else {
