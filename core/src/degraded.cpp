@@ -132,6 +132,8 @@ constexpr Info kCatalogue[] = {
     {"v slowed as entity", Degraded, Fallback,
      "our V is slowed as an entity, not by the player's own time factor"},
     {"radio not matched", Degraded, Fallback, "a car's radio would not take its driver's station"},
+    {"radio song unmatched", Degraded, Fallback,
+     "a car's song plays from another point than its driver's"},
     {"device not matched", Degraded, Fallback, "a device would not become what the host has"},
     {"device not recorded", Degraded, Fallback,
      "the session's record of devices is full: a new one is each game's own"},
@@ -229,6 +231,11 @@ constexpr Info kCatalogue[] = {
     {"vehicle turret aim", Degraded, State,
      "a vehicle's own guns turn to a remote gunner's aim only when they fire; between shots "
      "they follow their driver's camera"},
+    // A car radio's song point read and set through the sound engine
+    // (engine/radio_song.cpp).
+    {"radio song position", Degraded, State,
+     "a passenger hears the driver's song from where its own game starts it, not at the "
+     "driver's point"},
     // A proxy's own shots reaching a guest's V (Shots.reds, SayRounds).
     {"shot rounds", Degraded, State,
      "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "

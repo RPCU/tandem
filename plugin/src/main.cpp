@@ -14,6 +14,7 @@
 #include "engine/pose.hpp"
 #include "engine/posestream.hpp"
 #include "engine/quests.hpp"
+#include "engine/radio_song.hpp"
 #include "engine/riders.hpp"
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
@@ -334,6 +335,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // a remote gunner's point is written (engine/turret.cpp, vehicles.md
     // §13.403). A pass-through until a gunner aims.
     const auto turretAim = engine::InstallTurretAim(sdk, handle);
+    // Every platform: the sound engine's PostEvent, to read and set the
+    // point of a car radio's song (engine/radio_song.cpp, vehicles.md
+    // §13.405). A pass-through that keeps the readable sounds' ids.
+    const auto radioSong = engine::InstallRadioSong(sdk, handle);
     sdk->gameStates->Add(handle, RED4ext::EGameStateType::Running, &g_running);
     engine::AskVehicleMove(runtime.config.vehicleMove);
     if (runtime.config.pose)
@@ -397,12 +402,13 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
           "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
-          "partner riders {}; turret aim {}",
+          "partner riders {}; turret aim {}; radio song {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
               : std::format("co-op at load as {}", NameOf(runtime.config.role)),
           hooks, runtime.config.recorder ? "on" : "off", guard, dismemberment, slide,
-          vehicleTeleport, forceGuard, targeting, crowdSpawn, nodeProps, partnerRiders, turretAim);
+          vehicleTeleport, forceGuard, targeting, crowdSpawn, nodeProps, partnerRiders, turretAim,
+          radioSong);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;
@@ -422,6 +428,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveCrowdSpawnHook(g_sdk, handle);
     engine::RemovePartnerRiders(g_sdk, handle);
     engine::RemoveTurretAim(g_sdk, handle);
+    engine::RemoveRadioSong(g_sdk, handle);
     engine::RemoveNodePropHooks(g_sdk, handle);
     engine::RemovePoseStream(g_sdk, handle);
     engine::RemoveTrace(g_sdk, handle);

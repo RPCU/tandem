@@ -19,6 +19,7 @@
 #include "posestream.hpp"
 #include "prefabs.hpp"
 #include "quests.hpp"
+#include "radio_song.hpp"
 #include "ragdoll.hpp"
 #include "rarity.hpp"
 #include "riders.hpp"
@@ -89,6 +90,7 @@ constexpr std::string_view kOrder[] = {
     feature::kTargetingGuard,
     feature::kRainWetness,
     feature::kVehicleTurretAim,
+    feature::kRadioSongPosition,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -277,6 +279,7 @@ void CheckAccess() {
   CheckRarity();
   CheckWeather();
   CheckTurretAim();
+  CheckRadioSong();
   CheckActivityMarks();
   CheckPoseData();
   CheckSceneTest();

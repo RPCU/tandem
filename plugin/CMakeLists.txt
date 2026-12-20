@@ -130,6 +130,7 @@ add_library(tandem SHARED
   src/engine/ragdoll.cpp
   src/engine/rarity.cpp
   src/engine/turret.cpp
+  src/engine/radio_song.cpp
   src/engine/weather.cpp
   src/engine/scenetest.cpp
   src/engine/vehiclemove.cpp

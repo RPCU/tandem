@@ -13,8 +13,11 @@
 // ToggleRadioReceiver / SetRadioReceiverStation natives. The pocket radio
 // (PlayerPuppet.GetPocketRadio) goes quiet under a restriction and comes
 // back with its station when the restriction is lifted. No playback position
-// is exposed: the station is synced, and the driver's song is asked for on
-// ours (AudioSystem.RequestSongOnRadioStation) when it differs.
+// is exposed to scripts: the station is synced, the driver's song is asked
+// for on ours (AudioSystem.RequestSongOnRadioStation) when it differs, and
+// its point is read on the driver's game and set on ours through the sound
+// engine (TandemNative.RadioSongMs, SeekRadioSong: engine/radio_song.cpp,
+// research vehicles.md §13.405).
 
 public class TandemRadio {
   private let m_game: GameInstance;
@@ -26,6 +29,10 @@ public class TandemRadio {
   private let m_sentStation: Int32;
   private let m_sentTrack: CName;
   private let m_stationSince: Float;
+  // Whether the song's point went with it (read from the sound engine), and
+  // how many more looks to read it.
+  private let m_sentPoint: Bool;
+  private let m_pointLooks: Int32;
   private let m_riders: Int32;
   // Passenger: the car copy we ride in, its driver, the driver's radio as of
   // RemoteRadioChanges m_applied, retries left, the song asked for.
@@ -40,6 +47,10 @@ public class TandemRadio {
   private let m_ownPick: Bool;
   private let m_requestedTrack: CName;
   private let m_requestedAt: Float;
+  // The driver's song whose point ours was set to (or given up on), and
+  // how many more looks to read ours.
+  private let m_pointTrack: CName;
+  private let m_pointTries: Int32;
   private let m_pocketBlocked: Bool;
   // Copies whose radio we turned off, for the log (once each).
   private let m_silenced: array<EntityID>;
@@ -107,21 +118,33 @@ public class TandemRadio {
     let trackChanged = NotEquals(track, this.m_sentTrack);
     let gotIn = riders > this.m_riders;
     this.m_riders = riders;
-    if !stationChanged && !trackChanged && !gotIn {
+    // The song's point, once the sound engine plays it (a few looks after
+    // its name changes): sent again when it was not yet.
+    let pointLate = on && IsNameValid(track) && !this.m_sentPoint && this.m_pointLooks > 0;
+    if !stationChanged && !trackChanged && !gotIn && !pointLate {
       return;
     }
+    let songMs = on && IsNameValid(track) ? TandemNative.RadioSongMs(car) : -1;
+    if stationChanged || trackChanged {
+      this.m_pointLooks = 8;
+    }
+    if songMs < 0 && !stationChanged && !trackChanged && !gotIn {
+      this.m_pointLooks -= 1;
+      return;
+    }
+    this.m_sentPoint = songMs >= 0;
     // A new song on a station we have been on for a while: it begins now.
     // (Right after tuning in, the name read may still be the last station's.)
     let started = trackChanged && !stationChanged && IsNameValid(track) && now - this.m_stationSince > 2.0;
     if stationChanged {
       this.m_stationSince = now;
     }
-    TandemNative.SendVehicleRadio(on, station, track, started);
+    TandemNative.SendVehicleRadio(on, station, track, started, songMs);
     this.m_sent = true;
     this.m_sentOn = on;
     this.m_sentStation = station;
     this.m_sentTrack = track;
-    TandemNative.Log(s"radio: our car's radio sent: \(TandemRadio.Describe(on, station))\(gotIn ? ", a passenger got in" : "")\(started ? ", a new song" : "")");
+    TandemNative.Log(s"radio: our car's radio sent: \(TandemRadio.Describe(on, station))\(gotIn ? ", a passenger got in" : "")\(started ? ", a new song" : "")\(songMs >= 0 ? s", its song at \(songMs) ms" : "")");
   }
 
   // A station every game has: one of the game's own (a mod's come after).
@@ -147,6 +170,7 @@ public class TandemRadio {
       this.m_rideDriver = driver;
       this.m_applied = -1;
       this.m_requestedTrack = none;
+      this.m_pointTrack = none;
       this.BlockPocket(true);
       TandemNative.Log(s"radio: riding in player \(driver)'s car: our pocket radio quiet");
     }
@@ -210,6 +234,7 @@ public class TandemRadio {
     }
     if wantOn && matches {
       this.FollowSong(car, driver, wantStation, now);
+      this.FollowPoint(car, driver);
     }
   }
 
@@ -246,6 +271,40 @@ public class TandemRadio {
     this.m_requestedAt = now;
     let when = age >= 0.0 ? s"it began \(age) s ago for them" : "its start unknown";
     TandemNative.Log(s"radio: asked for the driver's song \(NameToString(track)) on \(NameToString(name)) (\(when))");
+  }
+
+  // The driver's song, once ours plays it, moved to the driver's point
+  // (their start on the host clock, from their sound engine's point): once
+  // per song, when ours is 1.5 s off or more.
+  private func FollowPoint(car: wref<VehicleObject>, driver: Uint32) -> Void {
+    let track = TandemNative.RemoteRadioTrack(driver);
+    let age = TandemNative.RemoteRadioTrackAge(driver);
+    if !IsNameValid(track) || Equals(track, this.m_pointTrack) || age < 0.0 || NotEquals(car.GetRadioReceiverTrackName(), track) {
+      return;
+    }
+    let want = Cast<Int32>(age * 1000.0);
+    let ours = TandemNative.RadioSongMs(car);
+    if ours < 0 {
+      // Our song's point unread yet: a few looks, then left where it is.
+      if this.m_pointTries <= 0 {
+        this.m_pointTries = 8;
+      }
+      this.m_pointTries -= 1;
+      if this.m_pointTries == 0 {
+        this.m_pointTrack = track;
+        TandemDegraded.Fallback("radio song unmatched", s"player \(driver)'s song: ours has no point to read");
+      }
+      return;
+    }
+    this.m_pointTrack = track;
+    this.m_pointTries = 0;
+    if Abs(ours - want) < 1500 {
+      TandemNative.Log(s"radio: the driver's song plays here at their point (\(ours) ms, theirs \(want) ms)");
+    } else if TandemNative.SeekRadioSong(car, want) {
+      TandemNative.Log(s"radio: the driver's song moved to their point, \(want) ms (it was at \(ours) ms)");
+    } else {
+      TandemDegraded.Fallback("radio song unmatched", s"player \(driver)'s song: ours would not move to \(want) ms");
+    }
   }
 
   private func Unride() -> Void {

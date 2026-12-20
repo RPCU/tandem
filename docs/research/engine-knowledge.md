@@ -275,6 +275,7 @@ found through this table, each number once.
 | 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured | `story.md` |
 | 13.403 | A vehicle's guns aim at a world point the update sets; the Basilisk's turret is two animgraph variables | `vehicles.md` |
 | 13.404 | A pane of a vehicle's glass, broken: its component turned off (`0x1426D3F70`), a bit of the persistent state; scripts read it as the component's `IsEnabled` | `vehicles.md` |
+| 13.405 | A car radio's song point: Wwise's own calls (`PostEvent`, `SeekOnEvent`, `GetSourcePlayPosition`) are exports of the exe; the game's sounds are posted with themselves as the cookie, their event CName at +0x08 | `vehicles.md` |
 
 ## Top traps (one line each)
 

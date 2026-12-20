@@ -17,6 +17,7 @@
 #include "engine/pose.hpp"
 #include "engine/posescan.hpp"
 #include "engine/posestream.hpp"
+#include "engine/radio_song.hpp"
 #include "engine/rarity.hpp"
 #include "engine/trace.hpp"
 #include "engine/weather.hpp"
@@ -1183,12 +1184,23 @@ struct TandemNative : Red::IScriptable {
 
   // The radio of the car our V drives (scripts/tandem/Radio.reds): on, the
   // station (ERadioStationList index, -1 none), the song; `trackStarted` when
-  // the song just changed on the same station (its start is now).
-  static void SendVehicleRadio(bool on, std::int32_t station, Red::CName track, bool trackStarted) {
+  // the song just changed on the same station (its start is now); `songMs`
+  // its point read from the sound engine (RadioSongMs), -1 unknown.
+  static void SendVehicleRadio(bool on, std::int32_t station, Red::CName track, bool trackStarted,
+                               std::int32_t songMs) {
     Runtime::Get().SubmitLocalRadio({.on = on,
                                      .station = static_cast<std::int8_t>(on ? station : -1),
                                      .track = on ? track.hash : 0},
-                                    trackStarted);
+                                    trackStarted, songMs);
+  }
+  // The point, in ms, of the song the car's radio plays (engine/radio_song.cpp);
+  // -1: off, nothing playing, or not readable.
+  static std::int32_t RadioSongMs(Red::Handle<Red::ent::Entity> car) {
+    return engine::RadioSongMs(car.instance);
+  }
+  // The car's song moved to `ms` from its start; false when it cannot be.
+  static bool SeekRadioSong(Red::Handle<Red::ent::Entity> car, std::int32_t ms) {
+    return engine::SeekRadioSong(car.instance, ms);
   }
 
   // The radio of the car a remote player drives: how many arrived (0: none).
@@ -2736,6 +2748,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteRadioStation);
   RTTI_METHOD(RemoteRadioTrack);
   RTTI_METHOD(RemoteRadioTrackAge);
+  RTTI_METHOD(RadioSongMs);
+  RTTI_METHOD(SeekRadioSong);
   RTTI_METHOD(IsHost);
   RTTI_METHOD(SendWorld);
   RTTI_METHOD(FollowRainWetness);

@@ -440,6 +440,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-npc-rarity", "an NPC's rarity as the game that runs it has it (boss bars, boss rules, the damage it scales)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "the host's wet streets and puddles after rain");
     this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "a vehicle's guns following another player's aim between shots");
+    this.Text("Tandem-Degraded-Id-radio-song-position", "a passenger hearing the driver's song at the same point");
     this.Text("Tandem-Degraded-Id-shot-rounds", "stopping an enemy copy's own shots at you (both its shots and the enemy's may hurt you)");
     this.Text("Tandem-Degraded-Id-dispose-gate", "the guard against an engine crash when a car is removed");
     this.Text("Tandem-Degraded-Id-anim-trace", "the animation trace");
@@ -493,6 +494,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-race-watched", "you could not get into the race car: you watch");
     this.Text("Tandem-Degraded-Id-v-slowed-as-entity", "your V is slowed another way than intended");
     this.Text("Tandem-Degraded-Id-radio-not-matched", "a car radio did not take its driver's station");
+    this.Text("Tandem-Degraded-Id-radio-song-unmatched", "a car's song played from another point than its driver's");
     this.Text("Tandem-Degraded-Id-device-not-matched", "a device did not take the host's state");
     this.Text("Tandem-Degraded-Id-device-not-recorded", "too many devices changed: a new one may differ between players");
     this.Text("Tandem-Degraded-Id-device-hack-not-played", "a partner's hack of a device did not play here");
@@ -1136,6 +1138,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-npc-rarity", "la rareté d'un PNJ telle que l'a le jeu qui le fait tourner (barres de boss, règles des boss, les dégâts qu'elle module)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "les rues mouillées et les flaques de l'hôte après la pluie");
     this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "les armes d'un véhicule qui suivent la visée d'un autre joueur entre deux tirs");
+    this.Text("Tandem-Degraded-Id-radio-song-position", "un passager qui entend la chanson du conducteur au même moment");
     this.Text("Tandem-Degraded-Id-shot-rounds", "arrêter les tirs propres de la copie d'un ennemi sur vous (ses tirs et ceux de l'ennemi peuvent vous blesser)");
     this.Text("Tandem-Degraded-Id-dispose-gate", "la protection contre un plantage du moteur quand une voiture est retirée");
     this.Text("Tandem-Degraded-Id-anim-trace", "la trace des animations");
@@ -1189,6 +1192,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-race-watched", "impossible de monter dans la voiture de course : vous regardez");
     this.Text("Tandem-Degraded-Id-v-slowed-as-entity", "votre V est ralenti autrement que prévu");
     this.Text("Tandem-Degraded-Id-radio-not-matched", "un autoradio n'a pas pris la station du conducteur");
+    this.Text("Tandem-Degraded-Id-radio-song-unmatched", "la chanson d'une voiture jouée à un autre moment que chez le conducteur");
     this.Text("Tandem-Degraded-Id-device-not-matched", "un appareil n'a pas pris l'état de l'hôte");
     this.Text("Tandem-Degraded-Id-device-not-recorded", "trop d'appareils modifiés : un nouveau peut différer d'un joueur à l'autre");
     this.Text("Tandem-Degraded-Id-device-hack-not-played", "le piratage d'un appareil par un partenaire n'a pas été joué ici");

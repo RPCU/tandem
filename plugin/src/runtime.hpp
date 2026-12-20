@@ -498,7 +498,7 @@ public:
   // for a passenger getting in). `trackStarted`: the song just changed on
   // the same station, so its start is now (else unknown). The others' car
   // radios, net -> game (latest + count).
-  void SubmitLocalRadio(proto::VehicleRadio radio, bool trackStarted);
+  void SubmitLocalRadio(proto::VehicleRadio radio, bool trackStarted, std::int32_t songMs);
   std::vector<proto::VehicleRadio> TakeLocalRadios();
   void PushRemoteRadio(const proto::VehicleRadio &radio);
   std::optional<proto::VehicleRadio> RemoteRadio(proto::PlayerId player, std::uint32_t &changes);

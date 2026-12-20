@@ -530,12 +530,14 @@ public native class TandemNative extends IScriptable {
   public static native func TakeNpcAnims() -> array<TandemNpcAnim>
   public static native func TakeNpcShots() -> array<TandemNpcShot>
   public static native func SetResourcePath(object: ref<IScriptable>, property: CName, path: Uint64) -> Bool
-  public static native func SendVehicleRadio(on: Bool, station: Int32, track: CName, trackStarted: Bool)
+  public static native func SendVehicleRadio(on: Bool, station: Int32, track: CName, trackStarted: Bool, songMs: Int32)
   public static native func RemoteRadioChanges(player: Uint32) -> Int32
   public static native func RemoteRadioOn(player: Uint32) -> Bool
   public static native func RemoteRadioStation(player: Uint32) -> Int32
   public static native func RemoteRadioTrack(player: Uint32) -> CName
   public static native func RemoteRadioTrackAge(player: Uint32) -> Float
+  public static native func RadioSongMs(car: ref<Entity>) -> Int32
+  public static native func SeekRadioSong(car: ref<Entity>, ms: Int32) -> Bool
   public static native func SendNpcAction(npc: Uint32, kind: Int32, name: CName, record: TweakDBID, entity: EntityID, amount: Float, direction: Vector4)
   public static native func SendNpcActionReply(player: Uint32, npc: Uint32, kind: Int32, accepted: Bool, reason: Int32)
   public static native func SendNpcHold(npc: Uint32, player: Uint32, how: Int32, name: CName)
