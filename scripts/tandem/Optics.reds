@@ -113,7 +113,7 @@ public class TandemOptics {
   // goes on: 0 yes, else why not (optics::Why).
   // script logic: gathers the game's answers into the rule's values; the
   // rule is core's (optics::MayLook, KeepLooking).
-  private func Ask(player: Uint32, begin: Bool) -> Int32 {
+  private func RulesSay(player: Uint32, begin: Bool) -> Int32 {
     let v = GetPlayer(this.m_game);
     let system = this.m_system;
     if !IsDefined(v) || !IsDefined(system) {
@@ -148,7 +148,7 @@ public class TandemOptics {
     if player == 0u || player == this.m_target {
       return false;
     }
-    let why = this.Ask(player, true);
+    let why = this.RulesSay(player, true);
     if why != 0 {
       TandemText.Notice(this.m_game, TandemOpticsRules.KeyOf(why), this.NameOf(player));
       TandemNative.Log(s"optics: no look through \(this.NameOf(player))'s optics: \(TandemOpticsRules.KeyOf(why))");
@@ -267,7 +267,7 @@ public class TandemOptics {
     }
     if now - this.m_checkedAt >= 0.25 {
       this.m_checkedAt = now;
-      let why = this.Ask(this.m_target, false);
+      let why = this.RulesSay(this.m_target, false);
       if why != 0 {
         this.Leave(TandemOpticsRules.KeyOf(why));
         return;
