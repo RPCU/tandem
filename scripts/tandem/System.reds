@@ -1153,6 +1153,12 @@ public class TandemSystem extends ScriptableSystem {
       this.m_recordNpcs = new TandemNpcs();
       this.m_recordNpcs.Start(game);
       TandemNative.Log("recorder: recording solo play");
+      // The story side records too (recorder_full): begun now, the streams
+      // on (its attach, before them, did not begin it).
+      let story = TandemStorySystem.Get(game);
+      if IsDefined(story) {
+        story.Begin();
+      }
     }
     this.SampleLocal();
     this.SendAppearance();

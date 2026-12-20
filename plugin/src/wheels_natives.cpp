@@ -863,16 +863,27 @@ constexpr std::uint32_t kHideWait = 600;
 // refuse it up to 10 s). A car removed with someone seated froze the game
 // (research engine/vehicles.md §13.101). No answer (the script missing):
 // removed as before, said once.
-bool DisposalHeld(const Red::Handle<Red::ent::Entity> &entity) {
-  bool held = false;
+// A script's answer (1 or 0) about a body, asked by name of the abstract
+// TandemEntities (Entities.reds); -1: no answer came, whatever the call
+// returned (a "no" and a call that never ran were told apart by nothing
+// before: both read as "could not be asked", 2026-12-20).
+std::int32_t AskScript(const char *method, const Red::Handle<Red::ent::Entity> &entity) {
+  std::int32_t answer = -1;
   Red::Handle<Red::ent::Entity> asked = entity;
-  if (!Red::CallStatic("TandemTraffic", "DisposalHeld", held, asked)) {
+  Red::CallStatic("TandemEntities", method, answer, asked);
+  return answer;
+}
+
+bool DisposalHeld(const Red::Handle<Red::ent::Entity> &entity) {
+  const auto held = AskScript("AskDisposalHeld", entity);
+  if (held < 0) {
     static bool s_said = false;
     if (!std::exchange(s_said, true))
-      log::Warn("dispose: TandemTraffic.DisposalHeld could not be asked: bodies removed unasked");
+      log::Warn(
+          "dispose: TandemEntities.AskDisposalHeld could not be asked: bodies removed unasked");
     return false;
   }
-  return held;
+  return held == 1;
 }
 
 // Game thread, every frame: up to eight of the bodies the scripts hide for
@@ -1001,14 +1012,18 @@ void RunGatedDeletes() {
       later.push_back(std::move(item));
       continue;
     }
-    bool removed = false;
-    Red::Handle<Red::ent::Entity> asked = item.entity;
-    const char *owner = item.vehicle ? "TandemEntities" : "TandemLeftovers";
-    const char *method = item.vehicle ? "DeleteNow" : "RemoveNow";
-    if (!Red::CallStatic(owner, method, removed, asked)) {
+    if (item.vehicle) {
+      bool removed = false;
+      Red::Handle<Red::ent::Entity> asked = item.entity;
+      if (!Red::CallStatic("TandemEntities", "DeleteNow", removed, asked)) {
+        static bool s_said = false;
+        if (!std::exchange(s_said, true))
+          log::Warn("dispose: TandemEntities.DeleteNow could not be asked: nothing deleted");
+      }
+    } else if (AskScript("AskRemoveLeftover", item.entity) < 0) {
       static bool s_said = false;
       if (!std::exchange(s_said, true))
-        log::Warn("dispose: {}.{} could not be asked: nothing deleted", owner, method);
+        log::Warn("dispose: TandemEntities.AskRemoveLeftover could not be asked: nothing deleted");
     }
   }
   if (later.empty())

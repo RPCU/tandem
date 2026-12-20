@@ -21,8 +21,10 @@ expect_peer 'gunner: the seat is ours' 30
 expect 'wheels: vehicle 1: gunner [0-9]+' 10
 # Its shots: our real guns fire where it aimed.
 expect_peer 'gunner: fire' 10
-expect 'wheels: our vehicle 1 fires for its gunner, player [0-9]+ \(1 shot\(s\), armed (true|false)\)' 10
-note "armed: $(since | grep -oE 'armed (true|false)' | tail -1)"
+# A car whose guns are mounted (its driver combat MountedWeapons): one
+# that only lists weapons in its record has none to fire or aim (the
+# Caliburn, armed false, 2026-12-20).
+expect 'wheels: our vehicle 1 fires for its gunner, player [0-9]+ \(1 shot\(s\), armed true\)' 10
 shot gunner-turret-fire
 # Between shots our guns turn to its aim (research/engine/vehicles.md
 # §13.407): the engine's aim point is the gunner's at each update.

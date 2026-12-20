@@ -230,8 +230,8 @@ public class TandemGarage {
     TandemNative.Log(s"garage: \(ArraySize(unlocked)) vehicles in our garage, summon \(restricted ? "restricted" : "allowed"); earned in co-op \(ArraySize(earned)) (\(kept) kept in our garage; vehicle_rewards = \(TandemStory.VehicleRewardsKept() ? "keep" : "credit"))");
   }
 
-  // (test) garage armed: an armed car of our garage (its record lists
-  // vehicle weapons) made the active vehicle, as the vehicle wheel does, so
+  // (test) garage armed: an armed car of our garage (its guns mounted,
+  // MountsWeapons) made the active vehicle, as the vehicle wheel does, so
   // the next summon calls it (gunner-turret, through take_car). A test
   // save with none unlocked gets the first locked one for this game run, by
   // the garage's own unlock (Codeware's by-record EnablePlayerVehicle, the
@@ -254,7 +254,7 @@ public class TandemGarage {
     while i < ArraySize(vehicles) && picked < 0 {
       let v = vehicles[i];
       let record = TweakDBInterface.GetVehicleRecord(v.recordID);
-      if Equals(v.vehicleType, gamedataVehicleType.Car) && IsDefined(record) && record.CanBeActiveVehicle() && record.GetWeaponsCount() > 0 {
+      if Equals(v.vehicleType, gamedataVehicleType.Car) && IsDefined(record) && record.CanBeActiveVehicle() && TandemGarage.MountsWeapons(record) {
         if v.isUnlocked {
           picked = i;
         } else {
@@ -290,6 +290,21 @@ public class TandemGarage {
     let chosen = vehicles[picked];
     slots.SetActiveVehicle(chosen);
     TandemNative.Log(s"garage: our armed car \(TandemNames.Of(chosen.recordID)) is the active vehicle");
+  }
+
+  // (test) A car whose guns its driver fires: its driver combat is
+  // MountedWeapons, the test vanilla's driver combat hints make
+  // (final.reds:285167). A record that only lists weapons is not one: the
+  // Rayfield Caliburn lists two, and its vehicle reads IsArmedVehicle false
+  // in game, no gun to aim (gunner-turret, 2026-12-20; research
+  // vehicles.md §13.407).
+  public static func MountsWeapons(record: ref<Vehicle_Record>) -> Bool {
+    let data = record.VehDataPackageHandle();
+    if !IsDefined(data) {
+      return false;
+    }
+    let combat = data.DriverCombat();
+    return IsDefined(combat) && Equals(combat.Type(), gamedataDriverCombatType.MountedWeapons) && record.GetWeaponsCount() > 0;
   }
 
   // (test) A car `garage armed` unlocked is still unlocked: saves wait.

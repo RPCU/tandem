@@ -270,9 +270,10 @@ convert.
   before the metadata came is built again when it does (`Offered`, the
   menu's tick). The game closes its main menu and opens a new one a few
   seconds after it first shows (seen 2026-11-28; likely its engagement screen event,
-  `OnHandleEngagementScreen`; its second saves list): the co-op page open
-  then is kept for the new menu (`KeepPage`, `TakePage`, 3 s, none after a
-  load); a Continue taken in that moment loads nothing (the game's).
+  `OnHandleEngagementScreen`; its second saves list; on 2.51 its title
+  screen between the two, until a key: 45 s in coop-lobby, 2026-12-20):
+  the co-op page open then is kept for the new menu (`KeepPage`,
+  `TakePage`, 5 min, none after a load); a Continue taken in that moment loads nothing (the game's).
   Verified in game (2026-11-28): a save's metadata time is the world's
   `GetPlaythroughTime`. **Not verified**: that the screenshot request
   brings the metadata for every save (one save on the test instance), and

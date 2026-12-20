@@ -1540,6 +1540,17 @@ Used by `plugin/src/engine/turret.cpp` and `Wheels.reds` `Turret`
   only when a shot goes. `EnableNPCCombat` sets +0xB74 (`0x14263DE80`)
   and clears the weapons' disabled bits (+0x538's +0x68, `0x200 << i`).
   [2.51-offline]
+- **A record's weapons are not a vehicle's guns.** The Rayfield Caliburn
+  (`Vehicle.v_sport1_rayfield_caliburn_player`) lists two weapons, and
+  its vehicle reads `IsArmedVehicle()` false at the wheel (the weapons'
+  count; 2.50's native reads +0xB30, which 2.51's weapons fill,
+  `0x142631020`, vtable +0x390, sets from +0xB2C): no weapons, so the
+  update never reaches the camera aim and no point is written (4 runs of
+  gunner-turret, 2026-12-20, `armed false`, 0 aims). The player cars with
+  guns (Hellhound, Supron Kurtz, Galena Nomad, Shion Nomad) list nine
+  and share a driver combat record whose type vanilla's hints test as
+  `MountedWeapons` (`VehDataPackageHandle().DriverCombat().Type()`);
+  the Caliburn's is another. [2.51-offline; in game 2026-12-20]
 - **No script call sets the point**: `NPCShoot(point, 0)` still fires a
   burst (a pending request fires before its count is read), and the
   camera aim rewrites the point at every update. tandem hooks the camera

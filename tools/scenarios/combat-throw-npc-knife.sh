@@ -7,6 +7,9 @@
 # The mock host's --npc throws
 # Items.Kurt_Knife_NPC at our V every 8 s (20 m/s), stuck at our feet, gone
 # 5 s later.
+# The copy goes first, 3 s after it stuck (an NPC's knife's lifetime,
+# projectile.npc_throwable_knife_params.lifetime): its end (2) is then its
+# own release ("ended here (2): released at its own time").
 # To look at: the knife leaving the proxy's left hand toward V, stopping at
 # its feet, then gone; no hit on V (the host's word alone hurts it).
 ensure join

@@ -112,10 +112,12 @@ std::string Shown(std::string_view playthrough);
 // from disagree by more than this: not that save after all.
 inline constexpr double kLoadedFromSeconds = 30.0;
 inline constexpr std::size_t kMaxWorldTimes = 16;
-// The game closes its main menu and opens it again at once (likely its
-// engagement screen event: MenuScenario_PreGameSubMenu.OnHandleEngagementScreen);
-// a page kept longer ago was for another visit.
-inline constexpr std::chrono::steady_clock::duration kPageKeptFor = std::chrono::seconds(3);
+// The game closes its main menu and opens it again (likely its engagement
+// screen event: MenuScenario_PreGameSubMenu.OnHandleEngagementScreen): at
+// once on 2.50, on 2.51 once a key is pressed on the title screen it shows
+// meanwhile, which may be a while (45 s in coop-lobby, 2026-12-20: the page
+// was lost at 3 s); a page kept longer ago was for another visit.
+inline constexpr std::chrono::steady_clock::duration kPageKeptFor = std::chrono::minutes(5);
 
 // A co-op page of the main menu (TandemCoopMenu's navigation), kept from a
 // menu the game closed for the one it opens next.
