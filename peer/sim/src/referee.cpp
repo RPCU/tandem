@@ -3061,7 +3061,10 @@ bool Referee::ApartFromHost(p::PlayerId player) const {
   if (!m_regionLinks.Linked(player, m_hostPlayer))
     return true;
   const auto linked = m_linkedWithHostUs.find(player);
-  return linked != m_linkedWithHostUs.end() && m_nowUs - linked->second <= kLinkGraceUs;
+  // The host's Regions to it and its words back are reliable: each may take
+  // a reliable message's lag on a lossy link.
+  return linked != m_linkedWithHostUs.end() &&
+         m_nowUs - linked->second <= std::max(kLinkGraceUs, 2 * m_options.limits.reliableLagUs);
 }
 
 void Referee::Note(const p::Message &message, bool sent) {
@@ -3074,9 +3077,13 @@ void Referee::Note(const p::Message &message, bool sent) {
           if (hostsWord) {
             // Who comes into the host's links now: its words of a moment
             // ago, as apart, may still be on their way (ApartFromHost).
+            // (A player new to them too: one just welcomed.)
             std::set<p::PlayerId> apart;
-            for (const auto player : m_players)
-              if (player != m_hostPlayer && !m_regionLinks.Linked(player, m_hostPlayer))
+            std::set<p::PlayerId> named(m_players.begin(), m_players.end());
+            named.insert(m.pairs.begin(), m.pairs.end());
+            for (const auto player : named)
+              if (player != m_hostPlayer && player != p::kNoPlayer &&
+                  !m_regionLinks.Linked(player, m_hostPlayer))
                 apart.insert(player);
             m_regionLinks.Set(m);
             for (const auto player : apart)
