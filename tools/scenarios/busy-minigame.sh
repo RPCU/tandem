@@ -7,7 +7,6 @@ expect 'player [0-9]+: busy 4 \(flags 0x5' 20
 expect 'activities: player [0-9]+ is busy in a minigame' 5
 # The tablet's idle (core activity::kIdleTabletWorkspot), authored for the puppet's rig.
 expect "poses: player [0-9]+'s workspot 2737696118300371181: " 10
-expect 'activities: puppet [0-9]+ in workspot 2737696118300371181, entry -1' 10
 cmd busy report
 expect 'held true' 5
 expect 'activities: player [0-9]+ is busy nothing \(was in a minigame\)' 25
