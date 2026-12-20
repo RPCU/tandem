@@ -135,7 +135,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 58: TargetKind Traffic and Car (a tag or a ping of a vehicle only one game
+// runs: a traffic proxy, a player's car copy); a game of 57 drops them.
+inline constexpr std::uint16_t kProtocolVersion = 58;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -2400,12 +2402,22 @@ struct CarLend {
 
 // What a ping or a tag is about, named the same way in every game: one of the
 // host's shared NPCs (its proxy on a guest), a placed entity (its static
-// EntityID hash: the same in every game), or a player. A receiver that does
-// not find it falls back to the position that comes with it.
-enum class TargetKind : std::uint8_t { None = 0, Npc = 1, Entity = 2, Player = 3 };
+// EntityID hash: the same in every game), a player, a shared traffic vehicle
+// (its TrafficId: the real one on its runner's game, a proxy elsewhere), or
+// a player's car (its PlayerId: the car that player drives or left parked,
+// its copy on every other game). A receiver that does not find it falls back
+// to the position that comes with it.
+enum class TargetKind : std::uint8_t {
+  None = 0,
+  Npc = 1,
+  Entity = 2,
+  Player = 3,
+  Traffic = 4,
+  Car = 5
+};
 struct TargetRef {
   TargetKind kind{};
-  std::uint64_t id{}; // NpcId, EntityID hash or PlayerId
+  std::uint64_t id{}; // NpcId, EntityID hash, PlayerId, TrafficId or the car's PlayerId
   friend bool operator==(const TargetRef &, const TargetRef &) = default;
 };
 

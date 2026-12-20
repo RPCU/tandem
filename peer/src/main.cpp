@@ -6505,6 +6505,12 @@ int main(int argc, char **argv) {
                     target.kind == tandem::proto::TargetKind::Entity)
                   Log("player {} pulsed the network from device {:x} ({} s)", e.tag.from, target.id,
                       e.tag.seconds);
+                else if (target.kind == tandem::proto::TargetKind::Traffic ||
+                         target.kind == tandem::proto::TargetKind::Car)
+                  Log("player {} {} {} {}", e.tag.from, e.tag.on ? "tagged" : "untagged",
+                      target.kind == tandem::proto::TargetKind::Car ? "the car of player"
+                                                                    : "traffic vehicle",
+                      target.id);
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteLink>) {
               const auto &l = e.link;
               const bool theyAsk = tandem::comms::Consents(&l, endpoint->You());

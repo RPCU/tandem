@@ -2715,6 +2715,19 @@ TEST_CASE("referee: a tag is outlined only for the players linked with its sende
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
   guest.Received(1, proto::Mark{.from = 2, .id = 1, .kind = proto::MarkKind::Spot}, 9 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
+  // A tag of a traffic vehicle or a player's car (58) from a linked
+  // player; a target kind no version knows.
+  guest.Received(1, proto::Link{.player = 3, .revision = 3, .mode = proto::LinkMode::Everyone},
+                 10 * kSecond);
+  const proto::Tag cars{.from = 3,
+                        .on = true,
+                        .targets = {{proto::TargetKind::Traffic, 40}, {proto::TargetKind::Car, 2}}};
+  guest.Received(1, cars, 13 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(
+      1, proto::Tag{.from = 3, .on = true, .targets = {{static_cast<proto::TargetKind>(9), 1}}},
+      13 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
 }
 
 TEST_CASE("referee: an NPC's records name an NPC we know, a placed entity is one NPC") {

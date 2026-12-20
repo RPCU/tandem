@@ -2298,7 +2298,14 @@ TEST_CASE("comms: pings, tags, links and waypoints survive encoding, small, reli
   CHECK_FALSE(Decode(Encode(Mark{.kind = static_cast<MarkKind>(8)})).has_value());
   RoundTrips(Mark{
       .from = 2, .id = 9, .kind = MarkKind::Target, .target = {TargetKind::Entity, 0xC0FFEEull}});
-  CHECK_FALSE(Decode(Encode(Mark{.target = {static_cast<TargetKind>(4), 1}})).has_value());
+  // A vehicle only one game runs: a traffic vehicle, a player's car (58).
+  RoundTrips(Tag{.from = 2,
+                 .reason = TagReason::Scan,
+                 .on = true,
+                 .targets = {{TargetKind::Traffic, 4100}, {TargetKind::Car, 3}}});
+  RoundTrips(Mark{.from = 2, .id = 4, .kind = MarkKind::Spot, .target = {TargetKind::Car, 1}});
+  CHECK_FALSE(Decode(Encode(Mark{.target = {static_cast<TargetKind>(6), 1}})).has_value());
+  CHECK_FALSE(Decode(Encode(Tag{.targets = {{static_cast<TargetKind>(6), 1}}})).has_value());
   CHECK_FALSE(Decode(Encode(Tag{.reason = static_cast<TagReason>(2)})).has_value());
   squad.targets.push_back({TargetKind::Npc, 2});
   CHECK_FALSE(Decode(Encode(squad)).has_value());

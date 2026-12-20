@@ -1230,7 +1230,7 @@ public class TandemSystem extends ScriptableSystem {
     let pings = TandemStreaming.TakeStreamed(TandemStreamKind.NetworkPing());
     if IsDefined(this.m_comms) && this.m_playing && this.m_you != 0u {
       for ping in pings {
-        this.m_comms.NetworkPinged(ping.entity);
+        this.m_comms.NetworkPinged(ping.entity, Equals(ping.cls, n"scan"));
       }
     }
   }
