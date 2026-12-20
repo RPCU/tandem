@@ -572,18 +572,18 @@ struct TandemTrafficRules : Red::IScriptable {
                            std::int32_t out, std::int32_t limit, float now, float next) {
     return traffic::RoadblockDue(stage, mounted, starState, out, limit, now, next);
   }
-  static Red::Vector4 RoadblockOrigin(Red::Vector4 at, Red::Vector4 forward, float near,
-                                      float far) {
-    const auto o = traffic::RoadblockOrigin(Flat(at), Flat(forward), near, far);
+  static Red::Vector4 RoadblockOrigin(Red::Vector4 at, Red::Vector4 forward, float nearMetres,
+                                      float farMetres) {
+    const auto o = traffic::RoadblockOrigin(Flat(at), Flat(forward), nearMetres, farMetres);
     return {o.x, o.y, o.z, 1.f};
   }
   static std::int32_t RoadblockPick(Red::Vector4 at, Red::Vector4 forward, Red::Vector4 origin,
-                                    Red::DynArray<Red::Vector4> points, float near) {
+                                    Red::DynArray<Red::Vector4> points, float nearMetres) {
     std::vector<proto::Vec3> spots;
     spots.reserve(points.size());
     for (const auto &point : points)
       spots.push_back(Flat(point));
-    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, near);
+    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, nearMetres);
   }
   static Red::Vector4 RoadblockAcross(Red::Vector4 forward) {
     const auto a = traffic::RoadblockAcross(Flat(forward));
