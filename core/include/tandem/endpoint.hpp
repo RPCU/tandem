@@ -931,6 +931,12 @@ public:
   // said to each guest with the world (at its welcome, at a resync). Guest:
   // the host's, once it said it.
   void SetHostCard(const proto::HostCard &card);
+  // Host migration (session.md, "Host migration"). Guest: how our game could
+  // host if the host vanished (its host ID on the relay, its port), said to
+  // the host at the welcome and as it changes. Any: the host's word on who
+  // hosts then and how the others reach it (heir 0: nobody).
+  void SetHeirCard(const proto::HeirCard &card);
+  std::optional<proto::Succession> SuccessionHeard() const { return m_succession; }
   std::optional<proto::HostCard> HostCardHeard() const { return m_hostCard; }
   // Trade between two players (proto::IsTrade; tandem/trade.hpp). What our
   // seat says (a Trade or a TradeOffer; who we are is stamped here) goes to
@@ -2323,6 +2329,13 @@ private:
   // The session's rules (host: its own, for late joiners; guest: the host's).
   std::optional<proto::Rules> m_rules;
   std::optional<proto::HostCard> m_hostCard;
+  // Host migration: our own card (a guest's), each guest's (the host's), the
+  // succession said (the host's) or heard (a guest's).
+  std::optional<proto::HeirCard> m_ownHeirCard;
+  std::map<proto::PlayerId, proto::HeirCard> m_heirCards;
+  std::optional<proto::Succession> m_succession;
+  // Host: the heir by the cards of the guests present, said when it changes.
+  void UpdateSuccession();
   bool FriendlyFire() const { return (Rules().flags & proto::kRuleFriendlyFire) != 0; }
   std::map<proto::NpcId, proto::NpcPoise> m_npcPoise;
   // How many players each NPC is scaled for (NpcScale: its owner's word),

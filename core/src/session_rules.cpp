@@ -44,4 +44,17 @@ std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,
 bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt) {
   return you != 0 && now - sessionAt > (host ? kJoinNewsHostAfter : kJoinNewsAfter);
 }
+std::uint8_t Heir(const HeirCandidate *candidates, std::size_t count) {
+  std::uint8_t best = 0;
+  int bestRank = 0;
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto &c = candidates[i];
+    const int rank = !c.canHost ? 0 : c.relayed ? 2 : c.direct ? 1 : 0;
+    if (rank > bestRank || (rank == bestRank && rank > 0 && c.id < best)) {
+      best = c.id;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
 } // namespace tandem::sessionrules

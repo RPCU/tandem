@@ -522,6 +522,16 @@ void Session::Drop(PeerId id) {
     enet_peer_disconnect_now(peer, 0);
 }
 
+std::optional<std::pair<std::uint32_t, std::uint16_t>> Session::DirectAddressOf(PeerId id) const {
+  if (m_impl->offline)
+    return std::nullopt;
+  const auto *peer = m_impl->PeerOf(id);
+  if (!peer || m_impl->Relayed(peer))
+    return std::nullopt;
+  return std::pair{static_cast<std::uint32_t>(ENET_NET_TO_HOST_32(peer->address.host)),
+                   static_cast<std::uint16_t>(peer->address.port)};
+}
+
 void Session::Flush() {
   if (m_impl->host)
     enet_host_flush(m_impl->host);

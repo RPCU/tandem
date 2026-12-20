@@ -130,6 +130,9 @@ public:
   void Flush();
 
   std::optional<Stats> StatsOf(PeerId peer) const;
+  // A peer's IPv4 address (a<<24|b<<16|c<<8|d) and port, when it is reached
+  // directly; none through a relay (or offline).
+  std::optional<std::pair<std::uint32_t, std::uint16_t>> DirectAddressOf(PeerId peer) const;
   // Everything sent and received since the session began (tandem/net_traffic.hpp).
   Traffic TrafficSoFar() const;
   std::vector<PeerId> Peers() const;

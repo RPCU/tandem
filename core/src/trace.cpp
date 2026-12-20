@@ -874,6 +874,8 @@ bool ApplyCall(Endpoint &endpoint, const proto::Message &message, proto::PlayerI
           endpoint.SetLocalPresence(m);
         else if constexpr (std::is_same_v<M, proto::HostCard>)
           endpoint.SetHostCard(m);
+        else if constexpr (std::is_same_v<M, proto::HeirCard>)
+          endpoint.SetHeirCard(m);
         else
           known = false;
       },

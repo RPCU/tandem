@@ -3834,3 +3834,32 @@ TEST_CASE("a host that takes fewer players refuses the next one in words") {
   CHECK(refused.value_or("(still waiting)") == "refused: " + std::string(kSessionFullByHost));
   CHECK(host->Players().size() == 2);
 }
+
+TEST_CASE("host migration: the host names the heir every guest can reach, and the next one") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
+  REQUIRE((host && a && b));
+  // a hosts on a relay (a host ID), b only directly; both on port 27451.
+  a->SetHeirCard({.hostId = {7, 7}, .port = 27451});
+  b->SetHeirCard({.port = 27452});
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    const auto heard = b->SuccessionHeard();
+    return a->IsJoined() && heard && heard->heir == a->You();
+  }));
+  CHECK(b->SuccessionHeard()->hostId == std::array<std::uint8_t, 16>{7, 7});
+  CHECK(a->SuccessionHeard()->heir == a->You()); // the heir knows it too
+  // a leaves: b is the heir, reached at its address (loopback: direct).
+  const auto bId = b->You();
+  a->Leave("bye");
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    const auto heard = b->SuccessionHeard();
+    return heard && heard->heir == bId;
+  }));
+  const auto last = *b->SuccessionHeard();
+  CHECK(last.ipv4 == 0x7F000001);
+  CHECK(last.port == 27452);
+  CHECK(last.hostId == std::array<std::uint8_t, 16>{});
+}

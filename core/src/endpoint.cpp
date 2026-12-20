@@ -9,6 +9,7 @@
 #include "tandem/play.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/progress.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
@@ -1156,6 +1157,14 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               Broadcast(relayed, event.peer);
               out.push_back(events::RemoteHeat{relayed});
             },
+            [&](const proto::HeirCard &card) {
+              // How this guest could host (stamped by its connection).
+              if (const auto it = m_heirCards.find(player);
+                  it != m_heirCards.end() && it->second == card)
+                return;
+              m_heirCards[player] = card;
+              UpdateSuccession();
+            },
             [&](const proto::Bye &) {
               RemovePlayer(event.peer, out); // gone now, not when ENet is done
               m_session->Disconnect(event.peer);
@@ -1450,6 +1459,9 @@ void Endpoint::DropPlayer(proto::PlayerId player, net::PeerId peer, bool keep,
   ForgetVehiclesOf(player, out, true);
   CancelRevivesBy(player, out);
   ForgetListen(player, out);
+  // Its game could host no more (a new one says its card again).
+  m_heirCards.erase(player);
+  UpdateSuccession();
   if (keep) {
     Broadcast(proto::PlayerAway{.player = player, .away = 1});
     out.push_back(events::PlayerAway{m_players[player], true});
@@ -1780,6 +1792,9 @@ void Endpoint::SendDomainsTo(net::PeerId peer, std::uint8_t domains, bool resync
     for (const auto &[id, info] : m_players)
       if (id != them && (resync || m_holders.contains(id)))
         Send(peer, proto::RegionHold{.player = id, .held = m_holders.contains(id)});
+    // Who hosts if we vanish (a joiner: when someone does; a resync: always).
+    if (m_succession && (resync || m_succession->heir != proto::kNoPlayer))
+      Send(peer, *m_succession);
     // Who is away (a joiner: those only; a resync: everyone's word).
     for (const auto &[id, info] : m_players)
       if (id != them && id != m_you && (resync || m_away.contains(id)))
@@ -2036,6 +2051,47 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
     break;
   }
   }
+}
+
+void Endpoint::SetHeirCard(const proto::HeirCard &card) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(card));
+  if (IsHost() || m_ownHeirCard == card)
+    return;
+  m_ownHeirCard = card;
+  if (IsJoined())
+    Send(m_hostPeer, card);
+}
+
+void Endpoint::UpdateSuccession() {
+  if (!IsHost())
+    return;
+  std::vector<sessionrules::HeirCandidate> candidates;
+  std::map<proto::PlayerId, net::PeerId> peers;
+  for (const auto &[peer, player] : m_playerOfPeer) {
+    peers[player] = peer;
+    const auto card = m_heirCards.find(player);
+    if (card == m_heirCards.end())
+      continue;
+    const bool relayed = std::ranges::any_of(card->second.hostId, [](auto b) { return b != 0; });
+    candidates.push_back({.id = player,
+                          .canHost = card->second.port != 0,
+                          .relayed = relayed,
+                          .direct = m_session->DirectAddressOf(peer).has_value()});
+  }
+  proto::Succession next{.heir = sessionrules::Heir(candidates.data(), candidates.size())};
+  if (next.heir != proto::kNoPlayer) {
+    const auto &card = m_heirCards.at(next.heir);
+    next.hostId = card.hostId;
+    if (const auto at = m_session->DirectAddressOf(peers.at(next.heir))) {
+      next.ipv4 = at->first;
+      next.port = card.port;
+    }
+  }
+  if (m_succession == next || (!m_succession && next.heir == proto::kNoPlayer))
+    return;
+  m_succession = next;
+  Broadcast(next);
 }
 
 void Endpoint::SetHostCard(const proto::HostCard &card) {
@@ -2347,6 +2403,8 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             SendLocalLinkNow();
             SendLocalWaypointNow();
             SendLocalVehicleCombatNow();
+            if (m_ownHeirCard)
+              Send(m_hostPeer, *m_ownHeirCard);
             // What overtook the Welcome, in the order it came.
             for (const auto &early : std::exchange(m_early, {}))
               OnGuestMessage(early, out);
@@ -2405,6 +2463,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               }
             m_players = std::move(next);
           },
+          [&](const proto::Succession &succession) { m_succession = succession; },
           [&](const proto::PlayerAway &away) {
             // A repeat (a joiner's, a resync's word) changes nothing.
             const auto known = m_players.find(away.player);

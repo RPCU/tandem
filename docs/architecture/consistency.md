@@ -221,7 +221,8 @@ not merged yet).
   back (spawning, prevention, quest progression that was suppressed), and
   can rejoin a new session; a short drop — a guest that comes back within a
   grace time takes its puppet and seat back instead of respawning; the host
-  migrating to another player is out of scope at first. Done (2026-11-18,
+  vanishing hands the session to a guest that hosts in its own world
+  ([Session and transport](session.md), "Host migration", protocol 56). Done (2026-11-18,
   scenario `npcs-guest`): when the host goes, a guest removes the proxies
   and puppets, gets its crowd back, and tries to join again every 5 s; on
   its return the guest's look, held items and seat go to the new session.

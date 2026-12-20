@@ -259,6 +259,15 @@ bool Runtime::TakeArrival() {
   return std::exchange(m_choice.arrive, false);
 }
 
+void Runtime::BecomeHost() {
+  std::lock_guard _(m_lock);
+  m_choice.role = Config::Role::Host;
+  m_choice.address.clear();
+  m_choice.joinCode.clear();
+  m_choice.hostId.clear();
+  m_choice.port = proto::kDefaultPort;
+}
+
 Config::Role Runtime::ChosenRole() const {
   std::lock_guard _(m_lock);
   return m_choice.role;

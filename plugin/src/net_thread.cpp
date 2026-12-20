@@ -108,6 +108,10 @@ struct NetThread::Impl {
   // Host on a relay: this game's host key (host.key), its ID bound there.
   // Guest: the host's card heard and noted on its recent entry.
   std::optional<net::HostKey> hostKey;
+  // Host migration (session.md, "Host migration"): the last session's
+  // succession as we heard it, and who we were in it.
+  std::optional<proto::Succession> lastSuccession;
+  proto::PlayerId lastYou{};
   std::optional<proto::HostCard> cardNoted;
   // Guest: the secret died (the host's game restarted: the relay has no
   // session for it), and the host's card gave its ID: joined again by it.
@@ -275,6 +279,48 @@ struct NetThread::Impl {
     Runtime::Get().SetStatus(std::move(status));
   }
 
+  // The old host vanished: the heir hosts (this game: its role becomes
+  // host, on its port, its relay and host key as its card said); any other
+  // guest joins the heir, by its host ID on the relay, else at its address.
+  // False: nothing to go by (an heir with neither).
+  bool MigrateTo(const proto::Succession &succession) {
+    const bool anyId = std::ranges::any_of(succession.hostId, [](auto b) { return b != 0; });
+    if (succession.heir == lastYou) {
+      log::Info("host migration: the host vanished and we are its heir: hosting this world");
+      config.role = Config::Role::Host;
+      config.port = proto::kDefaultPort;
+      Runtime::Get().BecomeHost();
+      config.joinCode.clear();
+      config.hostId.clear();
+      relaySecret.reset();
+      relayAt.clear();
+      Notice("migration", "The host is gone: you host the session now");
+      return true;
+    }
+    if (!anyId && succession.ipv4 == 0)
+      return false;
+    log::Info("host migration: the host vanished: joining its heir, player {}", succession.heir);
+    relaySecret.reset();
+    relayAt.clear();
+    config.joinCode.clear();
+    config.hostId.clear();
+    rejoinHostId.reset();
+    if (anyId && !config.relay.empty())
+      rejoinHostId = succession.hostId;
+    if (succession.ipv4 != 0) {
+      config.address =
+          std::format("{}.{}.{}.{}", succession.ipv4 >> 24, (succession.ipv4 >> 16) & 255,
+                      (succession.ipv4 >> 8) & 255, succession.ipv4 & 255);
+      config.port = succession.port;
+      config.addressSet = true;
+    } else {
+      config.address.clear();
+      config.addressSet = false;
+    }
+    Notice("migration", "The host is gone: joining the player who hosts now");
+    return rejoinHostId.has_value() || succession.ipv4 != 0;
+  }
+
   // A guest whose session ends (host gone, unreachable, timed out) tries
   // again every 5 s for as long as the game runs: a host that crashed or
   // restarted is joined again without touching the guest's game. A join
@@ -293,6 +339,15 @@ struct NetThread::Impl {
       if (config.role != Config::Role::Join) {
         Publish(SessionStatus::State::Failed, ended);
         return;
+      }
+      // The host vanished (no goodbye) and named an heir: we host at once,
+      // in this world, or join the heir instead of waiting for the old host
+      // (session.md, "Host migration").
+      if (ended == "the host is gone" && lastSuccession &&
+          lastSuccession->heir != proto::kNoPlayer && MigrateTo(*lastSuccession)) {
+        lastSuccession.reset();
+        if (config.role == Config::Role::Host)
+          continue; // the next Session() hosts
       }
       // Another tandem release than the host's, or no Phantom Liberty on
       // one side: trying again changes nothing.
@@ -483,6 +538,18 @@ struct NetThread::Impl {
       error = "a join code needs a relay (relay = host:port in tandem.ini)";
     else
       endpoint = Endpoint::Join(identity, target, error);
+    // How we could host if the host vanished: our host ID on tandem.ini's
+    // relay (the key made now if this game never hosted), the port we host on.
+    if (endpoint && config.role == Config::Role::Join) {
+      proto::HeirCard card{.port = proto::kDefaultPort};
+      if (!config.relay.empty()) {
+        if (!hostKey)
+          hostKey = runtime.HostKey();
+        if (hostKey)
+          card.hostId = net::HostIdOf(*hostKey);
+      }
+      endpoint->SetHeirCard(card);
+    }
     if (!endpoint) {
       log::Error("could not start the session: {}", error);
       runtime.PushEvent({ScriptEvent::Kind::SessionEnded, 0, error, {}});
@@ -1478,6 +1545,8 @@ struct NetThread::Impl {
                 Comms::Get().PushInbound(
                     {.kind = CommsInbound::Kind::Message, .message = e.decline});
               } else if constexpr (std::is_same_v<E, events::Ended>) {
+                lastSuccession = endpoint->SuccessionHeard();
+                lastYou = endpoint->You();
                 Regions::Get().Reset();
                 Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
                 Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});

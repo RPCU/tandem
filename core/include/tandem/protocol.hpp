@@ -137,7 +137,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // of the last three: a game of 53 hashes it otherwise.
 // 55: PlayerAway appended (a guest silent past the timeout keeps its id and
 // place for the grace time: session.md, "Away"; a game of 54 cannot read it).
-inline constexpr std::uint16_t kProtocolVersion = 55;
+// 56: HeirCard and Succession appended (host migration: the guest that
+// hosts when the host vanishes, and how the others reach it: session.md,
+// "Host migration"; a game of 55 cannot read them).
+inline constexpr std::uint16_t kProtocolVersion = 56;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -4177,6 +4180,32 @@ struct PlayerAway {
 // A player id of the session's range and a known `away`.
 bool Fits(const PlayerAway &away);
 
+// Host migration (appended, protocol 56; session.md, "Host migration").
+// A guest's card: how it could host if the host vanished: its host ID on
+// the relay (zero: none: it hosts on no relay) and the UDP port it would
+// host on (0: it cannot host). Guest to host, at its welcome and as it
+// changes; the host stamps who. Event channel, state: the host keeps each
+// guest's, a repeat changes nothing.
+struct HeirCard {
+  std::array<std::uint8_t, 16> hostId{};
+  std::uint16_t port{};
+  friend bool operator==(const HeirCard &, const HeirCard &) = default;
+};
+// The guest that hosts if the host vanishes (no goodbye), and how the others
+// join it: by its host ID on the relay (zero: none), else at `ipv4:port`,
+// its address as the host's link sees it (0: not direct: relayed). heir 0:
+// none (nobody can host). Host to guests, at a join, in a players resync
+// and when it changes; Event channel, state, a repeat changes nothing.
+struct Succession {
+  PlayerId heir{};
+  std::array<std::uint8_t, 16> hostId{};
+  std::uint32_t ipv4{}; // network order as bytes a.b.c.d -> a<<24|b<<16|c<<8|d
+  std::uint16_t port{};
+  friend bool operator==(const Succession &, const Succession &) = default;
+};
+// heir 0, or a guest's id of the range.
+bool Fits(const Succession &succession);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4202,7 +4231,8 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, PlayerAway>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, PlayerAway, HeirCard,
+    Succession>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
