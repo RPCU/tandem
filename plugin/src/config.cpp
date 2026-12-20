@@ -176,14 +176,16 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
     } else
       return Bad("bad {} {}", key, value);
   } else if (key == "story" || key == "quest_freeze" || key == "quest_interact" ||
-             key == "recorder" || key == "recorder_pose" || key == "observer" ||
-             key == "friendly_fire" || key == "markers" || key == "party_hud" ||
-             key == "enemy_scaling" || key == "stealth_scaling" || key == "death_ledger" ||
-             key == "death_bodies" || key == "native_prompts" || key == "saves") {
+             key == "recorder" || key == "recorder_pose" || key == "recorder_full" ||
+             key == "observer" || key == "friendly_fire" || key == "markers" ||
+             key == "party_hud" || key == "enemy_scaling" || key == "stealth_scaling" ||
+             key == "death_ledger" || key == "death_bodies" || key == "native_prompts" ||
+             key == "saves") {
     auto &flag = key == "story"             ? config.story
                  : key == "quest_freeze"    ? config.questFreeze
                  : key == "quest_interact"  ? config.questInteract
                  : key == "recorder"        ? config.recorder
+                 : key == "recorder_full"   ? config.recorderFull
                  : key == "observer"        ? config.observer
                  : key == "friendly_fire"   ? config.friendlyFire
                  : key == "enemy_scaling"   ? config.enemyScaling

@@ -205,3 +205,41 @@ TEST_CASE("the record tap hears what the host says about its V and its world, al
   host->SendLocalState(At(4));
   CHECK(heard.size() == 5);
 }
+
+TEST_CASE("solo, the recorder runs the base streams, and with recorder_full all of them") {
+  using namespace record;
+  CHECK(SoloStreams(false, false, true) == 0);
+  CHECK(SoloStreams(true, true, true) == 0); // a session: its own senders, the tap
+  CHECK(SoloStreams(true, false, false) == kSoloBase);
+  CHECK(SoloStreams(true, false, true) == (kSoloBase | kSoloFull));
+  // The bits scripts/tandem/RecordSolo.reds reads.
+  CHECK(kSoloStory == 2);
+  CHECK(kSoloTime == 4);
+  CHECK(kSoloTravel == 8);
+  CHECK(kSoloLoot == 16);
+  CHECK(kSoloDevices == 32);
+}
+
+TEST_CASE("each message our game submits belongs to one stream, a guest's question to none") {
+  using namespace record;
+  CHECK(SoloStreamOf(proto::PlayerState{}) == kSoloBase);
+  CHECK(SoloStreamOf(proto::World{}) == kSoloBase);
+  CHECK(SoloStreamOf(proto::NpcSpawn{}) == kSoloBase);
+  CHECK(SoloStreamOf(proto::Journal{}) == kSoloStory);
+  CHECK(SoloStreamOf(proto::Tracked{}) == kSoloStory);
+  CHECK(SoloStreamOf(proto::StoryState{}) == kSoloStory);
+  CHECK(SoloStreamOf(proto::Subtitle{}) == kSoloStory);
+  CHECK(SoloStreamOf(proto::ChoiceHub{}) == kSoloStory);
+  CHECK(SoloStreamOf(proto::PhoneCall{}) == kSoloStory);
+  CHECK(SoloStreamOf(proto::TimeEffect{}) == kSoloTime);
+  CHECK(SoloStreamOf(proto::Regroup{}) == kSoloTravel);
+  CHECK(SoloStreamOf(proto::WorldItem{}) == kSoloLoot);
+  CHECK(SoloStreamOf(proto::SharedItem{}) == kSoloLoot);
+  CHECK(SoloStreamOf(proto::DeviceState{.how = proto::kDeviceLive}) == kSoloDevices);
+  CHECK(SoloStreamOf(proto::DeviceState{.how = proto::kDeviceAsk}) == 0);
+  CHECK(SoloStreamOf(proto::DeviceUse{}) == 0);
+  // Without recorder_full, what the scripts filled of the story is dropped.
+  const auto base = SoloStreams(true, false, false);
+  CHECK((SoloStreamOf(proto::Journal{}) & base) == 0);
+  CHECK((SoloStreamOf(proto::PlayerState{}) & base) != 0);
+}
