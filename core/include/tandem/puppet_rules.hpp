@@ -105,9 +105,15 @@ SeatMove ExitMove(float sinceHardExit, float vehicleSpeed, bool guarded);
 // seat kept until it ends): the vehicle's authored entry (its data
 // package's Entering + SlideDuration), between 1 and 3 s; 1.5 s unknown.
 float SeatMoveSeconds(float authored);
-// After an animated entry: kept when the body is mounted in the seat's
-// workspot; else seated again instantly (fallback `seat move`).
-bool SeatMoveTook(bool mounted, bool inSeatWorkspot);
+// After an animated entry, `late` seconds after its time was up: kept
+// when the body is mounted in the seat's workspot (Took); mounted but not
+// in it yet, waited on up to kSeatSettle (the entry's own end into the
+// seat's idle: a body read out of it at that instant was seated again,
+// pair-car-gunfight-guest 2026-12-21); else seated again instantly
+// (Again: fallback `seat move`).
+enum class SeatEnd : std::uint8_t { Took = 0, Wait = 1, Again = 2 };
+inline constexpr float kSeatSettle = 1.f; // s
+SeatEnd SeatMoveEnd(bool mounted, bool inSeatWorkspot, float late);
 // Out of a seat at once: our movement controller back after this many
 // seconds (once the body is unmounted); sooner after a hard way out, its
 // player's body thrown off in the pose stream. `sinceHardExit` < 0: none.

@@ -143,10 +143,17 @@ TEST_CASE("a puppet gets into and out of a seat the engine's way only beside a s
   CHECK(puppets::SeatMoveSeconds(0.4f) == doctest::Approx(1.f));
   CHECK(puppets::SeatMoveSeconds(2.2f) == doctest::Approx(2.2f));
   CHECK(puppets::SeatMoveSeconds(9.f) == doctest::Approx(3.f));
-  // Kept only mounted in the seat's workspot.
-  CHECK(puppets::SeatMoveTook(true, true));
-  CHECK_FALSE(puppets::SeatMoveTook(true, false));
-  CHECK_FALSE(puppets::SeatMoveTook(false, true));
+  // Kept mounted in the seat's workspot; mounted out of it, waited on a
+  // moment (the entry's end into the seat), then seated again; not
+  // mounted, seated again at once.
+  using puppets::SeatEnd;
+  CHECK(puppets::SeatMoveEnd(true, true, 0.f) == SeatEnd::Took);
+  CHECK(puppets::SeatMoveEnd(true, true, 5.f) == SeatEnd::Took);
+  CHECK(puppets::SeatMoveEnd(true, false, 0.f) == SeatEnd::Wait);
+  CHECK(puppets::SeatMoveEnd(true, false, 0.99f) == SeatEnd::Wait);
+  CHECK(puppets::SeatMoveEnd(true, false, 1.f) == SeatEnd::Again);
+  CHECK(puppets::SeatMoveEnd(false, true, 0.f) == SeatEnd::Again);
+  CHECK(puppets::SeatMoveEnd(false, false, 0.f) == SeatEnd::Again);
   // Out at once: our controller back in 0.5 s, 0.1 s after a hard way out.
   CHECK(puppets::ReattachDelay(-1.f) == doctest::Approx(0.5f));
   CHECK(puppets::ReattachDelay(0.4f) == doctest::Approx(0.1f));

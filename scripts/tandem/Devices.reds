@@ -2841,7 +2841,9 @@ public class TandemDevices extends ScriptableSystem {
       spec.spawnInView = true;
       spec.active = true;
       ArrayPush(spec.tags, n"Tandem.Test");
-      TandemEntities.Create(spec);
+      let id = TandemEntities.Create(spec);
+      let at = spots[n];
+      TandemNative.Log(s"devices: crowd body \(n + 1) of \(count): \(EntityID.ToDebugStringDecimal(id)) at \(at.X) \(at.Y) \(at.Z)");
       n += 1;
     }
     TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device)), \(turned)° from our V's side, clear of \(ArraySize(doors)) lift door(s)");
