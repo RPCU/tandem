@@ -444,6 +444,8 @@ void Game::OnEvent(const SessionEvent &event, std::uint64_t nowUs, Outbox &out) 
             m_world->OnDefended(*defended, nowUs);
           else if (const auto *traced = std::get_if<p::HackTraced>(&e.message))
             m_world->OnTraced(*traced, nowUs, out);
+          else if (const auto *done = std::get_if<p::HackDone>(&e.message))
+            m_world->OnHackDone(*done);
           else if (const auto *weak = std::get_if<p::WeakSpotHit>(&e.message))
             m_world->OnWeakSpot(*weak, nowUs, out);
         } else if constexpr (std::is_same_v<E, events::NpcRamBy>) {

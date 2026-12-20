@@ -16,6 +16,8 @@ await_changed later "$early" up 13 upload
 expect 'hacks: npc [0-9]+.s trace of our V ran to its end: its owner sets its squad on us' 60
 reject 'hacks: npc [0-9]+.s trace of our V stops at'
 expect_peer "npc [0-9]+'s trace of player [0-9]+ ran to its end: its squad is set on them" 10
+# ...and its hack action ends there (HackDone: the game's HackingCompleted signal).
+expect_peer "npc [0-9]+'s hack on player [0-9]+ ran to its end: its hack action ends" 10
 query after upload
 expect_value "$after" = none
 reject 'watchdog: game thread silent'

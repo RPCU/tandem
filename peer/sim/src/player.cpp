@@ -153,7 +153,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
     if (m_persona.Weight(Goal::Roam) > 0.f)
       m_coverage->Declare("v.roam-far");
     // (A host's V too: a boss or a netrunner a guest's world runs.)
-    for (const char *feature : {"v.weak-spot", "v.traced"})
+    for (const char *feature : {"v.weak-spot", "v.traced", "v.hack-done"})
       m_coverage->Declare(feature);
     if (m_persona.worstMoments)
       for (const char *feature :
@@ -1544,7 +1544,19 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     const auto runner = scene.npcs.find(trace.first);
     if (m_self.life == p::Life::Up && runner != scene.npcs.end() && runner->second.live) {
       out.push_back({p::HackTraced{.npc = trace.first}});
+      out.push_back({p::HackDone{.npc = trace.first}});
       Hit("v.traced");
+    }
+    return true;
+  });
+  // Other hacks whose upload is done: the netrunner's owner ends its hack.
+  std::erase_if(m_uploads, [&](const auto &upload) {
+    if (nowUs < upload.second)
+      return false;
+    const auto runner = scene.npcs.find(upload.first);
+    if (m_self.life == p::Life::Up && runner != scene.npcs.end() && runner->second.live) {
+      out.push_back({p::HackDone{.npc = upload.first}});
+      Hit("v.hack-done");
     }
     return true;
   });
@@ -1912,6 +1924,8 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           // squad knows where we are (its owner's to apply: HackTraced).
           if (e.hack.flags & p::kPlayerHackReveal)
             m_traces.emplace_back(e.hack.npc, nowUs + Seconds(2.f, 4.f));
+          else
+            m_uploads.emplace_back(e.hack.npc, nowUs + Seconds(1.f, 3.f));
         } else if constexpr (std::is_same_v<E, events::Combat>) {
           Heard(e.message, nowUs, scene, out);
         } else if constexpr (std::is_same_v<E, events::VehicleHackOn>) {

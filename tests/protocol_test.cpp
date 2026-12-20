@@ -2550,6 +2550,19 @@ TEST_CASE("the host past a point of no return: a story one-shot, reliable, appen
   CHECK_FALSE(Decode(Encode(NoReturn{.how = 3})).has_value());
 }
 
+TEST_CASE("a netrunner's hack done: to its owner, reliable, small, a one-shot, appended") {
+  const HackDone done{.player = 3, .npc = 9};
+  RoundTrips(done);
+  CHECK(Message(done).index() == Message(WorldRewound{}).index() + 1); // appended
+  CHECK(kProtocolVersion >= 56);
+  CHECK(std::string_view(NameOf(done)) == "HackDone");
+  CHECK(ChannelOf(done) == Channel::Event);
+  CHECK(IsReliable(done));
+  CHECK(IsCombat(done));
+  CHECK(tandem::consistency::IsOneShot(done));
+  CHECK(Encode(done).size() <= 16);
+}
+
 TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
   const WorldRewound rewound{.loads = 2, .deaths = 41};
   RoundTrips(rewound);

@@ -670,6 +670,21 @@ public class TandemHacks extends ScriptableSystem {
     TandemNative.Log(s"hacks: npc \(npc)'s trace of player \(player) ran to its end: it and \(ArraySize(squad)) squadmate(s) are on them");
   }
 
+  // The netrunner's owner: its hack on player's V ran to its end on that
+  // V's game. The game signals HackingCompleted to the netrunner then
+  // (UploadFromNPCToPlayerListener.OnStatPoolMaxValueReached), which ends
+  // its AI's hack action (AISubActionQuickHack.Update waits for it): here,
+  // where its AI runs, or it stood hacking a V it had finished with.
+  public static func Done(game: GameInstance, npc: Uint32, player: Uint32, npcs: ref<TandemNpcs>) -> Void {
+    let netrunner = npcs.Owns(npc) ? GameInstance.FindEntityByID(game, npcs.EntityOfNpc(npc)) as ScriptedPuppet : null;
+    if !IsDefined(netrunner) || netrunner.IsDead() {
+      TandemNative.Log(s"hacks: npc \(npc)'s hack on player \(player) ended, dropped (no netrunner here)");
+      return;
+    }
+    ScriptedPuppet.SendActionSignal(netrunner, n"HackingCompleted", 1.0);
+    TandemNative.Log(s"hacks: npc \(npc)'s hack on player \(player) ran to its end: its hack action ends");
+  }
+
   // The listener's TryStartCombat, final.reds:194913.
   private static func StartCombat(target: ref<ScriptedPuppet>, npc: ref<ScriptedPuppet>, tracker: wref<TargetTrackingExtension>) -> Void {
     if IsDefined(npc) && !npc.IsDead() && AIActionHelper.TryChangingAttitudeToHostile(npc, target) {
@@ -939,21 +954,31 @@ protected cb func OnHackTargetEvent(evt: ref<HackTargetEvent>) -> Bool {
   return wrappedMethod(evt);
 }
 
-// A trace on our V from a proxy (HackedByNpc) ran to its end: the game's own
-// end of it, but the squad part (each squadmate turned on our V, final.reds
-// 194958-194978) is the netrunner's owner's (TandemHacks.Traced): the proxy
-// has no squad here, and that part reads its first squadmate whatever.
+// A hack on our V from a proxy (HackedByNpc) ran to its end: the game's own
+// end of it, and the netrunner's owner ends its AI's hack (HackDone: the
+// game signals HackingCompleted to the netrunner here, our proxy, whose AI
+// is off). A trace's squad part (each squadmate turned on our V,
+// final.reds 194958-194978) is the owner's too (TandemHacks.Traced): the
+// proxy has no squad here, and that part reads its first squadmate
+// whatever.
 @wrapMethod(UploadFromNPCToPlayerListener)
 protected cb func OnStatPoolMaxValueReached(value: Float) -> Bool {
   let npc = TandemHacks.TracingProxy(this.m_npcPuppet, this.m_ssAction);
   if npc == 0u {
-    return wrappedMethod(value);
+    let proxy = IsDefined(this.m_npcPuppet) ? TandemCombat.ProxyNpc(this.m_npcPuppet.GetGame(), this.m_npcPuppet) : 0u;
+    let done = wrappedMethod(value);
+    if proxy != 0u {
+      TandemFight.SendHackDone(proxy);
+      TandemNative.LogDebug(s"hacks: npc \(proxy)'s hack on our V ran to its end: its owner ends its hack");
+    }
+    return done;
   }
   this.m_ssAction = false;
   let result = wrappedMethod(value);
   this.m_ssAction = true;
   this.m_playerPuppet.RemoveLinkedStatusEffects(true);
   TandemFight.SendTraced(npc);
+  TandemFight.SendHackDone(npc);
   TandemNative.Log(s"hacks: npc \(npc)'s trace of our V ran to its end: its owner sets its squad on us");
   return result;
 }

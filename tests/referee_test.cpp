@@ -1175,6 +1175,23 @@ TEST_CASE("referee: the host may not say what only a guest asks") {
   CHECK(Broke(referee, "oneshot.welcome-twice"));
 }
 
+TEST_CASE("referee: a netrunner's hack done is its V's word, after its hack, to the owner") {
+  auto host = Host();
+  host.Sent(0, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);
+  host.Sent(0, proto::NpcSpawn{.npc = 4, .record = 1}, kSecond);
+  host.Sent(2, proto::PlayerHack{.player = 2, .npc = 1, .action = 5}, kSecond);
+  host.Received(2, proto::HackDone{.player = 2, .npc = 1}, kSecond);
+  CHECK(Rules(host).empty());
+  // An NPC that never hacked it: unasked; in another's name: not its own.
+  host.Received(2, proto::HackDone{.player = 2, .npc = 4}, kSecond);
+  host.Received(2, proto::HackDone{.player = 3, .npc = 1}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"reply.unasked", "authority.not-yours"});
+  // Passed to a guest only for an NPC its game runs.
+  auto guest = Guest();
+  guest.Received(1, proto::HackDone{.player = 3, .npc = 1}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: a weak spot's share and a trace's end go to the NPC's owner, sane") {
   auto host = Host();
   host.Sent(0, proto::NpcSpawn{.npc = 1, .record = 1}, kSecond);

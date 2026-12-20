@@ -382,9 +382,10 @@ private:
   void CheckRevision(proto::PlayerId from, const proto::Message &message);
   std::map<TypeAndPlayer, std::pair<std::uint32_t, std::vector<std::byte>>> m_revisions;
   // Host: each NPC's last attack on a player (a hit, a shot at it) and its
-  // traces on a V (what a Defended, a HackTraced answers); the trade commits
-  // sent to each player (what its Applied answers).
-  std::map<std::pair<proto::NpcId, proto::PlayerId>, std::uint64_t> m_attacks, m_traces;
+  // traces and hacks on a V (what a Defended, a HackTraced, a HackDone
+  // answers); the trade commits sent to each player (what its Applied
+  // answers).
+  std::map<std::pair<proto::NpcId, proto::PlayerId>, std::uint64_t> m_attacks, m_traces, m_hacks;
   std::set<std::pair<proto::PlayerId, proto::TradeId>> m_commits;
   // Guest: the trades we are in (asked, or asked into), our time skip
   // requests, whether the other game's Install came.
