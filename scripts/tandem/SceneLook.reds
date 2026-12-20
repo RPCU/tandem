@@ -18,7 +18,7 @@ public class TandemSceneFade {
     if !this.Build() {
       return;
     }
-    this.m_widget.SetTintColor(new HDRColor(look.red, look.green, look.blue, 1.0));
+    this.m_widget.SetTintColor(HDRColor(look.red, look.green, look.blue, 1.0));
     this.m_widget.SetOpacity(ClampF(look.fade, 0.0, 1.0));
     this.m_widget.SetVisible(true);
     if !this.m_shown {
@@ -56,8 +56,8 @@ public class TandemSceneFade {
     let veil = new inkRectangle();
     veil.SetName(n"tandem_scene_fade");
     veil.SetAnchor(inkEAnchor.Fill);
-    veil.SetSize(new Vector2(3840.0, 2160.0));
-    veil.SetTintColor(new HDRColor(0.0, 0.0, 0.0, 1.0));
+    veil.SetSize(Vector2(3840.0, 2160.0));
+    veil.SetTintColor(HDRColor(0.0, 0.0, 0.0, 1.0));
     veil.SetOpacity(0.0);
     veil.SetVisible(false);
     veil.SetInteractive(false);

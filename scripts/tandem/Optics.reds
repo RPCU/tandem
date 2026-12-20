@@ -68,7 +68,7 @@ public class TandemOptics {
     this.m_game = game;
     this.m_system = system;
     this.m_zoom = 1.0;
-    this.m_place = new Vector4(0.0, 0.0, 0.0, 0.0);
+    this.m_place = Vector4(0.0, 0.0, 0.0, 0.0);
   }
 
   public func Stop() -> Void {
@@ -91,7 +91,7 @@ public class TandemOptics {
   // Where the view is (W 0: none yet).
   public static func ViewPlace(game: GameInstance) -> Vector4 {
     let optics = TandemOptics.Of(game);
-    return IsDefined(optics) ? optics.m_place : new Vector4(0.0, 0.0, 0.0, 0.0);
+    return IsDefined(optics) ? optics.m_place : Vector4(0.0, 0.0, 0.0, 0.0);
   }
 
   // test reset: our own eyes, at once.
@@ -200,7 +200,7 @@ public class TandemOptics {
     }
     let target = this.m_target;
     this.m_target = 0u;
-    this.m_place = new Vector4(0.0, 0.0, 0.0, 0.0);
+    this.m_place = Vector4(0.0, 0.0, 0.0, 0.0);
     this.ReleaseCamera();
     this.ShowHead(target);
     let v = GetPlayer(this.m_game);
@@ -292,9 +292,9 @@ public class TandemOptics {
       return;
     }
     let eye = TandemOpticsRules.EyeOf(view.x, view.y, view.z, view.i, view.j, view.k, view.r, this.m_yaw, this.m_pitch);
-    let position = new Vector4(eye.x, eye.y, eye.z, 1.0);
-    let orientation = new Quaternion(eye.i, eye.j, eye.k, eye.r);
-    this.m_place = new Vector4(view.x, view.y, view.z, 1.0);
+    let position = Vector4(eye.x, eye.y, eye.z, 1.0);
+    let orientation = Quaternion(eye.i, eye.j, eye.k, eye.r);
+    this.m_place = Vector4(view.x, view.y, view.z, 1.0);
     if !this.m_cameraAsked {
       let spec = new DynamicEntitySpec();
       spec.templatePath = r"base\\entities\\cameras\\simple_free_camera.ent";

@@ -27,7 +27,7 @@ public final func AreaEntered(evt: ref<AreaEnteredEvent>) -> Void {
   if TandemNative.IsStarted() {
     let body = EntityGameInterface.GetEntity(evt.activator) as GameObject;
     if IsDefined(body) && TandemCombat.PuppetPlayer(body.GetGame(), body) != 0u {
-      TandemStreaming.QueuePoint(TandemPointKind.Trespass(), this.GetMyEntityID(), body.GetEntityID(), n"", new Vector4(0.0, 0.0, 0.0, 0.0), 1);
+      TandemStreaming.QueuePoint(TandemPointKind.Trespass(), this.GetMyEntityID(), body.GetEntityID(), n"", Vector4(0.0, 0.0, 0.0, 0.0), 1);
     }
   }
 }
@@ -37,7 +37,7 @@ public final func AreaEntered(evt: ref<AreaEnteredEvent>) -> Void {
 public final func AreaExited(obj: ref<GameObject>) -> Void {
   wrappedMethod(obj);
   if TandemNative.IsStarted() && IsDefined(obj) && TandemCombat.PuppetPlayer(obj.GetGame(), obj) != 0u {
-    TandemStreaming.QueuePoint(TandemPointKind.Trespass(), this.GetMyEntityID(), obj.GetEntityID(), n"", new Vector4(0.0, 0.0, 0.0, 0.0), 0);
+    TandemStreaming.QueuePoint(TandemPointKind.Trespass(), this.GetMyEntityID(), obj.GetEntityID(), n"", Vector4(0.0, 0.0, 0.0, 0.0), 0);
   }
 }
 
@@ -132,7 +132,7 @@ public abstract class TandemTrespass {
     if player == 0u || !IsDefined(guard) || !IsDefined(puppet) || guard.IsDead() || !TandemArea.OwnsAround(player) {
       return;
     }
-    guard.TriggerSecuritySystemNotification(new Vector4(seen.x, seen.y, seen.z, 1.0), puppet, ESecurityNotificationType.DEFAULT);
+    guard.TriggerSecuritySystemNotification(Vector4(seen.x, seen.y, seen.z, 1.0), puppet, ESecurityNotificationType.DEFAULT);
     TandemNative.Log(s"trespass: \(TandemNames.Of(guard.GetRecordID())) saw player \(player) cross into its area: the security system told");
   }
 }

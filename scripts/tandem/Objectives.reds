@@ -224,7 +224,7 @@ public class TandemObjectives {
     let mappins = GameInstance.GetMappinSystem(this.m_game);
     let kept: array<Uint32>;
     for pin in pins {
-      let at = new Vector4(pin.x, pin.y, pin.z, 1.0);
+      let at = Vector4(pin.x, pin.y, pin.z, 1.0);
       let objective = this.m_journal.GetEntry(pin.objective);
       let phase = this.m_journal.GetEntry(pin.phase);
       let own: wref<IMappin>;
