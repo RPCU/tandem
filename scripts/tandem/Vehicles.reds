@@ -163,6 +163,23 @@ public abstract class TandemVehicles {
     GameInstance.GetMountingFacility(game).Mount(request);
   }
 
+  // The vehicle's occupant slot `slot` (its `OccupantSlots` component, a
+  // gameOccupantSlotComponent: its seats and, on some, the trunk body slot):
+  // its world transform, false when the vehicle has no such slot (research
+  // §13.396).
+  public static func OccupantSlot(vehicle: ref<VehicleObject>, slot: CName, out transform: WorldTransform) -> Bool {
+    if !IsDefined(vehicle) || !IsNameValid(slot) {
+      return false;
+    }
+    for component in vehicle.GetComponents() {
+      if Equals(component.GetName(), n"OccupantSlots") {
+        let slots = component as SlotComponent;
+        return IsDefined(slots) && slots.GetSlotTransform(slot, transform);
+      }
+    }
+    return false;
+  }
+
   public static func Uncarry(game: GameInstance, child: ref<GameObject>, parentID: EntityID, slot: CName) -> Void {
     let info: MountingInfo;
     info.parentId = parentID;

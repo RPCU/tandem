@@ -259,6 +259,7 @@
 {0x1d6adb6d52ull, "Attitudes.Group_TandemPlayer3"},
 {0x1d76f073d9ull, "Character.TandemPuppetWaPlain"},
 {0x1d78563e8dull, "Items.CasualShoes_01_basic_01"},
+{0x1d78680ec9ull, "Vehicle.av_rayfield_excalibur"},
 {0x1d7d67e1c7ull, "Character.main_boss_sasquatch"},
 {0x1d83f4efebull, "Items.Preset_Defender_Default"},
 {0x1d84d50c7eull, "Attitudes.Group_TandemPlayer1"},

@@ -330,6 +330,27 @@ private:
   Why m_why{};
 };
 
+// Where a watching guest's V rides in the copy of the host's vehicle (the
+// carry: story.md, "What watching does"; scripted-moments.md, "A second V
+// in a full quest vehicle"; research §13.396). The copy's `trunk_body`
+// occupant slot is the engine's own place for a body in a vehicle (the
+// trunk disposal mounts one there, not a seat): mounted to it, position
+// kept, when the copy has the slot and nothing is in it. About a quarter of
+// the cars have it; no AV, no bike, not the Basilisk (2.51's files). Else,
+// or when our mount did not hold: placed four times a second at the first
+// of the copy's own seat slots CarryPlaceSlot names (its cabin, an AV's or
+// the tank's, by the vehicle's own geometry), or 0.45 m behind its middle
+// when it has none of them.
+enum class Carry : std::uint8_t { Trunk = 0, PlaceAtSlot = 1, PlaceInCabin = 2 };
+// trunkSlot: the copy's occupant slots hold `trunk_body`; trunkTaken:
+// something is mounted in it; mountFailed: our mount on it did not hold;
+// placeSlot: the index of the first CarryPlaceSlot the copy has (-1: none).
+Carry CarryWay(bool trunkSlot, bool trunkTaken, bool mountFailed, int placeSlot);
+// The seat slots a carried V is placed at, rear first, in order
+// (`seat_back_left`, `seat_back_right`, `gunner_back_left`,
+// `seat_front_right`, `seat_front_left`); empty past the last.
+std::string_view CarryPlaceSlot(int index);
+
 // A guest's restrictions: what its own V has from the host's moment and the
 // session's scene holds, so that only what tandem put on comes off. An
 // effect our V already had (its own game's: a zone of its own world, its

@@ -75,13 +75,16 @@ public class TandemSpectate {
   private let m_bodyHidden: Bool;
   private let m_headHidden: Bool;
   // Guest: our V carried with the host's (Follow): the copy of the host's
-  // vehicle it is mounted to, the mount's check or its fallback, the last
-  // teleport on foot.
+  // vehicle it rides, how (core story::CarryWay: 0 its trunk body slot, 1
+  // placed at the seat slot m_carrySlot, 2 placed in its cabin), the
+  // mount's check and whether it failed, the last teleport on foot.
   private let m_carryCar: EntityID;
   private let m_carried: Bool;
+  private let m_carryWay: Int32;
+  private let m_carrySlot: CName;
   private let m_carryMounted: Bool;
   private let m_carryCheckAt: Float;
-  private let m_carryFallback: Bool;
+  private let m_carryFailed: Bool;
   private let m_followedAt: Float;
   private let m_followed: Bool;
   private let m_listening: Bool;
@@ -434,8 +437,9 @@ public class TandemSpectate {
   // so our game streams the world, links with the host's NPCs (regions.md)
   // and listens around the picture, not where the moment began. Hidden,
   // unseen and held all along (Park, the spectating holds). In the host's
-  // vehicle: mounted to its copy's trunk body slot, position kept (the
-  // ride along's carry, Transit.reds), else put in its cabin each check.
+  // vehicle: mounted to its copy's trunk body slot, position kept, when the
+  // copy has it free, else put at the copy's own seat slot each check
+  // (CarryWith).
   // On foot: put back on the ground 3 m short of the host's V, on our side
   // of it, when it is more than 15 m away (at most once a second): out of
   // its way, never in a wall. Seated or carried in the host's ride already
@@ -495,16 +499,21 @@ public class TandemSpectate {
     TandemNative.LogDebug(s"spectate: our V put by the host's at \(ground.point.X) \(ground.point.Y) \(ground.point.Z)");
   }
 
-  // In the host's vehicle: placed in its copy's cabin, then mounted to its
-  // trunk body slot (not a seat: no seat of the copy is taken); a copy
-  // without the slot (not mounted half a second later): placed again each
-  // check instead.
+  // In the host's vehicle (core story::CarryWay; research §13.396): put in
+  // its copy first (the mount keeps where our V stands), then mounted to the
+  // copy's trunk body slot, not a seat (no seat of the copy is taken), when
+  // the copy has it free. A copy without it (an AV, a bike, the Basilisk, a
+  // car with no trunk slot), one with a body in it, or a mount that did not
+  // hold half a second later: placed at the copy's own seat slot each check
+  // instead (its cabin by the vehicle's geometry), else 0.45 m behind its
+  // middle.
   private func CarryWith(player: ref<PlayerPuppet>, car: ref<VehicleObject>, carId: EntityID, now: Float) -> Void {
     if !this.m_carried {
       this.m_carried = true;
       this.m_carryCar = carId;
-      this.m_carryFallback = false;
+      this.m_carryFailed = false;
       this.m_carryMounted = false;
+      this.ChooseCarry(car);
       this.PlaceIn(player, car);
       this.m_followed = true;
       TandemNative.Log("spectate: our V carried along in the host's vehicle");
@@ -512,7 +521,7 @@ public class TandemSpectate {
     }
     // Mounted at the next check, once the teleport has put our V there
     // (the mount keeps where it stands).
-    if !this.m_carryMounted && !this.m_carryFallback {
+    if this.m_carryWay == 0 && !this.m_carryMounted {
       TandemVehicles.Carry(this.m_game, player, car, TandemTransit.CarrySlot());
       this.m_carryMounted = true;
       this.m_carryCheckAt = now + 0.5;
@@ -522,21 +531,62 @@ public class TandemSpectate {
       this.m_carryCheckAt = 0.0;
       if !GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(player.GetEntityID()) {
         this.m_carryMounted = false;
-        this.m_carryFallback = true;
-        TandemNative.Log("spectate: the host's vehicle copy has no trunk body slot: our V placed in it four times a second");
-        TandemDegraded.Fallback("carried by placement", "the host's vehicle copy has no trunk body slot: our V is placed in it four times a second");
+        this.m_carryFailed = true;
+        this.ChooseCarry(car);
       }
     }
-    if this.m_carryFallback {
+    if this.m_carryWay != 0 {
       this.PlaceIn(player, car);
     }
   }
 
+  // How our V rides the copy (core story::CarryWay), read from the copy's
+  // own occupant slots: its trunk body slot, whether something is in it,
+  // the first seat slot to be placed at. Placed: the fallback said, once
+  // per carry.
+  private func ChooseCarry(car: ref<VehicleObject>) -> Void {
+    let trunk: WorldTransform; // assigned on every path: read only when OccupantSlot filled it
+    let hasTrunk = TandemVehicles.OccupantSlot(car, TandemTransit.CarrySlot(), trunk);
+    let taken = hasTrunk && VehicleComponent.IsSlotOccupied(this.m_game, car.GetEntityID(), TandemTransit.CarrySlot());
+    let index = -1;
+    let i = 0;
+    let slot = TandemStory.CarryPlaceSlot(0);
+    let seat: WorldTransform; // assigned on every path: read only when OccupantSlot filled it
+    this.m_carrySlot = n"None";
+    while IsNameValid(slot) && index < 0 {
+      if TandemVehicles.OccupantSlot(car, slot, seat) {
+        index = i;
+        this.m_carrySlot = slot;
+      }
+      i += 1;
+      slot = TandemStory.CarryPlaceSlot(i);
+    }
+    this.m_carryWay = TandemStory.CarryWay(hasTrunk, taken, this.m_carryFailed, index);
+    if this.m_carryWay == 0 {
+      TandemNative.Log("spectate: the host's vehicle copy has a free trunk body slot: our V rides in it");
+      return;
+    }
+    let why = !hasTrunk ? "it has no trunk body slot (an AV, a bike, the Basilisk, a car without one)" : taken ? "its trunk body slot holds a body already" : "our mount on its trunk body slot did not hold";
+    let place = this.m_carryWay == 1 ? s"at its \(NameToString(this.m_carrySlot)) slot" : "in its cabin";
+    TandemNative.Log(s"spectate: the host's vehicle copy: \(why); our V placed \(place) four times a second");
+    TandemDegraded.Fallback("carried by placement", s"the host's vehicle copy: \(why); our V is placed \(place) four times a second");
+  }
+
+  // At the slot our V rides by (the trunk body slot before its mount: the
+  // mount keeps where it stands; a seat slot), else 0.45 m behind the
+  // copy's middle.
   private func PlaceIn(player: ref<PlayerPuppet>, car: ref<VehicleObject>) -> Void {
+    let rotation = car.GetWorldOrientation().ToEulerAngles();
+    let slot = this.m_carryWay == 0 ? TandemTransit.CarrySlot() : this.m_carryWay == 1 ? this.m_carrySlot : n"None";
+    let seat: WorldTransform; // assigned on every path: read only when OccupantSlot filled it
+    if IsNameValid(slot) && TandemVehicles.OccupantSlot(car, slot, seat) {
+      GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, WorldPosition.ToVector4(WorldTransform.GetWorldPosition(seat)), rotation);
+      return;
+    }
     let forward = car.GetWorldForward();
     let at = car.GetWorldPosition();
     let spot = new Vector4(at.X - forward.X * 0.45, at.Y - forward.Y * 0.45, at.Z + 0.2, 1.0);
-    GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, spot, car.GetWorldOrientation().ToEulerAngles());
+    GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, spot, rotation);
   }
 
   // Off the host's vehicle copy; `placeOut`: put down beside it (its right
@@ -557,7 +607,9 @@ public class TandemSpectate {
     }
     this.m_carried = false;
     this.m_carryMounted = false;
-    this.m_carryFallback = false;
+    this.m_carryFailed = false;
+    this.m_carryWay = 0;
+    this.m_carrySlot = n"None";
     this.m_carryCheckAt = 0.0;
     this.m_carryCar = EntityID.FromHash(0ul);
     TandemNative.Log("spectate: our V off the host's vehicle");

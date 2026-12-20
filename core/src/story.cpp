@@ -4,6 +4,7 @@
 #include "tandem/scene.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace tandem::story {
@@ -977,6 +978,21 @@ std::int32_t LeftOver(bool saveLocked, bool frozen, std::int32_t touched, bool o
   if (holdCombat || holdGod || effects > 0)
     left += 16;
   return left;
+}
+
+Carry CarryWay(bool trunkSlot, bool trunkTaken, bool mountFailed, int placeSlot) {
+  if (trunkSlot && !trunkTaken && !mountFailed)
+    return Carry::Trunk;
+  return placeSlot >= 0 ? Carry::PlaceAtSlot : Carry::PlaceInCabin;
+}
+
+std::string_view CarryPlaceSlot(int index) {
+  static constexpr std::array<std::string_view, 5> kSlots = {"seat_back_left", "seat_back_right",
+                                                             "gunner_back_left", "seat_front_right",
+                                                             "seat_front_left"};
+  if (index < 0 || index >= static_cast<int>(kSlots.size()))
+    return {};
+  return kSlots[static_cast<std::size_t>(index)];
 }
 
 bool Recent(float now, float at) { return now - at <= kRewardWindow && now >= at; }

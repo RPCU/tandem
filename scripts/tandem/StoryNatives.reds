@@ -388,6 +388,12 @@ public native class TandemStory extends IScriptable {
   public static native func VoiceGender(event: ref<IScriptable>, body: Int32) -> Bool;
   public static native func StandInLine(line: Uint64) -> Uint64;
   // ---- the story system's rules (core/story.hpp, its doctests): pure ----
+  // Where a watching guest's V rides in the host's vehicle (story::CarryWay):
+  // 0 mounted to its trunk body slot, 1 placed at the seat slot
+  // CarryPlaceSlot(placeSlot) names, 2 placed in its cabin.
+  public static native func CarryWay(trunkSlot: Bool, trunkTaken: Bool, mountFailed: Bool, placeSlot: Int32) -> Int32;
+  // The seat slots a carried V is placed at, rear first (n"None" past the last).
+  public static native func CarryPlaceSlot(index: Int32) -> CName;
   // Our flags (0.5 s), our private scene (0.5 s), Johnny and Songbird (2 s)
   // looked at; a queued autosave dropped (past 5 s).
   public static native func FlagsDue(now: Float, last: Float) -> Bool;
