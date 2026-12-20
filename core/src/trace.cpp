@@ -835,6 +835,8 @@ bool ApplyCall(Endpoint &endpoint, const proto::Message &message, proto::PlayerI
           endpoint.SendVehicleBump(m);
         else if constexpr (std::is_same_v<M, proto::SceneCamera>)
           endpoint.SendSceneCamera(m);
+        else if constexpr (std::is_same_v<M, proto::OpticsView>)
+          endpoint.SendOpticsView(m);
         else if constexpr (std::is_same_v<M, proto::PropStates>)
           endpoint.SendPropStates(m);
         else if constexpr (std::is_same_v<M, proto::PropRest>)

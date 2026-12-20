@@ -135,7 +135,11 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 55: OpticsView appended (a player's eyes for the linked players who look
+// through them) and RemoteSort::Optics (an Activity's remote view through
+// another player's eyes, `device` that player: remote-views.md, "Through a
+// partner's optics"); a game of 54 refuses both.
+inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -2119,6 +2123,10 @@ enum class RemoteSort : std::uint8_t {
   Turret = 2,  // a security turret (SecurityTurret)
   Vehicle = 3, // a car or a bike driven remotely (the take control quickhack)
   Device = 4,  // another device the takeover holds (a sniper nest, a quest's)
+  // Through another player's eyes (tandem/optics.hpp; protocol 55): `device`
+  // is that player's id, `anchor` where its view is; its game streams its
+  // view to this player alone (OpticsView).
+  Optics = 5,
 };
 // What a Contest is (Activity::entry, which names no workspot then; engine
 // facts: research/engine/story.md §13.92). Read from the game's own data
@@ -4159,6 +4167,22 @@ struct WorldRewound {
 // A load counted (loads from 1).
 bool Fits(const WorldRewound &rewound);
 
+// What a player's eyes see, for the linked players who look through them
+// (appended, protocol 55; remote-views.md, "Through a partner's optics";
+// the rules: tandem/optics.hpp). Its game's active camera, sent only while a
+// linked player's Activity is a remote view of sort Optics naming it (the
+// host delivers it to those players alone), paced to 30 a second, never from
+// a private scene or another world. State channel, a stream drawn through
+// scene::CameraTrack: `camera.play` numbers the stream (from 1: a look begun
+// anew starts it again), an older or repeated view is dropped.
+struct OpticsView {
+  PlayerId player{}; // set by the host from the connection
+  SceneCamera camera;
+  friend bool operator==(const OpticsView &, const OpticsView &) = default;
+};
+// A player of the session's range, a stream numbered, a view a camera has.
+bool Fits(const OpticsView &view);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4184,7 +4208,7 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, OpticsView>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

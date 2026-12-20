@@ -7,6 +7,7 @@
 #include "tandem/comms.hpp"
 #include "tandem/consistency.hpp"
 #include "tandem/hostworld.hpp"
+#include "tandem/optics.hpp"
 #include "tandem/regions.hpp"
 #include "tandem/trade.hpp"
 
@@ -189,6 +190,8 @@ TANDEM_SAID_BY(Either, Mark)
 TANDEM_SAID_BY(Either, Tag)
 TANDEM_SAID_BY(Either, Link)
 TANDEM_SAID_BY(Either, Waypoint)
+// A player's eyes, for those looking through them (remote-views.md).
+TANDEM_SAID_BY(Either, OpticsView)
 TANDEM_SAID_BY(Either, VehicleDamage)
 TANDEM_SAID_BY(Either, VehicleHit)
 TANDEM_SAID_BY(Either, VehicleExit)
@@ -817,6 +820,14 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
       m_skipsAsked.insert(skip->request);
     else if (const auto *link = std::get_if<p::Link>(&message))
       m_links[m_self] = {*link, nowUs};
+    else if (const auto *busy = std::get_if<p::Activity>(&message)) {
+      auto mine = *busy;
+      mine.player = m_self;
+      if (const auto at = optics::TargetOf(mine); at != m_looksAt) {
+        m_looksAt = at;
+        m_looksAtUs = nowUs;
+      }
+    }
   }
   if (!m_host) {
     // Our claims on turrets: the host may refuse them. Unrefused, a held
@@ -1448,11 +1459,14 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           // names a shared vehicle only as a car; no other kind names one.
           finite = Finite(m.anchor) && std::isfinite(m.yaw);
           const auto car = static_cast<std::uint32_t>(p::RemoteSort::Vehicle);
-          inRange = m.kind <= p::ActivityKind::Remote &&
-                    (m.kind == p::ActivityKind::Remote
-                         ? m.entry <= static_cast<std::uint32_t>(p::RemoteSort::Device) &&
-                               m.flags == 0 && (m.traffic == 0 || m.entry == car)
-                         : m.traffic == 0);
+          // Through another player's eyes: it names that player, never itself.
+          const auto optics = static_cast<std::uint32_t>(p::RemoteSort::Optics);
+          inRange =
+              m.kind <= p::ActivityKind::Remote &&
+              (m.kind == p::ActivityKind::Remote
+                   ? m.entry <= optics && m.flags == 0 && (m.traffic == 0 || m.entry == car) &&
+                         (m.entry != optics || optics::TargetOf(m) != p::kNoPlayer)
+                   : m.traffic == 0);
         } else if constexpr (std::is_same_v<M, p::ThrowPath>) {
           // Nothing thrown flies faster than a launcher's round.
           finite = Finite(m.position) && Finite(m.velocity);
@@ -1499,6 +1513,12 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.kind <= p::MarkKind::Target && m.target.kind <= p::TargetKind::Player;
         } else if constexpr (std::is_same_v<M, p::Tag>) {
           inRange = m.targets.size() <= p::kMaxTagTargets;
+        } else if constexpr (std::is_same_v<M, p::OpticsView>) {
+          // A camera's view of a player of the session, a stream numbered
+          // (the player is the host's stamp: a guest's own says none).
+          finite = Finite(m.camera.position) && std::isfinite(m.camera.fov);
+          inRange = m.camera.play != 0 && m.camera.fov > 0.f && m.camera.fov <= 180.f &&
+                    m.camera.flags <= p::kCameraCut && m.player <= p::kMaxPlayerId;
         } else if constexpr (std::is_same_v<M, p::TimeSkipVote> ||
                              std::is_same_v<M, p::TimeSkipResult>) {
           inRange = m.why <= p::kSkipWhyMax;
@@ -1660,6 +1680,8 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
     seq = {fire->player, fire->seq};
   else if (const auto *aim = std::get_if<p::GunnerAim>(&message))
     seq = {aim->player, aim->seq};
+  else if (const auto *view = std::get_if<p::OpticsView>(&message))
+    seq = {view->player == p::kNoPlayer ? from : view->player, view->camera.seq};
   // Each owner numbers its NPCs' states (a host its own and those it relays).
   else if (const auto *motion = std::get_if<p::NpcMotion>(&message))
     seq = {from, motion->seq};
@@ -2169,6 +2191,28 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           if (settled && !linked)
             Add("authority.not-linked",
                 std::format("player {}'s tag came to us, and we are not linked", m.from));
+        } else if constexpr (std::is_same_v<M, p::OpticsView>) {
+          // Another player's eyes, only while we look through them (our own
+          // Activity names it) and our link holds: a view is private to
+          // those who asked (a change in flight aside).
+          notOurs(m.player);
+          const bool settled = m_nowUs - m_looksAtUs > 2'000'000;
+          if (settled && m.player != m_looksAt)
+            Add("optics.unwatched",
+                std::format("player {}'s view came to us, and we look through {}", m.player,
+                            m_looksAt == p::kNoPlayer ? std::string("nobody's eyes")
+                                                      : std::format("player {}'s", m_looksAt)));
+          const auto theirs = m_links.find(m.player);
+          const auto ours = m_links.find(m_self);
+          const bool linkSettled =
+              (theirs == m_links.end() || m_nowUs - theirs->second.second > 2'000'000) &&
+              (ours == m_links.end() || m_nowUs - ours->second.second > 2'000'000);
+          const bool linked =
+              comms::Consents(theirs == m_links.end() ? nullptr : &theirs->second.first, m_self) &&
+              comms::Consents(ours == m_links.end() ? nullptr : &ours->second.first, m.player);
+          if (linkSettled && !linked)
+            Add("authority.not-linked",
+                std::format("player {}'s view came to us, and we are not linked", m.player));
         } else if constexpr (std::is_same_v<M, p::Mark> || std::is_same_v<M, p::Waypoint> ||
                              std::is_same_v<M, p::Presence> || std::is_same_v<M, p::Heat> ||
                              std::is_same_v<M, p::StatusVisuals> || std::is_same_v<M, p::CarLend> ||

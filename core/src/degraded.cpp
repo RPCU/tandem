@@ -252,6 +252,10 @@ constexpr Info kCatalogue[] = {
     {"taken car copied", Degraded, Fallback,
      "a partner got into a street car whose taking we never heard: a copy of its car stands in "
      "that car's place"},
+    // Through a partner's optics, the targeting look-at measured (Optics.reds).
+    {"optics own eyes", Degraded, State,
+     "through a partner's optics, the game aims from our own V's eyes: scans and quickhacks reach "
+     "what our V sees, not the view"},
 };
 
 std::size_t OrderOf(std::string_view id) {

@@ -345,6 +345,8 @@ public class TandemTestReset {
     }
     // Back in our V's body: no camera, turret or car a scenario left it in
     // (RemoteView.reds; the game's own way out, as a quest ends one).
+    // A partner's optics too (Optics.reds: its camera, its holds).
+    TandemOptics.LeaveForReset(this.m_game);
     let remote = TandemRemoteView.Ours(this.m_game);
     if remote.on {
       TakeOverControlSystem.ReleaseControlOfRemoteControlledVehicle(this.m_game, player.GetEntityID());

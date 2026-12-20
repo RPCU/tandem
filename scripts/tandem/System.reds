@@ -191,6 +191,8 @@ public class TandemSystem extends ScriptableSystem {
   private let m_poses: ref<TandemFppPoses>;
   // Pings, the link, shared tags, waypoints (Comms.reds).
   public let m_comms: ref<TandemComms>;
+  // Through a partner's optics (Optics.reds).
+  public let m_optics: ref<TandemOptics>;
   public let m_proxyTests: array<ref<TandemProxyTest>>;
   public let m_npcs: ref<TandemNpcs>;
   // Stealth, detection and combat per player, camo, noises (Stealth.reds).
@@ -483,6 +485,8 @@ public class TandemSystem extends ScriptableSystem {
     this.m_poses.Start(this.GetGameInstance(), this);
     this.m_comms = new TandemComms();
     this.m_comms.Start(this.GetGameInstance(), this);
+    this.m_optics = new TandemOptics();
+    this.m_optics.Start(this.GetGameInstance(), this);
     this.m_npcs = new TandemNpcs();
     this.m_npcs.Start(this.GetGameInstance());
     this.m_attitudes = new TandemAttitudes();
@@ -651,6 +655,10 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_poses) {
       this.m_poses.Stop();
       this.m_poses = null;
+    }
+    if IsDefined(this.m_optics) {
+      this.m_optics.Stop();
+      this.m_optics = null;
     }
     if IsDefined(this.m_comms) {
       this.m_comms.Stop();
@@ -1211,6 +1219,11 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_comms;
   }
 
+  // Through a partner's optics (Optics.reds).
+  public func Optics() -> ref<TandemOptics> {
+    return this.m_optics;
+  }
+
   public func Revive() -> ref<TandemRevive> {
     return this.m_revive;
   }
@@ -1491,6 +1504,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     if IsDefined(this.m_comms) && this.m_playing {
       this.m_comms.Tick(this.Now(), this.m_you);
+    }
+    if IsDefined(this.m_optics) && this.m_playing {
+      this.m_optics.Tick(this.Now(), this.m_you);
     }
     TandemNative.PerfMark(16);
     // Slowed time (Time.reds): every frame, in the script tick, once the

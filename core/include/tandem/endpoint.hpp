@@ -409,6 +409,12 @@ struct PropPushed {
 struct PropPushRefused {
   proto::PropRefused refused;
 };
+// The view of a player whose optics our V looks through (tandem/optics.hpp):
+// the host delivers it only while our Activity names that player and our
+// link with it holds (both checked again here).
+struct RemoteOptics {
+  proto::OpticsView view;
+};
 // A device's fire. Guest: the host's turret turned to a target, shot at it,
 // or follows nobody any more; our copy shows it (a shot at our own V is
 // ours to fire for real). Host: a guest's copy of a turret locked that
@@ -714,7 +720,7 @@ using SessionEventVariant = std::variant<
     events::DeviceFired, events::TurretHeld, events::LinkDeclined, events::TurretRefused,
     events::TrafficHacked, events::RemoteHitTaken, events::HostNpcVoice, events::PropsMoved,
     events::PropRested, events::PropPushed, events::DeviceHacked, events::Listened,
-    events::PropPushRefused>;
+    events::PropPushRefused, events::RemoteOptics>;
 // Its copies, moves and conversions compiled in session_event.cpp only, as
 // proto::Message's (tandem/closed_variant.hpp).
 using SessionEvent = ClosedVariant<SessionEventVariant>;
@@ -803,6 +809,13 @@ public:
   // here (scene::Pacer), numbered and stamped, to every guest. A guest hears
   // it as events::Story (it is not kept: a view is only good now).
   void SendSceneCamera(proto::SceneCamera camera);
+  // Our game's view, for the linked players looking through our optics
+  // (tandem/optics.hpp; remote-views.md): sent only while one's Activity
+  // names us, paced to optics::kViewEveryUs (a cut not sent is owed to the
+  // next), numbered (`camera.play` a stream from 1, again after a second
+  // without one; `seq`) and stamped. The host delivers a guest's to its
+  // watchers alone. False: nobody looks (or not in a session).
+  bool SendOpticsView(proto::OpticsView view);
   // Listen in (scene-replay.md §14): our game's listen-in scene
   // (ListenScene) or a line of it (ListenLine), as the plugin's
   // listen::Stage says them. Stamped; a guest's go to the host, which passes
@@ -2256,7 +2269,20 @@ private:
   std::optional<proto::Waypoint> m_localWaypoint;
   std::uint32_t m_waypointRevision{};
   std::map<proto::PlayerId, proto::Waypoint> m_waypoints;
-  std::map<proto::PlayerId, comms::Limiter> m_markRate, m_tagRate;
+  std::map<proto::PlayerId, comms::Limiter> m_markRate, m_tagRate, m_opticsRate;
+  // Our optics stream (SendOpticsView): its number, its views', when it last
+  // went, a cut owed.
+  std::uint32_t m_opticsPlay{}, m_opticsSeq{};
+  std::uint64_t m_opticsSentUs{};
+  bool m_opticsCut{};
+  // Someone looks through `player`'s optics with our link to it holding (the
+  // host's view of who: everyone's Activity).
+  bool Watched(proto::PlayerId player) const;
+  // Host: a view to the linked players whose Activity names its sender (and
+  // our game, when we are one: true).
+  bool DeliverOptics(const proto::OpticsView &view, net::PeerId except);
+  // Our Activity looks through `player`'s optics, and the link holds.
+  bool WatchingOf(proto::PlayerId player) const;
   std::uint64_t m_commsDropped{};
   void SendLocalLinkNow();
   void SendLocalWaypointNow();

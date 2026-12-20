@@ -2717,6 +2717,47 @@ TEST_CASE("referee: a tag is outlined only for the players linked with its sende
   CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
 }
 
+TEST_CASE("referee: a player's view goes only to those looking through its optics") {
+  auto guest = Guest();
+  guest.Sent(1, proto::Link{.player = 2, .revision = 1, .mode = proto::LinkMode::Everyone},
+             kSecond);
+  guest.Received(1, proto::Link{.player = 3, .revision = 1, .mode = proto::LinkMode::Everyone},
+                 kSecond);
+  std::uint32_t seq = 0;
+  const auto view = [&](proto::PlayerId player) {
+    return proto::OpticsView{
+        .player = player,
+        .camera = {.play = 1, .seq = ++seq, .position = {1.f, 2.f, 3.f}, .fov = 70.f}};
+  };
+  // Nobody's eyes asked: a view is not ours to see.
+  guest.Received(1, view(3), 4 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"optics.unwatched"});
+  proto::Activity looks{.player = 2,
+                        .kind = proto::ActivityKind::Remote,
+                        .device = 3,
+                        .entry = static_cast<std::uint32_t>(proto::RemoteSort::Optics)};
+  guest.Sent(1, looks, 5 * kSecond);
+  guest.Received(1, view(3), 5 * kSecond + 100'000);
+  CHECK(Rules(guest).empty());
+  // Another player's eyes than those asked, once settled.
+  guest.Received(1, view(1), 8 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"optics.unwatched"});
+  // It stops consenting: a later view may not come.
+  guest.Received(1, proto::Link{.player = 3, .revision = 2, .mode = proto::LinkMode::Off},
+                 8 * kSecond);
+  guest.Received(1, view(3), 8 * kSecond + 500'000);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, view(3), 11 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-linked"});
+  // Our own eyes back, a view of no camera.
+  guest.Received(1, view(2), 11 * kSecond);
+  CHECK(Broke(guest, "authority.own-state-back"));
+  auto bad = view(3);
+  bad.camera.fov = 0.f;
+  guest.Received(1, bad, 11 * kSecond);
+  CHECK(Broke(guest, "value.range"));
+}
+
 TEST_CASE("referee: an NPC's records name an NPC we know, a placed entity is one NPC") {
   auto guest = Guest();
   guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);

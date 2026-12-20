@@ -140,6 +140,7 @@
 #include "tandem/mods.hpp"
 #include "tandem/movement.hpp"
 #include "tandem/netcode.hpp"
+#include "tandem/optics.hpp"
 #include "tandem/play.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/presence.hpp"
@@ -426,6 +427,11 @@ struct Options {
   // --activity contest: what it is (proto::ContestSort; a duel names the
   // first NPC we know as its opponent).
   tandem::proto::ContestSort contest{tandem::proto::ContestSort::Other};
+  // Through a partner's optics (remote-views.md): look through this
+  // player's eyes, --activity-at seconds in, for --activity-for (0: never).
+  // Our own view is offered every frame; the endpoint sends it only to
+  // those looking through it.
+  tandem::proto::PlayerId opticsLook{};
   tandem::net::LinkShape link; // a bad network, both ways (none: direct)
   bool traffic{};              // the whole traffic table in each report
   bool legacyWire{};           // send as before netcode.md (Endpoint::SetCompact(false))
@@ -1017,6 +1023,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --activity-for S   --activity: for S s (default 15; 0: for good)\n"
          "  --activity-workspot PATH  --activity workspot: in that workspot resource\n"
          "                     (a .workspot path; fpp-poses.md)\n"
+         "  --optics-look N    look through player N's optics (linked), at --activity-at\n"
+         "                     for --activity-for; our own view goes to whoever looks\n"
          "  --latency MS       a bad network: MS added each way\n"
          "  --jitter MS        up to MS more at random, each way (the order kept)\n"
          "  --loss PERCENT     PERCENT of the datagrams lost, each way\n"
@@ -2300,6 +2308,8 @@ Options Parse(int argc, char **argv) {
       options.activityForSeconds = Number<int>(value);
     else if (flag == "--activity-workspot")
       options.activityWorkspot = std::string(value);
+    else if (flag == "--optics-look")
+      options.opticsLook = Number<tandem::proto::PlayerId>(value);
     else if (flag == "--contest") {
       if (value == "duel")
         options.contest = tandem::proto::ContestSort::Duel;
@@ -5702,6 +5712,12 @@ int main(int argc, char **argv) {
   // two (time-menus: a host's menu slows nothing).
   std::optional<std::chrono::steady_clock::time_point> hostClockAt;
   bool busySet = false, busyDone = false;
+  // --optics-look: begun, over; the players looking through our optics as
+  // last logged; views heard.
+  bool opticsSet = false, opticsDone = false;
+  std::optional<std::chrono::steady_clock::time_point> opticsSince;
+  std::vector<tandem::proto::PlayerId> opticsWatchers;
+  std::uint32_t opticsHeard = 0;
   std::optional<std::chrono::steady_clock::time_point> busySince;
   std::optional<Vec3> lastSent;
   const auto distance = [](const Vec3 &a, const Vec3 &b) {
@@ -6494,6 +6510,10 @@ int main(int argc, char **argv) {
                   "for {} s",
                   m.from, m.id, static_cast<int>(m.kind), static_cast<int>(m.target.kind),
                   m.target.id, m.position.x, m.position.y, m.position.z, m.seconds);
+            } else if constexpr (std::is_same_v<E, tandem::events::RemoteOptics>) {
+              if (++opticsHeard == 1 || opticsHeard % 300 == 0)
+                Log("optics: player {}'s view heard ({} so far, fov {:.0f})", e.view.player,
+                    opticsHeard, e.view.camera.fov);
             } else if constexpr (std::is_same_v<E, tandem::events::TagFrom>) {
               Log("player {} {} {} target(s) ({}, {} s)", e.tag.from,
                   e.tag.on ? "tagged" : "untagged", e.tag.targets.size(),
@@ -7236,6 +7256,15 @@ int main(int argc, char **argv) {
       if (state) {
         endpoint->SendLocalState(*state);
         lastSent = state->position;
+        // Our eyes (a V's head height, its heading), for whoever looks
+        // through them: the endpoint sends nothing while nobody does.
+        endpoint->SendOpticsView(
+            {.camera = tandem::scene::PackCamera(
+                 1,
+                 {{state->position.x, state->position.y, state->position.z + 1.65f},
+                  state->orientation,
+                  70.f},
+                 false)});
         // --footsteps: what its game's state machine broadcasts as it
         // moves (StandEvents above 2.5 m/s, SprintEvents; a crouched V
         // none), through the gate the plugin sends them through.
@@ -8033,6 +8062,37 @@ int main(int argc, char **argv) {
         busy.flags |= tandem::proto::kActivityFrozen;
       endpoint->SetLocalActivity(busy);
       Log("busy: {} (flags {:#x})", ActivityName(kind), busy.flags);
+    }
+    // --optics-look: through the partner's eyes, our view where its V is.
+    if (options.opticsLook != tandem::proto::kNoPlayer && !opticsSet &&
+        together(options.activityAtSeconds)) {
+      opticsSet = true;
+      opticsSince = now;
+      tandem::proto::Activity looks{
+          .kind = tandem::proto::ActivityKind::Remote,
+          .device = options.opticsLook,
+          .entry = static_cast<std::uint32_t>(tandem::proto::RemoteSort::Optics)};
+      if (const auto them = puppeteer.HeardAt())
+        looks.anchor = *them;
+      endpoint->SetLocalActivity(looks);
+      Log("optics: we look through player {}'s optics", options.opticsLook);
+    }
+    if (opticsSet && !opticsDone && options.activityForSeconds > 0 && opticsSince &&
+        now >= *opticsSince + std::chrono::seconds(options.activityForSeconds)) {
+      opticsDone = true;
+      endpoint->SetLocalActivity({});
+      Log("optics: our own eyes again ({} view(s) heard)", opticsHeard);
+    }
+    // Who looks through ours (their activities), said when it changes.
+    if (const auto watchers = tandem::optics::WatchersOf(endpoint->Activities(), endpoint->You());
+        watchers != opticsWatchers) {
+      for (const auto player : watchers)
+        if (std::ranges::find(opticsWatchers, player) == opticsWatchers.end())
+          Log("optics: player {} looks through our optics", player);
+      for (const auto player : opticsWatchers)
+        if (std::ranges::find(watchers, player) == watchers.end())
+          Log("optics: player {} no longer looks through our optics", player);
+      opticsWatchers = watchers;
     }
     if (busySet && !busyDone && options.activityForSeconds > 0 && busySince &&
         now >= *busySince + std::chrono::seconds(options.activityForSeconds)) {

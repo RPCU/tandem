@@ -111,6 +111,24 @@ TEST_CASE("a remote view says its sort, its object, where it looks from, and its
   CHECK(activity::RemoteCar(looking) == 0);
   CHECK(activity::Sanitized({.kind = ActivityKind::Remote, .entry = 42}).entry ==
         static_cast<std::uint32_t>(RemoteSort::Other));
+  // Through another player's eyes: it names that player, never itself nor
+  // one past the session's range (some other view then, naming nobody).
+  const auto optics = static_cast<std::uint32_t>(RemoteSort::Optics);
+  auto through = activity::Sanitized({.player = 2,
+                                      .kind = ActivityKind::Remote,
+                                      .device = 3,
+                                      .entry = optics,
+                                      .anchor = {1, 2, 3}});
+  CHECK(through.entry == optics);
+  CHECK(through.device == 3);
+  CHECK(activity::ViewOf(through) == proto::Vec3{1, 2, 3});
+  for (const std::uint64_t who : {0ull, 2ull, 9ull}) {
+    CAPTURE(who);
+    auto odd = activity::Sanitized(
+        {.player = 2, .kind = ActivityKind::Remote, .device = who, .entry = optics});
+    CHECK(odd.entry == static_cast<std::uint32_t>(RemoteSort::Other));
+    CHECK(odd.device == 0);
+  }
   // A view that is no place is none known.
   auto lost = activity::Sanitized({.kind = ActivityKind::Remote,
                                    .entry = camera,

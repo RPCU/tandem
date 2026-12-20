@@ -855,7 +855,12 @@ public class TandemSpectate {
   // (IVisualComponent.TemporaryHide). Again each check while hidden: a look
   // applied since builds them again. Returns how many were touched.
   private func HideHead(hidden: Bool) -> Int32 {
-    let puppet = this.m_story.PuppetOf(this.m_story.HostPlayer());
+    return TandemSpectate.HideHeadOf(this.m_game, this.m_story.PuppetOf(this.m_story.HostPlayer()), hidden);
+  }
+
+  // A puppet's head, hidden or shown (HideHead; Optics.reds, a partner's
+  // eyes). Returns how many parts were touched.
+  public static func HideHeadOf(game: GameInstance, puppet: ref<GameObject>, hidden: Bool) -> Int32 {
     if !IsDefined(puppet) {
       return 0;
     }
@@ -867,7 +872,7 @@ public class TandemSpectate {
         count += 1;
       }
     }
-    let transactions = GameInstance.GetTransactionSystem(this.m_game);
+    let transactions = GameInstance.GetTransactionSystem(game);
     for slot in [t"AttachmentSlots.Head", t"AttachmentSlots.Eyes", t"AttachmentSlots.Face"] {
       let item = transactions.GetItemInSlot(puppet, slot);
       if IsDefined(item) {

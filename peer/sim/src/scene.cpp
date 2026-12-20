@@ -318,6 +318,8 @@ bool Deliver(Endpoint &endpoint, const Outgoing &outgoing) {
           endpoint.SetLocalLink(m);
         else if constexpr (std::is_same_v<M, p::Waypoint>)
           endpoint.SetLocalWaypoint(m);
+        else if constexpr (std::is_same_v<M, p::OpticsView>)
+          endpoint.SendOpticsView(m);
         else if constexpr (std::is_same_v<M, p::LinkDecline>)
           endpoint.SendLinkDecline(m);
         else if constexpr (std::is_same_v<M, p::TimeSkip>)

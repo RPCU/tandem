@@ -11,16 +11,21 @@ const proto::Activity *RemoteOf(const Others &others, proto::PlayerId player) {
 }
 } // namespace
 
-std::int32_t SortOf(bool held, bool camera, bool turret, bool car) {
+std::int32_t SortOf(bool held, bool camera, bool turret, bool car, bool optics) {
   using enum proto::RemoteSort;
   if (held)
     return static_cast<std::int32_t>(camera ? Camera : (turret ? Turret : Device));
-  return car ? static_cast<std::int32_t>(Vehicle) : kNone;
+  if (car)
+    return static_cast<std::int32_t>(Vehicle);
+  return optics ? static_cast<std::int32_t>(Optics) : kNone;
 }
 
-bool IsOwnRestriction(bool noCameraControl, bool on, std::int32_t sort, bool quest) {
-  return noCameraControl && on && sort != static_cast<std::int32_t>(proto::RemoteSort::Vehicle) &&
-         !quest;
+bool IsOwnRestriction(bool noCameraControl, bool noMovement, bool on, std::int32_t sort,
+                      bool quest) {
+  if (!on || quest || sort == static_cast<std::int32_t>(proto::RemoteSort::Vehicle))
+    return false;
+  return noCameraControl ||
+         (noMovement && sort == static_cast<std::int32_t>(proto::RemoteSort::Optics));
 }
 
 Point Centre(bool on, Point view, Point body) { return on ? view : body; }
