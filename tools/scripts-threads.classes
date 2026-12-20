@@ -14,6 +14,7 @@ AISubActionConditionalFailure_Record_Implementation < IScriptable
 AISubActionShootWithWeapon_Record_Implementation < IScriptable
 AITicketCondition < IScriptable
 AIWeapon < IScriptable
+ApplyLegendaryWhistleEffector < Effector < IScriptable
 BackpackMainGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 BaseBullet < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
 BaseDestructibleDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
@@ -48,6 +49,7 @@ FindNavmeshPointAroundThePlayer < AIbehaviortaskScript < AIBehaviorScriptBase < 
 FinisherAttackEvents < FinisherTransition < DefaultTransition < StateFunctor < IScriptable
 FocusModeTaggingSystem < ScriptableSystem < IScriptableSystem < IScriptable
 ForceIdleDecisions < LocomotionGroundDecisions < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
+ForceMoveInCombatEffector < Effector < IScriptable
 ForceMoveInCombatWhistleEffector < ForceMoveInCombatEffector < Effector < IScriptable
 FullscreenVendorGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 GameObject < GameEntity < Entity < IScriptable
@@ -120,8 +122,10 @@ ScriptedPuppet < gamePuppet < gamePuppetBase < TimeDilatable < GameObject < Game
 ScriptedWeakspotObject < WeakspotObject < GameObject < GameEntity < Entity < IScriptable
 SecurityLocker < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SecurityTurret < SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+SenseComponent < IPlacedComponent < IComponent < IScriptable
 SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SensorDeviceControllerPS < ExplosiveDeviceControllerPS < BasicDistractionDeviceControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
+SetFriendlyEffector < Effector < IScriptable
 SetTimeDilationEffector < Effector < IScriptable
 SetTopThreatToCombatTarget < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 ShardNotificationController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
@@ -138,6 +142,7 @@ TakedownGameEffectHelper < IScriptable
 TakedownReleasePreyEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 TakedownUtils < IScriptable
 ThrowEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
+ThrowableKnifeNPC < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
 TimeDilationHelper < IScriptable
 TimeskipGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable

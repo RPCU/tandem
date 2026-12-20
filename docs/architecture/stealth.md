@@ -209,9 +209,11 @@ scaling` (`degradations.md`), over once it is back. A base vanilla or a
   mappin (the indicator over an NPC) while it notices us. What host NPCs
   know of another V never counts. Verified 2026-11-18 (scenario
   `stealth-guest`: in and out of combat, the meter's log); whether the
-  native meter draws a proxy's level is open. Open: player ids grow
-  within a session (players coming back), but `detected` has bits for
-  players 1–8 only, so a guest numbered 9 or more is never detected.
+  native meter draws a proxy's level is open. `detected` has a bit for
+  each player id 1–8, and ids never pass 8: the host hands guests 2..8
+  round, skipping those in use (`proto::kMaxPlayerId`,
+  `Endpoint::NextFreePlayer`; four players at most), so every guest has
+  its bit, one coming back too.
   The other way, **a guest's stealth reaches the host's NPCs**: every game
   sends its V's optical camo (the camo status effect, the relic's fully
   blocking state), its `Visibility` stat and whether it crouches as

@@ -66,7 +66,7 @@ Counts at the end. Evidence names a scenario, a code path or a dated check.
 | Optical camo | W vanilla | – | – | U the host's NPCs lose the puppet (`Stealth`, `stealth-guest`) | – | – | U the puppet wears the camo record itself, as transparent as the V (`Stealth`, `presence-status`) |
 | Chain lightning, cyberware explosion | W vanilla | W off (puppet hits dropped) / U on | – | U strikes on proxies; the chain picks proxies with no attitude check: it can pick the puppet (dropped, off) | W off / U on | – | D no effect on the puppet |
 | Combat quickhacks: Short Circuit, Overheat, Synapse Burnout, Contagion, Detonate Grenade | W vanilla | – (no hack on a friend) | – | U the upload and effect run on the guest's game, effects to the host (`hacks-upload`, `hacks-guest`); U spread on the caster's game only; U refused whole (upload, effects, ticks) on an actor of the host's scene while it lasts (story.md, the host's backstop); D Detonate Grenade's grenade (`GrenadeLvl4HackEffector`) is the host NPC's, its damage the host's | – | – | U upload bar and status on the proxy (`NpcHackState`, `NpcStatus`) |
-| Covert quickhacks: Ping, Sonic Shock, Reboot Optics, Memory Wipe, Request Backup, Whistle | W vanilla | – | – | U as above; U Whistle walks the NPC to the guest (Reactions.reds); D Ping's highlights are the caster's only | – | – | U |
+| Covert quickhacks: Ping, Sonic Shock, Reboot Optics, Memory Wipe, Request Backup, Whistle | W vanilla | – | – | U as above; U Whistle walks the NPC to the guest, facing it, its legendary turn-away the guest's (Reactions.reds); U a take-over (`SetFriendlyEffector`) makes the NPC the guest's ally; D Ping's highlights are the caster's only | – | – | U |
 | Control quickhacks: Cripple Movement, Weapon Glitch, Cyberware Malfunction | W vanilla | – | – | U; refused on a host scene's actors as every quickhack | – | – | U |
 | Ultimate quickhacks: Suicide, Cyberpsychosis, System Collapse, Blackwall Gateway | W vanilla | – | – | U the kill or madness on the host's NPC; U System Collapse's trace and cost buffs (`SystemCollapseModifyRevealBarEffector`) are the caster's, given by its own game where the effect runs on its proxy; the forwarded effect, its instigator the caster's puppet, gives none to the host's V (was D: coop-perks §6.2; `TandemHacks.ByAnotherV`) | – | – | U |
 | Breach Protocol | W vanilla | – | – | U the minigame on the guest's game, its rewards paid there once the host grants the breach (a refused one pays nothing and names who was first); its outcome a `Breach` to the host: the network breached once for everyone (the access point's record), its daemons run by the host on the network's devices and its NPCs from the guest's puppet, by every other game on the NPCs it runs (`breach-guest`, devices.md); U the quickhack on a host NPC: that NPC by its owner, its network by the host; U a mod that skips the minigame (AccessPointSkip) through the same outcome | – | – | U the puppet busy in its minigame (activities.md); the daemons' effects on proxies (`NpcStatus`), the devices through their state (`breach-host`) |
@@ -90,7 +90,7 @@ Counts at the end. Evidence names a scenario, a code path or a dated check.
 | Deflect and parry | W vanilla | U as blocking; the parry's stagger on the host's NPC (scenario `pair-blade-deflect`, knife part: a tap every 0.7 s, block or parry asserted, a timed parry noted) | U |
 | Bullet block, deflect and parry with a blade | W vanilla | U the shot is the target's game's (`Shots.reds`), so the game's own `ProcessBulletBlockAndDeflect` runs there with its perks and stamina; a blocked or deflected shot tells the NPC's owner (`Defended`, recoil there); a deflected bullet strikes the proxy (a strike, `Attacks.Reflexes_Right_Milestone_2_Deflect`); scenario `pair-blade-deflect` (both ways; the blocking V immortal, its health noted: the second ganger's shots, about 50° off the blade's facing, hit through the block, 2026-12-05) | U |
 | Grenades | W vanilla | U damage as `PlayerHit`; U seen: a copy from the proxy (`kThrowByNpc`); **was B** (nothing flew) | U |
-| Thrown knives, launchers | W vanilla | U damage as `PlayerHit` | D not shown on guests |
+| Thrown knives, launchers | W vanilla | U damage as `PlayerHit` | U a knife (`ThrowableKnifeNPC`, Kurt Hansen's) flies from the proxy's hand (`Throw` Knife, `kThrowByNpc`), stops where the real one stuck, goes with it (in a V: at once); a launcher fires through its weapon (`AIWeapon.Fire`): its round is the proxy's shot (`NpcShot`, `NpcShotAt`); `boss-kurt`, not run |
 | Netrunner hacks | W vanilla | U on the guest's V (`PlayerHack`, `hacks-guest`); U cut short when its owner's netrunner is interrupted (`HackingInterrupted`, `HackRevealInterrupted`, a cyberware malfunction on it: `NpcStatus` puts it on the proxy, which the upload reads; `hacks-interrupt`); U a trace's end sets the netrunner's squad on the guest's puppet on the owner's game (`HackTraced`, `hacks-trace-squad`); not yet run in game | U |
 | Area attacks, explosions, fire | W vanilla | U `PlayerHit`, the target's side on the guest | U |
 
@@ -232,10 +232,16 @@ grenades and every V's thrown object unseen on the other game) and the
   With no lock the others know (nothing locked, or an NPC they do not
   share) the round is drawn as a plain one to where it was aimed
   (`Cue` Trace, presence.md).
-- **The host's NPCs' grenades** (`kThrowByNpc`, the thrower in `npc`): the
-  guests launch a copy from the NPC's proxy; its damage is the host's
-  (`PlayerHit`), the copy's hits are a proxy's own (dropped,
-  `IsProxyComputed`, on every target now).
+- **The host's NPCs' grenades and knives** (`kThrowByNpc`, the thrower in
+  `npc`; their owner's, a guest's own NPC too): the guests launch a copy
+  from the NPC's proxy; its damage is the host's (`PlayerHit`), the copy's
+  hits are a proxy's own (dropped, `IsProxyComputed`, on every target
+  now). An NPC's knife is an item thrown from its hand as a grenade is
+  (`AISubActionThrowItem.ThrowItem`): its copy is given to the proxy's left
+  hand and launched along the real one's measured course, ignoring every
+  V here (its hit on our V would play the knife's hit animation for a
+  throw that may have missed); it stops where the real one stuck
+  (`Stuck`), goes when that one is released or stuck in a V (`Gone`).
 
 ## NPC melee at a guest
 
@@ -296,7 +302,8 @@ the guest's game, as shots were (time.md), was weighed and not done:
   the one-punch slow motion kept off the host's V; System Collapse's buffs
   on the host for a guest's hit (coop-perks §6.2); Breach Protocol in game
   (`breach-guest`, `breach-host`; built, not run);
-  NPC knives and launchers shown on guests. Run
+  NPC knives shown on guests (`boss-kurt`: Kurt throws them; the knife's
+  record name is unknown offline, so no mock player throws one). Run
   `presence-ricochet` and `presence-charge` (built 2026-11-21).
 - A grenade's copy put back on its path: whether the new parabola starts
   from the place given (engine/presence.md §13.93), to see in

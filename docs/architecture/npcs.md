@@ -750,9 +750,12 @@ and frame. Same message and wire form; the receiving side is unchanged.
   V does (provoking a gang, crimes) changes that NPC's attitude to that V
   only, per NPC and per player, by the game's own rules. Done (2026-11-18,
   to verify in game with scenario `puppet-attitude`): see Inside the
-  plugin. Known limits: a group seen only on devices (a turret's security
-  system with no NPC of its faction near) keeps the record's default
-  attitude unless the declared relations took; a group relation V's own deeds change (if a provocation or a
+  plugin. A group seen only on devices (a turret's security system with no NPC
+  of its faction near) is followed too: every 2 s the groups of the
+  cameras and turrets within 60 m of V or a puppet, and of their security
+  systems, join those seen on NPCs (`TandemDevices.SensorGroupsNear`);
+  per-NPC attitudes a quest sets towards V are copied onto each puppet
+  (`CopyAgents`) and from there to the proxies (`NpcAttitude`). Known
+  limit: a group relation V's own deeds change (if a provocation or a
   security breach by V changes a group relation, not a per-NPC attitude)
-  reaches the puppets too; per-NPC attitudes a quest sets towards V are
-  not copied.
+  reaches the puppets too.
