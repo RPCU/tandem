@@ -1,4 +1,4 @@
-# As a guest: the host's car damaged on our copy the same way (dents, a flat tyre, the bumper off, fire, one explosion), our shot and our V on its gun go to the host, it bails out on the move and its car rolls on, its street car chases us
+# As a guest: the host's car damaged on our copy the same way (dents, a flat tyre, the windscreen, the bumper off, fire, one explosion), our shot and our V on its gun go to the host, it bails out on the move and its car rolls on, its street car chases us
 # shellcheck shell=bash disable=SC2317
 # regression: passed in game 2026-11-22 (sweep)
 ensure join
@@ -25,6 +25,7 @@ expect 'wheels: vehicle [0-9]+ chases our V' 10
 # Dents, the tyre, the bumper off; then fire; then the game's own explosion, once.
 expect_peer 'our car: hit: dents' 40
 expect 'wheels: vehicle 0x1 of player 1: health 0\.55.*1 part\(s\) off' 10
+expect 'wheels: vehicle [^:]+: window 0 broken \([1-9]' 10
 shot wheels-guest-dents
 expect_peer 'our car burns' 10
 expect_peer 'our car blew up' 10

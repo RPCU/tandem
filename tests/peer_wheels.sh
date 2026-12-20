@@ -50,8 +50,9 @@ grep -qE 'player 2 in vehicle 0x1: gunner' "$dir/host.log" || fail "the host did
 # Shots on the host's car go to its driver's game, which applies them.
 grep -qE 'our car: player 2 hit it for 150' "$dir/host.log" || fail "the guest's shots did not reach the driver"
 grep -qE 'our car: player 2 hit it for 150, tyre 1 flat' "$dir/host.log" || fail "no tyre was shot out"
+grep -qE 'our car: player 2 hit it for 150, window 0 broken' "$dir/host.log" || fail "no window was shot out"
 # The car is damaged, burns, blows up: the copy follows each step.
-grep -qE 'vehicle 0x1 \(of player 1\): health 0\.[0-9]+, flags 0x0, tyres 0x[0-9a-f]+, 1 part\(s\) off' \
+grep -qE 'vehicle 0x1 \(of player 1\): health 0\.[0-9]+, flags 0x0, tyres 0x[0-9a-f]+, windows 0x[0-9a-f]+, 1 part\(s\) off' \
   "$dir/gunner.log" || fail "the guest's copy did not get the dents and the bumper"
 grep -qE 'vehicle 0x1 \(of player 1\): .*: it blows up' "$dir/gunner.log" || fail "the guest's copy did not blow up"
 # The host bails out on the move; the car rolls on to a stop.
