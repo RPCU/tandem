@@ -193,7 +193,10 @@ tiers, a story effect, a private scene, a cinematic, a reward, Johnny, a
 braindance), and adds `await answer|suggest SECS` (the story's clock stops
 until a guest answers the call or suggests an option), `cinematic SECS` and
 `loop SECS`. Rewards go once, to the guests near the host
-(`story::Participation`); a looped quest pays nothing again.
+(`story::Participation`); a looped quest pays nothing again. The story's
+clock runs at the game's pace, its waits and cinematics as many times
+shorter: a 30 s seed at pace 4 plays the whole quest, its scene too
+(before, a fuzz seed never reached the scene at 30 s on the story's clock).
 
 The default quest also plays a scene (`scene HASH TIER` … `scene end`:
 its `SceneState`, a cast of up to three of the host's NPCs near its V,
@@ -202,9 +205,12 @@ with their ends; each actor's body ten times a second, `ActorPose`, and
 its face, `RigPose` and `RigTracks`; the cinematic's `SceneCamera` twenty
 times a second), its gameplay restrictions (`restrict on|off`), the quest
 prefabs of a phase (`prefabs on|off`), a text a guest answers (`text
-HASH`: a journal entry of the phone's thread, answered with `PhoneReply`)
-and a car for the garage (`unlock VEHICLE QUEST`, a `VehicleUnlock` to the
-guests near, once). A guest asks to use a quest object of the host's on
+HASH CHOICE...`: a journal entry of the phone's thread, notified, and its
+reply choices made active; a guest that answers picks one 1 to 3 s on,
+`PhoneReply`), a car for the garage (`unlock VEHICLE QUEST`, a
+`VehicleUnlock` to the guests near, once) and the point of no return
+(`noreturn prompt|checkpoint`, a `NoReturn` once: a replayed quest says
+nothing). A guest asks to use a quest object of the host's on
 its way (`QuestInteract`); the host's game answers it (performed, the
 guest's own, or busy).
 
@@ -238,7 +244,9 @@ every 8 m), the car's stream while our body stands. A camera's view is an
 are spawned: `devices::PlaceKey`), our view its own (sort Turret), our
 hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
 the NPC we fight), let go at the end; refused (`TurretBusy`), we let go
-at once (chaos claims one another holds). The field's props are five
+at once (chaos claims one another holds; a V that likes turrets, seeing
+another V's hands on a turret within 30 m while it follows or wanders,
+wants its turn: chaos at once, the others half the time). The field's props are five
 placed entities and four bodies of two world nodes (`FieldProps`: a node
 named by `props::NodeId`, a body by its instance; a hard kick, over 4 m/s,
 breaks a node's body: a `Fracture` of its instance, `props::NodePart`, and
@@ -249,7 +257,10 @@ the area's owner (`PropPush`), whose game moves its own and says it (a
 push on a prop it never met, a real game's street prop, finds it where the
 pusher's stood, as a real game's body), or refuses it as the script does
 (`props::AnswerPush`: broken here, or `props::kMaxFollowed` of ours moving
-already); its states say the 16 nearest a V, those left out first next
+already); while its world stands still (its V out, on its death screen,
+or 1.5 to 2.5 s of loading after a travel or a save load) it answers late
+(`PropRefused` `Late`, as the plugin's net thread answers what its script
+took no word of: `props::PushUnheard`); its states say the 16 nearest a V, those left out first next
 round (`props::Budget`; soak-guest 2026-12-06: 41 pieces moving, the 16
 first by key said, 13 put back on the guest);
 another game's word holds ours (2 s, then our own physics again). A
@@ -262,7 +273,8 @@ Its body's pose goes beside its state (`PoseState`, thirty times a second:
 the legs and arms swing with its speed, the spine leans, crouched or
 lying when down; the endpoint sends it as `PoseFrame`). In vehicles
 (`vehicle-combat.md`, `traffic.md`): it gets into a world vehicle another
-game shares (goal `steal`: `TrafficClaim`; the car is its own once the
+game shares (goal `steal`, a parked one within 60 m first, one on the move
+cut off 4 m ahead: `TrafficClaim` within 3 m; the car is its own once the
 owner says so, `TrafficGone` taken), bails out of its car on the move
 (`VehicleExit`), fights from the driver's seat or with the car's own
 weapon (`VehicleCombat`, `Shot`, `MountedFire`), asks the gunner seat of
@@ -274,6 +286,19 @@ partner's tyre (`VehicleHit`: the owner says its car's `VehicleDamage`). A
 weak spot it breaks on a boss's proxy goes to the boss's owner
 (`WeakSpotHit`), and a netrunner's trace that ran to its end on our V too
 (`HackTraced`).
+
+Street races (`activities.md`, "Races"): a drive at its wheel starts one
+a third of the time when another V is within 80 m: `Race` `Route` and
+`Info` on the grid (its start line, three checkpoints 60 m apart down the
+road, the car), 4 to 6 s braked there, then running (`Info` every 2 s);
+a V within 80 m of the grid that follows, wanders or drives joins 60% of
+the time (chaos 90%), in its own car (`Join`; the starter's `Seat`, a slot
+or none once running), drives to the line, then through the checkpoints
+(`Progress` at each within `races::kRadius`, the last one finished). The
+starter says the board every 3 s while someone races it (`Standings`), and
+once every racer finished or 8 s after its own finish, the last board, a
+`Reward` to each joiner that finished, `Info` over; its drive ending first
+abandons it, a joiner's leaves it (`Join` out).
 
 `sim::Motion` moves it: real play when there is some (`recordings/play/*.tplay`,
 the game's own V), cut into on-foot clips of 3 s (no car, water, ladder or
@@ -342,7 +367,7 @@ spot shots are its strikes' `kStrikeWeakSpot`, drained in its own world).
 | --- | --- | --- |
 | `companion` | near its partner (4 m), fights with it, rides with it, revives it; turrets, props, a camera, a remote drive now and then; roams far a while | — |
 | `loner` | 400 m away in its own region (its world's NPCs, shared with nobody), drives its summoned car and drives it remotely, fast travels | never comes to regroup offers, never revives |
-| `chaos` | everything, twice as fast; hits right after a world is rebuilt, grabs what just died or someone else holds, lets go early, claims a turret another V holds, kicks props another game moves, roams far | leaves and joins again every 45 s, half the time with no goodbye; 40 ms, 60 ms jitter, 15% loss, 5% reordered each way |
+| `chaos` | everything, twice as fast; hits right after a world is rebuilt and kicks a prop of it, grabs what just died or someone else holds, lets go early, claims a turret another V holds, kicks props another game moves and a prop as another V goes out (its game standing still), roams far | leaves and joins again every 45 s, half the time with no goodbye; 40 ms, 60 ms jitter, 15% loss, 5% reordered each way |
 | `speedrunner` | fast travel, cars (summoned, driven remotely), the metro, Sandevistan, roams far | — |
 | `partner` | as `companion` (turrets, props, a camera, no remote drive), but never goes down by itself (downed by an NPC and not revived within a minute, it is out, then up beside its partner), pauses, hacks a car, calls or goes elsewhere: the bot of the player's own sessions (`tools/play-session.sh`), so it never stops their game (a V down blocks waiting) | — |
 
@@ -469,13 +494,18 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
   finding, a sanitizer report or a leak fails its shard; its log and the
   job summary name the seed and the command that plays it again, and the
   shard's artifact `fuzz-failed-SHARD` (a week) holds each failed seed's
-  `--keep-failed` folder and the shard's log. The laptop builds nothing: CI's `core-build` artifact
+  `--keep-failed` folder and the shard's log. Each shard also keeps the
+  message types its games never sent nor heard (`fuzz-coverage-SHARD`),
+  and the job `sim fuzz coverage (every message type)` fails when a type
+  crossed in no shard of the run (on a pull request the fixed seeds
+  `1 + 1000 * shard` on: "Coverage"). The laptop builds nothing: CI's `core-build` artifact
   (`build/linux/peer/tandem-peer`, a day) and `sim-asan` (three days) run
   as they are (on NixOS through the loader, with GCC 16's `libstdc++`).
 - `task test` runs pairs headless (`tests/sim_test.cpp`: companion and
-  companion, companion and chaos, speedrunner and loner, at four times the
-  pace and with short digests) and expects no violation and no failed
-  check.
+  companion, companion and chaos, speedrunner and loner, two games on the
+  older wire, at four times the pace and with short digests) and expects
+  no violation and no failed check; the default story says every story
+  message within a fuzz seed (its first 25 s at pace 4).
 - Soak scenarios (`tools/scenarios/soak-guest.sh`, `soak-host.sh`;
   `PERSONA`, `SEED`, `MINUTES`): the real game against a simulated host or
   guest for ten minutes.
@@ -486,7 +516,15 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
 referees) and every feature path the models declare and take (`npc.*`,
 `world.*`, `story.*`, `v.*`, `session.*`). Its report says what a run never
 touched: message types that never crossed either way, feature paths never
-taken.
+taken. Every alternative of `proto::Message` crosses in a fuzz run: the
+Fuzz workflow's coverage job fails on one that crossed in no shard
+("Running it"). The plain twins of the compact forms cross from games on
+the older wire (`GameOptions::legacyWire`, `Endpoint::SetCompact(false)`:
+`PlayerState`, `PoseState`, `NpcStates`, a scene's `ActorPose`; such a
+game asks for its V's plain hits on another game's NPC as `NpcHit`, which
+every owner still applies): one host in three and one guest in four of
+the pairs, one game in three of a party (`sim-fuzz` names them
+`PERSONA/legacy`).
 
 Each game also checks that what its endpoint reports reaches it once per
 change (`Game::Applied`): a `BossState`, an `OwnCar`, an `Activity`, an
@@ -790,28 +828,20 @@ handed the commit of a trade its former game agreed (decided, it stands:
   host's), its civilians' witnesses of the host's V go unreported; its
   placed NPCs are never the host's twins (`twins::Match`, `NpcPlaced`
   across games), and a regroup's travel is its only meeting at speed.
-- Never sent by a simulated game (240 pairs, 2026-12-13: 179 of 194
-  message types crossed): `NpcHit` (replaced by `NpcStrike`), `Race` (a
-  street race needs its quest's checkpoints), the compact forms' plain
-  twins (`NpcStates`, `PoseState`, `ActorPose` travel as `NpcMotion`,
-  `PoseFrame`, `ActorFrame`; `PlayerState` as `PlayerMotion`), `DeviceSet`
-  (a device resync: the sim's devices never differ), `PropRefused`,
-  `TrafficClaim` and `TurretBusy` (their goals, `steal` and chaos's claim
-  on a held turret, are never reached in 45 s). `Refused` crosses in a
-  party (the game of another release); `NpcRarity`, `NpcAttitude`,
-  `NpcDefeat` (a non-lethal fall's credit: the sim's NPCs have no defeated
-  state to get up from), `HostWorld` and `HostWorldNodes` since 2026-12-13.
-  `WorldRewound` (protocol 51) crosses in a party whose host loads a save
-  (`Game::LoadSave`).
-  The daily fuzz on main (2026-12-20, run 50607088357, 8 shards of 2 to 4
-  players): 157 to 166 of 196 types crossed per shard; never in any shard
-  the plain twins above (`PoseState`, `ActorPose`, `NpcHit`), the scene
-  stream (`SceneState`, `SceneCast`, `SceneLine`, `ScenePlace`,
-  `SceneCamera`, `SceneProp`, `ActorFrame`, `RigPose`, `RigTracks`: the
-  fuzz's parties never replay a host's scene, the listen-in ones cross),
-  `StoryRestrictions`, `WorldPrefabs`, `NoReturn`, `QuestReward`,
-  `PhoneReply`, `VehicleUnlock`, `Race` and `TurretBusy`; `TrafficClaim`
-  and `PropRefused` in one or two shards of eight.
+- Message types the fuzz crossed rarely or never until 2026-12-20 (240
+  pairs on 2026-12-13: 179 of 194; the daily fuzz on main, run 50607088357, 8 shards of 2 to 4 players: 157 to
+  166 of 196 per shard): the plain twins (`PoseState`, `ActorPose`,
+  `NpcHit`), the scene stream (`SceneState`, `SceneCast`, `SceneLine`,
+  `ScenePlace`, `SceneCamera`, `SceneProp`, `ActorFrame`, `RigPose`,
+  `RigTracks`: the story's clock ran in real time, so a 30 s seed at pace
+  4 never reached its scene), `StoryRestrictions`, `WorldPrefabs`,
+  `NoReturn`, `QuestReward`, `PhoneReply`, `VehicleUnlock`, `Race` and
+  `TurretBusy`; `TrafficClaim` and `PropRefused` in one or two shards of
+  eight. Each now has its sender (Story, the older wire, "Street races",
+  turret turns, a steal of a parked car, a push answered late); the
+  coverage job holds every type to some shard of each run. `Refused`
+  crosses in a party (the game of another release), `WorldRewound` in a
+  party whose host loads a save (`Game::LoadSave`).
 - A party's guests are held to the host, not to each other, but for lives
   and presence; its golden traces replay one endpoint at a time
   (`trace-replay` pairs a host with its first guest only).
