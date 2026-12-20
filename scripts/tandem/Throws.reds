@@ -1115,7 +1115,7 @@ public class TandemThrows {
     launch.launchParams.visualOrientationProvider = TandemThrows.Towards(copy.velocity);
     launch.lerpMultiplier = 15.0;
     launch.owner = thrower;
-    launch.trajectoryParams = ParabolicTrajectoryParams.GetAccelVelParabolicParams(new Vector4(0.0, 0.0, gravity, 0.0), Vector4.Length(copy.velocity));
+    launch.trajectoryParams = ParabolicTrajectoryParams.GetAccelVelParabolicParams(Vector4(0.0, 0.0, gravity, 0.0), Vector4.Length(copy.velocity));
     let params = launch.projectileParams;
     let player = GetPlayer(this.m_game);
     if IsDefined(player) {
@@ -1588,7 +1588,7 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
     return;
   }
   this.m_projectileComponent.ClearTrajectories();
-  GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, new EulerAngles());
+  GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, EulerAngles());
 }
 
 // An arm launcher round, straight or tracking. A puppet's copy takes the

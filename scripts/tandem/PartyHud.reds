@@ -403,14 +403,14 @@ public class TandemPartyHud {
       }
       let note = TandemPartyHud.Text(n"tandem_paused_by", 44, n"Medium", n"MainColors.Blue", 0u);
       note.SetAnchor(inkEAnchor.TopCenter);
-      note.SetAnchorPoint(new Vector2(0.5, 0.0));
+      note.SetAnchorPoint(Vector2(0.5, 0.0));
       note.SetHAlign(inkEHorizontalAlign.Center);
       note.Reparent(window);
       this.m_pauseNote = note;
     }
     let scale = this.m_scale > 0.0 ? this.m_scale : 1.0;
-    this.m_pauseNote.SetScale(new Vector2(scale, scale));
-    this.m_pauseNote.SetMargin(new inkMargin(0.0, 260.0 * scale, 0.0, 0.0));
+    this.m_pauseNote.SetScale(Vector2(scale, scale));
+    this.m_pauseNote.SetMargin(inkMargin(0.0, 260.0 * scale, 0.0, 0.0));
     this.m_pauseNote.SetText(text);
     this.m_pauseNote.SetVisible(StrLen(text) > 0);
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
