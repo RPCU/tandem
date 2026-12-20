@@ -1340,6 +1340,10 @@ TEST_CASE("devices: survive encoding, small, reliable, and only known states pas
                          .by = 3,
                          .how = kDeviceQuiet});
   RoundTrips(DeviceState{.entity = 1, .cls = 2, .status = kDeviceDisabled, .how = kDeviceAsk});
+  // A lift a quest holds; a quest's indestructible or invulnerable device
+  // (protocol 55).
+  RoundTrips(DeviceState{.entity = 3, .cls = 4, .flags = kDevicePaused | kDeviceInvulnerable});
+  RoundTrips(DeviceState{.entity = 3, .cls = 4, .flags = kDeviceIndestructible, .value = 0});
   RoundTrips(DeviceUse{.entity = 0x1122334455667788ULL,
                        .cls = 0x99AABBCCDDEEFF00ULL,
                        .status = kDeviceOn,
@@ -1367,7 +1371,7 @@ TEST_CASE("devices: survive encoding, small, reliable, and only known states pas
   // A status, a state bit or a way of travelling this version does not know.
   CHECK_FALSE(Decode(Encode(DeviceState{.status = 2})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceState{.status = -3})).has_value());
-  CHECK_FALSE(Decode(Encode(DeviceState{.flags = 0x800})).has_value());
+  CHECK_FALSE(Decode(Encode(DeviceState{.flags = 0x4000})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceState{.how = 3})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceUse{.flags = 0x8000})).has_value());
   CHECK_FALSE(Decode(Encode(DeviceUse{.status = 5})).has_value());

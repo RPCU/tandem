@@ -158,9 +158,20 @@ struct TandemDeviceNative : Red::IScriptable {
     return devices::SeenFlags(static_cast<std::uint16_t>(flags), known,
                               static_cast<std::uint16_t>(wanted), endedAgo);
   }
-  static bool Matches(std::int32_t flags, std::int32_t wanted, bool exposedByDefault) {
+  static bool Matches(std::int32_t flags, std::int32_t wanted, bool exposedByDefault,
+                      bool canPause) {
     return devices::Matches(static_cast<std::uint16_t>(flags), static_cast<std::uint16_t>(wanted),
-                            exposedByDefault);
+                            exposedByDefault, canPause);
+  }
+  static bool ClosesItself(bool automaticDoor, std::int32_t flags, std::int32_t wanted) {
+    return devices::ClosesItself(automaticDoor, static_cast<std::uint16_t>(flags),
+                                 static_cast<std::uint16_t>(wanted));
+  }
+  static bool CameraFeeds(bool combat, bool on, bool turned, float sinceFed) {
+    return devices::CameraFeeds(combat, on, turned, sinceFed);
+  }
+  static std::int32_t LiftPause(std::int32_t movement, bool paused) {
+    return devices::LiftPause(movement, paused);
   }
   static bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
     return devices::TellsHack(kind, started, byOurV);
@@ -213,6 +224,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(SeenFlags);
   RTTI_METHOD(ToldFlags);
   RTTI_METHOD(Matches);
+  RTTI_METHOD(LiftPause);
+  RTTI_METHOD(ClosesItself);
+  RTTI_METHOD(CameraFeeds);
   RTTI_METHOD(TellsHack);
   RTTI_METHOD(Marked);
   RTTI_METHOD(HackMarkLeast);

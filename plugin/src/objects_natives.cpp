@@ -388,7 +388,8 @@ struct TandemObjects : Red::IScriptable {
 
   // A prop our game runs moves: its state for this round (PropsRound).
   static void PropMoving(Red::EntityID entity, std::int32_t part, Red::Vector4 position,
-                         Red::Quaternion orientation, Red::Vector4 velocity) {
+                         Red::Quaternion orientation, Red::Vector4 velocity,
+                         Red::Quaternion previous, float seconds) {
     if (entity.hash == 0)
       return;
     const auto key = KeyOf(entity, part);
@@ -396,7 +397,8 @@ struct TandemObjects : Red::IScriptable {
                             .part = key.second,
                             .position = VecOf(position),
                             .orientation = QuatOf(orientation),
-                            .velocity = VecOf(velocity)});
+                            .velocity = VecOf(velocity),
+                            .spin = props::SpinOf(QuatOf(previous), QuatOf(orientation), seconds)});
   }
 
   // The round's states to the others (ten a second): the nearest to our V

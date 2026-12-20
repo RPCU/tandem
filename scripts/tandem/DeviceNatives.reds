@@ -42,8 +42,18 @@ public native class TandemDeviceNative extends IScriptable {
   // glitch of a hack its copy played that ended (endedAgo, as SeenFlags).
   public static native func ToldFlags(flags: Int32, endedAgo: Float) -> Int32
   // Whether our copy's flags are the session's word (wanted); with every
-  // device exposed by default, the exposed bit is not compared.
-  public static native func Matches(flags: Int32, wanted: Int32, exposedByDefault: Bool) -> Bool
+  // device exposed by default, the exposed bit is not compared, nor the
+  // paused bit of a lift ours has at rest (canPause false).
+  public static native func Matches(flags: Int32, wanted: Int32, exposedByDefault: Bool, canPause: Bool) -> Bool
+  // An automatic door our copy closed by itself while the word says open:
+  // neither asked of the host nor put back (devices::ClosesItself).
+  public static native func ClosesItself(automaticDoor: Bool, flags: Int32, wanted: Int32) -> Bool
+  // Host: our camera feeds our security system a guest's V's puppet now
+  // (devices::CameraFeeds; sinceFed: seconds since the last).
+  public static native func CameraFeeds(combat: Bool, on: Bool, turned: Bool, sinceFed: Float) -> Bool
+  // A lift's pause as the session says it (movement: our copy's
+  // gamePlatformMovementState): 1 hold it, -1 let it go, 0 nothing.
+  public static native func LiftPause(movement: Int32, paused: Bool) -> Int32
   // Whether our game tells the session of an action its state just started
   // (kind: HackKindOf, -1 none; byOurV: its executor is our V).
   public static native func TellsHack(kind: Int32, started: Bool, byOurV: Bool) -> Bool

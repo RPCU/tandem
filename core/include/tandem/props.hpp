@@ -41,6 +41,9 @@ inline constexpr std::uint64_t kDrawDelayUs = 200'000;
 inline constexpr std::uint64_t kExtrapolateUs = 250'000;
 // Its owner's states: ten a second while any moves.
 inline constexpr std::uint64_t kStatesEveryUs = 100'000;
+// A prop's rotation speed on the wire (PropEntry.spin): steps of 1/500 rad/s,
+// to ±65 rad/s (a tumbling crate turns a few times a second at most).
+inline constexpr float kSpinStep = 1.f / 500.f;
 
 // A prop's name in every game: its placed entity and its body's index, or a
 // world node's name (NodeId) and the body's instance index.
@@ -199,9 +202,18 @@ struct Prop {
   proto::Vec3 position;
   proto::Quat orientation;
   proto::Vec3 velocity;
+  proto::Vec3 spin; // rotation speed, rad/s about world axes
 };
 proto::PropEntry Pack(const Prop &prop);
 Prop Unpack(const proto::PropEntry &entry);
+std::array<std::int16_t, 3> PackSpin(const proto::Vec3 &spin);
+proto::Vec3 UnpackSpin(const std::array<std::int16_t, 3> &packed);
+// The rotation speed that turned `from` into `to` in `seconds` (the shorter
+// way: a body read every tick turns less than half a turn between reads);
+// none for a non-positive time or a non-finite pose.
+proto::Vec3 SpinOf(const proto::Quat &from, const proto::Quat &to, float seconds);
+// `orientation` turned at `spin` for `seconds` (negative: back).
+proto::Quat Turn(const proto::Quat &orientation, const proto::Vec3 &spin, float seconds);
 
 // Who speaks for each moving prop (the host's arbitration; a guest keeps
 // the same of the others' words, to stay silent about a prop another game
@@ -295,8 +307,10 @@ private:
 bool TellOwnRest(Record &record, Placed &placed, const proto::PropRest &rest);
 
 // One prop another game runs, as its states arrived: drawn kDrawDelayUs in
-// the past, linear between two states (the orientation normalized between
-// them), carried on along its last velocity at most kExtrapolateUs, then
+// the past, linear between two states; its orientation turned on from each
+// of them at its own spin and blended (a prop that tumbles more than half a
+// turn between two states turns the way it does, not the shorter way back),
+// carried on along its last velocity and spin at most kExtrapolateUs, then
 // held.
 class Track {
 public:

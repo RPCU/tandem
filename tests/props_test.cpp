@@ -108,12 +108,13 @@ std::unique_ptr<Session> Start(bool three = false) {
 }
 } // namespace
 
-TEST_CASE("a moving prop packs into 33 bytes, its pose within a hundredth of a degree") {
+TEST_CASE("a moving prop packs into 39 bytes, its pose within a hundredth of a degree") {
   const props::Prop prop{.entity = kBin,
                          .part = 2,
                          .position = {10.f, -4.f, 1.5f},
                          .orientation = {0.f, 0.f, std::sin(0.4f), std::cos(0.4f)},
-                         .velocity = {3.25f, -1.f, 0.5f}};
+                         .velocity = {3.25f, -1.f, 0.5f},
+                         .spin = {0.f, -12.5f, 40.f}};
   const auto entry = props::Pack(prop);
   const auto back = props::Unpack(entry);
   CHECK(back.entity == kBin);
@@ -121,8 +122,56 @@ TEST_CASE("a moving prop packs into 33 bytes, its pose within a hundredth of a d
   CHECK(back.position == prop.position);
   CHECK(back.orientation.k == doctest::Approx(prop.orientation.k).epsilon(1e-3));
   CHECK(back.velocity.x == doctest::Approx(3.25f).epsilon(1e-3));
+  CHECK(back.spin.y == doctest::Approx(-12.5f).epsilon(1e-3));
+  CHECK(back.spin.z == doctest::Approx(40.f).epsilon(1e-3));
+  // Beyond the range: held at its end, never wrapped; nonsense is none.
+  CHECK(props::UnpackSpin(props::PackSpin({1000.f, -1000.f, NAN})).x > 65.f);
+  CHECK(props::UnpackSpin(props::PackSpin({1000.f, -1000.f, NAN})).y < -65.f);
+  CHECK(props::UnpackSpin(props::PackSpin({1000.f, -1000.f, NAN})).z == 0.f);
   const auto bytes = proto::Encode(proto::PropStates{.owner = 1, .props = {entry}});
   CHECK(bytes.size() < 64);
+}
+
+TEST_CASE("a prop's spin: read from two poses, turned on by it, the way it turns") {
+  const proto::Quat still{};
+  // A quarter turn about z in 0.1 s: 15.7 rad/s.
+  const proto::Quat quarter{0.f, 0.f, std::sin(0.785398f), std::cos(0.785398f)};
+  const auto spin = props::SpinOf(still, quarter, 0.1f);
+  CHECK(spin.x == doctest::Approx(0.f));
+  CHECK(spin.z == doctest::Approx(15.70796f).epsilon(1e-3));
+  const auto turned = props::Turn(still, spin, 0.1f);
+  CHECK(turned.k == doctest::Approx(quarter.k).epsilon(1e-3));
+  CHECK(turned.r == doctest::Approx(quarter.r).epsilon(1e-3));
+  // Back again, and no time or no turn is no spin.
+  CHECK(props::Turn(turned, spin, -0.1f).r == doctest::Approx(1.f).epsilon(1e-3));
+  CHECK(props::SpinOf(still, quarter, 0.f).z == 0.f);
+  CHECK(props::SpinOf(quarter, quarter, 0.1f).z == 0.f);
+  // About another axis, composed on a pose already turned.
+  const auto tilt = props::SpinOf(quarter, props::Turn(quarter, {3.f, 0.f, 0.f}, 0.05f), 0.05f);
+  CHECK(tilt.x == doctest::Approx(3.f).epsilon(1e-3));
+  CHECK(tilt.z == doctest::Approx(0.f).epsilon(1e-3));
+}
+
+TEST_CASE("a prop tumbling three quarters of a turn between two states is drawn turning its "
+          "own way") {
+  // 30 rad/s about z: 3 rad (172 degrees) between states 0.1 s apart; the
+  // shorter way between the two poses would turn it backwards.
+  const proto::Vec3 spin{0.f, 0.f, 30.f};
+  const proto::Quat start{};
+  const auto end = props::Turn(start, spin, 0.1f);
+  props::Track track;
+  CHECK(track.Add(1'000'000, {.entity = kBin, .orientation = start, .spin = spin}));
+  CHECK(track.Add(1'100'000, {.entity = kBin, .orientation = end, .spin = spin}));
+  // Halfway: turned 1.5 rad, as the spin says.
+  const auto half = track.At(1'050'000)->orientation;
+  const auto truth = props::Turn(start, spin, 0.05f);
+  CHECK(half.k == doctest::Approx(truth.k).epsilon(1e-3));
+  CHECK(half.r == doctest::Approx(truth.r).epsilon(1e-3));
+  // Past the last state: turned on by its spin, held 250 ms out.
+  const auto ahead = track.At(1'150'000)->orientation;
+  CHECK(ahead.k == doctest::Approx(props::Turn(end, spin, 0.05f).k).epsilon(1e-3));
+  const auto held = track.At(9'000'000)->orientation;
+  CHECK(held.k == doctest::Approx(props::Turn(end, spin, 0.25f).k).epsilon(1e-3));
 }
 
 TEST_CASE("a world node's name is its setup's pose hashed, as the sectors tool writes it") {

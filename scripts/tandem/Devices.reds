@@ -219,6 +219,12 @@ public class TandemDevices extends ScriptableSystem {
   public static func BitBreached() -> Int32 { return 256; }
   // 512 (a lift on its way) is not sent: its value says where it goes.
   public static func BitGlitching() -> Int32 { return 1024; }
+  // A lift a quest holds on its way (QuestStopElevator).
+  public static func BitPaused() -> Int32 { return 2048; }
+  // Its durability type (neither: DESTRUCTIBLE), a quest's
+  // QuestForceIndestructible or QuestForceInvulnerable included.
+  public static func BitIndestructible() -> Int32 { return 4096; }
+  public static func BitInvulnerable() -> Int32 { return 8192; }
 
   private static func Has(flags: Int32, bit: Int32) -> Bool {
     return (flags & bit) != 0;
@@ -326,6 +332,14 @@ public class TandemDevices extends ScriptableSystem {
     if EnumInt(ps.GetDurabilityState()) >= 2 {
       flags += TandemDevices.BitBroken();
     }
+    // A quest's setting a guest's frozen story never ran is the host's word
+    // like the rest: its copy takes no damage either (devices.md, Open).
+    let durability = ps.GetDurabilityType();
+    if Equals(durability, EDeviceDurabilityType.INDESTRUCTIBLE) {
+      flags += TandemDevices.BitIndestructible();
+    } else if Equals(durability, EDeviceDurabilityType.INVULNERABLE) {
+      flags += TandemDevices.BitInvulnerable();
+    }
     if ps.WasQuickHacked() {
       flags += TandemDevices.BitHacked();
     }
@@ -367,6 +381,10 @@ public class TandemDevices extends ScriptableSystem {
     if IsDefined(point) && point.IsNetworkBreached() {
       flags += TandemDevices.BitBreached();
     }
+    let lift = ps as LiftControllerPS;
+    if IsDefined(lift) && Equals(lift.GetMovementState(), gamePlatformMovementState.Paused) {
+      flags += TandemDevices.BitPaused();
+    }
     return flags;
   }
 
@@ -384,6 +402,12 @@ public class TandemDevices extends ScriptableSystem {
     let security = ps as SecuritySystemControllerPS;
     if IsDefined(security) {
       return EnumInt(security.GetSecurityState());
+    }
+    // A disposal container: the bodies it still takes (its door, light and
+    // frost follow: DisposalDevice.UpdateLightAppearance).
+    let disposal = ps as DisposalDeviceControllerPS;
+    if IsDefined(disposal) {
+      return Max(disposal.GetNumberOfUses(), 0);
     }
     return -1;
   }
@@ -854,6 +878,9 @@ public class TandemDevices extends ScriptableSystem {
     bits = TandemDevices.Word(bits, flags, TandemDevices.BitExposed(), "exposed");
     bits = TandemDevices.Word(bits, flags, TandemDevices.BitBreached(), "breached");
     bits = TandemDevices.Word(bits, flags, TandemDevices.BitGlitching(), "glitching");
+    bits = TandemDevices.Word(bits, flags, TandemDevices.BitPaused(), "paused");
+    bits = TandemDevices.Word(bits, flags, TandemDevices.BitIndestructible(), "indestructible");
+    bits = TandemDevices.Word(bits, flags, TandemDevices.BitInvulnerable(), "invulnerable");
     if Equals(bits, "") {
       bits = "plain";
     }
@@ -948,7 +975,7 @@ public class TandemDevices extends ScriptableSystem {
       // was lost): again, a few times, then it stays as it is.
       // Not while our own hack plays on it (its glitch is ours: the host's
       // copy plays it too, and its word says so).
-      if !this.m_host && device.known && now >= device.settleUntil && now >= device.nextTry && device.tries < 3 && !this.OurHackHolds(device, now) && !this.IsWanted(device, status, flags, value) {
+      if !this.m_host && device.known && now >= device.settleUntil && now >= device.nextTry && device.tries < 3 && !this.OurHackHolds(device, now) && !this.IsWanted(device, status, flags, value) && !this.ClosedItself(device, ps, flags) {
         device.tries += 1;
         device.nextTry = now + 2.0;
         if device.tries == 3 {
@@ -986,6 +1013,12 @@ public class TandemDevices extends ScriptableSystem {
     // An alarm is raised by whoever is seen and called off by the host
     // only: ours going quiet on its own is put back by the next look.
     if device.known && value < device.wantValue && IsDefined(ps as SecuritySystemControllerPS) {
+      device.tries = 0;
+      return;
+    }
+    // An automatic door that shut by itself (nobody in our doorway): its
+    // closing is ours alone, the host's copy shuts on its own.
+    if this.ClosedItself(device, ps, flags) {
       device.tries = 0;
       return;
     }
@@ -1031,9 +1064,25 @@ public class TandemDevices extends ScriptableSystem {
     }
   }
 
+  // Guest: an automatic door ours closed by itself, the host's word still
+  // open (devices::ClosesItself).
+  private func ClosedItself(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, flags: Int32) -> Bool {
+    let door = ps as DoorControllerPS;
+    let automatic = IsDefined(door) && Equals(door.GetDoorType(), EDoorType.AUTOMATIC);
+    return device.known && TandemDeviceNative.ClosesItself(automatic, flags, device.wantFlags);
+  }
+
   private func IsWanted(device: ref<TandemDevice>, status: Int32, flags: Int32, value: Int32) -> Bool {
     let exposedByDefault = NetworkSystem.QuickHacksExposedByDefault(this.GetGameInstance());
-    return status == device.wantStatus && value == device.wantValue && TandemDeviceNative.Matches(flags, device.wantFlags, exposedByDefault);
+    // A lift ours has at rest cannot be held where the host's quest holds
+    // its own (its cabin arrived first): its floor says the rest.
+    let canPause = true;
+    let ps = this.StateOf(device);
+    let lift = IsDefined(ps) ? ps as LiftControllerPS : null;
+    if IsDefined(lift) {
+      canPause = TandemDeviceNative.LiftRides(EnumInt(lift.GetMovementState()));
+    }
+    return status == device.wantStatus && value == device.wantValue && TandemDeviceNative.Matches(flags, device.wantFlags, exposedByDefault, canPause);
   }
 
   // Guest: our copy to what the host says (and back to our own when the
@@ -1926,6 +1975,18 @@ public class TandemDevices extends ScriptableSystem {
         this.Quest(ps, status == 1 ? n"ForceON" : n"ForceOFF");
       }
     }
+    let durability = TandemDevices.BitIndestructible() + TandemDevices.BitInvulnerable();
+    if (flags & durability) != (has & durability) {
+      // A quest's QuestForce* on the host (or our own save's type put back),
+      // as its handler sets it: in place, no notifier (no quest of ours ran).
+      if TandemDevices.Has(flags, TandemDevices.BitInvulnerable()) {
+        ps.SetDurabilityType(EDeviceDurabilityType.INVULNERABLE);
+      } else if TandemDevices.Has(flags, TandemDevices.BitIndestructible()) {
+        ps.SetDurabilityType(EDeviceDurabilityType.INDESTRUCTIBLE);
+      } else {
+        ps.SetDurabilityType(EDeviceDurabilityType.DESTRUCTIBLE);
+      }
+    }
     if TandemDevices.Differ(flags, has, TandemDevices.BitBroken()) {
       // Broken by a hit somewhere else: no action does that, the state
       // says so (its look follows when it next resolves its state).
@@ -1942,6 +2003,23 @@ public class TandemDevices extends ScriptableSystem {
       // came) rides there, as a live one: a cabin that teleports leaves the
       // V standing in it behind.
       this.ApplyLift(lift, value, loaded && (!quiet || device.tries > 0));
+      // Held on its way by the host's quest, or let go: ours too, as a quest
+      // does (its cabin stops where it is: the two left together).
+      let pause = TandemDeviceNative.LiftPause(EnumInt(lift.GetMovementState()), TandemDevices.Has(flags, TandemDevices.BitPaused()));
+      if pause != 0 {
+        this.Quest(lift, pause > 0 ? n"QuestStopElevator" : n"QuestResumeElevator");
+      }
+    }
+    let disposal = ps as DisposalDeviceControllerPS;
+    if IsDefined(disposal) && value >= 0 && disposal.GetNumberOfUses() != value {
+      // A body put in it elsewhere (or our own save's count back): its uses,
+      // and its look (the light, the frost of a full one).
+      let fewer = value < disposal.GetNumberOfUses();
+      disposal.TandemSetUses(value);
+      let container = loaded ? GameInstance.FindEntityByID(game, device.entity) as DisposalDevice : null;
+      if IsDefined(container) {
+        container.TandemShowUses(fewer && !quiet);
+      }
     }
     let explosive = ps as ExplosiveDeviceControllerPS;
     if IsDefined(explosive) && TandemDevices.Differ(flags, has, TandemDevices.BitExploded()) {
@@ -1950,6 +2028,13 @@ public class TandemDevices extends ScriptableSystem {
         // up in front of us stays up, whatever anyone says meanwhile.
         if quiet {
           explosive.SetExplodedState(false);
+          // In front of us: its wreck put back whole in place (the parts its
+          // explosion toggled, its look, its role, its health), not only once
+          // it streams in again (devices.md, "A wreck put back whole").
+          let whole = loaded ? GameInstance.FindEntityByID(game, device.entity) as ExplosiveDevice : null;
+          if IsDefined(whole) && !whole.TandemShowWhole() {
+            TandemDegraded.Fallback("device not matched", s"\(TandemDevices.Name(device)) stays a wreck here until it streams in again: its own save has it whole");
+          }
         }
       } else if loaded && !quiet {
         // Played here, as a quest would: the blast, its sound, its damage
@@ -3098,6 +3183,81 @@ public final func TandemShowExploded() -> Bool {
   this.QueueEvent(light);
   this.ToggleVisibility(false);
   return !IsDefined(this.m_mesh) || !this.m_mesh.IsEnabled();
+}
+
+// Its look before its explosion's (an exploded appearance some have),
+// kept for TandemShowWhole.
+@addField(ExplosiveDevice)
+public let tandemWholeLook: CName;
+
+// The wreck its explosion made of it, undone in place (ToggleVisibility's
+// toggles the other way, without its ForceDisableDevice: the status is the
+// record's, Apply's ForceEnabled): its mesh and collider, the wreck's parts
+// off, its look before, its gameplay role (its icon), its health, and its
+// whole state's light and hints (ResolveGameplayState, not exploded). True:
+// its mesh shows.
+@addMethod(ExplosiveDevice)
+public final func TandemShowWhole() -> Bool {
+  if IsDefined(this.m_mesh) {
+    this.m_mesh.Toggle(true);
+  }
+  if IsDefined(this.m_collider) {
+    this.m_collider.Toggle(true);
+  }
+  for part in this.m_componentsON {
+    if IsDefined(part) {
+      part.Toggle(false);
+    }
+  }
+  for part in this.m_componentsOFF {
+    if IsDefined(part) {
+      part.Toggle(true);
+    }
+  }
+  if this.m_switchAppearanceOnExplosion && IsNameValid(this.tandemWholeLook) {
+    this.ScheduleAppearanceChange(this.tandemWholeLook);
+  }
+  this.SetGameplayRole(this.DeterminGameplayRole());
+  GameInstance.GetStatPoolsSystem(this.GetGame()).RequestSettingStatPoolMaxValue(Cast<StatsObjectID>(this.GetEntityID()), gamedataStatPoolType.Health, null);
+  this.ResolveGameplayState();
+  return IsDefined(this.m_mesh) && this.m_mesh.IsEnabled();
+}
+
+// The look it had before its explosion's appearance: kept on itself.
+// job thread safe: it reads its own appearance, writes only its own field and calls the wrapped method
+@wrapMethod(ExplosiveDevice)
+protected func ToggleVisibility(visible: Bool) -> Void {
+  if !visible && !IsNameValid(this.tandemWholeLook) {
+    this.tandemWholeLook = this.GetCurrentAppearanceName();
+  }
+  wrappedMethod(visible);
+}
+
+// A disposal container's uses as the session has them (its setup's count,
+// which each body put in takes one of).
+@addMethod(DisposalDeviceControllerPS)
+public final func TandemSetUses(uses: Int32) -> Void {
+  this.m_DisposalDeviceSetup.m_numberOfUses = uses;
+}
+
+// ...and its look: the light, and a full one's closed door and frost as the
+// game gives one that streams in used (InitializeAlreadyUsedDevice); a body
+// put in just now (live) closes it as the game's own disposal does.
+@addMethod(DisposalDevice)
+public final func TandemShowUses(live: Bool) -> Void {
+  let ps = this.GetDevicePS();
+  if ps.GetNumberOfUses() <= 0 && !ps.HasQuickHackDistraction() {
+    if live {
+      this.PlayTransformAnim(n"close");
+      this.PlayEffect(n"freeze", n"fridge");
+    } else {
+      this.InitializeAlreadyUsedDevice();
+    }
+  } else if ps.GetNumberOfUses() > 0 {
+    GameObjectEffectHelper.StopEffectEvent(this, n"freeze");
+  }
+  this.UpdateLightAppearance();
+  this.SendRefreshInteractionEvent();
 }
 
 // (test) Its look: wreck (mesh off) or whole.

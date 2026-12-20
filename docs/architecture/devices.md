@@ -54,13 +54,14 @@ their state (on, off, friendly, destroyed, the alarm) is the host's.
 | Device (state class) | What is synced | Owner |
 | --- | --- | --- |
 | Doors, gates, shutters (`DoorControllerPS`) | open, locked, sealed; status | host; a guest's own copy changes first |
-| Elevators (`LiftControllerPS`) | the floor it is at or going to (every game's cabin leaves together; paused by a quest, `QuestStopElevator`, it keeps the floor the record named, its target mid-ride: core `devices::LiftFloor`, `LiftRides`, and no copy starts a ride on it); status | host. Who rides: each V is carried by its own game's cabin, puppets are placed by their player's stream (the "in a moving elevator" placement) |
+| Elevators (`LiftControllerPS`) | the floor it is at or going to (every game's cabin leaves together; paused by a quest, `QuestStopElevator`, it keeps the floor the record named, its target mid-ride: core `devices::LiftFloor`, `LiftRides`, and no copy starts a ride on it); held by a quest on its way (`kDevicePaused`, protocol 55: every copy on its way is held with it, `QuestStopElevator`, and let go with it, core `devices::LiftPause`; a copy that arrived first stays at its floor, the bit not compared there); status | host. Who rides: each V is carried by its own game's cabin, puppets are placed by their player's stream (the "in a moving elevator" placement) |
 | Cameras, turrets (`SurveillanceCameraControllerPS`, `SecurityTurretControllerPS`) | on, off, unpowered, disabled (destroyed), friendly (turned, or in a player's hands), hacked | host. Seeing and shooting a V: that V's own game's copy; a friendly one sees no V in any game ("A camera or turret turned"). A turret's aim and shots: the host's turret ("A device's fire") |
 | The alarm (`SecuritySystemControllerPS`) | safe, alerted, combat | host. Raised by whichever game's device saw its V (on the host: as that V's puppet, where it stands, so the NPCs go there); called off by the host only |
 | Access points (`AccessPointControllerPS`), their networks | breached; each device's "quickhacks open" bit (its own, read only when the ping preset's `QuickHacksExposedByDefault` is off: with it on, every device reads open and nothing closes it, so no game says the bit, and a guest's copy matches the host's word whatever its bit says, `devices::Matches`); what the breach's daemons did to each device (their own state) | host. Breached once for everyone; the datamine's money and shards go to who breached (rolled by that game, as corpses and containers are) |
 | Computers, terminals (`ComputerControllerPS`, `TerminalControllerPS`) | status, hacked; what they did to the devices they command (those devices' own state) | host. Reading mails and files: each player in their own game; a quest fact a read sets follows the story rules |
 | Barrels, mines, traps (`ExplosiveDeviceControllerPS` and kin) | exploded (played as an explosion where it is in sight, a record elsewhere; a record of one in sight: its wreck, no blast); status | host. The blast hurts each game's own V from its own copy, and NPCs in the host's game only; a guest's doing goes off on the host's copy from that guest's puppet (`ExplosiveDevice.TandemDetonate`: its kills and its crime the guest's; not yet run in game) |
 | Radios, TVs (`MediaDeviceControllerPS`) | on, off; the station or channel | host |
+| Disposal containers (`DisposalDeviceControllerPS`) | the bodies it still takes (its `value`, protocol 55; its light, door and frost follow: `TandemShowUses`); status | host. The body and its loot bag: `stealth.md` (each game drops its own copy's bag, as vanilla's disposal does) |
 | Lights, fuse boxes, generators, fans, vending machines, any other device | status (on, off, unpowered, disabled), broken, hacked, distracting (a glitch); a player's quickhack on it (a distraction, a screen's glitch, an overload, a trap set off) is played on every copy, so the NPCs of each game come and look ("A device's quickhack, on every copy") | host. A vending machine's sale: the buyer's own game (money and item are that V's); what it drops is a shared world item, dropped by every game's copy of the machine (`loot.md`) |
 | Glass, covers, breakable scenery | the moment a piece breaks (`Fracture`): physics destruction has no script state; the session's record of what broke, for who was not there | nobody: a break is for good, whoever's game saw it first tells; the host keeps the record ("Glass and breakable scenery") |
 | Loot containers | nothing (per player: `loot.md`) | each player's game |
@@ -885,9 +886,16 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   and `SetDetectionOverwrite` keep a puppet out of its senses; that the
   undo leaves it hostile again (its group, lights, preset); that the
   `Use` icon reads well in the hacker's colour on the minimap.
-- **Detection by NPCs after a camera's alarm** uses the puppet's position
-  at the moment of the alarm; the camera feeding the security system
-  continuously for a guest is not done.
+- **A camera's watch** (built 2026-12-20, not run in game; scenario
+  `pair-devices-camera-watch`): a guest's copy of a camera that locks its V
+  (`SensorDevice.OnTargetLocked`, queued) says `DeviceFire` `Seen` of it
+  (`Lost` once it follows that V no more), as a turret's copy does; while
+  it holds, the host's camera tells the host's security system where that
+  guest's puppet is, once a second (`ps.TriggerSecuritySystemNotification`,
+  COMBAT, as the game's camera does at its lock), only while that system is
+  in combat already, the camera on and not turned (core
+  `devices::CameraFeeds`). The NPCs it alerted keep learning where the
+  guest's V is, not only where it was at the alarm.
 - **A guest acting on a device it never streamed in** (through a terminal
   across the map): its game cannot tell what the device was before, asks
   the host, and the host's answer wins: the action is undone when the
@@ -899,9 +907,13 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   (`Device.ProcessDamagePipeline`), so the host keeps it whole and its
   answer puts the guest's back (`TandemDevices.Unharmed`; before
   2026-12-14 the host set it broken, a quest's device included). The
-  setting itself is not sent (no bit for it in `DeviceState`): the guest's
-  copy breaks on its own screen until the answer. An explosion is left as
-  said (a mine's trigger and a Detonate hack are no damage).
+  setting itself travels since protocol 55 (`kDeviceIndestructible`,
+  `kDeviceInvulnerable`: the device's durability type, neither for
+  `DESTRUCTIBLE`): a guest's copy asks on streaming in and takes the host's
+  type (`SetDurabilityType`, as the quest's handler sets it), so it takes
+  no damage on its own screen either; its own save's type goes back at its
+  leave. An explosion is left as said (a mine's trigger and a Detonate
+  hack are no damage).
 - **A never-visited device on the host** has its state there all the
   same (research §13.352, read in the 2.51 exe): the world's initial one,
   so a guest's word on it is applied to the host's state and answered
@@ -910,21 +922,32 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   which the game never answers for a valid id).
 - **A lift a quest pauses** (`QuestStopElevator`: q001's megabuilding lift,
   q000 corpo's and q113's Arasaka Tower, q115, mq306; read from 2.50's quest
-  files, the archives crawled 2026-11-28: 2.51's are not read yet) is paused on the host only: the pause is no state we send,
-  so a guest's cabin arrives first. Until 2026-12-13 the host said "at the
-  floor it left" while paused (the game's `IsMoving` is false then), a
-  guest's cabin was teleported back there on arrival, and a guest's
-  request started a ride on the lift the quest held (offline review; not
-  run in game: `pair-devices-lift-paused`).
-- **Automatic doors** open for the local V only: each opening is a request
-  like any other, so a busy doorway makes a few messages a second; the
-  host's order still decides. Scenario `pair-devices-autodoor` (not yet
-  run).
-- **A wreck put back whole** (known limit): at a guest's leave an
-  explosive the session blew up goes back to its own save's whole state,
-  its entity a wreck until it streams in again. Seen only by that player
-  alone after co-op, and the engine has no way back to whole in place
-  (`ToggleVisibility` also disables the device).
+  files, the archives crawled 2026-11-28: 2.51's are not read yet): its
+  pause is the host's word since protocol 55 (`kDevicePaused`, table
+  above), so every copy on its way is held a ping after the host's and let
+  go with it (not run in game: `pair-devices-lift-paused`). A copy whose
+  cabin arrived before the word stays at its floor. Until 2026-12-13 the
+  host said "at the floor it left" while paused (the game's `IsMoving` is
+  false then), a guest's cabin was teleported back there on arrival, and a
+  guest's request started a ride on the lift the quest held.
+- **Automatic doors** (2026-12-20, not run in game: `pair-devices-autodoor`):
+  a guest asks the host for an automatic door's opening only; its closing
+  is each game's own (the game shuts it once nobody is in its doorway, and
+  on the host the other Vs' puppets count, `Door.OnAreaExit`,
+  `IsSomeoneAuthorizedNearby`), so a guest's copy that shut by itself is
+  neither asked of the host nor put back open (core
+  `devices::ClosesItself`). Before, each pass was two requests (a busy
+  doorway a few a second), and the host's copy, which had heard nothing
+  of a guest's V still standing in it, could shut on it.
+- **A wreck put back whole** (2026-12-20, not run in game): at a guest's
+  leave (or any record that has it whole: our own save put back) an
+  explosive the session blew up in front of us is made whole in place
+  (`ExplosiveDevice.TandemShowWhole`: its explosion's toggles undone, mesh
+  and collider on, the wreck's parts off, its appearance before the
+  exploded one, kept by a wrap of `ToggleVisibility`, its gameplay role,
+  its health, its whole state's light and hints; its status back by the
+  record's `ForceEnabled`). One that cannot be made whole: `device not
+matched` fallback, a wreck until it streams in again.
 - **Datamine rewards** go to who breached. Alternative if the players
   prefer it: breach state not shared, each jacks in their own copy.
 - **Breach Protocol, not run in game**: the list is §13.60, "To verify in
