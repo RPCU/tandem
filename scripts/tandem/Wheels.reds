@@ -127,7 +127,11 @@ public class TandemWheelsSync {
   // vehicles.md §13.408), by its window's bit (TandemWheels.WindowBit).
   public static func Windows(body: ref<VehicleObject>) -> Int32 {
     let record = body.GetRecord();
-    let destruction = IsDefined(record) ? record.Destruction() : null;
+    // No conditional's null into a wref (re.md §13.406).
+    let destruction: wref<VehicleDestruction_Record> = null;
+    if IsDefined(record) {
+      destruction = record.Destruction();
+    }
     if !IsDefined(destruction) {
       return 0;
     }
@@ -149,7 +153,11 @@ public class TandemWheelsSync {
   // OnVehicleQuestWindowDestructionEvent); how many.
   public static func BreakWindow(body: ref<VehicleObject>, window: Int32) -> Int32 {
     let record = body.GetRecord();
-    let destruction = IsDefined(record) ? record.Destruction() : null;
+    // No conditional's null into a wref (re.md §13.406).
+    let destruction: wref<VehicleDestruction_Record> = null;
+    if IsDefined(record) {
+      destruction = record.Destruction();
+    }
     if !IsDefined(destruction) {
       return 0;
     }

@@ -316,7 +316,11 @@ public class TandemGrabs {
       return false;
     }
     let definition = hitEvent.attackData.GetAttackDefinition();
-    let record = IsDefined(definition) ? definition.GetRecord() : null;
+    // No conditional's null into a wref (re.md §13.406).
+    let record: wref<Attack_Record> = null;
+    if IsDefined(definition) {
+      record = definition.GetRecord();
+    }
     let effect = record as Attack_GameEffect_Record;
     if IsDefined(effect) && TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag()) {
       TandemFight.QueueGrabLanded(by.GetEntityID(), target.GetEntityID());

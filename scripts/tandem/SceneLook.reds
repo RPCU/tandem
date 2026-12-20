@@ -43,7 +43,11 @@ public class TandemSceneFade {
       return true;
     }
     let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
-    let window = IsDefined(layer) ? layer.GetVirtualWindow() : null;
+    // No conditional's null into a wref (re.md §13.406).
+    let window: wref<inkVirtualWindow> = null;
+    if IsDefined(layer) {
+      window = layer.GetVirtualWindow();
+    }
     if !IsDefined(window) {
       return false;
     }
