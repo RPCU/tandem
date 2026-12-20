@@ -653,15 +653,20 @@ shows its aim and shots on the others' copies; damage as today." Built
   system holds (`TakeOverControlSystem.GetControlledObject`, a placed
   `SecurityTurret`, the police's too: in a player's hands it is that
   player's) is said 5 times a second
-  (`TurretHands`): where it points (40 m along the active camera, the
-  turret's while it is held) and whether it fires (its anim feature's
+  (`TurretHands`): where it points (what is under the crosshair: the
+  targeting system's look-at object, a puppet or an NPC at its chest, or
+  the first static surface along the active camera within 200 m, else
+  200 m out; 40 m out until 2026-12-20, `HeldAimPoint`) and whether it fires (its anim feature's
   `Shoot`); once more when V lets go. Its shots stay its own: what they
   hit is decided there, as for V's weapon (hits on proxies and puppets go
   the usual ways, `combat.md`).
 - **Every other game linked with it**: its copy turns there (`TandemAim`
   on the place, held 1 s), fires nothing of its own (`ShootStart` and a
-  stray `AIWeapon.Fire` of it dropped while held), and while the
-  controller fires draws its fire every 0.12 s from its own weapon
+  stray `AIWeapon.Fire` of it dropped while held), looks as the game's
+  takeover makes the held one (no vision cone, scan effect nor detection
+  sound, `TandemHeldLook`; its own again when let go), and while the
+  controller fires draws its fire at its weapon's own rate (its `CycleTime`
+  stat; 0.12 s when it has none) from its own weapon
   (`TandemPresenceSync.Bullet`, the weapon's effects, the barrels spinning):
   nobody is hurt by it. The host's `DeviceFire` words are not said for, and
   not applied to, a copy in a player's hands, nor to the turret in our own.
@@ -884,10 +889,12 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   save's breaks and the host's from before the session are not shared.
 - **A device's fire, not run in game**: the list is §13.90, "To verify in
   game". Known gap: a guest apart from the host with another guest near:
-  each of their copies fires at its own V. A turret in a player's hands:
-  its camera's aim point is 40 m out (a target nearer or farther is drawn
-  along the same line), its drawn rate is not the weapon's own, and the
-  copy's own vision cone and lights are not changed while it is held.
+  each of their copies fires at its own V (each V's hits are its own game's
+  as ever; what differs is where each copy is seen aiming): a turret the
+  host does not run has no fire speaker of the session's. Not built: it
+  needs the area owner's game to speak for the turret's aim and shots
+  (`DeviceFire` Aim and Shot from a guest, relayed to the games linked with
+  it, its copies' `Seen` routed to it).
 - **A camera or turret turned, a partner's hack marked: not run in game.**
   To verify: that `SetDeviceAttitude` on a copy turns its cone green and
   stops "intruder detected" for that game's V; that the per-agent attitude
