@@ -811,7 +811,8 @@ handed the commit of a trade its former game agreed (decided, it stands:
   fuzz's parties never replay a host's scene, the listen-in ones cross),
   `StoryRestrictions`, `WorldPrefabs`, `NoReturn`, `QuestReward`,
   `PhoneReply`, `VehicleUnlock`, `Race` and `TurretBusy`; `TrafficClaim`
-  and `PropRefused` in one or two shards of eight.
+  and `PropRefused` in one or two shards of eight. `SceneSection`,
+  `SceneGrip` and `SceneLook` (protocol 55) join the scene stream there.
 - A party's guests are held to the host, not to each other, but for lives
   and presence; its golden traces replay one endpoint at a time
   (`trace-replay` pairs a host with its first guest only).

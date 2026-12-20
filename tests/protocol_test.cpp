@@ -2565,3 +2565,55 @@ TEST_CASE("the host's save load: a combat message, reliable, kept, appended") {
   // No load counted: refused.
   CHECK_FALSE(Decode(Encode(WorldRewound{.deaths = 3})).has_value());
 }
+
+TEST_CASE("a scene's section, a held prop's grip, its picture: story messages, appended") {
+  const SceneSection section{.play = 3, .section = 0x1122334455667788ull, .sinceUs = 123456789};
+  const SceneGrip grip{
+      .play = 3, .prop = 2, .offset = {0.05f, -0.01f, 0.1f}, .rotation = {0.f, 0.f, 0.6f, 0.8f}};
+  const SceneLook look{.play = 3,
+                       .timeUs = 987654321,
+                       .fade = kFadeOut,
+                       .color = {1, 2, 3, 255},
+                       .fadeSeconds = 1.5f};
+  RoundTrips(section);
+  RoundTrips(grip);
+  RoundTrips(look);
+  CHECK(Message(section).index() == Message(WorldRewound{}).index() + 1); // appended
+  CHECK(Message(grip).index() == Message(section).index() + 1);
+  CHECK(Message(look).index() == Message(grip).index() + 1);
+  CHECK(kProtocolVersion >= 55);
+  CHECK(std::string_view(NameOf(section)) == "SceneSection");
+  CHECK(std::string_view(NameOf(grip)) == "SceneGrip");
+  CHECK(std::string_view(NameOf(look)) == "SceneLook");
+  for (const Message &message : {Message{section}, Message{grip}, Message{look}}) {
+    CHECK(IsStory(message));
+    CHECK(ChannelOf(message) == Channel::Event);
+    CHECK_FALSE(tandem::consistency::IsOneShot(message)); // kept, the latest
+    CHECK(Encode(message).size() < 40);
+  }
+  // Of no play, of no section, of no prop: refused.
+  CHECK_FALSE(Decode(Encode(SceneSection{.section = 1})).has_value());
+  CHECK_FALSE(Decode(Encode(SceneSection{.play = 1})).has_value());
+  CHECK_FALSE(Decode(Encode(SceneGrip{.play = 1})).has_value());
+  // A grip beyond a hand, not a turn, not a number: refused.
+  auto far = grip;
+  far.offset = {0.f, 0.f, 0.6f};
+  CHECK_FALSE(Decode(Encode(far)).has_value());
+  auto stretched = grip;
+  stretched.rotation = {0.f, 0.f, 0.f, 2.f};
+  CHECK_FALSE(Decode(Encode(stretched)).has_value());
+  auto nan = grip;
+  nan.offset.x = std::nanf("");
+  CHECK_FALSE(Decode(Encode(nan)).has_value());
+  // An unknown fade, a fade without end, one too long: refused.
+  auto unknown = look;
+  unknown.fade = 3;
+  CHECK_FALSE(Decode(Encode(unknown)).has_value());
+  auto endless = look;
+  endless.fadeSeconds = std::nanf("");
+  CHECK_FALSE(Decode(Encode(endless)).has_value());
+  auto slow = look;
+  slow.fadeSeconds = kMaxFadeSeconds + 1.f;
+  CHECK_FALSE(Decode(Encode(slow)).has_value());
+  CHECK_FALSE(Decode(Encode(SceneLook{.fade = kFadeIn})).has_value());
+}

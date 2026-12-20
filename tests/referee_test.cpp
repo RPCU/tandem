@@ -1923,6 +1923,33 @@ TEST_CASE("referee: a scene's props, camera and rig poses are the host's, about 
   CHECK(Broke(guest, "value.not-finite"));
 }
 
+TEST_CASE("referee: a scene's section, grips and picture are the host's, in range, never early") {
+  auto host = Host();
+  host.Received(2, proto::SceneSection{.play = 1, .section = 5, .sinceUs = 1}, kSecond);
+  host.Received(2, proto::SceneGrip{.play = 1, .prop = 1}, kSecond);
+  host.Received(2, proto::SceneLook{.play = 1, .fade = proto::kFadeIn}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>(3, "authority.host-only"));
+
+  auto guest = Guest();
+  guest.Received(1, proto::SceneSection{.play = 1, .section = 5, .sinceUs = 1}, kSecond);
+  guest.Received(1, proto::SceneGrip{.play = 1, .prop = 1, .offset = {0.05f, 0.f, 0.f}}, kSecond);
+  guest.Received(1, proto::SceneLook{.play = 1, .fade = proto::kFadeOut, .fadeSeconds = 1.f},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  // A grip beyond a hand; a turn that is not a number; a fade nobody knows.
+  guest.Received(1, proto::SceneGrip{.play = 1, .prop = 1, .offset = {0.f, 0.f, 2.f}}, kSecond);
+  CHECK(Broke(guest, "value.range"));
+  guest.Received(
+      1,
+      proto::SceneGrip{.play = 1,
+                       .prop = 1,
+                       .rotation = {std::numeric_limits<float>::quiet_NaN(), 0.f, 0.f, 1.f}},
+      kSecond);
+  CHECK(Broke(guest, "value.not-finite"));
+  guest.Received(1, proto::SceneLook{.play = 1, .fade = 7}, kSecond);
+  CHECK(Broke(guest, "value.range"));
+}
+
 TEST_CASE("referee: the death ledger is stamped by the host, reported by an NPC's owner") {
   // A guest hears deaths the host stamped: once each, the order never changing.
   auto guest = Guest();

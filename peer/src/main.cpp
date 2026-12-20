@@ -2867,6 +2867,12 @@ private:
 //                                name; HOLDER: host, an NPC id or own; left:
 //                                in its left hand); again with another
 //                                holder: handed over; prop N off: put away
+//   grip N X Y Z [YAW]           prop N sits at X Y Z (metres) against its
+//                                holder's hand, turned YAW radians (SceneGrip)
+//   section NAME                 the scene system says the scene entered
+//                                section NAME now (SceneSection)
+//   fade out|in SECONDS [RRGGBBAA] the host's quest fades to (or back from) a
+//                                colour, black by default (SceneLook)
 //   face NPC on|off              that actor speaks: its face (a 40-joint
 //                                stand-in whose jaw opens and closes) is sent
 //                                as rig poses (RigPose) while it lasts
@@ -3077,6 +3083,35 @@ SceneMessages(const StoryStep &step, SceneScript &script, const tandem::proto::V
                                        .leftHand = a.size() > 3 && a[3] == "left"});
       }
       return script.stage.Update(script.sample, hostNowUs);
+    }
+    if (step.verb == "grip" && a.size() >= 4) {
+      const auto key = std::stoull(a[0], nullptr, 0);
+      const float yaw = a.size() > 4 ? std::stof(a[4]) : 0.f;
+      for (auto &prop : script.sample.props)
+        if (prop.key == key) {
+          prop.gripped = true;
+          prop.grip = {std::stof(a[1]), std::stof(a[2]), std::stof(a[3])};
+          prop.gripRotation = {0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
+        }
+      return script.stage.Update(script.sample, hostNowUs);
+    }
+    if (step.verb == "section" && !a.empty()) {
+      script.sample.section = CName(a[0]);
+      script.sample.sectionUs = hostNowUs;
+      return script.stage.Update(script.sample, hostNowUs);
+    }
+    if (step.verb == "fade" && a.size() >= 2 && (a[0] == "out" || a[0] == "in")) {
+      tandem::scene::FadeSample fade{
+          .in = a[0] == "in", .color = {0, 0, 0, 255}, .seconds = std::stof(a[1])};
+      if (a.size() > 2) {
+        const auto rgba = static_cast<std::uint32_t>(std::stoul(a[2], nullptr, 16));
+        fade.color = {static_cast<std::uint8_t>(rgba >> 24), static_cast<std::uint8_t>(rgba >> 16),
+                      static_cast<std::uint8_t>(rgba >> 8), static_cast<std::uint8_t>(rgba)};
+      }
+      script.sample.fades = {fade};
+      auto out = script.stage.Update(script.sample, hostNowUs);
+      script.sample.fades.clear();
+      return out;
     }
     // (skip HOURS is the time skip's, StoryMessage.)
     if (step.verb == "skip" && !a.empty() && (a[0] == "on" || a[0] == "off")) {
@@ -3405,6 +3440,18 @@ std::string Describe(const tandem::proto::Message &message) {
                        place->prop, place->entity,
                        place->flags & proto::kPropGone ? "gone" : "set down", place->position.x,
                        place->position.y, place->position.z, place->play);
+  if (const auto *grip = std::get_if<proto::SceneGrip>(&message))
+    return std::format("scene grip: prop {} at ({:.3f}, {:.3f}, {:.3f}) in its hand (play {})",
+                       grip->prop, grip->offset.x, grip->offset.y, grip->offset.z, grip->play);
+  if (const auto *section = std::get_if<proto::SceneSection>(&message))
+    return std::format("scene section: {:#x} since {} (play {})", section->section,
+                       section->sinceUs, section->play);
+  if (const auto *look = std::get_if<proto::SceneLook>(&message)) {
+    constexpr const char *fades[] = {"no fade", "fade out", "fade in"};
+    return std::format("scene look: {} over {:.1f} s to #{:02x}{:02x}{:02x}{:02x} (play {})",
+                       fades[std::min<std::uint8_t>(look->fade, 2)], look->fadeSeconds,
+                       look->color[0], look->color[1], look->color[2], look->color[3], look->play);
+  }
   if (const auto *use = std::get_if<proto::QuestInteract>(&message))
     return std::format("quest interaction: player {} on {:x} ({:#x}/{:#x}), question {}: {}",
                        use->player, use->target, use->choice, use->detail, use->seq,

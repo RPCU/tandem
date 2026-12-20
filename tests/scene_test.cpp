@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <numbers>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -1147,6 +1148,299 @@ TEST_CASE("a prop through the endpoints: only the host's word, and a joiner gets
   }));
   CHECK(Count(atB.cues, Kind::Actor) == 2);
   CHECK(atB.replay.Holds(7, proto::kNoPlayer));
+}
+
+// ---- a held prop's grip, the section, the picture (scene-replay.md,
+// "Grip", "Sections", "Look") ----
+
+namespace {
+bool Near(const proto::Vec3 &a, const proto::Vec3 &b, float within = 1e-4f) {
+  return std::abs(a.x - b.x) <= within && std::abs(a.y - b.y) <= within &&
+         std::abs(a.z - b.z) <= within;
+}
+bool Near(const proto::Quat &a, const proto::Quat &b, float within = 1e-4f) {
+  const float dot = a.i * b.i + a.j * b.j + a.k * b.k + a.r * b.r;
+  return std::abs(std::abs(dot) - 1.f) <= within;
+}
+// A turn of `radians` about Z.
+proto::Quat AboutZ(float radians) {
+  return {0.f, 0.f, std::sin(radians / 2.f), std::cos(radians / 2.f)};
+}
+} // namespace
+
+TEST_CASE("a grip: the item against its hand's slot, and the local transform that puts it there") {
+  // A slot at (1, 2, 3), turned a quarter about Z; the item 10 cm along the
+  // slot's own X, turned a quarter more.
+  const scene::Placement slot{{1.f, 2.f, 3.f}, AboutZ(std::numbers::pi_v<float> / 2.f)};
+  const scene::Placement item{{1.f, 2.1f, 3.f}, AboutZ(std::numbers::pi_v<float>)};
+  const auto grip = scene::GripOf(slot, item);
+  REQUIRE(grip);
+  CHECK(Near(grip->position, {0.1f, 0.f, 0.f}));
+  CHECK(Near(grip->orientation, AboutZ(std::numbers::pi_v<float> / 2.f)));
+  // Farther than a hand holds, or a slot with no orientation: no grip.
+  CHECK_FALSE(scene::GripOf(slot, {{1.f, 2.f, 3.7f}, {}}));
+  CHECK_FALSE(scene::GripOf({{1.f, 2.f, 3.f}, {0.f, 0.f, 0.f, 0.f}}, item));
+
+  // The guest's copy: its root component sits at `local` under a binding the
+  // guest cannot read, the item at `now` against the slot. The new local
+  // transform puts it where the host's sits, whatever the binding.
+  const scene::Placement binding{{0.02f, -0.01f, 0.03f}, AboutZ(0.3f)};
+  const scene::Placement local{{0.f, 0.05f, 0.f}, AboutZ(-0.2f)};
+  const auto compose = [](const scene::Placement &a, const scene::Placement &b) {
+    const auto q = a.orientation;
+    const auto r = pose::Multiply(
+        pose::Multiply(q, {b.position.x, b.position.y, b.position.z, 0.f}), pose::Conjugate(q));
+    return scene::Placement{{a.position.x + r.i, a.position.y + r.j, a.position.z + r.k},
+                            pose::Normalized(pose::Multiply(a.orientation, b.orientation))};
+  };
+  const auto now = compose(binding, local);
+  const auto set = scene::GripLocal(local, now, *grip);
+  const auto after = compose(binding, set);
+  CHECK(Near(after.position, grip->position));
+  CHECK(Near(after.orientation, grip->orientation));
+}
+
+TEST_CASE("the host's stage says a held prop's grip after it, again when it moved in the hand") {
+  scene::Stage stage;
+  auto sample = Talk();
+  sample.props = {{.key = 900,
+                   .record = 0x61,
+                   .holder = 7,
+                   .gripped = true,
+                   .grip = {0.05f, 0.f, 0.02f},
+                   .gripRotation = AboutZ(0.5f)}};
+  auto out = stage.Update(sample, kT0);
+  const auto prop = std::ranges::find_if(
+      out, [](const auto &m) { return std::holds_alternative<proto::SceneProp>(m); });
+  const auto grip = std::ranges::find_if(
+      out, [](const auto &m) { return std::holds_alternative<proto::SceneGrip>(m); });
+  REQUIRE(grip != out.end());
+  CHECK(prop < grip);
+  CHECK(std::get<proto::SceneGrip>(*grip).play == 1);
+  CHECK(std::get<proto::SceneGrip>(*grip).prop == 1);
+  CHECK(Near(std::get<proto::SceneGrip>(*grip).offset, {0.05f, 0.f, 0.02f}));
+  // A hand that trembles says nothing; one that moved the glass says it.
+  sample.props[0].grip.x += 0.005f;
+  CHECK(Find<proto::SceneGrip>(stage.Update(sample, kT0 + kSecond)) == nullptr);
+  sample.props[0].grip.x += 0.03f;
+  REQUIRE(Find<proto::SceneGrip>(stage.Update(sample, kT0 + 2 * kSecond)));
+  sample.props[0].gripRotation = AboutZ(0.7f);
+  REQUIRE(Find<proto::SceneGrip>(stage.Update(sample, kT0 + 3 * kSecond)));
+  // Farther than a hand holds: no grip said (the prop still is).
+  scene::Stage far;
+  sample.props[0].grip = {0.f, 0.f, 0.9f};
+  out = far.Update(sample, kT0);
+  CHECK(Find<proto::SceneProp>(out));
+  CHECK(Find<proto::SceneGrip>(out) == nullptr);
+  // Not measured: none.
+  scene::Stage unmeasured;
+  sample.props[0].gripped = false;
+  CHECK(Find<proto::SceneGrip>(unmeasured.Update(sample, kT0)) == nullptr);
+}
+
+TEST_CASE("the host's stage says the scene system's section with its time, and the picture") {
+  scene::Stage stage;
+  auto sample = Talk();
+  auto out = stage.Update(sample, kT0);
+  // No section heard, no fade: nothing of either.
+  CHECK(Find<proto::SceneSection>(out) == nullptr);
+  CHECK(Find<proto::SceneLook>(out) == nullptr);
+
+  sample.section = 0x5ec7;
+  sample.sectionUs = kT0 + kSecond / 2;
+  out = stage.Update(sample, kT0 + kSecond);
+  REQUIRE(Find<proto::SceneSection>(out));
+  CHECK(*Find<proto::SceneSection>(out) ==
+        proto::SceneSection{.play = 1, .section = 0x5ec7, .sinceUs = kT0 + kSecond / 2});
+  CHECK(Find<proto::SceneSection>(stage.Update(sample, kT0 + 2 * kSecond)) == nullptr);
+  // A time to come (another clock's): now.
+  sample.section = 0x5ec8;
+  sample.sectionUs = kT0 + 99 * kSecond;
+  out = stage.Update(sample, kT0 + 3 * kSecond);
+  REQUIRE(Find<proto::SceneSection>(out));
+  CHECK(Find<proto::SceneSection>(out)->sinceUs == kT0 + 3 * kSecond);
+
+  // A fade to black begins: said with its time, once.
+  sample.fades = {{.in = false, .color = {0, 0, 0, 255}, .seconds = 1.5f}};
+  out = stage.Update(sample, kT0 + 6 * kSecond);
+  sample.fades.clear();
+  REQUIRE(Find<proto::SceneLook>(out));
+  CHECK(*Find<proto::SceneLook>(out) == proto::SceneLook{.play = 1,
+                                                         .timeUs = kT0 + 6 * kSecond,
+                                                         .fade = proto::kFadeOut,
+                                                         .color = {0, 0, 0, 255},
+                                                         .fadeSeconds = 1.5f});
+  CHECK(Find<proto::SceneLook>(stage.Update(sample, kT0 + 7 * kSecond)) == nullptr);
+  // Two in one sample: the latest is what shows.
+  sample.fades = {{.in = false, .color = {0, 0, 0, 255}, .seconds = 1.f},
+                  {.in = true, .color = {0, 0, 0, 255}, .seconds = 99.f}};
+  out = stage.Update(sample, kT0 + 8 * kSecond);
+  sample.fades.clear();
+  REQUIRE(Find<proto::SceneLook>(out));
+  CHECK(Find<proto::SceneLook>(out)->fade == proto::kFadeIn);
+  CHECK(Find<proto::SceneLook>(out)->fadeSeconds == proto::kMaxFadeSeconds);
+  // The play's end forgets it: the next play is not dark.
+  stage.Update({}, kT0 + 9 * kSecond);
+  CHECK(Find<proto::SceneLook>(stage.Update(sample, kT0 + 10 * kSecond)) == nullptr);
+
+  // A private scene says none of it.
+  scene::Stage own;
+  sample.isPrivate = true;
+  sample.fades = {{.in = false, .color = {0, 0, 0, 255}, .seconds = 1.f}};
+  CHECK(own.Update(sample, kT0).empty());
+}
+
+TEST_CASE("a guest's replay: a grip on a held prop, the section and its clock, the picture") {
+  scene::Replay replay;
+  replay.Note(proto::SceneState{.scene = kScene, .play = 3, .startUs = kT0, .tier = 4}, kT0);
+  const proto::SceneGrip grip{
+      .play = 3, .prop = 1, .offset = {0.05f, 0.f, 0.f}, .rotation = AboutZ(0.4f)};
+  // Of a prop nobody holds: nothing.
+  CHECK(replay.Note(grip, kT0).empty());
+  replay.Note(proto::SceneProp{.play = 3, .prop = 1, .record = 0x61, .holder = 7}, kT0);
+  auto cues = replay.Note(grip, kT0);
+  REQUIRE(Count(cues, Kind::Grip) == 1);
+  CHECK(First(cues, Kind::Grip)->grip == grip);
+  REQUIRE(replay.GripOf(1));
+  CHECK(*replay.GripOf(1) == grip);
+  CHECK(replay.Note(grip, kT0).empty()); // a repeat
+  // The prop goes: its grip with it.
+  replay.Note(proto::SceneProp{.play = 3, .prop = 1, .flags = proto::kPropGone}, kT0);
+  CHECK(replay.GripOf(1) == nullptr);
+
+  // The section: when it began on the host, how long ago here.
+  const proto::SceneSection section{.play = 3, .section = 0x5ec7, .sinceUs = kT0 + kSecond};
+  cues = replay.Note(section, kT0 + 3 * kSecond);
+  REQUIRE(Count(cues, Kind::Section) == 1);
+  CHECK(First(cues, Kind::Section)->seconds == doctest::Approx(2.f));
+  CHECK(replay.Section() == section);
+  CHECK(replay.SectionSeconds(kT0 + 4 * kSecond) == doctest::Approx(3.f));
+  CHECK(replay.Note(section, kT0 + 4 * kSecond).empty());
+  CHECK(replay.Note(proto::SceneSection{.play = 2, .section = 9, .sinceUs = kT0}, kT0).empty());
+
+  // The picture: a fade-out over its time, held, let go.
+  proto::SceneLook look{.play = 3,
+                        .timeUs = kT0 + 10 * kSecond,
+                        .fade = proto::kFadeOut,
+                        .color = {10, 20, 30, 255},
+                        .fadeSeconds = 2.f};
+  cues = replay.Note(look, kT0 + 10 * kSecond);
+  REQUIRE(Count(cues, Kind::Look) == 1);
+  auto now = replay.Look(kT0 + 10 * kSecond);
+  CHECK(now.fade == doctest::Approx(0.f));
+  CHECK(now.color == std::array<std::uint8_t, 3>{10, 20, 30});
+  CHECK(replay.Look(kT0 + 11 * kSecond).fade == doctest::Approx(0.5f));
+  CHECK(replay.Look(kT0 + 15 * kSecond).fade == doctest::Approx(1.f));
+  CHECK(replay.Look(kT0 + 23 * kSecond).fade == doctest::Approx(0.f)); // held too long
+  // A fade back in, at once.
+  look.fade = proto::kFadeIn;
+  look.fadeSeconds = 0.f;
+  look.timeUs = kT0 + 12 * kSecond;
+  replay.Note(look, kT0 + 12 * kSecond);
+  CHECK(replay.Look(kT0 + 12 * kSecond).fade == doctest::Approx(0.f));
+  // The scene ends: nothing drawn, nothing kept.
+  cues = replay.Note(proto::SceneState{.play = 3}, kT0 + 13 * kSecond);
+  look.fade = proto::kFadeOut;
+  CHECK(replay.Note(look, kT0 + 13 * kSecond).empty()); // of no play now
+  CHECK(replay.Look(kT0 + 13 * kSecond).fade == 0.f);
+  CHECK(replay.Section().section == 0);
+}
+
+TEST_CASE("the story record keeps a scene's grips, section and picture for a joiner") {
+  story::Record record;
+  const proto::SceneState state{.scene = kScene, .play = 2, .startUs = kT0, .tier = 4};
+  const proto::SceneProp glass{.play = 2, .prop = 1, .record = 0x61, .holder = 7};
+  const proto::SceneGrip grip{.play = 2, .prop = 1, .offset = {0.05f, 0.f, 0.f}};
+  const proto::SceneSection section{.play = 2, .section = 0x5ec7, .sinceUs = kT0};
+  const proto::SceneLook look{.play = 2, .timeUs = kT0, .fade = proto::kFadeOut};
+  CHECK(record.Note(state));
+  const auto digest = record.Digest();
+  CHECK_FALSE(record.Note(grip)); // of a prop not held yet
+  CHECK(record.Note(glass));
+  CHECK(record.Note(grip));
+  CHECK_FALSE(record.Note(grip));
+  CHECK(record.Note(section));
+  CHECK_FALSE(record.Note(section));
+  CHECK(record.Note(look));
+  CHECK_FALSE(record.Note(proto::SceneLook{.play = 9, .fade = proto::kFadeOut}));
+  const auto joiner = record.ForJoiner();
+  REQUIRE(joiner.size() == 5);
+  CHECK(std::get<proto::SceneGrip>(joiner[2]) == grip);
+  CHECK(std::get<proto::SceneSection>(joiner[3]) == section);
+  CHECK(std::get<proto::SceneLook>(joiner[4]) == look);
+  // The grips come back with the cast (a guest newly shown the holder).
+  const auto cast = record.SceneCastNow();
+  REQUIRE(cast.size() == 2);
+  CHECK(std::holds_alternative<proto::SceneGrip>(cast[1]));
+  // The picture and the section move too often to hash; a grip with its prop.
+  auto other = record;
+  CHECK(record.Note(proto::SceneProp{.play = 2, .prop = 1, .flags = proto::kPropGone}));
+  CHECK(record.Digest() == digest);
+  CHECK(record.ForJoiner().size() == 3); // the state, the section, the picture
+  // Another play: all of it goes.
+  CHECK(record.Note(proto::SceneState{.play = 2}));
+  CHECK(record.ForJoiner().empty());
+  CHECK(other.Note(proto::SceneState{.scene = kScene, .play = 3, .startUs = kT0}));
+  CHECK(other.ForJoiner().size() == 1);
+}
+
+TEST_CASE("a grip, a section and the picture through the endpoints: the host's, a joiner's too") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kFast);
+  REQUIRE_MESSAGE(host, error);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+  REQUIRE(a);
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) {
+    return a->IsJoined() && host->Players().size() == 2;
+  }));
+  host->SendNpcSpawn({.npc = 7, .record = 1});
+  host->SendNpcSpawn({.npc = 4, .record = 2});
+  scene::Stage stage;
+  auto sample = Talk();
+  sample.props = {{.key = 900,
+                   .record = 0x61,
+                   .holder = 7,
+                   .gripped = true,
+                   .grip = {0.05f, 0.f, 0.f},
+                   .gripRotation = AboutZ(0.4f)}};
+  sample.section = 0x5ec7;
+  sample.fades = {{.in = false, .color = {0, 0, 0, 255}, .seconds = 1.f}};
+  for (const auto &message : stage.Update(sample, host->HostNowUs()))
+    host->SendStory(message);
+  // A guest cannot speak for the scene's grips, sections or picture.
+  a->SendStory(proto::SceneSection{.play = 1, .section = 9, .sinceUs = 1});
+  a->SendStory(proto::SceneLook{.play = 1, .fade = proto::kFadeOut});
+  a->SendStory(proto::SceneGrip{.play = 1, .prop = 1});
+  Watcher atA;
+  std::size_t hostHeard = 0;
+  const auto all = [](const Watcher &w) {
+    return Count(w.cues, Kind::Grip) == 1 && Count(w.cues, Kind::Section) == 1 &&
+           Count(w.cues, Kind::Look) == 1;
+  };
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      atA.Take(*a, events);
+    else
+      for (const auto &event : events)
+        hostHeard += std::holds_alternative<events::Story>(event);
+    return all(atA);
+  }));
+  CHECK(hostHeard == 0);
+  CHECK(atA.replay.Section().section == 0x5ec7);
+  CHECK(atA.replay.Look(a->HostNowUs() + 2 * kSecond).fade == doctest::Approx(1.f));
+
+  // A second guest arrives: all of it comes with the scene.
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
+  REQUIRE(b);
+  Watcher atB;
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t i, const auto &events) {
+    if (i == 2)
+      atB.Take(*b, events);
+    return all(atB);
+  }));
+  REQUIRE(atB.replay.GripOf(1));
+  CHECK(Near(atB.replay.GripOf(1)->offset, {0.05f, 0.f, 0.f}));
 }
 
 // ---- the watch camera (docs/architecture/scene-replay.md, "The watch camera") ----

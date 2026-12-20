@@ -66,6 +66,9 @@ TANDEM_SAID_BY(Host, RigTracks)
 TANDEM_SAID_BY(Host, SceneCamera)
 TANDEM_SAID_BY(Host, SceneProp)
 TANDEM_SAID_BY(Host, ScenePlace)
+TANDEM_SAID_BY(Host, SceneSection)
+TANDEM_SAID_BY(Host, SceneGrip)
+TANDEM_SAID_BY(Host, SceneLook)
 TANDEM_SAID_BY(Host, Rules)
 TANDEM_SAID_BY(Host, HostCard)
 TANDEM_SAID_BY(Host, SessionLevel)
@@ -1338,6 +1341,18 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::ScenePlace>) {
           finite = Finite(m.position) && Finite(m.orientation);
           inRange = !finite || (m.prop != 0 && (m.flags & ~p::kPropGone) == 0);
+        } else if constexpr (std::is_same_v<M, p::SceneSection>) {
+          // A section of a play, entered never after the host's now (a
+          // joiner's is long past: no skew check).
+          inRange =
+              p::Fits(m) && (hostUs == 0 || m.sinceUs <= hostUs + m_options.limits.clockSkewUs);
+        } else if constexpr (std::is_same_v<M, p::SceneGrip>) {
+          finite = Finite(m.offset) && Finite(m.rotation);
+          inRange = !finite || p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::SceneLook>) {
+          finite = std::isfinite(m.fadeSeconds);
+          inRange = !finite || (p::Fits(m) &&
+                                (hostUs == 0 || m.timeUs <= hostUs + m_options.limits.clockSkewUs));
         } else if constexpr (std::is_same_v<M, p::LinkDecline>) {
           // A known reason, to a player.
           inRange = m.reason >= p::kLinkDeclineOther && m.reason <= p::kLinkDeclineMissed &&

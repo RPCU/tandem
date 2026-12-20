@@ -135,7 +135,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 55: SceneSection, SceneGrip and SceneLook (a scene's section and its
+// clock, a held prop's grip, the watch camera's fades:
+// scene-replay.md), appended; a game of 54 cannot read them.
+inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -4159,6 +4162,61 @@ struct WorldRewound {
 // A load counted (loads from 1).
 bool Fits(const WorldRewound &rewound);
 
+// ---- A scene's section, its props' grip, its picture (appended, protocol
+// 55; docs/architecture/scene-replay.md, "Sections", "Grip", "Look") ----
+
+// The section of the host's scene playing now and since when: the scene
+// system's own section events (scnSceneInstance's listener, research
+// story.md §13.410), said on each entry. Host to guests, Event channel, a
+// story message, kept with the scene for late joiners (the latest).
+struct SceneSection {
+  std::uint32_t play{};
+  std::uint64_t section{}; // the section's CName hash
+  std::uint64_t sinceUs{}; // host clock when the host's scene entered it
+  friend bool operator==(const SceneSection &, const SceneSection &) = default;
+};
+// Of a play, a section named.
+bool Fits(const SceneSection &section);
+
+// Where a held prop sits in its holder's hand: the item's transform against
+// the hand's slot (RightHand, LeftHand) on the host, said after its
+// SceneProp and again when it moved (scene::kGripMoveMetres,
+// kGripTurnRadians). A guest's copy of the item is set so that it sits the
+// same against its proxy's slot. Host to guests, Event channel, a story
+// message, kept with the prop for late joiners.
+inline constexpr float kGripMaxMetres = 0.5f; // farther from the hand is no grip
+struct SceneGrip {
+  std::uint32_t play{};
+  std::uint32_t prop{};
+  Vec3 offset;   // the item's position in the slot's frame, metres
+  Quat rotation; // its orientation in the slot's frame (unit)
+  friend bool operator==(const SceneGrip &, const SceneGrip &) = default;
+};
+// Of a play's prop; within kGripMaxMetres; a unit quaternion.
+bool Fits(const SceneGrip &grip);
+
+// SceneLook::fade.
+inline constexpr std::uint8_t kFadeNone = 0, // no fade begins
+    kFadeOut = 1,                            // to `color` over `fadeSeconds`, and held
+    kFadeIn = 2;                             // from it back to the picture
+inline constexpr float kMaxFadeSeconds = 30.f;
+// The host's scene picture beside its camera: the latest fade its quest
+// began (questSetFadeInOut_NodeType: research story.md §13.410), since
+// `timeUs`. A guest watching draws it over its view (scene::LookAt). Host
+// to guests, Event channel, a story message, kept (the latest) with the
+// scene; never sent in a private scene. (A scene has no letterbox to say:
+// §13.410.)
+struct SceneLook {
+  std::uint32_t play{};
+  std::uint64_t timeUs{};              // host clock when the fade began
+  std::uint8_t fade{};                 // kFade*
+  std::array<std::uint8_t, 4> color{}; // the fade's RGBA
+  float fadeSeconds{};                 // how long the fade takes (0: at once)
+  friend bool operator==(const SceneLook &, const SceneLook &) = default;
+};
+// Of a play; a known fade, a length that is a number within kMaxFadeSeconds.
+bool Fits(const SceneLook &look);
+
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
     Hello, Welcome, Refused, Ping, Pong, Roster, PlayerState, Bye, PoseState, Appearance, Held,
@@ -4184,7 +4242,8 @@ using MessageVariant = std::variant<
     TrafficHack, CarPaint, HitTaken, Degraded, TrafficLights, NpcVoice, CorpsePose, OwnCar,
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
-    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound>;
+    NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, SceneSection, SceneGrip,
+    SceneLook>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,
@@ -4195,7 +4254,7 @@ bool operator==(const Message &a, const Message &b);
 // A story message (Journal … QuestReward, StoryEffect, SceneState … SceneLine,
 // VehicleUnlock, StoryRestrictions, QuestInteract, SceneProp, ScenePlace,
 // WorldPrefabs, StoryGates, OpenWorldDone, HostWorld, HostWorldNodes,
-// NoReturn):
+// NoReturn, SceneSection, SceneGrip, SceneLook):
 // endpoint.hpp relays these through one path.
 bool IsStory(const Message &message);
 // A hit outcome message (NpcStrike … AreaHit, Throw … Defended, ThrowPath),
