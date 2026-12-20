@@ -46,8 +46,8 @@ base=$((62000 + ($$ % 800) * 4))
 replica0=127.0.0.1:$base replica1=127.0.0.1:$((base + 1)) front=127.0.0.1:$((base + 2))
 peers=$replica0,$replica1
 # Open, as by default (hosts with no token, each with a proof of work), one
-# token for the kept-code case, and more sessions and code lookups per
-# source than the tests make from 127.0.0.1. A drain of a second: the
+# token for the kept-code case, and more sessions, code lookups and lobby
+# list pages per source than the tests make from 127.0.0.1. A drain of a second: the
 # cleanup's SIGTERM would otherwise wait out the sessions left behind (the
 # 60 s default, the bulk of this test's time before 2026-11-19: 82 s, now
 # under 10).
@@ -59,7 +59,7 @@ for shard in 0 1; do
   fi
   "$work/tandem-relay" serve --host-tokens "$work/host-tokens" --udp "$udp" --http 127.0.0.1:0 \
     --peers "$peers" --shard "$shard" "${extra[@]}" \
-    --code-lookup-burst 50 --max-sessions-per-source 64 --max-host-ids-per-source 64 --host-lookup-burst 64 --drain-timeout 1s \
+    --code-lookup-burst 50 --max-sessions-per-source 64 --max-host-ids-per-source 64 --host-lookup-burst 64 --list-burst 1000 --max-lists 100000 --drain-timeout 1s \
     --expect-public-clients=false >"$work/relay$shard.log" 2>&1 &
   up=$(wait_for "$work/relay$shard.log" 's/.*"msg":"relay up".*"udp":"\([^"]*\)".*/\1/p')
   if [ -z "$up" ]; then

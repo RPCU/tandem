@@ -23,6 +23,7 @@
 #include "tandem/consistency.hpp"
 #include "tandem/endpoint.hpp"
 #include "tandem/hosts.hpp"
+#include "tandem/lobby.hpp"
 #include "tandem/lookup.hpp"
 #include "tandem/net_traffic.hpp"
 #include "tandem/play.hpp"
@@ -596,6 +597,8 @@ struct NetThread::Impl {
     // What this session's relay link was told last (it starts from RelayOf).
     bool directApplied = runtime.directOn;
     std::uint32_t newCodesAsked = runtime.newCodeRequests.load();
+    // The lobby list: what the relay was told of our session (none: private).
+    std::optional<net::RelayListing> listingSaid;
 
     auto nextReport = std::chrono::steady_clock::now() + 10s;
     std::optional<proto::PlayerState> pendingLocal;
@@ -1585,7 +1588,15 @@ struct NetThread::Impl {
                            StatusText(*status));
           runtime.SetRelayDetails({.kept = status->codeKept,
                                    .check = std::string(net::DirectOutlook(*status)),
-                                   .direct = static_cast<std::int32_t>(status->direct)});
+                                   .direct = static_cast<std::int32_t>(status->direct),
+                                   .listed = static_cast<std::int32_t>(status->listed)});
+          if (status->listed != (relayShown ? relayShown->listed : net::ListedState::Off) &&
+              status->listed != net::ListedState::Pending)
+            log::Info("relay: lobby list: {}", status->listed == net::ListedState::Listed
+                                                   ? "our session is listed"
+                                               : status->listed == net::ListedState::Refused
+                                                   ? "the relay refused our listing"
+                                                   : "our session is not listed");
           relayShown = status;
         }
       }
@@ -1597,6 +1608,23 @@ struct NetThread::Impl {
       if (const auto asked = runtime.newCodeRequests.load(); asked != newCodesAsked) {
         newCodesAsked = asked;
         endpoint->NewRelayCode();
+      }
+      // A public session (lobby = public, the co-op menu's switch) listed
+      // with its players, said again as they come and go; private: taken off.
+      {
+        std::optional<net::RelayListing> listing;
+        if (runtime.lobbyPublic && endpoint->IsHost())
+          listing = lobby::ListingOf(config.name, endpoint->Players().size(), tandem::kMaxPlayers,
+                                     {.protocol = proto::kProtocolVersion,
+                                      .game = lobby::GameOf(compat::kGamePatch),
+                                      .release = lobby::ReleaseOf(compat::Release())},
+                                     runtime.Expansion() == compat::Expansion::Enabled);
+        if (listing != listingSaid) {
+          endpoint->SetRelayListing(listing);
+          if (listing.has_value() != listingSaid.has_value())
+            log::Info("relay: our session {} the lobby list", listing ? "goes on" : "leaves");
+          listingSaid = std::move(listing);
+        }
       }
 
       runtime.SetClockOffset(static_cast<std::int64_t>(endpoint->HostNowUs()) -

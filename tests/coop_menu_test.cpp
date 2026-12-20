@@ -17,6 +17,7 @@ TEST_CASE("coop menu: Back's page") {
   CHECK(coopmenu::Up(Page::Host) == Page::Coop);
   CHECK(coopmenu::Up(Page::Join) == Page::Coop);
   CHECK(coopmenu::Up(Page::Settings) == Page::Coop);
+  CHECK(coopmenu::Up(Page::Lobby) == Page::Coop);
   CHECK(coopmenu::Up(Page::Save) == Page::Join);
   CHECK(coopmenu::Up(Page::Coop) == Page::Root);
   CHECK(coopmenu::Up(Page::Root) == Page::Root);
@@ -29,6 +30,10 @@ TEST_CASE("coop menu: each page's entries") {
   CHECK(coopmenu::Entries({.page = Page::Join, .problems = true, .inGame = true}) ==
         V{Action::EnterAddress, Action::Back});
   CHECK(coopmenu::Entries({.page = Page::Settings, .inGame = true}) == V{Action::Back});
+  // Public sessions: after its rows, Refresh, either menu.
+  CHECK(coopmenu::Entries({.page = Page::Lobby}) == V{Action::LobbyRefresh, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Lobby, .inGame = true}) ==
+        V{Action::LobbyRefresh, Action::Back});
   // Co-op off: the report only (and the settings on the Co-op page).
   CHECK(coopmenu::Entries({.page = Page::Coop, .problems = true}) ==
         V{Action::Report, Action::Settings, Action::Back});
@@ -38,31 +43,31 @@ TEST_CASE("coop menu: each page's entries") {
   CHECK(
       coopmenu::Entries(
           {.page = Page::Coop, .inGame = true, .inSession = true, .hosting = true, .code = true}) ==
-      V{Action::Invite, Action::NewCode, Action::Mods, Action::Leave, Action::Report,
-        Action::Settings, Action::Back});
+      V{Action::Invite, Action::NewCode, Action::Public, Action::Mods, Action::Leave,
+        Action::Report, Action::Settings, Action::Back});
   CHECK(
       coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .hosting = true}) ==
-      V{Action::Invite, Action::Mods, Action::Leave, Action::Report, Action::Settings,
-        Action::Back});
+      V{Action::Invite, Action::Public, Action::Mods, Action::Leave, Action::Report,
+        Action::Settings, Action::Back});
   CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .code = true}) ==
         V{Action::Mods, Action::Leave, Action::Report, Action::Settings, Action::Back});
   CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true}) ==
-        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::Report, Action::Settings,
-          Action::Back});
+        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::LobbyPage, Action::Public,
+          Action::Report, Action::Settings, Action::Back});
   // Records waiting for another V: set aside, out of a session only.
   CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .waiting = true}) ==
-        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::SetAside, Action::Report,
-          Action::Settings, Action::Back});
+        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::LobbyPage, Action::Public,
+          Action::SetAside, Action::Report, Action::Settings, Action::Back});
   CHECK(
       coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .waiting = true}) ==
       V{Action::Mods, Action::Leave, Action::Report, Action::Settings, Action::Back});
   CHECK(coopmenu::Entries({.page = Page::Coop, .waiting = true}) ==
-        V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress, Action::Report,
-          Action::Settings, Action::Back});
+        V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress,
+          Action::LobbyPage, Action::Public, Action::Report, Action::Settings, Action::Back});
   // Story quests done in co-op: their list, in a game only, before the report.
   CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .done = true}) ==
-        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::DoneCoop, Action::Report,
-          Action::Settings, Action::Back});
+        V{Action::HostNow, Action::JoinPage, Action::JoinAddress, Action::LobbyPage, Action::Public,
+          Action::DoneCoop, Action::Report, Action::Settings, Action::Back});
   CHECK(coopmenu::Entries({.page = Page::Coop, .inGame = true, .inSession = true, .done = true}) ==
         V{Action::Mods, Action::Leave, Action::DoneCoop, Action::Report, Action::Settings,
           Action::Back});
@@ -70,11 +75,12 @@ TEST_CASE("coop menu: each page's entries") {
         coopmenu::Entries({.page = Page::Coop}));
   // The main menu's Co-op page.
   CHECK(coopmenu::Entries({.page = Page::Coop}) ==
-        V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress, Action::Report,
-          Action::Settings, Action::Back});
+        V{Action::NewHost, Action::HostPage, Action::JoinPage, Action::JoinAddress,
+          Action::LobbyPage, Action::Public, Action::Report, Action::Settings, Action::Back});
   CHECK(coopmenu::Entries({.page = Page::Coop, .campaign = true, .fromMenu = true}) ==
         V{Action::ContinueCampaign, Action::NewHost, Action::HostPage, Action::JoinPage,
-          Action::JoinAddress, Action::Solo, Action::Report, Action::Settings, Action::Back});
+          Action::JoinAddress, Action::LobbyPage, Action::Public, Action::Solo, Action::Report,
+          Action::Settings, Action::Back});
   // The V to play: the last V of this host first, a new one; the game's own.
   CHECK(coopmenu::Entries({.page = Page::Save, .hostKey = true, .lastV = true, .saves = 2}) ==
         V{Action::LastV, Action::NewV, Action::Continue, Action::LoadGame, Action::Back});

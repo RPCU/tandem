@@ -161,6 +161,10 @@
 //                        ; friends drop in; with relay_token the same join
 //                        ; code every session), invite (hosted, a new code each
 //                        ; session), closed (alone until Host this game)
+//   lobby = private      ; public: a session you host on a relay is listed in
+//                        ; the co-op menu's Public sessions (anyone may join
+//                        ; it by its code); private: only those you give the
+//                        ; code to (the co-op menu's Public session switch)
 //   relay = a, b, c      ; several relays: a host registers on the nearest (its
 //                        ; probes' round trip), a guest asks each for the code
 //   code = new           ; keep: the host's join code is the relay's kept one for
@@ -357,6 +361,9 @@ struct Config {
   // Host: the players a session takes at most, the host with them (2..4;
   // Timing::guests is one fewer). From the next session.
   int maxPlayers{4};
+  // A session we host on a relay is listed in its lobby list (the co-op
+  // menu's Public sessions; docs/architecture/relay.md, "The lobby list").
+  bool lobbyPublic{false};
   // The log's level: 1 warn, 2 info, 3 debug (log::Level).
   int logLevel{2};
   // Not from the file: tandem.cmd next to it, a command for the running game;

@@ -346,7 +346,8 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
 
   Every other key is `tandem.ini`'s alone, at its default (`IniKeys`:
   `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
-  `quest_freeze`, `scene_privacy`, `time_host`, `race_car`; what each does:
+  `quest_freeze`, `scene_privacy`, `time_host`, `race_car`, `lobby` (the
+  Co-op page's Public session switch, [Public sessions](#public-sessions)); what each does:
   `plugin/src/config.hpp`); `coop settings` logs them and `coop set`
   still changes them (the scenarios). Back and Esc go up to the Co-op
   page; a change keeps the cursor on its row. Beside the list, under the
@@ -440,6 +441,44 @@ set KEY VALUE` changes one (scenario `settings`); scenario
   (the user: no duplicated settings menu), even when it is installed: this
   page is the only one ([`mod-compat.md`](mod-compat.md)).
 
+### Public sessions
+
+The lobby list (2026-12-20, decided by the user; the relay's side and its
+limits: [relay](relay.md#the-lobby-list); **not yet run in game**,
+scenario `coop-lobby`).
+
+- **Public session: on/off** (`TandemCoopAction.Public`): on the Co-op
+  page out of a session, both menus, and on a host's in one, never a
+  guest's. It toggles `lobby = private|public` in tandem.ini (an
+  `IniKeys` key, saved with `SetSetting`; off by default). While on and
+  hosting on a relay, the net thread tells the relay our listing
+  (`Endpoint::SetRelayListing`: our `name` cut at 24 bytes, players and 4,
+  protocol, game patch, release, Phantom Liberty; `lobby::ListingOf`),
+  again as players come and go; off, it takes it off. The Co-op page's
+  status lines say "Listed in Public sessions" (or asking, or refused:
+  the relay refused the name), `TandemLobby.Listed`.
+- **Public sessions** (`TandemCoopAction.LobbyPage`, page `Lobby`; Up:
+  the Co-op page), out of a session in both menus (the name asked first,
+  as Join a game does): opening it walks the list on a thread of the
+  plugin's (`TandemLobby.Refresh`, `LobbyNatives.reds`,
+  `plugin/src/lobby_natives.cpp`: `net::ListSessions` over every relay of
+  `relay =`, 5 s at most), the page rebuilt when it ends; Refresh walks it
+  again (3 s apart at least, `lobby::RefreshNow`). Each session is a row
+  "NAME: 2/4 players, REGION"; core judges it (`lobby::FitOf`: our
+  protocol, our game patch, Phantom Liberty, a place free) and orders the
+  rows (`lobby::Arrange`: our own session out, the joinable first, fuller
+  first, then by name; 40 at most; doctests `tests/lobby_test.cpp`). One
+  that cannot be joined is greyed, its reason in its row ("full",
+  "another tandem version, 0.3.0", "another game version, 2.31", "no
+  Phantom Liberty"), and picking it says so in a popup. A joinable one is
+  joined by its join code, the usual way: the main menu goes to the V to
+  play (as a code typed), the pause menu joins at once. The status line
+  says asking, the count, none, no relay (`relay =` empty) or that no
+  relay answered.
+- `coop menu lobby` opens it; `coop lobby` logs the list as the page has
+  it (a line, then one per session: "NAME P/M REGION CODE: joinable" or
+  "not joinable"), `coop lobby refresh` walks it again.
+
 ### Mods
 
 - In a session the pause menu's Co-op page has **Partners' mods**
@@ -510,9 +549,8 @@ pause menu's New join code since 2026-11-19.)
   the online badge); max players (a tandem.ini key, session.md). Still
   open: a typed address is not tested before loading, nor whether a host
   that answers would take us (full, another protocol: said in game, in
-  words, as before); a lobby list (a public list of sessions on the relay:
-  the relay's rules today keep sessions and host IDs unlistable, relay.md;
-  the user's call). The entry's place (done, not run in game): right
+  words, as before). The lobby list: done, not run in game (Public
+  sessions, [above](#public-sessions)). The entry's place (done, not run in game): right
   after the game's Load game in the main and pause menus, by a wrap of
   `gameuiMenuItemListGameController.AddMenuItem`'s event overload (Load
   game's `OnSwitchToLoadGame`); last, as before, in a menu that lists no
