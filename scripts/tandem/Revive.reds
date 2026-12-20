@@ -499,19 +499,19 @@ public class TandemRevive {
   // A downed or out partner's puppet on foot with no pose stream here lies
   // in a workspot (core revive::DownedPose); up again, it gets up.
   private func DownedPoses(others: array<Uint32>) -> Void {
-    for p in others {
-      let want = TandemReviveRules.DownedPose(TandemNative.RemoteLife(p), TDBID.IsValid(TandemNative.RemoteSeatVehicle(p)));
-      let i = ArrayFindFirst(this.m_downPlayers, p);
+    for downedPlayer in others {
+      let want = TandemReviveRules.DownedPose(TandemNative.RemoteLife(downedPlayer), TDBID.IsValid(TandemNative.RemoteSeatVehicle(downedPlayer)));
+      let i = ArrayFindFirst(this.m_downPlayers, downedPlayer);
       if want != 0ul && i < 0 {
-        ArrayPush(this.m_downPlayers, p);
+        ArrayPush(this.m_downPlayers, downedPlayer);
         ArrayPush(this.m_downSpots, new TandemSpot());
         i = ArraySize(this.m_downPlayers) - 1;
-        TandemNative.Log(s"revive: \(this.NameOf(p))'s puppet lies down in workspot \(want) (no pose stream here)");
+        TandemNative.Log(s"revive: \(this.NameOf(downedPlayer))'s puppet lies down in workspot \(want) (no pose stream here)");
       }
       if i >= 0 {
-        let body = this.PuppetOf(p) as ScriptedPuppet;
+        let body = this.PuppetOf(downedPlayer) as ScriptedPuppet;
         if IsDefined(body) {
-          this.m_downSpots[i].Step(this.m_game, body, p, want, -1, this.m_now, s"revive: downed puppet \(p)");
+          this.m_downSpots[i].Step(this.m_game, body, downedPlayer, want, -1, this.m_now, s"revive: downed puppet \(downedPlayer)");
         }
       }
     }
