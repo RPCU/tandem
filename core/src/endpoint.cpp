@@ -7,6 +7,7 @@
 #include "tandem/names.hpp"
 #include "tandem/npcs.hpp"
 #include "tandem/openworld.hpp"
+#include "tandem/optics.hpp"
 #include "tandem/play.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/progress.hpp"
@@ -1291,6 +1292,19 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
             [&](const proto::Tag &) { OnGuestComms(event.peer, player, message, out); },
             [&](const proto::Link &) { OnGuestComms(event.peer, player, message, out); },
             [&](const proto::Waypoint &) { OnGuestComms(event.peer, player, message, out); },
+            [&](const proto::OpticsView &view) {
+              // A guest's eyes: to those looking through them alone, held to
+              // its stream's rate.
+              auto relayed = view;
+              relayed.player = player;
+              auto &limiter = m_opticsRate.try_emplace(player, 45.0, 40.0).first->second;
+              if (!limiter.Allow(net::NowUs())) {
+                ++m_commsDropped;
+                return;
+              }
+              if (DeliverOptics(relayed, event.peer))
+                out.push_back(events::RemoteOptics{relayed});
+            },
             [](const auto &) {},
         },
         message);
@@ -2961,6 +2975,12 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             if (waypoint.player != m_you && Keep(m_waypoints, waypoint))
               out.push_back(events::RemoteWaypoint{waypoint});
           },
+          [&](const proto::OpticsView &view) {
+            // The host delivers only the eyes we look through; a look or a
+            // link that ended on the way is checked again here.
+            if (view.player != m_you && WatchingOf(view.player))
+              out.push_back(events::RemoteOptics{view});
+          },
           [](const auto &) {},
       },
       message);
@@ -4463,6 +4483,64 @@ void Endpoint::ForgetComms(proto::PlayerId player) {
   m_waypoints.erase(player);
   m_markRate.erase(player);
   m_tagRate.erase(player);
+  m_opticsRate.erase(player);
+}
+
+bool Endpoint::WatchingOf(proto::PlayerId player) const {
+  const auto it = m_activities.find(m_you);
+  return it != m_activities.end() && optics::Looks(it->second, player) && LinkedPair(player, m_you);
+}
+
+bool Endpoint::Watched(proto::PlayerId player) const {
+  for (const auto watcher : optics::WatchersOf(m_activities, player))
+    if (LinkedPair(player, watcher))
+      return true;
+  return false;
+}
+
+bool Endpoint::DeliverOptics(const proto::OpticsView &view, net::PeerId except) {
+  for (const auto &[peer, player] : m_playerOfPeer) {
+    if (peer == except || player == view.player)
+      continue;
+    const auto it = m_activities.find(player);
+    if (it != m_activities.end() && optics::Looks(it->second, view.player) &&
+        LinkedPair(view.player, player))
+      Send(peer, view);
+  }
+  return view.player != m_you && WatchingOf(view.player);
+}
+
+bool Endpoint::SendOpticsView(proto::OpticsView view) {
+  if (m_tracer)
+    m_tracer->Call(proto::Message(view));
+  if (!IsJoined() || m_ended || !Watched(m_you))
+    return false;
+  const auto now = net::NowUs();
+  const bool fresh =
+      m_opticsSentUs == 0 || now < m_opticsSentUs || now - m_opticsSentUs > 1'000'000;
+  if (!fresh && now - m_opticsSentUs < optics::kViewEveryUs) {
+    // A cut that is not sent is still a cut for the next view that is.
+    m_opticsCut = m_opticsCut || (view.camera.flags & proto::kCameraCut) != 0;
+    return false;
+  }
+  // A look begun anew (a second without our view): a new stream, its first
+  // view a cut.
+  if (fresh) {
+    ++m_opticsPlay;
+    view.camera.flags |= proto::kCameraCut;
+  }
+  if (std::exchange(m_opticsCut, false))
+    view.camera.flags |= proto::kCameraCut;
+  view.player = m_you;
+  view.camera.play = m_opticsPlay;
+  view.camera.seq = ++m_opticsSeq;
+  view.camera.timeUs = HostNowUs();
+  m_opticsSentUs = now;
+  if (IsHost())
+    DeliverOptics(view, 0);
+  else
+    Send(m_hostPeer, view);
+  return true;
 }
 
 void Endpoint::SetLocalLink(proto::Link link) {

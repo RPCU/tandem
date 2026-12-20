@@ -476,6 +476,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-street-body-respawned", "a street vehicle that vanished was spawned again");
     this.Text("Tandem-Degraded-Id-taken-car-copied", "a street car a partner got into, shown twice: a copy of their car stands where it stands");
     this.Text("Tandem-Degraded-Id-choice-widget", "the host's dialogue choices or the players' marks on them were not drawn on screen");
+    this.Text("Tandem-Degraded-Id-optics-own-eyes", "through a partner's optics, scans and quickhacks aim from your own V's eyes, not the view");
     this.Text("Tandem-Degraded-Id-proxy-respawned", "a shared NPC that vanished was spawned again");
     this.Text("Tandem-Degraded-Id-npc-state-polled", "an NPC's change of state was caught late");
     this.Text("Tandem-Degraded-Id-loot-not-shared", "dropped items were not shared");
@@ -946,6 +947,22 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Phone-Missed", "Missed call from {1}");
     this.Text("Tandem-Phone-Invited", "Asked {1} to join you");
     this.Text("Tandem-Phone-Unreachable", "{1} can't be reached right now");
+    // Through a partner's optics (Optics.reds).
+    this.Text("Tandem-Phone-Optics", "See through {1}'s optics");
+    this.Text("Tandem-Phone-OpticsAbout", "Look and scan through their eyes, quickhack what they see");
+    this.Text("Tandem-Optics-Looking", "Through {1}'s optics.");
+    this.Text("Tandem-Optics-Leave", "Back to your own eyes");
+    this.Text("Tandem-Optics-Left", "Your own eyes again.");
+    this.Text("Tandem-Optics-Gone", "{1} is no longer there: your own eyes again.");
+    this.Text("Tandem-Optics-NotLinked", "Link with {1} first: call them.");
+    this.Text("Tandem-Optics-Elsewhere", "{1} is somewhere else: no view.");
+    this.Text("Tandem-Optics-Far", "{1} is too far away for a view.");
+    this.Text("Tandem-Optics-Busy", "Not now: your V is busy.");
+    this.Text("Tandem-Optics-Chained", "{1} is looking through someone else's optics.");
+    this.Text("Tandem-Optics-Silent", "{1}'s view stopped coming.");
+    this.Text("Tandem-Optics-Watched", "{1} sees through your optics.");
+    this.Text("Tandem-Optics-WatchEnded", "{1} no longer sees through your optics.");
+    this.Text("Tandem-Party-Optics", "Through optics");
     // A call between players on screen (Holocall.reds).
     this.Text("Tandem-Trade-NotNow", "You can't trade right now");
     this.Text("Tandem-Story-RestrictHolstered", "{1}'s scene: weapons away.");
@@ -1222,6 +1239,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-street-body-respawned", "un véhicule de rue disparu a été recréé");
     this.Text("Tandem-Degraded-Id-taken-car-copied", "une voiture de rue où un partenaire est monté, montrée deux fois : une copie de sa voiture se tient à sa place");
     this.Text("Tandem-Degraded-Id-choice-widget", "les choix de dialogue de l'hôte ou les marques des joueurs sur eux ne se sont pas affichés");
+    this.Text("Tandem-Degraded-Id-optics-own-eyes", "à travers les optiques d'un partenaire, scans et piratages visent depuis les yeux de votre V, pas depuis la vue");
     this.Text("Tandem-Degraded-Id-proxy-respawned", "un PNJ partagé disparu a été recréé");
     this.Text("Tandem-Degraded-Id-npc-state-polled", "un changement d'état d'un PNJ a été détecté en retard");
     this.Text("Tandem-Degraded-Id-loot-not-shared", "des objets lâchés n'ont pas été partagés");
@@ -1683,6 +1701,21 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Phone-Missed", "Appel manqué de {1}");
     this.Text("Tandem-Phone-Invited", "Proposé à {1} de vous rejoindre");
     this.Text("Tandem-Phone-Unreachable", "{1} est injoignable pour l'instant");
+    this.Text("Tandem-Phone-Optics", "Voir à travers les optiques de {1}");
+    this.Text("Tandem-Phone-OpticsAbout", "Regarder et scanner par ses yeux, pirater ce qu'il voit");
+    this.Text("Tandem-Optics-Looking", "À travers les optiques de {1}.");
+    this.Text("Tandem-Optics-Leave", "Revenir à vos propres yeux");
+    this.Text("Tandem-Optics-Left", "Vos propres yeux à nouveau.");
+    this.Text("Tandem-Optics-Gone", "{1} n'est plus là : vos propres yeux à nouveau.");
+    this.Text("Tandem-Optics-NotLinked", "Liez-vous d'abord à {1} : appelez-le.");
+    this.Text("Tandem-Optics-Elsewhere", "{1} est ailleurs : aucune vue.");
+    this.Text("Tandem-Optics-Far", "{1} est trop loin pour une vue.");
+    this.Text("Tandem-Optics-Busy", "Pas maintenant : votre V est occupé.");
+    this.Text("Tandem-Optics-Chained", "{1} regarde à travers les optiques de quelqu'un d'autre.");
+    this.Text("Tandem-Optics-Silent", "La vue de {1} ne vient plus.");
+    this.Text("Tandem-Optics-Watched", "{1} voit à travers vos optiques.");
+    this.Text("Tandem-Optics-WatchEnded", "{1} ne voit plus à travers vos optiques.");
+    this.Text("Tandem-Party-Optics", "Optiques partagées");
     this.Text("Tandem-Trade-NotNow", "Échange impossible pour l'instant");
     this.Text("Tandem-Story-RestrictHolstered", "Scène de {1} : armes rangées.");
     this.Text("Tandem-Story-RestrictSlow", "Scène de {1} : doucement.");

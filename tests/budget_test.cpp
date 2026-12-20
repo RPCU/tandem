@@ -36,7 +36,7 @@ namespace {
 constexpr double kBudgetKbps = 256.0;
 constexpr double kFightDownKbps = 384.0;
 
-enum class Play { OnFoot, Standing, Fight, Driving, Apart, Scene, Crowd, Traffic, Props };
+enum class Play { OnFoot, Standing, Fight, Driving, Apart, Scene, Crowd, Traffic, Props, Optics };
 
 const char *NameOf(Play play) {
   switch (play) {
@@ -56,6 +56,8 @@ const char *NameOf(Play play) {
     return "a street, 24 cars";
   case Play::Props:
     return "a blast, 16 props fly";
+  case Play::Optics:
+    return "through the host's optics";
   default:
     return "apart (500 m)";
   }
@@ -104,7 +106,7 @@ Result Run(Play play, bool compact, int guests = 1, double seconds = 4.0) {
   const auto warmUp = start + 1'000'000;
   const auto end = warmUp + static_cast<std::uint64_t>(seconds * 1e6);
   std::uint64_t nextFrame = start, nextNpcs = start, nextEvent = start, nextGangWar = start;
-  std::uint32_t frame = 0, sceneFrame = 0, npcFrame = 0, trafficFrame = 0;
+  std::uint32_t frame = 0, sceneFrame = 0, npcFrame = 0, trafficFrame = 0, opticsFrame = 0;
   std::uint64_t nextTraffic = start, nextProps = start;
   std::uint32_t propRound = 0;
   traffic::Budget streetBudget;
@@ -114,6 +116,19 @@ Result Run(Play play, bool compact, int guests = 1, double seconds = 4.0) {
     all[i]->SetLocalAppearance({.body = proto::Body::Female,
                                 .look = std::vector<proto::AppearanceKey>(24, {1, 2}),
                                 .items = std::vector<std::uint64_t>(12, 3)});
+  if (play == Play::Optics) {
+    // The guest looks through the host's eyes (remote-views.md): the host's
+    // game offers its camera every frame, the endpoint paces it.
+    for (auto *endpoint : all)
+      endpoint->SetLocalLink({.mode = proto::LinkMode::Everyone});
+    joined.front()->SetLocalActivity(
+        {.kind = proto::ActivityKind::Remote,
+         .device = 1,
+         .entry = static_cast<std::uint32_t>(proto::RemoteSort::Optics)});
+    REQUIRE(pump(test::Patience(5s), [&] {
+      return host->CommsLinks().size() == all.size() && host->Activities().contains(2);
+    }));
+  }
   while (net::NowUs() < end) {
     const auto now = net::NowUs();
     if (!before && now >= warmUp) {
@@ -156,6 +171,12 @@ Result Run(Play play, bool compact, int guests = 1, double seconds = 4.0) {
           all[i]->SendCombat(proto::ThrowPath{
               .id = 1 + frame / 120, .position = state.position, .velocity = {0.f, 8.f, 2.f}});
       }
+    }
+    if (play == Play::Optics && opticsFrame != frame) {
+      opticsFrame = frame;
+      const float s = static_cast<float>(now - start) / 1e6f;
+      host->SendOpticsView(
+          {.camera = scene::PackCamera(1, {{0.5f * s, -3.f, 1.8f}, {}, 70.f}, false)});
     }
     if (play == Play::Scene && sceneFrame != frame) {
       // The host's story scene, watched (scene replay): three actors whose
@@ -330,7 +351,7 @@ Result Run(Play play, bool compact, int guests = 1, double seconds = 4.0) {
 
 TEST_CASE("typical sessions stay within the bandwidth budget, each way") {
   for (const auto play : {Play::OnFoot, Play::Standing, Play::Fight, Play::Driving, Play::Apart,
-                          Play::Scene, Play::Crowd, Play::Traffic, Play::Props}) {
+                          Play::Scene, Play::Crowd, Play::Traffic, Play::Props, Play::Optics}) {
     CAPTURE(NameOf(play));
     const auto legacy = Run(play, false);
     const auto compact = Run(play, true);

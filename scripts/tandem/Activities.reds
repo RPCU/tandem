@@ -314,7 +314,8 @@ public class TandemActivities {
     } else if viewing {
       kind = 9;
       entry = remote.sort;
-      device = IsDefined(remote.object) ? Cast<Uint64>(EntityID.GetHash(remote.object.GetEntityID())) : 0ul;
+      // Through a partner's optics: that player (remote-views.md).
+      device = remote.player != 0u ? Cast<Uint64>(remote.player) : IsDefined(remote.object) ? Cast<Uint64>(EntityID.GetHash(remote.object.GetEntityID())) : 0ul;
     } else if zoomed {
       kind = 3;
       flags = 1;

@@ -32,15 +32,17 @@ bool IsRemote(Red::CName slot) { return slot == Red::CName(remote_views::kRemote
 
 struct TandemRemoteRules : Red::IScriptable {
   // What our V controls (remote_views::SortOf): 1 camera, 2 turret, 4
-  // another device the takeover holds (`held`), 3 a car driven remotely; -1
-  // none.
-  static std::int32_t Sort(bool held, bool camera, bool turret, bool car) {
-    return remote_views::SortOf(held, camera, turret, car);
+  // another device the takeover holds (`held`), 3 a car driven remotely, 5 a
+  // partner's eyes (`optics`); -1 none.
+  static std::int32_t Sort(bool held, bool camera, bool turret, bool car, bool optics) {
+    return remote_views::SortOf(held, camera, turret, car, optics);
   }
 
-  // The takeover's own NoCameraControl, our V's remote view.
-  static bool IsOwnRestriction(bool noCameraControl, bool on, std::int32_t sort, bool questHeld) {
-    return remote_views::IsOwnRestriction(noCameraControl, on, sort, questHeld);
+  // The takeover's own NoCameraControl, our V's remote view (and, through a
+  // partner's optics, its NoMovement).
+  static bool IsOwnRestriction(bool noCameraControl, bool noMovement, bool on, std::int32_t sort,
+                               bool questHeld) {
+    return remote_views::IsOwnRestriction(noCameraControl, noMovement, on, sort, questHeld);
   }
 
   // Our V's time bubble's centre: `view` while it has one, else `body`.
