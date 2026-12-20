@@ -91,4 +91,6 @@ bool SeatMoveTook(bool mounted, bool inSeatWorkspot) { return mounted && inSeatW
 float ReattachDelay(float sinceHardExit) {
   return sinceHardExit >= 0.f && sinceHardExit < kHardExitSeconds ? 0.1f : 0.5f;
 }
+
+bool ObstacleOn(bool mounted, bool away) { return !mounted && !away; }
 } // namespace tandem::puppets
