@@ -1474,8 +1474,8 @@ struct TandemNative : Red::IScriptable {
     for (const auto &recent : Runtime::Get().RecentHosts()) {
       if (const auto id = net::ParseHostId(recent.hostId))
         ids.push_back(*id);
-      else if (recent.code.empty() && !recent.address.empty())
-        addresses.emplace_back(recent.address, recent.port);
+      else if (recent.code.empty() && !recent.target.address.empty())
+        addresses.emplace_back(recent.target.address, recent.target.port);
     }
     Runtime::Get().QueryPresence(std::move(ids), std::move(addresses));
   }
