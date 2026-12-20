@@ -689,6 +689,9 @@ public native class TandemNative extends IScriptable {
   // A recent host joined by address alone, probed as the Join list opened
   // (QueryPresence): 1 it answers, 0 it does not, -1 not probed yet.
   public static native func AddressReachable(address: String, port: Int32) -> Int32
+  // Probe an address now (typed in the main menu): AddressReachable reads
+  // it back, -1 until it answered or timed out (1.5 s).
+  public static native func ProbeAddress(address: String, port: Int32)
   public static native func RecordStart(name: String) -> Bool
   public static native func RecordStop()
   public static native func IsJoinCode(text: String) -> Bool
