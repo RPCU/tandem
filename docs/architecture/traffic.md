@@ -693,7 +693,14 @@ detach phase) and no teleport of ours queued, the script looks again
 its answer, and it stays) and deletes it. The dispose gate off: it stays
 where it stood until a load (`car left behind`, said once a body); refused
 by its scene 600 frames running, the same, and the sweep hands it again
-12 s on. `tools/game.sh cmd leftovers`: each and why it stays; `test query
+12 s on. Every other deletion of a vehicle of ours, in a session or not
+(`TandemEntities.Delete`: a summon's old copy, a race car, a retired
+proxy, a test reset's copies), goes through the same gated queue
+(`TandemWheels.DeleteVehicle`, then `TandemEntities.DeleteNow`, four a
+frame), a few frames after its caller's word; a test reset says ready only
+once none waits (`TandemWheels.VehiclesWaiting`). With the gate off those
+are deleted from the script tick as before (the `dispose gate` entry says
+the crash is not guarded). `tools/game.sh cmd leftovers`: each and why it stays; `test query
 leftovers [removed|why]`; scenario `leftover-cars`.
 
 ## Dents
