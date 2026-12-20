@@ -1631,6 +1631,13 @@ public class TandemTraffic {
     for car in this.m_cars {
       if !car.mine && !car.claimed {
         let body = TandemTraffic.Body(this.m_game, car.body);
+        // A proxy just spawned is found before it is attached, and its
+        // components are set up by the attach: ToggleHorn on it read a null
+        // (a guest's script thread, 2026-12-20; research vehicles.md
+        // §13.417). It is ready once attached.
+        if IsDefined(body) && !body.IsAttached() {
+          body = null;
+        }
         // Our V drives it remotely (the take control quickhack): ours to
         // move until the host hands it to us (remote-views.md), a frame or
         // two; never pulled back to its owner's states meanwhile.
