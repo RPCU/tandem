@@ -135,6 +135,16 @@ same rules and the same thresholds:
   free (`TandemDriveOn`: an impulse, then `AIVehicleJoinTrafficCommand`,
   research §13.70). A parked car or a wreck stays where it stands. Its driver
   wakes up in its seat (Npcs.reds keeps a rider seated on `Take`).
+- **Coming into sight** (not yet run in game). A link that forms sends
+  the newly linked game every vehicle of the owner's at once, and a car
+  newly shared near a V comes as its owner announces it: a proxy whose
+  body appears in our sight within 50 m (`TandemSight.Seen`) is drawn in
+  by the game's own dissolve (`TandemTraffic.DissolveIn`: an
+  `enteventsSetDissolveVisibility` show made by the plugin, feature
+  `dissolve`, research `story.md` §13.23), never held back (a car missing
+  on one screen is a crash on one screen). Feature off: it appears at once
+  (degradation `dissolve`). `street list` counts them ("N came (N
+  dissolved in)"). Scenario `traffic-link-dissolve`.
 - **An owner that vanishes, or whose world is rebuilt**: its vehicles go to
   the highest-ranked player linked with it within 80 m of each
   (`regions::Heir`, `kHandoverInherited`: the record's place and status);

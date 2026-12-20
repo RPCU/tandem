@@ -83,6 +83,9 @@ public native class TandemWheels extends IScriptable {
   // deletion waits).
   public static native func PhysicsReady(vehicle: ref<Entity>) -> Bool
   public static native func NoteTeleport(id: EntityID)
+  // The game's drawn fade: an event (an enteventsSetDissolveVisibility) to
+  // queue on an entity, shown or hidden; null when the feature is off.
+  public static native func DissolveEvent(visible: Bool) -> ref<IScriptable>
   public static native func TeleportPending(id: EntityID) -> Bool
   // The engine's removal of an entity (entEntity.Dispose): our own crowd's
   // vehicles and riders where another game runs the street.

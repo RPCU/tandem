@@ -246,6 +246,10 @@ constexpr Info kCatalogue[] = {
     {"vehicle lamps", Degraded, State,
      "the brake and reverse lamps and the indicators of a vehicle another game runs stay dark "
      "here, and ours are not said (its horn and doors still are)"},
+    // The game's drawn fade for a proxy car come into sight (engine/dissolve.cpp).
+    {"dissolve", Degraded, State,
+     "a proxy car that comes into our sight near us (a link formed, a car newly shared) appears "
+     "at once instead of dissolving in"},
     // A proxy's own shots reaching a guest's V (Shots.reds, SayRounds).
     {"shot rounds", Degraded, State,
      "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "
