@@ -429,13 +429,25 @@ game and acts.
   partner at its wheel by its `lend`; it stays a parked car until a load:
   deleting a car someone sits in froze the game, research `vehicles.md`
   §13.101).
-- **Not built, and why**: a route the quest's pins do not hold (a quest
-  that moves one pin along: then as before, the checkpoints named one by
-  one; the race's spline, `questvehicleRacingParams.splineRef`, and the
-  checkpoint signs, `RaceCheckpointSelector`, are other sources, not
-  read); extra entries in the vanilla HUD (above); NPC drivers beyond
-  60 m (an empty seat behind a windscreen); a mock player that races
-  (`tandem-peer` has no race flag: the checks below need two games).
+- **A mock racer** (built 2026-12-20, not run in game): `tandem-peer
+--race-join S` joins every race another game starts while it is on its
+  grid (`Join`), logs its seat and its place in each `Standings`, passes a
+  checkpoint every S s once the race runs (`Progress`, host-clock times),
+  finishes at the last (`race: …` lines): our game starts a race, the mock
+  player is the joiner its standings, rewards and leaving rules read.
+- **Not built, and why** (decided 2026-12-20): a route the quest's pins do
+  not hold (a quest that moves one pin along) is raced as before, the
+  checkpoints named one by one as the starter passes them (Info's
+  `points`): the race's spline (`questvehicleRacingParams.splineRef`, a
+  world node read only through engine layouts not measured) and the
+  checkpoint signs (`RaceCheckpointSelector`) would only give it sooner.
+  Extra entries in the vanilla HUD: never (above: it takes no extra racers
+  and would write that game's `sq024` facts); our own list stands in. NPC
+  drivers beyond 60 m: the racers' cars are shared to 1500 m, their
+  drivers only within the NPC range (an NPC's owner hands it over or lets
+  it go past `regions::kLose`, regions.md §4: sharing a driver farther
+  would take it out of those rules), so a racer car farther off shows an
+  empty seat behind its windscreen at that distance.
 - **Testing**: `tests/protocol_test.cpp` (round trips, caps),
   `endpoint_test.cpp` (relayed, stamped), `referee_test.cpp` (the
   starter's word), `consistency_test.cpp`; in game `tools/game.sh cmd

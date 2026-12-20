@@ -87,6 +87,11 @@ public abstract class VmStubsSaves {
     TandemVmSetStr("degraded", id + ": " + reason);
   }
 
+  // A tandem.ini switch's lesser path (host_world = off), as a state.
+  public static func TandemDegraded_Chosen(id: String, reason: String) -> Void {
+    TandemVmSetStr("degradedChosen", id + ": " + reason);
+  }
+
   public static func TandemDegraded_Over(id: String) -> Void {
     TandemVmSetStr("degradedOver", TandemVmGetStr("degradedOver") + id + "; ");
   }

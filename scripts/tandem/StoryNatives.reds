@@ -51,6 +51,15 @@ public native struct TandemQuestPin {
   native let z: Float;
 }
 
+// One running pin of the host's world (Dogtown's airdrop, a car
+// delivery): its marker (journal path hash) and where it stands.
+public native struct TandemActivityAt {
+  native let marker: Uint32;
+  native let x: Float;
+  native let y: Float;
+  native let z: Float;
+}
+
 // A story quest done in co-op (CarryDone): its journal hash, its host's
 // name as the ledger keeps it (CarryHostName), seen to its end.
 public native struct TandemCarryDone {
@@ -280,6 +289,12 @@ public native class TandemStory extends IScriptable {
   // scanner's, Dogtown's): its variant (gamedataMappinVariant), the id of
   // its journal entry's folder ("" none).
   public static native func ActivityPin(variant: Int32, folder: String) -> Bool;
+  // Dogtown's airdrops and car deliveries (pins with no phase, shown while
+  // they run: openworld::IsRunningPin). Host, before ActivitiesSend: ours
+  // now. Guest: the host's to show (none unless `mirrored`).
+  public static native func RunningPin(variant: Int32, folder: String) -> Bool;
+  public static native func ActivitiesRunning(markers: array<Uint32>, x: array<Float>, y: array<Float>, z: array<Float>) -> Void;
+  public static native func ActivitiesHostRunning(mirrored: Bool) -> array<TandemActivityAt>;
   public static native func SetPoiPhase(mappin: ref<IMappin>, phase: Int32) -> Bool;
   public static native func TrackPin(system: ref<MappinSystem>, id: Uint64) -> Bool;
   public static native func ActivitiesReport() -> String;

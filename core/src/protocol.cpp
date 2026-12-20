@@ -17,6 +17,20 @@ namespace tandem::proto {
 // variant compiles std::variant's emplace for every alternative.
 static_assert(std::variant_size_v<MessageVariant> <= 256, "a message's id is one byte");
 
+// OpenWorldDone.active: each once, sorted by marker, no 0, where it stands.
+static bool ActiveValid(const std::vector<OpenWorldActive> &active) {
+  if (active.size() > kMaxOpenWorldActive)
+    return false;
+  for (std::size_t i = 0; i < active.size(); ++i) {
+    const auto &pin = active[i];
+    if (pin.marker == 0 || (i > 0 && active[i - 1].marker >= pin.marker) ||
+        !std::isfinite(pin.position.x) || !std::isfinite(pin.position.y) ||
+        !std::isfinite(pin.position.z))
+      return false;
+  }
+  return true;
+}
+
 bool WetnessFits(float wetness) {
   return wetness == kNoWetness || (std::isfinite(wetness) && wetness >= 0.f && wetness <= 1.f);
 }
@@ -867,7 +881,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
       done &&
       (done->markers.size() > kMaxOpenWorldDone ||
        std::ranges::adjacent_find(done->markers, std::greater_equal<>{}) != done->markers.end() ||
-       std::ranges::find(done->markers, std::uint32_t{0}) != done->markers.end()))
+       std::ranges::find(done->markers, std::uint32_t{0}) != done->markers.end() ||
+       !ActiveValid(done->active)))
     return std::nullopt;
   if (const auto *world = std::get_if<HostWorld>(&message);
       world &&

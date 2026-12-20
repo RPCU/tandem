@@ -169,6 +169,10 @@ public:
   bool &OpenWorldSaid() { return m_openWorldSaid; }
   openworld::Mirror &OpenWorld() { return m_openWorld; }
   std::vector<std::uint32_t> &OpenWorldAdded() { return m_openWorldAdded; }
+  // Host: our running pins (Dogtown's airdrops) as last read, and as last
+  // sent (OpenWorldDone.active).
+  std::vector<proto::OpenWorldActive> &OpenWorldRunning() { return m_openWorldRunning; }
+  std::vector<proto::OpenWorldActive> &OpenWorldRunningSent() { return m_openWorldRunningSent; }
   // The host's world (docs/architecture/story.md, "The host's world"), game
   // thread. Host: what our game read of it. Guest: the host's, and what we
   // noted of our own. Both ends of the trip home and the V's record
@@ -265,6 +269,8 @@ private:
   bool m_openWorldSaid{};
   openworld::Mirror m_openWorld;
   std::vector<std::uint32_t> m_openWorldAdded;
+  std::vector<proto::OpenWorldActive> m_openWorldRunning;
+  std::vector<proto::OpenWorldActive> m_openWorldRunningSent;
   hostworld::Reader m_hostReader;
   hostworld::Overlay m_hostOverlay;
   hostworld::Keys m_worldKeys;

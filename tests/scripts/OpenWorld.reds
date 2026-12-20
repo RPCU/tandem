@@ -43,6 +43,24 @@ public abstract class VmStubsOpenWorld {
     return 0;
   }
 
+  // openworld::IsRunningPin: the courier variant (129) in a
+  // sandbox_activities folder.
+  public static func TandemStory_RunningPin(variant: Int32, folder: String) -> Bool {
+    return variant == 129 && Equals(folder, "sandbox_activities");
+  }
+
+  public static func TandemStory_ActivitiesRunning(markers: array<Uint32>, x: array<Float>, y: array<Float>, z: array<Float>) -> Void {
+    TandemVmSetInt("running reads", TandemVmGetInt("running reads") + 1);
+    TandemVmSetInt("running", ArraySize(markers));
+  }
+
+  // The host's running pins the test queued (VmOpenWorld.running), none
+  // unless mirrored.
+  public static func TandemStory_ActivitiesHostRunning(mirrored: Bool) -> array<TandemActivityAt> {
+    let none: array<TandemActivityAt>;
+    return mirrored ? VmOpenWorld.Get().running : none;
+  }
+
   public static func TandemStory_ActivitiesGrouped(waiting: Bool) -> Void {
     TandemVmSetStr("grouped", s"\(waiting)");
   }
@@ -110,6 +128,7 @@ public class VmOpenWorld {
   public let added: array<Uint32>;
   public let keptMarkers: array<Uint32>;
   public let keptPhases: array<Int32>;
+  public let running: array<TandemActivityAt>;
 
   public static func Get() -> ref<VmOpenWorld> {
     let world = TandemVmGet("openworld") as VmOpenWorld;
@@ -166,6 +185,18 @@ public class VmPin extends PointOfInterestMappin {
 
   public func IsPlayerTracked() -> Bool {
     return this.vmTracked;
+  }
+
+  public func IsActive() -> Bool {
+    return true;
+  }
+
+  public func IsVisible() -> Bool {
+    return true;
+  }
+
+  public func GetWorldPosition() -> Vector4 {
+    return new Vector4(Cast<Float>(this.vmMarker), 0.0, 0.0, 1.0);
   }
 
   public func GetNewMappinID() -> NewMappinID {
@@ -264,6 +295,21 @@ public class TandemVmTestOpenWorld {
     world.Tick(10.0, true, false);
     TandemVmEqualStr(TandemVmGetStr("send"), "11:0 12:1", "the NCPD pins (not the fast travel one), their phases");
     TandemVmEqualStr(TandemVmGetStr("lead"), "", "the host asks no lead");
+  }
+
+  // The host reads its running pins (airdrops) every ten seconds, before
+  // its send; none of these pins is one.
+  public static func TestHostReadsRunning() -> Void {
+    let mappins: ref<VmMappins>;
+    let story: ref<VmStory>;
+    let world = VmOpenWorldScene.Guest(mappins, story);
+    world.Tick(10.0, true, false);
+    TandemVmEqualInt(TandemVmGetInt("running reads"), 1, "read at the first check");
+    TandemVmEqualInt(TandemVmGetInt("running"), 0, "no running pin among an outpost, a hustle, a fast travel point");
+    world.Tick(13.0, true, false);
+    TandemVmEqualInt(TandemVmGetInt("running reads"), 1, "not again within 10 s");
+    world.Tick(21.0, true, false);
+    TandemVmEqualInt(TandemVmGetInt("running reads"), 2, "again after 10 s");
   }
 
   // A guest asks who leads (grouped, the leader, itself, the host): its
