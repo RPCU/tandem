@@ -434,7 +434,7 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
 - Never answer an unregistered address's data; never send a reply larger
   than the request that caused it (both tested). Only registration-type
   requests (register, resolve a join code, probe, a host ID's binding,
-  presence and join), padded to 64 bytes, are answered from an
+  presence and join), padded to 64 bytes (sealed: 121), are answered from an
   unregistered address (a redirect is such an answer). An
   introduction (two answers to one request) goes only to members of the
   requester's own session, both together smaller than the request.

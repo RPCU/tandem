@@ -704,6 +704,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     through it (its join code is logged); join, used when\n"
          "                     ADDRESS does not answer, or with --code only\n"
          "  --relay-token HEX  host: one of the relay's host tokens (tandem-relay token)\n"
+         "  --relay-key HEX    host: the relay's seal key (tandem-relay seal-key's second\n"
+         "                     line): registrations and the host ID sealed to it\n"
          "  --host-key HEX     host: a host key (32 hex digits): its host ID is bound on\n"
          "                     the relay and told to guests (proto::HostCard), joinable\n"
          "                     by it unless --host-invite\n"
@@ -2343,6 +2345,13 @@ Options Parse(int argc, char **argv) {
         options.relay.emplace();
       if (!tandem::net::ParseRelayAddress(value, options.relay->address, options.relay->port))
         Usage(std::format("--relay is HOST[:PORT], not {}", value));
+    } else if (flag == "--relay-key") {
+      const auto key = tandem::net::ParseSealKey(value);
+      if (!key)
+        Usage("--relay-key is 64 hex digits (tandem-relay seal-key)");
+      if (!options.relay)
+        options.relay.emplace();
+      options.relay->relayKey = *key;
     } else if (flag == "--relay-token") {
       const auto token = tandem::net::ParseRelayToken(value);
       if (!token)
@@ -2486,7 +2495,7 @@ Options Parse(int argc, char **argv) {
       Usage("--code needs --relay");
   }
   if (options.relay && options.relay->address.empty() && !options.check)
-    Usage("--relay-token needs --relay");
+    Usage("--relay-token and --relay-key need --relay");
   if (options.relay)
     options.relay->code = options.code;
   // An arm strike is made with that arm out.

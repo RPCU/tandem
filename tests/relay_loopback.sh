@@ -52,12 +52,15 @@ peers=$replica0,$replica1
 # 60 s default, the bulk of this test's time before 2026-11-19: 82 s, now
 # under 10).
 "$work/tandem-relay" token >"$work/host-tokens"
+# One seal key for the fleet: host tokens and keys may come sealed.
+"$work/tandem-relay" seal-key >"$work/seal-keys"
+head -n 1 "$work/seal-keys" >"$work/seal-key"
 for shard in 0 1; do
   udp=$replica0 extra=(--front "$front")
   if [ "$shard" = 1 ]; then
     udp=$replica1 extra=()
   fi
-  "$work/tandem-relay" serve --host-tokens "$work/host-tokens" --udp "$udp" --http 127.0.0.1:0 \
+  "$work/tandem-relay" serve --host-tokens "$work/host-tokens" --seal-key "$work/seal-key" --udp "$udp" --http 127.0.0.1:0 \
     --peers "$peers" --shard "$shard" "${extra[@]}" \
     --code-lookup-burst 50 --max-sessions-per-source 64 --max-host-ids-per-source 64 --host-lookup-burst 64 --drain-timeout 1s \
     --expect-public-clients=false >"$work/relay$shard.log" 2>&1 &
@@ -72,10 +75,11 @@ echo "relays on $peers, entrance $front"
 
 TANDEM_RELAY=$replica0 TANDEM_RELAY_FLEET=$peers TANDEM_RELAY_FRONT=$front \
   TANDEM_RELAY_BIN=$work/tandem-relay TANDEM_RELAY_TOKEN=$(cat "$work/host-tokens") \
+  TANDEM_RELAY_KEY=$(sed -n 2p "$work/seal-keys") \
   "$tests" --test-suite=relay
 
 port=$((42000 + $$ % 2000))
-"$peer" host --mode idle --port "$port" --relay "$front" >"$work/host.log" 2>&1 &
+"$peer" host --mode idle --port "$port" --relay "$front" --relay-key "$(sed -n 2p "$work/seal-keys")" >"$work/host.log" 2>&1 &
 code=$(wait_for "$work/host.log" 's/.*join code \([0-9A-Z-]*\) .*/\1/p')
 if [ -z "$code" ]; then
   echo "tandem-peer host: no join code" >&2
@@ -89,7 +93,7 @@ if [ -z "$joined" ]; then
   cat "$work/host.log" "$work/guest.log" "$work/relay0.log" "$work/relay1.log" >&2
   exit 1
 fi
-echo "tandem-peer hosted at the entrance with no token (a proof of work) and joined by code $code at another replica"
+echo "tandem-peer hosted at the entrance with no token (a proof of work, sealed) and joined by code $code at another replica"
 
 # Behind a tunnel that says who its clients are in PROXY v2 headers
 # (playit.gg): the relay trusts only the forwarder's address (127.0.0.2),

@@ -110,6 +110,14 @@ type Config struct {
 	// (100.64.0.0/10) addresses: a cluster's pod or service network outside
 	// those.
 	InternalPrefixes []netip.Prefix
+
+	// The relay's seal key (seal.go): requests that carry a secret may come
+	// sealed to its public half; nil: none can. SealRate: unsealings a second
+	// in all (an X25519 each). SealedOnly: a host token or a kept code's
+	// secret counts only sealed (in the clear, as none).
+	SealKey    *[SealKeySize]byte
+	SealRate   int
+	SealedOnly bool
 }
 
 // DefaultConfig suits a small group's relay.
@@ -149,12 +157,20 @@ func DefaultConfig() Config {
 		OpenRate:  64_000,
 		OpenBurst: 128_000,
 
+		SealRate: 1000,
+
 		ExpectPublicClients: true,
 	}
 }
 
 // Validate checks the fleet's description.
 func (c Config) Validate() error {
+	if _, err := newSealer(c.SealKey); err != nil || (c.SealKey != nil && c.SealRate <= 0) {
+		return errors.New("the seal key is an X25519 key (tandem-relay seal-key), its rate positive")
+	}
+	if c.SealedOnly && c.SealKey == nil {
+		return errors.New("sealed only needs the seal key")
+	}
 	if c.Open && (c.PowBits < 0 || c.PowBits > 32 || c.OpenRate <= 0 || c.OpenBurst <= 0) {
 		return errors.New("open mode: the proof of work is 0 to 32 bits, the bandwidth positive")
 	}
@@ -382,6 +398,8 @@ type Server struct {
 
 	// What the client addresses look like (sources.go).
 	watch sourceWatch
+	// Sealed requests (seal.go); nil: no seal key.
+	seal *sealer
 }
 
 func NewServer(cfg Config, log *slog.Logger) *Server {
@@ -408,6 +426,7 @@ func NewServer(cfg Config, log *slog.Logger) *Server {
 		usedChallenges: map[[ChallengeMACSize]byte]time.Time{},
 		openBySource:   map[netip.Prefix]int{},
 	}
+	s.seal, _ = newSealer(cfg.SealKey) // checked by Validate
 	s.clients.init()
 	s.watch.seen = make(map[netip.AddrPort]struct{}, sourceWatchCap)
 	s.watch.windowStart = now
@@ -482,10 +501,24 @@ func (s *Server) process(w *worker, p port, from netip.AddrPort, b []byte, now t
 		}
 		who = s.publicOf(from, now)
 	}
+	// A sealed request (seal.go): the one inside, as if sent in the clear.
+	sealed := false
+	if len(b) > headerSize && b[4] == byte(typeSealed) && string(b[:4]) == magic {
+		request, reply, opened := s.unseal(w.out[:0], b, now)
+		if !opened {
+			w.out = reply
+			return from, reply, len(reply) > 0
+		}
+		b, sealed = request, true
+	}
 	d, err := parse(b)
-	if err != nil {
+	if err != nil || (sealed && !sealable(d.kind)) {
 		s.Metrics.dropped(dropMalformed)
 		return to, nil, false
+	}
+	// Sealed only: a host token in the clear counts as none.
+	if s.cfg.SealedOnly && !sealed && (d.kind == typeRegisterHost || d.kind == typeRegisterHostKeep) {
+		d.token = [TokenSize]byte{}
 	}
 	// Behind a proxy, the client its header names (the proxy's own sockets
 	// are internal by design).

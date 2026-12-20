@@ -1,6 +1,13 @@
 package main
 
-import "testing"
+import (
+	"encoding/hex"
+	"errors"
+	"os"
+	"testing"
+
+	"github.com/RPCU/tandem/relay/internal/relay"
+)
 
 func TestShardAndPeers(t *testing.T) {
 	for text, want := range map[string]int{"0": 0, "3": 3, "tandem-relay-1": 1, "prod-tandem-relay-12": 12} {
@@ -29,5 +36,28 @@ func TestInternalPrefixes(t *testing.T) {
 	}
 	if _, err := parsePrefixes("internal-cidrs", "10.42.0.0"); err == nil {
 		t.Fatal("an address without a length was accepted")
+	}
+}
+
+func TestSealKeyFile(t *testing.T) {
+	dir := t.TempDir()
+	private, public := relay.NewSealKey()
+	path := dir + "/seal-key"
+	text := hex.EncodeToString(private[:]) + "\n" + hex.EncodeToString(public[:]) + "\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	key, err := readSealKey(path)
+	if err != nil || key != private {
+		t.Fatalf("read %x, %v", key, err)
+	}
+	if err := os.WriteFile(path, []byte("abcd\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSealKey(path); err == nil {
+		t.Fatal("a short key read")
+	}
+	if _, err := readSealKey(dir + "/none"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing: %v", err)
 	}
 }

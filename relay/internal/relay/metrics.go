@@ -20,12 +20,14 @@ const (
 	dropProxyHeader
 	// An open session's guest link over its bandwidth.
 	dropBandwidth
+	// A Sealed datagram that does not open with our key.
+	dropSeal
 	dropReasons
 )
 
 var dropNames = [dropReasons]string{
 	"malformed", "bad_token", "unknown_client", "rate_limited", "no_channel",
-	"untrusted_proxy", "proxy_header", "bandwidth",
+	"untrusted_proxy", "proxy_header", "bandwidth", "seal",
 }
 
 type lookupResult int
@@ -52,10 +54,14 @@ const (
 	refusedDraining
 	// Open mode: the source hosts as many sessions as it may.
 	refusedSourceBusy
+	// A Sealed datagram to a relay with no seal key, or with a stale stamp
+	// (answered our clock).
+	refusedNoSeal
+	refusedSealClock
 	refusals
 )
 
-var refusalNames = [refusals]string{"no_session", "session_full", "too_many_sessions", "session_taken", "draining", "source_busy"}
+var refusalNames = [refusals]string{"no_session", "session_full", "too_many_sessions", "session_taken", "draining", "source_busy", "no_seal", "seal_clock"}
 
 type redirectKind int
 
@@ -94,6 +100,8 @@ type Metrics struct {
 	probes atomic.Uint64
 	// Open mode: challenges sent, and proofs refused as used before.
 	challenges, replays atomic.Uint64
+	// Sealed requests opened.
+	sealed atomic.Uint64
 }
 
 func (m *Metrics) codeIssued() { m.codes.Add(1) }
@@ -107,6 +115,8 @@ func (m *Metrics) probed() { m.probes.Add(1) }
 func (m *Metrics) challenged() { m.challenges.Add(1) }
 
 func (m *Metrics) replayed() { m.replays.Add(1) }
+
+func (m *Metrics) sealedRequest() { m.sealed.Add(1) }
 
 func (m *Metrics) lookup(result lookupResult) { m.lookups[result].Add(1) }
 
@@ -136,6 +146,7 @@ type Snapshot struct {
 	Introductions                          uint64
 	Probes                                 uint64
 	Challenges, Replays                    uint64
+	Sealed                                 uint64
 	// Client addresses look rewritten on the way (sources.go).
 	SourceNATSuspected bool
 }
@@ -147,7 +158,7 @@ func (s *Server) Snapshot() Snapshot {
 	out := Snapshot{
 		Sessions: sessions, Clients: clients, Flows: s.flowCount(), OpenSessions: s.openCount(), Draining: s.Draining(),
 		CodesIssued: m.codes.Load(), CodesReclaimed: m.reclaimed.Load(), Introductions: m.introductions.Load(), Probes: m.probes.Load(),
-		Challenges: m.challenges.Load(), Replays: m.replays.Load(),
+		Challenges: m.challenges.Load(), Replays: m.replays.Load(), Sealed: m.sealed.Load(),
 		Drops: map[string]uint64{}, Lookups: map[string]uint64{},
 		Refusals: map[string]uint64{}, Redirects: map[string]uint64{},
 		SourceNATSuspected: s.SourceNATSuspected(),
@@ -209,7 +220,8 @@ func (s *Server) WriteMetrics(w io.Writer) {
 	counter("tandem_relay_probes_total", "Probes answered (round trips, connection checks).", snap.Probes)
 	gauge("tandem_relay_open_sessions", "Sessions opened with no token (open mode).", snap.OpenSessions)
 	counter("tandem_relay_challenges_total", "Open mode: proof-of-work challenges sent.", snap.Challenges)
-	counter("tandem_relay_challenges_replayed_total", "Open mode: proofs refused as used before.", snap.Replays)
+	counter("tandem_relay_challenges_replayed_total", "Open mode: proofs (and sealed requests) refused as used before.", snap.Replays)
+	counter("tandem_relay_sealed_total", "Sealed requests opened (host tokens, keys).", snap.Sealed)
 	counter("tandem_relay_introductions_total", "Guests introduced to their host for a direct path.", snap.Introductions)
 	labelled("tandem_relay_redirects_total", "Registrations sent to another replica (or from the entrance to us).", "kind", redirectNames[:], snap.Redirects)
 }

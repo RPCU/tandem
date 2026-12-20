@@ -38,6 +38,8 @@
 //	JoinHost      (26) host ID (16) | zero padding to 64 bytes
 //	HostSession   (27) secret (16) | family (1) | address (0, 4 or 16) | port (0 or 2)  relay -> guest
 //	RegisterHostOpenKeep (28) RegisterHostOpen's fields | keep secret (14)
+//	Sealed        (29) ephemeral key (32) | sealed stamp (4) and request (64) | MAC (16)  (seal.go)
+//	SealClock     (30) stamp (4)                   relay -> client
 //
 // Host IDs (hostid.go): a host game keeps a permanent random host key; its
 // host ID is HostIDOf(key), which the host's game gives its guests. A
@@ -236,6 +238,7 @@ const (
 	// An open relay: this address (an IPv4 address, an IPv6 /64) hosts as
 	// many sessions as it may.
 	ErrSourceBusy ErrorCode = 9
+	// ErrNoSeal (10, seal.go): this relay has no seal key.
 )
 
 // CodeSize is a join code's length, in characters of codeAlphabet.
@@ -728,6 +731,9 @@ type Reply struct {
 	HasHostState bool
 	HostState    byte
 	At           netip.AddrPort
+	// SealClock: the relay's time (Stamp), a sealed request's stamp being
+	// stale.
+	SealClock bool
 }
 
 // ParseReply decodes a relay -> client datagram.
@@ -773,6 +779,11 @@ func ParseReply(b []byte) (Reply, error) {
 			return Reply{}, errMalformed
 		}
 		return Reply{Redirect: netip.AddrPortFrom(addr, binary.BigEndian.Uint16(body[len(body)-2:]))}, nil
+	case typeSealClock:
+		if len(body) != 4 {
+			return Reply{}, errMalformed
+		}
+		return Reply{SealClock: true, Stamp: binary.BigEndian.Uint32(body)}, nil
 	case typeChallenge:
 		if len(body) != 4+1+ChallengeMACSize {
 			return Reply{}, errMalformed

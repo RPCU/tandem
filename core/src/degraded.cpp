@@ -256,6 +256,11 @@ constexpr Info kCatalogue[] = {
     {"unsealed", Degraded, State,
      "our traffic with a game that does not seal (an older build, or seal = off) goes "
      "unencrypted"},
+    // A host token sent to the relay in the clear (net_thread.cpp RelayOf;
+    // relay.md, "Sealed requests").
+    {"relay token clear", Degraded, State,
+     "our host token goes to the relay in the clear: tandem.ini has relay_token but no "
+     "relay_key"},
 };
 
 std::size_t OrderOf(std::string_view id) {

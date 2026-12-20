@@ -51,6 +51,7 @@ spec:
             - --front=:27461
             - --http=:8080
             - --host-tokens=/etc/tandem-relay/host-tokens
+            - --seal-key=/etc/tandem-relay/seal-key
             - --readers=2
             - --drain-timeout=60s
           env:
@@ -116,15 +117,23 @@ spec:
             capabilities:
               drop: [ALL]
           volumeMounts:
-            - name: host-tokens
+            - name: secrets
               mountPath: /etc/tandem-relay
               readOnly: true
       volumes:
-        - name: host-tokens
-          secret:
-            # Optional (the relay is open by default): one hex token per
-            # line, key `host-tokens`, from your secret store. Its holders
-            # bypass the open limits; with --require-token, only they host.
-            secretName: tandem-relay-host-tokens
-            optional: true
+        - name: secrets
+          projected:
             defaultMode: 0400
+            sources:
+              # Optional (the relay is open by default): one hex token per
+              # line, key `host-tokens`, from your secret store. Its holders
+              # bypass the open limits; with --require-token, only they host.
+              - secret:
+                  name: tandem-relay-host-tokens
+                  optional: true
+              # Optional: the relay's seal key, key `seal-key` (the first
+              # line of tandem-relay seal-key): host tokens come sealed to
+              # it (players' relay_key: its second line, in the start log).
+              - secret:
+                  name: tandem-relay-seal-key
+                  optional: true

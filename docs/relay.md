@@ -15,9 +15,11 @@ several replicas share the load and outlive each other's restarts
 
 What to know before offering one to others:
 
-- **Game traffic is not encrypted.** The relay (and anyone on the path)
-  can read it: positions, names, the story's state. Run a relay for people
-  who trust you, and play through one run by someone you trust.
+- **Game traffic is sealed between the games** (encrypted and
+  authenticated end to end, architecture/session.md, "Encryption and
+  IPv6"): the relay forwards what it cannot read, and sees only sizes,
+  timing and addresses. A game with `seal = off`, or older than 0.4.0,
+  plays in the clear, and both players are told.
 - **It sees the players' IP addresses**, and logs them: a host's when its
   session opens, closes or gets a join code, a guest's when it joins.
 - **Anyone can host, by default** (open mode): no account, no token. What
@@ -86,9 +88,10 @@ ignored; a malformed line stops the relay with the line's number. With
   again and get their join code back (see
   [Restarts and drain](#restarts-and-drain)).
 - A host puts their token in their game's `tandem.ini`
-  (`relay_token = …`). It is never sent to guests. Treat it as a password:
-  it goes over the network in clear (see above), so do not reuse it. Kept
-  join codes (`code = keep`) need one: they are a token's.
+  (`relay_token = …`). It is never sent to guests. Treat it as a password,
+  and give the relay a seal key ([The seal key](#the-seal-key)): without
+  one, the token goes over the network in the clear. Kept join codes
+  (`code = keep`) need one: they are a token's.
 - By hand, then as a service (the unit's drop-in, below, reads it):
 
   ```sh
@@ -111,12 +114,35 @@ with the public RPCU relay set: `relay = relay.rpcu.io:27460`):
 relay = relay.example.org:27460
 ; hosts only:
 relay_token = 5f0c0e…
+relay_key = 8dca5c…
 ```
+
+### The seal key
+
+A relay's seal key is an X25519 key pair: requests that carry a secret (a
+host token, a kept code's secret, a host key) come sealed to its public
+half, so nobody on the path reads them (architecture/relay.md, "Sealed
+requests").
+
+```sh
+tandem-relay seal-key
+# 3b91…(64 hex digits: the relay's, --seal-key's file)
+# 8dca…(64 hex digits: the players', relay_key)
+```
+
+The relay reads the first line from `--seal-key` (default
+`/etc/tandem-relay/seal-key`; none or a missing file: nothing comes
+sealed) and logs the public half at start (`seal_key`). Every replica and
+region of one network has the same key: a player names one `relay_key`
+for its `relay` list. Hosts with `relay_key` seal; one with a token and no
+`relay_key` sends it in the clear and is told so (the `relay token clear`
+degradation). `--sealed-only` (`TANDEM_RELAY_SEALED_ONLY=on`) takes a host
+token only sealed: in the clear, it counts as none.
 
 ## Run it: one binary on a home server or a VPS
 
 The relay is one static binary (Go, standard library only, no cgo) with
-two subcommands, `serve` and `token`.
+three subcommands, `serve`, `token` and `seal-key`.
 
 Build it, with Go 1.25 or newer (`relay/go.mod`):
 
@@ -270,6 +296,9 @@ sealed-secrets or an external secret operator. For a first try:
 ```sh
 kubectl -n tandem create secret generic tandem-relay-host-tokens \
   --from-file=host-tokens=./host-tokens
+tandem-relay seal-key | head -1 > seal-key   # optional: tokens sealed
+kubectl -n tandem create secret generic tandem-relay-seal-key \
+  --from-file=seal-key=./seal-key
 kubectl -n tandem rollout restart statefulset/tandem-relay   # after any change
 ```
 

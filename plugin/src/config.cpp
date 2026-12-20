@@ -87,6 +87,13 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       config.relayToken = *token;
     else
       return Bad("relay_token is 64 hex digits (tandem-relay token)");
+  } else if (key == "relay_key") {
+    if (value.empty())
+      config.relayKey.reset();
+    else if (const auto relayKey = net::ParseSealKey(value))
+      config.relayKey = *relayKey;
+    else
+      return Bad("relay_key is 64 hex digits (the second line of tandem-relay seal-key)");
   } else if (key == "join") {
     if (value.empty())
       config.joinCode.clear();
@@ -552,6 +559,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return config.keepCode ? "keep" : "new";
   if (key == "relay_token") // never shown: set or not
     return config.relayToken == net::RelayToken{} ? std::string() : std::string("set");
+  if (key == "relay_key") // public: shown
+    return config.relayKey ? net::SealKeyText(*config.relayKey) : std::string();
   if (key == "story")
     return OnOff(config.story);
   if (key == "quest_freeze")

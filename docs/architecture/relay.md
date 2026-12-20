@@ -339,6 +339,47 @@ tested in `hostid_test.go`; the C++ twin in `core/src/relay.cpp`, tested in
   Join list opens (`TandemNative.QueryPresence`).
 - No metrics of their own yet.
 
+## Sealed requests
+
+A host's token, its kept code's secret and its host key travel sealed to
+the relay's seal key (`relay/internal/relay/seal.go`, tested in
+`seal_test.go`; the C++ twin `net::SealRelayRequest` in `core/src/relay.cpp`,
+`tests/relay_test.cpp`; **not yet run in game**). Operator's side:
+docs/relay.md, "The seal key".
+
+- **The key**: an X25519 pair per relay network (`tandem-relay seal-key`;
+  `--seal-key` file, the same on every replica and region); players name
+  its public half in tandem.ini (`relay_key`), beside `relay`. A relay with
+  none answers a sealed request `ErrNoSeal` (10): the host fails in words
+  (`net::kRelayNoSeal`, `Reason-RelayNoSeal`). A host with a token and no
+  `relay_key` sends it in the clear: the `relay token clear` state.
+- **Sealed** (29, 121 bytes): an ephemeral public key (32), then the stamp
+  (4, seconds) and the 64-byte request as sent in the clear, XOR'd with
+  the keystream, then a MAC (16). shared = X25519(ephemeral, relay key);
+  HKDF-SHA-256 (salt `tandem relay seal 1`, info ephemeral | relay key)
+  gives a keystream key and a MAC key; the keystream is HMAC-SHA-256 of
+  the keystream key over a 4-byte counter from 0; the MAC is the first 16
+  bytes of HMAC-SHA-256 of the MAC key over the header, the ephemeral key
+  and the cipher text. Go's standard library alone (`crypto/ecdh`,
+  `crypto/hmac`); the known answer `TestSealKnownAnswer` is checked by both
+  sides.
+- **What may be inside**: the four host registrations and `HostID`;
+  anything else is dropped. The request is then handled as if it came in
+  the clear from the same address (a redirect, a challenge, the open caps:
+  all as before). The host seals each send (a fresh ephemeral key: a
+  resend is another datagram), its refreshes and its ID's binding too.
+- **Replays**: a sealed datagram is taken once: its MAC goes in the used
+  challenges' table, kept by its stamp until a copy would be stale; a
+  stamp more than `ChallengeTTL` (2 min) from the relay's clock is
+  answered **SealClock** (30: the relay's time, 4 bytes), which the host
+  adds to its own clock from then on and sends again (once per change).
+- **Cost**: an X25519 per sealed datagram, capped at `SealRate` (1000) a
+  second in all; answers (`ErrNoSeal` 6 bytes, `SealClock` 9) are smaller
+  than the request. `--sealed-only`: a host token in the clear counts as
+  none (an open relay then asks it for a proof of work).
+- Metrics: `tandem_relay_sealed_total`; drops `seal` (a MAC that does not
+  hold); refusals `no_seal`, `seal_clock`.
+
 ## The connection check
 
 Once registered, the client probes two relay ports from its relay socket:

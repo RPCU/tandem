@@ -203,6 +203,7 @@ struct NetThread::Impl {
                               .port = config.relayPort,
                               .more = config.relayMore,
                               .token = config.relayToken,
+                              .relayKey = config.relayKey,
                               .secret = relaySecret,
                               .code = relaySecret ? std::string() : config.joinCode,
                               .direct = Runtime::Get().directOn,
@@ -451,6 +452,14 @@ struct NetThread::Impl {
     if (config.role == Config::Role::Host && !config.relay.empty() && !hostKey)
       hostKey = runtime.HostKey();
     auto relay = RelayOf();
+    // A host token with no relay key goes in the clear (relay.md, "Sealed
+    // requests"): the player is told.
+    if (relay && config.role == Config::Role::Host && !relay->relayKey &&
+        relay->token != net::RelayToken{})
+      Degradations::Get().Start("relay token clear",
+                                "relay_token without relay_key in tandem.ini: the token goes to "
+                                "the relay unencrypted",
+                                true);
     // A guest with a join code (or a recent host's ID) goes through the
     // relay, after the address when tandem.ini gives one; without, to the
     // address only.
@@ -2185,6 +2194,7 @@ struct NetThread::Impl {
   // session's (seal = off stays: the player's choice).
   if (config.seal)
     Degradations::Get().End("unsealed");
+  Degradations::Get().End("relay token clear"); // the next session's settings may differ
   Degradations::Get().EndSession();
   // For the bug report (tandem/report.hpp): the last session only. Not a
   // guest's tries at a host that is gone: they would write over the

@@ -163,9 +163,10 @@ So both go in a **socket shim** of ours, as the relay path already does
   ciphertext it cannot read (it sees sizes, timing, addresses).
 - The relay's own control traffic carries host tokens: the relay
   publishes a static X25519 key (`relay_key` in tandem.ini beside
-  `relay`), and token-bearing registrations are sealed to it: X25519 to
-  its key, then HMAC-SHA-256 as both keystream (HMAC of the key, a nonce
-  and a counter) and MAC, encrypt-then-MAC: what Go's standard library
+  `relay`), and token-bearing registrations are sealed to it: X25519 of
+  a fresh ephemeral key per datagram and its key, then HMAC-SHA-256 as
+  both keystream (HMAC of a derived key and a counter) and MAC,
+  encrypt-then-MAC (relay.md, "Sealed requests"): what Go's standard library
   has (`crypto/ecdh`, `crypto/hmac`, `crypto/sha256`; ChaCha20-Poly1305
   is not in it) and the C++ side already has (`sha256.hpp`) with
   Monocypher's X25519.
@@ -233,9 +234,14 @@ guest, that does not seal registers `unsealed` (over with the session,
 or when the last such guest leaves). The mock player seals the same way
 (testing.md, its flags).
 
-What is left to build: the relay's sealed registration (wire types
-appended in `wire.go` and `relay.cpp` together), and the relay reached
-over IPv6.
+The relay's own control traffic: the host's token, kept code secret and
+host key go sealed to the relay's key (`relay_key`; relay.md, "Sealed
+requests").
+
+What is left to build: the relay reached over IPv6 (its link, `RelayLink`,
+and its wire's addresses are IPv4: a relay's redirects, introductions and
+`Addresses` carry 4-byte addresses; a player on IPv6 only reaches a host
+directly).
 
 ## Inside the plugin
 

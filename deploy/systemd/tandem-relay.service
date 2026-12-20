@@ -18,6 +18,10 @@
 # /etc/tandem-relay/host-tokens; chmod 0600 /etc/tandem-relay/host-tokens`.
 # The token file is read once, at start: restart the relay after changing
 # it (running sessions are held and come back by themselves).
+# Host tokens then travel sealed to the relay's seal key: add
+# `--seal-key=%d/seal-key` and `LoadCredential=seal-key:/etc/tandem-relay/seal-key`
+# after `tandem-relay seal-key | head -1 > /etc/tandem-relay/seal-key`; the
+# players' relay_key is the second line (and the start log's seal_key).
 [Unit]
 Description=tandem-relay: UDP relay for tandem co-op sessions
 Documentation=https://github.com/RPCU/tandem/blob/main/docs/relay.md

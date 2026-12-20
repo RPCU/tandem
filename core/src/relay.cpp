@@ -3,8 +3,11 @@
 #include "resolve.hpp"
 #include "sha256.hpp"
 
+#include <monocypher.h>
+
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cstring>
 #include <random>
 
@@ -48,6 +51,8 @@ enum : std::uint8_t {
   kJoinHost = 26,
   kHostSession = 27,
   kRegisterHostOpenKeep = 28,
+  kSealed = 29,
+  kSealClock = 30,
 };
 // relay.FlagHostOpen: a guest may join by our host ID.
 constexpr std::uint8_t kFlagHostOpen = 1;
@@ -224,6 +229,44 @@ std::string DisplayJoinCode(std::string_view code) {
   if (code.size() != kJoinCodeSize)
     return std::string(code);
   return std::string(code.substr(0, 3)) + "-" + std::string(code.substr(3));
+}
+
+std::optional<std::vector<std::uint8_t>> SealRelayRequest(const Key32 &relayKey,
+                                                          const Key32 &random,
+                                                          std::span<const std::uint8_t> request,
+                                                          std::uint32_t stamp) {
+  if (request.size() != kRegisterSize)
+    return std::nullopt;
+  const auto ephemeral = KeyPairOf(random);
+  Key32 shared{};
+  crypto_x25519(shared.data(), ephemeral.secret.data(), relayKey.data());
+  if (shared == Key32{})
+    return std::nullopt;
+  static constexpr std::string_view kSalt = "tandem relay seal 1";
+  std::vector<std::uint8_t> info(ephemeral.pub.begin(), ephemeral.pub.end());
+  info.insert(info.end(), relayKey.begin(), relayKey.end());
+  const auto keys = HkdfSha256({reinterpret_cast<const std::uint8_t *>(kSalt.data()), kSalt.size()},
+                               shared, info, 64);
+  crypto_wipe(shared.data(), shared.size());
+  const std::span<const std::uint8_t> stream(keys.data(), 32), macKey(keys.data() + 32, 32);
+  auto out = Header(kSealed);
+  out.insert(out.end(), ephemeral.pub.begin(), ephemeral.pub.end());
+  const auto plain = out.size();
+  for (int shift = 24; shift >= 0; shift -= 8)
+    out.push_back(static_cast<std::uint8_t>(stamp >> shift));
+  out.insert(out.end(), request.begin(), request.end());
+  // The keystream: HMAC-SHA-256(stream key, counter) blocks, XOR'd in.
+  for (std::uint32_t counter = 0; plain + 32 * counter < out.size(); ++counter) {
+    const std::uint8_t be[4] = {
+        static_cast<std::uint8_t>(counter >> 24), static_cast<std::uint8_t>(counter >> 16),
+        static_cast<std::uint8_t>(counter >> 8), static_cast<std::uint8_t>(counter)};
+    const auto block = HmacSha256(stream, be);
+    for (std::size_t i = 0; i < 32 && plain + 32 * counter + i < out.size(); ++i)
+      out[plain + 32 * counter + i] ^= block[i];
+  }
+  const auto mac = HmacSha256(macKey, out);
+  out.insert(out.end(), mac.begin(), mac.begin() + 16);
+  return out;
 }
 
 std::optional<RelayToken> ParseRelayToken(std::string_view hex) {
@@ -626,8 +669,46 @@ void RelayLink::SendRequest(enet_uint32 now) {
     bytes = Header(kRegisterGuest);
     bytes.insert(bytes.end(), m_secret.begin(), m_secret.end());
   }
-  ToRelay(Padded(std::move(bytes)), now);
+  // A host's registration carries its token (or its keep secret): sealed.
+  auto request = Padded(std::move(bytes));
+  if (m_role == Role::Host && m_phase != Phase::Resolving)
+    request = SealedForRelay(std::move(request));
+  ToRelay(request, now);
   m_requestMs = now;
+}
+
+// Sealed requests (docs/architecture/relay.md, "Sealed requests";
+// relay/internal/relay/seal.go): a fresh ephemeral key each, so a resend is
+// another datagram the relay takes once.
+std::vector<std::uint8_t> RelayLink::SealedForRelay(std::vector<std::uint8_t> request) const {
+  if (!m_options.relayKey)
+    return request;
+  const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
+                           std::chrono::system_clock::now().time_since_epoch())
+                           .count() +
+                       m_sealClockAhead;
+  if (auto sealed = SealRelayRequest(*m_options.relayKey, RandomKey(), request,
+                                     static_cast<std::uint32_t>(seconds)))
+    return std::move(*sealed);
+  return request; // a key no relay has (RelayOptions are checked: never)
+}
+
+// Our stamp was stale to the relay: its clock, and the request again on it.
+// Once per change, so a relay whose clock jumps cannot keep us resending.
+void RelayLink::OnSealClock(const std::uint8_t *body, std::size_t length, enet_uint32 now) {
+  if (m_role != Role::Host || !m_options.relayKey || length != 4)
+    return;
+  const auto ours = std::chrono::duration_cast<std::chrono::seconds>(
+                        std::chrono::system_clock::now().time_since_epoch())
+                        .count();
+  const auto ahead = static_cast<std::int64_t>(Be32(body)) - ours;
+  if (ahead == m_sealClockAhead)
+    return;
+  m_sealClockAhead = ahead;
+  if (m_phase == Phase::Registering || m_phase == Phase::Ready)
+    SendRequest(now);
+  if (m_hostBinding)
+    BindHostId(now);
 }
 
 // An open relay asks a host with no token for a proof of work: a nonce
@@ -878,6 +959,9 @@ void RelayLink::OnRelay(const std::uint8_t *data, std::size_t size, enet_uint32 
   case kChallenge:
     OnChallenge(body, length, now);
     break;
+  case kSealClock:
+    OnSealClock(body, length, now);
+    break;
   case kData: {
     if (length < 2)
       return;
@@ -939,7 +1023,7 @@ void RelayLink::BindHostId(enet_uint32 now) {
   }
   bytes.insert(bytes.end(), std::begin(raw), std::end(raw));
   AppendBe16(bytes, static_cast<std::uint16_t>(Same(m_hostAt, m_relay) ? 0 : m_relay.port));
-  const auto padded = Padded(std::move(bytes));
+  const auto padded = SealedForRelay(Padded(std::move(bytes))); // our host key
   SendTo(m_outer, m_hostAt, padded.data(), padded.size());
   m_hostBoundMs = now;
   m_hostBinding = true;
@@ -1210,6 +1294,9 @@ void RelayLink::OnError(std::uint8_t code) {
     break;
   case 9:
     Fail("the relay hosts as many sessions from your address as it may");
+    break;
+  case 10:
+    Fail(std::string(kRelayNoSeal));
     break;
   default:
     Fail("the relay refused us (error " + std::to_string(code) + ")");

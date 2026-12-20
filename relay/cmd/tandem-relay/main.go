@@ -3,6 +3,7 @@
 //
 //	tandem-relay serve [flags]   run the relay
 //	tandem-relay token           print a new host token
+//	tandem-relay seal-key        print a new seal key and its public half
 package main
 
 import (
@@ -43,13 +44,19 @@ func main() {
 		var t [relay.TokenSize]byte
 		_, _ = rand.Read(t[:])
 		fmt.Println(hex.EncodeToString(t[:]))
+	case "seal-key":
+		// The first line is the relay's (--seal-key's file), the second the
+		// players' (tandem.ini's relay_key).
+		private, public := relay.NewSealKey()
+		fmt.Println(hex.EncodeToString(private[:]))
+		fmt.Println(hex.EncodeToString(public[:]))
 	default:
 		usage()
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tandem-relay serve [flags] | tandem-relay token")
+	fmt.Fprintln(os.Stderr, "usage: tandem-relay serve [flags] | tandem-relay token | tandem-relay seal-key")
 	os.Exit(2)
 }
 
@@ -69,6 +76,10 @@ func serve(args []string) error {
 		"UDP address of the fleet's shared entrance (only redirects; needs --peers)")
 	httpAddr := fs.String("http", ":8080", "HTTP address for /healthz, /readyz, /metrics and /debug/vars")
 	tokensFile := fs.String("host-tokens", "/etc/tandem-relay/host-tokens", "file of hex host tokens, one per line")
+	sealFile := fs.String("seal-key", "/etc/tandem-relay/seal-key",
+		"file of the relay's seal key (the first line of tandem-relay seal-key): host tokens and keys may come sealed to it; none: they cannot")
+	fs.BoolVar(&cfg.SealedOnly, "sealed-only", env("TANDEM_RELAY_SEALED_ONLY", "") == "on",
+		"a host token counts only sealed (needs --seal-key)")
 	peers := fs.String("peers", env("TANDEM_RELAY_PEERS", ""),
 		"every replica's public address (ip:port), in shard order, comma-separated")
 	shard := fs.String("shard", env("TANDEM_RELAY_SHARD", "0"),
@@ -136,6 +147,15 @@ func serve(args []string) error {
 	}
 	if cfg.TrustedProxies, err = parsePrefixes("trusted-proxies", *trusted); err != nil {
 		return err
+	}
+	if *sealFile != "" {
+		key, err := readSealKey(*sealFile)
+		switch {
+		case err == nil:
+			cfg.SealKey = &key
+		case !errors.Is(err, os.ErrNotExist):
+			return err
+		}
 	}
 	if err := cfg.Validate(); err != nil {
 		return err
@@ -247,6 +267,11 @@ func serve(args []string) error {
 		"udp", direct[0].LocalAddr().String(), "readers", len(direct), "http", listener.Addr().String(),
 		"host_tokens", len(cfg.HostTokens),
 	}
+	// The players' relay_key (public): none, nothing comes sealed.
+	if cfg.SealKey != nil {
+		public, _ := relay.SealPublic(*cfg.SealKey)
+		attrs = append(attrs, "seal_key", hex.EncodeToString(public[:]), "sealed_only", cfg.SealedOnly)
+	}
 	if len(cfg.Peers) > 0 {
 		attrs = append(attrs, "shard", cfg.Shard, "replicas", len(cfg.Peers), "self", cfg.Peers[cfg.Shard].String())
 	}
@@ -344,4 +369,20 @@ func readTokens(path string) ([][relay.TokenSize]byte, error) {
 		tokens = append(tokens, [relay.TokenSize]byte(raw))
 	}
 	return tokens, scanner.Err()
+}
+
+// readSealKey reads a seal key's file: 64 hex digits, the first line of
+// tandem-relay seal-key.
+func readSealKey(path string) ([relay.SealKeySize]byte, error) {
+	var key [relay.SealKeySize]byte
+	text, err := os.ReadFile(path)
+	if err != nil {
+		return key, err
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(string(text)), "\n")
+	raw, err := hex.DecodeString(strings.TrimSpace(line))
+	if err != nil || len(raw) != relay.SealKeySize {
+		return key, fmt.Errorf("%s: a seal key is %d hex bytes (tandem-relay seal-key)", path, relay.SealKeySize)
+	}
+	return [relay.SealKeySize]byte(raw), nil
 }

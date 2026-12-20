@@ -408,7 +408,7 @@ value)`: the plugin checks it with tandem.ini's own parser
   `Name-Ask`) and a refusal why (`Name-Invalid`); `tandem.ini`'s parser
   checks it (`names::Clean`) and saves it trimmed.
 - **Only these keys** (`settings::IsEditable`: the rows, the `IniKeys`
-  and `relay_token` for `coop set`, and two saved for the menu:
+  and `relay_token`, `relay_key` for `coop set`, and two saved for the menu:
   `code_salt`, `last_address`): never `role`, `address`, `port` or
   `join`, which the co-op menu chooses, nor the test harness's keys;
   `TANDEM_PORT` and `TANDEM_CONFIG` keep working (the page writes the

@@ -738,7 +738,8 @@ RRGGBB[,RRGGBB][@HUE]` gives the car a custom paint (`CarPaint`: its
   its end, `--play-offset X,Y,Z` moves it. `tandem-peer play-info FILE`
   says what a recording holds and where it starts.
 - `--relay HOST[:PORT]` (any mode): as host, also reachable through that
-  relay (`--relay-token` if it needs one), logging `join code K7Q-2M9`; as
+  relay (`--relay-token` if it needs one, `--relay-key HEX` to seal its
+  registrations to the relay's key, relay.md, "Sealed requests"), logging `join code K7Q-2M9`; as
   guest, `join --code K7Q-2M9 --relay …` joins by code, and `join ADDRESS
 --code … --relay …` tries ADDRESS first (`tests/relay_loopback.sh`).
   `--host-key HEX` (32 hex digits; host, with `--relay`): binds that host

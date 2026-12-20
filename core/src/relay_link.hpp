@@ -162,6 +162,11 @@ private:
   std::uint64_t m_powNonce{};
   void OnChallenge(const std::uint8_t *body, std::size_t length, enet_uint32 now);
   void Solve(enet_uint32 now);
+  // Host with a relay key: a request sealed to it (as is without one), its
+  // stamp our clock plus what the relay's SealClock told us it is ahead.
+  std::vector<std::uint8_t> SealedForRelay(std::vector<std::uint8_t> request) const;
+  void OnSealClock(const std::uint8_t *body, std::size_t length, enet_uint32 now);
+  std::int64_t m_sealClockAhead{};
   ENetSocket m_outer{ENET_SOCKET_NULL};
   RelaySecret m_secret{};
   bool m_haveSecret{};

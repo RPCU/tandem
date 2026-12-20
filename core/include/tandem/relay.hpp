@@ -28,6 +28,8 @@
 // The relay path stays registered, and takes the traffic back as soon as
 // the direct one goes silent.
 
+#include "tandem/seal.hpp"
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -47,6 +49,9 @@ inline constexpr std::string_view kRelayNoSession =
 // set: invite only, or full).
 inline constexpr std::string_view kRelayHostNotOpen =
     "the host is not open to a join by its ID (invite only, or full)";
+// ...and a host's sealed registration to a relay with no seal key (ErrNoSeal).
+inline constexpr std::string_view kRelayNoSeal =
+    "the relay takes nothing sealed: relay_key in tandem.ini names no key of its";
 
 using RelaySecret = std::array<std::uint8_t, 16>;
 using RelayToken = std::array<std::uint8_t, 32>;
@@ -84,6 +89,15 @@ std::optional<std::string> NormalizeJoinCode(std::string_view text);
 std::string DisplayJoinCode(std::string_view code);
 // A host token as tandem-relay prints it: 64 hex digits.
 std::optional<RelayToken> ParseRelayToken(std::string_view hex);
+// A 64-byte request sealed to a relay's seal key (tandem.ini's relay_key;
+// docs/architecture/relay.md, "Sealed requests"; relay.SealRequest's twin):
+// an ephemeral key from `random`, the stamp (seconds, the relay's clock as
+// we know it). None: a key that gives the all-zero secret.
+inline constexpr std::size_t kSealedRelaySize = 5 + 32 + 4 + 64 + 16;
+std::optional<std::vector<std::uint8_t>> SealRelayRequest(const Key32 &relayKey,
+                                                          const Key32 &random,
+                                                          std::span<const std::uint8_t> request,
+                                                          std::uint32_t stamp);
 // "name[:port]" (default port kDefaultRelayPort); false when malformed.
 bool ParseRelayAddress(std::string_view text, std::string &name, std::uint16_t &port);
 
@@ -111,6 +125,10 @@ struct RelayOptions {
   std::vector<std::string> more;
   // Host: one of the relay's host tokens (zeros for a relay open to any host).
   RelayToken token{};
+  // Host: the relay's seal key (tandem.ini's relay_key, one for its whole
+  // network): our registrations and host ID binding go sealed to it. None:
+  // in the clear.
+  std::optional<Key32> relayKey;
   // Guest: the session's secret when known (joined before), else its code.
   // With both, a secret the relay no longer knows falls back to the code.
   std::optional<RelaySecret> secret;

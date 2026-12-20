@@ -12,7 +12,7 @@ declare -A value=(
   ["--record"]=x.rec ["--replay"]=x.rec ["--hit-npcs"]=2 ["--pause-at"]=10 ["--pause-for"]=3
   ["--grab-npcs"]=5 ["--carry-npcs"]=5 ["--hold-npcs"]=5
   ["--relay"]=relay.example.org:27460 ["--code"]=k7q-2m9
-  ["--relay-token"]=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
+  ["--relay-token"]=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff ["--relay-key"]=8dca5ca6062f1c8480d16aa45c440b5f2f0848d5b08c2db1e5a3a92900f35a6d
   ["--host-key"]=00112233445566778899aabbccddeeff ["--host-invite"]=--check
   ["--seal"]=off ["--seal-key"]=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff ["--seal-pin"]=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
   ["--hack-npcs"]=4 ["--hack-action"]=QuickHack.BlindHack ["--hack-effect"]=BaseStatusEffect.Blind

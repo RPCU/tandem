@@ -957,6 +957,51 @@ TEST_SUITE("relay") {
     CHECK(guest->IsJoined());
   }
 
+  TEST_CASE("a host token sealed to the relay's key: registered, its code kept, its ID bound") {
+    NEEDS_RELAY(relay);
+    const char *key = std::getenv("TANDEM_RELAY_KEY");
+    const char *token = std::getenv("TANDEM_RELAY_TOKEN");
+    if (!key || !token) {
+      MESSAGE("TANDEM_RELAY_KEY or TANDEM_RELAY_TOKEN unset: skipped");
+      return;
+    }
+    auto sealed = *relay;
+    sealed.relayKey = net::ParseSealKey(key);
+    sealed.token = *net::ParseRelayToken(token);
+    sealed.keepCode = true;
+    sealed.codeSalt = 77;
+    sealed.hostKey = net::HostKey{7, 7, 7};
+    sealed.hostOpen = true;
+    REQUIRE(sealed.relayKey);
+    std::string error;
+    auto host = Endpoint::Host({"host"}, NextPort(), error, {}, sealed);
+    REQUIRE_MESSAGE(host, error);
+    CHECK(CodeOf(*host).size() == net::kJoinCodeSize);
+    CHECK(host->Relay()->codeKept);
+    REQUIRE(Pump({host.get()}, [&](std::size_t, const auto &) {
+      return host->Relay()->hostBound == net::HostPresence::Joinable;
+    }));
+    auto byCode = *relay;
+    byCode.code = host->Relay()->code;
+    auto guest = Endpoint::Join({"guest"}, JoinTarget{.relay = byCode}, error);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(AllJoined({host.get(), guest.get()}));
+
+    // Another key than the relay's: it opens nothing, so nothing answers.
+    auto wrong = sealed;
+    wrong.relayKey = net::KeyPairOf(net::RandomKey()).pub;
+    wrong.keepCode = false;
+    wrong.hostKey.reset();
+    auto lost = Endpoint::Host({"host"}, NextPort(), error, {}, wrong);
+    REQUIRE_MESSAGE(lost, error);
+    CHECK_FALSE(Pump(
+        {lost.get()},
+        [&](std::size_t, const auto &) {
+          return lost->Relay() && lost->Relay()->state == net::RelayStatus::State::Ready;
+        },
+        1500ms, false));
+  }
+
   TEST_CASE("a kept code with no token: an open host keeps it by its host key") {
     NEEDS_RELAY(relay);
     std::string error;
@@ -987,6 +1032,41 @@ TEST_SUITE("relay") {
     REQUIRE_MESSAGE(stranger, error);
     CHECK(CodeOf(*stranger) != kept);
   }
+}
+
+TEST_CASE("relay: a sealed registration as the relay builds it") {
+  // seal_test.go's TestSealKnownAnswer: the same keys, request and stamp give
+  // the same datagram (its SHA-256 below).
+  const auto keyOf = [](std::string_view label) {
+    const auto digest =
+        net::Sha256({reinterpret_cast<const std::uint8_t *>(label.data()), label.size()});
+    net::Key32 key{};
+    std::copy(digest.begin(), digest.end(), key.begin());
+    return key;
+  };
+  const auto relay = net::KeyPairOf(keyOf("tandem relay seal test: relay"));
+  CHECK(net::SealKeyText(relay.pub) ==
+        "8dca5ca6062f1c8480d16aa45c440b5f2f0848d5b08c2db1e5a3a92900f35a6d");
+  // RegisterHost(secret {9, 9, 9}, token {1, 2, 3}), padded to 64.
+  std::vector<std::uint8_t> request{'T', 'N', 'R', '1', 1, 9, 9, 9};
+  request.resize(5 + 16);
+  request.insert(request.end(), {1, 2, 3});
+  request.resize(64);
+  const auto sealed = net::SealRelayRequest(relay.pub, keyOf("tandem relay seal test: ephemeral"),
+                                            request, 1'800'000'000);
+  REQUIRE(sealed);
+  CHECK(sealed->size() == net::kSealedRelaySize);
+  net::Key32 digest{};
+  const auto sum = net::Sha256(*sealed);
+  std::copy(sum.begin(), sum.end(), digest.begin());
+  CHECK(net::SealKeyText(digest) ==
+        "5f300e3974963108491f62ce4fd372aaf1d950150351577fd35897a1b930118f");
+  // A fresh ephemeral key each time: never the same datagram twice.
+  CHECK(*net::SealRelayRequest(relay.pub, net::RandomKey(), request, 1) !=
+        *net::SealRelayRequest(relay.pub, net::RandomKey(), request, 1));
+  // A low-order key (all zeros) gives the all-zero secret: refused.
+  CHECK_FALSE(net::SealRelayRequest(net::Key32{}, net::RandomKey(), request, 1));
+  CHECK_FALSE(net::SealRelayRequest(relay.pub, net::RandomKey(), {request.data(), 63}, 1));
 }
 
 TEST_CASE("an open host's keep secret is the relay's (relay.KeepSecret)") {

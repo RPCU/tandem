@@ -592,8 +592,8 @@ bool Runtime::JoinByCode(std::string_view text) {
 namespace {
 // What a running session was set up with: changed for the next one.
 bool ForTheNextSession(std::string_view key) {
-  return key == "name" || key == "relay" || key == "relay_token" || key == "story" ||
-         key == "time_host" || key == "code";
+  return key == "name" || key == "relay" || key == "relay_token" || key == "relay_key" ||
+         key == "story" || key == "time_host" || key == "code";
 }
 } // namespace
 

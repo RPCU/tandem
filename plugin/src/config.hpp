@@ -17,6 +17,8 @@
 //                        ; it is V
 //   relay = relay.example.org:27460  ; tandem-relay: NAT fallback, join codes
 //   relay_token = <64 hex>           ; host: one of the relay's host tokens
+//   relay_key = <64 hex>             ; the relay's seal key (public): the token
+//                                    ; and host key go sealed to it
 //   join = K7Q-2M9       ; join: the host's join code (through the relay;
 //                        ; `address`, when written, is tried first)
 //   puppet_female = Character.TandemPuppetWa
@@ -191,6 +193,9 @@ struct Config {
   std::string relay;
   std::uint16_t relayPort{net::kDefaultRelayPort};
   net::RelayToken relayToken{};
+  // The relay's seal key, public (relay.md, "Sealed requests"): none, a
+  // host's token and host key go in the clear.
+  std::optional<net::Key32> relayKey;
   std::string joinCode;
   // More relays (`relay = a, b, c`): "name[:port]" each, after the first.
   std::vector<std::string> relayMore;
