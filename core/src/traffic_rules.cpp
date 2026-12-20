@@ -16,10 +16,9 @@ bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known) {
   return (owns || racer) && !held && !away && !known;
 }
 
-bool Shareable(bool wheeled, bool av, bool metro, bool policeClass, bool police, bool avs,
-               bool playerVehicle, bool managed, bool taken) {
-  const bool policeAv = avs && av && !metro && (policeClass || police);
-  return (wheeled || policeAv) && !playerVehicle && !managed && !taken;
+bool Shareable(bool wheeled, bool av, bool metro, bool avs, bool playerVehicle, bool managed,
+               bool taken) {
+  return (wheeled || (avs && av && !metro)) && !playerVehicle && !managed && !taken;
 }
 
 bool Waits(bool racer, bool waiting, float nearest, float waitingNear) {

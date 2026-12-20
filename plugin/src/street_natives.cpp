@@ -414,10 +414,9 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool MayAnnounce(bool owns, bool racer, bool held, bool away, bool known) {
     return traffic::MayAnnounce(owns, racer, held, away, known);
   }
-  static bool Shareable(bool wheeled, bool av, bool metro, bool policeClass, bool police, bool avs,
-                        bool playerVehicle, bool managed, bool taken) {
-    return traffic::Shareable(wheeled, av, metro, policeClass, police, avs, playerVehicle, managed,
-                              taken);
+  static bool Shareable(bool wheeled, bool av, bool metro, bool avs, bool playerVehicle,
+                        bool managed, bool taken) {
+    return traffic::Shareable(wheeled, av, metro, avs, playerVehicle, managed, taken);
   }
   static bool Waits(bool racer, bool waiting, float nearest, float waitingNear) {
     return traffic::Waits(racer, waiting, nearest, waitingNear);

@@ -741,14 +741,27 @@ Built in this change:
    `--mode region --region-cars N [--region-driver] [--region-chase]`;
    scenario `wheels-guest-area`.
 
-Not built, in the order I would do them:
+- **AVs** are shared as the cars are (`traffic::Shareable`, since
+  2026-12-20; not yet run in game): the police's (the MaxTac AV,
+  `police.md` item 5), a quest's, any but the NCART. One the sectors place
+  has a static id: the others take their own instance of it as its body
+  (as a parked car, "Parked cars by their world ids" above), so it is
+  never doubled; a spawned one is a proxy on its owner's stream, moved as
+  every vehicle another game runs (one function for every class of
+  `vehicleBaseObject`, `vehicles.md`). What our game removes where another
+  runs the street stays cars and bikes (`OneSided`, `HeldBack`).
+- **The probes** this list began with (research §13.34, §13.70) are
+  answered: density 0 does not stop a game's traffic ("One street, one
+  game's vehicles" removes it instead), per-frame teleports gave way to the
+  kinematic body (`vehicles.md`, measured 2026-11-22/23), a crowd car held
+  in its lane (`TandemHold`) and a woken proxy joining traffic
+  (`TandemDriveOn`) are the hand-over's ("No pop, no duplicate" above).
+  Left to see in game: a proxy's wheels turning (`vehicles.md`, "Not the
+  default").
 
-- **Probes first** (research §13.34, §13.70): parked crowd cars under
-  density 0, the cost of 30–40 teleports a frame, a wheel-turning proxy, a
-  given crowd car held in its lane (`TandemHold`), a woken proxy joining
-  traffic (`TandemDriveOn`).
-- AVs (but the police's: the MaxTac AV is shared, `police.md` item 5) and
-  the rest that is not a car or a bike are left to each game.
+Not built:
+
+- The rest that is not a car, a bike or an AV is left to each game.
 - A game's own crowd cars where another game runs the street are held
   back (never announced there) and kept from spawning (`regions.md` §6,
   "The overlap, held back": `overlap`, `overlap_despawn`) and removed
