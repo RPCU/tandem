@@ -195,6 +195,10 @@ void CheckInstallation(tandem::plugin::Runtime &runtime, const std::filesystem::
     log::Warn("startup check: {}", warning);
   for (const auto &problem : found.startup.problems)
     log::Error("startup check: {}", problem);
+  // A newer game than kGame: not refused, said (milestone 12). The engine's
+  // startup checks (CheckAccess) decide what of it runs.
+  if (!found.startup.unverified.empty())
+    Degradations::Get().Start("game version", found.startup.unverified);
   if (found.startup.Blocked() && !runtime.config.compat)
     log::Warn("startup check: ignored (compat = off in tandem.ini)");
 }
@@ -440,8 +444,9 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo *info) {
   // Any game version: RED4ext would leave a plugin made for another patch
   // out without a word in game, and our scripts would then call natives
   // that are not there. We load, check the version ourselves
-  // (CheckInstallation, against the same file version RED4ext compares)
-  // and stay inert with a message in the co-op menu.
+  // (CheckInstallation, against the same file version RED4ext compares):
+  // inert with a message in the co-op menu on an older game, behind the
+  // engine's startup checks on a newer one (the `game version` state).
   info->runtime = RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT;
   info->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
 }

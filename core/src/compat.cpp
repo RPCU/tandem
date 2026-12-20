@@ -102,11 +102,21 @@ Startup Check(const Facts &facts) {
   if (!facts.game)
     out.warnings.push_back(std::format(
         "tandem could not read the game's version (it is built for patch {})", kGamePatch));
-  else if (*facts.game != kGame)
+  else if (*facts.game < kGame || facts.game->a != kGame.a)
+    // An older game, or another generation of the engine: its scripts lack
+    // names ours use, its data what the release reads. Refused.
     out.problems.push_back(std::format(
         "This tandem is built for Cyberpunk 2077 patch {} ({}); this game is {}. Co-op is off: "
         "install the tandem release made for your game.",
         kGamePatch, Format(kGame), Format(*facts.game)));
+  else if (*facts.game != kGame) {
+    // A newer patch: the startup self-checks decide, feature by feature.
+    out.unverified = std::format(
+        "this game ({}) is newer than patch {} ({}), the one this tandem was checked against: "
+        "each engine feature runs only if its startup check passes",
+        Format(*facts.game), kGamePatch, Format(kGame));
+    out.warnings.push_back(out.unverified);
+  }
 
   for (const auto &need : kRequirements) {
     const auto found = std::ranges::find(facts.mods, need.name, &Found::name);
