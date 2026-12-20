@@ -86,6 +86,14 @@ struct Step {
 // once, no 0, at most kMaxOpenWorldDone).
 std::vector<std::uint32_t> DoneOf(std::span<const Seen> ours);
 
+// A pin of the host's world that shows only while its activity runs and
+// has no phase (Dogtown's airdrops, El Capitan's car deliveries: research
+// story.md §13.168): sent where it stands (OpenWorldDone.active).
+bool IsRunningPin(std::int32_t variant, std::string_view folder);
+// Those the host's world shows now, said one way: no marker 0, nothing not
+// where it stands, sorted by marker, each once, at most kMaxOpenWorldActive.
+std::vector<proto::OpenWorldActive> ActiveOf(std::vector<proto::OpenWorldActive> pins);
+
 // The phase the host's world gives our pin: done there, done; done here but
 // open there, discovered (it is there to play, with the host's game running
 // it); else our own.
@@ -156,12 +164,18 @@ public:
   // Ours the player tracked when we set them done: tracked again at the
   // put-back.
   const std::set<std::uint32_t> &Untracked() const { return m_untracked; }
+  // The host's running pins (its airdrops) to show on our map: the host's
+  // word while its world leads where we stand (`mirrored`), else none.
+  std::vector<proto::OpenWorldActive> Active(bool mirrored) const {
+    return mirrored ? m_active : std::vector<proto::OpenWorldActive>{};
+  }
 
 private:
   std::vector<Step> Release();
   Step Back(std::uint32_t marker, std::uint8_t own);
 
   std::vector<std::uint32_t> m_host;
+  std::vector<proto::OpenWorldActive> m_active;
   bool m_heard{};
   std::map<std::uint32_t, std::uint8_t> m_ours;
   std::set<std::uint32_t> m_untracked;

@@ -6,6 +6,7 @@
 #include "tandem/elsewhere.hpp"
 #include "tandem/names.hpp"
 #include "tandem/npcs.hpp"
+#include "tandem/openworld.hpp"
 #include "tandem/play.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/progress.hpp"
@@ -4602,6 +4603,7 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
     set.erase(std::unique(set.begin(), set.end()), set.end());
     if (set.size() > proto::kMaxOpenWorldDone)
       set.resize(proto::kMaxOpenWorldDone);
+    done->active = openworld::ActiveOf(std::move(done->active));
     if (!m_story.Note(message))
       return;
     Broadcast(message);

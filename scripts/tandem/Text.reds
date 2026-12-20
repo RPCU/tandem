@@ -775,6 +775,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Race-Standings", "Race");
     this.Text("Tandem-Race-Npc", "Racer {1}");
     this.Text("Tandem-Race-Checkpoint", "Checkpoint {1}");
+    this.Text("Tandem-OpenWorld-HostRunning", "{1}'s activity");
     this.Text("Tandem-Race-Out", "out");
     this.Text("Tandem-Activities-CantNow", "{1} can't skip time right now");
     this.Text("Tandem-Activities-Declined", "{1} declined");
@@ -1459,6 +1460,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Race-Standings", "Course");
     this.Text("Tandem-Race-Npc", "Pilote {1}");
     this.Text("Tandem-Race-Checkpoint", "Point de passage {1}");
+    this.Text("Tandem-OpenWorld-HostRunning", "Activité de {1}");
     this.Text("Tandem-Race-Out", "abandon");
     this.Text("Tandem-Activities-CantNow", "{1} ne peut pas passer le temps pour l'instant");
     this.Text("Tandem-Activities-Declined", "{1} a refusé");

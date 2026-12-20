@@ -1281,7 +1281,8 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::WorldPrefabs>) {
           inRange = m.prefabs.size() <= p::kMaxWorldPrefabs;
         } else if constexpr (std::is_same_v<M, p::OpenWorldDone>) {
-          inRange = m.markers.size() <= p::kMaxOpenWorldDone;
+          inRange =
+              m.markers.size() <= p::kMaxOpenWorldDone && m.active.size() <= p::kMaxOpenWorldActive;
         } else if constexpr (std::is_same_v<M, p::HostWorld>) {
           // Indices in the catalogue both games compile in (hostworld.hpp),
           // each fact said non-zero, an entry's phase among its own.
@@ -2401,6 +2402,14 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
                 break;
               }
           m_openWorld = now;
+          // A running pin (an airdrop) has no phase: it is never done too.
+          for (const auto &pin : m.active)
+            if (now.contains(pin.marker)) {
+              Add("story.active-done",
+                  std::format("the host's open-world pin {:#x} said running and done at once",
+                              pin.marker));
+              break;
+            }
         } else if constexpr (std::is_same_v<M, p::HostCard>) {
           // One host, one ID: the same card again changes nothing. (No ID
           // at all is value.range.)

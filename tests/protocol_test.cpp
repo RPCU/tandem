@@ -1000,6 +1000,23 @@ TEST_CASE("the host's world nodes survive encoding, are a story message, and are
 TEST_CASE("open-world activities done survive encoding and are a story message") {
   RoundTrips(OpenWorldDone{.player = 1, .markers = {0x10, 0x8f3a5c2eU}});
   RoundTrips(OpenWorldDone{.player = 1});
+  RoundTrips(OpenWorldDone{.player = 1,
+                           .markers = {0x10},
+                           .active = {{.marker = 0x20, .position = {-1811.f, -2326.f, 40.5f}},
+                                      {.marker = 0x8f3a5c2eU, .position = {1.f, 2.f, 3.f}}}});
+  // Its running pins: sorted, each once, no 0, where they stand, a few.
+  CHECK_FALSE(Decode(Encode(OpenWorldDone{.active = {{.marker = 2}, {.marker = 1}}})).has_value());
+  CHECK_FALSE(Decode(Encode(OpenWorldDone{.active = {{.marker = 1}, {.marker = 1}}})).has_value());
+  CHECK_FALSE(Decode(Encode(OpenWorldDone{.active = {{.marker = 0}}})).has_value());
+  CHECK_FALSE(Decode(Encode(OpenWorldDone{
+                         .active = {{.marker = 1, .position = {std::nanf(""), 0.f, 0.f}}}}))
+                  .has_value());
+  OpenWorldDone drops;
+  for (std::uint32_t i = 0; i <= kMaxOpenWorldActive; ++i)
+    drops.active.push_back({.marker = i + 1});
+  CHECK_FALSE(Decode(Encode(drops)).has_value());
+  drops.active.pop_back();
+  CHECK(Decode(Encode(drops)).has_value());
   CHECK(IsStory(OpenWorldDone{}));
   CHECK(ChannelOf(OpenWorldDone{}) == Channel::Event);
   CHECK(std::string(NameOf(OpenWorldDone{})) == "OpenWorldDone");

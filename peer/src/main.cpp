@@ -140,6 +140,7 @@
 #include "tandem/mods.hpp"
 #include "tandem/movement.hpp"
 #include "tandem/netcode.hpp"
+#include "tandem/openworld.hpp"
 #include "tandem/play.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/presence.hpp"
@@ -325,15 +326,16 @@ struct Options {
   // (AIQuickHackStatusEffect.HackingInterrupted on it for 2 s; -1: never).
   double hackInterruptSeconds{-1.0};
   int hackCarSeconds{0};
-  std::string storyFile;      // host: a scripted story (tools/scenarios/story-host.story)
-  std::string restrictions;   // host: story restrictions on its V (REC[,REC]), as steps
-  double restrictAt{2.0};     // ...this long after a guest is in
-  double restrictFor{0.0};    // ...lifted after this long (0: never)
-  std::string prefabs;        // host: its quests' world prefabs (REF[,REF], hex), as a step
-  std::string activities;     // host: its open-world activities done (HASH[,HASH], hex)
-  std::string hostWorld;      // host: its world's facts and story entries (FACT=V[,...][;I,...])
-  double activitiesAt{2.0};   // ...this long after a guest is in
-  std::string activitiesThen; // ...and this set later (--activities-then-at)
+  std::string storyFile;         // host: a scripted story (tools/scenarios/story-host.story)
+  std::string restrictions;      // host: story restrictions on its V (REC[,REC]), as steps
+  double restrictAt{2.0};        // ...this long after a guest is in
+  double restrictFor{0.0};       // ...lifted after this long (0: never)
+  std::string prefabs;           // host: its quests' world prefabs (REF[,REF], hex), as a step
+  std::string activities;        // host: its open-world activities done (HASH[,HASH], hex)
+  std::string hostWorld;         // host: its world's facts and story entries (FACT=V[,...][;I,...])
+  double activitiesAt{2.0};      // ...this long after a guest is in
+  std::string activitiesRunning; // ...with these running (HASH@X/Y/Z[,...]: its airdrops)
+  std::string activitiesThen;    // ...and this set later (--activities-then-at)
   double activitiesThenAt{0.0};
   int gates{-1};                 // our story gates (proto::kGate* bits), said once in session
   bool noFastTravel{};           // host: its quest blocks fast travel (kStoryNoFastTravel)
@@ -456,6 +458,9 @@ struct Options {
   // once the other side does.
   bool tradeOffer{false};
   bool tradeAccept{false};
+  // --race-join S: join every street race another game starts while it is
+  // on its grid, pass a checkpoint every S seconds once it runs.
+  double raceEvery{0.0};
   std::string tradeGive;
   int tradeMoney{0};
   int tradeAsks{0};
@@ -937,6 +942,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     done (their map pins' journal path hashes, hex), said\n"
          "                     --activities-at S after a guest is in (default 2); join: logs\n"
          "                     the host's set as heard\n"
+         "  --activities-running HASH@X/Y/Z[,...]  host: with --activities, its running\n"
+         "                     pins (Dogtown's airdrops: hex hash, where), none later\n"
          "  --activities-then HASH[,HASH] --activities-then-at S  host: its set later (one\n"
          "                     done with the guest: the guest credits it)\n"
          "  --host-world FACT=V[,FACT=V][;I[,I]]  host: its world (story.md, the host's\n"
@@ -1104,6 +1111,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --trade-offer      ask the first other player to trade, every 20 s until one\n"
          "                     trade is done; we agree once they do\n"
          "  --trade-accept     accept whoever asks us to trade; we agree once they do\n"
+         "  --race-join S      join every street race another game starts on its grid\n"
+         "                     (activities.md, \"Races\"), pass a checkpoint every S s once\n"
+         "                     it runs, finish at its last\n"
          "  --trade-give LIST  what we put on the table: RECORD[:N],... (Items.CommonMaterial1:2)\n"
          "  --trade-money N    the eddies we give\n"
          "  --trade-asks N     the eddies we ask for in return (a sale)\n"
@@ -1853,6 +1863,8 @@ Options Parse(int argc, char **argv) {
       options.tradeMoney = Number<int>(value);
     else if (flag == "--trade-asks")
       options.tradeAsks = Number<int>(value);
+    else if (flag == "--race-join")
+      options.raceEvery = Number<double>(value);
     else if (flag == "--drop-item")
       options.dropItem = std::string(value);
     else if (flag == "--loot-quest")
@@ -2365,6 +2377,8 @@ Options Parse(int argc, char **argv) {
       options.activities = value;
     } else if (flag == "--activities-at") {
       options.activitiesAt = Number<double>(value);
+    } else if (flag == "--activities-running") {
+      options.activitiesRunning = value;
     } else if (flag == "--activities-then") {
       options.activitiesThen = value;
     } else if (flag == "--activities-then-at") {
@@ -2833,9 +2847,10 @@ private:
 //   prefabs REF[,REF]|off        the world prefabs the host's quests have
 //                                loaded (node refs, hex); off: none
 //   gates N                      the host's story gates (proto::kGate* bits)
-//   activities HASH[,HASH]|off   the open-world activities the host's world
-//                                has done (map pins' journal path hashes,
-//                                hex); off: none
+//   activities HASH[,HASH]|off [HASH@X/Y/Z[,...]]   the open-world
+//                                activities the host's world has done (map
+//                                pins' journal path hashes, hex); off: none;
+//                                then its running pins (airdrops) and where
 //   hostworld FACT=V[,FACT=V][;I,I]|off  the host's world: catalogue facts
 //                                and story entries active (hostworld.hpp); off:
 //                                none (not `world`: that one is Elsewhere's)
@@ -3246,6 +3261,21 @@ std::optional<tandem::proto::Message> StoryMessage(const StoryStep &step, std::u
         }
       std::ranges::sort(set.markers);
       set.markers.erase(std::unique(set.markers.begin(), set.markers.end()), set.markers.end());
+      // Its running pins (airdrops): HASH@X/Y/Z[,HASH@X/Y/Z], hex hashes.
+      if (a.size() > 1 && !a[1].empty())
+        for (std::size_t start = 0; start <= a[1].size();) {
+          const auto comma = std::min(a[1].find(',', start), a[1].size());
+          const auto pin = a[1].substr(start, comma - start);
+          proto::OpenWorldActive running;
+          char at = 0, slash = 0, slash2 = 0;
+          std::istringstream in(pin);
+          in >> std::hex >> running.marker >> std::dec >> at >> running.position.x >> slash >>
+              running.position.y >> slash2 >> running.position.z;
+          if (!in.fail() && at == '@' && slash == '/' && slash2 == '/')
+            set.active.push_back(running);
+          start = comma + 1;
+        }
+      set.active = openworld::ActiveOf(std::move(set.active));
       return set;
     }
     if (step.verb == "gates" && !a.empty())
@@ -5300,6 +5330,78 @@ int main(int argc, char **argv) {
   auto nextVendorState = std::chrono::steady_clock::now();
   // Trade: our seat at the table, when we ask next, the trades done.
   tandem::trade::Seat tradeSeat;
+  // --race-join: the race we are in (activities.md, "Races"): whose, its
+  // number, the checkpoints passed and in all, when the next is passed.
+  struct {
+    tandem::proto::PlayerId starter{};
+    std::uint32_t race{};
+    std::uint16_t passed{}, checkpoints{};
+    bool joined{}, running{}, finished{};
+    std::chrono::steady_clock::time_point next{};
+  } racing;
+  const auto raceHeard = [&](const tandem::proto::Race &race) {
+    namespace proto = tandem::proto;
+    if (options.raceEvery <= 0.0 || race.player == endpoint->You())
+      return;
+    const bool ours = racing.joined && race.starter == racing.starter && race.race == racing.race;
+    if (race.kind == proto::RaceKind::Info && race.arg == proto::kRaceGrid && !ours) {
+      racing = {.starter = race.starter,
+                .race = race.race,
+                .checkpoints = race.checkpoints,
+                .joined = true};
+      endpoint->SendCombat(proto::Race{
+          .starter = race.starter, .race = race.race, .kind = proto::RaceKind::Join, .arg = 1});
+      Log("race: joined player {}'s race {} ({} checkpoints)", race.starter, race.race,
+          race.checkpoints);
+      return;
+    }
+    if (!ours)
+      return;
+    if (race.kind == proto::RaceKind::Seat && race.to == endpoint->You()) {
+      if (race.arg)
+        Log("race: seated in slot {}", race.arg);
+      else
+        Log("race: refused a seat");
+    } else if (race.kind == proto::RaceKind::Route && race.checkpoints > 0) {
+      racing.checkpoints = race.checkpoints;
+    } else if (race.kind == proto::RaceKind::Standings) {
+      for (const auto &entry : race.entries)
+        if (entry.who == endpoint->You())
+          Log("race: our place {} of {} ({} checkpoints{})", entry.place, race.entries.size(),
+              entry.checkpoint, entry.flags & proto::kRacerFinished ? ", finished" : "");
+    } else if (race.kind == proto::RaceKind::Info) {
+      if (race.checkpoints > 0)
+        racing.checkpoints = race.checkpoints;
+      if (race.arg == proto::kRaceRunning && !racing.running) {
+        racing.running = true;
+        racing.next = std::chrono::steady_clock::now() +
+                      std::chrono::milliseconds(static_cast<int>(options.raceEvery * 1000.0));
+        Log("race: player {}'s race {} runs", race.starter, race.race);
+      } else if (race.arg == proto::kRaceOver || race.arg == proto::kRaceAbandoned) {
+        Log("race: player {}'s race {} is {}", race.starter, race.race,
+            race.arg == proto::kRaceOver ? "over" : "abandoned");
+        racing = {};
+      }
+    }
+  };
+  // Each pass of the loop: the next checkpoint once its time came.
+  const auto raceTick = [&](std::chrono::steady_clock::time_point now) {
+    namespace proto = tandem::proto;
+    if (!racing.running || racing.finished || now < racing.next)
+      return;
+    racing.next = now + std::chrono::milliseconds(static_cast<int>(options.raceEvery * 1000.0));
+    ++racing.passed;
+    racing.finished = racing.checkpoints > 0 && racing.passed >= racing.checkpoints;
+    endpoint->SendCombat(proto::Race{.starter = racing.starter,
+                                     .race = racing.race,
+                                     .kind = proto::RaceKind::Progress,
+                                     .arg = static_cast<std::uint8_t>(racing.finished ? 1 : 0),
+                                     .checkpoint = racing.passed,
+                                     .metres = racing.finished ? 0.f : 150.f,
+                                     .timeUs = endpoint->HostNowUs()});
+    Log("race: checkpoint {} of {} passed{}", racing.passed, racing.checkpoints,
+        racing.finished ? ": finished" : "");
+  };
   auto nextTradeAsk = std::chrono::steady_clock::now() + std::chrono::seconds(5);
   int tradesDone = 0;
   const auto tradeSend = [&](const std::vector<tandem::proto::Message> &messages) {
@@ -5554,7 +5656,7 @@ int main(int argc, char **argv) {
   if (!options.activities.empty()) {
     story.push_back({.at = options.activitiesAt,
                      .verb = "activities",
-                     .args = {options.activities},
+                     .args = {options.activities, options.activitiesRunning},
                      .rest = options.activities});
     if (!options.activitiesThen.empty())
       story.push_back({.at = options.activitiesThenAt,
@@ -6196,6 +6298,8 @@ int main(int argc, char **argv) {
             } else if constexpr (std::is_same_v<E, tandem::events::Combat>) {
               Log("{}", DescribeCombat(e.message));
               namespace proto = tandem::proto;
+              if (const auto *race = std::get_if<proto::Race>(&e.message))
+                raceHeard(*race);
               // As the host of a replay: the strike by the game's rules
               // (100 health, 100 poise each), and what the guests see of it.
               if (const auto *strike = std::get_if<proto::NpcStrike>(&e.message);
@@ -7194,6 +7298,7 @@ int main(int argc, char **argv) {
     }
 
     const auto now = std::chrono::steady_clock::now();
+    raceTick(now);
     if (now >= nextSend) {
       nextSend += interval;
       if (nextSend < now)
