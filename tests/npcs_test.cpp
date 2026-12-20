@@ -445,6 +445,13 @@ TEST_CASE(
   CHECK(npcs::AdoptRefused(true, false, false));
   CHECK(npcs::AdoptRefused(false, true, false));
   CHECK(npcs::AdoptRefused(false, false, true));
+  // Another game's crowd NPC, free: it joins our crowd; anything else stays.
+  CHECK(npcs::JoinsCrowd(false, false, false, false, false));
+  CHECK_FALSE(npcs::JoinsCrowd(true, false, false, false, false));
+  CHECK_FALSE(npcs::JoinsCrowd(false, true, false, false, false));
+  CHECK_FALSE(npcs::JoinsCrowd(false, false, true, false, false));
+  CHECK_FALSE(npcs::JoinsCrowd(false, false, false, true, false));
+  CHECK_FALSE(npcs::JoinsCrowd(false, false, false, false, true));
   CHECK(npcs::KeepsSeat(true, true, true));
   CHECK_FALSE(npcs::KeepsSeat(false, true, true));
   CHECK_FALSE(npcs::KeepsSeat(true, false, true)); // the giver's own vehicle

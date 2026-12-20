@@ -151,6 +151,9 @@ struct TandemNpcRules : Red::IScriptable {
   static bool AdoptRefused(bool proxyDead, bool bodyDead, bool away) {
     return npcs::AdoptRefused(proxyDead, bodyDead, away);
   }
+  static bool JoinsCrowd(bool placed, bool story, bool fighting, bool seated, bool down) {
+    return npcs::JoinsCrowd(placed, story, fighting, seated, down);
+  }
   static bool KeepsSeat(bool seated, bool street, bool mine) {
     return npcs::KeepsSeat(seated, street, mine);
   }
@@ -349,6 +352,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(CarriesEffect);
   RTTI_METHOD(StoryNpc);
   RTTI_METHOD(AdoptRefused);
+  RTTI_METHOD(JoinsCrowd);
   RTTI_METHOD(KeepsSeat);
   RTTI_METHOD(RestoreEffect);
   RTTI_METHOD(RestoreTime);

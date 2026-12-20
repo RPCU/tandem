@@ -217,6 +217,10 @@ bool AdoptRefused(bool proxyDead, bool bodyDead, bool away) {
   return proxyDead || bodyDead || away;
 }
 
+bool JoinsCrowd(bool placed, bool story, bool fighting, bool seated, bool down) {
+  return !placed && !story && !fighting && !seated && !down;
+}
+
 bool KeepsSeat(bool seated, bool street, bool mine) { return seated && street && mine; }
 
 bool RestoreEffect(bool valid, bool worn) { return valid && !worn; }
