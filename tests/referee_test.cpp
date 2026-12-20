@@ -2779,7 +2779,7 @@ TEST_CASE("referee: a tag is outlined only for the players linked with its sende
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
   guest.Received(1, proto::Mark{.from = 2, .id = 1, .kind = proto::MarkKind::Spot}, 9 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.own-state-back"});
-  // A tag of a traffic vehicle or a player's car (58) from a linked
+  // A tag of a traffic vehicle or a player's car (55) from a linked
   // player; a target kind no version knows.
   guest.Received(1, proto::Link{.player = 3, .revision = 3, .mode = proto::LinkMode::Everyone},
                  10 * kSecond);

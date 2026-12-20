@@ -467,7 +467,7 @@ other's, before either ships). All on the Event channel.
 A target (`TargetRef`) is named the same in every game: a shared NPC by
 its `NpcId` (its proxy on a guest), a placed entity by its static
 `EntityID` hash, a player by id, a shared traffic vehicle by its
-`TrafficId` (`Traffic`, protocol 58), a player's car by that player
+`TrafficId` (`Traffic`, protocol 55), a player's car by that player
 (`Car`: the car it drives or left parked, ours on its game, a copy on
 every other: `TandemComms.VehicleRef`, `CarHere`). A receiver that does not find it, or finds
 it more than 15 m from the position that comes with it, shows the place.

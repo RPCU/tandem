@@ -106,7 +106,7 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    Dogtown's (2026-12-06) by the same classes as the city's. Left: running
    `openworld-guest`, `openworld-host` and `openworld-dogtown`. The host's
    running airdrops and car deliveries on a grouped guest's map
-   (`OpenWorldDone.active`, protocol 57; `story.md`, "Open-world
+   (`OpenWorldDone.active`, protocol 55; `story.md`, "Open-world
    activities"; not run in game).
 9. **Ambient** (rows 17, 21, 22, 24, 25, 30; 2026-12-11): built (protocol
    47, not run in game): the host's rain wetness on every guest

@@ -386,7 +386,7 @@ world with it`). A guest's driver who walked to its own crowd car held
   mode and is turned on, and is checked against its owner's every 2 s (the
   game sets a copy's lights up after it comes). `vehicle lamps [on|off|engine|mode|sync off]`.
 - **Lamps, horn and doors** are the owner's too, in each moving vehicle's
-  state (`TrafficEntry.lamps`, protocol 56: `kTrafficBrake`, `Reverse`,
+  state (`TrafficEntry.lamps`, protocol 55: `kTrafficBrake`, `Reverse`,
   `BlinkLeft`, `BlinkRight`, `Horn`, `DoorOpen << door`; a car at rest is
   said again at once when they change, `traffic::Budget`). The owner reads
   what its engine lit (`TandemStreet.ReadLamps`, `engine/lamps.cpp`:
