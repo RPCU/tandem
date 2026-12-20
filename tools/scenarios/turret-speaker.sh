@@ -23,7 +23,8 @@ read -r x y z _ <<<"$here"
 peer host --name far --mode region --region-far 400 --region-walk-at -1 --region-npcs 0 --body female
 expect 'in the session as player' 30
 expect 'regions: linked with nobody: our world is our own' 20
-peer2 join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --name beside \
+# The second mock joins the first, the host, here (the game joins it too).
+peer2 join 127.0.0.1:27450 --name beside \
   --mode region --region-at "$(awk -v x="$x" 'BEGIN { print x + 3 }'),$y,$z" --region-far 0 \
   --region-walk-at -1 --region-npcs 0 --body male --turret-seen "$turret@8"
 expect 'beside joined \(player [0-9]+' 30

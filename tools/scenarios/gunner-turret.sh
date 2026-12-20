@@ -12,7 +12,10 @@ take_car
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female \
   --gunner 5
 expect 'joined \(player [0-9]+' 20
-expect 'wheels: our car is ' 30
+# Our car as the wheels know it: "our car is" is said once per car, not
+# again for the same summoned car after an earlier scenario (2026-12-20).
+cmd wheels
+expect 'wheels: our car (Vehicle\.|<TDBID:)[^ ]* \(health' 10
 # It asks for our gun: ours to give.
 expect_peer 'gunner: the seat is ours' 30
 expect 'wheels: vehicle 1: gunner [0-9]+' 10
