@@ -1427,3 +1427,28 @@ Follows §13.330. Functions by address-library hash (2.51 address).
   +0x2C0, the gear and +0xB42; a proxy gets the brake lamps call and the
   lamps call as the engine makes them, its horn and doors by script.
 
+### 13.401 A vehicle's glass: the scripts' way to break a pane, none to read one (2026-12-20, the 2.51 exe and scripts read; not run)
+
+- **Breaking**: `VehicleGlassDestructionEvent { glassName }` (RTTI
+  `vehicleGlassDestructionEvent`, 0x48 bytes, `glassName` +0x40) queued on
+  the vehicle breaks the pane whose component is that name: vanilla's
+  `VehicleComponent.DestroyRandomWindow` (a damage stage, final-2.51.reds
+  64755) names one of the record's `Destruction().Glass()`
+  (`VehicleDestructibleGlass_Record`: `Component`, `Effect`, `Broken`,
+  `GridCells`, `Threshold`, `IsWindshield`), and
+  `OnVehicleQuestWindowDestructionEvent` (65890) a quest's
+  (`vehicleQuestWindowDestruction`: `window_f`, `_fl`, `_fr`, `_bl`, `_br`,
+  `_b`). [2.51-offline]
+- **Only scripts make that event**: its vtable (`0x144817138`) is
+  referenced by the RTTI constructor alone (`0x1425C6320`), its class
+  getter (`0x1425B9D30`) by its registration alone, its names by RTTI
+  alone; no code holds its CName hash. A pane a bullet or a crash breaks
+  goes another way inside the engine, not found (the record's `GridCells`
+  and `Threshold` suggest the destruction grid, §13.330, untraced; the
+  grid's render update `0x1426D34F0` walks mesh components, no glass).
+  No script reads a pane's state. [2.51-offline]
+- So a copy can break the pane its owner names, but the owner's game
+  cannot tell which pane its engine broke: inventory 23 needs that read
+  found (the engine's glass break, or the component it hides) or measured
+  in game.
+
