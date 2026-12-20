@@ -61,6 +61,7 @@ add_library(tandem_core STATIC
   src/compat.cpp
   src/degraded.cpp
   src/degraded_rules.cpp
+  src/natives_contract.cpp
   src/notices.cpp
   src/mods.cpp
   src/report.cpp

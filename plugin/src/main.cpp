@@ -27,6 +27,7 @@
 #include "observer.hpp"
 #include "recording.hpp"
 #include "runtime.hpp"
+#include "scripts_check.hpp"
 #include "stall.hpp"
 #include "story.hpp"
 #include "threads.hpp"
@@ -130,6 +131,13 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
     // And, once checked, what of the exception file this game's data lacks.
     if (tandem::plugin::engine::AccessChecked())
       tandem::plugin::ResolveExceptions();
+  }
+  // Once, at the first frame: the installed scripts' natives against ours
+  // (a stale r6/scripts/tandem beside a new DLL: scripts_check.hpp).
+  static bool s_nativesChecked = false;
+  if (!s_nativesChecked) {
+    s_nativesChecked = true;
+    tandem::plugin::CheckInstalledNatives(tandem::plugin::Runtime::Get().installation.game);
   }
   // Golden traces (tandem.ini golden = on): the engine boundary's layout
   // check once our scripts are registered, then it records.

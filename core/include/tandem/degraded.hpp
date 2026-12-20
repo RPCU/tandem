@@ -141,4 +141,27 @@ Notice NoticeOf(bool other, bool over, bool fallback, bool chosen);
 // An entry of ours that ends the session: a core feature gone off while we
 // play (not chosen, not a fallback, not back).
 bool EndsSession(bool core, bool chosen, bool over, bool fallback, bool other);
+
+// Notices on a bad day (degradations.md, "Notices"): at most kBurst batches
+// told one by one within kBurstWindowUs; past them, everything queued is
+// told once as a count (the status panel lists it), then nothing until the
+// window has passed. A batch that ends the session is never held back.
+inline constexpr std::size_t kBurst = 3;
+inline constexpr std::uint64_t kBurstWindowUs = 60'000'000;
+enum class Pace : std::uint8_t {
+  One = 0,     // the next batch, as before
+  Summary = 1, // everything queued, as a count
+  Quiet = 2,   // nothing now (Pacer::QuietUntil)
+};
+class Pacer {
+public:
+  // Something is queued at `nowUs`; `endsSession`: a batch of it does.
+  Pace Next(std::uint64_t nowUs, bool endsSession);
+  std::uint64_t QuietUntil() const { return m_quietUntilUs; }
+  void Reset();
+
+private:
+  std::vector<std::uint64_t> m_saidUs; // the batches told within the window
+  std::uint64_t m_quietUntilUs{};
+};
 } // namespace tandem::degraded

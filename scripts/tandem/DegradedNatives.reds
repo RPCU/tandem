@@ -19,6 +19,7 @@ public native struct TandemDegradedEntry {
   native let chosen: Bool;
   native let fallback: Bool;
   native let over: Bool;
+  native let many: Bool;
   native let count: Int32;
 }
 
