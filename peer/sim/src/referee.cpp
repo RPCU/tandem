@@ -55,6 +55,10 @@ TANDEM_SAID_BY(Host, WorldRewound)
 TANDEM_SAID_BY(Host, PlayerAway)
 // A ledger death's body at rest: the host's, from its owner's CorpsePose.
 TANDEM_SAID_BY(Host, DeathPose)
+// Host migration: the host's word on who hosts if it vanishes; a guest's
+// card of how it could (session.md, "Host migration").
+TANDEM_SAID_BY(Host, Succession)
+TANDEM_SAID_BY(Guest, HeirCard)
 TANDEM_SAID_BY(Host, GameOver)
 TANDEM_SAID_BY(Host, Difficulty)
 TANDEM_SAID_BY(Host, Digest)
@@ -1533,6 +1537,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::DeathPose>) {
           // An entity, finite, 1 to 32 bodies.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::Succession>) {
+          // Nobody, or a guest's id of the range.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
                     m.levelGap <= p::kMaxLevelGap;
@@ -2415,6 +2422,19 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           }
           if (ids.size() > 1 + kMaxGuests)
             Add("roster.broken", std::format("{} players in the roster", ids.size()));
+        } else if constexpr (std::is_same_v<M, p::Succession>) {
+          // An heir in the roster and present, never the host; an address
+          // only with a port.
+          if (m.heir != p::kNoPlayer &&
+              (m.heir == m_hostPlayer || !m_players.contains(m.heir) || m_away.contains(m.heir)))
+            Add("succession.broken",
+                std::format("heir {} (host {}, {} the roster{})", m.heir, m_hostPlayer,
+                            m_players.contains(m.heir) ? "in" : "not in",
+                            m_away.contains(m.heir) ? ", away" : ""));
+          if ((m.ipv4 != 0) != (m.port != 0) || (m.heir == p::kNoPlayer && m.ipv4 != 0))
+            Add("succession.broken", std::format("heir {} at an address without a port, or the "
+                                                 "reverse",
+                                                 m.heir));
         } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
           // A guest of the roster: never the host, never ourselves (we are
           // here to hear it).

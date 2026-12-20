@@ -7,6 +7,7 @@
 // values, asks `TandemSessionRules` (plugin/src/coop_natives.cpp,
 // CoopNatives.reds) and does what they answer.
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -50,4 +51,16 @@ std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,
 inline constexpr float kJoinNewsAfter = 3.f;
 inline constexpr float kJoinNewsHostAfter = 0.5f;
 bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt);
+
+// Host migration (session.md, "Host migration"): of the guests present (not
+// away) that can host (a card with a port), the heir: one every other can
+// reach through the relay (a host ID) first, then one reached directly (an
+// address the host's link sees), the lowest id within each; 0 when none can.
+struct HeirCandidate {
+  std::uint8_t id{};
+  bool canHost{}; // its card has a port
+  bool relayed{}; // its card has a host ID
+  bool direct{};  // the host reaches it directly (not through a relay)
+};
+std::uint8_t Heir(const HeirCandidate *candidates, std::size_t count);
 } // namespace tandem::sessionrules

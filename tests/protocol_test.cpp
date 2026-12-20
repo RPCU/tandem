@@ -2726,3 +2726,23 @@ TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appe
   bad.yaw = NAN;
   CHECK_FALSE(Decode(Encode(bad)).has_value());
 }
+
+TEST_CASE("host migration's messages: reliable state, appended") {
+  const HeirCard card{.hostId = {1, 2, 3}, .port = 27450};
+  const Succession succession{.heir = 3, .hostId = {1, 2, 3}, .ipv4 = 0xC0000201, .port = 27450};
+  RoundTrips(card);
+  RoundTrips(succession);
+  RoundTrips(Succession{});                                          // nobody can host
+  CHECK(Message(card).index() == Message(PlayerAway{}).index() + 1); // appended
+  CHECK(Message(succession).index() == Message(card).index() + 1);
+  CHECK(kProtocolVersion >= 56);
+  CHECK(std::string_view(NameOf(card)) == "HeirCard");
+  CHECK(std::string_view(NameOf(succession)) == "Succession");
+  CHECK(ChannelOf(card) == Channel::Event);
+  CHECK(ChannelOf(succession) == Channel::Event);
+  CHECK_FALSE(tandem::consistency::IsOneShot(card));
+  CHECK_FALSE(tandem::consistency::IsOneShot(succession));
+  // The host is no heir; a player past the range neither.
+  CHECK_FALSE(Decode(Encode(Succession{.heir = 1})).has_value());
+  CHECK_FALSE(Decode(Encode(Succession{.heir = kMaxPlayerId + 1})).has_value());
+}

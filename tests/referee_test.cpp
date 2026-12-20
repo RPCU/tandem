@@ -3184,3 +3184,22 @@ TEST_CASE("referee: a player away keeps its place, its words over until it is ba
   host.Received(2, proto::PlayerAway{.player = 3}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
 }
+
+TEST_CASE("referee: the succession names a present guest; a card is a guest's word") {
+  auto guest = Guest();
+  guest.Received(1, proto::Succession{.heir = 3, .ipv4 = 0xC0000201, .port = 27450}, kSecond);
+  guest.Received(1, proto::Succession{.heir = 2}, kSecond); // ourselves: fine
+  guest.Received(1, proto::Succession{}, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::Succession{.heir = 5}, kSecond);                     // not in the roster
+  guest.Received(1, proto::Succession{.heir = 3, .ipv4 = 0xC0000201}, kSecond); // no port
+  guest.Received(1, proto::PlayerAway{.player = 3}, kSecond);
+  guest.Received(1, proto::Succession{.heir = 3}, kSecond); // away
+  CHECK(Rules(guest) ==
+        std::vector<std::string>{"succession.broken", "succession.broken", "succession.broken"});
+  auto host = Host();
+  host.Received(2, proto::HeirCard{.port = 27450}, kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::Succession{.heir = 3}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+}

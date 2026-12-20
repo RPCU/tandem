@@ -120,7 +120,9 @@ public class TandemText {
       "your game has no Phantom Liberty: tandem needs the expansion on every player's game",
       "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game",
       "our public address changed: registering anew on the relay",
-      "the session is full (its host takes fewer players)"
+      "the session is full (its host takes fewer players)",
+      "The host is gone: you host the session now",
+      "The host is gone: joining the player who hosts now"
     ];
     let keys = [
       "Reason-Full", "Reason-HostGone", "Reason-Unreachable", "Reason-Connecting",
@@ -140,7 +142,9 @@ public class TandemText {
       "Reason-NoExpansion",
       "Reason-HostNoExpansion",
       "Reason-RelayMoved",
-      "Reason-FullHost"
+      "Reason-FullHost",
+      "Session-MigratedHost",
+      "Session-MigratedJoin"
     ];
 
     let i = 0;
@@ -551,6 +555,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Full", "the session is full");
     this.Text("Tandem-Reason-FullMax", "the session is full (4 players at most)");
     this.Text("Tandem-Reason-FullHost", "the session is full (its host takes fewer players)");
+    this.Text("Tandem-Session-MigratedHost", "The host is gone: you host the session now");
+    this.Text("Tandem-Session-MigratedJoin", "The host is gone: joining the player who hosts now");
     this.Text("Tandem-Reason-Version", "your tandem and the host's are different releases: both players need the same one");
     this.Text("Tandem-Reason-NoExpansion", "your game has no Phantom Liberty: tandem needs the expansion on every player's game");
     this.Text("Tandem-Reason-HostNoExpansion", "the host's game has no Phantom Liberty: tandem needs the expansion on every player's game");
@@ -1271,6 +1277,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Full", "la session est complète");
     this.Text("Tandem-Reason-FullMax", "la session est complète (4 joueurs au plus)");
     this.Text("Tandem-Reason-FullHost", "la session est complète (son hôte prend moins de joueurs)");
+    this.Text("Tandem-Session-MigratedHost", "L'hôte est parti : vous hébergez la session maintenant");
+    this.Text("Tandem-Session-MigratedJoin", "L'hôte est parti : connexion au joueur qui héberge maintenant");
     this.Text("Tandem-Reason-Version", "votre tandem et celui de l'hôte sont deux versions différentes : les deux joueurs doivent installer la même");
     this.Text("Tandem-Reason-NoExpansion", "votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur");
     this.Text("Tandem-Reason-HostNoExpansion", "le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur");

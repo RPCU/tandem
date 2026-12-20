@@ -77,3 +77,21 @@ TEST_CASE("session rules: the welcome told again after a host's load is no news"
   CHECK_FALSE(JoinNews(1, true, 10.f, 10.f));
   CHECK_FALSE(JoinNews(1, true, 10.25f, 10.f));
 }
+
+TEST_CASE("session rules: the heir is reachable by everyone, the lowest id of the best way") {
+  using sessionrules::HeirCandidate;
+  // Nobody can host: no heir.
+  const HeirCandidate none[] = {{.id = 2}, {.id = 3, .relayed = true}};
+  CHECK(sessionrules::Heir(none, 2) == 0);
+  CHECK(sessionrules::Heir(nullptr, 0) == 0);
+  // Through the relay before directly; the lowest id among the relayed.
+  const HeirCandidate mixed[] = {{.id = 2, .canHost = true, .direct = true},
+                                 {.id = 4, .canHost = true, .relayed = true},
+                                 {.id = 3, .canHost = true, .relayed = true}};
+  CHECK(sessionrules::Heir(mixed, 3) == 3);
+  // Directly only: the lowest; one neither relayed nor direct is no heir.
+  const HeirCandidate direct[] = {{.id = 5, .canHost = true, .direct = true},
+                                  {.id = 2, .canHost = true},
+                                  {.id = 4, .canHost = true, .direct = true}};
+  CHECK(sessionrules::Heir(direct, 3) == 4);
+}

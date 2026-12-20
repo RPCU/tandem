@@ -127,6 +127,10 @@ bool Fits(const QuestObjectives &objectives) {
 
 bool Fits(const StoryProgress &progress) { return (progress.flags & ~kProgressFlags) == 0; }
 
+bool Fits(const Succession &succession) {
+  return succession.heir == kNoPlayer || (succession.heir > 1 && succession.heir <= kMaxPlayerId);
+}
+
 bool Fits(const PlayerAway &away) {
   return away.player != kNoPlayer && away.player <= kMaxPlayerId && away.away <= 1;
 }
@@ -800,6 +804,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *away = std::get_if<PlayerAway>(&message); away && !Fits(*away))
     return std::nullopt;
+  if (const auto *succession = std::get_if<Succession>(&message); succession && !Fits(*succession))
+    return std::nullopt;
   if (const auto *hack = std::get_if<DeviceHack>(&message); hack && !Fits(*hack))
     return std::nullopt;
   if (const auto *listen = std::get_if<ListenScene>(&message); listen && !Fits(*listen))
@@ -1255,7 +1261,9 @@ const char *NameOfKind(std::size_t kind) {
                                    "StoryProgress",
                                    "PlayerAway",
                                    "DeathPose",
-                                   "HackDone"};
+                                   "HackDone",
+                                   "HeirCard",
+                                   "Succession"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

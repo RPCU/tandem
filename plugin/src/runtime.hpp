@@ -308,6 +308,9 @@ public:
   void ResetChoice();
   SessionChoice Choice() const;
   Config::Role ChosenRole() const;
+  // Net thread, host migration (session.md): the session it runs is now
+  // ours to host, in this world (no load): the choice says host from now on.
+  void BecomeHost();
   // Game thread (co-op menu): the chosen join arrives beside the host
   // (SessionChoice::arrive); whether it still does; taken once, at the welcome.
   void ChooseArrival();
