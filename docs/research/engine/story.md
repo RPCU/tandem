@@ -3070,11 +3070,9 @@ last point.
   node's class and the flag by RTTI and the host tells its guests
   (`proto::NoReturn`, `how` `kNoReturnCheckpoint`, protocol 51). A scene's
   own quest nodes never reach that hook (§13.240): q307's checkpoint is
-  not seen; reaching it would take a hook on the scene's quest node path
-  (`scnQuestNode`'s slot +0x148 or the signal-stopping node's +0x168,
-  §13.240), a new address (story-coop.md, principle 6). Phantom
-  Liberty's point of no return stays untold; its credits still send the
-  guests home.
+  seen by the scene node hook on `scnQuestNode`'s slot +0x148 instead
+  (§13.405; the one address story-coop.md's principle 6 lets in without
+  retiring one), and told the same way.
 
 ### 13.390 The quest context's teardown: every `CreateContext` is paired with `0x142c42cc0`, which frees what it and the run allocated (2026-12-16, the 2.51 exe: `tools/re/asm.py`, `xref.py`, Ghidra; not run)
 
@@ -3315,3 +3313,36 @@ For NPC lines the engine starts (`npcs.md`, "Voices", `kVoiceLine`).
   as a story scene's. With the last argument set, the event goes to the
   audio system directly (`0x140a0abc0` on a global's +0x140 +0x230; which
   lines: not traced, the holocall path [unverified]).
+
+### 13.405 Where a scene runs its own quest nodes: scnQuestNode's slot +0x148, the scene node hook (2026-12-20, the 2.51 exe: `tools/re/asm.py`, Ghidra, the RTTI dump, `task engine:check`; q307_01_pickup.scene read with `tools/archive/cr2w.py`; not run)
+
+For Phantom Liberty's point of no return (§13.389), which the quest node
+hook never sees (§13.240). All [2.51-offline] but the last point.
+
+- **The function**: `scnQuestNode` (0x78 bytes, `questNode` a
+  `Handle<questNodeDefinition>` at +0x48), instance vtable `0x144919028`;
+  its slot +0x148 holds `0x142e24ba0` (hash 3646963829, the body: no jump
+  stub; 2.50's `0x1402b3ccc`, §13.240), the exe's only pointer to it, no
+  direct call. `(scnQuestNode *self, work list *work, a3, a4, u32 a5, a6,
+  a7, a8, a9) -> void`: nine integer arguments (a4 and the float
+  registers unread, nothing past the ninth); it loads `self+0x48` and calls
+  that node's vfunc +0x168 untested (`rcx, work, a3, a5, a9, &{self+0x40
+  u32, 0, 0}`), then walks the work list's entries (0x1F0 bytes, count u32
+  at +0xC) the node added, stamping each with `self+0x40`. A checkpoint's
+  +0x168 is the signal-stopping nodes' `0x142b7f150` (hash 2256484101).
+- **What the hook reads** (`engine/quests.cpp` `SceneNodeDetour`, hooked
+  after its first 0x63 bytes, to that call, compare equal): `self`'s RTTI
+  class is `scnQuestNode`, the node at +0x48 a
+  `questCheckpointNodeDefinition` with `pointOfNoReturn` set (§13.389,
+  `ObserveNoReturn`, the phase hook's 30 s repeat rule); the original
+  always runs. `task engine:check`: the bytes, the slot, the field, the
+  hash.
+- **q307's checkpoint in its scene** [2.5-static]: `q307_01_pickup.scene`
+  (528 nodes, 10 entry points) node 617 (`ignoreSaveLocks`,
+  `pointOfNoReturn`); every path from an entry point to it crosses the
+  choices 3474 and 1981 and the journal nodes 1712 and 1714: no test
+  starts it short of the quest. `q101_07c_johnny_triggers.scene`'s entry
+  `johnny_triggers` reaches a quest node (a world data manager) in one
+  step: `story-noreturn-pl` counts the hook's nodes as it plays.
+- **Run in game** [unverified]: not yet (`story-noreturn-pl`; the real one:
+  the host playing q307 with a guest).
