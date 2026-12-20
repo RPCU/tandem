@@ -1008,11 +1008,11 @@ ENTITY:CHOICE[:DETAIL][@SECONDS]` has a guest's V use the host's object
 
 - **Vehicle combat** (`vehicle-combat.md`; `tests/peer_wheels.sh`):
   `--mode drive --car-damage N` dents our car N s after it sits (a flat
-  tyre, the front bumper off), burns it 4 s later and blows it up 4 s after
+  tyre, the windscreen broken, the front bumper off), burns it 4 s later and blows it up 4 s after
   that; `--exit-at N --exit-kind bail|thrown|knocked|dead|exploded` leaves
   the car the hard way (it rolls on to a stop, its state still sent);
   `--bump N` pushes the car another player drives; `--shoot-cars N`
-  (any mode) shoots it (every other shot a tyre); `--gunner N
+  (any mode) shoots it (in turn the body, a tyre, the windscreen); `--gunner N
 [--gunner-seat SLOT]` takes the gun of another player's car, aims and
   fires for 20 s; `join --ram-npcs N` runs into one of the host's NPCs at
   12 m/s; `host --traffic N --traffic-at S` announces the street S seconds after

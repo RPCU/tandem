@@ -13,6 +13,7 @@
 #include <map>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace tandem::vehiclecombat {
@@ -74,6 +75,15 @@ inline constexpr float kDentApart = 0.02f;
 inline constexpr float kDentWait = 1.f;
 enum class Dent : std::uint8_t { Ignore = 0, SayGrid = 1, SayPart = 2, PutBack = 3, LostHere = 4 };
 Dent DentStep(bool shared, bool ours, bool part, float apart);
+
+// ---- windows ----
+
+// The bit of VehicleDamage.windows a pane of glass is said by, from its
+// component's name (a VehicleDestructibleGlass record's Component): the
+// six of vehicleQuestWindowDestruction (window_f 0, window_fl 1, window_fr
+// 2, window_bl 3, window_br 4, window_b 5), a variant of one (`window_bl_02_01`)
+// that one's bit; -1 for any other.
+int WindowBit(std::string_view component);
 
 // ---- our car's bodies ----
 
