@@ -165,8 +165,10 @@ shown as Items.Preset_Lexington_Default`); the player gets **one notice
     world, which tandem cannot undo: turn it off in co-op;
   - world-node removal mods (TheNullifier): a device or object one game
     removed and the other did not ignores the host's state for it.
-- **Weather is the host's** (`World.reds` `Follow`): a guest whose weather
-  leaves the host's with no word from the host (another mod set it) gets
+- **Weather is the host's** (`World.reds` `Follow`, core
+  `weather::FollowHost`): a guest whose weather leaves the host's, 15 s
+  after it set it, with no change of the host's weather name (the host's
+  unchanged 10 s repeat is no change; another mod set ours) gets
   the host's back at once, at a higher priority (`SetWeather(weather, 2.0,
 100u)`), and is told once a session ("Another mod changes your weather: in
   co-op the host's weather stays"). Redscript cannot block the mod's own

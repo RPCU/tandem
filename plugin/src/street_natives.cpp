@@ -483,6 +483,7 @@ struct TandemTrafficRules : Red::IScriptable {
   // fallback).
   static bool Rebuilt(float rebuiltAt, float now) { return traffic::Rebuilt(rebuiltAt, now); }
   static bool MissingDue(float since, float now) { return traffic::MissingDue(since, now); }
+  static bool SightPending(float readyFor) { return traffic::SightPending(readyFor); }
   static bool ProxyChecked(bool mine, bool claimed, bool own, bool body) {
     return traffic::ProxyChecked(mine, claimed, own, body);
   }
@@ -582,19 +583,22 @@ struct TandemTrafficRules : Red::IScriptable {
                            std::int32_t out, std::int32_t limit, float now, float next) {
     return traffic::RoadblockDue(stage, mounted, starState, out, limit, now, next);
   }
-  static Red::Vector4 RoadblockOrigin(Red::Vector4 at, Red::Vector4 forward, float nearMetres,
-                                      float farMetres) {
-    const auto o = traffic::RoadblockOrigin(Flat(at), Flat(forward), nearMetres, farMetres);
+  static float RoadblockAhead(float nearMetres, float farMetres, std::int32_t attempt) {
+    return traffic::RoadblockAhead(nearMetres, farMetres, attempt);
+  }
+  static Red::Vector4 RoadblockOrigin(Red::Vector4 at, Red::Vector4 forward, float ahead) {
+    const auto o = traffic::RoadblockOrigin(Flat(at), Flat(forward), ahead);
     return {o.x, o.y, o.z, 1.f};
   }
   static std::int32_t RoadblockPick(Red::Vector4 at, Red::Vector4 forward, Red::Vector4 origin,
-                                    Red::DynArray<Red::Vector4> points, float nearMetres) {
+                                    Red::DynArray<Red::Vector4> points, float ahead) {
     std::vector<proto::Vec3> spots;
     spots.reserve(points.size());
     for (const auto &point : points)
       spots.push_back(Flat(point));
-    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, nearMetres);
+    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, ahead);
   }
+  static float RoadblockRetry() { return traffic::kRoadblockRetry; }
   static Red::Vector4 RoadblockAcross(Red::Vector4 forward) {
     const auto a = traffic::RoadblockAcross(Flat(forward));
     return {a.x, a.y, a.z, 0.f};
@@ -723,6 +727,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(YieldStep);
   RTTI_METHOD(Rebuilt);
   RTTI_METHOD(MissingDue);
+  RTTI_METHOD(SightPending);
   RTTI_METHOD(ProxyChecked);
   RTTI_METHOD(GoneStep);
   RTTI_METHOD(StillMissing);
@@ -753,8 +758,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(CarLamps);
   RTTI_METHOD(LampTurn);
   RTTI_METHOD(RoadblockDue);
+  RTTI_METHOD(RoadblockAhead);
   RTTI_METHOD(RoadblockOrigin);
   RTTI_METHOD(RoadblockPick);
   RTTI_METHOD(RoadblockAcross);
   RTTI_METHOD(RoadblockLeft);
+  RTTI_METHOD(RoadblockRetry);
 });

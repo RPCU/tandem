@@ -11,4 +11,10 @@ bool SetsWetness(float ours, float hosts) {
     return false;
   return std::fabs(ours - hosts) > kWetnessSlack;
 }
+
+Follow FollowHost(bool hostChanged, bool set, float sinceSet) {
+  if (hostChanged || !set)
+    return Follow::Blend;
+  return sinceSet > kSettle ? Follow::SetBack : Follow::Wait;
+}
 } // namespace tandem::weather

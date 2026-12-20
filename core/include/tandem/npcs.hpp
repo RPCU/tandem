@@ -449,10 +449,15 @@ Since BodyGone(bool kept, float seenAt, bool body, float since, float now);
 // within it again, it is spawned at once, as its spawn would have been. Any
 // other is spawned after kMissing: a fallback (pair-car-hack 2026-12-06: six
 // NPCs the host's V drove past, announced 253-257 m off, were respawned as
-// fallbacks).
+// fallbacks). Within kStreamed of the place our V left streamed out
+// (`streamed`: npcs::Streamed), one missing that long is spawned with no
+// fallback, as a body lost then: an NPC of ours the world's rebuild took and
+// the session handed to another game had no body here and no proxy yet
+// (story-noreturn-pl, 2026-12-20: a scene's time skip, npc 3 run by the
+// guest from then).
 inline constexpr float kMissing = 2.0f;
 enum class Missing : std::uint8_t { Wait = 0, Far = 1, Spawn = 2, Fallback = 3 };
-Missing MissingFor(bool lost, bool placed, float distance, float first, float now);
+Missing MissingFor(bool lost, bool streamed, bool placed, float distance, float first, float now);
 
 // A proxy far from where its owner says is put back: moved by our
 // controller (ready, alive, standing, not seated nor waiting for a seat).

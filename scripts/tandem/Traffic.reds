@@ -63,6 +63,9 @@ public class TandemCar {
   // when (our clock).
   public let ready: Bool;
   public let readyAt: Float;
+  // Proxies: its body newly ready, not yet seen coming into our sight
+  // (looked for each tick for a second: ComingInSight).
+  public let sightPending: Bool;
   public let wrecked: Bool;
   public let siren: Bool;
   // Proxies: our V drives it remotely (Drive leaves it to our game).
@@ -1604,6 +1607,22 @@ public class TandemTraffic {
 
   // ---- proxies follow ----
 
+  // A proxy's body newly ready that comes in our sight within 50 m: drawn in
+  // by the game's dissolve (traffic.md, "Coming into sight"). Looked for on
+  // each tick for a second (traffic::SightPending): on its first frame a body
+  // may not stand where its owner says yet.
+  private func ComingInSight(car: ref<TandemCar>, body: ref<VehicleObject>) -> Void {
+    if TandemSight.Seen(this.m_game, body, 1.5, 2.5) {
+      car.sightPending = false;
+      this.m_popIn += 1;
+      if TandemTraffic.DissolveIn(body) {
+        this.m_dissolved += 1;
+      }
+    } else if !TandemTrafficRules.SightPending(this.m_now - car.readyAt) {
+      car.sightPending = false;
+    }
+  }
+
   private func Drive() -> Void {
     let system = TandemSystem.Of(this.m_game);
     if !IsDefined(system) {
@@ -1630,14 +1649,12 @@ public class TandemTraffic {
           if !car.ready {
             car.ready = true;
             car.readyAt = this.m_now;
-            if !car.own && TandemSight.Seen(this.m_game, body, 1.5, 2.5) {
-              this.m_popIn += 1;
-              if TandemTraffic.DissolveIn(body) {
-                this.m_dissolved += 1;
-              }
-            }
+            car.sightPending = !car.own;
             this.Show(car, body, true);
             car.signals = 0;
+          }
+          if car.sightPending {
+            this.ComingInSight(car, body);
           }
           this.FollowSignals(car, body);
           // The game sets a copy's lights up after it came (and its own

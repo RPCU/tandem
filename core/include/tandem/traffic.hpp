@@ -220,6 +220,12 @@ inline constexpr float kMissingFor = 2.f;
 inline constexpr float kFirstAsk = 0.25f;
 bool Rebuilt(float rebuiltAt, float now);
 bool MissingDue(float since, float now);
+// Coming into sight: a proxy's body newly ready is looked for in our sight
+// on each tick for kSightWindow s (a body one frame old may not stand where
+// its owner says yet: three proxies 20-28 m ahead in view, none counted on
+// their ready frame, traffic-link-dissolve 2026-12-20), then no more.
+inline constexpr float kSightWindow = 1.f;
+bool SightPending(float readyFor);
 // A proxy of ours to check: not ours to run, not being taken, and a body of
 // our own making (or one of our world's that is gone).
 bool ProxyChecked(bool mine, bool claimed, bool own, bool body);
@@ -362,19 +368,31 @@ inline constexpr std::int32_t kRoadblockFrom = 3;
 inline constexpr std::int32_t kStarBlinking = 3;
 bool RoadblockDue(std::int32_t stage, bool mounted, std::int32_t starState, std::int32_t out,
                   std::int32_t limit, float now, float next);
-// Where its place is looked for: ahead of that V on its car's way, at the
+// How far ahead its place is looked for, try `attempt` (from 0): the
 // middle of the level's RoadblockadeSpawnRange (kRoadblockNear to
-// kRoadblockFar when the level has none), on the ground plane.
+// kRoadblockFar when the level has none), then half as far at each try that
+// found no place, never nearer than kRoadblockClosest; 0 past
+// kRoadblockTries. The roads a car fits on are known only as far as the
+// host's world is streamed: 300 m ahead found none, 40 to 120 m did
+// (police-host-roadblock, 2026-12-20).
 inline constexpr float kRoadblockNear = 80.f;
 inline constexpr float kRoadblockFar = 160.f;
-proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float near,
-                            float far);
+inline constexpr float kRoadblockClosest = 40.f;
+inline constexpr std::int32_t kRoadblockTries = 3;
+float RoadblockAhead(float near, float far, std::int32_t attempt);
+// The point looked round: `ahead` metres (RoadblockAhead) ahead of that V
+// on its car's way, on the ground plane.
+proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float ahead);
 // Which place found: one ahead of that V (within 45 degrees of its car's
-// forward) at least half the range's near end from it, the nearest to the
-// origin; -1 when none is.
+// forward) at least half of `ahead` from it, the nearest to the origin; -1
+// when none is.
 std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
                            const proto::Vec3 &origin, std::span<const proto::Vec3> points,
-                           float near);
+                           float ahead);
+// Every try found no place: asked again this many seconds later, from
+// where that V's car is then (the level's cooldown is for a roadblock
+// placed).
+inline constexpr float kRoadblockRetry = 10.f;
 // The car's forward across the road: that V's way turned a quarter.
 proto::Vec3 RoadblockAcross(const proto::Vec3 &forward);
 // Taken away once that V is farther than the game's own

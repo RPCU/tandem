@@ -90,6 +90,11 @@ TEST_CASE(
 
 TEST_CASE("traffic rules: the checks' timers: rebuilt 20 s, missing 2 s, a body asked again 3, 6, "
           "12... 60") {
+  // A body newly ready is looked for in sight for a second, then no more.
+  CHECK(traffic::SightPending(0.f));
+  CHECK(traffic::SightPending(traffic::kSightWindow));
+  CHECK_FALSE(traffic::SightPending(traffic::kSightWindow + 0.01f));
+  CHECK_FALSE(traffic::SightPending(-1.f));
   CHECK(traffic::Rebuilt(10.0f, 29.9f));
   CHECK_FALSE(traffic::Rebuilt(10.0f, 30.0f));
   CHECK_FALSE(traffic::Rebuilt(0.0f, 1.0f));
@@ -376,27 +381,53 @@ TEST_CASE("police roadblocks: due as the game's own, from three stars, mounted, 
 TEST_CASE("police roadblocks: looked for ahead of the car, the place ahead nearest that point") {
   const proto::Vec3 at{100.f, 200.f, 30.f};
   const proto::Vec3 north{0.f, 2.f, 0.5f};
-  const auto origin = traffic::RoadblockOrigin(at, north, 100.f, 200.f);
+  const float ahead = traffic::RoadblockAhead(100.f, 200.f, 0);
+  CHECK(ahead == doctest::Approx(150.f));
+  const auto origin = traffic::RoadblockOrigin(at, north, ahead);
   CHECK(origin.x == doctest::Approx(100.f));
   CHECK(origin.y == doctest::Approx(350.f));
   CHECK(origin.z == doctest::Approx(30.f));
   // No range read: the defaults'; no way (a stopped car's zero): north.
-  const auto unread = traffic::RoadblockOrigin(at, {0.f, 0.f, 0.f}, 0.f, 0.f);
+  const auto unread =
+      traffic::RoadblockOrigin(at, {0.f, 0.f, 0.f}, traffic::RoadblockAhead(0.f, 0.f, 0));
   CHECK(unread.y ==
         doctest::Approx(200.f + (traffic::kRoadblockNear + traffic::kRoadblockFar) / 2));
+  CHECK(traffic::RoadblockOrigin(at, north, 0.f).y == doctest::Approx(unread.y));
   std::vector<proto::Vec3> points{
       {100.f, 150.f, 30.f}, // behind
       {300.f, 260.f, 30.f}, // off to the side (73 degrees)
-      {100.f, 220.f, 30.f}, // ahead but too near (20 m < 50)
+      {100.f, 220.f, 30.f}, // ahead but too near (20 m < 75)
       {110.f, 300.f, 30.f}, // ahead, 50 m short of the origin
       {95.f, 340.f, 30.f},  // ahead, nearest the origin
   };
-  CHECK(traffic::RoadblockPick(at, north, origin, points, 100.f) == 4);
+  CHECK(traffic::RoadblockPick(at, north, origin, points, ahead) == 4);
   points.pop_back();
-  CHECK(traffic::RoadblockPick(at, north, origin, points, 100.f) == 3);
+  CHECK(traffic::RoadblockPick(at, north, origin, points, ahead) == 3);
   points.pop_back();
-  CHECK(traffic::RoadblockPick(at, north, origin, points, 100.f) == -1);
-  CHECK(traffic::RoadblockPick(at, north, origin, {}, 100.f) == -1);
+  CHECK(traffic::RoadblockPick(at, north, origin, points, ahead) == -1);
+  CHECK(traffic::RoadblockPick(at, north, origin, {}, ahead) == -1);
+}
+
+TEST_CASE("police roadblocks: a try that found no place looks nearer, then gives up") {
+  // A level's range of 200 to 400 m: 300 m ahead, then 150, then 75.
+  CHECK(traffic::RoadblockAhead(200.f, 400.f, 0) == doctest::Approx(300.f));
+  CHECK(traffic::RoadblockAhead(200.f, 400.f, 1) == doctest::Approx(150.f));
+  CHECK(traffic::RoadblockAhead(200.f, 400.f, 2) == doctest::Approx(75.f));
+  CHECK(traffic::RoadblockAhead(200.f, 400.f, traffic::kRoadblockTries) == 0.f);
+  CHECK(traffic::RoadblockAhead(200.f, 400.f, -1) == 0.f);
+  // Never nearer than the closest: the defaults' 120 m, then 60, then 40.
+  CHECK(traffic::RoadblockAhead(0.f, 0.f, 1) == doctest::Approx(60.f));
+  CHECK(traffic::RoadblockAhead(0.f, 0.f, 2) == doctest::Approx(traffic::kRoadblockClosest));
+  // A nearer try picks a nearer place: 75 m ahead, one 40 m ahead counts.
+  const proto::Vec3 at{0.f, 0.f, 0.f};
+  const proto::Vec3 east{1.f, 0.f, 0.f};
+  const float near = traffic::RoadblockAhead(200.f, 400.f, 2);
+  const auto origin = traffic::RoadblockOrigin(at, east, near);
+  CHECK(origin.x == doctest::Approx(75.f));
+  const std::vector<proto::Vec3> points{{40.f, 3.f, 0.f}, {30.f, 0.f, 0.f}};
+  CHECK(traffic::RoadblockPick(at, east, origin, points, near) == 0);
+  CHECK(traffic::RoadblockPick(at, east, origin, points, 300.f) == -1);
+  CHECK(traffic::kRoadblockRetry > 0.f);
 }
 
 TEST_CASE("police roadblocks: the car across the road, taken away once the V is past it") {

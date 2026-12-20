@@ -201,6 +201,8 @@ public class TandemSystem extends ScriptableSystem {
   // The traffic lights in step with our area owner's (Lights.reds).
   public let m_lights: ref<TandemLights>;
   public let m_police: ref<TandemPolice>;
+  // A remote V in our security areas (Trespass.reds).
+  private let m_trespass: ref<TandemTrespass>;
   // Vehicle combat (Wheels.reds: damage, hits, exits, guns, collisions, chases).
   public let m_wheels: ref<TandemWheelsSync>;
   // Our V and the others in other worlds (Elsewhere.reds), and why each
@@ -353,6 +355,7 @@ public class TandemSystem extends ScriptableSystem {
     this.m_lights.Start(this.GetGameInstance());
     this.m_police = new TandemPolice();
     this.m_police.Start(this.GetGameInstance());
+    this.m_trespass = new TandemTrespass();
     this.m_wheels = new TandemWheelsSync();
     this.m_wheels.Start(this.GetGameInstance());
     // Made here, not at its first use: hooks that may run on job threads
@@ -1579,7 +1582,9 @@ public class TandemSystem extends ScriptableSystem {
       if IsDefined(this.m_police) {
         this.m_police.Tick(this.WorldNow(), this.m_you, this);
       }
-      TandemTrespass.Tick(this.GetGameInstance(), this);
+      if IsDefined(this.m_trespass) {
+        this.m_trespass.Tick(this.GetGameInstance(), this, this.Now());
+      }
       if IsDefined(this.m_wheels) {
         this.m_wheels.Tick(this.Now(), this.m_you, this);
       }
