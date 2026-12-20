@@ -13,7 +13,8 @@ public native struct TandemHeard {
 
 public native struct TandemCue {
   native let player: Uint32;
-  // proto::CueKind: 1 a shot's end, 2 a melee swing landed
+  // proto::CueKind: 1 a shot's end, 2 a melee swing landed, 3 a ricochet,
+  // 4 a charge, 5 a ground slam, 6 chain lightning, 7 a cyberware explosion
   native let kind: Int32;
   // 1 left hand, 2 it ended on a character, 4 it hit nothing
   native let arg: Int32;

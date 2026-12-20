@@ -141,7 +141,8 @@ public final static func Fire(
       shots.Announce(weaponOwner, weapon, aimed, tbhCoefficient, requestedTriggerMode, rangedAttack, shouldTrackTarget);
     }
   }
-  // A placed turret's shot (Turrets.reds). Host: queued for the guests, who
+  // A placed turret's shot (Turrets.reds). Host (or the guest that speaks
+  // for its turrets apart from the host): queued for the guests, who
   // draw it on their copy. Guest, linked with the host: our copy fires only
   // the shots the host's turret fired (the passing call), never its own.
   let turret = weaponOwner as SecurityTurret;
@@ -150,13 +151,13 @@ public final static func Fire(
     return;
   }
   if IsDefined(turret) && TandemNative.IsStarted() && TandemTurrets.Follows(turret) {
-    if TandemNative.IsHost() {
+    if TandemTurrets.Speaks() {
       let at = targetPosition;
       if IsDefined(target) {
         at = target.GetWorldPosition();
       }
       TandemStreaming.QueuePoint(TandemPointKind.DeviceShot(), turret.GetEntityID(), IsDefined(target) ? target.GetEntityID() : EntityID.FromHash(0ul), n"None", at, 0);
-    } else if !turret.m_tandemOwnFire && TandemTurrets.HostFires(turret) && !TandemStreaming.IsPassing(turret.GetEntityID()) {
+    } else if !turret.m_tandemOwnFire && TandemTurrets.SpeakerFires(turret) && !TandemStreaming.IsPassing(turret.GetEntityID()) {
       // A burst at our V that started before the host's fire was ours to
       // follow (we linked with it mid-fight): its lock is said as the held
       // ShootStart says it (queued; TandemTurrets.Locked says it once), or

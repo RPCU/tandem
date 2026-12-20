@@ -265,6 +265,34 @@ proto::Vec3 PlaceOf(std::uint64_t key) {
   return {at(42), at(21), at(0)};
 }
 
+proto::PlayerId TurretSpeaker(proto::PlayerId player, proto::PlayerId host, bool linkedWithHost,
+                              proto::PlayerId areaOwner) {
+  if (player == host || linkedWithHost)
+    return host;
+  return areaOwner == proto::kNoPlayer ? player : areaOwner;
+}
+
+FireRoute RouteFire(proto::DeviceFireKind kind, proto::PlayerId player, proto::PlayerId speaker,
+                    proto::PlayerId host) {
+  if (player == proto::kNoPlayer || player == host)
+    return FireRoute::Drop;
+  if (kind <= proto::DeviceFireKind::Shot)
+    return speaker == player ? FireRoute::Relay : FireRoute::Drop;
+  if (kind > proto::DeviceFireKind::Lost || speaker == player)
+    return FireRoute::Drop;
+  return speaker == host ? FireRoute::Ours : FireRoute::Speaker;
+}
+
+bool HearsFire(proto::DeviceFireKind kind, proto::PlayerId from, proto::PlayerId you,
+               proto::PlayerId speaker, proto::PlayerId host) {
+  if (you == host)
+    return false; // the host hears guests' words from their connections
+  if (kind <= proto::DeviceFireKind::Shot)
+    return (from == proto::kNoPlayer ? host : from) == speaker && speaker != you;
+  return kind <= proto::DeviceFireKind::Lost && speaker == you && from != you &&
+         from != proto::kNoPlayer;
+}
+
 TurretHolds::Answer TurretHolds::On(proto::PlayerId player, const proto::TurretHands &hands,
                                     std::uint64_t nowUs) {
   const bool letGo = (hands.flags & proto::kHandsLetGo) != 0;

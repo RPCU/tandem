@@ -889,9 +889,12 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         (std::holds_alternative<p::QuestInteract>(message) &&
          std::get<p::QuestInteract>(message).verdict != p::kInteractAsk) ||
         // What a device turns to and shoots at is the host's turret's doing
-        // (a guest says only that its copy sees its own V).
+        // (a guest says only that its copy sees its own V), but for a guest
+        // apart from the host, which speaks for its own turrets (v55:
+        // devices::TurretSpeaker).
         (std::holds_alternative<p::DeviceFire>(message) &&
-         std::get<p::DeviceFire>(message).kind <= p::DeviceFireKind::Shot) ||
+         std::get<p::DeviceFire>(message).kind <= p::DeviceFireKind::Shot &&
+         !ApartFromHost(from)) ||
         (std::holds_alternative<p::NpcOwner>(message) &&
          !(std::get<p::NpcOwner>(message).flags & p::kNpcPinned)) ||
         // A death of the ledger is stamped by the host alone.
@@ -1061,8 +1064,12 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
        std::get<p::DeviceState>(message).how == p::kDeviceAsk) ||
       (std::holds_alternative<p::QuestInteract>(message) &&
        std::get<p::QuestInteract>(message).verdict == p::kInteractAsk) ||
+      // A copy seeing its V is a guest's word, passed to us only when we
+      // speak for our turrets, apart from the host (v55).
       (std::holds_alternative<p::DeviceFire>(message) &&
-       std::get<p::DeviceFire>(message).kind > p::DeviceFireKind::Shot) ||
+       std::get<p::DeviceFire>(message).kind > p::DeviceFireKind::Shot &&
+       (std::get<p::DeviceFire>(message).player == p::kNoPlayer ||
+        std::get<p::DeviceFire>(message).player == m_self || !ApartFromHost(m_self))) ||
       // A death not stamped is its owner's report, for the host.
       (std::holds_alternative<p::NpcDeath>(message) && std::get<p::NpcDeath>(message).order == 0)) {
     Add("authority.guest-only", std::format("the host sent {}: only a guest sends that", name));
@@ -1192,15 +1199,14 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = (!finite || (m.factor > 0.f && m.factor <= 1.001f)) &&
                     (m.flags & ~p::kShotAtFlags) == 0;
         } else if constexpr (std::is_same_v<M, p::Cue>) {
-          // A shot's end, a bounce, a swing's landing: a real place; a
+          // A shot's end, a bounce, a swing's landing, a slam, a chain's
+          // link, an explosion: a real place, an arg of its kind (v55); a
           // charge: one of its steps, how charged (0..1), a hand (v16).
           finite = Finite(m.at);
-          inRange = m.kind == p::CueKind::Charge
-                        ? m.arg <= p::kChargeMax &&
-                              (!finite ||
-                               (m.at.x >= 0.f && m.at.x <= 1.001f &&
-                                (m.at.y == p::kChargeRightHand || m.at.y == p::kChargeLeftHand)))
-                        : (m.arg & ~p::kTraceFlags) == 0;
+          inRange = p::CueArgFits(m.kind, m.arg) &&
+                    (m.kind != p::CueKind::Charge || !finite ||
+                     (m.at.x >= 0.f && m.at.x <= 1.001f &&
+                      (m.at.y == p::kChargeRightHand || m.at.y == p::kChargeLeftHand)));
         } else if constexpr (std::is_same_v<M, p::HitTaken>) {
           // A hit a V took: on its body (within reach of its position),
           // a real way; a known kind of attacker, named when there is
@@ -2333,6 +2339,14 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // shot may overtake its spawn on the State channel: not checked).
           if (m.target.kind == p::TargetKind::Player)
             NeedPlayer(static_cast<p::PlayerId>(m.target.id), name);
+          // A turret's doing in a guest's name: that guest speaks for its
+          // turrets, apart from the host, and is never us (v55).
+          if (m.kind <= p::DeviceFireKind::Shot && m.player != p::kNoPlayer &&
+              (m.player == m_self || !ApartFromHost(m.player)))
+            Add("authority.turret-speaker",
+                std::format("the host passed us player {}'s word on turret {:x}, a game that does "
+                            "not speak for it",
+                            m.player, m.entity));
         } else if constexpr (std::is_same_v<M, p::Roster>) {
           std::set<p::PlayerId> ids;
           for (const auto &player : m.players)
@@ -2873,6 +2887,15 @@ void Referee::Moved(p::PlayerId subject) {
       std::format("player {} moves a vehicle while it rides in player {}'s", subject, where.owner));
 }
 
+bool Referee::ApartFromHost(p::PlayerId player) const {
+  if (player == p::kNoPlayer || player == m_hostPlayer)
+    return false;
+  if (!m_regionLinks.Linked(player, m_hostPlayer))
+    return true;
+  const auto linked = m_linkedWithHostUs.find(player);
+  return linked != m_linkedWithHostUs.end() && m_nowUs - linked->second <= kLinkGraceUs;
+}
+
 void Referee::Note(const p::Message &message, bool sent) {
   // The host's word on its world: what it sends (host), what we hear (guest).
   const bool hostsWord = sent == m_host;
@@ -2880,8 +2903,18 @@ void Referee::Note(const p::Message &message, bool sent) {
       [&](const auto &m) {
         using M = std::decay_t<decltype(m)>;
         if constexpr (std::is_same_v<M, p::Regions>) {
-          if (hostsWord)
+          if (hostsWord) {
+            // Who comes into the host's links now: its words of a moment
+            // ago, as apart, may still be on their way (ApartFromHost).
+            std::set<p::PlayerId> apart;
+            for (const auto player : m_players)
+              if (player != m_hostPlayer && !m_regionLinks.Linked(player, m_hostPlayer))
+                apart.insert(player);
             m_regionLinks.Set(m);
+            for (const auto player : apart)
+              if (m_regionLinks.Linked(player, m_hostPlayer))
+                m_linkedWithHostUs[player] = m_nowUs;
+          }
         } else if constexpr (std::is_same_v<M, p::Roster>) {
           if (!hostsWord)
             return;

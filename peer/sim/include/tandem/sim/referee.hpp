@@ -404,8 +404,14 @@ private:
     std::uint64_t linkedUs{};
   };
   std::map<std::uint64_t, Twin> m_twins;
-  // The links, as the host's last Regions says them.
+  // The links, as the host's last Regions says them, and when each player
+  // last came into the host's links.
   regions::Links m_regionLinks;
+  std::map<proto::PlayerId, std::uint64_t> m_linkedWithHostUs;
+  // A guest apart from the host (a turret's speaker may be: v55), or linked
+  // with it less than kLinkGraceUs ago (its word as apart still on its way).
+  static constexpr std::uint64_t kLinkGraceUs = 2'000'000;
+  bool ApartFromHost(proto::PlayerId player) const;
 };
 
 // "PlayerState", "NpcStrike"... for a Message index.

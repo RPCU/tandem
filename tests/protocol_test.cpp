@@ -1689,6 +1689,23 @@ TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, a
     CHECK(std::abs(charge.at.x - std::clamp(level, 0.f, 1.f)) <= 0.5f / kChargeLevels + 1e-6f);
   }
   CHECK(ChargeLevel(std::nanf("")) == 0.f);
+  // A V's area abilities, played on its puppet (v55): a ground slam's reach,
+  // a chain lightning's start and links, a cyberware explosion.
+  RoundTrips(Cue{
+      .player = 2, .seq = 81, .kind = CueKind::Slam, .arg = kSlamSteps, .at = {10.f, -4.f, 7.f}});
+  RoundTrips(Cue{.player = 2,
+                 .seq = 82,
+                 .kind = CueKind::ChainLightning,
+                 .arg = kChainStart,
+                 .at = {11.f, -3.f, 8.f}});
+  RoundTrips(Cue{.player = 2,
+                 .seq = 83,
+                 .kind = CueKind::ChainLightning,
+                 .arg = kChainLink,
+                 .at = {14.f, 1.f, 8.3f}});
+  RoundTrips(
+      Cue{.player = 4, .seq = 84, .kind = CueKind::CyberwareExplosion, .at = {-1.f, 2.f, 3.f}});
+  CHECK(Encode(Cue{.kind = CueKind::Slam}).size() == 20);
   CHECK(Encode(Cue{.kind = CueKind::Charge}).size() == 10);
   CHECK(Encode(Cue{.kind = CueKind::Trace}).size() == 20);
   const NpcReaction stagger{.npc = 12,
@@ -1726,7 +1743,16 @@ TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, a
 
   // Kinds the receiver does not know are refused, not guessed at.
   CHECK_FALSE(Decode(Encode(Cue{.kind = static_cast<CueKind>(0)})).has_value());
-  CHECK_FALSE(Decode(Encode(Cue{.kind = static_cast<CueKind>(5)})).has_value());
+  CHECK_FALSE(Decode(Encode(Cue{.kind = static_cast<CueKind>(8)})).has_value());
+  CHECK(static_cast<int>(kCueKindMax) == 7);
+  // Each kind's own args, no other (a game of 54 refused kinds 5 to 7).
+  CHECK(Decode(Encode(Cue{.kind = CueKind::Slam, .arg = 0})).has_value());
+  CHECK_FALSE(Decode(Encode(Cue{.kind = CueKind::Slam, .arg = kSlamSteps + 1})).has_value());
+  CHECK_FALSE(Decode(Encode(Cue{.kind = CueKind::ChainLightning, .arg = 2})).has_value());
+  CHECK_FALSE(Decode(Encode(Cue{.kind = CueKind::CyberwareExplosion, .arg = 1})).has_value());
+  CHECK(CueArgFits(CueKind::Trace, kTraceLeftHand | kTraceCharacter));
+  CHECK_FALSE(CueArgFits(CueKind::MeleeHit, 8));
+  CHECK_FALSE(CueArgFits(static_cast<CueKind>(9), 0));
   CHECK(Decode(Encode(Cue{.kind = CueKind::Charge, .arg = kChargeMax})).has_value());
   CHECK_FALSE(Decode(Encode(Cue{.kind = CueKind::Charge, .arg = kChargeMax + 1})).has_value());
   CHECK_FALSE(Decode(Encode(Cue{.kind = CueKind::Trace, .arg = 8})).has_value());

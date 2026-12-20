@@ -570,7 +570,8 @@ S`). A car another V drives stays `VehicleHack`'s, unmarked (an ally's).
 their own copy does not fire at their own V on its own." Built 2026-11-20,
 not run in game; engine facts §13.90. Code: `scripts/tandem/Turrets.reds`
 (`TandemTurrets`), the `AIWeapon.Fire` wrap in `NpcAnims.reds`,
-`Endpoint::SendDeviceFire`, `OnDeviceSeen`.
+`Endpoint::SendDeviceFire`, `OnGuestFire`; the rules in
+`devices::TurretSpeaker`, `RouteFire`, `HearsFire`.
 
 - **Which devices**: placed security turrets (`SecurityTurret`) on their
   own. Not one a player controls (its shots are that player's), not the
@@ -610,10 +611,25 @@ not run in game; engine facts §13.90. Code: `scripts/tandem/Turrets.reds`
   friendly to, the game's own choice). Held 1.5 s against the copy's own
   changes (`DetermineLightScanRefs` wrapped; the laser is set again with
   each aim, said every second).
-- **A turret the host's game does not run** (not in its world, or the
-  guest is not linked with the host): after 1.5 s without a word of it
-  from the host, the guest's copy fires on its own, as before; the host
-  speaking of it again takes it back.
+- **A guest apart from the host speaks for its area** (v55): the game
+  that speaks for a player's turrets (`devices::TurretSpeaker`) is the
+  host's for the host and every player linked with it; for a player apart,
+  its area's owner (`regions::AreaOwner`: the lowest id of the group, the
+  host in none). That game's turrets do what the host's do above (Idle,
+  Aim, Shot, `player` its own); the host relays them to the players who
+  see it (`Sees`), a shot's time no later than its clock, and a guest
+  hears only its speaker's (`HearsFire`). A copy's `Seen` goes to the
+  player's speaker (the host's own game, or passed on: `RouteFire`), its
+  `Lost` where that `Seen` went, unless that game speaks no more (it let
+  its turrets go when it stopped: `Turrets.reds`, `Release`); a game that
+  leaves takes its `Seen` with it, and the turrets that had its V hear it
+  lost. The referee holds a speaker's fire to a player apart from the
+  host (2 s of grace after a link: `authority.turret-speaker`). Scenario
+  `turret-speaker` (our game and a second mock guest beside it, the mock
+  host 400 m off).
+- **A turret nobody speaks of** (not in the speaker's world): after 1.5 s
+  without a word of it, the guest's copy fires on its own, as before; the
+  speaker speaking of it again takes it back.
 - **Consistency**: aim is state, said again every second (a late joiner
   hears it within one); a shot is a one-shot; `Seen` is kept per guest (16
   turrets at most) and dropped with the guest (`ForgetDevicesSeeing`); the
@@ -874,8 +890,7 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   destruction persistency system has no script side, so a guest's own
   save's breaks and the host's from before the session are not shared.
 - **A device's fire, not run in game**: the list is §13.90, "To verify in
-  game". Known gap: a guest apart from the host with another guest near:
-  each of their copies fires at its own V. A turret in a player's hands:
+  game". A turret in a player's hands:
   its camera's aim point is 40 m out (a target nearer or farther is drawn
   along the same line), its drawn rate is not the weapon's own, and the
   copy's own vision cone and lights are not changed while it is held.

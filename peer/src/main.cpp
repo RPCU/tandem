@@ -261,6 +261,9 @@ struct Options {
   // --throw-item named its record (else the kind's own).
   std::string throwKind{"grenade"};
   bool throwItemSet{};
+  // --throw-by-npc: host: --npc's NPC throws instead of our V (kThrowByNpc),
+  // at the guest heard first (a knife: Items.Kurt_Knife_NPC, an NPC's).
+  bool throwByNpc{};
   // --arms: our V's arm cyberware out (mantis, gorilla, monowire, launcher):
   // the hand it is in holds it (Held); --strike-attack: the attack record
   // every strike and --strike-you hit names (0: none); --strike-you: our V
@@ -613,6 +616,9 @@ struct Options {
   // whom: world, npc or you (empty: not told, the health's fall alone).
   std::string hurtHit;
   int meleeSeconds{0};
+  // --abilities: our V's area abilities in turn (Cue Slam, ChainLightning,
+  // CyberwareExplosion), one every N seconds (0: never).
+  int abilitiesSeconds{0};
   int menuAtSeconds{-1};
   int reactNpcsSeconds{0};
   int voiceNpcsSeconds{0};
@@ -846,6 +852,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     Items.ProjectileLauncher held left: explodes 10 m ahead)\n"
          "  --throw-bounce     --throw: a second in, the grenade is 3 m off its arc (its\n"
          "                     path is said as it flies) and it explodes 3 m to the side\n"
+         "  --throw-by-npc     host: --throw is --npc's NPC's, at the guest heard first\n"
+         "                     (kThrowByNpc; a knife is Items.Kurt_Knife_NPC, an NPC's)\n"
          "  --footsteps        our V's footsteps as noise for the others' NPCs: a run's\n"
          "                     (stim 25), a sprint's (26), 4 a second; none slow or crouched\n"
          "  --smart N          every N seconds our V fires a smart round at an NPC we see\n"
@@ -887,6 +895,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     others know) | npc (the first shared NPC: as host, --npc's)\n"
          "                     | you (the other V)\n"
          "  --melee N          swing a melee weapon every N seconds, and land it (a cue)\n"
+         "  --abilities N      every N seconds our V's next area ability, in turn: a ground\n"
+         "                     slam (full reach), a chain lightning (2 links), a cyberware\n"
+         "                     explosion (Cue Slam, ChainLightning, CyberwareExplosion)\n"
          "  --menu-at N        our V is in a menu N seconds after another player is in the\n"
          "                     session, for 5 seconds\n"
          "  --hold RECORD      our V holds this item in its right hand (a weapon for --shoot\n"
@@ -1668,6 +1679,10 @@ Options Parse(int argc, char **argv) {
       options.throwBounce = true;
       continue;
     }
+    if (flag == "--throw-by-npc") {
+      options.throwByNpc = true;
+      continue;
+    }
     if (flag == "--drive-through") {
       options.driveThrough = true;
       continue;
@@ -2050,6 +2065,8 @@ Options Parse(int argc, char **argv) {
       options.hurtHit = std::string(value);
     } else if (flag == "--melee")
       options.meleeSeconds = std::max(1, Number<int>(value));
+    else if (flag == "--abilities")
+      options.abilitiesSeconds = std::max(1, Number<int>(value));
     else if (flag == "--menu-at")
       options.menuAtSeconds = Number<int>(value);
     else if (flag == "--react-npcs")
@@ -2483,8 +2500,10 @@ Options Parse(int argc, char **argv) {
   // round, Items.ExplosiveDamageRound.)
   if (options.throwKind == "knife" || options.throwKind == "axe") {
     if (!options.throwItemSet)
-      options.throwItem = options.throwKind == "knife" ? "Items.Base_Knife" : "Items.Base_Axe";
-    if (options.holdRecord.empty())
+      options.throwItem = options.throwKind == "axe" ? "Items.Base_Axe"
+                          : options.throwByNpc       ? "Items.Kurt_Knife_NPC"
+                                                     : "Items.Base_Knife";
+    if (options.holdRecord.empty() && !options.throwByNpc)
       options.holdRecord = options.throwItem;
   } else if (options.throwKind == "launcher") {
     if (!options.throwItemSet)
@@ -5414,6 +5433,8 @@ int main(int argc, char **argv) {
   std::vector<std::uint64_t> statusShown;
   auto nextShot = std::chrono::steady_clock::now();
   // Presence: --melee, --hurt, --menu-at, --react-npcs, --voice-npcs.
+  auto nextAbility = nextShot;
+  unsigned abilityStep = 0;
   auto nextMelee = nextShot, nextHurt = nextShot, nextReaction = nextShot, nextVoice = nextShot,
        nextCorpse = nextShot;
   std::size_t voiceStep = 0;
@@ -6860,9 +6881,13 @@ int main(int argc, char **argv) {
                                           std::chrono::steady_clock::now() + 500ms});
                 }
               } else {
-                Log("turret {:x}: the host's {} target kind {} id {} at ({:.1f} {:.1f} {:.1f})",
-                    f.entity, kKinds[static_cast<int>(f.kind)], static_cast<int>(f.target.kind),
-                    f.target.id, f.at.x, f.at.y, f.at.z);
+                // A guest apart from the host speaks for its turrets (its
+                // area's owner): its fire names it.
+                Log("turret {:x}: {} {} target kind {} id {} at ({:.1f} {:.1f} {:.1f})", f.entity,
+                    f.player == tandem::proto::kNoPlayer ? std::string("the host's")
+                                                         : std::format("player {}'s", f.player),
+                    kKinds[static_cast<int>(f.kind)], static_cast<int>(f.target.kind), f.target.id,
+                    f.at.x, f.at.y, f.at.z);
               }
             } else if constexpr (std::is_same_v<E, tandem::events::TurretHeld>) {
               const auto &h = e.hands;
@@ -8648,42 +8673,68 @@ int main(int argc, char **argv) {
     // launcher: a round from the left arm, exploding 10 m ahead 0.4 s later.
     const bool blade = options.throwKind == "knife" || options.throwKind == "axe";
     const bool round = options.throwKind == "launcher";
-    if (options.throwSeconds && endpoint->IsJoined() && now >= nextThrow && (blade || round)) {
+    // --throw-by-npc: --npc's NPC throws it at the guest heard first
+    // (kThrowByNpc), the knife stuck at the guest's feet.
+    const bool byNpc = options.throwByNpc && options.host;
+    const bool canThrow = !byNpc || (ownNpc && firstRemote);
+    if (options.throwSeconds && endpoint->IsJoined() && now >= nextThrow && canThrow &&
+        (blade || round)) {
       nextThrow = now + std::chrono::seconds(options.throwSeconds);
-      tandem::proto::Vec3 from = lastSent.value_or(tandem::proto::Vec3{});
+      tandem::proto::Vec3 from =
+          byNpc ? ownNpc->position : lastSent.value_or(tandem::proto::Vec3{});
       from.z += 1.5f;
+      Vec3 end{from.x, from.y + 10.f, from.z};
+      if (byNpc)
+        end = firstRemote->position;
+      const float speed = blade ? 20.f : 25.f;
+      const float dx = end.x - from.x, dy = end.y - from.y, dz = end.z - from.z;
+      const float length = std::max(0.1f, std::sqrt(dx * dx + dy * dy + dz * dz));
       const tandem::proto::Throw thrown{
           .id = ++throwId,
           .kind = blade ? tandem::proto::ThrowKind::Knife : tandem::proto::ThrowKind::Launcher,
           // A round: the arm's quick action
           // (its copy flies at that speed).
-          .flags = blade ? std::uint8_t{0} : tandem::proto::kThrowQuick,
+          .flags = static_cast<std::uint8_t>((blade ? 0 : tandem::proto::kThrowQuick) |
+                                             (byNpc ? tandem::proto::kThrowByNpc : 0)),
           .item = TweakDBID(options.throwItem),
           .origin = from,
-          .velocity = {0.f, blade ? 20.f : 25.f, 0.f}};
+          .velocity = {dx / length * speed, dy / length * speed, dz / length * speed},
+          .npc = byNpc ? kOwnNpc : tandem::proto::NpcId{}};
       if (endpoint->SendCombat(thrown)) {
-        Log("we throw {} {} ({})", blade ? options.throwKind : "launcher round", thrown.id,
-            options.throwItem);
-        Thrown flight{thrown.id,
-                      now + (blade ? 500ms : 400ms),
-                      {from.x, from.y + 10.f, from.z},
-                      {},
-                      {},
-                      blade ? tandem::proto::ThrowEndKind::Stuck
-                            : tandem::proto::ThrowEndKind::Exploded};
+        if (byNpc)
+          Log("npc {} throws {} {} ({}) at player {}", kOwnNpc, options.throwKind, thrown.id,
+              options.throwItem, firstRemote->player);
+        else
+          Log("we throw {} {} ({})", blade ? options.throwKind : "launcher round", thrown.id,
+              options.throwItem);
+        Thrown flight{
+            thrown.id,
+            now +
+                std::chrono::milliseconds(static_cast<int>(std::min(length / speed, 2.f) * 1000.f)),
+            end,
+            {},
+            {},
+            blade ? tandem::proto::ThrowEndKind::Stuck : tandem::proto::ThrowEndKind::Exploded};
         inFlight.push_back(flight);
       }
-    } else if (options.throwSeconds && endpoint->IsJoined() && now >= nextThrow) {
+    } else if (options.throwSeconds && endpoint->IsJoined() && now >= nextThrow && canThrow) {
       nextThrow = now + std::chrono::seconds(options.throwSeconds);
-      tandem::proto::Vec3 from = lastSent.value_or(tandem::proto::Vec3{});
+      tandem::proto::Vec3 from =
+          byNpc ? ownNpc->position : lastSent.value_or(tandem::proto::Vec3{});
       from.z += 1.5f;
       const tandem::proto::Throw thrown{.id = ++throwId,
                                         .kind = tandem::proto::ThrowKind::Grenade,
+                                        .flags =
+                                            byNpc ? tandem::proto::kThrowByNpc : std::uint8_t{0},
                                         .item = TweakDBID(options.throwItem),
                                         .origin = from,
-                                        .velocity = {0.f, 7.f, 6.f}};
+                                        .velocity = {0.f, 7.f, 6.f},
+                                        .npc = byNpc ? kOwnNpc : tandem::proto::NpcId{}};
       if (endpoint->SendCombat(thrown)) {
-        Log("we throw grenade {} ({})", thrown.id, options.throwItem);
+        if (byNpc)
+          Log("npc {} throws grenade {} ({})", kOwnNpc, thrown.id, options.throwItem);
+        else
+          Log("we throw grenade {} ({})", thrown.id, options.throwItem);
         Thrown flight{
             thrown.id, now + std::chrono::seconds(2), {from.x, from.y + 10.f, from.z - 1.5f}};
         if (options.throwBounce) {
@@ -9398,6 +9449,36 @@ int main(int argc, char **argv) {
       if (const auto at = beyond())
         endpoint->SendLocalCue({.kind = tandem::proto::CueKind::MeleeHit, .at = *at});
       Log("melee swing");
+    }
+    // --abilities: a ground slam where our V stands (full reach), a chain
+    // lightning from 2 m ahead to two NPCs' chests beyond, a cyberware
+    // explosion where it stands, in turn.
+    if (options.abilitiesSeconds && endpoint->IsJoined() && lastSent && now >= nextAbility) {
+      nextAbility = now + std::chrono::seconds(options.abilitiesSeconds);
+      using tandem::proto::CueKind;
+      const Vec3 at = *lastSent;
+      switch (abilityStep++ % 3) {
+      case 0:
+        endpoint->SendLocalCue({.kind = CueKind::Slam, .arg = tandem::proto::kSlamSteps, .at = at});
+        Log("ability: ground slam (its full reach)");
+        break;
+      case 1:
+        endpoint->SendLocalCue({.kind = CueKind::ChainLightning,
+                                .arg = tandem::proto::kChainStart,
+                                .at = {at.x, at.y + 2.f, at.z + 1.f}});
+        for (int link = 1; link <= 2; ++link)
+          endpoint->SendLocalCue(
+              {.kind = CueKind::ChainLightning,
+               .arg = tandem::proto::kChainLink,
+               .at = {at.x + 2.f * static_cast<float>(link - 1) - 1.f,
+                      at.y + 4.f + 2.f * static_cast<float>(link), at.z + 1.3f}});
+        Log("ability: chain lightning (2 links)");
+        break;
+      default:
+        endpoint->SendLocalCue({.kind = CueKind::CyberwareExplosion, .at = at});
+        Log("ability: cyberware explosion");
+        break;
+      }
     }
     // --hurt: our V's health, a quarter down each time, then full again.
     // --menu-at: in a menu for 5 s. Both are our Presence.

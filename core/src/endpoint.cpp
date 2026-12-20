@@ -1214,7 +1214,7 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               }
               RelayFracture(relayed, event.peer, &out);
             },
-            [&](const proto::DeviceFire &fire) { OnDeviceSeen(player, fire, out); },
+            [&](const proto::DeviceFire &fire) { OnGuestFire(event.peer, player, fire, out); },
             [&](const proto::DeviceHack &hack) { OnDeviceHack(event.peer, player, hack, out); },
             // A listen-in scene of that guest's, a line or a body of it: to
             // its audience (endpoint_listen.cpp).
@@ -2767,9 +2767,11 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               out.push_back(events::TurretRefused{busy});
           },
           [&](const proto::DeviceFire &fire) {
-            // The host's turret's doing only (what a copy sees is a guest's
-            // word to the host, never passed on).
-            if (fire.entity != 0 && fire.kind <= proto::DeviceFireKind::Shot)
+            // Our speaker's turrets' doing (the host's, or a guest's that
+            // speaks for us apart from the host), and, when we speak, the
+            // others' copies seeing their V (devices::HearsFire).
+            if (fire.entity != 0 &&
+                devices::HearsFire(fire.kind, fire.player, m_you, TurretSpeaker(m_you), m_host))
               out.push_back(events::DeviceFired{fire});
           },
           // Another player's listen-in scene, a line or a body of it, as the
@@ -5164,31 +5166,83 @@ void Endpoint::SendDeviceFire(proto::DeviceFire fire) {
     ShareNpc(fire, m_you);
     return;
   }
+  fire.player = m_you;
+  if (fire.kind <= proto::DeviceFireKind::Shot) {
+    // Our turrets' doing, when we speak for them (apart from the host, our
+    // area our own: devices::TurretSpeaker), to the players linked with us
+    // through the host.
+    if (TurretSpeaker(m_you) != m_you)
+      return;
+    fire.timeUs = fire.kind == proto::DeviceFireKind::Shot ? HostNowUs() : 0;
+    Send(m_hostPeer, fire);
+    return;
+  }
   if (fire.kind != proto::DeviceFireKind::Seen && fire.kind != proto::DeviceFireKind::Lost)
     return;
-  fire.player = m_you;
   fire.target = {};
   fire.timeUs = 0;
   Send(m_hostPeer, fire);
 }
 
-// Host: a guest's copy of a turret locked that guest's V, or lost it. Kept
-// (a repeat tells our game nothing), so a guest that vanishes is let go.
-void Endpoint::OnDeviceSeen(proto::PlayerId player, proto::DeviceFire fire,
-                            std::vector<SessionEvent> &out) {
+proto::PlayerId Endpoint::TurretSpeaker(proto::PlayerId player) const {
+  if (m_host == proto::kNoPlayer)
+    return proto::kNoPlayer;
+  return devices::TurretSpeaker(player, m_host, m_links.Linked(player, m_host), AreaOwner(player));
+}
+
+// Host: a guest's word on a turret (devices::RouteFire). Its own turrets'
+// doing when it speaks for them, passed to the players linked with it; its
+// copy locking its V or losing it, to the game that speaks for its turrets:
+// ours, or another guest's. Each Seen is kept with where it went (a repeat
+// tells that game nothing), so its Lost, or the guest vanishing, lets go
+// there.
+void Endpoint::OnGuestFire(net::PeerId peer, proto::PlayerId player, proto::DeviceFire fire,
+                           std::vector<SessionEvent> &out) {
   if (fire.entity == 0)
     return;
-  auto &seen = m_deviceSeen[player];
-  if (fire.kind == proto::DeviceFireKind::Seen) {
-    if (seen.size() >= kMaxDevicesSeeing || !seen.insert(fire.entity).second)
-      return;
-  } else if (fire.kind != proto::DeviceFireKind::Lost || seen.erase(fire.entity) == 0) {
-    return; // not a guest's to say, or a turret that never had it
-  }
+  const auto speaker = TurretSpeaker(player);
+  const auto route = devices::RouteFire(fire.kind, player, speaker, m_you);
   fire.player = player;
+  if (route == devices::FireRoute::Relay) {
+    fire.timeUs = fire.kind == proto::DeviceFireKind::Shot
+                      ? std::min(fire.timeUs == 0 ? HostNowUs() : fire.timeUs, HostNowUs())
+                      : 0;
+    for (const auto &[to, viewer] : m_playerOfPeer)
+      if (to != peer && Sees(viewer, player))
+        Send(to, fire);
+    return;
+  }
   fire.target = {};
   fire.timeUs = 0;
-  out.push_back(events::DeviceFired{fire});
+  auto &seen = m_deviceSeen[player];
+  proto::PlayerId to = speaker;
+  if (fire.kind == proto::DeviceFireKind::Seen) {
+    if (route == devices::FireRoute::Drop || seen.size() >= kMaxDevicesSeeing ||
+        !seen.try_emplace(fire.entity, speaker).second)
+      return;
+  } else {
+    // A Lost goes where its Seen went, whoever speaks now.
+    const auto it = seen.find(fire.entity);
+    if (fire.kind != proto::DeviceFireKind::Lost || it == seen.end())
+      return; // not a guest's to say, or a turret that never had it
+    to = it->second;
+    seen.erase(it);
+  }
+  TellSeen(fire, to, out);
+}
+
+void Endpoint::TellSeen(const proto::DeviceFire &fire, proto::PlayerId speaker,
+                        std::vector<SessionEvent> &out) {
+  if (speaker == m_you) {
+    out.push_back(events::DeviceFired{fire});
+    return;
+  }
+  // A guest that no longer speaks for its turrets let them go when it
+  // stopped (Turrets.reds): a Lost of then is nothing to it.
+  if (TurretSpeaker(speaker) != speaker)
+    return;
+  if (const auto to = PeerOf(speaker))
+    Send(*to, fire);
 }
 
 void Endpoint::SendDeviceHack(proto::DeviceHack hack) {
@@ -5224,12 +5278,15 @@ void Endpoint::OnDeviceHack(net::PeerId peer, proto::PlayerId player, proto::Dev
 
 void Endpoint::ForgetDevicesSeeing(proto::PlayerId player, std::vector<SessionEvent> &out) {
   const auto seen = m_deviceSeen.find(player);
-  if (seen == m_deviceSeen.end())
-    return;
-  for (const auto entity : seen->second)
-    out.push_back(events::DeviceFired{proto::DeviceFire{
-        .entity = entity, .kind = proto::DeviceFireKind::Lost, .player = player}});
-  m_deviceSeen.erase(seen);
+  if (seen != m_deviceSeen.end()) {
+    for (const auto &[entity, speaker] : seen->second)
+      TellSeen({.entity = entity, .kind = proto::DeviceFireKind::Lost, .player = player}, speaker,
+               out);
+    m_deviceSeen.erase(seen);
+  }
+  // What the others' copies said to it, as their speaker, goes with it.
+  for (auto &[other, entities] : m_deviceSeen)
+    std::erase_if(entities, [&](const auto &entry) { return entry.second == player; });
 }
 
 void Endpoint::SendBreach(proto::Breach breach) {

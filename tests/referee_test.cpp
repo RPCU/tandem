@@ -914,6 +914,52 @@ TEST_CASE("referee: a device's fire is the host's turret's, what a copy sees a g
                                                  "value.range", "ids.unknown-player"});
 }
 
+TEST_CASE("referee: a guest apart from the host speaks for its turrets (v55)") {
+  using Kind = proto::DeviceFireKind;
+  const proto::TargetRef them{proto::TargetKind::Player, 3};
+  // Players 2 and 3 linked together, apart from the host: 2's turrets fire
+  // on its own word, which the host relays.
+  auto host = Host();
+  host.Sent(0, proto::Regions{.revision = 1, .pairs = {1, 1, 2, 2, 3, 3, 2, 3}}, kSecond);
+  host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 2, .target = them},
+                2 * kSecond);
+  host.Received(
+      2,
+      proto::DeviceFire{
+          .entity = 7, .kind = Kind::Shot, .player = 2, .target = them, .timeUs = 2 * kSecond},
+      2 * kSecond);
+  CHECK(Rules(host).empty());
+  // Linked with the host again: a word already on its way is no fault, a
+  // later one is.
+  host.Sent(0, proto::Regions{.revision = 2, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 1, 3, 2, 3}},
+            10 * kSecond);
+  host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 2},
+                10 * kSecond + kSecond / 2);
+  CHECK(Rules(host).empty());
+  host.Received(2, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 2}, 14 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+
+  // We (2) and 3 apart from the host: 3's fire comes relayed, and another
+  // V's copy seeing it is passed to us when we speak; our own fire never
+  // comes back to us.
+  auto guest = Guest();
+  guest.Received(1, proto::Regions{.revision = 1, .pairs = {1, 1, 2, 2, 3, 3, 2, 3}}, kSecond);
+  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 3, .target = them},
+                 2 * kSecond);
+  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Seen, .player = 3}, 2 * kSecond);
+  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Lost, .player = 3}, 2 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 2}, 2 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.turret-speaker"});
+  // Linked with the host: the host speaks, and keeps a copy's word.
+  guest.Received(1, proto::Regions{.revision = 2, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 1, 3, 2, 3}},
+                 10 * kSecond);
+  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Aim, .player = 3}, 14 * kSecond);
+  guest.Received(1, proto::DeviceFire{.entity = 7, .kind = Kind::Seen, .player = 3}, 14 * kSecond);
+  CHECK(Rules(guest) ==
+        std::vector<std::string>{"authority.turret-speaker", "authority.guest-only"});
+}
+
 TEST_CASE("referee: a turret in a player's hands is that player's word") {
   auto host = Host();
   host.Received(2, proto::TurretHands{.player = 2, .entity = 7, .at = {1.f, 2.f, 3.f}}, kSecond);

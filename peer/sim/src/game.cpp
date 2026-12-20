@@ -726,6 +726,8 @@ void Game::Step(std::chrono::milliseconds wait) {
     m_scene.self = m_endpoint->You();
     m_scene.host = m_endpoint->HostPlayer();
     m_scene.ownsArea = m_endpoint->OwnsArea();
+    m_scene.speaksForTurrets =
+        !m_endpoint->IsHost() && m_endpoint->TurretSpeaker(m_scene.self) == m_scene.self;
     for (const auto &hit : std::exchange(m_ownHits, {})) {
       m_v.HitBy(hit, nowUs, m_scene, out);
       m_social.HitBy(hit, m_scene, m_v, out);

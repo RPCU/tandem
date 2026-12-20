@@ -1200,9 +1200,16 @@ public:
   // A device's fire. Host: our turret turned to a target, shot, or went
   // idle (kinds Idle, Aim, Shot), to the guests linked with us; a shot is
   // stamped with the host clock. Guest: our copy of a turret locked our own
-  // V, or lost it (Seen, Lost), to the host. Anything else is not ours to
-  // say and goes nowhere.
+  // V, or lost it (Seen, Lost), to the host, which tells the game that
+  // speaks for it; our turrets' doing when we speak for them (TurretSpeaker:
+  // apart from the host, our area our own), passed by the host to the
+  // players linked with us. Anything else is not ours to say and goes
+  // nowhere.
   void SendDeviceFire(proto::DeviceFire fire);
+  // The game that speaks for the turrets around `player`
+  // (devices::TurretSpeaker: the host for a guest linked with it, else that
+  // guest's area owner; kNoPlayer before a welcome).
+  proto::PlayerId TurretSpeaker(proto::PlayerId player) const;
   // Our V's quickhack on a placed device, as our copy plays it (devices.md,
   // "A device's quickhack, on every copy"): stamped with us and the host
   // clock; a guest's to the host, the host's (and a guest's it passes) to
@@ -1210,8 +1217,9 @@ public:
   void SendDeviceHack(proto::DeviceHack hack);
   // Host: the hacks that hold the devices, and the doubles dropped.
   const devices::Hacks &DeviceHacks() const { return m_deviceHacks; }
-  // Host: the turrets each guest's copy has locked that guest's V with.
-  const std::map<proto::PlayerId, std::set<std::uint64_t>> &DevicesSeeing() const {
+  // Host: the turrets each guest's copy has locked that guest's V with, and
+  // the speaker each Seen went to (devices::RouteFire).
+  const std::map<proto::PlayerId, std::map<std::uint64_t, proto::PlayerId>> &DevicesSeeing() const {
     return m_deviceSeen;
   }
   // Host: breaches granted, and refused because someone was first.
@@ -2509,8 +2517,12 @@ private:
   void RelayFracture(const proto::Fracture &fracture, net::PeerId from,
                      std::vector<SessionEvent> *out);
   static constexpr std::size_t kMaxDevicesSeeing = 16;
-  std::map<proto::PlayerId, std::set<std::uint64_t>> m_deviceSeen;
-  void OnDeviceSeen(proto::PlayerId player, proto::DeviceFire fire, std::vector<SessionEvent> &out);
+  std::map<proto::PlayerId, std::map<std::uint64_t, proto::PlayerId>> m_deviceSeen;
+  void OnGuestFire(net::PeerId peer, proto::PlayerId player, proto::DeviceFire fire,
+                   std::vector<SessionEvent> &out);
+  // A Seen or Lost to the game that speaks for its turret (ours: `out`).
+  void TellSeen(const proto::DeviceFire &fire, proto::PlayerId speaker,
+                std::vector<SessionEvent> &out);
   void OnDeviceHack(net::PeerId peer, proto::PlayerId player, proto::DeviceHack hack,
                     std::vector<SessionEvent> &out);
   void ForgetDevicesSeeing(proto::PlayerId player, std::vector<SessionEvent> &out);
