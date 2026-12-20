@@ -568,6 +568,32 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::LampTurn(before, after, mask);
   }
 
+  // Police roadblocks for a remote V (police.md, item 10).
+  static bool RoadblockDue(std::int32_t stage, bool mounted, std::int32_t starState,
+                           std::int32_t out, std::int32_t limit, float now, float next) {
+    return traffic::RoadblockDue(stage, mounted, starState, out, limit, now, next);
+  }
+  static Red::Vector4 RoadblockOrigin(Red::Vector4 at, Red::Vector4 forward, float near,
+                                      float far) {
+    const auto o = traffic::RoadblockOrigin(Flat(at), Flat(forward), near, far);
+    return {o.x, o.y, o.z, 1.f};
+  }
+  static std::int32_t RoadblockPick(Red::Vector4 at, Red::Vector4 forward, Red::Vector4 origin,
+                                    Red::DynArray<Red::Vector4> points, float near) {
+    std::vector<proto::Vec3> spots;
+    spots.reserve(points.size());
+    for (const auto &point : points)
+      spots.push_back(Flat(point));
+    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, near);
+  }
+  static Red::Vector4 RoadblockAcross(Red::Vector4 forward) {
+    const auto a = traffic::RoadblockAcross(Flat(forward));
+    return {a.x, a.y, a.z, 0.f};
+  }
+  static bool RoadblockLeft(float distance, float despawn) {
+    return traffic::RoadblockLeft(distance, despawn);
+  }
+
   RTTI_IMPL_TYPEINFO(TandemTrafficRules);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -715,4 +741,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(AttackFlags);
   RTTI_METHOD(CarLamps);
   RTTI_METHOD(LampTurn);
+  RTTI_METHOD(RoadblockDue);
+  RTTI_METHOD(RoadblockOrigin);
+  RTTI_METHOD(RoadblockPick);
+  RTTI_METHOD(RoadblockAcross);
+  RTTI_METHOD(RoadblockLeft);
 });

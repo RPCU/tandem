@@ -341,3 +341,52 @@ TEST_CASE("traffic rules: one of ours removed: asked, out of our crowd's density
   CHECK_FALSE(traffic::OneSidedOurs(true, true, false, false, false, true, false, false, false));
   CHECK_FALSE(traffic::OneSidedOurs(false, false, false, false, true, true, false, false, true));
 }
+
+TEST_CASE("police roadblocks: due as the game's own, from three stars, mounted, not blinking") {
+  CHECK(traffic::RoadblockDue(3, true, 1, 0, 2, 10.f, 0.f));
+  CHECK(traffic::RoadblockDue(5, true, 2, 1, 2, 10.f, 10.f));
+  CHECK_FALSE(traffic::RoadblockDue(2, true, 1, 0, 2, 10.f, 0.f));  // two stars
+  CHECK_FALSE(traffic::RoadblockDue(3, false, 1, 0, 2, 10.f, 0.f)); // on foot
+  CHECK_FALSE(traffic::RoadblockDue(3, true, 3, 0, 2, 10.f, 0.f));  // blinking
+  CHECK_FALSE(traffic::RoadblockDue(3, true, 1, 2, 2, 10.f, 0.f));  // the tickets out
+  CHECK_FALSE(traffic::RoadblockDue(3, true, 1, 0, 2, 10.f, 12.f)); // the cooldown
+  // A level with no tickets read still has one.
+  CHECK(traffic::RoadblockDue(4, true, 1, 0, 0, 10.f, 0.f));
+  CHECK_FALSE(traffic::RoadblockDue(4, true, 1, 1, 0, 10.f, 0.f));
+}
+
+TEST_CASE("police roadblocks: looked for ahead of the car, the place ahead nearest that point") {
+  const proto::Vec3 at{100.f, 200.f, 30.f};
+  const proto::Vec3 north{0.f, 2.f, 0.5f};
+  const auto origin = traffic::RoadblockOrigin(at, north, 100.f, 200.f);
+  CHECK(origin.x == doctest::Approx(100.f));
+  CHECK(origin.y == doctest::Approx(350.f));
+  CHECK(origin.z == doctest::Approx(30.f));
+  // No range read: the defaults'; no way (a stopped car's zero): north.
+  const auto unread = traffic::RoadblockOrigin(at, {0.f, 0.f, 0.f}, 0.f, 0.f);
+  CHECK(unread.y ==
+        doctest::Approx(200.f + (traffic::kRoadblockNear + traffic::kRoadblockFar) / 2));
+  std::vector<proto::Vec3> points{
+      {100.f, 150.f, 30.f}, // behind
+      {300.f, 260.f, 30.f}, // off to the side (73 degrees)
+      {100.f, 220.f, 30.f}, // ahead but too near (20 m < 50)
+      {110.f, 300.f, 30.f}, // ahead, 50 m short of the origin
+      {95.f, 340.f, 30.f},  // ahead, nearest the origin
+  };
+  CHECK(traffic::RoadblockPick(at, north, origin, points, 100.f) == 4);
+  points.pop_back();
+  CHECK(traffic::RoadblockPick(at, north, origin, points, 100.f) == 3);
+  points.pop_back();
+  CHECK(traffic::RoadblockPick(at, north, origin, points, 100.f) == -1);
+  CHECK(traffic::RoadblockPick(at, north, origin, {}, 100.f) == -1);
+}
+
+TEST_CASE("police roadblocks: the car across the road, taken away once the V is past it") {
+  const auto across = traffic::RoadblockAcross({0.f, 5.f, 1.f});
+  CHECK(across.x == doctest::Approx(1.f));
+  CHECK(across.y == doctest::Approx(0.f));
+  CHECK(across.z == doctest::Approx(0.f));
+  CHECK(traffic::RoadblockLeft(201.f, 0.f));
+  CHECK_FALSE(traffic::RoadblockLeft(150.f, 0.f));
+  CHECK(traffic::RoadblockLeft(150.f, 120.f));
+}

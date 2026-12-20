@@ -55,6 +55,9 @@ public class TandemPoliceCar {
   public let player: Uint32;
   public let record: TweakDBID;
   public let av: Bool;
+  // A roadblock ahead of that V (item 10): placed across the road, its
+  // crew out beside it, never sent after the puppet.
+  public let roadblock: Bool;
   public let since: Float;
   public let stoodDownAt: Float;
   // When it was last told to chase the puppet.
@@ -98,6 +101,8 @@ public class TandemPolice {
   // car, the point out of its V's sight it goes to (zero: none).
   private let m_ticketKinds: array<Int32>;
   private let m_ticketPoints: array<Vector4>;
+  // For a roadblock, the car's forward across the road there.
+  private let m_ticketWays: array<Vector4>;
   private let m_pointsFor: Uint32;
   private let m_pointsAt: Float;
   private let m_nextDispatch: Float;
@@ -109,6 +114,15 @@ public class TandemPolice {
   // Which search a car's place is on (TandemPolice.CarSearch): the next one
   // after a search that found nothing, back to the first after a car.
   private let m_carSearch: Int32;
+  // Roadblocks (item 10): when the next may be asked for (the level's
+  // cooldown), and what the request for a place was made from: that V's
+  // car's place and forward, the point ahead looked around, the range's
+  // near end.
+  private let m_nextRoadblock: Float;
+  private let m_roadblockFrom: Vector4;
+  private let m_roadblockForward: Vector4;
+  private let m_roadblockOrigin: Vector4;
+  private let m_roadblockNear: Float;
   // Owner: police cars and AVs out for remote players, when the next car
   // may be asked for, the players an AV came for at this level 5 (one
   // each), whether we asked the spawn system to look for roads (it only
@@ -195,6 +209,7 @@ public class TandemPolice {
     ArrayClear(this.m_ticketPlayers);
     ArrayClear(this.m_ticketKinds);
     ArrayClear(this.m_ticketPoints);
+    ArrayClear(this.m_ticketWays);
     ArrayClear(this.m_heatPlayers);
     ArrayClear(this.m_heatStages);
     this.m_pointsFor = 0u;
@@ -516,6 +531,12 @@ public class TandemPolice {
         if car.placePending && TandemVehicles.Teleport(this.m_game, body, car.placeAt, car.placeTurn) {
           car.placePending = false;
           TandemNative.Log(s"police: \(TandemPolice.KindOf(car)) placed out of player \(car.player)'s sight once its physics were ready");
+          if car.roadblock {
+            this.Dismount(car, body);
+          }
+        }
+        if car.roadblock {
+          this.LeftBehind(car, body);
         }
         ArrayPush(cars, car);
       } else {
@@ -575,6 +596,9 @@ public class TandemPolice {
             if this.m_carsOn && stage >= 5 {
               this.SendAV(player, puppet);
             }
+            if this.m_carsOn {
+              this.SendRoadblock(player, puppet, stage);
+            }
           }
         }
       }
@@ -622,7 +646,8 @@ public class TandemPolice {
   }
 
   private static func KindOf(car: ref<TandemPoliceCar>) -> String {
-    return car.av ? s"AV \(TandemNames.Of(car.record))" : s"car \(TandemNames.Of(car.record))";
+    let kind = car.av ? "AV" : car.roadblock ? "roadblock" : "car";
+    return s"\(kind) \(TandemNames.Of(car.record))";
   }
 
   private func StageOf(player: Uint32) -> Int32 {
@@ -878,11 +903,12 @@ public class TandemPolice {
     return count;
   }
 
-  private func AddTicket(ticket: Uint32, player: Uint32, kind: Int32, point: Vector4) -> Void {
+  private func AddTicket(ticket: Uint32, player: Uint32, kind: Int32, point: Vector4, opt way: Vector4) -> Void {
     ArrayPush(this.m_tickets, ticket);
     ArrayPush(this.m_ticketPlayers, player);
     ArrayPush(this.m_ticketKinds, kind);
     ArrayPush(this.m_ticketPoints, point);
+    ArrayPush(this.m_ticketWays, way);
   }
 
   // The spawn system's answer (called by the engine, by name).
@@ -904,6 +930,9 @@ public class TandemPolice {
     }
     if kind == 2 {
       return this.PlaceAV(player, puppet, points);
+    }
+    if kind == 3 {
+      return this.PlaceRoadblock(player, points);
     }
     if ArraySize(characterRecords) == 0 {
       return 0;
@@ -934,15 +963,17 @@ public class TandemPolice {
     let player = this.m_ticketPlayers[i];
     let kind = this.m_ticketKinds[i];
     let point = this.m_ticketPoints[i];
+    let way = this.m_ticketWays[i];
+    ArrayErase(this.m_ticketWays, i);
     ArrayErase(this.m_tickets, i);
     ArrayErase(this.m_ticketPlayers, i);
     ArrayErase(this.m_ticketKinds, i);
     ArrayErase(this.m_ticketPoints, i);
-    let what = kind == 1 ? "a car" : kind == 2 ? "an AV" : "a unit";
+    let what = kind == 1 ? "a car" : kind == 2 ? "an AV" : kind == 3 ? "a roadblock" : "a unit";
     if !result.success {
       TandemNative.Log(s"police: \(what) for player \(player) could not spawn");
       TandemDegraded.Fallback("police not spawned", s"\(what) for player \(player) could not spawn");
-      if kind == 1 {
+      if kind == 1 || kind == 3 {
         // Units on foot fill in meanwhile (Dispatch counts the crews).
         this.m_nextCar = this.m_now + 15.0;
       }
@@ -974,8 +1005,13 @@ public class TandemPolice {
     car.player = player;
     car.record = vehicle.GetRecordID();
     car.av = kind == 2;
+    car.roadblock = kind == 3;
     car.since = this.m_now;
     ArrayPush(this.m_cars, car);
+    if car.roadblock {
+      this.SetRoadblock(car, vehicle, point, way, aboard);
+      return true;
+    }
     if car.av {
       TandemNative.Log(s"police: AV \(TandemNames.Of(car.record)) out for player \(player) (\(aboard) aboard)");
       return true;
@@ -1202,7 +1238,7 @@ public class TandemPolice {
     }
     let out = 0;
     for car in this.m_cars {
-      if car.player == player && !car.av && car.stoodDownAt == 0.0 {
+      if car.player == player && !car.av && !car.roadblock && car.stoodDownAt == 0.0 {
         out += 1;
       }
     }
@@ -1350,7 +1386,7 @@ public class TandemPolice {
             }
           }
           let position = body.GetWorldPosition();
-          if !car.av && this.m_now - car.chasedAt > 8.0 && !body.IsChasingTarget() && VehicleComponent.HasActiveDriverMounted(this.m_game, car.id) && Vector4.Distance(position, target) > 30.0 {
+          if !car.av && !car.roadblock && this.m_now - car.chasedAt > 8.0 && !body.IsChasingTarget() && VehicleComponent.HasActiveDriverMounted(this.m_game, car.id) && Vector4.Distance(position, target) > 30.0 {
             TandemPolice.Chase(body, puppet, -1.0);
             car.chasedAt = this.m_now;
             TandemNative.Log(s"police: car \(TandemNames.Of(car.record)) chasing player \(player) again");
@@ -1404,6 +1440,165 @@ public class TandemPolice {
     return 1;
   }
 
+  // ---- owner: roadblocks for a remote V (police.md, item 10) ----
+
+  // The prevention system places its own ahead of "the player", our V
+  // (SpawnRoadblockade: RequestRoadBlockadeSpawn finds the road in front of
+  // the local player, no origin to give). For a remote V wanted here, as
+  // the game's rules say when (from three stars, in a vehicle, its stars
+  // not blinking, the level's tickets and cooldown): a car of the level's
+  // pool across the road ahead of that V's car, its two officers out beside
+  // it (numberNPCsPerCar 2). First a place on the roads round a point ahead.
+  private func SendRoadblock(player: Uint32, puppet: ref<ScriptedPuppet>, stage: Int32) -> Void {
+    if this.m_pointsFor != 0u || this.TicketsFor(player, 3) > 0 {
+      return;
+    }
+    let car: wref<VehicleObject>;
+    let mounted = VehicleComponent.GetVehicle(this.m_game, puppet, car) && IsDefined(car);
+    let table = this.TableFor(stage);
+    let limit = IsDefined(table) ? table.RoadblockT1TicketAmount() : 1;
+    if !TandemTrafficRules.RoadblockDue(stage, mounted, TandemStreet.HeatState(player), this.RoadblocksFor(player), limit, this.m_now, this.m_nextRoadblock) {
+      return;
+    }
+    let cooldown = IsDefined(table) ? table.RoadblockT1Cooldown() : 0.0;
+    this.m_nextRoadblock = this.m_now + MaxF(cooldown, 30.0);
+    this.AskRoadblockPlace(player, car, stage);
+  }
+
+  // Its car and crew drawn from the level's pool (TryGetRoadblockDataFromHeatStage),
+  // and the spawn system asked for places round the point ahead.
+  private func AskRoadblockPlace(player: Uint32, car: ref<VehicleObject>, stage: Int32) -> Void {
+    let crew: array<TweakDBID>;
+    let record = this.DrawCar(stage, crew);
+    if !IsDefined(record) || ArraySize(crew) == 0 {
+      TandemNative.Log(s"police: no police car or crew records for a roadblock at level \(stage) here (player \(player))");
+      return;
+    }
+    while ArraySize(crew) > 2 {
+      ArrayPop(crew);
+    }
+    let heat = this.HeatData(stage);
+    let range = IsDefined(heat) ? heat.RoadblockadeSpawnRange() : new Vector2(0.0, 0.0);
+    this.m_roadblockFrom = car.GetWorldPosition();
+    this.m_roadblockForward = car.GetWorldForward();
+    this.m_roadblockOrigin = TandemTrafficRules.RoadblockOrigin(this.m_roadblockFrom, this.m_roadblockForward, range.X, range.Y);
+    this.m_roadblockNear = range.X;
+    this.m_pointsFor = player;
+    this.m_pointsKind = 3;
+    this.m_pointsAt = this.m_now;
+    this.m_pointsVehicle = record.GetID();
+    this.m_pointsCrew = crew;
+    let origins: array<Vector4>;
+    ArrayPush(origins, this.m_roadblockOrigin);
+    // NavGenAgentSize 1: Vehicle (SendCar), points a car fits on.
+    GameInstance.GetPreventionSpawnSystem(this.m_game).FindPursuitPointsRangeAsync(origins, 0.0, 30.0, 8u, crew, false, IntEnum<NavGenAgentSize>(1), this, "OnPursuitPoints");
+    TandemNative.Log(s"police: a place for a roadblock asked ahead of player \(player) (level \(stage), \(TandemNames.Of(record.GetID())), \(Vector4.Distance(this.m_roadblockOrigin, this.m_roadblockFrom)) m ahead)");
+  }
+
+  private func RoadblocksFor(player: Uint32) -> Int32 {
+    let out = 0;
+    for car in this.m_cars {
+      if car.player == player && car.roadblock && car.stoodDownAt == 0.0 {
+        out += 1;
+      }
+    }
+    return out;
+  }
+
+  // The places found: the one ahead of the car nearest the point looked
+  // round (TandemTrafficRules.RoadblockPick); the car is the game's own
+  // chase vehicle, its crew aboard, stopped and set there across the road
+  // when it comes (SetRoadblock).
+  private func PlaceRoadblock(player: Uint32, points: array<Vector4>) -> Int32 {
+    let i = TandemTrafficRules.RoadblockPick(this.m_roadblockFrom, this.m_roadblockForward, this.m_roadblockOrigin, points, this.m_roadblockNear);
+    if i < 0 {
+      TandemNative.Log(s"police: no place for a roadblock ahead of player \(player) (\(ArraySize(points)) found)");
+      return 0;
+    }
+    let spawner = GameInstance.GetPreventionSpawnSystem(this.m_game);
+    let wanted: array<vehiclePoliceStrategy>;
+    ArrayPush(wanted, vehiclePoliceStrategy.InterceptAtNextIntersection);
+    ArrayPush(wanted, vehiclePoliceStrategy.GetToPlayerFromAnywhere);
+    ArrayPush(wanted, vehiclePoliceStrategy.DriveTowardsPlayer);
+    let strategy = spawner.GetRandomAvailableStrategy(wanted);
+    if Equals(strategy, vehiclePoliceStrategy.None) {
+      TandemNative.Log(s"police: no road the spawn system can bring a roadblock on for player \(player)");
+      return 0;
+    }
+    let stage = TandemStreet.HeatStage(player);
+    let request = TandemPolice.StrategyRequest(this.TableFor(stage), strategy);
+    let ticket = spawner.RequestChaseVehicle(this.m_pointsVehicle, this.m_pointsCrew, request);
+    this.AddTicket(ticket, player, 3, points[i], TandemTrafficRules.RoadblockAcross(this.m_roadblockForward));
+    TandemNative.Log(s"police: roadblock \(TandemNames.Of(this.m_pointsVehicle)) asked for player \(player), \(Vector4.Distance(points[i], this.m_roadblockFrom)) m ahead of it");
+    return 1;
+  }
+
+  // The roadblock's car came: it stops what the spawn system told it, is
+  // set across the road at its place (once its physics are ready), and
+  // its crew get out.
+  private func SetRoadblock(car: ref<TandemPoliceCar>, vehicle: ref<VehicleObject>, point: Vector4, way: Vector4, aboard: Int32) -> Void {
+    GameInstance.GetPreventionSpawnSystem(this.m_game).InterruptAllActionAndCommands(vehicle);
+    let at = new Vector4(point.X, point.Y, point.Z + 0.3, 1.0);
+    let turn = Vector4.ToRotation(way);
+    let placed = TandemVehicles.Teleport(this.m_game, vehicle, at, turn);
+    car.placePending = !placed;
+    car.placeAt = at;
+    car.placeTurn = turn;
+    TandemNative.Log(s"police: roadblock \(TandemNames.Of(car.record)) for player \(car.player) across the road (\(aboard) aboard)\(placed ? "" : ", once its physics are ready")");
+    if placed {
+      this.Dismount(car, vehicle);
+    }
+  }
+
+  // Set on the road as the game sets its own (HandleRoadblockadeUnitSpawned:
+  // ApplyAvgZOffset), and its crew told out of their seats by the AI's own
+  // command (AIUnmountCommand, as a mount is asked: MountCommandHandlerTask):
+  // units on foot from then, fighting that V's puppet.
+  private func Dismount(car: ref<TandemPoliceCar>, vehicle: ref<VehicleObject>) -> Void {
+    vehicle.ApplyAvgZOffset();
+    let passengers: array<wref<GameObject>>;
+    VehicleComponent.GetAllPassengers(this.m_game, car.id, false, passengers);
+    let out = 0;
+    for passenger in passengers {
+      let npc = passenger as NPCPuppet;
+      if IsDefined(npc) && this.IsUnit(npc.GetEntityID()) {
+        let command = new AIUnmountCommand();
+        command.mountData = new MountEventData();
+        command.mountData.mountParentEntityId = car.id;
+        command.mountData.isInstant = false;
+        let evt = new AICommandEvent();
+        evt.command = command;
+        npc.QueueEvent(evt);
+        NPCPuppet.ChangeHighLevelState(npc, gamedataNPCHighLevelState.Combat);
+        out += 1;
+      }
+    }
+    TandemNative.Log(s"police: roadblock for player \(car.player): \(out) officer(s) out");
+  }
+
+  // A roadblock that V left behind (farther than the game's own despawn
+  // distance for its roadblocks): it stands down with its officers, and
+  // goes as the cars do.
+  private func LeftBehind(car: ref<TandemPoliceCar>, body: ref<VehicleObject>) -> Void {
+    if car.stoodDownAt != 0.0 {
+      return;
+    }
+    let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
+    let puppet = IsDefined(system) ? system.PuppetOf(car.player) : null;
+    let distance = IsDefined(puppet) ? Vector4.Distance(puppet.GetWorldPosition(), body.GetWorldPosition()) : 100000.0;
+    let despawn = TweakDBInterface.GetFloat(t"PreventionSystem.roadblockade_spawn_setup.despawnDistance", 0.0);
+    if !TandemTrafficRules.RoadblockLeft(distance, despawn) {
+      return;
+    }
+    TandemNative.Log(s"police: roadblock for player \(car.player) left behind (\(distance) m)");
+    for unit in this.m_units {
+      if unit.vehicle == car.id {
+        this.StandDown(unit);
+      }
+    }
+    this.StandDownCar(car);
+  }
+
   // The chase is over for this car: it stops what it was told and drives
   // off as the game's own do (StartVehicleDeescalationBehavior); its crew
   // stands down as units. The AV leaves on its own.
@@ -1413,7 +1608,7 @@ public class TandemPolice {
     }
     car.stoodDownAt = this.m_now;
     let body = GameInstance.FindEntityByID(this.m_game, car.id) as VehicleObject;
-    if IsDefined(body) && !car.av && !body.IsDestroyed() {
+    if IsDefined(body) && !car.av && !car.roadblock && !body.IsDestroyed() {
       GameInstance.GetPreventionSpawnSystem(this.m_game).InterruptAllActionAndCommands(body);
       let panic = new AIVehiclePanicCommand();
       panic.allowSimplifiedMovement = true;
@@ -1427,7 +1622,7 @@ public class TandemPolice {
         ai.SetInitCmd(panic);
       }
     }
-    let what = car.av ? "AV" : "car";
+    let what = car.av ? "AV" : car.roadblock ? "roadblock" : "car";
     TandemNative.Log(s"police: \(what) for player \(car.player) stands down");
   }
 

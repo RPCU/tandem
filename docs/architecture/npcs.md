@@ -561,9 +561,9 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   areas (`SecurityAreaControllerPS.AreaEntered`/`AreaExited`: one
   `m_isPlayerInside` per area in a persistent state, which a puppet leaving
   would clear while V is inside) and the senses' breach detection
-  (`OnSecurityAreaCrossingPerimeter`, "breacher is not player"): a trespass
-  is the security system's state (blacklist, alarm), which needs an owner
-  of its own first; NPCs still see a trespassing puppet by their senses.
+  (`OnSecurityAreaCrossingPerimeter`, "breacher is not player"): a
+  puppet's crossing is told to the area's security system by the game
+  that runs the area instead (`police.md`, "Security areas").
   `NPCPuppet.CheckNPCKilledThrowingGrenade`: the local player's "Denied"
   achievement, never a guest's kill. `MechanicalImpactComponent
 .FilterOutVehicleImpact`: a car's hit on an NPC is its driver's game's

@@ -325,6 +325,37 @@ bool DrivesOn(std::int32_t flags, bool remote);
 enum class Retire : std::uint8_t { Leave = 0, Reuse = 1, Delete = 2 };
 Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted);
 
+// Police roadblocks for a remote V wanted in our area (police.md, "Being
+// wanted in an area another game owns", item 10). Due as the prevention
+// system's own (ShouldSpawnRoadblockade, TryGetRoadblockDataFromHeatStage):
+// from three stars, that V in a vehicle, its stars not blinking (EStarState
+// 3), fewer of ours out for it than the level's tickets
+// (RoadblockT1TicketAmount, at least one), the level's cooldown over.
+inline constexpr std::int32_t kRoadblockFrom = 3;
+inline constexpr std::int32_t kStarBlinking = 3;
+bool RoadblockDue(std::int32_t stage, bool mounted, std::int32_t starState, std::int32_t out,
+                  std::int32_t limit, float now, float next);
+// Where its place is looked for: ahead of that V on its car's way, at the
+// middle of the level's RoadblockadeSpawnRange (kRoadblockNear to
+// kRoadblockFar when the level has none), on the ground plane.
+inline constexpr float kRoadblockNear = 80.f;
+inline constexpr float kRoadblockFar = 160.f;
+proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float near,
+                            float far);
+// Which place found: one ahead of that V (within 45 degrees of its car's
+// forward) at least half the range's near end from it, the nearest to the
+// origin; -1 when none is.
+std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
+                           const proto::Vec3 &origin, std::span<const proto::Vec3> points,
+                           float near);
+// The car's forward across the road: that V's way turned a quarter.
+proto::Vec3 RoadblockAcross(const proto::Vec3 &forward);
+// Taken away once that V is farther than the game's own
+// roadblockade_spawn_setup.despawnDistance (kRoadblockDespawn when unread)
+// from it: the V went past or elsewhere, as the game's own roadblocks go.
+inline constexpr float kRoadblockDespawn = 200.f;
+bool RoadblockLeft(float distance, float despawn);
+
 // What a vehicle says of itself (TrafficSpawn, TrafficStatus flags): 1 no
 // driver (and not driven remotely), 2 police, 4 a wreck, 16 its siren, 32
 // lit, 64 in a panic, 128 abandoned.
