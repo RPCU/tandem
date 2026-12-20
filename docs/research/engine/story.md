@@ -378,7 +378,11 @@ visible, transitionTime)` (final.reds:14006, a
   script to queue on the body and, if they do not follow it, on each item
   entity. To learn in game first: what the handler does on a body the
   population system does not manage, how long it takes, the two show kinds,
-  whether item entities follow. Scripts have no other entity fade (2.51's
+  whether item entities follow. Built (2026-12-20, not run): the feature
+  `dissolve` (`plugin/src/engine/dissolve.cpp`, class size and parent
+  checked) makes a show (kind 1) for a proxy car come into sight within
+  50 m (`TandemTraffic.DissolveIn`, `traffic.md` "Coming into sight"):
+  whether a vehicle's meshes follow it is the first thing to see. Scripts have no other entity fade (2.51's
   scripts searched: only UI, decals, the AV's `cloak_on`/`cloak_off` effects
   and the Cloaked status effects' materials, which stay half seen).
   [2.51-offline]

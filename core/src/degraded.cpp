@@ -225,6 +225,10 @@ constexpr Info kCatalogue[] = {
     {"rain wetness", Degraded, State,
      "a guest's streets are as wet and its puddles as big as its own rain made them since it "
      "joined, not the host's"},
+    // The game's drawn fade for a proxy car come into sight (engine/dissolve.cpp).
+    {"dissolve", Degraded, State,
+     "a proxy car that comes into our sight near us (a link formed, a car newly shared) appears "
+     "at once instead of dissolving in"},
     // A proxy's own shots reaching a guest's V (Shots.reds, SayRounds).
     {"shot rounds", Degraded, State,
      "an NPC proxy's own shots reach our V by another path than the one dropped at its shot: "

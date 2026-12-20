@@ -439,6 +439,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-partner-riders", "drivers and passengers in the cars near another player when your V is far from them");
     this.Text("Tandem-Degraded-Id-npc-rarity", "an NPC's rarity as the game that runs it has it (boss bars, boss rules, the damage it scales)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "the host's wet streets and puddles after rain");
+    this.Text("Tandem-Degraded-Id-dissolve", "cars fading in as they come into sight");
     this.Text("Tandem-Degraded-Id-shot-rounds", "stopping an enemy copy's own shots at you (both its shots and the enemy's may hurt you)");
     this.Text("Tandem-Degraded-Id-dispose-gate", "the guard against an engine crash when a car is removed");
     this.Text("Tandem-Degraded-Id-anim-trace", "the animation trace");
@@ -1131,6 +1132,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-partner-riders", "les conducteurs et passagers des voitures proches d'un autre joueur quand votre V en est loin");
     this.Text("Tandem-Degraded-Id-npc-rarity", "la rareté d'un PNJ telle que l'a le jeu qui le fait tourner (barres de boss, règles des boss, les dégâts qu'elle module)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "les rues mouillées et les flaques de l'hôte après la pluie");
+    this.Text("Tandem-Degraded-Id-dissolve", "l'apparition en fondu des voitures");
     this.Text("Tandem-Degraded-Id-shot-rounds", "arrêter les tirs propres de la copie d'un ennemi sur vous (ses tirs et ceux de l'ennemi peuvent vous blesser)");
     this.Text("Tandem-Degraded-Id-dispose-gate", "la protection contre un plantage du moteur quand une voiture est retirée");
     this.Text("Tandem-Degraded-Id-anim-trace", "la trace des animations");
