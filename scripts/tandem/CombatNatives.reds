@@ -120,6 +120,7 @@ public native class TandemFight extends IScriptable {
   public static native func SendDefended(npc: Uint32, how: Int32)
   public static native func SendWeakSpot(npc: Uint32, record: TweakDBID, index: Int32, drain: Float)
   public static native func SendTraced(npc: Uint32)
+  public static native func SendHackDone(npc: Uint32)
   // Owner: one of our bosses' scripted state (bosses.md): its health
   // (fraction), the effects its scripts read, each weak spot's health in
   // percent (-1 unread). Another game's: what its owner said last.

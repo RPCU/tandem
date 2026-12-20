@@ -85,6 +85,7 @@ bool AimsAtWorld(const proto::Message &message) {
          std::holds_alternative<proto::Defended>(message) ||
          std::holds_alternative<proto::WeakSpotHit>(message) ||
          std::holds_alternative<proto::HackTraced>(message) ||
+         std::holds_alternative<proto::HackDone>(message) ||
          std::holds_alternative<proto::Noise>(message) ||
          std::holds_alternative<proto::VehicleHit>(message) ||
          std::holds_alternative<proto::NpcRam>(message) ||
@@ -2143,6 +2144,11 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
     }
     if (const auto *traced = std::get_if<proto::HackTraced>(&message)) {
       if (OwnsNpc(traced->npc) && traced->player != m_you)
+        out.push_back(events::Combat{message});
+      return;
+    }
+    if (const auto *done = std::get_if<proto::HackDone>(&message)) {
+      if (OwnsNpc(done->npc) && done->player != m_you)
         out.push_back(events::Combat{message});
       return;
     }
@@ -5720,6 +5726,11 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
     stamped.player = player;
     if (RouteToOwner(stamped.npc, stamped, player))
       out.push_back(events::Combat{stamped});
+  } else if (const auto *done = std::get_if<proto::HackDone>(&message)) {
+    auto stamped = *done;
+    stamped.player = player;
+    if (RouteToOwner(stamped.npc, stamped, player))
+      out.push_back(events::Combat{stamped});
   } else if (const auto *npcLevel = std::get_if<proto::NpcLevel>(&message)) {
     // A guest owner's word on its NPC's level: kept (late joiners), for who
     // sees it.
@@ -6310,6 +6321,8 @@ bool Endpoint::SendCombat(proto::Message message) {
     return toOwner(weak->player, weak->npc);
   if (auto *traced = std::get_if<proto::HackTraced>(&message))
     return toOwner(traced->player, traced->npc);
+  if (auto *done = std::get_if<proto::HackDone>(&message))
+    return toOwner(done->player, done->npc);
   if (const auto *level = std::get_if<proto::NpcLevel>(&message)) {
     // An owner's word on its NPC (the host's, or a guest's own: regions.md),
     // only when it changes. One we are about to share (its spawn is on its

@@ -160,6 +160,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 57: OpenWorldDone.active (the Dogtown airdrops and car deliveries the
 // host's world runs now, where: a grouped guest's map shows them); a game
 // of 56 cannot read it.
+// 56: HackDone appended (an NPC netrunner's hack on a V ran to its end on
+// that V's game: the netrunner's owner ends its AI's hack); a game of 55
+// cannot read it.
 inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -4289,6 +4292,18 @@ struct DeathPose {
 };
 // An entity, finite numbers, 1 to kMaxRagdollBodies bodies.
 bool Fits(const DeathPose &pose);
+// An NPC netrunner's hack on a V (PlayerHack) ran to its end on that V's
+// game (its upload full, UploadFromNPCToPlayerListener
+// .OnStatPoolMaxValueReached): the owner signals HackingCompleted to its
+// netrunner, as the game does there, which ends its AI's hack action
+// (AISubActionQuickHack waits for that signal; without it the netrunner
+// stood hacking). A trace says HackTraced too. Combat path, to the NPC's
+// owner; a one-shot.
+struct HackDone {
+  PlayerId player{}; // the hacked V's: set by the host from the connection
+  NpcId npc{};       // the netrunner
+  friend bool operator==(const HackDone &, const HackDone &) = default;
+};
 
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
@@ -4316,7 +4331,7 @@ using MessageVariant = std::variant<
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
-    StoryProgress, PlayerAway, DeathPose>;
+    StoryProgress, PlayerAway, DeathPose, HackDone>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

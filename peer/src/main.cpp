@@ -4691,6 +4691,9 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
   if (const auto *t = std::get_if<proto::HackTraced>(&message))
     return std::format("npc {}'s trace of player {} ran to its end: its squad is set on them",
                        t->npc, t->player);
+  if (const auto *h = std::get_if<proto::HackDone>(&message))
+    return std::format("npc {}'s hack on player {} ran to its end: its hack action ends", h->npc,
+                       h->player);
   if (const auto *s = std::get_if<proto::SessionLevel>(&message))
     return std::format("the session's level is {} ({} players)", s->level, s->players);
   if (const auto *n = std::get_if<proto::NpcLevel>(&message))

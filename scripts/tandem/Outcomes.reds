@@ -192,6 +192,9 @@ public class TandemOutcomes {
             npcs.DefeatCredit(event.npc, event.player);
           }
           break;
+        case 20:
+          TandemHacks.Done(this.m_game, event.npc, event.player, npcs);
+          break;
         default:
           break;
       }

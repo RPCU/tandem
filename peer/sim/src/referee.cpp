@@ -236,6 +236,7 @@ TANDEM_SAID_BY(Either, Race)
 // What a proxy cannot do, asked of the NPC's owner (AsksOwner).
 TANDEM_SAID_BY(Either, WeakSpotHit)
 TANDEM_SAID_BY(Either, HackTraced)
+TANDEM_SAID_BY(Either, HackDone)
 TANDEM_SAID_BY(Either, TrafficLights)
 // An NPC's voice line: its owner's word (OwnedBy), as its reactions.
 TANDEM_SAID_BY(Either, NpcVoice)
@@ -346,7 +347,7 @@ std::optional<p::TrafficId> TrafficAsked(const p::Message &m) {
 // A request to an NPC's owner (through the host, which stamps the sender).
 bool AsksOwner(const p::Message &m) {
   return IsAny<p::NpcHit, p::NpcStrike, p::NpcEffect, p::NpcHack, p::NpcAction, p::ShotHit,
-               p::Defended, p::WeakSpotHit, p::HackTraced>(m);
+               p::Defended, p::WeakSpotHit, p::HackTraced, p::HackDone>(m);
 }
 p::NpcId NpcOf(const p::Message &m) {
   return std::visit(
@@ -413,10 +414,10 @@ p::PlayerId *SenderOf(p::Message &message) {
                            std::is_same_v<M, p::DeviceFire> || std::is_same_v<M, p::ThrowPath> ||
                            std::is_same_v<M, p::TurretHands> || std::is_same_v<M, p::Race> ||
                            std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::WeakSpotHit> ||
-                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::DeviceHack> ||
-                           std::is_same_v<M, p::ListenScene> || std::is_same_v<M, p::ListenLine> ||
-                           std::is_same_v<M, p::ListenPose> || std::is_same_v<M, p::ListenRig> ||
-                           std::is_same_v<M, p::ListenTracks>)
+                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::HackDone> ||
+                           std::is_same_v<M, p::DeviceHack> || std::is_same_v<M, p::ListenScene> ||
+                           std::is_same_v<M, p::ListenLine> || std::is_same_v<M, p::ListenPose> ||
+                           std::is_same_v<M, p::ListenRig> || std::is_same_v<M, p::ListenTracks>)
           return &m.player;
         else
           return nullptr;
@@ -837,10 +838,11 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
       m_attacks[{hit->npc, hit->player}] = nowUs;
     else if (const auto *shot = std::get_if<p::NpcShotAt>(&message))
       m_attacks[{shot->npc, shot->player}] = nowUs;
-    else if (const auto *hack = std::get_if<p::PlayerHack>(&message);
-             hack && (hack->flags & p::kPlayerHackReveal))
-      m_traces[{hack->npc, hack->player}] = nowUs;
-    else if (const auto *commit = std::get_if<p::TradeCommit>(&message))
+    else if (const auto *hack = std::get_if<p::PlayerHack>(&message)) {
+      m_hacks[{hack->npc, hack->player}] = nowUs;
+      if (hack->flags & p::kPlayerHackReveal)
+        m_traces[{hack->npc, hack->player}] = nowUs;
+    } else if (const auto *commit = std::get_if<p::TradeCommit>(&message))
       m_commits.insert({to, commit->id});
   } else {
     // Our trades and time skips: the host's word on them answers ours.
@@ -1976,6 +1978,15 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
       Add("reply.unasked",
           std::format("player {} says npc {}'s trace ran on its V, and it never traced it", from,
                       traced->npc));
+  } else if (const auto *done = std::get_if<p::HackDone>(&message)) {
+    // A hack runs to its end on the V it was uploaded to (a trace the
+    // longest: kTraceEndUs).
+    NeedNpc(done->npc, name);
+    const auto it = m_hacks.find({done->npc, from});
+    if (it == m_hacks.end() || m_nowUs - it->second > kTraceEndUs)
+      Add("reply.unasked",
+          std::format("player {} says npc {}'s hack ran on its V, and it never hacked it", from,
+                      done->npc));
   } else if (const auto *vendor = std::get_if<p::NpcVendor>(&message);
              vendor && (vendor->flags & p::kVendorDead)) {
     Add("authority.host-only",
