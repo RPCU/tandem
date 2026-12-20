@@ -599,9 +599,10 @@ public class TandemListen {
     data.seekTime = event.duration;
     let voice = new DialogLineEvent();
     voice.data = data;
-    // A V's line in the recording of that V's body, not of ours.
+    // A V's line in the recording of that V's voice tone, not of ours.
     if byOwner {
-      TandemStory.VoiceGender(voice, this.BodyKind(event.player));
+      let tone = TandemNative.RemoteVoice(event.player);
+      TandemStory.VoiceGender(voice, tone > 0 ? tone : this.BodyKind(event.player));
       TandemDegraded.Fallback("v lipsync", s"player \(event.player)'s line \(event.line): its puppet's mouth does not follow it (a line's lipsync plays only inside its own scene)");
     }
     speaker.QueueEvent(voice);

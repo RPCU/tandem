@@ -2432,10 +2432,14 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     let male = Equals(player.GetResolvedGenderName(), n"Male");
-    let keys = TandemNative.SubmitAppearance(GameInstance.GetCharacterCustomizationSystem(game).GetState(), male, shown, TandemMods.ItemHints(shown));
+    // The voice tone apart from the body: the creation state's brain gender,
+    // which the game keeps in play (the mirror reads it, final.reds 378326).
+    let state = GameInstance.GetCharacterCustomizationSystem(game).GetState();
+    let voiceMale = IsDefined(state) ? state.IsBrainGenderMale() : male;
+    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
     this.m_sentAppearance = true;
-    TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes");
+    TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, voice \(voiceMale ? "male" : "female")");
   }
 
   private func SampleLocal() -> Void {

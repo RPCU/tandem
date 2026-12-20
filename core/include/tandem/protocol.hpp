@@ -135,7 +135,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 54: the players digest holds the others' car lends, paints, summoned cars
 // and degradations (consistency.md), and a players resync says who has none
 // of the last three: a game of 53 hashes it otherwise.
-inline constexpr std::uint16_t kProtocolVersion = 54;
+// 55: Appearance.voice, the V's voice tone apart from its body (a game of
+// 54 cannot read the look).
+inline constexpr std::uint16_t kProtocolVersion = 55;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -332,6 +334,10 @@ struct Appearance {
   std::vector<AppearanceKey> look;
   std::vector<std::uint64_t> items;
   std::vector<RecordHint> hints; // items[i]'s (fewer: the rest have none)
+  // The voice tone chosen at the V's creation (its brain gender: a body of
+  // one kind may speak with the other's voice); Unknown: as its body. Which
+  // recording its lines play on the others' games (scene-replay.md §5).
+  Body voice{};
   friend bool operator==(const Appearance &, const Appearance &) = default;
 };
 
