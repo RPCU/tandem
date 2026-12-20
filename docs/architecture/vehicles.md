@@ -284,8 +284,11 @@ seat|stream` (a seated puppet's hips: their height only, or its
   reads the car's receiver four times a second (on, station as an
   `ERadioStationList` index, song name) and sends `VehicleRadio`
   (reliable, kept by the host for late joiners) when it changes and when
-  a remote player gets in; a song that changes on a station we have been
-  on for a while is stamped with its start on the host clock. A passenger
+  a remote player gets in; the song's start on the host clock goes with
+  it: from its point read from the sound engine (`TandemNative.RadioSongMs`,
+  `engine/radio_song.cpp`, research `vehicles.md` §13.409; sent again
+  within 2 s once the new song plays), else the moment a song changed on a
+  station we have been on for a while. A passenger
   in a remote player's car (our copy of it) sets the copy to the driver's
   radio the game's way (a `VehicleRadioEvent` on the car, as the radio
   popup does), checks a second later and falls back to the receiver
@@ -294,10 +297,12 @@ seat|stream` (a seated puppet's hips: their height only, or its
   `TandemStreamKind.RadioPick`, is kept until the driver changes theirs,
   scenario `radio-wheel`; any other change is set back as before), and asks its own copy of the station for the
   driver's song when another plays
-  (`AudioSystem.RequestSongOnRadioStation`). The game exposes no playback
-  position, so the target is the same station and, best effort, the same
-  song: it lines up when the driver's song has just begun, otherwise it
-  starts from the top. While riding, the passenger's pocket radio is held
+  (`AudioSystem.RequestSongOnRadioStation`). Once its copy plays the
+  driver's song, it moves it to the driver's point (`FollowPoint`:
+  `TandemNative.SeekRadioSong`, Wwise's `SeekOnEvent` on our playing
+  sound), once per song, when it is 1.5 s off or more; a point it cannot
+  read or set is the `radio song unmatched` fallback, the engine hook off
+  `radio song position`. While riding, the passenger's pocket radio is held
   off with the game's own `VehicleBlockPocketRadio` restriction; getting
   out lifts it and the pocket radio comes back with its station after
   vanilla's short unlock delay. No remote player's radio plays anywhere
@@ -362,11 +367,10 @@ seat|stream` (a seated puppet's hips: their height only, or its
   comes back as it was on getting out. To sync: the driver's station and
   the track's start time (host clock). Done (2026-11-18, to verify in game
   with scenario `radio`; see Inside the plugin): the driver's on/off,
-  station and song reach the passengers. Not possible with the game's scripts: the same point of
-  a song (no playback position to read or seek; the song is asked for by
-  name) and the driver's volume (a per-player setting, left alone);
-  research `vehicles.md` §13.402: a station is one object per game, asked
-  for a song by name, no offset taken.
+  station and song reach the passengers; the song's point through the
+  sound engine (2026-12-20, offline: `radio_song.cpp`, to verify with
+  scenario `radio`; research `vehicles.md` §13.402, §13.409). The driver's
+  volume stays a per-player setting.
 - **Getting in and out of a car, every way.** (The hard exits and the car
   rolling on with nobody at the wheel: `vehicle-combat.md`.) Built
   (2026-12-20, not run in game: scenario `seat-moves`): a puppet that

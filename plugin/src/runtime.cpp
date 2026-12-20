@@ -1016,11 +1016,15 @@ std::optional<proto::Transit> Runtime::RemoteTransit(proto::PlayerId player,
   return it->second.second;
 }
 
-void Runtime::SubmitLocalRadio(proto::VehicleRadio radio, bool trackStarted) {
+void Runtime::SubmitLocalRadio(proto::VehicleRadio radio, bool trackStarted, std::int32_t songMs) {
   const auto now = HostNowUs();
   std::lock_guard _(m_lock);
-  // The song's start: now if it just began, kept while it plays on.
-  if (trackStarted && radio.track != 0)
+  // The song's start: its point read from the sound engine, else now if it
+  // just began, kept while it plays on.
+  const auto played = static_cast<std::uint64_t>(songMs) * 1000;
+  if (songMs >= 0 && radio.track != 0 && played < now)
+    m_localTrackStartUs = now - played;
+  else if (trackStarted && radio.track != 0)
     m_localTrackStartUs = now;
   else if (radio.track != m_localTrack)
     m_localTrackStartUs = 0;
