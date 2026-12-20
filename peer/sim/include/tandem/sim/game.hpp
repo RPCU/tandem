@@ -57,6 +57,11 @@ struct GameOptions {
   bool wire{};
   // This game's network, each way, instead of its persona's (RunParty).
   std::optional<net::LinkShape> link;
+  // The wire as before netcode.md (Endpoint::SetCompact(false): whole states,
+  // poses and NPC lists, a scene's actors as ActorPose) and its V's hits on
+  // another game's NPCs as NpcHit, the older request every owner still
+  // applies: the plain twins of the compact forms cross (sim.md, "Coverage").
+  bool legacyWire{};
 };
 
 class Game {
@@ -174,8 +179,9 @@ struct PairOptions {
   std::filesystem::path playDir{"recordings/play"};
   std::string storyFile;
   std::function<void(const std::string &)> log; // lines prefixed "host: ", "guest: "
-  std::filesystem::path traceDir; // golden traces: host.ttrace, guest.ttrace ("": none)
-  bool wire{};                    // each game's wire journal in the log (GameOptions::wire)
+  std::filesystem::path traceDir;   // golden traces: host.ttrace, guest.ttrace ("": none)
+  bool wire{};                      // each game's wire journal in the log (GameOptions::wire)
+  bool hostLegacy{}, guestLegacy{}; // GameOptions::legacyWire of each
 };
 struct PairResult {
   bool joined{};
@@ -290,6 +296,8 @@ struct PartyOptions {
   // the host that hosts again.
   std::filesystem::path traceDir;
   bool wire{}; // each game's wire journal in the log (GameOptions::wire)
+  // Each game's GameOptions::legacyWire ([0] the host; none: off).
+  std::vector<bool> legacy;
 };
 struct PartyResult {
   std::uint32_t guestsJoined{};  // guests that were in the session at some point
