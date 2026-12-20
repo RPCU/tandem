@@ -1417,7 +1417,13 @@ inline constexpr std::uint8_t kShotAtTracked = 2; // the AI tracks its target: a
 // (a boss's grab, combat::OnlyTargetsGameLands; v42). The target's game
 // makes it from its proxy with the AI's own sub action, named by `attack`.
 inline constexpr std::uint8_t kShotAtMelee = 4;
-inline constexpr std::uint8_t kShotAtFlags = kShotAtSmart | kShotAtTracked | kShotAtMelee;
+// With kShotAtMelee: the grab landed on its owner's game (its sweep found
+// the puppet's capsule, combat::OwnersGrab; v55), whose boss plays its half
+// against the puppet: the target's game plays it as decided, and says a
+// grab of its proxy that missed its V (degradation "boss grab missed").
+inline constexpr std::uint8_t kShotAtLanded = 8;
+inline constexpr std::uint8_t kShotAtFlags =
+    kShotAtSmart | kShotAtTracked | kShotAtMelee | kShotAtLanded;
 struct NpcShotAt {
   PlayerId player{};      // the V shot at
   NpcId npc{};            // the shooter, as the host shares it

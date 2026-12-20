@@ -211,8 +211,27 @@ bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab);
 // `kurt_takedown_02`, `kurt_takedown_far_02`, each a hit reaction and a
 // finisher pair (research §13.234). Such an attack of an NPC we run at a
 // puppet is handed to that V's game (NpcShotAt, kShotAtMelee), whose proxy
-// makes it at its V as vanilla makes it at the player.
+// makes it at its V as vanilla makes it at the player: at once, or once our
+// own sweep found the puppet's capsule (OwnersGrab).
 bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTag);
+
+// A boss's grab at a puppet on its NPC's owner (an attack OnlyTargetsGameLands),
+// each tick until it is decided (research §13.413). The owner's own sweep
+// decides it when the puppet carries V's hit capsule ("Player Hitbox", the
+// one shape the grab's sweep finds): armed for the attack, it hits the
+// puppet or misses as at the owner's V, and the owner's finisher plays the
+// boss's half against the puppet. A grab that landed there is handed to
+// that V's game (NpcShotAt, kShotAtMelee | kShotAtLanded), whose proxy makes
+// it at its V for V's half (only a finisher on that game plays it); one that
+// missed is dropped, on every game. Without the capsule (or with
+// `owner_grab = off`, or after kGrabMissesToFallBack misses in a row: the
+// capsule is not found) it is handed at once, as before protocol 55.
+enum class GrabStep : std::uint8_t { Send, Hold, Drop };
+inline constexpr float kOwnersGrabWindow = 3.0f;
+inline constexpr std::int32_t kGrabMissesToFallBack = 3;
+GrabStep OwnersGrab(bool ownerDecides, bool landed, float age);
+// Whether the owner's sweep decides a boss's grab at this puppet.
+bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t missesInARow);
 
 // The stages of our damage pipeline (final.reds 175300 ProcessPipeline) a
 // proxy's own hit runs past its defence: the block, parry or dodge is our

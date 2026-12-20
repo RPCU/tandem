@@ -288,14 +288,33 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    the victim's game says its V is in a pair (`kActivityPaired`,
    `activity::Paired`) and every other game shows that V's body in the
    pair, posed by its stream (`fpp-poses.md`, "A pair with an NPC";
-   scenario `fpp-pose-grab`, not run). The boss's half plays only on the
-   victim's game, by its proxy (`NpcAnim.workspot` replays the owner's
-   workspots, not this one, which the proxy starts itself); the owner's
-   boss goes on with its fight, so the owner sees the V pounded beside the
-   boss, not under it: a pair on the owner would need its boss in the
-   attacker workspot against the puppet, which its grab never meets
-   (§13.235). The owner registers a boss in a workspot with a puppet within
-   3 m (`boss state` fallback), for the in-game runs to name the record. In game (§13.206) the owner's boss
+   scenario `fpp-pose-grab`, not run). **The boss's half plays on the
+   owner too** (protocol 55; `owner_grab = on`, the default; research
+   §13.413, scenario `boss-grab-owner`, not run): each puppet carries a
+   copy of V's own hit capsule (V's `HitPhysicalQueryMesh`, preset
+   `Player Hitbox`: `Body.reds` `GiveCapsule`), off but while a boss of
+   the owner's grabs at it (`Grabs.reds`). The owner's sweep decides
+   (`combat::OwnersGrab`): within 3 s it finds the capsule or misses as at
+   the owner's V; the engine's finisher plays an NPC target as one, so the
+   boss plays its half against the puppet, which shows V's body by the
+   stream. A grab that landed is handed to that V's game
+   (`kShotAtMelee | kShotAtLanded`), whose proxy makes it at its V: only a
+   finisher on V's own game plays V's half; one its proxy misses there is
+   registered (`boss grab missed`). A missed grab is made on no game: one
+   grab, the boss's owner's. The pair's hits on the puppet are not sent
+   (`TandemGrabs.OwnsHit`): V's game deals its own pair's blows. The
+   victim's proxy plays the pair with its V (`NpcAnim.workspot` replays the
+   owner's workspots, not this one, which the proxy starts itself; a proxy
+   in a pair of its game's own is never entered in the owner's half alone).
+   Without the capsule deciding (`owner_grab = off`, a puppet built
+   without it, three misses in a row: `combat::OwnerDecidesGrab`, state
+   `boss grab handed`) the grab is handed at once as before, and the owner
+   sees the V pounded beside its boss, not under it. To show in game: the
+   clone's filter found by the sweep, what the puppet's rig does with V's
+   half (none authored for it), the owner's boss and the victim's proxy
+   near enough for the proxy's sweep. The owner registers a boss in a
+   workspot with a puppet within 3 m that no grab of its own holds
+   (`boss state` fallback), for the in-game runs to name the record. In game (§13.206) the owner's boss
    (Sasquatch, the animals' boss, Cerberus) starts its grab at the puppet
    every 1 to 1.4 s and nothing of it reaches the puppet, while the
    victim's game plays the pair with its own V and the proxy: that game
@@ -311,12 +330,13 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    (boss-cerberus 2026-12-05 16:32), while the victim's proxy played the
    pair with its V; that game keeps the pair's hits while its V is held
    (`combat::InPairedGrab`) and leaves the proxy in it
-   (`npcs::PairedWithOurV`, `npcs::Stray`). Why nothing reaches the
+   (`npcs::PairedWithOurV`, `npcs::Stray`). Why nothing reached the
    puppet: these grabs (`melee.es` tags `grab`, `cerberus_grab_*`,
-   `kurt_takedown_*`) sweep the Player collision layer alone, which only a
-   game's own V is on (§13.235). The owner hands each one it starts at a
-   puppet to that V's game (`combat::OnlyTargetsGameLands`; `NpcShotAt`
-   with `kShotAtMelee`, `Shots.reds` `HandAttacks`), whose proxy makes it
+   `kurt_takedown_*`) sweep the Player collision layer alone, which a
+   game's own V is on and a puppet only by its capsule (§13.235). The
+   owner hands each one it starts at a puppet to that V's game, once
+   landed or at once (`combat::OnlyTargetsGameLands`; `NpcShotAt` with
+   `kShotAtMelee`, `Shots.reds` `HandAttacks`), whose proxy makes it
    with the AI's own sub action (`Grab`): the hit, its mark and the pair
    are that game's, as vanilla's at its V. The owner's probes (`threats: npc N's
 attack … starts at puppet`, `… action fails on its condition`) say what
