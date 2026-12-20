@@ -467,13 +467,17 @@ public class TandemBreach extends ScriptableSystem {
       let npc = TandemHacks.NpcEntity(game, event.npc);
       if IsDefined(npc) && !npc.IsDead() {
         count += this.OnNpc(npc, programs, traps, executor, failed);
-        // Host: the network the NPC is on (its device link, which the
-        // breacher's proxy has not) is breached too, by that player.
+        // The network the NPC is on (its device link, which the breacher's
+        // proxy has not) is breached too, by that player: the host's game
+        // says it for that player; a guest that runs the NPC names it with
+        // the NPC, and the host breaches it in the breacher's name
+        // (Endpoint::OnBreach; devices.md, "Breach Protocol").
         let ps = npc.GetPuppetPS();
-        if this.m_host && !failed && !EntityID.IsDefined(event.entity) && IsDefined(ps) && ps.IsConnectedToAccessPoint() {
+        if !failed && !EntityID.IsDefined(event.entity) && IsDefined(ps) && ps.IsConnectedToAccessPoint() {
           let point = ps.GetAccessPoint();
           if IsDefined(point) && !point.IsNetworkBreached() && !PersistentID.IsDynamic(point.GetID()) {
-            TandemNative.SendBreach(PersistentID.ExtractEntityID(point.GetID()), point.GetClassName(), 0u, TandemNative.BreachPrograms(event.index), traps, 1, event.player);
+            let named = this.m_host ? 0u : event.npc;
+            TandemNative.SendBreach(PersistentID.ExtractEntityID(point.GetID()), point.GetClassName(), named, TandemNative.BreachPrograms(event.index), traps, 1, event.player);
             let hex = TandemNative.EntityHex(PersistentID.ExtractEntityID(point.GetID()));
             TandemNative.Log(s"breach: npc \(event.npc) is on network \(hex): breached for player \(event.player)");
           }

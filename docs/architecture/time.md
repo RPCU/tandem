@@ -358,8 +358,17 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
     §4).
   - _Second chance_ (its dilation is in TweakDB, reason unknown): any
     other dilation left on the host is logged to find it.
-  - Breach timers and network dive: not handled yet (owner-local, real
-    time, `research/coop-time.md` §2.7).
+  - Breach timers and network dive (2026-12-20, read in the 2.51 scripts):
+    the breach screen's `minigame` dilation (0) is a menu's (below,
+    "Menus"): dropped on the host while another player is in the session,
+    so its timer runs on real time and the world on; a guest's stops its
+    own world, as in single player. The dive's `NetworkBreach` (set
+    natively when V jacks in, unset with its ease-out at the minigame's end,
+    `ScriptedPuppet.OnAccessPointMiniGameStatus`; a `BreachViewTimeListener`
+    waits for it to end, `coop-time.md` §8 question 6) is kept, never held
+    or unset, and the NPCs the host shares are exempted from it meanwhile
+    (`TandemTime.Apply`, as with `time_host = full`): the others see them at
+    full speed.
 
   Since then (2026-11-18, same state: not yet run in game):
   - _Perks and implants that slow time_ (Focus, Deadeye's reload, and

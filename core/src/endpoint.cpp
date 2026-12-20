@@ -5417,11 +5417,28 @@ void Endpoint::OnBreach(std::optional<net::PeerId> peer, proto::PlayerId player,
   breach.flags &= proto::kBreachRemote | proto::kBreachFailed;
   if (breach.entity == 0 && breach.npc == 0)
     return;
+  // A guest that runs an NPC another player breached through the quickhack
+  // names the network that NPC is on (its device link: the breacher's proxy
+  // of it has none). Breached in the breacher's name; nobody is answered
+  // (the breacher's own was, on the NPC).
+  bool onBehalf = false;
+  if (peer && breach.entity != 0 && breach.npc != 0 && !(breach.flags & proto::kBreachFailed) &&
+      NpcOwnerOrAnnouncer(breach.npc) == player) {
+    if (const auto breacher = m_breaches.ByNpc(breach.npc);
+        breacher != proto::kNoPlayer && breacher != player) {
+      player = breacher;
+      breach.player = breacher;
+      breach.npc = 0;
+      onBehalf = true;
+    }
+  }
   const devices::Key network{breach.entity, breach.cls};
   // Our own game ran this breach already (the minigame was ours): it is
   // not ours to apply again. Our game's word for another player is.
   const bool ranHere = !peer && player == m_you;
   const auto answer = [&](proto::BreachVerdict verdict, proto::PlayerId by) {
+    if (onBehalf)
+      return;
     const proto::BreachResult result{.entity = breach.entity,
                                      .cls = breach.cls,
                                      .npc = breach.npc,
