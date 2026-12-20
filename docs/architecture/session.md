@@ -166,7 +166,10 @@ ride again only when they name no other player"
 **Reaching each other**: direct first (LAN, Tailscale/NetBird — already on
 every nixbook machine), then the relay when NAT blocks UDP. A host with a
 relay configured is reachable both ways at once: directly on its port, and
-through the relay by its **join code** (see [The relay](relay.md)). A guest
+through the relay by its **join code** (see [The relay](relay.md)); a
+host that chose Public session (`lobby = public`) is also listed by that
+code in the other players' Public sessions page, which joins by it
+([coop-menu](coop-menu.md#public-sessions)). A guest
 joining by code goes through the relay; given the host's address too, it
 tries that first and switches to the relay when the host has not answered
 within half the timeout (2.5 s), without reporting an end in between
@@ -222,7 +225,7 @@ idle: …); recorder on|off; transform guard on|off (why); dismemberment guard h
   `dist/tandem.ini` (shipped as `tandem.default.ini`) and
   `docs/INSTALL.md` ("Every setting"); each is explained in the topic file it belongs to:
   role, address, port, name, `last_address` here; `relay`, `relay_token`,
-  `join`, `code`, `direct` (`relay.md`); `level_gap` (`progression.md`); pose (`players.md`); story,
+  `join`, `code`, `direct`, `lobby` (`relay.md`, `coop-menu.md`); `level_gap` (`progression.md`); pose (`players.md`); story,
   quest_freeze, `quest_interact`, `exception` (`story.md`,
   `story-coop.md`); scene_privacy, `scene_replay` (`scene-replay.md`); time_host
   (`time.md`); `friendly_fire` (the host's session rule,

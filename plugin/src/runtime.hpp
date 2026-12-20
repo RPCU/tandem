@@ -240,6 +240,9 @@ public:
   // `direct` as the settings page last set it, for the net thread (applied
   // to a running session at once).
   std::atomic<bool> directOn{true};
+  // tandem.ini's `lobby = public`: a session we host on a relay is listed
+  // (the net thread tells the relay, with its players, as they change).
+  std::atomic<bool> lobbyPublic{false};
   // `code_salt` likewise (the New join code action moves it on).
   std::atomic<std::uint32_t> codeSalt{0};
 
@@ -355,6 +358,9 @@ public:
     bool kept{};
     std::string check;
     std::int32_t direct{};
+    // Our session in the lobby list: net::ListedState's order (0 off, 1
+    // pending, 2 listed, 3 refused).
+    std::int32_t listed{};
   };
   void SetRelayDetails(RelayView view);
   RelayView RelayDetails() const;

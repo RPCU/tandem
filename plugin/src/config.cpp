@@ -392,6 +392,13 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       config.lastAddress = hosts::Format(*target);
     else
       return Bad("last_address is host or host:port, not {}", value);
+  } else if (key == "lobby") {
+    if (value == "public")
+      config.lobbyPublic = true;
+    else if (value == "private")
+      config.lobbyPublic = false;
+    else
+      return Bad("lobby is public or private");
   } else if (key == "campaign") {
     if (value == "open")
       config.campaign = Config::Campaign::Open;
@@ -572,6 +579,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return OnOff(config.pings);
   if (key == "last_address")
     return config.lastAddress;
+  if (key == "lobby")
+    return config.lobbyPublic ? "public" : "private";
   if (key == "campaign")
     return config.campaign == Config::Campaign::Invite   ? "invite"
            : config.campaign == Config::Campaign::Closed ? "closed"

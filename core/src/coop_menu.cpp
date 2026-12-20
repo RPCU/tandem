@@ -2,7 +2,7 @@
 
 namespace tandem::coopmenu {
 Page Up(Page page) {
-  if (page == Page::Host || page == Page::Join || page == Page::Settings)
+  if (page == Page::Host || page == Page::Join || page == Page::Settings || page == Page::Lobby)
     return Page::Coop;
   if (page == Page::Save)
     return Page::Join;
@@ -16,6 +16,8 @@ std::vector<Action> Entries(const MenuState &state) {
   std::vector<A> out;
   if (state.page == Page::Join) {
     out.push_back(A::EnterAddress);
+  } else if (state.page == Page::Lobby) {
+    out.push_back(A::LobbyRefresh);
   } else if (state.page == Page::Settings) {
   } else if (state.problems) {
     // Co-op is off: nothing to host or join, only the report.
@@ -26,6 +28,7 @@ std::vector<Action> Entries(const MenuState &state) {
         out.push_back(A::Invite);
         if (state.code)
           out.push_back(A::NewCode);
+        out.push_back(A::Public);
       }
       out.push_back(A::Mods);
       out.push_back(A::Leave);
@@ -33,6 +36,8 @@ std::vector<Action> Entries(const MenuState &state) {
       out.push_back(A::HostNow);
       out.push_back(A::JoinPage);
       out.push_back(A::JoinAddress);
+      out.push_back(A::LobbyPage);
+      out.push_back(A::Public);
       // Records waiting for a save that may be gone: the player's way out.
       if (state.waiting)
         out.push_back(A::SetAside);
@@ -47,6 +52,8 @@ std::vector<Action> Entries(const MenuState &state) {
     out.push_back(A::HostPage);
     out.push_back(A::JoinPage);
     out.push_back(A::JoinAddress);
+    out.push_back(A::LobbyPage);
+    out.push_back(A::Public);
     if (state.fromMenu)
       out.push_back(A::Solo);
     out.push_back(A::Report);
