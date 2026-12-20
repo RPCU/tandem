@@ -122,4 +122,124 @@ std::optional<std::vector<std::uint8_t>> Opener::Open(std::span<const std::uint8
   }
   return plain;
 }
+
+namespace {
+constexpr std::uint8_t kHello = 1;
+constexpr std::uint8_t kReply = 2;
+constexpr std::size_t kProofSize = 16;
+
+bool Tagged(std::span<const std::uint8_t> datagram, std::size_t size, std::uint8_t type) {
+  return datagram.size() == size && datagram[0] == 't' && datagram[1] == 's' &&
+         datagram[2] == 'l' && datagram[3] == type;
+}
+
+Key32 KeyAt(std::span<const std::uint8_t> datagram, std::size_t at) {
+  Key32 key{};
+  std::copy_n(datagram.begin() + static_cast<std::ptrdiff_t>(at), key.size(), key.begin());
+  return key;
+}
+
+struct Derived {
+  Key32 toHost{};
+  Key32 toGuest{};
+  Key32 proof{};
+};
+
+// Both X25519 secrets (`first` with the host's ephemeral key, `second` with
+// its static one) into the three keys; none if either is all zeros.
+std::optional<Derived> Derive(Key32 first, Key32 second, const Key32 &guestEphemeral,
+                              const Key32 &hostEphemeral, const Key32 &hostStatic) {
+  const Key32 zero{};
+  const bool low = crypto_verify32(first.data(), zero.data()) == 0 ||
+                   crypto_verify32(second.data(), zero.data()) == 0;
+  std::array<std::uint8_t, 64> ikm{};
+  std::copy(first.begin(), first.end(), ikm.begin());
+  std::copy(second.begin(), second.end(), ikm.begin() + 32);
+  crypto_wipe(first.data(), first.size());
+  crypto_wipe(second.data(), second.size());
+  if (low) {
+    crypto_wipe(ikm.data(), ikm.size());
+    return std::nullopt;
+  }
+  constexpr std::string_view kSalt = "tandem seal 1";
+  std::array<std::uint8_t, 96> info{};
+  std::copy(guestEphemeral.begin(), guestEphemeral.end(), info.begin());
+  std::copy(hostEphemeral.begin(), hostEphemeral.end(), info.begin() + 32);
+  std::copy(hostStatic.begin(), hostStatic.end(), info.begin() + 64);
+  auto okm = HkdfSha256(
+      std::span(reinterpret_cast<const std::uint8_t *>(kSalt.data()), kSalt.size()), ikm, info, 96);
+  crypto_wipe(ikm.data(), ikm.size());
+  Derived out;
+  std::copy_n(okm.begin(), 32, out.toHost.begin());
+  std::copy_n(okm.begin() + 32, 32, out.toGuest.begin());
+  std::copy_n(okm.begin() + 64, 32, out.proof.begin());
+  crypto_wipe(okm.data(), okm.size());
+  return out;
+}
+
+std::array<std::uint8_t, kProofSize> ProofOf(const Key32 &key,
+                                             std::span<const std::uint8_t> signedPart) {
+  const auto mac = HmacSha256(key, signedPart);
+  std::array<std::uint8_t, kProofSize> proof{};
+  std::copy_n(mac.begin(), kProofSize, proof.begin());
+  return proof;
+}
+} // namespace
+
+std::array<std::uint8_t, kSealHelloSize> SealHello(const KeyPair &guestEphemeral) {
+  std::array<std::uint8_t, kSealHelloSize> hello{'t', 's', 'l', kHello};
+  std::copy(guestEphemeral.pub.begin(), guestEphemeral.pub.end(), hello.begin() + 4);
+  return hello;
+}
+
+std::optional<SealAnswer> AnswerSealHello(const KeyPair &hostStatic, const KeyPair &hostEphemeral,
+                                          std::span<const std::uint8_t> hello) {
+  if (!Tagged(hello, kSealHelloSize, kHello))
+    return std::nullopt;
+  const auto guest = KeyAt(hello, 4);
+  Key32 first{}, second{};
+  crypto_x25519(first.data(), hostEphemeral.secret.data(), guest.data());
+  crypto_x25519(second.data(), hostStatic.secret.data(), guest.data());
+  auto derived = Derive(first, second, guest, hostEphemeral.pub, hostStatic.pub);
+  if (!derived)
+    return std::nullopt;
+  SealAnswer answer;
+  auto &reply = answer.reply;
+  reply[0] = 't';
+  reply[1] = 's';
+  reply[2] = 'l';
+  reply[3] = kReply;
+  std::copy(hostEphemeral.pub.begin(), hostEphemeral.pub.end(), reply.begin() + 4);
+  std::copy(hostStatic.pub.begin(), hostStatic.pub.end(), reply.begin() + 36);
+  const auto proof = ProofOf(derived->proof, std::span(reply).first(68));
+  std::copy(proof.begin(), proof.end(), reply.begin() + 68);
+  answer.keys = {.send = derived->toGuest, .receive = derived->toHost};
+  crypto_wipe(&*derived, sizeof(Derived));
+  return answer;
+}
+
+std::optional<SealAccepted> ReadSealReply(const KeyPair &guestEphemeral,
+                                          std::span<const std::uint8_t> reply,
+                                          const std::optional<Key32> &pinned) {
+  if (!Tagged(reply, kSealReplySize, kReply))
+    return std::nullopt;
+  const auto hostEphemeral = KeyAt(reply, 4);
+  const auto hostStatic = KeyAt(reply, 36);
+  if (pinned && crypto_verify32(pinned->data(), hostStatic.data()) != 0)
+    return std::nullopt;
+  Key32 first{}, second{};
+  crypto_x25519(first.data(), guestEphemeral.secret.data(), hostEphemeral.data());
+  crypto_x25519(second.data(), guestEphemeral.secret.data(), hostStatic.data());
+  auto derived = Derive(first, second, guestEphemeral.pub, hostEphemeral, hostStatic);
+  if (!derived)
+    return std::nullopt;
+  const auto proof = ProofOf(derived->proof, reply.first(68));
+  const bool proven = crypto_verify16(proof.data(), reply.data() + 68) == 0;
+  SealAccepted accepted{.keys = {.send = derived->toHost, .receive = derived->toGuest},
+                        .hostStatic = hostStatic};
+  crypto_wipe(&*derived, sizeof(Derived));
+  if (!proven)
+    return std::nullopt;
+  return accepted;
+}
 } // namespace tandem::net

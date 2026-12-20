@@ -171,3 +171,80 @@ TEST_CASE("seal: two random key pairs agree") {
   const auto plain = Text("hello");
   CHECK(opener.Open(sealer.Seal(plain)) == plain);
 }
+
+TEST_CASE("seal: the handshake gives both ends matching keys and the host's static key") {
+  const auto host = net::KeyPairOf(Filled(1));
+  const auto hostEphemeral = net::KeyPairOf(Filled(2));
+  const auto guest = net::KeyPairOf(Filled(3));
+  const auto hello = net::SealHello(guest);
+  CHECK(hello.size() == net::kSealHelloSize);
+  const auto answer = net::AnswerSealHello(host, hostEphemeral, hello);
+  REQUIRE(answer);
+  // First use: no pinned key, the host's is learnt.
+  const auto first = net::ReadSealReply(guest, answer->reply, std::nullopt);
+  REQUIRE(first);
+  CHECK(first->hostStatic == host.pub);
+  CHECK(first->keys.send == answer->keys.receive);
+  CHECK(first->keys.receive == answer->keys.send);
+  CHECK(first->keys.send != first->keys.receive);
+  // Pinned: the same key passes.
+  CHECK(net::ReadSealReply(guest, answer->reply, host.pub));
+  // Sealed both ways.
+  net::Sealer toHost(first->keys.send);
+  net::Opener atHost(answer->keys.receive);
+  CHECK(atHost.Open(toHost.Seal(Text("Hello"))) == Text("Hello"));
+  net::Sealer toGuest(answer->keys.send);
+  net::Opener atGuest(first->keys.receive);
+  CHECK(atGuest.Open(toGuest.Seal(Text("Welcome"))) == Text("Welcome"));
+}
+
+TEST_CASE("seal: a host without the pinned key, a forged proof or another hello's reply fail") {
+  const auto host = net::KeyPairOf(Filled(1));
+  const auto guest = net::KeyPairOf(Filled(3));
+  const auto answer = net::AnswerSealHello(host, net::KeyPairOf(Filled(2)), net::SealHello(guest));
+  REQUIRE(answer);
+
+  // A man in the middle answers with its own static key: refused when pinned.
+  const auto stranger = net::KeyPairOf(Filled(9));
+  const auto middle =
+      net::AnswerSealHello(stranger, net::KeyPairOf(Filled(8)), net::SealHello(guest));
+  REQUIRE(middle);
+  CHECK_FALSE(net::ReadSealReply(guest, middle->reply, host.pub));
+  // It claims the host's static key but lacks its secret: the proof fails.
+  auto claimed = middle->reply;
+  std::copy(host.pub.begin(), host.pub.end(), claimed.begin() + 36);
+  CHECK_FALSE(net::ReadSealReply(guest, claimed, host.pub));
+  CHECK_FALSE(net::ReadSealReply(guest, claimed, std::nullopt));
+  // Any byte changed: refused.
+  for (std::size_t at = 0; at < net::kSealReplySize; at += 7) {
+    auto changed = answer->reply;
+    changed[at] ^= 0x10;
+    CHECK_FALSE(net::ReadSealReply(guest, changed, std::nullopt));
+  }
+  // The reply to another guest's hello.
+  const auto other = net::KeyPairOf(Filled(4));
+  CHECK_FALSE(net::ReadSealReply(other, answer->reply, host.pub));
+  // Not a handshake datagram, or a low-order key in the hello.
+  CHECK_FALSE(net::ReadSealReply(guest, std::span(answer->reply).first(80), std::nullopt));
+  auto hello = net::SealHello(guest);
+  hello[3] = 2;
+  CHECK_FALSE(net::AnswerSealHello(host, net::KeyPairOf(Filled(2)), hello));
+  std::array<std::uint8_t, net::kSealHelloSize> low{'t', 's', 'l', 1};
+  CHECK_FALSE(net::AnswerSealHello(host, net::KeyPairOf(Filled(2)), low));
+}
+
+TEST_CASE("seal: a repeated hello answered with the stored reply keeps one set of keys") {
+  const auto host = net::KeyPairOf(Filled(1));
+  const auto guest = net::KeyPairOf(Filled(3));
+  const auto hello = net::SealHello(guest);
+  const auto once = net::AnswerSealHello(host, net::KeyPairOf(Filled(2)), hello);
+  // A new ephemeral key for the resend would give other keys: why the host
+  // answers a repeat with the reply it stored.
+  const auto twice = net::AnswerSealHello(host, net::KeyPairOf(Filled(5)), hello);
+  REQUIRE(once);
+  REQUIRE(twice);
+  CHECK(once->keys.send != twice->keys.send);
+  const auto read = net::ReadSealReply(guest, once->reply, host.pub);
+  REQUIRE(read);
+  CHECK(read->keys.receive == once->keys.send);
+}

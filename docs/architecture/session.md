@@ -149,9 +149,9 @@ So both go in a **socket shim** of ours, as the relay path already does
   with IPv4-mapped addresses), and maps each remote address (v4 or v6) to
   a loopback port ENet sees as the peer, so `hosts::Check` accepts IPv6
   and nothing above `Session` changes.
-- Per remote: an X25519 handshake (ephemeral keys, two datagrams before
-  ENet's connect goes through; HKDF-SHA-256 of the shared secret and both
-  public keys gives a key each way) and XChaCha20-Poly1305 per datagram
+- Per remote: an X25519 handshake (two datagrams before ENet's connect
+  goes through; HKDF-SHA-256 of the secrets with the host's ephemeral and
+  static keys gives a key each way) and XChaCha20-Poly1305 per datagram
   (a 64-bit counter as the nonce, a 64-datagram replay window). Overhead:
   24 bytes a datagram (counter 8, tag 16), inside `budget_test.cpp`'s
   margin.
@@ -178,9 +178,17 @@ key; none for a low-order key), `Sealer` (counter, cipher text, tag:
 `kSealOverhead` 24 bytes; never a nonce twice) and `Opener` (refuses a
 forged, changed, cut, repeated or too old datagram; only one that opens
 moves the window); `HmacSha256` and `HkdfSha256` beside `Sha256`.
-`seal_test.cpp` checks RFC 4231, 5869 and 7748's vectors.
+**The handshake** (`SealHello`, `AnswerSealHello`, `ReadSealReply`): a
+36-byte hello (the guest's ephemeral key), an 84-byte reply (the host's
+ephemeral and static keys, a 16-byte proof); the keys come from both
+X25519 secrets (guest ephemeral with host ephemeral, and with host
+static), so only the static key's holder derives them and proves it; a
+static key other than the pinned one is refused. The host answers a
+resent hello with the reply it stored (a new ephemeral key would give
+other keys). `seal_test.cpp` checks RFC 4231, 5869 and 7748's vectors, a
+man in the middle, a forged or changed reply.
 
-What is left to build: the shim (`Session`), the handshake and pinning,
+What is left to build: the shim (`Session`), where pins are kept,
 the relay's sealed registration (wire types appended in `wire.go` and
 `relay.cpp` together), their tests (loopback, a relay, a replayed and a
 tampered datagram refused), and the hosts' check accepting IPv6.
