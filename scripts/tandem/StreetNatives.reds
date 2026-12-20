@@ -215,4 +215,14 @@ public native class TandemTrafficRules extends IScriptable {
   // 1 << EVehicleDoor); what turns on a proxy for `mask` (1 on, -1 off).
   public static native func CarLamps(engine: Int32, hornOn: Bool, sinceHorn: Float, doors: Int32) -> Int32
   public static native func LampTurn(before: Int32, after: Int32, mask: Int32) -> Int32
+  // Police roadblocks for a remote V (police.md, item 10): due (from three
+  // stars, mounted, not blinking, under the level's tickets, after its
+  // cooldown), where it is looked for (ahead of the car), which place (-1
+  // none), the car's forward across the road, taken away once that V is
+  // past it.
+  public static native func RoadblockDue(stage: Int32, mounted: Bool, starState: Int32, standing: Int32, limit: Int32, now: Float, next: Float) -> Bool
+  public static native func RoadblockOrigin(at: Vector4, forward: Vector4, near: Float, far: Float) -> Vector4
+  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, near: Float) -> Int32
+  public static native func RoadblockAcross(forward: Vector4) -> Vector4
+  public static native func RoadblockLeft(distance: Float, despawn: Float) -> Bool
 }

@@ -1454,6 +1454,7 @@ public class TandemSystem extends ScriptableSystem {
       if IsDefined(this.m_police) {
         this.m_police.Tick(this.WorldNow(), this.m_you, this);
       }
+      TandemTrespass.Tick(this.GetGameInstance(), this);
       if IsDefined(this.m_wheels) {
         this.m_wheels.Tick(this.Now(), this.m_you, this);
       }

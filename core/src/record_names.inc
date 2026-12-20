@@ -542,6 +542,7 @@
 {0x3751860ae1ull, "CoverActions.CoverThrowGrenadeSelector_VeryHard_inline1"},
 {0x38a487a6ebull, "Condition.ValidVisibilityToTargetDistanceFromHip_inline1"},
 {0x38c833d699ull, "CoverActions.CoverThrowGrenadeSelectorCondition_VeryHard"},
+{0x39c3c5d14bull, "PreventionSystem.roadblockade_spawn_setup.despawnDistance"},
 {0x3a703d11ceull, "Condition.ValidVisibilityToTargetDistanceFromChest_inline1"},
 {0x3a7b48d091ull, "Condition.CoverHackSelectorCondition_VeryAggresive_inline0"},
 {0x4031443011ull, "CerberusBoss.CombatTargetNotReachableAndCerberusOutOfPOV_inline2"},

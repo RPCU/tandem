@@ -264,6 +264,66 @@ std::int32_t LampTurn(std::int32_t before, std::int32_t after, std::int32_t mask
   return was == is ? 0 : is ? 1 : -1;
 }
 
+bool RoadblockDue(std::int32_t stage, bool mounted, std::int32_t starState, std::int32_t out,
+                  std::int32_t limit, float now, float next) {
+  return stage >= kRoadblockFrom && mounted && starState != kStarBlinking &&
+         out < std::max(limit, 1) && now >= next;
+}
+
+namespace {
+proto::Vec3 Flat2(const proto::Vec3 &v) {
+  const float length = std::sqrt(v.x * v.x + v.y * v.y);
+  if (!(length > 1e-4f))
+    return {0.f, 1.f, 0.f};
+  return {v.x / length, v.y / length, 0.f};
+}
+} // namespace
+
+proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, float near,
+                            float far) {
+  if (!(near > 0.f) || !(far >= near)) {
+    near = kRoadblockNear;
+    far = kRoadblockFar;
+  }
+  const proto::Vec3 way = Flat2(forward);
+  const float ahead = (near + far) / 2.f;
+  return {at.x + way.x * ahead, at.y + way.y * ahead, at.z};
+}
+
+std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
+                           const proto::Vec3 &origin, std::span<const proto::Vec3> points,
+                           float near) {
+  if (!(near > 0.f))
+    near = kRoadblockNear;
+  const proto::Vec3 way = Flat2(forward);
+  std::int32_t best = -1;
+  float bestGap = 0.f;
+  for (std::size_t i = 0; i < points.size(); ++i) {
+    const float dx = points[i].x - at.x;
+    const float dy = points[i].y - at.y;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    if (distance < near / 2.f || (dx * way.x + dy * way.y) / distance < 0.7071f)
+      continue;
+    const float ox = points[i].x - origin.x;
+    const float oy = points[i].y - origin.y;
+    const float gap = ox * ox + oy * oy;
+    if (best < 0 || gap < bestGap) {
+      best = static_cast<std::int32_t>(i);
+      bestGap = gap;
+    }
+  }
+  return best;
+}
+
+proto::Vec3 RoadblockAcross(const proto::Vec3 &forward) {
+  const proto::Vec3 way = Flat2(forward);
+  return {way.y, -way.x, 0.f};
+}
+
+bool RoadblockLeft(float distance, float despawn) {
+  return distance > (despawn > 0.f ? despawn : kRoadblockDespawn);
+}
+
 std::int32_t AttackFlags(std::string_view attackType) {
   if (attackType == "Explosion" || attackType == "PressureWave")
     return 2;
