@@ -57,13 +57,14 @@ constexpr const char *kDefaultStory = R"(# The sim's own quest: every story mess
 37 reward QuestRewards.MinigameMoney 1000002
 38 journal 1000002 3 notify
 38 unlock Vehicle.v_sport2_quadra_type66_player 1000002
-39 text 0x7E000001
+39 text 0x7E000001 0x7E000002 0x7E000003
 40 replacer on
 40 prefabs on
 44 replacer off
 45 prefabs off
 46 world braindance moved settled
 54 world city
+56 noreturn checkpoint
 70 loop 30
 )";
 } // namespace
@@ -240,16 +241,25 @@ std::optional<p::Message> StoryMessage(const StoryStep &step, std::uint64_t &las
         nodes.variants.push_back({.index = static_cast<std::uint16_t>(i), .show = 1});
       return nodes;
     }
-    // A text in the phone's thread: a journal entry its readers may answer.
-    if (step.verb == "text" && !a.empty())
-      return p::Journal{.entries = {{Hash32(a[0]), 1, 1}}};
+    // A text in the phone's thread: its journal entry, notified, and the
+    // choice entries its readers may answer with, active.
+    if (step.verb == "text" && !a.empty()) {
+      p::Journal text{.entries = {{Hash32(a[0]), 1, 1}}};
+      for (std::size_t i = 1; i < a.size(); ++i)
+        text.entries.push_back({Hash32(a[i]), 1, 0});
+      return text;
+    }
+    // Past the point of no return (story-coop.md): what told the host's game.
+    if (step.verb == "noreturn")
+      return p::NoReturn{.how = !a.empty() && a[0] == "prompt" ? p::kNoReturnPrompt
+                                                               : p::kNoReturnCheckpoint};
   } catch (const std::exception &) {
   }
   return std::nullopt;
 }
 
-StoryDirector::StoryDirector(std::vector<StoryStep> steps, Coverage *coverage)
-    : m_steps(std::move(steps)), m_coverage(coverage) {
+StoryDirector::StoryDirector(std::vector<StoryStep> steps, Coverage *coverage, float pace)
+    : m_steps(std::move(steps)), m_coverage(coverage), m_pace(std::max(pace, 0.05f)) {
   if (m_coverage)
     for (const char *feature :
          {"story.snapshot",    "story.journal",       "story.tracked",       "story.call",
@@ -261,7 +271,7 @@ StoryDirector::StoryDirector(std::vector<StoryStep> steps, Coverage *coverage)
           "story.scene",       "story.scene-end",     "story.scene-line",    "story.scene-prop",
           "story.scene-place", "story.restrict",      "story.prefabs",       "story.text",
           "story.unlock",      "story.actor-pose",    "story.camera",        "story.interact",
-          "story.hostworld",   "story.hostnodes"})
+          "story.hostworld",   "story.hostnodes",     "story.noreturn"})
       m_coverage->Declare(feature);
 }
 
@@ -306,7 +316,7 @@ void StoryDirector::Tick(std::uint64_t nowUs, const Scene &scene, const SeenPlay
       Hit("story.await-timeout");
     m_wait = Wait::None;
   }
-  m_clock += dt;
+  m_clock += dt * m_pace;
   if (m_next == m_steps.size() && m_restartUs && nowUs >= *m_restartUs) {
     m_restartUs.reset();
     m_next = 0;
@@ -388,19 +398,19 @@ void StoryDirector::Play(const StoryStep &step, std::uint64_t nowUs, const Scene
   ++m_played;
   if (step.verb == "await" && !a.empty()) {
     m_wait = a[0] == "answer" ? Wait::Answer : Wait::Suggest;
-    m_waitUntilUs = nowUs + static_cast<std::uint64_t>(seconds(1, 5.) * 1e6);
+    m_waitUntilUs = nowUs + static_cast<std::uint64_t>(seconds(1, 5.) / m_pace * 1e6);
     Hit("story.await");
     return;
   }
   if (step.verb == "cinematic") {
     m_tier = 5;
-    m_cinemaUntilUs = nowUs + static_cast<std::uint64_t>(seconds(0, 5.) * 1e6);
+    m_cinemaUntilUs = nowUs + static_cast<std::uint64_t>(seconds(0, 5.) / m_pace * 1e6);
     out.push_back({p::StoryState{.tier = 5}});
     Hit("story.cinematic");
     return;
   }
   if (step.verb == "loop") {
-    m_restartUs = nowUs + static_cast<std::uint64_t>(seconds(0, 30.) * 1e6);
+    m_restartUs = nowUs + static_cast<std::uint64_t>(seconds(0, 30.) / m_pace * 1e6);
     Hit("story.loop");
     return;
   }
@@ -497,6 +507,9 @@ void StoryDirector::Play(const StoryStep &step, std::uint64_t nowUs, const Scene
     ++m_notUnderstood;
     return;
   }
+  // The point of no return is passed once: a replayed quest says nothing.
+  if (std::holds_alternative<p::NoReturn>(*message) && m_laps > 0)
+    return;
   Hit("story." + step.verb);
   if (const auto *journal = std::get_if<p::Journal>(&*message)) {
     if (!journal->snapshot && !journal->entries.empty())

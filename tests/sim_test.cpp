@@ -296,6 +296,107 @@ TEST_CASE("sim: the story waits for a guest's answer") {
   CHECK(coverage.Hits("story.call-answered") == 1);
 }
 
+// The default story at a fuzz seed's pace (sim.md, "Coverage"): every story
+// message a host's game says, its scene and the scene's streams among them,
+// within a 30 s seed at pace 4; the point of no return said once, a reward
+// and an unlock to the guest that took part once, however many laps.
+TEST_CASE("sim: the default story says every story message within a fuzz seed") {
+  sim::Coverage coverage;
+  sim::StoryDirector story(sim::DefaultStory(), &coverage, 4.f);
+  sim::Scene scene;
+  scene.self = scene.host = 1;
+  scene.players[2] = {.id = 2, .heard = true, .position = {3.f, 0.f, 0.f}};
+  scene.npcs[7] = {.id = 7, .position = {2.f, 2.f, 0.f}, .ours = true};
+  sim::SeenPlayer self{.id = 1, .heard = true, .position = {0.f, 0.f, 0.f}};
+  std::map<std::string, int> said;
+  std::map<std::string, std::uint64_t> first; // when each was first said
+  std::set<std::uint32_t> replies;
+  bool facesStreamed = false;
+  // (Two laps: the second ends past 50 s.)
+  for (std::uint64_t t = kSecond; t <= 50 * kSecond; t += 50'000) {
+    sim::Outbox out;
+    story.Tick(t, scene, self, out);
+    facesStreamed = facesStreamed || !story.Cast().empty();
+    for (const auto &outgoing : out) {
+      const std::string name = proto::NameOf(outgoing.message);
+      ++said[name];
+      first.try_emplace(name, t);
+      if (const auto *journal = std::get_if<proto::Journal>(&outgoing.message);
+          journal && journal->entries.size() > 1)
+        for (std::size_t i = 1; i < journal->entries.size(); ++i)
+          replies.insert(journal->entries[i].hash);
+      if (std::holds_alternative<proto::QuestReward>(outgoing.message) ||
+          std::holds_alternative<proto::VehicleUnlock>(outgoing.message))
+        CHECK(outgoing.to == 2);
+    }
+  }
+  for (const char *type :
+       {"SceneState", "SceneCast", "SceneLine", "ScenePlace", "SceneProp", "SceneCamera",
+        "ActorPose", "StoryRestrictions", "WorldPrefabs", "QuestReward", "VehicleUnlock",
+        "NoReturn", "HostWorld", "HostWorldNodes", "StoryEffect", "Elsewhere"}) {
+    CAPTURE(type);
+    REQUIRE(first.contains(type));
+    CHECK(first.at(type) < 25 * kSecond); // a 30 s seed, its guest in after a few
+  }
+  CHECK(facesStreamed); // the runner streams the actors' faces (RigPose, RigTracks)
+  CHECK(replies == std::set<std::uint32_t>{0x7E000002u, 0x7E000003u});
+  CHECK(story.Laps() >= 1);
+  CHECK(said["NoReturn"] == 1);
+  CHECK(said["QuestReward"] == 1);
+  CHECK(said["VehicleUnlock"] == 1);
+}
+
+// A guest answers a text of the host's that has replies with one of them.
+TEST_CASE("sim: a guest replies to the host's text") {
+  const auto *persona = sim::PersonaNamed("companion");
+  REQUIRE(persona);
+  sim::Motion motion;
+  const sim::SimV::Config config{.pace = 4.f};
+  sim::SimV v(*persona, config, sim::Random(2), nullptr, &motion);
+  sim::Scene scene;
+  scene.self = 2;
+  scene.host = 1;
+  scene.players[1] = {.id = 1, .heard = true, .position = config.start};
+  sim::Outbox out;
+  v.On(events::Story{proto::Journal{.entries = {{0x7E000001u, 1, 1}, {0x7E000002u, 1, 0}}}},
+       kSecond, scene, out);
+  std::vector<std::uint32_t> replies;
+  for (std::uint64_t t = kSecond; t < 4 * kSecond; t += 33'000) {
+    out.clear();
+    v.Tick(t, scene, out);
+    for (const auto &outgoing : out)
+      if (const auto *reply = std::get_if<proto::PhoneReply>(&outgoing.message))
+        replies.push_back(reply->choiceEntry);
+  }
+  CHECK(replies == std::vector<std::uint32_t>{0x7E000002u});
+}
+
+// Games on the older wire (GameOptions::legacyWire): whole poses, states
+// and NPC lists cross, refereed like the compact forms.
+TEST_CASE("sim: games on the older wire play by the same rules") {
+  const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
+  sim::Coverage coverage;
+  const auto result = sim::RunPair({.hostPersona = "companion",
+                                    .guestPersona = "companion",
+                                    .seed = 3,
+                                    .seconds = 12.,
+                                    .pace = 4.f,
+                                    .timing = fast,
+                                    .playDir = "no-recordings",
+                                    .hostLegacy = true,
+                                    .guestLegacy = true},
+                                   coverage);
+  Report(result, coverage);
+  CHECK(result.joined);
+  CHECK(result.violations == 0);
+  CHECK(result.checkFailures == 0);
+  const auto never = coverage.NeverSeen();
+  for (const char *type : {"PlayerState", "PoseState", "NpcStates"}) {
+    CAPTURE(type);
+    CHECK(std::ranges::find(never, type) == never.end());
+  }
+}
+
 // The mock host answers every push as the real game's script does
 // (props::AnswerPush, props::Budget): soak-guest 2026-12-06, 41 pieces of
 // fractured entities pushed in 5 s, the mock said the 16 first by key each
