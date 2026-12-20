@@ -9,6 +9,7 @@
 
 #include "degradations.hpp"
 #include "engine/crowd.hpp"
+#include "engine/dissolve.hpp"
 #include "engine/guards.hpp"
 #include "engine/riders.hpp"
 #include "engine/vehiclemove.hpp"
@@ -151,6 +152,11 @@ struct TandemWheels : Red::IScriptable {
     return vehicle && engine::VehiclePhysicsReady(vehicle.instance);
   }
   static void NoteTeleport(Red::EntityID id) { engine::NoteTeleport(id.hash); }
+  // The game's drawn fade (engine/dissolve.hpp): an event to queue on an
+  // entity, shown or hidden; null when the feature "dissolve" is off.
+  static Red::Handle<Red::IScriptable> DissolveEvent(bool visible) {
+    return engine::DissolveEvent(visible);
+  }
   static bool TeleportPending(Red::EntityID id) { return engine::TeleportPending(id.hash); }
   // The engine's own removal of an entity from the world (entEntity.Dispose,
   // a native the scripts do not declare): our own crowd's vehicles and their
@@ -703,6 +709,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(Held);
   RTTI_METHOD(PhysicsState);
   RTTI_METHOD(PhysicsReady);
+  RTTI_METHOD(DissolveEvent);
   RTTI_METHOD(NoteTeleport);
   RTTI_METHOD(TeleportPending);
   RTTI_METHOD(Dispose);

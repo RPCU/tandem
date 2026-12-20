@@ -174,6 +174,8 @@ public class TandemTraffic {
   // (street list) proxies whose body came or went in sight within 50 m,
   // and rounds a removal of ours waited for being in sight.
   private let m_popIn: Int32;
+  // ...of which the game's dissolve brought in (DissolveIn).
+  private let m_dissolved: Int32;
   private let m_popOut: Int32;
   private let m_popWaited: Int32;
   // (street list) hand-overs refused because our traffic drives the car
@@ -1618,6 +1620,9 @@ public class TandemTraffic {
             car.readyAt = this.m_now;
             if !car.own && TandemSight.Seen(this.m_game, body, 1.5, 2.5) {
               this.m_popIn += 1;
+              if TandemTraffic.DissolveIn(body) {
+                this.m_dissolved += 1;
+              }
             }
             this.Show(car, body, true);
             car.signals = 0;
@@ -2292,7 +2297,7 @@ public class TandemTraffic {
         }
       }
     }
-    TandemNative.Log(s"street list: \(ArraySize(this.m_cars)) vehicle(s), \(bodies) with a body, \(unshared) of our own unshared within \(TandemTraffic.DropRange()) m, \(burnt) proxies wrecked here only; in sight within 50 m since the start: \(this.m_popIn) came, \(this.m_popOut) went, \(this.m_popWaited) removal round(s) of ours waited for it; \(this.m_keptInTraffic) hand-over(s) refused, our traffic driving the car");
+    TandemNative.Log(s"street list: \(ArraySize(this.m_cars)) vehicle(s), \(bodies) with a body, \(unshared) of our own unshared within \(TandemTraffic.DropRange()) m, \(burnt) proxies wrecked here only; in sight within 50 m since the start: \(this.m_popIn) came (\(this.m_dissolved) dissolved in), \(this.m_popOut) went, \(this.m_popWaited) removal round(s) of ours waited for it; \(this.m_keptInTraffic) hand-over(s) refused, our traffic driving the car");
   }
 
   // (test: `street lanes`) the cars we run that someone drives, nearest
@@ -2501,6 +2506,19 @@ public class TandemTraffic {
     }
     let parts = TandemWheels.Parts(named);
     return s"dents \(sum) parts \(ArraySize(parts))";
+  }
+
+  // A proxy whose body came in our sight (a link formed, a car newly
+  // shared near us): the game's own dissolve brings it in instead of a pop
+  // (TandemWheels.DissolveEvent; parity.md row 2). Never held back: the car
+  // is there at once, drawn in. False when the feature "dissolve" is off.
+  public static func DissolveIn(body: ref<VehicleObject>) -> Bool {
+    let evt = TandemWheels.DissolveEvent(true) as Event;
+    if !IsDefined(evt) {
+      return false;
+    }
+    body.QueueEvent(evt);
+    return true;
   }
 
   // Its headlights, as its controller's state has them (on or high beams):

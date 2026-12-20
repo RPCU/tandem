@@ -9,6 +9,7 @@
 #include "animation.hpp"
 #include "conversations.hpp"
 #include "crowd.hpp"
+#include "dissolve.hpp"
 #include "guards.hpp"
 #include "hooks.hpp"
 #include "lamps.hpp"
@@ -91,6 +92,7 @@ constexpr std::string_view kOrder[] = {
     feature::kRainWetness,
     feature::kVehicleLamps,
     feature::kLipsync,
+    feature::kDissolve,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -286,6 +288,7 @@ void CheckAccess() {
   CheckConversations();
   CheckStoryChoices();
   CheckLipsync();
+  CheckDissolve();
   g_checked = true;
   const auto summary = AccessSummary();
   if (FeaturesOff().empty())
