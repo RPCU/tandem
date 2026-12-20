@@ -2176,7 +2176,12 @@ enum class ContestSort : std::uint8_t {
 inline constexpr std::uint8_t kActivityAnchored = 1; // `anchor`, `yaw`: hold the body there
 inline constexpr std::uint8_t kActivityLying = 2;    // lying, not sitting or standing
 inline constexpr std::uint8_t kActivityFrozen = 4;   // that game stands still meanwhile
-inline constexpr std::uint8_t kActivityFlags = 7;
+// A workspot: its V plays its half of a pair with an NPC outside a scene (a
+// boss's grab of it, a takedown: activity::Paired), a half authored for the
+// first-person body alone; the others show it by the pose stream, V's own
+// body in the pair (fpp-poses.md, "A pair with an NPC").
+inline constexpr std::uint8_t kActivityPaired = 8;
+inline constexpr std::uint8_t kActivityFlags = 15;
 struct Activity {
   PlayerId player{};
   ActivityKind kind{};
