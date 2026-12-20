@@ -90,6 +90,9 @@ public native class TandemNpcRules extends IScriptable {
   // its player's puppet.
   public static native func EffectDropped(dead: Bool, relicMark: Bool, ownMarker: Bool, valid: Bool) -> Bool
   public static native func EffectWaits(since: Float, now: Float) -> Bool
+  // Another player's status effect on our NPC that counts as its hit for
+  // the kill (a debuff, not a covert quickhack's).
+  public static native func EffectIsHit(debuff: Bool, covert: Bool) -> Bool
   // Proxies. SpawnFor: 0 its proxy exists, 1 we run it, 2 too far, 3 show it.
   public static native func SpawnFor(proxy: Bool, ours: Bool, placed: Bool, distance: Float) -> Int32
   public static native func OwnerOr(owner: Uint32, npc: Uint32) -> Uint32

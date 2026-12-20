@@ -178,6 +178,7 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::EffectDropped(dead, relicMark, ownMarker, valid);
   }
   static bool EffectWaits(float since, float now) { return npcs::EffectWaits(since, now); }
+  static bool EffectIsHit(bool debuff, bool covert) { return npcs::EffectIsHit(debuff, covert); }
 
   // Proxies: 0 its proxy exists, 1 we run it, 2 too far, 3 show it.
   static std::int32_t SpawnFor(bool proxy, bool ours, bool placed, float distance) {
@@ -358,6 +359,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(MirrorAttitude);
   RTTI_METHOD(MirrorApplied);
   RTTI_METHOD(EffectDropped);
+  RTTI_METHOD(EffectIsHit);
   RTTI_METHOD(EffectWaits);
   RTTI_METHOD(SpawnFor);
   RTTI_METHOD(OwnerOr);

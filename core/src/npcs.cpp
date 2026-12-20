@@ -267,6 +267,8 @@ bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
 
 bool EffectWaits(float since, float now) { return now - since < kEffectWait; }
 
+bool EffectIsHit(bool debuff, bool covert) { return debuff && !covert; }
+
 Spawn SpawnFor(bool proxy, bool ours, bool placed, float distance) {
   if (proxy)
     return Spawn::Exists;

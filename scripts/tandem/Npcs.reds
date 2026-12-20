@@ -2724,6 +2724,11 @@ public class TandemNpcs {
       return true;
     }
     StatusEffectHelper.ApplyStatusEffect(body, event.record, instigator.GetEntityID());
+    // A harmful one is that player's hit for the kill (Detonate Grenade's
+    // own grenade names the NPC itself its killer: KillerOf's last hit).
+    if IsDefined(record) && TandemNpcRules.EffectIsHit(record.GameplayTagsContains(n"Debuff"), record.GameplayTagsContains(n"CovertQuickhacked")) {
+      this.NoteHitBy(event.npc, event.player);
+    }
     // What the effect met: a crowd NPC in fear took System Collapse four
     // times and never fell (hacks-ultimate, 2026-11-30); whether the effect
     // held says if our game refused it or its behaviour never ran.

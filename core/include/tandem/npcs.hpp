@@ -266,6 +266,14 @@ std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t
 // body is dead (but for the Relic's marks), it is a guest's own XP marker,
 // or our game lacks it. One waiting for its player's puppet waits this long.
 bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid);
+// Whether a status effect another player put on our NPC counts as that
+// player's hit for whose kill or defeat it is (the last hit of the last
+// 8 s: TandemNpcs.KillerOf): a harmful one (its record's gameplay tags hold
+// Debuff) that is not a covert quickhack's (CovertQuickhacked: a ping, a
+// whistle, a memory wipe mark or lure, they hurt nobody). So an NPC that
+// Detonate Grenade's own grenade, a burn or a madness ends on its owner's
+// game is the caster's kill, whose own game the end's killer never names.
+bool EffectIsHit(bool debuff, bool covert);
 inline constexpr float kEffectWait = 10.0f;
 bool EffectWaits(float since, float now);
 
