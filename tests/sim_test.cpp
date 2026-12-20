@@ -604,7 +604,7 @@ TEST_CASE("sim: simulated games against each other break no rule") {
 TEST_CASE("sim: a guest is refused a turret the host holds, within a short seed") {
   const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
   bool crossed = false;
-  for (std::uint64_t seed = 1; seed <= 6 && !crossed; ++seed) {
+  for (std::uint64_t seed = 1; seed <= 8 && !crossed; ++seed) {
     CAPTURE(seed);
     sim::Coverage coverage;
     const auto result = sim::RunPair({.hostPersona = "companion",

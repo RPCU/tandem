@@ -1223,7 +1223,7 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       // it a while from now, however long the walk took.
       m_turret = task.entity;
       task.untilUs =
-          std::max(task.untilUs, nowUs + (m_turretRace ? 15 * kSecond : Seconds(8.f, 12.f)));
+          std::max(task.untilUs, nowUs + (m_turretRace ? 20 * kSecond : Seconds(8.f, 12.f)));
       m_nextHandsUs = nowUs;
       m_goalAt = m_body.position;
       out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
@@ -2232,19 +2232,29 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             if (devices::PlaceKey(turret) == e.hands.entity)
               place = turret;
           // From as far as it looks for a turret (NearTurret); chaos drops
-          // whatever it does on foot for it: the host's refusal, TurretBusy,
+          // whatever it does on foot for it. The host's first hands we see
+          // are the turret race's: answered at once, from 80 m, whatever we
+          // do on foot but a takedown. The host's refusal, TurretBusy,
           // crosses in a fuzz run's shards (sim.md, the every-type gate).
+          const bool race =
+              !m_turretAnswered && scene.self != scene.host && e.hands.player == scene.host;
           const bool idle = m_task.goal == Goal::Follow || m_task.goal == Goal::Wander;
-          const bool free = (idle || (m_persona.worstMoments && m_task.goal != Goal::Takedown &&
-                                      m_task.goal != Goal::Turret)) &&
-                            m_self.life == p::Life::Up && m_self.seat.vehicle == 0 && !m_paused &&
-                            m_self.place == p::Place::City;
-          if (!place || !free || nowUs < m_turnUs || m_persona.Weight(Goal::Turret) <= 0.f ||
-              Distance(*place, m_body.position) > 50.f)
+          const bool onFoot = m_self.life == p::Life::Up && m_self.seat.vehicle == 0 && !m_paused &&
+                              m_self.place == p::Place::City;
+          const bool free =
+              onFoot && (idle || ((race || m_persona.worstMoments) &&
+                                  m_task.goal != Goal::Takedown && m_task.goal != Goal::Turret));
+          if (!place || !free || m_persona.Weight(Goal::Turret) <= 0.f ||
+              Distance(*place, m_body.position) > (race ? 80.f : 50.f))
             return;
-          m_turnUs = nowUs + Seconds(8.f, 15.f);
-          if (!m_persona.worstMoments && !m_random.Chance(0.5))
-            return;
+          if (!race) {
+            if (nowUs < m_turnUs)
+              return;
+            m_turnUs = nowUs + Seconds(8.f, 15.f);
+            if (!m_persona.worstMoments && !m_random.Chance(0.5))
+              return;
+          }
+          m_turretAnswered = true;
           Finish(nowUs, out);
           Begin(Goal::Turret, nowUs, scene, out);
           m_task.where = *place;
