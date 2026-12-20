@@ -635,6 +635,7 @@ struct TandemPuppetRules : Red::IScriptable {
   static bool ColliderOff(bool off, float flat, float rise) {
     return puppets::ColliderOff(off, flat, rise);
   }
+  static bool ObstacleOn(bool mounted, bool away) { return puppets::ObstacleOn(mounted, away); }
 
   RTTI_IMPL_TYPEINFO(TandemPuppetRules);
   RTTI_IMPL_ALLOCATOR();
@@ -973,4 +974,5 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
   RTTI_METHOD(ColliderOff);
+  RTTI_METHOD(ObstacleOn);
 });

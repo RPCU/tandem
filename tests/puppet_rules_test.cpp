@@ -116,3 +116,14 @@ TEST_CASE("puppets: its collider off while our V touches it, on again once apart
   CHECK(puppets::ColliderOff(true, 0.8f, -puppets::kContactRiseOn));
   CHECK_FALSE(puppets::ColliderOff(true, -1.0f, 0.0f));
 }
+
+TEST_CASE("the copy of another V is an obstacle to our NPCs where its V stands") {
+  // On foot where its V stands (a bench, a pose hidden for want of its
+  // animation, a spectator parked by the host): our NPCs path around it.
+  CHECK(puppets::ObstacleOn(false, false));
+  // Mounted: the vehicle is the obstacle; away (another world, the metro, a
+  // full car, an arrival's jump): nothing stands there.
+  CHECK_FALSE(puppets::ObstacleOn(true, false));
+  CHECK_FALSE(puppets::ObstacleOn(false, true));
+  CHECK_FALSE(puppets::ObstacleOn(true, true));
+}

@@ -529,8 +529,9 @@ lifted`); a camera that comes after that lift takes a second short black
       host's, four times a second (`Follow`), so its game streams the world,
       links with the host's NPCs (`regions.md`) and hears around the
       picture: in the host's vehicle, mounted to the copy's trunk body slot
-      (the slot `Transit.reds` `CarrySlot` names; placed in the cabin each
-      check if the copy has none); on foot, put on navigation ground 3 m
+      when the copy has it free (the slot `Transit.reds` `CarrySlot` names),
+      else placed at its first seat slot each check (core
+      `story::CarryWay`; scripted-moments.md, gap 1); on foot, put on navigation ground 3 m
       short of the host's V on its side when more than 15 m away (once a
       second at most). Only once the picture is the host's: our own eyes
       never see our V moved. Never across a story gate between the two Vs

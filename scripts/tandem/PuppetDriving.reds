@@ -14,6 +14,7 @@ public abstract class TandemPuppetDriving {
       TandemPuppetDriving.DriveSeat(system, puppet);
       TandemPuppetDriving.DriveBody(system, puppet, entities);
       TandemPuppetDriving.DriveContact(system, puppet, entities);
+      TandemPuppetDriving.DriveObstacle(system, puppet, entities);
       if !puppet.grouped {
         system.Group(puppet);
       }
@@ -161,6 +162,37 @@ public abstract class TandemPuppetDriving {
     puppet.colliderOff = off;
     let touched = TandemPuppetDriving.SetCollider(body, !off);
     TandemNative.Log(s"player \(puppet.player): its collider \(off ? "off" : "on again") (our V \(flat) m away;\(touched))");
+  }
+
+  // Its influence obstacle (core puppets::ObstacleOn; Body.reds
+  // MakeObstacle): our NPCs' paths go around it while it stands where its V
+  // stands, as they go around our own V; off while it is mounted (the
+  // vehicle is the obstacle) or away (TandemVisibility.Away). A body built
+  // again starts with the component on, as cloned from our V's.
+  public static func DriveObstacle(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>) -> Void {
+    let body = entities.GetEntity(puppet.id);
+    if !IsDefined(body) {
+      return;
+    }
+    if puppet.id != puppet.obstacleBody {
+      puppet.obstacleBody = puppet.id;
+      puppet.obstacleOn = true;
+    }
+    let game = system.GetGameInstance();
+    let mounted = GameInstance.GetMountingFacility(game).IsMountedToAnything(puppet.id);
+    let on = TandemPuppetRules.ObstacleOn(mounted, TandemVisibility.Away(game, puppet.player));
+    if Equals(on, puppet.obstacleOn) {
+      return;
+    }
+    puppet.obstacleOn = on;
+    let found = false;
+    for component in body.GetComponents() {
+      if Equals(component.GetClassName(), n"gameinfluenceObstacleComponent") {
+        component.Toggle(on);
+        found = true;
+      }
+    }
+    TandemNative.LogDebug(s"player \(puppet.player): its influence obstacle \(on ? "on" : "off")\(found ? "" : " (none on the body)")");
   }
 
   // A body's collision against characters, on or off: V's template's own

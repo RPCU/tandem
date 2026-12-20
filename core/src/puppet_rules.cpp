@@ -64,4 +64,6 @@ bool ColliderOff(bool off, float flat, float rise) {
     return false;
   return flat <= (off ? kContactOn : kContactOff);
 }
+
+bool ObstacleOn(bool mounted, bool away) { return !mounted && !away; }
 } // namespace tandem::puppets

@@ -273,6 +273,8 @@ found through this table, each number once.
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
 | 13.394 | An ad screen's pick and loop are native: a world node or a device's `AdvertisementWidgetComponent` names a group, the chosen ad and loop phase are not exposed | `devices.md` |
 | 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured | `story.md` |
+| 13.396 | Where a body rides in a vehicle: the `trunk_body` occupant slot of `OccupantSlots`, absent from the Excalibur, the Manticore, the Basilisk, every bike and about three cars in four; `canStoreBody` is not the slot, `SlotComponent.GetSlotTransform` reads it | `vehicles.md` |
+| 13.397 | The NPCs' paths go around V by its `influenceObstacle` (a `gameinfluenceObstacleComponent` of V's template); the puppets' template has none; V's first-person body exists only as the player entity's own template | `puppets.md` |
 
 ## Top traps (one line each)
 

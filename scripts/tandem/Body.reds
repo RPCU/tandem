@@ -56,6 +56,13 @@ public class TandemBodies {
   // tandem.ini native_prompts, read at the start (the graft runs on job
   // threads): off, a body gets no interaction component from its donor.
   private let m_interactive: Bool;
+  // Our own V's influence obstacle (its template's
+  // gameinfluenceObstacleComponent, `influenceObstacle`), cloned on the game
+  // thread once our V exists: what puts the player on the influence map the
+  // NPCs' movement steers around (research §13.397). The copy's template
+  // has none, so each body is given a clone (MakeObstacle). Set once, never
+  // replaced: the graft reads it on job threads.
+  private let m_obstacle: ref<IComponent>;
 
   public static func FemaleRecord() -> String {
     return "Character.TandemPuppetWa";
@@ -82,6 +89,7 @@ public class TandemBodies {
     }
     this.SpawnDonor(this.m_female);
     this.SpawnDonor(this.m_male);
+    this.CaptureObstacle();
   }
 
   public func Stop() -> Void {
@@ -111,6 +119,7 @@ public class TandemBodies {
   }
 
   public func Tick() -> Void {
+    this.CaptureObstacle();
     if this.m_female.ready {
       this.DeleteDonor(this.m_female);
     }
@@ -121,6 +130,24 @@ public class TandemBodies {
 
   private func Now() -> Float {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
+  }
+
+  // Our V's influence obstacle, cloned once (game thread: Start, Tick).
+  private func CaptureObstacle() -> Void {
+    if IsDefined(this.m_obstacle) {
+      return;
+    }
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    for component in player.GetComponents() {
+      if Equals(component.GetClassName(), n"gameinfluenceObstacleComponent") {
+        this.m_obstacle = component.Clone() as IComponent;
+        TandemNative.Log(s"body: our V's influence obstacle \(NameToString(component.GetName())) taken for the bodies");
+        return;
+      }
+    }
   }
 
   // Below V, out of sight; it lives for a frame or two.
@@ -180,10 +207,12 @@ public class TandemBodies {
       this.Graft("female", this.m_female, components);
       this.MakeVisible("female", this.m_female, builder);
       this.MakeInteractive("female", this.m_female, builder, components);
+      this.MakeObstacle("female", builder);
     } else if Equals(id, TDBID.Create(TandemBodies.MaleRecord())) {
       this.Graft("male", this.m_male, components);
       this.MakeVisible("male", this.m_male, builder);
       this.MakeInteractive("male", this.m_male, builder, components);
+      this.MakeObstacle("male", builder);
     }
   }
 
@@ -264,6 +293,21 @@ public class TandemBodies {
       builder.GetTemplate().AddComponent(donor.hitMesh.Clone() as IComponent);
     }
     TandemNative.Log(s"body: \(body) body visible to NPCs (senses \(IsDefined(donor.senses)), hit mesh \(IsDefined(donor.hitMesh)))");
+  }
+
+  // A puppet is an obstacle to our NPCs' paths as our own V is: a clone of
+  // our V's influence obstacle in the body being built (an NPC walking its
+  // scripted path steers around the other V as around ours; scripted-
+  // moments.md, "An NPC's path through another V"). On and off with where
+  // its V stands: PuppetDriving.reds DriveObstacle.
+  private func MakeObstacle(body: String, builder: ref<EntityBuilderWrapper>) -> Void {
+    if !IsDefined(this.m_obstacle) {
+      TandemNative.Log(s"body: no influence obstacle for the \(body) body: our NPCs will walk through it");
+      TandemDegraded.Fallback("body incomplete", s"no influence obstacle for the \(body) body (our V had none to copy): our NPCs walk their paths through it");
+      return;
+    }
+    builder.GetTemplate().AddComponent(this.m_obstacle.Clone() as IComponent);
+    TandemNative.Log(s"body: \(body) body an obstacle to our NPCs' paths");
   }
 
   // A puppet takes the game's own prompts (Prompts.reds) on the component

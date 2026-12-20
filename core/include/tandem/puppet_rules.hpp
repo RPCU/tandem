@@ -82,4 +82,14 @@ bool ArrivalDue(float arrivalAt, float now);
 inline constexpr float kContactOff = 1.5f, kContactOn = 2.5f;
 inline constexpr float kContactRise = 2.2f, kContactRiseOn = 3.2f;
 bool ColliderOff(bool off, float flat, float rise);
+// Its influence obstacle (scripted-moments.md, "An NPC's path through
+// another V"; research §13.397): our own V's template carries a
+// gameinfluenceObstacleComponent, which puts the player on the influence
+// map the NPCs' movement steers around; the copy's template
+// (player_{wa,ma}_tpp_cutscene.ent) has none, so our NPCs walked their
+// paths through the other V. The copy is given ours, on while it stands
+// where its V stands: off while it is mounted (the vehicle is the obstacle)
+// or `away` (hidden because its body is not where its V is: another world,
+// the metro, a full car, an arrival's jump).
+bool ObstacleOn(bool mounted, bool away);
 } // namespace tandem::puppets

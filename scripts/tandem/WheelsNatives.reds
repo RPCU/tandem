@@ -212,4 +212,7 @@ public native class TandemPuppetRules extends IScriptable {
   // reach of it (flat: metres on the flat, < 0 no V; rise: up or down);
   // `off`: it is off now.
   public static native func ColliderOff(off: Bool, flat: Float, rise: Float) -> Bool
+  // Its influence obstacle on (scripted-moments.md, "An NPC's path through
+  // another V"): not mounted, not away from where its V stands.
+  public static native func ObstacleOn(mounted: Bool, away: Bool) -> Bool
 }

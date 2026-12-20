@@ -83,6 +83,10 @@ public class TandemPuppet {
   // DriveContact), on the body it was turned off on.
   public let colliderOff: Bool;
   public let colliderBody: EntityID;
+  // Its influence obstacle on (PuppetDriving.reds DriveObstacle), on the
+  // body it was set on.
+  public let obstacleOn: Bool;
+  public let obstacleBody: EntityID;
   // Its body kept by our controller against the game's own (PuppetDriving
   // .reds DriveBody), on the body it was told for.
   public let keepsBody: Bool;
@@ -1617,7 +1621,7 @@ public class TandemSystem extends ScriptableSystem {
   // (2026-11-22; 2026-11-29 at 103, an access violation in the VM right
   // after "test choice"); tools/scripts-size.py keeps them under the limit.
   public func RunCommand(command: String) -> Void {
-    if TandemRideCommands.Command(this, command) || TandemWorldCommands.BossCommand(this, command) || TandemBladeTest.Command(this.GetGameInstance(), command) || TandemFollowerTest.Command(this.GetGameInstance(), command) {
+    if TandemRideCommands.Command(this, command) || TandemWorldCommands.BossCommand(this, command) || TandemBladeTest.Command(this.GetGameInstance(), command) || TandemFollowerTest.Command(this.GetGameInstance(), command) || TandemPathTest.Command(this.GetGameInstance(), command) {
       return;
     }
     if TandemServiceCommands.Command(this, command) {

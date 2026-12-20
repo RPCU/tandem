@@ -508,3 +508,44 @@ Source: `.cache/scenarios/pair-blade-deflect-020820-on-a` (`game.log`,
   while ours is on it and it is not mounted, in a workspot or busy in an
   activity. The first 20 refused are logged with the controller's type
   and priority (debug). [2.5-untested]
+
+### 13.397 The NPCs' paths go around V by its influence obstacle; the copy's template has none; V's first-person body is only the player's own template (2026-12-20, the 2.51 archives read with `tools/archive/rdar.py`, the RTTI dump of 2.51, final.reds 2.51; not run)
+
+- **V on the influence map.** `player_wa_fpp.ent` (V's own template) holds
+  a `gameinfluenceObstacleComponent` named `influenceObstacle` with its
+  `gameinfluenceObstacleAgent` (RTTI: `boundingBoxType`,
+  `customBoundingBox`, `obstacleAgent` {`useMeshes`, `radius`},
+  `isEnabled`; script class `InfluenceObstacleComponent`, final.reds
+  2.51:288947) beside a `gameinfluenceBumpComponent`. Vehicles carry one
+  too (the Excalibur's, the Hella's templates). The influence system is
+  what the NPCs' movement reads for obstacles and reservations
+  (`InfluenceComponent.IsLineEmpty`, `IsPositionEmpty`,
+  `SetReservationRadius`, :154689). [2.51-offline] for the templates;
+  [inferred] that an NPC's path steers around an obstacle agent.
+- **The copy has none.** `player_wa_tpp_cutscene.ent` (the puppets'
+  template, `tweaks/tandem/puppet.tweak`) holds an `InfluenceComponent`
+  and a `BumpComponent` (`autoPlayBumpAnimation`, crowd bumps) but no
+  obstacle component: on the host's game an NPC walking a path (a scene's,
+  a quest's move command) does not know a guest's V is there.
+  [2.51-offline]
+- **Not the repelling component**: `entDynamicActorRepellingComponent`
+  (on V's and the vehicles' templates) is a wind shape (`entRepellingType`
+  Debris, BigObjects, WindImpulse, WaterImpulse; `bendIntensity`): foliage
+  and debris, not actors. [2.51-offline]
+- **No first-person body but the player's.** `player_wa_fpp.ent`, the only
+  template with V's first-person skeleton, is the player entity itself:
+  `PlayerPuppetPS`, `gameFPPCameraComponent`,
+  `gamePlayerCommandConsumerComponent`, `entSoundListenerComponent`,
+  `gamePlayerTierComponent`, `gameInventory`, the player's phone, garage
+  and interactions, the customization controllers. Its arms and clothes
+  are components of that entity dressed by them (appearance.md, worn
+  clothes). Spawning it again is a second player entity; tandem ships no
+  archive (`docs/architecture/release.md`) to carry a rig template of its
+  own; the pose stream sends the `shadow_*` bones (animation.md §13.3b),
+  the body without the first-person camera pull. No first-person rig can
+  be put on the watch camera. [2.51-offline]
+- Used: `Body.reds` `MakeObstacle` (each body given a clone of our V's
+  `influenceObstacle` while it is built), `PuppetDriving.reds`
+  `DriveObstacle` (core `puppets::ObstacleOn`), the test command
+  `npc walkpast` (`PathTest.reds`), scenario `npc-path-puppet`;
+  scripted-moments.md, gaps 1, 2 and 4.

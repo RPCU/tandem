@@ -140,7 +140,7 @@ cmd story moments` logs `moments: … now: scene 0x…, phases 0x… 0x…, ques
 | The Rescue: Sandra carried out | S (carry scenes), X | own | X is played: the guest walks beside, held by the restrictions |
 | The Rescue: Trauma Team's AV | C | watch (a) | — |
 | The Ripperdoc (q001, `q001_ripperdoc_done`): Viktor's clinic, the chair | S (4), X (NoMovement), K?, F | watch (f) | Viktor's chair (`q001_04_ripperdoc__sit_ripper_chair_lean180__*`) is first person only (§13.183): watched through the host's eyes, the puppet hidden |
-| The Ride: Dex's car through the city | M, S (3-4) | own; watch (c) | Dex, V and Jackie may fill the car: then (c) at 30 m, carried in its trunk slot, beside it at the end |
+| The Ride: Dex's car through the city | M, S (3-4) | own; watch (c) | Dex, V and Jackie may fill the car: then (c) at 30 m, carried in its trunk body slot if its copy has one, else placed at its seat slot (below, gap 1), beside it at the end |
 | The Pickup (q003): Royce's talks; the fight after | S; fight | own; free | — |
 | The Pickup: the All Foods plant | P (prefab) | free; watch (e) | the plant is a quest prefab (#64): loaded for the guest; a failed layout check: (e) |
 | The Information (Evelyn's braindance) | E (braindance) | watch (b) | — |
@@ -191,7 +191,7 @@ cmd story moments` logs `moments: … now: scene 0x…, phases 0x… 0x…, ques
 | Judy: Both Sides Now, the BD | E | watch (b) | — |
 | Judy: Talkin' 'bout a Revolution, Pisces, Ex-Factor (Judy's BD editing) | E (braindance), S | watch (b); own | — |
 | Panam: Ghost Town, Life During Wartime | M, S; fights free | own; free | — |
-| Panam: Riders on the Storm, the Basilisk's ride and the Raffen ambush | M (gunner seat), S, fight | own; watch (c) | Panam drives, the host's V the gunner: no seat for the guest, (c) at 30 m, carried in the tank's trunk slot (verify the Basilisk has one, else the 4 Hz cabin placement) |
+| Panam: Riders on the Storm, the Basilisk's ride and the Raffen ambush | M (gunner seat), S, fight | own; watch (c) | Panam drives, the host's V the gunner: no seat for the guest, (c) at 30 m; the Basilisk has no trunk body slot (§13.396): carried by placement at its `seat_back_left` slot, four times a second |
 | River: Following the River (the farm, the Ferris wheel) | E (BD), S | watch (b); own | the farm's search is tier 1: free |
 | River: The Hunt, its car chase | M, S, E | own; watch (b) | — |
 | Kerry: A Like Supreme (on stage), Holdin' On | S (workspots in a scene) | own | — |
@@ -262,22 +262,47 @@ Big ones, for the user:
 
 1. **A moment that takes the host far away** (reason c): built (2026-11-21, not run).
    The spectator's hidden V is carried along with the host's (`story.md`,
-   "What watching does": the copy's trunk body slot in a vehicle, ground
-   behind it on foot), so streaming, the NPC links (150 m, `regions.md`)
+   "What watching does"), so streaming, the NPC links (150 m, `regions.md`)
    and the listener follow; at the end it plays on there, the regroup
    behind a loading screen only a fallback. A ride of the moment that
-   leaves without the guest is (c) at 30 m (it waited for 150 m). Open:
-   whether the copy of an AV or a quest vehicle has the trunk body slot
-   (else the 4 Hz cabin placement), and whether our capsule 3 m behind the
-   host's puppet gets in an actor's way on foot.
+   leaves without the guest is (c) at 30 m (it waited for 150 m). On foot:
+   ground behind the host's V; an actor that walks into it is stepped
+   away from (`scene::KeepOut`, `scene-replay.md`, "Never through an
+   actor").
+   - **A second V in a full quest vehicle** (built 2026-12-20, not run;
+     research §13.396): the copy's `trunk_body` occupant slot is the
+     engine's own place for a body in a vehicle, read from the copy itself
+     (`SlotComponent.GetSlotTransform` on its `OccupantSlots`; the data
+     package's `canStoreBody` is not the slot). The 2.51 files: the AVs
+     (Excalibur, Manticore), every bike, the Basilisk and about three cars
+     in four have none. Core `story::CarryWay` decides: mounted there,
+     position kept, when the copy has it free; else (no slot, a body in
+     it, our mount not held half a second later) placed four times a
+     second at the copy's first seat slot (`story::CarryPlaceSlot`:
+     `seat_back_left`, `seat_back_right`, `gunner_back_left`,
+     `seat_front_right`, `seat_front_left`), the cabin by the vehicle's own
+     geometry; none of those: 0.45 m behind its middle. Placement is the
+     declared fallback `carried by placement` (its why names which), never
+     a failed mount first. No other place exists: a seat is the only other
+     occupant slot, and those are full (that is why the guest watches).
+     Scenarios `spectate-ride` (the Hella: the trunk body slot) and
+     `spectate-ride-av` (the Excalibur: a seat slot).
 2. **First person has no body**: built (not run). In a pose with no
    third-person animation (F) the host's puppet is hidden whole
    ([`fpp-poses.md`](fpp-poses.md)). Otherwise only the host's
    puppet's head goes (meshes by name, head, eyes and face items): its
-   arms, hands and weapon show. Open: which mesh names the puppet's head
-   has (`story spectate parts`), and that the TPP arms, posed for third
-   person, are mostly below the first-person view: an FPP rig on the
-   camera driven by the host's `PoseState` would be the full answer.
+   arms, hands and weapon show, posed from the host's first-person body
+   (the pose stream). Open: which mesh names the puppet's head has (`story
+spectate parts`), and how much of the arms the first-person view shows.
+   **An FPP rig on the camera cannot be built** (research §13.397): V's
+   first-person skeleton exists only in the player entity's own template
+   (`player_{wa,ma}_fpp.ent`: the player's state, FPP camera, input,
+   listener, inventory and customization), so a second one is a second
+   player entity; its arms and clothes are components of V's own entity
+   dressed by the customization controllers; tandem ships no archive to
+   carry a rig of its own (`release.md`); and the pose stream sends the
+   `shadow_*` bones, without the first-person camera pull. The third-person
+   puppet without its head stays the way.
 3. **Signals still to read in game**: which of the Blackwall's sequences
    are another world or cutscenes, Peralez's data dives, how often a tier
    5 shot sits inside a tier 4 scene (each a short watch, 1.5 s held; the
@@ -285,10 +310,25 @@ Big ones, for the user:
    whether the CameraAnimation tag (d) appears outside scenes at all; the
    VR tutorial's replacer; which quest vehicles have a seat for a guest.
 4. **Played, not watched, means the guest's own V is in the scene**: a
-   tier 2 to 4 scene, an escort, a chase on foot. Open: an NPC's scripted
-   path through the guest's V (the restrictions hold it, the scene does not
-   know it), and quest triggers that fire only on the host's V (the
-   guest's arrival counts for nothing, as before).
+   tier 2 to 4 scene, an escort, a chase on foot. Its V is never held
+   there (the host's `NoMovement`, `NoCameraControl` and `ForceCrouch` are
+   never worn, `records::kMode`). Open: quest triggers that fire only on
+   the host's V (the guest's arrival counts for nothing, as before).
+   - **An NPC's path through another V** (built 2026-12-20, not run;
+     research §13.397): the NPC is its owner's, so its owner's game must
+     route it. V's template carries an influence obstacle
+     (`influenceObstacle`) the NPCs' movement steers around; the copy's
+     template had none, so on the host its NPCs walked through a guest's
+     V. Each body is now given a clone of its game's own V's while it is
+     built (`Body.reds` `MakeObstacle`; none to copy: the fallback `body
+incomplete`), on while it stands where its V stands, off while it is
+     mounted or hidden away (another world, the metro, a full car, an
+     arrival: core `puppets::ObstacleOn`, `PuppetDriving.reds`
+     `DriveObstacle`). The NPC goes around the copy on its owner's game,
+     so its proxy goes around the V on the guest's; what a scene's own
+     animation still walks into it, the guest's V steps out of
+     (`scene::KeepOut`). Scenario `npc-path-puppet` (`npc walkpast`: an
+     NPC of ours sent through the mock's body, its closest pass logged).
 5. **Sound**: answered from the scripts (engine facts §13.96): the
    listener is the player's, not the active camera's, unless a camera is
    activated with `shouldOverrideAudioListeners`; ours now is. With the
@@ -309,7 +349,8 @@ As a guest beside the host (two instances or a real second PC), each with
 shows.
 
 - [ ] Scenarios: `spectate-guest`, `spectate-leave`, `spectate-host`,
-      `spectate-ride`, `spectate-missing`.
+      `spectate-ride`, `spectate-ride-av`, `spectate-missing`,
+      `npc-path-puppet`.
 - [ ] A tier 2 walk and talk (The Ride, Jackie): **never watched**; the
       guest walks along on its own V, sees the actors (scene replay), hears
       them, wears the host's restrictions.
@@ -322,9 +363,13 @@ shows.
       camera sweep; no `curtain: black too long`.
 - [ ] A quest ride (the Delamain to Konpeki): ridden along, not watched.
       A full one (Dex's car, Panam and V): `(c)` once it is 30 m away, the
-      log says `our V carried along in the host's vehicle` (and whether
-      the trunk mount held); at the ride's end the guest's V is beside the
-      car, playing, no loading screen.
+      log says `our V carried along in the host's vehicle` and how (the
+      trunk body slot, or a seat slot and why); at the ride's end the
+      guest's V is beside the car, playing, no loading screen. An AV ride
+      (Panam's in the Star, Hanako's): placed at its `seat_back_left`,
+      never left behind it.
+- [ ] An NPC walking its scene's path across where the guest stands: it
+      steps around the guest's V on both screens.
 - [ ] A quest teleport on foot: `(c)`, then the log's
       `our V carried along with the host's`, then its own V again beside
       the host at once.
