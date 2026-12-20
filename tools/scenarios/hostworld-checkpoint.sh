@@ -1,5 +1,6 @@
 # As a guest whose world was loaded from a save: the game says it has a checkpoint of this playthrough, what the trip home loads
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/progression.md, "The trip home", step 1. A world loaded
 # for the join counts as our own save on disk only when the game has a
 # checkpoint of its playthrough (`HasLastCheckpoint`, the death menu's own

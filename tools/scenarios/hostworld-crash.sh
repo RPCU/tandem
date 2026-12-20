@@ -1,5 +1,6 @@
 # As a guest in the host's world, the game killed mid-session: started again, its save loads exactly as before the join (the host's facts gone), and the V's record waiting on disk is given to it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/story.md, "The host's world" ("Why a crash cannot touch
 # the save"); progression.md, "The trip home", step 5. A crash writes
 # nothing: in a session the guest never saves, so the save on disk is its

@@ -1,5 +1,6 @@
 # As host: our NPC lies defeated, alive (DefeatedWithRecover, as a fist fight leaves one): said with its health (NpcHealth kNpcDefeated), the guest hears it lie defeated, then get up (npcs.md, "Outcomes")
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 # Earlier scenarios may have killed everyone around V: a ganger to defeat.
 cmd npc spawn 1

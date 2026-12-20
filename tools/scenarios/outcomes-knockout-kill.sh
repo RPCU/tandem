@@ -1,5 +1,6 @@
 # A guest knocks the host's NPC out, then kills it where it lies: the death that follows the knock-out reaches the guest (npcs.md, "Outcomes")
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 # Earlier scenarios may have killed everyone around V: three gangers to share.
 cmd npc spawn 3

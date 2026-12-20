@@ -1,5 +1,6 @@
 # As hostworld-crash with the host's facts alone (host_entries = off): no story community entry switched, so a crash in the session is not theirs
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/story.md, "The host's world" ("Why a crash cannot touch
 # the save"); progression.md, "The trip home", step 5. A crash writes
 # nothing: in a session the guest never saves, so the save on disk is its

@@ -1,5 +1,6 @@
 # A co-op record whose gains our save holds already (the game ended between the save and the record's mark) is done with at the next read, never held and never given again; one of another V still waits, said once
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/progression.md, "Save progression" (the save says it
 # took a session's record: two numbers saved with it). The record is
 # planted (vrecord-4242.txt, session 4242, a baseline no V of ours has):

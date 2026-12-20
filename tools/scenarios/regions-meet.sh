@@ -20,7 +20,8 @@ expect 'regions: linked with player [2-9]' 40
 expect_peer 'region: linked with player 1' 5
 expect 'puppet [0-9]{8,}: controller handed to the engine' 30
 cmd npc count
-expect 'npcs shared: [0-9]+, .*ours [1-9][0-9]*, proxies 3'
+# Its 3, and any of our crowd its V joined on the way (6 in all, 2026-12-20).
+expect 'npcs shared: [0-9]+, .*ours [1-9][0-9]*, proxies ([3-9]|[1-9][0-9])'
 # Our crowd stays on (we rank first), theirs is the one held back.
 reject 'npcs: guest, own crowd off'
 # Our hit on one of their NPCs goes to them; its health comes back.

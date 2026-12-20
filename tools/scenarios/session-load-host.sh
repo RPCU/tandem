@@ -1,5 +1,6 @@
 # The host loads a save inside the session: the session goes on, the new world's scripts are told it again (the welcome, the guest), the guest's puppet comes back, the story is hosted anew and the host's records of its world are its new world's
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 # research §13.349: every script system is new after a load and no player
 # detach comes; before 2026-12-14 the host spawned no puppet for its guest
 # and hosted no story after it (a play session's log of 2026-11-23).

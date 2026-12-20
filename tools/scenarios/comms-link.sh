@@ -1,5 +1,6 @@
 # Linking (the mock player with link = ask): our consent (auto) is a request, it accepts; tags then pass both ways; broken from our side, ours stop; the settings page's link = off breaks it at once, auto links again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --link ask --tag 5

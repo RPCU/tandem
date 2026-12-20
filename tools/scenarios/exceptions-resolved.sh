@@ -1,5 +1,6 @@
 # This game's resource depot and TweakDB answer every path and record of exceptions.txt: none pruned as stale (a depot that denied Dogtown's paths would leave its open world waiting on a frozen guest)
 # shellcheck shell=bash disable=SC2317,SC2034
+# regression: passed in game 2026-12-20 (sweep, instance a)
 # docs/architecture/story-coop.md, "The exception rule": the stale check
 # trusts the depot unless it denies every path (ResourceExists, research
 # engine/mods.md, unverified). The shipped file's paths are checked offline

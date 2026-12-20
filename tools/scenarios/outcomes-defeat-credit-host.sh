@@ -1,5 +1,6 @@
 # As host: our NPC lies defeated by a guest's hit: who did it is said to the guest (NpcDefeat), our own hits on it paid as an assist (npcs.md, "Outcomes")
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance a)
 ensure host
 # Earlier scenarios may have killed everyone around V: a ganger to defeat.
 cmd npc spawn 1

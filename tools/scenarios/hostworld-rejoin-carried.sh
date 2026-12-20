@@ -1,5 +1,6 @@
 # As a guest in the host's world, the game killed mid-session and started again with the host still there: the session's gains are given to our V before the host's world applies, the session is played with them, its record goes on with the first one's, and the trip home gives both sessions' gains once
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/progression.md, "Save progression" (a join gives what
 # waits first; one record carries both sessions home). Before: the join took
 # the session at once, the waiting record was never given, the session was

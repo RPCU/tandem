@@ -1,5 +1,6 @@
 # As a guest in Dogtown: Phantom Liberty's open world follows the city's rules: its communities, vendors, Mr. Hands' calls and gate run on our frozen game, its sandbox activities (airdrops, car deliveries) and world encounters wait while grouped, its activity pins are counted with the NCPD scanner's
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/story.md, "Open-world activities"; core
 # openworld::ClassOf, IsActivityPin (tests/openworld_test.cpp). Our V is
 # taken into Dogtown (as strand-dogtown does) while grouped with the mock

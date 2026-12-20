@@ -1,5 +1,6 @@
 # As a guest in the host's world with an earlier session's record waiting for another V: the new session's record is a file of its own, the earlier one kept untouched and said; killed and started again, our V takes only its own record
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/progression.md, "The records waiting". A guest's game
 # crashed in a session, the player loaded another save (that record held),
 # then joined another session: the new session's record never takes the

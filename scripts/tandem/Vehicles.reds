@@ -280,10 +280,20 @@ public abstract class TandemVehicles {
     if IsDefined(ai) && ai.IsSeatReserved(slot) {
       return true;
     }
+    // Every body mounted in the vehicle, not the slot's single answer: with
+    // two in one seat (a scene's NPC mounted where our puppet sits) that
+    // answer was the puppet, and the seat never yielded (ride-seat-wanted,
+    // 2026-12-20).
+    let infos = GameInstance.GetMountingFacility(game).GetMountingInfoMultipleWithIds(EntityID.FromHash(0ul), vehicle.GetEntityID());
+    for info in infos {
+      if Equals(info.slotId.id, slot) && EntityID.IsDefined(info.childId) && info.childId != child {
+        return true;
+      }
+    }
     let slotId: MountingSlotId;
     slotId.id = slot;
-    let info = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), vehicle.GetEntityID(), slotId);
-    return EntityID.IsDefined(info.childId) && info.childId != child;
+    let one = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), vehicle.GetEntityID(), slotId);
+    return EntityID.IsDefined(one.childId) && one.childId != child;
   }
 
   // Nobody sits in `slot` nor reserved it (SeatClaimed), or `child` itself

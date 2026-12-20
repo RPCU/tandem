@@ -1,5 +1,6 @@
 # As a guest in the host's world: cyberware capacity our V gains for good (a capacity shard's saved modifier) comes home with it, once
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/progression.md, "Save progression" (the boosts: the V's
 # own stats the game raises by a saved modifier, set last, by what they
 # lack). Before: a shard used in a session was gone at home, its capacity

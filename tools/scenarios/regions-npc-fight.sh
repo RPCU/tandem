@@ -1,5 +1,6 @@
 # As host: a player whose NPCs walk into our region, of a rival gang, fights ours across the two games: our NPC's hit on a proxy of theirs is an NPC's strike to its owner, theirs on ours lands from our proxy of their NPC, no player's kill
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-20 (sweep, instance a)
 # Written 2026-12-15 (combat.md, "Hits between NPCs"): not run.
 # The handed-over NPC may need the respawn of regions.md §4.
 allow_fallback "proxy respawned"
@@ -13,7 +14,9 @@ expect 'in the session as player|joined \(player' 30
 expect 'regions: linked with player [2-9]' 40
 expect 'puppet [0-9]{8,}: controller handed to the engine' 30
 cmd npc count
-expect 'npcs shared: [0-9]+, .*ours [1-9][0-9]*, proxies 3'
+# Its 3, and any of ours its V's region took over on the way (a proxy 32
+# besides them, 2026-12-20).
+expect 'npcs shared: [0-9]+, .*ours [1-9][0-9]*, proxies ([3-9]|[1-9][0-9])'
 # Our ganger's hit on one of theirs: an NPC's strike, to their game.
 cmd npc punch 30 by npc
 expect 'npc punch: [0-9]+ .* by our npc [0-9]+' 10

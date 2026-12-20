@@ -1,5 +1,6 @@
 # As a guest: our lethal blow on the host's NPC, which its owner calls a knock-out (a lethal blow on one that can be defeated): the proxy never dies here, it goes down unconscious at its owner's word (npcs.md, "Outcomes")
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 ensure join
 # The mock host stands 20 m off with one NPC of its own, which a lethal
 # blow knocks out.

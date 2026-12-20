@@ -109,6 +109,14 @@ public class TandemCurtain {
     }
   }
 
+  // Black from now on for the limit (MaxClosed): what was black before
+  // was not seen (the arrival's, behind the loading screen's tail).
+  public func FromNow() -> Void {
+    if this.m_closedSince > 0.0 {
+      this.m_closedSince = MaxF(TandemClock.Real(this.m_game), 0.001);
+    }
+  }
+
   // Fully black now (or nothing to draw on): the switch may happen.
   public func IsClosed() -> Bool {
     return !IsDefined(this.m_widget) || this.m_opacity >= 0.99;

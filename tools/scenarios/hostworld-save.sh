@@ -1,5 +1,6 @@
 # As a guest in the host's world, a save mid-session keeps our V alone: its record written whole at once (no save of the host's world); killed and started again, our own save loads as before the join and the V the save kept is given to it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-20 (sweep, instance c)
 # docs/architecture/progression.md, "A guest's save in a session". The save
 # a guest asks for in the host's world (the quick save key, the pause menu's
 # Save or Quick save; here `cmd save`, the same ask, TandemProgress.AskSave)

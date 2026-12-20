@@ -317,12 +317,26 @@ public class TandemTravel {
   }
 
   // Why our V cannot go yet ("": it can).
-  private func ArrivalWait(local: ref<PlayerPuppet>, at: Vector4) -> String {
+  // The host's story state (its tier) was heard.
+  private func StoryHeard(host: Uint32) -> Bool {
+    let story = TandemStorySystem.Get(this.m_game);
+    return !IsDefined(story) || story.TierOf(host) != 0;
+  }
+
+  private func ArrivalWait(local: ref<PlayerPuppet>, host: Uint32, at: Vector4) -> String {
     if !IsDefined(local) {
       return "no V";
     }
     if at.W == 0.0 {
       return "the host is nowhere yet";
+    }
+    // Its story heard first (a moment to watch, its tier): where we land
+    // and how we live its moment are decided under the loading screen
+    // (Go), and decided before its word they missed its cutscene's black
+    // (coop-arrive-cutscene, 2026-12-20: the word came 33 ms later). Two
+    // seconds at most: a host that said none goes as before.
+    if !this.StoryHeard(host) && this.m_now - this.m_arrivalSince < 2.0 {
+      return "the host's story not heard yet";
     }
     if VehicleComponent.IsMountedToVehicle(this.m_game, local) {
       return "in a vehicle";
@@ -365,7 +379,7 @@ public class TandemTravel {
     let name = this.NameOf(host);
     let local = GetPlayer(this.m_game);
     let at = TandemNative.RemotePosition(host);
-    let wait = this.ArrivalWait(local, at);
+    let wait = this.ArrivalWait(local, host, at);
     this.SayArrivalWait(wait);
     if StrLen(wait) > 0 {
       if this.m_now - this.m_arrivalSince > TandemTravel.ArrivalSeconds() {
@@ -432,6 +446,17 @@ public class TandemTravel {
   // screen left us; the host walked on meanwhile, the last metres.
   private func Arrived(host: Uint32) -> Void {
     this.m_arriving = false;
+    // The arrival's black counted from the screen we show: closed as the
+    // loading screen ended, it still showed for 1.5 s, and the watch, which
+    // begins once grouped beside the host, came after the curtain's limit
+    // (coop-arrive-cutscene, 2026-12-20).
+    if this.m_arriveCurtain {
+      let story = TandemStorySystem.Get(this.m_game);
+      let curtain = IsDefined(story) ? story.Curtain() : null;
+      if IsDefined(curtain) {
+        curtain.FromNow();
+      }
+    }
     let local = GetPlayer(this.m_game);
     let at = TandemNative.RemotePosition(host);
     if IsDefined(local) && at.W != 0.0 && Vector4.Distance(local.GetWorldPosition(), at) > TandemTravel.ArrivalNearMetres() {
