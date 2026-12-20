@@ -446,6 +446,17 @@ public class TandemTravel {
   // screen left us; the host walked on meanwhile, the last metres.
   private func Arrived(host: Uint32) -> Void {
     this.m_arriving = false;
+    // The arrival's black counted from the screen we show: closed as the
+    // loading screen ended, it still showed for 1.5 s, and the watch, which
+    // begins once grouped beside the host, came after the curtain's limit
+    // (coop-arrive-cutscene, 2026-12-20).
+    if this.m_arriveCurtain {
+      let story = TandemStorySystem.Get(this.m_game);
+      let curtain = IsDefined(story) ? story.Curtain() : null;
+      if IsDefined(curtain) {
+        curtain.FromNow();
+      }
+    }
     let local = GetPlayer(this.m_game);
     let at = TandemNative.RemotePosition(host);
     if IsDefined(local) && at.W != 0.0 && Vector4.Distance(local.GetWorldPosition(), at) > TandemTravel.ArrivalNearMetres() {
