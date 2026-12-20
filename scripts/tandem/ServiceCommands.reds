@@ -114,6 +114,9 @@ public abstract class TandemServiceCommands {
     if StrBeginsWith(command, "time ") {
       if IsDefined(system.m_time) {
         system.m_time.Command(command);
+      } else if IsDefined(system.m_recordTime) {
+        // Solo, the recorder's own sender (recorder_full).
+        system.m_recordTime.Command(command);
       }
       return true;
     }

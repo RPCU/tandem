@@ -559,6 +559,9 @@ struct TandemNative : Red::IScriptable {
   // Recording now (on, a game loaded, no error).
   static bool Recording() { return plugin::Recording::Get().Active(); }
   static bool RecorderPose() { return Runtime::Get().config.recorderPose; }
+  // The streams our senders run for it now with no session (record::kSolo*
+  // bits; 0 in a session or when not recording). Any thread.
+  static std::uint32_t RecorderStreams() { return plugin::Recording::Get().SoloStreams(); }
   // A game is loaded / its world is gone.
   static void RecorderStart(std::int32_t body) {
     if (!Runtime::Get().Blocked())
@@ -2664,6 +2667,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RecorderOn);
   RTTI_METHOD(Recording);
   RTTI_METHOD(RecorderPose);
+  RTTI_METHOD(RecorderStreams);
   RTTI_METHOD(RecorderStart);
   RTTI_METHOD(RecorderLeft);
   RTTI_METHOD(RecorderTick);

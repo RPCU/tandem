@@ -93,7 +93,29 @@ public func VmTestHackUntil(entity: Uint64) -> Float {
   return IsDefined(device) ? device.hackUntil : -1.0;
 }
 
+@addMethod(TandemDevices)
+public func VmTestRole() -> String {
+  return s"\(this.m_you) \(this.m_host)";
+}
+
 public class TandemVmTestDevices {
+  // The recorder, solo (recorder_full): our game looks at its devices as
+  // the host, player 1, and hears no hack (dropped, as out of a session);
+  // its end leaves no role for the session's first tick to find.
+  public static func TestRecordingSoloLooksAsTheHost() -> Void {
+    VmScene.Reset();
+    let hacks = VmDeviceHacks.Register();
+    let devices = new TandemDevices();
+    devices.RecordTick(10.0);
+    TandemVmEqualStr(devices.VmTestRole(), "1 true", "player 1, the host");
+    ArrayPush(hacks.ours, VmDeviceHacks.Hack(7501ul, 0, 5.0, 0u));
+    devices.Drain();
+    TandemVmEqualInt(TandemVmGetInt("hacksSent"), 0, "no hack told");
+    TandemVmEqualInt(ArraySize(hacks.ours), 0, "dropped, not kept for later");
+    devices.RecordEnd();
+    TandemVmEqualStr(devices.VmTestRole(), "0 false", "no role once it ends");
+  }
+
   // Our V's distraction: told once, with its kind and length, and our copy
   // plays it until then; an overload's end (the same action again, at no
   // length, within a second of its end) is not told as another.

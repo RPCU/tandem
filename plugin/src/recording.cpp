@@ -22,8 +22,9 @@ Recording &Recording::Get() {
   return recording;
 }
 
-void Recording::Configure(bool enabled, std::filesystem::path dir, std::uint64_t maxBytes,
-                          std::uint64_t segmentUs) {
+void Recording::Configure(bool enabled, bool full, std::filesystem::path dir,
+                          std::uint64_t maxBytes, std::uint64_t segmentUs) {
+  m_full = full;
   m_dir = std::move(dir);
   m_maxBytes = maxBytes;
   m_segmentUs = segmentUs;
@@ -79,6 +80,10 @@ void Recording::SetEnabled(bool enabled) {
 }
 
 bool Recording::Active() const { return m_enabled && m_loaded && m_recorder.Active(); }
+
+std::uint32_t Recording::SoloStreams() const {
+  return record::SoloStreams(Active(), m_session.load(), m_full.load());
+}
 
 std::string Recording::Status() const {
   if (!m_enabled)
@@ -183,7 +188,14 @@ void Recording::Run(std::stop_token stop) {
 void Recording::DrainSolo() {
   auto &runtime = Runtime::Get();
   const auto now = net::NowUs();
-  const auto add = [this](proto::Message message) { Add(message); };
+  // The streams that run solo (recorder_full: the story, time effects,
+  // travel, loot, devices too); what the scripts filled of another is not
+  // this recording's.
+  const auto streams = record::SoloStreams(true, false, m_full.load());
+  const auto add = [this, streams](proto::Message message) {
+    if (record::SoloStreamOf(message) & streams)
+      Add(message);
+  };
   if (auto local = runtime.TakeLocal()) {
     local->player = 1;
     local->timeUs = now;
@@ -253,11 +265,9 @@ void Recording::DrainSolo() {
   for (auto &message : runtime.TakeLootOutbox())
     add(std::move(message));
   // Devices: the host's word on ours (a guest's question or request has
-  // nobody to go to).
+  // nobody to go to: SoloStreamOf).
   for (auto &message : runtime.TakeDeviceOutbox())
-    if (const auto *state = std::get_if<proto::DeviceState>(&message);
-        state && state->how != proto::kDeviceAsk)
-      add(std::move(message));
+    add(std::move(message));
   if (auto vitals = runtime.TakeLocalVitals())
     add(*vitals);
   for (auto &revive : runtime.TakeLocalRevives())

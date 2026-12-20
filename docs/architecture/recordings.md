@@ -296,6 +296,31 @@ writes only in its folder and never touches saves. The co-op menu shows
 its state and switches it until the game closes. `tools/game.sh
 fetch-recordings [--since YYYYMMDD]` brings segments and the index
 here; `tools/game.sh cmd recorder status|cut|on|off`; scenario
-`recorder`. Not yet run in game. Not recorded solo yet (they only run in
-a session): the story, time effects, fast travels as regroups, loot,
-devices.
+`recorder`. Not yet run in game.
+
+**Solo, the rest** (`tandem.ini` `recorder_full = on`, off by default):
+the story, time effects, travel, loot and devices recorded too, by their
+own senders run as a host's (`RecordSolo.reds`; which ones run is core's
+`record::SoloStreams`, and the solo writer keeps a message only of a
+stream that runs, `record::SoloStreamOf`). The story (`Story.reds`
+`RecordStory`): the journal whole at the start, then its changes, the
+tracked quest, our scene tier and flags, our subtitles, choice hubs and
+cursors, our calls (`SendsStory`; player 1 where our id goes). Time
+(`Time.reds` `RecordTick`): our V's time abilities (`TimeEffect`), no
+notice. Travel (`Travel.reds` `RecordTick`): our fast travel followed
+from the vanilla wrap, its arrival's offer (`Regroup`, reason 0)
+recorded. Loot (`Loot.reds`, its system begun solo while the recorder
+is on): our drops (`WorldItem` with a token, no number: vanilla drops
+them as solo does), a machine's drop for our V, each important item that
+comes into our V's inventory (`SharedItem`). Devices (`Devices.reds`
+`RecordTick`): the devices around our V looked at as a host's game does,
+each change a `DeviceState` by player 1; no camera turned, no hack heard.
+Reads only, nothing changes in game; the startup line says `recorder on
+(full)`, and the solo commands `device`, `loot`, `travel` and `time`
+work while it records. Not recorded solo: the scene replay (its stage's
+casts and samples), restrictions, moments to watch, listen-in and the
+open world's pins, which run for guests beside our V (their senders
+manage the guests' side as they sample), a regroup after a quest's
+teleport (offered to other players only), and the effectors' own time
+reasons (their slow motion is recorded as an unexplained one's, ability
+4). Scenario `recorder-full` (not run in game).
