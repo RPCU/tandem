@@ -169,6 +169,44 @@ address (`coop-menu.md`), as `role = join` with `address` would, its last
 address kept as `last_address`. IPv4 only (ENet): an IPv6 address is
 refused in words (`hosts::Check`, `tests/hosts_test.cpp`).
 
+**Encryption and IPv6: the design** (decided 2026-12-20, not built; item
+85 of the 0.4.0 inventory). ENet (vendored, not edited) speaks IPv4 and
+sends datagrams in clear, and its compressor hook cannot carry a MAC (it
+keeps a "compressed" datagram only when it is smaller) nor knows the peer.
+So both go in a **socket shim** of ours, as the relay path already does
+(`RelayLink`: ENet on a local socket, our code on the network side):
+
+- ENet binds loopback; the shim owns the real socket, dual-stack (IPv6
+  with IPv4-mapped addresses), and maps each remote address (v4 or v6) to
+  a loopback port ENet sees as the peer, so `hosts::Check` accepts IPv6
+  and nothing above `Session` changes.
+- Per remote: an X25519 handshake (ephemeral keys, two datagrams before
+  ENet's connect goes through; HKDF-SHA-256 of the shared secret and both
+  public keys gives a key each way) and ChaCha20-Poly1305 per datagram
+  (a 64-bit counter as the nonce, a 64-datagram replay window). Overhead:
+  24 bytes a datagram (counter 8, tag 16), inside `budget_test.cpp`'s
+  margin.
+- Who the host is: the guest pins the host's static X25519 key, carried
+  where the guest learns the host (the join code's relay answer, the host
+  ID's binding, the invite, `recent.txt`): trust on first use for an
+  address typed by hand, then pinned per host. The relay forwards
+  ciphertext it cannot read (it sees sizes, timing, addresses).
+- The relay's own control traffic carries host tokens: the relay
+  publishes a static X25519 key (`relay_key` in tandem.ini beside
+  `relay`), and token-bearing registrations are sealed to it: X25519 to
+  its key, then HMAC-SHA-256 as both keystream (HMAC of the key, a nonce
+  and a counter) and MAC, encrypt-then-MAC: what Go's standard library
+  has (`crypto/ecdh`, `crypto/hmac`, `crypto/sha256`; ChaCha20-Poly1305
+  is not in it) and the C++ side already has (`sha256.hpp`) with
+  Monocypher's X25519.
+- C++ primitives: a vendored single-file library under an MIT/BSD/CC0
+  licence (Monocypher, CC0/BSD-2), a submodule.
+
+What is left to build: the shim (`Session`), the handshake and pinning,
+the relay's sealed registration (wire types appended in `wire.go` and
+`relay.cpp` together), their tests (loopback, a relay, a replayed and a
+tampered datagram refused), and the hosts' check accepting IPv6.
+
 ## Inside the plugin
 
 Names are looked up off the net thread (`net::Lookup`,
