@@ -39,14 +39,14 @@ refuse each other with a message.
 with: [RED4ext][red4ext] (loads `tandem.dll`), [redscript][redscript]
 (compiles tandem's scripts), [Codeware][codeware] (tandem's scripts and
 menus use it) and [TweakXL][tweakxl] (loads the records of the other
-players' bodies). redscript is its authors' release; RED4ext, Codeware and
-TweakXL are built by tandem's developers from their authors' source, with
-the changes patch 2.51 needed (their authors may not have released them
-yet). Extracting the zip installs them, or replaces the copies you have;
-other mods that use them keep working. If you later install another version
-of one yourself, tandem needs at least RED4ext **1.31.1**, redscript
-**0.5.32**, Codeware **1.22.0** and TweakXL **1.13.0**, made for patch 2.51:
-the versions made for patch 2.50 do not run on it (on Nexus Mods: [RED4ext][red4ext-nexus], [redscript][redscript-nexus],
+players' bodies). All four are their authors' own releases, unchanged.
+Extracting the zip installs them, or replaces the copies you have; other
+mods that use them keep working. If you later install another version of
+one yourself, tandem needs at least RED4ext **1.32.2**, redscript
+**0.5.32**, Codeware **1.22.3** and TweakXL **1.13.1**, made for patch 2.51:
+the versions made for patch 2.50 do not run on it. redscript 1.0 (a
+rewrite, on GitHub) compiles tandem's scripts too, but not Codeware 1.22's:
+keep 0.5.32 until Codeware's page says it supports 1.0 (on Nexus Mods: [RED4ext][red4ext-nexus], [redscript][redscript-nexus],
 [Codeware][codeware-nexus], [TweakXL][tweakxl-nexus]).
 
 **Phantom Liberty is required, for the host and for every guest.** A V
@@ -507,9 +507,9 @@ The first lines of tandem's log say what it found:
 ```
 tandem <version>+<commit> loaded (protocol 54)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
-RED4ext: 1.31.1
-Codeware: 1.22.0.62800
-TweakXL: 1.13.0.62804
+RED4ext: 1.32.3
+Codeware: 1.22.3.1604
+TweakXL: 1.13.1.8134
 ArchiveXL: not installed
 ```
 
@@ -550,7 +550,7 @@ with them is welcome.
   - tandem
   ```
 
-  When the mod named is tandem: Codeware is missing or older than 1.22.0
+  When the mod named is tandem: Codeware is missing or older than 1.22.3
   (unresolved references to its types), or files of an older tandem
   release are left in `r6/scripts/tandem` (delete that folder and extract
   the release again). When another mod is named, that mod is the one to
@@ -571,7 +571,7 @@ The startup check found a problem and says which in a popup, for example:
   game is 3.0.80.51928._ Update the game, or install the tandem release
   made for your patch. After a game update, wait for RED4ext, redscript,
   Codeware, TweakXL **and** tandem to be updated.
-- _Codeware 1.21.6 is too old: tandem needs 1.22.0 or newer._ Update it
+- _Codeware 1.21.6 is too old: tandem needs 1.22.3 or newer._ Update it
   (a Codeware made for patch 2.50).
 - _TweakXL is not installed._ Install it.
 - _This game does not have the Phantom Liberty expansion._ tandem needs

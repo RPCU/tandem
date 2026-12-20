@@ -51,13 +51,18 @@ tasks:
       - cmake --preset linux
       - cmake --build --preset linux
 
+  deps:fetch:
+    desc: "The mods the release zip ships (RED4ext, Codeware, TweakXL, redscript): their pinned official releases, staged in build/deps/stage (docs/architecture/deps.md)"
+    cmds:
+      - tools/deps.sh fetch
+
   deps:src:
-    desc: "The mods tandem ships and their libraries: each pinned source, our patches applied, in build/deps/src (docs/architecture/deps.md)"
+    desc: "The mods' sources and their libraries: each pinned source, our patches applied, in build/deps/src (docs/architecture/deps.md)"
     cmds:
       - tools/deps.sh src
 
   deps:build:
-    desc: "Build RED4ext, Codeware, TweakXL, ArchiveXL for Windows, staged as the game's folders in build/deps/stage (`-- codeware`: one)"
+    desc: "Build RED4ext, Codeware, TweakXL, ArchiveXL from source for Windows (not shipped: deps:fetch), staged in build/deps/stage (`-- codeware`: one)"
     deps: [sysroot]
     cmds:
       - tools/deps.sh build {{.CLI_ARGS}}
@@ -267,7 +272,7 @@ tasks:
 
   package:files:
     desc: "package without building: the DLL already in build/ (tools/build.sh brought it)"
-    deps: [natives:check, scripts:check]
+    deps: [natives:check, scripts:check, deps:fetch]
     cmds:
       - python3 tools/package.py {{.CLI_ARGS}}
 

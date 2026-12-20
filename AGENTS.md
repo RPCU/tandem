@@ -70,8 +70,9 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task sim:fuzz:asan K=N`           | the same under AddressSanitizer (its own `build/asan`)       |
 | `task deploy`                      | copy the DLL to the game machine (`GAME_HOST`, default anya) |
 | `task logs`                        | follow the plugin's log on the game machine                  |
-| `task deps:src`                    | the shipped mods' pinned sources, patched (`build/deps/src`) |
-| `task deps:build`                  | RED4ext, Codeware, TweakXL, ArchiveXL: `build/deps/stage`    |
+| `task deps:fetch`                  | the official releases the zip ships: `build/deps/stage`      |
+| `task deps:src`                    | the mods' pinned sources, patched (`build/deps/src`)         |
+| `task deps:build`                  | the mods from source (not shipped): `build/deps/stage`       |
 | `task package`                     | the release zip and its symbols zip (`build/package/`)       |
 | `task release:check`               | a built release zip: layout, files, versions, symbols        |
 | `task ccache:stats`                | this machine's compiler cache: size, hits (`:clear` empties) |
@@ -171,9 +172,10 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   not a constant expression under clang.
 - **A redscript compile error disables every script in the game.** Run
   `task scripts:check` after every `.reds` change (`task deploy`, `reload`
-  and `check` run it too): it compiles `scripts/tandem` with the game's own
-  redscript (scc 0.5.32, `nix/redscript.nix`; bump it when the game's
-  `engine/tools/scc.exe` changes) against the game's original bundle and the
+  and `check` run it too): it compiles `scripts/tandem` with redscript
+  0.5.32 (what the zip ships) and 1.0.5 (the rewrite players move to;
+  `nix/redscript.nix`, `deps.md` "redscript": structs without `new`,
+  members `public` when another class uses them) against the game's original bundle and the
   other mods' scripts (Codeware, ArchiveXL…), copied read-only from the game
   machine into `~/.cache/tandem/redscript-base`, and prints errors as the
   game's log does. It also refuses the two traps below. Still check vanilla
@@ -198,7 +200,7 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   call (`tools/scripts-duplicates.py`).
 - **Give every value-type local a value where it is declared**
   (`let id = TDBID.None();`, `n"None"`, `EntityID.FromHash(0ul)`, `0.0`,
-  `new Vector4(…)`): the script VM does not clear `let x: TweakDBID;`, and a
+  `Vector4(…)`): the script VM does not clear `let x: TweakDBID;`, and a
   path that reads it before assigning it gets whatever the slot held (a
   perk's record sent as V's car, 2026-11-18;
   `tools/scripts-uninitialized.py`). A local assigned on every path before
@@ -490,10 +492,11 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
 - Vendored dependencies are submodules; don't edit files under `vendor/`.
   Work around upstream issues in our own build (see the `sdk-casefix` link
   in `plugin/CMakeLists.txt`).
-- The mods tandem ships (`deps/`) are pins plus our patches, one per
+- The mods tandem ships (`deps/`) are their official release zips, pinned
+  (`task deps:fetch`); their sources are pins plus our patches, one per
   reason: change one through `tools/deps.sh edit NAME`, commit, `save`,
   `drop` (`docs/architecture/deps.md`); `task deps:build` builds them here,
-  in build slot 1.
+  in build slot 1, for a game patch that comes before their releases.
 
 ### Documentation
 

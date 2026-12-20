@@ -41,15 +41,15 @@ lesquelles il a été fait : [RED4ext][red4ext] (charge `tandem.dll`),
 [redscript][redscript] (compile les scripts de tandem),
 [Codeware][codeware] (les scripts et les menus de tandem s'en servent) et
 [TweakXL][tweakxl] (charge les fiches des corps des autres joueurs).
-redscript est la version publiée par ses auteurs ; RED4ext, Codeware et
-TweakXL sont compilés par les développeurs de tandem à partir du code de
-leurs auteurs, avec les changements que le patch 2.51 demandait (leurs
-auteurs ne les ont peut-être pas encore publiés). Extraire le zip les
-installe, ou remplace ceux que vous avez ; les autres mods qui s'en servent
-continuent de marcher. Si vous installez plus tard vous-même une autre
-version de l'un d'eux, tandem demande au moins RED4ext **1.31.1**,
-redscript **0.5.32**, Codeware **1.22.0** et TweakXL **1.13.0**, faits pour
-le patch 2.51 : les versions faites pour le patch 2.50 n'y marchent pas
+Les quatre sont les versions publiées par leurs auteurs, telles quelles.
+Extraire le zip les installe, ou remplace ceux que vous avez ; les autres
+mods qui s'en servent continuent de marcher. Si vous installez plus tard
+vous-même une autre version de l'un d'eux, tandem demande au moins RED4ext
+**1.32.2**, redscript **0.5.32**, Codeware **1.22.3** et TweakXL
+**1.13.1**, faits pour le patch 2.51 : les versions faites pour le patch
+2.50 n'y marchent pas. redscript 1.0 (une réécriture, sur GitHub) compile
+aussi les scripts de tandem, mais pas ceux de Codeware 1.22 : gardez
+0.5.32 tant que la page de Codeware ne dit pas qu'il prend en charge 1.0
 (sur Nexus Mods : [RED4ext][red4ext-nexus],
 [redscript][redscript-nexus], [Codeware][codeware-nexus],
 [TweakXL][tweakxl-nexus]).
@@ -493,9 +493,9 @@ Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 ```
 tandem <version>+<commit> loaded (protocol 54)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
-RED4ext: 1.31.1
-Codeware: 1.22.0.62800
-TweakXL: 1.13.0.62804
+RED4ext: 1.32.3
+Codeware: 1.22.3.1604
+TweakXL: 1.13.1.8134
 ArchiveXL: not installed
 ```
 
@@ -538,7 +538,7 @@ bug qui les contient est bienvenu.
   ```
 
   Quand le mod nommé est tandem : Codeware manque ou est plus ancien que
-  1.22.0 (des références à ses types non résolues), ou des fichiers d'une
+  1.22.3 (des références à ses types non résolues), ou des fichiers d'une
   ancienne version de tandem restent dans `r6/scripts/tandem` (supprimez ce
   dossier et extrayez la version de nouveau). Quand un autre mod est nommé,
   c'est lui qu'il faut mettre à jour ou retirer : tandem ne peut pas se
@@ -561,10 +561,10 @@ fenêtre, par exemple :
   version 3.0.80.51928._ Mettez le jeu à jour, ou installez la version de
   tandem faite pour votre patch. Après une mise à jour du jeu, attendez que
   RED4ext, redscript, Codeware, TweakXL **et** tandem soient mis à jour.
-- _Codeware est trop ancien : tandem a besoin de la version 1.22.0 ou plus
+- _Codeware est trop ancien : tandem a besoin de la version 1.22.3 ou plus
   récente._ Mettez-le à jour (un Codeware fait pour le patch 2.50 ne
   suffit pas).
-- _TweakXL n'est pas installé. tandem a besoin de TweakXL 1.13.0 ou plus
+- _TweakXL n'est pas installé. tandem a besoin de TweakXL 1.13.1 ou plus
   récent._ Installez-le.
 - _Ce jeu n'a pas l'extension Phantom Liberty._ tandem en a besoin sur le
   jeu de chaque joueur ; aucun réglage ne permet de jouer sans.
