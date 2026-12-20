@@ -192,10 +192,10 @@ void SimV::KickAtWorst(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   Hit("v.chaos-kick-at-worst");
 }
 
-// The walk to a place at a run, in real time: a task's own time is paced,
-// its walk is not.
+// The walk to a place, in real time, at half a run (a busy machine's ticks
+// lag): a task's own time is paced, its walk is not.
 std::uint64_t SimV::WalkUs(const p::Vec3 &to) const {
-  return static_cast<std::uint64_t>(Distance(to, m_body.position) / 4.f * 1e6f);
+  return static_cast<std::uint64_t>(Distance(to, m_body.position) / 2.f * 1e6f);
 }
 
 std::uint64_t SimV::Seconds(float low, float high) {
@@ -1225,7 +1225,7 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       // it a while from now, however long the walk took.
       m_turret = task.entity;
       task.untilUs =
-          std::max(task.untilUs, nowUs + (m_turretRace ? 20 * kSecond : Seconds(8.f, 12.f)));
+          std::max(task.untilUs, nowUs + (m_turretRace ? 30 * kSecond : Seconds(8.f, 12.f)));
       m_nextHandsUs = nowUs;
       m_goalAt = m_body.position;
       out.push_back({p::Activity{.kind = p::ActivityKind::Remote,
@@ -2239,8 +2239,8 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
               place = turret;
           // From as far as it looks for a turret (NearTurret); chaos drops
           // whatever it does on foot but a takedown for it. The host's first
-          // hands we see are the turret race's: answered at once, from 80 m,
-          // whatever we do on foot. The host's refusal, TurretBusy,
+          // hands we see are the turret race's: answered at once, whatever
+          // we do on foot. The host's refusal, TurretBusy,
           // crosses in a fuzz run's shards (sim.md, the every-type gate).
           const bool race =
               !m_turretAnswered && scene.self != scene.host && e.hands.player == scene.host;
@@ -2252,7 +2252,7 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
                                         m_task.goal != Goal::Turret));
           if (!place || !free || m_persona.Weight(Goal::Turret) <= 0.f ||
               (e.hands.entity == m_refusedTurret && nowUs < m_refusedUntilUs) ||
-              Distance(*place, m_body.position) > (race ? 80.f : 50.f))
+              Distance(*place, m_body.position) > 50.f)
             return;
           if (!race) {
             if (nowUs < m_turnUs)
