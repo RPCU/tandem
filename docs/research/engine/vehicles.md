@@ -1383,7 +1383,7 @@ Follows §13.330. Functions by address-library hash (2.51 address).
   in the light component's parameter set (`0x14226C7A0`: intensity, time,
   curve, loop). [2.51-offline]
 - **On and off**: the lamps call (1646139387, `0x1426934C0`: `void
-  (controller, bool on, uint32 mask, float time, CName curve, bool loop)`,
+(controller, bool on, uint32 mask, float time, CName curve, bool loop)`,
   the curve and loop read from the stack at +0x45, +0x52) sets each light
   to its own intensity (+0x210) or 0. `ToggleLights` reads its `inTime`,
   `lerpCurve` and `loop` and drops them (§13.330): a script toggles a lamp
@@ -1433,8 +1433,7 @@ Follows §13.330. Functions by address-library hash (2.51 address).
 - **Breaking**: `VehicleGlassDestructionEvent { glassName }` (RTTI
   `vehicleGlassDestructionEvent`, 0x48 bytes, `glassName` +0x40) queued on
   the vehicle breaks the pane whose component is that name: vanilla's
-  `VehicleComponent.DestroyRandomWindow` (a damage stage, final-2.51.reds
-  64755) names one of the record's `Destruction().Glass()`
+  `VehicleComponent.DestroyRandomWindow` (a damage stage, final-2.51.reds 64755) names one of the record's `Destruction().Glass()`
   (`VehicleDestructibleGlass_Record`: `Component`, `Effect`, `Broken`,
   `GridCells`, `Threshold`, `IsWindshield`), and
   `OnVehicleQuestWindowDestructionEvent` (65890) a quest's
@@ -1463,7 +1462,7 @@ Follows §13.330. Functions by address-library hash (2.51 address).
   station's state (+0x148: 0 playing, its track +0x158; 5, +0x178).
   [2.51-offline]
 - **A song is asked for by name**: `GameAudioSystem.RequestSongOnRadioStation
-  (station, song)` (`0x141DF0720` → `0x140A0F4E0`) stores the song at
+(station, song)` (`0x141DF0720` → `0x140A0F4E0`) stores the song at
   +0x1E8 (with whether the station lists it, +0x1F0) under the station's
   lock (+0x219) for its update to start; nothing there takes a time or an
   offset. A track is a Wwise event (`audioRadioTrack.trackEventName`): its
@@ -1518,6 +1517,7 @@ Follows §13.330. Functions by address-library hash (2.51 address).
   summon's old copy, a race car, a retired proxy, a test reset's copies);
   with the gate off those are deleted as before. A small race remains
   between the gate's read and the engine's own (§13.157). [2.51-offline]
+
 ### 13.407 A vehicle's guns aim at a world point the update sets; the Basilisk's turret is two animgraph variables (2026-12-20, the 2.51 exe with `tools/re` (disassembly, Ghidra), the Basilisk's entity, rig and animgraph from the game's archives with `tools/archive/rdar.py` and `cr2w.py`, read-only; not run)
 
 Used by `plugin/src/engine/turret.cpp` and `Wheels.reds` `Turret`
@@ -1562,7 +1562,7 @@ Used by `plugin/src/engine/turret.cpp` and `Wheels.reds` `Turret`
   `AnimationControllerComponent.SetInputFloat` would be overwritten. The
   graph has no look-at node, so the `LookAtAddEvent` probe of §13.70 could
   not turn it, whatever the part; that probe (`tools/game.sh cmd wheels
-  turret PART`, `wheels turret off`: a `LookAtAddEvent.SetStaticTarget` on
+turret PART`, `wheels turret off`: a `LookAtAddEvent.SetStaticTarget` on
   the part, ten times a second) is gone, replaced by the hook.
   [2.51-offline]
 
@@ -1641,6 +1641,7 @@ asked for by name): the seek is Wwise's.
   playing id. Whether the radio's songs are posted with a readable point
   is not yet seen in game: if not, the read fails and the song plays
   from its own point (`radio song unmatched`). [2.51-offline]
+
 ### 13.410 Where a body rides in a vehicle: the `trunk_body` occupant slot, absent from the AVs, the bikes, the Basilisk and three cars in four (2026-12-20, the 2.51 archives read with `tools/archive/rdar.py`, the 2.51 TweakDB with `tools/archive/tweakdb.py`, the RTTI dump of 2.51, final.reds 2.51; not run)
 
 - **The slot is an occupant slot.** A vehicle template's

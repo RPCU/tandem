@@ -378,7 +378,7 @@ seat|stream` (a seated puppet's hips: their height only, or its
   mounted in its seat as before, then plays the car's own entry, the
   vehicle's `OccupantSlots` workspot as V's vehicle state machine plays it
   (`WorkspotGameSystem.MountToVehicle(car, body, 0, 0, n"OccupantSlots",
-  slot, [], n"default", …)`, `EnteringEvents.OnEnter`, final-2.51.reds
+slot, [], n"default", …)`, `EnteringEvents.OnEnter`, final-2.51.reds
   547557), its door opened (`VehicleExternalDoorRequestEvent`, as an NPC's
   exit asks it); out by the door onto its feet, the car's exit
   (`UnmountFromVehicle(car, body, false, …, n"default")`, as an NPC's exit,

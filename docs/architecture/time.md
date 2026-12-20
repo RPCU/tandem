@@ -14,7 +14,7 @@
   shows "NAME paused the game" on screen while the world stands still (a
   note of the party HUD's on the HUD layer, set from `TandemPause.Frame`:
   the notification queue and our tick wait for the world; log `hud: paused
-  note shown [...]`, to verify in game: `pause`) and in the notifications,
+note shown [...]`, to verify in game: `pause`) and in the notifications,
   and resumes when nobody is paused. A world already paused by a menu of
   its own player's (V's death screen, a vendor) is left paused at the
   resume: the pause is that menu's (a guest's pause and resume unpaused a
@@ -306,7 +306,7 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   them standing there ("In a menu" in the party HUD, and the same words
   under their nameplate up close, whatever `nameplates` says: core
   `presence::StandingSignOpacity`, for a remote view too; log `hud: player
-  N's sign shown [In a menu]`).
+N's sign shown [In a menu]`).
   Scanning slow-motion, braindances and the like follow their own notes.
   Done (2026-11-18, to verify in game with scenario `pause`): the pause
   menu, see Inside the plugin. (`World.timePaused` still carries only the

@@ -1573,6 +1573,7 @@ id, body, shape, code, out, size)`: a queued write of that code first,
   body whose shapes share one. Until then `prop held colliding` stays the
   declared fallback (`pair-devices-barrel`, `devices-vending`,
   `pair-devices-vending`, `police-host-cars`).
+
 ### 13.414 Seeing through another camera with no takeover object: what the camera takeover does to V, and what the targeting reads (2026-12-20, final.reds 2.51 read; offline, not run)
 
 For a partner's optics (`remote-views.md`, "Through a partner's optics"):

@@ -37,7 +37,7 @@ next patch that comes first (below, "Official releases").
   TweakXL, redscript): each `<name>-release` zip, and its `<name>-symbols`
   zip, unpacked into `build/deps/<name>/install`, stamped `source release`;
   then `stage` and `symbols`. Moving one: `npins -d deps/npins add url URL
-  --name NAME-release --frozen` (and `-symbols`), the requirement in
+--name NAME-release --frozen` (and `-symbols`), the requirement in
   `compat::kRequirements` and the guides.
 - `list`: each pin, its revision, our patch count, a checkout if any.
 - `src`: every patched source into `build/deps/src`.
