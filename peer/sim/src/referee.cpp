@@ -2285,7 +2285,8 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // those who asked (a change in flight aside).
           notOurs(m.player);
           const bool settled = m_nowUs - m_looksAtUs > 2'000'000;
-          if (settled && m.player != m_looksAt)
+          const bool unwatched = settled && m.player != m_looksAt;
+          if (unwatched)
             Add("optics.unwatched",
                 std::format("player {}'s view came to us, and we look through {}", m.player,
                             m_looksAt == p::kNoPlayer ? std::string("nobody's eyes")
@@ -2298,7 +2299,8 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           const bool linked =
               comms::Consents(theirs == m_links.end() ? nullptr : &theirs->second.first, m_self) &&
               comms::Consents(ours == m_links.end() ? nullptr : &ours->second.first, m.player);
-          if (linkSettled && !linked)
+          // (Eyes we did not ask for are that rule's alone.)
+          if (!unwatched && linkSettled && !linked)
             Add("authority.not-linked",
                 std::format("player {}'s view came to us, and we are not linked", m.player));
         } else if constexpr (std::is_same_v<M, p::Mark> || std::is_same_v<M, p::Waypoint> ||
