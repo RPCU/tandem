@@ -131,6 +131,7 @@ add_library(tandem SHARED
   src/engine/physics.cpp
   src/engine/ragdoll.cpp
   src/engine/rarity.cpp
+  src/engine/turret.cpp
   src/engine/weather.cpp
   src/engine/lamps.cpp
   src/engine/dissolve.cpp
