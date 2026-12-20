@@ -279,6 +279,7 @@ found through this table, each number once.
 | 13.399 | A dynamic mesh node's body filter: no getter on the body, none on the node (per shape in its mesh's physics resource); the setter's property path (code 0x20 through the proxy's vtable +0x58) has a reader (+0x50, `0x1406b4190`) not proven to answer it | `devices.md` |
 | 13.400 | What lights a vehicle's brake and reverse lamps and its indicators (the drive update, the gearbox, the traffic's turn), its horn and doors | `vehicles.md` |
 | 13.401 | A vehicle's glass: the scripts' way to break a pane, none to read one | `vehicles.md` |
+| 13.402 | A car's radio is the game's station: song by name, no position | `vehicles.md` |
 
 ## Top traps (one line each)
 
