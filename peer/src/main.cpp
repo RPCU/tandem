@@ -1195,7 +1195,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --bump N           drive: push the car another player drives every N seconds\n"
          "                     (VehicleBump; their game applies it unless it felt it)\n"
          "  --shoot-cars N     shoot the car another player drives every N seconds\n"
-         "                     (VehicleHit to its driver's game; every other one a tyre)\n"
+         "                     (VehicleHit to its driver's game; in turn the body, a\n"
+         "                     tyre, the windscreen)\n"
          "  --gunner N         N seconds after another player is there, ask for the gunner\n"
          "                     seat of their car; aim and fire from it for 20 s, then leave\n"
          "  --gunner-seat SLOT --gunner: the seat asked for (default seat_back_left)\n"
@@ -7199,11 +7200,10 @@ int main(int argc, char **argv) {
                                       : std::optional<proto::VehicleDamage>(it->second);
               const auto end = vc::OnArrival(d, before, endpoint->HostNowUs());
               heardDamage[d.vehicle] = d;
-              Log("vehicle {:#x} (of player {}): health {:.2f}, flags {:#x}, tyres {:#x}, {} "
-                  "part(s) "
-                  "off{}",
+              Log("vehicle {:#x} (of player {}): health {:.2f}, flags {:#x}, tyres {:#x}, "
+                  "windows {:#x}, {} part(s) off{}",
                   d.vehicle, proto::OwnerOfVehicle(d.vehicle), d.health, d.flags, d.tyres,
-                  d.parts.size(),
+                  d.windows, d.parts.size(),
                   end == vc::Destruction::Explode ? ": it blows up"
                   : end == vc::Destruction::Wreck ? ": a wreck"
                                                   : "");
@@ -7215,22 +7215,29 @@ int main(int argc, char **argv) {
                 auto &car = ourCarDamage();
                 car = vc::Apply(car, hit, 1000.f, endpoint->HostNowUs());
                 endpoint->SetVehicleDamage(car);
-                Log("our car: player {} hit it for {:.0f}{}: health {:.2f}{}", hit.player,
+                Log("our car: player {} hit it for {:.0f}{}{}: health {:.2f}{}", hit.player,
                     hit.damage,
                     hit.flags & proto::kVehicleHitTyre ? std::format(", tyre {} flat", hit.tyre)
                                                        : "",
+                    hit.flags & proto::kVehicleHitWindow
+                        ? std::format(", window {} broken", hit.window)
+                        : "",
                     car.health, car.flags & proto::kDamageDestroyed ? " (a wreck)" : "");
               } else if (proto::IsStreetCar(hit.vehicle)) {
-                Log("street: player {} hit vehicle {:#x}{}", hit.player,
+                Log("street: player {} hit vehicle {:#x}{}{}", hit.player,
                     proto::TrafficOfSeat(hit.vehicle),
                     hit.flags & proto::kVehicleHitTyre ? std::format(": tyre {} flat", hit.tyre)
-                                                       : "");
-                if (hit.flags & proto::kVehicleHitTyre) {
+                                                       : "",
+                    hit.flags & proto::kVehicleHitWindow
+                        ? std::format(": window {} broken", hit.window)
+                        : "");
+                if (hit.flags & (proto::kVehicleHitTyre | proto::kVehicleHitWindow)) {
                   auto damage = endpoint->VehicleDamages().contains(hit.vehicle)
                                     ? endpoint->VehicleDamages().at(hit.vehicle)
                                     : proto::VehicleDamage{.vehicle = hit.vehicle};
-                  damage = vc::Apply(damage, {.flags = hit.flags, .tyre = hit.tyre}, 1000.f,
-                                     endpoint->HostNowUs());
+                  damage = vc::Apply(damage,
+                                     {.flags = hit.flags, .tyre = hit.tyre, .window = hit.window},
+                                     1000.f, endpoint->HostNowUs());
                   endpoint->SetVehicleDamage(damage);
                 }
               }
@@ -7719,9 +7726,11 @@ int main(int argc, char **argv) {
                                    0.f,  0.f,  0.f, 0.f, 0.3f, 0.8f, 0.5f, 0.f};
             car.health = 0.55f;
             car.tyres |= 1;
+            car.windows |= 1; // window_f
             car.grid = vc::PackGrid(dents);
             car.parts = {CName("BumperFront")};
-            Log("our car: hit: dents, the front left tyre flat, the front bumper off");
+            Log("our car: hit: dents, the front left tyre flat, the windscreen broken, the front "
+                "bumper off");
           } else if (carDamageStep == 1) {
             car.health = 0.08f;
             car.flags |= proto::kDamageBurning;
@@ -7842,19 +7851,28 @@ int main(int argc, char **argv) {
           Log("our car pushed player {}'s car", other);
         }
       }
-      // --shoot-cars: our shots land on their car (every other one a tyre).
+      // --shoot-cars: our shots land on their car (in turn: the body, a tyre,
+      // the windscreen).
       if (options.shootCarsSeconds && endpoint->IsJoined() &&
           std::chrono::steady_clock::now() >= nextCarShot) {
         nextCarShot =
             std::chrono::steady_clock::now() + std::chrono::seconds(options.shootCarsSeconds);
         if (const auto other = driverOther(false)) {
-          const bool tyre = carShots++ % 2 == 1;
+          const int turn = carShots++ % 3;
+          const bool tyre = turn == 1;
+          const bool window = turn == 2;
           endpoint->SendVehicleHit({.vehicle = proto::PlayerCar(other),
                                     .damage = 150.f,
-                                    .flags = tyre ? proto::kVehicleHitTyre : std::uint8_t{0},
+                                    .flags = tyre     ? proto::kVehicleHitTyre
+                                             : window ? proto::kVehicleHitWindow
+                                                      : std::uint8_t{0},
                                     .tyre = static_cast<std::int8_t>(tyre ? 1 : -1),
+                                    .window = static_cast<std::int8_t>(window ? 0 : -1),
                                     .direction = {0.f, 1.f, 0.f}});
-          Log("shot player {}'s car for 150{}", other, tyre ? ", tyre 1" : "");
+          Log("shot player {}'s car for 150{}", other,
+              tyre     ? ", tyre 1"
+              : window ? ", window 0"
+                       : "");
         }
       }
       // --ram-npcs: our car runs into one of the host's NPCs at 12 m/s.

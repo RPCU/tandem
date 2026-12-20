@@ -35,6 +35,8 @@ public class TandemWheelsCopy {
   public let vehicle: Uint32;
   public let body: EntityID;
   public let tyres: Int32;
+  // Its windows we broke (VehicleDamage.windows bits).
+  public let windows: Int32;
   public let wrecked: Bool;
   public let parts: array<CName>;
   // The dents its body was last set to (TandemWheels.GridStamp).
@@ -67,6 +69,7 @@ public class TandemWheelsSync {
   private let m_sentHealth: Float;
   private let m_sentFlags: Int32;
   private let m_sentTyres: Int32;
+  private let m_sentWindows: Int32;
   private let m_sent: Bool;
   private let m_dirty: Bool;
   private let m_lastSample: Float;
@@ -118,6 +121,75 @@ public class TandemWheelsSync {
   private let m_rams: Int32;
   private let m_pushes: Int32;
   private let m_dropped: Int32;
+
+  // A vehicle's broken windows (VehicleDamage.windows): each pane of its
+  // record whose component the engine's glass break turned off (research
+  // vehicles.md §13.408), by its window's bit (TandemWheels.WindowBit).
+  public static func Windows(body: ref<VehicleObject>) -> Int32 {
+    let record = body.GetRecord();
+    let destruction = IsDefined(record) ? record.Destruction() : null;
+    if !IsDefined(destruction) {
+      return 0;
+    }
+    let glass: array<wref<VehicleDestructibleGlass_Record>>;
+    destruction.Glass(glass);
+    let windows = 0;
+    for pane in glass {
+      let name = pane.Component();
+      let bit = TandemWheels.WindowBit(NameToString(name));
+      if bit >= 0 && body.TandemPaneBroken(name) {
+        windows = windows | TandemWheelsSync.Bit(bit);
+      }
+    }
+    return windows;
+  }
+
+  // A copy's panes of one window broken the game's way (the event a
+  // quest's window break queues, final.reds VehicleComponent
+  // OnVehicleQuestWindowDestructionEvent); how many.
+  public static func BreakWindow(body: ref<VehicleObject>, window: Int32) -> Int32 {
+    let record = body.GetRecord();
+    let destruction = IsDefined(record) ? record.Destruction() : null;
+    if !IsDefined(destruction) {
+      return 0;
+    }
+    let glass: array<wref<VehicleDestructibleGlass_Record>>;
+    destruction.Glass(glass);
+    let broken = 0;
+    for pane in glass {
+      let name = pane.Component();
+      if TandemWheels.WindowBit(NameToString(name)) == window && !body.TandemPaneBroken(name) {
+        let event = new VehicleGlassDestructionEvent();
+        event.glassName = name;
+        body.QueueEvent(event);
+        broken += 1;
+      }
+    }
+    return broken;
+  }
+
+  // The window a shot of ours broke on a copy, -1 for none: a pane broken
+  // now that the owner has not said (`known`), first the one it hit.
+  public static func WindowShot(body: ref<VehicleObject>, hit: ref<gameHitEvent>, known: Int32) -> Int32 {
+    let part = hit.hitComponent;
+    if IsDefined(part) {
+      let name = part.GetName();
+      let bit = TandemWheels.WindowBit(NameToString(name));
+      if bit >= 0 && (known & TandemWheelsSync.Bit(bit)) == 0 && body.TandemPaneBroken(name) {
+        return bit;
+      }
+    }
+    let broken = TandemWheelsSync.Windows(body);
+    let w = 0;
+    while w < 6 {
+      let bit = TandemWheelsSync.Bit(w);
+      if (broken & bit) != 0 && (known & bit) == 0 {
+        return w;
+      }
+      w += 1;
+    }
+    return -1;
+  }
 
   // 2 to the power `n`, for the bit of tyre `n`.
   public static func Bit(n: Int32) -> Int32 {
@@ -407,14 +479,19 @@ public class TandemWheelsSync {
         tyres = tyres | TandemWheelsSync.Bit(flat);
       }
     }
-    if this.m_sent && AbsF(health - this.m_sentHealth) < 0.02 && flags == this.m_sentFlags && tyres == this.m_sentTyres && !this.m_dirty {
+    let windows = TandemWheelsSync.Windows(car);
+    if this.m_sent && AbsF(health - this.m_sentHealth) < 0.02 && flags == this.m_sentFlags && tyres == this.m_sentTyres && windows == this.m_sentWindows && !this.m_dirty {
       return;
     }
     this.m_sent = true;
     this.m_sentHealth = health;
     this.m_sentFlags = flags;
     this.m_sentTyres = tyres;
-    TandemWheels.SendDamage(this.m_ownRef, car.GetRecordID(), health, flags, tyres, 0, 0u);
+    if windows != this.m_sentWindows {
+      TandemNative.Log(s"wheels: our car's windows \(windows)");
+    }
+    this.m_sentWindows = windows;
+    TandemWheels.SendDamage(this.m_ownRef, car.GetRecordID(), health, flags, tyres, windows, 0u);
     if (flags & 2) != 0 {
       TandemNative.Log("wheels: our car is a wreck");
     }
@@ -463,7 +540,7 @@ public class TandemWheelsSync {
         this.m_sent = false;
       } else if IsDefined(body) && TandemWheels.OwnerOf(named) == this.m_you {
         let known = TandemWheels.DamageOf(named);
-        TandemWheels.SendDamage(named, body.GetRecordID(), 1.0, 0, known.tyres, 0, 0u);
+        TandemWheels.SendDamage(named, body.GetRecordID(), 1.0, 0, known.tyres, TandemWheelsSync.Windows(body), 0u);
         this.m_dentsSaid += 1;
       }
     }
@@ -609,6 +686,7 @@ public class TandemWheelsSync {
       copy.vehicle = vehicle;
       copy.body = body.GetEntityID();
       copy.tyres = 0;
+      copy.windows = 0;
       copy.wrecked = false;
       ArrayClear(copy.parts);
       // A body new to us is undented.
@@ -661,6 +739,16 @@ public class TandemWheelsSync {
         }
         i += 1;
       }
+    }
+    // Broken windows, each once: its panes broken the game's way.
+    let w = 0;
+    while w < 6 {
+      let bit = TandemWheelsSync.Bit(w);
+      if (damage.windows & bit) != 0 && (copy.windows & bit) == 0 {
+        copy.windows = copy.windows | bit;
+        TandemNative.LogDebug(s"wheels: vehicle \(vehicle): window \(w) broken (\(TandemWheelsSync.BreakWindow(body, w)) pane(s))");
+      }
+      w += 1;
     }
     // Dents, when its owner's changed: every set is an event of the body's
     // own (VehicleComponent.OnGridDestruction: a stim around it, a parked
@@ -725,17 +813,24 @@ public class TandemWheelsSync {
         flags += 4;
       }
     }
+    // A window our shot broke on the copy: the owner's to break.
+    let said = TandemWheels.DamageOf(named);
+    let window = TandemWheelsSync.WindowShot(vehicle, hit, said.windows);
+    if window >= 0 {
+      flags += 8;
+    }
     let damage = hit.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
     if TandemWheels.IsStreet(named) {
-      // Its damage goes as TrafficHit (Traffic.reds); only the tyre here.
-      if tyre < 0 {
+      // Its damage goes as TrafficHit (Traffic.reds); only the tyre and
+      // the window here.
+      if tyre < 0 && window < 0 {
         return;
       }
       damage = 0.0;
-    } else if damage <= 0.0 && tyre < 0 {
+    } else if damage <= 0.0 && tyre < 0 && window < 0 {
       return;
     }
-    TandemWheels.SendHit(named, damage, flags, tyre, -1, hit.hitPosition, hit.hitDirection);
+    TandemWheels.SendHit(named, damage, flags, tyre, window, hit.hitPosition, hit.hitDirection);
     this.m_hitsSent += 1;
   }
 
@@ -759,12 +854,20 @@ public class TandemWheelsSync {
       wheeled.ToggleBrokenTire(Cast<Uint32>(event.b), true);
       if TandemWheels.IsStreet(event.vehicle) {
         let known = TandemWheels.DamageOf(event.vehicle);
-        TandemWheels.SendDamage(event.vehicle, body.GetRecordID(), 1.0, 0, known.tyres | TandemWheelsSync.Bit(event.b), 0, 0u);
+        TandemWheels.SendDamage(event.vehicle, body.GetRecordID(), 1.0, 0, known.tyres | TandemWheelsSync.Bit(event.b), TandemWheelsSync.Windows(body), 0u);
+      }
+    }
+    // (a window the wire may name past the six is none)
+    if (event.a & 8) != 0 && event.c >= 0 && event.c < 6 {
+      let panes = TandemWheelsSync.BreakWindow(body, event.c);
+      if TandemWheels.IsStreet(event.vehicle) && panes > 0 {
+        let seen = TandemWheels.DamageOf(event.vehicle);
+        TandemWheels.SendDamage(event.vehicle, body.GetRecordID(), 1.0, 0, seen.tyres, seen.windows | TandemWheelsSync.Bit(event.c), 0u);
       }
     }
     this.m_hitsTaken += 1;
     this.m_dirty = true;
-    TandemNative.Log(s"wheels: player \(event.player) hit vehicle \(event.vehicle) for \(event.amount) (flags \(event.a), tyre \(event.b))");
+    TandemNative.Log(s"wheels: player \(event.player) hit vehicle \(event.vehicle) for \(event.amount) (flags \(event.a), tyre \(event.b), window \(event.c))");
   }
 
   // A hit whose cause is another game's: a copy of a player's car running
@@ -1594,4 +1697,13 @@ protected func Deactivate(context: ScriptExecutionContext) -> Void {
   if IsDefined(wheels) && wheels.InSession() && chasing {
     TandemWheelsSync.QueueChase(owner, null);
   }
+}
+
+// A pane of a vehicle's glass broken: the engine's glass break turns the
+// pane's component off (research vehicles.md §13.408); false while it is
+// whole or the vehicle has no such component.
+@addMethod(VehicleObject)
+public func TandemPaneBroken(name: CName) -> Bool {
+  let pane = this.FindComponentByName(name);
+  return IsDefined(pane) && !pane.IsEnabled();
 }
