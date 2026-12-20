@@ -262,7 +262,10 @@ public class TandemStatusVisuals {
     let ids: array<TweakDBID>;
     let names = "";
     for effect in StatusEffectHelper.GetAppliedEffects(player) {
-      let record = IsDefined(effect) ? effect.GetRecord() : null;
+      let record: wref<StatusEffect_Record> = null;
+      if IsDefined(effect) {
+        record = effect.GetRecord();
+      }
       if IsDefined(record) && !ArrayContains(ids, record.GetID()) && !TandemStatusVisuals.CarriedByStealth(record)
         && this.Look(record.GetID()).Visible() {
         ArrayPush(ids, record.GetID());

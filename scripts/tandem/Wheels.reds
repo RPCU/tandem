@@ -547,7 +547,10 @@ public class TandemWheelsSync {
   // not a clean body. False: its record has none.
   private func PutPreset(body: ref<VehicleObject>) -> Bool {
     let record = body.GetRecord();
-    let preset = IsDefined(record) ? record.VisualDestruction() : null;
+    let preset: wref<VehicleVisualDestruction_Record> = null;
+    if IsDefined(record) {
+      preset = record.VisualDestruction();
+    }
     if !IsDefined(preset) || !preset.SetVisualDestruction() {
       return false;
     }

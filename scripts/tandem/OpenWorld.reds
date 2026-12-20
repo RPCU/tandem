@@ -81,7 +81,10 @@ public class TandemOpenWorld {
   // .GetMappinJournalEntry, final.reds (2.50):355395): Dogtown's sandbox
   // activities are told apart by it ("sandbox_activities", §13.168).
   private static func FolderOf(journal: ref<JournalManager>, entry: wref<JournalEntry>) -> String {
-    let folder: wref<JournalEntry> = IsDefined(entry) ? journal.GetParentEntry(entry) : null;
+    let folder: wref<JournalEntry> = null;
+    if IsDefined(entry) {
+      folder = journal.GetParentEntry(entry);
+    }
     return IsDefined(folder) ? folder.GetId() : "";
   }
 
@@ -172,7 +175,10 @@ public class TandemOpenWorld {
       let poi = mappin as PointOfInterestMappin;
       if IsDefined(poi) {
         let marker = poi.GetJournalPathHash();
-        let entry: wref<JournalEntry> = marker != 0u ? journal.GetEntry(marker) : null;
+        let entry: wref<JournalEntry> = null;
+        if marker != 0u {
+          entry = journal.GetEntry(marker);
+        }
         if marker != 0u && !ArrayContains(this.m_markers, marker) && TandemStory.ActivityPin(EnumInt(mappin.GetVariant()), TandemOpenWorld.FolderOf(journal, entry)) {
           ArrayPush(this.m_pins, mappin);
           ArrayPush(this.m_markers, marker);
@@ -202,7 +208,10 @@ public class TandemOpenWorld {
       for mappin in all {
         let poi = mappin as PointOfInterestMappin;
         let marker = IsDefined(poi) ? poi.GetJournalPathHash() : 0u;
-        let entry: wref<JournalEntry> = marker != 0u ? journal.GetEntry(marker) : null;
+        let entry: wref<JournalEntry> = null;
+        if marker != 0u {
+          entry = journal.GetEntry(marker);
+        }
         if marker != 0u && mappin.IsActive() && mappin.IsVisible() && TandemStory.RunningPin(EnumInt(mappin.GetVariant()), TandemOpenWorld.FolderOf(journal, entry)) {
           let at = mappin.GetWorldPosition();
           ArrayPush(markers, marker);

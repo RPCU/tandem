@@ -921,7 +921,10 @@ public class TandemOutcomes {
       return system.PlayerOfPuppet(instigator) != 0u;
     }
     let npc = owner as NPCPuppet;
-    let hitter = IsDefined(npc) ? npc.GetLastHitInstigator() : null;
+    let hitter: wref<GameObject> = null;
+    if IsDefined(npc) {
+      hitter = npc.GetLastHitInstigator();
+    }
     return IsDefined(hitter) && system.PlayerOfPuppet(hitter.GetEntityID()) != 0u;
   }
 

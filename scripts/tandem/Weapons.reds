@@ -109,7 +109,10 @@ public abstract class TandemWeapons {
     let player = scriptInterface.executionOwner;
     let weapon = scriptInterface.owner as WeaponObject;
     let attack = IsDefined(weapon) ? weapon.GetCurrentAttack() : null;
-    let record = IsDefined(attack) ? attack.GetRecord() : null;
+    let record: wref<Attack_Record> = null;
+    if IsDefined(attack) {
+      record = attack.GetRecord();
+    }
     let name = IsDefined(record) ? TandemNames.Of(record.GetID()) : "none";
     let charged = IsDefined(weapon) && weapon.IsCharged();
     let relic = RPGManager.HasStatFlag(player, gamedataStatType.CanUseNewMeleewareAttackSpyTree);

@@ -149,5 +149,16 @@ if [ "$status" -ne 0 ] || grep -q '^\[ERROR' "$work/out.log"; then
   exit 1
 fi
 report
+# And what compiles and the VM misreads, seen in the compiled code: a
+# conditional's null written into a wref (its old object released as a
+# strong reference). The decompiler: built once, as tools/scripts-decompile.sh.
+cli=$cache/redscript/cli-$key
+if [ ! -x "$cli/bin/redscript-cli" ]; then
+  echo "scripts:check: building the redscript decompiler (once)" >&2
+  nix-build "$root" -A redscriptCli -o "$cli" --cores 8 --max-jobs 1 >&2
+fi
+"$cli/bin/redscript-cli" decompile -i "$work/r6/cache/final.redscripts.modded" \
+  -o "$work/decompiled.reds" -m code -v >/dev/null 2>&1
+python3 "$root/tools/scripts-wrefnull.py" "$work/decompiled.reds" "$ours"
 [ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$work/r6/cache/final.redscripts.modded" "$TANDEM_BUNDLE_OUT"
 echo "scripts:check: ok, $warnings warning(s) (redscript $version)"

@@ -414,7 +414,10 @@ public abstract class TandemCombat {
   // The hit is a grab (its attack named NPCGrabAttack).
   private static func IsGrabAttack(hitEvent: ref<gameHitEvent>) -> Bool {
     let definition = hitEvent.attackData.GetAttackDefinition();
-    let record = IsDefined(definition) ? definition.GetRecord() : null;
+    let record: wref<Attack_Record> = null;
+    if IsDefined(definition) {
+      record = definition.GetRecord();
+    }
     return IsDefined(record) && Equals(record.AttackName(), n"NPCGrabAttack");
   }
 
@@ -429,7 +432,10 @@ public abstract class TandemCombat {
   private static func WearsEffectOf(player: ref<PlayerPuppet>, by: EntityID) -> Bool {
     let visuals = TandemStatusVisuals.Of(player.GetGame());
     for effect in StatusEffectHelper.GetAppliedEffects(player) {
-      let worn = IsDefined(effect) ? effect.GetRecord() : null;
+      let worn: wref<StatusEffect_Record> = null;
+      if IsDefined(effect) {
+        worn = effect.GetRecord();
+      }
       if IsDefined(worn) && effect.GetInstigatorEntityID() == by {
         if !IsDefined(visuals) || !TandemStatusVisuals.IsMark(worn.GetID()) {
           return true;
@@ -556,7 +562,10 @@ public abstract class TandemCombat {
       return false;
     }
     let definition = hitEvent.attackData.GetAttackDefinition();
-    let record = IsDefined(definition) ? definition.GetRecord() : null;
+    let record: wref<Attack_Record> = null;
+    if IsDefined(definition) {
+      record = definition.GetRecord();
+    }
     return IsDefined(record) && record.GetID() == t"Attacks.CarMediumKill";
   }
 
@@ -587,7 +596,10 @@ public abstract class TandemCombat {
     if report == 2 && IsDefined(instigator) {
       return system.SharedNpcOf(instigator.GetEntityID());
     }
-    let driver = report == 4 && IsDefined(vehicle) ? VehicleComponent.GetDriverMounted(game, vehicle.GetEntityID()) : null;
+    let driver: wref<GameObject> = null;
+    if report == 4 && IsDefined(vehicle) {
+      driver = VehicleComponent.GetDriverMounted(game, vehicle.GetEntityID());
+    }
     return IsDefined(driver) ? system.SharedNpcOf(driver.GetEntityID()) : 0u;
   }
 

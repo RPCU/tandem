@@ -106,7 +106,10 @@ public abstract class TandemDoneCoop {
     let text = "";
     let done = TandemStory.CarryDone();
     for entry in done {
-      let quest = IsDefined(journal) ? journal.GetEntry(entry.quest) as JournalQuest : null;
+      let quest: wref<JournalQuest> = null;
+      if IsDefined(journal) {
+        quest = journal.GetEntry(entry.quest) as JournalQuest;
+      }
       let title = IsDefined(quest) ? GetLocalizedText(quest.GetTitle(journal)) : "";
       if StrLen(title) == 0 {
         title = TandemText.Get("Done-Unknown");

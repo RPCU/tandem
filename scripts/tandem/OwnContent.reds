@@ -105,7 +105,10 @@ public class TandemOwnContent {
   // the leave's or the apart switch's put-back gave back as it was).
   private func GigDone(hash: Uint32, apart: Bool) -> Bool {
     let journal = this.m_story.JournalOf();
-    let entry: wref<JournalEntry> = IsDefined(journal) ? journal.GetEntry(hash) : null;
+    let entry: wref<JournalEntry> = null;
+    if IsDefined(journal) {
+      entry = journal.GetEntry(hash);
+    }
     if !IsDefined(entry) || !IsDefined(entry as JournalQuest) || this.m_story.GivenBackDone(hash) {
       return false;
     }
@@ -118,9 +121,15 @@ public class TandemOwnContent {
   // our journal has it Succeeded now.
   private func ActivityQuestDone(marker: Uint32) -> Bool {
     let journal = this.m_story.JournalOf();
-    let pin: wref<JournalEntry> = IsDefined(journal) ? journal.GetEntry(marker) : null;
+    let pin: wref<JournalEntry> = null;
+    if IsDefined(journal) {
+      pin = journal.GetEntry(marker);
+    }
     let path = IsDefined(pin) ? TandemStory.OwnQuestPath(pin.GetId()) : "";
-    let quest: wref<JournalEntry> = StrLen(path) > 0 ? journal.GetEntryByString(path, "gameJournalQuest") : null;
+    let quest: wref<JournalEntry> = null;
+    if StrLen(path) > 0 {
+      quest = journal.GetEntryByString(path, "gameJournalQuest");
+    }
     return IsDefined(quest) && Equals(journal.GetEntryState(quest), gameJournalEntryState.Succeeded);
   }
 
@@ -190,7 +199,10 @@ public class TandemOwnContent {
   // "" not in our game).
   private func IdOf(key: Uint32) -> String {
     let journal = this.m_story.JournalOf();
-    let entry: wref<JournalEntry> = IsDefined(journal) ? journal.GetEntry(key) : null;
+    let entry: wref<JournalEntry> = null;
+    if IsDefined(journal) {
+      entry = journal.GetEntry(key);
+    }
     return IsDefined(entry) ? entry.GetId() : "";
   }
 
@@ -229,14 +241,20 @@ public class TandemOwnContent {
   private func QuestHash(id: String, done: Bool) -> Uint32 {
     let path = done ? TandemStory.OwnQuestPath(id) : "";
     let journal = this.m_story.JournalOf();
-    let quest: wref<JournalEntry> = StrLen(path) > 0 ? journal.GetEntryByString(path, "gameJournalQuest") : null;
+    let quest: wref<JournalEntry> = null;
+    if StrLen(path) > 0 {
+      quest = journal.GetEntryByString(path, "gameJournalQuest");
+    }
     return IsDefined(quest) ? Cast<Uint32>(journal.GetEntryHash(quest)) : 0u;
   }
 
   // The journal quest Succeeded, as its own phase leaves it: true when set.
   private func SetQuest(hash: Uint32) -> Bool {
     let journal = this.m_story.JournalOf();
-    let quest: wref<JournalEntry> = hash != 0u ? journal.GetEntry(hash) : null;
+    let quest: wref<JournalEntry> = null;
+    if hash != 0u {
+      quest = journal.GetEntry(hash);
+    }
     if !IsDefined(quest) || Equals(journal.GetEntryState(quest), gameJournalEntryState.Succeeded) {
       return false;
     }
@@ -261,7 +279,10 @@ public class TandemOwnContent {
   private func PinMarker(id: String) -> Uint32 {
     let path = TandemStory.OwnPinPath(id);
     let journal = this.m_story.JournalOf();
-    let pin: wref<JournalEntry> = StrLen(path) > 0 ? journal.GetEntryByString(path, "gameJournalPointOfInterestMappin") : null;
+    let pin: wref<JournalEntry> = null;
+    if StrLen(path) > 0 {
+      pin = journal.GetEntryByString(path, "gameJournalPointOfInterestMappin");
+    }
     return IsDefined(pin) ? Cast<Uint32>(journal.GetEntryHash(pin)) : 0u;
   }
 

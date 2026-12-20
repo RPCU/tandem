@@ -263,7 +263,10 @@ public class TandemTurrets extends ScriptableSystem {
   // Our turret turned to a target: said now, and again while it lasts.
   private func SayAim(entity: EntityID, now: Float) -> Void {
     let turret = this.Body(entity);
-    let target = IsDefined(turret) && !turret.TandemInHands() ? turret.GetCurrentlyFollowedTarget() : null;
+    let target: wref<GameObject> = null;
+    if IsDefined(turret) && !turret.TandemInHands() {
+      target = turret.GetCurrentlyFollowedTarget();
+    }
     if !IsDefined(target) {
       return;
     }
@@ -291,7 +294,10 @@ public class TandemTurrets extends ScriptableSystem {
     while i >= 0 {
       let known = this.m_turrets[i];
       let turret = this.Body(known.entity);
-      let target = IsDefined(turret) ? turret.GetCurrentlyFollowedTarget() : null;
+      let target: wref<GameObject> = null;
+      if IsDefined(turret) {
+        target = turret.GetCurrentlyFollowedTarget();
+      }
       if !IsDefined(target) {
         // It follows nobody (or left our world): said once.
         TandemObjects.Fire(known.entity, 0, 0u, 0u, EntityID.FromHash(0ul), new Vector4(0.0, 0.0, 0.0, 1.0));

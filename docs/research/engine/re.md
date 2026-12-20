@@ -820,3 +820,42 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
 - For tandem: the session outlives a load and the scripts do not.
   `Runtime::Start` called again is the sign; the welcome is told again
   (`net_thread.cpp`, `Story::WorldAnew`; architecture `story.md`, "Inside the plugin").
+
+### 13.406 A conditional's `null` written into a wref drops a strong reference (2026-12-20: four minidumps of instances a and c on main 184005e5, the 2.51 exe 3.0.88.65183 read offline, redscript 0.5.32's own output)
+
+- The crash: a DEP at `0x300000004` in `[U]/DelaySystem/Tick`
+  (`PostBuckets`), about four ten-second rounds after a host starts
+  playing (37 to 45 s alone, about 30 s after a guest joins), 6 of 6
+  starts on main. `0x140288de0` (a `Handle`'s release: strong count at
+  +0, weak at +4; at a strong count of 0 it calls the object's vtable
+  +0xD0) on the temporary of `JournalManager.GetEntry`'s native
+  (`0x1427e2e80`, registered by `0x1427cde90`; its function object
+  `0x146316ec0`), which copies the entry out of the manager's map
+  (`0x1427d5e00`, its vtable slot +0x220: spin lock +0x68, buckets +0x70,
+  entries +0x80, each a strong handle at +0x10) and drops it: the entry's
+  count was 0 before the copy, the entry already freed. [2.51-offline]
+- The script frames are on the native stack (`CStackFrame`: code +0,
+  function +8, locals +0x10, context +0x40, parent +0x48): the four dumps
+  are `TandemStoryTick.Call` → `TandemStorySystem.Tick` →
+  `TandemOpenWorld.Tick` → `ReadRunning`, its locals at the same pin
+  (index 297 to 301 of about 563) and the same journal path hash
+  `0x100e5907`. [2.51-offline]
+- The cause, in a loop:
+  `let entry: wref<JournalEntry> = marker != 0u ? journal.GetEntry(marker) : null;`
+  redscript 0.5.32 emits the
+  conditional's `null` as a bare `Null` (opcode 1, `0x140404f50`), not
+  `RefToWeakRef(Null)` as for a plain `x = null`. `Null` treats its
+  destination as a strong handle: it zeroes it and releases the old value
+  through `0x140288de0`, a strong release. The wref slot held the last
+  pin's entry (a weak reference): each non-pin mappin after a pin took one
+  strong reference off that entry, until the journal's own was gone. The
+  weak null (opcode 101, `0x140404fa0`) releases through the weak count.
+  Locals are constructed at a function's entry (`0x14030c8c0`: each
+  local's type +0x38) and destructed at its exit (+0x40), not between a
+  loop's turns. [2.51-offline]
+- Where it bites: any wref destination that may hold an object (a loop's
+  local, a field, a function's returned wref assigned into such a slot).
+  A fresh local is harmless (releasing an empty handle). The game's own
+  scripts have the pattern in a few places, ours had 48; written as an if
+  since, and `tools/scripts-wrefnull.py` (run by `scripts:check`) refuses
+  it in our code from the compiled bundle's decompile.

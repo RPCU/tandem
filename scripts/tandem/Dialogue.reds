@@ -1499,7 +1499,10 @@ public final func TandemTimer(seconds: Float, progress: Float) -> Bool {
     return false;
   }
   let bar = this.SpawnFromLocal(holder, n"progress_bar");
-  this.m_tandemBar = IsDefined(bar) ? bar.GetController() as DialogChoiceTimerController : null;
+  this.m_tandemBar = null;
+  if IsDefined(bar) {
+    this.m_tandemBar = bar.GetController() as DialogChoiceTimerController;
+  }
   if !IsDefined(this.m_tandemBar) {
     return false;
   }

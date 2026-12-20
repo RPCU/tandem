@@ -897,7 +897,10 @@ public class TandemCoopMenu {
     let i = 0;
     while i < list.Size() {
       let widget = list.GetItemAt(i);
-      let row = IsDefined(widget) ? widget.GetController() as ListItemController : null;
+      let row: wref<ListItemController> = null;
+      if IsDefined(widget) {
+        row = widget.GetController() as ListItemController;
+      }
       if IsDefined(row) && Equals(row.GetState(), inkEButtonState.Hover) {
         let data = row.GetData() as TandemMenuItem;
         return IsDefined(data) ? data.target : "";
@@ -933,7 +936,10 @@ public class TandemCoopMenu {
     let i = 0;
     while i < size && i < built {
       let widget = list.GetItemAt(i);
-      let row = IsDefined(widget) ? widget.GetController() as ListItemController : null;
+      let row: wref<ListItemController> = null;
+      if IsDefined(widget) {
+        row = widget.GetController() as ListItemController;
+      }
       let drawn = IsDefined(row) ? inkTextRef.GetText(row.m_labelPathRef) : "";
       let item = this.items[i];
       if NotEquals(drawn, item.label) {
