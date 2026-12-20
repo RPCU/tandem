@@ -48,6 +48,18 @@ public abstract class VmStubsLeftovers {
     return true;
   }
 
+  public static func TandemWheels_DeleteVehicle(entity: ref<Entity>) -> Bool {
+    if TandemVmGetInt("noGate") == 1 {
+      return false;
+    }
+    TandemVmSetInt("vehiclesGated", TandemVmGetInt("vehiclesGated") + 1);
+    return true;
+  }
+
+  public static func TandemWheels_TeleportPending(id: EntityID) -> Bool {
+    return false;
+  }
+
   // Nothing in our camera's view until set.
   public static func CameraSystem_IsInCameraFrustum(targetObject: ref<GameObject>, objectHeight: Float, objectRadius: Float) -> Bool {
     return TandemVmGetInt("inView") == 1;
@@ -126,5 +138,26 @@ public class TandemVmTestLeftovers {
     TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "never handed");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said once");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "car left behind: "), "as car left behind");
+  }
+
+  // Every deletion of a vehicle of ours goes the gated way; anything else,
+  // or a vehicle with the gate off, is deleted at once as before.
+  public static func TestAVehicleIsDeletedTheGatedWay() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let car = VmScene.Car(8804ul, t"Vehicle.Test", new Vector4(0.0, -20.0, 0.0, 1.0));
+    let npc = VmScene.Npc(8805ul, t"Character.Test", new Vector4(0.0, -20.0, 0.0, 1.0));
+    TandemEntities.Delete(car.GetEntityID());
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "the car handed to the plugin");
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "not deleted from the tick");
+    TandemEntities.Delete(npc.GetEntityID());
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "an NPC is no vehicle");
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "deleted at once");
+    TandemVmAssert(TandemEntities.DeleteNow(car), "the plugin's call deletes it");
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 2, "through the dynamic entity system");
+    TandemVmSetInt("noGate", 1);
+    TandemEntities.Delete(car.GetEntityID());
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 3, "the gate off: at once, as before");
   }
 }
