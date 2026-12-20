@@ -1007,6 +1007,13 @@ public class TandemWheelsSync {
   }
 
   private func OnExit(event: TandemWheelsEvent, system: ref<TandemSystem>) -> Void {
+    // Its puppet leaves its seat at once when its Seat follows: the bail
+    // roll, the throw are its player's body (TandemSeats.Reseat).
+    for puppet in system.m_puppets {
+      if puppet.player == event.player {
+        puppet.hardExitAt = system.Now();
+      }
+    }
     if (event.b & 1) == 0 {
       return;
     }

@@ -668,6 +668,12 @@ struct TandemNative : Red::IScriptable {
     return static_cast<std::int32_t>(movement::PlacementOf(Runtime::Get().ViewOf(player).flags));
   }
 
+  // That player's puppet plays the engine's entry or exit of a seat
+  // (Seats.reds): its pose stream off meanwhile.
+  static void SeatMoving(std::uint32_t player, bool moving) {
+    Runtime::Get().SeatMoving(player, moving);
+  }
+
   // Where a remote player is drawn now (spawn position, debug).
   static Red::Vector4 RemotePosition(std::uint32_t player) {
     const auto view = Runtime::Get().ViewOf(player);
@@ -2638,6 +2644,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteStance);
   RTTI_METHOD(TakeSnap);
   RTTI_METHOD(RemotePlacement);
+  RTTI_METHOD(SeatMoving);
   RTTI_METHOD(PuppetRecord);
   RTTI_METHOD(IsProbe);
   RTTI_METHOD(ClipLengths);

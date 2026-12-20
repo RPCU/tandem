@@ -635,6 +635,19 @@ struct TandemPuppetRules : Red::IScriptable {
   static bool ColliderOff(bool off, float flat, float rise) {
     return puppets::ColliderOff(off, flat, rise);
   }
+  // EnterMove, ExitMove: true for the engine's own entry or exit of the seat.
+  static bool EnterMove(bool fromFoot, float distance, float vehicleSpeed, bool guarded) {
+    return puppets::EnterMove(fromFoot, distance, vehicleSpeed, guarded) ==
+           puppets::SeatMove::Animated;
+  }
+  static bool ExitMove(float sinceHardExit, float vehicleSpeed, bool guarded) {
+    return puppets::ExitMove(sinceHardExit, vehicleSpeed, guarded) == puppets::SeatMove::Animated;
+  }
+  static float SeatMoveSeconds(float authored) { return puppets::SeatMoveSeconds(authored); }
+  static bool SeatMoveTook(bool mounted, bool inSeatWorkspot) {
+    return puppets::SeatMoveTook(mounted, inSeatWorkspot);
+  }
+  static float ReattachDelay(float sinceHardExit) { return puppets::ReattachDelay(sinceHardExit); }
 
   RTTI_IMPL_TYPEINFO(TandemPuppetRules);
   RTTI_IMPL_ALLOCATOR();
@@ -973,4 +986,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
   RTTI_METHOD(ColliderOff);
+  RTTI_METHOD(EnterMove);
+  RTTI_METHOD(ExitMove);
+  RTTI_METHOD(SeatMoveSeconds);
+  RTTI_METHOD(SeatMoveTook);
+  RTTI_METHOD(ReattachDelay);
 });
