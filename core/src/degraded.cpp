@@ -112,7 +112,8 @@ constexpr Info kCatalogue[] = {
     {"corpse pose", Degraded, Fallback,
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
     {"body incomplete", Degraded, Fallback,
-     "a puppet's body misses a part of its donor's (it glides, or NPCs do not see it)"},
+     "a puppet's body misses a part of its donor's or our V's (it glides, NPCs do not see it, or "
+     "our NPCs walk through it)"},
     {"workspot not entered", Degraded, Fallback, "an NPC could not enter its workspot: it stands"},
     {"workspot unread", Degraded, Fallback,
      "an NPC's workspot could not be read: its copies stand where it sits"},
@@ -131,7 +132,7 @@ constexpr Info kCatalogue[] = {
     {"scene camera missing", Degraded, Fallback,
      "a scene's camera body has no camera: our own eyes stay"},
     {"carried by placement", Degraded, Fallback,
-     "no trunk body slot to carry our V: placed in the car a few times a second"},
+     "no free trunk body slot to carry our V: placed at the car's seat slot four times a second"},
     {"revive ended by hand", Degraded, Fallback, "a revived V's death effects were ended by hand"},
     {"race watched", Degraded, Fallback, "our V could not get into the race car: we watch"},
     {"v slowed as entity", Degraded, Fallback,
