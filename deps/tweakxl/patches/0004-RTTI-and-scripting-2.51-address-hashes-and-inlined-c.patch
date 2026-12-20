@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tandem <tandem@invalid>
 Date: Fri, 11 Dec 2026 14:38:38 +0100
-Subject: [PATCH 04/10] RTTI and scripting: 2.51 address hashes and inlined
+Subject: [PATCH 4/7] RTTI and scripting: 2.51 address hashes and inlined
  constructors
 
 - CClass_sub_80 0x11D11B0C -> 0x4F59184B, CClass_sub_88 0x4BDF1BB2 -> 0x83DD18F1: on 2.50 these hashes
@@ -35,7 +35,7 @@ index fdd71c3..24b81a9 100644
          Detail::AddressHashes::CString_ctor_span);
      func(this, aText, aLength);
 diff --git a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
-index de1a80c..a5a12bc 100644
+index b70077c..7c44672 100644
 --- a/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
 +++ b/vendor/RED4ext.SDK/include/RED4ext/Detail/AddressHashes.hpp
 @@ -8,6 +8,8 @@
@@ -106,10 +106,10 @@ index de1a80c..a5a12bc 100644
  constexpr std::uint32_t CString_dtor = 0x5405072C;
  #pragma endregion
 diff --git a/vendor/RED4ext.SDK/include/RED4ext/RTTITypes.hpp b/vendor/RED4ext.SDK/include/RED4ext/RTTITypes.hpp
-index 25a86c7..5b8ee52 100644
+index 2efed4a..43b4427 100644
 --- a/vendor/RED4ext.SDK/include/RED4ext/RTTITypes.hpp
 +++ b/vendor/RED4ext.SDK/include/RED4ext/RTTITypes.hpp
-@@ -399,19 +399,46 @@ struct CRTTIScriptReferenceType : rtti::IType
+@@ -401,19 +401,46 @@ struct CRTTIScriptReferenceType : rtti::IType
      // No need for a destructor as it doesn't do anything
      static CRTTIScriptReferenceType* New(void* aMemory, void* aUnknownArg = nullptr)
      {
