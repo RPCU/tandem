@@ -803,6 +803,15 @@ handed the commit of a trade its former game agreed (decided, it stands:
   state to get up from), `HostWorld` and `HostWorldNodes` since 2026-12-13.
   `WorldRewound` (protocol 51) crosses in a party whose host loads a save
   (`Game::LoadSave`).
+  The daily fuzz on main (2026-12-20, run 50607088357, 8 shards of 2 to 4
+  players): 157 to 166 of 196 types crossed per shard; never in any shard
+  the plain twins above (`PoseState`, `ActorPose`, `NpcHit`), the scene
+  stream (`SceneState`, `SceneCast`, `SceneLine`, `ScenePlace`,
+  `SceneCamera`, `SceneProp`, `ActorFrame`, `RigPose`, `RigTracks`: the
+  fuzz's parties never replay a host's scene, the listen-in ones cross),
+  `StoryRestrictions`, `WorldPrefabs`, `NoReturn`, `QuestReward`,
+  `PhoneReply`, `VehicleUnlock`, `Race` and `TurretBusy`; `TrafficClaim`
+  and `PropRefused` in one or two shards of eight.
 - A party's guests are held to the host, not to each other, but for lives
   and presence; its golden traces replay one endpoint at a time
   (`trace-replay` pairs a host with its first guest only).
