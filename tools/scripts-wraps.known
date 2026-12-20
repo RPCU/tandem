@@ -84,6 +84,8 @@ FinisherAttackEvents.PlayFinisherGameEffect aa1abc1c6e60 2.51
 FocusModeTaggingSystem.TagObject 58a72e4b7d4b 2.51
 FocusModeTaggingSystem.UntagAll a37ab9f015fd 2.51
 FocusModeTaggingSystem.UntagObject 959ba0395ba9 2.51
+ForceIdleDecisions.EnterCondition 15a775c47716 ?
+ForceIdleDecisions.ToStand 21abeea82c0a ?
 ForceMoveInCombatWhistleEffector.ActionOn 8e9a6d7d345c 2.51
 FullscreenVendorGameController.OnHandleGlobalRelease 86c3d19d7c56 2.51
 FullscreenVendorGameController.OnSetUserData cd9e86bab7ff 2.51
