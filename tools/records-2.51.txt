@@ -104,6 +104,7 @@ Items.Jacket_01_rich_01
 Items.Jacket_17_rich_06
 Items.Jacket_19_basic_04
 Items.Jacket_20_basic_01
+Items.Kurt_Knife_NPC
 Items.LooseShirt_01_rich_02
 Items.MantisBlades
 Items.NanoWires

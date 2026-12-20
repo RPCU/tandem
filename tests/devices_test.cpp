@@ -1187,6 +1187,102 @@ TEST_CASE("a device's fire: a guest that vanishes is let go by the turrets that 
   CHECK_FALSE(s.host->DevicesSeeing().contains(a));
 }
 
+TEST_CASE("a device's fire: a guest apart from the host speaks for its area's turrets") {
+  using Kind = proto::DeviceFireKind;
+  constexpr std::uint64_t kTurret = 0x7E77E8ull;
+  auto s = Start(true, {.timeout = 1000ms, .takeover = 400ms, .digest = 100ms});
+  Heard heard;
+  const auto a = s.a->You(), b = s.b->You();
+  // a and b together, 1 km from the host: a (the lower id) owns their area
+  // and speaks for its turrets, on every game.
+  const auto place = [](Endpoint &endpoint, float x) {
+    endpoint.SendLocalState({.position = {x, 0.f, 0.f}});
+  };
+  REQUIRE(heard.Run(s.All(), [&] {
+    place(*s.host, 0.f);
+    place(*s.a, 1000.f);
+    place(*s.b, 1005.f);
+    return s.host->TurretSpeaker(b) == a && s.a->TurretSpeaker(a) == a &&
+           s.b->TurretSpeaker(b) == a;
+  }));
+  CHECK(s.host->TurretSpeaker(s.host->You()) == s.host->You());
+  // a's turret turns to b and fires: b hears it in a's name, the host (who
+  // shows neither) does not.
+  const proto::TargetRef atB{proto::TargetKind::Player, b};
+  s.a->SendDeviceFire({.entity = kTurret, .kind = Kind::Aim, .target = atB, .at = {1.f, 2.f, 3.f}});
+  s.a->SendDeviceFire(
+      {.entity = kTurret, .kind = Kind::Shot, .target = atB, .at = {1.f, 2.f, 3.f}});
+  REQUIRE(heard.Run(s.All(), [&] { return heard.fired[2].size() == 2; }));
+  CHECK(heard.fired[2][0].kind == Kind::Aim);
+  CHECK(heard.fired[2][0].player == a);
+  CHECK(heard.fired[2][1].kind == Kind::Shot);
+  CHECK(heard.fired[2][1].target == atB);
+  CHECK(heard.fired[2][1].timeUs != 0);
+  CHECK(heard.fired[2][1].timeUs <= s.host->HostNowUs());
+  // b is no speaker: its "shot" goes nowhere.
+  s.b->SendDeviceFire({.entity = kTurret, .kind = Kind::Shot, .target = atB});
+  heard.Run(s.All(), [] { return false; }, 100ms);
+  CHECK(heard.fired[0].empty());
+  CHECK(heard.fired[1].empty());
+  // b's copy locks b's V: the host passes it to a, whose turret takes b's
+  // puppet; once.
+  s.b->SendDeviceFire({.entity = kTurret, .kind = Kind::Seen, .at = {1.f, 2.f, 3.f}});
+  s.b->SendDeviceFire({.entity = kTurret, .kind = Kind::Seen, .at = {1.f, 2.f, 3.f}});
+  REQUIRE(heard.Run(s.All(), [&] { return heard.fired[1].size() == 1; }));
+  heard.Run(s.All(), [] { return false; }, 100ms);
+  CHECK(heard.fired[1].size() == 1);
+  CHECK(heard.fired[1][0].kind == Kind::Seen);
+  CHECK(heard.fired[1][0].player == b);
+  CHECK(heard.fired[0].empty());
+  CHECK(s.host->DevicesSeeing().at(b).at(kTurret) == a);
+  // ...and loses it: to a again.
+  s.b->SendDeviceFire({.entity = kTurret, .kind = Kind::Lost});
+  REQUIRE(heard.Run(s.All(), [&] { return heard.fired[1].size() == 2; }));
+  CHECK(heard.fired[1][1].kind == Kind::Lost);
+  CHECK(heard.fired[1][1].player == b);
+  CHECK(s.host->DevicesSeeing().at(b).empty());
+  // Seen again, then b vanishes: a's turret lets it go.
+  s.b->SendDeviceFire({.entity = kTurret, .kind = Kind::Seen});
+  REQUIRE(heard.Run(s.All(), [&] { return heard.fired[1].size() == 3; }));
+  s.b.reset(); // no goodbye
+  REQUIRE(heard.Run(s.All(), [&] { return heard.fired[1].size() == 4; }, 5s));
+  CHECK(heard.fired[1][3].kind == Kind::Lost);
+  CHECK(heard.fired[1][3].player == b);
+  CHECK(heard.fired[0].empty());
+}
+
+TEST_CASE("devices: who speaks for a player's turrets, and where their fire goes") {
+  using Kind = proto::DeviceFireKind;
+  using devices::FireRoute;
+  constexpr proto::PlayerId host = 1, a = 2, b = 3, none = proto::kNoPlayer;
+  // The host's game for itself and for whoever it is linked with; apart,
+  // the area's owner (the player's own game if none is known).
+  CHECK(devices::TurretSpeaker(host, host, false, a) == host);
+  CHECK(devices::TurretSpeaker(a, host, true, a) == host);
+  CHECK(devices::TurretSpeaker(b, host, false, a) == a);
+  CHECK(devices::TurretSpeaker(b, host, false, none) == b);
+  // A guest's turret fire: relayed when it speaks, else dropped.
+  CHECK(devices::RouteFire(Kind::Aim, a, a, host) == FireRoute::Relay);
+  CHECK(devices::RouteFire(Kind::Shot, b, a, host) == FireRoute::Drop);
+  CHECK(devices::RouteFire(Kind::Idle, a, host, host) == FireRoute::Drop);
+  // A copy's word: ours when we speak, the speaker's, never its own.
+  CHECK(devices::RouteFire(Kind::Seen, b, host, host) == FireRoute::Ours);
+  CHECK(devices::RouteFire(Kind::Seen, b, a, host) == FireRoute::Speaker);
+  CHECK(devices::RouteFire(Kind::Lost, a, a, host) == FireRoute::Drop);
+  CHECK(devices::RouteFire(Kind::Seen, host, host, host) == FireRoute::Drop);
+  CHECK(devices::RouteFire(Kind::Seen, none, host, host) == FireRoute::Drop);
+  // What a guest hears: its speaker's fire, a copy's word when it speaks.
+  CHECK(devices::HearsFire(Kind::Shot, none, b, host, host));
+  CHECK(devices::HearsFire(Kind::Shot, a, b, a, host));
+  CHECK_FALSE(devices::HearsFire(Kind::Shot, a, b, host, host));
+  CHECK_FALSE(devices::HearsFire(Kind::Shot, a, a, a, host));
+  CHECK_FALSE(devices::HearsFire(Kind::Shot, none, b, a, host));
+  CHECK(devices::HearsFire(Kind::Seen, b, a, a, host));
+  CHECK_FALSE(devices::HearsFire(Kind::Seen, b, a, host, host));
+  CHECK_FALSE(devices::HearsFire(Kind::Seen, a, a, a, host));
+  CHECK_FALSE(devices::HearsFire(Kind::Seen, b, host, host, host));
+}
+
 // ---- A device's quickhack, on every copy (devices.md) ----
 
 namespace {

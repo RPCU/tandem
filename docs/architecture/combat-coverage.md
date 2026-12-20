@@ -62,10 +62,10 @@ Counts at the end. Evidence names a scenario, a code path or a dated check.
 | Mines | – (no player mine in 2.50: `MineDispenser` is an empty stub) | – | – | – | – | – | – |
 | Arm projectile launch system (rounds, charged, tracking) | W vanilla | W off / U on | W vanilla | U the explosion on the guest's game, strikes | W off / U on | W vanilla | U a copy from the puppet's left-hand launcher (`Throw` Launcher: the round, a part of the arm, installed on the puppet's arm; quick or charged, `kThrowQuick` / `kThrowCharged`, set on the copy: engine/combat.md §13.195); D none when the puppet does not hold the launcher (`Held`) |
 | Sandevistan, Kerenzikov, slowed time | W vanilla on its own game | – | – | U bubbles (time.md, scenario `time`) | – | – | U the bubble on the others (time.md), and the game's soft slow-motion cue on a V it slows (`time-scan`); U the ability's status effect seen on the puppet (presence.md, "Status effects") |
-| Berserk, ground slam, superhero landing | W vanilla | W off / U on | – | U the area attacks on the guest's game, strikes; U the slam's noise relayed (`Noise`) | W off / U on | – | D no slam effect on the puppet; U Berserk's own status effect look on it (`StatusVisuals`) |
+| Berserk, ground slam, superhero landing | W vanilla | W off / U on | – | U the area attacks on the guest's game, strikes; U the slam's noise relayed (`Noise`) | W off / U on | – | U the slam's two waves (`Attacks.GroundSlamFar`, `GroundSlamNear`) started from the puppet where the V's started, at its reach (`Cue` Slam, `AbilityCues.reds`, `presence-abilities`; **was D**: no slam effect), their hits dropped; U Berserk's own status effect look on it (`StatusVisuals`) |
 | Optical camo | W vanilla | – | – | U the host's NPCs lose the puppet (`Stealth`, `stealth-guest`) | – | – | U the puppet wears the camo record itself, as transparent as the V (`Stealth`, `presence-status`) |
-| Chain lightning, cyberware explosion | W vanilla | W off (puppet hits dropped) / U on | – | U strikes on proxies; the chain picks proxies with no attitude check: it can pick the puppet (dropped, off) | W off / U on | – | D no effect on the puppet |
-| Combat quickhacks: Short Circuit, Overheat, Synapse Burnout, Contagion, Detonate Grenade | W vanilla | – (no hack on a friend) | – | U the upload and effect run on the guest's game, effects to the host (`hacks-upload`, `hacks-guest`); U spread on the caster's game only; U refused whole (upload, effects, ticks) on an actor of the host's scene while it lasts (story.md, the host's backstop); D Detonate Grenade's grenade (`GrenadeLvl4HackEffector`) is the host NPC's, its damage the host's | – | – | U upload bar and status on the proxy (`NpcHackState`, `NpcStatus`) |
+| Chain lightning, cyberware explosion | W vanilla | W off (puppet hits dropped) / U on | – | U strikes on proxies; the chain picks proxies with no attitude check: it can pick the puppet (dropped, off) | W off / U on | – | U the chain's arcs (`Attacks.ChainLightning`) from the struck NPC to each it jumps on to, the explosion's blast (`Attacks.CyberwareExplosion`), shockwave and body effect, from the puppet (`Cue` ChainLightning, CyberwareExplosion; `presence-abilities`; **was D**: no effect), their hits dropped; D the struck NPCs' own electric flash is not played on the other game |
+| Combat quickhacks: Short Circuit, Overheat, Synapse Burnout, Contagion, Detonate Grenade | W vanilla | – (no hack on a friend) | – | U the upload and effect run on the guest's game, effects to the host (`hacks-upload`, `hacks-guest`); U spread on the caster's game only; U refused whole (upload, effects, ticks) on an actor of the host's scene while it lasts (story.md, the host's backstop); U Detonate Grenade's grenade (`GrenadeLvl4HackEffector`) is the NPC's, on its owner's game as in solo: its blast's instigator the NPC (`BaseGrenade.m_user`), so the neighbours it kills are nobody's kill, as in solo; the NPC's own death is the caster's (the hack's `Debuff` effect applied on the owner sets its last hit: `npcs::EffectIsHit`, `KillerOf`; **was D**: nobody's kill) | – | – | U upload bar and status on the proxy (`NpcHackState`, `NpcStatus`) |
 | Covert quickhacks: Ping, Sonic Shock, Reboot Optics, Memory Wipe, Request Backup, Whistle | W vanilla | – | – | U as above; U Whistle walks the NPC to the guest, facing it, its legendary turn-away the guest's (Reactions.reds); U a take-over (`SetFriendlyEffector`) makes the NPC the guest's ally; U Ping's squad reveal and network pulse go to the linked players (comms.md) | – | – | U |
 | Control quickhacks: Cripple Movement, Weapon Glitch, Cyberware Malfunction | W vanilla | – | – | U; refused on a host scene's actors as every quickhack | – | – | U |
 | Ultimate quickhacks: Suicide, Cyberpsychosis, System Collapse, Blackwall Gateway | W vanilla | – | – | U the kill or madness on the host's NPC; U System Collapse's trace and cost buffs (`SystemCollapseModifyRevealBarEffector`) are the caster's, given by its own game where the effect runs on its proxy; the forwarded effect, its instigator the caster's puppet, gives none to the host's V (was D: coop-perks §6.2; `TandemHacks.ByAnotherV`) | – | – | U |
@@ -106,7 +106,7 @@ proxies of them.
 | They see the guest as an ally | U: a puppet gets V's attitudes per agent (Attitudes.reds), so they never target it, and their stray hits on it are dropped as vanilla drops a friend's |
 | The guest cannot hurt them | W: friendly to the guest's V on its game (the proxies' attitudes), vanilla's friend rule |
 | They fight whoever fights the guest | U: on the host, an NPC hitting a guest's puppet or hit by a guest becomes the combat target of every companion hostile to it, as a combat command makes it (a threat alone leaves a companion out of combat while our V is in none: `TandemReactions.TakeOn`, engine/npcs.md §13.196; `TandemReactions.RallyCompanions`, said in the debug log: `reactions: companion … takes on …`); scenario `companions-guest` (`test follower [foe|report]`, `FollowerTest.reds`: a test NPC made our V's follower the game's way, `AIFollowerRole`), not yet run |
-| They follow the guest | D: a follower follows the host's V only, as its quest says; never the guest's |
+| They follow the guest | W by decision ([Decisions](#decisions)): a follower follows the V its quest gives it to, the host's, as the game does; the guest's game shows the proxy doing so |
 | They revive a downed guest | – (vanilla companions revive nobody) |
 
 ## Healing and consumables
@@ -124,16 +124,17 @@ proxies of them.
 
 Each cell counted once, by the worst state it names (B, then D, then U,
 then W; "W off / U on" counts as the default, W; "was B" is history),
-2026-11-22 (the melee cell on a guest's V B since 2026-12-01):
+2026-11-22 (the melee cell on a guest's V B since 2026-12-01; the slam,
+Detonate Grenade and followers' cells out of D 2026-12-20):
 
 <!-- prettier-ignore -->
 | Table | Cells | W | D | B | U | – |
 | --- | --- | --- | --- | --- | --- | --- |
-| The Vs attacking (29 rows × 7) | 203 | 72 | 15 | 1 | 38 | 77 |
+| The Vs attacking (29 rows × 7) | 203 | 72 | 13 | 1 | 40 | 77 |
 | The host's NPCs attacking (11 × 3) | 33 | 11 | 1 | 1 | 20 | 0 |
-| Companions and allies | 5 | 1 | 1 | 0 | 2 | 1 |
+| Companions and allies | 5 | 2 | 0 | 0 | 2 | 1 |
 | Healing and consumables | 5 | 1 | 1 | 0 | 2 | 1 |
-| All | 246 | 85 | 18 | 2 | 62 | 79 |
+| All | 246 | 86 | 15 | 2 | 64 | 79 |
 
 Before this change three of today's U were B (NPC gunfire on a guest, NPC
 grenades and every V's thrown object unseen on the other game) and the
@@ -291,6 +292,14 @@ the guest's game, as shots were (time.md), was weighed and not done:
   one's path (a grenade, `ThrowPath`) and at its end.
 - **Mines**: there are none for players in 2.50; placed mines and
   explosive devices are the host's devices (the devices work).
+- **Followers follow the quest's V** (2026-12-20): Jackie, Panam and the
+  rest are given to the host's V by the host's story (`AIFollowerRole`'s
+  leader); none follows a guest. They take the guest as an ally and fight
+  its attackers (above); following two Vs would be a follower AI of ours.
+- **A take-over's perk is nobody's** (2026-12-20): `SetFriendlyEffector`
+  reads `CanBuffMechanicalsOnTakeControl` from the host's V, but 2.51
+  grants that stat to nobody and its buff is no record (research
+  coop-perks.md, §6.2): reading the caster's V would give nothing more.
 
 ## Open
 
