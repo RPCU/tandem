@@ -53,7 +53,8 @@ public:
   bool SceneOn() const { return m_scene.has_value(); }
   // Its cast as last said (none: no scene, or no cast said yet).
   const std::optional<proto::SceneCast> &Cast() const { return m_cast; }
-  // What of the scene playing names its NPCs: its cast, then its props.
+  // What of the scene playing names its NPCs: its cast, then its props
+  // (and their grips).
   std::vector<proto::Message> SceneCastNow() const;
   // The host's V has story restrictions on now.
   bool RestrictionsOn() const { return !m_restrictions.effects.empty(); }
@@ -87,6 +88,9 @@ private:
   std::optional<proto::SceneCast> m_cast;
   std::map<std::uint32_t, proto::SceneProp> m_props;   // held in the play, by prop number
   std::map<std::uint32_t, proto::ScenePlace> m_placed; // set down in the play, by prop number
+  std::map<std::uint32_t, proto::SceneGrip> m_grips;   // its held props' grips, by prop number
+  std::optional<proto::SceneSection> m_section;        // its section now
+  std::optional<proto::SceneLook> m_look;              // its picture's bars and fade, the latest
   std::vector<proto::SceneLine> m_lines;               // begun and not cut, newest last
   proto::StoryRestrictions m_restrictions;             // on the host's V now (empty: none)
   proto::WorldPrefabs m_prefabs;                       // the host's quests' now (empty: none)
