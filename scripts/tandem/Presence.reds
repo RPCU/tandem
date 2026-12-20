@@ -485,7 +485,7 @@ public class TandemPresenceSync {
     }
     // proto::Cue Charge: `at.x` how charged it is, `at.y` the hand
     // (kChargeLeftHand).
-    TandemPresence.SendCue(4, step, new Vector4(TandemTracers.OurCharge(weapon), left ? 1.0 : 0.0, 0.0, 0.0));
+    TandemPresence.SendCue(4, step, Vector4(TandemTracers.OurCharge(weapon), left ? 1.0 : 0.0, 0.0, 0.0));
   }
 
   // ---- the others, every frame of the session ----
@@ -888,7 +888,7 @@ public class TandemPresenceSync {
       return;
     }
     let strength = how >= 2 ? 1.0 : (how == 1 ? 0.6 : 0.25);
-    TandemPresence.Flinch(heard.player, strength, new Vector4(0.0, 0.0, 0.0, 0.0), body.GetWorldForward());
+    TandemPresence.Flinch(heard.player, strength, Vector4(0.0, 0.0, 0.0, 0.0), body.GetWorldForward());
     TandemReactionsSync.Twitch(body, 3, how, 4);
     heard.flinches += 1;
     TandemNative.Log(s"reaction: player \(heard.player)'s puppet flinches (strength \(strength), hit \(heard.flinches)); its place stays its player's");
@@ -936,7 +936,7 @@ public class TandemPresenceSync {
       let body = system.PuppetOf(cue.player);
       if IsDefined(body) && !TandemVisibility.IsHidden(this.m_game, cue.player) {
         let heard = this.Known(cue.player);
-        let at = new Vector4(cue.x, cue.y, cue.z, 1.0);
+        let at = Vector4(cue.x, cue.y, cue.z, 1.0);
         // The hand: a charge's is its `y` (its arg is its step:
         // proto::kChargeLeftHand), every other's in its kTrace* (1).
         let left = cue.kind == 4 ? cue.y > 0.5 : (cue.arg & 1) != 0;
@@ -1071,11 +1071,11 @@ public class TandemPresenceSync {
     // A native struct local is not cleared by the script VM: every field
     // the shot reads is set.
     params.targetPosition = at;
-    params.smartGunSpreadOnHitPlane = new Vector3(0.0, 0.0, 0.0);
+    params.smartGunSpreadOnHitPlane = Vector3(0.0, 0.0, 0.0);
     params.charge = 0.0;
     params.smartGunAccuracy = 0.0;
     params.smartGunIsProjectileGuided = false;
-    params.hitPlaneOffset = new Vector4(0.0, 0.0, 0.0, 0.0);
+    params.hitPlaneOffset = Vector4(0.0, 0.0, 0.0, 0.0);
     params.shootingOffset = 0.0;
     params.ignoreWeaponOwnerCollision = true;
     params.range = 0.0;

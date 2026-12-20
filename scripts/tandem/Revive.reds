@@ -671,7 +671,7 @@ public class TandemRevive {
     this.m_noSpotSince = -1.0;
     this.m_farStage = 0;
     this.m_farSaidNone = false;
-    this.m_nearTo = new Vector4(0.0, 0.0, 0.0, 0.0);
+    this.m_nearTo = Vector4(0.0, 0.0, 0.0, 0.0);
     this.NoteCar(player);
     let notice = TandemReviveRules.DownNotice(life, this.UpOthers());
     let keys = ["Revive-Down", "Revive-DownAlone", "Revive-Out", "Revive-AllDown"];
@@ -881,7 +881,8 @@ public class TandemRevive {
     let height = 0.0;
     let known = IsDefined(cameras) && cameras.GetActiveCameraWorldTransform(frame);
     if known {
-      height = Transform.GetPosition(frame).Z - feet.Z;
+      let at = Transform.GetPosition(frame);
+      height = at.Z - feet.Z;
     }
     TandemNative.Log(s"revive: downed view: the world stays on screen (the death screen's fade held off), the camera \(known ? s"\(height) m over where V lies" : "unknown")");
   }
@@ -931,7 +932,7 @@ public class TandemRevive {
   // (revive::DoneOf); seated in a car still moving, it waits until it stops.
   private func ReviveDone(player: ref<PlayerPuppet>, reviver: Uint32, name: String) -> Void {
     let at = TandemNative.RemotePosition(reviver);
-    let distance = TandemReviveRules.SeenDistance(at.W, Vector4.Distance(new Vector4(at.X, at.Y, at.Z, 1.0), player.GetWorldPosition()));
+    let distance = TandemReviveRules.SeenDistance(at.W, Vector4.Distance(Vector4(at.X, at.Y, at.Z, 1.0), player.GetWorldPosition()));
     let done = TandemReviveRules.DoneOf(distance, this.m_speed, VehicleComponent.IsMountedToVehicle(this.m_game, player));
     if done == 0 {
       TandemNative.Log(s"revive: \(name)'s revive refused: \(distance) m away");
@@ -998,7 +999,7 @@ public class TandemRevive {
     for p in others {
       let at = TandemNative.RemotePosition(p);
       ArrayPush(lives, TandemNative.RemoteLife(p));
-      ArrayPush(distances, TandemReviveRules.SeenDistance(at.W, Vector4.Distance(new Vector4(at.X, at.Y, at.Z, 1.0), player.GetWorldPosition())));
+      ArrayPush(distances, TandemReviveRules.SeenDistance(at.W, Vector4.Distance(Vector4(at.X, at.Y, at.Z, 1.0), player.GetWorldPosition())));
     }
     let nearest = TandemReviveRules.NearestUp(lives, distances);
     if nearest < 0 {
@@ -1079,7 +1080,7 @@ public class TandemRevive {
   // foot, or beside its stopped car on dry navmesh; W 0: nowhere.
   private func SpotBeside(player: ref<PlayerPuppet>, partner: Uint32, car: ref<VehicleObject>, sunken: Bool, out yaw: Float, out how: String) -> Vector4 {
     let i = ArrayFindFirst(this.m_footPlayers, partner);
-    let to = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let to = Vector4(0.0, 0.0, 0.0, 0.0);
     let spot = TandemReviveRules.SpotOf(i >= 0, this.m_testNoSpot, IsDefined(car), this.SpeedOf(partner), sunken);
     if spot == 1 {
       yaw = this.m_footYaws[i];
@@ -1138,29 +1139,29 @@ public class TandemRevive {
     // (-sin, cos), so behind is (sin, -cos) and right (cos, sin).
     let s = SinF(yaw);
     let c = CosF(yaw);
-    let offsets = [new Vector4(s, -c, 0.0, 0.0), new Vector4(c, s, 0.0, 0.0), new Vector4(-c, -s, 0.0, 0.0), new Vector4(-s, c, 0.0, 0.0)];
+    let offsets = [Vector4(s, -c, 0.0, 0.0), Vector4(c, s, 0.0, 0.0), Vector4(-c, -s, 0.0, 0.0), Vector4(-s, c, 0.0, 0.0)];
     let navigation = GameInstance.GetAINavigationSystem(this.m_game);
     let queries = GameInstance.GetSpatialQueriesSystem(this.m_game);
     for offset in offsets {
-      let there = new Vector4(spot.X + offset.X * 1.5, spot.Y + offset.Y * 1.5, spot.Z, 1.0);
+      let there = Vector4(spot.X + offset.X * 1.5, spot.Y + offset.Y * 1.5, spot.Z, 1.0);
       let ground = navigation.FindPointInSphereForCharacter(there, 0.4, player);
       if Equals(ground.status, worldNavigationRequestStatus.OK) && this.Dry(ground.point) {
         let hit: TraceResult;
-        let from = new Vector4(spot.X, spot.Y, spot.Z + 1.0, 1.0);
-        let to = new Vector4(ground.point.X, ground.point.Y, ground.point.Z + 1.0, 1.0);
+        let from = Vector4(spot.X, spot.Y, spot.Z + 1.0, 1.0);
+        let to = Vector4(ground.point.X, ground.point.Y, ground.point.Z + 1.0, 1.0);
         if !queries.SyncRaycastByCollisionGroup(from, to, n"Static", hit, true, false) || !TraceResult.IsValid(hit) {
-          return new Vector4(ground.point.X, ground.point.Y, ground.point.Z, 2.0);
+          return Vector4(ground.point.X, ground.point.Y, ground.point.Z, 2.0);
         }
       }
     }
-    return new Vector4(spot.X, spot.Y, spot.Z, 1.0);
+    return Vector4(spot.X, spot.Y, spot.Z, 1.0);
   }
 
   // Out of a seat first when in one (the game's forced exit), then at `to`
   // facing `yawDegrees` once the unmount is through; stood up then if
   // `release`.
   private func PutOutTo(player: ref<PlayerPuppet>, to: Vector4, yawDegrees: Float, release: Bool) -> Void {
-    this.m_placeTo = new Vector4(to.X, to.Y, to.Z, 1.0);
+    this.m_placeTo = Vector4(to.X, to.Y, to.Z, 1.0);
     this.m_placeYaw = yawDegrees;
     this.m_placeRelease = release;
     if VehicleComponent.IsMountedToVehicle(this.m_game, player) {
@@ -1329,7 +1330,7 @@ public class TandemRevive {
       this.m_nearHow = "out of our sunken car, at the water's surface beside it";
     }
     let depth = this.WaterOver(spot, 0.0);
-    this.m_nearTo = new Vector4(spot.X, spot.Y, spot.Z + MaxF(depth, 0.0), 1.0);
+    this.m_nearTo = Vector4(spot.X, spot.Y, spot.Z + MaxF(depth, 0.0), 1.0);
     return true;
   }
 
@@ -1395,7 +1396,7 @@ public class TandemRevive {
       to.Z += depth;
       how = how + ", at the water's surface";
     }
-    this.m_nearTo = new Vector4(0.0, 0.0, 0.0, 0.0);
+    this.m_nearTo = Vector4(0.0, 0.0, 0.0, 0.0);
     TandemNative.Log(s"revive: respawn near (\(why)): \(how) (\(to.X), \(to.Y), \(to.Z))");
     this.m_lost = false;
     this.Notice(SimpleMessageType.Neutral, "Revive-StayedNear");
@@ -1410,7 +1411,7 @@ public class TandemRevive {
       return this.m_testDepth;
     }
     let level = 0.0;
-    let probe = new Vector4(at.X, at.Y, at.Z + up, 1.0);
+    let probe = Vector4(at.X, at.Y, at.Z + up, 1.0);
     if AIScriptUtils.GetWaterLevel(this.m_game, Vector4.Vector4To3(probe), level) && level > probe.Z {
       return level - at.Z;
     }
@@ -1424,8 +1425,8 @@ public class TandemRevive {
       return this.m_testDepth;
     }
     let hit: TraceResult;
-    let from = new Vector4(at.X, at.Y, surface, 1.0);
-    let to = new Vector4(at.X, at.Y, surface - 30.0, 1.0);
+    let from = Vector4(at.X, at.Y, surface, 1.0);
+    let to = Vector4(at.X, at.Y, surface - 30.0, 1.0);
     if GameInstance.GetSpatialQueriesSystem(this.m_game).SyncRaycastByCollisionGroup(from, to, n"Static", hit, true, false) && TraceResult.IsValid(hit) {
       return surface - hit.position.Z;
     }
@@ -1582,7 +1583,7 @@ public class TandemRevive {
       TandemNative.Log("revive: no navmesh within 3 m of the ripperdoc's pin: up where the pin is");
       return;
     }
-    let spot = new Vector4(ground.point.X, ground.point.Y, ground.point.Z, 1.0);
+    let spot = Vector4(ground.point.X, ground.point.Y, ground.point.Z, 1.0);
     let moved = Vector4.Distance(spot, at);
     if moved > 0.3 {
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, spot, TandemYawAngles(player.GetWorldYaw()));
@@ -1593,7 +1594,7 @@ public class TandemRevive {
   // Not under water (half a metre of it at most).
   private func Dry(at: Vector4) -> Bool {
     let level = 0.0;
-    let probe = new Vector4(at.X, at.Y, at.Z + 0.2, 1.0);
+    let probe = Vector4(at.X, at.Y, at.Z + 0.2, 1.0);
     return !AIScriptUtils.GetWaterLevel(this.m_game, Vector4.Vector4To3(probe), level) || level - at.Z < 0.5;
   }
 
@@ -1619,7 +1620,7 @@ public class TandemRevive {
           ArrayPush(this.m_moveSpeeds, 0.0);
         } else {
           let from = this.m_moveFrom[i];
-          this.m_moveSpeeds[i] = TandemReviveRules.Speed(Vector4.Distance(new Vector4(at.X, at.Y, at.Z, 1.0), new Vector4(from.X, from.Y, from.Z, 1.0)), dt, at.W > 0.0, from.W > 0.0);
+          this.m_moveSpeeds[i] = TandemReviveRules.Speed(Vector4.Distance(Vector4(at.X, at.Y, at.Z, 1.0), Vector4(from.X, from.Y, from.Z, 1.0)), dt, at.W > 0.0, from.W > 0.0);
           this.m_moveFrom[i] = at;
         }
       }
@@ -1641,11 +1642,11 @@ public class TandemRevive {
     if !TandemReviveRules.FootFit(at.W > 0.0, TandemNative.RemoteLife(p), TandemRemoteView.Seated(p), TandemNative.RemoteTransitKind(p), TandemNative.RemotePlacement(p), TandemElsewhere.IsElsewhere(this.m_game, p), TandemElsewhere.BodyHidden(this.m_game, p)) {
       return;
     }
-    let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(new Vector4(at.X, at.Y, at.Z, 1.0), 0.5, player);
+    let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(Vector4(at.X, at.Y, at.Z, 1.0), 0.5, player);
     if NotEquals(ground.status, worldNavigationRequestStatus.OK) || !this.Dry(ground.point) {
       return;
     }
-    let spot = new Vector4(ground.point.X, ground.point.Y, ground.point.Z, 1.0);
+    let spot = Vector4(ground.point.X, ground.point.Y, ground.point.Z, 1.0);
     let i = ArrayFindFirst(this.m_footPlayers, p);
     if i < 0 {
       ArrayPush(this.m_footPlayers, p);
@@ -1681,8 +1682,8 @@ public class TandemRevive {
   private func Facing(body: ref<GameObject>, here: Vector4) -> Bool {
     let forward = GameInstance.GetCameraSystem(this.m_game).GetActiveCameraForward();
     let to = body.GetWorldPosition() - here;
-    let flatForward = Vector4.Normalize(new Vector4(forward.X, forward.Y, 0.0, 0.0));
-    let flatTo = Vector4.Normalize(new Vector4(to.X, to.Y, 0.0, 0.0));
+    let flatForward = Vector4.Normalize(Vector4(forward.X, forward.Y, 0.0, 0.0));
+    let flatTo = Vector4.Normalize(Vector4(to.X, to.Y, 0.0, 0.0));
     return TandemReviveRules.Faces(Vector4.Dot(flatForward, flatTo));
   }
 
@@ -1747,7 +1748,7 @@ public class TandemRevive {
     this.m_testWreck = false;
     this.m_farStage = 0;
     this.m_noSpotSince = -1.0;
-    this.m_nearTo = new Vector4(0.0, 0.0, 0.0, 0.0);
+    this.m_nearTo = Vector4(0.0, 0.0, 0.0, 0.0);
     this.HideBar(false);
     if IsDefined(this.m_system) {
       this.m_system.ClearLeftDown();

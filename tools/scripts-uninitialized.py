@@ -10,7 +10,7 @@ wref<>), arrays and strings are constructed by the VM and are not checked;
 the value types below are, with enums (gamedata*, E*, ours).
 
 Write `let x = TDBID.None();`, `n"None"`, `EntityID.FromHash(0ul)`,
-`new Vector4(...)`, `0`, `false`... A local that is assigned on every path
+`Vector4(...)`, `0`, `false`... A local that is assigned on every path
 before it is read (an out parameter filled at once, every field set) may
 keep its bare declaration with the comment `// assigned on every path` on
 the same line.

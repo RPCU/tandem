@@ -120,7 +120,7 @@ public class TandemFixtures {
     for point in points {
       if IsDefined(point) {
         let mappin = mappins.GetMappin(point.mappinID);
-        let at = new Vector4(0.0, 0.0, 0.0, 0.0);
+        let at = Vector4(0.0, 0.0, 0.0, 0.0);
         if IsDefined(mappin) {
           at = mappin.GetWorldPosition();
         }

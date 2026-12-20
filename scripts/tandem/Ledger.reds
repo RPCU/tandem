@@ -301,8 +301,8 @@ public class TandemLedger {
     if IsNameValid(death.appearance) {
       spec.appearanceName = death.appearance;
     }
-    spec.position = new Vector4(death.x, death.y, death.z, 1.0);
-    spec.orientation = new Quaternion(0.0, 0.0, SinF(half), CosF(half));
+    spec.position = Vector4(death.x, death.y, death.z, 1.0);
+    spec.orientation = Quaternion(0.0, 0.0, SinF(half), CosF(half));
     spec.alwaysSpawned = true;
     spec.persistState = false;
     spec.persistSpawn = false;

@@ -235,7 +235,7 @@ public abstract class TandemWorldCommands {
       if inSight {
         let seen = TandemWorldCommands.InSight(system, player, 12.0);
         if seen.W > 0.0 {
-          at = new Vector4(seen.X, seen.Y, seen.Z, 1.0);
+          at = Vector4(seen.X, seen.Y, seen.Z, 1.0);
           TandemNative.Log(s"npc hostile: in sight at (\(at.X), \(at.Y), \(at.Z)), \(Cast<Int32>(seen.W) - 1) direction(s) blocked before it");
         } else {
           TandemNative.Log("npc hostile: nothing in sight 12 m around, straight ahead");
@@ -391,25 +391,25 @@ public abstract class TandemWorldCommands {
     let queries = GameInstance.GetSpatialQueriesSystem(system.GetGameInstance());
     let forward = player.GetWorldForward();
     let from = player.GetWorldPosition();
-    let eyes = new Vector4(from.X, from.Y, from.Z + 1.2, 1.0);
+    let eyes = Vector4(from.X, from.Y, from.Z + 1.2, 1.0);
     let tried = 0;
     while tried < 16 {
       // 0, +22.5°, -22.5°, +45°… (radians).
       let angle = Cast<Float>((tried + 1) / 2) * (tried % 2 == 1 ? 0.3926991 : -0.3926991);
       let s = SinF(angle);
       let c = CosF(angle);
-      let there = new Vector4(from.X + (forward.X * c - forward.Y * s) * range, from.Y + (forward.X * s + forward.Y * c) * range, from.Z, 1.0);
+      let there = Vector4(from.X + (forward.X * c - forward.Y * s) * range, from.Y + (forward.X * s + forward.Y * c) * range, from.Z, 1.0);
       let ground = navigation.FindPointInSphereForCharacter(there, 2.0, player);
       if Equals(ground.status, worldNavigationRequestStatus.OK) {
         let hit: TraceResult;
-        let chest = new Vector4(ground.point.X, ground.point.Y, ground.point.Z + 1.2, 1.0);
+        let chest = Vector4(ground.point.X, ground.point.Y, ground.point.Z + 1.2, 1.0);
         if !queries.SyncRaycastByCollisionGroup(eyes, chest, n"Static", hit, true, false) || !TraceResult.IsValid(hit) {
-          return new Vector4(ground.point.X, ground.point.Y, ground.point.Z, Cast<Float>(tried + 1));
+          return Vector4(ground.point.X, ground.point.Y, ground.point.Z, Cast<Float>(tried + 1));
         }
       }
       tried += 1;
     }
-    return new Vector4(0.0, 0.0, 0.0, 0.0);
+    return Vector4(0.0, 0.0, 0.0, 0.0);
   }
 
   // (test, Bosses.reds) "boss catalogue | find kind:K|name:S | spawn

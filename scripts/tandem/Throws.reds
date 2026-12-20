@@ -429,7 +429,7 @@ public class TandemThrows {
           if track.says && !this.m_ourStuck[i] && !track.bounced && !track.resting && (now - track.bounceSaidAt >= TandemThrows.BounceEvery() || now < track.bounceSaidAt) {
             let time = Cast<Float>(bounce.value) / 1000.0;
             track.bounced = true;
-            track.bounceAt = new Vector4(bounce.x, bounce.y, bounce.z, 1.0);
+            track.bounceAt = Vector4(bounce.x, bounce.y, bounce.z, 1.0);
             // A time from another clock (engine time past 24 days): now.
             track.bounceTime = time <= now && now - time < 1.0 ? time : now;
           }
@@ -457,7 +457,7 @@ public class TandemThrows {
         let velocity = (at - track.bounceAt) / (now - track.bounceTime);
         if Vector4.Length(velocity) < 300.0 && !this.m_ourStuck[i] {
           if Vector4.Length(velocity) < 0.5 {
-            velocity = new Vector4(0.0, 0.0, 0.0, 0.0);
+            velocity = Vector4(0.0, 0.0, 0.0, 0.0);
           }
           TandemFight.SendThrowPath(this.m_ourIds[i], track.bounceAt, velocity);
           track.saidAt = now;
@@ -479,7 +479,7 @@ public class TandemThrows {
         // teleport, not by flying.
         if due && !(still && track.resting) && Vector4.Length(velocity) < 300.0 {
           if still {
-            velocity = new Vector4(0.0, 0.0, 0.0, 0.0);
+            velocity = Vector4(0.0, 0.0, 0.0, 0.0);
           }
           TandemFight.SendThrowPath(this.m_ourIds[i], at, velocity);
           track.saidAt = now;
@@ -635,8 +635,8 @@ public class TandemThrows {
     copy.kind = event.level;
     copy.flags = event.flags;
     copy.item = event.attack;
-    copy.origin = new Vector4(event.x, event.y, event.z, 1.0);
-    copy.velocity = new Vector4(event.dx, event.dy, event.dz, 0.0);
+    copy.origin = Vector4(event.x, event.y, event.z, 1.0);
+    copy.velocity = Vector4(event.dx, event.dy, event.dz, 0.0);
     copy.npc = event.npc;
     copy.at = event.target;
     copy.since = this.Now();
@@ -707,7 +707,7 @@ public class TandemThrows {
     }
     copy.ended = true;
     copy.endHow = event.level;
-    copy.endAt = new Vector4(event.x, event.y, event.z, 1.0);
+    copy.endAt = Vector4(event.x, event.y, event.z, 1.0);
     copy.endedAt = this.Now();
     if IsDefined(copy.object) {
       this.Finish(copy);
@@ -723,8 +723,8 @@ public class TandemThrows {
     if !IsDefined(grenade) || copy.ended {
       return;
     }
-    let at = new Vector4(event.x, event.y, event.z, 1.0);
-    let velocity = new Vector4(event.dx, event.dy, event.dz, 0.0);
+    let at = Vector4(event.x, event.y, event.z, 1.0);
+    let velocity = Vector4(event.dx, event.dy, event.dz, 0.0);
     let here = grenade.GetWorldPosition();
     let fix = TandemFight.PathFix(here, at, velocity);
     if fix != 0 {
@@ -1038,7 +1038,7 @@ public class TandemThrows {
     launch.launchParams.visualOrientationProvider = TandemThrows.Towards(copy.velocity);
     launch.lerpMultiplier = 15.0;
     launch.owner = thrower;
-    launch.trajectoryParams = ParabolicTrajectoryParams.GetAccelVelParabolicParams(new Vector4(0.0, 0.0, gravity, 0.0), Vector4.Length(copy.velocity));
+    launch.trajectoryParams = ParabolicTrajectoryParams.GetAccelVelParabolicParams(Vector4(0.0, 0.0, gravity, 0.0), Vector4.Length(copy.velocity));
     let component = this.AimComponent(copy, copy.origin, copy.velocity);
     if IsDefined(component) {
       launch.projectileParams.trackedTargetComponent = component;
@@ -1258,7 +1258,7 @@ public class TandemThrows {
   }
 
   public static func Towards(velocity: Vector4) -> ref<IOrientationProvider> {
-    let way = Vector4.Length(velocity) > 0.01 ? Vector4.Normalize(velocity) : new Vector4(0.0, 1.0, 0.0, 0.0);
+    let way = Vector4.Length(velocity) > 0.01 ? Vector4.Normalize(velocity) : Vector4(0.0, 1.0, 0.0, 0.0);
     return IOrientationProvider.CreateStaticOrientationProvider(Quaternion.BuildFromDirectionVector(way));
   }
 
@@ -1431,7 +1431,7 @@ public func TandemFollow(at: Vector4, velocity: Vector4, gravity: Float, flying:
   Transform.SetPosition(from, at);
   Transform.SetOrientation(from, facing);
   this.m_projectileComponent.SetDesiredTransform(from);
-  this.m_projectileComponent.AddParabolic(ParabolicTrajectoryParams.GetAccelVelParabolicParams(new Vector4(0.0, 0.0, gravity, 0.0), speed));
+  this.m_projectileComponent.AddParabolic(ParabolicTrajectoryParams.GetAccelVelParabolicParams(Vector4(0.0, 0.0, gravity, 0.0), speed));
 }
 
 // A copy's end: where the real one ended, as it ended. False: not set up
@@ -1442,7 +1442,7 @@ public func TandemEnd(how: Int32, at: Vector4) -> Bool {
     return false;
   }
   this.m_projectileComponent.ClearTrajectories();
-  GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, new EulerAngles());
+  GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, EulerAngles());
   if how == 0 {
     this.Detonate(this.lastHitNormal);
   } else if how == 2 {
@@ -1541,7 +1541,7 @@ public func TandemEnd(how: Int32, at: Vector4) -> Void {
     return;
   }
   this.m_projectileComponent.ClearTrajectories();
-  GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, new EulerAngles());
+  GameInstance.GetTeleportationFacility(this.GetGame()).Teleport(this, at, EulerAngles());
 }
 
 // An NPC's thrown knife leaves its hand (OnShootTarget calls OnShoot), on

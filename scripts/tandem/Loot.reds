@@ -439,7 +439,7 @@ public class TandemLoot extends ScriptableSystem {
       item = new TandemWorldItem();
       item.id = event.id;
       item.dropper = event.player;
-      item.position = new Vector4(event.x, event.y, event.z, 1.0);
+      item.position = Vector4(event.x, event.y, event.z, 1.0);
       item.machine = event.machine;
       ArrayPush(this.m_items, item);
       TandemNative.Log(s"loot: world item \(event.id) from player \(event.player) lies at (\(event.x), \(event.y), \(event.z)): \(event.stacks) stack(s)");
