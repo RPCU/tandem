@@ -37,10 +37,11 @@ between a session's host and guests; it never parses game traffic.
   change every 10 minutes. Cost: a flood of wrong codes delays honest joins
   by up to a minute; sources tracked are capped (4096).
 - **Abuse limits**: unknown addresses never get an answer to data (no
-  reflection); only registration-type requests (register, resolve a code),
-  padded to 64 bytes, are answered from an unregistered address, and every
-  answer is smaller than its request (at most 24 bytes, a redirect to an
-  IPv6 replica: no amplification);
+  reflection); only registration-type requests (register, resolve a code,
+  a host ID's, a page of the lobby list), padded to 64 bytes or more, are
+  answered from an unregistered address, and every answer is no larger
+  than its request (at most 24 bytes, a redirect to an IPv6 replica; a
+  lobby page fits in the request that asked for it: no amplification);
   per-client packet and byte rate limits; at most `max-sessions`; idle
   clients forgotten after two minutes. A session takes 5 guests at once
   (`MaxGuests`): the host's 3 players and its 2 spare connections (a player
@@ -329,6 +330,62 @@ tested in `hostid_test.go`; the C++ twin in `core/src/relay.cpp`, tested in
   Join list opens (`TandemNative.QueryPresence`).
 - No metrics of their own yet.
 
+## The lobby list
+
+Public sessions in the co-op menu (2026-12-20, decided by the user;
+`relay/internal/relay/lobby.go`, tested in `lobby_test.go`; the C++ twin
+in `core/src/relay.cpp`, tested in `tests/relay_test.cpp`; the rules the
+page applies: `core/src/lobby.cpp`, [coop-menu](coop-menu.md#public-sessions);
+**not yet run in game**). Until then the relay listed nothing.
+
+- **Opt-in**: a session is listed only while its registered host says so:
+  `Announce` (29: secret, flags, players, max, protocol 2, game patch 2,
+  release 3, name length 1 + name ≤ 24 bytes of printable UTF-8; padded to
+  64), from the host's address with its secret, sent with every refresh
+  (20 s) while tandem.ini's `lobby = public` (the co-op menu's Public
+  session switch; off by default), and once with flag 0 to leave the list.
+  The relay answers `Listed` (30: 0 off, 1 listed, 2 refused: a name
+  empty, too long or not printable). A listing is shown only while its
+  session has a live join code, and forgotten `ListingTTL` (1 min) after
+  its host's last `Announce`, or with its session. A guest's `Announce`, or
+  a stranger's, is ignored. Private sessions stay unlisted, their codes
+  unguessable as before; host IDs and addresses are never listed.
+- **An entry**: the session's join code (joined the usual way, through
+  `ResolveCode`: the lookup limits apply), its flags (Phantom Liberty),
+  players and the most it takes, protocol, game patch, release, the host's
+  name. The page adds its relay's region label (`--region-name`, ≤ 12
+  bytes of printable ASCII). No address, no secret.
+- **Pages** (`ListSessions`, 31: region 1, shard 1, after 6 (a code, zeros
+  from the first), padded to 64…1200 bytes, the client's choice →
+  `SessionList`, 32: region, shard, next region, next shard, label, count,
+  entries): a replica lists its own sessions in code order after `after`,
+  as many as fit in the request's size, so **no page is larger than its
+  request** (`TestListRepliesAreNeverLarger`; a request under 64 or over
+  1200 bytes is not answered). The page names the next cursor: the same
+  replica (more, after its last code), the next shard, the next region's
+  shard 0, or 0xFF (the end). A cursor naming another replica or region is
+  redirected there (`Redirect`, as codes are; the client follows two at
+  most for each page); the entrance redirects to the cursor's replica.
+- **Rate**: list requests have their own per-source bucket (`--list-burst`
+  8, then one per `--list-interval`, 1 s), told once when over it, then
+  ignored, and a world-wide cap (`--max-lists` 1200 a minute), each
+  replica of each region its share, ⌈cap / (regions × replicas)⌉. Neither
+  spends a code lookup nor counts in the code failures' budget
+  (`TestListsHaveTheirOwnBucket`, `TestListsFromEveryoneAreCapped`;
+  `TestCodeGuessingIsSlow`, `TestCodeFailuresFromEveryoneAreCapped` and
+  `TestHostIDsCannotBeGuessedOrListed` hold as before). Behind a PROXY v2
+  tunnel the bucket is the header's address and the size rule counts the
+  payload (`TestProxiedListsCountTheirRealSourceAndPayload`).
+- **Replicas and regions share nothing**: each lists its own sessions; the
+  game walks every replica of every region from each relay of its
+  `relay =` list (`net::ListSessions`, 512-byte pages, 700 ms each, 64
+  pages at most, a session seen twice kept once), on a thread of the
+  plugin's, as the Public sessions page opens or is refreshed (3 s apart at
+  least, `lobby::RefreshNow`).
+- Metrics: `tandem_relay_listed_sessions` (gauge),
+  `tandem_relay_session_lists_total{result}` (`page`, `limited`,
+  `redirected`).
+
 ## The connection check
 
 Once registered, the client probes two relay ports from its relay socket:
@@ -529,29 +586,37 @@ Measured on the laptop (Ryzen 7 6800U, 16 threads, Go 1.27, `go test
 
 Wire format (`relay/internal/relay/wire.go`, big-endian, `TNR1` + type):
 
-| Type                  | Body                                                | Direction                    |
-| --------------------- | --------------------------------------------------- | ---------------------------- |
-| 1 `RegisterHost`      | secret 16, host token 32, pad to 64                 | host → relay                 |
-| 2 `RegisterGuest`     | secret 16, pad to 64                                | guest → relay                |
-| 3 `Registered`        | channel 2                                           | relay → client               |
-| 4 `Data`              | channel 2, ENet datagram                            | both ways                    |
-| 5 `Keepalive`         | —                                                   | client → relay               |
-| 6 `Error`             | code 1 (bad token, no session, full…)               | relay → client               |
-| 7 `RequestCode`       | secret 16, renew 1, pad to 64                       | host → relay                 |
-| 8 `Code`              | code 6, seconds left 2                              | relay → host                 |
-| 9 `ResolveCode`       | code 6, pad to 64                                   | guest → relay (unregistered) |
-| 10 `Secret`           | secret 16                                           | relay → guest                |
-| 11 `Redirect`         | family 1 (4 or 6), address 4 or 16, port 2          | relay → client               |
-| 12 `RejoinGuest`      | secret 16, channel 2, pad to 64                     | guest → relay                |
-| 13 `ReclaimCode`      | secret 16, code 6, seconds left 2, pad 64           | host → relay                 |
-| 14 `Addresses`        | flags 1, count 1, count × (IPv4 4, port 2), pad 64  | client → relay               |
-| 15 `Introduce`        | channel 2, nonce 4, flags 1, public 4+2, LAN 4+2    | relay → host and guest       |
-| 16 `Punch`            | nonce 4, channel 2, ack 1                           | client ↔ client              |
-| 17 `Probe`            | nonce 4, pad to 64                                  | client → relay (anyone)      |
-| 18 `Observed`         | nonce 4, family 1, address 4 or 16, port 2          | relay → client               |
-| 19 `RegisterHostKeep` | secret 16, host token 32, salt 4, pad 64            | host → relay                 |
-| 20 `Challenge`        | stamp 4, bits 1, MAC 16                             | relay → host (no token)      |
-| 21 `RegisterHostOpen` | secret 16, stamp 4, bits 1, MAC 16, nonce 8, pad 64 | host → relay                 |
+| Type                  | Body                                                         | Direction                    |
+| --------------------- | ------------------------------------------------------------ | ---------------------------- |
+| 1 `RegisterHost`      | secret 16, host token 32, pad to 64                          | host → relay                 |
+| 2 `RegisterGuest`     | secret 16, pad to 64                                         | guest → relay                |
+| 3 `Registered`        | channel 2                                                    | relay → client               |
+| 4 `Data`              | channel 2, ENet datagram                                     | both ways                    |
+| 5 `Keepalive`         | —                                                            | client → relay               |
+| 6 `Error`             | code 1 (bad token, no session, full…)                        | relay → client               |
+| 7 `RequestCode`       | secret 16, renew 1, pad to 64                                | host → relay                 |
+| 8 `Code`              | code 6, seconds left 2                                       | relay → host                 |
+| 9 `ResolveCode`       | code 6, pad to 64                                            | guest → relay (unregistered) |
+| 10 `Secret`           | secret 16                                                    | relay → guest                |
+| 11 `Redirect`         | family 1 (4 or 6), address 4 or 16, port 2                   | relay → client               |
+| 12 `RejoinGuest`      | secret 16, channel 2, pad to 64                              | guest → relay                |
+| 13 `ReclaimCode`      | secret 16, code 6, seconds left 2, pad 64                    | host → relay                 |
+| 14 `Addresses`        | flags 1, count 1, count × (IPv4 4, port 2), pad 64           | client → relay               |
+| 15 `Introduce`        | channel 2, nonce 4, flags 1, public 4+2, LAN 4+2             | relay → host and guest       |
+| 16 `Punch`            | nonce 4, channel 2, ack 1                                    | client ↔ client              |
+| 17 `Probe`            | nonce 4, pad to 64                                           | client → relay (anyone)      |
+| 18 `Observed`         | nonce 4, family 1, address 4 or 16, port 2                   | relay → client               |
+| 19 `RegisterHostKeep` | secret 16, host token 32, salt 4, pad 64                     | host → relay                 |
+| 20 `Challenge`        | stamp 4, bits 1, MAC 16                                      | relay → host (no token)      |
+| 21 `RegisterHostOpen` | secret 16, stamp 4, bits 1, MAC 16, nonce 8, pad 64          | host → relay                 |
+| 22–27                 | host IDs (see Host IDs)                                      |                              |
+| 29 `Announce`         | secret 16, flags 1, listing, pad 64                          | host → relay                 |
+| 30 `Listed`           | state 1 (off, listed, refused)                               | relay → host                 |
+| 31 `ListSessions`     | region 1, shard 1, after 6, pad to 64…1200                   | client → relay (anyone)      |
+| 32 `SessionList`      | cursor 4, label, count 1, entries (code 6, flags 1, listing) | relay → client               |
+
+A listing: players 1, max 1, protocol 2, game 2, release 3, name length 1,
+name. Type 28 is another change's (sealed registration).
 
 Error codes: 1 bad token, 2 no session, 3 full, 4 too many sessions, 5
 taken, 6 no such code, 7 slow down, 8 draining (no replica to send a new

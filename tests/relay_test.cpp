@@ -929,4 +929,107 @@ TEST_SUITE("relay") {
     CHECK(host->Relay()->codeSalt == 42);
     CHECK(guest->IsJoined());
   }
+
+  TEST_CASE("the lobby list: a public session is listed, joined by its code; a private one never") {
+    NEEDS_RELAY(relay);
+    std::string error;
+    const auto name = std::format("Ayla{}", NextPort()); // a name of this run's
+    const net::RelayListing listing{.expansion = true,
+                                    .players = 1,
+                                    .max = 4,
+                                    .protocol = proto::kProtocolVersion,
+                                    .game = {2, 51},
+                                    .release = {0, 4, 0},
+                                    .name = name};
+    auto open = *relay;
+    open.listing = listing;
+    auto host = Endpoint::Host({"host"}, NextPort(), error, {}, open);
+    REQUIRE_MESSAGE(host, error);
+    auto quiet = Endpoint::Host({"quiet"}, NextPort(), error, {}, *relay); // private
+    REQUIRE_MESSAGE(quiet, error);
+    const auto code = CodeOf(*host);
+    const auto quietCode = CodeOf(*quiet);
+    REQUIRE(Pump({host.get()}, [&](std::size_t, const auto &) {
+      return host->Relay()->listed == net::ListedState::Listed;
+    }));
+    CHECK(quiet->Relay()->listed == net::ListedState::Off);
+    const auto relayName = relay->address + ":" + std::to_string(relay->port);
+    const auto find = [&](const std::string &wanted) -> std::optional<net::ListedSession> {
+      std::string why;
+      for (const auto &entry : net::ListSessions({relayName}, 3000, &why))
+        if (entry.code == wanted)
+          return entry;
+      return std::nullopt;
+    };
+    const auto entry = find(code);
+    REQUIRE(entry);
+    CHECK(entry->listing == listing);
+    CHECK(entry->region == relay->address); // no --region-name: the relay's name
+    CHECK_FALSE(find(quietCode));
+
+    // Joined by the listed code, the usual way; the host says its players.
+    auto byCode = *relay;
+    byCode.code = entry->code;
+    auto guest = Endpoint::Join({"guest"}, JoinTarget{.relay = byCode}, error);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(AllJoined({host.get(), guest.get()}));
+    auto two = listing;
+    two.players = static_cast<std::uint8_t>(host->Players().size());
+    CHECK(two.players == 2);
+    host->SetRelayListing(two);
+    auto askedAt = std::chrono::steady_clock::now() - 1s;
+    REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) {
+      if (std::chrono::steady_clock::now() - askedAt < 200ms)
+        return false; // a walk every 200 ms, not every poll
+      askedAt = std::chrono::steady_clock::now();
+      const auto seen = find(code);
+      return seen && seen->listing.players == 2;
+    }));
+    // Taken off: gone from the list at once.
+    host->SetRelayListing(std::nullopt);
+    REQUIRE(Pump({host.get(), guest.get()}, [&](std::size_t, const auto &) {
+      return host->Relay()->listed == net::ListedState::Off;
+    }));
+    CHECK_FALSE(find(code));
+  }
+
+  TEST_CASE("a fleet of relays: the lobby list walks every replica from the entrance") {
+    const auto fleet = TestFleet();
+    if (!fleet) {
+      MESSAGE("TANDEM_RELAY_FLEET unset: skipped (tests/relay_loopback.sh runs it)");
+      return;
+    }
+    std::string error;
+    // Hosts on each replica, public; the walk from the entrance sees them all.
+    std::vector<std::unique_ptr<Endpoint>> hosts;
+    std::vector<std::string> codes;
+    for (int i = 0; i < 4; ++i) {
+      auto open = fleet->replicas[i % 2];
+      open.listing = net::RelayListing{.expansion = true,
+                                       .players = 1,
+                                       .max = 4,
+                                       .protocol = proto::kProtocolVersion,
+                                       .game = {2, 51},
+                                       .release = {0, 4, 0},
+                                       .name = std::format("Host{}", i)};
+      auto host = Endpoint::Host({"host"}, NextPort(), error, {}, open);
+      REQUIRE_MESSAGE(host, error);
+      codes.push_back(CodeOf(*host));
+      REQUIRE(Pump({host.get()}, [&](std::size_t, const auto &) {
+        return host->Relay()->listed == net::ListedState::Listed;
+      }));
+      hosts.push_back(std::move(host));
+    }
+    const auto front = fleet->front.address + ":" + std::to_string(fleet->front.port);
+    std::string why;
+    const auto listed = net::ListSessions({front}, 4000, &why);
+    INFO(why);
+    for (const auto &code : codes)
+      CHECK(std::ranges::any_of(listed, [&](const auto &e) { return e.code == code; }));
+    // Asked twice (the entrance and a replica of one fleet): each once.
+    const auto replica = fleet->replicas[0].address + ":" + std::to_string(fleet->replicas[0].port);
+    const auto twice = net::ListSessions({front, replica}, 4000, &why);
+    for (const auto &code : codes)
+      CHECK(std::ranges::count_if(twice, [&](const auto &e) { return e.code == code; }) == 1);
+  }
 }

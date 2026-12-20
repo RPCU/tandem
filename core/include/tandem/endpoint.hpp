@@ -1448,6 +1448,11 @@ public:
   // Host on a relay: another join code now (Relay()->codeSalt has a kept
   // one's new salt).
   void NewRelayCode() { m_session->NewRelayCode(); }
+  // Host on a relay: our session in its lobby list, with what it shows
+  // (none: private); the net thread says it again as players come and go.
+  void SetRelayListing(std::optional<net::RelayListing> listing) {
+    m_session->SetRelayListing(std::move(listing));
+  }
 
   void Leave(const std::string &reason = "left");
 

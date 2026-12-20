@@ -70,6 +70,45 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
                                      const std::vector<HostId> &ids, std::uint32_t timeoutMs,
                                      std::string *why = nullptr);
 
+// The lobby list (relay/internal/relay/lobby.go; docs/architecture/relay.md,
+// "The lobby list"): what the host of a public session tells its relay
+// (Announce, every refresh), and what the list shows of it. Nothing else
+// is listed: a session is listed only when its player chose "public".
+inline constexpr std::size_t kMaxListedName = 24; // bytes of UTF-8
+struct RelayListing {
+  bool expansion{}; // Phantom Liberty
+  // Players in the session (the host with them), and the most it takes.
+  std::uint8_t players{}, max{};
+  std::uint16_t protocol{};
+  std::array<std::uint8_t, 2> game{};    // the game's patch: 2.51 as {2, 51}
+  std::array<std::uint8_t, 3> release{}; // tandem's: 0.4.0 as {0, 4, 0}
+  std::string name;                      // the host's, kMaxListedName bytes at most
+  bool operator==(const RelayListing &) const = default;
+};
+// One public session of the list: its join code (joined the usual way,
+// JoinByCode), the relay's region label (its --region-name, else the
+// relay's name as configured), and its listing.
+struct ListedSession {
+  std::string code;
+  std::string region;
+  RelayListing listing;
+  bool operator==(const ListedSession &) const = default;
+};
+// Walks the lobby list of each relay ("name[:port]", the first and
+// tandem.ini's others): every page of every replica and region it leads
+// to (two redirects at most per page), `timeoutMs` in all; a session seen
+// twice (two relays of one world) is kept once. `why` (when given) says
+// what stopped a walk. Blocking: not for the net thread's loop.
+std::vector<ListedSession> ListSessions(const std::vector<std::string> &relays,
+                                        std::uint32_t timeoutMs, std::string *why = nullptr);
+// The host's listing as its relay last answered it.
+enum class ListedState : std::uint8_t {
+  Off,     // private (not asked to list), or taken off
+  Pending, // asked to list, not answered yet
+  Listed,  // in the list (shown while the session has a join code)
+  Refused, // the relay refused the listing (its name)
+};
+
 // A join code as a player typed it (any case, dashes and spaces, O for 0, I
 // or L for 1) -> its 6 characters; nullopt when it is not a code. The relay
 // applies the same rule (relay.NormalizeCode).
@@ -124,6 +163,9 @@ struct RelayOptions {
   std::optional<HostKey> hostKey;
   bool hostOpen{};
   std::optional<HostId> hostId;
+  // Host: a public session, listed in the lobby list (RelayLink::SetListing
+  // changes it in a session); none: private.
+  std::optional<RelayListing> listing;
   RelayTimes times;
   // Its name was looked up beforehand and not found (the plugin looks names
   // up off its net thread, tandem/lookup.hpp): the link fails at once with
@@ -169,6 +211,8 @@ struct RelayStatus {
   NatMapping nat{NatMapping::Unknown};
   // Host: our host ID's binding, as the relay last answered it.
   HostPresence hostBound{HostPresence::Unknown};
+  // Host: our session in the lobby list.
+  ListedState listed{ListedState::Off};
 
   bool operator==(const RelayStatus &) const = default;
 };

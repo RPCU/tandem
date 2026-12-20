@@ -53,7 +53,7 @@ public class TandemSettings {
   // (technical or rarely changed: plugin/src/config.hpp says each): `coop
   // settings` logs them, `coop set` changes them (the scenarios).
   public static func IniKeys() -> array<String> {
-    return ["link", "pings", "recorder", "relay", "code", "direct", "story", "quest_freeze", "scene_privacy", "time_host", "race_car"];
+    return ["link", "pings", "recorder", "relay", "code", "direct", "story", "quest_freeze", "scene_privacy", "time_host", "race_car", "lobby"];
   }
 
   // The rows the page shows now.

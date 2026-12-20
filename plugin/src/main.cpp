@@ -240,6 +240,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     }
     runtime.config = LoadConfig(files.config);
     runtime.directOn = runtime.config.direct;
+    runtime.lobbyPublic = runtime.config.lobbyPublic;
     runtime.codeSalt = runtime.config.codeSalt;
     runtime.config.commandFile = files.command;
     runtime.config.recentFile = files.recent;

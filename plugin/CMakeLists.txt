@@ -99,6 +99,7 @@ add_library(tandem SHARED
   src/revive_natives.cpp
   src/takedown_natives.cpp
   src/coop_natives.cpp
+  src/lobby_natives.cpp
   src/threads.cpp
   src/stall.cpp
   src/observer.cpp

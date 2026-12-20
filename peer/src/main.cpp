@@ -133,10 +133,12 @@
 
 #include "tandem/combat.hpp"
 #include "tandem/comms.hpp"
+#include "tandem/compat.hpp"
 #include "tandem/degraded.hpp"
 #include "tandem/endpoint.hpp"
 #include "tandem/hostworld.hpp"
 #include "tandem/interpolation.hpp"
+#include "tandem/lobby.hpp"
 #include "tandem/mods.hpp"
 #include "tandem/movement.hpp"
 #include "tandem/netcode.hpp"
@@ -358,6 +360,8 @@ struct Options {
   std::optional<tandem::net::RelayOptions> relay;
   // --host-invite: a host ID bound, but not open to a join by it.
   bool hostInvite{};
+  // --public: our session in the relay's lobby list (lobby = public).
+  bool lobbyPublic{};
   std::string code;
   // metro: board this long into the session, ride this long.
   int metroAtSeconds{5};
@@ -699,6 +703,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     the relay and told to guests (proto::HostCard), joinable\n"
          "                     by it unless --host-invite\n"
          "  --host-invite      host: with --host-key, not open to a join by the host ID\n"
+         "  --public           host: listed in the relay's lobby list (the co-op menu's\n"
+         "                     Public sessions), by our --name and players\n"
          "  --code CODE        join: the host's join code (needs --relay)\n"
          "  --mode M           mirror | ghost | front | drive | course | path | metro |\n"
          "                     watch | region | idle (default mirror)\n"
@@ -1605,6 +1611,10 @@ Options Parse(int argc, char **argv) {
       options.scene = true;
       continue;
     }
+    if (flag == "--public") {
+      options.lobbyPublic = true;
+      continue;
+    }
     if (flag == "--host-invite") {
       options.hostInvite = true;
       if (options.relay)
@@ -2461,6 +2471,8 @@ Options Parse(int argc, char **argv) {
     Usage("--relay-token needs --relay");
   if (options.relay)
     options.relay->code = options.code;
+  if (options.lobbyPublic && !options.check && (!options.host || !options.relay))
+    Usage("--public is a host's, with --relay");
   // An arm strike is made with that arm out.
   for (const std::string_view family : {"mantis", "gorilla", "monowire"})
     if (options.arms.empty() && options.strike.starts_with(family))
@@ -5963,7 +5975,28 @@ int main(int argc, char **argv) {
       missing.Resolve(kind, record, hint, from, nameOf(from), tandem::net::NowUs());
   };
 
+  // --public: the listing the relay has, again whenever the players change.
+  std::optional<tandem::net::RelayListing> listingSaid;
+  tandem::net::ListedState listedSaid = tandem::net::ListedState::Off;
   while (!g_stop) {
+    if (options.lobbyPublic && endpoint->IsHost()) {
+      const auto listing =
+          tandem::lobby::ListingOf(options.name, endpoint->Players().size(), tandem::kMaxPlayers,
+                                   {.protocol = options.protocol,
+                                    .game = tandem::lobby::GameOf(tandem::compat::kGamePatch),
+                                    .release = tandem::lobby::ReleaseOf(tandem::compat::Release())},
+                                   true);
+      if (!listingSaid || listingSaid->players != listing.players) {
+        endpoint->SetRelayListing(listing);
+        listingSaid = listing;
+      }
+      if (const auto status = endpoint->Relay(); status && status->listed != listedSaid) {
+        listedSaid = status->listed;
+        Log("relay: lobby list: {}", listedSaid == tandem::net::ListedState::Listed    ? "listed"
+                                     : listedSaid == tandem::net::ListedState::Refused ? "refused"
+                                                                                       : "pending");
+      }
+    }
     for (const auto &line : missing.TakeLog())
       Log("{}", line);
     for (const auto &notice : missing.TakeNotices(tandem::net::NowUs()))
