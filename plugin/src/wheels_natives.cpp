@@ -552,6 +552,11 @@ struct TandemWheels : Red::IScriptable {
         vehicle != 0, vehicle != 0 && OwnerOf(vehicle) == you, part, apart));
   }
   static float DentWait() { return vehiclecombat::kDentWait; }
+  // The bit of a vehicle's damage a pane of glass is said by, from its
+  // component's name (vehiclecombat::WindowBit); -1 for none.
+  static std::int32_t WindowBit(Red::CString component) {
+    return vehiclecombat::WindowBit(component.c_str());
+  }
 
   RTTI_IMPL_TYPEINFO(TandemWheels);
   RTTI_IMPL_ALLOCATOR();
@@ -756,6 +761,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(GridApart);
   RTTI_METHOD(DentStep);
   RTTI_METHOD(DentWait);
+  RTTI_METHOD(WindowBit);
 });
 
 namespace tandem::plugin::engine {

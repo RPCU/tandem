@@ -56,14 +56,18 @@ message changed, no version bump.
 
 - **The owner reads, everyone shows.** The game that owns a car reads how
   it stands four times a second (`Wheels.reds`, `SampleOwn`): its health
-  pool, the game's damage stage (fire), wreck, drowned, the flat tyre; and
+  pool, the game's damage stage (fire), wreck, drowned, the flat tyre, the
+  broken windows (each pane of its record whose component the engine's
+  glass break turned off, a bit per window, `vehiclecombat::WindowBit`;
+  research `vehicles.md` §13.404); and
   as the game reports them, its dents (`VehicleComponent.OnGridDestruction`,
   the 16-cell destruction grid) and every part that comes off
   (`OnVehicleOnPartDetached`). It sends `VehicleDamage` when something
   changed (health by 2 % or more); the session keeps the latest of each
   vehicle for late joiners and hashes it into the digests.
 - **Every copy the same way.** A copy's health pool follows (the game's
-  own smoke, then fire); flat tyres are popped (`ToggleBrokenTire`), the
+  own smoke, then fire); flat tyres are popped (`ToggleBrokenTire`), a
+  window's panes broken the game's way (`VehicleGlassDestructionEvent`), the
   parts detached (`DetachPart`), the grid set when it
   changed (`SetDestructionGridPointValues`: the points that give the
   owner's cells, `traffic.md`, "Dents"). Our car's dents and lost parts
@@ -81,8 +85,10 @@ message changed, no version bump.
   on a copy of a player's car is measured by our game (weapon, perks) and
   sent to the car's driver (`VehicleHit`), whose game applies it to the
   real car with our puppet as the instigator; a tyre our shot popped on the
-  copy is sent as that tyre. A shared world vehicle's damage and rams stay
-  `TrafficHit` (`traffic.md`); only its tyres travel as `VehicleHit`, and
+  copy is sent as that tyre, a window it broke there (the pane it hit, or
+  one newly broken) as that window. A shared world vehicle's damage and
+  rams stay `TrafficHit` (`traffic.md`); only its tyres and windows travel
+  as `VehicleHit`, and
   its owner answers with `VehicleDamage` (its health and wreck stay
   `TrafficStatus`'s), which also carries its dents and parts off as its
   owner's game reports them (`traffic.md`, "Dents").
@@ -326,10 +332,6 @@ Not built, in the order I would do them:
 
 - A vehicle nobody has had as their car (a quest's parked Basilisk) has no
   gunner seat to give: the seat is a player's car's.
-- Windows broken by a hit (the message carries them; no script reads a
-  vehicle's glass, which shatters in the engine's own physics: which pane a
-  hit broke is for the game to show, so a window broken on one screen
-  stays whole on the others).
 - Quickhacks on vehicles stay `VehicleHack` (`combat.md`); a remote
   driver's car-to-NPC rams by an AI car (a guest's Delamain) are the ride's
   game's like any car.

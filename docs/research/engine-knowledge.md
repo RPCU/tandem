@@ -274,6 +274,7 @@ found through this table, each number once.
 | 13.394 | An ad screen's pick and loop are native: a world node or a device's `AdvertisementWidgetComponent` names a group, the chosen ad and loop phase are not exposed | `devices.md` |
 | 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured | `story.md` |
 | 13.403 | A vehicle's guns aim at a world point the update sets; the Basilisk's turret is two animgraph variables | `vehicles.md` |
+| 13.404 | A pane of a vehicle's glass, broken: its component turned off (`0x1426D3F70`), a bit of the persistent state; scripts read it as the component's `IsEnabled` | `vehicles.md` |
 
 ## Top traps (one line each)
 
