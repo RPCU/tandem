@@ -283,6 +283,7 @@ found through this table, each number once.
 | 13.403 | A V's line's own clip without a scene: the facial mixer slot's fields and per-frame time, `entSceneAnimSetEvent`'s null target (every animated component), the clip names and English set in the scene's screenplay and player actors, the lipmap's path | `story.md` |
 | 13.404 | A dialog line the scene system voices (`0x142eebc50`, 2891796383) is a `gameaudioeventsDialogLine` appended to its speaker's event queue (entity +0xD8): a `cb func` on the speaker hears every line, a voiceset's or a chat's too | `story.md` |
 | 13.405 | Where a scene runs its own quest nodes: `scnQuestNode`'s slot +0x148 (`0x142e24ba0`, 3646963829 on 2.51) calls the embedded node's +0x168 past `ExecuteNode`; the scene node hook reads a checkpoint's `pointOfNoReturn` there (Phantom Liberty's, `q307_01_pickup.scene` node 617, behind two choices) | `story.md` |
+| 13.406 | Why deleting a car someone had just left froze the game: `RemoveEntity` disposes of it on the caller's thread, §13.157's double detach beside the scene's detach phase (§13.6's freeze); removed only on the game thread's frame through the dispose gate, nobody in it for 5 s | `vehicles.md` |
 
 ## Top traps (one line each)
 
