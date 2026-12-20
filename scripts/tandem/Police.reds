@@ -1487,7 +1487,7 @@ public class TandemPolice {
       ArrayPop(crew);
     }
     let heat = this.HeatData(stage);
-    let range = IsDefined(heat) ? heat.RoadblockadeSpawnRange() : new Vector2(0.0, 0.0);
+    let range = IsDefined(heat) ? heat.RoadblockadeSpawnRange() : Vector2(0.0, 0.0);
     this.m_roadblockFrom = car.GetWorldPosition();
     this.m_roadblockForward = car.GetWorldForward();
     this.m_roadblockOrigin = TandemTrafficRules.RoadblockOrigin(this.m_roadblockFrom, this.m_roadblockForward, range.X, range.Y);
@@ -1547,7 +1547,7 @@ public class TandemPolice {
   // its crew get out.
   private func SetRoadblock(car: ref<TandemPoliceCar>, vehicle: ref<VehicleObject>, point: Vector4, way: Vector4, aboard: Int32) -> Void {
     GameInstance.GetPreventionSpawnSystem(this.m_game).InterruptAllActionAndCommands(vehicle);
-    let at = new Vector4(point.X, point.Y, point.Z + 0.3, 1.0);
+    let at = Vector4(point.X, point.Y, point.Z + 0.3, 1.0);
     let turn = Vector4.ToRotation(way);
     let placed = TandemVehicles.Teleport(this.m_game, vehicle, at, turn);
     car.placePending = !placed;

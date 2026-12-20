@@ -360,7 +360,7 @@ public class TandemScenes {
   private func HostGrip(key: Uint64, holder: ref<GameObject>, item: ref<ItemObject>, leftHand: Bool) -> Void {
     let puppet = holder as ScriptedPuppet;
     let slots = IsDefined(puppet) ? puppet.GetSlotComponent() : null;
-    let hand = new WorldTransform();
+    let hand = WorldTransform();
     if !IsDefined(slots) || !slots.GetSlotTransform(leftHand ? n"LeftHand" : n"RightHand", hand) {
       return;
     }
@@ -826,7 +826,7 @@ public class TandemScenes {
   private func ApplyGrip(held: ref<TandemSceneHeld>, body: ref<GameObject>, item: ref<ItemObject>) -> Void {
     let puppet = body as ScriptedPuppet;
     let slots = IsDefined(puppet) ? puppet.GetSlotComponent() : null;
-    let hand = new WorldTransform();
+    let hand = WorldTransform();
     let root = this.GripRoot(item);
     if !IsDefined(slots) || !IsDefined(root) || !slots.GetSlotTransform(held.left ? n"LeftHand" : n"RightHand", hand) {
       held.gripTries -= 1;
@@ -850,7 +850,7 @@ public class TandemScenes {
       }
       return;
     }
-    root.SetLocalTransform(new Vector4(grip.x, grip.y, grip.z, 1.0), new Quaternion(grip.i, grip.j, grip.k, grip.r));
+    root.SetLocalTransform(Vector4(grip.x, grip.y, grip.z, 1.0), Quaternion(grip.i, grip.j, grip.k, grip.r));
     held.gripSet = true;
     TandemNative.Log(s"scene: prop \(held.prop) set to the host's grip (\(grip.off) m off before)");
   }

@@ -58,7 +58,7 @@ public abstract class TandemVehicles {
   // mount is let go once it is over (TandemSeats.EndMove).
   public static func ExitSeat(game: GameInstance, body: ref<GameObject>, car: ref<VehicleObject>, slot: CName) -> Void {
     TandemVehicles.OpenDoor(car, slot);
-    GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, body, false, new Vector4(0.0, 0.0, 0.0, 0.0), new Quaternion(0.0, 0.0, 0.0, 1.0), n"default");
+    GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, body, false, Vector4(0.0, 0.0, 0.0, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0), n"default");
   }
 
   public static func OpenDoor(car: ref<VehicleObject>, slot: CName) -> Void {

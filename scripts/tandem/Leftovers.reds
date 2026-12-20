@@ -171,7 +171,7 @@ public class TandemLeftovers {
     let seats: array<wref<VehicleSeat_Record>>;
     VehicleComponent.GetSeats(game, vehicle, seats);
     for seat in seats {
-      let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), id, new MountingSlotId(seat.SeatName()));
+      let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), id, MountingSlotId(seat.SeatName()));
       if EntityID.IsDefined(info.childId) {
         return true;
       }
