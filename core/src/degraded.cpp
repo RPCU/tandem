@@ -99,6 +99,8 @@ constexpr Info kCatalogue[] = {
     {"look not received", Degraded, Fallback,
      "a player sent no look: a stand-in body (the mock player's case)"},
     {"stand-in look", Degraded, Fallback, "a player's look could not be put on: a stand-in body"},
+    {"johnny look", Degraded, Fallback,
+     "a player playing as Johnny shows its V: Johnny's body could not be built"},
     {"partner call", Degraded, Fallback,
      "the call of a partner could not be placed on the phone: their request is a notice and hints "
      "only"},

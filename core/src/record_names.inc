@@ -101,6 +101,7 @@
 {0x1633827032ull, "AttachmentSlots.Outfit"},
 {0x1645c90f0full, "Attitudes.Group_Player"},
 {0x165cc6be64ull, "Items.Coat_01_basic_03"},
+{0x16827d443full, "Character.TandemJohnny"},
 {0x169a6b8c4dull, "BaseStatusEffect.Blind"},
 {0x169ecfa970ull, "Condition.FriendlyFire"},
 {0x16b815f4d1ull, "Items.Pants_08_rich_01"},

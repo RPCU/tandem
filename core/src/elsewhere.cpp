@@ -20,6 +20,21 @@ bool LeavesBody(proto::Place place) {
   return place == proto::Place::Cyberspace || place == proto::Place::Braindance;
 }
 
+bool WearsJohnny(proto::Place place, std::uint8_t flags) {
+  return place == proto::Place::Johnny && (flags & proto::kElsewhereMoved) == 0;
+}
+
+JohnnyStep JohnnyStepOf(bool wears, bool shown, float leaving) {
+  const bool isLeaving = leaving >= 0.f; // NaN: not leaving
+  if (wears)
+    return !shown ? JohnnyStep::Wear : isLeaving ? JohnnyStep::Stay : JohnnyStep::Keep;
+  if (!shown)
+    return JohnnyStep::Keep;
+  if (!isLeaving)
+    return JohnnyStep::GlitchOut;
+  return leaving >= kJohnnyLeaveSeconds ? JohnnyStep::BackToV : JohnnyStep::Keep;
+}
+
 proto::Elsewhere Sanitized(proto::Elsewhere state) {
   if (state.place > proto::Place::Other)
     state.place = proto::Place::City;
