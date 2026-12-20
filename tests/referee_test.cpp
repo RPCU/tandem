@@ -1539,7 +1539,20 @@ TEST_CASE("referee: rates, sizes and values") {
       proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = kSecond + 2, .flags = proto::kShotAtMelee},
       kSecond, kSecond);
   CHECK(Rules(guest).empty());
-  guest.Received(1, proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = kSecond + 1, .flags = 8},
+  // One its owner's sweep decided (v55): known, with the melee flag only.
+  guest.Received(1,
+                 proto::NpcShotAt{.player = 2,
+                                  .npc = 1,
+                                  .timeUs = kSecond + 3,
+                                  .flags = proto::kShotAtMelee | proto::kShotAtLanded},
+                 kSecond, kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(
+      1,
+      proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = kSecond + 4, .flags = proto::kShotAtLanded},
+      kSecond, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+  guest.Received(1, proto::NpcShotAt{.player = 2, .npc = 1, .timeUs = kSecond + 1, .flags = 16},
                  kSecond, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
   // A V's ricochet and its charge: a real place, a known step.

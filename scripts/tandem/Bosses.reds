@@ -758,10 +758,11 @@ public class TandemBosses {
   }
 
   // Owner: a paired animation of the boss with a V's puppet (a workspot both
-  // are in, within 3 m). A boss's grab of that V is played on its game (its
-  // proxy's half and its V's, which the puppet shows by its pose stream:
-  // fpp-poses.md, "A pair with an NPC"); a pair played here instead is not
-  // that game's (bosses.md, limit "a boss's grab"): said, once a fight.
+  // are in, within 3 m). A boss's grab of that V decided here holds the
+  // puppet in our boss's pair (Grabs.reds), that V's game playing its V's
+  // half (which the puppet shows by its pose stream: fpp-poses.md, "A pair
+  // with an NPC"); any other pair played here is not that game's (bosses.md,
+  // "A boss's grab"): said, once a fight.
   private func Paired(body: ref<TandemBossBody>, npc: ref<NPCPuppet>, system: ref<TandemSystem>) -> Void {
     if body.fellBack {
       return;
@@ -770,10 +771,13 @@ public class TandemBosses {
     if !spots.IsActorInWorkspot(npc) {
       return;
     }
+    let shots = TandemShots.Of(this.m_game);
+    let grabs = IsDefined(shots) ? shots.Grabs() : null;
     let players = system.PuppetPlayers();
     for p in players {
       let puppet = system.PuppetOf(p);
-      if IsDefined(puppet) && Vector4.Distance(puppet.GetWorldPosition(), npc.GetWorldPosition()) < TandemBossRules.PairedWithin() && spots.IsActorInWorkspot(puppet) {
+      let ours = IsDefined(puppet) && IsDefined(grabs) && grabs.Holds(puppet.GetEntityID());
+      if IsDefined(puppet) && !ours && Vector4.Distance(puppet.GetWorldPosition(), npc.GetWorldPosition()) < TandemBossRules.PairedWithin() && spots.IsActorInWorkspot(puppet) {
         body.fellBack = true;
         TandemDegraded.Fallback("boss state", s"npc \(body.npc) (\(TandemNames.Of(body.record))) plays a paired animation with player \(p)'s puppet: only on our game");
         return;

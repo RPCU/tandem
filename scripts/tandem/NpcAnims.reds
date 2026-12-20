@@ -493,6 +493,15 @@ public class TandemSpot {
     if path == this.path {
       return; // that one failed: not again until it changes
     }
+    // In a pair of the game's own (a boss's grab this game plays with its V:
+    // Grabs.reds), whose owner's half is what was sent: kept in it, never
+    // broken by the owner's half played alone.
+    let info = GameInstance.GetWorkspotSystem(game).GetExtendedInfo(body);
+    if IsDefined(info) && info.playingSyncAnim {
+      this.path = path;
+      TandemNative.Log(s"\(label) plays a pair of this game's own: kept in it (its owner's workspot \(path) not played)");
+      return;
+    }
     // Its owner's NPC walks to its spot inside the workspot: entered at
     // once, the copy sat down where the owner was still walking (4.7 m off,
     // kabuki-market 2026-11-27). Entered once the owner has stood still 1 s.
