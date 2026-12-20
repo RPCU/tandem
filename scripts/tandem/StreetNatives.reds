@@ -200,6 +200,10 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func StaysInOurTraffic(crowd: Bool, managed: Bool, takerDrivesIt: Bool) -> Bool
   public static native func DrivesOn(flags: Int32, remote: Bool) -> Bool
   public static native func RetireStep(own: Bool, defined: Bool, managed: Bool, seated: Bool, claimed: Bool, mounted: Bool) -> Int32
+  // A body someone sat in, left over by a session (Leftovers.reds): 0
+  // removed, else why it stays, and those words.
+  public static native func LeftoverStep(gate: Bool, occupied: Bool, leaving: Bool, freeFor: Float, held: Bool, inView: Bool, distance: Float) -> Int32
+  public static native func LeftoverWhy(step: Int32) -> String
   public static native func CarFlags(driver: Bool, remote: Bool, prevention: Bool, destroyed: Bool, siren: Bool, lit: Bool, panic: Bool, abandoned: Bool) -> Int32
   public static native func AttackFlags(attackType: String) -> Int32
 }

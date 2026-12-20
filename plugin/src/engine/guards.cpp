@@ -1002,6 +1002,8 @@ bool DisposeAllowed(void *entity, bool attachedOnly) {
   return !busy;
 }
 
+bool DisposeGateOn() { return g_gateOn.load(std::memory_order_relaxed); }
+
 bool EntityDetached(void *entity) {
   if (!entity || !g_gateOn.load(std::memory_order_relaxed))
     return false;

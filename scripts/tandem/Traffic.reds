@@ -501,6 +501,18 @@ public class TandemTraffic {
     this.m_removed = 0;
   }
 
+  // The session is over (TandemSystem.EndSession, after End): the bodies
+  // kept for reuse because someone sat in them, off our list, to be removed
+  // once settled (Leftovers.reds).
+  public func TakeRetired() -> array<EntityID> {
+    let bodies: array<EntityID>;
+    for retired in this.m_retired {
+      ArrayPush(bodies, retired.body);
+    }
+    ArrayClear(this.m_retired);
+    return bodies;
+  }
+
   public func Count() -> Int32 {
     return ArraySize(this.m_cars);
   }

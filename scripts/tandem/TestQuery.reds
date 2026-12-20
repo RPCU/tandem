@@ -56,6 +56,10 @@
 //                         the first remote player's car copy here: stock,
 //                         "primary R,G,B [secondary R,G,B] [lights HUE]",
 //                         "unique RECORD"; none: no such car
+//   leftovers [removed|why]  the bodies someone sat in a session left over,
+//                         waiting (Leftovers.reds); removed: how many went
+//                         since the test reset; why: what keeps the first
+//                         (none: no body waits)
 //   attitude group NAME   "V a/b puppet c/d": the group's relation to V's
 //                         group / V's to it, then to the first puppet's
 //                         group / its to it (the engine's group table;
@@ -282,6 +286,8 @@ public class TandemTestQuery {
       if IsDefined(devices) {
         value = devices.Query(arg, words[4]);
       }
+    } else if Equals(what, "leftovers") {
+      value = system.Leftovers().Query(arg);
     } else if Equals(what, "summons") {
       let summons = system.Summons();
       if IsDefined(summons) {

@@ -14,6 +14,12 @@ public abstract class TandemRideCommands {
       }
       return true;
     }
+    if Equals(command, "leftovers") {
+      // (test, Leftovers.reds) the bodies someone sat in a session left
+      // over, and why each stays.
+      TandemNative.Log(system.Leftovers().Report());
+      return true;
+    }
     if Equals(command, "vehicle seats") {
       // (test) each seat of every car copy of the others: its slot read or
       // not, and who sits in it.

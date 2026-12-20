@@ -194,6 +194,9 @@ constexpr Info kCatalogue[] = {
     {"body not hidden", Degraded, Fallback,
      "a body of ours held back was not hidden (a scene request pending on it for 10 s, or 512 "
      "waiting): it may show again"},
+    {"car left behind", Degraded, Fallback,
+     "a car someone sat in during the session could not be removed safely: it stays where it "
+     "stood until a save loads"},
     // The engine's world state (engine/worldstate.cpp), then its fallback.
     {"world nodes", Degraded, State,
      "a guest in the host's world keeps its own story's world nodes and prefab variants (a "

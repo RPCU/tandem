@@ -609,11 +609,10 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
   vehicle gone, the session over: a placed car of our own world, a body
   kept for reuse) or taken by a player (its car from then on,
   `Wheels.reds`). A body kept for reuse keeps its "someone sat in it" mark
-  through the reuse (never deleted, engine `vehicles.md` §13.101), and one
-  with anyone mounted in it is kept. Such bodies outlive the session where
-  they last stood, a lane included, driverless: left until a load, since
-  deleting a body someone sat in waits for §13.101's design to be proven
-  in game. At the session's end a car of ours
+  through the reuse (never deleted in a session, engine `vehicles.md`
+  §13.101), and one with anyone mounted in it is kept. At the session's
+  end such bodies are left over and go once settled and out of sight
+  ("Left over", below). At the session's end a car of ours
   stopped for a partner on foot drives on, and every body the session held
   kinematic gets its physics back (`TandemVehicleMoves.TickHeld`).
 - At zero the owner's vehicle explodes the game's way. On the others the
@@ -630,6 +629,45 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
   instigator the owner applied the damage with (the offender's puppet),
   so the owner's V is not blamed for a car a guest blew up. The heat is
   the offender's game's (its own hit on the proxy; `police.md`).
+
+## Left over
+
+A body of ours someone sat in outlives its session: a partner's car copy
+its puppet drove or rode in (a summoned car's old copy too, `garage.md`),
+a street proxy kept for reuse because someone sat in it. Built
+2026-12-20 (`scripts/tandem/Leftovers.reds`, not run in game): at the
+session's end the street's kept bodies (`TandemTraffic.TakeRetired`) and,
+from the tick out of a session, the parked copies (`LeaveParked`, a
+leaving puppet's car parked a few frames after its body went) are ours to
+remove. Each goes the way the game lets a parked car it no longer needs
+go, once (`traffic::LeftoverStep`, in this order):
+
+- nobody in it by any account: a remote player's puppet seated, our V, the
+  vehicle's own count, a mount in any of its seats, a stale one whose body
+  is gone included;
+- no leaving player's body still there;
+- nobody in it for 5 s (`kLeftoverFreeSeconds`; a car copy deleted 0.3 s
+  after an unmount froze the game);
+- not held kinematic;
+- out of our camera's view beyond 40 m, or beyond 120 m whatever the view
+  (`kLeftoverNear`, `kLeftoverFar`);
+- the dispose gate on.
+
+Its deletion is the plugin's, never a script tick's: Codeware's
+`DeleteEntity` disposes of the entity at once on its caller's thread, and
+from a script tick beside the scene's detach phase the scene detached it
+twice, the freeze that kept these bodies until a load (engine
+`vehicles.md` §13.6, explained in §13.396). The sweep (four times a
+second, in a session or out) hands a settled body to
+`TandemWheels.RemoveLeftover`; on the game thread's frame, one body a frame,
+the dispose gate's read (attached, no scene request pending, outside the
+detach phase) and no teleport of ours queued, the script looks again
+(`TandemLeftovers.RemoveNow`: anyone in it, a player leaving, or no longer
+its answer, and it stays) and deletes it. The dispose gate off: it stays
+where it stood until a load (`car left behind`, said once a body); refused
+by its scene 600 frames running, the same, and the sweep hands it again
+12 s on. `tools/game.sh cmd leftovers`: each and why it stays; `test query
+leftovers [removed|why]`; scenario `leftover-cars`.
 
 ## Dents
 
@@ -688,7 +726,7 @@ clean on the others', its health alone shared (smoke, then fire).
 | the owner vanishes                                                              | frozen cars                                                                    | the session ends on the 5 s timeout; proxies go with it, our crowd and traffic come back                                                                                                                                                        |
 | a guest vanishes in a car it took                                               | —                                                                              | it was its car: it stays parked with its puppet's car copy, as any car of a player that left                                                                                                                                                    |
 | a guest vanishes mid-claim                                                      | a car nobody drives                                                            | the claim was granted or not; if granted the body is its (parked) car, if not nothing changed                                                                                                                                                   |
-| a proxy that had an occupant must go                                            | a crash (engine-knowledge §13.6)                                               | never deleted: kept out of range and reused for the next vehicle of its record                                                                                                                                                                  |
+| a proxy that had an occupant must go                                            | a crash (engine-knowledge §13.6)                                               | never deleted in the session: kept out of range and reused for the next vehicle of its record; at its end removed once settled and out of sight, on the game thread's frame through the dispose gate ("Left over")                              |
 | a guest owner's spawn or removal lost                                           | a car missing for its linked players, or a ghost                               | its vehicles are hashed into the `OwnedDigest` with its NPCs; twice different, it sends its whole set (`TrafficSet` from the guest, its spawns, statuses)                                                                                       |
 | a hand-over step lost                                                           | a car nobody runs, or run twice                                                | one owner at every moment (the host moves it when the giver's state arrives); each step retried 3 times; a repeated state is answered with the same `Done`                                                                                      |
 | the receiver cannot run it, or leaves mid hand-over                             | a frozen car, or one handed and refused in a loop                              | back to its giver, left alone 5 s; with no giver to take it back it goes for everyone (`TrafficGone` away); a receiver that vanished is an owner that vanished                                                                                  |

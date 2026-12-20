@@ -321,6 +321,31 @@ bool DrivesOn(std::int32_t flags, bool remote);
 // (§13.6; not one being taken); else deleted.
 enum class Retire : std::uint8_t { Leave = 0, Reuse = 1, Delete = 2 };
 Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted);
+// A body someone sat in, left over by a session (a partner's car copy, a
+// proxy kept for reuse; traffic.md, "Left over"): removed once settled and
+// out of sight. In order: someone in it (by any account, a stale mount
+// included), a leaving player's body still there, nobody in it for less
+// than kLeftoverFreeSeconds (a car copy deleted 0.3 s after an unmount froze
+// the game: research vehicles.md §13.6, §13.101), held kinematic, in our
+// camera's view within kLeftoverFar or within kLeftoverNear at all, the
+// dispose gate off (its removal waits for a quiet scene, §13.157: without
+// it the body stays); else removed.
+enum class Leftover : std::uint8_t {
+  Remove = 0,
+  Occupied = 1,
+  Leaving = 2,
+  Unsettled = 3,
+  Held = 4,
+  Seen = 5,
+  NoGate = 6,
+};
+inline constexpr float kLeftoverFreeSeconds = 5.f;
+inline constexpr float kLeftoverNear = 40.f;
+inline constexpr float kLeftoverFar = 120.f;
+Leftover LeftoverStep(bool gate, bool occupied, bool leaving, float freeFor, bool held, bool inView,
+                      float distance);
+// Its words for a log ("" for Remove).
+const char *LeftoverWhy(Leftover step);
 
 // What a vehicle says of itself (TrafficSpawn, TrafficStatus flags): 1 no
 // driver (and not driven remotely), 2 police, 4 a wreck, 16 its siren, 32

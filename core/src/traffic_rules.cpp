@@ -228,6 +228,43 @@ Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claime
   return Retire::Delete;
 }
 
+Leftover LeftoverStep(bool gate, bool occupied, bool leaving, float freeFor, bool held, bool inView,
+                      float distance) {
+  if (occupied)
+    return Leftover::Occupied;
+  if (leaving)
+    return Leftover::Leaving;
+  if (!(freeFor >= kLeftoverFreeSeconds))
+    return Leftover::Unsettled;
+  if (held)
+    return Leftover::Held;
+  if (!(distance >= kLeftoverNear) || (inView && distance < kLeftoverFar))
+    return Leftover::Seen;
+  if (!gate)
+    return Leftover::NoGate;
+  return Leftover::Remove;
+}
+
+const char *LeftoverWhy(Leftover step) {
+  switch (step) {
+  case Leftover::Remove:
+    return "";
+  case Leftover::Occupied:
+    return "someone in it";
+  case Leftover::Leaving:
+    return "a leaving player's body still there";
+  case Leftover::Unsettled:
+    return "nobody in it for less than 5 s";
+  case Leftover::Held:
+    return "held kinematic";
+  case Leftover::Seen:
+    return "in our sight";
+  case Leftover::NoGate:
+    return "the dispose gate is off";
+  }
+  return "?";
+}
+
 std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed, bool siren,
                       bool lit, bool panic, bool abandoned) {
   std::int32_t flags = 0;
