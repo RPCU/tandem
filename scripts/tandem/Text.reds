@@ -1008,7 +1008,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Settings-Campaign-Open", "open to friends");
     this.Text("Tandem-Settings-Campaign-Invite", "invite only");
     this.Text("Tandem-Settings-Campaign-Closed", "closed");
-    this.Text("Tandem-Settings-About-Campaign", "A save you host from the co-op menu is a co-op campaign. Whenever you go on with it, alone or not: open to friends hosts it as it loads, friends drop in with your join code (with a relay token, the same code every session); invite only hosts it with a new code each session, for the friends you send it to; closed plays it alone until Co-op, Host this game");
+    this.Text("Tandem-Settings-About-Campaign", "A save you host from the co-op menu is a co-op campaign. Whenever you go on with it, alone or not: open to friends hosts it as it loads, friends drop in with your join code (the same code every session); invite only hosts it with a new code each session, for the friends you send it to; closed plays it alone until Co-op, Host this game");
   }
 }
 
@@ -1686,6 +1686,6 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Settings-Campaign-Open", "ouverte aux amis");
     this.Text("Tandem-Settings-Campaign-Invite", "sur invitation");
     this.Text("Tandem-Settings-Campaign-Closed", "fermée");
-    this.Text("Tandem-Settings-About-Campaign", "Une sauvegarde que vous hébergez depuis le menu coop est une campagne coop. Chaque fois que vous la reprenez, seul ou non : ouverte aux amis l'héberge dès le chargement, vos amis vous rejoignent avec votre code d'invitation (avec un jeton de relais, le même code à chaque session) ; sur invitation l'héberge avec un nouveau code à chaque session, pour les amis à qui vous l'envoyez ; fermée la joue seul jusqu'à Coop, Héberger cette partie");
+    this.Text("Tandem-Settings-About-Campaign", "Une sauvegarde que vous hébergez depuis le menu coop est une campagne coop. Chaque fois que vous la reprenez, seul ou non : ouverte aux amis l'héberge dès le chargement, vos amis vous rejoignent avec votre code d'invitation (le même code à chaque session) ; sur invitation l'héberge avec un nouveau code à chaque session, pour les amis à qui vous l'envoyez ; fermée la joue seul jusqu'à Coop, Héberger cette partie");
   }
 }

@@ -505,7 +505,9 @@ pause menu's New join code since 2026-11-19.)
   host is unreachable or refuses it, and plays on in its own world), the
   online state of a host joined by address alone (it has no host ID
   unless it hosts on a relay), options (max
-  players), a lobby list, the entry's place in the list (appended after
-  the menu's own items: an insertion would need a wrap of the overloaded
-  `AddMenuItem`). Labels are keyed texts (`strings.md`, done 2026-11-19);
+  players), a lobby list. The entry's place (done, not run in game): right
+  after the game's Load game in the main and pause menus, by a wrap of
+  `gameuiMenuItemListGameController.AddMenuItem`'s event overload (Load
+  game's `OnSwitchToLoadGame`); last, as before, in a menu that lists no
+  Load game. Labels are keyed texts (`strings.md`, done 2026-11-19);
   `coop pick TEXT` matches a label in the game's language or in English.

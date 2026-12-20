@@ -150,5 +150,6 @@ dialogWidgetGameController < InteractionUIBase < inkHUDGameController < inkGameC
 gameDestructibleSpotsSystem < worldIDestructibleSpotsSystem < IGameSystem < IScriptable
 gameuiInGameMenuGameController < gameuiBaseMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiInventoryGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+gameuiMenuItemListGameController < gameuiSaveHandlingController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiVehicleShopGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 hudCarRaceController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

@@ -1187,6 +1187,44 @@ public class TandemCoopMenu {
   }
 }
 
+// ---- the co-op entry's place (both menus) ----
+
+// The game's menus list their items through AddMenuItem: our root items go
+// right after its Load game (both overloads are the game's own; the one
+// with an event is Load game's), not after Exit. A menu that lists no Load
+// game (no save yet) gets them last, as before (TandemPlaced false).
+@addField(gameuiMenuItemListGameController)
+private let m_tandemAfterLoad: array<ref<TandemMenuItem>>;
+
+@addField(gameuiMenuItemListGameController)
+private let m_tandemPlaced: Bool;
+
+@addMethod(gameuiMenuItemListGameController)
+protected func TandemPlaceAfterLoad(items: array<ref<TandemMenuItem>>) -> Void {
+  this.m_tandemAfterLoad = items;
+  this.m_tandemPlaced = false;
+}
+
+// Whether they went after Load game; either way they are pending no more.
+@addMethod(gameuiMenuItemListGameController)
+protected func TandemPlaced() -> Bool {
+  ArrayClear(this.m_tandemAfterLoad);
+  return this.m_tandemPlaced;
+}
+
+// game thread only: a menu controller's list, built by its own
+// PopulateMenuItemList on the UI's tick (no entity, no job).
+@wrapMethod(gameuiMenuItemListGameController)
+protected final func AddMenuItem(const label: script_ref<String>, spawnEvent: CName) -> Void {
+  wrappedMethod(label, spawnEvent);
+  if Equals(spawnEvent, n"OnSwitchToLoadGame") && !this.m_tandemPlaced && ArraySize(this.m_tandemAfterLoad) > 0 {
+    for item in this.m_tandemAfterLoad {
+      this.m_menuListController.PushData(item);
+    }
+    this.m_tandemPlaced = true;
+  }
+}
+
 // ---- the main menu ----
 
 @addField(SingleplayerMenuGameController)
@@ -1230,15 +1268,21 @@ protected cb func OnUninitialize() -> Bool {
 @wrapMethod(SingleplayerMenuGameController)
 private func PopulateMenuItemList() -> Void {
   let root = !IsDefined(this.m_tandem) || Equals(this.m_tandem.page, TandemCoopPage.Root);
-  if root {
-    wrappedMethod();
-  }
   if !IsDefined(this.m_tandem) {
+    wrappedMethod();
     return;
   }
   this.m_tandem.Build(this.m_savesCount, false);
-  for item in this.m_tandem.items {
-    this.m_menuListController.PushData(item);
+  if root {
+    // The co-op entry after the game's Load game (AddMenuItem below), or
+    // last when the game lists no Load game.
+    this.TandemPlaceAfterLoad(this.m_tandem.items);
+    wrappedMethod();
+  }
+  if !root || !this.TandemPlaced() {
+    for item in this.m_tandem.items {
+      this.m_menuListController.PushData(item);
+    }
   }
   this.m_menuListController.Refresh();
   if !root {
@@ -1860,16 +1904,22 @@ protected cb func OnUninitialize() -> Bool {
 @wrapMethod(PauseMenuGameController)
 private func PopulateMenuItemList() -> Void {
   let root = !IsDefined(this.m_tandem) || Equals(this.m_tandem.page, TandemCoopPage.Root);
-  if root {
-    wrappedMethod();
-  }
   let system = this.CoopSystem();
   if !IsDefined(this.m_tandem) || !IsDefined(system) {
+    if root {
+      wrappedMethod();
+    }
     return;
   }
   this.m_tandem.Build(0, system.InSession());
-  for item in this.m_tandem.items {
-    this.m_menuListController.PushData(item);
+  if root {
+    this.TandemPlaceAfterLoad(this.m_tandem.items);
+    wrappedMethod();
+  }
+  if !root || !this.TandemPlaced() {
+    for item in this.m_tandem.items {
+      this.m_menuListController.PushData(item);
+    }
   }
   this.m_menuListController.Refresh();
   if !root {
