@@ -214,6 +214,31 @@ TEST_CASE("a vehicle at rest leaves the stream, says where it stopped, and is ke
   CHECK(budget.Pick(cars, viewers).size() == 1);
 }
 
+TEST_CASE("a vehicle at rest is said again at once when its lamps, horn or doors change") {
+  traffic::Budget budget;
+  const std::vector<proto::Vec3> viewers{{0, 0, 0}};
+  std::vector<traffic::Car> cars{CarAt(1, 10)};
+  cars[0].velocity = {};
+  budget.Pick(cars, viewers);
+  budget.Pick(cars, viewers);
+  CHECK(budget.Pick(cars, viewers).empty()); // at rest, said
+  // Its brake lamps light at a red light: said, with them.
+  cars[0].lamps = proto::kTrafficBrake;
+  const auto lit = budget.Pick(cars, viewers);
+  REQUIRE(lit.size() == 1);
+  CHECK(lit[0].lamps == proto::kTrafficBrake);
+  CHECK(traffic::Unpack(lit[0]).lamps == proto::kTrafficBrake);
+  CHECK(budget.Pick(cars, viewers).empty());
+  // Its driver opens the front left door: said again.
+  cars[0].lamps |= proto::kTrafficDoorOpen << 0;
+  CHECK(budget.Pick(cars, viewers).size() == 1);
+  // Bits nobody knows never leave.
+  cars[0].lamps = 0x8000 | proto::kTrafficHorn;
+  const auto horn = budget.Pick(cars, viewers);
+  REQUIRE(horn.size() == 1);
+  CHECK(horn[0].lamps == proto::kTrafficHorn);
+}
+
 TEST_CASE("the owner's vehicles reach the guests, a late joiner too, with who sits in them") {
   const auto port = NextPort();
   std::string error;

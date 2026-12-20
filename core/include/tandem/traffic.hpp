@@ -30,6 +30,7 @@ struct Car {
   proto::Vec3 position;
   proto::Quat orientation;
   proto::Vec3 velocity;
+  std::uint16_t lamps{}; // proto::kTraffic{Brake,...,DoorOpen}
 };
 
 proto::TrafficEntry Pack(const Car &car);
@@ -50,7 +51,8 @@ inline constexpr float kRestSpeed = 0.15f;
 // nearest to a player go every round and the others take turns in what is
 // left, so a far car is refreshed less often but never starved. Cars at
 // rest are sent once when they stop, then once every `kRestEvery` rounds
-// (the State channel may have lost the last one).
+// (the State channel may have lost the last one), and at once when their
+// lamps, horn or doors change.
 class Budget {
 public:
   static constexpr std::uint32_t kRestEvery = 20; // 2 s at 10 Hz
@@ -70,6 +72,7 @@ private:
     proto::Vec3 position;
     std::uint32_t round{};
     bool resting{};
+    std::uint16_t lamps{};
   };
   std::map<proto::TrafficId, Said> m_said;
   std::uint32_t m_round{};
@@ -329,4 +332,17 @@ std::int32_t CarFlags(bool driver, bool remote, bool prevention, bool destroyed,
                       bool lit, bool panic, bool abandoned);
 // Our hit on a proxy (gamedataAttackType's name): 2 a blast, 4 melee, 0 else.
 std::int32_t AttackFlags(std::string_view attackType);
+
+// Lamps, horn and doors (TrafficEntry::lamps; traffic.md, "Lamps, horn and
+// doors"). What one of ours shows now: `engine` the lamps its engine lit
+// (kTrafficBrake | kTrafficReverse | kTrafficBlink*, as the plugin reads
+// them; < 0 when it cannot: none), its horn sounding (`hornOn`: its own
+// component's, a quest's or a player's honk; `sinceHorn`: seconds since the
+// crowd's traffic last honked it, < 0 never), `doors` one bit per open door
+// (1 << EVehicleDoor, six).
+inline constexpr float kHornHeld = 1.f; // a traffic honk shown this long
+std::int32_t CarLamps(std::int32_t engine, bool hornOn, float sinceHorn, std::int32_t doors);
+// A proxy's: what turns between the word it shows (`before`) and its
+// owner's (`after`) for the bits of `mask`: 1 on, -1 off, 0 the same.
+std::int32_t LampTurn(std::int32_t before, std::int32_t after, std::int32_t mask);
 } // namespace tandem::traffic

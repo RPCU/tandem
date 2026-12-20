@@ -99,8 +99,8 @@ public native class TandemStreet extends IScriptable {
   public static native func CarOfSeat(owner: Uint32) -> Uint32
   // Area owner: its world vehicles.
   public static native func SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32)
-  public static native func SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, viewers: array<Vector4>)
-  public static native func SendNearStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, viewers: array<Vector4>)
+  public static native func SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>)
+  public static native func SendNearStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>)
   public static native func SendGone(id: Uint32, reason: Int32)
   public static native func SendStatus(id: Uint32, health: Float, flags: Int32)
   // Anyone: we hit a vehicle another game owns; our V gets into one.
@@ -115,6 +115,14 @@ public native class TandemStreet extends IScriptable {
   public static native func Position(id: Uint32) -> Vector4
   public static native func Orientation(id: Uint32) -> Quaternion
   public static native func Velocity(id: Uint32) -> Vector4
+  // Its lamps, horn and doors as its owner shows them then (TrafficEntry
+  // lamps bits; 0: nothing says).
+  public static native func LampsOf(id: Uint32) -> Int32
+  // Our engine's brake and reverse lamps and indicators of a vehicle (-1:
+  // the feature "vehicle lamps" is off); a proxy's controller turned from
+  // `before` to `after` as the engine turns them (false: off).
+  public static native func ReadLamps(vehicle: ref<IScriptable>) -> Int32
+  public static native func ApplyLamps(controller: ref<IScriptable>, before: Int32, after: Int32) -> Bool
   // The proxies we must show (the vehicles another game runs).
   public static native func Shared() -> array<TandemStreetCar>
   public static native func IsShared(id: Uint32) -> Bool
@@ -202,4 +210,9 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func RetireStep(own: Bool, defined: Bool, managed: Bool, seated: Bool, claimed: Bool, mounted: Bool) -> Int32
   public static native func CarFlags(driver: Bool, remote: Bool, prevention: Bool, destroyed: Bool, siren: Bool, lit: Bool, panic: Bool, abandoned: Bool) -> Int32
   public static native func AttackFlags(attackType: String) -> Int32
+  // Lamps, horn and doors (traffic.md): what one of ours shows (engine bits
+  // or -1, its horn, seconds since the traffic honked it or -1, open doors
+  // 1 << EVehicleDoor); what turns on a proxy for `mask` (1 on, -1 off).
+  public static native func CarLamps(engine: Int32, hornOn: Bool, sinceHorn: Float, doors: Int32) -> Int32
+  public static native func LampTurn(before: Int32, after: Int32, mask: Int32) -> Int32
 }

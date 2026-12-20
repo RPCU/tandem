@@ -207,6 +207,20 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK(traffic::CarFlags(false, true, false, false, false, false, false, false) == 0);
   CHECK(traffic::CarFlags(true, false, true, true, true, true, true, true) ==
         2 + 4 + 16 + 32 + 64 + 128);
+  // Lamps, horn and doors (traffic.md, "Lamps, horn and doors").
+  CHECK(traffic::CarLamps(-1, false, -1.f, 0) == 0);
+  CHECK(traffic::CarLamps(proto::kTrafficBrake | proto::kTrafficBlinkLeft | 0x40, false, -1.f, 0) ==
+        (proto::kTrafficBrake | proto::kTrafficBlinkLeft));
+  CHECK(traffic::CarLamps(-1, true, -1.f, 0) == proto::kTrafficHorn);
+  CHECK(traffic::CarLamps(0, false, 0.5f, 0) == proto::kTrafficHorn);
+  CHECK(traffic::CarLamps(0, false, traffic::kHornHeld, 0) == 0);
+  CHECK(traffic::CarLamps(0, false, -1.f, 1 + 32) ==
+        ((proto::kTrafficDoorOpen << 0) | (proto::kTrafficDoorOpen << 5)));
+  CHECK(traffic::CarLamps(0, false, -1.f, 64) == 0); // no seventh door
+  CHECK(traffic::LampTurn(0, proto::kTrafficBrake, proto::kTrafficBrake) == 1);
+  CHECK(traffic::LampTurn(proto::kTrafficBrake, 0, proto::kTrafficBrake) == -1);
+  CHECK(traffic::LampTurn(proto::kTrafficBrake, proto::kTrafficBrake | proto::kTrafficHorn,
+                          proto::kTrafficBrake) == 0);
   CHECK(traffic::AttackFlags("Explosion") == 2);
   CHECK(traffic::AttackFlags("PressureWave") == 2);
   CHECK(traffic::AttackFlags("Melee") == 4);
