@@ -20,6 +20,7 @@
 #include "engine/scenetest.hpp"
 #include "engine/storychoices.hpp"
 #include "engine/trace.hpp"
+#include "engine/turret.hpp"
 #include "engine/vehiclemove.hpp"
 #include "exceptions.hpp"
 #include "installed.hpp"
@@ -344,6 +345,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // §13.221). A pass-through until the first frame's check, and with no
     // other V.
     const auto partnerRiders = engine::InstallPartnerRiders(sdk, handle);
+    // Every platform: the weapons' camera aim of every vehicle, over which
+    // a remote gunner's point is written (engine/turret.cpp, vehicles.md
+    // §13.407). A pass-through until a gunner aims.
+    const auto turretAim = engine::InstallTurretAim(sdk, handle);
     sdk->gameStates->Add(handle, RED4ext::EGameStateType::Running, &g_running);
     engine::AskVehicleMove(runtime.config.vehicleMove);
     if (runtime.config.pose)
@@ -410,14 +415,14 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
           "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
-          "partner riders {}",
+          "partner riders {}; turret aim {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
               : std::format("co-op at load as {}", NameOf(runtime.config.role)),
           hooks,
           runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
           guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
-          nodeProps, partnerRiders);
+          nodeProps, partnerRiders, turretAim);
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;
@@ -436,6 +441,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveForceGuard(g_sdk, handle);
     engine::RemoveCrowdSpawnHook(g_sdk, handle);
     engine::RemovePartnerRiders(g_sdk, handle);
+    engine::RemoveTurretAim(g_sdk, handle);
     engine::RemoveNodePropHooks(g_sdk, handle);
     engine::RemovePoseStream(g_sdk, handle);
     engine::RemoveTrace(g_sdk, handle);

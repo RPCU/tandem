@@ -446,6 +446,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-lamps", "other players' traffic's brake lamps and indicators");
     this.Text("Tandem-Degraded-Id-lipsync", "a player's mouth moving with their lines");
     this.Text("Tandem-Degraded-Id-dissolve", "cars fading in as they come into sight");
+    this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "a vehicle's guns following another player's aim between shots");
     this.Text("Tandem-Degraded-Id-shot-rounds", "stopping an enemy copy's own shots at you (both its shots and the enemy's may hurt you)");
     this.Text("Tandem-Degraded-Id-dispose-gate", "the guard against an engine crash when a car is removed");
     this.Text("Tandem-Degraded-Id-anim-trace", "the animation trace");
@@ -1167,6 +1168,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-vehicle-lamps", "les feux stop et les clignotants de la circulation des autres joueurs");
     this.Text("Tandem-Degraded-Id-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");
     this.Text("Tandem-Degraded-Id-dissolve", "l'apparition en fondu des voitures");
+    this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "les armes d'un véhicule qui suivent la visée d'un autre joueur entre deux tirs");
     this.Text("Tandem-Degraded-Id-shot-rounds", "arrêter les tirs propres de la copie d'un ennemi sur vous (ses tirs et ceux de l'ennemi peuvent vous blesser)");
     this.Text("Tandem-Degraded-Id-dispose-gate", "la protection contre un plantage du moteur quand une voiture est retirée");
     this.Text("Tandem-Degraded-Id-anim-trace", "la trace des animations");
