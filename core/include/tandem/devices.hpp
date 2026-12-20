@@ -208,11 +208,13 @@ proto::DeviceState BreachedState(const Key &network, proto::PlayerId player,
 // The breacher's side of the host's grant (devices.md, "Breach Protocol"):
 // a won breach pays its rewards (the datamine's money, components and
 // shards) only once the host has granted it. One hold per minigame won,
-// with each network (or the NPC) it breached; granted for any of them, it
-// is paid; refused for all, it is not, and `by` says who was first. The
+// with each network (or the NPC) it breached, settled once each is
+// answered: granted for all of them, it is paid; refused for any (someone
+// was first: vanilla offers no breach of a device one of whose networks is
+// breached), it is not, and `by` names the first refusal's breacher. The
 // host's game holds its own the same way (its answer comes at once).
 // Unanswered for kBreachHoldUs (a host that froze), or the session over:
-// paid, as alone.
+// paid, as alone, unless a refusal was heard already.
 inline constexpr std::uint64_t kBreachHoldUs = 3'000'000;
 class BreachHolds {
 public:
@@ -226,6 +228,7 @@ public:
     bool paid{};
     proto::PlayerId by{}; // refused: who breached it first (kNoPlayer: the host's world)
     bool answered{};      // false: nobody answered (the hold ran out, the session ended)
+                          // before a refusal
     friend bool operator==(const Decision &, const Decision &) = default;
   };
   // Our breach `hold` waits for the host's word on `target` too.
@@ -245,6 +248,7 @@ private:
     std::vector<Target> waiting;
     proto::PlayerId by{};
     std::uint64_t sinceUs{};
+    bool refused{};
   };
   std::vector<Held> m_holds;
 };

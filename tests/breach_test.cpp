@@ -334,31 +334,80 @@ TEST_CASE("a breach is paid once the host grants it, and never when it was refus
       holds.Answer({.entity = kAp, .cls = kApClass, .verdict = Verdict::Breached, .by = 3}));
 }
 
-TEST_CASE("a breach through a device reaches several networks: paid when one of them is ours") {
+TEST_CASE("a breach through a device reaches several networks: paid only when every one is ours") {
   using Verdict = proto::BreachVerdict;
   using Decision = devices::BreachHolds::Decision;
   devices::BreachHolds holds;
   const devices::Key other{kAp + 1, kApClass};
+  // Both ours: paid once both are answered.
+  holds.Hold(6, {kApKey, 0}, 0);
+  holds.Hold(6, {other, 0}, 0);
+  CHECK_FALSE(holds.Answer({.entity = kAp, .cls = kApClass, .verdict = Verdict::Granted}));
+  CHECK(holds.Answer({.entity = other.entity, .cls = other.cls, .verdict = Verdict::Granted}) ==
+        Decision{.hold = 6, .paid = true, .answered = true});
+  // The first was someone else's: vanilla offers no breach of a device one
+  // of whose networks is breached, so nothing is paid, whatever the second
+  // says, and the first refusal names who.
   holds.Hold(7, {kApKey, 0}, 0);
   holds.Hold(7, {other, 0}, 0);
   CHECK(holds.Size() == 1);
-  // The first was someone else's: the second may still be ours.
   CHECK_FALSE(
       holds.Answer({.entity = kAp, .cls = kApClass, .verdict = Verdict::Breached, .by = 3}));
   CHECK(holds.Answer({.entity = other.entity, .cls = other.cls, .verdict = Verdict::Granted}) ==
-        Decision{.hold = 7, .paid = true, .answered = true});
-  // Both someone else's: nothing, and the last word names who.
+        Decision{.hold = 7, .paid = false, .by = 3, .answered = true});
+  // Both someone else's: nothing, the first refusal names who.
   holds.Hold(8, {kApKey, 0}, 0);
   holds.Hold(8, {other, 0}, 0);
   CHECK_FALSE(
       holds.Answer({.entity = kAp, .cls = kApClass, .verdict = Verdict::Breached, .by = 3}));
   CHECK(
       holds.Answer({.entity = other.entity, .cls = other.cls, .verdict = Verdict::Full, .by = 4}) ==
-      Decision{.hold = 8, .paid = false, .by = 4, .answered = true});
+      Decision{.hold = 8, .paid = false, .by = 3, .answered = true});
+  // A refusal heard, the rest never answered: unpaid all the same.
+  holds.Hold(10, {kApKey, 0}, 0);
+  holds.Hold(10, {other, 0}, 0);
+  CHECK_FALSE(
+      holds.Answer({.entity = kAp, .cls = kApClass, .verdict = Verdict::Breached, .by = 5}));
+  CHECK(holds.Expire(devices::kBreachHoldUs) ==
+        std::vector<Decision>{{.hold = 10, .paid = false, .by = 5, .answered = true}});
   // An NPC through the quickhack is a target like a network.
   holds.Hold(9, {{}, 42}, 0);
   CHECK(holds.Answer({.npc = 42, .verdict = Verdict::Granted}) ==
         Decision{.hold = 9, .paid = true, .answered = true});
+}
+
+TEST_CASE("a guest that runs an NPC another player breached names its network: breached in the "
+          "breacher's name, nobody answered") {
+  auto s = Start(true);
+  // b runs NPC 9 (announced by it); a breaches it through the quickhack.
+  s.b->SendNpcSpawn({.npc = 9, .record = 1});
+  REQUIRE(s.Run([&] { return s.a->SharedNpcs().contains(9); }));
+  s.a->SendBreach({.npc = 9, .programs = {kLowerIce}, .flags = proto::kBreachRemote});
+  REQUIRE(s.Run([&] { return !s.aGame.answers.empty() && !s.bGame.applied.empty(); }));
+  CHECK(s.aGame.answers[0].verdict == proto::BreachVerdict::Granted);
+  CHECK(s.bGame.applied[0].npc == 9);
+  // b's game finds NPC 9's network (its device link) and names it with the
+  // NPC: the host breaches it for a.
+  s.b->SendBreach({.entity = kAp,
+                   .cls = kApClass,
+                   .npc = 9,
+                   .programs = {kLowerIce},
+                   .flags = proto::kBreachRemote});
+  REQUIRE(s.Run([&] {
+    const auto *ap = s.host->Devices().Find(kApKey);
+    return ap && s.hostGame.applied.size() == 1;
+  }));
+  CHECK(s.host->Devices().Find(kApKey)->by == s.a->You());
+  CHECK(s.hostGame.applied[0].entity == kAp);
+  CHECK(s.hostGame.applied[0].player == s.a->You());
+  s.RunFor(200ms);
+  CHECK(s.bGame.answers.empty()); // its word was no breach of its own
+  CHECK(s.aGame.answers.size() == 1);
+  // A guest naming a network with an NPC it does not run is its own breach
+  // of that network (refused: a has it).
+  s.a->SendBreach({.entity = kAp, .cls = kApClass, .npc = 9, .programs = {kLowerIce}});
+  REQUIRE(s.Run([&] { return s.aGame.answers.size() == 2; }));
+  CHECK(s.aGame.answers[1].verdict != proto::BreachVerdict::Granted);
 }
 
 TEST_CASE("a hold the host never answers, or a session that ends, pays as alone") {

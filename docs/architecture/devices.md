@@ -255,9 +255,13 @@ succeeded `AccessPointMiniGameStatus` with the programs). Engine facts:
   outcome (the network breached on the breacher's copy, its daemons there,
   the rewards) is held until the host answers, a ping later
   (`TandemBreach.Queue`, `Settle`; core `devices::BreachHolds`, one hold
-  per minigame, each network it reached a target). Granted for one of
-  them: the game handles the win. Refused for all: it handles the win
-  without its payout (`TandemBreach.Unpaid`: the datamine's programs off
+  per minigame, each network it reached a target), settled once each is
+  answered. Granted for all of them: the game handles the win. Refused for
+  any (2026-12-20; before, granted for one paid the whole: vanilla offers
+  no breach of a device one of whose networks is breached,
+  `NetworkBreachedPrereq`, `ScriptableDeviceComponentPS.IsBreached`, so
+  such a minigame pays nothing; the networks granted are breached all the
+  same, their daemons run): it handles the win without its payout (`TandemBreach.Unpaid`: the datamine's programs off
   the minigame blackboard, no traps; `HackingMinigameState.Succeeded`), the
   breacher reads "NAME breached this network first", and its copy of the
   access point is the host's word. What a quest reads of a won minigame
@@ -303,9 +307,13 @@ succeeded `AccessPointMiniGameStatus` with the programs). Engine facts:
   trap) and on its NPCs of it (the daemons each one's character record
   lists, as `ScriptedPuppetPS.OnSetExposeQuickHacks` runs them; the squad
   trap); every other game on the NPCs of that network it runs; the owner of
-  an NPC breached through the quickhack on that NPC, and the host on its
-  network when it is on one (the breacher's proxy has no device link to
-  find it). A lost minigame (`kBreachFailed`) breaches nothing: the
+  an NPC breached through the quickhack on that NPC, and its network when
+  it is on one (the breacher's proxy has no device link to find it): the
+  host's game says that network for the breacher when it runs the NPC; a
+  guest that runs it names the network with the NPC (`Breach` with both,
+  2026-12-20, not run in game), and the host breaches it in the breacher's
+  name, answering nobody (`Endpoint::OnBreach`: the NPC's runner, the NPC
+  breached by another player; anyone else's such word is its own breach). A lost minigame (`kBreachFailed`) breaches nothing: the
   owners alert the NPCs. Loot programs never run anywhere but on the
   breacher's game.
 - **Results come back the usual ways**: devices through their state (a
@@ -948,11 +956,15 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   its health, its whole state's light and hints; its status back by the
   record's `ForceEnabled`). One that cannot be made whole: `device not
 matched` fallback, a wreck until it streams in again.
-- **Datamine rewards** go to who breached. Alternative if the players
-  prefer it: breach state not shared, each jacks in their own copy.
+- **Datamine rewards** (decided 2026-12-20, following vanilla's
+  attribution): the V who ran the won minigame is paid, rolled on its own
+  game, once per network (a network is breached once for everyone, as
+  in solo a breached network offers no second jack-in); nobody else is
+  paid for it. Each player jacking into their own copy was the
+  alternative: it would breach one network several times and pay it
+  several times, which vanilla never does.
 - **Breach Protocol, not run in game**: the list is §13.60, "To verify in
-  game" (5: the held outcome). A breach through a device that reaches two
-  networks is paid whole when one of them is granted. The
-  quickhack on an NPC another guest runs breaches that NPC only, not its
-  network. A guest's NPCs of the network get the daemons once its game
-  hears of the breach (a ping later than the breacher's own).
+  game" (5: the held outcome). A guest's NPCs of the network get the
+  daemons once its game hears of the breach (the breacher's game to the
+  host to theirs): their owner applies them, as any effect on an NPC
+  (authority table); the delay is that path's, not a gap to close.
