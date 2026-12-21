@@ -105,6 +105,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.traffic-shot",
                                 "v.first-look",
                                 "v.burst",
+                                "v.burst-held",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -1471,19 +1472,22 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     Hit("v.first-grenade");
   }
   // A guest that bursts (chaos, companion) fires in the air near its
-  // partner, on foot or from a seat, three times, 8 s on and 12 s apart (its link holds by then: a
-  // noise goes only to games linked with ours), not while our region is held (a boss of our world
-  // up: the host runs nothing near us), and the host's civilians within 60 m hear and report it
-  // (Crime: the every-type gate).
+  // partner, on foot or from a seat, six times, from 8 s after it first came
+  // near (its link holds by then: a noise goes only to games linked with
+  // ours) and 5 s apart, not while our region is held (a boss of ours
+  // fighting near us: the host runs nothing here), and the host's civilians
+  // within 60 m hear and report it (Crime: the every-type gate).
   if (const auto *partner = scene.Partner();
-      m_persona.burst && m_bursts < 3 && scene.self != scene.host && !scene.holding && partner &&
+      m_persona.burst && m_bursts < 6 && scene.self != scene.host && partner &&
       partner->Present() && !m_paused && !m_remote && m_self.place == p::Place::City &&
       Distance(partner->position, m_body.position) < 40.f) {
     if (m_burstAtUs == 0) {
       m_burstAtUs = nowUs + 8 * kSecond;
+    } else if (nowUs >= m_burstAtUs && scene.holding) {
+      Hit("v.burst-held");
     } else if (nowUs >= m_burstAtUs) {
       ++m_bursts;
-      m_burstAtUs = nowUs + 12 * kSecond;
+      m_burstAtUs = nowUs + 5 * kSecond;
       out.push_back({p::Noise{.stim = kStimGunshot, .radius = 60.f}});
       Hit("v.burst");
     }
