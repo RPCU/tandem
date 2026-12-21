@@ -11,6 +11,12 @@
 
 #include <doctest/doctest.h>
 
+#include <iterator>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
 using namespace tandem;
 using namespace tandem::vrecord;
 using namespace tandem::progress;
@@ -657,6 +663,150 @@ TEST_CASE("v record: a write cut short leaves the last-good copy") {
   CHECK(ReadBest("", before).has_value());
   CHECK_FALSE(ReadBest("", "").has_value());
   CHECK_FALSE(StampOf("vrecord-9.txt.bak").has_value()); // never read as a record
+}
+
+namespace {
+// One record file on disk, its last-good copy and the text written beside
+// it (none: no such file).
+struct Disk {
+  std::optional<std::string> file, copy, aside;
+};
+constexpr std::size_t kWhole = std::string::npos;
+// One step of a write of `text`, cut after `cut` bytes of what it writes
+// (kWhole: made whole). A copy and a write may be torn anywhere; a rename
+// is made whole or not at all.
+void Step(Disk &disk, WriteStep step, const std::string &text, std::size_t cut) {
+  switch (step) {
+  case WriteStep::KeepLastGood:
+    if (disk.file) // (no file yet: the copy fails, the last one stays)
+      disk.copy = disk.file->substr(0, cut);
+    break;
+  case WriteStep::WriteAside:
+    disk.aside = text.substr(0, cut);
+    break;
+  case WriteStep::PutInPlace:
+    if (cut == kWhole) {
+      disk.file = disk.aside;
+      disk.aside.reset();
+    }
+    break;
+  }
+}
+// The write of `text`, killed in its step `killed` after `cut` bytes (no
+// kill: every step whole).
+void WriteKilled(Disk &disk, const std::string &text, std::size_t killed, std::size_t cut) {
+  for (std::size_t i = 0; i < std::size(kWriteSteps); ++i) {
+    if (i == killed) {
+      Step(disk, kWriteSteps[i], text, cut);
+      return;
+    }
+    Step(disk, kWriteSteps[i], text, kWhole);
+  }
+}
+// What a load reads of it: only a file by its record name is listed.
+std::optional<Loaded> LoadOf(const Disk &disk) {
+  if (!disk.file)
+    return std::nullopt;
+  return LoadFile(std::string_view(*disk.file), disk.copy.value_or(""));
+}
+} // namespace
+
+TEST_CASE("v record: a kill between or inside any two steps of a write leaves a record whole") {
+  Record first{.session = 9, .baseline = Base(), .now = Base()};
+  Record second = first;
+  second.now.money += 40;
+  Record third = second;
+  third.now.money += 7;
+  const auto one = Write(first), two = Write(second), three = Write(third);
+  const auto cuts = [](const std::string &text) {
+    return std::vector<std::size_t>{0, 1, text.size() / 2, text.size() - 1, kWhole};
+  };
+  // A session's first write: killed before its rename, no file (nothing
+  // earned yet); after it, the record.
+  for (std::size_t k = 0; k < std::size(kWriteSteps); ++k)
+    for (const auto cut : cuts(one)) {
+      Disk disk;
+      WriteKilled(disk, one, k, cut);
+      const auto loaded = LoadOf(disk);
+      const bool placed = kWriteSteps[k] == WriteStep::PutInPlace && cut == kWhole;
+      CHECK(loaded.has_value() == placed);
+      if (loaded) {
+        CHECK(loaded->found == Found::Waits);
+        CHECK(loaded->record->now.money == first.now.money);
+      }
+    }
+  // A later write killed anywhere, then the next one killed anywhere after
+  // what it left: the load reads the write before or the one made, never
+  // none, never another's, never marked applied.
+  for (std::size_t k = 0; k <= std::size(kWriteSteps); ++k)
+    for (const auto cut : cuts(two))
+      for (std::size_t k3 = 0; k3 <= std::size(kWriteSteps); ++k3)
+        for (const auto cut3 : cuts(three)) {
+          Disk disk;
+          WriteKilled(disk, one, std::size(kWriteSteps), kWhole);
+          WriteKilled(disk, two, k, cut);
+          const bool twoPlaced = k == std::size(kWriteSteps) ||
+                                 (kWriteSteps[k] == WriteStep::PutInPlace && cut == kWhole);
+          const auto between = LoadOf(disk);
+          REQUIRE(between.has_value());
+          CHECK(between->found == Found::Waits);
+          CHECK(between->record->now.money == (twoPlaced ? second : first).now.money);
+          WriteKilled(disk, three, k3, cut3);
+          const bool threePlaced = k3 == std::size(kWriteSteps) ||
+                                   (kWriteSteps[k3] == WriteStep::PutInPlace && cut3 == kWhole);
+          const auto after = LoadOf(disk);
+          REQUIRE(after.has_value());
+          CHECK(after->found != Found::NotOurs);
+          CHECK(after->found != Found::Applied);
+          CHECK(after->record->now.money == (threePlaced ? third
+                                             : twoPlaced ? second
+                                                         : first)
+                                                .now.money);
+        }
+}
+
+TEST_CASE("v record: an applied mark killed before its rename leaves the save to say it took it") {
+  Record record{.session = 9, .baseline = Base(), .now = Base()};
+  Disk disk;
+  WriteKilled(disk, Write(record), std::size(kWriteSteps), kWhole);
+  Record applied = record;
+  applied.applied = true;
+  for (std::size_t k = 0; k < std::size(kWriteSteps); ++k) {
+    Disk killed = disk;
+    WriteKilled(killed, Write(applied), k, kWhole);
+    const auto loaded = LoadOf(killed);
+    if (kWriteSteps[k] == WriteStep::PutInPlace) {
+      CHECK(loaded->found == Found::Applied); // the rename made: removed, and said why
+      CHECK(loaded->why.find("given and saved already") != std::string::npos);
+      continue;
+    }
+    // Not yet marked: it waits, and the save that holds the gains says so.
+    REQUIRE(loaded->found == Found::Waits);
+    const std::vector<Shelved> shelf{{"vrecord-9.txt", *loaded->record}};
+    CHECK(Taken(shelf, {.took = 9}) == std::vector<std::string>{"vrecord-9.txt"});
+    CHECK(Taken(shelf, {}).empty());
+  }
+}
+
+TEST_CASE("v record: each file a load drops says why") {
+  Record record{.session = 9, .baseline = Base(), .now = Base()};
+  const auto text = Write(record);
+  CHECK(LoadFile(std::string_view(text), "").found == Found::Waits);
+  const auto torn = LoadFile(std::string_view(text).substr(0, 10), text);
+  CHECK(torn.found == Found::LastGood);
+  CHECK(torn.why.find("cut short") != std::string::npos);
+  const auto unreadable = LoadFile(std::nullopt, text);
+  CHECK(unreadable.found == Found::LastGood);
+  CHECK(unreadable.why.find("could not be read") != std::string::npos);
+  const auto foreign = LoadFile(std::string_view("hello"), "");
+  CHECK(foreign.found == Found::NotOurs);
+  CHECK_FALSE(foreign.record.has_value());
+  CHECK_FALSE(foreign.why.empty());
+  record.applied = true;
+  const auto applied = LoadFile(std::string_view(Write(record)), "");
+  CHECK(applied.found == Found::Applied);
+  CHECK_FALSE(applied.record.has_value());
+  CHECK_FALSE(applied.why.empty());
 }
 
 TEST_CASE("v record: the garage's vehicles and the boosts come back, the boosts last") {

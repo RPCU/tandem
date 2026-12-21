@@ -427,6 +427,8 @@ not run.
 | A record of another game patch | its enum numbers given as this patch's | version 4 names its patch; another's waits (`v record held`) until a build has its table | "a record of another game patch waits" |
 | A mod's item the game no longer has | its give never takes: `v record failed` with the count, the rest given | the same | VM `TestWhatNeverTakesIsSaid` |
 | Power lost while the record is replaced | a torn file is no record: the session's gains lost | the write before is kept beside it (`.bak`), read when the file is torn (`vrecord::ReadBest`) | "a write cut short…" |
+| The game killed at any moment of a write | the same | the steps' order (`vrecord::kWriteSteps`): the file is replaced only by a rename of a whole text; a `.new` left behind is removed at the next load, said | "a kill between or inside any two steps…" |
+| The record cannot be written (no rights, disk full) | the gains since the last write lost to a crash, unsaid | logged with the step and the system's word; `v record unwritten` until a write is made | "each file a load drops says why" (the load's side) |
 | Trade | both games apply a commit once; what a V holds is in its record ([`trade.md`](trade.md)) | the same; what a V holds out of its inventory for a table (agreed, not yet committed) is counted in its record (`SnapHeld`), the record written at once after a commit | `trade_test.cpp` |
 | Loot | rolled per player; in the V's inventory, in the record | the same | — |
 | A vehicle bought or kept in the session | **lost** at home | in the record, unlocked at home | "the garage's vehicles and the boosts…" |
@@ -455,7 +457,15 @@ until a save of the game holds it.**
   once: that is what makes "exactly once" hold over any crash.
 - **Written**: the record every 5 s, at the save keys and on the way out,
   to `.new` then renamed over the file, the write before copied to `.bak`
-  first. The game's saves by the game: the join's quick save, the home
+  first, in the order of `vrecord::kWriteSteps`: killed at any moment, the
+  disk holds the write before or the new one whole (`vrecord_test.cpp`, a
+  kill between or inside any two steps of two writes in a row). A failed
+  step is logged with its reason and is `v record unwritten` until a write
+  is made; the first write of each file is said ("our V's record … written").
+  At a load each record file says what became of it (`vrecord::LoadFile`:
+  waits, its last-good copy read, not ours, given and saved already:
+  removed), a `.new` left by a kill is removed and said, and none at all is
+  said too. The game's saves by the game: the join's quick save, the home
   quick save, with its own "game saved".
 - **A join gives what waits first** (`progress::Home`): a session begun
   while a load settles with a record waiting for the loaded V runs the

@@ -174,9 +174,14 @@ has() { grep -q "$@" && {
 # is held: `v record held` in an unrelated scenario (revive-peer after
 # own-hustle-home failed, instance c, 2026-12-06). Test reset reads the
 # record again (TestReset.reds), so one a load already took waits no more.
+# The partner's only for a scenario that plays it ("# needs two games"): a
+# sweep names the partner for every scenario of ours while it runs its own
+# mock ones, and hostworld-crash-facts' record on c, left by its kill for
+# the restart to give, went with our revive-game's start on a (2026-12-22).
 fresh_vrecord() {
   remote "rm -f '$dir/red4ext/plugins/tandem/'vrecord*.txt '$dir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
-  [ -z "$partner" ] || remote "rm -f '$pdir/red4ext/plugins/tandem/'vrecord*.txt '$pdir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
+  if [ -z "$partner" ] || ! grep -q '^# needs two games' "$1"; then return 0; fi
+  remote "rm -f '$pdir/red4ext/plugins/tandem/'vrecord*.txt '$pdir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
 }
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
@@ -2435,7 +2440,7 @@ run() {
     fi
     # (After the last session's end: in the host's world a guest writes
     # its record every 5 s.)
-    fresh_vrecord
+    fresh_vrecord "$file"
     probe_file='' probe_line=0
     if $game healthy >/dev/null 2>&1; then
       mark

@@ -181,8 +181,11 @@ ripperdoc menu (pair-listen-romance, 2026-12-21). On any
 `failed (solo: …)`, or its dialogue skip's `failed (…)` (below), the harness stops the partner, starts it again and
 resets it once more. Else it logs `test reset: ready (solo: …)`
 (no other teleport: the join arrives beside the host). Before every scenario
-the harness removes our V's co-op records (`vrecord*.txt`, ours and the
-partner's: `fresh_vrecord`, after the last session's end), and either
+the harness removes our V's co-op records (`vrecord*.txt`, ours, and the
+partner's for a scenario that plays it, `# needs two games`: a sweep names
+the partner for all of ours while it runs its own, and our revive-game's
+start removed the record hostworld-crash-facts' kill had left on c for its
+restart, 2026-12-22; `fresh_vrecord`, after the last session's end), and either
 reset reads it again from disk out of the host's world
 (`TandemTestReset.RecordAgain`): a record left by a guest scenario that
 failed mid-session was held at the next start, an unrelated scenario's
