@@ -283,6 +283,9 @@ public class TandemSystem extends ScriptableSystem {
   private let m_tickGen: Int32;
   // Ticks so far (TandemPause.Frame: a world paused takes commands there).
   private let m_ticks: Int32;
+  // (test) A command run from the frame while this tick stands still
+  // (Pause.reds TakeCommandWhilePaused): `test query world` says "paused".
+  private let m_commandStill: Bool;
   // (test) "test query health low": the lowest our V's health went since
   // the last "test query health", read every tick once one was asked.
   private let m_healthWatch: Bool;
@@ -1761,6 +1764,17 @@ public class TandemSystem extends ScriptableSystem {
 
   public func Ticks() -> Int32 {
     return this.m_ticks;
+  }
+
+  // (test) A command while this tick stands still (Pause.reds).
+  public func RunCommandStill(command: String) -> Void {
+    this.m_commandStill = true;
+    this.RunCommand(command);
+    this.m_commandStill = false;
+  }
+
+  public func CommandStill() -> Bool {
+    return this.m_commandStill;
   }
 
   // Also from the pause menu (Coop.reds), which takes the commands while the

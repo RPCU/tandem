@@ -135,9 +135,11 @@ V on foot (`DriverCombatFirearms`, the bike's, `NoWeapons`; logged
 `test reset: a seat's restrictions taken off our V on foot (…)`). It logs `test reset: ready (on
 foot, at the test field, …)` listing what it could not clear (a scene
 of tier 2 and up, a background scene the scene system counts V in at
-tier 1, combat, a grapple, a body carried, police heat, a menu or the phone open,
+tier 1, combat, a grapple, a body carried, police heat, the phone open,
 time dilated, health), or `test reset: failed (…)`, which fails the
-scenario. Our V on its way to the death screen (the death state's
+scenario. The world paused or a menu open over it fails either reset
+(`TandemTestReset.WorldStill`): a scenario's first command would run
+from the frame with the world standing still. Our V on its way to the death screen (the death state's
 `DisplayDeathMenu`, `TandemRevive.DeathScreen`) fails it at once,
 `test reset: failed (our V is dead: …)`, and the harness stops the game
 for the scenario's `ensure` to start (`harness: our V is dead…`):
@@ -553,6 +555,7 @@ read):
 | `stamina` | our V's stamina, percent (2 decimals) |
 | `restrictions` | what blocks our V's menus and phone: `BlockAllMenu N, NoPhone N, phone view V` (stacks; `UI_ComDevice.PhoneVisibility`, 2 forced hidden) |
 | `dilation` | `yes` while time dilation is on in our game (a Sandevistan, a deflect's bullet time), else `no` |
+| `world` | `running`, or `paused`: asked from the frame while our tick stands still (Pause.reds, `command (world paused)`) or the time system paused |
 | `health low` | the lowest our V's health went since the last `health`, read every tick: a hit's dip that regeneration fills within a second (a 10-physical hit is ~1 point through armour) |
 | `item RECORD` | its count in our inventory, every stack (`TransactionSystem`) |
 | `money` | our eddies |

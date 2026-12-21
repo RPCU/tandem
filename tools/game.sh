@@ -1108,8 +1108,18 @@ skip_choices() {
       answer='test choice: 0 hub(s) up, no call'
     n=$(echo "$answer" | grep -o '[0-9]*' | head -1)
     if [[ $answer == *', a menu open'* ]]; then
-      echo "test reset: failed (a menu is open over the world after $((i - 1)) pick(s): Escape)" >&2
+      # Escape only for a menu `test choice` saw, once; then asked again.
       keys 1
+      sleep 1
+      local after
+      cmd test choice >/dev/null
+      sleep 1
+      after=$(remote "cd '$dir'; grep -o 'test choice: .*' \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\" | tail -1" || true)
+      if [[ $after == *', a menu open'* ]]; then
+        echo "test reset: failed (a menu is open over the world after $((i - 1)) pick(s): still open after Escape)" >&2
+      else
+        echo "test reset: failed (a menu was open over the world after $((i - 1)) pick(s): closed with Escape)" >&2
+      fi
       return 1
     fi
     if [ "${n:-0}" -gt 0 ]; then

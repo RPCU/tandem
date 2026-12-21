@@ -190,6 +190,13 @@ public class TandemTestQuery {
       if IsDefined(player) {
         value = FloatToStringPrec(GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Stamina, true), 2);
       }
+    } else if Equals(what, "world") {
+      // "running", or "paused": asked from the frame while our tick stands
+      // still (a stall, a menu), or the time system paused. A command sent
+      // then ran on a world standing still: pair-car-gunfight's passenger
+      // drew 2.6 s into a 4.7 s stall after its seat and never leaned out
+      // (2026-12-21).
+      value = (system.CommandStill() || GameInstance.GetTimeSystem(game).IsPausedState()) ? "paused" : "running";
     } else if Equals(what, "dilation") {
       value = GameInstance.GetTimeSystem(game).IsTimeDilationActive() ? "yes" : "no";
     } else if Equals(what, "item") && count > 3 {
