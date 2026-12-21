@@ -102,14 +102,7 @@ int Nibble(char c) {
 }
 
 // One step only: a hooked function's first bytes are the hook's jump.
-std::uintptr_t Follow(std::uintptr_t entry) {
-  if (entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
-    return entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-  }
-  return entry;
-}
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry, 1); }
 
 bool Same(const Bytes &bytes) {
   const auto base = Follow(FindAddress(kSections, bytes.what, bytes.hash));

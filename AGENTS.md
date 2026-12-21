@@ -392,6 +392,9 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   `UniversalRelocFunc` or `UniversalRelocBase::Resolve`: they end the
   process on a missing hash), and the feature gets its check in
   `CheckAccess` and its row in `docs/architecture/engine-access.md`.
+  A check reads a function's code through `engine::CodeOf` (past jump
+  stubs, never into another mod's hook: RedHotTools, audioware and CET
+  hook functions we read; engine-access.md, "Other mods' hooks").
 - Before using an engine fact from `docs/research/`, read its tag (meanings:
   `engine-knowledge.md`). When you verify something in game, update its tag
   and source there.

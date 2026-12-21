@@ -258,15 +258,17 @@ std::uint64_t Clock() {
                                         .count());
 }
 
-// One step only: a hooked function's first bytes are the hook's jump.
-std::uintptr_t Follow(std::uintptr_t entry) {
-  // A library address may be a jump to the function (`jmp rel32`).
-  if (entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
-    return entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-  }
-  return entry;
+// One stub at most, never into a hook (CodeOf): a function another mod
+// hooked (RedHotTools: WorldNodeInstance_Initialize) is still read past its
+// patch, ours are compared with what was measured before them.
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry, 1); }
+
+// The first code check that failed, for the feature's reason.
+std::string g_codeWhy;
+void CodeFailed(std::string why) {
+  log::Error("node props: {}", why);
+  if (g_codeWhy.empty())
+    g_codeWhy = std::move(why);
 }
 
 std::uint64_t Digest(std::uintptr_t at, std::size_t size) {
@@ -283,12 +285,17 @@ std::uintptr_t Measured(const Code &code) {
   if (!at)
     return 0;
   if (!InGameImage(at) || !InGameImage(at + code.size - 1)) {
-    log::Error("node props: {} is outside the game's image (0x{:X})", code.what, at);
+    CodeFailed(std::format("{} is outside the game's image (0x{:X})", code.what, at));
     return 0;
   }
   if (const auto seen = Digest(at, code.size); seen != code.digest) {
-    log::Error("node props: {} differs from 2.51 (exe+0x{:X}, digest {:016x})", code.what,
-               at - Base(), seen);
+    // Its first bytes are read too: another mod's hook there is named.
+    if (const auto by = HookedBy(at); !by.empty())
+      CodeFailed(std::format("{} is patched by another mod ({}, at exe+0x{:X})", code.what, by,
+                             at - Base()));
+    else
+      CodeFailed(std::format("{} differs from 2.51 (exe+0x{:X}, digest {:016x})", code.what,
+                             at - Base(), seen));
     return 0;
   }
   return at;
@@ -309,12 +316,19 @@ bool Same(const Bytes &bytes) {
     return false;
   const auto *at = reinterpret_cast<const std::uint8_t *>(base + bytes.offset);
   const std::size_t n = std::strlen(bytes.hex) / 2;
-  if (!InGameImage(base + bytes.offset + n - 1))
+  if (!InGameImage(base) || !InGameImage(base + bytes.offset + n - 1)) {
+    CodeFailed(std::format("{} is outside the game's image (0x{:X})", bytes.what, base));
     return false;
+  }
   for (std::size_t i = 0; i < n; ++i) {
     const int high = Nibble(bytes.hex[2 * i]), low = Nibble(bytes.hex[2 * i + 1]);
     if (high < 0 || low < 0 || at[i] != static_cast<std::uint8_t>(high << 4 | low)) {
-      log::Error("node props: {} differs from 2.51 at +0x{:X}", bytes.what, bytes.offset + i);
+      const auto by = HookedBy(base);
+      CodeFailed(by.empty()
+                     ? std::format("{} differs from 2.51 at +0x{:X}", bytes.what, bytes.offset + i)
+                     : std::format("{} differs from 2.51 at +0x{:X} (the function is "
+                                   "patched by another mod: {})",
+                                   bytes.what, bytes.offset + i, by));
       return false;
     }
   }
@@ -711,8 +725,11 @@ bool CodeChecked(std::uintptr_t &hit) {
 
 std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   std::uintptr_t hit = 0;
+  g_codeWhy.clear();
   if (!CodeChecked(hit)) {
-    g_why = "the world nodes' code differs from 2.51";
+    g_why = g_codeWhy.empty()
+                ? std::string("the world nodes' code differs from 2.51")
+                : std::format("the world nodes' code differs from 2.51: {}", g_codeWhy);
     return "off (code differs from 2.51)";
   }
   // Each class's own attach and detach (the engine's attach and detach that
