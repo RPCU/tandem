@@ -60,6 +60,10 @@ public native class TandemDeviceNative extends IScriptable {
   // Whether our game tells the session of an action its state just started
   // (kind: HackKindOf, -1 none; byOurV: its executor is our V).
   public static native func TellsHack(kind: Int32, started: Bool, byOurV: Bool) -> Bool
+  // Whether our V's action just queued (seconds long) is the end of our V's
+  // hack of that device, held until `until` (0: none of ours; script
+  // seconds, as now), not another (devices::OurHackEnds).
+  public static native func OurHackEnds(seconds: Float, until: Float, now: Float) -> Bool
   // Another player's hack marked "Hacked by NAME": while a hack of theirs
   // our copy plays holds (playing) or it glitches, on any device (unless
   // kind, that hack's, lures nobody: a trap's glitch once set off; -1 none

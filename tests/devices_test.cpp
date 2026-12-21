@@ -1553,6 +1553,22 @@ TEST_CASE("device hacks: our V's start of one is told, not its end, nor anyone e
       devices::TellsHack(static_cast<std::int32_t>(proto::kDeviceHackLast) + 1, true, true));
 }
 
+TEST_CASE("device hacks: our V's hack's end is no new hack of it") {
+  // An overload's end: the same action at no length, until 1 s past it.
+  CHECK(devices::OurHackEnds(0.f, 20.f, 19.f));
+  CHECK(devices::OurHackEnds(0.f, 20.f, 20.9f));
+  CHECK_FALSE(devices::OurHackEnds(0.f, 20.f, 21.f));
+  CHECK_FALSE(devices::OurHackEnds(0.f, 0.f, 19.f)); // none of ours
+  // pair-device-distract-streamed 2026-12-21: the distraction (12.7 s) told
+  // at 42.38 came back at its full length at 55.17, its end.
+  CHECK(devices::OurHackEnds(12.7f, 42.38f + 12.7f, 55.17f));
+  CHECK(devices::OurHackEnds(12.7f, 55.08f, 54.7f));
+  // A hack of ours long over, or none: a new one.
+  CHECK_FALSE(devices::OurHackEnds(12.7f, 55.08f, 56.f));
+  CHECK_FALSE(devices::OurHackEnds(12.7f, 55.08f, 42.38f));
+  CHECK_FALSE(devices::OurHackEnds(12.7f, 0.f, 55.17f));
+}
+
 TEST_CASE("device hacks: a distraction is marked on any device, a turn or a shutdown on an "
           "enemy's") {
   constexpr auto G = proto::kDeviceGlitching;

@@ -443,8 +443,11 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
 - **The game side** (`Devices.reds`): the state's `Notify` wrap (any
   thread) queues our V's start of one of those actions
   (`TandemDevices.QueueHack`: core `devices::TellsHack`; its executor our
-  V); the tick tells it (`SendHack`; an overload's completion, the same
-  action at no length, is not another) and plays the others'
+  V); the tick tells it (`SendHack`; its end is not another, core
+  `devices::OurHackEnds`: an overload's completion, the same action at no
+  length, and a distraction's, back at its full length as it runs out,
+  which the partner played anew and never unmarked,
+  pair-device-distract-streamed 2026-12-21) and plays the others'
   (`PlayHack`: `HackAction` builds the action the device's own
   `GetQuickHackActions` makes, `SetExecutor` the hacker's puppet,
   `ExecutePSAction`). What a replay does to the copy is the hacker's:
