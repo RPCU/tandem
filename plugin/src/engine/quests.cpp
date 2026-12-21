@@ -558,11 +558,41 @@ bool ApartRefuses(std::uintptr_t phase, std::uintptr_t context) {
 // journal node met in it (the journal entry it names): enough to tell, from
 // one solo run past a few gigs, how a gig's phase can be recognised.
 
+// A journal node's kind names its journal path in a field of its own
+// class, not of their base (questIJournal_NodeType has none: research
+// story.md §13.429): each kind's `path` (handle:gameJournalPath) by RTTI.
+constexpr const char *kJournalKinds[] = {
+    "questJournalEntry_NodeType",
+    "questJournalQuestEntry_NodeType",
+    "questJournalBulkUpdate_NodeType",
+    "questJournalChangeMappinPhase_NodeType",
+    "questJournalContact_NodeType",
+    "questJournalPushPopQuestObjective_NodeType",
+    "questJournalQuestObjectiveCounter_NodeType",
+    "questJournalQuestSetObjectiveOptional_NodeType",
+    "questJournalSetLockQuestObjective_NodeType",
+    "questJournalTrackQuest_NodeType",
+};
+struct JournalKind {
+  RED4ext::CClass *type = nullptr;
+  std::uint32_t path = 0;
+};
 struct JournalOffsets {
   RED4ext::CClass *node = nullptr;
-  std::uint32_t type = 0, path = 0, realPath = 0, className = 0;
+  std::uint32_t type = 0, realPath = 0, className = 0;
+  std::array<JournalKind, std::size(kJournalKinds)> kinds{};
 };
-JournalOffsets g_journal; // set once, before the trace is on
+JournalOffsets g_journal; // set once at the startup checks (CheckJournalTrace)
+
+// Where a journal kind's path is: its class's, or the nearest ancestor's
+// among kJournalKinds (0: none, a kind that names no journal path).
+std::uint32_t JournalPathField(const RED4ext::CClass *type) {
+  for (; type; type = type->parent)
+    for (const auto &kind : g_journal.kinds)
+      if (kind.type && kind.type == type)
+        return kind.path;
+  return 0;
+}
 
 // The journal path a journal node names, into `out` (guarded).
 bool JournalPathOf(void *node, char *out, std::size_t size, std::uint64_t &className) {
@@ -574,7 +604,11 @@ bool JournalPathOf(void *node, char *out, std::size_t size, std::uint64_t &class
     const auto *kind = *reinterpret_cast<const std::uint8_t *const *>(bytes + g_journal.type);
     if (!kind)
       return false;
-    const auto *path = *reinterpret_cast<const std::uint8_t *const *>(kind + g_journal.path);
+    const auto field = JournalPathField(
+        reinterpret_cast<RED4ext::ISerializable *>(const_cast<std::uint8_t *>(kind))->GetType());
+    if (!field)
+      return false;
+    const auto *path = *reinterpret_cast<const std::uint8_t *const *>(kind + field);
     if (!path)
       return false;
     const auto *text =
@@ -1506,11 +1540,56 @@ void CheckPhaseTree(bool nodes) {
 }
 } // namespace
 
+namespace {
+// The quest trace's journal lines (RTTI): the journal node's kind, each
+// kind's journal path field, the path's text and class. Logged when not
+// all are there: the trace then names phases only (a developer's tool;
+// nothing of the game's or the session's changes).
+void CheckJournalTrace() {
+  auto *rtti = RED4ext::CRTTISystem::Get();
+  const auto property = [&](const char *type, const char *name) -> const RED4ext::CProperty * {
+    auto *found = rtti->GetClass(type);
+    return found ? found->GetProperty(name) : nullptr;
+  };
+  const auto *type = property("questJournalNodeDefinition", "type");
+  const auto *realPath = property("gameJournalPath", "realPath");
+  const auto *className = property("gameJournalPath", "className");
+  JournalOffsets journal{};
+  journal.node = rtti->GetClass("questJournalNodeDefinition");
+  std::string missing;
+  const RED4ext::CName pathType("handle:gameJournalPath");
+  std::size_t kinds = 0;
+  for (std::size_t i = 0; i < std::size(kJournalKinds); ++i) {
+    auto *kind = rtti->GetClass(kJournalKinds[i]);
+    const auto *path = kind ? kind->GetProperty("path") : nullptr;
+    if (!path || !path->type || path->type->GetName() != pathType) {
+      missing += std::format("{}{}.path", missing.empty() ? "" : ", ", kJournalKinds[i]);
+      continue;
+    }
+    journal.kinds[i] = {kind, path->valueOffset};
+    ++kinds;
+  }
+  if (!journal.node || !type || !realPath || !className || kinds == 0) {
+    log::Error("quest trace: the journal nodes' layout is not the one measured (RTTI: "
+               "questJournalNodeDefinition.type, gameJournalPath.realPath and className, a "
+               "journal kind's path): the trace names phases only");
+    return;
+  }
+  journal.type = type->valueOffset;
+  journal.realPath = realPath->valueOffset;
+  journal.className = className->valueOffset;
+  g_journal = journal;
+  if (!missing.empty())
+    log::Warn("quest trace: journal kinds without their path field, not named: {}", missing);
+}
+} // namespace
+
 bool CheckQuests() {
   // Not installed (tandem.ini): said by the plugin's startup, nothing to check.
   if (!g_target)
     return false;
   const bool nodes = LayoutOk();
+  CheckJournalTrace();
   if (nodes)
     FeatureOn(feature::kQuestNodes);
   CheckPhaseTree(nodes);
@@ -1723,23 +1802,8 @@ std::vector<std::uint64_t> RecentPhases(std::uint32_t maxAgeMs) {
 }
 
 void SetQuestTrace(bool on) {
-  if (on && !g_journal.node) {
-    auto *rtti = RED4ext::CRTTISystem::Get();
-    const auto offset = [&](const char *type, const char *name) -> std::uint32_t {
-      auto *found = rtti->GetClass(type);
-      const auto *property = found ? found->GetProperty(name) : nullptr;
-      return property ? property->valueOffset : 0;
-    };
-    JournalOffsets journal{.node = rtti->GetClass("questJournalNodeDefinition"),
-                           .type = offset("questJournalNodeDefinition", "type"),
-                           .path = offset("questIJournal_NodeType", "path"),
-                           .realPath = offset("gameJournalPath", "realPath"),
-                           .className = offset("gameJournalPath", "className")};
-    if (journal.node && journal.type && journal.path && journal.realPath && journal.className)
-      g_journal = journal;
-    else
-      log::Warn("quest trace: journal node layout not found by RTTI: phases only");
-  }
+  if (on && !g_journal.node)
+    log::Warn("quest trace: journal node layout not found by RTTI at startup: phases only");
   {
     std::lock_guard _(g_lock);
     g_tracedPhases.clear();
