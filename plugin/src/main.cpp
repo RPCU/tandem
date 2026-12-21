@@ -129,6 +129,9 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   tandem::plugin::engine::RunRiderSpawns();
   // A V's line on its puppet's face: each line's lipsync clip, at its time.
   tandem::plugin::engine::RunLipsync();
+  // The radio's songs, once the audio metadata names them: their posts ask
+  // the sound engine for their point (engine/radio_song.cpp).
+  tandem::plugin::engine::RunRadioSong();
   // Once, at the first frame: what of the engine this game lets us use
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
   if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked()) {
