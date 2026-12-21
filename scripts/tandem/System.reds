@@ -1883,8 +1883,10 @@ public class TandemSystem extends ScriptableSystem {
     // story world: our own world's facts, read solo too (after the trip
     // home: hostworld-leave). story activities, story activity …: our map's
     // NCPD pins, read (or tracked) solo too (after the trip home:
-    // own-hustle-home). test reload: our save loaded again.
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "test reload") || TandemSystem.RecordCommand(command);
+    // own-hustle-home). story own …: our own content's ledger and its test
+    // reward, solo too (the reward earned in co-op is not paid again after
+    // the trip home: own-hustle-home). test reload: our save loaded again.
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || TandemSystem.RecordCommand(command);
   }
 
   // recorder_full, solo (RecordSolo.reds): the commands that make what it
