@@ -68,7 +68,9 @@ host` records alone). Everything the game asks its `Endpoint` to send
      dive if near (the docks); `record stop`.
   3. `record start drive`: call a car, get in, drive a few blocks on the
      roads (turns, a stop at a light), park, get out, walk 10 s;
-     `record stop`.
+     `record stop`. Unattended, by the pilot: `task scenario --
+record-drive` (a walk to the called car, AutoDrive, out by the door;
+     fetched at its end).
   4. A fight as a guest: `tools/game.sh role join`, `tandem-peer host
 --replay recordings/npcs.rec` here, then in game `record start fight`:
      draw a gun, shoot two or three of the gangers, a quickhack (Short

@@ -5,7 +5,7 @@
 # OccupantSlots entry (WorkspotGameSystem.MountToVehicle, no slide), its pose
 # stream off meanwhile; out by the door, the car's exit, the seat let go
 # after. Needs the recorded drive (recordings/play/drive.tplay: the V walks
-# to its car, in at 51 s, out at 86 s): the synthetic drive starts seated.
+# to its car, in at 51 s, out at 86 s; tools/scenarios/record-drive.sh records one): the synthetic drive starts seated.
 ensure host
 play drive --mode drive --body female --drive-seconds 15
 if [ "$played" != 1 ]; then
