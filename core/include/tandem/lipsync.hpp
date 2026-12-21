@@ -43,6 +43,14 @@ std::int32_t SpeakingVoice(std::int32_t lookVoice, std::int32_t lookBody, std::i
 // The engine tries the other when the first is not in the set.
 bool FemaleFirst(std::int32_t voice, std::int32_t voiceMode);
 
+// Whether a V's line voiced from the host's scene replay (SceneLine
+// `lineFlags`, kVoice*) has a clip to look for: not a bark
+// (kVoiceOverhead: the host's V's own line while no scene holds it,
+// scene::Stage). V has no voiceset scene (none of the 1,058 the archive's
+// path list names is V's), so no screenplay names a clip for one: its puppet's mouth stays still as
+// its own game leaves it, and nothing is said (no `v lipsync`).
+bool HasClip(std::uint8_t lineFlags);
+
 // How long past its clip's length a line is still pushed (the voice may end
 // a little after: the engine holds the clip's last frame meanwhile).
 inline constexpr float kTailSeconds = 0.25f;

@@ -1,5 +1,7 @@
 #include "tandem/lipsync.hpp"
 
+#include "tandem/protocol.hpp"
+
 #include <cctype>
 
 namespace tandem::lipsync {
@@ -26,6 +28,8 @@ std::int32_t SpeakingVoice(std::int32_t lookVoice, std::int32_t lookBody,
       return kind;
   return 0;
 }
+
+bool HasClip(std::uint8_t lineFlags) { return (lineFlags & proto::kVoiceOverhead) == 0; }
 
 bool FemaleFirst(std::int32_t voice, std::int32_t voiceMode) {
   if (voice != 1 && voice != 2)

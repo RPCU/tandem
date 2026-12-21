@@ -2100,6 +2100,12 @@ struct TandemStory : Red::IScriptable {
       else if (const auto *look = std::get_if<proto::SceneLook>(&message))
         log::Info("scene: play {} fades {} (said)", look->play,
                   look->fade == proto::kFadeIn ? "in" : "out");
+      else if (const auto *line = std::get_if<proto::SceneLine>(&message))
+        log::Info("scene: line voiced for the guests (npc {}, player {}, held for this sample: {})",
+                  line->speaker, line->speakerPlayer,
+                  line->play != 0                       ? std::format("play {}", line->play)
+                  : line->flags & proto::kVoiceOverhead ? std::string("our V's own bark")
+                                                        : std::string("no scene announced"));
       story.Send(std::move(message));
     }
     return story.Stage().On() ? static_cast<std::int32_t>(story.Stage().Play()) : 0;
@@ -2410,6 +2416,9 @@ struct TandemStory : Red::IScriptable {
   }
   static void LipsyncStop(Red::EntityID speaker, std::uint64_t line) {
     engine::LipsyncStop(speaker.hash, line);
+  }
+  static bool LipsyncHasClip(std::int32_t flags) {
+    return lipsync::HasClip(static_cast<std::uint8_t>(flags));
   }
   static void FaceBind(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity) {
     if (SceneRigs() || !entity)
@@ -3085,6 +3094,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(FaceBind);
   RTTI_METHOD(LipsyncSpeak);
   RTTI_METHOD(LipsyncStop);
+  RTTI_METHOD(LipsyncHasClip);
   RTTI_METHOD(ActorsClear);
   RTTI_METHOD(SceneReport);
   RTTI_METHOD(LineId);

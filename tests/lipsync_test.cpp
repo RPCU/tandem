@@ -2,6 +2,7 @@
 // clip first, how long it is pushed.
 
 #include "tandem/lipsync.hpp"
+#include "tandem/protocol.hpp"
 
 #include <doctest/doctest.h>
 
@@ -64,4 +65,10 @@ TEST_CASE("lipsync: the clip's time and its end") {
   // An unknown length: kMaxSeconds at most.
   CHECK(lipsync::Plays(30.f, 0.f));
   CHECK_FALSE(lipsync::Plays(lipsync::kMaxSeconds + 1.f, 0.f));
+}
+
+TEST_CASE("lipsync: a V's bark has no clip to look for, a scene's line and a holocall's do") {
+  CHECK(lipsync::HasClip(0));
+  CHECK(lipsync::HasClip(tandem::proto::kVoiceHolocall));
+  CHECK_FALSE(lipsync::HasClip(tandem::proto::kVoiceOverhead));
 }

@@ -1020,11 +1020,13 @@ public class TandemScenes {
     // A V's line in the recording of that V's voice tone, not of ours.
     let gendered = data.isPlayer && TandemStory.VoiceGender(voice, this.VoiceOf(event.player));
     speaker.QueueEvent(voice);
-    if data.isPlayer {
+    if data.isPlayer && TandemStory.LipsyncHasClip(event.flags) {
       // A V's mouth: the line's own clip on its puppet's face, as its scene
       // plays it (docs/architecture/fpp-poses.md, "V's face"); the plugin
       // says v lipsync when it cannot.
       TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, this.VoiceOf(event.player), event.duration, TandemVoiceLanguage(this.m_game));
+    } else if data.isPlayer {
+      TandemNative.LogDebug(s"scene: player \(event.player)'s line is its bark: no scene holds its clip");
     }
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;

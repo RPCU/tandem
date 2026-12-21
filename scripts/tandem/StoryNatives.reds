@@ -477,6 +477,9 @@ public native class TandemStory extends IScriptable {
   // language, as /language VoiceOver says it). Off or not found: v lipsync.
   public static native func LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, voice: Int32, seek: Float, voiceLanguage: String) -> Void;
   public static native func LipsyncStop(speaker: EntityID, line: Uint64) -> Void;
+  // A V's line of the host's scene replay has a clip to look for (its
+  // SceneLine flags: lipsync::HasClip; a bark has none, said as nothing).
+  public static native func LipsyncHasClip(flags: Int32) -> Bool;
   public static native func ActorBind(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func ActorsClear() -> Void;
   public static native func SceneReport() -> String;

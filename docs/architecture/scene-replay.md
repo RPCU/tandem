@@ -113,6 +113,14 @@ reliable and ordered.
 - `play` counts the host's scenes in a session. A scene played again is
   another play; a cast or a line names its play, so what belongs to a scene
   that is over is void wherever it arrives.
+- A scene's line the host shows while no scene is announced waits for the
+  next sample (4 a second, `scene::kLineHoldUs` at most): the scene it opens
+  is announced first and the line carries its play. With no scene holding
+  the host's V, a V's line is its bark (`kVoiceOverhead`), which no
+  screenplay holds: its guest looks for no lipsync clip
+  (`lipsync::HasClip`). Sent at once, a V's line before its scene's
+  announcement went outside any scene (pair-same-spot 2026-12-21: `v
+lipsync`, "its scene is not known here").
 - Times are host-clock microseconds (`uint64_t`): a guest that hears of a
   scene or a line late knows how far in it is.
 - `SceneState.section` stays 0: the section travels in `SceneSection`
