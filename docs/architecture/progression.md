@@ -776,8 +776,12 @@ mostly no one's signal, and the fixers' loops read the facts (§13.420).
   all its scenes, by its node path under its gig root (a `phase … gig`
   line of `dist/exceptions.txt`) and the resource it starts; 77 phases
   for 76 gigs. No story name in code.
-- **At run time**: the root's path is learnt from its resource (the phase
-  or an ancestor on the quest context's stack); a phase at a gig's path
+- **At run time**: the root's path is learnt from its resource, read
+  from the quests system's tree of running phases when the gigs are told
+  (`RunningPhases`, each phase's children, §13.422) or from the phase or
+  an ancestor on the quest context's stack when a node runs (a phase whose
+  graph is inline has no resource: 0); a gig phase running when told is
+  confirmed at once (`own::ApartGigs::Learn`); a phase at a gig's path
   is refused, with all under it, only once its resource is the one read
   from the files; another resource there leaves it running
   (`own content partly done`, said once). A gig with no phase known, or
@@ -788,8 +792,10 @@ mostly no one's signal, and the fixers' loops read the facts (§13.420).
   `TandemStory.OwnGigsApart`), and again when one more stands or the
   record's ledger comes (`OwnContent.reds` `SendApart`).
 - Checked: `tests/owncontent_test.cpp`, `tests/scripts/OwnContent.reds`;
-  in game, `own-gig-home` (every gig told as done apart: the root's line,
-  a gig phase refused near V, no mismatch).
+  in game, `own-gig-home` (every gig told as done apart: the root's line
+  and the tree's count at once, a gig phase refused, no mismatch). Run
+  2026-12-21 on main 471d42cd: no gig node ran in 60 s and the root was
+  never met (§13.422), hence the tree's read.
 
 Built 2026-12-06, not run in game (`quest-carryover.md`, "A guest's own
 content at home"): the record notes each of the guest's own completions

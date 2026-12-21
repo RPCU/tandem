@@ -3204,8 +3204,37 @@ For `progression.md`'s "The graph position" (inventory 61).
   resource leaves it running and registers `own content partly done`).
   Whether the cooked inline graph's instance reports the node's
   `phaseResource` there is the in-game check (`own-gig-home`: the hook's
-  `quest: gig … refused from path …` line, else its mismatch line).
+  `quest: gig … refused from path …` line, else its mismatch line;
+  a resource beside a bare inline graph is there: §13.422).
   [2.51-static]
+
+### 13.422 The running phases' tree: a phase's children, a phase's resource 0 when its graph is inline (2026-12-21, `own-gig-home` on main 471d42cd, instance a, its quest trace; the 2.51 exe disassembled at 0x142c42bc1; the 2.51 archive cache)
+
+For `progression.md`'s "The graph position" (inventory 61; §13.420).
+
+- **Resource 0 is an inline phase, not a failed read.** Each traced
+  phase's chain matched the cooked files id for id and resource for
+  resource: `0.2.82.3.19.17.8.9.24.40.2` is `cyberpunk2077.quest` (@1),
+  `cyberpunk2077.questphase` (2), an inline phase (82),
+  `additional_game_elements` (3), `open_world_content` (19),
+  `open_world_dynamic_events` (17), `de_wat_kab_phase` (8), then four
+  inline phases (`phaseResource` empty, 0 in the trace). A phase node
+  naming a resource beside a bare inline graph runs as an instance with
+  that resource at +0x30. [2.51-tested]
+- **The base game's gig root** is at node path 0.2.82.3.19.2 (node 2 of
+  `open_world_content`, read from the files). In 60 s at the test save's
+  spot no node under it ran: a gig root and its phases are not met by
+  waiting for their nodes. [2.51-tested]
+- **A phase's children**: the quests system's root (+0x68) keeps the
+  phases it started at +0x88, a DynArray of `Handle<questPhaseInstance>`
+  (16 bytes an entry, its size at +0x94): 0x142c42bc1 walks them
+  (`shl rdi, 4`) under the system's lock. `questPhaseInstance`'s
+  constructor (0x142c6eb30) clears its own DynArray at +0x88 (Codeware's
+  children). Each child's node path is its parent's and one id, which
+  checks the read. `engine/quests.cpp` `RunningPhases` walks the tree
+  when the gigs done apart are told, so a gig root and a gig phase
+  already running are known at once (`own::ApartGigs::Learn`).
+  [2.51-offline]
 
 ### 13.396 A quest's "unseen" condition: what it reads, against a guest's detection (2026-12-19, every quest phase and scene of the 2.51 archive cache read with `tools/archive/cr2w.py`, 7299 of 11830 files; not run)
 
