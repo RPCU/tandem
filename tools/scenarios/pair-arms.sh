@@ -95,7 +95,7 @@ pcmd god heal
 pcmd god immortal
 pcmd test arms Items.MantisBlades
 expect_partner 'test arms: Items.MantisBlades \(Cyb_MantisBlades\) installed and drawn' 13
-# The partner back on its spot: the troopers spawn 4 m to the side of its
+# The partner back on its spot: the trooper spawns 4 m to the side of its
 # puppet, so where they stand depends on where it is. Three rounds of swings
 # and a takedown had walked it 30 m off, to (-928.8 1904.8). One trooper
 # spawned behind metal (each shot stopped at its muzzle on
@@ -104,10 +104,18 @@ expect_partner 'test arms: Items.MantisBlades \(Cyb_MantisBlades\) installed and
 pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
 mark
 pmark
-cmd npc threats spawn puppets side Character.maxtac_av_mantis_wa
-expect "npc hostile: combat target player [0-9]+'s puppet" 30
-pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-block.log" 2>&1 &
+# One trooper: two took turns, and the block, its view on the one that
+# struck last, met the other's blow 120 degrees off (no defence under 135,
+# 2026-12-21). Guarded as soon as its proxy is on the partner's game: it
+# struck 6 s after its spawn, before "npc hostile" (said every 5 s) named
+# its target, and a block begun after that line met its first blow
+# unguarded (blocking 0) and no other in its 12 s (round 24, 2026-12-21).
+cmd npc threats spawn puppets side one Character.maxtac_av_mantis_wa
+expect 'threats: 1 hostile .*by player [0-9]+.s puppet' 5
+expect_partner 'bosses: proxy [0-9]+ Character.maxtac_av_mantis_wa \(maxtac' 10
+pgame pilot run tools/pilot/routines/block-guard.pilot >"$out/pilot-partner-block.log" 2>&1 &
 blocking=$!
+expect "npc hostile: combat target player [0-9]+'s puppet" 30
 expect_partner "npcs: hit by npc [0-9]+: [0-9.]+ physical, .*, type (7|12), attack $RECORD" 45
 expect_partner "npcs: npc [0-9]+'s melee hit on our V held [0-9.]+ ms" 5
 pause 4 # settle: the screenshot shows the partner blocking (its pilot holds the block meanwhile)
