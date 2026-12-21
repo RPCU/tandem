@@ -460,6 +460,21 @@ inline constexpr float kOrphan = 2.0f;
 inline constexpr float kDownAlone = 5.0f;
 Since DownHere(bool ready, bool dead, bool down, bool limp, std::int32_t here, bool held,
                float since, float now);
+// An owner's cut on our copy (Outcomes.reds ShowWounds), `waited` s after it
+// came. The owner's cut takes its ragdoll's bodies; a copy's cut put on its
+// body before it ragdolled took none (pair-arms 2026-12-21: 3 bodies cut on
+// the owner, a copy of 21 against 20 told). So a copy is cut once it
+// ragdolls; one alive waits kWoundWaitsDeath for its death first (its owner
+// cuts in the frame it kills, and says the death on its next sweep), one
+// dead or down kWoundWaitsRagdoll for its ragdoll (a corpse told forces
+// one), then it is cut as it is. A clock gone back cuts at once.
+inline constexpr float kWoundWaitsDeath = 0.5f;
+inline constexpr float kWoundWaitsRagdoll = 10.0f;
+bool WoundDue(bool down, bool ragdolling, float waited);
+// A copy laid with more ragdoll bodies than its owner told (`told`, `ours`;
+// -1 unknown) after its cuts were put on (`cut`) is cut again once
+// (`recut`: done already), then laid.
+bool RecutDue(std::int32_t told, std::int32_t ours, bool cut, bool recut);
 Since Orphan(bool dead, bool down, bool shared, float since, float now);
 // A proxy whose body is gone (it existed once) is spawned again after kGone.
 inline constexpr float kGone = 3.0f;

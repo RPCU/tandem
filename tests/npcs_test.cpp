@@ -793,3 +793,27 @@ TEST_CASE("npcs: a proxy out of its seat for 1 s is seated again, 5 times in a r
   // After five tries in a row it is left there.
   CHECK_FALSE(npcs::SeatLost(true, false, 5, 10.0f, 20.0f).due);
 }
+
+TEST_CASE("npcs: an owner's cut on a copy waits for its ragdoll") {
+  // A ragdoll: cut now, alive or dead.
+  CHECK(npcs::WoundDue(false, true, 0.0f));
+  CHECK(npcs::WoundDue(true, true, 0.0f));
+  // Alive: its death first, kWoundWaitsDeath at most.
+  CHECK_FALSE(npcs::WoundDue(false, false, npcs::kWoundWaitsDeath - 0.01f));
+  CHECK(npcs::WoundDue(false, false, npcs::kWoundWaitsDeath));
+  // Dead or down: its ragdoll, kWoundWaitsRagdoll at most.
+  CHECK_FALSE(npcs::WoundDue(true, false, npcs::kWoundWaitsDeath));
+  CHECK_FALSE(npcs::WoundDue(true, false, npcs::kWoundWaitsRagdoll - 0.01f));
+  CHECK(npcs::WoundDue(true, false, npcs::kWoundWaitsRagdoll));
+  // A clock gone back.
+  CHECK(npcs::WoundDue(true, false, -1.0f));
+  // pair-arms 2026-12-21: 20 told, the copy's ragdoll 21 after its cut: cut
+  // again, once.
+  CHECK(npcs::RecutDue(20, 21, true, false));
+  CHECK_FALSE(npcs::RecutDue(20, 21, true, true));
+  CHECK_FALSE(npcs::RecutDue(20, 21, false, false));
+  CHECK_FALSE(npcs::RecutDue(20, 20, true, false));
+  CHECK_FALSE(npcs::RecutDue(22, 20, true, false));
+  CHECK_FALSE(npcs::RecutDue(-1, 21, true, false));
+  CHECK_FALSE(npcs::RecutDue(20, -1, true, false));
+}

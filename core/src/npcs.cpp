@@ -415,6 +415,16 @@ Since DownHere(bool ready, bool dead, bool down, bool limp, std::int32_t here, b
   return {.since = since, .due = !held && now - since >= kDownAlone};
 }
 
+bool WoundDue(bool down, bool ragdolling, float waited) {
+  if (waited < 0.0f || ragdolling)
+    return true;
+  return waited >= (down ? kWoundWaitsRagdoll : kWoundWaitsDeath);
+}
+
+bool RecutDue(std::int32_t told, std::int32_t ours, bool cut, bool recut) {
+  return cut && !recut && told > 0 && ours > told;
+}
+
 Missing MissingFor(bool lost, bool streamed, bool placed, float distance, float first, float now) {
   if (lost)
     return Missing::Spawn;

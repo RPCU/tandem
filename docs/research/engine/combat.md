@@ -2515,3 +2515,12 @@ at puppet`, 1.3 m off), landed on its capsule and was handed
   games now log the bodies a cut took (`outcomes: proxy N's body cut as
 its owner's`, `corpse: npc N at rest`, the `corpse pose` fallback).
   [2.5-untested]
+- pair-arms on `794f004c` (2026-12-21, instances a and c): npc 19's and
+  npc 30's owners read 3 flesh bodies cut at rest (npc 30: 20 bodies told);
+  their copies, cut in the frame of their `Kill`, alive and not
+  ragdolling, laid a ragdoll of 21 (npc 30) or none. A count read in the
+  frame of the request reads 0 whatever the cut does (the request is
+  queued, above): only the counts at rest compare. So a copy is now cut on
+  its ragdoll, and cut again when it keeps more bodies than told
+  (`npcs::WoundDue`, `RecutDue`). [2.5-verified] the counts,
+  [2.5-untested] that a cut on the ragdoll takes them
