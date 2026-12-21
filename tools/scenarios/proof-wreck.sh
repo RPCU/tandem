@@ -1,6 +1,7 @@
 # Two games: a car of ours blown up is a wreck on both games where it burned, and still one, in its place, for a partner that joins after
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The host's cars round the test field are ours (the host's world). The only
 # parked one within 40 m is Judy's van, a quest's: the command takes an
 # ordinary car of ours within 100 m (inside the 120 m sharing range), one

@@ -1,6 +1,7 @@
 # Two games, the partner 78 m from our V on a street with traffic: each of our cars near the partner shows the same riders on both games, drivers included
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # A crowd car's riders exist only near its game's camera and V (engine
 # traffic-police.md §13.217, §13.221): a car of ours near the partner had
 # nobody at its wheel on either game. The host now appends the partner's
