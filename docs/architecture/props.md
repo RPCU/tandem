@@ -234,17 +234,24 @@ push`, another V's push given, held to another game's word, put at a
   2026-12-14). First its own, read from its shapes before the first hold
   the way the engine's `IsQueryable` reads a body (feature `prop filters`,
   research devices.md §13.421: the property read's code 0x19, its shape
-  count, and 0x20, each shape's `getSimulationFilterData`; one filter on
-  every shape, not zero), kept until the body is held again or 256 others
-  are (one held is never dropped) and put back on release. Else its node's
-  `filterData` (RTTI): none on a dynamic mesh node; one per level of a
+  count, and 0x20, each shape's `getSimulationFilterData`; not every
+  shape zero), kept until the body is held again or 256 others are (one
+  held is never dropped) and put back on release: one on every shape
+  through `SetSimulationFilter`, or, when its shapes differ (a node whose
+  `filterDataSource` is Collider takes each collider's own), each shape's
+  own through the property write that setter makes, one shape named
+  (§13.423). Else its node's `filterData` (RTTI; not for a node whose
+  source is its colliders): none on a dynamic mesh node; one per level of a
   physical destruction node's pieces (`destructionLevelData`), used only
   when every level has the same (455 of 1,662 such nodes round Watson in
   the 2.50 sectors; the others name "Destructible" and "Debris" by level,
   pass 6). Any other is held with its collisions on (`prop held
-colliding`, a fallback said once a node: `devices-vending`,
-  `police-host-cars`, `pair-devices-barrel` (2026-12-16 sweep),
-  `wheels-guest` and `ride-traffic` (2026-12-21) met it before the read).
+colliding`, a fallback said once a node with the step that failed,
+  `NodeHoldWhy`: `devices-vending`, `police-host-cars`,
+  `pair-devices-barrel` (2026-12-16 sweep), `wheels-guest` and
+  `ride-traffic` (2026-12-21) met it before the read; with the read,
+  `pair-devices-lift-paused` (2026-12-21, node aa85aa1b1f5c7a6f, five
+  bodies in a row under H11) before the per-shape write).
 - **Shielded** (`NodeShield`, `props::ShieldUntil`): a break is decided by
   the game that runs the prop (or a V's real hit), never by our placing.
   Our destructible instance held to another game's word, or put somewhere
@@ -519,9 +526,11 @@ query prop ID/PART`): two pieces of a cardboard pile 16 m from where the
   their bodies.
 - Whether `PhysicalCollisionEvent` reaches every placed physics entity
   (§13.169, unverified): `props-host` tells (no touch: no share).
-- Whether every held body's filter reads back (research §13.421, offline):
-  the scenarios that met `prop held colliding` no longer declare it, so
-  one that still meets it fails and names the node.
+- Whether every held body's filter reads back and goes back shape by
+  shape (research §13.421, §13.423, offline): the scenarios that met
+  `prop held colliding` no longer declare it, so one that still meets it
+  fails and names the node and the step (the props report's `held bodies'
+filters on: N read (M shape by shape), K not`).
 - Rotation speed (protocol 55, `PropEntry.spin`, read from two reads of
   its orientation, `props::SpinOf`): a copy turns each state on at its own
   spin and blends them (`props::Track`), so a prop tumbling more than half
