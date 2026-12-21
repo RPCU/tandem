@@ -156,7 +156,7 @@ public abstract class TandemServiceCommands {
   // (test) the proof-* scenarios' commands: "street blow [M]" (an
   // ordinary car we run within M m, 40 by default, one standing first, set
   // to no health: the game's own burn and blast; none: why), "street crash
-  // [M]" (a parked car, nobody at its wheel, thrown over: the game's own
+  // [M]" (a parked car, nobody at its wheel, dropped on its roof: the game's own
   // dents), "text probe KEY" (a text as this game shows
   // it, in its on-screen language, and the English beside it).
   public static func ProofCommand(system: ref<TandemSystem>, command: String) -> Bool {

@@ -805,8 +805,14 @@ clean on the others', its health alone shared (smoke, then fire).
   the grid's 16 cells summed, the parts off); `tools/street-compare.py`
   reports a vehicle whose dents differ. Scenarios: `traffic-dents-guest`
   (a mock host's parked car dented), `proof-dents` (two games: the
-  command `street crash` throws a parked car of ours over, never a lane
-  car, one in our view).
+  command `street crash` drops a parked car of ours on its roof, from 3 m
+  at 12 m/s, never a lane car, one in our view: a push sideways only
+  shoved one 11.7 m on its wheels, dents 0, 2026-12-21). Dents read by the
+  owner and shown on the partner were seen in game before, from traffic's
+  crashes and a mine's blast (16777595 3.41 and 5 parts, 16777319 7.85
+  and 2, on both games: pair-partner-riders, pair-devices-mine,
+  2026-12-21). Each engine report is logged raw (debug: `wheels: grid
+report of vehicle N … cells S`), apart from the session's sum.
 
 ## Consistency
 

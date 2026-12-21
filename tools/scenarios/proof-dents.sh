@@ -1,4 +1,4 @@
-# Two games: a car of ours thrown over and dented by our game shows the same dents and parts off on the partner's copy
+# Two games: a car of ours dropped on its roof and dented by our game shows the same dents and parts off on the partner's copy
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # The host's cars round the test field are ours; the command takes an
@@ -8,7 +8,9 @@
 # driver mounted, the traffic held it on its rails and despawned it with
 # two others of its road, 2026-12-21), only one in our view (our V turns to it first: one
 # thrown out of every view left our world and the share before it landed,
-# 2026-12-21), and throws it over: the game dents it its own way.
+# 2026-12-21), and drops it on its roof from 3 m at 12 m/s: the game dents
+# it its own way (a push sideways only shoved one 11.7 m on its wheels,
+# dents 0, 2026-12-21).
 ensure host
 partner_join
 pause 5 # settle: the test field's parked cars shared with the partner before one is thrown (no line says so)
@@ -45,8 +47,8 @@ mark
 pmark
 # One out of our view turns our V to it first and is asked for again (one
 # thrown out of every view left our world 5 s later, 16777544, 2026-12-21).
-await_report 8 'street crash: car [0-9]+ .* in our view: thrown over' street crash 100
-car=$(since | grep -oE 'street crash: car [0-9]+ .* in our view: thrown over' | tail -1 | awk '{ print $4 }')
+await_report 8 'street crash: car [0-9]+ .* in our view: dropped on its roof' street crash 100
+car=$(since | grep -oE 'street crash: car [0-9]+ .* in our view: dropped on its roof' | tail -1 | awk '{ print $4 }')
 pause 6 # settle: time-based: the car lands and comes to rest (the dents come with each contact)
 gone=$(since | grep -oE "street: vehicle $car \S+ no longer shared: .*" | tail -1 || true)
 [ -z "$gone" ] || fail "car $car left the share after its throw (${gone##*shared: }), on neither game's list: $(since | grep -oE 'street crash: car .*' | tail -1)"
@@ -55,6 +57,10 @@ await_report 13 "street list: $car ours .* dents [0-9.]+ parts" street list
 await_preport 13 "street list: $car proxy .* dents [0-9.]+ parts" street list
 read -r mine mineparts < <(since | dents)
 read -r theirs theirparts < <(psince | dents)
+# The engine's own reports, raw: none means no contact deformed it (the
+# impact, a); reports with cells while the session keeps 0, our reading (b).
+reports=$(since | grep -c 'wheels: grid report of vehicle' || true)
+note "engine grid reports since the drop: $reports; the last: $(since | grep -oE 'wheels: grid report of vehicle .*' | tail -1)"
 expect_value "$mine" '>' 0.1
 gap=$(awk -v a="$mine" -v b="$theirs" 'BEGIN { d = a - b; printf "%.3f", d < 0 ? -d : d }')
 expect_value "$gap" '<' 0.1
