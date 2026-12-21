@@ -226,6 +226,7 @@ convert.
   a code", `Reason-HostNotOpen`; "they are not online now",
   `Reason-HostOffline`) and gives up at once. A recent host by address
   alone (no ID, no code) is probed as the list opens, on the same thread
+  after the relay answered (one round trip before probes of 1.5 s each)
   (`net::Session::Probe`: an ENet connect, closed before any Hello, 1.5 s;
   `TandemNative.AddressReachable`): "NAME (online, ADDRESS)" when it
   answers, "NAME (offline)" when not (`coopmenu::RecentRow`); an

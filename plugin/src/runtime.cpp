@@ -413,7 +413,25 @@ void Runtime::QueryPresence(std::vector<net::HostId> ids,
   // may change it while the thread asks.
   m_presenceThread = std::jthread([this, ids = std::move(ids), addresses = std::move(addresses),
                                    relay = config.relay, port = config.relayPort] {
-    // The address hosts first, each answering a connect or not.
+    // The relay first: one round trip answers every host it knows, where
+    // the address probes take up to 1.5 s each. Asked after them, the badges
+    // a Join list opened with stayed the last answer's for seconds (a host
+    // invite only since showed "online: join", coop-host-id 2026-12-21).
+    if (!ids.empty()) {
+      std::string why;
+      const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
+      std::size_t known = 0;
+      {
+        std::lock_guard _(m_presenceLock);
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+          m_presence[ids[i]] = states[i];
+          known += states[i] != net::HostPresence::Unknown;
+        }
+      }
+      log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(), known,
+                why.empty() ? "" : ": " + why);
+    }
+    // Then the address hosts, each answering a connect or not.
     std::size_t up = 0;
     for (const auto &[address, at] : addresses) {
       const bool answers = net::Session::Probe(address, at, std::chrono::milliseconds{1500});
@@ -423,22 +441,6 @@ void Runtime::QueryPresence(std::vector<net::HostId> ids,
     }
     if (!addresses.empty())
       log::Info("presence: {} recent host(s) by address probed, {} answered", addresses.size(), up);
-    if (ids.empty()) {
-      m_presenceBusy = false;
-      return;
-    }
-    std::string why;
-    const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
-    std::size_t known = 0;
-    {
-      std::lock_guard _(m_presenceLock);
-      for (std::size_t i = 0; i < ids.size(); ++i) {
-        m_presence[ids[i]] = states[i];
-        known += states[i] != net::HostPresence::Unknown;
-      }
-    }
-    log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(), known,
-              why.empty() ? "" : ": " + why);
     m_presenceBusy = false;
   });
 }

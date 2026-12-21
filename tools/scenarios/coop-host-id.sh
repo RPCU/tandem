@@ -77,6 +77,12 @@ expect 'campaign: reading the metadata of [0-9]+ save' 30
 await 'main menu world: not a game' 10 >/dev/null || note "no main menu world line"
 menu_up
 cmd coop menu join
+# The relay's answer about it, then the page asked for again: built before
+# that answer, the page shows the last one's badge, and 2.51's title screen
+# may close the menu a moment after it opens (no rebuild then; cmd takes the
+# command again after a Space; 2026-12-21).
+expect 'presence: [0-9]+ recent host\(s\) asked of the relay' 15
+cmd coop menu join
 expect 'coop: main menu page join:.*tandem-peer \(online, not open to you\)' 20
 # Gone: offline, once the relay forgets its binding (a minute).
 pkill -x tandem-peer || true
