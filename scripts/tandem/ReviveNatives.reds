@@ -109,8 +109,9 @@ public native class TandemReviveRules extends IScriptable {
   // Why one pin is left out of it: 0 shown, 1 undiscovered, 2 no phase, 3 no distance.
   public static native func RipperdocLeftOut(phase: Int32, distance: Float) -> Int32
   // A pin's phase: its saved point-of-interest phase (0..3; -1 none),
-  // undiscovered when saved inactive, else its own.
-  public static native func RipperdocPhase(pinPhase: Int32, savedPhase: Int32, savedActive: Bool) -> Int32
+  // undiscovered when saved inactive or its journal entry is Inactive (1;
+  // -1 not read), else its own.
+  public static native func RipperdocPhase(pinPhase: Int32, savedPhase: Int32, savedActive: Bool, entryState: Int32) -> Int32
   // The far respawn's loading screen: 0 wait, 1 ended, 2 none seen in 30 s.
   public static native func FarUp(endedAt: Float, now: Float, farAt: Float) -> Int32
 

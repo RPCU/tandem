@@ -203,14 +203,21 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   So a pin's phase is its point-of-interest saved state's
   (`MappinSystem.GetPointOfInterestMappinSavedState` by
   `PointOfInterestMappin.GetJournalPathHash`, as the phone's message
-  popup reads it) when that is 0 to 3, undiscovered when saved inactive,
-  else its own (`revive::RipperdocPhase`); a phase past undiscovered (4
-  Count, 5 Invalid, a pin no phase applies to) is shown
-  (`revive::RipperdocLeftOut`). A debug line per pin gives its class,
-  journal hash and entry state, saved phase and active, own phase,
-  `IsVisible`, `IsVisited`, place, distance and reason (the saved state
-  not yet read in game); the summary line counts the undiscovered and
-  active pins. What our story has not opened our map does not show
+  popup reads it) when that is 0 to 3, undiscovered when saved inactive
+  or when the pin's journal entry is `Inactive`
+  (`JournalManager.GetEntryState`), else its own
+  (`revive::RipperdocPhase`); a phase past undiscovered (4 Count, 5
+  Invalid, a pin no phase applies to) is shown
+  (`revive::RipperdocLeftOut`). In game (2026-12-21) no ripperdoc pin
+  had a saved state (a `gamemappinsPointOfInterestMappin` whose journal
+  hash has no record in the system's saved point-of-interest table,
+  research `story.md` §13.167) and one read entry state 2 (`Active`); no vanilla
+  script decides a service point's discovery (the engine registers the
+  map's pins), so an `Inactive` entry is the one sign left (unverified:
+  an undiscovered ripperdoc's state). A debug line per pin gives its
+  class, journal hash and entry state, saved phase and active, own
+  phase, `IsVisible`, `IsVisited`, place, distance and reason; the
+  summary line counts the undiscovered and active pins. What our story has not opened our map does not show
   (to check in game: an Act 1 map outside Watson; no vanilla script calls
   `GetMappins`). The jump is a fast travel's (Travel.reds
   `TravelToMarker`'s steps: the fast travel's loading screen asked for, the

@@ -370,13 +370,23 @@ TEST_CASE("revive: down in a car, in deep water, the far respawn's ripperdoc and
     // The saved point-of-interest phase before the pin's own (Invalid on
     // 2.51): undiscovered there is left out; saved inactive is undiscovered;
     // none saved (-1) or a saved phase past 3 keeps the pin's.
-    CHECK(revive::RipperdocPhase(5, 3, true) == 3);
-    CHECK(revive::RipperdocPhase(5, 2, true) == 2);
-    CHECK(revive::RipperdocPhase(5, 0, false) == 0);
-    CHECK(revive::RipperdocPhase(5, 5, false) == 3);
-    CHECK(revive::RipperdocPhase(5, 5, true) == 5);
-    CHECK(revive::RipperdocPhase(5, -1, false) == 5);
-    CHECK(revive::RipperdocPhase(1, -1, true) == 1);
+    CHECK(revive::RipperdocPhase(5, 3, true, -1) == 3);
+    CHECK(revive::RipperdocPhase(5, 2, true, -1) == 2);
+    CHECK(revive::RipperdocPhase(5, 0, false, -1) == 0);
+    CHECK(revive::RipperdocPhase(5, 5, false, -1) == 3);
+    CHECK(revive::RipperdocPhase(5, 5, true, -1) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false, -1) == 5);
+    CHECK(revive::RipperdocPhase(1, -1, true, -1) == 1);
+    // No saved state (every ripperdoc on 2.51): a journal entry Inactive is
+    // undiscovered; Active, Succeeded, Failed, Undefined or not read keep
+    // the pin's own phase.
+    CHECK(revive::RipperdocPhase(5, -1, false, 1) == 3);
+    CHECK(revive::RipperdocPhase(5, -1, false, 2) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false, 3) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false, 4) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false, 0) == 5);
+    // A saved phase still comes first.
+    CHECK(revive::RipperdocPhase(5, 2, true, 1) == 2);
     // Ties: the first.
     const std::int32_t two[] = {2, 2};
     const float same[] = {5.0f, 5.0f};
