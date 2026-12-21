@@ -237,7 +237,8 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   2026-12-19 for protocol 54 (the players digest's car words), again
   2026-12-20 for protocol 55 (the train: `TrafficEntry`, `PropEntry` and
   others grew), again 2026-12-20 for protocol 56 (the second train:
-  `Activity`, `Cue`, `Throw` and others grew). Real games'
+  `Activity`, `Cue`, `Throw` and others grew), again 2026-12-21 (a
+  resync says each shown vehicle's status, as announced too). Real games'
   join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in
