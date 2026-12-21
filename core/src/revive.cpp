@@ -229,10 +229,13 @@ std::int32_t RipperdocLeftOut(std::int32_t phase, float distance) {
   return kPinShown;
 }
 
-std::int32_t RipperdocPhase(std::int32_t pinPhase, std::int32_t savedPhase, bool savedActive) {
+std::int32_t RipperdocPhase(std::int32_t pinPhase, std::int32_t savedPhase, bool savedActive,
+                            std::int32_t entryState) {
   if (savedPhase >= 0 && savedPhase <= 3)
     return savedPhase;
   if (savedPhase >= 0 && !savedActive)
+    return 3;
+  if (entryState == 1) // Inactive: the journal has not opened it
     return 3;
   return pinPhase;
 }

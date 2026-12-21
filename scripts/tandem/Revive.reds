@@ -1465,8 +1465,9 @@ public class TandemRevive {
 
   // A ripperdoc pin's phase (TandemReviveRules.RipperdocPhase): its own is
   // Invalid (5) for every ripperdoc on 2.51 (revive-water 2026-12-21), so a
-  // point-of-interest pin's saved state, by its journal hash, first. A
-  // debug line per pin says what each source gave.
+  // point-of-interest pin's saved state, by its journal hash, first (none
+  // for a ripperdoc on 2.51), then its journal entry's state. A debug line
+  // per pin says what each source gave.
   private func PinPhase(system: ref<MappinSystem>, journal: ref<JournalManager>, mappin: ref<IMappin>, index: Int32) -> Int32 {
     let own = EnumInt(mappin.GetPhase());
     let poi = mappin as PointOfInterestMappin;
@@ -1483,7 +1484,7 @@ public class TandemRevive {
       entry = journal.GetEntry(hash);
     }
     let state = IsDefined(entry) ? EnumInt(journal.GetEntryState(entry)) : -1;
-    let phase = TandemReviveRules.RipperdocPhase(own, saved, savedActive);
+    let phase = TandemReviveRules.RipperdocPhase(own, saved, savedActive, state);
     TandemNative.LogDebug(s"revive: ripperdoc pin \(index) \(mappin.GetClassName()) journal \(hash) entry state \(state), saved phase \(saved) active \(savedActive), own phase \(own), visible \(mappin.IsVisible()), visited \(mappin.IsVisited()): phase \(phase)");
     return phase;
   }

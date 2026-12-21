@@ -167,8 +167,8 @@ struct TandemReviveRules : Red::IScriptable {
     return revive::RipperdocLeftOut(phase, distance);
   }
   static std::int32_t RipperdocPhase(std::int32_t pinPhase, std::int32_t savedPhase,
-                                     bool savedActive) {
-    return revive::RipperdocPhase(pinPhase, savedPhase, savedActive);
+                                     bool savedActive, std::int32_t entryState) {
+    return revive::RipperdocPhase(pinPhase, savedPhase, savedActive, entryState);
   }
   static std::int32_t FarUp(float endedAt, float now, float farAt) {
     return revive::FarUp(endedAt, now, farAt);
