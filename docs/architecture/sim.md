@@ -307,7 +307,9 @@ runs the area knows it broken and refuses it, or the host answers that the
 guest's own game runs it (`PropRefused` `Broken` or `Yours`); a guest
 that bursts (chaos, companion) fires in the air within 40 m of its partner
 8 s and 20 s on, once its link holds (a `Noise` goes only to linked
-games), and the host's civilians within 60 m report it (`Crime`); a guest
+games), where the host's game runs the area (not while a boss of its own
+holds its region), and the host's civilians within 60 m report it
+(`Crime`); the car run's bump keeps the guest's drive 15 s more; a guest
 driver (not on the car run's chase, nor in a race) drives at 20 m/s
 straight into a world car of another game's within 90 m (a parked one
 first, one on the move aimed 3 m ahead, another if it became its own),
