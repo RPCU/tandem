@@ -1617,13 +1617,9 @@ id, body, shape, code, out, size)`: a queued write of that code first,
   code 0x20 (a shape's filter) is not read: the exe has no C++ type names
   to find that class's vtable offline, and a live object (`kLookup`,
   research §13.312) needs the game.
-- **To settle in game** (read-only, `tools/re/live.py` on a dynamic mesh
-  body): call `0x1406b4190` with code 0x20, shape 0, size 0x10 on a body
-  before any hold; a filter that is neither zero nor garbage, the same
-  after a `SetSimulationFilter` of it, makes `NodeHold` exact for every
-  body whose shapes share one. Until then `prop held colliding` stays the
-  declared fallback (`pair-devices-barrel`, `devices-vending`,
-  `pair-devices-vending`, `police-host-cars`).
+- **Settled offline** by §13.421: every proxy class's +0x50 answers code
+  0x20 (a shape's `getSimulationFilterData`) and 0x19 (its shape count);
+  `NodeHold` reads and puts back the body's own filter.
 
 ### 13.414 Seeing through another camera with no takeover object: what the camera takeover does to V, and what the targeting reads (2026-12-20, final.reds 2.51 read; offline, not run)
 
@@ -1671,3 +1667,64 @@ own eyes`). [native]
 - **The quickhack's range and line of sight** from a V whose camera is far
   from its body: native (the quickhack menu's own checks), not read.
   [native]
+
+### 13.421 A held body's own filter, read: the property read answers a shape's filter for every proxy class (2026-12-21, capstone and Ghidra of the 2.51 exe 3.0.88.65183, offline; not run)
+
+Settles §13.399 offline: `NodeHold` reads a body's filter before zeroing it
+and puts it back (feature `prop filters`).
+
+- **The read.** `0x1406b4190` (1182933946): `bool (queued, proxy id, actor,
+shape, code, out, size)`; the proxy object looked up in the physics
+  manager (global `0x145205488`), a queued write of the same code, actor
+  and shape first when `queued` is given, else the object's vtable +0x50
+  `(object, actor, shape, code, out, size)`. `IsQueryable`'s native
+  (`0x1417d2560`, 2062754286) is the model: the manager (`mov rcx,[rip+d]`
+  at +0x15), the proxy's queued writes `0x1406a3d10(manager, proxy)`
+  (3183549718) at +0x21, the read at +0x4B with code 0x29, actor 0,
+  shape 0, size 1. [2.51-offline]
+- **Every proxy class's +0x50 hands its other codes to an actor's read.**
+  The destruction proxy's (vtable `0x14448EBA0`, +0x50 `0x1406bc710`, 3205436849) answers 0x18, 0x0E, 0x0C and 0x23 itself, takes a piece's
+  actor `[[this+0x1E0]+actor*8]` (null: false), then `jmp 0x1406f01b0` at
+  +0x15B. The classes at `0x14448EC20` (`0x1406caad0`, 143726305; actors
+  `[this+0x40]`, count at +0xC), `0x14448EEE8` (`0x1406cfd40`, 1885018232) and `0x14448F568` (`0x1406ed890`, 1502352370; code 0x27
+  its own) bound the actor and call it. Which class a dynamic mesh or
+  instanced node's proxy is was not read (`physicsProxyType`:
+  PhysicalSystem, Destruction, SimpleCollider…); all four answer alike.
+  None checks the actor for null below its count, like the setter's
+  +0x58 path `SetSimulationFilter` already takes. [2.51-offline]
+- **The actor's read** (`0x1406f01b0`, 1077026505; `(out, size, code,
+PxRigidActor*, shape)`): code 0x20 at +0x428: `getNbShapes` (actor
+  vtable +0xC8), false when the shape asked is not below it, `getShapes`
+  (+0xD0) of one from it, then the shape's vtable +0xA8 with rdx a 16-byte
+  return slot, copied to `out`; code 0x19 at +0x55A: `getNbShapes` written
+  to `out` (u32). True through `mov al,1` at `0x1406f0992`. [2.51-offline]
+- **+0xA8 is `PxShape::getSimulationFilterData`.** PhysX 3.4's `PxShape`
+  (the game's `PhysX3_x64.dll`) in MSVC vtable order: `PxBase`'s five
+  (release, getConcreteTypeName, isReleasable, its destructor, isKindOf),
+  getReferenceCount 0x28, acquireReference 0x30, getGeometryType 0x38,
+  setGeometry 0x40, getGeometry 0x48, the seven typed geometry getters
+  0x50–0x80, getActor 0x88, setLocalPose 0x90, getLocalPose 0x98,
+  setSimulationFilterData 0xA0, getSimulationFilterData 0xA8,
+  setQueryFilterData 0xB0, getQueryFilterData 0xB8. The exe agrees: the
+  command applier (`0x1406f0d90`, code 0x20) calls +0xA0 with the filter;
+  the read's code 0x21 calls +0xB8. `PxFilterData` (four u32, a
+  constructor of its own) comes back through a hidden pointer in rdx,
+  `this` in rcx. [2.51-offline]
+- **The bytes are the setter's.** The applier's code 0x20 splits
+  `physicsSimulationFilter`'s two u64 into the four words as they lie
+  (word0 the low half of `mask1` … word3 the high half of `mask2`), so the
+  16 bytes read back are a `physicsSimulationFilter` for
+  `SetSimulationFilter`. That writes every shape (shape 0xFF in the
+  applier: each in turn), so a body whose shapes differ has no one filter
+  to put back. [2.51-offline]
+- **Built** (`engine/nodeprops.cpp` `BodyFilter`): the count, then each
+  shape's filter, through the queued writes as `IsQueryable` does; one
+  filter on every shape (at most 64), not zero, kept per node and instance
+  (256, one held never dropped) and put back on release; a hold again
+  before that write is applied reuses it (the read would see the zero
+  still queued). Checked at load: the native's, the queued writes' and
+  the read's code by digest, the native's two calls to them, the actor's
+  read's two branches and each proxy class's hand-off by bytes. To see in
+  game: `ride-traffic` and the scenarios that held such pieces with no
+  `prop held colliding` (the props report's `held bodies' filters on: N
+read, 0 not`).

@@ -677,7 +677,7 @@ struct TandemObjects : Red::IScriptable {
   }
 
   // A world node's body held to another game's word touches nothing (true),
-  // or is given back its node's own collisions (false): made kinematic
+  // or is given back its own collisions (false): made kinematic
   // before, made dynamic after. False: no world node's body by that name
   // (an entity's: nothing to do).
   static bool NodeHold(Red::EntityID node, std::int32_t part, bool held) {

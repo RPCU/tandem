@@ -219,8 +219,8 @@ push`, another V's push given, held to another game's word, put at a
   `props::NodesNotice`); a node's break is told by its name (above).
 - **Held**: a node body held to another game's word, or put at its
   rest, touches nothing meanwhile (its simulation filter zero, the
-  engine's `SetSimulationFilter`), then gets its node's own filter
-  (`filterData`) back and sleeps (`NodeHold`, `NodeSleep`). PhysX's
+  engine's `SetSimulationFilter`), then gets the filter it had back and
+  sleeps (`NodeHold`, `NodeSleep`). PhysX's
   order (research §13.234): made kinematic before the filter is zeroed
   (`Freeze`); given back, the filter while still kinematic, its own
   kinematic state, then asleep only if dynamic (`Release`: the game's
@@ -229,18 +229,22 @@ push`, another V's push given, held to another game's word, put at a
   collisions on, a bag broke the box beside it, then itself once put at
   its rest, and read 2,090 m off (its body gone: 0 0 0), props-guest
   2026-12-05.
-  Only a node whose own filter can be read is zeroed: no getter reads a
-  body's, and a dynamic mesh node has no `filterData` (RTTI, 2.51), so
-  zeroed it could never be given its collisions back and, dynamic again,
-  fell through everything (pass-2 review, 2026-12-14). A physical
-  destruction node has one per level of its pieces (`destructionLevelData`)
-  and which level a body is cannot be read: it is zeroed only when every
-  level has the same filter (455 of 1,662 such nodes round Watson in the
-  2.50 sectors; the others name "Destructible" and "Debris" by level, pass
-  6). Any other is held with its collisions on (`prop held colliding`, a
-  fallback said once a node: `devices-vending`, `police-host-cars` and
-  `pair-devices-barrel` failed on it in the 2026-12-16 sweep, a broken
-  piece of such a node; `wheels-guest` 2026-12-21, 28 placements of one).
+  A body is zeroed only when the filter to put back is known: zeroed for
+  good, it fell through everything once dynamic again (pass-2 review,
+  2026-12-14). First its own, read from its shapes before the first hold
+  the way the engine's `IsQueryable` reads a body (feature `prop filters`,
+  research devices.md §13.421: the property read's code 0x19, its shape
+  count, and 0x20, each shape's `getSimulationFilterData`; one filter on
+  every shape, not zero), kept until the body is held again or 256 others
+  are (one held is never dropped) and put back on release. Else its node's
+  `filterData` (RTTI): none on a dynamic mesh node; one per level of a
+  physical destruction node's pieces (`destructionLevelData`), used only
+  when every level has the same (455 of 1,662 such nodes round Watson in
+  the 2.50 sectors; the others name "Destructible" and "Debris" by level,
+  pass 6). Any other is held with its collisions on (`prop held
+colliding`, a fallback said once a node: `devices-vending`,
+  `police-host-cars`, `pair-devices-barrel` (2026-12-16 sweep),
+  `wheels-guest` and `ride-traffic` (2026-12-21) met it before the read).
 - **Shielded** (`NodeShield`, `props::ShieldUntil`): a break is decided by
   the game that runs the prop (or a V's real hit), never by our placing.
   Our destructible instance held to another game's word, or put somewhere
@@ -515,10 +519,9 @@ query prop ID/PART`): two pieces of a cardboard pile 16 m from where the
   their bodies.
 - Whether `PhysicalCollisionEvent` reaches every placed physics entity
   (§13.169, unverified): `props-host` tells (no touch: no share).
-- A dynamic mesh node's body held for another game keeps its collisions
-  (`prop held colliding`, declared where the scenarios meet one): its
-  filter is not on its node, and the body has no getter; the property
-  path that may read it is research §13.399, to settle in game.
+- Whether every held body's filter reads back (research §13.421, offline):
+  the scenarios that met `prop held colliding` no longer declare it, so
+  one that still meets it fails and names the node.
 - Rotation speed (protocol 55, `PropEntry.spin`, read from two reads of
   its orientation, `props::SpinOf`): a copy turns each state on at its own
   spin and blends them (`props::Track`), so a prop tumbling more than half

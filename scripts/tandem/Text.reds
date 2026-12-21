@@ -448,6 +448,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-dissolve", "cars fading in as they come into sight");
     this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "a vehicle's guns following another player's aim between shots");
     this.Text("Tandem-Degraded-Id-radio-song-position", "a passenger hearing the driver's song at the same point");
+    this.Text("Tandem-Degraded-Id-prop-filters", "held loose objects passing through the others (they may shove their neighbours)");
     this.Text("Tandem-Degraded-Id-shot-rounds", "stopping an enemy copy's own shots at you (both its shots and the enemy's may hurt you)");
     this.Text("Tandem-Degraded-Id-dispose-gate", "the guard against an engine crash when a car is removed");
     this.Text("Tandem-Degraded-Id-anim-trace", "the animation trace");
@@ -1220,6 +1221,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-dissolve", "l'apparition en fondu des voitures");
     this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "les armes d'un véhicule qui suivent la visée d'un autre joueur entre deux tirs");
     this.Text("Tandem-Degraded-Id-radio-song-position", "un passager qui entend la chanson du conducteur au même moment");
+    this.Text("Tandem-Degraded-Id-prop-filters", "les objets tenus qui traversent les autres (ils peuvent bousculer leurs voisins)");
     this.Text("Tandem-Degraded-Id-shot-rounds", "arrêter les tirs propres de la copie d'un ennemi sur vous (ses tirs et ceux de l'ennemi peuvent vous blesser)");
     this.Text("Tandem-Degraded-Id-dispose-gate", "la protection contre un plantage du moteur quand une voiture est retirée");
     this.Text("Tandem-Degraded-Id-anim-trace", "la trace des animations");
