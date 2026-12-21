@@ -1006,6 +1006,7 @@ public class TandemTravel {
     } else if gap > 4.0 {
       this.Expect();
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
+      TandemLanding.Guard(this.m_game, spot, "a regroup hop");
     }
     let how = hidden ? ", behind the fast travel's loading screen" : "";
     TandemNative.Log(s"travel: arrived next to \(this.NameOf(player)) (\(gap) m hop\(how))");
@@ -1027,6 +1028,8 @@ public class TandemTravel {
     TandemSync.WorldRebuilt(2);
     this.Expect();
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
+    // The loading screen does not wait for the ground (Landing.reds).
+    TandemLanding.Guard(this.m_game, spot, "a hidden travel");
     this.FastTravelLoadingScreen();
     GameInstance.GetUISystem(this.m_game).NotifyFastTravelStart();
   }

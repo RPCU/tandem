@@ -108,6 +108,25 @@
   fade; a V's body has no phantom component, so no effect of its own).
   Not while we watch the host's view (`Spectate.reds`). Log: `player N:
 arriving from M m away: hidden for the jump`, then `arrived, faded in`.
+- **Landing** (`Landing.reds`, 2026-12-21, not run in game): a
+  teleport of ours, behind the fast travel's loading screen or not, puts
+  V on the spot before the ground there has streamed in, and that loading
+  screen does not wait for the ground. From far off V fell through the
+  world until the game's rescue put it back where it had last stood: the
+  arrival 100 m under the host (coop-arrive-load 2026-11-21), the way back
+  from Cerberus's killroom to -101 (boss-cerberus 2026-12-21). For 30 s
+  after each such teleport, V fallen more than 45 m under its spot,
+  within 10 m of it, is put back on it, 5 times at most: `landing: our V
+fell to Z under WHY's spot …: put back (N of 5)`.
+  - Held: the hidden travel (the arrival, a far regroup) and a regroup's
+    hop, a respawn's placing (beside a partner, near, out of a car), a far
+    respawn's teleport to a ripperdoc's pin, a scripted kill (Cerberus's),
+    the test teleport command.
+  - Left to the game: vanilla's own fast travel (`PerformFastTravelRequest`,
+    `TeleportToNode` to a point's marker).
+  - Not held: moves onto navmesh found near V (a scene's watching spot,
+    its keep-out step, the watch's carry, a ripperdoc's floor), and seat
+    and car placements, where the ground is already streamed.
 
 ## Open problems
 

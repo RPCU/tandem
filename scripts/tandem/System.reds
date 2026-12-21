@@ -233,6 +233,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_testHostile: array<EntityID>;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
+  // Our teleports held while the ground streams in (Landing.reds).
+  private let m_landing: ref<TandemLanding>;
   // The test pilot (Pilot.reds): our V played by tools/pilot.
   public let m_pilot: ref<TandemPilot>;
   private let m_lastHostileReport: Float;
@@ -1264,6 +1266,13 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_elsewhere;
   }
 
+  public func Landing() -> ref<TandemLanding> {
+    if !IsDefined(this.m_landing) {
+      this.m_landing = new TandemLanding();
+    }
+    return this.m_landing;
+  }
+
   public func Visibility() -> ref<TandemVisibility> {
     return this.m_visibility;
   }
@@ -1478,6 +1487,7 @@ public class TandemSystem extends ScriptableSystem {
       if IsDefined(this.m_testReset) {
         this.m_testReset.Tick(this.Now());
       }
+      this.Landing().CheckFall(this.GetGameInstance(), this.Now());
       // A breach held for a host that is no longer there is the game's own.
       TandemBreach.Tick(this.GetGameInstance(), this.Now(), 0u);
       if IsDefined(this.m_saves) {
@@ -1711,6 +1721,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_testReset) {
       this.m_testReset.Tick(this.Now());
     }
+    this.Landing().CheckFall(this.GetGameInstance(), this.Now());
     if IsDefined(this.m_probe) {
       this.m_probe.Tick();
     }
@@ -1762,11 +1773,11 @@ public class TandemSystem extends ScriptableSystem {
     this.m_testReset.Arm(this.GetGameInstance(), this.Now());
   }
 
-  // (test) The settle watch, and the teleport's spot held while the world
-  // streams under it (TestReset.reds Hold).
+  // (test) The settle watch, and the teleport's spot held while the ground
+  // streams in (Landing.reds).
   public func ArmSettleAt(to: Vector4) -> Void {
     this.ArmSettle();
-    this.m_testReset.Hold(to, this.Now());
+    this.Landing().GuardSpot(to, "the teleport command", this.Now());
   }
 
   public func Ticks() -> Int32 {
