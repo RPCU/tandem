@@ -902,6 +902,14 @@ public class TandemOutcomes {
   // later (Ready, Rebody) gets them all. Our own hit's cut is the game's
   // request once (its sound, our on-dismember perk); the rest, and again on
   // a new body, the component's event.
+  // In a session only (ShowWounds).
+  public static func ShowWoundsOf(game: GameInstance, proxy: ref<TandemNpcProxy>, npcs: ref<TandemNpcs>, now: Float) -> Void {
+    let outcomes = TandemOutcomes.Of(game);
+    if IsDefined(outcomes) {
+      outcomes.ShowWounds(proxy, npcs, now);
+    }
+  }
+
   public func ShowWounds(proxy: ref<TandemNpcProxy>, npcs: ref<TandemNpcs>, now: Float) -> Bool {
     if proxy.woundsShown >= ArraySize(proxy.wounds) {
       return true;

@@ -12,7 +12,9 @@
   NPC's health (`RequestChangingStatPoolValue`, the guest's puppet as
   instigator) or kills it, and sends its health (`NpcHealth`, on every 1 %
   change, kept for late joiners) and its death (`NpcGone` reason 1). The
-  guests set the proxy's health and `Kill` it, so it dies the game's way;
+  guests set the proxy's health and `Kill` it, so it dies the game's way
+  (a proxy whose body is still spawning dies when it comes, `Npcs.reds`
+  `LiesDown`; no controller of ours goes on a corpse);
   the corpse stays until the host's goes. Verified 2026-11-18 (scenarios
   `npcs-hit`, `npcs-punch`): 40 physical damage became 9.7 after the
   proxy's armour; three hits of 35 killed an NPC on the host.
