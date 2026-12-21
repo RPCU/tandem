@@ -29,7 +29,8 @@ pause 4 # a check sees it open while ours lead
 mark
 cmd story own finish "$marker"
 expect "own: test: activity $marker \(.*\) finished: pin true" 10
-facts=$(since | grep -oE "own: test: activity $marker .* facts [^ ]+" | tail -1 | awk '{ print $NF }')
+# The game's log lines end in a CR: the last fact would carry it into its query.
+facts=$(since | grep -oE "own: test: activity $marker .* facts [^ ]+" | tail -1 | awk '{ print $NF }' | tr -d '\r')
 expect "own: activity $marker done by our own game apart from the host" 10
 expect "own: reward [0-9]+ of our own content $marker noted" 20
 pause 6 # the record's 5 s write carries the ledger
