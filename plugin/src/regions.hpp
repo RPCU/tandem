@@ -73,12 +73,15 @@ public:
   // Every pass: who we are and how far our V stands from the host's (below
   // 0: not known), as the endpoint last heard them.
   void SetHostApart(proto::PlayerId you, float metres);
-  // Game thread, each sample of our V (elsewhere_natives.cpp): our body
-  // held where it was after a jump in the city (elsewhere::Tracker), the
-  // distance above read from that spot.
+  // Game thread, each sample of our V and as a move of ours begins
+  // (elsewhere_natives.cpp, sync_natives.cpp WorldRebuilt): our V on its way
+  // (elsewhere::Tracker::OnItsWay), the distance above read from where it
+  // was, not where it lands.
   void SetHeld(bool held);
   // Any thread: as SetHeld last said.
   bool Held();
+  // Any thread: as SetHostApart last said.
+  float HostApart();
   std::vector<RegionAnswer> TakeAnswers();
   // A session starts or ends: nothing of the last one is for the next.
   void Reset();

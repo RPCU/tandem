@@ -8,6 +8,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "mods.hpp"
+#include "regions.hpp"
 #include "runtime.hpp"
 
 #include "tandem/interpolation.hpp"
@@ -84,6 +85,15 @@ struct TandemSync : Red::IScriptable {
   // 2 fast travel, 3 a time skip, 4 back from a standstill: photo mode).
   static void WorldRebuilt(std::int32_t reason) {
     ++RebuildCount();
+    // A fast travel (said before its teleport): our V on its way from here,
+    // not from the first sample that shows the jump. A side character's
+    // conversation met in that gap began on a guest where the host's world
+    // leads (a join's arrival, pair-listen-vendor, 2026-12-21).
+    if (reason == proto::kEpochFastTravel) {
+      auto &tracker = Runtime::Get().Away();
+      tracker.Arriving(net::NowUs());
+      Regions::Get().SetHeld(tracker.OnItsWay());
+    }
     if (reason >= proto::kEpochLoading && reason <= proto::kEpochFrozen)
       Runtime::Get().RequestEpoch(static_cast<std::uint8_t>(reason));
   }
