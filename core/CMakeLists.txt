@@ -77,6 +77,7 @@ add_library(tandem_core STATIC
   src/endpoint_props.cpp
   src/endpoint_listen.cpp
   src/props.cpp
+  src/prop_filters.cpp
   src/endpoint_vehicles.cpp
   src/endpoint_soak.cpp
   src/devices.cpp

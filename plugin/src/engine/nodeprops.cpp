@@ -30,6 +30,7 @@
 #include "access.hpp"
 #include "nodeprops.hpp"
 
+#include "tandem/prop_filters.hpp"
 #include "tandem/props.hpp"
 
 #include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
@@ -472,50 +473,32 @@ std::uint32_t NumActors(std::uint32_t proxy) {
   return InGameImage(count) ? reinterpret_cast<CountFn>(count)(object) : 0;
 }
 
-// A body's filters as its shapes have them: one on every shape (the
-// setter's), or each shape's own (`each`, when they differ).
-struct Filters {
-  RED4ext::physics::SimulationFilter one{};
-  std::vector<RED4ext::physics::SimulationFilter> each;
-};
-
-// The filters each body we zeroed had before (NodeHold), put back at its
-// release and kept after it: a hold again before that write is applied
-// reads the zero still queued. Oldest first; one held is never dropped.
+// A body's filters (core props::BodyFilters: one on every shape, or each
+// shape's own), and the ones kept for the bodies held (props::FilterKeep).
 // The game thread (the scripts' NodeHold), under its own lock all the same.
-struct Kept {
-  std::uint64_t node{};
-  std::uint32_t instance{};
-  bool held{};
-  Filters filters;
-};
-constexpr std::size_t kMostKept = 256;
+using Filters = props::BodyFilters;
 std::mutex g_keptLock;
-std::vector<Kept> g_kept;
+props::FilterKeep g_kept;
+// Held bodies whose filters came from another instance of their node
+// (their own read zero on every shape; game thread).
+std::uint64_t g_filtersFromSiblings = 0;
 
-// The filters kept for a body, now marked held or let go. False: none.
-bool KeptFilters(std::uint64_t node, std::uint32_t instance, bool held, Filters &out) {
-  std::lock_guard _(g_keptLock);
-  for (auto &kept : g_kept)
-    if (kept.node == node && kept.instance == instance) {
-      kept.held = held;
-      out = kept.filters;
-      return true;
-    }
-  return false;
+props::Filter ToFilter(const RED4ext::physics::SimulationFilter &f) { return {f.mask1, f.mask2}; }
+RED4ext::physics::SimulationFilter ToEngine(const props::Filter &f) {
+  RED4ext::physics::SimulationFilter out{};
+  out.mask1 = f.mask1;
+  out.mask2 = f.mask2;
+  return out;
 }
 
-// A body's filters kept, held. False: every one kept is held.
+bool KeptFilters(std::uint64_t node, std::uint32_t instance, bool held, Filters &out) {
+  std::lock_guard _(g_keptLock);
+  return g_kept.Take(node, instance, held, out);
+}
+
 bool Keep(std::uint64_t node, std::uint32_t instance, const Filters &filters) {
   std::lock_guard _(g_keptLock);
-  if (g_kept.size() >= kMostKept) {
-    const auto spare = std::ranges::find_if(g_kept, [](const Kept &k) { return !k.held; });
-    if (spare == g_kept.end())
-      return false;
-    g_kept.erase(spare);
-  }
-  g_kept.push_back({node, instance, true, filters});
-  return true;
+  return g_kept.Keep(node, instance, filters);
 }
 
 // One property of a body as the engine reads it (kPropertyRead, after
@@ -549,6 +532,9 @@ bool WriteShapeFilter(std::uint32_t proxy, std::uint32_t actor, std::uint32_t sh
 // BodyFilter's answer for a body that has an actor and no shape: it
 // touches nothing (a PhysX actor collides only through its shapes).
 constexpr const char *kNoShape = "it has no shape";
+// Its shapes read, every one zero: zeroed already (ours, or a write that
+// went astray), nothing of its own to put back.
+constexpr const char *kAllZero = "every shape's filter is zero";
 
 // A body's simulation filters as its shapes have them now (game thread).
 // Null: read, one on every shape or each its own (`each`: put back shape by
@@ -567,29 +553,29 @@ const char *BodyFilter(std::uint32_t proxy, std::uint32_t actor, Filters &out) {
   if (!PropertyOf(proxy, actor, 0, kShapeCount, &room, sizeof(std::uint32_t)))
     return "its shape count was not read";
   const auto shapes = Read<std::uint32_t>(room.bytes, 0);
+  out.shapes = shapes;
   if (shapes == 0)
     return kNoShape;
   if (shapes > kMostShapes)
     return "it has more than 64 shapes";
-  std::vector<RED4ext::physics::SimulationFilter> each(shapes);
-  bool differ = false, zero = true;
+  std::vector<props::Filter> each(shapes);
+  bool differ = false;
   for (std::uint32_t i = 0; i < shapes; ++i) {
     room = {};
     if (!PropertyOf(proxy, actor, i, kShapeFilter, &room,
                     sizeof(RED4ext::physics::SimulationFilter)))
       return "a shape's filter was not read";
-    each[i] = Read<RED4ext::physics::SimulationFilter>(room.bytes, 0);
-    differ = differ || each[i].mask1 != each[0].mask1 || each[i].mask2 != each[0].mask2;
-    zero = zero && each[i].mask1 == 0 && each[i].mask2 == 0;
+    each[i] = ToFilter(Read<RED4ext::physics::SimulationFilter>(room.bytes, 0));
+    differ = differ || !(each[i] == each[0]);
   }
-  if (zero)
-    return "every shape's filter is zero";
   if (differ && !g_propertyWrite)
     return "its shapes' filters differ and the shape write is not measured";
   out.one = each[0];
   out.each.clear();
   if (differ)
     out.each = std::move(each);
+  if (!props::Known(out))
+    return kAllZero;
   return nullptr;
 }
 
@@ -1070,7 +1056,7 @@ void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle 
   g_filtersOn = false;
   {
     std::lock_guard _(g_keptLock);
-    g_kept.clear();
+    g_kept = {};
   }
   std::unordered_map<std::uint64_t, Noted> dropped;
   std::lock_guard _(g_lock);
@@ -1220,12 +1206,59 @@ namespace {
 bool PutBack(const RED4ext::Handle<RED4ext::IScriptable> &body, std::uint32_t proxy,
              std::uint32_t actor, const Filters &filters) {
   if (filters.each.empty()) {
-    auto one = filters.one;
+    auto one = ToEngine(filters.one);
     return CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(one)});
   }
   for (std::uint32_t i = 0; i < filters.each.size(); ++i)
-    if (!WriteShapeFilter(proxy, actor, i, filters.each[i]))
+    if (!WriteShapeFilter(proxy, actor, i, ToEngine(filters.each[i])))
       return false;
+  return true;
+}
+
+// Zeroed (it touches nothing) with the writes its put back makes
+// (props::ZeroShapeByShape): the engine queues a body's writes by code,
+// actor and shape, so a zero on every shape and a put back shape by shape
+// would not replace each other (research devices.md §13.437).
+bool ZeroBody(const RED4ext::Handle<RED4ext::IScriptable> &body, std::uint32_t proxy,
+              std::uint32_t actor, const Filters &filters) {
+  if (props::ZeroShapeByShape(filters)) {
+    for (std::uint32_t i = 0; i < filters.each.size(); ++i)
+      if (!WriteShapeFilter(proxy, actor, i, {}))
+        return false;
+    return true;
+  }
+  RED4ext::physics::SimulationFilter zero{};
+  return CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(zero)});
+}
+
+// A body of an instanced node whose shapes all read zero: its own filters
+// from another instance of its node (one mesh, so the same colliders and
+// their own filters; props::FilterKeep::Sibling): one kept, else one read
+// now, with as many shapes and known. False: none.
+constexpr std::uint32_t kMostSiblingsRead = 32;
+bool SiblingFilters(std::uint64_t node, std::uint32_t instance, const Held &found, Filters &out) {
+  if (found.kind != Kind::Instanced || out.shapes == 0 ||
+      !g_filtersOn.load(std::memory_order_relaxed))
+    return false;
+  const auto shapes = out.shapes;
+  {
+    std::lock_guard _(g_keptLock);
+    if (g_kept.Sibling(node, instance, shapes, out))
+      return true;
+  }
+  std::vector<Filters> read;
+  for (std::uint32_t i = 0; i < found.bodies && read.size() < kMostSiblingsRead; ++i) {
+    if (i == instance)
+      continue;
+    Filters theirs;
+    const auto *why = BodyFilter(found.proxy, i, theirs);
+    if (!why || why == kAllZero)
+      read.push_back(std::move(theirs));
+  }
+  const auto *sibling = props::SiblingOf(read, shapes);
+  if (!sibling)
+    return false;
+  out = *sibling;
   return true;
 }
 
@@ -1259,15 +1292,24 @@ void NoteShapeless(std::uint64_t node, std::uint32_t instance, bool held) {
   g_shapeless.push_back({node, instance, Clock() + kShapelessEveryUs});
 }
 
-// Held touching nothing: its filters read (the shapes', else its node's)
-// and kept, then zeroed. 1 zeroed, 0 it has no shape (nothing to zero), -1
+// Held touching nothing: its filters read (the shapes', else its node's,
+// else, every shape zero on an instanced node, another instance's) and
+// kept, then zeroed. 1 zeroed, 0 it has no shape (nothing to zero), -1
 // refused (g_holdWhy).
 int ZeroHeld(std::uint64_t node, std::uint32_t instance, const Held &found,
              const RED4ext::Handle<RED4ext::IScriptable> &body) {
   Filters filters;
   if (!KeptFilters(node, instance, true, filters)) {
     const auto *shapes = CountedBodyFilter(found.proxy, instance, filters);
-    const auto *own = shapes ? OwnFilter(found, filters.one) : nullptr;
+    const char *own = nullptr;
+    if (shapes) {
+      RED4ext::physics::SimulationFilter mine{};
+      own = OwnFilter(found, mine);
+      if (!own) {
+        filters.one = ToFilter(mine);
+        filters.each.clear();
+      }
+    }
     // No shape (its count read, none: pair-crowd-crossings 2026-12-21, a
     // destruction node's piece): it touches nothing, held as it is,
     // kinematic, nothing zeroed or kept (its release then writes nothing).
@@ -1275,17 +1317,23 @@ int ZeroHeld(std::uint64_t node, std::uint32_t instance, const Held &found,
     if (shapes == kNoShape && own)
       return 0;
     if (shapes && own) {
-      Refused(std::format("no filter to put back: its shapes' read: {}; {}", shapes, own));
-      return -1;
+      // Every shape zero on a node whose filters are its colliders' (a body
+      // let go zero: spectate-ride-av 2026-12-21): its node's other
+      // instances have the same colliders.
+      if (shapes != kAllZero || !SiblingFilters(node, instance, found, filters)) {
+        Refused(std::format("no filter to put back: its shapes' read: {}; {}{}", shapes, own,
+                            shapes == kAllZero ? "; no other instance of its node read" : ""));
+        return -1;
+      }
+      ++g_filtersFromSiblings;
     }
     if (!Keep(node, instance, filters)) {
-      Refused(std::format("{} bodies held at once", kMostKept));
+      Refused(std::format("{} bodies held at once", props::FilterKeep::kMost));
       return -1;
     }
   }
-  RED4ext::physics::SimulationFilter zero{}; // it touches nothing
-  if (!CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(zero)})) {
-    Refused("its SetSimulationFilter call failed");
+  if (!ZeroBody(body, found.proxy, instance, filters)) {
+    Refused("its zero was not written");
     return -1;
   }
   return 1;
@@ -1293,8 +1341,14 @@ int ZeroHeld(std::uint64_t node, std::uint32_t instance, const Held &found,
 } // namespace
 
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
-  if (!held)
+  Filters filters;
+  bool kept = false;
+  if (!held) {
     NoteShapeless(node, instance, false);
+    // Let go here, its node streamed in or not: a kept entry left held
+    // would never be dropped (FilterKeep), and the others would be.
+    kept = KeptFilters(node, instance, false, filters);
+  }
   Held found;
   if (!g_on.load(std::memory_order_relaxed))
     return Refused("node props is off");
@@ -1305,7 +1359,8 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
   // Held: zeroed only when the filters to put back are known: the body's
   // own as its shapes have them (BodyFilter), else its node's (OwnFilter:
   // none on a dynamic mesh node or a node that takes its colliders', one
-  // per level of a physical destruction node's pieces); a zeroed body given
+  // per level of a physical destruction node's pieces), else another
+  // instance's of an instanced node (SiblingFilters); a zeroed body given
   // back dynamic would fall through everything, for good. False: left as
   // it is, the step that failed in g_holdWhy (NodeHoldWhy).
   auto body = MakeBody(found.proxy, instance);
@@ -1316,10 +1371,20 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
     NoteShapeless(node, instance, zeroed == 0);
     return zeroed >= 0;
   }
-  Filters filters;
-  if (!KeptFilters(node, instance, false, filters))
-    if (const auto *own = OwnFilter(found, filters.one))
-      return Refused(std::format("no filter kept to put back; {}", own));
+  if (!kept) {
+    RED4ext::physics::SimulationFilter mine{};
+    if (const auto *own = OwnFilter(found, mine)) {
+      // None kept and none of its node's: a body that reads zero on every
+      // shape (let go so) gets another instance's back.
+      if (BodyFilter(found.proxy, instance, filters) != kAllZero ||
+          !SiblingFilters(node, instance, found, filters))
+        return Refused(std::format("no filter kept to put back; {}", own));
+      ++g_filtersFromSiblings;
+    } else {
+      filters.one = ToFilter(mine);
+      filters.each.clear();
+    }
+  }
   if (!PutBack(body, found.proxy, instance, filters))
     return Refused("its filters were not put back");
   return true;
@@ -1601,10 +1666,10 @@ std::string NodePropsReport() {
   return std::format("node props: on, {} node(s) streamed in ({} noted, {} posed alike), {} "
                      "touch(es) found, {} break(s) seen, {} broken here, {} woken here, {} body "
                      "read(s), {} hit(s) shielded ({} shield(s) now); held bodies' filters {}: {} "
-                     "read ({} shape by shape), {} not",
+                     "read ({} shape by shape), {} not, {} from another instance of their node",
                      streamed, g_noted.load(), g_twins.load(), g_touches, g_broke, g_breaks,
                      g_wakes, g_read, g_shieldedHits.load(), g_shieldCount.load(),
                      g_filtersOn.load() ? "on" : "off", g_filtersRead, g_filtersPerShape,
-                     g_filtersUnread);
+                     g_filtersUnread, g_filtersFromSiblings);
 }
 } // namespace tandem::plugin::engine
