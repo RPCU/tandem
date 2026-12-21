@@ -407,7 +407,12 @@ and apply, research `engine/presence.md` §13.162).
   ends first (a forced copy 93.5 m from V, within 1 s of its lay:
   corpse-rest, instance a 2026-12-05) is measured by its last read
   (`test query corpses`: "last read"). A copy
-  whose ragdoll has other bodies (another rig) or none keeps its own fall's
+  with fewer bodies than told (a dismembered copy's ragdoll lacks its cut
+  limb's: 22 told, 20 there, pair-arms 2026-12-21) has each of its bodies
+  matched to a told one by its joints (core `presence::MatchBodies`: up to
+  4 missing, the drop under which the most pairs hold where the owner's
+  do, unique), those laid and measured; one not matched, with more
+  bodies than told, another rig's or none keeps its own fall's
   (`corpse pose`). No cap: a lay
   is a one-off write, nothing is held per frame. `test query corpses`
   reads every copy's bodies back against its owner's (`CorpseApart`).

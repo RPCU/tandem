@@ -2,9 +2,12 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <string>
+#include <vector>
 
 using namespace tandem;
 using movement::Detailed;
@@ -634,4 +637,90 @@ TEST_CASE("a dialog line reaching a body by two paths is voiced once") {
     CHECK(many.First(i, 1'000'000));
   CHECK_FALSE(many.Heard(1, 1'000'000));
   CHECK(many.Heard(presence::HeardLines::kMax + 1, 1'000'000));
+}
+
+namespace {
+// A skeleton for MatchBodies: each body a child of `parent` (-1 the root)
+// at a fixed offset in its parent's frame, as a ragdoll's joints hold it;
+// a pose turns every joint by its own angle.
+struct Quat {
+  float i, j, k, r;
+};
+Quat Mul(Quat a, Quat b) {
+  return {
+      a.r * b.i + a.i * b.r + a.j * b.k - a.k * b.j, a.r * b.j - a.i * b.k + a.j * b.r + a.k * b.i,
+      a.r * b.k + a.i * b.j - a.j * b.i + a.k * b.r, a.r * b.r - a.i * b.i - a.j * b.j - a.k * b.k};
+}
+std::array<float, 3> Rotate(Quat q, std::array<float, 3> v) {
+  const Quat p = Mul(Mul(q, {v[0], v[1], v[2], 0.f}), {-q.i, -q.j, -q.k, q.r});
+  return {p.i, p.j, p.k};
+}
+Quat Turn(float x, float y, float z) { // a small rotation of about these angles
+  const float n = std::sqrt(x * x + y * y + z * z);
+  if (n == 0.f)
+    return {0.f, 0.f, 0.f, 1.f};
+  const float s = std::sin(n / 2) / n;
+  return {x * s, y * s, z * s, std::cos(n / 2)};
+}
+constexpr int kParent[] = {-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14};
+constexpr float kOffset[][3] = {
+    {0, 0, 0},       {0, 0, .2f},      {0, .02f, .25f},  {0, 0, .2f},
+    {.18f, 0, .05f}, {.29f, 0, 0},     {.27f, .01f, 0},  {-.18f, 0, .05f},
+    {-.29f, 0, 0},   {-.27f, .01f, 0}, {.1f, 0, -.05f},  {0, .02f, -.45f},
+    {0, 0, -.44f},   {-.1f, 0, -.05f}, {0, .02f, -.45f}, {0, 0, -.44f}};
+std::vector<presence::BodyPose> Pose(float seed) {
+  std::vector<presence::BodyPose> out;
+  std::vector<Quat> rot;
+  for (int b = 0; b < 16; ++b) {
+    const float s = seed + static_cast<float>(b);
+    const Quat joint =
+        Turn(0.9f * std::sin(s * 1.7f), 0.8f * std::cos(s * 2.3f), 0.7f * std::sin(s * 0.9f));
+    if (kParent[b] < 0) {
+      rot.push_back(joint);
+      out.push_back({1.f, 2.f, 3.f, joint.i, joint.j, joint.k, joint.r});
+      continue;
+    }
+    const auto &p = out[static_cast<std::size_t>(kParent[b])];
+    const Quat pr = rot[static_cast<std::size_t>(kParent[b])];
+    const auto at = Rotate(pr, {kOffset[b][0], kOffset[b][1], kOffset[b][2]});
+    const Quat q = Mul(pr, joint);
+    rot.push_back(q);
+    out.push_back({p.x + at[0], p.y + at[1], p.z + at[2], q.i, q.j, q.k, q.r});
+  }
+  return out;
+}
+std::vector<presence::BodyPose> Without(std::vector<presence::BodyPose> bodies,
+                                        std::vector<std::size_t> drop) {
+  for (auto it = drop.rbegin(); it != drop.rend(); ++it)
+    bodies.erase(bodies.begin() + static_cast<std::ptrdiff_t>(*it));
+  return bodies;
+}
+std::vector<std::size_t> AllBut(std::size_t n, std::vector<std::size_t> drop) {
+  std::vector<std::size_t> out;
+  for (std::size_t i = 0; i < n; ++i)
+    if (std::find(drop.begin(), drop.end(), i) == drop.end())
+      out.push_back(i);
+  return out;
+}
+} // namespace
+
+TEST_CASE("corpses: a copy with fewer bodies is matched to its owner's by its joints") {
+  const auto owner = Pose(0.f);
+  const auto other = Pose(5.f); // the copy's own fall: another pose
+  // The same count: every body as it is.
+  CHECK(presence::MatchBodies(owner, other) == AllBut(16, {}));
+  // A lower arm cut (its forearm and hand), a leg's foot, the head.
+  for (const std::vector<std::size_t> &drop :
+       {std::vector<std::size_t>{5, 6}, {8, 9}, {12}, {15}, {3}, {11, 12}, {5, 6, 15}}) {
+    CAPTURE(drop.size());
+    CHECK(presence::MatchBodies(owner, Without(other, drop)) == AllBut(16, drop));
+  }
+  // Out of order (no rig of ours): none, the fallback stays.
+  auto shuffled = Without(other, {5, 6});
+  std::reverse(shuffled.begin(), shuffled.end());
+  CHECK_FALSE(presence::MatchBodies(owner, shuffled).has_value());
+  // More missing than kMaxMissingBodies, more than told, none.
+  CHECK_FALSE(presence::MatchBodies(owner, Without(other, {1, 2, 3, 4, 5})).has_value());
+  CHECK_FALSE(presence::MatchBodies(Without(owner, {5}), other).has_value());
+  CHECK_FALSE(presence::MatchBodies(owner, {}).has_value());
 }

@@ -500,6 +500,19 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   lookup (hash 1570510966, `0x1406b3e80`) at +0x17, its type check at
   +0x1C; +0x1B0/+0x1BC and type 0x0C unchanged. [2.51-offline] (capstone
   of both exes)
+- A dismembered copy has fewer bodies: every corpse sent in the logs had
+  22 (37 reads, 14 runs: gangers, police, bosses) and 25 copies were laid,
+  but pair-arms' partner (round 15, `anya-t3`
+  `.cache/scenarios/pair-arms-133144-on-a`, 23 `NpcWound` in its minute)
+  had a ganger's copy of 20 against its owner's 22. The body-part enum
+  (`physicsRagdollBodyPartE`: upper, lower and palm of each arm, upper,
+  lower and foot of each leg, head, body) and a rig's ragdoll description
+  (`animRig.ragdollDesc`: each body's part and parent body) make a lower
+  limb's cut two bodies. Over the 16 ganger reads, a body's position in
+  another's frame holds within 0.4 to 2.5 cm across poses for about 25
+  pairs (a joint's parent and child, coincident bodies) and scatters for
+  the rest. [2.5-verified] for the counts and the pairs; which bodies the
+  cut takes, and that the rest keep their order [inferred]
 
 ### 13.203 When a forced ragdoll gets its physics body (2026-12-05, Ghidra of 2.50, instance c read live with tools/re, b29 to b32 logs; the fix not run yet)
 

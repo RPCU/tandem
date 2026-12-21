@@ -357,4 +357,34 @@ public:
 private:
   std::vector<std::pair<std::uint64_t, std::uint64_t>> m_heard; // line, when
 };
+
+// ---- a corpse's bodies (regions.md, "Corpses") ----
+
+// One body of a ragdoll in world space: its position (m) and orientation's
+// quaternion (i, j, k, r).
+struct BodyPose {
+  float x = 0.f, y = 0.f, z = 0.f;
+  float i = 0.f, j = 0.f, k = 0.f, r = 1.f;
+};
+
+// Which of the owner's told bodies each body of our copy's ragdoll is, when
+// the copy has fewer: a dismembered copy's ragdoll lacks its cut limb's
+// bodies (pair-arms, 2026-12-21: 22 told, the copy's 20, every other
+// corpse 22 on both). The bodies keep the rig's order, so the answer drops
+// `owner.size() - copy.size()` (kMaxMissingBodies at most) of the owner's:
+// the drop under which the most ordered pairs (a, b) of the copy hold b
+// where the owner's same pair does, in a's own frame, within
+// kBodyMatchM (a joint holds its child there in any pose; 0.4 to 2.5 cm
+// apart over 16 ganger corpses, other pairs scattered). Taken only when
+// that drop beats every other by a pair and holds at least one pair per
+// body of the copy but two (a tree's joints, one fewer than its bodies):
+// over 300 trials of real ganger corpses, 1 to 3 bodies dropped from
+// another corpse's pose, the right drop taken 292 times, a wrong one never;
+// shuffled, a copy's best held 10 pairs at most. Else none. Each entry
+// is the owner's index of the copy's body; the same count: every body as
+// it is.
+inline constexpr std::size_t kMaxMissingBodies = 4;
+inline constexpr float kBodyMatchM = 0.03f;
+std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> owner,
+                                                    std::span<const BodyPose> copy);
 } // namespace tandem::presence
