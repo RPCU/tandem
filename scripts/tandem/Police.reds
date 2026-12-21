@@ -121,6 +121,8 @@ public class TandemPolice {
   private let m_nextRoadblock: Float;
   private let m_roadblockFrom: Vector4;
   private let m_roadblockForward: Vector4;
+  private let m_roadblockAskedAt: Float;
+  private let m_roadblockTurn: Float;
   private let m_roadblockOrigin: Vector4;
   private let m_roadblockAhead: Float;
   // The try under way (TandemTrafficRules.RoadblockAhead): a try that found
@@ -1497,7 +1499,12 @@ public class TandemPolice {
     let range = IsDefined(heat) ? heat.RoadblockadeSpawnRange() : Vector2(0.0, 0.0);
     this.m_roadblockAhead = TandemTrafficRules.RoadblockAhead(range.X, range.Y, this.m_roadblockTry);
     this.m_roadblockFrom = car.GetWorldPosition();
-    this.m_roadblockForward = car.GetWorldForward();
+    // How fast it turns since the round's previous try (a car driving
+    // circles has no way ahead: RoadblockPick).
+    let forward = car.GetWorldForward();
+    this.m_roadblockTurn = this.m_roadblockTry > 0 ? TandemTrafficRules.RoadblockTurn(this.m_roadblockForward, forward, this.m_now - this.m_roadblockAskedAt) : 0.0;
+    this.m_roadblockForward = forward;
+    this.m_roadblockAskedAt = this.m_now;
     this.m_roadblockOrigin = TandemTrafficRules.RoadblockOrigin(this.m_roadblockFrom, this.m_roadblockForward, this.m_roadblockAhead);
     this.m_pointsFor = player;
     this.m_pointsKind = 3;
@@ -1531,9 +1538,9 @@ public class TandemPolice {
   // chase vehicle, its crew aboard, stopped and set there across the road
   // when it comes (SetRoadblock).
   private func PlaceRoadblock(player: Uint32, points: array<Vector4>) -> Int32 {
-    let i = TandemTrafficRules.RoadblockPick(this.m_roadblockFrom, this.m_roadblockForward, this.m_roadblockOrigin, points, this.m_roadblockAhead);
+    let i = TandemTrafficRules.RoadblockPick(this.m_roadblockFrom, this.m_roadblockForward, this.m_roadblockOrigin, points, this.m_roadblockAhead, this.m_roadblockTurn);
     if i < 0 {
-      this.NoRoadblockPlace(player, ArraySize(points));
+      this.NoRoadblockPlace(player, points);
       return 0;
     }
     this.m_roadblockTry = 0;
@@ -1556,12 +1563,27 @@ public class TandemPolice {
     return 1;
   }
 
+  // The places found, as the log says them: each one's distance from that
+  // V's car and its angle off the car's forward (RoadblockPick's reasons).
+  private func Bearings(points: array<Vector4>) -> String {
+    let out = "";
+    for point in points {
+      let off = point - this.m_roadblockFrom;
+      off.Z = 0.0;
+      let way = this.m_roadblockForward;
+      way.Z = 0.0;
+      out += s", \(Vector4.Length(off)) m at \(Vector4.GetAngleBetween(way, off)) degrees";
+    }
+    return out;
+  }
+
   // No place round the point ahead (the roads a car fits on are known only
   // as far as our world is streamed): nearer at the next tick, from where
   // that V's car is then; every try done, a new round a little later, and
   // after a few such rounds in a row the roadblock is a fallback.
-  private func NoRoadblockPlace(player: Uint32, found: Int32) -> Void {
-    TandemNative.Log(s"police: no place for a roadblock \(this.m_roadblockAhead) m ahead of player \(player) (\(found) found)");
+  private func NoRoadblockPlace(player: Uint32, points: array<Vector4>) -> Void {
+    let found = ArraySize(points);
+    TandemNative.Log(s"police: no place for a roadblock \(this.m_roadblockAhead) m ahead of player \(player) (\(found) found\(this.Bearings(points)); its car turning \(this.m_roadblockTurn) degrees a second)");
     this.m_roadblockTry += 1;
     if TandemTrafficRules.RoadblockAhead(0.0, 0.0, this.m_roadblockTry) > 0.0 {
       this.m_nextRoadblock = this.m_now;

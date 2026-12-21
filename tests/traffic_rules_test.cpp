@@ -439,6 +439,40 @@ TEST_CASE("police roadblocks: a try that found no place looks nearer, then gives
   CHECK(traffic::RoadblockRingMin(20.f) == 0.f);
 }
 
+TEST_CASE("police roadblocks: a car driving circles has no way ahead, any place far enough") {
+  // police-host-roadblock 2026-12-21: the mock's car on a 12 m circle round
+  // the host's V at 8 m/s; the tries 0.27 s apart (300, 150, 75 m ahead),
+  // two places found at 150 and 75 m, both off its forward every try.
+  const proto::Vec3 at{12.f, 0.f, 0.f};
+  const proto::Vec3 north{0.f, 1.f, 0.f}; // anticlockwise, at angle 0
+  // 0.27 s later, 2.16 m on: turned 10.3 degrees.
+  const float turned = 2.16f / 12.f;
+  const proto::Vec3 later{-std::sin(turned), std::cos(turned), 0.f};
+  const float turn = traffic::RoadblockTurn(north, later, 0.27f);
+  CHECK(turn == doctest::Approx(38.2f).epsilon(0.01));
+  CHECK(turn >= traffic::kRoadblockTurning);
+  // A turn not seen within the window, or none: unknown, the cone holds.
+  CHECK(traffic::RoadblockTurn(north, later, traffic::kRoadblockTurnWindow + 0.1f) == 0.f);
+  CHECK(traffic::RoadblockTurn(north, later, 0.f) == 0.f);
+  CHECK(traffic::RoadblockTurn(north, north, 0.27f) == doctest::Approx(0.f));
+  // The places: one 130 m west, one 151 m south-east, beside and behind.
+  const std::vector<proto::Vec3> points{{-118.f, 0.f, 0.f}, {125.f, -100.f, 0.f}};
+  for (const float ahead : {150.f, 75.f}) {
+    const auto origin = traffic::RoadblockOrigin(at, later, ahead);
+    CHECK(traffic::RoadblockPick(at, later, origin, points, ahead) == -1);
+    // Going round: the one nearest the distance ahead (151 m off, then 130).
+    CHECK(traffic::RoadblockPick(at, later, origin, points, ahead, turn) ==
+          (ahead > 100.f ? 1 : 0));
+  }
+  // Still never nearer than half the distance ahead.
+  const std::vector<proto::Vec3> near{{40.f, 0.f, 0.f}};
+  CHECK(traffic::RoadblockPick(at, later, traffic::RoadblockOrigin(at, later, 150.f), near, 150.f,
+                               turn) == -1);
+  // A car driving straight on (a slow turn) keeps the cone.
+  CHECK(traffic::RoadblockPick(at, later, traffic::RoadblockOrigin(at, later, 150.f), points, 150.f,
+                               5.f) == -1);
+}
+
 TEST_CASE("police roadblocks: the car across the road, taken away once the V is past it") {
   const auto across = traffic::RoadblockAcross({0.f, 5.f, 1.f});
   CHECK(across.x == doctest::Approx(1.f));

@@ -340,23 +340,32 @@ proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, f
 float RoadblockRingMin(float ahead) { return std::max(ahead - kRoadblockSearch, 0.f); }
 float RoadblockRingMax(float ahead) { return std::max(ahead, 0.f) + kRoadblockSearch; }
 
+float RoadblockTurn(const proto::Vec3 &before, const proto::Vec3 &now, float seconds) {
+  if (!(seconds > 0.f) || seconds > kRoadblockTurnWindow)
+    return 0.f;
+  const proto::Vec3 a = Flat2(before), b = Flat2(now);
+  const float dot = std::clamp(a.x * b.x + a.y * b.y, -1.f, 1.f);
+  return std::acos(dot) * 57.29578f / seconds;
+}
+
 std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
                            const proto::Vec3 &origin, std::span<const proto::Vec3> points,
-                           float ahead) {
+                           float ahead, float turn) {
   if (!(ahead > 0.f))
     ahead = RoadblockAhead(0.f, 0.f, 0);
   const proto::Vec3 way = Flat2(forward);
+  const bool turning = turn >= kRoadblockTurning;
   std::int32_t best = -1;
   float bestGap = 0.f;
   for (std::size_t i = 0; i < points.size(); ++i) {
     const float dx = points[i].x - at.x;
     const float dy = points[i].y - at.y;
     const float distance = std::sqrt(dx * dx + dy * dy);
-    if (distance < ahead / 2.f || (dx * way.x + dy * way.y) / distance < 0.7071f)
+    if (distance < ahead / 2.f || (!turning && (dx * way.x + dy * way.y) / distance < 0.7071f))
       continue;
     const float ox = points[i].x - origin.x;
     const float oy = points[i].y - origin.y;
-    const float gap = ox * ox + oy * oy;
+    const float gap = turning ? std::abs(distance - ahead) : ox * ox + oy * oy;
     if (best < 0 || gap < bestGap) {
       best = static_cast<std::int32_t>(i);
       bestGap = gap;
