@@ -47,6 +47,26 @@ func (r *recorder) take() string {
 	return out
 }
 
+// A walk's stick is 0.45 long: on a diagonal neither axis passes a third,
+// and no key was pressed (street.pilot stood still, 2026-12-21).
+func TestKeyDeviceMovesOnASlowDiagonal(t *testing.T) {
+	r := &recorder{}
+	d := NewKeyDevice(r, DefaultKeymap(), 1000, time.Millisecond)
+	defer d.Close()
+	_ = d.Stick(LeftStick, -0.32, 0.32)
+	if got := r.take(); got != "w true, a true" {
+		t.Fatalf("slow forward left: %s", got)
+	}
+	_ = d.Stick(LeftStick, 0.05, 0.44)
+	if got := r.take(); got != "a false" {
+		t.Fatalf("slow forward: %s", got)
+	}
+	_ = d.Stick(LeftStick, 0, 0)
+	if got := r.take(); got != "w false" {
+		t.Fatalf("stop: %s", got)
+	}
+}
+
 func TestKeyDeviceMovesAndSprints(t *testing.T) {
 	r := &recorder{}
 	d := NewKeyDevice(r, DefaultKeymap(), 1000, time.Millisecond)
