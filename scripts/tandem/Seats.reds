@@ -366,8 +366,9 @@ public abstract class TandemSeats {
   // seat came, `cut`): the pose stream back; out, the seat's mount let go;
   // in, kept when the body sits mounted in the seat's workspot, waited on a
   // moment when it is mounted out of it (the entry's own end into the
-  // seat: puppets::SeatMoveEnd), else seated again at once (fallback
-  // `seat move`).
+  // seat: puppets::SeatMoveEnd), then kept when it is mounted in that
+  // seat's slot of the car (what the fallback's mount would do), else
+  // seated again at once (fallback `seat move`).
   // script logic: gathers the body's state into the rule's values and acts
   // on its answer; the rule is core's (puppets::SeatMoveEnd).
   public static func EndMove(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, cut: Bool) -> Void {
@@ -376,8 +377,9 @@ public abstract class TandemSeats {
     let car = GameInstance.FindEntityByID(game, puppet.seatMoveCar) as GameObject;
     let entered = !puppet.seatMoveOut && !cut && IsDefined(body) && IsDefined(car) && puppet.seatedIn == puppet.seatMoveCar;
     let mounted = GameInstance.GetMountingFacility(game).IsMountedToAnything(puppet.id);
+    let inSlot = entered && TandemSeats.MountedIn(game, body, puppet.seatMoveCar, puppet.seatMoveSlot);
     let inSpot = entered && GameInstance.GetWorkspotSystem(game).IsInVehicleWorkspot(car, body, puppet.seatMoveSlot);
-    let step = entered ? TandemPuppetRules.SeatMoveEnd(mounted, inSpot, system.Now() - puppet.seatMoveUntil) : 0;
+    let step = entered ? TandemPuppetRules.SeatMoveEnd(mounted, inSlot, inSpot, system.Now() - puppet.seatMoveUntil) : 0;
     if step == 1 {
       // Settling into the seat: asked again next frame, the seat's check
       // after it.
@@ -401,9 +403,20 @@ public abstract class TandemSeats {
       TandemNative.Log(s"player \(puppet.player): in its seat \(NameToString(puppet.seatMoveSlot)) (the engine's entry over)");
       return;
     }
-    TandemDegraded.Fallback("seat move", s"player \(puppet.player): the engine's entry of \(NameToString(puppet.seatMoveSlot)) left its body \(mounted ? "mounted" : "unmounted"), \(inSpot ? "in" : "out of") the seat's workspot: seated again at once");
+    if step == 3 {
+      TandemNative.Log(s"player \(puppet.player): in its seat \(NameToString(puppet.seatMoveSlot)) (the engine's entry over, mounted in the seat's slot out of its workspot: its pose stream draws it)");
+      return;
+    }
+    TandemDegraded.Fallback("seat move", s"player \(puppet.player): the engine's entry of \(NameToString(puppet.seatMoveSlot)) left its body \(mounted ? "mounted" : "unmounted")\(inSlot ? "" : mounted ? " elsewhere" : ""), \(inSpot ? "in" : "out of") the seat's workspot: seated again at once");
     TandemVehicles.Seat(game, body, car, puppet.seatMoveSlot);
     puppet.seatCheckAt = system.Now() + 0.3;
+  }
+
+  // The body mounted in `slot` of the vehicle `car`, as the mounting
+  // facility reads it.
+  public static func MountedIn(game: GameInstance, body: ref<GameObject>, car: EntityID, slot: CName) -> Bool {
+    let info = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithObjects(body);
+    return info.parentId == car && Equals(info.slotId.id, slot);
   }
 
   // Out of the seat it sat in, for a seat said (Reseat): a move of the

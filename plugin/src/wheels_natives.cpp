@@ -734,8 +734,9 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::ExitMove(sinceHardExit, vehicleSpeed, guarded) == puppets::SeatMove::Animated;
   }
   static float SeatMoveSeconds(float authored) { return puppets::SeatMoveSeconds(authored); }
-  static std::int32_t SeatMoveEnd(bool mounted, bool inSeatWorkspot, float late) {
-    return static_cast<std::int32_t>(puppets::SeatMoveEnd(mounted, inSeatWorkspot, late));
+  static std::int32_t SeatMoveEnd(bool mounted, bool inSeatSlot, bool inSeatWorkspot, float late) {
+    return static_cast<std::int32_t>(
+        puppets::SeatMoveEnd(mounted, inSeatSlot, inSeatWorkspot, late));
   }
   static float ReattachDelay(float sinceHardExit) { return puppets::ReattachDelay(sinceHardExit); }
   static bool ObstacleOn(bool mounted, bool away) { return puppets::ObstacleOn(mounted, away); }
