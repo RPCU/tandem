@@ -1,3 +1,4 @@
+#include "tandem/regions.hpp"
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
@@ -45,6 +46,18 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
 
 bool Paired(bool owns, float apart, bool claimed) {
   return !owns && !claimed && apart >= 0.f && apart <= kPairMetres;
+}
+
+static_assert(kHeirMetres == regions::kKeep, "an heir is a player that would keep it");
+
+std::int32_t StreamedHeir(std::span<const float> distances) {
+  std::int32_t best = -1;
+  for (std::size_t i = 0; i < distances.size(); ++i) {
+    const float d = distances[i];
+    if (d >= 0.f && d <= kHeirMetres && (best < 0 || d < distances[static_cast<std::size_t>(best)]))
+      best = static_cast<std::int32_t>(i);
+  }
+  return best;
 }
 
 bool AdoptsOwn(float apart, bool claimed, bool parked) {
