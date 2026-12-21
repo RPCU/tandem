@@ -49,6 +49,9 @@ public class TandemTestReset {
   // are done (TandemWheels.VehiclesWaiting) and our V reads well (Unwell),
   // or failed once SoloSettle passed with it not well.
   private let m_deferred: String;
+  // (step 3) Solo walked our V out of a conversation (LeaveTalk): ready
+  // only once it is over.
+  private let m_leftTalk: Bool;
   // Frames in a row our pause menu stood over a running reset (Frame).
   private let m_menuFrames: Int32;
 
@@ -216,21 +219,64 @@ public class TandemTestReset {
       TandemNative.Log(s"test reset: failed (solo: \(stuck)\(still))");
       return;
     }
-    let line = s"test reset: ready (solo: nothing to reset\(still))";
+    let left = TandemTestReset.LeaveTalk(system.GetGameInstance(), player);
+    let line = s"test reset: ready (solo: \(left ? "out of a conversation" : "nothing to reset")\(still))";
     let reset = system.TestReset();
     if IsDefined(reset) {
-      reset.Defer(line, system.Now());
+      reset.Defer(line, system.Now(), left);
       return;
     }
     let unwell = TandemTestReset.Unwell(system.GetGameInstance(), player);
+    if Equals(unwell, "") && left {
+      unwell = "a conversation holds our V";
+    }
     TandemNative.Log(NotEquals(unwell, "") ? s"test reset: failed (solo: \(unwell)\(still))" : line);
+  }
+
+  // What holds our V in a conversation ("": nothing): a dialogue hub on our
+  // board, or a scene's tier (2 and up: PlayerStateMachine.HighLevel).
+  public static func Talk(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    let hubs = TandemDialogue.HubsUp(game);
+    if hubs > 0 {
+      return s"\(hubs) dialogue hub(s) up";
+    }
+    let tier = PlayerPuppet.GetSceneTier(player);
+    if tier >= 2 && tier <= 5 {
+      return s"a scene (tier \(tier))";
+    }
+    return "";
+  }
+
+  // A conversation an earlier scenario left holding our V (the partner's
+  // own talk with Viktor at his stool after pair-listen-guest) is left the
+  // game's own way, walking off: our V at the field, out of its reach, as a
+  // session's reset puts it. A partner kept Viktor's hub up through its
+  // reset, and the harness's pick of its first option ("Need to think on
+  // replacing my implants.") opened his ripperdoc menu: the world stood
+  // still under it, the next join never played and never arrived
+  // (pair-listen-romance, 2026-12-21). Whether it is over is read on the
+  // ticks after (Tick, step 3). True when our V was moved.
+  public static func LeaveTalk(game: GameInstance, player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) {
+      return false;
+    }
+    let talk = TandemTestReset.Talk(game, player);
+    if Equals(talk, "") {
+      return false;
+    }
+    TandemTravel.ExpectMove(game);
+    GameInstance.GetTeleportationFacility(game).Teleport(player, TandemTestReset.Field(), TandemYawAngles(0.0));
+    TandemNative.Log(s"test reset: our V walked out of a conversation (solo, \(talk)): at the field");
+    return true;
   }
 
   // (solo) Ready once the vehicles we asked to delete are gone: the plugin
   // deletes them on the game thread's frame through the dispose gate
-  // (Entities.reds), a few frames on (step 3, 10 s at most).
-  public func Defer(line: String, now: Float) -> Void {
+  // (Entities.reds), a few frames on (step 3, 10 s at most); and, when
+  // LeaveTalk walked our V off (`leftTalk`), once its conversation is over.
+  public func Defer(line: String, now: Float, leftTalk: Bool) -> Void {
     this.m_deferred = line;
+    this.m_leftTalk = leftTalk;
     this.m_step = 3;
     this.m_since = now;
   }
@@ -507,9 +553,18 @@ public class TandemTestReset {
       let waiting = TandemWheels.VehiclesWaiting();
       let unwell = TandemTestReset.Unwell(this.m_game, GetPlayer(this.m_game));
       let settled = Equals(unwell, "") || now - this.m_since > TandemTestReset.SoloSettle();
+      // Out of the conversation it left (LeaveTalk): its scene ends a few
+      // frames after our V is gone, 10 s at most.
+      let talk = this.m_leftTalk ? TandemTestReset.Talk(this.m_game, GetPlayer(this.m_game)) : "";
+      if NotEquals(talk, "") && now - this.m_since <= 10.0 {
+        return;
+      }
       if settled && (waiting == 0 || now - this.m_since > 10.0) {
         this.m_step = 0;
         let still = waiting > 0 ? s" (\(waiting) car(s) of ours still being deleted)" : "";
+        if Equals(unwell, "") && NotEquals(talk, "") {
+          unwell = s"still in a conversation after leaving it: \(talk)";
+        }
         if NotEquals(unwell, "") {
           // Dead, down or not healed: the harness restarts this game.
           TandemNative.Log(s"test reset: failed (solo: \(unwell))\(still)");
