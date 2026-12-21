@@ -369,6 +369,17 @@ TEST_CASE("referee: a game back under its old id before its link timed out count
   CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 
+TEST_CASE("referee: a game back under its old id counts from 1 for one that never heard it join") {
+  // sim-fuzz --players 4, seed 5011 (--players 3, seed 4012): we joined
+  // after its join epochs; it vanished and took its place back.
+  auto guest = Guest();
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, kSecond);
+  guest.Received(1, proto::Epoch{.player = 3, .epoch = 1, .reason = proto::kEpochJoin},
+                 2 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, 3 * kSecond);
+  CHECK(Rules(guest).empty());
+}
+
 TEST_CASE("referee: a network is breached once while the record says so") {
   auto guest = Guest();
   const proto::Breach first{.player = 3, .entity = 0xacce, .cls = 7, .flags = proto::kBreachApply};
@@ -1508,6 +1519,8 @@ TEST_CASE("referee: epochs") {
             proto::Epoch{.player = 1, .epoch = 2, .seenHost = 2, .reason = proto::kEpochFastTravel},
             kSecond);
   host.Received(2, proto::Epoch{.epoch = 1, .seenHost = 2}, kSecond + 1000);
+  host.Received(3, proto::PlayerState{.seq = 1}, 9 * kSecond + kSecond / 2,
+                9 * kSecond + kSecond / 2);
   host.Tick(10 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"epoch.unacknowledged"});
   CHECK(host.Counts().at("epoch.unacknowledged") == 1); // player 3 only
@@ -1522,6 +1535,23 @@ TEST_CASE("referee: epochs") {
   guest.Received(1, proto::Epoch{.player = 1, .epoch = 3}, kSecond);
   guest.Received(1, proto::Digest{.epoch = 2}, kSecond);
   CHECK(Broke(guest, "epoch.backwards"));
+}
+
+TEST_CASE("referee: a game whose link died as we rebuilt owes no word of our epoch") {
+  // sim-fuzz --players 4, seed 7019: nothing heard of a guest since just
+  // before our epoch, its leave seen 8 s later.
+  auto host = Host();
+  host.Received(3, proto::PlayerState{.seq = 1}, kSecond - 1000, kSecond - 1000);
+  host.Sent(0,
+            proto::Epoch{.player = 1, .epoch = 2, .seenHost = 2, .reason = proto::kEpochFastTravel},
+            kSecond);
+  host.Received(2, proto::Epoch{.epoch = 1, .seenHost = 2}, kSecond + 1000);
+  host.Tick(10 * kSecond);
+  CHECK(Rules(host).empty());
+  // Talking again and still silent about it: told.
+  host.Received(3, proto::PlayerState{.seq = 2}, 11 * kSecond, 11 * kSecond);
+  host.Tick(11 * kSecond + 1000);
+  CHECK(Rules(host) == std::vector<std::string>{"epoch.unacknowledged"});
 }
 
 TEST_CASE("referee: rates, sizes and values") {
