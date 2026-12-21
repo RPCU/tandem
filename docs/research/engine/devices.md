@@ -1296,6 +1296,19 @@ over 12 m … from VendingMachine, 1 investigation point(s)`), both host
   squad listed, while the host's crowd, nothing ahead of it, walked in 2 of 5. `device crowd` takes a start turn (`TURN`); both scenarios stand the
   partner's crowd 8 m out, 90° round from ours. [2.5-verified] for the
   runs; the proxies as the lane's blockers [inferred]
+- **The host's crowd by the two Vs.** With the partner's crowd 90° round
+  it walked (5.55 m nearer, pair-device-distract-guest-133643), and the
+  host's two took `DeviceInvestigate` at 3 s from the guest's hack as from
+  its own (the 16 others with no reaction data are the street's, as in
+  every run). Both host walks read pathfinding failed true and false in
+  turn every 30 to 80 ms from 5.2 s, no other NPC moving within 6 m, then
+  no move at 5.8 and 6.0 s (`DestinationReached` at 0 m left): neither set
+  off. Their lane from 8 m out on our V's side (west of the machine) to the
+  stim source passes 1.5 m from our V (h10, -1397.31 1278.07) and 1.8 m
+  from the partner's puppet beside it; the partner's crowd's lane, 90°
+  round, passes neither, and walked. Both scenarios stand the host's crowd
+  90° the other way. [2.5-verified] for the run; the Vs as the lane's
+  blockers [inferred]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the
