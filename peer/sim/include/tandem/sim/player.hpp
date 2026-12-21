@@ -210,6 +210,8 @@ private:
   bool m_carShot{};                      // hostile: its partner's car shot once on sight
   bool m_carHacked{}, m_trafficHacked{}; // ...its car and a world car quickhacked once
   bool m_grenaded{};                     // ...and a grenade at its partner's feet once
+  int m_bursts{};                        // ...a guest's bursts in the air near it
+  std::uint64_t m_burstAtUs{};           // ...the next one
   int m_nodeKicks{};                     // ...a guest's kicks at a world node's body (Pick)
   bool m_nodeBroke{};                    // ...one broken, by its first hard kick
   props::Key m_pieces{};                 // ...whose pieces it kicks once, at piecesAtUs
