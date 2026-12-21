@@ -11,7 +11,13 @@ play drive --mode drive --body female --drive-seconds 15
 if [ "$played" != 1 ]; then
   fail "no recorded drive (tools/game.sh fetch-play drive): the synthetic one starts seated"
 fi
-expect 'copy spawning' 120
+# Its car called: the copy is there from the summon on (OwnCar), parked
+# before the V walks up; its Seat then takes that copy. A recording made
+# before OwnCar was kept (2026-12-21, #932's) has none: the copy spawned
+# under the V at its Seat and it popped in. Record again
+# (tools/scenarios/record-drive.sh).
+expect "summons: player [0-9]+'s $VEHICLE: copy spawned" 120
+expect "player [0-9]+: drives $VEHICLE, its parked copy" 60
 expect 'player [0-9]+: gets into seat_front_left the engine.s way \([0-9.]+ s, workspot true\)' 30
 pause 1 # settle: the screenshot catches the puppet in the car's entry, the door open
 shot seat-moves-entry

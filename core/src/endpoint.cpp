@@ -6700,6 +6700,8 @@ std::vector<proto::Message> Endpoint::LocalSnapshot() const {
     out.emplace_back(m_localElsewhere);
   if (m_localActivity.kind != proto::ActivityKind::None)
     out.emplace_back(m_localActivity);
+  if (m_localOwnCar && m_localOwnCar->vehicle != 0)
+    out.emplace_back(*m_localOwnCar);
   return out;
 }
 

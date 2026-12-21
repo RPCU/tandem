@@ -1,6 +1,7 @@
 # Not a test: records recordings/play/drive.tplay for seat-moves (our V calls its car, walks to it, gets in, drives, gets out by the door, walks off), then tools/game.sh fetch-play drive
 # shellcheck shell=bash disable=SC2317,SC2154
-# The recording starts before the call, so it holds the parked car's state
+# The recording starts before the call, so it holds the call (OwnCar: the
+# car's copy on the other game from then on) and the parked car's state
 # before the seat. Where the car parks, V is put 10 m from it (it parked
 # 41 m off, and a walk of 35 m stuck on the test field's props, 2026-12-21)
 # and walks to its door; the pilot drives (tools/pilot/routines/drive.pilot
