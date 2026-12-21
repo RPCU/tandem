@@ -202,15 +202,18 @@ private:
   std::uint64_t m_turnUs{}; // when another's turret may tempt us again
   bool m_turretRefused{};
   std::uint64_t m_refusedTurret{}, m_refusedUntilUs{}; // the turret refused us, till when
-  int m_turretRaces{};     // the host's turret races begun (a guest near)
-  bool m_turretRaceDone{}; // ...and one held to its end
-  bool m_carRun{};         // the car run now (Pick): a drive, or a steal and a bump
-  bool m_carRunDone{};     // ...begun once
-  int m_carRunWaits{};     // ...and the wanders near before it
-  bool m_carShot{};        // hostile: its partner's car shot once on sight
-  bool m_turretRace{};     // ...and run now: its turret held a while in real time
-  bool m_turretAnswered{}; // a guest's: the race run (the host refused us once)
-  bool m_heardOpenWorld{}; // the host's first word on its open world came
+  int m_turretRaces{};                   // the host's turret races begun (a guest near)
+  bool m_turretRaceDone{};               // ...and one held to its end
+  bool m_carRun{};                       // the car run now (Pick): a drive, or a steal and a bump
+  bool m_carRunDone{};                   // ...begun once
+  int m_carRunWaits{};                   // ...and the wanders near before it
+  bool m_carShot{};                      // hostile: its partner's car shot once on sight
+  bool m_carHacked{}, m_trafficHacked{}; // ...its car and a world car quickhacked once
+  bool m_rodeOnce{};                     // a guest's first ride (Pick)...
+  bool m_firstRide{};                    // ...now: the gunner seat asked
+  bool m_turretRace{};                   // ...and run now: its turret held a while in real time
+  bool m_turretAnswered{};               // a guest's: the race run (the host refused us once)
+  bool m_heardOpenWorld{};               // the host's first word on its open world came
   // Vehicles (vehicle-combat.md, traffic.md): our car's damage as its owner
   // game keeps it, our weapons in it, the gunner seat we hold in another's,
   // the shared vehicle we claimed, when we last bumped, rammed or hit.

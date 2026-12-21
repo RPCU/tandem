@@ -76,6 +76,9 @@ const std::vector<Persona> &Personas() {
                              {Goal::Roam, 1.5f}});
     speedrunner.tempo = 1.5f;
     speedrunner.carRun = true;
+    // Downed and not revived within 8 s, it is out (then up beside its
+    // partner): on the move again soon.
+    speedrunner.givesUpDown = 8.f;
     out.push_back(std::move(speedrunner));
     // The companion of the player's own sessions (tools/play-session.sh):
     // nothing that stops the real player's game. No going down (a down V

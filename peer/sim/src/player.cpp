@@ -96,6 +96,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.turret-turn",
                                 "v.turret-race",
                                 "v.car-run",
+                                "v.first-ride",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -508,24 +509,39 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   // its partner is near. The host drives its car and waits at the wheel; a
   // guest steals a car of the host's street (TrafficClaim) and drives it
   // into the host's (VehicleBump): the fuzz's every-type gate. Till then
-  // (no partner yet, no car to steal) it wanders near, six times at most.
+  // (no partner yet, no car to steal) it wanders near, twelve times at most.
   if (m_persona.carRun && !m_carRunDone) {
     const auto *partner = scene.Partner();
-    const auto goal = scene.self == scene.host ? Goal::Drive : Goal::Steal;
+    // (A guest's car to steal from farther: any of the host's street within
+    // 90 m, sprinting.)
+    const bool host = scene.self == scene.host;
+    const auto goal = host ? Goal::Drive : Goal::Steal;
     if (partner && partner->Present() && Distance(partner->position, m_body.position) < 60.f &&
-        weights[static_cast<std::size_t>(goal)] > 0.f) {
+        m_persona.Weight(goal) > 0.f && m_self.seat.vehicle == 0 &&
+        (host || NearCar(scene, 90.f) != nullptr)) {
       m_carRunDone = true;
+      m_carRun = true; // before Begin: a steal's car from farther
       Begin(goal, nowUs, scene, out);
-      m_carRun = true;
       m_task.untilUs = std::max(m_task.untilUs, nowUs + 25 * kSecond);
       Hit("v.car-run");
       return;
     }
-    if (m_carRunWaits < 6 && m_self.seat.vehicle == 0) {
+    if (m_carRunWaits < 12 && m_self.seat.vehicle == 0) {
       ++m_carRunWaits;
       Begin(Goal::Wander, nowUs, scene, out);
       return;
     }
+  }
+  // A guest that likes riding, its partner at the wheel near (the car run's
+  // host waits there): its first ride, the gunner seat asked (GunnerRequest,
+  // GunnerAim: the every-type gate).
+  if (!m_rodeOnce && scene.self != scene.host &&
+      weights[static_cast<std::size_t>(Goal::Ride)] > 0.f) {
+    m_rodeOnce = true;
+    Begin(Goal::Ride, nowUs, scene, out);
+    m_firstRide = true;
+    Hit("v.first-ride");
+    return;
   }
   if (total <= 0.f) {
     Begin(Goal::Wander, nowUs, scene, out);
@@ -759,14 +775,24 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
   }
   case Goal::Steal: {
     lasts(20.f, 35.f);
-    // A parked one first: a car on the move is seldom caught on foot.
-    const auto *car = NearCar(scene, 60.f, true);
+    // A parked one first: a car on the move is seldom caught on foot. (The
+    // car run's from farther: Pick.)
+    const auto *car = NearCar(scene, m_carRun ? 90.f : 60.f, true);
     if (!car)
-      car = NearCar(scene, 40.f);
+      car = NearCar(scene, m_carRun ? 90.f : 40.f);
     m_task.entity = car ? car->id : 0;
     m_stolenRecord = car ? car->record : 0;
     m_task.step = 0;
-    m_gait = Gait::Run;
+    m_gait = m_carRun ? Gait::Sprint : Gait::Run;
+    if (m_carRun) {
+      // The car run's way to its car: under optical camo (the street's
+      // fights would down it on the way).
+      m_self.stealth = p::kStealthCamo;
+      m_self.visibility = 0.1f;
+      out.push_back({p::Stealth{.flags = p::kStealthCamo,
+                                .visibility = 0.1f,
+                                .camo = TweakDBID("BaseStatusEffect.OpticalCamoCoolPerkShort")}});
+    }
     break;
   }
   case Goal::Grenade:
@@ -865,6 +891,12 @@ void SimV::Finish(std::uint64_t nowUs, Outbox &out) {
   case Goal::Drive:
   case Goal::Ride:
   case Goal::Steal:
+    m_firstRide = false;
+    if (m_task.goal == Goal::Steal && (m_self.stealth & p::kStealthCamo)) {
+      m_self.stealth = 0;
+      m_self.visibility = 1.f;
+      out.push_back({p::Stealth{.visibility = 1.f}});
+    }
     m_carRun = false;
     if (m_task.goal == Goal::Drive)
       LeaveRace(out);
@@ -1199,6 +1231,11 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
         return;
       task.step = 1;
       task.nextUs = nowUs + 3 * kSecond;
+      if (m_self.stealth & p::kStealthCamo) {
+        m_self.stealth = 0; // at the car: its camo off
+        m_self.visibility = 1.f;
+        out.push_back({p::Stealth{.visibility = 1.f}});
+      }
       out.push_back({p::TrafficClaim{.id = it->second.id, .seat = CName("seat_front_left")}});
       Hit("v.claim");
     } else if (task.step == 1 && nowUs >= task.nextUs) {
@@ -1359,6 +1396,25 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       Hit("v.car-shot");
     }
   }
+  // ...and quickhacks it once, driven (VehicleHack), and a world car within
+  // 40 m once (TrafficHack).
+  if (const auto *partner = scene.Partner(); m_persona.hostile && partner &&
+                                             m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
+                                             m_self.place == p::Place::City) {
+    if (!m_carHacked && partner->Driving() && partner->seat.vehicle != 0 && partner->car &&
+        Distance(partner->car->position, m_body.position) < 40.f) {
+      m_carHacked = true;
+      out.push_back(
+          {p::VehicleHack{.driver = partner->id, .hack = p::CarHack::ForceBrakes, .seconds = 3.f}});
+      Hit("v.car-hack");
+    }
+    if (const auto *car = m_trafficHacked ? nullptr : NearCar(scene, 40.f)) {
+      m_trafficHacked = true;
+      out.push_back(
+          {p::TrafficHack{.id = car->id, .hack = p::CarHack::ForceBrakes, .seconds = 3.f}});
+      Hit("v.traffic-hack");
+    }
+  }
   const bool driving = m_car && m_self.seat.vehicle != 0 && !m_remote &&
                        (m_task.goal == Goal::Drive || m_task.goal == Goal::Steal);
   // Driver combat: a gun out of the window, or the car's own weapons.
@@ -1378,7 +1434,8 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       nowUs - m_task.startUs > 2 * kSecond) {
     m_task.step = 1; // asked once a ride, half the time
   }
-  if (m_task.goal == Goal::Ride && m_gunnerOf == 0 && m_task.step == 1 && m_random.Chance(0.5)) {
+  if (m_task.goal == Goal::Ride && m_gunnerOf == 0 && m_task.step == 1 &&
+      (m_firstRide || m_random.Chance(0.5))) {
     m_gunnerOf = p::PlayerCar(m_task.who);
     out.push_back({p::GunnerRequest{.vehicle = m_gunnerOf, .seat = CName("gunner")}});
     Hit("v.gunner-asked");
@@ -1864,7 +1921,10 @@ void SimV::Move(float dt, const Scene &scene) {
     const float turn = std::remainder(want - car.yaw, 2.f * kPi);
     // The car run's chase slows in a tight turn: it never circles its mark.
     const bool tight = m_carRun && m_task.goal == Goal::Steal && std::abs(turn) > 0.8f;
-    const float target = braked ? 0.f : tight ? 4.f : 12.f;
+    const float target = braked                                   ? 0.f
+                         : tight                                  ? 4.f
+                         : m_carRun && m_task.goal == Goal::Steal ? 16.f
+                                                                  : 12.f;
     m_carSpeed += std::clamp(target - m_carSpeed, -8.f * dt, 4.f * dt);
     car.yaw += std::clamp(turn, -0.8f * dt, 0.8f * dt);
     car.velocity = Forward(car.yaw) * m_carSpeed;

@@ -292,15 +292,20 @@ the partner's car as a passenger and aims and fires it (`GunnerRequest`,
 `Gunner`, `GunnerAim`), bumps the partner's car (`VehicleBump`), runs
 NPCs down (`NpcRam` with its strike) and runs into world vehicles
 (`TrafficHit`), quickhacks one (`TrafficHack`) or, hostile, shoots out the
-partner's tyre (`VehicleHit`: the owner says its car's `VehicleDamage`;
-also, once a session from whatever it does on foot, the partner's car
-within 40 m, a tyre of one driven, a window of one parked). The car run,
-a speedrunner's first pick once its partner is within 60 m (till then it
-wanders near, six times at most): the host drives its car and waits 20 s
-at the wheel, a bump letting it go; a guest steals a car of the host's
-street and drives it into the host's, slowing in a tight turn
-(`TrafficClaim`, `VehicleBump`; tests prove each, and the hostile shot,
-cross within a short seed: the every-type gate). A
+partner's tyre (`VehicleHit`: the owner says its car's `VehicleDamage`).
+For the every-type gate, each of these has a sure path, and a test proves
+each crosses within a short seed: a hostile V, from whatever it does on
+foot, once a session shoots its partner's car within 40 m (a tyre of one
+driven, a window of one parked), quickhacks it driven (`VehicleHack`) and
+a world car within 40 m (`TrafficHack`); a guest that likes riding takes
+its first ride once its partner is at the wheel within 25 m and asks the
+gunner seat (`GunnerRequest`, `GunnerAim`); the car run is a speedrunner's
+first pick once its partner is within 60 m (till then it wanders near,
+twelve times at most): the host drives its car and waits 20 s at the
+wheel, a bump letting it go; a guest sprints under optical camo to a car
+of the host's street within 90 m, steals it (`TrafficClaim`) and drives it
+into the host's at 16 m/s, slowing in a tight turn (`VehicleBump`). A
+speedrunner downed and not revived within 8 s is out. A
 weak spot it breaks on a boss's proxy goes to the boss's owner
 (`WeakSpotHit`), and a netrunner's trace that ran to its end on our V too
 (`HackTraced`).

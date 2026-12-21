@@ -18,6 +18,8 @@
 #include <random>
 #include <set>
 #include <sstream>
+#include <string>
+#include <vector>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -625,13 +627,14 @@ TEST_CASE("sim: a guest is refused a turret the host holds, within a short seed"
 }
 
 // The car run (sim.md): a speedrunner's first pick once its partner is
-// near. Its message crosses within a short seed, one of eight at most: the
-// fuzz's every-type gate rests on it.
+// near; a hostile guest's shot and quickhacks on sight; a guest's first
+// ride, in the gunner seat. Each message type crosses within a short seed,
+// one of eight at most: the fuzz's every-type gate rests on them.
 namespace {
-void CarRunCrosses(const char *host, const char *guest, const char *type) {
+void Crosses(const char *host, const char *guest, std::vector<std::string> types) {
   const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
-  bool crossed = false;
-  for (std::uint64_t seed = 1; seed <= 8 && !crossed; ++seed) {
+  std::set<std::string> crossed;
+  for (std::uint64_t seed = 1; seed <= 8 && crossed.size() < types.size(); ++seed) {
     CAPTURE(seed);
     sim::Coverage coverage;
     const auto result = sim::RunPair({.hostPersona = host,
@@ -645,23 +648,27 @@ void CarRunCrosses(const char *host, const char *guest, const char *type) {
     CHECK(result.joined);
     CHECK(result.violations == 0);
     const auto never = coverage.NeverSeen();
-    crossed = std::ranges::find(never, std::string(type)) == never.end();
-    MESSAGE(std::format("seed {}: {} {}", seed, type, crossed ? "crossed" : "not crossed"));
+    for (const auto &type : types)
+      if (std::ranges::find(never, type) == never.end() && crossed.insert(type).second)
+        MESSAGE(std::format("seed {}: {} crossed", seed, type));
   }
-  CHECK(crossed);
+  for (const auto &type : types) {
+    CAPTURE(type);
+    CHECK(crossed.contains(type));
+  }
 }
 } // namespace
 
-TEST_CASE("sim: a guest steals a car of the host's street, within a short seed") {
-  CarRunCrosses("speedrunner", "speedrunner", "TrafficClaim");
+TEST_CASE("sim: the car run: a guest steals a car of the host's street and bumps the host's") {
+  Crosses("speedrunner", "speedrunner", {"TrafficClaim", "VehicleBump"});
 }
 
-TEST_CASE("sim: a guest's stolen car bumps the host's, within a short seed") {
-  CarRunCrosses("speedrunner", "speedrunner", "VehicleBump");
+TEST_CASE("sim: a hostile guest shoots and quickhacks the host's car, and a world car, on sight") {
+  Crosses("speedrunner", "chaos", {"VehicleHit", "VehicleHack", "TrafficHack"});
 }
 
-TEST_CASE("sim: a hostile guest shoots the host's car on sight, within a short seed") {
-  CarRunCrosses("speedrunner", "chaos", "VehicleHit");
+TEST_CASE("sim: a guest's first ride with the host at the wheel, in the gunner seat") {
+  Crosses("speedrunner", "companion", {"GunnerRequest", "GunnerAim"});
 }
 
 // A party (sim.md, "A party"): four games, the guests arriving in turn
