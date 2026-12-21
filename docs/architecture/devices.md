@@ -960,6 +960,12 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   `devices::CameraLosesTarget`) and says `Lost`: the partner's V gone
   230 m off was still followed 30 s on, no visibility event came, and the
   host kept feeding its puppet (`pair-devices-camera-watch`, 2026-12-21).
+  A guest whose turrets' speaker changes (apart from the host: its area its
+  own, `devices::TurretSpeaker`) says every camera and turret it said has
+  its V lost before it lets them go (`SayAllLost`): that change cleared
+  the watch unsaid in the same scenario, 9 s after the lock. Each `lost
+our V (WHY)` line names its way: gone from our world, turned, follows it
+  no more, past its senses, our turrets' speaker changed.
   A turn of ours left a copy forced idle: vanilla's `OnSetDeviceAttitude`
   runs `CameraTagSeenEnemies` (`SetIsIdleForced(true)`, persistent, never
   cleared), and an idle-forced camera neither follows nor locks
