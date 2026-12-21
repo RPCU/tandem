@@ -2290,9 +2290,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
         } else if constexpr (std::is_same_v<M, p::OpticsView>) {
           // Another player's eyes, only while we look through them (our own
           // Activity names it) and our link holds: a view is private to
-          // those who asked (a change in flight aside).
+          // those who asked (a change in flight aside: the sender stops
+          // when our Activity reaches it, a reliable message, as late as
+          // Limits::reliableLagUs on a lossy link; a chaos guest's look over,
+          // views still coming 2.6 s later, 2026-12-21).
           notOurs(m.player);
-          const bool settled = m_nowUs - m_looksAtUs > 2'000'000;
+          const bool settled = m_nowUs - m_looksAtUs >
+                               std::max<std::uint64_t>(2'000'000, m_options.limits.reliableLagUs);
           const bool unwatched = settled && m.player != m_looksAt;
           if (unwatched)
             Add("optics.unwatched",
