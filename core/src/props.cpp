@@ -64,6 +64,14 @@ Kick KickStep(bool told, float moved, std::uint64_t sinceUs) {
   return sinceUs >= kPushAnswerUs ? Kick::Drop : Kick::Wait;
 }
 
+Follow FollowOf(std::uint64_t stillUs, std::uint64_t settlingUs, std::uint64_t followedUs) {
+  if (stillUs >= kRestUs)
+    return Follow::Rest;
+  if (settlingUs >= kSettleUs)
+    return Follow::Settled;
+  return followedUs >= kFollowMostUs ? Follow::Long : Follow::Moving;
+}
+
 bool TouchAfterPutBack(bool byOurV, std::uint64_t sincePutBackUs) {
   return byOurV || sincePutBackUs >= kPutBackSettleUs;
 }

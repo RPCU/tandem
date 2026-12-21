@@ -1413,6 +1413,11 @@ bool SetBodyVelocity(RED4ext::IScriptable *body, Red::Vector4 velocity) {
   return CallNative(body, "SetLinearVelocity", kNoResult, {ArgOf(velocity)});
 }
 
+bool SetBodySleeping(RED4ext::IScriptable *body) {
+  bool asleep = true;
+  return CallNative(body, "SetIsSleeping", kNoResult, {ArgOf(asleep)});
+}
+
 NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance) {
   Held held;
   if (!g_on.load(std::memory_order_relaxed) || !Find(node, held) || instance >= held.bodies)

@@ -540,6 +540,16 @@ struct TandemObjects : Red::IScriptable {
     return static_cast<std::int32_t>(props::KickStep(told, moved, us));
   }
 
+  // One of ours this tick (props::FollowOf): 0 moving, 1 at rest, 2 settled,
+  // 3 followed too long. Seconds since it last moved 1 cm, since it last
+  // moved 10 cm, since it was first followed.
+  static std::int32_t PropFollow(float still, float settling, float followed) {
+    const auto us = [](float seconds) {
+      return static_cast<std::uint64_t>(std::clamp(seconds, 0.f, 3600.f) * 1e6f);
+    };
+    return static_cast<std::int32_t>(props::FollowOf(us(still), us(settling), us(followed)));
+  }
+
   // A touch on our instance of a prop another game runs, `since` seconds
   // after our put back of it (props::TouchAfterPutBack): true, told; false,
   // its settling after our put back (our V's own touch is always told).
@@ -592,6 +602,13 @@ struct TandemObjects : Red::IScriptable {
   // the game's scripts do not declare). False: the setter is not there.
   static bool SetBodyVelocity(Red::Handle<Red::IScriptable> body, Red::Vector4 velocity) {
     return body && engine::SetBodyVelocity(body.instance, velocity);
+  }
+
+  // The body asleep where it lies, the engine's way (its native setter,
+  // which the game's scripts do not declare); never a kinematic one. False:
+  // the setter is not there.
+  static bool SetBodySleeping(Red::Handle<Red::IScriptable> body) {
+    return body && engine::SetBodySleeping(body.instance);
   }
 
   // Piece `piece` of a destruction component (an entity's breakable part:
@@ -864,11 +881,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(PropsAround);
   RTTI_METHOD(PropDue);
   RTTI_METHOD(KickStep);
+  RTTI_METHOD(PropFollow);
   RTTI_METHOD(TouchAfterPutBack);
   RTTI_METHOD(PushAnswer);
   RTTI_METHOD(PartHere);
   RTTI_METHOD(PropPut);
   RTTI_METHOD(SetBodyVelocity);
+  RTTI_METHOD(SetBodySleeping);
   RTTI_METHOD(PieceBody);
   RTTI_METHOD(Pieces);
   RTTI_METHOD(NodeBody);

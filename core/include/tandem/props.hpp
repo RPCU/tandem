@@ -27,6 +27,14 @@ inline constexpr std::uint64_t kPushAnswerUs = 2'000'000;
 // A prop that moved less than kRestMove in kRestUs is at rest.
 inline constexpr float kRestMove = 0.01f;
 inline constexpr std::uint64_t kRestUs = 500'000;
+// One that stayed within kSettleMove of where it stood for kSettleUs is
+// settled: rocking or jittering on what it lies on, never under kRestMove
+// (FollowOf).
+inline constexpr float kSettleMove = 0.1f;
+inline constexpr std::uint64_t kSettleUs = 2'000'000;
+// One followed this long is let be wherever it is (a slow roll, a body that
+// rides another).
+inline constexpr std::uint64_t kFollowMostUs = 20'000'000;
 // Shared within this of a V that sees the owner (regions::kShare).
 inline constexpr float kShareRange = 100.f;
 // The session's record of rests: the most a late joiner is sent.
@@ -123,6 +131,17 @@ bool Shielded(std::uint64_t untilUs, std::uint64_t nowUs);
 // `sinceUs`: since the tell when told, else since the touch.
 enum class Kick : std::uint8_t { Wait = 0, Tell = 1, PutBack = 2, Drop = 3 };
 Kick KickStep(bool told, float moved, std::uint64_t sinceUs);
+// One of ours, each tick it is followed (the scripts' FollowOne): Moving
+// (its state told each round), Rest (under kRestMove for kRestUs: told at
+// rest), Settled (within kSettleMove for kSettleUs) or Long (followed
+// kFollowMostUs): told at rest where it is and put to sleep there. Without
+// the last two a piece that never rests is told moving for as long as it
+// lives (pair-crowd-crossings 2026-12-21: a lamp post's piece 19 told
+// moving for over a minute, the other game's copy held moving all along).
+// `stillUs`: since it last moved kRestMove; `settlingUs`: since it last
+// moved kSettleMove; `followedUs`: since it was first followed.
+enum class Follow : std::uint8_t { Moving = 0, Rest = 1, Settled = 2, Long = 3 };
+Follow FollowOf(std::uint64_t stillUs, std::uint64_t settlingUs, std::uint64_t followedUs);
 // After our put back the body settles by its own physics (put where it was
 // found moving: it falls; given its collisions back where it overlaps
 // something: it is shoved), and its game finds it moving or touched again:
