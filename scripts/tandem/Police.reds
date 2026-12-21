@@ -126,6 +126,8 @@ public class TandemPolice {
   // The try under way (TandemTrafficRules.RoadblockAhead): a try that found
   // no place looks nearer at the next tick.
   private let m_roadblockTry: Int32;
+  // Rounds in a row (every try) that found no place.
+  private let m_roadblockMissed: Int32;
   // Owner: police cars and AVs out for remote players, when the next car
   // may be asked for, the players an AV came for at this level 5 (one
   // each), whether we asked the spawn system to look for roads (it only
@@ -1535,6 +1537,7 @@ public class TandemPolice {
       return 0;
     }
     this.m_roadblockTry = 0;
+    this.m_roadblockMissed = 0;
     let spawner = GameInstance.GetPreventionSpawnSystem(this.m_game);
     let wanted: array<vehiclePoliceStrategy>;
     ArrayPush(wanted, vehiclePoliceStrategy.InterceptAtNextIntersection);
@@ -1555,8 +1558,8 @@ public class TandemPolice {
 
   // No place round the point ahead (the roads a car fits on are known only
   // as far as our world is streamed): nearer at the next tick, from where
-  // that V's car is then; every try done, the roadblock is a fallback, asked
-  // again a little later.
+  // that V's car is then; every try done, a new round a little later, and
+  // after a few such rounds in a row the roadblock is a fallback.
   private func NoRoadblockPlace(player: Uint32, found: Int32) -> Void {
     TandemNative.Log(s"police: no place for a roadblock \(this.m_roadblockAhead) m ahead of player \(player) (\(found) found)");
     this.m_roadblockTry += 1;
@@ -1566,7 +1569,11 @@ public class TandemPolice {
     }
     this.m_roadblockTry = 0;
     this.m_nextRoadblock = this.m_now + TandemTrafficRules.RoadblockRetry();
-    TandemDegraded.Fallback("police not spawned", s"a roadblock for player \(player): no place on the roads ahead of its car, down to \(this.m_roadblockAhead) m");
+    this.m_roadblockMissed += 1;
+    if TandemTrafficRules.RoadblockFallback(this.m_roadblockMissed) {
+      this.m_roadblockMissed = 0;
+      TandemDegraded.Fallback("police not spawned", s"a roadblock for player \(player): no place on the roads ahead of its car, down to \(this.m_roadblockAhead) m, round after round");
+    }
   }
 
   // The roadblock's car came: it stops what the spawn system told it, is

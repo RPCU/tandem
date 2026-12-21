@@ -599,6 +599,9 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, ahead);
   }
   static float RoadblockRetry() { return traffic::kRoadblockRetry; }
+  static bool RoadblockFallback(std::int32_t missedRounds) {
+    return traffic::RoadblockFallback(missedRounds);
+  }
   static float RoadblockRingMin(float ahead) { return traffic::RoadblockRingMin(ahead); }
   static float RoadblockRingMax(float ahead) { return traffic::RoadblockRingMax(ahead); }
   static Red::Vector4 RoadblockAcross(Red::Vector4 forward) {
@@ -766,6 +769,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(RoadblockAcross);
   RTTI_METHOD(RoadblockLeft);
   RTTI_METHOD(RoadblockRetry);
+  RTTI_METHOD(RoadblockFallback);
   RTTI_METHOD(RoadblockRingMin);
   RTTI_METHOD(RoadblockRingMax);
 });

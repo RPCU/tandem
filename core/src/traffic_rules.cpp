@@ -370,6 +370,8 @@ proto::Vec3 RoadblockAcross(const proto::Vec3 &forward) {
   return {way.y, -way.x, 0.f};
 }
 
+bool RoadblockFallback(std::int32_t missedRounds) { return missedRounds >= kRoadblockRounds; }
+
 bool RoadblockLeft(float distance, float despawn) {
   return distance > (despawn > 0.f ? despawn : kRoadblockDespawn);
 }
