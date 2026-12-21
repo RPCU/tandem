@@ -6,6 +6,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "engine/quests.hpp"
 #include "log.hpp"
 #include "regions.hpp"
 #include "runtime.hpp"
@@ -78,7 +79,8 @@ struct TandemAway : Red::IScriptable {
                   runtime.LocalPoseHeld() ? "" : " (none yet: live)");
       else
         log::Info("elsewhere: a teleport: our body held at ({:.1f}, {:.1f}, {:.1f}) for {} s "
-                  "unless another world comes with it",
+                  "of our V's states (a loading screen's time added) unless another world comes "
+                  "with it",
                   body.position.x, body.position.y, body.position.z,
                   elsewhere::kTeleportUs / 1'000'000);
     }
@@ -89,11 +91,13 @@ struct TandemAway : Red::IScriptable {
     const auto &state = tracker.State();
     if (!(state == before))
       runtime.SubmitLocalElsewhere(state);
-    // A jump in the city, its body held where it was: the host's V's
-    // distance is read from there, not from where our V landed
-    // (openworld::OwnLeadsNow's `held`). Another world's hold is where our
-    // V's body really is.
-    Regions::Get().SetHeld(tracker.Holding() && !(state.flags & proto::kElsewhereMoved));
+    // On its way (a move of ours begun, a jump in the city, its body held
+    // where it was): the host's V's distance is read from there, not from
+    // where our V landed (openworld::OwnLeadsNow's `held`). Another world's
+    // hold is where our V's body really is.
+    Regions::Get().SetHeld(tracker.OnItsWay());
+    // Back: the conversations refused on the way are tried again.
+    engine::RetryPostponed(net::NowUs());
     return {body.held,          body.position.x,    body.position.y,    body.position.z,
             body.orientation.i, body.orientation.j, body.orientation.k, body.orientation.r};
   }
@@ -111,6 +115,13 @@ struct TandemAway : Red::IScriptable {
   static TandemAwayState Ours() { return ToScript(Runtime::Get().Away().State()); }
   // Our body is held where it was (an unexplained teleport included).
   static bool Holding() { return Runtime::Get().Away().Holding(); }
+  // A move of ours that may take our V far begins (TandemTravel.ExpectMove,
+  // before its teleport): on its way from now, before a sample shows it.
+  static void Arriving() {
+    auto &tracker = Runtime::Get().Away();
+    tracker.Arriving(net::NowUs());
+    Regions::Get().SetHeld(tracker.OnItsWay());
+  }
 
   // The other players not in the city, and how many times that changed.
   static Red::DynArray<TandemAwayState> Others() {
@@ -167,6 +178,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemAway, "TandemAway", {
   RTTI_METHOD(Reset);
   RTTI_METHOD(Ours);
   RTTI_METHOD(Holding);
+  RTTI_METHOD(Arriving);
   RTTI_METHOD(Others);
   RTTI_METHOD(Changes);
   RTTI_METHOD(WearsJohnny);

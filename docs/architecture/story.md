@@ -72,11 +72,22 @@ and plan: [`story-coop.md`](story-coop.md).
     host by seconds and Viktor's timed start began his dialogue for the
     guest there (pair-listen-host, 2026-12-06). Leading but within
     `regions::kLinkIn` of the host's V without holding its region, the
-    host's V not heard of, or our body held where it was after a jump in
-    the city (`Regions::SetHeld` from `elsewhere::Tracker`: the distance
-    read from there; a join's arrival behind its loading screen read 915 m
-    while it landed beside the host, and Viktor's dialogue began and ran
-    on, pair-listen-vendor 2026-12-21): the host's. A quest's scene already under way on the
+    host's V not heard of, or our V on its way (`Regions::SetHeld` from
+    `elsewhere::Tracker::OnItsWay`: from a move of ours, said before its
+    teleport, `WorldRebuilt(2)` for a fast travel and
+    `TandemTravel.ExpectMove`, or from a jump in the city, until the body is
+    back; the distance read from where V was: a join's arrival read 915 m
+    while it landed beside the host, and Viktor's dialogue began and ran on
+    in the 0.1 s between the world's rebuild and the jump's first sample,
+    pair-listen-vendor 2026-12-21): the host's. A conversation refused only
+    because our V was on its way waits (`elsewhere::Postponed`, the engine
+    reaches its node once: research `engine/story.md` §13.247) and is given
+    back (`RetryPostponed`, the held signals' replay) 0.5 s after the body is
+    back if our world leads where it landed; within `regions::kLinkIn` of
+    the host's V, or 3 s on with ours not leading, it is dropped; one the
+    engine started meanwhile is not given back. The melee trainer's start,
+    refused 16 ms before the hold of a teleport behind a loading screen
+    ended, was never tried again (wilson-counter, 2026-12-21). A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's
     reach, and a choice node already running never reads its definition

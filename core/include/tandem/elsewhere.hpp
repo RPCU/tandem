@@ -16,13 +16,29 @@
 // where the world began even with no jump. Back from the world (its place
 // ends), the body follows V again as soon as V is near the anchor or jumps
 // (the teleport back), or kReturnUs after the end at the latest.
+//
+// A teleport's kTeleportUs are counted on the samples' clock, but a sample
+// comes only with a script tick, and a loading screen stops those: the body
+// is let go at the first sample past them, so a teleport behind a loading
+// screen holds it for kTeleportUs plus what is left of the screen (7 s for a
+// 5 s screen, 12 s for a join's arrival: pair-listen-vendor, 2026-12-21).
+// Meant: nothing is sent of our V behind the screen, and the hold ends on a
+// sample of where V stands.
+//
+// On its way (OnItsWay): from a move of ours that begins before any sample
+// shows it (Arriving: a fast travel, a teleport of ours) until the body is
+// back, so where our V is said to stand never lags the move. A side
+// character's conversation refused only because our V was on its way waits
+// and is tried again once it is back (Postponed).
 
 #include "tandem/protocol.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace tandem::elsewhere {
 inline constexpr float kJumpMetres = 50.f;
@@ -89,6 +105,13 @@ public:
   const proto::Elsewhere &State() const { return m_state; }
   // The body is held, an unexplained teleport included.
   bool Holding() const { return m_moved; }
+  // A move of ours begins at `nowUs` (the samples' clock), the jump not seen
+  // yet: on its way until a sample shows it (the body held then) or
+  // kTeleportUs of samples pass without one (a short move).
+  void Arriving(std::uint64_t nowUs);
+  // On its way: a move of ours begun, or a jump in the city whose body is
+  // held where it was (another world's hold is where V's body really is).
+  bool OnItsWay() const;
   void Reset() { *this = {}; }
 
 private:
@@ -106,7 +129,8 @@ private:
   std::optional<std::pair<std::uint64_t, Kept>> m_lastJump; // when, and V just before it
   bool m_moved{}, m_confirmed{};
   std::uint64_t m_movedAtUs{}, m_endedAtUs{};
-  proto::Place m_place{}; // as told (kept on the way back)
+  std::optional<std::uint64_t> m_arrivingAtUs; // a move of ours begun, not seen yet
+  proto::Place m_place{};                      // as told (kept on the way back)
   Kept m_anchor;
   proto::Elsewhere m_state;
 };
@@ -123,5 +147,75 @@ public:
 
 private:
   std::deque<std::pair<std::uint64_t, proto::PoseState>> m_poses;
+};
+// A start refused only because our V was on its way (a side character's
+// conversation, its distance or time condition met as V landed, or in the
+// frame before the hold ended): tried again once V is back with its body,
+// kLandingUs on, when where it landed is told (the net thread's next state
+// and distance to the host's V: every few ms). Started then if our world
+// leads there; dropped beside the host's V (within regions::kLinkIn: the
+// host's world leads, or will as the regions link) or kRetryUs on with ours
+// still not leading.
+inline constexpr std::uint64_t kLandingUs = 500'000;
+inline constexpr std::uint64_t kRetryUs = 3'000'000;
+enum class Retry { Wait, Start, Drop };
+// `backUs`: since our V is back with its body; `ownLeads`: our world leads
+// where it stands (openworld::OwnLeadsNow, our open world's tick);
+// `hostApart`: metres to the host's V (below 0: not known).
+Retry RetryOf(std::uint64_t backUs, bool ownLeads, float hostApart);
+
+// The starts refused on its way, each once by its node (`Key`), what gives it
+// back (`Value`) kept. Never started twice: one the engine ran meanwhile
+// (Started) is forgotten, and Take hands each out once.
+template <class Key, class Value> class Postponed {
+public:
+  // Refused on its way: kept, unless kept already (a node the engine wakes
+  // again while it waits). True when new.
+  bool Refused(const Key &key, Value value) {
+    if (Find(key) != m_waiting.end())
+      return false;
+    m_waiting.emplace_back(key, std::move(value));
+    return true;
+  }
+  // Started since (signalled again once it could run): not tried again.
+  void Started(const Key &key) {
+    if (const auto it = Find(key); it != m_waiting.end())
+      m_waiting.erase(it);
+  }
+  struct Due {
+    std::vector<Value> start, drop;
+  };
+  // Each tick: `onItsWay` as the regions have it (Tracker::OnItsWay); the
+  // rest as RetryOf. What to start, and what to drop, in the order refused.
+  Due Take(bool onItsWay, std::uint64_t nowUs, bool ownLeads, float hostApart) {
+    Due due;
+    if (m_waiting.empty() || onItsWay) {
+      m_backAtUs.reset();
+      return due;
+    }
+    if (!m_backAtUs)
+      m_backAtUs = nowUs;
+    const auto retry = RetryOf(nowUs - std::min(nowUs, *m_backAtUs), ownLeads, hostApart);
+    if (retry == Retry::Wait)
+      return due;
+    auto &to = retry == Retry::Start ? due.start : due.drop;
+    for (auto &[key, value] : m_waiting)
+      to.push_back(std::move(value));
+    Clear();
+    return due;
+  }
+  void Clear() {
+    m_waiting.clear();
+    m_backAtUs.reset();
+  }
+  std::size_t Size() const { return m_waiting.size(); }
+
+private:
+  auto Find(const Key &key) {
+    return std::find_if(m_waiting.begin(), m_waiting.end(),
+                        [&](const auto &entry) { return entry.first == key; });
+  }
+  std::vector<std::pair<Key, Value>> m_waiting;
+  std::optional<std::uint64_t> m_backAtUs; // when our V was first seen back
 };
 } // namespace tandem::elsewhere

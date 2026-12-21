@@ -21,7 +21,11 @@
   5 s back, sent again 10 times a second), says whether it sat or lay (a
   workspot: a netrunner chair, a braindance rig, a bed) and shares no NPCs
   (they are the other world's). A teleport with no world for 3 s was one in
-  the city: the body goes with V. Back from the world, the body follows V
+  the city: the body goes with V, at the first state after those 3 s (a
+  state comes only with a script tick, which a loading screen stops: a
+  teleport behind a 5 s loading screen holds the body 7 s, a join's arrival
+  12 s, pair-listen-vendor 2026-12-21; meant, nothing of V is sent behind
+  the screen). Back from the world, the body follows V
   again once V is near it or jumps back (3 s at most). What the others do:
   - _A body left sitting or lying_ stays there as it was, jacked in;
     _one moved by the scene_ is hidden (`IVisualComponent.TemporaryHide` on

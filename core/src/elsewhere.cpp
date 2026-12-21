@@ -1,6 +1,7 @@
 #include "tandem/elsewhere.hpp"
 
 #include "tandem/interpolation.hpp"
+#include "tandem/regions.hpp"
 
 #include <cmath>
 
@@ -51,6 +52,22 @@ proto::Elsewhere Sanitized(proto::Elsewhere state) {
     state.flags &= ~proto::kElsewhereSettled;
   }
   return state;
+}
+
+void Tracker::Arriving(std::uint64_t nowUs) { m_arrivingAtUs = nowUs; }
+
+bool Tracker::OnItsWay() const {
+  return m_arrivingAtUs || (m_moved && !(m_state.flags & proto::kElsewhereMoved));
+}
+
+Retry RetryOf(std::uint64_t backUs, bool ownLeads, float hostApart) {
+  if (backUs < kLandingUs)
+    return Retry::Wait;
+  if (hostApart >= 0.f && hostApart < regions::kLinkIn)
+    return Retry::Drop;
+  if (ownLeads)
+    return Retry::Start;
+  return backUs > kRetryUs ? Retry::Drop : Retry::Wait;
 }
 
 void Tracker::Leave(const Kept &body, std::uint64_t nowUs, bool confirmed, Body &out) {
@@ -123,6 +140,11 @@ Body Tracker::Feed(const Sample &sample) {
   }
   m_state = state;
   m_last = sample;
+  // On its way until the jump is seen (the body held from here on) or a
+  // move of ours brought none.
+  if (m_arrivingAtUs &&
+      (out.holdPoseFrom || sample.timeUs - std::min(sample.timeUs, *m_arrivingAtUs) > kTeleportUs))
+    m_arrivingAtUs.reset();
   return out;
 }
 

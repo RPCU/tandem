@@ -64,6 +64,11 @@ bool Regions::Held() {
   return m_held;
 }
 
+float Regions::HostApart() {
+  std::lock_guard _(m_lock);
+  return m_hostApart;
+}
+
 bool Regions::OwnLeadsNow() {
   std::lock_guard _(m_lock);
   return openworld::OwnLeadsNow(m_leader, m_you, m_holders.contains(m_you), m_hostApart, m_held);

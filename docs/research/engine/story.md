@@ -2199,6 +2199,16 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
   scene node's inputs are reached anew each time the subphase is entered,
   and the subphase is cut as V goes (cut controls 6, 48). Not read for
   every character. [inferred]
+- **Not reached again while V stays**: refused once, a scene node's
+  distance or time condition does not fire again with V still in reach.
+  The Little China melee trainer's node (50 m), refused 16 ms before the
+  hold of a teleport behind a loading screen ended, was met no more in the
+  following 30 s at Wilson's counter (no second refusal, no start, no
+  conversation heard: pair-listen-vendor, 2026-12-21 22:24:56). Our own
+  way to start it again is the held signals' replay (`quests.cpp`
+  `GiveBack`: `ExecutePath` on a fresh context, its teardown §13.390), as
+  for a gig's or the story's held signals; a waiting refusal, given back,
+  beats a refusal the engine never repeats. [2.5-verified]
 - **Built** (`quests.cpp` `kConversations`, `story::RunsFrozen`,
   `HeldFrozen`): on a frozen guest a `questSceneNodeDefinition` of the
   file is refused and its signal dropped, never given back; the spawn
@@ -2209,7 +2219,11 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   host: 2026-12-06 20:37); the freeze report counts them. A scene already playing when
   the freeze starts (a guest joining at Viktor's stool) is not stopped.
   Since §13.249 only a quest's scene is (or one met where the host's
-  world leads). [unverified]
+  world leads). One refused only because the guest's V was on its way
+  (a fast travel or teleport, its body held where it was) is held and given
+  back once the body is back, where its world leads
+  (`elsewhere::Postponed`, `RetryPostponed`; story.md, "A guest's own story
+  waits"). [unverified]
 
 ### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 9 mixed, 11 a quest's; since §13.435); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
 

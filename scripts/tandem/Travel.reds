@@ -550,8 +550,13 @@ public class TandemTravel {
   }
 
   // A move of our V that is ours (a regroup's hop, a test's teleport, a
-  // race's grid): not a jump to offer (WatchJump).
+  // race's grid): not a jump to offer (WatchJump). Called before the
+  // teleport: our V is on its way from here (a side character's
+  // conversation met before the jump's sample waits, TandemAway.Arriving).
   public static func ExpectMove(game: GameInstance) -> Void {
+    if TandemNative.IsStarted() {
+      TandemAway.Arriving();
+    }
     let travel = TandemTravel.Of(game);
     if IsDefined(travel) {
       travel.Expect();

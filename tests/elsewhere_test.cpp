@@ -136,6 +136,124 @@ TEST_CASE("a teleport with no world is a teleport in the city") {
   CHECK(walk.tracker.State() == proto::Elsewhere{});
 }
 
+TEST_CASE("on its way from a move of ours until the body is back, with no gap before the hold") {
+  Walk walk;
+  walk.For(300'000);
+  CHECK_FALSE(walk.tracker.OnItsWay());
+  // A fast travel: the world rebuilt before the teleport, before any sample
+  // shows the jump (a join's arrival: a conversation began in that gap,
+  // pair-listen-vendor, 2026-12-21).
+  walk.tracker.Arriving(walk.nowUs);
+  CHECK(walk.tracker.OnItsWay());
+  walk.Step();
+  CHECK(walk.tracker.OnItsWay()); // the teleport not done yet
+  const auto before = walk.at;
+  // Behind the loading screen no sample comes; the first after it shows the
+  // jump, the body held from there.
+  walk.nowUs += 7'000'000;
+  CHECK(walk.Jump({before.x + 2000.f, before.y, before.z}).held);
+  CHECK(walk.tracker.OnItsWay());
+  walk.For(elsewhere::kTeleportUs - 2 * kFrameUs);
+  CHECK(walk.tracker.OnItsWay());
+  walk.For(4 * kFrameUs);
+  CHECK_FALSE(walk.tracker.Holding());
+  CHECK_FALSE(walk.tracker.OnItsWay()); // back with its body
+}
+
+TEST_CASE("a move of ours that brings no jump is on its way only for a teleport's time") {
+  Walk walk;
+  walk.For(300'000);
+  walk.tracker.Arriving(walk.nowUs);
+  walk.For(elsewhere::kTeleportUs - 2 * kFrameUs);
+  CHECK(walk.tracker.OnItsWay());
+  walk.For(4 * kFrameUs);
+  CHECK_FALSE(walk.tracker.OnItsWay());
+  CHECK_FALSE(walk.tracker.Holding());
+  // A jump in the city with no move of ours said first: on its way from the
+  // sample that shows it.
+  const auto before = walk.at;
+  walk.Jump({before.x, before.y + 900.f, before.z});
+  CHECK(walk.tracker.OnItsWay());
+  walk.tracker.Reset();
+  CHECK_FALSE(walk.tracker.OnItsWay());
+}
+
+TEST_CASE("another world's hold is not on its way: the body is where it is") {
+  Walk walk;
+  walk.For(300'000);
+  walk.tracker.Arriving(walk.nowUs);
+  walk.place = Place::Cyberspace;
+  walk.Jump(kVoid);
+  CHECK(walk.tracker.Holding());
+  CHECK_FALSE(walk.tracker.OnItsWay());
+}
+
+TEST_CASE("a start refused on its way is tried again once the body is back, if ours lead") {
+  using elsewhere::Retry;
+  using elsewhere::RetryOf;
+  constexpr float far = 900.f, near = 9.f;
+  // Where our V landed is told a moment after the body is back.
+  CHECK(RetryOf(0, true, far) == Retry::Wait);
+  CHECK(RetryOf(elsewhere::kLandingUs - 1, true, far) == Retry::Wait);
+  CHECK(RetryOf(elsewhere::kLandingUs, true, far) == Retry::Start);
+  // Beside the host's V: the host's world leads (or will as the regions
+  // link), the stale lead of our region not believed.
+  CHECK(RetryOf(elsewhere::kLandingUs, true, near) == Retry::Drop);
+  CHECK(RetryOf(elsewhere::kLandingUs, false, near) == Retry::Drop);
+  // Far, ours not leading yet: waits, then given up.
+  CHECK(RetryOf(elsewhere::kLandingUs, false, far) == Retry::Wait);
+  CHECK(RetryOf(elsewhere::kRetryUs, false, far) == Retry::Wait);
+  CHECK(RetryOf(elsewhere::kRetryUs + 1, false, far) == Retry::Drop);
+  // The host's V not placed: our world's word, or given up.
+  CHECK(RetryOf(elsewhere::kLandingUs, true, -1.f) == Retry::Start);
+  CHECK(RetryOf(elsewhere::kRetryUs + 1, false, -1.f) == Retry::Drop);
+}
+
+TEST_CASE("the starts refused on its way: each kept once, never started twice") {
+  elsewhere::Postponed<int, int> waiting;
+  constexpr float far = 900.f;
+  std::uint64_t now = 1'000'000;
+  CHECK(waiting.Refused(7, 70));
+  CHECK_FALSE(waiting.Refused(7, 71)); // woken again while it waits
+  CHECK(waiting.Refused(8, 80));
+  CHECK(waiting.Size() == 2);
+  // On its way: nothing yet, however long (a 7 s loading screen).
+  CHECK(waiting.Take(true, now, true, far).start.empty());
+  now += 7'000'000;
+  CHECK(waiting.Take(true, now, true, far).start.empty());
+  // Back: the landing told first.
+  CHECK(waiting.Take(false, now, true, far).start.empty());
+  now += elsewhere::kLandingUs / 2;
+  CHECK(waiting.Take(false, now, true, far).start.empty());
+  // On its way again (another move): the wait starts over.
+  CHECK(waiting.Take(true, now, true, far).start.empty());
+  CHECK(waiting.Take(false, now, true, far).start.empty());
+  now += elsewhere::kLandingUs;
+  auto due = waiting.Take(false, now, true, far);
+  CHECK(due.start == std::vector<int>{70, 80}); // in the order refused
+  CHECK(due.drop.empty());
+  CHECK(waiting.Size() == 0);
+  CHECK(waiting.Take(false, now + 1'000'000, true, far).start.empty()); // once
+  // One the engine ran meanwhile is not given back.
+  CHECK(waiting.Refused(7, 72));
+  CHECK(waiting.Refused(9, 90));
+  waiting.Started(7);
+  CHECK(waiting.Take(false, now, true, far).start.empty());
+  now += elsewhere::kLandingUs;
+  CHECK(waiting.Take(false, now, true, far).start == std::vector<int>{90});
+  // Landed beside the host's V: dropped.
+  CHECK(waiting.Refused(7, 73));
+  CHECK(waiting.Take(false, now, true, 9.f).drop.empty());
+  now += elsewhere::kLandingUs;
+  due = waiting.Take(false, now, true, 9.f);
+  CHECK(due.start.empty());
+  CHECK(due.drop == std::vector<int>{73});
+  // The freeze over: forgotten.
+  CHECK(waiting.Refused(7, 74));
+  waiting.Clear();
+  CHECK(waiting.Size() == 0);
+}
+
 TEST_CASE("a world that starts just after its teleport still keeps the body") {
   Walk walk;
   walk.For(300'000);
