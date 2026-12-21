@@ -359,3 +359,38 @@ opt shapeName)` exists (native) but no script calls it; `UsePreset` sets
   queued at every check, still 0. No script can read a V's detection
   multiplier back; tandem's stealth scaling keeps what it gave
   (`architecture/stealth.md`, "Stealth scaling"). [2.5-verified]
+
+### 13.433 Optical camo records: none blocks by itself; the Relic's flag does (2026-12-21, read in 2.51's TweakDB and final.reds, not run)
+
+- **The camo effects.** 2.51's TweakDB (`tweakdb_ep1.bin`, read with
+  `tools/archive/tweakdb.py`) holds 14 status effects tagged
+  `CamoActiveOnPlayer`. All 14 carry `Buff`, `Cloak`, `ActiveCamo` and
+  `CyberwareBuff`, the slide perk's adds `OpticalCamoSlideCoolPerk`, and the
+  grapple's adds `OpticalCamoGrapple`. No tag tells a blocking camo from a
+  plain one. [2.51-offline]
+- **The cyberware's.** `Items.AdvancedOpticalCamo<Tier>` (and `…Plus`,
+  `…PlusPlus`) → `objectActions` `CyberwareAction.UseOpticalCamo<Tier>` →
+  `startEffects` → `statusEffect`
+  `BaseStatusEffect.OpticalCamoPlayerBuff<Tier>`, for the tiers Common,
+  Uncommon, Rare, Epic and Legendary. Each tier's `duration` adds 4, 4, 5, 6
+  or 7 to two player stats. Each tier's `AttachOpticalCamoVisionBlockerEffector`
+  has `isBlockingCompletely` false, with a `visionBlockerDetectionModifier`
+  of 0.1, 0.7, 0.5, 0.3 and 0.1 respectively. [2.51-offline]
+- **06DE59CB:32**, the first Cloak camo in record order (tandem's old test
+  camo), is named by no item or action that the fields above reach. It has
+  no `duration` and uses the Common tier's blocker (`EF97EE67:22`). Of the
+  blockers read, only EEFC0BAE:33's has `isBlockingCompletely` true
+  (detection modifier 0). [2.51-offline]
+- **Blocking is V's, not the record's.** In `PlayerPuppet.OnStatusEffectApplied`
+  (final.reds 2.51:48573), any `ActiveCamo` effect becomes completely
+  blocking (`PromoteOpticalCamoEffectorToCompletelyBlocking`, 50675) when V
+  has the stat flag `CanPlayerExitCombatWithOpticalCamo` (the Relic's
+  Emergency Cloaking), lacks `BlockOpticalCamoRelicPerk`, and is not under
+  the slide or grapple camo. In combat it also calls `SetInvisible(true)`
+  (V's visible object off). Any other camo leaves the visible object on.
+  It is also switched off for about 2 s after a teleport (Stealth.reds
+  SendOurs), so a visible object that is off under a plain camo does not
+  mean a blocking camo. [2.5-untested]
+- **CerberusDetectionOpticalCamo** (final.reds 2.51:291230): true when the
+  local player V has a `Cloak`-tagged effect and Cerberus's detection of it
+  is 1 or more. Every camo above has the tag. [2.5-untested]
