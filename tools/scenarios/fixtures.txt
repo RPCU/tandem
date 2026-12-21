@@ -17,5 +17,9 @@ vik-garage    -1548.46  1237.10   11.52 -148
 misty-counter -1544.43  1197.09   15.86 -54
 wilson-counter -1445.17 1311.96  119.07 39
 melee-trainer -1430.90 1337.48  119.08 -29
+kabuki-barman -1172.09 1571.04   23.12 8
+kabuki-netrunner -1179.05 2039.01 20.15 -61
+jpn-junk       -664.93   846.71   19.47 107
+zane-counter  -1890.10    79.12    7.70 119
 dogtown       -1811.40 -2326.70   40.50 0
 clouds-locker  -634.33   807.22  129.74 0

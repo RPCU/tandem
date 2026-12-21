@@ -3682,7 +3682,8 @@ node on 2.50 either: the trace looked for `path` on
   0.7 again, nothing stacks. [2.5-static] That
   a scene's fact node reads its `type` from the resource the loader's
   token holds when it runs, as an option's condition is read, is not
-  read in game. [inferred]
+  read in game (`pair-vendors-apart` checks it: `tandem_guest_unwritten`
+  1 after the barman's "[Sit] Hey.", the facts as before). [inferred]
 - **The two shops still refused** (a quest's): Wilson's
   (`wat_lch_gunsmith_01`) is sq_q001_wilson's own flow: a V that has not
   met him gets the meeting's journal entries (`meet_wilson`, `desc`, the

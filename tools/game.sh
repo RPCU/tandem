@@ -31,6 +31,9 @@
 #                              allowed, or on an expected one that is missing
 #   tools/game.sh shot NAME    screenshot to .cache/shots/NAME.png
 #   tools/game.sh key CODE...  press keys (Linux input codes: 57 Space, 28 Enter, 1 Esc)
+#   tools/game.sh wheel up|down [N]  turn the mouse wheel N notches (1): the
+#                              game's ChoiceScrollUp/Down, a dialogue hub's
+#                              cursor (an instance only: its own X display)
 #   tools/game.sh hold SECONDS CODE...  hold keys down together, then release
 #                              (physical key codes; anya is AZERTY: 31 walked back,
 #                              46 crouched, 17 opened the radio menu)
@@ -214,6 +217,26 @@ keys() {
   fi
   for code in "$@"; do args+=("$code:1" "$code:0"); done
   remote "YDOTOOL_SOCKET=/run/ydotoold/socket ydotool key ${args[*]}"
+}
+
+# The mouse wheel (X buttons 4 up, 5 down), N notches 0.3 s apart: a
+# dialogue hub's cursor moves one option per notch (ChoiceScrollUp/Down).
+# An instance only (tests run there); the Steam game's ydotool is not wired.
+wheel() {
+  local button
+  case ${1:-} in
+  up) button=4 ;;
+  down) button=5 ;;
+  *)
+    echo "wheel up|down [N]" >&2
+    return 2
+    ;;
+  esac
+  if [ "$instance" = main ]; then
+    echo "wheel: an instance only (TANDEM_INSTANCE)" >&2
+    return 2
+  fi
+  tools/instance.sh xdo "$instance" click --repeat "${2:-1}" --delay 300 "$button" >/dev/null
 }
 
 # The newest tandem log, then wait until it shows a line matching $1 (ERE),
@@ -1227,6 +1250,10 @@ key)
 hold)
   shift
   hold "$@"
+  ;;
+wheel)
+  shift
+  wheel "$@"
   ;;
 log) log "${2:-}" ;;
 bt) bt ;;
