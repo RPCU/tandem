@@ -150,15 +150,24 @@ public class TandemGrabs {
   // pipeline (boss-grab-owner, 2026-12-21: "MyAttackHit" and the boss in
   // WorkspotStatus.SyncAnimation 0.1 s after the capsule went on, only the
   // pair's damage_over_time hits on the puppet, and the grab judged missed).
+  // Or both in a workspot, beside each other (Bosses.reds Paired's own
+  // test): the Animals' boss's grab put her and the puppet in its pair
+  // 0.06 s after it started, with no SyncAnimation, and was judged missed
+  // while she played it with the puppet for 13 s (boss-animals 2026-12-21).
   private func Paired(npc: EntityID, target: EntityID) -> Bool {
     let body = GameInstance.FindEntityByID(this.m_game, npc) as GameObject;
-    if !IsDefined(body) || !StatusEffectSystem.ObjectHasStatusEffect(body, t"WorkspotStatus.SyncAnimation") {
+    let puppet = GameInstance.FindEntityByID(this.m_game, target) as GameObject;
+    if !IsDefined(body) || !IsDefined(puppet) {
       return false;
     }
-    let puppet = GameInstance.FindEntityByID(this.m_game, target) as GameObject;
     let spots = GameInstance.GetWorkspotSystem(this.m_game);
-    let held = IsDefined(puppet) && spots.IsActorInWorkspot(puppet);
-    TandemNative.Log(s"grabs: npc \(EntityID.ToDebugStringDecimal(npc)) in its finisher pair (WorkspotStatus.SyncAnimation; the puppet in a workspot \(held)): its grab found the puppet");
+    let held = spots.IsActorInWorkspot(puppet);
+    let synced = StatusEffectSystem.ObjectHasStatusEffect(body, t"WorkspotStatus.SyncAnimation");
+    let paired = held && spots.IsActorInWorkspot(body) && Vector4.Distance(body.GetWorldPosition(), puppet.GetWorldPosition()) < TandemBossRules.PairedWithin();
+    if !synced && !paired {
+      return false;
+    }
+    TandemNative.Log(s"grabs: npc \(EntityID.ToDebugStringDecimal(npc)) in its finisher pair (WorkspotStatus.SyncAnimation \(synced); the puppet in a workspot \(held)): its grab found the puppet");
     return true;
   }
 
@@ -257,6 +266,14 @@ public class TandemGrabs {
       }
       i += 1;
     }
+  }
+
+  // A pair of ours holds this puppet, or a grab of ours at it waits for
+  // our sweep's word (Bosses.reds Paired: no fallback then; the pair a
+  // grab begins can come on a tick before Tick sees it, boss-animals
+  // 2026-12-21).
+  public func Ours(puppet: EntityID) -> Bool {
+    return ArrayContains(this.m_target, puppet) || this.Holds(puppet);
   }
 
   // Our pair holds this puppet (Bosses.reds Paired: no fallback then).
