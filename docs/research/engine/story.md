@@ -3731,7 +3731,11 @@ given back, then the held signals' replay. [2.51-offline]
   through it): the spawn, game, scene, world data, character, UI and
   behaviour managers, vehicle, rotate-to, clear forced behaviours, pause
   condition, minigame state listener, deletion marker, audio focus and
-  misc AI command nodes. [2.51-offline]
+  misc AI command nodes. Their inputs (+0x158) read: all but the spawn
+  manager's look the instance up first (the context's +0x80) and finish
+  only with one; only the spawn manager's compares its socket with a
+  `Nothing` static (52 such statics, one per translation unit, searched)
+  and finishes without looking. [2.51-offline]
 - **Likely order** (not seen): the engine wakes a waiting node again and
   again (one wake held, `g_heldKeys`); once `g_active` flips off, its next
   wake runs first and finishes the node; the held wake given back then
@@ -3743,7 +3747,10 @@ given back, then the held signals' replay. [2.51-offline]
   `story::GiveBackStill`): a held signal keeps its node's instance as it
   was held (the context's top phase, the lookup above); given back, its
   node, as the run reaches it, runs only on that same instance (none
-  included), else it is counted as run since. Not read either time: given
+  included), else it is counted as run since. A spawn manager's `Nothing`
+  never runs without an instance, whatever was read as held (the top
+  phase read as held is assumed the node's own; a debug line counts the
+  held signals read on an instance, on none, unread, to see it). Not read either time: given
   back as before and the freeze turned off. The lookup is checked at load
   with the freeze's other functions. To see in game: `story-dial-guest`
   and the guests' session ends, the log's `held signal(s) not given back:
