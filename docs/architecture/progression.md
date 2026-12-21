@@ -758,19 +758,37 @@ itself). What is kept today, and what is not:
 | What the guest did itself | `host_world = off` (a checkpoint) | the host's world (the record) |
 | --- | --- | --- |
 | rewards: XP, street cred, money, items, iconics | kept (its own world, saved) | kept (the record) |
-| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; not its quest graph's position (no setter: research `story.md` §13.395): its scene can play again at its spot |
+| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; a gig's own quest phase is refused there from then on (the graph position, below); an activity's graph is not moved (no setter: research `story.md` §13.395): its scene can play again at its spot |
 | not paid twice at home | yes (done in its own save) | yes: the rewards our own world paid for it are in the ledger, held back at home a moment after it is set and at its pin |
 
-The graph position, decided 2026-12-20 (inventory 61): not built offline.
-No call sets a phase's place (§13.395); the freeze's own levers could stand
-in (the done gig's nodes refused at home, its output node run on its
-success socket through `ExecutePath`), but which socket is a gig's success,
-and whether a fixer's loop waits on it or on the `*_done` facts already
-set, is unmeasured, and a wrong socket would end that gig as failed in the
-player's save for good. Until a gig's phase is read in game
-(`tools/game.sh cmd quest trace on` on `own-hustle-home`), a gig done apart
-may set its scene again at its spot at home; its rewards are never paid
-twice (the ledger) and its journal and facts say done.
+**The graph position** (inventory 61; built 2026-12-21, not run in game).
+No call sets a phase's place (§13.395); a gig done apart that stands at
+home has its own quest phase refused there instead, by the quest node hook
+(`engine/quests.cpp` `ApartRefuses`, core `own::ApartGigs`), in or out of
+a session, at every load: its scene is never set again at its spot, its
+debrief and rewards never come again; its bugfixing phase runs on the
+facts set. No output is run: a gig phase has one output node at most,
+mostly no one's signal, and the fixers' loops read the facts (§13.419).
+- **Which phases**: `core/src/own_gig_phases.inc`, generated with the
+  catalogue (`tools/archive/owncontent.py`; `task exceptions:check`
+  regenerates it from the archive cache): per gig, the phase node holding
+  all its scenes, by its node path under its gig root (a `phase … gig`
+  line of `dist/exceptions.txt`) and the resource it starts; 77 phases
+  for 76 gigs. No story name in code.
+- **At run time**: the root's path is learnt from its resource (the phase
+  or an ancestor on the quest context's stack); a phase at a gig's path
+  is refused, with all under it, only once its resource is the one read
+  from the files; another resource there leaves it running (`own content
+  partly done`, said once). A gig with no phase known, or the hook not in,
+  is the same fallback.
+- **Which gigs**: the save's ledger's own content that is a gig made to
+  stand here (`own::StandingGigs`), told at each world's attach in or out
+  of co-op, the world before's replaced (`Story.reds` `TellGigsApart`,
+  `TandemStory.OwnGigsApart`), and again when one more stands or the
+  record's ledger comes (`OwnContent.reds` `SendApart`).
+- Checked: `tests/owncontent_test.cpp`, `tests/scripts/OwnContent.reds`;
+  in game, `own-gig-home` (every gig told as done apart: the root's line,
+  a gig phase refused near V, no mismatch).
 
 Built 2026-12-06, not run in game (`quest-carryover.md`, "A guest's own
 content at home"): the record notes each of the guest's own completions

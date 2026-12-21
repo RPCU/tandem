@@ -3163,6 +3163,49 @@ For `progression.md`'s "not its quest graph's position" (inventory 61).
   `*_done` facts already set, is in each gig's phase data and was never
   measured: an output run on the wrong socket would end a gig as failed for
   good in that save. Not built offline (`progression.md`). [2.51-static]
+  Read since (§13.419): no output is needed, the refusal alone is built.
+
+### 13.419 A gig's own phases in the cooked graphs: one phase node holds all its scenes, its output is no one's signal (2026-12-21, every quest phase under the two gig roots of the 2.51 archive cache read with `tools/archive/cr2w.py`, `tools/archive/owncontent.py`; offline, not run)
+
+For `progression.md`'s "The graph position" (inventory 61).
+
+- **The tree.** Under each gig root (`street_stories.questphase`,
+  `ep1_street_stories.questphase`: the exception file's `phase … gig`
+  lines) the phase nodes go district, sub-district, gig: 1,487 phase
+  nodes and 508 scene nodes under the base game's. A phase node names its
+  resource (`phaseResource`) and, cooked, often holds its graph inline
+  (`phaseGraph`; a bare input and output beside a resource is a stub);
+  the inline graphs of a district hold whole sub-phases of its gigs.
+  [2.51-static]
+- **One phase node per gig holds its scenes.** For 76 of the catalogue's
+  77 gigs, every scene of the gig's folder is under a phase node starting
+  a phase of that folder (`sts_wat_kab_02_phase.questphase` at node path
+  7.2.7 under the base game's root; Phantom Liberty's at 50.N); one gig
+  has two such nodes (the same resource started from two districts), one
+  (`sts_wbr_jpn_09`) none in its folder. A gig's bugfixing, cleanup and
+  prestate phases (the district's bugfixing phase, the new fixer loop's
+  prestate control, Phantom Liberty's cleanup) hold none of its scenes.
+  Outside them: one ripperdoc scene in a district's inline graph after a
+  gig (a shop, not the gig). [2.51-static]
+- **No success socket to choose.** Every gig phase file has at most one
+  output node at its top (named `Out1`, `Out`, `OUT` or `Success`; some
+  `NonTerminating`), and the district's phase node mostly leaves it
+  unconnected; where it is connected (a gig's `_openworld` sub-phase)
+  it starts the gig's next part. The fixers' loops read the `*_done`
+  facts, which the trip home sets (`own_catalog.inc`). So a gig done
+  apart needs no output run at home: refusing its own phase node's
+  subtree (its scenes, spawns, debrief, rewards) stops it, and its
+  bugfixing phase runs on the facts set. [2.51-static]
+- **At run time** a phase instance's node path is the chain of phase
+  node ids from the root (`questPhaseInstance` +0x70, Codeware's
+  `NodePath`, §13.15): a gig's phase is its root's path plus the ids read
+  here, and its resource (+0x30) is checked against the one read before
+  anything is refused (`engine/quests.cpp` `ApartRefuses`; a different
+  resource leaves it running and registers `own content partly done`).
+  Whether the cooked inline graph's instance reports the node's
+  `phaseResource` there is the in-game check (`own-gig-home`: the hook's
+  `quest: gig … refused from path …` line, else its mismatch line).
+  [2.51-static]
 
 ### 13.396 A quest's "unseen" condition: what it reads, against a guest's detection (2026-12-19, every quest phase and scene of the 2.51 archive cache read with `tools/archive/cr2w.py`, 7299 of 11830 files; not run)
 

@@ -235,9 +235,38 @@ public class TandemStorySystem extends ScriptableSystem {
   // Also with no session when a co-op record of our V waits on disk: the
   // trip home chooses solo (progress_natives.cpp LeaveTick) before our own
   // save loads, and the record is given in that world (hostworld-leave).
+  // The gigs this world's ledger has made to stand here, by their journal
+  // id, to the quest node hook: their own phases never run (an id the
+  // journal does not know is left out; OwnContent.reds tells them again
+  // once one more stands).
+  private func TellGigsApart() -> Void {
+    let journal = GameInstance.GetJournalManager(this.GetGameInstance());
+    let keys = TandemStory.OwnStandingGigs(this.m_ledger);
+    let ids: array<String>;
+    for key in keys {
+      let entry: wref<JournalEntry> = null;
+      if IsDefined(journal) {
+        entry = journal.GetEntry(key);
+      }
+      if IsDefined(entry) {
+        ArrayPush(ids, entry.GetId());
+      }
+    }
+    let refused = TandemStory.OwnGigsApart(ids);
+    if ArraySize(keys) > 0 {
+      TandemNative.Log(s"own: \(ArraySize(keys)) gig(s) done apart stand in this world: \(refused) with their quest phases refused");
+    }
+  }
+
   public func Begin() -> Void {
     TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
     this.WorldAnew();
+    // A world loaded: its gigs done apart (its ledger's, made to stand here)
+    // to the quest node hook, in or out of co-op, the world before's
+    // replaced (progression.md, "The graph position").
+    if !this.m_inGame {
+      this.TellGigsApart();
+    }
     // Solo, the recorder that records the story (recorder_full) starts it
     // too, once it records (TandemSystem.RecordTick: after the attach,
     // where no stream ran yet; without it "story: recording solo play"

@@ -31,7 +31,9 @@ from the game's archives; never in CI):
 
 With the game's archives (--host HOST over ssh, or TANDEM_ARCHIVE_ROOT on
 this machine with --host ''):
-  - core/src/own_catalog.inc is regenerated (owncontent.py) and compared;
+  - core/src/own_catalog.inc and own_gig_phases.inc are regenerated
+    (owncontent.py) and compared (the gigs' phases from the cache alone
+    too);
   - the host's world catalogue is rescanned from the archives.
 
 What cannot be checked where it runs is printed (`not checked: …`) and
@@ -259,6 +261,22 @@ def check_data(entries, errors, skipped, host):
                 )
             else:
                 skipped.append("core/src/host_world_catalog.inc not regenerated: no cached scan (worldstate.json)")
+            # The gigs' own phases read from the cached quest phases alone.
+            regenerated(
+                "tools/archive/owncontent.py --offline (the cached phases)",
+                ROOT / "core/src/own_gig_phases.inc",
+                [
+                    "tools/archive/owncontent.py",
+                    "--offline",
+                    "--table",
+                    str(scratch / "own.inc"),
+                    "--gig-table",
+                    str(scratch / "gigs.inc"),
+                ],
+                scratch / "gigs.inc",
+                errors,
+                skipped,
+            )
             skipped.append(
                 "core/src/own_catalog.inc not regenerated, the host's world not rescanned: "
                 "they read the game's archives (--host HOST, or TANDEM_ARCHIVE_ROOT with --host '')"
@@ -283,11 +301,26 @@ def check_data(entries, errors, skipped, host):
             regenerated(
                 "tools/archive/owncontent.py",
                 ROOT / "core/src/own_catalog.inc",
-                ["tools/archive/owncontent.py", "--host", host, "--table", str(scratch / "own.inc")],
+                [
+                    "tools/archive/owncontent.py",
+                    "--host",
+                    host,
+                    "--table",
+                    str(scratch / "own.inc"),
+                    "--gig-table",
+                    str(scratch / "gigs.inc"),
+                ],
                 scratch / "own.inc",
                 errors,
                 skipped,
             )
+            gigs = scratch / "gigs.inc"
+            committed = ROOT / "core/src/own_gig_phases.inc"
+            if gigs.exists() and gigs.read_text() != committed.read_text():
+                errors.append(
+                    "core/src/own_gig_phases.inc differs from what tools/archive/owncontent.py writes "
+                    "from this data: review the difference and commit the regenerated index"
+                )
 
 
 # What makes a vending machine dispense from a quest's graph or scene
