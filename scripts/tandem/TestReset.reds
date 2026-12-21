@@ -230,7 +230,25 @@ public class TandemTestReset {
     if Equals(unwell, "") && left {
       unwell = "a conversation holds our V";
     }
+    if Equals(unwell, "") {
+      unwell = TandemTestReset.WorldStill(system.GetGameInstance());
+    }
     TandemNative.Log(NotEquals(unwell, "") ? s"test reset: failed (solo: \(unwell)\(still))" : line);
+  }
+
+  // What keeps the world from running under a reset that is otherwise
+  // done ("": nothing): the time system paused, or a menu over the world
+  // (UI_System.IsInMenu). Either fails the reset: a scenario's first
+  // command would run with the world standing still (Pause.reds runs it
+  // from the frame), and a menu takes the next keys.
+  public static func WorldStill(game: GameInstance) -> String {
+    if GameInstance.GetTimeSystem(game).IsPausedState() {
+      return "the world paused";
+    }
+    if TandemDialogue.MenuOpen(game) {
+      return "a menu open over the world";
+    }
+    return "";
   }
 
   // What holds our V in a conversation ("": nothing): a dialogue hub on our
@@ -565,6 +583,9 @@ public class TandemTestReset {
         if Equals(unwell, "") && NotEquals(talk, "") {
           unwell = s"still in a conversation after leaving it: \(talk)";
         }
+        if Equals(unwell, "") {
+          unwell = TandemTestReset.WorldStill(this.m_game);
+        }
         if NotEquals(unwell, "") {
           // Dead, down or not healed: the harness restarts this game.
           TandemNative.Log(s"test reset: failed (solo: \(unwell))\(still)");
@@ -700,10 +721,7 @@ public class TandemTestReset {
     if IsDefined(police) && police.IsChasingPlayer() {
       ArrayPush(this.m_left, s"police heat \(police.GetHeatStageAsInt())");
     }
-    let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_System);
-    if IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu) {
-      ArrayPush(this.m_left, "a menu open");
-    }
+    let still = TandemTestReset.WorldStill(this.m_game);
     let phone = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice);
     if IsDefined(phone) && (phone.GetBool(GetAllBlackboardDefs().UI_ComDevice.isDisplayingMessage) || phone.GetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive)) {
       ArrayPush(this.m_left, "the phone open");
@@ -741,7 +759,9 @@ public class TandemTestReset {
     for item in this.m_left {
       leftover += ", " + item;
     }
-    if placed && onFoot {
+    if placed && onFoot && NotEquals(still, "") {
+      TandemNative.Log(s"test reset: failed (on foot, at the test field, \(still)\(leftover))");
+    } else if placed && onFoot {
       // A scenario answers for the fallbacks taken from here on
       // (tools/scenario.sh: none it did not declare).
       TandemDegraded.ResetFallbacks();
