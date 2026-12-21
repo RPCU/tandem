@@ -88,7 +88,8 @@ settings, our level, the party HUD's layout, the throws' once-only lines:
 the host's session outlives scenarios, and a scenario reads its log from
 before the reset unless the game was launched for it); takes V out of any vehicle (an instant unmount, then the workspot exit) or
 workspot, and out of a remote view (a camera, a turret, a car driven
-remotely); ends the test private scene and quest freeze, `story spectate
+remotely); ends the test private scene and a test's quest freeze (a
+guest's own, or one held from a join's load, stays), `story spectate
 missing`, test worlds
 (Elsewhere), the test dilation and `god on` or `god immortal` (in a
 session: `god immortal`, a V kept up at the revive's health floor instead

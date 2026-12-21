@@ -1302,12 +1302,17 @@ public class TandemStorySystem extends ScriptableSystem {
     if PlayerPuppet.GetSceneTier(player) > 1 {
       TandemNative.Log(s"story: our own scene (tier \(PlayerPuppet.GetSceneTier(player))) is playing as we join");
     }
-    if !this.m_frozen {
+    // Frozen by our word but not the plugin's (a freeze ended without us:
+    // a test reset's "quest freeze off" while held from the load), frozen
+    // again: the session ran with our own quests going on, their talk
+    // choices offered (vendor-guest, 2026-12-21).
+    if !this.m_frozen || !TandemStory.Frozen() {
       if TandemStory.FreezeAvailable() && TandemStory.Freeze(true) {
         this.m_frozen = true;
         TandemNative.Log("quest: own quests frozen");
       } else {
         // Said at every join: it explains a session with no journal.
+        this.m_frozen = false;
         this.m_warnedNoFreeze = true;
         TandemNative.Log("story: own quests not frozen (tandem.ini quest_freeze = on, or a layout mismatch): the host's journal and texts are not mirrored; calls, lines, hubs and rewards are");
       }
@@ -2537,8 +2542,16 @@ public class TandemStorySystem extends ScriptableSystem {
     if Equals(command, "quest freeze on") {
       TandemNative.Log(s"quest: freeze \(TandemStory.Freeze(true) ? "on" : "unavailable (tandem.ini quest_freeze = on?)")");
     } else if Equals(command, "quest freeze off") {
-      TandemStory.Freeze(false);
-      TandemNative.Log(s"quest: freeze off (\(TandemStory.FreezeReport()))");
+      // A test's freeze only (test reset): the session's own, or the one
+      // held from a join's load, stays (turned off under it, the session
+      // that followed ran with our quests going on, vendor-guest
+      // 2026-12-21).
+      if this.m_frozen {
+        TandemNative.Log(s"quest: freeze kept: the session's own (\(TandemStory.FreezeReport()))");
+      } else {
+        TandemStory.Freeze(false);
+        TandemNative.Log(s"quest: freeze off (\(TandemStory.FreezeReport()))");
+      }
     } else if Equals(command, "quest trace on") || Equals(command, "quest trace off") {
       // Spike C2: phases and their journal nodes, in the log.
       TandemStory.QuestTrace(Equals(command, "quest trace on"));
