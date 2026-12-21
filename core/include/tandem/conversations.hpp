@@ -15,7 +15,13 @@
 // conditions set to never, plugin engine/conversations.cpp) or repeatable.
 // A scene whose own story writes all wait behind its pauses for a quest's
 // fact is mixed too: those pauses closed, never ending (kGate; the melee
-// trainer's mq025 tease, wat_lch_melee_01: his shop runs).
+// trainer's mq025 tease, wat_lch_melee_01: his shop runs). Three shops are
+// opened by hand (the tool's OPENED; research story.md §13.436): a fact only
+// their own scene reads is no write (the Japantown junk shop's
+// q105_04c_shop_visited, Zane's discount, the Kabuki bar's q004 memos), a
+// condition node moving q004's map pin closed (kGate: never true), Zane's
+// mq030_zane_met muted (kMute: written to a fact of ours, mq030 waits for
+// it).
 
 #include <cstdint>
 #include <span>
@@ -25,9 +31,12 @@ namespace tandem::conversations {
 enum class Kind : std::uint8_t { Quest = 0, Repeatable = 1, Mixed = 2 };
 
 // A talk choice option: its choice node's id in the scene, its index there;
-// or (index kGate) a pause node of the scene, waiting for a quest's fact,
-// whose condition is closed (never true: its branch never runs).
+// or (index kGate) a pause or condition node of the scene whose condition is
+// closed (never true: a pause never ends, a condition takes its false
+// branch); or (index kMute) a quest node writing a fact, muted (its fact
+// written to one of ours, the scene running on).
 inline constexpr std::uint16_t kGate = 0xFFFF;
+inline constexpr std::uint16_t kMute = 0xFFFE;
 struct Option {
   std::uint32_t node{};
   std::uint16_t index{};

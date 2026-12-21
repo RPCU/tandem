@@ -2211,7 +2211,7 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   Since §13.249 only a quest's scene is (or one met where the host's
   world leads). [unverified]
 
-### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 9 mixed, 11 a quest's; since §13.435); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
+### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 12 mixed, 8 a quest's; since §13.436); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
 
 - **What a scene writes is its own `scnQuestNode`s** (they run outside the
   freeze's hook, §13.240): fact sets (`questFactsDBManagerNodeDefinition`,
@@ -2237,15 +2237,16 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   options: mixed, those options closed (and an option leading only to hubs
   whose live options are all closed); else repeatable. The verdicts are by
   name and by node class, not by what each fact does later. [inferred]
-- **A quest's (11 since §13.435)**: Delamain's (sq025's contact entries and facts),
+- **A quest's (8 since §13.436)**: Delamain's (sq025's contact entries and facts),
   Evelyn's (a call, phone status), Judy's (`judy_default_ep1_romance_greet_furious`),
-  Claire's (`sq024_intro_dialogues_done`), Zane's `cct_dtn_cloth_01`
-  (mq030's), q204's guitar shop, mq022's diner, Lizzie's bar barman
-  `wat_kab_foodshop_02` (q004), `wat_kab_netrunner_01` (q305), (the Little
-  China melee vendor `wat_lch_melee_01` (mq025) until §13.435), Wilson's
-  `wat_lch_gunsmith_01` (`sq_q001_wilson` entries, `q001_*` facts),
-  `wbr_jpn_junk_01` (`q105_04c_shop_visited`). [2.5-static]
-- **Mixed (8; 9 with the melee vendor, §13.435)**, with their closed options: Viktor's (`victor_vector_default`,
+  Claire's (`sq024_intro_dialogues_done`), q204's guitar shop, mq022's
+  diner, `wat_kab_netrunner_01` (q305), Wilson's `wat_lch_gunsmith_01`
+  (`sq_q001_wilson` entries, `q001_*` facts); until §13.435 the Little
+  China melee vendor `wat_lch_melee_01` (mq025), until §13.436 Zane's
+  `cct_dtn_cloth_01` (mq030's), Lizzie's bar barman `wat_kab_foodshop_02`
+  (q004) and `wbr_jpn_junk_01` (`q105_04c_shop_visited`). [2.5-static]
+- **Mixed (8; 9 with the melee vendor, §13.435; 12 with three shops,
+  §13.436)**, with their closed options: Viktor's (`victor_vector_default`,
   `0xdc84f496178163ff`): 840.1 and 351.1 "Want to pay off my debt."
   (`victor_debt_paid_full`), 9.0 "Why am I seeing his memories?"
   (`q101_delamain_on_silverhand`), and since §13.252 840.0 "Let's talk
@@ -2518,7 +2519,7 @@ to our V while our quests wait`. [unverified]
   own (not one of the scene's first hubs) where an option is closed is
   closed too. Over the 61 scenes it closes those two and Misty's 3345.0
   (mq033's reward hub), and in the quests' scenes (refused whole anyway)
-  `wat_kab_foodshop_02` 21.1 and `wat_kab_netrunner_01` 779.2; an option
+  `wat_kab_foodshop_02` 21.1 (mixed since §13.436) and `wat_kab_netrunner_01` 779.2; an option
   behind a quest's fact leading back to a first hub (Panam's "No problems
   with Kang Tao?", Takemura's 91.x) stays. [2.5-static]
 
@@ -3603,3 +3604,64 @@ node on 2.50 either: the trace looked for `path` on
   of the other 11 a quest's has such pauses). [2.5-static] That a pause
   node in a scene reads its condition from the resource the loader's
   token holds, as an option does, is not read. [inferred]
+
+### 13.436 Three shops a guest could not use apart: Zane's, the Kabuki bar's barman, the Japantown junk shop; what each scene writes, who reads it, and how each is opened (2026-12-21: the 2.51 archive cache's scenes and quest phases read with `tools/archive/cr2w.py`, `conversations.py`; the game's scripts and TweakDB searched for the facts; no game run)
+
+- **What a scene write does on a guest**: the fact goes into the guest's
+  own FactsDB, never to the host (no fact travels from a guest). The
+  guest's quest phases are frozen while it is in a session (§13.15), and
+  with the host's world on every way out loads the guest's own save
+  (`progression.md`, "The trip home"), so the write is thrown away there.
+  With `host_world = off` (registered, `host world`) the leave saves the
+  guest's own world, the write in it, and its frozen quest reads it once
+  the freeze ends. [inferred]
+- **`wbr_jpn_junk_01`** (Japantown, `Vendors.wbr_jpn_junkshop_01`): its
+  one story write, `q105_04c_shop_visited` (node 17, set to 1), runs from
+  choice node 5's exit socket, as V leaves his hub. His two options and
+  the shop (vendor panel node 7) write nothing. No cached quest, phase or
+  scene file reads the fact (`q105_04c_braindance_dealer.scene` writes
+  it too), nor do the game's scripts or TweakDB. [2.5-static]
+- **`cct_dtn_cloth_01`** (Zane, `Vendors.cct_dtn_cloth_01`): two writes.
+  `mq030_zane_met` (node 43, an increment) runs from hub 6's exit socket
+  (the hub of a V whose mq030 has not made him grateful). mq030's phase
+  43 (it sets `cct_dtn_cloth_01_default_on` itself) waits on it at pause
+  12, then on V leaving Jinguji, then sets `mq030_active` and moves the
+  quest on: meeting Zane advances mq030. mq030's community scene
+  `mq030_02_jinguji_community` waits on it too, and mq303 (Phantom
+  Liberty) reads it in two condition nodes. `mq030_zane_discount` (node 163) runs through start 4, section 68, condition 19
+  (`mq030_zane_grateful` set by mq030's end) and condition 162 (no
+  discount yet), then event node 160 sends the MarketSystem
+  `SetVendorPriceMultiplierRequest` (0.7) for his shop. Only node 162
+  reads that fact. His options (6.x, 22.x: the shop, the wardrobe, small
+  talk) write nothing. [2.5-static]
+- **`wat_kab_foodshop_02`** (Lizzie's bar barman, `Vendors.wat_kab_foodshop_02`,
+  q004's search for Evelyn): scene-level writes are the map pin node 249
+  (entry `Start 1` → section 47 → condition 248, the bartender pin of
+  `q004_braindance/evelyn/find_evelyn` active → the barstool pin) and
+  `q004_judy_prop_setup_done` (node 436, behind Judy spawned, `q004_start`
+  and `q004_done`). "[Sit] Hey." (3.0, the only way into his hub and the
+  shop's option 21.3) writes `q004_start` = 0 (node 495), sets and clears
+  `q004_barman_question_available` (126, 128: behind q004's finale
+  objective `exit_judy_workshop` succeeded and the nightclub trigger),
+  and moves the pin to the bartender (246, behind condition 244, the
+  barstool pin active). q004's nightclub phase sets `q004_start`, and
+  only this scene reads it (pauses 202, 391, 392); only this scene reads
+  the two other facts. "Looking for Evelyn." (21.0,
+  `q004_meet_evelyn_scene`), "Know Evelyn well?" (21.1, its way in) and
+  the bribe (76.0, a reward) are q004's. [2.5-static]
+- **Opened** (`conversations.py` `OPENED`): the three are mixed.
+  Zane's and the junk shop's fact writes, and the bar's four, are muted
+  on a guest (`kMute`: the fact node's `type` set to a
+  `questSetVar_NodeType` of ours writing `tandem_guest_unwritten`; the
+  node runs, the scene goes on). The bar's conditions 244 and 248 are
+  closed (`kGate`: never true; no false branch is wired, so the pin
+  nodes never run). Its 21.0, 21.1 and 76.0 stay closed. Nothing else
+  changes in the other 58 scenes. Facts read only by their own scene
+  could have been let through, but the cache lacks 363 of the index's
+  quest, phase and scene files (`q004.quest`, `q105_main.quest`,
+  `mq030.quest`, two of Lizzie's club scenes among them), so that is not
+  proven: muted instead. With no write, Zane's discount is sent again at
+  each visit by a grateful V (the price event alone). [2.5-static] That
+  a scene's fact node reads its `type` from the resource the loader's
+  token holds when it runs, as an option's condition is read, is not
+  read in game. [inferred]
