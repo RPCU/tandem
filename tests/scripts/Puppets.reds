@@ -63,8 +63,8 @@ public abstract class VmStubsPuppets {
     return !controlled && reattachAt > 0.0 && now > reattachAt;
   }
 
-  public static func TandemPuppetRules_ControllerDue(mirror: Bool, controlled: Bool, wants: Bool) -> Bool {
-    return !mirror && !controlled && wants;
+  public static func TandemPuppetRules_ControllerDue(mirror: Bool, controlled: Bool, wants: Bool, seatMoving: Bool) -> Bool {
+    return !mirror && !controlled && wants && !seatMoving;
   }
 
   public static func TandemPuppetRules_ArrivalDue(arrivalAt: Float, now: Float) -> Bool {

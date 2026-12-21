@@ -15,6 +15,14 @@
 using namespace std::chrono_literals;
 using namespace tandem;
 
+TEST_CASE("a vehicle's seat is no workspot activity, said or shown") {
+  CHECK(activity::WorkspotActivity(true, false));        // a bench
+  CHECK_FALSE(activity::WorkspotActivity(true, true));   // a car's seat
+  CHECK_FALSE(activity::WorkspotActivity(false, false)); // on foot
+  CHECK(activity::PlacedByActivity(false));
+  CHECK_FALSE(activity::PlacedByActivity(true)); // its seat places it
+}
+
 TEST_CASE(
     "our V's pair with an NPC: a synchronized workspot outside a scene, held until it leaves") {
   // A boss's grab: in its workspot, playing the synchronized clip.

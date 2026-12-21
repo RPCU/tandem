@@ -146,6 +146,9 @@ player's alone.
   V's half of a pair with an NPC, `activity::Paired`; `fpp-poses.md`), the device, the workspot's path
   hash, entry and animation, the anchor and heading); `TimeSkip`,
   `TimeSkipVote`, `TimeSkipResult` (one-shots). All on the Event channel.
+  A vehicle's seat (its `OccupantSlots` workspot) is the Seat message's:
+  our V in a vehicle is in no workspot activity, and a puppet in one is not
+  placed by its player's (`activity::WorkspotActivity`, `PlacedByActivity`).
   `kEpochTimeSkip` and `kEpochFrozen` name two more reasons for an epoch.
 - **Core** (`core/src/activity.cpp`, `endpoint.cpp`; tests in
   `tests/activity_test.cpp`): `activity::Sanitized` says what a received

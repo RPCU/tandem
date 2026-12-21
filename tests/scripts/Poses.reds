@@ -9,6 +9,14 @@
 public abstract class VmStubsPoses {
   // Its own workspot, as core activity::ShownWorkspotOf for these tests'
   // kinds (no screen or minigame idles here).
+  public static func TandemActivity_WorkspotActivity(inWorkspot: Bool, inVehicle: Bool) -> Bool {
+    return inWorkspot && !inVehicle;
+  }
+
+  public static func TandemActivity_PlacedByActivity(inVehicle: Bool) -> Bool {
+    return !inVehicle;
+  }
+
   public static func TandemActivity_ShownWorkspot(kind: Int32, flags: Int32, workspot: Uint64) -> Uint64 {
     return kind == 1 || kind == 2 || kind == 4 || kind == 5 ? workspot : 0ul;
   }

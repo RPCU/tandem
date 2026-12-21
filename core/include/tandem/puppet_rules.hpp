@@ -53,9 +53,12 @@ bool FollowsCar(bool car, bool ourWheel);
 // drives the body).
 bool Posed(bool dressed, bool mirror);
 // Its movement controller: put back once on foot again after `reattachAt`
-// (a seat detached it); attached when its player wants one.
+// (a seat detached it); attached when the engine offers one, but not while
+// the engine's entry or exit of a seat plays on the body (`seatMoving`:
+// ReattachDue puts it back after the exit; attached 1.9 s into the exit,
+// it took the body from the vehicle's workspot, seat-moves 2026-12-21).
 bool ReattachDue(bool controlled, float reattachAt, float now);
-bool ControllerDue(bool mirror, bool controlled, bool wants);
+bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving);
 // Its body kept by our controller against the game's own (the plugin's
 // AttachController hook refuses one of no priority; a seat, a ride or a
 // hold lets it in at once): its player's stream places it, and an NPC's hit

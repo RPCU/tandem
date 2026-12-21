@@ -46,6 +46,16 @@ inline bool Anchored(const proto::Activity &state) {
 // pause between two synchronized clips is still the pair.
 bool Paired(bool inSpot, bool playingSync, std::int32_t tier, bool wasPaired, bool sameSpot);
 
+// A vehicle's seat is a workspot (its `OccupantSlots`), but a seat is its
+// Seat message's (vehicles.md, "Getting in and out"): our V in a vehicle is
+// in no workspot activity, and a puppet in a vehicle is not placed by its
+// player's activity (one said by an older game, or a recording). Said as
+// one, the seated puppet was held, its seat's workspot played over the
+// engine's entry, and its end stopped the engine's exit 0.2 s in, our
+// controller on the body before the exit was over (seat-moves, 2026-12-21).
+inline bool WorkspotActivity(bool inWorkspot, bool inVehicle) { return inWorkspot && !inVehicle; }
+inline bool PlacedByActivity(bool inVehicle) { return !inVehicle; }
+
 // A remote view (ActivityKind::Remote): where its player's view is, when
 // it says (a view at the origin is none known).
 inline std::optional<proto::Vec3> ViewOf(const proto::Activity &state) {

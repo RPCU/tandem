@@ -456,6 +456,13 @@ struct TandemActivity : Red::IScriptable {
     return activity::Paired(inSpot, playingSync, tier, wasPaired, sameSpot);
   }
 
+  // A seat is no workspot activity, said or shown: core
+  // activity::WorkspotActivity, PlacedByActivity.
+  static bool WorkspotActivity(bool inWorkspot, bool inVehicle) {
+    return activity::WorkspotActivity(inWorkspot, inVehicle);
+  }
+  static bool PlacedByActivity(bool inVehicle) { return activity::PlacedByActivity(inVehicle); }
+
   RTTI_IMPL_TYPEINFO(TandemActivity);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -738,6 +745,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivity, "TandemActivity", {
   RTTI_METHOD(JumpIsSleep);
   RTTI_METHOD(ShownWorkspot);
   RTTI_METHOD(Paired);
+  RTTI_METHOD(WorkspotActivity);
+  RTTI_METHOD(PlacedByActivity);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceTrack, "TandemRaceTrack", {

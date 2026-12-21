@@ -715,8 +715,8 @@ struct TandemPuppetRules : Red::IScriptable {
   static bool ReattachDue(bool controlled, float reattachAt, float now) {
     return puppets::ReattachDue(controlled, reattachAt, now);
   }
-  static bool ControllerDue(bool mirror, bool controlled, bool wants) {
-    return puppets::ControllerDue(mirror, controlled, wants);
+  static bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving) {
+    return puppets::ControllerDue(mirror, controlled, wants, seatMoving);
   }
   static bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy) {
     return puppets::KeepsBody(mirror, controlled, mounted, inWorkspot, busy);

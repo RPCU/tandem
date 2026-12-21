@@ -50,8 +50,8 @@ bool ReattachDue(bool controlled, float reattachAt, float now) {
   return !controlled && reattachAt > 0.0f && now > reattachAt;
 }
 
-bool ControllerDue(bool mirror, bool controlled, bool wants) {
-  return !mirror && !controlled && wants;
+bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving) {
+  return !mirror && !controlled && wants && !seatMoving;
 }
 
 bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy) {

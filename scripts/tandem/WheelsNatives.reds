@@ -231,7 +231,7 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func FollowsCar(car: Bool, ourWheel: Bool) -> Bool
   public static native func Posed(dressed: Bool, mirror: Bool) -> Bool
   public static native func ReattachDue(controlled: Bool, reattachAt: Float, now: Float) -> Bool
-  public static native func ControllerDue(mirror: Bool, controlled: Bool, wants: Bool) -> Bool
+  public static native func ControllerDue(mirror: Bool, controlled: Bool, wants: Bool, seatMoving: Bool) -> Bool
   public static native func KeepsBody(mirror: Bool, controlled: Bool, mounted: Bool, inWorkspot: Bool, busy: Bool) -> Bool
   public static native func ArrivalDue(arrivalAt: Float, now: Float) -> Bool
   // Its collider off (players.md, "Two Vs on one spot"): our V within
