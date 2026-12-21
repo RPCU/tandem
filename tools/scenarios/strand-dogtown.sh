@@ -1,5 +1,6 @@
 # A guest left in Dogtown, its own story's gate shut (host_world off: no trip home), leaves: its V is taken back to where it joined from, behind the loading screen, and told why
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # docs/architecture/story.md, "Stranded at the leave"; core gates::Stranded,
 # gates::Back (tests/prefabs_test.cpp). Unattended: every check is read from
 # the log.

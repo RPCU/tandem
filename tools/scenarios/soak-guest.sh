@@ -1,5 +1,6 @@
 # Soak: the game as a guest of the simulated host (PERSONA, default companion; SEED; MINUTES, default 10): its NPCs fight, its story plays, nothing the referee rejects either way
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join
 # The host's V lines voiced on its puppet: mock ids, in no scene's
 # screenplay, so their clips are not played on its face (fpp-poses.md,

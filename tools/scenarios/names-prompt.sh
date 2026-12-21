@@ -1,5 +1,6 @@
 # The pseudo: the first co-op use with the default name (V) asks for one in the game's text popup; a bad one is asked again, a good one saved to tandem.ini
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
 # Out of the session, the name still the harness's V, the prompt armed again.

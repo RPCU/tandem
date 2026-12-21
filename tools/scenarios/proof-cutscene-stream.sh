@@ -1,6 +1,7 @@
 # Two games: in a moment only the host's view shows (the test moment, as a tier 5 cutscene is), the guest watches through the host's camera stream, its picture the host's own (two screenshots compared), and it follows the host's view as it turns; its own eyes after
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # No castable tier 5 scene is known outside its quest (story-scene-play,
 # §13.180): the host's test moment (story spectate on) stands in, said as
 # one to watch (kStoryWatch) as a cutscene is. The pictures: the middle of

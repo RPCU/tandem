@@ -1,5 +1,6 @@
 # Hosting through a relay: the join code is said on screen as soon as the relay registers it, stays in the pause menu's Invite (the code alone, no address), and the mock player joins by it. Through the harness's own relay on this machine (relay_here; RELAY=HOST:PORT another)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 relay_here
 ini="$dir/red4ext/plugins/tandem/tandem.ini"

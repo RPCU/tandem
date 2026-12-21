@@ -1,6 +1,6 @@
 # Two games, arm cyberware: the partner's mantis blades, gorilla arms and monowire on its puppet (held, holstered and drawn, a screenshot pair each), its real swings and charged attacks on our NPCs landing with that arm, a takedown with the arms out; then a MaxTac mantis-blade trooper of ours against the partner: its hits reach the partner's V timed to the proxy's swing, blocked with the partner's own blades
 # shellcheck shell=bash disable=SC2317,SC2154,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # combat-coverage.md, "Arm cyberware" (its U cells). To look at, in
 # $out: pair-arms-ARM-holstered and -drawn (our view of the partner's

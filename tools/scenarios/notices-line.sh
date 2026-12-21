@@ -1,5 +1,6 @@
 # Three warnings said at once: the HUD's warning line shows each in its turn, none written over unread
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 cmd notices line
 expect 'coop notice: .* \[Saves-Failed\]' 5

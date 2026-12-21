@@ -1,5 +1,6 @@
 # As the host, a dual wielding guest throws grenades: each copy leaves their puppet's left hand, and the second pistol is back in it after each throw (the hands checked again), never gone until the next change of weapon
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female \
   --hold Items.Preset_Lexington_Default --hold-left Items.Preset_Unity_Default --throw 6

@@ -1,6 +1,7 @@
 # Two games over a bad link (tandem-peer shape between them: 80 ms each way, 30 ms jitter, 8 % lost in bursts, 2 % reordered, and a 3 s outage every 40 s): the session holds, the partner's walking V stays smooth on ours (no teleports, its poses keep coming), its reliable words arrive
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # shellcheck disable=SC2034 # (PARTNER_JOIN_ADDRESS: read by partner_join)
 # The shaper runs here (build/linux/peer/tandem-peer); the partner joins
 # it at this machine's address on the route to the game machine, it relays

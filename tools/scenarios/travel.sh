@@ -1,5 +1,6 @@
 # Fast travel together: our fast travel is offered to the other player, theirs to us; accepting brings V next to them
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --travel-at 70 --regroup-answer yes

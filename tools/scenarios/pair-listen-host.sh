@@ -1,6 +1,7 @@
 # Two games, listening in (scene-replay.md §14), the other way: our V (the host) talks to a vendor (Viktor), the partner (a guest) 1.8 m behind hears the vendor's and our V's lines from their bodies, sees each subtitle once and the vendor in our scene's pose; nothing of it touches the partner's story; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # SCENE, ENTRY, HAND as pair-listen-guest (here on our game). The host's
 # own subtitles of the conversation go as its lines, not as the story's
 # (Dialogue.reds: no "subtitle: sent" for them).

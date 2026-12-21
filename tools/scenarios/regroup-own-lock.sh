@@ -1,5 +1,6 @@
 # As a guest whose own save holds a quest's fast travel lock: joining the host 300 m away is not held by it (its story waits in the session)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join
 cmd teleport home
 peer host --mode mirror --offset 300,0,0 --body male

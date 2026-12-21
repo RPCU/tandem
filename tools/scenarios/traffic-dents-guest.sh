@@ -1,5 +1,6 @@
 # As a guest: a host's parked car dented on its screen shows the same dents and the same bumper off on ours
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join
 host_world - --mode idle --body female --traffic 2 --dent-traffic 20
 expect 'in the session as player' 30

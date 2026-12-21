@@ -1,5 +1,6 @@
 # As a guest, the pilot's real V grabs one of the host's NPCs and goes down with it in its arms: the grapple's end with no state of its own reaches the host as a let-go
 # needs the pilot
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # shellcheck shell=bash disable=SC2317
 # stealth.md (takedowns): TakedownUtils.CleanUpGrappleState queues a let-go
 # (OurLetGo), sent only if our V still holds the NPC on the tick. By reading

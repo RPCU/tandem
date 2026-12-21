@@ -1,5 +1,6 @@
 # A guest's save in its own world (host_world off), asked as the quick save key asks it: a checkpoint, the leave steps, the save (dry: counted as written), then the same session joined again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # docs/architecture/progression.md, "A guest's save in a session". Without
 # the host's world a guest's world is its own, held: the save puts it back
 # first (the leave steps), as saves-checkpoint, then joins again. Runs dry

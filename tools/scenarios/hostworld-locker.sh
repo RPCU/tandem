@@ -1,5 +1,6 @@
 # As a guest in the host's world: weapons handed to a security locker stay our V's in its record, taken back they are ours again, and the trip home neither loses nor doubles them
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # docs/architecture/progression.md, "Not carried" (security lockers:
 # VRecord.reds LockerUsed, the wrap of SecurityLocker.OnUseSecurityLocker).
 # Before: handed in, they were gone at home when the session ended first.

@@ -1,5 +1,6 @@
 # Our V buys at a vending machine: what it drops is a shared world item named by its machine, and the player who takes it has it: gone from ours
 # shellcheck shell=bash disable=SC2317,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # parity.md row 25, loot.md "A vending machine's sale"; the partner's machine
 # drop is pair-vending-can's.
 # Where: a vending machine 2 to 30 m from V (find_spot vending), V 2 m from it.

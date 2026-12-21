@@ -1,5 +1,6 @@
 # As a guest: the host's V in a boss's grab (the animals' boss and Sasquatch's ground and pound, its half of the pair), a workspot whose base-rig sets are empty: read as first person only, never played on the puppet; the host's game says the pair, so the puppet shows the pose stream, never hidden
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join
 # melee.es' `grab` finisher pairs animal_boss_grab_enemy.workspot (the
 # boss's half, man_massive) with animal_boss_grab_player.workspot (V's

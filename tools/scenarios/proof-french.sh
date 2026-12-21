@@ -1,6 +1,7 @@
 # Two games, the partner's game in French: tandem's texts there are the French ones of Text.reds (each probed key as its game shows it, its notices on screen), ours stay English
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The partner's on-screen language is set with its game stopped
 # (tools/instance.sh settings, INSTANCE_LANGUAGE) and put back at the end.
 # (Each with a French text of its own: Party-Metres, "{1} m" in both, told

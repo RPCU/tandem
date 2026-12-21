@@ -1,5 +1,6 @@
 # As a guest, the pilot fights the host's NPCs with our real V: its shots, quickhack and punches go to the host as a player's would
 # needs the pilot
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # shellcheck shell=bash disable=SC2317
 ensure join
 host_world recordings/npcs.rec --mode idle --body female
