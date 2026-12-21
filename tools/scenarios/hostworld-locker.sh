@@ -5,8 +5,10 @@
 # Before: handed in, they were gone at home when the session ended first.
 # The locker is used as its interaction would (test query vitem locker: the
 # locker's own action queued to its device state). Where: a club's or a
-# venue's security locker 1 to 3 m from V (find_spot locker; none is known
-# offline: the first run in game searches, then keeps the spot). A test
+# venue's security locker 1 to 3 m from V (find_spot locker), searched
+# from the `clouds-locker` fixture (Clouds' weapons check, a journal pin)
+# and the pins nearest it: none of the other fixtures, nor the 16 pins
+# nearest them, had one (2026-12-21); the spot found is kept. A test
 # game never saves (saves = off). Unattended: every check is read from the log.
 ensure join host_world=on
 mark
@@ -14,6 +16,8 @@ cmd test reload
 expect 'campaign: a world loaded' 120
 expect 'playing' 60
 allow_fallback "host entry"
+# shellcheck disable=SC2034 # (find_spot's)
+SPOT_FROM=$(spot clouds-locker | awk '{ print $1, $2, $3 }')
 find_spot locker 1 3
 mark
 peer host --mode front --body male
