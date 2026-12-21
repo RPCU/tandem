@@ -31,6 +31,7 @@
 
 #include "tandem/campaigns.hpp"
 #include "tandem/devices.hpp"
+#include "tandem/lipsync.hpp"
 #include "tandem/mods.hpp"
 #include "tandem/movement.hpp"
 #include "tandem/names.hpp"
@@ -1000,15 +1001,15 @@ struct TandemNative : Red::IScriptable {
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
     return appearance ? static_cast<std::int32_t>(appearance->look.size()) : 0;
   }
-  // The voice a player's V speaks with (1 female, 2 male; its body when its
-  // look did not say; 0 no look heard).
-  static std::int32_t RemoteVoice(std::uint32_t player) {
+  // The voice a player's V speaks with (1 female, 2 male, 0 not known):
+  // its look's voice tone, else its look's body, else `body`, its body in
+  // the session (lipsync::SpeakingVoice).
+  static std::int32_t RemoteVoice(std::uint32_t player, std::int32_t body) {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
-    if (!appearance)
-      return 0;
-    return static_cast<std::int32_t>(appearance->voice != proto::Body::Unknown ? appearance->voice
-                                                                               : appearance->body);
+    return lipsync::SpeakingVoice(appearance ? static_cast<std::int32_t>(appearance->voice) : 0,
+                                  appearance ? static_cast<std::int32_t>(appearance->body) : 0,
+                                  body);
   }
 
   // A stand-in for a puppet whose own look is missing or failed (body: 1

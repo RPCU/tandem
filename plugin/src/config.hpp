@@ -55,7 +55,7 @@
 //   scene_kbps = 80      ; with scene_replay, host: what a scene's streams (bodies,
 //                        ; the camera) may take on a guest's link, 8 to 2000
 //   scene_voice_gender = on ; with scene_replay, guest: a V's line plays the
-//                        ; recording of that V's body (on: the line's gender
+//                        ; recording of that V's voice tone (on: the line's gender
 //                        ; field as locVoiceTagGender, male 1, female 2;
 //                        ; swapped: female 1, male 2; off: the game picks)
 //   exception = KIND KEY VERDICT  ; one more line of exceptions.txt (shipped

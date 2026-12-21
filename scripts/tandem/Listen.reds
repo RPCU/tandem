@@ -547,6 +547,12 @@ public class TandemListen {
     return 0;
   }
 
+  // The voice a player's V speaks with: its voice tone (a body of one kind
+  // may speak with the other's voice), else its body; 0 not known.
+  private func VoiceKind(player: Uint32) -> Int32 {
+    return TandemNative.RemoteVoice(player, this.BodyKind(player));
+  }
+
   // Who says a line here: our copy of its NPC, or its owner's puppet.
   private func SpeakerOf(event: TandemStoryEvent) -> ref<GameObject> {
     if event.npc != 0u {
@@ -602,13 +608,12 @@ public class TandemListen {
     voice.data = data;
     // A V's line in the recording of that V's voice tone, not of ours.
     if byOwner {
-      let tone = TandemNative.RemoteVoice(event.player);
-      TandemStory.VoiceGender(voice, tone > 0 ? tone : this.BodyKind(event.player));
+      TandemStory.VoiceGender(voice, this.VoiceKind(event.player));
     }
     speaker.QueueEvent(voice);
     // Its mouth: the line's own clip (the plugin says v lipsync if not).
     if byOwner {
-      TandemStory.LipsyncSpeak(speaker, event.line, event.player, true, this.BodyKind(event.player), event.duration, TandemVoiceLanguage(this.m_game));
+      TandemStory.LipsyncSpeak(speaker, event.line, event.player, true, this.VoiceKind(event.player), event.duration, TandemVoiceLanguage(this.m_game));
     }
     let spoken = new TandemListenVoice();
     spoken.owner = event.player;

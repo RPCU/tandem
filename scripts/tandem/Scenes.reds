@@ -1024,7 +1024,7 @@ public class TandemScenes {
       // A V's mouth: the line's own clip on its puppet's face, as its scene
       // plays it (docs/architecture/fpp-poses.md, "V's face"); the plugin
       // says v lipsync when it cannot.
-      TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, this.BodyOf(event.player), event.duration, TandemVoiceLanguage(this.m_game));
+      TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, this.VoiceOf(event.player), event.duration, TandemVoiceLanguage(this.m_game));
     }
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;
@@ -1036,13 +1036,12 @@ public class TandemScenes {
     TandemNative.Log(s"scene: line voiced (npc \(event.npc), player \(event.player), from \(event.duration) s\(holocall ? ", holocall" : "")\(ghost ? ", inner voice" : "")\(gendered ? ", their V's voice" : ""))");
   }
 
-  // A player's body in the session: 1 female, 2 male, 0 unknown.
   // The voice a V speaks with: its look's voice tone, else its body.
   private func VoiceOf(player: Uint32) -> Int32 {
-    let voice = TandemNative.RemoteVoice(player);
-    return voice > 0 ? voice : this.BodyOf(player);
+    return TandemNative.RemoteVoice(player, this.BodyOf(player));
   }
 
+  // A player's body in the session: 1 female, 2 male, 0 unknown.
   private func BodyOf(player: Uint32) -> Int32 {
     for info in TandemSync.Players() {
       if info.player == player {

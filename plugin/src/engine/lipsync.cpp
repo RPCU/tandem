@@ -348,8 +348,10 @@ std::uint64_t LipmapSet(RED4ext::CResource *lipmap, std::uint64_t scene, std::ui
   return 0;
 }
 
-// The clip in the set (either name): its length; false when neither is.
-bool ClipIn(RED4ext::CResource *set, const Speaking &speaking, float &duration) {
+// The clip in the set (either name, the voice's first): its name and
+// length; false when neither is.
+bool ClipIn(RED4ext::CResource *set, const Speaking &speaking, RED4ext::CName &clip,
+            float &duration) {
   const auto &animations = At<ArrayHead>(set, g.setAnimations);
   const auto *handles = reinterpret_cast<const AnyHandle *>(animations.entries);
   for (const auto &name : {speaking.femaleFirst ? speaking.female : speaking.male,
@@ -361,6 +363,7 @@ bool ClipIn(RED4ext::CResource *set, const Speaking &speaking, float &duration) 
       const auto *animation = entry ? At<AnyHandle>(entry, g.entryAnimation).GetPtr() : nullptr;
       if (animation && At<RED4ext::CName>(animation, g.animName) == name) {
         duration = At<float>(animation, g.animDuration);
+        clip = name;
         return true;
       }
     }
@@ -474,7 +477,8 @@ bool Advance(Speaking &speaking) {
       Fail(speaking, "its lipsync set is not an animation set");
       return false;
     }
-    if (!ClipIn(set, speaking, speaking.duration)) {
+    RED4ext::CName clip;
+    if (!ClipIn(set, speaking, clip, speaking.duration)) {
       Fail(speaking,
            std::format("its clip {} is not in its lipsync set {:#x}",
                        (speaking.femaleFirst ? speaking.female : speaking.male).ToString(),
@@ -498,9 +502,9 @@ bool Advance(Speaking &speaking) {
     }
     speaking.attached = true;
     speaking.step = Step::Play;
+    // The clip named is the one found (the voice's own, else the other's).
     log::Debug("lipsync: line {:016X} plays on {} ({}, {:.2f} s, set {:#x}){}", speaking.line,
-               speaking.id, (speaking.femaleFirst ? speaking.female : speaking.male).ToString(),
-               speaking.duration, speaking.set.path,
+               speaking.id, clip.ToString(), speaking.duration, speaking.set.path,
                sameRig ? "" : std::format(", on the head's own face rig ({})", seen));
     // The set is the face's from the controller's next update: the clip
     // from the next frame.

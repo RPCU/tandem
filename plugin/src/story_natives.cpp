@@ -2349,15 +2349,16 @@ struct TandemStory : Red::IScriptable {
   }
   // A V's line on its puppet: its own lipsync clip on the puppet's face
   // (engine/lipsync.hpp). `listen`: a line of `player`'s listen-in scene,
-  // else of the host's scene; `body` 1 female, 2 male (VoiceGender's).
+  // else of the host's scene; `voice` 1 female, 2 male: the speaker's voice
+  // tone (TandemNative.RemoteVoice, as VoiceGender is given it).
   static void LipsyncSpeak(Red::Handle<Red::ent::Entity> speaker, std::uint64_t line,
-                           std::uint32_t player, bool listen, std::int32_t body, float seek,
+                           std::uint32_t player, bool listen, std::int32_t voice, float seek,
                            Red::CString voiceLanguage) {
     auto &story = Story::Get();
     const auto scene = listen ? story.Listen().SceneOf(static_cast<proto::PlayerId>(player))
                               : story.Replay().State().scene;
     engine::LipsyncSpeak(speaker, line, scene,
-                         lipsync::FemaleFirst(body, Runtime::Get().config.sceneVoiceGender), seek,
+                         lipsync::FemaleFirst(voice, Runtime::Get().config.sceneVoiceGender), seek,
                          voiceLanguage.c_str());
   }
   static void LipsyncStop(Red::EntityID speaker, std::uint64_t line) {
