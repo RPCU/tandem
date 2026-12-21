@@ -91,7 +91,11 @@ for _ in $(seq 1 15); do
   [ -z "$hub" ] || break
   pause 1 # settle: his greeting before his talk choice (no line says when)
 done
-[ -n "$hub" ] || fail "no hub of Viktor's on the partner: $(psince | grep -E 'test choice: |listen: our conversation' | tail -3 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)"
+# None: which running choice nodes our freeze emptied says whether another
+# scene's empty hub (Fool on the Hill's mural talk, mq033, waiting at his
+# clinic from the partner's save) stood in place of his (round 33,
+# 2026-12-21: no hub ever up, his node 840 offered all but one).
+[ -n "$hub" ] || fail "no hub of Viktor's on the partner: $(psince | grep -E 'test choice: |listen: our conversation' | tail -3 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300); running nodes: $(psince | grep -E 'story choices: .* choice node [0-9]+:' | sed 's/.*story choices: //' | tr '\n' '|' | cut -c1-400)"
 note "partner's hub: ${hub#*test choice: }"
 has -F 'Need to think on replacing my implants.' <<<"$hub" || fail "Viktor's ripperdoc option is not offered to the partner: ${hub#*test choice: }"
 ! has -F 'Want to pay off my debt.' <<<"$hub" || fail "Viktor's debt (a quest's option) is offered to the partner"

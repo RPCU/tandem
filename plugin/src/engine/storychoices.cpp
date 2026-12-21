@@ -100,6 +100,8 @@ struct Met {
   std::uint64_t path = 0;
   std::uint32_t node = 0;
   std::uint32_t closed = 0; // options left out
+  std::uint32_t left = 0;   // options still offered (0: an empty hub, which the
+                            // game may still show in place of another's)
   bool logged = false;
 };
 std::vector<Met> g_met;
@@ -216,15 +218,19 @@ bool CodeIs(std::uintptr_t at, const std::uint8_t *expected, std::size_t size) {
 
 // ---- the pass (the scene system's thread) ----
 
-void Note(std::uint64_t path, std::uint32_t id, std::uint32_t closed) {
+// A node met: logged again when what it offers changes.
+void Note(std::uint64_t path, std::uint32_t id, std::uint32_t closed, std::uint32_t left) {
   std::lock_guard _(g_lock);
   for (auto &met : g_met)
     if (met.path == path && met.node == id) {
+      if (met.closed != closed || met.left != left)
+        met.logged = false;
       met.closed = closed;
+      met.left = left;
       return;
     }
   if (g_met.size() < kMaxMet)
-    g_met.push_back({path, id, closed, false});
+    g_met.push_back({path, id, closed, left, false});
 }
 
 void *Pass(std::uint8_t *node, void *out, void *update, void *context) {
@@ -248,7 +254,8 @@ void *Pass(std::uint8_t *node, void *out, void *update, void *context) {
   *field = offered;
   auto *result = g_original(node, out, update, context);
   *field = mask;
-  Note(path, id, static_cast<std::uint32_t>(std::popcount(mask & ~offered)));
+  Note(path, id, static_cast<std::uint32_t>(std::popcount(mask & ~offered)),
+       static_cast<std::uint32_t>(std::popcount(offered)));
   return result;
 }
 } // namespace
@@ -372,8 +379,9 @@ int KeepStoryChoices() {
   for (const auto &met : fresh) {
     const auto *side = conversations::Find(met.path);
     log::Info("story choices: {:#x} ({}) choice node {}: {} talk choice(s) closed to our V while "
-              "our quests wait",
-              met.path, side ? side->name : std::string_view("the story's"), met.node, met.closed);
+              "our quests wait, {} left{}",
+              met.path, side ? side->name : std::string_view("the story's"), met.node, met.closed,
+              met.left, met.left ? "" : " (its hub empty, the node still running)");
   }
   return static_cast<int>(scenes);
 }
@@ -396,11 +404,13 @@ void ReopenStoryChoices() {
 
 std::string StoryChoicesReport() {
   std::lock_guard _(g_lock);
-  std::uint32_t closed = 0;
-  for (const auto &met : g_met)
+  std::uint32_t closed = 0, empty = 0;
+  for (const auto &met : g_met) {
     closed += met.closed;
-  return std::format("story choices: {} of the story's scene(s), {} choice node(s) met, {} talk "
-                     "choice(s) closed{}",
-                     g_story.size(), g_met.size(), closed, g_ok ? "" : " (feature off)");
+    empty += met.left == 0;
+  }
+  return std::format("story choices: {} of the story's scene(s), {} choice node(s) met ({} left "
+                     "with an empty hub), {} talk choice(s) closed{}",
+                     g_story.size(), g_met.size(), empty, closed, g_ok ? "" : " (feature off)");
 }
 } // namespace tandem::plugin::engine
