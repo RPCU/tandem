@@ -121,6 +121,7 @@ public class TandemGrabs {
       return;
     }
     capsule.Toggle(true);
+    TandemNative.LogDebug(s"grabs: player \(player)'s capsule on (enabled \(capsule.IsEnabled())), npc \(npc) \(this.Gap(attack.npc, attack.target)) m from the puppet");
     if !ArrayContains(this.m_armed, attack.target) {
       ArrayPush(this.m_armed, attack.target);
     }
@@ -138,6 +139,16 @@ public class TandemGrabs {
     if i >= 0 {
       this.m_landed[i] = true;
     }
+  }
+
+  // How far our NPC stands from the puppet (-1: either gone).
+  private func Gap(npc: EntityID, target: EntityID) -> Float {
+    let a = GameInstance.FindEntityByID(this.m_game, npc) as GameObject;
+    let b = GameInstance.FindEntityByID(this.m_game, target) as GameObject;
+    if !IsDefined(a) || !IsDefined(b) {
+      return -1.0;
+    }
+    return Vector4.Distance(a.GetWorldPosition(), b.GetWorldPosition());
   }
 
   private func Pending(npc: EntityID, target: EntityID) -> Int32 {
@@ -165,7 +176,9 @@ public class TandemGrabs {
       return;
     }
     this.m_misses += 1;
-    TandemNative.Log(s"grabs: npc \(npc)'s grab missed player \(player)'s puppet here (\(this.m_misses) in a row): made on no game");
+    let capsule = TandemBodies.Capsule(GameInstance.FindEntityByID(this.m_game, this.m_target[i]));
+    let enabled = IsDefined(capsule) && capsule.IsEnabled();
+    TandemNative.Log(s"grabs: npc \(npc)'s grab missed player \(player)'s puppet here (\(this.m_misses) in a row): made on no game (its capsule enabled \(enabled), the npc \(this.Gap(this.m_npc[i], this.m_target[i])) m from it)");
     if !TandemCombatRules.OwnerDecidesGrab(this.m_ownerGrab, true, this.m_misses) {
       this.SayHanded(player, true);
     }
@@ -322,9 +335,15 @@ public class TandemGrabs {
       record = definition.GetRecord();
     }
     let effect = record as Attack_GameEffect_Record;
-    if IsDefined(effect) && TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag()) {
-      TandemFight.QueueGrabLanded(by.GetEntityID(), target.GetEntityID());
-      return true;
+    if IsDefined(effect) {
+      let grab = TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag());
+      // Which effect's hits reach a puppet (boss-grab-owner: a grab of ours
+      // missed with its capsule on, 2026-12-21; whether its hit came at all).
+      TandemNative.LogDebug(s"grabs: a hit by \(EntityID.ToDebugStringDecimal(by.GetEntityID())) on puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())): effect \(NameToString(effect.EffectName())) \(NameToString(effect.EffectTag())) (a grab \(grab))");
+      if grab {
+        TandemFight.QueueGrabLanded(by.GetEntityID(), target.GetEntityID());
+        return true;
+      }
     }
     let shots = TandemShots.Of(game);
     let grabs = IsDefined(shots) ? shots.Grabs() : null;

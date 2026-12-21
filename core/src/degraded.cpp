@@ -325,6 +325,10 @@ constexpr Info kCatalogue[] = {
     {"scene grip", Degraded, Fallback,
      "a prop of the host's scene sits in a proxy's hand as the item's own grip puts it, not as "
      "the host's actor holds it"},
+    // Our armed vehicle's guns, still while a remote gunner aims (Wheels.reds WatchGuns).
+    {"gunner guns idle", Degraded, Fallback,
+     "our vehicle's guns do not turn to a remote gunner's aim (nor fire, while its weapons are "
+     "not in their slots)"},
 };
 
 std::size_t OrderOf(std::string_view id) {

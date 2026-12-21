@@ -156,6 +156,12 @@ the global `GetGameInstance()` instead. A RED4ext game-state update
 (`RED4ext::v1::GameState`, running state) calls it every frame, also
 while the world is paused (scripts' delayed callbacks stand still then).
 [2.5-verified]
+The dispose gate's questions (`plugin/src/wheels_natives.cpp`
+`ScriptStatic`) were asked with `Red::CallStatic` until 2026-12-21: each
+one failed in game (`dispose: TandemEntities.AskRemoveLeftover could not
+be asked`, leftover-cars, 2.51): no gated deletion reached the script. They
+look the qualified name up now (`TandemEntities::DeleteNow`, the part
+before `;`). [2.5-static]
 
 ### 13.98 Two engine crashes on an entity gone: the transform update, the AI workspot's end (2026-11-21)
 

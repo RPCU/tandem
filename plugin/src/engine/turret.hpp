@@ -12,8 +12,8 @@
 #include <string>
 
 namespace tandem::plugin::engine {
-// At plugin load: the weapons' camera aim of every vehicle (its vtable's
-// +0x3A8) hooked when its code is the one measured. A pass-through until a
+// At plugin load: every vehicle weapon's turn toward its vehicle's aim
+// point hooked when its code is the one measured. A pass-through until a
 // vehicle is given a point. For the startup line: "hooked" or "off (why)".
 std::string InstallTurretAim(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void RemoveTurretAim(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
@@ -27,6 +27,11 @@ bool CheckTurretAim();
 bool AimTurret(void *vehicle, float x, float y, float z);
 // The vehicle's guns back to its own aim (its driver's camera).
 void StopTurret(void *vehicle);
-// The vehicle updates whose aim the hook replaced, since the plugin loaded.
+// The weapon turns whose aim the hook replaced, since the plugin loaded.
 std::uint64_t TurretAims();
+// Game thread. A vehicle's guns as its update sees them: 1 every weapon in
+// its slot (none turns or fires before), 2 an NPC burst's shots still to
+// fire (its aim then the burst's target, not its camera's); -1 the feature
+// is off or not a vehicle.
+std::int32_t TurretState(void *vehicle);
 } // namespace tandem::plugin::engine

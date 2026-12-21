@@ -1914,6 +1914,7 @@ public class TandemNpcs {
     let kept: array<EntityID>;
     let riding = this.OnMetro();
     let count = ArraySize(this.m_shareIds);
+    let far = 0;
     for id in this.m_attachedIds {
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       if IsDefined(npc) {
@@ -1921,8 +1922,12 @@ public class TandemNpcs {
         let at = npc.GetWorldPosition();
         let distance = Vector4.Distance(at, here);
         let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
-        if TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, npc.IsCrowd(), distance, TandemNpcs.NearestV(at, others)) && !ArrayContains(found, npc) {
+        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, npc.IsCrowd(), distance, TandemNpcs.NearestV(at, others), far);
+        if unlisted > 0 {
           ArrayPush(this.m_unlisted, npc);
+        }
+        if unlisted == 2 {
+          far += 1;
         }
       }
     }

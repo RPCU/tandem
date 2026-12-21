@@ -148,15 +148,18 @@ message changed, no version bump.
    update sets (research §13.407): the driver's camera's, or an NPC's
    target while it fires; the turret and barrels (the Basilisk's
    `turret_wide`) follow the guns. No script call sets that point, so the
-   plugin hooks the camera aim and writes the gunner's point after it
-   (`engine/turret.cpp`, feature `vehicle turret aim`): ten times a second
+   plugin hooks each weapon's turn toward it and writes the gunner's point
+   first, whether the camera or a pending shot set it (`engine/turret.cpp`,
+   feature `vehicle turret aim`): ten times a second
    while a remote gunner holds the seat, the owner's game gives its
    vehicle that gunner's aim (`GunnerAim` → a point 50 m out,
    `TandemWheels.AimGuns`), with NPC combat on so a vehicle nobody drives
    (a parked Basilisk of the owner's) runs its guns too. When the gunner
    leaves, the guns go back to the driver's camera and NPC combat off.
    With the feature off (`vehicle turret aim`, degraded) the guns turn to
-   the gunner's point only when they fire.
+   the gunner's point only when they fire. Guns that do not turn for 3 s
+   while the gunner aims (no weapon in its slot: none turns or fires) are
+   the `gunner guns idle` fallback, its reason the guns' state.
 
 ## Collisions
 
