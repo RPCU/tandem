@@ -178,7 +178,7 @@ names of `engine-access.md`.
 | `vehicle lamps` | degraded | state | `engine/lamps.cpp` (code, class sizes) | the brake and reverse lamps and the indicators of a vehicle another game runs stay dark here, and ours are not said; its horn and doors still are (`traffic.md`, "Lamps, horn and doors"; `../research/engine/vehicles.md` §13.400) |
 | `dissolve` | degraded | state | `engine/dissolve.cpp` (class size, parent) | a proxy car that comes into our sight within 50 m appears at once instead of dissolving in (`traffic.md`, "Coming into sight"; `../research/engine/story.md` §13.23) |
 | `vehicle turret aim` | degraded | state | `engine/turret.cpp` (code, class size) | a vehicle's own guns turn to a remote gunner's aim only when they fire; between shots they follow their driver's camera (`vehicle-combat.md`, "A guest on someone else's gun"; `../research/engine/vehicles.md` §13.407) |
-| `radio song position` | degraded | state | `engine/radio_song.cpp` (code, class size) | a passenger hears the driver's song from where its own game starts it, not at the driver's point (`vehicles.md`, "Radio"; `../research/engine/vehicles.md` §13.409) |
+| `radio song position` | degraded | state | `engine/radio_song.cpp` (code, class size; at run time, a station's song posted asking Wwise for no point) | a passenger hears the driver's song from where its own game starts it, not at the driver's point (`vehicles.md`, "Radio"; `../research/engine/vehicles.md` §13.409) |
 | `stealth scaling` | degraded | state | `StealthScaling.reds` `KeepOurs` (our V without a visible object to carry Visibility × the session's multiplier four checks in a row) | the NPCs our game runs notice our V at single-player speed; over once it holds (`stealth.md`, "Stealth scaling") |
 | `shot rounds` | degraded | state | `Shots.reds` `SayRounds` (3 of a proxy's own ranged hits reached our V though every proxy's `AIWeapon.Fire` is dropped: another path) | a proxy's own shots at our V within 3 s of a shot handed to us count as that shot's (`../research/engine/combat.md` §13.230) |
 | `dispose gate` | degraded | state | `engine/guards.cpp` | the engine's own crash on a car removed while the world detaches is not guarded (`../research/engine/vehicles.md` §13.157) |
@@ -243,7 +243,7 @@ names of `engine-access.md`.
 | `race watched` | degraded | fallback | `Races.reds` `Place` | not in the race car in time: we watch |
 | `v slowed as entity` | degraded | fallback | `Time.reds` `SlowSelf` | our V slowed as an entity |
 | `radio not matched` | degraded | fallback | `Radio.reds` | a car's radio stays on another station |
-| `radio song unmatched` | degraded | fallback | `Radio.reds` `FollowPoint`, `Drive` (with a passenger: our song's point unread after 8 looks, `RadioSongWhy` says why) | a car's song plays from another point than its driver's |
+| `radio song unmatched` | degraded | fallback | `Radio.reds` `FollowPoint`, `Drive` (with a passenger: our song's point unread after 40 looks, 10 s, `RadioSongWhy` says why) | a car's song plays from another point than its driver's |
 | `device not matched` | degraded | fallback | `Devices.reds` `Look` | a device stays as ours has it |
 | `device not recorded` | degraded | fallback | `net_thread.cpp` (`devices::Ledger` full, 4096) | a device new to the session is each game's own |
 | `device hack not played` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack not played on our copy (an action this version cannot build): its state follows, no look, no stimulus |

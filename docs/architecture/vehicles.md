@@ -286,9 +286,13 @@ seat|stream` (a seated puppet's hips: their height only, or its
   (reliable, kept by the host for late joiners) when it changes and when
   a remote player gets in; the song's start on the host clock goes with
   it: from its point read from the sound engine (`TandemNative.RadioSongMs`,
-  `engine/radio_song.cpp`, research `vehicles.md` §13.409; sent again
-  within 2 s once the new song plays), else the moment a song changed on a
-  station we have been on for a while. A passenger
+  `engine/radio_song.cpp`, research `vehicles.md` §13.409; the song's
+  playing id also read from its station's own sounds, §13.418; sent again
+  within 10 s once the new song plays, else the why logged, `radio: our
+song's point still unread after 10 s: …`), else the moment a song
+  changed on a station we have been on for a while. A station's song
+  posted asking the sound engine for no point turns `radio song position`
+  off (said; no song of any station would be read). A passenger
   in a remote player's car (our copy of it) sets the copy to the driver's
   radio the game's way (a `VehicleRadioEvent` on the car, as the radio
   popup does), checks a second later and falls back to the receiver

@@ -125,14 +125,19 @@ public class TandemRadio {
       return;
     }
     let songMs = on && IsNameValid(track) ? TandemNative.RadioSongMs(car) : -1;
+    // Looked for 10 s (four looks a second): a radio song is streamed, its
+    // sound posted once its stream is ready, later than the 2 s looked
+    // for until 2026-12-21 (pair-radio-point: unread, its post not seen).
     if stationChanged || trackChanged {
-      this.m_pointLooks = 8;
+      this.m_pointLooks = TandemRadio.PointLooks();
     }
     if songMs < 0 && !stationChanged && !trackChanged && !gotIn {
       this.m_pointLooks -= 1;
       if this.m_pointLooks == 0 && riders > 0 {
         // Our passengers' song plays from its own point: said, with why.
         TandemDegraded.Fallback("radio song unmatched", s"our song's point unread, sent without it: \(TandemNative.RadioSongWhy(car))");
+      } else if this.m_pointLooks == 0 {
+        TandemNative.Log(s"radio: our song's point still unread after \(TandemRadio.PointLooks() / 4) s: \(TandemNative.RadioSongWhy(car))");
       }
       return;
     }
@@ -150,6 +155,9 @@ public class TandemRadio {
     this.m_sentTrack = track;
     TandemNative.Log(s"radio: our car's radio sent: \(TandemRadio.Describe(on, station))\(gotIn ? ", a passenger got in" : "")\(started ? ", a new song" : "")\(songMs >= 0 ? s", its song at \(songMs) ms" : "")\(on && songMs < 0 ? s", its song's point unread (\(TandemNative.RadioSongWhy(car)))" : "")");
   }
+
+  // How many looks (four a second) a song's point is waited for.
+  public static func PointLooks() -> Int32 { return 40; }
 
   // A station every game has: one of the game's own (a mod's come after).
   public static func IsVanilla(station: Int32) -> Bool {
@@ -291,7 +299,7 @@ public class TandemRadio {
     if ours < 0 {
       // Our song's point unread yet: a few looks, then left where it is.
       if this.m_pointTries <= 0 {
-        this.m_pointTries = 8;
+        this.m_pointTries = TandemRadio.PointLooks();
       }
       this.m_pointTries -= 1;
       if this.m_pointTries == 0 {

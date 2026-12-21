@@ -17,10 +17,19 @@ expect 'vehicle radio wheel: station [0-9]+ asked' 10
 # Unread, the send says why (RadioSongWhy: its sound not seen posted, or
 # posted without a point Wwise reads). INSTANCE_SOUND=null is no reason: a
 # null sink is an output device like any other, Wwise plays and posts there.
+# Its station's sound of the song posted asking Wwise for no point (the
+# sound's flags, research vehicles.md §13.418): no point is ever read, the
+# feature goes off, said, and the partner hears the song from its own
+# point (declared, not a failure of this scenario).
+unread=''
 if line=$(await "radio: our car's radio sent: station [0-9]+ .*its song at [0-9]+ ms" 15); then
   echo "  ok: ${line#*\] }"
+elif line=$(since | grep -E "engine: radio song position is off: the radio's songs are posted asking Wwise for no point" | tail -1) && [ -n "$line" ]; then
+  note "no point to read: ${line#*is off: }"
+  expect_degraded 'radio song position'
+  unread=1
 else
-  why=$(since | grep -oE "its song's point unread \(.*\)" | tail -1 || true)
+  why=$(since | grep -oE "(its song's point unread|our song's point still unread after [0-9]+ s): .*" | tail -1 || true)
   fail "our car's song point was never read: ${why:-no send logged its reason}"
 fi
 # The partner rides with us: its copy plays our station, our song, at our point.
@@ -28,9 +37,13 @@ pmark
 pcmd vehicle ride
 expect_partner "vehicle ride: in player 1's car, seat seat_(front_right|back_left|back_right)" 10
 expect_partner "radio: player 1's car set to the driver's station [0-9]+" 15
-expect_partner "radio: the driver's song (plays here at their point|moved to their point)" 30
+if [ -z "$unread" ]; then
+  expect_partner "radio: the driver's song (plays here at their point|moved to their point)" 30
+fi
 shotpair pair-radio-point
-reject 'radio song position is off'
-reject_partner 'radio song position is off'
+if [ -z "$unread" ]; then
+  reject 'radio song position is off'
+  reject_partner 'radio song position is off'
+fi
 pcmd vehicle unride
 expect_partner "radio: out of player 1.s car: our pocket radio back" 10
