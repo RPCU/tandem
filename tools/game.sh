@@ -1019,6 +1019,30 @@ role() {
 # (read at the plugin's load) (local side).
 stamp() { cat build/windows/plugin/tandem.dll scripts/tandem/*.reds tweaks/tandem/*.tweak dist/exceptions.txt | sha256sum | cut -c1-16; }
 
+# The running game loaded the DLL that is deployed now: its log's
+# "tandem BUILD loaded" names a build the deployed tandem.dll holds (its
+# build string, NUL-ended). A DLL put into a running instance by hand
+# (tools/remote.sh, tools/build.sh) is not loaded until a restart, and the
+# stamps said nothing changed: pilot-street ran on 0a54512 after a
+# ca970c8f build (2026-12-21). No such line (a log cut short): as loaded.
+dll_loaded() {
+  local loaded
+  loaded=$(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); \
+    [ -n \"\$f\" ] && sed -n 's/.*\] tandem \([^ ]*\) loaded (protocol.*/\1/p' \"\$f\" | head -1" || true)
+  loaded=${loaded%$'\r'}
+  [ -n "$loaded" ] || return 0
+  # Its printable runs, one a line (NUL ends the build string): one that
+  # ends with the build, nothing of a build's own characters before it.
+  if remote "LC_ALL=C tr -c '\\40-\\176' '\\n' < '$dir/red4ext/plugins/tandem/tandem.dll' | grep -F -- '$loaded' || true" |
+    awk -v b="$loaded" 'length($0) >= length(b) && substr($0, length($0) - length(b) + 1) == b &&
+      (length($0) == length(b) || substr($0, length($0) - length(b), 1) !~ /[0-9A-Za-z.+_-]/) { f = 1 }
+      END { exit !f }'; then
+    return 0
+  fi
+  echo "game: it runs tandem $loaded, the deployed tandem.dll is another build: restarting"
+  return 1
+}
+
 # A running game with this build and this role, restarting only when needed:
 #   ensure host|join  deploy if the build changed; reload scripts when only
 #                     scripts did (RedHotTools); restart when the DLL, the
@@ -1050,14 +1074,14 @@ ensure() {
     role "$role_name" >/dev/null
     [ -z "$restart_for_port" ] || started=''
   fi
-  if [ "$started" = "$now $want" ] && running && healthy; then
+  if [ "$started" = "$now $want" ] && running && healthy && dll_loaded; then
     echo "game: running this build as $want"
     return
   fi
   # Only scripts changed, same DLL, tweaks and role: hot reload.
   local dll
   dll=$(sha256sum build/windows/plugin/tandem.dll | cut -c1-16)
-  if running && healthy && [ "${started#* }" = "$want" ] &&
+  if running && healthy && dll_loaded && [ "${started#* }" = "$want" ] &&
     [ "$(remote "cat '$dir/red4ext/plugins/tandem/.started-dll' 2>/dev/null" || true)" = "$dll" ] &&
     [ "$(remote "cat '$dir/red4ext/plugins/tandem/.started-tweaks' 2>/dev/null" || true)" = "$(cat tweaks/tandem/*.tweak | sha256sum | cut -c1-16)" ]; then
     deploy
