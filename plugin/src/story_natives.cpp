@@ -1962,6 +1962,18 @@ struct TandemStory : Red::IScriptable {
             .k = set.orientation.k,
             .r = set.orientation.r};
   }
+  // Guest: a grip set (at `set` against its parent), checked with the item
+  // now `off` metres from the host's grip, its root component at `local`
+  // (scene::GripCheck, GripKept): 0 sits, 1 set again, 2 read again, 3 fails.
+  static std::int32_t SceneGripCheck(float off, bool sameItem, Red::Vector4 set,
+                                     Red::Quaternion setTurn, Red::Vector4 local,
+                                     Red::Quaternion localTurn, std::int32_t setsLeft,
+                                     std::int32_t checksLeft) {
+    const bool kept = scene::GripKept(
+        {{set.X, set.Y, set.Z}, {setTurn.i, setTurn.j, setTurn.k, setTurn.r}},
+        {{local.X, local.Y, local.Z}, {localTurn.i, localTurn.j, localTurn.k, localTurn.r}});
+    return static_cast<std::int32_t>(scene::GripCheck(off, sameItem, kept, setsLeft, checksLeft));
+  }
   // Guest: the host's scene's fade to draw now (scene::Replay::Look).
   static TandemSceneLook SceneLookNow() {
     const auto look = Story::Get().Replay().Look(Runtime::Get().HostNowUs());
@@ -3033,6 +3045,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ScenePlaceOf);
   RTTI_METHOD(ScenePropGrip);
   RTTI_METHOD(SceneGripLocal);
+  RTTI_METHOD(SceneGripCheck);
   RTTI_METHOD(SceneLookNow);
   RTTI_METHOD(SceneSection);
   RTTI_METHOD(SceneSectionSeconds);

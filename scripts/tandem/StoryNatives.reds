@@ -428,6 +428,10 @@ public native class TandemStory extends IScriptable {
   public static native func ScenePlaceOf(prop: Uint32) -> TandemScenePlace;
   public static native func ScenePropGrip(key: Uint64, hand: Vector4, handTurn: Quaternion, item: Vector4, itemTurn: Quaternion) -> Bool;
   public static native func SceneGripLocal(prop: Uint32, hand: Vector4, handTurn: Quaternion, item: Vector4, itemTurn: Quaternion, local: Vector4, localTurn: Quaternion) -> TandemSceneGrip;
+  // Guest: a grip set, checked (core scene::GripCheck): 0 it sits, 1 set it
+  // again (undone: another item, or its local transform put back), 2 read
+  // again next tick, 3 the item's own grip stays.
+  public static native func SceneGripCheck(off: Float, sameItem: Bool, set: Vector4, setTurn: Quaternion, local: Vector4, localTurn: Quaternion, setsLeft: Int32, checksLeft: Int32) -> Int32;
   public static native func SceneLookNow() -> TandemSceneLook;
   public static native func SceneSection() -> Uint64;
   public static native func SceneSectionSeconds() -> Float;
