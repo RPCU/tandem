@@ -429,7 +429,7 @@ TEST_CASE("another game's piece of a pole ours broke long since is gone here, no
   // and then is none here as before: an earlier break is no session's to
   // break again.
   CHECK(props::PartHereOf(4, 2, 0, Uncounted::None, 0, never, false, true) == PartHere::Gone);
-  CHECK(props::PartHereOf(4, 2, 3, Uncounted::None, 0, never, false, true) == PartHere::Absent);
+  CHECK(props::PartHereOf(5, 2, 3, Uncounted::None, 0, never, false, true) == PartHere::Absent);
   CHECK(props::PartHereOf(4, 2, 0, Uncounted::Whole, 0, never, false, true) == PartHere::Wait);
   CHECK(props::PartHereOf(4, 2, 0, Uncounted::Whole, wait, never, false, true) == PartHere::Absent);
 }
