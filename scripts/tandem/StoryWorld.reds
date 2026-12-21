@@ -137,6 +137,27 @@ public class TandemStoryWorld {
 
   // ---- the observer's story trail ----
 
+  // The district records the game's district manager names (2.51's
+  // TweakDB: 132 District records, these 38 found by name; the rest a
+  // venue's or a quest's), here so our table names them in the logs and
+  // the observer's summary (Districts.Kabuki read as
+  // <TDBID:B76E3717:10>, 2026-12-21).
+  public static func NamedDistricts() -> array<TweakDBID> {
+    return [t"Districts.Afterlife", t"Districts.ArasakaWaterfront", t"Districts.Arroyo",
+      t"Districts.Badlands", t"Districts.BiotechnicaFlats", t"Districts.CharterHill",
+      t"Districts.CityCenter", t"Districts.Clouds", t"Districts.Coastview",
+      t"Districts.CorpoPlaza", t"Districts.Dogtown", t"Districts.Downtown", t"Districts.Embers",
+      t"Districts.Glen", t"Districts.Heywood", t"Districts.JacksonPlains",
+      t"Districts.JapanTown", t"Districts.Kabuki", t"Districts.LagunaBend",
+      t"Districts.LittleChina", t"Districts.MorroRock", t"Districts.NorthBadlands",
+      t"Districts.NorthOaks", t"Districts.Northside", t"Districts.Pacifica",
+      t"Districts.RanchoCoronado", t"Districts.RedPeaks", t"Districts.RockyRidge",
+      t"Districts.SantaClara", t"Districts.SantoDomingo", t"Districts.SierraSonora",
+      t"Districts.SouthBadlands", t"Districts.VistaDelRey", t"Districts.Watson",
+      t"Districts.Wellsprings", t"Districts.WestWindEstate", t"Districts.Westbrook",
+      t"Districts.Yucca"];
+  }
+
   // The district record our V is in (the prevention system's district
   // manager, as Where reads it), told to the observer when it changes.
   private func ObserveDistrict() -> Void {
@@ -149,6 +170,10 @@ public class TandemStoryWorld {
         if IsDefined(record) {
           let id = record.GetID();
           name = TandemNames.Of(id);
+          let named = TandemStoryWorld.NamedDistricts();
+          if NotEquals(name, this.m_district) && !ArrayContains(named, id) {
+            TandemNative.LogDebug(s"story: district \(name) is none of the named ones (TandemStoryWorld.NamedDistricts)");
+          }
         }
       }
     }

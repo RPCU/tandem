@@ -1,19 +1,30 @@
-# Two games: a car of ours dropped on its roof and dented by our game shows the same dents and parts off on the partner's copy
+# Two games: a car of ours dented by a mine's blast shows the same dents, parts off and wreck on the partner's copy
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# The host's cars round the test field are ours; the command takes an
-# ordinary parked car of ours within 100 m (inside the 120 m sharing range:
-# nobody at its wheel, standing; a driven one its AI righted and drove on,
-# no dent, 2026-12-21; never one of the traffic's lanes: still and with no
-# driver mounted, the traffic held it on its rails and despawned it with
-# two others of its road, 2026-12-21), only one in our view (our V turns to it first: one
-# thrown out of every view left our world and the share before it landed,
-# 2026-12-21), and drops it on its roof from 3 m at 12 m/s: the game dents
-# it its own way (a push sideways only shoved one 11.7 m on its wheels,
-# dents 0, 2026-12-21).
+# The impact is one shown to dent cars on both games: a placed mine's
+# blast (pair-devices-mine dented two cars of ours, 7.85 and 5.07, the same
+# on the partner's copies, 2026-12-21). Our own pushes never dented one: a
+# shove slid a car 11.7 m on its wheels, one lifted to be dropped hung
+# where it was put (16777536, 16777713, 2026-12-21). Where: DEVICES_AT, or
+# Dogtown's traps (find_spot mine 10 40, as pair-devices-mine). An
+# ordinary parked car of ours within 100 m (never a lane car: the traffic
+# holds those on their rails) is put 3 m from the mine, our V back where it
+# stood, and the mine goes up: the game dents the car its own way.
 ensure host
+if [ -z "${DEVICES_AT:-}" ]; then
+  # shellcheck disable=SC2034 # (find_spot's)
+  SPOT_DISTRICT=dogtown
+  # shellcheck disable=SC2034 # (find_spot's)
+  SPOT_FROM=$(awk '$1 == "dogtown" { print $2, $3, $4 }' "$cache/spots.txt" 2>/dev/null | tail -1)
+  [ -n "$SPOT_FROM" ] || SPOT_FROM=$(spot dogtown | awk '{ print $1, $2, $3 }')
+fi
+at_device DEVICES_AT mine 10 40
 partner_join
-pause 5 # settle: the test field's parked cars shared with the partner before one is thrown (no line says so)
+cmd where
+expect 'where: [-0-9.]+ ' 5
+read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $2, $3, $4 }')
+pat "$(awk -v x="$x" 'BEGIN { print x + 1.0 }') $y $z"
+pause 5 # settle: the street here shared with the partner before a car is put by the mine (no line says so)
 # One car at one spot (traffic::Paired, AdoptsOwn): each world's own parked
 # cars at the test field (Judy's van, the gangs' cars) were both shared after
 # the join, each shown twice on both games (16777608 and 67109536,
@@ -45,27 +56,45 @@ twice=$(psince | twins)
 [ -z "$twice" ] || fail "a car at one spot not one body on the partner's game (its/ours, one record within 2.5 m): $twice"
 mark
 pmark
-# One out of our view turns our V to it first and is asked for again (one
-# thrown out of every view left our world 5 s later, 16777544, 2026-12-21).
-await_report 8 'street crash: car [0-9]+ .* in our view: dropped on its roof' street crash 100
-car=$(since | grep -oE 'street crash: car [0-9]+ .* in our view: dropped on its roof' | tail -1 | awk '{ print $4 }')
-pause 6 # settle: time-based: the car lands and comes to rest (the dents come with each contact)
+cmd device near mine
+expect 'devices: nearest mine [0-9a-f]+ [A-Za-z]+ at ' 10
+mine=$(since | grep -oE 'nearest mine [0-9a-f]+' | tail -1 | cut -d' ' -f3)
+# The car's place: 3 m from the mine, on our side of it (our V never walks
+# into its trigger).
+read -r mx my mz < <(since | grep -oE "nearest mine $mine .*; at \\([-0-9.]+, [-0-9.]+, [-0-9.]+\\)" | tail -1 | sed -E 's/.*; at \(([-0-9.]+), ([-0-9.]+), ([-0-9.]+)\)/\1 \2 \3/')
+read -r gx gy gz < <(awk -v mx="$mx" -v my="$my" -v mz="$mz" -v x="$x" -v y="$y" 'BEGIN { dx = x - mx; dy = y - my; d = sqrt(dx * dx + dy * dy); if (d < 0.1) d = 0.1; printf "%.2f %.2f %.2f", mx + 3 * dx / d, my + 3 * dy / d, mz + 0.1 }')
+mark
+cmd street park 100 "$gx" "$gy" "$gz"
+expect 'street park: car [0-9]+ .*: put there' 10
+car=$(since | grep -oE 'street park: car [0-9]+' | tail -1 | awk '{ print $4 }')
+note "the mine $mine, car $car put at $gx $gy $gz"
+pause 2 # settle: the car at rest by the mine and its new place said to the partner
+mark
+pmark
+cmd device explode mine
+# (One the car set off itself is no mine any more: blown all the same.)
+expect "devices: (explode $mine |no mine within)" 10
+pause 6 # settle: time-based: the blast and the car's contacts are over (the dents come with each)
 gone=$(since | grep -oE "street: vehicle $car \S+ no longer shared: .*" | tail -1 || true)
-[ -z "$gone" ] || fail "car $car left the share after its throw (${gone##*shared: }), on neither game's list: $(since | grep -oE 'street crash: car .*' | tail -1)"
-dents() { grep -oE "street list: $car (ours|proxy) .* dents \S+ parts [0-9]+" | tail -1 | sed -E 's/.* dents (\S+) parts ([0-9]+)/\1 \2/'; }
+[ -z "$gone" ] || fail "car $car left the share after the blast (${gone##*shared: })"
+row() { grep -oE "street list: $car (ours|proxy) .* wreck [01] .* dents \S+ parts [0-9]+" | tail -1; }
+dents() { sed -E 's/.* dents (\S+) parts ([0-9]+)/\1 \2/'; }
+wreck() { sed -E 's/.* wreck ([01]) .*/\1/'; }
 await_report 13 "street list: $car ours .* dents [0-9.]+ parts" street list
 await_preport 13 "street list: $car proxy .* dents [0-9.]+ parts" street list
-read -r mine mineparts < <(since | dents)
-read -r theirs theirparts < <(psince | dents)
-# The engine's own reports, raw: none means no contact deformed it (the
-# impact, a); reports with cells while the session keeps 0, our reading (b).
+ours=$(since | row)
+theirs=$(psince | row)
+read -r mine mineparts < <(dents <<<"$ours")
+read -r their theirparts < <(dents <<<"$theirs")
+# The engine's own reports, raw: none means the blast deformed nothing.
 reports=$(since | grep -c 'wheels: grid report of vehicle' || true)
-note "engine grid reports since the drop: $reports; the last: $(since | grep -oE 'wheels: grid report of vehicle .*' | tail -1)"
+note "engine grid reports since the blast: $reports; the last: $(since | grep -oE 'wheels: grid report of vehicle .*' | tail -1)"
 expect_value "$mine" '>' 0.1
-gap=$(awk -v a="$mine" -v b="$theirs" 'BEGIN { d = a - b; printf "%.3f", d < 0 ? -d : d }')
+gap=$(awk -v a="$mine" -v b="$their" 'BEGIN { d = a - b; printf "%.3f", d < 0 ? -d : d }')
 expect_value "$gap" '<' 0.1
 expect_value "$theirparts" = "$mineparts"
-note "dents: car $car, ours $mine ($mineparts parts off), the partner's $theirs ($theirparts)"
+expect_value "$(wreck <<<"$theirs")" = "$(wreck <<<"$ours")"
+note "dents: car $car, ours $mine ($mineparts parts off, wreck $(wreck <<<"$ours")), the partner's $their ($theirparts, wreck $(wreck <<<"$theirs"))"
 shotpair proof-dents
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
