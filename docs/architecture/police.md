@@ -245,9 +245,11 @@ it does not (a proxy that does not count as a civilian there, research §13.34 q
     ahead away) nearest that point (`traffic::RoadblockPick`). None found
     (the roads are known only as far as the host's world is streamed: 300 m
     found none, 2026-12-20): asked again at the next tick half as far ahead
-    (40 m at the nearest, three tries), then the fallback
-    `police not spawned` and a new round 10 s later
-    (`traffic::kRoadblockRetry`). A car of the level's pool with two of its
+    (40 m at the nearest, three tries), then a new round 10 s later
+    (`traffic::kRoadblockRetry`) from where the car is then; three rounds
+    in a row without a place are the fallback `police not spawned`
+    (`traffic::RoadblockFallback`: one round's places all behind a car
+    driving circles, the next placed it, 2026-12-21). A car of the level's pool with two of its
     crew (`numberNPCsPerCar` 2), the game's own chase vehicle
     (`RequestChaseVehicle`), stopped as it comes
     (`InterruptAllActionAndCommands`), set there across the road

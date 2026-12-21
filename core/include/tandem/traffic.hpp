@@ -401,6 +401,13 @@ std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
 // where that V's car is then (the level's cooldown is for a roadblock
 // placed).
 inline constexpr float kRoadblockRetry = 10.f;
+// A round that found no place is not yet a fallback: the next one, from
+// where that V's car is then, places it (a V driving circles had the places
+// of one round all behind it, the next round placed it 11 s later at 93 m,
+// police-host-roadblock 2026-12-21). `police not spawned` once this many
+// rounds in a row found none.
+inline constexpr std::int32_t kRoadblockRounds = 3;
+bool RoadblockFallback(std::int32_t missedRounds);
 // The car's forward across the road: that V's way turned a quarter.
 proto::Vec3 RoadblockAcross(const proto::Vec3 &forward);
 // Taken away once that V is farther than the game's own

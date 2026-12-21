@@ -428,6 +428,11 @@ TEST_CASE("police roadblocks: a try that found no place looks nearer, then gives
   CHECK(traffic::RoadblockPick(at, east, origin, points, near) == 0);
   CHECK(traffic::RoadblockPick(at, east, origin, points, 300.f) == -1);
   CHECK(traffic::kRoadblockRetry > 0.f);
+  // A round that found nothing is asked again; the fallback after three.
+  CHECK_FALSE(traffic::RoadblockFallback(0));
+  CHECK_FALSE(traffic::RoadblockFallback(1));
+  CHECK_FALSE(traffic::RoadblockFallback(traffic::kRoadblockRounds - 1));
+  CHECK(traffic::RoadblockFallback(traffic::kRoadblockRounds));
   // Asked round the car, in a ring either side of the distance ahead.
   CHECK(traffic::RoadblockRingMin(75.f) == doctest::Approx(45.f));
   CHECK(traffic::RoadblockRingMax(75.f) == doctest::Approx(105.f));
