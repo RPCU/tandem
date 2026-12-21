@@ -2090,7 +2090,13 @@ boss_fight() {
     expect_partner_from "$pfile" "$pline" "shots: npc [0-9]+'s [^ ]+ at us made by its proxy" 20
     expect_partner_from "$pfile" "$pline" "combat: npc hit applied to our V: .*a paired grab's blow" 40
     expect_partner_from "$pfile" "$pline" 'revive: our V is (out|down)' 15
-    expect_partner_from "$pfile" "$pline" 'revive: our V is up' 30
+    # Up beside ours once ours is out of combat 3 s, else 30 s out
+    # (revive::RespawnWhy, kCalmFor, kOutFor), then its spot (2 s). Our
+    # boss, out of its half as the partner goes out (#915), fights our V on:
+    # the 30 s, not the 3 s with a boss stuck in its finisher
+    # (boss-grab-owner 2026-12-21 14:11: up due 30.0 s after out, the
+    # window closed at 29.9 s).
+    expect_partner_from "$pfile" "$pline" 'revive: our V is up' 40
     if (pmark_file=$pfile pmark_line=$pline && psince) | has -E "threats: proxy [0-9]+'s own [^ ]+ refused"; then
       note "the partner's proxy tried its own grab, refused"
     fi
