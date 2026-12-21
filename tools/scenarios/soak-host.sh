@@ -1,5 +1,6 @@
 # Soak: the game hosts a simulated guest (PERSONA, default chaos: bad timing, leaving, vanishing, a lossy link; SEED; MINUTES, default 10): the game's world answers every request by its rules, nothing the referee rejects
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 # The guest's V lines voiced on its puppet: mock ids, in no scene's
 # screenplay, so their clips are not played on its face (fpp-poses.md,

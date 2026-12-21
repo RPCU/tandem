@@ -22,9 +22,10 @@ pause 25 # settle: the street fills around both Vs and is shared (no line says i
 rows() {
   local program
   program='{ sub(/\r$/, "") } match($0, /street list: our V at /) { split(substr($0, RSTART + RLENGTH), v, " "); next }'
-  program+=' match($0, /street list: [0-9]+ (ours|proxy) .* seats [0-9]+$/) { k = split(substr($0, RSTART + 13), w, " ");'
+  program+=' match($0, /street list: [0-9]+ (ours|proxy) .* seats [0-9]+/) { k = split(substr($0, RSTART + 13), w, " ");'
   program+=' for (i = 3; i < k; i++) if (w[i] == "at") { x = w[i + 1]; y = w[i + 2]; z = w[i + 3]; break }'
-  program+=' printf "%s %s %s %d\n", w[1], w[2], w[k], sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2 + (z - v[3]) ^ 2) }'
+  program+=' for (i = 3; i < k; i++) if (w[i] == "seats") { n = w[i + 1]; break }'
+  program+=' printf "%s %s %s %d\n", w[1], w[2], n, sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2 + (z - v[3]) ^ 2) }'
   awk "$program"
 }
 reach=20 share=90

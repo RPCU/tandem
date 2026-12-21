@@ -1,5 +1,6 @@
 # As host: a story character (Judy: spawn priority Quest, no quest affiliation, no quest's mark) left 95 m behind beside a guest stays ours, pinned, while the ganger beside her is handed to the guest
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Written from the rule (npcs::StoryNpc, 2026-12-13), not run in game: before
 # it only a quest's mark pinned an NPC, and Judy went with the ganger, her
 # brain off on the host's game.

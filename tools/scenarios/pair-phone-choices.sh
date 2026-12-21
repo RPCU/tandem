@@ -1,6 +1,7 @@
-# Two games: on a call between players, its choices are what the phone's row of that player offers (trade, go to them, ask them here, hang up last), drawn by the game's own choice widget on both games; one picked on either game is done there and ends the call on both, the link on but for Hang up
+# Two games: on a call between players, its choices are what the phone's row of that player offers (trade, go to them, ask them here, see through their optics, hang up last), drawn by the game's own choice widget on both games; one picked on either game is done there and ends the call on both, the link on but for Hang up
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # To look at (the shots): pair-call-choices, the game's holocall choices on
 # our screen beside the call view, titled with the partner's name; on the
 # partner's, the same with ours.
@@ -24,13 +25,13 @@ call() {
   cmd comms accept
   expect 'holocall: on the call with .*: the phone.s own call' 5
   # The phone's rows of each game: ours with trade (the default), join,
-  # ask, hang up; the partner's without trade (its tandem.ini: off).
-  expect 'choice: a call.s choices shown \(4 options\)' 5
-  expect_partner 'choice: a call.s choices shown \(3 options\)' 10
+  # ask, optics, hang up; the partner's without trade (its tandem.ini: off).
+  expect 'choice: a call.s choices shown \(5 options\)' 5
+  expect_partner 'choice: a call.s choices shown \(4 options\)' 10
 }
 call
-await_report 7 'holocall: choices with .+: Trade \| Join .+ \| Ask .+ to join you \| Hang up \(drawn true\)' comms callhub
-await_preport 7 'holocall: choices with .+: Join .+ \| Ask .+ to join you \| Hang up \(drawn true\)' comms callhub
+await_report 7 'holocall: choices with .+: Trade \| Join .+ \| Ask .+ to join you \| See through .+.s optics \| Hang up \(drawn true\)' comms callhub
+await_preport 7 'holocall: choices with .+: Join .+ \| Ask .+ to join you \| See through .+.s optics \| Hang up \(drawn true\)' comms callhub
 shot pair-call-choices
 pshot pair-call-choices-partner
 # Ours picks "Ask NAME to join you": a regroup offer on theirs, the call
@@ -55,7 +56,7 @@ expect 'holocall: mode 0 ' 5
 # is over on both.
 call
 # The partner's choices drawn before its pick.
-await_preport 7 'holocall: choices with .+: Join .+ \| Ask .+ to join you \| Hang up \(drawn true\)' comms callhub
+await_preport 7 'holocall: choices with .+: Join .+ \| Ask .+ to join you \| See through .+.s optics \| Hang up \(drawn true\)' comms callhub
 pcmd comms callpick Hang up
 expect_partner 'holocall: Hang up chosen on the call with ' 5
 expect_partner 'comms: hanging up on .+ \(link was 3\)' 5

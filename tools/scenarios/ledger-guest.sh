@@ -1,5 +1,6 @@
 # As a guest: a placed NPC the host kills alone, far from us, is gone from our game too (our own copy hidden, in the session's ledger), and a body lies where it fell when we come by
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: LEDGER_AT (a fixture or "X Y Z", testing.md "Fixtures": the
 # nearest placed NPC of our own world within 200 m of it, not a quest's,
 # stands for "a placed NPC": `ledger near`; its entity is the id every game

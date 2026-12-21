@@ -1,5 +1,6 @@
 # As a host: the mock guest's Ping quickhack reaches a device near V; linked, our copy of the device pulses its network and draws its beams
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: COMMS_AT (a fixture or "X Y Z": a device on a network within 40 m,
 # an access point or a camera, COMMS_KIND; default h11-basement, testing.md
 # "Fixtures").

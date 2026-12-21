@@ -1,5 +1,6 @@
 # One-click rejoin by host ID, the Join list's online badge: the mock player hosts on the relay with a host key; the game joins it once by its code and keeps its ID; the next time the Join list shows it online and joins it with no code; invite only, it shows online but not open; gone, offline. Through the harness's own relay on this machine (relay_here; RELAY=HOST:PORT another)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure off campaign=closed
 relay_here
 ini="$dir/red4ext/plugins/tandem/tandem.ini"

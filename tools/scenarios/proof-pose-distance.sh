@@ -1,6 +1,7 @@
 # Two games: the partner's pose stream reaches ours at the rate its distance gives (netcode.hpp PoseIntervalUs: every frame to 80 m, 15 Hz to 200 m, 5 Hz to 400 m), its puppet drawn from it near and far
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The rate: the poses our game heard from the partner, from two of the net
 # thread's 10 s lines (log = debug) at each distance.
 ensure host

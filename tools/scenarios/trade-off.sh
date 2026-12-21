@@ -1,5 +1,6 @@
 # As a guest with trade = off in tandem.ini (trade is on by default): a player's requests are refused with reason Off, nothing changes hands, and we cannot ask either
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join trade=off
 # The host asks us (again every 20 s) and would put two components up.
 peer host --mode front --body female --trade-offer --trade-accept --trade-give Items.CommonMaterial1:2

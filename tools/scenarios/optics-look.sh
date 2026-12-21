@@ -1,5 +1,6 @@
 # Through a partner's optics, both ways (remote-views.md): our V looks through the mock player's eyes (held where it stands, a camera on its streamed view, our Activity a remote view of sort 5, the targeting look-at measured), then leaves; the mock player looks through ours (our view streams to it alone) for 10 s
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --link auto --optics-look 1 --activity-at 40 --activity-for 10

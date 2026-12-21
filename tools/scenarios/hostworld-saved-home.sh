@@ -1,5 +1,6 @@
 # With real saves: a join from in game writes the join's save, the trip home gives our V its gains and saves them, the record is applied by that save's word, and loading again gives nothing twice
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # docs/architecture/progression.md, "Save progression". The one hostworld
 # scenario that saves (saves = on, on a test instance, never the player's
 # game): the join's save carries the session's stamp, the save after the

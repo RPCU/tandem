@@ -1,5 +1,6 @@
 # A player walks to its car, gets in and later out by the door: its puppet plays the vehicle's own entry and exit, never popping into or out of the seat
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # vehicles.md, "Getting in and out": into a seat it walked to on foot, of a
 # car standing still, the puppet is mounted and plays the car's
 # OccupantSlots entry (WorkspotGameSystem.MountToVehicle, no slide), its pose

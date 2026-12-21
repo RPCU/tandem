@@ -1,6 +1,7 @@
 # Two games, listening in (scene-replay.md §14) on a real conversation: our V (the host) at Viktor's clinic, its own dialogue (a real scene, classified minor) held by our V, Viktor (an NPC our game shares, a few metres off) says a line, and the partner 4 m off hears it on Viktor's copy with its subtitle; screenshot pair
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # No line of our V's here (pair-listen-far's fallback): the line must be an
 # NPC's. Viktor's dialogue holds our V as it walks in (its tier 2) and is
 # classified from its resource loaded by path (2026-12-05: listened in,

@@ -1,5 +1,6 @@
 # As the host, a guest's ultimate quickhacks on the host's NPCs, System Collapse then Suicide: uploaded, landed on the real NPC by the host, and the NPC's end told to the guest
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # combat-coverage.md ("Ultimate quickhacks"): the upload and its effect go
 # to the NPC's owner, which runs them (hacks-upload's path). Records as
 # vanilla's scripts name them (QuickHack.SystemCollapseLvl3Hack,

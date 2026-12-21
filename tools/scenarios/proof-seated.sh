@@ -1,6 +1,7 @@
 # Two games, real traffic: each shared car shows the same number of people seated in it on both games (its owner's and the other's copy), drivers included
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Real cars only (the test field has parked ones alone: kabuki-market's
 # street). SEATED_AT names another spot. A car is compared only while it is
 # within 90 m of its owner's V: its owner shares its NPCs, riders too,
@@ -20,9 +21,10 @@ pause 20 # settle: the street fills and is shared (no line says it is full)
 rows() {
   local program
   program='{ sub(/\r$/, "") } match($0, /street list: our V at /) { split(substr($0, RSTART + RLENGTH), v, " "); next }'
-  program+=' match($0, /street list: [0-9]+ (ours|proxy) .* seats [0-9]+$/) { k = split(substr($0, RSTART + 13), w, " ");'
+  program+=' match($0, /street list: [0-9]+ (ours|proxy) .* seats [0-9]+/) { k = split(substr($0, RSTART + 13), w, " ");'
   program+=' for (i = 3; i < k; i++) if (w[i] == "at") { x = w[i + 1]; y = w[i + 2]; z = w[i + 3]; break }'
-  program+=' printf "%s %s %s %d\n", w[1], w[2], w[k], sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2 + (z - v[3]) ^ 2) }'
+  program+=' for (i = 3; i < k; i++) if (w[i] == "seats") { n = w[i + 1]; break }'
+  program+=' printf "%s %s %s %d\n", w[1], w[2], n, sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2 + (z - v[3]) ^ 2) }'
   awk "$program"
 }
 share=90

@@ -1,5 +1,6 @@
 # As host: a guest's V crossing into a security area of ours is told to its security system as ours would be (its guards assess it, one that sees it raises the alarm), never our V
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: TRESPASS_AT (a fixture or "X Y Z"), else the first of two placed
 # security areas whose trigger counts our V (2.50 sectors, `task re:sectors
 # -- nodes --near -845 1897 120 --class SecurityArea`, 2026-12-20): the

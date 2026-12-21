@@ -1,5 +1,6 @@
 # As a guest: where the host's region overlaps ours, our own crowd thins (overlap = density) or stays out of it (overlap = area), is off deep inside it with its own spawners (no traffic or parked car of ours comes), our own traffic there is held back, and all of it comes back when the host walks off
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The mock host stands 100 m from our V with two NPCs (linked: its region
 # overlaps ours), walks up to us 25 s in, and off again at 55 s. Stand on a
 # street with traffic and a crowd. OVERLAP=area runs it with null areas (set

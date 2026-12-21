@@ -1,5 +1,6 @@
 # A player's world marker keeps its distance in metres, near (the nameplate's name), far (the marker's name before it), with nameplates off and always, on a marker made again for a player who came back, and in kilometres past 1 km (read back from the widgets and the shots: never "{0, number, 0}M", never off the true distance)
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 # What each display holds, read back from its widgets after each shot
 # (Markers.reds DistanceReport and the world label's probe): never the raw
