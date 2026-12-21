@@ -2084,7 +2084,7 @@ boss_fight() {
   if [ -n "${BOSS_AI_EVENT:-}" ]; then
     pmark
     cmd boss ai "$BOSS_AI_EVENT"
-    expect "bosses: our boss [0-9]+'s AI event $BOSS_AI_EVENT to its proxies" 10
+    expect "bosses: our npc [0-9]+'s AI event $BOSS_AI_EVENT to its proxies" 10
     expect_partner "bosses: proxy [0-9]+ hears its owner's AI event $BOSS_AI_EVENT" 10
     shot "$name-ai"
     pshot "$name-ai-partner"
