@@ -392,6 +392,35 @@ public abstract class TandemCombat {
     return TandemCombatRules.KeepsPairBlow(onOurV, grabbed, TandemCombat.IsGrabAttack(hitEvent), decided);
   }
 
+  // Guest: a hit its owner sent from an NPC whose grab it decided at us
+  // (a pair's blow, combat::PairBlow): held here, at most our V's health
+  // points left (`health`: a finisher's last blow kills anything, 261538
+  // points from Cerberus, boss-grab-owner 2026-12-21); the owner's pair
+  // holding our puppet but not our V here, nothing. Said in the hit's line
+  // ("" for any other hit).
+  public static func CapPairBlow(game: GameInstance, hitEvent: ref<gameHitEvent>, health: Float) -> String {
+    let npc = TandemCombat.ProxyNpc(game, hitEvent.attackData.GetInstigator());
+    let shots = TandemShots.Of(game);
+    let grabs = IsDefined(shots) ? shots.Grabs() : null;
+    if npc == 0u || !IsDefined(grabs) {
+      return "";
+    }
+    let held = grabs.Decided(npc);
+    let ownersPair = !held && grabs.OwnersPair(npc);
+    if !held && !ownersPair {
+      return "";
+    }
+    let had = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    let values = hitEvent.attackComputed.GetAttackValues();
+    hitEvent.attackComputed.SetAttackValues(TandemCombatRules.PairBlow(values, health, held, ownersPair));
+    let now = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    if !held {
+      return s" (npc \(npc)'s pair holds our puppet on its owner's game, not our V here: its blow of \(had) dropped)";
+    }
+    let capped = now < had - 0.01 ? s", \(had) capped to our V's health left" : "";
+    return s" (a paired grab's blow, sent by its owner\(capped))";
+  }
+
   // Said with a paired grab's blow kept here (PairedBlow): whose grab it is.
   public static func PairedBlowOf(game: GameInstance, hitEvent: ref<gameHitEvent>) -> String {
     let shots = TandemShots.Of(game);
@@ -1250,9 +1279,11 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
     let before = TandemCombat.Health(game, hitEvent.target);
     // Never more than the sender computed (a stand-in record's multipliers).
     TandemCombat.CapForwarded(game, hitEvent);
+    // A boss's pair's blow: what of it lands (combat::PairBlow).
+    let pair = TandemCombat.CapPairBlow(game, hitEvent, before);
     wrappedMethod(hitEvent);
     let after = TandemCombat.Health(game, hitEvent.target);
-    TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(before) -> \(after)");
+    TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(before) -> \(after)\(pair)");
     return;
   }
   // Our V's fire on a weak spot of a proxy (a boss's plate): it breaks on

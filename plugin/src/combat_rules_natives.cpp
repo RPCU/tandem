@@ -111,6 +111,15 @@ struct TandemCombatRules : Red::IScriptable {
   static bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDecided) {
     return combat::KeepsPairBlow(onOurV, ourVGrabbed, grabAttack, ownerDecided);
   }
+  // A pair's blow its owner sent, on our V (combat::PairBlow).
+  static Red::DynArray<float> PairBlow(Red::DynArray<float> values, float health, bool heldHere,
+                                       bool ownersPair) {
+    const std::vector<float> v(values.begin(), values.end());
+    Red::DynArray<float> out;
+    for (const float value : combat::PairBlow(v, health, heldHere, ownersPair))
+      out.EmplaceBack(value);
+    return out;
+  }
   // Our V out of a boss's pair now (combat::LeavesPair).
   static bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot) {
     return combat::LeavesPair(age, up, ownerDecided, ownerInWorkspot);
@@ -182,6 +191,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(OwnerDecidesGrab);
   RTTI_METHOD(OwnersPairHit);
   RTTI_METHOD(KeepsPairBlow);
+  RTTI_METHOD(PairBlow);
   RTTI_METHOD(LeavesPair);
   RTTI_METHOD(RunsProxyHitStage);
   RTTI_METHOD(ReportOf);

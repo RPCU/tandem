@@ -357,6 +357,25 @@ TEST_CASE("a boss's pair: its owner decides the blows, our V leaves it with the 
   CHECK_FALSE(combat::KeepsPairBlow(false, true, true, false));
   CHECK_FALSE(combat::KeepsPairBlow(true, false, false, false));
 
+  // The owner's blows of a pair that holds our V: at most its health left.
+  // Cerberus's last blow, 261538 physical points, on a V with 300 left.
+  const auto kill = combat::PairBlow({261538.f, 0.f, 0.f, 0.f}, 300.f, true, true);
+  REQUIRE(kill.size() == 4);
+  CHECK(kill[0] == doctest::Approx(300.f));
+  CHECK(kill[1] == 0.f);
+  // Split across types, scaled together.
+  const auto split = combat::PairBlow({600.f, 200.f}, 400.f, true, false);
+  CHECK(split[0] == doctest::Approx(300.f));
+  CHECK(split[1] == doctest::Approx(100.f));
+  // Under what is left: as it came. Nothing left (Cerberus's Health x0):
+  // nothing.
+  CHECK(combat::PairBlow({26.18f}, 300.f, true, true)[0] == doctest::Approx(26.18f));
+  CHECK(combat::PairBlow({26.18f}, 0.f, true, true)[0] == 0.f);
+  // The owner's pair holds our puppet, not our V here: none lands.
+  CHECK(combat::PairBlow({26.18f, 4.f}, 300.f, false, true) == std::vector<float>{0.f, 0.f});
+  // No pair of that NPC: as it came, whatever its size.
+  CHECK(combat::PairBlow({261538.f}, 300.f, false, false)[0] == 261538.f);
+
   // Out of the pair: no longer up, at once; past the owner's longest pair.
   CHECK(combat::LeavesPair(0.f, false, false, false));
   CHECK(combat::LeavesPair(0.f, false, true, true));

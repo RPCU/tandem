@@ -41,6 +41,9 @@ public class TandemGrabs {
   // V is in its half (any workspot), until m_watchUntil.
   private let m_watchNpc: Uint32;
   private let m_watchUntil: Float;
+  // The last NPC whose grab its owner decided at us (kept after its pair:
+  // OwnersPair).
+  private let m_decidedNpc: Uint32;
   // Our V in a boss's pair: the NPC whose grab its owner decided (0: none),
   // since when, and whether we asked it out (Pair).
   private let m_pairNpc: Uint32;
@@ -341,6 +344,7 @@ public class TandemGrabs {
   // (Shots.reds Grab).
   public func Watch(npc: Uint32, now: Float) -> Void {
     this.m_watchNpc = npc;
+    this.m_decidedNpc = npc;
     this.m_watchUntil = now + TandemGrabs.WatchSeconds();
   }
 
@@ -422,6 +426,21 @@ public class TandemGrabs {
   // job thread safe: it reads two fields the tick writes
   public func Decided(npc: Uint32) -> Bool {
     return npc != 0u && (npc == this.m_pairNpc || npc == this.m_watchNpc);
+  }
+
+  // The NPC whose grab its owner decided at us, still in that pair's
+  // workspot over there (its NpcAnim) while the pair does not hold our V
+  // here (Decided: false): the grab missed our V here, or our V left the
+  // pair (combat::PairBlow drops its blows).
+  // job thread safe: it reads a field the tick writes and the NPCs' animation state
+  public func OwnersPair(npc: Uint32) -> Bool {
+    if npc == 0u || npc != this.m_decidedNpc || this.Decided(npc) {
+      return false;
+    }
+    let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
+    let npcs = IsDefined(system) ? system.Npcs() : null;
+    let anims = IsDefined(npcs) ? npcs.Anims() : null;
+    return IsDefined(anims) && anims.OwnerInWorkspot(npc);
   }
 
   private func Watched(system: ref<TandemSystem>, now: Float) -> Void {
