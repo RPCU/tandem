@@ -1227,6 +1227,16 @@ public:
   // Host: words about props passed on no further (another game spoke for
   // the prop, or the sender does not run its area), pushes too old.
   std::uint64_t PropsRefused() const { return m_propsRefused; }
+  // Host: the other games' moving props and rests refused, by why
+  // (props::Claimed), and their rests that changed nothing in the record:
+  // each a word their game spoke that ours never shows.
+  struct PropWordsRefused {
+    std::uint64_t statesOther{}, statesArea{}, restsOther{}, restsArea{}, restsSame{};
+    std::uint64_t Total() const {
+      return statesOther + statesArea + restsOther + restsArea + restsSame;
+    }
+  };
+  const PropWordsRefused &PropWordsRefusedBy() const { return m_propWordsRefused; }
   // Host: who holds a turret now (kNoPlayer: nobody); claims refused so far.
   proto::PlayerId TurretHolder(std::uint64_t entity) const;
   std::uint64_t TurretsRefused() const { return m_turretHolds.Refused(); }
@@ -2592,6 +2602,7 @@ private:
   props::Speakers m_propSpeakers;
   props::Record m_propRecord;
   std::uint64_t m_propsRefused{};
+  PropWordsRefused m_propWordsRefused;
   // Guest: the props whose owner's world has no body of them (its refusal of
   // our push): ours to say without our area.
   std::set<props::Key> m_propsGiven;

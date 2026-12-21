@@ -203,18 +203,18 @@ proto::Quat Turn(const proto::Quat &q, const proto::Vec3 &spin, float seconds) {
       d.r * q.k + d.i * q.j - d.j * q.i + d.k * q.r, d.r * q.r - d.i * q.i - d.j * q.j - d.k * q.k};
 }
 
-bool Speakers::Claim(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea) {
+Claimed Speakers::Try(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea) {
   auto it = m_speakers.find(key);
   if (it != m_speakers.end() && nowUs - it->second.lastUs <= kHoldUs && it->second.player != player)
-    return false;
+    return Claimed::Other;
   // A game that speaks for a prop already finishes it (its rest), even
   // once its area went to another game; a new one needs its area.
   const bool speaking =
       it != m_speakers.end() && it->second.player == player && nowUs - it->second.lastUs <= kHoldUs;
   if (!speaking && !ownsArea)
-    return false;
+    return Claimed::Area;
   m_speakers[key] = {player, nowUs};
-  return true;
+  return Claimed::Taken;
 }
 
 std::optional<proto::PlayerId> Speakers::Of(const Key &key, std::uint64_t nowUs) const {

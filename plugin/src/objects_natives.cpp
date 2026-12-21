@@ -125,7 +125,7 @@ struct PropStore {
   std::vector<props::Prop> ours;
   props::Budget budget;
   std::uint64_t states{}, rests{}, pushes{}, told{}, restsTold{}, pushesTold{}, stalePushes{},
-      refusals{}, refusalsTold{};
+      refusals{}, refusalsTold{}, restsKnown{};
 };
 PropStore &Props() {
   static PropStore store;
@@ -184,6 +184,8 @@ void TakeProp(const proto::Message &message) {
   } else if (const auto *rest = std::get_if<proto::PropRest>(&message)) {
     // The record as the host has it; ours came back (written already).
     const bool news = store.record.Note(*rest);
+    if (!news && rest->owner != Runtime::Get().You())
+      ++store.restsKnown;
     if (rest->owner != Runtime::Get().You() && news) {
       store.theirs.erase({rest->entity, rest->part});
       store.events.push_back(RestEvent(*rest));
@@ -781,11 +783,12 @@ struct TandemObjects : Red::IScriptable {
     const auto &store = Props();
     return Red::CString(
         std::format("props: {} state(s) told, {} rest(s) told, {} push(es) told; heard {} "
-                    "state(s), {} rest(s), {} push(es) ({} stale); {} push(es) refused here, "
-                    "{} of ours refused; {} moving here by another game, {} in the record",
+                    "state(s), {} rest(s) ({} the record had), {} push(es) ({} stale); {} "
+                    "push(es) refused here, {} of ours refused; {} moving here by another game, "
+                    "{} in the record",
                     store.told, store.restsTold, store.pushesTold, store.states, store.rests,
-                    store.pushes, store.stalePushes, store.refusalsTold, store.refusals,
-                    store.theirs.size(), store.record.Size())
+                    store.restsKnown, store.pushes, store.stalePushes, store.refusalsTold,
+                    store.refusals, store.theirs.size(), store.record.Size())
             .c_str());
   }
 
