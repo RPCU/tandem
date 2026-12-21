@@ -60,6 +60,7 @@ struct Persona {
   bool answers{true};  // answers the host's calls, suggests at hubs
   bool hostile{};      // fights NPCs that are not in a fight
   bool carRun{};       // its first pick once its partner is near: the car run (SimV::Pick)
+  bool burst{};        // a guest: fires in the air beside its partner (SimV::Vehicles)
   float givesUpDown{}; // seconds down, unrevived, before it is out (0: waits)
   // Chaos: legal, at the worst time.
   bool worstMoments{};        // acts as others load, as NPCs die, as holds change

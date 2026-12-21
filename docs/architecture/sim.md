@@ -302,10 +302,16 @@ a world car within 40 m (`TrafficHack`), and throws a grenade at its
 partner's feet within 30 m (`AreaHit`: a hostile host's rules have
 friendly fire on); a hostile guest's first picks go to a world node's body
 within 40 m (three at most), its first kick at one hard enough to break
-it, and 2 s on it kicks the pieces, a push to the game that runs the area,
-which knows it broken and refuses it (`PropRefused` `Broken`); a driver's
-first world car within 60 m (not on the car run's chase, nor in a race)
-is driven straight into for 10 s at most (`TrafficHit`); a guest that likes riding takes
+it, and 2 s on it kicks the pieces, a push through the host: the game that
+runs the area knows it broken and refuses it, or the host answers that the
+guest's own game runs it (`PropRefused` `Broken` or `Yours`); a guest
+that bursts (chaos, companion) fires in the air within 40 m of its partner
+8 s and 20 s on, once its link holds (a `Noise` goes only to linked
+games), and the host's civilians within 60 m report it (`Crime`); a guest
+driver (not on the car run's chase, nor in a race) drives at 20 m/s
+straight into a world car of another game's within 90 m (a parked one
+first, one on the move aimed 3 m ahead, another if it became its own),
+15 s at most, three tries till one lands (`TrafficHit`); a guest that likes riding takes
 its first ride, from a pick or from whatever it does on foot but a
 takedown, once its
 partner is at the wheel within 25 m, and asks the gunner seat

@@ -1470,12 +1470,12 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
                               .weapon = TweakDBID("Items.GrenadeFragRegular")}});
     Hit("v.first-grenade");
   }
-  // ...and, a guest, fires a burst in the air near it twice, 8 s and 20 s
-  // on (its link holds by then: a noise goes only to games linked with
-  // ours), which the host's civilians within 60 m hear and report (Crime:
-  // the every-type gate).
+  // A guest that bursts (chaos, companion) fires in the air near its
+  // partner twice, 8 s and 20 s on (its link holds by then: a noise goes
+  // only to games linked with ours), which the host's civilians within 60 m
+  // hear and report (Crime: the every-type gate).
   if (const auto *partner = scene.Partner();
-      m_persona.hostile && m_bursts < 2 && scene.self != scene.host && partner &&
+      m_persona.burst && m_bursts < 2 && scene.self != scene.host && partner &&
       partner->Present() && m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
       m_self.place == p::Place::City && Distance(partner->position, m_body.position) < 40.f) {
     if (m_burstAtUs == 0) {
@@ -1565,10 +1565,10 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     const auto *parked = NearCar(scene, 90.f, true);
     return parked ? parked : NearCar(scene, 90.f);
   };
-  if (driving && !m_rammedOnce && !m_race && nowUs >= m_brakedUntilUs &&
-      !(m_carRun && m_task.goal == Goal::Steal))
+  if (driving && m_rams < 3 && m_ramAt == 0 && !m_rammed && scene.self != scene.host && !m_race &&
+      nowUs >= m_brakedUntilUs && !(m_carRun && m_task.goal == Goal::Steal))
     if (const auto *other = ramMark()) {
-      m_rammedOnce = true;
+      ++m_rams;
       m_ramAt = other->id;
       m_ramUntilUs = nowUs + 15 * kSecond;
       m_task.untilUs = std::max(m_task.untilUs, m_ramUntilUs);
@@ -1620,6 +1620,7 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   // A world vehicle in the way: our car's side of the collision.
   if (const auto *other = NearCar(scene, 3.5f); other && nowUs - m_trafficHitUs > 2 * kSecond) {
     m_trafficHitUs = nowUs;
+    m_rammed = m_rammed || m_ramAt != 0;
     m_ramAt = 0;
     out.push_back({p::TrafficHit{.id = other->id,
                                  .damage = m_carSpeed * 8.f,
