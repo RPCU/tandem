@@ -237,6 +237,14 @@ bool HostWorld::BossUp() const {
       m_npcs, [](const auto &entry) { return entry.second.spec.boss && entry.second.Alive(); });
 }
 
+bool HostWorld::BossFights(const p::Vec3 &at) const {
+  return std::ranges::any_of(m_npcs, [&](const auto &entry) {
+    const auto &npc = entry.second;
+    return npc.spec.boss && npc.Alive() && Fights(npc) &&
+           Distance(npc.position, at) < regions::kRadius;
+  });
+}
+
 void HostWorld::Fill(Scene &scene) const {
   // Ours as they stand; what we no longer run is gone from our game (one we
   // gave away is a proxy now: the runner keeps it, ours false).

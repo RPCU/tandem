@@ -136,8 +136,12 @@ higher-ranked linked player's region), so a guest away from the host plays
 in its own live city and one beside it adds nothing. Its NPCs fight both
 Vs (`NpcShotAt`, `PlayerHit`, `PlayerHack`, `NpcCue` to the host's game
 when it shows them; `ShotHit` back to the owner), its boss is pinned to
-its game (`NpcOwner` `kNpcPinned`) and holds its region while it is up
-(`RegionHold`: it ranks first, none of its NPCs is handed over), says its
+its game (`NpcOwner` `kNpcPinned`) and holds its region while it fights
+within 60 m of the guest's V (`regions::kRadius`; `RegionHold`: it ranks
+first, none of its NPCs is handed over; `regions.guest-boss-fights`;
+held while merely up, `regions.guest-boss`, from the first wave, it held
+near every tick of `regions.guest-runs` and the host near it reported
+none of the guest's crimes), says its
 `BossState` and its `ScriptedKill` of the host's V, and takes the host's
 V's `WeakSpotHit`; its deaths, corpses, quest items, levels, placed NPCs
 and vendors are its own word. The host's V hits, hacks and grabs them by
@@ -305,17 +309,13 @@ friendly fire on); a hostile guest's first picks go to a world node's body
 within 40 m (three at most), its first kick at one hard enough to break
 it, and 2 s on it kicks the pieces, a push through the host: the game that
 runs the area knows it broken and refuses it, or the host answers that the
-guest's own game runs it (`PropRefused` `Broken` or `Yours`). `Crime`
-has none yet: the host reports a guest's crime only where its game runs
-the area, and a guest's region is held most of a seed (a boss of its
-world up from its first wave: `regions.guest-boss` near every tick of
-`regions.guest-runs`), which outranks the host near it; a guest
+guest's own game runs it (`PropRefused` `Broken` or `Yours`); a guest
 that bursts (chaos, companion) fires in the air within 40 m of its
 partner, on foot or from a seat, three times 8 s on and 12 s apart, once
 its link holds (a `Noise` goes only to linked
 games), not while a boss of its own holds its region (the host reports
-nothing there), and the host's civilians within 60 m report it; a guest
-that likes riding takes
+nothing there), and the host's civilians within 60 m report it
+(`Crime`); a guest that likes riding takes
 its first ride, from a pick or from whatever it does on foot but a
 takedown, once its
 partner is at the wheel within 25 m, and asks the gunner seat
