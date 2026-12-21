@@ -252,6 +252,7 @@ names of `engine-access.md`.
 | `device hack not played` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack not played on our copy (an action this version cannot build): its state follows, no look, no stimulus |
 | `device hack unattributed` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack played with no executor (its puppet not in our world): its NPCs react, the crime names nobody |
 | `npc hack lost` | degraded | fallback | `Hacks.reds` `RetryNpcHacks` (a host NPC's hack on our V came before our proxy of the NPC; held until the proxy is here, `TandemHacks.NpcHackWait` 3 s) | the hack not played on our V |
+| `landing lost` | degraded | fallback | `Landing.reds` `CheckFall` (our V still fallen more than 45 m under a guarded teleport's spot after 5 put-backs or 30 s: the ground never streamed in; travel.md, "Landing") | left to the game's own rescue: a loading screen about 100 m under the street, then V where it last stood |
 | `police not spawned` | degraded | fallback | `Police.reds` `TakeSpawn` | units on foot fill in |
 | `quest signals dropped` | degraded | fallback | `engine/quests.cpp` | signals held for a frozen story are lost (more than 4096 held, or a give-back that could not run them): the guest's saving stays locked at its leave (`Story.reds` `EndFreeze`, `ReleaseEarly`) |
 | `no room` | degraded | fallback | `runtime.cpp`, `engine/posestream.cpp` | no slot for another puppet, pose or rig (an NPC proxy first takes an idle one's or waits: `npcs.md`, "The budget") |
