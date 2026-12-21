@@ -1680,6 +1680,48 @@ asked for by name): the seek is Wwise's.
   fails: no song named, its event not seen posted, or posted without a
   point Wwise reads (its flags). [2.51-offline]
 
+### 13.418 A radio station's songs are its own sounds: where a song's playing id is (2026-12-21, the 2.51 exe with `tools/re` (exports, xrefs, disassembly, Ghidra); not run)
+
+Used by `plugin/src/engine/radio_song.cpp` (`StationSoundOf`,
+`RadioSongWhy`, the feature turned off at run time) and
+`Radio.reds` `Drive` (§13.409).
+
+- **Every sound goes through the exported `PostEvent` by id**
+  (`0x143C90150`): its only callers are the game's two sound posts
+  (`0x1438C1FB0`, `0x1438CFA10`'s path) and the audio system's update
+  (`0x1438CA6C0`, posting queued sounds with flags `0x11` and the callback
+  `0x1438D4880`, from `0x1409F8700`); `PostEvent` by name or wide name,
+  `DynamicSequence`, `PostTrigger` and `ExecuteActionOnEvent` by id have no
+  caller of the game's. So a radio song is posted there or not at all.
+  [2.51-offline]
+- **A station is an emitter of its own** (vtable `0x1444EEF70`, 0x220
+  bytes, made by `0x140A0E210` for each station of the audio system's
+  list): its sounds at +0x58 (count +0x64), each entry pointing to a game
+  sound (event CName +0x08, playing id +0x44, state +0x59, stop flag
+  +0x5B). Its song stops by those (`0x1409FEE10`, 2762084546, vtable +0x10:
+  `StopPlayingID` on +0x44 of each sound whose CName is the song;
+  `0x1409FEEB0`, 2026510600, the same for states under 6 but 3); its play
+  (vtable +0x08, `0x1409FEDA0`, 1619530858) sets the sound's +0x30 (the
+  emitter's object when none) and queues it to the audio system
+  (`0x1438C5F10`), which posts it on a later update. [2.51-offline]
+- **The station's state machine** (`0x1409E7CA0`, 981013554): +0x148 the
+  state (0 playing, 2 changing, 5 another), +0x150 the next song, +0x158
+  the song, +0x1E8 a song asked for (`RequestSongOnRadioStation`,
+  `0x140A0F4E0`, 3414298991), +0x120 its songs; `0x1409E6FE0` picks the
+  next song at random from those not yet played (+0x160, count +0x16C).
+  The station list (`0x140A0F8D0`, 4221769413): data +0x00, count +0x0C,
+  a station active by +0x21A; reached at `[[0x144FC5C20]+0xC8]+0xE0`.
+  [2.51-offline]
+- So the song's playing id is the station's sound's +0x44, readable without
+  the `PostEvent` hook, and its flags byte (+0x58, §13.409) says whether its
+  point can be read at all. pair-radio-point found the song not posted
+  0.23 s after tuning in (409 posts since load, 2026-12-21): the song is
+  posted by the audio update once queued, later, and the point was looked
+  for only 2 s. Whether the radio's songs ask Wwise for a point is not
+  known: `RadioSongWhy` now says the station's sound's playing id and
+  flags, and a song posted asking for none turns the feature off (no song
+  of any station would be read). [unverified]
+
 ### 13.410 Where a body rides in a vehicle: the `trunk_body` occupant slot, absent from the AVs, the bikes, the Basilisk and three cars in four (2026-12-20, the 2.51 archives read with `tools/archive/rdar.py`, the 2.51 TweakDB with `tools/archive/tweakdb.py`, the RTTI dump of 2.51, final.reds 2.51; not run)
 
 - **The slot is an occupant slot.** A vehicle template's

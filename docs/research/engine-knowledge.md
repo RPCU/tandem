@@ -295,6 +295,7 @@ found through this table, each number once.
 | 13.415 | A scene's sections, its fades, a held prop's grip, from outside it: the scene system's listener registry (vtable +0x268/+0x288), delivery by slot 1 with the instance, section events (0x50: path +0x20, kind 0x10 +0x30, CName +0x40, left +0x48); quest fades by RTTI; the watch camera's DoF not reachable; no scene letterbox; a held prop's grip settable by script | `story.md` |
 | 13.416 | Why deleting a car someone had just left froze the game: `RemoveEntity` disposes of it on the caller's thread, §13.157's double detach beside the scene's detach phase (§13.6's freeze); removed only on the game thread's frame through the dispose gate, nobody in it for 5 s | `vehicles.md` |
 | 13.417 | A vehicle's horn before its attach: `ToggleHorn` (`0x142635720`) reads +0x608's +0x138, null until the vehicle's attach (vtable +0x160 → `0x142618E70` → `0x142644CF0`); entity attach sets status 4 after it, so `IsAttached` guards it | `vehicles.md` |
+| 13.418 | A radio station's songs are its own sounds: the station an emitter (vtable `0x1444EEF70`) whose sounds at +0x58 (count +0x64) hold each song's CName (+0x08) and playing id (+0x44); every sound posted by the exported `PostEvent` by id alone; the station list at `[[0x144FC5C20]+0xC8]+0xE0` | `vehicles.md` |
 
 ## Top traps (one line each)
 
