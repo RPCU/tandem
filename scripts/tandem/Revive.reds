@@ -1443,22 +1443,35 @@ public class TandemRevive {
   // The ripperdoc pin our map shows nearest to `at` (story-coop.md,
   // inventory 9: by the pin's type, ServicePointRipperdocVariant, never a
   // named clinic or a story fact; core revive::FarRipperdoc): null when
-  // none, or "revive nodoc".
+  // none, or "revive nodoc". Shown is the pin's phase only: the world map
+  // hides a pin by IsActive() for a QuestMappin alone
+  // (BaseWorldMapMappinController.UpdateVisibility, 2.51) and draws a
+  // service point by its phase (undiscovered: a "?"). IsActive() is
+  // logged, not read (it left out 13 of 13 on a level 27 save).
   private func NearestRipperdoc(at: Vector4) -> ref<IMappin> {
     let all: array<ref<IMappin>>;
     GameInstance.GetMappinSystem(this.m_game).GetMappins(gamemappinsMappinTargetType.Map, all);
     let pins: array<ref<IMappin>>;
     let phases: array<Int32>;
     let distances: array<Float>;
+    let undiscovered = 0;
+    let active = 0;
     for mappin in all {
       if IsDefined(mappin) && Equals(mappin.GetVariant(), gamedataMappinVariant.ServicePointRipperdocVariant) {
+        let phase = EnumInt(mappin.GetPhase());
         ArrayPush(pins, mappin);
-        ArrayPush(phases, mappin.IsActive() ? EnumInt(mappin.GetPhase()) : -1);
+        ArrayPush(phases, phase);
         ArrayPush(distances, Vector4.Distance(mappin.GetWorldPosition(), at));
+        if phase == 3 {
+          undiscovered += 1;
+        }
+        if mappin.IsActive() {
+          active += 1;
+        }
       }
     }
     let i = TandemReviveRules.FarRipperdoc(phases, distances, this.m_testNoDoc);
-    TandemNative.Log(s"revive: \(ArraySize(pins)) ripperdoc pin(s) on our map, \(i >= 0 ? s"the nearest shown \(distances[i]) m away" : "none shown")\(this.m_testNoDoc ? " (a test: none)" : "")");
+    TandemNative.Log(s"revive: \(ArraySize(pins)) ripperdoc pin(s) on our map, \(i >= 0 ? s"the nearest shown \(distances[i]) m away" : "none shown") (\(undiscovered) undiscovered, \(active) active)\(this.m_testNoDoc ? " (a test: none)" : "")");
     return i >= 0 ? pins[i] : null;
   }
 

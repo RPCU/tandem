@@ -239,8 +239,8 @@ bool FloorDeep(float floor);
 // The far respawn's ripperdoc (story-coop.md, inventory 9): of the map's
 // ripperdoc pins (`ServicePointRipperdocVariant`), each pin's phase
 // (gamedataMappinPhase: 0 completed, 1 default, 2 discovered, 3 undiscovered;
-// -1 not active) and distance from our V, the nearest our map shows (any
-// phase but undiscovered, active): its index; -1 none, or a test (the
+// -1 unknown) and distance from our V, the nearest our map shows (any phase
+// but undiscovered; the map gates only quest pins by IsActive): its index; -1 none, or a test (the
 // nearest fast travel point then). No story fact: what our story has not
 // opened, our map does not show.
 std::int32_t FarRipperdoc(std::span<const std::int32_t> phases, std::span<const float> distances,
