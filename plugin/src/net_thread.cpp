@@ -1550,11 +1550,14 @@ struct NetThread::Impl {
       // its NPCs, the world or the players asks the host for it again.
       {
         const auto combat = Combat::Get().TakeOverflows();
-        if (const auto lost = runtime.TakeOverflows() + combat.dropped)
+        const auto ours = runtime.TakeOverflows();
+        if (const auto lost = ours.dropped + combat.dropped)
           Degradations::Get().Fallback(
               "events dropped",
-              std::format("{} event(s) dropped, a queue was full (the game was not taking them)",
-                          lost));
+              std::format("{} event(s) dropped, a queue was full (the game was not taking them): "
+                          "{}{}{}",
+                          lost, ours.which, ours.which.empty() || combat.which.empty() ? "" : ", ",
+                          combat.which));
         // Once in 10 s at most: while the game is still not taking them,
         // what the host sends again would only be dropped again. An overflow
         // inside those 10 s (the last ask's answer dropped too, the game

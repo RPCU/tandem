@@ -1,8 +1,11 @@
 #include "combat.hpp"
+#include "runtime.hpp"
 
 #include "tandem/combat.hpp"
 #include "tandem/session.hpp"
 
+#include <format>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -19,10 +22,13 @@ Combat &Combat::Get() {
 
 void Combat::PushInbound(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_inbound.size() < kMaxQueued) {
+  // The session's word to our game: held through a burst or a loading
+  // screen (consistency::Admit), lost only by a game that stopped taking it.
+  if (Runtime::Get().Takes(m_inbound.size(), kMaxQueued)) {
     m_inbound.push_back({std::move(message), net::NowUs()});
   } else {
     ++m_overflows;
+    ++m_inboundDropped;
     m_inboundLost = true;
   }
 }
@@ -246,6 +252,7 @@ void Combat::EndSession() {
     m_paints.clear();
     m_ownCars.clear();
     m_overflows = 0;
+    m_inboundDropped = 0;
     m_inboundLost = false;
   }
   SetRules({});
@@ -274,6 +281,13 @@ void Combat::Queue(proto::Message message) {
 
 Combat::Overflows Combat::TakeOverflows() {
   std::lock_guard _(m_lock);
-  return {.dropped = std::exchange(m_overflows, 0), .inbound = std::exchange(m_inboundLost, false)};
+  const auto inbound = std::exchange(m_inboundDropped, 0);
+  const auto dropped = std::exchange(m_overflows, 0);
+  std::string which;
+  if (inbound)
+    which = std::format("combat inbound {}", inbound);
+  if (dropped > inbound)
+    which += std::format("{}combat {}", which.empty() ? "" : ", ", dropped - inbound);
+  return {.dropped = dropped, .inbound = std::exchange(m_inboundLost, false), .which = which};
 }
 } // namespace tandem::plugin

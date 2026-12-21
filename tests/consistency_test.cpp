@@ -19,6 +19,21 @@
 using namespace std::chrono_literals;
 using namespace tandem;
 
+TEST_CASE("a game thread's queue holds a burst and a loading screen, never a game gone") {
+  using consistency::Admit;
+  // Under its cap: always, even from a game that stopped.
+  CHECK(Admit(0, 256, 60'000'000, false));
+  CHECK(Admit(255, 256, 60'000'000, false));
+  // Past it: while the game takes them (ticked within 2 s) or is held.
+  CHECK(Admit(256, 256, 0, false));
+  CHECK(Admit(1054, 1024, 16'000, false));        // pair-listen-far's burst
+  CHECK(Admit(4000, 1024, 30'000'000, true));     // a long loading screen
+  CHECK_FALSE(Admit(256, 256, 2'000'000, false)); // stopped, not held
+  // Never past 16 times the cap.
+  CHECK(Admit(256 * 16 - 1, 256, 0, true));
+  CHECK_FALSE(Admit(256 * 16, 256, 0, true));
+}
+
 TEST_CASE("digests: the same state hashes the same, any change shows") {
   std::map<proto::NpcId, proto::NpcSpawn> npcs{{1, {.npc = 1, .record = 10}},
                                                {2, {.npc = 2, .record = 20}}};

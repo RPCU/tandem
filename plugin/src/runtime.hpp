@@ -848,10 +848,33 @@ public:
   // (a restarted host numbers its NPCs from 1 again), and NPC tracks go so
   // the next session's states are not refused as older.
   void ResetSession();
-  // Events dropped because a queue was full (the game was not taking them,
-  // e.g. behind a long loading screen); the scripts' checks then put the
+  // Events dropped because a queue was full (the game was not taking them:
+  // past consistency::Admit), by queue; the scripts' checks then put the
   // proxies right. Read and cleared by the net thread.
-  std::uint32_t TakeOverflows();
+  struct Overflows {
+    std::uint32_t dropped{};
+    std::string which; // "npc events 30, street events 2"
+  };
+  Overflows TakeOverflows();
+  // consistency::Admit for a queue the game thread drains, at `depth` of
+  // its cap: may it take one more (the game taking them, or held)? Any
+  // thread, no lock (Combat's inbound too).
+  bool Takes(std::size_t depth, std::size_t cap) const;
+  // The game thread's queues that count a drop (Overflow).
+  enum class Lost : std::uint8_t {
+    RemoteShots,
+    PlayerHits,
+    NpcEvents,
+    HackEvents,
+    Breaches,
+    Objects,
+    PropPushes,
+    StreetOut,
+    StreetEvents,
+    WheelsOut,
+    WheelsEvents,
+    Count,
+  };
 
   // Frame cost (perf.hpp): the deepest each queue was when taken, since the
   // last report (and reset); a report asked for (tools/game.sh cmd perf),
@@ -1131,7 +1154,13 @@ private:
   std::map<proto::NpcId, proto::NpcSpawn> m_sharedNpcs;
   std::map<proto::PlayerId, proto::PlayerInfo> m_roster;
   std::optional<std::uint8_t> m_epochRequest;
-  std::uint32_t m_overflows{};
+  std::array<std::uint32_t, static_cast<std::size_t>(Lost::Count)> m_lost{}; // m_lock
+  // A game-thread queue at `depth` takes one more (consistency::Admit: its
+  // cap, past it while the game takes them or is held); else counted for
+  // `queue`. Under m_lock.
+  bool Admit(std::size_t depth, std::size_t cap, Lost queue);
+  // An outbox the net thread drains every pass: its cap alone; else counted.
+  bool Room(std::size_t depth, std::size_t cap, Lost queue);
   std::array<std::uint32_t, kQueues> m_queueMax{};      // m_lock
   void NoteDepth(std::size_t queue, std::size_t depth); // under m_lock
   std::atomic<bool> m_perfReport{false};

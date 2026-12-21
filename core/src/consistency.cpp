@@ -422,4 +422,11 @@ FaultyLink::Action FaultyLink::Decide(const proto::Message &message) {
   }
   return Action::Send;
 }
+bool Admit(std::size_t depth, std::size_t cap, std::uint64_t sinceTickUs, bool held) {
+  if (depth < cap)
+    return true;
+  if (depth >= cap * kHeldFactor)
+    return false;
+  return held || sinceTickUs < kTakingUs;
+}
 } // namespace tandem::consistency
