@@ -96,6 +96,20 @@ struct TandemCombatRules : Red::IScriptable {
   static bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t missesInARow) {
     return combat::OwnerDecidesGrab(ownerGrabOn, puppetHasCapsule, missesInARow);
   }
+  // The owner: a hit on a remote V's puppet as a boss's pair sees it
+  // (combat::OwnersPairHit): 0 not the pair's, 1 the grab, 2 a blow of ours.
+  static std::int32_t OwnersPairHit(bool grab, bool heldByOurPair) {
+    return static_cast<std::int32_t>(combat::OwnersPairHit(grab, heldByOurPair));
+  }
+  // A proxy's own hit on our V kept: its paired grab's, a blow only of one
+  // handed to us (combat::KeepsPairBlow).
+  static bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDecided) {
+    return combat::KeepsPairBlow(onOurV, ourVGrabbed, grabAttack, ownerDecided);
+  }
+  // Our V out of a boss's pair now (combat::LeavesPair).
+  static bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot) {
+    return combat::LeavesPair(age, up, ownerDecided, ownerInWorkspot);
+  }
   // A stage of a proxy's own hit run here (combat::RunsProxyHitStage): 0
   // damage, 1 hit reaction, 2 status effects and returned damage.
   static bool RunsProxyHitStage(std::int32_t stage, bool onOurV, bool ourVGrabbed, bool defended) {
@@ -160,6 +174,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(OnlyTargetsGameLands);
   RTTI_METHOD(OwnersGrab);
   RTTI_METHOD(OwnerDecidesGrab);
+  RTTI_METHOD(OwnersPairHit);
+  RTTI_METHOD(KeepsPairBlow);
+  RTTI_METHOD(LeavesPair);
   RTTI_METHOD(RunsProxyHitStage);
   RTTI_METHOD(ReportOf);
   RTTI_METHOD(ForwardsEffectOf);

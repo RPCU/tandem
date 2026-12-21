@@ -41,12 +41,11 @@ public class TandemGrabs {
   // V is in its half (any workspot), until m_watchUntil.
   private let m_watchNpc: Uint32;
   private let m_watchUntil: Float;
-  // The grab that holds our V (its NPC, since when), until V leaves its
-  // workspot: how it let V go is said (boss-grab-owner 2026-12-21: no blow
-  // came on our game, and our V was left down at 0 health for the next
-  // scenarios).
+  // Our V in a boss's pair: the NPC whose grab its owner decided (0: none),
+  // since when, and whether we asked it out (Pair).
   private let m_pairNpc: Uint32;
   private let m_pairSince: Float;
+  private let m_pairOut: Bool;
 
   public static func HeldSlots() -> Int32 {
     return 8;
@@ -84,7 +83,7 @@ public class TandemGrabs {
   }
 
   // Every frame (Shots.Tick): what the AI's attacks (Threats.reds) and the
-  // damage pipeline (OwnsHit) queued, then each grab still waiting.
+  // damage pipeline (PairHit) queued, then each grab still waiting.
   public func Tick(system: ref<TandemSystem>, now: Float) -> Void {
     let attacks = TandemFight.TakeHandedAttacks();
     for attack in attacks {
@@ -112,7 +111,7 @@ public class TandemGrabs {
     }
     this.Disarm(system, now);
     this.EndPairs(now);
-    this.Watched(now);
+    this.Watched(system, now);
   }
 
   // A grab of ours starts at a puppet: armed for our sweep, or handed at
@@ -142,7 +141,7 @@ public class TandemGrabs {
     TandemNative.LogDebug(s"grabs: npc \(npc)'s \(TandemNames.Of(attack.action)) at player \(player)'s puppet: its capsule on, our sweep decides");
   }
 
-  // Its hit found the puppet's capsule (OwnsHit, the damage pipeline).
+  // Its hit found the puppet's capsule (PairHit, the damage pipeline).
   private func Landed(attack: TandemHandedAttack) -> Void {
     let i = this.Pending(attack.npc, attack.target);
     if i >= 0 {
@@ -345,21 +344,88 @@ public class TandemGrabs {
     this.m_watchUntil = now + TandemGrabs.WatchSeconds();
   }
 
-  // Our V out of the pair a grab held it in: its health and life then.
-  private func LetGo(now: Float) -> Void {
+  // Our V in a boss's pair (in a workspot, playing its sync animation):
+  // since when, and the NPC whose grab its owner decided (0: a pair played
+  // here alone). Taken out of it when combat::LeavesPair says (no longer
+  // up, the owner's NPC out of its workspot, past 20 s); how it left is
+  // said once.
+  // script logic: it gathers the engine's word (the workspot, the revive,
+  // the owner's NpcAnim) for combat::LeavesPair, which decides, and acts.
+  private func Pair(system: ref<TandemSystem>, now: Float) -> Void {
     let player = GetPlayer(this.m_game);
-    if this.m_pairNpc == 0u || !IsDefined(player) || GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(player) {
+    if !IsDefined(player) {
       return;
     }
+    let spots = GameInstance.GetWorkspotSystem(this.m_game);
+    let inSpot = spots.IsActorInWorkspot(player);
+    let info = inSpot ? spots.GetExtendedInfo(player) : null;
+    let paired = IsDefined(info) && info.playingSyncAnim;
+    if !paired {
+      if this.m_pairSince > 0.0 {
+        this.SayLetGo(player, now, inSpot ? "its pair over, still in a workspot" : "out of the pair's workspot");
+      }
+      return;
+    }
+    if this.m_pairSince <= 0.0 {
+      this.m_pairSince = now;
+    }
+    let revive = system.Revive();
+    let up = !IsDefined(revive) || !revive.IsDown();
+    let npcs = system.Npcs();
+    let anims = IsDefined(npcs) ? npcs.Anims() : null;
+    let ownerIn = this.m_pairNpc != 0u && IsDefined(anims) && anims.OwnerInWorkspot(this.m_pairNpc);
+    if this.m_pairOut || !TandemCombatRules.LeavesPair(now - this.m_pairSince, up, this.m_pairNpc != 0u, ownerIn) {
+      return;
+    }
+    this.m_pairOut = true;
+    spots.StopInDevice(player);
+    let shed = TandemGrabs.ShedVictimEffects(player);
+    let why = !up ? "our V is no longer up" : this.m_pairNpc != 0u && !ownerIn ? "its owner's NPC is out of its workspot" : "past the longest pair";
+    TandemNative.Log(s"grabs: our V taken out of its pair (npc \(this.m_pairNpc), \(FloatToStringPrec(now - this.m_pairSince, 1)) s): \(why); \(shed) grab effect(s) off it");
+  }
+
+  // Our V out of the pair: its health and life then.
+  private func SayLetGo(player: ref<PlayerPuppet>, now: Float, how: String) -> Void {
     let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
     let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
     let vitals = IsDefined(psm) ? psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vitals) : -1;
-    TandemNative.Log(s"grabs: npc \(this.m_pairNpc)'s pair let our V go after \(FloatToStringPrec(now - this.m_pairSince, 1)) s: health \(RoundF(health)) %, vitals \(vitals), dead \(player.IsDead())");
+    TandemNative.Log(s"grabs: npc \(this.m_pairNpc)'s pair let our V go after \(FloatToStringPrec(now - this.m_pairSince, 1)) s (\(how)): health \(RoundF(health)) %, vitals \(vitals), dead \(player.IsDead())");
     this.m_pairNpc = 0u;
+    this.m_pairSince = 0.0;
+    this.m_pairOut = false;
   }
 
-  private func Watched(now: Float) -> Void {
-    this.LetGo(now);
+  // The effects a boss's grab puts on its victim that outlive the pair on
+  // a V that gets up: Cerberus's (CerberusGrabAttackEffect01 and Back,
+  // no duration, a stat group of Health x0 and ForceKill: vanilla's V dies
+  // under it; a co-op V got up with 0 points under a full bar, every hit a
+  // kill, boss-cerberus 2026-12-21), the animals' boss's and Sasquatch's
+  // (SasquatchGrabAttackEffect, its blows). Taken off as the pair lets our
+  // V go, as it gets up and at a test reset: how many were on.
+  public static func ShedVictimEffects(player: ref<PlayerPuppet>) -> Int32 {
+    if !IsDefined(player) {
+      return 0;
+    }
+    let effects = [t"BaseStatusEffect.CerberusGrabAttackEffect01", t"BaseStatusEffect.CerberusGrabAttackEffectBack", t"BaseStatusEffect.ForceKill", t"BaseStatusEffect.SasquatchGrabAttackEffect"];
+    let shed = 0;
+    for effect in effects {
+      if StatusEffectSystem.ObjectHasStatusEffect(player, effect) {
+        StatusEffectHelper.RemoveStatusEffect(player, effect);
+        shed += 1;
+      }
+    }
+    return shed;
+  }
+
+  // A grab its owner decided holds our V (or is about to): its proxy's own
+  // blows are dropped, the owner's come as hits (combat::KeepsPairBlow).
+  // job thread safe: it reads two fields the tick writes
+  public func Decided(npc: Uint32) -> Bool {
+    return npc != 0u && (npc == this.m_pairNpc || npc == this.m_watchNpc);
+  }
+
+  private func Watched(system: ref<TandemSystem>, now: Float) -> Void {
+    this.Pair(system, now);
     if this.m_watchNpc == 0u {
       return;
     }
@@ -367,7 +433,6 @@ public class TandemGrabs {
     if IsDefined(player) && GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(player) {
       TandemNative.Log(s"grabs: npc \(this.m_watchNpc)'s grab, decided on its owner's game, holds our V");
       this.m_pairNpc = this.m_watchNpc;
-      this.m_pairSince = now;
       this.m_watchNpc = 0u;
       return;
     }
@@ -377,16 +442,17 @@ public class TandemGrabs {
     }
   }
 
-  // The damage pipeline (its jobs), a hit on a remote V's puppet: a grab of
-  // ours that found its capsule (queued: the tick hands it over) or a blow
-  // of the pair it holds (that V's game deals its own pair's blows:
-  // Combat.reds PairedBlow). Neither is sent as a hit.
+  // The damage pipeline (its jobs), a hit on a remote V's puppet, as a
+  // pair of ours sees it (combat::OwnersPairHit): 1 a grab of ours that
+  // found its capsule (queued: the tick hands it over; never sent as a hit),
+  // 2 a blow of the pair it holds (sent to that V's game as a hit, damage
+  // over time too: the owner decides the pair's blows), 0 neither.
   // job thread safe: it reads the hit and fixed slots, and queues (a native)
-  public static func OwnsHit(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+  public static func PairHit(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Int32 {
     let by = hitEvent.attackData.GetInstigator();
     let target = hitEvent.target;
     if !IsDefined(by) || !IsDefined(target) {
-      return false;
+      return 0;
     }
     let definition = hitEvent.attackData.GetAttackDefinition();
     // No conditional's null into a wref (re.md §13.406).
@@ -398,18 +464,22 @@ public class TandemGrabs {
     if !IsDefined(effect) {
       TandemNative.LogDebug(s"grabs: a hit by \(EntityID.ToDebugStringDecimal(by.GetEntityID())) on puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())): attack \(IsDefined(record) ? TandemNames.Of(record.GetID()) : "none"), no game effect");
     }
+    let grab = false;
     if IsDefined(effect) {
-      let grab = TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag());
-      // Which effect's hits reach a puppet (boss-grab-owner: a grab of ours
-      // missed with its capsule on, 2026-12-21; whether its hit came at all).
-      TandemNative.LogDebug(s"grabs: a hit by \(EntityID.ToDebugStringDecimal(by.GetEntityID())) on puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())): effect \(NameToString(effect.EffectName())) \(NameToString(effect.EffectTag())) (a grab \(grab))");
-      if grab {
-        TandemFight.QueueGrabLanded(by.GetEntityID(), target.GetEntityID());
-        return true;
-      }
+      grab = TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag());
     }
     let shots = TandemShots.Of(game);
     let grabs = IsDefined(shots) ? shots.Grabs() : null;
-    return IsDefined(grabs) && grabs.HeldBy(target.GetEntityID(), by.GetEntityID());
+    let held = IsDefined(grabs) && grabs.HeldBy(target.GetEntityID(), by.GetEntityID());
+    let kind = TandemCombatRules.OwnersPairHit(grab, held);
+    if IsDefined(effect) {
+      // Which effect's hits reach a puppet (boss-grab-owner: a grab of ours
+      // missed with its capsule on, 2026-12-21; whether its hit came at all).
+      TandemNative.LogDebug(s"grabs: a hit by \(EntityID.ToDebugStringDecimal(by.GetEntityID())) on puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())): effect \(NameToString(effect.EffectName())) \(NameToString(effect.EffectTag())) (a grab \(grab), our pair's blow \(kind == 2))");
+    }
+    if kind == 1 {
+      TandemFight.QueueGrabLanded(by.GetEntityID(), target.GetEntityID());
+    }
+    return kind;
   }
 }

@@ -326,6 +326,38 @@ TEST_CASE("a boss's grab at a puppet is decided by its owner's sweep, once") {
   CHECK_FALSE(combat::OwnerDecidesGrab(true, false, 0));
 }
 
+TEST_CASE("a boss's pair: its owner decides the blows, our V leaves it with the owner's") {
+  using combat::PairHit;
+  // The owner: the grab's own hit is queued (that V's game makes the grab),
+  // a blow of our pair on the puppet is sent, any other hit is not the pair's.
+  CHECK(combat::OwnersPairHit(true, false) == PairHit::Grab);
+  CHECK(combat::OwnersPairHit(true, true) == PairHit::Grab);
+  CHECK(combat::OwnersPairHit(false, true) == PairHit::Blow);
+  CHECK(combat::OwnersPairHit(false, false) == PairHit::None);
+
+  // The guest: a grab handed to us (its owner cannot pair the puppet) plays
+  // all here, blows included; one its owner decided keeps only the grab.
+  CHECK(combat::KeepsPairBlow(true, true, false, false));
+  CHECK(combat::KeepsPairBlow(true, true, true, false));
+  CHECK(combat::KeepsPairBlow(true, true, true, true));
+  CHECK_FALSE(combat::KeepsPairBlow(true, true, false, true));
+  CHECK_FALSE(combat::KeepsPairBlow(false, true, true, false));
+  CHECK_FALSE(combat::KeepsPairBlow(true, false, false, false));
+
+  // Out of the pair: no longer up, at once; past the owner's longest pair.
+  CHECK(combat::LeavesPair(0.f, false, false, false));
+  CHECK(combat::LeavesPair(0.f, false, true, true));
+  CHECK(combat::LeavesPair(combat::kPairMax + 0.01f, true, false, false));
+  CHECK_FALSE(combat::LeavesPair(combat::kPairMax, true, false, false));
+  // Decided by its owner: with the owner's NPC out of its workspot, after the
+  // grace (its word that it went in may come after our V's).
+  CHECK(combat::LeavesPair(combat::kPairGrace + 0.01f, true, true, false));
+  CHECK_FALSE(combat::LeavesPair(combat::kPairGrace, true, true, false));
+  CHECK_FALSE(combat::LeavesPair(5.f, true, true, true));
+  // A pair played here alone (handed): its own end, or the longest one.
+  CHECK_FALSE(combat::LeavesPair(5.f, true, false, false));
+}
+
 TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {
   // The boss's grab blows while our V is held in its workspot (boss-animals).
   CHECK(combat::KeepsProxyHit(true, true));

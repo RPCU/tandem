@@ -233,6 +233,36 @@ GrabStep OwnersGrab(bool ownerDecides, bool landed, float age);
 // Whether the owner's sweep decides a boss's grab at this puppet.
 bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t missesInARow);
 
+// The NPC's owner: a hit of an NPC we run on a remote V's puppet, as a
+// boss's pair sees it. `grab`: its attack is one OnlyTargetsGameLands (the
+// grab's own sweep found the puppet's capsule): queued as landed, never
+// sent (that V's game makes the grab: OwnersGrab). `heldByOurPair`: a pair
+// of ours holds that puppet with that NPC: one of the pair's blows (the
+// ticks of the grab's effect on the puppet, damage over time), sent to that
+// V's game as a hit like any other of ours (PlayerHit, computed here),
+// damage over time or not: the owner decides the pair's blows, that V's
+// game drops its proxy's own (KeepsPairBlow; boss-grab-owner 2026-12-21:
+// both blows were kept here and none reached that V).
+enum class PairHit : std::uint8_t { None, Grab, Blow };
+PairHit OwnersPairHit(bool grab, bool heldByOurPair);
+
+// Guest: a proxy's own hit on our V kept (KeepsProxyHit: in its paired
+// grab). Of a grab its owner decided (kShotAtLanded) only the grab itself
+// (it starts our V's half): the pair's blows are the owner's, sent as hits.
+bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDecided);
+
+// Guest: our V playing its half of a boss's pair (in a workspot, its sync
+// animation) is taken out of it (the workspot's own way out) when it is no
+// longer up (the pair's last blow, Cerberus's ForceKill: the session's down
+// or out takes over, never reached while the pair's workspot held our V,
+// boss-cerberus 2026-12-21), when the pair its owner decided is over there
+// (the owner's NPC out of its workspot, kPairGrace s on: boss-grab-owner
+// 2026-12-21, our V held 16 s past the owner's end), or past kPairMax
+// (the owner's own end of a pair, Grabs.reds HeldSeconds).
+inline constexpr float kPairGrace = 1.0f;
+inline constexpr float kPairMax = 20.0f;
+bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot);
+
 // The stages of our damage pipeline (final.reds 175300 ProcessPipeline) a
 // proxy's own hit runs past its defence: the block, parry or dodge is our
 // game's to decide (PreProcess), told to the owner

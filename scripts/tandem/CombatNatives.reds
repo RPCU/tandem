@@ -214,6 +214,16 @@ public native class TandemCombatRules extends IScriptable {
   // (owner_grab on, the puppet carries V's capsule, fewer than 3 misses in a
   // row).
   public static native func OwnerDecidesGrab(ownerGrabOn: Bool, puppetHasCapsule: Bool, missesInARow: Int32) -> Bool
+  // The NPC's owner: a hit on a remote V's puppet as a boss's pair sees it:
+  // 0 not the pair's, 1 the grab (queued, not sent), 2 a blow of our pair
+  // (sent to that V's game as a hit).
+  public static native func OwnersPairHit(grab: Bool, heldByOurPair: Bool) -> Int32
+  // Guest: a proxy's own hit on our V kept: its paired grab's; of a grab its
+  // owner decided, the grab alone (the blows are the owner's).
+  public static native func KeepsPairBlow(onOurV: Bool, ourVGrabbed: Bool, grabAttack: Bool, ownerDecided: Bool) -> Bool
+  // Guest: our V out of a boss's pair now: no longer up, the pair its owner
+  // decided over there (its NPC out of its workspot after 1 s), or past 20 s.
+  public static native func LeavesPair(age: Float, up: Bool, ownerDecided: Bool, ownerInWorkspot: Bool) -> Bool
   // Guest: a stage of a proxy's own hit run here (0 damage, 1 hit reaction,
   // 2 status effects and returned damage): all for a paired grab's blow;
   // else no damage nor effects, and on our V a reaction only once defended.
