@@ -245,6 +245,7 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   // inherits what its V is near, regions.md §7).
   m_world->Forget();
   m_holding = false;
+  m_scene.holding = false;
   m_rejoinAtUs = nowUs + static_cast<std::uint64_t>(m_random.Between(2.f, 4.f) * 1e6f);
   // With a grace time, a vanished game is back past the timeout (away first).
   if (!goodbye && m_options.timing.grace.count() > 0)
@@ -284,6 +285,7 @@ void Game::LoadSave() {
   // on foot, empty-handed). Our ids go on counting.
   m_world->Forget();
   m_holding = false;
+  m_scene.holding = false;
   m_streets.Rejoined();
   m_social.Rejoined();
   Outbox out;
@@ -798,6 +800,7 @@ void Game::Step(std::chrono::milliseconds wait) {
           m_coverage.Hit("regions.guest-boss");
         if (hold != m_holding) {
           m_holding = hold;
+          m_scene.holding = hold;
           m_endpoint->SetRegionHold(hold);
           if (hold)
             m_coverage.Hit("regions.hold");

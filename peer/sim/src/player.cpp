@@ -1472,11 +1472,11 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   }
   // A guest that bursts (chaos, companion) fires in the air near its
   // partner twice, 8 s and 20 s on (its link holds by then: a noise goes
-  // only to games linked with ours), where the host's game runs the area
-  // (not while ours holds it: a boss of our world), and the host's
+  // only to games linked with ours), not while our region is held (a boss
+  // of our world up: the host runs nothing near us), and the host's
   // civilians within 60 m hear and report it (Crime: the every-type gate).
   if (const auto *partner = scene.Partner();
-      m_persona.burst && m_bursts < 2 && scene.self != scene.host && !scene.ownsArea && partner &&
+      m_persona.burst && m_bursts < 2 && scene.self != scene.host && !scene.holding && partner &&
       partner->Present() && m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
       m_self.place == p::Place::City && Distance(partner->position, m_body.position) < 40.f) {
     if (m_burstAtUs == 0) {
@@ -1562,7 +1562,22 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   // straight into it once at 20 m/s, a parked one within 90 m first, 15 s
   // at most, its drive kept that long; another if that one became ours or went (Move; TrafficHit:
   // the every-type gate).
+  // (One within 70 m of the partner first: the host hands a car to us only
+  // when its own V is 80 m from it, traffic.md, "Hand-over".)
   const auto ramMark = [&]() -> const SeenCar * {
+    const SeenCar *best = nullptr;
+    if (const auto *partner = scene.Partner()) {
+      float within = 70.f;
+      for (const auto &[id, car] : scene.traffic)
+        if (!car.ours && !(car.flags & p::kTrafficDestroyed) &&
+            Distance(car.position, partner->position) < within &&
+            Distance(car.position, m_body.position) < 90.f) {
+          within = Distance(car.position, partner->position);
+          best = &car;
+        }
+    }
+    if (best)
+      return best;
     const auto *parked = NearCar(scene, 90.f, true);
     return parked ? parked : NearCar(scene, 90.f);
   };
