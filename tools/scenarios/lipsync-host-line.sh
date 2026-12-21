@@ -7,6 +7,9 @@
 ensure join scene_replay=on
 # The host 1.2 m ahead of our V, still and upright, facing it: its face
 # fills the frames below (--mode front alone sways 2 m and crouches).
+# The same line as lipsync-voice-tone: a line heard here in the last 30 s is not
+# voiced again (presence::HeardLines), so one run just after the other waits.
+pause 31
 peer host --mode front --ahead 1.2 --body male --story tools/scenarios/lipsync-host-line.story
 expect 'in the session as player' 30
 expect "scene: the host's scene begins \(play 1, tier 4" 20

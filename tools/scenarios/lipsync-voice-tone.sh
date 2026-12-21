@@ -4,6 +4,9 @@
 # the other voice (`--voice female`, Appearance.voice): the voice and the
 # clip follow the voice tone (lipsync::SpeakingVoice, scene-replay.md §5).
 ensure join scene_replay=on
+# The same line as lipsync-host-line: a line heard here in the last 30 s is not
+# voiced again (presence::HeardLines), so one run just after the other waits.
+pause 31
 peer host --mode front --ahead 1.2 --body male --voice female --story tools/scenarios/lipsync-host-line.story
 expect 'in the session as player' 30
 expect_peer 'our look: random .*, female voice' 10
