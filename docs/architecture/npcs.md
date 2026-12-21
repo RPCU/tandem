@@ -729,7 +729,7 @@ and frame. Same message and wire form; the receiving side is unchanged.
 | What | The game's event (wrapped: reads, calls, queues) | Under it |
 | --- | --- | --- |
 | high-level, upper-body, stance | `NPCStatesComponent.ChangeHighLevelState`, `ChangeUpperBodyState`, `ChangeStanceState`: every script path ends there (engine-knowledge §13.21, the states' entry points) | the 2 s poll |
-| item in the right hand | `NPCPuppet.OnItemAddedToSlot`, `OnItemRemovedFromSlot` (slot `WeaponRight`) | the 2 s poll |
+| item in the right hand | `NPCPuppet.OnItemAddedToSlot`, `OnItemRemovedFromSlot` (slot `WeaponRight`); an item can leave with no slot event (a crowd's prop, a ganger's pistol: traffic-host 2026-12-21), so a held one's slot is read 4 Hz until it leaves (`by the hand read`) | the 2 s poll |
 | workspot (resource) | `ScriptedPuppet.OnWorkspotStartedEvent`, `OnWorkspotFinishedEvent`; read again 0.25 s later (the instance map may fill after the event) | the 2 s poll |
 | what a body comes into the world with (an attach writes the blackboard's states, no state event; a pooled rider attached again comes as Stand) | `NPCPuppet.OnGameAttached` (`Attitudes.reds`: the same queue, attached, `cls` `attach`) | the 2 s poll |
 | workspot entry | none (the workspot's own sequence) | the 2 s poll only |
@@ -746,7 +746,7 @@ and frame. Same message and wire form; the receiving side is unchanged.
   `npc anims: poll caught a change the events missed: npc N stance 3 -> 1 (K missed so far)`.
 - The command `npc anims` counts the changes sent by what found them:
   `first`, `by events` (with the events taken per kind), `settled`,
-  `by the target read`, `polled`, `missed M (S of them states)`. Each
+  `by the target read`, `by the hand read`, `polled`, `missed M (S of them states)`. Each
   event's change is a debug line:
   `npc anims: event (stance): npc N stance 3 -> 1`.
 - Scenario `npcs-anims-events` (a fighting ganger: an event line for the
