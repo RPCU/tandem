@@ -6,13 +6,12 @@ ensure host
 # right, a sprint 14 m ahead): PILOT_AT, a fixture or "X Y Z [YAW]", by
 # default 6 m east of test-field, where walk-square's square passed in game
 # (proof-loss-cover 2026-12-21; street.pilot's header). Not niwaki-plaza: a
-# double bench 2 to 4 m north-east of its marker stopped the first walk
-# 6.2 m short (2026-12-21, both with the mock V ahead and beside). A real
+# double bench stands 2 to 4 m north-east of its marker. A real
 # street recording moves our V beside its own start instead.
 at "${PILOT_AT:-$(spot test-field | awk '{ print $1 + 6, $2, $3, $4 }')}"
 # A real V walking the streets (recordings/play/street.tplay), else one
 # moving with ours 4.2 m to its side (never on its way).
-play street --mode mirror --offset -3,3,0 --body female
+play street --mode mirror --offset 3,-3,0 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'controller handed to the engine' 20
 # Our own V walks, jogs, sprints and crouches by the virtual pad, each

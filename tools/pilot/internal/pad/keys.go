@@ -261,7 +261,12 @@ func (d *KeyDevice) Stick(s Stick, x, y float64) error {
 		return nil
 	}
 	d.left = [2]float64{x, y}
-	const past = 1.0 / 3
+	// The keys follow the direction, not the size: a slow diagonal
+	// (0.45 long, 0.32 on each axis) must still move.
+	const past, rest = 1.0 / 3, 0.05
+	if size := math.Hypot(x, y); size > rest {
+		x, y = x/size, y/size
+	}
 	var first error
 	keep := func(err error) {
 		if err != nil && first == nil {
