@@ -273,7 +273,9 @@ area and nobody else speaks for it (`PropStates` ten times a second,
 `PropRest` once still for 0.5 s), else it goes to the prop's speaker or
 the area's owner (`PropPush`), whose game moves its own and says it (a
 push on a prop it never met, a real game's street prop, finds it where the
-pusher's stood, as a real game's body), or refuses it as the script does
+pusher's stood, as a real game's body; along the ground only, the mock having
+no floor: the pusher's fall followed rested ours under the street, which the
+real host's body then fell through, soak-host 2026-12-22), or refuses it as the script does
 (`props::AnswerPush`: broken here, or `props::kMaxFollowed` of ours moving
 already); while its world stands still (its V out, on its death screen,
 or 1.5 to 2.5 s of loading after a travel or a save load) it answers late
