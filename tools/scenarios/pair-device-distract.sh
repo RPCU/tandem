@@ -1,6 +1,7 @@
 # Two games: our V (the host) distracts a vending machine with NPCs of both games near it; it glitches on both, the partner's copy plays our hack (marked "Hacked by" there), each game's own investigator (one per investigation spot, as vanilla) walks over, seen on both screens, and it ends on both at once
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # devices.md, "A device's quickhack, on every copy": the host's hack, the
 # partner's copy playing it from our puppet for its stimulus there; the
 # other side is pair-device-distract-guest.
