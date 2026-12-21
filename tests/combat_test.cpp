@@ -303,6 +303,19 @@ TEST_CASE("the melee grabs that find a player alone land only on their target's 
   CHECK_FALSE(combat::OnlyTargetsGameLands("", ""));
 }
 
+TEST_CASE("a proxy makes only the grabs its owner hands it") {
+  // Its own tree's grab at our V: refused (boss-cerberus 2026-12-21 10:02,
+  // the partner's proxy grabbed before its owner started any grab).
+  CHECK(combat::RefusesProxyGrab(true, true, false));
+  // The grab its owner decided or handed (Shots.reds Grab): made.
+  CHECK_FALSE(combat::RefusesProxyGrab(true, true, true));
+  // A proxy's other attacks run as before (their hits are dropped here).
+  CHECK_FALSE(combat::RefusesProxyGrab(true, false, false));
+  // An NPC we run grabs on its own: the owner's grab.
+  CHECK_FALSE(combat::RefusesProxyGrab(false, true, false));
+  CHECK_FALSE(combat::RefusesProxyGrab(false, false, false));
+}
+
 TEST_CASE("a boss's grab at a puppet is decided by its owner's sweep, once") {
   using combat::GrabStep;
   using combat::OwnersGrab;

@@ -206,6 +206,9 @@ public native class TandemCombatRules extends IScriptable {
   // alone, a puppet only by V's capsule (OwnersGrab). Handed to that V's
   // game (NpcShotAt, melee).
   public static native func OnlyTargetsGameLands(effectName: CName, effectTag: CName) -> Bool
+  // Guest: a grab a proxy's own behaviour tree starts is refused; it makes
+  // only the grabs its owner hands it (Shots.reds Grab).
+  public static native func RefusesProxyGrab(proxy: Bool, grab: Bool, handed: Bool) -> Bool
   // The NPC's owner: a boss's grab at a puppet, each tick until decided: 0
   // hand it to that V's game (landed here, or not ours to decide), 1 hold
   // (its sweep may still find the puppet's capsule), 2 drop (it missed).

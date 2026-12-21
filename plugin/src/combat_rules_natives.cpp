@@ -87,6 +87,11 @@ struct TandemCombatRules : Red::IScriptable {
     const char *tag = effectTag.ToString();
     return combat::OnlyTargetsGameLands(name ? name : "", tag ? tag : "");
   }
+  // Guest: a proxy's own grab refused, made only when its owner handed it
+  // (combat::RefusesProxyGrab).
+  static bool RefusesProxyGrab(bool proxy, bool grab, bool handed) {
+    return combat::RefusesProxyGrab(proxy, grab, handed);
+  }
   // The NPC's owner: a boss's grab at a puppet, each tick (combat::OwnersGrab):
   // 0 hand it to that V's game, 1 hold, 2 drop (it missed here).
   static std::int32_t OwnersGrab(bool ownerDecides, bool landed, float age) {
@@ -172,6 +177,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(KeepsProxyHit);
   RTTI_METHOD(InPairedGrab);
   RTTI_METHOD(OnlyTargetsGameLands);
+  RTTI_METHOD(RefusesProxyGrab);
   RTTI_METHOD(OwnersGrab);
   RTTI_METHOD(OwnerDecidesGrab);
   RTTI_METHOD(OwnersPairHit);

@@ -392,6 +392,16 @@ public abstract class TandemCombat {
     return TandemCombatRules.KeepsPairBlow(onOurV, grabbed, TandemCombat.IsGrabAttack(hitEvent), decided);
   }
 
+  // Said with a paired grab's blow kept here (PairedBlow): whose grab it is.
+  public static func PairedBlowOf(game: GameInstance, hitEvent: ref<gameHitEvent>) -> String {
+    let shots = TandemShots.Of(game);
+    let grabs = IsDefined(shots) ? shots.Grabs() : null;
+    if IsDefined(grabs) && grabs.Decided(TandemCombat.ProxyNpc(game, hitEvent.attackData.GetInstigator())) {
+      return "its owner's grab, made by its proxy here as handed";
+    }
+    return "dealt by its proxy here: the owner's game holds no pair with our puppet";
+  }
+
   // Guest: our V is in a proxy's paired grab for this hit of it
   // (combat::InPairedGrab): our V's workspot is tagged Grab, or the hit is
   // the grab itself (its attack named NPCGrabAttack: the Sasquatch
@@ -1229,7 +1239,7 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
       let had = TandemCombat.Health(game, hitEvent.target);
       wrappedMethod(hitEvent);
       let left = TandemCombat.Health(game, hitEvent.target);
-      TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(had) -> \(left) (a paired grab's blow, type \(EnumInt(hitEvent.attackData.GetAttackType())), dealt by its proxy here: the owner's game holds no pair with our puppet)");
+      TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(had) -> \(left) (a paired grab's blow, type \(EnumInt(hitEvent.attackData.GetAttackType())), \(TandemCombat.PairedBlowOf(game, hitEvent)))");
       return;
     }
     TandemCombat.DropProxyOwn(game, hitEvent);
