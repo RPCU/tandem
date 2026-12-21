@@ -157,8 +157,10 @@ inline constexpr std::size_t kDevicePage = 512;
 class Queue {
 public:
   explicit Queue(std::size_t most) : m_most(most) {}
-  // False: full, counted (TakeDropped).
-  bool Push(proto::Message message);
+  // False: full, counted (TakeDropped). `pastCap`: the caller's
+  // consistency::Admit takes it past the cap (a burst, a loading screen).
+  bool Push(proto::Message message, bool pastCap = false);
+  std::size_t Most() const { return m_most; }
   // The oldest `most`, in order; the rest wait.
   std::vector<proto::Message> Take(std::size_t most);
   std::size_t Size() const { return m_items.size(); }

@@ -558,6 +558,10 @@ TEST_CASE("the device queues: thousands of answers at a load go through, a page 
   CHECK_FALSE(small.Push(proto::DeviceState{.entity = 4}));
   CHECK(small.TakeDropped() == 1);
   CHECK(small.TakeDropped() == 0);
+  // Past its cap when the caller's consistency::Admit takes it.
+  CHECK(small.Push(proto::DeviceState{.entity = 5}, true));
+  CHECK(small.Size() == 2);
+  CHECK(small.TakeDropped() == 0);
 }
 
 TEST_CASE(

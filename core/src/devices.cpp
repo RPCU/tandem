@@ -61,8 +61,8 @@ bool Turned(bool controlled, bool attitudeChanged, bool questForced, bool questF
   return controlled || (attitudeChanged && (!questForced || questFriendly));
 }
 
-bool Queue::Push(proto::Message message) {
-  if (m_items.size() >= m_most) {
+bool Queue::Push(proto::Message message, bool pastCap) {
+  if (m_items.size() >= m_most && !pastCap) {
     ++m_dropped;
     return false;
   }
