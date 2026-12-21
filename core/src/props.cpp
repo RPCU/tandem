@@ -83,7 +83,7 @@ PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool fu
 }
 
 PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, Uncounted next,
-                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke) {
+                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke, bool brokeEarlier) {
   if (part < 0)
     return PartHere::Absent;
   if (part < std::max(solid, 0) + std::max(pieces, 0))
@@ -102,7 +102,7 @@ PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, 
   case Uncounted::None:
     break;
   }
-  return broke && pieces <= 0 ? PartHere::Gone : PartHere::Absent;
+  return (broke || brokeEarlier) && pieces <= 0 ? PartHere::Gone : PartHere::Absent;
 }
 
 std::uint64_t ShieldUntil(bool held, std::uint64_t nowUs) {

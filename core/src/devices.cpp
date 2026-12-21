@@ -438,6 +438,9 @@ std::optional<std::uint64_t> Fractures::BrokeAt(std::uint64_t entity) const {
 }
 
 void Fractures::Clear() {
+  for (const auto &entry : m_parts)
+    if (m_earlier.size() < kMaxFracturedParts)
+      m_earlier.insert(entry.first.first);
   m_spots.clear();
   m_parts.clear();
   m_rate = comms::Limiter{kFractureBurst, kFracturesPerSecond};

@@ -423,6 +423,15 @@ TEST_CASE("another game's piece of a pole ours broke long since is gone here, no
   // No destruction component and no break of ours to explain it: a part
   // past the meshes names nothing here, a true mismatch.
   CHECK(props::PartHereOf(3, 3, 0, Uncounted::None, 0, never, false) == PartHere::Absent);
+  // pair-device-shortcircuit 2026-12-21: a lamp post the host broke in the
+  // session before (the new one forgot it), its debris gone, the partner's
+  // piece 4 of it: gone here too. Whole again (a reload mended it), it waits
+  // and then is none here as before: an earlier break is no session's to
+  // break again.
+  CHECK(props::PartHereOf(4, 2, 0, Uncounted::None, 0, never, false, true) == PartHere::Gone);
+  CHECK(props::PartHereOf(4, 2, 3, Uncounted::None, 0, never, false, true) == PartHere::Absent);
+  CHECK(props::PartHereOf(4, 2, 0, Uncounted::Whole, 0, never, false, true) == PartHere::Wait);
+  CHECK(props::PartHereOf(4, 2, 0, Uncounted::Whole, wait, never, false, true) == PartHere::Absent);
 }
 
 TEST_CASE("our instance of another game's prop takes no damage while held or put, nor a second "
