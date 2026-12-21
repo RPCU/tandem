@@ -14,6 +14,7 @@
 # Hill's mural, mq033) offers nothing either (§13.252).
 scene_at=${SCENE_AT:-vik-stool}
 viktor='scene 0xdc84f496178163ff victor_vector_default'
+ensure host
 at "${HOST_AT:-vik-garage}"
 partner_join
 # From before the partner's join: its game reaches Viktor's dialogue as its
