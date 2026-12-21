@@ -357,9 +357,12 @@ public class TandemNpcs {
   // The body whose melee hit last landed on our V, and when (LastMeleeBy).
   private let m_meleeBy: EntityID;
   private let m_meleeAt: Float;
-  // The attack records other games named that ours lacks, each logged once
-  // a session (Combat.reds AttackRecord).
+  // The attack records other games named that ours lacks and what stood in
+  // for each (pairs, one index), each logged once a session (Combat.reds
+  // AttackRecord; SessionStarted clears them). One record has two stand-ins
+  // (a shove, a bullet): "none" from a melee hit hid the bullet's line.
   private let m_standIns: array<TweakDBID>;
+  private let m_standInsBy: array<TweakDBID>;
   // Guest: the host's NPCs' melee hits on our V waiting for their proxy to
   // be drawn landing them (TandemFight.MeleeHold): the hit, its armour
   // penetration, when it runs.
@@ -505,6 +508,13 @@ public class TandemNpcs {
 
   public static func NearInterval() -> Float {
     return TandemNpcRules.NearInterval();
+  }
+
+  // A session started: each stand-in is said again in it (its fallback is
+  // the session's, read at its end and by the other players).
+  public func SessionStarted() -> Void {
+    ArrayClear(this.m_standIns);
+    ArrayClear(this.m_standInsBy);
   }
 
   public func Start(game: GameInstance) -> Void {
@@ -736,10 +746,18 @@ public class TandemNpcs {
   }
 
   public func NoteStandIn(attack: TweakDBID, standIn: TweakDBID) -> Void {
-    if ArrayContains(this.m_standIns, attack) || ArraySize(this.m_standIns) >= 64 {
+    let i = 0;
+    while i < ArraySize(this.m_standIns) {
+      if this.m_standIns[i] == attack && this.m_standInsBy[i] == standIn {
+        return;
+      }
+      i += 1;
+    }
+    if ArraySize(this.m_standIns) >= 64 {
       return;
     }
     ArrayPush(this.m_standIns, attack);
+    ArrayPush(this.m_standInsBy, standIn);
     TandemNative.Log(s"combat: attack \(TandemNames.Of(attack)) unknown here, stood in by \(TandemNames.Of(standIn)) (its damage: at most the sender's)");
     // A hit that names no attack (the mock player's) has nothing to stand
     // in for; a record this game lacks (a mod's) is the fallback.
