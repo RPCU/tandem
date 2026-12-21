@@ -25,6 +25,7 @@
 #include <cmath>
 #include <format>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -496,6 +497,37 @@ struct TandemPresence : Red::IScriptable {
   }
   static std::string Lay(const proto::Vec3 &position, const std::vector<proto::RagdollBody> &told,
                          Red::Handle<Red::ent::Entity> &entity) {
+    auto bodies = Told(position, told);
+    // A copy with fewer bodies (a dismembered one's ragdoll lacks its cut
+    // limb's): the told ones its bodies are, by their joints
+    // (presence::MatchBodies), else nothing set.
+    std::string why;
+    const auto ours = engine::ReadRagdoll(entity.GetPtr(), why);
+    if (!ours.empty() && ours.size() != bodies.size()) {
+      const auto keep = Matched(bodies, ours);
+      if (!keep)
+        return std::format("{} bodies told, the copy's ragdoll has {}: not matched by their joints",
+                           bodies.size(), ours.size());
+      std::vector<engine::RagdollBody> kept;
+      std::string dropped;
+      for (const auto i : *keep)
+        kept.push_back(bodies[i]);
+      for (std::size_t i = 0, a = 0; i < bodies.size(); ++i) {
+        if (a < keep->size() && (*keep)[a] == i)
+          ++a;
+        else
+          dropped += std::format(" {}", i);
+      }
+      log::Debug("corpse: a copy's ragdoll of {} bodies matched to its owner's {}, told bodies{} "
+                 "not in it",
+                 ours.size(), bodies.size(), dropped);
+      bodies = std::move(kept);
+    }
+    return engine::WriteRagdoll(entity.GetPtr(), bodies);
+  }
+  // The owner's told bodies in world space.
+  static std::vector<engine::RagdollBody> Told(const proto::Vec3 &position,
+                                               const std::vector<proto::RagdollBody> &told) {
     std::vector<engine::RagdollBody> bodies;
     bodies.reserve(told.size());
     for (const auto &b : told) {
@@ -514,7 +546,22 @@ struct TandemPresence : Red::IScriptable {
                         .k = q[2] * scale,
                         .r = norm > 0 ? q[3] * scale : 1.f});
     }
-    return engine::WriteRagdoll(entity.GetPtr(), bodies);
+    return bodies;
+  }
+  // Which told body each of the copy's is (presence::MatchBodies).
+  static std::optional<std::vector<std::size_t>>
+  Matched(const std::vector<engine::RagdollBody> &told,
+          const std::vector<engine::RagdollBody> &copy) {
+    const auto pose = [](const std::vector<engine::RagdollBody> &from) {
+      std::vector<presence::BodyPose> out;
+      out.reserve(from.size());
+      for (const auto &b : from)
+        out.push_back({b.x, b.y, b.z, b.i, b.j, b.k, b.r});
+      return out;
+    };
+    const auto owner = pose(told);
+    const auto ours = pose(copy);
+    return presence::MatchBodies(owner, ours);
   }
   // Every other game: how far the copy's ragdoll's bodies lie from its
   // owner's told ones, the worst of them, in metres; -1 when not readable.
@@ -534,16 +581,25 @@ struct TandemPresence : Red::IScriptable {
 
   // The worst distance between a told body and a ragdoll read, -1 when they
   // are not the same bodies.
+  // A copy with fewer bodies is measured on those matched (as laid).
   static float Worst(const proto::CorpsePose &corpse,
                      const std::vector<engine::RagdollBody> &bodies) {
-    if (bodies.empty() || bodies.size() != corpse.bodies.size())
+    if (bodies.empty() || bodies.size() > corpse.bodies.size())
       return -1.f;
+    const auto told = Told(corpse.position, corpse.bodies);
+    std::vector<std::size_t> keep(bodies.size());
+    for (std::size_t i = 0; i < keep.size(); ++i)
+      keep[i] = i;
+    if (bodies.size() != told.size()) {
+      const auto matched = Matched(told, bodies);
+      if (!matched)
+        return -1.f;
+      keep = *matched;
+    }
     float worst = 0.f;
     for (std::size_t i = 0; i < bodies.size(); ++i) {
-      const auto &told = corpse.bodies[i];
-      const float dx = bodies[i].x - (corpse.position.x + told.offset[0] / 100.f);
-      const float dy = bodies[i].y - (corpse.position.y + told.offset[1] / 100.f);
-      const float dz = bodies[i].z - (corpse.position.z + told.offset[2] / 100.f);
+      const auto &t = told[keep[i]];
+      const float dx = bodies[i].x - t.x, dy = bodies[i].y - t.y, dz = bodies[i].z - t.z;
       worst = std::max(worst, std::sqrt(dx * dx + dy * dy + dz * dz));
     }
     return worst;
