@@ -457,8 +457,12 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   wheel's hover fills (research §13.205): the action's area effect lists
   each NPC within its stimulus range (12 m for a vending machine). A
   replay, and our test command's hack, has no hover: it lists the living
-  NPCs that game has within that range of the device itself
-  (`ListInvestigators`, the list cleared first, no highlight) and runs the
+  NPCs that game runs within that range of the device itself, no proxy,
+  and of each squad only the nearest (`ListInvestigators`, core
+  `devices::ListedInvestigators`; the list cleared first, no highlight; the
+  rest of a squad only looks: two of one squad listed held each other's
+  lane to the one spot and neither walked, the host of
+  pair-device-distract-guest, 2026-12-21) and runs the
   action (`RunHack`, `RunPrimed`: 0.3 s later, core
   `devices::PrimeSeconds`: a distraction, a screen's glitch, a radio's
   noise). The wheel's hover sent as an event listed nobody, 4 NPCs 8 m off
@@ -804,7 +808,12 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   a nameless piece): the host's game got a pole the partner broke 150 m
   off and waited in silence, its log unable to say why (`pair-glass-far`,
   2026-12-21; on "not in our world" the scenario brings our V 40 m from it
-  and expects the waited replay).
+  and expects the waited replay). An entity that streams in already broken
+  by the session's record of its pieces (`Props.reds`: "broke this
+  session, whole here again: broken again"), before the queue's next try,
+  ends its wait with "which waited for us: fractured here already"; it
+  ended in silence (pair-glass-far, 2026-12-21: the pole's entity, the
+  same id, broken by that record 0.3 s after it streamed in).
 - **Threads**: the hooks (11 `OnPhysicalDestructionEvent` handlers, the
   spots system's notice) only queue (`TandemStreaming.QueuePoint`).
 - Tests: `tests/devices_test.cpp` ("fractures: …", "glass: …"),
@@ -949,9 +958,16 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   (`CanResolveStateChange`: IDLEFORCED). The partner's copy of camera
   510a1d9b9ee7f3b5 "locked" its V with follows false and said nothing
   (`pair-devices-camera-watch`, 2026-12-21). `Unbefriend`, `PutBackAttitude`
-  and `TandemEngage` lift it (`SensorDeviceControllerPS.TandemUntag`); a lock
-  is told only when the camera follows (the test command says `does not
-lock` otherwise).
+  and `TandemEngage` lift it (`SensorDeviceControllerPS.TandemUntag`;
+  `TandemEngage` before its on check, never after a quest's attitude,
+  which vanilla forces idle too), and so does a device's first follow
+  (`KeepOwnAttitude`: forced idle with no turn of its own, a player's or a
+  quest's: `devices: E was forced idle, never turned: its idle lifted`);
+  a lock is told only when the camera follows (the test command says
+  `does not lock` otherwise). The second run's copy was off as well
+  ("gates: on false"): h11's camera is off in the test save
+  (`devices-camera`), and `pair-devices-camera-watch` turns it hostile and
+  on before the partner joins, checking the partner's copy is on.
 - **A guest acting on a device it never streamed in** (through a terminal
   across the map): its game cannot tell what the device was before, asks
   the host, and the host's answer wins: the action is undone when the

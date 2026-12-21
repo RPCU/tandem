@@ -9,6 +9,14 @@
 # it stood at the alarm.
 ensure host
 at "${DEVICES_AT:-h11-basement}"
+# The save holds h11's camera off (devices-camera), and a run before may
+# have left it friendly: hostile, then on, before the partner joins (its
+# copy hears both at its join). Off, its copy locked nothing: "gates: on
+# false" (2026-12-21).
+cmd device hostile camera
+pause 2 # settle: its Friendly Mode undone before the on (no line shows it)
+cmd device on camera
+await_value state '~' '^on, ' 12 device camera state
 partner_join
 cmd device near camera
 expect 'devices: nearest camera [0-9a-f]+ [A-Za-z]+ at ' 10
@@ -19,6 +27,7 @@ expect 'where: [-0-9.]+ ' 5
 read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $2, $3, $4 }')
 pat "$(awk -v x="$x" 'BEGIN { print x + 1.0 }') $y $z"
 pnear camera "$camera"
+await_pvalue pstate '~' '^on, ' 10 device "$camera" state
 mark
 pmark
 # The partner's copy locks its V: said to us, and its alarm raised.

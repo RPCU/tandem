@@ -87,7 +87,10 @@ else
   nx=$(awk -v x="$gx" -v s="$sx" 'BEGIN { print x + s * 40 }')
   ny=$(awk -v y="$gy" -v s="$sy" 'BEGIN { print y + s * 40 }')
   at "$nx $ny $gz $yaw"
-  expect "glass: player [0-9]+ broke part [^ ]+ of $told, which waited for us: triggered here" 15
+  # Triggered by the queue's try, or broken as it streamed in by the
+  # session's record of its pieces before that try (Props.reds: "broke
+  # this session, whole here again", 2026-12-21).
+  expect "glass: player [0-9]+ broke part [^ ]+ of $told, which waited for us: (triggered|fractured) here" 15
 fi
 # Broken on both games, as each game's own part says.
 mark
