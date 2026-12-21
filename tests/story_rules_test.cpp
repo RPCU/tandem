@@ -499,6 +499,20 @@ TEST_CASE("conversations: a side character's talk with a guest's V, by what it w
   REQUIRE(misty.size() == 6);
   CHECK(misty[1].node == 3345);
   CHECK(misty[1].index == 0);
+  // The Little China melee vendor's (wat_lch_melee_01): his mq025 fights'
+  // options closed, and the trainer's tease (mq025_trainer_tease_done, the
+  // scene's own write) behind its pause for mq025_fist_fight_quest_start
+  // (node 63), closed: his shop runs (pair-listen-vendor 2026-12-21: refused
+  // whole as a quest's, a guest apart could not buy there).
+  constexpr std::uint64_t kMelee = 0xbfabe6d6386f60d8ull;
+  CHECK(conversations::KindOf(kMelee) == Kind::Mixed);
+  const auto melee = conversations::ClosedOptions(kMelee);
+  REQUIRE(melee.size() == 5);
+  CHECK(melee[4].node == 63);
+  CHECK(melee[4].index == conversations::kGate);
+  // A gate is no talk choice: the node's options are left as they are.
+  CHECK(conversations::OfferedChoices(0xff, true, false, kMelee, 63) == 0xff);
+  CHECK(conversations::OfferedChoices(0xf, true, false, kMelee, 3) == 0x9);
   // A quest's, refused whole: Wilson's (sq_q001_wilson's journal), Judy's
   // (a romance's facts), Evelyn's (a call), the guitar shop (q204).
   CHECK(conversations::KindOf(0x369c717539b03d4aull) == Kind::Quest);

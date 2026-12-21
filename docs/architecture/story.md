@@ -49,10 +49,13 @@ and plan: [`story-coop.md`](story-coop.md).
     research `engine/story.md` §13.249; a run-time classifier was tried
     and taken back, §13.250): a quest's (a quest's or a
     romance's facts, a journal entry, a call, a map pin, a reward or an
-    item outside its talk choices: Wilson's, Judy's, Delamain's, Claire's…, 12) is refused and dropped; a repeatable one (greeting, small talk, a
+    item outside its talk choices: Wilson's, Judy's, Delamain's, Claire's…, 11) is refused and dropped; a repeatable one (greeting, small talk, a
     shop: 41) starts for the guest's V where its world leads (apart from
-    the host, or leading); a mixed one (8: Viktor's, Misty's, Nix's,
-    Takemura's, the romances' apartments) starts there too with its quest
+    the host, or leading); a mixed one (9: Viktor's, Misty's, Nix's,
+    Takemura's, the romances' apartments, the Little China melee
+    trainer's, whose mq025 tease, his scene's only write of its own, waits
+    behind a pause for a quest's fact, that pause closed too: §13.435)
+    starts there too with its quest
     options closed, their conditions set to never on the guest's game
     (`engine/conversations.cpp`, feature `conversation options`: off,
     refused whole), closed once a second from the freeze's start, held

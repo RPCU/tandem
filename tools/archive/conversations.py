@@ -27,6 +27,11 @@ _discount, _expert, _refused) that is no scene control flag (_dd_, _holo,
 _active, _talking, _pose, _default, _dialogue_off…). A checkpoint is no
 write: a guest in a session never saves.
 
+A scene whose scene-level writes all wait behind its own pauses for a quest's
+fact (the melee trainer's mq025 tease, behind mq025_fist_fight_quest_start)
+has those pauses closed instead (kGate: never ending, their branch never
+runs) and is mixed.
+
 A scene is a quest's (refused whole) with a scene-level story write; mixed
 (it runs with its closed options' conditions set to never) when only some
 options write the story; repeatable otherwise. A scene the table lacks is a
@@ -49,6 +54,9 @@ import cr2w  # noqa: E402
 import rdar  # noqa: E402
 
 PHASE = r"base\quest\default_dialogs.questphase"
+# A closed "option" that is a scene's pause waiting for a quest's fact (core
+# conversations::kGate): its condition set to never, its branch never runs.
+GATE = 0xFFFF
 OUT = Path(__file__).resolve().parents[2] / "core" / "src" / "conversations.inc"
 
 QUEST_FACT = re.compile(r"^(q\d{3}|sq\d{3}|sq_|mq\d{3}|dlc\d|ep1_)", re.I)
@@ -116,12 +124,13 @@ class Scene:
                 out += [d["nodeId"]["id"] for d in socket.get("destinations", [])]
         return out
 
-    def walk(self, starts, hubs: set | None = None) -> list[str]:
-        """The story writes from `starts` up to the next choice nodes (put in `hubs`)."""
+    def walk(self, starts, hubs: set | None = None, shut: frozenset = frozenset()) -> list[str]:
+        """The story writes from `starts` up to the next choice nodes (put in
+        `hubs`), none past a gate in `shut` (a pause that never ends)."""
         seen, writes, todo = set(), [], list(starts)
         while todo:
             n = todo.pop()
-            if n in seen or n not in self.nodes:
+            if n in seen or n not in self.nodes or n in shut:
                 continue
             seen.add(n)
             if n in self.choices:
@@ -157,13 +166,45 @@ class Scene:
         """An option behind a quest's fact: the story opened it."""
         return any(QUEST_FACT.match(f) for f in self.facts(option.get("questCondition")))
 
-    def classify(self):
-        first: set = set()
-        scene = self.walk(self.entries, first)
+    def scene_writes(self, first: set | None = None, shut: frozenset = frozenset()) -> list[str]:
+        """The scene-level story writes: from its entry points and from every
+        choice node's exits, none past a gate in `shut`."""
+        scene = self.walk(self.entries, first, shut)
         for c in self.choices:
             for socket in self.nodes[c].props.get("outputSockets", []):
                 if socket.get("stamp", {}).get("name", 0) != 0:
-                    scene += self.walk([d["nodeId"]["id"] for d in socket.get("destinations", [])])
+                    scene += self.walk([d["nodeId"]["id"] for d in socket.get("destinations", [])], None, shut)
+        return scene
+
+    def story_pauses(self) -> list[int]:
+        """The scene's pauses that wait for a quest's fact (a story beat it
+        plays once that quest got there: the melee trainer's mq025 tease)."""
+        out = []
+        for n, e in self.nodes.items():
+            if e.cls != "scnQuestNode":
+                continue
+            cls, p = props(self.c, e.props.get("questNode"))
+            if cls == "questPauseConditionNodeDefinition" and any(
+                QUEST_FACT.match(f) for f in self.facts(p.get("condition"))
+            ):
+                out.append(n)
+        return sorted(out)
+
+    def gates(self) -> list[int]:
+        """The fewest of story_pauses that, never ending, leave the scene no
+        story write of its own: [] when none do (a quest's, refused whole)."""
+        shut = frozenset(self.story_pauses())
+        if not shut or self.scene_writes(shut=shut):
+            return []
+        for n in sorted(shut):
+            if not self.scene_writes(shut=shut - {n}):
+                shut = shut - {n}
+        return sorted(shut)
+
+    def classify(self):
+        first: set = set()
+        scene = self.scene_writes(first)
+        gates = self.gates() if scene else []
         options = []  # (choice, index, caption, never, writes, hubs)
         for c in sorted(self.choices):
             for k, option in enumerate(self.nodes[c].props.get("options", [])):
@@ -191,8 +232,10 @@ class Scene:
             if not more:
                 break
             closed |= more
-        kind = "Quest" if scene else "Mixed" if closed else "Repeatable"
-        return kind, scene, options, sorted(closed)
+        # A scene whose own story writes all wait for a quest's fact: those
+        # pauses closed (never ending, GATE as the option), it is mixed.
+        kind = "Quest" if scene and not gates else "Mixed" if closed or gates else "Repeatable"
+        return kind, scene, options, sorted(closed) + [(n, GATE) for n in gates]
 
     def caption(self, option: dict) -> str:
         """The option's English text (the screenplay's, through the scene's locstore)."""
@@ -229,6 +272,8 @@ def report(pattern: str | None):
         if pattern and re.search(pattern, path):
             for w in sorted(set(scene)):
                 print(f"    scene: {w}")
+            for g in Scene(path).gates():
+                print(f"    gate   {g}: a pause for a quest's fact, closed (its branch never runs)")
             for c, k, caption, never, writes, hubs in options:
                 mark = "closed" if (c, k) in closed else "never " if never else "      "
                 print(f"    {mark} {c}.{k} {caption!r} -> {sorted(hubs)} {sorted(set(writes))[:3]}")
@@ -239,7 +284,8 @@ def write(out: Path = None):
     lines = [
         "// Generated by tools/archive/conversations.py write from 2.51's",
         "// base\\quest\\default_dialogs.questphase and its scenes: do not edit.",
-        "// {scene path hash, kind, file name, its closed options (choice node, option)}",
+        "// {scene path hash, kind, file name, its closed options (choice node, option;",
+        "// or a pause node, kGate)}",
     ]
     rows = []
     for path in scenes():
@@ -248,7 +294,8 @@ def write(out: Path = None):
         array = "{}"
         if kind == "Mixed":
             ident = "k" + "".join(part.capitalize() for part in re.split(r"[^a-z0-9]+", name.lower()))
-            lines.append(f"constexpr Option {ident}[] = {{" + ", ".join(f"{{{c}, {k}}}" for c, k in closed) + "};")
+            pairs = ", ".join(f"{{{c}, {'kGate' if k == GATE else k}}}" for c, k in closed)
+            lines.append(f"constexpr Option {ident}[] = {{{pairs}}};")
             array = ident
         rows.append(f'    {{0x{rdar.fnv1a64(path):016x}ull, Kind::{kind}, "{name}", {array}}},')
     lines.append("constexpr Scene kScenes[] = {")

@@ -11,7 +11,11 @@
 // questFactsDBCondition.type (Handle<questIFactsDBConditionType>),
 // questVarComparison_ConditionType.factName (String; value 0 and
 // comparisonType Greater, EComparisonType 0, by default: a fact nobody sets
-// is never greater than 0); the same on 2.51 (RTTI dump). The scene is
+// is never greater than 0); the same on 2.51 (RTTI dump). A gate
+// (conversations::kGate): scnQuestNode.questNode
+// (Handle<questNodeDefinition>), a questPauseConditionNodeDefinition whose
+// .condition (Handle<questIBaseCondition>) is set to never as an option's
+// is (its pause never ends; offsets by RTTI name, not measured). The scene is
 // loaded by path as scenes.cpp does (ResourceLoader IssueLoadingRequest,
 // 2365013187, with the by-path wrapper's request; the wrapper, 1250309504 on
 // 2.50, is inlined in 2.51) and its token held
@@ -63,6 +67,9 @@ struct Layout {
   RED4ext::CClass *factsCondition = nullptr, *comparison = nullptr;
   std::uint32_t sceneGraph = 0, graphNodes = 0, nodeId = 0, options = 0, optionSize = 0;
   std::uint32_t optionCondition = 0, conditionType = 0;
+  // A gate's (0 when not found: a scene with one stays refused).
+  RED4ext::CClass *questNode = nullptr, *pause = nullptr;
+  std::uint32_t embedded = 0, pauseCondition = 0;
 };
 Layout g_layout;
 LoadFn g_load = nullptr;
@@ -124,15 +131,24 @@ bool Close(Held &held, RED4ext::CResource *resource) {
                                                            g_layout.graphNodes);
   std::vector<AnyHandle *> slots;
   for (const auto &option : wanted) {
+    const bool gate = option.index == conversations::kGate;
+    auto *kind = gate ? g_layout.questNode : g_layout.choice;
     AnyHandle *slot = nullptr;
-    for (std::uint32_t i = 0; i < nodes.size && !slot; ++i) {
+    for (std::uint32_t i = 0; kind && i < nodes.size && !slot; ++i) {
       auto *node = reinterpret_cast<AnyHandle *>(nodes.entries)[i].GetPtr();
-      if (!node || !node->GetType()->IsA(g_layout.choice))
+      if (!node || !node->GetType()->IsA(kind))
         continue;
       std::uint32_t id = 0;
       std::memcpy(&id, reinterpret_cast<std::uint8_t *>(node) + g_layout.nodeId, sizeof id);
       if (id != option.node)
         continue;
+      if (gate) {
+        // Its quest node, a pause: its condition is the slot.
+        auto *pause = HandleAt(node, g_layout.embedded).GetPtr();
+        if (pause && pause->GetType()->IsA(g_layout.pause))
+          slot = &HandleAt(pause, g_layout.pauseCondition);
+        break;
+      }
       const auto &options = *reinterpret_cast<const ArrayHead *>(
           reinterpret_cast<std::uint8_t *>(node) + g_layout.options);
       if (option.index < options.size)
@@ -140,9 +156,15 @@ bool Close(Held &held, RED4ext::CResource *resource) {
                                              g_layout.optionCondition);
     }
     if (!slot) {
-      log::Warn("conversations: {:#x}: choice node {} has no option {}: not closed (it stays "
-                "refused on our V, as a quest's)",
-                held.path, option.node, option.index);
+      if (gate)
+        log::Warn("conversations: {:#x}: node {} is no pause of a quest's fact here{}: not "
+                  "closed (it stays refused on our V, as a quest's)",
+                  held.path, option.node,
+                  g_layout.questNode && g_layout.pause ? "" : " (its classes not found)");
+      else
+        log::Warn("conversations: {:#x}: choice node {} has no option {}: not closed (it stays "
+                  "refused on our V, as a quest's)",
+                  held.path, option.node, option.index);
       return false;
     }
     slots.push_back(slot);
@@ -181,6 +203,12 @@ bool CheckConversations() {
   l.optionSize = option ? option->GetSize() : 0;
   l.optionCondition = offset(option, "questCondition");
   l.conditionType = offset(l.factsCondition, "type");
+  l.questNode = rtti->GetClass("scnQuestNode");
+  l.pause = rtti->GetClass("questPauseConditionNodeDefinition");
+  l.embedded = offset(l.questNode, "questNode");
+  l.pauseCondition = offset(l.pause, "condition");
+  if (!l.embedded || !l.pauseCondition)
+    l.questNode = l.pause = nullptr; // no gate closed: those scenes stay refused
   const bool layout = l.scene && l.graph && l.choice && l.factsCondition && l.comparison &&
                       l.sceneGraph && l.graphNodes && l.nodeId && l.options && l.optionCondition &&
                       l.optionSize >= l.optionCondition + 16 && l.conditionType &&
