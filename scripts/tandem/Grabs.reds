@@ -435,13 +435,20 @@ public class TandemGrabs {
   // no duration, a stat group of Health x0 and ForceKill: vanilla's V dies
   // under it; a co-op V got up with 0 points under a full bar, every hit a
   // kill, boss-cerberus 2026-12-21), the animals' boss's and Sasquatch's
-  // (SasquatchGrabAttackEffect, its blows). Taken off as the pair lets our
-  // V go, as it gets up and at a test reset: how many were on.
+  // (SasquatchGrabAttackEffect, its blows), and the TakedownsUnequipWeapons
+  // Cerberus's two grab attacks put beside their effect (9999 s): in a
+  // workspot it keeps V's hands empty (TemporaryUnequipDecisions, final.reds
+  // 2.50:545455), and a seat is one: a V that got up after the grab drew
+  // nothing from any seat for the rest of the game (pair-car-gunfight after
+  // boss-grab-owner, 2026-12-21). Its only other source is Kurt's behaviour
+  // in his scene (ForceKurtStatusEffect), where no V goes down. Taken off
+  // as the pair lets our V go, as it gets up and at a test reset: how many
+  // were on.
   public static func ShedVictimEffects(player: ref<PlayerPuppet>) -> Int32 {
     if !IsDefined(player) {
       return 0;
     }
-    let effects = [t"BaseStatusEffect.CerberusGrabAttackEffect01", t"BaseStatusEffect.CerberusGrabAttackEffectBack", t"BaseStatusEffect.ForceKill", t"BaseStatusEffect.SasquatchGrabAttackEffect"];
+    let effects = [t"BaseStatusEffect.CerberusGrabAttackEffect01", t"BaseStatusEffect.CerberusGrabAttackEffectBack", t"BaseStatusEffect.ForceKill", t"BaseStatusEffect.SasquatchGrabAttackEffect", t"BaseStatusEffect.TakedownsUnequipWeapons"];
     let shed = 0;
     for effect in effects {
       if StatusEffectSystem.ObjectHasStatusEffect(player, effect) {

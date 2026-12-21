@@ -2467,3 +2467,21 @@ at puppet`, 1.3 m off), landed on its capsule and was handed
   a proxy's own grab is refused before it starts; it makes only the grabs
   its owner hands it (`combat::RefusesProxyGrab`, `Shots.reds` `Grab`).
   [2.5-verified] the readings, [2.5-untested] the refusal
+
+### 13.429 Cerberus's grab also puts `TakedownsUnequipWeapons` (9999 s) on its victim: in any workspot, a seat included, it keeps hands empty (`TemporaryUnequipDecisions`); a V that got up drew nothing from a seat (2026-12-21, 2.51 `tweakdb_ep1.bin` read with tools/archive/tweakdb.py; `final-2.50.reds`; pair-car-gunfight 14:12 after boss-grab-owner 14:10, logs read, not run)
+
+- `NPCAttacks.CerberusGrabAttack01`'s `statusEffects`: its
+  `CerberusGrabAttackEffect01` and `BaseStatusEffect.TakedownsUnequipWeapons`
+  (tag `Debuff`, no package, duration 9999 s). Its only script reader is
+  `TemporaryUnequipDecisions.IsTemporaryUnequipRequested` (final.reds
+  2.50:545455): in the Locomotion state `workspot`, the effect asks for
+  empty hands. A vehicle seat is a workspot, so the passenger's draw
+  (the driver combat weapon request) never left empty hands and the seat
+  never entered combat (`CombatDecisions`, `CanTransitionToCombat`):
+  mode 0, while on foot a draw still worked. Vanilla's V dies under the
+  grab; a co-op V that got up kept it (pair-car-gunfight and its guest
+  failed on that partner until it restarted). Its other source is
+  `ForceKurtStatusEffect` (Kurt's behaviour, his scene). Taken off with
+  the grab's other effects (`TandemGrabs.ShedVictimEffects`); a reset
+  with it still on fails. [2.51-offline] the records, [2.5-untested] the
+  workspot rule
