@@ -46,7 +46,8 @@ public class TandemTestReset {
   // A game with no session: step 1 only, then Solo (StartSolo).
   private let m_solo: Bool;
   // (step 3) Solo's ready line, said once our vehicles' gated deletions
-  // are done (TandemWheels.VehiclesWaiting).
+  // are done (TandemWheels.VehiclesWaiting) and our V reads well (Unwell),
+  // or failed once SoloSettle passed with it not well.
   private let m_deferred: String;
   // Frames in a row our pause menu stood over a running reset (Frame).
   private let m_menuFrames: Int32;
@@ -108,6 +109,11 @@ public class TandemTestReset {
     if !TandemWorldOverlay.Overlay() {
       TandemWorldOverlay.RecordLoad();
     }
+  }
+
+  // How long Solo waits for its heal to show before it reads our V (Unwell).
+  public static func SoloSettle() -> Float {
+    return 2.0;
   }
 
   // What keeps our V from a test once Solo healed it ("": nothing): dead,
@@ -202,19 +208,22 @@ public class TandemTestReset {
     // said ready, and every pair after it fought with a V on the ground
     // (pair-arms, pair-blade-deflect, pair-car-gunfight, pair-combat-target:
     // 0 -> 0, 2026-12-21 sweep after boss-grab-owner).
-    let unwell = TandemTestReset.Unwell(system.GetGameInstance(), player);
-    if NotEquals(stuck, "") || NotEquals(unwell, "") {
-      let why = NotEquals(stuck, "") ? stuck : unwell;
-      TandemNative.Log(s"test reset: failed (solo: \(why)\(still))");
+    // The heal is a request: read at once, a V hit to 84 % still read 84 %
+    // and the reset failed (boss-grab-owner after boss-chimera, 2026-12-21
+    // sweep: the partner restarted for nothing). Checked on the ticks after
+    // (Tick, step 3), as soon as it is well or SoloSettle() s on.
+    if NotEquals(stuck, "") {
+      TandemNative.Log(s"test reset: failed (solo: \(stuck)\(still))");
       return;
     }
     let line = s"test reset: ready (solo: nothing to reset\(still))";
     let reset = system.TestReset();
-    if TandemWheels.VehiclesWaiting() > 0 && IsDefined(reset) {
+    if IsDefined(reset) {
       reset.Defer(line, system.Now());
       return;
     }
-    TandemNative.Log(line);
+    let unwell = TandemTestReset.Unwell(system.GetGameInstance(), player);
+    TandemNative.Log(NotEquals(unwell, "") ? s"test reset: failed (solo: \(unwell)\(still))" : line);
   }
 
   // (solo) Ready once the vehicles we asked to delete are gone: the plugin
@@ -496,9 +505,16 @@ public class TandemTestReset {
     }
     if this.m_step == 3 {
       let waiting = TandemWheels.VehiclesWaiting();
-      if waiting == 0 || now - this.m_since > 10.0 {
+      let unwell = TandemTestReset.Unwell(this.m_game, GetPlayer(this.m_game));
+      let settled = Equals(unwell, "") || now - this.m_since > TandemTestReset.SoloSettle();
+      if settled && (waiting == 0 || now - this.m_since > 10.0) {
         this.m_step = 0;
         let still = waiting > 0 ? s" (\(waiting) car(s) of ours still being deleted)" : "";
+        if NotEquals(unwell, "") {
+          // Dead, down or not healed: the harness restarts this game.
+          TandemNative.Log(s"test reset: failed (solo: \(unwell))\(still)");
+          return;
+        }
         TandemNative.Log(this.m_deferred + still);
       }
       return;
