@@ -1519,7 +1519,10 @@ same), then pass on a rerun. Since 2026-11-19:
 - `tools/scenario.sh` deploys first. Scripts and tweaks alone are
   hot-reloaded with RedHotTools (1.3.0-rc.7, MIT, installed on anya
   2026-11-21: `red4ext/plugins/RedHotTools`, its CET mod beside it;
-  `tools/game.sh reload`); a new DLL or role restarts the game. A failure's
+  `tools/game.sh reload`); a new DLL or role restarts the game, and so
+  does a running game whose log's `tandem BUILD loaded` is not the deployed
+  `tandem.dll`'s build (one put there by hand while it ran: `dll_loaded`).
+  A failure's
   evidence is kept under `.cache/scenarios/`.
   After a fresh start the reset runs as `ensure`; it also clears test
   abilities and the revive cooldown.
