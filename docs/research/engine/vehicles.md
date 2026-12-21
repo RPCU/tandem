@@ -1679,6 +1679,11 @@ asked for by name): the seek is Wwise's.
   name; `0x811C9DC5` its basis), and `RadioSongWhy` says which step
   fails: no song named, its event not seen posted, or posted without a
   point Wwise reads (its flags). [2.51-offline]
+- **In game, the radio's songs ask for no point** (`pair-radio-point`,
+  2026-12-21): `mus_radio_03_elec_ind_neuron` posted (playing id 371),
+  its station's sound's flags byte 0x00, so posted with flags `0x19`
+  only and `GetSourcePlayPosition` fails. The hook now adds the request
+  to those posts (§13.424). [2.51-tested]
 
 ### 13.418 A radio station's songs are its own sounds: where a song's playing id is (2026-12-21, the 2.51 exe with `tools/re` (exports, xrefs, disassembly, Ghidra); not run)
 
@@ -1717,10 +1722,49 @@ Used by `plugin/src/engine/radio_song.cpp` (`StationSoundOf`,
   point can be read at all. pair-radio-point found the song not posted
   0.23 s after tuning in (409 posts since load, 2026-12-21): the song is
   posted by the audio update once queued, later, and the point was looked
-  for only 2 s. Whether the radio's songs ask Wwise for a point is not
-  known: `RadioSongWhy` now says the station's sound's playing id and
-  flags, and a song posted asking for none turns the feature off (no song
-  of any station would be read). [unverified]
+  for only 2 s. In game the radio's songs ask Wwise for no point (their
+  flags byte 0x00, §13.409): the hook asks it for them, §13.424.
+  [2.51-tested]
+
+### 13.424 The radio's songs asked for their point: the audio metadata names them, the post's flags take Wwise's position bits (2026-12-21, the 2.51 exe with `tools/re` (strings, disassembly, Ghidra); not run)
+
+Used by `plugin/src/engine/radio_song.cpp` (`BuildSongs`, `PostDetour`,
+`RunRadioSong`).
+
+- **Wwise 2023.1.19** (its source paths in the exe's strings,
+  `wwise_v2023.1.19`). Its `AkCallbackType`: `AK_EnableGetSourcePlayPosition`
+  `0x100000`, `AK_EnableGetMusicPlayPosition` `0x200000`, outside
+  `AK_CallbackBits` (`0xFFFFF`): they ask Wwise to keep the point, no
+  callback is called for them. The game's own posts use them: flags bit 0
+  `0x303300`, bit 3 `0x307F10`, bit 4 `0x100000` alone, with its callback
+  `0x1438D4820` and the sound as cookie, `| 0x19` always. [2.51-offline]
+- **A song is posted by the sound slots' update** (`0x1438CF480`, the
+  audio system's slots of 0x60 bytes at `[0x144FD3DA0]`, state +0x59, from
+  `0x1438CA6C0`; `0x1438CFA10` and `0x1438C1FB0` its posts): the station's
+  play (`0x1409FEDA0`) queues a request to `0x1438C5F10`, which fills a
+  slot (CName +0x08, flags byte +0x58 from the request's byte +0x00), and
+  the update posts the slot by the event looked up by that CName, the
+  flags from +0x58, the game's callback, the slot as cookie, on its two
+  paths (an external source or not). The second queue of `0x1438CA6C0`
+  (flags `0x11`, callback `0x1438D4880`) is not a slot's. [2.51-offline]
+- **The radio's songs by name**: `GetRadioReceiverTrackName`
+  (`0x142637280`, 1817125969) asks the audio metadata by class and name,
+  `0x140511BE0` (800336043; its second argument the name
+  `radio_tracks_metadata`, CName `0xD189E88520F24F7F`, written by
+  `0x140028DC0`; the first unused; the class `[0x144FC25B8]`, checked by
+  the lookup), and reads its `radioTracks` (+0x38, count +0x44, entries of
+  0x20, `trackEventName` first): the station's song (+0x158) is one of
+  those event CNames. RTTI (2.50 dump): `audioRadioTracksMetadata` 0x48,
+  `radioTracks` +0x38; `audioRadioTrack` 0x20, `trackEventName` +0x00.
+  [2.51-offline]
+- So the hook, for a post with the game's callback whose cookie's CName
+  (+0x08) is one of those songs, ORs `0x300000` into its flags: Wwise
+  keeps the point (read by `GetSourcePlayPosition`, or the segment's by
+  `GetPlayingSegmentInfo`) and the game's callback sees nothing new. The
+  songs are read on the game thread from the first frame on (once a
+  second until the metadata is loaded) into a fixed table the posting
+  threads only read. Whether the point is then read and the seek moves
+  the song in game: `pair-radio-point`. [2.51-offline]
 
 ### 13.410 Where a body rides in a vehicle: the `trunk_body` occupant slot, absent from the AVs, the bikes, the Basilisk and three cars in four (2026-12-20, the 2.51 archives read with `tools/archive/rdar.py`, the 2.51 TweakDB with `tools/archive/tweakdb.py`, the RTTI dump of 2.51, final.reds 2.51; not run)
 

@@ -300,6 +300,7 @@ found through this table, each number once.
 | 13.420 | A gig's own phases in the cooked graphs: one phase node per gig holds all its scenes (node path under its gig root, its resource), at most one output node per gig phase, mostly unconnected: refusing that subtree stops a gig done apart, no socket to choose | `story.md` |
 | 13.421 | A held body's own filter, read: the body property read (`0x1406b4190`) through any proxy class's +0x50 to an actor's read, code 0x19 its shape count, 0x20 a shape's `getSimulationFilterData` (PhysX 3.4 `PxShape` vtable +0xA8, 16 bytes through rdx, the setter's bytes as they lie) | `devices.md` |
 | 13.422 | The running phases' tree: a phase's children at +0x88 (Handle[], size +0x94), each one id deeper; a traced phase's resource 0 is an inline graph (the chain matched the files); the base gig root at 0.2.82.3.19.2, idle for 60 s | `story.md` |
+| 13.424 | The radio's songs asked for their point: Wwise 2023.1.19's position flags (`0x100000`, `0x200000`, no callback) ORed by the `PostEvent` hook into each post of a song named by the audio metadata `radio_tracks_metadata` (`0x140511BE0`, its `radioTracks` +0x38); the game posts its songs asking none | `vehicles.md` |
 
 ## Top traps (one line each)
 
