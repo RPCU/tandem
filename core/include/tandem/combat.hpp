@@ -215,6 +215,17 @@ bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab);
 // own sweep found the puppet's capsule (OwnersGrab).
 bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTag);
 
+// Guest: an attack its behaviour tree starts on a proxy (`proxy`), one
+// OnlyTargetsGameLands (`grab`), is refused unless its owner handed it to
+// us (`handed`: NpcShotAt kShotAtMelee, Shots.reds Grab). A proxy's tree
+// still runs with its brain off (research §13.211) and aims at our V: in
+// boss-cerberus (2026-12-21 10:02) the partner's proxy grabbed its V 1.9 s
+// after the owner's boss picked the partner, before the owner started any
+// grab, and the owner never saw it (research §13.425). One owner decides
+// a grab (the authority table); its own grab reaches its victim's game as
+// boss-grab-owner's does (OwnersGrab).
+bool RefusesProxyGrab(bool proxy, bool grab, bool handed);
+
 // A boss's grab at a puppet on its NPC's owner (an attack OnlyTargetsGameLands),
 // each tick until it is decided (research §13.413). The owner's own sweep
 // decides it when the puppet carries V's hit capsule ("Player Hitbox", the

@@ -2437,3 +2437,33 @@ here`, scenario `boss-grab-owner`). [2.5-verified] the data,
   continuous attacks. Taken off our V as a pair lets it go, as it gets up
   and at a test reset (`TandemGrabs.ShedVictimEffects`). [2.51-offline] the
   records, [2.5-verified] the 0 points
+
+### 13.425 Cerberus's grabs all start in AISubActionAttackWithWeapon; a proxy's own tree grabbed its V before the owner did (2026-12-21, 2.51 `tweakdb_ep1.bin` read with tools/archive/tweakdb.py; the boss-cerberus logs of 2026-12-21 07:22 and 10:02 read, not run)
+
+Source: TweakDB (2.51), each record's type from the records table;
+boss-cerberus 07:22 and 10:02 (host instance a, its partner's log
+beside it); `final-2.51.reds` (`AISubActionCreateGameEffect`).
+
+- **One way in.** `NPCAttacks.SpecialGrabCerberus`, `…Back` and
+  `…WhenCannotReach1` hold the same ten inline records; `_inline5` is the
+  one `AISubActionAttackWithWeapon` (the type of the record the owner
+  queued in boss-grab-owner) and names the attack
+  (`NPCAttacks.CerberusGrabAttack01`, or `CerberusGrabAttackBack` for the
+  back grab). None of the others has an `effectName` or `effectTag`
+  (`AISubActionCreateGameEffect`'s fields): no grab starts its game effect
+  outside AttackWithWeapon, on the owner's game or a proxy's.
+  [2.51-offline]
+- **The owner sees it there.** At 07:22 the owner's back grab started at
+  the puppet 1.5 s after the boss picked the partner (`threats: … starts
+at puppet`, 1.3 m off), landed on its capsule and was handed
+  (`kShotAtLanded`). [2.5-verified]
+- **The proxy grabbed first.** At 10:02 the partner's V was teleported
+  beside the boss on its own game about 1 s before its puppet reached the
+  boss on the owner's (the puppet's first placement there, 26.54); the
+  partner's proxy, its tree running with its brain off (§13.211), grabbed
+  its V at 26.42, 1.9 s after the owner's boss picked the partner, and the
+  owner never started a grab (no `threats:` line) while that pair held
+  the partner. Its blows were kept as a pair's no owner decided. Since:
+  a proxy's own grab is refused before it starts; it makes only the grabs
+  its owner hands it (`combat::RefusesProxyGrab`, `Shots.reds` `Grab`).
+  [2.5-verified] the readings, [2.5-untested] the refusal

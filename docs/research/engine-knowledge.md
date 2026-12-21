@@ -302,6 +302,7 @@ found through this table, each number once.
 | 13.422 | The running phases' tree: a phase's children at +0x88 (Handle[], size +0x94), each one id deeper; a traced phase's resource 0 is an inline graph (the chain matched the files); the base gig root at 0.2.82.3.19.2, idle for 60 s | `story.md` |
 | 13.423 | A character's navigation query (`CalculatePathForCharacter`…) on a body not yet set up reads a null in its navigation filter's rebuild (`0x1421ac1b0`) and crashes: ask only of an attached owner, near the body (`TandemThreats.NavReady`) | `npcs.md` |
 | 13.424 | Cerberus's grab sets its victim's maximum health to 0 while its effect (`CerberusGrabAttackEffect01`, `…Back`: no duration) lasts, with `ForceKill`; a V that survives it keeps 0 until it comes off | `combat.md` |
+| 13.425 | Cerberus's grabs all start in AISubActionAttackWithWeapon (`_inline5` of each grab action, no game effect of its own); a proxy's own tree grabbed its V before the owner did | `combat.md` |
 
 ## Top traps (one line each)
 
