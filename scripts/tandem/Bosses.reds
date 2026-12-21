@@ -819,31 +819,31 @@ public class TandemBosses {
 
   // ---- small helpers ----
 
-  // (test) "boss cloak"'s camo: a V's camo record (tagged
-  // CamoActiveOnPlayer and Cloak, what Stealth.reds sends and
-  // CerberusDetectionOpticalCamo reads) that V's locomotion keeps. Not
-  // OpticalCamoCoolPerkShort, the slide perk's: StandEvents and every other
-  // locomotion state remove it once V has been in that state 0.8 s
-  // (LocomotionGroundEvents.RemoveOpticalCamoEffect, final.reds 2.50), so
-  // a standing V lost it within a frame and nothing was sent (boss-cerberus,
-  // b30). Nor the slide's or grapple's own camo. Short one when none other.
-  // script logic: a test command's pick among TweakDB records by their tags.
+  // (test) "boss cloak"'s camo: the status effect that a plain Optical Camo
+  // cyberware's action starts, read from its item record
+  // (Items.AdvancedOpticalCamoCommon, CyberwareAction.UseOpticalCamoCommon:
+  // BaseStatusEffect.OpticalCamoPlayerBuffCommon, tagged CamoActiveOnPlayer
+  // and Cloak, what Stealth.reds sends and CerberusDetectionOpticalCamo
+  // reads; research §13.433). Was the first Cloak-tagged camo among the
+  // records, 06DE59CB:32, which no item applies and which has no duration.
   public static func TestCamo() -> TweakDBID {
-    let short = t"BaseStatusEffect.OpticalCamoCoolPerkShort";
-    let untagged = short;
-    for record in TandemAttitudeRelations.RecordsOf("StatusEffect") {
-      let effect = record as StatusEffect_Record;
-      if IsDefined(effect) && effect.GetID() != short && effect.GameplayTagsContains(n"CamoActiveOnPlayer")
-        && !effect.GameplayTagsContains(n"OpticalCamoSlideCoolPerk") && !effect.GameplayTagsContains(n"OpticalCamoGrapple") {
-        if effect.GameplayTagsContains(n"Cloak") {
-          return effect.GetID();
-        }
-        if untagged == short {
-          untagged = effect.GetID();
+    let item = TweakDBInterface.GetItemRecord(t"Items.AdvancedOpticalCamoCommon");
+    let actions: array<wref<ObjectAction_Record>>;
+    if IsDefined(item) {
+      item.ObjectActions(actions);
+    }
+    for action in actions {
+      let effects: array<wref<ObjectActionEffect_Record>>;
+      action.StartEffects(effects);
+      for effect in effects {
+        let status = effect.StatusEffect();
+        if IsDefined(status) && status.GameplayTagsContains(n"CamoActiveOnPlayer") && status.GameplayTagsContains(n"Cloak") {
+          return status.GetID();
         }
       }
     }
-    return untagged;
+    TandemNative.Log("bosses: no camo among Items.AdvancedOpticalCamoCommon's actions");
+    return TDBID.None();
   }
 
   public static func Names(ids: array<TweakDBID>) -> String {

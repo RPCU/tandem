@@ -310,6 +310,7 @@ found through this table, each number once.
 | 13.430 | The quest trace's journal nodes: `questIJournal_NodeType` has no field; ten journal kinds declare `path` (handle:gameJournalPath; +0x38, +0x50 for BulkUpdate), read by RTTI per kind | `story.md` |
 | 13.431 | A dismemberment request names ragdoll bodies (`gameDismBodyPart` is a `physicsRagdollBodyPartE` mask: `LEFT_ARM` 14 its upper arm, forearm and hand); `DoDismemberment` queues it with wound -1 and the engine picks the wound (the joint) itself; `GetDismemberedLimbCount` counts bodies | `combat.md` |
 | 13.432 | Passenger combat's `GameplayRestriction.Firearms` (tags `Firearms`, `NoGrenadeOrGadget`: firearms only) outlives a forced exit: `CombatEvents` has no `OnForcedExit`, and the base one's `SetVehicleStatusEffects(false)` skips it | `vehicles.md` |
+| 13.433 | Optical camo records: 14 `CamoActiveOnPlayer` effects, all tagged alike; the cyberware's are `OpticalCamoPlayerBuff<Tier>` (4-7 s); blocking (visible object off) is V's Relic flag `CanPlayerExitCombatWithOpticalCamo` in combat, not a record | `stealth.md` |
 
 ## Top traps (one line each)
 

@@ -421,8 +421,15 @@ public class TandemStealth {
     // the camo is worn (PlayerPuppet.OnStatusEffectApplied, final.reds
     // 48548). Off without a camo is no camo: a teleport switches it off
     // for about 2 s (the host's 82 m test teleport, pair-combat-target
-    // 2026-12-06: the partner's gangers forgot the host's puppet).
-    if (camoWorn || (flags & 1) != 0) && IsDefined(player.GetVisibleObjectComponent()) && player.IsInvisible() {
+    // 2026-12-06: the partner's gangers forgot the host's puppet). Nor is
+    // it a blocking camo when off under a plain camo: no camo record turns
+    // it off (research §13.433). Only the Relic's stat flag does, in
+    // combat, so the flag is asked as vanilla asks it. A teleport under a
+    // plain camo was sent as blocking: the puppet was hidden for 2 s, and
+    // the Relic's "combat avoided" was played (boss-cerberus 2026-12-21
+    // 15:45).
+    let relic = RPGManager.HasStatFlag(player, gamedataStatType.CanPlayerExitCombatWithOpticalCamo) && !RPGManager.HasStatFlag(player, gamedataStatType.BlockOpticalCamoRelicPerk);
+    if relic && (camoWorn || (flags & 1) != 0) && IsDefined(player.GetVisibleObjectComponent()) && player.IsInvisible() {
       flags |= 3;
     }
     let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);

@@ -216,7 +216,9 @@ scaling` (`degradations.md`), over once it is back. A base vanilla or a
   its bit, one coming back too.
   The other way, **a guest's stealth reaches the host's NPCs**: every game
   sends its V's optical camo (the camo status effect, the relic's fully
-  blocking state), its `Visibility` stat and whether it crouches as
+  blocking state: V's visible object off under a camo while V holds the
+  Relic's `CanPlayerExitCombatWithOpticalCamo`, never a teleport's 2 s
+  off under a plain camo, research §13.433), its `Visibility` stat and whether it crouches as
   `Stealth` (reliable, kept for late joiners); the host puts it on the
   puppet where its NPC senses look (camo: the camo effect itself, its
   vision blocker, which every game also shows; the grafted visible object

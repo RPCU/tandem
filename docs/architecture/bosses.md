@@ -235,8 +235,10 @@ spot scaling`. The factor follows `enemy_scaling_health`, the host's.
 kill` (followed 0.5 s on: a boss its phase scripts stood up again, Chimera
   from Phase1 to Phase2 at 70 %, is killed again without its phase effects,
   up to 3 times), `boss health P`, `boss effect RECORD`, `boss spot N`, `boss ai
-NAME`, `boss scripted-kill`, `boss camo`, `boss cloak` (a V camo record its locomotion keeps:
-  not `OpticalCamoCoolPerkShort`, which a standing V loses at once), `boss report`; queries `boss bar|effects|spots|target|targets|phase|hits|health|state`.
+NAME`, `boss scripted-kill`, `boss camo`, `boss cloak` (the camo a plain Optical Camo cyberware starts, read from
+  `Items.AdvancedOpticalCamoCommon`'s action: `OpticalCamoPlayerBuffCommon`,
+  research §13.433; not `OpticalCamoCoolPerkShort`, the slide perk's, which
+  a standing V loses at once), `boss report`; queries `boss bar|effects|spots|target|targets|phase|hits|health|state`.
 
 ## Scenarios
 
@@ -253,7 +255,8 @@ and `-partner`). `BOSS_RECORD` overrides each scenario's record;
 `BOSS_AI_EVENT` (Oda, Kurt, Cerberus) checks an AI event heard by the
 partner's proxy, `BOSS_CAMO` (Cerberus) a cloaked partner seen cloaked,
 `BOSS_SCRIPTED_KILL` (Cerberus) its scripted kill done to the partner's V
-on its own game. Cerberus is not fought (§13.241): `BOSS_GRAB` replaces
+on its own game (the partner's V settled in the killroom before it is sent
+back: sent during the loading screen, it fell under the street). Cerberus is not fought (§13.241): `BOSS_GRAB` replaces
 the ordinary hits with its grab, whose blow lands on the partner's game
 and puts that V out and up (read from the fight's start: it grabs in the
 first seconds), before the AI event and the cloak; `BOSS_CAMO` also waits
