@@ -19,8 +19,10 @@ game_said() {
   fail "no '$1' in this game's log"
 }
 game_said "body: our V.s influence obstacle .* taken for the bodies" 20
-game_said "body: female body an obstacle to our NPCs. paths" 20
-reject 'no influence obstacle for the female body'
+# The mock's body: female asked, male when no female V's look was heard
+# here (tools/game.sh body_with_keys).
+game_said "body: (fe)?male body an obstacle to our NPCs. paths" 20
+reject 'no influence obstacle for the (fe)?male body'
 pause 3
 cmd npc spawn 1 Character.Judy
 expect 'npc spawn: 1 gangers ahead' 10

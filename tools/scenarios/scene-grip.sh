@@ -1,5 +1,6 @@
 # As a guest beside the host: a prop of its scene in the actor's hand sits the way the host's actor holds it, set again when the host's grip moves
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instance c)
 ensure join scene_replay=on
 peer host --mode front --body male --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma --story tools/scenarios/scene-grip.story
 expect 'in the session as player' 30

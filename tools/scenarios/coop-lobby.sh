@@ -35,7 +35,9 @@ cmd coop pick continue
 loaded 'session: starting as join of code' 120
 expect 'in the session as player [0-9]+' 60
 expect_peer '\+ player [0-9]+ \(' 30
-expect_peer 'relay: lobby list: listed' 15
+# Still listed with a guest in: the mock says its listing only when it
+# changes (listed before the mark, 2026-12-21).
+reject_peer 'relay: lobby list: (pending|refused)'
 cmd coop leave
 expect 'coop: left the session' 10
 pkill -x tandem-peer || true
