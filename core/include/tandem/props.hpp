@@ -244,12 +244,20 @@ proto::Quat Turn(const proto::Quat &orientation, const proto::Vec3 &spin, float 
 // Who speaks for each moving prop (the host's arbitration; a guest keeps
 // the same of the others' words, to stay silent about a prop another game
 // runs and to hold its own instance to that game's word).
+// Why a game's word on a prop was taken or not (Speakers::Try): Other,
+// another game speaks for it; Area, none does and that game does not run
+// the area round its V.
+enum class Claimed : std::uint8_t { Taken = 0, Other = 1, Area = 2 };
+
 class Speakers {
 public:
-  // True: `player` may speak for the prop now (none does, or it does
+  // Taken: `player` may speak for the prop now (none does, or it does
   // already), and it is noted as its speaker. `ownsArea`: whether that
   // game runs the area round its V (a game that does not, asks: PropPush).
-  bool Claim(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea);
+  Claimed Try(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea);
+  bool Claim(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea) {
+    return Try(key, player, nowUs, ownsArea) == Claimed::Taken;
+  }
   // Its speaker, while it speaks (kHoldUs after its last word).
   std::optional<proto::PlayerId> Of(const Key &key, std::uint64_t nowUs) const;
   // Another game's word heard (a guest): that game speaks for it.

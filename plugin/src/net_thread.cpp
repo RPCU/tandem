@@ -619,6 +619,7 @@ struct NetThread::Impl {
     // Who runs the world round each V, as the scripts last read it.
     std::map<proto::PlayerId, proto::PlayerId> areasSaid;
     std::uint32_t reportedRequests = 0;
+    std::uint64_t reportedPropWords = 0;
 
     while (!stop.stop_requested() && !ended) {
       stall::NetBeat(stall::kPass);
@@ -2232,6 +2233,17 @@ struct NetThread::Impl {
         if (endpoint->Fenced())
           log::Info("consistency: {} guest request(s) aimed at an older world dropped",
                     endpoint->Fenced());
+        // Host: another game's prop words our game never sees (props.md,
+        // "Who speaks"): a rest refused leaves our instance to our physics.
+        if (const auto &words = endpoint->PropWordsRefusedBy();
+            words.Total() != reportedPropWords) {
+          reportedPropWords = words.Total();
+          log::Info("props: other games' words refused here: states {} (another game spoke) {} "
+                    "(not its area), rests {} (another game spoke) {} (not its area) {} (the "
+                    "record's already)",
+                    words.statesOther, words.statesArea, words.restsOther, words.restsArea,
+                    words.restsSame);
+        }
         for (const auto &[id, info] : endpoint->Players()) {
           if (id == endpoint->You())
             continue;

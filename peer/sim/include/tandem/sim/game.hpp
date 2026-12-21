@@ -153,6 +153,7 @@ private:
   std::set<std::pair<std::string_view, std::uint64_t>> m_staleTold;
   std::map<std::string, std::uint32_t> m_soak;
   std::map<std::size_t, bool> m_undeliverable;
+  std::uint32_t m_restsRefused{}; // our rests our own endpoint refused
   std::optional<std::uint64_t> m_npcsApartUs;
   std::uint64_t m_rejoinAtUs{}, m_leaveAtUs{}, m_nextCheckUs{}, m_nextFaceUs{};
   Goal m_shownGoal{Goal::Count};

@@ -121,8 +121,13 @@ bool Endpoint::OnPropStates(proto::PropStates states, std::optional<net::PeerId>
   m_propSpeakers.Expire(now);
   const auto before = states.props.size();
   std::erase_if(states.props, [&](const proto::PropEntry &prop) {
-    return !Finite(prop.position) ||
-           !m_propSpeakers.Claim({prop.entity, prop.part}, player, now, ownsArea);
+    if (!Finite(prop.position))
+      return true;
+    const auto claimed = m_propSpeakers.Try({prop.entity, prop.part}, player, now, ownsArea);
+    if (claimed != props::Claimed::Taken && player != m_you)
+      ++(claimed == props::Claimed::Other ? m_propWordsRefused.statesOther
+                                          : m_propWordsRefused.statesArea);
+    return claimed != props::Claimed::Taken;
   });
   m_propsRefused += before - states.props.size();
   if (states.props.empty())
@@ -137,9 +142,17 @@ bool Endpoint::OnPropStates(proto::PropStates states, std::optional<net::PeerId>
 void Endpoint::OnPropRest(proto::PropRest rest, std::vector<SessionEvent> *out) {
   const auto now = net::NowUs();
   const auto player = rest.owner;
-  if (!Finite(rest.position) || !Finite(rest.orientation) ||
-      !m_propSpeakers.Claim({rest.entity, rest.part}, player, now, AreaOwner(player) == player)) {
+  if (!Finite(rest.position) || !Finite(rest.orientation)) {
     ++m_propsRefused;
+    return;
+  }
+  const auto claimed =
+      m_propSpeakers.Try({rest.entity, rest.part}, player, now, AreaOwner(player) == player);
+  if (claimed != props::Claimed::Taken) {
+    ++m_propsRefused;
+    if (player != m_you)
+      ++(claimed == props::Claimed::Other ? m_propWordsRefused.restsOther
+                                          : m_propWordsRefused.restsArea);
     return;
   }
   const bool known = m_propRecord.Knows({rest.entity, rest.part});
@@ -147,6 +160,8 @@ void Endpoint::OnPropRest(proto::PropRest rest, std::vector<SessionEvent> *out) 
     // The same rest again, or a new prop past a full record.
     if (!known)
       ++m_propsRefused;
+    else if (player != m_you)
+      ++m_propWordsRefused.restsSame;
     return;
   }
   // To everyone, its teller too (for its record): one away from it puts the

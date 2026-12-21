@@ -662,6 +662,21 @@ void Game::Route(Outbox &out, std::uint64_t nowUs) {
                                      .direction = strike->direction});
       m_coverage.Hit("v.hit-as-npc-hit");
     }
+    // Our rest refused by our own endpoint (not our area, another game
+    // speaks for it): the game that pushed it waits for a word that never
+    // comes, and lets its copy go to its own physics (soak-host 2026-12-22:
+    // 23 of 40 rests never reached the host's game). Said, the first few.
+    if (const auto *rest = std::get_if<p::PropRest>(&message)) {
+      if (!m_endpoint->SendPropRest(*rest)) {
+        if (++m_restsRefused <= 10)
+          Say(std::format("sim: our rest of prop {:x} part {} refused by our endpoint (speaker "
+                          "{}, our area {})",
+                          rest->entity, rest->part,
+                          m_endpoint->PropSpeaker(rest->entity, rest->part).value_or(0),
+                          m_endpoint->OwnsArea()));
+      }
+      continue;
+    }
     if (!Deliver(*m_endpoint, outgoing) && !m_undeliverable[message.index()]) {
       m_undeliverable[message.index()] = true;
       Say(std::format("sim: {} has no endpoint call as {}", p::NameOf(message),

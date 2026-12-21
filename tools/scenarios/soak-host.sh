@@ -10,6 +10,13 @@ allow_fallback 'v lipsync'
 # read, not its options, an engine limit (the game's one choice widget:
 # scene-replay.md §14).
 allow_fallback 'listen hub'
+# The chaos guest vanishes without a goodbye on purpose; while its region is
+# held (a boss of its world fighting) its game runs our area, and a touch on
+# a prop there in the seconds before its link times out is asked of a game
+# that is gone: put back after 2 s, the designed path for a silent owner
+# (2026-12-22: four, all asked after it vanished). The registry keeps no
+# times, so this cannot be limited to its absence.
+allow_fallback 'prop put back'
 # Our V takes its hits but never goes down: unattended, it went down with
 # the guest's and the lost session's death screen paused this world for
 # the rest of the soak (2026-12-05; the death screen: revive-lost).
