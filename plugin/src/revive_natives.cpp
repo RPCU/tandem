@@ -163,6 +163,9 @@ struct TandemReviveRules : Red::IScriptable {
     const std::vector<float> d(distances.begin(), distances.end());
     return revive::FarRipperdoc(p, d, test);
   }
+  static std::int32_t RipperdocLeftOut(std::int32_t phase, float distance) {
+    return revive::RipperdocLeftOut(phase, distance);
+  }
   static std::int32_t FarUp(float endedAt, float now, float farAt) {
     return revive::FarUp(endedAt, now, farAt);
   }
@@ -281,6 +284,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemReviveRules, "TandemReviveRules", {
   RTTI_METHOD(HeadUnder);
   RTTI_METHOD(FloorDeep);
   RTTI_METHOD(FarRipperdoc);
+  RTTI_METHOD(RipperdocLeftOut);
   RTTI_METHOD(FarUp);
   RTTI_METHOD(Able);
   RTTI_METHOD(Revivable);
