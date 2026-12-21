@@ -344,6 +344,132 @@ TEST_CASE("story rules: what a frozen guest gives back") {
   CHECK_FALSE(story::HeldFrozen(P::Characters, N::OwnConversation));
 }
 
+namespace {
+// A frozen guest's freeze end as engine/quests.cpp has it, around one latent
+// node (a spawn manager: "In" makes its instance, "Nothing", the engine's
+// wake while it waits, finishes it and reads that instance unchecked).
+struct FreezeEnd {
+  enum Socket { In, Nothing };
+  struct Held {
+    Socket socket;
+    std::uint64_t heldOn;
+  };
+  bool useRule = true;
+  bool frozen = true;
+  std::uint64_t instance = 0, nextInstance = 1;
+  std::vector<Held> held, taken;
+  int starts = 0, finishes = 0, crashes = 0;
+
+  void Node(Socket socket) {
+    if (socket == In) {
+      if (instance == 0) {
+        instance = nextInstance++;
+        ++starts;
+      }
+    } else if (instance == 0) {
+      ++crashes; // its finish read the instance it no longer had
+    } else {
+      instance = 0;
+      ++finishes;
+    }
+  }
+  // The engine's call (Detour): run, or held once per socket while frozen.
+  void Engine(Socket socket) {
+    if (!frozen)
+      return Node(socket);
+    if (std::none_of(held.begin(), held.end(), [&](const Held &h) { return h.socket == socket; }))
+      held.push_back({socket, instance});
+  }
+  // The engine wakes a node while it waits (its instance there).
+  void Wake() {
+    if (instance != 0)
+      Engine(Nothing);
+  }
+  // SetQuestFreeze(false): the flip, its held list taken under the lock.
+  void Flip() {
+    frozen = false;
+    for (auto &h : held)
+      taken.push_back(h);
+    held.clear();
+  }
+  // GiveBack: what the flip took, or (an activity's or gig's give-back, a
+  // retried conversation's) what is held now.
+  void Replay() {
+    auto signals = std::move(taken);
+    taken.clear();
+    for (auto &h : held)
+      signals.push_back(h);
+    held.clear();
+    for (const auto &h : signals)
+      if (!useRule || story::GiveBackStill(h.heldOn, instance))
+        Node(h.socket);
+  }
+  // Afterwards the engine goes on waking what still waits.
+  void Settle() {
+    for (int i = 0; i < 4 && !frozen; ++i)
+      Wake();
+  }
+};
+
+enum class Step { Wake, Flip, Replay };
+
+// Every order of the engine's wake, the flip and the replay, after a wake
+// held while frozen: how many times the node finished, crashes counted.
+std::vector<FreezeEnd> EveryOrder(bool useRule, bool started) {
+  std::vector<Step> steps{Step::Wake, Step::Flip, Step::Replay};
+  std::sort(steps.begin(), steps.end());
+  std::vector<FreezeEnd> runs;
+  do {
+    FreezeEnd run;
+    run.useRule = useRule;
+    if (started) {
+      run.frozen = false;
+      run.Node(FreezeEnd::In); // started before the freeze
+      run.frozen = true;
+      run.Wake(); // held
+    } else {
+      run.Engine(FreezeEnd::In); // its start held
+    }
+    for (const auto step : steps)
+      step == Step::Wake ? run.Wake() : step == Step::Flip ? run.Flip() : run.Replay();
+    run.Replay(); // anything the flip took after a replay
+    run.Settle();
+    runs.push_back(run);
+  } while (std::next_permutation(steps.begin(), steps.end()));
+  return runs;
+}
+} // namespace
+
+TEST_CASE("story rules: a held signal is given back only to the instance it was held on") {
+  CHECK(story::GiveBackStill(0, 0));                           // a node with no instance
+  CHECK(story::GiveBackStill(0x1a6387860, 0x1a6387860));       // still waiting
+  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0));           // finished meanwhile
+  CHECK_FALSE(story::GiveBackStill(0, 0x1a6387860));           // started meanwhile
+  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0x1b13f0ef0)); // finished, started again
+
+  // A waiting node's held wake: in every order it finishes once, no crash.
+  const auto waited = EveryOrder(true, true);
+  CHECK(waited.size() == 6);
+  for (const auto &run : waited) {
+    CHECK(run.crashes == 0);
+    CHECK(run.finishes == 1);
+    CHECK(run.starts == 1);
+    CHECK(run.held.empty());
+  }
+  // A held start: started once, finished once, in every order.
+  for (const auto &run : EveryOrder(true, false)) {
+    CHECK(run.crashes == 0);
+    CHECK(run.starts == 1);
+    CHECK(run.finishes == 1);
+  }
+  // Without the rule, the engine's wake between the flip and the replay
+  // finishes the node, and the held wake reads the instance gone
+  // (story-dial-guest, 2026-12-22).
+  const auto unruled = EveryOrder(false, true);
+  CHECK(std::any_of(unruled.begin(), unruled.end(),
+                    [](const FreezeEnd &run) { return run.crashes > 0; }));
+}
+
 TEST_CASE("story rules: a phase node is the phase it starts, under the story") {
   using P = story::FreezePhase;
   // ep1_open_world (in no list) starting Dogtown's community, its sandbox

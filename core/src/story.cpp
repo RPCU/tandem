@@ -1047,6 +1047,8 @@ bool HeldFrozen(FreezePhase phase, FrozenNode node) {
            (node == FrozenNode::Conversation || node == FrozenNode::OwnConversation));
 }
 
+bool GiveBackStill(std::uint64_t heldOn, std::uint64_t now) { return heldOn == now; }
+
 FreezePhase StartedPhase(FreezePhase own, FreezePhase started) {
   return own == FreezePhase::Story ? started : own;
 }

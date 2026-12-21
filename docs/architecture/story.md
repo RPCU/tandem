@@ -42,7 +42,13 @@ and plan: [`story-coop.md`](story-coop.md).
     characters' phase (`default_dialogs.questphase`: their spawn sets and
     default dialogues) runs but for its journal, phone and map pin nodes,
     held as the story's, and the conversations that are a quest's
-    (`story::RunsFrozen`, `HeldFrozen`; scene-replay.md §14). The story
+    (`story::RunsFrozen`, `HeldFrozen`; scene-replay.md §14). A held
+    signal is given back (the freeze's end, a gig's or an activity's
+    give-back, a retried conversation) only to the node instance it was
+    held on, none included (`story::GiveBackStill`): a latent node's wake
+    the engine sent again once the freeze ended had finished it, and the
+    held one read its instance gone (a crash, story-dial-guest 2026-12-22;
+    research §13.438). The story
     and its quests are the host's, what is repeatable is anyone's (the
     user, 2026-12-06): each of the file's 61 scenes is classed by what it
     writes (core `conversations::KindOf`, `tools/archive/conversations.py`,

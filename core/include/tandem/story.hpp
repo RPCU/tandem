@@ -778,6 +778,17 @@ bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitie
 // after the session, it would start where its character may be gone; the
 // game starts it again as our V comes back (its distance conditions).
 bool HeldFrozen(FreezePhase phase, FrozenNode node);
+// Whether a held signal is still given back: `heldOn`, its node's instance
+// in its phase when it was held, `now`, at its give-back (0: none; the
+// phase's node map, research story.md §13.438). A latent node (a spawn,
+// scene, game or UI manager's, a pause condition, a vehicle's, a deletion
+// marker...) keeps an instance while it waits, and its finish reads that
+// instance unchecked. The engine wakes such a node again and again, one
+// wake held; once the freeze ends, its own wake may come first and finish
+// it (or start it again): the held one is then run already, and given back
+// it read a node instance that was gone (story-dial-guest, 2026-12-22: a
+// crash). Given back only to the instance it was held on, none included.
+bool GiveBackStill(std::uint64_t heldOn, std::uint64_t now);
 // What a phase node (questPhaseNodeDefinition: it starts a phase) is to the
 // freeze: `own`, its phase's class, unless that is the story's; then
 // `started`, the class of the phase it starts (Story when that one is in no
