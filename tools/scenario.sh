@@ -2209,12 +2209,21 @@ boss_fight() {
   shot "$name-fight"
   pshot "$name-fight-partner"
   if [ -n "${BOSS_SCRIPTED_KILL:-}" ]; then
-    local ppos
+    local ppos from
     pmark
+    from=$(psettled_lines)
     cmd boss scripted-kill
     expect 'bosses: our npc [0-9]+.s scripted kill of player [0-9]+.s V: sent to their game' 10
     expect_partner 'bosses: npc [0-9]+.s scripted kill sends our V to -2174' 10
     await_pvalue ppos '~' '^-217[0-9]' 13 position
+    # Wait until the partner's V stands there with the world running: past
+    # the loading screen, the world streamed around it. Its position says
+    # -2174 the moment the kill sends it. A teleport back sent 1.4 s later,
+    # while that loading screen was still up, put V at the spot's x, y with
+    # no ground streamed under it. V fell to z -101, and the game's rescue
+    # put it back where it had stood before the kill, 4.7 m off
+    # (boss-cerberus 2026-12-21 15:45).
+    await_settled partner "$from" '' '' '' 60 >/dev/null || fail "the partner's V did not settle within 60 s of its scripted kill"
     # Back beside the boss for its death.
     pat "$(awk -v x="$bx" 'BEGIN { print x + 3.0 }') $by $bz"
     pause 3 # settle: the boss's proxy there again around the partner, back from afar, before its death; no line shows it
