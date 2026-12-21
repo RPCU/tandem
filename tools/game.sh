@@ -1090,7 +1090,13 @@ test_reset() {
 # A dialogue's choices on screen after the reset (the save may load on a
 # call that waits for one, its quest holding the save and a holocall up):
 # ChoiceApply (F, key code 33, the same on AZERTY) picks the first option,
-# until none is up, 6 at most. In memory only: the tests write no save.
+# until none is up, 20 at most. In memory only: the tests write no save.
+# A pick that opened a menu (a vendor's, a ripperdoc's) is closed with
+# Escape and the reset fails: the world stands still under a menu, and
+# Viktor's first option, his ripperdoc's, opened again at each pick kept a
+# partner paused through its next join (pair-listen-romance, 2026-12-21).
+# Still up after 20 picks: failed too (a hub whose first option leads back
+# to it).
 skip_choices() {
   local i before n answer
   for i in $(seq 1 20); do
@@ -1101,6 +1107,11 @@ skip_choices() {
       grep -o 'test choice: .*' \"\$f\" | tail -1; exit 0; fi; sleep 0.1; done; echo 'test choice: 0 hub(s) up, no call'") ||
       answer='test choice: 0 hub(s) up, no call'
     n=$(echo "$answer" | grep -o '[0-9]*' | head -1)
+    if [[ $answer == *', a menu open'* ]]; then
+      echo "test reset: failed (a menu is open over the world after $((i - 1)) pick(s): Escape)" >&2
+      keys 1
+      return 1
+    fi
     if [ "${n:-0}" -gt 0 ]; then
       echo "test reset: a dialogue choice is up: ChoiceApply ($i)"
       keys 33
@@ -1111,6 +1122,8 @@ skip_choices() {
     fi
     sleep 3
   done
+  echo "test reset: failed (a dialogue choice still up after 20 picks)" >&2
+  return 1
 }
 
 # TANDEM_PREBUILT=1: install the DLL already in build/ (tools/remote.sh

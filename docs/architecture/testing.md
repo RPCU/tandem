@@ -165,10 +165,17 @@ heal or at 0 points (a maximum of 0 reads 100 %) is
 `test reset: failed (solo: our V …)`; a boss grab's effects left on it
 (`TandemGrabs.ShedVictimEffects`) are taken off first (a boss's grab left the
 partner's V down at 0 health and its reset said ready: the next four
-pairs fought with a V on the ground, 2026-12-21). On any
-`failed (solo: …)` the harness stops the partner, starts it again and
+pairs fought with a V on the ground, 2026-12-21). A conversation that
+holds its V (a dialogue hub up, or a scene of tier 2 and up:
+`TandemTestReset.Talk`) is left the game's own way, walking off: V
+teleported to the field (`LeaveTalk`, `test reset: our V walked out of a
+conversation (solo, …)`), ready once it is over, 10 s at most, else
+`failed (solo: still in a conversation …)`: pair-listen-guest left the
+partner's Viktor talk up, and the next reset's pick opened his
+ripperdoc menu (pair-listen-romance, 2026-12-21). On any
+`failed (solo: …)`, or its dialogue skip's `failed (…)` (below), the harness stops the partner, starts it again and
 resets it once more. Else it logs `test reset: ready (solo: …)`
-(no teleport: the join arrives beside the host). Before every scenario
+(no other teleport: the join arrives beside the host). Before every scenario
 the harness removes our V's co-op records (`vrecord*.txt`, ours and the
 partner's: `fresh_vrecord`, after the last session's end), and either
 reset reads it again from disk out of the host's world
@@ -178,7 +185,11 @@ failed mid-session was held at the next start, an unrelated scenario's
 2026-12-06). Ready, `test-reset` asks `test choice` and, while a dialogue's
 choices are up (the save may load on a call waiting for one, its quest
 holding the save), presses ChoiceApply (F) and waits for the call to end,
-60 s at most: the first option, in memory only (the tests write no save). A scenario that needs
+60 s at most: the first option, in memory only (the tests write no save).
+A pick that opened a menu (`test choice`'s `a menu open`: a vendor's, a
+ripperdoc's) gets Escape and fails the reset, as does a hub still up after
+20 picks: the world stands still under a menu (no `playing` after the next
+join, no arrival: Viktor's first option is his ripperdoc's). A scenario that needs
 another spot goes there after it with `at` (Fixtures, below). At the
 scenario's first `ensure` (the game running its build), **no foreign
 player** (`alone`): `test query players` must say `none`

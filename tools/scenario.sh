@@ -1618,9 +1618,10 @@ partner_join() {
   # Its V dead, down or not healed (TestReset.reds Unwell), or kept in a
   # seat or a workspot: a new load brings it back. A boss's grab left the
   # partner's V down at 0 health and its reset said ready: the next four
-  # pairs fought with a V on the ground (2026-12-21). Stopped, started
-  # again, reset again.
-  if [[ $output == *'test reset: failed (solo: '* ]]; then
+  # pairs fought with a V on the ground (2026-12-21). A menu its dialogue
+  # pick opened, or a hub that stays up (tools/game.sh skip_choices), the
+  # same. Stopped, started again, reset again.
+  if [[ $output == *'test reset: failed ('* ]]; then
     echo "  harness: the partner's reset failed: the partner stopped, started again"
     pgame stop >/dev/null 2>&1 || true
     status=0
