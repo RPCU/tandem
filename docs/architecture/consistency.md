@@ -35,7 +35,8 @@ others stay on what was decided, and what happens when they do not.
   the answer passes as new (until 2026-12-14 only the difficulty: every
   other repeat was dropped and the game never got what it missed).
 - **Queues to the game thread** (`consistency::Admit`, `Runtime::Admit`,
-  `Combat::PushInbound`): each has a cap for a game nobody drains; past
+  `Combat::PushInbound`, `Regions::Push`, `Activities::PushEvent` and
+  `PushRace`, the device words' inbox): each has a cap for a game nobody drains; past
   it a queue keeps taking, up to 16 times the cap, while the game still
   takes them (a script tick within 2 s: a burst, as a partner's first
   tick after its loading screen with a region linked, which dropped 30

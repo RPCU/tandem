@@ -6,6 +6,8 @@
 // The rules are in core/ (tandem/regions.hpp, Endpoint); the game's side is
 // scripts/tandem/Regions.reds through region_natives.cpp.
 
+#include "runtime.hpp"
+
 #include "tandem/ledger.hpp"
 #include "tandem/protocol.hpp"
 
@@ -112,15 +114,18 @@ public:
   void Rewind(std::uint32_t through);
   std::vector<proto::NpcDeath> Deaths();
   // The deaths heard since the last call, once each.
+  // Net thread: what the queues dropped since the last call, named.
+  Runtime::Overflows TakeOverflows();
   std::vector<proto::NpcDeath> TakeDeaths();
 
 private:
   std::mutex m_lock;
   std::vector<RegionEvent> m_events;
   std::vector<RegionAnswer> m_answers;
-  // Events and answers dropped, their queue full (nobody drained it: a long
-  // stall), said by the next take (log after the lock).
-  std::uint32_t m_dropped{};
+  // Events dropped past consistency::Admit (our game not taking them) and
+  // answers past their cap; the net thread registers them (`events
+  // dropped`, TakeOverflows).
+  std::uint32_t m_eventsDropped{}, m_answersDropped{};
   std::map<proto::NpcId, proto::PlayerId> m_owners;
   std::vector<proto::PlayerId> m_linked;
   proto::PlayerId m_leader{};

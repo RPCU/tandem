@@ -1,10 +1,13 @@
 #include "regions.hpp"
+#include "runtime.hpp"
 
 #include "log.hpp"
 
 #include "tandem/openworld.hpp"
 
 #include <algorithm>
+#include <format>
+#include <string_view>
 #include <utility>
 
 namespace tandem::plugin {
@@ -15,12 +18,13 @@ Regions &Regions::Get() {
 
 void Regions::Push(RegionEvent event) {
   std::lock_guard _(m_lock);
-  // Scripts drain these every frame; a pile-up means nobody is listening
-  // (the host retries a hand-over that got no answer).
-  if (m_events.size() < 512)
+  // Scripts drain these every frame: held through a burst or a loading
+  // screen (consistency::Admit); past it nobody is listening (the host
+  // retries a hand-over that got no answer), counted.
+  if (Runtime::Get().Takes(m_events.size(), 512))
     m_events.push_back(std::move(event));
   else
-    ++m_dropped;
+    ++m_eventsDropped;
 }
 
 void Regions::SetOwners(std::map<proto::NpcId, proto::PlayerId> owners) {
@@ -145,18 +149,22 @@ std::vector<proto::NpcDeath> Regions::TakeDeaths() {
 }
 
 std::vector<RegionEvent> Regions::Take() {
-  std::uint32_t dropped = 0;
-  std::vector<RegionEvent> out;
-  {
-    std::lock_guard _(m_lock);
-    dropped = std::exchange(m_dropped, 0);
-    out = std::exchange(m_events, {});
-  }
-  // A hand-over dropped is retried by the host (its answer never came); said
-  // all the same, never silent.
-  if (dropped > 0)
-    log::Info("regions: {} event(s) or answer(s) dropped, their queue full (nobody drained it)",
-              dropped);
+  std::lock_guard _(m_lock);
+  return std::exchange(m_events, {});
+}
+
+// A hand-over dropped is retried by the host (its answer never came); said
+// all the same, never silent.
+Runtime::Overflows Regions::TakeOverflows() {
+  std::lock_guard _(m_lock);
+  Runtime::Overflows out;
+  for (const auto &[name, count] : {std::pair<std::string_view, std::uint32_t>{
+                                        "region events", std::exchange(m_eventsDropped, 0)},
+                                    {"region answers", std::exchange(m_answersDropped, 0)}})
+    if (count) {
+      out.dropped += count;
+      out.which += std::format("{}{} {}", out.which.empty() ? "" : ", ", name, count);
+    }
   return out;
 }
 
@@ -165,7 +173,7 @@ void Regions::Answer(RegionAnswer answer) {
   if (m_answers.size() < 512)
     m_answers.push_back(std::move(answer));
   else
-    ++m_dropped;
+    ++m_answersDropped;
 }
 
 proto::PlayerId Regions::OwnerOf(proto::NpcId npc) {

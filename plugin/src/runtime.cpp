@@ -1657,9 +1657,11 @@ std::vector<proto::Message> Runtime::TakeDeviceOutbox() {
 
 void Runtime::PushDevice(proto::Message message) {
   std::lock_guard _(m_lock);
-  // Room for a whole record at a join (devices::kMaxDevices) and more; what
-  // does not fit is put right by the device digest.
-  m_deviceInbox.Push(std::move(message));
+  // Room for a whole record at a join (devices::kMaxDevices) and more, held
+  // past it through a burst or a loading screen (consistency::Admit); what
+  // does not fit is put right by the device digest (`device not matched`).
+  const auto past = Takes(m_deviceInbox.Size(), m_deviceInbox.Most());
+  m_deviceInbox.Push(std::move(message), past);
 }
 
 std::vector<proto::Message> Runtime::TakeDevices() {
