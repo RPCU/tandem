@@ -493,6 +493,22 @@ std::optional<Placement> GripOf(const Placement &slot, const Placement &item) {
   return grip;
 }
 
+bool GripKept(const Placement &set, const Placement &now) {
+  const proto::Vec3 d{now.position.x - set.position.x, now.position.y - set.position.y,
+                      now.position.z - set.position.z};
+  return Length(d) <= kGripKeptMetres &&
+         pose::Angle(pose::Normalized(set.orientation), pose::Normalized(now.orientation)) <=
+             kGripKeptRadians;
+}
+
+GripStep GripCheck(float off, bool sameItem, bool kept, int setsLeft, int checksLeft) {
+  if (off >= 0.f && off <= kGripSitsMetres)
+    return GripStep::Sits;
+  if (!sameItem || !kept)
+    return setsLeft > 0 ? GripStep::SetAgain : GripStep::Fails;
+  return checksLeft > 0 ? GripStep::Again : GripStep::Fails;
+}
+
 Placement GripLocal(const Placement &local, const Placement &now, const Placement &wanted) {
   const Placement l{local.position, pose::Normalized(local.orientation)};
   const Placement n{now.position, pose::Normalized(now.orientation)};

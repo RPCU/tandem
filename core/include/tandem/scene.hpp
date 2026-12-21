@@ -284,6 +284,23 @@ std::optional<Placement> GripOf(const Placement &slot, const Placement &item);
 // against it with `local` (the component's local transform now): local ·
 // now⁻¹ · wanted. The component's parent binding stays as it is.
 Placement GripLocal(const Placement &local, const Placement &now, const Placement &wanted);
+// Guest: the root component's local transform is still the one set (within
+// kGripKeptMetres and kGripKeptRadians): nothing put the item's own back.
+inline constexpr float kGripKeptMetres = 0.001f, kGripKeptRadians = 0.002f;
+bool GripKept(const Placement &set, const Placement &now);
+// Guest: a grip set, checked on the ticks after it (Scenes.reds ApplyGrip).
+// Within kGripSitsMetres of the host's: it sits. The item in the hand not
+// the one set (another of the same record: the holder's own came back), or
+// its local transform not the one set (put back since): set again while
+// `setsLeft`. Ours still in place but the item read elsewhere (its world
+// transform a frame behind the hand's on a moving holder, or not updated
+// yet): read again while `checksLeft`, never set on top of it (a grip set
+// from a stale reading is off by it). Then the item's own grip stays: a
+// fallback. `off` below 0: the item is not at the hand at all.
+inline constexpr float kGripSitsMetres = 0.02f;
+inline constexpr int kGripSets = 3, kGripChecks = 4;
+enum class GripStep : std::uint8_t { Sits, SetAgain, Again, Fails };
+GripStep GripCheck(float off, bool sameItem, bool kept, int setsLeft, int checksLeft);
 
 // ---- the scene's streams share one budget (host) ----
 

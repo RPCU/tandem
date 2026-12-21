@@ -240,7 +240,7 @@ without the game); the script applies them (`Scenes.reds`):
 | a line begins | queues the dialog line event on the speaker (the proxy, the host's puppet, or our own V for a holocall), from the right second |
 | a line stops | queues the stop event |
 | a prop is held | once the holder's body is there (an actor's proxy, a player's puppet), the item goes in its hand slot (`TandemWeapons.Hold`) |
-| a prop's grip is said | once the item is in the hand: its root component (the placed component bound to none of its own, Codeware's `parentTransform`) gets the local transform that puts the item where the host's sits against the same hand slot (`scene::GripLocal`: local · now⁻¹ · wanted), checked the next tick (2 cm); not taken: `scene grip` (a fallback) |
+| a prop's grip is said | once the item is in the hand: its root component (the placed component bound to none of its own, Codeware's `parentTransform`) gets the local transform that puts the item where the host's sits against the same hand slot (`scene::GripLocal`: local · now⁻¹ · wanted), checked on the ticks after (2 cm, `scene::GripCheck`): undone since (another item of the record in the hand, the holder's own weapon back; its local transform no longer the one set, `scene::GripKept`) set again, 3 sets at most; ours in place but the item read elsewhere (its world transform a frame behind a moving hand) read again, 4 reads, never set on top of a stale reading (soak-guest 2026-12-21: 0.133029 m off before and after a set, and 0.0898 then 0.1568 on a holder of its own animation); not taken then: `scene grip` (a fallback) |
 | a prop is gone | out of that hand, if it is still what the hand holds; every prop goes before the scene's end releases the actors |
 | a prop is set down | spawned from the same template and appearance where the host says (Codeware's dynamic entities); moved there when it moves |
 | it is taken away | that entity deleted; the scene's end deletes every one |
@@ -478,7 +478,7 @@ him, no scene running) only the first point applies.
 | the camera's views stop, or are lost | unreliable: a lost view is skipped (the track blends over it); none for 1 s: the guest's own camera, whether or not the scene's end was heard | `scene_test` (camera track, endpoints) |
 | the camera body does not spawn | nothing is activated: the guest keeps its own eyes (logged once if the body has no camera component) | in game |
 | a fade-out with no fade-in heard | held at its colour 10 s after its end, then let go: a guest never stays dark | `scene_test` (replay) |
-| a prop's grip does not take (the root component is not what places the item) | logged, `scene grip` registered; the item keeps its own grip | in game |
+| a prop's grip does not take (the root component is not what places the item, or it was undone more than 3 times, or read off 4 ticks running with ours in place) | logged (`did not take`, `another item in the hand` when the item is not the one set), `scene grip` registered; the item keeps its own grip | in game |
 | scene replay off on one side | a guest with it off ignores the scene messages; a host with it off announces nothing. Both keep today's behaviour | by construction |
 
 Digests: only what lasts and changes rarely is hashed (which scene, which

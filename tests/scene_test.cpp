@@ -1262,6 +1262,37 @@ TEST_CASE("a grip: the item against its hand's slot, and the local transform tha
   CHECK(Near(after.orientation, grip->orientation));
 }
 
+TEST_CASE("a grip checked after it was set: set again only when undone, read again when it lags") {
+  using scene::GripCheck;
+  using scene::GripStep;
+  // Sits: within 2 cm of the host's.
+  CHECK(GripCheck(0.f, true, true, 3, 4) == GripStep::Sits);
+  CHECK(GripCheck(scene::kGripSitsMetres, true, true, 0, 0) == GripStep::Sits);
+  // Undone: the item read exactly as off as before the set, its local
+  // transform no longer ours (soak-guest, 2026-12-21: 0.133029 m before and
+  // after), or another item of the same record in the hand: set again, then
+  // the item's own grip stays.
+  CHECK(GripCheck(0.133029f, true, false, 2, 4) == GripStep::SetAgain);
+  CHECK(GripCheck(0.133029f, false, true, 1, 4) == GripStep::SetAgain);
+  CHECK(GripCheck(0.133029f, true, false, 0, 4) == GripStep::Fails);
+  // Ours still in place, the item read elsewhere (a moving holder's hand a
+  // frame ahead of the item: 0.0898 m before, 0.1568 after): read again,
+  // never set on top of a stale reading.
+  CHECK(GripCheck(0.1568f, true, true, 3, 3) == GripStep::Again);
+  CHECK(GripCheck(0.1568f, true, true, 3, 0) == GripStep::Fails);
+  // Not at the hand at all.
+  CHECK(GripCheck(-1.f, true, true, 3, 1) == GripStep::Again);
+  CHECK(GripCheck(-1.f, false, true, 1, 1) == GripStep::SetAgain);
+
+  // Kept: what was set reads back, to a millimetre and a tenth of a degree.
+  const scene::Placement set{{0.04f, 0.02f, -0.01f}, AboutZ(0.3f)};
+  CHECK(scene::GripKept(set, set));
+  CHECK(scene::GripKept(set, {{0.0405f, 0.02f, -0.01f}, AboutZ(0.301f)}));
+  CHECK_FALSE(scene::GripKept(set, {{0.f, 0.f, 0.f}, {0.f, 0.f, 0.f, 1.f}})); // put back
+  CHECK_FALSE(scene::GripKept(set, {{0.04f, 0.02f, -0.01f}, AboutZ(0.31f)}));
+  CHECK_FALSE(scene::GripKept(set, {{0.043f, 0.02f, -0.01f}, AboutZ(0.3f)}));
+}
+
 TEST_CASE("the host's stage says a held prop's grip after it, again when it moved in the hand") {
   scene::Stage stage;
   auto sample = Talk();
