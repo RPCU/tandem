@@ -152,7 +152,10 @@ tests' NPCs and the bodies a session left in its world (`Tandem.Test`,
 `Tandem.Proxy`, `Tandem.Adopted`) and sends its own cars away as above:
 the partner kept every earlier
 scenario's crowd, whose gangers, hostile by then, fought its V in
-pair-device-distract (2026-12-06). Its V checked then (`Unwell`): dead,
+pair-device-distract (2026-12-06). Its V checked on the ticks after,
+once the heal shows or 2 s on (`Unwell`, `SoloSettle`: read at once, a V
+healed from 84 % still read 84 % and the partner restarted for nothing,
+2026-12-21): dead,
 not alive (down or dying: the PSM's `Vitals`), below 99 % after the
 heal or at 0 points (a maximum of 0 reads 100 %) is
 `test reset: failed (solo: our V …)`; a boss grab's effects left on it
