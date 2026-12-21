@@ -367,6 +367,16 @@ TEST_CASE("revive: down in a car, in deep water, the far respawn's ripperdoc and
     CHECK(revive::RipperdocLeftOut(0, -1.0f) == revive::kPinNoDistance);
     CHECK(revive::RipperdocLeftOut(0, std::numeric_limits<float>::quiet_NaN()) ==
           revive::kPinNoDistance);
+    // The saved point-of-interest phase before the pin's own (Invalid on
+    // 2.51): undiscovered there is left out; saved inactive is undiscovered;
+    // none saved (-1) or a saved phase past 3 keeps the pin's.
+    CHECK(revive::RipperdocPhase(5, 3, true) == 3);
+    CHECK(revive::RipperdocPhase(5, 2, true) == 2);
+    CHECK(revive::RipperdocPhase(5, 0, false) == 0);
+    CHECK(revive::RipperdocPhase(5, 5, false) == 3);
+    CHECK(revive::RipperdocPhase(5, 5, true) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false) == 5);
+    CHECK(revive::RipperdocPhase(1, -1, true) == 1);
     // Ties: the first.
     const std::int32_t two[] = {2, 2};
     const float same[] = {5.0f, 5.0f};
