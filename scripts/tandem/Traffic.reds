@@ -1205,8 +1205,11 @@ public class TandemTraffic {
         if parked && !free {
           driven += 1;
         }
-        // Any standing car in range before any driving one.
-        let score = d + (moving ? within : 0.0);
+        // Any standing car in range before any driving one; (parked) one in
+        // our view before any other: a parked car thrown out of every view
+        // left our world before it landed (16777619, proof-dents
+        // 2026-12-21: no longer shared, on neither game's list after).
+        let score = d + (moving ? within : 0.0) + (parked && !TandemSummons.InView(this.m_game, body) ? within : 0.0);
         if nearest < 0.0 || d < nearest {
           nearest = d;
         }
@@ -1221,6 +1224,20 @@ public class TandemTraffic {
       TandemNative.Log(s"\(verb): no car within \(within) m of our V (\(ArraySize(this.m_cars)) shared: \(refused[0]) ordinary of ours\(busy), the nearest \(nearest) m off; \(refused[1]) another game's, \(refused[2]) without a body, \(refused[3]) wrecks, \(refused[4]) police or a player's, \(refused[5]) a quest's or immortal)");
     }
     return best;
+  }
+
+  // Why one of ours left the share (Share): its body out of our world (the
+  // crowd despawned it), its entity another car now (the crowd reused it),
+  // or out of every V's reach.
+  private func GoneWhy(car: ref<TandemCar>) -> String {
+    let body = TandemTraffic.Body(this.m_game, car.body);
+    if !IsDefined(body) {
+      return "its body is out of our world";
+    }
+    if body.GetRecordID() != car.record {
+      return "its entity is another car now";
+    }
+    return "out of every V's reach";
   }
 
   // (test, street blow) its health set to none: the game burns it and blows
@@ -1261,7 +1278,8 @@ public class TandemTraffic {
     impulse.worldImpulse.Z = 8.0 * mass;
     best.PhysicsWakeUp();
     best.QueueEvent(impulse);
-    TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z): thrown over");
+    let seen = TandemSummons.InView(this.m_game, best) ? "in our view" : "out of our view";
+    TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(seen): thrown over");
   }
 
   // (test, street blow) why a shared car is not one to blow up: 0 it is
@@ -2015,6 +2033,7 @@ public class TandemTraffic {
         // have a driver, so it is left as it is, never reused as a proxy).
         this.Unyield(car);
         TandemStreet.SendGone(car.id, 0);
+        TandemNative.LogDebug(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) no longer shared: \(this.GoneWhy(car))");
       }
     }
     this.m_cars = kept;

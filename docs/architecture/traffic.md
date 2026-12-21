@@ -229,7 +229,14 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   farthest one shared when it is 20 m nearer a V or more, one a round
   (`TandemTraffic.Share`; `street count` ends with how many). A ride's
   host had 53 vehicles, 48 shared in the order they came, the parked cars
-  of the start among them (2026-11-22).
+  of the start among them (2026-11-22). Sharing goes by range and the
+  share's room alone, never by motion: a parked car in range is shared as
+  a moving one is. One of ours leaves the share (`TrafficGone`, its copies
+  go) out of every V's reach, or with its body gone from our world or its
+  entity another car's: `street: vehicle N … no longer shared: why`
+  (debug). A parked car thrown out of every view by `street crash` went
+  from our world before it landed, from both lists (proof-dents,
+  2026-12-21): the command takes a parked car in our view first.
 - **Both screens, measured** (`street list` on both games at once, then
   `tools/street-compare.py HOST.log GUEST.log`: each list carries our V's
   place, each vehicle's velocity and our own unshared vehicles within
@@ -769,7 +776,8 @@ clean on the others', its health alone shared (smoke, then fire).
   the grid's 16 cells summed, the parts off); `tools/street-compare.py`
   reports a vehicle whose dents differ. Scenarios: `traffic-dents-guest`
   (a mock host's parked car dented), `proof-dents` (two games: the
-  command `street crash` throws a car of ours over).
+  command `street crash` throws a parked car of ours over, one in our view
+  first).
 
 ## Consistency
 
