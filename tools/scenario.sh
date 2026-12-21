@@ -79,6 +79,9 @@
 #   allow_fallback ID      ID may be in it (a fallback this scenario takes on
 #                          purpose, or cannot rule out), and the game may
 #                          tell the mock player so
+# A game this scenario changes past what a test reset puts back ("# spends
+# the game" in its header): restarted by the next ensure; tools/sweep.sh
+# runs it last in its group.
 # Two real games ("# needs two games" on line 3; tools/sweep.sh leaves them
 # out unless TANDEM_PARTNER names the other game, an instance of
 # tools/instance.sh, two-instances.md "Scenarios on two games"): our game
@@ -2448,6 +2451,14 @@ run() {
   )
   status=$?
   set -e
+  # A scenario that spends its game ("# spends the game": what it changed
+  # no test reset puts back, an applied co-op record's gains on V that the
+  # session record of a later run reads as another V's): the next ensure
+  # restarts the game (its build stamp forgotten).
+  if grep -q '^# spends the game' "$file"; then
+    remote "rm -f '$dir/red4ext/plugins/tandem/.started'" || true
+    echo "  the game is spent: the next scenario restarts it"
+  fi
   # The partner leaves our session: the next scenario's mock player is the
   # only other player.
   if [ -n "$partner" ] && grep -q '^# needs two games' "$file"; then

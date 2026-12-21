@@ -450,7 +450,10 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,
   2026-11-21; alphabetical order restarted the game ~75 times, ~90 s
   each); in a group, those that stop the game at their end (`$game stop`:
-  the death screen of `vanish-down`) last; `# runs last` ones after every group.
+  the death screen of `vanish-down`) or spend it (`# spends the game`: a
+  change no test reset puts back, `own-hustle-home`'s applied record;
+  `tools/scenario.sh` forgets the game's build stamp after it, so the
+  next `ensure` restarts it) last; `# runs last` ones after every group.
   `tools/scenario.sh all` runs the same order, by-hand ones included.
 - **A limit** per scenario (`--timeout`, default 900 s: `soak-host` takes
   ~600), signalled to its whole process group (subshells, mock players).
