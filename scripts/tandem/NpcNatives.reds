@@ -63,6 +63,10 @@ public native class TandemNpcRules extends IScriptable {
   // Not listed: kept, or a corpse near our V (else gone).
   public static native func Kept(seen: Bool, pendingUntil: Float, now: Float) -> Bool
   public static native func CorpseNear(dead: Bool, distance: Float) -> Bool
+  // Whose kill an NPC we run is: the V the game names (a guest's hit after
+  // our V's naming it), else the latest hit of the last 8 s, a guest's or
+  // our V's (ownAgo below 0: none), else 0.
+  public static native func KillerOf(named: Uint32, namedOurV: Bool, you: Uint32, guestBy: Uint32, guestAgo: Float, ownAgo: Float) -> Uint32
   // Hand-overs (regions.md §4).
   public static native func GiveRefused(holds: Bool, dead: Bool, down: Bool, bodyDead: Bool, pinned: Bool, seated: Bool, takedown: Bool, away: Bool) -> Bool
   public static native func HandFlags(inCombat: Bool, defeated: Bool) -> Int32

@@ -129,6 +129,11 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::Kept(seen, pendingUntil, now);
   }
   static bool CorpseNear(bool dead, float distance) { return npcs::CorpseNear(dead, distance); }
+  // Whose kill an NPC we run is (npcs::KillerOf).
+  static std::uint32_t KillerOf(std::uint32_t named, bool namedOurV, std::uint32_t you,
+                                std::uint32_t guestBy, float guestAgo, float ownAgo) {
+    return npcs::KillerOf(named, namedOurV, you, guestBy, guestAgo, ownAgo);
+  }
 
   // Hand-overs (regions.md §4).
   static bool GiveRefused(bool holds, bool dead, bool down, bool bodyDead, bool pinned, bool seated,
@@ -350,6 +355,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(PoiseSay);
   RTTI_METHOD(Kept);
   RTTI_METHOD(CorpseNear);
+  RTTI_METHOD(KillerOf);
   RTTI_METHOD(GiveRefused);
   RTTI_METHOD(HandFlags);
   RTTI_METHOD(FightTarget);
