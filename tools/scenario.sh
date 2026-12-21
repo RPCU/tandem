@@ -1730,7 +1730,7 @@ pquery() {
 # world_fact VAR NAME [partner]: one fact of the host's world's catalogue as
 # that game has it now (story.md, "The host's world": `story world fact`).
 world_fact() {
-  local _var=$1 _name=$2 _who=${3:-ours} _from _line _start=$SECONDS
+  local _var=$1 _name=$2 _who=${3:-ours} _from _line _start=$SECONDS _checked=
   if [ "$_who" = partner ]; then
     psynced
     _from=$(psince | grep -c "world: fact $_name = " || true)
@@ -1753,6 +1753,13 @@ world_fact() {
       return 0
     fi
     if [ "$_who" = partner ]; then nap "$pdir/$pmark_file"; else nap "$dir/$mark_file"; fi
+    # A stalled stream of the log hides the answer (it stood in the log at
+    # once, own-hustle-home 2026-12-21): checked after 3 s, read on the game
+    # machine if behind.
+    if ((SECONDS - _start >= 3)) && [ -z "${_checked:-}" ]; then
+      _checked=1
+      if [ "$_who" = partner ]; then psynced >/dev/null; else synced >/dev/null; fi
+    fi
   done
   fail "no answer to 'story world fact $_name' ($_who) within 10 s"
 }
