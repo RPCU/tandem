@@ -9,6 +9,7 @@
 // guest does with what it hears (Replay: cues for the game), and where a
 // guest's own V may stand to watch (WatchSpot, KeepOut).
 
+#include "tandem/consistency.hpp"
 #include "tandem/protocol.hpp"
 
 #include <array>
@@ -94,6 +95,10 @@ inline constexpr float kPlaceTurnRadians = 0.05f;
 inline constexpr std::uint64_t kPlaceEveryUs = 500'000;
 // A line hidden this long before its end was cut; later, it just ended.
 inline constexpr float kCutSeconds = 0.4f;
+// A scene's line held for the next sample (Stage::Line) is said at most
+// this long after it began (samples come 4 times a second; none for longer:
+// a loading screen, and the line is past).
+inline constexpr std::uint64_t kLineHoldUs = 1'000'000;
 // A speaker's face is streamed this long after its line.
 inline constexpr std::uint64_t kSpeakerTailUs = 500'000;
 // A held prop's grip is said again once it moved this much in the hand.
@@ -107,14 +112,24 @@ public:
   // up, or with an actor: at tier 1 (full gameplay) with nobody to show there is nothing to replay.
   // An unnamed sample keeps the play's name; a play with no name takes the first one seen; another
   // name is another play.
+  // Then the lines held for it (Line), each said once: with the play
+  // announced now, else outside a scene, a V's own line its bark
+  // (kVoiceOverhead) when no scene holds the host's V (`sample.scene` 0);
+  // none older than kLineHoldUs, none of a private scene.
   std::vector<proto::Message> Update(const HostSample &sample, std::uint64_t hostNowUs);
-  // A voiced line begins. Nothing while no scene is announced and the line
-  // is the scene's (a private scene's lines are its own); barks
-  // (kVoiceOverhead) and holocalls always go.
+  // A voiced line begins. Nothing in a private scene (its lines are its
+  // own); barks (kVoiceOverhead) and holocalls go at once, as does a line of
+  // the scene announced now. A scene's line while none is announced waits
+  // for the next sample (Update), which may announce the scene it opens: a
+  // V's first line came before its scene's announcement (sampled 4 times a
+  // second), was sent outside any scene, and its guest could not find its
+  // lipsync clip (pair-same-spot 2026-12-21: `v lipsync`, "its scene is not
+  // known here").
   std::optional<proto::SceneLine> Line(std::uint64_t line, proto::NpcId speaker,
                                        proto::PlayerId speakerPlayer, float duration,
                                        std::uint8_t flags, std::uint64_t hostNowUs);
-  // Its subtitle went: a cut if that is before its end, else nothing to say.
+  // Its subtitle went: a cut if that is before its end, else nothing to say
+  // (a line still held is not said at all).
   std::optional<proto::SceneLine> Hide(std::uint64_t line, std::uint64_t hostNowUs);
   bool On() const { return m_state.scene != 0; }
   std::uint32_t Play() const { return m_play; }
@@ -127,9 +142,12 @@ public:
 
 private:
   bool Speaking(std::uint64_t hostNowUs) const;
+  std::vector<proto::Message> Announce(const HostSample &sample, std::uint64_t hostNowUs);
+  void SayHeld(const HostSample &sample, std::uint64_t hostNowUs, std::vector<proto::Message> &out);
 
   proto::SceneState m_state;
   proto::SceneCast m_cast;
+  std::vector<consistency::Timed<proto::SceneLine>> m_held; // waiting for the next sample
   std::uint32_t m_play{};
   std::uint64_t m_stagedUs{};
   bool m_private{};
