@@ -14,7 +14,7 @@ expect 'quest trace: on' 5
 cmd story own apart all
 expect 'own: test: ([1-9][0-9]*) of \1 gig\(s\) told as done apart' 10
 # The running phases' tree: the root found where the files have it.
-reject 'quest: gigs done apart: the running phases are not read'
+reject 'the running quest phases are not laid out as on 2.51'
 expect 'quest: gigs done apart: their root phase \(resource 0x17e63a3da6822054\) is at path 0\.2\.82\.3\.19\.2' 10
 expect 'quest: gigs done apart: [1-9][0-9]* running phase\(s\) read, [1-9] gig root\(s\) known, [0-9]+ gig phase\(s\) found running' 10
 gig='quest: gig sts_[a-z0-9_]+ done apart stands here: its phase \(resource 0x[0-9a-f]+, .*\) is refused from path [0-9.]+ on'

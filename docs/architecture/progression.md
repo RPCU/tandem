@@ -778,7 +778,8 @@ mostly no one's signal, and the fixers' loops read the facts (§13.420).
   for 76 gigs. No story name in code.
 - **At run time**: the root's path is learnt from its resource, read
   from the quests system's tree of running phases when the gigs are told
-  (`RunningPhases`, each phase's children, §13.422) or from the phase or
+  (`RunningPhases`, each phase's children, §13.422; off: the
+  `quest phase tree` entry) or from the phase or
   an ancestor on the quest context's stack when a node runs (a phase whose
   graph is inline has no resource: 0); a gig phase running when told is
   confirmed at once (`own::ApartGigs::Learn`); a phase at a gig's path
