@@ -4917,6 +4917,70 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
 // after SECONDS (for tests/data/traces). trace-dump [--only NAME,...] FILE...:
 // each entry in a line on the recording's clock (the sim's log stamps), the
 // wire journal's domains in words (sim::Describe), the rest by name.
+// trace-digests HOST GUEST...: a session's traces replayed, and each digest
+// a guest heard whose NPC domain differs from its own, where they part (the
+// values each side hashed: digest.resync-loop).
+int TraceDigests(const std::vector<std::string> &files,
+                 const std::vector<tandem::trace::Trace> &traces) {
+  namespace proto = tandem::proto;
+  // The host's NPC domain for each guest, as it hashed it for each digest.
+  std::map<std::pair<std::uint32_t, proto::PlayerId>, std::vector<std::string>> hosts;
+  for (const auto &trace : traces) {
+    if (!trace.header.host)
+      continue;
+    tandem::trace::Replayer replay(trace);
+    replay.OnStep([&] {
+      for (const auto &[to, message] : replay.StepSent())
+        if (const auto *digest = std::get_if<proto::Digest>(&message))
+          hosts[{digest->seq, to}] = replay.Wire().NpcDomainTrail(to);
+    });
+    replay.Run();
+  }
+  int differing = 0;
+  for (std::size_t i = 0; i < traces.size(); ++i) {
+    if (traces[i].header.host)
+      continue;
+    tandem::trace::Replayer replay(traces[i]);
+    replay.OnStep([&] {
+      for (const auto &message : replay.StepHeard()) {
+        const auto *digest = std::get_if<proto::Digest>(&message);
+        if (!digest)
+          continue;
+        const auto you = replay.Wire().You();
+        std::uint16_t count = 0;
+        if (replay.Wire().NpcDomainDigest(you, count) == digest->npcs && count == digest->npcCount)
+          continue;
+        ++differing;
+        const auto host = hosts.find({digest->seq, you});
+        std::cout << std::format("[{:>8.3f}] {}: digest {}: NPC domain differs (count {} here, {} "
+                                 "at the host)\n",
+                                 replay.NowUs() % 100'000'000 / 1e6, files[i], digest->seq, count,
+                                 digest->npcCount);
+        if (host == hosts.end())
+          continue;
+        const auto ours = replay.Wire().NpcDomainTrail(you);
+        const auto &theirs = host->second;
+        std::size_t at = 0;
+        while (at < ours.size() && at < theirs.size() && ours[at] == theirs[at])
+          ++at;
+        const auto from = at > 6 ? at - 6 : 0;
+        const auto line = [](const std::vector<std::string> &values, std::size_t a, std::size_t b) {
+          std::string out;
+          for (auto k = a; k < std::min(b, values.size()); ++k)
+            out += (out.empty() ? "" : " ") + values[k];
+          return out;
+        };
+        std::cout << std::format("  in common: {}\n  here:      {}\n  host:      {}\n",
+                                 line(ours, from, at), line(ours, at, at + 16),
+                                 line(theirs, at, at + 16));
+      }
+    });
+    replay.Run();
+  }
+  std::cout << std::format("trace-digests: {} digest(s) differ\n", differing);
+  return 0;
+}
+
 int TraceMain(std::string_view command, const std::vector<std::string> &args) {
   std::vector<std::string> files;
   std::string outDir;
@@ -4992,6 +5056,8 @@ int TraceMain(std::string_view command, const std::vector<std::string> &args) {
       }
     return 0;
   }
+  if (command == "trace-digests")
+    return TraceDigests(files, traces);
   if (command == "trace-scrub") {
     tandem::trace::Scrub(traces, {.keepUs = keepUs});
     std::filesystem::create_directories(outDir);
@@ -5282,7 +5348,8 @@ int main(int argc, char **argv) {
   // Golden traces (tandem/trace.hpp): replayed through this build's core.
   if (argc >= 3 &&
       (std::string_view(argv[1]) == "trace-replay" || std::string_view(argv[1]) == "trace-info" ||
-       std::string_view(argv[1]) == "trace-scrub" || std::string_view(argv[1]) == "trace-dump"))
+       std::string_view(argv[1]) == "trace-scrub" || std::string_view(argv[1]) == "trace-dump" ||
+       std::string_view(argv[1]) == "trace-digests"))
     return TraceMain(argv[1], std::vector<std::string>(argv + 2, argv + argc));
   // The simulated second game (docs/architecture/sim.md).
   if (argc >= 2 && (std::string_view(argv[1]) == "sim" || std::string_view(argv[1]) == "sim-fuzz"))
