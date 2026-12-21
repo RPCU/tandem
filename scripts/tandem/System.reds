@@ -376,6 +376,11 @@ public class TandemSystem extends ScriptableSystem {
   public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
     this.Leftovers().Forget();
+    // A join's save asked in this world: its word is that world's.
+    if IsDefined(this.m_joinSave) {
+      this.m_joinSave.Stop();
+      this.m_joinSave = null;
+    }
   }
 
   // Bodies someone sat in that a session left over: each goes once settled
@@ -919,21 +924,28 @@ public class TandemSystem extends ScriptableSystem {
   // first (progression.md, "The trip home"), the join follows the game's
   // word (JoinAfterSave). True: held for that save.
   private let m_joinSaved: Bool;
+  private let m_joinSave: ref<TandemJoinSave>;
+  private func JoinSave() -> ref<TandemJoinSave> {
+    if !IsDefined(this.m_joinSave) {
+      this.m_joinSave = new TandemJoinSave();
+      this.m_joinSave.Start(this.GetGameInstance());
+    }
+    return this.m_joinSave;
+  }
+
   private func SaveBeforeJoin(kind: Int32, target: String) -> Bool {
     if this.m_joinSaved {
       this.m_joinSaved = false;
       return false;
     }
-    let story = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"TandemStorySystem") as TandemStorySystem;
-    if !IsDefined(story) {
-      return false;
-    }
-    let world = story.HostWorld();
-    return IsDefined(world) && world.SaveThenJoin(kind, target);
+    return this.JoinSave().SaveThenJoin(kind, target, this.Now());
   }
 
   // The save before a join is written (or not): the join now. Without it
-  // the host's world does not apply this session (VRecord.reds).
+  // the host's world does not apply this session (VRecord.reds). The
+  // session's record is told once the join began it (the story side's
+  // record is made anew as a session begins: told before, a story off
+  // since a leave lost the word).
   public func JoinAfterSave(kind: Int32, target: String, saved: Bool) -> Void {
     TandemNative.Log(s"host world: our own world \(saved ? "is saved" : "could not be saved"): joining now");
     this.m_joinSaved = true;
@@ -943,6 +955,11 @@ public class TandemSystem extends ScriptableSystem {
       this.CoopJoin(target);
     }
     this.m_joinSaved = false;
+    let story = TandemStorySystem.Get(this.GetGameInstance());
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    if IsDefined(world) {
+      world.Record().JoinSaved(saved);
+    }
   }
 
   // Join by address's answer (Coop.reds): joined now, directly, and saved
@@ -1480,6 +1497,8 @@ public class TandemSystem extends ScriptableSystem {
         this.m_traffic.DropMounts();
       }
       this.HandleCommand();
+      // A join waiting for the save of our own world (HostWorld.reds).
+      this.JoinSave().Tick(this, this.Now());
       // (test) The settle watch solo too (TestReset.reds): a teleport after
       // a coop leave, or the partner's, waited for its line in vain
       // (devices-barrel-record, 2026-11-29); and the solo reset's way out
@@ -1715,6 +1734,7 @@ public class TandemSystem extends ScriptableSystem {
       TandemDegradedSay.Tick(this.GetGameInstance(), this);
     }
     this.HandleCommand();
+    this.JoinSave().Tick(this, this.Now());
     if this.PilotOn() {
       this.m_pilot.Tick();
     }

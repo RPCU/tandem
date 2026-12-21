@@ -564,7 +564,11 @@ and `VRecord.reds`:
 
 1. **The join's save**: before the overlay applies, one quick save of
    the guest's own world (the game's own, `QuickSave()`; a join from in
-   game saves, then joins: `TandemHostWorld.SaveThenJoin`; under a save
+   game saves, then joins: `TandemJoinSave.SaveThenJoin`, on
+   `TandemSystem`'s tick, solo too; until 2026-12-21 it was the story
+   side's (`TandemHostWorld.SaveThenJoin`), which runs only in a
+   session: from a solo world no save, after a leave a join that waited
+   for ever, `hostworld-saved-home`; under a save
    lock, as the game's quick save key, none is asked, and one unanswered
    in 30 s counts as failed: the join goes on, our own world that
    session, `host world`), unless its world
