@@ -40,7 +40,13 @@ std::uint8_t LandStrength(Detailed detailed, float fall) {
 } // namespace
 
 void Observer::Move(const proto::Vec3 &position, std::uint16_t flags, bool crouched, float dt) {
-  m_sinceHurt += dt;
+  // The same instant again (a second tick in one frame): nothing elapsed,
+  // nothing to read. Taken as a jump it reset the stride every other call:
+  // no footstep and no stroke was ever heard (presence-audio, presence-swim
+  // 2026-12-21).
+  if (dt == 0.f)
+    return;
+  m_sinceHurt += std::max(dt, 0.f);
   const auto move = movement::Unpack(flags);
   const auto placement = movement::PlacementOf(move);
   if (!m_moved) {

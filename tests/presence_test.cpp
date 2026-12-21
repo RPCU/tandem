@@ -80,6 +80,36 @@ TEST_SUITE("presence") {
     CHECK(GaitOf(sneak.heard.back()) == Gait::Sneak);
   }
 
+  TEST_CASE("a second call at the same instant changes nothing") {
+    // Two ticks in one frame: the second at dt 0, the body where it was.
+    // Read as a put, it reset the stride each frame and nothing was heard.
+    Walk walk, swim;
+    for (float t = 0.f; t < 10.f; t += kFrame) {
+      walk.at.y += 1.5f * kFrame;
+      swim.at.y += 1.5f * kFrame;
+      for (const float dt : {kFrame, 0.f}) {
+        walk.observer.Move(walk.at, Flags(Detailed::Stand), false, dt);
+        swim.observer.Move(swim.at, Flags(Detailed::Stand, movement::Swim::Surface), false, dt);
+      }
+      for (const auto &event : walk.observer.Take())
+        walk.heard.push_back(event);
+      for (const auto &event : swim.observer.Take())
+        swim.heard.push_back(event);
+    }
+    CHECK(walk.Count(Kind::Step) >= 19);
+    CHECK(walk.Count(Kind::Step) <= 22);
+    CHECK(swim.Count(Kind::Stroke) >= 8);
+    // A put (below 0) still walks nothing.
+    Walk put;
+    put.For(1.f, 1.5f, Flags(Detailed::Stand));
+    const auto before = put.Count(Kind::Step);
+    put.at.y += 3.f;
+    put.observer.Move(put.at, Flags(Detailed::Stand), false, -1.f);
+    put.observer.Move(put.at, Flags(Detailed::Stand), false, kFrame);
+    CHECK(put.observer.Take().empty());
+    CHECK(put.Count(Kind::Step) == before);
+  }
+
   TEST_CASE("a mock player that fills no flags still walks audibly") {
     Walk walk;
     walk.For(5.f, 1.5f, 0);
