@@ -152,7 +152,13 @@ tests' NPCs and the bodies a session left in its world (`Tandem.Test`,
 `Tandem.Proxy`, `Tandem.Adopted`) and sends its own cars away as above:
 the partner kept every earlier
 scenario's crowd, whose gangers, hostile by then, fought its V in
-pair-device-distract (2026-12-06); it logs `test reset: ready (solo: …)`
+pair-device-distract (2026-12-06). Its V checked then (`Unwell`): dead,
+not alive (down or dying: the PSM's `Vitals`) or below 99 % after the
+heal is `test reset: failed (solo: our V …)` (a boss's grab left the
+partner's V down at 0 health and its reset said ready: the next four
+pairs fought with a V on the ground, 2026-12-21). On any
+`failed (solo: …)` the harness stops the partner, starts it again and
+resets it once more. Else it logs `test reset: ready (solo: …)`
 (no teleport: the join arrives beside the host). Before every scenario
 the harness removes our V's co-op records (`vrecord*.txt`, ours and the
 partner's: `fresh_vrecord`, after the last session's end), and either
