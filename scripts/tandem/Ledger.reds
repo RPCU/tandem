@@ -472,6 +472,8 @@ public class TandemLedger {
       let to = at + Vector4.Normalize(ahead) * 1.5;
       to.W = 1.0;
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(at - to));
+      // Up to 200 m off: V fell under the street once (ledger-guest 2026-12-21).
+      TandemLanding.Guard(this.m_game, to, "a test's ledger goto");
     }
     TandemNative.Log(s"ledger: near placed npc record \(TandemNames.Of(best.GetRecordID())) entity \(TandemNative.EntityHex(TandemPlaced.IdOf(best))) at \(at.X) \(at.Y) \(at.Z) (\(bestAt) m; \(seen) npcs, \(placed) placed; \(TandemPlaced.Why(best)))");
   }

@@ -319,6 +319,7 @@ public class TandemTestReset {
     }
     TandemTravel.ExpectMove(game);
     GameInstance.GetTeleportationFacility(game).Teleport(player, TandemTestReset.Field(), TandemYawAngles(0.0));
+    TandemLanding.Guard(game, TandemTestReset.Field(), "the test reset");
     TandemNative.Log(s"test reset: our V walked out of a conversation (solo, \(talk)): at the field");
     return true;
   }
@@ -682,6 +683,8 @@ public class TandemTestReset {
         TandemTravel.ExpectMove(this.m_game);
         this.m_wasNear = Vector4.Distance(player.GetWorldPosition(), TandemTestReset.Field()) < 3.0;
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, TandemTestReset.Field(), TandemYawAngles(0.0));
+        // From wherever the last scenario left V (the ground streams in).
+        TandemLanding.Guard(this.m_game, TandemTestReset.Field(), "the test reset");
         this.m_step = 2;
         this.m_since = now;
         this.m_stillSince = now;
