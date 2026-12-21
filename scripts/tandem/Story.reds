@@ -991,7 +991,7 @@ public class TandemStorySystem extends ScriptableSystem {
           }
           break;
         case 48:
-          // The host passed a point of no return: said once, in the
+          // The host passed a point of no return: said once a session (GuestJoin), in the
           // warning line (story-coop.md, decision 5).
           if !this.m_isHost && !this.m_noReturnTold {
             this.m_noReturnTold = true;
@@ -1300,6 +1300,10 @@ public class TandemStorySystem extends ScriptableSystem {
   private func GuestJoin() -> Void {
     let game = this.GetGameInstance();
     TandemNative.Log("story: joining the host's story");
+    // Told once a session, not once a world: a host met before that passed
+    // one silenced the next host's (story-noreturn after soak-guest on one
+    // game, 2026-12-21).
+    this.m_noReturnTold = false;
     this.m_notes.GuestJoin();
     if IsDefined(this.m_world) {
       this.m_world.Joined();
