@@ -286,23 +286,29 @@ def others(a, b, near):
 
 
 def ask(names, radius, shots):
-    """A fresh dump from each instance, asked of both at once; their logs
-    since the ask. A dump that did not come within 10 s is asked again (a
-    command written just after another one of the scenario's was lost, and
-    an older dump 982 s and 699 m off was compared, 2026-11-28); none is
-    taken from before the ask."""
+    """A fresh dump from each instance, asked of both at once: each one's
+    last complete dump begun after the last line its log had before the ask
+    (by its stamp: a dump whose end was read after a line kept from inside
+    it had no beginning, "no complete parity dump in the second log",
+    pair-devices-mine 2026-12-21). A dump that did not come within 10 s is
+    asked again (a command written just after another one of the
+    scenario's was lost, and an older dump 982 s and 699 m off was compared,
+    2026-11-28); none is taken from before the ask."""
     tool = os.path.join(HERE, "instance.sh")
 
     def log(n):
         out = subprocess.run([tool, "log", n, "20000"], capture_output=True, text=True, check=True)
         return out.stdout.splitlines(keepends=True)
 
-    # The last line each log had: what comes after it is the ask's (the
-    # window of 20000 lines moves on as the log grows).
-    before = []
-    for n in names:
-        lines = log(n)
-        before.append(lines[-1] if lines else "")
+    # When the last line each log had was written: a dump begun after it is
+    # the ask's (the window of 20000 lines moves on as the log grows).
+    def last(lines):
+        for line in reversed(lines):
+            if m := re.match(STAMP, line):
+                return when(m.group(1))
+        return 0.0
+
+    before = [last(log(n)) for n in names]
     procs = [subprocess.Popen([tool, "cmd", n, f"parity {radius:g}"]) for n in names]
     if shots:
         procs += [subprocess.Popen([tool, "shot", n, f"{shots}-{n}.png"]) for n in names]
@@ -315,11 +321,9 @@ def ask(names, radius, shots):
             time.sleep(1.0)
             for i, n in enumerate(names):
                 if logs[i] is None:
-                    lines = log(n)
-                    at = len(lines) - 1 - lines[::-1].index(before[i]) if before[i] in lines else -1
-                    fresh = lines[at + 1:]
-                    if any(END.search(l) for l in fresh):
-                        logs[i] = fresh
+                    fresh = [d for d in dumps(log(n)) if d["t"] > before[i]]
+                    if fresh:
+                        logs[i] = fresh[-1]["lines"]
         missing = [i for i, l in enumerate(logs) if l is None]
         if not missing:
             break
