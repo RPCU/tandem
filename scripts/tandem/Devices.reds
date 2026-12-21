@@ -2513,6 +2513,18 @@ public class TandemDevices extends ScriptableSystem {
     if Equals(what, "state") {
       return IsDefined(ps) ? TandemDevices.Describe(TandemDevices.StatusOf(ps), TandemDevices.FlagsOf(ps), TandemDevices.ValueOf(ps)) : "none";
     }
+    // Where an investigator of its distraction goes: "W workspot(s), N
+    // point(s)": its DeviceInvestigation workspots and its investigation
+    // points (Device.GetNodePosition, the stimulus's investigationSpots)
+    // (research §13.205; none: not a device).
+    if Equals(what, "spots") {
+      let machine = body as Device;
+      if !IsDefined(machine) {
+        return "none";
+      }
+      let points = machine.GetNodePosition();
+      return s"\(machine.GetNumberOfWorkpotsForAIAction(gamedataWorkspotActionType.DeviceInvestigation)) workspot(s), \(ArraySize(points)) point(s)";
+    }
     if Equals(what, "look") {
       let explosive = body as ExplosiveDevice;
       return IsDefined(explosive) ? explosive.TandemLook() : "none";
@@ -3196,6 +3208,47 @@ protected cb func OnReactionBehaviorStatus(evt: ref<ReactionBehaviorStatus>) -> 
     TandemNative.LogDebug(s"devices: npc \(EntityID.ToDebugStringDecimal(this.GetOwner().GetEntityID())) ends its DeviceInvestigate: status \(EnumInt(evt.status)), its data \(IsDefined(evt.reactionData)), a reaction desired \(IsDefined(this.m_desiredReaction)), pending \(IsDefined(this.m_pendingReaction)), exit flag \(flag), \(EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(this.m_highLevelState)))), its stim source \(Vector4.Distance(source, here)) m off (\(source.X) \(source.Y) \(source.Z))");
   }
   return wrappedMethod(evt);
+}
+
+// A device's action reaching its entity, in the debug log when it carries
+// a stimulus (a distraction's start: the state sets CanTriggerStim,
+// OnQuickHackDistraction): Device.OnPerformedAction then broadcasts the
+// area effect matching it (TriggerAreaEffectDistractionByAction). No NPC
+// of either game reacted to a street vending machine's distraction, none
+// with a stim target (pair-device-distract, 2026-12-21): whether it went
+// out, below.
+// job thread safe: it reads and writes a log line, no state of ours
+@wrapMethod(Device)
+protected cb func OnPerformedAction(evt: ref<PerformedAction>) -> Bool {
+  let action: ref<ScriptableDeviceAction> = null;
+  if IsDefined(evt) {
+    action = evt.m_action as ScriptableDeviceAction;
+  }
+  if TandemNative.IsStarted() && IsDefined(action) && action.CanTriggerStim() {
+    let mapper = this.GetFxResourceMapper();
+    let index = IsDefined(mapper) ? mapper.GetAreaEffectDataIndexByAction(action) : -2;
+    TandemNative.LogDebug(s"devices: \(TandemNative.EntityHex(this.GetEntityID())) performs \(NameToString(action.GetClassName())) with a stimulus: its area effect \(index) (-1: none matches, -2: no effect mapper), executor \(IsDefined(action.GetExecutor()))");
+  }
+  return wrappedMethod(evt);
+}
+
+// The distraction's broadcast itself, in the debug log: its type, reach
+// and life, who broadcasts it (the effect's stimSource node, else the
+// device's stim target) and whether that has a broadcaster (none: nothing
+// goes out), its investigation points (the walk's end).
+// job thread safe: it reads and writes a log line, no state of ours
+@wrapMethod(Device)
+protected final func TriggerArreaEffectDistraction(effectData: ref<AreaEffectData>, opt executor: ref<GameObject>) -> Void {
+  if TandemNative.IsStarted() && IsDefined(effectData) {
+    let from = this.GetEntityFromNode(effectData.stimSource) as GameObject;
+    let node = IsDefined(from);
+    if !node {
+      from = this.GetStimTarget();
+    }
+    let spots = this.GetNodePosition(effectData.investigateSpot);
+    TandemNative.LogDebug(s"devices: \(TandemNative.EntityHex(this.GetEntityID())) broadcasts \(EnumValueToString("DeviceStimType", Cast<Int64>(EnumInt(effectData.stimType)))) over \(effectData.stimRange) m for \(effectData.stimLifetime) s from \(node ? "its stim source node" : IsDefined(from) ? NameToString(from.GetClassName()) : "nothing"), a broadcaster \(IsDefined(from) && IsDefined(from.GetStimBroadcasterComponent())), \(ArraySize(spots)) investigation point(s), executor \(IsDefined(executor))");
+  }
+  wrappedMethod(effectData, executor);
 }
 
 // A guest's barrel, set off on the host's copy from its puppet: what

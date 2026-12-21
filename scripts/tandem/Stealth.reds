@@ -107,6 +107,9 @@ public final static func ReactOnPlayerStealthStim(owner: wref<GameObject>, targe
 // themselves, 1 in 90, 2026-11-23). Every stimulus goes through this gate
 // first, the crowd's and the others' (ReactionManagerComponent.OnStimuliEvent,
 // final.reds (2.50):67915).
+// A device's stimulus (a distraction) that reaches this NPC, said in the debug log
+// with this first gate's verdict (pair-device-distract, 2026-12-21: no
+// NPC ever reacted; whether the stimulus came).
 // job thread safe: it reads (a lock-free native) and changes nothing
 @wrapMethod(ReactionManagerComponent)
 private final func ShouldEventBeProcessed(stimEvent: ref<StimuliEvent>) -> Bool {
@@ -114,7 +117,11 @@ private final func ShouldEventBeProcessed(stimEvent: ref<StimuliEvent>) -> Bool 
   if TandemNative.IsStarted() && IsDefined(owner) && TandemPresence.IsNpcProxy(owner.GetEntityID()) {
     return false;
   }
-  return wrappedMethod(stimEvent);
+  let passes = wrappedMethod(stimEvent);
+  if TandemNative.IsStarted() && IsDefined(owner) && TandemStealth.FromDevice(stimEvent) {
+    TandemNative.LogDebug(s"devices: npc \(EntityID.ToDebugStringDecimal(owner.GetEntityID())) hears a \(EnumValueToString("gamedataStimType", Cast<Int64>(EnumInt(stimEvent.GetStimType())))) from \(TandemStealth.DistractionSource(stimEvent, owner.GetEntityID())): \(passes ? "past" : "stopped at") the event gate");
+  }
+  return passes;
 }
 
 // A stimulus tagged PlayerOnly is dropped unless its source, or the attack's
@@ -123,11 +130,18 @@ private final func ShouldEventBeProcessed(stimEvent: ref<StimuliEvent>) -> Bool 
 // the instigator (the stimuli this is done for, footsteps and landings, ask
 // nothing else of it: StimFilters), then taken back, so whatever the NPC
 // does next it does about the puppet.
+// A device's stimulus (a distraction), in the debug log: whether this NPC
+// takes it, and whether its device lists it (ShouldStimBeProcessed drops a Distract for
+// one not listed). No NPC reacted to a vending machine's, on either game,
+// none of them a proxy (pair-device-distract, 2026-12-21): whether the
+// stimulus reached them at all, and which gate dropped it.
 // job thread safe: it writes only the stimulus event this NPC's task carries, as the wrapped method's own pipeline does (stimEvent.sourceObject, final.reds:146325), and no state of ours
 @wrapMethod(ReactionManagerComponent)
 private final func ShouldStimBeProcessed(stimEvent: ref<StimuliEvent>, delayed: Bool) -> Bool {
   if !TandemNative.IsStarted() || !IsDefined(stimEvent) || !TandemStealth.IsMovementNoise(stimEvent.GetStimType()) {
-    return wrappedMethod(stimEvent, delayed);
+    let taken = wrappedMethod(stimEvent, delayed);
+    TandemStealth.LogDeviceStim(this.GetOwner(), stimEvent, taken, this.m_activeReaction);
+    return taken;
   }
   let owner = this.GetOwner();
   let by = IsDefined(owner) ? TandemCombat.PuppetPlayer(owner.GetGame(), stimEvent.sourceObject) : 0u;
@@ -637,6 +651,39 @@ public class TandemStealth {
     return Equals(stim, gamedataStimType.FootStepRegular) || Equals(stim, gamedataStimType.FootStepSprint)
       || Equals(stim, gamedataStimType.LandingHard) || Equals(stim, gamedataStimType.LandingRegular)
       || Equals(stim, gamedataStimType.LandingVeryHard);
+  }
+
+  // A distraction's source, for the debug log: the device, and whether it
+  // lists this NPC among its willing investigators (vanilla's
+  // ShouldStimBeProcessed drops a Distract from a device that does not).
+  public static func FromDevice(stimEvent: ref<StimuliEvent>) -> Bool {
+    if !IsDefined(stimEvent) {
+      return false;
+    }
+    let source = stimEvent.sourceObject;
+    return IsDefined(source as Device);
+  }
+
+  public static func LogDeviceStim(owner: ref<GameObject>, stimEvent: ref<StimuliEvent>, taken: Bool, active: ref<AIReactionData>) -> Void {
+    if !IsDefined(owner) || !TandemNative.IsStarted() || !TandemStealth.FromDevice(stimEvent) {
+      return;
+    }
+    let reaction = IsDefined(active) ? EnumValueToString("gamedataOutput", Cast<Int64>(EnumInt(active.reactionBehaviorName))) : "none";
+    TandemNative.LogDebug(s"devices: npc \(EntityID.ToDebugStringDecimal(owner.GetEntityID())) \(taken ? "takes" : "drops") a \(EnumValueToString("gamedataStimType", Cast<Int64>(EnumInt(stimEvent.GetStimType())))) from \(TandemStealth.DistractionSource(stimEvent, owner.GetEntityID())), its reaction then \(reaction)");
+  }
+
+  public static func DistractionSource(stimEvent: ref<StimuliEvent>, npc: EntityID) -> String {
+    let source = stimEvent.sourceObject;
+    if !IsDefined(source) {
+      return "no source";
+    }
+    let device = source as Device;
+    let name = s"\(EntityID.ToDebugStringDecimal(source.GetEntityID())) (\(NameToString(source.GetClassName())))";
+    if !IsDefined(device) {
+      return s"\(name), not a device";
+    }
+    let willing = device.GetDevicePS().GetWillingInvestigators();
+    return s"device \(name), this NPC \(ArrayContains(willing, npc) ? "among" : "not among") its \(ArraySize(willing)) willing investigator(s), \(stimEvent.radius) m";
   }
 
   // What a puppet's stimulus is by its record, once a kind: its reach, and

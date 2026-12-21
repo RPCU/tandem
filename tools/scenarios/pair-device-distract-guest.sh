@@ -4,12 +4,17 @@
 # devices.md, "A device's quickhack, on every copy": a guest's hack, the
 # host's copy playing it (its stimulus for the host's NPCs, its state said
 # in the guest's name); the other side is pair-device-distract.
-# Where: DEVICES_AT, else a vending machine 2 to 30 m from V (find_spot).
+# Where: DEVICES_AT (a fixture or "X Y Z" by a vending machine with an
+# investigation point), else h10, by its landing's machine (-1394.38
+# 1278.22 123.06), where each game's investigators came (research §13.205).
+# Not find_spot: the street machine it took (2d1bae5c116cdae7 at -1362.33
+# 1273.51 35.70, no investigation point) gave no NPC of either game a
+# reaction at all (no stim target, 2026-12-21).
 # To look at: the machine glitching on both screens; the gangers of both
 # crowds turning to it, one of each walking to it, on both; our minimap's
 # mark in the partner's colour.
 ensure host
-at_device DEVICES_AT vending 2 30
+at "${DEVICES_AT:-h10}"
 partner_join
 cmd device near vending
 expect 'devices: nearest vending [0-9a-f]+ [A-Za-z]+ at ' 10
@@ -17,6 +22,11 @@ device=$(since | grep -oE 'nearest vending [0-9a-f]+' | tail -1 | cut -d' ' -f3)
 note "the machine: $device"
 query place device "$device" where
 expect_value "$place" '~' '^-?[0-9.]+ -?[0-9.]+ -?[0-9.]+$'
+# Somewhere to walk to: the stimulus's investigation points (the
+# investigator's walk ends there, research §13.205); its workspots, noted.
+query spots device "$device" spots
+note "the machine's investigation: $spots"
+expect_value "$spots" '~' ' [1-9][0-9]* point'
 # The partner beside our V (1 m off), whose nearest machine this is: 4 m
 # east of the machine, another one of its row was nearer (1.2 m,
 # 2026-12-20).
