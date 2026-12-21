@@ -39,8 +39,11 @@ expect "turrets: player [0-9]+'s copy of camera $camera has its V: ours feeds ou
 await_value alarm = COMBAT 20 device camera alarm
 expect "turrets: camera $camera feeds player [0-9]+'s puppet to our security system" 10
 shot pair-camera-watch
-# The partner walks off: its camera follows it no more, ours stops.
-pat "$(awk -v x="$x" 'BEGIN { print x + 60.0 }') $y $z"
+# The partner walks off: its camera follows it no more, ours stops. To a
+# fixture, not an offset: 60 m east of the basement at its depth is under
+# the street (the partner fell to -111 and the game put it back where it
+# stood, "did not hold", 2026-12-21).
+pat kabuki-market
 expect_partner "turrets: our copy of camera $camera lost our V: said to the host" 30
 expect "turrets: player [0-9]+'s copy of camera $camera lost its V" 10
 reject 'watchdog: game thread silent'
