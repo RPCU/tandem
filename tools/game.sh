@@ -1003,9 +1003,14 @@ role() {
     exit 1
     ;;
   esac
-  # Extra keys for a test (ensure ROLE KEY=VALUE...): one per line.
+  # Extra keys for a test (ensure ROLE KEY=VALUE...): one per line. A value
+  # may hold spaces (an `exception` line): the keys come one per line, never
+  # split at spaces (story-exception-stale's line was cut to its first word,
+  # 2026-12-21).
   local extra
-  for extra in ${ini_extra:-}; do text+="${extra%%=*} = ${extra#*=}"$'\n'; done
+  while IFS= read -r extra; do
+    [ -z "$extra" ] || text+="${extra%%=*} = ${extra#*=}"$'\n'
+  done <<<"${ini_extra:-}"
   printf '%s' "$text" | remote "[ -e '$ini.player' ] || cp '$ini' '$ini.player'; cat > '$ini'"
   echo "role: ${text%%$'\n'*}"
 }
@@ -1023,12 +1028,13 @@ stamp() { cat build/windows/plugin/tandem.dll scripts/tandem/*.reds tweaks/tande
 ensure() {
   local role_name=$1 want started now
   shift
-  ini_extra="$*"
+  # One key a line (role: a value may hold spaces).
+  ini_extra=$(printf '%s\n' "$@")
   # Golden traces (TANDEM_GOLDEN=1, docs/architecture/recordings.md): a key
   # of its own, so the game restarts into it and out of it.
-  [ "${TANDEM_GOLDEN:-0}" = 0 ] || ini_extra="${ini_extra:+$ini_extra }golden=on"
+  [ "${TANDEM_GOLDEN:-0}" = 0 ] || ini_extra="${ini_extra:+$ini_extra$'\n'}golden=on"
   # The role and its extra keys, as one word.
-  want="$role_name${ini_extra:+,${ini_extra// /,}}"
+  want="$role_name${ini_extra:+,${ini_extra//$'\n'/,}}"
   now=$(stamp)
   started=$(remote "cat '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" || true)
   local current_role
