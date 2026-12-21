@@ -231,6 +231,11 @@ public class TandemSystem extends ScriptableSystem {
   // (test) hostile NPCs spawned by "npc hostile", and those made hostile.
   public let m_testNpcs: array<EntityID>;
   public let m_testHostile: array<EntityID>;
+  // (test) each "npc hostile" NPC and puppet made hostile (pairs).
+  public let m_testPairNpc: array<EntityID>;
+  public let m_testPairBody: array<EntityID>;
+  // (test) "npc hostile puppets one way": the puppets not hostile back.
+  public let m_hostileOneWay: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
   // Our teleports held while the ground streams in (Landing.reds).
@@ -2212,6 +2217,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     ArrayClear(this.m_testNpcs);
     ArrayClear(this.m_testHostile);
+    ArrayClear(this.m_testPairNpc);
+    ArrayClear(this.m_testPairBody);
+    this.m_hostileOneWay = false;
     this.m_hostileReports = 0;
     for test in this.m_proxyTests {
       TandemEntities.Delete(test.id);
@@ -3463,6 +3471,9 @@ public class TandemSystem extends ScriptableSystem {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
           if IsDefined(body) {
             GameObject.ChangeAttitudeToHostile(npc, body);
+            if !this.m_hostileOneWay {
+              GameObject.ChangeAttitudeToHostile(body, npc);
+            }
             TargetTrackingExtension.InjectThreat(npc, body);
             if IsDefined(tracker) {
               let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
@@ -3505,17 +3516,47 @@ public class TandemSystem extends ScriptableSystem {
         let groups = s"npc \(NameToString(agent.GetAttitudeGroup())), V \(NameToString(player.GetAttitudeAgent().GetAttitudeGroup()))";
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
-          if IsDefined(body) {
-            agent.SetAttitudeTowards(body.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
-            body.GetAttitudeAgent().SetAttitudeTowards(agent, EAIAttitude.AIA_Hostile);
-            // Their V is its threat, not ours: does it fight a puppet?
-            TargetTrackingExtension.InjectThreat(npc, body);
+          if IsDefined(body) && this.HostileToPuppet(npc, body) {
             groups += s", player \(puppet.player) \(NameToString(body.GetAttitudeAgent().GetAttitudeGroup()))";
           }
         }
         TandemNative.Log(s"npc hostile: now hostile (attitude groups: \(groups))");
+      } else if IsDefined(npc) {
+        // A puppet that came after the NPC was made hostile: as at the
+        // spawn. The mock joined 0.2 s after it (npcs-shoot-puppet
+        // 2026-12-21): only the reports turned the NPC on it, one way.
+        for puppet in this.m_puppets {
+          let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+          if IsDefined(body) && this.HostileToPuppet(npc, body) {
+            TandemNative.Log(s"npc hostile: player \(puppet.player)'s puppet came after the spawn: made hostile as at the spawn (\(this.m_hostileOneWay ? "the NPC to it only" : "both ways"))");
+          }
+        }
       }
     }
+  }
+
+  // (test) an "npc hostile" NPC and a puppet, once per pair: the NPC
+  // hostile to it, the puppet to the NPC too unless "… one way" (the
+  // puppet keeps what its V's attitude gives: npcs-shoot-puppet-one-way),
+  // and the puppet a threat of the NPC's. True when first made.
+  private func HostileToPuppet(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> Bool {
+    let i = 0;
+    while i < ArraySize(this.m_testPairNpc) {
+      if this.m_testPairNpc[i] == npc.GetEntityID() && this.m_testPairBody[i] == body.GetEntityID() {
+        return false;
+      }
+      i += 1;
+    }
+    ArrayPush(this.m_testPairNpc, npc.GetEntityID());
+    ArrayPush(this.m_testPairBody, body.GetEntityID());
+    let agent = npc.GetAttitudeAgent();
+    agent.SetAttitudeTowards(body.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+    if !this.m_hostileOneWay {
+      body.GetAttitudeAgent().SetAttitudeTowards(agent, EAIAttitude.AIA_Hostile);
+    }
+    // Their V is its threat, not ours: does it fight a puppet?
+    TargetTrackingExtension.InjectThreat(npc, body);
+    return true;
   }
 
   private func TickProxyTests() -> Void {
