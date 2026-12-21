@@ -2311,8 +2311,8 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           const bool linked =
               comms::Consents(theirs == m_links.end() ? nullptr : &theirs->second.first, m_self) &&
               comms::Consents(ours == m_links.end() ? nullptr : &ours->second.first, m.player);
-          // (Eyes we did not ask for are that rule's alone.)
-          if (!unwatched && linkSettled && !linked)
+          // (Eyes we did not ask for are that rule's alone, in flight too.)
+          if (m.player == m_looksAt && linkSettled && !linked)
             Add("authority.not-linked",
                 std::format("player {}'s view came to us, and we are not linked", m.player));
         } else if constexpr (std::is_same_v<M, p::Mark> || std::is_same_v<M, p::Waypoint> ||
