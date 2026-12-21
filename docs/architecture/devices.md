@@ -461,11 +461,10 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   each NPC within its stimulus range (12 m for a vending machine). A
   replay, and our test command's hack, has no hover: it lists the living
   NPCs that game runs within that range of the device itself, no proxy,
-  and of each squad only the nearest (`ListInvestigators`, core
-  `devices::ListedInvestigators`; the list cleared first, no highlight; the
-  rest of a squad only looks: two of one squad listed held each other's
-  lane to the one spot and neither walked, the host of
-  pair-device-distract-guest, 2026-12-21) and runs the
+  squad mates too, as the hover does: the squad's ticket picks the walker
+  (`ListInvestigators`; the list cleared first, no highlight; listing only
+  a squad's nearest, 2026-12-21, kept the one whose path failed and dropped
+  the one that walked) and runs the
   action (`RunHack`, `RunPrimed`: 0.3 s later, core
   `devices::PrimeSeconds`: a distraction, a screen's glitch, a radio's
   noise). The wheel's hover sent as an event listed nobody, 4 NPCs 8 m off

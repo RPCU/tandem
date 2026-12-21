@@ -1407,19 +1407,6 @@ TEST_CASE("device hacks: a distraction played without the wheel waits for its in
   CHECK(devices::PrimeSeconds(-1, 12.f) == 0.f);
 }
 
-TEST_CASE("device hacks: a lure without the wheel lists one investigator per squad") {
-  // No squad: each listed.
-  CHECK(devices::ListedInvestigators({0, 0}, {8.f, 9.f}) == std::vector<std::int32_t>{0, 1});
-  // Two of one squad: only the nearer (pair-device-distract-guest's host).
-  CHECK(devices::ListedInvestigators({1, 1}, {7.78f, 7.77f}) == std::vector<std::int32_t>{1});
-  // Squads apart, the order kept, ties to the first.
-  CHECK(devices::ListedInvestigators({1, 2, 1, 0, 2}, {5.f, 6.f, 5.f, 11.f, 4.f}) ==
-        std::vector<std::int32_t>{0, 3, 4});
-  // Short arrays: the shorter counts; none.
-  CHECK(devices::ListedInvestigators({1, 1, 1}, {3.f}) == std::vector<std::int32_t>{0});
-  CHECK(devices::ListedInvestigators({}, {}).empty());
-}
-
 TEST_CASE("device hacks: a copy told to glitch by a lure it plays leaves the glitch to it") {
   using K = proto::DeviceHackKind;
   const auto kind = [](K k) { return static_cast<std::int32_t>(k); };
