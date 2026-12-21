@@ -997,7 +997,7 @@ public class TandemDevices extends ScriptableSystem {
       // and nothing was put back (from fa3f5e03's fresh look).
       if !device.kept {
         device.ownStatus = status;
-        device.ownFlags = flags;
+        device.ownFlags = TandemDeviceNative.OwnFlags(TandemDevices.Automatic(ps), flags);
         device.ownValue = value;
         this.KeepOwnAttitude(device, ps);
       }
@@ -1122,9 +1122,13 @@ public class TandemDevices extends ScriptableSystem {
   // Guest: an automatic door ours closed by itself, the host's word still
   // open (devices::ClosesItself).
   private func ClosedItself(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, flags: Int32) -> Bool {
+    return device.known && TandemDeviceNative.ClosesItself(TandemDevices.Automatic(ps), flags, device.wantFlags);
+  }
+
+  // A door that opens itself for who comes near (EDoorType.AUTOMATIC).
+  private static func Automatic(ps: ref<ScriptableDeviceComponentPS>) -> Bool {
     let door = ps as DoorControllerPS;
-    let automatic = IsDefined(door) && Equals(door.GetDoorType(), EDoorType.AUTOMATIC);
-    return device.known && TandemDeviceNative.ClosesItself(automatic, flags, device.wantFlags);
+    return IsDefined(door) && Equals(door.GetDoorType(), EDoorType.AUTOMATIC);
   }
 
   private func IsWanted(device: ref<TandemDevice>, status: Int32, flags: Int32, value: Int32) -> Bool {
@@ -1326,7 +1330,7 @@ public class TandemDevices extends ScriptableSystem {
       // bit cleared) where nothing had read it (pass 5, 2026-12-15).
       if !device.kept {
         device.ownStatus = device.status;
-        device.ownFlags = device.flags;
+        device.ownFlags = TandemDeviceNative.OwnFlags(TandemDevices.Automatic(ps), device.flags);
         device.ownValue = device.value;
         this.KeepOwnAttitude(device, ps);
       }
@@ -1940,7 +1944,7 @@ public class TandemDevices extends ScriptableSystem {
       // (our own state: as Look, once the host's word kept it, not again)
       if !device.kept {
         device.ownStatus = status;
-        device.ownFlags = flags;
+        device.ownFlags = TandemDeviceNative.OwnFlags(TandemDevices.Automatic(ps), flags);
         device.ownValue = value;
         this.KeepOwnAttitude(device, ps);
       }

@@ -606,6 +606,15 @@ inline bool LiftRides(std::int32_t movement) { return movement != 0; }
 // busy doorway asked twice a pass, and a guest's V standing in it had the
 // host's copy shut on it. `flags` our copy's bits, `wanted` the word's.
 bool ClosesItself(bool automaticDoor, std::uint16_t flags, std::uint16_t wanted);
+// A guest's own state of a device, kept for the session's end (PutBack):
+// its bits as read, but an automatic door's never open. Its opening is the
+// door's own doing for whoever stands in its doorway (ClosesItself's other
+// half): read open at the first look (our V beside it as the session
+// began), the leave put it back open, a door that shuts itself opened by
+// our own world's "put back" (devices-guest, 2026-12-21: the test field's
+// door, open by itself at the first look, was the own state, and the leave
+// had nothing to put back).
+std::uint16_t OwnFlags(bool automaticDoor, std::uint16_t flags);
 
 // Host: whether our camera tells our security system where a guest's V's
 // puppet is now (devices.md, "A camera's watch"), while that guest's copy of

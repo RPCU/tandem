@@ -48,6 +48,9 @@ public native class TandemDeviceNative extends IScriptable {
   // An automatic door our copy closed by itself while the word says open:
   // neither asked of the host nor put back (devices::ClosesItself).
   public static native func ClosesItself(automaticDoor: Bool, flags: Int32, wanted: Int32) -> Bool
+  // A guest's own state of a device, kept for the session's end: an
+  // automatic door's never open (devices::OwnFlags).
+  public static native func OwnFlags(automaticDoor: Bool, flags: Int32) -> Int32
   // Host: our camera feeds our security system a guest's V's puppet now
   // (devices::CameraFeeds; sinceFed: seconds since the last).
   public static native func CameraFeeds(combat: Bool, on: Bool, turned: Bool, sinceFed: Float) -> Bool

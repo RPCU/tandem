@@ -167,6 +167,9 @@ struct TandemDeviceNative : Red::IScriptable {
     return devices::ClosesItself(automaticDoor, static_cast<std::uint16_t>(flags),
                                  static_cast<std::uint16_t>(wanted));
   }
+  static std::int32_t OwnFlags(bool automaticDoor, std::int32_t flags) {
+    return devices::OwnFlags(automaticDoor, static_cast<std::uint16_t>(flags));
+  }
   static bool CameraFeeds(bool combat, bool on, bool turned, float sinceFed) {
     return devices::CameraFeeds(combat, on, turned, sinceFed);
   }
@@ -236,6 +239,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(Matches);
   RTTI_METHOD(LiftPause);
   RTTI_METHOD(ClosesItself);
+  RTTI_METHOD(OwnFlags);
   RTTI_METHOD(CameraFeeds);
   RTTI_METHOD(TellsHack);
   RTTI_METHOD(Marked);

@@ -1011,6 +1011,9 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   `devices::ClosesItself`). Before, each pass was two requests (a busy
   doorway a few a second), and the host's copy, which had heard nothing
   of a guest's V still standing in it, could shut on it.
+  A guest's own state of one, put back at its leave, is never open (core
+  `devices::OwnFlags`, 2026-12-21, not run in game): read open at the
+  session's first look (our V in its doorway), the leave opened it.
 - **A wreck put back whole** (2026-12-20, not run in game): at a guest's
   leave (or any record that has it whole: our own save put back) an
   explosive the session blew up in front of us is made whole in place
