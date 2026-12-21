@@ -392,7 +392,10 @@ slot, [], n"default", …)`, `EnteringEvents.OnEnter`, final-2.51.reds
   exit asks it); out by the door onto its feet, the car's exit
   (`UnmountFromVehicle(car, body, false, …, n"default")`, as an NPC's exit,
   476305), the seat's mount let go and our controller back once it is
-  over. Meanwhile its pose stream is off (`Runtime::SeatMoving`: its
+  over (none attached while a move plays: `puppets::ControllerDue`). A
+  seat is no workspot activity (`activity::WorkspotActivity`,
+  `PlacedByActivity`, `activities.md`): said as one, its end stopped the
+  exit 0.2 s in (seat-moves, 2026-12-21). Meanwhile its pose stream is off (`Runtime::SeatMoving`: its
   player's carries the first-person entry), for the vehicle's authored
   entry time (data package `Entering + SlideDuration`, held between 1 and
   3 s). No slide: the AI's slide to a seat is what crashed a riding guest

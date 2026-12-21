@@ -89,7 +89,7 @@ public abstract class TandemPuppetDriving {
         TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))");
       }
     }
-    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player)) {
+    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player), puppet.seatMoveUntil > 0.0) {
       let entity = entities.GetEntity(puppet.id);
       if IsDefined(entity) {
         puppet.controlled = TandemNative.AttachController(puppet.player, entity);
