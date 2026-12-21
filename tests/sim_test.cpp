@@ -629,7 +629,8 @@ TEST_CASE("sim: a guest is refused a turret the host holds, within a short seed"
 // The car run (sim.md): a speedrunner's first pick once its partner is
 // near; a hostile V's shots, quickhacks and grenade on sight, a hostile
 // guest's kick at the pieces of a body it broke; a guest's first ride, in
-// the gunner seat; a V's first looks through its partner's eyes. Each message type crosses within a
+// the gunner seat, and a guest's bursts in the air a civilian reports; a V's
+// first looks through its partner's eyes. Each message type crosses within a
 // short seed, one of eight at most: the fuzz's every-type gate rests on them.
 namespace {
 void Crosses(const char *host, const char *guest, std::vector<std::string> types) {
@@ -672,6 +673,10 @@ TEST_CASE("sim: a hostile guest shoots and quickhacks the host's car, and a worl
 
 TEST_CASE("sim: a hostile host throws a grenade at its guest's feet on sight, friendly fire on") {
   Crosses("chaos", "companion", {"AreaHit"});
+}
+
+TEST_CASE("sim: a companion guest's bursts in the air beside its host are reported") {
+  Crosses("companion", "companion", {"Crime"});
 }
 
 TEST_CASE("sim: a V's first picks are looks through its partner's eyes") {
