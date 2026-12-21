@@ -103,6 +103,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.node-kick",
                                 "v.pieces-kicked",
                                 "v.car-ram",
+                                "v.first-look",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -560,6 +561,17 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     ++m_nodeKicks;
     Begin(Goal::PushProp, nowUs, scene, out);
     Hit("v.node-kick");
+    return;
+  }
+  // A V that looks through its partner's eyes: its first two picks it may
+  // make, 10 s apart (the first may come before the link holds), are looks
+  // (OpticsView: the every-type gate).
+  if (m_looks < 2 && nowUs >= m_nextLookUs &&
+      weights[static_cast<std::size_t>(Goal::Optics)] > 0.f && Possible(Goal::Optics, scene)) {
+    ++m_looks;
+    m_nextLookUs = nowUs + 10 * kSecond;
+    Begin(Goal::Optics, nowUs, scene, out);
+    Hit("v.first-look");
     return;
   }
   if (total <= 0.f) {

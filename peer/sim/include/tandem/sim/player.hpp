@@ -217,11 +217,13 @@ private:
   bool m_rammedOnce{};        // a driver's first world car near: rammed once
   proto::TrafficId m_ramAt{}; // ...that car now, till ramUntilUs
   std::uint64_t m_ramUntilUs{};
-  bool m_rodeOnce{};       // a guest's first ride (Pick)...
-  bool m_firstRide{};      // ...now: the gunner seat asked
-  bool m_turretRace{};     // ...and run now: its turret held a while in real time
-  bool m_turretAnswered{}; // a guest's: the race run (the host refused us once)
-  bool m_heardOpenWorld{}; // the host's first word on its open world came
+  int m_looks{};                // its first looks through the partner's eyes (Pick)
+  std::uint64_t m_nextLookUs{}; // ...the next not before
+  bool m_rodeOnce{};            // a guest's first ride (Pick)...
+  bool m_firstRide{};           // ...now: the gunner seat asked
+  bool m_turretRace{};          // ...and run now: its turret held a while in real time
+  bool m_turretAnswered{};      // a guest's: the race run (the host refused us once)
+  bool m_heardOpenWorld{};      // the host's first word on its open world came
   // Vehicles (vehicle-combat.md, traffic.md): our car's damage as its owner
   // game keeps it, our weapons in it, the gunner seat we hold in another's,
   // the shared vehicle we claimed, when we last bumped, rammed or hit.

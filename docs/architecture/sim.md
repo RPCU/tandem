@@ -243,7 +243,8 @@ every 8 m), the car's stream while our body stands. A camera's view is an
 `Activity` (sort Camera); a partner's eyes (`optics`, within 200 m) an
 `Activity` of sort Optics naming it, our body still, while every V offers
 its own view each tick (`OpticsView`: its endpoint sends it only to one
-looking, linked; the referee's `optics.unwatched`); a turret is taken by its place (the field's two
+looking, linked; the referee's `optics.unwatched`; a V that looks so
+makes its first two picks it may, 10 s apart, looks: the every-type gate); a turret is taken by its place (the field's two
 are spawned: `devices::PlaceKey`), our view its own (sort Turret), our
 hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
 the NPC we fight), let go at the end; refused (`TurretBusy`), we let go
@@ -392,7 +393,8 @@ real Tyger Claw's 22 settled bodies, `GangerRest`, only for a record of
 that measured rig and a body that lost no part (`NpcWound`); a game lays
 no ragdoll of another count), a
 civilian's crime report on a guest that hurt it, killed it or fired near
-it (`Crime`; our own V's go to our own heat), and answers a guest's
+it (`Crime`, gunfire heard: a guest's first always, then 30%; our own
+V's go to our own heat), and answers a guest's
 `Defended`, `HackTraced`, `WeakSpotHit` and `NpcRam` (its own V's weak
 spot shots are its strikes' `kStrikeWeakSpot`, drained in its own world).
 

@@ -1444,8 +1444,10 @@ void HostWorld::OnNoise(const p::Noise &noise, std::uint64_t nowUs, const Scene 
     if (!npc.Alive() || npc.mode == NpcMode::Held || Fights(npc) ||
         Distance(npc.position, source->position) > radius)
       continue;
-    // A civilian who hears a V's gunfire calls the police on it, now and then.
-    if (npc.spec.kind == NpcKind::Civilian && noise.stim == kStimGunshot && m_random.Chance(0.3))
+    // A civilian who hears a V's gunfire calls the police on it: its first
+    // time always (Crime: the fuzz's every-type gate), then now and then.
+    if (npc.spec.kind == NpcKind::Civilian && noise.stim == kStimGunshot &&
+        (!m_crimeUs.contains(noise.player) || m_random.Chance(0.3)))
       Crime(npc, noise.player, p::CrimeKind::Witness, 0.f, nowUs, out);
     npc.awareness[noise.player] = std::max(npc.awareness[noise.player], 0.6f);
     if (npc.mode == NpcMode::Idle || npc.mode == NpcMode::Patrol) {
