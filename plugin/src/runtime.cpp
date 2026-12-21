@@ -682,7 +682,7 @@ void Runtime::Stop() {
     m_sharedNpcs.clear();
     m_roster.clear();
     m_epochRequest.reset();
-    m_overflows = 0;
+    m_lost = {};
     m_hackOutbox.clear();
     m_hackEvents.clear();
     m_lootOutbox.clear();
@@ -905,10 +905,8 @@ std::optional<proto::Held> Runtime::RemoteHeld(proto::PlayerId player, std::uint
 void Runtime::PushRemoteShot(const proto::Shot &shot) {
   std::lock_guard _(m_lock);
   // Scripts drain these every frame; a pile-up means nobody is listening.
-  if (m_remoteShots.size() < 256)
+  if (Admit(m_remoteShots.size(), 256, Lost::RemoteShots))
     m_remoteShots.push_back({shot, net::NowUs()});
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Shot> Runtime::TakeRemoteShots() {
@@ -1326,10 +1324,8 @@ void Runtime::SubmitPlayerHit(const proto::PlayerHit &hit) {
 
 void Runtime::PushPlayerHit(const proto::PlayerHit &hit) {
   std::lock_guard _(m_lock);
-  if (m_playerHits.size() < 256)
+  if (Admit(m_playerHits.size(), 256, Lost::PlayerHits))
     m_playerHits.push_back({hit, net::NowUs()});
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::PlayerHit> Runtime::TakePlayerHits() {
@@ -1441,10 +1437,8 @@ std::vector<Runtime::NpcStatesOut> Runtime::TakeNpcStates() {
 
 void Runtime::PushNpcEvent(const NpcEvent &event) {
   std::lock_guard _(m_lock);
-  if (m_npcEvents.size() < 1024)
+  if (Admit(m_npcEvents.size(), 1024, Lost::NpcEvents))
     m_npcEvents.push_back(event);
-  else
-    ++m_overflows; // the scripts' checks put the proxies right (SharedNpcs)
 }
 
 std::vector<NpcEvent> Runtime::TakeNpcEvents() {
@@ -1601,11 +1595,9 @@ std::vector<proto::Message> Runtime::TakeHackOutbox() {
 void Runtime::PushHackEvent(const HackEvent &event) {
   std::lock_guard _(m_lock);
   // Scripts drain these every frame; a pile-up means nobody is listening.
-  if (m_hackEvents.size() < 512) {
+  if (Admit(m_hackEvents.size(), 512, Lost::HackEvents)) {
     m_hackEvents.push_back(event);
     m_hackEvents.back().atUs = net::NowUs();
-  } else {
-    ++m_overflows;
   }
 }
 
@@ -1693,10 +1685,8 @@ std::vector<proto::Breach> Runtime::TakeBreachOutbox() {
 
 void Runtime::PushBreach(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_breachInbox.size() < 256)
+  if (Admit(m_breachInbox.size(), 256, Lost::Breaches))
     m_breachInbox.push_back(std::move(message));
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Message> Runtime::TakeBreaches() {
@@ -1717,10 +1707,8 @@ std::vector<proto::Message> Runtime::TakeObjectOutbox() {
 
 void Runtime::PushObject(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_objectInbox.size() < 1024)
+  if (Admit(m_objectInbox.size(), 1024, Lost::Objects))
     m_objectInbox.push_back(std::move(message));
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Message> Runtime::TakeObjects() {
@@ -1730,10 +1718,8 @@ std::vector<proto::Message> Runtime::TakeObjects() {
 
 void Runtime::PushPropPush(const proto::PropPush &push) {
   std::lock_guard _(m_lock);
-  if (m_pushInbox.size() < 256)
+  if (Admit(m_pushInbox.size(), 256, Lost::PropPushes))
     m_pushInbox.emplace_back(push, net::NowUs());
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::PropPush> Runtime::TakePropPushes() {
@@ -1994,9 +1980,47 @@ std::optional<std::uint8_t> Runtime::TakeEpochRequest() {
   return std::exchange(m_epochRequest, std::nullopt);
 }
 
-std::uint32_t Runtime::TakeOverflows() {
+namespace {
+constexpr std::array<std::string_view, static_cast<std::size_t>(Runtime::Lost::Count)> kLostNames =
+    {
+        "remote shots",  "player hits",   "npc events",    "hack events",
+        "breaches",      "objects",       "prop pushes",   "street outbox",
+        "street events", "wheels outbox", "wheels events",
+};
+} // namespace
+
+bool Runtime::Takes(std::size_t depth, std::size_t cap) const {
+  if (depth < cap)
+    return true;
+  const auto now = net::NowUs();
+  const auto tick = LastGameFrameUs();
+  const auto since = tick == 0 || now < tick ? ~std::uint64_t{0} : now - tick;
+  return consistency::Admit(depth, cap, since, HeldNotStalled(now));
+}
+
+bool Runtime::Admit(std::size_t depth, std::size_t cap, Lost queue) {
+  if (Takes(depth, cap))
+    return true;
+  ++m_lost[static_cast<std::size_t>(queue)];
+  return false;
+}
+
+bool Runtime::Room(std::size_t depth, std::size_t cap, Lost queue) {
+  if (depth < cap)
+    return true;
+  ++m_lost[static_cast<std::size_t>(queue)];
+  return false;
+}
+
+Runtime::Overflows Runtime::TakeOverflows() {
+  Overflows out;
   std::lock_guard _(m_lock);
-  return std::exchange(m_overflows, 0);
+  for (std::size_t i = 0; i < m_lost.size(); ++i)
+    if (const auto n = std::exchange(m_lost[i], 0)) {
+      out.dropped += n;
+      out.which += std::format("{}{} {}", out.which.empty() ? "" : ", ", kLostNames[i], n);
+    }
+  return out;
 }
 
 void Runtime::ResetSession() {
@@ -2081,10 +2105,8 @@ void Runtime::ResetSession() {
 
 void Runtime::SubmitStreet(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_streetOutbox.size() < 2048)
+  if (Room(m_streetOutbox.size(), 2048, Lost::StreetOut))
     m_streetOutbox.push_back(std::move(message));
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Message> Runtime::TakeStreetOutbox() {
@@ -2114,10 +2136,8 @@ std::vector<proto::TrafficStates> Runtime::TakeTrafficStates() {
 void Runtime::PushStreetEvent(StreetEvent event) {
   event.atUs = net::NowUs();
   std::lock_guard _(m_lock);
-  if (m_streetEvents.size() < 2048)
+  if (Admit(m_streetEvents.size(), 2048, Lost::StreetEvents))
     m_streetEvents.push_back(std::move(event));
-  else
-    ++m_overflows; // the scripts' checks put the proxies right (SharedTraffic)
 }
 
 std::vector<StreetEvent> Runtime::TakeStreetEvents() {
@@ -2274,10 +2294,8 @@ proto::Heat Runtime::HeatOf(proto::PlayerId player) {
 
 void Runtime::SubmitWheels(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_wheelsOutbox.size() < 2048)
+  if (Room(m_wheelsOutbox.size(), 2048, Lost::WheelsOut))
     m_wheelsOutbox.push_back(std::move(message));
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Message> Runtime::TakeWheelsOutbox() {
@@ -2344,10 +2362,8 @@ void Runtime::ForgetOwnDamage(proto::VehicleRef vehicle) {
 void Runtime::PushWheelsEvent(WheelsEvent event) {
   event.atUs = net::NowUs();
   std::lock_guard _(m_lock);
-  if (m_wheelsEvents.size() < 2048)
+  if (Admit(m_wheelsEvents.size(), 2048, Lost::WheelsEvents))
     m_wheelsEvents.push_back(std::move(event));
-  else
-    ++m_overflows;
 }
 
 std::vector<WheelsEvent> Runtime::TakeWheelsEvents() {
@@ -2380,7 +2396,7 @@ void Runtime::PushVehicleDamage(const proto::VehicleDamage &damage) {
   m_vehicleDamage[damage.vehicle] = damage;
   // Another game's word: it runs that vehicle now, what we said is past.
   m_ownDamage.erase(damage.vehicle);
-  if (m_wheelsEvents.size() < 2048)
+  if (Admit(m_wheelsEvents.size(), 2048, Lost::WheelsEvents))
     m_wheelsEvents.push_back({.kind = WheelsEvent::Kind::Damage,
                               .player = damage.instigator,
                               .vehicle = damage.vehicle,
@@ -2388,8 +2404,6 @@ void Runtime::PushVehicleDamage(const proto::VehicleDamage &damage) {
                               .id = damage.record,
                               .amount = damage.health,
                               .atUs = net::NowUs()});
-  else
-    ++m_overflows;
 }
 
 std::optional<proto::VehicleDamage> Runtime::DamageOf(proto::VehicleRef vehicle) {
