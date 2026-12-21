@@ -584,6 +584,10 @@ bool CameraFeeds(bool combat, bool on, bool turned, float sinceFedS) {
   return combat && on && !turned && (sinceFedS >= kCameraFeedS || sinceFedS < 0.f);
 }
 
+bool CameraLosesTarget(float distance, float senseRange) {
+  return senseRange > 0.f && distance >= senseRange;
+}
+
 bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
   if (kind < 0 || kind > static_cast<std::int32_t>(proto::kDeviceHackLast) || !byOurV)
     return false;

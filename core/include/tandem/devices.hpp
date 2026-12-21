@@ -617,6 +617,15 @@ std::uint16_t OwnFlags(bool automaticDoor, std::uint16_t flags);
 inline constexpr float kCameraFeedS = 1.f;
 bool CameraFeeds(bool combat, bool on, bool turned, float sinceFedS);
 
+// Guest: whether our copy of a camera that follows our V has lost it, our V
+// `distance` m from it, past its senses' reach `senseRange` (its sense
+// cone's far end; 0 or less: unknown, kept). Vanilla loses a followed target
+// at once when its senses stop seeing it out of that range
+// (SensorDevice.OnSenseVisibilityEvent, IsCurrentTargetOutOfSenseRange);
+// that event never came for a V gone 230 m off (pair-devices-camera-watch,
+// 2026-12-21: the copy followed it 30 s on, the host fed its puppet).
+bool CameraLosesTarget(float distance, float senseRange);
+
 // What our copy of a lift does for the session's word on its pause
 // (kDevicePaused; `movement` our copy's gamePlatformMovementState): +1 hold
 // it (QuestStopElevator: on its way, not held), -1 let it go

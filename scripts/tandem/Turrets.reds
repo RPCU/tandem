@@ -451,6 +451,9 @@ public class TandemTurrets extends ScriptableSystem {
   }
 
   // Guest: a camera that no longer follows our V (or left our world) says so.
+  // One still following our V past its senses' reach loses it as its senses
+  // would (vanilla's loss out of range, SenseLoseTarget): that event never
+  // came for a V gone 230 m off (devices::CameraLosesTarget).
   private func WatchCameras() -> Void {
     let ours = GetPlayer(this.GetGameInstance());
     let i = ArraySize(this.m_cameras) - 1;
@@ -458,6 +461,17 @@ public class TandemTurrets extends ScriptableSystem {
       let watch = this.m_cameras[i];
       let camera = GameInstance.FindEntityByID(this.GetGameInstance(), watch.entity) as SurveillanceCamera;
       let follows = IsDefined(camera) && IsDefined(ours) && camera.GetCurrentlyFollowedTarget() == ours && !TandemDevices.Turned(camera.GetDevicePS());
+      if follows {
+        let range = camera.TandemSenseRange();
+        let here = ours.GetWorldPosition();
+        let there = camera.GetWorldPosition();
+        let distance = Vector4.Distance(here, there);
+        if TandemDeviceNative.CameraLosesTarget(distance, range) {
+          camera.TandemLoseSight(ours);
+          follows = false;
+          TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(watch.entity)) has our V \(distance) m off, past its senses' \(range) m: lost as its senses lose a target (follows still \(camera.GetCurrentlyFollowedTarget() == ours))");
+        }
+      }
       if !follows {
         TandemObjects.Fire(watch.entity, 4, 0u, 0u, EntityID.FromHash(0ul), Vector4(0.0, 0.0, 0.0, 1.0));
         TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(watch.entity)) lost our V: said to the host");
@@ -1240,6 +1254,36 @@ public func TandemTake(target: ref<GameObject>) -> Bool {
     this.ShootStart();
   }
   return true;
+}
+
+// How far its senses reach: its sense cone's far end, as vanilla's
+// GetSenseRange reads it (SensorDevice, final.reds (2.51)), the farthest of
+// its cones (0: none).
+@addMethod(SensorDevice)
+public func TandemSenseRange() -> Float {
+  let range = 0.0;
+  if !IsDefined(this.m_senseComponent) {
+    return range;
+  }
+  let shapes = this.m_senseComponent.GetSenseShapes();
+  for shape in shapes {
+    let cone = shape as SenseCone;
+    if IsDefined(cone) {
+      let near = cone.position1;
+      let far = cone.position2;
+      let reach = near.Z != 0.0 ? near.Z : far.Z;
+      range = MaxF(range, reach);
+    }
+  }
+  return range;
+}
+
+// Its senses lose a target, as vanilla's do when they stop seeing one out
+// of range (OnSenseVisibilityEvent, SenseLoseTarget): the target dropped,
+// the lock let go.
+@addMethod(SensorDevice)
+public func TandemLoseSight(target: ref<GameObject>) -> Void {
+  this.SenseLoseTarget(target);
 }
 
 // For the log: what the turret's lock depends on.
