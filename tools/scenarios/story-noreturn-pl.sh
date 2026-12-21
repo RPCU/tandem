@@ -21,6 +21,10 @@ pause 1 # settle: the second count in the log before it is read (an earlier one 
 after=$(seen)
 expect_changed "$before" "$after" up
 cmd story scene play stop
+# The stopped scene lets the world run again and our V go: twice the next
+# scenario's reset found the world paused and V in a background scene
+# (hostworld-locker, arms-guest, 2026-12-21). A test clears what it adds.
+await_value world = running 15 world
 cmd story noreturn checkpoint
 expect 'story: our point of no return, by its checkpoint' 5
 expect_peer 'story: the host passed a point of no return \(by its checkpoint\)' 10
