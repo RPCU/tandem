@@ -1054,16 +1054,20 @@ TEST_CASE("referee: a turret's refusal is the host's, for a claim of ours; a ref
   auto host = Host();
   host.Received(2, proto::TurretBusy{.entity = 7, .holder = 3}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
-  // Refused twice (it let go late): fine. Refused a third time in a row, it
-  // never let go.
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, kSecond);
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 2 * kSecond);
+  // Refused again and again within a reliable message's lag (5 s: our
+  // refusal may still be on its way): fine. Still claimed past it, its game
+  // never let go; said once.
+  for (std::uint64_t s = 1; s <= 6; ++s)
+    host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, s * kSecond);
   CHECK(Rules(host).empty());
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 3 * kSecond);
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 7 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.turret-taken"});
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 8 * kSecond);
+  CHECK(Rules(host).empty());
   // A claim again after a pause is a new one.
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 10 * kSecond);
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 11 * kSecond);
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 15 * kSecond);
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 16 * kSecond);
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 17 * kSecond);
   CHECK(Rules(host).empty());
 }
 
