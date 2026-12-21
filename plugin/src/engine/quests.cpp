@@ -115,6 +115,13 @@ constexpr std::uint32_t kCreateContext = 3144298192;
 // arrays and maps the run filled (+0xE0, +0xC0, +0x80, +0x30). Without it each
 // signal given back leaked them (research story.md §13.390).
 constexpr std::uint32_t kDestroyContext = 3669494853;
+// A phase's node instance by node id (0x142c74790 on 2.51: its map at
+// +0x98, null when none), the lookup a latent node's finish makes on the
+// context's top phase (0x142d30ef0, its vfunc +0x68 from the context's
+// +0x110, reads the instance's +0x28 unchecked). The context's back pointer
+// (+0x330, to itself) holds that phase stack (research story.md §13.438).
+constexpr std::uint32_t kNodeInstance = 607920519;
+constexpr std::size_t kContextBack = 0x330;
 
 constexpr std::size_t kPhaseSize = 0x110, kPhaseResource = 0x30, kPhasePath = 0x70;
 // A phase's children (DynArray<Handle<questPhaseInstance>>, 16 bytes an
@@ -219,6 +226,7 @@ using ExecuteNodeFn = std::uint8_t (*)(void *phase, void *node, void *context, c
 using CreateContextFn = void *(*)(void *system, void *context, std::int32_t, std::int8_t,
                                   std::int32_t, std::int32_t);
 using DestroyContextFn = void (*)(void *context);
+using NodeInstanceFn = void *(*)(void *phase, std::uint32_t node);
 using ExecutePathFn = std::uint8_t (*)(void *phase, void *context,
                                        const RED4ext::DynArray<std::uint16_t> *path,
                                        std::uint16_t node, std::uint64_t socket, void *outputs);
@@ -229,12 +237,24 @@ void *g_target = nullptr;
 // phase's slot may hold (0: not in this game).
 CreateContextFn g_createContext = nullptr;
 DestroyContextFn g_destroyContext = nullptr;
+NodeInstanceFn g_nodeInstance = nullptr;
 std::uintptr_t g_rootExecutePath = 0, g_phaseExecutePath = 0;
 std::atomic_bool g_replayOk{false};
 std::atomic_bool g_active{false};
 bool g_freezeAllowed = false; // tandem.ini quest_freeze = on (set at load)
 std::atomic_bool g_layoutChecked{false}, g_layoutOk{false};
 thread_local bool t_replaying = false;
+// The held signal being given back on this thread (Replay): its node, met
+// first in the run, is given back only to the instance it was held on
+// (story::GiveBackStill).
+struct Held;
+thread_local const Held *t_giving = nullptr;
+// Held signals not given back: their node ran meanwhile, by the engine's
+// own signal after the freeze's end (game thread).
+std::uint64_t g_ranMeanwhile = 0;
+// A node's instance not read, as held or as given back (GiveBack turns the
+// freeze off: its signals are given back unchecked).
+bool g_instanceUnread = false;
 // The host's world nodes and variants being set (PassWorldToggles), on this
 // thread: the two node types, by RTTI, and how many ran.
 thread_local bool t_worldToggles = false;
@@ -280,6 +300,9 @@ struct Held {
   std::uint64_t socket{};
   bool gig{};
   bool activity{};
+  // Its node's instance in its phase when held (0: none); `read`: looked up.
+  std::uint64_t instance{};
+  bool read{};
   auto Key() const { return std::tie(phase, node, socket); }
 };
 
@@ -357,6 +380,32 @@ struct ArrayHead {
   std::uint32_t capacity;
   std::uint32_t size;
 };
+
+// Guarded: the engine's lookup of a node's instance in a phase.
+bool CallNodeInstance(void *phase, std::uint32_t node, void *&out) {
+  __try {
+    out = g_nodeInstance(phase, node);
+    return true;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
+// A node's instance (0: none) where its finish looks for it: the top phase
+// of the context's phase stack (kContextBack). False: not read.
+bool NodeInstanceOf(std::uintptr_t context, std::uint16_t node, std::uint64_t &out) {
+  std::uintptr_t back = 0;
+  ArrayHead stack{};
+  std::uintptr_t top = 0;
+  void *instance = nullptr;
+  if (!g_nodeInstance || !ReadAt(context + kContextBack, back) ||
+      !ReadAt(back + kContextStack, stack) || stack.size == 0 || stack.size > kMaxStack ||
+      !ReadAt(stack.entries + (stack.size - 1) * sizeof(void *), top) || !top ||
+      !CallNodeInstance(reinterpret_cast<void *>(top), node, instance))
+    return false;
+  out = reinterpret_cast<std::uint64_t>(instance);
+  return true;
+}
 
 bool ReadPath(std::uintptr_t phase, Path &out) {
   ArrayHead head{};
@@ -1040,6 +1089,33 @@ std::uint64_t SceneNodeDetour(void *self, void *work, std::uintptr_t a3, std::ui
   return g_sceneOriginal(self, work, a3, a4, a5, a6, a7, a8, a9);
 }
 
+// The held signal given back on this thread (t_giving): whether its node,
+// met here first, still runs. Any other node of the run: true. Its node now
+// on another instance than it was held on, or none where it had one: false,
+// the engine ran it since (a latent node's finish would read an instance
+// gone: story-dial-guest, 2026-12-22). A lookup that failed, either time:
+// given back as before, the freeze turned off (its rule cannot hold).
+bool GivenBackHere(void *phase, void *node, void *context, const void *socket) {
+  const auto *held = t_giving;
+  Path path;
+  std::uint16_t nodeId = 0;
+  std::uint64_t socketName = 0;
+  if (!ReadAt(reinterpret_cast<std::uintptr_t>(node) + kNodeId, nodeId) || nodeId != held->node ||
+      !ReadAt(reinterpret_cast<std::uintptr_t>(socket), socketName) || socketName != held->socket ||
+      !ReadPath(reinterpret_cast<std::uintptr_t>(phase), path) || path != held->phase)
+    return true;
+  t_giving = nullptr;
+  std::uint64_t now = 0;
+  if (!held->read || !NodeInstanceOf(reinterpret_cast<std::uintptr_t>(context), nodeId, now)) {
+    g_instanceUnread = true;
+    return true;
+  }
+  if (story::GiveBackStill(held->instance, now))
+    return true;
+  ++g_ranMeanwhile;
+  return false;
+}
+
 std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, void *outputs) {
   if (Observer::On())
     TellObserver(reinterpret_cast<std::uintptr_t>(phase));
@@ -1050,6 +1126,10 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   if (g_apartOn.load(std::memory_order_relaxed) &&
       ApartRefuses(reinterpret_cast<std::uintptr_t>(phase),
                    reinterpret_cast<std::uintptr_t>(context)))
+    return kRefused;
+  // A held signal given back: its node, as its run reaches it, only on the
+  // instance it was held on (the engine's own signal may have run it since).
+  if (t_giving && !GivenBackHere(phase, node, context, socket))
     return kRefused;
   const bool tracing = g_trace.load(std::memory_order_relaxed);
   if ((!g_active.load(std::memory_order_relaxed) && !tracing) || t_replaying)
@@ -1225,6 +1305,10 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
                                                                                            : 2;
   bool firstOfPhase = false, overflowed = false, firstQuiet = false, ended = false;
   bool postponed = false;
+  // Its node's instance now, kept with the signal (story::GiveBackStill).
+  std::uint64_t instance = 0;
+  const bool instanceRead =
+      NodeInstanceOf(reinterpret_cast<std::uintptr_t>(context), nodeId, instance);
   {
     std::lock_guard _(g_lock);
     // The freeze ended since the check above (SetQuestFreeze, DropQuestFreeze
@@ -1245,8 +1329,9 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
       // (Run below, outside the lock.)
     } else if (!held && reason == 4) {
       // On its way: waits for our V to be back (RetryPostponed).
-      postponed = g_postponed.Refused({path, nodeId},
-                                      {{path, nodeId, socketName, gig, activity}, scene, hash});
+      postponed = g_postponed.Refused(
+          {path, nodeId},
+          {{path, nodeId, socketName, gig, activity, instance, instanceRead}, scene, hash});
       if (!postponed)
         ++g_repeats;
     } else if (!held) {
@@ -1258,7 +1343,8 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
       overflowed = !std::exchange(g_overflow, true);
     } else {
       g_heldKeys.insert(key);
-      g_held.push_back({std::move(path), nodeId, socketName, gig, activity});
+      g_held.push_back(
+          {std::move(path), nodeId, socketName, gig, activity, instance, instanceRead});
     }
   }
   if (ended)
@@ -1354,7 +1440,9 @@ std::size_t Replay(void *system, void *root, ExecutePathFn executePath, const He
   for (const auto id : held.phase)
     path.PushBack(id);
   RED4ext::DynArray<std::array<std::byte, 16>> outputs; // QuestNodeSocket[]
+  t_giving = &held;
   executePath(root, context.data(), &path, held.node, held.socket, &outputs);
+  t_giving = nullptr;
   // The engine's own teardown of what CreateContext and the run allocated.
   // (A context found larger than measured, above, is left as it is: the
   // freeze turns off.)
@@ -1387,6 +1475,7 @@ int GiveBack(const std::vector<Held> &held) {
   auto *lock = reinterpret_cast<RED4ext::SharedSpinLock *>(
       reinterpret_cast<std::uintptr_t>(system) + kSystemLock);
   int given = 0;
+  const auto ranBefore = g_ranMeanwhile;
   t_replaying = true;
   // (The engine's own lock, as its callers hold it; none of ours.)
   lock->Lock();
@@ -1399,6 +1488,16 @@ int GiveBack(const std::vector<Held> &held) {
   }
   lock->Unlock();
   t_replaying = false;
+  if (const auto ran = g_ranMeanwhile - ranBefore)
+    log::Info("quest: {} held signal(s) not given back: their node ran since, by the engine's own "
+              "signal (its instance not the one it was held on)",
+              ran);
+  if (std::exchange(g_instanceUnread, false)) {
+    g_replayOk = false;
+    FeatureOff(feature::kQuestFreeze,
+               "a held signal's node instance was not read (the quest context's phase stack, "
+               "+0x330 and +0xF8): given back unchecked, the freeze is off");
+  }
   if (overrun) {
     g_lostSignals = true;
     g_replayOk = false;
@@ -1642,10 +1741,11 @@ bool CheckQuests() {
   const auto f = feature::kQuestFreeze;
   g_createContext = Find<CreateContextFn>(f, "QuestsSystem::CreateContext", kCreateContext);
   g_destroyContext = Find<DestroyContextFn>(f, "the quest context's teardown", kDestroyContext);
+  g_nodeInstance = Find<NodeInstanceFn>(f, "a quest phase's node instance lookup", kNodeInstance);
   g_rootExecutePath = FindAddress(f, "the root phase's ExecutePath", kRootExecutePath);
   g_phaseExecutePath = FindAddress(f, "the quest phase's ExecutePath", kPhaseExecutePath);
-  const bool replay =
-      g_createContext && g_destroyContext && g_rootExecutePath && g_phaseExecutePath;
+  const bool replay = g_createContext && g_destroyContext && g_nodeInstance && g_rootExecutePath &&
+                      g_phaseExecutePath;
   // The side characters' nodes that write the story and their scenes, told
   // by class: without them their journal, phone and map pins would run on
   // a frozen guest, and their dialogues start for its V.

@@ -3700,3 +3700,51 @@ node on 2.50 either: the trace looked for `path` on
   facts, before her hubs. Both stay refused; beside either, a guest's V
   is told so once per visit (`Vendor-StoryHeld`, `progression.md`,
   Vendors). [2.5-static]
+
+### 13.438 A latent quest node's finish reads its instance unchecked: a held wake given back after the engine's own crashed a guest (2026-12-22: the crash's minidump and the 2.51 exe 3.0.88.65183 read with capstone, offline; not run)
+
+Guest c of the sweep on 2bfae258 crashed as its session ended
+(`story-dial-guest`, 00:08:30.85): ACCESS_VIOLATION reading 0x28 at
+`0x142d30f3c`, thread 388, the game thread. Its log's last lines are the
+freeze's end (`SetQuestFreeze(false)`): conversations and story choices
+given back, then the held signals' replay. [2.51-offline]
+
+- **Where**: our `Replay` → the root's `ExecutePath` → `ExecuteNode`
+  (`0x142c75160`, 3227858325) → our `Detour` (`t_replaying`) → the
+  original → the node's vfunc +0x158. The context (0x323cdac0) is
+  `Replay`'s own on the stack; its +0x330 points to itself, its phase
+  stack (+0xF8) 10 deep. The other tandem frames the trace names
+  (`ObserveSceneNode`, `ReadFade`, `FlagsNoReturn`) are stale stack
+  slots. [2.51-offline]
+- **The node**: `questSpawnManagerNodeDefinition` (vtable `0x1448c9320`,
+  named by its type's registration; +0x158 is `0x142bd1780`). On socket
+  `Nothing` (CName 0x41d0639ac24cbb6a) with the context's state not 6 it
+  finishes: `0x142b7f060` → the context's +0x110 vfunc +0x68
+  (`0x142d30ef0`) looks the node's instance up by node id (node +0x40, 2
+  here) in the top phase (`0x142c74790`, 607920519: a map at +0x98,
+  buckets +0xA4, entries +0xA8 of stride +0xB4, null when none), reads its
+  +0x28 unchecked, then removes it (`0x142c74580`); then fires `Out`. Any
+  other socket makes the instance if there is none (`0x142b7efb0`).
+  [2.51-offline]
+- **The class**: of the functions that call `0x142b7f060`, those in vtables
+  named by their types' registrations are latent nodes' (each finish
+  through it): the spawn, game, scene, world data, character, UI and
+  behaviour managers, vehicle, rotate-to, clear forced behaviours, pause
+  condition, minigame state listener, deletion marker, audio focus and
+  misc AI command nodes. [2.51-offline]
+- **Likely order** (not seen): the engine wakes a waiting node again and
+  again (one wake held, `g_heldKeys`); once `g_active` flips off, its next
+  wake runs first and finishes the node; the held wake given back then
+  finds no instance. Between the flip and the replay the conversations'
+  and story choices' give-backs run (#960, #966), which widens that
+  window; gig and activity give-backs and the retried conversations
+  (#968) replay through the same `GiveBack`. [2.51-offline]
+- **Built** (`engine/quests.cpp` `NodeInstanceOf`, `GivenBackHere`; core
+  `story::GiveBackStill`): a held signal keeps its node's instance as it
+  was held (the context's top phase, the lookup above); given back, its
+  node, as the run reaches it, runs only on that same instance (none
+  included), else it is counted as run since. Not read either time: given
+  back as before and the freeze turned off. The lookup is checked at load
+  with the freeze's other functions. To see in game: `story-dial-guest`
+  and the guests' session ends, the log's `held signal(s) not given back:
+their node ran since`. [2.51-offline]
