@@ -105,9 +105,10 @@ game's loading screen)`); and no gap it held is judged a frame
   engine's frames may stop for seconds with no loading screen shown (the
   game thread in the GPU driver's frame pacing, `sl.reflex` and `nvapi64`:
   5.9 and 7.2 s after a 3 h skip, pair-world b31 and b32; the headless
-  partner's skip stopped nothing). Held, not stalled, for 20 s after the
-  sign (`observer::SkipHeld`, `kSkipStallUs`; a stall all the same after
-  that): the watchdog's row says `held for 5 s (the game's time skip …)`,
+  partner's skip stopped nothing; 22.7 s with both games of a pair
+  skipping at once on one machine, pair-world 2026-12-21). Held, not
+  stalled, for 45 s after the sign (`observer::SkipHeld`, `kSkipStallUs`;
+  a stall all the same after that): the watchdog's row says `held for 5 s (the game's time skip …)`,
   and no frame it held is judged.
 - **Context**: a player who left goes from it (`Observer::Forget`; one
   gone 20 min stayed, "as it said 1287.9 s before", 2026-11-23).

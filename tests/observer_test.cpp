@@ -99,9 +99,12 @@ TEST_CASE("observer: the game's time skip holds the engine's frames for a while,
   // screen (HeldNotStalled reads it so).
   CHECK(observer::SkipHeld(50 * s, 57 * s));
   CHECK(observer::HeldNotStalled(50 * s, observer::SkipHeld(50 * s, 57 * s), 57 * s));
-  // 20 s after it, the frames still stopped: a stall.
-  CHECK_FALSE(observer::SkipHeld(50 * s, 70 * s));
-  CHECK_FALSE(observer::HeldNotStalled(50 * s, observer::SkipHeld(50 * s, 70 * s), 70 * s));
+  // 22.7 s (two games skipping at once on one machine, pair-world
+  // 2026-12-21): held still.
+  CHECK(observer::SkipHeld(50 * s, 73 * s));
+  // 45 s after it, the frames still stopped: a stall.
+  CHECK_FALSE(observer::SkipHeld(50 * s, 95 * s));
+  CHECK_FALSE(observer::HeldNotStalled(50 * s, observer::SkipHeld(50 * s, 95 * s), 95 * s));
   // A clock read before the sign: none.
   CHECK_FALSE(observer::SkipHeld(50 * s, 49 * s));
 }

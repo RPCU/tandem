@@ -24,6 +24,7 @@ std::atomic<std::uint64_t> g_netBeatUs{0}; // 0: no net thread
 std::atomic<std::uint64_t> g_netGoneUs{0}; // the last session's end (0: none yet)
 std::atomic<std::uint32_t> g_netThread{0};
 std::atomic<std::uint8_t> g_netStep{0};
+std::atomic<std::uint64_t> g_gameSilentUs{0}; // a watchdog's ask (GameSilent), 0: none
 
 HANDLE g_file = INVALID_HANDLE_VALUE;
 std::jthread g_watcher;
@@ -139,13 +140,19 @@ struct Watched {
 // with module names (the loader's lock: a thread stuck holding it stops
 // this one there, after the lines above).
 // `afterSession`: no net thread (its session ended `silentUs` ago) and the
-// game itself silent (observer::StalledAfterSession).
-void Report(std::uint64_t silentUs, std::uint8_t step, bool afterSession = false) {
+// game itself silent (observer::StalledAfterSession). `gameOnly`: the
+// watchdog said the game thread silent (`silentUs`), the net thread runs.
+void Report(std::uint64_t silentUs, std::uint8_t step, bool afterSession = false,
+            bool gameOnly = false) {
   const auto now = net::NowUs();
   const auto frameUs = Runtime::Get().LastGameFrameUs();
-  const std::uint32_t net = afterSession ? 0u : g_netThread.load(), frame = threads::FrameThread(),
-                      tick = threads::TickThread();
-  if (afterSession)
+  const std::uint32_t net = afterSession || gameOnly ? 0u : g_netThread.load(),
+                      frame = threads::FrameThread(), tick = threads::TickThread();
+  if (gameOnly)
+    Line("the watchdog: the game's script tick is silent for {:.1f} s, its engine frames "
+         "stopped; threads: frame update {}, script tick {}",
+         static_cast<double>(silentUs) / 1e6, frame, tick);
+  else if (afterSession)
     Line("no session (it ended {:.1f} s ago, its net thread with it); the game's script tick is "
          "silent for {:.1f} s and its engine frames stopped; threads: frame update {}, script "
          "tick {}",
@@ -187,6 +194,8 @@ void Watch(std::stop_token stop) {
   bool saidBack = false;
   while (!stop.stop_requested()) {
     std::this_thread::sleep_for(250ms);
+    if (const auto silent = g_gameSilentUs.exchange(0); silent)
+      Report(silent, 0, false, true);
     const auto beat = g_netBeatUs.load();
     const auto now = net::NowUs();
     if (!beat) {
@@ -223,6 +232,10 @@ void NetBeat(Step step) {
   g_netStep.store(step, std::memory_order_relaxed);
   g_netThread.store(GetCurrentThreadId(), std::memory_order_relaxed);
   g_netBeatUs.store(net::NowUs(), std::memory_order_release);
+}
+
+void GameSilent(std::uint64_t silentUs) {
+  g_gameSilentUs.store(silentUs ? silentUs : 1, std::memory_order_release);
 }
 
 void NetGone() {
