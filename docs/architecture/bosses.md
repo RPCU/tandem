@@ -260,7 +260,8 @@ first seconds), before the AI event and the cloak; `BOSS_CAMO` also waits
 for the cloaked puppet seen (`a cloaked V seen true`): vanilla's
 `CerberusDetectionOpticalCamo` counts a cloaked V seen only while a
 detection begun before the cloak lasts (camo hides V, the puppet too, and
-Cerberus's scan reveals nothing), so after a grab the partner goes back
+Cerberus's scan reveals nothing; the puppet keeps its visible object under
+a plain camo, as V does, so that detection lasts: `combat::PuppetSeen`), so after a grab the partner goes back
 `BOSS_CAMO_NEAR` m (6) from the boss (`boss at`) and is detected first; `BOSS_INVULNERABLE`
 expects the partner's hits to leave its health unchanged on both games.
 Its death is the scenario's cleanup: q305 is escaped, never won. In this

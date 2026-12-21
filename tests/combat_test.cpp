@@ -232,11 +232,14 @@ TEST_CASE(
   CHECK(combat::LastBlowOf(0.f, 0.f, false, true) == OwnBlow::NotLast);
 }
 
-TEST_CASE("a puppet is seen by our NPCs unless its V is cloaked or watches the host's moment") {
+TEST_CASE(
+    "a puppet is seen by our NPCs unless its V's camo blocks or it watches the host's moment") {
   CHECK(combat::PuppetSeen(0, false));
-  // Crouched (bit 4) is still seen; camo (1) and the blocking camo (3) not.
+  // Crouched (bit 4) is still seen, and so is a plain camo (1), as V's own
+  // visible object stays on under it; the blocking camo (3) not.
   CHECK(combat::PuppetSeen(4, false));
-  CHECK_FALSE(combat::PuppetSeen(1, false));
+  CHECK(combat::PuppetSeen(1, false));
+  CHECK(combat::PuppetSeen(5, false));
   CHECK_FALSE(combat::PuppetSeen(3, false));
   // A spectator is parked out of sight.
   CHECK_FALSE(combat::PuppetSeen(0, true));

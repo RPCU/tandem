@@ -537,10 +537,13 @@ public class TandemStealth {
     let camo = TandemNative.RemoteStealthCamo(p);
     let camoOn = (flags & 1) != 0;
     let wasOn = (state.flags & 1) != 0;
-    // NPC senses see the puppet through its (grafted) visible object.
+    // NPC senses see the puppet through its (grafted) visible object: off
+    // only for a fully blocking camo, as vanilla's V's (combat::PuppetSeen);
+    // a plain camo hides it by its effect's vision blocker and Visibility.
+    let seen = TandemCombatRules.PuppetSeen(flags, false);
     for component in puppet.GetComponents() {
       if Equals(component.GetClassName(), n"senseVisibleObjectComponent") {
-        component.Toggle(!camoOn);
+        component.Toggle(seen);
       }
     }
     // Its Visibility, times the session's stealth scaling.
