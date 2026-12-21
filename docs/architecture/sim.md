@@ -254,8 +254,10 @@ wants its turn: chaos at once and from whatever it does on foot but a
 takedown, the others half the time; the host's first pick once a guest
 is within 40 m takes a field turret if it likes them, the turret race,
 and holds it 30 s of real time (raced once more when a down
-or a load cuts the hold short), a guest answering the host's hands at
-once, whatever it does on foot, till the host refuses it once; a turret's task counts its walk at half a
+or a load cuts the hold short; a turret another V's hands or view are on
+is not free), a guest answering the host's hands from 100 m at once,
+whatever it does on foot, or at its next pick when it heard them busy (a
+seat, a menu, a load), till the host refuses it once; a turret's task counts its walk at half a
 run in real time, apart from its paced time; a test proves the refusal
 crosses within a short seed). The field's props are five
 placed entities and four bodies of two world nodes (`FieldProps`: a node
