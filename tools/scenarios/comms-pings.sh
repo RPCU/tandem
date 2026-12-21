@@ -1,6 +1,6 @@
 # Pings both ways: the mock player's spot, then its danger and the withdrawal, shown here and gone; ours reaches it; nothing of it stays when it goes
 # shellcheck shell=bash disable=SC2317
-# regression: passed in game 2026-11-22 (sweep)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 ensure host
 # Our V at the test field facing north (+Y), the mock 2 m east of it
 # (mirror): our own ping below is of what V looks at, and a partner's

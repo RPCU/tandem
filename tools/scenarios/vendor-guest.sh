@@ -1,6 +1,6 @@
 # As a guest, a vendor the host runs is a proxy here: beside it we open our own game's vendor of the same NPC (our stock, our money), by the trade prompt, or by the shop's choice of the vendor's own conversation when one holds our V (Viktor's); the puppet shows us busy in a shop; when the host's vendor dies, ours is hidden and the shop stays shut
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-11-22 (sweep)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Where: VENDOR_AT (a fixture or "X Y Z"; testing.md "Fixtures": a vendor of
 # our own world within 200 m of it, the nearest is taken), then VENDOR_AWAY
 # (kabuki-market), then VENDOR_AT again: the first spot with one. Default:

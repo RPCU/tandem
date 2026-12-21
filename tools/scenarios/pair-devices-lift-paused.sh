@@ -1,6 +1,6 @@
 # Two games: a lift a quest pauses on its way (as q001's megabuilding lift) is held on every game (kDevicePaused); once let go, both cabins arrive together
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # Where: DEVICES_AT (a fixture or "X Y Z": a lift within 200 m; default
 # h11-basement, its lift 64 m off, testing.md "Fixtures").

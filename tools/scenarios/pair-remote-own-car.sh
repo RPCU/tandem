@@ -1,6 +1,6 @@
 # Two games: the partner summons its own car and drives it remotely: our copy of its car follows its state with nobody in it, the partner's puppet stays on foot, and the copy stays parked where it stopped
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # Where: the test field (a summoned car can reach it).
 # To look at (the pair of screenshots): the partner's car rolling on both

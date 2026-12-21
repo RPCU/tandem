@@ -1,6 +1,6 @@
 # Two games: the time of day, the weather, the rain, the wet ground and the city's lights are the host's on both, at the join and after a time skip
 # shellcheck shell=bash disable=SC2317
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # parity.md rows 17-19, world.md: each game's own systems read (its parity
 # dump's world line) and compared, not a log line of ours.

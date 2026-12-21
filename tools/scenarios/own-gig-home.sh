@@ -1,5 +1,6 @@
 # Alone in our own world, every gig told as done apart (as a ledger whose gigs stand here tells it): the running phases' tree gives the street stories' root phase at once, each gig phase running or met later at the path read from the game's files (its resource confirmed) is refused and nothing else; the ledger's set back, nothing is refused
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # docs/architecture/progression.md, "The graph position" (core
 # own::ApartGigs, engine/quests.cpp RunningPhases and ApartRefuses). The
 # tree is read when the gigs are told: the root's line and the count at
