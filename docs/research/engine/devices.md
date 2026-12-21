@@ -1679,6 +1679,33 @@ first u32), record)` publishes it in the manager's table (+0x122018,
   `prop held colliding`; the props report's `held bodies' filters on: N
 read (M shape by shape), 0 not`. [2.51-offline]
 
+### 13.428 A physical destruction node's piece let go has no actor: every read and write of it fails, its pose reads the origin (2026-12-21, Ghidra of the 2.51 exe 3.0.88.65183; `pair-remote-turret` on instance a, its log; offline otherwise)
+
+Why `pair-remote-turret` (2026-12-21 12:51, host, instance a) met
+`prop held colliding` on node b8ce50e0bfee244c part 7 ("its shape count
+was not read; its levels name no one filter"): the host's piece 7 moved
+as ours at 12:51:01, was "gone here: no rest told" at 12:51:02 (its pose
+read the origin), a push on it was refused ("no body here") at 12:51:04,
+and 36 ms later the partner's move of it was held all the same (`Hold`
+took `BodyOf`, not the gone test) and its filter read failed.
+
+- **The destruction proxy's piece actors** (vtable `0x14448EBA0`): its
+  pieces' count at +0x164 (the actor count, +0x48 `0x1406BC6E0`: 0 with
+  flag bit 3 of +0x388 clear, 1 unfractured (bit 2 clear), else +0x164),
+  each piece's `PxRigidActor*` at `[[this+0x1E0]+piece*8]`. The property
+  read (+0x50, `0x1406BC710`) answers codes 0x18, 0x0E and 0x0C without
+  it; any other code on a null actor returns false (so the shape count,
+  code 0x19, and the pose, code 3). The write (+0x58, `0x1406BC870`)
+  hands a code to the applier only for a non-null actor and returns 0
+  otherwise: `SetSimulationFilter`, `SetIsKinematic` do nothing to such a
+  piece. A piece's own data (0x38 bytes each at +0x158; its group at
+  +0x36, the groups of 0x78 bytes at +0x188, count +0x194, their actors
+  first) outlives its actor. [2.51-offline]
+- So a piece our world let go (debris released) has no actor: it touches
+  nothing, its pose reads the origin (the script's `TandemPropSync.Gone`)
+  and its filter cannot be read, nor needs to be. `Props.reds` `Hold` and
+  `Freeze` now hold nothing for a body gone here. [2.51-tested] (the log)
+
 ### 13.414 Seeing through another camera with no takeover object: what the camera takeover does to V, and what the targeting reads (2026-12-20, final.reds 2.51 read; offline, not run)
 
 For a partner's optics (`remote-views.md`, "Through a partner's optics"):
