@@ -173,6 +173,9 @@ struct TandemDeviceNative : Red::IScriptable {
   static bool CameraFeeds(bool combat, bool on, bool turned, float sinceFed) {
     return devices::CameraFeeds(combat, on, turned, sinceFed);
   }
+  static bool CameraLosesTarget(float distance, float senseRange) {
+    return devices::CameraLosesTarget(distance, senseRange);
+  }
   static std::int32_t LiftPause(std::int32_t movement, bool paused) {
     return devices::LiftPause(movement, paused);
   }
@@ -234,6 +237,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(ClosesItself);
   RTTI_METHOD(OwnFlags);
   RTTI_METHOD(CameraFeeds);
+  RTTI_METHOD(CameraLosesTarget);
   RTTI_METHOD(TellsHack);
   RTTI_METHOD(OurHackEnds);
   RTTI_METHOD(Marked);

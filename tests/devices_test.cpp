@@ -1488,6 +1488,15 @@ TEST_CASE("devices: a guest's camera watch feeds the host's security system once
   CHECK_FALSE(devices::CameraFeeds(true, true, true, 5.f)); // turned: it sees no V
 }
 
+TEST_CASE("devices: a camera's copy loses our V past its senses' reach") {
+  // pair-devices-camera-watch: our V 230 m off a camera that senses 30 m.
+  CHECK(devices::CameraLosesTarget(230.f, 30.f));
+  CHECK(devices::CameraLosesTarget(30.f, 30.f)); // vanilla's >=
+  CHECK_FALSE(devices::CameraLosesTarget(12.f, 30.f));
+  CHECK_FALSE(devices::CameraLosesTarget(230.f, 0.f)); // no cone: unknown, kept
+  CHECK_FALSE(devices::CameraLosesTarget(230.f, -1.f));
+}
+
 TEST_CASE("a lift a quest paused keeps the floor its record named, and starts no ride") {
   // gamePlatformMovementState: 0 stopped, 1 paused, 2 up, 3 down.
   CHECK_FALSE(devices::LiftRides(0));

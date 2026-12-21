@@ -54,6 +54,9 @@ public native class TandemDeviceNative extends IScriptable {
   // Host: our camera feeds our security system a guest's V's puppet now
   // (devices::CameraFeeds; sinceFed: seconds since the last).
   public static native func CameraFeeds(combat: Bool, on: Bool, turned: Bool, sinceFed: Float) -> Bool
+  // Guest: whether our copy of a camera following our V lost it, our V
+  // `distance` m off, past its senses' reach (devices::CameraLosesTarget).
+  public static native func CameraLosesTarget(distance: Float, senseRange: Float) -> Bool
   // A lift's pause as the session says it (movement: our copy's
   // gamePlatformMovementState): 1 hold it, -1 let it go, 0 nothing.
   public static native func LiftPause(movement: Int32, paused: Bool) -> Int32

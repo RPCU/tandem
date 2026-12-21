@@ -954,6 +954,12 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   in combat already, the camera on and not turned (core
   `devices::CameraFeeds`). The NPCs it alerted keep learning where the
   guest's V is, not only where it was at the alarm.
+  A copy still following its V past its senses' reach (the sense cone's
+  far end, `TandemSenseRange`) loses it as vanilla's senses would out of
+  range (`SenseLoseTarget`, through `TandemLoseSight`; core
+  `devices::CameraLosesTarget`) and says `Lost`: the partner's V gone
+  230 m off was still followed 30 s on, no visibility event came, and the
+  host kept feeding its puppet (`pair-devices-camera-watch`, 2026-12-21).
   A turn of ours left a copy forced idle: vanilla's `OnSetDeviceAttitude`
   runs `CameraTagSeenEnemies` (`SetIsIdleForced(true)`, persistent, never
   cleared), and an idle-forced camera neither follows nor locks
