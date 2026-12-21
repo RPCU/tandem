@@ -42,8 +42,10 @@ shot pair-camera-watch
 # The partner walks off: its camera follows it no more, ours stops. To a
 # fixture, not an offset: 60 m east of the basement at its depth is under
 # the street (the partner fell to -111 and the game put it back where it
-# stood, "did not hold", 2026-12-21).
+# stood, "did not hold", 2026-12-21). There the partner is apart from the
+# host and speaks for its turrets: that change says its watch lost (it was
+# cleared unsaid, 2026-12-21); the parenthesis names which way it went.
 pat kabuki-market
-expect_partner "turrets: our copy of camera $camera lost our V: said to the host" 30
+expect_partner "turrets: our copy of camera $camera lost our V \\([a-z' ]+\\): said to the host" 30
 expect "turrets: player [0-9]+'s copy of camera $camera lost its V" 10
 reject 'watchdog: game thread silent'

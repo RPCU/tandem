@@ -213,7 +213,13 @@ public class TandemTurrets extends ScriptableSystem {
   }
 
   // The session is over, or our role changed: every copy is its game's own.
+  // What we said our copies have (a camera's or a turret's V) is said lost
+  // first: a guest gone apart from the host speaks for its turrets, and its
+  // watches were cleared unsaid, the host's camera feeding its puppet on
+  // (pair-devices-camera-watch, 2026-12-21: "linked with nobody" 9 s after
+  // the lock, no camera line after it).
   private func Release() -> Void {
+    this.SayAllLost();
     if !this.m_host {
       for known in this.m_turrets {
         let turret = this.Body(known.entity);
@@ -238,6 +244,25 @@ public class TandemTurrets extends ScriptableSystem {
     ArrayClear(this.m_hands);
     this.m_held = EntityID.FromHash(0ul);
     this.m_refused = EntityID.FromHash(0ul);
+  }
+
+  // Guest: every camera and turret we said has our V, said lost.
+  private func SayAllLost() -> Void {
+    if this.m_host || this.m_you == 0u {
+      return;
+    }
+    for watch in this.m_cameras {
+      if watch.player == this.m_you {
+        TandemObjects.Fire(watch.entity, 4, 0u, 0u, EntityID.FromHash(0ul), Vector4(0.0, 0.0, 0.0, 1.0));
+        TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(watch.entity)) lost our V (our turrets' speaker changed): said to the host");
+      }
+    }
+    for known in this.m_turrets {
+      if known.seen {
+        TandemObjects.Fire(known.entity, 4, 0u, 0u, EntityID.FromHash(0ul), Vector4(0.0, 0.0, 0.0, 1.0));
+        TandemNative.Log(s"turrets: our copy of \(TandemNative.EntityHex(known.entity)) lost our V (our turrets' speaker changed): said to the host");
+      }
+    }
   }
 
   // Our copy's own fire starts (its ShootStart, let through).
@@ -447,7 +472,7 @@ public class TandemTurrets extends ScriptableSystem {
     watch.player = this.m_you;
     ArrayPush(this.m_cameras, watch);
     TandemObjects.Fire(entity, 3, 0u, 0u, EntityID.FromHash(0ul), ours.GetWorldPosition());
-    TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(entity)) has our V: said to the host");
+    TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(entity)) has our V: said to the host (its senses reach \(camera.TandemSenseRange()) m)");
   }
 
   // Guest: a camera that no longer follows our V (or left our world) says so.
@@ -461,6 +486,12 @@ public class TandemTurrets extends ScriptableSystem {
       let watch = this.m_cameras[i];
       let camera = GameInstance.FindEntityByID(this.GetGameInstance(), watch.entity) as SurveillanceCamera;
       let follows = IsDefined(camera) && IsDefined(ours) && camera.GetCurrentlyFollowedTarget() == ours && !TandemDevices.Turned(camera.GetDevicePS());
+      let why = "";
+      if !IsDefined(camera) {
+        why = "gone from our world";
+      } else if !follows {
+        why = TandemDevices.Turned(camera.GetDevicePS()) ? "turned" : "follows it no more";
+      }
       if follows {
         let range = camera.TandemSenseRange();
         let here = ours.GetWorldPosition();
@@ -469,12 +500,13 @@ public class TandemTurrets extends ScriptableSystem {
         if TandemDeviceNative.CameraLosesTarget(distance, range) {
           camera.TandemLoseSight(ours);
           follows = false;
+          why = "past its senses";
           TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(watch.entity)) has our V \(distance) m off, past its senses' \(range) m: lost as its senses lose a target (follows still \(camera.GetCurrentlyFollowedTarget() == ours))");
         }
       }
       if !follows {
         TandemObjects.Fire(watch.entity, 4, 0u, 0u, EntityID.FromHash(0ul), Vector4(0.0, 0.0, 0.0, 1.0));
-        TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(watch.entity)) lost our V: said to the host");
+        TandemNative.Log(s"turrets: our copy of camera \(TandemNative.EntityHex(watch.entity)) lost our V (\(why)): said to the host");
         ArrayErase(this.m_cameras, i);
       }
       i -= 1;
