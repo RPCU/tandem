@@ -1790,61 +1790,27 @@ public class TandemDevices extends ScriptableSystem {
     ps.ClearWillingInvestigators();
     let at = body.GetWorldPosition();
     let npcs = player.GetNPCsAroundObject(Vector4.Distance(player.GetWorldPosition(), at) + range);
-    // Ours only, and of each squad its nearest (core
-    // devices::ListedInvestigators: two of one squad listed held each
-    // other's lane and neither walked, 2026-12-21). A remote V's puppet is
-    // no investigator (it was listed, 4 m off, pair-device-distract
-    // 2026-12-06); a proxy takes no stimulus of ours (its owner's game
-    // lists it).
-    let found: array<ref<ScriptedPuppet>>;
-    let groups: array<Int32>;
-    let distances: array<Float>;
-    let squads: array<ref<SquadScriptInterface>>;
+    // Ours only, every one of them, as the hover's area effect lists each
+    // NPC it reaches (squad mates too: listing only a squad's nearest kept
+    // the one whose path failed and dropped the one that walked,
+    // pair-device-distract 2026-12-21; research §13.205). A remote V's
+    // puppet is no investigator (it was listed, 4 m off,
+    // pair-device-distract 2026-12-06); a proxy takes no stimulus of ours
+    // (its owner's game lists it).
+    let listed = 0;
     for npc in npcs {
       let distance = IsDefined(npc) ? Vector4.Distance(npc.GetWorldPosition(), at) : range + 1.0;
       if distance <= range && this.Investigator(npc) {
-        let squad = TandemDevices.SquadOf(npc);
-        let group = TandemDevices.IndexOf(squads, squad);
-        if IsDefined(squad) && group < 0 {
-          ArrayPush(squads, squad);
-          group = ArraySize(squads) - 1;
-        }
-        ArrayPush(found, npc);
-        ArrayPush(groups, IsDefined(squad) ? group + 1 : 0);
-        ArrayPush(distances, distance);
+        ps.AddWillingInvestigator(npc.GetEntityID());
+        listed += 1;
       }
     }
-    let listed = TandemDeviceNative.ListedInvestigators(groups, distances);
-    for i in listed {
-      ps.AddWillingInvestigator(found[i].GetEntityID());
-    }
-    return ArraySize(listed);
+    return listed;
   }
 
   // A living NPC of ours: no remote V's puppet, no proxy.
   private func Investigator(npc: ref<ScriptedPuppet>) -> Bool {
     return !npc.IsDead() && TandemCombat.PuppetPlayer(this.GetGameInstance(), npc) == 0u && !TandemPresence.IsNpcProxy(npc.GetEntityID());
-  }
-
-  // An NPC's squad (null: none).
-  private static func SquadOf(npc: ref<ScriptedPuppet>) -> ref<SquadScriptInterface> {
-    let squad: ref<SquadScriptInterface>;
-    if !AISquadHelper.GetSquadMemberInterface(npc, squad) {
-      return null;
-    }
-    return squad;
-  }
-
-  // Where a squad is in a list (-1: not in it, or none).
-  private static func IndexOf(squads: array<ref<SquadScriptInterface>>, squad: ref<SquadScriptInterface>) -> Int32 {
-    let i = 0;
-    while IsDefined(squad) && i < ArraySize(squads) {
-      if squads[i] == squad {
-        return i;
-      }
-      i += 1;
-    }
-    return -1;
   }
 
   // The game's own action of a hack, on a state, for `left` seconds (0: at

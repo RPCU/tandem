@@ -540,24 +540,6 @@ bool GlitchIsTheHacks(std::int32_t kind, float playingLeftS) {
   return playingLeftS > 0.f && Lures(kind);
 }
 
-std::vector<std::int32_t> ListedInvestigators(const std::vector<std::int32_t> &groups,
-                                              const std::vector<float> &distances) {
-  const auto n = std::min(groups.size(), distances.size());
-  std::map<std::int32_t, std::size_t> nearest;
-  for (std::size_t i = 0; i < n; ++i) {
-    if (groups[i] == 0)
-      continue;
-    const auto [at, fresh] = nearest.try_emplace(groups[i], i);
-    if (!fresh && distances[i] < distances[at->second])
-      at->second = i;
-  }
-  std::vector<std::int32_t> out;
-  for (std::size_t i = 0; i < n; ++i)
-    if (groups[i] == 0 || nearest[groups[i]] == i)
-      out.push_back(static_cast<std::int32_t>(i));
-  return out;
-}
-
 float PrimeSeconds(std::int32_t kind, float leftS) {
   return Lures(kind) && leftS >= kPrimeS + kHackLeastS ? kPrimeS : 0.f;
 }

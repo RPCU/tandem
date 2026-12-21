@@ -1267,9 +1267,27 @@ over 12 m … from VendingMachine, 1 investigation point(s)`), both host
   one lane: each new path frees its old polygons and flags its own
   (§13.205's `0x1408dc4a8`), and two that ask in turn can keep failing each
   other. The host listed 24 NPCs (the street's, the proxies, its own).
-  `ListInvestigators` now lists ours only (no proxy) and of each squad the
-  nearest (core `devices::ListedInvestigators`); the rest only look.
-  [2.5-verified] for the run; the livelock [inferred]
+  `ListInvestigators` listed ours only (no proxy) and of each squad the
+  nearest from then (core `devices::ListedInvestigators`, since removed).
+  [2.5-verified] for the run; the livelock [inferred],
+  refuted below
+- **One listed walks no better.** With only a squad's nearest listed
+  (`anya-t3` `.cache/scenarios/pair-device-distract-101916-on-a`,
+  `-123501-on-a`, `pair-device-distract-guest-102109-on-a`), the lone
+  investigator's walk still read pathfinding failed true (in 102109 true
+  and false in turn), no other mover within 6 m of the stim source, and it
+  never walked. The host's crowd stands on the same two spots every run:
+  the one 6.959661 m from the stim source (7.78 m from the machine, a
+  walk of 9.12 m) failed in 074113, 101916 and 123501 but walked in
+  guest-123643; the one 6.377441 m off walked in 074113 (listed with its
+  squad mate, to 2.36 m) and failed in turn in 030416. Both are 7.78 m from
+  the machine, so the nearest-of-squad rule kept the first, whichever could
+  walk; the partner's crowd 11 m out (9.8 and 11.1 m, walks 12.2 and
+  12.4 m) failed in 074113, 101916 and 123501 with both or one listed. So
+  the failed path is no race between squad mates, and the squad's own
+  ticket (`Tickets.Investigate`) already picks its walker:
+  `ListInvestigators` lists every NPC of ours again, as the hover does.
+  [2.5-verified] for the runs; why a path fails from a spot [unverified]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the

@@ -76,10 +76,6 @@ public native class TandemDeviceNative extends IScriptable {
   public static native func PrimeSeconds(kind: Int32, left: Float) -> Float
   // The least of a hack a copy plays (seconds).
   public static native func HackLeast() -> Float
-  // Which NPCs a lure played without the wheel lists (groups: each one's
-  // squad, from 1, 0 none; distances from the device): indices, every NPC
-  // of no squad and each squad's nearest.
-  public static native func ListedInvestigators(groups: array<Int32>, distances: array<Float>) -> array<Int32>
   // Whether our copy, told to glitch, leaves it to another player's hack of
   // that kind it plays (playingLeft: seconds left of it): one that lures.
   public static native func GlitchIsTheHacks(kind: Int32, playingLeft: Float) -> Bool
