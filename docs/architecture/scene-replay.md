@@ -288,15 +288,18 @@ without the game); the script applies them (`Scenes.reds`):
   not shown. Whichever way the engine behaves, a line is on screen once,
   and the guest's own language wins when the game provides it.
 - A V's line (`speakerPlayer`) is queued on that player's puppet with
-  `isPlayer`, in the recording of that V's body: the speaker's body as the
-  session's roster has it (1 female, 2 male; no new message) is written
-  into the event's `audioDialogLineEventData.gender` (`TandemStory.VoiceGender`: the Int32
-  Codeware adds to the RTTI, found by name and type; absent, the game
-  picks, logged once). Its values are taken to be `locVoiceTagGender`'s
-  (male 1, female 2) [inferred]; `scene_voice_gender = swapped` flips them,
-  `off` leaves the game's pick. Limit: a V's voice tone is chosen apart
-  from its body (`IsBrainGenderMale`, only reflected on the character
-  creation state); the body is what is sent.
+  `isPlayer`, in the recording of that V's voice tone, chosen at its
+  creation apart from its body (`IsBrainGenderMale`, sent in its look:
+  `Appearance.voice`, protocol 55). `TandemNative.RemoteVoice` answers it
+  (`lipsync::SpeakingVoice`: the look's voice tone, else the look's body,
+  else the session roster's body; 1 female, 2 male), written into the
+  event's `audioDialogLineEventData.gender` (`TandemStory.VoiceGender`: the
+  Int32 Codeware adds to the RTTI, found by name and type; absent, the
+  game picks, logged once) and given to its puppet's lipsync (its clip of
+  that voice first: `fpp-poses.md`, "V's face"). Its values are taken to
+  be `locVoiceTagGender`'s (male 1, female 2) [inferred];
+  `scene_voice_gender = swapped` flips them, `off` leaves the game's
+  pick.
 
 ### Faces, and bodies on other rigs
 
@@ -541,7 +544,7 @@ they change too often, and a wrong one heals with the next change.
   (faces, bodies on other rigs); `scene_kbps` (host: what a
   scene's streams may take on a guest's link, 22 by default, 8 to 2000);
   `scene_voice_gender = on | swapped | off` (guest: a V's line in its
-  body's voice, §5).
+  voice tone, §5).
 
 Engine access, by the rules: scripts and RTTI names (Codeware's imports);
 the two functions by address-library hash that the pose stream already
@@ -751,7 +754,10 @@ in its hand`.
   (`GetCharacterCustomizationSystem().GetState()`, which the mirror reads,
   final.reds 378326) answers `IsBrainGenderMale`; each game sends its V's
   in its look (`Appearance.voice`), and a V's line plays the recording of
-  that tone (`TandemNative.RemoteVoice`, else its body: §5). To check:
+  that tone and its puppet's mouth follows that tone's clip
+  (`TandemNative.RemoteVoice`, else its body: §5; the lipsync's voice
+  since 2026-12-21, `lipsync-voice-tone`: a mock of a male body with the
+  female voice, `--voice female`, its line's clip `f_…`). To check:
   `our look sent: … voice …` on a V of one body with the other voice, and
   its line heard in that voice on the partner.
 - **Approach (a)** (a guest plays its own copy of a scene with no V in

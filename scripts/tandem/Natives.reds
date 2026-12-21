@@ -630,9 +630,10 @@ public native class TandemNative extends IScriptable {
   public static native func ApplyStandInLook(entity: ref<Entity>, body: Int32) -> Int32
   // How many body keys the player's latest look has (0: none).
   public static native func RemoteLookKeys(player: Uint32) -> Int32
-  // The voice a player's V speaks with: 1 female, 2 male (its body when its
-  // look did not say), 0 no look heard.
-  public static native func RemoteVoice(player: Uint32) -> Int32
+  // The voice a player's V speaks with: 1 female, 2 male, 0 not known (its
+  // look's voice tone, else its look's body, else body, its body in the
+  // session: lipsync::SpeakingVoice).
+  public static native func RemoteVoice(player: Uint32, body: Int32) -> Int32
   public static native func PoseSource(entity: ref<Entity>)
   public static native func PoseBind(player: Uint32, entity: ref<Entity>)
   public static native func PoseLoop(player: Uint32)

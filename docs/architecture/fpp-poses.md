@@ -201,7 +201,7 @@ or property missing turns it off (every pose read as unread: hidden).
   §13.403; not run in game). Where a V's line is voiced on its puppet
   (`Scenes.reds` `OnVoice`, `Listen.reds` `Voice`), the script calls
   `TandemStory.LipsyncSpeak` (the puppet, the line's string id, its
-  owner, the body, how far into the line, the voice-over language); the
+  owner, its voice tone, how far into the line, the voice-over language); the
   plugin, on the game thread, each frame:
   1. loads the line's scene (the host's `SceneState.scene`, or the
      owner's `ListenScene`: `listen::Board::SceneOf`) and reads, by RTTI
@@ -214,8 +214,9 @@ or property missing turns it off (every pose read as unread: hidden).
   2. takes the voice language's set from its lipmap
      (`base\localization\<code>.lipmap`: scene, voicetag), else the
      scene's own for an English voice (`lipsync::SetSource`);
-  3. loads the set, finds the clip in it (the voice's first:
-     `lipsync::FemaleFirst`) and its length, and checks that the puppet
+  3. loads the set, finds the clip in it (the speaker's voice tone's
+     first, not its body's: `lipsync::SpeakingVoice`, `lipsync::FemaleFirst`)
+     and its length, and checks that the puppet
      has a face: an animated component on the set's rig, else its
      `face_rig` (the engine's scenes take the face by its rig's first
      track, never the set's rig; V's male sets are on
