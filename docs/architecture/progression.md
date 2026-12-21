@@ -769,6 +769,7 @@ a session, at every load: its scene is never set again at its spot, its
 debrief and rewards never come again; its bugfixing phase runs on the
 facts set. No output is run: a gig phase has one output node at most,
 mostly no one's signal, and the fixers' loops read the facts (§13.420).
+
 - **Which phases**: `core/src/own_gig_phases.inc`, generated with the
   catalogue (`tools/archive/owncontent.py`; `task exceptions:check`
   regenerates it from the archive cache): per gig, the phase node holding
@@ -778,9 +779,9 @@ mostly no one's signal, and the fixers' loops read the facts (§13.420).
 - **At run time**: the root's path is learnt from its resource (the phase
   or an ancestor on the quest context's stack); a phase at a gig's path
   is refused, with all under it, only once its resource is the one read
-  from the files; another resource there leaves it running (`own content
-  partly done`, said once). A gig with no phase known, or the hook not in,
-  is the same fallback.
+  from the files; another resource there leaves it running
+  (`own content partly done`, said once). A gig with no phase known, or
+  the hook not in, is the same fallback.
 - **Which gigs**: the save's ledger's own content that is a gig made to
   stand here (`own::StandingGigs`), told at each world's attach in or out
   of co-op, the world before's replaced (`Story.reds` `TellGigsApart`,
