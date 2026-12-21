@@ -666,6 +666,33 @@ settled_lines() {
   synced
   since | grep -cF 'teleport: settled at ' || true
 }
+# settled_before ours|partner FROM: the settled lines logged before our
+# teleport command's own line ("teleport: (X, Y, Z) yaw W"), or FROM when
+# that line is not in the log within 5 s. A move before the command (the
+# test reset's to its field) settles late: its line, logged between the
+# count and the command, was taken for the teleport's first one elsewhere
+# (parity-reach 2026-12-22: "did not hold, settled at" the field's spot,
+# 0.27 s before the teleport to niwaki-plaza).
+settled_before() {
+  local who=$1 from=$2 start=$SECONDS n log
+  local count='/teleport: settled at /{s++} /\[script\] teleport: \(/{f=s; seen=1} END{print seen ? f + 0 : ""}'
+  while ((SECONDS - start < 5)); do
+    if [ "$who" = ours ]; then
+      synced
+      log=$(since)
+    else
+      psynced
+      log=$(psince)
+    fi
+    n=$(awk "$count" <<<"$log")
+    if [ -n "$n" ] && ((n >= from)); then
+      echo "$n"
+      return 0
+    fi
+    sleep 0.2
+  done
+  echo "$from"
+}
 psettled_lines() {
   psynced
   psince | grep -cF 'teleport: settled at ' || true
@@ -721,6 +748,7 @@ at() {
   back=$(watchdog_lines back)
   from=$(settled_lines)
   cmd teleport "$where"
+  from=$(settled_before ours "$from")
   # There and settled: the game's line within 4 m of the spot (our V stood
   # still 1 s with the world running, TestReset.reds), 45 s at most, 90 s
   # when a loading screen came. (Was: its position asked every 1.5 s, then
@@ -1914,6 +1942,7 @@ pat() {
   read -r x y z _ <<<"$where"
   from=$(psettled_lines)
   pcmd teleport "$where"
+  from=$(settled_before partner "$from")
   # As at: the partner's own "teleport: settled" line there, 60 s at most;
   # its first one elsewhere fails at once. (Was: its position asked every
   # 1.5 s, then a fixed 5 s.)
