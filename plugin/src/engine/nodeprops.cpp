@@ -546,6 +546,10 @@ bool WriteShapeFilter(std::uint32_t proxy, std::uint32_t actor, std::uint32_t sh
   return true;
 }
 
+// BodyFilter's answer for a body that has an actor and no shape: it
+// touches nothing (a PhysX actor collides only through its shapes).
+constexpr const char *kNoShape = "it has no shape";
+
 // A body's simulation filters as its shapes have them now (game thread).
 // Null: read, one on every shape or each its own (`each`: put back shape by
 // shape, which needs the write measured). Otherwise the step that failed:
@@ -564,7 +568,7 @@ const char *BodyFilter(std::uint32_t proxy, std::uint32_t actor, Filters &out) {
     return "its shape count was not read";
   const auto shapes = Read<std::uint32_t>(room.bytes, 0);
   if (shapes == 0)
-    return "it has no shape";
+    return kNoShape;
   if (shapes > kMostShapes)
     return "it has more than 64 shapes";
   std::vector<RED4ext::physics::SimulationFilter> each(shapes);
@@ -1253,6 +1257,12 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
     if (!KeptFilters(node, instance, true, filters)) {
       const auto *shapes = CountedBodyFilter(found.proxy, instance, filters);
       const auto *own = shapes ? OwnFilter(found, filters.one) : nullptr;
+      // No shape (its count read, none: pair-crowd-crossings 2026-12-21, a
+      // destruction node's piece): it touches nothing, held as it is,
+      // kinematic, nothing zeroed or kept (its release then writes
+      // nothing). A read that failed is the fallback below.
+      if (shapes == kNoShape && own)
+        return true;
       if (shapes && own)
         return Refused(std::format("no filter to put back: its shapes' read: {}; {}", shapes, own));
       if (!Keep(node, instance, filters))

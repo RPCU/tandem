@@ -118,7 +118,10 @@ nothing (`Hold`), and a body gone here is never held touching nothing
 (`Freeze`): a piece our world let go has no actor of its own, so it
 touches nothing and has no filter to read (research §13.428;
 pair-remote-turret 2026-12-21: a piece gone here 2 s before was held and
-met `prop held colliding`). A rest the record has for a body gone here is put
+met `prop held colliding`). A body whose shape count reads none (an actor
+with no shape: pair-crowd-crossings 2026-12-21, a destruction node's
+piece) touches nothing either: held kinematic, nothing zeroed or kept
+(`engine::NodeHold`); only a read that fails is `prop held colliding`. A rest the record has for a body gone here is put
 once one is here (`Check`), never on the gone one.
 
 A part a break freed (a lamp post's pole: `glass`, played on every game)
