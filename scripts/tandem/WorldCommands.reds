@@ -223,12 +223,12 @@ public abstract class TandemWorldCommands {
       // sight": 12 m off where nothing static stands between our V and it
       // (InSight), not straight ahead: a car parked against a container
       // hid the ganger from the seat's shots (pair-car-gunfight).
-      // "npc hostile puppets one way": the puppets not hostile back, as
-      // their V's attitude gives (npcs-shoot-puppet-one-way).
+      // "npc hostile puppets late": a puppet that comes after the NPC was
+      // set up is left to the reports (npcs-shoot-puppet-late).
       let inSight = StrContains(command, " in sight");
       let asked = inSight ? StrBeforeFirst(command, " in sight") : command;
-      system.m_hostileOneWay = Equals(asked, "npc hostile puppets one way");
-      if system.m_hostileOneWay {
+      system.m_hostileLate = Equals(asked, "npc hostile puppets late");
+      if system.m_hostileLate {
         asked = "npc hostile puppets";
       }
       system.m_hostileToV = !Equals(asked, "npc hostile puppets");
@@ -257,7 +257,7 @@ public abstract class TandemWorldCommands {
       ArrayClear(system.m_testHostile);
       ArrayClear(system.m_testPairNpc);
       ArrayClear(system.m_testPairBody);
-      system.m_hostileOneWay = false;
+      system.m_hostileLate = false;
       system.m_hostileReports = 0;
     } else if Equals(command, "relic mark") {
       // (test, coop-perks.md §4) the Relic's Gorilla Arms mark on the

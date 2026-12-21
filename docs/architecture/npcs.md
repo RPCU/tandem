@@ -623,6 +623,22 @@ protocol 37).
   targets it is hostile at once (`Shots.reds`, `NpcAnims.HostileIfTargetsUs`),
   before the word comes. The 2 s copy of V's attitudes onto the puppets
   (`CopyAgents`) skips proxies.
+- **A puppet hostile back** (audit 2026-12-21, after npcs-shoot-puppet):
+  every way an NPC turns on a puppet uses the call vanilla uses for V,
+  and none sets V's side by script (research `engine/npcs.md` §13.17): the
+  copy of V's attitudes (`CopyAgents`, both directions written from V's;
+  `CopyRelation`, groups both ways), a partner's hit (queued on the host with
+  the puppet as instigator, `Outcomes.reds`: the game's own hit reaction,
+  `TryChangingAttitudeToHostile`; a quickhack's victim, `Hacks.Victim`,
+  the same call),
+  police heat (`Police.reds`, both ways explicitly), alarms and squads (the
+  game's, on the puppet's group as on V's), a partner who arrives during a
+  fight (`Put`, then `CopyAgents` from V's hostile pair) and a new body
+  (`Put` again, its pairs copied afresh). So the puppet ends as V would,
+  hostile back by the engine's per-pair setter, and nothing is to be set
+  apart: a reverse set of our own would make a puppet hostile where V is
+  not. Only what a partner provoked alone (V neutral) does not move to a
+  new body.
 - Test: `npc attitude hostile|neutral [N]` (ours, towards the first
   puppet, the game's own provoke; no N: the test NPC we run nearest the
   puppet, within 30 m, read from the NPCs we run: the targeting system
