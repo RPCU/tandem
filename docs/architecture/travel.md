@@ -117,7 +117,13 @@ arriving from M m away: hidden for the jump`, then `arrived, faded in`.
   from Cerberus's killroom to -101 (boss-cerberus 2026-12-21). For 30 s
   after each such teleport, V fallen more than 45 m under its spot,
   within 10 m of it, is put back on it, 5 times at most: `landing: our V
-fell to Z under WHY's spot …: put back (N of 5)`.
+fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
+  `landing: our V fell to Z under WHY's spot …: put back (N of 5)`, not
+  the line's words). Still fallen
+  after that (5 falls of about 3 s each with no ground, or the 30 s
+  window over) is the `landing lost` fallback, left to the game's own
+  rescue: about 100 m under the street, a loading screen, then V where it
+  last stood.
   - Held: the hidden travel (the arrival, a far regroup) and a regroup's
     hop, a respawn's placing (beside a partner, near, out of a car), a far
     respawn's teleport to a ripperdoc's pin, a scripted kill (Cerberus's),

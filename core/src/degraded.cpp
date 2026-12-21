@@ -347,6 +347,10 @@ constexpr Info kCatalogue[] = {
     {"prop filters", Degraded, State,
      "a held prop whose node names no filter of its own (dynamic debris, most pieces) keeps its "
      "collisions: it may shove its neighbours"},
+    // Landing.reds: our V fell through ground not yet streamed after a teleport of ours.
+    {"landing lost", Degraded, Fallback,
+     "our V fell through ground not yet streamed in after a teleport of ours, put back 5 times: "
+     "left to the game's own rescue (where it last stood)"},
 };
 
 std::size_t OrderOf(std::string_view id) {
