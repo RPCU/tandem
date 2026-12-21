@@ -92,28 +92,66 @@ std::size_t ApartGigs::Confirmed() const {
       std::ranges::count(m_confirmed, Verdict::Refuse, [](const auto &kv) { return kv.second; }));
 }
 
+std::size_t ApartGigs::Gigs() const {
+  std::vector<std::string_view> ids;
+  for (const auto *gig : m_gigs)
+    if (std::ranges::find(ids, gig->id) == ids.end())
+      ids.push_back(gig->id);
+  return ids.size();
+}
+
+bool ApartGigs::LearnRoot(const Met &met) {
+  if (met.resource == 0 || m_roots.contains(met.resource))
+    return false;
+  std::vector<std::uint16_t> root(met.path.begin(), met.path.end());
+  bool used = false;
+  for (std::size_t i = 0; i < m_gigs.size(); ++i)
+    if (m_gigs[i]->root == met.resource) {
+      m_paths[i] = root;
+      for (const auto id : NodePath(m_gigs[i]->path))
+        m_paths[i].push_back(id);
+      used = true;
+    }
+  if (used)
+    m_roots.emplace(met.resource, std::move(root));
+  return used;
+}
+
+ApartGigs::Learnt ApartGigs::Learn(std::span<const Met> running) {
+  Learnt out;
+  if (m_gigs.empty())
+    return out;
+  for (const auto &met : running)
+    if (LearnRoot(met))
+      out.roots.push_back(met);
+  for (std::size_t i = 0; i < m_gigs.size(); ++i) {
+    const auto &target = m_paths[i];
+    const auto *gig = m_gigs[i];
+    if (target.empty() || m_confirmed.contains(gig))
+      continue;
+    const auto at =
+        std::ranges::find_if(running, [&](const Met &met) { return Same(met.path, target); });
+    if (at == running.end())
+      continue;
+    Answer answer;
+    answer.verdict = at->resource == gig->resource ? Verdict::Refuse : Verdict::Mismatch;
+    answer.gig = gig;
+    answer.seen = at->resource;
+    answer.first = true;
+    m_confirmed.emplace(gig, answer.verdict);
+    out.confirmed.push_back(answer);
+  }
+  return out;
+}
+
 ApartGigs::Answer ApartGigs::Check(std::span<const Met> chain) {
   Answer answer;
   if (m_gigs.empty() || chain.empty())
     return answer;
   // A gig root met (the phase or an ancestor): its node path, for its gigs.
-  for (const auto &met : chain) {
-    if (met.resource == 0 || m_roots.contains(met.resource))
-      continue;
-    std::vector<std::uint16_t> root(met.path.begin(), met.path.end());
-    bool used = false;
-    for (std::size_t i = 0; i < m_gigs.size(); ++i)
-      if (m_gigs[i]->root == met.resource) {
-        m_paths[i] = root;
-        for (const auto id : NodePath(m_gigs[i]->path))
-          m_paths[i].push_back(id);
-        used = true;
-      }
-    if (used) {
-      m_roots.emplace(met.resource, std::move(root));
+  for (const auto &met : chain)
+    if (LearnRoot(met))
       answer.learnt = met.resource;
-    }
-  }
   const auto path = chain.front().path;
   for (std::size_t i = 0; i < m_gigs.size(); ++i) {
     const auto &target = m_paths[i];

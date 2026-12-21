@@ -1,23 +1,25 @@
-# Alone in our own world, every gig told as done apart (as a ledger whose gigs stand here tells it): the quest node hook learns the street stories' root phase, refuses each gig phase it meets at the path read from the game's files (its resource confirmed) and nothing else; the ledger's set back, nothing is refused
+# Alone in our own world, every gig told as done apart (as a ledger whose gigs stand here tells it): the running phases' tree gives the street stories' root phase at once, each gig phase running or met later at the path read from the game's files (its resource confirmed) is refused and nothing else; the ledger's set back, nothing is refused
 # shellcheck shell=bash disable=SC2317,SC2154
 # docs/architecture/progression.md, "The graph position" (core
-# own::ApartGigs, engine/quests.cpp ApartRefuses). A district's gig phases
-# run only while our V is in that district (its unfreezing trigger): the
-# save needs a gig offered or under way where our V stands, else no gig
-# phase is met (said). The quest trace's phase lines are the record of the
-# paths the game uses, beside the hook's own lines.
+# own::ApartGigs, engine/quests.cpp RunningPhases and ApartRefuses). The
+# tree is read when the gigs are told: the root's line and the count at
+# once (a gig root idles for minutes: research story.md §13.422). A gig
+# phase not running then is refused when one of its nodes runs: the save
+# needs a gig offered or under way, else none is found (said). The quest
+# trace's phase lines are the record of the paths the game uses.
 ensure host
 mark
 cmd quest trace on
 expect 'quest trace: on' 5
 cmd story own apart all
-expect 'own: test: [1-9][0-9]* of [0-9]+ gig\(s\) told as done apart' 10
-# The street stories' root phase runs nodes all the time (its pause
-# conditions): its path is learnt from its resource.
-expect 'quest: gigs done apart: their root phase \(resource 0x[0-9a-f]+\) is at path [0-9.]+' 60
+expect 'own: test: ([1-9][0-9]*) of \1 gig\(s\) told as done apart' 10
+# The running phases' tree: the root found where the files have it.
+reject 'quest: gigs done apart: the running phases are not read'
+expect 'quest: gigs done apart: their root phase \(resource 0x17e63a3da6822054\) is at path 0\.2\.82\.3\.19\.2' 10
+expect 'quest: gigs done apart: [1-9][0-9]* running phase\(s\) read, [1-9] gig root\(s\) known, [0-9]+ gig phase\(s\) found running' 10
 gig='quest: gig sts_[a-z0-9_]+ done apart stands here: its phase \(resource 0x[0-9a-f]+, .*\) is refused from path [0-9.]+ on'
 await "$gig" 60 >/dev/null ||
-  fail "no gig phase met near our V in 60 s (a save with a gig offered where our V stands is needed): $(since | grep -E 'quest trace: phase .* resource' | tail -3 | sed 's/.*quest trace: //' | tr '\n' '|' | cut -c1-300)"
+  fail "no gig phase running when told nor met in 60 s (a save with a gig offered or under way is needed): $(since | grep -E 'quest trace: phase .* resource' | tail -3 | sed 's/.*quest trace: //' | tr '\n' '|' | cut -c1-300)"
 note "refused: $(since | grep -oE 'quest: gig sts_[a-z0-9_]+ done apart stands here' | sort -u | awk '{ print $3 }' | tr '\n' ' ')"
 # The game's graph is the files': no phase at a gig's path of another resource.
 reject 'quest: gig .* done apart: the phase at its path'

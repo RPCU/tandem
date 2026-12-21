@@ -4,6 +4,7 @@
 #include "tandem/carryover.hpp"
 #include "tandem/owncontent.hpp"
 
+#include <algorithm>
 #include <doctest/doctest.h>
 
 #include <set>
@@ -330,4 +331,62 @@ TEST_CASE("the gigs a save's ledger has made to stand are the ones refused there
   const auto words = ledger.Pack();
   CHECK(own::StandingGigs(words) == std::vector<std::uint32_t>{21});
   CHECK(own::StandingGigs({}).empty());
+}
+
+TEST_CASE("the phases running when the gigs are told confirm them at once") {
+  const auto *kabuki = GigPhaseOf("sts_wat_kab_02");
+  const auto *other = GigPhaseOf("sts_wat_kab_03");
+  const auto *later = GigPhaseOf("sts_wat_kab_04");
+  REQUIRE(kabuki != nullptr);
+  REQUIRE(other != nullptr);
+  REQUIRE(later != nullptr);
+  REQUIRE(kabuki->root == other->root);
+  const auto ids = std::vector<std::string_view>{"sts_wat_kab_02", "sts_wat_kab_03",
+                                                 "sts_wat_kab_04", "sts_hey_rey_09"};
+  ApartGigs gigs;
+  CHECK(gigs.Set(ids).empty());
+  // A gig of two phases counts once.
+  CHECK(gigs.Gigs() == 4);
+  CHECK(gigs.Size() == 5);
+  const auto at = [](std::vector<std::uint16_t> root, const own::GigPhase *gig) {
+    for (const auto id : own::NodePath(gig->path))
+      root.push_back(id);
+    return root;
+  };
+  const std::vector<std::uint16_t> root{0, 2, 82, 3, 19, 2}, quest{0, 2};
+  const auto kabukiAt = at(root, kabuki), otherAt = at(root, other), laterAt = at(root, later);
+  // The tree: the root, its gig phase running, another's at its path with
+  // another resource; the third not started.
+  std::vector<ApartGigs::Met> running{{quest, 0x84642c97f5c71116},
+                                      {root, kabuki->root},
+                                      {kabukiAt, kabuki->resource},
+                                      {otherAt, 7}};
+  const auto learnt = gigs.Learn(running);
+  REQUIRE(learnt.roots.size() == 1);
+  CHECK(learnt.roots[0].resource == kabuki->root);
+  CHECK(std::ranges::equal(learnt.roots[0].path, root));
+  REQUIRE(learnt.confirmed.size() == 2);
+  for (const auto &answer : learnt.confirmed) {
+    CHECK(answer.first);
+    if (answer.gig == kabuki) {
+      CHECK(answer.verdict == Verdict::Refuse);
+    } else {
+      CHECK(answer.gig == other);
+      CHECK(answer.verdict == Verdict::Mismatch);
+      CHECK(answer.seen == 7);
+    }
+  }
+  CHECK(gigs.RootsMet() == 1);
+  CHECK(gigs.Confirmed() == 1);
+  // Its nodes are refused from then on, the mismatched one's run; the one
+  // not running is confirmed when it starts.
+  auto under = kabukiAt;
+  under.push_back(4);
+  CHECK(Meet(gigs, {{under, 0}}).verdict == Verdict::Refuse);
+  CHECK(Meet(gigs, {{otherAt, 7}}).verdict == Verdict::Mismatch);
+  CHECK(Meet(gigs, {{laterAt, later->resource}}).verdict == Verdict::Refuse);
+  // Read again: nothing new.
+  const auto again = gigs.Learn(running);
+  CHECK(again.roots.empty());
+  CHECK(again.confirmed.empty());
 }

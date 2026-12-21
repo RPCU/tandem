@@ -151,7 +151,9 @@ public:
   // again).
   std::vector<std::string_view> Set(std::span<const std::string_view> ids);
   bool Empty() const { return m_gigs.empty(); }
+  // Their phases (a gig may have two), and the gigs.
   std::size_t Size() const { return m_gigs.size(); }
+  std::size_t Gigs() const;
   struct Met {
     std::span<const std::uint16_t> path;
     std::uint64_t resource{};
@@ -170,11 +172,22 @@ public:
     std::uint64_t learnt{}; // a gig root's path learnt by this call (its resource)
   };
   Answer Check(std::span<const Met> chain);
+  // The phases running now (each its node path and resource, the quests
+  // system's tree read at once): the gig roots among them learnt, and each
+  // gig phase found at its path confirmed (Refuse) or not (Mismatch), as
+  // Check would when meeting them. A gig phase not running is confirmed
+  // when Check meets it.
+  struct Learnt {
+    std::vector<Met> roots;        // learnt by this call (views of `running`)
+    std::vector<Answer> confirmed; // first: true; seen: the resource at its path
+  };
+  Learnt Learn(std::span<const Met> running);
   // Roots met, and gigs confirmed (refused), for the report.
   std::size_t RootsMet() const { return m_roots.size(); }
   std::size_t Confirmed() const;
 
 private:
+  bool LearnRoot(const Met &met);
   std::vector<const GigPhase *> m_gigs;
   std::vector<std::vector<std::uint16_t>>
       m_paths; // m_gigs[i]'s root path + own path (empty: root not met)
