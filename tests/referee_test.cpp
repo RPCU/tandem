@@ -2932,18 +2932,19 @@ TEST_CASE("referee: a player's view goes only to those looking through its optic
         .camera = {.play = 1, .seq = ++seq, .position = {1.f, 2.f, 3.f}, .fov = 70.f}};
   };
   // Nobody's eyes asked: a view is not ours to see.
-  guest.Received(1, view(3), 4 * kSecond);
+  guest.Received(1, view(3), 6 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"optics.unwatched"});
   proto::Activity looks{.player = 2,
                         .kind = proto::ActivityKind::Remote,
                         .device = 3,
                         .entry = static_cast<std::uint32_t>(proto::RemoteSort::Optics)};
-  guest.Sent(1, looks, 5 * kSecond);
-  guest.Received(1, view(3), 5 * kSecond + 100'000);
+  guest.Sent(1, looks, 6 * kSecond);
+  guest.Received(1, view(3), 6 * kSecond + 100'000);
   CHECK(Rules(guest).empty());
-  // Another player's eyes than those asked, once settled.
+  // Another player's eyes than those asked: in flight while our Activity may
+  // still be on its way (a reliable message's lag), not once settled.
   guest.Received(1, view(1), 8 * kSecond);
-  CHECK(Rules(guest) == std::vector<std::string>{"optics.unwatched"});
+  CHECK(Rules(guest).empty());
   // It stops consenting: a later view may not come.
   guest.Received(1, proto::Link{.player = 3, .revision = 2, .mode = proto::LinkMode::Off},
                  8 * kSecond);
@@ -2951,12 +2952,14 @@ TEST_CASE("referee: a player's view goes only to those looking through its optic
   CHECK(Rules(guest).empty());
   guest.Received(1, view(3), 11 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-linked"});
+  guest.Received(1, view(1), 12 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"optics.unwatched"});
   // Our own eyes back, a view of no camera.
-  guest.Received(1, view(2), 11 * kSecond);
+  guest.Received(1, view(2), 12 * kSecond);
   CHECK(Broke(guest, "authority.own-state-back"));
   auto bad = view(3);
   bad.camera.fov = 0.f;
-  guest.Received(1, bad, 11 * kSecond);
+  guest.Received(1, bad, 12 * kSecond);
   CHECK(Broke(guest, "value.range"));
 }
 
