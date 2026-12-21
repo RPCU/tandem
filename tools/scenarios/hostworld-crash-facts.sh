@@ -33,6 +33,7 @@ reject 'watchdog: game thread silent'
 $game stop >/dev/null
 pkill -x tandem-peer
 ensure join host_world=on host_entries=off
+expect 'home: vrecord-[0-9]+\.txt waits for its V' 120
 expect 'home: a co-op record of our V waits on disk' 120
 expect 'home: our V.s co-op gains are given and saved' 120
 world_fact back_lock watson_prolog_lock

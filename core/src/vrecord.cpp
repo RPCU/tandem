@@ -565,6 +565,46 @@ std::optional<Record> ReadBest(std::string_view text, std::string_view copy) {
   return Read(copy);
 }
 
+std::string_view NameOf(WriteStep step) {
+  switch (step) {
+  case WriteStep::KeepLastGood:
+    return "keep the last good";
+  case WriteStep::WriteAside:
+    return "write aside";
+  case WriteStep::PutInPlace:
+    return "put in place";
+  }
+  return "?";
+}
+
+Loaded LoadFile(std::optional<std::string_view> text, std::string_view copy) {
+  Loaded loaded;
+  if (text)
+    loaded.record = Read(*text);
+  if (!loaded.record) {
+    loaded.record = Read(copy);
+    if (!loaded.record) {
+      loaded.found = Found::NotOurs;
+      loaded.why = !text ? "could not be read, and no last-good copy reads: left as it is"
+                         : "is not a record of ours, nor its last-good copy: left as it is";
+      return loaded;
+    }
+    loaded.found = Found::LastGood;
+    loaded.why = !text ? "could not be read: its last-good copy is read"
+                       : "was cut short: its last-good copy is read";
+  } else {
+    loaded.found = Found::Waits;
+    loaded.why = "waits for its V";
+  }
+  if (loaded.record->applied) {
+    loaded.found = Found::Applied;
+    loaded.why =
+        std::format("was given and saved already (session {}): removed", loaded.record->session);
+    loaded.record.reset();
+  }
+  return loaded;
+}
+
 std::size_t Waiting(const std::vector<Shelved> &shelf, std::string_view except) {
   return static_cast<std::size_t>(std::ranges::count_if(shelf, [&](const Shelved &shelved) {
     return !shelved.record.applied && (except.empty() || shelved.file != except);

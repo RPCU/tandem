@@ -531,6 +531,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-host-entries", "the host's story people and crowds in your world (you see your own story's)");
     this.Text("Tandem-Degraded-Id-v-record-held", "your V's co-op gains wait for the save you joined from");
     this.Text("Tandem-Degraded-Id-v-record-failed", "some of your V's co-op gains were not given back, or not saved");
+    this.Text("Tandem-Degraded-Id-v-record-unwritten", "your V's co-op gains could not be written to disk: a crash now would lose those since the last write");
     this.Text("Tandem-Degraded-Id-activity-not-marked", "an NCPD activity on your map shows your own state, not the host's");
     this.Text("Tandem-Degraded-Id-activity-untracked", "an NCPD activity you tracked was not tracked again: track it from the map");
     this.Text("Tandem-Degraded-Id-own-content-partly-done", "a gig or activity you finished on your own in co-op is done at home, but its map pin or world may still show it open, or its scene play again");
@@ -1309,6 +1310,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-host-entries", "les personnages et les foules de l'histoire de l'hôte dans votre monde (vous voyez ceux de votre propre histoire)");
     this.Text("Tandem-Degraded-Id-v-record-held", "les gains de coop de votre V attendent la sauvegarde d'où vous avez rejoint");
     this.Text("Tandem-Degraded-Id-v-record-failed", "une partie des gains de coop de votre V n'a pas été rendue, ou pas sauvegardée");
+    this.Text("Tandem-Degraded-Id-v-record-unwritten", "les gains de coop de votre V n'ont pas pu être écrits sur le disque : un plantage maintenant perdrait ceux d'après la dernière écriture");
     this.Text("Tandem-Degraded-Id-activity-not-marked", "une activité du NCPD sur votre carte montre votre propre état, pas celui de l'hôte");
     this.Text("Tandem-Degraded-Id-activity-untracked", "une activité du NCPD que vous suiviez n'est plus suivie : suivez-la depuis la carte");
     this.Text("Tandem-Degraded-Id-own-content-partly-done", "un contrat ou une activité terminé seul en coop est fait chez vous, mais son repère ou le monde peut encore le montrer ouvert, ou sa scène se rejouer");

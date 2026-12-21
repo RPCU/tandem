@@ -163,6 +163,35 @@ std::optional<Record> Read(std::string_view text);
 // beside it): the file's when it reads, else the copy's (a write cut short
 // by a power loss leaves the copy whole).
 std::optional<Record> ReadBest(std::string_view text, std::string_view copy);
+// ---- The file's write and its read at a load (progression.md, "The design") ----
+// A write's steps, in the order WriteVRecordFile makes them: the file as it
+// stands copied to its last-good copy (".bak"), the new text written beside
+// it (".new"), then renamed over the file. Killed at any moment, the disk
+// holds a record whole, the old or the new: the file, or its copy when the
+// file is torn (LoadFile); a rename is whole or not made. Only a session's
+// first write killed before its rename leaves no file: nothing earned yet
+// (the record begins with the session, rewritten 5 s later).
+enum class WriteStep : std::uint8_t { KeepLastGood, WriteAside, PutInPlace };
+inline constexpr WriteStep kWriteSteps[] = {WriteStep::KeepLastGood, WriteStep::WriteAside,
+                                            WriteStep::PutInPlace};
+std::string_view NameOf(WriteStep step);
+
+// What a load makes of one record file found beside tandem.ini.
+enum class Found : std::uint8_t {
+  Waits,    // read whole: it waits for its V
+  LastGood, // the file torn or unreadable: its last-good copy waits instead
+  NotOurs,  // neither reads: left as it is
+  Applied,  // given and in a save already: its file is removed
+};
+struct Loaded {
+  Found found{};
+  std::optional<Record> record; // Waits, LastGood
+  std::string why;              // what the load's log says of it (every case: none is silent)
+};
+// `text`: the file's whole (none: it could not be read); `copy`: its
+// last-good copy's ("": none).
+Loaded LoadFile(std::optional<std::string_view> text, std::string_view copy);
+
 // A gamedataStatType number of patch 2.50 as patch 2.51 numbers it.
 std::int32_t StatFrom250(std::int32_t stat);
 

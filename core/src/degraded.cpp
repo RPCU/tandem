@@ -354,6 +354,10 @@ constexpr Info kCatalogue[] = {
     {"landing lost", Degraded, Fallback,
      "our V fell through ground not yet streamed in after a teleport of ours, put back 5 times: "
      "left to the game's own rescue (where it last stood)"},
+    // hostworld_natives.cpp WriteVRecordFile: a guest's record in the host's world not written.
+    {"v record unwritten", Degraded, State,
+     "a guest's co-op record could not be written beside tandem.ini: the gains since its last "
+     "write would be lost to a crash"},
 };
 
 std::size_t OrderOf(std::string_view id) {

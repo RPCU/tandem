@@ -8,6 +8,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "degradations.hpp"
 #include "engine/quests.hpp"
 #include "engine/worldstate.hpp"
 #include "log.hpp"
@@ -25,9 +26,10 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
-#include <sstream>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -601,37 +603,54 @@ struct TandemWorldOverlay : Red::IScriptable {
     if (!vrecord::KeepsHand(story.VHand(), story.Home().Step() == progress::HomeStep::Giving))
       story.VHand() = {};
     const auto &dir = Runtime::Get().config.vrecordDir;
-    const auto read = [](const std::filesystem::path &path) {
-      std::ifstream in(path, std::ios::binary);
-      std::stringstream text;
-      if (in)
-        text << in.rdbuf();
-      return text.str();
-    };
     const auto remove = [](const std::filesystem::path &path) {
       std::error_code ec;
       std::filesystem::remove(path, ec);
       std::filesystem::remove(std::filesystem::path(path).concat(".bak"), ec);
     };
-    for (const auto &file : RecordFiles()) {
+    const auto names = RecordFiles();
+    // A write killed before its rename leaves its text beside the file
+    // (".new"): the file holds the write before (vrecord::kWriteSteps); a
+    // session's first write leaves no file at all, nothing earned yet.
+    std::error_code listed;
+    for (const auto &entry : std::filesystem::directory_iterator(dir, listed)) {
+      const auto name = log::Shown(entry.path().filename());
+      if (!name.ends_with(".new"))
+        continue;
+      const auto file = name.substr(0, name.size() - 4);
+      if (!vrecord::StampOf(file))
+        continue;
+      const bool placed = std::ranges::find(names, file) != names.end();
+      log::Warn("home: {} is a write cut short before its rename: removed ({})", name,
+                placed ? "its file holds the write before" : "no file yet: nothing earned in it");
+      std::error_code ec;
+      std::filesystem::remove(entry.path(), ec);
+    }
+    if (names.empty())
+      log::Info("home: no co-op record on disk{}",
+                listed ? std::format(" (the folder could not be read: {})", listed.message())
+                       : std::string());
+    for (const auto &file : names) {
       const auto path = dir / file;
-      const auto text = read(path);
-      auto record = vrecord::Read(text);
-      if (!record) {
-        // A write cut short: the last-good copy beside it.
-        record = vrecord::ReadBest(text, read(std::filesystem::path(path).concat(".bak")));
-        if (record)
-          log::Warn("home: {} was cut short: its last-good copy is read", log::Shown(path));
-      }
-      if (!record) {
-        log::Warn("home: {} is not a record of ours: left as it is", log::Shown(path));
-        continue;
-      }
-      if (record->applied) {
+      const auto text = files::ReadWhole(path);
+      const auto copy = files::ReadWhole(std::filesystem::path(path).concat(".bak"));
+      auto loaded = vrecord::LoadFile(text ? std::optional<std::string_view>(*text) : std::nullopt,
+                                      copy.value_or(std::string()));
+      switch (loaded.found) {
+      case vrecord::Found::Waits: // (loaded.why, as scenarios read it)
+        log::Info("home: {} waits for its V", file);
+        break;
+      case vrecord::Found::LastGood:
+      case vrecord::Found::NotOurs:
+        log::Warn("home: {} {}", log::Shown(path), loaded.why);
+        break;
+      case vrecord::Found::Applied:
+        log::Info("home: {} {}", file, loaded.why);
         remove(path);
-        continue;
+        break;
       }
-      story.VShelf().push_back({file, *record});
+      if (loaded.record)
+        story.VShelf().push_back({file, std::move(*loaded.record)});
     }
     for (const auto &file : vrecord::Taken(story.VShelf(), story.VStamps())) {
       log::Info("home: {} is in this save already: done with", file);
@@ -833,18 +852,80 @@ struct TandemWorldOverlay : Red::IScriptable {
 // being given, nothing to write).
 bool WriteVRecordFile() {
   auto &story = Story::Get();
+  if (story.VRecordFile().empty())
+    return false; // no record in force: nothing to write
+  // The write's failures in a row: said at the first and when the reason
+  // changes, the state held until a write is made (`v record unwritten`).
+  static std::string failing;
+  static std::uint32_t failures = 0;
+  static std::string said; // the file whose first write was said
   const auto &dir = Runtime::Get().config.vrecordDir;
-  if (dir.empty() || story.VRecordFile().empty())
-    return false;
   const auto path = dir / story.VRecordFile();
-  // The write before stays beside it as the last-good copy (a power loss
-  // while the file is replaced: vrecord::ReadBest), then the new one takes
-  // its place whole (files::WriteWhole: written beside, one rename).
-  std::error_code ec;
-  std::filesystem::copy_file(path, std::filesystem::path(path).concat(".bak"),
-                             std::filesystem::copy_options::overwrite_existing, ec);
-  if (!files::WriteWhole(path, vrecord::Write(story.VRecord())))
+  const auto copy = std::filesystem::path(path).concat(".bak");
+  const auto aside = std::filesystem::path(path).concat(".new");
+  const auto text = vrecord::Write(story.VRecord());
+  std::string failed;
+  if (dir.empty())
+    failed = "no folder for it (tandem.ini's is not known)";
+  // The steps in the order the rule gives (vrecord::kWriteSteps): a kill at
+  // any moment leaves a record whole on disk.
+  for (const auto step : vrecord::kWriteSteps) {
+    if (!failed.empty())
+      break;
+    std::error_code ec;
+    switch (step) {
+    case vrecord::WriteStep::KeepLastGood:
+      // (The first write has nothing to keep. One not kept leaves the file
+      // as it stands, still whole: the write goes on, said.)
+      if (std::filesystem::exists(path, ec) &&
+          !std::filesystem::copy_file(path, copy, std::filesystem::copy_options::overwrite_existing,
+                                      ec))
+        log::Warn("home: {}: its last-good copy not kept ({}): written on", log::Shown(path),
+                  ec ? ec.message() : std::string("not copied"));
+      break;
+    case vrecord::WriteStep::WriteAside: {
+      std::ofstream out(aside, std::ios::binary | std::ios::trunc);
+      out.write(text.data(), static_cast<std::streamsize>(text.size()));
+      out.flush();
+      if (!out)
+        failed =
+            std::format("{}: {} not written", vrecord::NameOf(step), log::Shown(aside.filename()));
+      break;
+    }
+    case vrecord::WriteStep::PutInPlace:
+      std::filesystem::rename(aside, path, ec);
+      if (ec)
+        failed = std::format("{}: {}", vrecord::NameOf(step), ec.message());
+      break;
+    }
+  }
+  if (!failed.empty()) {
+    std::error_code ignored;
+    std::filesystem::remove(aside, ignored);
+    ++failures;
+    if (failed != failing) {
+      failing = failed;
+      log::Warn("home: our V's record {} could not be written ({}); the file keeps its last "
+                "write",
+                log::Shown(path), failed);
+    }
+    Degradations::Get().Start("v record unwritten",
+                              std::format("{}: {}", story.VRecordFile(), failed));
     return false;
+  }
+  if (failures > 0) {
+    log::Info("home: our V's record {} written again after {} failed write(s)", story.VRecordFile(),
+              failures);
+    Degradations::Get().End("v record unwritten");
+    failures = 0;
+    failing.clear();
+  }
+  if (said != story.VRecordFile()) {
+    said = story.VRecordFile();
+    log::Info("home: our V's record {} written ({} bytes; each write beside it, then renamed, the "
+              "one before kept as .bak)",
+              said, text.size());
+  }
   vrecord::Put(story.VShelf(), story.VRecordFile(), story.VRecord());
   return true;
 }
