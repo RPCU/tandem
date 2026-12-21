@@ -299,6 +299,7 @@ found through this table, each number once.
 | 13.419 | Other plugins' hooks on the functions tandem reads: RedHotTools hooks `WorldNodeInstance_Initialize`, audioware a sound's post, CET the script listeners; a hook's jump leaves the image, the code past it is the engine's (node props followed it and went off) | `re.md` |
 | 13.420 | A gig's own phases in the cooked graphs: one phase node per gig holds all its scenes (node path under its gig root, its resource), at most one output node per gig phase, mostly unconnected: refusing that subtree stops a gig done apart, no socket to choose | `story.md` |
 | 13.421 | A held body's own filter, read: the body property read (`0x1406b4190`) through any proxy class's +0x50 to an actor's read, code 0x19 its shape count, 0x20 a shape's `getSimulationFilterData` (PhysX 3.4 `PxShape` vtable +0xA8, 16 bytes through rdx, the setter's bytes as they lie) | `devices.md` |
+| 13.422 | A character's navigation query (`CalculatePathForCharacter`…) on a body not yet set up reads a null in its navigation filter's rebuild (`0x1421ac1b0`) and crashes: ask only of an attached owner, near the body (`TandemThreats.NavReady`) | `npcs.md` |
 
 ## Top traps (one line each)
 

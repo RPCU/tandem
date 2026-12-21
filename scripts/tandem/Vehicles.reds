@@ -168,6 +168,9 @@ public abstract class TandemVehicles {
     let center = vehicle.GetWorldPosition();
     let right = vehicle.GetWorldRight();
     let sides = [2.5, -2.5];
+    if NotEquals(TandemThreats.NavReady(child), "") {
+      ArrayClear(sides);
+    }
     for side in sides {
       let beside = Vector4(center.X + right.X * side, center.Y + right.Y * side, center.Z, 1.0);
       let ground = navigation.FindPointInSphereForCharacter(beside, 2.0, child);
