@@ -39,6 +39,13 @@ TEST_CASE("traffic rules: shared within 120 m, kept to 150, a racer to 1500; the
   CHECK_FALSE(traffic::UnitAboard(proto::kTrafficPolice | proto::kTrafficParked));
   CHECK_FALSE(traffic::UnitAboard(proto::kTrafficPolice | proto::kTrafficDestroyed));
   CHECK_FALSE(traffic::UnitAboard(0));
+  // Announced whatever area we own: a racer of ours (any flags), or a police
+  // car with its crew aboard; nothing else.
+  CHECK(traffic::AnnouncedAnywhere(0, true));
+  CHECK(traffic::AnnouncedAnywhere(proto::kTrafficParked, true));
+  CHECK(traffic::AnnouncedAnywhere(proto::kTrafficPolice, false));
+  CHECK_FALSE(traffic::AnnouncedAnywhere(proto::kTrafficPolice | proto::kTrafficParked, false));
+  CHECK_FALSE(traffic::AnnouncedAnywhere(proto::kTrafficLights, false));
   CHECK_FALSE(traffic::UnitAboard(proto::kTrafficSiren));
   // Cars and bikes; any AV only for the share; never the NCART, a player's
   // car, a body we made, one taken.

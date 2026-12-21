@@ -1877,7 +1877,7 @@ struct NetThread::Impl {
       bool streetSaid = false;
       for (const auto &message : runtime.TakeStreetOutbox()) {
         if (const auto *spawn = std::get_if<proto::TrafficSpawn>(&message)) {
-          endpoint->SendTrafficSpawn(*spawn);
+          endpoint->SendTrafficSpawn(*spawn, runtime.TakeRacerSpawn(spawn->id));
           streetSaid = true;
         } else if (const auto *gone = std::get_if<proto::TrafficGone>(&message)) {
           endpoint->SendTrafficGone(*gone);

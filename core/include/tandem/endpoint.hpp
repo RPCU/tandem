@@ -1070,7 +1070,10 @@ public:
   // rest only for the vehicles we run. Spawns and statuses are kept for late
   // joiners until the vehicle is gone; a spawn's position follows the
   // states. A guest's go through the host to the players linked with it.
-  void SendTrafficSpawn(const proto::TrafficSpawn &spawn);
+  // `racer`: a racer of ours or a car our V drives remotely, announced
+  // wherever it is (traffic::AnnouncedAnywhere, as a police car with its
+  // crew aboard).
+  void SendTrafficSpawn(const proto::TrafficSpawn &spawn, bool racer = false);
   void SendTrafficStates(proto::TrafficStates states);
   void SendTrafficGone(const proto::TrafficGone &gone);
   void SendTrafficStatus(const proto::TrafficStatus &status);

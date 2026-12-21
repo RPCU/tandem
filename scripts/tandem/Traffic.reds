@@ -2104,7 +2104,7 @@ public class TandemTraffic {
         // A racer of our street race is ours to share wherever it drives; so
         // is a car our V drives remotely (remote-views.md).
         let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.Racer(this.m_game, vehicle), remote);
-        if TandemTrafficRules.MayAnnounce(this.Announces(owns, vehicle), racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
+        if TandemTrafficRules.MayAnnounce(this.Announces(owns, vehicle, racer), racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
           this.Place(vehicle, body, at, racer, viewers);
         }
       }
@@ -2113,14 +2113,15 @@ public class TandemTraffic {
     return heldBack;
   }
 
-  // A new one of ours is announced where we run the area, and a police car
-  // with its crew aboard anywhere (traffic::UnitAboard): its units stay
-  // shared in it, seated in its proxy once it is.
-  private func Announces(owns: Bool, vehicle: ref<VehicleObject>) -> Bool {
-    if owns {
+  // A new one of ours is announced where we run the area; a racer of ours
+  // (or a car our V drives remotely) and a police car with its crew aboard
+  // anywhere, as the endpoint lets them (traffic::AnnouncedAnywhere): its
+  // units stay shared in a police car, seated in its proxy once it is.
+  private func Announces(owns: Bool, vehicle: ref<VehicleObject>, racer: Bool) -> Bool {
+    if owns || racer {
       return true;
     }
-    return vehicle.IsPrevention() && TandemTrafficRules.UnitAboard(this.FlagsOf(vehicle));
+    return vehicle.IsPrevention() && TandemTrafficRules.AnnouncedAnywhere(this.FlagsOf(vehicle), false);
   }
 
   // One held back and still in our world (HoldsBack).
@@ -2142,7 +2143,7 @@ public class TandemTraffic {
     let near = TandemTraffic.Nearest(at, viewers);
     let place = TandemTrafficRules.PlaceStep(near, racer, ArraySize(this.m_cars), IsDefined(this.m_waiting), this.m_waitingNear);
     if place == 1 {
-      let known = this.Announce(vehicle, body, at);
+      let known = this.Announce(vehicle, body, at, racer);
       this.Send(known.id, at, vehicle.GetWorldOrientation(), vehicle.GetLinearVelocity(), this.SignalsOf(known, vehicle));
     } else if place == 2 {
       this.m_waiting = vehicle;
@@ -2194,14 +2195,15 @@ public class TandemTraffic {
       i -= 1;
     }
     let at = waiting.GetWorldPosition();
-    let swapped = this.Announce(waiting, waiting.GetEntityID(), at);
+    let swapped = this.Announce(waiting, waiting.GetEntityID(), at, false);
     this.Send(swapped.id, at, waiting.GetWorldOrientation(), waiting.GetLinearVelocity(), this.SignalsOf(swapped, waiting));
     this.m_swapped += 1;
     TandemNative.LogDebug(s"street: vehicle \(far.id) (\(farNear) m from the nearest V) gives its place to a nearer one (\(this.m_waitingNear) m)");
   }
 
   // A vehicle of our world shared from now on (TrafficSpawn).
-  private func Announce(vehicle: ref<VehicleObject>, body: EntityID, at: Vector4) -> ref<TandemCar> {
+  // `racer` (RacerOurs): the endpoint announces it whatever area we own.
+  private func Announce(vehicle: ref<VehicleObject>, body: EntityID, at: Vector4, racer: Bool) -> ref<TandemCar> {
     let known = new TandemCar();
     // The plugin's counter: a save loaded inside the session makes this
     // script anew, while the session still holds the ids it gave.
@@ -2216,7 +2218,7 @@ public class TandemTraffic {
     ArrayPush(this.m_cars, known);
     // A placed vehicle is named by its own id: the same in every game.
     let entity = EntityID.IsStatic(body) ? body : EntityID.FromHash(0ul);
-    TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags);
+    TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags, racer);
     return known;
   }
 
