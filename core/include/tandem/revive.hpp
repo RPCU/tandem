@@ -255,6 +255,13 @@ std::int32_t FarRipperdoc(std::span<const std::int32_t> phases, std::span<const 
 inline constexpr std::int32_t kPinShown = 0, kPinUndiscovered = 1, kPinNoPhase = 2,
                               kPinNoDistance = 3;
 std::int32_t RipperdocLeftOut(std::int32_t phase, float distance);
+// A ripperdoc pin's phase as our map keeps it: its point-of-interest saved
+// state's (MappinSystem.GetPointOfInterestMappinSavedState by the pin's
+// journal hash; savedPhase -1: not a point-of-interest pin or none saved)
+// when that is a phase (0..3), undiscovered (3) when saved inactive, else
+// the pin's own (IMappin.GetPhase, 5 Invalid for every ripperdoc on 2.51,
+// revive-water 2026-12-21).
+std::int32_t RipperdocPhase(std::int32_t pinPhase, std::int32_t savedPhase, bool savedActive);
 // The far respawn's loading screen: 0 wait, 1 ended kFarSettle ago, 2 none
 // seen in kFarMax.
 inline constexpr float kFarSettle = 1.5f;

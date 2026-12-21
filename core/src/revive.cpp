@@ -229,6 +229,14 @@ std::int32_t RipperdocLeftOut(std::int32_t phase, float distance) {
   return kPinShown;
 }
 
+std::int32_t RipperdocPhase(std::int32_t pinPhase, std::int32_t savedPhase, bool savedActive) {
+  if (savedPhase >= 0 && savedPhase <= 3)
+    return savedPhase;
+  if (savedPhase >= 0 && !savedActive)
+    return 3;
+  return pinPhase;
+}
+
 std::int32_t FarRipperdoc(std::span<const std::int32_t> phases, std::span<const float> distances,
                           bool test) {
   if (test)

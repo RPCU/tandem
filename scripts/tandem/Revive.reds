@@ -1463,9 +1463,36 @@ public class TandemRevive {
     return s"left out (\(why))";
   }
 
+  // A ripperdoc pin's phase (TandemReviveRules.RipperdocPhase): its own is
+  // Invalid (5) for every ripperdoc on 2.51 (revive-water 2026-12-21), so a
+  // point-of-interest pin's saved state, by its journal hash, first. A
+  // debug line per pin says what each source gave.
+  private func PinPhase(system: ref<MappinSystem>, journal: ref<JournalManager>, mappin: ref<IMappin>, index: Int32) -> Int32 {
+    let own = EnumInt(mappin.GetPhase());
+    let poi = mappin as PointOfInterestMappin;
+    let hash = IsDefined(poi) ? poi.GetJournalPathHash() : 0u;
+    let saved16 = Cast<Uint16>(0);
+    let variant16 = Cast<Uint16>(0);
+    let savedActive = false;
+    let saved = -1;
+    if hash != 0u && system.GetPointOfInterestMappinSavedState(hash, saved16, variant16, savedActive) {
+      saved = Cast<Int32>(Cast<Uint32>(saved16));
+    }
+    let entry: wref<JournalEntry> = null;
+    if hash != 0u && IsDefined(journal) {
+      entry = journal.GetEntry(hash);
+    }
+    let state = IsDefined(entry) ? EnumInt(journal.GetEntryState(entry)) : -1;
+    let phase = TandemReviveRules.RipperdocPhase(own, saved, savedActive);
+    TandemNative.LogDebug(s"revive: ripperdoc pin \(index) \(mappin.GetClassName()) journal \(hash) entry state \(state), saved phase \(saved) active \(savedActive), own phase \(own), visible \(mappin.IsVisible()), visited \(mappin.IsVisited()): phase \(phase)");
+    return phase;
+  }
+
   private func NearestRipperdoc(at: Vector4) -> ref<IMappin> {
     let all: array<ref<IMappin>>;
-    GameInstance.GetMappinSystem(this.m_game).GetMappins(gamemappinsMappinTargetType.Map, all);
+    let system = GameInstance.GetMappinSystem(this.m_game);
+    let journal = GameInstance.GetJournalManager(this.m_game);
+    system.GetMappins(gamemappinsMappinTargetType.Map, all);
     let pins: array<ref<IMappin>>;
     let phases: array<Int32>;
     let distances: array<Float>;
@@ -1473,7 +1500,7 @@ public class TandemRevive {
     let active = 0;
     for mappin in all {
       if IsDefined(mappin) && Equals(mappin.GetVariant(), gamedataMappinVariant.ServicePointRipperdocVariant) {
-        let phase = EnumInt(mappin.GetPhase());
+        let phase = this.PinPhase(system, journal, mappin, ArraySize(pins));
         let where = mappin.GetWorldPosition();
         let distance = Vector4.Distance(where, at);
         ArrayPush(pins, mappin);
