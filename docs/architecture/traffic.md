@@ -244,12 +244,12 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   lines say what the car was at its last state (`LastSeen`: a lane car of
   the traffic, one the crowd parked, or neither; in our view or not; our
   V's distance; its speed). "No driver" (`CarFlags`' 1) is not "parked":
-  a lane car stopped far from V has no driver mounted. `street crash` took
+  a lane car stopped far from V has no driver mounted. A test throw took
   such cars (still, no driver): the traffic held them on their rails (one
   drove on at 11 m/s, one never moved) and despawned one 5 s later with
   two untouched cars of its road (16777544, 16777228, proof-dents
-  2026-12-21). The command throws only a car with no traffic slot
-  (`IsCrowdVehicle` false), in our view, turning our V to it first.
+  2026-12-21). The test commands take only a car with no traffic slot
+  (`IsCrowdVehicle` false).
 - **Both screens, measured** (`street list` on both games at once, then
   `tools/street-compare.py HOST.log GUEST.log`: each list carries our V's
   place, each vehicle's velocity and our own unshared vehicles within
@@ -804,15 +804,17 @@ clean on the others', its health alone shared (smoke, then fire).
 - `street list` ends each row with `dents D parts P` (the session's word:
   the grid's 16 cells summed, the parts off); `tools/street-compare.py`
   reports a vehicle whose dents differ. Scenarios: `traffic-dents-guest`
-  (a mock host's parked car dented), `proof-dents` (two games: the
-  command `street crash` drops a parked car of ours on its roof, from 3 m
-  at 12 m/s, never a lane car, one in our view: a push sideways only
-  shoved one 11.7 m on its wheels, dents 0, 2026-12-21). Dents read by the
-  owner and shown on the partner were seen in game before, from traffic's
-  crashes and a mine's blast (16777595 3.41 and 5 parts, 16777319 7.85
-  and 2, on both games: pair-partner-riders, pair-devices-mine,
-  2026-12-21). Each engine report is logged raw (debug: `wheels: grid
-report of vehicle N … cells S`), apart from the session's sum.
+  (a mock host's parked car dented), `proof-dents` (two games: `street
+park M X Y Z` puts a parked car of ours, never a lane car, 3 m from a
+  placed mine, and the mine's blast dents it). A blast and traffic's
+  crashes dented cars read by the owner and shown alike on the partner
+  (16777595 3.41 and 5 parts, 16777319 7.85 and 2: pair-partner-riders,
+  pair-devices-mine, 2026-12-21); our own impacts never did (a shove slid
+  a car 11.7 m on its wheels; one lifted to be dropped hung where it was
+  put, its physics never taken: 16777536, 16777713; `street crash`, which
+  did both, is gone). Each engine report is
+  logged raw (debug: `wheels: grid report of vehicle N … cells S`), apart
+  from the session's sum.
 
 ## Consistency
 

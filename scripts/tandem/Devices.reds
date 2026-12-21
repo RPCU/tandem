@@ -3140,7 +3140,11 @@ public class TandemDevices extends ScriptableSystem {
     let flags = TandemDevices.FlagsOf(ps);
     let value = TandemDevices.ValueOf(ps);
     if Equals(verb, "near") {
-      TandemNative.Log(s"devices: nearest \(what) \(TandemDevices.Name(device)) at \(distance) m: \(TandemDevices.Describe(status, flags, value))");
+      // Where it stands (proof-dents puts a car beside a mine without
+      // walking our V into its trigger).
+      let found = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as GameObject;
+      let place = IsDefined(found) ? found.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 0.0);
+      TandemNative.Log(s"devices: nearest \(what) \(TandemDevices.Name(device)) at \(distance) m: \(TandemDevices.Describe(status, flags, value)); at (\(place.X), \(place.Y), \(place.Z))");
       return;
     }
     if Equals(verb, "goto") {

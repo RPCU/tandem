@@ -1271,7 +1271,7 @@ public class TandemTraffic {
   // found taken (traffic-host, 2026-11-21). Players' Vs and
   // puppets stay, and an NPC another game runs (our proxy of it) is its
   // owner's to move.
-  // (test, street blow|crash) the car a player would blow up or crash near
+  // (test, street blow|park) the car a player would blow up, or put by a mine, near
   // our V: an ordinary car we run (BlowRefusal), within `within` m, one
   // standing before one driving (a driving one may leave the 120 m range
   // before it blows), the nearest first. None: why, car by car (the test
@@ -1362,45 +1362,22 @@ public class TandemTraffic {
     TandemNative.Log(s"street blow: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(Vector4.Distance(at, player.GetWorldPosition())) m off, \(Vector4.Length(velocity)) m/s: no health left");
   }
 
-  // (test, street crash) a parked car (nobody at its wheel, standing)
-  // dropped on its roof: the game dents it its own way
-  // (VehicleComponent.OnGridDestruction; proof-dents). Only one in our
-  // view: one out of it is turned to by our V instead, and asked for again
-  // (16777544 thrown out of our view left our world 5 s later, proof-dents
-  // 2026-12-21: the population system streams out what nobody sees).
-  public func CrashNearest(within: Float) -> Void {
-    let car = this.TestCarNear(within, "street crash", true);
+  // (test, street park M X Y Z) an ordinary parked car of ours within M m
+  // of our V, never a lane car (TestCarNear), put at X Y Z, its yaw kept:
+  // beside a mine, whose blast dents it (proof-dents). A blast and traffic's
+  // crashes dented cars on both games (pair-devices-mine, pair-partner-
+  // riders); a push of ours shoved one on its wheels, and one lifted to be
+  // dropped hung where it was put, its physics never taken (16777536,
+  // 16777713, proof-dents 2026-12-21).
+  public func ParkAt(within: Float, to: Vector4) -> Void {
+    let car = this.TestCarNear(within, "street park", true);
     let best = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
     if !IsDefined(best) {
       return;
     }
     let at = best.GetWorldPosition();
-    if !TandemSummons.InView(this.m_game, best) {
-      let player = GetPlayer(this.m_game);
-      let here = player.GetWorldPosition();
-      GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, here, Vector4.ToRotation(Vector4.Normalize2D(at - here)));
-      TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), out of our view: our V turns to it, not thrown (ask again)");
-      return;
-    }
-    // Upside down 3 m above where it stood (under an overpass at the test
-    // field: no higher) and pushed down at 12 m/s: about 14 m/s onto its
-    // roof, a contact that must deform it. The push sideways before only
-    // shoved it: 16777536 slid 11.7 m on its wheels, no dent (proof-dents
-    // 2026-12-21), where traffic's crashes and a mine's blast dented cars
-    // on both games (pair-partner-riders, pair-devices-mine).
-    let mass = best.GetTotalMass();
-    let angles = Quaternion.ToEulerAngles(best.GetWorldOrientation());
-    angles.Roll = angles.Roll + 180.0;
-    let lifted = TandemVehicles.Teleport(this.m_game, best, Vector4(at.X, at.Y, at.Z + 3.0, 1.0), angles);
-    let impulse = new PhysicalImpulseEvent();
-    impulse.radius = 1.0;
-    impulse.worldPosition.X = at.X;
-    impulse.worldPosition.Y = at.Y;
-    impulse.worldPosition.Z = at.Z + 3.0;
-    impulse.worldImpulse.Z = -12.0 * mass;
-    best.PhysicsWakeUp();
-    best.QueueEvent(impulse);
-    TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) (\(best.IsVehicleParked() ? "parked by the crowd" : "not the crowd's parked")), in our view: dropped on its roof from 3 m at 12 m/s\(lifted ? "" : " (not lifted: its physics not ready, pushed down where it stands)")");
+    let moved = TandemVehicles.Teleport(this.m_game, best, to, Quaternion.ToEulerAngles(best.GetWorldOrientation()));
+    TandemNative.Log(s"street park: car \(car.id) \(TandemNames.Of(best.GetRecordID())) from \(at.X) \(at.Y) \(at.Z) to \(to.X) \(to.Y) \(to.Z): \(moved ? "put there" : "not moved, its physics not ready")");
   }
 
   // (test, street blow) why a shared car is not one to blow up: 0 it is
