@@ -413,7 +413,12 @@ and apply, research `engine/presence.md` §13.162).
   4 missing, the drop under which the most pairs hold where the owner's
   do, unique), those laid and measured; one not matched, with more
   bodies than told, another rig's or none keeps its own fall's
-  (`corpse pose`). No cap: a lay
+  (`corpse pose`); one with more bodies than told after its cuts is cut
+  again once first (combat.md, wounds). A copy tried and never laid
+  says it when it is given up: its copy gone (its owner's body deleted or
+  disposed of), the session over, or more bodies told than kept
+  (`corpse pose`, `GiveUp`); a body told again keeps its first try's
+  10 s. A test reset forgets them unsaid. No cap: a lay
   is a one-off write, nothing is held per frame. `test query corpses`
   reads every copy's bodies back against its owner's (`CorpseApart`).
 - **Measured** (2026-11-28, `pair-corpse-pose`, three gangers thrown, five

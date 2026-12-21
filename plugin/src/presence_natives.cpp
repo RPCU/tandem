@@ -578,6 +578,19 @@ struct TandemPresence : Red::IScriptable {
     Runtime::Get().ForgetCorpse(npc);
     SentCorpses().erase(npc);
   }
+  // Every other game: how many bodies its owner told of it (-1: none told).
+  static std::int32_t CorpseBodies(std::uint32_t npc) {
+    const auto corpse = Runtime::Get().CorpseOf(npc);
+    return corpse ? static_cast<std::int32_t>(corpse->bodies.size()) : -1;
+  }
+  // The bodies of an entity's ragdoll now (-1: no ragdoll to read).
+  static std::int32_t RagdollBodies(Red::Handle<Red::ent::Entity> entity) {
+    if (!entity)
+      return -1;
+    std::string why;
+    const auto bodies = engine::ReadRagdoll(entity.GetPtr(), why);
+    return bodies.empty() ? -1 : static_cast<std::int32_t>(bodies.size());
+  }
 
   // The worst distance between a told body and a ragdoll read, -1 when they
   // are not the same bodies.
@@ -825,6 +838,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(CorpseApart);
   RTTI_METHOD(CorpseDrift);
   RTTI_METHOD(ForgetCorpse);
+  RTTI_METHOD(CorpseBodies);
+  RTTI_METHOD(RagdollBodies);
   RTTI_METHOD(Status);
   RTTI_METHOD(Bearing);
   RTTI_METHOD(Project);

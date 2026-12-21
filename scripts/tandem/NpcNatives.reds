@@ -142,6 +142,10 @@ public native class TandemNpcRules extends IScriptable {
   public static native func Orphan(dead: Bool, down: Bool, shared: Bool, since: Float, now: Float) -> TandemNpcSince
   public static native func BodyGone(kept: Bool, seenAt: Float, body: Bool, since: Float, now: Float) -> TandemNpcSince
   public static native func DownHere(ready: Bool, dead: Bool, down: Bool, limp: Bool, here: Int32, held: Bool, since: Float, now: Float) -> TandemNpcSince
+  // An owner's cut on our copy: whether it is put on now (ShowWounds), and
+  // whether a copy laid with more bodies than told is cut again.
+  public static native func WoundDue(down: Bool, ragdolling: Bool, waited: Float) -> Bool
+  public static native func RecutDue(told: Int32, ours: Int32, cut: Bool, recut: Bool) -> Bool
   // MissingFor: 0 wait, 1 far (waits), 2 spawn it, 3 spawn it, a fallback.
   public static native func MissingFor(lost: Bool, streamed: Bool, placed: Bool, distance: Float, first: Float, now: Float) -> Int32
   public static native func Movable(ready: Bool, dead: Bool, down: Bool, seatWaits: Bool, seated: Bool) -> Bool

@@ -119,6 +119,9 @@ public class TandemNpcProxy {
   public let woundAt: Float;
   public let woundPosition: Vector4;
   public let woundsShown: Int32;
+  // Its cuts put on again once its ragdoll was laid with more bodies than
+  // its owner's (TandemOutcomes.Recut).
+  public let recut: Bool;
   // Its owner's word on its attitude to each V as last applied
   // (TandemAttitudes.Mirror; npcs::AttitudeMask's form), once there is one.
   public let attitudes: Int32;
@@ -4384,6 +4387,7 @@ public class TandemNpcs {
     proxy.layTries = 0;
     // Its owner's cuts again on the new body, once it is there (Ready).
     proxy.woundsShown = 0;
+    proxy.recut = false;
     // A new body: our level, health and defence modifiers went with the old
     // one.
     proxy.levelMod = null;
