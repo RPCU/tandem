@@ -24,6 +24,7 @@ const std::vector<Persona> &Personas() {
                         {Goal::Dial, 0.2f},      {Goal::Turret, 1.f},      {Goal::PushProp, 1.5f},
                         {Goal::RemoteView, 1.f}, {Goal::RemoteDrive, 1.f}, {Goal::Steal, 0.8f},
                         {Goal::Grenade, 0.4f},   {Goal::Roam, 0.8f},       {Goal::Optics, 0.6f}}));
+    out.back().burst = true;
     // Far away, in its own region: a session of two players apart.
     auto loner = Make("loner", "plays far away, in its own region",
                       {{Goal::Wander, 6.f},      {Goal::Fight, 4.f},     {Goal::Hack, 2.f},
@@ -53,6 +54,7 @@ const std::vector<Persona> &Personas() {
               {Goal::Steal, 1.5f},    {Goal::Roam, 2.f},        {Goal::Optics, 1.f}});
     chaos.tempo = 2.f;
     chaos.hostile = true;
+    chaos.burst = true;
     chaos.worstMoments = true;
     chaos.leaveEverySeconds = 45.;
     chaos.vanishShare = 0.5;

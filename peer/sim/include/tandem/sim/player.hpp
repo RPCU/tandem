@@ -216,7 +216,8 @@ private:
   bool m_nodeBroke{};                    // ...one broken, by its first hard kick
   props::Key m_pieces{};                 // ...whose pieces it kicks once, at piecesAtUs
   std::uint64_t m_piecesAtUs{};
-  bool m_rammedOnce{};        // a driver's first world car near: rammed once
+  int m_rams{};               // a guest driver's rams at a world car near (3 at most)...
+  bool m_rammed{};            // ...till one landed
   proto::TrafficId m_ramAt{}; // ...that car now, till ramUntilUs
   std::uint64_t m_ramUntilUs{};
   int m_looks{};                // its first looks through the partner's eyes (Pick)
