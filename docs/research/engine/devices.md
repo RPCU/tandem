@@ -1621,6 +1621,46 @@ id, body, shape, code, out, size)`: a queued write of that code first,
   0x20 (a shape's `getSimulationFilterData`) and 0x19 (its shape count);
   `NodeHold` reads and puts back the body's own filter.
 
+### 13.425 A body's filters put back shape by shape: the setter's property write with one shape named (2026-12-21, capstone and Ghidra of the 2.51 exe 3.0.88.65183, offline; not run)
+
+Why `pair-devices-lift-paused` (2026-12-21, a build with §13.421) still
+held node aa85aa1b1f5c7a6f colliding (part 3; five bodies in a row at
+-1440..-1434 1890 19.3/19.5, under H11): its node named no filter before
+the read either, and the read refused it; which step was not logged
+(`NodeHoldWhy` names it now), and its sector is not in the offline cache.
+The likely one: an instanced node's `filterDataSource`
+(`physicsFilterDataSource`: Parent 0 = Component, Collider 1 = Body)
+Collider takes each collider's own filter, so its node's `filterData`
+(null there) is not its bodies', and a body of several colliders has
+shapes whose filters differ, which §13.421's read refused (one filter for
+`SetSimulationFilter`). [2.51-offline]
+
+- **The write `SetSimulationFilter`'s native makes** (`0x1417d2eb0`,
+  3210159423, 0xCF bytes): a write batch begun on its stack (0x18 bytes:
+  the proxy's queued writes, a record, the proxy) by `0x14069f560`
+  (1210388152; `(batch, proxy) -> batch`, +0x61), then `0x14069ecd0`
+  (1403400784, +0x9E): `(proxy, queued, record, actor (body +0x44), shape
+0xFFFFFFFF, code 0x20, the filter, size 0x10, false)`: queued
+  (`0x1406b4320`, the record's chain) when the proxy has queued writes,
+  else at once through the proxy object's vtable +0x58; then, a record
+  begun, `0x1406b3ee0` (1157372833, +0xB1): `(the record's proxy (its
+first u32), record)` publishes it in the manager's table (+0x122018,
+  by the proxy's low 16 bits). [2.51-offline]
+- **One shape named sets that shape alone.** The applier's code 0x20
+  (`0x1406f106f`): `getNbShapes` (+0xC8); a shape below it: `getShapes`
+  of one from it (+0xD0) and its `setSimulationFilterData` (+0xA0); else
+  0xFF: every shape in turn. [2.51-offline]
+- **Built** (`engine/nodeprops.cpp` `WriteShapeFilter`, `NodeHold`): a
+  body whose shapes differ keeps each shape's filter and gets each back on
+  its own shape at its release; one on every shape still goes back through
+  `SetSimulationFilter`. `OwnFilter` refuses a node whose source is its
+  colliders. Checked at load with the read: the four functions by digest
+  and the native's three calls (`task engine:check` reads them on the
+  exe); not measured, such a body is left colliding with its reason. To
+  see in game: `pair-devices-lift-paused`, `pair-remote-camera` with no
+  `prop held colliding`; the props report's `held bodies' filters on: N
+read (M shape by shape), 0 not`. [2.51-offline]
+
 ### 13.414 Seeing through another camera with no takeover object: what the camera takeover does to V, and what the targeting reads (2026-12-20, final.reds 2.51 read; offline, not run)
 
 For a partner's optics (`remote-views.md`, "Through a partner's optics"):
@@ -1719,7 +1759,8 @@ PxRigidActor*, shape)`): code 0x20 at +0x428: `getNbShapes` (actor
   to put back. [2.51-offline]
 - **Built** (`engine/nodeprops.cpp` `BodyFilter`): the count, then each
   shape's filter, through the queued writes as `IsQueryable` does; one
-  filter on every shape (at most 64), not zero, kept per node and instance
+  filter on every shape (at most 64), not zero (shapes that differ: put
+  back shape by shape since §13.425), kept per node and instance
   (256, one held never dropped) and put back on release; a hold again
   before that write is applied reuses it (the read would see the zero
   still queued). Checked at load: the native's, the queued writes' and
