@@ -1,4 +1,4 @@
-# Two games, a side character's conversations with a guest (story.md, "A guest's own story waits"): near the host (our V 9 m off) the partner's own Viktor does not start his dialogue for its V (the host's world leads there) and it trades with him through our Viktor's proxy; apart (our V far off), its own Viktor talks to it, his repeatable talk choices up (his ripperdoc's shop) and his quest ones closed, and Wilson's conversation (a quest's) is refused; screenshot pairs
+# Two games, a side character's conversations with a guest (story.md, "A guest's own story waits"): near the host (our V 9 m off) the partner's own Viktor does not start his dialogue for its V (the host's world leads there) and it trades with him through our Viktor's proxy; apart (our V far off), its own Viktor talks to it, his repeatable talk choices up (his ripperdoc's shop) and his quest ones closed; at H10's mall the melee trainer's starts, his fights and their tease closed, and Wilson's (a quest's) is refused if his save runs it; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # SCENE_AT (a fixture or "X Y Z [YAW]") is where the partner's V stands, by
@@ -9,7 +9,8 @@
 # has one). A frozen guest runs default_dialogs.questphase (story::RunsFrozen,
 # §13.247): its scenes by what they write (core conversations::KindOf,
 # §13.249): Viktor's is mixed (his debt and the chip's talk closed, the rest
-# runs), Wilson's a quest's (sq_q001_wilson's journal: refused whole). A
+# runs), Wilson's a quest's (sq_q001_wilson's journal: refused whole), the
+# melee trainer's mixed (his mq025 fights and tease closed, §13.435). A
 # quest's scene waiting at his clinic from the partner's own save (Fool on the
 # Hill's mural, mq033) offers nothing either (§13.252).
 scene_at=${SCENE_AT:-vik-stool}
@@ -102,14 +103,38 @@ has -F "How's biz?" <<<"$hub" || fail "Viktor's small talk is not offered to the
 # with the partner's save: noted, not required).
 note "$(psince | grep -cF 'story choices: ') story choices line(s): $(psince | grep -E 'story choices: .* choice node [0-9]+: [0-9]+ talk choice' | sed 's/.*story choices: //' | tr '\n' '|' | cut -c1-300)"
 shotpair pair-listen-vendor-own
-# Wilson's conversation is a quest's (sq_q001_wilson's journal, the
-# prologue's): refused on the partner, apart too. WILSON_AT, his counter in
-# H10's mall (6 m from him: the 2.50 sectors' wat_sm_lch_gunsmith_01).
+# H10's mall, apart (WILSON_AT, Wilson's counter, 6 m from him: the 2.50
+# sectors' wat_sm_lch_gunsmith_01; research story.md §13.435). The Little
+# China melee trainer next door (his loading entity 30 m off, his scene
+# within 50 m of him) is mixed: his mq025 fights' options and his tease
+# (behind pause 63, a gate) closed, his shop runs: it starts for the
+# partner's V (round 30, 2026-12-21: refused whole as a quest's, a guest
+# apart could not buy there).
+melee='scene 0xbfabe6d6386f60d8 wat_lch_melee_01'
+wilson='scene 0x369c717539b03d4a wat_lch_gunsmith_01'
 pmark
 pat "${WILSON_AT:-wilson-counter}"
-expect_partner "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, scene 0x369c717539b03d4a wat_lch_gunsmith_01\): a quest's" 40
-pause 3 # settle: within his dialogue's reach
-reject_partner 'quest: a side character.s conversation starts for our V \(scene 0x369c717539b03d4a'
+# Closed with the others as the quests froze (since the join).
+expect_partner_from "$join_file" "$join_line" "conversations: 0xbfabe6d6386f60d8 \(wat_lch_melee_01\): 5 quest option\(s\) closed to our V" 5
+expect_partner "quest: a side character's conversation starts for our V \($melee, mixed, its quest options closed\)" 40
+pause 3 # settle: within both dialogues' reach
+reject_partner "quest: a side character.s conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $melee\)"
+# Wilson's is a quest's (sq_q001_wilson's journal): refused if his dialogue
+# runs in the partner's save. His own gates come first, as on a solo game:
+# his default_on (off while q101 or mq011 run), his spawn, V within 30 m
+# of him. In round 30 none of his nodes was met (no refusal, no freeze of
+# his phases): noted with those gates as the partner's save has them.
+if ! psince | has -E "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $wilson\): a quest's"; then
+  for name in wat_lch_gunsmith_01_default_on q001_spawn_wilson_attention q101_spawn_wilson_attention; do
+    pcmd test query fact "$name"
+  done
+  for entry in meet_wilson 02_talk_to_wilson; do
+    pcmd test query journal "quests/side_quest/sq_q001_wilson/wilson/$entry"
+  done
+  pause 1 # settle: the queries' answers in the partner's log
+  note "Wilson's dialogue was not met on the partner: $(psince | grep -E 'test query: (fact|journal) ' | sed 's/.*test query: //' | tr '\n' '|' | cut -c1-400)"
+fi
+reject_partner "quest: a side character.s conversation starts for our V \($wilson"
 shotpair pair-listen-vendor-wilson
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

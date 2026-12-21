@@ -13,6 +13,9 @@
 // the story outside its talk choices: refused whole), mixed (only some of its
 // talk choices write the story: it runs with those options closed, their
 // conditions set to never, plugin engine/conversations.cpp) or repeatable.
+// A scene whose own story writes all wait behind its pauses for a quest's
+// fact is mixed too: those pauses closed, never ending (kGate; the melee
+// trainer's mq025 tease, wat_lch_melee_01: his shop runs).
 
 #include <cstdint>
 #include <span>
@@ -21,7 +24,10 @@
 namespace tandem::conversations {
 enum class Kind : std::uint8_t { Quest = 0, Repeatable = 1, Mixed = 2 };
 
-// A talk choice option: its choice node's id in the scene, its index there.
+// A talk choice option: its choice node's id in the scene, its index there;
+// or (index kGate) a pause node of the scene, waiting for a quest's fact,
+// whose condition is closed (never true: its branch never runs).
+inline constexpr std::uint16_t kGate = 0xFFFF;
 struct Option {
   std::uint32_t node{};
   std::uint16_t index{};

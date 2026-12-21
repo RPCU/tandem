@@ -2211,7 +2211,7 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   Since §13.249 only a quest's scene is (or one met where the host's
   world leads). [unverified]
 
-### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 8 mixed, 12 a quest's); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
+### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 9 mixed, 11 a quest's; since §13.435); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
 
 - **What a scene writes is its own `scnQuestNode`s** (they run outside the
   freeze's hook, §13.240): fact sets (`questFactsDBManagerNodeDefinition`,
@@ -2237,15 +2237,15 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   options: mixed, those options closed (and an option leading only to hubs
   whose live options are all closed); else repeatable. The verdicts are by
   name and by node class, not by what each fact does later. [inferred]
-- **A quest's (12)**: Delamain's (sq025's contact entries and facts),
+- **A quest's (11 since §13.435)**: Delamain's (sq025's contact entries and facts),
   Evelyn's (a call, phone status), Judy's (`judy_default_ep1_romance_greet_furious`),
   Claire's (`sq024_intro_dialogues_done`), Zane's `cct_dtn_cloth_01`
   (mq030's), q204's guitar shop, mq022's diner, Lizzie's bar barman
-  `wat_kab_foodshop_02` (q004), `wat_kab_netrunner_01` (q305), the Little
-  China melee vendor `wat_lch_melee_01` (mq025), Wilson's
+  `wat_kab_foodshop_02` (q004), `wat_kab_netrunner_01` (q305), (the Little
+  China melee vendor `wat_lch_melee_01` (mq025) until §13.435), Wilson's
   `wat_lch_gunsmith_01` (`sq_q001_wilson` entries, `q001_*` facts),
   `wbr_jpn_junk_01` (`q105_04c_shop_visited`). [2.5-static]
-- **Mixed (8)**, with their closed options: Viktor's (`victor_vector_default`,
+- **Mixed (8; 9 with the melee vendor, §13.435)**, with their closed options: Viktor's (`victor_vector_default`,
   `0xdc84f496178163ff`): 840.1 and 351.1 "Want to pay off my debt."
   (`victor_debt_paid_full`), 9.0 "Why am I seeing his memories?"
   (`q101_delamain_on_silverhand`), and since §13.252 840.0 "Let's talk
@@ -3553,3 +3553,53 @@ node on 2.50 either: the trace looked for `path` on
   same spot). Before the join, at the field, no hub. Which of the four
   was not logged (the reset named no hub then). The game ends such a hub
   on a pick or as V leaves its shape. [unverified]
+
+### 13.435 Wilson's and the melee trainer's default dialogues at H10's mall: what gates each, and a scene's own story beat behind a pause for a quest's fact (2026-12-21: the 2.51 archive's `default_dialogs.questphase` and scenes read with `tools/archive/cr2w.py`, `task re:sectors`; a partner's log, pair-listen-vendor round 30)
+
+- **One subphase each, siblings**: Little China's group (phase node 33,
+  path `[7, 33]` under the game's `[46715, 24310]`: the hook's phase hash
+  of `[46715, 24310, 7, 33, 2, 14]` is the melee vendor's `0xce32b9a`, of
+  `…3, 40` Viktor's `0x889d6bcd`, as logged) sets
+  `wat_lch_melee_01_default_on`, `wat_lch_gunsmith_01_default_on`,
+  `victor_vector_default_on` and pauses on each being over 0 before its
+  vendor's phase (2, 4, 3). Wilson's phase 4 (hash `0xcae2e2b2`): its
+  service point's map pin on, then V within 80 m of
+  `#loading_conditions_ent_wat_lch_gunsmith_01` (-1450.37 1318.44 119.06);
+  inside (phase 11, `0x928d27e1`): spawn `#wilson` (community entry
+  `wilson`, phase `q001_give_weapon`, or `q001_attention`/`q101_greet`
+  by `q001_spawn_wilson_attention`/`q101_spawn_wilson_attention`), then
+  by the journal (`sq_q001_wilson/wilson/meet_wilson` or
+  `02_talk_to_wilson` active: their map pins, mappin manager nodes) to a
+  hub, then V within 30 m of `#wilson`, not wanted, before his scene
+  node 4. Several quests turn him off for a while
+  (`wat_lch_gunsmith_01_default_on` = 0: q101's `q101_p2_v_room`,
+  `q101_p2_meet_takemura`, `q101_cleanup`, `mq011`, their bugfix phases;
+  set back after). The melee vendor's (phase 2 then 14): within 100 m of
+  his loading entity (-1430.00 1338.38), his spawn, within 50 m of
+  `#wat_lch_melee_01`: his scene node 3. `wilson-counter` (Wilson's
+  static marker) stands 8.3 m from Wilson's loading entity and 7.7 m from
+  his map pin, 30 m from the melee vendor's loading entity. [2.5-static]
+- **On a guest apart there** (instance c's own save, 2026-12-21
+  21:09:14-21:10:04, 40 s): the melee vendor's scene node was met and
+  refused (a quest's); no node of Wilson's two phases was refused or held
+  in the whole session (no line names `0xcae2e2b2` or `0x928d27e1`: a held
+  mappin node would have logged its phase's freeze, his scene node its
+  refusal). So his dialogue stopped at a gate that runs on a guest as on
+  a solo game: his `default_on` off in that save, `#wilson` not spawned,
+  or not within 30 m of V. Which one is not read (no fact or journal
+  query in that run). Not our freeze. [unverified]
+- **The melee trainer's scene** (`wat_lch_melee_01.scene`): its one
+  scene-level story write, `mq025_trainer_tease_done`, is the tease of
+  mq025's fights: start node 1 → pause 63 (until
+  `mq025_fist_fight_quest_start`) → condition 81 (`mq025_trainer_skipped`
+  not set) → a distance pause → condition 528 (the tease not done) → the
+  tease's section and the write (526). The shop ("What've you got on
+  sale?", the vendor panel node 6), "You go in the ring yourself?" and
+  his seat run on other branches; his fights' options 3.1, 3.2, 66.0,
+  66.1 write mq025's facts. Pause 63 set to never (the option's way,
+  §13.249), the tease never plays and the scene writes nothing of the
+  story outside those options: mixed (`conversations.py`'s gates: the
+  fewest pauses on a quest's fact that leave no scene-level write; none
+  of the other 11 a quest's has such pauses). [2.5-static] That a pause
+  node in a scene reads its condition from the resource the loader's
+  token holds, as an option does, is not read. [inferred]
