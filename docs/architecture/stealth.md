@@ -218,13 +218,17 @@ scaling` (`degradations.md`), over once it is back. A base vanilla or a
   sends its V's optical camo (the camo status effect, the relic's fully
   blocking state), its `Visibility` stat and whether it crouches as
   `Stealth` (reliable, kept for late joiners); the host puts it on the
-  puppet where its NPC senses look (camo: the grafted visible object off,
-  and the camo effect itself, which every game also shows; the visibility
+  puppet where its NPC senses look (camo: the camo effect itself, its
+  vision blocker, which every game also shows; the grafted visible object
+  off only when the camo fully blocks, as vanilla's V's: a plain camo
+  leaves it on, so what had detected the V stays so a while and Cerberus
+  sees it cloaked, `combat::PuppetSeen`; off for any camo, the puppet's
+  detection fell to 0 at once, boss-cerberus 2026-12-21; the visibility
   as the detection multiplier; crouch height for the visible point; fully
   blocking, the Relic's Emergency Cloaking: the NPCs around either V drop
   the puppet as a threat and forget its detection, with no memory wipe).
   Every second each puppet's visible object is held on or off as its V's
-  camo and spectating say (`TandemStealth.KeepSeen`,
+  fully blocking camo and spectating say (`TandemStealth.KeepSeen`,
   `combat::PuppetSeen`): vanilla switches an `NPCPuppet`'s off when the
   body is built and in its downed-body tasks, and a puppet left so was
   never detected (research §13.206). The engine's senses trace every

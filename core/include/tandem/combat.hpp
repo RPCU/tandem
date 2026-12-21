@@ -155,9 +155,16 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
 // agent, its visible object is for its corpse) and its downed-body tasks
 // switch it on and off again; a puppet left so read detection 0 to every
 // NPC, and melee NPCs only taunted at it (pair-combat-target, 2026-12-02;
-// research §13.206). Seen unless its V's camo is on (`stealthFlags` bit 1,
-// what Stealth.reds' Apply hides it for) or its V watches the host's
-// moment (Spectate.reds).
+// research §13.206). Seen unless its V's camo fully blocks (`stealthFlags`
+// bit 2: the Relic's Emergency Cloaking, the one camo vanilla turns V's own
+// visible object off for, PlayerPuppet.SetInvisible from
+// OnStatusEffectApplied, final.reds 2.50:48553) or its V watches the host's
+// moment (Spectate.reds). A plain camo (bit 1) leaves it on, as on V: the
+// camo effect's vision blocker and V's Visibility make its detection fade,
+// and what was detected stays so a while (Cerberus sees a V that cloaks
+// detected: CerberusDetectionOpticalCamo, detection >= 1 and a Cloak tag).
+// Switched off for any camo, a puppet's detection fell to 0 at once and
+// Cerberus never saw a cloaked guest (boss-cerberus 2026-12-21).
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating);
 
 // ---- Every game: how far our NPC's senses trace every target (Npcs.reds KeepSight) ----

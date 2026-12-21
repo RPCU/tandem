@@ -132,7 +132,7 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
 }
 
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
-  return (stealthFlags & 1) == 0 && !spectating;
+  return (stealthFlags & 2) == 0 && !spectating;
 }
 
 float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, float ourVMetres) {
