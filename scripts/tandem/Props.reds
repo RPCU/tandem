@@ -127,7 +127,7 @@ public class TandemPropSync extends ScriptableSystem {
   // World nodes held with their collisions on (Freeze), said once a node:
   // each of its pieces and each placement of one were a fallback of their
   // own (28 of one node in a car's run, wheels-guest 2026-12-21). The
-  // latest 64.
+  // latest 64, cleared when a session starts or ends (Update).
   private let m_collidingNodes: array<EntityID>;
   // Entities a break just fractured (ours or another game's, replayed
   // here), and when: their freed parts are looked for a second.
@@ -225,6 +225,8 @@ public class TandemPropSync extends ScriptableSystem {
       ArrayClear(this.m_rebrokeIds);
       ArrayClear(this.m_rebrokeAt);
       ArrayClear(this.m_goneIds);
+      // Said once a node a session: a second session's are its own.
+      ArrayClear(this.m_collidingNodes);
     }
     if you == 0u {
       return;

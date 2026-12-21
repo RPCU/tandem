@@ -2795,6 +2795,13 @@ public class TandemSystem extends ScriptableSystem {
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
           }
+          // What each says once a session, said again in this one.
+          if IsDefined(this.m_npcs) {
+            this.m_npcs.SessionStarted();
+          }
+          if IsDefined(this.m_time) {
+            this.m_time.SessionStarted();
+          }
           this.m_sessionAt = this.Now();
           this.m_codeShown = "";
           this.m_relayShown = "";

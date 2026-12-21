@@ -119,6 +119,9 @@ public class TandemTime {
   private let m_selfFactor: Float;
   private let m_selfEntity: Bool;
   private let m_selfChecked: Bool;
+  // The fallback said this session (SessionStarted clears it): the check
+  // runs once a game, the lesser path is taken in every session after it.
+  private let m_selfEntitySaid: Bool;
   // Measured for the partner's side (time report): how long our scanner's
   // bubbles ran, and how long our V was slowed by the others' bubbles (by a
   // scanner's alone, too).
@@ -716,9 +719,12 @@ public class TandemTime {
           times.UnsetTimeDilationOnLocalPlayerZero(n"tandemBubble", n"None");
           this.m_selfEntity = true;
           TandemNative.Log("time: the player's own factor counts as an active dilation: our V is slowed as an entity instead");
-          TandemDegraded.Fallback("v slowed as entity", "the player's own factor counts as an active dilation: our V is slowed as an entity");
         }
       }
+    }
+    if this.m_selfEntity && !this.m_selfEntitySaid {
+      this.m_selfEntitySaid = true;
+      TandemDegraded.Fallback("v slowed as entity", "the player's own factor counts as an active dilation: our V is slowed as an entity");
     }
     if this.m_selfEntity {
       let body = player as gamePuppet;
@@ -1073,6 +1079,11 @@ public class TandemTime {
 
   public func Shots() -> ref<TandemShots> {
     return this.m_shots;
+  }
+
+  // A session started: the lesser path's fallback is said again in it.
+  public func SessionStarted() -> Void {
+    this.m_selfEntitySaid = false;
   }
 
   public func End() -> Void {

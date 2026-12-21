@@ -259,7 +259,7 @@ public abstract class TandemCombat {
   // multiplier for a V as target is not applied
   // (ProcessPlayerIncomingDamageMultiplier) and the damage stays at most
   // the sender's (CapForwarded). Each unknown record is logged once a
-  // session (TandemNpcs.NoteStandIn).
+  // session with its stand-in (TandemNpcs.NoteStandIn).
   public static func AttackRecord(game: GameInstance, attack: TweakDBID, melee: Bool) -> ref<Attack_Record> {
     let record = TweakDBInterface.GetAttackRecord(attack);
     if IsDefined(record) {
