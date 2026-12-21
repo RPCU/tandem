@@ -392,9 +392,19 @@ void Endpoint::SendTrafficTo(net::PeerId peer, proto::PlayerId them, bool resync
   for (const auto id : shown) {
     if (const auto owner = TrafficOwnerOf(id); owner != proto::TrafficOwner(id))
       Send(peer, proto::TrafficOwnership{.id = id, .owner = owner});
-    Send(peer, m_traffic.at(id));
+    const auto &spawn = m_traffic.at(id);
+    Send(peer, spawn);
     if (const auto it = m_trafficStatus.find(id); it != m_trafficStatus.end())
       Send(peer, it->second);
+    else if (resync)
+      // In a resync, one that stands as announced says so: the guest's copy
+      // may hold a status we never had (its own car's last word, which
+      // reached us after we handed the car on: sim-fuzz seed 7022, its NPC
+      // domain resynced for good).
+      Send(peer, proto::TrafficStatus{
+                     .id = id,
+                     .health = 1.f,
+                     .flags = static_cast<std::uint16_t>(spawn.flags & proto::kTrafficStatusMask)});
   }
 }
 
@@ -994,8 +1004,13 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
           [&](const proto::TrafficStatus &status) {
             if (!m_traffic.contains(status.id) || OwnsTraffic(status.id))
               return true;
-            if (const auto it = m_trafficStatus.find(status.id);
-                it != m_trafficStatus.end() && it->second == status)
+            const auto it = m_trafficStatus.find(status.id);
+            if (it != m_trafficStatus.end() && it->second == status)
+              return true;
+            // As announced, said of one we hold as announced (a resync's
+            // word: SendTrafficTo): nothing changes.
+            if (it == m_trafficStatus.end() && status.health == 1.f &&
+                status.flags == (m_traffic.at(status.id).flags & proto::kTrafficStatusMask))
               return true;
             m_trafficStatus[status.id] = status;
             out.push_back(events::TrafficChanged{status});
@@ -1013,6 +1028,13 @@ bool Endpoint::OnHostTraffic(const proto::Message &message, std::vector<SessionE
               ForgetTraffic(id);
               out.push_back(events::TrafficLeft{{.id = id, .reason = proto::kTrafficAway}});
             }
+            // The dents of those we are shown and do not run come again
+            // after it (SendVehiclesTo), as the host has them: ours go, so
+            // none the host lacks outlives the resync (a car we gave away,
+            // our last word on it lost: sim-fuzz seed 7022).
+            for (const auto id : set.ids)
+              if (!OwnsTraffic(id))
+                m_vehicleDamage.erase(proto::StreetCar(id));
             // (Owners kept of vehicles we neither have nor are shown, the same.)
             std::erase_if(m_trafficOwner, [&](const auto &entry) {
               return !m_traffic.contains(entry.first) && !shared.contains(entry.first);

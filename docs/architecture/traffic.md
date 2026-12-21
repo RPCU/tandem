@@ -25,14 +25,15 @@ retiring a proxy, a vehicle's flags) is core's:
 
 ## The rule
 
-| State                                              | Owner                                                                      | Others                                                        |
-| -------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| a traffic car, a parked car, a police car, a wreck | the game that announced it (the owner of its area then), until a hand-over | a proxy: a copy moved where the owner says                    |
-| a placed vehicle (static id, the same everywhere)  | the same                                                                   | their own instance of it, moved and damaged as the owner says |
-| who sits in it (driver, passengers, officers)      | the vehicle's owner (they are its NPCs, handed over with it)               | NPC proxies seated in the vehicle's proxy (`NpcSeat`)         |
-| a vehicle a player got into                        | that player's game, from then                                              | the usual car copy (`Seat`, `VehicleState`)                   |
-| the player's own car in a crash                    | that player's game                                                         | its copy                                                      |
-| the traffic car in that crash                      | its owner                                                                  | proxy                                                         |
+<!-- prettier-ignore -->
+| State | Owner | Others |
+| --- | --- | --- |
+| a traffic car, a parked car, a police car, a wreck | the game that announced it (the owner of its area then), until a hand-over | a proxy: a copy moved where the owner says |
+| a placed vehicle (static id, the same everywhere) | the same | their own instance of it, moved and damaged as the owner says |
+| who sits in it (driver, passengers, officers) | the vehicle's owner (they are its NPCs, handed over with it) | NPC proxies seated in the vehicle's proxy (`NpcSeat`) |
+| a vehicle a player got into | that player's game, from then | the usual car copy (`Seat`, `VehicleState`) |
+| the player's own car in a crash | that player's game | its copy |
+| the traffic car in that crash | its owner | proxy |
 
 One decider per vehicle, as for NPCs: nobody simulates a competing copy.
 Where a higher-ranked player's game runs the street, the others' crowd (and
@@ -199,22 +200,23 @@ cost one message each until someone moves them.
 
 Appended to the protocol (`protocol.hpp`); no existing message changed.
 
-| Message                | Channel                    | From → to                                   | What                                                                                                                                                 |
-| ---------------------- | -------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TrafficSpawn`         | Event                      | owner → all (kept)                          | id, record, appearance, static entity id or 0, transform, flags                                                                                      |
-| `TrafficStates`        | State, 10 Hz (30 near a V) | owner → all                                 | the vehicles that move: id, position, rotation, velocity, lamps (30 bytes)                                                                           |
-| `TrafficStatus`        | Event                      | owner → all (kept)                          | health 0..1 and the lasting flags (wreck, siren, parked, panic…)                                                                                     |
-| `TrafficGone`          | Event                      | owner → all                                 | out of range, removed, or **taken** by a player                                                                                                      |
-| `TrafficHit`           | Event, one-shot            | a player's game → owner                     | damage and, for a ram, the push given                                                                                                                |
-| `TrafficHack`          | Event, one-shot            | a player's game → host → every other player | a vehicle quickhack (brakes, explode, accelerate) and its length: the owner applies it, everyone marks it (`devices.md`, "A partner's hack, marked") |
-| `TrafficClaim`         | Event, one-shot            | a player's game → owner                     | "my V is getting into this one"                                                                                                                      |
-| `TrafficSet`           | Event                      | host → one guest; a guest owner → host      | opens a resync: every vehicle shown to it now; from a guest, its whole set                                                                           |
-| `NpcSeat`              | (existing)                 | owner → all (kept)                          | `owner` with the top bit set names a shared vehicle, not a player                                                                                    |
-| `TrafficOwnership`     | Event                      | host → all who see it (kept)                | who runs a vehicle now (absent: its announcer)                                                                                                       |
-| `TrafficHandover`      | Event, one-shot            | host → owner                                | give it to `to`                                                                                                                                      |
-| `TrafficHandoverState` | Event, one-shot            | giver → host → receiver                     | place, orientation, velocity, health, flags (inherited: the host's record)                                                                           |
-| `TrafficHandoverDone`  | Event, one-shot            | receiver or giver → host                    | runs it now (or cannot: it goes); a giver's refusal                                                                                                  |
-| `TrafficLights`        | Event                      | area owner → its linked players             | traffic lights by entity id and colour: on change, all round its V every 5 s ("Traffic lights")                                                      |
+<!-- prettier-ignore -->
+| Message | Channel | From → to | What |
+| --- | --- | --- | --- |
+| `TrafficSpawn` | Event | owner → all (kept) | id, record, appearance, static entity id or 0, transform, flags |
+| `TrafficStates` | State, 10 Hz (30 near a V) | owner → all | the vehicles that move: id, position, rotation, velocity, lamps (30 bytes) |
+| `TrafficStatus` | Event | owner → all (kept) | health 0..1 and the lasting flags (wreck, siren, parked, panic…) |
+| `TrafficGone` | Event | owner → all | out of range, removed, or **taken** by a player |
+| `TrafficHit` | Event, one-shot | a player's game → owner | damage and, for a ram, the push given |
+| `TrafficHack` | Event, one-shot | a player's game → host → every other player | a vehicle quickhack (brakes, explode, accelerate) and its length: the owner applies it, everyone marks it (`devices.md`, "A partner's hack, marked") |
+| `TrafficClaim` | Event, one-shot | a player's game → owner | "my V is getting into this one" |
+| `TrafficSet` | Event | host → one guest; a guest owner → host | opens a resync: every vehicle shown to it now; from a guest, its whole set |
+| `NpcSeat` | (existing) | owner → all (kept) | `owner` with the top bit set names a shared vehicle, not a player |
+| `TrafficOwnership` | Event | host → all who see it (kept) | who runs a vehicle now (absent: its announcer) |
+| `TrafficHandover` | Event, one-shot | host → owner | give it to `to` |
+| `TrafficHandoverState` | Event, one-shot | giver → host → receiver | place, orientation, velocity, health, flags (inherited: the host's record) |
+| `TrafficHandoverDone` | Event, one-shot | receiver or giver → host | runs it now (or cannot: it goes); a giver's refusal |
+| `TrafficLights` | Event | area owner → its linked players | traffic lights by entity id and colour: on change, all round its V every 5 s ("Traffic lights") |
 
 "Owner → all" reads "owner → the players linked with it, through the host".
 
@@ -761,26 +763,27 @@ clean on the others', its health alone shared (smoke, then fire).
 
 ## Consistency
 
-| How it diverges                                                                 | What the player would see                                                      | Guard                                                                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a late joiner                                                                   | an empty street                                                                | spawns (at the latest transform), statuses and seats are kept and sent with the NPC domain                                                                                                                                                      |
-| a spawn, a removal or a status lost (a bug, a full queue)                       | a missing car, a ghost, a car that should be a wreck                           | the shared set and each status are hashed into the NPC digest (a status that says what its spawn said, whole with its flags, is hashed as none: a hand-over's receiver keeps one, the host only what differs); a resync opens with `TrafficSet` |
-| sent twice (a resync, a duplicate)                                              | two cars in one place                                                          | a known id is not announced again; statuses equal to the copy are dropped; hits and claims are one-shots                                                                                                                                        |
-| a state overtakes its `TrafficGone` (other channel)                             | a car back from nowhere                                                        | states only for known ids                                                                                                                                                                                                                       |
-| the owner's world is rebuilt (fast travel)                                      | cars drawn where the old street was                                            | `TrafficStates` share the NPC states' numbering: `Epoch::firstNpcSeq` fences both                                                                                                                                                               |
-| a hit or a claim aimed at the owner's old world                                 | a wrong car damaged or taken                                                   | behind the epoch fence, like `NpcHit`                                                                                                                                                                                                           |
-| hits queued behind a loading screen                                             | a car wrecked the moment the world is back                                     | dropped after 3 s                                                                                                                                                                                                                               |
-| a proxy's body streamed out or lost in our fast travel                          | an invisible car                                                               | the script's check against the session's record, once a second: spawned again after 3 s                                                                                                                                                         |
-| our V rides in a car another game moves (its copy here, teleported every frame) | no proxy of anyone's traffic, nor of their NPCs: an empty street from the seat | that car is not teleported two frames running while a body of ours spawns; with `vehicle_move = kinematic` never teleported (`vehicles.md`, "How a copy is moved"; engine-knowledge §13.141)                                                    |
-| the owner vanishes                                                              | frozen cars                                                                    | the session ends on the 5 s timeout; proxies go with it, our crowd and traffic come back                                                                                                                                                        |
-| a guest vanishes in a car it took                                               | —                                                                              | it was its car: it stays parked with its puppet's car copy, as any car of a player that left                                                                                                                                                    |
-| a guest vanishes mid-claim                                                      | a car nobody drives                                                            | the claim was granted or not; if granted the body is its (parked) car, if not nothing changed                                                                                                                                                   |
-| a proxy that had an occupant must go                                            | a crash (engine-knowledge §13.6)                                               | never deleted in the session: kept out of range and reused for the next vehicle of its record; at its end removed once settled and out of sight, on the game thread's frame through the dispose gate ("Left over")                              |
-| a guest owner's spawn or removal lost                                           | a car missing for its linked players, or a ghost                               | its vehicles are hashed into the `OwnedDigest` with its NPCs; twice different, it sends its whole set (`TrafficSet` from the guest, its spawns, statuses)                                                                                       |
-| a hand-over step lost                                                           | a car nobody runs, or run twice                                                | one owner at every moment (the host moves it when the giver's state arrives); each step retried 3 times; a repeated state is answered with the same `Done`                                                                                      |
-| the receiver cannot run it, or leaves mid hand-over                             | a frozen car, or one handed and refused in a loop                              | back to its giver, left alone 5 s; with no giver to take it back it goes for everyone (`TrafficGone` away); a receiver that vanished is an owner that vanished                                                                                  |
-| a request aimed at the old owner                                                | a hit or a claim lost                                                          | routed by the session's owner map at the host: the new owner gets it                                                                                                                                                                            |
-| a guest's word about a vehicle it does not run                                  | a car moved or wrecked by two games                                            | the host drops it (and the referee flags it: `authority.not-owner`)                                                                                                                                                                             |
+<!-- prettier-ignore -->
+| How it diverges | What the player would see | Guard |
+| --- | --- | --- |
+| a late joiner | an empty street | spawns (at the latest transform), statuses and seats are kept and sent with the NPC domain |
+| a spawn, a removal or a status lost (a bug, a full queue) | a missing car, a ghost, a car that should be a wreck | the shared set and each status are hashed into the NPC digest (a status that says what its spawn said, whole with its flags, is hashed as none: a hand-over's receiver keeps one, the host only what differs); a resync opens with `TrafficSet`, says the status of each vehicle it shows (as announced where the host keeps none) and drops the guest's dents of the vehicles it does not run before the host's follow (a car a guest gave away, its last word lost: sim-fuzz seed 7022) |
+| sent twice (a resync, a duplicate) | two cars in one place | a known id is not announced again; statuses equal to the copy are dropped; hits and claims are one-shots |
+| a state overtakes its `TrafficGone` (other channel) | a car back from nowhere | states only for known ids |
+| the owner's world is rebuilt (fast travel) | cars drawn where the old street was | `TrafficStates` share the NPC states' numbering: `Epoch::firstNpcSeq` fences both |
+| a hit or a claim aimed at the owner's old world | a wrong car damaged or taken | behind the epoch fence, like `NpcHit` |
+| hits queued behind a loading screen | a car wrecked the moment the world is back | dropped after 3 s |
+| a proxy's body streamed out or lost in our fast travel | an invisible car | the script's check against the session's record, once a second: spawned again after 3 s |
+| our V rides in a car another game moves (its copy here, teleported every frame) | no proxy of anyone's traffic, nor of their NPCs: an empty street from the seat | that car is not teleported two frames running while a body of ours spawns; with `vehicle_move = kinematic` never teleported (`vehicles.md`, "How a copy is moved"; engine-knowledge §13.141) |
+| the owner vanishes | frozen cars | the session ends on the 5 s timeout; proxies go with it, our crowd and traffic come back |
+| a guest vanishes in a car it took | — | it was its car: it stays parked with its puppet's car copy, as any car of a player that left |
+| a guest vanishes mid-claim | a car nobody drives | the claim was granted or not; if granted the body is its (parked) car, if not nothing changed |
+| a proxy that had an occupant must go | a crash (engine-knowledge §13.6) | never deleted in the session: kept out of range and reused for the next vehicle of its record; at its end removed once settled and out of sight, on the game thread's frame through the dispose gate ("Left over") |
+| a guest owner's spawn or removal lost | a car missing for its linked players, or a ghost | its vehicles are hashed into the `OwnedDigest` with its NPCs; twice different, it sends its whole set (`TrafficSet` from the guest, its spawns, statuses) |
+| a hand-over step lost | a car nobody runs, or run twice | one owner at every moment (the host moves it when the giver's state arrives); each step retried 3 times; a repeated state is answered with the same `Done` |
+| the receiver cannot run it, or leaves mid hand-over | a frozen car, or one handed and refused in a loop | back to its giver, left alone 5 s; with no giver to take it back it goes for everyone (`TrafficGone` away); a receiver that vanished is an owner that vanished |
+| a request aimed at the old owner | a hit or a claim lost | routed by the session's owner map at the host: the new owner gets it |
+| a guest's word about a vehicle it does not run | a car moved or wrecked by two games | the host drops it (and the referee flags it: `authority.not-owner`) |
 
 ## Stages
 
