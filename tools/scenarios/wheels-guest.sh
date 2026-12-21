@@ -1,6 +1,6 @@
 # As a guest: the host's car damaged on our copy the same way (dents, a flat tyre, the windscreen, the bumper off, fire, one explosion), our shot and our V on its gun go to the host, it bails out on the move and its car rolls on, its street car chases us
 # shellcheck shell=bash disable=SC2317
-# regression: passed in game 2026-11-22 (sweep)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 ensure join
 # The host's car hits the street's clutter: a piece of a world node our game
 # holds for it keeps its collisions when its node has no filter to put back
