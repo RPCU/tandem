@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <random>
 #include <set>
 #include <sstream>
@@ -472,6 +473,69 @@ TEST_CASE("sim: every push on the mock's props is answered: given and said, or r
 // A helper holding a revive calls it off when hit or downed, as the game's
 // hold does (soak-guest 2026-12-05: downed mid-revive, it said nothing and
 // the referee saw a revive held 30 s).
+// A push given by a game whose prop falls (the real host's, after our word
+// stopped) moves the mock's along the ground only: the mock has no floor,
+// and the pusher's fall, followed, rested ours under the street; the host
+// put its body there, which fell and was a touch again (soak-host
+// 2026-12-22: the host's piece at z -336 by the end).
+TEST_CASE("sim: a prop pushed downwards slides on the mock's ground and rests on it") {
+  const auto *persona = sim::PersonaNamed("companion");
+  REQUIRE(persona);
+  sim::Motion motion;
+  const sim::SimV::Config config{};
+  sim::SimV v(*persona, config, sim::Random(1), nullptr, &motion);
+  sim::Scene scene;
+  scene.self = 2;
+  scene.host = 1;
+  scene.ownsArea = true;
+  scene.players[1] = {.id = 1, .heard = true, .position = config.start};
+  constexpr std::uint64_t kPiece = 0xA0000001u;
+  const proto::Vec3 at = config.start + proto::Vec3{3.f, 2.f, 0.5f};
+  std::vector<float> heights;
+  std::optional<proto::PropRest> rest;
+  const auto read = [&](const sim::Outbox &out) {
+    for (const auto &outgoing : out)
+      if (const auto *states = std::get_if<proto::PropStates>(&outgoing.message)) {
+        for (const auto &prop : states->props)
+          if (prop.entity == kPiece)
+            heights.push_back(prop.position.z);
+      } else if (const auto *r = std::get_if<proto::PropRest>(&outgoing.message);
+                 r && r->entity == kPiece) {
+        rest = *r;
+      } else if (const auto *no = std::get_if<proto::PropRefused>(&outgoing.message)) {
+        FAIL("refused: " << static_cast<int>(no->reason));
+      }
+  };
+  const auto push = [&](proto::Vec3 velocity, std::uint64_t nowUs) {
+    sim::Outbox out;
+    v.On(events::PropPushed{proto::PropPush{
+             .player = 1, .entity = kPiece, .part = 0, .position = at, .velocity = velocity}},
+         nowUs, scene, out);
+    read(out);
+    rest.reset();
+    for (std::uint64_t t = nowUs + 33'000; t < nowUs + 5'000'000 && !rest; t += 33'000) {
+      out.clear();
+      v.Tick(t, scene, out);
+      read(out);
+    }
+    REQUIRE(rest);
+    return rest->position;
+  };
+  // Along and down: it slides along, never down.
+  const auto first = push({2.f, 0.f, -4.f}, kSecond);
+  CHECK(first.z == at.z);
+  CHECK(first.x > at.x + 0.1f);
+  CHECK_FALSE(heights.empty());
+  for (const float z : heights)
+    CHECK(z == at.z);
+  // Only down (a body falling): answered, at rest where it lay.
+  heights.clear();
+  const auto second = push({0.f, 0.f, -5.f}, 10 * kSecond);
+  CHECK(second.x == first.x);
+  CHECK(second.y == first.y);
+  CHECK(second.z == first.z);
+}
+
 TEST_CASE("sim: a reviver that is hit or goes down calls its revive off") {
   const auto *persona = sim::PersonaNamed("companion");
   REQUIRE(persona);

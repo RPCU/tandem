@@ -2635,7 +2635,15 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           const auto answer = props::AnswerPush(true, prop.broken, false, prop.ours,
                                                 following >= props::kMaxFollowed);
           if (answer == props::PushAnswer::Give) {
-            prop.velocity = e.push.velocity;
+            // Along the ground only: our world has no ground to land it on
+            // nor gravity to bring it down, and a real game's prop comes to
+            // rest on its floor. Given the pusher's fall as well, ours rested
+            // in the air or under the floor; the host put its body there,
+            // which fell, was a touch again and pushed ours further down
+            // (soak-host 2026-12-22: pieces held to our word under the
+            // street, the host's at z -336 by the end, each touch asked of
+            // us until our chaos guest vanished and four were put back).
+            prop.velocity = {e.push.velocity.x, e.push.velocity.y, 0.f};
             prop.ours = true;
             prop.speaker = 0;
             prop.stillSinceUs = 0;
