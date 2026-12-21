@@ -4,7 +4,9 @@
 # The host's cars round the test field are ours; the command takes an
 # ordinary parked car of ours within 100 m (inside the 120 m sharing range:
 # nobody at its wheel, standing; a driven one its AI righted and drove on,
-# no dent, 2026-12-21), only one in our view (our V turns to it first: one
+# no dent, 2026-12-21; never one of the traffic's lanes: still and with no
+# driver mounted, the traffic held it on its rails and despawned it with
+# two others of its road, 2026-12-21), only one in our view (our V turns to it first: one
 # thrown out of every view left our world and the share before it landed,
 # 2026-12-21), and throws it over: the game dents it its own way.
 ensure host

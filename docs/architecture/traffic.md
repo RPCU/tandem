@@ -240,10 +240,16 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   stood, it is given to the nearest such partner as it last stood
   (`traffic::StreamedHeir`, `TandemTraffic.HandsLost`: `street: vehicle N
 … left our world by itself: handed to player P`): that partner's proxy
-  body stays and runs on, and ours is a proxy asked for as any other. A
-  parked car thrown out of every view by `street crash` went from our
-  world 5 s later, from both lists (16777544, proof-dents 2026-12-21): the
-  command throws only a car in our view, turning our V to it first.
+  body stays and runs on, and ours is a proxy asked for as any other. Both
+  lines say what the car was at its last state (`LastSeen`: a lane car of
+  the traffic, one the crowd parked, or neither; in our view or not; our
+  V's distance; its speed). "No driver" (`CarFlags`' 1) is not "parked":
+  a lane car stopped far from V has no driver mounted. `street crash` took
+  such cars (still, no driver): the traffic held them on their rails (one
+  drove on at 11 m/s, one never moved) and despawned one 5 s later with
+  two untouched cars of its road (16777544, 16777228, proof-dents
+  2026-12-21). The command throws only a car with no traffic slot
+  (`IsCrowdVehicle` false), in our view, turning our V to it first.
 - **Both screens, measured** (`street list` on both games at once, then
   `tools/street-compare.py HOST.log GUEST.log`: each list carries our V's
   place, each vehicle's velocity and our own unshared vehicles within
@@ -799,8 +805,8 @@ clean on the others', its health alone shared (smoke, then fire).
   the grid's 16 cells summed, the parts off); `tools/street-compare.py`
   reports a vehicle whose dents differ. Scenarios: `traffic-dents-guest`
   (a mock host's parked car dented), `proof-dents` (two games: the
-  command `street crash` throws a parked car of ours over, one in our view
-  first).
+  command `street crash` throws a parked car of ours over, never a lane
+  car, one in our view).
 
 ## Consistency
 
