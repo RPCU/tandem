@@ -1,5 +1,6 @@
 # As a guest beside the host: the host V has a male body and the female voice (its look's voice tone); its line plays in her recording and its puppet's mouth follows her clip (f_…), not its body's
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # lipsync-host-line's line (the story and the spot), the mock's look saying
 # the other voice (`--voice female`, Appearance.voice): the voice and the
 # clip follow the voice tone (lipsync::SpeakingVoice, scene-replay.md §5).

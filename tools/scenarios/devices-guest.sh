@@ -1,6 +1,6 @@
 # As a guest: V opens a door at once and the host follows; the host closes it here; leaving puts our own world back
 # shellcheck shell=bash disable=SC2317
-# regression: passed in game 2026-11-22 (sweep)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Where: DEVICES_AT ("X Y Z", default V's flat: its own door is 200 m around).
 ensure join
 # Our door shut before the session begins: the session's first look at it

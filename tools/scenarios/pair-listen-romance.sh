@@ -1,6 +1,6 @@
 # Two games, listening in (scene-replay.md §14) stops at romance: our V (the host) alone with a romance partner in a one-to-one scene, the partner 4 m off hears and sees nothing of it, our V busy to it; a scene tandem.ini lists private stays private too; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # ROMANCE (a scene whose only actors are a romance partner, as the
 # classifier reads them: tandem.ini private_actors) and LISTED (a minor

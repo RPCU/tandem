@@ -1,6 +1,7 @@
 # Two games: the partner's copy of an enemy camera locks the partner's V; our camera feeds our security system with the partner's puppet while it watches, and stops once it lets go
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: DEVICES_AT (a fixture or "X Y Z": an enemy's camera within 40 m;
 # default h11-basement, the Tyger Claws' cameras, hostile unless the gig is
 # done).

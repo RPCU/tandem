@@ -1,6 +1,7 @@
 # Two games, a car's song at the same point: our V (the host) at the wheel of its car with its radio on, the partner's V its passenger; the partner's copy plays the driver's station and song, moved to the driver's point through the sound engine
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # vehicles.md, "Radio"; research vehicles.md §13.409, §13.418, §13.426:
 # the radio's songs ask Wwise for their point when posted (the PostEvent
 # hook, the songs named by the audio metadata), the driver's game reads

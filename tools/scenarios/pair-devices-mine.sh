@@ -1,7 +1,7 @@
 # Two games: the partner sets off a placed trap (a mine: ExplosiveTriggerDevice); it goes up on both screens, from the partner's puppet on ours, and stays gone on both
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# regression: passed in game 2026-12-05 (ingame-test, a Dogtown mine of placed.txt)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: DEVICES_AT (a fixture or "X Y Z": a spot 10 to 40 m from a
 # placed trap still whole; unset: find_spot mine 10 40: first the stands
 # 25 m from Dogtown's open-world traps the sectors place

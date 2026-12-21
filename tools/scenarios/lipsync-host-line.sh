@@ -1,6 +1,6 @@
 # As a guest beside the host: the host V's line of its scene moves its puppet's mouth (the line's own lipsync clip from the scene's set, at the line's time), and the set is let go at its end
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-21 (sweep, instance c)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Scene replay is off by default (not yet verified in game): turned on here.
 # The game's voice-over in English (the scene's own set; another language
 # needs its lipmap's entry, research story.md §13.403).

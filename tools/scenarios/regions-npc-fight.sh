@@ -1,6 +1,6 @@
 # As host: a player whose NPCs walk into our region, of a rival gang, fights ours across the two games: our NPC's hit on a proxy of theirs is an NPC's strike to its owner, theirs on ours lands from our proxy of their NPC, no player's kill
 # shellcheck shell=bash disable=SC2317
-# regression: passed in game 2026-12-20 (sweep, instance a)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Written 2026-12-15 (combat.md, "Hits between NPCs"): not run.
 # The handed-over NPC may need the respawn of regions.md §4.
 allow_fallback "proxy respawned"

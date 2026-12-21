@@ -1,6 +1,6 @@
 # Two games: our V (the host) overloads a generator (a short circuit: its EMP, its smoke, the generator gone); the partner's copy plays the same overload from our puppet, marked there while it lasts, and ends disabled as ours
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # devices.md, "A device's quickhack, on every copy" (OverloadDevice on a
 # FuseBoxControllerPS that is a generator).

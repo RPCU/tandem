@@ -1,6 +1,6 @@
 # Two games: our V (the host) drives its car and the partner quickhacks it: its take control is refused (our car), its brakes and accelerate hacks go to our game, which applies them to the car we drive, and each lets go after its length with our V still at the wheel
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # combat.md, "Cars": a quickhack on the copy of a car another V drives is
 # sent (VehicleHack, through the host) to the driver's game, which applies
