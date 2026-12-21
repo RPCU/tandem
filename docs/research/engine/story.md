@@ -3532,3 +3532,24 @@ node on 2.50 either: the trace looked for `path` on
   a kind not listed names no journal line. Logged at startup when absent
   (a developer's tool: no degradation). To see in game: `quest-trace`
   with a gig, a `quest trace: phase … node N journal …` line.
+
+### 13.434 sq026_07_judys' "inspect" choices: a world object's choice node, given back to a guest as its session ends (2026-12-21: the 2.50 archive's scene read with `tools/archive/cr2w.py`; a partner's log, sweep t3-r27b)
+
+- **The scene** `base\quest\side_quests\sq026\scenes\sq026_07_judys.scene`
+  (path hash `0x0203bf5ff892ed90`, category sideQuests): 116 nodes, 8
+  `scnChoiceNode`s. Nodes 1219-1222 each hold one option, caption
+  `inspect`, choice group `inspect`, mode `attachToGameObject` on
+  `#sq026_judys_poster`, `#sq026_judys_diving_gear`, `#sq026_judys_tech`,
+  `#sq026_judys_bot` (visualizer `onScreen`), shape preset `small`
+  (`activationYawLimit` 360), look-at slot `(Root)`, an interaction map
+  pin. No character speaks in them: the hub is an object's, drawn on
+  the dialogue board (`UIInteractions.DialogChoiceHubs`) as a talk's
+  is. [2.5-static]
+- **On a guest** (instance c, 2026-12-21): at every join near the test
+  field the story choices pass (§13.252) met the four nodes and closed
+  their option while the quests waited; the session's end gave them back,
+  and 14 s later a hub stood on the board with V at the field, still
+  there 10 s after the test reset's walk-out to the field (the
+  same spot). Before the join, at the field, no hub. Which of the four
+  was not logged (the reset named no hub then). The game ends such a hub
+  on a pick or as V leaves its shape. [unverified]

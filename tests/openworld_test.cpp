@@ -199,24 +199,30 @@ TEST_CASE("open world: Dogtown's activity pins are mirrored as the NCPD scanner'
 TEST_CASE("open world: whose world leads where a guest stands at this moment") {
   constexpr std::uint32_t you = 2, host = 1, third = 3;
   // Leading, the host's V far: ours.
-  CHECK(OwnLeadsNow(you, you, false, 400.f));
-  CHECK(OwnLeadsNow(you, you, false, regions::kLinkIn));
+  CHECK(OwnLeadsNow(you, you, false, 400.f, false));
+  CHECK(OwnLeadsNow(you, you, false, regions::kLinkIn, false));
   // Just moved beside the host, the regions not caught up (they still say
   // we lead): the host's (pair-listen-host, 2026-12-06: Viktor 1.8 m away).
-  CHECK_FALSE(OwnLeadsNow(you, you, false, 9.f));
-  CHECK_FALSE(OwnLeadsNow(you, you, false, regions::kLinkIn - 0.5f));
+  CHECK_FALSE(OwnLeadsNow(you, you, false, 9.f, false));
+  CHECK_FALSE(OwnLeadsNow(you, you, false, regions::kLinkIn - 0.5f, false));
   // The host's V not heard of yet (a join, a load): the host's.
-  CHECK_FALSE(OwnLeadsNow(you, you, false, -1.f));
+  CHECK_FALSE(OwnLeadsNow(you, you, false, -1.f, false));
   // Holding our region (a quest of ours runs here): ours, beside the host too.
-  CHECK(OwnLeadsNow(you, you, true, 9.f));
-  CHECK(OwnLeadsNow(you, you, true, -1.f));
+  CHECK(OwnLeadsNow(you, you, true, 9.f, false));
+  CHECK(OwnLeadsNow(you, you, true, -1.f, false));
   // Another leads, or the lead is not known (no session yet, no word): the
   // host's, however far it is (the regions catch up with a move away).
-  CHECK_FALSE(OwnLeadsNow(host, you, false, 400.f));
-  CHECK_FALSE(OwnLeadsNow(third, you, false, 400.f));
-  CHECK_FALSE(OwnLeadsNow(0, you, false, 400.f));
-  CHECK_FALSE(OwnLeadsNow(0, 0, false, 400.f));
-  CHECK_FALSE(OwnLeadsNow(host, you, true, 400.f));
+  CHECK_FALSE(OwnLeadsNow(host, you, false, 400.f, false));
+  CHECK_FALSE(OwnLeadsNow(third, you, false, 400.f, false));
+  CHECK_FALSE(OwnLeadsNow(0, you, false, 400.f, false));
+  CHECK_FALSE(OwnLeadsNow(0, 0, false, 400.f, false));
+  CHECK_FALSE(OwnLeadsNow(host, you, true, 400.f, false));
+  // Our body held after a jump: the distance read is where it was, not
+  // where our V landed (a join's arrival behind its loading screen, 915 m
+  // read while it stood beside the host, pair-listen-vendor 2026-12-21):
+  // the host's, our region held too.
+  CHECK_FALSE(OwnLeadsNow(you, you, false, 915.f, true));
+  CHECK_FALSE(OwnLeadsNow(you, you, true, 915.f, true));
 }
 
 TEST_CASE("open world: whose world leads where a guest stands, and what is credited") {

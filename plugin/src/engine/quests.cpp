@@ -1192,9 +1192,10 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   const bool held = story::HeldFrozen(owner, kind);
   // Why a conversation (dropped, not held) is refused: the host's world
   // leads (3: as the regions have it now, the script's word not caught up
-  // with a move), a quest's, its options not closed (yet: they load as the
-  // freeze starts).
-  const std::uint8_t reason = lagged                                                       ? 3
+  // with a move; 4: our V just jumped, its body held where it was), a
+  // quest's, its options not closed (yet: they load as the freeze starts).
+  const std::uint8_t reason = lagged && Regions::Get().Held()                              ? 4
+                              : lagged                                                     ? 3
                               : held || kind == story::FrozenNode::OwnConversation         ? 0
                               : conversations::KindOf(scene) == conversations::Kind::Quest ? 1
                                                                                            : 2;
@@ -1239,15 +1240,17 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
                                             : "story",
                hash, ResourceOf(phaseAddress), depth, nodeId);
   if (firstQuiet)
-    log::Info("quest: a side character's conversation is not started for our V (phase {:#x} "
-              "node {}, scene {:#x} {}): {}",
-              hash, nodeId, scene, SceneName(scene),
-              reason == 0 ? "the host's world leads here (the character is the host's)"
-              : reason == 3
-                  ? "the host's world leads here (the character is the host's: our V came "
-                    "beside the host's, the regions say so before our open world's tick)"
-              : reason == 1 ? "a quest's"
-                            : "its quest options are not closed here");
+    log::Info(
+        "quest: a side character's conversation is not started for our V (phase {:#x} "
+        "node {}, scene {:#x} {}): {}",
+        hash, nodeId, scene, SceneName(scene),
+        reason == 0   ? "the host's world leads here (the character is the host's)"
+        : reason == 3 ? "the host's world leads here (the character is the host's: our V came "
+                        "beside the host's, the regions say so before our open world's tick)"
+        : reason == 4 ? "our V is on its way (a teleport's first seconds, its body held where it "
+                        "was): where it lands is not known to be ours"
+        : reason == 1 ? "a quest's"
+                      : "its quest options are not closed here");
   if (overflowed) {
     log::Error("quest: more than {} signals held: the guest's own story lost some, its leave "
                "must reload its last save",

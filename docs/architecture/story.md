@@ -68,8 +68,12 @@ and plan: [`story-coop.md`](story-coop.md).
     heard them: the script's lead (each 3 s) lagged a teleport beside the
     host by seconds and Viktor's timed start began his dialogue for the
     guest there (pair-listen-host, 2026-12-06). Leading but within
-    `regions::kLinkIn` of the host's V without holding its region, or the
-    host's V not heard of: the host's. A quest's scene already under way on the
+    `regions::kLinkIn` of the host's V without holding its region, the
+    host's V not heard of, or our body held where it was after a jump in
+    the city (`Regions::SetHeld` from `elsewhere::Tracker`: the distance
+    read from there; a join's arrival behind its loading screen read 915 m
+    while it landed beside the host, and Viktor's dialogue began and ran
+    on, pair-listen-vendor 2026-12-21): the host's. A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's
     reach, and a choice node already running never reads its definition

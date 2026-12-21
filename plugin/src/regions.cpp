@@ -54,9 +54,19 @@ void Regions::SetHostApart(proto::PlayerId you, float metres) {
   m_hostApart = metres;
 }
 
+void Regions::SetHeld(bool held) {
+  std::lock_guard _(m_lock);
+  m_held = held;
+}
+
+bool Regions::Held() {
+  std::lock_guard _(m_lock);
+  return m_held;
+}
+
 bool Regions::OwnLeadsNow() {
   std::lock_guard _(m_lock);
-  return openworld::OwnLeadsNow(m_leader, m_you, m_holders.contains(m_you), m_hostApart);
+  return openworld::OwnLeadsNow(m_leader, m_you, m_holders.contains(m_you), m_hostApart, m_held);
 }
 
 proto::PlayerId Regions::AreaOwner(proto::PlayerId player) {

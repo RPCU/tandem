@@ -7,6 +7,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "log.hpp"
+#include "regions.hpp"
 #include "runtime.hpp"
 
 #include "tandem/elsewhere.hpp"
@@ -88,6 +89,11 @@ struct TandemAway : Red::IScriptable {
     const auto &state = tracker.State();
     if (!(state == before))
       runtime.SubmitLocalElsewhere(state);
+    // A jump in the city, its body held where it was: the host's V's
+    // distance is read from there, not from where our V landed
+    // (openworld::OwnLeadsNow's `held`). Another world's hold is where our
+    // V's body really is.
+    Regions::Get().SetHeld(tracker.Holding() && !(state.flags & proto::kElsewhereMoved));
     return {body.held,          body.position.x,    body.position.y,    body.position.z,
             body.orientation.i, body.orientation.j, body.orientation.k, body.orientation.r};
   }
@@ -98,6 +104,7 @@ struct TandemAway : Red::IScriptable {
     runtime.Away().Reset();
     runtime.ReleaseLocalPose();
     runtime.SubmitLocalElsewhere({});
+    Regions::Get().SetHeld(false);
   }
 
   // Our place as the others are told it.

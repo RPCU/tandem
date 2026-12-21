@@ -311,6 +311,7 @@ found through this table, each number once.
 | 13.431 | A dismemberment request names ragdoll bodies (`gameDismBodyPart` is a `physicsRagdollBodyPartE` mask: `LEFT_ARM` 14 its upper arm, forearm and hand); `DoDismemberment` queues it with wound -1 and the engine picks the wound (the joint) itself; `GetDismemberedLimbCount` counts bodies | `combat.md` |
 | 13.432 | Passenger combat's `GameplayRestriction.Firearms` (tags `Firearms`, `NoGrenadeOrGadget`: firearms only) outlives a forced exit: `CombatEvents` has no `OnForcedExit`, and the base one's `SetVehicleStatusEffects(false)` skips it | `vehicles.md` |
 | 13.433 | Optical camo records: 14 `CamoActiveOnPlayer` effects, all tagged alike; the cyberware's are `OpticalCamoPlayerBuff<Tier>` (4-7 s); blocking (visible object off) is V's Relic flag `CanPlayerExitCombatWithOpticalCamo` in combat, not a record | `stealth.md` |
+| 13.434 | sq026_07_judys' "inspect" choices: four nodes (1219-1222), a world object's choice (`attachToGameObject`, shape `small`) on the dialogue board like a talk's; given back to a guest at its session's end, a hub at the test field | `story.md` |
 
 ## Top traps (one line each)
 
