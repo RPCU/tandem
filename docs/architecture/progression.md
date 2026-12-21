@@ -291,7 +291,11 @@ Edge cases:
   through the conversation itself, a repeatable one or one with its
   quest options closed (`story.md`, "A guest's own story waits"); one
   that is a quest's (Wilson's, `wat_kab_netrunner_01`) has no talk
-  choice for the guest apart, and no notice (the vendor stays silent);
+  choice for the guest apart: beside its vendor (`VendorReach`), free,
+  our V is told once per visit (`Vendor-StoryHeld`, `Vendors.reds`
+  `TellRefused`, core `conversations::TellRefusedShop`; the vendor record
+  per scene in `conversations.inc`, the refused ones kept by the quest
+  hook while the freeze lasts, `engine::NoteRefusedConversation`);
   near the host, its proxy's Trade. Zane's, the Kabuki bar's barman and
   the Japantown junk shop run for a guest with their story writes muted
   or closed (`../research/engine/story.md` §13.436).

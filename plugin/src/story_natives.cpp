@@ -27,6 +27,7 @@
 #include "story.hpp"
 
 #include "tandem/carryover.hpp"
+#include "tandem/conversations.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/lipsync.hpp"
 #include "tandem/moments.hpp"
@@ -696,6 +697,15 @@ struct TandemStory : Red::IScriptable {
   static std::int32_t KeepConversations() {
     engine::KeepStoryChoices();
     return engine::KeepConversations();
+  }
+  // A vendor of our own world beside our V (its entity hash, 0 for none)
+  // and its shop's record: whether to tell our V its conversation was
+  // refused here (core conversations::TellRefusedShop, once per visit).
+  // Game thread.
+  static bool TellRefusedShop(std::uint64_t entity, Red::TweakDBID vendor) {
+    static std::uint64_t told = 0;
+    return tandem::conversations::TellRefusedShop(
+        entity, entity != 0 && engine::ShopTalkRefused(vendor.value), told);
   }
   // Spike C2: log phases and their journal nodes.
   static void QuestTrace(bool on) { engine::SetQuestTrace(on); }
@@ -2973,6 +2983,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrefabsReport);
   RTTI_METHOD(ActivitiesGrouped);
   RTTI_METHOD(KeepConversations);
+  RTTI_METHOD(TellRefusedShop);
   RTTI_METHOD(ActivitiesSend);
   RTTI_METHOD(ActivitiesSteps);
   RTTI_METHOD(ActivitiesLift);

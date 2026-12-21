@@ -49,8 +49,9 @@ and plan: [`story-coop.md`](story-coop.md).
     research `engine/story.md` §13.249; a run-time classifier was tried
     and taken back, §13.250): a quest's (a quest's or a
     romance's facts, a journal entry, a call, a map pin, a reward or an
-    item outside its talk choices: Wilson's, Judy's, Delamain's, Claire's…, 8) is refused and dropped, with no notice (the character stays
-    silent); a repeatable one (greeting, small talk, a
+    item outside its talk choices: Wilson's, Judy's, Delamain's, Claire's…, 8) is refused and dropped (a shop's vendor
+    tells our V so, once per visit beside it: `progression.md`, Vendors;
+    a character with no shop says nothing); a repeatable one (greeting, small talk, a
     shop: 41) starts for the guest's V where its world leads (apart from
     the host, or leading); a mixed one (12: Viktor's, Misty's, Nix's,
     Takemura's, the romances' apartments, the Little China melee

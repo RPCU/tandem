@@ -3675,7 +3675,27 @@ node on 2.50 either: the trace looked for `path` on
   quest, phase and scene files (`q004.quest`, `q105_main.quest`,
   `mq030.quest`, two of Lizzie's club scenes among them), so that is not
   proven: muted instead. With no write, Zane's discount is sent again at
-  each visit by a grateful V (the price event alone). [2.5-static] That
+  each visit by a grateful V (the price event alone): it sets the price,
+  never multiplies it (`MarketSystem.OnSetPriceModifierRequest` calls
+  `Vendor.SetPriceMultiplier`, which assigns the persistent
+  `m_priceMultiplier`; the game's 2.51 scripts), so a visit again gives
+  0.7 again, nothing stacks. [2.5-static] That
   a scene's fact node reads its `type` from the resource the loader's
   token holds when it runs, as an option's condition is read, is not
   read in game. [inferred]
+- **The two shops still refused** (a quest's): Wilson's
+  (`wat_lch_gunsmith_01`) is sq_q001_wilson's own flow: a V that has not
+  met him gets the meeting's journal entries (`meet_wilson`, `desc`, the
+  service point, quest tracking) on the false branch of condition 169
+  (`wilson_met`); his shooting range's start (entry 568) writes
+  `03_enter_range` and `q001_wilson_shooting_range`; his shop's option
+  (177.0) passes a journal condition (365) to the `sq_q001_wilson` entry
+  (363), and 42.0, 145.x and 255.x are the q001/q101 tutorial's. The
+  journal writes cannot be muted as a fact is, and keeping a met V's path
+  would take a condition forced true (169, 352), which our closings do
+  not do. The Kabuki netrunner (`wat_kab_netrunner_01`, Yoko, Phantom
+  Liberty) is q305's: from her three entry points, q305's journal
+  entries, its codex (`codex_yoko`), an item given or taken and q305's
+  facts, before her hubs. Both stay refused; beside either, a guest's V
+  is told so once per visit (`Vendor-StoryHeld`, `progression.md`,
+  Vendors). [2.5-static]

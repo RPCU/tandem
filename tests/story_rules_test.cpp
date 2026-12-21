@@ -572,6 +572,15 @@ TEST_CASE("conversations: a side character's talk with a guest's V, by what it w
   // A scene the table lacks (another quest's, a mod's) is a quest's.
   CHECK(conversations::KindOf(0x1234ull) == Kind::Quest);
   CHECK(conversations::Find(0x1234ull) == nullptr);
+  // A shop's vendor record (CRC-32 of the name, its length above it): Wilson's
+  // Vendors.wat_lch_gunsmith_01, Viktor's Vendors.wat_lch_medicstore_01; a
+  // character with no shop (Judy's), or a scene not in the table: none. A
+  // running game's TweakDBID (its TweakDB offset in the top bits) is read
+  // down to the record.
+  CHECK(conversations::VendorOf(0x369c717539b03d4aull) == 0x1b42fe6b43ull);
+  CHECK(conversations::VendorOf(0x1c97e7f182a50996ull) == 0);
+  CHECK(conversations::VendorOf(0x1234ull) == 0);
+  CHECK(conversations::RecordOf(0xABCDEF1b42fe6b43ull) == 0x1b42fe6b43ull);
   // Every mixed scene closes something; no other kind does.
   for (const auto &scene : scenes)
     CHECK((scene.kind == Kind::Mixed) == !scene.closed.empty());
@@ -581,6 +590,25 @@ TEST_CASE("conversations: a side character's talk with a guest's V, by what it w
   CHECK_FALSE(conversations::MayRun(Kind::Mixed, false));
   CHECK_FALSE(conversations::MayRun(Kind::Quest, true));
   CHECK(conversations::Name(Kind::Quest) == "a quest's");
+}
+
+TEST_CASE("conversations: a vendor whose conversation was refused tells our V once per visit") {
+  std::uint64_t told = 0;
+  // Nobody beside our V: nothing, and nothing kept.
+  CHECK_FALSE(conversations::TellRefusedShop(0, false, told));
+  // Wilson beside our V, his conversation refused: told once.
+  CHECK(conversations::TellRefusedShop(0x51, true, told));
+  CHECK(told == 0x51);
+  CHECK_FALSE(conversations::TellRefusedShop(0x51, true, told));
+  // A vendor whose conversation runs: nothing, the visit's memory kept.
+  CHECK_FALSE(conversations::TellRefusedShop(0x52, false, told));
+  CHECK(told == 0x51);
+  // Another refused one: told.
+  CHECK(conversations::TellRefusedShop(0x53, true, told));
+  // Our V walked off (no vendor beside it) and came back: told again.
+  CHECK_FALSE(conversations::TellRefusedShop(0, true, told));
+  CHECK(told == 0);
+  CHECK(conversations::TellRefusedShop(0x53, true, told));
 }
 
 TEST_CASE("story rules: the journal put back") {

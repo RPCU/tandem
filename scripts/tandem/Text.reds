@@ -878,6 +878,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Vendor-NotNow", "You can't trade with {1} right now");
     this.Text("Tandem-Vendor-NotHere", "{1} doesn't trade with you yet");
     this.Text("Tandem-Vendor-Locked", "{1}'s shop isn't open to you yet");
+    this.Text("Tandem-Vendor-StoryHeld", "{1} won't talk to you here: their talk is part of the host's story. Trade with them beside the host");
     this.Text("Tandem-Trade-Not-Equipped", "unequip it first");
     this.Text("Tandem-Trade-Not-Single", "it cannot be given");
     this.Text("Tandem-Trade-Not-UsedUp", "it would be used up");
@@ -1647,6 +1648,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Vendor-NotNow", "Impossible de commercer avec {1} pour l'instant");
     this.Text("Tandem-Vendor-NotHere", "{1} ne commerce pas encore avec vous");
     this.Text("Tandem-Vendor-Locked", "La boutique de {1} ne vous est pas encore ouverte");
+    this.Text("Tandem-Vendor-StoryHeld", "{1} ne vous parlera pas ici : cette conversation fait partie de l'histoire de l'hôte. Commercez avec lui à côté de l'hôte");
     this.Text("Tandem-Trade-Not-Equipped", "déséquipez-le d'abord");
     this.Text("Tandem-Trade-Not-Single", "il ne peut pas être donné");
     this.Text("Tandem-Trade-Not-UsedUp", "il serait consommé");

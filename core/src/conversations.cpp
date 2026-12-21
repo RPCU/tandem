@@ -24,6 +24,22 @@ std::span<const Option> ClosedOptions(std::uint64_t path) {
   return scene && scene->kind == Kind::Mixed ? scene->closed : std::span<const Option>{};
 }
 
+std::uint64_t VendorOf(std::uint64_t path) {
+  const auto *scene = Find(path);
+  return scene ? scene->vendor : 0;
+}
+
+bool TellRefusedShop(std::uint64_t near, bool refused, std::uint64_t &told) {
+  if (near == 0) {
+    told = 0;
+    return false;
+  }
+  if (!refused || near == told)
+    return false;
+  told = near;
+  return true;
+}
+
 bool MayRun(Kind kind, bool closedHere) {
   switch (kind) {
   case Kind::Repeatable:

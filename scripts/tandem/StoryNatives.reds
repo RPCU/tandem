@@ -312,6 +312,11 @@ public native class TandemStory extends IScriptable {
   // its quest options closed on our game (engine/conversations.cpp), every
   // few seconds until each is; how many scenes are (-1: unavailable).
   public static native func KeepConversations() -> Int32;
+  // A vendor of our own world beside our V (its entity hash, 0 for none) and
+  // its shop's record: whether to tell our V that its conversation was
+  // refused here, a quest's (core conversations::TellRefusedShop: once per
+  // visit).
+  public static native func TellRefusedShop(entity: Uint64, vendor: TweakDBID) -> Bool;
   public static native func ActivitiesSend(markers: array<Uint32>, phases: array<Int32>) -> Int32;
   public static native func ActivitiesSteps(grouped: Bool, markers: array<Uint32>, phases: array<Int32>, tracked: array<Bool>) -> array<TandemActivityStep>;
   public static native func ActivitiesLift() -> array<TandemActivityStep>;

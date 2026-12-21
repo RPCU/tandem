@@ -47,6 +47,9 @@ struct Scene {
   Kind kind{};
   std::string_view name; // its file name, for the logs
   std::span<const Option> closed;
+  // Its shop's vendor record (TweakDBID: CRC-32 of the name, its length
+  // above it), 0 for none.
+  std::uint64_t vendor{};
 };
 
 // Every scene of the table (61 in 2.50's file).
@@ -60,6 +63,17 @@ std::span<const Option> ClosedOptions(std::uint64_t path);
 // Whether it may start for a frozen guest's V: a repeatable one; a mixed one
 // once its options are closed on this game (`closedHere`); a quest's never.
 bool MayRun(Kind kind, bool closedHere);
+// The vendor record of a scene's shop (0: none, or not one of the table).
+std::uint64_t VendorOf(std::uint64_t path);
+// A record id as the table holds it: a TweakDBID without the TweakDB offset
+// a running game sets in its top 24 bits.
+constexpr std::uint64_t RecordOf(std::uint64_t tweakDbId) { return tweakDbId & 0xFF'FFFF'FFFFull; }
+// Whether to tell our V that a vendor will not talk to it (a frozen guest,
+// its conversation refused as a quest's): `near`, the vendor of our own
+// world beside our V (its entity hash, 0 for none); `refused`, whether its
+// shop's conversation was refused here. Once per visit: `told` holds the
+// one told, and is let go once no vendor is beside our V.
+bool TellRefusedShop(std::uint64_t near, bool refused, std::uint64_t &told);
 // What it is to the freeze's report and logs ("repeatable", "mixed", "a quest's").
 std::string_view Name(Kind kind);
 
