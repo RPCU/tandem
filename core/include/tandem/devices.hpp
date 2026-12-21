@@ -659,6 +659,18 @@ inline std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::i
 // end of ours; a blast has none).
 bool TellsHack(std::int32_t kind, bool started, bool byOurV);
 
+// Whether our V's action just queued (`seconds` long) on a device our V's
+// hack holds until `untilS` (0: none of ours; script seconds, as `nowS`) is
+// that hack's end, not another: an overload's or an activation's end is the
+// same action at no length (OnDelayedActionEvent), until 1 s past it; a
+// distraction's comes back at its full length as its time runs out
+// (pair-device-distract-streamed 2026-12-21: told again 0.05 to 0.09 s
+// after its end, the partner's copy played it anew and was never unmarked),
+// within kHackEndS of it either way. Our V cannot hack a device again
+// while its hack holds.
+inline constexpr float kHackEndS = 0.5f;
+bool OurHackEnds(float seconds, float untilS, float nowS);
+
 // Whether another player's hack is marked on a device in our world ("Hacked
 // by NAME", devices.md "A partner's hack, marked"): while a hack of theirs
 // our copy plays holds (`playing`: a distraction, an overload, a trap set

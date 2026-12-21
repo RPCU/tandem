@@ -1268,8 +1268,9 @@ public class TandemDevices extends ScriptableSystem {
     for hack in ours {
       let device = this.Track(hack.entity, hack.cls);
       // An overload's or an activation's end is the same action again, at
-      // no length (OnDelayedActionEvent): the end of ours, not another.
-      let ending = hack.seconds <= 0.0 && device.hackBy == this.m_you && device.hackUntil > 0.0 && now < device.hackUntil + 1.0;
+      // no length (OnDelayedActionEvent), a distraction's at its full
+      // length as it runs out: the end of ours, not another.
+      let ending = TandemDeviceNative.OurHackEnds(hack.seconds, device.hackBy == this.m_you ? device.hackUntil : 0.0, now);
       if !ending {
         device.hackBy = this.m_you;
         device.hackUntil = now + hack.seconds;

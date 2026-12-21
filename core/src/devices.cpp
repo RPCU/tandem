@@ -610,6 +610,14 @@ bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
          hack == proto::DeviceHackKind::Activate || hack == proto::DeviceHackKind::AoeDamage;
 }
 
+bool OurHackEnds(float seconds, float untilS, float nowS) {
+  if (!(untilS > 0.f))
+    return false;
+  if (!(seconds > 0.f))
+    return nowS < untilS + 1.f;
+  return std::abs(nowS - untilS) <= kHackEndS;
+}
+
 bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing, std::int32_t kind) {
   if (playing || ((flags & proto::kDeviceGlitching) != 0 && (kind < 0 || Lures(kind))))
     return true;

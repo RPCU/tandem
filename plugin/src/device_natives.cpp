@@ -179,6 +179,9 @@ struct TandemDeviceNative : Red::IScriptable {
   static bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
     return devices::TellsHack(kind, started, byOurV);
   }
+  static bool OurHackEnds(float seconds, float until, float now) {
+    return devices::OurHackEnds(seconds, until, now);
+  }
   static std::int32_t ToldFlags(std::int32_t flags, float endedAgo) {
     return devices::ToldFlags(static_cast<std::uint16_t>(flags), endedAgo);
   }
@@ -242,6 +245,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(OwnFlags);
   RTTI_METHOD(CameraFeeds);
   RTTI_METHOD(TellsHack);
+  RTTI_METHOD(OurHackEnds);
   RTTI_METHOD(Marked);
   RTTI_METHOD(HackMarkLeast);
   RTTI_METHOD(PrimeSeconds);
