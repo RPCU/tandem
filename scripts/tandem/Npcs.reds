@@ -119,6 +119,11 @@ public class TandemNpcProxy {
   public let woundAt: Float;
   public let woundPosition: Vector4;
   public let woundsShown: Int32;
+  // Its owner's NPC died before its body came (Die): the death owed to the
+  // body when it comes (Ready), by whom, with or without its pool.
+  public let deathOwed: Bool;
+  public let deathKiller: Uint32;
+  public let deathPool: Bool;
   // Its cuts put on again once its ragdoll was laid with more bodies than
   // its owner's (TandemOutcomes.Recut).
   public let recut: Bool;
@@ -3000,15 +3005,9 @@ public class TandemNpcs {
       this.ApplyHealth(proxy);
       this.ApplyPoise(proxy);
       // Its owner's cuts made before this body was (a late body, a new one).
-      let outcomes = TandemOutcomes.Of(this.m_game);
-      if IsDefined(outcomes) {
-        outcomes.ShowWounds(proxy, this, now);
-      }
+      TandemOutcomes.ShowWoundsOf(this.m_game, proxy, this, now);
     }
-    // A new body for one knocked out on its owner's game (Rebody): laid
-    // down as KnockOut lays one, no controller of ours on it.
-    if IsDefined(npc) && proxy.down {
-      this.LayDown(proxy, npc, now);
+    if this.LiesDown(proxy, npc, now) {
       return;
     }
     // The controller once its body has had two seconds to load.
@@ -3024,6 +3023,29 @@ public class TandemNpcs {
       }
       this.Attach(proxy, npc, now);
     }
+  }
+
+  // A proxy's body that lies down (true: no controller of ours on it). A
+  // new body for one knocked out on its owner's game (Rebody) is laid down
+  // as KnockOut lays one. A dead proxy's body is a corpse: one that came
+  // after its death (Die) dies now (corpse-rest 2026-12-21: such a body
+  // stood under our controller, unkilled, no pool, until its lay ragdolled
+  // it).
+  private func LiesDown(proxy: ref<TandemNpcProxy>, npc: ref<ScriptedPuppet>, now: Float) -> Bool {
+    if !IsDefined(npc) || (!proxy.dead && !proxy.down) {
+      return false;
+    }
+    if !proxy.dead {
+      this.LayDown(proxy, npc, now);
+      return true;
+    }
+    proxy.ready = true;
+    if proxy.deathOwed {
+      proxy.deathOwed = false;
+      this.DieHere(proxy, npc, proxy.deathKiller, proxy.deathPool);
+      TandemNative.Log(s"npcs: proxy \(proxy.npc)'s body came after its death: it dies now");
+    }
+    return true;
   }
 
   // Our controller on a proxy's body, once it has a puppet slot (SlotFor).
@@ -3923,30 +3945,14 @@ public class TandemNpcs {
     // entity (final.reds 21851-21871, 45336-45346).
     let ours = killer != 0u && killer == this.m_you;
     if IsDefined(body) {
-      // Its blood pool waits for its lay (Corpses.reds): under the body
-      // where its owner's lies, when its owner's has one.
-      TandemCorpses.Bleeds(this.m_game, npc, body, pool);
-      // Paid already for its defeat (maybe on another body): the kill's
-      // RewardKiller finds its bounty awarded, as on its owner's game.
-      let paid = body as NPCPuppet;
-      if proxy.rewarded && IsDefined(paid) {
-        paid.SetBountyAwarded(true);
-      }
-      body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
-      // Its owner's cut waiting for this death, in the frame of its Kill as
-      // on its owner's game (TandemOutcomes.ShowWounds).
-      let outcomes = TandemOutcomes.Of(this.m_game);
-      if IsDefined(outcomes) {
-        outcomes.ShowWounds(proxy, this, this.m_now);
-      }
-      // Its death animation or ragdoll is the host's NPC's (a brain-off
-      // body plays none of its own: HitReactions.reds).
-      let reactions = TandemReactionsSync.Of(this.m_game);
-      if IsDefined(reactions) {
-        reactions.Died(npc);
-      }
-      // Its loot is ours to roll, as any corpse's (Loot.reds).
-      TandemLoot.Corpse(this.m_game, proxy.id);
+      this.DieHere(proxy, body, killer, pool);
+    } else {
+      // Its body not here yet (still spawning): it dies when it comes
+      // (Ready), its pool, cuts and loot with it.
+      proxy.deathOwed = true;
+      proxy.deathKiller = killer;
+      proxy.deathPool = pool;
+      TandemNative.Log(s"npcs: proxy \(npc) died before its body came: it dies when it does");
     }
     // Someone else's kill we helped with: our share is paid too (a co-op
     // choice, coop-perks.md §2.4), and the queue does not keep it forever.
@@ -3960,6 +3966,38 @@ public class TandemNpcs {
     if IsDefined(this.m_bosses) {
       this.m_bosses.DeathTold(npc);
     }
+  }
+
+  // A proxy's death on its body (Die; Ready for a body that came after
+  // it): the game's own death, its owner's death reaction, pool and cuts,
+  // its loot.
+  private func DieHere(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, killer: Uint32, pool: Bool) -> Void {
+    let npc = proxy.npc;
+    let ours = killer != 0u && killer == this.m_you;
+    // Its blood pool waits for its lay (Corpses.reds): under the body
+    // where its owner's lies, when its owner's has one.
+    TandemCorpses.Bleeds(this.m_game, npc, body, pool);
+    // Paid already for its defeat (maybe on another body): the kill's
+    // RewardKiller finds its bounty awarded, as on its owner's game.
+    let paid = body as NPCPuppet;
+    if proxy.rewarded && IsDefined(paid) {
+      paid.SetBountyAwarded(true);
+    }
+    body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
+    // Its owner's cut waiting for this death, in the frame of its Kill as
+    // on its owner's game (TandemOutcomes.ShowWounds).
+    let outcomes = TandemOutcomes.Of(this.m_game);
+    if IsDefined(outcomes) {
+      outcomes.ShowWounds(proxy, this, this.m_now);
+    }
+    // Its death animation or ragdoll is the host's NPC's (a brain-off
+    // body plays none of its own: HitReactions.reds).
+    let reactions = TandemReactionsSync.Of(this.m_game);
+    if IsDefined(reactions) {
+      reactions.Died(npc);
+    }
+    // Its loot is ours to roll, as any corpse's (Loot.reds).
+    TandemLoot.Corpse(this.m_game, proxy.id);
   }
 
   // (test) The nearest live proxy to a point that V may hit (the game
@@ -4380,6 +4418,7 @@ public class TandemNpcs {
     proxy.ready = false;
     proxy.seenAt = 0.0;
     proxy.dead = false;
+    proxy.deathOwed = false;
     proxy.down = down;
     proxy.limp = false;
     proxy.downHereAt = 0.0;

@@ -6,11 +6,14 @@
 # no proxy left dead in `npc list`), and that nothing of it stays when the
 # link breaks before its owner clears it.
 ensure join
-# The mock host stands 20 m off with two NPCs, kills the first at 15 s and
-# walks off at 35 s (past the link: its living NPC is handed to us, its
-# body is its own still).
-peer host --mode region --region-far 20 --region-walk-at -1 --region-npcs 2 --region-kill-at 15 \
-  --region-leave-at 35 --region-speed 20 --body male
+# The mock host starts 400 m off with two NPCs and walks up to 8 m from
+# us at once (20 m/s: there in 20 s, linked within 150 m), kills the first
+# at 30 s and walks off at 45 s, back to 400 m (past the link's 190 m in
+# about 9 s: its living NPC is handed to us, its body is its own still).
+# Walking off goes back to --region-far: from 20 m with no walk up (as
+# written first) it never moved, and the link held (2026-12-21).
+peer host --mode region --region-far 400 --region-walk-at 0 --region-npcs 2 --region-kill-at 30 \
+  --region-leave-at 45 --region-speed 20 --body male
 expect 'in the session as player' 30
 expect 'regions: linked with player 1' 30
 expect 'puppet [0-9]+: controller handed to the engine' 30
