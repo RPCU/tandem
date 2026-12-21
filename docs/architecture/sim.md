@@ -313,8 +313,8 @@ it, and 2 s on it kicks the pieces, a push through the host: the game that
 runs the area knows it broken and refuses it, or the host answers that the
 guest's own game runs it (`PropRefused` `Broken` or `Yours`); a guest
 that bursts (chaos, companion) fires in the air within 40 m of its
-partner, on foot or from a seat, three times 8 s on and 12 s apart, once
-its link holds (a `Noise` goes only to linked
+partner, on foot or from a seat, six times, from 8 s after it first
+came near and 5 s apart, once its link holds (a `Noise` goes only to linked
 games), not while a boss of its own holds its region (the host reports
 nothing there), and the host's civilians within 60 m report it
 (`Crime`); a guest that likes riding takes
