@@ -247,6 +247,13 @@ partner's puppet (and the NPCs it carries), which tandem makes friends of V
 occupants are only players' puppets gives V its weapons back
 (`PassengerEvents.OnEnter`, `Wheels.reds`). No record is changed.
 
+Passenger combat puts `GameplayRestriction.Firearms` on V (firearms only)
+and takes it off in its normal exit; our instant unmount of our V
+(`TandemVehicles.Unseat`, `PutOut`) leaves it by the forced exit, which
+does not, so those take it off themselves when V was in passenger combat
+(`LeavePassengerCombat`; logged `vehicles: our V out of passenger combat
+by an instant exit: …`; research §13.432).
+
 A two-seat car with no seat for a guest is not boarded: the guest follows
 (`transit.md`; the carry along, `TandemTransit.Restrict`'s `NoWeapons` and
 `NoCombat`, went on 2026-11-27).

@@ -309,6 +309,7 @@ found through this table, each number once.
 | 13.429 | Cerberus's grab also puts `TakedownsUnequipWeapons` (9999 s) on its victim: in any workspot, a seat included, it keeps hands empty (`TemporaryUnequipDecisions`); a V that got up drew nothing from a seat | `combat.md` |
 | 13.430 | The quest trace's journal nodes: `questIJournal_NodeType` has no field; ten journal kinds declare `path` (handle:gameJournalPath; +0x38, +0x50 for BulkUpdate), read by RTTI per kind | `story.md` |
 | 13.431 | A dismemberment request names ragdoll bodies (`gameDismBodyPart` is a `physicsRagdollBodyPartE` mask: `LEFT_ARM` 14 its upper arm, forearm and hand); `DoDismemberment` queues it with wound -1 and the engine picks the wound (the joint) itself; `GetDismemberedLimbCount` counts bodies | `combat.md` |
+| 13.432 | Passenger combat's `GameplayRestriction.Firearms` (tags `Firearms`, `NoGrenadeOrGadget`: firearms only) outlives a forced exit: `CombatEvents` has no `OnForcedExit`, and the base one's `SetVehicleStatusEffects(false)` skips it | `vehicles.md` |
 
 ## Top traps (one line each)
 

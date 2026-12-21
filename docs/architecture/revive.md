@@ -175,7 +175,7 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   `TandemVehicles.PutOut`) and placed where the game would set it down
   (`CanUnmount`; else the navmesh beside the car), lying there. A V in its
   death state never runs the vehicle states' forced exit
-  (`VehicleEventsTransition.OnForcedExit`), so `PutOut` does its part:
+  (`VehicleEventsTransition.OnForcedExit`), so `PutOut` does its part (and lifts passenger combat's `Firearms`, research §13.432):
   out of the seat's workspot (`UnmountFromVehicle`) and the seat's
   restriction off (`GameplayRestriction.DriverCombatFirearms`, the bike's,
   or one stack of `NoWeapons`; it outlived revive-wreck and no arm

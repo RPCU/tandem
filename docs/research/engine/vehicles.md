@@ -1828,3 +1828,25 @@ transform)` (final.reds 2.51:127301; native on `entSlotComponent`) on
   [2.51-offline]
 - **In tandem**, `TandemTraffic.Drive` takes a proxy's body only once it
   is attached (`Traffic.reds`).
+
+### 13.432 Passenger combat's `GameplayRestriction.Firearms` (tags `Firearms`, `NoGrenadeOrGadget`: firearms only) outlives a forced exit: `CombatEvents` has no `OnForcedExit`, and the base one's `SetVehicleStatusEffects(false)` skips it (2026-12-21, `final-2.50.reds`; the 2.51 TweakDB read with `tools/archive/tweakdb.py`; pair-arms after pair-car-gunfight-guest, 2026-12-21 15:43, logs read; not run)
+
+- `CombatEvents.OnEnter` (passenger combat, vehicle state 2, `:548388`)
+  puts `GameplayRestriction.Firearms` on V (`SetFirearmsGameplayRestriction`,
+  `:281733`); only its `OnExit` (`:548418`) takes it off. Its other
+  source, `SceneExitingCombatEvents` (`:548219`), has an `OnForcedExit`
+  that calls its `OnExit`. [2.5-untested]
+- `CombatEvents` has no `OnForcedExit`: an instant unmount leaves it by
+  `VehicleEventsTransition.OnForcedExit` (`:286285`), whose
+  `SetVehicleStatusEffects(false)` takes off `DriverCombatFirearms`, the
+  bike's and `NoWeapons`, not `Firearms`. `DriverCombatEvents.OnForcedExit`
+  calls its `OnExit` first (its `InfiniteAmmo`, `BaseStatusEffect.DriverCombat`
+  off). [2.5-untested]
+- `GameplayRestriction.Firearms`'s gameplay tags: `GameplayRestriction`,
+  `Firearms`, `NoGrenadeOrGadget`: on foot V draws firearms only, no arm
+  cyberware, melee weapon, grenade or gadget. A partner game's V put out
+  of a seat by the test reset then held no Mantis Blades (`test arms: …
+held no weapon, melee 0`, every report). [2.51-offline]
+- In tandem, `TandemVehicles.Unseat` and `PutOut` take it off our V when
+  its vehicle state was 2 before the unmount (`LeavePassengerCombat`), and
+  both test resets lift it off a V on foot. [2.5-untested]
