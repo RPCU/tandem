@@ -1,6 +1,9 @@
 # As a guest in the host's world, an NCPD activity our own game finishes apart is noted with its reward; home by our own save, it is done there (its facts, its pin) and its reward is not paid again
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-12-21 (sweep, instance a)
+# spends the game: the record applied at home changed our V (its money); a
+# test reload loads the save without it, and the next run's session record
+# was "not this V's" (`v record held`, 2026-12-21): restarted after it.
 # docs/architecture/quest-carryover.md, "A guest's own content at home".
 # Our nearest open NCPD pin is the one our own game finishes while apart
 # from the host (ours lead): `story own finish` does what its phase does

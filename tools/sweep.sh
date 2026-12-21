@@ -145,6 +145,8 @@ order() {
     grep -q '^# needs two games' "$f" && pair=1
     # shellcheck disable=SC2016 # (a scenario's own words)
     grep -qE '^[^#]*\$game stop' "$f" && stops=1
+    # One that spends its game (restarted after it) as one that stops it.
+    grep -q '^# spends the game' "$f" && stops=1
     group=$(sed -n 's/^ensure //p' "$f" | head -1)
     printf '%s\t%s\t%s\t%s\t%s\n' "$last" "$pair" "${group:--}" "$stops" "$name"
   done | LC_ALL=C sort -t$'\t' -k1,1n -k2,2n -k3,3 -k4,4n -k5,5 |
