@@ -1726,6 +1726,13 @@ took `BodyOf`, not the gone test) and its filter read failed.
   nothing, its pose reads the origin (the script's `TandemPropSync.Gone`)
   and its filter cannot be read, nor needs to be. `Props.reds` `Hold` and
   `Freeze` now hold nothing for a body gone here. [2.51-tested] (the log)
+- A piece can also have an actor and no shape: its shape count (code
+  0x19) reads 0 (`pair-crowd-crossings`, 2026-12-21, partner: node
+  7a5b012e2573c95f part 8, the node broken again at the join, the
+  host's rest of that piece put on it). A PhysX actor collides only
+  through its shapes, so it touches nothing: `engine::NodeHold` holds it
+  kinematic, nothing zeroed. Whether its shapes come later (a piece not
+  made yet) is not read. [2.51-tested] (the log)
 
 ### 13.414 Seeing through another camera with no takeover object: what the camera takeover does to V, and what the targeting reads (2026-12-20, final.reds 2.51 read; offline, not run)
 
