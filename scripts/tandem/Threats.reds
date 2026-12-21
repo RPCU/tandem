@@ -99,10 +99,18 @@ public abstract class TandemThreats {
   // is from it, and the NPC's own movement policies: pathfinding failed,
   // line of sight failed, held to a restricted area, paused by a collision,
   // distance left to its destination.
+  // Asked only of an NPC attached and placed near the body: a character's
+  // query on one the game has not set up yet reads a null (2.51's
+  // CalculatePathForCharacter, the Chimera 0.5 s after its spawn, still at
+  // the origin 2 km away: every game crashed; research §13.423).
   public static func ReachLine(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
-    let navigation = GameInstance.GetAINavigationSystem(npc.GetGame());
     let from = npc.GetWorldPosition();
     let to = body.GetWorldPosition();
+    let ready = TandemThreats.NavReady(npc, body);
+    if NotEquals(ready, "") {
+      return ready;
+    }
+    let navigation = GameInstance.GetAINavigationSystem(npc.GetGame());
     let path = navigation.CalculatePathForCharacter(from, to, 0.5, npc);
     let points = 0;
     if IsDefined(path) {
@@ -123,6 +131,25 @@ public abstract class TandemThreats {
       moves = s"pathfinding failed \(policies.IsPathfindingFailed()), line of sight failed \(policies.HasLineOfSightFailed()), restricted area \(policies.IsConstrainedByRestrictedArea()), paused by collision \(policies.IsPausedByDynamicCollision()), \(policies.GetDistanceToDestination()) m to its destination";
     }
     return s"path \(points) point(s), on its navmesh \(onMesh), last navmesh point \(last) m off; \(moves)";
+  }
+
+  // Why a character's navigation query must not be asked of `owner` now
+  // ("": it may): not attached yet, or (with `near`) placed farther than a
+  // reach probe looks, which a body not yet put where it was spawned is
+  // (research §13.423).
+  public static func NavReady(owner: ref<Entity>, opt near: ref<GameObject>) -> String {
+    if !IsDefined(owner) || !owner.IsAttached() {
+      return "not attached yet: no navigation query";
+    }
+    if IsDefined(near) {
+      let ownerAt = owner.GetWorldPosition();
+      let nearAt = near.GetWorldPosition();
+      let apart = Vector4.Distance(ownerAt, nearAt);
+      if apart > 150.0 {
+        return s"\(apart) m apart: no navigation query";
+      }
+    }
+    return "";
   }
 
   // ---- tests (tools/game.sh cmd npc threats ...; scenario npcs-target-guest) ----

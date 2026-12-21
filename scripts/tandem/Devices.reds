@@ -1675,8 +1675,11 @@ public class TandemDevices extends ScriptableSystem {
     }
     let here = npc.GetWorldPosition();
     let source = data.stimSource;
-    let path = GameInstance.GetAINavigationSystem(npc.GetGame()).CalculatePathForCharacter(here, source, 0.0, npc);
-    let walk = IsDefined(path) ? path.CalculateLength() : -1.0;
+    let walk = -1.0;
+    if Equals(TandemThreats.NavReady(npc), "") {
+      let path = GameInstance.GetAINavigationSystem(npc.GetGame()).CalculatePathForCharacter(here, source, 0.0, npc);
+      walk = IsDefined(path) ? path.CalculateLength() : -1.0;
+    }
     let spots = data.stimInvestigateData.investigationSpots;
     return s"stim source \(Vector4.Distance(source, here)) m from it, \(Vector4.Distance(source, at)) m from the device (\(source.X) \(source.Y) \(source.Z)), its walk \(walk) m, \(ArraySize(spots)) spot(s) in the stimulus";
   }
