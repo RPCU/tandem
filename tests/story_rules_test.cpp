@@ -355,6 +355,9 @@ struct FreezeEnd {
     std::uint64_t heldOn;
   };
   bool useRule = true;
+  // The instance read as held is 0 whatever the node had (a context's top
+  // phase not the node's own: the assumption the plugin's read makes).
+  bool blind = false;
   bool frozen = true;
   std::uint64_t instance = 0, nextInstance = 1;
   std::vector<Held> held, taken;
@@ -378,7 +381,7 @@ struct FreezeEnd {
     if (!frozen)
       return Node(socket);
     if (std::none_of(held.begin(), held.end(), [&](const Held &h) { return h.socket == socket; }))
-      held.push_back({socket, instance});
+      held.push_back({socket, blind ? 0 : instance});
   }
   // The engine wakes a node while it waits (its instance there).
   void Wake() {
@@ -401,7 +404,7 @@ struct FreezeEnd {
       signals.push_back(h);
     held.clear();
     for (const auto &h : signals)
-      if (!useRule || story::GiveBackStill(h.heldOn, instance))
+      if (!useRule || story::GiveBackStill(h.heldOn, instance, h.socket == Nothing))
         Node(h.socket);
   }
   // Afterwards the engine goes on waking what still waits.
@@ -415,13 +418,14 @@ enum class Step { Wake, Flip, Replay };
 
 // Every order of the engine's wake, the flip and the replay, after a wake
 // held while frozen: how many times the node finished, crashes counted.
-std::vector<FreezeEnd> EveryOrder(bool useRule, bool started) {
+std::vector<FreezeEnd> EveryOrder(bool useRule, bool started, bool blind = false) {
   std::vector<Step> steps{Step::Wake, Step::Flip, Step::Replay};
   std::sort(steps.begin(), steps.end());
   std::vector<FreezeEnd> runs;
   do {
     FreezeEnd run;
     run.useRule = useRule;
+    run.blind = blind;
     if (started) {
       run.frozen = false;
       run.Node(FreezeEnd::In); // started before the freeze
@@ -441,11 +445,15 @@ std::vector<FreezeEnd> EveryOrder(bool useRule, bool started) {
 } // namespace
 
 TEST_CASE("story rules: a held signal is given back only to the instance it was held on") {
-  CHECK(story::GiveBackStill(0, 0));                           // a node with no instance
-  CHECK(story::GiveBackStill(0x1a6387860, 0x1a6387860));       // still waiting
-  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0));           // finished meanwhile
-  CHECK_FALSE(story::GiveBackStill(0, 0x1a6387860));           // started meanwhile
-  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0x1b13f0ef0)); // finished, started again
+  CHECK(story::GiveBackStill(0, 0, false));                           // a node with no instance
+  CHECK(story::GiveBackStill(0x1a6387860, 0x1a6387860, false));       // still waiting
+  CHECK(story::GiveBackStill(0x1a6387860, 0x1a6387860, true));        // its finish, still waiting
+  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0, false));           // finished meanwhile
+  CHECK_FALSE(story::GiveBackStill(0, 0x1a6387860, false));           // started meanwhile
+  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0x1b13f0ef0, false)); // finished, started again
+  // A finish never runs without an instance, whatever was read as held.
+  CHECK_FALSE(story::GiveBackStill(0, 0, true));
+  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0, true));
 
   // A waiting node's held wake: in every order it finishes once, no crash.
   const auto waited = EveryOrder(true, true);
@@ -460,6 +468,12 @@ TEST_CASE("story rules: a held signal is given back only to the instance it was 
   for (const auto &run : EveryOrder(true, false)) {
     CHECK(run.crashes == 0);
     CHECK(run.starts == 1);
+    CHECK(run.finishes == 1);
+  }
+  // The instance read as held always 0 (the top phase not the node's):
+  // its finish is still never given back without an instance.
+  for (const auto &run : EveryOrder(true, true, true)) {
+    CHECK(run.crashes == 0);
     CHECK(run.finishes == 1);
   }
   // Without the rule, the engine's wake between the flip and the replay

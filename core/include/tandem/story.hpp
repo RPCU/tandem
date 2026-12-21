@@ -782,13 +782,15 @@ bool HeldFrozen(FreezePhase phase, FrozenNode node);
 // in its phase when it was held, `now`, at its give-back (0: none; the
 // phase's node map, research story.md §13.438). A latent node (a spawn,
 // scene, game or UI manager's, a pause condition, a vehicle's, a deletion
-// marker...) keeps an instance while it waits, and its finish reads that
-// instance unchecked. The engine wakes such a node again and again, one
-// wake held; once the freeze ends, its own wake may come first and finish
-// it (or start it again): the held one is then run already, and given back
-// it read a node instance that was gone (story-dial-guest, 2026-12-22: a
-// crash). Given back only to the instance it was held on, none included.
-bool GiveBackStill(std::uint64_t heldOn, std::uint64_t now);
+// marker...) keeps an instance while it waits. The engine wakes such a node
+// again and again, one wake held; once the freeze ends, its own wake may
+// come first and finish it (or start it again): the held one is then run
+// already. Given back only to the instance it was held on, none included.
+// `finish`: a signal that finishes its node's instance and reads it
+// unchecked (a spawn manager's `Nothing`: given back with none, it read the
+// instance gone, story-dial-guest 2026-12-22, a crash): never given back
+// without one, whatever was read as it was held.
+bool GiveBackStill(std::uint64_t heldOn, std::uint64_t now, bool finish);
 // What a phase node (questPhaseNodeDefinition: it starts a phase) is to the
 // freeze: `own`, its phase's class, unless that is the story's; then
 // `started`, the class of the phase it starts (Story when that one is in no

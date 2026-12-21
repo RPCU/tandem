@@ -122,6 +122,13 @@ constexpr std::uint32_t kDestroyContext = 3669494853;
 // (+0x330, to itself) holds that phase stack (research story.md §13.438).
 constexpr std::uint32_t kNodeInstance = 607920519;
 constexpr std::size_t kContextBack = 0x330;
+// The node whose finish signal reads its instance unchecked: a spawn
+// manager's input (0x142bd1780) on socket `Nothing` (FNV-1a 64 of the name)
+// finishes it without looking first; every other latent node finishing
+// through 0x142b7f060 looks its instance up first (its context's +0x80):
+// read on 2.51 (research story.md §13.438).
+constexpr const char *kFinishUnchecked = "questSpawnManagerNodeDefinition";
+constexpr std::uint64_t kNothingSocket = 0x41d0639ac24cbb6aull;
 
 constexpr std::size_t kPhaseSize = 0x110, kPhaseResource = 0x30, kPhasePath = 0x70;
 // A phase's children (DynArray<Handle<questPhaseInstance>>, 16 bytes an
@@ -238,6 +245,7 @@ void *g_target = nullptr;
 CreateContextFn g_createContext = nullptr;
 DestroyContextFn g_destroyContext = nullptr;
 NodeInstanceFn g_nodeInstance = nullptr;
+RED4ext::CClass *g_finishUnchecked = nullptr; // kFinishUnchecked, by RTTI
 std::uintptr_t g_rootExecutePath = 0, g_phaseExecutePath = 0;
 std::atomic_bool g_replayOk{false};
 std::atomic_bool g_active{false};
@@ -255,6 +263,9 @@ std::uint64_t g_ranMeanwhile = 0;
 // A node's instance not read, as held or as given back (GiveBack turns the
 // freeze off: its signals are given back unchecked).
 bool g_instanceUnread = false;
+// Held signals given back, by what was read as each was held (debug: the
+// read's top phase is the node's own when some have an instance).
+std::uint64_t g_heldOnInstance = 0, g_heldOnNone = 0, g_heldUnread = 0;
 // The host's world nodes and variants being set (PassWorldToggles), on this
 // thread: the two node types, by RTTI, and how many ran.
 thread_local bool t_worldToggles = false;
@@ -1089,6 +1100,15 @@ std::uint64_t SceneNodeDetour(void *self, void *work, std::uintptr_t a3, std::ui
   return g_sceneOriginal(self, work, a3, a4, a5, a6, a7, a8, a9);
 }
 
+// Guarded: whether a node is of exactly this class.
+bool NodeOfClass(void *node, const RED4ext::CClass *type) {
+  __try {
+    return type && static_cast<RED4ext::ISerializable *>(node)->GetType() == type;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
 // The held signal given back on this thread (t_giving): whether its node,
 // met here first, still runs. Any other node of the run: true. Its node now
 // on another instance than it was held on, or none where it had one: false,
@@ -1110,7 +1130,8 @@ bool GivenBackHere(void *phase, void *node, void *context, const void *socket) {
     g_instanceUnread = true;
     return true;
   }
-  if (story::GiveBackStill(held->instance, now))
+  const bool finish = held->socket == kNothingSocket && NodeOfClass(node, g_finishUnchecked);
+  if (story::GiveBackStill(held->instance, now, finish))
     return true;
   ++g_ranMeanwhile;
   return false;
@@ -1476,6 +1497,15 @@ int GiveBack(const std::vector<Held> &held) {
       reinterpret_cast<std::uintptr_t>(system) + kSystemLock);
   int given = 0;
   const auto ranBefore = g_ranMeanwhile;
+  std::uint64_t onInstance = 0, onNone = 0, unread = 0;
+  for (const auto &signal : held)
+    ++(!signal.read ? unread : signal.instance ? onInstance : onNone);
+  g_heldOnInstance += onInstance;
+  g_heldOnNone += onNone;
+  g_heldUnread += unread;
+  log::Debug("quest: {} held signal(s) to give back: {} held on a node instance, {} on none, {} "
+             "not read (so far {}, {}, {})",
+             held.size(), onInstance, onNone, unread, g_heldOnInstance, g_heldOnNone, g_heldUnread);
   t_replaying = true;
   // (The engine's own lock, as its callers hold it; none of ours.)
   lock->Lock();
@@ -1761,6 +1791,9 @@ bool CheckQuests() {
     if (!g_conversations[i])
       missing += std::format("{}{}", missing.empty() ? "" : ", ", kConversations[i]);
   }
+  g_finishUnchecked = rtti->GetClass(kFinishUnchecked);
+  if (!g_finishUnchecked)
+    missing += std::format("{}{}", missing.empty() ? "" : ", ", kFinishUnchecked);
   g_phaseNode = rtti->GetClass(kPhaseNode);
   const auto *started = g_phaseNode ? g_phaseNode->GetProperty("phaseResource") : nullptr;
   g_phaseNodeResource = started ? started->valueOffset : 0;
@@ -1799,7 +1832,8 @@ bool CheckQuests() {
     FeatureOff(f, "the quest node hook's layouts differ from 2.51");
   else if (!missing.empty())
     FeatureOff(f, std::format("no RTTI class {}: a frozen guest's side characters would write "
-                              "its story or talk to its V",
+                              "its story or talk to its V, or a held finish be given back to "
+                              "no node instance",
                               missing));
   else if (replay)
     FeatureOn(f);
