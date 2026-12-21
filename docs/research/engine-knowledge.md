@@ -307,6 +307,7 @@ found through this table, each number once.
 | 13.427 | Cerberus's grabs all start in AISubActionAttackWithWeapon (`_inline5` of each grab action, no game effect of its own); a proxy's own tree grabbed its V before the owner did | `combat.md` |
 | 13.428 | A physical destruction node's piece let go has no actor (`[[proxy+0x1E0]+piece*8]` null): the proxy's read fails for every code but 0x18/0x0E/0x0C (its shape count, its pose: the origin), its write does nothing; a held piece gone here needs no filter | `devices.md` |
 | 13.429 | Cerberus's grab also puts `TakedownsUnequipWeapons` (9999 s) on its victim: in any workspot, a seat included, it keeps hands empty (`TemporaryUnequipDecisions`); a V that got up drew nothing from a seat | `combat.md` |
+| 13.431 | A dismemberment request names ragdoll bodies (`gameDismBodyPart` is a `physicsRagdollBodyPartE` mask: `LEFT_ARM` 14 its upper arm, forearm and hand); `DoDismemberment` queues it with wound -1 and the engine picks the wound (the joint) itself; `GetDismemberedLimbCount` counts bodies | `combat.md` |
 
 ## Top traps (one line each)
 

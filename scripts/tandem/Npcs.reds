@@ -111,6 +111,14 @@ public class TandemNpcProxy {
   // non-lethal hit: its body lies there, still to be hit).
   public let poise: Float;
   public let down: Bool;
+  // Its owner's cuts (NpcWound), in order: part + 8 * wound, + 64 while
+  // the cut is still to be our hit's request (its sound, our perk); when
+  // and where the last came; how many of them its present body has had
+  // (TandemOutcomes.ShowWounds: a body made after them gets them too).
+  public let wounds: array<Int32>;
+  public let woundAt: Float;
+  public let woundPosition: Vector4;
+  public let woundsShown: Int32;
   // Its owner's word on its attitude to each V as last applied
   // (TandemAttitudes.Mirror; npcs::AttitudeMask's form), once there is one.
   public let attitudes: Int32;
@@ -2988,6 +2996,11 @@ public class TandemNpcs {
       this.m_scaling.Proxy(proxy.npc, npc);
       this.ApplyHealth(proxy);
       this.ApplyPoise(proxy);
+      // Its owner's cuts made before this body was (a late body, a new one).
+      let outcomes = TandemOutcomes.Of(this.m_game);
+      if IsDefined(outcomes) {
+        outcomes.ShowWounds(proxy, this, now);
+      }
     }
     // A new body for one knocked out on its owner's game (Rebody): laid
     // down as KnockOut lays one, no controller of ours on it.
@@ -3711,6 +3724,10 @@ public class TandemNpcs {
     return ArraySize(npcs);
   }
 
+  public func ProxyOf(npc: Uint32) -> ref<TandemNpcProxy> {
+    return this.FindProxy(npc);
+  }
+
   private func FindProxy(npc: Uint32) -> ref<TandemNpcProxy> {
     for proxy in this.m_proxies {
       if proxy.npc == npc {
@@ -3913,6 +3930,12 @@ public class TandemNpcs {
         paid.SetBountyAwarded(true);
       }
       body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
+      // Its owner's cut waiting for this death, in the frame of its Kill as
+      // on its owner's game (TandemOutcomes.ShowWounds).
+      let outcomes = TandemOutcomes.Of(this.m_game);
+      if IsDefined(outcomes) {
+        outcomes.ShowWounds(proxy, this, this.m_now);
+      }
       // Its death animation or ragdoll is the host's NPC's (a brain-off
       // body plays none of its own: HitReactions.reds).
       let reactions = TandemReactionsSync.Of(this.m_game);
@@ -4359,6 +4382,8 @@ public class TandemNpcs {
     proxy.downHereAt = 0.0;
     proxy.laidAt = 0.0;
     proxy.layTries = 0;
+    // Its owner's cuts again on the new body, once it is there (Ready).
+    proxy.woundsShown = 0;
     // A new body: our level, health and defence modifiers went with the old
     // one.
     proxy.levelMod = null;

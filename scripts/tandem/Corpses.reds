@@ -96,7 +96,7 @@ public class TandemCorpses {
     let player = GetPlayer(npc.GetGame());
     let away = IsDefined(player) ? Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
     let spot = GameInstance.GetWorkspotSystem(npc.GetGame()).IsActorInWorkspot(npc) ? ", in a workspot" : "";
-    return s"ragdoll component \(npc.TandemRagdollOn() ? "on" : "off"), the game's to turn on \(npc.CanEnableRagdollComponent()), DisableRagdoll effects: \(StrLen(tagged) > 0 ? tagged : "none"), record \(TandemNames.Of(npc.GetRecordID())), \(FloatToStringPrec(away, 1)) m from our V, ragdolling \(npc.IsRagdolling())\(spot)";
+    return s"ragdoll component \(npc.TandemRagdollOn() ? "on" : "off"), the game's to turn on \(npc.CanEnableRagdollComponent()), DisableRagdoll effects: \(StrLen(tagged) > 0 ? tagged : "none"), record \(TandemNames.Of(npc.GetRecordID())), \(FloatToStringPrec(away, 1)) m from our V, ragdolling \(npc.IsRagdolling())\(spot), \(TandemOutcomes.CutText(body))";
   }
 
   // A ragdoll asked for, the engine's way (research engine/presence.md
@@ -369,7 +369,9 @@ public class TandemCorpses {
       return true;
     }
     this.m_sent += 1;
-    let line = s"corpse: npc \(watch.npc) at rest after \(FloatToStringPrec(now - watch.since, 1)) s: its bodies sent";
+    // How many of its ragdoll's bodies a cut took: a copy's fallback names
+    // its own (RagdollState), the two lines side by side.
+    let line = s"corpse: npc \(watch.npc) at rest after \(FloatToStringPrec(now - watch.since, 1)) s: its bodies sent (\(TandemOutcomes.CutText(body)))";
     if this.m_sent == 1 {
       TandemNative.Log(line + " (the first body)");
     } else {
