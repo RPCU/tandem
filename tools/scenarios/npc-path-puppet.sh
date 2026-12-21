@@ -1,5 +1,6 @@
 # As host: an NPC of ours sent walking straight through a joined player's body goes around it, as around our own V
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance c)
 # scripted-moments.md, "An NPC's path through another V": V's template has
 # an influence obstacle the NPCs' movement steers around, the puppet's had
 # none; each body is given a clone of ours (Body.reds MakeObstacle). The
