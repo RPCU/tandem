@@ -32,8 +32,14 @@ remote "grep -q '^name = Alice\$' '$ini'" || fail "name = Alice not in $ini"
 cmd coop name
 expect 'coop: name "Alice", the co-op menu asks for one: no' 10
 # Back as the harness had it (the name waits for the session's end: leave,
-# set, host again).
+# set, host again). The menu closed first: Esc goes up a page from ours
+# (settings-page), so from the root page; left open, the next scenario's
+# reset ran in a paused world and never answered (notices-line 2026-12-21).
+cmd coop menu root
+expect 'coop: pause menu page root' 10
+mark
 $game key 1 >/dev/null
+expect 'pause: our pause menu closed' 10
 cmd coop leave
 expect 'coop: left the session' 10
 # Host this game made this world a co-op campaign: not the tests' world's.
