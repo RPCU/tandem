@@ -327,7 +327,10 @@ optical camo to a car of the host's street (parked within 50 m, else any
 within 90 m; another if that one became its own on the way), steals it
 (`TrafficClaim`) and drives it straight into the host's (`VehicleBump`).
 On the car run, and while it waits for it, a hit leaves a V at 1 health,
-never down (the street's fights downed every one before its car). A
+never down (the street's fights downed every one before its car); so
+does the turret race, the host's hold and a guest's turn till the host
+refused it (the NPCs a hostile guest's grenade and bursts woke downed
+one or the other before `TurretBusy`). A
 speedrunner downed and not revived within 8 s is out. A
 weak spot it breaks on a boss's proxy goes to the boss's owner
 (`WeakSpotHit`), and a netrunner's trace that ran to its end on our V too
