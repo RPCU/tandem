@@ -303,9 +303,10 @@ partner is at the wheel within 25 m, and asks the gunner seat
 (`GunnerRequest`, `GunnerAim`); the car run is a speedrunner's
 first pick once its partner is within 60 m (till then it wanders near,
 twelve times at most): the host gets in its car, out beside it at once,
-and waits 20 s at the wheel, a bump letting it go; a guest sprints under optical camo to a car
-of the host's street within 90 m, steals it (`TrafficClaim`) and drives it
-into the host's at 16 m/s, slowing in a tight turn (`VehicleBump`). A
+drives 60 m away from the NPCs near and waits 20 s at the wheel, a bump
+letting it go; a guest sprints under optical camo to a car of the host's
+street (parked within 50 m, else any within 90 m), steals it
+(`TrafficClaim`) and drives it straight into the host's (`VehicleBump`). A
 speedrunner downed and not revived within 8 s is out. A
 weak spot it breaks on a boss's proxy goes to the boss's owner
 (`WeakSpotHit`), and a netrunner's trace that ran to its end on our V too
