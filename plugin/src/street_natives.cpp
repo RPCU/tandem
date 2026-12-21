@@ -591,12 +591,15 @@ struct TandemTrafficRules : Red::IScriptable {
     return {o.x, o.y, o.z, 1.f};
   }
   static std::int32_t RoadblockPick(Red::Vector4 at, Red::Vector4 forward, Red::Vector4 origin,
-                                    Red::DynArray<Red::Vector4> points, float ahead) {
+                                    Red::DynArray<Red::Vector4> points, float ahead, float turn) {
     std::vector<proto::Vec3> spots;
     spots.reserve(points.size());
     for (const auto &point : points)
       spots.push_back(Flat(point));
-    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, ahead);
+    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, ahead, turn);
+  }
+  static float RoadblockTurn(Red::Vector4 before, Red::Vector4 now, float seconds) {
+    return traffic::RoadblockTurn(Flat(before), Flat(now), seconds);
   }
   static float RoadblockRetry() { return traffic::kRoadblockRetry; }
   static bool RoadblockFallback(std::int32_t missedRounds) {
@@ -766,6 +769,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(RoadblockAhead);
   RTTI_METHOD(RoadblockOrigin);
   RTTI_METHOD(RoadblockPick);
+  RTTI_METHOD(RoadblockTurn);
   RTTI_METHOD(RoadblockAcross);
   RTTI_METHOD(RoadblockLeft);
   RTTI_METHOD(RoadblockRetry);

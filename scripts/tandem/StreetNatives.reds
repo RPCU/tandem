@@ -230,7 +230,10 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func RoadblockDue(stage: Int32, mounted: Bool, starState: Int32, standing: Int32, limit: Int32, now: Float, next: Float) -> Bool
   public static native func RoadblockAhead(near: Float, far: Float, attempt: Int32) -> Float
   public static native func RoadblockOrigin(at: Vector4, forward: Vector4, ahead: Float) -> Vector4
-  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, ahead: Float) -> Int32
+  // turn: RoadblockTurn, degrees a second (0 unknown).
+  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, ahead: Float, turn: Float) -> Int32
+  // How fast that V's car turns: its forward `seconds` ago and now (0 unknown).
+  public static native func RoadblockTurn(before: Vector4, now: Vector4, seconds: Float) -> Float
   public static native func RoadblockAcross(forward: Vector4) -> Vector4
   public static native func RoadblockLeft(distance: Float, despawn: Float) -> Bool
   public static native func RoadblockRetry() -> Float

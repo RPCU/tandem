@@ -242,7 +242,12 @@ it does not (a proxy that does not count as a civilian there, research §13.34 q
     size 1, 16 places, `traffic::RoadblockRingMin`/`Max`: asked round the
     point ahead itself, drake-ave found none, 2026-12-20); the one ahead of the car
     (within 45 degrees of its forward, at least half the distance looked
-    ahead away) nearest that point (`traffic::RoadblockPick`). None found
+    ahead away) nearest that point (`traffic::RoadblockPick`); a car
+    turning 15 degrees a second or more since the round's previous try
+    (`traffic::RoadblockTurn`) has no way ahead, so any place far enough
+    is taken, the nearest to that distance (the mock's 12 m circle at
+    38 degrees a second had its two places off its forward round after
+    round, 2026-12-21; a miss logs each place's distance and angle). None found
     (the roads are known only as far as the host's world is streamed: 300 m
     found none, 2026-12-20): asked again at the next tick half as far ahead
     (40 m at the nearest, three tries), then a new round 10 s later

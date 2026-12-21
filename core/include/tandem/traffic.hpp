@@ -391,12 +391,23 @@ proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, f
 inline constexpr float kRoadblockSearch = 30.f;
 float RoadblockRingMin(float ahead);
 float RoadblockRingMax(float ahead);
+// How fast that V's car turns, in degrees a second: its forward at the
+// round's previous try (`before`, `seconds` ago) and now; 0 when unknown (no
+// try within kRoadblockTurnWindow).
+inline constexpr float kRoadblockTurnWindow = 2.f;
+float RoadblockTurn(const proto::Vec3 &before, const proto::Vec3 &now, float seconds);
 // Which place found: one ahead of that V (within 45 degrees of its car's
 // forward) at least half of `ahead` from it, the nearest to the origin; -1
-// when none is.
+// when none is. A car turning kRoadblockTurning degrees a second or more
+// (`turn`, RoadblockTurn) has no way ahead its forward says: any place at
+// least half of `ahead` away, the nearest to `ahead` from it (a V driving a
+// 12 m circle at 8 m/s, 38 degrees a second, had its two places of every
+// try off its forward, round after round, and the roadblock was the
+// fallback: police-host-roadblock 2026-12-21).
+inline constexpr float kRoadblockTurning = 15.f;
 std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
                            const proto::Vec3 &origin, std::span<const proto::Vec3> points,
-                           float ahead);
+                           float ahead, float turn = 0.f);
 // Every try found no place: asked again this many seconds later, from
 // where that V's car is then (the level's cooldown is for a roadblock
 // placed).
