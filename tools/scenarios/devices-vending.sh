@@ -5,11 +5,6 @@
 # device); the guest's copy is pair-devices-vending's.
 # Where: a vending machine 2 to 30 m from V (find_spot vending).
 # To look at: the machine's screen and lights dark when off, its broken look, lit again at the end.
-# A broken piece of a physical destruction node near the spot (a bin, a
-# barrel), held or put at its rest, keeps its collisions: its pieces
-# take their level's filter and a body's level cannot be read (props.md,
-# "Held"; the 2026-12-16 sweep failed on it). Not this test's subject.
-allow_fallback "prop held colliding"
 ensure host
 find_spot vending 2 30
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female

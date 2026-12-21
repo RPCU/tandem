@@ -101,6 +101,7 @@ constexpr std::string_view kOrder[] = {
     feature::kDissolve,
     feature::kVehicleTurretAim,
     feature::kRadioSongPosition,
+    feature::kPropFilters,
 };
 
 // Under g_lock: the entries in the summary's order.

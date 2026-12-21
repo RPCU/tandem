@@ -61,9 +61,11 @@ NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance);
 // (its simulation filter zero), so that held kinematic and put in place it
 // shoves and breaks nothing, itself included (props-guest 2026-12-05: a
 // held bag broke the box beside it, then itself at its rest); let go, it
-// has its node's own filter again. Held: call it once the body is
-// kinematic; let go: while it still is (research vehicles.md §13.234).
-// False: no such node body.
+// has the filter it had before again (read from its shapes, feature
+// `prop filters`, research devices.md §13.421; else its node's own). Held:
+// call it once the body is kinematic; let go: while it still is (research
+// vehicles.md §13.234). False: no such node body, or no filter known to
+// put back (left as it is).
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
 // Game thread: a node body given back dynamic sleeps where it was put (no
 // shove from what it lies on). Never on a kinematic body: PhysX sleeps and

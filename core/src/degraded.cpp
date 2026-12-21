@@ -336,6 +336,10 @@ constexpr Info kCatalogue[] = {
     {"npc hack lost", Degraded, Fallback,
      "an NPC's quickhack on our V came before our copy of that NPC, which did not come in time: "
      "not played"},
+    // engine/nodeprops.cpp: a held world node body's filter read before it is zeroed.
+    {"prop filters", Degraded, State,
+     "a held prop whose node names no filter of its own (dynamic debris, most pieces) keeps its "
+     "collisions: it may shove its neighbours"},
 };
 
 std::size_t OrderOf(std::string_view id) {

@@ -817,8 +817,9 @@ public class TandemPropSync extends ScriptableSystem {
   // Held kinematic, touching nothing: kinematic first, then its filter
   // zeroed (PhysX: a dynamic body's filter changes while it is in its
   // island; research vehicles.md §13.234).
-  // A world node whose own filter cannot be put back (a dynamic mesh or
-  // physical destruction node has none) keeps its collisions: held so it
+  // A world node's body whose filter is not known (its shapes' read off or
+  // failed, feature `prop filters`, and its node names none: a dynamic mesh
+  // node, most physical destruction nodes) keeps its collisions: held so it
   // may shove its neighbours, never zeroed for good (said once a node). A
   // placed entity keeps its own as before (no node by its name).
   private func Freeze(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
@@ -830,7 +831,7 @@ public class TandemPropSync extends ScriptableSystem {
       ArrayErase(this.m_collidingNodes, 0);
     }
     ArrayPush(this.m_collidingNodes, entity);
-    TandemDegraded.Fallback("prop held colliding", s"node \(TandemNative.EntityHex(entity)) (part \(part) first): no filter of its node's to put back");
+    TandemDegraded.Fallback("prop held colliding", s"node \(TandemNative.EntityHex(entity)) (part \(part) first): no filter of its own or its node's to put back");
   }
 
   // Given back: its node's own collisions while still kinematic, its own

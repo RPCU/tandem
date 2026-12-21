@@ -276,7 +276,7 @@ found through this table, each number once.
 | 13.396 | A quest's "unseen" condition reads a combat state (the host's V by default, or a named NPC), never detection; a guest's detection counts through the NPC it puts in combat | `story.md` |
 | 13.397 | A quest phase's class from its node classes: no signature holds (22 unlisted phases share a world phase's exact class set) | `story.md` |
 | 13.398 | A romance partner's contact from the journal's data: no field says so (the four keep every field at its default, as 130 others) | `story.md` |
-| 13.399 | A dynamic mesh node's body filter: no getter on the body, none on the node (per shape in its mesh's physics resource); the setter's property path (code 0x20 through the proxy's vtable +0x58) has a reader (+0x50, `0x1406b4190`) not proven to answer it | `devices.md` |
+| 13.399 | A dynamic mesh node's body filter: no getter on the body, none on the node (per shape in its mesh's physics resource); the setter's property path (code 0x20 through the proxy's vtable +0x58) has a reader (+0x50, `0x1406b4190`), answered by §13.421 | `devices.md` |
 | 13.400 | What lights a vehicle's brake and reverse lamps and its indicators (the drive update, the gearbox, the traffic's turn), its horn and doors | `vehicles.md` |
 | 13.401 | A vehicle's glass: the scripts' way to break a pane, none to read one | `vehicles.md` |
 | 13.402 | A car's radio is the game's station: song by name, no position | `vehicles.md` |
@@ -298,6 +298,7 @@ found through this table, each number once.
 | 13.418 | A radio station's songs are its own sounds: the station an emitter (vtable `0x1444EEF70`) whose sounds at +0x58 (count +0x64) hold each song's CName (+0x08) and playing id (+0x44); every sound posted by the exported `PostEvent` by id alone; the station list at `[[0x144FC5C20]+0xC8]+0xE0` | `vehicles.md` |
 | 13.419 | Other plugins' hooks on the functions tandem reads: RedHotTools hooks `WorldNodeInstance_Initialize`, audioware a sound's post, CET the script listeners; a hook's jump leaves the image, the code past it is the engine's (node props followed it and went off) | `re.md` |
 | 13.420 | A gig's own phases in the cooked graphs: one phase node per gig holds all its scenes (node path under its gig root, its resource), at most one output node per gig phase, mostly unconnected: refusing that subtree stops a gig done apart, no socket to choose | `story.md` |
+| 13.421 | A held body's own filter, read: the body property read (`0x1406b4190`) through any proxy class's +0x50 to an actor's read, code 0x19 its shape count, 0x20 a shape's `getSimulationFilterData` (PhysX 3.4 `PxShape` vtable +0xA8, 16 bytes through rdx, the setter's bytes as they lie) | `devices.md` |
 
 ## Top traps (one line each)
 
