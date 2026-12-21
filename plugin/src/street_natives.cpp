@@ -443,6 +443,10 @@ struct TandemTrafficRules : Red::IScriptable {
   static bool Paired(bool owns, float apart, bool claimed) {
     return traffic::Paired(owns, apart, claimed);
   }
+  static std::int32_t StreamedHeir(Red::DynArray<float> distances) {
+    const std::vector<float> d(distances.begin(), distances.end());
+    return traffic::StreamedHeir(d);
+  }
   static bool AdoptsOwn(float apart, bool claimed, bool parked) {
     return traffic::AdoptsOwn(apart, claimed, parked);
   }
@@ -738,6 +742,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(LeavesOneSided);
   RTTI_METHOD(Paired);
   RTTI_METHOD(AdoptsOwn);
+  RTTI_METHOD(StreamedHeir);
   RTTI_METHOD(PairMetres);
   RTTI_METHOD(OursStep);
   RTTI_METHOD(HoldAsked);

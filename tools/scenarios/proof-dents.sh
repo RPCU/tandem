@@ -4,9 +4,9 @@
 # The host's cars round the test field are ours; the command takes an
 # ordinary parked car of ours within 100 m (inside the 120 m sharing range:
 # nobody at its wheel, standing; a driven one its AI righted and drove on,
-# no dent, 2026-12-21), one in our view first (one thrown out of every view
-# left our world and the share before it landed, 2026-12-21), and throws it
-# over: the game dents it its own way.
+# no dent, 2026-12-21), only one in our view (our V turns to it first: one
+# thrown out of every view left our world and the share before it landed,
+# 2026-12-21), and throws it over: the game dents it its own way.
 ensure host
 partner_join
 pause 5 # settle: the test field's parked cars shared with the partner before one is thrown (no line says so)
@@ -41,9 +41,10 @@ twice=$(psince | twins)
 [ -z "$twice" ] || fail "a car at one spot not one body on the partner's game (its/ours, one record within 2.5 m): $twice"
 mark
 pmark
-cmd street crash 100
-expect 'street crash: car [0-9]+ ' 5
-car=$(since | grep -oE 'street crash: car [0-9]+' | tail -1 | awk '{ print $4 }')
+# One out of our view turns our V to it first and is asked for again (one
+# thrown out of every view left our world 5 s later, 16777544, 2026-12-21).
+await_report 8 'street crash: car [0-9]+ .* in our view: thrown over' street crash 100
+car=$(since | grep -oE 'street crash: car [0-9]+ .* in our view: thrown over' | tail -1 | awk '{ print $4 }')
 pause 6 # settle: time-based: the car lands and comes to rest (the dents come with each contact)
 gone=$(since | grep -oE "street: vehicle $car \S+ no longer shared: .*" | tail -1 || true)
 [ -z "$gone" ] || fail "car $car left the share after its throw (${gone##*shared: }), on neither game's list: $(since | grep -oE 'street crash: car .*' | tail -1)"

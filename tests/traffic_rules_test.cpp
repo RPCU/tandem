@@ -320,6 +320,12 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::AdoptsOwn(-1.f, false, true));                        // none there
   CHECK_FALSE(traffic::AdoptsOwn(0.f, true, true));                          // our V gets into it
   CHECK_FALSE(traffic::AdoptsOwn(0.f, false, false)); // driving past one parked
+  // A car of ours our world streamed out: to the nearest partner beside it.
+  CHECK(traffic::StreamedHeir(std::vector<float>{}) == -1);
+  CHECK(traffic::StreamedHeir(std::vector<float>{-1.f}) == -1); // its V not here
+  CHECK(traffic::StreamedHeir(std::vector<float>{traffic::kHeirMetres + 1.f}) == -1);
+  CHECK(traffic::StreamedHeir(std::vector<float>{traffic::kHeirMetres}) == 0);
+  CHECK(traffic::StreamedHeir(std::vector<float>{40.f, -1.f, 12.f, 30.f}) == 2);
   CHECK(traffic::OursStep(true, false, false, 50.0f, 150.0f) == traffic::Ours::Near);
   CHECK(traffic::OursStep(true, false, false, 50.1f, 150.0f) == traffic::Ours::Shared);
   CHECK(traffic::OursStep(true, false, false, 150.0f, 150.0f) == traffic::Ours::Shared);

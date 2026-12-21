@@ -189,6 +189,17 @@ bool Paired(bool owns, float apart, bool claimed);
 // unmarked, never goes: the owner's car stood still here while it was
 // driven off there). Not while our V gets into it (`claimed`).
 bool AdoptsOwn(float apart, bool claimed, bool parked);
+// A car of ours whose body left our world by itself (the population system
+// streamed it out, out of our view, or gave its entity to another car): the
+// partner whose V stands nearest, within kHeirMetres (regions::kKeep: where
+// an owner keeps its NPC) of where we last had it, runs it from now on (its
+// proxy body there stays, and the car with it); none: it goes for everyone
+// (TrafficGone). Gone with a partner beside it, its proxy vanished before
+// that partner's eyes (proof-dents, 2026-12-21: 16777544 thrown out of our
+// view, out of our world 5 s later). `distances`: each partner's V from
+// that spot (below 0: not here). The index, -1: none.
+inline constexpr float kHeirMetres = 80.f;
+std::int32_t StreamedHeir(std::span<const float> distances);
 // One of ours this round: dropped, shared (KeepsShared), or shared and within
 // kNearRange of a V (sent between two rounds too).
 enum class Ours : std::uint8_t { Drop = 0, Shared = 1, Near = 2 };

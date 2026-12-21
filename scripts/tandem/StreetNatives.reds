@@ -163,6 +163,7 @@ public native class TandemTrafficRules extends IScriptable {
   // game runs our area: ours leaves the share (`apart` below 0: none).
   public static native func Paired(owns: Bool, apart: Float, claimed: Bool) -> Bool
   public static native func AdoptsOwn(apart: Float, claimed: Bool, parked: Bool) -> Bool
+  public static native func StreamedHeir(distances: array<Float>) -> Int32
   public static native func PairMetres() -> Float
   public static native func OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32
   public static native func HoldAsked(away: Bool, known: Bool, remote: Bool) -> Bool

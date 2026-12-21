@@ -81,7 +81,10 @@ public class TandemCar {
   // Its body is our copy a session left, standing in our world already
   // (Reclaim): not dissolved in as it comes in sight.
   public let reclaimed: Bool;
-  // Proxies: where we last put it.
+  // Proxies: where we last put it. Ours: where we last said it stands, how
+  // it turned and moved (its last state, for HandsLost).
+  public let turn: Quaternion;
+  public let velocity: Vector4;
   public let x: Float;
   public let y: Float;
   public let z: Float;
@@ -1349,7 +1352,10 @@ public class TandemTraffic {
   // (test, street crash) a parked car (nobody at its wheel, standing)
   // thrown over on its side by a push under one flank: it lands on its roof
   // or its side, and the game dents it its own way
-  // (VehicleComponent.OnGridDestruction; proof-dents).
+  // (VehicleComponent.OnGridDestruction; proof-dents). Only one in our
+  // view: one out of it is turned to by our V instead, and asked for again
+  // (16777544 thrown out of our view left our world 5 s later, proof-dents
+  // 2026-12-21: the population system streams out what nobody sees).
   public func CrashNearest(within: Float) -> Void {
     let car = this.TestCarNear(within, "street crash", true);
     let best = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
@@ -1357,6 +1363,13 @@ public class TandemTraffic {
       return;
     }
     let at = best.GetWorldPosition();
+    if !TandemSummons.InView(this.m_game, best) {
+      let player = GetPlayer(this.m_game);
+      let here = player.GetWorldPosition();
+      GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, here, Vector4.ToRotation(Vector4.Normalize2D(at - here)));
+      TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), out of our view: our V turns to it, not thrown (ask again)");
+      return;
+    }
     let side = best.GetWorldRight();
     let mass = best.GetTotalMass();
     let impulse = new PhysicalImpulseEvent();
@@ -1369,8 +1382,7 @@ public class TandemTraffic {
     impulse.worldImpulse.Z = 8.0 * mass;
     best.PhysicsWakeUp();
     best.QueueEvent(impulse);
-    let seen = TandemSummons.InView(this.m_game, best) ? "in our view" : "out of our view";
-    TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(seen): thrown over");
+    TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), in our view: thrown over");
   }
 
   // (test, street blow) why a shared car is not one to blow up: 0 it is
@@ -2184,7 +2196,7 @@ public class TandemTraffic {
   // included): kept while near enough a V.
   private func ShareOurs(owns: Bool, away: Bool, entities: ref<DynamicEntitySystem>, pools: ref<StatPoolsSystem>, viewers: array<Vector4>, afoot: array<Vector4>) -> Void {
     for car in this.m_cars {
-      if car.mine {
+      if car.mine && !this.HandsLost(car) {
         car.seen = false;
         let body = TandemTraffic.Body(this.m_game, car.body);
         let range = TandemTrafficRules.KeepReach(TandemRaces.Racer(this.m_game, body));
@@ -2223,7 +2235,8 @@ public class TandemTraffic {
           this.Say(car, flags, pools);
           this.Yield(car, body, afoot);
           let signals = this.SignalsOf(car, body);
-          this.Send(car.id, body.GetWorldPosition(), body.GetWorldOrientation(), body.GetLinearVelocity(), signals);
+          this.Said(car, body);
+          this.Send(car.id, body.GetWorldPosition(), car.turn, car.velocity, signals);
           if step == 2 {
             ArrayPush(this.m_nearBodies, body);
             ArrayPush(this.m_nearIds, car.id);
@@ -2232,6 +2245,55 @@ public class TandemTraffic {
         }
       }
     }
+  }
+
+  // (ours) Its state as we say it: kept for HandsLost.
+  private func Said(car: ref<TandemCar>, body: ref<VehicleObject>) -> Void {
+    let at = body.GetWorldPosition();
+    car.x = at.X;
+    car.y = at.Y;
+    car.z = at.Z;
+    car.turn = body.GetWorldOrientation();
+    car.velocity = body.GetLinearVelocity();
+  }
+
+  // One of ours whose body left our world by itself (streamed out, out of
+  // our view; its entity another car's now), given as it last stood to the
+  // partner whose V is nearest it (traffic::StreamedHeir): its proxy there
+  // stays, the car with it, and here it is that game's from now on, its
+  // proxy body asked for as any other (CheckBody). Not one a player took.
+  // True when given.
+  private func HandsLost(car: ref<TandemCar>) -> Bool {
+    let body = TandemTraffic.Body(this.m_game, car.body);
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(body) && body.GetRecordID() == car.record || !IsDefined(system) || ArrayContains(this.m_taken, car.body) {
+      return false;
+    }
+    let at = Vector4(car.x, car.y, car.z, 1.0);
+    let others = system.PuppetPlayers();
+    let distances: array<Float>;
+    for other in others {
+      let puppet = system.PuppetOf(other);
+      let there = IsDefined(puppet) ? puppet.GetWorldPosition() : at;
+      ArrayPush(distances, IsDefined(puppet) ? Vector4.Distance(there, at) : -1.0);
+    }
+    let heir = TandemTrafficRules.StreamedHeir(distances);
+    if heir < 0 {
+      return false;
+    }
+    let to = others[heir];
+    TandemStreet.Give(car.id, to, at, car.turn, car.velocity, car.health, car.flags);
+    this.Unyield(car);
+    car.mine = false;
+    car.own = false;
+    car.held = false;
+    car.ready = false;
+    car.body = EntityID.FromHash(0ul);
+    car.goneSince = 0.0;
+    car.goneTries = 0;
+    this.m_given += 1;
+    TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours left our world by itself: handed to player \(to), its V \(distances[heir]) m off");
+    return true;
   }
 
   // New ones (Share), only where our game runs the area around our V (deep
@@ -2387,6 +2449,10 @@ public class TandemTraffic {
     known.health = 1.0;
     known.mine = true;
     known.seen = true;
+    known.x = at.X;
+    known.y = at.Y;
+    known.z = at.Z;
+    known.turn = vehicle.GetWorldOrientation();
     ArrayPush(this.m_cars, known);
     // A placed vehicle is named by its own id: the same in every game.
     let entity = EntityID.IsStatic(body) ? body : EntityID.FromHash(0ul);

@@ -94,6 +94,18 @@ public abstract class VmStubsTraffic {
     return parked && !claimed && apart >= 0.0 && apart <= 2.5;
   }
 
+  public static func TandemTrafficRules_StreamedHeir(distances: array<Float>) -> Int32 {
+    let best = -1;
+    let i = 0;
+    while i < ArraySize(distances) {
+      if distances[i] >= 0.0 && distances[i] <= 80.0 && (best < 0 || distances[i] < distances[best]) {
+        best = i;
+      }
+      i += 1;
+    }
+    return best;
+  }
+
   public static func TandemTrafficRules_PairMetres() -> Float {
     return 2.5;
   }
