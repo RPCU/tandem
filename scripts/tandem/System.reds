@@ -530,6 +530,12 @@ public class TandemSystem extends ScriptableSystem {
     let body = Equals(player.GetResolvedGenderName(), n"Male") ? 2 : 1;
     TandemNative.Log(s"in game, body \(body)");
     TandemNative.Start(body);
+    // Where our V is, at once: the tick that says it stands still behind the
+    // loading screen, and a host placed nowhere when a guest joins links it
+    // with everyone on a guess (regions.md, "A late joiner": a guest's own
+    // cars held back and removed until the host's first state), as is a
+    // guest placed nowhere for 2 s (sent once welcomed: net_thread.cpp).
+    TandemNative.SendLocalState(player.GetWorldPosition(), player.GetWorldOrientation(), Vector4(0.0, 0.0, 0.0, 0.0), 0, 0);
     this.m_inGame = true;
     this.m_joinSaid = "";
     this.m_hostFailSaid = false;

@@ -591,7 +591,13 @@ replaced. Twins of placed NPCs are merged at once (§3).
   its join and 3 of its cars spawned as proxies for 0.25 s, 2026-11-22).
   Still unplaced after 2 s (`Timing::placeWait`: a mock player standing
   nowhere), it is linked as any player whose position is unknown. In a
-  session where nobody is placed yet (tests) nobody waits. Its scripts do
+  session where nobody is placed yet (tests) nobody waits. So a game says
+  where its V is as its session begins (`BeginSession`), not at its first
+  tick, which stands still behind the loading screen: a host still loading
+  when a guest came linked it on a guess, and the guest's own cars were
+  held back and one removed until the host's first state (a mock host
+  placed nowhere, regions-corpse-part 2026-12-21). A guest's waits for the
+  Welcome (`net_thread.cpp`). Its scripts do
   not spawn a proxy farther than 250 m from their V.
 - **A link forms**: the newly linked player is sent the owner's NPC domain,
   as a late joiner. **A link breaks**: it is sent the set it still sees

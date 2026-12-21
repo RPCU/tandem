@@ -1673,7 +1673,10 @@ struct NetThread::Impl {
         pendingPose = pose;
         lastPoseUs = net::NowUs();
       }
-      if (pendingLocal || pendingPose) {
+      // (A guest's first state, said as the session began, waits for the
+      // Welcome: the endpoint drops one sent before it, and its game says
+      // nothing more behind the loading screen.)
+      if ((pendingLocal || pendingPose) && endpoint->IsJoined()) {
         const auto nowUs = net::NowUs();
         const bool poseLive = lastPoseUs && nowUs - lastPoseUs < 200'000;
         if ((pendingLocal && pendingPose) || (pendingLocal && !poseLive) ||
