@@ -3931,7 +3931,11 @@ public class TandemNpcs {
   }
 
   // (test) The nearest live proxy to a point that V may hit (the game
-  // ignores hits on friendly NPCs: FriendlyFireIgnored).
+  // ignores hits on friendly NPCs: FriendlyFireIgnored). One another game
+  // announced comes before one of ours it runs now: an NPC of ours its V's
+  // region took over (regions.md, kKeep and kTake) stood nearer than the
+  // partner's own, and the strike meant for those went to it
+  // (regions-meet, regions-npc-fight 2026-12-21).
   public func NearestProxy(at: Vector4) -> ref<ScriptedPuppet> {
     return this.NearestOf(at, false);
   }
@@ -3952,7 +3956,8 @@ public class TandemNpcs {
       let npc = this.ProxyBody(proxy.id) as ScriptedPuppet;
       if !proxy.dead && !(standing && proxy.down) && IsDefined(npc) && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Friendly) {
         let civilian = standing && (npc.IsCharacterCivilian() || npc.IsCrowd());
-        let distance = Vector4.Distance(npc.GetWorldPosition(), at) + (civilian ? 10000.0 : 0.0);
+        let ours = TandemRegions.Announcer(proxy.npc) == TandemNative.You();
+        let distance = Vector4.Distance(npc.GetWorldPosition(), at) + (civilian ? 10000.0 : 0.0) + (ours ? 5000.0 : 0.0);
         if distance < bestDistance {
           bestDistance = distance;
           best = npc;

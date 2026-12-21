@@ -75,6 +75,8 @@ public native class TandemRegions extends IScriptable {
   public static native func NewNpcId(you: Uint32) -> Uint32
   // Who runs an NPC of the session (0: not one of them).
   public static native func OwnerOf(npc: Uint32) -> Uint32
+  // The player whose game announced an NPC, whoever runs it now.
+  public static native func Announcer(npc: Uint32) -> Uint32
   // The players whose region meets ours: we show their NPCs, they show ours.
   public static native func IsLinked(player: Uint32) -> Bool
   public static native func Linked() -> array<Uint32>
