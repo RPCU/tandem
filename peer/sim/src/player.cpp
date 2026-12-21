@@ -396,6 +396,17 @@ std::optional<props::Key> SimV::NearProp(bool nodes) const {
   return best;
 }
 
+// Our turn at a field turret another V holds: our hands on it (refused while
+// the other holds it: TurretBusy from the host).
+void SimV::TurretTurn(const p::Vec3 &place, std::uint64_t entity, std::uint64_t nowUs,
+                      const Scene &scene, Outbox &out) {
+  Begin(Goal::Turret, nowUs, scene, out);
+  m_task.where = place;
+  m_task.entity = entity;
+  m_task.untilUs = nowUs + Seconds(2.f, 4.f) + WalkUs(place);
+  Hit("v.turret-turn");
+}
+
 std::optional<p::Vec3> SimV::NearTurret(const Scene &scene) const {
   std::optional<p::Vec3> free;
   for (const auto &place : FieldTurrets(m_config.start)) {
@@ -403,8 +414,15 @@ std::optional<p::Vec3> SimV::NearTurret(const Scene &scene) const {
       continue;
     if (devices::PlaceKey(place) == m_refusedTurret && m_lastUs < m_refusedUntilUs)
       continue; // refused it a moment ago
-    // Another V holds it: chaos goes for that one first (the host refuses it).
-    const bool held = scene.turrets.contains(devices::PlaceKey(place));
+    // Another V holds it (its hands heard, or its view on it): chaos goes
+    // for that one first (the host refuses it).
+    const auto key = devices::PlaceKey(place);
+    const bool held =
+        scene.turrets.contains(key) || std::ranges::any_of(scene.players, [&](const auto &entry) {
+          const auto &busy = entry.second.activity;
+          return busy.kind == p::ActivityKind::Remote && busy.device == key &&
+                 busy.entry == static_cast<std::uint32_t>(p::RemoteSort::Turret);
+        });
     if (held && m_persona.worstMoments)
       return place;
     if (!held && !free)
@@ -519,6 +537,15 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     Begin(Goal::Turret, nowUs, scene, out);
     m_turretRace = true;
     Hit("v.turret-race");
+    return;
+  }
+  // ...and a guest that heard the host's hands on it while busy (in a seat,
+  // a menu, a load): its turn is its next pick.
+  if (m_raceTurret && !m_turretAnswered && scene.self != scene.host && m_self.seat.vehicle == 0 &&
+      weights[static_cast<std::size_t>(Goal::Turret)] > 0.f) {
+    const auto [place, entity] = *m_raceTurret;
+    m_raceTurret.reset();
+    TurretTurn(place, entity, nowUs, scene, out);
     return;
   }
   // The car run (a V that lives in cars: speedrunner): its first pick once
@@ -2514,9 +2541,16 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           const bool free = onFoot && (idle || (race && m_task.goal != Goal::Turret) ||
                                        (m_persona.worstMoments && m_task.goal != Goal::Takedown &&
                                         m_task.goal != Goal::Turret));
-          if (!place || !free || m_persona.Weight(Goal::Turret) <= 0.f ||
+          // (The race's from 100 m; one heard busy, kept for our next pick.)
+          if (!place || m_persona.Weight(Goal::Turret) <= 0.f ||
               (e.hands.entity == m_refusedTurret && nowUs < m_refusedUntilUs) ||
-              Distance(*place, m_body.position) > 50.f)
+              Distance(*place, m_body.position) > (race ? 100.f : 50.f))
+            return;
+          if (race && !free) {
+            m_raceTurret = {*place, e.hands.entity};
+            return;
+          }
+          if (!free)
             return;
           if (!race) {
             if (nowUs < m_turnUs)
@@ -2525,12 +2559,9 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             if (!m_persona.worstMoments && !m_random.Chance(0.5))
               return;
           }
+          m_raceTurret.reset();
           Finish(nowUs, out);
-          Begin(Goal::Turret, nowUs, scene, out);
-          m_task.where = *place;
-          m_task.entity = e.hands.entity;
-          m_task.untilUs = nowUs + Seconds(2.f, 4.f) + WalkUs(*place);
-          Hit("v.turret-turn");
+          TurretTurn(*place, e.hands.entity, nowUs, scene, out);
         } else if constexpr (std::is_same_v<E, events::PropsMoved>) {
           // Another game's moving props: our instances held to its word.
           for (const auto &entry : e.states.props) {

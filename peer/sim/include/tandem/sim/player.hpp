@@ -140,6 +140,8 @@ private:
   proto::Race RaceWord(proto::RaceKind kind) const;
   std::optional<props::Key> NearProp(bool nodes = false) const; // nodes: a world node's body
   std::optional<proto::Vec3> NearTurret(const Scene &scene) const;
+  void TurretTurn(const proto::Vec3 &place, std::uint64_t entity, std::uint64_t nowUs,
+                  const Scene &scene, Outbox &out);
   std::uint64_t Seconds(float low, float high);
   std::uint64_t WalkUs(const proto::Vec3 &to) const;
   void Hit(std::string_view feature) {
@@ -222,8 +224,9 @@ private:
   bool m_rodeOnce{};            // a guest's first ride (Pick)...
   bool m_firstRide{};           // ...now: the gunner seat asked
   bool m_turretRace{};          // ...and run now: its turret held a while in real time
-  bool m_turretAnswered{};      // a guest's: the race run (the host refused us once)
-  bool m_heardOpenWorld{};      // the host's first word on its open world came
+  std::optional<std::pair<proto::Vec3, std::uint64_t>> m_raceTurret; // heard busy: next pick
+  bool m_turretAnswered{}; // a guest's: the race run (the host refused us once)
+  bool m_heardOpenWorld{}; // the host's first word on its open world came
   // Vehicles (vehicle-combat.md, traffic.md): our car's damage as its owner
   // game keeps it, our weapons in it, the gunner seat we hold in another's,
   // the shared vehicle we claimed, when we last bumped, rammed or hit.
