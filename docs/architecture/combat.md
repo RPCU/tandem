@@ -83,8 +83,15 @@
   the host's; the finisher a broken guard opens is offered by the host's
   `PoiseBroken` cue to whoever broke it, Reactions.reds), each
   dismemberment the host's NPC gets (`DismembermentComponent
-.RequestDismemberment`, wrapped: `NpcWound`, cut the same on every proxy;
-  a proxy's own are suppressed), and a knock-out (`NpcGone` reason 3: the
+.RequestDismemberment`, wrapped: `NpcWound`, one per whole limb, part of
+  a limb a `limb cut unshared` fallback; a proxy's own are suppressed,
+  so only the owner cuts. The owner cuts in the frame it kills, before its
+  death animation or ragdoll, and says the death on its next sweep: a
+  proxy keeps each cut (`TandemNpcProxy.wounds`) and puts it on a live
+  body with its death, in the frame of its `Kill` (0.5 s at most,
+  `TandemOutcomes.ShowWounds`), on a dead or down one at once, on a body
+  made later (a late one, `Rebody`) when it comes; the engine picks the
+  joint of a limb's cut on each game, research `combat.md` §13.431), and a knock-out (`NpcGone` reason 3: the
   proxy is made unconscious and ragdolls, still a target; its XP queue is
   paid; a takedown still playing on it lays it down itself; its later
   death, disposal, a defeat that is no knock-out: npcs.md, "Outcomes").

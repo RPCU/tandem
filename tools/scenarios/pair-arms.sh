@@ -57,6 +57,9 @@ arm_pair() {
   # non-lethal (a gorilla arm's, a bleed tick's: NPCPuppet.OnPotentialDeath).
   expect 'npcs: [0-9]+ (died \(killer: player ([2-9]|[1-9][0-9]+)\)|knocked out \(by player ([2-9]|[1-9][0-9]+)\))' 30
   note "$name: $(psince | grep -cE "combat: status effect $RECORD on proxy [0-9]+ sent to its owner") status effect(s) sent, $(since | grep -cE "a guest's one-punch slow motion kept off our V") one-punch slow motion(s) kept off our V"
+  # The owner's cuts on the partner's copy, and the ragdoll bodies each
+  # game's body lost (research combat.md §13.431: the engine picks the joint).
+  note "$name: cuts $(since | grep -oE "outcomes: [0-9]+ loses part [0-9]+" | tr '\n' ' ')/ on the copy $(psince | grep -oE "outcomes: proxy [0-9]+'s body cut as its owner's: .*" | tr '\n' ' ')"
 }
 mkdir -p "$out"
 arm_pair mantis Items.MantisBlades Cyb_MantisBlades

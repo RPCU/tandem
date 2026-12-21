@@ -111,6 +111,8 @@ constexpr Info kCatalogue[] = {
      "twin, its death not kept"},
     {"corpse pose", Degraded, Fallback,
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
+    {"limb cut unshared", Degraded, Fallback,
+     "an NPC's cut was not of whole limbs: its copies keep the bodies it lost"},
     {"body incomplete", Degraded, Fallback,
      "a puppet's body misses a part of its donor's or our V's (it glides, NPCs do not see it, or "
      "our NPCs walk through it)"},
