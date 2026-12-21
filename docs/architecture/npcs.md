@@ -326,7 +326,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   `Defeated` status rewards its killer, `HandleDefeated`) and stands again
   as a new body when it gets up. The owner says the player whose hit of the
   last 8 s left it defeated (`npcs: N lies defeated (by player P)`,
-  `DefeatedBy`: vanilla names a killer only on a death) to the games that
+  `DefeatedBy`: vanilla names a killer only on a death; a death naming no
+  V is the same latest hit's, ours too, `npcs::KillerOf`: pair-car-gunfight's
+  ganger died in the street naming none, 2026-12-21) to the games that
   show it (`NpcDefeat`, protocol 46, a one-shot, never kept): vanilla pays
   a defeat only to the game's own V (`RewardKiller`), so that player's
   game pays it as its own (the neutralize event: the crosshair's mark and

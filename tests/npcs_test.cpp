@@ -368,6 +368,25 @@ TEST_CASE(
   CHECK_FALSE(npcs::CorpseNear(false, 1.0f));
 }
 
+TEST_CASE("npcs: whose kill it is, our V's own last hit counting as a guest's") {
+  // The game names our V: ours, unless a guest hit it after our V did.
+  CHECK(npcs::KillerOf(1, true, 1, 0, 0.f, 2.f) == 1);
+  CHECK(npcs::KillerOf(1, true, 1, 7, 1.f, 2.f) == 7);
+  CHECK(npcs::KillerOf(1, true, 1, 7, 3.f, 2.f) == 1);
+  CHECK(npcs::KillerOf(1, true, 1, 7, 1.f, -1.f) == 7);
+  CHECK(npcs::KillerOf(1, true, 1, 7, npcs::kKillCredit, -1.f) == 1);
+  // Another V's puppet named: that V.
+  CHECK(npcs::KillerOf(7, false, 1, 0, 0.f, 0.5f) == 7);
+  // None named (a car, a fall): the latest hit of the last 8 s. Our V's
+  // shots from the car, then the ragdoll's death (pair-car-gunfight).
+  CHECK(npcs::KillerOf(0, false, 1, 0, 0.f, 0.5f) == 1);
+  CHECK(npcs::KillerOf(0, false, 1, 7, 0.2f, 0.5f) == 7);
+  CHECK(npcs::KillerOf(0, false, 1, 7, 2.f, 0.5f) == 1);
+  CHECK(npcs::KillerOf(0, false, 1, 7, 2.f, -1.f) == 7);
+  CHECK(npcs::KillerOf(0, false, 1, 0, 0.f, npcs::kKillCredit) == 0);
+  CHECK(npcs::KillerOf(0, false, 1, 7, 9.f, -1.f) == 0);
+}
+
 TEST_CASE("npcs: a hand-over out is refused for what must stay, and says whom it fights") {
   CHECK_FALSE(npcs::GiveRefused(false, false, false, false, false, false, false, false));
   for (int i = 0; i < 8; ++i) {

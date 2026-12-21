@@ -338,6 +338,9 @@ public class TandemNpcs {
   // Our player id in the session, and the game time (Tick).
   private let m_you: Uint32;
   private let m_now: Float;
+  // The body whose melee hit last landed on our V, and when (LastMeleeBy).
+  private let m_meleeBy: EntityID;
+  private let m_meleeAt: Float;
   // The attack records other games named that ours lacks, each logged once
   // a session (Combat.reds AttackRecord).
   private let m_standIns: array<TweakDBID>;
@@ -683,9 +686,20 @@ public class TandemNpcs {
     }
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let id = Cast<StatsObjectID>(v.GetEntityID());
+    this.m_meleeBy = attacker.GetEntityID();
+    this.m_meleeAt = this.m_now;
     let angle = Vector4.GetAngleBetween(attacker.GetWorldForward(), v.GetWorldForward());
     let away = Vector4.Distance(attacker.GetWorldPosition(), v.GetWorldPosition());
     TandemNative.LogDebug(s"npcs: npc \(TandemCombat.ProxyNpc(this.m_game, attacker))'s melee hit lands on our V: blocking \(stats.GetStatValue(id, gamedataStatType.IsBlocking)), parrying \(stats.GetStatValue(id, gamedataStatType.IsDeflecting)), facing \(angle) degrees from its proxy's (defended above 135), the proxy \(away) m off");
+  }
+
+  // The body whose melee hit last landed on our V (NoteMeleeLanding), if
+  // within `seconds` (the test pilot's `target attacker`).
+  public func LastMeleeBy(seconds: Float) -> EntityID {
+    if !EntityID.IsDefined(this.m_meleeBy) || this.m_now - this.m_meleeAt > seconds {
+      return EntityID.FromHash(0ul);
+    }
+    return this.m_meleeBy;
   }
 
   // Guest: the host's NPCs' hits on our V queued in our damage system
@@ -2222,10 +2236,12 @@ public class TandemNpcs {
     if IsDefined(this.m_bosses) {
       this.m_bosses.DeathTold(known.npc);
     }
-    // A guest's kill we helped with: our share of the skill XP is
-    // paid as a guest's is (Die), and does not stay queued in our
-    // save (the game only pays it on our own kill).
-    if killer != this.m_you {
+    // A guest's kill we helped with, or ours the game named nobody for:
+    // our share of the skill XP is paid as a guest's is (Die), and does not
+    // stay queued in our save (the game only pays it on a kill it names
+    // our V for).
+    let named = body.GetKiller() as GameObject;
+    if killer != this.m_you || !IsDefined(named) || named != player {
       this.PayAssist(player, known.id);
     }
     // Its quest and important items reach the guests' corpses (Loot.reds).
@@ -2623,10 +2639,8 @@ public class TandemNpcs {
     return mask;
   }
 
-  // The player whose hit killed it: the game's killer when it is a V, else
-  // the last guest who hit it in the last three seconds, else none.
   // Host: a player acted on this NPC (Takedowns.reds): its killer if it
-  // dies within three seconds and the game names none.
+  // dies within KillerOf's time and the game names no V.
   public func NoteActor(npc: Uint32, player: Uint32) -> Void {
     let known = this.FindNpc(npc);
     if IsDefined(known) {
@@ -2635,35 +2649,27 @@ public class TandemNpcs {
     }
   }
 
+  // The player whose hit killed it (npcs::KillerOf): the V the game names
+  // (a guest whose hit came after our V's when it names ours), else the
+  // latest hit of the last 8 s, a guest's or our V's, else none.
   private func KillerOf(body: ref<ScriptedPuppet>, known: ref<TandemNpcKnown>, player: ref<GameObject>) -> Uint32 {
     let killer = body.GetKiller() as GameObject;
-    if IsDefined(killer) {
-      if killer == player {
-        // The game names our V for deaths it cannot place (a guest's
-        // takedown or strike finished it): a guest's hit after our V's last
-        // one is the kill.
-        if known.lastHitBy != 0u && this.m_now - known.lastHitAt < 8.0 && known.lastHitAt > known.lastOwnHitAt {
-          return known.lastHitBy;
-        }
-        return this.m_you;
-      }
+    let ours = IsDefined(killer) && killer == player;
+    let named = 0u;
+    if IsDefined(killer) && !ours {
       let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
-      let who = IsDefined(system) ? system.PlayerOfPuppet(killer.GetEntityID()) : 0u;
-      if who != 0u {
-        return who;
-      }
+      named = IsDefined(system) ? system.PlayerOfPuppet(killer.GetEntityID()) : 0u;
     }
-    return known.lastHitBy != 0u && this.m_now - known.lastHitAt < 8.0 ? known.lastHitBy : 0u;
+    let ownAgo = known.lastOwnHitAt > 0.0 ? this.m_now - known.lastOwnHitAt : -1.0;
+    return TandemNpcRules.KillerOf(named, ours, this.m_you, known.lastHitBy, this.m_now - known.lastHitAt, ownAgo);
   }
 
   // The player whose hit left it defeated (vanilla names a killer only on a
   // death, NPCPuppet.OnDeath): the latest hit of the last 8 s, a guest's
   // or our V's, as KillerOf; 0 when none (a car, a fall).
   private func DefeatedBy(known: ref<TandemNpcKnown>) -> Uint32 {
-    if known.lastHitBy != 0u && this.m_now - known.lastHitAt < 8.0 && known.lastHitAt > known.lastOwnHitAt {
-      return known.lastHitBy;
-    }
-    return known.lastOwnHitAt > 0.0 && this.m_now - known.lastOwnHitAt < 8.0 ? this.m_you : 0u;
+    let ownAgo = known.lastOwnHitAt > 0.0 ? this.m_now - known.lastOwnHitAt : -1.0;
+    return TandemNpcRules.KillerOf(0u, false, this.m_you, known.lastHitBy, this.m_now - known.lastHitAt, ownAgo);
   }
 
   // The defeat's reward is its player's game's: vanilla pays a defeat's
