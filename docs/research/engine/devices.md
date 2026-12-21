@@ -1288,6 +1288,14 @@ over 12 m … from VendingMachine, 1 investigation point(s)`), both host
   ticket (`Tickets.Investigate`) already picks its walker:
   `ListInvestigators` lists every NPC of ours again, as the hover does.
   [2.5-verified] for the runs; why a path fails from a spot [unverified]
+- **The partner's crowd behind ours.** Its two stood 11 m out on the
+  partner's V's side, 1 m from ours, so 3 m behind the host's crowd (8 m
+  out), whose NPCs stand there as proxies, in the lane to the stim source.
+  Its walk failed in every logged run (074113, 101916, 123501, guest-102109,
+  guest-123643: pathfinding failed, 0.12 m moved), with one or both of the
+  squad listed, while the host's crowd, nothing ahead of it, walked in 2 of 5. `device crowd` takes a start turn (`TURN`); both scenarios stand the
+  partner's crowd 8 m out, 90° round from ours. [2.5-verified] for the
+  runs; the proxies as the lane's blockers [inferred]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the
