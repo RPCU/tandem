@@ -660,11 +660,16 @@ public class TandemCorpses {
     let npcs = system.NpcsSync();
     let kept: array<ref<TandemCorpseBleed>>;
     for bleed in this.m_bleeding {
-      let body = IsDefined(npcs) ? GameInstance.FindEntityByID(this.m_game, npcs.ProxyEntity(bleed.npc)) as ScriptedPuppet : null;
+      // (Its proxy's body as the proxy finds it: one not attached yet is
+      // the DynamicEntitySystem's only, research engine/vehicles.md §13.417.)
+      let body = IsDefined(npcs) ? npcs.ProxyBody(npcs.ProxyEntity(bleed.npc)) as ScriptedPuppet : null;
       let shown = this.ShownOf(bleed.npc);
       let waited = now - bleed.diedAt;
       if !IsDefined(body) || waited < 0.0 {
         // Gone (its pool with it), or a clock gone back.
+        TandemNative.LogDebug(s"corpse: proxy \(bleed.npc) bleeds no more: \(IsDefined(body) ? "the clock went back" : "its body went")");
+      } else if !body.IsAttached() {
+        ArrayPush(kept, bleed);
       } else if (IsDefined(shown) && shown.measured) || (!IsDefined(shown) && waited >= TandemCorpses.PoolWait()) || waited >= TandemCorpses.PoolWaitLaid() {
         this.Pool(bleed, body, shown);
       } else {

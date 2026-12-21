@@ -1828,6 +1828,13 @@ transform)` (final.reds 2.51:127301; native on `entSlotComponent`) on
   [2.51-offline]
 - **In tandem**, `TandemTraffic.Drive` takes a proxy's body only once it
   is attached (`Traffic.reds`).
+- **`FindEntityByID` does not find such a body yet**: a proxy killed as
+  its body came (`GetEntity` had it, 0.2 s after its spawn) took its
+  `Kill` and ragdolled, but the blood pool queued for it then, looked up
+  by `FindEntityByID` on the next tick, was dropped as gone (corpse-rest,
+  2026-12-21; no pool line in 9 s). A proxy's owed death and its pool
+  now wait for `IsAttached` (`Npcs.reds` `LiesDown`, `Corpses.reds`
+  `TickBleeding`). [inferred]
 
 ### 13.432 Passenger combat's `GameplayRestriction.Firearms` (tags `Firearms`, `NoGrenadeOrGadget`: firearms only) outlives a forced exit: `CombatEvents` has no `OnForcedExit`, and the base one's `SetVehicleStatusEffects(false)` skips it (2026-12-21, `final-2.50.reds`; the 2.51 TweakDB read with `tools/archive/tweakdb.py`; pair-arms after pair-car-gunfight-guest, 2026-12-21 15:43, logs read; not run)
 

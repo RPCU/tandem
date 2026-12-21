@@ -3030,13 +3030,19 @@ public class TandemNpcs {
   // as KnockOut lays one. A dead proxy's body is a corpse: one that came
   // after its death (Die) dies now (corpse-rest 2026-12-21: such a body
   // stood under our controller, unkilled, no pool, until its lay ragdolled
-  // it).
+  // it). It dies once attached: DynamicEntitySystem.GetEntity hands out a
+  // body still short of its attach (research engine/vehicles.md §13.417,
+  // "Entity attach"), which FindEntityByID does not find yet: its pool,
+  // queued then, was dropped as gone (corpse-rest 2026-12-21).
   private func LiesDown(proxy: ref<TandemNpcProxy>, npc: ref<ScriptedPuppet>, now: Float) -> Bool {
     if !IsDefined(npc) || (!proxy.dead && !proxy.down) {
       return false;
     }
     if !proxy.dead {
       this.LayDown(proxy, npc, now);
+      return true;
+    }
+    if proxy.deathOwed && !npc.IsAttached() {
       return true;
     }
     proxy.ready = true;

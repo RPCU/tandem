@@ -429,7 +429,8 @@ and apply, research `engine/presence.md` §13.162).
   §13.203 (b29 to b32), a body off screen or far never got one: 19 of 24
   forced bodies (4 to 94 m from V) fell back, in corpse-rest, soak, boss
   and police scenarios.
-- **Its blood pool** (built 2026-12-11, not run in game): the game's own,
+- **Its blood pool** (built 2026-12-11; seen in game 2026-12-21,
+  regions-corpse-part and pair-car-gunfight): the game's own,
   the death task's `BloodPuddleEvent` (3 s after a death, under the Chest
   slot), which a brain-off copy never runs. A copy that dies by its
   owner's word (`Npcs.reds` `Die`) has its own turned off
@@ -439,7 +440,11 @@ and apply, research `engine/presence.md` §13.162).
   (`TandemCorpses.Bleeds`, `corpse: proxy N bleeds …`; research §13.315). So the pool spreads
   under the body where the owner's lies (parity.md row 6).
   A copy dead here already when its owner's word comes is queued all the
-  same (the handler spreads one pool once).
+  same (the handler spreads one pool once). One whose body comes after
+  its death dies once that body is attached (`LiesDown`), and a queued
+  pool waits for the attach: `DynamicEntitySystem.GetEntity` hands out a
+  body before it (research §13.417), which `FindEntityByID` does not find,
+  and its pool was dropped as gone (corpse-rest 2026-12-21).
   **A takedown's** (built 2026-12-14, protocol 49, not run in game):
   vanilla turns the pool off on a takedown's target only on the game that
   plays it (`DefeatTarget`, final-2.51.reds 284388:
