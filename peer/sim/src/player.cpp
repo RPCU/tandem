@@ -780,7 +780,7 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
     lasts(20.f, 35.f);
     // A parked one first: a car on the move is seldom caught on foot. (The
     // car run's from farther: Pick.)
-    const auto *car = NearCar(scene, m_carRun ? 90.f : 60.f, true);
+    const auto *car = NearCar(scene, m_carRun ? 50.f : 60.f, true);
     if (!car)
       car = NearCar(scene, m_carRun ? 90.f : 40.f);
     m_task.entity = car ? car->id : 0;
@@ -1200,11 +1200,31 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       task.step = -1;
     }
     // At the wheel: now and then a street race, someone near to race. The
-    // car run's host waits there for its partner's car (a bump lets it go).
-    if (task.step == -1 && m_carRun)
-      m_brakedUntilUs = nowUs + 20 * kSecond;
-    else if (task.step == -1 && m_random.Chance(0.35))
+    // car run's host drives 60 m out of the street's fights (away from the
+    // NPCs near), then waits 20 s for its partner's car (a bump lets it go).
+    if (task.step == -1 && m_carRun) {
+      p::Vec3 sum{};
+      int near = 0;
+      for (const auto &[id, seen] : scene.npcs)
+        if (seen.live && !seen.dead && Distance(seen.position, m_car->position) < 60.f) {
+          sum = sum + seen.position;
+          ++near;
+        }
+      float yaw = m_car->yaw;
+      if (near > 0)
+        yaw = YawTo(sum * (1.f / static_cast<float>(near)), m_car->position);
+      m_goalAt = m_car->position + Forward(yaw) * 60.f;
+      task.step = 5;
+      task.nextUs = nowUs + 8 * kSecond;
+    } else if (task.step == -1 && m_random.Chance(0.35)) {
       StartRace(nowUs, scene, out);
+    }
+    if (task.step == 5 && (Distance(m_car->position, m_goalAt) < 6.f || nowUs >= task.nextUs)) {
+      m_brakedUntilUs = nowUs + 20 * kSecond;
+      task.step = 6;
+    }
+    if (task.step >= 5)
+      break;
     if (task.step < 0 || Distance(m_car->position, m_goalAt) < 6.f) {
       task.step = 0;
       const float angle = m_random.Between(0.f, 2.f * kPi);
@@ -1925,14 +1945,12 @@ void SimV::Move(float dt, const Scene &scene) {
     const bool braked = m_lastUs < m_brakedUntilUs;
     const float want = YawTo(car.position, m_goalAt);
     const float turn = std::remainder(want - car.yaw, 2.f * kPi);
-    // The car run's chase slows in a tight turn: it never circles its mark.
-    const bool tight = m_carRun && m_task.goal == Goal::Steal && std::abs(turn) > 0.8f;
-    const float target = braked                                   ? 0.f
-                         : tight                                  ? 4.f
-                         : m_carRun && m_task.goal == Goal::Steal ? 16.f
-                                                                  : 12.f;
+    const float target = braked ? 0.f : 12.f;
     m_carSpeed += std::clamp(target - m_carSpeed, -8.f * dt, 4.f * dt);
-    car.yaw += std::clamp(turn, -0.8f * dt, 0.8f * dt);
+    if (m_carRun && m_task.goal == Goal::Steal && m_task.step == 2)
+      car.yaw = want; // the car run's chase heads straight at its mark
+    else
+      car.yaw += std::clamp(turn, -0.8f * dt, 0.8f * dt);
     car.velocity = Forward(car.yaw) * m_carSpeed;
     car.position = car.position + car.velocity * dt;
     m_body.position = car.position;
