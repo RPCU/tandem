@@ -390,6 +390,31 @@ TEST_CASE("a boss's pair: its owner decides the blows, our V leaves it with the 
   CHECK_FALSE(combat::LeavesPair(5.f, true, false, false));
 }
 
+TEST_CASE("the owner's half of a pair ends once that V's game is done with it") {
+  using combat::PairEnd;
+  // Held: the V in its half, up, within the longest pair.
+  CHECK(combat::OwnersPairEnd(5.f, true, true, true, true) == PairEnd::Holds);
+  // Its half may begin after ours (1.4 s, boss-cerberus 2026-12-21).
+  CHECK(combat::OwnersPairEnd(combat::kPairJoin, true, true, false, false) == PairEnd::Holds);
+  CHECK(combat::OwnersPairEnd(combat::kPairJoin + 0.01f, true, true, false, false) ==
+        PairEnd::NeverJoined);
+  // The pair's last blow put that V out: at once.
+  CHECK(combat::OwnersPairEnd(4.8f, true, false, true, false) == PairEnd::VictimDown);
+  CHECK(combat::OwnersPairEnd(0.f, true, false, false, false) == PairEnd::VictimDown);
+  // Out of its half after it was in it, past the grace.
+  CHECK(combat::OwnersPairEnd(combat::kPairGrace + 0.01f, true, true, true, false) ==
+        PairEnd::VictimLeft);
+  CHECK(combat::OwnersPairEnd(combat::kPairGrace, true, true, true, false) == PairEnd::Holds);
+  // Past the longest pair.
+  CHECK(combat::OwnersPairEnd(combat::kPairMax + 0.01f, true, true, true, true) ==
+        PairEnd::TooLong);
+  // Our NPC out by itself (after the grace: its word that it went in comes
+  // a tick late): over, nothing to take it out of.
+  CHECK(combat::OwnersPairEnd(combat::kPairGrace + 0.01f, false, false, true, true) ==
+        PairEnd::NpcOut);
+  CHECK(combat::OwnersPairEnd(0.5f, false, true, false, false) == PairEnd::Holds);
+}
+
 TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {
   // The boss's grab blows while our V is held in its workspot (boss-animals).
   CHECK(combat::KeepsProxyHit(true, true));

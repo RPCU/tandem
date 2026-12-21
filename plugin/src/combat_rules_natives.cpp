@@ -124,6 +124,13 @@ struct TandemCombatRules : Red::IScriptable {
   static bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot) {
     return combat::LeavesPair(age, up, ownerDecided, ownerInWorkspot);
   }
+  // Owner: how our NPC's half of a pair with a puppet ends now
+  // (combat::OwnersPairEnd, as its PairEnd).
+  static std::int32_t OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp,
+                                    bool victimWasInHalf, bool victimInHalf) {
+    return static_cast<std::int32_t>(
+        combat::OwnersPairEnd(age, npcInWorkspot, victimUp, victimWasInHalf, victimInHalf));
+  }
   // A stage of a proxy's own hit run here (combat::RunsProxyHitStage): 0
   // damage, 1 hit reaction, 2 status effects and returned damage.
   static bool RunsProxyHitStage(std::int32_t stage, bool onOurV, bool ourVGrabbed, bool defended) {
@@ -193,6 +200,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(KeepsPairBlow);
   RTTI_METHOD(PairBlow);
   RTTI_METHOD(LeavesPair);
+  RTTI_METHOD(OwnersPairEnd);
   RTTI_METHOD(RunsProxyHitStage);
   RTTI_METHOD(ReportOf);
   RTTI_METHOD(ForwardsEffectOf);

@@ -37,6 +37,9 @@ public class TandemGrabs {
   private let m_heldPuppet: array<EntityID>;
   private let m_heldBy: array<EntityID>;
   private let m_heldSince: array<Float>;
+  // Each pair's V seen in its half on its game (Activities Busy): written
+  // on the tick (EndPairs), read there only.
+  private let m_heldHalf: array<Bool>;
   // A grab its owner decided, made by our proxy at our V: watched until our
   // V is in its half (any workspot), until m_watchUntil.
   private let m_watchNpc: Uint32;
@@ -71,12 +74,14 @@ public class TandemGrabs {
     ArrayResize(this.m_heldPuppet, TandemGrabs.HeldSlots());
     ArrayResize(this.m_heldBy, TandemGrabs.HeldSlots());
     ArrayResize(this.m_heldSince, TandemGrabs.HeldSlots());
+    ArrayResize(this.m_heldHalf, TandemGrabs.HeldSlots());
     let none = EntityID.FromHash(0ul);
     let i = 0;
     while i < ArraySize(this.m_heldPuppet) {
       this.m_heldPuppet[i] = none;
       this.m_heldBy[i] = none;
       this.m_heldSince[i] = 0.0;
+      this.m_heldHalf[i] = false;
       i += 1;
     }
     if !this.m_ownerGrab {
@@ -113,7 +118,7 @@ public class TandemGrabs {
       i -= 1;
     }
     this.Disarm(system, now);
-    this.EndPairs(now);
+    this.EndPairs(system, now);
     this.Watched(system, now);
   }
 
@@ -252,28 +257,54 @@ public class TandemGrabs {
     this.m_heldPuppet[pick] = puppet;
     this.m_heldBy[pick] = npc;
     this.m_heldSince[pick] = now;
+    this.m_heldHalf[pick] = false;
   }
 
-  // A pair is over once our boss is out of its workspot (after a second),
-  // or past HeldSeconds().
-  private func EndPairs(now: Float) -> Void {
+  // A pair is over once our boss is out of its workspot, or once the
+  // puppet's game is done with it (combat::OwnersPairEnd: that V down or
+  // out, out of its half, its half never begun, past HeldSeconds()): our
+  // boss then taken out of its half, the workspot's own way out. Left in
+  // it, Cerberus stood 28-37 s in its finisher after the partner's V was
+  // out, its senses off, so the partner put by it was never seen
+  // (boss-cerberus 2026-12-21).
+  // script logic: it gathers the engine's word (the workspot, the puppet's
+  // player's life and activity) for combat::OwnersPairEnd, and acts.
+  private func EndPairs(system: ref<TandemSystem>, now: Float) -> Void {
     let spots = GameInstance.GetWorkspotSystem(this.m_game);
     let none = EntityID.FromHash(0ul);
+    let activities = system.Activities();
     let i = 0;
     while i < ArraySize(this.m_heldSince) {
       if this.m_heldSince[i] > 0.0 {
         let age = now - this.m_heldSince[i];
         let npc = GameInstance.FindEntityByID(this.m_game, this.m_heldBy[i]) as GameObject;
-        let out = !IsDefined(npc) || !spots.IsActorInWorkspot(npc);
-        if age > TandemGrabs.HeldSeconds() || (age > 1.0 && out) {
-          TandemNative.LogDebug(s"grabs: our npc's pair with a puppet is over after \(age) s");
+        let inSpot = IsDefined(npc) && spots.IsActorInWorkspot(npc);
+        let player = system.PlayerOfPuppet(this.m_heldPuppet[i]);
+        let up = player == 0u || TandemNative.RemoteLife(player) == 0;
+        let inHalf = player != 0u && IsDefined(activities) && activities.Busy(player);
+        if inHalf {
+          this.m_heldHalf[i] = true;
+        }
+        let end = TandemCombatRules.OwnersPairEnd(age, inSpot, up, this.m_heldHalf[i], inHalf);
+        if end != 0 {
+          if end != 1 && inSpot {
+            spots.StopNpcInWorkspot(npc);
+          }
+          TandemNative.Log(s"grabs: our npc's pair with player \(player)'s puppet is over after \(FloatToStringPrec(age, 1)) s: \(TandemGrabs.PairEndName(end))\(end != 1 && inSpot ? ", our npc taken out of its workspot" : "")");
           this.m_heldPuppet[i] = none;
           this.m_heldBy[i] = none;
           this.m_heldSince[i] = 0.0;
+          this.m_heldHalf[i] = false;
         }
       }
       i += 1;
     }
+  }
+
+  // combat::PairEnd's names, for the log.
+  public static func PairEndName(end: Int32) -> String {
+    let names = ["holds", "our npc out of its workspot", "their V down or out", "their V out of its half", "their V's half never began", "past the longest pair"];
+    return end >= 0 && end < ArraySize(names) ? names[end] : s"end \(end)";
   }
 
   // A pair of ours holds this puppet, or a grab of ours at it waits for

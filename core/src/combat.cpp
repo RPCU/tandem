@@ -207,6 +207,21 @@ bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot) {
   return ownerDecided && age > kPairGrace && !ownerInWorkspot;
 }
 
+PairEnd OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp, bool victimWasInHalf,
+                      bool victimInHalf) {
+  if (!npcInWorkspot && age > kPairGrace)
+    return PairEnd::NpcOut;
+  if (!victimUp)
+    return PairEnd::VictimDown;
+  if (age > kPairMax)
+    return PairEnd::TooLong;
+  if (victimWasInHalf && !victimInHalf && age > kPairGrace)
+    return PairEnd::VictimLeft;
+  if (!victimWasInHalf && age > kPairJoin)
+    return PairEnd::NeverJoined;
+  return PairEnd::Holds;
+}
+
 bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool defended) {
   if (KeepsProxyHit(onOurV, ourVGrabbed))
     return true;
