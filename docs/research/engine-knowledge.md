@@ -303,6 +303,7 @@ found through this table, each number once.
 | 13.423 | A character's navigation query (`CalculatePathForCharacter`…) on a body not yet set up reads a null in its navigation filter's rebuild (`0x1421ac1b0`) and crashes: ask only of an attached owner, near the body (`TandemThreats.NavReady`) | `npcs.md` |
 | 13.424 | Cerberus's grab sets its victim's maximum health to 0 while its effect (`CerberusGrabAttackEffect01`, `…Back`: no duration) lasts, with `ForceKill`; a V that survives it keeps 0 until it comes off | `combat.md` |
 | 13.425 | A body's filters put back shape by shape: `SetSimulationFilter`'s write batch (`0x14069f560` begin, `0x14069ecd0` write, `0x1406b3ee0` commit) with one shape named sets that shape alone (the applier's code 0x20); an instanced node whose `filterDataSource` is Collider takes its colliders' own filters | `devices.md` |
+| 13.426 | The radio's songs asked for their point: Wwise 2023.1.19's position flags (`0x100000`, `0x200000`, no callback) ORed by the `PostEvent` hook into each post of a song named by the audio metadata `radio_tracks_metadata` (`0x140511BE0`, its `radioTracks` +0x38); the game posts its songs asking none | `vehicles.md` |
 
 ## Top traps (one line each)
 
