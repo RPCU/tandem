@@ -10,10 +10,17 @@
 ensure host
 at "${DEVICES_AT:-h11-basement}"
 partner_join
-cmd device goto lift
+moved device goto lift
 expect 'devices: at lift [0-9a-f]+ LiftControllerPS: ' 10
-read -r lift x y z < <(since | sed -nE 's/.*devices: at lift ([0-9a-f]+) LiftControllerPS: \(([-0-9.]+), ([-0-9.]+), ([-0-9.]+)\).*/\1 \2 \3 \4/p' | tail -1)
+lift=$(since | sed -nE 's/.*devices: at lift ([0-9a-f]+) LiftControllerPS: .*/\1/p' | tail -1)
 note "the lift: $lift"
+# The partner beside where our V came to rest: on the cabin, wherever it
+# is (beside the controller at its height is the shaft while the cabin is
+# at another floor: both Vs fell 44.7 m onto it, and the partner's teleport
+# to the controller's height "did not hold", pair-devices-lift-paused
+# 2026-12-21).
+query here position
+read -r x y z _ <<<"$here"
 pat "$(awk -v x="$x" 'BEGIN { print x + 0.8 }') $y $z"
 pnear lift "$lift"
 cmd device floor 0
