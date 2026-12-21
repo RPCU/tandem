@@ -1,5 +1,6 @@
 # As host, at the wheel: a guest's shots on our car and its flat tyre and broken windscreen applied by our game, the guest on our car's gun, its car ramming our NPC, its pushes on our car
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Our V calls its car and takes the wheel (take_car: the pilot's
 # summon-car and mount-car), on the test reset's street, people around.
 ensure host

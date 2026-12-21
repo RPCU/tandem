@@ -1,5 +1,6 @@
 # As a guest: the host's NPC throws a knife at our V (Kurt Hansen's, ThrowableKnifeNPC): it flies from our proxy's hand, stops where the real one stuck, goes with it, and hurts nobody here
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance c)
 # combat-coverage.md ("Thrown knives, launchers": `Throw` Knife with
 # kThrowByNpc, the thrower in `npc`). Needs PR #804's Throws.reds (the NPC
 # knife's launch from the proxy, which logs "throws: npc N's knife M (…)

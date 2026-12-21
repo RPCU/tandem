@@ -1,5 +1,6 @@
 # As host: a guest wanted at three stars driving in our area gets a roadblock of ours ahead of its car (a police car across the road, its two officers out, hostile to its puppet and not to our V), which stands down with its stars
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Needs roads round V the spawn system can bring a car on (police-host-cars:
 # drake-ave). The mock drives circles round our V (--mode drive): the
 # roadblock is looked for ahead of its car, at the middle of the level's

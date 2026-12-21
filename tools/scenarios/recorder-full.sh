@@ -1,5 +1,6 @@
 # The recorder, solo, recorder_full: the story, a time effect, a device, a drop and a fast travel recorded as a host's game sends them, no co-op side effect
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance a)
 ensure off recorder=on recorder_full=on recorder_segment_minutes=10 campaign=closed
 log_file=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")
 remote "cd '$dir'; grep -q 'tandem: solo, passive .*recorder on (full)' '$log_file'" || fail "no 'solo, passive ... recorder on (full)' startup line"

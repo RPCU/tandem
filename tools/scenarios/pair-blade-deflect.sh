@@ -1,6 +1,7 @@
 # Two games, a blade against bullets: the guest's V, a katana and the blade bullet perks in hand, blocks the host's gangers' shots on its own game (stamina, not health), deflects them back into their copies (the strike reaches the host's real NPC, which recoils there), its slow motion its own; blocks and parries a knife; then the host does the same against the guest's own gangers
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # combat-coverage.md rows 90 and 91, coop-perks.md. The shots are the
 # target's game's (Shots.reds), so the game's own
 # ProcessBulletBlockAndDeflect runs there, perks and stamina its own. To
