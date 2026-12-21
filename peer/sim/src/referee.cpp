@@ -825,19 +825,24 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
   }
   if (const auto *busy = std::get_if<p::TurretBusy>(&message); busy && m_host) {
     // Host: a guest's claim on a turret another holds, refused. Its game
-    // lets go at once; refused again and again (once a second while it
-    // claims) it never did.
+    // lets go once it hears; refused again and again (once a second while
+    // it claims) past a reliable message's lag, it never did. (The refusal
+    // is reliable: a guest on a bad link heard one 2.8 s after it was sent
+    // and claimed till then, seed 6019, 2026-12-21.)
     auto &run = m_turretRefusals[{to, busy->entity}];
     if (run.count == 0 || nowUs > run.lastUs + 1'500'000) {
       run = TurretRefusals{.firstUs = nowUs, .lastUs = nowUs, .count = 1};
     } else {
       run.lastUs = nowUs;
-      if (++run.count == 3)
+      if (++run.count >= 3 && !run.reported &&
+          nowUs - run.firstUs > m_options.limits.reliableLagUs) {
+        run.reported = true;
         Add("authority.turret-taken",
             std::format("player {} kept claiming turret {:x} for {:.1f} s after we refused it "
                         "(player {} holds it): its game did not let go",
                         to, busy->entity, static_cast<double>(nowUs - run.firstUs) / 1e6,
                         busy->holder));
+      }
     }
   }
   if (m_host) {

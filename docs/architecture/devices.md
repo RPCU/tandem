@@ -719,8 +719,8 @@ shows its aim and shots on the others' copies; damage as today." Built
   this turret" (`Turrets-Busy`) and says nothing more of it; taken again
   within 3 s, it is let go again unsaid, later a claim asks again. The
   referee holds both sides: a refusal of a turret we never claimed
-  (`reply.unasked`), a guest refused three times in a row without letting
-  go (`authority.turret-taken`).
+  (`reply.unasked`), a guest refused again and again, past a reliable
+  message's lag, without letting go (`authority.turret-taken`).
 - **Cameras** (2026-11-28, not run in game; [`remote-views.md`](remote-views.md)):
   a security camera in a player's hands (its takeover, a chain of them)
   turns on the others' copies as a turret does: where it points goes as
