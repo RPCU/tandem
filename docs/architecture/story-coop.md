@@ -25,30 +25,35 @@ interaction and restriction signals (`IsQuest`, `IsEntityInScene`,
 hardcoded today, and what becomes of each: [The inventory](#the-inventory);
 when an entry is allowed: [The exception rule](#the-exception-rule).
 
-## Where it stands (2026-12-13, `main`)
+## Where it stands (2026-12-21, `main`)
 
 - **Built, on by default** (`dist/tandem.ini`): the freeze, the journal,
   calls and texts, the hub with every player's cursor, restrictions,
   spectating, scene replay, quest interactions, quest prefabs, the host's
   world and the trip home, side characters' conversations, listening in.
-- **Run in game against the mock player** (the sweep of 2026-11-22,
-  [`coverage.md`](coverage.md)): `story-*`, `dialogue-marks-*`,
-  `spectate-*`, `scene-replay*`, `scene-camera`, `scene-face`,
-  `interact-*`, `prefabs-*`, `gates-guest`: pass.
+- **Run in game on patch 2.51 against the mock player** (the sweeps of
+  2026-12-14 and 12-16 and the runs to 12-21, [`coverage.md`](coverage.md),
+  its Story rows): `story-*`, `dialogue-marks-*`, `spectate-*`,
+  `scene-replay*`, `scene-camera`, `scene-face`, `interact-*`,
+  `prefabs-*`, `gates-guest`, `session-load-*`, `openworld-*`, most
+  `hostworld-*`: pass. The story's engine access was ported to 2.51
+  offline (§13.256, §13.270 [2.51-offline]); these runs are its verdict
+  there.
 - **Run on two real games**: `story-probe-pair` (a call, a line, a hub, a
-  reward driven by test command: pass 2026-11-28), `interact-guest-pickup`
-  (pass); `pair-scene-look` and `story-scene-play`: run, no verdict.
-- **Not run** (`coverage.md`): `hostworld-*`, `pair-listen-*`,
-  `openworld-dogtown-host`, `strand-dogtown`, `proof-cutscene-stream`.
-  Nothing of the story has a verdict on patch 2.51: its engine access was
-  ported offline (§13.256, §13.270 [2.51-offline]).
+  reward driven by test command), `pair-scene-look`, `pair-hostworld-nodes`,
+  `pair-listen-guest`, `-romance`, `-far`: pass on 2.51;
+  `story-scene-play`: run, no verdict.
+- **Not run** (`coverage.md`): `hostworld-gates`, `strand-dogtown`,
+  `find-dogtown`, `proof-cutscene-stream`, `pair-listen-vendor`, `-host`,
+  `-npc`, `story-noreturn-pl`, `scene-section`, `scene-fade`,
+  `spectate-ride-av`, `story-restrict-ride-host`, `story-exception-stale`.
 - **No quest has been played by two games with a verdict.** Every row of
   [`scripted-moments.md`](scripted-moments.md) is still a reading of the
   scripts.
 - Where the docs disagreed (settled 2026-12-18): `coverage.md` is the
   record of every scenario's result (`story.md` points at it); the
   `hostworld-*` runs `story.md`'s Safety note counts were on 2.50
-  (2026-11-30), none on 2.51; `scene_replay` is on by default
+  (2026-11-30), none on 2.51 then (on 2.51 since 2026-12-20); `scene_replay` is on by default
   (`scene-replay.md`); a watcher is still carried with the host
   (`transit.md`, `Spectate.reds` `Follow`), the ride's own carry gone.
 

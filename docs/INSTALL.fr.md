@@ -69,10 +69,14 @@ Pas nécessaires : [ArchiveXL][archivexl] (tandem ne fournit aucune archive ;
 il note sa version quand il est là), Cyber Engine Tweaks, Mod Settings
 (tandem a sa propre page de paramètres).
 
-tandem vérifie tout cela au lancement du jeu. Si le jeu est à un autre
-patch, n'a pas Phantom Liberty, ou si un des mods ci-dessus manque ou est
-trop ancien, tandem se désactive (votre jeu tourne comme s'il n'était pas
-installé) et l'entrée **Coop** du menu principal dit quoi corriger.
+tandem vérifie tout cela au lancement du jeu. Si le jeu est à un patch
+plus ancien, n'a pas Phantom Liberty, ou si un des mods ci-dessus manque ou
+est trop ancien, tandem se désactive (votre jeu tourne comme s'il n'était
+pas installé) et l'entrée **Coop** du menu principal dit quoi corriger. Sur
+un patch 2.x plus récent, tandem démarre quand même, prévient chaque joueur
+que ce patch n'est pas vérifié, et désactive chaque partie de la coop dont
+la vérification au lancement échoue, jusqu'à une mise à jour de tandem pour
+ce patch.
 
 [red4ext]: https://github.com/wopss/RED4ext
 [redscript]: https://github.com/jac3km4/redscript

@@ -46,11 +46,13 @@ its scenarios' kinds, or its Regression is not exactly its scenarios
 marked `# regression`, or its Desk is none of `ok`, `fixed (#N)`, `risk: …`, `–`,
 or its Game-only is empty, or `–` on a covered row or not on an uncovered one.
 
-**Counts** (2026-12-20, `task coverage:check` and the Last in game column): 365
-features, 359 covered, 6 uncovered (each blocked or not built, the row
-says why); 213 whose every scenario passed in game, 242 with at least one,
-248 with one in the regression set. 424 scenarios, 283 in the regression
-set; the last sweep (2.51, 2026-12-16) passed 238 of 250.
+**Counts** (2026-12-21, `task coverage:check` and the Last in game column): 391
+features, 387 covered, 4 uncovered (each blocked or not built, the row
+says why); 302 whose every scenario passed in game, 330 with at least one,
+324 with one in the regression set. 456 scenarios, 375 in the regression
+set; the last full sweep (2.51, 2026-12-16) passed 238 of 250, the pair
+sweep of 2026-12-20 25 of 36. Was (2026-12-20): 365 features, 248 rows and
+283 scenarios in the regression set.
 
 ## The regression set
 
@@ -343,7 +345,7 @@ vanilla's scripts name them). Written 2026-11-29 for listening in
 | Combat (combat-coverage.md: a row each, its cells) | Blocking and parrying an NPC: it recoils on its owner | [combat-coverage](combat-coverage.md) | `combat-defend` | mock | pass 12-16 (2.51) | `combat-defend` | ok | the recoil animation on the owner's NPC |
 | Combat (combat-coverage.md: a row each, its cells) | A blade against bullets: block, deflect | [combat-coverage](combat-coverage.md) | `pair-blade-deflect` | pair | pass 12-21 (2.51) | `pair-blade-deflect` | risk: a real block, deflect or parry in game | a real block and deflect |
 | Combat (combat-coverage.md: a row each, its cells) | NPC grenades at a guest | [combat-coverage](combat-coverage.md) | `combat-throw-guest` | mock | pass 12-16 (2.51) | `combat-throw-guest` | ok | the grenade's explosion and our V's health |
-| Combat (combat-coverage.md: a row each, its cells) | NPC thrown knives and launchers | [combat-coverage](combat-coverage.md) | uncovered | – | not shown on guests (D) | – | – | – |
+| Combat (combat-coverage.md: a row each, its cells) | NPC thrown knives and launchers | [combat-coverage](combat-coverage.md) | uncovered | – | built, not run (U): a launcher's round is its proxy's shot (`NpcShot`), which no scenario has an NPC fire; the knives: the row "An NPC's thrown knife" | – | – | – |
 | Combat (combat-coverage.md: a row each, its cells) | NPC netrunner hacks: traced, interrupted, the squad told | [combat-coverage](combat-coverage.md) | `hacks-guest`, `hacks-interrupt`, `hacks-trace-squad` | mock | pass 12-16 (2.51) | `hacks-guest`, `hacks-interrupt`, `hacks-trace-squad` | ok | the trace UI and the hack's effect |
 | Combat (combat-coverage.md: a row each, its cells) | NPC area attacks and explosions at a guest | [combat-coverage](combat-coverage.md) | `npcs-blast-guest` | mock | pass 12-05 | `npcs-blast-guest` | fixed (#401): the grenade's hit, which came to the pipeline with no damage (§13.200), gets the sender's back (`combat::StartForwarded`); `Attacks.FragGrenade`, `Attacks.PressureWave` named by vanilla's scripts | the blast's damage on our V |
 | Combat (combat-coverage.md: a row each, its cells) | A consumable in the puppet's hand | [combat-coverage](combat-coverage.md) | `presence-consumable` | mock | pass 12-16 (2.51) | `presence-consumable` | risk: which hand vanilla holds an inhaler in (ConsumableTransitions GetSlotTDBID); the mock says the left | the item in the puppet's hand |

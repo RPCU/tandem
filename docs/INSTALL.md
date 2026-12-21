@@ -63,10 +63,13 @@ Not needed: [ArchiveXL][archivexl] (tandem ships no archive; tandem reports
 its version when it is there), Cyber Engine Tweaks, Mod Settings (tandem
 has its own settings page).
 
-tandem checks all of this when the game starts. If the game is another
+tandem checks all of this when the game starts. If the game is an older
 patch, has no Phantom Liberty, or a mod above is missing or too old, tandem
 turns itself off (your game runs as if it were not installed) and the
-**Co-op** entry of the main menu tells you what to fix.
+**Co-op** entry of the main menu tells you what to fix. On a newer 2.x
+patch tandem still starts, tells every player the patch is unchecked, and
+turns off each part of co-op whose check at start fails, until a tandem
+update for that patch.
 
 [red4ext]: https://github.com/wopss/RED4ext
 [redscript]: https://github.com/jac3km4/redscript
