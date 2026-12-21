@@ -113,7 +113,12 @@ moving already): `props::AnswerPush` (pair-arms 2026-12-06: the host's
 body of an entity read 0 0 0, each push given and dropped as gone in the
 same tick, nothing told, the guest's put back 2 s later, three times;
 pair-same-spot 2026-12-06: 13 pieces of fractured entities, past part 0,
-read 0 0 0 on the host). A rest the record has for a body gone here is put
+read 0 0 0 on the host). Another game's moves of a body gone here hold
+nothing (`Hold`), and a body gone here is never held touching nothing
+(`Freeze`): a piece our world let go has no actor of its own, so it
+touches nothing and has no filter to read (research §13.428;
+pair-remote-turret 2026-12-21: a piece gone here 2 s before was held and
+met `prop held colliding`). A rest the record has for a body gone here is put
 once one is here (`Check`), never on the gone one.
 
 A part a break freed (a lamp post's pole: `glass`, played on every game)

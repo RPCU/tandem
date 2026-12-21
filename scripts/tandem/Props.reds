@@ -821,11 +821,13 @@ public class TandemPropSync extends ScriptableSystem {
   // failed, feature `prop filters`, and its node names none: a dynamic mesh
   // node, most physical destruction nodes) keeps its collisions: held so it
   // may shove its neighbours, never zeroed for good (said once a node, with
-  // the step that failed: NodeHoldWhy). A
+  // the step that failed: NodeHoldWhy). A body gone here (Gone: a piece
+  // our world let go has no actor, touching nothing) has nothing to hold
+  // and keeps nothing colliding. A
   // placed entity keeps its own as before (no node by its name).
   private func Freeze(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
     body.SetIsKinematic(true);
-    if TandemObjects.NodeHold(entity, part, true) || TandemObjects.NodeState(entity, part) <= 0 || ArrayContains(this.m_collidingNodes, entity) {
+    if TandemPropSync.Gone(entity, part, body.GetTransform()) || TandemObjects.NodeHold(entity, part, true) || TandemObjects.NodeState(entity, part) <= 0 || ArrayContains(this.m_collidingNodes, entity) {
       return;
     }
     if ArraySize(this.m_collidingNodes) >= 64 {
@@ -976,6 +978,16 @@ public class TandemPropSync extends ScriptableSystem {
       return;
     }
     let body = here == 0 ? this.BodyOf(event.entity, event.part) : null;
+    // A piece our world let go (its body reads the origin: no actor of its
+    // own any more, touching nothing; or a node's instance broken here):
+    // nothing to hold, as a push on it is refused (pair-remote-turret
+    // 2026-12-21: piece 7 gone here two seconds before, held, its filter
+    // unread for want of an actor: "prop held colliding").
+    if IsDefined(body) && TandemPropSync.Gone(event.entity, event.part, body.GetTransform()) {
+      this.m_gone += 1;
+      this.LogSome(s"props: player \(event.player) moves \(TandemNative.EntityHex(event.entity)) part \(event.part): gone here, nothing to hold");
+      return;
+    }
     if !IsDefined(body) {
       // Not in our world (far, not streamed in): its rest comes with the record.
       if IsDefined(entity) {
