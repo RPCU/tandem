@@ -1472,10 +1472,11 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   }
   // A guest that bursts (chaos, companion) fires in the air near its
   // partner twice, 8 s and 20 s on (its link holds by then: a noise goes
-  // only to games linked with ours), which the host's civilians within 60 m
-  // hear and report (Crime: the every-type gate).
+  // only to games linked with ours), where the host's game runs the area
+  // (not while ours holds it: a boss of our world), and the host's
+  // civilians within 60 m hear and report it (Crime: the every-type gate).
   if (const auto *partner = scene.Partner();
-      m_persona.burst && m_bursts < 2 && scene.self != scene.host && partner &&
+      m_persona.burst && m_bursts < 2 && scene.self != scene.host && !scene.ownsArea && partner &&
       partner->Present() && m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
       m_self.place == p::Place::City && Distance(partner->position, m_body.position) < 40.f) {
     if (m_burstAtUs == 0) {
@@ -1592,8 +1593,10 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
                                              nowUs - m_bumpUs > 2 * kSecond &&
                                              Distance(partner->car->position, car.position) < 4.f) {
     m_bumpUs = nowUs;
-    if (m_task.goal == Goal::Steal)
-      m_carRun = false; // the car run's bump given: it drives on
+    if (m_task.goal == Goal::Steal && m_carRun) {
+      m_carRun = false; // the car run's bump given: it drives on, 15 s at least
+      m_task.untilUs = std::max(m_task.untilUs, nowUs + 15 * kSecond);
+    }
     out.push_back({p::VehicleBump{.other = partner->id,
                                   .impulse = car.velocity * 0.2f,
                                   .position = (car.position + partner->car->position) * 0.5f}});
