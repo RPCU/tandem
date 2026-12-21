@@ -102,7 +102,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.first-grenade",
                                 "v.node-kick",
                                 "v.pieces-kicked",
-                                "v.car-ram",
+                                "v.traffic-shot",
                                 "v.first-look",
                                 "v.burst",
                                 "v.race-start",
@@ -1471,14 +1471,14 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     Hit("v.first-grenade");
   }
   // A guest that bursts (chaos, companion) fires in the air near its
-  // partner twice, 8 s and 20 s on (its link holds by then: a noise goes
-  // only to games linked with ours), not while our region is held (a boss
-  // of our world up: the host runs nothing near us), and the host's
-  // civilians within 60 m hear and report it (Crime: the every-type gate).
+  // partner, on foot or from a seat, three times, 8 s on and 12 s apart (its link holds by then: a
+  // noise goes only to games linked with ours), not while our region is held (a boss of our world
+  // up: the host runs nothing near us), and the host's civilians within 60 m hear and report it
+  // (Crime: the every-type gate).
   if (const auto *partner = scene.Partner();
-      m_persona.burst && m_bursts < 2 && scene.self != scene.host && !scene.holding && partner &&
-      partner->Present() && m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
-      m_self.place == p::Place::City && Distance(partner->position, m_body.position) < 40.f) {
+      m_persona.burst && m_bursts < 3 && scene.self != scene.host && !scene.holding && partner &&
+      partner->Present() && !m_paused && !m_remote && m_self.place == p::Place::City &&
+      Distance(partner->position, m_body.position) < 40.f) {
     if (m_burstAtUs == 0) {
       m_burstAtUs = nowUs + 8 * kSecond;
     } else if (nowUs >= m_burstAtUs) {
@@ -1489,7 +1489,7 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     }
   }
   // ...and quickhacks it once, driven (VehicleHack), and a world car within
-  // 40 m once (TrafficHack).
+  // 40 m once (TrafficHack), and shoots one (TrafficHit).
   if (const auto *partner = scene.Partner(); m_persona.hostile && partner &&
                                              m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
                                              m_self.place == p::Place::City) {
@@ -1505,6 +1505,16 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       out.push_back(
           {p::TrafficHack{.id = car->id, .hack = p::CarHack::ForceBrakes, .seconds = 3.f}});
       Hit("v.traffic-hack");
+    }
+    // ...and shoots one within 40 m once (TrafficHit, a bullet: no flag).
+    if (const auto *car = m_trafficShot ? nullptr : NearCar(scene, 40.f)) {
+      m_trafficShot = true;
+      const auto at = car->position + p::Vec3{0.f, 0.f, 0.8f};
+      out.push_back({p::TrafficHit{.id = car->id,
+                                   .damage = m_random.Between(10.f, 30.f),
+                                   .position = at,
+                                   .impulse = Forward(YawTo(m_body.position, at))}});
+      Hit("v.traffic-shot");
     }
   }
   const bool driving = m_car && m_self.seat.vehicle != 0 && !m_remote &&
@@ -1558,48 +1568,6 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       out.push_back({p::Shot{.effect = 16}});
     }
   }
-  // A driver's first world car near (not the car run's chase, nor a race):
-  // straight into it once at 20 m/s, a parked one within 90 m first, 15 s
-  // at most, its drive kept that long; another if that one became ours or went (Move; TrafficHit:
-  // the every-type gate).
-  // (One within 70 m of the partner first: the host hands a car to us only
-  // when its own V is 80 m from it, traffic.md, "Hand-over".)
-  const auto ramMark = [&]() -> const SeenCar * {
-    const SeenCar *best = nullptr;
-    if (const auto *partner = scene.Partner()) {
-      float within = 70.f;
-      for (const auto &[id, car] : scene.traffic)
-        if (!car.ours && !(car.flags & p::kTrafficDestroyed) &&
-            Distance(car.position, partner->position) < within &&
-            Distance(car.position, m_body.position) < 90.f) {
-          within = Distance(car.position, partner->position);
-          best = &car;
-        }
-    }
-    if (best)
-      return best;
-    const auto *parked = NearCar(scene, 90.f, true);
-    return parked ? parked : NearCar(scene, 90.f);
-  };
-  if (driving && m_rams < 3 && m_ramAt == 0 && !m_rammed && scene.self != scene.host && !m_race &&
-      nowUs >= m_brakedUntilUs && !(m_carRun && m_task.goal == Goal::Steal))
-    if (const auto *other = ramMark()) {
-      ++m_rams;
-      m_ramAt = other->id;
-      m_ramUntilUs = nowUs + 15 * kSecond;
-      m_task.untilUs = std::max(m_task.untilUs, m_ramUntilUs);
-      Hit("v.car-ram");
-    }
-  if (m_ramAt != 0 && (!driving || nowUs >= m_ramUntilUs))
-    m_ramAt = 0;
-  if (m_ramAt != 0) {
-    const auto mark = scene.traffic.find(m_ramAt);
-    if (mark == scene.traffic.end() || mark->second.ours ||
-        (mark->second.flags & p::kTrafficDestroyed)) {
-      const auto *other = ramMark();
-      m_ramAt = other ? other->id : 0;
-    }
-  }
   if (!driving || m_carSpeed < 2.f)
     return;
   const auto &car = *m_car;
@@ -1608,10 +1576,8 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
                                              nowUs - m_bumpUs > 2 * kSecond &&
                                              Distance(partner->car->position, car.position) < 4.f) {
     m_bumpUs = nowUs;
-    if (m_task.goal == Goal::Steal && m_carRun) {
-      m_carRun = false; // the car run's bump given: it drives on, 15 s at least
-      m_task.untilUs = std::max(m_task.untilUs, nowUs + 15 * kSecond);
-    }
+    if (m_task.goal == Goal::Steal)
+      m_carRun = false; // the car run's bump given: it drives on
     out.push_back({p::VehicleBump{.other = partner->id,
                                   .impulse = car.velocity * 0.2f,
                                   .position = (car.position + partner->car->position) * 0.5f}});
@@ -1638,8 +1604,6 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   // A world vehicle in the way: our car's side of the collision.
   if (const auto *other = NearCar(scene, 3.5f); other && nowUs - m_trafficHitUs > 2 * kSecond) {
     m_trafficHitUs = nowUs;
-    m_rammed = m_rammed || m_ramAt != 0;
-    m_ramAt = 0;
     out.push_back({p::TrafficHit{.id = other->id,
                                  .damage = m_carSpeed * 8.f,
                                  .flags = p::kTrafficHitCollision,
@@ -2075,19 +2039,12 @@ void SimV::Move(float dt, const Scene &scene) {
   } else if (m_car && m_self.seat.vehicle != 0) {
     auto &car = *m_car;
     const bool braked = m_lastUs < m_brakedUntilUs;
-    const auto ram = m_ramAt != 0 ? scene.traffic.find(m_ramAt) : scene.traffic.end();
-    const bool ramming = ram != scene.traffic.end();
-    // (A ram's mark on the move: aimed 3 m ahead of it.)
-    const auto mark = !ramming ? m_goalAt
-                      : (ram->second.flags & p::kTrafficParked)
-                          ? ram->second.position
-                          : ram->second.position + Forward(ram->second.yaw) * 3.f;
-    const float want = YawTo(car.position, mark);
+    const float want = YawTo(car.position, m_goalAt);
     const float turn = std::remainder(want - car.yaw, 2.f * kPi);
-    const float target = braked ? 0.f : ramming ? 20.f : 12.f;
+    const float target = braked ? 0.f : 12.f;
     m_carSpeed += std::clamp(target - m_carSpeed, -8.f * dt, 4.f * dt);
-    if (ramming || (m_carRun && m_task.goal == Goal::Steal && m_task.step == 2))
-      car.yaw = want; // a ram, or the car run's chase, heads straight at its mark
+    if (m_carRun && m_task.goal == Goal::Steal && m_task.step == 2)
+      car.yaw = want; // the car run's chase heads straight at its mark
     else
       car.yaw += std::clamp(turn, -0.8f * dt, 0.8f * dt);
     car.velocity = Forward(car.yaw) * m_carSpeed;

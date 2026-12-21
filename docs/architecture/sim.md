@@ -298,23 +298,20 @@ For the every-type gate, each of these has a sure path, and a test proves
 each crosses within a short seed: a hostile V, from whatever it does on
 foot, once a session shoots its partner's car within 70 m (a tyre of one
 driven, a window of one parked), quickhacks it driven (`VehicleHack`) and
-a world car within 40 m (`TrafficHack`), and throws a grenade at its
+a world car within 40 m (`TrafficHack`), shoots one (`TrafficHit`),
+and throws a grenade at its
 partner's feet within 30 m (`AreaHit`: a hostile host's rules have
 friendly fire on); a hostile guest's first picks go to a world node's body
 within 40 m (three at most), its first kick at one hard enough to break
 it, and 2 s on it kicks the pieces, a push through the host: the game that
 runs the area knows it broken and refuses it, or the host answers that the
 guest's own game runs it (`PropRefused` `Broken` or `Yours`); a guest
-that bursts (chaos, companion) fires in the air within 40 m of its partner
-8 s and 20 s on, once its link holds (a `Noise` goes only to linked
+that bursts (chaos, companion) fires in the air within 40 m of its
+partner, on foot or from a seat, three times 8 s on and 12 s apart, once
+its link holds (a `Noise` goes only to linked
 games), not while a boss of its own holds its region (the host reports
 nothing there), and the host's civilians within 60 m report it
-(`Crime`); the car run's bump keeps the guest's drive 15 s more; a guest
-driver (not on the car run's chase, nor in a race) drives at 20 m/s
-straight into a world car of another game's within 90 m (the one nearest
-its partner within 70 m of it first, which its owner keeps, else a parked
-one; one on the move aimed 3 m ahead, another if it became its own),
-15 s at most, three tries till one lands (`TrafficHit`); a guest that likes riding takes
+(`Crime`); a guest that likes riding takes
 its first ride, from a pick or from whatever it does on foot but a
 takedown, once its
 partner is at the wheel within 25 m, and asks the gunner seat

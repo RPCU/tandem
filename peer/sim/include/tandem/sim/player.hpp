@@ -202,24 +202,21 @@ private:
   std::uint64_t m_turnUs{}; // when another's turret may tempt us again
   bool m_turretRefused{};
   std::uint64_t m_refusedTurret{}, m_refusedUntilUs{}; // the turret refused us, till when
-  int m_turretRaces{};                   // the host's turret races begun (a guest near)
-  bool m_turretRaceDone{};               // ...and one held to its end
-  bool m_carRun{};                       // the car run now (Pick): a drive, or a steal and a bump
-  bool m_carRunDone{};                   // ...begun once
-  int m_carRunWaits{};                   // ...and the wanders near before it
-  bool m_carShot{};                      // hostile: its partner's car shot once on sight
-  bool m_carHacked{}, m_trafficHacked{}; // ...its car and a world car quickhacked once
-  bool m_grenaded{};                     // ...and a grenade at its partner's feet once
-  int m_bursts{};                        // ...a guest's bursts in the air near it
-  std::uint64_t m_burstAtUs{};           // ...the next one
-  int m_nodeKicks{};                     // ...a guest's kicks at a world node's body (Pick)
-  bool m_nodeBroke{};                    // ...one broken, by its first hard kick
-  props::Key m_pieces{};                 // ...whose pieces it kicks once, at piecesAtUs
+  int m_turretRaces{};     // the host's turret races begun (a guest near)
+  bool m_turretRaceDone{}; // ...and one held to its end
+  bool m_carRun{};         // the car run now (Pick): a drive, or a steal and a bump
+  bool m_carRunDone{};     // ...begun once
+  int m_carRunWaits{};     // ...and the wanders near before it
+  bool m_carShot{};        // hostile: its partner's car shot once on sight
+  bool m_carHacked{}, m_trafficHacked{},
+      m_trafficShot{};         // ...its car and a world car quickhacked once
+  bool m_grenaded{};           // ...and a grenade at its partner's feet once
+  int m_bursts{};              // ...a guest's bursts in the air near it
+  std::uint64_t m_burstAtUs{}; // ...the next one
+  int m_nodeKicks{};           // ...a guest's kicks at a world node's body (Pick)
+  bool m_nodeBroke{};          // ...one broken, by its first hard kick
+  props::Key m_pieces{};       // ...whose pieces it kicks once, at piecesAtUs
   std::uint64_t m_piecesAtUs{};
-  int m_rams{};               // a guest driver's rams at a world car near (3 at most)...
-  bool m_rammed{};            // ...till one landed
-  proto::TrafficId m_ramAt{}; // ...that car now, till ramUntilUs
-  std::uint64_t m_ramUntilUs{};
   int m_looks{};                // its first looks through the partner's eyes (Pick)
   std::uint64_t m_nextLookUs{}; // ...the next not before
   bool m_rodeOnce{};            // a guest's first ride (Pick)...
