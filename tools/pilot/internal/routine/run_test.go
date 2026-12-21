@@ -343,3 +343,27 @@ func TestShippedRoutines(t *testing.T) {
 	result, _, _ := play(t, string(text), func(w *sim.Sim) { w.NoAuto = true }, routine.Options{})
 	passes(t, result)
 }
+
+// street.pilot keeps to the ground it was measured on (pilot-street's spot,
+// 6 m east of the test field: walk-square's 8 m square passed there in game,
+// 2026-12-21). walk-sprint met something 16.9 m north of it at ~4 (stuck at
+// -904.5 1896.0, pair-marker-distance): the sprint along ~4 stops short of
+// it, and no jump is needed anywhere. At niwaki-plaza a double bench
+// north-east of the marker stopped the first walk after the calibration
+// (stuck at -226.1 309.6, 6.2 m from the goal, pilot-street 2026-12-21).
+func TestStreetRouteKeepsToItsGround(t *testing.T) {
+	text, err := os.ReadFile("../../routines/street.pilot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spot := [3]float64{sim.Field[0] + 6, sim.Field[1], sim.Field[2]}
+	north := func(w *sim.Sim) {
+		w.Pos = spot
+		w.Wall = &[4]float64{spot[0] - 3, spot[1] + 16.9, spot[0] + 9, spot[1] + 20}
+	}
+	result, _, lines := play(t, string(text), north, routine.Options{})
+	passes(t, result)
+	if log := strings.Join(lines, "\n"); strings.Contains(log, "a jump") {
+		t.Errorf("the route needed a jump")
+	}
+}
