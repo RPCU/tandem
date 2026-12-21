@@ -1,6 +1,7 @@
 # Two games, objectives a guest can read (story-coop.md plan 5): the host's objective counters reach the partner's tracker (its tracked objective said with a counter by test), and the host's set is said again at the partner's join
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The save's tracked quest is the host's tracked objective (the test
 # counter rides on it); an entity pin needs a quest that spawned its NPC,
 # which no test save holds: its half is the doctests' (PinFor) until a

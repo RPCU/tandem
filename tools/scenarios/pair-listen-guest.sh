@@ -1,6 +1,7 @@
 # Two games, listening in (scene-replay.md §14) on a guest's conversation: the partner (a guest) plays a conversation with an NPC of its own world (Viktor's dialogue, which its own game starts at his stool, 9 m from our V, the host); our game hears the NPC's and the partner's V's lines from their bodies, shows each subtitle once on its own board, and draws the NPC in the partner's scene's pose; the partner's pick of its hub is read on ours as its V's line; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # SCENE (a minor .scene, vendorsOpenWorld or chatsOpenWorld) and ENTRY pick
 # the conversation; one the partner's game does not start itself is started
 # by the scene system's own entry there (story scene play, §13.180;

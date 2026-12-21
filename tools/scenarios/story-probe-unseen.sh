@@ -1,6 +1,7 @@
 # Two games, a probe (story-coop.md, plan 11): a quest's "unseen" condition against a guest's detection. A quest tells "unseen" by a combat state (research story.md §13.396): our V's (isPlayer, the default) or a named NPC's. The partner (a guest) shoots a neutral NPC of our world (the host's): its combat state and our V's, as our game holds them, are recorded
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # A probe: it fails only when a state cannot be read; what it measured is
 # its notes (calm or combat, each), for the research section's tag.
 allow_fallback "hit shown by twitch"
