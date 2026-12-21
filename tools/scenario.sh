@@ -2080,11 +2080,17 @@ boss_fight() {
     # ours (revive.md). Before the AI event and the cloak: an out V holds
     # no cloak.
     expect "bosses: our boss [0-9]+ targets player $me" 30
+    # One grab, the owner's: handed to the partner's game, whose proxy
+    # makes it at its V; the proxy's own are refused there
+    # (combat::RefusesProxyGrab: boss-cerberus 2026-12-21 10:02, the
+    # partner's proxy grabbed before the owner's boss started any grab).
+    expect "shots: npc [0-9]+'s [^ ]+ at player $me handed to their game" 40
+    expect_partner_from "$pfile" "$pline" "shots: npc [0-9]+'s [^ ]+ at us made by its proxy" 20
     expect_partner_from "$pfile" "$pline" "combat: npc hit applied to our V: .*a paired grab's blow" 40
     expect_partner_from "$pfile" "$pline" 'revive: our V is (out|down)' 15
     expect_partner_from "$pfile" "$pline" 'revive: our V is up' 30
-    if since | has -E "shots: npc [0-9]+'s [^ ]+ at player $me handed to their game"; then
-      note "its grab at the partner's puppet was handed to the partner's game"
+    if (pmark_file=$pfile pmark_line=$pline && psince) | has -E "threats: proxy [0-9]+'s own [^ ]+ refused"; then
+      note "the partner's proxy tried its own grab, refused"
     fi
     if [ -n "${BOSS_GRAB_OWNER:-}" ]; then
       # Decided here: our sweep found the puppet's capsule (one grab, ours);

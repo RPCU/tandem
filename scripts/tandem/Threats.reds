@@ -133,6 +133,24 @@ public abstract class TandemThreats {
     return s"path \(points) point(s), on its navmesh \(onMesh), last navmesh point \(last) m off; \(moves)";
   }
 
+  // Guest: an attack a proxy's own behaviour tree starts that only its
+  // target's game lands (a boss's grab, combat::OnlyTargetsGameLands),
+  // unless its owner handed it to us (combat::RefusesProxyGrab).
+  public static func RefusesOwnGrab(context: ScriptExecutionContext, record: wref<AISubActionAttackWithWeapon_Record>) -> Bool {
+    let owner = ScriptExecutionContext.GetOwner(context) as ScriptedPuppet;
+    if !IsDefined(owner) || !IsDefined(record) {
+      return false;
+    }
+    let effect = record.Attack() as Attack_GameEffect_Record;
+    let grab = IsDefined(effect) && TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag());
+    let proxy = grab && TandemOwn.IsProxy(owner.GetGame(), owner.GetEntityID());
+    if !TandemCombatRules.RefusesProxyGrab(proxy, grab, owner.tandemGrabHanded) {
+      return false;
+    }
+    TandemNative.LogDebug(s"threats: proxy \(EntityID.ToDebugStringDecimal(owner.GetEntityID()))'s own \(TandemNames.Of(record.GetID())) refused: its owner's game decides the grab");
+    return true;
+  }
+
   // Why a character's navigation query must not be asked of `owner` now
   // ("": it may): not attached yet, or (with `near`) placed farther than a
   // reach probe looks, which a body not yet put where it was spawned is
@@ -562,9 +580,17 @@ private final func SetCombatTarget(context: ScriptExecutionContext, target: ref<
 // An attack whose sweep finds a player alone (a boss's grab: the Player
 // collision layer, which no puppet is on, research §13.234) is queued for
 // the tick, which hands it to that V's game (Shots.reds, HandIncoming).
-// job thread safe: it reads the action's context and the bodies, logs and queues (natives); the wrapped method runs first, as is.
+// Guest: a proxy's own grab (its behaviour tree still runs, research
+// §13.211, and aims at our V) is refused before it starts: the grab is its
+// owner's, made here only when handed to us (Shots.reds Grab sets
+// `tandemGrabHanded` around its call; combat::RefusesProxyGrab, research
+// §13.427).
+// job thread safe: it reads the action's context, the session's proxies and the bodies, logs and queues (natives); the wrapped method runs first, as is, or not at all for a refused grab.
 @wrapMethod(AISubActionAttackWithWeapon_Record_Implementation)
 public final static func AttackWithWeapon(context: ScriptExecutionContext, record: wref<AISubActionAttackWithWeapon_Record>) -> AIbehaviorUpdateOutcome {
+  if TandemNative.IsStarted() && TandemThreats.RefusesOwnGrab(context, record) {
+    return AIbehaviorUpdateOutcome.FAILURE;
+  }
   let outcome = wrappedMethod(context, record);
   if TandemNative.IsStarted() {
     let target = ScriptExecutionContext.GetArgumentObject(context, n"CombatTarget");

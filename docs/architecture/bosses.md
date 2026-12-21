@@ -306,7 +306,12 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    (`kShotAtMelee | kShotAtLanded`), whose proxy makes it at its V: only a
    finisher on V's own game plays V's half; one its proxy misses there is
    registered (`boss grab missed`). A missed grab is made on no game: one
-   grab, the boss's owner's. **The owner decides the pair's blows**: the
+   grab, the boss's owner's. A proxy makes only the grabs handed to it: its own
+   behaviour tree's grab at its V is refused before it starts
+   (`combat::RefusesProxyGrab`, `threats: proxy N's own … refused`;
+   boss-cerberus 2026-12-21 10:02: the partner's proxy grabbed its V
+   before the owner's boss, its puppet not there yet, started one; every
+   Cerberus grab starts in AttackWithWeapon, research §13.427). **The owner decides the pair's blows**: the
    ticks of the grab's effect on the puppet are sent to V's game as hits
    (`TandemGrabs.PairHit`, once `TandemGrabs.OwnsHit`, which kept them;
    `combat::OwnersPairHit`, damage over time included), and V's game drops its proxy's own blows of a grab its owner

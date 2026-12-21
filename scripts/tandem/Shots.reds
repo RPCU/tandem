@@ -973,7 +973,10 @@ public class TandemShots {
     if IsDefined(agent) && IsDefined(player.GetAttitudeAgent()) && NotEquals(agent.GetAttitudeTowards(player.GetAttitudeAgent()), EAIAttitude.AIA_Hostile) {
       agent.SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
     }
+    // Handed: the one grab a proxy makes (Threats.reds refuses its own).
+    proxy.tandemGrabHanded = true;
     let outcome = AISubActionAttackWithWeapon_Record_Implementation.AttackWithWeapon(context, record);
+    proxy.tandemGrabHanded = false;
     TandemNative.LogDebug(s"shots: npc \(shot.npc)'s \(TandemNames.Of(shot.attack)) at us made by its proxy, \(Vector4.Distance(proxy.GetWorldPosition(), player.GetWorldPosition())) m from our V: \(EnumInt(outcome))");
     // Decided on its owner's game (kShotAtLanded 8): our V must play its
     // half, which only this grab's finisher plays (Grabs.reds Watch).
@@ -1299,3 +1302,9 @@ public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: 
   this.InsertRecentHitter(weaponOwner);
   return true;
 }
+
+// A proxy making the grab its owner handed us (Shots.reds Grab), for the
+// length of that call: the one grab of a proxy that Threats.reds lets start
+// (combat::RefusesProxyGrab).
+@addField(ScriptedPuppet)
+public let tandemGrabHanded: Bool;

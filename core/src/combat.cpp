@@ -159,6 +159,8 @@ bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTa
   return false;
 }
 
+bool RefusesProxyGrab(bool proxy, bool grab, bool handed) { return proxy && grab && !handed; }
+
 GrabStep OwnersGrab(bool ownerDecides, bool landed, float age) {
   if (!ownerDecides || landed)
     return GrabStep::Send;
