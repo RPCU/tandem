@@ -448,7 +448,8 @@ paid as the game pays its own`), every other its assist (`Npcs.reds`
 unread`, 2026-11-26). One whose vehicle is not shared is not shared
   either (`npcs::RideOf`; traffic.md, "Occupants"); one that must stay
   shared (a quest NPC, a police unit, one in a fight, down or taken over),
-  still unsent 3 s after it sat down, says `workspot unread`.
+  still unsent 3 s after it sat down, says `workspot unread` (a police
+  car with its crew aboard is shared anywhere: `traffic::UnitAboard`).
   `npc list` gives each NPC's activity (`spot P|unread|none`, and `spot seat`; a proxy's
   `said` and `replays`); `npc-compare` counts those not the same on both
   games and, over several lists, those that flickered.

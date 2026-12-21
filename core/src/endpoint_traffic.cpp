@@ -102,8 +102,9 @@ void Endpoint::SendTrafficSpawn(const proto::TrafficSpawn &spawn) {
   // Said once: what a vehicle is does not change (its place follows the
   // states, how it stands the statuses). A new one only where our game runs
   // the area around our V: deep in a higher-ranked linked player's region,
-  // its game announces the street.
-  if (m_traffic.contains(spawn.id) || !OwnsArea())
+  // its game announces the street. A police car with its crew aboard is
+  // announced wherever it is (traffic::UnitAboard): its units are shared.
+  if (m_traffic.contains(spawn.id) || (!OwnsArea() && !traffic::UnitAboard(spawn.flags)))
     return;
   if (!Finite(spawn.position) || !Finite(spawn.orientation))
     return;

@@ -101,6 +101,10 @@ public abstract class VmStubsTraffic {
     return !held && !away && (racing || remote);
   }
 
+  public static func TandemTrafficRules_UnitAboard(flags: Int32) -> Bool {
+    return (flags & 2) != 0 && (flags & 5) == 0;
+  }
+
   public static func TandemTrafficRules_MayAnnounce(owns: Bool, racer: Bool, held: Bool, away: Bool, known: Bool) -> Bool {
     return (owns || racer) && !held && !away && !known;
   }
