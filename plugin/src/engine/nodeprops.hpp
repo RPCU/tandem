@@ -65,8 +65,13 @@ NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance);
 // `prop filters`, research devices.md §13.421; else its node's own). Held:
 // call it once the body is kinematic; let go: while it still is (research
 // vehicles.md §13.234). False: no such node body, or no filter known to
-// put back (left as it is).
+// put back (left as it is). A body whose shapes have filters of their own
+// gets each back on its shape (§13.425).
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
+// Game thread: why the latest NodeHold that returned false did (the step:
+// no such node or part, its shapes' read and its node's filter, too many
+// held, the write).
+std::string NodeHoldWhy();
 // Game thread: a node body given back dynamic sleeps where it was put (no
 // shove from what it lies on). Never on a kinematic body: PhysX sleeps and
 // wakes dynamic bodies only, and its release build does not check

@@ -686,6 +686,10 @@ struct TandemObjects : Red::IScriptable {
     return engine::NodeHold(node.hash, static_cast<std::uint32_t>(part), held);
   }
 
+  // Why the latest NodeHold that returned false did: the step that failed
+  // (a prop held colliding names it).
+  static Red::CString NodeHoldWhy() { return Red::CString(engine::NodeHoldWhy().c_str()); }
+
   // A world node's body given back dynamic sleeps where it was put; never a
   // kinematic one (PhysX sleeps dynamic bodies only). False: no world
   // node's body by that name.
@@ -866,6 +870,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(NodeBroke);
   RTTI_METHOD(NodePartOf);
   RTTI_METHOD(NodeHold);
+  RTTI_METHOD(NodeHoldWhy);
   RTTI_METHOD(NodeSleep);
   RTTI_METHOD(NodeShield);
   RTTI_METHOD(NodeWake);
