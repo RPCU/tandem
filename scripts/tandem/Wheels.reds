@@ -37,6 +37,12 @@ public class TandemWheelsCopy {
   public let tyres: Int32;
   // Its windows we broke (VehicleDamage.windows bits).
   public let windows: Int32;
+  // Windows whose panes are counted at a check 0.5 s on (the breaks are
+  // queued events: counted at once, none showed yet, wheels-guest
+  // 2026-12-21), when, and how many each had broken by us (6, by window).
+  public let panesDue: Int32;
+  public let panesAt: Float;
+  public let panesNow: array<Int32>;
   public let wrecked: Bool;
   public let parts: array<CName>;
   // The dents its body was last set to (TandemWheels.GridStamp).
@@ -110,6 +116,8 @@ public class TandemWheelsSync {
   // while a gunner aims, our guns do not turn for it (said once a body).
   private let m_gunAimsSeen: Int32;
   private let m_gunAimsMoved: Float;
+  // Its weapons were in their slots at the last look (the 3 s start then).
+  private let m_gunsSlotted: Bool;
   private let m_gunsIdleSaid: Bool;
   private let m_turretShots: Int32;
   // Dents: the shared vehicles we run whose dents or parts changed (said at
@@ -182,7 +190,8 @@ public class TandemWheelsSync {
   }
 
   // How many panes of one window are broken (their component off) on a
-  // body: after BreakWindow, those it broke and those broken before (a
+  // body: a check after BreakWindow (its events queued), those it broke
+  // and those broken before (a
   // copy that rolled over here broke its windscreen itself: BreakWindow
   // then breaks none, the window broken all the same; wheels-guest
   // 2026-12-20).
@@ -730,6 +739,7 @@ public class TandemWheelsSync {
       copy.body = body.GetEntityID();
       copy.tyres = 0;
       copy.windows = 0;
+      copy.panesDue = 0;
       copy.wrecked = false;
       ArrayClear(copy.parts);
       // A body new to us is undented.
@@ -789,8 +799,12 @@ public class TandemWheelsSync {
       let bit = TandemWheelsSync.Bit(w);
       if (damage.windows & bit) != 0 && (copy.windows & bit) == 0 {
         copy.windows = copy.windows | bit;
-        let now = TandemWheelsSync.BreakWindow(body, w);
-        TandemNative.LogDebug(s"wheels: vehicle \(vehicle): window \(w) broken (\(now) pane(s) now, \(TandemWheelsSync.PanesBroken(body, w)) broken in all)");
+        if ArraySize(copy.panesNow) < 6 {
+          ArrayResize(copy.panesNow, 6);
+        }
+        copy.panesNow[w] = TandemWheelsSync.BreakWindow(body, w);
+        copy.panesDue = copy.panesDue | bit;
+        copy.panesAt = this.m_now;
       }
       w += 1;
     }
@@ -819,8 +833,23 @@ public class TandemWheelsSync {
       if IsDefined(body) && body.GetEntityID() != copy.body {
         this.Apply(copy.vehicle, body, 2);
         TandemNative.Log(s"wheels: check: vehicle \(copy.vehicle) has a new body: its damage put on it");
+      } else if IsDefined(body) && copy.panesDue != 0 && this.m_now - copy.panesAt >= 0.5 {
+        this.CountPanes(copy, body);
       }
     }
+  }
+
+  // The windows we broke on a copy, each said once its panes show broken
+  // or not (those we broke and those broken before).
+  private func CountPanes(copy: ref<TandemWheelsCopy>, body: ref<VehicleObject>) -> Void {
+    let w = 0;
+    while w < 6 {
+      if (copy.panesDue & TandemWheelsSync.Bit(w)) != 0 {
+        TandemNative.LogDebug(s"wheels: vehicle \(copy.vehicle): window \(w) broken (\(copy.panesNow[w]) pane(s) now, \(TandemWheelsSync.PanesBroken(body, w)) broken in all)");
+      }
+      w += 1;
+    }
+    copy.panesDue = 0;
   }
 
   // ---- hits ----
@@ -1323,6 +1352,7 @@ public class TandemWheelsSync {
       own.EnableNPCCombat(true);
       this.m_gunsAimed = own;
       this.m_gunAimsMoved = this.m_now;
+      this.m_gunsSlotted = false;
       this.m_gunsIdleSaid = false;
       TandemNative.Log(s"wheels: our vehicle \(named) aims its guns for its gunner, player \(gunner)");
     }
@@ -1331,10 +1361,14 @@ public class TandemWheelsSync {
     this.WatchGuns(own, named);
   }
 
-  // Our guns' turns for a remote gunner: none for 3 s, and the gunner's aim
-  // is not shown here (its shots neither, while no weapon is in its slot).
-  // A car with no mounted guns has none to turn (its record's weapons are
-  // not mounted: the Caliburn, research vehicles.md §13.407).
+  // Our guns' turns for a remote gunner: none for 3 s once its weapons are
+  // in their slots, or its weapons still not slotted 15 s after its gunner
+  // began to aim, and the gunner's aim is not shown here (its shots neither,
+  // while no weapon is in its slot). The weapons are slotted in the first
+  // seconds a gunner sits: measured from then, the guns turned at once
+  // (gunner-turret, 2026-12-21). A car with no mounted guns has none to
+  // turn (its record's weapons are not mounted: the Caliburn, research
+  // vehicles.md §13.407).
   private func WatchGuns(own: ref<VehicleObject>, named: Uint32) -> Void {
     let record = own.GetRecord();
     if !TandemGarage.MountsWeapons(record) {
@@ -1346,12 +1380,19 @@ public class TandemWheelsSync {
       this.m_gunAimsMoved = this.m_now;
       return;
     }
-    if this.m_gunsIdleSaid || this.m_now - this.m_gunAimsMoved < 3.0 {
+    let state = TandemWheels.GunsState(own);
+    let slotted = (state & 1) != 0;
+    if slotted && !this.m_gunsSlotted {
+      this.m_gunAimsMoved = this.m_now;
+    }
+    this.m_gunsSlotted = slotted;
+    let limit = slotted ? 3.0 : 15.0;
+    if this.m_gunsIdleSaid || this.m_now - this.m_gunAimsMoved < limit {
       return;
     }
     this.m_gunsIdleSaid = true;
-    let state = TandemWheels.GunsState(own);
-    TandemDegraded.Fallback("gunner guns idle", s"vehicle \(named): its guns did not turn for its gunner in 3 s (weapons in their slots \((state & 1) != 0), a burst's shots pending \((state & 2) != 0), state \(state))");
+    let why = slotted ? "its guns did not turn for its gunner in 3 s since its weapons were in their slots" : "its weapons not in their slots 15 s after its gunner began to aim";
+    TandemDegraded.Fallback("gunner guns idle", s"vehicle \(named): \(why) (a burst's shots pending \((state & 2) != 0), state \(state))");
   }
 
   // Our vehicle's guns back to its own aim, its NPC combat off unless it is

@@ -90,6 +90,9 @@ public class TandemGrabs {
     }
     let i = ArraySize(this.m_npc) - 1;
     while i >= 0 {
+      if !this.m_landed[i] && this.Paired(this.m_npc[i], this.m_target[i]) {
+        this.m_landed[i] = true;
+      }
       let step = TandemCombatRules.OwnersGrab(true, this.m_landed[i], now - this.m_since[i]);
       if step != 1 {
         this.Decide(i, step == 0, system, now);
@@ -139,6 +142,24 @@ public class TandemGrabs {
     if i >= 0 {
       this.m_landed[i] = true;
     }
+  }
+
+  // Our NPC in its finisher pair since its grab at the puppet started: the
+  // grab's sweep found the puppet. The finisher executor queues the pair on
+  // the attacker and no hit of the grab's effect reaches the damage
+  // pipeline (boss-grab-owner, 2026-12-21: "MyAttackHit" and the boss in
+  // WorkspotStatus.SyncAnimation 0.1 s after the capsule went on, only the
+  // pair's damage_over_time hits on the puppet, and the grab judged missed).
+  private func Paired(npc: EntityID, target: EntityID) -> Bool {
+    let body = GameInstance.FindEntityByID(this.m_game, npc) as GameObject;
+    if !IsDefined(body) || !StatusEffectSystem.ObjectHasStatusEffect(body, t"WorkspotStatus.SyncAnimation") {
+      return false;
+    }
+    let puppet = GameInstance.FindEntityByID(this.m_game, target) as GameObject;
+    let spots = GameInstance.GetWorkspotSystem(this.m_game);
+    let held = IsDefined(puppet) && spots.IsActorInWorkspot(puppet);
+    TandemNative.Log(s"grabs: npc \(EntityID.ToDebugStringDecimal(npc)) in its finisher pair (WorkspotStatus.SyncAnimation; the puppet in a workspot \(held)): its grab found the puppet");
+    return true;
   }
 
   // How far our NPC stands from the puppet (-1: either gone).
@@ -335,6 +356,9 @@ public class TandemGrabs {
       record = definition.GetRecord();
     }
     let effect = record as Attack_GameEffect_Record;
+    if !IsDefined(effect) {
+      TandemNative.LogDebug(s"grabs: a hit by \(EntityID.ToDebugStringDecimal(by.GetEntityID())) on puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())): attack \(IsDefined(record) ? TandemNames.Of(record.GetID()) : "none"), no game effect");
+    }
     if IsDefined(effect) {
       let grab = TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag());
       // Which effect's hits reach a puppet (boss-grab-owner: a grab of ours

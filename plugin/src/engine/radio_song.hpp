@@ -26,6 +26,9 @@ bool CheckRadioSong();
 // radio plays; -1 when the feature is off, the radio plays nothing, or its
 // song's point cannot be read.
 std::int32_t RadioSongMs(void *vehicle);
+// Game thread. Why the point of the vehicle's song is read or not, in words
+// (feature off, no song, its sound not seen posted, posted without a point).
+std::string RadioSongWhy(void *vehicle);
 // Moves the vehicle's song to `ms` from its start; false when it cannot.
 bool SeekRadioSong(void *vehicle, std::int32_t ms);
 } // namespace tandem::plugin::engine

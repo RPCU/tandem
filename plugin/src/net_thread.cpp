@@ -549,6 +549,7 @@ struct NetThread::Impl {
     // Moved props the session's full record of rests could not keep; the
     // same for broken pieces and devices.
     std::uint64_t propsUnrecorded = 0, piecesForgotten = 0, devicesUnrecorded = 0;
+    std::uint64_t breaksDropped = 0, breaksUnshown = 0;
     // Dropped bags past the session's full record of them (host).
     std::uint64_t bagsUnrecorded = 0;
     // Guest: device words the plugin's queues dropped, the host's record to
@@ -2027,6 +2028,26 @@ struct NetThread::Impl {
             std::format("the session's record of broken pieces is full ({} kept): the {} oldest "
                         "forgotten",
                         endpoint->Fractures().Size(), forgotten));
+      }
+      // A guest's breaks past the host's rate, not relayed: the other games
+      // keep those pieces whole. More pieces of a known break that a guest
+      // our V is not linked with told: not for our world (devices.md, "Who
+      // hears"), a debug line.
+      if (const auto dropped = endpoint->FracturesDropped(); dropped != breaksDropped) {
+        if (dropped > breaksDropped)
+          Degradations::Get().Fallback(
+              "break not relayed",
+              std::format("{} break(s) a guest told past {} a second not relayed: those pieces "
+                          "stay whole in the other games",
+                          dropped - breaksDropped, devices::kHostFracturesPerSecond));
+        breaksDropped = dropped;
+      }
+      if (const auto unshown = endpoint->FracturesUnshown(); unshown != breaksUnshown) {
+        if (unshown > breaksUnshown)
+          log::Debug("glass: {} more piece(s) of known breaks, told by a guest our V is not "
+                     "linked with: not for our world",
+                     unshown - breaksUnshown);
+        breaksUnshown = unshown;
       }
       // A device word past the plugin's queues (the game takes a page a
       // tick, devices::kDevicePage): lost, so told.

@@ -1245,6 +1245,10 @@ struct TandemNative : Red::IScriptable {
   static std::int32_t RadioSongMs(Red::Handle<Red::ent::Entity> car) {
     return engine::RadioSongMs(car.instance);
   }
+  // Why the point of the car's song is read or not, in words (a log's).
+  static Red::CString RadioSongWhy(Red::Handle<Red::ent::Entity> car) {
+    return Red::CString(engine::RadioSongWhy(car.instance).c_str());
+  }
   // The car's song moved to `ms` from its start; false when it cannot be.
   static bool SeekRadioSong(Red::Handle<Red::ent::Entity> car, std::int32_t ms) {
     return engine::SeekRadioSong(car.instance, ms);
@@ -2819,6 +2823,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteRadioTrack);
   RTTI_METHOD(RemoteRadioTrackAge);
   RTTI_METHOD(RadioSongMs);
+  RTTI_METHOD(RadioSongWhy);
   RTTI_METHOD(SeekRadioSong);
   RTTI_METHOD(IsHost);
   RTTI_METHOD(SendWorld);

@@ -541,6 +541,7 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteRadioTrack(player: Uint32) -> CName
   public static native func RemoteRadioTrackAge(player: Uint32) -> Float
   public static native func RadioSongMs(car: ref<Entity>) -> Int32
+  public static native func RadioSongWhy(car: ref<Entity>) -> String
   public static native func SeekRadioSong(car: ref<Entity>, ms: Int32) -> Bool
   public static native func SendNpcAction(npc: Uint32, kind: Int32, name: CName, record: TweakDBID, entity: EntityID, amount: Float, direction: Vector4)
   public static native func SendNpcActionReply(player: Uint32, npc: Uint32, kind: Int32, accepted: Bool, reason: Int32)

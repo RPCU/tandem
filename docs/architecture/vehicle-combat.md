@@ -158,8 +158,11 @@ message changed, no version bump.
    leaves, the guns go back to the driver's camera and NPC combat off.
    With the feature off (`vehicle turret aim`, degraded) the guns turn to
    the gunner's point only when they fire. Guns that do not turn for 3 s
-   while the gunner aims (no weapon in its slot: none turns or fires) are
-   the `gunner guns idle` fallback, its reason the guns' state.
+   once their weapons are in their slots, or weapons still not slotted
+   15 s after the gunner began to aim (none then turns or fires), are the
+   `gunner guns idle` fallback, its reason the guns' state (the weapons
+   are slotted in the gunner's first seconds: a 3 s window from its first
+   aim fired before every turn, gunner-turret, 2026-12-21).
 
 ## Collisions
 

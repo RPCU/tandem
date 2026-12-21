@@ -112,6 +112,40 @@ public class TandemObjectSync extends ScriptableSystem {
     }
     ArrayPush(this.m_waiting, event);
     this.m_far += 1;
+    // Said once, as it starts waiting (its tries again are not): a break
+    // that waited without a word looked lost (pair-glass-far, 2026-12-21).
+    this.LogSome(s"glass: player \(event.player) broke \(this.WhatOf(event)): waits, \(this.WaitWhy(event))");
+  }
+
+  private func WhatOf(event: TandemObjectEvent) -> String {
+    if EntityID.IsDefined(event.entity) && IsNameValid(event.name) {
+      return s"part \(NameToString(event.name)) of \(TandemNative.EntityHex(event.entity))";
+    }
+    return s"something at (\(event.x) \(event.y) \(event.z))";
+  }
+
+  // Why another game's break is not shown here yet (Break's own cases).
+  private func WaitWhy(event: TandemObjectEvent) -> String {
+    let game = this.GetGameInstance();
+    let ours = GetPlayer(game);
+    let at = Vector4(event.x, event.y, event.z, 1.0);
+    let distance = IsDefined(ours) ? Vector4.Distance(ours.GetWorldPosition(), at) : -1.0;
+    let far = s"\(FloatToStringPrec(distance, 0)) m from our V";
+    if !EntityID.IsDefined(event.entity) || !IsNameValid(event.name) {
+      return s"\(far): a piece of the world, its place's physics only near our V";
+    }
+    if TandemObjects.NodePartOf(event.name) >= 0 {
+      return s"\(far): a world node's instance not streamed in here, or not broken out there";
+    }
+    let object = GameInstance.FindEntityByID(game, event.entity);
+    if !IsDefined(object) {
+      return s"\(far): its entity is not in our world";
+    }
+    let part = object.TandemDestructionPart(event.name);
+    if !IsDefined(part) {
+      return s"\(far): its entity here has no part of that name (an impulse needs our V near)";
+    }
+    return s"\(far): triggered here, not shown fractured yet";
   }
 
   // A line per break is too many in a firefight: the first forty.

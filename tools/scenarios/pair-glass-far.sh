@@ -7,8 +7,9 @@
 # Verdict: the partner's game breaks the entity found, our game triggers
 # its part while our V is far (the entity streamed in) and shows it
 # fractured within seconds; never "which waited for us". Our game may not
-# keep that entity in its world at 150 m: then it waits, and the scenario
-# fails on that measurement (devices.md, "Glass and breakable scenery").
+# keep that entity in its world at 150 m: then it says so and the break
+# waits, and our V coming 40 m from it must show it, which waited
+# (devices.md, "Glass and breakable scenery").
 # To look at (the screenshot, our V turned toward it): the pane broken
 # across the street.
 ensure host
@@ -70,8 +71,24 @@ for hex in "${glass_found[@]}"; do
 done
 [ -n "$told" ] || fail "the partner's game told no break of what it broke (${#glass_found[@]} found, $tries tried)"
 note "the partner broke $told"
-expect "glass: player [0-9]+ broke part [^ ]+ of $told: fractured here, [0-9]+ m from our V" 10
-reject 'which waited for us'
+# Our game breaks it out there (its entity in our world), else says why
+# the break waits (Objects.reds, Wait): one not in our world at this
+# distance waits for our V, which then comes within reach to see it shown
+# (the queue's own check; the break reached us, the engine had not streamed
+# its entity in: 2026-12-21, the host logged nothing then).
+if await "glass: player [0-9]+ broke part [^ ]+ of $told: fractured here, [0-9]+ m from our V" 10 >/dev/null; then
+  echo "  ok: our game shows $told broken, $far m off"
+  reject 'which waited for us'
+else
+  waits=$(since | grep -E "glass: player [0-9]+ broke part [^ ]+ of $told: waits, " | tail -1 || true)
+  [ -n "$waits" ] || fail "our game said nothing of the partner's break of $told (neither shown nor waiting)"
+  [[ $waits == *"not in our world"* ]] || fail "our game did not show $told broken: ${waits#*waits, }"
+  note "our game does not hold $told $far m off: its break waits for our V"
+  nx=$(awk -v x="$gx" -v s="$sx" 'BEGIN { print x + s * 40 }')
+  ny=$(awk -v y="$gy" -v s="$sy" 'BEGIN { print y + s * 40 }')
+  at "$nx $ny $gz $yaw"
+  expect "glass: player [0-9]+ broke part [^ ]+ of $told, which waited for us: triggered here" 15
+fi
 # Broken on both games, as each game's own part says.
 mark
 cmd glass at "$told"

@@ -763,8 +763,12 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
 - **The record, for who was not there** (`devices::FractureRecord`, on the
   host and on every guest as the host sent it): one entry per piece, a named
   part by entity and component, a nameless one by the metre cell it broke
-  in; 2048 at most, then a new piece is neither kept nor relayed (counted in
-  `FracturesDropped`), so a guest's record never holds one the host's lacks.
+  in; 2048 at most, then the oldest is forgotten on every game alike
+  (`Forgotten`, the `prop not recorded` fallback), so a guest's record never
+  holds one the host's lacks. A guest's breaks past 24 a second (burst 48)
+  are not relayed (`FracturesDropped`, the `break not relayed` fallback);
+  more pieces of a known break not for the host's world are counted
+  (`FracturesUnshown`, a debug line).
   Each keeps when it broke (`timeUs`, stamped by its teller's endpoint, no
   later than the host's clock): a replay of it later is of the session's
   past, its pieces not followed anew (`devices::FreshBreak`, props.md).
@@ -785,7 +789,13 @@ file. Code: `scripts/tandem/Objects.reds` (`TandemObjectSync`),
   `BreakNode`): a pane the partner shot across the street broke on our
   screen only when our V came within 120 m (built 2026-12-11, not run in
   game: `pair-glass-far`). A nameless piece, an impulse at a place, still
-  waits for 120 m: that place's physics near our V.
+  waits for 120 m: that place's physics near our V. A break that starts
+  waiting says why, once ("glass: player N broke X: waits, D m from our V:
+  …": its entity not in our world, triggered and not shown fractured yet,
+  a nameless piece): the host's game got a pole the partner broke 150 m
+  off and waited in silence, its log unable to say why (`pair-glass-far`,
+  2026-12-21; on "not in our world" the scenario brings our V 40 m from it
+  and expects the waited replay).
 - **Threads**: the hooks (11 `OnPhysicalDestructionEvent` handlers, the
   spots system's notice) only queue (`TandemStreaming.QueuePoint`).
 - Tests: `tests/devices_test.cpp` ("fractures: …", "glass: …"),
@@ -924,6 +934,15 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   in combat already, the camera on and not turned (core
   `devices::CameraFeeds`). The NPCs it alerted keep learning where the
   guest's V is, not only where it was at the alarm.
+  A turn of ours left a copy forced idle: vanilla's `OnSetDeviceAttitude`
+  runs `CameraTagSeenEnemies` (`SetIsIdleForced(true)`, persistent, never
+  cleared), and an idle-forced camera neither follows nor locks
+  (`CanResolveStateChange`: IDLEFORCED). The partner's copy of camera
+  510a1d9b9ee7f3b5 "locked" its V with follows false and said nothing
+  (`pair-devices-camera-watch`, 2026-12-21). `Unbefriend`, `PutBackAttitude`
+  and `TandemEngage` lift it (`SensorDeviceControllerPS.TandemUntag`); a lock
+  is told only when the camera follows (the test command says `does not
+lock` otherwise).
 - **A guest acting on a device it never streamed in** (through a terminal
   across the map): its game cannot tell what the device was before, asks
   the host, and the host's answer wins: the action is undone when the

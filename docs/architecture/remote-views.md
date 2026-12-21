@@ -210,7 +210,8 @@ their activities. Script only: the game's reads, the log and HUD words
   `tests/budget_test.cpp` ("through the host's optics").
 - The mock player: `--activity remote` (a camera's view 20 m off its V);
   `--optics-look N` (through player N's eyes; its own view to whoever
-  looks). The simulated games look through their partner's (`Goal::Optics`).
+  looks; with no state of its own, `--mode idle`, its eyes 2 m from the
+  watcher's V, turned to the nearest live NPC it replays within 60 m). The simulated games look through their partner's (`Goal::Optics`).
 - Scenarios against the mock player: `optics-look` (both ways),
   `optics-hack` (a quickhack on what the view looks at). In game: `optics
 look [NAME]`, `optics off`, `optics report`, `optics turn YAW PITCH`,
