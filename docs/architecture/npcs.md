@@ -539,7 +539,9 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   top one, what it holds on our V and on each puppet), `npc threats npc` /
   `npc threats player` (vanilla's weights or the player's, to compare;
   `test reset` puts the player's back), `npc threats spawn` (two hostile
-  gangers 4 m beyond the first puppet), `test query threat puppet`;
+  gangers 4 m beyond the first puppet; `npc threats spawn [puppets] [side]
+[one] [RECORD]`: hostile to the puppets only, to the puppet's side, one
+  alone, that character), `test query threat puppet`;
   scenario `npcs-target-guest`. Not yet run in game.
 
   The AI's own test "the combat target is the player"
