@@ -121,7 +121,8 @@ public class TandemTestReset {
 
   // What keeps our V from a test once Solo healed it ("": nothing): dead,
   // not alive (down or dying: PlayerStateMachine.Vitals), its health not
-  // back, or a grab's weapon hold left on it.
+  // back, a grab's weapon hold left on it, or a seat's restriction on it
+  // on foot.
   private static func Unwell(game: GameInstance, player: ref<PlayerPuppet>) -> String {
     if !IsDefined(player) {
       return "";
@@ -150,6 +151,12 @@ public class TandemTestReset {
     // on, no seat would let our V draw.
     if StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.TakedownsUnequipWeapons") {
       return "a grab's TakedownsUnequipWeapons still on our V (no weapon in a seat)";
+    }
+    // Lifted by Solo (LiftLeftSeatRestrictions): still on, our V draws only
+    // what the seat allowed.
+    let seat = TandemVehicles.LeftSeatRestriction(player);
+    if NotEquals(seat, "") && !GameInstance.GetMountingFacility(game).IsMountedToAnything(player.GetEntityID()) {
+      return s"a seat's \(seat) still on our V on foot";
     }
     return "";
   }
@@ -181,6 +188,16 @@ public class TandemTestReset {
       let shed = TandemGrabs.ShedVictimEffects(player);
       if shed > 0 {
         TandemNative.Log(s"test reset: \(shed) boss grab effect(s) off our V (solo)");
+      }
+      // A seat's restrictions on a V out of its seat, as the session's
+      // reset takes them off (Finish): a partner put out of passenger
+      // combat kept its firearms-only restriction, and pair-arms' blades
+      // were never held (after pair-car-gunfight, 2026-12-21).
+      if Equals(stuck, "") {
+        let lifted = TandemVehicles.LiftLeftSeatRestrictions(player);
+        if StrLen(lifted) > 0 {
+          TandemNative.Log(s"test reset: a seat's restrictions taken off our V on foot (solo: \(lifted))");
+        }
       }
       let pools = GameInstance.GetStatPoolsSystem(system.GetGameInstance());
       let health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);

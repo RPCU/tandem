@@ -131,8 +131,10 @@ saves are refused while it is lent, so no save keeps it); zeroes the summoned ca
 (`test query summons`); then teleports V to the test field
 (-915.0 1879.5 36.19) and waits until it has stood still there for 1.5 s
 (3 s at least: the world streams in); takes a seat's restrictions off a
-V on foot (`DriverCombatFirearms`, the bike's, `NoWeapons`; logged
-`test reset: a seat's restrictions taken off our V on foot (…)`). It logs `test reset: ready (on
+V on foot (`DriverCombatFirearms`, the bike's, `NoWeapons`, passenger
+combat's `Firearms`; logged `test reset: a seat's restrictions taken off
+our V on foot (…)`; the solo reset too, which fails while one is still on
+`a seat's … still on our V on foot`). It logs `test reset: ready (on
 foot, at the test field, …)` listing what it could not clear (a scene
 of tier 2 and up, a background scene the scene system counts V in at
 tier 1, combat, a grapple, a body carried, police heat, the phone open,
