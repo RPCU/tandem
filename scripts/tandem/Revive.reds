@@ -1448,6 +1448,21 @@ public class TandemRevive {
   // (BaseWorldMapMappinController.UpdateVisibility, 2.51) and draws a
   // service point by its phase (undiscovered: a "?"). IsActive() is
   // logged, not read (it left out 13 of 13 on a level 27 save).
+  // A pin's RipperdocLeftOut, as a log says it.
+  private static func PinLeftOut(why: Int32) -> String {
+    switch why {
+      case 0:
+        return "shown";
+      case 1:
+        return "left out: undiscovered";
+      case 2:
+        return "left out: no phase";
+      case 3:
+        return "left out: no distance";
+    }
+    return s"left out (\(why))";
+  }
+
   private func NearestRipperdoc(at: Vector4) -> ref<IMappin> {
     let all: array<ref<IMappin>>;
     GameInstance.GetMappinSystem(this.m_game).GetMappins(gamemappinsMappinTargetType.Map, all);
@@ -1459,15 +1474,18 @@ public class TandemRevive {
     for mappin in all {
       if IsDefined(mappin) && Equals(mappin.GetVariant(), gamedataMappinVariant.ServicePointRipperdocVariant) {
         let phase = EnumInt(mappin.GetPhase());
+        let where = mappin.GetWorldPosition();
+        let distance = Vector4.Distance(where, at);
         ArrayPush(pins, mappin);
         ArrayPush(phases, phase);
-        ArrayPush(distances, Vector4.Distance(mappin.GetWorldPosition(), at));
+        ArrayPush(distances, distance);
         if phase == 3 {
           undiscovered += 1;
         }
         if mappin.IsActive() {
           active += 1;
         }
+        TandemNative.LogDebug(s"revive: ripperdoc pin \(ArraySize(pins) - 1) phase \(phase) at (\(where.X), \(where.Y), \(where.Z)) \(distance) m, active \(mappin.IsActive()): \(TandemRevive.PinLeftOut(TandemReviveRules.RipperdocLeftOut(phase, distance)))");
       }
     }
     let i = TandemReviveRules.FarRipperdoc(phases, distances, this.m_testNoDoc);

@@ -197,8 +197,12 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   any phase but undiscovered: core `revive::FarRipperdoc`), "Patched up at
   a ripperdoc". `IMappin.IsActive` is not read: the world map hides by it
   only a `QuestMappin` (`BaseWorldMapMappinController.UpdateVisibility`,
-  2.51), and it left out all 13 ripperdoc pins of a level 27 save
-  (2026-12-21); the log line counts the undiscovered and active pins. What our story has not opened our map does not show
+  2.51). On a level 27 save all 13 ripperdoc pins were active and none
+  was undiscovered, yet phases 0 to 2 took none (`revive-water`,
+  2026-12-21): a phase past undiscovered (4 Count, 5 Invalid, a pin no
+  phase applies to) is shown too (`revive::RipperdocLeftOut`, a
+  debug line per pin with its phase, place, distance and reason); the
+  summary line counts the undiscovered and active pins. What our story has not opened our map does not show
   (to check in game: an Act 1 map outside Watson; no vanilla script calls
   `GetMappins`). The jump is a fast travel's (Travel.reds
   `TravelToMarker`'s steps: the fast travel's loading screen asked for, the

@@ -219,6 +219,16 @@ bool HeadUnder(float depth) { return depth >= kHeadUnder; }
 
 bool FloorDeep(float floor) { return floor >= kDeepFloor; }
 
+std::int32_t RipperdocLeftOut(std::int32_t phase, float distance) {
+  if (phase < 0)
+    return kPinNoPhase;
+  if (phase == 3)
+    return kPinUndiscovered;
+  if (!(distance >= 0.0f)) // NaN too
+    return kPinNoDistance;
+  return kPinShown;
+}
+
 std::int32_t FarRipperdoc(std::span<const std::int32_t> phases, std::span<const float> distances,
                           bool test) {
   if (test)
@@ -226,8 +236,7 @@ std::int32_t FarRipperdoc(std::span<const std::int32_t> phases, std::span<const 
   std::int32_t best = -1;
   const auto n = std::min(phases.size(), distances.size());
   for (std::size_t i = 0; i < n; ++i) {
-    const auto phase = phases[i];
-    if (phase < 0 || phase > 2 || distances[i] < 0.0f)
+    if (RipperdocLeftOut(phases[i], distances[i]) != kPinShown)
       continue;
     if (best < 0 || distances[i] < distances[static_cast<std::size_t>(best)])
       best = static_cast<std::int32_t>(i);
