@@ -97,6 +97,8 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.turret-race",
                                 "v.car-run",
                                 "v.first-ride",
+                                "v.car-run-chase",
+                                "v.car-run-near",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -616,8 +618,9 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
     m_carSpeed = 0.f;
     m_carHealth = 1.f;
     m_task.step = -1;
-    // Our car parked near: we walk to it.
-    if (m_ownCar && Distance(m_ownCar->position, m_body.position) < 30.f) {
+    // Our car parked near: we walk to it. (The car run's is out beside us
+    // at once.)
+    if (!m_carRun && m_ownCar && Distance(m_ownCar->position, m_body.position) < 30.f) {
       m_car = Body{.position = m_ownCar->position, .yaw = YawOf(m_ownCar->orientation)};
       m_task.step = -3;
       m_goalAt = m_car->position;
@@ -625,7 +628,7 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
     }
     // Summoned (garage.md 1a): it comes from down the street on its own,
     // our stream is it while we sit in nothing.
-    if (m_random.Chance(0.6)) {
+    if (!m_carRun && m_random.Chance(0.6)) {
       const float angle = m_random.Between(0.f, 2.f * kPi);
       m_car =
           Body{.position = m_body.position + p::Vec3{std::cos(angle), std::sin(angle), 0.f} * 35.f};
@@ -1243,6 +1246,9 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     } else if (task.step == 2 && m_carRun && m_car && partner && partner->Driving() &&
                partner->car && Distance(partner->car->position, m_car->position) < 200.f) {
       m_goalAt = partner->car->position; // the car run: into its partner's car
+      Hit("v.car-run-chase");
+      if (Distance(partner->car->position, m_car->position) < 8.f)
+        Hit("v.car-run-near");
     } else if (task.step == 2 && (!m_car || Distance(m_car->position, m_goalAt) < 6.f)) {
       const float angle = m_random.Between(0.f, 2.f * kPi);
       m_goalAt = m_body.position +
@@ -2165,6 +2171,18 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     } else if (!m_paused) {
       Work(nowUs, scene, out);
     }
+  }
+  // A guest's first ride (Pick) from following or wandering, once its
+  // partner is at the wheel near.
+  if (!m_rodeOnce && scene.self != scene.host && m_self.life == p::Life::Up && !m_paused &&
+      (m_task.goal == Goal::Follow || m_task.goal == Goal::Wander) && !m_carRun &&
+      m_persona.Weight(Goal::Ride) > 0.f && Possible(Goal::Ride, scene) &&
+      !(m_persona.carRun && !m_carRunDone)) {
+    Finish(nowUs, out);
+    m_rodeOnce = true;
+    Begin(Goal::Ride, nowUs, scene, out);
+    m_firstRide = true;
+    Hit("v.first-ride");
   }
   RaceTick(nowUs, scene, out);
   Move(dt, scene);
