@@ -103,6 +103,9 @@ struct Scene {
   std::map<std::uint64_t, std::pair<proto::PlayerId, std::uint64_t>> turrets;
   // Our game runs the area round our V (Endpoint::OwnsArea): its props are ours.
   bool ownsArea{true};
+  // A guest's: its region held (a boss of its world up: RegionHold); the
+  // host near it runs nothing there meanwhile.
+  bool holding{false};
   // A guest apart from the host that speaks for its area's turrets
   // (Endpoint::TurretSpeaker): it aims and fires them.
   bool speaksForTurrets{false};
