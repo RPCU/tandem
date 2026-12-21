@@ -13,16 +13,21 @@ expect "scene: the host's scene begins \(play 1, tier 4" 20
 expect 'scene: line voiced \(npc 0, player 1' 15
 expect 'lipsync: line 14CAC8407C2B6000 plays on [0-9]+ \(m_14CAC8407C2B6000, [0-9.]+ s, set 0x[0-9a-f]+\)' 10
 # To look at: the puppet's mouth moving (on the head's own face rig, the
-# set's on another: fpp-poses.md, "V's face"). Three frames about 150 ms
-# apart during the line (lipsync-host-line-1..3.png): the jaw and lips
-# differ between them when the clip plays; the same face in all three is
-# a mouth that does not follow.
+# set's on another: fpp-poses.md, "V's face"). Three frames about 300 ms
+# apart during the line, lipsync-host-line-1..3.png: the jaw and lips
+# differ between them when the clip plays (closed, then open, 2026-12-21);
+# the same face in all three is a mouth that does not follow. Not closer:
+# gamescope drops a screenshot asked while another is taken (the second
+# of three asked 150 ms apart never came).
 if [ "$instance" != main ]; then
+  frames=()
   for k in 1 2 3; do
     tools/instance.sh shot "$instance" "lipsync-host-line-$k.png" >/dev/null &
-    sleep 0.15
+    frames+=($!)
+    sleep 0.3
   done
-  wait
+  # Only these: a bare wait also waits for the harness's log mirrors.
+  wait "${frames[@]}" || true
   mkdir -p "$out"
   for k in 1 2 3; do
     remote "cat '$(dirname "$dir")/run/lipsync-host-line-$k.png'" >"$out/lipsync-host-line-$k.png" ||
