@@ -676,7 +676,7 @@ TEST_CASE("sim: a hostile host throws a grenade at its guest's feet on sight, fr
 }
 
 TEST_CASE("sim: a companion guest's bursts in the air beside its host are reported") {
-  Crosses("companion", "companion", {"Crime"});
+  Crosses("speedrunner", "companion", {"Crime"});
 }
 
 TEST_CASE("sim: a V's first picks are looks through its partner's eyes") {
