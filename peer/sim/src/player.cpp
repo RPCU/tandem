@@ -311,7 +311,9 @@ void SimV::Hurt(float damage, bool cannotKill, std::uint64_t nowUs, const Scene 
     StopReviving(out);
   if (m_health > 0.f)
     return;
-  if (cannotKill) {
+  // On the car run, and while it waits for it, a hit leaves it standing: the
+  // street's fights downed every one before its car (the every-type gate).
+  if (cannotKill || m_carRun || (m_persona.carRun && !m_carRunDone)) {
     m_health = 1.f;
     return;
   }
@@ -1398,16 +1400,16 @@ const SeenCar *SimV::NearCar(const Scene &scene, float within, bool parked) cons
 void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   if (m_self.life != p::Life::Up)
     return;
-  // Hostile, on foot: its partner's car within 40 m takes its bullets once,
+  // Hostile, on foot: its partner's car within 70 m takes its bullets once,
   // whatever it does (VehicleHit: the fuzz's every-type gate). A tyre of
   // one driven, a window of one parked.
   if (const auto *partner = scene.Partner(); m_persona.hostile && !m_carShot && partner &&
                                              m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
                                              m_self.place == p::Place::City) {
     const bool driven = partner->Driving() && partner->car &&
-                        Distance(partner->car->position, m_body.position) < 40.f;
+                        Distance(partner->car->position, m_body.position) < 70.f;
     const bool parked = !driven && partner->ownCar && partner->ownCar->vehicle != 0 &&
-                        Distance(partner->ownCar->position, m_body.position) < 40.f;
+                        Distance(partner->ownCar->position, m_body.position) < 70.f;
     if (driven || parked) {
       const auto at = driven ? partner->car->position : partner->ownCar->position;
       m_carShot = true;
@@ -1428,7 +1430,7 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
                                              m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
                                              m_self.place == p::Place::City) {
     if (!m_carHacked && partner->Driving() && partner->seat.vehicle != 0 && partner->car &&
-        Distance(partner->car->position, m_body.position) < 40.f) {
+        Distance(partner->car->position, m_body.position) < 70.f) {
       m_carHacked = true;
       out.push_back(
           {p::VehicleHack{.driver = partner->id, .hack = p::CarHack::ForceBrakes, .seconds = 3.f}});
@@ -2190,12 +2192,12 @@ void SimV::Tick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       Work(nowUs, scene, out);
     }
   }
-  // A guest's first ride (Pick) from following or wandering, once its
-  // partner is at the wheel near.
+  // A guest's first ride (Pick) from whatever it does on foot but a
+  // takedown, once its partner is at the wheel near.
   if (!m_rodeOnce && scene.self != scene.host && m_self.life == p::Life::Up && !m_paused &&
-      (m_task.goal == Goal::Follow || m_task.goal == Goal::Wander) && !m_carRun &&
-      m_persona.Weight(Goal::Ride) > 0.f && Possible(Goal::Ride, scene) &&
-      !(m_persona.carRun && !m_carRunDone)) {
+      m_self.place == p::Place::City && m_task.goal != Goal::Takedown &&
+      m_task.goal != Goal::Ride && !m_carRun && !m_reviving && m_persona.Weight(Goal::Ride) > 0.f &&
+      Possible(Goal::Ride, scene) && !(m_persona.carRun && !m_carRunDone)) {
     Finish(nowUs, out);
     m_rodeOnce = true;
     Begin(Goal::Ride, nowUs, scene, out);
