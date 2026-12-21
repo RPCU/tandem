@@ -159,7 +159,10 @@ fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
   - Held: the hidden travel (the arrival, a far regroup) and a regroup's
     hop, a respawn's placing (beside a partner, near, out of a car), a far
     respawn's teleport to a ripperdoc's pin, a scripted kill (Cerberus's),
-    the test teleport command.
+    the test teleport command, and the test commands that move V far:
+    the test reset to its field, `ledger goto` (V fell under the street,
+    ledger-guest 2026-12-21), `vendor goto`, `device goto`/`find`,
+    `npc seek`, `strand dogtown X Y Z`, `regroup jump`, `revive hold`.
   - Left to the game: vanilla's own fast travel (`PerformFastTravelRequest`,
     `TeleportToNode` to a point's marker).
   - Not held: moves onto navmesh found near V (a scene's watching spot,
