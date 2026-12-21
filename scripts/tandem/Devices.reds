@@ -44,7 +44,7 @@
 // device open|close|lock|unlock|on|off|break|mend|explode|distract|friendly|
 // hostile [KIND] | device floor N|other | device station N |
 // device hack distract|glitch|overload|activate|blast|noise [KIND|ENTITY] |
-// device crowd N KIND|ENTITY [M [RECORD]]
+// device crowd N KIND|ENTITY [M [RECORD [TURN]]]
 // KIND: door autodoor (opens itself) lift camera turret sentry (not the
 // police's) barrel (whole) mine (a placed trap, whole) ap radio vending
 // billboard tv speaker jukebox arcade light fusebox generator activated
@@ -2829,9 +2829,10 @@ public class TandemDevices extends ScriptableSystem {
     return count;
   }
 
-  // (test) "device crowd N KIND|ENTITY [M [RECORD]]": N gangers (3), brain
-  // on, M m (12) from the nearest device of a kind within 200 m (or that
-  // entity), 2 m apart, facing it, on our V's side or, if they could not
+  // (test) "device crowd N KIND|ENTITY [M [RECORD [TURN]]]": N gangers (3),
+  // brain on, M m (12) from the nearest device of a kind within 200 m (or
+  // that entity), 2 m apart, facing it, on our V's side turned TURN° (0)
+  // or, if they could not
   // walk to the device from there, the nearest side they can (turned 30°
   // at a time; CrowdSpots): NPCs our game runs for a distraction to pull
   // over (tagged Tandem.Test: test reset clears them). A lure's
@@ -2841,8 +2842,10 @@ public class TandemDevices extends ScriptableSystem {
   // came, 2026-12-06; research §13.205). Nor across a lift's landing: a
   // passenger stepping out as the walk sets off holds that lane and the
   // walk ends at once (the host's crowd by H10's lift, 2026-12-06); when
-  // every side passes a lift door, the first side as before.
-  private func CrowdCommand(count: Int32, kind: String, far: Float, record: String) -> Void {
+  // every side passes a lift door, the first side as before. TURN keeps a
+  // crowd out of another's lane: a guest's crowd 3 m behind the host's
+  // (whose NPCs stand there as proxies) never walked (research §13.205).
+  private func CrowdCommand(count: Int32, kind: String, far: Float, record: String, from: Float) -> Void {
     let game = this.GetGameInstance();
     let distance = 200.0;
     let device = this.ByHex(kind);
@@ -2859,6 +2862,7 @@ public class TandemDevices extends ScriptableSystem {
     let out = player.GetWorldPosition() - there;
     out.Z = 0.0;
     out = Vector4.Length(out) > 0.1 ? Vector4.Normalize(out) : Vector4(1.0, 0.0, 0.0, 0.0);
+    out = Vector4.RotByAngleXY(out, from);
     let goal = TandemDevices.InvestigationSpot(body as Device);
     let doors = this.LiftDoorsNear(there, far + 6.0);
     let turned = 0.0;
@@ -2892,7 +2896,7 @@ public class TandemDevices extends ScriptableSystem {
       TandemNative.Log(s"devices: crowd body \(n + 1) of \(count): \(EntityID.ToDebugStringDecimal(id)) at \(at.X) \(at.Y) \(at.Z)");
       n += 1;
     }
-    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device)), \(turned)° from our V's side, clear of \(ArraySize(doors)) lift door(s)");
+    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device)), \(from + turned)° from our V's side, clear of \(ArraySize(doors)) lift door(s)");
   }
 
   // A crowd's spots on the first side, from `side` turned 0°, then -30° and
@@ -3103,7 +3107,7 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     if Equals(verb, "crowd") {
-      this.CrowdCommand(StringToInt(arg, 3), ArraySize(words) > 3 ? words[3] : "any", ArraySize(words) > 4 ? StringToFloat(words[4]) : 12.0, ArraySize(words) > 5 ? words[5] : "");
+      this.CrowdCommand(StringToInt(arg, 3), ArraySize(words) > 3 ? words[3] : "any", ArraySize(words) > 4 ? StringToFloat(words[4]) : 12.0, ArraySize(words) > 5 ? words[5] : "", ArraySize(words) > 6 ? StringToFloat(words[6]) : 0.0);
       return;
     }
     let kind = arg;
