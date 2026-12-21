@@ -7,8 +7,11 @@ ensure host
 # or "X Y Z [YAW]", default niwaki-plaza (testing.md "Fixtures"). A real
 # street recording moves our V beside its own start instead.
 at "${PILOT_AT:-niwaki-plaza}"
-# A real V walking the streets (recordings/play/street.tplay), else one in front of ours.
-play street --mode front --body female
+# A real V walking the streets (recordings/play/street.tplay), else one
+# moving with ours 4.2 m to its side (never on its way: `--mode front`
+# stood 3 m ahead of our V, swaying 2 m, and its body stopped the first
+# walk 6.2 m short, 2026-12-21).
+play street --mode mirror --offset -3,3,0 --body female
 expect 'joined \(player [0-9]+' 20
 expect 'controller handed to the engine' 20
 # Our own V walks, jogs, sprints and crouches by the virtual pad, each
