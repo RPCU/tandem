@@ -120,11 +120,25 @@ constexpr std::size_t kPhaseSize = 0x110, kPhaseResource = 0x30, kPhasePath = 0x
 // entry, its size at +0x94): the phases it started, each node path its own
 // and one node id more. Measured on 2.51: 0x142c42bc1 walks the root's
 // (+0x88, +0x94, entries shifted by 4); the constructor 0x142c6eb30 clears
-// the DynArray at +0x88 (Codeware's children). Read checked: a child whose
-// path is not its parent's and one id is not used (research story.md
-// §13.422).
+// the DynArray at +0x88 (Codeware's children). Checked at startup (those
+// two instructions' bytes, CheckPhaseTree: feature `quest phase tree`) and
+// as read: a child whose path is not its parent's and one id turns the
+// feature off (research story.md §13.422).
 constexpr std::size_t kPhaseChildren = 0x88, kHandleSize = 16;
 constexpr std::size_t kMaxRunning = 8192;
+// 0x142c42ae0 (its +0xEA: `mov r14, [r13+0x68]; mov rbx, [r14+0x88];
+// mov ebp, [r14+0x94]; mov edi, ebp; shl rdi, 4`) and the phase's
+// constructor 0x142c6eb30 (its +0x64: `mov [rcx+0x90], rdx;
+// mov [rcx+0x88], rax`), by address-library hash, measured on 2.51.
+constexpr std::uint32_t kRootChildrenWalk = 2945717782;
+constexpr std::size_t kRootChildrenAt = 0xEA;
+constexpr std::array<std::uint8_t, 24> kRootChildren{
+    0x4D, 0x8B, 0x75, 0x68, 0x49, 0x8B, 0x9E, 0x88, 0x00, 0x00, 0x00, 0x41,
+    0x8B, 0xAE, 0x94, 0x00, 0x00, 0x00, 0x8B, 0xFD, 0x48, 0xC1, 0xE7, 0x04};
+constexpr std::uint32_t kPhaseConstructor = 2942765777;
+constexpr std::size_t kPhaseChildrenAt = 0x64;
+constexpr std::array<std::uint8_t, 14> kPhaseChildrenInit{0x48, 0x89, 0x91, 0x90, 0x00, 0x00, 0x00,
+                                                          0x48, 0x89, 0x81, 0x88, 0x00, 0x00, 0x00};
 constexpr std::size_t kResourceSize = 0x40, kResourcePath = 0x30;
 constexpr std::size_t kNodeSize = 0x48, kNodeId = 0x40;
 constexpr std::size_t kContextSize = 0x340, kContextStack = 0xF8;
@@ -1457,6 +1471,41 @@ const char *TakeNoReturnCheckpoint() {
   return where ? where : kInPhase;
 }
 
+namespace {
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry); }
+bool CodeIs(std::uintptr_t at, const std::uint8_t *expected, std::size_t size) {
+  std::array<std::uint8_t, 32> code{};
+  return at && size <= code.size() &&
+         CopyOut(reinterpret_cast<const void *>(at), code.data(), size) &&
+         std::equal(expected, expected + size, code.begin());
+}
+// The running phases' tree (RunningPhases, the gigs done apart): the root's
+// children and a phase's where 2.51 keeps them, by the two instructions
+// measured.
+void CheckPhaseTree(bool nodes) {
+  const auto f = feature::kQuestPhaseTree;
+  if (!nodes) {
+    FeatureOff(f, "the quest node hook's layouts differ from 2.51: the gigs done apart are "
+                  "learnt as their nodes run");
+    return;
+  }
+  const auto walk =
+      Follow(FindAddress(f, "the quests system's walk of the root's phases", kRootChildrenWalk));
+  const auto constructor =
+      Follow(FindAddress(f, "the quest phase's constructor", kPhaseConstructor));
+  if (!walk || !constructor)
+    return; // turned off by FindAddress
+  if (!CodeIs(walk + kRootChildrenAt, kRootChildren.data(), kRootChildren.size()) ||
+      !CodeIs(constructor + kPhaseChildrenAt, kPhaseChildrenInit.data(),
+              kPhaseChildrenInit.size())) {
+    FeatureOff(f, "a quest phase's children are not where 2.51 keeps them: the gigs done apart "
+                  "are learnt as their nodes run");
+    return;
+  }
+  FeatureOn(f);
+}
+} // namespace
+
 bool CheckQuests() {
   // Not installed (tandem.ini): said by the plugin's startup, nothing to check.
   if (!g_target)
@@ -1464,6 +1513,7 @@ bool CheckQuests() {
   const bool nodes = LayoutOk();
   if (nodes)
     FeatureOn(feature::kQuestNodes);
+  CheckPhaseTree(nodes);
   CheckNoReturn(nodes);
   if (!g_freezeAllowed) {
     FeatureSwitchedOff(feature::kQuestFreeze, "tandem.ini quest_freeze = off");
@@ -1701,21 +1751,21 @@ void SetQuestTrace(bool on) {
 
 namespace {
 // The phases running now, from the quests system's root down through each
-// phase's children (their node paths and resources). False, nothing kept,
-// when the tree is not as measured: a child whose path is not its parent's
-// and one id, a size past the bounds, an unreadable entry. Guarded reads,
-// no lock: a tree changing under the read fails the same check, and what
-// is read only ever confirms a gig phase whose resource is the files' one.
-bool RunningPhases(std::vector<std::pair<Path, std::uint64_t>> &out, std::string &why) {
+// phase's children (their node paths and resources). Mismatch, nothing
+// kept, when the tree is not as measured: a child whose path is not its
+// parent's and one id, a size past the bounds, an unreadable entry.
+// Guarded reads, no lock: a tree changing under the read fails the same
+// check, and what is read only ever confirms a gig phase whose resource is
+// the files' one.
+enum class TreeRead : std::uint8_t { Read, NoSystem, Mismatch };
+TreeRead RunningPhases(std::vector<std::pair<Path, std::uint64_t>> &out, std::string &why) {
   auto *system = QuestsSystem();
   std::uintptr_t root = 0, vtable = 0;
-  if (!system || !ReadAt(reinterpret_cast<std::uintptr_t>(system) + kSystemRoot, root) || !root) {
-    why = "no quests system yet";
-    return false;
-  }
+  if (!system || !ReadAt(reinterpret_cast<std::uintptr_t>(system) + kSystemRoot, root) || !root)
+    return TreeRead::NoSystem;
   if (!ReadAt(root, vtable) || !InGameImage(vtable)) {
     why = "its root phase is not an engine object";
-    return false;
+    return TreeRead::Mismatch;
   }
   std::vector<std::pair<std::uintptr_t, Path>> todo{{root, {}}};
   while (!todo.empty()) {
@@ -1727,7 +1777,7 @@ bool RunningPhases(std::vector<std::pair<Path, std::uint64_t>> &out, std::string
     if (!ReadAt(phase + kPhaseChildren, children) || children.size > kMaxRunning ||
         children.size > children.capacity) {
       why = std::format("phase {} has no children array where measured", Dotted(path));
-      return false;
+      return TreeRead::Mismatch;
     }
     for (std::uint32_t i = 0; i < children.size; ++i) {
       std::uintptr_t child = 0;
@@ -1736,28 +1786,37 @@ bool RunningPhases(std::vector<std::pair<Path, std::uint64_t>> &out, std::string
           !ReadPath(child, childPath) || childPath.size() != path.size() + 1 ||
           !IsPrefix(path, childPath)) {
         why = std::format("a child of phase {} is not a phase under it", Dotted(path));
-        return false;
+        return TreeRead::Mismatch;
       }
       if (out.size() + todo.size() >= kMaxRunning) {
         why = std::format("more than {} phases", kMaxRunning);
-        return false;
+        return TreeRead::Mismatch;
       }
       todo.emplace_back(child, std::move(childPath));
     }
   }
-  return true;
+  return TreeRead::Read;
 }
 
 // The running phases given to own::ApartGigs once the set is told: the gig
 // roots learnt and the gig phases running now confirmed without waiting for
 // one of their nodes to run. Game thread.
 void LearnRunning() {
+  if (!FeatureIsOn(feature::kQuestPhaseTree))
+    return; // said by the feature: learnt as their nodes run
   std::vector<std::pair<Path, std::uint64_t>> running;
   std::string why;
-  if (!RunningPhases(running, why)) {
-    log::Warn("quest: gigs done apart: the running phases are not read ({}): their roots and "
-              "phases are learnt as their nodes run",
-              why);
+  const auto read = RunningPhases(running, why);
+  if (read == TreeRead::NoSystem) {
+    log::Info("quest: gigs done apart: no quests system yet: their roots and phases are learnt "
+              "as their nodes run");
+    return;
+  }
+  if (read == TreeRead::Mismatch) {
+    FeatureOff(feature::kQuestPhaseTree,
+               std::format("the running quest phases are not laid out as on 2.51 ({}): the gigs "
+                           "done apart are learnt as their nodes run",
+                           why));
     return;
   }
   std::vector<own::ApartGigs::Met> met;

@@ -547,6 +547,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-stealth-scaling", "the host's stealth scaling on your V (your own NPCs notice it at single-player speed)");
     this.Text("Tandem-Degraded-Id-story-exception-stale", "an entry of exceptions.txt names nothing this game has (it is not applied)");
     this.Text("Tandem-Degraded-Id-quest-routers", "Dogtown's open world for a guest (its vendors, activities and gigs wait with the story)");
+    this.Text("Tandem-Degraded-Id-quest-phase-tree", "a gig you finished on your own in co-op is held back at home only once it starts again, not at once");
     this.Text("Tandem-Degraded-Id-story-no-return", "the host's point of no return told to its guests (they learn of the ending at its credits)");
     this.Text("Tandem-Degraded-Id-game-version", "the game patch tandem was checked against (yours is newer: what changed in it is off)");
     this.Text("Tandem-Degraded-Id-scene-sections", "the section of the host's scene a watching guest is told of");
@@ -1320,6 +1321,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-stealth-scaling", "la vigilance renforcée de l'hôte sur votre V (vos propres PNJ la repèrent à la vitesse du jeu en solo)");
     this.Text("Tandem-Degraded-Id-story-exception-stale", "une entrée d'exceptions.txt ne désigne rien que ce jeu possède (elle n'est pas appliquée)");
     this.Text("Tandem-Degraded-Id-quest-routers", "le monde ouvert de Dogtown pour un invité (ses vendeurs, activités et contrats attendent avec l'histoire)");
+    this.Text("Tandem-Degraded-Id-quest-phase-tree", "un contrat terminé seul en coop n'est retenu chez vous qu'à sa reprise, pas tout de suite");
     this.Text("Tandem-Degraded-Id-story-no-return", "le point de non-retour de l'hôte annoncé à ses invités (ils apprennent la fin à son générique)");
     this.Text("Tandem-Degraded-Id-game-version", "le patch du jeu sur lequel tandem a été vérifié (le vôtre est plus récent : ce qui y a changé est désactivé)");
     this.Text("Tandem-Degraded-Id-scene-sections", "la section de la scène de l'hôte annoncée à un invité qui la regarde");

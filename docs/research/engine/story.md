@@ -3233,8 +3233,9 @@ For `progression.md`'s "The graph position" (inventory 61; §13.420).
   children). Each child's node path is its parent's and one id, which
   checks the read. `engine/quests.cpp` `RunningPhases` walks the tree
   when the gigs done apart are told, so a gig root and a gig phase
-  already running are known at once (`own::ApartGigs::Learn`).
-  [2.51-offline]
+  already running are known at once (`own::ApartGigs::Learn`). Its
+  startup check reads those two instructions' bytes (0x142c42ae0+0xEA,
+  0x142c6eb30+0x64; feature `quest phase tree`). [2.51-offline]
 
 ### 13.396 A quest's "unseen" condition: what it reads, against a guest's detection (2026-12-19, every quest phase and scene of the 2.51 archive cache read with `tools/archive/cr2w.py`, 7299 of 11830 files; not run)
 
