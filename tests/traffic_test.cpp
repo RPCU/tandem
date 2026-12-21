@@ -550,6 +550,47 @@ TEST_CASE("a guest that missed spawns and removals is healed by the digests") {
   CHECK(a->Checks().Requests() == requests);
 }
 
+TEST_CASE("a resync takes a guest's status and dents of a vehicle back to the host's record") {
+  // The host's record of a vehicle holds no status and no dents; the
+  // guest's copy holds both (sim-fuzz seed 7022: a car the guest gave
+  // away, its last word on it lost, its NPC domain asked for every 6 s).
+  // The resync says how the vehicle stands, as announced, and the dents go.
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kQuick);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kQuick);
+  REQUIRE((host && a));
+  std::vector<Endpoint *> all{host.get(), a.get()};
+  REQUIRE(Pump(all, [&](std::size_t, const auto &) { return a->IsJoined(); }));
+  Street atA;
+  host->SendTrafficSpawn({.id = kCar, .record = 0x11});
+  host->SendTrafficStatus({.id = kCar, .health = 0.5f, .flags = proto::kTrafficBurning});
+  host->SetVehicleDamage({.vehicle = proto::StreetCar(kCar), .health = 0.9f, .tyres = 2});
+  REQUIRE(Pump(all, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      atA.See(events);
+    return atA.status.contains(kCar) && a->VehicleDamages().contains(proto::StreetCar(kCar));
+  }));
+
+  // Lost: the vehicle goes and comes back whole, under the same id.
+  host->SetFaults({.drop = 1.0});
+  host->SendTrafficGone({.id = kCar});
+  host->SendTrafficSpawn({.id = kCar, .record = 0x11});
+  Settle(all, 100ms);
+  host->SetFaults({});
+  CHECK(Pump(all, [&](std::size_t i, const auto &events) {
+    if (i == 1)
+      atA.See(events);
+    return atA.status.at(kCar).flags == 0 && !a->VehicleDamages().contains(proto::StreetCar(kCar));
+  }));
+  CHECK(atA.status.at(kCar).health == 1.f);
+  CHECK(a->Checks().Requests() >= 1);
+  // Healed for good: no more requests.
+  const auto requests = a->Checks().Requests();
+  Settle(all, 500ms);
+  CHECK(a->Checks().Requests() == requests);
+}
+
 TEST_CASE("state sent twice shows one vehicle, and a hit or a claim is never doubled") {
   const auto port = NextPort();
   std::string error;
