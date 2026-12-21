@@ -36,6 +36,9 @@ public class TandemPilot {
   private let m_lookNext: Float;
   private let m_lookAt: Vector4;
   private let m_lookTarget: Bool;
+  // `target attacker`: the target follows whoever's melee hit last landed
+  // on our V, while the view is kept on it.
+  private let m_followAttacker: Bool;
   // V's speed, from its last two positions.
   private let m_lastAt: Vector4;
   private let m_lastTime: Float;
@@ -403,15 +406,32 @@ public class TandemPilot {
     }
   }
 
-  // target nearest [RANGE [RECORD]] | hostile [RANGE [RECORD]] | proxy |
+  // target nearest [RANGE [RECORD]] | hostile [RANGE [RECORD]] |
+  // attacker [RANGE [RECORD]] | proxy |
   // view | none: the nearest living NPC (or hostile one; of that character
   // record only, when given) within RANGE m (30), the nearest
   // shared NPC of the session standing (not dead, not knocked out; a
   // civilian last), what V looks at, or nothing.
   private func Target(player: ref<PlayerPuppet>, kind: String, rangeText: String, recordText: String) -> String {
     this.m_target = null;
+    this.m_followAttacker = false;
     if Equals(kind, "none") {
       return "ok";
+    }
+    // attacker [RANGE [RECORD]]: the NPC whose melee hit last landed on our
+    // V (in 10 s), else the nearest hostile one; followed while looked at
+    // (Look), as a player turns to whoever strikes: pair-arms' two MaxTac
+    // troopers took turns, and a block kept on the first one met the
+    // other's every blow 115 degrees off (no defence under 135, 2026-12-21).
+    if Equals(kind, "attacker") {
+      this.m_followAttacker = true;
+      this.m_target = this.Attacker(10.0);
+      if IsDefined(this.m_target) {
+        return s"ok:\(NameToString(this.m_target.GetClassName()))_\(TandemPilot.F(Vector4.Distance(player.GetWorldPosition(), this.m_target.GetWorldPosition())))m";
+      }
+      let nearest = this.Target(player, "hostile", rangeText, recordText);
+      this.m_followAttacker = true;
+      return nearest;
     }
     if Equals(kind, "view") {
       this.m_target = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false);
@@ -453,7 +473,7 @@ public class TandemPilot {
         return s"fail:nothing_found_among_\(around)_around_\(ofRecord)_of_the_record_\(hostiles)_hostile";
       }
     } else {
-      return "fail:target_nearest|hostile|proxy|view|none";
+      return "fail:target_nearest|hostile|attacker|proxy|view|none";
     }
     if !IsDefined(this.m_target) {
       return "fail:nothing_found";
@@ -499,7 +519,24 @@ public class TandemPilot {
     return "ok";
   }
 
+  // The body whose melee hit last landed on our V within `seconds` (none:
+  // null).
+  private func Attacker(seconds: Float) -> wref<GameObject> {
+    let npcs = IsDefined(this.m_system) ? this.m_system.Npcs() : null;
+    let id = IsDefined(npcs) ? npcs.LastMeleeBy(seconds) : EntityID.FromHash(0ul);
+    if !EntityID.IsDefined(id) {
+      return null;
+    }
+    return GameInstance.FindEntityByID(this.m_game, id) as GameObject;
+  }
+
   private func Look(player: ref<PlayerPuppet>, duration: Float) -> Void {
+    if this.m_lookTarget && this.m_followAttacker {
+      let attacker = this.Attacker(3.0);
+      if IsDefined(attacker) {
+        this.m_target = attacker;
+      }
+    }
     if this.m_lookTarget {
       if !IsDefined(this.m_target) {
         this.StopLook();
