@@ -59,6 +59,9 @@ std::optional<Seen> SeenOf(const SessionEvent &event) {
     return Seen{"seat", 0.f, e->seat.vehicle};
   if (const auto *e = std::get_if<events::RemoteVehicle>(&event))
     return Seen{"car", e->vehicle.position.x, 0};
+  if (const auto *e = std::get_if<events::Combat>(&event))
+    if (const auto *car = std::get_if<proto::OwnCar>(&e->message))
+      return Seen{"summoned", car->position.x, car->vehicle};
   return std::nullopt;
 }
 } // namespace
@@ -69,6 +72,7 @@ TEST_CASE("a recording keeps what a V's game says about its own V") {
   CHECK(play::Keeps(proto::Seat{}));
   CHECK(play::Keeps(proto::NpcStrike{}));
   CHECK(play::Keeps(proto::TimeEffect{}));
+  CHECK(play::Keeps(proto::OwnCar{}));
   CHECK_FALSE(play::Keeps(proto::NpcStates{}));
   CHECK_FALSE(play::Keeps(proto::Ping{}));
   CHECK_FALSE(play::Keeps(proto::World{}));
@@ -139,6 +143,9 @@ TEST_CASE("a replay stands for the recorded player: positions, cars, NPCs, times
   CHECK(std::get<proto::PlayerState>(*state).position == proto::Vec3{11, 2, 3});
   // Our own car stays ours (the endpoint fills in who we are); a ride in
   // another player's car becomes one in the other player's.
+  // Our summoned car, moved with the rest.
+  const auto summoned = play::Adapt(proto::OwnCar{.vehicle = 9, .position = {1, 0, 0}}, mapping, 0);
+  CHECK(std::get<proto::OwnCar>(*summoned).position == proto::Vec3{11, 0, 0});
   const auto own = play::Adapt(proto::Seat{.vehicle = 9, .owner = 1}, mapping, 0);
   CHECK(std::get<proto::Seat>(*own).owner == proto::kNoPlayer);
   const auto ride = play::Adapt(proto::Seat{.vehicle = 9, .owner = 2}, mapping, 0);
@@ -211,6 +218,8 @@ TEST_CASE("a V's play recorded through one session replays the same through anot
           },
           [] { return false; }, 20ms);
     }
+    // Our car called, parked, then got into (seat-moves' recorded drive).
+    recorder->SendCombat(proto::OwnCar{.vehicle = 0x55, .position = {18, 0, 0}});
     recorder->SetLocalSeat({.vehicle = 0x55});
     recorder->SendLocalVehicle({.position = {20, 0, 0}});
     PumpUntil(
@@ -223,13 +232,13 @@ TEST_CASE("a V's play recorded through one session replays the same through anot
         [] { return false; }, 200ms);
     recorder->SetTap({});
     writer.Close();
-    CHECK(writer.Count() == 15);
+    CHECK(writer.Count() == 16);
   }
 
   auto recording = play::Load(path, error);
   REQUIRE_MESSAGE(recording, error);
   CHECK(recording->header.body == proto::Body::Female);
-  CHECK(recording->entries.size() == 15);
+  CHECK(recording->entries.size() == 16);
 
   // Session 2: tandem-peer's part, a replayer hosts and a guest watches it.
   std::vector<Seen> replayed;
@@ -269,7 +278,7 @@ TEST_CASE("a V's play recorded through one session replays the same through anot
 
   // The same, in the same order on each channel (states and events travel
   // apart: their relative order is the network's).
-  REQUIRE(watched.size() == 15);
+  REQUIRE(watched.size() == 16);
   const auto only = [](const std::vector<Seen> &all, const std::string &what) {
     std::vector<Seen> out;
     for (const auto &seen : all)
@@ -277,7 +286,7 @@ TEST_CASE("a V's play recorded through one session replays the same through anot
         out.push_back(seen);
     return out;
   };
-  for (const auto *what : {"state", "look", "held", "shot", "seat", "car"})
+  for (const auto *what : {"state", "look", "held", "shot", "seat", "car", "summoned"})
     CHECK_MESSAGE(only(replayed, what) == only(watched, what), what);
   CHECK(only(watched, "state").size() == 10);
 }

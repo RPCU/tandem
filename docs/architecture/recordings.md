@@ -30,12 +30,13 @@
 cmd record start NAME` … `record stop` (a session is needed: `role =
 host` records alone). Everything the game asks its `Endpoint` to send
   about its own V (`Endpoint::SetTap`: states with the movement flags,
-  the pose stream, look, held items, shots, seats and cars, radio,
+  the pose stream, look, held items, shots, seats and cars, its
+  summoned car (`OwnCar`), radio,
   stealth, time abilities, life, revives, and its actions: strikes and
   effects on NPCs, quickhacks, takedown requests, area hits, noises) is
   written by the net thread, with its time, as real protocol messages, to
   `red4ext/plugins/tandem/recordings/NAME.tplay`; it begins with what the
-  others already know (look, held items, seat). Off, it costs one empty
+  others already know (look, held items, seat, its car out). Off, it costs one empty
   check per call. `tools/game.sh fetch-play NAME` copies it to
   `recordings/play/NAME.tplay` (not in git: a few MB a minute).
   `tandem-peer --play` hands the same messages to its own endpoint's same
