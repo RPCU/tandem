@@ -169,6 +169,22 @@ bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t miss
   return ownerGrabOn && puppetHasCapsule && missesInARow < kGrabMissesToFallBack;
 }
 
+PairHit OwnersPairHit(bool grab, bool heldByOurPair) {
+  if (grab)
+    return PairHit::Grab;
+  return heldByOurPair ? PairHit::Blow : PairHit::None;
+}
+
+bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDecided) {
+  return KeepsProxyHit(onOurV, ourVGrabbed) && (grabAttack || !ownerDecided);
+}
+
+bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot) {
+  if (!up || age > kPairMax)
+    return true;
+  return ownerDecided && age > kPairGrace && !ownerInWorkspot;
+}
+
 bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool defended) {
   if (KeepsProxyHit(onOurV, ourVGrabbed))
     return true;

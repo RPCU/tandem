@@ -1731,6 +1731,12 @@ public class TandemRevive {
   private func GotUp(player: ref<PlayerPuppet>) -> Void {
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     let id = Cast<StatsObjectID>(player.GetEntityID());
+    // A boss grab's effects first: Cerberus's Health x0 left a V up with no
+    // health at all (boss-cerberus 2026-12-21).
+    let shed = TandemGrabs.ShedVictimEffects(player);
+    if shed > 0 {
+      TandemNative.Log(s"revive: \(shed) boss grab effect(s) off our V as it gets up");
+    }
     // Ours at 40 %; Second Heart in co-op at 20 %, vanilla's multiplayer
     // rule (OnResurrected, 45084).
     let health = TandemReviveRules.UpHealth(this.m_ours, this.m_protected);

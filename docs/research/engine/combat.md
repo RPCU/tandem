@@ -2421,3 +2421,19 @@ here`, scenario `boss-grab-owner`). [2.5-verified] the data,
   is V's own finisher on an NPC). So V's half is that game's proxy making
   the grab as told; the owner's decision is that it landed
   (`kShotAtLanded`). [2.5-verified] (no other caller found in the scripts)
+
+### 13.423 Cerberus's grab sets its victim's maximum health to 0 for as long as its effect lasts (2026-12-21, TweakDB read with tools/archive/tweakdb.py; seen in game)
+
+- `BaseStatusEffect.CerberusGrabAttackEffect01` and
+  `CerberusGrabAttackEffectBack` have no duration record; their package's
+  effectors: two `TriggerContinuousAttackEffector`s (the pair's blows), an
+  `ApplyStatusEffectEffector` of `BaseStatusEffect.ForceKill`, and an
+  `ApplyStatGroupEffector` whose group holds `BaseStats.Health`
+  Multiplier 0.0 (and an Additive 1.0 of another stat). Vanilla's V dies
+  under it. A co-op V that went out and got up kept it: 0 points under a
+  full bar, `test query: health = 100` and `health points = 0` (boss-cerberus
+  and every pair after it on the partner, 2026-12-21; its HUD showed a full
+  bar reading 0). `SasquatchGrabAttackEffect` holds only its three
+  continuous attacks. Taken off our V as a pair lets it go, as it gets up
+  and at a test reset (`TandemGrabs.ShedVictimEffects`). [2.51-offline] the
+  records, [2.5-verified] the 0 points

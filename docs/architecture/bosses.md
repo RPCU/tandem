@@ -306,8 +306,18 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    (`kShotAtMelee | kShotAtLanded`), whose proxy makes it at its V: only a
    finisher on V's own game plays V's half; one its proxy misses there is
    registered (`boss grab missed`). A missed grab is made on no game: one
-   grab, the boss's owner's. The pair's hits on the puppet are not sent
-   (`TandemGrabs.OwnsHit`): V's game deals its own pair's blows. The
+   grab, the boss's owner's. **The owner decides the pair's blows**: the
+   ticks of the grab's effect on the puppet are sent to V's game as hits
+   (`TandemGrabs.PairHit`, once `TandemGrabs.OwnsHit`, which kept them;
+   `combat::OwnersPairHit`, damage over time included), and V's game drops its proxy's own blows of a grab its owner
+   decided, keeping the grab itself (`combat::KeepsPairBlow`;
+   `boss-grab-owner` 2026-12-21: the owner kept both blows, none came on
+   V's game). V's game takes its V out of the pair's workspot
+   (`StopInDevice`, `combat::LeavesPair`) once the owner's NPC is out of
+   its workspot (its `NpcAnim`, after 1 s), past 20 s, or once its V is no
+   longer up (Cerberus's ForceKill: the V lay out in the pair's workspot
+   and never got up, `boss-cerberus` 2026-12-21); `grabs: … let our V
+go` says how. The
    victim's proxy plays the pair with its V (`NpcAnim.workspot` replays the
    owner's workspots, not this one, which the proxy starts itself; a proxy
    in a pair of its game's own is never entered in the owner's half alone).

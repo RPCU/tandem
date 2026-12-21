@@ -376,13 +376,20 @@ public abstract class TandemCombat {
   // puppet there: boss-animals, boss-sasquatch), so the pair plays on our
   // game alone, our V and the proxy, and its blows are dealt here, as
   // vanilla deals them to its V (combat::KeepsProxyHit, research §13.206).
+  // Of a grab its owner decided (kShotAtLanded) only the grab itself is
+  // kept: the pair's blows are the owner's, sent as hits (Grabs.reds
+  // PairHit, combat::KeepsPairBlow).
   public static func PairedBlow(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
     let player = GetPlayer(game);
     if !IsDefined(player) {
       return false;
     }
     let onOurV = hitEvent.target == player;
-    return TandemCombatRules.KeepsProxyHit(onOurV, onOurV && TandemCombat.HeldInGrab(player, hitEvent));
+    let grabbed = onOurV && TandemCombat.HeldInGrab(player, hitEvent);
+    let shots = TandemShots.Of(game);
+    let grabs = IsDefined(shots) ? shots.Grabs() : null;
+    let decided = IsDefined(grabs) && grabs.Decided(TandemCombat.ProxyNpc(game, hitEvent.attackData.GetInstigator()));
+    return TandemCombatRules.KeepsPairBlow(onOurV, grabbed, TandemCombat.IsGrabAttack(hitEvent), decided);
   }
 
   // Guest: our V is in a proxy's paired grab for this hit of it
@@ -1269,12 +1276,22 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
 }
 
 // A hit on a remote player's puppet: sent to that player's game when it is
-// ours to send, or our blast's share of it to a partner; but a boss's grab
-// of ours that found its capsule and that grab's blows, which that game
-// plays itself (Grabs.reds OwnsHit).
+// ours to send, or our blast's share of it to a partner; a boss's grab of
+// ours that found its capsule is that game's to make, its pair's blows ours
+// to send (Grabs.reds PairHit).
 @addMethod(DamageSystem)
 private final func TandemDealOnPuppet(game: GameInstance, victim: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
-  if TandemGrabs.OwnsHit(game, hitEvent) {
+  let pair = TandemGrabs.PairHit(game, hitEvent);
+  if pair == 1 {
+    return;
+  }
+  if pair == 2 {
+    // A blow of a boss's pair of ours with that V's puppet: ours to decide,
+    // sent as any hit of ours (that V's game drops its proxy's own blows).
+    if TandemCombat.OursToSend(game, hitEvent) {
+      TandemCombat.SendPlayerHit(game, victim, hitEvent, this.GetArmorPenetrationValue(hitEvent.attackData.GetWeapon(), hitEvent));
+      TandemNative.LogDebug(s"grabs: our pair's blow on player \(victim)'s puppet sent to their game: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage");
+    }
     return;
   }
   if TandemCombat.OursToSend(game, hitEvent) && TandemCombat.ForwardsToPlayer(hitEvent, game) {
