@@ -124,8 +124,11 @@ struct PropStore {
   std::vector<TandemPropEvent> events;
   std::vector<props::Prop> ours;
   props::Budget budget;
+  // Motions whose game went quiet with no rest (PropDrawn let them go), and
+  // when: a rest that comes after is said, late (soak-host 2026-12-22).
+  std::map<props::Key, std::uint64_t> quieted;
   std::uint64_t states{}, rests{}, pushes{}, told{}, restsTold{}, pushesTold{}, stalePushes{},
-      refusals{}, refusalsTold{}, restsKnown{};
+      refusals{}, refusalsTold{}, restsKnown{}, restsLate{};
 };
 PropStore &Props() {
   static PropStore store;
@@ -163,6 +166,7 @@ void TakeProp(const proto::Message &message) {
       // A new motion: its owner's first word, or one after a silence.
       const bool fresh = moving.track.Empty() || moving.owner != states->owner ||
                          states->timeUs > moving.track.LastUs() + props::kHoldUs;
+      store.quieted.erase(key);
       if (fresh)
         moving = {.owner = states->owner};
       if (fresh || moving.again) {
@@ -186,6 +190,18 @@ void TakeProp(const proto::Message &message) {
     const bool news = store.record.Note(*rest);
     if (!news && rest->owner != Runtime::Get().You())
       ++store.restsKnown;
+    const props::Key key{rest->entity, rest->part};
+    if (const auto quiet = store.quieted.find(key); quiet != store.quieted.end()) {
+      if (news && rest->owner != Runtime::Get().You()) {
+        ++store.restsLate;
+        const auto now = Runtime::Get().HostNowUs();
+        log::Debug("props: player {}'s rest of {:x} part {} came {} ms after its motion went "
+                   "quiet here",
+                   rest->owner, rest->entity, rest->part,
+                   now > quiet->second ? (now - quiet->second) / 1000 : 0);
+      }
+      store.quieted.erase(quiet);
+    }
     if (rest->owner != Runtime::Get().You() && news) {
       store.theirs.erase({rest->entity, rest->part});
       store.events.push_back(RestEvent(*rest));
@@ -481,6 +497,12 @@ struct TandemObjects : Red::IScriptable {
       return {};
     const auto now = Runtime::Get().HostNowUs();
     if (now > it->second.track.LastUs() + props::kHoldUs) {
+      // Bounded: one entry per prop its game went quiet on, the oldest
+      // forgotten first.
+      if (store.quieted.size() >= 256)
+        store.quieted.erase(std::ranges::min_element(
+            store.quieted, {}, [](const auto &entry) { return entry.second; }));
+      store.quieted[it->first] = now;
       store.theirs.erase(it);
       return {};
     }
@@ -783,12 +805,13 @@ struct TandemObjects : Red::IScriptable {
     const auto &store = Props();
     return Red::CString(
         std::format("props: {} state(s) told, {} rest(s) told, {} push(es) told; heard {} "
-                    "state(s), {} rest(s) ({} the record had), {} push(es) ({} stale); {} "
+                    "state(s), {} rest(s) ({} the record had, {} after their motion went "
+                    "quiet), {} push(es) ({} stale); {} "
                     "push(es) refused here, {} of ours refused; {} moving here by another game, "
                     "{} in the record",
                     store.told, store.restsTold, store.pushesTold, store.states, store.rests,
-                    store.restsKnown, store.pushes, store.stalePushes, store.refusalsTold,
-                    store.refusals, store.theirs.size(), store.record.Size())
+                    store.restsKnown, store.restsLate, store.pushes, store.stalePushes,
+                    store.refusalsTold, store.refusals, store.theirs.size(), store.record.Size())
             .c_str());
   }
 
