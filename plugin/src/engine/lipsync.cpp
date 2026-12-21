@@ -369,14 +369,23 @@ bool ClipIn(RED4ext::CResource *set, const Speaking &speaking, float &duration) 
 }
 
 // Whether one of the entity's animated components is on the set's rig.
-bool FaceOn(RED4ext::ent::Entity *entity, RED4ext::CResource *set) {
+// False: `seen` names the set's rig and each animated component's (its
+// name, its rig's path hash), for the reason (lipsync-host-line, a male V's
+// set on h0_001_ma_c__player_skeleton.rig and no face of the puppet's on
+// it, 2026-12-21: which rig the puppet's face has decides it).
+bool FaceOn(RED4ext::ent::Entity *entity, RED4ext::CResource *set, std::string &seen) {
   const auto rig = At<std::uint64_t>(set, g.setRig);
+  seen = std::format("the set's rig {:016x}; animated:", rig);
   if (!rig)
     return false;
-  for (const auto &component : entity->components)
-    if (component && component->GetType()->IsA(g.animated) &&
-        At<std::uint64_t>(component.GetPtr(), g.componentRig) == rig)
+  for (const auto &component : entity->components) {
+    if (!component || !component->GetType()->IsA(g.animated))
+      continue;
+    const auto own = At<std::uint64_t>(component.GetPtr(), g.componentRig);
+    if (own == rig)
       return true;
+    seen += std::format(" {} {:016x}", component->name.ToString(), own);
+  }
   return false;
 }
 
@@ -461,8 +470,8 @@ bool Advance(Speaking &speaking) {
                        speaking.set.path));
       return false;
     }
-    if (!FaceOn(entity.GetPtr(), set)) {
-      Fail(speaking, "the puppet has no face on its lipsync set's rig");
+    if (std::string seen; !FaceOn(entity.GetPtr(), set, seen)) {
+      Fail(speaking, std::format("the puppet has no face on its lipsync set's rig ({})", seen));
       return false;
     }
     speaking.setHandle =

@@ -212,7 +212,12 @@ public abstract class TandemPuppetDriving {
   // obstacle) and push nothing. With every switch but the blocker's, two
   // Vs on one spot still ran 94 m in 24 s (pair-same-spot, 2026-12-05).
   // The AI collider never on again for a body vanilla keeps off (downed,
-  // ragdolled, defeated). Says what it touched.
+  // ragdolled, defeated). Our V's hit capsule's copy (TandemGrabCapsule)
+  // stays as Grabs.reds keeps it: on only while a boss of ours grabs at the
+  // puppet (it was switched with the rest, on for good with the collider,
+  // boss-grab-owner 2026-12-21). Says what it touched.
+  // script logic: which of the body's switches the engine offers, each a
+  // game call; no rule to move (the rule is puppet_rules ColliderOff).
   public static func SetCollider(body: ref<NPCPuppet>, on: Bool) -> String {
     let said = "";
     let held = body.IsIncapacitated() || body.IsRagdolling() || ScriptedPuppet.IsDefeated(body);
@@ -232,7 +237,7 @@ public abstract class TandemPuppetDriving {
     }
     for component in body.GetComponents() {
       let blocker = component as ColliderComponent;
-      if IsDefined(blocker) && !Equals(blocker.GetName(), n"HitPhysicalQueryMesh") {
+      if IsDefined(blocker) && !Equals(blocker.GetName(), n"HitPhysicalQueryMesh") && !Equals(blocker.GetName(), TandemBodies.CapsuleName()) {
         blocker.Toggle(on);
         said += s" \(NameToString(blocker.GetName()))";
       }

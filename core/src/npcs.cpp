@@ -53,12 +53,16 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
          distance <= regions::kShare;
 }
 
-bool Unlisted(bool ours, bool candidate, bool crowd, float distance, float nearestOther) {
+UnlistedAs Unlisted(bool ours, bool candidate, bool crowd, float distance, float nearestOther,
+                    std::int32_t farTaken) {
   if (ours)
-    return distance <= regions::kRadius;
-  const bool near =
-      distance <= kUnlistedReach || (nearestOther >= 0.0f && nearestOther <= kUnlistedReach);
-  return candidate && !crowd && near;
+    return distance <= regions::kRadius ? UnlistedAs::Near : UnlistedAs::No;
+  if (!candidate || crowd)
+    return UnlistedAs::No;
+  const float nearest = nearestOther >= 0.0f ? std::min(distance, nearestOther) : distance;
+  if (nearest <= kUnlistedReach)
+    return UnlistedAs::Near;
+  return nearest <= regions::kRadius && farTaken < kUnlistedFar ? UnlistedAs::Far : UnlistedAs::No;
 }
 
 ShareKind KindOf(bool candidate, bool ours, bool dead, bool keeps) {

@@ -106,6 +106,11 @@ public class TandemWheelsSync {
   // The vehicle of ours whose guns follow a remote gunner's aim now.
   private let m_gunsAimed: wref<VehicleObject>;
   private let m_lastTurret: Float;
+  // The gun aims counted when they last moved, and when: still for 3 s
+  // while a gunner aims, our guns do not turn for it (said once a body).
+  private let m_gunAimsSeen: Int32;
+  private let m_gunAimsMoved: Float;
+  private let m_gunsIdleSaid: Bool;
   private let m_turretShots: Int32;
   // Dents: the shared vehicles we run whose dents or parts changed (said at
   // the next sample), and the copies here dented away from their owner's
@@ -1317,10 +1322,36 @@ public class TandemWheelsSync {
       this.StopGuns();
       own.EnableNPCCombat(true);
       this.m_gunsAimed = own;
+      this.m_gunAimsMoved = this.m_now;
+      this.m_gunsIdleSaid = false;
       TandemNative.Log(s"wheels: our vehicle \(named) aims its guns for its gunner, player \(gunner)");
     }
     let point = TandemWheelsSync.AimPoint(own, aim.X, aim.Y);
     TandemWheels.AimGuns(own, point.X, point.Y, point.Z);
+    this.WatchGuns(own, named);
+  }
+
+  // Our guns' turns for a remote gunner: none for 3 s, and the gunner's aim
+  // is not shown here (its shots neither, while no weapon is in its slot).
+  // A car with no mounted guns has none to turn (its record's weapons are
+  // not mounted: the Caliburn, research vehicles.md §13.407).
+  private func WatchGuns(own: ref<VehicleObject>, named: Uint32) -> Void {
+    let record = own.GetRecord();
+    if !TandemGarage.MountsWeapons(record) {
+      return;
+    }
+    let aims = TandemWheels.GunAims();
+    if aims != this.m_gunAimsSeen {
+      this.m_gunAimsSeen = aims;
+      this.m_gunAimsMoved = this.m_now;
+      return;
+    }
+    if this.m_gunsIdleSaid || this.m_now - this.m_gunAimsMoved < 3.0 {
+      return;
+    }
+    this.m_gunsIdleSaid = true;
+    let state = TandemWheels.GunsState(own);
+    TandemDegraded.Fallback("gunner guns idle", s"vehicle \(named): its guns did not turn for its gunner in 3 s (weapons in their slots \((state & 1) != 0), a burst's shots pending \((state & 2) != 0), state \(state))");
   }
 
   // Our vehicle's guns back to its own aim, its NPC combat off unless it is

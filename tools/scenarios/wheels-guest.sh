@@ -2,6 +2,10 @@
 # shellcheck shell=bash disable=SC2317
 # regression: passed in game 2026-11-22 (sweep)
 ensure join
+# The host's car hits the street's clutter: a piece of a world node our game
+# holds for it keeps its collisions when its node has no filter to put back
+# (props.md; 28 placements of one node, 2026-12-21).
+allow_fallback "prop held colliding"
 peer host --mode drive --body female --car-damage 40 --exit-at 60 --traffic 2 --chase 15 \
   --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 expect 'in the session as player' 30

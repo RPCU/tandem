@@ -90,12 +90,10 @@ public abstract class TandemEntities {
     return IsDefined(entity) && GameInstance.GetDynamicEntitySystem().DeleteEntity(entity.GetEntityID());
   }
 
-  // The plugin's questions to the scripts of a regular class, asked through
-  // this abstract one as DeleteNow is (wheels_natives.cpp AskScript), each
-  // answer 1 or 0: the plugin starts from -1, so an answer it never got is
-  // told apart from a "no" (TandemTraffic.DisposalHeld and
-  // TandemLeftovers.RemoveNow, asked by name, were said "could not be
-  // asked" in every run that disposed of a body, 2026-12-20).
+  // The plugin's questions to the scripts (wheels_natives.cpp AskScript),
+  // each answer 1 or 0; -1 there: the call never ran. The plugin finds a
+  // script's static function by its qualified global name
+  // (TandemEntities::AskDisposalHeld; research engine/re.md §13.13).
   public static func AskDisposalHeld(entity: ref<Entity>) -> Int32 {
     return TandemTraffic.DisposalHeld(entity) ? 1 : 0;
   }

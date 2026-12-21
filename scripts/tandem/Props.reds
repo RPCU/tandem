@@ -119,6 +119,11 @@ public class TandemPropSync extends ScriptableSystem {
   private let m_kicks: array<ref<TandemPropKick>>;
   private let m_putBacks: array<ref<TandemPropPutBack>>;
   private let m_placing: array<ref<TandemPropPlacing>>;
+  // World nodes held with their collisions on (Freeze), said once a node:
+  // each of its pieces and each placement of one were a fallback of their
+  // own (28 of one node in a car's run, wheels-guest 2026-12-21). The
+  // latest 64.
+  private let m_collidingNodes: array<EntityID>;
   // Entities a break just fractured (ours or another game's, replayed
   // here), and when: their freed parts are looked for a second.
   private let m_brokenIds: array<EntityID>;
@@ -805,7 +810,7 @@ public class TandemPropSync extends ScriptableSystem {
     // it touching something shoves it once its collisions are back, and the
     // bag broke there (props-guest 2026-12-06); its break is its owner's.
     TandemObjects.NodeShield(entity, part, true);
-    TandemPropSync.Freeze(entity, part, body);
+    this.Freeze(entity, part, body);
     body.SetTransform(where);
   }
 
@@ -814,13 +819,18 @@ public class TandemPropSync extends ScriptableSystem {
   // island; research vehicles.md §13.234).
   // A world node whose own filter cannot be put back (a dynamic mesh or
   // physical destruction node has none) keeps its collisions: held so it
-  // may shove its neighbours, never zeroed for good. A placed entity keeps
-  // its own as before (no node by its name).
-  private static func Freeze(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
+  // may shove its neighbours, never zeroed for good (said once a node). A
+  // placed entity keeps its own as before (no node by its name).
+  private func Freeze(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
     body.SetIsKinematic(true);
-    if !TandemObjects.NodeHold(entity, part, true) && TandemObjects.NodeState(entity, part) > 0 {
-      TandemDegraded.Fallback("prop held colliding", s"node \(TandemNative.EntityHex(entity)) part \(part): no filter of its node's to put back");
+    if TandemObjects.NodeHold(entity, part, true) || TandemObjects.NodeState(entity, part) <= 0 || ArrayContains(this.m_collidingNodes, entity) {
+      return;
     }
+    if ArraySize(this.m_collidingNodes) >= 64 {
+      ArrayErase(this.m_collidingNodes, 0);
+    }
+    ArrayPush(this.m_collidingNodes, entity);
+    TandemDegraded.Fallback("prop held colliding", s"node \(TandemNative.EntityHex(entity)) (part \(part) first): no filter of its node's to put back");
   }
 
   // Given back: its node's own collisions while still kinematic, its own
@@ -996,7 +1006,7 @@ public class TandemPropSync extends ScriptableSystem {
     // Nor takes damage here: its break is that game's (NodeShield).
     TandemObjects.NodeWake(event.entity, event.part, false);
     TandemObjects.NodeShield(event.entity, event.part, true);
-    TandemPropSync.Freeze(event.entity, event.part, body);
+    this.Freeze(event.entity, event.part, body);
     ArrayPush(this.m_held, held);
     this.m_heldCount += 1;
     this.LogSome(s"props: player \(event.player) moves \(TandemNative.EntityHex(event.entity)) part \(event.part): held to its word");

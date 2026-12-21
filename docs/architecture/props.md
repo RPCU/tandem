@@ -238,8 +238,9 @@ push`, another V's push given, held to another game's word, put at a
   level has the same filter (455 of 1,662 such nodes round Watson in the
   2.50 sectors; the others name "Destructible" and "Debris" by level, pass
   6). Any other is held with its collisions on (`prop held colliding`, a
-  fallback: `devices-vending`, `police-host-cars` and `pair-devices-barrel`
-  failed on it in the 2026-12-16 sweep, a broken piece of such a node).
+  fallback said once a node: `devices-vending`, `police-host-cars` and
+  `pair-devices-barrel` failed on it in the 2026-12-16 sweep, a broken
+  piece of such a node; `wheels-guest` 2026-12-21, 28 placements of one).
 - **Shielded** (`NodeShield`, `props::ShieldUntil`): a break is decided by
   the game that runs the prop (or a V's real hit), never by our placing.
   Our destructible instance held to another game's word, or put somewhere

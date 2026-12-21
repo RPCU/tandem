@@ -1532,7 +1532,9 @@ Used by `plugin/src/engine/turret.cpp` and `Wheels.reds` `Turret`
   shot count +0xB88) while a shot is pending; else from the camera aim,
   the vtable's +0x3A8 (`0x142631920`, 1882525681; the same function in 7
   vehicle vtables), which casts a ray along the vehicle's camera
-  (+0x548) and stores its end, then where it hit, at +0xB34..+0xB3C.
+  (+0x548) and stores its end, then where it hit, at +0xB34..+0xB3C
+  (its stores at +0x50F to +0x645, its return at +0x6AB; tandem hooked
+  it until 2026-12-21).
   Each weapon whose entry's +0x64 is set then turns its placed component
   (the entry's +0x10 → +0xB0, local orientation +0xD0) toward the point
   within its limits (`0x142632290`, 293940795), and fires through
@@ -1553,10 +1555,26 @@ Used by `plugin/src/engine/turret.cpp` and `Wheels.reds` `Turret`
   the Caliburn's is another. [2.51-offline; in game 2026-12-20]
 - **No script call sets the point**: `NPCShoot(point, 0)` still fires a
   burst (a pending request fires before its count is read), and the
-  camera aim rewrites the point at every update. tandem hooks the camera
-  aim and writes a remote gunner's point after it, for a vehicle given
-  one (`TandemWheels.AimGuns`); NPC combat on runs the weapons of a car
-  nobody drives. [2.51-offline]
+  camera aim rewrites the point at every update. tandem hooks the turn
+  (`0x142632290`: vehicle in rcx, the weapon's object, the weapon) and
+  writes a remote gunner's point before it, for a vehicle given one
+  (`TandemWheels.AimGuns`), whichever source set the point; NPC combat on
+  runs the weapons of a car nobody drives. [2.51-offline]
+- **The camera aim is skipped while a shot is pending, and nothing turns
+  or fires before every weapon is in its slot.** In the update, NPC
+  combat on and +0xB78 non-zero (`IsNPCShooting`: the burst's shots
+  still to fire, which `NPCShoot` sets and each shot lowers) copy the
+  NPC target into the point and skip +0x3A8. The weapons' loop (the turn,
+  then the shot, `0x142631FD0`, also the vtable's +0x3B8 through a
+  thunk) runs only when +0xB41 is set: `0x1426316C0`, at the top of the
+  block, asks for the item in each weapon's slot (the entry's +8) and
+  sets +0xB41 once every entry's object (+0x10) is found. A car whose
+  weapons are not in their slots so keeps its first `NPCShoot` pending
+  for good and never reaches the camera aim again: the hook on the
+  camera aim (before 2026-12-21) never ran in gunner-turret (armed car,
+  `armed true`, 10 shots asked, 0 gun aims, 2026-12-21; which of the two
+  held is not known: `TandemWheels.GunsState` reads both, and the
+  `gunner guns idle` fallback says them). [2.51-offline]
 - **The visuals follow the weapons' orientation.** The Basilisk
   (`vehicleTankBaseObject`, 0xC20; entity
   `base\vehicles\special\v_militech_basilisk_01__basic_01.ent`, rig

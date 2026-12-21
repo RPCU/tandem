@@ -7636,6 +7636,20 @@ int main(int argc, char **argv) {
         if (regionNpcs)
           regionNpcs->Tick(*endpoint, tandem::net::NowUs(), state->position,
                            !puppeteer.RegionLeaving());
+      } else if (!opticsWatchers.empty()) {
+        // No state of our own (--mode idle): the watcher's game shows our
+        // body 2 m from its own V, so our eyes are there, at its heading
+        // (optics-hack: no view came and its watch fell silent, 2026-12-21).
+        if (const auto watcher = lastOf.find(opticsWatchers.front()); watcher != lastOf.end()) {
+          const auto &at = watcher->second;
+          endpoint->SendOpticsView(
+              {.camera = tandem::scene::PackCamera(
+                   1,
+                   {{at.position.x + 2.f, at.position.y, at.position.z + 1.65f},
+                    at.orientation,
+                    70.f},
+                   false)});
+        }
       }
       // face NPC on: a face of 40 joints at rest but its jaw (joint 5), which
       // opens and closes four times a second, and a lip (joint 6).

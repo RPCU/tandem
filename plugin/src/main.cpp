@@ -347,9 +347,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // §13.221). A pass-through until the first frame's check, and with no
     // other V.
     const auto partnerRiders = engine::InstallPartnerRiders(sdk, handle);
-    // Every platform: the weapons' camera aim of every vehicle, over which
-    // a remote gunner's point is written (engine/turret.cpp, vehicles.md
-    // §13.407). A pass-through until a gunner aims.
+    // Every platform: every vehicle weapon's turn toward its vehicle's aim
+    // point, before which a remote gunner's point is written
+    // (engine/turret.cpp, vehicles.md §13.407). A pass-through until a
+    // gunner aims.
     const auto turretAim = engine::InstallTurretAim(sdk, handle);
     // Every platform: the sound engine's PostEvent, to read and set the
     // point of a car radio's song (engine/radio_song.cpp, vehicles.md

@@ -5,15 +5,19 @@
 // A vehicle's update (66721519) runs its weapons while a player drives it
 // or its NPC combat is on (+0xB74, EnableNPCCombat). It first sets their
 // world aim point, vehicleBaseObject +0xB34 (three floats): from the NPC
-// target while an NPCShoot is pending, else from the camera aim (vtable
-// +0x3A8, 1882525681: the driver's camera, raycast). Each weapon's placed
-// component then turns toward that point within its limits (293940795), and
-// the vehicle's animgraph follows the weapons' orientation (the Basilisk's
-// `turret_wide`, a car's `cannon_horizontal_rot`). No script call sets the
-// point: the camera aim is hooked, and for a vehicle given a point the
-// point is written after it, at each update. The code of each function is
-// compared with what was measured: any difference leaves the hook out and
-// the feature off.
+// target while an NPCShoot is pending (+0xB78, the burst's projectiles
+// still to fire), else from the camera aim (vtable +0x3A8, 1882525681: the
+// driver's camera, raycast). Once every weapon is in its slot (+0xB41),
+// each weapon's placed component then turns toward that point within its
+// limits (293940795, then its shot), and the vehicle's animgraph follows
+// the weapons' orientation (the Basilisk's `turret_wide`, a car's
+// `cannon_horizontal_rot`). No script call sets the point: the turn is
+// hooked, and for a vehicle given a point the point is written before
+// each weapon turns, whichever source set it. The camera aim was hooked
+// before: it is skipped while a shot is pending, which a shot that never
+// fires keeps forever (it never ran for the gunner of 2026-12-21). The
+// code of each function is compared with what was measured: any
+// difference leaves the hook out and the feature off.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -30,6 +34,7 @@
 #include <bit>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <format>
 
 namespace tandem::plugin::engine {
@@ -37,12 +42,13 @@ namespace {
 constexpr auto kFeature = feature::kVehicleTurretAim;
 
 // Address-library hashes (2.51).
-constexpr std::uint32_t kAim = 1882525681;  // the weapons' camera aim (vtable +0x3A8)
 constexpr std::uint32_t kTurn = 293940795;  // a weapon turned toward the aim point
 constexpr std::uint32_t kUpdate = 66721519; // a vehicle's update (its weapons)
 
 constexpr std::uint32_t kVehicleSize = 0xBC0; // vehicleBaseObject
 constexpr std::uint32_t kAimPoint = 0xB34;    // three floats, vehicleBaseObject
+constexpr std::uint32_t kReady = 0xB41;       // byte: every weapon in its slot
+constexpr std::uint32_t kPending = 0xB78;     // uint32: an NPC burst's shots to fire
 
 struct Code {
   std::uint32_t hash;
@@ -53,29 +59,24 @@ struct Code {
 
 // Measured on 2.51.
 constexpr Code kCode[] = {
-    // The camera aim: its start (hooked), its two writes of the point (the
-    // ray's end, then where the ray hit) and its return.
-    {kAim, 0x00, "488bc44889581048897018488978205541564157488da8d8feffff4881ec10020000",
-     "the weapons' camera aim"},
-    {kAim, 0x50F, "f30f1193340b0000", "the weapons' camera aim"},
-    {kAim, 0x531, "f30f118b380b0000", "the weapons' camera aim"},
-    {kAim, 0x541, "f30f11833c0b0000", "the weapons' camera aim"},
-    {kAim, 0x630, "f30f1183340b0000", "the weapons' camera aim"},
-    {kAim, 0x63D, "f30f11833c0b0000", "the weapons' camera aim"},
-    {kAim, 0x645, "f30f118b380b0000", "the weapons' camera aim"},
-    {kAim, 0x6AB, "c3", "the weapons' camera aim"},
-    // A weapon's turn reads the point.
+    // A weapon's turn (vehicle, the weapon's object, the weapon): its start
+    // (hooked), the vehicle kept from rcx, its reads of the point.
+    {kTurn, 0x00, "488bc448895808488970104889781855488d68a14881ecd0000000", "a weapon's turn"},
+    {kTurn, 0x2E, "488bd9", "a weapon's turn"},
     {kTurn, 0x65, "f3440f1081340b0000", "a weapon's turn"},
     {kTurn, 0x72, "f30f10b9380b0000", "a weapon's turn"},
     {kTurn, 0x7A, "f30f10b13c0b0000", "a weapon's turn"},
-    // The vehicle's update: its NPC combat read, then the camera aim called
-    // through the vtable.
+    // The vehicle's update: its NPC combat read, its pending shots' read,
+    // the camera aim called through the vtable, its weapons' readiness test
+    // (TurretState reads the last two fields).
     {kUpdate, 0xEF, "8b86740b0000", "the vehicle's update"},
+    {kUpdate, 0x123, "8b86780b0000", "the vehicle's update"},
     {kUpdate, 0x175, "ff90a8030000", "the vehicle's update"},
+    {kUpdate, 0x17B, "4038ae410b0000", "the vehicle's update"},
 };
 
-using AimFn = void (*)(void *);
-AimFn g_original = nullptr;
+using TurnFn = void (*)(void *, void *, void *);
+TurnFn g_original = nullptr;
 void *g_target = nullptr;
 std::atomic<bool> g_on{false};
 std::atomic<std::uint64_t> g_aims{0};
@@ -98,10 +99,9 @@ std::int64_t NowMs() {
   return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
-// On the thread that updates the vehicle: the engine's aim, then ours over
-// it. No lock, no allocation, no log.
-void AimDetour(void *vehicle) {
-  g_original(vehicle);
+// Our point over the vehicle's, when it was given one. No lock, no
+// allocation, no log.
+void PutPoint(void *vehicle) {
   if (!vehicle || g_used.load(std::memory_order_relaxed) == 0)
     return;
   for (auto &slot : g_slots) {
@@ -116,6 +116,13 @@ void AimDetour(void *vehicle) {
     g_aims.fetch_add(1, std::memory_order_relaxed);
     return;
   }
+}
+
+// On the thread that updates the vehicle, for each of its weapons: our
+// point first, then the engine's turn toward it.
+void TurnDetour(void *vehicle, void *object, void *weapon) {
+  PutPoint(vehicle);
+  g_original(vehicle, object, weapon);
 }
 
 int Nibble(char c) {
@@ -167,11 +174,11 @@ std::string InstallTurretAim(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHan
     ok = CodeMatches(code) && ok; // every mismatch named
   if (!ok)
     return "off (code differs from 2.51)";
-  g_target = reinterpret_cast<void *>(At(kAim, "the weapons' camera aim"));
-  if (!g_target || !sdk->hooking->Attach(handle, g_target, reinterpret_cast<void *>(&AimDetour),
+  g_target = reinterpret_cast<void *>(At(kTurn, "a weapon's turn"));
+  if (!g_target || !sdk->hooking->Attach(handle, g_target, reinterpret_cast<void *>(&TurnDetour),
                                          reinterpret_cast<void **>(&g_original))) {
     g_target = nullptr;
-    FeatureOff(kFeature, "could not hook the weapons' camera aim");
+    FeatureOff(kFeature, "could not hook a weapon's turn");
     return "off (hook refused)";
   }
   return "hooked (a pass-through until a remote gunner aims)";
@@ -185,13 +192,13 @@ void RemoveTurretAim(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle hand
   sdk->hooking->Detach(handle, g_target);
   g_target = nullptr;
   if (const auto n = g_aims.load())
-    log::Info("vehicle turret aim: {} vehicle updates aimed for a gunner this run", n);
+    log::Info("vehicle turret aim: {} weapon turns aimed for a gunner this run", n);
 }
 
 bool CheckTurretAim() {
   static const bool s_on = [] {
     if (!g_target) {
-      FeatureOff(kFeature, "the weapons' camera aim is not hooked");
+      FeatureOff(kFeature, "a weapon's turn is not hooked");
       return false;
     }
     if (!ClassSizeIs(kFeature, "vehicleBaseObject", kVehicleSize))
@@ -244,4 +251,13 @@ void StopTurret(void *vehicle) {
 }
 
 std::uint64_t TurretAims() { return g_aims.load(std::memory_order_relaxed); }
+
+std::int32_t TurretState(void *vehicle) {
+  if (!g_on.load() || !IsVehicle(vehicle))
+    return -1;
+  const auto *base = static_cast<const std::uint8_t *>(vehicle);
+  std::uint32_t pending = 0;
+  std::memcpy(&pending, base + kPending, sizeof pending);
+  return (base[kReady] != 0 ? 1 : 0) | (pending != 0 ? 2 : 0);
+}
 } // namespace tandem::plugin::engine

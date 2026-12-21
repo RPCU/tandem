@@ -21,6 +21,7 @@
 #include "tandem/puppet_rules.hpp"
 #include "tandem/vehicle_combat.hpp"
 
+#include <RED4ext/RTTISystem.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/Entity.hpp>
@@ -30,6 +31,8 @@
 #include <cmath>
 #include <iterator>
 #include <mutex>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -170,6 +173,11 @@ struct TandemWheels : Red::IScriptable {
   // The vehicle updates whose aim was a gunner's, since the game started.
   static std::int32_t GunAims() {
     return static_cast<std::int32_t>(engine::TurretAims() & 0x7FFFFFFF);
+  }
+  // Its guns as its update sees them (engine::TurretState): 1 every weapon
+  // in its slot, 2 an NPC burst's shots still to fire; -1 the feature off.
+  static std::int32_t GunsState(Red::Handle<Red::ent::Entity> vehicle) {
+    return engine::TurretState(vehicle.instance);
   }
   static std::int32_t PhysicsState(Red::Handle<Red::ent::Entity> vehicle) {
     return engine::VehiclePhysicsState(vehicle.instance);
@@ -787,6 +795,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(AimGuns);
   RTTI_METHOD(StopAim);
   RTTI_METHOD(GunAims);
+  RTTI_METHOD(GunsState);
   RTTI_METHOD(PhysicsState);
   RTTI_METHOD(PhysicsReady);
   RTTI_METHOD(DissolveEvent);
@@ -863,19 +872,50 @@ constexpr std::uint32_t kHideWait = 600;
 // refuse it up to 10 s). A car removed with someone seated froze the game
 // (research engine/vehicles.md §13.101). No answer (the script missing):
 // removed as before, said once.
-// A script's answer (1 or 0) about a body, asked by name of the abstract
-// TandemEntities (Entities.reds); -1: no answer came, whatever the call
-// returned (a "no" and a call that never ran were told apart by nothing
-// before: both read as "could not be asked", 2026-12-20).
-std::int32_t AskScript(const char *method, const Red::Handle<Red::ent::Entity> &entity) {
+// A script class's static function by its qualified name ("Class::Func"),
+// found once. redscript registers a class's static functions as globals
+// named "Class::Func;Params", in neither of the class's own lists, so
+// Red::CallStatic never finds them (research engine/re.md §13.13): every
+// call of ours made that way here failed, "could not be asked" each time
+// (2026-12-20, 2026-12-21). Not found (the scripts not loaded yet): looked
+// for again at the next call. Game thread only.
+RED4ext::CBaseFunction *ScriptStatic(std::string_view qualified) {
+  static std::vector<std::pair<std::string, RED4ext::CBaseFunction *>> s_found;
+  for (const auto &[name, function] : s_found)
+    if (name == qualified)
+      return function;
+  RED4ext::DynArray<RED4ext::CBaseFunction *> globals;
+  RED4ext::CRTTISystem::Get()->GetGlobalFunctions(globals);
+  for (auto *function : globals) {
+    const std::string_view full = function->fullName.ToString();
+    if (full.starts_with(qualified) &&
+        (full.size() == qualified.size() || full[qualified.size()] == ';')) {
+      s_found.emplace_back(qualified, function);
+      return function;
+    }
+  }
+  return nullptr;
+}
+
+// Calls a script class's static function (ScriptStatic): false when it is
+// not there or its types are not the arguments' (nothing ran).
+template <typename... Args> bool CallScriptStatic(std::string_view qualified, Args &&...args) {
+  auto *function = ScriptStatic(qualified);
+  return function && Red::CallFunction(function, std::forward<Args>(args)...);
+}
+
+// A script's answer (1 or 0) about a body, asked of the abstract
+// TandemEntities (Entities.reds); -1: the call never ran.
+std::int32_t AskScript(std::string_view qualified, const Red::Handle<Red::ent::Entity> &entity) {
   std::int32_t answer = -1;
   Red::Handle<Red::ent::Entity> asked = entity;
-  Red::CallStatic("TandemEntities", method, answer, asked);
+  if (!CallScriptStatic(qualified, answer, asked))
+    return -1;
   return answer;
 }
 
 bool DisposalHeld(const Red::Handle<Red::ent::Entity> &entity) {
-  const auto held = AskScript("AskDisposalHeld", entity);
+  const auto held = AskScript("TandemEntities::AskDisposalHeld", entity);
   if (held < 0) {
     static bool s_said = false;
     if (!std::exchange(s_said, true))
@@ -979,8 +1019,8 @@ bool StillWanted(const Red::Handle<Red::ent::Entity> &entity, bool vehicle) {
   bool wanted = false;
   Red::Handle<Red::ent::Entity> asked = entity;
   if (vehicle)
-    return Red::CallStatic("TandemEntities", "StillToDelete", wanted, asked) && wanted;
-  return Red::CallStatic("TandemLeftovers", "Listed", wanted, asked) && wanted;
+    return CallScriptStatic("TandemEntities::StillToDelete", wanted, asked) && wanted;
+  return CallScriptStatic("TandemLeftovers::Listed", wanted, asked) && wanted;
 }
 
 void RunGatedDeletes() {
@@ -1015,12 +1055,12 @@ void RunGatedDeletes() {
     if (item.vehicle) {
       bool removed = false;
       Red::Handle<Red::ent::Entity> asked = item.entity;
-      if (!Red::CallStatic("TandemEntities", "DeleteNow", removed, asked)) {
+      if (!CallScriptStatic("TandemEntities::DeleteNow", removed, asked)) {
         static bool s_said = false;
         if (!std::exchange(s_said, true))
           log::Warn("dispose: TandemEntities.DeleteNow could not be asked: nothing deleted");
       }
-    } else if (AskScript("AskRemoveLeftover", item.entity) < 0) {
+    } else if (AskScript("TandemEntities::AskRemoveLeftover", item.entity) < 0) {
       static bool s_said = false;
       if (!std::exchange(s_said, true))
         log::Warn("dispose: TandemEntities.AskRemoveLeftover could not be asked: nothing deleted");

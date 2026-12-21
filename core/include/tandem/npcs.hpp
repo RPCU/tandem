@@ -92,15 +92,23 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
 // (Npcs.reds RefreshUnlisted) is looked at by the rounds: one we run while
 // within our region (regions::kRadius); otherwise a Candidate (`candidate`)
 // that is not crowd, within kUnlistedReach of our V or of the nearest other
-// V (`nearestOther`, negative: none). A scene's actor (Misty at her counter,
-// held by her dialogue: never listed) talks within a few metres; the
-// street's crowd, held-back copies and bodies the list also lacked (105 on
-// a guest, 80 on its host) took every puppet slot (pair-glass, 2026-12-06).
-// A MaxTac trooper the host spawned 4 m from the partner's V, 31 m from its
-// own, was never listed: never shared, its blows reached the partner from
-// no proxy (pair-arms, 2026-12-06).
+// V (`nearestOther`, negative: none), and past that, within the region of
+// either, while fewer than kUnlistedFar such far ones are taken this
+// refresh (`farTaken`). A scene's actor (Misty at her counter, held by her
+// dialogue: never listed) talks within a few metres; the street's crowd,
+// held-back copies and bodies the list also lacked (105 on a guest, 80 on
+// its host) took every puppet slot when all within 60 m were taken
+// (pair-glass, 2026-12-06). A MaxTac trooper the host spawned 4 m from the
+// partner's V, 31 m from its own, was never listed: never shared, its blows
+// reached the partner from no proxy (pair-arms, 2026-12-06). A body spawned
+// 2 m from one the list had, 15.9 m from our V, was never listed nor
+// looked at (pair-device-distract, 2026-12-21; an NPC 34 m off was listed:
+// the list's range is not the limit).
+enum class UnlistedAs : std::uint8_t { No = 0, Near = 1, Far = 2 };
 inline constexpr float kUnlistedReach = 12.0f;
-bool Unlisted(bool ours, bool candidate, bool crowd, float distance, float nearestOther);
+inline constexpr std::int32_t kUnlistedFar = 8;
+UnlistedAs Unlisted(bool ours, bool candidate, bool crowd, float distance, float nearestOther,
+                    std::int32_t farTaken);
 
 // The budget: which of the NPCs a round looks at are shared, so that a
 // receiver holds every proxy of ours (kMaxShared). Each NPC's kind
