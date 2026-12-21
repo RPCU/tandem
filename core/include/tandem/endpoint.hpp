@@ -1471,6 +1471,11 @@ public:
   bool IsHost() const { return m_session->IsHost(); }
   bool IsJoined() const { return m_you != proto::kNoPlayer; }
   proto::PlayerId You() const { return m_you; }
+  // The NPC domain's digest as `self` sees it (DigestFor's: the NPCs and the
+  // shared vehicles; `count`, the NPCs) and, for diagnostics (tandem-peer
+  // trace-digests), each value it hashes, in order (consistency::Trail).
+  std::uint32_t NpcDomainDigest(proto::PlayerId self, std::uint16_t &count) const;
+  std::vector<std::string> NpcDomainTrail(proto::PlayerId self) const;
   proto::PlayerId HostPlayer() const { return m_host; } // kNoPlayer until welcomed
   const std::map<proto::PlayerId, proto::PlayerInfo> &Players() const { return m_players; }
   // The host's story as our record has it, whole (story::Record::ForJoiner):

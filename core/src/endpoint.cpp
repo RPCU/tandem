@@ -570,29 +570,42 @@ std::uint32_t Endpoint::WorldDigestNow() const {
   return hash.Value();
 }
 
-proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
+std::uint32_t Endpoint::NpcDomainDigest(proto::PlayerId self, std::uint16_t &count) const {
   // The NPCs `self` shows as proxies: those of the owners it is linked with
   // (a guest's record holds only those, and its own).
   const bool host = IsHost();
-  std::uint16_t count = 0;
   const auto npcs = consistency::NpcDigest(
       m_npcs, m_npcHealth, m_npcHolds, m_npcOwner,
       [&](proto::NpcId, proto::PlayerId owner) {
         return owner != self && (!host || m_links.Linked(owner, self));
       },
       &count, &m_npcScale, &m_bossStates, &m_npcAttitudes, &m_npcRarities);
+  // One domain: the shared vehicles are resynced with the NPCs.
+  return consistency::Hasher{}
+      .Add(std::uint64_t{npcs})
+      .Add(std::uint64_t{TrafficDigestFor(self)})
+      .Add(std::uint64_t{VehicleStreetDigest(self)})
+      .Value();
+}
+
+std::vector<std::string> Endpoint::NpcDomainTrail(proto::PlayerId self) const {
+  consistency::Trail trail;
+  std::uint16_t count = 0;
+  NpcDomainDigest(self, count);
+  return trail.Take();
+}
+
+proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
+  const bool host = IsHost();
+  std::uint16_t count = 0;
+  const auto npcs = NpcDomainDigest(self, count);
   return {
       .epoch = host ? m_epoch : m_hostEpoch,
       .seq = m_digestSeq,
       // The world, the dead of the session (the ledger, regions.md §14) and
       // what broke in it (devices.md, "Glass and breakable scenery").
       .world = WorldDigestNow(),
-      // One domain: the shared vehicles are resynced with the NPCs.
-      .npcs = consistency::Hasher{}
-                  .Add(std::uint64_t{npcs})
-                  .Add(std::uint64_t{TrafficDigestFor(self)})
-                  .Add(std::uint64_t{VehicleStreetDigest(self)})
-                  .Value(),
+      .npcs = npcs,
       // A scene's cast and props: of the NPCs `self` shows, the host's word
       // to it naming only those (SceneFor); a guest's record may hold more
       // (an actor that went out of its view), never fewer.

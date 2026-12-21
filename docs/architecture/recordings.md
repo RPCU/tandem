@@ -211,6 +211,11 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   the simulated pairs are (`sim::EndpointRecords`: PairCheck's endpoint records): a record
   differing 12 s on end, once the session had 12 s, is a `pair:` finding.
   `tandem-peer trace-info FILE…` says what each holds.
+- **Digests compared** (`tandem-peer trace-digests HOST GUEST…`): each
+  digest a guest heard whose NPC domain differs from its own, where the two
+  part: the values each side hashed (`consistency::Trail`,
+  `Endpoint::NpcDomainTrail`), from the host's replay at that digest and
+  the guest's as it heard it. For a `digest.resync-loop`.
 - **Scrubbed** (`tandem-peer trace-scrub OUT-DIR [--keep SECONDS] FILE…`,
   `trace::Scrub`): one session's traces together, players' names to
   `Player N` (a `V (2)` suffix kept), other mods' names to their hash, the

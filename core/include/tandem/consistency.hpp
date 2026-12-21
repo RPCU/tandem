@@ -35,6 +35,23 @@ private:
   std::uint32_t m_hash{2166136261u};
 };
 
+// Diagnostics (tandem-peer trace-digests): while a Trail lives, each value
+// any Hasher on this thread adds is written down, in order, so two digests
+// that differ show where.
+class Trail {
+public:
+  Trail();
+  ~Trail();
+  Trail(const Trail &) = delete;
+  Trail &operator=(const Trail &) = delete;
+  std::vector<std::string> Take() { return std::move(m_values); }
+
+private:
+  friend class Hasher;
+  std::vector<std::string> m_values;
+  Trail *m_outer{};
+};
+
 // Each domain's hash, the same on the host (its record) and on a guest (what
 // it received). Positions are left out: they are state, newest wins.
 std::uint32_t WorldDigest(const std::optional<proto::World> &world,
