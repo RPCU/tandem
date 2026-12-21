@@ -50,11 +50,12 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
 
 ## The rule
 
-| State                               | Owner                                                                                                                                   | Others                                                                                                      |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| a moving placed prop                | the game that runs the area round it (`AreaOwner`); while one game speaks for it, no other (first word first, until 2 s after its last) | their own instance held to its word: kinematic, put where its states say, drawn 200 ms in the past          |
-| where a moved prop came to rest     | the session's record (the host's), from its owner                                                                                       | their own instance put there, given back to its physics; one far from our V is put there when it streams in |
-| a touch on a prop another game runs | the touched game asks (`PropPush`)                                                                                                      | the owner gives its real prop the same speed, unless it moves already (its puppet of that V pushed it)      |
+<!-- prettier-ignore -->
+| State | Owner | Others |
+| --- | --- | --- |
+| a moving placed prop | the game that runs the area round it (`AreaOwner`); while one game speaks for it, no other (first word first, until 2 s after its last) | their own instance held to its word: kinematic, put where its states say, drawn 200 ms in the past |
+| where a moved prop came to rest | the session's record (the host's), from its owner | their own instance put there, given back to its physics; one far from our V is put there when it streams in |
+| a touch on a prop another game runs | the touched game asks (`PropPush`) | the owner gives its real prop the same speed, unless it moves already (its puppet of that V pushed it) |
 
 A game that does not run its area never simulates a competing copy: a
 touch on its own instance (by its own V, its car, or anything else on its
@@ -322,12 +323,13 @@ colliding`, a fallback said once a node with the step that failed,
 
 Appended, protocol 27 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).
 
-| Message       | Channel                      | From → to                                                            | What                                                                                                                               |
-| ------------- | ---------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `PropStates`  | State, 10 Hz while any moves | owner → the players linked with it, through the host                 | up to 16 props of 39 bytes (until protocol 55, 33 bytes): entity, part, place, pose (6 bytes), velocity (cm/s), spin (1/500 rad/s) |
-| `PropRest`    | Event, kept                  | owner → everyone (the record)                                        | entity, part, place, pose                                                                                                          |
-| `PropPush`    | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area     | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s)                                     |
-| `PropRefused` | Event (protocol 40)          | the game a push went to (or the host) → the pusher, through the host | entity, part, why: broken in its world, no such body there, no word of it in time (41), the pusher's own (43)                      |
+<!-- prettier-ignore -->
+| Message | Channel | From → to | What |
+| --- | --- | --- | --- |
+| `PropStates` | State, 10 Hz while any moves | owner → the players linked with it, through the host | up to 16 props of 39 bytes (until protocol 55, 33 bytes): entity, part, place, pose (6 bytes), velocity (cm/s), spin (1/500 rad/s) |
+| `PropRest` | Event, kept | owner → everyone (the record) | entity, part, place, pose |
+| `PropPush` | Event, one-shot | a V's game → the prop's speaker, else the owner of that V's area | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s) |
+| `PropRefused` | Event (protocol 40) | the game a push went to (or the host) → the pusher, through the host | entity, part, why: broken in its world, no such body there, no word of it in time (41), the pusher's own (43) |
 
 The host stamps each with its sender, passes on a word only from the game
 that speaks for the prop or may start to (it runs its area), and counts
@@ -348,23 +350,25 @@ checked once a second (32 entries at most).
 
 ## Consistency
 
-| How it diverges                                               | What the player would see                   | Guard                                                                                                                                                                                         |
-| ------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| two games move one prop within a ping                         | a bin pushed two ways                       | the host passes one speaker's word (props::Speakers); the other hears it, stops speaking (`SendPropStates` drops it) and holds its instance                                                   |
-| the speaker vanishes mid-motion                               | a bin frozen in the air on the other screen | no word for 2 s: our instance goes back to our physics; its next touch is ours if we run our area                                                                                             |
-| a state lost (State channel)                                  | a jump                                      | drawn 200 ms in the past between states, carried on along its speed 250 ms, then held; the rest is reliable                                                                                   |
-| a rest lost (bug), a late joiner, a player far when it rested | a bin standing up on one screen             | every rest is kept by the host, sent to late joiners and in the world digest and its resync; each game puts a recorded prop there when it streams in (checked once a second within 120 m)     |
-| a repeat (a resync)                                           | —                                           | a rest equal to the record changes nothing; states are newest wins per prop                                                                                                                   |
-| a body that will not stay at its rest                         | a part put back every second                | each rest put once (`props::Placed`); again only for another rest, or once its body was gone or out of reach                                                                                  |
-| our own touch on a prop another game runs, never answered     | our bin moved, theirs not                   | put back after 2 s (`prop put back`)                                                                                                                                                          |
-| a push the owner's game cannot give (broken there, no body)   | our bag whole and moved, theirs broken      | answered (`PropRefused`): ours breaks, or ours to say (the record)                                                                                                                            |
-| a push the owner's world never takes (stands still: a menu)   | our bin put back every 2 s                  | its plugin answers it after 0.3 s (`Late`): ours to say; the owner's game puts it at the record's rest once its world runs                                                                    |
-| our put back that moves again (falls, shoved)                 | a part put back every 2 s                   | within 3 s of our put back only our V's touch is told (`props::TouchAfterPutBack`)                                                                                                            |
-| a push late (a stall)                                         | a kick seconds after it                     | not given after 0.5 s, at the host and at the owner (`consistency::DropStale`): answered `Late`, ours to say                                                                                  |
-| our push on a prop our own game still speaks for              | our part put back 2 s later                 | the host answers it at once (`Yours`): ours to say                                                                                                                                            |
-| the record full (1024 props)                                  | a bin moved long ago stands for a newcomer  | the oldest recorded makes room, in every game's record alike (all note in the host's order); told (`prop not recorded`). Until pass 5 none was kept: rests stopped reaching the players there |
-| no such body here (another mod, another entity)               | the owner's bin moves, ours not             | told (`prop not held`)                                                                                                                                                                        |
-| an entity the session broke, mended in one world, broken anew | its pieces fall on one screen only          | ours broken long since: its pieces gone here, nothing held (no fallback); ours mended: broken again by its own trigger (`props::PartHereOf` `Gone`, `Break`)                                  |
+<!-- prettier-ignore -->
+| How it diverges | What the player would see | Guard |
+| --- | --- | --- |
+| two games move one prop within a ping | a bin pushed two ways | the host passes one speaker's word (props::Speakers); the other hears it, stops speaking (`SendPropStates` drops it) and holds its instance |
+| the speaker vanishes mid-motion | a bin frozen in the air on the other screen | no word for 2 s: our instance goes back to our physics; its next touch is ours if we run our area |
+| a state lost (State channel) | a jump | drawn 200 ms in the past between states, carried on along its speed 250 ms, then held; the rest is reliable |
+| a rest lost (bug), a late joiner, a player far when it rested | a bin standing up on one screen | every rest is kept by the host, sent to late joiners and in the world digest and its resync; each game puts a recorded prop there when it streams in (checked once a second within 120 m) |
+| a repeat (a resync) | — | a rest equal to the record changes nothing; states are newest wins per prop |
+| a body that will not stay at its rest | a part put back every second | each rest put once (`props::Placed`); again only for another rest, or once its body was gone or out of reach |
+| one of ours that never rests (rocks on what it lies on, rolls) | told moving for as long as it lives, held moving on the other screen | within 10 cm for 2 s settled, or followed 20 s: told at rest where it is and put to sleep there by its own `SetIsSleeping` (`props::FollowOf`, `Quieten`); kinematic, or no such native: told at rest awake (`prop awake`). pair-crowd-crossings 2026-12-21: a lamp post's piece told moving for over a minute |
+| our own touch on a prop another game runs, never answered | our bin moved, theirs not | put back after 2 s (`prop put back`) |
+| a push the owner's game cannot give (broken there, no body) | our bag whole and moved, theirs broken | answered (`PropRefused`): ours breaks, or ours to say (the record) |
+| a push the owner's world never takes (stands still: a menu) | our bin put back every 2 s | its plugin answers it after 0.3 s (`Late`): ours to say; the owner's game puts it at the record's rest once its world runs |
+| our put back that moves again (falls, shoved) | a part put back every 2 s | within 3 s of our put back only our V's touch is told (`props::TouchAfterPutBack`) |
+| a push late (a stall) | a kick seconds after it | not given after 0.5 s, at the host and at the owner (`consistency::DropStale`): answered `Late`, ours to say |
+| our push on a prop our own game still speaks for | our part put back 2 s later | the host answers it at once (`Yours`): ours to say |
+| the record full (1024 props) | a bin moved long ago stands for a newcomer | the oldest recorded makes room, in every game's record alike (all note in the host's order); told (`prop not recorded`). Until pass 5 none was kept: rests stopped reaching the players there |
+| no such body here (another mod, another entity) | the owner's bin moves, ours not | told (`prop not held`) |
+| an entity the session broke, mended in one world, broken anew | its pieces fall on one screen only | ours broken long since: its pieces gone here, nothing held (no fallback); ours mended: broken again by its own trigger (`props::PartHereOf` `Gone`, `Break`) |
 
 ## Inside the plugin
 
@@ -376,20 +380,23 @@ checked once a second (32 entries at most).
   `ShieldUntil` (no damage while held or put), `Placed`
   (a rest put once), `KickStep`, `TouchAfterPutBack` (our touches),
   `PushUnheard` (another's push our world did not take), `AnswerPush`
-  (what every push gets):
+  (what every push gets), `FollowOf` (one of ours: moving, at rest,
+  settled, followed too long):
   "World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the
   net thread by rounds, theirs into tracks and the record on the game
   thread, a body's velocity set by its native setter
   (`SetBodyVelocity`, research §13.220; missing: fallback `prop velocity`
-  for that body, an impulse of a nominal 10 kg).
+  for that body, an impulse of a nominal 10 kg), a body put to sleep by its
+  own (`SetBodySleeping`).
 - `plugin/src/engine/nodeprops.cpp`: world nodes (the hooks, the names,
   `NodeBody`, `NodeTouches`); `TandemObjects.NodeBody`, `NodeTouches`,
   `NodeBodies`.
 - `scripts/tandem/Props.reds` (`TandemPropSync`, ticked by
   `TandemObjectSync`): touches, ours followed until at rest (under 1 cm in
-  0.5 s), theirs held and put at rest, pushes asked and given, the record
+  0.5 s; within 10 cm for 2 s, or followed 20 s: told at rest and asleep
+  there, `props::FollowOf`, below), theirs held and put at rest, pushes asked and given, the record
   checked; the hook `GameObject.OnPhysicalCollisionEvent` (added: the
   game's scripts handle it only on `ActivatedDeviceTrap`); a body by its
   name (`BodyIn`: an entity's part, else a node's instance).

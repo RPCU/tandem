@@ -313,6 +313,22 @@ TEST_CASE("a touch on a prop another game runs: told once it moved, put back una
   CHECK(props::KickStep(false, 0.2f, props::kPushAnswerUs + 1) == Kick::Tell);
 }
 
+TEST_CASE("one of ours: at rest, settled while it rocks, let be when followed too long") {
+  using props::Follow;
+  CHECK(props::FollowOf(0, 0, 0) == Follow::Moving);
+  CHECK(props::FollowOf(499'999, 499'999, 499'999) == Follow::Moving);
+  CHECK(props::FollowOf(props::kRestUs, props::kRestUs, props::kRestUs) == Follow::Rest);
+  // pair-crowd-crossings 2026-12-21: a piece that moves a few centimetres
+  // every tick on what it lies on never rests; it settles 2 s on.
+  CHECK(props::FollowOf(16'000, 1'999'999, 3'000'000) == Follow::Moving);
+  CHECK(props::FollowOf(16'000, props::kSettleUs, 3'000'000) == Follow::Settled);
+  // At rest first when both hold.
+  CHECK(props::FollowOf(props::kRestUs, props::kSettleUs, 0) == Follow::Rest);
+  // A slow roll, never 10 cm still for 2 s: let be after 20 s.
+  CHECK(props::FollowOf(16'000, 1'000'000, props::kFollowMostUs - 1) == Follow::Moving);
+  CHECK(props::FollowOf(16'000, 1'000'000, props::kFollowMostUs) == Follow::Long);
+}
+
 TEST_CASE("a prop settling after our put back is no new touch; our V's touch always is") {
   // pair-aggro 2026-12-06: a part put back where it was found moving fell
   // again, was found moving 0.27 s later, told and put back: 28 times.

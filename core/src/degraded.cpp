@@ -193,6 +193,9 @@ constexpr Info kCatalogue[] = {
     {"prop held colliding", Degraded, Fallback,
      "a street prop held to another game's word keeps its collisions (its node has no filter to "
      "put back): it may shove what it passes"},
+    {"prop awake", Degraded, Fallback,
+     "one of our props that would not come to rest was told at rest where it stood but not put "
+     "to sleep there: it may drift from the other games' copy"},
     {"boss state", Degraded, Fallback,
      "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
     {"weak spot scaling", Degraded, Fallback,

@@ -137,6 +137,10 @@ public native class TandemObjects extends IScriptable {
   // 1 tell its owner, 2 put it back, 3 drop it (props::KickStep). `since`:
   // seconds since the tell when told, else since the touch.
   public static native func KickStep(told: Bool, moved: Float, since: Float) -> Int32
+  // One of ours this tick: 0 moving, 1 at rest, 2 settled, 3 followed too
+  // long (props::FollowOf). Seconds since it last moved 1 cm, since it last
+  // moved 10 cm, since it was first followed.
+  public static native func PropFollow(still: Float, settling: Float, followed: Float) -> Int32
   // A touch on our instance of a prop another game runs, `since` seconds
   // after our put back of it: true, told; false, its settling after our put
   // back (props::TouchAfterPutBack: our V's own touch is always told).
@@ -161,6 +165,9 @@ public native class TandemObjects extends IScriptable {
   public static native func PropPut(entity: EntityID, part: Int32, rest: Vector4, gone: Bool) -> Void
   // The body's own velocity, by its RTTI setter. False: not there.
   public static native func SetBodyVelocity(body: ref<IScriptable>, velocity: Vector4) -> Bool
+  // The body asleep where it lies, by its RTTI setter; never a kinematic
+  // one. False: not there.
+  public static native func SetBodySleeping(body: ref<IScriptable>) -> Bool
   // Piece `piece` of a destruction component (the whole before its
   // fracture, its pieces after; null: no such piece, or `node props` off).
   public static native func PieceBody(component: ref<IScriptable>, piece: Int32) -> ref<IScriptable>

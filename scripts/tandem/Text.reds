@@ -537,6 +537,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-prop-not-held", "an object another player moved could not be moved here");
     this.Text("Tandem-Degraded-Id-prop-put-back", "an object you knocked over was put back: the other player's game did not move it");
     this.Text("Tandem-Degraded-Id-prop-held-colliding", "an object another player moves may knock into things here");
+    this.Text("Tandem-Degraded-Id-prop-awake", "an object that kept rocking here may lie a little apart for the other players");
     this.Text("Tandem-Degraded-Id-prop-not-recorded", "too many moved objects: one will look unmoved to a player who comes later");
     this.Text("Tandem-Degraded-Id-break-not-relayed", "too many things broke at once: some stay whole for the other players");
     this.Text("Tandem-Degraded-Id-listen-hub", "the options of a conversation you listen in on (you read its lines)");
@@ -1313,6 +1314,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-prop-not-held", "un objet qu'un autre joueur a déplacé n'a pas pu l'être ici");
     this.Text("Tandem-Degraded-Id-prop-put-back", "un objet que vous avez renversé a été remis en place : le jeu de l'autre joueur ne l'a pas déplacé");
     this.Text("Tandem-Degraded-Id-prop-held-colliding", "un objet qu'un autre joueur déplace peut heurter ce qu'il croise ici");
+    this.Text("Tandem-Degraded-Id-prop-awake", "un objet qui oscillait ici peut reposer un peu ailleurs chez les autres joueurs");
     this.Text("Tandem-Degraded-Id-prop-not-recorded", "trop d'objets déplacés : l'un d'eux semblera intact à un joueur qui arrive plus tard");
     this.Text("Tandem-Degraded-Id-break-not-relayed", "trop d'objets cassés d'un coup : certains restent intacts chez les autres joueurs");
     this.Text("Tandem-Degraded-Id-listen-hub", "les options d'une conversation que vous écoutez (vous lisez ses répliques)");

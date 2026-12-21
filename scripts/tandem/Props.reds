@@ -46,6 +46,11 @@ public class TandemPropMotion {
   public let lastTurn: Quaternion;
   public let still: Vector4;
   public let stillAt: Float;
+  // Where it stood within 10 cm since `settleAt`, and when it was first
+  // followed (props::FollowOf: settled, or followed too long).
+  public let settle: Vector4;
+  public let settleAt: Float;
+  public let startAt: Float;
   public let readAt: Float;
   // Another V's push given it, no state of it told since: its pusher waits
   // for our word (a refusal if it goes first: props::AnswerPush).
@@ -153,6 +158,8 @@ public class TandemPropSync extends ScriptableSystem {
   private let m_followed: Int32;
   private let m_full: Int32;
   private let m_rested: Int32;
+  // Of those, told at rest settled or followed too long (Quieten).
+  private let m_settled: Int32;
   private let m_heldCount: Int32;
   private let m_placed: Int32;
   private let m_kicked: Int32;
@@ -174,6 +181,8 @@ public class TandemPropSync extends ScriptableSystem {
   // Under 1 cm in half a second: at rest (props::kRestMove, kRestUs).
   public static func RestMove() -> Float { return 0.01; }
   public static func RestTime() -> Float { return 0.5; }
+  // Within 10 cm for 2 s: settled (props::kSettleMove, kSettleUs).
+  public static func SettleMove() -> Float { return 0.1; }
   // Ten rounds a second (props::kStatesEveryUs).
   public static func RoundTime() -> Float { return 0.1; }
   // The record's rests within this of our V are checked once a second.
@@ -709,6 +718,9 @@ public class TandemPropSync extends ScriptableSystem {
     motion.lastTurn = pose.orientation;
     motion.still = pose.position;
     motion.stillAt = now;
+    motion.settle = pose.position;
+    motion.settleAt = now;
+    motion.startAt = now;
     motion.readAt = now;
     ArrayPush(this.m_moving, motion);
     this.m_followed += 1;
@@ -985,10 +997,19 @@ public class TandemPropSync extends ScriptableSystem {
       motion.still = pose.position;
       motion.stillAt = now;
     }
-    if now - motion.stillAt >= TandemPropSync.RestTime() {
+    if Vector4.Distance(pose.position, motion.settle) > TandemPropSync.SettleMove() {
+      motion.settle = pose.position;
+      motion.settleAt = now;
+    }
+    let step = TandemObjects.PropFollow(now - motion.stillAt, now - motion.settleAt, now - motion.startAt);
+    if step > 0 {
       TandemObjects.PropRested(motion.entity, motion.part, pose.position, pose.orientation);
       this.m_rested += 1;
-      this.LogSome(s"props: \(TandemNative.EntityHex(motion.entity)) part \(motion.part) at rest at (\(pose.position.X) \(pose.position.Y) \(pose.position.Z)): told");
+      if step == 1 {
+        this.LogSome(s"props: \(TandemNative.EntityHex(motion.entity)) part \(motion.part) at rest at (\(pose.position.X) \(pose.position.Y) \(pose.position.Z)): told");
+      } else {
+        this.Quieten(motion, pose, step == 2 ? "settled (within 10 cm for 2 s)" : "followed 20 s");
+      }
       return false;
     }
     if round {
@@ -996,6 +1017,24 @@ public class TandemPropSync extends ScriptableSystem {
       motion.waiting = false;
     }
     return true;
+  }
+
+  // One of ours that never came under 1 cm in half a second (rocking or
+  // jittering on what it lies on, or moving on and on), told at rest where
+  // it is: asleep there so that it stays (PhysX sleeps dynamic bodies only,
+  // §13.234), until something touches it again (pair-crowd-crossings
+  // 2026-12-21: a lamp post's piece told moving for over a minute).
+  private func Quieten(motion: ref<TandemPropMotion>, pose: Transform, how: String) -> Void {
+    this.m_settled += 1;
+    let at = s"(\(pose.position.X) \(pose.position.Y) \(pose.position.Z))";
+    let name = s"\(TandemNative.EntityHex(motion.entity)) part \(motion.part)";
+    let kinematic = motion.body.IsKinematic();
+    if !kinematic && TandemObjects.SetBodySleeping(motion.body) {
+      this.LogSome(s"props: \(name) \(how) at \(at): told at rest, asleep");
+      return;
+    }
+    let why = kinematic ? "kinematic" : "no SetIsSleeping";
+    TandemDegraded.Fallback("prop awake", s"\(name) \(how) at \(at): told at rest, awake (\(why))");
   }
 
   // ---- theirs ----
@@ -1310,7 +1349,7 @@ public class TandemPropSync extends ScriptableSystem {
     if Equals(verb, "") {
       TandemNative.Log(TandemObjects.PropsReport());
       TandemNative.Log(TandemObjects.NodePropsReport());
-      TandemNative.Log(s"props: here: \(this.m_touched) touch(es), \(this.m_nodeTouched) node touch(es), \(this.m_followed) followed, \(this.m_rested) rest(s) told, \(this.m_heldCount) held, \(this.m_placed) put at rest, \(this.m_kicked) push(es) asked, \(this.m_given) given, \(this.m_putBack) put back, \(this.m_full) past the cap, \(this.m_gone) piece(s) gone here; now \(ArraySize(this.m_moving)) ours moving, \(ArraySize(this.m_held)) held");
+      TandemNative.Log(s"props: here: \(this.m_touched) touch(es), \(this.m_nodeTouched) node touch(es), \(this.m_followed) followed, \(this.m_rested) rest(s) told (\(this.m_settled) settled), \(this.m_heldCount) held, \(this.m_placed) put at rest, \(this.m_kicked) push(es) asked, \(this.m_given) given, \(this.m_putBack) put back, \(this.m_full) past the cap, \(this.m_gone) piece(s) gone here; now \(ArraySize(this.m_moving)) ours moving, \(ArraySize(this.m_held)) held");
       return;
     }
     if !IsDefined(ours) {

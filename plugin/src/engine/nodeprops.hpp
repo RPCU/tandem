@@ -95,6 +95,10 @@ bool NodeShield(std::uint64_t node, std::uint32_t instance, bool held);
 // no game script declares (research devices.md §13.220). False: no such
 // native here.
 bool SetBodyVelocity(RED4ext::IScriptable *body, Red::Vector4 velocity);
+// Game thread: a body (an entity's or a node's) asleep where it lies, by its
+// own native SetIsSleeping (§13.220). Never on a kinematic body (PhysX
+// sleeps dynamic bodies only, §13.234). False: no such native here.
+bool SetBodySleeping(RED4ext::IScriptable *body);
 // Game thread: break that instance the engine's way (its own hit listener,
 // with an impulse past its threshold and health: its fracture effect at
 // `at`, its body let go, nothing pushed). True: it broke now.
