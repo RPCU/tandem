@@ -76,6 +76,7 @@
 #include "storychoices.hpp"
 #include "tandem/conversations.hpp"
 #include "tandem/openworld.hpp"
+#include "tandem/owncontent.hpp"
 #include "tandem/story.hpp"
 
 #include <RED4ext/DynArray.hpp>
@@ -432,6 +433,92 @@ Owner OwnerOf(std::uintptr_t phase, const Path &path, std::uintptr_t context,
   const auto owner = story::OwnerBelow(open, activity, gig, characters, quest);
   g_byPhase[hash] = owner;
   return owner;
+}
+
+// ---- gigs done apart (own::ApartGigs; progression.md, "The graph position") ----
+// A gig the guest finished in its own world apart from the host, made to
+// stand at home (OwnContent.reds), has its own phases refused here, in or
+// out of a session: its scene is never set again at its spot. Any thread
+// (the hook's): guarded reads, its own lock, logs after it.
+
+std::atomic_bool g_apartOn{false};
+std::mutex g_apartLock; // the three below
+own::ApartGigs g_apart;
+// NodePathHash -> what own::ApartGigs answered (Wait is asked again).
+std::map<std::uint32_t, own::ApartGigs::Verdict> g_apartSeen;
+std::uint64_t g_apartRefused = 0;
+
+std::string Dotted(const Path &path) {
+  std::string out;
+  for (const auto id : path)
+    out += std::format("{}{}", out.empty() ? "" : ".", id);
+  return out;
+}
+
+// Whether the node of this phase is a done gig's: refused then.
+bool ApartRefuses(std::uintptr_t phase, std::uintptr_t context) {
+  using Verdict = own::ApartGigs::Verdict;
+  Path path;
+  if (!ReadPath(phase, path) || path.empty())
+    return false;
+  const auto hash = HashOf(path);
+  {
+    std::lock_guard _(g_apartLock);
+    if (const auto it = g_apartSeen.find(hash); it != g_apartSeen.end()) {
+      if (it->second == Verdict::Refuse)
+        ++g_apartRefused;
+      return it->second == Verdict::Refuse;
+    }
+  }
+  // The phase and its ancestors on the context's stack (outside the lock).
+  std::vector<Path> paths{path};
+  std::vector<std::uint64_t> resources{ResourceOf(phase)};
+  ArrayHead stack{};
+  if (ReadAt(context + kContextStack, stack) && stack.size <= kMaxStack)
+    for (std::uint32_t i = 0; i < stack.size; ++i) {
+      std::uintptr_t ancestor = 0;
+      Path ancestorPath;
+      if (ReadAt(stack.entries + i * sizeof(void *), ancestor) && ancestor &&
+          ReadPath(ancestor, ancestorPath)) {
+        paths.push_back(std::move(ancestorPath));
+        resources.push_back(ResourceOf(ancestor));
+      }
+    }
+  std::vector<own::ApartGigs::Met> chain;
+  for (std::size_t i = 0; i < paths.size(); ++i)
+    chain.push_back({paths[i], resources[i]});
+  own::ApartGigs::Answer answer;
+  {
+    std::lock_guard _(g_apartLock);
+    answer = g_apart.Check(chain);
+    if (answer.learnt)
+      g_apartSeen.clear(); // earlier verdicts did not know that root
+    if (answer.verdict != Verdict::Wait)
+      g_apartSeen[hash] = answer.verdict;
+    if (answer.verdict == Verdict::Refuse)
+      ++g_apartRefused;
+  }
+  if (answer.learnt)
+    for (std::size_t i = 0; i < chain.size(); ++i)
+      if (resources[i] == answer.learnt)
+        log::Info("quest: gigs done apart: their root phase (resource {:#x}) is at path {}",
+                  answer.learnt, Dotted(paths[i]));
+  if (answer.first && answer.verdict == Verdict::Refuse)
+    log::Info("quest: gig {} done apart stands here: its phase (resource {:#x}, {}) is refused "
+              "from path {} on (its scene is not set again)",
+              answer.gig->id, answer.gig->resource, answer.gig->resourcePath, Dotted(path));
+  if (answer.first && answer.verdict == Verdict::Mismatch) {
+    log::Warn("quest: gig {} done apart: the phase at its path ({} on) is resource {:#x}, not "
+              "{:#x} ({}): left running",
+              answer.gig->id, Dotted(path), answer.seen, answer.gig->resource,
+              answer.gig->resourcePath);
+    Degradations::Get().Fallback(
+        "own content partly done",
+        std::format("gig {}: its quest phase is not where the game's files have it (resource "
+                    "{:#x}): left running, its scene may play again",
+                    answer.gig->id, answer.seen));
+  }
+  return answer.verdict == Verdict::Refuse;
 }
 
 // ---- spike C2: what a phase is made of (quest trace on) ----
@@ -879,6 +966,12 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
     TellObserver(reinterpret_cast<std::uintptr_t>(phase));
   if (g_phaseNotes.load(std::memory_order_relaxed))
     NotePhase(reinterpret_cast<std::uintptr_t>(phase), reinterpret_cast<std::uintptr_t>(context));
+  // A done gig's phase never runs, whatever the freeze (a give-back of its
+  // held signal included: it is done in this world).
+  if (g_apartOn.load(std::memory_order_relaxed) &&
+      ApartRefuses(reinterpret_cast<std::uintptr_t>(phase),
+                   reinterpret_cast<std::uintptr_t>(context)))
+    return kRefused;
   const bool tracing = g_trace.load(std::memory_order_relaxed);
   if ((!g_active.load(std::memory_order_relaxed) && !tracing) || t_replaying)
     return Run(phase, node, context, socket, outputs);
@@ -1586,6 +1679,30 @@ void SetQuestTrace(bool on) {
   }
   g_trace = on && g_target != nullptr && LayoutOk();
   log::Info("quest trace: {}", g_trace ? "on" : g_target ? "off" : "no hook (scene_privacy off?)");
+}
+
+ApartGigsSet SetApartGigs(const std::vector<std::string> &ids) {
+  ApartGigsSet out;
+  out.on = g_target && LayoutOk();
+  std::vector<std::string_view> views(ids.begin(), ids.end());
+  {
+    std::lock_guard _(g_apartLock);
+    for (const auto unknown : g_apart.Set(out.on ? views : std::vector<std::string_view>{}))
+      out.unknown.emplace_back(unknown);
+    g_apartSeen.clear();
+    out.gigs = g_apart.Size();
+    g_apartOn = !g_apart.Empty();
+  }
+  if (!out.on)
+    out.unknown.clear();
+  return out;
+}
+
+std::string ApartGigsReport() {
+  std::lock_guard _(g_apartLock);
+  return std::format("gigs done apart: {} standing here, {} root(s) met, {} phase(s) refused, {} "
+                     "node(s) refused",
+                     g_apart.Size(), g_apart.RootsMet(), g_apart.Confirmed(), g_apartRefused);
 }
 
 bool PassWorldToggles(bool on) {

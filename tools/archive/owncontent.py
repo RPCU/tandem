@@ -6,7 +6,8 @@ The trip home sets them, with its pin and its journal quest, to make the
 guest's own completion stand in its own save
 (docs/architecture/quest-carryover.md, "A guest's own content at home").
 
-    python3 -I tools/archive/owncontent.py [--host anya] [--table FILE]
+    python3 -I tools/archive/owncontent.py [--host anya | --offline] [--table FILE]
+        [--gig-table FILE]
 
 Content is found by its pin: a phase that sets a point-of-interest pin of
 minor_activities, sandbox_activities or street_stories to CompletedPhase;
@@ -21,6 +22,15 @@ count is the game's own bugfixing's, from the journal). Its journal quest:
 the one gameJournalQuest entry named as its pin. Keyed at run time by the
 last segment of the pin's journal path (JournalEntry.GetId); a name met
 twice is left out, said.
+
+A gig's own phases (--gig-table, core/src/own_gig_phases.inc): under each
+gig root of dist/exceptions.txt (its `phase … gig` lines, the street
+stories), the phase nodes starting a phase of the gig's folder (its pin's
+id) that hold the gig's scenes, each by its node path under that root (the
+phase node ids, root first) and the resource it starts. Its bugfixing,
+cleanup and prestate phases hold none of its scenes and are not among them.
+A gig done apart has these refused at home (its scene never set again:
+docs/architecture/progression.md, "The graph position").
 """
 
 from __future__ import annotations
@@ -205,13 +215,122 @@ def table(rows) -> str:
     return "\n".join(out) + "\n"
 
 
+def gig_roots(exceptions: Path) -> list[str]:
+    """The gig roots: the exception file's `phase PATH gig` lines."""
+    roots = []
+    for line in exceptions.read_text().splitlines():
+        words = line.split("#", 1)[0].split()
+        if len(words) == 3 and words[0] == "phase" and words[2] == "gig":
+            roots.append(words[1])
+    return roots
+
+
+def walk(depot, root, log=print):
+    """Every phase node under a root phase (its node path, the resource it
+    starts) and every scene node (the path of its phase, its scene file). A
+    phase node's own graph (cooked inline) is walked when it holds more
+    than its input and output, else the resource it names."""
+    files = {}
+
+    def load(path):
+        if path not in files:
+            entry = depot.find(path)
+            try:
+                files[path] = cr2w.Cr2w(depot.segment(entry)) if entry else None
+            except Exception:  # noqa: BLE001 - unreadable: said, not walked
+                files[path] = None
+            if files[path] is None:
+                log(f"owncontent: {path} not read")
+        return files[path]
+
+    phases, scenes = [], []
+
+    def graph(X, handle, path):
+        for node in X[handle].props.get("nodes", []) or []:
+            x = X[node]
+            p = x.props
+            if x.cls == "questSceneNodeDefinition":
+                scenes.append((path, str(p.get("sceneFile", ""))))
+            if x.cls != "questPhaseNodeDefinition":
+                continue
+            child = path + (int(p.get("id", 0)),)
+            res = str(p.get("phaseResource", "") or "")
+            phases.append((child, res))
+            inline = p.get("phaseGraph")
+            if isinstance(inline, cr2w.Handle) and 0 <= inline < len(X):
+                inner = X[inline].props.get("nodes", []) or []
+                bare = all(
+                    X[n].cls in ("questInputNodeDefinition", "questOutputNodeDefinition") for n in inner
+                )
+                if inner and (not bare or not res):
+                    graph(X, inline, child)
+                    continue
+            if res:
+                f = load(res)
+                if f is not None:
+                    graph(f.exports, f.exports[0].props["graph"], child)
+
+    f = load(root)
+    if f is not None:
+        graph(f.exports, f.exports[0].props["graph"], ())
+    return phases, scenes
+
+
+def gig_phases(depot, gigs, roots, log=print):
+    """(gig id, root, node path, resource) of each gig's own phases."""
+    out = []
+    walked = [(root,) + walk(depot, root, log) for root in roots]
+    for gid in gigs:
+        folder = "\\" + gid.lower() + "\\"
+        found = []
+        for root, phases, scenes in walked:
+            mine = [(path, res) for path, res in phases if folder in res.lower()]
+            tops = [
+                (path, res)
+                for path, res in mine
+                if not any(len(q) < len(path) and path[: len(q)] == q for q, _ in mine)
+            ]
+            held = [s for s, f in scenes if folder in f.lower()]
+            for path, res in tops:
+                if any(s[: len(path)] == path for s in held):
+                    found.append((gid, root, path, res))
+        if not found:
+            log(f"owncontent: gig {gid}: no phase of its folder holds its scenes")
+        out += found
+    log(f"owncontent: {len(out)} gig phases for {len({r[0] for r in out})} of {len(gigs)} gigs")
+    return out
+
+
+def gig_table(rows) -> str:
+    out = [
+        "// Generated by tools/archive/owncontent.py from the 2.51 game data (base game",
+        "// and Phantom Liberty): do not edit. docs/architecture/progression.md, \"The",
+        '// graph position". {gig id, its root\'s resource path hash, node path under',
+        "// that root, the resource the phase node starts (its hash, its path)}.",
+    ]
+    for gid, root, path, res in rows:
+        dotted = ".".join(str(i) for i in path)
+        escaped = res.replace("\\", "\\\\")
+        out.append(
+            f'TANDEM_OWN_GIG_PHASE("{gid}", 0x{rdar.fnv1a64(root):016x}ull, "{dotted}",'
+            f' 0x{rdar.fnv1a64(res):016x}ull, "{escaped}")'
+        )
+    return "\n".join(out) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default=rdar.HOST)
+    parser.add_argument("--offline", action="store_true", help="the archive cache alone")
     parser.add_argument("--table", default="core/src/own_catalog.inc")
+    parser.add_argument("--gig-table", default="core/src/own_gig_phases.inc")
+    parser.add_argument("--exceptions", default="dist/exceptions.txt")
     args = parser.parse_args()
-    rows = catalogue(rdar.Depot(args.host))
+    depot = rdar.CachedDepot() if args.offline else rdar.Depot(args.host)
+    rows = catalogue(depot)
     Path(args.table).write_text(table(rows))
+    gigs = [r[0] for r in rows if r[1] == "gig"]
+    Path(args.gig_table).write_text(gig_table(gig_phases(depot, gigs, gig_roots(Path(args.exceptions)))))
 
 
 if __name__ == "__main__":

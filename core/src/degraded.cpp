@@ -177,7 +177,8 @@ constexpr Info kCatalogue[] = {
      "an NCPD activity the player tracked, shown done during the session, is not tracked again"},
     {"own content partly done", Degraded, Fallback,
      "a gig or activity the guest finished apart from the host is done at home without all of "
-     "its state (not in the catalogue, or its pin would not take done)"},
+     "its state (not in the catalogue, its pin would not take done, or its gig's quest phase "
+     "still runs: its scene may play again)"},
     {"prop not held", Degraded, Fallback,
      "another game's moving prop has no such body here: ours stays where it is"},
     {"prop put back", Degraded, Fallback,
