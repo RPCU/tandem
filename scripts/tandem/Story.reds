@@ -75,6 +75,7 @@ public class TandemStorySystem extends ScriptableSystem {
   // mirror changed with its state before (what leaving puts back).
   private let m_saveLocked: Bool;
   private let m_frozen: Bool;
+  private let m_keptConversations: Float;
   private let m_warnedNoFreeze: Bool;
   // Both of those taken at the load for a join chosen in the co-op menu,
   // before its welcome (HoldEarly): given back if the welcome never comes.
@@ -536,7 +537,23 @@ public class TandemStorySystem extends ScriptableSystem {
     if IsDefined(this.m_world) {
       this.m_world.StrandTick(this.Now());
     }
+    this.KeepHeldConversations();
     this.Schedule();
+  }
+
+  // Our quests frozen, in a session or not (held from the load, HoldEarly):
+  // the side characters' mixed conversations closed as soon as the freeze
+  // holds, once a second (OpenWorld.Tick does in a session, every 3 s once
+  // the world plays). Their scenes are refused whole while not closed, and
+  // one refused then never starts again there: Viktor's dialogue as our V
+  // came to his clinic before the welcome, its hub never up in the session
+  // (vendor-guest 2026-12-21). The freeze's end opens them.
+  private func KeepHeldConversations() -> Void {
+    if !this.m_frozen || this.Now() - this.m_keptConversations < 1.0 {
+      return;
+    }
+    this.m_keptConversations = this.Now();
+    TandemStory.KeepConversations();
   }
 
   // The world was loaded for this session's join (the co-op menu's).

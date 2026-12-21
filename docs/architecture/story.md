@@ -55,7 +55,11 @@ and plan: [`story-coop.md`](story-coop.md).
     Takemura's, the romances' apartments) starts there too with its quest
     options closed, their conditions set to never on the guest's game
     (`engine/conversations.cpp`, feature `conversation options`: off,
-    refused whole). Near the host the character is the host's: its
+    refused whole), closed once a second from the freeze's start, held
+    from the load too (`Story.KeepHeldConversations`: closed only in the
+    session's open-world tick, Viktor's dialogue as the guest's V came to
+    his clinic before the welcome was refused and never came back,
+    vendor-guest 2026-12-21). Near the host the character is the host's: its
     conversation with the guest's V does not start, the guest hears the
     host's, and trades with a vendor through the host's proxy
     (`progression.md`, Vendors). Where its world leads is asked again as
