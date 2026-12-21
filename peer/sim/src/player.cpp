@@ -1469,9 +1469,20 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
                               .direction = Forward(YawTo(m_body.position, partner->position)),
                               .weapon = TweakDBID("Items.GrenadeFragRegular")}});
     Hit("v.first-grenade");
-    // A guest: a burst in the air too, which the host's civilians within
-    // 60 m hear and report (Crime: the every-type gate).
-    if (scene.self != scene.host) {
+  }
+  // ...and, a guest, fires a burst in the air near it twice, 8 s and 20 s
+  // on (its link holds by then: a noise goes only to games linked with
+  // ours), which the host's civilians within 60 m hear and report (Crime:
+  // the every-type gate).
+  if (const auto *partner = scene.Partner();
+      m_persona.hostile && m_bursts < 2 && scene.self != scene.host && partner &&
+      partner->Present() && m_self.seat.vehicle == 0 && !m_paused && !m_remote &&
+      m_self.place == p::Place::City && Distance(partner->position, m_body.position) < 40.f) {
+    if (m_burstAtUs == 0) {
+      m_burstAtUs = nowUs + 8 * kSecond;
+    } else if (nowUs >= m_burstAtUs) {
+      ++m_bursts;
+      m_burstAtUs = nowUs + 12 * kSecond;
       out.push_back({p::Noise{.stim = kStimGunshot, .radius = 60.f}});
       Hit("v.burst");
     }
@@ -1547,12 +1558,12 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     }
   }
   // A driver's first world car near (not the car run's chase, nor a race):
-  // straight into it once, a parked one first, 15 s at most, its drive kept
-  // that long; another if that one became ours or went (Move; TrafficHit:
+  // straight into it once at 20 m/s, a parked one within 90 m first, 15 s
+  // at most, its drive kept that long; another if that one became ours or went (Move; TrafficHit:
   // the every-type gate).
   const auto ramMark = [&]() -> const SeenCar * {
-    const auto *parked = NearCar(scene, 60.f, true);
-    return parked ? parked : NearCar(scene, 60.f);
+    const auto *parked = NearCar(scene, 90.f, true);
+    return parked ? parked : NearCar(scene, 90.f);
   };
   if (driving && !m_rammedOnce && !m_race && nowUs >= m_brakedUntilUs &&
       !(m_carRun && m_task.goal == Goal::Steal))
@@ -2047,9 +2058,14 @@ void SimV::Move(float dt, const Scene &scene) {
     const bool braked = m_lastUs < m_brakedUntilUs;
     const auto ram = m_ramAt != 0 ? scene.traffic.find(m_ramAt) : scene.traffic.end();
     const bool ramming = ram != scene.traffic.end();
-    const float want = YawTo(car.position, ramming ? ram->second.position : m_goalAt);
+    // (A ram's mark on the move: aimed 3 m ahead of it.)
+    const auto mark = !ramming ? m_goalAt
+                      : (ram->second.flags & p::kTrafficParked)
+                          ? ram->second.position
+                          : ram->second.position + Forward(ram->second.yaw) * 3.f;
+    const float want = YawTo(car.position, mark);
     const float turn = std::remainder(want - car.yaw, 2.f * kPi);
-    const float target = braked ? 0.f : 12.f;
+    const float target = braked ? 0.f : ramming ? 20.f : 12.f;
     m_carSpeed += std::clamp(target - m_carSpeed, -8.f * dt, 4.f * dt);
     if (ramming || (m_carRun && m_task.goal == Goal::Steal && m_task.step == 2))
       car.yaw = want; // a ram, or the car run's chase, heads straight at its mark
