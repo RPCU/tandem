@@ -189,15 +189,7 @@ std::uint64_t g_marked = 0;
 bool g_turnedOff = false;
 std::uint64_t g_kept = 0;
 
-std::uintptr_t Follow(std::uintptr_t entry) {
-  // A library address may be a jump to the function (`jmp rel32`).
-  if (entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
-    return entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-  }
-  return entry;
-}
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry, 1); }
 
 std::uintptr_t Base() { return reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)); }
 

@@ -296,6 +296,7 @@ found through this table, each number once.
 | 13.416 | Why deleting a car someone had just left froze the game: `RemoveEntity` disposes of it on the caller's thread, §13.157's double detach beside the scene's detach phase (§13.6's freeze); removed only on the game thread's frame through the dispose gate, nobody in it for 5 s | `vehicles.md` |
 | 13.417 | A vehicle's horn before its attach: `ToggleHorn` (`0x142635720`) reads +0x608's +0x138, null until the vehicle's attach (vtable +0x160 → `0x142618E70` → `0x142644CF0`); entity attach sets status 4 after it, so `IsAttached` guards it | `vehicles.md` |
 | 13.418 | A radio station's songs are its own sounds: the station an emitter (vtable `0x1444EEF70`) whose sounds at +0x58 (count +0x64) hold each song's CName (+0x08) and playing id (+0x44); every sound posted by the exported `PostEvent` by id alone; the station list at `[[0x144FC5C20]+0xC8]+0xE0` | `vehicles.md` |
+| 13.419 | Other plugins' hooks on the functions tandem reads: RedHotTools hooks `WorldNodeInstance_Initialize`, audioware a sound's post, CET the script listeners; a hook's jump leaves the image, the code past it is the engine's (node props followed it and went off) | `re.md` |
 
 ## Top traps (one line each)
 
