@@ -319,7 +319,13 @@ void SimV::Hurt(float damage, bool cannotKill, std::uint64_t nowUs, const Scene 
     return;
   // On the car run, and while it waits for it, a hit leaves it standing: the
   // street's fights downed every one before its car (the every-type gate).
-  if (cannotKill || m_carRun || (m_persona.carRun && !m_carRunDone)) {
+  // So does the turret race, the host's hold and a guest's turn till the
+  // host refused it: a down ended either before TurretBusy (a hostile
+  // guest's grenade and bursts woke the field's NPCs, #867).
+  const bool turretRace =
+      m_turretRace || (m_task.goal == Goal::Turret && !m_turretAnswered &&
+                       scene.self != scene.host && m_persona.Weight(Goal::Turret) > 0.f);
+  if (cannotKill || m_carRun || (m_persona.carRun && !m_carRunDone) || turretRace) {
     m_health = 1.f;
     return;
   }
