@@ -306,6 +306,7 @@ found through this table, each number once.
 | 13.426 | The radio's songs asked for their point: Wwise 2023.1.19's position flags (`0x100000`, `0x200000`, no callback) ORed by the `PostEvent` hook into each post of a song named by the audio metadata `radio_tracks_metadata` (`0x140511BE0`, its `radioTracks` +0x38); the game posts its songs asking none | `vehicles.md` |
 | 13.427 | Cerberus's grabs all start in AISubActionAttackWithWeapon (`_inline5` of each grab action, no game effect of its own); a proxy's own tree grabbed its V before the owner did | `combat.md` |
 | 13.428 | A physical destruction node's piece let go has no actor (`[[proxy+0x1E0]+piece*8]` null): the proxy's read fails for every code but 0x18/0x0E/0x0C (its shape count, its pose: the origin), its write does nothing; a held piece gone here needs no filter | `devices.md` |
+| 13.429 | Cerberus's grab also puts `TakedownsUnequipWeapons` (9999 s) on its victim: in any workspot, a seat included, it keeps hands empty (`TemporaryUnequipDecisions`); a V that got up drew nothing from a seat | `combat.md` |
 
 ## Top traps (one line each)
 

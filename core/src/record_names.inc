@@ -445,6 +445,7 @@
 {0x278b2d00e0ull, "Condition.HackSelectorCondition_inline3"},
 {0x278cb40725ull, "Condition.DontShootCombatTarget_inline1"},
 {0x2798036679ull, "Character.we_ep1_01_mini_boss_2nd_phase"},
+{0x2808a29d28ull, "BaseStatusEffect.TakedownsUnequipWeapons"},
 {0x28342be752ull, "BaseStatusEffect.DodgeOutOfSightCooldown"},
 {0x28429be075ull, "Condition.ShootingPauseCondition_inline0"},
 {0x284fbdad41ull, "Mappins.CPO_RemotePlayerMappinDefinition"},

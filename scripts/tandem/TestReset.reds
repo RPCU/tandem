@@ -120,8 +120,8 @@ public class TandemTestReset {
   }
 
   // What keeps our V from a test once Solo healed it ("": nothing): dead,
-  // not alive (down or dying: PlayerStateMachine.Vitals), or its health not
-  // back.
+  // not alive (down or dying: PlayerStateMachine.Vitals), its health not
+  // back, or a grab's weapon hold left on it.
   private static func Unwell(game: GameInstance, player: ref<PlayerPuppet>) -> String {
     if !IsDefined(player) {
       return "";
@@ -145,6 +145,11 @@ public class TandemTestReset {
     let points = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, false);
     if most <= 0.0 || points <= 0.0 {
       return s"our V's health \(points) points of \(most) after its heal";
+    }
+    // Shed with the grab's effects (TandemGrabs.ShedVictimEffects): still
+    // on, no seat would let our V draw.
+    if StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.TakedownsUnequipWeapons") {
+      return "a grab's TakedownsUnequipWeapons still on our V (no weapon in a seat)";
     }
     return "";
   }

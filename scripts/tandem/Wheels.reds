@@ -378,6 +378,9 @@ public class TandemWheelsSync {
       let noWeapons = StatusEffectSystem.ObjectHasStatusEffect(me, t"GameplayRestriction.NoWeapons");
       let noCombat = StatusEffectSystem.ObjectHasStatusEffect(me, t"GameplayRestriction.NoCombat");
       let firearms = StatusEffectSystem.ObjectHasStatusEffect(me, t"GameplayRestriction.DriverCombatFirearms");
+      // A seat is a workspot: Cerberus's grab's TakedownsUnequipWeapons
+      // keeps hands empty in one (TemporaryUnequipDecisions), no draw.
+      let takedown = StatusEffectSystem.ObjectHasStatusEffect(me, t"BaseStatusEffect.TakedownsUnequipWeapons");
       // With no weapon a seat takes, the game's stand-in pistol, as a forced
       // combat in a vehicle draws it (EnteringCombatEvents, final.reds
       // 549571-549597): a V's loadout may hold none.
@@ -395,7 +398,7 @@ public class TandemWheelsSync {
         draw.itemID = ItemID.CreateQuery(t"Items.Preset_V_Unity_Cutscene");
         equipment.QueueRequest(draw);
       }
-      TandemNative.Log(s"wheels: draw in \(NameToString(slot)) of vehicle \(this.RefOf(ride, system)) (copy of player \(system.CarOwnerOf(ride.GetEntityID()))): no weapons \(noWeapons), no combat \(noCombat), seat firearms \(firearms), weapon \(ItemID.IsValid(item) ? TandemNames.Of(ItemID.GetTDBID(item)) : "the stand-in")");
+      TandemNative.Log(s"wheels: draw in \(NameToString(slot)) of vehicle \(this.RefOf(ride, system)) (copy of player \(system.CarOwnerOf(ride.GetEntityID()))): no weapons \(noWeapons), no combat \(noCombat), seat firearms \(firearms), takedown hold \(takedown), weapon \(ItemID.IsValid(item) ? TandemNames.Of(ItemID.GetTDBID(item)) : "the stand-in")");
       return;
     }
     // The first remote player's car copy here.

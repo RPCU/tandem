@@ -163,7 +163,8 @@ once the heal shows or 2 s on (`Unwell`, `SoloSettle`: read at once, a V
 healed from 84 % still read 84 % and the partner restarted for nothing,
 2026-12-21): dead,
 not alive (down or dying: the PSM's `Vitals`), below 99 % after the
-heal or at 0 points (a maximum of 0 reads 100 %) is
+heal, at 0 points (a maximum of 0 reads 100 %) or still under Cerberus's
+`TakedownsUnequipWeapons` (no draw in a seat, research §13.429) is
 `test reset: failed (solo: our V …)`; a boss grab's effects left on it
 (`TandemGrabs.ShedVictimEffects`) are taken off first (a boss's grab left the
 partner's V down at 0 health and its reset said ready: the next four
