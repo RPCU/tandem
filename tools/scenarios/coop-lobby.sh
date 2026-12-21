@@ -1,5 +1,6 @@
 # The lobby list: the mock player hosts a public session on the relay; the main menu's Public sessions page lists it (its name, players, joinable) and joins it by its code; the game hosting with its Public session switch on is listed in turn, off it is not. Through the harness's own relay on this machine (relay_here; RELAY=HOST:PORT another)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance a)
 ensure off campaign=closed
 relay_here
 ini="$dir/red4ext/plugins/tandem/tandem.ini"

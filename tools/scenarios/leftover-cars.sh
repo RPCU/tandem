@@ -1,5 +1,6 @@
 # The session ends with a partner at the wheel of its car copy here: the copy someone sat in goes once settled and out of our sight, through the plugin's gated removal, and the game goes on (a car copy deleted 0.3 s after an unmount froze the game: research vehicles.md §13.6, §13.416)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # docs/architecture/traffic.md, "Left over". The mock player drives round
 # our V and is still at the wheel when we leave: its puppet is unseated and
 # deleted, its copy parked, then ours to remove. Our V goes 300 m off

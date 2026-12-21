@@ -46,7 +46,10 @@ crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 query here position
 read -r hx hy hz _ <<<"$here"
 at test-field
-pcmd device crowd 2 "$device" 8
+# The partner's crowd 3 m farther out than ours: one of each within 2.5 m
+# (tandem/twins.hpp kReach), the same record, is taken for one NPC run on
+# both games and the partner's gives way (2026-12-21).
+pcmd device crowd 2 "$device" 11
 partner_crowd "$place" "$crowd"
 at "$hx $hy $hz"
 # Powered and on: an unpowered machine glitches for nobody (52 NPCs within
