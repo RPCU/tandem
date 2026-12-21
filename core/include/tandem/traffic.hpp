@@ -177,6 +177,15 @@ bool HoldAsked(bool away, bool known, bool remote);
 // A racer of our street race, or a car our V drives remotely: ours to share
 // wherever it drives, unless held back or our V away.
 bool RacerOurs(bool held, bool away, bool racing, bool remote);
+// A police car with its crew aboard (CarFlags: kTrafficPolice, a driver,
+// not a wreck): announced by the game that runs it wherever it stands, our
+// area or not. Its units stay shared in any vehicle (npcs::RideOf keeps a
+// police unit), and their copies sit in its proxy only once it is shared;
+// it is never held back (a unit on the move, OneSidedOurs). A guest's
+// officer in its own police car inside the host's region stood beside the
+// host's V in no car (`workspot unread`, pair-car-gunfight-guest
+// 2026-12-21).
+bool UnitAboard(std::int32_t flags);
 // A new one that may be announced, `distance` metres from the nearest V,
 // with `count` shared: out of reach, announced (room left of kMaxAnnounced), or
 // waiting for a place (Waits).

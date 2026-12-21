@@ -32,6 +32,14 @@ TEST_CASE("traffic rules: shared within 120 m, kept to 150, a racer to 1500; the
   CHECK_FALSE(traffic::MayAnnounce(true, false, true, false, false));
   CHECK_FALSE(traffic::MayAnnounce(true, false, false, true, false));
   CHECK_FALSE(traffic::MayAnnounce(true, false, false, false, true));
+  // A police car with its crew aboard, anywhere; not one parked (nobody at
+  // the wheel), a wreck, or another car.
+  CHECK(traffic::UnitAboard(proto::kTrafficPolice));
+  CHECK(traffic::UnitAboard(proto::kTrafficPolice | proto::kTrafficSiren | proto::kTrafficLights));
+  CHECK_FALSE(traffic::UnitAboard(proto::kTrafficPolice | proto::kTrafficParked));
+  CHECK_FALSE(traffic::UnitAboard(proto::kTrafficPolice | proto::kTrafficDestroyed));
+  CHECK_FALSE(traffic::UnitAboard(0));
+  CHECK_FALSE(traffic::UnitAboard(proto::kTrafficSiren));
   // Cars and bikes; any AV only for the share; never the NCART, a player's
   // car, a body we made, one taken.
   CHECK(traffic::Shareable(true, false, false, false, false, false, false));

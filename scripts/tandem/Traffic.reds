@@ -2104,13 +2104,23 @@ public class TandemTraffic {
         // A racer of our street race is ours to share wherever it drives; so
         // is a car our V drives remotely (remote-views.md).
         let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.Racer(this.m_game, vehicle), remote);
-        if TandemTrafficRules.MayAnnounce(owns, racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
+        if TandemTrafficRules.MayAnnounce(this.Announces(owns, vehicle), racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
           this.Place(vehicle, body, at, racer, viewers);
         }
       }
     }
     this.m_live = live;
     return heldBack;
+  }
+
+  // A new one of ours is announced where we run the area, and a police car
+  // with its crew aboard anywhere (traffic::UnitAboard): its units stay
+  // shared in it, seated in its proxy once it is.
+  private func Announces(owns: Bool, vehicle: ref<VehicleObject>) -> Bool {
+    if owns {
+      return true;
+    }
+    return vehicle.IsPrevention() && TandemTrafficRules.UnitAboard(this.FlagsOf(vehicle));
   }
 
   // One held back and still in our world (HoldsBack).

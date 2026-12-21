@@ -246,6 +246,15 @@ TEST_CASE("a guest that owns its area shares its vehicles with the players linke
   CHECK(s->h.duplicateSpawns + s->gb.duplicateSpawns == 0);
   CHECK(s->h.strayGones + s->gb.strayGones == 0);
 
+  // Except a police car with its crew aboard (traffic::UnitAboard): its
+  // units are a's NPCs, shared, seated in its proxy. Not one parked.
+  s->ga.Announce(4, {20.f, 8.f, 0.f}, proto::kTrafficPolice);
+  s->ga.Announce(5, {20.f, 11.f, 0.f}, proto::kTrafficPolice | proto::kTrafficParked);
+  REQUIRE(
+      s->Until([&] { return s->host->SharedTraffic().contains(MakeTrafficId(s->a->You(), 4)); }));
+  s->For(300ms);
+  CHECK_FALSE(s->host->SharedTraffic().contains(MakeTrafficId(s->a->You(), 5)));
+
   // Apart again: their proxies go.
   Place(*s->a, 600);
   REQUIRE(s->Until([&] { return s->h.proxies.empty() && s->gb.proxies.empty(); }));

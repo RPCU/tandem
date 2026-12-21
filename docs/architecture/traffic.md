@@ -62,7 +62,12 @@ same rules and the same thresholds:
 
 - **Who announces.** A game announces a new vehicle of its world only while
   it owns the area around its V (`OwnsArea`, checked by `SendTraffic*`): deep in a higher-ranked linked
-  player's region it adds nothing (that game announces the street). The id
+  player's region it adds nothing (that game announces the street), but
+  for a police car with its crew aboard (`traffic::UnitAboard`: police
+  flag, a driver, not a wreck), whose units stay shared wherever they are
+  (Occupants): its game announces it anywhere, so their seats can be sent
+  (a guest's officer in its own police car in the host's region stood in
+  no car, `workspot unread`, pair-car-gunfight-guest 2026-12-21). The id
   carries the announcer (`MakeTrafficId(owner, counter)`: its player id in
   the top byte), so two owners never collide. The counter is the plugin's
   (`TandemStreet.NewId`, `traffic::NextCounter`), never one given before in
@@ -310,7 +315,9 @@ world with it`). A guest's driver who walked to its own crowd car held
   back inside the host's region was shared, the car not: its copy stood
   in the street (`workspot unread`, pair-crowd-crossings 2026-12-05). A
   quest NPC, a police unit, one in a fight, down or taken over stays
-  shared whatever it rides: its copies stand (`workspot unread`). Seated
+  shared whatever it rides: its copies stand (`workspot unread`), except a
+  police unit in a police car of its game, which is announced wherever it
+  is (Who announces). Seated
   with `NpcSeat`: one proxy a second at most, the one whose vehicle is
   nearest our V first (`npcs::SeatsFirst`; in arrival order, the riders of
   a car passing 10 m from the partner waited 3 s behind six others' and

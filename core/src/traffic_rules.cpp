@@ -55,6 +55,11 @@ bool RacerOurs(bool held, bool away, bool racing, bool remote) {
   return !held && !away && (racing || remote);
 }
 
+bool UnitAboard(std::int32_t flags) {
+  return (flags & proto::kTrafficPolice) != 0 &&
+         (flags & (proto::kTrafficParked | proto::kTrafficDestroyed)) == 0;
+}
+
 Place PlaceStep(float distance, bool racer, std::int32_t count, bool waiting, float waitingNear) {
   if (!(distance <= ShareReach(racer)))
     return Place::Out;

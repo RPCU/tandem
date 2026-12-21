@@ -892,7 +892,8 @@ public class TandemNpcAnims {
   // whose vehicle is not shared leaves the shared world with it 2 s after it
   // sat down (Npcs.reds RideOf); a quest NPC, a police unit, one in a fight,
   // down or taken over stays: unsent 3 s after it sat down, its proxies
-  // stand where it sits: the fallback.
+  // stand where it sits: the fallback. A police car with its crew aboard
+  // is shared wherever it is (traffic::UnitAboard): its units are seated.
   private func NoteUnread(npc: ref<ScriptedPuppet>, sent: ref<TandemNpcAnimSent>, seated: Bool) -> Void {
     let unread = false;
     let why = "";
