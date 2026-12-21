@@ -3502,3 +3502,33 @@ rot)` are vanilla script natives (final.reds 2.51:19991-20011);
   `LeftHand`). So a guest can set where its copy of an item sits against
   its holder's hand; that the item's root component is what places it
   under the attachment is not proven (the guest checks it the next tick).
+
+### 13.430 The quest trace's journal nodes: each journal kind names its path in a field of its own class (2026-12-21, the RTTI dump (2.50) and the 2.51 exe's class registrations read with tools/re; the 2.51 trace's warning in `own-gig-home`; not run since)
+
+Why `quest trace on` said "journal node layout not found by RTTI: phases
+only" on 2.51 (`own-gig-home`, 2026-12-21), and never named a journal
+node on 2.50 either: the trace looked for `path` on
+`questIJournal_NodeType`, which declares no field.
+
+- **The journal kinds' path** (RTTI dump): `questJournalNodeDefinition`
+  (0x58) holds its kind at `type` (+0x48, handle:questIJournal_NodeType);
+  the base `questIJournal_NodeType` (0x50) has no property; ten kinds
+  declare their own `path` (handle:gameJournalPath): at +0x38
+  `questJournalEntry_NodeType`, `questJournalQuestEntry_NodeType`,
+  `questJournalChangeMappinPhase_NodeType`, `questJournalContact_NodeType`,
+  `questJournalPushPopQuestObjective_NodeType`,
+  `questJournalQuestObjectiveCounter_NodeType`,
+  `questJournalQuestSetObjectiveOptional_NodeType`,
+  `questJournalSetLockQuestObjective_NodeType`,
+  `questJournalTrackQuest_NodeType`; at +0x50
+  `questJournalBulkUpdate_NodeType`. `gameJournalPath` (0x90): `realPath`
+  +0x40 (String), `className` +0x80. [2.5-untested]
+- **2.51**: `questJournalEntry_NodeType` registered with size 0x58
+  (`0x142cd8150`), `gameJournalPath` with 0x90 (`0x1428097a0`), as the
+  dump. The plugin reads each offset from RTTI at the startup checks, so
+  a moved field follows. [2.51-offline]
+- **Built** (`engine/quests.cpp` `CheckJournalTrace`, `JournalPathOf`):
+  each kind's `path` by its own class (or its nearest listed ancestor's);
+  a kind not listed names no journal line. Logged at startup when absent
+  (a developer's tool: no degradation). To see in game: `quest-trace`
+  with a gig, a `quest trace: phase … node N journal …` line.
