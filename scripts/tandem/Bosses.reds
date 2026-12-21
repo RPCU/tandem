@@ -776,7 +776,7 @@ public class TandemBosses {
     let players = system.PuppetPlayers();
     for p in players {
       let puppet = system.PuppetOf(p);
-      let ours = IsDefined(puppet) && IsDefined(grabs) && grabs.Holds(puppet.GetEntityID());
+      let ours = IsDefined(puppet) && IsDefined(grabs) && grabs.Ours(puppet.GetEntityID());
       if IsDefined(puppet) && !ours && Vector4.Distance(puppet.GetWorldPosition(), npc.GetWorldPosition()) < TandemBossRules.PairedWithin() && spots.IsActorInWorkspot(puppet) {
         body.fellBack = true;
         TandemDegraded.Fallback("boss state", s"npc \(body.npc) (\(TandemNames.Of(body.record))) plays a paired animation with player \(p)'s puppet: only on our game");
