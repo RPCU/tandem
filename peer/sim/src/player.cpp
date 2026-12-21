@@ -104,6 +104,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.pieces-kicked",
                                 "v.car-ram",
                                 "v.first-look",
+                                "v.burst",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -1468,6 +1469,12 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
                               .direction = Forward(YawTo(m_body.position, partner->position)),
                               .weapon = TweakDBID("Items.GrenadeFragRegular")}});
     Hit("v.first-grenade");
+    // A guest: a burst in the air too, which the host's civilians within
+    // 60 m hear and report (Crime: the every-type gate).
+    if (scene.self != scene.host) {
+      out.push_back({p::Noise{.stim = kStimGunshot, .radius = 60.f}});
+      Hit("v.burst");
+    }
   }
   // ...and quickhacks it once, driven (VehicleHack), and a world car within
   // 40 m once (TrafficHack).
@@ -1540,18 +1547,32 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     }
   }
   // A driver's first world car near (not the car run's chase, nor a race):
-  // straight into it once, ten seconds at most (Move; TrafficHit: the
-  // every-type gate).
+  // straight into it once, a parked one first, 15 s at most, its drive kept
+  // that long; another if that one became ours or went (Move; TrafficHit:
+  // the every-type gate).
+  const auto ramMark = [&]() -> const SeenCar * {
+    const auto *parked = NearCar(scene, 60.f, true);
+    return parked ? parked : NearCar(scene, 60.f);
+  };
   if (driving && !m_rammedOnce && !m_race && nowUs >= m_brakedUntilUs &&
       !(m_carRun && m_task.goal == Goal::Steal))
-    if (const auto *other = NearCar(scene, 60.f)) {
+    if (const auto *other = ramMark()) {
       m_rammedOnce = true;
       m_ramAt = other->id;
-      m_ramUntilUs = nowUs + 10 * kSecond;
+      m_ramUntilUs = nowUs + 15 * kSecond;
+      m_task.untilUs = std::max(m_task.untilUs, m_ramUntilUs);
       Hit("v.car-ram");
     }
   if (m_ramAt != 0 && (!driving || nowUs >= m_ramUntilUs))
     m_ramAt = 0;
+  if (m_ramAt != 0) {
+    const auto mark = scene.traffic.find(m_ramAt);
+    if (mark == scene.traffic.end() || mark->second.ours ||
+        (mark->second.flags & p::kTrafficDestroyed)) {
+      const auto *other = ramMark();
+      m_ramAt = other ? other->id : 0;
+    }
+  }
   if (!driving || m_carSpeed < 2.f)
     return;
   const auto &car = *m_car;
@@ -1924,14 +1945,15 @@ void SimV::Push(const props::Key &key, const Scene &scene, Outbox &out) {
 }
 
 void SimV::Props(std::uint64_t nowUs, float dt, const Scene &scene, Outbox &out) {
-  // The pieces of a body our kick broke, kicked once: the push goes to the
-  // game that runs the area, which knows it broken and refuses it
-  // (PropRefused: the fuzz's every-type gate).
+  // The pieces of a body our kick broke, kicked once (a guest, or a host
+  // whose area another game runs), a push through the host: the game that runs it knows it broken
+  // and refuses it, or the host answers that our game runs it (PropRefused Broken or Yours: the
+  // fuzz's every-type gate).
   if (m_piecesAtUs != 0 && nowUs >= m_piecesAtUs) {
     m_piecesAtUs = 0;
     const auto it = m_props.find(m_pieces);
     if (it != m_props.end() && it->second.broken && m_self.life == p::Life::Up && !m_paused &&
-        (it->second.speaker != 0 || !scene.ownsArea)) {
+        (scene.self != scene.host || !scene.ownsArea)) {
       out.push_back(
           {p::PropPush{.entity = m_pieces.first,
                        .part = m_pieces.second,
