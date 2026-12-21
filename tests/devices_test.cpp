@@ -1467,6 +1467,18 @@ TEST_CASE("devices: an automatic door's closing is each game's own, its opening 
   CHECK_FALSE(devices::ClosesItself(true, 0, 0));
 }
 
+TEST_CASE("devices: an automatic door's own state is shut, any other device's as read") {
+  constexpr std::uint16_t O = proto::kDeviceOpen, L = proto::kDeviceLocked,
+                          I = proto::kDeviceInvulnerable;
+  // Open by itself at the first look: kept shut, the rest as read.
+  CHECK(devices::OwnFlags(true, O | I) == I);
+  CHECK(devices::OwnFlags(true, L) == L);
+  CHECK(devices::OwnFlags(true, 0) == 0);
+  // Any other door (or device): as read, open or not.
+  CHECK(devices::OwnFlags(false, O | I) == (O | I));
+  CHECK(devices::OwnFlags(false, L) == L);
+}
+
 TEST_CASE("devices: a guest's camera watch feeds the host's security system once a second in "
           "combat") {
   CHECK(devices::CameraFeeds(true, true, false, 1.f));

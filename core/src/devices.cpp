@@ -591,6 +591,10 @@ bool ClosesItself(bool automaticDoor, std::uint16_t flags, std::uint16_t wanted)
          (flags | proto::kDeviceOpen) == wanted;
 }
 
+std::uint16_t OwnFlags(bool automaticDoor, std::uint16_t flags) {
+  return automaticDoor ? static_cast<std::uint16_t>(flags & ~proto::kDeviceOpen) : flags;
+}
+
 bool CameraFeeds(bool combat, bool on, bool turned, float sinceFedS) {
   return combat && on && !turned && (sinceFedS >= kCameraFeedS || sinceFedS < 0.f);
 }
