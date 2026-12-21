@@ -167,6 +167,28 @@ bool AsksRiders(bool mine, float nearestOther, bool due, bool asked);
 // worlds (if OneSided and Remove agree): its body here, our V in the city,
 // nobody of ours seated in it or taking it, nobody at its wheel (flags & 1).
 bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, std::int32_t flags);
+// Two games' cars of one record at one spot are one car: each world's own
+// at the same parking place (Judy's van, a gang's parked cars at the test
+// field), which neither may take out of its world (a quest's, placed or
+// unmarked: OneSidedOurs). Where another game runs our area (`owns` false),
+// ours within kPairMetres of a car of that record another game announced
+// (`apart`, below 0: none) leaves the share, and our body becomes that
+// car's proxy body: its copy goes from the others' screens, and here the one
+// body there moves as its owner says (driven off or rammed on the game that
+// runs it). Not while our V gets into that car's proxy (`claimed`): its
+// body is our V's way in; asked again the next round. Before the pair is
+// taken, no proxy within kPairMetres of one of ours of its record (OwnNear).
+// Shared on both sides, each car showed twice on both screens after a
+// join (proof-dents, 2026-12-21: 16777608 and 67109536 at -916 1847).
+inline constexpr float kPairMetres = 2.5f;
+bool Paired(bool owns, float apart, bool claimed);
+// A proxy without a body, parked, within kPairMetres (`apart`, below 0: none)
+// of a car of its record of our own world nobody is shown (never shared, or
+// out of the share): that car is the proxy's, our copy of it, taken as its
+// body (OwnNear put the proxy off for it, and that car, a quest's, placed or
+// unmarked, never goes: the owner's car stood still here while it was
+// driven off there). Not while our V gets into it (`claimed`).
+bool AdoptsOwn(float apart, bool claimed, bool parked);
 // One of ours this round: dropped, shared (KeepsShared), or shared and within
 // kNearRange of a V (sent between two rounds too).
 enum class Ours : std::uint8_t { Drop = 0, Shared = 1, Near = 2 };

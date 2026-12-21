@@ -86,6 +86,18 @@ public abstract class VmStubsTraffic {
     return !away && !owns && body && !seated && !taken && (flags & 1) != 0;
   }
 
+  public static func TandemTrafficRules_Paired(owns: Bool, apart: Float, claimed: Bool) -> Bool {
+    return !owns && !claimed && apart >= 0.0 && apart <= 2.5;
+  }
+
+  public static func TandemTrafficRules_AdoptsOwn(apart: Float, claimed: Bool, parked: Bool) -> Bool {
+    return parked && !claimed && apart >= 0.0 && apart <= 2.5;
+  }
+
+  public static func TandemTrafficRules_PairMetres() -> Float {
+    return 2.5;
+  }
+
   public static func TandemTrafficRules_OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32 {
     if !body || away || taken || nearest > reach {
       return 0;

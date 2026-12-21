@@ -303,6 +303,23 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::LeavesOneSided(true, false, true, false, false, 1));
   CHECK_FALSE(traffic::LeavesOneSided(true, false, false, true, false, 1));
   CHECK_FALSE(traffic::LeavesOneSided(true, false, false, false, true, 1));
+  // Two games' cars of one record at one spot: ours leaves the share where
+  // another game runs our area, its body the other's proxy body
+  // (proof-dents 2026-12-21: Judy's van twice).
+  CHECK(traffic::Paired(false, 0.f, false));
+  CHECK(traffic::Paired(false, traffic::kPairMetres, false));
+  CHECK_FALSE(traffic::Paired(false, traffic::kPairMetres + 0.1f, false)); // another car
+  CHECK_FALSE(traffic::Paired(false, -1.f, false));                        // none there
+  CHECK_FALSE(traffic::Paired(true, 0.f, false)); // our area: ours is the shared one
+  CHECK_FALSE(traffic::Paired(false, 0.f, true)); // our V gets into its proxy: not yet
+  // The end state: one body, the owner's car, on each game. A bodiless
+  // parked proxy takes our unshared copy of it as its body.
+  CHECK(traffic::AdoptsOwn(0.f, false, true));
+  CHECK(traffic::AdoptsOwn(traffic::kPairMetres, false, true));
+  CHECK_FALSE(traffic::AdoptsOwn(traffic::kPairMetres + 0.1f, false, true)); // another car
+  CHECK_FALSE(traffic::AdoptsOwn(-1.f, false, true));                        // none there
+  CHECK_FALSE(traffic::AdoptsOwn(0.f, true, true));                          // our V gets into it
+  CHECK_FALSE(traffic::AdoptsOwn(0.f, false, false)); // driving past one parked
   CHECK(traffic::OursStep(true, false, false, 50.0f, 150.0f) == traffic::Ours::Near);
   CHECK(traffic::OursStep(true, false, false, 50.1f, 150.0f) == traffic::Ours::Shared);
   CHECK(traffic::OursStep(true, false, false, 150.0f, 150.0f) == traffic::Ours::Shared);

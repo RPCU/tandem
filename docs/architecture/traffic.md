@@ -274,7 +274,23 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   a burning wreck among them, and the game died, and again at 30 a second,
   2026-11-23), with whoever
   sits in them. No proxy is spawned within 5 m of one of ours still there
-  (`OwnNear`: two bodies in one place collide and burn). A wreck of ours
+  (`OwnNear`: two bodies in one place collide and burn), nor within
+  `traffic::kPairMetres` (2.5 m) of one of ours of its record we share.
+  **Two games' cars of one record at one spot are one car**
+  (`traffic::Paired`): each world's own at one parking place, which
+  neither may take out of its world (a quest's, placed or unmarked: Judy's
+  van and the gangs' parked cars at the test field). Where another game
+  runs our area, ours within 2.5 m of a car of its record that game
+  announced leaves the share and becomes that car's proxy body
+  (`street: vehicle N … our body its proxy now`): its copy goes from the
+  others' screens, and the one body here moves as the owner says (driven
+  off or rammed there). A bodiless parked proxy within 2.5 m of a car of its
+  record of ours nobody is shown takes it as its body
+  (`traffic::AdoptsOwn`, `street: vehicle N … takes our unshared copy`):
+  before, OwnNear put the proxy off for good and the owner's car stood still
+  here. Shared on both sides after a join, each showed twice on both screens
+  (16777608 and 67109536, proof-dents 2026-12-21); proof-dents checks both
+  lists for a proxy beside ours or a bodiless one beside our unshared copy. A wreck of ours
   goes only the population system's way (`TandemWheels.DisposeBySystem`:
   one it did not spawn stays, and no proxy comes onto it) (`entEntity.Dispose`,
   `TandemWheels.Dispose`; `TandemTraffic.Remove`; never one with a player
