@@ -368,25 +368,36 @@ bool ClipIn(RED4ext::CResource *set, const Speaking &speaking, float &duration) 
   return false;
 }
 
-// Whether one of the entity's animated components is on the set's rig.
-// False: `seen` names the set's rig and each animated component's (its
-// name, its rig's path hash), for the reason (lipsync-host-line, a male V's
-// set on h0_001_ma_c__player_skeleton.rig and no face of the puppet's on
-// it, 2026-12-21: which rig the puppet's face has decides it).
-bool FaceOn(RED4ext::ent::Entity *entity, RED4ext::CResource *set, std::string &seen) {
+// Whether the entity has a face for the set: an animated component on the
+// set's rig, else its "face_rig" (the head's own face rig). The engine's
+// own scenes find the face by its rig's first track, faceEnvelope, never
+// the set's rig (research story.md §13.331), and they play V's sets, on
+// h0_001_ma_c__player_skeleton.rig, on this very body,
+// player_{wa,ma}_tpp_cutscene.ent wearing V's look, whose face_rig is on
+// another rig (lipsync-host-line, 2026-12-21: 09794359893873af, the set's
+// f817c036ace2a1a2; the rig-equal check refused every puppet). `seen`
+// names the set's rig and each animated component's (name, rig path hash):
+// the reason when false, the debug line's note when on the head's own.
+bool FaceOn(RED4ext::ent::Entity *entity, RED4ext::CResource *set, std::string &seen,
+            bool &sameRig) {
   const auto rig = At<std::uint64_t>(set, g.setRig);
   seen = std::format("the set's rig {:016x}; animated:", rig);
+  sameRig = false;
   if (!rig)
     return false;
+  bool face = false;
   for (const auto &component : entity->components) {
     if (!component || !component->GetType()->IsA(g.animated))
       continue;
     const auto own = At<std::uint64_t>(component.GetPtr(), g.componentRig);
-    if (own == rig)
+    if (own == rig) {
+      sameRig = true;
       return true;
+    }
+    face = face || (own != 0 && component->name == RED4ext::CName("face_rig"));
     seen += std::format(" {} {:016x}", component->name.ToString(), own);
   }
-  return false;
+  return face;
 }
 
 void Detach(Speaking &speaking) {
@@ -470,10 +481,15 @@ bool Advance(Speaking &speaking) {
                        speaking.set.path));
       return false;
     }
-    if (std::string seen; !FaceOn(entity.GetPtr(), set, seen)) {
-      Fail(speaking, std::format("the puppet has no face on its lipsync set's rig ({})", seen));
+    std::string seen;
+    bool sameRig = false;
+    if (!FaceOn(entity.GetPtr(), set, seen, sameRig)) {
+      Fail(speaking, std::format("the puppet has no face (none on its lipsync set's rig, no "
+                                 "face_rig: {})",
+                                 seen));
       return false;
     }
+
     speaking.setHandle =
         static_cast<const AnyHandle &>(std::as_const(speaking.set.token->resource));
     if (!QueueSet(entity.GetPtr(), speaking.setHandle, true)) {
@@ -482,9 +498,10 @@ bool Advance(Speaking &speaking) {
     }
     speaking.attached = true;
     speaking.step = Step::Play;
-    log::Debug("lipsync: line {:016X} plays on {} ({}, {:.2f} s, set {:#x})", speaking.line,
+    log::Debug("lipsync: line {:016X} plays on {} ({}, {:.2f} s, set {:#x}){}", speaking.line,
                speaking.id, (speaking.femaleFirst ? speaking.female : speaking.male).ToString(),
-               speaking.duration, speaking.set.path);
+               speaking.duration, speaking.set.path,
+               sameRig ? "" : std::format(", on the head's own face rig ({})", seen));
     // The set is the face's from the controller's next update: the clip
     // from the next frame.
     return true;

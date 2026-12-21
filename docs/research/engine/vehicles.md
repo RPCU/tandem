@@ -1670,6 +1670,15 @@ asked for by name): the seek is Wwise's.
   playing id. Whether the radio's songs are posted with a readable point
   is not yet seen in game: if not, the read fails and the song plays
   from its own point (`radio song unmatched`). [2.51-offline]
+- **In game, no point read yet** (`pair-radio-point`, 2026-12-21, an
+  instance on a PulseAudio null sink, a real output device for Wwise): the
+  station's song named (`radio_station_03_elec_ind`), no readable sound of
+  that name among the 32 kept in the 2 s after tuning in. The hook now also
+  keeps every post by its Wwise event id (1024 buckets), the song's id
+  computed as `GetIDFromString` does (FNV-1, 32 bits, of the lowercase
+  name; `0x811C9DC5` its basis), and `RadioSongWhy` says which step
+  fails: no song named, its event not seen posted, or posted without a
+  point Wwise reads (its flags). [2.51-offline]
 
 ### 13.410 Where a body rides in a vehicle: the `trunk_body` occupant slot, absent from the AVs, the bikes, the Basilisk and three cars in four (2026-12-20, the 2.51 archives read with `tools/archive/rdar.py`, the 2.51 TweakDB with `tools/archive/tweakdb.py`, the RTTI dump of 2.51, final.reds 2.51; not run)
 

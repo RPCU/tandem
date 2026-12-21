@@ -772,6 +772,11 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     sensor.SetIsAttitudeChanged((device.ownAttitude & 1) != 0);
+    // Not turned by its player in the save: a turn of the session's forced
+    // it idle (TandemUntag), not the save.
+    if (device.ownAttitude & 1) == 0 {
+      sensor.TandemUntag();
+    }
     sensor.tandemQuestAttitude = (device.ownAttitude & 2) != 0;
     sensor.tandemQuestFriendly = (device.ownAttitude & 4) != 0;
     let body = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as SensorDevice;
@@ -3443,9 +3448,25 @@ public func TandemUnbefriend(puppets: array<ref<GameObject>>) -> Void {
       this.m_senseComponent.ReevaluateDetectionOverwrite(puppet);
     }
   }
+  // A camera's turn forced it idle for good (vanilla's OnSetDeviceAttitude
+  // runs CameraTagSeenEnemies: SetIsIdleForced(true), persistent, never
+  // undone, as Friendly Mode is never undone in a solo game): back on its
+  // side it may lock a target again.
+  ps.TandemUntag();
   this.ReevaluateTargets();
   this.DetermineLightAttitudeRefs();
   this.DetermineLightScanRefs(this.m_lightColors.red);
+}
+
+// A camera's turn undone: no longer forced idle, nor tagging enemies for
+// the player (OnCameraTagSeenEnemies set both). True: it was forced idle.
+// job thread safe: writes only this state's own fields
+@addMethod(SensorDeviceControllerPS)
+public func TandemUntag() -> Bool {
+  let was = this.IsIdleForced();
+  this.SetIsIdleForced(false);
+  this.m_canTagEnemies = false;
+  return was;
 }
 
 // Its own side (before it was turned: the group SetDeviceFriendly cached,

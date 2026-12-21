@@ -111,14 +111,39 @@ constexpr std::size_t kSounds = 32;
 std::array<Sound, kSounds> g_sounds;
 std::atomic<std::uint32_t> g_next{0};
 
+// Every post, whatever its flags, callback or cookie, by its Wwise event id
+// (direct-mapped: a later post of another id in its bucket takes it). A
+// song posted by another path than the game's sound objects, or a point
+// not readable, is found and said (RadioSongWhy): no song point was ever
+// read in game (pair-radio-point, 2026-12-21).
+struct Post {
+  std::atomic<std::uint32_t> sequence{0};
+  std::atomic<std::uint64_t> object{0};
+  std::atomic<std::uint32_t> event{0}, playing{0}, flags{0};
+};
+constexpr std::size_t kPosts = 1024;
+std::array<Post, kPosts> g_posts;
+std::atomic<std::uint64_t> g_postCount{0}, g_readableCount{0};
+
 // On the thread that posts: Wwise's post, then the sound kept. No lock, no
 // allocation, no log.
 std::uint32_t PostDetour(std::uint32_t event, std::uint64_t object, std::uint32_t flags,
                          void *callback, void *cookie, std::uint32_t externals, void *external,
                          std::uint32_t playing) {
   const auto id = g_original(event, object, flags, callback, cookie, externals, external, playing);
-  if (id == 0 || (flags & kReadable) == 0 || callback != g_callback || !cookie)
+  if (id == 0)
     return id;
+  g_postCount.fetch_add(1, std::memory_order_relaxed);
+  auto &post = g_posts[event % kPosts];
+  post.sequence.fetch_add(1, std::memory_order_acq_rel);
+  post.object.store(object, std::memory_order_relaxed);
+  post.event.store(event, std::memory_order_relaxed);
+  post.playing.store(id, std::memory_order_relaxed);
+  post.flags.store(flags, std::memory_order_relaxed);
+  post.sequence.fetch_add(1, std::memory_order_acq_rel);
+  if ((flags & kReadable) == 0 || callback != g_callback || !cookie)
+    return id;
+  g_readableCount.fetch_add(1, std::memory_order_relaxed);
   const auto name = *reinterpret_cast<const std::uint64_t *>(
       static_cast<const std::uint8_t *>(cookie) + kSoundName);
   auto &slot = g_sounds[g_next.fetch_add(1, std::memory_order_relaxed) % kSounds];
@@ -135,6 +160,41 @@ struct Playing {
   std::uint64_t object;
   std::uint32_t event, playing;
 };
+
+// Wwise's id of an event by its name: FNV-1, 32 bits, of the lowercase
+// name (AK::SoundEngine::GetIDFromString; 0x811C9DC5 for none, as the game's
+// audio event table has it, research vehicles.md §13.409). Game thread.
+std::uint32_t EventIdOf(std::uint64_t name) {
+  const char *text = RED4ext::CName(name).ToString();
+  if (!text || !*text)
+    return 0;
+  std::uint32_t hash = 0x811C9DC5u;
+  for (const char *p = text; *p; ++p) {
+    const auto c = static_cast<unsigned char>(*p);
+    hash *= 16777619u;
+    hash ^= static_cast<std::uint32_t>(c >= 'A' && c <= 'Z' ? c + 32 : c);
+  }
+  return hash;
+}
+
+// The latest post of that event id, whatever its path (false: none kept).
+bool LatestPost(std::uint32_t event, Playing &out, std::uint32_t &flags) {
+  if (event == 0)
+    return false;
+  const auto &post = g_posts[event % kPosts];
+  const auto before = post.sequence.load(std::memory_order_acquire);
+  if (before & 1)
+    return false;
+  const Playing seen{.object = post.object.load(std::memory_order_relaxed),
+                     .event = post.event.load(std::memory_order_relaxed),
+                     .playing = post.playing.load(std::memory_order_relaxed)};
+  flags = post.flags.load(std::memory_order_relaxed);
+  if (post.sequence.load(std::memory_order_acquire) != before || seen.event != event ||
+      seen.playing == 0)
+    return false;
+  out = seen;
+  return true;
+}
 
 int Nibble(char c) {
   if (c >= '0' && c <= '9')
@@ -219,7 +279,17 @@ bool FindSound(std::uint64_t name, Playing &out, std::int32_t &ms) {
     out = seen;
     return true;
   }
-  return false;
+  // Not among the game's own readable sounds: its event's latest post, by
+  // whatever path, if Wwise reads its point.
+  Playing post{};
+  std::uint32_t flags = 0;
+  if (!LatestPost(EventIdOf(name), post, flags))
+    return false;
+  ms = PointOf(post.playing);
+  if (ms < 0)
+    return false;
+  out = post;
+  return true;
 }
 } // namespace
 
@@ -271,6 +341,32 @@ std::int32_t RadioSongMs(void *vehicle) {
   Playing playing{};
   std::int32_t ms = -1;
   return FindSound(SongOf(vehicle), playing, ms) ? ms : -1;
+}
+
+std::string RadioSongWhy(void *vehicle) {
+  if (!g_on.load())
+    return "the radio song position feature is off";
+  const auto name = SongOf(vehicle);
+  if (name == 0)
+    return "its radio names no song";
+  const auto event = EventIdOf(name);
+  const char *text = RED4ext::CName(name).ToString();
+  const auto counts = std::format(
+      "{} sound(s) posted since load, {} with a readable point by the game's sound objects",
+      g_postCount.load(std::memory_order_relaxed), g_readableCount.load(std::memory_order_relaxed));
+  Playing playing{};
+  std::int32_t ms = -1;
+  if (FindSound(name, playing, ms))
+    return std::format("its song {} at {} ms (playing id {})", text ? text : "?", ms,
+                       playing.playing);
+  std::uint32_t flags = 0;
+  if (!LatestPost(event, playing, flags))
+    return std::format("its song {} (Wwise event {:08x}) not seen posted ({})", text ? text : "?",
+                       event, counts);
+  return std::format("its song {} posted (playing id {}, flags {:#x}{}), Wwise reads no point "
+                     "of it ({})",
+                     text ? text : "?", playing.playing, flags,
+                     (flags & kReadable) ? "" : ", none asking for one", counts);
 }
 
 bool SeekRadioSong(void *vehicle, std::int32_t ms) {

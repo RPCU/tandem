@@ -215,8 +215,14 @@ or property missing turns it off (every pose read as unread: hidden).
      (`base\localization\<code>.lipmap`: scene, voicetag), else the
      scene's own for an English voice (`lipsync::SetSource`);
   3. loads the set, finds the clip in it (the voice's first:
-     `lipsync::FemaleFirst`) and its length, and checks that one of the
-     puppet's animated components is on the set's rig;
+     `lipsync::FemaleFirst`) and its length, and checks that the puppet
+     has a face: an animated component on the set's rig, else its
+     `face_rig` (the engine's scenes take the face by its rig's first
+     track, never the set's rig; V's male sets are on
+     `h0_001_ma_c__player_skeleton.rig`, the cutscene body's face rig in
+     V's look on another, `09794359893873af`, listed twice:
+     `lipsync-host-line`, 2026-12-21; whether the clip moves that face is
+     the in-game check, its screenshot);
   4. attaches the set (`entSceneAnimSetEvent`, add: every animated
      component of the puppet takes it), then each frame queues an
      `entAnimGraphCustomDataEvent` whose `animMixerSlotParams` names the
@@ -227,7 +233,7 @@ or property missing turns it off (every pose read as unread: hidden).
      same event, remove) and the mouth is the face graph's again.
 - Any step that cannot be taken registers `v lipsync` with its reason
   (the feature off, the scene not known or not loaded, the line or its
-  clip missing, no set for the voice language, no face on the set's rig):
+  clip missing, no set for the voice language, no face):
   the scenarios whose mock lines are not a scene's (`scene-replay`,
   `story-probe-pair`, `soak-host`, `soak-guest`, the `pair-listen-*`
   ones) declare it; `lipsync-host-line` plays a real one and refuses it.

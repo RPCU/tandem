@@ -976,7 +976,9 @@ public class TandemTurrets extends ScriptableSystem {
     }
     let follows = camera.TandemEngage(ours);
     camera.QueueEvent(new TargetLockedEvent());
-    TandemNative.Log(s"turrets: camera \(TandemNative.EntityHex(camera.GetEntityID())) locks our V (follows \(follows)); \(camera.TandemSenses())");
+    // Not following, it has no target to lock: its lock event says none.
+    let verb = follows ? "locks" : "does not lock";
+    TandemNative.Log(s"turrets: camera \(TandemNative.EntityHex(camera.GetEntityID())) \(verb) our V (follows \(follows)); \(camera.TandemSenses()); \(camera.TandemTakeGates(ours))");
   }
 
   public func Command(command: String, now: Float) -> Void {
@@ -1199,6 +1201,13 @@ public func TandemEngage(target: ref<GameObject>) -> Bool {
   if !IsDefined(target) || !IsDefined(ps) || !ps.IsON() || TandemDevices.Turned(ps) || this.TandemInHands() {
     return false;
   }
+  // Forced idle and not turned: a turn undone before TandemUntag cleared
+  // it (persistent in the save), which no target can lift: the partner's
+  // copy of camera 510a1d9b9ee7f3b5 stayed IDLEFORCED and locked nothing
+  // (pair-devices-camera-watch, 2026-12-21).
+  if ps.IsIdleForced() && ps.TandemUntag() {
+    TandemNative.Log(s"turrets: \(TandemNative.EntityHex(this.GetEntityID())) was forced idle, not turned: a turn undone, its idle lifted");
+  }
   let mine = this.GetAttitudeAgent();
   let theirs = target.GetAttitudeAgent();
   if IsDefined(mine) && IsDefined(theirs) {
@@ -1235,7 +1244,8 @@ public func TandemSenses() -> String {
   let alarm = IsDefined(security) ? EnumValueToString("ESecuritySystemState", Cast<Int64>(EnumInt(security.GetSecurityState()))) : "none";
   let state = EnumValueToString("ESensorDeviceStates", Cast<Int64>(EnumInt(this.GetSensorDeviceState())));
   let detects = IsDefined(ps) && ps.GetBehaviourCanDetectIntruders();
-  return s"security system \(alarm), sensor \(state), follows a target \(IsDefined(this.GetCurrentlyFollowedTarget())), detects intruders \(detects)\(this.TandemFireState())";
+  let idle = IsDefined(ps) && ps.IsIdleForced();
+  return s"security system \(alarm), sensor \(state), forced idle \(idle), follows a target \(IsDefined(this.GetCurrentlyFollowedTarget())), detects intruders \(detects)\(this.TandemFireState())";
 }
 
 // (probe) What TandemEngage and the game's RecognizeTarget (final.reds

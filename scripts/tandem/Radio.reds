@@ -130,6 +130,10 @@ public class TandemRadio {
     }
     if songMs < 0 && !stationChanged && !trackChanged && !gotIn {
       this.m_pointLooks -= 1;
+      if this.m_pointLooks == 0 && riders > 0 {
+        // Our passengers' song plays from its own point: said, with why.
+        TandemDegraded.Fallback("radio song unmatched", s"our song's point unread, sent without it: \(TandemNative.RadioSongWhy(car))");
+      }
       return;
     }
     this.m_sentPoint = songMs >= 0;
@@ -144,7 +148,7 @@ public class TandemRadio {
     this.m_sentOn = on;
     this.m_sentStation = station;
     this.m_sentTrack = track;
-    TandemNative.Log(s"radio: our car's radio sent: \(TandemRadio.Describe(on, station))\(gotIn ? ", a passenger got in" : "")\(started ? ", a new song" : "")\(songMs >= 0 ? s", its song at \(songMs) ms" : "")");
+    TandemNative.Log(s"radio: our car's radio sent: \(TandemRadio.Describe(on, station))\(gotIn ? ", a passenger got in" : "")\(started ? ", a new song" : "")\(songMs >= 0 ? s", its song at \(songMs) ms" : "")\(on && songMs < 0 ? s", its song's point unread (\(TandemNative.RadioSongWhy(car)))" : "")");
   }
 
   // A station every game has: one of the game's own (a mod's come after).

@@ -9,6 +9,9 @@ expect 'in the session as player' 30
 expect "scene: the host's scene begins \(play 1, tier 4" 20
 expect 'scene: line voiced \(npc 0, player 1' 15
 expect 'lipsync: line 14CAC8407C2B6000 plays on [0-9]+ \(m_14CAC8407C2B6000, [0-9.]+ s, set 0x[0-9a-f]+\)' 10
+# To look at: the puppet's mouth moving (on the head's own face rig, the
+# set's on another: fpp-poses.md, "V's face").
+shot lipsync-host-line
 expect "scene: the host's scene is over" 20
 reject 'engine: .*lipsync off'
 reject 'degraded: fallback v lipsync'

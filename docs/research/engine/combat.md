@@ -2408,6 +2408,14 @@ Source: the 2.50 exe (`.cache/re/Cyberpunk2077.exe`, `rtti.json`'s vtables);
   for the game to show (`grabs: npc N's grab landed on player P's puppet
 here`, scenario `boss-grab-owner`). [2.5-verified] the data,
   [2.5-untested] the clone
+- **Seen in game** (2.51, `boss-grab-owner`, 2026-12-21): a Cerberus's
+  grab at a puppet 3.0 m off, its capsule on: the boss's `MyAttackHit` AI
+  event 68 ms later and `WorkspotStatus.SyncAnimation` on the boss 30 ms
+  after that (its finisher pair started, which only the sweep's find
+  queues); on the puppet only `damage_over_time` hits reached the damage
+  pipeline, none of the grab's `melee` effect. So the clone is found and
+  the pair plays, and a landed grab is told by the boss's pair, not by a
+  hit. [2.51-tested] the pair started, [unverified] the puppet's half
 - **V's half needs V's game.** The player's path is reached only from a
   finisher on V's own game (no script entry point starts it: `StartFinisherEvent`
   is V's own finisher on an NPC). So V's half is that game's proxy making

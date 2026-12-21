@@ -7640,15 +7640,29 @@ int main(int argc, char **argv) {
         // No state of our own (--mode idle): the watcher's game shows our
         // body 2 m from its own V, so our eyes are there, at its heading
         // (optics-hack: no view came and its watch fell silent, 2026-12-21).
+        // Turned to the nearest live NPC we replay within 60 m, as a host's V
+        // watching a fight: a watcher's quickhack needs one in view (at its
+        // heading the view looked at none: "optics hack: nothing looked at",
+        // optics-hack 2026-12-21).
         if (const auto watcher = lastOf.find(opticsWatchers.front()); watcher != lastOf.end()) {
           const auto &at = watcher->second;
+          const Vec3 eye{at.position.x + 2.f, at.position.y, at.position.z + 1.65f};
+          auto facing = at.orientation;
+          float nearest = 60.f;
+          for (const auto npc : replayedNpcs) {
+            const auto known = endpoint->SharedNpcs().find(npc);
+            if (deadNpcs.contains(npc) || held.contains(npc) ||
+                known == endpoint->SharedNpcs().end())
+              continue;
+            if (const float d = distance(eye, known->second.position); d < nearest) {
+              nearest = d;
+              // Forward is +Y turned by the yaw (scene.cpp, YawTo).
+              const auto &to = known->second.position;
+              facing = tandem::sync::FromYaw(std::atan2(-(to.x - eye.x), to.y - eye.y));
+            }
+          }
           endpoint->SendOpticsView(
-              {.camera = tandem::scene::PackCamera(
-                   1,
-                   {{at.position.x + 2.f, at.position.y, at.position.z + 1.65f},
-                    at.orientation,
-                    70.f},
-                   false)});
+              {.camera = tandem::scene::PackCamera(1, {eye, facing, 70.f}, false)});
         }
       }
       // face NPC on: a face of 40 joints at rest but its jaw (joint 5), which

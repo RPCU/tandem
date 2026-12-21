@@ -5376,6 +5376,8 @@ void Endpoint::RelayFracture(const proto::Fracture &fracture, net::PeerId from,
   ShareNpc(fracture, fracture.player, from);
   if (out && !ours && Sees(m_you, fracture.player))
     out->push_back(events::Fractured{fracture});
+  else if (out && !ours)
+    ++m_fracturesUnshown; // not in our world: counted, logged (net thread)
 }
 
 void Endpoint::SendTurretHands(proto::TurretHands hands) {

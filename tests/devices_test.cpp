@@ -868,6 +868,24 @@ TEST_CASE("glass: the host holds a guest's fractures to a rate") {
   CHECK(s.host->FracturesDropped() > 0);
 }
 
+TEST_CASE("glass: another piece of a known break, from a guest apart, is counted, not shown to "
+          "the host") {
+  auto s = Start(false);
+  Heard heard;
+  // a 1 km from the host: not linked.
+  s.host->SendLocalState({.position = {0.f, 0.f, 0.f}});
+  s.a->SendLocalState({.position = {1000.f, 0.f, 0.f}});
+  REQUIRE(heard.Run(s.All(), [&] { return !s.host->LinkedWith(s.a->You()); }));
+  // A piece new to the session: every player's, the host's too.
+  s.a->SendFracture({.at = {1.f, 2.f, 3.f}});
+  REQUIRE(heard.Run(s.All(), [&] { return heard.broke[0].size() == 1; }));
+  // The same metre cell: a piece of that pane, not in the host's world.
+  s.a->SendFracture({.at = {1.2f, 2.1f, 3.3f}});
+  REQUIRE(heard.Run(s.All(), [&] { return s.host->FracturesUnshown() == 1; }));
+  CHECK(heard.broke[0].size() == 1);
+  CHECK(s.host->FracturesDropped() == 0);
+}
+
 TEST_CASE("glass: a break heard as it happens has its pieces followed; one of the session's past "
           "does not") {
   using devices::FreshBreak;

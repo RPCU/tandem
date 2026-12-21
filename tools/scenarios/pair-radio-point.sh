@@ -14,7 +14,15 @@ await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 # Our car's radio on: its song's point goes with it.
 cmd vehicle radio wheel 4
 expect 'vehicle radio wheel: station [0-9]+ asked' 10
-expect "radio: our car's radio sent: station [0-9]+ .*its song at [0-9]+ ms" 15
+# Unread, the send says why (RadioSongWhy: its sound not seen posted, or
+# posted without a point Wwise reads). INSTANCE_SOUND=null is no reason: a
+# null sink is an output device like any other, Wwise plays and posts there.
+if line=$(await "radio: our car's radio sent: station [0-9]+ .*its song at [0-9]+ ms" 15); then
+  echo "  ok: ${line#*\] }"
+else
+  why=$(since | grep -oE "its song's point unread \(.*\)" | tail -1 || true)
+  fail "our car's song point was never read: ${why:-no send logged its reason}"
+fi
 # The partner rides with us: its copy plays our station, our song, at our point.
 pmark
 pcmd vehicle ride

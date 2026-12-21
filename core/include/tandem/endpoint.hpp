@@ -1229,6 +1229,9 @@ public:
   std::uint64_t TurretsRefused() const { return m_turretHolds.Refused(); }
   // Host: fractures dropped for coming too fast, or past a full record.
   std::uint64_t FracturesDropped() const { return m_fracturesDropped; }
+  // Host: more pieces of a known break, told by a guest our V is not linked
+  // with, not given to our game (the place is not in our world).
+  std::uint64_t FracturesUnshown() const { return m_fracturesUnshown; }
   // What broke in the session (host: kept; guest: as the host sent it).
   const devices::FractureRecord &Fractures() const { return m_fractureRecord; }
   // Host: dropped bags not numbered, the session's record of them full
@@ -2571,6 +2574,7 @@ private:
   devices::Hacks m_deviceHacks;
   bool HoldTurret(const proto::TurretHands &hands, std::optional<net::PeerId> peer);
   std::uint64_t m_fracturesDropped{};
+  std::uint64_t m_fracturesUnshown{};
   devices::FractureRecord m_fractureRecord;
   // Physics props (endpoint_props.cpp): who speaks for each moving one, the
   // session's record of rests, what was refused.

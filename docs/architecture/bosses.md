@@ -295,7 +295,12 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    `Player Hitbox`: `Body.reds` `GiveCapsule`), off but while a boss of
    the owner's grabs at it (`Grabs.reds`). The owner's sweep decides
    (`combat::OwnersGrab`): within 3 s it finds the capsule or misses as at
-   the owner's V; the engine's finisher plays an NPC target as one, so the
+   the owner's V. Found, it is the boss in its finisher pair
+   (`WorkspotStatus.SyncAnimation`, `TandemGrabs.Paired`): the finisher
+   executor queues the pair and no hit of the grab's effect reaches the
+   damage pipeline (`boss-grab-owner`, 2026-12-21: the clone was found,
+   the boss paired 0.1 s after the capsule went on, and the grab was judged
+   missed for want of that hit); the engine's finisher plays an NPC target as one, so the
    boss plays its half against the puppet, which shows V's body by the
    stream. A grab that landed is handed to that V's game
    (`kShotAtMelee | kShotAtLanded`), whose proxy makes it at its V: only a
