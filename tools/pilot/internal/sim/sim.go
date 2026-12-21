@@ -718,8 +718,13 @@ func (s *Sim) act(action string, args []string) string {
 		if kind == "none" {
 			return "ok"
 		}
+		// attacker: whoever's melee hit last landed on V; no NPC here strikes
+		// V, so the nearest hostile one, as Pilot.reds falls back to.
+		if kind == "attacker" {
+			kind = "hostile"
+		}
 		if kind != "nearest" && kind != "hostile" && kind != "view" && kind != "proxy" {
-			return "fail:target_nearest|hostile|proxy|view|none"
+			return "fail:target_nearest|hostile|attacker|proxy|view|none"
 		}
 		best := num(1, 30) + 1
 		for _, n := range s.NPCs {
