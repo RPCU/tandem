@@ -333,6 +333,9 @@ constexpr Info kCatalogue[] = {
     {"gunner guns idle", Degraded, Fallback,
      "our vehicle's guns do not turn to a remote gunner's aim (nor fire, while its weapons are "
      "not in their slots)"},
+    {"npc hack lost", Degraded, Fallback,
+     "an NPC's quickhack on our V came before our copy of that NPC, which did not come in time: "
+     "not played"},
 };
 
 std::size_t OrderOf(std::string_view id) {

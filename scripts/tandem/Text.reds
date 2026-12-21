@@ -514,6 +514,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-device-not-recorded", "too many devices changed: a new one may differ between players");
     this.Text("Tandem-Degraded-Id-device-hack-not-played", "a partner's hack of a device did not play here");
     this.Text("Tandem-Degraded-Id-device-hack-unattributed", "a partner's hack of a device played without their name");
+    this.Text("Tandem-Degraded-Id-npc-hack-lost", "an enemy netrunner's hack on you was lost: their copy here came too late");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "a police unit could not appear");
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "part of your paused story was lost: load your last save after leaving");
     this.Text("Tandem-Degraded-Id-no-room", "no room left for another body or animation");
@@ -1285,6 +1286,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-device-not-recorded", "trop d'appareils modifiés : un nouveau peut différer d'un joueur à l'autre");
     this.Text("Tandem-Degraded-Id-device-hack-not-played", "le piratage d'un appareil par un partenaire n'a pas été joué ici");
     this.Text("Tandem-Degraded-Id-device-hack-unattributed", "le piratage d'un appareil par un partenaire a été joué sans son nom");
+    this.Text("Tandem-Degraded-Id-npc-hack-lost", "le piratage d'un netrunner ennemi contre vous a été perdu : sa copie ici est arrivée trop tard");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "une unité de police n'a pas pu apparaître");
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "une partie de votre histoire en pause a été perdue : chargez votre dernière sauvegarde en quittant");
     this.Text("Tandem-Degraded-Id-no-room", "plus de place pour un autre corps ou une autre animation");
