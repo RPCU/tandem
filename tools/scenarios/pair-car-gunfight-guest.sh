@@ -1,6 +1,7 @@
 # Two games, a gunfight from a car: the partner's V (a guest) at the wheel of its car, our V (the host) its passenger; our V leans out and shoots a hostile ganger down, then the partner draws (driver combat) and shoots a second one down; each game shows the other V's seated combat state and its shots from the seated puppet, each hit is decided by the shooter's game, and each ganger ends the same on both games, dead or defeated as vanilla takes it, with the shooter credited
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # vehicle-combat.md, "Shooting from vehicles"; the other side is
 # pair-car-gunfight (our car, the partner its passenger). The gangers are
 # ours (the host's) both times: our V's shots on them are ours to decide,
