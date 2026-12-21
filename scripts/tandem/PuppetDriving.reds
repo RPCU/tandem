@@ -82,18 +82,10 @@ public abstract class TandemPuppetDriving {
       system.Pose(puppet);
     }
     if TandemPuppetRules.ReattachDue(puppet.controlled, puppet.reattachAt, system.Now()) && !GameInstance.GetMountingFacility(system.GetGameInstance()).IsMountedToAnything(puppet.id) {
-      let body = entities.GetEntity(puppet.id);
-      if IsDefined(body) {
-        puppet.controlled = TandemNative.AttachController(puppet.player, body);
-        puppet.reattachAt = 0.0;
-        TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))");
-      }
+      TandemPuppetDriving.Attach(puppet, entities);
     }
     if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player), puppet.seatMoveUntil > 0.0) {
-      let entity = entities.GetEntity(puppet.id);
-      if IsDefined(entity) {
-        puppet.controlled = TandemNative.AttachController(puppet.player, entity);
-      }
+      TandemPuppetDriving.Attach(puppet, entities);
     }
     TandemPuppetDriving.KeepBody(system, puppet, entities, mirror);
     // (TakeSnap takes the snap: asked only of a controlled body.)
@@ -104,6 +96,23 @@ public abstract class TandemPuppetDriving {
       puppet.arrivalAt = 0.0;
       TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"arrival", TandemPuppetDriving.ArrivalFade());
       TandemNative.Log(s"player \(puppet.player): arrived, faded in");
+    }
+  }
+
+  // Our movement controller on its body, the engine's offer taken
+  // (ControllerDue) or back on foot after a seat (ReattachDue): either way,
+  // back from a seat says so in one line (seat-moves read ReattachDue's
+  // alone, and the engine's offer came first once the exit no longer let it
+  // in early, 2026-12-21).
+  public static func Attach(puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>) -> Void {
+    let body = entities.GetEntity(puppet.id);
+    if !IsDefined(body) {
+      return;
+    }
+    puppet.controlled = TandemNative.AttachController(puppet.player, body);
+    if puppet.reattachAt > 0.0 {
+      puppet.reattachAt = 0.0;
+      TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))");
     }
   }
 
