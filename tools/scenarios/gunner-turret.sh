@@ -1,5 +1,6 @@
 # As host, at the wheel of an armed vehicle (a Basilisk, a car with mounted guns): a guest takes our vehicle's gun; where it aims and fires, our real vehicle fires (seen and heard here and by everyone), and what those shots hit is the guest's game's, never ours; between shots our guns follow its aim
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instance c)
 # Our V calls an armed car of its garage and takes the wheel (garage armed,
 # then take_car: the pilot's summon-car and mount-car). A test save with no
 # armed car unlocked gets one for this run ("unlocked for the test (was

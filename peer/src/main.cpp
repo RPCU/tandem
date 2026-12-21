@@ -205,6 +205,7 @@ struct Options {
   tandem::proto::Body body{tandem::proto::Body::Female};
   Vec3 offset{2.f, 0.f, 0.f};
   bool offsetGiven{};            // --offset on the command line (watch: its own default)
+  std::optional<float> ahead;    // front: this far ahead, still (no sway, standing)
   std::string recordSessionFile; // join: what the host sends us, for --play-session
   std::string traceFile;         // a golden trace of our endpoint (tandem/trace.hpp)
   std::string playSessionFile;   // host: a real host's recorded session, replayed
@@ -802,6 +803,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     saved from every look heard with keys\n"
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --offset X,Y,Z     mirror: metres added to your position (default 2,0,0)\n"
+         "  --ahead M          front: stand M metres ahead of your V, still and upright\n"
+         "                     (default 3 m, swaying 2 m each way, crouched half the time)\n"
          "  --delay MS         mirror: extra delay before copying (default 0)\n"
          "  --rate HZ          states sent per second (default 30)\n"
          "  --protocol N       our Hello says protocol N (a game of another release; as a\n"
@@ -2266,6 +2269,8 @@ Options Parse(int argc, char **argv) {
       options.seat = std::string(value);
     else if (flag == "--driver-npc")
       options.driverNpc = std::string(value);
+    else if (flag == "--ahead")
+      options.ahead = Number<float>(value);
     else if (flag == "--offset") {
       options.offset = Point(flag, value);
       options.offsetGiven = true;
@@ -4615,7 +4620,10 @@ private:
   std::optional<PlayerState> Front(std::uint64_t nowUs) {
     if (m_heard.empty())
       return std::nullopt;
-    constexpr float kAhead = 3.f, kSway = 2.f, kRate = 0.6f; // m, m, rad/s
+    // --ahead: that far, still and upright (a close look at the face).
+    const float kAhead = m_options.ahead.value_or(3.f);
+    const float kSway = m_options.ahead ? 0.f : 2.f;
+    constexpr float kRate = 0.6f; // rad/s
     const auto &them = m_heard.back().second;
     const float yaw = tandem::sync::YawOf(them.orientation);
     // The game's forward is +Y turned by yaw: (-sin, cos); right is (cos, sin).
@@ -4631,7 +4639,7 @@ private:
     out.velocity = {rx * sideSpeed, ry * sideSpeed, 0.f};
     out.orientation = tandem::sync::FromYaw(yaw + std::numbers::pi_v<float>); // facing them
     // Crouched 4 s out of every 8 (gamePSMLocomotionStates::Crouch = 1).
-    out.stance = (static_cast<int>(t) % 8) < 4 ? 1 : 0;
+    out.stance = !m_options.ahead && (static_cast<int>(t) % 8) < 4 ? 1 : 0;
     return out;
   }
 

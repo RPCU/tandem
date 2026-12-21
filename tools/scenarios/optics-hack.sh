@@ -1,5 +1,6 @@
 # Quickhacks through a partner's optics (remote-views.md): as a guest, our V looks through the mock host's eyes over its replayed NPCs and quickhacks the one the view looks at (the targeting look-at on the view's ray): the upload goes to its owner, our deck pays
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instance a)
 ensure join
 host_world recordings/npcs.rec --mode idle --body male --link auto
 expect 'in the session as player' 30
