@@ -15,7 +15,7 @@ expect 'copy spawning' 120
 expect 'player [0-9]+: gets into seat_front_left the engine.s way \([0-9.]+ s, workspot true\)' 30
 pause 1 # settle: the screenshot catches the puppet in the car's entry, the door open
 shot seat-moves-entry
-expect 'player [0-9]+: in its seat seat_front_left \(the engine.s entry over\)' 10
+expect 'player [0-9]+: in its seat seat_front_left \(the engine.s entry over[,)]' 10
 reject 'degraded: fallback seat move'
 query seat mounted puppet
 expect_value "$seat" '~' "^$VEHICLE seat_front_left [0-9]+\$"

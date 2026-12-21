@@ -394,8 +394,11 @@ slot, [], n"default", …)`, `EnteringEvents.OnEnter`, final-2.51.reds
   (research `npcs.md` §13.154), and no AI action runs; only with the slide
   guard on (`TandemNative.EngineOn("slide guard")`). After the entry the
   body must sit mounted in the seat's workspot
-  (`WorkspotGameSystem.IsInVehicleWorkspot`), else it is seated again at
-  once (fallback `seat move`). Instantly as before: an arrival in a seat,
+  (`WorkspotGameSystem.IsInVehicleWorkspot`) or, 1 s on, mounted in that
+  seat's slot of the car (the mounting facility's info: where the
+  fallback's instant mount puts it, its pose stream drawing it seated;
+  every entry of the 2026-12-21 sweep ended out of the workspot), else it
+  is seated again at once (fallback `seat move`). Instantly as before: an arrival in a seat,
   a change of seat, a moving car, the guard off, and a hard way out (a
   `VehicleExit` of that player within 3 s): the bail roll, the throw, the
   fall off a bike are its player's own body in the pose stream, and our

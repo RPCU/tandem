@@ -109,11 +109,15 @@ float SeatMoveSeconds(float authored);
 // when the body is mounted in the seat's workspot (Took); mounted but not
 // in it yet, waited on up to kSeatSettle (the entry's own end into the
 // seat's idle: a body read out of it at that instant was seated again,
-// pair-car-gunfight-guest 2026-12-21); else seated again instantly
-// (Again: fallback `seat move`).
-enum class SeatEnd : std::uint8_t { Took = 0, Wait = 1, Again = 2 };
+// pair-car-gunfight-guest 2026-12-21); then kept when it is mounted in
+// that seat's slot of that car (InSlot: where the fallback's instant mount
+// would put it, its pose stream drawing it seated; every entry in the
+// 2026-12-21 sweep ended so, garage-summon, garage-summon-other); else
+// (unmounted, or mounted elsewhere) seated again instantly (Again:
+// fallback `seat move`).
+enum class SeatEnd : std::uint8_t { Took = 0, Wait = 1, Again = 2, InSlot = 3 };
 inline constexpr float kSeatSettle = 1.f; // s
-SeatEnd SeatMoveEnd(bool mounted, bool inSeatWorkspot, float late);
+SeatEnd SeatMoveEnd(bool mounted, bool inSeatSlot, bool inSeatWorkspot, float late);
 // Out of a seat at once: our movement controller back after this many
 // seconds (once the body is unmounted); sooner after a hard way out, its
 // player's body thrown off in the pose stream. `sinceHardExit` < 0: none.

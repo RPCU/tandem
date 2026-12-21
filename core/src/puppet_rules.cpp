@@ -86,11 +86,13 @@ float SeatMoveSeconds(float authored) {
   return std::clamp(authored, 1.f, 3.f);
 }
 
-SeatEnd SeatMoveEnd(bool mounted, bool inSeatWorkspot, float late) {
+SeatEnd SeatMoveEnd(bool mounted, bool inSeatSlot, bool inSeatWorkspot, float late) {
   if (mounted && inSeatWorkspot)
     return SeatEnd::Took;
   if (mounted && late < kSeatSettle)
     return SeatEnd::Wait;
+  if (mounted && inSeatSlot)
+    return SeatEnd::InSlot;
   return SeatEnd::Again;
 }
 
