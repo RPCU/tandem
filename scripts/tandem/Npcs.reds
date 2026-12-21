@@ -2095,7 +2095,7 @@ public class TandemNpcs {
       // under one placed id broke the protocol, the referee's ids.reused,
       // coop-arrive 2026-11-29).
       let placed = TandemPlaced.IdOf(npc);
-      if EntityID.IsDefined(placed) && this.PlacedTaken(placed) {
+      if EntityID.IsDefined(placed) && this.PlacedTaken(known.npc, placed) {
         TandemDegraded.Fallback("placed entry shared", s"npc \(known.npc): placed \(EntityID.ToDebugString(placed)) is another NPC of ours already (one community entry): shared as an ordinary NPC");
       } else if EntityID.IsDefined(placed) {
         known.placed = placed;
@@ -2110,14 +2110,17 @@ public class TandemNpcs {
     return null;
   }
 
-  // A placed id one of our NPCs carries already.
-  private func PlacedTaken(placed: EntityID) -> Bool {
+  // A placed id one of our NPCs carries already, or another NPC still
+  // shared that our game announced, whoever runs it now (one handed over
+  // keeps it: seat-moves, 2026-12-22, npc 570 handed over and npc 582 named
+  // after it; core regions::PlacedHolder).
+  private func PlacedTaken(npc: Uint32, placed: EntityID) -> Bool {
     for known in this.m_known {
       if known.placed == placed {
         return true;
       }
     }
-    return false;
+    return TandemRegions.PlacedTaken(npc, placed);
   }
 
   // One we run, in this round's states (room left): its place, what it has

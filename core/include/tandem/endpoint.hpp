@@ -2424,6 +2424,9 @@ private:
   // guest: as the host said them).
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlaced;
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlacedEarly;
+  // Another NPC still shared carries that entity, run or announced by our
+  // game (regions::PlacedHolder): ours is never said placed under it.
+  bool PlacedTaken(const proto::NpcPlaced &placed) const;
   ledger::Deaths m_deaths;
   // A ledger death's body at rest (DeathPose), by its entity; the host's
   // map of the NPCs whose deaths it recorded to their entities.
