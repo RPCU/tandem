@@ -94,9 +94,11 @@ bool HeldNotStalled(std::uint64_t lastEngineFrameUs, bool loadingShown, std::uin
 // engine's frames may stop for seconds as behind a loading screen (the game
 // thread in the GPU driver's frame pacing, sl.reflex and nvapi64, 5.9 and
 // 7.2 s after a 3 h skip; the headless partner's skip, nothing: pair-world
-// b31, b32). Held, not stalled, within kSkipStallUs of its sign; a stall
+// b31, b32; 22.7 s with both games of a pair rebuilding their worlds at
+// once on one machine, nothing of ours running in it: pair-world
+// 2026-12-21). Held, not stalled, within kSkipStallUs of its sign; a stall
 // all the same after that.
-inline constexpr std::uint64_t kSkipStallUs = 20'000'000;
+inline constexpr std::uint64_t kSkipStallUs = 45'000'000;
 bool SkipHeld(std::uint64_t skipSignUs, std::uint64_t nowUs);
 // The stall report after a session (plugin/src/stall.cpp): its end takes the
 // net thread, and the watchdog with it, so a game that hangs as it leaves

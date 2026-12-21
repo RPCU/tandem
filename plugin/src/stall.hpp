@@ -30,6 +30,10 @@ void NetBeat(Step step);
 // Net thread: gone (its session stopped): for the minute after, the game
 // itself is watched (observer::StalledAfterSession).
 void NetGone();
+// Net thread (the watchdog's "game thread silent" lines): the game threads'
+// stacks in stall.log, written by the watcher's thread (a time skip that
+// held them 22.7 s said nothing of where, pair-world 2026-12-21).
+void GameSilent(std::uint64_t silentUs);
 
 // At load and at unload (main.cpp).
 void Start(const std::filesystem::path &file);

@@ -69,7 +69,11 @@ the script tick silent 5 s, the engine's frames stopped) and writes `stall:
 no session (it ended X s ago, …)` with the frame and tick threads' stacks
 (a partner froze twice as it left in b30, after `puppet N: controller
 detached`, with no line anywhere), then `stall: the game is back after the
-session's end` if it was not a hang. A failed scenario copies it into its
+session's end` if it was not a hang. The watchdog's own `game thread
+silent` lines (the net thread running) add `stall: the watchdog: the
+game's script tick is silent for X s, …` and the frame and tick threads'
+stacks, taken then (`stall::GameSilent`: a `bt` taken once the game came
+back shows nothing of the hold). A failed scenario copies it into its
 evidence.
 More than two players: `peer2 ARGS…` starts a second mock player beside
 the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario

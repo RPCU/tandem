@@ -649,14 +649,17 @@ struct NetThread::Impl {
           else if (framesRun)
             log::Info("watchdog: game thread paused for 5 s (a pause menu or a loading screen: "
                       "the engine's frames run)");
-          else
+          else {
             log::Warn("watchdog: game thread silent for 5 s (crashed or hung: the engine's "
                       "frames stopped too)");
+            stall::GameSilent(now - last);
+          }
         } else if (silentSinceUs && silencePaused && !framesRun && now - last > 5'000'000) {
           silencePaused = false;
           log::Warn("watchdog: game thread silent: the engine's frames stopped too, {:.1f} s into "
                     "the pause (crashed or hung)",
                     static_cast<double>(now - silentSinceUs) / 1e6);
+          stall::GameSilent(now - silentSinceUs);
         } else if (silentSinceUs && now - last < 1'000'000) {
           log::Info("watchdog: game thread back after {:.1f} s",
                     static_cast<double>(last - silentSinceUs) / 1e6);
