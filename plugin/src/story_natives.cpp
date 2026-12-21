@@ -1087,6 +1087,53 @@ struct TandemStory : Red::IScriptable {
     const auto *content = own::Find(id.c_str());
     return Red::CString(content ? std::string(content->quest).c_str() : "");
   }
+  // The gigs done apart that stand in this world (the ledger's, by
+  // catalogue id): the quest node hook refuses their own phases from now on
+  // (engine::SetApartGigs; progression.md, "The graph position"). Answers
+  // how many have phases refused (-1: the hook cannot). A gig with no phase
+  // known, or the hook unable, is left as it is: a fallback, its scene may
+  // play again at its spot.
+  static std::int32_t OwnGigsApart(Red::DynArray<Red::CString> ids) {
+    std::vector<std::string> list;
+    for (const auto &id : ids)
+      list.emplace_back(id.c_str());
+    const auto set = engine::SetApartGigs(list);
+    if (!set.on && !list.empty())
+      Degradations::Get().Fallback(
+          "own content partly done",
+          std::format("{} gig(s) done apart: the quest node hook is not in, their phases run "
+                      "(their scene may play again)",
+                      list.size()));
+    for (const auto &unknown : set.unknown)
+      Degradations::Get().Fallback(
+          "own content partly done",
+          std::format("gig {}: no quest phase of its own in the catalogue, it runs (its scene "
+                      "may play again)",
+                      unknown));
+    return set.on ? static_cast<std::int32_t>(set.gigs) : -1;
+  }
+  // The gigs a save's ledger (its durable words) has made to stand in its
+  // world: their journal quest hashes (own::StandingGigs), read at the
+  // attach whatever the session.
+  static Red::DynArray<std::uint32_t> OwnStandingGigs(Red::DynArray<std::uint64_t> words) {
+    const std::vector<std::uint64_t> saved(words.begin(), words.end());
+    Red::DynArray<std::uint32_t> out;
+    for (const auto key : own::StandingGigs(saved))
+      out.EmplaceBack(key);
+    return out;
+  }
+  // (test) Every gig with a phase in the catalogue; the hook's line.
+  static Red::DynArray<Red::CString> OwnGigIds() {
+    Red::DynArray<Red::CString> out;
+    std::string last;
+    for (const auto &gig : own::GigPhases())
+      if (gig.id != last) {
+        last = gig.id;
+        out.EmplaceBack(Red::CString(last.c_str()));
+      }
+    return out;
+  }
+  static Red::CString OwnGigsReport() { return Red::CString(engine::ApartGigsReport().c_str()); }
 
   // Host: a story status effect came onto our V (applied) or went.
   static void SendEffect(Red::TweakDBID effect, bool applied) {
@@ -2902,6 +2949,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(OwnHomeStep);
   RTTI_METHOD(OwnHomeHolds);
   RTTI_METHOD(OwnKnown);
+  RTTI_METHOD(OwnGigsApart);
+  RTTI_METHOD(OwnStandingGigs);
+  RTTI_METHOD(OwnGigIds);
+  RTTI_METHOD(OwnGigsReport);
   RTTI_METHOD(OwnFacts);
   RTTI_METHOD(OwnPinPath);
   RTTI_METHOD(OwnQuestPath);

@@ -272,7 +272,7 @@ found through this table, each number once.
 | 13.392 | A home's interaction scene, told by the scene's own data: no signal holds (category, actors, facts read); the 13 are the exception file's `scene … home` lines | `apartments.md` |
 | 13.393 | Blackwall, Songbird's cyberspace and Mikoshi: no generic signal marks them as another world (the `Cyberspace`-tagged restriction and the cyberspace districts are the base game's q101, q110, q201 alone; Mikoshi swaps V for Johnny, a replacer); each plays as a scene the moment rule reads | `story.md` |
 | 13.394 | An ad screen's pick and loop are native: a world node or a device's `AdvertisementWidgetComponent` names a group, the chosen ad and loop phase are not exposed | `devices.md` |
-| 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured | `story.md` |
+| 13.395 | A gig's graph position at home: no setter; the freeze's node refusal and `ExecutePath` would stand in, the success socket unmeasured (none needed: §13.420) | `story.md` |
 | 13.396 | A quest's "unseen" condition reads a combat state (the host's V by default, or a named NPC), never detection; a guest's detection counts through the NPC it puts in combat | `story.md` |
 | 13.397 | A quest phase's class from its node classes: no signature holds (22 unlisted phases share a world phase's exact class set) | `story.md` |
 | 13.398 | A romance partner's contact from the journal's data: no field says so (the four keep every field at its default, as 130 others) | `story.md` |
@@ -297,6 +297,7 @@ found through this table, each number once.
 | 13.417 | A vehicle's horn before its attach: `ToggleHorn` (`0x142635720`) reads +0x608's +0x138, null until the vehicle's attach (vtable +0x160 → `0x142618E70` → `0x142644CF0`); entity attach sets status 4 after it, so `IsAttached` guards it | `vehicles.md` |
 | 13.418 | A radio station's songs are its own sounds: the station an emitter (vtable `0x1444EEF70`) whose sounds at +0x58 (count +0x64) hold each song's CName (+0x08) and playing id (+0x44); every sound posted by the exported `PostEvent` by id alone; the station list at `[[0x144FC5C20]+0xC8]+0xE0` | `vehicles.md` |
 | 13.419 | Other plugins' hooks on the functions tandem reads: RedHotTools hooks `WorldNodeInstance_Initialize`, audioware a sound's post, CET the script listeners; a hook's jump leaves the image, the code past it is the engine's (node props followed it and went off) | `re.md` |
+| 13.420 | A gig's own phases in the cooked graphs: one phase node per gig holds all its scenes (node path under its gig root, its resource), at most one output node per gig phase, mostly unconnected: refusing that subtree stops a gig done apart, no socket to choose | `story.md` |
 
 ## Top traps (one line each)
 

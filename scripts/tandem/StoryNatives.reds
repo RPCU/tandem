@@ -278,6 +278,16 @@ public native class TandemStory extends IScriptable {
   public static native func OwnFacts(id: String) -> array<String>;
   public static native func OwnPinPath(id: String) -> String;
   public static native func OwnQuestPath(id: String) -> String;
+  // The gigs done apart that stand in this world (catalogue ids): their own
+  // quest phases refused from now on (how many; -1 the hook cannot: a
+  // fallback, as a gig with no phase known).
+  public static native func OwnGigsApart(ids: array<String>) -> Int32;
+  // The gigs a save's ledger words have made to stand in its world (their
+  // journal quest hashes).
+  public static native func OwnStandingGigs(words: array<Uint64>) -> array<Uint32>;
+  // (test) Every gig with a phase in the catalogue; the hook's line.
+  public static native func OwnGigIds() -> array<String>;
+  public static native func OwnGigsReport() -> String;
   public static native func SendEffect(effect: TweakDBID, applied: Bool) -> Void;
   public static native func SendRestrictions(effects: array<TweakDBID>) -> Bool;
   // Quest prefabs (docs/architecture/story.md, "Quest prefabs"), once a
