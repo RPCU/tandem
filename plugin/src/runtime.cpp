@@ -2067,6 +2067,7 @@ void Runtime::ResetSession() {
     // The street: the next session's ids are other vehicles, and nobody is
     // wanted in it until its game says so.
     m_streetOutbox.clear();
+    m_racerSpawns.clear();
     m_trafficStates.clear();
     m_streetEvents.clear();
     m_sharedTraffic.clear();
@@ -2109,6 +2110,17 @@ void Runtime::SubmitStreet(proto::Message message) {
   std::lock_guard _(m_lock);
   if (Room(m_streetOutbox.size(), 2048, Lost::StreetOut))
     m_streetOutbox.push_back(std::move(message));
+}
+
+void Runtime::MarkRacerSpawn(proto::TrafficId id) {
+  std::lock_guard _(m_lock);
+  if (Room(m_racerSpawns.size(), 2048, Lost::StreetOut))
+    m_racerSpawns.insert(id);
+}
+
+bool Runtime::TakeRacerSpawn(proto::TrafficId id) {
+  std::lock_guard _(m_lock);
+  return m_racerSpawns.erase(id) > 0;
 }
 
 std::vector<proto::Message> Runtime::TakeStreetOutbox() {

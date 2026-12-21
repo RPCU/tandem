@@ -67,7 +67,13 @@ same rules and the same thresholds:
   flag, a driver, not a wreck), whose units stay shared wherever they are
   (Occupants): its game announces it anywhere, so their seats can be sent
   (a guest's officer in its own police car in the host's region stood in
-  no car, `workspot unread`, pair-car-gunfight-guest 2026-12-21). The id
+  no car, `workspot unread`, pair-car-gunfight-guest 2026-12-21), and for
+  a racer of its street race or a car its V drives remotely
+  (`traffic::RacerOurs`), which its partners follow wherever it goes. One
+  rule, `traffic::AnnouncedAnywhere(flags, racer)`, for the script
+  (`Traffic.reds` `Announces`) and the endpoint (`SendTrafficSpawn`'s
+  `racer`, from `TandemStreet.SendSpawn`); the endpoint refused the racers
+  the script announced there before (2026-12-21). The id
   carries the announcer (`MakeTrafficId(owner, counter)`: its player id in
   the top byte), so two owners never collide. The counter is the plugin's
   (`TandemStreet.NewId`, `traffic::NextCounter`), never one given before in

@@ -122,10 +122,14 @@ struct TandemStreet : Red::IScriptable {
   static bool IsStreetSeat(std::uint32_t owner) { return proto::IsTrafficSeat(owner); }
   static std::uint32_t CarOfSeat(std::uint32_t owner) { return proto::TrafficOfSeat(owner); }
 
-  // Area owner: a world vehicle we share from now on.
+  // Area owner: a world vehicle we share from now on. `racer`: a racer of
+  // ours or a car our V drives remotely, announced wherever it is
+  // (traffic::AnnouncedAnywhere).
   static void SendSpawn(std::uint32_t id, Red::TweakDBID record, Red::CName appearance,
                         Red::EntityID entity, Red::Vector4 position, Red::Quaternion orientation,
-                        std::int32_t flags) {
+                        std::int32_t flags, bool racer) {
+    if (racer)
+      Runtime::Get().MarkRacerSpawn(id);
     Runtime::Get().SubmitStreet(proto::TrafficSpawn{
         .id = id,
         .record = record.value,
@@ -446,6 +450,9 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::RacerOurs(held, away, racing, remote);
   }
   static bool UnitAboard(std::int32_t flags) { return traffic::UnitAboard(flags); }
+  static bool AnnouncedAnywhere(std::int32_t flags, bool racer) {
+    return traffic::AnnouncedAnywhere(flags, racer);
+  }
   static std::int32_t PlaceStep(float distance, bool racer, std::int32_t count, bool waiting,
                                 float waitingNear) {
     return static_cast<std::int32_t>(
@@ -726,6 +733,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(HoldAsked);
   RTTI_METHOD(RacerOurs);
   RTTI_METHOD(UnitAboard);
+  RTTI_METHOD(AnnouncedAnywhere);
   RTTI_METHOD(PlaceStep);
   RTTI_METHOD(Swappable);
   RTTI_METHOD(Farther);

@@ -607,6 +607,10 @@ public:
   // TrafficClaim. The owner's moving vehicles go through the packet budget
   // here (game thread) and leave as one TrafficStates (newest only).
   void SubmitStreet(proto::Message message);
+  // A spawn submitted for a racer of ours (traffic::AnnouncedAnywhere): the
+  // net thread asks once, as it hands that spawn to the endpoint.
+  void MarkRacerSpawn(proto::TrafficId id);
+  bool TakeRacerSpawn(proto::TrafficId id);
   // Traffic lights (scripts/tandem/Lights.reds, traffic.md "Traffic
   // lights"). net -> game: the other games' TrafficLights (ours leave
   // through Combat). Any thread (a light's own event hook) -> game: a
@@ -1051,6 +1055,7 @@ private:
   std::vector<proto::Message> m_npcOutbox;                                           // m_lock
   std::vector<NpcStatesOut> m_npcStates;                                             // m_lock
   std::vector<proto::Message> m_streetOutbox;                                        // m_lock
+  std::set<proto::TrafficId> m_racerSpawns;                                          // m_lock
   std::vector<proto::TrafficStates> m_trafficStates;                                 // m_lock
   std::vector<StreetEvent> m_streetEvents;                                           // m_lock
   std::vector<proto::TrafficLights> m_lightsIn;                                      // m_lock

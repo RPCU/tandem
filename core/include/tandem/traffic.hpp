@@ -186,6 +186,13 @@ bool RacerOurs(bool held, bool away, bool racing, bool remote);
 // host's V in no car (`workspot unread`, pair-car-gunfight-guest
 // 2026-12-21).
 bool UnitAboard(std::int32_t flags);
+// A new one of ours announced whatever area we own (Endpoint::SendTrafficSpawn
+// and Traffic.reds `Announces` alike): a racer of ours or a car our V drives
+// remotely (`racer`, RacerOurs: a race's partners follow it wherever it
+// goes), or a police car with its crew aboard (UnitAboard). The endpoint
+// refused a racer the script announced outside our area: its partners never
+// had the starter's NPC racers once a higher-ranked region came over it.
+bool AnnouncedAnywhere(std::int32_t flags, bool racer);
 // A new one that may be announced, `distance` metres from the nearest V,
 // with `count` shared: out of reach, announced (room left of kMaxAnnounced), or
 // waiting for a place (Waits).

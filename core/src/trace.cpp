@@ -1294,7 +1294,11 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.SetSceneBudget(static_cast<std::uint32_t>(n(0)));
   else if (method == "SetCompact")
     endpoint.SetCompact(n(0) != 0);
-  else if (method == "AnswerTraffic")
+  else if (method == "SendRacerSpawn") {
+    if (const auto m = message(0))
+      if (const auto *spawn = std::get_if<proto::TrafficSpawn>(&*m))
+        endpoint.SendTrafficSpawn(*spawn, true);
+  } else if (method == "AnswerTraffic")
     endpoint.AnswerTraffic(static_cast<proto::TrafficId>(n(0)), n(1) != 0);
   else if (method == "AskModNames")
     endpoint.AskModNames(static_cast<proto::PlayerId>(n(0)));

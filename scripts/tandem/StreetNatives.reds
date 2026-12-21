@@ -98,7 +98,7 @@ public native class TandemStreet extends IScriptable {
   public static native func IsStreetSeat(owner: Uint32) -> Bool
   public static native func CarOfSeat(owner: Uint32) -> Uint32
   // Area owner: its world vehicles.
-  public static native func SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32)
+  public static native func SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32, racer: Bool)
   public static native func SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>)
   public static native func SendNearStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>)
   public static native func SendGone(id: Uint32, reason: Int32)
@@ -164,6 +164,9 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func RacerOurs(held: Bool, away: Bool, racing: Bool, remote: Bool) -> Bool
   // A police car with its crew aboard: announced wherever it stands.
   public static native func UnitAboard(flags: Int32) -> Bool
+  // A racer of ours (or a car our V drives remotely), or a police car with
+  // its crew aboard: announced whatever area we own.
+  public static native func AnnouncedAnywhere(flags: Int32, racer: Bool) -> Bool
   public static native func PlaceStep(distance: Float, racer: Bool, count: Int32, waiting: Bool, waitingNear: Float) -> Int32
   public static native func Swappable(mine: Bool, seen: Bool) -> Bool
   public static native func Farther(racer: Bool, nearest: Float, farNear: Float) -> Bool

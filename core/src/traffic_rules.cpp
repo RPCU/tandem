@@ -60,6 +60,8 @@ bool UnitAboard(std::int32_t flags) {
          (flags & (proto::kTrafficParked | proto::kTrafficDestroyed)) == 0;
 }
 
+bool AnnouncedAnywhere(std::int32_t flags, bool racer) { return racer || UnitAboard(flags); }
+
 Place PlaceStep(float distance, bool racer, std::int32_t count, bool waiting, float waitingNear) {
   if (!(distance <= ShareReach(racer)))
     return Place::Out;

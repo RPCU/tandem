@@ -95,16 +95,26 @@ void Endpoint::SayTraffic(const proto::Message &message) {
 
 // ---- what our game says ----
 
-void Endpoint::SendTrafficSpawn(const proto::TrafficSpawn &spawn) {
-  Record(spawn);
+void Endpoint::SendTrafficSpawn(const proto::TrafficSpawn &spawn, bool racer) {
+  // A racer's traced with its word (trace::ApplyInvoke), a recording keeps
+  // the message either way.
+  if (!racer) {
+    Record(spawn);
+  } else {
+    if (m_tracer)
+      m_tracer->Invoke("SendRacerSpawn", {TraceMessage(proto::Message(spawn))});
+    if (m_recordTap)
+      m_recordTap(proto::Message(spawn));
+  }
   if (!IsJoined() || m_ended || proto::TrafficOwner(spawn.id) != m_you)
     return;
   // Said once: what a vehicle is does not change (its place follows the
   // states, how it stands the statuses). A new one only where our game runs
   // the area around our V: deep in a higher-ranked linked player's region,
-  // its game announces the street. A police car with its crew aboard is
-  // announced wherever it is (traffic::UnitAboard): its units are shared.
-  if (m_traffic.contains(spawn.id) || (!OwnsArea() && !traffic::UnitAboard(spawn.flags)))
+  // its game announces the street. A racer of ours, or a police car with
+  // its crew aboard, is announced wherever it is (traffic::AnnouncedAnywhere).
+  if (m_traffic.contains(spawn.id) ||
+      (!OwnsArea() && !traffic::AnnouncedAnywhere(spawn.flags, racer)))
     return;
   if (!Finite(spawn.position) || !Finite(spawn.orientation))
     return;

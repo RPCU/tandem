@@ -101,6 +101,10 @@ public abstract class VmStubsTraffic {
     return !held && !away && (racing || remote);
   }
 
+  public static func TandemTrafficRules_AnnouncedAnywhere(flags: Int32, racer: Bool) -> Bool {
+    return racer || (flags & 2) != 0 && (flags & 5) == 0;
+  }
+
   public static func TandemTrafficRules_UnitAboard(flags: Int32) -> Bool {
     return (flags & 2) != 0 && (flags & 5) == 0;
   }
@@ -311,7 +315,7 @@ public abstract class VmStubsTraffic {
     return new Quaternion(0.0, 0.0, 0.0, 1.0);
   }
 
-  public static func TandemStreet_SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32) -> Void {
+  public static func TandemStreet_SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32, racer: Bool) -> Void {
     VmTraffic.Said(s"spawn \(id)");
   }
 
