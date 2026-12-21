@@ -1844,3 +1844,61 @@ PxRigidActor*, shape)`): code 0x20 at +0x428: `getNbShapes` (actor
   game: `ride-traffic` and the scenarios that held such pieces with no
   `prop held colliding` (the props report's `held bodies' filters on: N
 read, 0 not`).
+
+### 13.437 A body's queued writes are keyed by code, actor and shape: a zero on every shape does not replace a put back shape by shape (2026-12-22, capstone of the 2.51 exe 3.0.88.65183, offline; not run)
+
+Why `spectate-ride-av` (2026-12-21, instance c, 23:46:58-47:02) held node
+de380ba6af1ccac3's part 1 colliding: "no filter to put back: its shapes'
+read: every shape's filter is zero; its node takes its colliders' own
+filters" (an instanced node, `filterDataSource` Collider). The props by the
+test field (-899, 1848, 37); the same reason failed `ride-traffic`,
+`pair-remote-camera`, `pair-remote-own-car`, `pair-remote-turret`,
+`pair-same-spot` and `pair-shot-shape` in an earlier sweep. [2.51-offline]
+
+- **What the log shows**: part 1 at rest on the ground at z 37.18 in the
+  session before (23:46:34: it collided then, so its filters were not
+  zero); the test reset put 29 props back (23:46:39.97: both parts placed,
+  so zeroed, then let go 0.1 s later); in the next session, part 0 held
+  twice, then part 1 touched at 1.13 m/s at z 37.2 (falling from where it
+  rested) and refused. No `broke here` line for the node, no failed
+  release, 22 bodies held before it (far from 256). Its kept filters were
+  gone by then (a kept entry would have been used without a read), and
+  §13.421's read is exact (the actor is the instance), so its shapes did
+  read zero: it was let go zero. Which writes did so was not seen.
+- **The queue** (`0x1406b4320`, the writer §13.425's `0x14069ecd0` calls
+  when the proxy has queued writes): an entry is keyed by (code, actor
+  byte, shape byte); a write whose key is already queued overwrites that
+  entry's value in place, any other is appended (blocks of 4, applied in
+  order at the next step). A write is dropped when its record's generation
+  (+0x10) is not the manager's (+0x84). The read (`0x1406b4190`) answers a
+  queued entry of the exact key, else the proxy's vtable +0x50.
+  [2.51-offline]
+- **So**: a zero through `SetSimulationFilter` (shape 0xFF) and a put back
+  shape by shape (shapes 0..n-1) never replace each other. A release (the
+  shapes' own queued), a hold (the zero appended after them) and a release
+  (the shapes' own overwritten in place, still before the zero) before one
+  step leave the zero applied last: the body counts as let go and touches
+  nothing; dynamic and woken, it falls through the floor (the 1.13 m/s
+  touch), and the next hold reads zero on every shape. A body of one
+  filter (0xFF both ways) has no such order. [2.51-offline]
+- **An instanced node's instances share their colliders**:
+  `worldInstancedDestructibleMeshNode` has one `staticMesh` and one
+  `filterDataSource` (RTTI dump), so every instance's body is that mesh's
+  colliders with their own filters. [2.51-offline]
+- **The instanced node's hit listener on 2.51** (`0x1417fdaa0`,
+  1292248277): its break sets the instance's bit in the proxy object's
+  bitset (+0x40), flag 8 at +0x37, then calls `0x141803ce0`. A break is
+  logged `broke here` by the hook (§13.215); none was. [2.51-offline]
+- **Also found**: a release on a node not streamed in returned before its
+  kept entry was marked let go; such entries stayed held for good, and
+  the 256 kept dropped the ones let go first. [2.51-offline]
+- **Built** (`engine/nodeprops.cpp` `ZeroBody`, `SiblingFilters`; core
+  `props::ZeroShapeByShape`, `props::FilterKeep`, `props::SiblingOf`): a
+  held body is zeroed with its put back's own keys (shape by shape when
+  its shapes differ); a release marks its entry let go first, streamed in
+  or not; a body of an instanced node that reads zero on every shape, at a
+  hold or at a release with nothing kept, takes another instance's filters
+  (one kept, else up to 32 read now: as many shapes, not every one zero),
+  the props report's `from another instance of their node`. No such
+  instance: still held colliding with its reason. To see in game: the
+  scenarios above with no `prop held colliding`. [2.51-offline]

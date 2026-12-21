@@ -271,6 +271,15 @@ colliding`, a fallback said once a node with the step that failed,
   `ride-traffic` (2026-12-21) met it before the read; with the read,
   `pair-devices-lift-paused` (2026-12-21, node aa85aa1b1f5c7a6f, five
   bodies in a row under H11) before the per-shape write).
+  The zero is written with the put back's own keys (shape by shape when
+  the shapes differ): the engine's queue keys a write by code, actor and
+  shape, and a zero on every shape after a put back shape by shape stayed
+  last, the body let go touching nothing (§13.437). A body of an instanced
+  node that reads zero on every shape (let go so: `spectate-ride-av` and
+  six others, 2026-12-21) takes another instance's filters, at a hold or
+  at a release with none kept (one mesh: the same colliders; core
+  `props::FilterKeep::Sibling`, `props::SiblingOf`); a release marks its
+  kept entry let go even when its node is gone.
 - **Shielded** (`NodeShield`, `props::ShieldUntil`): a break is decided by
   the game that runs the prop (or a V's real hit), never by our placing.
   Our destructible instance held to another game's word, or put somewhere
