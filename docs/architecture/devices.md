@@ -487,7 +487,16 @@ investigation spot F (of S)` says who took it up (reaction
   body our game does not run (`AITicketCondition.CheckDistanceRelationToTarget`
   wrapped, `TandemPresence.IsPuppet`; `Proxies.reds`). A puppet stays in
   the squad the engine puts it in: out of it, no NPC of ours saw it
-  (research §13.205).
+  (research §13.205). The debug log follows a distraction's stimulus:
+  the action performed with it and its matching area effect
+  (`Device.OnPerformedAction`), the broadcast (`TriggerArreaEffectDistraction`:
+  type, reach, from which object, its broadcaster, its investigation
+  points), and each NPC's gates (`devices: npc N hears a Distract from …`,
+  `… takes|drops a Distract …`: listed or not, its reaction then;
+  `Stealth.reds`). The scenarios use H10's landing machine (`h10`) and
+  require an investigation point (`query … device E spots`: `W
+workspot(s), N point(s)`): a street machine with none gave no NPC a
+  reaction (2026-12-21).
 - **One glitch**: a copy told to glitch (a guest's request on the host,
   the host's word on a guest) while it plays another player's lure leaves
   the glitch to that hack's action (core `devices::GlitchIsTheHacks`; the

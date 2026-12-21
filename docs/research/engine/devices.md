@@ -1219,6 +1219,40 @@ game runs: held back` (the guest runs NPCs of that street, the `mq010`
   `PassesBy`, `LiftDoorsNear`), the earlier choice when every side does;
   `WatchWalks` names, while a path fails, the other NPCs moving within 6 m
   of the stim source (`MoversNear`). [2.5-untested]
+- **A street machine: no reaction at all.** With `DEVICES_AT` unset,
+  `find_spot` took a vending machine of a street row
+  (`2d1bae5c116cdae7`, -1362.33 1273.51 35.70; 2026-12-21 02:08,
+  `.cache/scenarios/pair-device-distract-020750-on-a` and the guest run
+  beside it): the same gangers (`Character.kab_tyger_claws_biker1_ranged1_saratoga_ma`),
+  4 listed willing investigators on each game, the stimulus 12 m with all 4
+  inside, the machine glitching on both; 3 and 8 s on every investigator
+  of both games had no reaction, none desired, `Relaxed`, no stim target
+  (at H10 its `StimTarget` was the machine even when it did not walk), the
+  device's investigation points none (`-1`) and `IsInvestigated` false, 0
+  `DeviceInvestigation` workspots. So the stimulus reached no reaction:
+  the record and the hack path are those that worked at H10, the device is
+  not. [2.5-verified] for the run; why [unverified]
+- The 2.51 path read for it: the state's `OnQuickHackDistraction` (31382)
+  sets `CanTriggerStim` and `EndMalfunction` as the action's id, notifies;
+  `Device.OnPerformedAction` (75107) broadcasts the area effect matching
+  the action (`IsMatching`, 124330: its record id, its class, or the
+  effect's `areaEffectID`) from the effect's `stimSource` node, else the
+  device's stim target, with `SetSingleActiveStimuli` (76624), the device
+  its source; a target with no `StimBroadcasterComponent` sends nothing.
+  A vending machine's state adds only its hack count
+  (`VendingMachineControllerPS.OnQuickHackDistraction`); tandem's test
+  action is built as the machine's own (`MalfunctionClassHack`, its
+  distraction duration, V the executor), without the wheel's interaction
+  (so not illegal: no `IllegalAction`, as a quickhack's). No difference
+  found that keeps the broadcast in. [2.51-offline] Now logged at debug:
+  the action performed with a stimulus and its matching effect's index
+  (`Device.OnPerformedAction`), the broadcast (type, reach, life, from
+  which object, whether it has a broadcaster, its investigation points),
+  and per NPC a device's stimulus at the event gate
+  (`ShouldEventBeProcessed`) and its verdict (`ShouldStimBeProcessed`:
+  listed or not, the reaction after). The scenarios go back to H10's
+  machine (`h10`) and require an investigation point (`query … device X
+spots`).
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the
