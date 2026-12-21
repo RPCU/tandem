@@ -286,6 +286,7 @@ public class TandemVendors {
     if now - this.m_lastWatch >= 1.0 {
       this.m_lastWatch = now;
       this.Watch();
+      this.TellRefused(player);
     }
     if now - this.m_lastScan >= 0.1 {
       this.m_lastScan = now;
@@ -722,6 +723,21 @@ public class TandemVendors {
   // it, the story (the host's) may still need it here.
   public static func Spared(own: ref<ScriptedPuppet>) -> Bool {
     return TandemLedger.QuestNpc(own) && TandemRegions.DiedBy(TandemPlaced.IdOf(own)) != 1u;
+  }
+
+  // A vendor of our own world beside our V whose conversation our frozen
+  // story refused (a quest's: Wilson's, the Kabuki netrunner's): it would
+  // stand silent, so our V is told, once per visit (core
+  // conversations::TellRefusedShop; story.md, "A guest's own story waits").
+  private func TellRefused(player: ref<PlayerPuppet>) -> Void {
+    let body = this.Free(player) ? this.NearestOwn(player, TandemProgress.VendorReach()) : null;
+    let entity = IsDefined(body) ? Cast<Uint64>(EntityID.GetHash(TandemVendors.IdOf(body))) : 0ul;
+    let vendor = IsDefined(body) ? MarketSystem.GetVendorID(body) : TDBID.None();
+    if TandemStory.TellRefusedShop(entity, vendor) {
+      let name = TandemVendors.NameOf(body);
+      TandemNative.Log(s"vendor: \(name) won't talk to our V: its conversation is a quest's, the host's story (refused while our quests wait)");
+      TandemText.NoticeAs(this.m_game, SimpleMessageType.Neutral, 5.0, "Vendor-StoryHeld", name);
+    }
   }
 
   // A buried vendor's body that streamed in again is a new one: hidden too.

@@ -109,6 +109,7 @@ AnyHandle g_never;        // our "never" condition, made once
 AnyHandle g_unwritten;    // our muted write, made once
 std::mutex g_lock;        // g_closed: the quest hook asks from any thread
 std::set<std::uint64_t> g_closed;
+std::set<std::uint64_t> g_refusedShops; // vendor records whose conversation was refused
 
 AnyHandle &HandleAt(void *object, std::uint32_t offset) {
   return *reinterpret_cast<AnyHandle *>(static_cast<std::uint8_t *>(object) + offset);
@@ -299,6 +300,10 @@ bool CheckConversations() {
 }
 
 int KeepConversations() {
+  if (!QuestFrozen()) {
+    std::lock_guard _(g_lock);
+    g_refusedShops.clear();
+  }
   if (!g_ok)
     return -1;
   if (!QuestFrozen()) {
@@ -379,6 +384,18 @@ void ReopenConversations() {
   }
   g_held.clear();
   log::Info("conversations: {} quest option(s) given back, the scenes let go", given);
+}
+
+void NoteRefusedConversation(std::uint64_t scene) {
+  if (const auto vendor = conversations::VendorOf(scene)) {
+    std::lock_guard _(g_lock);
+    g_refusedShops.insert(vendor);
+  }
+}
+
+bool ShopTalkRefused(std::uint64_t record) {
+  std::lock_guard _(g_lock);
+  return g_refusedShops.contains(conversations::RecordOf(record));
 }
 
 bool ConversationClosed(std::uint64_t scene) {

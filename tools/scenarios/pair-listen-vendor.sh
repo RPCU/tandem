@@ -130,20 +130,48 @@ pause 3 # settle: within both dialogues' reach
 reject_partner "quest: a side character.s conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $melee\)"
 # Wilson's is a quest's (sq_q001_wilson's journal): refused if his dialogue
 # runs in the partner's save. His own gates come first, as on a solo game:
-# his default_on (off while q101 or mq011 run), his spawn, V within 30 m
-# of him. In round 30 none of his nodes was met (no refusal, no freeze of
-# his phases): noted with those gates as the partner's save has them.
-if ! psince | has -E "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $wilson\): a quest's"; then
-  for name in wat_lch_gunsmith_01_default_on q001_spawn_wilson_attention q101_spawn_wilson_attention; do
+# his default_on (off while q101 or mq011 run, set back after), his spawn,
+# V within 30 m of him. Off in the partner's save (rounds 30 and 34,
+# 2026-12-21: default_on 0, meet_wilson Succeeded), his half is skipped:
+# the game's own gate, not our freeze.
+pquery wilson_on fact wat_lch_gunsmith_01_default_on
+if [ "$wilson_on" = 0 ]; then
+  note "Wilson's half skipped: his default dialogue is off in the partner's save (wat_lch_gunsmith_01_default_on = 0, the game's own gate)"
+elif ! pawait "quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $wilson\): a quest's" 40 >/dev/null; then
+  for name in q001_spawn_wilson_attention q101_spawn_wilson_attention; do
     pcmd test query fact "$name"
   done
   for entry in meet_wilson 02_talk_to_wilson; do
     pcmd test query journal "quests/side_quest/sq_q001_wilson/wilson/$entry"
   done
   pause 1 # settle: the queries' answers in the partner's log
-  note "Wilson's dialogue was not met on the partner: $(psince | grep -E 'test query: (fact|journal) ' | sed 's/.*test query: //' | tr '\n' '|' | cut -c1-400)"
+  fail "Wilson's dialogue on (default_on $wilson_on) but not met on the partner within 40 s: $(psince | grep -E 'test query: (fact|journal) ' | sed 's/.*test query: //' | tr '\n' '|' | cut -c1-400)"
 fi
 reject_partner "quest: a side character.s conversation starts for our V \($wilson"
 shotpair pair-listen-vendor-wilson
+# The melee trainer's shop through his own hub, as Viktor's: MELEE_AT
+# (melee-trainer, 1.4 m in front of his workspot, facing him); his shop's
+# option first on his hub ("What've you got on sale?", 3.0), mq025's
+# closed; ChoiceApply (F, key code 33) takes the first, as the game
+# selects it (vendor-guest).
+pat "${MELEE_AT:-melee-trainer}"
+hub=''
+for _ in $(seq 1 15); do
+  pcmd test choice
+  hub=$(pawait 'test choice: [1-9][0-9]* hub\(s\) up' 2 || true)
+  [ -z "$hub" ] || break
+  pause 1 # settle: his greeting before his talk choice (no line says when)
+done
+[ -n "$hub" ] || fail "no hub of the melee trainer's on the partner: $(psince | grep -E 'test choice: ' | tail -2 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-200); running nodes: $(psince | grep -E 'story choices: .* choice node [0-9]+:' | sed 's/.*story choices: //' | tr '\n' '|' | cut -c1-300)"
+note "the melee trainer's hub: ${hub#*test choice: }"
+has -F ": \"What've you got on sale?\"" <<<"$hub" || fail "the melee trainer's first option is not his shop's: ${hub#*test choice: }"
+! has -F 'fights...' <<<"$hub" || fail "mq025's fights (a quest's options) are offered to the partner"
+pmark
+pgame key 33 >/dev/null
+expect_partner 'vendor: the shop.s screen is up' 15
+pause 2 # settle: the screenshots show the shop's screen
+shotpair pair-listen-vendor-melee-shop
+pcmd vendor close
+expect_partner 'vendor: shop closed' 10
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

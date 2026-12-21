@@ -1263,6 +1263,8 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   }
   if (ended)
     return Run(phase, node, context, socket, outputs);
+  if (reason == 1 || reason == 2)
+    NoteRefusedConversation(scene); // a shop's: our V told at its vendor (Vendors.reds)
   if (firstOfPhase)
     log::Debug("quest: freezing {} phase {:#x} (resource {:#x}, depth {}, node {})",
                gig                          ? "gig"

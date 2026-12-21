@@ -29,6 +29,13 @@ void ReopenConversations();
 // Any thread (the quest hook): a mixed scene's quest options are closed on
 // this game.
 bool ConversationClosed(std::uint64_t scene);
+// Any thread (the quest hook): a side character's conversation refused on
+// our V (a quest's, or its options not closed): its shop's vendor record
+// kept while the freeze lasts, for the notice at its vendor.
+void NoteRefusedConversation(std::uint64_t scene);
+// Game thread: whether the shop of that vendor record (a TweakDBID) had its
+// conversation refused on our V in this freeze.
+bool ShopTalkRefused(std::uint64_t record);
 // One line for the freeze's report.
 std::string ConversationsReport();
 } // namespace tandem::plugin::engine
