@@ -230,6 +230,10 @@ public native class TandemCombatRules extends IScriptable {
   // Guest: our V out of a boss's pair now: no longer up, the pair its owner
   // decided over there (its NPC out of its workspot after 1 s), or past 20 s.
   public static native func LeavesPair(age: Float, up: Bool, ownerDecided: Bool, ownerInWorkspot: Bool) -> Bool
+  // Owner: how our NPC's half of a pair with a puppet ends now: 0 it holds,
+  // 1 our NPC left its workspot, 2 that V down or out, 3 that V left its
+  // half, 4 its half never began (4 s), 5 past 20 s; 2 to 5 take our NPC out.
+  public static native func OwnersPairEnd(age: Float, npcInWorkspot: Bool, victimUp: Bool, victimWasInHalf: Bool, victimInHalf: Bool) -> Int32
   // Guest: a stage of a proxy's own hit run here (0 damage, 1 hit reaction,
   // 2 status effects and returned damage): all for a paired grab's blow;
   // else no damage nor effects, and on our V a reaction only once defended.

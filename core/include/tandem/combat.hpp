@@ -290,6 +290,28 @@ inline constexpr float kPairGrace = 1.0f;
 inline constexpr float kPairMax = 20.0f;
 bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot);
 
+// Owner: how our NPC's half of a pair its grab made with a puppet ends, the
+// twin of LeavesPair. That V's game is done with it when its V is no longer
+// up (the pair's last blow put it out there: vanilla's V dies under
+// Cerberus's), when its V left its half after it was in it (kPairGrace s
+// on), or when its half never began (kPairJoin s on: the grab missed it
+// there). Past kPairMax, it is over too. Each of these takes our NPC out of
+// its workspot, the workspot's own way out. Left there, our boss stood in its half
+// 28-37 s after the partner's V was out, its senses off, every V's
+// detection gone to 0 (boss-cerberus, boss-grab-owner 2026-12-21). Our NPC
+// out of its workspot by itself (kPairGrace s on) ends it as it is.
+inline constexpr float kPairJoin = 4.0f;
+enum class PairEnd : std::int32_t {
+  Holds = 0,
+  NpcOut = 1,      // our NPC left its workspot: nothing to do
+  VictimDown = 2,  // that V is down or out on its game
+  VictimLeft = 3,  // that V left its half
+  NeverJoined = 4, // that V's half never began
+  TooLong = 5,     // past kPairMax
+};
+PairEnd OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp, bool victimWasInHalf,
+                      bool victimInHalf);
+
 // The stages of our damage pipeline (final.reds 175300 ProcessPipeline) a
 // proxy's own hit runs past its defence: the block, parry or dodge is our
 // game's to decide (PreProcess), told to the owner
