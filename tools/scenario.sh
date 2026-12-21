@@ -1982,7 +1982,8 @@ compare() {
 # BOSS_AI_EVENT=NAME: the boss's behaviour sends its components that AI
 # event (Oda's BladesOn, Kurt's KnifeOn, Cerberus's CerberusScan): the
 # partner's proxy hears it too. BOSS_CAMO=1: the partner cloaks; the boss's
-# camo check sees its puppet cloaked. BOSS_SCRIPTED_KILL=1: the boss's
+# camo check sees its puppet cloaked (BOSS_CAMO_NEAR m from the boss again
+# after a grab took it out, detected first). BOSS_SCRIPTED_KILL=1: the boss's
 # scripted kill of the partner's puppet (Cerberus's) is done to the
 # partner's V on its own game. BOSS_GRAB=1: its one attack is a grab that
 # kills (Cerberus's, research §13.209), no ordinary blow or shot: the
@@ -2110,6 +2111,19 @@ boss_fight() {
     pshot "$name-ai-partner"
   fi
   if [ -n "${BOSS_CAMO:-}" ]; then
+    # Seen while cloaked is a detection begun before the cloak
+    # (CerberusDetectionOpticalCamo: detected at 1 or more and cloaked; a
+    # cloak turns a V's visible object off, as vanilla's SetInvisible). A
+    # V the grab took out got up beside ours, 30 m back, where the boss
+    # sees nobody (boss-cerberus 2026-12-21: the puppet at 0 % from then
+    # on): the partner back BOSS_CAMO_NEAR m from it, cloaked as soon as
+    # it detects them, before it runs in for another grab.
+    if [ -n "${BOSS_GRAB:-}" ]; then
+      local bat
+      query bat boss at
+      pat "$(awk -v d="${BOSS_CAMO_NEAR:-6.0}" '{ print $1 + d, $2, $3 }' <<<"$bat")"
+      await_report 12 'bosses: camo check: puppet [0-9]+ cloaked false, detected ([1-9]|[0-9]{2,})' boss camo
+    fi
     pmark
     pcmd boss cloak
     expect_partner 'bosses: our V cloaked' 5

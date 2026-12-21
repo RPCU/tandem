@@ -257,7 +257,11 @@ on its own game. Cerberus is not fought (§13.241): `BOSS_GRAB` replaces
 the ordinary hits with its grab, whose blow lands on the partner's game
 and puts that V out and up (read from the fight's start: it grabs in the
 first seconds), before the AI event and the cloak; `BOSS_CAMO` also waits
-for the cloaked puppet seen (`a cloaked V seen true`); `BOSS_INVULNERABLE`
+for the cloaked puppet seen (`a cloaked V seen true`): vanilla's
+`CerberusDetectionOpticalCamo` counts a cloaked V seen only while a
+detection begun before the cloak lasts (camo hides V, the puppet too, and
+Cerberus's scan reveals nothing), so after a grab the partner goes back
+`BOSS_CAMO_NEAR` m (6) from the boss (`boss at`) and is detected first; `BOSS_INVULNERABLE`
 expects the partner's hits to leave its health unchanged on both games.
 Its death is the scenario's cleanup: q305 is escaped, never won. In this
 order:
