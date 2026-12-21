@@ -899,8 +899,8 @@ public class TandemBosses {
   // many mirrored effects it wears; spots: each weak spot's health; target:
   // the player its owner's top threat is (owner only; "none"); phase: the
   // highest phase effect it wears (1-3, 0 none); hits: how often our V was
-  // hurt near it; health: its health percent; state: "alive", "dead", or
-  // "none" (no boss).
+  // hurt near it; health: its health percent; at: where it stands ("X Y
+  // Z"); state: "alive", "dead", or "none" (no boss).
   public func Query(what: String) -> String {
     if Equals(what, "bar") {
       return TandemBosses.BarShown() ? "shown" : "hidden";
@@ -953,6 +953,10 @@ public class TandemBosses {
     }
     if Equals(what, "phase") {
       return IntToString(TandemBosses.Phase(npc));
+    }
+    if Equals(what, "at") {
+      let at = npc.GetWorldPosition();
+      return s"\(at.X) \(at.Y) \(at.Z)";
     }
     if Equals(what, "hits") {
       return IntToString(body.hitsOnUs);
