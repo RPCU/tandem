@@ -1762,6 +1762,13 @@ public class TandemSystem extends ScriptableSystem {
     this.m_testReset.Arm(this.GetGameInstance(), this.Now());
   }
 
+  // (test) The settle watch, and the teleport's spot held while the world
+  // streams under it (TestReset.reds Hold).
+  public func ArmSettleAt(to: Vector4) -> Void {
+    this.ArmSettle();
+    this.m_testReset.Hold(to, this.Now());
+  }
+
   public func Ticks() -> Int32 {
     return this.m_ticks;
   }
@@ -1886,7 +1893,7 @@ public class TandemSystem extends ScriptableSystem {
       mover.GetFPPCameraComponent().ResetPitch();
       GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(mover, to, TandemYawAngles(yaw));
       TandemNative.Log(s"teleport: (\(to.X), \(to.Y), \(to.Z)) yaw \(yaw)");
-      this.ArmSettle();
+      this.ArmSettleAt(to);
     } else if !TandemRideCommands.MoreCommand(this, command) && !TandemPartyCommands.Command(this, command) {
       TandemNative.Log(s"unknown command: \(command)");
     }
