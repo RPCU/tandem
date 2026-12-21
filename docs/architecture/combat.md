@@ -298,7 +298,9 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   but sent to that guest (`PlayerHack`), whose game runs it on its own V
   through the same event, with its proxy as the netrunner: its ICE, the
   upload bar, the effect; an ICE counterhack lands on the proxy and goes
-  back as an effect. **Spreading** runs on the caster's game only, over
+  back as an effect. One that comes before the guest's proxy of the
+  netrunner waits for it up to 3 s (`TandemHacks.NpcHackWait`), then is
+  given up (fallback `npc hack lost`). **Spreading** runs on the caster's game only, over
   its proxies (the vanilla spread takes the local player's stats, spread
   map and executor: on the host it would be the host's V's); each copy it
   lands is forwarded like any effect, and the host never runs a guest's

@@ -248,6 +248,7 @@ names of `engine-access.md`.
 | `device not recorded` | degraded | fallback | `net_thread.cpp` (`devices::Ledger` full, 4096) | a device new to the session is each game's own |
 | `device hack not played` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack not played on our copy (an action this version cannot build): its state follows, no look, no stimulus |
 | `device hack unattributed` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack played with no executor (its puppet not in our world): its NPCs react, the crime names nobody |
+| `npc hack lost` | degraded | fallback | `Hacks.reds` `RetryNpcHacks` (a host NPC's hack on our V came before our proxy of the NPC; held until the proxy is here, `TandemHacks.NpcHackWait` 3 s) | the hack not played on our V |
 | `police not spawned` | degraded | fallback | `Police.reds` `TakeSpawn` | units on foot fill in |
 | `quest signals dropped` | degraded | fallback | `engine/quests.cpp` | signals held for a frozen story are lost (more than 4096 held, or a give-back that could not run them): the guest's saving stays locked at its leave (`Story.reds` `EndFreeze`, `ReleaseEarly`) |
 | `no room` | degraded | fallback | `runtime.cpp`, `engine/posestream.cpp` | no slot for another puppet, pose or rig (an NPC proxy first takes an idle one's or waits: `npcs.md`, "The budget") |
