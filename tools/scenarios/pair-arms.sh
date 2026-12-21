@@ -92,6 +92,13 @@ pcmd god heal
 pcmd god immortal
 pcmd test arms Items.MantisBlades
 expect_partner 'test arms: Items.MantisBlades \(Cyb_MantisBlades\) installed and drawn' 13
+# The partner back on its spot: the troopers spawn 4 m to the side of its
+# puppet, so where they stand depends on where it is. Three rounds of swings
+# and a takedown had walked it 30 m off, to (-928.8 1904.8). One trooper
+# spawned behind metal (each shot stopped at its muzzle on
+# metal_hollow.physmat) and the other lost sight of the puppet 4.5 m away
+# ("line of sight failed true"). No blow landed in 45 s (a 2026-12-21).
+pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
 mark
 pmark
 cmd npc threats spawn puppets side Character.maxtac_av_mantis_wa
