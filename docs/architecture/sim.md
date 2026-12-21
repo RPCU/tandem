@@ -248,7 +248,8 @@ makes its first two picks it may, 10 s apart, looks: the every-type gate); a tur
 are spawned: `devices::PlaceKey`), our view its own (sort Turret), our
 hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
 the NPC we fight), let go at the end; refused (`TurretBusy`), we let go
-at once (chaos claims one another holds; a V that likes turrets, seeing
+at once and claim it no more for 10 s, a refusal that came after we left
+it too, as the plugin's `TandemTurrets.Refused` (chaos claims one another holds; a V that likes turrets, seeing
 another V's hands on a turret within 50 m while it follows or wanders,
 wants its turn: chaos at once and from whatever it does on foot but a
 takedown, the others half the time; the host's first pick once a guest
