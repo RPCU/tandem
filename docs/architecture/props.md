@@ -156,7 +156,11 @@ when our game last saw that entity break this session (told or replayed,
 2 s after our break, or with no destruction component left (its debris
 timed out, the component with it), is _gone here_: nothing held, said
 once per entity, no fallback (each game's debris is its own, as for the
-debris above); ours whole again although our game saw it break is the
+debris above). With no destruction component left, a break our game saw
+in an earlier session of its run counts too (`Fractures::BrokeEarlier`:
+a session's start forgets its breaks, the world keeps the wreck;
+pair-device-shortcircuit 2026-12-21, a lamp post broken in the scenario
+before, the partner's pieces of it "prop not held" on the host); ours whole again although our game saw it break is the
 session's break mended here: broken again by its own trigger, once a
 session (`Rebreak`, its echo not told), then waited for as above.
 The index layout matches between games when an entity's destruction

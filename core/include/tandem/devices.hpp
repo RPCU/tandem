@@ -384,7 +384,11 @@ public:
   // When our game last saw a named part of this entity break this session
   // (told, or another game's replayed here); none: never.
   std::optional<std::uint64_t> BrokeAt(std::uint64_t entity) const;
-  // A new session: nothing is remembered.
+  // Whether our game saw a named part of this entity break in an earlier
+  // session of this run (the world keeps its wreck; props::PartHereOf).
+  bool BrokeEarlier(std::uint64_t entity) const { return m_earlier.contains(entity); }
+  // A new session: nothing is remembered but the entities broken
+  // (BrokeEarlier, up to kMaxFracturedParts).
   void Clear();
   std::uint64_t Told() const { return m_told; }
   std::uint64_t Replayed() const { return m_replayed; }
@@ -411,6 +415,7 @@ private:
     std::uint64_t atUs{};
   };
   std::map<Part, Broke> m_parts;
+  std::set<std::uint64_t> m_earlier;
   comms::Limiter m_rate{kFractureBurst, kFracturesPerSecond};
   std::uint64_t m_told{}, m_replayed{}, m_echoes{}, m_repeats{}, m_held{};
 };

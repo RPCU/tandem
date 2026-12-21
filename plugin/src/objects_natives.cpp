@@ -556,8 +556,9 @@ struct TandemObjects : Red::IScriptable {
   }
 
   // Another game's part of an entity as ours has it (props::PartHereOf, with
-  // when our game last saw it break this session): 0 a body here, 1 wait for
-  // our fracture, 2 none here, 3 gone here, 4 break ours again.
+  // when our game last saw it break this session, and whether in an earlier
+  // one): 0 a body here, 1 wait for our fracture, 2 none here, 3 gone here,
+  // 4 break ours again.
   static std::int32_t PartHere(Red::EntityID entity, std::int32_t part, std::int32_t solid,
                                std::int32_t pieces, std::int32_t next, float since, bool rebroke) {
     const auto us = static_cast<std::uint64_t>(std::clamp(since, 0.f, 3600.f) * 1e6f);
@@ -565,8 +566,8 @@ struct TandemObjects : Red::IScriptable {
     const auto at = Glass().BrokeAt(entity.hash);
     const auto broke = !at ? props::kNeverBroke : now > *at ? now - *at : 0;
     const auto uncounted = static_cast<props::Uncounted>(std::clamp(next, 0, 2));
-    return static_cast<std::int32_t>(
-        props::PartHereOf(part, solid, pieces, uncounted, us, broke, rebroke));
+    return static_cast<std::int32_t>(props::PartHereOf(part, solid, pieces, uncounted, us, broke,
+                                                       rebroke, Glass().BrokeEarlier(entity.hash)));
   }
 
   // Whether the record's rest of this prop is to be put on our body, now at

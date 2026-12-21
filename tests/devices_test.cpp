@@ -763,8 +763,16 @@ TEST_CASE("fractures: when our game last saw an entity's named part break") {
   CHECK(glass.BrokeAt(other.entity) == 9'000'000u);
   // A nameless piece names no entity.
   CHECK_FALSE(glass.BrokeAt(0).has_value());
+  CHECK_FALSE(glass.BrokeEarlier(pole.entity));
   glass.Clear();
   CHECK_FALSE(glass.BrokeAt(pole.entity).has_value());
+  // The next session: our world keeps both wrecks, known broken earlier
+  // (pair-device-shortcircuit 2026-12-21), and still after another start.
+  CHECK(glass.BrokeEarlier(pole.entity));
+  CHECK(glass.BrokeEarlier(other.entity));
+  CHECK_FALSE(glass.BrokeEarlier(0x3453E0A3F5B80F01));
+  glass.Clear();
+  CHECK(glass.BrokeEarlier(pole.entity));
 }
 
 TEST_CASE("fractures: a world node's instance mended here breaks anew") {

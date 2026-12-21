@@ -186,14 +186,19 @@ PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool fu
 //   (its destruction component went with its debris: proof-seated
 //   2026-12-06, the partner's pole replayed 54 s before the host's, mended
 //   by its reload, broke anew; 45 of the host's pieces "no physical body of
-//   that index here"), else Absent.
+//   that index here"), else Absent. A break our game saw in an earlier
+//   session (`brokeEarlier`: the world keeps its wreck, a session's start
+//   forgets its breaks) is one too: pair-device-shortcircuit 2026-12-21, a
+//   lamp post the host broke in the scenario before, its debris gone, the
+//   partner's pieces of it "prop not held" on the host.
 // Gone is no lesser path: each game's debris is its own (props.md).
 inline constexpr std::uint64_t kFractureWaitUs = 2'000'000;
 inline constexpr std::uint64_t kNeverBroke = UINT64_MAX;
 enum class PartHere : std::uint8_t { Here = 0, Wait = 1, Absent = 2, Gone = 3, Break = 4 };
 enum class Uncounted : std::uint8_t { None = 0, Whole = 1, Unfreed = 2 };
 PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, Uncounted next,
-                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke);
+                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke,
+                    bool brokeEarlier = false);
 
 // A prop as its owner's game has it now.
 struct Prop {
