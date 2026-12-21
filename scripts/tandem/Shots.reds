@@ -281,11 +281,14 @@ public class TandemShots {
       let why = 0;
       if component.TandemShouldHitAsPlayer(owner, weapon, tbh, host, group, cover, why) {
         decided = 0.0;
-      } else if why >= 1 && why <= 3 {
-        // (probe) boss-chimera: every shot at the partner aimed to miss
-        // ("0 let land", b32), the puppet read not visible: which gate.
-        let gate = why == 1 ? "a tech weapon's wall" : why == 2 ? "no line of sight to it (its visibility coefficient 0)" : "its accuracy or the distance coefficient 0";
-        this.Once(n"missGate", s"shots: npc \(npc)'s shots at player \(guest) aimed to miss by \(gate) (said once)");
+      } else {
+        if why >= 1 && why <= 3 {
+          // (probe) boss-chimera: every shot at the partner aimed to miss
+          // ("0 let land", b32), the puppet read not visible: which gate.
+          let gate = why == 1 ? "a tech weapon's wall" : why == 2 ? "no line of sight to it (its visibility coefficient 0)" : "its accuracy or the distance coefficient 0";
+          this.Once(n"missGate", s"shots: npc \(npc)'s shots at player \(guest) aimed to miss by \(gate) (said once)");
+        }
+        TandemShots.MissLine(npc, guest, owner, target, component, tbh, why);
       }
       this.Once(n"asPlayer", s"shots: shots at guests land by a V's time between hits (base \(TandemShots.Base(host)) for the puppet's \(TandemShots.Base(target)), with the group and cover coefficients)");
       if group != 1.0 || cover != 1.0 {
@@ -316,6 +319,30 @@ public class TandemShots {
       this.m_announcedBy[k] = owner.GetEntityID();
     }
     this.Once(n"announce", s"shots: npc \(npc)'s shots at player \(guest) are fired and decided on their game (first at speed \(factor))");
+  }
+
+  // (probe) npcs-shoot-puppet 2026-12-21: for 30 s every shot of a ganger
+  // at the puppet was aimed to miss, seen (detection 100, visible), its
+  // combat target, the gate said once. Each shot aimed to miss, at debug:
+  // which gate held and what the gates read (the AI's continuous line of
+  // sight, the secondary point, the senses, the attitudes both ways, the
+  // time since the last hit that landed).
+  // script logic: a probe's log line, it decides nothing.
+  // job thread safe: it reads and logs only
+  public static func MissLine(npc: Uint32, guest: Uint32, owner: wref<GameObject>, target: ref<GameObject>, component: ref<TargetShootComponent>, tbh: Float, why: Int32) -> Void {
+    let sight = 0.0;
+    let source = owner.GetSourceShootComponent();
+    let read = IsDefined(source) && source.GetContinuousLineOfSightToTarget(target, sight);
+    let secondary = IsDefined(source) && source.CanSeeSecondaryPointOfTarget(target);
+    let puppet = owner as ScriptedPuppet;
+    let senses: ref<SenseComponent>;
+    if IsDefined(puppet) {
+      senses = puppet.GetSensesComponent();
+    }
+    let visible = IsDefined(senses) && senses.IsAgentVisible(target);
+    let gate = why == 1 ? "a tech weapon's wall" : why == 2 ? "no line of sight" : why == 3 ? "accuracy or distance 0" : "the time between hits";
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(target.GetGame()));
+    TandemNative.LogDebug(s"shots: npc \(npc)'s shot at player \(guest) aimed to miss by \(gate): continuous line of sight \(sight) s (read \(read), times \(tbh)), secondary point seen \(secondary), its senses see it \(visible); its attitude to the puppet \(EnumInt(GameObject.GetAttitudeTowards(owner, target))), the puppet's to it \(EnumInt(GameObject.GetAttitudeTowards(target, owner))); last hit \(now - component.m_tandemLastHit) s ago");
   }
 
   // The attacks of NPCs we run at a puppet that only its V's game lands
