@@ -15,7 +15,13 @@
 // (conversations::kGate): scnQuestNode.questNode
 // (Handle<questNodeDefinition>), a questPauseConditionNodeDefinition whose
 // .condition (Handle<questIBaseCondition>) is set to never as an option's
-// is (its pause never ends; offsets by RTTI name, not measured). The scene is
+// is (its pause never ends; offsets by RTTI name, not measured), or a
+// questConditionNodeDefinition whose .condition is (its false branch runs).
+// A muted write (conversations::kMute): the scnQuestNode's
+// questFactsDBManagerNodeDefinition, whose .type
+// (Handle<questIFactsDBManagerNodeType>) is set to a questSetVar_NodeType of
+// ours (factName "tandem_guest_unwritten"): the node runs, the scene goes on,
+// the story's fact is not written (research story.md §13.436). The scene is
 // loaded by path as scenes.cpp does (ResourceLoader IssueLoadingRequest,
 // 2365013187, with the by-path wrapper's request; the wrapper, 1250309504 on
 // 2.50, is inlined in 2.51) and its token held
@@ -46,6 +52,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace tandem::plugin::engine {
@@ -68,8 +75,11 @@ struct Layout {
   std::uint32_t sceneGraph = 0, graphNodes = 0, nodeId = 0, options = 0, optionSize = 0;
   std::uint32_t optionCondition = 0, conditionType = 0;
   // A gate's (0 when not found: a scene with one stays refused).
-  RED4ext::CClass *questNode = nullptr, *pause = nullptr;
-  std::uint32_t embedded = 0, pauseCondition = 0;
+  RED4ext::CClass *questNode = nullptr, *pause = nullptr, *condition = nullptr;
+  std::uint32_t embedded = 0, pauseCondition = 0, conditionCondition = 0;
+  // A muted write's (the same).
+  RED4ext::CClass *factsNode = nullptr, *setVar = nullptr;
+  std::uint32_t factsType = 0;
 };
 Layout g_layout;
 LoadFn g_load = nullptr;
@@ -96,6 +106,7 @@ struct Held {
 };
 std::vector<Held> g_held; // game thread
 AnyHandle g_never;        // our "never" condition, made once
+AnyHandle g_unwritten;    // our muted write, made once
 std::mutex g_lock;        // g_closed: the quest hook asks from any thread
 std::set<std::uint64_t> g_closed;
 
@@ -119,6 +130,26 @@ AnyHandle MakeNever() {
   return out;
 }
 
+// questSetVar_NodeType { factName "tandem_guest_unwritten", value 1,
+// setExactValue }: a fact nobody reads, written in place of the story's.
+AnyHandle MakeUnwritten() {
+  if (!g_layout.setVar)
+    return {};
+  auto *type = static_cast<RED4ext::ISerializable *>(g_layout.setVar->CreateInstance(true));
+  if (!type)
+    return {};
+  AnyHandle out(type);
+  auto *fact = g_layout.setVar->GetProperty("factName");
+  auto *value = g_layout.setVar->GetProperty("value");
+  auto *exact = g_layout.setVar->GetProperty("setExactValue");
+  if (!fact || !value || !exact)
+    return {};
+  fact->SetValue<RED4ext::CString>(type, RED4ext::CString("tandem_guest_unwritten"));
+  value->SetValue<std::int32_t>(type, 1);
+  exact->SetValue<bool>(type, true);
+  return out;
+}
+
 // The scene's closed options set to never, all or none. Game thread.
 bool Close(Held &held, RED4ext::CResource *resource) {
   const auto wanted = conversations::ClosedOptions(held.path);
@@ -129,10 +160,12 @@ bool Close(Held &held, RED4ext::CResource *resource) {
     return false;
   const auto &nodes = *reinterpret_cast<const ArrayHead *>(reinterpret_cast<std::uint8_t *>(graph) +
                                                            g_layout.graphNodes);
-  std::vector<AnyHandle *> slots;
+  std::vector<std::pair<AnyHandle *, AnyHandle *>> slots; // where, what goes there
   for (const auto &option : wanted) {
     const bool gate = option.index == conversations::kGate;
-    auto *kind = gate ? g_layout.questNode : g_layout.choice;
+    const bool mute = option.index == conversations::kMute;
+    auto *kind = gate || mute ? g_layout.questNode : g_layout.choice;
+    auto *value = mute ? &g_unwritten : &g_never;
     AnyHandle *slot = nullptr;
     for (std::uint32_t i = 0; kind && i < nodes.size && !slot; ++i) {
       auto *node = reinterpret_cast<AnyHandle *>(nodes.entries)[i].GetPtr();
@@ -142,11 +175,19 @@ bool Close(Held &held, RED4ext::CResource *resource) {
       std::memcpy(&id, reinterpret_cast<std::uint8_t *>(node) + g_layout.nodeId, sizeof id);
       if (id != option.node)
         continue;
-      if (gate) {
-        // Its quest node, a pause: its condition is the slot.
-        auto *pause = HandleAt(node, g_layout.embedded).GetPtr();
-        if (pause && pause->GetType()->IsA(g_layout.pause))
-          slot = &HandleAt(pause, g_layout.pauseCondition);
+      if (gate || mute) {
+        // Its quest node: a pause's or a condition's condition is the slot,
+        // a fact node's type a muted write's.
+        auto *embedded = HandleAt(node, g_layout.embedded).GetPtr();
+        auto *type = embedded ? embedded->GetType() : nullptr;
+        if (!type)
+          break;
+        if (gate && g_layout.pause && type->IsA(g_layout.pause))
+          slot = &HandleAt(embedded, g_layout.pauseCondition);
+        else if (gate && g_layout.condition && type->IsA(g_layout.condition))
+          slot = &HandleAt(embedded, g_layout.conditionCondition);
+        else if (mute && *value && g_layout.factsNode && type->IsA(g_layout.factsNode))
+          slot = &HandleAt(embedded, g_layout.factsType);
         break;
       }
       const auto &options = *reinterpret_cast<const ArrayHead *>(
@@ -157,21 +198,30 @@ bool Close(Held &held, RED4ext::CResource *resource) {
     }
     if (!slot) {
       if (gate)
-        log::Warn("conversations: {:#x}: node {} is no pause of a quest's fact here{}: not "
+        log::Warn("conversations: {:#x}: node {} is no pause or condition node here{}: not "
                   "closed (it stays refused on our V, as a quest's)",
                   held.path, option.node,
-                  g_layout.questNode && g_layout.pause ? "" : " (its classes not found)");
+                  g_layout.questNode && (g_layout.pause || g_layout.condition)
+                      ? ""
+                      : " (its classes not found)");
+      else if (mute)
+        log::Warn("conversations: {:#x}: node {} is no fact node here{}: not muted (it stays "
+                  "refused on our V, as a quest's)",
+                  held.path, option.node,
+                  g_layout.questNode && g_layout.factsNode && g_unwritten
+                      ? ""
+                      : " (its classes not found)");
       else
         log::Warn("conversations: {:#x}: choice node {} has no option {}: not closed (it stays "
                   "refused on our V, as a quest's)",
                   held.path, option.node, option.index);
       return false;
     }
-    slots.push_back(slot);
+    slots.emplace_back(slot, value);
   }
-  for (auto *slot : slots) {
+  for (auto [slot, value] : slots) {
     held.options.push_back({slot, *slot});
-    *slot = g_never;
+    *slot = *value;
   }
   return true;
 }
@@ -205,10 +255,21 @@ bool CheckConversations() {
   l.conditionType = offset(l.factsCondition, "type");
   l.questNode = rtti->GetClass("scnQuestNode");
   l.pause = rtti->GetClass("questPauseConditionNodeDefinition");
+  l.condition = rtti->GetClass("questConditionNodeDefinition");
+  l.factsNode = rtti->GetClass("questFactsDBManagerNodeDefinition");
+  l.setVar = rtti->GetClass("questSetVar_NodeType");
   l.embedded = offset(l.questNode, "questNode");
   l.pauseCondition = offset(l.pause, "condition");
-  if (!l.embedded || !l.pauseCondition)
-    l.questNode = l.pause = nullptr; // no gate closed: those scenes stay refused
+  l.conditionCondition = offset(l.condition, "condition");
+  l.factsType = offset(l.factsNode, "type");
+  if (!l.pauseCondition)
+    l.pause = nullptr;
+  if (!l.conditionCondition)
+    l.condition = nullptr;
+  if (!l.factsType || !l.setVar)
+    l.factsNode = nullptr;
+  if (!l.embedded)
+    l.questNode = nullptr; // no gate closed, no write muted: those scenes stay refused
   const bool layout = l.scene && l.graph && l.choice && l.factsCondition && l.comparison &&
                       l.sceneGraph && l.graphNodes && l.nodeId && l.options && l.optionCondition &&
                       l.optionSize >= l.optionCondition + 16 && l.conditionType &&
@@ -244,6 +305,8 @@ int KeepConversations() {
     ReopenConversations();
     return 0;
   }
+  if (!g_unwritten)
+    g_unwritten = MakeUnwritten(); // none: a scene with a muted write stays refused
   if (!g_never) {
     g_never = MakeNever();
     if (!g_never) {

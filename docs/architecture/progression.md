@@ -290,9 +290,11 @@ Edge cases:
   `default_dialogs.questphase`): apart from the host, the guest opens it
   through the conversation itself, a repeatable one or one with its
   quest options closed (`story.md`, "A guest's own story waits"); one
-  that is a quest's (Wilson's, Zane's, Lizzie's barman, the Little China
-  melee vendor, `wat_kab_netrunner_01`, `wbr_jpn_junk_01`) has no talk
-  choice for the guest apart; near the host, its proxy's Trade.
+  that is a quest's (Wilson's, `wat_kab_netrunner_01`) has no talk
+  choice for the guest apart, and no notice (the vendor stays silent);
+  near the host, its proxy's Trade. Zane's, the Kabuki bar's barman and
+  the Japantown junk shop run for a guest with their story writes muted
+  or closed (`../research/engine/story.md` §13.436).
 - **The host's vendor dies**: its proxy is a corpse (no prompt); the guest's
   copy is hidden for the rest of the session (above, 5).
 - **A vendor handed over** (regions): the receiver's body is the proxy it

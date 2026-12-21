@@ -513,6 +513,51 @@ TEST_CASE("conversations: a side character's talk with a guest's V, by what it w
   // A gate is no talk choice: the node's options are left as they are.
   CHECK(conversations::OfferedChoices(0xff, true, false, kMelee, 63) == 0xff);
   CHECK(conversations::OfferedChoices(0xf, true, false, kMelee, 3) == 0x9);
+  // Three shops opened by hand (research story.md §13.436), each mixed with
+  // its story writes muted (kMute) or behind a closed condition (kGate).
+  // The Japantown junk shop (wbr_jpn_junk_01): q105_04c_shop_visited (node
+  // 17, as V leaves his hub) muted; his two talk choices untouched.
+  constexpr std::uint64_t kJunk = 0xbc9dac342d30e834ull;
+  CHECK(conversations::KindOf(kJunk) == Kind::Mixed);
+  const auto junk = conversations::ClosedOptions(kJunk);
+  REQUIRE(junk.size() == 1);
+  CHECK(junk[0].node == 17);
+  CHECK(junk[0].index == conversations::kMute);
+  CHECK(conversations::OfferedChoices(0x3, true, false, kJunk, 5) == 0x3);
+  CHECK(conversations::OfferedChoices(0x3, true, false, kJunk, 17) == 0x3);
+  // Zane (cct_dtn_cloth_01): mq030_zane_met (node 43: mq030's pause waits
+  // for it) and mq030_zane_discount (node 163) muted; his shop, his
+  // wardrobe and his small talk (hubs 6 and 22) all offered.
+  constexpr std::uint64_t kZane = 0x03df1f5aae8d7189ull;
+  CHECK(conversations::KindOf(kZane) == Kind::Mixed);
+  const auto zane = conversations::ClosedOptions(kZane);
+  REQUIRE(zane.size() == 2);
+  CHECK(zane[0].node == 43);
+  CHECK(zane[0].index == conversations::kMute);
+  CHECK(zane[1].node == 163);
+  CHECK(zane[1].index == conversations::kMute);
+  CHECK(conversations::OfferedChoices(0x7, true, false, kZane, 6) == 0x7);
+  CHECK(conversations::OfferedChoices(0x7, true, false, kZane, 22) == 0x7);
+  // The Kabuki bar's barman (wat_kab_foodshop_02, q004's Evelyn): "Looking
+  // for Evelyn." (21.0), "Know Evelyn well?" (21.1, the way to the bribe) and
+  // the bribe (76.0) closed; the map pin's conditions 244 and 248 closed;
+  // q004's facts the scene keeps (nodes 126, 128, 436, 495) muted: "[Sit]
+  // Hey." (3.0) and "What can I get here?" (21.3, his shop) offered.
+  constexpr std::uint64_t kBar = 0xcd4694f369eaadd3ull;
+  CHECK(conversations::KindOf(kBar) == Kind::Mixed);
+  const auto bar = conversations::ClosedOptions(kBar);
+  REQUIRE(bar.size() == 9);
+  CHECK(bar[3].node == 244);
+  CHECK(bar[3].index == conversations::kGate);
+  CHECK(bar[4].node == 248);
+  CHECK(bar[4].index == conversations::kGate);
+  for (std::size_t i = 5; i < bar.size(); ++i)
+    CHECK(bar[i].index == conversations::kMute);
+  CHECK(conversations::OfferedChoices(0x1, true, false, kBar, 3) == 0x1);
+  CHECK(conversations::OfferedChoices(0x1f, true, false, kBar, 21) == 0x1c);
+  CHECK(conversations::OfferedChoices(0x3, true, false, kBar, 76) == 0x2);
+  // Not frozen: everything, as ever.
+  CHECK(conversations::OfferedChoices(0x1f, false, false, kBar, 21) == 0x1f);
   // A quest's, refused whole: Wilson's (sq_q001_wilson's journal), Judy's
   // (a romance's facts), Evelyn's (a call), the guitar shop (q204).
   CHECK(conversations::KindOf(0x369c717539b03d4aull) == Kind::Quest);
