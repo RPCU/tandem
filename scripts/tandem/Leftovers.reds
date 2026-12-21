@@ -217,6 +217,36 @@ public class TandemLeftovers {
     return IsDefined(item) && !item.removed && item.step == 0;
   }
 
+  // A body here of `record` within `within` m of `at`, taken off the list
+  // (none: its id undefined): a shared car's proxy takes back our copy of
+  // it a session left there (Traffic.Reclaim). Not one handed to the
+  // plugin's removal already (RemoveNow finds it off the list and keeps it
+  // then: no array is resized there).
+  public func TakeBack(record: TweakDBID, at: Vector4, within: Float) -> EntityID {
+    let found = EntityID.FromHash(0ul);
+    let kept: array<ref<TandemLeftover>>;
+    for item in this.m_items {
+      if !EntityID.IsDefined(found) && !item.removed && item.queuedAt == 0.0 && item.record == record && TandemLeftovers.Near(item.body, at, within) {
+        found = item.body;
+        TandemNative.Log(s"leftovers: \(TandemNames.Of(item.record)) taken back by a shared car's proxy (it stands where the car does)");
+      } else {
+        ArrayPush(kept, item);
+      }
+    }
+    this.m_items = kept;
+    return found;
+  }
+
+  // A body of ours there now, within `within` m of `at`.
+  private static func Near(id: EntityID, at: Vector4, within: Float) -> Bool {
+    let body = TandemTraffic.Body(GetGameInstance(), id);
+    if !IsDefined(body) {
+      return false;
+    }
+    let here = body.GetWorldPosition();
+    return Vector4.Distance(here, at) < within;
+  }
+
   public func Find(id: EntityID) -> ref<TandemLeftover> {
     for item in this.m_items {
       if item.body == id {
