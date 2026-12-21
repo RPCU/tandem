@@ -1253,6 +1253,23 @@ game runs: held back` (the guest runs NPCs of that street, the `mq010`
   listed or not, the reaction after). The scenarios go back to H10's
   machine (`h10`) and require an investigation point (`query … device X
 spots`).
+- **Two of one squad, one lane.** pair-device-distract-guest at H10
+  (2026-12-21 03:05, `.cache/scenarios/pair-device-distract-guest-030416-on-a`):
+  the host replayed the guest's distraction (from the vending machine, its
+  one investigation point, as its own hack: `devices: E broadcasts Distract
+over 12 m … from VendingMachine, 1 investigation point(s)`), both host
+  NPCs (one squad, 7.78 m off, on the landing at z 123 like the stim
+  source, -1394.65 1275.73 123.20, 6.2 and 6.8 m from them) took
+  `DeviceInvestigate`, and from 5.4 s their walks read pathfinding failed
+  true and false in turn, nobody else moving within 6 m: neither walked.
+  On the guest, its first NPC's path was found at 5.6 s and the second's
+  failed at 5.8 s, the first walked 7.61 m. So two movers of one game for
+  one lane: each new path frees its old polygons and flags its own
+  (§13.205's `0x1408dc4a8`), and two that ask in turn can keep failing each
+  other. The host listed 24 NPCs (the street's, the proxies, its own).
+  `ListInvestigators` now lists ours only (no proxy) and of each squad the
+  nearest (core `devices::ListedInvestigators`); the rest only look.
+  [2.5-verified] for the run; the livelock [inferred]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the

@@ -514,6 +514,20 @@ std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_
 inline constexpr float kPrimeS = 0.3f;
 float PrimeSeconds(std::int32_t kind, float leftS);
 
+// Which of the NPCs our game runs within a lure's stimulus a hack played
+// without the wheel lists as willing investigators (`groups`: each one's
+// squad, numbered by the caller from 1, 0 for none; `distances`: from the
+// device): every NPC of no squad, and of each squad only the nearest (the
+// first of equals), the indices in the order given. Two of one squad, both
+// listed, walked the same lane to the device's one investigation spot and
+// each one's path took it from the other: neither walked, for 6 s, on the
+// host of pair-device-distract-guest (2026-12-21; research devices.md
+// §13.205: a mover holds its path's polygons). The rest of the squad only
+// looks (ShouldStimBeProcessed: someone else is listed), as vanilla's
+// squad does with one walker.
+std::vector<std::int32_t> ListedInvestigators(const std::vector<std::int32_t> &groups,
+                                              const std::vector<float> &distances);
+
 // Whether a hack's kind lures NPCs to look (a distraction, a screen's
 // glitch, a radio's noise): its device's glitch is the lure. Another kind's
 // glitch is what it left (a trap set off stays glitching, spent:

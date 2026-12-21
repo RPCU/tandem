@@ -1198,15 +1198,21 @@ public func TandemHeld(seconds: Float) -> Void {
 @addMethod(SensorDevice)
 public func TandemEngage(target: ref<GameObject>) -> Bool {
   let ps = this.GetDevicePS();
-  if !IsDefined(target) || !IsDefined(ps) || !ps.IsON() || TandemDevices.Turned(ps) || this.TandemInHands() {
+  if !IsDefined(target) || !IsDefined(ps) || TandemDevices.Turned(ps) {
     return false;
   }
   // Forced idle and not turned: a turn undone before TandemUntag cleared
   // it (persistent in the save), which no target can lift: the partner's
   // copy of camera 510a1d9b9ee7f3b5 stayed IDLEFORCED and locked nothing
-  // (pair-devices-camera-watch, 2026-12-21).
-  if ps.IsIdleForced() && ps.TandemUntag() {
+  // (pair-devices-camera-watch, 2026-12-21). Lifted off or on: it was
+  // off there the second time, and the lift came after that check. Not
+  // after a quest's attitude: vanilla's OnSetDeviceAttitude forces it idle
+  // for any (a quest's hostile one too).
+  if !ps.tandemQuestAttitude && ps.TandemUntag() {
     TandemNative.Log(s"turrets: \(TandemNative.EntityHex(this.GetEntityID())) was forced idle, not turned: a turn undone, its idle lifted");
+  }
+  if !ps.IsON() || this.TandemInHands() {
+    return false;
   }
   let mine = this.GetAttitudeAgent();
   let theirs = target.GetAttitudeAgent();

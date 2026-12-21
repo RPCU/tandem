@@ -231,6 +231,13 @@ public class TandemObjectSync extends ScriptableSystem {
           }
           this.m_parts += 1;
           this.LogSome(s"glass: player \(player) broke part \(NameToString(name)) of \(TandemNative.EntityHex(entity))\(when)\(past && !waited ? ", long since" : ""): triggered here");
+        } else if waited {
+          // Broken as it streamed in, before this try (once a second): the
+          // session's record of its pieces breaks it again (Props.reds,
+          // "broke this session, whole here again"). Said, or a break that
+          // waited ended without a word (pair-glass-far, 2026-12-21).
+          this.m_parts += 1;
+          this.LogSome(s"glass: player \(player) broke part \(NameToString(name)) of \(TandemNative.EntityHex(entity))\(when): fractured here already");
         }
         return true;
       }

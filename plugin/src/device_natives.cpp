@@ -189,6 +189,16 @@ struct TandemDeviceNative : Red::IScriptable {
     return devices::PrimeSeconds(kind, left);
   }
   static float HackLeast() { return devices::kHackLeastS; }
+  static Red::DynArray<std::int32_t> ListedInvestigators(Red::DynArray<std::int32_t> groups,
+                                                         Red::DynArray<float> distances) {
+    const auto listed =
+        devices::ListedInvestigators(std::vector<std::int32_t>(groups.begin(), groups.end()),
+                                     std::vector<float>(distances.begin(), distances.end()));
+    Red::DynArray<std::int32_t> out;
+    for (const auto i : listed)
+      out.EmplaceBack(i);
+    return out;
+  }
   static bool GlitchIsTheHacks(std::int32_t kind, float playingLeft) {
     return devices::GlitchIsTheHacks(kind, playingLeft);
   }
@@ -232,6 +242,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(HackMarkLeast);
   RTTI_METHOD(PrimeSeconds);
   RTTI_METHOD(HackLeast);
+  RTTI_METHOD(ListedInvestigators);
   RTTI_METHOD(GlitchIsTheHacks);
   RTTI_METHOD(LiftRides);
   RTTI_METHOD(LiftFloor);

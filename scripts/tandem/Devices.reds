@@ -763,6 +763,16 @@ public class TandemDevices extends ScriptableSystem {
     let body = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as SensorDevice;
     let agent = IsDefined(body) ? body.GetAttitudeAgent() : null;
     device.ownGroup = IsDefined(agent) ? agent.GetAttitudeGroup() : n"None";
+    // Forced idle with no turn of its own (no player's, no quest's): a
+    // session's turn this game undid before TandemUntag existed, or an
+    // earlier scenario's, kept by this game (persistent, never undone by
+    // vanilla): it would lock nothing for good. The partner's copy of
+    // camera 510a1d9b9ee7f3b5 read IDLEFORCED, not turned
+    // (pair-devices-camera-watch, 2026-12-21).
+    let sensor = ps as SensorDeviceControllerPS;
+    if IsDefined(sensor) && device.ownAttitude == 0 && sensor.TandemUntag() {
+      TandemNative.Log(s"devices: \(TandemNative.EntityHex(device.entity)) was forced idle, never turned: its idle lifted");
+    }
   }
 
   // ...given back as its save had it: whose change it was, and its group.
@@ -1772,16 +1782,61 @@ public class TandemDevices extends ScriptableSystem {
     ps.ClearWillingInvestigators();
     let at = body.GetWorldPosition();
     let npcs = player.GetNPCsAroundObject(Vector4.Distance(player.GetWorldPosition(), at) + range);
-    let near = 0;
+    // Ours only, and of each squad its nearest (core
+    // devices::ListedInvestigators: two of one squad listed held each
+    // other's lane and neither walked, 2026-12-21). A remote V's puppet is
+    // no investigator (it was listed, 4 m off, pair-device-distract
+    // 2026-12-06); a proxy takes no stimulus of ours (its owner's game
+    // lists it).
+    let found: array<ref<ScriptedPuppet>>;
+    let groups: array<Int32>;
+    let distances: array<Float>;
+    let squads: array<ref<SquadScriptInterface>>;
     for npc in npcs {
-      // A remote V's puppet is no investigator (it was listed, 4 m off,
-      // pair-device-distract 2026-12-06).
-      if IsDefined(npc) && !npc.IsDead() && Vector4.Distance(npc.GetWorldPosition(), at) <= range && TandemCombat.PuppetPlayer(this.GetGameInstance(), npc) == 0u {
-        ps.AddWillingInvestigator(npc.GetEntityID());
-        near += 1;
+      let distance = IsDefined(npc) ? Vector4.Distance(npc.GetWorldPosition(), at) : range + 1.0;
+      if distance <= range && this.Investigator(npc) {
+        let squad = TandemDevices.SquadOf(npc);
+        let group = TandemDevices.IndexOf(squads, squad);
+        if IsDefined(squad) && group < 0 {
+          ArrayPush(squads, squad);
+          group = ArraySize(squads) - 1;
+        }
+        ArrayPush(found, npc);
+        ArrayPush(groups, IsDefined(squad) ? group + 1 : 0);
+        ArrayPush(distances, distance);
       }
     }
-    return near;
+    let listed = TandemDeviceNative.ListedInvestigators(groups, distances);
+    for i in listed {
+      ps.AddWillingInvestigator(found[i].GetEntityID());
+    }
+    return ArraySize(listed);
+  }
+
+  // A living NPC of ours: no remote V's puppet, no proxy.
+  private func Investigator(npc: ref<ScriptedPuppet>) -> Bool {
+    return !npc.IsDead() && TandemCombat.PuppetPlayer(this.GetGameInstance(), npc) == 0u && !TandemPresence.IsNpcProxy(npc.GetEntityID());
+  }
+
+  // An NPC's squad (null: none).
+  private static func SquadOf(npc: ref<ScriptedPuppet>) -> ref<SquadScriptInterface> {
+    let squad: ref<SquadScriptInterface>;
+    if !AISquadHelper.GetSquadMemberInterface(npc, squad) {
+      return null;
+    }
+    return squad;
+  }
+
+  // Where a squad is in a list (-1: not in it, or none).
+  private static func IndexOf(squads: array<ref<SquadScriptInterface>>, squad: ref<SquadScriptInterface>) -> Int32 {
+    let i = 0;
+    while IsDefined(squad) && i < ArraySize(squads) {
+      if squads[i] == squad {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
   }
 
   // The game's own action of a hack, on a state, for `left` seconds (0: at
