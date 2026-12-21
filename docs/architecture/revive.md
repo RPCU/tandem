@@ -194,8 +194,11 @@ VehicleNoInteraction`); it lets go past 3 m. **While the car moves**
   story facts: `story-coop.md`, inventory 9; not run in game): the
   ripperdoc our map shows nearest to where V lay, by the pin's type
   (`MappinSystem.GetMappins(Map)`, variant `ServicePointRipperdocVariant`,
-  active, any phase but undiscovered: core `revive::FarRipperdoc`), "Patched
-  up at a ripperdoc". What our story has not opened our map does not show
+  any phase but undiscovered: core `revive::FarRipperdoc`), "Patched up at
+  a ripperdoc". `IMappin.IsActive` is not read: the world map hides by it
+  only a `QuestMappin` (`BaseWorldMapMappinController.UpdateVisibility`,
+  2.51), and it left out all 13 ripperdoc pins of a level 27 save
+  (2026-12-21); the log line counts the undiscovered and active pins. What our story has not opened our map does not show
   (to check in game: an Act 1 map outside Watson; no vanilla script calls
   `GetMappins`). The jump is a fast travel's (Travel.reds
   `TravelToMarker`'s steps: the fast travel's loading screen asked for, the

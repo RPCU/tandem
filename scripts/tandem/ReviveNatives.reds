@@ -103,7 +103,7 @@ public native class TandemReviveRules extends IScriptable {
   public static native func CarOut(wrecked: Bool, upsideDown: Bool, underWater: Bool, speed: Float) -> Int32
   public static native func HeadUnder(depth: Float) -> Bool
   public static native func FloorDeep(floor: Float) -> Bool
-  // The nearest ripperdoc pin our map shows (phase 0 to 2, -1 inactive):
+  // The nearest ripperdoc pin our map shows (phase 0 to 2, -1 unknown):
   // its index, -1 none or a test.
   public static native func FarRipperdoc(phases: array<Int32>, distances: array<Float>, test: Bool) -> Int32
   // The far respawn's loading screen: 0 wait, 1 ended, 2 none seen in 30 s.
