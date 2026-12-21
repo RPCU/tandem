@@ -43,6 +43,14 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
   return !away && !owns && body && !seated && !taken && (flags & 1) != 0;
 }
 
+bool Paired(bool owns, float apart, bool claimed) {
+  return !owns && !claimed && apart >= 0.f && apart <= kPairMetres;
+}
+
+bool AdoptsOwn(float apart, bool claimed, bool parked) {
+  return parked && !claimed && apart >= 0.f && apart <= kPairMetres;
+}
+
 Ours OursStep(bool body, bool away, bool taken, float nearest, float reach) {
   if (!body || !KeepsShared(away, taken, nearest, reach))
     return Ours::Drop;
