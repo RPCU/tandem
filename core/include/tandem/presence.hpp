@@ -90,7 +90,9 @@ public:
   static constexpr float kSwimIdleSpeed = 0.4f; // m/s
 
   // Once per frame: where the interpolated V is, how it moves
-  // (PlayerState::flags), whether it crouches, the frame's length.
+  // (PlayerState::flags), whether it crouches, the frame's length. `dt` 0:
+  // the same instant again, ignored; below 0: put there (no session, a
+  // stall, carried in a seat), nothing walked.
   void Move(const proto::Vec3 &position, std::uint16_t flags, bool crouched, float dt);
   // On change (or every frame: repeats say nothing).
   void Health(std::uint8_t code);

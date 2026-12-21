@@ -502,9 +502,14 @@ public class TandemPresenceSync {
   public func Tick(now: Float, system: ref<TandemSystem>, you: Uint32) -> Void {
     let dt = now - this.m_last;
     this.m_last = now;
-    if you == 0u || dt <= 0.0 || dt > 1.0 {
-      // No session, or the first frame after a stall: nothing was heard.
-      dt = 0.0;
+    if you == 0u || dt < 0.0 || dt > 1.0 {
+      // No session, or the first frame after a stall: nothing was heard
+      // (-1: a put, presence::Observer::Move).
+      dt = -1.0;
+    } else if dt == 0.0 {
+      // A second tick at the same engine instant: the observer reads
+      // nothing from it (a put each time, it never heard a step).
+      this.Once(n"sameInstant", "presence: a tick at the same engine instant as the last: nothing read from it (said once)");
     }
     this.SendOurs();
     this.SendOurCharge(now);
@@ -515,7 +520,7 @@ public class TandemPresenceSync {
         // A body out of sight (hidden, in another world) makes no sound.
         let silent = TandemVisibility.IsHidden(this.m_game, player);
         // Seated (a car, a train): the body is carried, it does not walk.
-        let walked = VehicleComponent.IsMountedToVehicle(this.m_game, body) ? 0.0 : dt;
+        let walked = VehicleComponent.IsMountedToVehicle(this.m_game, body) ? -1.0 : dt;
         for event in TandemPresence.Observe(player, body.GetWorldPosition(), walked) {
           if !silent && dt > 0.0 {
             this.Play(heard, body, event, now);
