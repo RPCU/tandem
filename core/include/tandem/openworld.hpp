@@ -117,8 +117,14 @@ Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t
 // (below 0: not known). Ours only when we lead and either hold our region or
 // stand at least regions::kLinkIn from the host's V (nearer, the regions
 // have not caught up with a move yet: they will link us under the host).
-// Unknown, the host's.
-bool OwnLeadsNow(std::uint32_t leader, std::uint32_t you, bool holds, float hostApart);
+// Unknown, the host's. `held`: our V jumped (a teleport, a fast travel) and
+// its body is held where it was (elsewhere::Tracker, a teleport's first
+// seconds and its loading screen): `hostApart` reads that spot, not where
+// our V landed, so the host's. A join's arrival behind its loading screen
+// read 915 m from the host's V while it landed beside it, and Viktor's
+// timed start began his dialogue for the guest there (pair-listen-vendor,
+// 2026-12-21).
+bool OwnLeadsNow(std::uint32_t leader, std::uint32_t you, bool holds, float hostApart, bool held);
 
 // An activity the host's world finished is ours too when its pins showed on
 // ours (Mirror) and our V was within story::kNearMetres of the host's (the

@@ -1135,8 +1135,12 @@ public class TandemTraffic {
   // standing before one driving (a driving one may leave the 120 m range
   // before it blows), the nearest first. None: why, car by car (the test
   // field's only parked car near V is Judy's van, a quest's: a car of ours
-  // within 40 m was passing traffic's luck, 2026-12-05).
-  private func TestCarNear(within: Float, verb: String) -> ref<TandemCar> {
+  // within 40 m was passing traffic's luck, 2026-12-05). `parked`: only a
+  // car with nobody at its wheel (CarFlags' 1) and standing: a driven car
+  // stopped in traffic thrown over was righted and driven on by its AI, no
+  // dent on either game (proof-dents, 2026-12-21: 16777730, flags 32,
+  // 5.4 m/s six seconds on).
+  private func TestCarNear(within: Float, verb: String, parked: Bool) -> ref<TandemCar> {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       TandemNative.Log(s"\(verb): no V of ours");
@@ -1148,6 +1152,8 @@ public class TandemTraffic {
     // Cars passed over, by BlowRefusal's answer (0: none of those).
     let refused: array<Int32> = [0, 0, 0, 0, 0, 0];
     let nearest = -1.0;
+    // (parked) Ordinary cars passed over for a driver or for moving.
+    let driven = 0;
     for car in this.m_cars {
       let body = TandemTraffic.Body(this.m_game, car.body);
       let refusal = this.BlowRefusal(car, body);
@@ -1155,19 +1161,25 @@ public class TandemTraffic {
       if refusal == 0 {
         let d = Vector4.Distance(body.GetWorldPosition(), here);
         let velocity = body.GetLinearVelocity();
+        let moving = Vector4.Length(velocity) > 1.0;
+        let free = (this.FlagsOf(body) & 1) != 0 && !moving;
+        if parked && !free {
+          driven += 1;
+        }
         // Any standing car in range before any driving one.
-        let score = d + (Vector4.Length(velocity) > 1.0 ? within : 0.0);
+        let score = d + (moving ? within : 0.0);
         if nearest < 0.0 || d < nearest {
           nearest = d;
         }
-        if d < within && (!IsDefined(best) || score < bestScore) {
+        if d < within && (!parked || free) && (!IsDefined(best) || score < bestScore) {
           best = car;
           bestScore = score;
         }
       }
     }
     if !IsDefined(best) {
-      TandemNative.Log(s"\(verb): no car within \(within) m of our V (\(ArraySize(this.m_cars)) shared: \(refused[0]) ordinary of ours, the nearest \(nearest) m off; \(refused[1]) another game's, \(refused[2]) without a body, \(refused[3]) wrecks, \(refused[4]) police or a player's, \(refused[5]) a quest's or immortal)");
+      let busy = parked ? s", \(driven) of them driven or moving" : "";
+      TandemNative.Log(s"\(verb): no car within \(within) m of our V (\(ArraySize(this.m_cars)) shared: \(refused[0]) ordinary of ours\(busy), the nearest \(nearest) m off; \(refused[1]) another game's, \(refused[2]) without a body, \(refused[3]) wrecks, \(refused[4]) police or a player's, \(refused[5]) a quest's or immortal)");
     }
     return best;
   }
@@ -1175,7 +1187,7 @@ public class TandemTraffic {
   // (test, street blow) its health set to none: the game burns it and blows
   // it up its own way (proof-wreck).
   public func BlowNearest(within: Float) -> Void {
-    let car = this.TestCarNear(within, "street blow");
+    let car = this.TestCarNear(within, "street blow", false);
     let best = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
     if !IsDefined(best) {
       return;
@@ -1187,11 +1199,12 @@ public class TandemTraffic {
     TandemNative.Log(s"street blow: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(Vector4.Distance(at, player.GetWorldPosition())) m off, \(Vector4.Length(velocity)) m/s: no health left");
   }
 
-  // (test, street crash) thrown over on its side by a push under one flank:
-  // it lands on its roof or its side, and the game dents it its own way
+  // (test, street crash) a parked car (nobody at its wheel, standing)
+  // thrown over on its side by a push under one flank: it lands on its roof
+  // or its side, and the game dents it its own way
   // (VehicleComponent.OnGridDestruction; proof-dents).
   public func CrashNearest(within: Float) -> Void {
-    let car = this.TestCarNear(within, "street crash");
+    let car = this.TestCarNear(within, "street crash", true);
     let best = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
     if !IsDefined(best) {
       return;

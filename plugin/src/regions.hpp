@@ -73,6 +73,12 @@ public:
   // Every pass: who we are and how far our V stands from the host's (below
   // 0: not known), as the endpoint last heard them.
   void SetHostApart(proto::PlayerId you, float metres);
+  // Game thread, each sample of our V (elsewhere_natives.cpp): our body
+  // held where it was after a jump in the city (elsewhere::Tracker), the
+  // distance above read from that spot.
+  void SetHeld(bool held);
+  // Any thread: as SetHeld last said.
+  bool Held();
   std::vector<RegionAnswer> TakeAnswers();
   // A session starts or ends: nothing of the last one is for the next.
   void Reset();
@@ -133,6 +139,7 @@ private:
   std::map<proto::PlayerId, proto::PlayerId> m_areas;
   proto::PlayerId m_you{};
   float m_hostApart = -1.f;
+  bool m_held{};
   std::map<proto::NpcId, std::uint64_t> m_placed;
   ledger::Deaths m_deaths;
   std::vector<proto::NpcDeath> m_deathNews;

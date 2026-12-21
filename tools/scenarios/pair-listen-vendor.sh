@@ -29,8 +29,11 @@ expect_partner_from "$join_file" "$join_line" "openworld: our NCPD activities wa
 # talk to it. His dialogue's node is reached as the partner's V comes within
 # 8 m; at the join too (its time start), its V still at its own save's spot
 # and its options not closed yet (they load as the freeze starts): refused
-# then for that, a line of its own (2026-12-06 20:37). Not reached again: its
-# V steps out past the 25 m that cut his subphase (AWAY_AT) and back.
+# then for that, a line of its own (2026-12-06 20:37). Behind the arrival's
+# loading screen too, its body held 915 m off where it was: refused (our V
+# on its way, OwnLeadsNow's `held`; it began there once and ran on beside
+# the host, 2026-12-21). Not reached again: its V steps out past the 25 m
+# that cut his subphase (AWAY_AT) and back.
 viktor_near="quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $viktor\): the host's world leads here"
 if ! pawait_from "$join_file" "$join_line" "$viktor_near" 10 >/dev/null; then
   pat "${AWAY_AT:-misty-counter}"

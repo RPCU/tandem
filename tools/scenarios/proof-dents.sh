@@ -2,8 +2,9 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # The host's cars round the test field are ours; the command takes an
-# ordinary car of ours within 100 m (inside the 120 m sharing range), one
-# standing first, and throws it over: the game dents it its own way.
+# ordinary parked car of ours within 100 m (inside the 120 m sharing range:
+# nobody at its wheel, standing; a driven one its AI righted and drove on,
+# no dent, 2026-12-21), and throws it over: the game dents it its own way.
 ensure host
 partner_join
 pause 5 # settle: the test field's parked cars shared with the partner before one is thrown (no line says so)

@@ -278,7 +278,7 @@ public class TandemTestReset {
   public static func Talk(game: GameInstance, player: ref<PlayerPuppet>) -> String {
     let hubs = TandemDialogue.HubsUp(game);
     if hubs > 0 {
-      return s"\(hubs) dialogue hub(s) up";
+      return s"\(hubs) dialogue hub(s) up:\(TandemDialogue.HubsText(game))";
     }
     let tier = PlayerPuppet.GetSceneTier(player);
     if tier >= 2 && tier <= 5 {
@@ -296,12 +296,25 @@ public class TandemTestReset {
   // still under it, the next join never played and never arrived
   // (pair-listen-romance, 2026-12-21). Whether it is over is read on the
   // ticks after (Tick, step 3). True when our V was moved.
+  // At the field already, there is nowhere to walk to: a hub there is in
+  // reach of the field, a world object's choice rather than a talk (a
+  // partner's hub at the field after pair-arms' session ended, still up 10
+  // s after a walk-out to the same spot, 2026-12-21; unnamed then, most
+  // likely one of sq026_07_judys' "inspect" choices given back with the
+  // session's end: research story.md §13.434). The game ends one of those
+  // on a pick or a step out of its shape: the harness picks it (game.sh
+  // skip_choices: ChoiceApply until none, a menu it opened shut).
   public static func LeaveTalk(game: GameInstance, player: ref<PlayerPuppet>) -> Bool {
     if !IsDefined(player) {
       return false;
     }
     let talk = TandemTestReset.Talk(game, player);
     if Equals(talk, "") {
+      return false;
+    }
+    let at = player.GetWorldPosition();
+    if Vector4.Distance(at, TandemTestReset.Field()) < 10.0 {
+      TandemNative.Log(s"test reset: our V is at the field with a choice up (solo, \(talk)): nowhere to walk out to, left to the harness's pick");
       return false;
     }
     TandemTravel.ExpectMove(game);

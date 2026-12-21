@@ -39,8 +39,8 @@ Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t
   return leader == host ? Lead::Mirror : Lead::Wait;
 }
 
-bool OwnLeadsNow(std::uint32_t leader, std::uint32_t you, bool holds, float hostApart) {
-  if (you == proto::kNoPlayer || leader != you)
+bool OwnLeadsNow(std::uint32_t leader, std::uint32_t you, bool holds, float hostApart, bool held) {
+  if (you == proto::kNoPlayer || leader != you || held)
     return false;
   return holds || hostApart >= regions::kLinkIn;
 }
