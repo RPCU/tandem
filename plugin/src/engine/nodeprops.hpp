@@ -72,6 +72,12 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
 // no such node or part, its shapes' read and its node's filter, too many
 // held, the write).
 std::string NodeHoldWhy();
+// Game thread: a body NodeHold held with no shape (touching nothing),
+// read again once a second at most while it is held: 1 its shapes came and
+// are zeroed now, -1 they came and their filters were not read (left
+// colliding, the step in NodeHoldWhy), 0 nothing done (still no shape, not
+// such a body, not yet a second since).
+int NodeRecheck(std::uint64_t node, std::uint32_t instance);
 // Game thread: a node body given back dynamic sleeps where it was put (no
 // shove from what it lies on). Never on a kinematic body: PhysX sleeps and
 // wakes dynamic bodies only, and its release build does not check

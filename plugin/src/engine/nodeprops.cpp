@@ -1233,9 +1233,68 @@ bool Refused(std::string why) {
   g_holdWhy = std::move(why);
   return false;
 }
+
+// Bodies held with no shape (NodeHold): touching nothing for now, their
+// shape count read again while they are held, once a second at most
+// (NodeRecheck): shapes that came are zeroed then, the normal way. The
+// game thread, under its own lock all the same.
+struct Shapeless {
+  std::uint64_t node{};
+  std::uint32_t instance{};
+  std::uint64_t nextUs{};
+};
+constexpr std::size_t kMostShapeless = 64;
+constexpr std::uint64_t kShapelessEveryUs = 1'000'000;
+std::mutex g_shapelessLock;
+std::vector<Shapeless> g_shapeless;
+
+void NoteShapeless(std::uint64_t node, std::uint32_t instance, bool held) {
+  std::lock_guard _(g_shapelessLock);
+  std::erase_if(g_shapeless,
+                [&](const Shapeless &s) { return s.node == node && s.instance == instance; });
+  if (!held)
+    return;
+  if (g_shapeless.size() >= kMostShapeless)
+    g_shapeless.erase(g_shapeless.begin());
+  g_shapeless.push_back({node, instance, Clock() + kShapelessEveryUs});
+}
+
+// Held touching nothing: its filters read (the shapes', else its node's)
+// and kept, then zeroed. 1 zeroed, 0 it has no shape (nothing to zero), -1
+// refused (g_holdWhy).
+int ZeroHeld(std::uint64_t node, std::uint32_t instance, const Held &found,
+             const RED4ext::Handle<RED4ext::IScriptable> &body) {
+  Filters filters;
+  if (!KeptFilters(node, instance, true, filters)) {
+    const auto *shapes = CountedBodyFilter(found.proxy, instance, filters);
+    const auto *own = shapes ? OwnFilter(found, filters.one) : nullptr;
+    // No shape (its count read, none: pair-crowd-crossings 2026-12-21, a
+    // destruction node's piece): it touches nothing, held as it is,
+    // kinematic, nothing zeroed or kept (its release then writes nothing).
+    // A read that failed is the fallback below.
+    if (shapes == kNoShape && own)
+      return 0;
+    if (shapes && own) {
+      Refused(std::format("no filter to put back: its shapes' read: {}; {}", shapes, own));
+      return -1;
+    }
+    if (!Keep(node, instance, filters)) {
+      Refused(std::format("{} bodies held at once", kMostKept));
+      return -1;
+    }
+  }
+  RED4ext::physics::SimulationFilter zero{}; // it touches nothing
+  if (!CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(zero)})) {
+    Refused("its SetSimulationFilter call failed");
+    return -1;
+  }
+  return 1;
+}
 } // namespace
 
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
+  if (!held)
+    NoteShapeless(node, instance, false);
   Held found;
   if (!g_on.load(std::memory_order_relaxed))
     return Refused("node props is off");
@@ -1252,27 +1311,12 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
   auto body = MakeBody(found.proxy, instance);
   if (!body)
     return Refused("no body interface made");
-  Filters filters;
   if (held) {
-    if (!KeptFilters(node, instance, true, filters)) {
-      const auto *shapes = CountedBodyFilter(found.proxy, instance, filters);
-      const auto *own = shapes ? OwnFilter(found, filters.one) : nullptr;
-      // No shape (its count read, none: pair-crowd-crossings 2026-12-21, a
-      // destruction node's piece): it touches nothing, held as it is,
-      // kinematic, nothing zeroed or kept (its release then writes
-      // nothing). A read that failed is the fallback below.
-      if (shapes == kNoShape && own)
-        return true;
-      if (shapes && own)
-        return Refused(std::format("no filter to put back: its shapes' read: {}; {}", shapes, own));
-      if (!Keep(node, instance, filters))
-        return Refused(std::format("{} bodies held at once", kMostKept));
-    }
-    RED4ext::physics::SimulationFilter zero{}; // it touches nothing
-    if (!CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(zero)}))
-      return Refused("its SetSimulationFilter call failed");
-    return true;
+    const auto zeroed = ZeroHeld(node, instance, found, body);
+    NoteShapeless(node, instance, zeroed == 0);
+    return zeroed >= 0;
   }
+  Filters filters;
   if (!KeptFilters(node, instance, false, filters))
     if (const auto *own = OwnFilter(found, filters.one))
       return Refused(std::format("no filter kept to put back; {}", own));
@@ -1282,6 +1326,34 @@ bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
 }
 
 std::string NodeHoldWhy() { return g_holdWhy; }
+
+int NodeRecheck(std::uint64_t node, std::uint32_t instance) {
+  {
+    std::lock_guard _(g_shapelessLock);
+    const auto now = Clock();
+    auto it = std::ranges::find_if(
+        g_shapeless, [&](const Shapeless &s) { return s.node == node && s.instance == instance; });
+    if (it == g_shapeless.end() || now < it->nextUs)
+      return 0;
+    it->nextUs = now + kShapelessEveryUs;
+  }
+  Held found;
+  if (!g_on.load(std::memory_order_relaxed) || !Find(node, found) || instance >= found.bodies)
+    return 0; // (its node streamed out: nothing of it here to touch)
+  auto body = MakeBody(found.proxy, instance);
+  if (!body) {
+    NoteShapeless(node, instance, false);
+    Refused("read again while held: no body interface made");
+    return -1;
+  }
+  const auto zeroed = ZeroHeld(node, instance, found, body);
+  if (zeroed == 0)
+    return 0;
+  NoteShapeless(node, instance, false);
+  if (zeroed < 0)
+    g_holdWhy = "read again while held: " + g_holdWhy;
+  return zeroed;
+}
 
 bool NodeSleep(std::uint64_t node, std::uint32_t instance) {
   Held found;

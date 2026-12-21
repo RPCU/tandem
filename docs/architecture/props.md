@@ -121,7 +121,10 @@ pair-remote-turret 2026-12-21: a piece gone here 2 s before was held and
 met `prop held colliding`). A body whose shape count reads none (an actor
 with no shape: pair-crowd-crossings 2026-12-21, a destruction node's
 piece) touches nothing either: held kinematic, nothing zeroed or kept
-(`engine::NodeHold`); only a read that fails is `prop held colliding`. A rest the record has for a body gone here is put
+(`engine::NodeHold`); only a read that fails is `prop held colliding`.
+While held its shape count is read again at its next pose, once a second
+at most (`engine::NodeRecheck`, `Recheck`): shapes that came are zeroed
+then, and ones whose filters cannot be read are `prop held colliding`. A rest the record has for a body gone here is put
 once one is here (`Check`), never on the gone one.
 
 A part a break freed (a lamp post's pole: `glass`, played on every game)

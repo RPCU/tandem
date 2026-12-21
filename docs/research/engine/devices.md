@@ -1732,7 +1732,9 @@ took `BodyOf`, not the gone test) and its filter read failed.
   host's rest of that piece put on it). A PhysX actor collides only
   through its shapes, so it touches nothing: `engine::NodeHold` holds it
   kinematic, nothing zeroed. Whether its shapes come later (a piece not
-  made yet) is not read. [2.51-tested] (the log)
+  made yet) is not known: read again while held, once a second at most
+  (`engine::NodeRecheck`), they are zeroed if they come. [2.51-tested]
+  (the log)
 
 ### 13.414 Seeing through another camera with no takeover object: what the camera takeover does to V, and what the targeting reads (2026-12-20, final.reds 2.51 read; offline, not run)
 

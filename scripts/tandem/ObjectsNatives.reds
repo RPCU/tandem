@@ -194,6 +194,10 @@ public native class TandemObjects extends IScriptable {
   public static native func NodeHold(node: EntityID, part: Int32, held: Bool) -> Bool
   // Why the latest NodeHold that returned false did: the step that failed.
   public static native func NodeHoldWhy() -> String
+  // A body NodeHold held with no shape, read again once a second at most:
+  // 1 its shapes came and are zeroed, -1 they came unread (colliding, why in
+  // NodeHoldWhy), 0 nothing done.
+  public static native func NodeRecheck(node: EntityID, part: Int32) -> Int32
   // A world node's body given back dynamic sleeps where it was put; never a
   // kinematic one (PhysX sleeps dynamic bodies only). False: no world
   // node's body by that name.

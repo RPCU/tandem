@@ -827,7 +827,27 @@ public class TandemPropSync extends ScriptableSystem {
   // placed entity keeps its own as before (no node by its name).
   private func Freeze(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
     body.SetIsKinematic(true);
-    if TandemPropSync.Gone(entity, part, body.GetTransform()) || TandemObjects.NodeHold(entity, part, true) || TandemObjects.NodeState(entity, part) <= 0 || ArrayContains(this.m_collidingNodes, entity) {
+    if TandemPropSync.Gone(entity, part, body.GetTransform()) || TandemObjects.NodeHold(entity, part, true) || TandemObjects.NodeState(entity, part) <= 0 {
+      return;
+    }
+    this.SayColliding(entity, part);
+  }
+
+  // A body held with no shape (touching nothing for now: NodeHold) is read
+  // again while held, at its next pose (once a second at most): shapes that
+  // came are zeroed then (NodeRecheck); ones whose filters were not read
+  // keep it colliding, said as Freeze says it. A piece let go since (Gone)
+  // touches nothing.
+  private func Recheck(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
+    if TandemObjects.NodeRecheck(entity, part) >= 0 || TandemPropSync.Gone(entity, part, body.GetTransform()) {
+      return;
+    }
+    this.SayColliding(entity, part);
+  }
+
+  // Held colliding: said once a node, with the step that failed.
+  private func SayColliding(entity: EntityID, part: Int32) -> Void {
+    if ArrayContains(this.m_collidingNodes, entity) {
       return;
     }
     if ArraySize(this.m_collidingNodes) >= 64 {
@@ -862,6 +882,7 @@ public class TandemPropSync extends ScriptableSystem {
         }
       } else {
         ArrayPush(still, placing);
+        this.Recheck(placing.entity, placing.part, placing.body);
       }
     }
     this.m_placing = still;
@@ -1058,6 +1079,7 @@ public class TandemPropSync extends ScriptableSystem {
         let where = Transform(Vector4(pose.x, pose.y, pose.z, 1.0), Quaternion(pose.qi, pose.qj, pose.qk, pose.qr));
         held.body.SetTransform(where);
         ArrayPush(still, held);
+        this.Recheck(held.entity, held.part, held.body);
       } else {
         // Its game went quiet with no rest (it left): ours again.
         TandemPropSync.Release(held.entity, held.part, held.body, held.wasKinematic);

@@ -691,6 +691,15 @@ struct TandemObjects : Red::IScriptable {
   // (a prop held colliding names it).
   static Red::CString NodeHoldWhy() { return Red::CString(engine::NodeHoldWhy().c_str()); }
 
+  // A body NodeHold held with no shape, read again once a second at most:
+  // 1 its shapes came and are zeroed, -1 they came unread (colliding, why in
+  // NodeHoldWhy), 0 nothing done.
+  static std::int32_t NodeRecheck(Red::EntityID node, std::int32_t part) {
+    if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return 0;
+    return engine::NodeRecheck(node.hash, static_cast<std::uint32_t>(part));
+  }
+
   // A world node's body given back dynamic sleeps where it was put; never a
   // kinematic one (PhysX sleeps dynamic bodies only). False: no world
   // node's body by that name.
@@ -872,6 +881,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(NodePartOf);
   RTTI_METHOD(NodeHold);
   RTTI_METHOD(NodeHoldWhy);
+  RTTI_METHOD(NodeRecheck);
   RTTI_METHOD(NodeSleep);
   RTTI_METHOD(NodeShield);
   RTTI_METHOD(NodeWake);
