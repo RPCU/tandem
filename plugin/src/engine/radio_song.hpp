@@ -15,12 +15,17 @@
 namespace tandem::plugin::engine {
 // At plugin load: the sound engine's PostEvent hooked when its code is the
 // one measured, to keep the playing ids of the sounds whose point can be
-// read. A pass-through otherwise. For the startup line: "hooked" or
+// read, and to ask that point of the radio's songs. A pass-through
+// otherwise. For the startup line: "hooked" or
 // "off (why)".
 std::string InstallRadioSong(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 void RemoveRadioSong(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
 // At the first frame (access.cpp). Off on a mismatch, with the reason.
 bool CheckRadioSong();
+// Every frame (main.cpp), game thread: the radio's songs read from the
+// audio metadata once it is loaded, after which each of their posts asks
+// the sound engine for its point.
+void RunRadioSong();
 
 // Game thread. The point, in ms from its start, of the song the vehicle's
 // radio plays; -1 when the feature is off, the radio plays nothing, or its
