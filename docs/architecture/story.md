@@ -1257,7 +1257,7 @@ every way out loads its own save:
 
 - **at the join**: one save of the guest's own world before anything of
   the host's is applied: a join from in game saves first and joins on the
-  game's word (`TandemHostWorld.SaveThenJoin`); a world loaded for this
+  game's word (`TandemJoinSave.SaveThenJoin`); a world loaded for this
   join (the co-op menu's) is its own save already; a test game (`saves =
 off`) never saves, its disk is its own world. The baseline of its V is
   read once the host's world may apply (`vrecord::Snapshot`);
