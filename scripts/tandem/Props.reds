@@ -139,6 +139,8 @@ public class TandemPropSync extends ScriptableSystem {
   // Entities the session broke that our world showed whole again, broken
   // again by us this session (once each: PartHere).
   private let m_rebrokeIds: array<EntityID>;
+  // When each was broken again (m_rebrokeIds' order).
+  private let m_rebrokeAt: array<Float>;
   // Entities whose pieces another game told, gone here (our break of them
   // long since): said once each.
   private let m_goneIds: array<EntityID>;
@@ -212,6 +214,7 @@ public class TandemPropSync extends ScriptableSystem {
       this.m_you = you;
       this.m_logged = 0;
       ArrayClear(this.m_rebrokeIds);
+      ArrayClear(this.m_rebrokeAt);
       ArrayClear(this.m_goneIds);
     }
     if you == 0u {
@@ -372,9 +375,20 @@ public class TandemPropSync extends ScriptableSystem {
       ArrayErase(this.m_waitAt, i);
       i = -1;
     }
+    // Our break again took (fractured here since), or is older than a
+    // wait (WaitForgotten): a mend after it is broken again too. Once a
+    // session, a pole that came into our world whole a second time
+    // (pair-crowd-crossings 2026-12-21, partner: broken again at 19:50:57,
+    // whole again at 19:51:42) kept the host's pieces "no physical body of
+    // that index here".
+    let rebroke = ArrayFindFirst(this.m_rebrokeIds, id);
+    if rebroke >= 0 && (TandemPropSync.Fractured(entity) || now - this.m_rebrokeAt[rebroke] >= TandemPropSync.WaitForgotten() || now < this.m_rebrokeAt[rebroke]) {
+      ArrayErase(this.m_rebrokeIds, rebroke);
+      ArrayErase(this.m_rebrokeAt, rebroke);
+    }
     let step = TandemPropSync.PartStep(entity, part, i >= 0 ? now - this.m_waitAt[i] : 0.0, ArrayContains(this.m_rebrokeIds, id));
     if step == 4 {
-      this.Rebreak(entity);
+      this.Rebreak(entity, now);
       step = 1;
     }
     if step == 1 && i < 0 {
@@ -388,16 +402,30 @@ public class TandemPropSync extends ScriptableSystem {
     return step;
   }
 
+  // Any of its destruction components fractured here.
+  public static func Fractured(entity: ref<Entity>) -> Bool {
+    for component in entity.GetComponents() {
+      let destruction = component as PhysicalDestructionComponent;
+      if IsDefined(destruction) && destruction.IsFractured() {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // A break the session knows, whose entity our world shows whole again
   // (streamed in again, a reload), while another game names its pieces:
   // ours breaks again the way a replay does (its own trigger; its echo not
-  // told), once this session.
-  private func Rebreak(entity: ref<Entity>) -> Void {
+  // told), once each time it came back whole (PartHere forgets the break
+  // again once it took, or a wait after it).
+  private func Rebreak(entity: ref<Entity>, now: Float) -> Void {
     let id = entity.GetEntityID();
     if ArraySize(this.m_rebrokeIds) >= TandemPropSync.MaxMoving() {
       ArrayErase(this.m_rebrokeIds, 0);
+      ArrayErase(this.m_rebrokeAt, 0);
     }
     ArrayPush(this.m_rebrokeIds, id);
+    ArrayPush(this.m_rebrokeAt, now);
     for component in entity.GetComponents() {
       let destruction = component as PhysicalDestructionComponent;
       if IsDefined(destruction) && !destruction.IsFractured() {
