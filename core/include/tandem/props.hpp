@@ -177,7 +177,9 @@ PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool fu
 //   broke this session (`brokeUs` ago, by our hand or a replay; kNeverBroke:
 //   never) and shows whole again (our world mended it: streamed in again,
 //   a reload) is the session's break: Break ours again (its own trigger),
-//   once (`rebroke`: ours did already), and Wait for its pieces.
+//   once each time it comes back whole (`rebroke`: ours did already and
+//   it has not fractured since; Props.reds PartHere), and Wait for its
+//   pieces.
 // - Unfreed (fractured here, its pieces not freed): Wait within
 //   kFractureWaitUs of our break (of the first word when ours is not
 //   known), then Gone: they went (a pole's debris times out after 20 to

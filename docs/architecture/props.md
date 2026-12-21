@@ -172,8 +172,11 @@ in an earlier session of its run counts too (`Fractures::BrokeEarlier`:
 a session's start forgets its breaks, the world keeps the wreck;
 pair-device-shortcircuit 2026-12-21, a lamp post broken in the scenario
 before, the partner's pieces of it "prop not held" on the host); ours whole again although our game saw it break is the
-session's break mended here: broken again by its own trigger, once a
-session (`Rebreak`, its echo not told), then waited for as above.
+session's break mended here: broken again by its own trigger, once each
+time it comes back whole (`Rebreak`, its echo not told; forgotten once it
+took or 10 s after: pair-crowd-crossings 2026-12-21, a pole whole again at its second
+coming, once a session left the host's pieces "prop not held" on the
+partner), then waited for as above.
 The index layout matches between games when an entity's destruction
 components before a piece's are fractured on both (one per entity, a
 lamp post's, in what was measured). A touch waiting for an
