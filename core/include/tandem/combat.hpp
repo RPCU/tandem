@@ -262,6 +262,22 @@ PairHit OwnersPairHit(bool grab, bool heldByOurPair);
 // (it starts our V's half): the pair's blows are the owner's, sent as hits.
 bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDecided);
 
+// Guest: a hit its owner sent from an NPC whose grab it decided (a pair's
+// blow, OwnersPairHit; `values` per damage type as our pipeline left them).
+// `heldHere`: that pair holds our V (or its grab is about to): applied, but
+// never more than our V's `health` points left. A blow's damage is the
+// owner's computation against our puppet, and a finisher's last one is
+// built to kill anything: Cerberus's CerberusFinalKillAttackDamage came as
+// 261538 points (boss-grab-owner 2026-12-21). Our V's end in the pair is
+// then its game's death: down, or out where the pair's own effect
+// force-kills it (ForceKill, on our V from its proxy's grab; revive::FallOf),
+// never an overkill value. `ownersPair`: the owner's NPC is still in the
+// pair its grab made with our puppet (its workspot), which does not hold
+// our V here (the grab missed it here, or our V left it: LeavesPair): none
+// of its blows lands. Anything else as it came.
+std::vector<float> PairBlow(const std::vector<float> &values, float health, bool heldHere,
+                            bool ownersPair);
+
 // Guest: our V playing its half of a boss's pair (in a workspot, its sync
 // animation) is taken out of it (the workspot's own way out) when it is no
 // longer up (the pair's last blow, Cerberus's ForceKill: the session's down

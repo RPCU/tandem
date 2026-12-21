@@ -181,6 +181,26 @@ bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDec
   return KeepsProxyHit(onOurV, ourVGrabbed) && (grabAttack || !ownerDecided);
 }
 
+std::vector<float> PairBlow(const std::vector<float> &values, float health, bool heldHere,
+                            bool ownersPair) {
+  std::vector<float> out(values);
+  if (!heldHere) {
+    if (ownersPair)
+      std::fill(out.begin(), out.end(), 0.f);
+    return out;
+  }
+  float total = 0.f;
+  for (const float value : out)
+    total += value;
+  const float most = std::max(health, 0.f);
+  if (total > most) {
+    const float share = total > 0.f ? most / total : 0.f;
+    for (auto &value : out)
+      value *= share;
+  }
+  return out;
+}
+
 bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot) {
   if (!up || age > kPairMax)
     return true;

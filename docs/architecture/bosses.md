@@ -317,7 +317,14 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    `combat::OwnersPairHit`, damage over time included), and V's game drops its proxy's own blows of a grab its owner
    decided, keeping the grab itself (`combat::KeepsPairBlow`;
    `boss-grab-owner` 2026-12-21: the owner kept both blows, none came on
-   V's game). V's game takes its V out of the pair's workspot
+   V's game). The owner's blows land on V's game while the pair holds its
+   V, never more than its health left (`combat::PairBlow`,
+   `TandemCombat.CapPairBlow`: Cerberus's last blow came as 261538 points,
+   `boss-grab-owner` 2026-12-21), so V's end in the pair is its game's
+   death, down or out by the revive rules (the pair's own `ForceKill`
+   makes it out); while the owner's NPC is still in its pair with the
+   puppet and the pair does not hold V there (the grab missed it, or V
+   left the pair), none lands. V's game takes its V out of the pair's workspot
    (`StopInDevice`, `combat::LeavesPair`) once the owner's NPC is out of
    its workspot (its `NpcAnim`, after 1 s), past 20 s, or once its V is no
    longer up (Cerberus's ForceKill: the V lay out in the pair's workspot
