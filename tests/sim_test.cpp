@@ -627,8 +627,9 @@ TEST_CASE("sim: a guest is refused a turret the host holds, within a short seed"
 }
 
 // The car run (sim.md): a speedrunner's first pick once its partner is
-// near; a hostile guest's shot and quickhacks on sight; a guest's first
-// ride, in the gunner seat. Each message type crosses within a short seed,
+// near, and a driver's first ram; a hostile V's shot, quickhacks and
+// grenade on sight, a hostile guest's kick at the pieces of a body it broke;
+// a guest's first ride, in the gunner seat. Each message type crosses within a short seed,
 // one of eight at most: the fuzz's every-type gate rests on them.
 namespace {
 void Crosses(const char *host, const char *guest, std::vector<std::string> types) {
@@ -659,12 +660,18 @@ void Crosses(const char *host, const char *guest, std::vector<std::string> types
 }
 } // namespace
 
-TEST_CASE("sim: the car run: a guest steals a car of the host's street and bumps the host's") {
-  Crosses("speedrunner", "speedrunner", {"TrafficClaim", "VehicleBump"});
+TEST_CASE("sim: the car run: a guest steals a car of the host's street, bumps the host's and "
+          "rams a world car") {
+  Crosses("speedrunner", "speedrunner", {"TrafficClaim", "VehicleBump", "TrafficHit"});
 }
 
-TEST_CASE("sim: a hostile guest shoots and quickhacks the host's car, and a world car, on sight") {
-  Crosses("speedrunner", "chaos", {"VehicleHit", "VehicleHack", "TrafficHack"});
+TEST_CASE("sim: a hostile guest shoots and quickhacks the host's car, and a world car, on sight, "
+          "and kicks the pieces of a body it broke") {
+  Crosses("speedrunner", "chaos", {"VehicleHit", "VehicleHack", "TrafficHack", "PropRefused"});
+}
+
+TEST_CASE("sim: a hostile host throws a grenade at its guest's feet on sight, friendly fire on") {
+  Crosses("chaos", "companion", {"AreaHit"});
 }
 
 TEST_CASE("sim: a guest's first ride with the host at the wheel, in the gunner seat") {

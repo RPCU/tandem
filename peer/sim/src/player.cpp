@@ -99,6 +99,10 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.first-ride",
                                 "v.car-run-chase",
                                 "v.car-run-near",
+                                "v.first-grenade",
+                                "v.node-kick",
+                                "v.pieces-kicked",
+                                "v.car-ram",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -369,11 +373,11 @@ void SimV::GetIn(Outbox &out) {
         {p::VehicleRadio{.on = true, .station = static_cast<std::int8_t>(m_random.Index(14))}});
 }
 
-std::optional<props::Key> SimV::NearProp() const {
+std::optional<props::Key> SimV::NearProp(bool nodes) const {
   std::optional<props::Key> best;
   float bestDistance = 40.f;
   for (const auto &[key, prop] : m_props) {
-    if (prop.broken)
+    if (prop.broken || (nodes && !prop.node))
       continue;
     const float distance = Distance(prop.position, m_body.position);
     if (distance < bestDistance) {
@@ -545,6 +549,17 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     Begin(Goal::Ride, nowUs, scene, out);
     m_firstRide = true;
     Hit("v.first-ride");
+    return;
+  }
+  // Hostile, a guest: a world node's body near kicked till one breaks (three
+  // tries at most); its pieces' kick then goes to the game that runs the
+  // area, which refuses it (Props; PropRefused: the every-type gate).
+  if (m_persona.hostile && !m_nodeBroke && m_nodeKicks < 3 && scene.self != scene.host &&
+      m_self.seat.vehicle == 0 && weights[static_cast<std::size_t>(Goal::PushProp)] > 0.f &&
+      NearProp(true)) {
+    ++m_nodeKicks;
+    Begin(Goal::PushProp, nowUs, scene, out);
+    Hit("v.node-kick");
     return;
   }
   if (total <= 0.f) {
@@ -824,7 +839,9 @@ void SimV::Begin(Goal goal, std::uint64_t nowUs, const Scene &scene, Outbox &out
   }
   case Goal::PushProp: {
     lasts(6.f, 10.f);
-    const auto prop = NearProp().value_or(props::Key{});
+    // (Hostile, till one broke: a world node's body first.)
+    const auto node = m_persona.hostile && !m_nodeBroke ? NearProp(true) : std::nullopt;
+    const auto prop = node ? *node : NearProp().value_or(props::Key{});
     m_task.entity = prop.first;
     m_task.part = prop.second;
     break;
@@ -1342,7 +1359,14 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     if (Distance(it->second.position, m_body.position) > kPropReach)
       return;
     task.step = 1;
+    const bool whole = !it->second.broken;
     Push({task.entity, task.part}, scene, out);
+    // A body our kick broke: its pieces kicked once, a moment later, as the
+    // game that runs the area learnt the break (Props).
+    if (whole && it->second.broken && m_piecesAtUs == 0 && m_pieces == props::Key{}) {
+      m_pieces = {task.entity, task.part};
+      m_piecesAtUs = nowUs + 2 * kSecond;
+    }
     task.untilUs = std::min(task.untilUs, nowUs + Seconds(1.f, 2.f));
     break;
   }
@@ -1417,6 +1441,22 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       Hit("v.car-shot");
     }
   }
+  // ...throws a grenade at its partner's feet once, within 30 m (AreaHit,
+  // friendly fire on: the every-type gate; a hostile host plays with it)...
+  if (const auto *partner = scene.Partner();
+      m_persona.hostile && !m_grenaded && partner && partner->Present() &&
+      m_self.seat.vehicle == 0 && !m_paused && !m_remote && m_self.place == p::Place::City &&
+      Distance(partner->position, m_body.position) < 30.f) {
+    m_grenaded = true;
+    out.push_back({p::AreaHit{.player = partner->id,
+                              .physical = 20.f,
+                              .attackType = kAttackExplosion,
+                              .flags = p::kHitCannotKill,
+                              .position = partner->position,
+                              .direction = Forward(YawTo(m_body.position, partner->position)),
+                              .weapon = TweakDBID("Items.GrenadeFragRegular")}});
+    Hit("v.first-grenade");
+  }
   // ...and quickhacks it once, driven (VehicleHack), and a world car within
   // 40 m once (TrafficHack).
   if (const auto *partner = scene.Partner(); m_persona.hostile && partner &&
@@ -1487,6 +1527,19 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       out.push_back({p::Shot{.effect = 16}});
     }
   }
+  // A driver's first world car near (not the car run's chase, nor a race):
+  // straight into it once, ten seconds at most (Move; TrafficHit: the
+  // every-type gate).
+  if (driving && !m_rammedOnce && !m_race && nowUs >= m_brakedUntilUs &&
+      !(m_carRun && m_task.goal == Goal::Steal))
+    if (const auto *other = NearCar(scene, 60.f)) {
+      m_rammedOnce = true;
+      m_ramAt = other->id;
+      m_ramUntilUs = nowUs + 10 * kSecond;
+      Hit("v.car-ram");
+    }
+  if (m_ramAt != 0 && (!driving || nowUs >= m_ramUntilUs))
+    m_ramAt = 0;
   if (!driving || m_carSpeed < 2.f)
     return;
   const auto &car = *m_car;
@@ -1523,6 +1576,7 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   // A world vehicle in the way: our car's side of the collision.
   if (const auto *other = NearCar(scene, 3.5f); other && nowUs - m_trafficHitUs > 2 * kSecond) {
     m_trafficHitUs = nowUs;
+    m_ramAt = 0;
     out.push_back({p::TrafficHit{.id = other->id,
                                  .damage = m_carSpeed * 8.f,
                                  .flags = p::kTrafficHitCollision,
@@ -1826,8 +1880,10 @@ void SimV::LeaveRace(Outbox &out) {
 
 void SimV::Push(const props::Key &key, const Scene &scene, Outbox &out) {
   auto &prop = m_props[key];
-  const auto velocity =
-      Forward(YawTo(m_body.position, prop.position)) * m_random.Between(2.5f, 4.5f);
+  // (Hostile: its first kick at a world node's body is a hard one.)
+  const float strength =
+      m_persona.hostile && prop.node && !m_nodeBroke ? 4.5f : m_random.Between(2.5f, 4.5f);
+  const auto velocity = Forward(YawTo(m_body.position, prop.position)) * strength;
   // A world node's body kicked hard breaks in our game, whoever runs the
   // area: told as any break (props::NodePart), each game breaks its own.
   if (prop.node && !prop.broken && Length(velocity) > 4.f) {
@@ -1836,6 +1892,7 @@ void SimV::Push(const props::Key &key, const Scene &scene, Outbox &out) {
     out.push_back({p::Fracture{
         .entity = key.first, .component = props::NodePart(key.second), .at = prop.position}});
     Hit("v.prop-broke");
+    m_nodeBroke = m_nodeBroke || m_persona.hostile;
     return;
   }
   // Our game runs the area and nobody else speaks for it: ours to simulate.
@@ -1855,6 +1912,22 @@ void SimV::Push(const props::Key &key, const Scene &scene, Outbox &out) {
 }
 
 void SimV::Props(std::uint64_t nowUs, float dt, const Scene &scene, Outbox &out) {
+  // The pieces of a body our kick broke, kicked once: the push goes to the
+  // game that runs the area, which knows it broken and refuses it
+  // (PropRefused: the fuzz's every-type gate).
+  if (m_piecesAtUs != 0 && nowUs >= m_piecesAtUs) {
+    m_piecesAtUs = 0;
+    const auto it = m_props.find(m_pieces);
+    if (it != m_props.end() && it->second.broken && m_self.life == p::Life::Up && !m_paused &&
+        (it->second.speaker != 0 || !scene.ownsArea)) {
+      out.push_back(
+          {p::PropPush{.entity = m_pieces.first,
+                       .part = m_pieces.second,
+                       .position = it->second.position,
+                       .velocity = Forward(YawTo(m_body.position, it->second.position)) * 3.f}});
+      Hit("v.pieces-kicked");
+    }
+  }
   std::vector<props::Prop> moving;
   for (auto &[key, prop] : m_props) {
     // Another game's word stopped: ours to run again (props::kHoldUs).
@@ -1938,12 +2011,14 @@ void SimV::Move(float dt, const Scene &scene) {
   } else if (m_car && m_self.seat.vehicle != 0) {
     auto &car = *m_car;
     const bool braked = m_lastUs < m_brakedUntilUs;
-    const float want = YawTo(car.position, m_goalAt);
+    const auto ram = m_ramAt != 0 ? scene.traffic.find(m_ramAt) : scene.traffic.end();
+    const bool ramming = ram != scene.traffic.end();
+    const float want = YawTo(car.position, ramming ? ram->second.position : m_goalAt);
     const float turn = std::remainder(want - car.yaw, 2.f * kPi);
     const float target = braked ? 0.f : 12.f;
     m_carSpeed += std::clamp(target - m_carSpeed, -8.f * dt, 4.f * dt);
-    if (m_carRun && m_task.goal == Goal::Steal && m_task.step == 2)
-      car.yaw = want; // the car run's chase heads straight at its mark
+    if (ramming || (m_carRun && m_task.goal == Goal::Steal && m_task.step == 2))
+      car.yaw = want; // a ram, or the car run's chase, heads straight at its mark
     else
       car.yaw += std::clamp(turn, -0.8f * dt, 0.8f * dt);
     car.velocity = Forward(car.yaw) * m_carSpeed;

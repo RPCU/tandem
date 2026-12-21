@@ -60,9 +60,11 @@ Social::Social(const Persona &persona, Config config, Random random, Coverage *c
     m_paint.primaryG = static_cast<std::uint8_t>(m_random.Index(256));
     m_paint.primaryB = static_cast<std::uint8_t>(m_random.Index(256));
   }
-  // The host's rules: friendly fire and enemy scaling by its tandem.ini.
+  // The host's rules: friendly fire and enemy scaling by its tandem.ini (a
+  // hostile V's player plays with friendly fire on).
   if (m_config.host) {
-    m_rules.flags = static_cast<std::uint8_t>((m_random.Chance(0.5) ? p::kRuleFriendlyFire : 0) |
+    const bool friendlyFire = m_random.Chance(0.5) || persona.hostile;
+    m_rules.flags = static_cast<std::uint8_t>((friendlyFire ? p::kRuleFriendlyFire : 0) |
                                               (m_random.Chance(0.6) ? p::kRuleEnemyScaling : 0));
     m_rules.enemyHealth = static_cast<std::uint8_t>(40 + m_random.Index(60));
     m_rules.levelGap = static_cast<std::uint8_t>(m_random.Index(13));

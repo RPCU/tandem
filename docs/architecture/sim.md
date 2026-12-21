@@ -297,7 +297,14 @@ For the every-type gate, each of these has a sure path, and a test proves
 each crosses within a short seed: a hostile V, from whatever it does on
 foot, once a session shoots its partner's car within 70 m (a tyre of one
 driven, a window of one parked), quickhacks it driven (`VehicleHack`) and
-a world car within 40 m (`TrafficHack`); a guest that likes riding takes
+a world car within 40 m (`TrafficHack`), and throws a grenade at its
+partner's feet within 30 m (`AreaHit`: a hostile host's rules have
+friendly fire on); a hostile guest's first picks go to a world node's body
+within 40 m (three at most), its first kick at one hard enough to break
+it, and 2 s on it kicks the pieces, a push to the game that runs the area,
+which knows it broken and refuses it (`PropRefused` `Broken`); a driver's
+first world car within 60 m (not on the car run's chase, nor in a race)
+is driven straight into for 10 s at most (`TrafficHit`); a guest that likes riding takes
 its first ride, from a pick or from whatever it does on foot but a
 takedown, once its
 partner is at the wheel within 25 m, and asks the gunner seat
@@ -344,7 +351,8 @@ session's), who may drive its cars (a loner nobody), its link (everyone;
 a loner nobody, and it declines a link asked of it with `LinkDecline`; a
 speedrunner its partner by name), its story gates, and in one game in
 three what its own `tandem.ini` turned off (`Degraded`); the host also its
-`Rules` (friendly fire and enemy scaling by seed). Its car's paint once
+`Rules` (friendly fire and enemy scaling by seed; friendly fire always for
+a hostile host). Its car's paint once
 it sits in it. Its party HUD (`Presence`: health, in combat, in a menu)
 on each change. Its shots' ends and blows' landings (`Cue`), each hit it
 takes as its game ran it (`HitTaken`), the visuals of its Sandevistan
