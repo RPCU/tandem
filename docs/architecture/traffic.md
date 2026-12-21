@@ -697,6 +697,16 @@ go, once (`traffic::LeftoverStep`, in this order):
   (`kLeftoverNear`, `kLeftoverFar`);
 - the dispose gate on.
 
+A shared car announced again where one stands (a guest that left and came
+back: the street's record shared once more) takes it back as its proxy
+body: same record, within 5 m of where its owner says the car stands, not
+handed to the removal yet (`TandemLeftovers.TakeBack`,
+`TandemTraffic.Reclaim`, as the spawn and the body check ask). Left on the
+list, it stood in its own way: the proxy's spawn waits while a body of our
+world stands within 5 m (`OwnNear`), and a leftover goes only out of our
+sight; a partner that came back had no body for the wreck before its eyes
+for 22 s (proof-wreck, 2026-12-21).
+
 Its deletion is the plugin's, never a script tick's: Codeware's
 `DeleteEntity` disposes of the entity at once on its caller's thread, and
 from a script tick beside the scene's detach phase the scene detached it

@@ -78,6 +78,9 @@ public class TandemCar {
   public let claimed: Bool;
   // Someone has sat in it here: its body is never deleted (engine-knowledge §13.6).
   public let seated: Bool;
+  // Its body is our copy a session left, standing in our world already
+  // (Reclaim): not dissolved in as it comes in sight.
+  public let reclaimed: Bool;
   // Proxies: where we last put it.
   public let x: Float;
   public let y: Float;
@@ -868,6 +871,9 @@ public class TandemTraffic {
       // A body kept because someone sat in it is still never deleted
       // (Retire; engine/vehicles.md §13.101): the mark follows the body.
       car.seated = EntityID.IsDefined(car.body);
+      if !car.seated {
+        this.Reclaim(car, at, turn);
+      }
       // Not into a car of our own that stands there (the same parked car or
       // wreck in both worlds): ours goes first, out of sight, and the
       // check below spawns the proxy then (two bodies in one place collide
@@ -985,6 +991,39 @@ public class TandemTraffic {
       }
     }
     return EntityID.FromHash(0ul);
+  }
+
+  // A body of ours a session left over (Leftovers.reds), of this car's
+  // record and within 5 m of where its owner says it stands: our copy of it
+  // from the session before (a wreck burnt here as there, a car someone sat
+  // in), taken back as its proxy body. Left over, it stood in its own way:
+  // OwnNear put the proxy off until it went, and a leftover goes only out
+  // of our sight (proof-wreck: a partner that came back had no body for the
+  // wreck before its eyes for 22 s, 2026-12-21). The body before, if any,
+  // deleted. True when taken.
+  private func Reclaim(car: ref<TandemCar>, at: Vector4, turn: Quaternion) -> Bool {
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(system) {
+      return false;
+    }
+    let id = system.Leftovers().TakeBack(car.record, at, 5.0);
+    let body = TandemTraffic.Body(this.m_game, id);
+    if !IsDefined(body) {
+      return false;
+    }
+    if EntityID.IsDefined(car.body) && car.body != id {
+      TandemEntities.Delete(car.body);
+    }
+    this.UnseatProxies(body);
+    TandemVehicles.Teleport(this.m_game, body, at, Quaternion.ToEulerAngles(turn));
+    car.body = id;
+    car.seated = true;
+    car.reclaimed = true;
+    car.ready = false;
+    car.wrecked = false;
+    car.goneSince = 0.0;
+    TandemNative.Log(s"street: vehicle \(car.id) takes back our body of it a session left (\(TandemNames.Of(car.record)))");
+    return true;
   }
 
   // A player (our V, a partner's puppet) sits in `body`: its seats read as
@@ -1669,7 +1708,7 @@ public class TandemTraffic {
           if !car.ready {
             car.ready = true;
             car.readyAt = this.m_now;
-            car.sightPending = !car.own;
+            car.sightPending = !car.own && !car.reclaimed;
             this.Show(car, body, true);
             car.signals = 0;
           }
@@ -1833,6 +1872,9 @@ public class TandemTraffic {
       car.goneSince = 0.0;
     } else if step == 2 {
       car.goneSince = this.m_now;
+    } else if this.Reclaim(car, Vector4(car.x, car.y, car.z, 1.0), TandemStreet.Orientation(car.id)) {
+      // Our copy of it a session left stands there: its body again.
+      car.goneSince = 0.0;
     } else if this.PutOff(car) {
       // Ours still stands there (see OnSpawn), or this moment's spawns
       // are spent: after it.
@@ -1865,6 +1907,7 @@ public class TandemTraffic {
     at.W = 1.0;
     car.body = TandemTraffic.SpawnProxy(car.record, car.appearance, at, TandemStreet.Orientation(car.id));
     car.ready = false;
+    car.reclaimed = false;
     car.wrecked = false;
     car.siren = false;
     car.seated = false;
