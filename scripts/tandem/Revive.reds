@@ -1186,6 +1186,7 @@ public class TandemRevive {
   private func Place(player: ref<PlayerPuppet>) -> Void {
     this.m_placeAt = 0.0;
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, this.m_placeTo, TandemYawAngles(this.m_placeYaw));
+    TandemLanding.Guard(this.m_game, this.m_placeTo, "a respawn");
     if this.m_placeRelease {
       this.m_placeRelease = false;
       this.Release(player);
@@ -1611,6 +1612,8 @@ public class TandemRevive {
         teleport.TeleportToNode(player, TandemNative.NodeRefOf(this.m_farMarker));
       } else {
         teleport.Teleport(player, this.m_farTo, TandemYawAngles(this.m_farYaw));
+        // The loading screen does not wait for the ground (Landing.reds).
+        TandemLanding.Guard(this.m_game, this.m_farTo, "a far respawn");
       }
       GameInstance.GetUISystem(this.m_game).NotifyFastTravelStart();
       this.m_farStage = 2;
