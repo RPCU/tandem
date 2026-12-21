@@ -2452,14 +2452,21 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           Hurt(8.f, false, nowUs, scene, out);
           Hit("v.shot-hit");
         } else if constexpr (std::is_same_v<E, events::TurretRefused>) {
-          // Another V holds it: our game lets go at once.
+          // Another V holds it: our game lets go at once. Not that one again
+          // a while, even when the refusal came after we left it (a lossy
+          // link's resend, a chaos hold of a second): chaos would claim it
+          // straight back (the referee's authority.turret-taken; sim-fuzz
+          // seed 1002, chaos/chaos, 2026-12-21).
+          if (e.busy.entity != 0 &&
+              (e.busy.entity != m_refusedTurret || nowUs >= m_refusedUntilUs)) {
+            m_refusedTurret = e.busy.entity;
+            m_refusedUntilUs = nowUs + 10 * kSecond;
+            m_turretAnswered = true; // the race, if it was one, is run
+            if (m_raceTurret && m_raceTurret->second == e.busy.entity)
+              m_raceTurret.reset();
+          }
           if (e.busy.entity == m_turret && m_turret != 0 && !m_turretRefused) {
             m_turretRefused = true;
-            // Not that one again a while: chaos would claim it straight back
-            // (the referee's authority.turret-taken).
-            m_refusedTurret = e.busy.entity;
-            m_turretAnswered = true; // the race, if it was one, is run
-            m_refusedUntilUs = nowUs + 10 * kSecond;
             Hit("v.turret-refused");
           }
         } else if constexpr (std::is_same_v<E, events::TrafficLeft>) {
