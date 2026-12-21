@@ -876,7 +876,13 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    shares; the others go out as ordinary shared NPCs, no twin, their deaths
    not in the ledger (the `placed entry shared` fallback: two live NPCs
    under one placed id broke the protocol, the referee's `ids.reused`,
-   coop-arrive 2026-11-29). Nothing the scripts read tells the NPCs of an
+   coop-arrive 2026-11-29). The id stays taken while the first is shared,
+   whoever runs it: one our game announced and handed over keeps it (a
+   host's npc 570 handed to a guest, its npc 582 then named under the same
+   id, seat-moves 2026-12-22); one another game announced and runs is its
+   twin, not taken (core `regions::PlacedHolder`; the endpoint refuses an
+   `NpcPlaced` it would break, and the script asks first,
+   `TandemRegions.PlacedTaken`). Nothing the scripts read tells the NPCs of an
    entry apart the same way in every game (the stub gives the spawner and
    the entry's name only).
 4. **Deaths across regions**: the ledger (§14), for placed NPCs, for the

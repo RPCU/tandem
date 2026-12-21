@@ -443,3 +443,30 @@ TEST_CASE(
   CHECK(regions::ClearOf({2.f, 0.f, 0.f}, 2, places));
   CHECK(regions::ClearOf({2.f, 0.f, 0.f}, 3, places));
 }
+
+TEST_CASE(
+    "a placed entity names one NPC of a game's world, whoever runs it now; a twin is not one") {
+  constexpr std::uint64_t entity = 0x19c952207186546dull;
+  constexpr proto::PlayerId host = 1, guest = 4;
+  const auto first = MakeNpcId(host, 570), second = MakeNpcId(host, 582);
+  const auto theirs = MakeNpcId(guest, 30);
+  // Nobody carries it: free, and the NPC asking never counts itself.
+  CHECK(PlacedHolder(entity, second, {}, host) == 0);
+  CHECK(PlacedHolder(entity, first, {{first, entity, host}}, host) == 0);
+  // One of ours carries it (one community entry, several NPCs): taken.
+  CHECK(PlacedHolder(entity, second, {{first, entity, host}}, host) == first);
+  // Handed over to the guest, still shared: still taken (seat-moves,
+  // 2026-12-22: npc 570 handed over, npc 582 named after it).
+  CHECK(PlacedHolder(entity, second, {{first, entity, guest}}, host) == first);
+  // The guest's own copy of the person (it announced it): a twin, which
+  // gives way once linked; ours is named.
+  CHECK(PlacedHolder(entity, second, {{theirs, entity, guest}}, host) == 0);
+  // The guest's copy handed to us: ours now, taken.
+  CHECK(PlacedHolder(entity, second, {{theirs, entity, host}}, host) == theirs);
+  // On the guest: the host's NPC handed to it is taken for its own new ones
+  // too; another entity, or none, never.
+  CHECK(PlacedHolder(entity, MakeNpcId(guest, 31), {{first, entity, guest}}, guest) == first);
+  CHECK(PlacedHolder(entity + 1, second, {{first, entity, host}}, host) == 0);
+  CHECK(PlacedHolder(0, second, {{first, 0, host}}, host) == 0);
+  CHECK(PlacedHolder(entity, second, {{first, entity, host}}, proto::kNoPlayer) == 0);
+}

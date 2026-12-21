@@ -114,6 +114,9 @@ public:
   void NotePlaced(const proto::NpcPlaced &placed);
   // The static entity an NPC's owner named for it (0: none).
   std::uint64_t PlacedOf(proto::NpcId npc);
+  // Another NPC still shared carries `entity`, run or announced by our game
+  // (regions::PlacedHolder): `npc` is not named under it.
+  bool PlacedTaken(proto::NpcId npc, std::uint64_t entity);
   void NoteDeath(const proto::NpcDeath &death);
   // Whose game ran the placed NPC of that entity when it died (0: it lives).
   proto::PlayerId DiedBy(std::uint64_t entity);

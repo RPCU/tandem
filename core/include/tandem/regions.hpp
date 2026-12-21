@@ -80,6 +80,23 @@ inline constexpr proto::PlayerId Announcer(proto::NpcId npc) {
   return (npc >> kNpcCounterBits) + 1;
 }
 
+// A placed entity (proto::NpcPlaced) a new NPC of ours would be named with
+// is taken while another NPC still shared carries it that our game runs or
+// that our game announced, whoever runs it now: one community entry spawns
+// several NPCs under one placed id, and one handed over keeps its id (two
+// live NPCs under one id, a host's npc 570 handed over and its npc 582 named
+// after it: the referee's ids.reused, seat-moves 2026-12-22). One another
+// game announced and runs is that game's copy of the person, a twin, which
+// gives way once their owners are linked (section 3): not taken. The NPC
+// that carries it (0: free); `npc` itself never counts.
+struct PlacedNpc {
+  proto::NpcId npc{};
+  std::uint64_t entity{};
+  proto::PlayerId owner{}; // as the session has it now
+};
+proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
+                          const std::vector<PlacedNpc> &shared, proto::PlayerId you);
+
 // A game's new epoch (proto::Epoch's reason) takes its NPCs out of its
 // world: the players left behind inherit those near them, the rest go
 // (Endpoint::InheritNpcsOf). Not a join, nor a game that stood still and is

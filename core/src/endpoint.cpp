@@ -3256,10 +3256,19 @@ void Endpoint::SendNpcSpawn(const proto::NpcSpawn &spawn) {
     SayNpc(early.mapped());
   }
   // ...and that it is placed in the world.
-  if (const auto early = m_npcPlacedEarly.extract(spawn.npc)) {
+  if (const auto early = m_npcPlacedEarly.extract(spawn.npc);
+      early && !PlacedTaken(early.mapped())) {
     m_npcPlaced[spawn.npc] = early.mapped();
     SayNpc(early.mapped());
   }
+}
+
+bool Endpoint::PlacedTaken(const proto::NpcPlaced &placed) const {
+  std::vector<regions::PlacedNpc> shared;
+  for (const auto &[npc, other] : m_npcPlaced)
+    if (other.entity == placed.entity && m_npcs.contains(npc))
+      shared.push_back({.npc = npc, .entity = other.entity, .owner = NpcOwnerOrAnnouncer(npc)});
+  return regions::PlacedHolder(placed.entity, placed.npc, shared, m_you) != 0;
 }
 
 void Endpoint::SendNpcStates(proto::NpcStates states, bool partial) {
@@ -6558,6 +6567,10 @@ bool Endpoint::SendCombat(proto::Message message) {
     if (const auto it = m_npcPlaced.find(placed->npc);
         it != m_npcPlaced.end() && it->second == *placed)
       return true; // said already
+    // Another NPC of our world carries it (one community entry, one handed
+    // over since): never two live NPCs under one entity.
+    if (PlacedTaken(*placed))
+      return false;
     m_npcPlaced[placed->npc] = *placed;
     SayNpc(message);
     return true;

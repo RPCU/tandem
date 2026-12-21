@@ -118,6 +118,9 @@ public native class TandemRegions extends IScriptable {
   // we show with our V there (`shown`: the ones we show now).
   public static native func Placed(npc: Uint32, entity: EntityID)
   public static native func PlacedOf(npc: Uint32) -> EntityID
+  // Another NPC still shared carries that entity, run or announced by our
+  // game, whoever runs it now (core regions::PlacedHolder).
+  public static native func PlacedTaken(npc: Uint32, entity: EntityID) -> Bool
   public static native func DiedBy(entity: EntityID) -> Uint32
   public static native func TakeDeaths() -> array<TandemDeath>
   public static native func DeathsNear(x: Float, y: Float, z: Float, radius: Float) -> Int32

@@ -4,6 +4,7 @@
 #include "log.hpp"
 
 #include "tandem/openworld.hpp"
+#include "tandem/regions.hpp"
 
 #include <algorithm>
 #include <format>
@@ -127,6 +128,16 @@ void Regions::NotePlaced(const proto::NpcPlaced &placed) {
   if (m_placed.size() >= 2048 && !m_placed.contains(placed.npc))
     m_placed.erase(m_placed.begin());
   m_placed[placed.npc] = placed.entity;
+}
+
+bool Regions::PlacedTaken(proto::NpcId npc, std::uint64_t entity) {
+  std::lock_guard _(m_lock);
+  std::vector<regions::PlacedNpc> shared;
+  for (const auto &[other, placed] : m_placed)
+    if (placed == entity)
+      if (const auto owner = m_owners.find(other); owner != m_owners.end())
+        shared.push_back({.npc = other, .entity = placed, .owner = owner->second});
+  return regions::PlacedHolder(entity, npc, shared, m_you) != 0;
 }
 
 std::uint64_t Regions::PlacedOf(proto::NpcId npc) {

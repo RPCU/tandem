@@ -268,6 +268,17 @@ std::vector<NullStep> NullAreas::Clear() {
   m_areas.clear();
   return steps;
 }
+proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
+                          const std::vector<PlacedNpc> &shared, proto::PlayerId you) {
+  if (entity == 0 || you == proto::kNoPlayer)
+    return 0;
+  for (const auto &other : shared)
+    if (other.npc != npc && other.entity == entity &&
+        (other.owner == you || Announcer(other.npc) == you))
+      return other.npc;
+  return 0;
+}
+
 std::uint32_t SeedCounter(std::uint32_t last, std::uint32_t floor) {
   return std::max(CounterOf(last), CounterOf(floor));
 }
