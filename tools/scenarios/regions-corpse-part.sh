@@ -1,5 +1,6 @@
 # As a guest: the host's NPC dies beside us and its body lies here; the host walks off past the link: the body goes from our game with the host's NPCs, and none lies there afterwards
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Not run in game (written 2026-12-13 with the core fix: sim-fuzz's "guest
 # shows a body its owner let go"). What it settles: that our game takes a
 # body's "gone" at a parting as it takes its owner's (the corpse despawned,

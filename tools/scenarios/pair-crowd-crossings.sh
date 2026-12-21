@@ -1,6 +1,7 @@
 # Two games: the partner, joined at kabuki-market deep inside our region, holds its own crowd back there for minutes (its managers running, their spawns held, its crowd cars taken out by their managers), then crosses out of our region and back again and again, and never crashes
 # shellcheck shell=bash disable=SC2317
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The 2026-11-29 crash (vehicles.md §13.192): the partner of pair-glass at
 # kabuki-market died in the crowd's walk 150 ms after its crowd spawners
 # went off, a teleport just before: a manager switched off kept an agent
