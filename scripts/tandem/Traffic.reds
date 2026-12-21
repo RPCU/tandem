@@ -1363,8 +1363,7 @@ public class TandemTraffic {
   }
 
   // (test, street crash) a parked car (nobody at its wheel, standing)
-  // thrown over on its side by a push under one flank: it lands on its roof
-  // or its side, and the game dents it its own way
+  // dropped on its roof: the game dents it its own way
   // (VehicleComponent.OnGridDestruction; proof-dents). Only one in our
   // view: one out of it is turned to by our V instead, and asked for again
   // (16777544 thrown out of our view left our world 5 s later, proof-dents
@@ -1383,19 +1382,25 @@ public class TandemTraffic {
       TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), out of our view: our V turns to it, not thrown (ask again)");
       return;
     }
-    let side = best.GetWorldRight();
+    // Upside down 3 m above where it stood (under an overpass at the test
+    // field: no higher) and pushed down at 12 m/s: about 14 m/s onto its
+    // roof, a contact that must deform it. The push sideways before only
+    // shoved it: 16777536 slid 11.7 m on its wheels, no dent (proof-dents
+    // 2026-12-21), where traffic's crashes and a mine's blast dented cars
+    // on both games (pair-partner-riders, pair-devices-mine).
     let mass = best.GetTotalMass();
+    let angles = Quaternion.ToEulerAngles(best.GetWorldOrientation());
+    angles.Roll = angles.Roll + 180.0;
+    let lifted = TandemVehicles.Teleport(this.m_game, best, Vector4(at.X, at.Y, at.Z + 3.0, 1.0), angles);
     let impulse = new PhysicalImpulseEvent();
     impulse.radius = 1.0;
-    impulse.worldPosition.X = at.X - side.X;
-    impulse.worldPosition.Y = at.Y - side.Y;
-    impulse.worldPosition.Z = at.Z + 0.3;
-    impulse.worldImpulse.X = side.X * 6.0 * mass;
-    impulse.worldImpulse.Y = side.Y * 6.0 * mass;
-    impulse.worldImpulse.Z = 8.0 * mass;
+    impulse.worldPosition.X = at.X;
+    impulse.worldPosition.Y = at.Y;
+    impulse.worldPosition.Z = at.Z + 3.0;
+    impulse.worldImpulse.Z = -12.0 * mass;
     best.PhysicsWakeUp();
     best.QueueEvent(impulse);
-    TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) (\(best.IsVehicleParked() ? "parked by the crowd" : "not the crowd's parked")), in our view: thrown over");
+    TandemNative.Log(s"street crash: car \(car.id) \(TandemNames.Of(best.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) (\(best.IsVehicleParked() ? "parked by the crowd" : "not the crowd's parked")), in our view: dropped on its roof from 3 m at 12 m/s\(lifted ? "" : " (not lifted: its physics not ready, pushed down where it stands)")");
   }
 
   // (test, street blow) why a shared car is not one to blow up: 0 it is

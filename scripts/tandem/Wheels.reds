@@ -560,6 +560,15 @@ public class TandemWheelsSync {
     let named = this.RefOf(news.vehicle, system);
     let apart = TandemWheels.GridApart(named, news.cells);
     let step = TandemWheels.DentStep(named, this.m_you, IsNameValid(news.part), apart);
+    // The engine's own report, raw (a line per report: debug): whether a
+    // contact deformed the body at all, apart from what the session keeps
+    // of it (proof-dents: dents 0 after a shove; a dent the engine reports
+    // and the session keeps at 0 would be ours to fix).
+    let sum = 0.0;
+    for cell in news.cells {
+      sum += cell;
+    }
+    TandemNative.LogDebug(s"wheels: grid report of vehicle \(named) (\(TandemNames.Of(news.vehicle.GetRecordID()))): cells \(sum), part \(NameToString(news.part)), \(apart) off the session's, step \(step)");
     if step == 1 {
       TandemWheels.NoteGrid(named, news.cells);
       this.DentsToSay(named);
