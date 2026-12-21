@@ -202,6 +202,9 @@ struct TandemRegions : Red::IScriptable {
   // Who runs an NPC of the session (0: not one of them), and the players
   // whose region meets ours.
   static std::uint32_t OwnerOf(std::uint32_t npc) { return Regions::Get().OwnerOf(npc); }
+  // The player whose game announced an NPC (its id's top bits: the host's
+  // ids are 1's), whoever runs it now.
+  static std::uint32_t Announcer(std::uint32_t npc) { return regions::Announcer(npc); }
   static bool IsLinked(std::uint32_t player) { return Regions::Get().IsLinked(player); }
   static Red::DynArray<std::uint32_t> Linked() {
     Red::DynArray<std::uint32_t> out;
@@ -472,6 +475,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(EffectsOf);
   RTTI_METHOD(NewNpcId);
   RTTI_METHOD(OwnerOf);
+  RTTI_METHOD(Announcer);
   RTTI_METHOD(IsLinked);
   RTTI_METHOD(Linked);
   RTTI_METHOD(IsApart);
