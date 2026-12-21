@@ -41,6 +41,11 @@ public class TandemTestReset {
   private let m_watchTick: Float;
   private let m_watchStill: Float;
   private let m_watchTicks: Int32;
+  // The teleport command's spot, held while the world streams under it
+  // (Hold): until when, and how many times our V was put back.
+  private let m_holdTo: Vector4;
+  private let m_holdUntil: Float;
+  private let m_holdTries: Int32;
   // At the field already when the reset's teleport came: nothing to stream.
   private let m_wasNear: Bool;
   // A game with no session: step 1 only, then Solo (StartSolo).
@@ -396,12 +401,37 @@ public class TandemTestReset {
     }
   }
 
+  // (test) The teleport command's spot held for 30 s: a teleport from far
+  // off lands before the ground streams in. On the way back from Cerberus's
+  // killroom, our V fell under the street, -101 m at the spot's x, y, and
+  // the game's rescue put it back where it had last stood: the killroom
+  // (boss-cerberus 2026-12-21 16:33). Fallen more than 45 m under the spot
+  // (more than any drop tools/scenario.sh takes for a landing), within
+  // 10 m of it, our V is put back on it, 5 times at most.
+  public func Hold(to: Vector4, now: Float) -> Void {
+    this.m_holdTo = to;
+    this.m_holdUntil = now + 30.0;
+    this.m_holdTries = 0;
+  }
+
+  private func KeepHeld(player: ref<PlayerPuppet>, at: Vector4, now: Float) -> Void {
+    let dx = at.X - this.m_holdTo.X;
+    let dy = at.Y - this.m_holdTo.Y;
+    if now > this.m_holdUntil || this.m_holdTries >= 5 || at.Z > this.m_holdTo.Z - 45.0 || dx * dx + dy * dy > 100.0 {
+      return;
+    }
+    this.m_holdTries += 1;
+    GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, this.m_holdTo, TandemYawAngles(player.GetWorldYaw()));
+    TandemNative.Log(s"teleport: our V fell to \(FloatToStringPrec(at.Z, 1)) under the spot before the ground streamed: put back (\(this.m_holdTries) of 5)");
+  }
+
   public func Settle(now: Float) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       return;
     }
     let at = player.GetWorldPosition();
+    this.KeepHeld(player, at, now);
     // A jump (a teleport, a goto) or a gap between ticks (a loading
     // screen): the world around our V streams in from now.
     let jumped = Vector4.Distance(at, this.m_watchLast) > 5.0;

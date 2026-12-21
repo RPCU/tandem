@@ -256,7 +256,9 @@ and `-partner`). `BOSS_RECORD` overrides each scenario's record;
 partner's proxy, `BOSS_CAMO` (Cerberus) a cloaked partner seen cloaked,
 `BOSS_SCRIPTED_KILL` (Cerberus) its scripted kill done to the partner's V
 on its own game (the partner's V settled in the killroom before it is sent
-back: sent during the loading screen, it fell under the street). Cerberus is not fought (§13.241): `BOSS_GRAB` replaces
+back, and the teleport holds the return spot while the street streams in:
+either way it fell under the street and the game put it back in the
+killroom or where it had stood). Cerberus is not fought (§13.241): `BOSS_GRAB` replaces
 the ordinary hits with its grab, whose blow lands on the partner's game
 and puts that V out and up (read from the fight's start: it grabs in the
 first seconds), before the AI event and the cloak; `BOSS_CAMO` also waits

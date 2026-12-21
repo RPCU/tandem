@@ -235,7 +235,13 @@ screen came): `teleport: settled at X Y Z after N s`
 1 s over 4 ticks or more (a frame each in a session; solo the tick runs every 0.25 s) with no gap between ticks (a gap over 0.5 s is a
 loading screen or a hitch: the world was not running). The teleport
 command and `test query settle` arm it, and so does any jump of more than
-5 m in a tick or a gap, once the test reset ran. There is no engine signal
+5 m in a tick or a gap, once the test reset ran. The teleport command also
+holds its spot for 30 s: when our V falls more than 45 m under the spot
+(within 10 m of it) because the ground had not streamed in yet, it is put
+back on the spot, 5 times at most (`teleport: our V fell to Z under the
+spot …: put back`). The way back from Cerberus's killroom fell to -101,
+and the game's rescue put V back in the killroom (boss-cerberus
+2026-12-21). There is no engine signal
 for the streaming's end: a body that stopped falling with the world
 running is the one used (was: the position asked every 1.5 s, then a fixed
 3 s, and 5 s more after a loading screen). Our V's position is set before
