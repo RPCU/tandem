@@ -106,6 +106,16 @@ taken)`, and no NPC was within 60 m of V when the command ran (the
   0x1402694dc) reads that map first, else the group relation. So one call
   on a proxy's agent towards our V also sets our V's towards the proxy.
   Read from the decompiled code, not run. [2.5-untested]
+- **Vanilla never sets V's side back by script** (2.51 scripts,
+  2026-12-21): a hit reaction (`TryChangingAttitudeToHostile(ownerPuppet,
+instigator)`, `final-2.51.reds:150967`, its group set `:154907`; a
+  device-controlled V, `ChangeAttitudeToHostile`, `:150972`) and a
+  behaviour's provoke (`:154932`, `:461856`) each make one call from the
+  NPC's side; no script calls the reverse. V
+  ends hostile back only through the per-pair setter above. Whether it
+  does (the two readings of a pair after one call) is said by each shot at
+  a puppet aimed to miss (`TandemShots.MissLine`: its attitude to the
+  puppet, the puppet's to it). [2.5-untested]
 - Since then: a puppet is put in its group first, then gets
   `SetAttitudeRelation` from it to every group seen (reaching the agents
   around), and every 2 s each NPC within 60 m of V or a puppet gets its
