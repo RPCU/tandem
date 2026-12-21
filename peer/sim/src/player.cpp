@@ -1202,30 +1202,16 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
       task.step = -1;
     }
     // At the wheel: now and then a street race, someone near to race. The
-    // car run's host drives 60 m out of the street's fights (away from the
-    // NPCs near), then waits 20 s for its partner's car (a bump lets it go).
+    // car run's host waits there 20 s for its partner's car, a bump letting
+    // it go. (Driven away, the street's cars near its partner would be its
+    // partner's: a steal of one claims nothing of ours.)
     if (task.step == -1 && m_carRun) {
-      p::Vec3 sum{};
-      int near = 0;
-      for (const auto &[id, seen] : scene.npcs)
-        if (seen.live && !seen.dead && Distance(seen.position, m_car->position) < 60.f) {
-          sum = sum + seen.position;
-          ++near;
-        }
-      float yaw = m_car->yaw;
-      if (near > 0)
-        yaw = YawTo(sum * (1.f / static_cast<float>(near)), m_car->position);
-      m_goalAt = m_car->position + Forward(yaw) * 60.f;
+      m_brakedUntilUs = nowUs + 20 * kSecond;
       task.step = 5;
-      task.nextUs = nowUs + 8 * kSecond;
     } else if (task.step == -1 && m_random.Chance(0.35)) {
       StartRace(nowUs, scene, out);
     }
-    if (task.step == 5 && (Distance(m_car->position, m_goalAt) < 6.f || nowUs >= task.nextUs)) {
-      m_brakedUntilUs = nowUs + 20 * kSecond;
-      task.step = 6;
-    }
-    if (task.step >= 5)
+    if (task.step == 5)
       break;
     if (task.step < 0 || Distance(m_car->position, m_goalAt) < 6.f) {
       task.step = 0;
@@ -1243,7 +1229,14 @@ void SimV::Work(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
   }
   case Goal::Steal: {
     if (task.step == 0) {
-      // To the car, then in: its owner's game decides who was first.
+      // To the car, then in: its owner's game decides who was first. (One
+      // that became ours on the way: the car run takes another.)
+      if (const auto mine = scene.traffic.find(static_cast<proto::TrafficId>(task.entity));
+          m_carRun && mine != scene.traffic.end() && mine->second.ours) {
+        const auto *other = NearCar(scene, 90.f);
+        task.entity = other ? other->id : 0;
+        m_stolenRecord = other ? other->record : 0;
+      }
       const auto it = scene.traffic.find(static_cast<proto::TrafficId>(task.entity));
       if (it == scene.traffic.end() || (it->second.flags & p::kTrafficDestroyed)) {
         end();
