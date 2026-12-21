@@ -96,13 +96,29 @@ expect 'wheels: draw in seat_front_left of vehicle [0-9]+ ' 5
 expect 'wheels: our weapons in vehicle [0-9]+: mode 1 ' 10
 expect_partner "wheels: player 1's weapons in vehicle [0-9]+: mode 1 " 10
 # A ganger hostile to our V: ours to run, our V's shots ours to decide.
-cmd npc hostile in sight
-expect 'npc hostile: in sight at ' 5
-expect 'npc hostile: .* spawning \(true\)' 10
-pause 2 # settle: the ganger spawned before its stats are changed
-cmd npc hostile open
-expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
-expect 'npc hostile: combat target ' 30
+# Its spot in sight may be on the street, where traffic can run it down
+# before the pilot starts: it was bumped, ragdolled and dead 4 s after it
+# spawned (no killer), and "combat target none" had passed the old
+# pattern, so the pilot found no hostile (2026-12-21 13:55). Then another
+# one, 3 at most.
+driver_ganger=''
+for try in 1 2 3; do
+  mark
+  cmd npc hostile in sight
+  expect 'npc hostile: in sight at ' 5
+  expect 'npc hostile: .* spawning \(true\)' 10
+  pause 2 # settle: the ganger spawned before its stats are changed
+  cmd npc hostile open
+  expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
+  expect "npc hostile: combat target (our V|player [0-9]+'s puppet)" 30
+  if ! since | has -E 'npcs: [0-9]+ (died|lies defeated)'; then
+    driver_ganger=1
+    break
+  fi
+  note "the driver's ganger ($try) is down before the pilot: $(since | grep -oE 'npcs: [0-9]+ (died|lies defeated)[^,]*' | tail -1)"
+  cmd npc hostile clear
+done
+[ -n "$driver_ganger" ] || fail "the driver's ganger was down before the pilot 3 times"
 $game pilot run tools/pilot/routines/shoot-seated.pilot >"$out/pilot-ours.log" 2>&1 &
 shooter=$!
 pause 4 # settle: our V's first bursts out of the window before the screenshots (no line says it leans out)

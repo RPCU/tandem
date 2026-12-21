@@ -57,7 +57,9 @@ expect 'npc hostile: .* spawning \(true\)' 10
 pause 2 # settle: the ganger spawned before its stats are changed
 cmd npc hostile open
 expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
-expect 'npc hostile: combat target ' 30
+# Fighting a V, not "combat target none" (pair-car-gunfight 2026-12-21
+# 13:55: a ganger traffic ran down passed it).
+expect "npc hostile: combat target (our V|player [0-9]+'s puppet)" 30
 $game pilot run tools/pilot/routines/shoot-seated.pilot >"$out/pilot-ours.log" 2>&1 &
 shooter=$!
 pause 4 # settle: our V's first bursts out of the window before the screenshots (no line says it leans out)
