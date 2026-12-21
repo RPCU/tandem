@@ -124,9 +124,18 @@ public class TandemTestReset {
     if IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vitals) != 0 {
       return "our V is not alive (down or dying)";
     }
-    let health = GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
+    let pools = GameInstance.GetStatPoolsSystem(game);
+    let id = Cast<StatsObjectID>(player.GetEntityID());
+    let health = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, true);
     if health < 99.0 {
       return s"our V's health \(RoundF(health)) % after its heal";
+    }
+    // A maximum of 0 reads as 100 % (boss-cerberus 2026-12-21: the grab's
+    // Health x0 left on a V that got up, 0 points under a full bar).
+    let most = pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Health);
+    let points = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, false);
+    if most <= 0.0 || points <= 0.0 {
+      return s"our V's health \(points) points of \(most) after its heal";
     }
     return "";
   }
@@ -155,6 +164,10 @@ public class TandemTestReset {
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
       TandemGodMode.Set(system.GetGameInstance(), player, 0);
+      let shed = TandemGrabs.ShedVictimEffects(player);
+      if shed > 0 {
+        TandemNative.Log(s"test reset: \(shed) boss grab effect(s) off our V (solo)");
+      }
       let pools = GameInstance.GetStatPoolsSystem(system.GetGameInstance());
       let health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
       let points = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, false);
@@ -627,6 +640,10 @@ public class TandemTestReset {
     if GameInstance.GetTimeSystem(this.m_game).IsTimeDilationActive() {
       ArrayPush(this.m_left, "time dilated");
     }
+    let shed = TandemGrabs.ShedVictimEffects(player);
+    if shed > 0 {
+      TandemNative.Log(s"test reset: \(shed) boss grab effect(s) off our V");
+    }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     let health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
     // A V downed when the reset began stood up at its revive's health
@@ -638,6 +655,9 @@ public class TandemTestReset {
     }
     if health < 99.0 {
       ArrayPush(this.m_left, s"health \(RoundF(health)) %");
+    }
+    if pools.GetStatPoolMaxPointValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health) <= 0.0 {
+      ArrayPush(this.m_left, "a maximum health of 0");
     }
     let deleting = TandemWheels.VehiclesWaiting();
     if deleting > 0 {
