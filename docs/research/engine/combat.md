@@ -2485,3 +2485,33 @@ at puppet`, 1.3 m off), landed on its capsule and was handed
   the grab's other effects (`TandemGrabs.ShedVictimEffects`); a reset
   with it still on fails. [2.51-offline] the records, [2.5-untested] the
   workspot rule
+
+### 13.431 A dismemberment request names ragdoll bodies, and the engine picks the wound that cuts them (2026-12-21, the 2.50 exe decompiled with `tools/re/decompile`, RED4ext.SDK `DismBodyPart.hpp`, the RTTI dump; pair-arms' logs of 2026-12-21 13:31; not run)
+
+- `gameDismBodyPart` is a mask of `physicsRagdollBodyPartE` bits: `HEAD`
+  1, `LEFT_ARM` 14 (upper arm 2, forearm 4, hand 8), `RIGHT_ARM` 112,
+  `LEFT_LEG` 896, `RIGHT_LEG` 7168, `BODY` 8192; `gameDismWoundType`
+  `CLEAN` 1, `COARSE` 2, `HOLE` 64. The thrown body's 7168 above is
+  `RIGHT_LEG`, one limb. [2.5-untested]
+- `DismembermentComponent.DoDismemberment` (native `0x14183eef0`,
+  registered at `0x14141d5c0`; the RTTI dump shows no handler for it)
+  makes a request {wound -1, part, wound type, strength, critical, debris
+  path, debris strength} and queues it on the entity's dismemberment
+  state (`0x14260d6f4`, `0x14164d9e4`): 4 pending at most, a part already
+  pending dropped, a wound type outside the three dropped. Wound -1 leaves
+  the wound to the engine: an appearance's wounds
+  (`entdismembermentWoundResource`: name, wound type, `BodyPart` a
+  `physicsRagdollBodyPartE` mask, a cull object naming a ragdoll body
+  index) may cut a limb at more than one joint, and which one a request
+  gets is decided where the queue is processed (not found). No script
+  call names a wound. [native]
+- `GetDismemberedLimbCount` (`0x141301ca0`) counts the bits of the
+  entity's dismembered mask (its state's +0x378, read by `0x141301da0`)
+  in its flesh and cyber masks: ragdoll bodies, not limbs. [2.5-untested]
+- For co-op: `NpcWound` carries the limb and the wound type, and a copy
+  asks for the same; that both engines cut it at the same joint is
+  unproven. pair-arms' partner (2026-12-21 13:31) laid a ganger's copy of
+  20 bodies against its owner's 22, the kill before its logs began. Both
+  games now log the bodies a cut took (`outcomes: proxy N's body cut as
+its owner's`, `corpse: npc N at rest`, the `corpse pose` fallback).
+  [2.5-untested]

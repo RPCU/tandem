@@ -503,8 +503,9 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
 - A dismembered copy has fewer bodies: every corpse sent in the logs had
   22 (37 reads, 14 runs: gangers, police, bosses) and 25 copies were laid,
   but pair-arms' partner (round 15, `anya-t3`
-  `.cache/scenarios/pair-arms-133144-on-a`, 23 `NpcWound` in its minute)
-  had a ganger's copy of 20 against its owner's 22. The body-part enum
+  `.cache/scenarios/pair-arms-133144-on-a`, an `NpcWound` in its traffic
+  table) had a ganger's copy of 20 against its owner's 22 (who cut what:
+  §13.431). The body-part enum
   (`physicsRagdollBodyPartE`: upper, lower and palm of each arm, upper,
   lower and foot of each leg, head, body) and a rig's ragdoll description
   (`animRig.ragdollDesc`: each body's part and parent body) make a lower
