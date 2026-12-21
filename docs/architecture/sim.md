@@ -298,11 +298,12 @@ each crosses within a short seed: a hostile V, from whatever it does on
 foot, once a session shoots its partner's car within 40 m (a tyre of one
 driven, a window of one parked), quickhacks it driven (`VehicleHack`) and
 a world car within 40 m (`TrafficHack`); a guest that likes riding takes
-its first ride once its partner is at the wheel within 25 m and asks the
-gunner seat (`GunnerRequest`, `GunnerAim`); the car run is a speedrunner's
+its first ride, from a pick or from following or wandering, once its
+partner is at the wheel within 25 m, and asks the gunner seat
+(`GunnerRequest`, `GunnerAim`); the car run is a speedrunner's
 first pick once its partner is within 60 m (till then it wanders near,
-twelve times at most): the host drives its car and waits 20 s at the
-wheel, a bump letting it go; a guest sprints under optical camo to a car
+twelve times at most): the host gets in its car, out beside it at once,
+and waits 20 s at the wheel, a bump letting it go; a guest sprints under optical camo to a car
 of the host's street within 90 m, steals it (`TrafficClaim`) and drives it
 into the host's at 16 m/s, slowing in a tight turn (`VehicleBump`). A
 speedrunner downed and not revived within 8 s is out. A
