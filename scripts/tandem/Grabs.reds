@@ -41,6 +41,12 @@ public class TandemGrabs {
   // V is in its half (any workspot), until m_watchUntil.
   private let m_watchNpc: Uint32;
   private let m_watchUntil: Float;
+  // The grab that holds our V (its NPC, since when), until V leaves its
+  // workspot: how it let V go is said (boss-grab-owner 2026-12-21: no blow
+  // came on our game, and our V was left down at 0 health for the next
+  // scenarios).
+  private let m_pairNpc: Uint32;
+  private let m_pairSince: Float;
 
   public static func HeldSlots() -> Int32 {
     return 8;
@@ -339,13 +345,29 @@ public class TandemGrabs {
     this.m_watchUntil = now + TandemGrabs.WatchSeconds();
   }
 
+  // Our V out of the pair a grab held it in: its health and life then.
+  private func LetGo(now: Float) -> Void {
+    let player = GetPlayer(this.m_game);
+    if this.m_pairNpc == 0u || !IsDefined(player) || GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(player) {
+      return;
+    }
+    let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
+    let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    let vitals = IsDefined(psm) ? psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vitals) : -1;
+    TandemNative.Log(s"grabs: npc \(this.m_pairNpc)'s pair let our V go after \(FloatToStringPrec(now - this.m_pairSince, 1)) s: health \(RoundF(health)) %, vitals \(vitals), dead \(player.IsDead())");
+    this.m_pairNpc = 0u;
+  }
+
   private func Watched(now: Float) -> Void {
+    this.LetGo(now);
     if this.m_watchNpc == 0u {
       return;
     }
     let player = GetPlayer(this.m_game);
     if IsDefined(player) && GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(player) {
       TandemNative.Log(s"grabs: npc \(this.m_watchNpc)'s grab, decided on its owner's game, holds our V");
+      this.m_pairNpc = this.m_watchNpc;
+      this.m_pairSince = now;
       this.m_watchNpc = 0u;
       return;
     }

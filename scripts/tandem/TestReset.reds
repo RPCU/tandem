@@ -110,6 +110,27 @@ public class TandemTestReset {
     }
   }
 
+  // What keeps our V from a test once Solo healed it ("": nothing): dead,
+  // not alive (down or dying: PlayerStateMachine.Vitals), or its health not
+  // back.
+  private static func Unwell(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    if !IsDefined(player) {
+      return "";
+    }
+    if player.IsDead() {
+      return "our V is dead";
+    }
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    if IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vitals) != 0 {
+      return "our V is not alive (down or dying)";
+    }
+    let health = GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
+    if health < 99.0 {
+      return s"our V's health \(RoundF(health)) % after its heal";
+    }
+    return "";
+  }
+
   // The rest of a game with no session's reset, our V out of its seat
   // (StartSolo): `stuck` says what it could not leave ("" when on foot).
   // of ours to put back, but a session chosen in game that ended (a dry
@@ -163,8 +184,15 @@ public class TandemTestReset {
       }
     }
     let still = kept > 0 ? s", \(kept) car(s) of ours kept: occupied" : "";
-    if NotEquals(stuck, "") {
-      TandemNative.Log(s"test reset: failed (solo: \(stuck)\(still))");
+    // Checked as the session's reset checks its V (Verify): a partner game
+    // whose V a boss's grab left down at 0 health was healed in vain and
+    // said ready, and every pair after it fought with a V on the ground
+    // (pair-arms, pair-blade-deflect, pair-car-gunfight, pair-combat-target:
+    // 0 -> 0, 2026-12-21 sweep after boss-grab-owner).
+    let unwell = TandemTestReset.Unwell(system.GetGameInstance(), player);
+    if NotEquals(stuck, "") || NotEquals(unwell, "") {
+      let why = NotEquals(stuck, "") ? stuck : unwell;
+      TandemNative.Log(s"test reset: failed (solo: \(why)\(still))");
       return;
     }
     let line = s"test reset: ready (solo: nothing to reset\(still))";

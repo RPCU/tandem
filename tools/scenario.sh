@@ -1615,6 +1615,20 @@ partner_join() {
   done
   output=$(pgame test-reset 2>&1) || status=$?
   echo "  partner: ${output:-test reset: no answer}"
+  # Its V dead, down or not healed (TestReset.reds Unwell), or kept in a
+  # seat or a workspot: a new load brings it back. A boss's grab left the
+  # partner's V down at 0 health and its reset said ready: the next four
+  # pairs fought with a V on the ground (2026-12-21). Stopped, started
+  # again, reset again.
+  if [[ $output == *'test reset: failed (solo: '* ]]; then
+    echo "  harness: the partner's reset failed: the partner stopped, started again"
+    pgame stop >/dev/null 2>&1 || true
+    status=0
+    # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
+    pgame ensure off ${PARTNER_KEYS:-} >/dev/null 2>&1 || fail "the partner game ($partner) did not start again"
+    output=$(pgame test-reset 2>&1) || status=$?
+    echo "  partner: ${output:-test reset: no answer}"
+  fi
   [ "$status" = 0 ] || fail "the partner game is not in its test state"
   pmark
   partnered=1
