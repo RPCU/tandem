@@ -82,6 +82,16 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_heldEarly: Bool;
   // This world was loaded for the join (HoldEarly): its save is our own world.
   private let m_loadedForJoin: Bool;
+  // A new V's opening watched (WatchOpening): since when (sim time; 0: not
+  // watched), whether it has held our V yet, since when our V is free (0:
+  // held), past its bound (the arrival given up), the player told, and the
+  // events of a join over before it ended dropped (EndOpening).
+  private let m_openingSince: Float;
+  private let m_openingHeld: Bool;
+  private let m_openingFreeSince: Float;
+  private let m_openingLong: Bool;
+  private let m_openingTold: Bool;
+  private let m_openingDrop: Bool;
   private let m_touched: array<Uint32>;
   private let m_touchedBefore: array<Int32>;
   private let m_ownTracked: Uint32;
@@ -340,7 +350,11 @@ public class TandemStorySystem extends ScriptableSystem {
     // A join the co-op menu chose: our own story waits from the load.
     let chosen = TandemNative.SessionStatus();
     if TandemStory.HoldsEarly(this.m_you, chosen.role, TandemNative.Arriving()) {
-      this.HoldEarly();
+      if TandemStorySystem.NewV(this.GetGameInstance()) {
+        this.WatchOpening();
+      } else {
+        this.HoldEarly();
+      }
     }
     this.Schedule();
   }
@@ -390,18 +404,138 @@ public class TandemStorySystem extends ScriptableSystem {
   // lose the signals held). The welcome keeps both (GuestJoin); a session
   // that ends before it gives them back (ReleaseEarly).
   private func HoldEarly() -> Void {
+    if this.HoldOwn() {
+      TandemNative.Log("quest: own quests held from the load, until the host's welcome (a join of the co-op menu)");
+    }
+  }
+
+  // Our own story frozen and saving locked until the welcome (GuestJoin)
+  // or a session's end before it (ReleaseEarly). False: not frozen.
+  private func HoldOwn() -> Bool {
+    this.LockSaves();
+    this.m_loadedForJoin = true;
     if this.m_frozen || !TandemStory.FreezeAvailable() || !TandemStory.Freeze(true) {
-      return;
+      return false;
     }
     this.m_frozen = true;
     this.m_heldEarly = true;
-    this.m_loadedForJoin = true;
+    return true;
+  }
+
+  private func LockSaves() -> Void {
     if !this.m_saveLocked {
       this.m_saveLocked = true;
       SaveLocksManager.RequestSaveLockAdd(this.GetGameInstance(), n"tandem");
       GameInstance.GetAutoSaveSystem(this.GetGameInstance()).InvalidateAutoSaveRequests();
     }
-    TandemNative.Log("quest: own quests held from the load, until the host's welcome (a join of the co-op menu)");
+  }
+
+  // A new V: its playthrough not a minute old at the load (a save of the
+  // prologue's first minute too).
+  public static func NewV(game: GameInstance) -> Bool {
+    return EngineTime.ToFloat(GameInstance.GetPlaythroughTime(game)) < 60.0;
+  }
+
+  // A new V joins from the co-op menu: its lifepath's opening (q000's
+  // switch, then q000_nomad, _kid or _corpo: their scene, its fade-in, the
+  // tier going down) begins only after the load. Frozen from the load, the
+  // switch's loop waited for ever on its 200 ms pause (node 221), the
+  // opening never began: a black screen at tier 5, the arrival given up
+  // (coop-new-guest 2026-12-22, all three lifepaths). Frozen at the first
+  // tier change, it would stop half way (tier 3 until a choice). So the
+  // opening runs untouched until it lets our V go (OpeningTick), saving
+  // locked from the load; the session's story (the host's journal, facts,
+  // restrictions: its events wait in the plugin's queue) and the arrival
+  // (Travel.reds OpeningHolds) wait for it.
+  private func WatchOpening() -> Void {
+    this.LockSaves();
+    this.m_loadedForJoin = true;
+    this.m_openingSince = MaxF(this.Now(), 0.001);
+    this.m_openingHeld = false;
+    this.m_openingFreeSince = 0.0;
+    TandemNative.Log("quest: a new V joins: its opening plays first, own quests held once it lets our V go (saving locked from the load)");
+  }
+
+  // The arrival waits for it (Travel.reds), its time not counted, until its
+  // bound (OpeningTick).
+  public func OpeningHolds() -> Bool {
+    return this.m_openingSince > 0.0 && !this.m_openingLong;
+  }
+
+  // script logic: a new V's opening watched each tick (engine reads beside
+  // a rule of a few tests); kept in script for 0.4.0 (a DLL would cost a
+  // build and the reruns), a core rule with its doctest after the release.
+  // True while it runs: no session event taken, no story joined. It lets
+  // our V go when our V is free (scene tier 1 or 2, no workspot, no car:
+  // the nomad's drive, the screen back) for 2 s after it held our V; no sign of it in 30 s (never held):
+  // held all the same. Past 10 min with our V still held: the arrival
+  // given up, the player told, the watch goes on (never a black screen for
+  // ever: the opening plays on, the marker and Join as after any arrival
+  // given up). Our join over first: no hold, saving unlocked.
+  private func OpeningTick() -> Bool {
+    if this.m_openingSince <= 0.0 {
+      return false;
+    }
+    let game = this.GetGameInstance();
+    let now = this.Now();
+    let status = TandemNative.SessionStatus();
+    if !TandemStory.JoinGoesOn(status.role, status.state) {
+      this.EndOpening(false, "our join is over");
+      return false;
+    }
+    let host = TandemNative.You() != 0u ? status.host : 0u;
+    if host != 0u && !this.m_openingTold {
+      this.m_openingTold = true;
+      this.Notice("Session-OpeningFirst", this.NameOf(host));
+    }
+    let player = GetPlayer(game);
+    let tier = IsDefined(player) ? PlayerPuppet.GetSceneTier(player) : 5;
+    let held = tier >= 3 || !IsDefined(player) || TandemTravel.Seated(game, player) || VehicleComponent.IsMountedToVehicle(game, player) || TandemPartyHud.GameCovers(game);
+    if held {
+      if !this.m_openingHeld {
+        TandemNative.Log(s"quest: the new V's opening holds our V (tier \(tier))");
+      }
+      this.m_openingHeld = true;
+      this.m_openingFreeSince = 0.0;
+    } else if this.m_openingFreeSince <= 0.0 {
+      this.m_openingFreeSince = MaxF(now, 0.001);
+    }
+    let free = !held && now - this.m_openingFreeSince >= 2.0;
+    let seconds = RoundF(now - this.m_openingSince);
+    if free && (this.m_openingHeld || seconds >= 30) {
+      this.EndOpening(true, this.m_openingHeld ? s"it let our V go in \(seconds) s" : "no sign of it in 30 s");
+      return false;
+    }
+    if held && !this.m_openingLong && seconds >= 600 {
+      this.m_openingLong = true;
+      TandemNative.Log("quest: the new V's opening holds our V past 10 min: the arrival given up, the story joined once it lets our V go");
+      if host != 0u {
+        this.Notice("Session-OpeningGoesOn", this.NameOf(host));
+        let system = TandemSystem.Of(game);
+        if IsDefined(system) && IsDefined(system.Travel()) {
+          system.Travel().GiveUpArrival("our V's opening goes on");
+        }
+      }
+    }
+    return true;
+  }
+
+  // The watch over: our story held and the session's joined (the events
+  // waiting taken this tick, the arrival free to go), or our join over
+  // (its events dropped but its end, saving unlocked: nothing was held).
+  private func EndOpening(hold: Bool, why: String) -> Void {
+    this.m_openingSince = 0.0;
+    if hold {
+      let held = (this.HoldOwn() || this.m_frozen) ? "frozen" : "not frozen: no freeze";
+      TandemNative.Log(s"quest: the new V's opening: \(why): own quests held (\(held)), the session's story joined");
+      return;
+    }
+    this.m_openingDrop = true;
+    if this.m_saveLocked && !this.m_frozen {
+      this.m_saveLocked = false;
+      SaveLocksManager.RequestSaveLockRemove(this.GetGameInstance(), n"tandem");
+    }
+    TandemNative.Log(s"quest: the new V's opening watched no more: \(why), its own story untouched");
   }
 
   private func ReleaseEarly() -> Void {
@@ -486,7 +620,11 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.m_playing = TandemStory.Playing(this.m_playing, this.Now(), this.m_attachedAt);
-    this.HandleEvents();
+    // A new V's opening first: the session's events wait for it.
+    if !this.OpeningTick() {
+      this.HandleEvents();
+      this.m_openingDrop = false;
+    }
     let solo = TandemStory.Solo(this.m_you, this.m_playing);
     this.RecordStory();
     // The host's world and our V's record (HostWorld.reds, VRecord.reds):
@@ -844,7 +982,8 @@ public class TandemStorySystem extends ScriptableSystem {
 
   private func HandleEvents() -> Void {
     for event in TandemStory.TakeEvents() {
-      switch event.kind {
+      // A join over in a new V's opening: only its end (EndOpening).
+      switch this.m_openingDrop && event.kind != 2 ? -1 : event.kind {
         case 1:
           this.m_you = event.player;
           this.m_host = event.hash;

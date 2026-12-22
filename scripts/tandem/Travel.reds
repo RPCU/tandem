@@ -368,6 +368,17 @@ public class TandemTravel {
     TandemNative.Log(s"arrival: to \(this.NameOf(host)) once our V is free to go");
   }
 
+  // Given up now (a new V's opening past its bound, Story.reds
+  // OpeningTick, which tells the player): the marker and Join as after any.
+  public func GiveUpArrival(why: String) -> Void {
+    if this.m_arrival == 0u {
+      return;
+    }
+    let name = this.NameOf(this.m_arrival);
+    this.m_arrival = 0u;
+    TandemNative.Log(s"arrival: given up (\(why)): \(name)'s marker and Join \(name) bring us there");
+  }
+
   // Why our V cannot go yet ("": it can).
   // The host's story state (its tier) was heard.
   private func StoryHeard(host: Uint32) -> Bool {
@@ -390,6 +401,14 @@ public class TandemTravel {
     if !this.StoryHeard(host) && this.m_now - this.m_arrivalSince < 2.0 {
       return "the host's story not heard yet";
     }
+    // A new V's own opening first (Story.reds OpeningTick): it lets our V
+    // go, then our story is held and the session's joined. Its time is not
+    // counted (the opening has its own bound, which gives the arrival up).
+    let story = TandemStorySystem.Get(this.m_game);
+    if IsDefined(story) && story.OpeningHolds() {
+      this.m_arrivalSince = MaxF(this.m_now, 0.001);
+      return "our V's opening plays first";
+    }
     let held = this.BodyHeld(local);
     if StrLen(held) > 0 {
       return held;
@@ -405,8 +424,7 @@ public class TandemTravel {
 
   // What holds our V's body where it is ("": nothing), in this order: a
   // vehicle, a workspot (a stool, a bench: teleported from it, V could not
-  // walk, #1037), a scene that holds it (our own story's opening, a new V's
-  // lifepath start: it plays out first), down.
+  // walk, #1037), a scene that holds it (our own story's), down.
   private func BodyHeld(local: ref<PlayerPuppet>) -> String {
     if VehicleComponent.IsMountedToVehicle(this.m_game, local) {
       return "in a vehicle";

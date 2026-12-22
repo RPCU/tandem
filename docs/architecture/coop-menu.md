@@ -120,15 +120,37 @@ yet run in game**).
   travel point needed; within 60 m it stays. Then one notice, "Joined
   NAME's session".
 - **A fresh guest's prologue** (the guest's own story, `story.md`): a join
-  the menu chose holds the guest's own quests **from the load**, not from
-  the welcome (`TandemStorySystem.HoldEarly`: the quest freeze and the save
-  lock), so the new V's lifepath start does not run on while it connects;
-  a session that ends before the welcome gives them back (`ReleaseEarly`).
-  What is known and what is not (engine facts §13.130):
-  - nodes that ran before the player's attach (the lifepath's opening
-    scene, its first items and restrictions) have run: a scene already
-    playing plays out (it is not a quest node), and the arrival waits for
-    it;
+  the menu chose holds the guest's own quests **from the load**
+  (`TandemStorySystem.HoldEarly`: the quest freeze and the save lock), a
+  save's quest not running on while it connects; a session that ends
+  before the welcome gives them back (`ReleaseEarly`). **A new V** (its
+  playthrough under a minute at the load, `NewV`) is not frozen from the
+  load: its lifepath's opening starts only after it (q000's lifepath switch,
+  then `q000_nomad`, `_kid` or `_corpo`), and frozen there the switch's loop
+  waits for ever on its 200 ms pause node, the opening never begins: a black
+  screen at tier 5 (coop-new-guest, all lifepaths, 2026-12-22). Frozen at
+  its first tier change it would stop half way (tier 3 until a choice). So
+  (`WatchOpening`, `OpeningTick`, a script rule for 0.4.0, a core one after):
+  - the opening runs untouched, saving locked from the load; the session's
+    story events wait in the plugin's queue (the host's journal, facts,
+    restrictions are not laid over it) and the arrival waits, its 90 s not
+    counted (`OpeningHolds`); the player is told once ("Your V's opening
+    plays first", `Session-OpeningFirst`);
+  - it lets our V go when our V is free (scene tier 1 or 2, no workspot, no
+    car, the screen back) for 2 s after it held our V: our own quests
+    frozen, then the session's story joined (`GuestJoin`) and the arrival,
+    in that order;
+  - no sign of it in 30 s (our V never held): frozen all the same; past
+    10 min with our V still held: the arrival given up (`GiveUpArrival`),
+    the player told (`Session-OpeningGoesOn`: the marker and Join), the
+    opening plays on and the story is joined once it lets our V go; our
+    join over first: nothing held, saving unlocked;
+  - left later: the prologue resumes from where it was frozen (its next
+    objective), our V where the session left it; no save of it existed;
+  - each opening's first free walk (nomad: the garage's talk; street kid:
+    the bar's; corpo: the office's) is a few minutes with each choice's
+    first option, not yet measured.
+    What is known and what is not (engine facts §13.130):
   - the arrival takes every gameplay restriction off our V, as vanilla's
     fast travel does (no weapons, no sprint, forced walk of the opening are
     the frozen prologue's, never lifted otherwise while frozen); the host's
