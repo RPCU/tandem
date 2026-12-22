@@ -842,20 +842,26 @@ loaded() {
 # choice (the base game), DIFFICULTY (normal), LIFEPATH (nomad), BODY
 # (male), the appearance's preset, the lifepath's attributes, the summary,
 # whose outro starts the new game. The main menu is closed from the first
-# page on: a command not taken is no title screen's.
+# page on: a command not taken is no title screen's. $1: the pick that
+# opened it, made again if the title screen took it away.
 new_game() {
   local page arg
   on_menu=''
   for page in start difficulty lifepath body appearance attributes summary; do
-    # The title screen ("Press Space") can come back over the page that just
-    # opened, which stands without a tick under it (coop-new-host
-    # 2026-12-22: "start" up, never ready): Space only while no page is
-    # ready (it would pick on one that is), then the whole wait again.
-    for _ in 1 2 3 4; do
-      await "newv: page $page ready" 12 >/dev/null && break
-      note "the page $page is up but not ready: the title screen may hold it: Space"
+    # The title screen ("Press Space") may still be to come when the pick is
+    # made after an exit to the menu: it comes over the page that just
+    # opened, which stands without a tick under it, and its Space opens the
+    # main menu again, the New Game gone (coop-new-host 2026-12-22, twice;
+    # a person at the menu has passed it). Then the pick is made again, once.
+    if [ "$page" = start ] && ! await "newv: page start ready" 12 >/dev/null; then
+      note "the New Game's first page is not ready: the title screen came over it: Space, then the pick again"
       $game key 57 >/dev/null 2>&1 || true
-    done
+      expect 'coop: main menu opened again by the game' 30
+      pause 2 # settle: the menu's own opening animation
+      mark
+      cmd coop pick "$1"
+      expect 'coop: main menu: a new game, the session \(role [12]\) starts as its world loads' 10
+    fi
     expect "newv: page $page ready" 120
     case $page in
     difficulty) arg=${DIFFICULTY:-normal} ;;
