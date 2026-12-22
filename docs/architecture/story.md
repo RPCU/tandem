@@ -14,8 +14,8 @@ and plan: [`story-coop.md`](story-coop.md).
   the posture, below), our story
   flags (`OurFlags`) and what a change of the host's is said as
   (`HostFlagNews`), a private scene (`PrivateScene`), the journal's
-  put-back (`SameState`, `PutBackTo`, `ThroughActive`, `AnotherPass`: 4
-  passes), what is left over (`LeftOver`), the reward windows (`Recent`,
+  put-back (`SameState`, `PutBackStep` in `kPutBackPhases` phases, `MovesOnSet`,
+  `AnotherPass`: 4 passes), what is left over (`LeftOver`), the reward windows (`Recent`,
   `OwnRewardKnown`: 10 s; `TakesPart`: 150 m) and the checks' clocks.
   `Story.reds` reads the game and asks `TandemStory`
   (`StoryNatives.reds`, `story_natives.cpp`); its log lines are unchanged.
@@ -126,12 +126,25 @@ and plan: [`story-coop.md`](story-coop.md).
     guest's prologue: `coop-menu.md`, New co-op game.
   - _Saves_: a guest in a session never saves (`TandemStorySystem` overrides
     `IsSavingLocked`, plus a `SaveLocksManager` lock and dropped autosaves).
-    Every journal entry the mirror changes keeps its state from before; on
-    leaving (the guest quits or the host is gone) the journal and tracked
-    entry go back, are checked, the freeze ends and saving unlocks. One
-    journal change moves others (engine facts §13.99), so the entries go
-    back parents first, a Failed one through Active, again until a pass
-    changes nothing (`RestoreEntries`); then the journal is compared with
+    Every journal entry the mirror changes keeps its state from before, and
+    so does every entry that change moves beside it (`MovedBy`: one change
+    moves others, engine facts §13.99: Active climbs every ancestor,
+    Succeeded and Failed end the Active descendants reached through Active
+    children, a phone choice group or choice moves its choices); on leaving
+    (the guest quits or the host is gone) the journal and tracked entry go
+    back, are checked, the freeze ends and saving unlocks. Each pass of the
+    put-back (`RestoreEntries`) first keeps what its own changes will move,
+    then sets every entry that was Active (a Failed one hidden Inactive:
+    through Active), then every one that was Inactive, then every finished
+    one, deepest first (`story::PutBackStep`), again until a pass changes
+    nothing. A finished quest keeps an Active entry under an Inactive phase
+    as the game leaves it: put back parents first, that entry's Active
+    climbed through the phase and undid the quest's end, every pass
+    (mq014_zen's 01_hook, q003_stout and six others, every leave of the
+    first sweeps, 2026-12-22; `tests/story_rules_test.cpp` replays it on the
+    engine's rules; every scenario ends its session itself and fails on a
+    story not put back on either game, unless it says `expect_story_lost`:
+    `leave_checks` in `tools/scenario.sh`). Then the journal is compared with
     the session's first snapshot of it (an entry the mirror never touched
     must be as it was; one new since is the guest's own game's, kept). Each
     step logs its counts and the first entries that differ. A

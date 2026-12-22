@@ -5,6 +5,20 @@
 // The rules, as core/src/bosses.cpp answers them (each records its call
 // where a test reads it); TandemFight's natives record what was sent.
 public abstract class VmStubsBosses {
+  // story::MoveOverScreen, as core/src/story.cpp answers it (Screens.reds,
+  // before a boss's scripted kill moves our V).
+  public static func TandemStory_MoveOverScreen(menu: Bool, stopLeft: Bool, urgent: Bool, closing: Float) -> Int32 {
+    if !menu {
+      return stopLeft ? 3 : 0;
+    }
+    if !urgent {
+      return 1;
+    }
+    if closing < 0.0 {
+      return 2;
+    }
+    return closing < 3.0 ? 1 : 4;
+  }
   public static func TandemBossRules_Kind(chimera: Bool, cerberus: Bool, boss: Bool, maxtac: Bool) -> String {
     if chimera {
       return "chimera";

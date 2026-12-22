@@ -784,22 +784,156 @@ TEST_CASE("story rules: the journal put back") {
   CHECK_FALSE(story::SameState(1, 2));
   CHECK_FALSE(story::SameState(2, 1));
   CHECK_FALSE(story::SameState(2, 3));
-  // Not in our game, or as it was: nothing.
-  CHECK(story::PutBackTo(-1, 2) == -1);
-  CHECK(story::PutBackTo(1, 0) == -1);
-  CHECK(story::PutBackTo(2, 2) == -1);
-  // Undefined before: Inactive.
-  CHECK(story::PutBackTo(2, 0) == 1);
-  CHECK(story::PutBackTo(1, 3) == 3);
-  CHECK(story::PutBackTo(2, 4) == 4);
-  // Failed is refused on an Inactive entry: through Active.
-  CHECK(story::ThroughActive(4, 1));
-  CHECK(story::ThroughActive(4, 0));
-  CHECK_FALSE(story::ThroughActive(4, 2));
-  CHECK_FALSE(story::ThroughActive(3, 1));
   CHECK(story::AnotherPass(1, 3));
   CHECK_FALSE(story::AnotherPass(1, 4));
   CHECK_FALSE(story::AnotherPass(0, 0));
+}
+
+namespace {
+// The engine's journal rules (research story.md §13.99, decompiled on 2.50:
+// 0x1406543ec Active, 0x140d4201c Succeeded/Failed, 0x140654c0c the setter):
+// entry 0 is the root folder; parent[i] < i.
+struct EngineJournal {
+  std::vector<int> parent, state;
+  bool SetOne(int e, int want) {
+    if (state[e] == want || (want == 4 && state[e] == 1))
+      return false;
+    state[e] = want;
+    return true;
+  }
+  void End(int e, int want) {
+    SetOne(e, want);
+    for (int c = 0; c < static_cast<int>(state.size()); ++c)
+      if (parent[c] == e && state[c] == 2)
+        End(c, want);
+  }
+  void Change(int e, int want) {
+    if (want == 2) {
+      std::vector<int> chain;
+      for (int a = e; a > 0; a = parent[a])
+        chain.insert(chain.begin(), a);
+      for (int a : chain)
+        SetOne(a, 2);
+    } else if (want >= 3) {
+      End(e, want);
+    } else {
+      SetOne(e, want);
+    }
+  }
+  int Depth(int e) const {
+    int d = 0;
+    for (int a = parent[e]; a >= 0; a = parent[a])
+      ++d;
+    return d;
+  }
+};
+
+// TandemStorySystem.RestoreEntries as Story.reds runs it: each pass keeps
+// what its changes move (the ancestors of an entry set Active, as they are
+// now), then the three phases, the last deepest first. Returns the entries
+// not as before.
+int Restore(EngineJournal &j, std::vector<int> entries, std::vector<int> befores) {
+  int passes = 0, changed = 1;
+  while (story::AnotherPass(changed, passes)) {
+    const std::size_t count = entries.size();
+    for (std::size_t i = 0; i < count; ++i) {
+      int want = story::PutBackStep(1, j.state[entries[i]], befores[i]);
+      if (want < 0)
+        want = story::PutBackStep(3, j.state[entries[i]], befores[i]);
+      if (want < 0 ||
+          (story::MovesOnSet(want, j.state[entries[i]], 0) & story::kMovesAncestors) == 0)
+        continue;
+      for (int a = j.parent[entries[i]]; a >= 0; a = j.parent[a])
+        if (std::find(entries.begin(), entries.end(), a) == entries.end()) {
+          entries.push_back(a);
+          befores.push_back(j.state[a]);
+        }
+    }
+    changed = 0;
+    for (int phase = 1; phase <= story::kPutBackPhases; ++phase)
+      for (int depth = phase == story::kPutBackPhases ? 8 : 0; depth >= 0; --depth)
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+          if (phase == story::kPutBackPhases && j.Depth(entries[i]) != depth)
+            continue;
+          const int want = story::PutBackStep(phase, j.state[entries[i]], befores[i]);
+          if (want >= 0) {
+            j.Change(entries[i], want);
+            ++changed;
+          }
+        }
+    ++passes;
+  }
+  int wrong = 0;
+  for (std::size_t i = 0; i < entries.size(); ++i)
+    wrong += story::SameState(j.state[entries[i]], befores[i]) ? 0 : 1;
+  return wrong;
+}
+} // namespace
+
+TEST_CASE("story rules: the journal put back in the engine's phases") {
+  // Phases: Active (and Failed's way from Inactive), Inactive, the ends.
+  CHECK(story::PutBackStep(1, 3, 2) == 2);
+  CHECK(story::PutBackStep(1, 1, 4) == 2);
+  CHECK(story::PutBackStep(1, 2, 2) == -1);
+  CHECK(story::PutBackStep(1, 3, 4) == -1);
+  CHECK(story::PutBackStep(2, 2, 0) == 1);
+  CHECK(story::PutBackStep(2, 1, 0) == -1);
+  CHECK(story::PutBackStep(2, 3, 1) == 1);
+  CHECK(story::PutBackStep(3, 2, 3) == 3);
+  CHECK(story::PutBackStep(3, 2, 4) == 4);
+  CHECK(story::PutBackStep(3, 3, 3) == -1);
+  CHECK(story::PutBackStep(3, 2, 2) == -1);
+  CHECK(story::PutBackStep(1, -1, 2) == -1); // not in our game
+  CHECK(story::PutBackStep(4, 2, 3) == -1);
+  // What a change moves beside its entry.
+  CHECK(story::MovesOnSet(2, 3, 0) == story::kMovesAncestors);
+  CHECK(story::MovesOnSet(2, 1, story::kChoiceGroup) ==
+        (story::kMovesAncestors | story::kMovesChoices));
+  CHECK(story::MovesOnSet(3, 2, 0) == story::kMovesActiveBelow);
+  CHECK(story::MovesOnSet(3, 2, story::kChoiceEntry) ==
+        (story::kMovesActiveBelow | story::kMovesSiblings));
+  CHECK(story::MovesOnSet(4, 2, story::kChoiceEntry) == story::kMovesActiveBelow);
+  CHECK(story::MovesOnSet(1, 2, 0) == 0);
+  CHECK(story::MovesOnSet(3, 3, 0) == 0);
+
+  // mq014_zen on every leave (2026-12-22): the quest (1) Active, its hook
+  // phase (2) done, a phase below it (3) never reached, an entry (4) under
+  // that still Active. The host showed the hook Active and the entry done;
+  // phase 3, Inactive on both games, was never touched.
+  EngineJournal j{{-1, 0, 1, 2, 3}, {2, 2, 3, 1, 2}};
+  j.Change(2, 2);
+  j.Change(4, 3);
+  REQUIRE(j.state == std::vector<int>{2, 2, 2, 1, 3});
+  SUBCASE("parents first, as before: the entry's Active climbs through phase 3 and undoes the "
+          "hook's end, every pass") {
+    EngineJournal old = j;
+    const std::vector<int> entries{1, 2, 4}, befores{2, 3, 2};
+    for (int pass = 0; pass < story::kPasses; ++pass)
+      for (std::size_t i = 0; i < entries.size(); ++i)
+        if (!story::SameState(old.state[entries[i]], befores[i]))
+          old.Change(entries[i], befores[i] <= 1 ? 1 : befores[i]);
+    CHECK(old.state[2] == 2); // "01_hook expected 3 now 2"
+    CHECK(old.state[3] == 2); // never touched, never counted
+  }
+  SUBCASE("in phases: the hook done again, phase 3 Inactive, the entry Active below it") {
+    CHECK(Restore(j, {1, 2, 4}, {2, 3, 2}) == 0);
+    CHECK(j.state == std::vector<int>{2, 2, 3, 1, 2});
+  }
+  SUBCASE("a whole quest done with such an entry (q003_stout and seven others' first leave)") {
+    EngineJournal q{{-1, 0, 1, 2, 3}, {2, 3, 3, 1, 2}};
+    q.Change(1, 2);
+    q.Change(2, 2);
+    q.Change(4, 3);
+    CHECK(Restore(q, {1, 2, 4}, {3, 3, 2}) == 0);
+    CHECK(q.state == std::vector<int>{2, 3, 3, 1, 2});
+  }
+  SUBCASE("a Failed entry hidden (Inactive) comes back through Active, its parent done") {
+    EngineJournal f{{-1, 0, 1, 1}, {2, 3, 4, 3}};
+    f.Change(2, 1);
+    f.Change(1, 2);
+    CHECK(Restore(f, {1, 2, 3}, {3, 4, 3}) == 0);
+    CHECK(f.state == std::vector<int>{2, 3, 4, 3});
+  }
 }
 
 TEST_CASE("story rules: what of the host's story is left over") {

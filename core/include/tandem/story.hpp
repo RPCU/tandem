@@ -733,13 +733,35 @@ std::int32_t MoveOverScreen(bool menu, bool stopLeft, bool urgent, float closing
 // Succeeded, 4 Failed; -1 not in our game). Undefined, Inactive and not in
 // our game are the same to the game.
 bool SameState(std::int32_t now, std::int32_t before);
-// An entry put back: the state to set (-1: none, it is as it was).
-std::int32_t PutBackTo(std::int32_t now, std::int32_t before);
-// Failed is refused on an Inactive entry: through Active first.
-bool ThroughActive(std::int32_t want, std::int32_t now);
 // Another pass of the put-back: the last changed something, kPasses at most.
 inline constexpr std::int32_t kPasses = 4;
 bool AnotherPass(std::int32_t changed, std::int32_t passes);
+// The put-back in three phases a pass (research story.md §13.99, the
+// engine's rules): 1 every entry that was Active set Active (and one that
+// was Failed and is Inactive now, Active first: Failed is refused there),
+// each climbing its ancestors; 2 every entry that was Inactive or Undefined
+// set Inactive, which moves nothing else; 3 every entry that was Succeeded
+// or Failed set so, deepest first, which ends only the Active descendants
+// it reaches through Active children. So a finished quest keeps an Active
+// entry below an Inactive one, as the game leaves them (a phase never
+// reached with a pin or an objective still Active under it): set parents
+// first, that entry's Active climbed through the Inactive one and undid the
+// quest's end, which the next pass ended again (mq014_zen's 01_hook on
+// every leave, 2026-12-22). The state to set in `phase` (-1: none then).
+inline constexpr std::int32_t kPutBackPhases = 3;
+std::int32_t PutBackStep(std::int32_t phase, std::int32_t now, std::int32_t before);
+// What else one change of an entry now `now` to `want` moves (its states
+// before are kept too, so they go back): kMovesAncestors (Active climbs
+// every ancestor below the root folder), kMovesActiveBelow (Succeeded and
+// Failed end the Active descendants reached through Active children),
+// kMovesChoices (a phone choice group made Active makes its choices
+// Active), kMovesSiblings (a phone choice taken, Succeeded, fails the
+// others of its group). `choice`: 0 neither, kChoiceGroup, kChoiceEntry.
+// Nothing when the state is already `want` (the engine changes nothing).
+inline constexpr std::int32_t kMovesAncestors = 1, kMovesActiveBelow = 2, kMovesChoices = 4,
+                              kMovesSiblings = 8;
+inline constexpr std::int32_t kChoiceGroup = 1, kChoiceEntry = 2;
+std::int32_t MovesOnSet(std::int32_t want, std::int32_t now, std::int32_t choice);
 
 // What of the host's story is still in our game (core/progress.hpp's bits):
 // 1 its journal, our story on hold, our lock or its quest props; 16 what we

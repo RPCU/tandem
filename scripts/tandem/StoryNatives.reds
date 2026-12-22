@@ -609,11 +609,16 @@ public native class TandemStory extends IScriptable {
   public static native func NoteNoReturnCheckpoint() -> Void;
   public static native func TellNoReturn(host: Bool, inSession: Bool) -> Bool;
   public static native func NoReturnScenes() -> String;
-  // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
+  // The journal's put-back (-1: not in our game).
   public static native func SameState(now: Int32, before: Int32) -> Bool;
-  public static native func PutBackTo(now: Int32, before: Int32) -> Int32;
-  public static native func ThroughActive(want: Int32, now: Int32) -> Bool;
   public static native func AnotherPass(changed: Int32, passes: Int32) -> Bool;
+  // The put-back's phases (1 Active, 2 Inactive, 3 Succeeded or Failed,
+  // deepest first): the state to set in one (-1: none); what else a change
+  // moves (1 ancestors, 2 Active descendants, 4 a choice group's choices, 8
+  // a choice's siblings; choice: 1 a phone choice group, 2 a phone choice).
+  public static native func PutBackStep(phase: Int32, now: Int32, before: Int32) -> Int32;
+  public static native func PutBackPhases() -> Int32;
+  public static native func MovesOnSet(want: Int32, now: Int32, choice: Int32) -> Int32;
   // What of the host's story is left over: 1, 16 (core/progress.hpp).
   public static native func LeftOver(saveLocked: Bool, frozen: Bool, touched: Int32, ownTracked: Bool, items: Int32, holdCombat: Bool, holdGod: Bool, effects: Int32) -> Int32;
   // A reward a moment ago (10 s); our own story's checked against the ledger.
