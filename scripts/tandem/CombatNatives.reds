@@ -188,6 +188,10 @@ public native class TandemCombatRules extends IScriptable {
   // visible object on): unless its V's camo is on (stealth flags bit 1) or
   // it watches the host's moment.
   public static native func PuppetSeen(stealthFlags: Int32, spectating: Bool) -> Bool
+  // Every game: how high over its feet our NPCs look at a remote V's puppet
+  // (its visible object's local height): vanilla V's chest point, `crouch`
+  // crouched (stealth flags bit 4); vanilla's 1.3 and 0.6 for none above 0.
+  public static native func PuppetSightHeight(stealthFlags: Int32, chest: Float, crouch: Float) -> Float
   // Every game: how far from our V our NPC's senses trace every target, a
   // puppet too (their tick distance override; 0: none, vanilla's -1): our
   // V's distance and a margin while it is alive and hostile to a puppet or

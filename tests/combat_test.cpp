@@ -245,6 +245,26 @@ TEST_CASE(
   CHECK_FALSE(combat::PuppetSeen(0, true));
 }
 
+TEST_CASE("our NPCs look at a puppet at its chest, crouched lower, never at its feet") {
+  using combat::PuppetSightHeight;
+  // Standing, as vanilla V's chest point (TweakDB's values).
+  CHECK(PuppetSightHeight(0, 1.3f, 0.6f) == 1.3f);
+  // Crouched (bit 4), with or without a camo.
+  CHECK(PuppetSightHeight(4, 1.3f, 0.6f) == 0.6f);
+  CHECK(PuppetSightHeight(5, 1.3f, 0.6f) == 0.6f);
+  CHECK(PuppetSightHeight(1, 1.3f, 0.6f) == 1.3f);
+  // What TweakDB gives is taken as it is.
+  CHECK(PuppetSightHeight(0, 1.5f, 0.7f) == 1.5f);
+  CHECK(PuppetSightHeight(4, 1.5f, 0.7f) == 0.7f);
+  // None given (0 or less): vanilla's, never the feet (pair-blade-deflect
+  // 2026-12-22: a point at the feet, the body a few mm under the floor,
+  // was never seen).
+  CHECK(PuppetSightHeight(0, 0.f, 0.f) == combat::kPuppetSightChest);
+  CHECK(PuppetSightHeight(4, -1.f, 0.f) == combat::kPuppetSightCrouch);
+  for (std::int32_t flags = 0; flags < 8; ++flags)
+    CHECK(PuppetSightHeight(flags, 0.f, 0.f) >= 0.5f);
+}
+
 TEST_CASE("our NPC's senses trace a puppet as far from our V as it fights or is near one") {
   // Neither hostile to a puppet nor near one: the preset's own (no override).
   CHECK(combat::PuppetSightTick(true, false, 80.f, 9.8f) == 0.f);

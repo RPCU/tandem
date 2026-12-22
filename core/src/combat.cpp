@@ -135,6 +135,12 @@ bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
   return (stealthFlags & 2) == 0 && !spectating;
 }
 
+float PuppetSightHeight(std::int32_t stealthFlags, float chest, float crouch) {
+  if ((stealthFlags & 4) != 0)
+    return crouch > 0.f ? crouch : kPuppetSightCrouch;
+  return chest > 0.f ? chest : kPuppetSightChest;
+}
+
 float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, float ourVMetres) {
   if (!alive || (!hostileToPuppet && !(puppetMetres <= kPuppetSightRange)))
     return 0.f;

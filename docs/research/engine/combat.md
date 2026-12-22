@@ -2780,3 +2780,60 @@ our body`, no line between): about 1 s of draw or recovery, 7 s, 15 s
   the melee, ranged, upper body, combat and zone states.
   [2.5-static] the rule and its times; [2.5-verified] the timings, the
   public safe state itself not yet read in game
+
+### 13.444 A puppet spawned where its V stands can sit a few millimetres under the floor, and the senses, tracing an NPC body at its feet, never see it (2026-12-22, pair-blade-deflect's logs on instances a and c, `final.reds (2.50)`; not run since the fix)
+
+Source: `step4-round1` `a.log` (host) and `c.log` (partner), pair-aggro
+then pair-blade-deflect 09:38 to 09:51; blade-run1 to 3 and gun-run1 to 8
+(`a.log`, `a-full.log`) to compare; `ReactionComponent.SetDownedBodyVisibleComponent`
+(`final.reds:72078`), `PlayerPuppet.UpdateSecondaryVisibilityOffset`
+(`:48076`), `EnableCombatVisibilityDistances` (`:48084`).
+
+- **The readings.** From 09:47:59 to 09:48:54 every `npc hostile` report
+  (the ranged gangers of step a, then the knife gangers of step d) read
+  the puppet at detection 0, not visible, `last seen` never, its visible
+  object on and `0.000000 m from the body`, the senses' trace ending
+  0.0077 to 0.0254 m short, our head-to-head `Sight Blocker` ray clear.
+  The shortfall grows with distance: 0.0077 m at 4.5 m, 0.017 at 10 m,
+  0.025 at 14.6 m. Times the sine of the trace's slope from the NPC's
+  eyes (taken at 1.7 m) to the puppet's feet, it is 2.6 to 3.1 mm at
+  every distance (15 readings): a trace aimed at the feet, stopped by a
+  floor that far above them. In the clean runs every NPC read `trace end
+0.000000` and seen within 5 s. [2.5-verified] the readings;
+  [2.5-untested] the depth (inferred from them)
+- **At the feet: the visible object's own point.** A puppet's visible
+  object is the NPC donor's, grafted (Body.reds), at the body's origin.
+  The senses trace a target's second point (V's chest, 1.3 m; 0.6 m
+  crouched: `UpdateSecondaryVisibilityOffset`) only for a
+  player-controlled target (§13.235, `senseVisibilityPartsEvent`), so
+  the `VisibleObjectSecondaryPositionEvent` tandem queued on puppets
+  never counted. Vanilla moves a downed NPC's visible object up 1 m with
+  `SetLocalPosition` (once, `m_visibleObjectPositionUpdated`) so that a
+  body on the floor stays visible. [2.5-static]
+- **Spawned in place, not teleported.** In the blind run the partner's
+  V already stood at the test field + 7 m when it joined, because its
+  `test reset` solo puts nothing back (`solo: nothing to reset`) and
+  pair-aggro had left it there. Its puppet was spawned there
+  (`puppet 2: 1 frames, body (-908.0, 1879.5, 36.2)`, 0 teleports). In
+  every clean blade run, and in that session's pair-aggro, the puppet
+  reached its V's spot by a teleport (blade-run1 and pair-aggro: 7 m
+  from the test field, `+0.01 m up`; runs 2 and 3: 80 m, then 15 to
+  21 m). A teleport puts the body exactly at its V's height; our ground
+  controller's height delta of a few mm did not lift the spawned one. Not every spot
+  sinks: gun-run2's puppet spawned in place at (-924.1, 1839.0, 37.3)
+  was seen. In the same log, the car fight's puppet (spawned in place at
+  the same spot, then seated in a car) was seen from 09:49:34.
+  [2.5-verified] the sequence; [2.5-untested] how a spawn places a body
+- **The fix.** Each puppet's visible object is lifted to vanilla V's
+  chest point (`combat::PuppetSightHeight`: 1.3 m, 0.6 crouched;
+  Stealth.reds `Lift`, every second and on a stance change), and marked
+  as lifted so that the downed-body lift does not add to it. The probe's
+  `m from the body` reads that height (`pair-seen-in-place`).
+  [2.5-untested]
+- **For a player.** Enemies ignore a partner whose V was already
+  standing near the host's when it joined or rejoined (after a dropped
+  session, a game restarted, a body built again), where the spot's floor
+  sits above where a spawn puts a body, until its puppet is teleported:
+  a jump far enough to snap, a fast travel, a car seat. Detection,
+  combat targets, NPC melee (they taunt and never swing) and the
+  shooting pause all read the senses. [2.5-untested]
