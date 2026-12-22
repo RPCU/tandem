@@ -783,6 +783,11 @@ and frame. Same message and wire form; the receiving side is unchanged.
 - The 2 s poll sends what it finds and logs what an event should have told
   (info, the first 10 then every 25th):
   `npc anims: poll caught a change the events missed: npc N stance 3 -> 1 (K missed so far)`.
+  It is the `npc state polled` fallback except for a crowd prop, a
+  workspot and the stance of an NPC whose seat is sent (its proxies take
+  the seat's, `Vehicle`, unless it is `VehicleWindow`; a shared car's
+  riders attached again read Stand and Vehicle in turn for a moment,
+  pair-glass-far 2026-12-22).
 - The command `npc anims` counts the changes sent by what found them:
   `first`, `by events` (with the events taken per kind), `settled`,
   `by the target read`, `by the hand read`, `polled`, `missed M (S of them states)`. Each
