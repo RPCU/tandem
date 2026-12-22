@@ -300,6 +300,11 @@ constexpr Info kCatalogue[] = {
     {"quest phase tree", Degraded, State,
      "a gig the guest finished apart, standing at home, has its quest phase refused only once one "
      "of its nodes runs, not as soon as it is told"},
+    // A side character's journal node by the path it names (engine/quests.cpp
+    // CharacterNodeOf, story::CharacterJournal).
+    {"vendor pins", Degraded, State,
+     "a named vendor whose shop pin comes just before his conversation (the Japantown junk "
+     "shops, Christine Markov's, Fingers') does not talk to a guest's V"},
     // The checkpoint's pointOfNoReturn flag by RTTI, in a phase's node or a
     // scene's (the scene node hook; engine/quests.cpp).
     {"story no return", Degraded, State,

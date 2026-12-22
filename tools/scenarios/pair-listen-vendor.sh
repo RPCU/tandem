@@ -1,4 +1,4 @@
-# Two games, a side character's conversations with a guest (story.md, "A guest's own story waits"): near the host (our V 9 m off) the partner's own Viktor does not start his dialogue for its V (the host's world leads there) and it trades with him through our Viktor's proxy; apart (our V far off), its V walking in from Misty's counter as a player does, its own Viktor talks to it (put in by a teleport, walking out and back brings his hub), his repeatable talk choices up (his ripperdoc's shop) and his quest ones closed; at H10's mall the melee trainer's starts, his fights and their tease closed, and Wilson's (a quest's) is refused if his save runs it; screenshot pairs
+# Two games, a side character's conversations with a guest (story.md, "A guest's own story waits"): near the host (our V 9 m off) the partner's own Viktor does not start his dialogue for its V (the host's world leads there) and it trades with him through our Viktor's proxy; apart (our V far off), its V walking in from Misty's counter as a player does, its own Viktor talks to it (put in by a teleport, walking out and back brings his hub), his repeatable talk choices up (his ripperdoc's shop) and his quest ones closed; at H10's mall, walking in from its floor, the melee trainer's starts, his fights and their tease closed, and Wilson's (a quest's) is refused if his save runs it; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # SCENE_AT (a fixture or "X Y Z [YAW]") is where the partner's V stands, by
@@ -153,17 +153,17 @@ fi
 # (behind pause 63, a gate) closed, his shop runs: it starts for the
 # partner's V (round 30, 2026-12-21: refused whole as a quest's, a guest
 # apart could not buy there).
+# The partner's V walks in as a player does: put on H10's floor outside
+# his 50 m (MELEE_OUT, melee-out: 63 m from him, inside the 100 m of his
+# loading entity that spawn him), landed, then on foot to Wilson's counter
+# (pwalk_in): his start judged on foot.
 melee='scene 0xbfabe6d6386f60d8 wat_lch_melee_01'
 wilson='scene 0x369c717539b03d4a wat_lch_gunsmith_01'
-pmark
-pat "${WILSON_AT:-wilson-counter}"
 # Closed with the others as the quests froze (since the join).
 expect_partner_from "$join_file" "$join_line" "conversations: 0xbfabe6d6386f60d8 \(wat_lch_melee_01\): 5 quest option\(s\) closed to our V" 5
-# Met behind the teleport's loading screen, its body still held: judged
-# where the partner's V landed, apart, and started there (refused for the
-# hold once and never met again, the trainer stayed silent, 2026-12-21
-# 22:24:56).
-expect_partner "quest: a side character's conversation starts for our V \($melee, mixed, its quest options closed\)" 40
+pwalk_in "${WILSON_AT:-wilson-counter}" "${MELEE_OUT:-melee-out}"
+expect_partner "quest: a side character's conversation starts for our V \($melee, mixed, its quest options closed\)" 30
+reject_partner "conversation starts for our V \($melee.*judged where it lands"
 pause 3 # settle: within both dialogues' reach
 reject_partner "quest: a side character.s conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $melee\)"
 # Wilson's is a quest's (sq_q001_wilson's journal): refused if his dialogue
@@ -191,8 +191,8 @@ shotpair pair-listen-vendor-wilson
 # (melee-trainer, 1.4 m in front of his workspot, facing him); his shop's
 # option first on his hub ("What've you got on sale?", 3.0), mq025's
 # closed; ChoiceApply (F, key code 33) takes the first, as the game
-# selects it (vendor-guest).
-pat "${MELEE_AT:-melee-trainer}"
+# selects it (vendor-guest). On foot, as a player goes (29 m).
+pwalk "${MELEE_AT:-melee-trainer}"
 hub=''
 for _ in $(seq 1 15); do
   pcmd test choice

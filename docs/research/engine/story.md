@@ -2167,7 +2167,8 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
   guest the file runs as its surroundings, but for its
   `questJournalNodeDefinition`, `questPhoneManagerNodeDefinition` and
   `questMappinManagerNodeDefinition` nodes, held as the story's; its
-  scenes since §13.247. [unverified]
+  scenes since §13.247; a vendor's service point journal node runs since
+  §13.445. [unverified]
 
 ### 13.247 What in `default_dialogs.questphase` starts a character's conversation with V: its 71 `questSceneNodeDefinition`s, nothing else; Viktor's has a start with no distance; the named vendors' start at 30-50 m (2026-12-06, the 2.50 archive with `tools/archive/cr2w.py`)
 
@@ -3789,3 +3790,42 @@ given back, then the held signals' replay. [2.51-offline]
   with the freeze's other functions. To see in game: `story-dial-guest`
   and the guests' session ends, the log's `held signal(s) not given back:
 their node ran since`. [2.51-offline]
+
+### 13.445 The vendors' service point pins in `default_dialogs.questphase`: all 43 journal nodes, some between a vendor's gate and his conversation; held on a frozen guest, the Japantown junk shop never started (2026-12-22: the 2.51 archive cache's `default_dialogs.questphase` read with `tools/archive/cr2w.py`, `conversations.py`; pair-vendors-apart 123549's log; no game run)
+
+- **What they are**: the file's 43 `questJournalNodeDefinition`s each hold
+  a `questJournalEntry_NodeType` on its `Active` socket naming a
+  `gameJournalPointOfInterestMappin` under
+  `points_of_interest/service_points/` (a named vendor's shop icon:
+  `wbr_jpn_junk_01`, `cct_dtn_cloth_01`, `wat_kab_foodshop_02`…). None is
+  a contact's or a quest's entry (§13.245's count named those among its
+  journal nodes: they are the file's 14 journal conditions' paths).
+  [2.5-static]
+- **Where they stand**: mostly in a vendor's outer phase, once, before his
+  loading entity's distance gate (the barman's node 12 before pause 14,
+  80 m; the melee trainer's 8 before pause 17, 100 m; Zane's 6 before
+  pause 4, 80 m, run as phase 25 starts): a save past it has its phase
+  waiting at the gate already. Some run at each visit, inside the
+  subphase the gate opens, just before the scene: the Japantown junk
+  shop's (phase 9: input → journal 6 → scene 3 `wbr_jpn_junk_01_start`)
+  and Christine Markov's (`wbr_jpn_tech_01`: phase 9, journal 9, then
+  12 m of her, scene 2), read by hand; a walk back from each scene up to
+  its loading gate also meets one for the other Japantown junk shop
+  (`wbr_jpn_junk_02`, 9), Fingers (`wbr_jpn_ripdoc_02`, 22) and El
+  Coyote's barman (`hey_rey_foodshop_01`, 9), not read by hand.
+  [2.5-static]
+- **Held, the junk shop never started**: the freeze held its side
+  characters' journal nodes as the story's (§13.245, Built), so on a
+  frozen guest node 6 refused its signal and scene 3 was never reached:
+  pair-vendors-apart 123549, nothing for `wbr_jpn_junk_01` within 40 s
+  beside him, while the barman (his journal behind him in the save)
+  started. Zane's would have waited the same way on a save that had not
+  run his phase 25. [inferred]
+- **Built** (`story::CharacterJournal`, `quests.cpp` `CharacterNodeOf`):
+  a journal node of the side characters' phase naming a
+  `points_of_interest/service_points/` path is Plain and runs on a frozen
+  guest, as `conversations.py` already counts it (no story write); any
+  other path, or none read, is held. The guest's journal mirror puts back
+  at the leave an entry it touched; one it did not and new since the join
+  is the guest's own game's, kept (`Story.reds` `CheckBaseline`). Without
+  the journal's layout every one is held (`vendor pins`). [unverified]

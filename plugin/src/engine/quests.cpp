@@ -197,7 +197,8 @@ constexpr const char *kCharacters[] = {
     R"(base\quest\default_dialogs.questphase)",
 };
 // Those nodes (by RTTI class): a journal entry, a phone contact or call, a
-// map pin. Held as the story's are.
+// map pin. Held as the story's are, but a journal node naming a vendor's
+// service point (CharacterNodeOf, story::CharacterJournal).
 constexpr const char *kStoryWriters[] = {
     "questJournalNodeDefinition",
     "questPhoneManagerNodeDefinition",
@@ -857,6 +858,18 @@ std::string_view SceneName(std::uint64_t scene) {
 }
 story::FrozenNode CharacterNodeOf(void *node, std::uint64_t &scene) {
   const auto kind = CharacterClassOf(node);
+  // A journal node by the path it names (story::CharacterJournal: a vendor's
+  // service point runs); unread (no layout: `vendor pins`), held.
+  if (kind == story::FrozenNode::WritesStory && g_journal.node) {
+    char journal[200];
+    std::uint64_t className = 0;
+    if (JournalPathOf(node, journal, sizeof(journal), className)) {
+      const auto pin = story::CharacterJournal(journal);
+      if (pin == story::FrozenNode::Plain)
+        log::Info("quest: a vendor's service point pin runs on our frozen game ({})", journal);
+      return pin;
+    }
+  }
   if (kind != story::FrozenNode::Conversation)
     return kind;
   // Ours to have: repeatable, or its quest options closed here.
@@ -1834,6 +1847,17 @@ bool CheckQuests() {
                            "open world waits on a frozen guest",
                            noRouter));
   }
+  // A side character's journal node read by its path (CharacterNodeOf: a
+  // vendor's service point runs on a frozen guest); without the journal
+  // layout every one is held, and a vendor whose pin comes just before his
+  // conversation never starts it (its own id, the freeze stays).
+  if (g_journal.node)
+    FeatureOn(feature::kVendorPins);
+  else
+    FeatureOff(feature::kVendorPins,
+               "the journal nodes' layout is not the one measured: a vendor's service point "
+               "pin waits as the story's on a frozen guest, and a conversation behind it (the "
+               "Japantown junk shops') never starts");
   if (!nodes)
     FeatureOff(f, "the quest node hook's layouts differ from 2.51");
   else if (!missing.empty())

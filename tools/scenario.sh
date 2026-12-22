@@ -2028,6 +2028,31 @@ pwalk() {
   pgame pilot run "$file" >"$log" 2>&1 || status=$?
   [ "$status" = 0 ] || fail "the partner's walk to $1 did not get there: $(grep -E 'FAIL|stuck' "$log" | tail -1 | cut -c1-200) ($log)"
 }
+# pwalk_in TO OUT...: the partner's V put outside a side character's gate,
+# then walking in to TO: each OUT in turn (a fixture past the distance that
+# starts his conversation, research story.md §13.247) is teleported to, its
+# landing awaited (pat); the first from which the game's navmesh has a walk
+# to TO is walked from (pwalk, a stuck walk fails); none: fails, naming them.
+# The mark is set after the landing: a start the walk brings is read from
+# there (`walk_from_file`, `walk_from_line`: the landing's mark).
+pwalk_in() {
+  local to=$1 out where x y z path tried=''
+  shift
+  where=$(spot "$to") || fail "no fixture '$to' in $fixture_file"
+  read -r x y z _ <<<"$where"
+  for out in "$@"; do
+    pat "$out"
+    pmark
+    walk_from_file=$pmark_file walk_from_line=$pmark_line
+    pquery path walk "$x" "$y" "$z"
+    if [ "$path" != none ]; then
+      pwalk "$to"
+      return 0
+    fi
+    tried+=" $out"
+  done
+  fail "no walk on the game's navmesh to $to from any spot outside its gate:$tried"
+}
 # take_car [partner]: our V (the partner's) at the wheel of its own car. The
 # pilot calls it (summon-car.pilot: V's active car, the save's first car
 # only when none is active; the test reset sent the last one away); once it is said parked, where it arrived or where it stuck on its
