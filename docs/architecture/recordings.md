@@ -272,7 +272,7 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   `notices-line`, `npcs-weakspot`, `outcomes-defeat-credit`,
   `outcomes-defeat-credit-host`, `own-hustle-home`, `pair-clutter`,
   `pair-glass-far`, `pair-listen-guest`, `pair-listen-vendor`,
-  `pilot-fight`, `pilot-street`, `proof-dents`, `stealth-scaling`,
+  `pilot-fight`, `pilot-street`, `stealth-scaling`,
   `trade-off`, `traffic-dents-guest`; and nothing recorded since
   2026-12-06 (protocols 45 and 46, patch 2.51).
 - **The engine side** (what the engine answered our scripts, `.tbound`,

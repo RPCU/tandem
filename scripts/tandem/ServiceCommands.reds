@@ -157,7 +157,8 @@ public abstract class TandemServiceCommands {
   // ordinary car we run within M m, 40 by default, one standing first, set
   // to no health: the game's own burn and blast; none: why), "street park
   // M X Y Z" (a parked car of ours within M m, never a lane car, put at
-  // X Y Z: beside a mine whose blast dents it, proof-dents), "text probe
+  // X Y Z: beside a mine whose blast dents it, by hand since proof-dents
+  // went, 2026-12-22: the blast dented trucks not at all), "text probe
   // KEY" (a text as this game shows
   // it, in its on-screen language, and the English beside it).
   public static func ProofCommand(system: ref<TandemSystem>, command: String) -> Bool {

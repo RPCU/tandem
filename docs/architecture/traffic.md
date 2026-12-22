@@ -247,7 +247,7 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   a lane car stopped far from V has no driver mounted. A test throw took
   such cars (still, no driver): the traffic held them on their rails (one
   drove on at 11 m/s, one never moved) and despawned one 5 s later with
-  two untouched cars of its road (16777544, 16777228, proof-dents
+  two untouched cars of its road (16777544, 16777228, proof-dents, retired,
   2026-12-21). The test commands take only a car with no traffic slot
   (`IsCrowdVehicle` false).
 - **Both screens, measured** (`street list` on both games at once, then
@@ -302,7 +302,7 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   (`traffic::AdoptsOwn`, `street: vehicle N … takes our unshared copy`):
   before, OwnNear put the proxy off for good and the owner's car stood still
   here. Shared on both sides after a join, each showed twice on both screens
-  (16777608 and 67109536, proof-dents 2026-12-21); proof-dents checks both
+  (16777608 and 67109536, proof-dents 2026-12-21); pair-devices-mine checks both
   lists for a proxy beside ours or a bodiless one beside our unshared copy. A wreck of ours
   goes only the population system's way (`TandemWheels.DisposeBySystem`:
   one it did not spawn stays, and no proxy comes onto it) (`entEntity.Dispose`,
@@ -804,9 +804,13 @@ clean on the others', its health alone shared (smoke, then fire).
 - `street list` ends each row with `dents D parts P` (the session's word:
   the grid's 16 cells summed, the parts off); `tools/street-compare.py`
   reports a vehicle whose dents differ. Scenarios: `traffic-dents-guest`
-  (a mock host's parked car dented), `proof-dents` (two games: `street
-park M X Y Z` puts a parked car of ours, never a lane car, 3 m from a
-  placed mine, and the mine's blast dents it). A blast and traffic's
+  (a mock host's parked car dented), `pair-devices-mine` (two games: after
+  the mine's blast, every shared car whose dents changed on either game has
+  the same dents within 0.1, parts off and wreck on both; none near or none
+  dented is a note). `street park M X Y Z` puts a parked car of ours, never
+  a lane car, a truck or a bike, at a spot (by a mine, by hand): proof-dents,
+  which did so, was retired 2026-12-22 (a Barghest container truck took no
+  dent, a Hella 0.02 alike on both games). A blast and traffic's
   crashes dented cars read by the owner and shown alike on the partner
   (16777595 3.41 and 5 parts, 16777319 7.85 and 2: pair-partner-riders,
   pair-devices-mine, 2026-12-21); our own impacts never did (a shove slid
@@ -898,7 +902,7 @@ Not built:
 ## Scenarios to run in game
 
 `tools/scenario.sh traffic-guest traffic-host wheels-guest-area` and `ride-traffic traffic-yield`
-`traffic-dents-guest proof-dents` (with `police-guest police-host`, see `police.md`).
+`traffic-dents-guest pair-devices-mine` (with `police-guest police-host`, see `police.md`).
 
 - **traffic-guest**: the game joins a mock host that drives four cars
   round V and parks one, with a driver in the first; one burns and blows
