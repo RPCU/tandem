@@ -93,7 +93,7 @@ struct NetThread::Impl {
   // whether an ask is still owed (one came within 10 s of the last).
   std::uint64_t overflowResyncUs{};
   bool overflowResyncOwed{};
-  std::optional<proto::VehicleRadio> lastRadio;
+  std::optional<proto::VehicleRadio> lastRadio; // its song's start on our own clock
   std::optional<proto::Stealth> lastStealth;
   bool lastPaused{};
   std::optional<proto::TimeEffect> lastTime;
@@ -423,7 +423,9 @@ struct NetThread::Impl {
   // Runs one session; answers why it ended.
   std::string Session(std::stop_token stop) {
     auto &runtime = Runtime::Get();
-    // Nothing queued for or from the last session reaches this one.
+    // Nothing queued for or from the last session reaches this one, nor
+    // its clock: none until this one's is known (a guest's Welcome).
+    runtime.ForgetClock();
     runtime.ResetSession();
     Regions::Get().Reset();
     // (A session that ended without the endpoint's word, ours left: its
@@ -559,8 +561,9 @@ struct NetThread::Impl {
     endpoint->SendCombat(degradedSaid);
     if (lastSeat)
       endpoint->SetLocalSeat(*lastSeat);
-    if (lastRadio)
-      endpoint->SetLocalVehicleRadio(*lastRadio);
+    // Our radio's song start goes on the session's clock: said once that is
+    // known (below).
+    bool radioSaid = false;
     if (lastStealth)
       endpoint->SetLocalStealth(*lastStealth);
     if (lastPaused)
@@ -1537,6 +1540,7 @@ struct NetThread::Impl {
                   Notice("version", text);
                 }
                 endReason = e.reason;
+                runtime.ForgetClock();
                 runtime.ResetSession();
                 ended = true;
               }
@@ -1651,8 +1655,11 @@ struct NetThread::Impl {
         }
       }
 
-      runtime.SetClockOffset(static_cast<std::int64_t>(endpoint->HostNowUs()) -
-                             static_cast<std::int64_t>(net::NowUs()));
+      // The session's clock for the game's stamps, before anything it
+      // queued is taken: none until it is known (tandem/host_clock.hpp).
+      runtime.FollowClock(endpoint->IsJoined() && !ended,
+                          static_cast<std::int64_t>(endpoint->HostNowUs()) -
+                              static_cast<std::int64_t>(net::NowUs()));
       if (auto request = runtime.TakeRecordingRequest())
         Record(*request, *endpoint);
       // Our V's state (the script tick) and pose (the animation job) come a
@@ -1726,10 +1733,21 @@ struct NetThread::Impl {
         log::Info("our ride {} (flags {:#x}, station {} next {})", static_cast<int>(transit->kind),
                   transit->flags, transit->at, transit->next);
       }
+      // Each one said (a repeat is for a passenger getting in); before the
+      // session's clock is known, the last once it is.
+      const auto sayRadio = [&](proto::VehicleRadio radio) {
+        radio.trackStartUs = runtime.HostOf(radio.trackStartUs);
+        endpoint->SetLocalVehicleRadio(radio);
+        radioSaid = true;
+      };
       for (const auto &radio : runtime.TakeLocalRadios()) {
         lastRadio = radio;
-        endpoint->SetLocalVehicleRadio(radio);
+        radioSaid = false;
+        if (endpoint->IsJoined())
+          sayRadio(radio);
       }
+      if (lastRadio && !radioSaid && endpoint->IsJoined())
+        sayRadio(*lastRadio);
       if (auto paused = runtime.TakeLocalPaused()) {
         lastPaused = *paused;
         endpoint->SetLocalPaused(*paused);
@@ -2155,6 +2173,12 @@ struct NetThread::Impl {
       for (auto &message : TradeLink::Get().TakeOutbound())
         endpoint->SendTrade(message);
       for (auto &message : Combat::Get().TakeOutbound()) {
+        // A race's moments, from our own clock (StageRaceStandings, SendRace).
+        if (auto *race = std::get_if<proto::Race>(&message)) {
+          race->timeUs = runtime.HostOf(race->timeUs);
+          for (auto &entry : race->entries)
+            entry.timeUs = runtime.HostOf(entry.timeUs);
+        }
         if (const auto *lend = std::get_if<proto::CarLend>(&message))
           lastLend = *lend;
         if (const auto *paint = std::get_if<proto::CarPaint>(&message))
@@ -2257,6 +2281,7 @@ struct NetThread::Impl {
       }
     }
     runtime.SetYou(0);
+    runtime.ForgetClock();
     // Nobody in this session pauses us any more; its code is gone.
     runtime.SetRemotePaused({});
     runtime.ClearRemoteElsewhere();

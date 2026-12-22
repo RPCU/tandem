@@ -4,6 +4,7 @@
 #include "tandem/combat.hpp"
 #include "tandem/compat.hpp"
 #include "tandem/elsewhere.hpp"
+#include "tandem/host_clock.hpp"
 #include "tandem/names.hpp"
 #include "tandem/npcs.hpp"
 #include "tandem/openworld.hpp"
@@ -134,6 +135,14 @@ std::uint64_t Endpoint::PeekHostNowUs() const {
   return static_cast<std::uint64_t>(static_cast<std::int64_t>(now) + OffsetAt(now));
 }
 
+std::uint64_t Endpoint::SessionStamp(std::uint64_t stampUs) {
+  if (!clock::Stale(stampUs, m_clockSinceUs, PeekHostNowUs()))
+    return stampUs;
+  if (stampUs != 0)
+    ++m_restamped;
+  return HostNowUs();
+}
+
 void Endpoint::SetClockOffset(std::int64_t offsetUs, bool jump) {
   const auto now = net::NowUs();
   const auto current = OffsetAt(now);
@@ -251,6 +260,7 @@ std::unique_ptr<Endpoint> Endpoint::Host(Identity identity, std::uint16_t port, 
   auto endpoint =
       std::unique_ptr<Endpoint>(new Endpoint(std::move(session), std::move(identity), timing));
   endpoint->m_you = endpoint->m_host = 1;
+  endpoint->m_clockSinceUs = net::PeekNowUs(); // the host clock is ours
   endpoint->m_identity.name = names::Sanitize(endpoint->m_identity.name);
   endpoint->m_askedNames[1] = endpoint->m_identity.name;
   endpoint->m_players[1] = {1, endpoint->m_identity.name, endpoint->m_identity.body};
@@ -269,6 +279,7 @@ std::unique_ptr<Endpoint> Endpoint::Offline(Identity identity, bool host, Timing
   endpoint->m_offline = true;
   if (host) {
     endpoint->m_you = endpoint->m_host = 1;
+    endpoint->m_clockSinceUs = net::PeekNowUs();
     endpoint->m_identity.name = names::Sanitize(endpoint->m_identity.name);
     endpoint->m_askedNames[1] = endpoint->m_identity.name;
     endpoint->m_players[1] = {1, endpoint->m_identity.name, endpoint->m_identity.body};
@@ -2364,6 +2375,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             SetClockOffset(static_cast<std::int64_t>(welcome.hostTimeUs) -
                                static_cast<std::int64_t>(net::NowUs()),
                            true);
+            m_clockSinceUs = welcome.hostTimeUs;
             // Sequences start at the host clock's millisecond: a player
             // back under its old id (after a crash) is newer than
             // everything it sent before, which receivers already hold.
@@ -3272,8 +3284,7 @@ bool Endpoint::PlacedTaken(const proto::NpcPlaced &placed) const {
 }
 
 void Endpoint::SendNpcStates(proto::NpcStates states, bool partial) {
-  if (states.timeUs == 0)
-    states.timeUs = HostNowUs();
+  states.timeUs = SessionStamp(states.timeUs); // when our game read them, else now
   // Our own read of their pace (the recording keeps it: a replay sends it).
   m_npcVelocities.Fill(states);
   Record(states);
@@ -4121,8 +4132,7 @@ bool Endpoint::SendNpcShotAt(proto::NpcShotAt shot) {
   if (!IsHost()) {
     if (!m_players.contains(shot.player))
       return false;
-    if (shot.timeUs == 0)
-      shot.timeUs = HostNowUs();
+    shot.timeUs = SessionStamp(shot.timeUs);
     Send(m_hostPeer, shot); // the host passes it to that player's game
     return true;
   }
@@ -4137,8 +4147,7 @@ bool Endpoint::SendNpcShotAt(proto::NpcShotAt shot) {
     ++m_fenced;
     return false;
   }
-  if (shot.timeUs == 0)
-    shot.timeUs = HostNowUs();
+  shot.timeUs = SessionStamp(shot.timeUs);
   // A grab handed over (kShotAtMelee) has no cosmetic NpcShot to pair.
   if (!(shot.flags & proto::kShotAtMelee))
     m_shotAt[shot.npc] = {shot.player, net::NowUs()};
@@ -4773,6 +4782,7 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
       if (ask->verdict != proto::kInteractAsk)
         return;
       ask->player = m_you;
+      ask->timeUs = SessionStamp(ask->timeUs);
       // Known: host only or local is not asked again; our game hears the
       // known verdict at once (a performed one is asked each time).
       if (const auto known = m_interactKnown.Get(interact::KeyOf(*ask));

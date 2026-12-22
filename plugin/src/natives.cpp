@@ -1675,7 +1675,7 @@ struct TandemNative : Red::IScriptable {
                          std::int32_t flags) {
     Runtime::Get().SubmitShotAt({.player = player,
                                  .npc = npc,
-                                 .timeUs = Runtime::Get().HostNowUs(),
+                                 .timeUs = Runtime::Get().StampUs(),
                                  .attack = attack.value,
                                  .weapon = weapon.value,
                                  .tbh = tbh,

@@ -151,8 +151,7 @@ void Endpoint::SendTrafficStates(proto::TrafficStates states) {
   // One numbering with the NPC states: an epoch's firstNpcSeq fences both
   // (the host numbers a guest's again).
   states.seq = ++m_npcSeq;
-  if (states.timeUs == 0) // when our game read them (Runtime), else now
-    states.timeUs = HostNowUs();
+  states.timeUs = SessionStamp(states.timeUs); // when our game read them (Runtime), else now
   SayTraffic(states);
 }
 
