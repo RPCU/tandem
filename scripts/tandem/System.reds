@@ -3563,7 +3563,7 @@ public class TandemSystem extends ScriptableSystem {
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
           if IsDefined(body) {
-            towards += s" player \(puppet.player): attitude \(EnumInt(GameObject.GetAttitudeBetween(npc, body))), detection \(npc.GetSensesComponent().GetDetection(body.GetEntityID())), visible \(npc.GetSensesComponent().IsAgentVisible(body)), \(TandemThreats.SeenObjectLine(body)), \(TandemThreats.ThreatLine(npc, body)), \(this.Now() - puppet.seenAt) s since it appeared, \(puppet.snapAt > 0.0 ? this.Now() - puppet.snapAt : -1.0) s since it jumped";
+            towards += s" player \(puppet.player): attitude \(EnumInt(GameObject.GetAttitudeBetween(npc, body))), detection \(npc.GetSensesComponent().GetDetection(body.GetEntityID())), visible \(npc.GetSensesComponent().IsAgentVisible(body)), \(TandemThreats.SeenObjectLine(body)), \(TandemThreats.SightLine(npc, body)), \(TandemThreats.ThreatLine(npc, body)), \(this.Now() - puppet.seenAt) s since it appeared, \(puppet.snapAt > 0.0 ? this.Now() - puppet.snapAt : -1.0) s since it jumped";
           }
         }
         let target = FromVariant<wref<GameObject>>(npc.GetAIControllerComponent().GetBehaviorArgument(n"CombatTarget"));

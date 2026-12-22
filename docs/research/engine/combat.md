@@ -2134,6 +2134,26 @@ host logs).
   in that line means none (`SetTickDistanceOverride(-1)`). The report
   now adds `defeated`, the `senses:` line `crowd`. [2.5-verified] the
   readings; [2.5-static] the vanilla calls
+- **Both gangers blind, the near one too (pair-blade-deflect
+  2026-12-22 07:59:35, main 9cf16f2c, instance a; and 06:04:22, the
+  tyger bikers of its gunfire step).** From their spawn 4.47 m from the
+  puppet (6.4 and 9.8 m from the host's V) to the end, 12 reports: the
+  puppet at detection 0, not visible, its visible object on, the sensor
+  on with our override (50 m), while the near one saw the host's V
+  (`V … visible true`). The test's injection made the puppet their
+  hostile threat (status 3, seen false, believed 0 m off, its combat
+  target, attitude 2); the knife ganger stopped 9 to 10.5 m off with its
+  path done and struck nothing. Before (12-22 02:42, 12-21 07:36) the
+  near ganger read the puppet at 100, visible, within 5 s, and in every
+  sweep from 12-21 00:37 to 12-22 02:43 the knife's blows came from 1 m.
+  No change in between touches the senses: `IsAgentVisible` is a lookup
+  under the sensor's shared lock (2.50 `0x14071D9FC` → `0x1401FA8A4`, a
+  find; `0x1422CA420` the lock),
+  `TandemShots.Look` and the threat renewal only read. Why the senses
+  never trace the puppet in such a run is open; the report now says
+  where their visibility trace to it ends, when they last saw it and its
+  angle from the NPC's facing (`TandemThreats.SightLine`).
+  [2.5-verified] the readings; [2.5-static] the lookup
 
 ### 13.235 A boss's grab finds the Player collision layer alone: no puppet is on it (2026-12-06, `base\gameplay\game_effects\melee.es` read offline with `tools/archive/cr2w.py` from the archive cache, the boss-sasquatch logs of main d84e2489 and earlier, `final.reds (2.50)`; not run)
 
