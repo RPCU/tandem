@@ -287,7 +287,8 @@ the world you are in):
    Continue or Load game for another V.
 3. **You arrive beside the host**, behind a loading screen, wherever they
    are: "Joined NAME's session". (When your V is busy, in a scene or a
-   car, the arrival waits for it.)
+   car, the arrival waits for it; seated, you get up first. A new V plays
+   its lifepath's opening first, and arrives once it lets you go.)
 
 **Join by address** is the same without a code, for a host on your network
 or VPN.

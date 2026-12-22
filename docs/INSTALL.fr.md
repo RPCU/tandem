@@ -316,8 +316,10 @@ qui rejoint depuis le monde où vous êtes) :
    **Créer un nouveau V** (la Nouvelle partie du jeu, pour une campagne
    commencée ensemble), ou Continuer et Charger une partie pour un autre V.
 3. **Vous arrivez à côté de l'hôte**, derrière un écran de chargement, où
-   qu'il soit : « Vous avez rejoint la session coop ». (Quand votre V est
-   occupé, dans une scène ou une voiture, l'arrivée l'attend.)
+   qu'il soit : « Vous avez rejoint la session de NOM ». (Quand votre V est
+   occupé, dans une scène ou une voiture, l'arrivée l'attend ; assis, vous
+   vous levez d'abord. Un nouveau V joue d'abord l'ouverture de son
+   parcours, et arrive dès qu'elle le laisse partir.)
 
 **Rejoindre par adresse** fait de même sans code, pour un hôte sur votre
 réseau ou votre VPN.
