@@ -60,7 +60,12 @@ cmd story scene play state
 expect 'scene play: state: ' 5
 since | grep -F 'scene play: state: ' | tail -1 | has -F 'our V in a scene' ||
   fail "the scene gives V no part ($(since | grep -F 'scene play: state: ' | tail -1 | sed 's/.*state: //' | cut -c1-200)): listen-in needs one that holds V (SCENE, ENTRY, HAND)"
-expect_from "$class_file" "$class_line" 'scenes: 0x[0-9a-f]+ is listened in \(minor\)' 15
+# Its class, minor: the classifier's line, or the story's share it decides
+# ("our conversation (tier N) is heard", said as our V comes into it from
+# none). The classifier says a class it knows once a stay in scenes: our V
+# taken by Viktor's talk at vik-garage after an earlier scenario's, its
+# line was not said again (20:22, 2026-12-22).
+expect_from "$class_file" "$class_line" 'scenes: 0x[0-9a-f]+ is listened in \(minor\)|story: our conversation \(tier [0-9]+\) is heard by the players near' 15
 # Its play heard by the players near (Listen.reds, one line a play): the
 # story's "our conversation (tier N) is heard" comes once a run of minor
 # scenes, and Viktor's clinic dialogue, listened in as V walks in, already
