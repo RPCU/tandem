@@ -5,7 +5,6 @@
 
 #include "tandem/openworld.hpp"
 #include "tandem/regions.hpp"
-#include "tandem/session.hpp"
 
 #include <algorithm>
 #include <format>
@@ -59,14 +58,6 @@ void Regions::SetHostApart(proto::PlayerId you, float metres) {
 void Regions::SetHeld(bool held) {
   std::lock_guard _(m_lock);
   m_held = held;
-  m_gates.Held(held, net::NowUs());
-}
-
-bool Regions::GateWaits(bool woken, bool scriptLeads) {
-  std::lock_guard _(m_lock);
-  const bool regionsLead =
-      openworld::OwnLeadsNow(m_leader, m_you, m_holders.contains(m_you), m_hostApart, m_held);
-  return m_gates.Waits(woken, net::NowUs(), scriptLeads, regionsLead);
 }
 
 bool Regions::Held() {

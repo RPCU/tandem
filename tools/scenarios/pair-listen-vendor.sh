@@ -84,11 +84,6 @@ if ! pawait "quest: a side character's conversation starts for our V \($viktor, 
   pat "$scene_at"
 fi
 expect_partner_from "$apart_file" "$apart_line" "quest: a side character's conversation starts for our V \($viktor, mixed, its quest options closed\)" 30
-# Which way it started: the engine's own start after his gate waited for
-# the landing (elsewhere::Gates), or one held on the way and given back
-# ("tried again": his scene then played without its talk choices, no hub,
-# 3 of 3 on 2026-12-22).
-note "Viktor's start: $(psince | grep -E "gates waited while our V|conversation starts for our V \($viktor" | tail -2 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)"
 # His hub, on the partner's own choice widget: the shop's option there, the
 # quest's closed ones not (the debt shows only to a V that owes him).
 hub=''
@@ -127,9 +122,9 @@ pmark
 pat "${WILSON_AT:-wilson-counter}"
 # Closed with the others as the quests froze (since the join).
 expect_partner_from "$join_file" "$join_line" "conversations: 0xbfabe6d6386f60d8 \(wat_lch_melee_01\): 5 quest option\(s\) closed to our V" 5
-# Behind the teleport's loading screen, its body still held, his gate waits
-# and runs once the body is back (refused there and never met again, the
-# trainer stayed silent, 2026-12-21 22:24:56).
+# Met behind the teleport's loading screen, its body still held, it waits
+# and starts once the body is back ("tried again": refused there and never
+# met again, the trainer stayed silent, 2026-12-21 22:24:56).
 expect_partner "quest: a side character's conversation starts for our V \($melee, mixed, its quest options closed\)" 40
 pause 3 # settle: within both dialogues' reach
 reject_partner "quest: a side character.s conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $melee\)"

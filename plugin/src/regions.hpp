@@ -8,7 +8,6 @@
 
 #include "runtime.hpp"
 
-#include "tandem/elsewhere.hpp"
 #include "tandem/ledger.hpp"
 #include "tandem/protocol.hpp"
 
@@ -81,11 +80,6 @@ public:
   void SetHeld(bool held);
   // Any thread: as SetHeld last said.
   bool Held();
-  // Any thread: whether a side character's gate woken now waits
-  // (elsewhere::Gates: our V on its way or just landed, or `scriptLeads`,
-  // the script's word on whose world leads, not yet OwnLeadsNow's; `woken`,
-  // the gate already waiting).
-  bool GateWaits(bool woken, bool scriptLeads);
   // Any thread: as SetHostApart last said.
   float HostApart();
   std::vector<RegionAnswer> TakeAnswers();
@@ -152,7 +146,6 @@ private:
   proto::PlayerId m_you{};
   float m_hostApart = -1.f;
   bool m_held{};
-  elsewhere::Gates m_gates;
   std::map<proto::NpcId, std::uint64_t> m_placed;
   ledger::Deaths m_deaths;
   std::vector<proto::NpcDeath> m_deathNews;
