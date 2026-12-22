@@ -2113,20 +2113,26 @@ pfree() {
 }
 # pwalk_aside METRES "X Y Z": the partner's V, standing at X Y Z, walks METRES
 # to the first of its four sides the navmesh has a walk to: it can walk.
+# Asked again for 20 s: after a hop across the city the navmesh streams in a
+# few seconds behind the landing (pair-regroup-seated, 00:04 2026-12-23).
 pwalk_aside() {
-  local x y z side sx sy to path
+  local x y z side sx sy to path _start=$SECONDS
   read -r x y z _ <<<"$2"
-  for side in "1 0" "0 1" "-1 0" "0 -1"; do
-    read -r sx sy <<<"$side"
-    to=$(awk -v x="$x" -v y="$y" -v z="$z" -v a="$sx" -v b="$sy" -v m="$1" 'BEGIN { printf "%.2f %.2f %.2f", x + a * m, y + b * m, z }')
-    # shellcheck disable=SC2086 # (three numbers)
-    pquery path walk $to
-    [ "$path" = none ] || {
-      pwalk "$to"
-      return 0
-    }
+  while :; do
+    for side in "1 0" "0 1" "-1 0" "0 -1"; do
+      read -r sx sy <<<"$side"
+      to=$(awk -v x="$x" -v y="$y" -v z="$z" -v a="$sx" -v b="$sy" -v m="$1" 'BEGIN { printf "%.2f %.2f %.2f", x + a * m, y + b * m, z }')
+      # shellcheck disable=SC2086 # (three numbers)
+      pquery path walk $to
+      [ "$path" = none ] || {
+        pwalk "$to"
+        return 0
+      }
+    done
+    ((SECONDS - _start < 20)) || break
+    sleep 2
   done
-  fail "no walk on the game's navmesh $1 m to any side of the partner's V ($2)"
+  fail "no walk on the game's navmesh $1 m to any side of the partner's V ($2) in 20 s"
 }
 pwalk_n=0
 pwalk() {
