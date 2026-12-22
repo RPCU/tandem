@@ -647,8 +647,10 @@ protocol 37).
   hostile (boss-grab-owner 2026-12-22). Every injection (vanilla's
   `InjectThreat`, wrapped, and a hack's trace) takes such a threat off
   (`TandemThreats.Renew`) and injects it again on the tick once the tracker
-  has dropped it (`Renewed`): new, hostile. Our V's threats stay as vanilla
-  keeps them. The test NPCs' report reads each threat's status, seen, place
+  has dropped it (`Renewed`): new, hostile, with the accuracy, cooldown and
+  persistence it had or was asked meanwhile (a quest's aim at a V,
+  `SetCommandCombatTarget`, is persistent: kept). Our V's threats stay as
+  vanilla keeps them. The test NPCs' report reads each threat's status, seen, place
   and persistence, the puppet's visible object (on, its place against the
   body, its reach) and the seconds since the puppet appeared and jumped.
 - Test: `npc attitude hostile|neutral [N]` (ours, towards the first

@@ -2575,11 +2575,32 @@ threat(s)`, detection 0: the report's injection made the threat,
   not see the puppet in any; why it saw it enough to reach 84 in one, and
   what its senses read the puppet by, are open. [2.5-verified] the
   readings; [2.5-static] the mechanism
+- **2.51.** The same functions by their address-library hashes (2.51
+  addresses: `AddThreat` `0x141fca4f0`, a threat made `0x141fc3b60`, its
+  status `0x141fc3040`, the update `0x141fc5f90`, `RemoveThreat`
+  `0x141fcac50`, the lookup `0x141fc2810`, the listener `0x141fc1150` →
+  `0x141fc5080`), decompiled from the 2.51 exe: recompiled (no byte
+  match, callees inlined), the same logic at the same offsets: the
+  status passed (`-(isHostile) & 3`) only to a new threat, an unknown one
+  skipped unless `+0x2b8 & 0x18`, removal by `0x800` and erased in the
+  update (`+0x2ec`), the listener's new threat status 0. Vanilla's
+  `TargetTrackingExtension` scripts are the same in 2.50 and 2.51.
+  [2.5-static]
 - **For co-op.** An NPC asked to fight a puppet it holds as an unknown,
   unseen threat takes it off and injects it again once the tracker has
-  dropped it (`TandemThreats.Renew`, its wrap of `InjectThreat`, a
-  hack's trace; `TandemThreats.Renewed` on the tick: `threats: npc N held
-puppet M as an unknown threat, unseen: injected anew`). The test report
-  reads each threat's status, seen, believed place and persistence, the
-  visible object's place and reach, and the seconds since the puppet
-  appeared and was last snapped. [2.5-untested]
+  dropped it (`TandemThreats.Renew`, its wrap of `InjectThreat`, a hack's
+  trace; `TandemThreats.Renewed` on the tick, which logs
+  `threats: npc N held puppet M as an unknown threat, unseen: injected anew`),
+  with the accuracy and cooldown asked and the threat's
+  persistence: read per source (the nine `AIThreatPersistenceSource`
+  records vanilla's scripts set) from the removed threat while the tracker
+  holds it, and what `TargetTrackingExtension.SetThreatPersistence` asked
+  after the last read (wrapped: `SetCommandCombatTarget` asks it right
+  after its injection). A source outside the nine, or one a native call
+  (`InjectCombatThreatCommandTask`'s direct `SetThreatPersistence`) sets
+  between the tick's read and the erase, is not put back (logged). Direct
+  `AddThreat` callers (that task, the stim reactions, the security system)
+  are not renewed. The test report reads each threat's status, seen,
+  believed place and persistence, the visible object's place and reach,
+  and the seconds since the puppet appeared and was last snapped.
+  [2.5-untested]
