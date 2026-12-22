@@ -752,6 +752,9 @@ public class TandemHacks extends ScriptableSystem {
   // The listener's TryStartCombat, final.reds:194913.
   private static func StartCombat(target: ref<ScriptedPuppet>, npc: ref<ScriptedPuppet>, tracker: wref<TargetTrackingExtension>) -> Void {
     if IsDefined(npc) && !npc.IsDead() && AIActionHelper.TryChangingAttitudeToHostile(npc, target) {
+      // A puppet this NPC holds as an unknown threat: taken off, injected
+      // anew on the tick (the add below cannot make it hostile).
+      TandemThreats.Renew(npc, target);
       tracker.AddThreat(target, true, target.GetWorldPosition(), 1.0, -1.0, false);
       npc.TriggerSecuritySystemNotification(target.GetWorldPosition(), target, ESecurityNotificationType.COMBAT);
     }

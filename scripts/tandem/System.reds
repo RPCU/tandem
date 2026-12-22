@@ -87,6 +87,8 @@ public class TandemPuppet {
   public let group: CName;
   // Teleports the movement controller asked for (SnapPuppet).
   public let snaps: Int32;
+  // When the body was last put where its player is (SnapPuppet; 0: never).
+  public let snapAt: Float;
   // An arrival from afar (a fast travel, a join, a respawn) is not a pop:
   // hidden as it jumps, faded in at its new place from this time (0: none).
   public let arrivalAt: Float;
@@ -1731,6 +1733,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(17);
     this.TickAttitudes();
+    TandemThreats.Renewed(this.GetGameInstance());
     TandemNative.PerfMark(18);
     this.ProcessLeaving();
     TandemNative.PerfMark(19);
@@ -3441,7 +3444,7 @@ public class TandemSystem extends ScriptableSystem {
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
           if IsDefined(body) {
-            towards += s" player \(puppet.player): attitude \(EnumInt(GameObject.GetAttitudeBetween(npc, body))), detection \(npc.GetSensesComponent().GetDetection(body.GetEntityID())), visible \(npc.GetSensesComponent().IsAgentVisible(body)), its visible object on \(TandemThreats.SeenObjectOn(body))";
+            towards += s" player \(puppet.player): attitude \(EnumInt(GameObject.GetAttitudeBetween(npc, body))), detection \(npc.GetSensesComponent().GetDetection(body.GetEntityID())), visible \(npc.GetSensesComponent().IsAgentVisible(body)), \(TandemThreats.SeenObjectLine(body)), \(TandemThreats.ThreatLine(npc, body)), \(this.Now() - puppet.seenAt) s since it appeared, \(puppet.snapAt > 0.0 ? this.Now() - puppet.snapAt : -1.0) s since it jumped";
           }
         }
         let target = FromVariant<wref<GameObject>>(npc.GetAIControllerComponent().GetBehaviorArgument(n"CombatTarget"));
