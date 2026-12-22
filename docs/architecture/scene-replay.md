@@ -865,7 +865,10 @@ river, kerry, meredith, prostitute`, a word of the actor's name
   casts as its performer: under that proxy's NPC, `TandemNpcs.NpcOfTwin`,
   its lines too, read before the proxies), handed to
   `listen::Stage`, which keeps those within 12 m of our V
-  (`listen::kActorMetres`), stages it and says what changed. Each line our
+  (`listen::kActorMetres`), stages it and says what changed. Its name is
+  kept as the story stage's is (§3): a conversation waiting on its hub
+  runs no node, and 3 s on was another play, unnamed, then itself again
+  (pair-listen-host, 2026-12-22). Each line our
   own subtitle board shows while it is on (types 1, 4, 8, 9), by our V or
   an actor of it, becomes a `ListenLine` (`Stage::Line`); its hide before
   its end a cut. A line by an NPC the scene system holds within 40 m

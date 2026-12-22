@@ -187,6 +187,31 @@ TEST_CASE("the owner's stage: begin with its cast, resay, a change, another scen
   CHECK(stage.Update({}, kT0 + 5 * kSecond).empty());
 }
 
+TEST_CASE("the owner's stage: a sample with no name goes on with the play's; one with none named") {
+  // A conversation waiting on its hub runs no node: its name is gone 3 s on
+  // (scene::kUnnamedScene), and it is still the same play.
+  listen::Stage stage;
+  REQUIRE(stage.Update(AtVendor(), kT0).size() == 1);
+  auto unnamed = AtVendor(scene::kUnnamedScene);
+  auto said = stage.Update(unnamed, kT0 + kSecond);
+  CHECK(said.empty());
+  CHECK(stage.Play() == 1);
+  CHECK(stage.State().scene == kVendor);
+  CHECK(stage.Update(AtVendor(), kT0 + kSecond + kSecond / 2).empty());
+  // Another name is another conversation.
+  said = stage.Update(AtVendor(kChat), kT0 + 3 * kSecond);
+  REQUIRE(said.size() == 2);
+  CHECK(said[0].scene == 0);
+  CHECK(said[1].play == 2);
+  // A play begun with no name takes the first one seen, the same play.
+  listen::Stage first;
+  REQUIRE(first.Update(unnamed, kT0).size() == 1);
+  said = first.Update(AtVendor(), kT0 + kSecond);
+  REQUIRE(said.size() == 1);
+  CHECK(said[0].play == 1);
+  CHECK(said[0].scene == kVendor);
+}
+
 TEST_CASE("the owner's lines: its V's and its actors', with the subtitle; a hide is a cut") {
   listen::Stage stage;
   // No scene: no line.
