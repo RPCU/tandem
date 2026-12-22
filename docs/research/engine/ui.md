@@ -221,7 +221,7 @@ All [2.5-untested] (read from 2.51's scripts; not run in game).
   (private, it calls `NextMenu`, `:367475`), its four buttons
   `Story`, `Easy`, `Hard`, `VeryHard` in that order (`:367379`: the second
   is the game's "Normal"); lifepath `SetLifePath(t"LifePaths.Nomad" |
-  .StreetKid | .Corporate)` then `SpawnEvent(n"OnAccept")` (`:366662`);
+.StreetKid | .Corporate)` then `SpawnEvent(n"OnAccept")` (`:366662`);
   body `SetIsBodyGenderMale`, `SetIsBrainGenderMale`, `OnAccept`
   (`:368469`), the page having set the lifepath's attribute preset as it
   opened (`SetAttributePreset`, 7 points to spend); appearance
