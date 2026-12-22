@@ -2389,19 +2389,21 @@ struct TandemStory : Red::IScriptable {
   // our V sent to X Y Z; `hold`: that spot stands on something; beside a
   // partner then at PX PY PZ (`partner`). Each tick: the act
   // (landing::Act), our V at X Y Z, the partner now (its placement,
-  // movement::Placement); where to put it back (LandingTarget), how many
-  // times so far. Game thread.
+  // movement::Placement), our V's own PlayerState flags (TandemMovement.Flags:
+  // carried, standing or falling); where to put it back (LandingTarget), how
+  // many times so far. Game thread.
   static void LandingStart(float x, float y, float z, bool hold, bool partner, float px, float py,
                            float pz, float now) {
     const proto::Vec3 at{px, py, pz};
     g_landing.Start({x, y, z}, hold, partner ? &at : nullptr, now);
   }
   static std::int32_t LandingStep(float x, float y, float z, bool partner, float px, float py,
-                                  float pz, std::int32_t placement, float now) {
+                                  float pz, std::int32_t placement, float now,
+                                  std::int32_t ourFlags) {
     const proto::Vec3 at{px, py, pz};
     const bool stands = LandingStands(placement);
-    return static_cast<std::int32_t>(
-        g_landing.Step({x, y, z}, partner ? &at : nullptr, stands, now));
+    return static_cast<std::int32_t>(g_landing.Step({x, y, z}, partner ? &at : nullptr, stands, now,
+                                                    static_cast<std::uint16_t>(ourFlags & 0xffff)));
   }
   static Red::Vector4 LandingTarget() {
     const auto to = g_landing.Target();

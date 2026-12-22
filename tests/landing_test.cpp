@@ -8,6 +8,31 @@ using namespace tandem;
 using landing::Act;
 
 namespace {
+std::uint16_t Flags(movement::Detailed detailed, bool elevator = false) {
+  return movement::Pack({.known = true, .detailed = detailed, .elevator = elevator});
+}
+const std::uint16_t kStanding = Flags(movement::Detailed::Stand);
+const std::uint16_t kFalling = Flags(movement::Detailed::Fall);
+const std::uint16_t kInLift = Flags(movement::Detailed::Stand, true);
+
+// Our V from `from` going `metresPerSecond` (negative: down) for
+// `seconds`, 30 ticks a second, its flags `flags`; the first act that was
+// not None (None: none was).
+Act Ride(landing::Guard &guard, proto::Vec3 from, float metresPerSecond, float &now, float seconds,
+         std::uint16_t flags, const proto::Vec3 *partner = nullptr,
+         float partnerMetresPerSecond = 0.f) {
+  proto::Vec3 mate = partner ? *partner : proto::Vec3{};
+  for (int tick = 0; tick < static_cast<int>(seconds * 30.f + 0.5f); ++tick) {
+    now += 1.f / 30.f;
+    from.z += metresPerSecond / 30.f;
+    mate.z += partnerMetresPerSecond / 30.f;
+    if (const auto act = guard.Step(from, partner ? &mate : nullptr, true, now, flags);
+        act != Act::None)
+      return act;
+  }
+  return Act::None;
+}
+
 // 30 ticks a second for `seconds`, our V at `at` each time; the last act
 // that was not None (None: none was).
 Act Run(landing::Guard &guard, const proto::Vec3 &at, float &now, float seconds,
@@ -51,9 +76,9 @@ TEST_CASE("sent into a lift's shaft, our V is held at the spot until its cabin i
   // The cabin came: standing at the spot's height for a second.
   CHECK(Run(guard, {-1425.f, 1966.f, 26.6f}, now, 0.9f) == Act::None);
   CHECK(Run(guard, {-1425.f, 1966.f, 26.6f}, now, 0.2f) == Act::Stood);
-  // Held no more: a drop now is V's own (off the cabin, down the stairs).
+  // Over: a drop now is V's own (off the cabin, down the stairs).
+  CHECK_FALSE(guard.Active());
   CHECK(guard.Step({-1425.f, 1966.f, 20.f}, nullptr, true, now += 0.03f) == Act::None);
-  CHECK(guard.Active()); // the long fall's guard still runs
 }
 
 TEST_CASE("a hold that never finds its ground ends lost; a loading screen does not count") {
@@ -69,14 +94,20 @@ TEST_CASE("a hold that never finds its ground ends lost; a loading screen does n
   CHECK_FALSE(guard.Active());
 }
 
-TEST_CASE("a spot in the air is not held: only a long fall is put back, five times") {
+TEST_CASE("a spot in the air is not held: a long fall is put back once, a fall again is lost") {
   landing::Guard guard;
   const proto::Vec3 spot{0.f, 0.f, 300.f};
   float now = 0.f;
   guard.Start(spot, false, nullptr, now); // a test's teleport up
   CHECK(guard.Step({0.f, 0.f, 290.f}, nullptr, true, now += 0.1f) == Act::None);
-  for (int n = 0; n < landing::kFallBacks; ++n)
-    CHECK(guard.Step({0.f, 0.f, 250.f}, nullptr, true, now += 0.1f) == Act::Back);
+  CHECK(guard.Step({0.f, 0.f, 250.f}, nullptr, true, now += 0.1f) == Act::Back);
+  // The put-back lands a few ticks later: V still read down there, no
+  // second put-back (pair-devices-lift 2026-12-22: five in 0.35 s).
+  CHECK(guard.Step({0.f, 0.f, 249.f}, nullptr, true, now += 0.03f) == Act::None);
+  CHECK(guard.Step({0.f, 0.f, 248.f}, nullptr, true, now += 0.03f) == Act::None);
+  // Back at the spot, falling again: put back into nothing again, it would
+  // only fall again.
+  CHECK(guard.Step({0.f, 0.f, 299.f}, nullptr, true, now += 0.03f) == Act::None);
   CHECK(guard.Step({0.f, 0.f, 250.f}, nullptr, true, now += 0.1f) == Act::Lost);
   // Gone its own way (more than 10 m off): nothing.
   landing::Guard away;
@@ -156,4 +187,87 @@ TEST_CASE("before the teleport: nothing traced behind a standing partner near us
   CHECK_FALSE(landing::ToFeet(10.f, false, false));
   // Far off, the trace proves nothing: the spot behind, the hold decides.
   CHECK_FALSE(landing::ToFeet(landing::kTraceMetres + 1.f, false, true));
+}
+
+// pair-devices-lift, 2026-12-22: a test's teleport into a lift's cabin at
+// the top of its shaft (27.3), our V stood there, then the cabin rode 45 m
+// down with it 20 s after the teleport: read as a fall, put back up five
+// times into the empty shaft, our V dead.
+TEST_CASE("a ride down after our V stood at the spot is never a fall") {
+  landing::Guard guard;
+  const proto::Vec3 top{-1425.9f, 1966.2f, 27.3f};
+  float now = 0.f;
+  guard.Start(top, true, nullptr, now);
+  // Standing in the cabin for a second: the guard is over.
+  CHECK(Ride(guard, top, 0.f, now, 1.2f, kStanding) == Act::None);
+  CHECK_FALSE(guard.Active());
+  // 5 s later, 45 m down at 2.6 m/s, on the platform or standing in it.
+  CHECK(Ride(guard, top, 0.f, now, 5.f, kStanding) == Act::None);
+  CHECK(Ride(guard, top, -2.6f, now, 17.5f, kInLift) == Act::None);
+}
+
+TEST_CASE("a ride down from the first second is never a fall, nor held") {
+  const proto::Vec3 top{0.f, 0.f, 27.3f};
+  for (const auto flags : {kInLift, kStanding}) {
+    landing::Guard guard;
+    float now = 0.f;
+    guard.Start(top, true, nullptr, now);
+    // The cabin leaves as our V lands in it: 45 m down at 2.6 m/s, carried
+    // (the state machine's moving lift) or standing in it.
+    CHECK(Ride(guard, top, -2.6f, now, 18.f, flags) == Act::None);
+    // At the bottom, standing still: over.
+    CHECK(Ride(guard, {0.f, 0.f, top.z - 46.8f}, 0.f, now, 1.2f, kStanding) == Act::None);
+    CHECK_FALSE(guard.Active());
+  }
+}
+
+TEST_CASE("our V standing on ground under the spot is never lifted back to it") {
+  landing::Guard guard;
+  float now = 0.f;
+  guard.Start({0.f, 0.f, 10.f}, true, nullptr, now);
+  // Down the stairs at once, 3 m under the spot, standing: not held, and
+  // the guard is over once it stood.
+  CHECK(Ride(guard, {0.f, 0.f, 7.f}, 0.f, now, 1.2f, kStanding) == Act::None);
+  CHECK_FALSE(guard.Active());
+}
+
+TEST_CASE("a real fall through a floor not streamed in yet is held as before") {
+  for (const auto flags : {kFalling, kStanding}) {
+    landing::Guard guard;
+    float now = 0.f;
+    const proto::Vec3 spot{0.f, 0.f, 50.f};
+    guard.Start(spot, true, nullptr, now);
+    // Falling (in the air, or still "standing" by its state machine but
+    // dropping faster than a lift): put back at 2.5 m.
+    proto::Vec3 at = spot;
+    float speed = 0.f;
+    Act act = Act::None;
+    for (int tick = 0; tick < 60 && act == Act::None; ++tick) {
+      speed += 9.8f / 30.f;
+      at.z -= speed / 30.f;
+      act = guard.Step(at, nullptr, true, now += 1.f / 30.f, flags);
+    }
+    CHECK(act == Act::Hold);
+    CHECK(guard.Target() == spot);
+    CHECK(spot.z - at.z > landing::kDropMetres);
+  }
+}
+
+TEST_CASE("a cabin that leaves as our V lands beside a partner in it: the spot rides with it") {
+  landing::Guard guard;
+  const proto::Vec3 partner{10.f, 0.f, 27.f}, spot{10.f, -1.f, 27.f};
+  float now = 0.f;
+  guard.Start(spot, true, &partner, now);
+  // Our copy of the cabin is not there yet: our V falls in the shaft while
+  // the partner's cabin goes down at 2.6 m/s. Held beside the partner,
+  // where its cabin is now.
+  CHECK(Ride(guard, spot, -8.f, now, 0.5f, kFalling, &partner, -2.6f) == Act::Hold);
+  CHECK(guard.Target().z < spot.z);
+  CHECK(guard.Target().z > spot.z - 2.f);
+  // In our cabin beside the partner, both carried down, at its height for
+  // a second: over, never put back.
+  const proto::Vec3 riding = guard.Target(), with{10.f, 0.f, riding.z};
+  CHECK(Ride(guard, riding, -2.6f, now, 10.f, kInLift, &with, -2.6f) == Act::Stood);
+  CHECK_FALSE(guard.Active());
+  CHECK(guard.Holds() == 1);
 }

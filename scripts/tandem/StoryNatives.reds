@@ -477,10 +477,11 @@ public native class TandemStory extends IScriptable {
   // Landing.reds): started with our V's spot, `hold` (it stands on
   // something) and the partner beside which (`partner`: PX PY PZ); each
   // tick the act (0 none, 1 hold: put back, 2 a long fall: put back, 3
-  // lost, 4 stood after a hold, 5 put on the partner's feet), our V and the partner now (its placement);
-  // where to put back, how many holds and long falls so far.
+  // lost, 4 stood after a hold, 5 put on the partner's feet), our V and the partner now (its placement),
+  // our V's own PlayerState flags (TandemMovement.Flags); where to put back,
+  // how many holds and long falls so far.
   public static native func LandingStart(x: Float, y: Float, z: Float, hold: Bool, partner: Bool, px: Float, py: Float, pz: Float, now: Float) -> Void;
-  public static native func LandingStep(x: Float, y: Float, z: Float, partner: Bool, px: Float, py: Float, pz: Float, placement: Int32, now: Float) -> Int32;
+  public static native func LandingStep(x: Float, y: Float, z: Float, partner: Bool, px: Float, py: Float, pz: Float, placement: Int32, now: Float, flags: Int32) -> Int32;
   public static native func LandingTarget() -> Vector4;
   public static native func LandingHolds() -> Int32;
   public static native func LandingBacks() -> Int32;
