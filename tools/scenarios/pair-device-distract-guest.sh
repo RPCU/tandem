@@ -57,7 +57,9 @@ partner_crowd "$place" "$crowd"
 at "$hx $hy $hz"
 # Powered and on: an unpowered machine glitches for nobody (52 NPCs within
 # 30 m never moved, 2026-12-01); `device on` powers it (ForcePower, then
-# ForceON), told to the partner.
+# ForceON), told to the partner. The machine streamed in first (as
+# pair-device-distract: back from the field, none for 3 s, 2026-12-22).
+await_value known != none 30 device "$device" state
 cmd device on vending
 await_value ours '~' '^on, ' 10 device "$device" state
 # Ours 90° the other way round (or the next side it can walk from): from

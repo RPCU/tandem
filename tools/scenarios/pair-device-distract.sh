@@ -61,6 +61,10 @@ at "$hx $hy $hz"
 # Powered and on: an unpowered machine glitches for nobody (52 NPCs within
 # 30 m never moved, 2026-12-01); `device on` powers it (ForcePower, then
 # ForceON), told to the partner.
+# Back from the field (a loading screen): the machine streamed in first, or
+# `device on` finds none and it stays unpowered (state none for 3 s after
+# the command, then "unpowered": 2026-12-22).
+await_value known != none 30 device "$device" state
 cmd device on vending
 await_value ours '~' '^on, ' 10 device "$device" state
 # Ours 90° the other way round (or the next side it can walk from): from
