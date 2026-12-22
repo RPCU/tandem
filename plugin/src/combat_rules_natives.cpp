@@ -71,6 +71,16 @@ struct TandemCombatRules : Red::IScriptable {
                                float ourVMetres) {
     return combat::PuppetSightTick(alive, hostileToPuppet, puppetMetres, ourVMetres);
   }
+  // Since when our NPC has seen a remote V's puppet (combat::PuppetSeenSince),
+  // and the line of sight its shot at it reads (combat::PuppetLineOfSight).
+  static float PuppetSeenSince(bool seen, float since, float last, float now, float cooldown) {
+    return combat::PuppetSeenSince(seen, since, last, now, cooldown);
+  }
+  static float PuppetLineOfSight(bool engineRead, float engineValue, bool seen, float since,
+                                 float last, float now, float cooldown, float minimum, float rate) {
+    return combat::PuppetLineOfSight(engineRead, engineValue, seen, since, last, now, cooldown,
+                                     minimum, rate);
+  }
   // A proxy's own hit on our V kept: a paired grab's blow (combat::KeepsProxyHit).
   static bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) {
     return combat::KeepsProxyHit(onOurV, ourVGrabbed);
@@ -190,6 +200,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(LastBlow);
   RTTI_METHOD(PuppetSeen);
   RTTI_METHOD(PuppetSightTick);
+  RTTI_METHOD(PuppetSeenSince);
+  RTTI_METHOD(PuppetLineOfSight);
   RTTI_METHOD(KeepsProxyHit);
   RTTI_METHOD(InPairedGrab);
   RTTI_METHOD(OnlyTargetsGameLands);

@@ -447,7 +447,11 @@ N's sign shown [In a menu]`).
     `ShouldBeHit`'s terms): a puppet is no player to the game, which gave
     it no group coefficient (several shooters hit one V less often each),
     no cover coefficient and an NPC record's base coefficient and
-    difficulty package; here they are the host's V's, logged once. A
+    difficulty package; here they are the host's V's, logged once. Its
+    line of sight: the engine keeps none to a puppet shot from the open
+    (its senses' trace is for a player-controlled target only), so the
+    NPC's own sight of the puppet stands in, counted as the engine counts
+    V's (`TandemShots.SightOf`, research §13.440). A
     smart gun's round the host's AI tracks (`shouldTrackTarget`, v13
     `kShotAtTracked`) is fired guided from the proxy, homing on one of the
     guest's V's targeting components. Scenarios `npcs-shoot-guest` (the

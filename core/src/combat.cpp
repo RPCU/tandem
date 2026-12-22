@@ -142,6 +142,33 @@ float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, floa
   return std::ceil((from + kPuppetSightStep) / kPuppetSightStep) * kPuppetSightStep;
 }
 
+float PuppetLookGap(float cooldown) {
+  return cooldown > kPuppetLookGap ? cooldown : kPuppetLookGap;
+}
+
+namespace {
+bool Recent(float since, float last, float now, float cooldown) {
+  return since >= 0.f && since <= last && last <= now && now - last <= PuppetLookGap(cooldown);
+}
+} // namespace
+
+float PuppetSeenSince(bool seen, float since, float last, float now, float cooldown) {
+  if (Recent(since, last, now, cooldown))
+    return since;
+  return seen ? now : -1.f;
+}
+
+float PuppetLineOfSight(bool engineRead, float engineValue, bool seen, float since, float last,
+                        float now, float cooldown, float minimum, float rate) {
+  float value = engineRead && engineValue > 0.f ? engineValue : 0.f;
+  if (seen && Recent(since, last, now, cooldown)) {
+    const float start = minimum > 0.f ? -minimum : 0.f;
+    const float standIn = start + (rate > 0.f ? rate : 1.f) * (now - since);
+    value = std::max(value, standIn);
+  }
+  return value > 0.f ? value : 0.f;
+}
+
 bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) { return onOurV && ourVGrabbed; }
 
 bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab) {

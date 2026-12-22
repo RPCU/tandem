@@ -2599,8 +2599,105 @@ threat(s)`, detection 0: the report's injection made the threat,
   after its injection). A source outside the nine, or one a native call
   (`InjectCombatThreatCommandTask`'s direct `SetThreatPersistence`) sets
   between the tick's read and the erase, is not put back (logged). Direct
-  `AddThreat` callers (that task, the stim reactions, the security system)
-  are not renewed. The test report reads each threat's status, seen,
+  `AddThreat` callers are not renewed (below). The test report reads each threat's status, seen,
   believed place and persistence, the visible object's place and reach,
   and the seconds since the puppet appeared and was last snapped.
+  [2.5-untested]
+- **Where real fights start (2.51 scripts).** Through `InjectThreat`, so
+  renewed: a detection (`ReactionManagerComponent.OnDetectedEvent` →
+  `AIActionHelper.TryStartCombatWithTarget`, `:68068`-`:68100`); a gunshot
+  or other hostile stimulus heard (`TryTriggerCombatOrAlertedFromHostileStim`,
+  `:69382`; a delayed one, `:69739`); an alarm (`OnSecuritySystemOutput` →
+  `ReactToSecurityOutput` → `TriggerCombat(trespasser)` for a local
+  breach, `:68465`; the other agents only turn alerted); a squad mate's
+  call (`HelpAlly`, `:68343`; `JoinSearchWithAlert` injects a place, not
+  the entity, `:68318`); `OnEnemyThreatDetected` (`:151304`); a reprimand
+  (`:68249`); a behaviour's `SetNewCombatTarget`, `TriggerCombatAgainstStimTarget`,
+  `InjectAttackInstigatorAsThreat`; a guest's hit on our NPC
+  (`TandemReactions.OnGuestHit`, `TandemOutcomes`). A body found raises
+  an alert and a search, no threat on its killer. The direct `AddThreat`
+  callers start nothing for a puppet: the stimulus's (`:69002`) only
+  moves the place of the NPC's current combat target, unseen; `OnHit`
+  (`:150975`) is followed by our `InjectThreat` for a guest's hit;
+  `TargetAllSquadMembers` aims at squad mates; a boss takedown
+  (`:284363`) and the Ping effect (`:21893`) are V's own; the hack
+  listener's (`:184928`) is renewed by its rewrite (`Hacks.reds`
+  `StartCombat`); `InjectCombatThreatCommandTask` (`:461282`) is a
+  quest's command at an entity reference (the player), never a puppet.
+  Each leaves an unknown threat until the NPC sees the puppet, as the
+  tracker treats V. [2.5-static]
+
+### 13.440 The continuous line of sight a shot reads: the senses' trace for a player-controlled target only, the cover trace only from a cover (2026-12-22, Ghidra of the 2.50 exe, its 2.51 twins disassembled; npcs-shoot-puppet's log of 2026-12-21 read, not run)
+
+Source: `tools/re/decompile` of `0x140708ee4`
+(`gameSourceShootComponent.GetContinuousLineOfSightToTarget`),
+`0x1401f757c` (its component's tick), `0x1401f76ac` (the accumulation),
+`0x140708238` (the cover trace), `0x140708698` (`AISmartCoverManager`'s
+vtable `+0x268`), `0x14065aa34` (a cover by id), `0x14074a340` (a
+`senseVisibilityPartsEvent` handled), `0x140c30480` and `0x140c3060c`
+(that event sent and built), `0x140edb114` (an entry made), `0x140b771b0`
+(lost entries removed); 2.51 by capstone on the exe (Ghidra's 2.51
+projects decompile garbage): `0x1420d3900` (the native), `0x1420d2880`
+(the tick), `0x1420d3130` (the cover trace), `0x1420d2cb0` (the event
+handled), `0x1423f24a0` (the event sent);
+`.cache/scenarios/npcs-shoot-puppet-232631-on-a` (instance a, info level).
+
+- **The entries.** The shooter's source shoot component keeps one entry
+  per target (array `+0xc8`, count `+0xd4`, stride `0x38`; target handle
+  `+0x8`): `+0x0` its sources (2 the senses' trace, 4 the cover trace),
+  `+0x18` seen since, `+0x20` lost at, `+0x28` the source counting,
+  `+0x2c` the value. The native answers false with no entry, else the
+  value when the entry is seen and the value is above 0, else 0 (true).
+  Vanilla's `TargetShootComponent.GetVisibilityCoefficient`
+  (`:158504`) is 0 for 0 and `ShouldBeHit` then refuses every hit.
+  [2.5-static]
+- **Counting.** An entry starts at `-TBHsMinimumLineOfSightTime` (stat
+  1551, the shooter's); each 0.1 s tick adds `dt` times
+  `TBHsSensesTraceLoSIncreaseSpeed` (1553) for the senses' source or
+  `TBHsCoverTraceLoSIncreaseSpeed` (1550) for the cover's, 1.0 when the
+  stat is not above 0. A lost entry seen less than the minimum goes back
+  to the start; it is removed after `TBHsVisibilityCooldown` (1554).
+  [2.5-static]
+- **The senses' trace: a player-controlled target alone.**
+  `senseVisibilityPartsEvent` (target `+0x40`, primary seen `+0x50`,
+  secondary `+0x51`) makes or feeds an entry with source 2; the senses
+  build and send it only when the target object has `+0x1fc & 4`, the
+  player-controlled flag (§13.121). A puppet never gets one. In 2.51 the
+  same test (`test byte ptr [rdx+0x1fc], 4` at `0x1423f260b`) guards the
+  same 0x60-byte event. [2.5-static]
+- **The cover trace: from a cover, at a hostile threat.** When the
+  component's cover id (`+0xd8`) is set and the owner's state (`+0x4d8`)
+  is not 6, the tick walks the owner's threats of status 3 (§13.439) and
+  asks the AI smart cover manager (`GameInstance.GetCoverManager`'s
+  system, vtable `+0x268`) for a line of sight from that cover to each:
+  seen makes or feeds an entry with source 4, unseen marks it lost.
+  Without a cover id every entry's cover source is cleared and marked
+  lost. 2.51: the same branch (`cmp [r14+0xd8], 0`, `cmp [rax+0x4d8], 6`)
+  and the same loop (`cmp [r14+0x2b4], 3`, the manager's `+0x268`).
+  [2.5-static]
+- **So:** for a target no player controls, the line of sight exists only
+  while the shooter holds a cover and the target is its hostile threat.
+  An NPC firing at a puppet from the open reads none, and the host's gate
+  (`TandemShouldHitAsPlayer`, vanilla's terms) aimed every such shot to
+  miss. npcs-shoot-puppet 2026-12-21 23:26: npc 280
+  (`Character.kab_tyger_claws_biker1_ranged1_saratoga_ma`) detected the
+  puppet at 100, held it as a hostile threat, visible, its combat target,
+  4.6 to 8.4 m off, and every shot was aimed to miss by `no line of
+sight`; the run logged at info, so the per-shot `read` was not written.
+  The shots that did land on puppets in other runs came from NPCs in
+  cover or with a coefficient of 0 (which skips the gate). Not tied to how
+  the threat was made, beyond the cover trace's status 3. [2.5-static]
+  the mechanism; [2.5-untested] npc 280's cause
+- **For co-op.** The gate reads the engine's value, or the NPC's own
+  sight of the puppet where it is larger: `IsAgentVisible` (a trace, a
+  wall blocks it; §13.232), sampled each round we share the NPC
+  (`TandemShots.Look`, 10 a second) into a seen-since per player, counted
+  as the engine counts V's (`combat::PuppetLineOfSight`,
+  `PuppetSeenSince`: from the minimum, at the senses' rate, kept through
+  a loss shorter than the cooldown or 0.5 s), then vanilla's curve by
+  weapon type. Nothing while the NPC does not see the puppet at the shot,
+  so no shot lands through a wall. Each shot aimed to miss logs at debug
+  `shots: npc N's shot at player P aimed to miss by …: continuous line of
+sight X s (read B, times C), the gate's G s, …, its senses see it S`:
+  `read false` with `its senses see it true` is the case above.
   [2.5-untested]
