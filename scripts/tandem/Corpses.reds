@@ -258,6 +258,10 @@ public class TandemCorpses {
         // them.
         if IsDefined(body) && watch.sends == 0 && !seated {
           TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body was never read (held \(RoundF(now - watch.since)) s); the other games' copies lie as their own falls left them");
+        } else if !IsDefined(body) && watch.sends == 0 {
+          // Not there any more (streamed out, removed): no body to lie
+          // anywhere, its copies go with it (TickShown).
+          TandemNative.LogDebug(s"corpse: npc \(watch.npc) went \(FloatToStringPrec(now - watch.since, 1)) s after its death, before it was read: nothing to send");
         }
         TandemPresence.ForgetCorpse(watch.npc);
         this.Release(watch);
@@ -354,12 +358,28 @@ public class TandemCorpses {
     // (hacks-ultimate: a fallback said on a drift's resend, 2026-11-29).
     if watch.sends > 0 {
       TandemNative.LogDebug(s"corpse: npc \(watch.npc) no longer readable after its send (\(why)): no more watched");
+      TandemPresence.ForgetCorpse(watch.npc);
       return false;
     }
+    // Never ragdolled though asked 10 s (the engine's request pending while
+    // the animation system makes no pose for it, research presence.md
+    // §13.203): it lies in its death animation's pose. Its copies played
+    // that same death where it fell (its reaction, HitReactions.reds), and
+    // lie as it does: no lesser path (soak-host 2026-12-22, a crowd NPC
+    // shot dead). Else (no death told, a ragdoll since, a seat) the
+    // copies lie as their own falls left them.
     // (Which bodies: police-host-cars 2026-11-29, a police android dead
     // with three of its car's crew, never ragdolled: in its seat?)
-    let seated = VehicleComponent.IsMountedToVehicle(body.GetGame(), body) ? ", in a vehicle seat" : "";
-    TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)\(seated); \(TandemCorpses.RagdollState(body))); the other games' copies lie as their own falls left them");
+    let inSeat = VehicleComponent.IsMountedToVehicle(body.GetGame(), body);
+    let last = TandemPresence.LastDyingReaction(watch.npc);
+    let state = TandemCorpses.RagdollState(body);
+    if TandemPresence.UnreadLiesAsCopies(watch.npc, inSeat) {
+      TandemNative.Log(s"corpse: npc \(watch.npc) lies in its death animation, never ragdolled (\(why); \(state)): its copies play the same death, nothing to send");
+    } else {
+      let seated = inSeat ? ", in a vehicle seat" : "";
+      TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body could not be read (\(why)\(seated); \(state); its last reaction told \(last)); the other games' copies lie as their own falls left them");
+    }
+    TandemPresence.ForgetCorpse(watch.npc);
     return false;
   }
 

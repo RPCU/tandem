@@ -339,6 +339,20 @@ inline constexpr std::int32_t kSeatDeathSlumped = 1, kSeatDeathDriverFighting = 
                               kSeatDeathThrown = 3;
 std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool fighting);
 
+// An owner's dead body whose ragdoll never got a physics body, though made
+// to ragdoll each second for 10 s (Corpses.reds Unreadable; regions.md,
+// "Corpses"): the engine's request stays pending while the animation
+// system makes no pose for it (research presence.md §13.203). It lies in
+// its death animation's pose. When the last reaction it sent is that death
+// animation (kReactionDeath: every copy plays the same one where its
+// owner's body was, and no ragdoll came after), and it sits in no vehicle
+// seat, its copies already lie as it does: the watch ends with a log line.
+// Otherwise (no reaction told, a ragdoll since, a seat) the copies lie as
+// their own falls left them: the `corpse pose` fallback (soak-host
+// 2026-12-22: a crowd NPC shot dead, its death animation told, its forced
+// ragdoll never made). `lastReaction`: -1 when none was sent.
+bool UnreadLiesAsCopies(std::int32_t lastReaction, bool seated);
+
 // A dialog line voiced on this game (npcs.md, "Voices"): one line may reach
 // a body by several paths (the engine's own scene on it, scene replay's
 // SceneLine, a listen-in's ListenLine, its owner's NpcVoice line); the

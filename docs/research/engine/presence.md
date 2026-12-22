@@ -562,6 +562,13 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
 - The light crowd's bodies never get one even made to ragdoll
   (`regions.md`, "Corpses"): still the `corpse pose` fallback.
   [2.5-untested]
+- With the forced visibility held, one body still never got one: soak-host
+  (2.51, instance a, 2026-12-22), a crowd NPC (record `D49C9BFC:15`, its
+  name not in our table) shot dead in its death animation (`stlh_death`),
+  14 m from V, made to ragdoll each second for 10 s: no physics body,
+  `IsRagdolling` false, its component on, no `DisableRagdoll` effect, no
+  workspot. Another crowd NPC killed into a ragdoll the same minute was
+  read at once. Why: open. [2.5-verified] (logs)
 
 ### 13.315 An NPC's blood pool (2026-12-11, read in final.reds of 2.51, not run)
 

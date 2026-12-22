@@ -601,6 +601,19 @@ TEST_CASE("a death in a seat plays the seat's animation, as VehicleDeathTask pic
   CHECK(presence::SeatDeathType(false, true, false, false) == presence::kSeatDeathSlumped);
 }
 
+// soak-host, 2026-12-22: npc 9 shot dead in its death animation (told to
+// every copy), its forced ragdoll never made in 10 s.
+TEST_CASE("an unread body whose copies play its death animation lies as they do") {
+  CHECK(presence::UnreadLiesAsCopies(proto::kReactionDeath, false));
+  // A ragdoll since (the copies fell their own way), none told, its end.
+  CHECK_FALSE(presence::UnreadLiesAsCopies(proto::kReactionRagdoll, false));
+  CHECK_FALSE(presence::UnreadLiesAsCopies(-1, false));
+  CHECK_FALSE(presence::UnreadLiesAsCopies(proto::kReactionRagdollEnd, false));
+  CHECK_FALSE(presence::UnreadLiesAsCopies(proto::kReactionTwitch, false));
+  // In a vehicle seat: the fallback, as before.
+  CHECK_FALSE(presence::UnreadLiesAsCopies(proto::kReactionDeath, true));
+}
+
 TEST_CASE("a material on a puppet's weapons follows its hands") {
   using presence::WeaponMaterialMoves;
   // Nothing changed: nothing to do.
