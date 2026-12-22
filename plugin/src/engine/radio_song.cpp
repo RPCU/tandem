@@ -28,6 +28,8 @@
 #include "access.hpp"
 #include "radio_song.hpp"
 
+#include "tandem/radio.hpp"
+
 #include <RED4ext/RTTISystem.hpp>
 #include <RED4ext/Scripting/IScriptable.hpp>
 
@@ -37,6 +39,7 @@
 #include <cstring>
 #include <format>
 #include <string>
+#include <vector>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -78,6 +81,10 @@ constexpr std::uint64_t kTracksName = 0xD189E88520F24F7Full;
 static_assert(RED4ext::CName("radio_tracks_metadata").hash == kTracksName,
               "the name the exe hashes (0x140028DC0)");
 constexpr std::uint32_t kTracks = 0x38, kTrackCount = 0x44, kTrackSize = 0x20;
+// Its primaryLocKey, what GetRadioReceiverTrackName answers (0x142637280:
+// the station's song matched against trackEventName, then +0x10 read):
+// a driver's track, as sent (research vehicles.md §13.441).
+constexpr std::uint32_t kTrackKey = 0x10;
 constexpr std::uint32_t kMetadataCall = 0x32; // in GetRadioReceiverTrackName
 
 // AkCallbackType (Wwise 2023.1): the sound's point kept for
@@ -164,6 +171,9 @@ constexpr std::size_t kSongSlots = 4096;
 std::array<std::atomic<std::uint64_t>, kSongSlots> g_songs;
 std::atomic<bool> g_songsReady{false};
 std::uint32_t g_songCount = 0;
+// Each song's event and key (radio::Track), written with the table, read
+// on the game thread after g_songsReady.
+std::vector<radio::Track> g_tracks;
 
 std::size_t SongSlot(std::uint64_t name) {
   return static_cast<std::size_t>(name ^ (name >> 29)) & (kSongSlots - 1);
@@ -470,10 +480,14 @@ bool BuildSongs() {
   if (!tracks && count != 0)
     return false;
   std::uint32_t added = 0, left = 0;
+  g_tracks.clear();
+  g_tracks.reserve(count);
   for (std::uint32_t i = 0; i < count; ++i) {
     const auto name = Read<std::uint64_t>(tracks + std::size_t{i} * kTrackSize, 0x00);
     if (name == 0)
       continue;
+    g_tracks.push_back(
+        {name, Read<std::uint64_t>(tracks + std::size_t{i} * kTrackSize, kTrackKey)});
     // At most half full: every probe ends at an empty slot.
     if (g_songCount + added >= kSongSlots / 2) {
       ++left;
@@ -624,6 +638,42 @@ std::string RadioSongWhy(void *vehicle) {
                      "of it; {} ({})",
                      text ? text : "?", known, playing.playing, flags,
                      (flags & kReadable) ? "" : ", none asking for one", station, counts);
+}
+
+// Read, or never to be (the feature off: a key then names none, said).
+bool RadioSongsKnown() { return g_songsReady.load(std::memory_order_acquire) || !g_on.load(); }
+
+radio::SongOf RadioSongForKey(std::uint64_t key) {
+  if (!g_songsReady.load(std::memory_order_acquire))
+    return {radio::Named::Unknown, 0, 0};
+  return radio::SongForKey(g_tracks, key);
+}
+
+std::string RadioSongName(std::uint64_t key) {
+  if (!g_on.load())
+    return std::format("key {:#x}: the radio's songs not read (the radio song position feature "
+                       "is off)",
+                       key);
+  if (!RadioSongsKnown())
+    return std::format("key {:#x}: the radio's songs not read yet (radio_tracks_metadata not "
+                       "loaded)",
+                       key);
+  const auto song = radio::SongForKey(g_tracks, key);
+  switch (song.named) {
+  case radio::Named::Song: {
+    const char *text = RED4ext::CName(song.event).ToString();
+    return text && *text ? std::string(text)
+                         : std::format("event {:#x} (key {:#x})", song.event, key);
+  }
+  case radio::Named::NoTrack:
+    return "no song";
+  case radio::Named::Unknown:
+    return std::format("key {:#x}: none of the {} radio songs here has it", key, g_tracks.size());
+  case radio::Named::Shared:
+    return std::format("key {:#x}: {} radio songs share it, which one is not known", key,
+                       song.songs);
+  }
+  return std::format("key {:#x}", key);
 }
 
 bool SeekRadioSong(void *vehicle, std::int32_t ms) {

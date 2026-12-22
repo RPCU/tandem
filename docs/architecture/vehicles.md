@@ -305,7 +305,15 @@ song's point still unread after 10 s: …`), else the moment a song
   `TandemStreamKind.RadioPick`, is kept until the driver changes theirs,
   scenario `radio-wheel`; any other change is set back as before), and asks its own copy of the station for the
   driver's song when another plays
-  (`AudioSystem.RequestSongOnRadioStation`). Once its copy plays the
+  (`AudioSystem.RequestSongOnRadioStation`). The track a car's radio names
+  is its song's key (`primaryLocKey`, what `GetRadioReceiverTrackName`
+  answers, sent and compared as is); the station is asked for the song's
+  event, the key's song in the audio metadata's `radio_tracks_metadata`
+  (core `radio::SongForKey`, `TandemNative.RadioSongEvent`; research
+  §13.441): asked with the key, it never took (pair-radio-point,
+  2026-12-22). Both games read the same table (Phantom Liberty is
+  required; a mod's station is sent as off); a key no song here has, or
+  two songs share, is not asked for: `radio song unmatched`, with the key. Once its copy plays the
   driver's song, it moves it to the driver's point (`FollowPoint`:
   `TandemNative.SeekRadioSong`, Wwise's `SeekOnEvent` on our playing
   sound), once per song, when it is 1.5 s off or more; a point it cannot

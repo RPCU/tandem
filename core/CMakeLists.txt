@@ -41,6 +41,7 @@ add_library(tandem_core STATIC
   src/recorder.cpp
   src/trace.cpp
   src/pose.cpp
+  src/radio.cpp
   src/vehicle.cpp
   src/moves.cpp
   src/puppet_rules.cpp

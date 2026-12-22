@@ -1254,6 +1254,19 @@ struct TandemNative : Red::IScriptable {
   static bool SeekRadioSong(Red::Handle<Red::ent::Entity> car, std::int32_t ms) {
     return engine::SeekRadioSong(car.instance, ms);
   }
+  // Whether the radio's songs are read here (until then a key names none).
+  static bool RadioSongsKnown() { return engine::RadioSongsKnown(); }
+  // The song a driver's track names here: its event, the name a station is
+  // asked for (the track sent is the song's key: radio::SongForKey); none
+  // when no song, or more than one, has that key.
+  static Red::CName RadioSongEvent(Red::CName track) {
+    const auto song = engine::RadioSongForKey(track.hash);
+    return song.named == radio::Named::Song ? Red::CName(song.event) : Red::CName();
+  }
+  // That song's event name, or why there is none, for a log.
+  static Red::CString RadioSongName(Red::CName track) {
+    return Red::CString(engine::RadioSongName(track.hash).c_str());
+  }
 
   // The radio of the car a remote player drives: how many arrived (0: none).
   static std::int32_t RemoteRadioChanges(std::uint32_t player) {
@@ -2826,6 +2839,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RadioSongMs);
   RTTI_METHOD(RadioSongWhy);
   RTTI_METHOD(SeekRadioSong);
+  RTTI_METHOD(RadioSongsKnown);
+  RTTI_METHOD(RadioSongEvent);
+  RTTI_METHOD(RadioSongName);
   RTTI_METHOD(IsHost);
   RTTI_METHOD(SendWorld);
   RTTI_METHOD(FollowRainWetness);
