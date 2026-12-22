@@ -148,6 +148,16 @@ public class TandemPresenceSync {
   private let m_ricochetSecond: Float;
   private let m_ricochetsSaid: Int32;
   private let m_hud: ref<TandemPartyHud>;
+  // (probe) our V's hands as last said (WatchOurHands), and when it last
+  // drew, attacked and blocked, on our clock and on the world's.
+  private let m_hands: TweakDBID;
+  private let m_handsStates: array<Int32>;
+  private let m_drawnAt: Float;
+  private let m_drawnWorld: Float;
+  private let m_attackAt: Float;
+  private let m_attackWorld: Float;
+  private let m_blockAt: Float;
+  private let m_blockWorld: Float;
   private let m_reactions: ref<TandemReactionsSync>;
   private let m_voices: ref<TandemNpcVoices>;
   private let m_corpses: ref<TandemCorpses>;
@@ -373,6 +383,60 @@ public class TandemPresenceSync {
     }
   }
 
+  // (probe, debug) our own V's hands, said on a change only: what it holds,
+  // its melee, ranged, upper body, combat and zone states (gamePSM…
+  // values: melee 4 is vanilla's public safe, which unequips after 15 s,
+  // research §13.443) and the seconds since it last drew, attacked and
+  // blocked (-1: never), on our clock and on the world's (a stall stops
+  // the world's, and the state machines' time with it).
+  // script logic: a probe's bookkeeping, no rule of play
+  private func WatchOurHands(now: Float) -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    if !IsDefined(psm) {
+      return;
+    }
+    let defs = GetAllBlackboardDefs().PlayerStateMachine;
+    let weapon = GameObject.GetActiveWeapon(player);
+    let held = IsDefined(weapon) ? ItemID.GetTDBID(weapon.GetItemID()) : TDBID.None();
+    let states = [psm.GetInt(defs.MeleeWeapon), psm.GetInt(defs.RightWeapon), psm.GetInt(defs.UpperBody), psm.GetInt(defs.Combat), psm.GetInt(defs.Zones)];
+    let world = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
+    let melee = states[0];
+    let ranged = states[1];
+    if TDBID.IsValid(held) && !TDBID.IsValid(this.m_hands) {
+      this.m_drawnAt = now;
+      this.m_drawnWorld = world;
+    }
+    if melee >= EnumInt(gamePSMMeleeWeapon.ComboAttack) && melee <= EnumInt(gamePSMMeleeWeapon.EquipAttack) || ranged == EnumInt(gamePSMRangedWeaponStates.Shoot) {
+      this.m_attackAt = now;
+      this.m_attackWorld = world;
+    }
+    if melee == EnumInt(gamePSMMeleeWeapon.Block) || melee == EnumInt(gamePSMMeleeWeapon.Deflect) {
+      this.m_blockAt = now;
+      this.m_blockWorld = world;
+    }
+    let same = held == this.m_hands && ArraySize(this.m_handsStates) == ArraySize(states);
+    let i = 0;
+    while same && i < ArraySize(states) {
+      same = states[i] == this.m_handsStates[i];
+      i += 1;
+    }
+    if same {
+      return;
+    }
+    TandemNative.LogDebug(s"hands: our V holds \(TDBID.IsValid(held) ? TandemNames.Of(held) : "none") (was \(TDBID.IsValid(this.m_hands) ? TandemNames.Of(this.m_hands) : "none")): melee \(melee), ranged \(ranged), upper body \(states[2]), combat \(states[3]), zone \(states[4]); since the draw \(TandemPresenceSync.Since(now, this.m_drawnAt)) s (world \(TandemPresenceSync.Since(world, this.m_drawnWorld))), an attack \(TandemPresenceSync.Since(now, this.m_attackAt)) s (world \(TandemPresenceSync.Since(world, this.m_attackWorld))), a block \(TandemPresenceSync.Since(now, this.m_blockAt)) s (world \(TandemPresenceSync.Since(world, this.m_blockWorld)))");
+    this.m_hands = held;
+    this.m_handsStates = states;
+  }
+
+  // Seconds from `at` to `now` on one clock, -1 when it never happened.
+  public static func Since(now: Float, at: Float) -> String {
+    return at > 0.0 ? FloatToStringPrec(now - at, 1) : "-1";
+  }
+
   // Where a shot of ours ended, for the others to draw its bullet: what
   // the crosshair is on (the game's own look-at query), else 120 m ahead.
   // A smart round that homes on a lock the others know is not drawn this
@@ -513,6 +577,7 @@ public class TandemPresenceSync {
     }
     this.SendOurs();
     this.SendOurCharge(now);
+    this.WatchOurHands(now);
     for player in system.PuppetPlayers() {
       let body = system.PuppetOf(player);
       if IsDefined(body) {
