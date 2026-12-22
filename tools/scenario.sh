@@ -825,10 +825,10 @@ await() {
 # waits there (coop-campaign-open, sweep 2026-12-16). The Steam game's Load
 # Begone passes it: there, a plain expect.
 loaded() {
-  local start=$SECONDS
+  local start=$SECONDS pattern=${1//27450/$game_port} # (as expect: this game's port)
   if [ -n "$instance" ] && [ "$instance" != main ]; then
     while ((SECONDS - start < $2)); do
-      await "$1" 12 >/dev/null && break
+      await "$pattern" 12 >/dev/null && break
       note "a loading screen may wait for a key: Space"
       $game key 57 >/dev/null 2>&1 || true
     done
