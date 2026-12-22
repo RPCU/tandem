@@ -1,5 +1,6 @@
 # Two games, a side character's conversations with a guest (story.md, "A guest's own story waits"): near the host (our V 9 m off) the partner's own Viktor does not start his dialogue for its V (the host's world leads there) and it trades with him through our Viktor's proxy; apart (our V far off), its V crossing his gate on foot as a player does, its own Viktor talks to it (put in by a teleport, out and across his gate on foot again brings his hub), his repeatable talk choices up (his ripperdoc's shop) and his quest ones closed; at H10's mall, his gate crossed on foot, the melee trainer's starts, his fights and their tease closed, and Wilson's (a quest's) is refused if his save runs it; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
+# regression: passed in game 2026-12-22 (dd8345574, instances a and c)
 # needs two games
 # SCENE_AT (a fixture or "X Y Z [YAW]") is where the partner's V stands, by
 # default at Viktor's stool facing him (vik-stool, 1.3 m): within the 8 m
