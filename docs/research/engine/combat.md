@@ -2154,6 +2154,22 @@ host logs).
   where their visibility trace to it ends, when they last saw it and its
   angle from the NPC's facing (`TandemThreats.SightLine`).
   [2.5-verified] the readings; [2.5-static] the lookup
+- **A just-spawned ganger's trace ends short, the same every time
+  (pair-blade-deflect ×3, 2026-12-22 08:38 to 08:49, main 9c4aee8a,
+  instances a and c).** The first report, 1 to 4 s after the spawn,
+  read the puppet (not yet hostile, attitude 1) as `trace end 3.665669`
+  and `3.494021 m short`, `last seen` never (3.4e38), the puppet
+  4.472 m off and 26.565° off the NPC's facing (the spawn's offset of
+  4 m and 2 m: √20 m, atan ½). Run 1's knife gangers, spawned there
+  27 s later, read the same two values to the micrometre; runs 2 and 3
+  read `3.285317` each. A pair never traced reads 3.4e38 there (same logs), so a finite
+  value is a trace that ended, 0.8 to 1.2 m out from the NPC (vanilla
+  reads the value as the blocker's distance from the target,
+  `AITargetCond`, `:114482`). Within 5 s they read 0 and seen. What
+  stood there is not said: the report now adds our own head-to-head ray
+  by vanilla's `Sight Blocker` query when the trace fell short
+  (`TandemThreats.SightRay`). None of the three runs stayed blind.
+  [2.5-verified] the readings; [2.5-untested] the blocker
 
 ### 13.235 A boss's grab finds the Player collision layer alone: no puppet is on it (2026-12-06, `base\gameplay\game_effects\melee.es` read offline with `tools/archive/cr2w.py` from the archive cache, the boss-sasquatch logs of main d84e2489 and earlier, `final.reds (2.50)`; not run)
 

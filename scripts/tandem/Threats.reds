@@ -113,7 +113,44 @@ public abstract class TandemThreats {
     let to = Vector4.Normalize2D(body.GetWorldPosition() - npc.GetWorldPosition());
     let forward = npc.GetWorldForward();
     let angle = Rad2Deg(AcosF(ClampF(forward.X * to.X + forward.Y * to.Y, -1.0, 1.0)));
-    return s"trace end \(senses.GetVisibilityTraceEndToAgentDist(body)) m short, last seen \(senses.GetTimeSinceLastEntityVisible(body.GetEntityID())) s ago, \(angle) degrees off its facing";
+    let end = senses.GetVisibilityTraceEndToAgentDist(body);
+    let ray = end > 0.0 ? s", \(TandemThreats.SightRay(npc, body))" : "";
+    return s"trace end \(end) m short, last seen \(senses.GetTimeSinceLastEntityVisible(body.GetEntityID())) s ago, \(angle) degrees off its facing\(ray)";
+  }
+
+  // (test probe, with SightLine when the senses' trace did not reach the
+  // body) our own ray from the NPC's head to the body's, by vanilla's sight
+  // query (`Sight Blocker`, ReactionManagerComponent.IsVisibleRaycast):
+  // where it stops and on what, or clear. pair-blade-deflect 2026-12-22:
+  // gangers just spawned read their trace ending 3.29 to 3.67 m short of a
+  // puppet 4.47 m off, the same to the micrometre on every spawn there,
+  // and seen within 5 s; what stood there was not said.
+  public static func SightRay(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
+    let from = Vector4(0.0, 0.0, 0.0, 0.0);
+    let to = Vector4(0.0, 0.0, 0.0, 0.0);
+    let eyes = IPositionProvider.CreateSlotPositionProvider(npc, n"Head");
+    if !IsDefined(eyes) || !eyes.CalculatePosition(from) {
+      from = npc.GetWorldPosition();
+      from.Z += 1.6;
+    }
+    let head = IPositionProvider.CreateSlotPositionProvider(body, n"Head");
+    if !IsDefined(head) || !head.CalculatePosition(to) {
+      to = body.GetWorldPosition();
+      to.Z += 1.6;
+    }
+    let hit: TraceResult;
+    if !GameInstance.GetSpatialQueriesSystem(npc.GetGame()).SyncRaycastByQueryPreset(from, to, n"Sight Blocker", hit) || !TraceResult.IsValid(hit) {
+      return s"our head-to-head ray of \(Vector4.Distance(from, to)) m clear";
+    }
+    let struck = TraceResult.GetHitObject(hit);
+    let what = IsDefined(struck) ? NameToString(struck.GetClassName()) : "no object";
+    let object = struck as GameObject;
+    let whose = "";
+    if IsDefined(object) {
+      whose = object.GetEntityID() == npc.GetEntityID() ? " (its own body)" : object.GetEntityID() == body.GetEntityID() ? " (the body)" : s" (entity \(EntityID.ToDebugStringDecimal(object.GetEntityID())))";
+    }
+    let at = Vector4.Vector3To4(hit.position);
+    return s"our head-to-head ray of \(Vector4.Distance(from, to)) m stops \(Vector4.Distance(from, at)) m out on \(NameToString(hit.material)), \(what)\(whose)";
   }
 
   // (test probe, the owner's `npc hostile` report) the NPC's threat of a
