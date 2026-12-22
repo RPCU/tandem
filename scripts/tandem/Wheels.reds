@@ -89,6 +89,8 @@ public class TandemWheelsSync {
   private let m_rollers: array<ref<TandemWheelsRoller>>;
   // Our weapons in a vehicle, as last said; when our car last fired its own.
   private let m_sentMode: Int32;
+  // (test) when `wheels draw` asked, to say where it stands 3 s on (0: none).
+  private let m_drawAt: Float;
   private let m_sentWeapon: TweakDBID;
   private let m_sentModeVehicle: Uint32;
   private let m_mountedAt: Float;
@@ -313,6 +315,7 @@ public class TandemWheelsSync {
       this.SayDents(system);
       this.SampleOwn(system);
       this.SampleCombat(system);
+      this.DrawSaid();
     }
     this.PutBack(system);
     this.Roll();
@@ -399,6 +402,8 @@ public class TandemWheelsSync {
         equipment.QueueRequest(draw);
       }
       TandemNative.Log(s"wheels: draw in \(NameToString(slot)) of vehicle \(this.RefOf(ride, system)) (copy of player \(system.CarOwnerOf(ride.GetEntityID()))): no weapons \(noWeapons), no combat \(noCombat), seat firearms \(firearms), takedown hold \(takedown), weapon \(ItemID.IsValid(item) ? TandemNames.Of(ItemID.GetTDBID(item)) : "the stand-in")");
+      TandemNative.Log(s"wheels: draw asked: \(this.DrawState(me, ride))");
+      this.m_drawAt = MaxF(this.m_now, 0.001);
       return;
     }
     // The first remote player's car copy here.
@@ -1222,6 +1227,41 @@ public class TandemWheelsSync {
   }
 
   // ---- weapons in a vehicle ----
+
+  // (test) 3 s after `wheels draw`: where the draw stands, what vanilla's
+  // seat draw reads (DriveDecisions.ToDriverCombatFirearms,
+  // EmptyHandsEvents.OnUpdate, TemporaryUnequipDecisions), whether a
+  // mode followed or not.
+  private func DrawSaid() -> Void {
+    if this.m_drawAt <= 0.0 || this.m_now - this.m_drawAt < 3.0 {
+      return;
+    }
+    this.m_drawAt = 0.0;
+    let me = GetPlayer(this.m_game);
+    let ride: wref<VehicleObject>;
+    if IsDefined(me) && VehicleComponent.GetVehicle(this.m_game, me, ride) && IsDefined(ride) {
+      TandemNative.Log(s"wheels: draw 3 s on (mode \(this.m_sentMode)): \(this.DrawState(me, ride))");
+    }
+  }
+
+  // Our V's state machine as a seat's draw reads it: gamePSMVehicle (1
+  // driving, 2 combat, 6 driver combat), high level and scene tier (driver
+  // combat only at 1 or less), upper body (4 temporary unequip, 5 forced
+  // empty hands), locomotion detailed, vitals, takedown, a device, a
+  // remote-controlled vehicle, a grab's workspot, whether the record
+  // allows combat, and what the right hand holds.
+  private func DrawState(me: ref<PlayerPuppet>, ride: ref<VehicleObject>) -> String {
+    let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(me.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    if !IsDefined(psm) {
+      return "no state machine blackboard";
+    }
+    let defs = GetAllBlackboardDefs().PlayerStateMachine;
+    let held = GameInstance.GetTransactionSystem(this.m_game).GetItemInSlot(me, t"AttachmentSlots.WeaponRight");
+    let hand = IsDefined(held) ? TandemNames.Of(ItemID.GetTDBID(held.GetItemID())) : "nothing";
+    let remote = EntityID.IsDefined(psm.GetEntityID(defs.EntityIDVehicleRemoteControlled));
+    let device = psm.GetBool(defs.IsInteractingWithDevice) || psm.GetBool(defs.IsControllingDevice) || psm.GetBool(defs.IsUIZoomDevice);
+    return s"psm vehicle \(psm.GetInt(defs.Vehicle)), high level \(psm.GetInt(defs.HighLevel)), scene tier \(psm.GetInt(defs.SceneTier)), upper body \(psm.GetInt(defs.UpperBody)), locomotion \(psm.GetInt(defs.Locomotion))/\(psm.GetInt(defs.LocomotionDetailed)), vitals \(psm.GetInt(defs.Vitals)), takedown \(psm.GetInt(defs.Takedown)), combat \(psm.GetInt(defs.Combat)), device \(device), remote vehicle \(remote), grab workspot \(me.HasWorkspotTag(n"Grab")), record allows combat \(VehicleComponent.GetVehicleAllowsCombat(this.m_game, ride)), right hand \(hand)";
+  }
 
   private func SampleCombat(system: ref<TandemSystem>) -> Void {
     let player = GetPlayer(this.m_game);
