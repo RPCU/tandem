@@ -123,37 +123,90 @@ public abstract class TandemThreats {
   // threat at detection 84 before the test's first injection; research
   // combat.md §13.439). Taken off here, and injected again on the tick once
   // the tracker has dropped it (a removal waits for its next update): then
-  // it is new, and hostile. True when it was taken off (the caller adds
-  // nothing now). Our V's threats stay as vanilla keeps them.
+  // it is new, and hostile, with the accuracy and cooldown asked and the
+  // persistence it had or was given meanwhile (Renewed). True when it was
+  // taken off (the caller adds nothing now). Our V's threats stay as vanilla
+  // keeps them.
   // job thread safe: it reads the NPC's own tracker, calls it as vanilla's
   // InjectThreat does from the same threads, and queues (a native).
-  public static func Renew(npc: ref<ScriptedPuppet>, threat: ref<Entity>) -> Bool {
+  public static func Renew(npc: ref<ScriptedPuppet>, threat: ref<Entity>, accuracy: Float, cooldown: Float) -> Bool {
     let body = threat as GameObject;
+    if !TandemThreats.HeldUnknown(npc, body) {
+      return false;
+    }
+    let tracker = npc.GetTargetTrackerComponent();
+    let kept = TandemThreats.PersistedMask(tracker, body);
+    tracker.RemoveThreat(tracker.MapThreat(body));
+    TandemStreaming.QueuePoint(TandemPointKind.ThreatRenewed(), npc.GetEntityID(), body.GetEntityID(), n"None", Vector4(accuracy, cooldown, Cast<Float>(kept), 0.0), 0);
+    return true;
+  }
+
+  // In a session, a puppet the NPC's tracker holds as an unknown threat,
+  // unseen (one Renew has taken off reads so until the tracker drops it).
+  // job thread safe: it only reads.
+  public static func HeldUnknown(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> Bool {
     if !TandemNative.IsStarted() || !IsDefined(npc) || !TandemThreats.IsPuppet(body) {
       return false;
     }
     let tracker = npc.GetTargetTrackerComponent();
     let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
-    if !IsDefined(tracker) || !tracker.ThreatFromEntity(body, known) || NotEquals(known.status, AITrackedStatusType.Unknown) || known.visible {
-      return false;
+    return IsDefined(tracker) && tracker.ThreatFromEntity(body, known) && Equals(known.status, AITrackedStatusType.Unknown) && !known.visible;
+  }
+
+  // The persistence sources vanilla's scripts set (AIThreatPersistenceSource
+  // records, 2.51): a threat's persistence is kept per source.
+  public static func PersistenceSources() -> array<TweakDBID> {
+    return [t"AIThreatPersistenceSource.CommandAimWithWeapon", t"AIThreatPersistenceSource.CommandForceShoot", t"AIThreatPersistenceSource.CommandInjectCombatTarget", t"AIThreatPersistenceSource.CommandInjectThreat", t"AIThreatPersistenceSource.CommandMeleeAttack", t"AIThreatPersistenceSource.CommandShoot", t"AIThreatPersistenceSource.CommandThrowGrenade", t"AIThreatPersistenceSource.SetNewCombatTarget", t"AIThreatPersistenceSource.TrackedBySecuritySystemAgent"];
+  }
+
+  // A source's value as the tracker keeps it (its record's enum value).
+  public static func SourceValue(source: TweakDBID) -> Uint32 {
+    let record = TweakDBInterface.GetAIThreatPersistenceSourceRecord(source);
+    return IsDefined(record) ? Cast<Uint32>(record.EnumValue()) : 4294967295u;
+  }
+
+  // Bit i: persistent by PersistenceSources()[i]; bit 9 (512): persistent
+  // by a source not in that list, which cannot be put back.
+  // job thread safe: it only reads.
+  public static func PersistedMask(tracker: ref<TargetTrackerComponent>, body: ref<GameObject>) -> Int32 {
+    let mask = 0;
+    let bit = 1;
+    for source in TandemThreats.PersistenceSources() {
+      if Equals(tracker.GetThreatPersistenceBySource(body, TandemThreats.SourceValue(source)), AIThreatPersistenceStatus.Persistent) {
+        mask += bit;
+      }
+      bit *= 2;
     }
-    tracker.RemoveThreat(tracker.MapThreat(body));
-    TandemStreaming.QueuePoint(TandemPointKind.ThreatRenewed(), npc.GetEntityID(), body.GetEntityID(), n"None", body.GetWorldPosition(), 0);
-    return true;
+    if mask == 0 && Equals(tracker.GetThreatPersistence(body), AIThreatPersistenceStatus.Persistent) {
+      mask = 512;
+    }
+    return mask;
+  }
+
+  // A persistence asked of a puppet's threat that may be one Renew took off
+  // (the wrap of SetThreatPersistence, after the call: SetCommandCombatTarget
+  // asks it right after its injection): queued, for Renewed to put back if
+  // the threat is gone before the tick reads it.
+  // job thread safe: it only reads and queues (a native).
+  public static func AskedPersistence(npc: ref<ScriptedPuppet>, target: ref<Entity>, wanted: Bool, origin: Uint32) -> Void {
+    let body = target as GameObject;
+    if TandemThreats.HeldUnknown(npc, body) {
+      TandemStreaming.QueuePoint(TandemPointKind.ThreatPersistence(), npc.GetEntityID(), body.GetEntityID(), n"None", Vector4(wanted ? 1.0 : 0.0, 0.0, 0.0, 0.0), Cast<Int32>(origin));
+    }
   }
 
   // Game thread, each tick: the threats Renew took off, injected again once
-  // the tracker no longer holds them (value: the ticks waited). A tracker
-  // that does not update (its NPC's AI asleep) keeps its pair waiting, one
-  // entry, until it does or either is gone.
+  // the tracker no longer holds them (value: the ticks waited; x, y: the
+  // accuracy and cooldown asked; z: the persistence mask). A tracker that
+  // does not update (its NPC's AI asleep) keeps its pair waiting, one entry,
+  // until it does or either is gone.
   public static func Renewed(game: GameInstance) -> Void {
+    let asked = TandemStreaming.TakePoints(TandemPointKind.ThreatPersistence());
     let done: array<TandemStreamedPoint>;
     for renewed in TandemStreaming.TakePoints(TandemPointKind.ThreatRenewed()) {
       if !TandemThreats.HasPair(done, renewed) {
         ArrayPush(done, renewed);
-        let npc = GameInstance.FindEntityByID(game, renewed.entity) as ScriptedPuppet;
-        let body = GameInstance.FindEntityByID(game, renewed.other) as GameObject;
-        TandemThreats.RenewOne(npc, body, renewed);
+        TandemThreats.RenewOne(game, renewed, asked);
       }
     }
   }
@@ -169,18 +222,66 @@ public abstract class TandemThreats {
     return false;
   }
 
-  private static func RenewOne(npc: ref<ScriptedPuppet>, body: ref<GameObject>, renewed: TandemStreamedPoint) -> Void {
+  private static func RenewOne(game: GameInstance, renewed: TandemStreamedPoint, asked: array<TandemStreamedPoint>) -> Void {
+    let npc = GameInstance.FindEntityByID(game, renewed.entity) as ScriptedPuppet;
+    let body = GameInstance.FindEntityByID(game, renewed.other) as GameObject;
     if !IsDefined(npc) || !IsDefined(body) || npc.IsDead() || !IsDefined(npc.GetTargetTrackerComponent()) {
       TandemNative.Log(s"threats: npc \(EntityID.ToDebugStringDecimal(renewed.entity))'s unknown threat of puppet \(EntityID.ToDebugStringDecimal(renewed.other)) taken off, not injected again: the npc or the puppet is gone");
       return;
     }
+    let tracker = npc.GetTargetTrackerComponent();
     let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
-    if npc.GetTargetTrackerComponent().ThreatFromEntity(body, known) {
-      TandemStreaming.QueuePoint(TandemPointKind.ThreatRenewed(), renewed.entity, renewed.other, n"None", body.GetWorldPosition(), renewed.value + 1);
+    if tracker.ThreatFromEntity(body, known) {
+      // Still held: what was asked of it since landed on it, read it again.
+      let kept = TandemThreats.PersistedMask(tracker, body);
+      TandemStreaming.QueuePoint(TandemPointKind.ThreatRenewed(), renewed.entity, renewed.other, n"None", Vector4(renewed.x, renewed.y, Cast<Float>(kept), 0.0), renewed.value + 1);
       return;
     }
-    TargetTrackingExtension.InjectThreat(npc, body);
-    TandemNative.Log(s"threats: npc \(EntityID.ToDebugStringDecimal(renewed.entity)) held puppet \(EntityID.ToDebugStringDecimal(renewed.other)) as an unknown threat, unseen: injected anew after \(renewed.value) tick(s), \(TandemThreats.ThreatLine(npc, body))");
+    let mask = TandemThreats.WithAsked(Cast<Int32>(renewed.z), asked, renewed);
+    TargetTrackingExtension.InjectThreat(npc, body, renewed.x, renewed.y);
+    let put = TandemThreats.PutPersistence(npc, body, mask);
+    TandemNative.Log(s"threats: npc \(EntityID.ToDebugStringDecimal(renewed.entity)) held puppet \(EntityID.ToDebugStringDecimal(renewed.other)) as an unknown threat, unseen: injected anew after \(renewed.value) tick(s), \(put), \(TandemThreats.ThreatLine(npc, body))");
+  }
+
+  // The persistence asked after the last read (the threat gone since): set
+  // or cleared per source, in order.
+  private static func WithAsked(mask: Int32, asked: array<TandemStreamedPoint>, renewed: TandemStreamedPoint) -> Int32 {
+    let sources = TandemThreats.PersistenceSources();
+    for point in asked {
+      if point.entity == renewed.entity && point.other == renewed.other {
+        let bit = 512;
+        let each = 1;
+        for source in sources {
+          if TandemThreats.SourceValue(source) == Cast<Uint32>(point.value) {
+            bit = each;
+          }
+          each *= 2;
+        }
+        let has = (mask & bit) != 0;
+        if point.x > 0.5 && !has {
+          mask += bit;
+        } else if point.x <= 0.5 && has {
+          mask -= bit;
+        }
+      }
+    }
+    return mask;
+  }
+
+  // The new threat gets the persistence of each source in the mask; what it
+  // says of it (a source not in our list cannot be put back: logged).
+  private static func PutPersistence(npc: ref<ScriptedPuppet>, body: ref<GameObject>, mask: Int32) -> String {
+    let sources = TandemThreats.PersistenceSources();
+    let put = 0;
+    let bit = 1;
+    for source in sources {
+      if (mask & bit) != 0 {
+        TargetTrackingExtension.SetThreatPersistence(npc, body, true, TandemThreats.SourceValue(source));
+        put += 1;
+      }
+      bit *= 2;
+    }
+    return (mask & 512) != 0 ? s"persistent by \(put) source(s) put back, and by one not known: not put back" : s"persistent by \(put) source(s) put back";
   }
 
   // (test probe, the owner's `npc hostile` report) whether an NPC can walk
@@ -681,10 +782,20 @@ private final func SetCombatTarget(context: ScriptExecutionContext, target: ref<
 // job thread safe: Renew only reads, calls the NPC's own tracker and queues.
 @wrapMethod(TargetTrackingExtension)
 public final static func InjectThreat(puppet: wref<ScriptedPuppet>, threat: wref<Entity>, accuracy: Float, opt cooldown: Float) -> Void {
-  if TandemThreats.Renew(puppet, threat) {
+  if TandemThreats.Renew(puppet, threat, accuracy, cooldown) {
     return;
   }
   wrappedMethod(puppet, threat, accuracy, cooldown);
+}
+
+// A persistence asked of a threat Renew may have taken off (SetCommandCombatTarget
+// asks it right after its injection: a quest's aim at a V): told to Renewed,
+// which puts it on the new threat.
+// job thread safe: AskedPersistence only reads and queues.
+@wrapMethod(TargetTrackingExtension)
+public final static func SetThreatPersistence(puppet: wref<ScriptedPuppet>, target: wref<Entity>, isPersistent: Bool, persistenceSource: Uint32) -> Void {
+  wrappedMethod(puppet, target, isPersistent, persistenceSource);
+  TandemThreats.AskedPersistence(puppet, target, isPersistent, persistenceSource);
 }
 
 // (probe) Whether a melee NPC we run starts its blows at a puppet at all
