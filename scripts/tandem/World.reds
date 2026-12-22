@@ -14,6 +14,9 @@ public class TandemWorld {
   // the game time minus this), and whether the host's weather is on (the
   // game's own weather cycle is off while it is).
   private let m_timeOffset: Int32;
+  // Guest: the real time of our last look at the host's world (a gap over
+  // 3 s: our ticks stopped, a loading screen or a hitch).
+  private let m_lastFollowReal: Float;
   private let m_weatherSet: Bool;
   // Guest: when we last set the host's weather, and how often our weather
   // left it on its own since (another mod changing it here: WeatherSwitcher).
@@ -88,12 +91,24 @@ public class TandemWorld {
   // set back at once, above the usual priority, and the player is told once.
   private func Follow(now: Float) -> Void {
     let changes = TandemNative.HostWorldChanges();
+    // A host's time that came while our ticks stood (a loading screen: our
+    // clock stopped, the host's ran on) is as old as the stop, up to 80
+    // game seconds for a 10 s screen: set to it, our clock stayed that far
+    // behind, under the minute that moves it (pair-world, 2026-12-22: 63 s
+    // apart, set to a time sent before the partner's 11.5 s screen). The
+    // next one (every 10 s) is used instead.
+    let real = TandemClock.Real(this.m_game);
+    let waited = this.m_lastFollowReal > 0.0 && real - this.m_lastFollowReal > 3.0;
+    this.m_lastFollowReal = real;
     if changes == 0 {
       return;
     }
     let fresh = changes != this.m_applied;
     this.m_applied = changes;
-    if fresh {
+    if fresh && waited {
+      TandemNative.LogDebug(s"world: the host's time \(TandemNative.HostGameTime()) s came while our ticks stood (a loading screen): its next is used");
+    }
+    if fresh && !waited {
       let host = TandemNative.HostGameTime();
       let ours = TandemWorld.GameSeconds(this.m_game);
       // Our bed moved our clock and the others are asked (Activities.reds):
@@ -168,6 +183,7 @@ public class TandemWorld {
       this.m_timeOffset = 0;
     }
     this.m_applied = 0;
+    this.m_lastFollowReal = 0.0;
     this.m_hostWeather = n"";
     this.m_overrides = 0;
     this.m_overrideSaid = false;
