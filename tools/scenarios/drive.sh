@@ -12,6 +12,9 @@ play drive --mode drive --body female --drive-seconds 15
 copy='drives [^ ]+, (copy spawning|its parked copy)'
 if [ "$played" = 1 ]; then expect "$copy" 120; else expect "$copy" 30; fi
 expect 'seated in seat_front_left' 30
+# Its getting out is read from its seat on: the walk to the car said "on
+# foot" first, and that line was taken for its getting out (07:06, 2026-12-22).
+mark
 # The puppet is mounted in the copy, at the wheel, as the game holds it.
 query seat mounted puppet
 expect_value "$seat" '~' "^$VEHICLE seat_front_left [0-9]+\$"
