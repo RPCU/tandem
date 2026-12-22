@@ -390,26 +390,36 @@ public class TandemTravel {
     if !this.StoryHeard(host) && this.m_now - this.m_arrivalSince < 2.0 {
       return "the host's story not heard yet";
     }
-    if VehicleComponent.IsMountedToVehicle(this.m_game, local) {
-      return "in a vehicle";
-    }
-    if TandemTravel.Seated(this.m_game, local) {
-      return "in a workspot";
-    }
-    // A scene that holds our V (our own story's opening, a new V's
-    // lifepath start): it plays out first.
-    if PlayerPuppet.GetSceneTier(local) >= 3 {
-      return "in a scene";
-    }
-    let system = TandemSystem.Of(this.m_game);
-    if IsDefined(system) && IsDefined(system.Revive()) && system.Revive().IsDown() {
-      return "down";
+    let held = this.BodyHeld(local);
+    if StrLen(held) > 0 {
+      return held;
     }
     // A screen over our world (a shop, the hub menu): the loading screen
     // would hide it unclosed (Screens.reds). Its time is not counted.
     if !TandemScreens.FreeToMove(this.m_game, false, "the arrival") {
       this.m_arrivalSince = MaxF(this.m_now, 0.001);
       return "a screen is up";
+    }
+    return "";
+  }
+
+  // What holds our V's body where it is ("": nothing), in this order: a
+  // vehicle, a workspot (a stool, a bench: teleported from it, V could not
+  // walk, #1037), a scene that holds it (our own story's opening, a new V's
+  // lifepath start: it plays out first), down.
+  private func BodyHeld(local: ref<PlayerPuppet>) -> String {
+    if VehicleComponent.IsMountedToVehicle(this.m_game, local) {
+      return "in a vehicle";
+    }
+    if TandemTravel.Seated(this.m_game, local) {
+      return "in a workspot";
+    }
+    if PlayerPuppet.GetSceneTier(local) >= 3 {
+      return "in a scene";
+    }
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(system) && IsDefined(system.Revive()) && system.Revive().IsDown() {
+      return "down";
     }
     return "";
   }
