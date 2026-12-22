@@ -76,12 +76,18 @@ void Gates::Held(bool onItsWay, std::uint64_t nowUs) {
   m_onItsWay = onItsWay;
 }
 
-bool Gates::Waits(bool woken, std::uint64_t nowUs) const {
+bool Gates::Waits(bool woken, std::uint64_t nowUs, bool scriptLeads, bool regionsLead) {
+  if (scriptLeads == regionsLead)
+    m_differsAt.reset();
+  else if (!m_differsAt)
+    m_differsAt = nowUs;
   if (!woken)
     return false;
   if (m_onItsWay)
     return true;
-  return m_backAtUs && nowUs - std::min(nowUs, *m_backAtUs) < kLandingUs;
+  if (m_backAtUs && nowUs - std::min(nowUs, *m_backAtUs) < kLandingUs)
+    return true;
+  return m_differsAt && nowUs - std::min(nowUs, *m_differsAt) < kLeadsSettleUs;
 }
 
 void Tracker::Leave(const Kept &body, std::uint64_t nowUs, bool confirmed, Body &out) {

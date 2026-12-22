@@ -2231,7 +2231,12 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
   `kLandingUs` after it lands; the engine wakes a waiting node again each
   frame (§13.182, §13.438), so it runs after, and the conversation behind it is
   the engine's own start, where our world leads (or refused where the
-  host's does). Viktor's 25 m gate (phase node 3's pause condition 41)
+  host's does). It waits too while the script's lead (each 3 s) and the
+  regions' differ, up to `kLeadsSettleUs`: the Kabuki bar's barman, met as
+  the partner landed (body held, the regions saying ours 0.05 s later, the
+  script 1.4 s later), was refused as the host's and never met again,
+  `wat_kab_foodshop_02_default_on` 1 (pair-vendors-apart, 2026-12-22
+  09:55:32). Viktor's 25 m gate (phase node 3's pause condition 41)
   waits at Misty's counter, so his subphase, spawn and start come after
   the landing. A gate's first signal runs (sent once): a start it reaches
   on its way is still held and given back. [unverified]

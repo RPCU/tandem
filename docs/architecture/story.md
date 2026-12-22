@@ -104,10 +104,14 @@ and plan: [`story-coop.md`](story-coop.md).
     §13.247): so the gate before a start waits instead. A pause condition
     of the side characters' phase already waiting (a distance, time or fact
     gate, woken again each frame) is refused while our V is on its way and
-    `elsewhere::kLandingUs` after (`elsewhere::Gates`, `Regions::GateWaits`;
+    `elsewhere::kLandingUs` after, and while the script's lead and the
+    regions' (`Regions::OwnLeadsNow`) differ, up to
+    `elsewhere::kLeadsSettleUs` (`elsewhere::Gates`, `Regions::GateWaits`;
     `quest: the side characters' gates waited while our V was on its way`
-    as they run again), and the engine starts the conversation itself
-    after the landing. Only a start a gate's first signal reaches on the
+    as they run again): landed at the Kabuki bar, the barman's start met
+    1.4 s before the script said ours was refused as the host's for good
+    (pair-vendors-apart, 2026-12-22). The engine then starts the
+    conversation itself, or refuses it where the host's world leads. Only a start a gate's first signal reaches on the
     way is still held and given back. A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's
