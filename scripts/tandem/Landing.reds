@@ -18,12 +18,20 @@
 // - a spot that stands on something (a floor, a partner on the ground or
 //   carried) holds our V: dropped 2.5 m under it, put back at once, until
 //   it stood at the spot's height for a second or 15 s went by; beside a
-//   partner, the spot moves with that partner (its cabin, its platform);
+//   partner, the spot moves with that partner (its cabin, its platform),
+//   and after 2 holds there with no ground yet, it is the partner's own
+//   place, its feet (2 m behind it is often off a ledge, a balcony, a
+//   bridge or outside a small lift cabin), held 15 s more;
 // - for 30 s, our V fallen more than 45 m under the spot, within 10 m of
 //   it, is put back on it, 5 times at most (a spot in the air: a test's
 //   teleport up, a partner in the air). 45 m is more than any drop to a
 //   landing below (tools/scenario.sh takes 40 m).
 // Times count the ticks the game runs: a loading screen does not eat them.
+// Before a teleport beside a partner, Beside traces down under the spot
+// behind it: nothing there, within 40 m of our V (farther, the collision
+// may not be streamed and the trace proves nothing), our V goes to the
+// partner's feet at once (landing::ToFeet). A lift's cabin is no static
+// collision: beside a partner in one, the trace finds its shaft.
 // Vanilla's own fast travel (PerformFastTravelRequest, TeleportToNode to
 // a point's marker) is left to the game.
 // It can run out: ground that does not come in 15 s of holding (a slow
@@ -54,6 +62,21 @@ public class TandemLanding {
   // the ground, carried by a lift or a platform, lying down).
   public static func Stands(player: Uint32) -> Bool {
     return TandemStory.LandingStands(TandemNative.RemotePlacement(player));
+  }
+
+  // Where to put our V, now at `from`, beside `partner` standing at `at`:
+  // `behind` it, or its own place when nothing is traced under `behind`
+  // (landing::ToFeet; `why` names the teleport in the log).
+  public static func Beside(game: GameInstance, from: Vector4, behind: Vector4, at: Vector4, partner: Uint32, why: String) -> Vector4 {
+    let hit: TraceResult;
+    let top = Vector4(behind.X, behind.Y, behind.Z + 0.5, 1.0);
+    let below = Vector4(behind.X, behind.Y, behind.Z - 3.0, 1.0);
+    let ground = GameInstance.GetSpatialQueriesSystem(game).SyncRaycastByCollisionGroup(top, below, n"Static", hit, true, false) && TraceResult.IsValid(hit);
+    if !TandemStory.LandingToFeet(Vector4.Distance(from, behind), ground, TandemLanding.Stands(partner)) {
+      return behind;
+    }
+    TandemNative.Log(s"landing: no ground traced behind the partner for \(why): to its feet");
+    return Vector4(at.X, at.Y, at.Z, 1.0);
   }
 
   public func GuardSpot(to: Vector4, why: String, now: Float, hold: Bool, partner: Uint32) -> Void {
@@ -99,6 +122,10 @@ public class TandemLanding {
       } else {
         TandemNative.LogDebug(s"landing: held at the spot of \(this.m_why) (\(TandemStory.LandingHolds()))");
       }
+      return;
+    }
+    if act == 5 {
+      TandemNative.Log(s"landing: still no ground behind the partner for \(this.m_why) after \(TandemStory.LandingHolds() - 1) hold(s): our V put at its feet");
       return;
     }
     TandemNative.Log(s"landing: our V fell to \(FloatToStringPrec(at.Z, 1)) under the spot of \(this.m_why) before the ground streamed in: put back (\(TandemStory.LandingBacks()) of 5)");

@@ -949,7 +949,8 @@ public class TandemTravel {
     this.m_joinYaw = yaw;
     this.m_arriving = true;
     this.BeginTrip(TDBID.None(), 0ul, player);
-    this.TeleportHidden(local, this.Behind(at, yaw), yaw, player);
+    let spot = TandemLanding.Beside(this.m_game, local.GetWorldPosition(), this.Behind(at, yaw), at, player, "a hidden travel");
+    this.TeleportHidden(local, spot, yaw, player);
     TandemNative.Log(s"travel: joining \(this.NameOf(player)) behind the fast travel's loading screen (\(RoundF(distance)) m)");
   }
 
@@ -1001,7 +1002,7 @@ public class TandemTravel {
       at = this.m_joinAt;
       yaw = this.m_joinYaw;
     }
-    let spot = this.Behind(at, yaw);
+    let spot = TandemLanding.Beside(this.m_game, local.GetWorldPosition(), this.Behind(at, yaw), at, player, "a regroup hop");
     let gap = Vector4.Distance(local.GetWorldPosition(), spot);
     // Far (they walked on during our loading screen): behind the fast
     // travel's loading screen again, never a visible jump.

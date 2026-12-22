@@ -10,13 +10,20 @@ bool StandsOn(movement::Placement placement) {
          placement == Placement::Down;
 }
 
+bool ToFeet(float metresAway, bool groundBehind, bool partnerStands) {
+  return partnerStands && !groundBehind && metresAway <= kTraceMetres;
+}
+
 void Guard::Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner,
                   float nowSeconds) {
   *this = Guard{};
   m_spot = m_target = spot;
   m_withPartner = partner != nullptr;
-  if (partner)
+  if (partner) {
     m_partnerFrom = *partner;
+    const float dx = spot.x - partner->x, dy = spot.y - partner->y;
+    m_atFeet = dx * dx + dy * dy < 0.01f;
+  }
   m_active = true;
   m_holding = hold;
   m_last = nowSeconds;
@@ -43,18 +50,29 @@ Act Guard::Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerS
 
   if (m_holding) {
     if (near && stands && drop > kDropMetres) {
-      if (m_elapsed > kHoldSeconds) {
+      if (m_elapsed - m_holdFrom > kHoldSeconds) {
         m_active = false;
         return Act::Lost;
       }
       ++m_holds;
       m_stood = 0.f;
+      // Nothing behind the partner: its own place, which has ground; that
+      // spot's hold has its own time.
+      if (m_withPartner && !m_atFeet && m_holds > kFeetHolds) {
+        m_target = {m_target.x - m_spot.x + m_partnerFrom.x,
+                    m_target.y - m_spot.y + m_partnerFrom.y,
+                    m_target.z - m_spot.z + m_partnerFrom.z};
+        m_spot = m_partnerFrom;
+        m_atFeet = true;
+        m_holdFrom = m_elapsed;
+        return Act::Feet;
+      }
       return Act::Hold;
     }
     m_stood = near && std::abs(drop) <= kLevelMetres ? m_stood + dt : 0.f;
     // Stood there: its ground came. Gone its own way, or out of time with
     // nothing missing under it: the long fall's guard alone.
-    if (m_stood >= kStoodSeconds || !near || m_elapsed > kHoldSeconds) {
+    if (m_stood >= kStoodSeconds || !near || m_elapsed - m_holdFrom > kHoldSeconds) {
       m_holding = false;
       if (m_holds > 0 && m_stood >= kStoodSeconds)
         return Act::Stood;

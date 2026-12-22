@@ -130,6 +130,21 @@ hold(s): its ground came`) or 15 s went by. Beside a partner, the spot
     moves with that partner (its cabin, its platform). First line:
     `landing: nothing under the spot of WHY yet (our V dropped to Z): held
 there until its ground comes`.
+  - **The partner's feet** (the feet 2026-12-22, not run in game; scenario
+    `pair-regroup-lift`): 2 m behind a partner is often off a ledge, a
+    balcony, a bridge or outside a small lift cabin. Put back 2 times there
+    and dropping still, the spot is the partner's own place, which stands
+    on something, and its hold counts 15 s again (`landing: still no
+ground behind the partner for WHY after N hold(s): our V put at its
+feet`); none there either is `landing lost` as before. Before the teleport
+    (a regroup's hop, a hidden join, `TandemLanding.Beside`), a trace down
+    the static collision under the spot behind, from 0.5 m over it to 3 m
+    under it: nothing within 40 m of V (`landing::ToFeet`; farther, the
+    collision may not be streamed and its absence proves nothing), V goes
+    to the partner's feet at once (`landing: no ground traced behind the
+partner for WHY: to its feet`). A lift's cabin is no static collision:
+    beside a partner in one, the trace finds the shaft. Not a fallback:
+    the partner's place is as good a spot beside it.
   - **The long fall**, for 30 s: V fallen more than 45 m under its spot,
     within 10 m of it, is put back on it, 5 times at most: `landing: our V
 fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
