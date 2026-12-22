@@ -320,3 +320,19 @@ left`, `Time.reds` `GiveBackMenuStop`). [2.51-tested] (the logs),
   scene's unpause is never held. No teleport of ours checks for a menu
   first: the repair above covers a screen one hides in a session.
   [2.51-offline]
+
+### 13.447 The game's own 0.05 slow motion as a loading screen or a fade to black ends (2026-12-22, the sweep's logs on instance c, 2.51)
+
+- **When.** Every global 0.05 dilation of no reason the scripts follow on a
+  guest in a day's sweep (40) began two seconds after the game hid its
+  HUD's damage numbers' widget and ended as it showed it again: a frame
+  (30 to 60 ms) after a save's load or a test teleport's fade, 3 s at a
+  fast travel's end (until the fast travel system's
+  `FastTravelLoadingScreenFinished`). Never with the HUD shown.
+  [2.51-tested]
+- **What sets it.** No script: no vanilla `SetTimeDilation` caller sets
+  0.05 on the world (`final.reds`: the one 0.05 is
+  `SetTemporaryIndividualTimeDilation`, one puppet's, 2.5 s), and no
+  `IsTimeDilationActive` of a known reason answers for it, as with a
+  shop's screen's 0.05 (`time.md` in architecture). Engine-side, under a
+  reason not yet named. [native]

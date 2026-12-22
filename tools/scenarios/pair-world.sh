@@ -24,6 +24,11 @@ for _ in 1 2; do
   pause 15 # settle: one more World of ours (every 10 s) heard and followed
   compare world
 done
+# The game's own 0.05 slow motion as the partner's join's loading screen
+# ends (its HUD hidden, 3 s) is its alone: neither a mod's nor a bubble
+# (taken for both on every join, 2026-12-22).
+reject_partner 'time: a slow motion of no reason we know'
+reject 'time: player [0-9]+ abilities 4'
 # A skip of ours, asked of the partner, taken there: both clocks 3 h on, the
 # same weather after.
 mark
