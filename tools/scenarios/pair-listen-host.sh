@@ -30,10 +30,15 @@ PARTNER_KEYS=scene_test=on
 # The class is said once a scene is first checked: at vik-garage (9 m) the
 # game may already start Viktor's talk (16:10, 2026-12-06), so it is read
 # from before our V comes there.
+# The partner is in the session before that: a cold start of its game took
+# 4 min, our V waiting at vik-garage meanwhile, Viktor talking to it since
+# the first ones (play 1, no other said after; 21:55, 2026-12-22).
+partner_join
 mark
 class_file=$mark_file class_line=$mark_line
+pmark
+heard_file=$pmark_file heard_line=$pmark_line
 at "${START_AT:-vik-garage}"
-partner_join
 pat "$(spot "$scene_at" | awk -v d="${BEHIND:-1.8}" '{ r = $4 * 3.14159265 / 180; print $1 + d * sin(r), $2 - d * cos(r), $3, $4 }')"
 mark
 pmark
@@ -69,13 +74,14 @@ expect_from "$class_file" "$class_line" 'scenes: 0x[0-9a-f]+ is listened in \(mi
 # Its play heard by the players near (Listen.reds, one line a play): the
 # story's "our conversation (tier N) is heard" comes once a run of minor
 # scenes, and Viktor's clinic dialogue, listened in as V walks in, already
-# said it (2026-12-05 21:32).
-expect_from "$arrived_file" "$arrived_line" 'listen: our conversation is heard by the players near \(play [0-9]+\)' 15
-expect_from "$arrived_file" "$arrived_line" 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [0-9]+, [0-9]+ actor\(s\)\)' 10
+# said it (2026-12-05 21:32). Read since our V came near him: his talk may
+# take it at vik-garage, the same play going on at his stool.
+expect_from "$class_file" "$class_line" 'listen: our conversation is heard by the players near \(play [0-9]+\)' 15
+expect_from "$class_file" "$class_line" 'listen: our conversation 0x[0-9a-f]+ plays for the players near \(play [0-9]+, [0-9]+ actor\(s\)\)' 10
 # The partner hears it, and is not held by it (not the story's scene).
-expect_partner 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
-expect_partner 'listen: npc [0-9]+ acts in .+.s conversation' 10
-expect_partner 'listen: npc [0-9]+ follows .+.s conversation' 10
+expect_partner_from "$heard_file" "$heard_line" 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
+expect_partner_from "$heard_file" "$heard_line" 'listen: npc [0-9]+ acts in .+.s conversation' 10
+expect_partner_from "$heard_file" "$heard_line" 'listen: npc [0-9]+ follows .+.s conversation' 10
 # The partner, 1.8 m from Viktor, has none of its own with him: near the
 # host the character is the host's (story::RunsFrozen, pair-listen-vendor).
 reject_partner "listen: our conversation (is heard by|.s hub up)"
