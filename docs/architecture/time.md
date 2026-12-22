@@ -267,7 +267,12 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   `sessionrules::StillFor` and `StillNews`; 2026-12-22, not run in game):
   in a session, our tick running (40 a second) while the world's time does
   not move, with no menu over it (the pause menu, ours or a partner's,
-  `IsGamePaused`; any other, `UI_System.IsInMenu`). A loading screen or a
+  `IsGamePaused`; any other, `UI_System.IsInMenu`; a tutorial popup,
+  `UIGameData.Popup_IsShown` or its own stop `UI_TutorialPopup`: the
+  player's own pause, said as a fault after 15 s in a new V's first
+  minute, coop-new-guest 2026-12-23; still once it is gone, a fault
+  again). The others are not paused by a popup (the pause menu's
+  `SendPaused` pauses everyone, not only shows it). A loading screen or a
   pause stops our tick as well: its gap counts 0.5 s at most. A world
   slowed under 5% of real time counts as standing. pair-listen-host and
   pair-listen-npc, 2026-12-22: a guest joined while its world's time stood,
