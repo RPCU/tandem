@@ -549,9 +549,10 @@ func play(f *flags, path string, shared *pad.Guarded, out io.Writer, stop <-chan
 	logf("playing %s on the game (pid %d, instance %s, pad %s, log %s)", path, process.PID, f.instance, f.padKind, game.LogPath())
 	guarded.Feed(time.Now())
 	result := routine.Run(r, game, guarded, realClock{}, routine.Options{
-		Logf:    logf,
-		Stop:    stop,
-		WakePad: f.padKind == "uinput",
+		Logf:     logf,
+		Stop:     stop,
+		WakePad:  f.padKind == "uinput",
+		WakeKeys: f.padKind == "keys",
 		Guard: func() error {
 			// Still the game we were allowed to drive, and still in front.
 			if _, err := f.checkGame(); err != nil {

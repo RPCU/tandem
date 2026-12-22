@@ -123,6 +123,36 @@ func TestPadReadLate(t *testing.T) {
 	fails(t, result, 1, "the game never took the pad's input")
 }
 
+// The walk after a teleport's loading screen (pair-vendors-apart
+// 2026-12-22): the game takes no input until its HUD is back, and a key
+// pressed before then never counts as held. Without either guard V never
+// moves; the wake waits until the view turns, and a walk with no progress
+// lets go and pushes again before it gives up.
+func TestWalkAfterALoadingScreen(t *testing.T) {
+	walk := "walk ~0 ~6 timeout 15\ncheck near ~0 ~6 1\n"
+	deaf := func(for_ time.Duration) func(*sim.Sim) {
+		return func(w *sim.Sim) { w.DeafUntil, w.PressesLost = w.Now().Add(for_), true }
+	}
+	result, _, lines := play(t, walk, deaf(1500*time.Millisecond), routine.Options{WakeKeys: true})
+	passes(t, result)
+	log := strings.Join(lines, "\n")
+	if !strings.Contains(log, "the game takes input") || strings.Contains(log, "no progress") {
+		t.Errorf("not woken before the walk:\n%s", log)
+	}
+	// No wake (a walk later in a run): the first push is lost, the second
+	// counts.
+	result, _, lines = play(t, walk, deaf(time.Second), routine.Options{})
+	passes(t, result)
+	if !strings.Contains(strings.Join(lines, "\n"), "pushed again") {
+		t.Errorf("no second push in the log")
+	}
+	// A game that never takes input fails in words, the bar unchanged.
+	result, _, _ = play(t, walk, deaf(time.Hour), routine.Options{WakeKeys: true})
+	fails(t, result, 1, "the game took no input in 10 s")
+	result, _, _ = play(t, walk, deaf(time.Hour), routine.Options{})
+	fails(t, result, 1, "stuck at")
+}
+
 func TestCalibrateLearnsAnInvertedCamera(t *testing.T) {
 	text := "cmd npc hostile\nuntil hostile > 0\nact target hostile\ncalibrate look\nstick right 0.8 0.5 0.7\nface target tolerance 2\n"
 	result, world, _ := play(t, text, func(w *sim.Sim) { w.InvertLook = true }, routine.Options{})

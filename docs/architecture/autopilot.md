@@ -141,6 +141,16 @@ crouch, 2026-11-21; not yet run in game since). The simulator models it
 0.5 s hold of it when the tap did nothing (the locomotion takes
 `ToggleCrouch` tapped or held, `final.reds:282129`).
 
+With keys and a mouse (`--pad keys`) the same nudge runs before the first
+pad step until it turns the view, for at most 10 s (`the game takes
+input`, else `the game took no input`): after a teleport's loading screen
+the game takes none until about a second after the landing (its HUD
+back), and a key pressed before then never counts as held, so the walk
+that followed never moved V (pair-vendors-apart 2026-12-22). A `walk`
+with no progress for 2.5 s lets go of the stick, pushes it again (a new
+press) and jumps; the third such try without progress fails. The
+simulator models both (`DeafUntil`, `PressesLost`).
+
 By default each `run` makes its pad and removes it. `serve`
 (`tools/game.sh pilot start`) is for a game that only takes a pad it saw
 when it launched: it holds the pad from before the game starts, plays the
