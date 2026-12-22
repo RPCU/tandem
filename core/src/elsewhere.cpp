@@ -70,6 +70,20 @@ Retry RetryOf(std::uint64_t backUs, bool ownLeads, float hostApart) {
   return backUs > kRetryUs ? Retry::Drop : Retry::Wait;
 }
 
+void Gates::Held(bool onItsWay, std::uint64_t nowUs) {
+  if (m_onItsWay && !onItsWay)
+    m_backAtUs = nowUs;
+  m_onItsWay = onItsWay;
+}
+
+bool Gates::Waits(bool woken, std::uint64_t nowUs) const {
+  if (!woken)
+    return false;
+  if (m_onItsWay)
+    return true;
+  return m_backAtUs && nowUs - std::min(nowUs, *m_backAtUs) < kLandingUs;
+}
+
 void Tracker::Leave(const Kept &body, std::uint64_t nowUs, bool confirmed, Body &out) {
   m_moved = true;
   m_confirmed = confirmed;

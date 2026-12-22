@@ -218,4 +218,31 @@ private:
   std::vector<std::pair<Key, Value>> m_waiting;
   std::optional<std::uint64_t> m_backAtUs; // when our V was first seen back
 };
+
+// The side characters' gates while our V is on its way: the pause conditions
+// of their phase (a distance, time or fact condition) that start a
+// character's spawn and conversation as V comes near. A gate already
+// waiting (`woken`: its node has an instance, so this is a wake, not its
+// first signal) is woken by the engine again each frame while it waits.
+// Refused, it waits on, and runs once our V is back and where it landed is
+// told (kLandingUs): the engine then starts the conversation itself, in its
+// own run. A start held and given back through the held signals' replay
+// played its scene without reaching its talk choices (Viktor's choice node
+// 840 never ran, no hub: pair-listen-vendor 3 of 3, 2026-12-22); the
+// engine's own start showed his hub. A gate's first signal always runs: the
+// engine sends it once (what it starts on its way is Postponed's).
+class Gates {
+public:
+  // As the hold is said (Tracker::OnItsWay), each sample and as a move of
+  // ours begins, at `nowUs`.
+  void Held(bool onItsWay, std::uint64_t nowUs);
+  // Whether a gate woken at `nowUs` waits.
+  bool Waits(bool woken, std::uint64_t nowUs) const;
+  // A new game or session: nothing held.
+  void Reset() { *this = {}; }
+
+private:
+  bool m_onItsWay{};
+  std::optional<std::uint64_t> m_backAtUs; // when our V was last seen back
+};
 } // namespace tandem::elsewhere
