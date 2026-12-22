@@ -75,7 +75,13 @@ partner_hub
 [ -n "$hub" ] || fail "no hub of the barman's on the partner"
 has -F '"[Sit] Hey."' <<<"$hub" || fail "the barman's \"[Sit] Hey.\" is not offered: ${hub#*test choice: }"
 take_choice "$hub"
-pbusy why
+# Its walk to the stool and the sit take a few seconds (3.4 s after the
+# choice was taken, 23:20 2026-12-22): asked until it is in the workspot.
+for _ in $(seq 1 12); do
+  pbusy why
+  [[ $why != *workspot* ]] || break
+  sleep 1
+done
 [[ $why == *workspot* ]] || fail "the partner's V is not seated after \"[Sit] Hey.\" (${why:-free})"
 note "the partner's V sits on the barman's stool ($why)"
 
@@ -104,12 +110,12 @@ pfree 15 "beside the host after its join"
 query ours position
 pquery theirs position
 read -r ox oy _ <<<"$ours"
-read -r tx ty tz _ <<<"$theirs"
+read -r tx ty _ <<<"$theirs"
 gap=$(awk -v a="$ox" -v b="$oy" -v c="$tx" -v d="$ty" 'BEGIN { printf "%.1f", sqrt((a - c) ^ 2 + (b - d) ^ 2) }')
 note "the partner's V landed $gap m from ours"
 expect_value "$gap" '<=' 10
-# And walks: 5 m on from where it landed (pwalk: the navmesh's walk).
-pwalk "$(awk -v x="$tx" -v y="$ty" -v z="$tz" 'BEGIN { printf "%.2f %.2f %.2f", x + 5, y, z }')"
+# And walks: 5 m on from where it landed, to a side the navmesh reaches.
+pwalk_aside 5 "$theirs"
 shotpair pair-regroup-seated-arrived
 reject_partner 'degraded: fallback (menu stop left|screen not closed)'
 reject 'watchdog: game thread silent'

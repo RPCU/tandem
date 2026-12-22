@@ -2111,6 +2111,23 @@ pfree() {
     pause 1 # settle: a scene left behind by a teleport ends a moment later (no line says when)
   done
 }
+# pwalk_aside METRES "X Y Z": the partner's V, standing at X Y Z, walks METRES
+# to the first of its four sides the navmesh has a walk to: it can walk.
+pwalk_aside() {
+  local x y z side sx sy to path
+  read -r x y z _ <<<"$2"
+  for side in "1 0" "0 1" "-1 0" "0 -1"; do
+    read -r sx sy <<<"$side"
+    to=$(awk -v x="$x" -v y="$y" -v z="$z" -v a="$sx" -v b="$sy" -v m="$1" 'BEGIN { printf "%.2f %.2f %.2f", x + a * m, y + b * m, z }')
+    # shellcheck disable=SC2086 # (three numbers)
+    pquery path walk $to
+    [ "$path" = none ] || {
+      pwalk "$to"
+      return 0
+    }
+  done
+  fail "no walk on the game's navmesh $1 m to any side of the partner's V ($2)"
+}
 pwalk_n=0
 pwalk() {
   local where x y z yaw path pace=${2:-jog} file log total=0 n=0 status=0
