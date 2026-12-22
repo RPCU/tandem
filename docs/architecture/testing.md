@@ -483,6 +483,16 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   coop-campaign-open's second load waited there, sweep 2026-12-16). The
   12 s is `[unknown]`: not yet run in game.
 
+- **A new game, unattended** (`coop-new-host`, `coop-new-guest`): after
+  the co-op menu's pick, `new_game` takes each New Game page with the
+  game's defaults through its own controller (`coop newv next`,
+  `scripts/tandem/NewGameTest.reds`; `DIFFICULTY`, `LIFEPATH`, `BODY` pick
+  others), no key; `answer_choices REGEX SECS` takes the first option of
+  any dialogue choice up (`test choice`, then F) until the line comes: a
+  lifepath's opening scene may hold the new V. Both spend the game; saves =
+  off keeps the instance's save as it was (the system's `IsSavingLocked`
+  answers from the new world's first moment). Not yet run in game.
+
 - **Order** (`--list` prints it): the two games' ones after the others,
   then grouped by `ensure` line, role and
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,

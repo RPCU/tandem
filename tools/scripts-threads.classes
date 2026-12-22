@@ -17,6 +17,7 @@ AIWeapon < IScriptable
 ApplyLegendaryWhistleEffector < Effector < IScriptable
 BackpackMainGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 BaseBullet < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
+BaseCharacterCreationController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 BaseDestructibleDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 BaseGrenade < WeaponGrenade < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
 BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
