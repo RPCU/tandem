@@ -209,6 +209,42 @@ TEST_CASE("a start refused on its way is tried again once the body is back, if o
   CHECK(RetryOf(elsewhere::kRetryUs + 1, false, -1.f) == Retry::Drop);
 }
 
+TEST_CASE("the side characters' gates wait while our V is on its way, then run") {
+  // pair-listen-vendor 2026-12-22: the partner teleported from Misty's
+  // counter (32 m, past Viktor's 25 m gate) to his stool. The gate waking as
+  // the jump landed opened his subphase, and his start, met on its way, was
+  // held and given back: no hub. The gate waits instead, and runs after.
+  elsewhere::Gates gates;
+  std::uint64_t now = 1'000'000;
+  // Never held: every gate runs.
+  CHECK_FALSE(gates.Waits(true, now));
+  CHECK_FALSE(gates.Waits(false, now));
+  // On its way (the teleport said before it, the body held after it): a
+  // wake waits, however long (a loading screen); a first signal runs (the
+  // engine sends it once).
+  gates.Held(true, now);
+  CHECK(gates.Waits(true, now));
+  CHECK_FALSE(gates.Waits(false, now));
+  now += 7'000'000;
+  gates.Held(true, now);
+  CHECK(gates.Waits(true, now));
+  // Back with its body: where it landed is told first.
+  gates.Held(false, now);
+  CHECK(gates.Waits(true, now));
+  CHECK(gates.Waits(true, now + elsewhere::kLandingUs - 1));
+  // Then the gate runs: the engine's own start, where our world leads.
+  CHECK_FALSE(gates.Waits(true, now + elsewhere::kLandingUs));
+  // Each later sample says back again: the time back is not moved.
+  gates.Held(false, now + elsewhere::kLandingUs);
+  CHECK_FALSE(gates.Waits(true, now + elsewhere::kLandingUs));
+  // Another move: the landing waits again.
+  gates.Held(true, now + 2 * elsewhere::kLandingUs);
+  gates.Held(false, now + 2 * elsewhere::kLandingUs);
+  CHECK(gates.Waits(true, now + 2 * elsewhere::kLandingUs));
+  gates.Reset();
+  CHECK_FALSE(gates.Waits(true, now));
+}
+
 TEST_CASE("the starts refused on its way: each kept once, never started twice") {
   elsewhere::Postponed<int, int> waiting;
   constexpr float far = 900.f;
