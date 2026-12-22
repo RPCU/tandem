@@ -2079,12 +2079,13 @@ pat() {
 # human navmesh walk (`test query walk`, its points), the pilot at the pad
 # (PACE walk, jog or sprint: jog by default), facing TO's yaw at the end.
 # No walk on the navmesh, or one that gets stuck (the pilot's FAIL: where),
-# fails and says so; so does a V seated or in a scene of tier 2 or more as
+# fails and says so; so does a V seated or in a scene of tier 3 or more as
 # it begins (pfree, 10 s). A side character's gates then open on foot, its spawn
 # before its start, never in a teleport's first frames (pair-listen-vendor).
 # pbusy VAR: why the partner's V cannot walk ("" none), by `test query
-# busy`: held by a workspot (a stool, a bench), or in a scene of tier 2 to
-# 5 (a conversation, a cutscene; 6 is swimming). Teleported off the
+# busy`: held by a workspot (a stool, a bench), or in a scene of tier 3 to
+# 5 (V limited, a cutscene; 6 is swimming; at 2, a vendor's greeting as V
+# passes him, V walks: the Japantown ripperdoc's, 23:10 2026-12-22). Teleported off the
 # barman's stool, V stayed in the sit's workspot and scene, took the view's
 # input and never walked (pair-vendors-apart 21:37, 2026-12-22).
 pbusy() {
@@ -2095,7 +2096,7 @@ pbusy() {
   read -r _ _pb_spot _ _pb_tier <<<"$_pb_said"
   [ "$_pb_spot" != 1 ] || _pb_held="held by a workspot (seated)"
   case $_pb_tier in
-  2 | 3 | 4 | 5) _pb_held="${_pb_held:+$_pb_held, }in a scene of tier $_pb_tier" ;;
+  3 | 4 | 5) _pb_held="${_pb_held:+$_pb_held, }in a scene of tier $_pb_tier" ;;
   esac
   printf -v "$_pb_var" '%s' "$_pb_held"
 }
