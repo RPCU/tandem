@@ -98,6 +98,24 @@ public abstract class TandemThreats {
     return "no visible object";
   }
 
+  // (test probe, the owner's `npc hostile` report) what the NPC's senses
+  // read of a body beyond seen or not: where their visibility trace to it
+  // ends short of it (0: it reached it; a blocker that far before it; none
+  // traced: 1e9 or more), the seconds since they last saw it, and how far
+  // the body stands from the NPC's facing. pair-blade-deflect 2026-12-22
+  // 07:59: both knife gangers read the puppet at detection 0, not visible,
+  // 4.5 to 10.5 m off, for the whole fight (research §13.232).
+  public static func SightLine(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
+    let senses = npc.GetSensesComponent();
+    if !IsDefined(senses) {
+      return "no senses";
+    }
+    let to = Vector4.Normalize2D(body.GetWorldPosition() - npc.GetWorldPosition());
+    let forward = npc.GetWorldForward();
+    let angle = Rad2Deg(AcosF(ClampF(forward.X * to.X + forward.Y * to.Y, -1.0, 1.0)));
+    return s"trace end \(senses.GetVisibilityTraceEndToAgentDist(body)) m short, last seen \(senses.GetTimeSinceLastEntityVisible(body.GetEntityID())) s ago, \(angle) degrees off its facing";
+  }
+
   // (test probe, the owner's `npc hostile` report) the NPC's threat of a
   // body as its tracker holds it: its status (AITrackedStatusType: 0
   // unknown, 1 friendly, 2 neutral, 3 hostile), seen, how far from the body
