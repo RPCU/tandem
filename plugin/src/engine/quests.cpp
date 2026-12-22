@@ -1286,14 +1286,19 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   const auto kind =
       owner == Owner::Characters ? CharacterNodeOf(node, scene) : story::FrozenNode::Plain;
   // A gate of theirs already waiting, woken while our V is on its way or
-  // just landed: waits on, not run, not held (elsewhere::Gates). Run there,
-  // it opened Viktor's subphase as a teleport to his stool landed, and his
+  // just landed, or while the script's word on whose world leads lags the
+  // regions': waits on, not run, not held (elsewhere::Gates). Run there, it
+  // opened Viktor's subphase as a teleport to his stool landed, and his
   // start, met on its way, was held and given back: his scene played and
-  // never reached its talk choices (pair-listen-vendor, 2026-12-22). Waiting,
-  // it runs after the landing and the engine starts the conversation in its
-  // own run, where our world leads or not. Its instance unread: it runs.
+  // never reached its talk choices (pair-listen-vendor, 2026-12-22); the
+  // Kabuki bar's barman, met 1.4 s before the script said ours, was refused
+  // as the host's for good (pair-vendors-apart, 2026-12-22). Waiting, it runs
+  // once both say the same and the engine starts the conversation in its
+  // own run, where our world leads, or refuses it where the host's does.
+  // Its instance unread: it runs.
   if (owner == Owner::Characters && kind == story::FrozenNode::Plain &&
-      NodeOfClass(node, g_characterGate) && Regions::Get().GateWaits(true)) {
+      NodeOfClass(node, g_characterGate) &&
+      Regions::Get().GateWaits(true, !g_activitiesGrouped.load(std::memory_order_relaxed))) {
     std::uint64_t instance = 0;
     if (NodeInstanceOf(reinterpret_cast<std::uintptr_t>(context), nodeId, instance) && instance) {
       g_gateWaits.fetch_add(1, std::memory_order_relaxed);
@@ -1989,10 +1994,10 @@ void RetryPostponed(std::uint64_t nowUs) {
   if (!g_active.load())
     return;
   auto &regions = Regions::Get();
-  // Landed: the side characters' gates that waited run from now on.
-  if (g_gateWaits.load() && !regions.GateWaits(true))
-    log::Info("quest: the side characters' gates waited while our V was on its way ({} wake(s) "
-              "refused): they run now, where it landed",
+  // Landed, the leads agreed: the side characters' gates that waited run.
+  if (g_gateWaits.load() && !regions.GateWaits(true, !g_activitiesGrouped.load()))
+    log::Info("quest: the side characters' gates waited while our V was on its way or whose "
+              "world leads was changing ({} wake(s) refused): they run now",
               g_gateWaits.exchange(0));
   {
     std::lock_guard _(g_lock);
@@ -2229,7 +2234,7 @@ std::string QuestFreezeReport() {
       "quest freeze {} ({}): {} nodes refused ({} repeats, {} of characters' conversations, "
       "dropped), {} "
       "passed ({} characters' conversations started, {} of them tried again after our V's move, "
-      "{} waiting for it; {} wakes of their gates waited for it), {} signals held, {} phases "
+      "{} waiting for it; {} wakes of their gates waited), {} signals held, {} phases "
       "frozen, {} "
       "open-world phases met, {} gig phases, {} open-world "
       "activity phases ({}), {} side characters' phases{}; {}",

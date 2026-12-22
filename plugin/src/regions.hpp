@@ -82,9 +82,10 @@ public:
   // Any thread: as SetHeld last said.
   bool Held();
   // Any thread: whether a side character's gate woken now waits
-  // (elsewhere::Gates: our V on its way or just landed; `woken`, the gate
-  // already waiting).
-  bool GateWaits(bool woken);
+  // (elsewhere::Gates: our V on its way or just landed, or `scriptLeads`,
+  // the script's word on whose world leads, not yet OwnLeadsNow's; `woken`,
+  // the gate already waiting).
+  bool GateWaits(bool woken, bool scriptLeads);
   // Any thread: as SetHostApart last said.
   float HostApart();
   std::vector<RegionAnswer> TakeAnswers();

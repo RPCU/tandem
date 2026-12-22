@@ -62,9 +62,11 @@ void Regions::SetHeld(bool held) {
   m_gates.Held(held, net::NowUs());
 }
 
-bool Regions::GateWaits(bool woken) {
+bool Regions::GateWaits(bool woken, bool scriptLeads) {
   std::lock_guard _(m_lock);
-  return m_gates.Waits(woken, net::NowUs());
+  const bool regionsLead =
+      openworld::OwnLeadsNow(m_leader, m_you, m_holders.contains(m_you), m_hostApart, m_held);
+  return m_gates.Waits(woken, net::NowUs(), scriptLeads, regionsLead);
 }
 
 bool Regions::Held() {
