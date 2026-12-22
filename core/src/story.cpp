@@ -1052,6 +1052,11 @@ bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitie
   return false;
 }
 
+FrozenNode CharacterJournal(std::string_view journalPath) {
+  return journalPath.starts_with("points_of_interest/service_points/") ? FrozenNode::Plain
+                                                                       : FrozenNode::WritesStory;
+}
+
 bool HeldFrozen(FreezePhase phase, FrozenNode node) {
   return !(phase == FreezePhase::Characters &&
            (node == FrozenNode::Conversation || node == FrozenNode::OwnConversation));

@@ -784,6 +784,14 @@ enum class FrozenNode : std::uint8_t {
   Conversation = 2,
   OwnConversation = 3
 };
+// What a journal node of the side characters' phase is, by the journal path
+// it names: a named vendor's service point (`points_of_interest/
+// service_points/<shop>`, its shop's map icon, set active as V comes near,
+// often just before his conversation: the Japantown junk shop's node 6) is
+// none of the story's, Plain, as tools/archive/conversations.py counts it;
+// any other WritesStory. Every one of the 43 in 2.51's file is a service
+// point's (research story.md §13.245).
+FrozenNode CharacterJournal(std::string_view journalPath);
 // Whether a node of such a phase runs on a frozen guest. `grouped`: the
 // host's world leads our gigs (SetApart: grouped with it); `activitiesGrouped`:
 // the world that leads where we stand is another's (openworld::LeadOf). A

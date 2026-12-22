@@ -1,4 +1,4 @@
-# Two games, the three shops a guest may use apart from the host since their story writes are muted (research story.md §13.436): the Kabuki bar's barman, the Japantown junk shop and Zane each start for the partner's V as mixed, their writes muted and closures counted, his shop opened through his own hub and closed, his muted facts unchanged and no quest resumed; a vendor whose default dialogue is off in the partner's save skipped, saying so; beside the Kabuki netrunner (a quest's, refused) the notice once per visit; screenshot pairs
+# Two games, the three shops a guest may use apart from the host since their story writes are muted (research story.md §13.436): the Kabuki bar's barman, the Japantown junk shop (his shop's service point pin run on the way) and Zane each start for the partner's V as mixed as it walks in from outside his gate, their writes muted and closures counted, his shop opened through his own hub and closed, his muted facts unchanged and no quest resumed; a vendor whose default dialogue is off in the partner's save skipped, saying so; beside the Kabuki netrunner (a quest's, refused) the notice once per visit; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # Our V stays at HOST_AT (niwaki-plaza by default: 690 m or more from
@@ -12,7 +12,15 @@
 # shop's (q105_04c_shop_visited muted: 1), Zane's (mq030_zane_met and his
 # discount's memo muted: 2); the netrunner's a quest's (q305), refused whole.
 # Each one's own gate first, as on a solo game: its default_on fact (0:
-# the game has him off in this save, his part skipped).
+# the game has him off in this save, his part skipped). Then the partner's
+# V walks in as a player does (pwalk_in): put outside the distance that
+# starts his conversation (the scene data, research story.md §13.247,
+# §13.445: the barman's 80 m and the junk shop's 100 m of their loading
+# entities, Zane's 30 m of him), landed, then on foot along the game's
+# navmesh to his spot; his start is judged on foot, never in a teleport's
+# first frames (pair-listen-vendor: Viktor's hub missing so). Its spots
+# outside, from the 2.51 sectors' AI spots (testing.md, Fixtures), each
+# with a second should the navmesh offer no walk from the first.
 ensure host
 at "${HOST_AT:-niwaki-plaza}"
 partner_join
@@ -89,14 +97,18 @@ gate_on() {
 # his hub 21 without q004's options; his shop is "What can I get here?"
 # (21.3), after "Lizzie still work here?".
 barman='scene 0xcd4694f369eaadd3 wat_kab_foodshop_02'
+# (walked_in NAME SCENE: his start since the landing outside, on foot.)
+walked_in() {
+  expect_partner "quest: a side character's conversation starts for our V \($2, mixed, its quest options closed\)" 30
+  reject_partner "conversation starts for our V \($2.*judged where it lands"
+  note "$1's conversation started as the partner's V walked in"
+}
 pmark
-pat "${BARMAN_AT:-kabuki-barman}"
+pat "${BARMAN_OUT:-barman-out}"
 expect_partner 'openworld: our NCPD activities run: ours lead here' 40
 if gate_on wat_kab_foodshop_02 "The Kabuki barman"; then
-  # Met behind the teleport's loading screen, its body still held: judged
-  # where the partner's V landed (the script said the host's 13 s more and
-  # the refused gate was lost, 2026-12-22 11:08:57).
-  expect_partner "quest: a side character's conversation starts for our V \($barman, mixed, its quest options closed\)" 40
+  pwalk_in "${BARMAN_AT:-kabuki-barman}" "${BARMAN_OUT:-barman-out}" barman-out-2
+  walked_in "The barman" "$barman"
   partner_hub
   [ -n "$hub" ] || fail "no hub of the barman's on the partner: $(psince | grep -E 'test choice: ' | tail -2 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-200)"
   note "the barman's first hub: ${hub#*test choice: }"
@@ -147,11 +159,14 @@ fi
 # The Japantown junk shop (JUNK_AT, jpn-junk): his shop is his hub's
 # first option ("Got anything interesting?"); q105_04c_shop_visited is
 # written (muted) as our V leaves his hub, by the next spot.
+# His shop's service point pin (journal node 6) runs at each visit just
+# before his scene: held as the story's, he never started (round 123549,
+# 2026-12-22; research story.md §13.445); it runs since.
 junk='scene 0xbc9dac342d30e834 wbr_jpn_junk_01'
-pmark
-pat "${JUNK_AT:-jpn-junk}"
 if gate_on wbr_jpn_junk_01 "The Japantown junk dealer"; then
-  expect_partner "quest: a side character's conversation starts for our V \($junk, mixed, its quest options closed\)" 40
+  pwalk_in "${JUNK_AT:-jpn-junk}" "${JUNK_OUT:-junk-out}" junk-out-2
+  expect_partner "quest: a vendor's service point pin runs on our frozen game \(points_of_interest/service_points/wbr_jpn_junk_01\)" 30
+  walked_in "The junk dealer" "$junk"
   partner_hub
   [ -n "$hub" ] || fail "no hub of the junk dealer's on the partner: $(psince | grep -E 'test choice: ' | tail -2 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-200)"
   note "the junk dealer's hub: ${hub#*test choice: }"
@@ -163,13 +178,17 @@ fi
 # a grateful one's ("Got anything new on offer?", his discount's price set,
 # its memo muted).
 # (The game's logs write a hash without its leading zero: 0x3df1….)
+# His pin runs once, before his 80 m gate, as his phase starts: in the
+# partner's save already, or as it comes (not required).
 zane='scene 0x0?3df1f5aae8d7189 cct_dtn_cloth_01'
 pmark
-pat "${ZANE_AT:-zane-counter}"
+pat "${ZANE_OUT:-zane-out}"
 # The junk dealer's hub left behind.
 facts_unchanged q105_04c_shop_visited
 if gate_on cct_dtn_cloth_01 "Zane"; then
-  expect_partner "quest: a side character's conversation starts for our V \($zane, mixed, its quest options closed\)" 40
+  pwalk_in "${ZANE_AT:-zane-counter}" "${ZANE_OUT:-zane-out}" zane-out-2
+  walked_in Zane "$zane"
+  ! psince | has -F 'service_points/cct_dtn_cloth_01' || note "Zane's service point pin ran on the partner"
   partner_hub
   [ -n "$hub" ] || fail "no hub of Zane's on the partner: $(psince | grep -E 'test choice: ' | tail -2 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-200)"
   note "Zane's hub: ${hub#*test choice: }"

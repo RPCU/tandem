@@ -40,6 +40,9 @@ void RemoveQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
 // the guest's quests are never frozen). "quest routers": the node classes a
 // router's graph may hold (story::kGatingNodes) and the graphs' fields, by
 // RTTI (off: no phase is a router, what one starts waits as the story's).
+// "vendor pins": the journal nodes' path fields, by RTTI (off: a side
+// character's journal node is held whatever it names, a vendor's service
+// point pin too).
 // "story no return": the checkpoint class's pointOfNoReturn flag, by RTTI,
 // and scnQuestNode's questNode field for the scene node hook (off:
 // TakeNoReturnCheckpoint answers null, or never "a scene's").

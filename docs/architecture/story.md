@@ -40,8 +40,11 @@ and plan: [`story-coop.md`](story-coop.md).
     (`research/coop-regions.md`); the NCPD scanner's activities run only
     where the guest's world leads ("Open-world activities"); the side
     characters' phase (`default_dialogs.questphase`: their spawn sets and
-    default dialogues) runs but for its journal, phone and map pin nodes,
-    held as the story's, and the conversations that are a quest's
+    default dialogues) runs but for its phone and map pin nodes and any
+    journal node other than a vendor's service point pin (its 43 all are:
+    `story::CharacterJournal`; held, the Japantown junk shop's, just before
+    his scene, kept him silent: research §13.445), held as the story's,
+    and the conversations that are a quest's
     (`story::RunsFrozen`, `HeldFrozen`; scene-replay.md §14). A held
     signal is given back (the freeze's end, a gig's or an activity's
     give-back, a retried conversation) only to the node instance it was

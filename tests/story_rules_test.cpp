@@ -354,6 +354,24 @@ TEST_CASE("story rules: what runs on a frozen guest") {
   CHECK_FALSE(story::RunsFrozen(P::Story, N::OwnConversation, false, false));
 }
 
+TEST_CASE("story rules: a side character's journal node") {
+  using N = story::FrozenNode;
+  // A vendor's service point (his shop's map icon) runs: the Japantown junk
+  // shop's node 6 stands between his gate and his conversation
+  // (pair-vendors-apart, 2026-12-22: held, his scene was never reached).
+  CHECK(story::CharacterJournal("points_of_interest/service_points/wbr_jpn_junk_01") == N::Plain);
+  CHECK(story::CharacterJournal("points_of_interest/service_points/cct_dtn_cloth_01") == N::Plain);
+  // Anything else waits as the story's: a quest's entry, another point of
+  // interest, a path only like it, none read.
+  CHECK(story::CharacterJournal("quests/side_quest/sq_q001_wilson/wilson/meet_wilson") ==
+        N::WritesStory);
+  CHECK(story::CharacterJournal("points_of_interest/minor_activities/ma_wat_lch_01") ==
+        N::WritesStory);
+  CHECK(story::CharacterJournal("points_of_interest/service_points") == N::WritesStory);
+  CHECK(story::CharacterJournal("x/points_of_interest/service_points/a") == N::WritesStory);
+  CHECK(story::CharacterJournal("") == N::WritesStory);
+}
+
 TEST_CASE("story rules: what a frozen guest gives back") {
   using P = story::FreezePhase;
   using N = story::FrozenNode;

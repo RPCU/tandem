@@ -279,8 +279,8 @@ model). Then:
 
 **At a game patch**, for the story:
 
-1. The `engine:` line: the 11 story features on (`quest nodes`, `quest
-freeze`, `quest routers`, `story no return`, `quest prefabs`, `world nodes`, `activity marks`, `conversation
+1. The `engine:` line: the 12 story features on (`quest nodes`, `quest
+freeze`, `quest routers`, `vendor pins`, `story no return`, `quest prefabs`, `world nodes`, `activity marks`, `conversation
 options`, `story choices`, `scene privacy`, `interaction casts`). On
    2.51 the 12 hashes then held kept their ids (the 13th, the scene node
    hook's, measured on 2.51: §13.405); what moved was code a check reads
