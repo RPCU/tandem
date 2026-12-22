@@ -879,9 +879,12 @@ new_game() {
 # `test choice` counts the hubs, F (key 33, the same on AZERTY) applies the
 # first, as the test reset's skip does (tools/game.sh skip_choices). With
 # CMD, the command that says PATTERN is asked again each round. Says how
-# many it picked and when; fails without PATTERN within SECS.
+# many it picked and when; fails without PATTERN within SECS. With POPUP_KEY
+# set (a key code), that key while no hub is up, every 15 s: a new game's
+# tutorial popups pause it until closed (C, 46, CONTINUE: the nomad's
+# garage, 00:17 2026-12-23).
 answer_choices() {
-  local pattern=$1 secs=$2 start=$SECONDS picked=0 n
+  local pattern=$1 secs=$2 start=$SECONDS picked=0 n popup=-15
   shift 2
   while ((SECONDS - start < secs)); do
     [ $# -eq 0 ] || cmd "$@"
@@ -896,6 +899,10 @@ answer_choices() {
       picked=$((picked + 1))
       $game key 33 >/dev/null 2>&1 || true
       sleep 2
+    elif [ -n "${POPUP_KEY:-}" ] && ((SECONDS - popup >= 15)); then
+      popup=$SECONDS
+      $game key "$POPUP_KEY" >/dev/null 2>&1 || true
+      sleep 1
     fi
   done
   expect "$pattern" 1

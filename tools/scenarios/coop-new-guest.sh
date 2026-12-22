@@ -34,7 +34,8 @@ expect 'quest: the new V.s opening holds our V \(tier [0-9]\)' 60
 # a few minutes; Story.reds OpeningTick gives the arrival up at 10 min): a
 # choice it holds our V on takes its first option. LIFEPATH=street and
 # corpo run the same.
-answer_choices 'quest: the new V.s opening: |quest: the new V.s opening holds our V past 10 min' 660
+# (Its tutorial popups closed as a player does: C, CONTINUE.)
+POPUP_KEY=46 answer_choices 'quest: the new V.s opening: |quest: the new V.s opening holds our V past 10 min' 660
 reject 'quest: the new V.s opening holds our V past 10 min'
 reject 'quest: the new V.s opening: no sign of it'
 expect 'quest: the new V.s opening: it let our V go in [0-9]+ s: own quests held \(frozen\)' 1
