@@ -3,7 +3,7 @@
 # needs two games
 # regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: GLASS_AT (as pair-glass; unset: found in game, find_glass). Our
-# V then stands GLASS_FAR m (150) west of it (else east, south or north),
+# V then stands GLASS_FAR m (150) south of it (else north, west or east),
 # the partner beside it.
 # Verdict: the partner's game breaks the entity found, our game triggers
 # its part while our V is far (the entity streamed in) and shows it
@@ -21,11 +21,17 @@ read -r gx gy gz <<<"$glass_spot"
 py=$(awk -v y="$gy" 'BEGIN { print y - 2.0 }')
 pat "$gx $py $gz 0"
 far=${GLASS_FAR:-150}
-# Our V far west of it, looking east at it; else east, south or north,
-# facing it (west of the barrel spot's glass, inside the ground, the
-# teleport did not take, 2026-12-20).
+# Our V far south of it, looking north at it; else north, west or east,
+# facing it. Each spot at the glass spot's height: at the test field's
+# glass, nothing is under west or east at that height (the sectors' nodes:
+# west under Kabuki's street, 2 to 7 m higher; east beside an onramp, its
+# ground 9 m lower and not under the spot): our V fell through, was put
+# back once and fell again (`landing lost`, 2026-12-22; five put-backs in
+# 17 s found no ground there either, the sweep before), and west of the
+# barrel spot's glass was inside the ground (2026-12-20); south stands
+# each time.
 stood=''
-for side in "-1 0 270" "1 0 90" "0 -1 0" "0 1 180"; do
+for side in "0 -1 0" "0 1 180" "-1 0 270" "1 0 90"; do
   read -r sx sy yaw <<<"$side"
   fx=$(awk -v x="$gx" -v d="$far" -v s="$sx" 'BEGIN { print x + s * d }')
   fy=$(awk -v y="$gy" -v d="$far" -v s="$sy" 'BEGIN { print y + s * d }')

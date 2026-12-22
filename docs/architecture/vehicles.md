@@ -197,7 +197,12 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     cause of every stall seen 2026-11-29 to 12-06, §13.239): its physics are woken at the third frame
     (`PhysicsWakeUp`), and at the fifteenth it is teleported for good, with
     a log line (the first five). Five such bodies and none that followed:
-    the whole path goes back to teleports, with a line.
+    the whole path goes back to teleports, with a line. One whose physics
+    the engine has off at that fifteenth frame (physics state `0x20` or
+    `0x40`, as on its parked cars: `PhysicsOff`; a proxy held by us 150 m
+    from our V, state `0x160`, pair-glass-far 2026-12-22) is teleported
+    only until they are back, then moved again (`OffByEngine`, a line for
+    the first five): no fallback, nothing given up.
   - **Not the default** (decided 2026-11-23: the kinematic body above is,
     on three 5 min rides). What kept the velocity move from it is answered
     there: a kinematic copy is not pushed by our world, so it ends where
