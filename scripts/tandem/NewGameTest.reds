@@ -19,8 +19,10 @@
 // - summary (characterCreationSummaryMenu): NextMenu, whose outro starts
 //   the new game (FinalizeState, StartNewGame); while the game still
 //   installs, taken again each half second.
-// A page takes a command only once it has stood 2 s (its intro played) and
-// only before the game (IsPreGame): the mirror's appearance page in game is
+// Only on a test game (tandem.ini's `saves = off`, which the test roles
+// write): a player's New Game pages get no tick of ours. A page takes a
+// command only once it has stood 2 s (its intro played) and only before
+// the game (IsPreGame): the mirror's appearance page in game is
 // the same class and leaves the commands to TandemSystem. The main menu's
 // own controller is closed on these pages (MenuScenario_SingleplayerMenu
 // closes it as it leaves), so nothing else takes them.
@@ -40,7 +42,9 @@ private let m_tandemPending: Bool;
 @wrapMethod(BaseCharacterCreationController)
 protected cb func OnInitialize() -> Bool {
   let result = wrappedMethod();
-  if this.GetSystemRequestsHandler().IsPreGame() {
+  // A test game only (the test roles' `saves = off`, as TandemSystem
+  // .LockTestSaves reads it): a player's pages get nothing of ours.
+  if Equals(TandemNative.Setting("saves"), "off") && this.GetSystemRequestsHandler().IsPreGame() {
     this.TandemNewVTicker();
   }
   return result;

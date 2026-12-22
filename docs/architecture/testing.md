@@ -486,8 +486,8 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
 - **A new game, unattended** (`coop-new-host`, `coop-new-guest`): after
   the co-op menu's pick, `new_game` takes each New Game page with the
   game's defaults through its own controller (`coop newv next`,
-  `scripts/tandem/NewGameTest.reds`; `DIFFICULTY`, `LIFEPATH`, `BODY` pick
-  others), no key; `answer_choices REGEX SECS` takes the first option of
+  `scripts/tandem/NewGameTest.reds`, on a test game only: `saves = off`;
+  `DIFFICULTY`, `LIFEPATH`, `BODY` pick others), no key; `answer_choices REGEX SECS` takes the first option of
   any dialogue choice up (`test choice`, then F) until the line comes: a
   lifepath's opening scene may hold the new V. Both spend the game; saves =
   off keeps the instance's save as it was (the system's `IsSavingLocked`
