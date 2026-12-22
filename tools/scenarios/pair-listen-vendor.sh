@@ -1,4 +1,4 @@
-# Two games, a side character's conversations with a guest (story.md, "A guest's own story waits"): near the host (our V 9 m off) the partner's own Viktor does not start his dialogue for its V (the host's world leads there) and it trades with him through our Viktor's proxy; apart (our V far off), its V walking in from Misty's counter as a player does, its own Viktor talks to it (put in by a teleport, walking out and back brings his hub), his repeatable talk choices up (his ripperdoc's shop) and his quest ones closed; at H10's mall, walking in from its floor, the melee trainer's starts, his fights and their tease closed, and Wilson's (a quest's) is refused if his save runs it; screenshot pairs
+# Two games, a side character's conversations with a guest (story.md, "A guest's own story waits"): near the host (our V 9 m off) the partner's own Viktor does not start his dialogue for its V (the host's world leads there) and it trades with him through our Viktor's proxy; apart (our V far off), its V crossing his gate on foot as a player does, its own Viktor talks to it (put in by a teleport, out and across his gate on foot again brings his hub), his repeatable talk choices up (his ripperdoc's shop) and his quest ones closed; at H10's mall, his gate crossed on foot, the melee trainer's starts, his fights and their tease closed, and Wilson's (a quest's) is refused if his save runs it; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
 # SCENE_AT (a fixture or "X Y Z [YAW]") is where the partner's V stands, by
@@ -75,8 +75,8 @@ apart_file=$pmark_file apart_line=$pmark_line
 at "${FAR_AT:-kabuki-market}"
 expect_partner 'openworld: our NCPD activities run: ours lead here' 40
 # Viktor's dialogue starts for the partner's V from its own game as a
-# player meets it: walking in from outside his gates (Misty's counter, past
-# the 25 m of his loading entity that cut his subphase; research story.md
+# player meets it: crossing his gate on foot (the 25 m of his loading
+# entity that cut his subphase, viktor_cross below; research story.md
 # §13.247: its input spawns him, then within 8 m of him, or 200 ms after it
 # once q001_left_clinic_first_time is set, his scene starts). A test's
 # teleport 32 m in started it in the teleport's first 50 ms: his node 840
@@ -96,14 +96,25 @@ viktor_hub() {
     pause 1 # settle: his greeting before his talk choice (no line says when)
   done
 }
-if ! pawait "$viktor_start" 10 >/dev/null; then
-  pat "${AWAY_AT:-misty-counter}"
-  pause 5 # settle: Viktor's subphase cut as the partner's V goes
-  pmark
-  pwalk "$scene_at"
+# viktor_cross: the partner's V crosses his loading entity's 25 m on foot
+# (pcross: VIK_OUT 29 m off on the street above his clinic, walking 7 m to
+# VIK_IN, 22 m; the other side's pair next: no walk through Misty's back
+# door, stuck there 1.4 m short twice, round 141440). His start comes 200 ms
+# after his subphase's input once q001_left_clinic_first_time is set; else
+# within 8 m of him, walked to (the navmesh's walk reaches some 25 m).
+# Started, put at his stool for his hub (his spawn came with the start).
+viktor_cross() {
+  pcross "${VIK_OUT:-vik-out}" "${VIK_IN:-vik-in}" vik-out-2 vik-in-2
+  if ! pawait "$viktor_start" 10 >/dev/null; then
+    note "Viktor's start did not come as his gate was crossed (q001_left_clinic_first_time unset?): walking within his 8 m"
+    pwalk "$scene_at"
+  fi
   expect_partner "$viktor_start" 30
   reject_partner "conversation starts for our V \($viktor.*judged where it lands"
-fi
+  note "Viktor's conversation started as the partner's V crossed his gate on foot"
+  pat "$scene_at"
+}
+pawait "$viktor_start" 10 >/dev/null || viktor_cross
 expect_partner_from "$apart_file" "$apart_line" "$viktor_start" 30
 # His hub: the shop's option there, the quest's closed ones not (the debt
 # shows only to a V that owes him).
@@ -136,12 +147,10 @@ viktor_hub
 if [ -n "$hub" ]; then
   note "teleported into Viktor's gates: his hub came up this time"
 else
-  note "teleported into Viktor's gates: no hub ($(psince | grep -E "conversation starts for our V \\($viktor|listen: our conversation" | tail -3 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)): walked out and back in"
-  pwalk "${AWAY_AT:-misty-counter}"
+  note "teleported into Viktor's gates: no hub ($(psince | grep -E "conversation starts for our V \\($viktor|listen: our conversation" | tail -3 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)): out of his gates and across them again on foot"
+  pat "${AWAY_AT:-misty-counter}"
   pause 5 # settle: Viktor's subphase cut as the partner's V goes
-  pmark
-  pwalk "$scene_at"
-  expect_partner "$viktor_start" 30
+  viktor_cross
   viktor_hub
   [ -n "$hub" ] || fail "no hub of Viktor's after the partner walked out of his gates and back in: $(psince | grep -E "test choice: |listen: our conversation|conversation starts for our V \\($viktor" | tail -4 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300)"
   note "walked out and back in: his hub up (${hub#*test choice: })"
@@ -153,17 +162,18 @@ fi
 # (behind pause 63, a gate) closed, his shop runs: it starts for the
 # partner's V (round 30, 2026-12-21: refused whole as a quest's, a guest
 # apart could not buy there).
-# The partner's V walks in as a player does: put on H10's floor outside
-# his 50 m (MELEE_OUT, melee-out: 63 m from him, inside the 100 m of his
-# loading entity that spawn him), landed, then on foot to Wilson's counter
-# (pwalk_in): his start judged on foot.
+# The partner's V crosses his 50 m on foot as a player does (pcross:
+# MELEE_OUT on H10's floor 57 m from him, inside the 100 m of his loading
+# entity that spawn him, walking 10 m to MELEE_IN, 47 m): his start judged
+# on foot; then at Wilson's counter.
 melee='scene 0xbfabe6d6386f60d8 wat_lch_melee_01'
 wilson='scene 0x369c717539b03d4a wat_lch_gunsmith_01'
 # Closed with the others as the quests froze (since the join).
 expect_partner_from "$join_file" "$join_line" "conversations: 0xbfabe6d6386f60d8 \(wat_lch_melee_01\): 5 quest option\(s\) closed to our V" 5
-pwalk_in "${WILSON_AT:-wilson-counter}" "${MELEE_OUT:-melee-out}"
+pcross "${MELEE_OUT:-melee-out}" "${MELEE_IN:-melee-in}" melee-out-2 melee-in-2
 expect_partner "quest: a side character's conversation starts for our V \($melee, mixed, its quest options closed\)" 30
 reject_partner "conversation starts for our V \($melee.*judged where it lands"
+pat "${WILSON_AT:-wilson-counter}"
 pause 3 # settle: within both dialogues' reach
 reject_partner "quest: a side character.s conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $melee\)"
 # Wilson's is a quest's (sq_q001_wilson's journal): refused if his dialogue
@@ -191,8 +201,8 @@ shotpair pair-listen-vendor-wilson
 # (melee-trainer, 1.4 m in front of his workspot, facing him); his shop's
 # option first on his hub ("What've you got on sale?", 3.0), mq025's
 # closed; ChoiceApply (F, key code 33) takes the first, as the game
-# selects it (vendor-guest). On foot, as a player goes (29 m).
-pwalk "${MELEE_AT:-melee-trainer}"
+# selects it (vendor-guest).
+pat "${MELEE_AT:-melee-trainer}"
 hub=''
 for _ in $(seq 1 15); do
   pcmd test choice

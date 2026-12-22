@@ -115,8 +115,10 @@ and plan: [`story-coop.md`](story-coop.md).
     the way) and the freeze's report counts those met on the way. A start
     in a short teleport's first frames (a test's 32 m hop into Viktor's
     gates, no loading screen) ran his choice node with no hub up, the scene
-    over 3.5 s later; walking in brings it up (pair-listen-vendor walks in,
-    and walks out and back after a teleport in).
+    over 3.5 s later; crossing the gate on foot brings it up (the vendor
+    scenarios cross each gate's edge on foot, `pcross`, then teleport to the
+    counter: the navmesh's walk reaches some 25 m; pair-listen-vendor goes
+    out and across again after a teleport in).
     A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's
