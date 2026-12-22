@@ -2064,19 +2064,21 @@ pat() {
 # barman's stool, V stayed in the sit's workspot and scene, took the view's
 # input and never walked (pair-vendors-apart 21:37, 2026-12-22).
 pbusy() {
-  local _var=$1 _b _spot='' _tier='' _why=''
-  pquery _b busy
-  read -r _ _spot _ _tier <<<"$_b"
-  [ "$_spot" != 1 ] || _why="held by a workspot (seated)"
-  case $_tier in
-  2 | 3 | 4 | 5) _why="${_why:+$_why, }in a scene of tier $_tier" ;;
+  # (Names of its own: one shared with the caller's VAR would take the
+  # answer instead of it, 22:53 2026-12-22.)
+  local _pb_var=$1 _pb_said='' _pb_spot='' _pb_tier='' _pb_held=''
+  pquery _pb_said busy
+  read -r _ _pb_spot _ _pb_tier <<<"$_pb_said"
+  [ "$_pb_spot" != 1 ] || _pb_held="held by a workspot (seated)"
+  case $_pb_tier in
+  2 | 3 | 4 | 5) _pb_held="${_pb_held:+$_pb_held, }in a scene of tier $_pb_tier" ;;
   esac
-  printf -v "$_var" '%s' "$_why"
+  printf -v "$_pb_var" '%s' "$_pb_held"
 }
 # pfree SECS WHAT: the partner's V free to walk (pbusy) within SECS, or the
 # scenario fails at once naming what holds it (WHAT: for what).
 pfree() {
-  local _start=$SECONDS _why
+  local _start=$SECONDS _why=''
   while :; do
     pbusy _why
     [ -n "$_why" ] || return 0
