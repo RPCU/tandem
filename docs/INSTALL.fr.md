@@ -32,7 +32,7 @@ différentes se refusent, avec un message.
 
 | Quoi                    | Version                        | Remarques                                                                                               |
 | ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Cyberpunk 2077 (PC)     | patch **2.51**                 | la version de fichier de l'exécutable est `3.0.88.65183` ; un patch 2.x plus récent : plus bas |
+| Cyberpunk 2077 (PC)     | patch **2.51**                 | la version de fichier de l'exécutable est `3.0.88.65183` ; un patch 2.x plus récent : plus bas          |
 | **Phantom Liberty**     | possédée, installée et activée | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas)                             |
 | Windows 10/11, ou Linux | Linux : Steam avec Proton      | option de lancement Steam `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, comme pour tout mod RED4ext |
 
