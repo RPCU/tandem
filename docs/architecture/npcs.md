@@ -304,7 +304,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   killing hit plays (from the front), on the owner's body and told to every
   copy (`TandemReactionsSync.DiesUnhit`): told nothing, the copies ragdolled
   where it died while a crowd NPC's body never did on its owner's game
-  (soak-guest 2026-12-22, `corpse pose`; not run in game since).
+  (soak-guest 2026-12-22, `corpse pose`). Scenario `outcomes-pools-kill`
+  (the mock's `--strike device`: a device of its own, no body here; not
+  run yet).
 - **Outcomes** (`npcs::Outcome`, `BodyTakes`, `ShowOutcome`, `DownHere`;
   `Npcs.reds` `KnockedOut`, `Died`, `SayHealth`, `FollowDefeat`, `Rebody`):
   an NPC is up, down alive (knocked out, or defeated) or dead, and its

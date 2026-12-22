@@ -877,7 +877,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     mantis-leap, gorilla-punch, monowire-charged (melee, its\n"
          "                     attack type, damage and poise; no attack record);\n"
          "                     knockout-kill (nonlethal until the owner knocks it out,\n"
-         "                     then plain on its body until it dies there)\n"
+         "                     then plain on its body until it dies there); device (plain,\n"
+         "                     by a device of ours with no body on the owner's game: its\n"
+         "                     pools only, no hit there; no burn)\n"
          "  --strike-attack REC  every strike (--hit-npcs, --strike-you) names this attack\n"
          "                     record (default: the kind's own, if any)\n"
          "  --strike-you N     every N seconds our V strikes every other V with --strike's\n"
@@ -1986,7 +1988,7 @@ Options Parse(int argc, char **argv) {
                                             "gorilla",       "monowire",
                                             "mantis-slash",  "mantis-leap",
                                             "gorilla-punch", "monowire-charged",
-                                            "knockout-kill"};
+                                            "knockout-kill", "device"};
       if (std::ranges::find(kinds, value) == std::end(kinds))
         Usage(std::format("unknown strike {}", value));
       options.strike = std::string(value);
@@ -4751,6 +4753,11 @@ tandem::proto::NpcStrike StrikeOf(std::string_view kind, tandem::proto::NpcId np
     strike.attackType = 7;
     strike.zone = 2; // ArmLeft
     strike.part = 0; // LEFT_ARM
+  } else if (kind == "device") {
+    // A device of our game struck it (a turret's shot), one with no session
+    // entity: the owner has no body of it, and puts the strike on the
+    // NPC's pools alone, no hit (Outcomes.reds PoolsOnly).
+    strike.flags = proto::kStrikeByDevice;
   } else if (kind == "offhand") {
     // A dual wielding V's left hand's shot: a plain hit, its hand said.
     strike.flags = proto::kStrikeLeftHand;
@@ -8924,8 +8931,8 @@ int main(int argc, char **argv) {
         Log("hit npc {} ({}): {:.0f} health, {:.0f} poise, flags {:#x}", *hitTarget, kind,
             strike.damage, strike.poise, strike.flags);
         // The first hit on each NPC also sets it on fire (a status effect our
-        // hit applied, for the host to put on the real NPC).
-        if (burnt.insert(*hitTarget).second) {
+        // hit applied, for the host to put on the real NPC); a device's does not.
+        if (kind != "device" && burnt.insert(*hitTarget).second) {
           endpoint->SendNpcEffect(
               {.npc = *hitTarget, .effects = {TweakDBID("BaseStatusEffect.Burning")}});
           Log("set npc {} on fire", *hitTarget);
