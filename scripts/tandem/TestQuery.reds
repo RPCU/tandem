@@ -113,6 +113,10 @@
 //                         W x H px, in view B, plate on|off". path: engine
 //                         or script alone; apart: Q alone (none: ours
 //                         placed it). none: no such player
+//   walk X Y Z            the game's human navmesh walk from our V to X Y Z:
+//                         its points "X Y Z|X Y Z|…" (2 decimals), our V's
+//                         spot first; none: no such walk (tools/scenario.sh
+//                         pwalk turns it into the pilot's steps)
 public class TandemTestQuery {
   // The session's players other than ours, "ID NAME" each (", " between),
   // "none" alone or out of a session: tools/scenario.sh asks it before a
@@ -156,6 +160,11 @@ public class TandemTestQuery {
     if Equals(command, "test query settle") {
       system.ArmSettle();
       TandemNative.Log("test query: settle = armed");
+      return;
+    }
+    // "test query walk X Y Z": the navmesh's walk to there (Walk below).
+    if StrBeginsWith(command, "test query walk ") {
+      TandemNative.Log(s"test query: \(StrAfterFirst(command, "test query ")) = \(TandemTestQuery.Walk(game, command))");
       return;
     }
     // "test query subtitles": Listen.reds.
@@ -391,6 +400,30 @@ public class TandemTestQuery {
       return;
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");
+  }
+
+  // The human navmesh's walk from our V to the X Y Z of "test query walk X
+  // Y Z" (Devices.reds WalkLength's call): its points, "|" apart.
+  private static func Walk(game: GameInstance, command: String) -> String {
+    let words = StrSplit(command, " ");
+    let player = GetPlayer(game);
+    if ArraySize(words) < 6 || !IsDefined(player) {
+      return "none";
+    }
+    let x = words[3];
+    let y = words[4];
+    let z = words[5];
+    let to = Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
+    let path = GameInstance.GetNavigationSystem(game).CalculatePathOnlyHumanNavmesh(player.GetWorldPosition(), to, NavGenAgentSize.Human, 1.0);
+    if !IsDefined(path) {
+      return "none";
+    }
+    let points = path.path;
+    let out = "";
+    for point in points {
+      out += s"\(StrLen(out) > 0 ? "|" : "")\(FloatToStringPrec(point.X, 2)) \(FloatToStringPrec(point.Y, 2)) \(FloatToStringPrec(point.Z, 2))";
+    }
+    return StrLen(out) > 0 ? out : "none";
   }
 
   // What `holder` has in its hands, from the transaction system's slots,

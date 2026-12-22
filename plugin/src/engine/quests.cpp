@@ -1301,13 +1301,14 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
         firstOwn = g_ownScenes.insert({HashOf(path), nodeId}).second;
       ++g_passed;
     }
-    if (firstOwn || (conversation && judged.onItsWay)) {
+    // Each start (one per approach: a scenario walks in again).
+    if (conversation) {
       const auto kindOf = conversations::KindOf(scene);
       log::Info("quest: a side character's conversation starts for our V (scene {:#x} {}, {}{}): "
-                "our V {} m from the host's{}",
+                "our V {} m from the host's{}{}",
                 scene, SceneName(scene), conversations::Name(kindOf),
                 kindOf == conversations::Kind::Mixed ? ", its quest options closed" : "",
-                Metres(judged.hostApart),
+                Metres(judged.hostApart), firstOwn ? "" : ", again",
                 judged.onItsWay ? ", judged where it lands (on its way: a move of ours or a "
                                   "teleport, its body held where it was)"
                                 : "");

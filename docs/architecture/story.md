@@ -107,8 +107,13 @@ and plan: [`story-coop.md`](story-coop.md).
     sample): not judged, not started (the `conversation not judged`
     fallback). The host's V is read as last heard: during its own move its
     body is held where it was, so a start beside where it is landing runs
-    (as before; not stopped once it plays). The log says each start met on
-    the way ("judged where it lands") and the freeze's report counts them.
+    (as before; not stopped once it plays). The log says each start
+    (`, again` after a node's first; "judged where it lands" for one met on
+    the way) and the freeze's report counts those met on the way. A start
+    in a short teleport's first frames (a test's 32 m hop into Viktor's
+    gates, no loading screen) ran his choice node with no hub up, the scene
+    over 3.5 s later; walking in brings it up (pair-listen-vendor walks in,
+    and walks out and back after a teleport in).
     A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's

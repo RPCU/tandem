@@ -1982,6 +1982,49 @@ pat() {
   line=$(psince | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
   fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-not settled})"
 }
+# pwalk TO [PACE]: the partner's V walks on foot from where it stands to TO
+# (a fixture or "X Y Z [YAW]"), as a player comes in: along the game's own
+# human navmesh walk (`test query walk`, its points), the pilot at the pad
+# (PACE walk, jog or sprint: jog by default), facing TO's yaw at the end.
+# No walk on the navmesh, or one that gets stuck (the pilot's FAIL: where),
+# fails and says so. A side character's gates then open on foot, its spawn
+# before its start, never in a teleport's first frames (pair-listen-vendor).
+pwalk_n=0
+pwalk() {
+  local where x y z yaw path pace=${2:-jog} file log total=0 n=0 status=0
+  where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
+  read -r x y z yaw <<<"$where"
+  pquery path walk "$x" "$y" "$z"
+  [ "$path" != none ] || fail "no walk on the game's navmesh from the partner's V to $1 ($where): another spot to walk in from"
+  pwalk_n=$((pwalk_n + 1))
+  mkdir -p "$out"
+  file="$out/pwalk-$pwalk_n.pilot" log="$out/pilot-partner-walk-$pwalk_n.log"
+  {
+    echo "# the partner's walk to $1 ($where), from the navmesh's points"
+    echo "needs veh == 0"
+    awk -v path="$path" -v pace="$pace" 'BEGIN {
+      k = split(path, p, "|")
+      for (i = 2; i <= k; i++) {
+        split(p[i - 1], a, " "); split(p[i], b, " ")
+        d = sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+        printf "walk %s %s within %s pace %s timeout %d\n", b[1], b[2], (i == k ? "0.8" : "1.2"), pace, d / 1.2 + 10
+      }
+    }'
+    if [ -n "$yaw" ]; then
+      awk -v x="$x" -v y="$y" -v yaw="$yaw" 'BEGIN { r = yaw * atan2(1, 1) / 45; printf "face %.2f %.2f tolerance 20 timeout 10\n", x - sin(r) * 3, y + cos(r) * 3 }'
+    fi
+  } >"$file.steps"
+  n=$(grep -c '^walk ' "$file.steps" || true)
+  total=$(awk '$1 == "walk" { t += $NF } END { print t + 30 }' "$file.steps")
+  {
+    echo "limit $total"
+    cat "$file.steps"
+  } >"$file"
+  rm -f "$file.steps"
+  echo "  partner walks to $1 ($n step(s) of the navmesh's walk)"
+  pgame pilot run "$file" >"$log" 2>&1 || status=$?
+  [ "$status" = 0 ] || fail "the partner's walk to $1 did not get there: $(grep -E 'FAIL|stuck' "$log" | tail -1 | cut -c1-200) ($log)"
+}
 # take_car [partner]: our V (the partner's) at the wheel of its own car. The
 # pilot calls it (summon-car.pilot: V's active car, the save's first car
 # only when none is active; the test reset sent the last one away); once it is said parked, where it arrived or where it stuck on its

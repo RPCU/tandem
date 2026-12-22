@@ -575,6 +575,7 @@ read):
 | --- | --- |
 | `health [points]` | our V's health, percent (`StatPoolsSystem`, 2 decimals); `points`: in health points; the percent starts the watch `health low` reads |
 | `stamina` | our V's stamina, percent (2 decimals) |
+| `walk X Y Z` | the game's human navmesh walk from our V to there (`CalculatePathOnlyHumanNavmesh`): its points `X Y Z\|X Y Z\|…`, our V's spot first; `none`: no walk. `tools/scenario.sh` `pwalk TO` makes it the pilot's `walk` steps (a stuck walk fails, saying where) |
 | `restrictions` | what blocks our V's menus and phone: `BlockAllMenu N, NoPhone N, phone view V` (stacks; `UI_ComDevice.PhoneVisibility`, 2 forced hidden) |
 | `dilation` | `yes` while time dilation is on in our game (a Sandevistan, a deflect's bullet time), else `no` |
 | `world` | `running`, or `paused`: asked from the frame while our tick stands still (Pause.reds, `command (world paused)`) or the time system paused |
