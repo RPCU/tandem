@@ -212,6 +212,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_elsewhere: ref<TandemElsewhere>;
   private let m_visibility: ref<TandemVisibility>;
   public let m_travel: ref<TandemTravel>;
+  // A move of our V with a screen over our world (Screens.reds).
+  private let m_screens: ref<TandemScreens>;
   // Time skips, workspots, menus, photo mode (Activities.reds).
   public let m_activities: ref<TandemActivities>;
   // V's first-person-only poses on the others' puppets (Poses.reds).
@@ -590,6 +592,8 @@ public class TandemSystem extends ScriptableSystem {
     this.m_visibility.Start(this.GetGameInstance());
     this.m_elsewhere = new TandemElsewhere();
     this.m_elsewhere.Start(this.GetGameInstance());
+    this.m_screens = new TandemScreens();
+    this.m_screens.Start(this.GetGameInstance());
     this.m_travel = new TandemTravel();
     this.m_travel.Start(this.GetGameInstance());
     this.m_activities = new TandemActivities();
@@ -774,6 +778,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_travel.Stop();
       this.m_travel = null;
     }
+    this.m_screens = null;
     if IsDefined(this.m_activities) {
       this.m_activities.Stop();
       this.m_activities = null;
@@ -1463,6 +1468,10 @@ public class TandemSystem extends ScriptableSystem {
   // Fast travel together and regroup (Travel.reds).
   public func Travel() -> ref<TandemTravel> {
     return this.m_travel;
+  }
+
+  public func Screens() -> ref<TandemScreens> {
+    return this.m_screens;
   }
 
   public func Presence() -> ref<TandemPresenceSync> {

@@ -97,6 +97,10 @@ public class TandemBosses {
   // (test) The boss "boss kill" killed, followed until its death holds
   // (KillHolds), and the kills given since.
   private let m_killing: EntityID;
+  // A scripted kill of our V waiting for a screen over our world to close
+  // (Screens.reds).
+  private let m_killed: TandemFightEvent;
+  private let m_killedWaits: Bool;
   private let m_killAt: Float;
   private let m_killTries: Int32;
 
@@ -189,6 +193,9 @@ public class TandemBosses {
       this.Sample();
     }
     this.KillHolds();
+    if this.m_killedWaits {
+      this.Killed(this.m_killed, npcs);
+    }
   }
 
   // (test) "boss kill" holds: a boss its own phase scripts stand up again is
@@ -748,6 +755,12 @@ public class TandemBosses {
     let proxy = npcs.ProxyEntity(event.npc);
     if !IsDefined(player) || !EntityID.IsDefined(proxy) {
       TandemNative.Log(s"bosses: npc \(event.npc)'s scripted kill of our V dropped (no proxy of it here)");
+      return;
+    }
+    // A screen over our world is closed first: asked again next tick.
+    this.m_killedWaits = !TandemScreens.FreeToMove(this.m_game, true, "a scripted kill");
+    if this.m_killedWaits {
+      this.m_killed = event;
       return;
     }
     let to = Vector4(event.x, event.y, event.z, 1.0);

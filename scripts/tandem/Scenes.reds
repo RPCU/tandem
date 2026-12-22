@@ -1273,6 +1273,11 @@ public class TandemScenes {
       TandemNative.Log("scene: no place to watch from (no ground there)");
       return;
     }
+    // Not under a screen over our world (Screens.reds).
+    if !TandemScreens.FreeToMove(this.m_game, false, "the watch spot") {
+      TandemNative.Log("scene: no place to watch from (a screen is over our world)");
+      return;
+    }
     let rotation = TandemYawAngles(Rad2Deg(spot.W));
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, ground.point, rotation);
     TandemNative.Log(s"scene: watching from \(ground.point.X) \(ground.point.Y) \(ground.point.Z)");
@@ -1311,7 +1316,8 @@ public class TandemScenes {
     // (read offline, 2026-12-16).
     let target = Vector4(own.X + step.X, own.Y + step.Y, own.Z, 1.0);
     let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(target, 0.3, player);
-    if NotEquals(ground.status, worldNavigationRequestStatus.OK) {
+    // Not under a screen over our world (Screens.reds): a later tick.
+    if NotEquals(ground.status, worldNavigationRequestStatus.OK) || !TandemScreens.FreeToMove(this.m_game, false, "a step out of an actor's way") {
       return;
     }
     let rotation = Quaternion.ToEulerAngles(player.GetWorldOrientation());

@@ -111,6 +111,11 @@ public class TandemTravel {
   // host's offer we follow without a question, on the next tick.
   private let m_besideHostAt: Float;
   private let m_along: ref<TandemTravelOffer>;
+  // A join waiting for the screen over our world to close (Screens.reds),
+  // its answer sent; taken along or not.
+  private let m_waitingJoin: ref<TandemTravelOffer>;
+  private let m_waitingAlong: Bool;
+  private let m_joinAnswered: Bool;
   private let m_listening: Bool;
   private let m_held: Bool;
   private let m_arrivals: array<ref<TandemTravelArrival>>;
@@ -310,6 +315,7 @@ public class TandemTravel {
     }
     this.NoteBeside();
     this.FollowAlong();
+    this.JoinWhenFree();
     this.FollowTrip();
     this.WatchJump();
   }
@@ -388,6 +394,12 @@ public class TandemTravel {
     let system = TandemSystem.Of(this.m_game);
     if IsDefined(system) && IsDefined(system.Revive()) && system.Revive().IsDown() {
       return "down";
+    }
+    // A screen over our world (a shop, the hub menu): the loading screen
+    // would hide it unclosed (Screens.reds). Its time is not counted.
+    if !TandemScreens.FreeToMove(this.m_game, false, "the arrival") {
+      this.m_arrivalSince = MaxF(this.m_now, 0.001);
+      return "a screen is up";
     }
     return "";
   }
@@ -709,6 +721,10 @@ public class TandemTravel {
       return;
     }
     this.ArrivalCurtain();
+    // A join's last metres wait for a screen opened meanwhile.
+    if this.m_joining != 0u && !TandemScreens.FreeToMove(this.m_game, false, "a join's last metres") {
+      return;
+    }
     if this.m_loadingEnded {
       let since = this.m_world - this.m_loadingEndedAt;
       if since < 1.5 || this.m_world - this.m_landedAt < 1.5 {
@@ -946,9 +962,19 @@ public class TandemTravel {
     if !travel.IsFastTravelEnabled() {
       TandemNative.Log(s"travel: our own fast travel locks are on (\(travel.TandemLocks()): our story's, held in the session): not for a join");
     }
+    // A screen over our world (a shop, the hub menu, the map we joined
+    // from): once it is gone (JoinWhenFree), never under it.
+    if !TandemScreens.FreeToMove(this.m_game, false, s"the join of \(name)") {
+      this.WaitToJoin(player, offer, at, yaw, point, marker, along);
+      return true;
+    }
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
-    TandemNative.SendRegroupAnswer(player, offer, true);
+    // (A join that waited for a screen answered as it began to wait.)
+    if !this.m_joinAnswered {
+      TandemNative.SendRegroupAnswer(player, offer, true);
+    }
+    this.m_joinAnswered = false;
     let distance = Vector4.Distance(local.GetWorldPosition(), at);
     let ours = this.OwnPoint(point);
     if IsDefined(ours) && distance > TandemTravel.HopMetres() {
@@ -972,6 +998,46 @@ public class TandemTravel {
     }
     this.Hop(player);
     return true;
+  }
+
+  // Accepted (its answer sent now), gone once the screen is.
+  private func WaitToJoin(player: Uint32, offer: Uint32, at: Vector4, yaw: Float, point: TweakDBID, marker: Uint64, along: Bool) -> Void {
+    let waiting = new TandemTravelOffer();
+    waiting.player = player;
+    waiting.position = at;
+    waiting.yaw = yaw;
+    waiting.point = point;
+    waiting.marker = marker;
+    this.m_waitingJoin = waiting;
+    this.m_waitingAlong = along;
+    TandemNative.SendRegroupAnswer(player, offer, true);
+  }
+
+  private func JoinWhenFree() -> Void {
+    if !IsDefined(this.m_waitingJoin) || this.m_trip {
+      return;
+    }
+    let waiting = this.m_waitingJoin;
+    if this.m_you == 0u {
+      this.m_waitingJoin = null;
+      TandemNative.Log(s"travel: the join of \(this.NameOf(waiting.player)) waiting for a screen dropped, out of the session");
+      return;
+    }
+    if !TandemScreens.FreeToMove(this.m_game, false, s"the join of \(this.NameOf(waiting.player))") {
+      return;
+    }
+    this.m_waitingJoin = null;
+    this.m_joinAnswered = true;
+    // Where they are now, if they moved on since.
+    let at = TandemNative.RemotePosition(waiting.player);
+    let yaw = TandemNative.RemoteYaw(waiting.player);
+    if at.W == 0.0 || Vector4.Distance(at, waiting.position) > 100.0 {
+      at = waiting.position;
+      yaw = waiting.yaw;
+    }
+    at.W = 1.0;
+    this.Join(waiting.player, 0u, at, yaw, waiting.point, waiting.marker, this.m_waitingAlong);
+    this.m_joinAnswered = false;
   }
 
   // Beside `player` at `at` behind the fast travel's loading screen (the

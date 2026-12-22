@@ -595,6 +595,10 @@ public native class TandemStory extends IScriptable {
   // player: a moment's always, a quest's unless our story is frozen
   // (story::JoinHeldBy).
   public static native func JoinHeldBy(reason: String, storyFrozen: Bool) -> Bool;
+  // A move of our V with a screen over our world: 0 go, 1 wait, 2 close
+  // the screen first, 3 give back a shop's stop left and go, 4 go over a
+  // screen that refused its close (story::MoveOverScreen; Screens.reds).
+  public static native func MoveOverScreen(menu: Bool, stopLeft: Bool, urgent: Bool, closing: Float) -> Int32;
   // The game's point-of-no-return prompt was shown (from any thread: one
   // flag); (test) as if our quest system had run its point-of-no-return
   // checkpoint (the real one is seen by the plugin's quest node hook, a

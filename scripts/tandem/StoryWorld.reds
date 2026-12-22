@@ -83,6 +83,10 @@ public class TandemStoryWorld {
     if this.m_strandAt <= 0.0 || now < this.m_strandAt {
       return;
     }
+    // Not under a screen over our world (Screens.reds): asked again next tick.
+    if !TandemScreens.FreeToMove(this.m_game, false, "the strand's way back") {
+      return;
+    }
     this.m_strandAt = 0.0;
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
