@@ -195,8 +195,14 @@ public class TandemTestQuery {
       // still (a stall, a menu), or the time system paused. A command sent
       // then ran on a world standing still: pair-car-gunfight's passenger
       // drew 2.6 s into a 4.7 s stall after its seat and never leaned out
-      // (2026-12-21).
-      value = (system.CommandStill() || GameInstance.GetTimeSystem(game).IsPausedState()) ? "paused" : "running";
+      // (2026-12-21). `world sim`: the sim time's seconds, which stood
+      // still on a guest's world whose tick ran and whose time system was
+      // not paused, after pair-listen-guest (2026-12-22).
+      if Equals(arg, "sim") {
+        value = FloatToStringPrec(TandemClock.World(game), 2);
+      } else {
+        value = (system.CommandStill() || GameInstance.GetTimeSystem(game).IsPausedState()) ? "paused" : "running";
+      }
     } else if Equals(what, "dilation") {
       value = GameInstance.GetTimeSystem(game).IsTimeDilationActive() ? "yes" : "no";
     } else if Equals(what, "item") && count > 3 {

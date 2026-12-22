@@ -141,7 +141,11 @@ tier 1, combat, a grapple, a body carried, police heat, the phone open,
 time dilated, health), or `test reset: failed (…)`, which fails the
 scenario. The world paused or a menu open over it fails either reset
 (`TandemTestReset.WorldStill`): a scenario's first command would run
-from the frame with the world standing still. Our V on its way to the death screen (the death state's
+from the frame with the world standing still. The harness then asks
+`world` and `world sim` (`world_runs`, 15 s at most): a sim time that
+stood still with the tick running and the reset ready (a guest after
+pair-listen-guest, 2026-12-22: its next two joins never said `playing`)
+fails the scenario. Our V on its way to the death screen (the death state's
 `DisplayDeathMenu`, `TandemRevive.DeathScreen`) fails it at once,
 `test reset: failed (our V is dead: …)`, and the harness stops the game
 for the scenario's `ensure` to start (`harness: our V is dead…`):
