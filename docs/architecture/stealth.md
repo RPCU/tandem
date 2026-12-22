@@ -233,7 +233,13 @@ scaling` (`degradations.md`), over once it is back. A base vanilla or a
   fully blocking camo and spectating say (`TandemStealth.KeepSeen`,
   `combat::PuppetSeen`): vanilla switches an `NPCPuppet`'s off when the
   body is built and in its downed-body tasks, and a puppet left so was
-  never detected (research §13.206). The engine's senses trace every
+  never detected (research §13.206). With it, its visible object is held
+  at V's chest point (1.3 m over the feet, 0.6 crouched:
+  `TandemStealth.Lift`, `combat::PuppetSightHeight`): the senses trace a
+  puppet at that object's own point alone (the chest point is for a
+  player-controlled target), an NPC's sits at its feet, and a puppet
+  spawned where its V stood, a few millimetres under the floor, was never
+  seen (research §13.444). The engine's senses trace every
   target only for NPCs within their tick distance of the local V, the
   local V alone farther (research §13.232): an NPC we run that is hostile
   to a puppet or within 50 m of one gets a tick distance override past our

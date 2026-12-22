@@ -66,6 +66,11 @@ struct TandemCombatRules : Red::IScriptable {
   static bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
     return combat::PuppetSeen(stealthFlags, spectating);
   }
+  // How high over its feet our NPCs look at a remote V's puppet
+  // (combat::PuppetSightHeight).
+  static float PuppetSightHeight(std::int32_t stealthFlags, float chest, float crouch) {
+    return combat::PuppetSightHeight(stealthFlags, chest, crouch);
+  }
   // How far from our V our NPC's senses trace every target (combat::PuppetSightTick).
   static float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres,
                                float ourVMetres) {
@@ -199,6 +204,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(ShotAim);
   RTTI_METHOD(LastBlow);
   RTTI_METHOD(PuppetSeen);
+  RTTI_METHOD(PuppetSightHeight);
   RTTI_METHOD(PuppetSightTick);
   RTTI_METHOD(PuppetSeenSince);
   RTTI_METHOD(PuppetLineOfSight);

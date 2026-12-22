@@ -167,6 +167,25 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
 // Cerberus never saw a cloaked guest (boss-cerberus 2026-12-21).
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating);
 
+// How high over a remote V's puppet's feet our NPCs' senses look at it: the
+// local height of its visible object, in metres. The senses trace an NPC
+// body at its visible object's own point (an NPC's sits at its feet), and
+// the point higher on the body (vanilla V's at its chest,
+// `VisibleObjectSecondaryPositionEvent`) only for a player-controlled
+// target, never a puppet (research §13.235). A body that its spawn put on
+// the ground a few millimetres under the floor's surface was never seen:
+// every trace stopped on the floor just before its feet, 2.7 to 3.0 mm
+// down whatever the distance (pair-blade-deflect 2026-12-22: `trace end`
+// 0.0077 m short at 4.5 m, 0.0246 m at 14 m, the knife gangers' blows
+// none; research §13.444). Lifted as vanilla V's chest point: `chest`
+// (`player.stealth.chestVisibilityZOffset`, 1.3), `crouch` crouched
+// (`stealthFlags` bit 4; `crouchVisibilityZOffset`, 0.6), vanilla's values
+// when TweakDB gives none above 0. Vanilla lifts a downed NPC's the same
+// way, by 1 m (`ReactionComponent.SetDownedBodyVisibleComponent`).
+inline constexpr float kPuppetSightChest = 1.3f;  // m
+inline constexpr float kPuppetSightCrouch = 0.6f; // m
+float PuppetSightHeight(std::int32_t stealthFlags, float chest, float crouch);
+
 // ---- Every game: how far our NPC's senses trace every target (Npcs.reds KeepSight) ----
 
 // The senses trace all of a sensor's targets only while its NPC is within

@@ -81,7 +81,9 @@ public abstract class TandemThreats {
   // from. The knife gangers read a puppet 4 to 10 m off at detection 0, not
   // visible, after its V had been down and up again (pair-combat-target,
   // b29 and b30). A puppet's object is typed Npc when the body attaches
-  // (research §13.232); scripts do not read its type.
+  // (research §13.232); scripts do not read its type. Lifted to the chest
+  // (Stealth.reds Lift): 1.3 m from the body standing, 0.6 crouched; 0 is
+  // a point at its feet, never seen from a body under the floor (§13.444).
   public static func SeenObjectLine(body: ref<GameObject>) -> String {
     for component in body.GetComponents() {
       let seen = component as VisibleObjectComponent;

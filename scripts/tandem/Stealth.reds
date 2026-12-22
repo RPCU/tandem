@@ -213,6 +213,8 @@ public class TandemStealth {
   // and the bodies found switched the wrong way (said once each).
   private let m_lastKeep: Float;
   private let m_keptBodies: array<EntityID>;
+  // The bodies whose visible object was lifted (Lift; said once each).
+  private let m_liftedBodies: array<EntityID>;
   // The session's stealth scaling on the Vs our NPCs see.
   private let m_scaling: ref<TandemStealthScaling>;
 
@@ -515,7 +517,46 @@ public class TandemStealth {
             }
           }
         }
+        this.Lift(p, puppet, TandemNative.RemoteStealthFlags(p));
         TandemThreats.KeepPlayerMark(system, p, puppet);
+      }
+    }
+  }
+
+  // A remote V's puppet's visible object at the height our NPCs' senses
+  // look at it (combat::PuppetSightHeight: vanilla V's chest point, lower
+  // crouched). An NPC body's sits at its feet, and the senses trace a
+  // puppet there alone (the chest point only for a player-controlled
+  // target): a body its spawn put a few millimetres under the floor was
+  // never seen, every trace stopped on the floor just before it
+  // (pair-blade-deflect 2026-12-22, research §13.444). Held every second on
+  // every body (KeepSeen) and at once on a stance change (Apply). Vanilla
+  // lifts a downed NPC's by 1 m once (SetDownedBodyVisibleComponent): marked
+  // done, so that it never adds to ours.
+  private func Lift(p: Uint32, puppet: ref<GameObject>, flags: Int32) -> Void {
+    let chest = TweakDBInterface.GetFloat(t"player.stealth.chestVisibilityZOffset", 1.3);
+    let crouch = TweakDBInterface.GetFloat(t"player.stealth.crouchVisibilityZOffset", 0.6);
+    let height = TandemCombatRules.PuppetSightHeight(flags, chest, crouch);
+    let body = puppet as ScriptedPuppet;
+    if IsDefined(body) {
+      body.m_visibleObjectPositionUpdated = true;
+    }
+    for component in puppet.GetComponents() {
+      let seen = component as VisibleObjectComponent;
+      if IsDefined(seen) {
+        let at = seen.GetLocalPosition();
+        let was = at.Z;
+        if AbsF(was - height) > 0.01 {
+          at.Z = height;
+          seen.SetLocalPosition(at);
+          let id = puppet.GetEntityID();
+          if !ArrayContains(this.m_liftedBodies, id) {
+            ArrayPush(this.m_liftedBodies, id);
+            TandemNative.Log(s"stealth: player \(p)'s puppet \(EntityID.ToDebugStringDecimal(id)): its visible object \(height) m over its feet (was \(was)): NPC senses look at it there");
+          } else {
+            TandemNative.LogDebug(s"stealth: player \(p)'s puppet: its visible object \(height) m over its feet (was \(was))");
+          }
+        }
       }
     }
   }
@@ -558,6 +599,9 @@ public class TandemStealth {
     let offset = new VisibleObjectSecondaryPositionEvent();
     offset.offset.Z = (flags & 4) != 0 ? TweakDBInterface.GetFloat(t"player.stealth.crouchVisibilityZOffset", 0.6) : TweakDBInterface.GetFloat(t"player.stealth.chestVisibilityZOffset", 1.3);
     puppet.QueueEvent(offset);
+    // That point is traced for a player-controlled target alone: the one
+    // a puppet is seen by is lifted there.
+    this.Lift(p, puppet, flags);
     // The camo's own effect (its look, its vision blocker), in place of the last.
     let applied = state.camo;
     if TDBID.IsValid(applied) && (!camoOn || applied != camo) {
