@@ -5,6 +5,10 @@
 # saves (saves = off); this one runs dry and a guest in a session saves
 # nothing, so the lock is off here.
 ensure join saves=on
+# The game's own locks before the join, printed: a lock found after the
+# leave that was there before is our world's, not the leave's.
+cmd exit check
+note "before the join: $(await 'exit: owes a save' 10 || echo 'no exit check line')"
 host_world - --mode idle
 expect 'in the session as player' 30
 expect 'save: leave solo -> session' 20
@@ -15,8 +19,14 @@ expect 'session ended' 60
 expect 'save: back from co-op: our own world is back, saving unlocked \(leave = stay\)' 40
 cmd progress
 expect 'saves: leave = stay, step solo, our lock false, .* owed true, exit none' 10
-cmd exit check
-expect 'exit: owes a save true, blocked by nothing' 10
+# Our own quests run again: one may call at once, and its call holds the
+# save (the game's Quest lock) until it ends (exit-owed on c, 2026-12-22:
+# Quest 2.5 s after the resume, a call with a choice up at the next test
+# reset, gone 30 s later). Printed, then asked again each round, the call's
+# choices answered: a lock that never lets go still fails.
+cmd test choice
+note "after the leave: $(await 'test choice: ' 5 || echo 'no test choice line')"
+answer_choices 'exit: owes a save true, blocked by nothing' 60 exit check
 mark
 cmd exit desktop dry
 expect 'exit: the desktop held: our V is saved first \(dry\)' 10

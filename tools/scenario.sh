@@ -858,16 +858,20 @@ new_game() {
     expect "newv: $page: " 30
   done
 }
-# answer_choices PATTERN SECS: until PATTERN, the first option of any
-# dialogue choice up (a lifepath's opening scene may hold our V on one):
+# answer_choices PATTERN SECS [CMD…]: until PATTERN, the first option of any
+# dialogue choice up (a lifepath's opening scene may hold our V on one; our
+# own world's quest calling, its choices up, holds the save):
 # `test choice` counts the hubs, F (key 33, the same on AZERTY) applies the
-# first, as the test reset's skip does (tools/game.sh skip_choices). Says
-# how many it picked; fails without PATTERN within SECS.
+# first, as the test reset's skip does (tools/game.sh skip_choices). With
+# CMD, the command that says PATTERN is asked again each round. Says how
+# many it picked and when; fails without PATTERN within SECS.
 answer_choices() {
-  local start=$SECONDS picked=0 n
-  while ((SECONDS - start < $2)); do
-    await "$1" 5 >/dev/null && {
-      note "dialogue choices picked on the way: $picked"
+  local pattern=$1 secs=$2 start=$SECONDS picked=0 n
+  shift 2
+  while ((SECONDS - start < secs)); do
+    [ $# -eq 0 ] || cmd "$@"
+    await "$pattern" 5 >/dev/null && {
+      note "dialogue choices picked on the way: $picked (in $((SECONDS - start)) s)"
       return 0
     }
     cmd test choice
@@ -879,7 +883,7 @@ answer_choices() {
       sleep 2
     fi
   done
-  expect "$1" 1
+  expect "$pattern" 1
 }
 # menu_up: past the title screen an exit to the main menu lands on (2.51
 # without Load Begone: "Press Space to continue", 2026-12-14). The menu, and
