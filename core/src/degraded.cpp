@@ -358,6 +358,14 @@ constexpr Info kCatalogue[] = {
     {"v record unwritten", Degraded, State,
      "a guest's co-op record could not be written beside tandem.ini: the gains since its last "
      "write would be lost to a crash"},
+    // System.reds WatchStill: our world's time standing still in a session
+    // while our tick runs (no loading screen, no menu): sessionrules::StillFor.
+    {"world stopped", Degraded, State,
+     "our world's time stands still (the game's time system stopped it, not a menu): nothing of "
+     "co-op that waits for the world runs, the arrival waits"},
+    {"world still", Degraded, State,
+     "our world's time stands still and the game says nothing of why: nothing of co-op that "
+     "waits for the world runs, the arrival waits"},
 };
 
 std::size_t OrderOf(std::string_view id) {

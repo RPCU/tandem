@@ -50,4 +50,26 @@ std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,
 inline constexpr float kJoinNewsAfter = 3.f;
 inline constexpr float kJoinNewsHostAfter = 0.5f;
 bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt);
+
+// Our world standing still in a session while the script tick runs
+// (time.md, "A world that stands still"): its time (GetSimTime) does not
+// move, not behind a loading screen or a menu, which stop it as they should
+// (and stop our tick: its gap counts kStillStepCap at most). Nothing waiting
+// for "playing" would start, and nothing said why (pair-listen-host
+// 2026-12-22: a guest's arrival silent for 90 s). The script keeps how long
+// it has stood (real seconds) and asks after each tick. A world slowed to
+// less than kStillRunning of real time stands still too.
+inline constexpr float kStillSayAfter = 5.f;   // logged
+inline constexpr float kStillTellAfter = 15.f; // told to the player (degradation registry)
+inline constexpr float kStillStepCap = 0.5f;
+inline constexpr float kStillRunning = 0.05f;
+inline constexpr std::uint32_t kStillSay = 1;
+inline constexpr std::uint32_t kStillTell = 2;
+inline constexpr std::uint32_t kStillRuns = 4; // it runs again after it was said
+// `before`: how long it stood until this tick; `realStep` and `worldStep`:
+// how far each clock went since the last tick (durations, each of its own
+// clock); `held`: a loading screen, the pause menu or another menu.
+float StillFor(float before, float realStep, float worldStep, bool held);
+// What the step from `before` to `after` says (kStill* bits).
+std::uint32_t StillNews(float before, float after);
 } // namespace tandem::sessionrules
