@@ -569,6 +569,12 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   `IsRagdolling` false, its component on, no `DisableRagdoll` effect, no
   workspot. Another crowd NPC killed into a ragdoll the same minute was
   read at once. Why: open. [2.5-verified] (logs)
+  Again on soak-guest (instance c, 2026-12-22), the same record, 20 m from
+  V, killed by another game's device on its pools only (no hit event):
+  it told no reaction at all (no death task's death, no ragdoll enabled),
+  never got a physics body in 10 s; two crowd NPCs of other records killed
+  by hits there ragdolled at their death (told) and were read.
+  [2.5-verified] (logs)
 
 ### 13.315 An NPC's blood pool (2026-12-11, read in final.reds of 2.51, not run)
 
