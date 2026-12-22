@@ -830,6 +830,19 @@ pilot_stop() {
     kill \$p; for i in \$(seq 1 30); do [ -e /proc/\$p ] || { echo 'pilot stopped'; exit 0; }; sleep 0.1; done; kill -KILL \$p; echo 'pilot killed'"
 }
 
+# pilot_release: on an instance whose pilot is not running, let go of
+# every key it may have left down on the game's display, saying only what
+# was still down (a held W kept V walking off after each teleport of the
+# next scenarios, pair-marker-distance 2026-12-22). Each test reset runs it.
+pilot_release() {
+  [ "$instance" != main ] || return 0
+  local said
+  said=$(remote "$session_env; cd $pilot_dir 2>/dev/null && [ -x tandem-pilot ] || exit 0; \
+    p=\$(cat lock 2>/dev/null); [ -n \"\$p\" ] && [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = tandem-pilot ] && exit 0; \
+    ./tandem-pilot release --instance '$instance' --game-dir '$dir' ${PILOT_FLAGS:-} 2>&1" 2>/dev/null) || true
+  case $said in *'still down'*) echo "$said" ;; esac
+}
+
 pilot_status() {
   remote "$session_env; cd $pilot_dir 2>/dev/null || { echo 'no pilot was ever installed here'; exit 0; }; \
     p=\$(cat lock 2>/dev/null); if [ -n \"\$p\" ] && [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = tandem-pilot ]; then echo \"a pilot runs (pid \$p)\"; else echo 'no pilot runs'; fi; \
@@ -1126,6 +1139,7 @@ ensure() {
 # game's answer; fails unless it is "ready".
 test_reset() {
   local before line
+  pilot_release
   before=$(remote "cd '$dir'; grep -cE 'test reset: (ready|failed)' \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\"" || true)
   cmd test reset >/dev/null
   # (Looked for every 0.2 s on the game machine: taken as it comes.)

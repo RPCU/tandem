@@ -10351,6 +10351,16 @@ int main(int argc, char **argv) {
   }
   referee.End();
   endpoint->Leave("tandem-peer stopped");
+  // Behind --latency/--jitter the goodbye waits in our own shaper: kept up
+  // until it has left, as a game's Bye leaves its machine at once. Destroyed
+  // at once, it took the Bye and the disconnect with it, and a stopped mock
+  // host was a vanished one: the guest heard of it 5 s later, its pushes
+  // between put back (npcs-guest-badlink 2026-12-22).
+  if (shaper)
+    std::this_thread::sleep_for(
+        std::chrono::milliseconds(2 * (options.link.latencyMs + options.link.jitterMs)) +
+        std::chrono::microseconds(tandem::net::LinkModel::kReorderHoldUs) +
+        std::chrono::milliseconds(100));
   Log("referee summary: {} violation(s), {} hint(s)", referee.Violations(), referee.Hints());
   if (!options.recordFile.empty()) {
     if (recording.Finish())

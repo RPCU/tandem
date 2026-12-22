@@ -300,7 +300,11 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   run: a guest's last bullet killed a cyberpsycho the host's would have
   left defeated). With no puppet of the striker here the strike goes to
   the pools alone, and not at all on an invulnerable NPC
-  (`TandemOutcomes.Invulnerable`).
+  (`TandemOutcomes.Invulnerable`); one that kills there plays the death a
+  killing hit plays (from the front), on the owner's body and told to every
+  copy (`TandemReactionsSync.DiesUnhit`): told nothing, the copies ragdolled
+  where it died while a crowd NPC's body never did on its owner's game
+  (soak-guest 2026-12-22, `corpse pose`; not run in game since).
 - **Outcomes** (`npcs::Outcome`, `BodyTakes`, `ShowOutcome`, `DownHere`;
   `Npcs.reds` `KnockedOut`, `Died`, `SayHealth`, `FollowDefeat`, `Rebody`):
   an NPC is up, down alive (knocked out, or defeated) or dead, and its
@@ -779,6 +783,11 @@ and frame. Same message and wire form; the receiving side is unchanged.
 - The 2 s poll sends what it finds and logs what an event should have told
   (info, the first 10 then every 25th):
   `npc anims: poll caught a change the events missed: npc N stance 3 -> 1 (K missed so far)`.
+  It is the `npc state polled` fallback except for a crowd prop, a
+  workspot and the stance of an NPC whose seat is sent (its proxies take
+  the seat's, `Vehicle`, unless it is `VehicleWindow`; a shared car's
+  riders attached again read Stand and Vehicle in turn for a moment,
+  pair-glass-far 2026-12-22).
 - The command `npc anims` counts the changes sent by what found them:
   `first`, `by events` (with the events taken per kind), `settled`,
   `by the target read`, `by the hand read`, `polled`, `missed M (S of them states)`. Each

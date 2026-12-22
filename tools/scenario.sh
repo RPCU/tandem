@@ -835,6 +835,65 @@ loaded() {
   fi
   expect "$1" $(($2 - (SECONDS - start) > 1 ? $2 - (SECONDS - start) : 1))
 }
+# new_game: the game's own New Game after the co-op menu's pick ("Start a
+# new co-op game", "Create a new V"), each page taken with the game's
+# defaults by its own controller (scripts/tandem/NewGameTest.reds, `coop
+# newv next`; no key: anya's keyboard is AZERTY): Phantom Liberty's start
+# choice (the base game), DIFFICULTY (normal), LIFEPATH (nomad), BODY
+# (male), the appearance's preset, the lifepath's attributes, the summary,
+# whose outro starts the new game. The main menu is closed from the first
+# page on: a command not taken is no title screen's.
+new_game() {
+  local page arg
+  on_menu=''
+  for page in start difficulty lifepath body appearance attributes summary; do
+    # The title screen ("Press Space") can come back over the page that just
+    # opened, which stands without a tick under it (coop-new-host
+    # 2026-12-22: "start" up, never ready): Space only while no page is
+    # ready (it would pick on one that is), then the whole wait again.
+    for _ in 1 2 3 4; do
+      await "newv: page $page ready" 12 >/dev/null && break
+      note "the page $page is up but not ready: the title screen may hold it: Space"
+      $game key 57 >/dev/null 2>&1 || true
+    done
+    expect "newv: page $page ready" 120
+    case $page in
+    difficulty) arg=${DIFFICULTY:-normal} ;;
+    lifepath) arg=${LIFEPATH:-nomad} ;;
+    body) arg=${BODY:-male} ;;
+    *) arg='' ;;
+    esac
+    cmd coop newv next "$arg"
+    expect "newv: $page: " 30
+  done
+}
+# answer_choices PATTERN SECS [CMD…]: until PATTERN, the first option of any
+# dialogue choice up (a lifepath's opening scene may hold our V on one; our
+# own world's quest calling, its choices up, holds the save):
+# `test choice` counts the hubs, F (key 33, the same on AZERTY) applies the
+# first, as the test reset's skip does (tools/game.sh skip_choices). With
+# CMD, the command that says PATTERN is asked again each round. Says how
+# many it picked and when; fails without PATTERN within SECS.
+answer_choices() {
+  local pattern=$1 secs=$2 start=$SECONDS picked=0 n
+  shift 2
+  while ((SECONDS - start < secs)); do
+    [ $# -eq 0 ] || cmd "$@"
+    await "$pattern" 5 >/dev/null && {
+      note "dialogue choices picked on the way: $picked (in $((SECONDS - start)) s)"
+      return 0
+    }
+    cmd test choice
+    sleep 1
+    n=$(since | grep -o 'test choice: [0-9]* hub' | tail -1 | grep -o '[0-9]*' || true)
+    if [ "${n:-0}" -gt 0 ]; then
+      picked=$((picked + 1))
+      $game key 33 >/dev/null 2>&1 || true
+      sleep 2
+    fi
+  done
+  expect "$pattern" 1
+}
 # menu_up: past the title screen an exit to the main menu lands on (2.51
 # without Load Begone: "Press Space to continue", 2026-12-14). The menu, and
 # its command tick (Coop.reds OnTandemTick), come only after a key; Space

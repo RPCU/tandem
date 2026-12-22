@@ -1802,10 +1802,18 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
       TandemNative.Log(s"coop: main menu: \(item.hostName) at \(item.target) did not answer its probe: not loading");
       GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.F("Popup-HostUnreachable", item.hostName, item.target), GenericMessageNotificationType.OK);
     } else {
-      // By address: its probe (QueryPresence's, as the list opened) must
-      // have answered when the save is picked.
+      // By address: its probe must have answered when the save is picked.
+      // Not answered yet, it is probed now on a thread of its own: a host
+      // with an ID the relay did not vouch for (none set, or not open) is
+      // never in the list's probes, and one by address alone may wait there
+      // behind older hosts at 1.5 s each (a remembered V's pick refused,
+      // "probe not back yet", sweep 2026-12-22).
       this.m_tandem.target = item.target;
       this.m_tandem.probed = item.target;
+      let host = TandemNative.ParseAddress(item.target);
+      if StrLen(item.target) > 0 && TandemNative.AddressReachable(host.address, host.port) != 1 {
+        TandemNative.ProbeAddress(host.address, host.port);
+      }
       this.TandemGo(TandemCoopPage.Save);
     }
   } else if Equals(action, TandemCoopAction.LobbyPage) {

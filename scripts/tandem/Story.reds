@@ -1081,8 +1081,12 @@ public class TandemStorySystem extends ScriptableSystem {
 
   private func HostTick() -> Void {
     this.SendJournalNews();
-    // The scene our game plays, for the guests to watch (Scenes.reds).
-    this.m_scenes.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate, this.m_dialogue.HubOpen());
+    // The scene our game plays, for the guests to watch (Scenes.reds). A
+    // conversation listened in is ours alone, as its class says, also once
+    // its class reads unknown: waiting on its hub, it runs no node, and 3 s
+    // on the classifier has no scene to name (Viktor's, pair-listen-host
+    // 2026-12-22: staged to the guest as the host's story scene for 28 s).
+    this.m_scenes.HostTick(this.Now(), this.m_ourTier, this.m_inPrivate || this.m_share == 1, this.m_dialogue.HubOpen());
     // The restrictions on our V a guest beside it shares.
     this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
     this.m_objectives.HostTick(this.Now());

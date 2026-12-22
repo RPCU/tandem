@@ -189,6 +189,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_rideNpcSlot: CName;
   private let m_world: ref<TandemWorld>;
   private let m_pause: ref<TandemPause>;
+  // Our pause menu is up, in a session or not (TandemPause.MenuOpened).
+  private let m_pauseMenuUp: Bool;
   private let m_radio: ref<TandemRadio>;
   // Cars' custom paint (Paint.reds).
   public let m_paint: ref<TandemPaint>;
@@ -578,6 +580,9 @@ public class TandemSystem extends ScriptableSystem {
     this.m_world.Start(this.GetGameInstance());
     this.m_pause = new TandemPause();
     this.m_pause.Start(this.GetGameInstance());
+    if this.m_pauseMenuUp {
+      this.m_pause.MenuUpAtStart();
+    }
     this.m_radio = new TandemRadio();
     this.m_radio.Start(this.GetGameInstance());
     this.m_paint = new TandemPaint();
@@ -1299,6 +1304,10 @@ public class TandemSystem extends ScriptableSystem {
   // since this tick stands still while the world is paused.
   public func PauseSync() -> ref<TandemPause> {
     return this.m_pause;
+  }
+
+  public func NotePauseMenu(up: Bool) -> Void {
+    this.m_pauseMenuUp = up;
   }
 
   // (test) The running test reset, watched every frame too (TandemPause.Frame).

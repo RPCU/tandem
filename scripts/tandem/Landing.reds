@@ -23,9 +23,19 @@
 //   place, its feet (2 m behind it is often off a ledge, a balcony, a
 //   bridge or outside a small lift cabin), held 15 s more;
 // - for 30 s, our V fallen more than 45 m under the spot, within 10 m of
-//   it, is put back on it, 5 times at most (a spot in the air: a test's
-//   teleport up, a partner in the air). 45 m is more than any drop to a
-//   landing below (tools/scenario.sh takes 40 m).
+//   it, is put back on it once (a spot in the air: a test's teleport up, a
+//   partner in the air); a fall again once it was seen back there is the
+//   `landing lost` fallback (put back into nothing, it would only fall
+//   again). 45 m is more than any drop to a landing below
+//   (tools/scenario.sh takes 40 m);
+// - only a fall is put back: our V in the air by its state machine, or
+//   dropping faster than 4 m/s. Carried (a moving lift, a workspot, a
+//   scene), standing, climbing or swimming, it is never fallen, whatever
+//   its height; and once it has stood still on something near the spot
+//   for a second, at any height, the guard is over (pair-devices-lift
+//   2026-12-22: our V stood in a lift's cabin at the top of its shaft,
+//   rode it 45 m down 20 s after the teleport, and was put back up five
+//   times into the empty shaft: dead).
 // Times count the ticks the game runs: a loading screen does not eat them.
 // Before a teleport beside a partner, Beside traces down under the spot
 // behind it: nothing there, within 40 m of our V (farther, the collision
@@ -35,8 +45,8 @@
 // Vanilla's own fast travel (PerformFastTravelRequest, TeleportToNode to
 // a point's marker) is left to the game.
 // It can run out: ground that does not come in 15 s of holding (a slow
-// disk, a world that does not stream the spot at all), or 5 long falls in
-// 30 s. Our V still fallen once the guard has given up is the `landing
+// disk, a world that does not stream the spot at all), or a second long
+// fall in 30 s. Our V still fallen once the guard has given up is the `landing
 // lost` fallback. V is left to the game's own rescue, which runs about 100 m
 // under the street (a loading screen, then V where it last stood:
 // boss-cerberus 2026-12-21, twice). Scripts have no call for that rescue.
@@ -46,6 +56,12 @@ public class TandemLanding {
   private let m_partner: Uint32;
   // A guard runs (GuardSpot until it lets go).
   private let m_active: Bool;
+  // The teleport it guards stands in for one not ours (a test's regroup
+  // jump: a quest's teleport): its put-backs are not told to the travel
+  // watch as moves of ours. Told, they explained the jump itself, and the
+  // host never offered a regroup (regroup-jump 2026-12-22, its first
+  // put-back in the command's own frame).
+  private let m_notOurs: Bool;
 
   // Our V just sent to `to` by a teleport of ours (`why` names it in the
   // log). `hold`: the spot stands on something (a floor; beside a partner,
@@ -56,6 +72,19 @@ public class TandemLanding {
     if IsDefined(system) {
       system.Landing().GuardSpot(to, why, TandemClock.Real(game), hold, partner);
     }
+  }
+
+  // As Guard, for a teleport that stands in for one not ours (NotOurs).
+  public static func GuardNotOurs(game: GameInstance, to: Vector4, why: String) -> Void {
+    TandemLanding.Guard(game, to, why, true, 0u);
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    if IsDefined(system) {
+      system.Landing().NotOurs();
+    }
+  }
+
+  public func NotOurs() -> Void {
+    this.m_notOurs = true;
   }
 
   // Whether `player` stands on something our V can stand on beside it (on
@@ -84,6 +113,7 @@ public class TandemLanding {
     this.m_partner = at.W != 0.0 ? partner : 0u;
     this.m_why = why;
     this.m_active = true;
+    this.m_notOurs = false;
     TandemStory.LandingStart(to.X, to.Y, to.Z, hold, this.m_partner != 0u, at.X, at.Y, at.Z, now);
   }
 
@@ -100,7 +130,9 @@ public class TandemLanding {
     let partner = this.m_partner != 0u ? TandemNative.RemotePosition(this.m_partner) : Vector4(0.0, 0.0, 0.0, 0.0);
     let heard = partner.W != 0.0;
     let placement = heard ? TandemNative.RemotePlacement(this.m_partner) : 0;
-    let act = TandemStory.LandingStep(at.X, at.Y, at.Z, heard, partner.X, partner.Y, partner.Z, placement, now);
+    // How our V stands: carried (a moving lift), on the ground, in the air.
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    let act = TandemStory.LandingStep(at.X, at.Y, at.Z, heard, partner.X, partner.Y, partner.Z, placement, now, TandemMovement.Flags(psm));
     if act == 0 {
       return;
     }
@@ -124,7 +156,9 @@ public class TandemLanding {
       return;
     }
     let to = TandemStory.LandingTarget();
-    TandemTravel.ExpectMove(game, to);
+    if !this.m_notOurs {
+      TandemTravel.ExpectMove(game, to);
+    }
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
     if act == 1 {
       if TandemStory.LandingHolds() == 1 {
@@ -138,6 +172,6 @@ public class TandemLanding {
       TandemNative.Log(s"landing: still no ground behind the partner for \(this.m_why) after \(TandemStory.LandingHolds() - 1) hold(s): our V put at its feet");
       return;
     }
-    TandemNative.Log(s"landing: our V fell to \(FloatToStringPrec(at.Z, 1)) under the spot of \(this.m_why) before the ground streamed in: put back (\(TandemStory.LandingBacks()) of 5)");
+    TandemNative.Log(s"landing: our V fell to \(FloatToStringPrec(at.Z, 1)) under the spot of \(this.m_why) before the ground streamed in: put back (once: a fall again is left to the game)");
   }
 }

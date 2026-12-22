@@ -70,10 +70,13 @@ struct FadeSample {
 struct HostSample {
   std::uint64_t scene{}; // the scene resource playing (0: none; kUnnamedScene)
   bool isPrivate{};      // a private scene: never announced
-  std::uint8_t tier{};   // the host V's GameplayTier
-  float rate{1.f};       // the scene's time against the clock (fast-forward: > 1)
-  bool held{};           // its time waits (a choice hub)
-  proto::Vec3 host;      // the host's V
+  // Its class (private or not) is not known yet: not announced for up to
+  // kClassWaitUs from its first sample (Stage::Update).
+  bool classPending{};
+  std::uint8_t tier{}; // the host V's GameplayTier
+  float rate{1.f};     // the scene's time against the clock (fast-forward: > 1)
+  bool held{};         // its time waits (a choice hub)
+  proto::Vec3 host;    // the host's V
   float hostYaw{};
   std::vector<ActorSample> actors;
   std::vector<PropSample> props;
@@ -84,6 +87,17 @@ struct HostSample {
   std::uint64_t sectionUs{};
   std::vector<FadeSample> fades; // begun since the last sample, oldest first
 };
+
+// A scene whose class is not known yet (sample.classPending: the scene
+// privacy classifier names the scene whose quest node ran last, and a
+// conversation's first node may come a few seconds after it holds V:
+// Viktor's, 2.4 s, staged to a guest as the host's story scene,
+// pair-listen-host 2026-12-22) is held off this long at most, then
+// announced as begun when it was first sampled: what the guest missed
+// (its start, a line still running) is caught up, from that many seconds
+// in. A scene classified before in the game's run is known at once (the
+// classifier's cache): no wait.
+inline constexpr std::uint64_t kClassWaitUs = 2'500'000;
 
 // A staging area that moved less than this, and not longer ago than
 // kStageEveryUs, is not said again.
@@ -111,7 +125,8 @@ public:
   // SceneGrip, ScenePlace, SceneSection, SceneLook), in order. A scene is announced at tier 2 and
   // up, or with an actor: at tier 1 (full gameplay) with nobody to show there is nothing to replay.
   // An unnamed sample keeps the play's name; a play with no name takes the first one seen; another
-  // name is another play.
+  // name is another play. A scene whose class is pending waits up to kClassWaitUs, its lines held
+  // with it; once announced, its play begins when it was first sampled.
   // Then the lines held for it (Line), each said once: with the play
   // announced now, else outside a scene, a V's own line its bark
   // (kVoiceOverhead) when no scene holds the host's V (`sample.scene` 0);
@@ -151,6 +166,12 @@ private:
   std::uint32_t m_play{};
   std::uint64_t m_stagedUs{};
   bool m_private{};
+  // A scene to show, not announced yet: since when (0: none), whether it
+  // waits for its class now, and how much older than kLineHoldUs a line
+  // held for it may be once it is announced.
+  std::uint64_t m_firstUs{};
+  bool m_waiting{};
+  std::uint64_t m_heldGraceUs{};
   std::map<std::uint64_t, proto::SceneLine> m_lines; // spoken now
   std::map<std::uint64_t, proto::SceneProp> m_props; // by the sample's key, as last said
   struct Placed {

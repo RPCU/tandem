@@ -41,9 +41,17 @@ type Sim struct {
 	// PadLate: the game reads a new pad only a moment after its first
 	// input; what came before is lost (a press right after the pad
 	// appeared did nothing in game, 2026-11-21).
-	PadLate    bool
-	InvertLook bool // the camera's y axis is inverted
-	Frozen     bool // the game stopped writing its state
+	PadLate bool
+	// DeafUntil: the game takes no input before then (a teleport's
+	// loading screen ends; its HUD comes back about a second later):
+	// presses, sticks and the view do nothing.
+	DeafUntil time.Time
+	// PressesLost: a left stick pushed while the game is deaf stays lost
+	// until let go, as a key whose press it never saw (pair-vendors-apart
+	// 2026-12-22: the walk after a teleport never moved V).
+	PressesLost bool
+	InvertLook  bool // the camera's y axis is inverted
+	Frozen      bool // the game stopped writing its state
 	// Wall blocks walking through this box (min x, min y, max x, max y); a
 	// jump clears it.
 	Wall *[4]float64
@@ -66,6 +74,7 @@ type Sim struct {
 	buttons  [12]bool
 	padUsed  time.Time // the pad's first input (zero: none yet)
 	sticks   [2][2]float64
+	leftLost bool // PressesLost: the left stick pushed while deaf
 	triggers [2]float64
 
 	sprint bool
@@ -255,6 +264,9 @@ func (s *Sim) step(dt float64) {
 	if !s.reads() || s.down {
 		left, right, gas, brake = [2]float64{}, [2]float64{}, 0, 0
 	}
+	if s.leftLost {
+		left = [2]float64{}
+	}
 	// The view.
 	lookY := right[1]
 	if s.InvertLook {
@@ -337,7 +349,7 @@ func (s *Sim) used() {
 
 // reads: the game takes the pad's input now.
 func (s *Sim) reads() bool {
-	if s.PadDead {
+	if s.PadDead || s.now.Before(s.DeafUntil) {
 		return false
 	}
 	return !s.PadLate || (!s.padUsed.IsZero() && s.now.Sub(s.padUsed) >= 300*time.Millisecond)
@@ -393,6 +405,14 @@ func (s *Sim) Button(b pad.Button, down bool) error {
 // Stick takes a stick position.
 func (s *Sim) Stick(st pad.Stick, x, y float64) error {
 	s.echo("pad: %s stick %+.2f %+.2f", st, x, y)
+	if st == pad.LeftStick {
+		switch {
+		case x == 0 && y == 0:
+			s.leftLost = false
+		case s.sticks[st] == [2]float64{} && s.PressesLost && !s.reads():
+			s.leftLost = true
+		}
+	}
 	s.sticks[st] = [2]float64{x, y}
 	if x != 0 || y != 0 {
 		s.used()

@@ -852,7 +852,15 @@ public class TandemNpcAnims {
         // item its animation puts in the hand or takes from it (recorder,
         // 2026-11-29: npc 8's pistol with its new workspot).
         let workspot = missed == 16 || missed == 24;
-        if !prop && !workspot {
+        // So is the stance of an NPC whose seat is sent (`seated`): its
+        // proxies take the seat's (Apply: Vehicle; only VehicleWindow is the
+        // owner's). It is read from the puppet's blackboard, which the
+        // component writes on an attach from its own state, by no state
+        // event: a shared car's riders the population pool attaches again
+        // flicker Stand and Vehicle for a moment (pair-glass-far 2026-12-22:
+        // npcs 271 and 272 of one car, 3 -> 5 -> 3 -> 5 within 2.4 s).
+        let seat = missed == 4 && seated && sent.anim.stance != 6 && anim.stance != 6;
+        if !prop && !workspot && !seat {
           TandemDegraded.Fallback("npc state polled", s"npc \(id)\(TandemNpcAnims.Diff(sent.anim, anim, missed))");
         }
         if (missed & 7) != 0 {

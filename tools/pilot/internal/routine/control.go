@@ -60,6 +60,7 @@ func (r *runner) walk(step *Step) (string, error) {
 	var limit time.Time
 	best, bestAt := math.Inf(1), began
 	jumps := 0
+	var pushed [2]float64 // the stick's last push
 	lastSprint := began.Add(-time.Hour)
 	defer func() { _ = r.pad.Stick(pad.LeftStick, 0, 0) }()
 	for {
@@ -90,6 +91,10 @@ func (r *runner) walk(step *Step) (string, error) {
 				return "", fmt.Errorf("not there in time: %.1f m away at %.1f %.1f %.1f", dist, here[0], here[1], here[2])
 			}
 			// Progress, or a jump over what blocks the way, then give up.
+			// The stick is let go first and pushed again after: a key
+			// pressed before the game took input never counts as held
+			// (a teleport's loading screen; pair-vendors-apart
+			// 2026-12-22), a new press does.
 			if dist < best-0.25 {
 				best, bestAt = dist, now
 			} else if now.Sub(bestAt) > 2500*time.Millisecond {
@@ -97,13 +102,21 @@ func (r *runner) walk(step *Step) (string, error) {
 					return "", fmt.Errorf("stuck at %.1f %.1f %.1f, %.1f m from the goal", here[0], here[1], here[2], dist)
 				}
 				jumps++
-				bestAt = now
-				r.logf("walk: no progress, a jump (%d)", jumps)
+				r.logf("walk: no progress, the stick let go and pushed again, a jump (%d)", jumps)
+				_ = r.pad.Stick(pad.LeftStick, 0, 0)
+				if err := r.sleep(0.2); err != nil {
+					return "", err
+				}
+				_ = r.pad.Stick(pad.LeftStick, pushed[0], pushed[1])
+				if err := r.sleep(0.1); err != nil {
+					return "", err
+				}
 				_ = r.pad.Button(pad.A, true)
 				if err := r.sleep(0.15); err != nil {
 					return "", err
 				}
 				_ = r.pad.Button(pad.A, false)
+				bestAt = r.clock.Now()
 			}
 			fx, fy, ok := r.forward()
 			if !ok {
@@ -119,7 +132,8 @@ func (r *runner) walk(step *Step) (string, error) {
 			}
 			side := dx*fy - dy*fx  // along the view's right
 			ahead := dx*fx + dy*fy // along the view
-			err = r.pad.Stick(pad.LeftStick, side*size*r.moveSign[0], ahead*size*r.moveSign[1])
+			pushed = [2]float64{side * size * r.moveSign[0], ahead * size * r.moveSign[1]}
+			err = r.pad.Stick(pad.LeftStick, pushed[0], pushed[1])
 			if err != nil {
 				return "", err
 			}

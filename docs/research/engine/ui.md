@@ -197,6 +197,45 @@ All [2.5-untested] unless tagged otherwise.
   (`ep1_standalone`, §7) with Songbird's opening holocall, which froze a
   fresh character in the campaign fork on 2.31 (§7). [2.31-only]
 
+### 13.446 The New Game's pages, taken by their own controllers (2026-12-22, read in 2.51's scripts, not run)
+
+Line numbers are `~/.cache/tandem/ref/gamescripts/game/final-2.51.reds`.
+All [2.5-untested] (read from 2.51's scripts; not run in game).
+
+- Each page is a menu of its own scenario, chained by `OnAccept`:
+  `MenuScenario_ExpansionNewGame` (`:388189`) → `_Difficulty` (`:388167`)
+  → `_LifePathSelection` (`:386406`) → `_BodyTypeSelection` (`:386431`) →
+  `_CharacterCustomization` (`:386792`) → `_StatsAdjustment` (`:387284`) →
+  `_Summary` (`:388145`), whose `OnAccept` hides the menus. Leaving the
+  main menu's scenario closes `singleplayer_menu` (`:383031`): its
+  controller, and the co-op menu's command tick, are gone on these pages.
+- Their controllers all extend `BaseCharacterCreationController`
+  (`:275143`), whose `NextMenu` spawns `OnAccept` (`:275204`) and whose
+  `OnInitialize` every page calls first (`super.OnInitialize()`).
+  `characterCreationBodyMorphMenu` is also the mirror's in game
+  (`MenuScenario_CharacterCustomizationMirror`, `:340919`):
+  `IsPreGame()` tells them apart.
+- What each page's own button does: Phantom Liberty's start choice
+  `SetIsExpansionStandalone(false)` then `NextMenu` (the base game,
+  `OnPressBaseGame`, `:364139`); difficulty `SetDifficulty(gameDifficulty)`
+  (private, it calls `NextMenu`, `:367475`), its four buttons
+  `Story`, `Easy`, `Hard`, `VeryHard` in that order (`:367379`: the second
+  is the game's "Normal"); lifepath `SetLifePath(t"LifePaths.Nomad" |
+.StreetKid | .Corporate)` then `SpawnEvent(n"OnAccept")` (`:366662`);
+  body `SetIsBodyGenderMale`, `SetIsBrainGenderMale`, `OnAccept`
+  (`:368469`), the page having set the lifepath's attribute preset as it
+  opened (`SetAttributePreset`, 7 points to spend); appearance
+  `ConfirmCustomizedCharacter` (public, `NextMenu` before a game,
+  `:378704`); attributes `NextMenu` (`SaveChanges`, then its outro,
+  `:370904`; no check of unspent points: the confirmation popup is the
+  button's); summary `NextMenu`, which does nothing while
+  `WaitForRunningInstalations()` (`:363926`), else its outro, whose end
+  calls `FinalizeState` and `StartNewGame(state)` (`:363944`).
+- No page has a default chosen on PC (the cursor picks): the test command
+  `coop newv next` (`scripts/tandem/NewGameTest.reds`) takes the base
+  game, the second difficulty, Nomad, male, the preset shown and the
+  lifepath's attributes.
+
 ### 13.37 Phantom Liberty: the game's own check (2026-11-19, read in final.reds, not run)
 
 Line numbers are `~/.cache/tandem/ref/gamescripts/vanilla/final.reds` (2.50).

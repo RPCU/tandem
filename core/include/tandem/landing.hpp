@@ -23,7 +23,19 @@
 //   cabin), and its hold starts again;
 // - for kGuardSeconds, a fall of more than kFallMetres under the spot is
 //   put back, kFallBacks times at most (the hold's end or a spot in the
-//   air: a test's teleport up, a partner jumping).
+//   air: a test's teleport up, a partner jumping); a fall again once V was
+//   seen back at the spot is lost: put back into nothing again, it would
+//   only fall again (pair-devices-lift 2026-12-22: five put-backs into an
+//   empty shaft, our V dead).
+// Only a V that falls is put back: in the air by its state machine (or
+// unknown), or "on the ground" while it drops faster than kCarrySpeed.
+// One carried (a moving lift, a workspot, a scene: movement::Placement
+// Platform), standing, climbing or swimming is never fallen, whatever its
+// height. And once our V has stood still on something near the spot for
+// kStoodSeconds, at any height, the guard is over: the ground is there
+// (pair-devices-lift 2026-12-22: our V stood at the top of a lift's shaft,
+// rode its cabin down 45 m 20 s after the teleport, and was put back up
+// as fallen, into the empty shaft).
 // Times count the ticks the game runs (each at most kTickCap): a loading
 // screen does not eat them.
 
@@ -40,7 +52,13 @@ inline constexpr float kFallMetres = 45.f;  // more than any drop to a landing b
 inline constexpr float kStoodSeconds = 1.f;
 inline constexpr float kHoldSeconds = 15.f;
 inline constexpr float kGuardSeconds = 30.f;
-inline constexpr int kFallBacks = 5;
+inline constexpr int kFallBacks = 1;
+inline constexpr float kCarrySpeed = 4.f;  // m/s down: faster is a fall, not a ride
+inline constexpr float kStillSpeed = 0.5f; // m/s up or down: standing still
+// How long a put-back has to be seen at its spot before a fall counts
+// again (the teleport lands a few ticks later: until then V is read where
+// it was).
+inline constexpr float kLandSeconds = 2.f;
 inline constexpr float kTickCap = 0.1f;
 inline constexpr int kFeetHolds = 2;
 // How near our V a spot must be for a trace down there to mean something
@@ -77,8 +95,10 @@ public:
   // (ToFeet) is at its feet already.
   void Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner, float nowSeconds);
   // Each tick: our V `at`; the partner where it stands now and whether it
-  // stands on something (no partner, or not heard: the spot as it was).
-  Act Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerStands, float nowSeconds);
+  // stands on something (no partner, or not heard: the spot as it was);
+  // our V's own PlayerState flags (movement::Pack; 0: not known).
+  Act Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerStands, float nowSeconds,
+           std::uint16_t ourFlags = 0);
   bool Active() const { return m_active; }
   // Where to put our V back: the spot, moved as its partner moved.
   proto::Vec3 Target() const { return m_target; }
@@ -88,8 +108,8 @@ public:
 
 private:
   proto::Vec3 m_spot, m_partnerFrom, m_target;
-  bool m_active{}, m_holding{}, m_withPartner{}, m_atFeet{};
-  float m_last{}, m_elapsed{}, m_holdFrom{}, m_stood{};
+  bool m_active{}, m_holding{}, m_withPartner{}, m_atFeet{}, m_haveZ{}, m_backLanding{};
+  float m_last{}, m_elapsed{}, m_holdFrom{}, m_stood{}, m_still{}, m_lastZ{}, m_landing{};
   int m_holds{}, m_backs{};
 };
 } // namespace tandem::landing

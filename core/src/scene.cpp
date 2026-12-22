@@ -86,7 +86,12 @@ std::vector<proto::Message> Stage::Update(const HostSample &sample, std::uint64_
 
 void Stage::SayHeld(const HostSample &sample, std::uint64_t hostNowUs,
                     std::vector<proto::Message> &out) {
-  consistency::DropStale(m_held, hostNowUs, kLineHoldUs);
+  // Waiting for its class: its lines wait with it (as old as the wait).
+  if (m_waiting) {
+    consistency::DropStale(m_held, hostNowUs, kLineHoldUs + kClassWaitUs);
+    return;
+  }
+  consistency::DropStale(m_held, hostNowUs, kLineHoldUs + std::exchange(m_heldGraceUs, 0));
   for (auto &held : std::exchange(m_held, {})) {
     auto spoken = held.value;
     if (m_private)
@@ -104,7 +109,9 @@ void Stage::SayHeld(const HostSample &sample, std::uint64_t hostNowUs,
 std::vector<proto::Message> Stage::Announce(const HostSample &sample, std::uint64_t hostNowUs) {
   std::vector<proto::Message> out;
   m_private = sample.scene != 0 && sample.isPrivate;
+  m_waiting = false;
   if (sample.scene == 0 || sample.isPrivate || !Shows(sample)) {
+    m_firstUs = 0;
     if (On()) {
       // Over; before its end if someone was still speaking.
       out.push_back(proto::SceneState{.play = m_play,
@@ -129,11 +136,25 @@ std::vector<proto::Message> Stage::Announce(const HostSample &sample, std::uint6
   const bool named = sample.scene != kUnnamedScene;
   const bool begin =
       !On() || (named && m_state.scene != kUnnamedScene && m_state.scene != sample.scene);
+  // Not announced while its class is not known, kClassWaitUs at most: then
+  // as begun when it was first sampled.
+  std::uint64_t startUs = hostNowUs;
+  if (!On()) {
+    if (m_firstUs == 0 || m_firstUs > hostNowUs)
+      m_firstUs = hostNowUs;
+    if (sample.classPending && hostNowUs - m_firstUs < kClassWaitUs) {
+      m_waiting = true;
+      return out;
+    }
+    startUs = m_firstUs;
+    m_heldGraceUs = hostNowUs - m_firstUs;
+    m_firstUs = 0;
+  }
   auto next = m_state;
   if (begin) {
     next = {};
     next.play = ++m_play;
-    next.startUs = hostNowUs;
+    next.startUs = startUs;
     m_lines.clear();
     m_props.clear();
     m_placed.clear();

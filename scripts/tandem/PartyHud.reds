@@ -353,6 +353,19 @@ public class TandemPartyHud {
     return IsDefined(hud) && hud.PlateOn(player);
   }
 
+  // The game hides its HUD's damage numbers (a loading screen's or a fade's
+  // end, a menu, a scene, our V downed): what our player sees is not the
+  // world they play in. False before the HUD is found.
+  public static func GameCovers(game: GameInstance) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    return IsDefined(hud) && hud.Covered();
+  }
+
+  public func Covered() -> Bool {
+    return IsDefined(this.m_host) && !this.HostShown();
+  }
+
   // ---- widgets ----
 
   private func Window() -> wref<inkCompoundWidget> {

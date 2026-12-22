@@ -15,6 +15,12 @@ public class TandemPause {
   private let m_ready: Bool;
   // Our pause menu is open.
   private let m_menuOpen: Bool;
+  // Our pause menu was open already when the session began (Host this game
+  // is picked in it): taken as opened on the first frame of the session.
+  // Unknown, its commands went to the still-world path (names-prompt
+  // 2026-12-22: `coop menu root` found no menu) and the others were never
+  // told our world stood paused.
+  private let m_menuUpAtStart: Bool;
   // We asked for a pause for the others, not given back yet.
   private let m_holding: Bool;
   // The world was paused already when we held it, by a menu of our own
@@ -52,6 +58,11 @@ public class TandemPause {
 
   public func SetReady() -> Void {
     this.m_ready = true;
+  }
+
+  // Our pause menu is up as the session begins (TandemSystem.BeginSession).
+  public func MenuUpAtStart() -> Void {
+    this.m_menuUpAtStart = true;
   }
 
   // The world goes away (another save, the main menu): give our pause back.
@@ -158,6 +169,10 @@ public class TandemPause {
     if owner.IsDead() {
       return;
     }
+    let system = TandemSystem.Of(owner.GetGame());
+    if IsDefined(system) {
+      system.NotePauseMenu(true);
+    }
     let pause = TandemPause.Of(owner.GetGame());
     if IsDefined(pause) {
       pause.OpenMenu();
@@ -167,6 +182,10 @@ public class TandemPause {
   public static func MenuClosed(owner: ref<GameObject>) -> Void {
     if !IsDefined(owner) {
       return;
+    }
+    let system = TandemSystem.Of(owner.GetGame());
+    if IsDefined(system) {
+      system.NotePauseMenu(false);
     }
     let pause = TandemPause.Of(owner.GetGame());
     if IsDefined(pause) {
@@ -184,6 +203,7 @@ public class TandemPause {
   }
 
   public func CloseMenu() -> Void {
+    this.m_menuUpAtStart = false;
     if !this.m_menuOpen {
       return;
     }
@@ -203,6 +223,11 @@ public class TandemPause {
   }
 
   public func Update() -> Void {
+    if this.m_menuUpAtStart && TandemNative.IsStarted() {
+      this.m_menuUpAtStart = false;
+      TandemNative.Log("pause: our pause menu open as the session began");
+      this.OpenMenu();
+    }
     let changes = TandemNative.PausedChanges();
     if changes != this.m_seen {
       this.m_seen = changes;

@@ -146,13 +146,25 @@ partner for WHY: to its feet`). A lift's cabin is no static collision:
     beside a partner in one, the trace finds the shaft. Not a fallback:
     the partner's place is as good a spot beside it.
   - **The long fall**, for 30 s: V fallen more than 45 m under its spot,
-    within 10 m of it, is put back on it, 5 times at most: `landing: our V
-fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
-    `landing: our V fell to Z under WHY's spot …: put back (N of 5)`, not
-    the line's words). For a spot in the air (the test teleport command,
-    a partner in the air) it is the only one.
-  - Still falling after either (15 s of holding with no ground, 5 long
-    falls) is the `landing lost` fallback, left to the game's own rescue:
+    within 10 m of it, is put back on it once: `landing: our V fell to Z
+under the spot of WHY …: put back (once: a fall again is left to the game)`.
+    No fall counts until V is seen back at the spot (or 2 s): the teleport
+    lands a few ticks later. For a spot in the air (the test teleport
+    command, a partner in the air) it is the only one.
+  - **Only a fall** (2026-12-22, not run in game; scenarios
+    `pair-devices-lift`, `pair-devices-lift-paused`, `pair-regroup-lift`):
+    V is fallen only in the air by its state machine (or with no state
+    machine read), or dropping faster than 4 m/s; carried (a moving lift,
+    a workspot, a scene: `movement::Placement` Platform), standing,
+    climbing or swimming, never, whatever its height. Stood still on
+    something within 10 m of the spot for 1 s, at any height (or at the
+    spot's height in a hold), the guard is over. pair-devices-lift
+    2026-12-22: V stood in a lift's cabin at the top of its shaft, rode it
+    45 m down 20 s after the teleport, and the long fall put it back up
+    five times on five ticks (the teleport not landed yet), into the empty
+    shaft: dead.
+  - Still falling after either (15 s of holding with no ground, a second
+    long fall) is the `landing lost` fallback, left to the game's own rescue:
     about 100 m under the street, a loading screen, then V where it last
     stood. Times count the ticks the game runs (each at most 0.1 s): a
     loading screen does not eat them.
@@ -163,6 +175,10 @@ fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
     the test reset to its field, `ledger goto` (V fell under the street,
     ledger-guest 2026-12-21), `vendor goto`, `device goto`/`find`,
     `npc seek`, `strand dogtown X Y Z`, `regroup jump`, `revive hold`.
+    Each put-back is told to the travel watch as a move of ours, except
+    under `regroup jump`, which stands in for a quest's teleport
+    (`TandemLanding.GuardNotOurs`): told, they explained the jump itself
+    and no regroup was offered (regroup-jump 2026-12-22).
   - Left to the game: vanilla's own fast travel (`PerformFastTravelRequest`,
     `TeleportToNode` to a point's marker).
   - Not held: moves onto navmesh found near V (a scene's watching spot,

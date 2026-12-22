@@ -6,7 +6,10 @@
   Our menu opening and closing is caught where vanilla pauses for it (wraps of
   `PauseMenuBackgroundGameController.OnInitialize/OnUninitialize`; the
   death menu shares that background and is skipped) and sent as `Pause`
-  (reliable). The host stamps the sender, keeps who is paused (late joiners
+  (reliable). A menu open as the session begins (Host this game is picked
+  in it) is sent on the session's first frame; unknown, it went unsent and
+  its test commands went to the still-world path (names-prompt
+  2026-12-22). The host stamps the sender, keeps who is paused (late joiners
   get it; a player who leaves is no longer paused) and relays it. While any
   other player is in their pause menu, a game pauses its world as the pause
   menu does (the system requests handler's `PauseGame`, Codeware's
@@ -77,7 +80,13 @@ on its remote view|V at X Y Z`.
   profiles' reasons of `radialMenu`, `hubMenu`, `vehicleRadioMenu`,
   `nanoWireBreach`, `settings`; a shop's or the stash's screen, the
   vendor hub menu, whose 0.05 has no reason scripts can name: while
-  `TandemVendors.ScreenUp`, seen in game 2026-11-21), a ride's skip (`customFFTimeDilation`, a
+  `TandemVendors.ScreenUp`, seen in game 2026-11-21), the game's own 0.05
+  while it hides its HUD (`TandemPartyHud.GameCovers`: its damage numbers'
+  widget hidden; a loading screen's or a fade to black's end, two seconds
+  after the HUD hides until it is back, a frame after a save's load or a
+  teleport, 3 s at a fast travel's end, no reason scripts can name; all 40
+  of a guest's on 2026-12-22 were told as a mod's and shared as a bubble;
+  `pair-world` refuses it), a ride's skip (`customFFTimeDilation`, a
   speed-up) and our V slowed by another V's bubble (`tandemBubble`) are
   never taken for one. A host cannot take it back (no reason to hold): its
   world stays slowed and the NPCs it shares are exempted, as with

@@ -237,6 +237,30 @@ void Speakers::Expire(std::uint64_t nowUs) {
                 [&](const auto &entry) { return nowUs - entry.second.lastUs > kHoldUs; });
 }
 
+void Routed::Note(const Key &key, proto::PlayerId pusher, proto::PlayerId to, std::uint64_t nowUs) {
+  std::erase_if(m_routes, [&](const auto &entry) { return nowUs - entry.second.atUs > kRoutedUs; });
+  if (m_routes.size() >= kMaxRouted && !m_routes.contains({key, pusher}))
+    m_routes.erase(std::ranges::min_element(m_routes, {},
+                                            [](const auto &entry) { return entry.second.atUs; }));
+  m_routes[{key, pusher}] = {to, nowUs};
+}
+
+std::optional<proto::PlayerId> Routed::To(const Key &key, proto::PlayerId pusher,
+                                          std::uint64_t nowUs) const {
+  const auto it = m_routes.find({key, pusher});
+  if (it == m_routes.end() || nowUs - it->second.atUs > kRoutedUs)
+    return std::nullopt;
+  return it->second.to;
+}
+
+void Routed::Answered(const Key &key, proto::PlayerId pusher) { m_routes.erase({key, pusher}); }
+
+void Routed::Forget(proto::PlayerId player) {
+  std::erase_if(m_routes, [&](const auto &entry) {
+    return entry.first.second == player || entry.second.to == player;
+  });
+}
+
 bool Record::Note(const proto::PropRest &rest) {
   const Key key{rest.entity, rest.part};
   auto it = m_rests.find(key);

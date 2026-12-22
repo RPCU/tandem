@@ -138,6 +138,52 @@ public class TandemReactionsSync {
     }
   }
 
+  // One of our NPCs killed with no hit (another game's strike on its pools
+  // only: its striker has no body here, Outcomes.reds TakeNpcStrike): the
+  // death a killing hit plays, on our body and told to every copy, which
+  // plays the same one where it died. Untold, the copies ragdolled where it
+  // died while our body lay as no hit left it: a crowd NPC's never ragdolled
+  // here, and the corpse watch gave up on it (soak-guest 2026-12-22, a
+  // `corpse pose` fallback). Told, an unread body lies as its copies do
+  // (presence::UnreadLiesAsCopies). A death task that plays its own death
+  // or ragdoll after it is told too: the copies follow the last, as our
+  // body does. No action to play it on (a body with no hit reaction
+  // component): nothing played, nothing told.
+  public static func DiesUnhit(body: ref<ScriptedPuppet>, way: Vector4) -> Void {
+    let npc = body as NPCPuppet;
+    if !IsDefined(npc) {
+      return;
+    }
+    let data = new AnimFeature_HitReactionsData();
+    data.hitType = 7;
+    // From the front, a medium hit to the belly: the strike's own way is
+    // the world direction (hitDirectionWs).
+    data.hitDirection = 3;
+    data.hitIntensity = 1;
+    data.hitBodyPart = 4;
+    data.animVariation = 0;
+    data.hitSource = 0;
+    data.hitDirectionWs = way;
+    data.initialRotationDuration = 0.1;
+    if TandemReactionsSync.PlayAction(npc, data) {
+      TandemReactionsSync.Started(npc, data, 7, null, way);
+    }
+  }
+
+  // A reaction's animation action, as the AI's tasks launch it, and its
+  // feature (false: the body has no action to launch).
+  public static func PlayAction(body: ref<NPCPuppet>, data: ref<AnimFeature_HitReactionsData>) -> Bool {
+    let component = body.GetHitReactionComponent();
+    let action = IsDefined(component) ? component.GetHitReactionProxyAction() : null;
+    if IsDefined(action) {
+      action.Stop();
+      action.Setup(data);
+      action.Launch();
+    }
+    AnimationControllerComponent.ApplyFeatureToReplicate(body, n"hit", data);
+    return IsDefined(action);
+  }
+
   // ---- every game: the same on our proxies ----
 
   public func Tick(now: Float, system: ref<TandemSystem>) -> Void {
@@ -282,15 +328,7 @@ public class TandemReactionsSync {
         AnimationControllerComponent.ApplyFeatureToReplicate(body, n"hit", data);
         AnimationControllerComponent.PushEventToReplicate(body, type == 8 ? n"PlayBlock" : n"PlayParry");
       } else {
-        // The reaction's animation action, as the AI's tasks launch it.
-        let component = body.GetHitReactionComponent();
-        let action = IsDefined(component) ? component.GetHitReactionProxyAction() : null;
-        if IsDefined(action) {
-          action.Stop();
-          action.Setup(data);
-          action.Launch();
-        }
-        AnimationControllerComponent.ApplyFeatureToReplicate(body, n"hit", data);
+        TandemReactionsSync.PlayAction(body, data);
         if type == 7 {
           ArrayPush(this.m_played, reaction.npc);
           ArrayPush(this.m_playedAt, this.Now());

@@ -228,7 +228,12 @@ public class TandemScenes {
     let ours = IsDefined(scenes) && scenes.IsEntityInScene(player.GetEntityID());
     let playing = this.m_test || ours || tier >= 3;
     // Chats and one-to-one scenes are the host's own, whatever their tier.
-    let ownOnly = isPrivate || (playing && !this.m_test && TandemStory.SceneClass() >= 2);
+    let kind = playing && !this.m_test && !isPrivate ? TandemStory.SceneClass() : 0;
+    let ownOnly = isPrivate || kind >= 2;
+    // Its class not known yet (0): core's scene::Stage holds it off a few
+    // seconds at most (kClassWaitUs), a minor conversation never staged as
+    // the story's meanwhile, then catches the guests up.
+    let pending = playing && !this.m_test && !isPrivate && kind == 0;
     let actors: array<Uint32>;
     let bodies: array<ref<GameObject>>;
     if playing && !ownOnly && IsDefined(npcs) {
@@ -263,7 +268,7 @@ public class TandemScenes {
       ArrayClear(this.m_propSeen);
     }
     let rate = IsDefined(scenes) && scenes.IsFastForwardingActive(scnFastForwardMode.Default) ? 4.0 : 1.0;
-    let play = TandemStory.SceneSample(playing, ownOnly, tier, rate, held, at.X, at.Y, at.Z, Deg2Rad(player.GetWorldYaw()));
+    let play = TandemStory.SceneSample(playing, ownOnly, pending, tier, rate, held, at.X, at.Y, at.Z, Deg2Rad(player.GetWorldYaw()));
     if play != this.m_play {
       if play != 0 {
         TandemNative.Log(s"scene: our scene plays for the guests (play \(play), \(ArraySize(actors)) actor(s), tier \(tier))");

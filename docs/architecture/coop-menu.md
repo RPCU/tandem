@@ -141,8 +141,11 @@ yet run in game**).
   - arriving inside a host's quest interior relies on the prefab mirror
     (`story.md`) loading it first; a Phantom Liberty start (`ep1_standalone`,
     Songbird's holocall) is not tried.
-    To see in game: scenarios `coop-new-host`, `coop-new-guest` (by hand: the
-    character creation), `coop-arrive`, `coop-arrive-load`, `coop-code`
+    To see in game: scenarios `coop-new-host`, `coop-new-guest` (unattended:
+    each New Game page taken with the game's defaults by its own controller,
+    `coop newv next`, `NewGameTest.reds`, research §13.446: the base game,
+    normal, Nomad, male, the preset, the lifepath's attributes; they spend
+    the game), `coop-arrive`, `coop-arrive-load`, `coop-code`
     (through the harness's own relay: testing.md, `relay_here`).
 - **Level gap**: a level-1 guest beside a veteran host: progression.md,
   "Levels" (`level_gap`).
@@ -237,8 +240,12 @@ convert.
   thread, `Runtime::ProbeAddress`) while a save is picked; picking one
   loads it only once the probe answered: "No game answers at ADDRESS…"
   (`Popup-AddressUnreachable`, probed again) or "Still waiting for an
-  answer…" (`Popup-AddressChecking`) instead; a recent address host picked
-  before its probe came back gets the same check (not run in game). The
+  answer…" (`Popup-AddressChecking`) instead; a recent host picked by its
+  address gets the same check, and is probed at once if no answer is known
+  (one with an ID the relay did not vouch for is never in the list's
+  probes; one by address alone may wait there behind older hosts): picked
+  as the list opened, its V from last time was refused (coop-remembered-v,
+  2026-12-22). The
   pause menu's joins load nothing before the host answers. Scenario `coop-host-id` (the harness's
   own relay, `relay_here`; the mock player's `--host-key`,
   `--host-invite`).
@@ -305,7 +312,7 @@ convert.
   `coop-remembered-v` (a join notes our V; the next V page offers it first;
   the save offer on leaving), `coop-join-errors` (no host at an address,
   a code without a relay, through the harness's relay a code nobody has);
-  `coop-new-host` and `coop-new-guest` (by hand: character creation) check
+  `coop-new-host` and `coop-new-guest` (the pages by `coop newv next`) check
   the campaign mark and the V noted. `coop campaign next` loads the next
   world as one whose save says co-op campaign, `coop campaign
 mark|unmark` (in game), `coop continue` (main menu: the game's own

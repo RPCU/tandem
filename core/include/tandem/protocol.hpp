@@ -3680,7 +3680,7 @@ HitTaken Snapped(HitTaken hit);
 inline constexpr std::uint8_t kDegradedChosen = 1; // the player's own tandem.ini switch
 inline constexpr std::uint8_t kDegradedCore = 2;   // co-op cannot be right without it
 inline constexpr std::uint8_t kDegradedFlags = 3;
-inline constexpr std::size_t kMaxDegraded = 64;
+inline constexpr std::size_t kMaxDegraded = 96;
 inline constexpr std::size_t kMaxDegradedId = 32;
 struct DegradedEntry {
   std::string id; // degraded::Catalogue()'s, or one a newer build knows

@@ -14,6 +14,12 @@ public class TandemWorld {
   // the game time minus this), and whether the host's weather is on (the
   // game's own weather cycle is off while it is).
   private let m_timeOffset: Int32;
+  // Guest: the real time of our last look at the host's world (a gap over
+  // 3 s: our ticks stopped, a loading screen or a hitch).
+  private let m_lastFollowReal: Float;
+  // Guest: our ticks stood (a loading screen) since the host's last time we
+  // used: the next one sets our clock to the second, looked for every tick.
+  private let m_exactNext: Bool;
   private let m_weatherSet: Bool;
   // Guest: when we last set the host's weather, and how often our weather
   // left it on its own since (another mod changing it here: WeatherSwitcher).
@@ -29,7 +35,7 @@ public class TandemWorld {
   }
 
   public func Tick(now: Float) -> Void {
-    if now - this.m_lastCheck < 2.0 {
+    if now - this.m_lastCheck < 2.0 && !this.m_exactNext {
       return;
     }
     this.m_lastCheck = now;
@@ -82,20 +88,40 @@ public class TandemWorld {
   }
 
   // Guest: the host's clock when ours is more than a minute off (a set every
-  // time would restart lighting blends), the host's weather blended in. The
+  // time would restart lighting blends), to the second after a loading
+  // screen, the host's weather blended in. The
   // weather is the host's alone: when ours leaves it with no change of the
   // host's (another mod set ours: WeatherSwitcher, a console command), it is
   // set back at once, above the usual priority, and the player is told once.
   private func Follow(now: Float) -> Void {
     let changes = TandemNative.HostWorldChanges();
+    // A host's time that came while our ticks stood (a loading screen: our
+    // clock stopped, the host's ran on) is as old as the stop, up to 80
+    // game seconds for a 10 s screen: set to it, our clock stayed that far
+    // behind, under the minute that moves it (pair-world, 2026-12-22: 63 s
+    // apart, set to a time sent before the partner's 11.5 s screen). The
+    // next one (every 10 s) is used instead, and to the second: our clock
+    // is behind by the whole screen, and a set just after one is not seen
+    // (looked for every tick until it comes, a frame old, not two seconds).
+    let real = TandemClock.Real(this.m_game);
+    let waited = this.m_lastFollowReal > 0.0 && real - this.m_lastFollowReal > 3.0;
+    this.m_lastFollowReal = real;
+    if waited {
+      this.m_exactNext = true;
+    }
     if changes == 0 {
       return;
     }
     let fresh = changes != this.m_applied;
     this.m_applied = changes;
-    if fresh {
+    if fresh && waited {
+      TandemNative.LogDebug(s"world: the host's time \(TandemNative.HostGameTime()) s came while our ticks stood (a loading screen): its next is used");
+    }
+    if fresh && !waited {
       let host = TandemNative.HostGameTime();
       let ours = TandemWorld.GameSeconds(this.m_game);
+      let bar = this.m_exactNext ? 5 : 60;
+      this.m_exactNext = false;
       // Our bed moved our clock and the others are asked (Activities.reds):
       // it stays until they answer.
       let activities = TandemActivities.Of(this.m_game);
@@ -103,10 +129,10 @@ public class TandemWorld {
       if held && IsDefined(activities) && activities.UndoesSkip(host) {
         TandemNative.Log(s"world: the host's time \(host) s is from before our shared skip: left");
       }
-      if host >= 0 && Abs(host - ours) > 60 && !held {
+      if host >= 0 && Abs(host - ours) > bar && !held {
         GameInstance.GetTimeSystem(this.m_game).SetGameTimeBySeconds(host);
         this.m_timeOffset += host - ours;
-        TandemNative.Log(s"world: time set to the host's (\(host) s, was \(ours) s)");
+        TandemNative.Log(s"world: time set to the host's (\(host) s, was \(ours) s)\(bar < 60 ? " after our loading screen" : "")");
       }
       // The rain's wetness, the host's: our weather system carries on from
       // it (core weather::SetsWetness decides, the native logs at debug).
@@ -168,6 +194,8 @@ public class TandemWorld {
       this.m_timeOffset = 0;
     }
     this.m_applied = 0;
+    this.m_lastFollowReal = 0.0;
+    this.m_exactNext = false;
     this.m_hostWeather = n"";
     this.m_overrides = 0;
     this.m_overrideSaid = false;

@@ -47,6 +47,13 @@ type Options struct {
 	// before that is lost (stealth's crouch did nothing, 2026-11-21). For a
 	// uinput pad; keys and mouse never make `pad` 1.
 	WakePad bool
+	// WakeKeys: for keys and a mouse, the same nudge until it turns the
+	// view: the game takes input (none turned it in 10 s: a warning, the
+	// run goes on). After a teleport's loading screen it
+	// takes none until about a second after the landing (its HUD back),
+	// and a key pressed before then never counts as held: the walk after
+	// it never moved V (pair-vendors-apart 2026-12-22).
+	WakeKeys bool
 }
 
 // Result is how a run ended.
@@ -96,7 +103,7 @@ type runner struct {
 	lookSign  [2]float64
 	steerSign float64
 
-	padAwake bool // the game took the pad's input (WakePad)
+	padAwake bool // the game took the pad's input (WakePad, WakeKeys)
 }
 
 // Run plays a routine. It always leaves the pad at rest and the plugin's
@@ -324,10 +331,14 @@ func usesPad(kind Kind) bool {
 // field: the turn alone), for at most 5 s. The pad's own last-used flag can
 // be left over from an earlier pad: the turn says this one is read.
 func (r *runner) wake() error {
-	if r.padAwake || !r.opt.WakePad {
+	if r.padAwake || !(r.opt.WakePad || r.opt.WakeKeys) {
 		return nil
 	}
-	limit := r.clock.Now().Add(5 * time.Second)
+	wait := 5 * time.Second
+	if !r.opt.WakePad {
+		wait = 10 * time.Second
+	}
+	limit := r.clock.Now().Add(wait)
 	for nudges := 1; ; nudges++ {
 		fx, fy, ok := r.forward()
 		if err := r.pad.Stick(pad.RightStick, 0.35, 0); err != nil {
@@ -346,9 +357,24 @@ func (r *runner) wake() error {
 			return err
 		}
 		turned := ok && math.Abs(leftOf(fx, fy, gx, gy)) > 0.2*math.Pi/180
-		if turned && (!r.last.Has("pad") || r.last.N("pad") == 1) {
+		if turned && (!r.opt.WakePad || !r.last.Has("pad") || r.last.N("pad") == 1) {
 			r.padAwake = true
-			r.logf("the game reads the pad (after %d nudge(s) of the view)", nudges)
+			if r.opt.WakePad {
+				r.logf("the game reads the pad (after %d nudge(s) of the view)", nudges)
+			} else {
+				r.logf("the game takes input (after %d nudge(s) of the view)", nudges)
+			}
+			return nil
+		}
+		if r.clock.Now().After(limit) && !r.opt.WakePad {
+			// Said, not failed: a view may rightly not turn (a scene's
+			// camera lock, a seat or a workspot, a remote car, a turret, a
+			// choice hub); the routine's own steps fail if the game really
+			// takes nothing.
+			r.padAwake = true
+			warning := fmt.Sprintf("the game took no input in %.0f s (%d nudges of the view, none turned it): a loading screen, a menu, a locked view, or the display not the game's", wait.Seconds(), nudges)
+			r.warnings = append(r.warnings, warning)
+			r.logf("WARN %s", warning)
 			return nil
 		}
 		if r.clock.Now().After(limit) {

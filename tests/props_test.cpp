@@ -256,6 +256,28 @@ TEST_CASE("one game speaks for a moving prop: the first word, until 2 s after it
   CHECK_FALSE(speakers.Of(bin, 4'200'000).has_value());
 }
 
+TEST_CASE("where a push went answers it for 4 s, a player gone forgotten, bounded") {
+  props::Routed routed;
+  const props::Key bin{kBin, 1}, cone{kCone, 0};
+  routed.Note(bin, 2, 1, 1'000'000);
+  routed.Note(cone, 2, 3, 1'000'000);
+  CHECK(routed.To(bin, 2, 4'900'000) == std::optional<proto::PlayerId>{1});
+  // Another pusher's push on it went nowhere noted; past kRoutedUs, nor this.
+  CHECK_FALSE(routed.To(bin, 3, 1'500'000).has_value());
+  CHECK_FALSE(routed.To(bin, 2, 1'000'000 + props::kRoutedUs + 1).has_value());
+  // Answered: gone; the game it went to left: its routes go.
+  routed.Answered(bin, 2);
+  CHECK_FALSE(routed.To(bin, 2, 1'500'000).has_value());
+  routed.Forget(3);
+  CHECK_FALSE(routed.To(cone, 2, 1'500'000).has_value());
+  for (std::uint64_t i = 0; i < props::kMaxRouted + 10; ++i)
+    routed.Note({kBin + i, 0}, 2, 1, 2'000'000 + i);
+  CHECK(routed.Size() == props::kMaxRouted);
+  CHECK_FALSE(routed.To({kBin, 0}, 2, 2'000'500).has_value());
+  CHECK(routed.To({kBin + props::kMaxRouted + 9, 0}, 2, 2'000'500) ==
+        std::optional<proto::PlayerId>{1});
+}
+
 TEST_CASE("the record of rests: the newest rest of each prop, bounded, its digest the same for "
           "the same rests") {
   props::Record host, guest;
@@ -708,6 +730,34 @@ TEST_CASE("a push the prop's game cannot give is answered: broken there, or not 
   s->For(100ms);
   CHECK(s->h.refused.empty());
   CHECK(s->ga.refused.size() == 2);
+}
+
+TEST_CASE("a refusal by the game a push went to reaches the pusher once its V parted from there") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 3);
+  REQUIRE(s->Until([&] { return s->a->AreaOwner(s->a->You()) == s->host->You(); }));
+  // a's V touched a prop of the host's area as it parted; the host's script
+  // refused it (no body there) once a's area was its own, and the refusal
+  // was dropped: a put the prop back 2 s later (pair-listen-far 2026-12-22).
+  s->a->SendPropPush({.entity = kCone, .part = 1, .velocity = {0.f, 1.f, 0.f}});
+  REQUIRE(s->Until([&] { return s->h.pushed.size() == 1; }));
+  Place(*s->a, 1000);
+  REQUIRE(s->Until([&] { return s->host->AreaOwner(s->a->You()) == s->a->You(); }));
+  s->host->SendPropRefused(
+      {.player = s->a->You(), .entity = kCone, .part = 1, .reason = proto::PropRefusal::Absent});
+  REQUIRE(s->Until([&] { return s->ga.refused.size() == 1; }));
+  CHECK(s->ga.refused[0].owner == s->host->You());
+  CHECK(s->ga.refused[0].reason == proto::PropRefusal::Absent);
+  // a's to say: its states on that part pass, its area or not.
+  auto part = Entry(kCone, 1000.f);
+  part.part = 1;
+  CHECK(s->a->SendPropStates({.props = {part}}));
+  // Answered once: the same refusal again answers nothing.
+  const auto refused = s->host->PropsRefused();
+  s->host->SendPropRefused(
+      {.player = s->a->You(), .entity = kCone, .part = 1, .reason = proto::PropRefusal::Absent});
+  CHECK(s->host->PropsRefused() == refused + 1);
 }
 
 TEST_CASE("a push the prop's game took no word of in time is answered late: the pusher's to say") {

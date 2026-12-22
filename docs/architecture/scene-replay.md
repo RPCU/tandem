@@ -162,6 +162,15 @@ lipsync`, "its scene is not known here").
   The name stays the play's: a sample with none goes on with it, a play
   with none takes the first one seen (a change, same play); only another
   name is another play.
+  A scene whose class is not known yet (`HostSample::classPending`,
+  `Scenes.reds`: the classifier names no scene, a conversation's first
+  node can come seconds after it holds V) is held off up to 2.5 s
+  (`scene::kClassWaitUs`), its lines held with it, then announced as
+  begun at its first sample: the guest starts it that many seconds in and
+  seeks into a line still running. A scene classified before in the
+  game's run is known at once. Viktor's conversation was staged to a guest
+  as the host's story scene for its first 2.4 s (pair-listen-host
+  2026-12-22).
 - **Private scenes are never announced**: when the story script holds the
   scene private (`kStoryPrivate`), or its class says so at any tier
   (`TandemStory.SceneClass() >= 2`), the stage gets `isPrivate`: no state,
@@ -865,7 +874,10 @@ river, kerry, meredith, prostitute`, a word of the actor's name
   casts as its performer: under that proxy's NPC, `TandemNpcs.NpcOfTwin`,
   its lines too, read before the proxies), handed to
   `listen::Stage`, which keeps those within 12 m of our V
-  (`listen::kActorMetres`), stages it and says what changed. Each line our
+  (`listen::kActorMetres`), stages it and says what changed. Its name is
+  kept as the story stage's is (§3): a conversation waiting on its hub
+  runs no node, and 3 s on was another play, unnamed, then itself again
+  (pair-listen-host, 2026-12-22). Each line our
   own subtitle board shows while it is on (types 1, 4, 8, 9), by our V or
   an actor of it, becomes a `ListenLine` (`Stage::Line`); its hide before
   its end a cut. A line by an NPC the scene system holds within 40 m

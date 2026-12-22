@@ -141,6 +141,18 @@ crouch, 2026-11-21; not yet run in game since). The simulator models it
 0.5 s hold of it when the tap did nothing (the locomotion takes
 `ToggleCrouch` tapped or held, `final.reds:282129`).
 
+With keys and a mouse (`--pad keys`) the same nudge runs before the first
+pad step until it turns the view, for at most 10 s (`the game takes
+input`; else a WARN `the game took no input` and the run goes on: a view
+may rightly not turn, a scene's camera lock, a seat, a turret, a choice
+hub, and the routine's own steps fail if nothing is taken): after a teleport's loading screen
+the game takes none until about a second after the landing (its HUD
+back), and a key pressed before then never counts as held, so the walk
+that followed never moved V (pair-vendors-apart 2026-12-22). A `walk`
+with no progress for 2.5 s lets go of the stick, pushes it again (a new
+press) and jumps; the third such try without progress fails. The
+simulator models both (`DeafUntil`, `PressesLost`).
+
 By default each `run` makes its pad and removes it. `serve`
 (`tools/game.sh pilot start`) is for a game that only takes a pad it saw
 when it launched: it holds the pad from before the game starts, plays the
@@ -303,8 +315,15 @@ too), and `tandem-pilot` knows an instance by its folder
   Steam's Big Picture or another instance, whatever has the focus; the
   pilot refuses a game drawn on the desktop's own display
   (`INSTANCE_DISPLAY=window`). It cannot steer by the triggers' travel:
-  drive with `act autodrive`. `tandem-pilot release` (run by
-  `pilot stop`) lets go of every key there, for a pilot killed outright.
+  drive with `act autodrive`. Every end of a run (and a closed device:
+  `serve`'s end, a second signal) asks the display which of its keys are
+  still down (`QueryKeymap`) and lets go of them, whatever its own map
+  says: `WARN still down at the run's end, let go: w (display)`.
+  `tandem-pilot release` lets go of what the display holds, and says it
+  (`pilot: still down on display :N, let go: …`), for a pilot killed
+  outright: `pilot stop` runs it, and so does every test reset on an
+  instance no pilot runs on (a held W kept V walking north after each
+  teleport of the next two scenarios, pair-marker-distance 2026-12-22).
 - **Or its own pad** (`--pad uinput`): instance.sh gives each instance a
   USB product id of its own (`pad = 0x02d1` in `.tandem-instance`, the
   first free of `02d1 02dd 02ea 0b12 028f`, or `INSTANCE_PAD`) and starts

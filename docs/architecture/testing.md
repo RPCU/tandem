@@ -483,6 +483,18 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   coop-campaign-open's second load waited there, sweep 2026-12-16). The
   12 s is `[unknown]`: not yet run in game.
 
+- **A new game, unattended** (`coop-new-host`, `coop-new-guest`): after
+  the co-op menu's pick, `new_game` takes each New Game page with the
+  game's defaults through its own controller (`coop newv next`,
+  `scripts/tandem/NewGameTest.reds`, on a test game only: `saves = off`;
+  `DIFFICULTY`, `LIFEPATH`, `BODY` pick others), no key; `answer_choices REGEX SECS [CMD…]` takes the first option of
+  any dialogue choice up (`test choice`, then F) until the line comes,
+  asking CMD again each round when given: a lifepath's opening scene may
+  hold the new V, and a call of our own world's quests holds the save
+  (`exit-owed`). Both spend the game; saves =
+  off keeps the instance's save as it was (the system's `IsSavingLocked`
+  answers from the new world's first moment). Not yet run in game.
+
 - **Order** (`--list` prints it): the two games' ones after the others,
   then grouped by `ensure` line, role and
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,
@@ -999,6 +1011,8 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   `--outage-every S --outage-for S`), the shaper alone, its counters every
   10 s (`proof-loss-cover`; `PARTNER_JOIN_ADDRESS` has the partner join it). Jitter keeps
   the order; reordering holds a datagram back 30 ms plus the jitter.
+  A stopped mock (SIGTERM) waits for its goodbye to leave the shaper
+  before it exits; `--vanish-at` is the one that vanishes.
   Tests (`tests/shaping_test.cpp`): at 80 ms each way, 60 ms of jitter,
   10% lost, 5% reordered, a walking body is drawn 174 ms behind, never
   backwards, at most 0.06 m a frame (0.05 m is walking), 8 frames of 510

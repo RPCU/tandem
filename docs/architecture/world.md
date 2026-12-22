@@ -9,7 +9,18 @@
   (Codeware's `WeatherSystem.SetWeather`); never, for 20 s, to a host time
   from before a skip both just made (`TandemActivities.UndoesSkip`: the
   host's endpoint sent its pre-skip `World` again behind the host's own
-  loading screen and set the partner back 3 h, pair-world 2026-11-29). Verified 2026-11-18 with the game
+  loading screen and set the partner back 3 h, pair-world 2026-11-29);
+  never to one that came while the guest's ticks stood (over 3 s of real
+  time since its last look: a loading screen, its clock stopped while the
+  host's ran on), the next one taken instead: set to it, the guest stayed
+  as far behind as the screen was long, under the minute (pair-world
+  2026-12-22: 63 game s apart after an 11.5 s screen). After its ticks
+  stood the guest looks every tick for the host's next time and sets its
+  clock to it when more than 5 game s off (`world: time set to the host's
+(…) after our loading screen`): a set just after a screen is not seen.
+  The guest's own slow
+  motions (a time bubble, its perks) slow its clock alone: it is set again
+  once that adds up to a minute. Verified 2026-11-18 with the game
   as a guest of `tandem-peer host --time 06:30 --weather 24h_weather_rain`;
   on two games, read off both (`compare world`): scenario `pair-world`
   (not yet run in game).
