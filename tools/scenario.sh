@@ -1831,6 +1831,30 @@ pawait() {
   done
   return 1
 }
+# partner_leads SECS: the partner's own world leads where it stands: the last
+# word of its game on it, in its whole log (said on a change only), "run:
+# ours lead here", still so 6 s on (its script reads the lead each 3 s). A
+# wait for the line since a mark missed it when the partner left the host's
+# side before its game had said the host's leads (pair-regroup-seated,
+# 3.4 s after its arrival, 2026-12-22).
+partner_leads() {
+  local start=$SECONDS since_run='' last
+  while ((SECONDS - start < $1)); do
+    last=$(remote "grep -aoE 'openworld: our NCPD activities (run: ours lead here|wait)' '$pdir/$pmark_file' | tail -1" || true)
+    last=${last%$'\r'}
+    if [ "$last" = 'openworld: our NCPD activities run: ours lead here' ]; then
+      [ -n "$since_run" ] || since_run=$SECONDS
+      if ((SECONDS - since_run >= 6)); then
+        echo "  ok (partner): its own world leads where it stands"
+        return 0
+      fi
+    else
+      since_run=''
+    fi
+    sleep 1
+  done
+  fail "the partner's own world does not lead where it stands after $1 s (its last word: ${last:-none})"
+}
 reject_partner() {
   local lines
   psynced

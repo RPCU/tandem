@@ -64,7 +64,7 @@ pick_option() {
 barman='scene 0xcd4694f369eaadd3 wat_kab_foodshop_02'
 pmark
 pat "${BARMAN_OUT:-barman-out}"
-expect_partner 'openworld: our NCPD activities run: ours lead here' 40
+partner_leads 45
 pquery on fact wat_kab_foodshop_02_default_on
 [ "$on" != 0 ] || fail "the barman's default dialogue is off in the partner's save (wat_kab_foodshop_02_default_on = 0): no stool to sit on"
 pcross "${BARMAN_OUT:-barman-out}" "${BARMAN_IN:-barman-in}" barman-out-2 barman-in-2

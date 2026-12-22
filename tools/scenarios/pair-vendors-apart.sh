@@ -165,7 +165,7 @@ walked_in() {
 }
 pmark
 pat "${BARMAN_OUT:-barman-out}"
-expect_partner 'openworld: our NCPD activities run: ours lead here' 40
+partner_leads 45
 if gate_on wat_kab_foodshop_02 "The Kabuki barman"; then
   pcross "${BARMAN_OUT:-barman-out}" "${BARMAN_IN:-barman-in}" barman-out-2 barman-in-2
   walked_in "The barman" "$barman" "${BARMAN_AT:-kabuki-barman}"
