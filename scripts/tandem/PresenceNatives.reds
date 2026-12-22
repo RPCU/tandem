@@ -179,6 +179,12 @@ public native class TandemPresence extends IScriptable {
   public static native func CorpseApart(npc: Uint32, entity: ref<Entity>) -> Float;
   public static native func CorpseDrift(npc: Uint32, entity: ref<Entity>) -> Float;
   public static native func ForgetCorpse(npc: Uint32) -> Void;
+  // Owner: a body whose ragdoll could not be read lies as its copies do
+  // (presence::UnreadLiesAsCopies: its death animation the last reaction it
+  // sent, every copy playing it; not in a vehicle seat); the last death,
+  // ragdoll (7, 6) or ragdoll's end (0) one of our NPCs sent (-1: none).
+  public static native func UnreadLiesAsCopies(npc: Uint32, seated: Bool) -> Bool;
+  public static native func LastDyingReaction(npc: Uint32) -> Int32;
   // How many bodies a body's owner told (-1: none), and an entity's
   // ragdoll has now (-1: none to read): a copy's cut against its owner's.
   public static native func CorpseBodies(npc: Uint32) -> Int32;

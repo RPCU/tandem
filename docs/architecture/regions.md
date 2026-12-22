@@ -392,8 +392,16 @@ and apply, research `engine/presence.md` §13.162).
   ragdoll (`TandemCorpses.Ragdoll`, as a copy: out of its workspot,
   animated though unseen, then `CreateForceRagdollEvent`, asked again each
   second; a ragdoll starts only from a pose the animation system made,
-  research §13.203) and read each second, 10 s at most; one that still
-  cannot be read: `corpse pose` fallback. One
+  research §13.203) and read each second, 10 s at most. One that still
+  cannot be read lies in its death animation's pose: when the last reaction
+  it sent is that death (`presence::UnreadLiesAsCopies`: every copy played
+  the same one, no ragdoll since; the plugin keeps each of our NPCs' last
+  death, ragdoll or ragdoll's end sent) and it sits in no vehicle seat, its
+  copies lie as it does (`corpse: npc N lies in its death animation, never
+ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
+  game since); else the `corpse pose` fallback, naming its last reaction.
+  A body gone before it was read (streamed out, removed) ends with a debug
+  line, no fallback: its copies go with it. One
   read and sent, unreadable since (put to sleep), is no more watched: its
   copies lie as it was sent.
 - **Every other game**: its copy's ragdoll's bodies are set where the

@@ -25,6 +25,7 @@
 #include <cmath>
 #include <format>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -146,6 +147,34 @@ proto::Vec3 Vec(const Red::Vector4 &v) { return {v.X, v.Y, v.Z}; }
 
 template <class T> T Clamped(std::int32_t value, std::int32_t low, std::int32_t high) {
   return static_cast<T>(std::clamp(value, low, high));
+}
+
+// The last death, ragdoll or ragdoll's end each of our NPCs sent
+// (SendNpcReaction, which may run on a job thread: the hit reaction's
+// component or AI task), asked of a body its owner could not read
+// (Corpses.reds Unreadable, presence::UnreadLiesAsCopies); forgotten with
+// its corpse (ForgetCorpse). Bounded: past kMaxDying all are forgotten at
+// once (a body still watched then reads as never told: the fallback).
+constexpr std::size_t kMaxDying = 1024;
+std::mutex g_dyingLock;
+std::map<std::uint32_t, std::uint8_t> g_dying;
+void NoteDying(std::uint32_t npc, std::uint8_t type) {
+  if (type != proto::kReactionDeath && type != proto::kReactionRagdoll &&
+      type != proto::kReactionRagdollEnd)
+    return;
+  std::scoped_lock lock(g_dyingLock);
+  if (g_dying.size() >= kMaxDying && !g_dying.contains(npc))
+    g_dying.clear();
+  g_dying[npc] = type;
+}
+std::int32_t LastDying(std::uint32_t npc) {
+  std::scoped_lock lock(g_dyingLock);
+  const auto found = g_dying.find(npc);
+  return found == g_dying.end() ? -1 : found->second;
+}
+void ForgetDying(std::uint32_t npc) {
+  std::scoped_lock lock(g_dyingLock);
+  g_dying.erase(npc);
 }
 } // namespace
 
@@ -278,6 +307,7 @@ struct TandemPresence : Red::IScriptable {
                               std::int32_t variation, std::int32_t source, std::int32_t stance,
                               std::int32_t moveSpeed, std::int32_t moveDirection, bool turns,
                               float angle, Red::Vector4 way) {
+    NoteDying(npc, Clamped<std::uint8_t>(type, 0, proto::kReactionMax));
     Runtime::Get().SubmitNpcReaction(
         {.npc = npc,
          .by = by,
@@ -577,7 +607,17 @@ struct TandemPresence : Red::IScriptable {
   static void ForgetCorpse(std::uint32_t npc) {
     Runtime::Get().ForgetCorpse(npc);
     SentCorpses().erase(npc);
+    ForgetDying(npc);
   }
+  // Owner: a body whose ragdoll could not be read lies as its copies do
+  // (presence::UnreadLiesAsCopies: its death animation the last reaction it
+  // sent, every copy playing it; not in a vehicle seat).
+  static bool UnreadLiesAsCopies(std::uint32_t npc, bool seated) {
+    return presence::UnreadLiesAsCopies(LastDying(npc), seated);
+  }
+  // Owner: the last death, ragdoll (6, 7) or ragdoll's end (0) one of our
+  // NPCs sent (-1: none), for the log.
+  static std::int32_t LastDyingReaction(std::uint32_t npc) { return LastDying(npc); }
   // Every other game: how many bodies its owner told of it (-1: none told).
   static std::int32_t CorpseBodies(std::uint32_t npc) {
     const auto corpse = Runtime::Get().CorpseOf(npc);
@@ -838,6 +878,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(CorpseApart);
   RTTI_METHOD(CorpseDrift);
   RTTI_METHOD(ForgetCorpse);
+  RTTI_METHOD(UnreadLiesAsCopies);
+  RTTI_METHOD(LastDyingReaction);
   RTTI_METHOD(CorpseBodies);
   RTTI_METHOD(RagdollBodies);
   RTTI_METHOD(Status);
