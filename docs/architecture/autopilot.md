@@ -303,8 +303,15 @@ too), and `tandem-pilot` knows an instance by its folder
   Steam's Big Picture or another instance, whatever has the focus; the
   pilot refuses a game drawn on the desktop's own display
   (`INSTANCE_DISPLAY=window`). It cannot steer by the triggers' travel:
-  drive with `act autodrive`. `tandem-pilot release` (run by
-  `pilot stop`) lets go of every key there, for a pilot killed outright.
+  drive with `act autodrive`. Every end of a run (and a closed device:
+  `serve`'s end, a second signal) asks the display which of its keys are
+  still down (`QueryKeymap`) and lets go of them, whatever its own map
+  says: `WARN still down at the run's end, let go: w (display)`.
+  `tandem-pilot release` lets go of what the display holds, and says it
+  (`pilot: still down on display :N, let go: …`), for a pilot killed
+  outright: `pilot stop` runs it, and so does every test reset on an
+  instance no pilot runs on (a held W kept V walking north after each
+  teleport of the next two scenarios, pair-marker-distance 2026-12-22).
 - **Or its own pad** (`--pad uinput`): instance.sh gives each instance a
   USB product id of its own (`pad = 0x02d1` in `.tandem-instance`, the
   first free of `02d1 02dd 02ea 0b12 028f`, or `INSTANCE_PAD`) and starts
