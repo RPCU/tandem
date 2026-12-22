@@ -137,6 +137,7 @@ add_library(tandem SHARED
   src/engine/turret.cpp
   src/engine/radio_song.cpp
   src/engine/weather.cpp
+  src/engine/journal.cpp
   src/engine/lamps.cpp
   src/engine/dissolve.cpp
   src/engine/scenetest.cpp

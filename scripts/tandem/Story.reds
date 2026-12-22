@@ -1486,6 +1486,14 @@ public class TandemStorySystem extends ScriptableSystem {
     let passes = 0;
     let changed = 1;
     let firstPass = 0;
+    // Each entry written alone where the engine allows it (no climb, no
+    // end: a done quest with an Active objective right under it, as the game
+    // left it, comes back so); else the phases, which cannot make that.
+    if TandemStory.SetsAlone() {
+      firstPass = this.RestoreAlone(hashes, befores);
+      changed = 0;
+      passes = 1;
+    }
     while TandemStory.AnotherPass(changed, passes) {
       this.KeepMoved(hashes, befores);
       changed = 0;
@@ -1505,14 +1513,48 @@ public class TandemStorySystem extends ScriptableSystem {
       let now = this.StateOf(hashes[i]);
       if !this.SameState(now, befores[i]) {
         mismatches += 1;
-        if mismatches <= 5 {
-          this.LogEntry(s"\(what): not as before", hashes[i], befores[i], now);
+        this.LogMismatch(s"\(what): not as before", hashes[i], befores[i], now, mismatches);
+      }
+      i += 1;
+    }
+    TandemNative.Log(s"journal: \(what): \(count) entries put back (\(ArraySize(hashes) - count) moved beside them, \(firstPass) set, \(passes) passes\(TandemStory.SetsAlone() ? ", each alone" : "")), \(mismatches) not as before");
+    return mismatches;
+  }
+
+  // Every entry to its state before, written alone (TandemStory.
+  // SetEntryAlone): a Failed one now Inactive through Active (the engine
+  // refuses Failed there). How many were written.
+  private func RestoreAlone(hashes: array<Uint32>, befores: array<Int32>) -> Int32 {
+    let notify = EnumInt(JournalNotifyOption.DoNotNotify);
+    let written = 0;
+    let i = 0;
+    while i < ArraySize(hashes) {
+      let entry = this.m_journal.GetEntry(hashes[i]);
+      let now = this.StateOf(hashes[i]);
+      if IsDefined(entry) && !this.SameState(now, befores[i]) {
+        let want = befores[i] <= 1 ? 1 : befores[i];
+        if want == 4 && now <= 1 {
+          TandemStory.SetEntryAlone(this.m_journal, entry, 2, notify);
+        }
+        if TandemStory.SetEntryAlone(this.m_journal, entry, want, notify) > 0 {
+          written += 1;
         }
       }
       i += 1;
     }
-    TandemNative.Log(s"journal: \(what): \(count) entries put back (\(ArraySize(hashes) - count) moved beside them, \(firstPass) set, \(passes) passes), \(mismatches) not as before");
-    return mismatches;
+    return written;
+  }
+
+  // One entry not as before, its state at the join beside (-1: not in our
+  // journal then): the first five said, every one at debug.
+  private func LogMismatch(what: String, hash: Uint32, expected: Int32, now: Int32, n: Int32) -> Void {
+    let k = ArrayFindFirst(this.m_baseHashes, hash);
+    let joined = k >= 0 && k < ArraySize(this.m_baseStates) ? this.m_baseStates[k] : -1;
+    if n <= 5 {
+      this.LogEntry(s"\(what) (\(joined) at the join)", hash, expected, now);
+    } else {
+      TandemNative.LogDebug(s"journal: \(what): \(hash) expected \(expected) now \(now), \(joined) at the join");
+    }
   }
 
   // Beside the entries a pass will set, what those changes move (MovedBy)

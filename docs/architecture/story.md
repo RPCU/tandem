@@ -151,7 +151,14 @@ and plan: [`story-coop.md`](story-coop.md).
     then sets every entry that was Active (a Failed one hidden Inactive:
     through Active), then every one that was Inactive, then every finished
     one, deepest first (`story::PutBackStep`), again until a pass changes
-    nothing. A finished quest keeps an Active entry under an Inactive phase
+    nothing. Where the engine allows it (`journal set alone`,
+    `engine/journal.cpp`) each entry is instead written alone, by the
+    game's one-entry setter: a save holds Active phases and objectives
+    directly under done quests, which no order of `ChangeEntryState` calls
+    makes (11 entries on the test guest's save, 2026-12-22); without it
+    such a leave stays locked. Each entry not as before is logged on a line
+    of its own (the first five at info, every one at debug), with its state
+    at the join. A finished quest keeps an Active entry under an Inactive phase
     as the game leaves it: put back parents first, that entry's Active
     climbed through the phase and undid the quest's end, every pass
     (mq014_zen's 01_hook, q003_stout and six others, every leave of the

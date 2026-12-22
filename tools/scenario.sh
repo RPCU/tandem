@@ -2348,38 +2348,42 @@ expect_story_lost() {
   echo "  declared: the guest's story may not be put back at the leave"
 }
 leave_checks() {
-  local role lost lines='journal: restore mismatch|save: stays locked \(our story could not be put back'
+  local role ended='' lost lines='journal: restore mismatch|save: stays locked \(our story could not be put back'
   role=$(sed -n 's/^ensure //p' "$scenario_file" | head -1)
   role=${role%% *}
-  mark
-  [ -z "$partnered" ] || pmark
   if [ -n "$partnered" ] && grep -q '^# needs two games' "$scenario_file"; then
+    pmark
     pgame cmd coop leave >/dev/null 2>&1 || true
+    ended=1
   elif [ "$role" = join ] && peers_running; then
     pkill -x tandem-peer 2>/dev/null || true
-  else
-    return 0
+    ended=1
   fi
-  # The guest's story off (its leave's last line): 12 s at most.
+  # (Ended here: the guest's story off, its leave's last line, 12 s at
+  # most. Ended by the scenario itself, its mock player already gone: read
+  # as it is.)
   for _ in $(seq 1 24); do
+    [ -n "$ended" ] || break
     if [ "$role" = join ]; then
       synced
-      since | has 'story: off' && break
+      probe_since | has 'story: off' && break
     else
       psynced
       psince | has 'story: off' && break
     fi
     sleep 0.5
   done
+  synced
+  [ -z "$partnered" ] || psynced
   [ -z "$story_lost" ] || return 0
   # (Ours since the scenario began: a leave of its own too.)
-  lost=$(probe_since | grep -oE "($lines|journal: leave: not as before: ).*" | head -4 | tr '\n' '|' || true)
+  lost=$(probe_since | grep -oE "($lines|journal: leave: not as before).*" | head -4 | tr '\n' '|' || true)
   [ -z "$lost" ] || fail "our story was not put back at the leave: $lost"
   if [ -n "$partnered" ]; then
-    lost=$(psince | grep -oE "($lines|journal: leave: not as before: ).*" | head -4 | tr '\n' '|' || true)
+    lost=$(psince | grep -oE "($lines|journal: leave: not as before).*" | head -4 | tr '\n' '|' || true)
     [ -z "$lost" ] || fail "the partner's story was not put back at the leave: $lost"
   fi
-  echo "  ok: the session's end put the guest's story back"
+  echo "  ok: no story lost at a leave (ours$([ -z "$partnered" ] || echo ", the partner's"))"
 }
 
 # The last scenario's session ends in the game after its mock player stops:

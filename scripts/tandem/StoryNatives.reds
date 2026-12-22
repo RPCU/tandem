@@ -618,6 +618,10 @@ public native class TandemStory extends IScriptable {
   // a choice's siblings; choice: 1 a phone choice group, 2 a phone choice).
   public static native func PutBackStep(phase: Int32, now: Int32, before: Int32) -> Int32;
   public static native func PutBackPhases() -> Int32;
+  // One journal entry set alone, no climb, no end (engine/journal.cpp; 1
+  // set, 0 refused, -1 not done), and whether the engine allows it here.
+  public static native func SetEntryAlone(journal: ref<JournalManager>, entry: ref<JournalEntry>, state: Int32, notify: Int32) -> Int32;
+  public static native func SetsAlone() -> Bool;
   public static native func MovesOnSet(want: Int32, now: Int32, choice: Int32) -> Int32;
   // What of the host's story is left over: 1, 16 (core/progress.hpp).
   public static native func LeftOver(saveLocked: Bool, frozen: Bool, touched: Int32, ownTracked: Bool, items: Int32, holdCombat: Bool, holdGod: Bool, effects: Int32) -> Int32;
