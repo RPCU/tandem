@@ -1228,6 +1228,11 @@ public class TandemWheelsSync {
 
   // ---- weapons in a vehicle ----
 
+  // (test query weapons) our V's mode as we last said it.
+  public func SentMode() -> Int32 {
+    return this.m_sentMode;
+  }
+
   // (test) 3 s after `wheels draw`: where the draw stands, what vanilla's
   // seat draw reads (DriveDecisions.ToDriverCombatFirearms,
   // EmptyHandsEvents.OnUpdate, TemporaryUnequipDecisions), whether a
