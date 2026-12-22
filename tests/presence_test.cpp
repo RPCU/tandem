@@ -737,3 +737,32 @@ TEST_CASE("corpses: a copy with fewer bodies is matched to its owner's by its jo
   CHECK_FALSE(presence::MatchBodies(Without(owner, {5}), other).has_value());
   CHECK_FALSE(presence::MatchBodies(owner, {}).has_value());
 }
+
+TEST_CASE(
+    "what a message says is played on any frame, what the body's motion shows only with time") {
+  // Heard from messages: a frame with no time since the last (a stall, a
+  // second tick at one instant) still plays them (presence-audio
+  // 2026-12-22: a draw on such a tick was dropped).
+  for (const auto kind : {Kind::Draw, Kind::Holster, Kind::Hurt, Kind::Down, Kind::Up,
+                          Kind::AbilityOn, Kind::AbilityOff})
+    CHECK_FALSE(presence::FromMotion(kind));
+  // Heard from the body's motion: only with time.
+  for (const auto kind :
+       {Kind::Step, Kind::Jump, Kind::Land, Kind::Climb, Kind::Vault, Kind::Dash, Kind::SlideEnd,
+        Kind::WaterEnter, Kind::WaterExit, Kind::Dive, Kind::Surface, Kind::Stroke})
+    CHECK(presence::FromMotion(kind));
+}
+
+TEST_CASE("a draw soon after a holster is heard, on a frame of no time too") {
+  Observer seen;
+  seen.Held(0x1234);
+  seen.Health(100);
+  CHECK(seen.Take().empty());
+  seen.Held(0);
+  seen.Held(0x1234);
+  const auto events = seen.Take();
+  REQUIRE(events.size() == 2);
+  CHECK(events[0].kind == Kind::Holster);
+  CHECK(events[1].kind == Kind::Draw);
+  CHECK_FALSE(presence::FromMotion(events[1].kind));
+}

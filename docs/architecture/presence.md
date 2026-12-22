@@ -27,7 +27,10 @@ person must still see or hear.
   draws and holsters from `Held`; pain from a fall of `Presence`'s health;
   going down from `Vitals`; time abilities from `TimeEffect`; swimming (in
   and out of the water, under and back up, each stroke) from
-  `PlayerState`'s swimming state. None of it costs a byte.
+  `PlayerState`'s swimming state. None of it costs a byte. What the body's
+  motion shows plays only on a frame with time since the last; what a
+  message says (draw, holster, pain, down, up, an ability) on any
+  (`presence::FromMotion`): a draw on a frame after a stall was dropped.
 - **Sent: only what the receiver cannot know.** Four messages, appended
   to the protocol with no version bump:
 

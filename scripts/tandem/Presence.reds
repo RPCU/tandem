@@ -587,7 +587,14 @@ public class TandemPresenceSync {
         // Seated (a car, a train): the body is carried, it does not walk.
         let walked = VehicleComponent.IsMountedToVehicle(this.m_game, body) ? -1.0 : dt;
         for event in TandemPresence.Observe(player, body.GetWorldPosition(), walked) {
-          if !silent && dt > 0.0 {
+          // Motion's only on a frame with time since the last; a message's
+          // (a draw, a holster, pain) on any: a draw heard on a tick with
+          // none was dropped (presence-audio 2026-12-22, presence::FromMotion).
+          let motion = TandemPresence.FromMotion(event.kind);
+          if !silent && (dt > 0.0 || !motion) {
+            if dt <= 0.0 {
+              this.Once(n"untimed", s"presence: player \(player)'s event \(event.kind) heard on a tick with no time since the last (a stall or a second tick at one instant): played all the same (said once)");
+            }
             this.Play(heard, body, event, now);
           } else if event.kind >= 15 && event.kind <= 18 {
             // Unheard, its water still follows it: no loop left on a body
