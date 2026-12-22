@@ -1094,16 +1094,39 @@ bool SameState(std::int32_t now, std::int32_t before) {
   return now <= 1 ? before <= 1 : now == before;
 }
 
-std::int32_t PutBackTo(std::int32_t now, std::int32_t before) {
-  if (now < 0 || SameState(now, before))
-    return -1;
-  return before <= 1 ? 1 : before;
-}
-
-bool ThroughActive(std::int32_t want, std::int32_t now) { return want == 4 && now <= 1; }
-
 bool AnotherPass(std::int32_t changed, std::int32_t passes) {
   return changed > 0 && passes < kPasses;
+}
+
+std::int32_t PutBackStep(std::int32_t phase, std::int32_t now, std::int32_t before) {
+  if (now < 0)
+    return -1;
+  switch (phase) {
+  case 1:
+    return (before == 2 && now != 2) || (before == 4 && now <= 1) ? 2 : -1;
+  case 2:
+    return before <= 1 && now > 1 ? 1 : -1;
+  case 3:
+    return before >= 3 && now != before ? before : -1;
+  default:
+    return -1;
+  }
+}
+
+std::int32_t MovesOnSet(std::int32_t want, std::int32_t now, std::int32_t choice) {
+  if (want == now)
+    return 0;
+  std::int32_t moves = 0;
+  if (want == 2) {
+    moves |= kMovesAncestors;
+    if (choice == kChoiceGroup)
+      moves |= kMovesChoices;
+  }
+  if (want >= 3)
+    moves |= kMovesActiveBelow;
+  if (want == 3 && choice == kChoiceEntry)
+    moves |= kMovesSiblings;
+  return moves;
 }
 
 std::int32_t LeftOver(bool saveLocked, bool frozen, std::int32_t touched, bool ownTracked,

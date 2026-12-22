@@ -79,6 +79,9 @@
 #   allow_fallback ID      ID may be in it (a fallback this scenario takes on
 #                          purpose, or cannot rule out), and the game may
 #                          tell the mock player so
+#   expect_story_lost      the guest's story may not be put back at the
+#                          session's end (leave_checks: any other scenario
+#                          fails on it)
 # A game this scenario changes past what a test reset puts back ("# spends
 # the game" in its header): restarted by the next ensure; tools/sweep.sh
 # runs it last in its group.
@@ -2331,6 +2334,54 @@ partner_checks() {
   echo "  ok: nothing degraded on the partner that was not declared"
 }
 
+# A guest's leave puts its story back exactly (story.md, "Saves"). The
+# session ends inside the scenario, after its other checks (the mock player
+# stopped when our game joined it, the partner's coop leave in a two-game
+# one), and the guest's log is read for a story not put back: any scenario
+# that does not declare expect_story_lost fails on it, on either game.
+# Before, both leaves came after the verdict (the next scenario's teardown,
+# the partner's coop leave), and the next repair restarted a game left
+# locked: every guest leave of the 2026-12-22 sweeps lost its story unseen.
+story_lost=''
+expect_story_lost() {
+  story_lost=1
+  echo "  declared: the guest's story may not be put back at the leave"
+}
+leave_checks() {
+  local role lost lines='journal: restore mismatch|save: stays locked \(our story could not be put back'
+  role=$(sed -n 's/^ensure //p' "$scenario_file" | head -1)
+  role=${role%% *}
+  mark
+  [ -z "$partnered" ] || pmark
+  if [ -n "$partnered" ] && grep -q '^# needs two games' "$scenario_file"; then
+    pgame cmd coop leave >/dev/null 2>&1 || true
+  elif [ "$role" = join ] && peers_running; then
+    pkill -x tandem-peer 2>/dev/null || true
+  else
+    return 0
+  fi
+  # The guest's story off (its leave's last line): 12 s at most.
+  for _ in $(seq 1 24); do
+    if [ "$role" = join ]; then
+      synced
+      since | has 'story: off' && break
+    else
+      psynced
+      psince | has 'story: off' && break
+    fi
+    sleep 0.5
+  done
+  [ -z "$story_lost" ] || return 0
+  # (Ours since the scenario began: a leave of its own too.)
+  lost=$(probe_since | grep -oE "($lines|journal: leave: not as before: ).*" | head -4 | tr '\n' '|' || true)
+  [ -z "$lost" ] || fail "our story was not put back at the leave: $lost"
+  if [ -n "$partnered" ]; then
+    lost=$(psince | grep -oE "($lines|journal: leave: not as before: ).*" | head -4 | tr '\n' '|' || true)
+    [ -z "$lost" ] || fail "the partner's story was not put back at the leave: $lost"
+  fi
+  echo "  ok: the session's end put the guest's story back"
+}
+
 # The last scenario's session ends in the game after its mock player stops:
 # "player N left", "marker: player N removed" (host), "session ended",
 # "save: leave cleaning -> solo" (guest). Those lines belong to the last
@@ -2510,6 +2561,7 @@ run() {
     # (placed entry shared: the world's, wherever a community entry of
     # several NPCs is near, as at the test field: Npcs.reds, regions.md.)
     degraded_expected=() degraded_allowed=('look not received' 'stand-in look' 'placed entry shared')
+    story_lost=''
     # shellcheck source=/dev/null
     source "$file"
     # What the mock player heard broke no protocol or authority rule.
@@ -2518,6 +2570,8 @@ run() {
     # And the game ran on no lesser path the scenario did not declare.
     no_silent_fallback
     partner_checks
+    # The session ends here: the guest's story back as it was.
+    leave_checks
   )
   status=$?
   set -e

@@ -1371,9 +1371,82 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_unknownEntries += 1;
       return false;
     }
+    // What else this change moves, as it was first (its ancestors, its
+    // Active descendants: MovedBy), then the entry: the leave puts them
+    // back too (an ancestor activated here was never put back, nor counted).
+    for moved in this.MovedBy(entry, state) {
+      this.Touch(Cast<Uint32>(this.m_journal.GetEntryHash(moved)), moved);
+    }
     this.Touch(hash, entry);
     this.m_journal.ChangeEntryStateByHash(hash, IntEnum<gameJournalEntryState>(state), notify ? JournalNotifyOption.Notify : JournalNotifyOption.DoNotNotify);
     return true;
+  }
+
+  // The entries one change to `want` moves beside its own (engine story.md
+  // §13.99; story::MovesOnSet): its ancestors top down (Active climbs
+  // them), its Active descendants through Active children (Succeeded and
+  // Failed end them), a phone choice group's choices, a choice's siblings.
+  private func MovedBy(entry: wref<JournalEntry>, want: Int32) -> array<wref<JournalEntry>> {
+    let moved: array<wref<JournalEntry>>;
+    let choice = 0;
+    if IsDefined(entry as JournalPhoneChoiceGroup) {
+      choice = 1;
+    } else if IsDefined(entry as JournalPhoneChoiceEntry) {
+      choice = 2;
+    }
+    let moves = TandemStory.MovesOnSet(want, EnumInt(this.m_journal.GetEntryState(entry)), choice);
+    if (moves & 1) != 0 {
+      let up: array<wref<JournalEntry>>;
+      let parent = this.m_journal.GetParentEntry(entry);
+      while IsDefined(parent) && ArraySize(up) < 16 {
+        ArrayInsert(up, 0, parent);
+        parent = this.m_journal.GetParentEntry(parent);
+      }
+      for one in up {
+        ArrayPush(moved, one);
+      }
+    }
+    if (moves & 2) != 0 {
+      this.ActiveBelow(entry, moved, 0);
+    }
+    if (moves & 4) != 0 {
+      this.ChildrenOf(entry, moved);
+    }
+    if (moves & 8) != 0 {
+      this.ChildrenOf(this.m_journal.GetParentEntry(entry), moved);
+    }
+    return moved;
+  }
+
+  // Its Active children, and theirs, as a Succeeded or Failed ends them.
+  private func ActiveBelow(entry: wref<JournalEntry>, out moved: array<wref<JournalEntry>>, depth: Int32) -> Void {
+    if depth >= 12 {
+      return;
+    }
+    let filter: JournalRequestStateFilter;
+    filter.active = true;
+    let children: array<wref<JournalEntry>>;
+    this.m_journal.GetChildren(entry, filter, children);
+    for child in children {
+      ArrayPush(moved, child);
+      this.ActiveBelow(child, moved, depth + 1);
+    }
+  }
+
+  private func ChildrenOf(entry: wref<JournalEntry>, out moved: array<wref<JournalEntry>>) -> Void {
+    if !IsDefined(entry) {
+      return;
+    }
+    let filter: JournalRequestStateFilter;
+    filter.active = true;
+    filter.inactive = true;
+    filter.succeeded = true;
+    filter.failed = true;
+    let children: array<wref<JournalEntry>>;
+    this.m_journal.GetChildren(entry, filter, children);
+    for child in children {
+      ArrayPush(moved, child);
+    }
   }
 
   // An entry's state in our journal (-1: not in our game).
@@ -1392,51 +1465,34 @@ public class TandemStorySystem extends ScriptableSystem {
     return TandemStory.SameState(now, before);
   }
 
-  // One entry back to `before` if it is not (true: it was changed).
-  private func PutBack(hash: Uint32, before: Int32) -> Bool {
-    let now = this.StateOf(hash);
-    let want = TandemStory.PutBackTo(now, before);
-    if want < 0 {
-      return false;
+  // Entries back to their states before the mirror, checked; returns how
+  // many are not as they were. One ChangeEntryStateByHash changes more than
+  // its entry (engine story.md §13.99): so each pass first keeps what its
+  // changes will move (MovedBy: an Inactive phase between a finished quest
+  // and an Active entry below it, climbed through by that entry's Active),
+  // then sets the entries in story::PutBackStep's three phases, the last
+  // deepest first, again until a pass changes nothing; what is left is
+  // logged entry by entry (the first few).
+  private func RestoreEntries(given: array<Uint32>, givenBefore: array<Int32>, what: String) -> Int32 {
+    let hashes: array<Uint32>;
+    let befores: array<Int32>;
+    let i = 0;
+    while i < Min(ArraySize(given), ArraySize(givenBefore)) {
+      ArrayPush(hashes, given[i]);
+      ArrayPush(befores, givenBefore[i]);
+      i += 1;
     }
-    // The engine refuses Failed on an Inactive entry: through Active.
-    if TandemStory.ThroughActive(want, now) {
-      this.m_journal.ChangeEntryStateByHash(hash, gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-    }
-    this.m_journal.ChangeEntryStateByHash(hash, IntEnum<gameJournalEntryState>(want), JournalNotifyOption.DoNotNotify);
-    return true;
-  }
-
-  // Entries back to their states before the mirror (the walk's order:
-  // parents first), checked; returns how many are not as they were.
-  // One ChangeEntryStateByHash changes more than its entry (engine
-  // story.md §13.99): Active activates every ancestor below the root
-  // folder whatever its state, Succeeded and Failed end every Active
-  // descendant alike, a phone reply chosen fails its siblings, and Failed
-  // is refused on an Inactive entry. So the Failed ones go first (through
-  // Active, deepest first, while their parents are still hidden), then
-  // every entry in order, again until a pass changes nothing; what is left
-  // is logged entry by entry (the first few).
-  private func RestoreEntries(hashes: array<Uint32>, befores: array<Int32>, what: String) -> Int32 {
-    let count = Min(ArraySize(hashes), ArraySize(befores));
-    let i = count - 1;
-    while i >= 0 {
-      if befores[i] == 4 {
-        this.PutBack(hashes[i], 4);
-      }
-      i -= 1;
-    }
+    let count = ArraySize(hashes);
     let passes = 0;
     let changed = 1;
     let firstPass = 0;
     while TandemStory.AnotherPass(changed, passes) {
+      this.KeepMoved(hashes, befores);
       changed = 0;
-      i = 0;
-      while i < count {
-        if this.PutBack(hashes[i], befores[i]) {
-          changed += 1;
-        }
-        i += 1;
+      let phase = 1;
+      while phase <= TandemStory.PutBackPhases() {
+        changed += this.RestorePhase(phase, hashes, befores);
+        phase += 1;
       }
       if passes == 0 {
         firstPass = changed;
@@ -1445,7 +1501,7 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     let mismatches = 0;
     i = 0;
-    while i < count {
+    while i < ArraySize(hashes) {
       let now = this.StateOf(hashes[i]);
       if !this.SameState(now, befores[i]) {
         mismatches += 1;
@@ -1455,8 +1511,75 @@ public class TandemStorySystem extends ScriptableSystem {
       }
       i += 1;
     }
-    TandemNative.Log(s"journal: \(what): \(count) entries put back (\(firstPass) set, \(passes) passes), \(mismatches) not as before");
+    TandemNative.Log(s"journal: \(what): \(count) entries put back (\(ArraySize(hashes) - count) moved beside them, \(firstPass) set, \(passes) passes), \(mismatches) not as before");
     return mismatches;
+  }
+
+  // Beside the entries a pass will set, what those changes move (MovedBy)
+  // and is not in the list yet, as it is now.
+  private func KeepMoved(out hashes: array<Uint32>, out befores: array<Int32>) -> Void {
+    let count = ArraySize(hashes);
+    let i = 0;
+    while i < count {
+      let entry = this.m_journal.GetEntry(hashes[i]);
+      let now = this.StateOf(hashes[i]);
+      let want = TandemStory.PutBackStep(1, now, befores[i]);
+      if want < 0 {
+        want = TandemStory.PutBackStep(3, now, befores[i]);
+      }
+      if IsDefined(entry) && want >= 0 {
+        for moved in this.MovedBy(entry, want) {
+          let hash = Cast<Uint32>(this.m_journal.GetEntryHash(moved));
+          if !ArrayContains(hashes, hash) {
+            ArrayPush(hashes, hash);
+            ArrayPush(befores, EnumInt(this.m_journal.GetEntryState(moved)));
+          }
+        }
+      }
+      i += 1;
+    }
+  }
+
+  // One phase of the put-back (story::PutBackStep); the last deepest first.
+  // How many entries it changed.
+  private func RestorePhase(phase: Int32, hashes: array<Uint32>, befores: array<Int32>) -> Int32 {
+    let depths: array<Int32>;
+    let deepest = 0;
+    for hash in hashes {
+      let depth = phase == TandemStory.PutBackPhases() ? this.DepthOf(hash) : 0;
+      ArrayPush(depths, depth);
+      deepest = Max(deepest, depth);
+    }
+    let changed = 0;
+    let depth = deepest;
+    while depth >= 0 {
+      let i = 0;
+      while i < ArraySize(hashes) {
+        let want = depths[i] == depth ? TandemStory.PutBackStep(phase, this.StateOf(hashes[i]), befores[i]) : -1;
+        if want >= 0 {
+          this.m_journal.ChangeEntryStateByHash(hashes[i], IntEnum<gameJournalEntryState>(want), JournalNotifyOption.DoNotNotify);
+          changed += 1;
+        }
+        i += 1;
+      }
+      depth -= 1;
+    }
+    return changed;
+  }
+
+  // How many ancestors an entry has (0: none, or not in our game).
+  private func DepthOf(hash: Uint32) -> Int32 {
+    let depth = 0;
+    let entry = this.m_journal.GetEntry(hash);
+    if !IsDefined(entry) {
+      return 0;
+    }
+    let parent = this.m_journal.GetParentEntry(entry);
+    while IsDefined(parent) && depth < 16 {
+      depth += 1;
+      parent = this.m_journal.GetParentEntry(parent);
+    }
+    return depth;
   }
 
   // One entry that is not as expected, with its class and parent: which of

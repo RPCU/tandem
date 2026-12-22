@@ -2831,14 +2831,15 @@ struct TandemStory : Red::IScriptable {
   static bool SameState(std::int32_t now, std::int32_t before) {
     return story::SameState(now, before);
   }
-  static std::int32_t PutBackTo(std::int32_t now, std::int32_t before) {
-    return story::PutBackTo(now, before);
-  }
-  static bool ThroughActive(std::int32_t want, std::int32_t now) {
-    return story::ThroughActive(want, now);
-  }
   static bool AnotherPass(std::int32_t changed, std::int32_t passes) {
     return story::AnotherPass(changed, passes);
+  }
+  static std::int32_t PutBackStep(std::int32_t phase, std::int32_t now, std::int32_t before) {
+    return story::PutBackStep(phase, now, before);
+  }
+  static std::int32_t PutBackPhases() { return story::kPutBackPhases; }
+  static std::int32_t MovesOnSet(std::int32_t want, std::int32_t now, std::int32_t choice) {
+    return story::MovesOnSet(want, now, choice);
   }
   static std::int32_t LeftOver(bool saveLocked, bool frozen, std::int32_t touched, bool ownTracked,
                                std::int32_t items, bool holdCombat, bool holdGod,
@@ -3220,9 +3221,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(TellNoReturn);
   RTTI_METHOD(NoReturnScenes);
   RTTI_METHOD(SameState);
-  RTTI_METHOD(PutBackTo);
-  RTTI_METHOD(ThroughActive);
   RTTI_METHOD(AnotherPass);
+  RTTI_METHOD(PutBackStep);
+  RTTI_METHOD(PutBackPhases);
+  RTTI_METHOD(MovesOnSet);
   RTTI_METHOD(LeftOver);
   RTTI_METHOD(Recent);
   RTTI_METHOD(OwnRewardKnown);

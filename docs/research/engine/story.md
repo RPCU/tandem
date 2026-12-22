@@ -928,9 +928,13 @@ Inactive 1, Active 2, Succeeded 3, Failed 4). Read with
   (a Succeeded quest goes back to Active), top down. Then
   (`0x140d42168`): a phone choice group's children not Active go Active;
   a meta quest objective's group (slot `+0x240`) others go Inactive.
-- **Succeeded, Failed** (`0x140d4201c`): the entry, then every **Active**
-  descendant, recursively, to the same state; a phone choice chosen
-  (Succeeded) fails the other choices of its group.
+- **Succeeded, Failed** (`0x140d4201c`): the entry, then each **Active**
+  child, and so on down from each child it changed: the recursion goes
+  only through Active children, so an entry that is not Active keeps every
+  descendant as it is (a done quest with an Active entry under an Inactive
+  phase is a state the game makes, and Active on that entry climbs through
+  the phase; read again 2026-12-22); a phone choice chosen (Succeeded)
+  fails the other choices of its group.
 
 So a journal cannot be put back by replaying each entry's old state once:
 the order matters (an Active child reactivates its finished parent; a
