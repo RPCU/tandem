@@ -109,7 +109,10 @@ message changed, no version bump.
   seated body. `VehicleCombat` says which state the V is in (from the
   player state machine's `Vehicle` value: Combat 2, Turret 5,
   DriverCombat 6) and with what, for the others' puppets and for the owner
-  of the vehicle a gunner sits in.
+  of the vehicle a gunner sits in. A V that takes a seat in combat with its
+  gun out is in the seat's combat at once, as vanilla's `EnteringEvents`
+  makes it (`drawnWeapon`). Tests read the mode as a state: `test query
+weapons` (ours as said), `weapons player N` (theirs as heard).
 - **The vehicle's own weapons** (2.0's mounted guns and missiles, the
   Basilisk's cannon). The game tells every shot to the vehicle
   (`VehicleComponent.OnWeaponShootEvent`, a `VehicleMountedWeaponShootEvent`

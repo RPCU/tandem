@@ -31,6 +31,10 @@
 //                         empty) and dual (the game dual wields them: our
 //                         V's state machine's word, a puppet's two paired
 //                         weapons in hand) or single
+//   weapons [player N]    our V's weapons in a vehicle as we last said
+//                         them (VehicleCombat: 0 none, 1 driver, 2 a
+//                         passenger, 3 driver combat just mounted, 4 a
+//                         gunner), or player N's as we last heard them
 //   npc ID health         a shared NPC's health, percent: our own NPC or
 //                         our proxy of it
 //   threat puppet         the largest threat value an NPC we run near our V
@@ -256,6 +260,13 @@ public class TandemTestQuery {
       if IsDefined(holder) {
         value = TandemTestQuery.Held(holder);
       }
+    } else if Equals(what, "weapons") {
+      let wheels = system.Wheels();
+      if Equals(arg, "player") && count > 4 {
+        value = IntToString(TandemWheels.SeatCombatOf(Cast<Uint32>(StringToInt(words[4], 0))));
+      } else if IsDefined(wheels) {
+        value = IntToString(wheels.SentMode());
+      }
     } else if Equals(what, "npc") && count > 4 && Equals(words[4], "health") {
       let npcs = system.Npcs();
       if IsDefined(npcs) {
@@ -376,7 +387,7 @@ public class TandemTestQuery {
       value = "unknown";
     }
     if Equals(value, "unknown") {
-      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
+      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], weapons [player N], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
       return;
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");

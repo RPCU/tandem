@@ -54,8 +54,13 @@ pause 2 # settle: the seat's entry animation ends before the draw (at 0.7 s the 
 await_pvalue pworld = running 15 world
 pcmd wheels draw
 expect_partner 'wheels: draw in seat_[a-z_]+ of vehicle [0-9]+ \(copy of player 1\): no weapons false, no combat false' 5
-expect_partner 'wheels: our weapons in vehicle [0-9]+: mode 2 ' 10
-expect "wheels: player $pid's weapons in vehicle [0-9]+: mode 2 " 10
+# Read as states, each game's own and its view of the other's (test query
+# weapons): a V that took its seat in combat with its gun out is in
+# its seat's combat already (vanilla's EnteringEvents: drawnWeapon), said
+# before the mark (pair-car-gunfight-guest, step4-round1 2026-12-22); and
+# a change said before a mark is how a lost message would hide.
+await_pvalue pmode = 2 10 weapons
+await_value hmode = 2 10 weapons player "$pid"
 # A ganger hostile to the puppets: on the partner's game its copy fights
 # the partner's own V, the one the pilot shoots at.
 cmd npc hostile puppets in sight
@@ -93,8 +98,8 @@ mark
 pmark
 cmd wheels draw
 expect 'wheels: draw in seat_front_left of vehicle [0-9]+ ' 5
-expect 'wheels: our weapons in vehicle [0-9]+: mode 1 ' 10
-expect_partner "wheels: player 1's weapons in vehicle [0-9]+: mode 1 " 10
+await_value mode = 1 10 weapons
+await_pvalue pmode = 1 10 weapons player 1
 # A ganger hostile to our V: ours to run, our V's shots ours to decide.
 # Its spot in sight may be on the street, where traffic can run it down
 # before the pilot starts: it was bumped, ragdolled and dead 4 s after it
