@@ -240,8 +240,12 @@ convert.
   thread, `Runtime::ProbeAddress`) while a save is picked; picking one
   loads it only once the probe answered: "No game answers at ADDRESS…"
   (`Popup-AddressUnreachable`, probed again) or "Still waiting for an
-  answer…" (`Popup-AddressChecking`) instead; a recent address host picked
-  before its probe came back gets the same check (not run in game). The
+  answer…" (`Popup-AddressChecking`) instead; a recent host picked by its
+  address gets the same check, and is probed at once if no answer is known
+  (one with an ID the relay did not vouch for is never in the list's
+  probes; one by address alone may wait there behind older hosts): picked
+  as the list opened, its V from last time was refused (coop-remembered-v,
+  2026-12-22). The
   pause menu's joins load nothing before the host answers. Scenario `coop-host-id` (the harness's
   own relay, `relay_here`; the mock player's `--host-key`,
   `--host-invite`).
