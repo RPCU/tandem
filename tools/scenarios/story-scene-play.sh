@@ -44,6 +44,9 @@ expect_changed "$before" "$after" up
 # runs (2026-11-28: our V still in it 14 s later; §13.180, "Run in game").
 # Said, not asserted either way: what stops a running scene is not found.
 cmd story scene play stop
+# The scene's own clock pause (q101_player) is given back by the stop
+# (research time.md §13.442): the world runs, the next reset is not refused.
+await_value world = running 5 world
 pause 4 # settle: what is noted is our V 4 s after the stop request (in the scene still, or not)
 cmd story scene play state
 pause 1 # settle: the state's answer in before the note (an earlier one would match a wait)

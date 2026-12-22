@@ -695,6 +695,18 @@ public class TandemVendors {
     TandemNative.Log(s"vendor: the shop's screen is up (\(this.m_now - this.m_openedAt) s after we opened one)");
   }
 
+  // The shop's screen, if one is bound, closed as its own close does (its
+  // controller's uninitialize gives back its stop of the world, VendorStash):
+  // `vendor close`, the scene test's stop (SceneTest.reds), a world that
+  // stood still with no menu over it (TandemTime.GiveBackMenuStop).
+  public func CloseScreen() -> Bool {
+    if !IsDefined(this.m_screen) {
+      return false;
+    }
+    this.m_screen.TandemClose();
+    return true;
+  }
+
   public func Unbind(screen: ref<VendorHubMenuGameController>) -> Void {
     if this.m_screen == screen {
       this.m_screen = null;
@@ -823,8 +835,7 @@ public class TandemVendors {
       return;
     }
     if Equals(verb, "close") {
-      if IsDefined(this.m_screen) {
-        this.m_screen.TandemClose();
+      if this.CloseScreen() {
         TandemNative.Log("vendor: shop closed");
       } else {
         TandemNative.Log("vendor: no shop open");
