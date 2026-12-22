@@ -1260,6 +1260,11 @@ public class TandemRaces {
         }
         return;
       }
+      // Not under a screen over our world (Screens.reds): a later tick,
+      // within the placing's 20 s.
+      if !TandemScreens.FreeToMove(this.m_game, false, "the race's grid") {
+        return;
+      }
       let spot = this.SlotAt(this.m_slot);
       let side = this.Right();
       let stand = Vector4(spot.X + side.X * 3.0, spot.Y + side.Y * 3.0, spot.Z + 0.5, 1.0);

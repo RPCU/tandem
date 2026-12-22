@@ -264,6 +264,31 @@ TEST_CASE("story rules: our own fast travel locks and a join of another player")
   CHECK_FALSE(story::JoinHeldBy("None", true));
 }
 
+TEST_CASE("story rules: a move of our V with a screen over our world") {
+  // Nothing up: it goes, urgent or not, whatever close was asked.
+  for (const bool urgent : {false, true}) {
+    CHECK(story::MoveOverScreen(false, false, urgent, -1.f) == story::kMoveGo);
+    CHECK(story::MoveOverScreen(false, false, urgent, 10.f) == story::kMoveGo);
+    // A shop's stop left with no screen: nothing to wait for, given back.
+    CHECK(story::MoveOverScreen(false, true, urgent, -1.f) == story::kMoveClear);
+  }
+  // A screen up, a move that can wait: it waits, as long as the screen
+  // stays (a close asked by another move changes nothing), stop or not.
+  for (const float closing : {-1.f, 0.f, 2.f, 60.f}) {
+    CHECK(story::MoveOverScreen(true, false, false, closing) == story::kMoveWait);
+    CHECK(story::MoveOverScreen(true, true, false, closing) == story::kMoveWait);
+  }
+  // One that cannot: the screen's own close first, then a wait for it...
+  CHECK(story::MoveOverScreen(true, false, true, -1.f) == story::kMoveClose);
+  CHECK(story::MoveOverScreen(true, true, true, -1.f) == story::kMoveClose);
+  CHECK(story::MoveOverScreen(true, false, true, 0.f) == story::kMoveWait);
+  CHECK(story::MoveOverScreen(true, false, true, story::kScreenCloseSeconds - 0.1f) ==
+        story::kMoveWait);
+  // ...and over a screen that refused it, kScreenCloseSeconds on.
+  CHECK(story::MoveOverScreen(true, false, true, story::kScreenCloseSeconds) == story::kMoveForce);
+  CHECK(story::MoveOverScreen(true, true, true, 30.f) == story::kMoveForce);
+}
+
 TEST_CASE("story rules: our V undressed by its quest is private while a scene holds it") {
   for (std::int32_t tier = 2; tier <= 5; ++tier)
     CHECK(story::PrivateUndressed(true, tier));

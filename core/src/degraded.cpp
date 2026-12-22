@@ -371,6 +371,10 @@ constexpr Info kCatalogue[] = {
     {"menu stop left", Degraded, Fallback,
      "a shop's screen left our view without its close and its stop of our world stayed: unset "
      "by hand"},
+    // Screens.reds: a move of our V that cannot wait (a respawn, a scripted
+    // kill, a landing's put-back) over a screen that refused its close.
+    {"screen not closed", Degraded, Fallback,
+     "a move of our V that could not wait went over a screen that did not close"},
 };
 
 std::size_t OrderOf(std::string_view id) {

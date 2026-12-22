@@ -1015,6 +1015,16 @@ bool JoinHeldBy(std::string_view reason, bool storyFrozen) {
   return moment || !storyFrozen;
 }
 
+std::int32_t MoveOverScreen(bool menu, bool stopLeft, bool urgent, float closing) {
+  if (!menu)
+    return stopLeft ? kMoveClear : kMoveGo;
+  if (!urgent)
+    return kMoveWait;
+  if (closing < 0.f)
+    return kMoveClose;
+  return closing < kScreenCloseSeconds ? kMoveWait : kMoveForce;
+}
+
 FreezePhase OwnerBelow(std::int32_t world, std::int32_t activity, std::int32_t gig,
                        std::int32_t characters, std::int32_t quest) {
   if (world >= 0 && world > quest)

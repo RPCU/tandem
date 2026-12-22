@@ -168,6 +168,39 @@ fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
   - Not held: moves onto navmesh found near V (a scene's watching spot,
     its keep-out step, the watch's carry, a ripperdoc's floor), and seat
     and car placements, where the ground is already streamed.
+- **Screens over the world** (`Screens.reds` `TandemScreens.FreeToMove`,
+  the choice core's `story::MoveOverScreen`; 2026-12-22, not run in game;
+  scenario `pair-vendor-travel`): no move of our V we make goes under a
+  full screen (`UI_System.IsInMenu`: a shop, a ripperdoc, a stash, the hub
+  menu, the map, the pause menu). A far move's loading screen hides such a
+  screen without its close, and a shop's stop of our world's time
+  (`VendorStash`) stays behind it: a guest's world froze for minutes under
+  a ripperdoc (pair-listen-guest; research time.md §13.442).
+  - Waits until the screen is gone (asked again each tick, said once:
+    `screens: WHY waits for the screen over our world to close`): the
+    arrival (a wait reason whose time is not counted), every join (the
+    regroup's hop, its hidden join, an offer accepted, being taken along
+    by the host's fast travel, the map marker's, the phone's: its answer
+    sent at once, `JoinWhenFree` goes from where the player is then), a
+    join's last metres after its loading screen, the strand's way back,
+    a race's grid (within its 20 s), the watch spot, a keep-out step,
+    spectating's follow, a far respawn's step onto the ripperdoc's floor
+    (skipped).
+  - Cannot wait (a downed V, a story step): a respawn's placing and its
+    seat, a far respawn's jump, a scripted kill (Cerberus's), a landing's
+    put-back. The screen is closed first through its own close: a shop's
+    (`TandemVendors.CloseScreen`), else the hub menu's close request
+    (`ForceCloseHubMenuEvent` through the UI system, which
+    `gameuiInGameMenuGameController` turns into `OnCloseHubMenuRequest`;
+    tandem gives the wardrobe, the mirror, Delamain's taxi and the fast
+    travel map that request, each running its own close). The move goes
+    once the screen is gone; still up 3 s later (a breach, an arcade, the
+    pause menu and a time skip refuse it) it goes over it, `screen not
+closed` said.
+  - A shop's stop left with no screen up: given back first (`menu stop
+left`, `TandemTime.GiveBackMenuStop`), then the move goes.
+  - Out of a session (the strand's way back after a leave, a landing's
+    put-back): every move waits, nothing is closed.
 
 ## Open problems
 

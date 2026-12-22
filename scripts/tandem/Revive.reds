@@ -1184,6 +1184,12 @@ public class TandemRevive {
   }
 
   private func Place(player: ref<PlayerPuppet>) -> Void {
+    // A screen over our world is closed first (Screens.reds): asked again
+    // next tick.
+    if !TandemScreens.FreeToMove(this.m_game, true, "a respawn") {
+      this.m_placeAt = MaxF(this.m_now, 0.001);
+      return;
+    }
     this.m_placeAt = 0.0;
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, this.m_placeTo, TandemYawAngles(this.m_placeYaw));
     TandemLanding.Guard(this.m_game, this.m_placeTo, "a respawn", true, 0u);
@@ -1200,7 +1206,7 @@ public class TandemRevive {
       this.m_seatAt = this.m_now + TandemReviveRules.SeatAfter();
       return;
     }
-    if this.m_now < this.m_seatAt {
+    if this.m_now < this.m_seatAt || !TandemScreens.FreeToMove(this.m_game, true, "a respawn's seat") {
       return;
     }
     let none = EntityID.FromHash(0ul);
@@ -1596,7 +1602,9 @@ public class TandemRevive {
   private func FollowFar(player: ref<PlayerPuppet>) -> Void {
     let board = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().FastTRavelSystem);
     if this.m_farStage == 1 {
-      if this.m_now < this.m_farAt {
+      // A screen over our world is closed first (Screens.reds): its loading
+      // screen would hide it unclosed.
+      if this.m_now < this.m_farAt || !TandemScreens.FreeToMove(this.m_game, true, "a far respawn") {
         return;
       }
       if IsDefined(board) {
@@ -1652,6 +1660,10 @@ public class TandemRevive {
     }
     let spot = Vector4(ground.point.X, ground.point.Y, ground.point.Z, 1.0);
     let moved = Vector4.Distance(spot, at);
+    if moved > 0.3 && !TandemScreens.FreeToMove(this.m_game, false, "the step onto the ripperdoc's floor") {
+      TandemNative.Log("revive: a screen over our world: up where the ripperdoc's pin is");
+      return;
+    }
     if moved > 0.3 {
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, spot, TandemYawAngles(player.GetWorldYaw()));
     }

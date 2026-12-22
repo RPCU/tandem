@@ -707,6 +707,27 @@ std::uint8_t TellNoReturn(bool checkpoint, bool prompted, bool host, bool inSess
 // saved inside a mission could never join the host a quest teleported away
 // (story-audit.md, finding 7). The arrival ignores it the same way.
 bool JoinHeldBy(std::string_view reason, bool storyFrozen);
+// A move of our V with a full screen over our world (docs/architecture/
+// travel.md, "Screens"): a shop, a ripperdoc, a stash, the hub menu or any
+// other menu (`menu`: UI_System.IsInMenu), or a shop's stop of our world's
+// time left with no screen up (`stopLeft`: VendorStash). A far move hides
+// the screen behind its loading screen without its close, and the shop's
+// stop stays (pair-listen-guest, 2026-12-22; research time.md §13.442).
+//   kMoveGo    nothing over our world: go;
+//   kMoveClear only the stop left: given back first, then go;
+//   kMoveWait  a screen up and the move can wait (a join, being taken along,
+//              the strand's way back, a race's grid, a watch's step), or a
+//              close asked `closing` seconds ago (-1: none) and not yet
+//              kScreenCloseSeconds: not now, asked again next tick;
+//   kMoveClose a screen up and the move cannot wait (a respawn, a scripted
+//              kill, a landing's put-back): the screen's own close asked;
+//   kMoveForce the close asked kScreenCloseSeconds ago and the screen still
+//              up (a breach, an arcade and the pause menu refuse it): the
+//              move goes over it, a fallback.
+inline constexpr float kScreenCloseSeconds = 3.f;
+inline constexpr std::int32_t kMoveGo = 0, kMoveWait = 1, kMoveClose = 2, kMoveClear = 3,
+                              kMoveForce = 4;
+std::int32_t MoveOverScreen(bool menu, bool stopLeft, bool urgent, float closing);
 
 // The journal (gameJournalEntryState: 0 Undefined, 1 Inactive, 2 Active, 3
 // Succeeded, 4 Failed; -1 not in our game). Undefined, Inactive and not in

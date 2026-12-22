@@ -113,6 +113,16 @@ public class TandemLanding {
       TandemDegraded.Fallback("landing lost", s"our V fell under the spot of \(this.m_why) again after \(TandemStory.LandingHolds()) hold(s) and \(TandemStory.LandingBacks()) put-back(s), at \(FloatToStringPrec(at.Z, 1)): left to the game's own rescue");
       return;
     }
+    this.PutBack(game, player, act, at);
+  }
+
+  // Our V on LandingTarget (act: LandingStep's 1, 2 or 5), from `at`. A
+  // screen over our world is closed first (Screens.reds): the put-back at
+  // a later tick.
+  private func PutBack(game: GameInstance, player: ref<PlayerPuppet>, act: Int32, at: Vector4) -> Void {
+    if !TandemScreens.FreeToMove(game, true, s"the landing's put-back (\(this.m_why))") {
+      return;
+    }
     let to = TandemStory.LandingTarget();
     TandemTravel.ExpectMove(game);
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
