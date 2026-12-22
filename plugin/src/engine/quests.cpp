@@ -216,12 +216,6 @@ constexpr const char *kStoryWriters[] = {
 constexpr const char *kConversations[] = {
     "questSceneNodeDefinition",
 };
-// Their gates: what starts a character's spawn and conversation as V comes
-// near (a distance, time or fact condition, research story.md §13.245,
-// §13.247). One already waiting, woken while our V is on its way, waits on
-// (elsewhere::Gates): the engine wakes it again each frame, and starts the
-// conversation itself once our V has landed.
-constexpr const char *kCharacterGate = "questPauseConditionNodeDefinition";
 // A phase node: of a story phase, it is the phase it starts when that one is
 // listed (story::StartedPhase). ep1_open_world, in no list, starts Dogtown's
 // community and gate behind Dogtown's unfreezing trigger
@@ -252,10 +246,6 @@ CreateContextFn g_createContext = nullptr;
 DestroyContextFn g_destroyContext = nullptr;
 NodeInstanceFn g_nodeInstance = nullptr;
 RED4ext::CClass *g_finishUnchecked = nullptr; // kFinishUnchecked, by RTTI
-RED4ext::CClass *g_characterGate = nullptr;   // kCharacterGate, by RTTI
-// Wakes of the side characters' gates refused while our V was on its way:
-// since the last line (the game thread logs it) and in all.
-std::atomic<std::uint64_t> g_gateWaits{0}, g_gateWaitsAll{0};
 std::uintptr_t g_rootExecutePath = 0, g_phaseExecutePath = 0;
 std::atomic_bool g_replayOk{false};
 std::atomic_bool g_active{false};
@@ -1285,27 +1275,6 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   std::uint64_t scene = 0;
   const auto kind =
       owner == Owner::Characters ? CharacterNodeOf(node, scene) : story::FrozenNode::Plain;
-  // A gate of theirs already waiting, woken while our V is on its way or
-  // just landed, or while the script's word on whose world leads lags the
-  // regions': waits on, not run, not held (elsewhere::Gates). Run there, it
-  // opened Viktor's subphase as a teleport to his stool landed, and his
-  // start, met on its way, was held and given back: his scene played and
-  // never reached its talk choices (pair-listen-vendor, 2026-12-22); the
-  // Kabuki bar's barman, met 1.4 s before the script said ours, was refused
-  // as the host's for good (pair-vendors-apart, 2026-12-22). Waiting, it runs
-  // once both say the same and the engine starts the conversation in its
-  // own run, where our world leads, or refuses it where the host's does.
-  // Its instance unread: it runs.
-  if (owner == Owner::Characters && kind == story::FrozenNode::Plain &&
-      NodeOfClass(node, g_characterGate) &&
-      Regions::Get().GateWaits(true, !g_activitiesGrouped.load(std::memory_order_relaxed))) {
-    std::uint64_t instance = 0;
-    if (NodeInstanceOf(reinterpret_cast<std::uintptr_t>(context), nodeId, instance) && instance) {
-      g_gateWaits.fetch_add(1, std::memory_order_relaxed);
-      g_gateWaitsAll.fetch_add(1, std::memory_order_relaxed);
-      return kRefused;
-    }
-  }
   // A conversation of ours starts only where our world leads at this moment:
   // the script's lead (each 3 s) still said ours seconds after our V came
   // beside the host's, and Viktor's timed start began his dialogue for it
@@ -1825,9 +1794,6 @@ bool CheckQuests() {
   g_finishUnchecked = rtti->GetClass(kFinishUnchecked);
   if (!g_finishUnchecked)
     missing += std::format("{}{}", missing.empty() ? "" : ", ", kFinishUnchecked);
-  g_characterGate = rtti->GetClass(kCharacterGate);
-  if (!g_characterGate)
-    missing += std::format("{}{}", missing.empty() ? "" : ", ", kCharacterGate);
   g_phaseNode = rtti->GetClass(kPhaseNode);
   const auto *started = g_phaseNode ? g_phaseNode->GetProperty("phaseResource") : nullptr;
   g_phaseNodeResource = started ? started->valueOffset : 0;
@@ -1866,8 +1832,8 @@ bool CheckQuests() {
     FeatureOff(f, "the quest node hook's layouts differ from 2.51");
   else if (!missing.empty())
     FeatureOff(f, std::format("no RTTI class {}: a frozen guest's side characters would write "
-                              "its story or talk to its V, a held finish be given back to no "
-                              "node instance, or their gates run as its V is on its way",
+                              "its story or talk to its V, or a held finish be given back to "
+                              "no node instance",
                               missing));
   else if (replay)
     FeatureOn(f);
@@ -1994,11 +1960,6 @@ void RetryPostponed(std::uint64_t nowUs) {
   if (!g_active.load())
     return;
   auto &regions = Regions::Get();
-  // Landed, the leads agreed: the side characters' gates that waited run.
-  if (g_gateWaits.load() && !regions.GateWaits(true, !g_activitiesGrouped.load()))
-    log::Info("quest: the side characters' gates waited while our V was on its way or whose "
-              "world leads was changing ({} wake(s) refused): they run now",
-              g_gateWaits.exchange(0));
   {
     std::lock_guard _(g_lock);
     if (!g_postponed.Size())
@@ -2234,15 +2195,13 @@ std::string QuestFreezeReport() {
       "quest freeze {} ({}): {} nodes refused ({} repeats, {} of characters' conversations, "
       "dropped), {} "
       "passed ({} characters' conversations started, {} of them tried again after our V's move, "
-      "{} waiting for it; {} wakes of their gates waited), {} signals held, {} phases "
-      "frozen, {} "
+      "{} waiting for it), {} signals held, {} phases frozen, {} "
       "open-world phases met, {} gig phases, {} open-world "
       "activity phases ({}), {} side characters' phases{}; {}",
       g_active ? "on" : "off", g_grouped ? "grouped" : "apart", g_refused, g_repeats, g_dropped,
-      g_passed, g_ownScenes.size(), g_retried, g_postponed.Size(), g_gateWaitsAll.load(),
-      g_held.size(), g_frozenPhases.size(), g_openPrefixes.size(), g_gigPrefixes.size(),
-      g_activityPrefixes.size(), g_activitiesGrouped ? "waiting" : "running",
-      g_characterPrefixes.size(), g_overflow ? ", OVERFLOW" : "",
-      ConversationsReport() + "; " + StoryChoicesReport());
+      g_passed, g_ownScenes.size(), g_retried, g_postponed.Size(), g_held.size(),
+      g_frozenPhases.size(), g_openPrefixes.size(), g_gigPrefixes.size(), g_activityPrefixes.size(),
+      g_activitiesGrouped ? "waiting" : "running", g_characterPrefixes.size(),
+      g_overflow ? ", OVERFLOW" : "", ConversationsReport() + "; " + StoryChoicesReport());
 }
 } // namespace tandem::plugin::engine

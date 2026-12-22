@@ -2209,37 +2209,6 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
   `GiveBack`: `ExecutePath` on a fresh context, its teardown §13.390), as
   for a gig's or the story's held signals; a waiting refusal, given back,
   beats a refusal the engine never repeats. [2.5-verified]
-- **A start given back plays without its talk choices**: Viktor's start,
-  met 58 ms after a teleport to `vik-stool` (from Misty's counter, past his
-  25 m gate) and given back 2.5 s after the landing, began his scene (its
-  node ran, his body cast, our V in a conversation, tier 2, for 40 s) but
-  never reached `victor_vector_default.scene`'s choice node 840: no
-  `story choices` line of it, no hub (pair-listen-vendor 3 of 3 on
-  362a8358, 2026-12-22). The scene's start reaches node 840 with no wait
-  between (start 1 → condition 411 → xor 834 → hub 830 → choice 840, or
-  its first greeting first); started by the engine's own run it did
-  within 0.85 s (`choice node 840: 1 talk choice(s) closed …, 7 left`,
-  his hub up with 3 options, 2026-12-21). Why the replayed start stalls
-  (a fresh context's id -1 against the engine's own, the run on the game
-  thread under the quests system's lock, the engine's next call of that
-  node refused while it is given back) is not known. [2.5-verified: the
-  logs; the cause unknown]
-- **The gate before it waits instead** (`quests.cpp` `kCharacterGate`,
-  core `elsewhere::Gates`): a `questPauseConditionNodeDefinition` of the
-  side characters' phase already waiting (its node has an instance: a
-  wake, not its first signal) is refused while our V is on its way and
-  `kLandingUs` after it lands; the engine wakes a waiting node again each
-  frame (§13.182, §13.438), so it runs after, and the conversation behind it is
-  the engine's own start, where our world leads (or refused where the
-  host's does). It waits too while the script's lead (each 3 s) and the
-  regions' differ, up to `kLeadsSettleUs`: the Kabuki bar's barman, met as
-  the partner landed (body held, the regions saying ours 0.05 s later, the
-  script 1.4 s later), was refused as the host's and never met again,
-  `wat_kab_foodshop_02_default_on` 1 (pair-vendors-apart, 2026-12-22
-  09:55:32). Viktor's 25 m gate (phase node 3's pause condition 41)
-  waits at Misty's counter, so his subphase, spawn and start come after
-  the landing. A gate's first signal runs (sent once): a start it reaches
-  on its way is still held and given back. [unverified]
 - **Built** (`quests.cpp` `kConversations`, `story::RunsFrozen`,
   `HeldFrozen`): on a frozen guest a `questSceneNodeDefinition` of the
   file is refused and its signal dropped, never given back; the spawn

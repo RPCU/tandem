@@ -93,10 +93,8 @@ pmark
 pat "${BARMAN_AT:-kabuki-barman}"
 expect_partner 'openworld: our NCPD activities run: ours lead here' 40
 if gate_on wat_kab_foodshop_02 "The Kabuki barman"; then
-  # Met behind the teleport's loading screen, its body still held, his
-  # gate waits until the body is back and both the script and the regions
-  # say ours lead (refused as the host's 1.4 s before the script said ours,
-  # and never met again: 2026-12-22 09:55:32), then the engine starts it.
+  # Met behind the teleport's loading screen, its body still held, it
+  # waits and starts once the body is back.
   expect_partner "quest: a side character's conversation starts for our V \($barman, mixed, its quest options closed\)" 40
   partner_hub
   [ -n "$hub" ] || fail "no hub of the barman's on the partner: $(psince | grep -E 'test choice: ' | tail -2 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-200)"
