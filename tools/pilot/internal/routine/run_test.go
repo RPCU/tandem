@@ -146,9 +146,16 @@ func TestWalkAfterALoadingScreen(t *testing.T) {
 	if !strings.Contains(strings.Join(lines, "\n"), "pushed again") {
 		t.Errorf("no second push in the log")
 	}
-	// A game that never takes input fails in words, the bar unchanged.
+	// A view that never turns is said and the run goes on (a locked view
+	// may be right); a game that really takes nothing fails at its steps,
+	// the bar unchanged.
+	result, _, _ = play(t, "press a\n", deaf(time.Hour), routine.Options{WakeKeys: true})
+	passes(t, result)
+	if len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "the game took no input in 10 s") {
+		t.Errorf("warnings %q, want the wake's", result.Warnings)
+	}
 	result, _, _ = play(t, walk, deaf(time.Hour), routine.Options{WakeKeys: true})
-	fails(t, result, 1, "the game took no input in 10 s")
+	fails(t, result, 1, "stuck at")
 	result, _, _ = play(t, walk, deaf(time.Hour), routine.Options{})
 	fails(t, result, 1, "stuck at")
 }

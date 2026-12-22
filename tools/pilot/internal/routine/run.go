@@ -48,7 +48,8 @@ type Options struct {
 	// uinput pad; keys and mouse never make `pad` 1.
 	WakePad bool
 	// WakeKeys: for keys and a mouse, the same nudge until it turns the
-	// view: the game takes input. After a teleport's loading screen it
+	// view: the game takes input (none turned it in 10 s: a warning, the
+	// run goes on). After a teleport's loading screen it
 	// takes none until about a second after the landing (its HUD back),
 	// and a key pressed before then never counts as held: the walk after
 	// it never moved V (pair-vendors-apart 2026-12-22).
@@ -366,7 +367,15 @@ func (r *runner) wake() error {
 			return nil
 		}
 		if r.clock.Now().After(limit) && !r.opt.WakePad {
-			return fmt.Errorf("the game took no input in %.0f s (%d nudges of the view, none turned it): a loading screen, a menu, or the display not the game's", wait.Seconds(), nudges)
+			// Said, not failed: a view may rightly not turn (a scene's
+			// camera lock, a seat or a workspot, a remote car, a turret, a
+			// choice hub); the routine's own steps fail if the game really
+			// takes nothing.
+			r.padAwake = true
+			warning := fmt.Sprintf("the game took no input in %.0f s (%d nudges of the view, none turned it): a loading screen, a menu, a locked view, or the display not the game's", wait.Seconds(), nudges)
+			r.warnings = append(r.warnings, warning)
+			r.logf("WARN %s", warning)
+			return nil
 		}
 		if r.clock.Now().After(limit) {
 			return fmt.Errorf("the game never took the pad's input in 5 s (%d nudges: view turned %t, pad %s): Steam Input, or the pad not seen (autopilot.md, step 6)", nudges, turned, r.last.Str("pad"))
