@@ -1812,7 +1812,7 @@ public class TandemSystem extends ScriptableSystem {
   // streams in (Landing.reds).
   public func ArmSettleAt(to: Vector4) -> Void {
     this.ArmSettle();
-    this.Landing().GuardSpot(to, "the teleport command", this.Now());
+    this.Landing().GuardSpot(to, "the teleport command", this.Now(), false, 0u);
   }
 
   public func Ticks() -> Int32 {

@@ -754,7 +754,7 @@ public class TandemBosses {
     let facing = EulerAngles();
     facing.Yaw = player.GetWorldYaw();
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, facing);
-    TandemLanding.Guard(this.m_game, to, "a scripted kill");
+    TandemLanding.Guard(this.m_game, to, "a scripted kill", true, 0u);
     TandemNative.Log(s"bosses: npc \(event.npc)'s scripted kill sends our V to \(to.X) \(to.Y) \(to.Z), as its owner's game did its puppet");
   }
 

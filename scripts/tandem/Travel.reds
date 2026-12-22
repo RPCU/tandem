@@ -439,7 +439,7 @@ public class TandemTravel {
     this.m_arriveWatch = (kind & 2) != 0;
     this.m_arriveCurtain = false;
     this.BeginTrip(TDBID.None(), 0ul, host);
-    this.TeleportHidden(local, Vector4(spot.X, spot.Y, spot.Z, 1.0), spot.W);
+    this.TeleportHidden(local, Vector4(spot.X, spot.Y, spot.Z, 1.0), spot.W, host);
     TandemNative.Log(s"arrival: joining \(name) behind the fast travel's loading screen (\(RoundF(distance)) m)\((kind & 1) != 0 ? ", at its scene's edge" : "")\(this.m_arriveWatch ? ", watching its moment" : "")");
   }
 
@@ -949,7 +949,7 @@ public class TandemTravel {
     this.m_joinYaw = yaw;
     this.m_arriving = true;
     this.BeginTrip(TDBID.None(), 0ul, player);
-    this.TeleportHidden(local, this.Behind(at, yaw), yaw);
+    this.TeleportHidden(local, this.Behind(at, yaw), yaw, player);
     TandemNative.Log(s"travel: joining \(this.NameOf(player)) behind the fast travel's loading screen (\(RoundF(distance)) m)");
   }
 
@@ -1007,11 +1007,11 @@ public class TandemTravel {
     // travel's loading screen again, never a visible jump.
     let hidden = gap > TandemTravel.PlainHopMetres();
     if hidden {
-      this.TeleportHidden(local, spot, yaw);
+      this.TeleportHidden(local, spot, yaw, player);
     } else if gap > 4.0 {
       this.Expect();
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
-      TandemLanding.Guard(this.m_game, spot, "a regroup hop");
+      TandemLanding.Guard(this.m_game, spot, "a regroup hop", TandemLanding.Stands(player), player);
     }
     let how = hidden ? ", behind the fast travel's loading screen" : "";
     TandemNative.Log(s"travel: arrived next to \(this.NameOf(player)) (\(gap) m hop\(how))");
@@ -1026,15 +1026,17 @@ public class TandemTravel {
   // A teleport hidden as a fast travel is (FastTravelSystem.PerformFastTravel,
   // TravelToMarker): the gameplay restrictions off, the camera level, the
   // fast travel's loading screen over the move while the world streams in
-  // around it. For a spot with no fast travel point (the arrival).
-  private func TeleportHidden(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float) -> Void {
+  // around it. For a spot with no fast travel point (the arrival). Beside
+  // `partner` (0: a place of our own, on the ground), the landing held
+  // with it (Landing.reds).
+  private func TeleportHidden(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float, partner: Uint32) -> Void {
     PlayerGameplayRestrictions.RemoveAllGameplayRestrictions(local);
     local.GetFPPCameraComponent().ResetPitch();
     TandemSync.WorldRebuilt(2);
     this.Expect();
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
     // The loading screen does not wait for the ground (Landing.reds).
-    TandemLanding.Guard(this.m_game, spot, "a hidden travel");
+    TandemLanding.Guard(this.m_game, spot, "a hidden travel", partner == 0u || TandemLanding.Stands(partner), partner);
     this.FastTravelLoadingScreen();
     GameInstance.GetUISystem(this.m_game).NotifyFastTravelStart();
   }
@@ -1090,7 +1092,7 @@ public class TandemTravel {
       return;
     }
     if point < 0 {
-      this.TeleportHidden(local, spot, local.GetWorldYaw());
+      this.TeleportHidden(local, spot, local.GetWorldYaw(), 0u);
       return;
     }
     let points = this.PointsForStrand();

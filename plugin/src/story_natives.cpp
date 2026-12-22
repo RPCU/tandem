@@ -29,6 +29,7 @@
 #include "tandem/carryover.hpp"
 #include "tandem/conversations.hpp"
 #include "tandem/interact.hpp"
+#include "tandem/landing.hpp"
 #include "tandem/lipsync.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/owncontent.hpp"
@@ -182,6 +183,8 @@ static_assert(alignof(TandemActivityAt) <= 8, "the script VM aligns struct local
 namespace {
 // What the last arrival's spot was (ArrivalSpot; game thread).
 std::int32_t g_arrivalKind{};
+// Our last teleport's landing guard (Landing.reds; game thread).
+landing::Guard g_landing;
 // Objectives a guest can read (story-coop.md plan 5). Host: the counters
 // whose change the journal's callback queued (CounterSeen, any thread;
 // taken on the tick), the set being built and the last one sent (game
@@ -2381,6 +2384,33 @@ struct TandemStory : Red::IScriptable {
     return {answer.spot.x, answer.spot.y, answer.spot.z, answer.yaw};
   }
   static std::int32_t ArrivalKind() { return g_arrivalKind; }
+  // A teleport of ours held until its ground is there (landing::Guard):
+  // our V sent to X Y Z; `hold`: that spot stands on something; beside a
+  // partner then at PX PY PZ (`partner`). Each tick: the act
+  // (landing::Act), our V at X Y Z, the partner now (its placement,
+  // movement::Placement); where to put it back (LandingTarget), how many
+  // times so far. Game thread.
+  static void LandingStart(float x, float y, float z, bool hold, bool partner, float px, float py,
+                           float pz, float now) {
+    const proto::Vec3 at{px, py, pz};
+    g_landing.Start({x, y, z}, hold, partner ? &at : nullptr, now);
+  }
+  static std::int32_t LandingStep(float x, float y, float z, bool partner, float px, float py,
+                                  float pz, std::int32_t placement, float now) {
+    const proto::Vec3 at{px, py, pz};
+    const bool stands = LandingStands(placement);
+    return static_cast<std::int32_t>(
+        g_landing.Step({x, y, z}, partner ? &at : nullptr, stands, now));
+  }
+  static Red::Vector4 LandingTarget() {
+    const auto to = g_landing.Target();
+    return {to.x, to.y, to.z, 1.f};
+  }
+  static std::int32_t LandingHolds() { return g_landing.Holds(); }
+  static std::int32_t LandingBacks() { return g_landing.Backs(); }
+  static bool LandingStands(std::int32_t placement) {
+    return landing::StandsOn(static_cast<movement::Placement>(std::clamp(placement, 0, 6)));
+  }
   // The step that takes our V out of an actor it stands in (W: its length;
   // 0: clear).
   static Red::Vector4 KeepOut(float x, float y, float z, float radius, float maxStep) {
@@ -3109,6 +3139,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(WatchSpot);
   RTTI_METHOD(ArrivalSpot);
   RTTI_METHOD(ArrivalKind);
+  RTTI_METHOD(LandingStart);
+  RTTI_METHOD(LandingStep);
+  RTTI_METHOD(LandingTarget);
+  RTTI_METHOD(LandingHolds);
+  RTTI_METHOD(LandingBacks);
+  RTTI_METHOD(LandingStands);
   RTTI_METHOD(KeepOut);
   RTTI_METHOD(ActorSource);
   RTTI_METHOD(ActorBind);
