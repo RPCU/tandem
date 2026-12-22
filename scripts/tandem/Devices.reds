@@ -3020,7 +3020,7 @@ public class TandemDevices extends ScriptableSystem {
     to.W = 1.0;
     TandemTravel.ExpectMove(game);
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, player.GetWorldOrientation().ToEulerAngles());
-    TandemLanding.Guard(game, to, "a test's device goto");
+    TandemLanding.Guard(game, to, "a test's device goto", true, 0u);
     return to;
   }
 

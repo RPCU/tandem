@@ -2461,7 +2461,7 @@ public class TandemRevive {
           let at = body.GetWorldPosition();
           at.X += 1.0;
           GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, at, TandemYawAngles(player.GetWorldYaw()));
-          TandemLanding.Guard(this.m_game, at, "a test's revive hold");
+          TandemLanding.Guard(this.m_game, at, "a test's revive hold", TandemLanding.Stands(p), p);
           this.StartHold(p, true);
         }
       }

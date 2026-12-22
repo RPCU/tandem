@@ -32,5 +32,5 @@ expect "street: handover in: vehicle [0-9]+ from player $far( \\(|,)" 10
 expect 'regions: handover in: npc [0-9]{8,} from player [0-9]+ .*\(inherited\)' 10
 await_report 11 'street count: .* [3-9] taken over' street count
 shot wheels-guest-area-taken
-! mine | grep -q ' refused' || fail "a car of player $far's handover refused: $(mine | grep ' refused' | head -1)"
+! mine | has ' refused' || fail "a car of player $far's handover refused: $(mine | grep ' refused' | head -1)"
 reject 'watchdog: game thread silent'
