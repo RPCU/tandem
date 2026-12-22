@@ -1687,6 +1687,10 @@ partner_join() {
     pgame ensure off ${PARTNER_KEYS:-} >/dev/null 2>&1 || fail "the partner game ($partner) did not start again"
     output=$(pgame test-reset 2>&1) || status=$?
     echo "  partner: ${output:-test reset: no answer}"
+    # Its new log: the queries below read the one the restart left behind
+    # otherwise ("no answer to the partner's 'test query world'",
+    # pair-aggro and pair-car-gunfight 2026-12-22).
+    pmark
   fi
   [ "$status" = 0 ] || fail "the partner game is not in its test state"
   world_runs partner
