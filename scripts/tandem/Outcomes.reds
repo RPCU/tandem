@@ -38,6 +38,8 @@ public class TandemStrike {
   public let attack: TweakDBID;
   public let position: Vector4;
   public let direction: Vector4;
+  // It killed (ApplyPools): the body was alive before it.
+  public let killed: Bool;
   // Guest: the proxy's poise (points) when the hit's pipeline began.
   public let poiseBefore: Float;
   // Host: the guest's puppet, whose hit this is (or, for an NPC's strike,
@@ -460,7 +462,7 @@ public class TandemOutcomes {
         TandemNative.Log(s"outcomes: player \(event.player)'s strike on \(event.npc) deals no damage here (invulnerable, and no puppet of theirs to hit from)");
         return;
       }
-      this.ApplyPools(body, strike, null);
+      this.PoolsOnly(body, strike);
       return;
     }
     let hit = this.StrikeHit(body, strike);
@@ -539,7 +541,7 @@ public class TandemOutcomes {
       if TandemOutcomes.Invulnerable(body) {
         return;
       }
-      this.ApplyPools(body, strike, null);
+      this.PoolsOnly(body, strike);
       return;
     }
     let hit = this.StrikeHit(body, strike);
@@ -721,6 +723,17 @@ public class TandemOutcomes {
     }
   }
 
+  // A strike with no hit here (no body of its striker): the pools only. One
+  // that kills plays the death a killing hit plays, on our body and told to
+  // every copy (TandemReactionsSync.DiesUnhit).
+  private func PoolsOnly(body: ref<ScriptedPuppet>, strike: ref<TandemStrike>) -> Void {
+    this.ApplyPools(body, strike, null);
+    if strike.killed {
+      TandemReactionsSync.DiesUnhit(body, strike.direction);
+    }
+  }
+
+  // job thread safe: its one write is the strike's own `killed`, one strike per hit (hitEvent.tandemStrike on a job thread) or per event (the tick)
   private func ApplyPools(body: ref<ScriptedPuppet>, strike: ref<TandemStrike>, instigator: wref<GameObject>) -> Float {
     let id = Cast<StatsObjectID>(body.GetEntityID());
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
@@ -753,6 +766,7 @@ public class TandemOutcomes {
     let lethal = TandemFight.StrikeKills(strike.flags, loss, health, immortal, TandemOutcomes.DefeatFirst(body, instigator));
     if lethal {
       if !body.IsDead() {
+        strike.killed = true;
         body.Kill(instigator, false, false);
       }
       this.Dismember(body, strike, instigator);

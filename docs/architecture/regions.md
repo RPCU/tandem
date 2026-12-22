@@ -399,7 +399,8 @@ and apply, research `engine/presence.md` §13.162).
   death, ragdoll or ragdoll's end sent) and it sits in no vehicle seat, its
   copies lie as it does (`corpse: npc N lies in its death animation, never
 ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
-  game since); else the `corpse pose` fallback, naming its last reaction.
+  game since; a death with no hit tells one too, `npcs.md`, `DiesUnhit`);
+  else the `corpse pose` fallback, naming its last reaction.
   A body gone before it was read (streamed out, removed) ends with a debug
   line, no fallback: its copies go with it. One
   read and sent, unreadable since (put to sleep), is no more watched: its

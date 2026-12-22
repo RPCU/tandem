@@ -300,7 +300,11 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   run: a guest's last bullet killed a cyberpsycho the host's would have
   left defeated). With no puppet of the striker here the strike goes to
   the pools alone, and not at all on an invulnerable NPC
-  (`TandemOutcomes.Invulnerable`).
+  (`TandemOutcomes.Invulnerable`); one that kills there plays the death a
+  killing hit plays (from the front), on the owner's body and told to every
+  copy (`TandemReactionsSync.DiesUnhit`): told nothing, the copies ragdolled
+  where it died while a crowd NPC's body never did on its owner's game
+  (soak-guest 2026-12-22, `corpse pose`; not run in game since).
 - **Outcomes** (`npcs::Outcome`, `BodyTakes`, `ShowOutcome`, `DownHere`;
   `Npcs.reds` `KnockedOut`, `Died`, `SayHealth`, `FollowDefeat`, `Rebody`):
   an NPC is up, down alive (knocked out, or defeated) or dead, and its
