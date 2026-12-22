@@ -509,6 +509,27 @@ pilot() {
   grep -E 'WARN|PASS|FAIL|SAVE' "$cache/pilot.log" | sed 's/^/  /' || true
   [ "$status" = 0 ] || fail "the pilot's routine $1 did not pass ($cache/pilot.log)"
 }
+# world_runs ours|partner: after a test reset, the game's world runs: not
+# paused (`world`) and its sim time goes on (`world sim`, two looks 1 s
+# apart), 15 s at most. A guest's sim time stood still after
+# pair-listen-guest with its tick running and its reset "ready": the next
+# two joins never said "playing" and never arrived (2026-12-22).
+world_runs() {
+  local q=query who='the game' state='' t1='' t2='' start=$SECONDS
+  [ "$1" = ours ] || {
+    q=pquery
+    who='the partner game'
+  }
+  while :; do
+    $q state world
+    $q t1 world sim
+    sleep 1
+    $q t2 world sim
+    [ "$state" = running ] && awk -v a="$t1" -v b="$t2" 'BEGIN { exit !(b - a > 0.5) }' && return 0
+    ((SECONDS - start < 15)) || break
+  done
+  fail "$who's world stands still after its test reset (world $state, sim time $t1 s then $t2 s a second later): an earlier scenario left it so"
+}
 reset() {
   local result status=0 silent back
   silent=$(watchdog_lines 'silent|paused')
@@ -533,6 +554,7 @@ reset() {
   # teleport from elsewhere, for the watchdog to speak.)
   synced
   past_loading "$silent" "$back"
+  world_runs ours
 }
 sessioned=0
 host_world() {
@@ -1667,6 +1689,7 @@ partner_join() {
     echo "  partner: ${output:-test reset: no answer}"
   fi
   [ "$status" = 0 ] || fail "the partner game is not in its test state"
+  world_runs partner
   pmark
   partnered=1
   # PARTNER_JOIN_ADDRESS: another way in (proof-loss-cover: a bad link of
