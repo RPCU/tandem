@@ -84,6 +84,9 @@ type Conn struct {
 	keysyms  map[uint32]byte // keysym -> the first keycode that types it
 	failures []string
 	done     chan struct{}
+	// Replies after the handshake (QueryKeymap's), handed over by drain.
+	replies chan []byte
+	asking  sync.Mutex
 }
 
 // Dial connects to the display's local socket (the file, else Linux's
@@ -111,7 +114,7 @@ func Dial(d Display, xauthority string) (*Conn, error) {
 // Handshake runs the connection setup, finds XTEST and reads the keymap on
 // an open connection (Dial's, or a test's).
 func Handshake(conn net.Conn, screen int, authName string, authData []byte) (*Conn, error) {
-	c := &Conn{conn: conn, order: binary.LittleEndian, keysyms: map[uint32]byte{}, done: make(chan struct{})}
+	c := &Conn{conn: conn, order: binary.LittleEndian, keysyms: map[uint32]byte{}, done: make(chan struct{}), replies: make(chan []byte, 4)}
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
 	defer conn.SetDeadline(time.Time{})
 
@@ -269,8 +272,16 @@ func (c *Conn) drain(reader *bufio.Reader) {
 			c.failures = append(c.failures, fmt.Sprintf("X error %d on request %d.%d", packet[1], packet[10], c.order.Uint16(packet[8:])))
 			c.mu.Unlock()
 		} else if packet[0] == 1 {
-			// A reply we did not ask for: skip its tail.
-			_, _ = io.CopyN(io.Discard, reader, int64(c.order.Uint32(packet[4:]))*4)
+			// A reply: to HeldOf, if it waits for one.
+			reply := append([]byte(nil), packet...)
+			more := make([]byte, int(c.order.Uint32(packet[4:]))*4)
+			if _, err := io.ReadFull(reader, more); err != nil {
+				return
+			}
+			select {
+			case c.replies <- append(reply, more...):
+			default: // nobody asked
+			}
 		}
 	}
 }
@@ -321,6 +332,43 @@ func (c *Conn) Key(keysym uint32, down bool) error {
 		return c.fake(keyPress, code, 0, 0)
 	}
 	return c.fake(keyRelease, code, 0, 0)
+}
+
+// HeldOf answers which of keysyms the display's keyboard holds down now
+// (QueryKeymap: the server's own state, whoever pressed them): what a run
+// left down, whatever its own map of the keys says.
+func (c *Conn) HeldOf(keysyms []uint32) ([]uint32, error) {
+	c.asking.Lock()
+	defer c.asking.Unlock()
+	// An answer nobody waited for (timed out) is not this one.
+	for len(c.replies) > 0 {
+		<-c.replies
+	}
+	c.mu.Lock()
+	_, err := c.conn.Write([]byte{44, 0, 1, 0})
+	c.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	var reply []byte
+	select {
+	case reply = <-c.replies:
+	case <-c.done:
+		return nil, errors.New("QueryKeymap: the display closed the connection")
+	case <-time.After(2 * time.Second):
+		return nil, errors.New("QueryKeymap: no answer in 2 s")
+	}
+	if len(reply) < 40 {
+		return nil, errors.New("QueryKeymap: a short reply")
+	}
+	keys := reply[8:40]
+	var held []uint32
+	for _, sym := range keysyms {
+		if code, ok := c.Keycode(sym); ok && keys[code/8]&(1<<(code%8)) != 0 {
+			held = append(held, sym)
+		}
+	}
+	return held, nil
 }
 
 // Button presses or releases a mouse button (1 left, 2 middle, 3 right).

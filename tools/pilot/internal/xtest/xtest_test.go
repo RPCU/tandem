@@ -50,6 +50,7 @@ func fakeServer(t *testing.T, conn net.Conn, got chan<- []byte) {
 		reply = le.AppendUint16(reply, uint16(extra.Len()/4))
 		_, _ = conn.Write(append(reply, extra.Bytes()...))
 
+		held := map[byte]bool{}
 		for {
 			req := make([]byte, 4)
 			if _, err := io.ReadFull(conn, req); err != nil {
@@ -73,7 +74,23 @@ func fakeServer(t *testing.T, conn net.Conn, got chan<- []byte) {
 					r = le.AppendUint32(r, s)
 				}
 				_, _ = conn.Write(r)
+			case 44: // QueryKeymap: the keys FakeInput holds down
+				r := make([]byte, 40)
+				r[0] = 1
+				le.PutUint32(r[4:], 2)
+				for code, down := range held {
+					if down {
+						r[8+code/8] |= 1 << (code % 8)
+					}
+				}
+				_, _ = conn.Write(r)
 			case 140:
+				switch body[0] {
+				case keyPress:
+					held[body[1]] = true
+				case keyRelease:
+					held[body[1]] = false
+				}
 				got <- append(req, body...)
 			}
 		}
@@ -135,6 +152,29 @@ func TestFakeInput(t *testing.T) {
 	button := <-got
 	if button[4] != buttonRelease || button[5] != 1 {
 		t.Fatalf("button request % x", button)
+	}
+}
+
+// The display's own state says what is down, whoever pressed it.
+func TestHeldOf(t *testing.T) {
+	c, got := dial(t)
+	if held, err := c.HeldOf([]uint32{'w', KeysymShiftL}); err != nil || len(held) != 0 {
+		t.Fatalf("nothing pressed yet: %v %v", held, err)
+	}
+	if err := c.Key('w', true); err != nil {
+		t.Fatal(err)
+	}
+	<-got
+	held, err := c.HeldOf([]uint32{'w', KeysymShiftL, 'q'})
+	if err != nil || len(held) != 1 || held[0] != 'w' {
+		t.Fatalf("w down: %v %v", held, err)
+	}
+	if err := c.Key('w', false); err != nil {
+		t.Fatal(err)
+	}
+	<-got
+	if held, err := c.HeldOf([]uint32{'w'}); err != nil || len(held) != 0 {
+		t.Fatalf("w let go: %v %v", held, err)
 	}
 }
 

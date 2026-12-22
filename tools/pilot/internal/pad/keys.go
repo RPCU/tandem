@@ -19,6 +19,12 @@ type Keys interface {
 	Close() error
 }
 
+// KeyState is a Keys that can say which keys its display holds down (the
+// xtest connection: the server's own state).
+type KeyState interface {
+	HeldOf(keysyms []uint32) ([]uint32, error)
+}
+
 // A Binding is a key (an X11 keysym) or a mouse button.
 type Binding struct {
 	Keysym uint32
@@ -319,8 +325,77 @@ func (d *KeyDevice) Held() string {
 	return strings.Join(out, " ")
 }
 
-// Close lets go of every key and button, stops the pointer and closes the
-// connection.
+// bound is every key this device can press: the moves and the keymap's.
+func (d *KeyDevice) bound() []uint32 {
+	syms := []uint32{'w', 'a', 's', 'd'}
+	for _, b := range d.keymap.Buttons {
+		if b.Mouse == 0 {
+			syms = append(syms, b.Keysym)
+		}
+	}
+	for _, t := range d.keymap.Triggers {
+		if t.Mouse == 0 && t.Keysym != 0 {
+			syms = append(syms, t.Keysym)
+		}
+	}
+	return syms
+}
+
+// Sweep lets go of every key and button: those this device holds, and
+// those of its keys the display itself says are down (KeyState), which its
+// own map may not know of (a release lost, another process's press). It
+// names what was still down ("" when nothing was), "(display)" after a key
+// only the display held.
+func (d *KeyDevice) Sweep() (string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.sweepLocked()
+}
+
+func (d *KeyDevice) sweepLocked() (string, error) {
+	var first error
+	keep := func(err error) {
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	var names []string
+	release := map[uint32]bool{}
+	for sym, down := range d.keys {
+		if down {
+			release[sym] = true
+			names = append(names, Binding{Keysym: sym}.String())
+		}
+	}
+	if state, ok := d.out.(KeyState); ok {
+		held, err := state.HeldOf(d.bound())
+		keep(err)
+		for _, sym := range held {
+			if !release[sym] {
+				release[sym] = true
+				names = append(names, Binding{Keysym: sym}.String()+" (display)")
+			}
+		}
+	}
+	for sym := range release {
+		d.keys[sym] = false
+		keep(d.out.Key(sym, false))
+	}
+	for b, down := range d.mouse {
+		if down {
+			d.mouse[b] = false
+			names = append(names, Binding{Mouse: byte(b)}.String())
+			keep(d.out.Button(byte(b), false))
+		}
+	}
+	d.right, d.left, d.residue = [2]float64{}, [2]float64{}, [2]float64{}
+	d.l3, d.latched = false, false
+	sort.Strings(names)
+	return strings.Join(names, " "), first
+}
+
+// Close lets go of every key and button (Sweep), stops the pointer and
+// closes the connection.
 func (d *KeyDevice) Close() error {
 	select {
 	case <-d.stop:
@@ -331,23 +406,7 @@ func (d *KeyDevice) Close() error {
 	<-d.stopped
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	var first error
-	for sym, down := range d.keys {
-		if down {
-			d.keys[sym] = false
-			if err := d.out.Key(sym, false); err != nil && first == nil {
-				first = err
-			}
-		}
-	}
-	for b, down := range d.mouse {
-		if down {
-			d.mouse[b] = false
-			if err := d.out.Button(byte(b), false); err != nil && first == nil {
-				first = err
-			}
-		}
-	}
+	_, first := d.sweepLocked()
 	if err := d.out.Close(); err != nil && first == nil {
 		first = err
 	}

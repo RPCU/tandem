@@ -222,6 +222,30 @@ func (g *Guarded) Held() string {
 	return strings.Join(out, " ")
 }
 
+// Sweeper is a device that can let go of what it still holds by its own
+// account and its display's (KeyDevice), naming it.
+type Sweeper interface {
+	Sweep() (string, error)
+}
+
+// Sweep releases everything, then lets the device let go of whatever it
+// or its display still holds (a Sweeper), and names that: "" when nothing
+// was still down. Every end of a run calls it.
+func (g *Guarded) Sweep() (string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	err := g.releaseLocked()
+	sweeper, ok := g.dev.(Sweeper)
+	if !ok {
+		return "", err
+	}
+	held, serr := sweeper.Sweep()
+	if err == nil {
+		err = serr
+	}
+	return held, err
+}
+
 // Close releases everything and closes the device.
 func (g *Guarded) Close() error {
 	g.mu.Lock()

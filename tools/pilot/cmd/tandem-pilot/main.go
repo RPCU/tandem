@@ -14,6 +14,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -521,6 +523,10 @@ func play(f *flags, path string, shared *pad.Guarded, out io.Writer, stop <-chan
 		}
 		guarded = pad.NewGuarded(device, 500*time.Millisecond, time.Now(), logf)
 		defer guarded.Close()
+		// A second signal, or one the run does not end within 8 s of:
+		// released all the same before the process exits (run).
+		lastResort.Store(guarded)
+		defer lastResort.Store(nil)
 	}
 	defer func() { _ = guarded.Neutral() }()
 
@@ -557,7 +563,15 @@ func play(f *flags, path string, shared *pad.Guarded, out io.Writer, stop <-chan
 			return nil
 		},
 	})
-	_ = guarded.Neutral()
+	// Whatever ended it (a failed line, its limit, the game gone, a
+	// signal): every key and button up, by the pad's account and by the
+	// display's (a key it still held kept V walking forward after each
+	// teleport of the next two scenarios, pair-marker-distance 2026-12-22).
+	if held, err := guarded.Sweep(); held != "" {
+		logf("WARN still down at the run's end, let go: %s", held)
+	} else if err != nil {
+		logf("WARN the keys could not all be checked at the run's end: %v", err)
+	}
 	if savesErr == nil {
 		after, err := guard.SnapshotSaves(f.saves)
 		if err != nil {
@@ -603,7 +617,11 @@ func run(args []string) (int, error) {
 		return 1, err
 	}
 	defer lock.Close()
-	stop := signalled(func() {})
+	stop := signalled(func() {
+		if g := lastResort.Load(); g != nil {
+			_ = g.Close()
+		}
+	})
 	return play(f, rest[0], nil, os.Stdout, stop)
 }
 
@@ -696,6 +714,26 @@ func serve(args []string) (int, error) {
 // release lets go of every key the keymap and the moves use, and every
 // mouse button, on the game's display: what a pilot killed outright (no
 // time to release) may have left down there.
+// keymapSyms is every key (not mouse button) a keymap binds.
+func keymapSyms(m pad.Keymap) []uint32 {
+	var out []uint32
+	for _, b := range m.Buttons {
+		if b.Mouse == 0 {
+			out = append(out, b.Keysym)
+		}
+	}
+	for _, t := range m.Triggers {
+		if t.Mouse == 0 {
+			out = append(out, t.Keysym)
+		}
+	}
+	return out
+}
+
+// lastResort is the pad a single run made (play), closed by run's signal
+// handler when the run does not end in time.
+var lastResort atomic.Pointer[pad.Guarded]
+
 func release(args []string) (int, error) {
 	f, _, err := parseFlags(args)
 	if err != nil {
@@ -710,21 +748,33 @@ func release(args []string) (int, error) {
 		return 1, err
 	}
 	defer conn.Close()
-	syms := []uint32{'w', 'a', 's', 'd'}
-	for _, b := range f.keymap.Buttons {
-		syms = append(syms, b.Keysym)
-	}
-	for _, t := range f.keymap.Triggers {
-		syms = append(syms, t.Keysym)
-	}
-	for _, sym := range syms {
+	var syms []uint32
+	for _, sym := range append([]uint32{'w', 'a', 's', 'd'}, keymapSyms(f.keymap)...) {
 		if _, ok := conn.Keycode(sym); sym != 0 && ok {
-			_ = conn.Key(sym, false)
+			syms = append(syms, sym)
 		}
 	}
+	// What the display holds down, said: a pilot that ended without letting
+	// go leaves its trace here (each test reset asks, tools/game.sh).
+	held, err := conn.HeldOf(syms)
+	if err != nil {
+		fmt.Printf("pilot: display %s cannot say what is down (%v): every key let go\n", display, err)
+		held = syms
+	} else if len(held) == 0 {
+		fmt.Printf("pilot: nothing was down on display %s\n", display)
+	} else {
+		var names []string
+		for _, sym := range held {
+			names = append(names, pad.Binding{Keysym: sym}.String())
+		}
+		fmt.Printf("pilot: still down on display %s, let go: %s\n", display, strings.Join(names, " "))
+	}
+	for _, sym := range held {
+		_ = conn.Key(sym, false)
+	}
+	// (The pointer's buttons have no state to read here: let go of each.)
 	for b := byte(1); b <= 5; b++ {
 		_ = conn.Button(b, false)
 	}
-	fmt.Printf("pilot: every key and button let go on display %s\n", display)
 	return 0, nil
 }

@@ -147,3 +147,86 @@ func TestParseKeymap(t *testing.T) {
 		}
 	}
 }
+
+// display is a recorder that is also the display's keyboard: it holds what
+// was pressed, and can lose one key's next release (as V kept walking north
+// after a failed walk, two scenarios running: pair-marker-distance
+// 2026-12-22).
+type display struct {
+	recorder
+	down map[uint32]bool
+	lose uint32
+}
+
+func (d *display) Key(sym uint32, down bool) error {
+	_ = d.recorder.Key(sym, down)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !down && sym == d.lose {
+		d.lose = 0
+		return nil
+	}
+	d.down[sym] = down
+	return nil
+}
+
+func (d *display) HeldOf(syms []uint32) ([]uint32, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []uint32
+	for _, sym := range syms {
+		if d.down[sym] {
+			out = append(out, sym)
+		}
+	}
+	return out, nil
+}
+
+func (d *display) holds(sym uint32) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.down[sym]
+}
+
+// The end of a run lets go of what the display still holds, whatever the
+// device's own map says, and names it; with nothing down it names nothing
+// and sends nothing.
+func TestSweepLetsGoOfWhatTheDisplayHolds(t *testing.T) {
+	out := &display{down: map[uint32]bool{}}
+	guarded := NewGuarded(NewKeyDevice(out, DefaultKeymap(), 1000, time.Millisecond), time.Second, time.Now(), nil)
+	defer guarded.Close()
+	_ = guarded.Stick(LeftStick, 0, 1)
+	_ = guarded.Button(L3, true)
+	out.lose = 'w'
+	_ = guarded.Neutral()
+	if !out.holds('w') {
+		t.Fatal("the test's display should still hold w")
+	}
+	held, err := guarded.Sweep()
+	if err != nil || held != "w (display)" {
+		t.Fatalf("swept: %q %v", held, err)
+	}
+	if out.holds('w') || out.holds(0xffe1) {
+		t.Fatal("still held after the sweep")
+	}
+	out.take()
+	if held, err := guarded.Sweep(); err != nil || held != "" {
+		t.Fatalf("nothing down: %q %v", held, err)
+	}
+	if got := out.take(); got != "" {
+		t.Fatalf("a sweep with nothing down sent %s", got)
+	}
+}
+
+// Closing the device (a kill's last resort, serve's end) sweeps too.
+func TestCloseLetsGoOfWhatTheDisplayHolds(t *testing.T) {
+	out := &display{down: map[uint32]bool{}}
+	d := NewKeyDevice(out, DefaultKeymap(), 1000, time.Millisecond)
+	_ = d.Stick(LeftStick, 0, 1)
+	out.lose = 'w'
+	_ = d.Stick(LeftStick, 0, 0)
+	_ = d.Close()
+	if out.holds('w') || !out.closed {
+		t.Fatalf("w held %v, closed %v", out.holds('w'), out.closed)
+	}
+}
