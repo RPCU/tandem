@@ -80,7 +80,12 @@ message changed, no version bump.
   flying); one that hears later (a late joiner, a resync, a copy spawned
   after) is put there as a wreck (`OnArrival`): never blown up twice,
   never on arrival. Each V near the blast is hurt by the explosion its own
-  game runs (the target's game decides every hit).
+  game runs (the target's game decides every hit). The owner keeps when
+  each body of its car blew up on its own clock, across sessions
+  (`vehiclecombat::Explosions`, `Runtime::OwnExplosion`): a wreck said
+  again at a new session keeps that moment, one never seen blowing up says
+  none (0). Until 2026-12-22 a rejoin said our wreck with the time of the
+  re-send, and the others saw an old explosion as a fresh one.
 - **Hits are the hitter's to compute, the owner's to apply.** Our V's hit
   on a copy of a player's car is measured by our game (weapon, perks) and
   sent to the car's driver (`VehicleHit`), whose game applies it to the
