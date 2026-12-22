@@ -357,9 +357,8 @@ public class TandemTime {
 
   // The world speed of a slow motion no reason we know of explains (a
   // mod's: OverclockOverheat's optional one, any other), else 1. The ones
-  // we follow explain theirs; the local ones (melee hit stop, deflect, a
-  // menu's, a ride's skip, our V slowed by another V's bubble) leave it
-  // alone (core's TimeBubbles::UnexplainedSlow decides).
+  // we follow explain theirs; the local ones (LocalSlow) leave it alone
+  // (core's TimeBubbles::UnexplainedSlow decides).
   private func Unexplained(times: ref<TimeSystem>) -> Float {
     if !TandemTime.Dilated(times) {
       return 1.0;
@@ -374,6 +373,22 @@ public class TandemTime {
         explained = MinF(explained, times.GetActiveTimeDilation(reason, true));
       }
     }
+    let local = this.LocalSlow(times);
+    let factor = TandemNative.TimeUnexplainedSlow(times.GetActiveTimeDilation(), explained, local);
+    if factor < 1.0 && !this.m_unexplainedSaid {
+      this.m_unexplainedSaid = true;
+      TandemNative.Log(s"time: a slow motion of no reason we know slows our world to \(factor): shared as a time bubble");
+      if !this.m_quiet {
+        TandemText.Notice(this.m_game, "Time-ModSlow");
+      }
+    }
+    return factor;
+  }
+
+  // A slow motion on now that is ours alone (melee hit stop, deflect, a
+  // menu's, a ride's skip, our V slowed by another V's bubble, a shop's
+  // screen, the game's own while it hides its HUD): never another's to see.
+  private func LocalSlow(times: ref<TimeSystem>) -> Bool {
     let local = this.m_selfSet;
     let kept = [n"meleeHit", n"meleeHitStrong", n"deflect", n"customFFTimeDilation", n"tandemBubble", n"timeDilation", n"TimeSkip", n"NetworkBreach",
       TweakDBInterface.GetCName(t"timeSystem.radialMenu.reason", n""), TweakDBInterface.GetCName(t"timeSystem.hubMenu.reason", n""),
@@ -393,15 +408,16 @@ public class TandemTime {
     if IsDefined(vendors) && vendors.ScreenUp() {
       local = true;
     }
-    let factor = TandemNative.TimeUnexplainedSlow(times.GetActiveTimeDilation(), explained, local);
-    if factor < 1.0 && !this.m_unexplainedSaid {
-      this.m_unexplainedSaid = true;
-      TandemNative.Log(s"time: a slow motion of no reason we know slows our world to \(factor): shared as a time bubble");
-      if !this.m_quiet {
-        TandemText.Notice(this.m_game, "Time-ModSlow");
-      }
+    // The game slows the world to 0.05 as a loading screen or a fade to
+    // black ends, for a reason scripts cannot name either: two seconds
+    // after it hides its HUD, until the HUD is back (a frame after a save's
+    // load or a teleport, 3 s at a fast travel's end; all 40 of a day's
+    // sweep on a guest, 2026-12-22, were taken for a mod's and shared as a
+    // bubble). Ours alone: nobody plays in it, nobody else sees it.
+    if TandemPartyHud.GameCovers(this.m_game) {
+      local = true;
     }
-    return factor;
+    return local;
   }
 
   // ---- the host's menus ----
