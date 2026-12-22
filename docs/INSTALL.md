@@ -31,7 +31,7 @@ refuse each other with a message.
 
 | What                    | Version                   | Notes                                                                                        |
 | ----------------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
-| Cyberpunk 2077 (PC)     | patch **2.51** exactly    | the executable's file version is `3.0.88.65183`                                              |
+| Cyberpunk 2077 (PC)     | patch **2.51**            | the executable's file version is `3.0.88.65183`; a newer 2.x patch: below |
 | **Phantom Liberty**     | owned, installed, enabled | the expansion is required on **every** player's game (see below)                             |
 | Windows 10/11, or Linux | Linux: Steam with Proton  | Steam launch option `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, as for any RED4ext mod |
 
