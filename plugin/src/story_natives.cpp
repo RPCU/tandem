@@ -11,6 +11,7 @@
 #include "engine/access.hpp"
 #include "engine/casts.hpp"
 #include "engine/conversations.hpp"
+#include "engine/journal.hpp"
 #include "engine/lipsync.hpp"
 #include "engine/mappins.hpp"
 #include "engine/posestream.hpp"
@@ -2838,6 +2839,18 @@ struct TandemStory : Red::IScriptable {
     return story::PutBackStep(phase, now, before);
   }
   static std::int32_t PutBackPhases() { return story::kPutBackPhases; }
+  // One journal entry set alone, no climb, no end (engine/journal.cpp):
+  // 1 set, 0 the engine refused, -1 not done; whether it can be.
+  static std::int32_t SetEntryAlone(Red::Handle<Red::IScriptable> journal,
+                                    Red::Handle<Red::IScriptable> entry, std::int32_t state,
+                                    std::int32_t notify) {
+    std::string why;
+    const auto done = engine::SetEntryAlone(journal.GetPtr(), entry, state, notify, why);
+    if (done < 0 && engine::FeatureIsOn(engine::feature::kJournalSetAlone))
+      log::Debug("journal: an entry not set alone to {}: {}", state, why);
+    return done;
+  }
+  static bool SetsAlone() { return engine::FeatureIsOn(engine::feature::kJournalSetAlone); }
   static std::int32_t MovesOnSet(std::int32_t want, std::int32_t now, std::int32_t choice) {
     return story::MovesOnSet(want, now, choice);
   }
@@ -3224,6 +3237,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(AnotherPass);
   RTTI_METHOD(PutBackStep);
   RTTI_METHOD(PutBackPhases);
+  RTTI_METHOD(SetEntryAlone);
+  RTTI_METHOD(SetsAlone);
   RTTI_METHOD(MovesOnSet);
   RTTI_METHOD(LeftOver);
   RTTI_METHOD(Recent);

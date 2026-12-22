@@ -935,6 +935,17 @@ Inactive 1, Active 2, Succeeded 3, Failed 4). Read with
   phase is a state the game makes, and Active on that entry climbs through
   the phase; read again 2026-12-22); a phone choice chosen (Succeeded)
   fails the other choices of its group.
+- **The one-entry setter** is address-library hash 633488107 (2.51
+  `0x1427DB190`, the same code shape as 2.50's): (manager, &entry handle,
+  state, notify, 1 the entry or 2 an ancestor, 1 to call the listeners).
+  `ChangeEntryState`'s Inactive path calls it once with (…, 1, 1); called
+  so for any state it writes that entry alone. A guest's save held Active
+  phases and objectives directly under done quests (q003_stout's phase
+  stout and its objective, mq012_stud's 00_stud, call_panam,
+  00_talk_judy…; 11 on c's save, 2026-12-22): no order of
+  `ChangeEntryState` calls makes that (each Active climbs, each end ends
+  its Active children), so the leave writes each entry alone
+  (`engine/journal.cpp`).
 
 So a journal cannot be put back by replaying each entry's old state once:
 the order matters (an Active child reactivates its finished parent; a

@@ -346,6 +346,11 @@ constexpr Info kCatalogue[] = {
     {"npc hack lost", Degraded, Fallback,
      "an NPC's quickhack on our V came before our copy of that NPC, which did not come in time: "
      "not played"},
+    // engine/journal.cpp: a journal entry written alone at a guest's leave.
+    {"journal set alone", Degraded, State,
+     "a guest's journal goes back at its leave through the game's own calls, which cannot put "
+     "an Active entry back under a finished one: such a story stays locked until a save is "
+     "loaded"},
     // engine/nodeprops.cpp: a held world node body's filter read before it is zeroed.
     {"prop filters", Degraded, State,
      "a held prop whose node names no filter of its own (dynamic debris, most pieces) keeps its "

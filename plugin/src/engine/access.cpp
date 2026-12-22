@@ -12,6 +12,7 @@
 #include "dissolve.hpp"
 #include "guards.hpp"
 #include "hooks.hpp"
+#include "journal.hpp"
 #include "lamps.hpp"
 #include "lipsync.hpp"
 #include "look.hpp"
@@ -373,6 +374,7 @@ void CheckAccess() {
   CheckRagdoll();
   CheckRarity();
   CheckWeather();
+  CheckJournal();
   CheckLamps();
   CheckTurretAim();
   CheckRadioSong();
