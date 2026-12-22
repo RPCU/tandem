@@ -28,7 +28,7 @@ done
 # Closed as the quests froze (since the join).
 expect_partner_from "$join_file" "$join_line" "conversations: 0xcd4694f369eaadd3 \(wat_kab_foodshop_02\): 9 quest option\(s\) closed to our V" 30
 expect_partner_from "$join_file" "$join_line" "conversations: 0xbc9dac342d30e834 \(wbr_jpn_junk_01\): 1 quest option\(s\) closed to our V" 5
-expect_partner_from "$join_file" "$join_line" "conversations: 0x03df1f5aae8d7189 \(cct_dtn_cloth_01\): 2 quest option\(s\) closed to our V" 5
+expect_partner_from "$join_file" "$join_line" "conversations: 0x0?3df1f5aae8d7189 \(cct_dtn_cloth_01\): 2 quest option\(s\) closed to our V" 5
 
 # hub: the hub on the partner's choice widget, 15 tries 1 s apart ("" none;
 # from a new mark: an earlier hub's line is not read again).
@@ -161,7 +161,8 @@ fi
 # mq030 has not made him grateful ("Wanna buy some expensive clothes.") or
 # a grateful one's ("Got anything new on offer?", his discount's price set,
 # its memo muted).
-zane='scene 0x03df1f5aae8d7189 cct_dtn_cloth_01'
+# (The game's logs write a hash without its leading zero: 0x3df1….)
+zane='scene 0x0?3df1f5aae8d7189 cct_dtn_cloth_01'
 pmark
 pat "${ZANE_AT:-zane-counter}"
 # The junk dealer's hub left behind.
