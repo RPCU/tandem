@@ -276,6 +276,37 @@ private:
   std::map<Key, Speaker> m_speakers;
 };
 
+// The host's account of where each push went (Endpoint::OnPropPush): the
+// game it was routed to answers it, with its refusal (PropRefused), even
+// once the pusher's area went to another game meanwhile. Without it a
+// refusal was read against the area's owner at the time it came: the host
+// refused a push routed to it while the pusher's V was still in its area
+// (no body of the prop here), the pusher's V had parted half a second
+// before, the refusal was dropped as not the area owner's, and the pusher
+// put its part back 2 s later (pair-listen-far 2026-12-22). Kept
+// kRoutedUs, past every wait of the pusher (kPushAnswerUs); bounded.
+inline constexpr std::uint64_t kRoutedUs = 4'000'000;
+inline constexpr std::size_t kMaxRouted = 256;
+class Routed {
+public:
+  void Note(const Key &key, proto::PlayerId pusher, proto::PlayerId to, std::uint64_t nowUs);
+  // The game `pusher`'s push on the prop went to, within kRoutedUs.
+  std::optional<proto::PlayerId> To(const Key &key, proto::PlayerId pusher,
+                                    std::uint64_t nowUs) const;
+  // Answered: its routing goes.
+  void Answered(const Key &key, proto::PlayerId pusher);
+  // A player left: neither its pushes nor those routed to it wait.
+  void Forget(proto::PlayerId player);
+  std::size_t Size() const { return m_routes.size(); }
+
+private:
+  struct Route {
+    proto::PlayerId to{};
+    std::uint64_t atUs{};
+  };
+  std::map<std::pair<Key, proto::PlayerId>, Route> m_routes;
+};
+
 // Where moved props came to rest in the session: the host keeps every rest
 // it accepted, a guest every rest the host sent it (its own back too), in
 // the same order, so the two match and the world digest covers them. Full:

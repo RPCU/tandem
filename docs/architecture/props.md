@@ -96,6 +96,11 @@ in, no part of that index): the pusher's game speaks for it from then, its
 area or not (the host notes it as its speaker when it passes the answer
 on; the pusher's endpoint lets its states and rest pass), and its rest
 goes to the record, which the owner's game puts there when it streams in.
+The host takes a refusal from the game it routed that push to
+(`props::Routed`, 4 s), even once the pusher's area went to another game
+meanwhile; read against the area's owner at the time, the host's own
+refusal was dropped as its V parted (pair-listen-far 2026-12-22: refused
+12 ms after the unlink, the guest's two parts put back 2 s later).
 The host answers, never drops, a push no other game is to give
 (`Endpoint::OnPropPush`, `AnswerPush`): one past 0.5 s old as _Late_, and
 one on a prop the pusher's own game speaks for (its word heard within
@@ -373,6 +378,7 @@ checked once a second (32 entries at most).
 | one of ours that never rests (rocks on what it lies on, rolls) | told moving for as long as it lives, held moving on the other screen | within 10 cm for 2 s settled, or followed 20 s: told at rest where it is and put to sleep there by its own `SetIsSleeping` (`props::FollowOf`, `Quieten`); kinematic, or no such native: told at rest awake (`prop awake`). pair-crowd-crossings 2026-12-21: a lamp post's piece told moving for over a minute |
 | our own touch on a prop another game runs, never answered | our bin moved, theirs not | put back after 2 s (`prop put back`) |
 | a push the owner's game cannot give (broken there, no body) | our bag whole and moved, theirs broken | answered (`PropRefused`): ours breaks, or ours to say (the record) |
+| the pusher's area goes to another game between its push and the refusal (its V parts) | our part put back 2 s later | the refusal is taken from the game the push went to (`props::Routed`), not the area's owner now |
 | a push the owner's world never takes (stands still: a menu) | our bin put back every 2 s | its plugin answers it after 0.3 s (`Late`): ours to say; the owner's game puts it at the record's rest once its world runs |
 | our put back that moves again (falls, shoved) | a part put back every 2 s | within 3 s of our put back only our V's touch is told (`props::TouchAfterPutBack`) |
 | a push late (a stall) | a kick seconds after it | not given after 0.5 s, at the host and at the owner (`consistency::DropStale`): answered `Late`, ours to say |

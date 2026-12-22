@@ -2610,6 +2610,8 @@ private:
   // Physics props (endpoint_props.cpp): who speaks for each moving one, the
   // session's record of rests, what was refused.
   props::Speakers m_propSpeakers;
+  // Host: where each push went: that game's refusal answers it.
+  props::Routed m_propRouted;
   props::Record m_propRecord;
   std::uint64_t m_propsRefused{};
   PropWordsRefused m_propWordsRefused;
