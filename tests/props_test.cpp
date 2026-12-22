@@ -749,8 +749,10 @@ TEST_CASE("a refusal by the game a push went to reaches the pusher once its V pa
   REQUIRE(s->Until([&] { return s->ga.refused.size() == 1; }));
   CHECK(s->ga.refused[0].owner == s->host->You());
   CHECK(s->ga.refused[0].reason == proto::PropRefusal::Absent);
-  // a's to say: its states on it pass, far from the host as it is.
-  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 1000.f)}}));
+  // a's to say: its states on that part pass, its area or not.
+  auto part = Entry(kCone, 1000.f);
+  part.part = 1;
+  CHECK(s->a->SendPropStates({.props = {part}}));
   // Answered once: the same refusal again answers nothing.
   const auto refused = s->host->PropsRefused();
   s->host->SendPropRefused(
