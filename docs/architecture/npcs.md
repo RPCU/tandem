@@ -639,6 +639,18 @@ protocol 37).
   apart: a reverse set of our own would make a puppet hostile where V is
   not. Only what a partner provoked alone (V neutral) does not move to a
   new body.
+- **A puppet the senses noticed and lost.** The senses make a threat of
+  unknown status the moment they begin to notice a body, and the tracker
+  settles it from the attitude only while it is seen; an injected or added
+  threat that exists keeps its status (research `engine/combat.md`
+  §13.439). A puppet an NPC glimpsed, then lost, was never fought, however
+  hostile (boss-grab-owner 2026-12-22). Every injection (vanilla's
+  `InjectThreat`, wrapped, and a hack's trace) takes such a threat off
+  (`TandemThreats.Renew`) and injects it again on the tick once the tracker
+  has dropped it (`Renewed`): new, hostile. Our V's threats stay as vanilla
+  keeps them. The test NPCs' report reads each threat's status, seen, place
+  and persistence, the puppet's visible object (on, its place against the
+  body, its reach) and the seconds since the puppet appeared and jumped.
 - Test: `npc attitude hostile|neutral [N]` (ours, towards the first
   puppet, the game's own provoke; no N: the test NPC we run nearest the
   puppet, within 30 m, read from the NPCs we run: the targeting system

@@ -2524,3 +2524,62 @@ its owner's`, `corpse: npc N at rest`, the `corpse pose` fallback).
   its ragdoll, and cut again when it keeps more bodies than told
   (`npcs::WoundDue`, `RecutDue`). [2.5-verified] the counts,
   [2.5-untested] that a cut on the ragdoll takes them
+
+### 13.439 A target tracker's threat status: set once when the threat is made, an unknown one settled only while seen (2026-12-22, Ghidra of the 2.50 exe; boss-grab-owner's logs of 2026-12-22 and 12-21 read, not run)
+
+Source: `tools/re/decompile` of `0x140259fd8` (`AddThreat`),
+`0x140749e4c` (a threat made), `0x1401c18e8` (its status updated),
+`0x14021a164` (the tracker's update), `0x1404cbfcc` (`GetHostileThreats`),
+`0x140c094fc` (`RemoveThreat`), `0x14021d9d4` (a threat by entity),
+`0x14021d560` (a threat into `TrackedLocation`), `0x140259a18`,
+`0x140259a78`; `.cache/scenarios/boss-grab-owner-{022625,011519,020112,072516,100342,114528,141053}-on-a`
+(instance a, the host).
+
+- **Status and seen.** A threat's status (`AITrackedStatusType`: 0
+  unknown, 1 friendly, 2 neutral, 3 hostile) is its `+0x2b4`, what
+  `TrackedLocation.status` reads; `visible` is bit 8 of its `+0x2b8`, bit
+  0x10 a forced detection. `GetHostileThreats` lists the status-3 ones.
+  [2.5-static]
+- **Made once.** `AddThreat(et, isHostile, …)` looks the entity's threat
+  up (`0x14021d9d4`); only when there is none does it make one
+  (`0x140749e4c`), status 3 if `isHostile`, else 0. A threat that exists
+  gets its place and accuracy, never a status. Vanilla's
+  `TargetTrackingExtension.InjectThreat` adds only when the entity is not
+  already a hostile threat, so it cannot change an unknown one either.
+  [2.5-static]
+- **Settled only while seen.** Each update (`0x14021a164` → `0x1401c18e8`)
+  sets a threat's status from the pair's attitude (hostile 3, neutral 2,
+  friendly 1), but skips a threat of status 0 that is neither seen nor
+  force-detected. An unknown threat never seen stays unknown, whatever the
+  attitude. [2.5-static]
+- **Who makes an unknown one.** A listener's `0x140259a18(entity, true)`
+  makes a status-0 threat when there is none (`0x140259a78`), `false`
+  drops it (`0x140259d68`): the senses' tracking, read from what it does,
+  its caller (a vtable slot) not found. [2.5-static]
+- **Removal waits for the update.** `RemoveThreat` marks the threat
+  (`+0x2b8 |= 0x800`); the next update calls its listeners and erases it.
+  Until then the lookup finds it, so an `AddThreat` right after the
+  removal changes the marked threat and makes none. [2.5-static]
+- **boss-grab-owner 2026-12-22 02:26 (main 2bfae258).** The Cerberus's
+  first report, 2.1 s after its spawn, read `1 threat(s) in all`, player
+  7 at attitude 2, detection 84.3, not visible, `0 hostile threat(s)`,
+  state Relaxed; the partner's V had moved 3 m from it 0.6 s before (the
+  puppet moved by its controller, no snap, no arrival hide). Detection
+  fell to 0 by 02:26:51; the threat stayed (the test makes it persistent
+  each report); the Cerberus never took the puppet. In the six runs of
+  12-21 and 12-22 that passed the step, the first report read `0
+threat(s)`, detection 0: the report's injection made the threat,
+  hostile, the detected mask followed in 0.1 to 0.2 s and the target in
+  0.5 s. Every run read the puppet not visible at 3 m, before and in
+  combat (detection climbing to 94 to 97 with it), so the Cerberus did
+  not see the puppet in any; why it saw it enough to reach 84 in one, and
+  what its senses read the puppet by, are open. [2.5-verified] the
+  readings; [2.5-static] the mechanism
+- **For co-op.** An NPC asked to fight a puppet it holds as an unknown,
+  unseen threat takes it off and injects it again once the tracker has
+  dropped it (`TandemThreats.Renew`, its wrap of `InjectThreat`, a
+  hack's trace; `TandemThreats.Renewed` on the tick: `threats: npc N held
+puppet M as an unknown threat, unseen: injected anew`). The test report
+  reads each threat's status, seen, believed place and persistence, the
+  visible object's place and reach, and the seconds since the puppet
+  appeared and was last snapped. [2.5-untested]

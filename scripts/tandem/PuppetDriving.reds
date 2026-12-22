@@ -278,6 +278,7 @@ public abstract class TandemPuppetDriving {
     }
     GameInstance.GetTeleportationFacility(game).Teleport(body, position, angles);
     puppet.snaps += 1;
+    puppet.snapAt = system.Now();
     if puppet.snaps <= 10 {
       TandemNative.Log(s"player \(puppet.player): body teleported to its player (placement \(TandemNative.RemotePlacement(puppet.player)), \(puppet.snaps) so far)");
     }

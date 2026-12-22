@@ -74,19 +74,113 @@ public abstract class TandemThreats {
     }
   }
 
-  // (test probe, the owner's `npc hostile` report) whether a body's grafted
-  // senseVisibleObjectComponent is on (what NPC senses see it by, Body.reds;
-  // Stealth.reds turns it off for a camo, Spectate.reds for a spectator):
-  // the knife gangers read a puppet 4 to 10 m off at detection 0, not
+  // (test probe, the owner's `npc hostile` report) the body's grafted
+  // visible object, what NPC senses see it by (Body.reds; Stealth.reds turns
+  // it off for a camo, Spectate.reds for a spectator): on, where it stands
+  // against the body (placed by its own transform), how far it is seen
+  // from. The knife gangers read a puppet 4 to 10 m off at detection 0, not
   // visible, after its V had been down and up again (pair-combat-target,
-  // b29 and b30). "none": the body has no such component.
-  public static func SeenObjectOn(body: ref<GameObject>) -> String {
+  // b29 and b30). A puppet's object is typed Npc when the body attaches
+  // (research §13.232); scripts do not read its type.
+  public static func SeenObjectLine(body: ref<GameObject>) -> String {
     for component in body.GetComponents() {
-      if Equals(component.GetClassName(), n"senseVisibleObjectComponent") {
-        return s"\(component.IsEnabled())";
+      let seen = component as VisibleObjectComponent;
+      if IsDefined(seen) {
+        let at = Matrix.GetTranslation(seen.GetLocalToWorld());
+        let reach = -1.0;
+        let object = seen.visibleObject;
+        if IsDefined(object) {
+          reach = object.visibilityDistance;
+        }
+        return s"its visible object on \(seen.IsEnabled()), \(Vector4.Distance(at, body.GetWorldPosition())) m from the body, seen to \(reach) m";
       }
     }
-    return "none";
+    return "no visible object";
+  }
+
+  // (test probe, the owner's `npc hostile` report) the NPC's threat of a
+  // body as its tracker holds it: its status (AITrackedStatusType: 0
+  // unknown, 1 friendly, 2 neutral, 3 hostile), seen, how far from the body
+  // it is believed, persistent. An unknown threat becomes hostile only while
+  // it is seen (Renew).
+  public static func ThreatLine(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
+    let tracker = npc.GetTargetTrackerComponent();
+    let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
+    if !IsDefined(tracker) || !tracker.ThreatFromEntity(body, known) {
+      return "no threat";
+    }
+    return s"threat status \(EnumInt(known.status)), seen \(known.visible), believed \(Vector4.Distance(known.location.position, body.GetWorldPosition())) m off, persistence \(EnumInt(tracker.GetThreatPersistence(body)))";
+  }
+
+  // An NPC is asked to take a remote V's puppet as a hostile threat
+  // (TargetTrackingExtension.InjectThreat, the wrap below; a hack's
+  // TryStartCombat) while its tracker already holds the puppet as an unknown
+  // threat, unseen: what its senses add the moment they begin to notice it.
+  // Adding a threat that exists changes only its place, never its status,
+  // and the tracker settles an unknown one only while it is seen; a puppet
+  // the senses lose (a Cerberus 3 m off reads every puppet unseen) stays
+  // unknown, and the NPC never fights it (boss-grab-owner 2026-12-22: a
+  // threat at detection 84 before the test's first injection; research
+  // combat.md §13.439). Taken off here, and injected again on the tick once
+  // the tracker has dropped it (a removal waits for its next update): then
+  // it is new, and hostile. True when it was taken off (the caller adds
+  // nothing now). Our V's threats stay as vanilla keeps them.
+  // job thread safe: it reads the NPC's own tracker, calls it as vanilla's
+  // InjectThreat does from the same threads, and queues (a native).
+  public static func Renew(npc: ref<ScriptedPuppet>, threat: ref<Entity>) -> Bool {
+    let body = threat as GameObject;
+    if !TandemNative.IsStarted() || !IsDefined(npc) || !TandemThreats.IsPuppet(body) {
+      return false;
+    }
+    let tracker = npc.GetTargetTrackerComponent();
+    let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
+    if !IsDefined(tracker) || !tracker.ThreatFromEntity(body, known) || NotEquals(known.status, AITrackedStatusType.Unknown) || known.visible {
+      return false;
+    }
+    tracker.RemoveThreat(tracker.MapThreat(body));
+    TandemStreaming.QueuePoint(TandemPointKind.ThreatRenewed(), npc.GetEntityID(), body.GetEntityID(), n"None", body.GetWorldPosition(), 0);
+    return true;
+  }
+
+  // Game thread, each tick: the threats Renew took off, injected again once
+  // the tracker no longer holds them (value: the ticks waited). A tracker
+  // that does not update (its NPC's AI asleep) keeps its pair waiting, one
+  // entry, until it does or either is gone.
+  public static func Renewed(game: GameInstance) -> Void {
+    let done: array<TandemStreamedPoint>;
+    for renewed in TandemStreaming.TakePoints(TandemPointKind.ThreatRenewed()) {
+      if !TandemThreats.HasPair(done, renewed) {
+        ArrayPush(done, renewed);
+        let npc = GameInstance.FindEntityByID(game, renewed.entity) as ScriptedPuppet;
+        let body = GameInstance.FindEntityByID(game, renewed.other) as GameObject;
+        TandemThreats.RenewOne(npc, body, renewed);
+      }
+    }
+  }
+
+  // The same NPC and puppet queued twice (two injections before the
+  // tracker's update): one renewal.
+  private static func HasPair(done: array<TandemStreamedPoint>, point: TandemStreamedPoint) -> Bool {
+    for seen in done {
+      if seen.entity == point.entity && seen.other == point.other {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static func RenewOne(npc: ref<ScriptedPuppet>, body: ref<GameObject>, renewed: TandemStreamedPoint) -> Void {
+    if !IsDefined(npc) || !IsDefined(body) || npc.IsDead() || !IsDefined(npc.GetTargetTrackerComponent()) {
+      TandemNative.Log(s"threats: npc \(EntityID.ToDebugStringDecimal(renewed.entity))'s unknown threat of puppet \(EntityID.ToDebugStringDecimal(renewed.other)) taken off, not injected again: the npc or the puppet is gone");
+      return;
+    }
+    let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
+    if npc.GetTargetTrackerComponent().ThreatFromEntity(body, known) {
+      TandemStreaming.QueuePoint(TandemPointKind.ThreatRenewed(), renewed.entity, renewed.other, n"None", body.GetWorldPosition(), renewed.value + 1);
+      return;
+    }
+    TargetTrackingExtension.InjectThreat(npc, body);
+    TandemNative.Log(s"threats: npc \(EntityID.ToDebugStringDecimal(renewed.entity)) held puppet \(EntityID.ToDebugStringDecimal(renewed.other)) as an unknown threat, unseen: injected anew after \(renewed.value) tick(s), \(TandemThreats.ThreatLine(npc, body))");
   }
 
   // (test probe, the owner's `npc hostile` report) whether an NPC can walk
@@ -578,6 +672,19 @@ private final func SetCombatTarget(context: ScriptExecutionContext, target: ref<
     return;
   }
   wrappedMethod(context, target);
+}
+
+// Vanilla's way to make an entity an NPC's hostile threat (AIActionHelper
+// .TryStartCombatWithTarget, SetCommandCombatTarget, the reactions; ours):
+// a puppet held as an unknown threat is taken off first (TandemThreats.Renew)
+// and injected again on the tick.
+// job thread safe: Renew only reads, calls the NPC's own tracker and queues.
+@wrapMethod(TargetTrackingExtension)
+public final static func InjectThreat(puppet: wref<ScriptedPuppet>, threat: wref<Entity>, accuracy: Float, opt cooldown: Float) -> Void {
+  if TandemThreats.Renew(puppet, threat) {
+    return;
+  }
+  wrappedMethod(puppet, threat, accuracy, cooldown);
 }
 
 // (probe) Whether a melee NPC we run starts its blows at a puppet at all
