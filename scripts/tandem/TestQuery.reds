@@ -235,6 +235,22 @@ public class TandemTestQuery {
         let at = player.GetWorldPosition();
         value = s"\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2)) \(FloatToStringPrec(player.GetWorldYaw(), 1))";
       }
+    } else if Equals(what, "busy") {
+      // "workspot W tier T": our V held by a workspot (1: a stool, a bench,
+      // a vehicle's seat) and its scene tier (2 and up: a conversation or
+      // a scene holds it). A walk from either never moves V
+      // (pair-vendors-apart 2026-12-22: teleported off the barman's stool).
+      if IsDefined(player) {
+        let spot = GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) ? 1 : 0;
+        value = s"workspot \(spot) tier \(PlayerPuppet.GetSceneTier(player))";
+      }
+    } else if Equals(what, "selected") {
+      // The dialogue option the cursor is on, 0 first across the hubs, as
+      // "test choice" lists them (a scenario moves to an option by it).
+      let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
+      if IsDefined(board) {
+        value = IntToString(board.GetInt(GetAllBlackboardDefs().UIInteractions.SelectedIndex));
+      }
     } else if Equals(what, "mounted") {
       let who: ref<GameObject> = player;
       if Equals(arg, "puppet") {

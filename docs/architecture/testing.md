@@ -608,6 +608,8 @@ read):
 | `health [points]` | our V's health, percent (`StatPoolsSystem`, 2 decimals); `points`: in health points; the percent starts the watch `health low` reads |
 | `stamina` | our V's stamina, percent (2 decimals) |
 | `walk X Y Z` | the game's human navmesh walk from our V to there (`CalculatePathOnlyHumanNavmesh`): its points `X Y Z\|X Y Z\|…`, our V's spot first; `none`: no walk. `tools/scenario.sh` `pwalk TO` makes it the pilot's `walk` steps (a stuck walk fails, saying where); its reach is some 25 m (about 63 points, round 141440). `pcross OUT IN…` puts the partner's V at OUT, a few metres outside a side character's gate, and walks it to IN, inside (the next pair when there is no walk; it replaced `pwalk_in TO OUT…`, a walk from past a whole gate, 47 to 113 m: none) |
+| `busy` | `workspot W tier T`: our V held by a workspot (`1`: a stool, a bench, a vehicle's seat) and its scene tier (`PlayerPuppet.GetSceneTier`; 2 to 5 a conversation or a scene, 6 swimming). `tools/scenario.sh` `pfree SECS WHAT` waits until neither holds it (`pbusy`: why), and `pwalk` fails on either after 10 s: a walk from a seat or a scene never moves V (pair-vendors-apart 2026-12-22, teleported off the barman's stool) |
+| `selected` | the dialogue option the cursor is on, 0 first across the hubs as `test choice` lists them |
 | `restrictions` | what blocks our V's menus and phone: `BlockAllMenu N, NoPhone N, phone view V` (stacks; `UI_ComDevice.PhoneVisibility`, 2 forced hidden) |
 | `dilation` | `yes` while time dilation is on in our game (a Sandevistan, a deflect's bullet time), else `no` |
 | `world` | `running`, or `paused`: asked from the frame while our tick stands still (Pause.reds, `command (world paused)`) or the time system paused |

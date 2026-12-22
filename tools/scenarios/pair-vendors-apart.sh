@@ -106,6 +106,27 @@ buy_through_hub() {
   pcmd vendor close
   expect_partner 'vendor: shop closed' 10
 }
+# pick_option NAME HUB TEXT: the cursor moved to option TEXT of HUB by the
+# mouse wheel, from where it is (`test query selected`; unread: the top),
+# then taken (take_choice).
+pick_option() {
+  local name=$1 hub=$2 text=$3 at sel=0 step
+  at=$(option_at "$hub" "$text")
+  [ -n "$at" ] || fail "$name's option \"$text\" is not on his hub: ${hub#*test choice: }"
+  pquery sel selected
+  [[ $sel =~ ^[0-9]+$ ]] || sel=0
+  if ((at > sel)); then
+    step="down $((at - sel))"
+  elif ((at < sel)); then
+    step="up $((sel - at))"
+  else
+    step=''
+  fi
+  # shellcheck disable=SC2086 # step is "DIRECTION N"
+  [ -z "$step" ] || pgame wheel $step >/dev/null || fail "the partner's mouse wheel did not turn (tools/game.sh wheel)"
+  pause 1 # settle: the cursor on the option
+  take_choice "$hub"
+}
 # The facts of FACTS as before (a muted write never reaches them).
 facts_unchanged() {
   local name value was
@@ -168,6 +189,16 @@ if gate_on wat_kab_foodshop_02 "The Kabuki barman"; then
   fi
   buy_through_hub barman "$hub" 'What can I get here?'
   facts_unchanged q004_start q004_barman_question_available q004_judy_prop_setup_done
+  # Up from his stool as a player leaves, before any teleport: his seated
+  # hub's "[Get up] Better get goin'.", then out of the sit's workspot and
+  # scene. Teleported off the stool, V stayed in both, took the view's
+  # input and never walked: the junk shop's walk failed (20:53 and 21:37,
+  # 2026-12-22).
+  partner_hub
+  [ -n "$hub" ] || fail "no hub of the barman's on the partner after his shop closed"
+  pick_option "The barman" "$hub" "[Get up] Better get goin'."
+  pfree 15 "after the barman's \"[Get up] Better get goin'.\""
+  note "the partner's V got up from the barman's stool and left his scene"
 fi
 
 # The Kabuki netrunner (YOKO_AT, kabuki-netrunner, 1.4 m from her): a

@@ -2055,12 +2055,41 @@ pat() {
 # human navmesh walk (`test query walk`, its points), the pilot at the pad
 # (PACE walk, jog or sprint: jog by default), facing TO's yaw at the end.
 # No walk on the navmesh, or one that gets stuck (the pilot's FAIL: where),
-# fails and says so. A side character's gates then open on foot, its spawn
+# fails and says so; so does a V seated or in a scene of tier 2 or more as
+# it begins (pfree, 10 s). A side character's gates then open on foot, its spawn
 # before its start, never in a teleport's first frames (pair-listen-vendor).
+# pbusy VAR: why the partner's V cannot walk ("" none), by `test query
+# busy`: held by a workspot (a stool, a bench), or in a scene of tier 2 to
+# 5 (a conversation, a cutscene; 6 is swimming). Teleported off the
+# barman's stool, V stayed in the sit's workspot and scene, took the view's
+# input and never walked (pair-vendors-apart 21:37, 2026-12-22).
+pbusy() {
+  local _var=$1 _b _spot='' _tier='' _why=''
+  pquery _b busy
+  read -r _ _spot _ _tier <<<"$_b"
+  [ "$_spot" != 1 ] || _why="held by a workspot (seated)"
+  case $_tier in
+  2 | 3 | 4 | 5) _why="${_why:+$_why, }in a scene of tier $_tier" ;;
+  esac
+  printf -v "$_var" '%s' "$_why"
+}
+# pfree SECS WHAT: the partner's V free to walk (pbusy) within SECS, or the
+# scenario fails at once naming what holds it (WHAT: for what).
+pfree() {
+  local _start=$SECONDS _why
+  while :; do
+    pbusy _why
+    [ -n "$_why" ] || return 0
+    ((SECONDS - _start < $1)) || fail "the partner's V cannot walk $2: $_why (leave it as a player does first: get up, end the conversation)"
+    pause 1 # settle: a scene left behind by a teleport ends a moment later (no line says when)
+  done
+}
 pwalk_n=0
 pwalk() {
   local where x y z yaw path pace=${2:-jog} file log total=0 n=0 status=0
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
+  # Seated or in a scene, a walk never moves V: said at once, not stuck.
+  pfree 10 "to $1"
   read -r x y z yaw <<<"$where"
   pquery path walk "$x" "$y" "$z"
   [ "$path" != none ] || fail "no walk on the game's navmesh from the partner's V to $1 ($where): another spot to walk in from"
