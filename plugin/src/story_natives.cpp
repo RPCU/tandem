@@ -2411,6 +2411,11 @@ struct TandemStory : Red::IScriptable {
   static bool LandingStands(std::int32_t placement) {
     return landing::StandsOn(static_cast<movement::Placement>(std::clamp(placement, 0, 6)));
   }
+  // Before a teleport beside a partner: to its feet rather than behind it
+  // (landing::ToFeet).
+  static bool LandingToFeet(float metres, bool groundBehind, bool partnerStands) {
+    return landing::ToFeet(metres, groundBehind, partnerStands);
+  }
   // The step that takes our V out of an actor it stands in (W: its length;
   // 0: clear).
   static Red::Vector4 KeepOut(float x, float y, float z, float radius, float maxStep) {
@@ -3145,6 +3150,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(LandingHolds);
   RTTI_METHOD(LandingBacks);
   RTTI_METHOD(LandingStands);
+  RTTI_METHOD(LandingToFeet);
   RTTI_METHOD(KeepOut);
   RTTI_METHOD(ActorSource);
   RTTI_METHOD(ActorBind);

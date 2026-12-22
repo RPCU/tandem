@@ -477,7 +477,7 @@ public native class TandemStory extends IScriptable {
   // Landing.reds): started with our V's spot, `hold` (it stands on
   // something) and the partner beside which (`partner`: PX PY PZ); each
   // tick the act (0 none, 1 hold: put back, 2 a long fall: put back, 3
-  // lost, 4 stood after a hold), our V and the partner now (its placement);
+  // lost, 4 stood after a hold, 5 put on the partner's feet), our V and the partner now (its placement);
   // where to put back, how many holds and long falls so far.
   public static native func LandingStart(x: Float, y: Float, z: Float, hold: Bool, partner: Bool, px: Float, py: Float, pz: Float, now: Float) -> Void;
   public static native func LandingStep(x: Float, y: Float, z: Float, partner: Bool, px: Float, py: Float, pz: Float, placement: Int32, now: Float) -> Int32;
@@ -486,6 +486,9 @@ public native class TandemStory extends IScriptable {
   public static native func LandingBacks() -> Int32;
   // A partner placed so (movement::Placement) stands on something.
   public static native func LandingStands(placement: Int32) -> Bool;
+  // Before a teleport beside a partner: to its feet, nothing traced under
+  // the spot behind it `metres` from our V (landing::ToFeet).
+  public static native func LandingToFeet(metres: Float, groundBehind: Bool, partnerStands: Bool) -> Bool;
   public static native func KeepOut(x: Float, y: Float, z: Float, radius: Float, maxStep: Float) -> Vector4;
   public static native func ActorSource(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func SceneRigs() -> Bool;
