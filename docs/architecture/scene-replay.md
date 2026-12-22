@@ -162,6 +162,15 @@ lipsync`, "its scene is not known here").
   The name stays the play's: a sample with none goes on with it, a play
   with none takes the first one seen (a change, same play); only another
   name is another play.
+  A scene whose class is not known yet (`HostSample::classPending`,
+  `Scenes.reds`: the classifier names no scene, a conversation's first
+  node can come seconds after it holds V) is held off up to 2.5 s
+  (`scene::kClassWaitUs`), its lines held with it, then announced as
+  begun at its first sample: the guest starts it that many seconds in and
+  seeks into a line still running. A scene classified before in the
+  game's run is known at once. Viktor's conversation was staged to a guest
+  as the host's story scene for its first 2.4 s (pair-listen-host
+  2026-12-22).
 - **Private scenes are never announced**: when the story script holds the
   scene private (`kStoryPrivate`), or its class says so at any tier
   (`TandemStory.SceneClass() >= 2`), the stage gets `isPrivate`: no state,

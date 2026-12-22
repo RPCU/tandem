@@ -439,7 +439,7 @@ public native class TandemStory extends IScriptable {
   public static native func PathHash(path: ResRef) -> Uint64;
   public static native func PathOf(hash: Uint64) -> ResRef;
   public static native func SceneHolds(npc: Uint32, player: Uint32) -> Bool;
-  public static native func SceneSample(playing: Bool, isPrivate: Bool, tier: Int32, rate: Float, held: Bool, x: Float, y: Float, z: Float, yaw: Float) -> Int32;
+  public static native func SceneSample(playing: Bool, isPrivate: Bool, classPending: Bool, tier: Int32, rate: Float, held: Bool, x: Float, y: Float, z: Float, yaw: Float) -> Int32;
   public static native func SceneVoice(line: Uint64, speakerNpc: Uint32, speakerPlayer: Uint32, duration: Float, flags: Int32) -> Bool;
   public static native func SceneVoiceHide(line: Uint64) -> Bool;
   // Listen in (docs/architecture/scene-replay.md §14), any game: what our

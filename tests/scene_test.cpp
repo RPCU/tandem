@@ -312,6 +312,66 @@ TEST_CASE("the host's stage: a line before its scene's announcement waits for it
   CHECK(stage.Line(601, 0, 1, 2.f, proto::kVoiceHolocall, kT0 + 8 * kSecond));
 }
 
+TEST_CASE("the host's stage: a scene whose class is not known waits for it, kClassWaitUs at most, "
+          "then begins as first sampled with its lines") {
+  // pair-listen-host 2026-12-22: Viktor's conversation, its class known
+  // 2.4 s after it held V, was staged as the host's story scene meanwhile.
+  auto pending = Talk();
+  pending.classPending = true;
+  // Known private within the wait: never announced, nor its lines.
+  {
+    scene::Stage stage;
+    CHECK(stage.Update(pending, kT0).empty());
+    CHECK_FALSE(stage.Line(701, 7, proto::kNoPlayer, 4.f, 0, kT0 + 300'000).has_value());
+    CHECK(stage.Update(pending, kT0 + kSecond).empty());
+    auto minor = Talk();
+    minor.isPrivate = true;
+    CHECK(stage.Update(minor, kT0 + 2 * kSecond).empty());
+    CHECK_FALSE(stage.On());
+    CHECK(stage.Update(Talk(), kT0 + 2 * kSecond + 250'000).size() > 0); // another, known
+  }
+  // Known open within the wait: announced as begun at its first sample, its
+  // line held since then said with its own start (the guest seeks into it).
+  {
+    scene::Stage stage;
+    CHECK(stage.Update(pending, kT0).empty());
+    CHECK_FALSE(stage.Line(702, 7, proto::kNoPlayer, 4.f, 0, kT0 + 300'000).has_value());
+    CHECK(stage.Update(pending, kT0 + kSecond + kSecond / 2).empty());
+    const auto out = stage.Update(Talk(), kT0 + 2 * kSecond);
+    const auto *state = Find<proto::SceneState>(out);
+    REQUIRE(state);
+    CHECK(state->play == 1);
+    CHECK(state->startUs == kT0);
+    const auto *line = Find<proto::SceneLine>(out);
+    REQUIRE(line);
+    CHECK(line->line == 702);
+    CHECK(line->play == 1);
+    CHECK(line->startUs == kT0 + 300'000);
+  }
+  // Never known (an unnamed scene): announced once the wait is over, as
+  // begun at its first sample.
+  {
+    scene::Stage stage;
+    CHECK(stage.Update(pending, kT0).empty());
+    CHECK(stage.Update(pending, kT0 + scene::kClassWaitUs - 1).empty());
+    const auto out = stage.Update(pending, kT0 + scene::kClassWaitUs);
+    const auto *state = Find<proto::SceneState>(out);
+    REQUIRE(state);
+    CHECK(state->startUs == kT0);
+    // A pending class later is no matter: the play is on.
+    CHECK(stage.On());
+    CHECK(stage.Update(pending, kT0 + scene::kClassWaitUs + kSecond).empty());
+  }
+  // Known at once: no wait.
+  {
+    scene::Stage stage;
+    const auto out = stage.Update(Talk(), kT0);
+    const auto *state = Find<proto::SceneState>(out);
+    REQUIRE(state);
+    CHECK(state->startUs == kT0);
+  }
+}
+
 TEST_CASE("a private scene is never announced, nor its lines") {
   scene::Stage stage;
   auto date = Talk();
