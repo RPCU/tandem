@@ -847,6 +847,15 @@ new_game() {
   local page arg
   on_menu=''
   for page in start difficulty lifepath body appearance attributes summary; do
+    # The title screen ("Press Space") can come back over the page that just
+    # opened, which stands without a tick under it (coop-new-host
+    # 2026-12-22: "start" up, never ready): Space only while no page is
+    # ready (it would pick on one that is), then the whole wait again.
+    for _ in 1 2 3 4; do
+      await "newv: page $page ready" 12 >/dev/null && break
+      note "the page $page is up but not ready: the title screen may hold it: Space"
+      $game key 57 >/dev/null 2>&1 || true
+    done
     expect "newv: page $page ready" 120
     case $page in
     difficulty) arg=${DIFFICULTY:-normal} ;;
