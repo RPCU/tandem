@@ -53,6 +53,39 @@ partner_hub() {
     pause 1 # settle: his greeting before his talk choice (no line says when)
   done
 }
+# take_choice HUB [EXPECT]: the partner's choice key (ChoiceApply: F, key
+# code 33) on its hub HUB, pressed again while the game has not taken it.
+# After a loading screen the game takes input again about a second after
+# the landing (its HUD back): the barman's hub was up before that, a key
+# 0.8 s after the landing was lost and his hub stayed "[Sit] Hey." (round
+# 151447; his sit has no condition before its first write, node 495: the
+# scene data, research story.md §13.436). Taken: EXPECT in the log within
+# 5 s, or (none given) the hub no longer HUB 3 s on. At most three
+# presses, each only while the hub is still HUB (a choice taken twice is
+# never pressed).
+take_choice() {
+  local was=${1#*test choice: } expect=${2:-} now from_file from_line
+  for _ in 1 2 3; do
+    pmark
+    from_file=$pmark_file from_line=$pmark_line
+    pgame key 33 >/dev/null
+    if [ -n "$expect" ]; then
+      pawait "$expect" 5 >/dev/null && return 0
+    else
+      pause 3 # settle: a taken choice puts its hub down (no line says when)
+    fi
+    pmark
+    pcmd test choice
+    now=$(pawait 'test choice: ' 3 || true)
+    now=${now#*test choice: }
+    if [ "$now" != "$was" ]; then
+      [ -z "$expect" ] || expect_partner_from "$from_file" "$from_line" "$expect" 15
+      return 0
+    fi
+    note "the partner's choice key was not taken (its hub unchanged: $was): pressed again"
+  done
+  fail "the partner's choice key was never taken on its hub ($was), three presses"
+}
 # The place (0 first) of option TEXT among a hub line's options ("" none).
 option_at() {
   local n
@@ -67,9 +100,7 @@ buy_through_hub() {
   [ -n "$at" ] || fail "$name's shop option (\"$text\") is not on his hub: ${hub#*test choice: }"
   [ "$at" = 0 ] || pgame wheel down "$at" >/dev/null || fail "the partner's mouse wheel did not turn (tools/game.sh wheel)"
   pause 1 # settle: the cursor on the shop's option
-  pmark
-  pgame key 33 >/dev/null
-  expect_partner 'vendor: the shop.s screen is up' 15
+  take_choice "$hub" 'vendor: the shop.s screen is up'
   pause 2 # settle: the screenshots show the shop's screen
   shotpair "pair-vendors-apart-$name-shop"
   pcmd vendor close
@@ -109,6 +140,7 @@ walked_in() {
   reject_partner "conversation starts for our V \($2.*judged where it lands"
   note "$1's conversation started as the partner's V crossed his gate on foot"
   pat "$3"
+  pause 2 # settle: the game takes input a second after a loading screen's landing (its HUD back; no line says when)
 }
 pmark
 pat "${BARMAN_OUT:-barman-out}"
@@ -120,8 +152,7 @@ if gate_on wat_kab_foodshop_02 "The Kabuki barman"; then
   [ -n "$hub" ] || fail "no hub of the barman's on the partner: $(psince | grep -E 'test choice: ' | tail -2 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-200)"
   note "the barman's first hub: ${hub#*test choice: }"
   has -F '"[Sit] Hey."' <<<"$hub" || fail "the barman's way in (\"[Sit] Hey.\") is not offered: ${hub#*test choice: }"
-  pgame key 33 >/dev/null
-  pause 3 # settle: our V sits at his bar before his hub (no line says when)
+  take_choice "$hub"
   partner_hub
   [ -n "$hub" ] || fail "no hub of the barman's after \"[Sit] Hey.\" on the partner"
   note "the barman's hub: ${hub#*test choice: }"

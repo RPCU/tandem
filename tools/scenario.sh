@@ -2036,22 +2036,25 @@ pwalk() {
 # fails). The next pair when the navmesh has no walk from OUT; none:
 # fails, naming them. The mark is set after the landing: a start the walk
 # brings is read from there. Then a teleport to his counter for his hub
-# (the start already made: his spawn and cast came with it).
+# (the start already made: his spawn and cast came with it). (Its spots
+# are not named `out`: pwalk writes its pilot files under the scenario's
+# $out, which a local of that name sent to the worktree's root, round
+# 151447.)
 pcross() {
-  local out in where x y z path tried=''
+  local spot_out spot_in where x y z path tried=''
   while (($# >= 2)); do
-    out=$1 in=$2
+    spot_out=$1 spot_in=$2
     shift 2
-    where=$(spot "$in") || fail "no fixture '$in' in $fixture_file"
+    where=$(spot "$spot_in") || fail "no fixture '$spot_in' in $fixture_file"
     read -r x y z _ <<<"$where"
-    pat "$out"
+    pat "$spot_out"
     pmark
     pquery path walk "$x" "$y" "$z"
     if [ "$path" != none ]; then
-      pwalk "$in"
+      pwalk "$spot_in"
       return 0
     fi
-    tried+=" $out->$in"
+    tried+=" $spot_out->$spot_in"
   done
   fail "no walk on the game's navmesh across the gate:$tried"
 }
