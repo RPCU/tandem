@@ -27,8 +27,17 @@ query before traffic "$car" position
 note "the car here before: $before"
 # The partner drives it on: our copy follows.
 pcmd remote push 10
-pause 4 # settle: the pushed car rolls to a stop (one impulse), its places compared after on both games (no line says it stopped)
-query after traffic "$car" position
+pause 4 # settle: the pushed car rolls (one impulse; no line says it stopped)
+# At rest first, the same place twice 1 s apart (20 s at most): the two games
+# are asked one after the other, and a car still rolling was read 2.2 to 3.2 m
+# further on by the second (failed 2026-12-22, a car on the elevated road).
+rolled=''
+for _ in $(seq 1 10); do
+  query after traffic "$car" position
+  awk -v a="${rolled:-0 0 0}" -v b="$after" 'BEGIN { split(a, p, " "); split(b, q, " "); exit !(sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) < 0.2) }' && break
+  rolled=$after
+  sleep 1
+done
 pquery pafter traffic "$car" position
 note "the car here after: $after, on the partner's game: $pafter"
 awk -v a="$before" -v b="$after" 'BEGIN { split(a, p, " "); split(b, q, " "); d = sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2); exit !(d > 3) }' ||
