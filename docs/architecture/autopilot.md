@@ -143,7 +143,9 @@ crouch, 2026-11-21; not yet run in game since). The simulator models it
 
 With keys and a mouse (`--pad keys`) the same nudge runs before the first
 pad step until it turns the view, for at most 10 s (`the game takes
-input`, else `the game took no input`): after a teleport's loading screen
+input`; else a WARN `the game took no input` and the run goes on: a view
+may rightly not turn, a scene's camera lock, a seat, a turret, a choice
+hub, and the routine's own steps fail if nothing is taken): after a teleport's loading screen
 the game takes none until about a second after the landing (its HUD
 back), and a key pressed before then never counts as held, so the walk
 that followed never moved V (pair-vendors-apart 2026-12-22). A `walk`
