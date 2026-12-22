@@ -35,17 +35,21 @@ bool Endpoint::SendPropStates(proto::PropStates states) {
   // The host's own word goes through its arbitration as a guest's does.
   if (IsHost())
     return OnPropStates(std::move(states), std::nullopt, nullptr);
-  // A prop another game speaks for is that game's to say; without our area,
-  // only one its owner's world has no body of (a refused push, OnHostProps)
-  // is ours to say.
+  // A prop another game speaks for is that game's to say. Ours to finish
+  // while we speak for it, even once our area went to another game (as our
+  // rest, and the host's arbitration): dropped, its motion went silent
+  // halfway, the other games let their copies go to their own physics 2 s
+  // later, and its rest, past our word, was refused too. A new one needs our
+  // area, or its owner's world having no body of it (a refused push,
+  // OnHostProps).
   const auto now = net::NowUs();
   const bool area = OwnsArea();
   std::erase_if(states.props, [&](const proto::PropEntry &prop) {
     const props::Key key{prop.entity, prop.part};
-    if (!area && !m_propsGiven.contains(key))
-      return true;
     const auto speaker = m_propSpeakers.Of(key, now);
-    return speaker && *speaker != m_you;
+    if (speaker)
+      return *speaker != m_you;
+    return !area && !m_propsGiven.contains(key);
   });
   if (states.props.empty())
     return false;

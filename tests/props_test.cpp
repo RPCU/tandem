@@ -606,6 +606,44 @@ TEST_CASE("two games that run their areas: the first to speak for a prop has it,
   CHECK(s->ga.rested.empty());
 }
 
+TEST_CASE("a game moving a prop finishes it when its area goes to another game, which waits") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 120);
+  REQUIRE(s->Until([&] { return s->a->OwnsArea() && !s->a->Linked().empty(); }));
+  // a's game moves the cone, then its V walks into the host's area as it
+  // still rolls: told every tenth of a second all along.
+  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 60.f)}}));
+  REQUIRE(s->Until([&] { return !s->h.moved.empty(); }));
+  Place(*s->a, 3);
+  auto told = std::chrono::steady_clock::now();
+  REQUIRE(s->Until([&] {
+    if (std::chrono::steady_clock::now() - told >= 100ms) {
+      told = std::chrono::steady_clock::now();
+      s->a->SendPropStates({.props = {Entry(kCone, 60.5f)}});
+    }
+    return s->a->AreaOwner(s->a->You()) == s->host->You();
+  }));
+  // Its word on the cone still goes, and is shown.
+  const auto heard = s->h.moved.size();
+  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 61.f)}}));
+  REQUIRE(s->Until([&] { return s->h.moved.size() > heard; }));
+  CHECK(s->h.moved.back().props.front().position.x == 61.f);
+  // The game that runs the area now waits: one game speaks for it at a time.
+  CHECK(s->host->PropSpeaker(kCone, 0) == std::optional<proto::PlayerId>{s->a->You()});
+  const auto refused = s->host->PropsRefused();
+  s->host->SendPropStates({.props = {Entry(kCone, 62.f)}});
+  CHECK(s->host->PropsRefused() == refused + 1);
+  CHECK_FALSE(s->host->SendPropRest({.entity = kCone, .position = {62.f, 0.f, 0.f}}));
+  // A prop a's game never spoke for is not its to start without its area.
+  CHECK_FALSE(s->a->SendPropStates({.props = {Entry(kBin, 4.f)}}));
+  // Its rest finishes it: the session's record.
+  CHECK(s->a->SendPropRest({.entity = kCone, .position = {61.5f, 0.f, 0.f}}));
+  REQUIRE(s->Until([&] { return !s->h.rested.empty(); }));
+  CHECK(s->host->Props().Find({kCone, 0})->position.x == 61.5f);
+  CHECK(s->h.rested.front().owner == s->a->You());
+}
+
 TEST_CASE("props apart: no motion to who is not linked, every rest to everyone, and the record to "
           "a late joiner") {
   auto s = Start();

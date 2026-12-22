@@ -363,6 +363,7 @@ checked once a second (32 entries at most).
 | How it diverges | What the player would see | Guard |
 | --- | --- | --- |
 | two games move one prop within a ping | a bin pushed two ways | the host passes one speaker's word (props::Speakers); the other hears it, stops speaking (`SendPropStates` drops it) and holds its instance |
+| the speaker's area goes to another game mid-motion (its V walked into a higher-ranked game's region) | a bin held, then let go halfway with no rest on the other screen | the speaker finishes it: its states and rest still go (`SendPropStates`, `SendPropRest`, the host's `Speakers::Claim`) while it speaks; the new area owner's word on it is refused until 2 s after its last; a new prop needs the area |
 | the speaker vanishes mid-motion | a bin frozen in the air on the other screen | no word for 2 s: our instance goes back to our physics; its next touch is ours if we run our area |
 | a state lost (State channel) | a jump | drawn 200 ms in the past between states, carried on along its speed 250 ms, then held; the rest is reliable |
 | a rest lost (bug), a late joiner, a player far when it rested | a bin standing up on one screen | every rest is kept by the host, sent to late joiners and in the world digest and its resync; each game puts a recorded prop there when it streams in (checked once a second within 120 m) |
