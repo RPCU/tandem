@@ -4,7 +4,11 @@
 ensure host
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
-peer host --mode region --region-far 300 --region-walk-at -1 --region-npcs 0 --body male
+# The mock stands on the test field, not 300 m to the side of the new V: from
+# the nomad's garage in the Badlands that was in the air, and our V fell twice
+# as it landed beside it (`landing lost`, 00:18 2026-12-23).
+read -r hx hy hz _ <<<"$(spot test-field)"
+peer host --mode region --region-at "$hx,$hy,$hz" --region-far 0 --region-walk-at -1 --region-npcs 0 --body male
 cmd exit menu
 expect 'exit: to the main menu' 15
 # The main menu up, its saves read again after its world came (a pick
