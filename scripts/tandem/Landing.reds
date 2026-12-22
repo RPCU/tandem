@@ -46,6 +46,12 @@ public class TandemLanding {
   private let m_partner: Uint32;
   // A guard runs (GuardSpot until it lets go).
   private let m_active: Bool;
+  // The teleport it guards stands in for one not ours (a test's regroup
+  // jump: a quest's teleport): its put-backs are not told to the travel
+  // watch as moves of ours. Told, they explained the jump itself, and the
+  // host never offered a regroup (regroup-jump 2026-12-22, its first
+  // put-back in the command's own frame).
+  private let m_notOurs: Bool;
 
   // Our V just sent to `to` by a teleport of ours (`why` names it in the
   // log). `hold`: the spot stands on something (a floor; beside a partner,
@@ -56,6 +62,19 @@ public class TandemLanding {
     if IsDefined(system) {
       system.Landing().GuardSpot(to, why, TandemClock.Real(game), hold, partner);
     }
+  }
+
+  // As Guard, for a teleport that stands in for one not ours (NotOurs).
+  public static func GuardNotOurs(game: GameInstance, to: Vector4, why: String) -> Void {
+    TandemLanding.Guard(game, to, why, true, 0u);
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    if IsDefined(system) {
+      system.Landing().NotOurs();
+    }
+  }
+
+  public func NotOurs() -> Void {
+    this.m_notOurs = true;
   }
 
   // Whether `player` stands on something our V can stand on beside it (on
@@ -84,6 +103,7 @@ public class TandemLanding {
     this.m_partner = at.W != 0.0 ? partner : 0u;
     this.m_why = why;
     this.m_active = true;
+    this.m_notOurs = false;
     TandemStory.LandingStart(to.X, to.Y, to.Z, hold, this.m_partner != 0u, at.X, at.Y, at.Z, now);
   }
 
@@ -124,7 +144,9 @@ public class TandemLanding {
       return;
     }
     let to = TandemStory.LandingTarget();
-    TandemTravel.ExpectMove(game, to);
+    if !this.m_notOurs {
+      TandemTravel.ExpectMove(game, to);
+    }
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
     if act == 1 {
       if TandemStory.LandingHolds() == 1 {

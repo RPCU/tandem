@@ -163,6 +163,10 @@ fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
     the test reset to its field, `ledger goto` (V fell under the street,
     ledger-guest 2026-12-21), `vendor goto`, `device goto`/`find`,
     `npc seek`, `strand dogtown X Y Z`, `regroup jump`, `revive hold`.
+    Each put-back is told to the travel watch as a move of ours, except
+    under `regroup jump`, which stands in for a quest's teleport
+    (`TandemLanding.GuardNotOurs`): told, they explained the jump itself
+    and no regroup was offered (regroup-jump 2026-12-22).
   - Left to the game: vanilla's own fast travel (`PerformFastTravelRequest`,
     `TeleportToNode` to a point's marker).
   - Not held: moves onto navmesh found near V (a scene's watching spot,

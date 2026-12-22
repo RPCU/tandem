@@ -6,7 +6,10 @@
   Our menu opening and closing is caught where vanilla pauses for it (wraps of
   `PauseMenuBackgroundGameController.OnInitialize/OnUninitialize`; the
   death menu shares that background and is skipped) and sent as `Pause`
-  (reliable). The host stamps the sender, keeps who is paused (late joiners
+  (reliable). A menu open as the session begins (Host this game is picked
+  in it) is sent on the session's first frame; unknown, it went unsent and
+  its test commands went to the still-world path (names-prompt
+  2026-12-22). The host stamps the sender, keeps who is paused (late joiners
   get it; a player who leaves is no longer paused) and relays it. While any
   other player is in their pause menu, a game pauses its world as the pause
   menu does (the system requests handler's `PauseGame`, Codeware's
