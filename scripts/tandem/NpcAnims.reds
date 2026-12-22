@@ -1234,7 +1234,7 @@ public class TandemNpcAnims {
       let to = Vector4(at.X + (from.X - at.X) * keep, at.Y + (from.Y - at.Y) * keep, at.Z + (from.Z - at.Z) * keep, 1.0);
       TandemTravel.ExpectMove(this.m_game);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
-      TandemLanding.Guard(this.m_game, to, "a test's npc seek");
+      TandemLanding.Guard(this.m_game, to, "a test's npc seek", true, 0u);
     }
     TandemNative.Log(s"npc seek: \(seen) in a workspot, the nearest \(TandemNames.Of(best.GetRecordID())) \(bestDistance) m away\(moved ? ", V moved to 40 m of it" : "")");
     // What the host sends of it: the workspot read as StateOf reads it.

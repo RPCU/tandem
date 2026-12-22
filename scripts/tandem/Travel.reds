@@ -1209,7 +1209,7 @@ public class TandemTravel {
         let z = words[4];
         let to = Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, to, TandemYawAngles(0.0));
-        TandemLanding.Guard(this.m_game, to, "a test's regroup jump");
+        TandemLanding.Guard(this.m_game, to, "a test's regroup jump", true, 0u);
         TandemNative.Log(s"travel: (test) our V taken to (\(to.X), \(to.Y), \(to.Z))");
       }
     } else if StrBeginsWith(command, "regroup") {

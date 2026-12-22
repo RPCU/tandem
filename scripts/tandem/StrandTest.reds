@@ -33,7 +33,7 @@ public abstract class TandemStrandTest {
         TandemStrandTest.LoadingScreen(game);
         let orientation = player.GetWorldOrientation();
         GameInstance.GetTeleportationFacility(game).Teleport(player, at, Quaternion.ToEulerAngles(orientation));
-        TandemLanding.Guard(game, at, "a test's strand");
+        TandemLanding.Guard(game, at, "a test's strand", true, 0u);
         GameInstance.GetUISystem(game).NotifyFastTravelStart();
         value = s"at \(words[2]) \(words[3]) \(words[4])";
       }

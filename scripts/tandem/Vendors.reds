@@ -796,7 +796,7 @@ public class TandemVendors {
         let to = at + Vector4.Normalize(ahead) * 1.5;
         to.W = 1.0;
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(at - to));
-        TandemLanding.Guard(this.m_game, to, "a test's vendor goto");
+        TandemLanding.Guard(this.m_game, to, "a test's vendor goto", true, 0u);
       }
       TandemNative.Log(s"vendor: near \(TandemVendors.NameOf(own)) record \(TandemNames.Of(own.GetRecordID())) entity \(TandemNative.EntityHex(TandemVendors.IdOf(own))) at \(at.X) \(at.Y) \(at.Z) (\(Vector4.Distance(player.GetWorldPosition(), at)) m, placed \(EntityID.IsDefined(TandemPlaced.IdOf(own))), \(TandemPlaced.Why(own)), vendor \(TandemNames.Of(MarketSystem.GetVendorID(own))), accessible \(MarketSystem.IsAccessible(player, MarketSystem.GetVendorID(own))))");
       return;
