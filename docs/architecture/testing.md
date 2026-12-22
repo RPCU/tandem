@@ -1009,6 +1009,8 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   `--outage-every S --outage-for S`), the shaper alone, its counters every
   10 s (`proof-loss-cover`; `PARTNER_JOIN_ADDRESS` has the partner join it). Jitter keeps
   the order; reordering holds a datagram back 30 ms plus the jitter.
+  A stopped mock (SIGTERM) waits for its goodbye to leave the shaper
+  before it exits; `--vanish-at` is the one that vanishes.
   Tests (`tests/shaping_test.cpp`): at 80 ms each way, 60 ms of jitter,
   10% lost, 5% reordered, a walking body is drawn 174 ms behind, never
   backwards, at most 0.06 m a frame (0.05 m is walking), 8 frames of 510
