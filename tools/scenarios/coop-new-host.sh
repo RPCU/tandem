@@ -1,5 +1,5 @@
 # Start a new co-op game (main menu): the game's own New Game, then hosting once the new V's world loads, its join code on screen, and the mock player joins by it. Through the harness's own relay on this machine (relay_here; RELAY=HOST:PORT another)
-# by hand: a person in game does what its notes say (tools/sweep.sh leaves it out)
+# spends the game: the new V's world (its lifepath start, the Watson lockdown) is no test save; saves = off keeps the instance's save untouched, and the next scenario's start loads it again
 # shellcheck shell=bash disable=SC2317,SC2154
 ensure host
 relay_here
@@ -20,9 +20,10 @@ cmd coop menu coop
 expect 'coop: main menu page coop:.*Start a new co-op game' 15
 cmd coop pick start a new co-op game
 expect 'coop: main menu: a new game, the session \(role 1\) starts as its world loads' 10
-note 'the game shows its New Game: pick a start, a lifepath, make a V, confirm (character creation by hand)'
+# The game's own pages, each with its default (tools/scenario.sh new_game).
+new_game
 mark
-expect 'session: starting as host on UDP 27450' 900
+loaded 'session: starting as host on UDP 27450' 900
 # Hosted from the co-op menu: a co-op campaign, its world noted.
 expect 'campaign: this world is a co-op campaign' 30
 expect 'coop notice: Co-op join code: [0-9A-Z-]+ \[Session-Code\]' 120
@@ -30,5 +31,5 @@ code=$(since | sed -n 's/.*coop notice: Co-op join code: \([0-9A-Z-]*\) \[Sessio
 shot coop-new-host
 peer join --code "$code" --relay "$RELAY" --mode front --body male
 expect 'joined \(player [0-9]+' 30
-note 'the new V is in its lifepath start: the game left as it is (the next scenario loads the test save again)'
+note 'the new V is in its lifepath start: the game is spent (the next scenario restarts it on the test save)'
 cmd coop set relay "$old"

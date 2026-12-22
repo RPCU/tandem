@@ -1,5 +1,5 @@
 # Join a game, then Create a new V (main menu): the code's popup, the game's own New Game, and once the new V's world loads its own prologue waits, the session is joined and the new V goes beside the host behind the fast travel's loading screen, no prompt. The mock player hosts
-# by hand: a person in game does what its notes say (tools/sweep.sh leaves it out)
+# spends the game: the new V's world (its lifepath start, the Watson lockdown) is no test save; saves = off keeps the instance's save untouched, and the next scenario's start loads it again
 # shellcheck shell=bash disable=SC2317
 ensure host
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
@@ -20,12 +20,15 @@ expect 'coop: main menu page save:.*Create a new V' 15
 cmd coop pick create a new v
 expect 'session: the join arrives beside the host' 10
 expect 'coop: main menu: a new game, the session \(role 2\) starts as its world loads' 10
-note 'the game shows its New Game: pick a start, a lifepath, make a V, confirm (character creation by hand)'
-expect 'session: starting as join of' 900
+# The game's own pages, each with its default (tools/scenario.sh new_game).
+new_game
+loaded 'session: starting as join of' 900
 expect 'quest: own quests held from the load' 60
 expect 'in the session as player [0-9]+' 60
-note 'the lifepath opening scene may play out first: the arrival waits for it (90 s at most)'
-expect 'arrival: joining tandem-peer behind the fast travel.s loading screen|arrival: beside tandem-peer already' 150
+# The lifepath's opening scene plays out first (the arrival holds until it ends,
+# 90 s at most): a choice it holds our V on takes its first option.
+answer_choices 'arrival: joining tandem-peer behind the fast travel.s loading screen|arrival: beside tandem-peer already|arrival: given up' 150
+reject 'arrival: given up'
 expect 'coop notice: Joined tandem-peer.s session \[Session-JoinedOf\]' 90
 # The new V is the one this host is joined with next time.
 expect 'campaign: our V noted for [0-9.]+:[0-9]+' 10
