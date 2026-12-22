@@ -26,6 +26,10 @@ peer sim --role join "$game_ip:27450" --persona "${PERSONA:-chaos}" --seed "${SE
 expect_peer 'sim: in the session as player [0-9]+' 30
 expect 'joined \(player [0-9]+' 30
 pause $((${MINUTES:-10} * 60 - 30))
+# Where the guest's prop words went, for the log: the rests the plugin heard
+# (late, or the record's already) against those our script put, and the
+# host's refusals line (2026-12-22: 23 of 40 rests never put).
+cmd props
 cmd god off
 reject 'watchdog: game thread silent'
 reject 'consistency: puppet of player'
