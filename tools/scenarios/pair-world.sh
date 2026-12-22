@@ -17,6 +17,13 @@ partner_join
 pause 15 # settle: the partner blends to our weather over 10 s, its clock set back (no line says the blend is over)
 compare world
 shotpair pair-world-join
+# The clocks follow, not only meet once: compared twice more 15 s apart
+# (a host's time set as it came after the partner's loading screen left
+# its clock 63 game s behind, round 193825).
+for _ in 1 2; do
+  pause 15 # settle: one more World of ours (every 10 s) heard and followed
+  compare world
+done
 # A skip of ours, asked of the partner, taken there: both clocks 3 h on, the
 # same weather after.
 mark
