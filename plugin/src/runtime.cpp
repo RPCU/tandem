@@ -2090,6 +2090,7 @@ void Runtime::ResetSession() {
     m_seatCombat.clear();
     m_bumps.Clear();
     m_ownDamage.clear();
+    m_ownSaidDestroyed.clear();
     m_ownBodies.Clear();
     // The old host's clock and weather are not the next host's: none until
     // it says its own (the count moves, so World.reds sees a fresh state with
@@ -2342,8 +2343,10 @@ proto::VehicleDamage &Runtime::OwnEntry(proto::VehicleRef vehicle) {
 // it, and this one starts whole or as V left it (vehiclecombat::OwnBodies).
 void Runtime::OwnCarIs(proto::VehicleRef vehicle, std::uint64_t body) {
   std::lock_guard _(m_lock);
+  m_ownCarRef = vehicle;
   if (body == 0 || m_ownBodies.Body() == body)
     return;
+  m_ownSaidDestroyed.erase(vehicle); // nothing said of this body yet
   const auto now = m_ownBodies.Swap(body, OwnEntry(vehicle));
   m_ownDamage[vehicle] = now;
   m_vehicleDamage[vehicle] = now;
@@ -2372,11 +2375,22 @@ void Runtime::SetOwnDamage(const proto::VehicleDamage &damage) {
   std::lock_guard _(m_lock);
   m_ownDamage[damage.vehicle] = damage;
   m_vehicleDamage[damage.vehicle] = damage;
+  m_ownSaidDestroyed[damage.vehicle] = (damage.flags & proto::kDamageDestroyed) != 0;
 }
 
 void Runtime::ForgetOwnDamage(proto::VehicleRef vehicle) {
   std::lock_guard _(m_lock);
   m_ownDamage.erase(vehicle);
+  m_ownSaidDestroyed.erase(vehicle);
+}
+
+std::uint64_t Runtime::OwnExplosion(proto::VehicleRef vehicle, bool destroyed) {
+  const auto now = net::NowUs();
+  std::lock_guard _(m_lock);
+  const auto said = m_ownSaidDestroyed.find(vehicle);
+  const bool wasIntact = said != m_ownSaidDestroyed.end() && !said->second;
+  const auto body = vehicle == m_ownCarRef ? m_ownBodies.Body() : 0;
+  return m_explosions.Note(body, destroyed, wasIntact, now);
 }
 
 void Runtime::PushWheelsEvent(WheelsEvent event) {

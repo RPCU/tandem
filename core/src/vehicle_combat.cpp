@@ -155,6 +155,25 @@ proto::VehicleDamage OwnBodies::Swap(std::uint64_t body, const proto::VehicleDam
   return now;
 }
 
+std::uint64_t Explosions::Note(std::uint64_t body, bool destroyed, bool wasIntact,
+                               std::uint64_t nowUs) {
+  if (!destroyed) {
+    m_at.erase(body); // whole again: its next explosion is another
+    return 0;
+  }
+  if (const auto it = m_at.find(body); body != 0 && it != m_at.end())
+    return it->second;
+  // Seen whole, then blown up: now. Else its first word is a wreck: when
+  // it blew up is nobody's to say.
+  const auto at = wasIntact ? nowUs : 0;
+  if (body != 0) {
+    if (m_at.size() >= kMaxOwnBodies)
+      m_at.clear();
+    m_at[body] = at;
+  }
+  return at;
+}
+
 void OwnBodies::Clear() {
   m_body = 0;
   m_kept.clear();

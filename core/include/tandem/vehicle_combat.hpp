@@ -109,6 +109,23 @@ private:
   std::map<std::uint64_t, proto::VehicleDamage> m_kept;
 };
 
+// When our bodies blew up, on our own clock (net::NowUs), kept across
+// sessions. A wreck said again (a new session, where our car is named and
+// said anew) keeps its explosion's moment, put on the session's clock by
+// its sender (a moment before it, a wreck to the others); one never seen
+// blowing up is said as none (0): a wreck, never a fresh blast. Until
+// 2026-12-22 a rejoin said our wreck with explodedUs = now.
+class Explosions {
+public:
+  // explodedUs to say, on our clock (0: none, or not seen), of `body` (an
+  // entity id; 0: unknown) that is `destroyed` now. `wasIntact`: this
+  // session's last word on that vehicle said it whole (no word: false).
+  std::uint64_t Note(std::uint64_t body, bool destroyed, bool wasIntact, std::uint64_t nowUs);
+
+private:
+  std::map<std::uint64_t, std::uint64_t> m_at; // body: when (0: blown up unseen)
+};
+
 // What a copy does on hearing a damage state, given what it had before
 // (nothing: it never heard of this vehicle). A destruction heard within
 // kFreshExplosionUs of its explosion is played (the game's own blast, fire,

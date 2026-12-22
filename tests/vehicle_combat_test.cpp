@@ -307,6 +307,30 @@ TEST_CASE("a copy blows up only when it hears of it at once, and never twice") {
   CHECK(vc::OnArrival({.health = 0.5f}, std::nullopt, now) == vc::Destruction::None);
 }
 
+TEST_CASE("a wreck said again keeps when it blew up; one never seen blowing up says none") {
+  vc::Explosions explosions;
+  constexpr std::uint64_t car = 0xca7, other = 0xb0d7, second = 1'000'000;
+  // Session one: said whole, then it blows up at 10 s.
+  CHECK(explosions.Note(car, false, false, 5 * second) == 0);
+  CHECK(explosions.Note(car, true, true, 10 * second) == 10 * second);
+  // Session two (our car named anew, nothing said of it yet): the same
+  // moment, never now; the others are told an old explosion, a wreck.
+  CHECK(explosions.Note(car, true, false, 600 * second) == 10 * second);
+  const proto::VehicleDamage again{.flags = proto::kDamageDestroyed, .explodedUs = 10 * second};
+  CHECK(vc::OnArrival(again, std::nullopt, 600 * second) == vc::Destruction::Wreck);
+  // A body whose first word is a wreck (blown up before we said it): none.
+  CHECK(explosions.Note(other, true, false, 700 * second) == 0);
+  CHECK(explosions.Note(other, true, true, 701 * second) == 0); // still not seen
+  CHECK(vc::OnArrival({.flags = proto::kDamageDestroyed}, std::nullopt, 700 * second) ==
+        vc::Destruction::Wreck);
+  // Repaired, then blown up again: that is another explosion.
+  CHECK(explosions.Note(car, false, false, 800 * second) == 0);
+  CHECK(explosions.Note(car, true, true, 810 * second) == 810 * second);
+  // A vehicle of no known body: seen whole then destroyed is now, else none.
+  CHECK(explosions.Note(0, true, true, 900 * second) == 900 * second);
+  CHECK(explosions.Note(0, true, false, 901 * second) == 0);
+}
+
 TEST_CASE("a hit takes health, shoots out a tyre, breaks a window, and ends in a wreck") {
   proto::VehicleDamage car{.vehicle = proto::PlayerCar(2), .revision = 1};
   car = vc::Apply(car,

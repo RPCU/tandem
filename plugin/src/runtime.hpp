@@ -671,6 +671,10 @@ public:
   proto::VehicleDamage OwnDamage(proto::VehicleRef vehicle);
   void SetOwnDamage(const proto::VehicleDamage &damage);
   void ForgetOwnDamage(proto::VehicleRef vehicle);
+  // When one of our vehicles that is `destroyed` now blew up, on our own
+  // clock (vehiclecombat::Explosions; 0: none, or not seen): our car's body
+  // keeps its moment across sessions.
+  std::uint64_t OwnExplosion(proto::VehicleRef vehicle, bool destroyed);
   // net -> game: events, and the state the scripts read.
   void PushWheelsEvent(WheelsEvent event);
   std::vector<WheelsEvent> TakeWheelsEvents();
@@ -1088,12 +1092,15 @@ private:
   std::map<proto::TrafficId, sync::Track> m_trafficPace; // m_tracksLock
   // Each one's lamps as its states said them, oldest first (at most 16).
   std::map<proto::TrafficId, std::vector<std::pair<std::uint64_t, std::uint16_t>>>
-      m_trafficLamps;                                                          // m_tracksLock
-  std::vector<NpcEvent> m_npcEvents;                                           // m_lock
-  std::vector<proto::Message> m_wheelsOutbox;                                  // m_lock
-  std::vector<WheelsEvent> m_wheelsEvents;                                     // m_lock
-  std::map<proto::VehicleRef, proto::VehicleDamage> m_ownDamage;               // m_lock
-  vehiclecombat::OwnBodies m_ownBodies;                                        // m_lock
+      m_trafficLamps;                                            // m_tracksLock
+  std::vector<NpcEvent> m_npcEvents;                             // m_lock
+  std::vector<proto::Message> m_wheelsOutbox;                    // m_lock
+  std::vector<WheelsEvent> m_wheelsEvents;                       // m_lock
+  std::map<proto::VehicleRef, proto::VehicleDamage> m_ownDamage; // m_lock
+  vehiclecombat::OwnBodies m_ownBodies;                          // m_lock
+  proto::VehicleRef m_ownCarRef{};                               // m_lock: OwnBodies' vehicle
+  std::map<proto::VehicleRef, bool> m_ownSaidDestroyed;          // m_lock: this session's last word
+  vehiclecombat::Explosions m_explosions;                        // m_lock: across sessions
   std::map<proto::VehicleRef, proto::VehicleDamage> m_vehicleDamage;           // m_lock
   std::map<proto::VehicleRef, proto::Gunner> m_gunners;                        // m_lock
   std::map<proto::VehicleRef, proto::GunnerAim> m_aims;                        // m_lock
