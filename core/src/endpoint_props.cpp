@@ -196,6 +196,8 @@ void Endpoint::OnPropPush(proto::PropPush push, std::vector<SessionEvent> *out) 
     AnswerPush(push, proto::PropRefusal::Yours, out);
     return;
   }
+  // That game answers it (OnPropRefused), wherever the pusher's V goes.
+  m_propRouted.Note({push.entity, push.part}, push.player, to, net::NowUs());
   if (RouteToPlayer(to, push, push.player) && out)
     out->push_back(events::PropPushed{push});
 }
@@ -218,16 +220,21 @@ void Endpoint::AnswerPush(const proto::PropPush &push, proto::PropRefusal reason
 }
 
 void Endpoint::OnPropRefused(proto::PropRefused refused, std::vector<SessionEvent> *out) {
-  // Only from the game the push went to (OnPropPush): its speaker, else the
-  // game that runs the pusher's area.
+  // Only from the game the push went to (OnPropPush, props::Routed), even
+  // once the pusher's area moved on; none noted: its speaker, else the game
+  // that runs the pusher's area.
   const props::Key key{refused.entity, refused.part};
+  const auto now = net::NowUs();
   auto to = AreaOwner(refused.player);
-  if (const auto speaker = m_propSpeakers.Of(key, net::NowUs()))
+  if (const auto routed = m_propRouted.To(key, refused.player, now))
+    to = *routed;
+  else if (const auto speaker = m_propSpeakers.Of(key, now))
     to = *speaker;
   if (refused.entity == 0 || refused.owner != to || refused.owner == refused.player) {
     ++m_propsRefused;
     return;
   }
+  m_propRouted.Answered(key, refused.player);
   // No such body in the owner's world, or none it could give in time: the
   // pusher's game speaks for it now (its states and rest pass while it
   // speaks, its area or not).

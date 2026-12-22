@@ -1456,6 +1456,7 @@ void Endpoint::DropPlayer(proto::PlayerId player, net::PeerId peer, bool keep,
   m_fractureRate.erase(player);
   m_turretHolds.Forget(player);
   m_propSpeakers.Forget(player); // it speaks for no prop
+  m_propRouted.Forget(player);
   // Gone while in the pause menu: no longer pausing anyone.
   if (NotePaused(player, false)) {
     Broadcast(proto::Pause{player, false});
