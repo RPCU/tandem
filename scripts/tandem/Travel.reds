@@ -596,12 +596,12 @@ public class TandemTravel {
   }
 
   // A move of our V that is ours (a regroup's hop, a test's teleport, a
-  // race's grid): not a jump to offer (WatchJump). Called before the
-  // teleport: our V is on its way from here (a side character's
-  // conversation met before the jump's sample waits, TandemAway.Arriving).
-  public static func ExpectMove(game: GameInstance) -> Void {
+  // race's grid) to `to`: not a jump to offer (WatchJump). Called before the
+  // teleport: our V is on its way from here, and a side character's
+  // conversation met meanwhile is judged at `to` (TandemAway.Arriving).
+  public static func ExpectMove(game: GameInstance, to: Vector4) -> Void {
     if TandemNative.IsStarted() {
-      TandemAway.Arriving();
+      TandemAway.Arriving(to);
     }
     let travel = TandemTravel.Of(game);
     if IsDefined(travel) {
@@ -1110,6 +1110,10 @@ public class TandemTravel {
     if hidden {
       this.TeleportHidden(local, spot, yaw, player);
     } else if gap > 4.0 {
+      // Its spot for a conversation met before the hop's sample.
+      if TandemNative.IsStarted() {
+        TandemAway.Arriving(spot);
+      }
       this.Expect();
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
       TandemLanding.Guard(this.m_game, spot, "a regroup hop", TandemLanding.Stands(player), player);
@@ -1134,6 +1138,10 @@ public class TandemTravel {
     PlayerGameplayRestrictions.RemoveAllGameplayRestrictions(local);
     local.GetFPPCameraComponent().ResetPitch();
     TandemSync.WorldRebuilt(2);
+    // Its spot for a conversation met behind the screen (a join's arrival).
+    if TandemNative.IsStarted() {
+      TandemAway.Arriving(spot);
+    }
     this.Expect();
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
     // The loading screen does not wait for the ground (Landing.reds).

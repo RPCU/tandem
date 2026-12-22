@@ -6,7 +6,6 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
-#include "engine/quests.hpp"
 #include "log.hpp"
 #include "regions.hpp"
 #include "runtime.hpp"
@@ -92,12 +91,10 @@ struct TandemAway : Red::IScriptable {
     if (!(state == before))
       runtime.SubmitLocalElsewhere(state);
     // On its way (a move of ours begun, a jump in the city, its body held
-    // where it was): the host's V's distance is read from there, not from
-    // where our V landed (openworld::OwnLeadsNow's `held`). Another world's
-    // hold is where our V's body really is.
-    Regions::Get().SetHeld(tracker.OnItsWay());
-    // Back: the conversations refused on the way are tried again.
-    engine::RetryPostponed(net::NowUs());
+    // where it was), and where our V stands for what starts now: a side
+    // character's conversation is judged there as its node is met
+    // (openworld::ConversationLeadOf), not where its body is held.
+    Regions::Get().SetOurPlace(tracker.OnItsWay(), tracker.Here());
     return {body.held,          body.position.x,    body.position.y,    body.position.z,
             body.orientation.i, body.orientation.j, body.orientation.k, body.orientation.r};
   }
@@ -108,7 +105,7 @@ struct TandemAway : Red::IScriptable {
     runtime.Away().Reset();
     runtime.ReleaseLocalPose();
     runtime.SubmitLocalElsewhere({});
-    Regions::Get().SetHeld(false);
+    Regions::Get().SetOurPlace(false, std::nullopt);
   }
 
   // Our place as the others are told it.
@@ -116,11 +113,12 @@ struct TandemAway : Red::IScriptable {
   // Our body is held where it was (an unexplained teleport included).
   static bool Holding() { return Runtime::Get().Away().Holding(); }
   // A move of ours that may take our V far begins (TandemTravel.ExpectMove,
-  // before its teleport): on its way from now, before a sample shows it.
-  static void Arriving() {
+  // before its teleport): on its way from now, before a sample shows it, and
+  // standing at `to` for what starts meanwhile (its spot, never where it was).
+  static void Arriving(Red::Vector4 to) {
     auto &tracker = Runtime::Get().Away();
-    tracker.Arriving(net::NowUs());
-    Regions::Get().SetHeld(tracker.OnItsWay());
+    tracker.Arriving(net::NowUs(), proto::Vec3{to.X, to.Y, to.Z});
+    Regions::Get().SetOurPlace(tracker.OnItsWay(), tracker.Here());
   }
 
   // The other players not in the city, and how many times that changed.

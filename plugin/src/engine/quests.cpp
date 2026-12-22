@@ -75,7 +75,6 @@
 #include "scenes.hpp"
 #include "storychoices.hpp"
 #include "tandem/conversations.hpp"
-#include "tandem/elsewhere.hpp"
 #include "tandem/openworld.hpp"
 #include "tandem/owncontent.hpp"
 #include "tandem/story.hpp"
@@ -299,8 +298,8 @@ constexpr std::uint32_t kMaxGraphNodes = 4096;
 std::atomic_bool g_grouped{true};
 // The same for the open-world activities: the host's world leads where we
 // stand (the story script says so from the regions every 3 s). A side
-// character's conversation asks the regions again as it starts
-// (Regions::OwnLeadsNow): the script's word lags a move.
+// character's conversation is judged from where the Vs stand as it starts
+// (Regions::ConversationLeadNow): the script's word lags a move.
 std::atomic_bool g_activitiesGrouped{true};
 std::atomic_bool g_trace{false};
 
@@ -354,18 +353,11 @@ std::set<std::uint32_t> g_frozenPhases;
 // (pair-listen-vendor, 2026-12-06 20:37).
 std::set<std::tuple<std::uint32_t, std::uint16_t, std::uint8_t>> g_quietScenes;
 std::set<std::pair<std::uint32_t, std::uint16_t>> g_ownScenes; // started, each logged once
-// A side character's conversation refused only because our V was on its way
-// (reason 4 below): tried again once it is back (RetryPostponed), by its
-// node; the ones being given back now, which the engine may not start too.
-struct Waiting {
-  Held signal;
-  std::uint64_t scene{};
-  std::uint32_t hash{};
-};
-using WaitKey = std::pair<Path, std::uint16_t>;
-elsewhere::Postponed<WaitKey, Waiting> g_postponed;
-std::set<WaitKey> g_retrying;
-std::uint64_t g_retried = 0;
+// The side characters' conversations whose node was met while our V was on
+// its way (a move of ours said, a jump's body held): judged where it stands
+// then (elsewhere::Tracker::Here), started or refused beside the host's V;
+// and those that could not be (on its way to a place not said), lost.
+std::uint64_t g_judgedOnWay = 0, g_ranOnWay = 0, g_notJudged = 0;
 // A story phase's phase nodes classed by the phase they start, each logged once.
 std::set<std::pair<std::uint32_t, std::uint16_t>> g_startNodes;
 
@@ -853,6 +845,11 @@ story::FrozenNode CharacterClassOf(void *node) {
     return story::FrozenNode::WritesStory;
   }
 }
+// Metres for a log line ("not known" below 0).
+std::string Metres(float metres) {
+  return metres < 0.f ? std::string("not known") : std::format("{:.1f}", metres);
+}
+
 // A conversation's scene by its file name, for the logs.
 std::string_view SceneName(std::uint64_t scene) {
   const auto *known = conversations::Find(scene);
@@ -1275,40 +1272,45 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   std::uint64_t scene = 0;
   const auto kind =
       owner == Owner::Characters ? CharacterNodeOf(node, scene) : story::FrozenNode::Plain;
-  // A conversation of ours starts only where our world leads at this moment:
-  // the script's lead (each 3 s) still said ours seconds after our V came
-  // beside the host's, and Viktor's timed start began his dialogue for it
-  // there (pair-listen-host, 2026-12-06).
-  const bool scriptLeads = !g_activitiesGrouped.load(std::memory_order_relaxed);
-  const bool lagged =
-      scriptLeads && kind == story::FrozenNode::OwnConversation && !Regions::Get().OwnLeadsNow();
-  const bool leads = scriptLeads && !lagged;
+  // A conversation of ours starts only where our world leads at this moment,
+  // judged from where the Vs stand now (openworld::ConversationLeadOf), never
+  // put off: the script's lead (each 3 s) still said ours seconds after our
+  // V came beside the host's, and Viktor's timed start began his dialogue
+  // for it there (pair-listen-host, 2026-12-06); it said the host's for 13 s
+  // after a teleport apart (pair-vendors-apart, 2026-12-22). A refused wake
+  // of the gates before it is lost (one per change of their condition), and
+  // a scene node given back later plays without its talk choices (#968,
+  // #1003: story.md §13.247).
+  const bool conversation = kind == story::FrozenNode::OwnConversation;
+  const auto judged =
+      conversation ? Regions::Get().ConversationLeadNow() : Regions::ConversationLead{};
+  const bool leads = conversation ? judged.lead == openworld::Starts::Ours
+                                  : !g_activitiesGrouped.load(std::memory_order_relaxed);
   const bool allowed =
       story::RunsFrozen(owner, kind, g_grouped.load(std::memory_order_relaxed), !leads);
+  if (conversation && judged.onItsWay) {
+    std::lock_guard _(g_lock);
+    ++g_judgedOnWay;
+    g_ranOnWay += allowed;
+  }
   if (allowed) {
-    bool firstOwn = false, retrying = false;
+    bool firstOwn = false;
     {
       std::lock_guard _(g_lock);
-      if (kind == story::FrozenNode::OwnConversation) {
-        WaitKey key{path, nodeId};
-        // Being given back on the game thread this moment: started once.
-        retrying = g_retrying.contains(key);
-        if (!retrying) {
-          // Run now: the one refused on its way is not tried again.
-          g_postponed.Started(key);
-          firstOwn = g_ownScenes.insert({HashOf(path), nodeId}).second;
-        }
-      }
-      if (!retrying)
-        ++g_passed;
+      if (conversation)
+        firstOwn = g_ownScenes.insert({HashOf(path), nodeId}).second;
+      ++g_passed;
     }
-    if (retrying)
-      return kRefused;
-    if (firstOwn) {
-      const auto conversation = conversations::KindOf(scene);
-      log::Info("quest: a side character's conversation starts for our V (scene {:#x} {}, {}{})",
-                scene, SceneName(scene), conversations::Name(conversation),
-                conversation == conversations::Kind::Mixed ? ", its quest options closed" : "");
+    if (firstOwn || (conversation && judged.onItsWay)) {
+      const auto kindOf = conversations::KindOf(scene);
+      log::Info("quest: a side character's conversation starts for our V (scene {:#x} {}, {}{}): "
+                "our V {} m from the host's{}",
+                scene, SceneName(scene), conversations::Name(kindOf),
+                kindOf == conversations::Kind::Mixed ? ", its quest options closed" : "",
+                Metres(judged.hostApart),
+                judged.onItsWay ? ", judged where it lands (on its way: a move of ours or a "
+                                  "teleport, its body held where it was)"
+                                : "");
     }
     return Run(phase, node, context, socket, outputs);
   }
@@ -1316,16 +1318,16 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
   const auto depth = path.size();
   const bool held = story::HeldFrozen(owner, kind);
   // Why a conversation (dropped, not held) is refused: the host's world
-  // leads (3: as the regions have it now, the script's word not caught up
-  // with a move; 4: our V just jumped, its body held where it was), a
-  // quest's, its options not closed (yet: they load as the freeze starts).
-  const std::uint8_t reason = lagged && Regions::Get().Held()                              ? 4
-                              : lagged                                                     ? 3
-                              : held || kind == story::FrozenNode::OwnConversation         ? 0
+  // leads where our V stands (3), where it stands not known (4: on its way
+  // to a place not said, a fast travel's node), a quest's (1), its options
+  // not closed (2; yet: they load as the freeze starts).
+  const std::uint8_t reason = held                                                         ? 0
+                              : conversation && judged.lead == openworld::Starts::NotKnown ? 4
+                              : conversation                                               ? 3
                               : conversations::KindOf(scene) == conversations::Kind::Quest ? 1
                                                                                            : 2;
   bool firstOfPhase = false, overflowed = false, firstQuiet = false, ended = false;
-  bool postponed = false;
+  std::uint64_t notJudged = 0;
   // Its node's instance now, kept with the signal (story::GiveBackStill).
   std::uint64_t instance = 0;
   const bool instanceRead =
@@ -1349,12 +1351,9 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
     if (ended) {
       // (Run below, outside the lock.)
     } else if (!held && reason == 4) {
-      // On its way: waits for our V to be back (RetryPostponed).
-      postponed = g_postponed.Refused(
-          {path, nodeId},
-          {{path, nodeId, socketName, gig, activity, instance, instanceRead}, scene, hash});
-      if (!postponed)
-        ++g_repeats;
+      // Lost: its gate is not woken again until its condition changes.
+      ++g_dropped;
+      notJudged = ++g_notJudged;
     } else if (!held) {
       ++g_dropped;
       firstQuiet = g_quietScenes.insert({hash, nodeId, reason}).second;
@@ -1379,21 +1378,27 @@ std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, 
                : owner == Owner::Characters ? "side characters' story in a"
                                             : "story",
                hash, ResourceOf(phaseAddress), depth, nodeId);
-  if (postponed)
-    log::Info("quest: a side character's conversation waits for our V (phase {:#x} node {}, "
-              "scene {:#x} {}): our V is on its way (a move of ours or a teleport, its body held "
-              "where it was): tried again once it is back, if its world leads where it landed",
-              hash, nodeId, scene, SceneName(scene));
-  if (firstQuiet)
+  if (notJudged) {
+    log::Warn("quest: a side character's conversation is not started for our V (phase {:#x} "
+              "node {}, scene {:#x} {}): where our V stands is not known (on its way to a place "
+              "not said: a fast travel's node), lost ({} so far)",
+              hash, nodeId, scene, SceneName(scene), notJudged);
+    Degradations::Get().Fallback("conversation not judged",
+                                 std::format("{} ({:#x}): met while our V was on its way to a "
+                                             "place not said",
+                                             SceneName(scene), scene));
+  }
+  if (firstQuiet || (reason == 3 && judged.onItsWay))
     log::Info("quest: a side character's conversation is not started for our V (phase {:#x} "
               "node {}, scene {:#x} {}): {}",
               hash, nodeId, scene, SceneName(scene),
-              reason == 0 ? "the host's world leads here (the character is the host's)"
-              : reason == 3
-                  ? "the host's world leads here (the character is the host's: our V came "
-                    "beside the host's, the regions say so before our open world's tick)"
-              : reason == 1 ? "a quest's"
-                            : "its quest options are not closed here");
+              reason == 3
+                  ? std::format("the host's world leads here (the character is the "
+                                "host's: our V {} m from the host's{})",
+                                Metres(judged.hostApart),
+                                judged.onItsWay ? ", judged where it lands (on its way)" : "")
+              : reason == 1 ? std::string("a quest's")
+                            : std::string("its quest options are not closed here"));
   if (overflowed) {
     log::Error("quest: more than {} signals held: the guest's own story lost some, its leave "
                "must reload its last save",
@@ -1870,7 +1875,6 @@ bool SetQuestFreeze(bool on) {
     g_frozenPhases.clear();
     g_quietScenes.clear();
     g_ownScenes.clear();
-    g_postponed.Clear(); // conversations are never held past a freeze
     g_startNodes.clear();
   }
   ReopenConversations();
@@ -1895,7 +1899,6 @@ int DropQuestFreeze() {
     g_frozenPhases.clear();
     g_quietScenes.clear();
     g_ownScenes.clear();
-    g_postponed.Clear();
     g_startNodes.clear();
   }
   ReopenConversations();
@@ -1955,52 +1958,6 @@ void SetActivitiesGrouped(bool grouped) {
 }
 
 bool ActivitiesGrouped() { return g_activitiesGrouped.load(); }
-
-void RetryPostponed(std::uint64_t nowUs) {
-  if (!g_active.load())
-    return;
-  auto &regions = Regions::Get();
-  {
-    std::lock_guard _(g_lock);
-    if (!g_postponed.Size())
-      return;
-  }
-  // (Read outside our lock: the regions take their own.)
-  const bool onItsWay = regions.Held();
-  const bool ownLeads = !g_activitiesGrouped.load() && regions.OwnLeadsNow();
-  const float apart = regions.HostApart();
-  elsewhere::Postponed<WaitKey, Waiting>::Due due;
-  std::vector<Held> signals;
-  {
-    std::lock_guard _(g_lock);
-    due = g_postponed.Take(onItsWay, nowUs, ownLeads, apart);
-    g_dropped += due.drop.size();
-    for (const auto &waiting : due.start) {
-      g_retrying.insert({waiting.signal.phase, waiting.signal.node});
-      g_ownScenes.insert({waiting.hash, waiting.signal.node});
-      signals.push_back(waiting.signal);
-    }
-    g_retried += due.start.size();
-  }
-  for (const auto &waiting : due.drop)
-    log::Info("quest: a side character's conversation is not started for our V (phase {:#x} "
-              "node {}, scene {:#x} {}): the host's world leads here (where our V landed: it "
-              "waited while our V was on its way)",
-              waiting.hash, waiting.signal.node, waiting.scene, SceneName(waiting.scene));
-  for (const auto &waiting : due.start) {
-    const auto conversation = conversations::KindOf(waiting.scene);
-    log::Info("quest: a side character's conversation starts for our V (scene {:#x} {}, {}{}): "
-              "tried again, our V back with its body (phase {:#x} node {})",
-              waiting.scene, SceneName(waiting.scene), conversations::Name(conversation),
-              conversation == conversations::Kind::Mixed ? ", its quest options closed" : "",
-              waiting.hash, waiting.signal.node);
-  }
-  if (signals.empty())
-    return;
-  GiveBack(signals); // (says itself what it could not give back)
-  std::lock_guard _(g_lock);
-  g_retrying.clear();
-}
 
 void SetPhaseNotes(bool on) {
   // (The notes read the phase by offset: only on the measured layout.)
@@ -2194,12 +2151,12 @@ std::string QuestFreezeReport() {
   return std::format(
       "quest freeze {} ({}): {} nodes refused ({} repeats, {} of characters' conversations, "
       "dropped), {} "
-      "passed ({} characters' conversations started, {} of them tried again after our V's move, "
-      "{} waiting for it), {} signals held, {} phases frozen, {} "
+      "passed ({} characters' conversations started; {} met while our V was on its way, judged "
+      "where it lands: {} started; {} not judged, lost), {} signals held, {} phases frozen, {} "
       "open-world phases met, {} gig phases, {} open-world "
       "activity phases ({}), {} side characters' phases{}; {}",
       g_active ? "on" : "off", g_grouped ? "grouped" : "apart", g_refused, g_repeats, g_dropped,
-      g_passed, g_ownScenes.size(), g_retried, g_postponed.Size(), g_held.size(),
+      g_passed, g_ownScenes.size(), g_judgedOnWay, g_ranOnWay, g_notJudged, g_held.size(),
       g_frozenPhases.size(), g_openPrefixes.size(), g_gigPrefixes.size(), g_activityPrefixes.size(),
       g_activitiesGrouped ? "waiting" : "running", g_characterPrefixes.size(),
       g_overflow ? ", OVERFLOW" : "", ConversationsReport() + "; " + StoryChoicesReport());

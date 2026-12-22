@@ -9,10 +9,12 @@
 #include "runtime.hpp"
 
 #include "tandem/ledger.hpp"
+#include "tandem/openworld.hpp"
 #include "tandem/protocol.hpp"
 
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 
 #include <variant>
@@ -70,18 +72,18 @@ public:
   void SetGroup(proto::PlayerId leader, std::set<proto::PlayerId> holders);
   // Who runs the world around each player (Endpoint::AreaOwner).
   void SetAreas(std::map<proto::PlayerId, proto::PlayerId> areas);
-  // Every pass: who we are and how far our V stands from the host's (below
-  // 0: not known), as the endpoint last heard them.
-  void SetHostApart(proto::PlayerId you, float metres);
+  // Every pass: who we are, and where the host's V and every other V stand,
+  // as the endpoint last heard them (nullopt: the host's not heard yet).
+  void SetPlaces(proto::PlayerId you, std::optional<proto::Vec3> host,
+                 std::vector<proto::Vec3> others);
   // Game thread, each sample of our V and as a move of ours begins
   // (elsewhere_natives.cpp, sync_natives.cpp WorldRebuilt): our V on its way
-  // (elsewhere::Tracker::OnItsWay), the distance above read from where it
-  // was, not where it lands.
-  void SetHeld(bool held);
-  // Any thread: as SetHeld last said.
-  bool Held();
-  // Any thread: as SetHostApart last said.
-  float HostApart();
+  // (elsewhere::Tracker::OnItsWay) and where it stands for what starts now
+  // (elsewhere::Tracker::Here: a move's destination from the moment it is
+  // said; nullopt: not known).
+  void SetOurPlace(bool onItsWay, std::optional<proto::Vec3> here);
+  // Any thread: as SetOurPlace last said.
+  bool OnItsWay();
   std::vector<RegionAnswer> TakeAnswers();
   // A session starts or ends: nothing of the last one is for the next.
   void Reset();
@@ -100,10 +102,17 @@ public:
   proto::PlayerId Leader();
   bool Holds(proto::PlayerId player);
   std::set<proto::PlayerId> Holders();
-  // Any thread: whether our own world leads where our V stands now
-  // (openworld::OwnLeadsNow: the leader, our hold and the host's V as the
-  // net thread last heard them, not the script's lead of the last 3 s).
-  bool OwnLeadsNow();
+  // Any thread: whose world leads where our V stands now, for a side
+  // character's conversation whose node is met (openworld::ConversationLeadOf:
+  // our V's place as SetOurPlace said it, the other Vs' as SetPlaces did, the
+  // leader and our hold from the net thread; not the script's lead of the
+  // last 3 s). With what it was judged on, for the log.
+  struct ConversationLead {
+    openworld::Starts lead = openworld::Starts::Host;
+    bool onItsWay{};
+    float hostApart = -1.f; // metres from where our V stands (below 0: not known)
+  };
+  ConversationLead ConversationLeadNow();
   // Any thread: the game that runs the world around `player` (its new NPCs,
   // crowd, traffic, police): its own unless deep in a higher-ranked linked
   // player's region (0: no session, or nothing heard of it yet).
@@ -144,8 +153,10 @@ private:
   std::set<proto::PlayerId> m_holders;
   std::map<proto::PlayerId, proto::PlayerId> m_areas;
   proto::PlayerId m_you{};
-  float m_hostApart = -1.f;
-  bool m_held{};
+  std::optional<proto::Vec3> m_hostAt;
+  std::vector<proto::Vec3> m_othersAt;
+  bool m_onItsWay{};
+  std::optional<proto::Vec3> m_here;
   std::map<proto::NpcId, std::uint64_t> m_placed;
   ledger::Deaths m_deaths;
   std::vector<proto::NpcDeath> m_deathNews;

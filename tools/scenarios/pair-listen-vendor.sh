@@ -32,12 +32,11 @@ expect_partner_from "$join_file" "$join_line" "openworld: our NCPD activities wa
 # 8 m; at the join too (its time start), its V still at its own save's spot
 # and its options not closed yet (they load as the freeze starts): refused
 # then for that, a line of its own (2026-12-06 20:37). Behind the arrival's
-# loading screen too, from the world's rebuild, its body held 915 m off
-# where it was: it waits (our V on its way, OwnLeadsNow's `held`; it began
-# there once, in the 0.1 s before the hold, and ran on beside the host,
-# 2026-12-21), then is dropped as its V landed beside ours (the same line).
-# Not reached again: its V steps out past the 25 m that cut his subphase
-# (AWAY_AT) and back.
+# loading screen too, its body held 915 m off where it was: judged at the
+# arrival's spot beside ours, said before its teleport (the same line,
+# "judged where it lands"; it began there once, in the 0.1 s before the
+# hold, and ran on beside the host, 2026-12-21). Not reached again: its V
+# steps out past the 25 m that cut his subphase (AWAY_AT) and back.
 viktor_near="quest: a side character's conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $viktor\): the host's world leads here"
 if ! pawait_from "$join_file" "$join_line" "$viktor_near" 10 >/dev/null; then
   pat "${AWAY_AT:-misty-counter}"
@@ -97,7 +96,7 @@ done
 # scene's empty hub (Fool on the Hill's mural talk, mq033, waiting at his
 # clinic from the partner's save) stood in place of his (round 33,
 # 2026-12-21: no hub ever up, his node 840 offered all but one).
-[ -n "$hub" ] || fail "no hub of Viktor's on the partner: $(psince | grep -E 'test choice: |listen: our conversation' | tail -3 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300); running nodes: $(psince | grep -E 'story choices: .* choice node [0-9]+:' | sed 's/.*story choices: //' | tr '\n' '|' | cut -c1-400)"
+[ -n "$hub" ] || fail "no hub of Viktor's on the partner: $(psince | grep -E "test choice: |listen: our conversation|conversation starts for our V \\($viktor" | tail -4 | sed 's/.*\] //' | tr '\n' '|' | cut -c1-300); running nodes: $(psince | grep -E 'story choices: .* choice node [0-9]+:' | sed 's/.*story choices: //' | tr '\n' '|' | cut -c1-400)"
 note "partner's hub: ${hub#*test choice: }"
 has -F 'Need to think on replacing my implants.' <<<"$hub" || fail "Viktor's ripperdoc option is not offered to the partner: ${hub#*test choice: }"
 ! has -F 'Want to pay off my debt.' <<<"$hub" || fail "Viktor's debt (a quest's option) is offered to the partner"
@@ -122,9 +121,10 @@ pmark
 pat "${WILSON_AT:-wilson-counter}"
 # Closed with the others as the quests froze (since the join).
 expect_partner_from "$join_file" "$join_line" "conversations: 0xbfabe6d6386f60d8 \(wat_lch_melee_01\): 5 quest option\(s\) closed to our V" 5
-# Met behind the teleport's loading screen, its body still held, it waits
-# and starts once the body is back ("tried again": refused there and never
-# met again, the trainer stayed silent, 2026-12-21 22:24:56).
+# Met behind the teleport's loading screen, its body still held: judged
+# where the partner's V landed, apart, and started there (refused for the
+# hold once and never met again, the trainer stayed silent, 2026-12-21
+# 22:24:56).
 expect_partner "quest: a side character's conversation starts for our V \($melee, mixed, its quest options closed\)" 40
 pause 3 # settle: within both dialogues' reach
 reject_partner "quest: a side character.s conversation is not started for our V \(phase 0x[0-9a-f]+ node [0-9]+, $melee\)"

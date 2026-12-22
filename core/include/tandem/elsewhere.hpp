@@ -27,9 +27,10 @@
 //
 // On its way (OnItsWay): from a move of ours that begins before any sample
 // shows it (Arriving: a fast travel, a teleport of ours) until the body is
-// back, so where our V is said to stand never lags the move. A side
-// character's conversation refused only because our V was on its way waits
-// and is tried again once it is back (Postponed).
+// back, so where our V is said to stand never lags the move. Where it stands
+// for what starts now (Here: a side character's conversation, judged as its
+// node is met, openworld::ConversationLeadOf) is the move's destination from
+// the moment it is said, then each sample's place.
 
 #include "tandem/protocol.hpp"
 
@@ -45,6 +46,9 @@ inline constexpr float kJumpMetres = 50.f;
 inline constexpr std::uint64_t kTeleportUs = 3'000'000;
 inline constexpr std::uint64_t kLateWorldUs = 4'000'000;
 inline constexpr std::uint64_t kReturnUs = 3'000'000;
+// A sample this close to a move's destination shows the move done (a
+// landing's guard may put V a few metres off its spot: Landing.reds).
+inline constexpr float kLandedMetres = 10.f;
 // How far back our own poses are kept (the pose of the body as it was left).
 inline constexpr std::uint64_t kPoseHistoryUs = 5'000'000;
 
@@ -106,12 +110,22 @@ public:
   // The body is held, an unexplained teleport included.
   bool Holding() const { return m_moved; }
   // A move of ours begins at `nowUs` (the samples' clock), the jump not seen
-  // yet: on its way until a sample shows it (the body held then) or
-  // kTeleportUs of samples pass without one (a short move).
-  void Arriving(std::uint64_t nowUs);
+  // yet: on its way until a sample shows it (the body held then), a sample
+  // shows our V within kLandedMetres of `to`, or kTeleportUs of samples pass
+  // without either (a short move). `to`: where the move puts our V, when it
+  // knows (a teleport's spot; not a fast travel to a point's node).
+  void Arriving(std::uint64_t nowUs, std::optional<proto::Vec3> to = std::nullopt);
   // On its way: a move of ours begun, or a jump in the city whose body is
   // held where it was (another world's hold is where V's body really is).
   bool OnItsWay() const;
+  // Where our V stands for what starts at this moment, never where it was
+  // before a move: the destination of a move of ours from the moment it is
+  // said (Arriving), before the teleport and before any sample shows it;
+  // else the last sample's place (the engine's, each script tick: from the
+  // jump's sample on, where V landed, behind a loading screen too). Not
+  // known (nullopt) while a move of ours to a place not said (a fast
+  // travel's node) has not shown in a sample yet, and before any sample.
+  std::optional<proto::Vec3> Here() const;
   void Reset() { *this = {}; }
 
 private:
@@ -130,6 +144,7 @@ private:
   bool m_moved{}, m_confirmed{};
   std::uint64_t m_movedAtUs{}, m_endedAtUs{};
   std::optional<std::uint64_t> m_arrivingAtUs; // a move of ours begun, not seen yet
+  std::optional<proto::Vec3> m_arrivingTo;     // and where it goes, when said
   proto::Place m_place{};                      // as told (kept on the way back)
   Kept m_anchor;
   proto::Elsewhere m_state;
@@ -147,75 +162,5 @@ public:
 
 private:
   std::deque<std::pair<std::uint64_t, proto::PoseState>> m_poses;
-};
-// A start refused only because our V was on its way (a side character's
-// conversation, its distance or time condition met as V landed, or in the
-// frame before the hold ended): tried again once V is back with its body,
-// kLandingUs on, when where it landed is told (the net thread's next state
-// and distance to the host's V: every few ms). Started then if our world
-// leads there; dropped beside the host's V (within regions::kLinkIn: the
-// host's world leads, or will as the regions link) or kRetryUs on with ours
-// still not leading.
-inline constexpr std::uint64_t kLandingUs = 500'000;
-inline constexpr std::uint64_t kRetryUs = 3'000'000;
-enum class Retry { Wait, Start, Drop };
-// `backUs`: since our V is back with its body; `ownLeads`: our world leads
-// where it stands (openworld::OwnLeadsNow, our open world's tick);
-// `hostApart`: metres to the host's V (below 0: not known).
-Retry RetryOf(std::uint64_t backUs, bool ownLeads, float hostApart);
-
-// The starts refused on its way, each once by its node (`Key`), what gives it
-// back (`Value`) kept. Never started twice: one the engine ran meanwhile
-// (Started) is forgotten, and Take hands each out once.
-template <class Key, class Value> class Postponed {
-public:
-  // Refused on its way: kept, unless kept already (a node the engine wakes
-  // again while it waits). True when new.
-  bool Refused(const Key &key, Value value) {
-    if (Find(key) != m_waiting.end())
-      return false;
-    m_waiting.emplace_back(key, std::move(value));
-    return true;
-  }
-  // Started since (signalled again once it could run): not tried again.
-  void Started(const Key &key) {
-    if (const auto it = Find(key); it != m_waiting.end())
-      m_waiting.erase(it);
-  }
-  struct Due {
-    std::vector<Value> start, drop;
-  };
-  // Each tick: `onItsWay` as the regions have it (Tracker::OnItsWay); the
-  // rest as RetryOf. What to start, and what to drop, in the order refused.
-  Due Take(bool onItsWay, std::uint64_t nowUs, bool ownLeads, float hostApart) {
-    Due due;
-    if (m_waiting.empty() || onItsWay) {
-      m_backAtUs.reset();
-      return due;
-    }
-    if (!m_backAtUs)
-      m_backAtUs = nowUs;
-    const auto retry = RetryOf(nowUs - std::min(nowUs, *m_backAtUs), ownLeads, hostApart);
-    if (retry == Retry::Wait)
-      return due;
-    auto &to = retry == Retry::Start ? due.start : due.drop;
-    for (auto &[key, value] : m_waiting)
-      to.push_back(std::move(value));
-    Clear();
-    return due;
-  }
-  void Clear() {
-    m_waiting.clear();
-    m_backAtUs.reset();
-  }
-  std::size_t Size() const { return m_waiting.size(); }
-
-private:
-  auto Find(const Key &key) {
-    return std::find_if(m_waiting.begin(), m_waiting.end(),
-                        [&](const auto &entry) { return entry.first == key; });
-  }
-  std::vector<std::pair<Key, Value>> m_waiting;
-  std::optional<std::uint64_t> m_backAtUs; // when our V was first seen back
 };
 } // namespace tandem::elsewhere

@@ -2204,11 +2204,31 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
   The Little China melee trainer's node (50 m), refused 16 ms before the
   hold of a teleport behind a loading screen ended, was met no more in the
   following 30 s at Wilson's counter (no second refusal, no start, no
-  conversation heard: pair-listen-vendor, 2026-12-21 22:24:56). Our own
-  way to start it again is the held signals' replay (`quests.cpp`
-  `GiveBack`: `ExecutePath` on a fresh context, its teardown §13.390), as
-  for a gig's or the story's held signals; a waiting refusal, given back,
-  beats a refusal the engine never repeats. [2.5-verified]
+  conversation heard: pair-listen-vendor, 2026-12-21 22:24:56). [2.5-verified]
+- **A start given back plays without its talk choices**: Viktor's scene
+  node refused on a guest's way and replayed once its body was back (the
+  held signals' replay, `quests.cpp` `GiveBack`: `ExecutePath` on a fresh
+  context, §13.390) played his scene, but its choice node 840 was never
+  reached and no hub came up, 3 runs of 3 (#968's `elsewhere::Postponed`
+  and `RetryPostponed`, since removed; pair-listen-vendor 2026-12-21/22). Inside his scene nothing waits before it: start 1,
+  condition 411 (`q001_just_after_rd_scene`), false to xor 834, hub 830,
+  choice 840. Why the replayed run stops short is not read. [2.5-verified]
+- **The gates before it wake once per change**: the pause conditions on
+  the way to the scene node (Viktor's 41, 25 m of his loading entity, and
+  22, 8 m) are woken as their condition changes, not each frame. Refused
+  while the guest's V was on its way (#1003), each was woken once or twice
+  per wait and never again: Viktor never started (pair-listen-vendor
+  110544), nor the Kabuki barman (pair-vendors-apart 110726, 2026-12-22).
+  A start is decided as its node is met, or lost. [2.5-verified]
+- **The engine's own start met 50 ms into a teleport**: Viktor's scene
+  started on a guest 50 ms after a test's teleport 32 m to his stool (no
+  replay, before #968), its node 840 ran 0.13 s before the teleport
+  settled, and no hub came up; the scene was over 3.5 s later. An empty
+  hub of a quest's scene at his clinic (mq033's choice node 4, its one
+  option closed by the freeze) had run 5 s before. Which of the two kept
+  his hub off is not read: the choice-node line now says when a node was
+  first met with the guest's V on its way (pair-listen-vendor 214656,
+  2026-12-21). [unverified]
 - **Built** (`quests.cpp` `kConversations`, `story::RunsFrozen`,
   `HeldFrozen`): on a frozen guest a `questSceneNodeDefinition` of the
   file is refused and its signal dropped, never given back; the spawn
@@ -2219,11 +2239,10 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   host: 2026-12-06 20:37); the freeze report counts them. A scene already playing when
   the freeze starts (a guest joining at Viktor's stool) is not stopped.
   Since §13.249 only a quest's scene is (or one met where the host's
-  world leads). One refused only because the guest's V was on its way
-  (a fast travel or teleport, its body held where it was) is held and given
-  back once the body is back, where its world leads
-  (`elsewhere::Postponed`, `RetryPostponed`; story.md, "A guest's own story
-  waits"). [unverified]
+  world leads). Whose world leads is judged as the node is met, from where
+  the Vs stand then, a move's spot from the moment it is said
+  (`openworld::ConversationLeadOf`, `elsewhere::Tracker::Here`; story.md,
+  "A guest's own story waits"): nothing is held or given back. [unverified]
 
 ### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 12 mixed, 8 a quest's; since §13.436); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
 

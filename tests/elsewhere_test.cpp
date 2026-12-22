@@ -188,70 +188,84 @@ TEST_CASE("another world's hold is not on its way: the body is where it is") {
   CHECK_FALSE(walk.tracker.OnItsWay());
 }
 
-TEST_CASE("a start refused on its way is tried again once the body is back, if ours lead") {
-  using elsewhere::Retry;
-  using elsewhere::RetryOf;
-  constexpr float far = 900.f, near = 9.f;
-  // Where our V landed is told a moment after the body is back.
-  CHECK(RetryOf(0, true, far) == Retry::Wait);
-  CHECK(RetryOf(elsewhere::kLandingUs - 1, true, far) == Retry::Wait);
-  CHECK(RetryOf(elsewhere::kLandingUs, true, far) == Retry::Start);
-  // Beside the host's V: the host's world leads (or will as the regions
-  // link), the stale lead of our region not believed.
-  CHECK(RetryOf(elsewhere::kLandingUs, true, near) == Retry::Drop);
-  CHECK(RetryOf(elsewhere::kLandingUs, false, near) == Retry::Drop);
-  // Far, ours not leading yet: waits, then given up.
-  CHECK(RetryOf(elsewhere::kLandingUs, false, far) == Retry::Wait);
-  CHECK(RetryOf(elsewhere::kRetryUs, false, far) == Retry::Wait);
-  CHECK(RetryOf(elsewhere::kRetryUs + 1, false, far) == Retry::Drop);
-  // The host's V not placed: our world's word, or given up.
-  CHECK(RetryOf(elsewhere::kLandingUs, true, -1.f) == Retry::Start);
-  CHECK(RetryOf(elsewhere::kRetryUs + 1, false, -1.f) == Retry::Drop);
+TEST_CASE("where our V stands for what starts now: a move's destination, never where it was") {
+  Walk walk;
+  CHECK_FALSE(walk.tracker.Here()); // nothing sampled yet
+  walk.For(300'000);
+  CHECK(*walk.tracker.Here() == walk.at);
+  const auto before = walk.at;
+  // A teleport of ours behind a fast travel's loading screen (a join's
+  // arrival beside the host): its spot from the moment it is said, before
+  // the teleport, through a sample of the old place in the same tick and
+  // the screen (pair-listen-vendor 2026-12-21: read 915 m off, its body held
+  // where it was, while it landed beside the host).
+  const proto::Vec3 spot{before.x + 900.f, before.y, before.z};
+  walk.tracker.Arriving(walk.nowUs, spot);
+  CHECK(*walk.tracker.Here() == spot);
+  walk.Step();
+  CHECK(*walk.tracker.Here() == spot);
+  walk.nowUs += 7'000'000;
+  CHECK(walk.Jump({spot.x + 2.f, spot.y, spot.z}).held);
+  // From the jump's sample: where V landed (the landing's guard may put it
+  // a few metres off its spot), the body still held for the others.
+  CHECK(walk.tracker.OnItsWay());
+  CHECK(*walk.tracker.Here() == walk.at);
+  walk.Step();
+  CHECK(*walk.tracker.Here() == walk.at);
+  walk.For(elsewhere::kTeleportUs + 2 * kFrameUs);
+  CHECK_FALSE(walk.tracker.OnItsWay());
+  CHECK(*walk.tracker.Here() == walk.at);
 }
 
-TEST_CASE("the starts refused on its way: each kept once, never started twice") {
-  elsewhere::Postponed<int, int> waiting;
-  constexpr float far = 900.f;
-  std::uint64_t now = 1'000'000;
-  CHECK(waiting.Refused(7, 70));
-  CHECK_FALSE(waiting.Refused(7, 71)); // woken again while it waits
-  CHECK(waiting.Refused(8, 80));
-  CHECK(waiting.Size() == 2);
-  // On its way: nothing yet, however long (a 7 s loading screen).
-  CHECK(waiting.Take(true, now, true, far).start.empty());
-  now += 7'000'000;
-  CHECK(waiting.Take(true, now, true, far).start.empty());
-  // Back: the landing told first.
-  CHECK(waiting.Take(false, now, true, far).start.empty());
-  now += elsewhere::kLandingUs / 2;
-  CHECK(waiting.Take(false, now, true, far).start.empty());
-  // On its way again (another move): the wait starts over.
-  CHECK(waiting.Take(true, now, true, far).start.empty());
-  CHECK(waiting.Take(false, now, true, far).start.empty());
-  now += elsewhere::kLandingUs;
-  auto due = waiting.Take(false, now, true, far);
-  CHECK(due.start == std::vector<int>{70, 80}); // in the order refused
-  CHECK(due.drop.empty());
-  CHECK(waiting.Size() == 0);
-  CHECK(waiting.Take(false, now + 1'000'000, true, far).start.empty()); // once
-  // One the engine ran meanwhile is not given back.
-  CHECK(waiting.Refused(7, 72));
-  CHECK(waiting.Refused(9, 90));
-  waiting.Started(7);
-  CHECK(waiting.Take(false, now, true, far).start.empty());
-  now += elsewhere::kLandingUs;
-  CHECK(waiting.Take(false, now, true, far).start == std::vector<int>{90});
-  // Landed beside the host's V: dropped.
-  CHECK(waiting.Refused(7, 73));
-  CHECK(waiting.Take(false, now, true, 9.f).drop.empty());
-  now += elsewhere::kLandingUs;
-  due = waiting.Take(false, now, true, 9.f);
-  CHECK(due.start.empty());
-  CHECK(due.drop == std::vector<int>{73});
-  // The freeze over: forgotten.
-  CHECK(waiting.Refused(7, 74));
-  waiting.Clear();
-  CHECK(waiting.Size() == 0);
+TEST_CASE("a short move of ours: its spot until a sample shows our V there") {
+  Walk walk;
+  walk.For(300'000);
+  // A test's teleport 32 m off (no jump: under kJumpMetres), Viktor's start
+  // met 50 ms after it (pair-listen-vendor 2026-12-21 21:48:19).
+  const proto::Vec3 spot{walk.at.x + 30.f, walk.at.y + 10.f, walk.at.z};
+  walk.tracker.Arriving(walk.nowUs, spot);
+  CHECK(walk.tracker.OnItsWay());
+  walk.Step(); // the old place, the teleport not done yet
+  CHECK(*walk.tracker.Here() == spot);
+  walk.Jump(spot);
+  CHECK_FALSE(walk.tracker.Holding());
+  CHECK_FALSE(walk.tracker.OnItsWay()); // seen there: the move is done
+  CHECK(*walk.tracker.Here() == spot);
+  walk.Step();
+  CHECK(*walk.tracker.Here() == walk.at);
+  // A spot never reached: on its way, at the spot, a teleport's time.
+  const proto::Vec3 far{walk.at.x + 20.f, walk.at.y, walk.at.z};
+  walk.tracker.Arriving(walk.nowUs, far);
+  walk.For(elsewhere::kTeleportUs - 2 * kFrameUs);
+  CHECK(*walk.tracker.Here() == far);
+  walk.For(4 * kFrameUs);
+  CHECK_FALSE(walk.tracker.OnItsWay());
+  CHECK(*walk.tracker.Here() == walk.at);
+}
+
+TEST_CASE("a move to a place not said: where our V stands is not known until it shows") {
+  Walk walk;
+  walk.For(300'000);
+  const auto before = walk.at;
+  // Vanilla's fast travel to a point's node: the world rebuilt first.
+  walk.tracker.Arriving(walk.nowUs);
+  CHECK_FALSE(walk.tracker.Here());
+  walk.Step();
+  CHECK_FALSE(walk.tracker.Here()); // a sample of the old place proves nothing
+  walk.nowUs += 7'000'000;
+  walk.Jump({before.x, before.y + 1500.f, before.z});
+  CHECK(*walk.tracker.Here() == walk.at);
+  // A jump in the city with no move said: from its sample, where V landed.
+  walk.For(elsewhere::kTeleportUs + 2 * kFrameUs);
+  walk.Jump({before.x, before.y, before.z});
+  CHECK(walk.tracker.OnItsWay());
+  CHECK(*walk.tracker.Here() == before);
+  // A later move with no spot forgets the last one's.
+  walk.tracker.Arriving(walk.nowUs, proto::Vec3{1.f, 2.f, 3.f});
+  walk.tracker.Arriving(walk.nowUs);
+  CHECK_FALSE(walk.tracker.Here());
+  walk.tracker.Reset();
+  CHECK_FALSE(walk.tracker.Here());
 }
 
 TEST_CASE("a world that starts just after its teleport still keeps the body") {

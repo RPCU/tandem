@@ -2050,7 +2050,7 @@ public class TandemSystem extends ScriptableSystem {
         }
       }
       // A test's move: not offered to the others (Travel.reds WatchJump).
-      TandemTravel.ExpectMove(this.GetGameInstance());
+      TandemTravel.ExpectMove(this.GetGameInstance(), to);
       // Looking level, as fast travel does before its teleport: a test that
       // asks what V looks at (props look) must not see the pitch the last
       // scene left (the ground, the sky).

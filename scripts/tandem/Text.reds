@@ -562,6 +562,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-scene-fades", "the host's scene fades, seen by a watching guest");
     this.Text("Tandem-Degraded-Id-scene-grip", "a scene prop held by a shared NPC as the host's actor holds it (the item's own grip shows)");
     this.Text("Tandem-Degraded-Id-gunner-guns-idle", "our vehicle's guns turned to a remote gunner's aim");
+    this.Text("Tandem-Degraded-Id-conversation-not-judged", "a side character's conversation where you landed after a fast travel (it did not start)");
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
     this.Text("Tandem-Session-Joined", "Joined the co-op session");
     this.Text("Tandem-Session-YouLeft", "You left the co-op session");
@@ -1345,6 +1346,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-scene-fades", "les fondus de la scène de l'hôte, vus par un invité qui la regarde");
     this.Text("Tandem-Degraded-Id-scene-grip", "un objet de scène tenu par un PNJ partagé comme l'acteur de l'hôte le tient (l'objet s'affiche dans sa prise par défaut)");
     this.Text("Tandem-Degraded-Id-gunner-guns-idle", "les armes de notre véhicule tournées vers la visée d'un tireur distant");
+    this.Text("Tandem-Degraded-Id-conversation-not-judged", "une conversation d'un personnage secondaire là où vous êtes arrivé après un voyage rapide (elle n'a pas commencé)");
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-Joined", "Vous avez rejoint la session coop");
     this.Text("Tandem-Session-YouLeft", "Vous avez quitté la session coop");

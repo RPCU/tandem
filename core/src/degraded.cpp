@@ -375,6 +375,12 @@ constexpr Info kCatalogue[] = {
     // kill, a landing's put-back) over a screen that refused its close.
     {"screen not closed", Degraded, Fallback,
      "a move of our V that could not wait went over a screen that did not close"},
+    // engine/quests.cpp: a side character's conversation met while our V was
+    // on its way to a place not said (a fast travel's node), where it stands
+    // not known: not started (openworld::ConversationLeadOf's NotKnown).
+    {"conversation not judged", Degraded, Fallback,
+     "a side character's conversation met as our V fast travelled was not started: where our V "
+     "landed was not known yet"},
 };
 
 std::size_t OrderOf(std::string_view id) {

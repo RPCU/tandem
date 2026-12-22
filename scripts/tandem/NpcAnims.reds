@@ -1232,7 +1232,7 @@ public class TandemNpcAnims {
     if moved {
       let keep = 40.0 / bestDistance;
       let to = Vector4(at.X + (from.X - at.X) * keep, at.Y + (from.Y - at.Y) * keep, at.Z + (from.Z - at.Z) * keep, 1.0);
-      TandemTravel.ExpectMove(this.m_game);
+      TandemTravel.ExpectMove(this.m_game, to);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
       TandemLanding.Guard(this.m_game, to, "a test's npc seek", true, 0u);
     }

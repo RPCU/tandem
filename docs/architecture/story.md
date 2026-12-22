@@ -76,29 +76,40 @@ and plan: [`story-coop.md`](story-coop.md).
     vendor-guest 2026-12-21). Near the host the character is the host's: its
     conversation with the guest's V does not start, the guest hears the
     host's, and trades with a vendor through the host's proxy
-    (`progression.md`, Vendors). Where its world leads is asked again as
-    the conversation's node is reached (`Regions::OwnLeadsNow`, core
-    `openworld::OwnLeadsNow`), from the regions as the net thread last
-    heard them: the script's lead (each 3 s) lagged a teleport beside the
-    host by seconds and Viktor's timed start began his dialogue for the
-    guest there (pair-listen-host, 2026-12-06). Leading but within
-    `regions::kLinkIn` of the host's V without holding its region, the
-    host's V not heard of, or our V on its way (`Regions::SetHeld` from
-    `elsewhere::Tracker::OnItsWay`: from a move of ours, said before its
-    teleport, `WorldRebuilt(2)` for a fast travel and
-    `TandemTravel.ExpectMove`, or from a jump in the city, until the body is
-    back; the distance read from where V was: a join's arrival read 915 m
-    while it landed beside the host, and Viktor's dialogue began and ran on
-    in the 0.1 s between the world's rebuild and the jump's first sample,
-    pair-listen-vendor 2026-12-21): the host's. A conversation refused only
-    because our V was on its way waits (`elsewhere::Postponed`, the engine
-    reaches its node once: research `engine/story.md` §13.247) and is given
-    back (`RetryPostponed`, the held signals' replay) 0.5 s after the body is
-    back if our world leads where it landed; within `regions::kLinkIn` of
-    the host's V, or 3 s on with ours not leading, it is dropped; one the
-    engine started meanwhile is not given back. The melee trainer's start,
-    refused 16 ms before the hold of a teleport behind a loading screen
-    ended, was never tried again (wilson-counter, 2026-12-21). A quest's scene already under way on the
+    (`progression.md`, Vendors). Whose world leads is judged as the
+    conversation's node is met, from where the Vs stand then
+    (`Regions::ConversationLeadNow`, core `openworld::ConversationLeadOf`;
+    until 2026-12-22 `Regions::OwnLeadsNow`, `openworld::OwnLeadsNow` and
+    `Regions::SetHeld`, which read our V where its body was held), never
+    put off: a refused node is lost (the melee trainer's start,
+    refused 16 ms before a teleport's hold ended, was never met again,
+    wilson-counter 2026-12-21), a refused wake of the gates before it too
+    (one per change of their condition: #1003 silenced Viktor and the Kabuki
+    barman, 2026-12-22), and a start given back later plays without its talk
+    choices (#968: research `engine/story.md` §13.247). Our V stands where
+    `elsewhere::Tracker::Here` says (`Regions::SetOurPlace`, with
+    `elsewhere::Tracker::OnItsWay` for the log): a move's spot
+    from the moment the move is said, before its teleport
+    (`TandemTravel.ExpectMove(game, to)`, the arrival's `TeleportHidden`:
+    `TandemAway.Arriving(to)`), then each sample's place (the engine's, each
+    script tick: from the jump's sample on, where V landed, behind a loading
+    screen too), never where its body is held (a join's arrival read 915 m
+    while it landed beside the host, pair-listen-vendor 2026-12-21). The
+    other Vs as the net thread last heard them (`Regions::SetPlaces`): the
+    script's lead (each 3 s) lagged a teleport beside the host by seconds
+    and Viktor's timed start began his dialogue for the guest there
+    (pair-listen-host, 2026-12-06), and said the host's 13 s after a
+    teleport apart (pair-vendors-apart, 2026-12-22). Within
+    `regions::kLinkIn` of the host's V, or the host's V not heard of: the
+    host's; no other V within `regions::kLinkOut`: ours; between: ours when
+    we lead; holding our region: ours. On its way to a place not said (a
+    fast travel to a point's node, `WorldRebuilt(2)`, before the jump's
+    sample): not judged, not started (the `conversation not judged`
+    fallback). The host's V is read as last heard: during its own move its
+    body is held where it was, so a start beside where it is landing runs
+    (as before; not stopped once it plays). The log says each start met on
+    the way ("judged where it lands") and the freeze's report counts them.
+    A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's
     reach, and a choice node already running never reads its definition
