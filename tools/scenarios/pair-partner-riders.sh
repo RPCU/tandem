@@ -31,23 +31,43 @@ rows() {
 }
 reach=20 share=90
 drivers=0 both=" " same=" " seen="" far=0
-# Samples each car was compared in, and the last one: a copy's rider comes
-# a sample after its car's, and a car seen once with its rider not there
-# yet had gone out of reach by the next (1/0 once, 2026-12-21): a car
-# counts as differing only when compared in two samples or more.
-# "id@sample" per sighting.
-sightings=" "
-times_of() {
-  local n=0 e
-  for e in $sightings; do [ "${e%@*}" = "$1" ] && n=$((n + 1)); done
-  echo "$n"
+# Samples each car was compared in: a copy's rider comes a moment after its
+# car (a car seen once with its rider not there yet had gone out of reach
+# by the next sample, 1/0 once, 2026-12-21): a car counts as differing only
+# when compared over 8 s or more (two samples of the old pace) and never
+# the same. "id@sample@seconds" per sighting.
+sightings=" " counted=" "
+# When a sighting of a car last counted in $drivers ("" never).
+counted_of() {
+  local l='' e
+  for e in $counted; do [ "${e%@*}" = "$1" ] && l=${e#*@}; done
+  echo "$l"
 }
 last_of() {
   local l=0 e
-  for e in $sightings; do [ "${e%@*}" = "$1" ] && l=${e#*@}; done
+  for e in $sightings; do [ "${e%%@*}" = "$1" ] && {
+    l=${e#*@}
+    l=${l%@*}
+  }; done
   echo "$l"
 }
-for i in 1 2 3 4 5 6 7 8 9 10; do
+span_of() {
+  local first='' last=0 e t
+  for e in $sightings; do
+    [ "${e%%@*}" = "$1" ] || continue
+    t=${e##*@}
+    [ -n "$first" ] || first=$t
+    last=$t
+  done
+  echo $((last - ${first:-0}))
+}
+# A passing car is within 20 m of the partner for a few seconds: sampled
+# every 3 s (8 s before: one sighting in 80 s, and none, on two sweeps of
+# thin traffic, 2026-12-21 and 2026-12-22), for up to 150 s until two
+# sightings with riders on both games.
+begun=$SECONDS i=0
+while [ $((SECONDS - begun)) -lt "${RIDERS_SECONDS:-150}" ]; do
+  i=$((i + 1))
   mark
   pmark
   cmd street list
@@ -67,34 +87,40 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
       continue
     fi
     [[ $both == *" $id "* ]] || both+="$id "
-    sightings+="$id@$i "
+    sightings+="$id@$i@$SECONDS "
     seen+="$id $owner/$n ${hostMetres}m/${metres}m; "
-    [ "$owner" -gt 0 ] && [ "$n" -gt 0 ] && drivers=$((drivers + 1))
+    # A sighting with riders on both counts once per car per 8 s (the old
+    # pace's two samples): the bar stays two comparisons that far apart.
+    if [ "$owner" -gt 0 ] && [ "$n" -gt 0 ]; then
+      at=$(counted_of "$id")
+      if [ -z "$at" ] || [ $((SECONDS - at)) -ge 8 ]; then
+        drivers=$((drivers + 1))
+        counted+="$id@$SECONDS "
+      fi
+    fi
     [ "$owner" = "$n" ] && same+="$id "
   done <<<"$theirs"
   # Enough after three samples once riders were seen on both games and every car seen near the partner matched
-  # (one seen once, in an earlier sample, is not waited for: it went); passing cars are rare: up to ten samples
-  # (about 80 s) to see some.
+  # (one seen briefly, gone from this sample, is not waited for).
   settled=1
   for id in $both; do
     [[ $same == *" $id "* ]] && continue
-    [ "$(times_of "$id")" -lt 2 ] && [ "$(last_of "$id")" -lt "$i" ] && continue
+    [ "$(span_of "$id")" -lt 8 ] && [ "$(last_of "$id")" -lt "$i" ] && continue
     settled=0
   done
   [ "$i" -ge 3 ] && [ "$drivers" -ge "${RIDERS_MIN:-2}" ] && [ "$settled" = 1 ] && break
-  pause 5 # settle: a loop: paces the samples apart
 done
 matched=0 differ=0 once=0
 for id in $(tr ' ' '\n' <<<"$both" | sed '/^$/d' | sort -u); do
   if [[ $same == *" $id "* ]]; then
     matched=$((matched + 1))
-  elif [ "$(times_of "$id")" -ge 2 ]; then
+  elif [ "$(span_of "$id")" -ge 8 ]; then
     differ=$((differ + 1))
   else
     once=$((once + 1))
   fi
 done
-note "partner riders: $matched of our cars near the partner with the same riders on both games, $differ never (compared twice or more), $once seen once only and different (left out); $drivers sightings with riders on both; $far past $share m of our V left out"
+note "partner riders: $i samples in $((SECONDS - begun)) s; $matched of our cars near the partner with the same riders on both games, $differ never (compared over 8 s or more), $once seen briefly only and different (left out); $drivers sightings with riders on both (one per car per 8 s); $far past $share m of our V left out"
 note "partner riders: each sighting (car, riders here/on the partner, from our V/the partner): $seen"
 [ $((matched + differ + once)) -gt 0 ] || fail "no car of ours within $reach m of the partner (RIDERS_AT, RIDERS_DX)"
 [ "$differ" -eq 0 ] || fail "$differ car(s) of ours near the partner never showed the same riders on both games"
