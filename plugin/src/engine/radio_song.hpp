@@ -9,6 +9,8 @@
 #include <RED4ext/Api/v1/PluginHandle.hpp>
 #include <RED4ext/Api/v1/Sdk.hpp>
 
+#include "tandem/radio.hpp"
+
 #include <cstdint>
 #include <string>
 
@@ -34,6 +36,15 @@ std::int32_t RadioSongMs(void *vehicle);
 // Game thread. Why the point of the vehicle's song is read or not, in words
 // (feature off, no song, its sound not seen posted, posted without a point).
 std::string RadioSongWhy(void *vehicle);
+// Game thread. Whether the radio's songs are read (the audio metadata
+// loaded), or never will be (the feature off): until then a key names
+// nothing yet.
+bool RadioSongsKnown();
+// Game thread. The song a driver's track names here (their car's radio
+// answers a song's key, the station takes its event: radio::SongForKey).
+radio::SongOf RadioSongForKey(std::uint64_t key);
+// Game thread. That song's event name for a log, or why there is none.
+std::string RadioSongName(std::uint64_t key);
 // Moves the vehicle's song to `ms` from its start; false when it cannot.
 bool SeekRadioSong(void *vehicle, std::int32_t ms);
 } // namespace tandem::plugin::engine

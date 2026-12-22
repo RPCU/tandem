@@ -247,7 +247,7 @@ names of `engine-access.md`.
 | `race watched` | degraded | fallback | `Races.reds` `Place` | not in the race car in time: we watch |
 | `v slowed as entity` | degraded | fallback | `Time.reds` `SlowSelf` | our V slowed as an entity |
 | `radio not matched` | degraded | fallback | `Radio.reds` | a car's radio stays on another station |
-| `radio song unmatched` | degraded | fallback | `Radio.reds` `FollowPoint`, `Drive` (with a passenger: our song's point unread after 40 looks, 10 s, `RadioSongWhy` says why: the radio's songs not known yet, a song none of them, Wwise holding no point) | a car's song plays from another point than its driver's |
+| `radio song unmatched` | degraded | fallback | `Radio.reds` `FollowPoint`, `Drive` (with a passenger: our song's point unread after 40 looks, 10 s, `RadioSongWhy` says why: the radio's songs not known yet, a song none of them, Wwise holding no point), `FollowSong` (the driver's song key names no song here, or more than one: `RadioSongName` says which) | a car's song plays from another point than its driver's |
 | `device not matched` | degraded | fallback | `Devices.reds` `Look` | a device stays as ours has it |
 | `device not recorded` | degraded | fallback | `net_thread.cpp` (`devices::Ledger` full, 4096) | a device new to the session is each game's own |
 | `device hack not played` | degraded | fallback | `Devices.reds` `PlayHack` | a partner's device quickhack not played on our copy (an action this version cannot build): its state follows, no look, no stimulus |

@@ -1857,3 +1857,25 @@ held no weapon, melee 0`, every report). [2.51-offline]
 - In tandem, `TandemVehicles.Unseat` and `PutOut` take it off our V when
   its vehicle state was 2 before the unmount (`LeavePassengerCombat`), and
   both test resets lift it off a V on foot. [2.5-untested]
+
+### 13.441 A car's radio names its song by its key, a station is asked for its event (2026-12-22, the 2.51 exe read with capstone, offline; a partner's log, not run since)
+
+- **`GetRadioReceiverTrackName` answers the song's `primaryLocKey`**
+  (`0x142637280`): it reads the station's song (2041320625, an event
+  CName), finds it in `radio_tracks_metadata`'s tracks (+0x38, count
+  +0x44, 0x20 bytes each) by `trackEventName` (+0x00) and returns that
+  entry's +0x10, the key; none matched: 0. [2.51-offline]
+- **So the track sent was a key** (`0xce73`, `0xce77`... in
+  `pair-radio-point`, 2026-12-22, read from its partner's log: names that
+  print empty), and `GameAudioSystem.RequestSongOnRadioStation`, which
+  takes the event (§13.402), was given it: the station never took it ("the
+  car still plays , not the driver's"), the copy never played the driver's
+  song, and its point was never followed. Comparing a car's track with the
+  driver's key stays right: both are keys. [2.51-offline]
+- **Built**: the radio's songs read for their point (§13.426) keep each
+  one's event and key; a passenger asks for the event the driver's key
+  names (core `radio::SongForKey`; `TandemNative.RadioSongEvent`,
+  `RadioSongName` for the log's event name). A key with no song here, or
+  shared by two events, is not asked for (`radio song unmatched`, with
+  the key). To see in game: `pair-radio-point`, the partner's "asked for
+  the driver's song mus_radio_…" and "moved to their point". [2.51-offline]
