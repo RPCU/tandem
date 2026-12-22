@@ -471,6 +471,9 @@ public class TandemMoved {
   public let stalls: Int32;
   public let woken: Bool;
   public let teleportOnly: Bool;
+  // Its physics off by the engine when it last stalled (TandemVehicleMoves
+  // .OffByEngine): teleported until they are back, then moved again.
+  public let physicsOff: Bool;
   // Held in the engine's kinematic state by us (the kinematic path); the
   // times the engine took that hold away (moves::HoldLost).
   public let held: Bool;
