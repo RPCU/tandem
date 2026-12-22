@@ -8,8 +8,10 @@
 # where it was put (16777536, 16777713, 2026-12-21). Where: DEVICES_AT, or
 # Dogtown's traps (find_spot mine 10 40, as pair-devices-mine). An
 # ordinary parked car of ours within 100 m (never a lane car: the traffic
-# holds those on their rails) is put 3 m from the mine, our V back where it
-# stood, and the mine goes up: the game dents the car its own way.
+# holds those on their rails; never a truck or a bike: a Barghest container
+# truck 3 m from the blast took no dent, no engine report at all,
+# 2026-12-22) is put 3 m from the mine, our V back where it stood, and the
+# mine goes up: the game dents the car its own way.
 ensure host
 if [ -z "${DEVICES_AT:-}" ]; then
   # shellcheck disable=SC2034 # (find_spot's)
@@ -89,7 +91,9 @@ read -r their theirparts < <(dents <<<"$theirs")
 # The engine's own reports, raw: none means the blast deformed nothing.
 reports=$(since | grep -c 'wheels: grid report of vehicle' || true)
 note "engine grid reports since the blast: $reports; the last: $(since | grep -oE 'wheels: grid report of vehicle .*' | tail -1)"
-expect_value "$mine" '>' 0.1
+# None on our game is the game's: its blast deformed nothing (no engine
+# report), no dent for the partner to show; said as such.
+awk -v a="$mine" 'BEGIN { exit !(a > 0.1) }' || fail "the blast dented car $car not at all on our game ($(since | grep -oE "street park: car $car \S+" | tail -1 | awk '{ print $5 }'), $reports engine grid report(s)): nothing to compare on the partner's"
 gap=$(awk -v a="$mine" -v b="$their" 'BEGIN { d = a - b; printf "%.3f", d < 0 ? -d : d }')
 expect_value "$gap" '<' 0.1
 expect_value "$theirparts" = "$mineparts"

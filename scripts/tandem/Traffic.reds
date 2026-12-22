@@ -1295,6 +1295,7 @@ public class TandemTraffic {
     let nearest = -1.0;
     // (parked) Ordinary cars passed over for a driver or for moving.
     let driven = 0;
+    let heavy = 0;
     for car in this.m_cars {
       let body = TandemTraffic.Body(this.m_game, car.body);
       let refusal = this.BlowRefusal(car, body);
@@ -1312,6 +1313,12 @@ public class TandemTraffic {
         if parked && !free {
           driven += 1;
         }
+        // (parked) Nor a truck or a bike: a car as a blast dents it
+        // (OrdinaryCar).
+        if parked && free && !TandemTraffic.OrdinaryCar(body) {
+          free = false;
+          heavy += 1;
+        }
         // Any standing car in range before any driving one; (parked) one in
         // our view before any other: a parked car thrown out of every view
         // left our world before it landed (16777619, proof-dents
@@ -1327,10 +1334,28 @@ public class TandemTraffic {
       }
     }
     if !IsDefined(best) {
-      let busy = parked ? s", \(driven) of them driven, moving or in a traffic lane" : "";
+      let busy = parked ? s", \(driven) of them driven, moving or in a traffic lane, \(heavy) trucks or bikes" : "";
       TandemNative.Log(s"\(verb): no car within \(within) m of our V (\(ArraySize(this.m_cars)) shared: \(refused[0]) ordinary of ours\(busy), the nearest \(nearest) m off; \(refused[1]) another game's, \(refused[2]) without a body, \(refused[3]) wrecks, \(refused[4]) police or a player's, \(refused[5]) a quest's or immortal)");
     }
     return best;
+  }
+
+  // (test, street park) A car of the kind a blast is seen to dent: a car,
+  // not a bike nor one of Kaukaz's trucks (Bratsk, Zeya). A Barghest
+  // container truck (a Bratsk) 3 m from a mine's blast took no dent, and
+  // the engine reported no deformation at all (proof-dents 2026-12-22),
+  // where the same kind of mine dented a Colby and a Hella parked near it,
+  // 7.85 and 5.07 on both games (pair-devices-mine 2026-12-21).
+  public static func OrdinaryCar(body: ref<VehicleObject>) -> Bool {
+    let record = body.GetRecord();
+    if !IsDefined(record) || !IsDefined(record.Type()) || !Equals(record.Type().Type(), gamedataVehicleType.Car) {
+      return false;
+    }
+    let model = gamedataVehicleModel.Invalid;
+    if IsDefined(record.Model()) {
+      model = record.Model().Type();
+    }
+    return NotEquals(model, gamedataVehicleModel.Bratsk) && NotEquals(model, gamedataVehicleModel.Zeya);
   }
 
   // Why one of ours left the share (Share): its body out of our world (the
@@ -1363,7 +1388,8 @@ public class TandemTraffic {
   }
 
   // (test, street park M X Y Z) an ordinary parked car of ours within M m
-  // of our V, never a lane car (TestCarNear), put at X Y Z, its yaw kept:
+  // of our V, never a lane car, a truck or a bike (TestCarNear,
+  // OrdinaryCar), put at X Y Z, its yaw kept:
   // beside a mine, whose blast dents it (proof-dents). A blast and traffic's
   // crashes dented cars on both games (pair-devices-mine, pair-partner-
   // riders); a push of ours shoved one on its wheels, and one lifted to be
