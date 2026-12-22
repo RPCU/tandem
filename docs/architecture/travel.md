@@ -31,7 +31,13 @@
   phone's `PhoneCall_Restriction`) always, a quest's unless it is a frozen
   guest's own, which no quest of its runs to lift in the session
   (`story::JoinHeldBy`, `FastTravelSystem.TandemJoinLock`; 2026-12-14, not
-  run in game; scenario `regroup-own-lock`). The regroup action: a player's marker
+  run in game; scenario `regroup-own-lock`). A V held by a workspot (a
+  stool, a bench, a bed; not a vehicle's seat) waits to get up: the join
+  is answered, `Travel-GetUp` said, and it goes once V is up
+  (`TandemTravel.Seated`, `JoinWhenFree`; the arrival waits too, `in a
+workspot`). Teleported from the seat, V landed still in its workspot
+  and could not walk (a test teleport off the barman's stool,
+  pair-vendors-apart 2026-12-22; the join's case not run in game). The regroup action: a player's marker
   on the world map, held like a fast travel point ("Join NAME"), joins them
   the same way; so does the player's "Join NAME" row in the game's phone,
   and its "Ask NAME to join you" is an offer of reason 1 (asked) to that
