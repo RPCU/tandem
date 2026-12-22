@@ -83,6 +83,7 @@ std::vector<std::uint64_t> g_private, g_public; // their path hashes
 std::map<std::uint64_t, SceneClass> g_cache;    // game thread
 std::uint64_t g_lastSaid = 0;                   // the class last logged (game thread)
 std::uint64_t g_lastAskedUs = 0;                // when a class was last asked for (game thread)
+bool g_newStay = false; // a stay in scenes began, no scene named in it yet (game thread)
 // Asked at least every 0.5 s while a scene holds our V (Story.reds
 // UpdatePrivate, kPrivateEvery), and only then: a longer gap is a scene
 // that took our V anew.
@@ -363,11 +364,18 @@ SceneClass ClassifyRecentScene(std::uint32_t maxAgeMs, std::string &why) {
   if (!LayoutOk())
     return SceneClass::None;
   const auto now = net::NowUs();
-  const bool anew = now - g_lastAskedUs > kNewStayUs;
+  // A new stay in scenes is kept until a scene is named in it: the asks
+  // before its first node ran used it up, and the class of a scene said
+  // before was never said again (Viktor's dialogue, pair-listen-host
+  // 2026-12-22).
+  if (now - g_lastAskedUs > kNewStayUs)
+    g_newStay = true;
   g_lastAskedUs = now;
   const auto path = Recent(maxAgeMs);
   if (path == 0)
     return SceneClass::None;
+  const bool anew = g_newStay;
+  g_newStay = false;
   if (std::ranges::find(g_public, path) != g_public.end()) {
     why = "listed public";
     return SceneClass::Important;

@@ -123,9 +123,19 @@ proto::ListenScene Stage::Staged(const Sample &sample, std::uint32_t play,
   return next;
 }
 
-std::vector<proto::ListenScene> Stage::Update(const Sample &sample, std::uint64_t hostNowUs) {
+std::vector<proto::ListenScene> Stage::Update(const Sample &given, std::uint64_t hostNowUs) {
   std::vector<proto::ListenScene> out;
-  if (On() && sample.scene != m_state.scene) {
+  // The name is the scene whose node ran last, for a few seconds only: a
+  // conversation waiting on its hub runs none, and its play went on as
+  // another, unnamed, then again as itself when the hub came up
+  // (pair-listen-host, 2026-12-22). A sample with none goes on with the
+  // play's, a play with none takes the first one seen; only another name is
+  // another conversation (scene::Stage's rule).
+  Sample sample = given;
+  if (On() && sample.scene == scene::kUnnamedScene)
+    sample.scene = m_state.scene;
+  const bool named = On() && m_state.scene == scene::kUnnamedScene && sample.scene != 0;
+  if (On() && sample.scene != m_state.scene && !named) {
     out.push_back({.play = m_play});
     m_state = {};
     m_lines.clear();
