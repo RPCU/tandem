@@ -14,17 +14,18 @@ moved device goto lift
 expect 'devices: at lift [0-9a-f]+ LiftControllerPS: ' 10
 lift=$(since | sed -nE 's/.*devices: at lift ([0-9a-f]+) LiftControllerPS: .*/\1/p' | tail -1)
 note "the lift: $lift"
-# The partner beside where our V came to rest: on the cabin, wherever it
-# is (beside the controller at its height is the shaft while the cabin is
-# at another floor: both Vs fell 44.7 m onto it, and the partner's teleport
-# to the controller's height "did not hold", pair-devices-lift-paused
-# 2026-12-21).
+# Our cabin to floor 0 first, our V on it; then the partner beside where
+# our V came to rest: on the cabin, wherever it is (beside the controller
+# at its height is the shaft while the cabin is at another floor: both Vs
+# fell 44.7 m onto it, 2026-12-21). Put beside ours before floor 0, the
+# partner stood where our cabin was, over its own at the other floor, and
+# fell 44 m onto it ("did not hold", 2026-12-22).
+cmd device floor 0
+await_value ride '~' '^at floor 0$' 60 device "$lift" ride
 query here position
 read -r x y z _ <<<"$here"
 pat "$(awk -v x="$x" 'BEGIN { print x + 0.8 }') $y $z"
 pnear lift "$lift"
-cmd device floor 0
-await_value ride '~' '^at floor 0$' 60 device "$lift" ride
 await_pvalue pride '~' '^at floor 0$' 30 device "$lift" ride
 mark
 pmark
