@@ -2043,10 +2043,13 @@ struct TandemStory : Red::IScriptable {
   // is in a scene (its tier, an actor in a scene); the scene is the one
   // whose quest node ran last (engine/scenes.cpp). Says what changed to the
   // guests and answers the play's number (0: no scene announced).
-  static std::int32_t SceneSample(bool playing, bool isPrivate, std::int32_t tier, float rate,
-                                  bool held, float x, float y, float z, float yaw) {
+  // `classPending`: its class not known yet (held off, scene::kClassWaitUs).
+  static std::int32_t SceneSample(bool playing, bool isPrivate, bool classPending,
+                                  std::int32_t tier, float rate, bool held, float x, float y,
+                                  float z, float yaw) {
     auto &story = Story::Get();
     scene::HostSample sample{.isPrivate = isPrivate,
+                             .classPending = classPending,
                              .tier = Byte(tier),
                              .rate = rate,
                              .held = held,
