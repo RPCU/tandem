@@ -49,30 +49,31 @@ void Regions::SetAreas(std::map<proto::PlayerId, proto::PlayerId> areas) {
   m_areas = std::move(areas);
 }
 
-void Regions::SetHostApart(proto::PlayerId you, float metres) {
+void Regions::SetPlaces(proto::PlayerId you, std::optional<proto::Vec3> host,
+                        std::vector<proto::Vec3> others) {
   std::lock_guard _(m_lock);
   m_you = you;
-  m_hostApart = metres;
+  m_hostAt = host;
+  m_othersAt = std::move(others);
 }
 
-void Regions::SetHeld(bool held) {
+void Regions::SetOurPlace(bool onItsWay, std::optional<proto::Vec3> here) {
   std::lock_guard _(m_lock);
-  m_held = held;
+  m_onItsWay = onItsWay;
+  m_here = here;
 }
 
-bool Regions::Held() {
+bool Regions::OnItsWay() {
   std::lock_guard _(m_lock);
-  return m_held;
+  return m_onItsWay;
 }
 
-float Regions::HostApart() {
+Regions::ConversationLead Regions::ConversationLeadNow() {
   std::lock_guard _(m_lock);
-  return m_hostApart;
-}
-
-bool Regions::OwnLeadsNow() {
-  std::lock_guard _(m_lock);
-  return openworld::OwnLeadsNow(m_leader, m_you, m_holders.contains(m_you), m_hostApart, m_held);
+  return {.lead = openworld::ConversationLeadOf(m_leader, m_you, m_holders.contains(m_you), m_here,
+                                                m_hostAt, m_othersAt),
+          .onItsWay = m_onItsWay,
+          .hostApart = m_here && m_hostAt ? regions::Distance(*m_here, *m_hostAt) : -1.f};
 }
 
 proto::PlayerId Regions::AreaOwner(proto::PlayerId player) {
@@ -116,7 +117,8 @@ void Regions::Reset() {
   m_holders.clear();
   m_areas.clear();
   m_you = proto::kNoPlayer;
-  m_hostApart = -1.f;
+  m_hostAt.reset();
+  m_othersAt.clear();
   m_placed.clear();
   m_deaths.Clear();
   m_deathNews.clear();

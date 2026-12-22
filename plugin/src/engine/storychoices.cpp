@@ -34,6 +34,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "../log.hpp"
+#include "../regions.hpp"
 #include "access.hpp"
 #include "quests.hpp"
 #include "storychoices.hpp"
@@ -103,6 +104,10 @@ struct Met {
   std::uint32_t left = 0;   // options still offered (0: an empty hub, which the
                             // game may still show in place of another's)
   bool logged = false;
+  // First met while our V was on its way (a teleport not settled): whether
+  // a hub that never showed was met mid-move (pair-listen-vendor 214656,
+  // 2026-12-21: Viktor's node 840 ran 50 ms into a teleport, no hub up).
+  bool onItsWay = false;
 };
 std::vector<Met> g_met;
 constexpr std::size_t kMaxMet = 256;
@@ -220,6 +225,7 @@ bool CodeIs(std::uintptr_t at, const std::uint8_t *expected, std::size_t size) {
 
 // A node met: logged again when what it offers changes.
 void Note(std::uint64_t path, std::uint32_t id, std::uint32_t closed, std::uint32_t left) {
+  const bool onItsWay = Regions::Get().OnItsWay(); // (its own lock, before ours)
   std::lock_guard _(g_lock);
   for (auto &met : g_met)
     if (met.path == path && met.node == id) {
@@ -230,7 +236,7 @@ void Note(std::uint64_t path, std::uint32_t id, std::uint32_t closed, std::uint3
       return;
     }
   if (g_met.size() < kMaxMet)
-    g_met.push_back({path, id, closed, left, false});
+    g_met.push_back({path, id, closed, left, false, onItsWay});
 }
 
 void *Pass(std::uint8_t *node, void *out, void *update, void *context) {
@@ -379,9 +385,10 @@ int KeepStoryChoices() {
   for (const auto &met : fresh) {
     const auto *side = conversations::Find(met.path);
     log::Info("story choices: {:#x} ({}) choice node {}: {} talk choice(s) closed to our V while "
-              "our quests wait, {} left{}",
+              "our quests wait, {} left{}{}",
               met.path, side ? side->name : std::string_view("the story's"), met.node, met.closed,
-              met.left, met.left ? "" : " (its hub empty, the node still running)");
+              met.left, met.left ? "" : " (its hub empty, the node still running)",
+              met.onItsWay ? "; first met while our V was on its way (a move not settled)" : "");
   }
   return static_cast<int>(scenes);
 }

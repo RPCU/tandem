@@ -1416,6 +1416,8 @@ public:
   // Metres between two players' Vs as last heard (ours as last sent); below
   // 0 while either is not known.
   float PlayersApart(proto::PlayerId a, proto::PlayerId b) const;
+  // Where every player's V is as last heard (ours as last sent).
+  const regions::Places &Places() const { return m_places; }
   // The game that runs the world around `player`: its new NPCs, its crowd,
   // its traffic and police (docs/architecture/traffic.md, "Who owns an
   // area"; the rule is regions::AreaOwner). A player's own game, unless its V

@@ -1,7 +1,6 @@
 #include "tandem/elsewhere.hpp"
 
 #include "tandem/interpolation.hpp"
-#include "tandem/regions.hpp"
 
 #include <cmath>
 
@@ -54,20 +53,21 @@ proto::Elsewhere Sanitized(proto::Elsewhere state) {
   return state;
 }
 
-void Tracker::Arriving(std::uint64_t nowUs) { m_arrivingAtUs = nowUs; }
+void Tracker::Arriving(std::uint64_t nowUs, std::optional<proto::Vec3> to) {
+  m_arrivingAtUs = nowUs;
+  m_arrivingTo = to && Finite(*to) ? to : std::nullopt;
+}
 
 bool Tracker::OnItsWay() const {
   return m_arrivingAtUs || (m_moved && !(m_state.flags & proto::kElsewhereMoved));
 }
 
-Retry RetryOf(std::uint64_t backUs, bool ownLeads, float hostApart) {
-  if (backUs < kLandingUs)
-    return Retry::Wait;
-  if (hostApart >= 0.f && hostApart < regions::kLinkIn)
-    return Retry::Drop;
-  if (ownLeads)
-    return Retry::Start;
-  return backUs > kRetryUs ? Retry::Drop : Retry::Wait;
+std::optional<proto::Vec3> Tracker::Here() const {
+  if (m_arrivingAtUs)
+    return m_arrivingTo;
+  if (!m_last)
+    return std::nullopt;
+  return m_last->position;
 }
 
 void Tracker::Leave(const Kept &body, std::uint64_t nowUs, bool confirmed, Body &out) {
@@ -140,11 +140,16 @@ Body Tracker::Feed(const Sample &sample) {
   }
   m_state = state;
   m_last = sample;
-  // On its way until the jump is seen (the body held from here on) or a
-  // move of ours brought none.
+  // On its way until the jump is seen (the body held from here on), our V
+  // is seen where the move puts it (a short move: no jump), or a move of
+  // ours brought neither.
   if (m_arrivingAtUs &&
-      (out.holdPoseFrom || sample.timeUs - std::min(sample.timeUs, *m_arrivingAtUs) > kTeleportUs))
+      (out.holdPoseFrom ||
+       (m_arrivingTo && Distance(sample.position, *m_arrivingTo) <= kLandedMetres) ||
+       sample.timeUs - std::min(sample.timeUs, *m_arrivingAtUs) > kTeleportUs)) {
     m_arrivingAtUs.reset();
+    m_arrivingTo.reset();
+  }
   return out;
 }
 

@@ -196,33 +196,50 @@ TEST_CASE("open world: Dogtown's activity pins are mirrored as the NCPD scanner'
   CHECK_FALSE(IsActivityPin(kBountyHuntVariant, ""));
 }
 
-TEST_CASE("open world: whose world leads where a guest stands at this moment") {
+TEST_CASE("open world: whose world leads where a guest's V stands as a conversation starts") {
+  using openworld::Starts;
   constexpr std::uint32_t you = 2, host = 1, third = 3;
-  // Leading, the host's V far: ours.
-  CHECK(OwnLeadsNow(you, you, false, 400.f, false));
-  CHECK(OwnLeadsNow(you, you, false, regions::kLinkIn, false));
-  // Just moved beside the host, the regions not caught up (they still say
-  // we lead): the host's (pair-listen-host, 2026-12-06: Viktor 1.8 m away).
-  CHECK_FALSE(OwnLeadsNow(you, you, false, 9.f, false));
-  CHECK_FALSE(OwnLeadsNow(you, you, false, regions::kLinkIn - 0.5f, false));
-  // The host's V not heard of yet (a join, a load): the host's.
-  CHECK_FALSE(OwnLeadsNow(you, you, false, -1.f, false));
-  // Holding our region (a quest of ours runs here): ours, beside the host too.
-  CHECK(OwnLeadsNow(you, you, true, 9.f, false));
-  CHECK(OwnLeadsNow(you, you, true, -1.f, false));
-  // Another leads, or the lead is not known (no session yet, no word): the
-  // host's, however far it is (the regions catch up with a move away).
-  CHECK_FALSE(OwnLeadsNow(host, you, false, 400.f, false));
-  CHECK_FALSE(OwnLeadsNow(third, you, false, 400.f, false));
-  CHECK_FALSE(OwnLeadsNow(0, you, false, 400.f, false));
-  CHECK_FALSE(OwnLeadsNow(0, 0, false, 400.f, false));
-  CHECK_FALSE(OwnLeadsNow(host, you, true, 400.f, false));
-  // Our body held after a jump: the distance read is where it was, not
-  // where our V landed (a join's arrival behind its loading screen, 915 m
-  // read while it stood beside the host, pair-listen-vendor 2026-12-21):
-  // the host's, our region held too.
-  CHECK_FALSE(OwnLeadsNow(you, you, false, 915.f, true));
-  CHECK_FALSE(OwnLeadsNow(you, you, true, 915.f, true));
+  const proto::Vec3 hostAt{0.f, 0.f, 0.f};
+  const auto at = [](float x) { return std::optional<proto::Vec3>{proto::Vec3{x, 0.f, 0.f}}; };
+  const std::vector<proto::Vec3> onlyHost{hostAt};
+  const auto lead = [&](std::uint32_t leader, bool holds, std::optional<proto::Vec3> here,
+                        std::optional<proto::Vec3> hostV, std::span<const proto::Vec3> others) {
+    return openworld::ConversationLeadOf(leader, you, holds, here, hostV, others);
+  };
+  // Far from the host's V: ours, whoever the regions still say leads (a
+  // teleport apart: the script said the host's for 13 s more and the Kabuki
+  // barman's gate was lost, pair-vendors-apart 2026-12-22).
+  CHECK(lead(you, false, at(900.f), hostAt, onlyHost) == Starts::Ours);
+  CHECK(lead(host, false, at(900.f), hostAt, onlyHost) == Starts::Ours);
+  CHECK(lead(0, false, at(900.f), hostAt, onlyHost) == Starts::Ours);
+  CHECK(lead(host, false, at(regions::kLinkOut), hostAt, onlyHost) == Starts::Ours);
+  // Beside it: the host's, the regions not caught up (they still say we
+  // lead: pair-listen-host 2026-12-06, Viktor 1.8 m away), and where our V
+  // lands behind a join's loading screen, its body still held 915 m off
+  // (pair-listen-vendor 2026-12-21).
+  CHECK(lead(you, false, at(9.f), hostAt, onlyHost) == Starts::Host);
+  CHECK(lead(you, false, at(regions::kLinkIn - 0.5f), hostAt, onlyHost) == Starts::Host);
+  // Between the two distances: the link as it stands (the regions keep it).
+  CHECK(lead(you, false, at(regions::kLinkIn), hostAt, onlyHost) == Starts::Ours);
+  CHECK(lead(you, false, at(170.f), hostAt, onlyHost) == Starts::Ours);
+  CHECK(lead(host, false, at(170.f), hostAt, onlyHost) == Starts::Host);
+  CHECK(lead(third, false, at(170.f), hostAt, onlyHost) == Starts::Host);
+  // Another V near us, the host's far: the group's, ours only if we lead it
+  // (a third player holding the region leads a world we have no word of).
+  const std::vector<proto::Vec3> withThird{hostAt, proto::Vec3{905.f, 0.f, 0.f}};
+  CHECK(lead(third, false, at(900.f), hostAt, withThird) == Starts::Host);
+  CHECK(lead(you, false, at(900.f), hostAt, withThird) == Starts::Ours);
+  // Holding our region (a quest of ours runs here): ours, by the host too.
+  CHECK(lead(you, true, at(9.f), hostAt, onlyHost) == Starts::Ours);
+  CHECK(lead(you, true, at(9.f), std::nullopt, {}) == Starts::Ours);
+  CHECK(lead(host, true, at(9.f), hostAt, onlyHost) == Starts::Host);
+  // The host's V not heard yet (a join, a load), or no session: the host's.
+  CHECK(lead(you, false, at(900.f), std::nullopt, {}) == Starts::Host);
+  CHECK(openworld::ConversationLeadOf(you, 0, false, at(900.f), hostAt, onlyHost) == Starts::Host);
+  // Where our V stands not known (on its way to a fast travel's node, no
+  // sample since): not judged, our region held or not.
+  CHECK(lead(you, false, std::nullopt, hostAt, onlyHost) == Starts::NotKnown);
+  CHECK(lead(you, true, std::nullopt, hostAt, onlyHost) == Starts::NotKnown);
 }
 
 TEST_CASE("open world: whose world leads where a guest stands, and what is credited") {

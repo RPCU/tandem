@@ -69,11 +69,6 @@ bool QuestGrouped();
 // ours leading, they run and their held signals are given back.
 void SetActivitiesGrouped(bool grouped);
 bool ActivitiesGrouped();
-// Game thread, each sample of our V (`nowUs`: net::NowUs): the side
-// characters' conversations refused only because our V was on its way
-// (elsewhere::Postponed) are given back once it is back with its body and
-// our world leads where it landed, or dropped.
-void RetryPostponed(std::uint64_t nowUs);
 // Spike C2: log every phase met (its chain of resources) and every journal
 // node in it (the journal entry it names), once each.
 void SetQuestTrace(bool on);

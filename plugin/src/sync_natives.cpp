@@ -89,10 +89,11 @@ struct TandemSync : Red::IScriptable {
     // not from the first sample that shows the jump. A side character's
     // conversation met in that gap began on a guest where the host's world
     // leads (a join's arrival, pair-listen-vendor, 2026-12-21).
+    // Its spot, when the move knows it, follows (TandemAway.Arriving).
     if (reason == proto::kEpochFastTravel) {
       auto &tracker = Runtime::Get().Away();
       tracker.Arriving(net::NowUs());
-      Regions::Get().SetHeld(tracker.OnItsWay());
+      Regions::Get().SetOurPlace(tracker.OnItsWay(), tracker.Here());
     }
     if (reason >= proto::kEpochLoading && reason <= proto::kEpochFrozen)
       Runtime::Get().RequestEpoch(static_cast<std::uint8_t>(reason));

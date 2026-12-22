@@ -317,7 +317,7 @@ public class TandemTestReset {
       TandemNative.Log(s"test reset: our V is at the field with a choice up (solo, \(talk)): nowhere to walk out to, left to the harness's pick");
       return false;
     }
-    TandemTravel.ExpectMove(game);
+    TandemTravel.ExpectMove(game, TandemTestReset.Field());
     GameInstance.GetTeleportationFacility(game).Teleport(player, TandemTestReset.Field(), TandemYawAngles(0.0));
     TandemLanding.Guard(game, TandemTestReset.Field(), "the test reset", true, 0u);
     TandemNative.Log(s"test reset: our V walked out of a conversation (solo, \(talk)): at the field");
@@ -680,7 +680,7 @@ public class TandemTestReset {
         if kept > 0 {
           ArrayPush(this.m_left, s"\(kept) car(s) of ours kept: occupied");
         }
-        TandemTravel.ExpectMove(this.m_game);
+        TandemTravel.ExpectMove(this.m_game, TandemTestReset.Field());
         this.m_wasNear = Vector4.Distance(player.GetWorldPosition(), TandemTestReset.Field()) < 3.0;
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, TandemTestReset.Field(), TandemYawAngles(0.0));
         // From wherever the last scenario left V (the ground streams in).

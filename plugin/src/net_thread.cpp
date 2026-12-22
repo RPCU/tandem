@@ -1887,12 +1887,21 @@ struct NetThread::Impl {
         areasSaid = endpoint->AreaOwners();
         Regions::Get().SetAreas(areasSaid);
       }
-      // How far our V stands from the host's, every pass: the quest freeze
-      // asks whose world leads here as a side character's conversation
-      // starts (Regions::OwnLeadsNow), right after a teleport too.
-      if (!ended)
-        Regions::Get().SetHostApart(
-            endpoint->You(), endpoint->PlayersApart(endpoint->You(), endpoint->HostPlayer()));
+      // Where the other Vs stand, every pass: the quest freeze judges whose
+      // world leads where our V stands as a side character's conversation
+      // starts (Regions::ConversationLeadNow), right after a teleport too.
+      if (!ended) {
+        std::optional<proto::Vec3> hostAt;
+        std::vector<proto::Vec3> othersAt;
+        for (const auto &[player, place] : endpoint->Places()) {
+          if (player == endpoint->You() || !place.known)
+            continue;
+          othersAt.push_back(place.position);
+          if (player == endpoint->HostPlayer())
+            hostAt = place.position;
+        }
+        Regions::Get().SetPlaces(endpoint->You(), hostAt, std::move(othersAt));
+      }
       for (auto &npcs : runtime.TakeNpcStates())
         endpoint->SendNpcStates(std::move(npcs.states), npcs.partial);
       // The street: what its owner says of its vehicles, then where they are.

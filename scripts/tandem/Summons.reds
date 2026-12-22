@@ -509,7 +509,7 @@ public class TandemSummons {
     // Half a metre along the new heading: a teleport onto the very spot
     // turned nothing (still "in our camera's view" facing away, 2026-11-28).
     let to = Vector4(at.X + direction.X * 0.5, at.Y + direction.Y * 0.5, at.Z, 1.0);
-    TandemTravel.ExpectMove(game);
+    TandemTravel.ExpectMove(game, to);
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, Vector4.ToRotation(direction));
     // And the view itself, the targeting system's way (as the pilot's look).
     let request: AimRequest;

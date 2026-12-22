@@ -124,7 +124,7 @@ public class TandemLanding {
       return;
     }
     let to = TandemStory.LandingTarget();
-    TandemTravel.ExpectMove(game);
+    TandemTravel.ExpectMove(game, to);
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
     if act == 1 {
       if TandemStory.LandingHolds() == 1 {
