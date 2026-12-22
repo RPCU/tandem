@@ -2028,30 +2028,32 @@ pwalk() {
   pgame pilot run "$file" >"$log" 2>&1 || status=$?
   [ "$status" = 0 ] || fail "the partner's walk to $1 did not get there: $(grep -E 'FAIL|stuck' "$log" | tail -1 | cut -c1-200) ($log)"
 }
-# pwalk_in TO OUT...: the partner's V put outside a side character's gate,
-# then walking in to TO: each OUT in turn (a fixture past the distance that
-# starts his conversation, research story.md §13.247) is teleported to, its
-# landing awaited (pat); the first from which the game's navmesh has a walk
-# to TO is walked from (pwalk, a stuck walk fails); none: fails, naming them.
-# The mark is set after the landing: a start the walk brings is read from
-# there (`walk_from_file`, `walk_from_line`: the landing's mark).
-pwalk_in() {
-  local to=$1 out where x y z path tried=''
-  shift
-  where=$(spot "$to") || fail "no fixture '$to' in $fixture_file"
-  read -r x y z _ <<<"$where"
-  for out in "$@"; do
+# pcross OUT IN [OUT IN]...: the partner's V crosses a side character's gate
+# on foot, as a player does: put at OUT, a few metres past the distance
+# that starts his conversation (research story.md §13.247), its landing
+# awaited (pat), then walking the 6 to 12 m to IN, inside (pwalk: the
+# game's navmesh walk reaches some 25 m, about 63 points; a stuck walk
+# fails). The next pair when the navmesh has no walk from OUT; none:
+# fails, naming them. The mark is set after the landing: a start the walk
+# brings is read from there. Then a teleport to his counter for his hub
+# (the start already made: his spawn and cast came with it).
+pcross() {
+  local out in where x y z path tried=''
+  while (($# >= 2)); do
+    out=$1 in=$2
+    shift 2
+    where=$(spot "$in") || fail "no fixture '$in' in $fixture_file"
+    read -r x y z _ <<<"$where"
     pat "$out"
     pmark
-    walk_from_file=$pmark_file walk_from_line=$pmark_line
     pquery path walk "$x" "$y" "$z"
     if [ "$path" != none ]; then
-      pwalk "$to"
+      pwalk "$in"
       return 0
     fi
-    tried+=" $out"
+    tried+=" $out->$in"
   done
-  fail "no walk on the game's navmesh to $to from any spot outside its gate:$tried"
+  fail "no walk on the game's navmesh across the gate:$tried"
 }
 # take_car [partner]: our V (the partner's) at the wheel of its own car. The
 # pilot calls it (summon-car.pilot: V's active car, the save's first car
