@@ -39,6 +39,7 @@ using SetOne = std::uint8_t (*)(void *manager, RED4ext::Handle<RED4ext::IScripta
                                 std::int32_t listeners);
 
 struct Code {
+  std::uint32_t hash;
   std::uint32_t offset;
   const char *bytes; // hex, no relative operands
   const char *what;
@@ -47,16 +48,16 @@ struct Code {
 // Measured on 2.51 (0x1427DB190).
 constexpr Code kCode[] = {
     // call [rax+2B0h]: the entry's state.
-    {0x28, "ff90b0020000", "the entry's state read"},
+    {kSetOne, 0x28, "ff90b0020000", "the entry's state read"},
     // cmp eax,r13d: the same state changes nothing.
-    {0x32, "413bc5", "the same state's test"},
+    {kSetOne, 0x32, "413bc5", "the same state's test"},
     // cmp r13d,4 / cmp eax,1: Failed refused on an Inactive entry.
-    {0x3B, "4183fd04", "the Failed test"},
-    {0x41, "83f801", "the Inactive test"},
+    {kSetOne, 0x3B, "4183fd04", "the Failed test"},
+    {kSetOne, 0x41, "83f801", "the Inactive test"},
     // cmp dword [rbp+C0h],2: the fifth argument, 2 for an ancestor.
-    {0x6E, "83bdc000000002", "the ancestor's test"},
+    {kSetOne, 0x6E, "83bdc000000002", "the ancestor's test"},
     // cmp dword [rbp+C8h],1: the sixth, 1 to call the listeners.
-    {0x515, "83bdc800000001", "the listeners' test"},
+    {kSetOne, 0x515, "83bdc800000001", "the listeners' test"},
 };
 
 int Nibble(char c) {
