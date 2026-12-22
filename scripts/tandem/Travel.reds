@@ -132,6 +132,9 @@ public class TandemTravel {
   // What the arrival waits for, said as it changes (pair-aggro's partner
   // waited 90 s for an unsaid reason, 2026-11-29).
   private let m_arrivalWhy: String;
+  // Our world stands still in the session, as System.WatchStill says it
+  // ("": it runs).
+  private let m_stillWhy: String;
   private let m_arriving: Bool;
   // The arrival lands in the host's moment only its view shows: the curtain
   // over the loading screen's end until our watch begins (story::Arrival).
@@ -302,7 +305,9 @@ public class TandemTravel {
       TandemNative.Log(s"travel: offer \(this.m_offer.offer) of \(this.NameOf(this.m_offer.player)) lapsed");
       this.Hide();
     }
-    this.TryArrival();
+    if !this.ArrivalHeld() {
+      this.TryArrival();
+    }
     this.NoteBeside();
     this.FollowAlong();
     this.FollowTrip();
@@ -324,6 +329,23 @@ public class TandemTravel {
   }
 
   // ---- the arrival ----
+
+  // Our world stands still while we tick (`why`, from what the game says),
+  // or runs again (""): the arrival waits for it in words, its give-up not
+  // counting meanwhile (as behind a loading screen), and goes on by itself
+  // once it runs.
+  public func WorldStill(why: String) -> Void {
+    this.m_stillWhy = why;
+  }
+
+  // Before "playing" (our tick runs Tick only from then), while our world
+  // stands still: the arrival's wait, said.
+  public func StillTick(now: Float, you: Uint32) -> Void {
+    this.m_now = now;
+    this.m_world = TandemClock.World(this.m_game);
+    this.m_you = you;
+    this.ArrivalHeld();
+  }
 
   // Our first welcome in a join the co-op menu chose: beside `host` once
   // our V is free to go (TryArrival).
@@ -377,6 +399,18 @@ public class TandemTravel {
         TandemNative.Log(s"arrival: waiting (\(wait))");
       }
     }
+  }
+
+  // Our world stands still (System.WatchStill): the arrival waits for it,
+  // in words, its give-up not counted (no fault of the host's; once it runs
+  // we go, TryArrival).
+  private func ArrivalHeld() -> Bool {
+    if this.m_arrival == 0u || this.m_trip || this.m_you == 0u || StrLen(this.m_stillWhy) == 0 {
+      return false;
+    }
+    this.SayArrivalWait(s"our world stands still: \(this.m_stillWhy)");
+    this.m_arrivalSince = MaxF(this.m_now, 0.001);
+    return true;
   }
 
   private func TryArrival() -> Void {

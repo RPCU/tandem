@@ -77,3 +77,41 @@ TEST_CASE("session rules: the welcome told again after a host's load is no news"
   CHECK_FALSE(JoinNews(1, true, 10.f, 10.f));
   CHECK_FALSE(JoinNews(1, true, 10.25f, 10.f));
 }
+
+// pair-listen-host, 2026-12-22: the guest joined while its world's time
+// stood still; nothing waiting for "playing" started, nothing said why.
+TEST_CASE("session rules: a world that stands still while we tick is said, then told") {
+  float still = 0.f, before = 0.f;
+  std::uint32_t news = 0;
+  // 40 ticks a second, the world's time not moving.
+  for (int tick = 0; tick < 40 * 20; ++tick) {
+    before = still;
+    still = StillFor(still, 0.025f, 0.f, false);
+    news |= StillNews(before, still);
+    if (tick == 40 * 5 - 2)
+      CHECK(news == 0);
+    if (tick == 40 * 5 + 1)
+      CHECK(news == kStillSay);
+  }
+  CHECK(news == (kStillSay | kStillTell));
+  CHECK(still == doctest::Approx(20.f).epsilon(0.01));
+  // It runs again: over, said.
+  before = still;
+  still = StillFor(still, 0.025f, 0.025f, false);
+  CHECK(still == 0.f);
+  CHECK(StillNews(before, still) == kStillRuns);
+}
+
+TEST_CASE(
+    "session rules: a loading screen, a menu or a slowed world is not a world standing still") {
+  // A menu or the pause menu holds it: nothing counted.
+  CHECK(StillFor(4.f, 0.025f, 0.f, true) == 0.f);
+  // Our tick stood behind a loading screen for a minute: half a second of it.
+  CHECK(StillFor(0.f, 60.f, 0.f, false) == doctest::Approx(kStillStepCap));
+  // Slowed (a Kerenzikov, a quest's slow motion): it runs.
+  CHECK(StillFor(4.f, 0.025f, 0.025f * 0.1f, false) == 0.f);
+  // Slowed to nothing (a time dilation of 1%): it stands.
+  CHECK(StillFor(4.f, 0.025f, 0.025f * 0.01f, false) == doctest::Approx(4.025f));
+  // Never said: its end is no news.
+  CHECK(StillNews(3.f, 0.f) == 0);
+}

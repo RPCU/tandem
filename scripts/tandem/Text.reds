@@ -518,6 +518,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-device-hack-unattributed", "a partner's hack of a device played without their name");
     this.Text("Tandem-Degraded-Id-npc-hack-lost", "an enemy netrunner's hack on you was lost: their copy here came too late");
     this.Text("Tandem-Degraded-Id-landing-lost", "a jump that dropped you through ground not loaded yet: the game put you back where you last stood");
+    this.Text("Tandem-Degraded-Id-world-stopped", "a running world: the game stopped your world's time (not a menu), co-op waits for it");
+    this.Text("Tandem-Degraded-Id-world-still", "a running world: your world's time stands still and the game does not say why, co-op waits for it");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "a police unit could not appear");
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "part of your paused story was lost: load your last save after leaving");
     this.Text("Tandem-Degraded-Id-no-room", "no room left for another body or animation");
@@ -1297,6 +1299,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-device-hack-unattributed", "le piratage d'un appareil par un partenaire a été joué sans son nom");
     this.Text("Tandem-Degraded-Id-npc-hack-lost", "le piratage d'un netrunner ennemi contre vous a été perdu : sa copie ici est arrivée trop tard");
     this.Text("Tandem-Degraded-Id-landing-lost", "un saut qui vous a fait tomber à travers un sol pas encore chargé : le jeu vous a remis là où vous étiez");
+    this.Text("Tandem-Degraded-Id-world-stopped", "un monde qui tourne : le jeu a arrêté le temps de votre monde (pas un menu), la coop l'attend");
+    this.Text("Tandem-Degraded-Id-world-still", "un monde qui tourne : le temps de votre monde est figé et le jeu ne dit pas pourquoi, la coop l'attend");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "une unité de police n'a pas pu apparaître");
     this.Text("Tandem-Degraded-Id-quest-signals-dropped", "une partie de votre histoire en pause a été perdue : chargez votre dernière sauvegarde en quittant");
     this.Text("Tandem-Degraded-Id-no-room", "plus de place pour un autre corps ou une autre animation");

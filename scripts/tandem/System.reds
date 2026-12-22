@@ -272,6 +272,14 @@ public class TandemSystem extends ScriptableSystem {
   // last driver's, its damage included).
   public let m_parkedOwners: array<Uint32>;
   private let m_playing: Bool;
+  // Our world standing still in the session while we tick (WatchStill):
+  // how long, in real seconds; the clocks at the last tick (0.0: none yet);
+  // said in the log; the registry's id while told ("": not).
+  private let m_stillFor: Float;
+  private let m_stillReal: Float;
+  private let m_stillWorld: Float;
+  private let m_stillSaid: Bool;
+  private let m_stillId: String;
   // Our look as last sent.
   private let m_sentItems: array<TweakDBID>;
   private let m_sentAppearance: Bool;
@@ -551,6 +559,7 @@ public class TandemSystem extends ScriptableSystem {
     // by name, from the session's start: Degraded.reds.)
     this.m_haveLast = false;
     this.m_playing = false;
+    this.StillReset();
     this.m_sentAppearance = false;
     this.m_sentHeld = false;
     this.m_sentSeat = false;
@@ -670,6 +679,10 @@ public class TandemSystem extends ScriptableSystem {
     }
     this.m_inGame = false;
     this.m_you = 0u;
+    this.StillReset();
+    if IsDefined(this.m_travel) {
+      this.m_travel.WorldStill("");
+    }
     this.RemoveAllPuppets();
     this.ForgetCarOwners();
     this.EndStreet();
@@ -1344,6 +1357,98 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_playing;
   }
 
+  // ---- a world that stands still (docs/architecture/time.md) ----
+
+  private func StillReset() -> Void {
+    if StrLen(this.m_stillId) > 0 {
+      TandemDegraded.Over(this.m_stillId);
+    }
+    this.m_stillFor = 0.0;
+    this.m_stillReal = 0.0;
+    this.m_stillWorld = 0.0;
+    this.m_stillSaid = false;
+    this.m_stillId = "";
+  }
+
+  // Each tick of a session: our world's time not moving while we tick, no
+  // loading screen or menu over it (sessionrules::StillFor). Nothing that
+  // waits for "playing" or for the world starts meanwhile, and nothing said
+  // why (pair-listen-host 2026-12-22: a guest's arrival silent for 90 s):
+  // logged after 5 s, then told to every player through the registry
+  // (`world stopped`: the game's time system stopped it, not a menu;
+  // `world still`: the game says nothing of why), the arrival waiting in
+  // words (Travel.WorldStill); all of it over once it runs again, and what
+  // waited goes on by itself.
+  private func WatchStill() -> Void {
+    let real = this.Now();
+    let world = this.WorldNow();
+    if this.m_stillReal <= 0.0 {
+      this.m_stillReal = real;
+      this.m_stillWorld = world;
+      return;
+    }
+    let realStep = real - this.m_stillReal;
+    let worldStep = world - this.m_stillWorld;
+    this.m_stillReal = real;
+    this.m_stillWorld = world;
+    let before = this.m_stillFor;
+    this.m_stillFor = TandemSessionRules.StillFor(before, realStep, worldStep, this.WorldHeld());
+    let news = TandemSessionRules.StillNews(before, this.m_stillFor);
+    if (news & 4) != 0 {
+      TandemNative.Log(s"world: our world runs again after \(RoundF(before)) s standing still");
+      this.StillReset();
+      if IsDefined(this.m_travel) {
+        this.m_travel.WorldStill("");
+      }
+      return;
+    }
+    let stopped = this.WorldStopped();
+    let why = stopped ? "the game's time system stopped it, not a menu" : "the game says nothing of why";
+    if (news & 1) != 0 {
+      this.m_stillSaid = true;
+      TandemNative.Log(s"world: our world's time stands still for 5 s while we tick, no loading screen or menu over it (\(why); \(this.StillDetail())): what waits for it waits\(this.m_playing ? "" : ", playing not reached")");
+      if IsDefined(this.m_travel) {
+        this.m_travel.WorldStill(why);
+      }
+    }
+    if (news & 2) != 0 {
+      let reason = s"our world's time stood still for 15 s (\(why))";
+      if stopped {
+        TandemDegraded.State("world stopped", reason);
+        this.m_stillId = "world stopped";
+      } else {
+        TandemDegraded.State("world still", reason);
+        this.m_stillId = "world still";
+      }
+    }
+    // The arrival waits in words before "playing" too (Travel.Tick runs once
+    // playing).
+    if this.m_stillSaid && !this.m_playing && IsDefined(this.m_travel) {
+      this.m_travel.StillTick(real, this.m_you);
+    }
+  }
+
+  // A pause menu (ours or a partner's, Pause.reds) or another menu over the
+  // world: it stands still as it should.
+  private func WorldHeld() -> Bool {
+    let handler = GameInstance.GetSystemRequestsHandler();
+    return (IsDefined(handler) && handler.IsGamePaused()) || TandemDialogue.MenuOpen(this.GetGameInstance());
+  }
+
+  // The game's time system paused, or its time slowed to nothing.
+  private func WorldStopped() -> Bool {
+    let time = GameInstance.GetTimeSystem(this.GetGameInstance());
+    return time.IsPausedState() || (time.IsTimeDilationActive() && time.GetActiveTimeDilation() < 0.05);
+  }
+
+  // For the log: the time system's state and our V's scene tier.
+  private func StillDetail() -> String {
+    let time = GameInstance.GetTimeSystem(this.GetGameInstance());
+    let player = GetPlayer(this.GetGameInstance());
+    let tier = IsDefined(player) ? PlayerPuppet.GetSceneTier(player) : -1;
+    return s"time paused \(time.IsPausedState()), dilation \(time.IsTimeDilationActive() ? FloatToStringPrec(time.GetActiveTimeDilation(), 3) : "none"), scene tier \(tier)";
+  }
+
   // The remote players who have a puppet here.
   public func PuppetPlayers() -> array<Uint32> {
     let out: array<Uint32>;
@@ -1560,6 +1665,7 @@ public class TandemSystem extends ScriptableSystem {
         this.m_pause.SetReady();
       }
     }
+    this.WatchStill();
     // Each section's cost (plugin/src/perf.hpp kTickSections: the same order).
     TandemNative.PerfMark(0);
     this.SampleLocal();
@@ -1745,7 +1851,9 @@ public class TandemSystem extends ScriptableSystem {
     // What started to run on a lesser path since the last tick, ours and the
     // others': on screen (Degraded.reds; it may leave the session, as a
     // command below may).
-    if this.m_playing {
+    // (And while our world stands still, playing or not: that it does is
+    // among them, WatchStill.)
+    if this.m_playing || StrLen(this.m_stillId) > 0 {
       TandemDegradedSay.Tick(this.GetGameInstance(), this);
     }
     this.HandleCommand();
