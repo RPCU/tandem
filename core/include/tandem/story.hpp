@@ -707,18 +707,61 @@ std::uint8_t TellNoReturn(bool checkpoint, bool prompted, bool host, bool inSess
 // saved inside a mission could never join the host a quest teleported away
 // (story-audit.md, finding 7). The arrival ignores it the same way.
 bool JoinHeldBy(std::string_view reason, bool storyFrozen);
+// A move of our V with a full screen over our world (docs/architecture/
+// travel.md, "Screens"): a shop, a ripperdoc, a stash, the hub menu or any
+// other menu (`menu`: UI_System.IsInMenu), or a shop's stop of our world's
+// time left with no screen up (`stopLeft`: VendorStash). A far move hides
+// the screen behind its loading screen without its close, and the shop's
+// stop stays (pair-listen-guest, 2026-12-22; research time.md §13.442).
+//   kMoveGo    nothing over our world: go;
+//   kMoveClear only the stop left: given back first, then go;
+//   kMoveWait  a screen up and the move can wait (a join, being taken along,
+//              the strand's way back, a race's grid, a watch's step), or a
+//              close asked `closing` seconds ago (-1: none) and not yet
+//              kScreenCloseSeconds: not now, asked again next tick;
+//   kMoveClose a screen up and the move cannot wait (a respawn, a scripted
+//              kill, a landing's put-back): the screen's own close asked;
+//   kMoveForce the close asked kScreenCloseSeconds ago and the screen still
+//              up (a breach, an arcade and the pause menu refuse it): the
+//              move goes over it, a fallback.
+inline constexpr float kScreenCloseSeconds = 3.f;
+inline constexpr std::int32_t kMoveGo = 0, kMoveWait = 1, kMoveClose = 2, kMoveClear = 3,
+                              kMoveForce = 4;
+std::int32_t MoveOverScreen(bool menu, bool stopLeft, bool urgent, float closing);
 
 // The journal (gameJournalEntryState: 0 Undefined, 1 Inactive, 2 Active, 3
 // Succeeded, 4 Failed; -1 not in our game). Undefined, Inactive and not in
 // our game are the same to the game.
 bool SameState(std::int32_t now, std::int32_t before);
-// An entry put back: the state to set (-1: none, it is as it was).
-std::int32_t PutBackTo(std::int32_t now, std::int32_t before);
-// Failed is refused on an Inactive entry: through Active first.
-bool ThroughActive(std::int32_t want, std::int32_t now);
 // Another pass of the put-back: the last changed something, kPasses at most.
 inline constexpr std::int32_t kPasses = 4;
 bool AnotherPass(std::int32_t changed, std::int32_t passes);
+// The put-back in three phases a pass (research story.md §13.99, the
+// engine's rules): 1 every entry that was Active set Active (and one that
+// was Failed and is Inactive now, Active first: Failed is refused there),
+// each climbing its ancestors; 2 every entry that was Inactive or Undefined
+// set Inactive, which moves nothing else; 3 every entry that was Succeeded
+// or Failed set so, deepest first, which ends only the Active descendants
+// it reaches through Active children. So a finished quest keeps an Active
+// entry below an Inactive one, as the game leaves them (a phase never
+// reached with a pin or an objective still Active under it): set parents
+// first, that entry's Active climbed through the Inactive one and undid the
+// quest's end, which the next pass ended again (mq014_zen's 01_hook on
+// every leave, 2026-12-22). The state to set in `phase` (-1: none then).
+inline constexpr std::int32_t kPutBackPhases = 3;
+std::int32_t PutBackStep(std::int32_t phase, std::int32_t now, std::int32_t before);
+// What else one change of an entry now `now` to `want` moves (its states
+// before are kept too, so they go back): kMovesAncestors (Active climbs
+// every ancestor below the root folder), kMovesActiveBelow (Succeeded and
+// Failed end the Active descendants reached through Active children),
+// kMovesChoices (a phone choice group made Active makes its choices
+// Active), kMovesSiblings (a phone choice taken, Succeeded, fails the
+// others of its group). `choice`: 0 neither, kChoiceGroup, kChoiceEntry.
+// Nothing when the state is already `want` (the engine changes nothing).
+inline constexpr std::int32_t kMovesAncestors = 1, kMovesActiveBelow = 2, kMovesChoices = 4,
+                              kMovesSiblings = 8;
+inline constexpr std::int32_t kChoiceGroup = 1, kChoiceEntry = 2;
+std::int32_t MovesOnSet(std::int32_t want, std::int32_t now, std::int32_t choice);
 
 // What of the host's story is still in our game (core/progress.hpp's bits):
 // 1 its journal, our story on hold, our lock or its quest props; 16 what we
@@ -763,6 +806,14 @@ enum class FrozenNode : std::uint8_t {
   Conversation = 2,
   OwnConversation = 3
 };
+// What a journal node of the side characters' phase is, by the journal path
+// it names: a named vendor's service point (`points_of_interest/
+// service_points/<shop>`, its shop's map icon, set active as V comes near,
+// often just before his conversation: the Japantown junk shop's node 6) is
+// none of the story's, Plain, as tools/archive/conversations.py counts it;
+// any other WritesStory. Every one of the 43 in 2.51's file is a service
+// point's (research story.md §13.245).
+FrozenNode CharacterJournal(std::string_view journalPath);
 // Whether a node of such a phase runs on a frozen guest. `grouped`: the
 // host's world leads our gigs (SetApart: grouped with it); `activitiesGrouped`:
 // the world that leads where we stand is another's (openworld::LeadOf). A
@@ -778,6 +829,19 @@ bool RunsFrozen(FreezePhase phase, FrozenNode node, bool grouped, bool activitie
 // after the session, it would start where its character may be gone; the
 // game starts it again as our V comes back (its distance conditions).
 bool HeldFrozen(FreezePhase phase, FrozenNode node);
+// Whether a held signal is still given back: `heldOn`, its node's instance
+// in its phase when it was held, `now`, at its give-back (0: none; the
+// phase's node map, research story.md §13.438). A latent node (a spawn,
+// scene, game or UI manager's, a pause condition, a vehicle's, a deletion
+// marker...) keeps an instance while it waits. The engine wakes such a node
+// again and again, one wake held; once the freeze ends, its own wake may
+// come first and finish it (or start it again): the held one is then run
+// already. Given back only to the instance it was held on, none included.
+// `finish`: a signal that finishes its node's instance and reads it
+// unchecked (a spawn manager's `Nothing`: given back with none, it read the
+// instance gone, story-dial-guest 2026-12-22, a crash): never given back
+// without one, whatever was read as it was held.
+bool GiveBackStill(std::uint64_t heldOn, std::uint64_t now, bool finish);
 // What a phase node (questPhaseNodeDefinition: it starts a phase) is to the
 // freeze: `own`, its phase's class, unless that is the story's; then
 // `started`, the class of the phase it starts (Story when that one is in no

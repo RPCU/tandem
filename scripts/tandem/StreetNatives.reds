@@ -98,7 +98,7 @@ public native class TandemStreet extends IScriptable {
   public static native func IsStreetSeat(owner: Uint32) -> Bool
   public static native func CarOfSeat(owner: Uint32) -> Uint32
   // Area owner: its world vehicles.
-  public static native func SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32)
+  public static native func SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32, racer: Bool)
   public static native func SendStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>)
   public static native func SendNearStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, velocities: array<Vector4>, lamps: array<Int32>, viewers: array<Vector4>)
   public static native func SendGone(id: Uint32, reason: Int32)
@@ -159,9 +159,20 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func AsksRiders(mine: Bool, nearestOther: Float, due: Bool, asked: Bool) -> Bool
   public static native func RiderInterval() -> Float
   public static native func LeavesOneSided(body: Bool, away: Bool, owns: Bool, seated: Bool, taken: Bool, flags: Int32) -> Bool
+  // Ours and another game's car of its record at one spot, where another
+  // game runs our area: ours leaves the share (`apart` below 0: none).
+  public static native func Paired(owns: Bool, apart: Float, claimed: Bool) -> Bool
+  public static native func AdoptsOwn(apart: Float, claimed: Bool, parked: Bool) -> Bool
+  public static native func StreamedHeir(distances: array<Float>) -> Int32
+  public static native func PairMetres() -> Float
   public static native func OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32
   public static native func HoldAsked(away: Bool, known: Bool, remote: Bool) -> Bool
   public static native func RacerOurs(held: Bool, away: Bool, racing: Bool, remote: Bool) -> Bool
+  // A police car with its crew aboard: announced wherever it stands.
+  public static native func UnitAboard(flags: Int32) -> Bool
+  // A racer of ours (or a car our V drives remotely), or a police car with
+  // its crew aboard: announced whatever area we own.
+  public static native func AnnouncedAnywhere(flags: Int32, racer: Bool) -> Bool
   public static native func PlaceStep(distance: Float, racer: Bool, count: Int32, waiting: Bool, waitingNear: Float) -> Int32
   public static native func Swappable(mine: Bool, seen: Bool) -> Bool
   public static native func Farther(racer: Bool, nearest: Float, farNear: Float) -> Bool
@@ -230,10 +241,15 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func RoadblockDue(stage: Int32, mounted: Bool, starState: Int32, standing: Int32, limit: Int32, now: Float, next: Float) -> Bool
   public static native func RoadblockAhead(near: Float, far: Float, attempt: Int32) -> Float
   public static native func RoadblockOrigin(at: Vector4, forward: Vector4, ahead: Float) -> Vector4
-  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, ahead: Float) -> Int32
+  // turn: RoadblockTurn, degrees a second (0 unknown).
+  public static native func RoadblockPick(at: Vector4, forward: Vector4, origin: Vector4, points: array<Vector4>, ahead: Float, turn: Float) -> Int32
+  // How fast that V's car turns: its forward `seconds` ago and now (0 unknown).
+  public static native func RoadblockTurn(before: Vector4, now: Vector4, seconds: Float) -> Float
   public static native func RoadblockAcross(forward: Vector4) -> Vector4
   public static native func RoadblockLeft(distance: Float, despawn: Float) -> Bool
   public static native func RoadblockRetry() -> Float
+  // `police not spawned` once this many rounds in a row found no place.
+  public static native func RoadblockFallback(missedRounds: Int32) -> Bool
   // The ring round that V's car its places are asked in.
   public static native func RoadblockRingMin(ahead: Float) -> Float
   public static native func RoadblockRingMax(ahead: Float) -> Float

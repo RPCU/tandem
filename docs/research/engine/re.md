@@ -865,3 +865,40 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
   scripts have the pattern in a few places, ours had 48; written as an if
   since, and `tools/scripts-wrefnull.py` (run by `scripts:check`) refuses
   it in our code from the compiled bundle's decompile.
+
+### 13.419 Other plugins' hooks on the functions tandem reads (2026-12-21, offline: the player's install as of 2026-12-20, RED4ext 1.32.3, its plugins' DLLs read with capstone, the 2.51 exe 3.0.88.65183; not run)
+
+- **The plugins' hashes**: of tandem's 134 address-library hashes, the
+  player's plugins load these into a register (`mov ecx|edx, imm32` before
+  their resolver): RedHotTools 1.3.0 624308217, 2017202228, 2365013187,
+  3885377886; ArchiveXL 1.29.2 56573295, 110771572, 3766105236, 386815609,
+  2017202228, 2365013187, 3362732471; Codeware 1.22.3 (on the test
+  instances too) 803085170, 3144298192, 3227858325, 3800374702 and the
+  loader's three; audioware 1.12.0-rc.0 1497764821; mod_settings 2017202228,
+  2365013187; CET 3315405319. RadioExt 2.5.0, REDGraph 0.7.5, TweakXL
+  1.13.1 and the `bin/x64` DLLs (OptiScaler's `dxgi.dll`, `version.dll`,
+  `winmm.dll`) none.
+- **Hooked**: RedHotTools `HookAfter`s `WorldNodeInstance_Initialize`
+  (624308217, `0x140F07B20`) for its world inspector
+  (`src/App/World/WorldNodeRegistry.cpp`, MIT: it calls the original, then
+  notes the instance); audioware hooks "a sound's post" (1497764821,
+  `0x1438C1FB0`: the hash resolved, then the SDK's `hooking->Attach` with
+  its detour and original slot); CET MinHooks the script listeners'
+  function (3315405319, `0x1403729A0`). Detours (RED4ext's hooking) and
+  MinHook write a `jmp rel32` over the first whole instructions (5 bytes
+  for the initialize: `mov [rsp+8], rbx`) to a relay page outside the
+  game's image, which jumps on with `jmp [rip+0]`; the code past the patch
+  is the engine's.
+- **Node props off under RedHotTools**: `nodeprops.cpp` followed the
+  `jmp rel32` at an entry wherever it went (meant for 2.51's jump stubs), so
+  under the hook it read the initialize's pose copy (+0x1E) and node handle
+  (+0xFC) in the relay page: not in the image, the check failed without a
+  line, and the feature went off as "the world nodes' code differs from
+  2.51". Unhooked offsets +0x1E and +0xFC are past any prologue patch.
+  Every reader now goes through `engine::CodeOf`, which follows a stub only
+  into the image; a failed check names the module the jump leads to
+  (`engine::HookedBy`).
+- **Not affected**: audioware's (radio song, +0x29 and +0x392) and CET's
+  (casts, +0x283 on) are read from the entry, past the patch; the look
+  slots compare vtable entries, which a code hook leaves; the rest are
+  calls or data. [2.51-offline]

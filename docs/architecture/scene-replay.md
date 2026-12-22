@@ -113,6 +113,14 @@ reliable and ordered.
 - `play` counts the host's scenes in a session. A scene played again is
   another play; a cast or a line names its play, so what belongs to a scene
   that is over is void wherever it arrives.
+- A scene's line the host shows while no scene is announced waits for the
+  next sample (4 a second, `scene::kLineHoldUs` at most): the scene it opens
+  is announced first and the line carries its play. With no scene holding
+  the host's V, a V's line is its bark (`kVoiceOverhead`), which no
+  screenplay holds: its guest looks for no lipsync clip
+  (`lipsync::HasClip`). Sent at once, a V's line before its scene's
+  announcement went outside any scene (pair-same-spot 2026-12-21: `v
+lipsync`, "its scene is not known here").
 - Times are host-clock microseconds (`uint64_t`): a guest that hears of a
   scene or a line late knows how far in it is.
 - `SceneState.section` stays 0: the section travels in `SceneSection`
@@ -232,7 +240,7 @@ without the game); the script applies them (`Scenes.reds`):
 | a line begins | queues the dialog line event on the speaker (the proxy, the host's puppet, or our own V for a holocall), from the right second |
 | a line stops | queues the stop event |
 | a prop is held | once the holder's body is there (an actor's proxy, a player's puppet), the item goes in its hand slot (`TandemWeapons.Hold`) |
-| a prop's grip is said | once the item is in the hand: its root component (the placed component bound to none of its own, Codeware's `parentTransform`) gets the local transform that puts the item where the host's sits against the same hand slot (`scene::GripLocal`: local · now⁻¹ · wanted), checked the next tick (2 cm); not taken: `scene grip` (a fallback) |
+| a prop's grip is said | once the item is in the hand: its root component (the placed component bound to none of its own, Codeware's `parentTransform`) gets the local transform that puts the item where the host's sits against the same hand slot (`scene::GripLocal`: local · now⁻¹ · wanted), checked on the ticks after (2 cm, `scene::GripCheck`): undone since (another item of the record in the hand, the holder's own weapon back; its local transform no longer the one set, `scene::GripKept`) set again, 3 sets at most; ours in place but the item read elsewhere (its world transform a frame behind a moving hand) read again, 4 reads, never set on top of a stale reading (soak-guest 2026-12-21: 0.133029 m off before and after a set, and 0.0898 then 0.1568 on a holder of its own animation); not taken then: `scene grip` (a fallback) |
 | a prop is gone | out of that hand, if it is still what the hand holds; every prop goes before the scene's end releases the actors |
 | a prop is set down | spawned from the same template and appearance where the host says (Codeware's dynamic entities); moved there when it moves |
 | it is taken away | that entity deleted; the scene's end deletes every one |
@@ -288,15 +296,18 @@ without the game); the script applies them (`Scenes.reds`):
   not shown. Whichever way the engine behaves, a line is on screen once,
   and the guest's own language wins when the game provides it.
 - A V's line (`speakerPlayer`) is queued on that player's puppet with
-  `isPlayer`, in the recording of that V's body: the speaker's body as the
-  session's roster has it (1 female, 2 male; no new message) is written
-  into the event's `audioDialogLineEventData.gender` (`TandemStory.VoiceGender`: the Int32
-  Codeware adds to the RTTI, found by name and type; absent, the game
-  picks, logged once). Its values are taken to be `locVoiceTagGender`'s
-  (male 1, female 2) [inferred]; `scene_voice_gender = swapped` flips them,
-  `off` leaves the game's pick. Limit: a V's voice tone is chosen apart
-  from its body (`IsBrainGenderMale`, only reflected on the character
-  creation state); the body is what is sent.
+  `isPlayer`, in the recording of that V's voice tone, chosen at its
+  creation apart from its body (`IsBrainGenderMale`, sent in its look:
+  `Appearance.voice`, protocol 55). `TandemNative.RemoteVoice` answers it
+  (`lipsync::SpeakingVoice`: the look's voice tone, else the look's body,
+  else the session roster's body; 1 female, 2 male), written into the
+  event's `audioDialogLineEventData.gender` (`TandemStory.VoiceGender`: the
+  Int32 Codeware adds to the RTTI, found by name and type; absent, the
+  game picks, logged once) and given to its puppet's lipsync (its clip of
+  that voice first: `fpp-poses.md`, "V's face"). Its values are taken to
+  be `locVoiceTagGender`'s (male 1, female 2) [inferred];
+  `scene_voice_gender = swapped` flips them, `off` leaves the game's
+  pick.
 
 ### Faces, and bodies on other rigs
 
@@ -467,7 +478,7 @@ him, no scene running) only the first point applies.
 | the camera's views stop, or are lost | unreliable: a lost view is skipped (the track blends over it); none for 1 s: the guest's own camera, whether or not the scene's end was heard | `scene_test` (camera track, endpoints) |
 | the camera body does not spawn | nothing is activated: the guest keeps its own eyes (logged once if the body has no camera component) | in game |
 | a fade-out with no fade-in heard | held at its colour 10 s after its end, then let go: a guest never stays dark | `scene_test` (replay) |
-| a prop's grip does not take (the root component is not what places the item) | logged, `scene grip` registered; the item keeps its own grip | in game |
+| a prop's grip does not take (the root component is not what places the item, or it was undone more than 3 times, or read off 4 ticks running with ours in place) | logged (`did not take`, `another item in the hand` when the item is not the one set), `scene grip` registered; the item keeps its own grip | in game |
 | scene replay off on one side | a guest with it off ignores the scene messages; a host with it off announces nothing. Both keep today's behaviour | by construction |
 
 Digests: only what lasts and changes rarely is hashed (which scene, which
@@ -541,7 +552,7 @@ they change too often, and a wrong one heals with the next change.
   (faces, bodies on other rigs); `scene_kbps` (host: what a
   scene's streams may take on a guest's link, 22 by default, 8 to 2000);
   `scene_voice_gender = on | swapped | off` (guest: a V's line in its
-  body's voice, §5).
+  voice tone, §5).
 
 Engine access, by the rules: scripts and RTTI names (Codeware's imports);
 the two functions by address-library hash that the pose stream already
@@ -751,7 +762,10 @@ in its hand`.
   (`GetCharacterCustomizationSystem().GetState()`, which the mirror reads,
   final.reds 378326) answers `IsBrainGenderMale`; each game sends its V's
   in its look (`Appearance.voice`), and a V's line plays the recording of
-  that tone (`TandemNative.RemoteVoice`, else its body: §5). To check:
+  that tone and its puppet's mouth follows that tone's clip
+  (`TandemNative.RemoteVoice`, else its body: §5; the lipsync's voice
+  since 2026-12-21, `lipsync-voice-tone`: a mock of a male body with the
+  female voice, `--voice female`, its line's clip `f_…`). To check:
   `our look sent: … voice …` on a V of one body with the other voice, and
   its line heard in that voice on the partner.
 - **Approach (a)** (a guest plays its own copy of a scene with no V in

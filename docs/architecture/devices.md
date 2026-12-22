@@ -443,8 +443,11 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
 - **The game side** (`Devices.reds`): the state's `Notify` wrap (any
   thread) queues our V's start of one of those actions
   (`TandemDevices.QueueHack`: core `devices::TellsHack`; its executor our
-  V); the tick tells it (`SendHack`; an overload's completion, the same
-  action at no length, is not another) and plays the others'
+  V); the tick tells it (`SendHack`; its end is not another, core
+  `devices::OurHackEnds`: an overload's completion, the same action at no
+  length, and a distraction's, back at its full length as it runs out,
+  which the partner played anew and never unmarked,
+  pair-device-distract-streamed 2026-12-21) and plays the others'
   (`PlayHack`: `HackAction` builds the action the device's own
   `GetQuickHackActions` makes, `SetExecutor` the hacker's puppet,
   `ExecutePSAction`). What a replay does to the copy is the hacker's:
@@ -458,11 +461,10 @@ game**. Engine facts: [`../research/engine/devices.md`](../research/engine/devic
   each NPC within its stimulus range (12 m for a vending machine). A
   replay, and our test command's hack, has no hover: it lists the living
   NPCs that game runs within that range of the device itself, no proxy,
-  and of each squad only the nearest (`ListInvestigators`, core
-  `devices::ListedInvestigators`; the list cleared first, no highlight; the
-  rest of a squad only looks: two of one squad listed held each other's
-  lane to the one spot and neither walked, the host of
-  pair-device-distract-guest, 2026-12-21) and runs the
+  squad mates too, as the hover does: the squad's ticket picks the walker
+  (`ListInvestigators`; the list cleared first, no highlight; listing only
+  a squad's nearest, 2026-12-21, kept the one whose path failed and dropped
+  the one that walked) and runs the
   action (`RunHack`, `RunPrimed`: 0.3 s later, core
   `devices::PrimeSeconds`: a distraction, a screen's glitch, a radio's
   noise). The wheel's hover sent as an event listed nobody, 4 NPCs 8 m off
@@ -717,8 +719,8 @@ shows its aim and shots on the others' copies; damage as today." Built
   this turret" (`Turrets-Busy`) and says nothing more of it; taken again
   within 3 s, it is let go again unsaid, later a claim asks again. The
   referee holds both sides: a refusal of a turret we never claimed
-  (`reply.unasked`), a guest refused three times in a row without letting
-  go (`authority.turret-taken`).
+  (`reply.unasked`), a guest refused again and again, past a reliable
+  message's lag, without letting go (`authority.turret-taken`).
 - **Cameras** (2026-11-28, not run in game; [`remote-views.md`](remote-views.md)):
   a security camera in a player's hands (its takeover, a chain of them)
   turns on the others' copies as a turret does: where it points goes as
@@ -952,6 +954,18 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   in combat already, the camera on and not turned (core
   `devices::CameraFeeds`). The NPCs it alerted keep learning where the
   guest's V is, not only where it was at the alarm.
+  A copy still following its V past its senses' reach (the sense cone's
+  far end, `TandemSenseRange`) loses it as vanilla's senses would out of
+  range (`SenseLoseTarget`, through `TandemLoseSight`; core
+  `devices::CameraLosesTarget`) and says `Lost`: the partner's V gone
+  230 m off was still followed 30 s on, no visibility event came, and the
+  host kept feeding its puppet (`pair-devices-camera-watch`, 2026-12-21).
+  A guest whose turrets' speaker changes (apart from the host: its area its
+  own, `devices::TurretSpeaker`) says every camera and turret it said has
+  its V lost before it lets them go (`SayAllLost`): that change cleared
+  the watch unsaid in the same scenario, 9 s after the lock. Each `lost
+our V (WHY)` line names its way: gone from our world, turned, follows it
+  no more, past its senses, our turrets' speaker changed.
   A turn of ours left a copy forced idle: vanilla's `OnSetDeviceAttitude`
   runs `CameraTagSeenEnemies` (`SetIsIdleForced(true)`, persistent, never
   cleared), and an idle-forced camera neither follows nor locks
@@ -1011,6 +1025,9 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   `devices::ClosesItself`). Before, each pass was two requests (a busy
   doorway a few a second), and the host's copy, which had heard nothing
   of a guest's V still standing in it, could shut on it.
+  A guest's own state of one, put back at its leave, is never open (core
+  `devices::OwnFlags`, 2026-12-21, not run in game): read open at the
+  session's first look (our V in its doorway), the leave opened it.
 - **A wreck put back whole** (2026-12-20, not run in game): at a guest's
   leave (or any record that has it whole: our own save put back) an
   explosive the session blew up in front of us is made whole in place

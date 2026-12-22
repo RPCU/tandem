@@ -250,6 +250,68 @@ TEST_CASE("the host's stage: lines carry their start, a hide before the end is a
   CHECK((Find<proto::SceneState>(out)->flags & proto::kSceneInterrupted) != 0);
 }
 
+TEST_CASE("the host's stage: a line before its scene's announcement waits for it and carries its "
+          "play; a V's line out of any scene is its bark") {
+  // pair-same-spot 2026-12-21: a V's line said outside any scene, its guest
+  // looked for its lipsync clip in no scene (`v lipsync`).
+  scene::Stage stage;
+  const auto at = [](const std::vector<proto::Message> &out, auto pick) {
+    for (std::size_t i = 0; i < out.size(); ++i)
+      if (pick(out[i]))
+        return static_cast<int>(i);
+    return -1;
+  };
+  const auto isState = [](const proto::Message &m) {
+    return std::holds_alternative<proto::SceneState>(m);
+  };
+  const auto isLine = [](const proto::Message &m) {
+    return std::holds_alternative<proto::SceneLine>(m);
+  };
+  // Our V's first line comes before the sample that announces its scene.
+  CHECK_FALSE(stage.Line(501, 0, 1, 3.f, 0, kT0).has_value());
+  const auto begun = stage.Update(Talk(), kT0 + 200'000);
+  REQUIRE(at(begun, isLine) > at(begun, isState));
+  REQUIRE(at(begun, isState) >= 0);
+  const auto *first = Find<proto::SceneLine>(begun);
+  REQUIRE(first);
+  CHECK(first->line == 501);
+  CHECK(first->play == 1);
+  CHECK(first->startUs == kT0);
+  CHECK(first->flags == 0);
+  CHECK(stage.Update(Talk(), kT0 + kSecond).empty()); // said once
+  // Held and cut: never said; its hide says nothing either.
+  stage.Update({}, kT0 + 2 * kSecond); // the scene is over
+  CHECK_FALSE(stage.Line(502, 0, 1, 2.f, 0, kT0 + 3 * kSecond).has_value());
+  CHECK_FALSE(stage.Hide(502, kT0 + 3 * kSecond + 100'000).has_value());
+  CHECK(stage.Update({}, kT0 + 3 * kSecond + 250'000).empty());
+  // No scene holds our V: its line is its bark; an NPC's line outside a
+  // scene is said as it was, outside a scene.
+  CHECK_FALSE(stage.Line(503, 0, 1, 2.f, 0, kT0 + 4 * kSecond).has_value());
+  CHECK_FALSE(stage.Line(504, 7, proto::kNoPlayer, 2.f, 0, kT0 + 4 * kSecond).has_value());
+  const auto loose = stage.Update({}, kT0 + 4 * kSecond + 250'000);
+  REQUIRE(loose.size() == 2);
+  for (const auto &message : loose) {
+    const auto *line = std::get_if<proto::SceneLine>(&message);
+    REQUIRE(line);
+    CHECK(line->play == 0);
+    CHECK(((line->flags & proto::kVoiceOverhead) != 0) == (line->line == 503));
+  }
+  // A scene holds our V but is not announced (tier 1, nobody to show):
+  // neither a play nor a bark (its scene is not known to the guests).
+  CHECK_FALSE(stage.Line(505, 0, 1, 2.f, 0, kT0 + 5 * kSecond).has_value());
+  const auto quiet = stage.Update({.scene = kScene, .tier = 1}, kT0 + 5 * kSecond + 250'000);
+  const auto *unknown = Find<proto::SceneLine>(quiet);
+  REQUIRE(unknown);
+  CHECK(unknown->play == 0);
+  CHECK(unknown->flags == 0);
+  // No sample for longer than kLineHoldUs (a loading screen): it is past.
+  CHECK_FALSE(stage.Line(506, 0, 1, 5.f, 0, kT0 + 6 * kSecond).has_value());
+  CHECK(stage.Update({}, kT0 + 6 * kSecond + scene::kLineHoldUs + 1).empty());
+  // A bark and a holocall still go at once.
+  CHECK(stage.Line(600, 9, proto::kNoPlayer, 2.f, proto::kVoiceOverhead, kT0 + 8 * kSecond));
+  CHECK(stage.Line(601, 0, 1, 2.f, proto::kVoiceHolocall, kT0 + 8 * kSecond));
+}
+
 TEST_CASE("a private scene is never announced, nor its lines") {
   scene::Stage stage;
   auto date = Talk();
@@ -1198,6 +1260,37 @@ TEST_CASE("a grip: the item against its hand's slot, and the local transform tha
   const auto after = compose(binding, set);
   CHECK(Near(after.position, grip->position));
   CHECK(Near(after.orientation, grip->orientation));
+}
+
+TEST_CASE("a grip checked after it was set: set again only when undone, read again when it lags") {
+  using scene::GripCheck;
+  using scene::GripStep;
+  // Sits: within 2 cm of the host's.
+  CHECK(GripCheck(0.f, true, true, 3, 4) == GripStep::Sits);
+  CHECK(GripCheck(scene::kGripSitsMetres, true, true, 0, 0) == GripStep::Sits);
+  // Undone: the item read exactly as off as before the set, its local
+  // transform no longer ours (soak-guest, 2026-12-21: 0.133029 m before and
+  // after), or another item of the same record in the hand: set again, then
+  // the item's own grip stays.
+  CHECK(GripCheck(0.133029f, true, false, 2, 4) == GripStep::SetAgain);
+  CHECK(GripCheck(0.133029f, false, true, 1, 4) == GripStep::SetAgain);
+  CHECK(GripCheck(0.133029f, true, false, 0, 4) == GripStep::Fails);
+  // Ours still in place, the item read elsewhere (a moving holder's hand a
+  // frame ahead of the item: 0.0898 m before, 0.1568 after): read again,
+  // never set on top of a stale reading.
+  CHECK(GripCheck(0.1568f, true, true, 3, 3) == GripStep::Again);
+  CHECK(GripCheck(0.1568f, true, true, 3, 0) == GripStep::Fails);
+  // Not at the hand at all.
+  CHECK(GripCheck(-1.f, true, true, 3, 1) == GripStep::Again);
+  CHECK(GripCheck(-1.f, false, true, 1, 1) == GripStep::SetAgain);
+
+  // Kept: what was set reads back, to a millimetre and a tenth of a degree.
+  const scene::Placement set{{0.04f, 0.02f, -0.01f}, AboutZ(0.3f)};
+  CHECK(scene::GripKept(set, set));
+  CHECK(scene::GripKept(set, {{0.0405f, 0.02f, -0.01f}, AboutZ(0.301f)}));
+  CHECK_FALSE(scene::GripKept(set, {{0.f, 0.f, 0.f}, {0.f, 0.f, 0.f, 1.f}})); // put back
+  CHECK_FALSE(scene::GripKept(set, {{0.04f, 0.02f, -0.01f}, AboutZ(0.31f)}));
+  CHECK_FALSE(scene::GripKept(set, {{0.043f, 0.02f, -0.01f}, AboutZ(0.3f)}));
 }
 
 TEST_CASE("the host's stage says a held prop's grip after it, again when it moved in the hand") {

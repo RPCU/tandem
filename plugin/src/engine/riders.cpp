@@ -232,15 +232,7 @@ std::uint64_t Digest(std::uintptr_t at, std::size_t size) {
   return h;
 }
 
-std::uintptr_t Follow(std::uintptr_t entry) {
-  // A library address may be a jump to the function (`jmp rel32`).
-  if (entry && InGameImage(entry) && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
-    return entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-  }
-  return entry;
-}
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry, 1); }
 
 // Where a `jmp rel32` (E9) at `at` goes.
 std::uintptr_t JumpTarget(std::uintptr_t at) {

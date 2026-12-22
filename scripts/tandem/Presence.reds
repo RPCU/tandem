@@ -148,6 +148,16 @@ public class TandemPresenceSync {
   private let m_ricochetSecond: Float;
   private let m_ricochetsSaid: Int32;
   private let m_hud: ref<TandemPartyHud>;
+  // (probe) our V's hands as last said (WatchOurHands), and when it last
+  // drew, attacked and blocked, on our clock and on the world's.
+  private let m_hands: TweakDBID;
+  private let m_handsStates: array<Int32>;
+  private let m_drawnAt: Float;
+  private let m_drawnWorld: Float;
+  private let m_attackAt: Float;
+  private let m_attackWorld: Float;
+  private let m_blockAt: Float;
+  private let m_blockWorld: Float;
   private let m_reactions: ref<TandemReactionsSync>;
   private let m_voices: ref<TandemNpcVoices>;
   private let m_corpses: ref<TandemCorpses>;
@@ -373,6 +383,60 @@ public class TandemPresenceSync {
     }
   }
 
+  // (probe, debug) our own V's hands, said on a change only: what it holds,
+  // its melee, ranged, upper body, combat and zone states (gamePSM…
+  // values: melee 4 is vanilla's public safe, which unequips after 15 s,
+  // research §13.443) and the seconds since it last drew, attacked and
+  // blocked (-1: never), on our clock and on the world's (a stall stops
+  // the world's, and the state machines' time with it).
+  // script logic: a probe's bookkeeping, no rule of play
+  private func WatchOurHands(now: Float) -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    if !IsDefined(psm) {
+      return;
+    }
+    let defs = GetAllBlackboardDefs().PlayerStateMachine;
+    let weapon = GameObject.GetActiveWeapon(player);
+    let held = IsDefined(weapon) ? ItemID.GetTDBID(weapon.GetItemID()) : TDBID.None();
+    let states = [psm.GetInt(defs.MeleeWeapon), psm.GetInt(defs.RightWeapon), psm.GetInt(defs.UpperBody), psm.GetInt(defs.Combat), psm.GetInt(defs.Zones)];
+    let world = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
+    let melee = states[0];
+    let ranged = states[1];
+    if TDBID.IsValid(held) && !TDBID.IsValid(this.m_hands) {
+      this.m_drawnAt = now;
+      this.m_drawnWorld = world;
+    }
+    if melee >= EnumInt(gamePSMMeleeWeapon.ComboAttack) && melee <= EnumInt(gamePSMMeleeWeapon.EquipAttack) || ranged == EnumInt(gamePSMRangedWeaponStates.Shoot) {
+      this.m_attackAt = now;
+      this.m_attackWorld = world;
+    }
+    if melee == EnumInt(gamePSMMeleeWeapon.Block) || melee == EnumInt(gamePSMMeleeWeapon.Deflect) {
+      this.m_blockAt = now;
+      this.m_blockWorld = world;
+    }
+    let same = held == this.m_hands && ArraySize(this.m_handsStates) == ArraySize(states);
+    let i = 0;
+    while same && i < ArraySize(states) {
+      same = states[i] == this.m_handsStates[i];
+      i += 1;
+    }
+    if same {
+      return;
+    }
+    TandemNative.LogDebug(s"hands: our V holds \(TDBID.IsValid(held) ? TandemNames.Of(held) : "none") (was \(TDBID.IsValid(this.m_hands) ? TandemNames.Of(this.m_hands) : "none")): melee \(melee), ranged \(ranged), upper body \(states[2]), combat \(states[3]), zone \(states[4]); since the draw \(TandemPresenceSync.Since(now, this.m_drawnAt)) s (world \(TandemPresenceSync.Since(world, this.m_drawnWorld))), an attack \(TandemPresenceSync.Since(now, this.m_attackAt)) s (world \(TandemPresenceSync.Since(world, this.m_attackWorld))), a block \(TandemPresenceSync.Since(now, this.m_blockAt)) s (world \(TandemPresenceSync.Since(world, this.m_blockWorld)))");
+    this.m_hands = held;
+    this.m_handsStates = states;
+  }
+
+  // Seconds from `at` to `now` on one clock, -1 when it never happened.
+  public static func Since(now: Float, at: Float) -> String {
+    return at > 0.0 ? FloatToStringPrec(now - at, 1) : "-1";
+  }
+
   // Where a shot of ours ended, for the others to draw its bullet: what
   // the crosshair is on (the game's own look-at query), else 120 m ahead.
   // A smart round that homes on a lock the others know is not drawn this
@@ -502,12 +566,18 @@ public class TandemPresenceSync {
   public func Tick(now: Float, system: ref<TandemSystem>, you: Uint32) -> Void {
     let dt = now - this.m_last;
     this.m_last = now;
-    if you == 0u || dt <= 0.0 || dt > 1.0 {
-      // No session, or the first frame after a stall: nothing was heard.
-      dt = 0.0;
+    if you == 0u || dt < 0.0 || dt > 1.0 {
+      // No session, or the first frame after a stall: nothing was heard
+      // (-1: a put, presence::Observer::Move).
+      dt = -1.0;
+    } else if dt == 0.0 {
+      // A second tick at the same engine instant: the observer reads
+      // nothing from it (a put each time, it never heard a step).
+      this.Once(n"sameInstant", "presence: a tick at the same engine instant as the last: nothing read from it (said once)");
     }
     this.SendOurs();
     this.SendOurCharge(now);
+    this.WatchOurHands(now);
     for player in system.PuppetPlayers() {
       let body = system.PuppetOf(player);
       if IsDefined(body) {
@@ -515,9 +585,16 @@ public class TandemPresenceSync {
         // A body out of sight (hidden, in another world) makes no sound.
         let silent = TandemVisibility.IsHidden(this.m_game, player);
         // Seated (a car, a train): the body is carried, it does not walk.
-        let walked = VehicleComponent.IsMountedToVehicle(this.m_game, body) ? 0.0 : dt;
+        let walked = VehicleComponent.IsMountedToVehicle(this.m_game, body) ? -1.0 : dt;
         for event in TandemPresence.Observe(player, body.GetWorldPosition(), walked) {
-          if !silent && dt > 0.0 {
+          // Motion's only on a frame with time since the last; a message's
+          // (a draw, a holster, pain) on any: a draw heard on a tick with
+          // none was dropped (presence-audio 2026-12-22, presence::FromMotion).
+          let motion = TandemPresence.FromMotion(event.kind);
+          if !silent && (dt > 0.0 || !motion) {
+            if dt <= 0.0 {
+              this.Once(n"untimed", s"presence: player \(player)'s event \(event.kind) heard on a tick with no time since the last (a stall or a second tick at one instant): played all the same (said once)");
+            }
             this.Play(heard, body, event, now);
           } else if event.kind >= 15 && event.kind <= 18 {
             // Unheard, its water still follows it: no loop left on a body

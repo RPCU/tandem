@@ -326,7 +326,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   `Defeated` status rewards its killer, `HandleDefeated`) and stands again
   as a new body when it gets up. The owner says the player whose hit of the
   last 8 s left it defeated (`npcs: N lies defeated (by player P)`,
-  `DefeatedBy`: vanilla names a killer only on a death) to the games that
+  `DefeatedBy`: vanilla names a killer only on a death; a death naming no
+  V is the same latest hit's, ours too, `npcs::KillerOf`: pair-car-gunfight's
+  ganger died in the street naming none, 2026-12-21) to the games that
   show it (`NpcDefeat`, protocol 46, a one-shot, never kept): vanilla pays
   a defeat only to the game's own V (`RewardKiller`), so that player's
   game pays it as its own (the neutralize event: the crosshair's mark and
@@ -446,7 +448,8 @@ paid as the game pays its own`), every other its assist (`Npcs.reds`
 unread`, 2026-11-26). One whose vehicle is not shared is not shared
   either (`npcs::RideOf`; traffic.md, "Occupants"); one that must stay
   shared (a quest NPC, a police unit, one in a fight, down or taken over),
-  still unsent 3 s after it sat down, says `workspot unread`.
+  still unsent 3 s after it sat down, says `workspot unread` (a police
+  car with its crew aboard is shared anywhere: `traffic::UnitAboard`).
   `npc list` gives each NPC's activity (`spot P|unread|none`, and `spot seat`; a proxy's
   `said` and `replays`); `npc-compare` counts those not the same on both
   games and, over several lists, those that flickered.
@@ -536,7 +539,9 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   top one, what it holds on our V and on each puppet), `npc threats npc` /
   `npc threats player` (vanilla's weights or the player's, to compare;
   `test reset` puts the player's back), `npc threats spawn` (two hostile
-  gangers 4 m beyond the first puppet), `test query threat puppet`;
+  gangers 4 m beyond the first puppet; `npc threats spawn [puppets] [side]
+[one] [RECORD]`: hostile to the puppets only, to the puppet's side, one
+  alone, that character), `test query threat puppet`;
   scenario `npcs-target-guest`. Not yet run in game.
 
   The AI's own test "the combat target is the player"
@@ -618,6 +623,36 @@ protocol 37).
   targets it is hostile at once (`Shots.reds`, `NpcAnims.HostileIfTargetsUs`),
   before the word comes. The 2 s copy of V's attitudes onto the puppets
   (`CopyAgents`) skips proxies.
+- **A puppet hostile back** (audit 2026-12-21, after npcs-shoot-puppet):
+  every way an NPC turns on a puppet uses the call vanilla uses for V,
+  and none sets V's side by script (research `engine/npcs.md` §13.17): the
+  copy of V's attitudes (`CopyAgents`, both directions written from V's;
+  `CopyRelation`, groups both ways), a partner's hit (queued on the host with
+  the puppet as instigator, `Outcomes.reds`: the game's own hit reaction,
+  `TryChangingAttitudeToHostile`; a quickhack's victim, `Hacks.Victim`,
+  the same call),
+  police heat (`Police.reds`, both ways explicitly), alarms and squads (the
+  game's, on the puppet's group as on V's), a partner who arrives during a
+  fight (`Put`, then `CopyAgents` from V's hostile pair) and a new body
+  (`Put` again, its pairs copied afresh). So the puppet ends as V would,
+  hostile back by the engine's per-pair setter, and nothing is to be set
+  apart: a reverse set of our own would make a puppet hostile where V is
+  not. Only what a partner provoked alone (V neutral) does not move to a
+  new body.
+- **A puppet the senses noticed and lost.** The senses make a threat of
+  unknown status the moment they begin to notice a body, and the tracker
+  settles it from the attitude only while it is seen; an injected or added
+  threat that exists keeps its status (research `engine/combat.md`
+  §13.439). A puppet an NPC glimpsed, then lost, was never fought, however
+  hostile (boss-grab-owner 2026-12-22). Every injection (vanilla's
+  `InjectThreat`, wrapped, and a hack's trace) takes such a threat off
+  (`TandemThreats.Renew`) and injects it again on the tick once the tracker
+  has dropped it (`Renewed`): new, hostile, with the accuracy, cooldown and
+  persistence it had or was asked meanwhile (a quest's aim at a V,
+  `SetCommandCombatTarget`, is persistent: kept). Our V's threats stay as
+  vanilla keeps them. The test NPCs' report reads each threat's status, seen, place
+  and persistence, the puppet's visible object (on, its place against the
+  body, its reach) and the seconds since the puppet appeared and jumped.
 - Test: `npc attitude hostile|neutral [N]` (ours, towards the first
   puppet, the game's own provoke; no N: the test NPC we run nearest the
   puppet, within 30 m, read from the NPCs we run: the targeting system
@@ -729,7 +764,7 @@ and frame. Same message and wire form; the receiving side is unchanged.
 | What | The game's event (wrapped: reads, calls, queues) | Under it |
 | --- | --- | --- |
 | high-level, upper-body, stance | `NPCStatesComponent.ChangeHighLevelState`, `ChangeUpperBodyState`, `ChangeStanceState`: every script path ends there (engine-knowledge §13.21, the states' entry points) | the 2 s poll |
-| item in the right hand | `NPCPuppet.OnItemAddedToSlot`, `OnItemRemovedFromSlot` (slot `WeaponRight`) | the 2 s poll |
+| item in the right hand | `NPCPuppet.OnItemAddedToSlot`, `OnItemRemovedFromSlot` (slot `WeaponRight`); an item can leave with no slot event (a crowd's prop, a ganger's pistol: traffic-host 2026-12-21), so a held one's slot is read 4 Hz until it leaves (`by the hand read`) | the 2 s poll |
 | workspot (resource) | `ScriptedPuppet.OnWorkspotStartedEvent`, `OnWorkspotFinishedEvent`; read again 0.25 s later (the instance map may fill after the event) | the 2 s poll |
 | what a body comes into the world with (an attach writes the blackboard's states, no state event; a pooled rider attached again comes as Stand) | `NPCPuppet.OnGameAttached` (`Attitudes.reds`: the same queue, attached, `cls` `attach`) | the 2 s poll |
 | workspot entry | none (the workspot's own sequence) | the 2 s poll only |
@@ -746,7 +781,7 @@ and frame. Same message and wire form; the receiving side is unchanged.
   `npc anims: poll caught a change the events missed: npc N stance 3 -> 1 (K missed so far)`.
 - The command `npc anims` counts the changes sent by what found them:
   `first`, `by events` (with the events taken per kind), `settled`,
-  `by the target read`, `polled`, `missed M (S of them states)`. Each
+  `by the target read`, `by the hand read`, `polled`, `missed M (S of them states)`. Each
   event's change is a debug line:
   `npc anims: event (stance): npc N stance 3 -> 1`.
 - Scenario `npcs-anims-events` (a fighting ganger: an event line for the

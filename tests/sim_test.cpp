@@ -4,17 +4,22 @@
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/looks.hpp"
 
+#include "ports.hpp"
 #include "tandem/combat.hpp"
 #include "tandem/regions.hpp"
+#include "tandem/shaping.hpp"
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <random>
 #include <set>
 #include <sstream>
@@ -472,6 +477,210 @@ TEST_CASE("sim: every push on the mock's props is answered: given and said, or r
 // A helper holding a revive calls it off when hit or downed, as the game's
 // hold does (soak-guest 2026-12-05: downed mid-revive, it said nothing and
 // the referee saw a revive held 30 s).
+// A push given by a game whose prop falls (the real host's, after our word
+// stopped) moves the mock's along the ground only: the mock has no floor,
+// and the pusher's fall, followed, rested ours under the street; the host
+// put its body there, which fell and was a touch again (soak-host
+// 2026-12-22: the host's piece at z -336 by the end).
+TEST_CASE("sim: a prop pushed downwards slides on the mock's ground and rests on it") {
+  const auto *persona = sim::PersonaNamed("companion");
+  REQUIRE(persona);
+  sim::Motion motion;
+  const sim::SimV::Config config{};
+  sim::SimV v(*persona, config, sim::Random(1), nullptr, &motion);
+  sim::Scene scene;
+  scene.self = 2;
+  scene.host = 1;
+  scene.ownsArea = true;
+  scene.players[1] = {.id = 1, .heard = true, .position = config.start};
+  constexpr std::uint64_t kPiece = 0xA0000001u;
+  const proto::Vec3 at = config.start + proto::Vec3{3.f, 2.f, 0.5f};
+  std::vector<float> heights;
+  std::optional<proto::PropRest> rest;
+  const auto read = [&](const sim::Outbox &out) {
+    for (const auto &outgoing : out)
+      if (const auto *states = std::get_if<proto::PropStates>(&outgoing.message)) {
+        for (const auto &prop : states->props)
+          if (prop.entity == kPiece)
+            heights.push_back(prop.position.z);
+      } else if (const auto *r = std::get_if<proto::PropRest>(&outgoing.message);
+                 r && r->entity == kPiece) {
+        rest = *r;
+      } else if (const auto *no = std::get_if<proto::PropRefused>(&outgoing.message)) {
+        FAIL("refused: " << static_cast<int>(no->reason));
+      }
+  };
+  const auto push = [&](proto::Vec3 velocity, std::uint64_t nowUs) {
+    sim::Outbox out;
+    v.On(events::PropPushed{proto::PropPush{
+             .player = 1, .entity = kPiece, .part = 0, .position = at, .velocity = velocity}},
+         nowUs, scene, out);
+    read(out);
+    rest.reset();
+    for (std::uint64_t t = nowUs + 33'000; t < nowUs + 5'000'000 && !rest; t += 33'000) {
+      out.clear();
+      v.Tick(t, scene, out);
+      read(out);
+    }
+    REQUIRE(rest);
+    return rest->position;
+  };
+  // Along and down: it slides along, never down.
+  const auto first = push({2.f, 0.f, -4.f}, kSecond);
+  CHECK(first.z == at.z);
+  CHECK(first.x > at.x + 0.1f);
+  CHECK_FALSE(heights.empty());
+  for (const float z : heights)
+    CHECK(z == at.z);
+  // Only down (a body falling): answered, at rest where it lay.
+  heights.clear();
+  const auto second = push({0.f, 0.f, -5.f}, 10 * kSecond);
+  CHECK(second.x == first.x);
+  CHECK(second.y == first.y);
+  CHECK(second.z == first.z);
+}
+
+// soak-host 2026-12-22: 23 of the 40 rests a chaos guest told never reached
+// the host's game, each touch held to the guest's word, then let go to the
+// host's physics 2 s later. A guest that runs the host's area (its region
+// held, a boss of its world fighting) is pushed again and again over a bad
+// link, as the real host's script pushes (props::KickStep): every push it
+// takes is answered by its states, then a rest the host hears.
+TEST_CASE("sim: a guest's props pushed over a bad link each end in a rest the host hears") {
+  const auto *persona = sim::PersonaNamed("companion");
+  REQUIRE(persona);
+  std::string error;
+  const auto port = test::NextPort();
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE(host);
+  auto shaper =
+      net::Shaper::Start(0, "127.0.0.1", port,
+                         {.latencyMs = 40, .jitterMs = 10, .loss = 0.15f, .burst = 3.f}, error, 7);
+  REQUIRE(shaper);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", shaper->Port(), error);
+  REQUIRE(guest);
+  sim::Motion motion;
+  const sim::SimV::Config config{};
+  sim::SimV v(*persona, config, sim::Random(3), nullptr, &motion);
+  sim::Scene scene;
+  const auto start = std::chrono::steady_clock::now();
+  const auto now = [&] {
+    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                          std::chrono::steady_clock::now() - start)
+                                          .count()) +
+           kSecond;
+  };
+  std::uint64_t guestRestsRefused = 0, guestStatesRefused = 0;
+  const auto guestStep = [&] {
+    sim::Outbox out;
+    for (const auto &event : guest->Update(0ms)) {
+      scene.On(event, now());
+      v.On(event, now(), scene, out);
+    }
+    v.Tick(now(), scene, out);
+    for (const auto &outgoing : out) {
+      if (const auto *rest = std::get_if<proto::PropRest>(&outgoing.message)) {
+        guestRestsRefused += guest->SendPropRest(*rest) ? 0 : 1;
+      } else if (const auto *states = std::get_if<proto::PropStates>(&outgoing.message)) {
+        guestStatesRefused += guest->SendPropStates(*states) ? 0 : 1;
+      } else {
+        sim::Deliver(*guest, outgoing);
+      }
+    }
+  };
+  // The host's game, as its script: four pieces, each pushed 0.3 s after its
+  // rest or its owner's silence.
+  enum class Phase { Idle, Asked, Held };
+  struct Piece {
+    Phase phase{Phase::Idle};
+    std::uint64_t sinceUs{}, wordUs{};
+    proto::Vec3 at;
+  };
+  std::map<std::uint64_t, Piece> pieces;
+  for (std::uint64_t i = 0; i < 4; ++i)
+    pieces[0xB0B0'0000'0000'0001ULL + i].at =
+        config.start + proto::Vec3{2.f + static_cast<float>(i), 3.f, 0.f};
+  std::uint32_t pushes = 0, holds = 0, rests = 0, released = 0, unanswered = 0, refused = 0;
+  const auto hostStep = [&] {
+    const auto t = now();
+    for (const auto &event : host->Update(1ms)) {
+      if (const auto *moved = std::get_if<events::PropsMoved>(&event)) {
+        for (const auto &entry : moved->states.props)
+          if (auto it = pieces.find(entry.entity); it != pieces.end()) {
+            auto &piece = it->second;
+            if (piece.phase == Phase::Asked)
+              ++holds;
+            if (piece.phase != Phase::Idle) {
+              piece.phase = Phase::Held;
+              piece.wordUs = t;
+            }
+            piece.at = entry.position;
+          }
+      } else if (const auto *rested = std::get_if<events::PropRested>(&event)) {
+        if (auto it = pieces.find(rested->rest.entity); it != pieces.end()) {
+          if (it->second.phase != Phase::Idle)
+            ++rests;
+          it->second = {.phase = Phase::Idle, .sinceUs = t, .at = rested->rest.position};
+        }
+      } else if (const auto *no = std::get_if<events::PropPushRefused>(&event)) {
+        if (auto it = pieces.find(no->refused.entity); it != pieces.end()) {
+          ++refused;
+          it->second.phase = Phase::Idle;
+          it->second.sinceUs = t;
+        }
+      }
+    }
+    for (auto &[entity, piece] : pieces) {
+      if (piece.phase == Phase::Idle && t - piece.sinceUs > 300'000) {
+        host->SendPropPush({.entity = entity,
+                            .position = piece.at,
+                            .velocity = {2.5f + 0.5f * static_cast<float>(entity & 3), 1.f, -2.f}});
+        piece.phase = Phase::Asked;
+        piece.sinceUs = t;
+        ++pushes;
+      } else if (piece.phase == Phase::Asked && t - piece.sinceUs > props::kPushAnswerUs) {
+        ++unanswered;
+        piece.phase = Phase::Idle;
+        piece.sinceUs = t;
+      } else if (piece.phase == Phase::Held && t - piece.wordUs > props::kHoldUs) {
+        ++released;
+        piece.phase = Phase::Idle;
+        piece.sinceUs = t;
+      }
+    }
+  };
+  // In the session, both Vs together, the guest's region held: its game
+  // runs the host's area (soak-host: "leader: player 4").
+  const auto until = [&](const std::function<bool()> &done, std::chrono::seconds limit) {
+    const auto deadline = std::chrono::steady_clock::now() + limit;
+    while (std::chrono::steady_clock::now() < deadline && !done()) {
+      host->SendLocalState({.position = config.start});
+      guestStep();
+      host->Update(1ms);
+    }
+    return done();
+  };
+  REQUIRE(until([&] { return guest->IsJoined() && scene.self != 0; }, 10s));
+  guest->SetRegionHold(true);
+  REQUIRE(until([&] { return host->AreaOwner(host->You()) == guest->You(); }, 10s));
+  const auto deadline = std::chrono::steady_clock::now() + 20s;
+  while (std::chrono::steady_clock::now() < deadline) {
+    host->SendLocalState({.position = config.start});
+    guestStep();
+    hostStep();
+  }
+  const auto &words = host->PropWordsRefusedBy();
+  MESSAGE(std::format("{} pushes, {} held, {} rests, {} let go, {} unanswered, {} refused; guest "
+                      "refused {} rests, {} states; host refused states {}+{}, rests {}+{}+{}",
+                      pushes, holds, rests, released, unanswered, refused, guestRestsRefused,
+                      guestStatesRefused, words.statesOther, words.statesArea, words.restsOther,
+                      words.restsArea, words.restsSame));
+  CHECK(pushes > 20);
+  CHECK(released == 0);
+  CHECK(unanswered == 0);
+  CHECK(rests + refused + 4 >= pushes);
+}
+
 TEST_CASE("sim: a reviver that is hit or goes down calls its revive off") {
   const auto *persona = sim::PersonaNamed("companion");
   REQUIRE(persona);
@@ -629,7 +838,8 @@ TEST_CASE("sim: a guest is refused a turret the host holds, within a short seed"
 // The car run (sim.md): a speedrunner's first pick once its partner is
 // near; a hostile V's shots, quickhacks and grenade on sight, a hostile
 // guest's kick at the pieces of a body it broke; a guest's first ride, in
-// the gunner seat; a V's first looks through its partner's eyes. Each message type crosses within a
+// the gunner seat, and a guest's bursts in the air a civilian reports; a V's
+// first looks through its partner's eyes. Each message type crosses within a
 // short seed, one of eight at most: the fuzz's every-type gate rests on them.
 namespace {
 void Crosses(const char *host, const char *guest, std::vector<std::string> types) {
@@ -672,6 +882,10 @@ TEST_CASE("sim: a hostile guest shoots and quickhacks the host's car, and a worl
 
 TEST_CASE("sim: a hostile host throws a grenade at its guest's feet on sight, friendly fire on") {
   Crosses("chaos", "companion", {"AreaHit"});
+}
+
+TEST_CASE("sim: a companion guest's bursts in the air beside its host are reported") {
+  Crosses("speedrunner", "companion", {"Crime"});
 }
 
 TEST_CASE("sim: a V's first picks are looks through its partner's eyes") {

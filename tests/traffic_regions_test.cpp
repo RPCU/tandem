@@ -47,10 +47,12 @@ struct Game {
   bool late{};
   std::vector<proto::TrafficId> held;
 
-  void Announce(std::uint32_t counter, proto::Vec3 at, std::uint16_t flags = 0) {
+  void Announce(std::uint32_t counter, proto::Vec3 at, std::uint16_t flags = 0,
+                bool racer = false) {
     const auto id = MakeTrafficId(endpoint->You(), counter);
     running.insert(id);
-    endpoint->SendTrafficSpawn({.id = id, .record = 500 + counter, .position = at, .flags = flags});
+    endpoint->SendTrafficSpawn({.id = id, .record = 500 + counter, .position = at, .flags = flags},
+                               racer);
     where[id] = at;
   }
   void Drive(proto::TrafficId id, proto::Vec3 at) {
@@ -245,6 +247,21 @@ TEST_CASE("a guest that owns its area shares its vehicles with the players linke
   CHECK_FALSE(s->h.proxies.contains(two));
   CHECK(s->h.duplicateSpawns + s->gb.duplicateSpawns == 0);
   CHECK(s->h.strayGones + s->gb.strayGones == 0);
+
+  // Except a police car with its crew aboard (traffic::UnitAboard): its
+  // units are a's NPCs, shared, seated in its proxy. Not one parked.
+  s->ga.Announce(4, {20.f, 8.f, 0.f}, proto::kTrafficPolice);
+  s->ga.Announce(5, {20.f, 11.f, 0.f}, proto::kTrafficPolice | proto::kTrafficParked);
+  REQUIRE(
+      s->Until([&] { return s->host->SharedTraffic().contains(MakeTrafficId(s->a->You(), 4)); }));
+  s->For(300ms);
+  CHECK_FALSE(s->host->SharedTraffic().contains(MakeTrafficId(s->a->You(), 5)));
+
+  // And a racer of a's (or a car its V drives remotely: traffic::RacerOurs),
+  // as Traffic.reds announces it: its partners follow it wherever it goes.
+  s->ga.Announce(6, {20.f, 14.f, 0.f}, 0, true);
+  REQUIRE(
+      s->Until([&] { return s->host->SharedTraffic().contains(MakeTrafficId(s->a->You(), 6)); }));
 
   // Apart again: their proxies go.
   Place(*s->a, 600);

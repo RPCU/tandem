@@ -11,6 +11,7 @@
 #include "engine/access.hpp"
 #include "engine/casts.hpp"
 #include "engine/conversations.hpp"
+#include "engine/journal.hpp"
 #include "engine/lipsync.hpp"
 #include "engine/mappins.hpp"
 #include "engine/posestream.hpp"
@@ -27,7 +28,9 @@
 #include "story.hpp"
 
 #include "tandem/carryover.hpp"
+#include "tandem/conversations.hpp"
 #include "tandem/interact.hpp"
+#include "tandem/landing.hpp"
 #include "tandem/lipsync.hpp"
 #include "tandem/moments.hpp"
 #include "tandem/owncontent.hpp"
@@ -181,6 +184,8 @@ static_assert(alignof(TandemActivityAt) <= 8, "the script VM aligns struct local
 namespace {
 // What the last arrival's spot was (ArrivalSpot; game thread).
 std::int32_t g_arrivalKind{};
+// Our last teleport's landing guard (Landing.reds; game thread).
+landing::Guard g_landing;
 // Objectives a guest can read (story-coop.md plan 5). Host: the counters
 // whose change the journal's callback queued (CounterSeen, any thread;
 // taken on the tick), the set being built and the last one sent (game
@@ -697,6 +702,15 @@ struct TandemStory : Red::IScriptable {
     engine::KeepStoryChoices();
     return engine::KeepConversations();
   }
+  // A vendor of our own world beside our V (its entity hash, 0 for none)
+  // and its shop's record: whether to tell our V its conversation was
+  // refused here (core conversations::TellRefusedShop, once per visit).
+  // Game thread.
+  static bool TellRefusedShop(std::uint64_t entity, Red::TweakDBID vendor) {
+    static std::uint64_t told = 0;
+    return tandem::conversations::TellRefusedShop(
+        entity, entity != 0 && engine::ShopTalkRefused(vendor.value), told);
+  }
   // Spike C2: log phases and their journal nodes.
   static void QuestTrace(bool on) { engine::SetQuestTrace(on); }
   static Red::CString FreezeReport() { return Red::CString(engine::QuestFreezeReport().c_str()); }
@@ -1087,6 +1101,53 @@ struct TandemStory : Red::IScriptable {
     const auto *content = own::Find(id.c_str());
     return Red::CString(content ? std::string(content->quest).c_str() : "");
   }
+  // The gigs done apart that stand in this world (the ledger's, by
+  // catalogue id): the quest node hook refuses their own phases from now on
+  // (engine::SetApartGigs; progression.md, "The graph position"). Answers
+  // how many have phases refused (-1: the hook cannot). A gig with no phase
+  // known, or the hook unable, is left as it is: a fallback, its scene may
+  // play again at its spot.
+  static std::int32_t OwnGigsApart(Red::DynArray<Red::CString> ids) {
+    std::vector<std::string> list;
+    for (const auto &id : ids)
+      list.emplace_back(id.c_str());
+    const auto set = engine::SetApartGigs(list);
+    if (!set.on && !list.empty())
+      Degradations::Get().Fallback(
+          "own content partly done",
+          std::format("{} gig(s) done apart: the quest node hook is not in, their phases run "
+                      "(their scene may play again)",
+                      list.size()));
+    for (const auto &unknown : set.unknown)
+      Degradations::Get().Fallback(
+          "own content partly done",
+          std::format("gig {}: no quest phase of its own in the catalogue, it runs (its scene "
+                      "may play again)",
+                      unknown));
+    return set.on ? static_cast<std::int32_t>(set.gigs) : -1;
+  }
+  // The gigs a save's ledger (its durable words) has made to stand in its
+  // world: their journal quest hashes (own::StandingGigs), read at the
+  // attach whatever the session.
+  static Red::DynArray<std::uint32_t> OwnStandingGigs(Red::DynArray<std::uint64_t> words) {
+    const std::vector<std::uint64_t> saved(words.begin(), words.end());
+    Red::DynArray<std::uint32_t> out;
+    for (const auto key : own::StandingGigs(saved))
+      out.EmplaceBack(key);
+    return out;
+  }
+  // (test) Every gig with a phase in the catalogue; the hook's line.
+  static Red::DynArray<Red::CString> OwnGigIds() {
+    Red::DynArray<Red::CString> out;
+    std::string last;
+    for (const auto &gig : own::GigPhases())
+      if (gig.id != last) {
+        last = gig.id;
+        out.EmplaceBack(Red::CString(last.c_str()));
+      }
+    return out;
+  }
+  static Red::CString OwnGigsReport() { return Red::CString(engine::ApartGigsReport().c_str()); }
 
   // Host: a story status effect came onto our V (applied) or went.
   static void SendEffect(Red::TweakDBID effect, bool applied) {
@@ -1419,7 +1480,7 @@ struct TandemStory : Red::IScriptable {
                              .layer = layer.hash,
                              .seq = seq,
                              .position = {x, y, z},
-                             .timeUs = Runtime::Get().HostNowUs(),
+                             .timeUs = Runtime::Get().StampUs(),
                              .verdict = proto::kInteractAsk,
                              .flags = static_cast<std::uint8_t>(flags & proto::kInteractFlags)});
     return seq;
@@ -1905,6 +1966,18 @@ struct TandemStory : Red::IScriptable {
             .k = set.orientation.k,
             .r = set.orientation.r};
   }
+  // Guest: a grip set (at `set` against its parent), checked with the item
+  // now `off` metres from the host's grip, its root component at `local`
+  // (scene::GripCheck, GripKept): 0 sits, 1 set again, 2 read again, 3 fails.
+  static std::int32_t SceneGripCheck(float off, bool sameItem, Red::Vector4 set,
+                                     Red::Quaternion setTurn, Red::Vector4 local,
+                                     Red::Quaternion localTurn, std::int32_t setsLeft,
+                                     std::int32_t checksLeft) {
+    const bool kept = scene::GripKept(
+        {{set.X, set.Y, set.Z}, {setTurn.i, setTurn.j, setTurn.k, setTurn.r}},
+        {{local.X, local.Y, local.Z}, {localTurn.i, localTurn.j, localTurn.k, localTurn.r}});
+    return static_cast<std::int32_t>(scene::GripCheck(off, sameItem, kept, setsLeft, checksLeft));
+  }
   // Guest: the host's scene's fade to draw now (scene::Replay::Look).
   static TandemSceneLook SceneLookNow() {
     const auto look = Story::Get().Replay().Look(Runtime::Get().HostNowUs());
@@ -2053,6 +2126,12 @@ struct TandemStory : Red::IScriptable {
       else if (const auto *look = std::get_if<proto::SceneLook>(&message))
         log::Info("scene: play {} fades {} (said)", look->play,
                   look->fade == proto::kFadeIn ? "in" : "out");
+      else if (const auto *line = std::get_if<proto::SceneLine>(&message))
+        log::Info("scene: line voiced for the guests (npc {}, player {}, held for this sample: {})",
+                  line->speaker, line->speakerPlayer,
+                  line->play != 0                       ? std::format("play {}", line->play)
+                  : line->flags & proto::kVoiceOverhead ? std::string("our V's own bark")
+                                                        : std::string("no scene announced"));
       story.Send(std::move(message));
     }
     return story.Stage().On() ? static_cast<std::int32_t>(story.Stage().Play()) : 0;
@@ -2306,6 +2385,38 @@ struct TandemStory : Red::IScriptable {
     return {answer.spot.x, answer.spot.y, answer.spot.z, answer.yaw};
   }
   static std::int32_t ArrivalKind() { return g_arrivalKind; }
+  // A teleport of ours held until its ground is there (landing::Guard):
+  // our V sent to X Y Z; `hold`: that spot stands on something; beside a
+  // partner then at PX PY PZ (`partner`). Each tick: the act
+  // (landing::Act), our V at X Y Z, the partner now (its placement,
+  // movement::Placement); where to put it back (LandingTarget), how many
+  // times so far. Game thread.
+  static void LandingStart(float x, float y, float z, bool hold, bool partner, float px, float py,
+                           float pz, float now) {
+    const proto::Vec3 at{px, py, pz};
+    g_landing.Start({x, y, z}, hold, partner ? &at : nullptr, now);
+  }
+  static std::int32_t LandingStep(float x, float y, float z, bool partner, float px, float py,
+                                  float pz, std::int32_t placement, float now) {
+    const proto::Vec3 at{px, py, pz};
+    const bool stands = LandingStands(placement);
+    return static_cast<std::int32_t>(
+        g_landing.Step({x, y, z}, partner ? &at : nullptr, stands, now));
+  }
+  static Red::Vector4 LandingTarget() {
+    const auto to = g_landing.Target();
+    return {to.x, to.y, to.z, 1.f};
+  }
+  static std::int32_t LandingHolds() { return g_landing.Holds(); }
+  static std::int32_t LandingBacks() { return g_landing.Backs(); }
+  static bool LandingStands(std::int32_t placement) {
+    return landing::StandsOn(static_cast<movement::Placement>(std::clamp(placement, 0, 6)));
+  }
+  // Before a teleport beside a partner: to its feet rather than behind it
+  // (landing::ToFeet).
+  static bool LandingToFeet(float metres, bool groundBehind, bool partnerStands) {
+    return landing::ToFeet(metres, groundBehind, partnerStands);
+  }
   // The step that takes our V out of an actor it stands in (W: its length;
   // 0: clear).
   static Red::Vector4 KeepOut(float x, float y, float z, float radius, float maxStep) {
@@ -2349,19 +2460,23 @@ struct TandemStory : Red::IScriptable {
   }
   // A V's line on its puppet: its own lipsync clip on the puppet's face
   // (engine/lipsync.hpp). `listen`: a line of `player`'s listen-in scene,
-  // else of the host's scene; `body` 1 female, 2 male (VoiceGender's).
+  // else of the host's scene; `voice` 1 female, 2 male: the speaker's voice
+  // tone (TandemNative.RemoteVoice, as VoiceGender is given it).
   static void LipsyncSpeak(Red::Handle<Red::ent::Entity> speaker, std::uint64_t line,
-                           std::uint32_t player, bool listen, std::int32_t body, float seek,
+                           std::uint32_t player, bool listen, std::int32_t voice, float seek,
                            Red::CString voiceLanguage) {
     auto &story = Story::Get();
     const auto scene = listen ? story.Listen().SceneOf(static_cast<proto::PlayerId>(player))
                               : story.Replay().State().scene;
     engine::LipsyncSpeak(speaker, line, scene,
-                         lipsync::FemaleFirst(body, Runtime::Get().config.sceneVoiceGender), seek,
+                         lipsync::FemaleFirst(voice, Runtime::Get().config.sceneVoiceGender), seek,
                          voiceLanguage.c_str());
   }
   static void LipsyncStop(Red::EntityID speaker, std::uint64_t line) {
     engine::LipsyncStop(speaker.hash, line);
+  }
+  static bool LipsyncHasClip(std::int32_t flags) {
+    return lipsync::HasClip(static_cast<std::uint8_t>(flags));
   }
   static void FaceBind(std::uint32_t npc, Red::Handle<Red::ent::Entity> entity) {
     if (SceneRigs() || !entity)
@@ -2705,6 +2820,11 @@ struct TandemStory : Red::IScriptable {
   static bool JoinHeldBy(const Red::CString &reason, bool storyFrozen) {
     return story::JoinHeldBy(reason.c_str(), storyFrozen);
   }
+  // A move of our V with a screen over our world (story::MoveOverScreen;
+  // Screens.reds).
+  static std::int32_t MoveOverScreen(bool menu, bool stopLeft, bool urgent, float closing) {
+    return story::MoveOverScreen(menu, stopLeft, urgent, closing);
+  }
   // Forced private: by the test command, or by our V undressed in a scene.
   static bool PrivateForced(bool forced, std::int32_t tier) {
     return forced || story::PrivateUndressed(g_undressed.load(std::memory_order_relaxed), tier);
@@ -2712,14 +2832,27 @@ struct TandemStory : Red::IScriptable {
   static bool SameState(std::int32_t now, std::int32_t before) {
     return story::SameState(now, before);
   }
-  static std::int32_t PutBackTo(std::int32_t now, std::int32_t before) {
-    return story::PutBackTo(now, before);
-  }
-  static bool ThroughActive(std::int32_t want, std::int32_t now) {
-    return story::ThroughActive(want, now);
-  }
   static bool AnotherPass(std::int32_t changed, std::int32_t passes) {
     return story::AnotherPass(changed, passes);
+  }
+  static std::int32_t PutBackStep(std::int32_t phase, std::int32_t now, std::int32_t before) {
+    return story::PutBackStep(phase, now, before);
+  }
+  static std::int32_t PutBackPhases() { return story::kPutBackPhases; }
+  // One journal entry set alone, no climb, no end (engine/journal.cpp):
+  // 1 set, 0 the engine refused, -1 not done; whether it can be.
+  static std::int32_t SetEntryAlone(Red::Handle<Red::IScriptable> journal,
+                                    Red::Handle<Red::IScriptable> entry, std::int32_t state,
+                                    std::int32_t notify) {
+    std::string why;
+    const auto done = engine::SetEntryAlone(journal.GetPtr(), entry, state, notify, why);
+    if (done < 0 && engine::FeatureIsOn(engine::feature::kJournalSetAlone))
+      log::Debug("journal: an entry not set alone to {}: {}", state, why);
+    return done;
+  }
+  static bool SetsAlone() { return engine::FeatureIsOn(engine::feature::kJournalSetAlone); }
+  static std::int32_t MovesOnSet(std::int32_t want, std::int32_t now, std::int32_t choice) {
+    return story::MovesOnSet(want, now, choice);
   }
   static std::int32_t LeftOver(bool saveLocked, bool frozen, std::int32_t touched, bool ownTracked,
                                std::int32_t items, bool holdCombat, bool holdGod,
@@ -2901,6 +3034,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(OwnHomeStep);
   RTTI_METHOD(OwnHomeHolds);
   RTTI_METHOD(OwnKnown);
+  RTTI_METHOD(OwnGigsApart);
+  RTTI_METHOD(OwnStandingGigs);
+  RTTI_METHOD(OwnGigIds);
+  RTTI_METHOD(OwnGigsReport);
   RTTI_METHOD(OwnFacts);
   RTTI_METHOD(OwnPinPath);
   RTTI_METHOD(OwnQuestPath);
@@ -2912,6 +3049,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(PrefabsReport);
   RTTI_METHOD(ActivitiesGrouped);
   RTTI_METHOD(KeepConversations);
+  RTTI_METHOD(TellRefusedShop);
   RTTI_METHOD(ActivitiesSend);
   RTTI_METHOD(ActivitiesSteps);
   RTTI_METHOD(ActivitiesLift);
@@ -2961,6 +3099,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ScenePlaceOf);
   RTTI_METHOD(ScenePropGrip);
   RTTI_METHOD(SceneGripLocal);
+  RTTI_METHOD(SceneGripCheck);
   RTTI_METHOD(SceneLookNow);
   RTTI_METHOD(SceneSection);
   RTTI_METHOD(SceneSectionSeconds);
@@ -3024,6 +3163,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(WatchSpot);
   RTTI_METHOD(ArrivalSpot);
   RTTI_METHOD(ArrivalKind);
+  RTTI_METHOD(LandingStart);
+  RTTI_METHOD(LandingStep);
+  RTTI_METHOD(LandingTarget);
+  RTTI_METHOD(LandingHolds);
+  RTTI_METHOD(LandingBacks);
+  RTTI_METHOD(LandingStands);
+  RTTI_METHOD(LandingToFeet);
   RTTI_METHOD(KeepOut);
   RTTI_METHOD(ActorSource);
   RTTI_METHOD(ActorBind);
@@ -3033,6 +3179,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(FaceBind);
   RTTI_METHOD(LipsyncSpeak);
   RTTI_METHOD(LipsyncStop);
+  RTTI_METHOD(LipsyncHasClip);
   RTTI_METHOD(ActorsClear);
   RTTI_METHOD(SceneReport);
   RTTI_METHOD(LineId);
@@ -3081,14 +3228,18 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(OwnProgress);
   RTTI_METHOD(JoinNote);
   RTTI_METHOD(JoinHeldBy);
+  RTTI_METHOD(MoveOverScreen);
   RTTI_METHOD(NoteNoReturn);
   RTTI_METHOD(NoteNoReturnCheckpoint);
   RTTI_METHOD(TellNoReturn);
   RTTI_METHOD(NoReturnScenes);
   RTTI_METHOD(SameState);
-  RTTI_METHOD(PutBackTo);
-  RTTI_METHOD(ThroughActive);
   RTTI_METHOD(AnotherPass);
+  RTTI_METHOD(PutBackStep);
+  RTTI_METHOD(PutBackPhases);
+  RTTI_METHOD(SetEntryAlone);
+  RTTI_METHOD(SetsAlone);
+  RTTI_METHOD(MovesOnSet);
   RTTI_METHOD(LeftOver);
   RTTI_METHOD(Recent);
   RTTI_METHOD(OwnRewardKnown);

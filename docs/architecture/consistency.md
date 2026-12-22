@@ -26,14 +26,24 @@ others stay on what was decided, and what happens when they do not.
   answered when the 2.5 s are over, every domain asked meanwhile at once:
   dropped, it left a guest that had forgotten its copies to ask without
   them, sim-fuzz seeds 607043 and 607099). A guest whose game missed what its endpoint
-  heard (a full queue between the net thread and the game: a stall, a
-  loading screen) asks the same way for NPCs, the world and the players,
+  heard (a full queue between the net thread and the game: a game that
+  stopped taking them) asks the same way for NPCs, the world and the players,
   at most once per 10 s, an overflow inside those 10 s (the answer itself
   dropped) asking again once they are over (`Endpoint::AskResync`; the
   fallback `events dropped`, [degradations.md](degradations.md)), its
   endpoint forgetting its copies of the others' word in those domains so
   the answer passes as new (until 2026-12-14 only the difficulty: every
   other repeat was dropped and the game never got what it missed).
+- **Queues to the game thread** (`consistency::Admit`, `Runtime::Admit`,
+  `Combat::PushInbound`, `Regions::Push`, `Activities::PushEvent` and
+  `PushRace`, the device words' inbox): each has a cap for a game nobody drains; past
+  it a queue keeps taking, up to 16 times the cap, while the game still
+  takes them (a script tick within 2 s: a burst, as a partner's first
+  tick after its loading screen with a region linked, which dropped 30
+  of the host's on 2026-12-21, `pair-listen-far`) or is held, not
+  stalled (a loading screen or a pause menu, however long). A drop is
+  `events dropped` with the queues named (`npc events 30`), never a
+  loading screen's.
 - **Resync.** The host sends that guest the domain whole, as a late joiner
   gets it: for NPCs an `NpcSet` first (the guest drops what the host no
   longer shares), then every spawn and health; for players the roster and,

@@ -39,7 +39,11 @@ constexpr bool kKept =
     // (TrafficHit, TrafficClaim) are not kept: they name vehicles of the
     // recorder's street, which no other session has.
     std::is_same_v<M, proto::Heat> || std::is_same_v<M, proto::Throw> ||
-    std::is_same_v<M, proto::ThrowEnd> || std::is_same_v<M, proto::Activity>;
+    std::is_same_v<M, proto::ThrowEnd> || std::is_same_v<M, proto::Activity> ||
+    // Our summoned car (garage.md): without it a replay's car had no copy
+    // until its Seat, and its V popped into a car spawned under it
+    // (seat-moves, 2026-12-21).
+    std::is_same_v<M, proto::OwnCar>;
 } // namespace
 
 bool Keeps(const proto::Message &message) {
@@ -252,7 +256,8 @@ std::optional<proto::Message> Adapt(proto::Message message, const Mapping &mappi
           if (m.at != proto::kNoPlayer && !other(m.at))
             m.at = proto::kNoPlayer;
           return true;
-        } else if constexpr (std::is_same_v<M, proto::ThrowEnd>) {
+        } else if constexpr (std::is_same_v<M, proto::ThrowEnd> ||
+                             std::is_same_v<M, proto::OwnCar>) {
           Shift(m.position, mapping.offset);
           return true;
         } else if constexpr (std::is_same_v<M, proto::Activity>) {
@@ -313,7 +318,7 @@ void Apply(Endpoint &endpoint, const proto::Message &message) {
           endpoint.SendRevive(m);
         else if constexpr (std::is_same_v<M, proto::NpcStrike> ||
                            std::is_same_v<M, proto::AreaHit> || std::is_same_v<M, proto::Throw> ||
-                           std::is_same_v<M, proto::ThrowEnd>)
+                           std::is_same_v<M, proto::ThrowEnd> || std::is_same_v<M, proto::OwnCar>)
           endpoint.SendCombat(m);
         else if constexpr (std::is_same_v<M, proto::Transit>)
           endpoint.SetLocalTransit(m);

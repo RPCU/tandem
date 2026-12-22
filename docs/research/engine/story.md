@@ -928,9 +928,24 @@ Inactive 1, Active 2, Succeeded 3, Failed 4). Read with
   (a Succeeded quest goes back to Active), top down. Then
   (`0x140d42168`): a phone choice group's children not Active go Active;
   a meta quest objective's group (slot `+0x240`) others go Inactive.
-- **Succeeded, Failed** (`0x140d4201c`): the entry, then every **Active**
-  descendant, recursively, to the same state; a phone choice chosen
-  (Succeeded) fails the other choices of its group.
+- **Succeeded, Failed** (`0x140d4201c`): the entry, then each **Active**
+  child, and so on down from each child it changed: the recursion goes
+  only through Active children, so an entry that is not Active keeps every
+  descendant as it is (a done quest with an Active entry under an Inactive
+  phase is a state the game makes, and Active on that entry climbs through
+  the phase; read again 2026-12-22); a phone choice chosen (Succeeded)
+  fails the other choices of its group.
+- **The one-entry setter** is address-library hash 633488107 (2.51
+  `0x1427DB190`, the same code shape as 2.50's): (manager, &entry handle,
+  state, notify, 1 the entry or 2 an ancestor, 1 to call the listeners).
+  `ChangeEntryState`'s Inactive path calls it once with (…, 1, 1); called
+  so for any state it writes that entry alone. A guest's save held Active
+  phases and objectives directly under done quests (q003_stout's phase
+  stout and its objective, mq012_stud's 00_stud, call_panam,
+  00_talk_judy…; 11 on c's save, 2026-12-22): no order of
+  `ChangeEntryState` calls makes that (each Active climbs, each end ends
+  its Active children), so the leave writes each entry alone
+  (`engine/journal.cpp`).
 
 So a journal cannot be put back by replaying each entry's old state once:
 the order matters (an Active child reactivates its finished parent; a
@@ -2152,7 +2167,8 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
   guest the file runs as its surroundings, but for its
   `questJournalNodeDefinition`, `questPhoneManagerNodeDefinition` and
   `questMappinManagerNodeDefinition` nodes, held as the story's; its
-  scenes since §13.247. [unverified]
+  scenes since §13.247; a vendor's service point journal node runs since
+  §13.445. [unverified]
 
 ### 13.247 What in `default_dialogs.questphase` starts a character's conversation with V: its 71 `questSceneNodeDefinition`s, nothing else; Viktor's has a start with no distance; the named vendors' start at 30-50 m (2026-12-06, the 2.50 archive with `tools/archive/cr2w.py`)
 
@@ -2199,6 +2215,36 @@ actor(s))`, and the host never heard `npc N acts`. [2.5-verified]
   scene node's inputs are reached anew each time the subphase is entered,
   and the subphase is cut as V goes (cut controls 6, 48). Not read for
   every character. [inferred]
+- **Not reached again while V stays**: refused once, a scene node's
+  distance or time condition does not fire again with V still in reach.
+  The Little China melee trainer's node (50 m), refused 16 ms before the
+  hold of a teleport behind a loading screen ended, was met no more in the
+  following 30 s at Wilson's counter (no second refusal, no start, no
+  conversation heard: pair-listen-vendor, 2026-12-21 22:24:56). [2.5-verified]
+- **A start given back plays without its talk choices**: Viktor's scene
+  node refused on a guest's way and replayed once its body was back (the
+  held signals' replay, `quests.cpp` `GiveBack`: `ExecutePath` on a fresh
+  context, §13.390) played his scene, but its choice node 840 was never
+  reached and no hub came up, 3 runs of 3 (#968's `elsewhere::Postponed`
+  and `RetryPostponed`, since removed; pair-listen-vendor 2026-12-21/22). Inside his scene nothing waits before it: start 1,
+  condition 411 (`q001_just_after_rd_scene`), false to xor 834, hub 830,
+  choice 840. Why the replayed run stops short is not read. [2.5-verified]
+- **The gates before it wake once per change**: the pause conditions on
+  the way to the scene node (Viktor's 41, 25 m of his loading entity, and
+  22, 8 m) are woken as their condition changes, not each frame. Refused
+  while the guest's V was on its way (#1003), each was woken once or twice
+  per wait and never again: Viktor never started (pair-listen-vendor
+  110544), nor the Kabuki barman (pair-vendors-apart 110726, 2026-12-22).
+  A start is decided as its node is met, or lost. [2.5-verified]
+- **The engine's own start met 50 ms into a teleport**: Viktor's scene
+  started on a guest 50 ms after a test's teleport 32 m to his stool (no
+  replay, before #968), its node 840 ran 0.13 s before the teleport
+  settled, and no hub came up; the scene was over 3.5 s later. An empty
+  hub of a quest's scene at his clinic (mq033's choice node 4, its one
+  option closed by the freeze) had run 5 s before. Which of the two kept
+  his hub off is not read: the choice-node line now says when a node was
+  first met with the guest's V on its way (pair-listen-vendor 214656,
+  2026-12-21). [unverified]
 - **Built** (`quests.cpp` `kConversations`, `story::RunsFrozen`,
   `HeldFrozen`): on a frozen guest a `questSceneNodeDefinition` of the
   file is refused and its signal dropped, never given back; the spawn
@@ -2209,9 +2255,12 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   host: 2026-12-06 20:37); the freeze report counts them. A scene already playing when
   the freeze starts (a guest joining at Viktor's stool) is not stopped.
   Since §13.249 only a quest's scene is (or one met where the host's
-  world leads). [unverified]
+  world leads). Whose world leads is judged as the node is met, from where
+  the Vs stand then, a move's spot from the moment it is said
+  (`openworld::ConversationLeadOf`, `elsewhere::Tracker::Here`; story.md,
+  "A guest's own story waits"): nothing is held or given back. [unverified]
 
-### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 8 mixed, 12 a quest's); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
+### 13.249 Which side characters' conversations a guest may have: the 61 scenes of `default_dialogs.questphase` by what they write (41 repeatable, 12 mixed, 8 a quest's; since §13.436); a talk choice's condition is the game's way to close it; the city's open-world content that is no quest; the gig roots (2026-12-06, the 2.50 archives with `tools/archive/cr2w.py`, `tools/archive/conversations.py`, `task re:sectors`, the RTTI dump)
 
 - **What a scene writes is its own `scnQuestNode`s** (they run outside the
   freeze's hook, §13.240): fact sets (`questFactsDBManagerNodeDefinition`,
@@ -2237,15 +2286,16 @@ conversation is not started for our V (phase …, node N, …): <why>` once a no
   options: mixed, those options closed (and an option leading only to hubs
   whose live options are all closed); else repeatable. The verdicts are by
   name and by node class, not by what each fact does later. [inferred]
-- **A quest's (12)**: Delamain's (sq025's contact entries and facts),
+- **A quest's (8 since §13.436)**: Delamain's (sq025's contact entries and facts),
   Evelyn's (a call, phone status), Judy's (`judy_default_ep1_romance_greet_furious`),
-  Claire's (`sq024_intro_dialogues_done`), Zane's `cct_dtn_cloth_01`
-  (mq030's), q204's guitar shop, mq022's diner, Lizzie's bar barman
-  `wat_kab_foodshop_02` (q004), `wat_kab_netrunner_01` (q305), the Little
-  China melee vendor `wat_lch_melee_01` (mq025), Wilson's
-  `wat_lch_gunsmith_01` (`sq_q001_wilson` entries, `q001_*` facts),
-  `wbr_jpn_junk_01` (`q105_04c_shop_visited`). [2.5-static]
-- **Mixed (8)**, with their closed options: Viktor's (`victor_vector_default`,
+  Claire's (`sq024_intro_dialogues_done`), q204's guitar shop, mq022's
+  diner, `wat_kab_netrunner_01` (q305), Wilson's `wat_lch_gunsmith_01`
+  (`sq_q001_wilson` entries, `q001_*` facts); until §13.435 the Little
+  China melee vendor `wat_lch_melee_01` (mq025), until §13.436 Zane's
+  `cct_dtn_cloth_01` (mq030's), Lizzie's bar barman `wat_kab_foodshop_02`
+  (q004) and `wbr_jpn_junk_01` (`q105_04c_shop_visited`). [2.5-static]
+- **Mixed (8; 9 with the melee vendor, §13.435; 12 with three shops,
+  §13.436)**, with their closed options: Viktor's (`victor_vector_default`,
   `0xdc84f496178163ff`): 840.1 and 351.1 "Want to pay off my debt."
   (`victor_debt_paid_full`), 9.0 "Why am I seeing his memories?"
   (`q101_delamain_on_silverhand`), and since §13.252 840.0 "Let's talk
@@ -2518,7 +2568,7 @@ to our V while our quests wait`. [unverified]
   own (not one of the scene's first hubs) where an option is closed is
   closed too. Over the 61 scenes it closes those two and Misty's 3345.0
   (mq033's reward hub), and in the quests' scenes (refused whole anyway)
-  `wat_kab_foodshop_02` 21.1 and `wat_kab_netrunner_01` 779.2; an option
+  `wat_kab_foodshop_02` 21.1 (mixed since §13.436) and `wat_kab_netrunner_01` 779.2; an option
   behind a quest's fact leading back to a first hub (Panam's "No problems
   with Kang Tao?", Takemura's 91.x) stays. [2.5-static]
 
@@ -3163,6 +3213,79 @@ For `progression.md`'s "not its quest graph's position" (inventory 61).
   `*_done` facts already set, is in each gig's phase data and was never
   measured: an output run on the wrong socket would end a gig as failed for
   good in that save. Not built offline (`progression.md`). [2.51-static]
+  Read since (§13.420): no output is needed, the refusal alone is built.
+
+### 13.420 A gig's own phases in the cooked graphs: one phase node holds all its scenes, its output is no one's signal (2026-12-21, every quest phase under the two gig roots of the 2.51 archive cache read with `tools/archive/cr2w.py`, `tools/archive/owncontent.py`; offline, not run)
+
+For `progression.md`'s "The graph position" (inventory 61).
+
+- **The tree.** Under each gig root (`street_stories.questphase`,
+  `ep1_street_stories.questphase`: the exception file's `phase … gig`
+  lines) the phase nodes go district, sub-district, gig: 1,487 phase
+  nodes and 508 scene nodes under the base game's. A phase node names its
+  resource (`phaseResource`) and, cooked, often holds its graph inline
+  (`phaseGraph`; a bare input and output beside a resource is a stub);
+  the inline graphs of a district hold whole sub-phases of its gigs.
+  [2.51-static]
+- **One phase node per gig holds its scenes.** For 76 of the catalogue's
+  77 gigs, every scene of the gig's folder is under a phase node starting
+  a phase of that folder (`sts_wat_kab_02_phase.questphase` at node path
+  7.2.7 under the base game's root; Phantom Liberty's at 50.N); one gig
+  has two such nodes (the same resource started from two districts), one
+  (`sts_wbr_jpn_09`) none in its folder. A gig's bugfixing, cleanup and
+  prestate phases (the district's bugfixing phase, the new fixer loop's
+  prestate control, Phantom Liberty's cleanup) hold none of its scenes.
+  Outside them: one ripperdoc scene in a district's inline graph after a
+  gig (a shop, not the gig). [2.51-static]
+- **No success socket to choose.** Every gig phase file has at most one
+  output node at its top (named `Out1`, `Out`, `OUT` or `Success`; some
+  `NonTerminating`), and the district's phase node mostly leaves it
+  unconnected; where it is connected (a gig's `_openworld` sub-phase)
+  it starts the gig's next part. The fixers' loops read the `*_done`
+  facts, which the trip home sets (`own_catalog.inc`). So a gig done
+  apart needs no output run at home: refusing its own phase node's
+  subtree (its scenes, spawns, debrief, rewards) stops it, and its
+  bugfixing phase runs on the facts set. [2.51-static]
+- **At run time** a phase instance's node path is the chain of phase
+  node ids from the root (`questPhaseInstance` +0x70, Codeware's
+  `NodePath`, §13.15): a gig's phase is its root's path plus the ids read
+  here, and its resource (+0x30) is checked against the one read before
+  anything is refused (`engine/quests.cpp` `ApartRefuses`; a different
+  resource leaves it running and registers `own content partly done`).
+  Whether the cooked inline graph's instance reports the node's
+  `phaseResource` there is the in-game check (`own-gig-home`: the hook's
+  `quest: gig … refused from path …` line, else its mismatch line;
+  a resource beside a bare inline graph is there: §13.422).
+  [2.51-static]
+
+### 13.422 The running phases' tree: a phase's children, a phase's resource 0 when its graph is inline (2026-12-21, `own-gig-home` on main 471d42cd, instance a, its quest trace; the 2.51 exe disassembled at 0x142c42bc1; the 2.51 archive cache)
+
+For `progression.md`'s "The graph position" (inventory 61; §13.420).
+
+- **Resource 0 is an inline phase, not a failed read.** Each traced
+  phase's chain matched the cooked files id for id and resource for
+  resource: `0.2.82.3.19.17.8.9.24.40.2` is `cyberpunk2077.quest` (@1),
+  `cyberpunk2077.questphase` (2), an inline phase (82),
+  `additional_game_elements` (3), `open_world_content` (19),
+  `open_world_dynamic_events` (17), `de_wat_kab_phase` (8), then four
+  inline phases (`phaseResource` empty, 0 in the trace). A phase node
+  naming a resource beside a bare inline graph runs as an instance with
+  that resource at +0x30. [2.51-tested]
+- **The base game's gig root** is at node path 0.2.82.3.19.2 (node 2 of
+  `open_world_content`, read from the files). In 60 s at the test save's
+  spot no node under it ran: a gig root and its phases are not met by
+  waiting for their nodes. [2.51-tested]
+- **A phase's children**: the quests system's root (+0x68) keeps the
+  phases it started at +0x88, a DynArray of `Handle<questPhaseInstance>`
+  (16 bytes an entry, its size at +0x94): 0x142c42bc1 walks them
+  (`shl rdi, 4`) under the system's lock. `questPhaseInstance`'s
+  constructor (0x142c6eb30) clears its own DynArray at +0x88 (Codeware's
+  children). Each child's node path is its parent's and one id, which
+  checks the read. `engine/quests.cpp` `RunningPhases` walks the tree
+  when the gigs done apart are told, so a gig root and a gig phase
+  already running are known at once (`own::ApartGigs::Learn`). Its
+  startup check reads those two instructions' bytes (0x142c42ae0+0xEA,
+  0x142c6eb30+0x64; feature `quest phase tree`). [2.51-offline]
 
 ### 13.396 A quest's "unseen" condition: what it reads, against a guest's detection (2026-12-19, every quest phase and scene of the 2.51 archive cache read with `tools/archive/cr2w.py`, 7299 of 11830 files; not run)
 
@@ -3429,3 +3552,280 @@ rot)` are vanilla script natives (final.reds 2.51:19991-20011);
   `LeftHand`). So a guest can set where its copy of an item sits against
   its holder's hand; that the item's root component is what places it
   under the attachment is not proven (the guest checks it the next tick).
+
+### 13.430 The quest trace's journal nodes: each journal kind names its path in a field of its own class (2026-12-21, the RTTI dump (2.50) and the 2.51 exe's class registrations read with tools/re; the 2.51 trace's warning in `own-gig-home`; not run since)
+
+Why `quest trace on` said "journal node layout not found by RTTI: phases
+only" on 2.51 (`own-gig-home`, 2026-12-21), and never named a journal
+node on 2.50 either: the trace looked for `path` on
+`questIJournal_NodeType`, which declares no field.
+
+- **The journal kinds' path** (RTTI dump): `questJournalNodeDefinition`
+  (0x58) holds its kind at `type` (+0x48, handle:questIJournal_NodeType);
+  the base `questIJournal_NodeType` (0x50) has no property; ten kinds
+  declare their own `path` (handle:gameJournalPath): at +0x38
+  `questJournalEntry_NodeType`, `questJournalQuestEntry_NodeType`,
+  `questJournalChangeMappinPhase_NodeType`, `questJournalContact_NodeType`,
+  `questJournalPushPopQuestObjective_NodeType`,
+  `questJournalQuestObjectiveCounter_NodeType`,
+  `questJournalQuestSetObjectiveOptional_NodeType`,
+  `questJournalSetLockQuestObjective_NodeType`,
+  `questJournalTrackQuest_NodeType`; at +0x50
+  `questJournalBulkUpdate_NodeType`. `gameJournalPath` (0x90): `realPath`
+  +0x40 (String), `className` +0x80. [2.5-untested]
+- **2.51**: `questJournalEntry_NodeType` registered with size 0x58
+  (`0x142cd8150`), `gameJournalPath` with 0x90 (`0x1428097a0`), as the
+  dump. The plugin reads each offset from RTTI at the startup checks, so
+  a moved field follows. [2.51-offline]
+- **Built** (`engine/quests.cpp` `CheckJournalTrace`, `JournalPathOf`):
+  each kind's `path` by its own class (or its nearest listed ancestor's);
+  a kind not listed names no journal line. Logged at startup when absent
+  (a developer's tool: no degradation). To see in game: `quest-trace`
+  with a gig, a `quest trace: phase … node N journal …` line.
+
+### 13.434 sq026_07_judys' "inspect" choices: a world object's choice node, given back to a guest as its session ends (2026-12-21: the 2.50 archive's scene read with `tools/archive/cr2w.py`; a partner's log, sweep t3-r27b)
+
+- **The scene** `base\quest\side_quests\sq026\scenes\sq026_07_judys.scene`
+  (path hash `0x0203bf5ff892ed90`, category sideQuests): 116 nodes, 8
+  `scnChoiceNode`s. Nodes 1219-1222 each hold one option, caption
+  `inspect`, choice group `inspect`, mode `attachToGameObject` on
+  `#sq026_judys_poster`, `#sq026_judys_diving_gear`, `#sq026_judys_tech`,
+  `#sq026_judys_bot` (visualizer `onScreen`), shape preset `small`
+  (`activationYawLimit` 360), look-at slot `(Root)`, an interaction map
+  pin. No character speaks in them: the hub is an object's, drawn on
+  the dialogue board (`UIInteractions.DialogChoiceHubs`) as a talk's
+  is. [2.5-static]
+- **On a guest** (instance c, 2026-12-21): at every join near the test
+  field the story choices pass (§13.252) met the four nodes and closed
+  their option while the quests waited; the session's end gave them back,
+  and 14 s later a hub stood on the board with V at the field, still
+  there 10 s after the test reset's walk-out to the field (the
+  same spot). Before the join, at the field, no hub. Which of the four
+  was not logged (the reset named no hub then). The game ends such a hub
+  on a pick or as V leaves its shape. [unverified]
+
+### 13.435 Wilson's and the melee trainer's default dialogues at H10's mall: what gates each, and a scene's own story beat behind a pause for a quest's fact (2026-12-21: the 2.51 archive's `default_dialogs.questphase` and scenes read with `tools/archive/cr2w.py`, `task re:sectors`; a partner's log, pair-listen-vendor round 30)
+
+- **One subphase each, siblings**: Little China's group (phase node 33,
+  path `[7, 33]` under the game's `[46715, 24310]`: the hook's phase hash
+  of `[46715, 24310, 7, 33, 2, 14]` is the melee vendor's `0xce32b9a`, of
+  `…3, 40` Viktor's `0x889d6bcd`, as logged) sets
+  `wat_lch_melee_01_default_on`, `wat_lch_gunsmith_01_default_on`,
+  `victor_vector_default_on` and pauses on each being over 0 before its
+  vendor's phase (2, 4, 3). Wilson's phase 4 (hash `0xcae2e2b2`): its
+  service point's map pin on, then V within 80 m of
+  `#loading_conditions_ent_wat_lch_gunsmith_01` (-1450.37 1318.44 119.06);
+  inside (phase 11, `0x928d27e1`): spawn `#wilson` (community entry
+  `wilson`, phase `q001_give_weapon`, or `q001_attention`/`q101_greet`
+  by `q001_spawn_wilson_attention`/`q101_spawn_wilson_attention`), then
+  by the journal (`sq_q001_wilson/wilson/meet_wilson` or
+  `02_talk_to_wilson` active: their map pins, mappin manager nodes) to a
+  hub, then V within 30 m of `#wilson`, not wanted, before his scene
+  node 4. Several quests turn him off for a while
+  (`wat_lch_gunsmith_01_default_on` = 0: q101's `q101_p2_v_room`,
+  `q101_p2_meet_takemura`, `q101_cleanup`, `mq011`, their bugfix phases;
+  set back after). The melee vendor's (phase 2 then 14): within 100 m of
+  his loading entity (-1430.00 1338.38), his spawn, within 50 m of
+  `#wat_lch_melee_01`: his scene node 3. `wilson-counter` (Wilson's
+  static marker) stands 8.3 m from Wilson's loading entity and 7.7 m from
+  his map pin, 30 m from the melee vendor's loading entity. [2.5-static]
+- **On a guest apart there** (instance c's own save, 2026-12-21
+  21:09:14-21:10:04, 40 s): the melee vendor's scene node was met and
+  refused (a quest's); no node of Wilson's two phases was refused or held
+  in the whole session (no line names `0xcae2e2b2` or `0x928d27e1`: a held
+  mappin node would have logged its phase's freeze, his scene node its
+  refusal). So his dialogue stopped at a gate that runs on a guest as on
+  a solo game: his `default_on` off in that save, `#wilson` not spawned,
+  or not within 30 m of V. Which one is not read (no fact or journal
+  query in that run). Not our freeze. [unverified]
+- **The melee trainer's scene** (`wat_lch_melee_01.scene`): its one
+  scene-level story write, `mq025_trainer_tease_done`, is the tease of
+  mq025's fights: start node 1 → pause 63 (until
+  `mq025_fist_fight_quest_start`) → condition 81 (`mq025_trainer_skipped`
+  not set) → a distance pause → condition 528 (the tease not done) → the
+  tease's section and the write (526). The shop ("What've you got on
+  sale?", the vendor panel node 6), "You go in the ring yourself?" and
+  his seat run on other branches; his fights' options 3.1, 3.2, 66.0,
+  66.1 write mq025's facts. Pause 63 set to never (the option's way,
+  §13.249), the tease never plays and the scene writes nothing of the
+  story outside those options: mixed (`conversations.py`'s gates: the
+  fewest pauses on a quest's fact that leave no scene-level write; none
+  of the other 11 a quest's has such pauses). [2.5-static] That a pause
+  node in a scene reads its condition from the resource the loader's
+  token holds, as an option does, is not read. [inferred]
+
+### 13.436 Three shops a guest could not use apart: Zane's, the Kabuki bar's barman, the Japantown junk shop; what each scene writes, who reads it, and how each is opened (2026-12-21: the 2.51 archive cache's scenes and quest phases read with `tools/archive/cr2w.py`, `conversations.py`; the game's scripts and TweakDB searched for the facts; no game run)
+
+- **What a scene write does on a guest**: the fact goes into the guest's
+  own FactsDB, never to the host (no fact travels from a guest). The
+  guest's quest phases are frozen while it is in a session (§13.15), and
+  with the host's world on every way out loads the guest's own save
+  (`progression.md`, "The trip home"), so the write is thrown away there.
+  With `host_world = off` (registered, `host world`) the leave saves the
+  guest's own world, the write in it, and its frozen quest reads it once
+  the freeze ends. [inferred]
+- **`wbr_jpn_junk_01`** (Japantown, `Vendors.wbr_jpn_junkshop_01`): its
+  one story write, `q105_04c_shop_visited` (node 17, set to 1), runs from
+  choice node 5's exit socket, as V leaves his hub. His two options and
+  the shop (vendor panel node 7) write nothing. No cached quest, phase or
+  scene file reads the fact (`q105_04c_braindance_dealer.scene` writes
+  it too), nor do the game's scripts or TweakDB. [2.5-static]
+- **`cct_dtn_cloth_01`** (Zane, `Vendors.cct_dtn_cloth_01`): two writes.
+  `mq030_zane_met` (node 43, an increment) runs from hub 6's exit socket
+  (the hub of a V whose mq030 has not made him grateful). mq030's phase
+  43 (it sets `cct_dtn_cloth_01_default_on` itself) waits on it at pause
+  12, then on V leaving Jinguji, then sets `mq030_active` and moves the
+  quest on: meeting Zane advances mq030. mq030's community scene
+  `mq030_02_jinguji_community` waits on it too, and mq303 (Phantom
+  Liberty) reads it in two condition nodes. `mq030_zane_discount` (node 163) runs through start 4, section 68, condition 19
+  (`mq030_zane_grateful` set by mq030's end) and condition 162 (no
+  discount yet), then event node 160 sends the MarketSystem
+  `SetVendorPriceMultiplierRequest` (0.7) for his shop. Only node 162
+  reads that fact. His options (6.x, 22.x: the shop, the wardrobe, small
+  talk) write nothing. [2.5-static]
+- **`wat_kab_foodshop_02`** (Lizzie's bar barman, `Vendors.wat_kab_foodshop_02`,
+  q004's search for Evelyn): scene-level writes are the map pin node 249
+  (entry `Start 1` → section 47 → condition 248, the bartender pin of
+  `q004_braindance/evelyn/find_evelyn` active → the barstool pin) and
+  `q004_judy_prop_setup_done` (node 436, behind Judy spawned, `q004_start`
+  and `q004_done`). "[Sit] Hey." (3.0, the only way into his hub and the
+  shop's option 21.3) writes `q004_start` = 0 (node 495), sets and clears
+  `q004_barman_question_available` (126, 128: behind q004's finale
+  objective `exit_judy_workshop` succeeded and the nightclub trigger),
+  and moves the pin to the bartender (246, behind condition 244, the
+  barstool pin active). q004's nightclub phase sets `q004_start`, and
+  only this scene reads it (pauses 202, 391, 392); only this scene reads
+  the two other facts. "Looking for Evelyn." (21.0,
+  `q004_meet_evelyn_scene`), "Know Evelyn well?" (21.1, its way in) and
+  the bribe (76.0, a reward) are q004's. [2.5-static]
+- **Opened** (`conversations.py` `OPENED`): the three are mixed.
+  Zane's and the junk shop's fact writes, and the bar's four, are muted
+  on a guest (`kMute`: the fact node's `type` set to a
+  `questSetVar_NodeType` of ours writing `tandem_guest_unwritten`; the
+  node runs, the scene goes on). The bar's conditions 244 and 248 are
+  closed (`kGate`: never true; no false branch is wired, so the pin
+  nodes never run). Its 21.0, 21.1 and 76.0 stay closed. Nothing else
+  changes in the other 58 scenes. Facts read only by their own scene
+  could have been let through, but the cache lacks 363 of the index's
+  quest, phase and scene files (`q004.quest`, `q105_main.quest`,
+  `mq030.quest`, two of Lizzie's club scenes among them), so that is not
+  proven: muted instead. With no write, Zane's discount is sent again at
+  each visit by a grateful V (the price event alone): it sets the price,
+  never multiplies it (`MarketSystem.OnSetPriceModifierRequest` calls
+  `Vendor.SetPriceMultiplier`, which assigns the persistent
+  `m_priceMultiplier`; the game's 2.51 scripts), so a visit again gives
+  0.7 again, nothing stacks. [2.5-static] That
+  a scene's fact node reads its `type` from the resource the loader's
+  token holds when it runs, as an option's condition is read, is not
+  read in game (`pair-vendors-apart` checks it: `tandem_guest_unwritten`
+  1 after the barman's "[Sit] Hey.", the facts as before). [inferred]
+- **The two shops still refused** (a quest's): Wilson's
+  (`wat_lch_gunsmith_01`) is sq_q001_wilson's own flow: a V that has not
+  met him gets the meeting's journal entries (`meet_wilson`, `desc`, the
+  service point, quest tracking) on the false branch of condition 169
+  (`wilson_met`); his shooting range's start (entry 568) writes
+  `03_enter_range` and `q001_wilson_shooting_range`; his shop's option
+  (177.0) passes a journal condition (365) to the `sq_q001_wilson` entry
+  (363), and 42.0, 145.x and 255.x are the q001/q101 tutorial's. The
+  journal writes cannot be muted as a fact is, and keeping a met V's path
+  would take a condition forced true (169, 352), which our closings do
+  not do. The Kabuki netrunner (`wat_kab_netrunner_01`, Yoko, Phantom
+  Liberty) is q305's: from her three entry points, q305's journal
+  entries, its codex (`codex_yoko`), an item given or taken and q305's
+  facts, before her hubs. Both stay refused; beside either, a guest's V
+  is told so once per visit (`Vendor-StoryHeld`, `progression.md`,
+  Vendors). [2.5-static]
+
+### 13.438 A latent quest node's finish reads its instance unchecked: a held wake given back after the engine's own crashed a guest (2026-12-22: the crash's minidump and the 2.51 exe 3.0.88.65183 read with capstone, offline; not run)
+
+Guest c of the sweep on 2bfae258 crashed as its session ended
+(`story-dial-guest`, 00:08:30.85): ACCESS_VIOLATION reading 0x28 at
+`0x142d30f3c`, thread 388, the game thread. Its log's last lines are the
+freeze's end (`SetQuestFreeze(false)`): conversations and story choices
+given back, then the held signals' replay. [2.51-offline]
+
+- **Where**: our `Replay` → the root's `ExecutePath` → `ExecuteNode`
+  (`0x142c75160`, 3227858325) → our `Detour` (`t_replaying`) → the
+  original → the node's vfunc +0x158. The context (0x323cdac0) is
+  `Replay`'s own on the stack; its +0x330 points to itself, its phase
+  stack (+0xF8) 10 deep. The other tandem frames the trace names
+  (`ObserveSceneNode`, `ReadFade`, `FlagsNoReturn`) are stale stack
+  slots. [2.51-offline]
+- **The node**: `questSpawnManagerNodeDefinition` (vtable `0x1448c9320`,
+  named by its type's registration; +0x158 is `0x142bd1780`). On socket
+  `Nothing` (CName 0x41d0639ac24cbb6a) with the context's state not 6 it
+  finishes: `0x142b7f060` → the context's +0x110 vfunc +0x68
+  (`0x142d30ef0`) looks the node's instance up by node id (node +0x40, 2
+  here) in the top phase (`0x142c74790`, 607920519: a map at +0x98,
+  buckets +0xA4, entries +0xA8 of stride +0xB4, null when none), reads its
+  +0x28 unchecked, then removes it (`0x142c74580`); then fires `Out`. Any
+  other socket makes the instance if there is none (`0x142b7efb0`).
+  [2.51-offline]
+- **The class**: of the functions that call `0x142b7f060`, those in vtables
+  named by their types' registrations are latent nodes' (each finish
+  through it): the spawn, game, scene, world data, character, UI and
+  behaviour managers, vehicle, rotate-to, clear forced behaviours, pause
+  condition, minigame state listener, deletion marker, audio focus and
+  misc AI command nodes. Their inputs (+0x158) read: all but the spawn
+  manager's look the instance up first (the context's +0x80) and finish
+  only with one; only the spawn manager's compares its socket with a
+  `Nothing` static (52 such statics, one per translation unit, searched)
+  and finishes without looking. [2.51-offline]
+- **Likely order** (not seen): the engine wakes a waiting node again and
+  again (one wake held, `g_heldKeys`); once `g_active` flips off, its next
+  wake runs first and finishes the node; the held wake given back then
+  finds no instance. Between the flip and the replay the conversations'
+  and story choices' give-backs run (#960, #966), which widens that
+  window; gig and activity give-backs and the retried conversations
+  (#968) replay through the same `GiveBack`. [2.51-offline]
+- **Built** (`engine/quests.cpp` `NodeInstanceOf`, `GivenBackHere`; core
+  `story::GiveBackStill`): a held signal keeps its node's instance as it
+  was held (the context's top phase, the lookup above); given back, its
+  node, as the run reaches it, runs only on that same instance (none
+  included), else it is counted as run since. A spawn manager's `Nothing`
+  never runs without an instance, whatever was read as held (the top
+  phase read as held is assumed the node's own; a debug line counts the
+  held signals read on an instance, on none, unread, to see it). Not read either time: given
+  back as before and the freeze turned off. The lookup is checked at load
+  with the freeze's other functions. To see in game: `story-dial-guest`
+  and the guests' session ends, the log's `held signal(s) not given back:
+their node ran since`. [2.51-offline]
+
+### 13.445 The vendors' service point pins in `default_dialogs.questphase`: all 43 journal nodes, some between a vendor's gate and his conversation; held on a frozen guest, the Japantown junk shop never started (2026-12-22: the 2.51 archive cache's `default_dialogs.questphase` read with `tools/archive/cr2w.py`, `conversations.py`; pair-vendors-apart 123549's log; no game run)
+
+- **What they are**: the file's 43 `questJournalNodeDefinition`s each hold
+  a `questJournalEntry_NodeType` on its `Active` socket naming a
+  `gameJournalPointOfInterestMappin` under
+  `points_of_interest/service_points/` (a named vendor's shop icon:
+  `wbr_jpn_junk_01`, `cct_dtn_cloth_01`, `wat_kab_foodshop_02`…). None is
+  a contact's or a quest's entry (§13.245's count named those among its
+  journal nodes: they are the file's 14 journal conditions' paths).
+  [2.5-static]
+- **Where they stand**: mostly in a vendor's outer phase, once, before his
+  loading entity's distance gate (the barman's node 12 before pause 14,
+  80 m; the melee trainer's 8 before pause 17, 100 m; Zane's 6 before
+  pause 4, 80 m, run as phase 25 starts): a save past it has its phase
+  waiting at the gate already. Some run at each visit, inside the
+  subphase the gate opens, just before the scene: the Japantown junk
+  shop's (phase 9: input → journal 6 → scene 3 `wbr_jpn_junk_01_start`)
+  and Christine Markov's (`wbr_jpn_tech_01`: phase 9, journal 9, then
+  12 m of her, scene 2), read by hand; a walk back from each scene up to
+  its loading gate also meets one for the other Japantown junk shop
+  (`wbr_jpn_junk_02`, 9), Fingers (`wbr_jpn_ripdoc_02`, 22) and El
+  Coyote's barman (`hey_rey_foodshop_01`, 9), not read by hand.
+  [2.5-static]
+- **Held, the junk shop never started**: the freeze held its side
+  characters' journal nodes as the story's (§13.245, Built), so on a
+  frozen guest node 6 refused its signal and scene 3 was never reached:
+  pair-vendors-apart 123549, nothing for `wbr_jpn_junk_01` within 40 s
+  beside him, while the barman (his journal behind him in the save)
+  started. Zane's would have waited the same way on a save that had not
+  run his phase 25. [inferred]
+- **Built** (`story::CharacterJournal`, `quests.cpp` `CharacterNodeOf`):
+  a journal node of the side characters' phase naming a
+  `points_of_interest/service_points/` path is Plain and runs on a frozen
+  guest, as `conversations.py` already counts it (no story write); any
+  other path, or none read, is held. The guest's journal mirror puts back
+  at the leave an entry it touched; one it did not and new since the join
+  is the guest's own game's, kept (`Story.reds` `CheckBaseline`). Without
+  the journal's layout every one is held (`vendor pins`). [unverified]

@@ -1,7 +1,7 @@
 # Two games: both Vs in one elevator, our V sends it to another floor and the partner's own cabin carries the partner there; the partner sends it back
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# regression: passed in game 2026-11-28 (#148)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: DEVICES_AT (a fixture or "X Y Z": a lift within 200 m; default
 # h11-basement, its lift 64 m off, testing.md "Fixtures").
 # To look at: on each screen the other V rides in the cabin (no sliding, no
@@ -9,10 +9,17 @@
 ensure host
 at "${DEVICES_AT:-h11-basement}"
 partner_join
-cmd device goto lift
+moved device goto lift
 expect 'devices: at lift [0-9a-f]+ LiftControllerPS: ' 10
-read -r lift x y z < <(since | sed -nE 's/.*devices: at lift ([0-9a-f]+) LiftControllerPS: \(([-0-9.]+), ([-0-9.]+), ([-0-9.]+)\).*/\1 \2 \3 \4/p' | tail -1)
+lift=$(since | sed -nE 's/.*devices: at lift ([0-9a-f]+) LiftControllerPS: .*/\1/p' | tail -1)
 note "the lift: $lift"
+# The partner beside where our V came to rest: on the cabin, wherever it
+# is (beside the controller at its height is the shaft while the cabin is
+# at another floor: both Vs fell 44.7 m onto it, and the partner's teleport
+# to the controller's height "did not hold", pair-devices-lift-paused
+# 2026-12-21).
+query here position
+read -r x y z _ <<<"$here"
 pat "$(awk -v x="$x" 'BEGIN { print x + 0.8 }') $y $z"
 pnear lift "$lift"
 # A known start: the ground floor on both (an earlier run may have left it

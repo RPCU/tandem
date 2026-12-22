@@ -279,13 +279,16 @@ public class TandemShots {
       let group = 1.0;
       let cover = 1.0;
       let why = 0;
-      if component.TandemShouldHitAsPlayer(owner, weapon, tbh, host, group, cover, why) {
+      if component.TandemShouldHitAsPlayer(owner, weapon, tbh, host, guest, group, cover, why) {
         decided = 0.0;
-      } else if why >= 1 && why <= 3 {
-        // (probe) boss-chimera: every shot at the partner aimed to miss
-        // ("0 let land", b32), the puppet read not visible: which gate.
-        let gate = why == 1 ? "a tech weapon's wall" : why == 2 ? "no line of sight to it (its visibility coefficient 0)" : "its accuracy or the distance coefficient 0";
-        this.Once(n"missGate", s"shots: npc \(npc)'s shots at player \(guest) aimed to miss by \(gate) (said once)");
+      } else {
+        if why >= 1 && why <= 3 {
+          // (probe) boss-chimera: every shot at the partner aimed to miss
+          // ("0 let land", b32), the puppet read not visible: which gate.
+          let gate = why == 1 ? "a tech weapon's wall" : why == 2 ? "no line of sight to it (its visibility coefficient 0)" : "its accuracy or the distance coefficient 0";
+          this.Once(n"missGate", s"shots: npc \(npc)'s shots at player \(guest) aimed to miss by \(gate) (said once)");
+        }
+        TandemShots.MissLine(npc, guest, owner, target, component, tbh, why);
       }
       this.Once(n"asPlayer", s"shots: shots at guests land by a V's time between hits (base \(TandemShots.Base(host)) for the puppet's \(TandemShots.Base(target)), with the group and cover coefficients)");
       if group != 1.0 || cover != 1.0 {
@@ -316,6 +319,88 @@ public class TandemShots {
       this.m_announcedBy[k] = owner.GetEntityID();
     }
     this.Once(n"announce", s"shots: npc \(npc)'s shots at player \(guest) are fired and decided on their game (first at speed \(factor))");
+  }
+
+  // (probe) npcs-shoot-puppet 2026-12-21: for 30 s every shot of a ganger
+  // at the puppet was aimed to miss, seen (detection 100, visible), its
+  // combat target, the gate said once. Each shot aimed to miss, at debug:
+  // which gate held and what the gates read (the AI's continuous line of
+  // sight, the secondary point, the senses, the attitudes both ways, the
+  // time since the last hit that landed).
+  // script logic: a probe's log line, it decides nothing.
+  // job thread safe: it reads and logs only
+  public static func MissLine(npc: Uint32, guest: Uint32, owner: wref<GameObject>, target: ref<GameObject>, component: ref<TargetShootComponent>, tbh: Float, why: Int32) -> Void {
+    let read = false;
+    let sight = 0.0;
+    let visible = false;
+    let shooter: ref<GameObject> = owner;
+    let gated = TandemShots.SightOf(shooter, target, guest, read, sight, visible);
+    let source = owner.GetSourceShootComponent();
+    let secondary = IsDefined(source) && source.CanSeeSecondaryPointOfTarget(target);
+    let gate = why == 1 ? "a tech weapon's wall" : why == 2 ? "no line of sight" : why == 3 ? "accuracy or distance 0" : "the time between hits";
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(target.GetGame()));
+    TandemNative.LogDebug(s"shots: npc \(npc)'s shot at player \(guest) aimed to miss by \(gate): continuous line of sight \(sight) s (read \(read), times \(tbh)), the gate's \(gated) s, secondary point seen \(secondary), its senses see it \(visible); its attitude to the puppet \(EnumInt(GameObject.GetAttitudeTowards(owner, target))), the puppet's to it \(EnumInt(GameObject.GetAttitudeTowards(target, owner))); last hit \(now - component.m_tandemLastHit) s ago");
+  }
+
+  // Each round we share an NPC (Npcs.reds ShareListed, the game thread):
+  // whether it sees each remote V's puppet now, kept for its shots
+  // (combat::PuppetSeenSince, SightOf; research §13.440).
+  public static func Look(npc: ref<ScriptedPuppet>, watched: array<ref<GameObject>>, you: Uint32) -> Void {
+    let senses = npc.GetSensesComponent();
+    if !IsDefined(senses) || npc.IsDead() {
+      return;
+    }
+    let size = ArraySize(watched);
+    if ArraySize(npc.tandemSeenSince) != size || ArraySize(npc.tandemSeenLast) != size {
+      ArrayResize(npc.tandemSeenSince, size);
+      ArrayResize(npc.tandemSeenLast, size);
+      let k = 0;
+      while k < size {
+        npc.tandemSeenSince[k] = -1.0;
+        npc.tandemSeenLast[k] = 0.0;
+        k += 1;
+      }
+    }
+    let game = npc.GetGame();
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
+    let cooldown = GameInstance.GetStatsSystem(game).GetStatValue(Cast<StatsObjectID>(npc.GetEntityID()), gamedataStatType.TBHsVisibilityCooldown);
+    let i = 0;
+    for v in watched {
+      let seen = Cast<Uint32>(i + 1) != you && IsDefined(v) && senses.IsAgentVisible(v);
+      npc.tandemSeenSince[i] = TandemCombatRules.PuppetSeenSince(seen, npc.tandemSeenSince[i], npc.tandemSeenLast[i], now, cooldown);
+      if seen {
+        npc.tandemSeenLast[i] = now;
+      }
+      i += 1;
+    }
+  }
+
+  // The continuous line of sight our NPC's shot at a remote V's puppet
+  // reads (combat::PuppetLineOfSight, research §13.440): the engine's, or
+  // the NPC's own sight of it (Look) where the engine keeps none for a
+  // puppet. Out: what the engine read, and whether the NPC sees it now.
+  // job thread safe: it only reads (Look writes the NPC's slots on the tick)
+  public static func SightOf(owner: ref<GameObject>, target: ref<GameObject>, guest: Uint32, out read: Bool, out engine: Float, out seen: Bool) -> Float {
+    engine = 0.0;
+    let source = owner.GetSourceShootComponent();
+    read = IsDefined(source) && source.GetContinuousLineOfSightToTarget(target, engine);
+    let npc = owner as ScriptedPuppet;
+    let senses: ref<SenseComponent>;
+    if IsDefined(npc) {
+      senses = npc.GetSensesComponent();
+    }
+    seen = IsDefined(senses) && senses.IsAgentVisible(target);
+    let since = -1.0;
+    let last = 0.0;
+    let k = Cast<Int32>(guest) - 1;
+    if IsDefined(npc) && k >= 0 && k < ArraySize(npc.tandemSeenSince) && k < ArraySize(npc.tandemSeenLast) {
+      since = npc.tandemSeenSince[k];
+      last = npc.tandemSeenLast[k];
+    }
+    let game = owner.GetGame();
+    let id = Cast<StatsObjectID>(owner.GetEntityID());
+    let stats = GameInstance.GetStatsSystem(game);
+    return TandemCombatRules.PuppetLineOfSight(read, engine, seen, since, last, EngineTime.ToFloat(GameInstance.GetSimTime(game)), stats.GetStatValue(id, gamedataStatType.TBHsVisibilityCooldown), stats.GetStatValue(id, gamedataStatType.TBHsMinimumLineOfSightTime), stats.GetStatValue(id, gamedataStatType.TBHsSensesTraceLoSIncreaseSpeed));
   }
 
   // The attacks of NPCs we run at a puppet that only its V's game lands
@@ -973,7 +1058,10 @@ public class TandemShots {
     if IsDefined(agent) && IsDefined(player.GetAttitudeAgent()) && NotEquals(agent.GetAttitudeTowards(player.GetAttitudeAgent()), EAIAttitude.AIA_Hostile) {
       agent.SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
     }
+    // Handed: the one grab a proxy makes (Threats.reds refuses its own).
+    proxy.tandemGrabHanded = true;
     let outcome = AISubActionAttackWithWeapon_Record_Implementation.AttackWithWeapon(context, record);
+    proxy.tandemGrabHanded = false;
     TandemNative.LogDebug(s"shots: npc \(shot.npc)'s \(TandemNames.Of(shot.attack)) at us made by its proxy, \(Vector4.Distance(proxy.GetWorldPosition(), player.GetWorldPosition())) m from our V: \(EnumInt(outcome))");
     // Decided on its owner's game (kShotAtLanded 8): our V must play its
     // half, which only this grab's finisher plays (Grabs.reds Watch).
@@ -1227,7 +1315,8 @@ public let m_tandemLastHit: Float;
 @addMethod(TargetShootComponent)
 // `why`: 0 it may land or the time between hits has not passed, 1 a tech
 // weapon's wall, 2 no line of sight (visibility 0), 3 accuracy or distance 0.
-public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: ref<WeaponObject>, coefficient: Float, player: ref<GameObject>, out group: Float, out cover: Float, out why: Int32) -> Bool {
+// `guest`: the puppet's player (its sight slot, TandemShots.SightOf).
+public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: ref<WeaponObject>, coefficient: Float, player: ref<GameObject>, guest: Uint32, out group: Float, out cover: Float, out why: Int32) -> Bool {
   let target = this.GetGameObject();
   let game = target.GetGame();
   let stats = GameInstance.GetStatsSystem(game);
@@ -1251,7 +1340,14 @@ public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: 
       return false;
     }
   }
-  let visibility = this.GetVisibilityCoefficient(weaponOwner, weapon, target, coefficient);
+  // Vanilla's GetVisibilityCoefficient on the line of sight a puppet has:
+  // the engine keeps no senses trace of a target no player controls, and
+  // the NPC's own sight of the puppet stands in (TandemShots.SightOf).
+  let read = false;
+  let engine = 0.0;
+  let seen = false;
+  let sight = TandemShots.SightOf(weaponOwner, target, guest, read, engine, seen) * coefficient;
+  let visibility = this.TandemVisibilityOf(weapon, sight);
   if coefficient > 0.0 && visibility <= 0.0 {
     why = 2;
     return false;
@@ -1299,3 +1395,54 @@ public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: 
   this.InsertRecentHitter(weaponOwner);
   return true;
 }
+
+// Vanilla's GetVisibilityCoefficient (final.reds 2.51:158504) on a line of
+// sight given: 0 for none, else its weapon type's curve.
+// script logic: vanilla's own table of curves by weapon type, as it is
+@addMethod(TargetShootComponent)
+public final func TandemVisibilityOf(weapon: ref<WeaponObject>, sight: Float) -> Float {
+  if sight == 0.0 {
+    return 0.0;
+  }
+  switch RPGManager.GetItemType(weapon.GetItemID()) {
+    case gamedataItemType.Wea_AssaultRifle:
+      return this.GetVisibilityCoefficientFromCurve(n"assault_rifle_visibility_coefficient", sight);
+    case gamedataItemType.Wea_ShotgunDual:
+      return this.GetVisibilityCoefficientFromCurve(n"dual_shotgun_visibility_coefficient", sight);
+    case gamedataItemType.Wea_Handgun:
+      return this.GetVisibilityCoefficientFromCurve(n"handgun_visibility_coefficient", sight);
+    case gamedataItemType.Wea_HeavyMachineGun:
+      return this.GetVisibilityCoefficientFromCurve(n"hmg_visibility_coefficient", sight);
+    case gamedataItemType.Wea_LightMachineGun:
+      return this.GetVisibilityCoefficientFromCurve(n"lmg_visibility_coefficient", sight);
+    case gamedataItemType.Wea_PrecisionRifle:
+      return this.GetVisibilityCoefficientFromCurve(n"precision_rifle_visibility_coefficient", sight);
+    case gamedataItemType.Wea_Revolver:
+      return this.GetVisibilityCoefficientFromCurve(n"revolver_visibility_coefficient", sight);
+    case gamedataItemType.Wea_Shotgun:
+      return this.GetVisibilityCoefficientFromCurve(n"shotgun_visibility_coefficient", sight);
+    case gamedataItemType.Wea_SubmachineGun:
+      return this.GetVisibilityCoefficientFromCurve(n"smg_visibility_coefficient", sight);
+    case gamedataItemType.Wea_SniperRifle:
+      return this.GetVisibilityCoefficientFromCurve(n"sniper_rifle_visibility_coefficient", sight);
+    default:
+      return this.GetVisibilityCoefficientFromCurve(n"assault_rifle_visibility_coefficient", sight);
+  }
+}
+
+// The NPC's own sight of each remote V's puppet (index player - 1), for
+// its shots at them (TandemShots.SightOf): since when it has seen it (-1
+// not now, combat::PuppetSeenSince) and when it last did, on the sim
+// clock. Sized and written each round we share the NPC (TandemShots.Look,
+// the tick), read by AIWeapon.Fire's job threads.
+@addField(ScriptedPuppet)
+public let tandemSeenSince: array<Float>;
+
+@addField(ScriptedPuppet)
+public let tandemSeenLast: array<Float>;
+
+// A proxy making the grab its owner handed us (Shots.reds Grab), for the
+// length of that call: the one grab of a proxy that Threats.reds lets start
+// (combat::RefusesProxyGrab).
+@addField(ScriptedPuppet)
+public let tandemGrabHanded: Bool;

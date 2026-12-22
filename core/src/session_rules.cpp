@@ -1,5 +1,7 @@
 #include "tandem/session_rules.hpp"
 
+#include <algorithm>
+
 namespace tandem::sessionrules {
 bool JoinRefused(std::string_view detail) {
   return detail.starts_with("refused") || detail.starts_with("protocol version") ||
@@ -43,5 +45,21 @@ std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,
 
 bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt) {
   return you != 0 && now - sessionAt > (host ? kJoinNewsHostAfter : kJoinNewsAfter);
+}
+float StillFor(float before, float realStep, float worldStep, bool held) {
+  if (held || (realStep > 0.f && worldStep >= kStillRunning * realStep))
+    return 0.f;
+  return before + std::clamp(realStep, 0.f, kStillStepCap);
+}
+
+std::uint32_t StillNews(float before, float after) {
+  std::uint32_t news = 0;
+  if (before < kStillSayAfter && after >= kStillSayAfter)
+    news |= kStillSay;
+  if (before < kStillTellAfter && after >= kStillTellAfter)
+    news |= kStillTell;
+  if (before >= kStillSayAfter && after < kStillSayAfter)
+    news |= kStillRuns;
+  return news;
 }
 } // namespace tandem::sessionrules

@@ -259,7 +259,7 @@ public abstract class TandemCombat {
   // multiplier for a V as target is not applied
   // (ProcessPlayerIncomingDamageMultiplier) and the damage stays at most
   // the sender's (CapForwarded). Each unknown record is logged once a
-  // session (TandemNpcs.NoteStandIn).
+  // session with its stand-in (TandemNpcs.NoteStandIn).
   public static func AttackRecord(game: GameInstance, attack: TweakDBID, melee: Bool) -> ref<Attack_Record> {
     let record = TweakDBInterface.GetAttackRecord(attack);
     if IsDefined(record) {
@@ -376,13 +376,59 @@ public abstract class TandemCombat {
   // puppet there: boss-animals, boss-sasquatch), so the pair plays on our
   // game alone, our V and the proxy, and its blows are dealt here, as
   // vanilla deals them to its V (combat::KeepsProxyHit, research §13.206).
+  // Of a grab its owner decided (kShotAtLanded) only the grab itself is
+  // kept: the pair's blows are the owner's, sent as hits (Grabs.reds
+  // PairHit, combat::KeepsPairBlow).
   public static func PairedBlow(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
     let player = GetPlayer(game);
     if !IsDefined(player) {
       return false;
     }
     let onOurV = hitEvent.target == player;
-    return TandemCombatRules.KeepsProxyHit(onOurV, onOurV && TandemCombat.HeldInGrab(player, hitEvent));
+    let grabbed = onOurV && TandemCombat.HeldInGrab(player, hitEvent);
+    let shots = TandemShots.Of(game);
+    let grabs = IsDefined(shots) ? shots.Grabs() : null;
+    let decided = IsDefined(grabs) && grabs.Decided(TandemCombat.ProxyNpc(game, hitEvent.attackData.GetInstigator()));
+    return TandemCombatRules.KeepsPairBlow(onOurV, grabbed, TandemCombat.IsGrabAttack(hitEvent), decided);
+  }
+
+  // Guest: a hit its owner sent from an NPC whose grab it decided at us
+  // (a pair's blow, combat::PairBlow): held here, at most our V's health
+  // points left (`health`: a finisher's last blow kills anything, 261538
+  // points from Cerberus, boss-grab-owner 2026-12-21); the owner's pair
+  // holding our puppet but not our V here, nothing. Said in the hit's line
+  // ("" for any other hit).
+  public static func CapPairBlow(game: GameInstance, hitEvent: ref<gameHitEvent>, health: Float) -> String {
+    let npc = TandemCombat.ProxyNpc(game, hitEvent.attackData.GetInstigator());
+    let shots = TandemShots.Of(game);
+    let grabs = IsDefined(shots) ? shots.Grabs() : null;
+    if npc == 0u || !IsDefined(grabs) {
+      return "";
+    }
+    let held = grabs.Decided(npc);
+    let ownersPair = !held && grabs.OwnersPair(npc);
+    if !held && !ownersPair {
+      return "";
+    }
+    let had = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    let values = hitEvent.attackComputed.GetAttackValues();
+    hitEvent.attackComputed.SetAttackValues(TandemCombatRules.PairBlow(values, health, held, ownersPair));
+    let now = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
+    if !held {
+      return s" (npc \(npc)'s pair holds our puppet on its owner's game, not our V here: its blow of \(had) dropped)";
+    }
+    let capped = now < had - 0.01 ? s", \(had) capped to our V's health left" : "";
+    return s" (a paired grab's blow, sent by its owner\(capped))";
+  }
+
+  // Said with a paired grab's blow kept here (PairedBlow): whose grab it is.
+  public static func PairedBlowOf(game: GameInstance, hitEvent: ref<gameHitEvent>) -> String {
+    let shots = TandemShots.Of(game);
+    let grabs = IsDefined(shots) ? shots.Grabs() : null;
+    if IsDefined(grabs) && grabs.Decided(TandemCombat.ProxyNpc(game, hitEvent.attackData.GetInstigator())) {
+      return "its owner's grab, made by its proxy here as handed";
+    }
+    return "dealt by its proxy here: the owner's game holds no pair with our puppet";
   }
 
   // Guest: our V is in a proxy's paired grab for this hit of it
@@ -1222,7 +1268,7 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
       let had = TandemCombat.Health(game, hitEvent.target);
       wrappedMethod(hitEvent);
       let left = TandemCombat.Health(game, hitEvent.target);
-      TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(had) -> \(left) (a paired grab's blow, type \(EnumInt(hitEvent.attackData.GetAttackType())), dealt by its proxy here: the owner's game holds no pair with our puppet)");
+      TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(had) -> \(left) (a paired grab's blow, type \(EnumInt(hitEvent.attackData.GetAttackType())), \(TandemCombat.PairedBlowOf(game, hitEvent)))");
       return;
     }
     TandemCombat.DropProxyOwn(game, hitEvent);
@@ -1233,9 +1279,11 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
     let before = TandemCombat.Health(game, hitEvent.target);
     // Never more than the sender computed (a stand-in record's multipliers).
     TandemCombat.CapForwarded(game, hitEvent);
+    // A boss's pair's blow: what of it lands (combat::PairBlow).
+    let pair = TandemCombat.CapPairBlow(game, hitEvent, before);
     wrappedMethod(hitEvent);
     let after = TandemCombat.Health(game, hitEvent.target);
-    TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(before) -> \(after)");
+    TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(before) -> \(after)\(pair)");
     return;
   }
   // Our V's fire on a weak spot of a proxy (a boss's plate): it breaks on
@@ -1269,12 +1317,22 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
 }
 
 // A hit on a remote player's puppet: sent to that player's game when it is
-// ours to send, or our blast's share of it to a partner; but a boss's grab
-// of ours that found its capsule and that grab's blows, which that game
-// plays itself (Grabs.reds OwnsHit).
+// ours to send, or our blast's share of it to a partner; a boss's grab of
+// ours that found its capsule is that game's to make, its pair's blows ours
+// to send (Grabs.reds PairHit).
 @addMethod(DamageSystem)
 private final func TandemDealOnPuppet(game: GameInstance, victim: Uint32, hitEvent: ref<gameHitEvent>) -> Void {
-  if TandemGrabs.OwnsHit(game, hitEvent) {
+  let pair = TandemGrabs.PairHit(game, hitEvent);
+  if pair == 1 {
+    return;
+  }
+  if pair == 2 {
+    // A blow of a boss's pair of ours with that V's puppet: ours to decide,
+    // sent as any hit of ours (that V's game drops its proxy's own blows).
+    if TandemCombat.OursToSend(game, hitEvent) {
+      TandemCombat.SendPlayerHit(game, victim, hitEvent, this.GetArmorPenetrationValue(hitEvent.attackData.GetWeapon(), hitEvent));
+      TandemNative.LogDebug(s"grabs: our pair's blow on player \(victim)'s puppet sent to their game: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage");
+    }
     return;
   }
   if TandemCombat.OursToSend(game, hitEvent) && TandemCombat.ForwardsToPlayer(hitEvent, game) {

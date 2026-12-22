@@ -1070,7 +1070,10 @@ public:
   // rest only for the vehicles we run. Spawns and statuses are kept for late
   // joiners until the vehicle is gone; a spawn's position follows the
   // states. A guest's go through the host to the players linked with it.
-  void SendTrafficSpawn(const proto::TrafficSpawn &spawn);
+  // `racer`: a racer of ours or a car our V drives remotely, announced
+  // wherever it is (traffic::AnnouncedAnywhere, as a police car with its
+  // crew aboard).
+  void SendTrafficSpawn(const proto::TrafficSpawn &spawn, bool racer = false);
   void SendTrafficStates(proto::TrafficStates states);
   void SendTrafficGone(const proto::TrafficGone &gone);
   void SendTrafficStatus(const proto::TrafficStatus &status);
@@ -1224,6 +1227,16 @@ public:
   // Host: words about props passed on no further (another game spoke for
   // the prop, or the sender does not run its area), pushes too old.
   std::uint64_t PropsRefused() const { return m_propsRefused; }
+  // Host: the other games' moving props and rests refused, by why
+  // (props::Claimed), and their rests that changed nothing in the record:
+  // each a word their game spoke that ours never shows.
+  struct PropWordsRefused {
+    std::uint64_t statesOther{}, statesArea{}, restsOther{}, restsArea{}, restsSame{};
+    std::uint64_t Total() const {
+      return statesOther + statesArea + restsOther + restsArea + restsSame;
+    }
+  };
+  const PropWordsRefused &PropWordsRefusedBy() const { return m_propWordsRefused; }
   // Host: who holds a turret now (kNoPlayer: nobody); claims refused so far.
   proto::PlayerId TurretHolder(std::uint64_t entity) const;
   std::uint64_t TurretsRefused() const { return m_turretHolds.Refused(); }
@@ -1403,6 +1416,8 @@ public:
   // Metres between two players' Vs as last heard (ours as last sent); below
   // 0 while either is not known.
   float PlayersApart(proto::PlayerId a, proto::PlayerId b) const;
+  // Where every player's V is as last heard (ours as last sent).
+  const regions::Places &Places() const { return m_places; }
   // The game that runs the world around `player`: its new NPCs, its crowd,
   // its traffic and police (docs/architecture/traffic.md, "Who owns an
   // area"; the rule is regions::AreaOwner). A player's own game, unless its V
@@ -1438,6 +1453,9 @@ public:
   std::uint64_t HostNowUs() const;
   // The same on net::PeekNowUs (a referee's, a recorder's: no reading taken).
   std::uint64_t PeekHostNowUs() const;
+  // The game's "now" stamps stamped again as they went (clock::Stale: made
+  // before this session's clock was known, or with another session's).
+  std::uint64_t Restamped() const { return m_restamped; }
   // Guest: the floors of our NPC and vehicle ids our Welcome said (the
   // highest counters the session's record held under our player id): the
   // plugin's counters start past them (regions::SeedCounter).
@@ -1468,6 +1486,11 @@ public:
   bool IsHost() const { return m_session->IsHost(); }
   bool IsJoined() const { return m_you != proto::kNoPlayer; }
   proto::PlayerId You() const { return m_you; }
+  // The NPC domain's digest as `self` sees it (DigestFor's: the NPCs and the
+  // shared vehicles; `count`, the NPCs) and, for diagnostics (tandem-peer
+  // trace-digests), each value it hashes, in order (consistency::Trail).
+  std::uint32_t NpcDomainDigest(proto::PlayerId self, std::uint16_t &count) const;
+  std::vector<std::string> NpcDomainTrail(proto::PlayerId self) const;
   proto::PlayerId HostPlayer() const { return m_host; } // kNoPlayer until welcomed
   const std::map<proto::PlayerId, proto::PlayerInfo> &Players() const { return m_players; }
   // The host's story as our record has it, whole (story::Record::ForJoiner):
@@ -1940,6 +1963,11 @@ private:
   std::uint64_t m_offsetSinceUs{};
   std::int64_t OffsetAt(std::uint64_t nowUs) const;
   void SetClockOffset(std::int64_t offsetUs, bool jump);
+  // The host time this session's clock is known from (a host: its start; a
+  // guest: its Welcome), and a game's "now" stamp checked against it.
+  std::uint64_t m_clockSinceUs{};
+  std::uint64_t m_restamped{};
+  std::uint64_t SessionStamp(std::uint64_t stampUs);
   std::uint64_t m_bestRttUs{UINT64_MAX};
   std::uint64_t m_lastPingUs{};
   std::uint32_t m_seq{};
@@ -2416,6 +2444,9 @@ private:
   // guest: as the host said them).
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlaced;
   std::map<proto::NpcId, proto::NpcPlaced> m_npcPlacedEarly;
+  // Another NPC still shared carries that entity, run or announced by our
+  // game (regions::PlacedHolder): ours is never said placed under it.
+  bool PlacedTaken(const proto::NpcPlaced &placed) const;
   ledger::Deaths m_deaths;
   // A ledger death's body at rest (DeathPose), by its entity; the host's
   // map of the NPCs whose deaths it recorded to their entities.
@@ -2581,6 +2612,7 @@ private:
   props::Speakers m_propSpeakers;
   props::Record m_propRecord;
   std::uint64_t m_propsRefused{};
+  PropWordsRefused m_propWordsRefused;
   // Guest: the props whose owner's world has no body of them (its refusal of
   // our push): ours to say without our area.
   std::set<props::Key> m_propsGiven;

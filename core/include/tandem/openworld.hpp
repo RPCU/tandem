@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <span>
 #include <string_view>
@@ -106,19 +107,35 @@ std::uint8_t Wanted(bool doneThere, std::uint8_t own);
 enum class Lead : std::uint8_t { Run = 0, Wait = 1, Mirror = 2 };
 Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t host);
 
-// Whether a guest's own world leads where its V stands at this moment, for
-// what starts there now: a side character's conversation, as the freeze
-// decides its node (plugin engine/quests.cpp). LeadOf, read by the script
-// each 3 s, lags a move: a guest teleported beside the host still led for
-// seconds and Viktor's dialogue started for it there (pair-listen-guest,
-// pair-listen-host, pair-listen-vendor, 2026-12-06). So, from the regions as
-// the net thread last heard them: `leader` our group's (0: not known),
-// `holds` we hold our region, `hostApart` metres from our V to the host's
-// (below 0: not known). Ours only when we lead and either hold our region or
-// stand at least regions::kLinkIn from the host's V (nearer, the regions
-// have not caught up with a move yet: they will link us under the host).
-// Unknown, the host's.
-bool OwnLeadsNow(std::uint32_t leader, std::uint32_t you, bool holds, float hostApart);
+// Whose world leads where a guest's V stands at this moment, for a side
+// character's conversation whose node is met now (plugin engine/quests.cpp):
+// decided there and then, never put off (a wake of the gates before it is
+// one per change of their condition: one refused is lost, and a scene node
+// given back later plays without its talk choices: story.md §13.247).
+// LeadOf, read by the script each 3 s, lags a move: a guest teleported
+// beside the host still led for seconds and Viktor's dialogue started for
+// it there (pair-listen-host, 2026-12-06); after a teleport apart, the
+// script still said the host's for 13 s (pair-vendors-apart, 2026-12-22).
+// And the regions read our V where its body was held, 915 m from where it
+// landed beside the host (a join's arrival, pair-listen-vendor 2026-12-21).
+// So from places, not words:
+// - `here`: where our V stands (elsewhere::Tracker::Here: a move's
+//   destination from the moment it is said, then each sample's);
+// - `host`: the host's V as last heard (nullopt: not heard yet);
+// - `others`: every other V as last heard, the host's included;
+// - `leader`, `holds`: our group's leader and whether we hold our region,
+//   from the regions as the net thread last heard them.
+// The host's within regions::kLinkIn of its V (the regions link us under
+// it, or will); ours where no other V is within regions::kLinkOut (the
+// regions part us, or will); between the two, the link as it stands (ours
+// when we lead). Holding our region (a quest of ours runs here): ours, by
+// the host too. No session yet (`you` 0) or the host's V not heard: the
+// host's. `here` not known (on its way to a fast travel's node, nothing
+// sampled since): NotKnown, which a conversation takes as the host's.
+enum class Starts : std::uint8_t { Ours = 0, Host = 1, NotKnown = 2 };
+Starts ConversationLeadOf(std::uint32_t leader, std::uint32_t you, bool holds,
+                          std::optional<proto::Vec3> here, std::optional<proto::Vec3> host,
+                          std::span<const proto::Vec3> others);
 
 // An activity the host's world finished is ours too when its pins showed on
 // ours (Mirror) and our V was within story::kNearMetres of the host's (the

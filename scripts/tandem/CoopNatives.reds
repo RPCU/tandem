@@ -33,6 +33,13 @@ public native class TandemSessionRules extends IScriptable {
   // A player who joins is news (after our first 3 s in the session; a
   // host's after its first half second: not the welcome told again).
   public static native func JoinNews(you: Uint32, host: Bool, now: Float, sessionAt: Float) -> Bool
+  // Our world standing still while we tick (not behind a loading screen or
+  // a menu: `held`): how long it has stood, in real seconds, after a tick
+  // whose clocks went `realStep` and `worldStep`; what the step from
+  // `before` to `after` says, as bits: 1 log it, 2 tell the player, 4 it
+  // runs again.
+  public static native func StillFor(before: Float, realStep: Float, worldStep: Float, held: Bool) -> Float
+  public static native func StillNews(before: Float, after: Float) -> Int32
   // A sentence the plugin built in English (why a join was refused, how two
   // installations differ, why co-op is off): its key in Text.reds ("": not
   // one we know), and the parts its translation shows (0, 1).

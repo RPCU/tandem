@@ -31,6 +31,9 @@
 #                              allowed, or on an expected one that is missing
 #   tools/game.sh shot NAME    screenshot to .cache/shots/NAME.png
 #   tools/game.sh key CODE...  press keys (Linux input codes: 57 Space, 28 Enter, 1 Esc)
+#   tools/game.sh wheel up|down [N]  turn the mouse wheel N notches (1): the
+#                              game's ChoiceScrollUp/Down, a dialogue hub's
+#                              cursor (an instance only: its own X display)
 #   tools/game.sh hold SECONDS CODE...  hold keys down together, then release
 #                              (physical key codes; anya is AZERTY: 31 walked back,
 #                              46 crouched, 17 opened the radio menu)
@@ -214,6 +217,26 @@ keys() {
   fi
   for code in "$@"; do args+=("$code:1" "$code:0"); done
   remote "YDOTOOL_SOCKET=/run/ydotoold/socket ydotool key ${args[*]}"
+}
+
+# The mouse wheel (X buttons 4 up, 5 down), N notches 0.3 s apart: a
+# dialogue hub's cursor moves one option per notch (ChoiceScrollUp/Down).
+# An instance only (tests run there); the Steam game's ydotool is not wired.
+wheel() {
+  local button
+  case ${1:-} in
+  up) button=4 ;;
+  down) button=5 ;;
+  *)
+    echo "wheel up|down [N]" >&2
+    return 2
+    ;;
+  esac
+  if [ "$instance" = main ]; then
+    echo "wheel: an instance only (TANDEM_INSTANCE)" >&2
+    return 2
+  fi
+  tools/instance.sh xdo "$instance" click --repeat "${2:-1}" --delay 300 "$button" >/dev/null
 }
 
 # The newest tandem log, then wait until it shows a line matching $1 (ERE),
@@ -1003,9 +1026,14 @@ role() {
     exit 1
     ;;
   esac
-  # Extra keys for a test (ensure ROLE KEY=VALUE...): one per line.
+  # Extra keys for a test (ensure ROLE KEY=VALUE...): one per line. A value
+  # may hold spaces (an `exception` line): the keys come one per line, never
+  # split at spaces (story-exception-stale's line was cut to its first word,
+  # 2026-12-21).
   local extra
-  for extra in ${ini_extra:-}; do text+="${extra%%=*} = ${extra#*=}"$'\n'; done
+  while IFS= read -r extra; do
+    [ -z "$extra" ] || text+="${extra%%=*} = ${extra#*=}"$'\n'
+  done <<<"${ini_extra:-}"
   printf '%s' "$text" | remote "[ -e '$ini.player' ] || cp '$ini' '$ini.player'; cat > '$ini'"
   echo "role: ${text%%$'\n'*}"
 }
@@ -1013,6 +1041,30 @@ role() {
 # What is deployed: a hash of the DLL, scripts, tweaks and the exception file
 # (read at the plugin's load) (local side).
 stamp() { cat build/windows/plugin/tandem.dll scripts/tandem/*.reds tweaks/tandem/*.tweak dist/exceptions.txt | sha256sum | cut -c1-16; }
+
+# The running game loaded the DLL that is deployed now: its log's
+# "tandem BUILD loaded" names a build the deployed tandem.dll holds (its
+# build string, NUL-ended). A DLL put into a running instance by hand
+# (tools/remote.sh, tools/build.sh) is not loaded until a restart, and the
+# stamps said nothing changed: pilot-street ran on 0a54512 after a
+# ca970c8f build (2026-12-21). No such line (a log cut short): as loaded.
+dll_loaded() {
+  local loaded
+  loaded=$(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); \
+    [ -n \"\$f\" ] && sed -n 's/.*\] tandem \([^ ]*\) loaded (protocol.*/\1/p' \"\$f\" | head -1" || true)
+  loaded=${loaded%$'\r'}
+  [ -n "$loaded" ] || return 0
+  # Its printable runs, one a line (NUL ends the build string): one that
+  # ends with the build, nothing of a build's own characters before it.
+  if remote "LC_ALL=C tr -c '\\40-\\176' '\\n' < '$dir/red4ext/plugins/tandem/tandem.dll' | grep -F -- '$loaded' || true" |
+    awk -v b="$loaded" 'length($0) >= length(b) && substr($0, length($0) - length(b) + 1) == b &&
+      (length($0) == length(b) || substr($0, length($0) - length(b), 1) !~ /[0-9A-Za-z.+_-]/) { f = 1 }
+      END { exit !f }'; then
+    return 0
+  fi
+  echo "game: it runs tandem $loaded, the deployed tandem.dll is another build: restarting"
+  return 1
+}
 
 # A running game with this build and this role, restarting only when needed:
 #   ensure host|join  deploy if the build changed; reload scripts when only
@@ -1023,12 +1075,13 @@ stamp() { cat build/windows/plugin/tandem.dll scripts/tandem/*.reds tweaks/tande
 ensure() {
   local role_name=$1 want started now
   shift
-  ini_extra="$*"
+  # One key a line (role: a value may hold spaces).
+  ini_extra=$(printf '%s\n' "$@")
   # Golden traces (TANDEM_GOLDEN=1, docs/architecture/recordings.md): a key
   # of its own, so the game restarts into it and out of it.
-  [ "${TANDEM_GOLDEN:-0}" = 0 ] || ini_extra="${ini_extra:+$ini_extra }golden=on"
+  [ "${TANDEM_GOLDEN:-0}" = 0 ] || ini_extra="${ini_extra:+$ini_extra$'\n'}golden=on"
   # The role and its extra keys, as one word.
-  want="$role_name${ini_extra:+,${ini_extra// /,}}"
+  want="$role_name${ini_extra:+,${ini_extra//$'\n'/,}}"
   now=$(stamp)
   started=$(remote "cat '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" || true)
   local current_role
@@ -1044,14 +1097,14 @@ ensure() {
     role "$role_name" >/dev/null
     [ -z "$restart_for_port" ] || started=''
   fi
-  if [ "$started" = "$now $want" ] && running && healthy; then
+  if [ "$started" = "$now $want" ] && running && healthy && dll_loaded; then
     echo "game: running this build as $want"
     return
   fi
   # Only scripts changed, same DLL, tweaks and role: hot reload.
   local dll
   dll=$(sha256sum build/windows/plugin/tandem.dll | cut -c1-16)
-  if running && healthy && [ "${started#* }" = "$want" ] &&
+  if running && healthy && dll_loaded && [ "${started#* }" = "$want" ] &&
     [ "$(remote "cat '$dir/red4ext/plugins/tandem/.started-dll' 2>/dev/null" || true)" = "$dll" ] &&
     [ "$(remote "cat '$dir/red4ext/plugins/tandem/.started-tweaks' 2>/dev/null" || true)" = "$(cat tweaks/tandem/*.tweak | sha256sum | cut -c1-16)" ]; then
     deploy
@@ -1090,7 +1143,13 @@ test_reset() {
 # A dialogue's choices on screen after the reset (the save may load on a
 # call that waits for one, its quest holding the save and a holocall up):
 # ChoiceApply (F, key code 33, the same on AZERTY) picks the first option,
-# until none is up, 6 at most. In memory only: the tests write no save.
+# until none is up, 20 at most. In memory only: the tests write no save.
+# A pick that opened a menu (a vendor's, a ripperdoc's) is closed with
+# Escape and the reset fails: the world stands still under a menu, and
+# Viktor's first option, his ripperdoc's, opened again at each pick kept a
+# partner paused through its next join (pair-listen-romance, 2026-12-21).
+# Still up after 20 picks: failed too (a hub whose first option leads back
+# to it).
 skip_choices() {
   local i before n answer
   for i in $(seq 1 20); do
@@ -1101,6 +1160,21 @@ skip_choices() {
       grep -o 'test choice: .*' \"\$f\" | tail -1; exit 0; fi; sleep 0.1; done; echo 'test choice: 0 hub(s) up, no call'") ||
       answer='test choice: 0 hub(s) up, no call'
     n=$(echo "$answer" | grep -o '[0-9]*' | head -1)
+    if [[ $answer == *', a menu open'* ]]; then
+      # Escape only for a menu `test choice` saw, once; then asked again.
+      keys 1
+      sleep 1
+      local after
+      cmd test choice >/dev/null
+      sleep 1
+      after=$(remote "cd '$dir'; grep -o 'test choice: .*' \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\" | tail -1" || true)
+      if [[ $after == *', a menu open'* ]]; then
+        echo "test reset: failed (a menu is open over the world after $((i - 1)) pick(s): still open after Escape)" >&2
+      else
+        echo "test reset: failed (a menu was open over the world after $((i - 1)) pick(s): closed with Escape)" >&2
+      fi
+      return 1
+    fi
     if [ "${n:-0}" -gt 0 ]; then
       echo "test reset: a dialogue choice is up: ChoiceApply ($i)"
       keys 33
@@ -1111,6 +1185,8 @@ skip_choices() {
     fi
     sleep 3
   done
+  echo "test reset: failed (a dialogue choice still up after 20 picks)" >&2
+  return 1
 }
 
 # TANDEM_PREBUILT=1: install the DLL already in build/ (tools/remote.sh
@@ -1174,6 +1250,10 @@ key)
 hold)
   shift
   hold "$@"
+  ;;
+wheel)
+  shift
+  wheel "$@"
   ;;
 log) log "${2:-}" ;;
 bt) bt ;;

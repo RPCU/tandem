@@ -137,6 +137,10 @@ public native class TandemObjects extends IScriptable {
   // 1 tell its owner, 2 put it back, 3 drop it (props::KickStep). `since`:
   // seconds since the tell when told, else since the touch.
   public static native func KickStep(told: Bool, moved: Float, since: Float) -> Int32
+  // One of ours this tick: 0 moving, 1 at rest, 2 settled, 3 followed too
+  // long (props::FollowOf). Seconds since it last moved 1 cm, since it last
+  // moved 10 cm, since it was first followed.
+  public static native func PropFollow(still: Float, settling: Float, followed: Float) -> Int32
   // A touch on our instance of a prop another game runs, `since` seconds
   // after our put back of it: true, told; false, its settling after our put
   // back (props::TouchAfterPutBack: our V's own touch is always told).
@@ -161,6 +165,9 @@ public native class TandemObjects extends IScriptable {
   public static native func PropPut(entity: EntityID, part: Int32, rest: Vector4, gone: Bool) -> Void
   // The body's own velocity, by its RTTI setter. False: not there.
   public static native func SetBodyVelocity(body: ref<IScriptable>, velocity: Vector4) -> Bool
+  // The body asleep where it lies, by its RTTI setter; never a kinematic
+  // one. False: not there.
+  public static native func SetBodySleeping(body: ref<IScriptable>) -> Bool
   // Piece `piece` of a destruction component (the whole before its
   // fracture, its pieces after; null: no such piece, or `node props` off).
   public static native func PieceBody(component: ref<IScriptable>, piece: Int32) -> ref<IScriptable>
@@ -187,10 +194,17 @@ public native class TandemObjects extends IScriptable {
   // others are told (not the echo of a break we replayed).
   public static native func NodeBroke(node: EntityID, part: Int32, position: Vector4) -> Bool
   // A world node's body held to another game's word touches nothing
-  // (true: once it is kinematic), or has its node's own collisions again
-  // (false: while it still is). False: no world node's body by that name,
-  // or no filter of its node's to put back (left as it is, colliding).
+  // (true: once it is kinematic), or has its own collisions again (false:
+  // while it still is: the filter it had before, else its node's). False:
+  // no world node's body by that name, or no filter of its own or its
+  // node's to put back (left as it is, colliding).
   public static native func NodeHold(node: EntityID, part: Int32, held: Bool) -> Bool
+  // Why the latest NodeHold that returned false did: the step that failed.
+  public static native func NodeHoldWhy() -> String
+  // A body NodeHold held with no shape, read again once a second at most:
+  // 1 its shapes came and are zeroed, -1 they came unread (colliding, why in
+  // NodeHoldWhy), 0 nothing done.
+  public static native func NodeRecheck(node: EntityID, part: Int32) -> Int32
   // A world node's body given back dynamic sleeps where it was put; never a
   // kinematic one (PhysX sleeps dynamic bodies only). False: no world
   // node's body by that name.

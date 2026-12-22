@@ -79,11 +79,7 @@ int Nibble(char c) {
 }
 
 // The function behind a jump stub (a lone jmp rel32).
-std::uintptr_t Follow(std::uintptr_t entry) {
-  for (int i = 0; i < 4 && entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9; ++i)
-    entry += 5 + *reinterpret_cast<const std::int32_t *>(entry + 1);
-  return entry;
-}
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry); }
 
 bool CodeMatches(const Code &code) {
   const auto base = Follow(FindAddress(kFeature, code.what, code.hash));

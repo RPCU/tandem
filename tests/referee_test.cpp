@@ -369,6 +369,17 @@ TEST_CASE("referee: a game back under its old id before its link timed out count
   CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 
+TEST_CASE("referee: a game back under its old id counts from 1 for one that never heard it join") {
+  // sim-fuzz --players 4, seed 5011 (--players 3, seed 4012): we joined
+  // after its join epochs; it vanished and took its place back.
+  auto guest = Guest();
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, kSecond);
+  guest.Received(1, proto::Epoch{.player = 3, .epoch = 1, .reason = proto::kEpochJoin},
+                 2 * kSecond);
+  guest.Received(1, proto::Cue{.player = 3, .seq = 1, .kind = proto::CueKind::Trace}, 3 * kSecond);
+  CHECK(Rules(guest).empty());
+}
+
 TEST_CASE("referee: a network is breached once while the record says so") {
   auto guest = Guest();
   const proto::Breach first{.player = 3, .entity = 0xacce, .cls = 7, .flags = proto::kBreachApply};
@@ -1054,16 +1065,20 @@ TEST_CASE("referee: a turret's refusal is the host's, for a claim of ours; a ref
   auto host = Host();
   host.Received(2, proto::TurretBusy{.entity = 7, .holder = 3}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
-  // Refused twice (it let go late): fine. Refused a third time in a row, it
-  // never let go.
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, kSecond);
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 2 * kSecond);
+  // Refused again and again within a reliable message's lag (5 s: our
+  // refusal may still be on its way): fine. Still claimed past it, its game
+  // never let go; said once.
+  for (std::uint64_t s = 1; s <= 6; ++s)
+    host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, s * kSecond);
   CHECK(Rules(host).empty());
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 3 * kSecond);
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 7 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.turret-taken"});
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 8 * kSecond);
+  CHECK(Rules(host).empty());
   // A claim again after a pause is a new one.
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 10 * kSecond);
-  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 11 * kSecond);
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 15 * kSecond);
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 16 * kSecond);
+  host.Sent(2, proto::TurretBusy{.entity = 7, .holder = 3}, 17 * kSecond);
   CHECK(Rules(host).empty());
 }
 
@@ -1504,6 +1519,8 @@ TEST_CASE("referee: epochs") {
             proto::Epoch{.player = 1, .epoch = 2, .seenHost = 2, .reason = proto::kEpochFastTravel},
             kSecond);
   host.Received(2, proto::Epoch{.epoch = 1, .seenHost = 2}, kSecond + 1000);
+  host.Received(3, proto::PlayerState{.seq = 1}, 9 * kSecond + kSecond / 2,
+                9 * kSecond + kSecond / 2);
   host.Tick(10 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"epoch.unacknowledged"});
   CHECK(host.Counts().at("epoch.unacknowledged") == 1); // player 3 only
@@ -1518,6 +1535,23 @@ TEST_CASE("referee: epochs") {
   guest.Received(1, proto::Epoch{.player = 1, .epoch = 3}, kSecond);
   guest.Received(1, proto::Digest{.epoch = 2}, kSecond);
   CHECK(Broke(guest, "epoch.backwards"));
+}
+
+TEST_CASE("referee: a game whose link died as we rebuilt owes no word of our epoch") {
+  // sim-fuzz --players 4, seed 7019: nothing heard of a guest since just
+  // before our epoch, its leave seen 8 s later.
+  auto host = Host();
+  host.Received(3, proto::PlayerState{.seq = 1}, kSecond - 1000, kSecond - 1000);
+  host.Sent(0,
+            proto::Epoch{.player = 1, .epoch = 2, .seenHost = 2, .reason = proto::kEpochFastTravel},
+            kSecond);
+  host.Received(2, proto::Epoch{.epoch = 1, .seenHost = 2}, kSecond + 1000);
+  host.Tick(10 * kSecond);
+  CHECK(Rules(host).empty());
+  // Talking again and still silent about it: told.
+  host.Received(3, proto::PlayerState{.seq = 2}, 11 * kSecond, 11 * kSecond);
+  host.Tick(11 * kSecond + 1000);
+  CHECK(Rules(host) == std::vector<std::string>{"epoch.unacknowledged"});
 }
 
 TEST_CASE("referee: rates, sizes and values") {
@@ -2928,18 +2962,19 @@ TEST_CASE("referee: a player's view goes only to those looking through its optic
         .camera = {.play = 1, .seq = ++seq, .position = {1.f, 2.f, 3.f}, .fov = 70.f}};
   };
   // Nobody's eyes asked: a view is not ours to see.
-  guest.Received(1, view(3), 4 * kSecond);
+  guest.Received(1, view(3), 6 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"optics.unwatched"});
   proto::Activity looks{.player = 2,
                         .kind = proto::ActivityKind::Remote,
                         .device = 3,
                         .entry = static_cast<std::uint32_t>(proto::RemoteSort::Optics)};
-  guest.Sent(1, looks, 5 * kSecond);
-  guest.Received(1, view(3), 5 * kSecond + 100'000);
+  guest.Sent(1, looks, 6 * kSecond);
+  guest.Received(1, view(3), 6 * kSecond + 100'000);
   CHECK(Rules(guest).empty());
-  // Another player's eyes than those asked, once settled.
+  // Another player's eyes than those asked: in flight while our Activity may
+  // still be on its way (a reliable message's lag), not once settled.
   guest.Received(1, view(1), 8 * kSecond);
-  CHECK(Rules(guest) == std::vector<std::string>{"optics.unwatched"});
+  CHECK(Rules(guest).empty());
   // It stops consenting: a later view may not come.
   guest.Received(1, proto::Link{.player = 3, .revision = 2, .mode = proto::LinkMode::Off},
                  8 * kSecond);
@@ -2947,12 +2982,14 @@ TEST_CASE("referee: a player's view goes only to those looking through its optic
   CHECK(Rules(guest).empty());
   guest.Received(1, view(3), 11 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-linked"});
+  guest.Received(1, view(1), 12 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"optics.unwatched"});
   // Our own eyes back, a view of no camera.
-  guest.Received(1, view(2), 11 * kSecond);
+  guest.Received(1, view(2), 12 * kSecond);
   CHECK(Broke(guest, "authority.own-state-back"));
   auto bad = view(3);
   bad.camera.fov = 0.f;
-  guest.Received(1, bad, 11 * kSecond);
+  guest.Received(1, bad, 12 * kSecond);
   CHECK(Broke(guest, "value.range"));
 }
 

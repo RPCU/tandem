@@ -4,7 +4,8 @@
 // session. Commands (tools/game.sh cmd …), from Scenes.reds:
 //   story scene play PATH [ENTRY]   create under a new owner of ours, prepare, start
 //   story scene play again          the same resource and owner: must be refused
-//   story scene play stop           the end request for our last play
+//   story scene play stop           the end request for our last play (a shop's
+//                                   screen closed first; its clock pauses given back)
 //   story scene play state          our V and each actor cast since the play: in a scene?
 //   story scene play info PATH      the resource's entry points, actors, plans
 //   story scene play cast on|off    the actor dispatcher and bind, logged
@@ -15,6 +16,15 @@ public abstract class TandemSceneTest {
   public static func Command(game: GameInstance, command: String) -> Void {
     let args = StrAfterFirst(command, "story scene play ");
     if Equals(args, "stop") {
+      // A shop's screen the scene opened (Viktor's ripperdoc), closed first
+      // as the player closes it: its stop of the world (VendorStash 0) is
+      // given back only by its own close. Left up, the stop and a teleport
+      // took it from view without that close, and the guest's world stood
+      // still for minutes (pair-listen-guest 2026-12-22; time.md §13.442).
+      let vendors = TandemVendors.Of(game);
+      if IsDefined(vendors) && vendors.CloseScreen() {
+        TandemNative.Log("scene play: its shop's screen closed first, as the player closes it");
+      }
       TandemNative.Log(TandemStory.SceneStop());
     } else if Equals(args, "again") {
       TandemNative.Log(TandemStory.ScenePlay("", "", true));

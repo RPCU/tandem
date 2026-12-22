@@ -119,6 +119,9 @@ public class TandemTime {
   private let m_selfFactor: Float;
   private let m_selfEntity: Bool;
   private let m_selfChecked: Bool;
+  // The fallback said this session (SessionStarted clears it): the check
+  // runs once a game, the lesser path is taken in every session after it.
+  private let m_selfEntitySaid: Bool;
   // Measured for the partner's side (time report): how long our scanner's
   // bubbles ran, and how long our V was slowed by the others' bubbles (by a
   // scanner's alone, too).
@@ -468,6 +471,34 @@ public class TandemTime {
     }
   }
 
+  // Our world stood still 5 s in the session with no menu over it
+  // (System.reds WatchStill) while a shop's screen's stop is on (VendorStash
+  // 0, the world's and our V's: the shop's, the ripperdoc's, the stash's, the
+  // wardrobe's and the mirror's screens set it as they open and unset it as
+  // they close, every one a full-screen menu). Its screen left our view
+  // without its close: pair-listen-guest 2026-12-22, a ripperdoc's screen up
+  // when its scene was stopped and our V teleported, its controller never
+  // uninitialized (the thread probe: OnInitialize×1, no OnUninitialize), the
+  // guest's world still from then on, through two more sessions, until a
+  // restart (research time.md §13.442). Given back as the screen's close
+  // does: that close if one is still bound, the stop unset; said.
+  public static func GiveBackMenuStop(game: GameInstance) -> Void {
+    let times = GameInstance.GetTimeSystem(game);
+    if !times.IsTimeDilationActive(n"VendorStash") {
+      return;
+    }
+    // Our own test's stash (`time menu stash`): its own end unsets it.
+    let time = TandemTime.Of(game);
+    if IsDefined(time) && Equals(time.m_menuName, "stash") {
+      return;
+    }
+    let vendors = TandemVendors.Of(game);
+    let closed = IsDefined(vendors) && vendors.CloseScreen();
+    times.UnsetTimeDilation(n"VendorStash", n"None");
+    times.UnsetTimeDilationOnLocalPlayerZero(n"VendorStash", n"None");
+    TandemDegraded.Fallback("menu stop left", s"a shop's screen out of view still stopped our world (VendorStash): \(closed ? "its close asked, " : "")its stop unset by hand");
+  }
+
   // Our world runs slowed now: a dilation is active and its factor is one.
   private static func Dilated(times: ref<TimeSystem>) -> Bool {
     if !times.IsTimeDilationActive() {
@@ -716,9 +747,12 @@ public class TandemTime {
           times.UnsetTimeDilationOnLocalPlayerZero(n"tandemBubble", n"None");
           this.m_selfEntity = true;
           TandemNative.Log("time: the player's own factor counts as an active dilation: our V is slowed as an entity instead");
-          TandemDegraded.Fallback("v slowed as entity", "the player's own factor counts as an active dilation: our V is slowed as an entity");
         }
       }
+    }
+    if this.m_selfEntity && !this.m_selfEntitySaid {
+      this.m_selfEntitySaid = true;
+      TandemDegraded.Fallback("v slowed as entity", "the player's own factor counts as an active dilation: our V is slowed as an entity");
     }
     if this.m_selfEntity {
       let body = player as gamePuppet;
@@ -1073,6 +1107,11 @@ public class TandemTime {
 
   public func Shots() -> ref<TandemShots> {
     return this.m_shots;
+  }
+
+  // A session started: the lesser path's fallback is said again in it.
+  public func SessionStarted() -> Void {
+    this.m_selfEntitySaid = false;
   }
 
   public func End() -> Void {

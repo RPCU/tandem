@@ -120,6 +120,10 @@ public native class TandemActivity extends IScriptable {
   // Our V plays its half of a pair with an NPC (flag 8: a boss's grab of
   // it, a takedown): core activity::Paired.
   public static native func Paired(inSpot: Bool, playingSync: Bool, tier: Int32, wasPaired: Bool, sameSpot: Bool) -> Bool;
+  // A seat is no workspot activity, said or shown: core
+  // activity::WorkspotActivity, PlacedByActivity.
+  public static native func WorkspotActivity(inWorkspot: Bool, inVehicle: Bool) -> Bool;
+  public static native func PlacedByActivity(inVehicle: Bool) -> Bool;
 }
 
 // A racer's crossing of its checkpoints: how many, when the last, from

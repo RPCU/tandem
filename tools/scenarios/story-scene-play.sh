@@ -1,6 +1,7 @@
 # Two games, §13.180's in-game tests 1-3: a vanilla scene started by the scene system's own entry (CreateSceneInstance, requests 1 and 2) under an owner of ours plays, a second create with that owner is refused, request 6 ends it; its actors' plans and entities are logged by the dispatcher hook; on a frozen guest, whether its quest nodes reach the freeze
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # research/engine/story.md §13.180, "To settle in game". Off by default
 # (scene_test). The scene: q101_07c_johnny_triggers (tier 3, Johnny and two
 # third-person Vs spawned by the scene, the player found in context).
@@ -43,6 +44,9 @@ expect_changed "$before" "$after" up
 # runs (2026-11-28: our V still in it 14 s later; §13.180, "Run in game").
 # Said, not asserted either way: what stops a running scene is not found.
 cmd story scene play stop
+# The scene's own clock pause (q101_player) is given back by the stop
+# (research time.md §13.442): the world runs, the next reset is not refused.
+await_value world = running 5 world
 pause 4 # settle: what is noted is our V 4 s after the stop request (in the scene still, or not)
 cmd story scene play state
 pause 1 # settle: the state's answer in before the note (an earlier one would match a wait)

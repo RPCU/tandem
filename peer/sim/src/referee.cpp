@@ -825,19 +825,24 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
   }
   if (const auto *busy = std::get_if<p::TurretBusy>(&message); busy && m_host) {
     // Host: a guest's claim on a turret another holds, refused. Its game
-    // lets go at once; refused again and again (once a second while it
-    // claims) it never did.
+    // lets go once it hears; refused again and again (once a second while
+    // it claims) past a reliable message's lag, it never did. (The refusal
+    // is reliable: a guest on a bad link heard one 2.8 s after it was sent
+    // and claimed till then, seed 6019, 2026-12-21.)
     auto &run = m_turretRefusals[{to, busy->entity}];
     if (run.count == 0 || nowUs > run.lastUs + 1'500'000) {
       run = TurretRefusals{.firstUs = nowUs, .lastUs = nowUs, .count = 1};
     } else {
       run.lastUs = nowUs;
-      if (++run.count == 3)
+      if (++run.count >= 3 && !run.reported &&
+          nowUs - run.firstUs > m_options.limits.reliableLagUs) {
+        run.reported = true;
         Add("authority.turret-taken",
             std::format("player {} kept claiming turret {:x} for {:.1f} s after we refused it "
                         "(player {} holds it): its game did not let go",
                         to, busy->entity, static_cast<double>(nowUs - run.firstUs) / 1e6,
                         busy->holder));
+      }
     }
   }
   if (m_host) {
@@ -2285,9 +2290,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
         } else if constexpr (std::is_same_v<M, p::OpticsView>) {
           // Another player's eyes, only while we look through them (our own
           // Activity names it) and our link holds: a view is private to
-          // those who asked (a change in flight aside).
+          // those who asked (a change in flight aside: the sender stops
+          // when our Activity reaches it, a reliable message, as late as
+          // Limits::reliableLagUs on a lossy link; a chaos guest's look over,
+          // views still coming 2.6 s later, 2026-12-21).
           notOurs(m.player);
-          const bool settled = m_nowUs - m_looksAtUs > 2'000'000;
+          const bool settled = m_nowUs - m_looksAtUs >
+                               std::max<std::uint64_t>(2'000'000, m_options.limits.reliableLagUs);
           const bool unwatched = settled && m.player != m_looksAt;
           if (unwatched)
             Add("optics.unwatched",
@@ -2302,8 +2311,8 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           const bool linked =
               comms::Consents(theirs == m_links.end() ? nullptr : &theirs->second.first, m_self) &&
               comms::Consents(ours == m_links.end() ? nullptr : &ours->second.first, m.player);
-          // (Eyes we did not ask for are that rule's alone.)
-          if (!unwatched && linkSettled && !linked)
+          // (Eyes we did not ask for are that rule's alone, in flight too.)
+          if (m.player == m_looksAt && linkSettled && !linked)
             Add("authority.not-linked",
                 std::format("player {}'s view came to us, and we are not linked", m.player));
         } else if constexpr (std::is_same_v<M, p::Mark> || std::is_same_v<M, p::Waypoint> ||
@@ -2979,12 +2988,17 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             // --players 4, seed 7021: a chaos guest vanished and back within
             // 4 s, its last run's one Cue then "Cue 1 after 1"). Its own
             // repeats of that word as it joins only forget numbers it is
-            // still starting.
-            if (m.reason == p::kEpochJoin && m.player != m_self && m_epochs.contains(m.player)) {
-              std::erase_if(m_seqs,
-                            [&](const auto &entry) { return entry.first.second == m.player; });
-              std::erase_if(m_revisions,
-                            [&](const auto &entry) { return entry.first.second == m.player; });
+            // still starting. A game that joined after that player's own
+            // join epochs never heard one, yet holds its numbers (seeds 4012
+            // and 5011: the newcomer then saw the old game's Cue numbers
+            // again): known means either.
+            const auto ofPlayer = [&](const auto &entry) { return entry.first.second == m.player; };
+            const bool known = m_epochs.contains(m.player) ||
+                               std::ranges::any_of(m_seqs, ofPlayer) ||
+                               std::ranges::any_of(m_revisions, ofPlayer);
+            if (m.reason == p::kEpochJoin && m.player != m_self && known) {
+              std::erase_if(m_seqs, ofPlayer);
+              std::erase_if(m_revisions, ofPlayer);
               // (The first word of a burst: its own repeats are not a return.)
               auto &back = m_returnedUs[m.player];
               if (back == 0 || m_nowUs - back > 10'000'000)
@@ -3538,13 +3552,23 @@ void Referee::Tick(std::uint64_t nowUs) {
     Hint("stuck.call",
          std::format("the host's call has been ringing for {:.0f} s", seconds(m_ringing->sinceUs)));
   }
-  for (auto &[player, since] : m_epochOwed)
-    if (!since.flagged && nowUs - since.sinceUs > limits.epochAckUs) {
-      since.flagged = true;
-      Add("epoch.unacknowledged",
-          std::format("player {} has not said it saw our epoch {} after {:.0f} s", player,
-                      m_ourEpoch, seconds(since.sinceUs)));
-    }
+  for (auto &[player, since] : m_epochOwed) {
+    if (since.flagged || nowUs - since.sinceUs <= limits.epochAckUs)
+      continue;
+    // Only a game still talking to us owes the word: one whose link died
+    // as we rebuilt is gone before its timeout says so (sim-fuzz
+    // --players 4, seed 7019: nothing heard of a guest since just before
+    // our epoch, its ack lost with the rest, its leave 8 s later). A game
+    // quiet for a second is taken for gone, as listen.not-cast does.
+    if (const auto heard = m_heardUs.find(player); heard == m_heardUs.end() ||
+                                                   heard->second <= since.sinceUs ||
+                                                   nowUs - heard->second > 1'000'000)
+      continue;
+    since.flagged = true;
+    Add("epoch.unacknowledged",
+        std::format("player {} has not said it saw our epoch {} after {:.0f} s", player, m_ourEpoch,
+                    seconds(since.sinceUs)));
+  }
   if (!m_host && m_welcomed && !m_digestSilent && m_lastDigestUs != 0 &&
       nowUs - m_lastDigestUs > limits.digestSilenceUs) {
     m_digestSilent = true;

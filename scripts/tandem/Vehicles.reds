@@ -28,6 +28,7 @@ public abstract class TandemVehicles {
   }
 
   public static func Unseat(game: GameInstance, child: ref<GameObject>, parentID: EntityID, slot: CName) -> Void {
+    let combat = TandemVehicles.InPassengerCombat(game, child);
     let info: MountingInfo;
     info.parentId = parentID;
     info.childId = child.GetEntityID();
@@ -37,6 +38,36 @@ public abstract class TandemVehicles {
     request.mountData = new MountEventData();
     request.mountData.isInstant = true;
     GameInstance.GetMountingFacility(game).Unmount(request);
+    if combat {
+      TandemVehicles.LeavePassengerCombat(child);
+    }
+  }
+
+  // Our V shooting from a passenger seat (its vehicle state 2, set by
+  // CombatEvents.OnEnter, final.reds 2.50:548388).
+  public static func InPassengerCombat(game: GameInstance, child: ref<GameObject>) -> Bool {
+    let player = GetPlayer(game);
+    if !IsDefined(child) || !IsDefined(player) || child.GetEntityID() != player.GetEntityID() {
+      return false;
+    }
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    return IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle) == EnumInt(gamePSMVehicle.Combat);
+  }
+
+  // Passenger combat's GameplayRestriction.Firearms (firearms only: no arm
+  // cyberware, melee, grenade or gadget) taken off as its exit takes it off
+  // (CombatEvents.OnExit, final.reds 2.50:548418). An instant unmount
+  // leaves passenger combat by its forced exit, and CombatEvents has none of
+  // its own: the base one (VehicleEventsTransition.OnForcedExit, 286285)
+  // takes off the seat's restrictions but not this one, so our V got out
+  // holding firearms only, and a guest's V shot from a seat, put out by the
+  // test reset, drew no Mantis Blades on foot after (pair-arms after
+  // pair-car-gunfight, 2026-12-21; research §13.432).
+  public static func LeavePassengerCombat(child: ref<GameObject>) -> Void {
+    if StatusEffectSystem.ObjectHasStatusEffect(child, t"GameplayRestriction.Firearms") {
+      StatusEffectHelper.RemoveStatusEffect(child, t"GameplayRestriction.Firearms");
+      TandemNative.Log("vehicles: our V out of passenger combat by an instant exit: its GameplayRestriction.Firearms taken off");
+    }
   }
 
   // The engine's own entry of a seat, for a body already mounted in it
@@ -94,6 +125,7 @@ public abstract class TandemVehicles {
   public static func PutOut(game: GameInstance, child: ref<GameObject>) -> String {
     let car: wref<VehicleObject>;
     let seated = VehicleComponent.GetVehicle(game, child, car) && IsDefined(car);
+    let combat = TandemVehicles.InPassengerCombat(game, child);
     let info: MountingInfo;
     info.childId = child.GetEntityID();
     let request = new UnmountingRequest();
@@ -101,6 +133,9 @@ public abstract class TandemVehicles {
     request.mountData = new MountEventData();
     request.mountData.isInstant = true;
     GameInstance.GetMountingFacility(game).Unmount(request);
+    if combat {
+      TandemVehicles.LeavePassengerCombat(child);
+    }
     if !seated {
       return "";
     }
@@ -136,13 +171,39 @@ public abstract class TandemVehicles {
     return bike ? "GameplayRestriction.DriverCombatBikeWeapons" : "GameplayRestriction.DriverCombatFirearms";
   }
 
-  // A seat's restrictions left on a rider no seat holds any more (driver
-  // combat's weapons, no weapons): what the test reset takes off a V on foot
-  // (TestReset.reds), all stacks. Returns the records taken off, joined.
+  // What a seat may leave on a rider no seat holds any more: driver
+  // combat's weapons (a car's, a bike's), no weapons, passenger combat's
+  // firearms only (LeavePassengerCombat; two quests put that one on V on
+  // foot too, docs/architecture/story-audit-quests.md).
+  public static func SeatRestrictions() -> array<TweakDBID> {
+    return [t"GameplayRestriction.DriverCombatFirearms", t"GameplayRestriction.DriverCombatBikeWeapons", t"GameplayRestriction.NoWeapons", t"GameplayRestriction.Firearms"];
+  }
+
+  public static func SeatRestrictionNames() -> array<String> {
+    return ["GameplayRestriction.DriverCombatFirearms", "GameplayRestriction.DriverCombatBikeWeapons", "GameplayRestriction.NoWeapons", "GameplayRestriction.Firearms"];
+  }
+
+  // The first of SeatRestrictions() on `rider` ("": none).
+  public static func LeftSeatRestriction(rider: ref<GameObject>) -> String {
+    let effects = TandemVehicles.SeatRestrictions();
+    let names = TandemVehicles.SeatRestrictionNames();
+    let i = 0;
+    while i < ArraySize(effects) {
+      if StatusEffectSystem.ObjectHasStatusEffect(rider, effects[i]) {
+        return names[i];
+      }
+      i += 1;
+    }
+    return "";
+  }
+
+  // SeatRestrictions() left on a rider no seat holds any more: what the test
+  // reset takes off a V on foot (TestReset.reds), all stacks. Returns the
+  // records taken off, joined.
   public static func LiftLeftSeatRestrictions(rider: ref<GameObject>) -> String {
     let lifted = "";
-    let effects = [t"GameplayRestriction.DriverCombatFirearms", t"GameplayRestriction.DriverCombatBikeWeapons", t"GameplayRestriction.NoWeapons"];
-    let names = ["GameplayRestriction.DriverCombatFirearms", "GameplayRestriction.DriverCombatBikeWeapons", "GameplayRestriction.NoWeapons"];
+    let effects = TandemVehicles.SeatRestrictions();
+    let names = TandemVehicles.SeatRestrictionNames();
     let i = 0;
     while i < ArraySize(effects) {
       if StatusEffectSystem.ObjectHasStatusEffect(rider, effects[i]) {
@@ -168,6 +229,9 @@ public abstract class TandemVehicles {
     let center = vehicle.GetWorldPosition();
     let right = vehicle.GetWorldRight();
     let sides = [2.5, -2.5];
+    if NotEquals(TandemThreats.NavReady(child), "") {
+      ArrayClear(sides);
+    }
     for side in sides {
       let beside = Vector4(center.X + right.X * side, center.Y + right.Y * side, center.Z, 1.0);
       let ground = navigation.FindPointInSphereForCharacter(beside, 2.0, child);

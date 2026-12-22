@@ -5,10 +5,11 @@
 # it, until it is down, dead or defeated (pair-car-gunfight: driver combat
 # and a passenger leaning out). Not `act fire`: QuestForceShoot fired
 # nothing from a seat (autopilot.md §14.1.4).
-# Up to 72 pulls, a reload between bursts of 12: two players' scaling
+# Up to 120 pulls, a reload between bursts of 12: two players' scaling
 # raised the ganger's health 325.9 -> 521.4, and it outlived 20 pulls
-# (pair-car-gunfight-guest 15:19, 2026-12-06).
-limit 150
+# (pair-car-gunfight-guest 15:19, 2026-12-06), then 72 (18 hits from the
+# passenger's seat, 309 of its 521, pair-car-gunfight 2026-12-22).
+limit 220
 needs veh == 1
 sim car 0 0 seated
 sim npc hostile 0 12
@@ -19,7 +20,7 @@ if weapon == 0
   act equip weapon
 end
 until weapon == 1 timeout 8
-repeat 6
+repeat 10
   repeat 12
     if tdead == 0
       optional act look target 1

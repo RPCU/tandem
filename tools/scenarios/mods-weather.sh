@@ -1,5 +1,6 @@
 # As a guest, another mod changing our weather: the host's comes back each time, at once, and after three in a minute we are told once that the host's weather stays (mod-compat.md, "Weather is the host's")
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The other mod is played by the test command `weather mod NAME`: the
 # native WeatherSystem.SetWeather at once, as WeatherSwitcher or a CET
 # console call does. Not a real other mod: the row's last part (a mod's

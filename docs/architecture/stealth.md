@@ -216,18 +216,30 @@ scaling` (`degradations.md`), over once it is back. A base vanilla or a
   its bit, one coming back too.
   The other way, **a guest's stealth reaches the host's NPCs**: every game
   sends its V's optical camo (the camo status effect, the relic's fully
-  blocking state), its `Visibility` stat and whether it crouches as
+  blocking state: V's visible object off under a camo while V holds the
+  Relic's `CanPlayerExitCombatWithOpticalCamo`, never a teleport's 2 s
+  off under a plain camo, research §13.433), its `Visibility` stat and whether it crouches as
   `Stealth` (reliable, kept for late joiners); the host puts it on the
-  puppet where its NPC senses look (camo: the grafted visible object off,
-  and the camo effect itself, which every game also shows; the visibility
+  puppet where its NPC senses look (camo: the camo effect itself, its
+  vision blocker, which every game also shows; the grafted visible object
+  off only when the camo fully blocks, as vanilla's V's: a plain camo
+  leaves it on, so what had detected the V stays so a while and Cerberus
+  sees it cloaked, `combat::PuppetSeen`; off for any camo, the puppet's
+  detection fell to 0 at once, boss-cerberus 2026-12-21; the visibility
   as the detection multiplier; crouch height for the visible point; fully
   blocking, the Relic's Emergency Cloaking: the NPCs around either V drop
   the puppet as a threat and forget its detection, with no memory wipe).
   Every second each puppet's visible object is held on or off as its V's
-  camo and spectating say (`TandemStealth.KeepSeen`,
+  fully blocking camo and spectating say (`TandemStealth.KeepSeen`,
   `combat::PuppetSeen`): vanilla switches an `NPCPuppet`'s off when the
   body is built and in its downed-body tasks, and a puppet left so was
-  never detected (research §13.206). The engine's senses trace every
+  never detected (research §13.206). With it, its visible object is held
+  at V's chest point (1.3 m over the feet, 0.6 crouched:
+  `TandemStealth.Lift`, `combat::PuppetSightHeight`): the senses trace a
+  puppet at that object's own point alone (the chest point is for a
+  player-controlled target), an NPC's sits at its feet, and a puppet
+  spawned where its V stood, a few millimetres under the floor, was never
+  seen (research §13.444). The engine's senses trace every
   target only for NPCs within their tick distance of the local V, the
   local V alone farther (research §13.232): an NPC we run that is hostile
   to a puppet or within 50 m of one gets a tick distance override past our

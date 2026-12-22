@@ -1,5 +1,6 @@
 # As a guest: a placed NPC the host kills alone, far from us, is gone from our game too (our own copy hidden, in the session's ledger), and a body lies where it fell when we come by
-# shellcheck shell=bash disable=SC2317
+# shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: LEDGER_AT (a fixture or "X Y Z", testing.md "Fixtures": the
 # nearest placed NPC of our own world within 200 m of it, not a quest's,
 # stands for "a placed NPC": `ledger near`; its entity is the id every game
@@ -33,11 +34,15 @@ record=$(sed -E 's/.* record ([^ ]+) entity .*/\1/' <<<"$line")
 entity=$(sed -E 's/.* entity ([0-9a-f]+) at .*/\1/' <<<"$line")
 read -r x y z <<<"$(sed -E 's/.* at (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+)$/\1 \2 \3/' <<<"$line")"
 # Up to it (99.5 m up from Viktor's clinic was a loading screen of 19.9 s:
-# the watchdog's "silent" line this scenario rejects, 2026-11-21), and it is
-# the one beside us now.
+# the watchdog's "silent" line this scenario rejects, 2026-11-21), and our V
+# stands beside it now: within 5 m (another of its community's goons may
+# stand nearer, 1.4 m off where it was 2.0 m, 2026-12-22).
 moved ledger goto
-cmd ledger near
-expect "ledger: near placed npc record [^ ]+ entity $entity at [-0-9. ]+ \([0-9]\.[0-9]+ m;" 10
+query here position
+read -r hx hy hz _ <<<"$here"
+off=$(awk -v a="$hx" -v b="$hy" -v c="$hz" -v x="$x" -v y="$y" -v z="$z" 'BEGIN { printf "%.1f", sqrt((a - x) ^ 2 + (b - y) ^ 2 + (c - z) ^ 2) }')
+awk -v d="$off" 'BEGIN { exit !(d < 5) }' || fail "our V stands $off m from placed npc $entity after ledger goto"
+note "our V $off m from placed npc $entity"
 if [ -n "${LEDGER_AWAY:-}" ]; then
   read -r ax ay az <<<"$LEDGER_AWAY"
 else

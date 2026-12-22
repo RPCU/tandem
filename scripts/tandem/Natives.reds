@@ -543,6 +543,9 @@ public native class TandemNative extends IScriptable {
   public static native func RadioSongMs(car: ref<Entity>) -> Int32
   public static native func RadioSongWhy(car: ref<Entity>) -> String
   public static native func SeekRadioSong(car: ref<Entity>, ms: Int32) -> Bool
+  public static native func RadioSongsKnown() -> Bool
+  public static native func RadioSongEvent(track: CName) -> CName
+  public static native func RadioSongName(track: CName) -> String
   public static native func SendNpcAction(npc: Uint32, kind: Int32, name: CName, record: TweakDBID, entity: EntityID, amount: Float, direction: Vector4)
   public static native func SendNpcActionReply(player: Uint32, npc: Uint32, kind: Int32, accepted: Bool, reason: Int32)
   public static native func SendNpcHold(npc: Uint32, player: Uint32, how: Int32, name: CName)
@@ -630,9 +633,10 @@ public native class TandemNative extends IScriptable {
   public static native func ApplyStandInLook(entity: ref<Entity>, body: Int32) -> Int32
   // How many body keys the player's latest look has (0: none).
   public static native func RemoteLookKeys(player: Uint32) -> Int32
-  // The voice a player's V speaks with: 1 female, 2 male (its body when its
-  // look did not say), 0 no look heard.
-  public static native func RemoteVoice(player: Uint32) -> Int32
+  // The voice a player's V speaks with: 1 female, 2 male, 0 not known (its
+  // look's voice tone, else its look's body, else body, its body in the
+  // session: lipsync::SpeakingVoice).
+  public static native func RemoteVoice(player: Uint32, body: Int32) -> Int32
   public static native func PoseSource(entity: ref<Entity>)
   public static native func PoseBind(player: Uint32, entity: ref<Entity>)
   public static native func PoseLoop(player: Uint32)

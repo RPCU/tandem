@@ -558,6 +558,10 @@ TEST_CASE("the device queues: thousands of answers at a load go through, a page 
   CHECK_FALSE(small.Push(proto::DeviceState{.entity = 4}));
   CHECK(small.TakeDropped() == 1);
   CHECK(small.TakeDropped() == 0);
+  // Past its cap when the caller's consistency::Admit takes it.
+  CHECK(small.Push(proto::DeviceState{.entity = 5}, true));
+  CHECK(small.Size() == 2);
+  CHECK(small.TakeDropped() == 0);
 }
 
 TEST_CASE(
@@ -759,8 +763,16 @@ TEST_CASE("fractures: when our game last saw an entity's named part break") {
   CHECK(glass.BrokeAt(other.entity) == 9'000'000u);
   // A nameless piece names no entity.
   CHECK_FALSE(glass.BrokeAt(0).has_value());
+  CHECK_FALSE(glass.BrokeEarlier(pole.entity));
   glass.Clear();
   CHECK_FALSE(glass.BrokeAt(pole.entity).has_value());
+  // The next session: our world keeps both wrecks, known broken earlier
+  // (pair-device-shortcircuit 2026-12-21), and still after another start.
+  CHECK(glass.BrokeEarlier(pole.entity));
+  CHECK(glass.BrokeEarlier(other.entity));
+  CHECK_FALSE(glass.BrokeEarlier(0x3453E0A3F5B80F01));
+  glass.Clear();
+  CHECK(glass.BrokeEarlier(pole.entity));
 }
 
 TEST_CASE("fractures: a world node's instance mended here breaks anew") {
@@ -1395,19 +1407,6 @@ TEST_CASE("device hacks: a distraction played without the wheel waits for its in
   CHECK(devices::PrimeSeconds(-1, 12.f) == 0.f);
 }
 
-TEST_CASE("device hacks: a lure without the wheel lists one investigator per squad") {
-  // No squad: each listed.
-  CHECK(devices::ListedInvestigators({0, 0}, {8.f, 9.f}) == std::vector<std::int32_t>{0, 1});
-  // Two of one squad: only the nearer (pair-device-distract-guest's host).
-  CHECK(devices::ListedInvestigators({1, 1}, {7.78f, 7.77f}) == std::vector<std::int32_t>{1});
-  // Squads apart, the order kept, ties to the first.
-  CHECK(devices::ListedInvestigators({1, 2, 1, 0, 2}, {5.f, 6.f, 5.f, 11.f, 4.f}) ==
-        std::vector<std::int32_t>{0, 3, 4});
-  // Short arrays: the shorter counts; none.
-  CHECK(devices::ListedInvestigators({1, 1, 1}, {3.f}) == std::vector<std::int32_t>{0});
-  CHECK(devices::ListedInvestigators({}, {}).empty());
-}
-
 TEST_CASE("device hacks: a copy told to glitch by a lure it plays leaves the glitch to it") {
   using K = proto::DeviceHackKind;
   const auto kind = [](K k) { return static_cast<std::int32_t>(k); };
@@ -1467,6 +1466,18 @@ TEST_CASE("devices: an automatic door's closing is each game's own, its opening 
   CHECK_FALSE(devices::ClosesItself(true, 0, 0));
 }
 
+TEST_CASE("devices: an automatic door's own state is shut, any other device's as read") {
+  constexpr std::uint16_t O = proto::kDeviceOpen, L = proto::kDeviceLocked,
+                          I = proto::kDeviceInvulnerable;
+  // Open by itself at the first look: kept shut, the rest as read.
+  CHECK(devices::OwnFlags(true, O | I) == I);
+  CHECK(devices::OwnFlags(true, L) == L);
+  CHECK(devices::OwnFlags(true, 0) == 0);
+  // Any other door (or device): as read, open or not.
+  CHECK(devices::OwnFlags(false, O | I) == (O | I));
+  CHECK(devices::OwnFlags(false, L) == L);
+}
+
 TEST_CASE("devices: a guest's camera watch feeds the host's security system once a second in "
           "combat") {
   CHECK(devices::CameraFeeds(true, true, false, 1.f));
@@ -1475,6 +1486,15 @@ TEST_CASE("devices: a guest's camera watch feeds the host's security system once
   CHECK_FALSE(devices::CameraFeeds(false, true, false, 5.f)); // no alarm: none raised by us
   CHECK_FALSE(devices::CameraFeeds(true, false, false, 5.f));
   CHECK_FALSE(devices::CameraFeeds(true, true, true, 5.f)); // turned: it sees no V
+}
+
+TEST_CASE("devices: a camera's copy loses our V past its senses' reach") {
+  // pair-devices-camera-watch: our V 230 m off a camera that senses 30 m.
+  CHECK(devices::CameraLosesTarget(230.f, 30.f));
+  CHECK(devices::CameraLosesTarget(30.f, 30.f)); // vanilla's >=
+  CHECK_FALSE(devices::CameraLosesTarget(12.f, 30.f));
+  CHECK_FALSE(devices::CameraLosesTarget(230.f, 0.f)); // no cone: unknown, kept
+  CHECK_FALSE(devices::CameraLosesTarget(230.f, -1.f));
 }
 
 TEST_CASE("a lift a quest paused keeps the floor its record named, and starts no ride") {
@@ -1527,6 +1547,22 @@ TEST_CASE("device hacks: our V's start of one is told, not its end, nor anyone e
   CHECK_FALSE(devices::TellsHack(-1, true, true));
   CHECK_FALSE(
       devices::TellsHack(static_cast<std::int32_t>(proto::kDeviceHackLast) + 1, true, true));
+}
+
+TEST_CASE("device hacks: our V's hack's end is no new hack of it") {
+  // An overload's end: the same action at no length, until 1 s past it.
+  CHECK(devices::OurHackEnds(0.f, 20.f, 19.f));
+  CHECK(devices::OurHackEnds(0.f, 20.f, 20.9f));
+  CHECK_FALSE(devices::OurHackEnds(0.f, 20.f, 21.f));
+  CHECK_FALSE(devices::OurHackEnds(0.f, 0.f, 19.f)); // none of ours
+  // pair-device-distract-streamed 2026-12-21: the distraction (12.7 s) told
+  // at 42.38 came back at its full length at 55.17, its end.
+  CHECK(devices::OurHackEnds(12.7f, 42.38f + 12.7f, 55.17f));
+  CHECK(devices::OurHackEnds(12.7f, 55.08f, 54.7f));
+  // A hack of ours long over, or none: a new one.
+  CHECK_FALSE(devices::OurHackEnds(12.7f, 55.08f, 56.f));
+  CHECK_FALSE(devices::OurHackEnds(12.7f, 55.08f, 42.38f));
+  CHECK_FALSE(devices::OurHackEnds(12.7f, 0.f, 55.17f));
 }
 
 TEST_CASE("device hacks: a distraction is marked on any device, a turn or a shutdown on an "

@@ -93,7 +93,7 @@ struct NetThread::Impl {
   // whether an ask is still owed (one came within 10 s of the last).
   std::uint64_t overflowResyncUs{};
   bool overflowResyncOwed{};
-  std::optional<proto::VehicleRadio> lastRadio;
+  std::optional<proto::VehicleRadio> lastRadio; // its song's start on our own clock
   std::optional<proto::Stealth> lastStealth;
   bool lastPaused{};
   std::optional<proto::TimeEffect> lastTime;
@@ -423,7 +423,9 @@ struct NetThread::Impl {
   // Runs one session; answers why it ended.
   std::string Session(std::stop_token stop) {
     auto &runtime = Runtime::Get();
-    // Nothing queued for or from the last session reaches this one.
+    // Nothing queued for or from the last session reaches this one, nor
+    // its clock: none until this one's is known (a guest's Welcome).
+    runtime.ForgetClock();
     runtime.ResetSession();
     Regions::Get().Reset();
     // (A session that ended without the endpoint's word, ours left: its
@@ -559,8 +561,9 @@ struct NetThread::Impl {
     endpoint->SendCombat(degradedSaid);
     if (lastSeat)
       endpoint->SetLocalSeat(*lastSeat);
-    if (lastRadio)
-      endpoint->SetLocalVehicleRadio(*lastRadio);
+    // Our radio's song start goes on the session's clock: said once that is
+    // known (below).
+    bool radioSaid = false;
     if (lastStealth)
       endpoint->SetLocalStealth(*lastStealth);
     if (lastPaused)
@@ -619,6 +622,7 @@ struct NetThread::Impl {
     // Who runs the world round each V, as the scripts last read it.
     std::map<proto::PlayerId, proto::PlayerId> areasSaid;
     std::uint32_t reportedRequests = 0;
+    std::uint64_t reportedPropWords = 0;
 
     while (!stop.stop_requested() && !ended) {
       stall::NetBeat(stall::kPass);
@@ -649,14 +653,17 @@ struct NetThread::Impl {
           else if (framesRun)
             log::Info("watchdog: game thread paused for 5 s (a pause menu or a loading screen: "
                       "the engine's frames run)");
-          else
+          else {
             log::Warn("watchdog: game thread silent for 5 s (crashed or hung: the engine's "
                       "frames stopped too)");
+            stall::GameSilent(now - last);
+          }
         } else if (silentSinceUs && silencePaused && !framesRun && now - last > 5'000'000) {
           silencePaused = false;
           log::Warn("watchdog: game thread silent: the engine's frames stopped too, {:.1f} s into "
                     "the pause (crashed or hung)",
                     static_cast<double>(now - silentSinceUs) / 1e6);
+          stall::GameSilent(now - silentSinceUs);
         } else if (silentSinceUs && now - last < 1'000'000) {
           log::Info("watchdog: game thread back after {:.1f} s",
                     static_cast<double>(last - silentSinceUs) / 1e6);
@@ -1533,6 +1540,7 @@ struct NetThread::Impl {
                   Notice("version", text);
                 }
                 endReason = e.reason;
+                runtime.ForgetClock();
                 runtime.ResetSession();
                 ended = true;
               }
@@ -1550,11 +1558,20 @@ struct NetThread::Impl {
       // its NPCs, the world or the players asks the host for it again.
       {
         const auto combat = Combat::Get().TakeOverflows();
-        if (const auto lost = runtime.TakeOverflows() + combat.dropped)
+        std::uint32_t lost = combat.dropped;
+        std::string which = combat.which;
+        for (const auto &more : {runtime.TakeOverflows(), Regions::Get().TakeOverflows(),
+                                 Activities::Get().TakeOverflows()}) {
+          lost += more.dropped;
+          if (!more.which.empty())
+            which += (which.empty() ? "" : ", ") + more.which;
+        }
+        if (lost)
           Degradations::Get().Fallback(
               "events dropped",
-              std::format("{} event(s) dropped, a queue was full (the game was not taking them)",
-                          lost));
+              std::format(
+                  "{} event(s) dropped, a queue was full (the game was not taking them): {}", lost,
+                  which));
         // Once in 10 s at most: while the game is still not taking them,
         // what the host sends again would only be dropped again. An overflow
         // inside those 10 s (the last ask's answer dropped too, the game
@@ -1638,8 +1655,11 @@ struct NetThread::Impl {
         }
       }
 
-      runtime.SetClockOffset(static_cast<std::int64_t>(endpoint->HostNowUs()) -
-                             static_cast<std::int64_t>(net::NowUs()));
+      // The session's clock for the game's stamps, before anything it
+      // queued is taken: none until it is known (tandem/host_clock.hpp).
+      runtime.FollowClock(endpoint->IsJoined() && !ended,
+                          static_cast<std::int64_t>(endpoint->HostNowUs()) -
+                              static_cast<std::int64_t>(net::NowUs()));
       if (auto request = runtime.TakeRecordingRequest())
         Record(*request, *endpoint);
       // Our V's state (the script tick) and pose (the animation job) come a
@@ -1661,7 +1681,10 @@ struct NetThread::Impl {
         pendingPose = pose;
         lastPoseUs = net::NowUs();
       }
-      if (pendingLocal || pendingPose) {
+      // (A guest's first state, said as the session began, waits for the
+      // Welcome: the endpoint drops one sent before it, and its game says
+      // nothing more behind the loading screen.)
+      if ((pendingLocal || pendingPose) && endpoint->IsJoined()) {
         const auto nowUs = net::NowUs();
         const bool poseLive = lastPoseUs && nowUs - lastPoseUs < 200'000;
         if ((pendingLocal && pendingPose) || (pendingLocal && !poseLive) ||
@@ -1710,10 +1733,21 @@ struct NetThread::Impl {
         log::Info("our ride {} (flags {:#x}, station {} next {})", static_cast<int>(transit->kind),
                   transit->flags, transit->at, transit->next);
       }
+      // Each one said (a repeat is for a passenger getting in); before the
+      // session's clock is known, the last once it is.
+      const auto sayRadio = [&](proto::VehicleRadio radio) {
+        radio.trackStartUs = runtime.HostOf(radio.trackStartUs);
+        endpoint->SetLocalVehicleRadio(radio);
+        radioSaid = true;
+      };
       for (const auto &radio : runtime.TakeLocalRadios()) {
         lastRadio = radio;
-        endpoint->SetLocalVehicleRadio(radio);
+        radioSaid = false;
+        if (endpoint->IsJoined())
+          sayRadio(radio);
       }
+      if (lastRadio && !radioSaid && endpoint->IsJoined())
+        sayRadio(*lastRadio);
       if (auto paused = runtime.TakeLocalPaused()) {
         lastPaused = *paused;
         endpoint->SetLocalPaused(*paused);
@@ -1853,19 +1887,28 @@ struct NetThread::Impl {
         areasSaid = endpoint->AreaOwners();
         Regions::Get().SetAreas(areasSaid);
       }
-      // How far our V stands from the host's, every pass: the quest freeze
-      // asks whose world leads here as a side character's conversation
-      // starts (Regions::OwnLeadsNow), right after a teleport too.
-      if (!ended)
-        Regions::Get().SetHostApart(
-            endpoint->You(), endpoint->PlayersApart(endpoint->You(), endpoint->HostPlayer()));
+      // Where the other Vs stand, every pass: the quest freeze judges whose
+      // world leads where our V stands as a side character's conversation
+      // starts (Regions::ConversationLeadNow), right after a teleport too.
+      if (!ended) {
+        std::optional<proto::Vec3> hostAt;
+        std::vector<proto::Vec3> othersAt;
+        for (const auto &[player, place] : endpoint->Places()) {
+          if (player == endpoint->You() || !place.known)
+            continue;
+          othersAt.push_back(place.position);
+          if (player == endpoint->HostPlayer())
+            hostAt = place.position;
+        }
+        Regions::Get().SetPlaces(endpoint->You(), hostAt, std::move(othersAt));
+      }
       for (auto &npcs : runtime.TakeNpcStates())
         endpoint->SendNpcStates(std::move(npcs.states), npcs.partial);
       // The street: what its owner says of its vehicles, then where they are.
       bool streetSaid = false;
       for (const auto &message : runtime.TakeStreetOutbox()) {
         if (const auto *spawn = std::get_if<proto::TrafficSpawn>(&message)) {
-          endpoint->SendTrafficSpawn(*spawn);
+          endpoint->SendTrafficSpawn(*spawn, runtime.TakeRacerSpawn(spawn->id));
           streetSaid = true;
         } else if (const auto *gone = std::get_if<proto::TrafficGone>(&message)) {
           endpoint->SendTrafficGone(*gone);
@@ -2139,6 +2182,12 @@ struct NetThread::Impl {
       for (auto &message : TradeLink::Get().TakeOutbound())
         endpoint->SendTrade(message);
       for (auto &message : Combat::Get().TakeOutbound()) {
+        // A race's moments, from our own clock (StageRaceStandings, SendRace).
+        if (auto *race = std::get_if<proto::Race>(&message)) {
+          race->timeUs = runtime.HostOf(race->timeUs);
+          for (auto &entry : race->entries)
+            entry.timeUs = runtime.HostOf(entry.timeUs);
+        }
         if (const auto *lend = std::get_if<proto::CarLend>(&message))
           lastLend = *lend;
         if (const auto *paint = std::get_if<proto::CarPaint>(&message))
@@ -2217,6 +2266,17 @@ struct NetThread::Impl {
         if (endpoint->Fenced())
           log::Info("consistency: {} guest request(s) aimed at an older world dropped",
                     endpoint->Fenced());
+        // Host: another game's prop words our game never sees (props.md,
+        // "Who speaks"): a rest refused leaves our instance to our physics.
+        if (const auto &words = endpoint->PropWordsRefusedBy();
+            words.Total() != reportedPropWords) {
+          reportedPropWords = words.Total();
+          log::Info("props: other games' words refused here: states {} (another game spoke) {} "
+                    "(not its area), rests {} (another game spoke) {} (not its area) {} (the "
+                    "record's already)",
+                    words.statesOther, words.statesArea, words.restsOther, words.restsArea,
+                    words.restsSame);
+        }
         for (const auto &[id, info] : endpoint->Players()) {
           if (id == endpoint->You())
             continue;
@@ -2230,6 +2290,7 @@ struct NetThread::Impl {
       }
     }
     runtime.SetYou(0);
+    runtime.ForgetClock();
     // Nobody in this session pauses us any more; its code is gone.
     runtime.SetRemotePaused({});
     runtime.ClearRemoteElsewhere();

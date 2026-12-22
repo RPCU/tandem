@@ -7,6 +7,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "log.hpp"
+#include "regions.hpp"
 #include "runtime.hpp"
 
 #include "tandem/elsewhere.hpp"
@@ -77,7 +78,8 @@ struct TandemAway : Red::IScriptable {
                   runtime.LocalPoseHeld() ? "" : " (none yet: live)");
       else
         log::Info("elsewhere: a teleport: our body held at ({:.1f}, {:.1f}, {:.1f}) for {} s "
-                  "unless another world comes with it",
+                  "of our V's states (a loading screen's time added) unless another world comes "
+                  "with it",
                   body.position.x, body.position.y, body.position.z,
                   elsewhere::kTeleportUs / 1'000'000);
     }
@@ -88,6 +90,11 @@ struct TandemAway : Red::IScriptable {
     const auto &state = tracker.State();
     if (!(state == before))
       runtime.SubmitLocalElsewhere(state);
+    // On its way (a move of ours begun, a jump in the city, its body held
+    // where it was), and where our V stands for what starts now: a side
+    // character's conversation is judged there as its node is met
+    // (openworld::ConversationLeadOf), not where its body is held.
+    Regions::Get().SetOurPlace(tracker.OnItsWay(), tracker.Here());
     return {body.held,          body.position.x,    body.position.y,    body.position.z,
             body.orientation.i, body.orientation.j, body.orientation.k, body.orientation.r};
   }
@@ -98,12 +105,21 @@ struct TandemAway : Red::IScriptable {
     runtime.Away().Reset();
     runtime.ReleaseLocalPose();
     runtime.SubmitLocalElsewhere({});
+    Regions::Get().SetOurPlace(false, std::nullopt);
   }
 
   // Our place as the others are told it.
   static TandemAwayState Ours() { return ToScript(Runtime::Get().Away().State()); }
   // Our body is held where it was (an unexplained teleport included).
   static bool Holding() { return Runtime::Get().Away().Holding(); }
+  // A move of ours that may take our V far begins (TandemTravel.ExpectMove,
+  // before its teleport): on its way from now, before a sample shows it, and
+  // standing at `to` for what starts meanwhile (its spot, never where it was).
+  static void Arriving(Red::Vector4 to) {
+    auto &tracker = Runtime::Get().Away();
+    tracker.Arriving(net::NowUs(), proto::Vec3{to.X, to.Y, to.Z});
+    Regions::Get().SetOurPlace(tracker.OnItsWay(), tracker.Here());
+  }
 
   // The other players not in the city, and how many times that changed.
   static Red::DynArray<TandemAwayState> Others() {
@@ -160,6 +176,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemAway, "TandemAway", {
   RTTI_METHOD(Reset);
   RTTI_METHOD(Ours);
   RTTI_METHOD(Holding);
+  RTTI_METHOD(Arriving);
   RTTI_METHOD(Others);
   RTTI_METHOD(Changes);
   RTTI_METHOD(WearsJohnny);

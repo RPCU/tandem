@@ -1,10 +1,14 @@
 #include "regions.hpp"
+#include "runtime.hpp"
 
 #include "log.hpp"
 
 #include "tandem/openworld.hpp"
+#include "tandem/regions.hpp"
 
 #include <algorithm>
+#include <format>
+#include <string_view>
 #include <utility>
 
 namespace tandem::plugin {
@@ -15,12 +19,13 @@ Regions &Regions::Get() {
 
 void Regions::Push(RegionEvent event) {
   std::lock_guard _(m_lock);
-  // Scripts drain these every frame; a pile-up means nobody is listening
-  // (the host retries a hand-over that got no answer).
-  if (m_events.size() < 512)
+  // Scripts drain these every frame: held through a burst or a loading
+  // screen (consistency::Admit); past it nobody is listening (the host
+  // retries a hand-over that got no answer), counted.
+  if (Runtime::Get().Takes(m_events.size(), 512))
     m_events.push_back(std::move(event));
   else
-    ++m_dropped;
+    ++m_eventsDropped;
 }
 
 void Regions::SetOwners(std::map<proto::NpcId, proto::PlayerId> owners) {
@@ -44,15 +49,31 @@ void Regions::SetAreas(std::map<proto::PlayerId, proto::PlayerId> areas) {
   m_areas = std::move(areas);
 }
 
-void Regions::SetHostApart(proto::PlayerId you, float metres) {
+void Regions::SetPlaces(proto::PlayerId you, std::optional<proto::Vec3> host,
+                        std::vector<proto::Vec3> others) {
   std::lock_guard _(m_lock);
   m_you = you;
-  m_hostApart = metres;
+  m_hostAt = host;
+  m_othersAt = std::move(others);
 }
 
-bool Regions::OwnLeadsNow() {
+void Regions::SetOurPlace(bool onItsWay, std::optional<proto::Vec3> here) {
   std::lock_guard _(m_lock);
-  return openworld::OwnLeadsNow(m_leader, m_you, m_holders.contains(m_you), m_hostApart);
+  m_onItsWay = onItsWay;
+  m_here = here;
+}
+
+bool Regions::OnItsWay() {
+  std::lock_guard _(m_lock);
+  return m_onItsWay;
+}
+
+Regions::ConversationLead Regions::ConversationLeadNow() {
+  std::lock_guard _(m_lock);
+  return {.lead = openworld::ConversationLeadOf(m_leader, m_you, m_holders.contains(m_you), m_here,
+                                                m_hostAt, m_othersAt),
+          .onItsWay = m_onItsWay,
+          .hostApart = m_here && m_hostAt ? regions::Distance(*m_here, *m_hostAt) : -1.f};
 }
 
 proto::PlayerId Regions::AreaOwner(proto::PlayerId player) {
@@ -96,7 +117,8 @@ void Regions::Reset() {
   m_holders.clear();
   m_areas.clear();
   m_you = proto::kNoPlayer;
-  m_hostApart = -1.f;
+  m_hostAt.reset();
+  m_othersAt.clear();
   m_placed.clear();
   m_deaths.Clear();
   m_deathNews.clear();
@@ -108,6 +130,16 @@ void Regions::NotePlaced(const proto::NpcPlaced &placed) {
   if (m_placed.size() >= 2048 && !m_placed.contains(placed.npc))
     m_placed.erase(m_placed.begin());
   m_placed[placed.npc] = placed.entity;
+}
+
+bool Regions::PlacedTaken(proto::NpcId npc, std::uint64_t entity) {
+  std::lock_guard _(m_lock);
+  std::vector<regions::PlacedNpc> shared;
+  for (const auto &[other, placed] : m_placed)
+    if (placed == entity)
+      if (const auto owner = m_owners.find(other); owner != m_owners.end())
+        shared.push_back({.npc = other, .entity = placed, .owner = owner->second});
+  return regions::PlacedHolder(entity, npc, shared, m_you) != 0;
 }
 
 std::uint64_t Regions::PlacedOf(proto::NpcId npc) {
@@ -145,18 +177,22 @@ std::vector<proto::NpcDeath> Regions::TakeDeaths() {
 }
 
 std::vector<RegionEvent> Regions::Take() {
-  std::uint32_t dropped = 0;
-  std::vector<RegionEvent> out;
-  {
-    std::lock_guard _(m_lock);
-    dropped = std::exchange(m_dropped, 0);
-    out = std::exchange(m_events, {});
-  }
-  // A hand-over dropped is retried by the host (its answer never came); said
-  // all the same, never silent.
-  if (dropped > 0)
-    log::Info("regions: {} event(s) or answer(s) dropped, their queue full (nobody drained it)",
-              dropped);
+  std::lock_guard _(m_lock);
+  return std::exchange(m_events, {});
+}
+
+// A hand-over dropped is retried by the host (its answer never came); said
+// all the same, never silent.
+Runtime::Overflows Regions::TakeOverflows() {
+  std::lock_guard _(m_lock);
+  Runtime::Overflows out;
+  for (const auto &[name, count] : {std::pair<std::string_view, std::uint32_t>{
+                                        "region events", std::exchange(m_eventsDropped, 0)},
+                                    {"region answers", std::exchange(m_answersDropped, 0)}})
+    if (count) {
+      out.dropped += count;
+      out.which += std::format("{}{} {}", out.which.empty() ? "" : ", ", name, count);
+    }
   return out;
 }
 
@@ -165,7 +201,7 @@ void Regions::Answer(RegionAnswer answer) {
   if (m_answers.size() < 512)
     m_answers.push_back(std::move(answer));
   else
-    ++m_dropped;
+    ++m_answersDropped;
 }
 
 proto::PlayerId Regions::OwnerOf(proto::NpcId npc) {

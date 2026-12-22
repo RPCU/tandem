@@ -214,7 +214,7 @@ slots (`GameplayRestriction.*`, `AttachmentSlots.*`), tags (`Cyberspace`,
 | 2 | 53 quest phase paths (43 world, 6 activity, 2 gig, 2 story: `mq059`, `mq044_main` under the open world's fixes phase, §13.346), once three hand lists of `core/include/tandem/openworld.hpp` and ini `quest_freeze_allow`, `quest_freeze_gigs` | `dist/exceptions.txt`, `phase` lines | whose content a phase is (the world's, the leader's, a gig, the story's) | **exception, moved out of code** into the exception file (done, plan 3) | a general rule was tried and failed: by the journal's quest types it differs from these verdicts on 823 of 3413 phases; what tells World from Activity is in no type (§13.250 [2.5-static]). The router rule (`story::Router`, node classes read by RTTI) already replaced one list |
 | 3 | the side characters' phase path; 61 scenes by path hash with their kind and closed options | `plugin/src/engine/quests.cpp` (`kCharacters`), `core/src/conversations.inc` (`tools/archive/conversations.py`, from `default_dialogs.questphase` and its scenes) | which conversations a guest may hold | **exception, generated** | a run-time classifier was built and taken back: 12 of 61 verdicts changed, a fact's owner is not in the data (§13.250, #652) |
 | 4 | 376 world-visible facts, 4,296 community entries, 2,852 world nodes and variants; three install facts left out by name | `core/src/host_world_catalog.inc` (`tools/archive/worldstate.py`, from every quest phase), `core/src/hostworld.cpp` | the host's world on a guest | **generated index, stays** | no moment named: the game's whole data, classed by one rule (written by a story phase, read by a running one, §13.191 [2.5-verified]); two games compare its hash. To measure: whether the facts can be listed at run time, which would leave the graph reading alone offline |
-| 5 | each gig's and activity's done facts and pins | `core/src/own_catalog.inc` (`tools/archive/owncontent.py`) | a guest's own content set done at home | **generated index, stays** | as 4 (§13.248) |
+| 5 | each gig's and activity's done facts and pins; each gig's own phase (node path, resource) | `core/src/own_catalog.inc`, `own_gig_phases.inc` (`tools/archive/owncontent.py`) | a guest's own content set done at home; a gig done apart refused there (`progression.md`, "The graph position") | **generated index, stays** | as 4 (§13.248) |
 | 6 | 10 quest node class names (`kGatingNodes`), mirrored in `worldstate.py` (`task exceptions:check` compares them) | `core/include/tandem/story.hpp` | what a router's graph may hold | **stays, a signal's definition** | types, not content; each class is looked up in RTTI at startup, a missing one turns the router rule off by its own id, `quest routers` (done, plan 3; the freeze stays) |
 | 7 | the gates: facts `q101_done`, `ep1_side_content`, the Watson and Dogtown districts, a notice per gate | `scripts/tandem/StoryWorld.reds`, `core/include/tandem/prefabs.hpp` (`Gate`) | the gate notices, the ride across, the stranded step | **retired** | the host's world (4) opens every gate by the catalogue, no gate named; these speak only with `host_world = off` (decision 7) |
 | 8 | romance partners by name: `judy, panam, river, kerry, meredith, prostitute` (scenes), `judy, panam, river, kerry` (contacts); once ini `private_actors`' default, `private_scenes` (empty) and a list in `TandemPhone.HostOnly` | `dist/exceptions.txt`, `actor`, `contact` and `scene` lines | private scenes, calls only the host answers | **exception, moved** into the exception file (done, plan 3) | the game marks no contact or scene as romance (§13.23 [2.5-untested]). A night is told by V undressed by the quest (15 scenes, §13.347 [2.5-static]); Kerry's and Judy's undress nobody: two `scene` lines |
@@ -257,8 +257,9 @@ model). Then:
     the start of a journal contact's id (`ownership.json`), an actor
     named by a `.scene` path (else said not checked: actor names are
     inside the scenes); `conversations.inc` regenerated from the cached
-    scenes and `host_world_catalog.inc` from the cached scan, each
-    compared with the committed one;
+    scenes, `host_world_catalog.inc` from the cached scan and
+    `own_gig_phases.inc` from the cached phases, each compared with the
+    committed one;
   - **with the game's archives** (`-- --host anya`): `own_catalog.inc`
     regenerated, the host's world rescanned.
     What is skipped is printed (`not checked: …`; `-- --strict` fails on
@@ -283,8 +284,8 @@ model). Then:
 
 **At a game patch**, for the story:
 
-1. The `engine:` line: the 11 story features on (`quest nodes`, `quest
-freeze`, `quest routers`, `story no return`, `quest prefabs`, `world nodes`, `activity marks`, `conversation
+1. The `engine:` line: the 12 story features on (`quest nodes`, `quest
+freeze`, `quest routers`, `vendor pins`, `story no return`, `quest prefabs`, `world nodes`, `activity marks`, `conversation
 options`, `story choices`, `scene privacy`, `interaction casts`). On
    2.51 the 12 hashes then held kept their ids (the 13th, the scene node
    hook's, measured on 2.51: §13.405); what moved was code a check reads

@@ -137,7 +137,7 @@ public class TandemPause {
     let command = TandemNative.TakeCommand();
     if StrLen(command) > 0 {
       TandemNative.Log(s"command (world paused): \(command)");
-      system.RunCommand(command);
+      system.RunCommandStill(command);
     }
   }
 

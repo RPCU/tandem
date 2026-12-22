@@ -1,5 +1,6 @@
 # As a guest, the pilot's real V sneaks up on one of the host's NPCs and takes it down: the game's own takedown, asked of the host
 # needs the pilot
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # shellcheck shell=bash disable=SC2317
 ensure join
 host_world recordings/npcs.rec --mode idle --body male

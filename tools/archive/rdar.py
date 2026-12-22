@@ -245,6 +245,35 @@ class Depot:
         return self.segment(entry) if entry else None
 
 
+class CachedDepot(Depot):
+    """The same, from the cache alone (no game machine): the indexes and the
+    files an earlier run read. A file not in the cache raises
+    FileNotFoundError."""
+
+    def __init__(self):
+        self.source = None
+        self.oodle = None
+        self.archives = []
+        self.entries = {}
+        for relative in ARCHIVES:
+            archive = Archive.__new__(Archive)
+            archive.source, archive.relative, archive.entries = None, relative, {}
+            cached = CACHE / "index" / (Path(relative).name + ".idx")
+            if not cached.exists():
+                continue
+            archive._index_bytes = lambda cached=cached: cached.read_bytes()[12:]
+            archive._load()
+            self.archives.append(archive)
+            self.entries.update(archive.entries)
+
+    def segment(self, entry: Entry, index: int = 0) -> bytes:
+        name = f"{entry.hash:016x}.{index}"
+        cached = CACHE / "files" / name[:2] / name
+        if not cached.exists():
+            raise FileNotFoundError(f"{name}: not in the cache (run once with --host)")
+        return cached.read_bytes()
+
+
 if __name__ == "__main__":
     depot = Depot()
     for archive in depot.archives:

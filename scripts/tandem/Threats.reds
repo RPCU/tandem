@@ -74,19 +74,271 @@ public abstract class TandemThreats {
     }
   }
 
-  // (test probe, the owner's `npc hostile` report) whether a body's grafted
-  // senseVisibleObjectComponent is on (what NPC senses see it by, Body.reds;
-  // Stealth.reds turns it off for a camo, Spectate.reds for a spectator):
-  // the knife gangers read a puppet 4 to 10 m off at detection 0, not
+  // (test probe, the owner's `npc hostile` report) the body's grafted
+  // visible object, what NPC senses see it by (Body.reds; Stealth.reds turns
+  // it off for a camo, Spectate.reds for a spectator): on, where it stands
+  // against the body (placed by its own transform), how far it is seen
+  // from. The knife gangers read a puppet 4 to 10 m off at detection 0, not
   // visible, after its V had been down and up again (pair-combat-target,
-  // b29 and b30). "none": the body has no such component.
-  public static func SeenObjectOn(body: ref<GameObject>) -> String {
+  // b29 and b30). A puppet's object is typed Npc when the body attaches
+  // (research §13.232); scripts do not read its type. Lifted to the chest
+  // (Stealth.reds Lift): 1.3 m from the body standing, 0.6 crouched; 0 is
+  // a point at its feet, never seen from a body under the floor (§13.444).
+  public static func SeenObjectLine(body: ref<GameObject>) -> String {
     for component in body.GetComponents() {
-      if Equals(component.GetClassName(), n"senseVisibleObjectComponent") {
-        return s"\(component.IsEnabled())";
+      let seen = component as VisibleObjectComponent;
+      if IsDefined(seen) {
+        let at = Matrix.GetTranslation(seen.GetLocalToWorld());
+        let reach = -1.0;
+        let object = seen.visibleObject;
+        if IsDefined(object) {
+          reach = object.visibilityDistance;
+        }
+        return s"its visible object on \(seen.IsEnabled()), \(Vector4.Distance(at, body.GetWorldPosition())) m from the body, seen to \(reach) m";
       }
     }
-    return "none";
+    return "no visible object";
+  }
+
+  // (test probe, the owner's `npc hostile` report) what the NPC's senses
+  // read of a body beyond seen or not: where their visibility trace to it
+  // ends short of it (0: it reached it; a blocker that far before it; none
+  // traced: 1e9 or more), the seconds since they last saw it, and how far
+  // the body stands from the NPC's facing. pair-blade-deflect 2026-12-22
+  // 07:59: both knife gangers read the puppet at detection 0, not visible,
+  // 4.5 to 10.5 m off, for the whole fight (research §13.232).
+  public static func SightLine(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
+    let senses = npc.GetSensesComponent();
+    if !IsDefined(senses) {
+      return "no senses";
+    }
+    let to = Vector4.Normalize2D(body.GetWorldPosition() - npc.GetWorldPosition());
+    let forward = npc.GetWorldForward();
+    let angle = Rad2Deg(AcosF(ClampF(forward.X * to.X + forward.Y * to.Y, -1.0, 1.0)));
+    let end = senses.GetVisibilityTraceEndToAgentDist(body);
+    let ray = end > 0.0 ? s", \(TandemThreats.SightRay(npc, body))" : "";
+    return s"trace end \(end) m short, last seen \(senses.GetTimeSinceLastEntityVisible(body.GetEntityID())) s ago, \(angle) degrees off its facing\(ray)";
+  }
+
+  // (test probe, with SightLine when the senses' trace did not reach the
+  // body) our own ray from the NPC's head to the body's, by vanilla's sight
+  // query (`Sight Blocker`, ReactionManagerComponent.IsVisibleRaycast):
+  // where it stops and on what, or clear. pair-blade-deflect 2026-12-22:
+  // gangers just spawned read their trace ending 3.29 to 3.67 m short of a
+  // puppet 4.47 m off, the same to the micrometre on every spawn there,
+  // and seen within 5 s; what stood there was not said.
+  public static func SightRay(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
+    let from = Vector4(0.0, 0.0, 0.0, 0.0);
+    let to = Vector4(0.0, 0.0, 0.0, 0.0);
+    let eyes = IPositionProvider.CreateSlotPositionProvider(npc, n"Head");
+    if !IsDefined(eyes) || !eyes.CalculatePosition(from) {
+      from = npc.GetWorldPosition();
+      from.Z += 1.6;
+    }
+    let head = IPositionProvider.CreateSlotPositionProvider(body, n"Head");
+    if !IsDefined(head) || !head.CalculatePosition(to) {
+      to = body.GetWorldPosition();
+      to.Z += 1.6;
+    }
+    let hit: TraceResult;
+    if !GameInstance.GetSpatialQueriesSystem(npc.GetGame()).SyncRaycastByQueryPreset(from, to, n"Sight Blocker", hit) || !TraceResult.IsValid(hit) {
+      return s"our head-to-head ray of \(Vector4.Distance(from, to)) m clear";
+    }
+    let struck = TraceResult.GetHitObject(hit);
+    let what = IsDefined(struck) ? NameToString(struck.GetClassName()) : "no object";
+    let object = struck as GameObject;
+    let whose = "";
+    if IsDefined(object) {
+      whose = object.GetEntityID() == npc.GetEntityID() ? " (its own body)" : object.GetEntityID() == body.GetEntityID() ? " (the body)" : s" (entity \(EntityID.ToDebugStringDecimal(object.GetEntityID())))";
+    }
+    let at = Vector4.Vector3To4(hit.position);
+    return s"our head-to-head ray of \(Vector4.Distance(from, to)) m stops \(Vector4.Distance(from, at)) m out on \(NameToString(hit.material)), \(what)\(whose)";
+  }
+
+  // (test probe, the owner's `npc hostile` report) the NPC's threat of a
+  // body as its tracker holds it: its status (AITrackedStatusType: 0
+  // unknown, 1 friendly, 2 neutral, 3 hostile), seen, how far from the body
+  // it is believed, persistent. An unknown threat becomes hostile only while
+  // it is seen (Renew).
+  public static func ThreatLine(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
+    let tracker = npc.GetTargetTrackerComponent();
+    let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
+    if !IsDefined(tracker) || !tracker.ThreatFromEntity(body, known) {
+      return "no threat";
+    }
+    return s"threat status \(EnumInt(known.status)), seen \(known.visible), believed \(Vector4.Distance(known.location.position, body.GetWorldPosition())) m off, persistence \(EnumInt(tracker.GetThreatPersistence(body)))";
+  }
+
+  // An NPC is asked to take a remote V's puppet as a hostile threat
+  // (TargetTrackingExtension.InjectThreat, the wrap below; a hack's
+  // TryStartCombat) while its tracker already holds the puppet as an unknown
+  // threat, unseen: what its senses add the moment they begin to notice it.
+  // Adding a threat that exists changes only its place, never its status,
+  // and the tracker settles an unknown one only while it is seen; a puppet
+  // the senses lose (a Cerberus 3 m off reads every puppet unseen) stays
+  // unknown, and the NPC never fights it (boss-grab-owner 2026-12-22: a
+  // threat at detection 84 before the test's first injection; research
+  // combat.md §13.439). Taken off here, and injected again on the tick once
+  // the tracker has dropped it (a removal waits for its next update): then
+  // it is new, and hostile, with the accuracy and cooldown asked and the
+  // persistence it had or was given meanwhile (Renewed). True when it was
+  // taken off (the caller adds nothing now). Our V's threats stay as vanilla
+  // keeps them.
+  // job thread safe: it reads the NPC's own tracker, calls it as vanilla's
+  // InjectThreat does from the same threads, and queues (a native).
+  public static func Renew(npc: ref<ScriptedPuppet>, threat: ref<Entity>, accuracy: Float, cooldown: Float) -> Bool {
+    let body = threat as GameObject;
+    if !TandemThreats.HeldUnknown(npc, body) {
+      return false;
+    }
+    let tracker = npc.GetTargetTrackerComponent();
+    let kept = TandemThreats.PersistedMask(tracker, body);
+    tracker.RemoveThreat(tracker.MapThreat(body));
+    TandemStreaming.QueuePoint(TandemPointKind.ThreatRenewed(), npc.GetEntityID(), body.GetEntityID(), n"None", Vector4(accuracy, cooldown, Cast<Float>(kept), 0.0), 0);
+    return true;
+  }
+
+  // In a session, a puppet the NPC's tracker holds as an unknown threat,
+  // unseen (one Renew has taken off reads so until the tracker drops it).
+  // job thread safe: it only reads.
+  public static func HeldUnknown(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> Bool {
+    if !TandemNative.IsStarted() || !IsDefined(npc) || !TandemThreats.IsPuppet(body) {
+      return false;
+    }
+    let tracker = npc.GetTargetTrackerComponent();
+    let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
+    return IsDefined(tracker) && tracker.ThreatFromEntity(body, known) && Equals(known.status, AITrackedStatusType.Unknown) && !known.visible;
+  }
+
+  // The persistence sources vanilla's scripts set (AIThreatPersistenceSource
+  // records, 2.51): a threat's persistence is kept per source.
+  public static func PersistenceSources() -> array<TweakDBID> {
+    return [t"AIThreatPersistenceSource.CommandAimWithWeapon", t"AIThreatPersistenceSource.CommandForceShoot", t"AIThreatPersistenceSource.CommandInjectCombatTarget", t"AIThreatPersistenceSource.CommandInjectThreat", t"AIThreatPersistenceSource.CommandMeleeAttack", t"AIThreatPersistenceSource.CommandShoot", t"AIThreatPersistenceSource.CommandThrowGrenade", t"AIThreatPersistenceSource.SetNewCombatTarget", t"AIThreatPersistenceSource.TrackedBySecuritySystemAgent"];
+  }
+
+  // A source's value as the tracker keeps it (its record's enum value).
+  public static func SourceValue(source: TweakDBID) -> Uint32 {
+    let record = TweakDBInterface.GetAIThreatPersistenceSourceRecord(source);
+    return IsDefined(record) ? Cast<Uint32>(record.EnumValue()) : 4294967295u;
+  }
+
+  // Bit i: persistent by PersistenceSources()[i]; bit 9 (512): persistent
+  // by a source not in that list, which cannot be put back.
+  // job thread safe: it only reads.
+  public static func PersistedMask(tracker: ref<TargetTrackerComponent>, body: ref<GameObject>) -> Int32 {
+    let mask = 0;
+    let bit = 1;
+    for source in TandemThreats.PersistenceSources() {
+      if Equals(tracker.GetThreatPersistenceBySource(body, TandemThreats.SourceValue(source)), AIThreatPersistenceStatus.Persistent) {
+        mask += bit;
+      }
+      bit *= 2;
+    }
+    if mask == 0 && Equals(tracker.GetThreatPersistence(body), AIThreatPersistenceStatus.Persistent) {
+      mask = 512;
+    }
+    return mask;
+  }
+
+  // A persistence asked of a puppet's threat that may be one Renew took off
+  // (the wrap of SetThreatPersistence, after the call: SetCommandCombatTarget
+  // asks it right after its injection): queued, for Renewed to put back if
+  // the threat is gone before the tick reads it.
+  // job thread safe: it only reads and queues (a native).
+  public static func AskedPersistence(npc: ref<ScriptedPuppet>, target: ref<Entity>, wanted: Bool, origin: Uint32) -> Void {
+    let body = target as GameObject;
+    if TandemThreats.HeldUnknown(npc, body) {
+      TandemStreaming.QueuePoint(TandemPointKind.ThreatPersistence(), npc.GetEntityID(), body.GetEntityID(), n"None", Vector4(wanted ? 1.0 : 0.0, 0.0, 0.0, 0.0), Cast<Int32>(origin));
+    }
+  }
+
+  // Game thread, each tick: the threats Renew took off, injected again once
+  // the tracker no longer holds them (value: the ticks waited; x, y: the
+  // accuracy and cooldown asked; z: the persistence mask). A tracker that
+  // does not update (its NPC's AI asleep) keeps its pair waiting, one entry,
+  // until it does or either is gone.
+  public static func Renewed(game: GameInstance) -> Void {
+    let asked = TandemStreaming.TakePoints(TandemPointKind.ThreatPersistence());
+    let done: array<TandemStreamedPoint>;
+    for renewed in TandemStreaming.TakePoints(TandemPointKind.ThreatRenewed()) {
+      if !TandemThreats.HasPair(done, renewed) {
+        ArrayPush(done, renewed);
+        TandemThreats.RenewOne(game, renewed, asked);
+      }
+    }
+  }
+
+  // The same NPC and puppet queued twice (two injections before the
+  // tracker's update): one renewal.
+  private static func HasPair(done: array<TandemStreamedPoint>, point: TandemStreamedPoint) -> Bool {
+    for seen in done {
+      if seen.entity == point.entity && seen.other == point.other {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static func RenewOne(game: GameInstance, renewed: TandemStreamedPoint, asked: array<TandemStreamedPoint>) -> Void {
+    let npc = GameInstance.FindEntityByID(game, renewed.entity) as ScriptedPuppet;
+    let body = GameInstance.FindEntityByID(game, renewed.other) as GameObject;
+    if !IsDefined(npc) || !IsDefined(body) || npc.IsDead() || !IsDefined(npc.GetTargetTrackerComponent()) {
+      TandemNative.Log(s"threats: npc \(EntityID.ToDebugStringDecimal(renewed.entity))'s unknown threat of puppet \(EntityID.ToDebugStringDecimal(renewed.other)) taken off, not injected again: the npc or the puppet is gone");
+      return;
+    }
+    let tracker = npc.GetTargetTrackerComponent();
+    let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
+    if tracker.ThreatFromEntity(body, known) {
+      // Still held: what was asked of it since landed on it, read it again.
+      let kept = TandemThreats.PersistedMask(tracker, body);
+      TandemStreaming.QueuePoint(TandemPointKind.ThreatRenewed(), renewed.entity, renewed.other, n"None", Vector4(renewed.x, renewed.y, Cast<Float>(kept), 0.0), renewed.value + 1);
+      return;
+    }
+    let mask = TandemThreats.WithAsked(Cast<Int32>(renewed.z), asked, renewed);
+    TargetTrackingExtension.InjectThreat(npc, body, renewed.x, renewed.y);
+    let put = TandemThreats.PutPersistence(npc, body, mask);
+    TandemNative.Log(s"threats: npc \(EntityID.ToDebugStringDecimal(renewed.entity)) held puppet \(EntityID.ToDebugStringDecimal(renewed.other)) as an unknown threat, unseen: injected anew after \(renewed.value) tick(s), \(put), \(TandemThreats.ThreatLine(npc, body))");
+  }
+
+  // The persistence asked after the last read (the threat gone since): set
+  // or cleared per source, in order.
+  private static func WithAsked(mask: Int32, asked: array<TandemStreamedPoint>, renewed: TandemStreamedPoint) -> Int32 {
+    let sources = TandemThreats.PersistenceSources();
+    for point in asked {
+      if point.entity == renewed.entity && point.other == renewed.other {
+        let bit = 512;
+        let each = 1;
+        for source in sources {
+          if TandemThreats.SourceValue(source) == Cast<Uint32>(point.value) {
+            bit = each;
+          }
+          each *= 2;
+        }
+        let has = (mask & bit) != 0;
+        if point.x > 0.5 && !has {
+          mask += bit;
+        } else if point.x <= 0.5 && has {
+          mask -= bit;
+        }
+      }
+    }
+    return mask;
+  }
+
+  // The new threat gets the persistence of each source in the mask; what it
+  // says of it (a source not in our list cannot be put back: logged).
+  private static func PutPersistence(npc: ref<ScriptedPuppet>, body: ref<GameObject>, mask: Int32) -> String {
+    let sources = TandemThreats.PersistenceSources();
+    let put = 0;
+    let bit = 1;
+    for source in sources {
+      if (mask & bit) != 0 {
+        TargetTrackingExtension.SetThreatPersistence(npc, body, true, TandemThreats.SourceValue(source));
+        put += 1;
+      }
+      bit *= 2;
+    }
+    return (mask & 512) != 0 ? s"persistent by \(put) source(s) put back, and by one not known: not put back" : s"persistent by \(put) source(s) put back";
   }
 
   // (test probe, the owner's `npc hostile` report) whether an NPC can walk
@@ -99,10 +351,18 @@ public abstract class TandemThreats {
   // is from it, and the NPC's own movement policies: pathfinding failed,
   // line of sight failed, held to a restricted area, paused by a collision,
   // distance left to its destination.
+  // Asked only of an NPC attached and placed near the body: a character's
+  // query on one the game has not set up yet reads a null (2.51's
+  // CalculatePathForCharacter, the Chimera 0.5 s after its spawn, still at
+  // the origin 2 km away: every game crashed; research §13.423).
   public static func ReachLine(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> String {
-    let navigation = GameInstance.GetAINavigationSystem(npc.GetGame());
     let from = npc.GetWorldPosition();
     let to = body.GetWorldPosition();
+    let ready = TandemThreats.NavReady(npc, body);
+    if NotEquals(ready, "") {
+      return ready;
+    }
+    let navigation = GameInstance.GetAINavigationSystem(npc.GetGame());
     let path = navigation.CalculatePathForCharacter(from, to, 0.5, npc);
     let points = 0;
     if IsDefined(path) {
@@ -125,6 +385,43 @@ public abstract class TandemThreats {
     return s"path \(points) point(s), on its navmesh \(onMesh), last navmesh point \(last) m off; \(moves)";
   }
 
+  // Guest: an attack a proxy's own behaviour tree starts that only its
+  // target's game lands (a boss's grab, combat::OnlyTargetsGameLands),
+  // unless its owner handed it to us (combat::RefusesProxyGrab).
+  public static func RefusesOwnGrab(context: ScriptExecutionContext, record: wref<AISubActionAttackWithWeapon_Record>) -> Bool {
+    let owner = ScriptExecutionContext.GetOwner(context) as ScriptedPuppet;
+    if !IsDefined(owner) || !IsDefined(record) {
+      return false;
+    }
+    let effect = record.Attack() as Attack_GameEffect_Record;
+    let grab = IsDefined(effect) && TandemCombatRules.OnlyTargetsGameLands(effect.EffectName(), effect.EffectTag());
+    let proxy = grab && TandemOwn.IsProxy(owner.GetGame(), owner.GetEntityID());
+    if !TandemCombatRules.RefusesProxyGrab(proxy, grab, owner.tandemGrabHanded) {
+      return false;
+    }
+    TandemNative.LogDebug(s"threats: proxy \(EntityID.ToDebugStringDecimal(owner.GetEntityID()))'s own \(TandemNames.Of(record.GetID())) refused: its owner's game decides the grab");
+    return true;
+  }
+
+  // Why a character's navigation query must not be asked of `owner` now
+  // ("": it may): not attached yet, or (with `near`) placed farther than a
+  // reach probe looks, which a body not yet put where it was spawned is
+  // (research §13.423).
+  public static func NavReady(owner: ref<Entity>, opt near: ref<GameObject>) -> String {
+    if !IsDefined(owner) || !owner.IsAttached() {
+      return "not attached yet: no navigation query";
+    }
+    if IsDefined(near) {
+      let ownerAt = owner.GetWorldPosition();
+      let nearAt = near.GetWorldPosition();
+      let apart = Vector4.Distance(ownerAt, nearAt);
+      if apart > 150.0 {
+        return s"\(apart) m apart: no navigation query";
+      }
+    }
+    return "";
+  }
+
   // ---- tests (tools/game.sh cmd npc threats ...; scenario npcs-target-guest) ----
 
   // "npc threats": each NPC we run within 60 m of our V that has hostile
@@ -133,9 +430,11 @@ public abstract class TandemThreats {
   // weighs an NPC, or as players (the default). "npc threats spawn": two
   // hostile gangers 4 m beyond the first puppet, as "npc hostile" spawns
   // them (hostile to our V and to every puppet); "npc threats spawn
-  // [puppets] [side] [RECORD]": hostile to the puppets only, 4 m to the
-  // puppet's side instead of beyond it, and that character instead (a
-  // melee one). "npc threats facing": each
+  // [puppets] [side] [one] [RECORD]": hostile to the puppets only, 4 m to
+  // the puppet's side instead of beyond it, one alone (pair-arms: two
+  // troopers taking turns struck a block from 120 degrees off, the view on
+  // the other one), and that character instead (a melee one). "npc threats
+  // facing": each
   // NPC within 40 m, ours or a proxy, and how far its facing is from our V
   // and from each puppet (pair-combat-target: the same NPC faces the same V
   // on both games).
@@ -153,8 +452,12 @@ public abstract class TandemThreats {
       if aside {
         rest = StrLen(rest) > 5 ? StrAfterFirst(rest, "side ") : "";
       }
+      let one = StrBeginsWith(rest, "one");
+      if one {
+        rest = StrLen(rest) > 4 ? StrAfterFirst(rest, "one ") : "";
+      }
       let record = StrLen(rest) > 0 ? rest : "Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
-      TandemThreats.SpawnByPuppet(game, system, TDBID.Create(record), toV, aside);
+      TandemThreats.SpawnByPuppet(game, system, TDBID.Create(record), toV, aside, one);
     } else if Equals(command, "npc threats facing") {
       TandemThreats.Facing(game, system);
     } else if Equals(command, "npc threats look") {
@@ -397,7 +700,7 @@ public abstract class TandemThreats {
     return p != 0u ? s"player \(p)" : s"npc \(EntityID.ToDebugStringDecimal(who.GetEntityID()))";
   }
 
-  private static func SpawnByPuppet(game: GameInstance, system: ref<TandemSystem>, record: TweakDBID, hostileToV: Bool, aside: Bool) -> Void {
+  private static func SpawnByPuppet(game: GameInstance, system: ref<TandemSystem>, record: TweakDBID, hostileToV: Bool, aside: Bool, one: Bool) -> Void {
     let player = GetPlayer(game);
     let players = system.PuppetPlayers();
     let puppet: ref<GameObject>;
@@ -424,14 +727,15 @@ public abstract class TandemThreats {
       along = away;
     }
     let facing = Quaternion.BuildFromDirectionVector(Vector4(-out.X, -out.Y, 0.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0));
-    let k = -1.0;
+    // Two 2 m to each side of the spot, or one on it.
+    let k = one ? 0.0 : -1.0;
     while k <= 1.0 {
       let spot = Vector4(at.X + out.X * 4.0 + along.X * 2.0 * k, at.Y + out.Y * 4.0 + along.Y * 2.0 * k, at.Z, 1.0);
       system.SpawnTestHostile(record, spot, facing, hostileToV);
       k += 2.0;
     }
     let mid = Vector4(at.X + out.X * 4.0, at.Y + out.Y * 4.0, at.Z, 1.0);
-    TandemNative.Log(s"threats: 2 hostiles (\(TandemNames.Of(record))\(hostileToV ? "" : ", to the puppets only")) by player \(players[0])'s puppet, \(FloatToStringPrec(Vector4.Distance(mid, at), 1)) m from it, \(FloatToStringPrec(Vector4.Distance(mid, from), 1)) m from our V");
+    TandemNative.Log(s"threats: \(one ? "1 hostile" : "2 hostiles") (\(TandemNames.Of(record))\(hostileToV ? "" : ", to the puppets only")) by player \(players[0])'s puppet, \(FloatToStringPrec(Vector4.Distance(mid, at), 1)) m from it, \(FloatToStringPrec(Vector4.Distance(mid, from), 1)) m from our V");
   }
 }
 
@@ -528,6 +832,29 @@ private final func SetCombatTarget(context: ScriptExecutionContext, target: ref<
   wrappedMethod(context, target);
 }
 
+// Vanilla's way to make an entity an NPC's hostile threat (AIActionHelper
+// .TryStartCombatWithTarget, SetCommandCombatTarget, the reactions; ours):
+// a puppet held as an unknown threat is taken off first (TandemThreats.Renew)
+// and injected again on the tick.
+// job thread safe: Renew only reads, calls the NPC's own tracker and queues.
+@wrapMethod(TargetTrackingExtension)
+public final static func InjectThreat(puppet: wref<ScriptedPuppet>, threat: wref<Entity>, accuracy: Float, opt cooldown: Float) -> Void {
+  if TandemThreats.Renew(puppet, threat, accuracy, cooldown) {
+    return;
+  }
+  wrappedMethod(puppet, threat, accuracy, cooldown);
+}
+
+// A persistence asked of a threat Renew may have taken off (SetCommandCombatTarget
+// asks it right after its injection: a quest's aim at a V): told to Renewed,
+// which puts it on the new threat.
+// job thread safe: AskedPersistence only reads and queues.
+@wrapMethod(TargetTrackingExtension)
+public final static func SetThreatPersistence(puppet: wref<ScriptedPuppet>, target: wref<Entity>, isPersistent: Bool, persistenceSource: Uint32) -> Void {
+  wrappedMethod(puppet, target, isPersistent, persistenceSource);
+  TandemThreats.AskedPersistence(puppet, target, isPersistent, persistenceSource);
+}
+
 // (probe) Whether a melee NPC we run starts its blows at a puppet at all
 // (never started, or started and missed: research §13.206): each weapon
 // attack an action starts while its combat target is a puppet, its record,
@@ -535,9 +862,17 @@ private final func SetCombatTarget(context: ScriptExecutionContext, target: ref<
 // An attack whose sweep finds a player alone (a boss's grab: the Player
 // collision layer, which no puppet is on, research §13.234) is queued for
 // the tick, which hands it to that V's game (Shots.reds, HandIncoming).
-// job thread safe: it reads the action's context and the bodies, logs and queues (natives); the wrapped method runs first, as is.
+// Guest: a proxy's own grab (its behaviour tree still runs, research
+// §13.211, and aims at our V) is refused before it starts: the grab is its
+// owner's, made here only when handed to us (Shots.reds Grab sets
+// `tandemGrabHanded` around its call; combat::RefusesProxyGrab, research
+// §13.427).
+// job thread safe: it reads the action's context, the session's proxies and the bodies, logs and queues (natives); the wrapped method runs first, as is, or not at all for a refused grab.
 @wrapMethod(AISubActionAttackWithWeapon_Record_Implementation)
 public final static func AttackWithWeapon(context: ScriptExecutionContext, record: wref<AISubActionAttackWithWeapon_Record>) -> AIbehaviorUpdateOutcome {
+  if TandemNative.IsStarted() && TandemThreats.RefusesOwnGrab(context, record) {
+    return AIbehaviorUpdateOutcome.FAILURE;
+  }
   let outcome = wrappedMethod(context, record);
   if TandemNative.IsStarted() {
     let target = ScriptExecutionContext.GetArgumentObject(context, n"CombatTarget");

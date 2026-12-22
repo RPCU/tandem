@@ -58,7 +58,6 @@ Elsewhere.reds TandemElsewhere.Follow
 Elsewhere.reds TandemElsewhere.Tick
 Hacks.reds TandemHacks.EffectApplied
 Hacks.reds TandemHacks.EndUploads
-Hacks.reds TandemHacks.HackedByNpc
 Hacks.reds TandemHacks.UploadEvent
 Hacks.reds UploadFromNPCToPlayerListener.OnStatPoolValueChanged
 HitReactions.reds TandemReactionsSync.Show

@@ -1,6 +1,6 @@
 # Two games, a gunfight from a car: our V (the host) at the wheel of its car, the partner's V its passenger; the passenger leans out and shoots a hostile ganger down, then the driver draws (driver combat) and shoots a second one down; each game shows the other V's seated combat state and its shots from the seated puppet, each hit is decided by the shooter's game, and each ganger ends the same on both games, dead or defeated as vanilla takes it, with the shooter credited
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # vehicle-combat.md, "Shooting from vehicles": a seated V fights with its
 # own weapons (`Shot` from its puppet, its hits its own game's);
@@ -48,10 +48,19 @@ expect_partner "vehicle ride: in player 1's car, seat seat_(front_right|back_lef
 await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player "$pid"
 # ---- the passenger leans out ----
 pause 2 # settle: the seat's entry animation ends before the draw (at 0.7 s the draw left no combat mode, 2026-12-06); no line says it
+# Its world running: the partner's tick stood still 4.7 s after its seat,
+# the draw ran from the frame 2.6 s into it and never leaned out
+# (2026-12-21, `command (world paused): wheels draw`).
+await_pvalue pworld = running 15 world
 pcmd wheels draw
 expect_partner 'wheels: draw in seat_[a-z_]+ of vehicle [0-9]+ \(copy of player 1\): no weapons false, no combat false' 5
-expect_partner 'wheels: our weapons in vehicle [0-9]+: mode 2 ' 10
-expect "wheels: player $pid's weapons in vehicle [0-9]+: mode 2 " 10
+# Read as states, each game's own and its view of the other's (test query
+# weapons): a V that took its seat in combat with its gun out is in
+# its seat's combat already (vanilla's EnteringEvents: drawnWeapon), said
+# before the mark (pair-car-gunfight-guest, step4-round1 2026-12-22); and
+# a change said before a mark is how a lost message would hide.
+await_pvalue pmode = 2 10 weapons
+await_value hmode = 2 10 weapons player "$pid"
 # A ganger hostile to the puppets: on the partner's game its copy fights
 # the partner's own V, the one the pilot shoots at.
 cmd npc hostile puppets in sight
@@ -89,16 +98,32 @@ mark
 pmark
 cmd wheels draw
 expect 'wheels: draw in seat_front_left of vehicle [0-9]+ ' 5
-expect 'wheels: our weapons in vehicle [0-9]+: mode 1 ' 10
-expect_partner "wheels: player 1's weapons in vehicle [0-9]+: mode 1 " 10
+await_value mode = 1 10 weapons
+await_pvalue pmode = 1 10 weapons player 1
 # A ganger hostile to our V: ours to run, our V's shots ours to decide.
-cmd npc hostile in sight
-expect 'npc hostile: in sight at ' 5
-expect 'npc hostile: .* spawning \(true\)' 10
-pause 2 # settle: the ganger spawned before its stats are changed
-cmd npc hostile open
-expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
-expect 'npc hostile: combat target ' 30
+# Its spot in sight may be on the street, where traffic can run it down
+# before the pilot starts: it was bumped, ragdolled and dead 4 s after it
+# spawned (no killer), and "combat target none" had passed the old
+# pattern, so the pilot found no hostile (2026-12-21 13:55). Then another
+# one, 3 at most.
+driver_ganger=''
+for try in 1 2 3; do
+  mark
+  cmd npc hostile in sight
+  expect 'npc hostile: in sight at ' 5
+  expect 'npc hostile: .* spawning \(true\)' 10
+  pause 2 # settle: the ganger spawned before its stats are changed
+  cmd npc hostile open
+  expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
+  expect "npc hostile: combat target (our V|player [0-9]+'s puppet)" 30
+  if ! since | has -E 'npcs: [0-9]+ (died|lies defeated)'; then
+    driver_ganger=1
+    break
+  fi
+  note "the driver's ganger ($try) is down before the pilot: $(since | grep -oE 'npcs: [0-9]+ (died|lies defeated)[^,]*' | tail -1)"
+  cmd npc hostile clear
+done
+[ -n "$driver_ganger" ] || fail "the driver's ganger was down before the pilot 3 times"
 $game pilot run tools/pilot/routines/shoot-seated.pilot >"$out/pilot-ours.log" 2>&1 &
 shooter=$!
 pause 4 # settle: our V's first bursts out of the window before the screenshots (no line says it leans out)

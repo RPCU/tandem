@@ -33,6 +33,8 @@ inline constexpr std::string_view kPoseStream = "pose stream";
 inline constexpr std::string_view kQuestNodes = "quest nodes";
 inline constexpr std::string_view kQuestFreeze = "quest freeze";
 inline constexpr std::string_view kQuestRouters = "quest routers";
+inline constexpr std::string_view kQuestPhaseTree = "quest phase tree";
+inline constexpr std::string_view kVendorPins = "vendor pins";
 inline constexpr std::string_view kStoryNoReturn = "story no return";
 inline constexpr std::string_view kPrefabs = "quest prefabs";
 inline constexpr std::string_view kWorldNodes = "world nodes";
@@ -68,6 +70,8 @@ inline constexpr std::string_view kLipsync = "lipsync";
 inline constexpr std::string_view kDissolve = "dissolve";
 inline constexpr std::string_view kVehicleTurretAim = "vehicle turret aim";
 inline constexpr std::string_view kRadioSongPosition = "radio song position";
+inline constexpr std::string_view kPropFilters = "prop filters";
+inline constexpr std::string_view kJournalSetAlone = "journal set alone";
 } // namespace feature
 
 // The address of an address-library hash in this game, 0 when its library
@@ -106,6 +110,22 @@ bool PropertyAt(std::string_view feature, const char *type, const char *property
 // Whether an address lies in the game's executable image (a vtable, a
 // function): what a pointer of unknown origin is checked against before use.
 bool InGameImage(std::uintptr_t address);
+
+// The code of an address-library entry: through the jump stubs 2.51's list
+// puts some hashes on (`jmp rel32` to a body in the game's image, at most
+// `most` of them), never into a hook (a jump out of the image: another
+// mod's, or ours once placed). A hook overwrites only the function's first
+// instructions (5 bytes for Detours, which RED4ext's hooking uses); the code
+// past them is still the engine's, so a check that reads it (bytes at an
+// offset) still passes under another mod's hook (RedHotTools hooks
+// WorldNodeInstance_Initialize, research re.md §13.419).
+std::uintptr_t CodeOf(std::uintptr_t entry, int most = 4);
+// The module the jump `at` starts with leads to when it leaves the game's
+// image ("RedHotTools.dll"; "unknown code" when no module holds it), through
+// the relays hooking libraries put near a function (Detours: `jmp rel32` to
+// `jmp [rip+0]`); "" when `at` starts with no such jump. For a reason: a
+// check that reads a function's first bytes (a digest) names who patched it.
+std::string HookedBy(std::uintptr_t at);
 
 // Game thread, every frame until it has run: once the game's classes are
 // registered, every feature's startup check, then the summary line.

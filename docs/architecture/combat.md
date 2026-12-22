@@ -12,7 +12,9 @@
   NPC's health (`RequestChangingStatPoolValue`, the guest's puppet as
   instigator) or kills it, and sends its health (`NpcHealth`, on every 1 %
   change, kept for late joiners) and its death (`NpcGone` reason 1). The
-  guests set the proxy's health and `Kill` it, so it dies the game's way;
+  guests set the proxy's health and `Kill` it, so it dies the game's way
+  (a proxy whose body is still spawning dies when it comes, `Npcs.reds`
+  `LiesDown`; no controller of ours goes on a corpse);
   the corpse stays until the host's goes. Verified 2026-11-18 (scenarios
   `npcs-hit`, `npcs-punch`): 40 physical damage became 9.7 after the
   proxy's armour; three hits of 35 killed an NPC on the host.
@@ -83,8 +85,20 @@
   the host's; the finisher a broken guard opens is offered by the host's
   `PoiseBroken` cue to whoever broke it, Reactions.reds), each
   dismemberment the host's NPC gets (`DismembermentComponent
-.RequestDismemberment`, wrapped: `NpcWound`, cut the same on every proxy;
-  a proxy's own are suppressed), and a knock-out (`NpcGone` reason 3: the
+.RequestDismemberment`, wrapped: `NpcWound`, one per whole limb, part of
+  a limb a `limb cut unshared` fallback; a proxy's own are suppressed,
+  so only the owner cuts. The owner cuts in the frame it kills, before its
+  death animation or ragdoll, and says the death on its next sweep: a
+  proxy keeps each cut (`TandemNpcProxy.wounds`, a limb said twice once)
+  and puts it on once its body ragdolls (`TandemOutcomes.ShowWounds`,
+  `npcs::WoundDue`: a cut on a copy not yet ragdolling took none of its
+  bodies, pair-arms 2026-12-21): a live body waits for its death 0.5 s at
+  most, a dead or down one for its ragdoll 10 s at most (a corpse told
+  forces one); a body made later (a late one, `Rebody`) gets them all. A
+  copy then laid with more bodies than its owner told is cut again once,
+  then laid (`npcs::RecutDue`, `Corpses.reds` `Recuts`); the engine picks
+  the joint of a limb's cut on each game, research `combat.md` §13.431),
+  and a knock-out (`NpcGone` reason 3: the
   proxy is made unconscious and ragdolls, still a target; its XP queue is
   paid; a takedown still playing on it lays it down itself; its later
   death, disposal, a defeat that is no knock-out: npcs.md, "Outcomes").
@@ -298,7 +312,9 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   but sent to that guest (`PlayerHack`), whose game runs it on its own V
   through the same event, with its proxy as the netrunner: its ICE, the
   upload bar, the effect; an ICE counterhack lands on the proxy and goes
-  back as an effect. **Spreading** runs on the caster's game only, over
+  back as an effect. One that comes before the guest's proxy of the
+  netrunner waits for it up to 3 s (`TandemHacks.NpcHackWait`), then is
+  given up (fallback `npc hack lost`). **Spreading** runs on the caster's game only, over
   its proxies (the vanilla spread takes the local player's stats, spread
   map and executor: on the host it would be the host's V's); each copy it
   lands is forwarded like any effect, and the host never runs a guest's

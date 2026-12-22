@@ -468,9 +468,11 @@ minute), then it is set with or without it, once (`Own.applied`, saved):
 Not set: the district achievement's count (its guard fact,
 `*_achievement_finished`, is left for the game's own bugfixing, which
 reads the journal: unverified), and **the quest graph's position** (no
-script call moves a phase: E§13.29). So the activity's or gig's scene
-still waits where the join's save left it: its people may stand at its
-spot, and finishing it again there runs its graph. **It pays nothing
+script call moves a phase: E§13.29). So an activity's scene still waits
+where the join's save left it: its people may stand at its spot, and
+finishing it again there runs its graph. A gig's own quest phase is
+refused at home instead (`progression.md`, "The graph position"): its
+scene is not set again. **It pays nothing
 again**: a reward the session's own world paid for a piece is held back
 at home (`AlreadyRewarded`, `Holds`; `own::HomeHolds`) within 120 s of the
 piece being made to stand (the game's loops answering its facts: a

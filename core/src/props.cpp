@@ -64,6 +64,14 @@ Kick KickStep(bool told, float moved, std::uint64_t sinceUs) {
   return sinceUs >= kPushAnswerUs ? Kick::Drop : Kick::Wait;
 }
 
+Follow FollowOf(std::uint64_t stillUs, std::uint64_t settlingUs, std::uint64_t followedUs) {
+  if (stillUs >= kRestUs)
+    return Follow::Rest;
+  if (settlingUs >= kSettleUs)
+    return Follow::Settled;
+  return followedUs >= kFollowMostUs ? Follow::Long : Follow::Moving;
+}
+
 bool TouchAfterPutBack(bool byOurV, std::uint64_t sincePutBackUs) {
   return byOurV || sincePutBackUs >= kPutBackSettleUs;
 }
@@ -83,7 +91,7 @@ PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool fu
 }
 
 PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, Uncounted next,
-                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke) {
+                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke, bool brokeEarlier) {
   if (part < 0)
     return PartHere::Absent;
   if (part < std::max(solid, 0) + std::max(pieces, 0))
@@ -102,7 +110,7 @@ PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, 
   case Uncounted::None:
     break;
   }
-  return broke && pieces <= 0 ? PartHere::Gone : PartHere::Absent;
+  return (broke || brokeEarlier) && pieces <= 0 ? PartHere::Gone : PartHere::Absent;
 }
 
 std::uint64_t ShieldUntil(bool held, std::uint64_t nowUs) {
@@ -195,18 +203,18 @@ proto::Quat Turn(const proto::Quat &q, const proto::Vec3 &spin, float seconds) {
       d.r * q.k + d.i * q.j - d.j * q.i + d.k * q.r, d.r * q.r - d.i * q.i - d.j * q.j - d.k * q.k};
 }
 
-bool Speakers::Claim(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea) {
+Claimed Speakers::Try(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea) {
   auto it = m_speakers.find(key);
   if (it != m_speakers.end() && nowUs - it->second.lastUs <= kHoldUs && it->second.player != player)
-    return false;
+    return Claimed::Other;
   // A game that speaks for a prop already finishes it (its rest), even
   // once its area went to another game; a new one needs its area.
   const bool speaking =
       it != m_speakers.end() && it->second.player == player && nowUs - it->second.lastUs <= kHoldUs;
   if (!speaking && !ownsArea)
-    return false;
+    return Claimed::Area;
   m_speakers[key] = {player, nowUs};
-  return true;
+  return Claimed::Taken;
 }
 
 std::optional<proto::PlayerId> Speakers::Of(const Key &key, std::uint64_t nowUs) const {

@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 
 using namespace tandem;
 using revive::Done;
@@ -343,17 +344,49 @@ TEST_CASE("revive: down in a car, in deep water, the far respawn's ripperdoc and
   CHECK_FALSE(revive::HeadUnder(1.69f));
   CHECK(revive::FloorDeep(1.8f));
   CHECK_FALSE(revive::FloorDeep(1.79f));
-  // The nearest ripperdoc our map shows: undiscovered (3) and inactive (-1)
+  // The nearest ripperdoc our map shows: undiscovered (3) and unknown (-1)
   // pins never, completed, default and discovered alike.
   {
     const std::int32_t phases[] = {3, 2, -1, 0, 1};
     const float distances[] = {10.0f, 400.0f, 20.0f, 300.0f, 350.0f};
     CHECK(revive::FarRipperdoc(phases, distances, false) == 3);
     CHECK(revive::FarRipperdoc(phases, distances, true) == -1);
-    const std::int32_t hidden[] = {3, -1, 5};
-    const float far[] = {1.0f, 2.0f, 3.0f};
+    const std::int32_t hidden[] = {3, -1, 2};
+    const float far[] = {1.0f, 2.0f, -3.0f};
     CHECK(revive::FarRipperdoc(hidden, far, false) == -1);
+    // A phase no pin of the map is hidden by (Count, Invalid): shown
+    // (revive-water 2026-12-21: 13 pins, none undiscovered, none taken).
+    const std::int32_t unphased[] = {5, 4};
+    const float near[] = {40.0f, 30.0f};
+    CHECK(revive::FarRipperdoc(unphased, near, false) == 1);
     CHECK(revive::FarRipperdoc({}, {}, false) == -1);
+    CHECK(revive::RipperdocLeftOut(1, 10.0f) == revive::kPinShown);
+    CHECK(revive::RipperdocLeftOut(5, 0.0f) == revive::kPinShown);
+    CHECK(revive::RipperdocLeftOut(3, 10.0f) == revive::kPinUndiscovered);
+    CHECK(revive::RipperdocLeftOut(-1, 10.0f) == revive::kPinNoPhase);
+    CHECK(revive::RipperdocLeftOut(0, -1.0f) == revive::kPinNoDistance);
+    CHECK(revive::RipperdocLeftOut(0, std::numeric_limits<float>::quiet_NaN()) ==
+          revive::kPinNoDistance);
+    // The saved point-of-interest phase before the pin's own (Invalid on
+    // 2.51): undiscovered there is left out; saved inactive is undiscovered;
+    // none saved (-1) or a saved phase past 3 keeps the pin's.
+    CHECK(revive::RipperdocPhase(5, 3, true, -1) == 3);
+    CHECK(revive::RipperdocPhase(5, 2, true, -1) == 2);
+    CHECK(revive::RipperdocPhase(5, 0, false, -1) == 0);
+    CHECK(revive::RipperdocPhase(5, 5, false, -1) == 3);
+    CHECK(revive::RipperdocPhase(5, 5, true, -1) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false, -1) == 5);
+    CHECK(revive::RipperdocPhase(1, -1, true, -1) == 1);
+    // No saved state (every ripperdoc on 2.51): a journal entry Inactive is
+    // undiscovered; Active, Succeeded, Failed, Undefined or not read keep
+    // the pin's own phase.
+    CHECK(revive::RipperdocPhase(5, -1, false, 1) == 3);
+    CHECK(revive::RipperdocPhase(5, -1, false, 2) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false, 3) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false, 4) == 5);
+    CHECK(revive::RipperdocPhase(5, -1, false, 0) == 5);
+    // A saved phase still comes first.
+    CHECK(revive::RipperdocPhase(5, 2, true, 1) == 2);
     // Ties: the first.
     const std::int32_t two[] = {2, 2};
     const float same[] = {5.0f, 5.0f};

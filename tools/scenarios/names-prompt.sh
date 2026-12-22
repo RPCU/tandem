@@ -1,5 +1,6 @@
 # The pseudo: the first co-op use with the default name (V) asks for one in the game's text popup; a bad one is asked again, a good one saved to tandem.ini
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
 # Out of the session, the name still the harness's V, the prompt armed again.
@@ -31,8 +32,14 @@ remote "grep -q '^name = Alice\$' '$ini'" || fail "name = Alice not in $ini"
 cmd coop name
 expect 'coop: name "Alice", the co-op menu asks for one: no' 10
 # Back as the harness had it (the name waits for the session's end: leave,
-# set, host again).
+# set, host again). The menu closed first: Esc goes up a page from ours
+# (settings-page), so from the root page; left open, the next scenario's
+# reset ran in a paused world and never answered (notices-line 2026-12-21).
+cmd coop menu root
+expect 'coop: pause menu page root' 10
+mark
 $game key 1 >/dev/null
+expect 'pause: our pause menu closed' 10
 cmd coop leave
 expect 'coop: left the session' 10
 # Host this game made this world a co-op campaign: not the tests' world's.

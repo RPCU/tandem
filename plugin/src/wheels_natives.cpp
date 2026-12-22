@@ -380,8 +380,9 @@ struct TandemWheels : Red::IScriptable {
   static void NotePart(std::uint32_t vehicle, Red::CName part) {
     Runtime::Get().NoteOwnPart(vehicle, part.hash);
   }
-  // How one of our vehicles stands now; sent when it changed. `exploded`:
-  // it blew up (the first time it says so is when).
+  // How one of our vehicles stands now; sent when it changed. A wreck says
+  // when it blew up: seen now, or kept for that body from before (a new
+  // session says our car again), else none (Runtime::OwnExplosion).
   static void SendDamage(std::uint32_t vehicle, Red::TweakDBID record, float health,
                          std::int32_t flags, std::int32_t tyres, std::int32_t windows,
                          std::uint32_t instigator) {
@@ -394,11 +395,15 @@ struct TandemWheels : Red::IScriptable {
     damage.flags = static_cast<std::uint8_t>(flags);
     damage.tyres = static_cast<std::uint8_t>(tyres);
     damage.windows = static_cast<std::uint8_t>(windows);
-    if ((damage.flags & proto::kDamageDestroyed) && !wasDestroyed) {
-      damage.explodedUs = runtime.HostNowUs();
+    const bool destroyed = (damage.flags & proto::kDamageDestroyed) != 0;
+    if (destroyed && !wasDestroyed) {
+      // On the session's clock; 0 before it is known (a wreck to the
+      // others, never a fresh blast).
+      damage.explodedUs = runtime.HostOf(runtime.OwnExplosion(vehicle, true));
       damage.instigator = instigator;
     }
-    if ((damage.flags & proto::kDamageDestroyed) == 0) {
+    if (!destroyed) {
+      runtime.OwnExplosion(vehicle, false);
       damage.explodedUs = 0; // repaired
       damage.instigator = 0;
     }
@@ -715,8 +720,8 @@ struct TandemPuppetRules : Red::IScriptable {
   static bool ReattachDue(bool controlled, float reattachAt, float now) {
     return puppets::ReattachDue(controlled, reattachAt, now);
   }
-  static bool ControllerDue(bool mirror, bool controlled, bool wants) {
-    return puppets::ControllerDue(mirror, controlled, wants);
+  static bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving) {
+    return puppets::ControllerDue(mirror, controlled, wants, seatMoving);
   }
   static bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy) {
     return puppets::KeepsBody(mirror, controlled, mounted, inWorkspot, busy);

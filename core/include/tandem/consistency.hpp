@@ -35,6 +35,23 @@ private:
   std::uint32_t m_hash{2166136261u};
 };
 
+// Diagnostics (tandem-peer trace-digests): while a Trail lives, each value
+// any Hasher on this thread adds is written down, in order, so two digests
+// that differ show where.
+class Trail {
+public:
+  Trail();
+  ~Trail();
+  Trail(const Trail &) = delete;
+  Trail &operator=(const Trail &) = delete;
+  std::vector<std::string> Take() { return std::move(m_values); }
+
+private:
+  friend class Hasher;
+  std::vector<std::string> m_values;
+  Trail *m_outer{};
+};
+
 // Each domain's hash, the same on the host (its record) and on a guest (what
 // it received). Positions are left out: they are state, newest wins.
 std::uint32_t WorldDigest(const std::optional<proto::World> &world,
@@ -151,6 +168,19 @@ std::size_t DropStale(std::vector<Timed<T>> &items, std::uint64_t nowUs, std::ui
   });
   return before - items.size();
 }
+
+// A queue the game thread drains (net thread -> scripts): may an event go
+// in at `depth`? Its cap (`cap`) bounds a queue nobody takes; under it,
+// always. Past it, up to kHeldFactor times the cap, while the game still
+// takes them: its last script tick within kTakingUs (a burst, as a
+// partner's first tick after its loading screen with a region linked:
+// pair-listen-far 2026-12-21 lost 30 that way), or held but not stalled
+// (a loading screen, a pause menu: the engine's frames run, however long
+// it lasts). Never past that (memory), nor for a game that stopped taking
+// them: a lost event then is a real loss (`events dropped`).
+inline constexpr std::size_t kHeldFactor = 16;
+inline constexpr std::uint64_t kTakingUs = 2'000'000;
+bool Admit(std::size_t depth, std::size_t cap, std::uint64_t sinceTickUs, bool held);
 
 // A one-shot event: applying it twice would count twice (a hit, an effect,
 // a reward, a shot). ENet delivers a reliable message exactly once per

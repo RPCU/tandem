@@ -44,7 +44,7 @@
 // device open|close|lock|unlock|on|off|break|mend|explode|distract|friendly|
 // hostile [KIND] | device floor N|other | device station N |
 // device hack distract|glitch|overload|activate|blast|noise [KIND|ENTITY] |
-// device crowd N KIND|ENTITY [M [RECORD]]
+// device crowd N KIND|ENTITY [M [RECORD [TURN]]]
 // KIND: door autodoor (opens itself) lift camera turret sentry (not the
 // police's) barrel (whole) mine (a placed trap, whole) ap radio vending
 // billboard tv speaker jukebox arcade light fusebox generator activated
@@ -997,7 +997,7 @@ public class TandemDevices extends ScriptableSystem {
       // and nothing was put back (from fa3f5e03's fresh look).
       if !device.kept {
         device.ownStatus = status;
-        device.ownFlags = flags;
+        device.ownFlags = TandemDeviceNative.OwnFlags(TandemDevices.Automatic(ps), flags);
         device.ownValue = value;
         this.KeepOwnAttitude(device, ps);
       }
@@ -1122,9 +1122,13 @@ public class TandemDevices extends ScriptableSystem {
   // Guest: an automatic door ours closed by itself, the host's word still
   // open (devices::ClosesItself).
   private func ClosedItself(device: ref<TandemDevice>, ps: ref<ScriptableDeviceComponentPS>, flags: Int32) -> Bool {
+    return device.known && TandemDeviceNative.ClosesItself(TandemDevices.Automatic(ps), flags, device.wantFlags);
+  }
+
+  // A door that opens itself for who comes near (EDoorType.AUTOMATIC).
+  private static func Automatic(ps: ref<ScriptableDeviceComponentPS>) -> Bool {
     let door = ps as DoorControllerPS;
-    let automatic = IsDefined(door) && Equals(door.GetDoorType(), EDoorType.AUTOMATIC);
-    return device.known && TandemDeviceNative.ClosesItself(automatic, flags, device.wantFlags);
+    return IsDefined(door) && Equals(door.GetDoorType(), EDoorType.AUTOMATIC);
   }
 
   private func IsWanted(device: ref<TandemDevice>, status: Int32, flags: Int32, value: Int32) -> Bool {
@@ -1264,8 +1268,9 @@ public class TandemDevices extends ScriptableSystem {
     for hack in ours {
       let device = this.Track(hack.entity, hack.cls);
       // An overload's or an activation's end is the same action again, at
-      // no length (OnDelayedActionEvent): the end of ours, not another.
-      let ending = hack.seconds <= 0.0 && device.hackBy == this.m_you && device.hackUntil > 0.0 && now < device.hackUntil + 1.0;
+      // no length (OnDelayedActionEvent), a distraction's at its full
+      // length as it runs out: the end of ours, not another.
+      let ending = TandemDeviceNative.OurHackEnds(hack.seconds, device.hackBy == this.m_you ? device.hackUntil : 0.0, now);
       if !ending {
         device.hackBy = this.m_you;
         device.hackUntil = now + hack.seconds;
@@ -1326,7 +1331,7 @@ public class TandemDevices extends ScriptableSystem {
       // bit cleared) where nothing had read it (pass 5, 2026-12-15).
       if !device.kept {
         device.ownStatus = device.status;
-        device.ownFlags = device.flags;
+        device.ownFlags = TandemDeviceNative.OwnFlags(TandemDevices.Automatic(ps), device.flags);
         device.ownValue = device.value;
         this.KeepOwnAttitude(device, ps);
       }
@@ -1671,8 +1676,11 @@ public class TandemDevices extends ScriptableSystem {
     }
     let here = npc.GetWorldPosition();
     let source = data.stimSource;
-    let path = GameInstance.GetAINavigationSystem(npc.GetGame()).CalculatePathForCharacter(here, source, 0.0, npc);
-    let walk = IsDefined(path) ? path.CalculateLength() : -1.0;
+    let walk = -1.0;
+    if Equals(TandemThreats.NavReady(npc), "") {
+      let path = GameInstance.GetAINavigationSystem(npc.GetGame()).CalculatePathForCharacter(here, source, 0.0, npc);
+      walk = IsDefined(path) ? path.CalculateLength() : -1.0;
+    }
     let spots = data.stimInvestigateData.investigationSpots;
     return s"stim source \(Vector4.Distance(source, here)) m from it, \(Vector4.Distance(source, at)) m from the device (\(source.X) \(source.Y) \(source.Z)), its walk \(walk) m, \(ArraySize(spots)) spot(s) in the stimulus";
   }
@@ -1782,61 +1790,27 @@ public class TandemDevices extends ScriptableSystem {
     ps.ClearWillingInvestigators();
     let at = body.GetWorldPosition();
     let npcs = player.GetNPCsAroundObject(Vector4.Distance(player.GetWorldPosition(), at) + range);
-    // Ours only, and of each squad its nearest (core
-    // devices::ListedInvestigators: two of one squad listed held each
-    // other's lane and neither walked, 2026-12-21). A remote V's puppet is
-    // no investigator (it was listed, 4 m off, pair-device-distract
-    // 2026-12-06); a proxy takes no stimulus of ours (its owner's game
-    // lists it).
-    let found: array<ref<ScriptedPuppet>>;
-    let groups: array<Int32>;
-    let distances: array<Float>;
-    let squads: array<ref<SquadScriptInterface>>;
+    // Ours only, every one of them, as the hover's area effect lists each
+    // NPC it reaches (squad mates too: listing only a squad's nearest kept
+    // the one whose path failed and dropped the one that walked,
+    // pair-device-distract 2026-12-21; research §13.205). A remote V's
+    // puppet is no investigator (it was listed, 4 m off,
+    // pair-device-distract 2026-12-06); a proxy takes no stimulus of ours
+    // (its owner's game lists it).
+    let listed = 0;
     for npc in npcs {
       let distance = IsDefined(npc) ? Vector4.Distance(npc.GetWorldPosition(), at) : range + 1.0;
       if distance <= range && this.Investigator(npc) {
-        let squad = TandemDevices.SquadOf(npc);
-        let group = TandemDevices.IndexOf(squads, squad);
-        if IsDefined(squad) && group < 0 {
-          ArrayPush(squads, squad);
-          group = ArraySize(squads) - 1;
-        }
-        ArrayPush(found, npc);
-        ArrayPush(groups, IsDefined(squad) ? group + 1 : 0);
-        ArrayPush(distances, distance);
+        ps.AddWillingInvestigator(npc.GetEntityID());
+        listed += 1;
       }
     }
-    let listed = TandemDeviceNative.ListedInvestigators(groups, distances);
-    for i in listed {
-      ps.AddWillingInvestigator(found[i].GetEntityID());
-    }
-    return ArraySize(listed);
+    return listed;
   }
 
   // A living NPC of ours: no remote V's puppet, no proxy.
   private func Investigator(npc: ref<ScriptedPuppet>) -> Bool {
     return !npc.IsDead() && TandemCombat.PuppetPlayer(this.GetGameInstance(), npc) == 0u && !TandemPresence.IsNpcProxy(npc.GetEntityID());
-  }
-
-  // An NPC's squad (null: none).
-  private static func SquadOf(npc: ref<ScriptedPuppet>) -> ref<SquadScriptInterface> {
-    let squad: ref<SquadScriptInterface>;
-    if !AISquadHelper.GetSquadMemberInterface(npc, squad) {
-      return null;
-    }
-    return squad;
-  }
-
-  // Where a squad is in a list (-1: not in it, or none).
-  private static func IndexOf(squads: array<ref<SquadScriptInterface>>, squad: ref<SquadScriptInterface>) -> Int32 {
-    let i = 0;
-    while IsDefined(squad) && i < ArraySize(squads) {
-      if squads[i] == squad {
-        return i;
-      }
-      i += 1;
-    }
-    return -1;
   }
 
   // The game's own action of a hack, on a state, for `left` seconds (0: at
@@ -1940,7 +1914,7 @@ public class TandemDevices extends ScriptableSystem {
       // (our own state: as Look, once the host's word kept it, not again)
       if !device.kept {
         device.ownStatus = status;
-        device.ownFlags = flags;
+        device.ownFlags = TandemDeviceNative.OwnFlags(TandemDevices.Automatic(ps), flags);
         device.ownValue = value;
         this.KeepOwnAttitude(device, ps);
       }
@@ -2855,9 +2829,10 @@ public class TandemDevices extends ScriptableSystem {
     return count;
   }
 
-  // (test) "device crowd N KIND|ENTITY [M [RECORD]]": N gangers (3), brain
-  // on, M m (12) from the nearest device of a kind within 200 m (or that
-  // entity), 2 m apart, facing it, on our V's side or, if they could not
+  // (test) "device crowd N KIND|ENTITY [M [RECORD [TURN]]]": N gangers (3),
+  // brain on, M m (12) from the nearest device of a kind within 200 m (or
+  // that entity), 2 m apart, facing it, on our V's side turned TURN° (0)
+  // or, if they could not
   // walk to the device from there, the nearest side they can (turned 30°
   // at a time; CrowdSpots): NPCs our game runs for a distraction to pull
   // over (tagged Tandem.Test: test reset clears them). A lure's
@@ -2867,8 +2842,10 @@ public class TandemDevices extends ScriptableSystem {
   // came, 2026-12-06; research §13.205). Nor across a lift's landing: a
   // passenger stepping out as the walk sets off holds that lane and the
   // walk ends at once (the host's crowd by H10's lift, 2026-12-06); when
-  // every side passes a lift door, the first side as before.
-  private func CrowdCommand(count: Int32, kind: String, far: Float, record: String) -> Void {
+  // every side passes a lift door, the first side as before. TURN keeps a
+  // crowd out of another's lane: a guest's crowd 3 m behind the host's
+  // (whose NPCs stand there as proxies) never walked (research §13.205).
+  private func CrowdCommand(count: Int32, kind: String, far: Float, record: String, from: Float) -> Void {
     let game = this.GetGameInstance();
     let distance = 200.0;
     let device = this.ByHex(kind);
@@ -2885,6 +2862,7 @@ public class TandemDevices extends ScriptableSystem {
     let out = player.GetWorldPosition() - there;
     out.Z = 0.0;
     out = Vector4.Length(out) > 0.1 ? Vector4.Normalize(out) : Vector4(1.0, 0.0, 0.0, 0.0);
+    out = Vector4.RotByAngleXY(out, from);
     let goal = TandemDevices.InvestigationSpot(body as Device);
     let doors = this.LiftDoorsNear(there, far + 6.0);
     let turned = 0.0;
@@ -2918,7 +2896,7 @@ public class TandemDevices extends ScriptableSystem {
       TandemNative.Log(s"devices: crowd body \(n + 1) of \(count): \(EntityID.ToDebugStringDecimal(id)) at \(at.X) \(at.Y) \(at.Z)");
       n += 1;
     }
-    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device)), \(turned)° from our V's side, clear of \(ArraySize(doors)) lift door(s)");
+    TandemNative.Log(s"devices: a crowd of \(count) \(far) m from \(TandemDevices.Name(device)), \(from + turned)° from our V's side, clear of \(ArraySize(doors)) lift door(s)");
   }
 
   // A crowd's spots on the first side, from `side` turned 0°, then -30° and
@@ -3040,8 +3018,9 @@ public class TandemDevices extends ScriptableSystem {
     let far = Vector4.Length(back);
     let to = far > 0.1 ? there + back * (metres / far) : there + Vector4(metres, 0.0, 0.0, 0.0);
     to.W = 1.0;
-    TandemTravel.ExpectMove(game);
+    TandemTravel.ExpectMove(game, to);
     GameInstance.GetTeleportationFacility(game).Teleport(player, to, player.GetWorldOrientation().ToEulerAngles());
+    TandemLanding.Guard(game, to, "a test's device goto", true, 0u);
     return to;
   }
 
@@ -3129,7 +3108,7 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     if Equals(verb, "crowd") {
-      this.CrowdCommand(StringToInt(arg, 3), ArraySize(words) > 3 ? words[3] : "any", ArraySize(words) > 4 ? StringToFloat(words[4]) : 12.0, ArraySize(words) > 5 ? words[5] : "");
+      this.CrowdCommand(StringToInt(arg, 3), ArraySize(words) > 3 ? words[3] : "any", ArraySize(words) > 4 ? StringToFloat(words[4]) : 12.0, ArraySize(words) > 5 ? words[5] : "", ArraySize(words) > 6 ? StringToFloat(words[6]) : 0.0);
       return;
     }
     let kind = arg;
@@ -3162,7 +3141,11 @@ public class TandemDevices extends ScriptableSystem {
     let flags = TandemDevices.FlagsOf(ps);
     let value = TandemDevices.ValueOf(ps);
     if Equals(verb, "near") {
-      TandemNative.Log(s"devices: nearest \(what) \(TandemDevices.Name(device)) at \(distance) m: \(TandemDevices.Describe(status, flags, value))");
+      // Where it stands (street park puts a car beside a mine without
+      // walking our V into its trigger).
+      let found = GameInstance.FindEntityByID(this.GetGameInstance(), device.entity) as GameObject;
+      let place = IsDefined(found) ? found.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 0.0);
+      TandemNative.Log(s"devices: nearest \(what) \(TandemDevices.Name(device)) at \(distance) m: \(TandemDevices.Describe(status, flags, value)); at (\(place.X), \(place.Y), \(place.Z))");
       return;
     }
     if Equals(verb, "goto") {

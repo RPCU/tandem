@@ -94,7 +94,10 @@ then a rename) at 20 Hz.
 
 **The actions** (`pilot N ACTION ARGS`, answered by `ack=N`):
 `target nearest|hostile [RANGE] | proxy | view | none` (RANGE then a
-character RECORD: that record only, a test's ganger), `look target [S] |
+character RECORD: that record only, a test's ganger), `target attacker
+[RANGE]` (the NPC whose melee hit last landed on V, in 10 s, else the
+nearest hostile, followed while `look target` holds the view: a block is
+only good from 135 degrees, and pair-arms' two troopers take turns), `look target [S] |
 X Y Z [S] | stop`, `equip weapon|slot1..slot4|fists|holster`,
 `fire [S] | stop`, `reload`, `ability [sandevistan|off]`, `heal`,
 `hurt PERCENT|all`, `hack [RECORD]`, `takedown grab|kill|nonlethal`,

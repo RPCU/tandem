@@ -1,6 +1,6 @@
 # Two games, the shot's shape measured (multiplayer-leftovers.md row 1): the partner's real gun at our strafing ganger; where each bullet ended on the partner's copy of it and where the same world point falls on our ganger, both in the NPC's own frame; the gap between the two, noted
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # A measurement, no threshold yet: it fails only when no shot pairs. The
 # shots: pair-shot-shape.png (ours) and -partner.png, its tracers on the

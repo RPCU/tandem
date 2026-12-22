@@ -614,6 +614,7 @@ public class TandemNpcAnims {
   private let m_byEvent: Int32;
   private let m_settled: Int32;
   private let m_byTarget: Int32;
+  private let m_byHand: Int32;
   private let m_polled: Int32;
   // Owner: changes the events should have told and a poll found (of them,
   // those of the three states).
@@ -706,7 +707,7 @@ public class TandemNpcAnims {
   }
 
   public func Report() -> String {
-    return s"anims: \(ArraySize(this.m_sent)) sent, \(ArraySize(this.m_proxies)) followed, \(this.m_applied) applied, \(this.m_shots) shots; changes sent: \(this.m_first) first, \(this.m_byEvent) by events (\(this.m_events[0]) high, \(this.m_events[1]) upper, \(this.m_events[2]) stance, \(this.m_events[3]) weapon, \(this.m_events[4]) workspot, \(this.m_events[5]) attach), \(this.m_settled) settled, \(this.m_byTarget) by the target read, \(this.m_polled) polled, missed \(this.m_missed) (\(this.m_missedStates) of them states)";
+    return s"anims: \(ArraySize(this.m_sent)) sent, \(ArraySize(this.m_proxies)) followed, \(this.m_applied) applied, \(this.m_shots) shots; changes sent: \(this.m_first) first, \(this.m_byEvent) by events (\(this.m_events[0]) high, \(this.m_events[1]) upper, \(this.m_events[2]) stance, \(this.m_events[3]) weapon, \(this.m_events[4]) workspot, \(this.m_events[5]) attach), \(this.m_settled) settled, \(this.m_byTarget) by the target read, \(this.m_byHand) by the hand read, \(this.m_polled) polled, missed \(this.m_missed) (\(this.m_missedStates) of them states)";
   }
 
   // ---- the owner ----
@@ -811,6 +812,21 @@ public class TandemNpcAnims {
     if this.m_slow {
       this.NoteUnread(npc, sent, seated);
     }
+    // A held item can leave the hand with no slot event (a ganger's Unity
+    // at a street's edge, traffic-host 2026-12-21; a crowd's prop): read the
+    // hand four times a second while it holds one, before the poll would
+    // find it gone.
+    if (sent.anim.flags & 1) != 0 && !TDBID.IsValid(TandemWeapons.Held(npc, t"AttachmentSlots.WeaponRight")) {
+      let emptied = this.StateOf(npc, id, you);
+      emptied.aiEvent = sent.anim.aiEvent;
+      emptied.aiSeq = sent.anim.aiSeq;
+      emptied.flags = emptied.flags | (sent.anim.flags & 4);
+      TandemNative.LogDebug(s"npc anims: hand read: npc \(id)\(TandemNpcAnims.Diff(sent.anim, emptied, TandemNpcAnims.Changed(sent.anim, emptied)))");
+      sent.anim = emptied;
+      this.m_byHand += 1;
+      this.Send(emptied);
+      return;
+    }
     let settling = sent.settleAt > 0.0;
     if this.m_slow || (settling && this.m_now >= sent.settleAt) {
       sent.settleAt = 0.0;
@@ -876,7 +892,8 @@ public class TandemNpcAnims {
   // whose vehicle is not shared leaves the shared world with it 2 s after it
   // sat down (Npcs.reds RideOf); a quest NPC, a police unit, one in a fight,
   // down or taken over stays: unsent 3 s after it sat down, its proxies
-  // stand where it sits: the fallback.
+  // stand where it sits: the fallback. A police car with its crew aboard
+  // is shared wherever it is (traffic::UnitAboard): its units are seated.
   private func NoteUnread(npc: ref<ScriptedPuppet>, sent: ref<TandemNpcAnimSent>, seated: Bool) -> Void {
     let unread = false;
     let why = "";
@@ -1215,8 +1232,9 @@ public class TandemNpcAnims {
     if moved {
       let keep = 40.0 / bestDistance;
       let to = Vector4(at.X + (from.X - at.X) * keep, at.Y + (from.Y - at.Y) * keep, at.Z + (from.Z - at.Z) * keep, 1.0);
-      TandemTravel.ExpectMove(this.m_game);
+      TandemTravel.ExpectMove(this.m_game, to);
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, TandemYawAngles(player.GetWorldYaw()));
+      TandemLanding.Guard(this.m_game, to, "a test's npc seek", true, 0u);
     }
     TandemNative.Log(s"npc seek: \(seen) in a workspot, the nearest \(TandemNames.Of(best.GetRecordID())) \(bestDistance) m away\(moved ? ", V moved to 40 m of it" : "")");
     // What the host sends of it: the workspot read as StateOf reads it.

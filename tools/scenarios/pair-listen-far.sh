@@ -1,6 +1,6 @@
 # Two games, listening in (scene-replay.md §14) has a reach: our V (the host) talks to a vendor with the partner far off (160 m): nothing of it reaches the partner (no scene, no line, no subtitle, no body); the partner walks within 10 m and hears the rest; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # SCENE, ENTRY, HAND as pair-listen-host. The host passes a conversation
 # to the games within 40 m of it (50 m to leave: listen::Audience).

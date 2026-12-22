@@ -447,7 +447,8 @@ public class TandemSpectate {
   private func Follow(player: ref<PlayerPuppet>, now: Float) -> Void {
     let host = this.m_story.HostPlayer();
     let at = TandemNative.RemotePosition(host);
-    if at.W < 0.5 {
+    // Not under a screen over our world (Screens.reds): a later tick.
+    if at.W < 0.5 || !TandemScreens.FreeToMove(this.m_game, false, "spectating's follow") {
       return;
     }
     let system = TandemSystem.Of(this.m_game);

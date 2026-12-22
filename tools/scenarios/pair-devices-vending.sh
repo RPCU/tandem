@@ -1,16 +1,11 @@
 # Two games: the host switches the vending machine beside both Vs off and breaks it; the partner's game shows it off and broken too, then on and whole again
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# regression: passed in game 2026-11-29 (sweep)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # parity.md row 25 (Vending machines, ATMs: on, off, broken: the host's word); the
 # mock guest's side is devices-vending.
 # Where: a vending machine 2 to 30 m from V (find_spot vending).
 # To look at: the machine dark and broken on both screens, then lit on both.
-# A broken piece of a physical destruction node near the spot (a bin, a
-# barrel), held or put at its rest, keeps its collisions: its pieces
-# take their level's filter and a body's level cannot be read (props.md,
-# "Held"; the 2026-12-16 sweep failed on it). Not this test's subject.
-allow_fallback "prop held colliding"
 ensure host
 find_spot vending 2 30
 partner_join

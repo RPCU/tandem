@@ -1,0 +1,12 @@
+# Our V holds block with the blade in its hands for 30 s, its view on the
+# NPC that strikes it, the nearest hostile until one does: block-hold's
+# guard begun before the enemy closes in (pair-arms: the MaxTac trooper
+# strikes 6 s after its spawn, sooner than its combat target is reported;
+# a 12 s hold begun after that report met its first blow unguarded and
+# no other in time, 2026-12-21).
+limit 45
+needs veh == 0
+optional act target attacker 40
+optional act look target 33
+optional face target tolerance 6 timeout 4
+trigger lt 1 30

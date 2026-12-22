@@ -28,7 +28,9 @@ bool CheckSceneTest();
 // the last play's owner, which the system must refuse), from `entry` (empty:
 // the params' own), then requests 1 and 2.
 std::string ScenePlay(const std::string &path, const std::string &entry, bool again);
-// Request 6 (end) for our last play.
+// Request 6 (end) for our last play, then the clock pauses its scene's own
+// nodes hold given back by their sources (the request leaves a running scene
+// running: research time.md §13.442).
 std::string SceneStop();
 // The resource loaded (asked again until it is): its category, entry points,
 // actors with their acquisition plans, player actors.

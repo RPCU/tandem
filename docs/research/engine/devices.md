@@ -1267,9 +1267,48 @@ over 12 m … from VendingMachine, 1 investigation point(s)`), both host
   one lane: each new path frees its old polygons and flags its own
   (§13.205's `0x1408dc4a8`), and two that ask in turn can keep failing each
   other. The host listed 24 NPCs (the street's, the proxies, its own).
-  `ListInvestigators` now lists ours only (no proxy) and of each squad the
-  nearest (core `devices::ListedInvestigators`); the rest only look.
-  [2.5-verified] for the run; the livelock [inferred]
+  `ListInvestigators` listed ours only (no proxy) and of each squad the
+  nearest from then (core `devices::ListedInvestigators`, since removed).
+  [2.5-verified] for the run; the livelock [inferred],
+  refuted below
+- **One listed walks no better.** With only a squad's nearest listed
+  (`anya-t3` `.cache/scenarios/pair-device-distract-101916-on-a`,
+  `-123501-on-a`, `pair-device-distract-guest-102109-on-a`), the lone
+  investigator's walk still read pathfinding failed true (in 102109 true
+  and false in turn), no other mover within 6 m of the stim source, and it
+  never walked. The host's crowd stands on the same two spots every run:
+  the one 6.959661 m from the stim source (7.78 m from the machine, a
+  walk of 9.12 m) failed in 074113, 101916 and 123501 but walked in
+  guest-123643; the one 6.377441 m off walked in 074113 (listed with its
+  squad mate, to 2.36 m) and failed in turn in 030416. Both are 7.78 m from
+  the machine, so the nearest-of-squad rule kept the first, whichever could
+  walk; the partner's crowd 11 m out (9.8 and 11.1 m, walks 12.2 and
+  12.4 m) failed in 074113, 101916 and 123501 with both or one listed. So
+  the failed path is no race between squad mates, and the squad's own
+  ticket (`Tickets.Investigate`) already picks its walker:
+  `ListInvestigators` lists every NPC of ours again, as the hover does.
+  [2.5-verified] for the runs; why a path fails from a spot [unverified]
+- **The partner's crowd behind ours.** Its two stood 11 m out on the
+  partner's V's side, 1 m from ours, so 3 m behind the host's crowd (8 m
+  out), whose NPCs stand there as proxies, in the lane to the stim source.
+  Its walk failed in every logged run (074113, 101916, 123501, guest-102109,
+  guest-123643: pathfinding failed, 0.12 m moved), with one or both of the
+  squad listed, while the host's crowd, nothing ahead of it, walked in 2 of 5. `device crowd` takes a start turn (`TURN`); both scenarios stand the
+  partner's crowd 8 m out, 90° round from ours. [2.5-verified] for the
+  runs; the proxies as the lane's blockers [inferred]
+- **The host's crowd by the two Vs.** With the partner's crowd 90° round
+  it walked (5.55 m nearer, pair-device-distract-guest-133643), and the
+  host's two took `DeviceInvestigate` at 3 s from the guest's hack as from
+  its own (the 16 others with no reaction data are the street's, as in
+  every run). Both host walks read pathfinding failed true and false in
+  turn every 30 to 80 ms from 5.2 s, no other NPC moving within 6 m, then
+  no move at 5.8 and 6.0 s (`DestinationReached` at 0 m left): neither set
+  off. Their lane from 8 m out on our V's side (west of the machine) to the
+  stim source passes 1.5 m from our V (h10, -1397.31 1278.07) and 1.8 m
+  from the partner's puppet beside it; the partner's crowd's lane, 90°
+  round, passes neither, and walked. Both scenarios stand the host's crowd
+  90° the other way. [2.5-verified] for the run; the Vs as the lane's
+  blockers [inferred]
 - Used: core `devices::PrimeSeconds`, `GlitchIsTheHacks`, `Devices.reds`
   `RunHack`, `RunPrimed`, `ListInvestigators` (the living NPCs within the
   stimulus range added to the device's list, the action 0.3 s later, the
@@ -1617,13 +1656,85 @@ id, body, shape, code, out, size)`: a queued write of that code first,
   code 0x20 (a shape's filter) is not read: the exe has no C++ type names
   to find that class's vtable offline, and a live object (`kLookup`,
   research §13.312) needs the game.
-- **To settle in game** (read-only, `tools/re/live.py` on a dynamic mesh
-  body): call `0x1406b4190` with code 0x20, shape 0, size 0x10 on a body
-  before any hold; a filter that is neither zero nor garbage, the same
-  after a `SetSimulationFilter` of it, makes `NodeHold` exact for every
-  body whose shapes share one. Until then `prop held colliding` stays the
-  declared fallback (`pair-devices-barrel`, `devices-vending`,
-  `pair-devices-vending`, `police-host-cars`).
+- **Settled offline** by §13.421: every proxy class's +0x50 answers code
+  0x20 (a shape's `getSimulationFilterData`) and 0x19 (its shape count);
+  `NodeHold` reads and puts back the body's own filter.
+
+### 13.425 A body's filters put back shape by shape: the setter's property write with one shape named (2026-12-21, capstone and Ghidra of the 2.51 exe 3.0.88.65183, offline; not run)
+
+Why `pair-devices-lift-paused` (2026-12-21, a build with §13.421) still
+held node aa85aa1b1f5c7a6f colliding (part 3; five bodies in a row at
+-1440..-1434 1890 19.3/19.5, under H11): its node named no filter before
+the read either, and the read refused it; which step was not logged
+(`NodeHoldWhy` names it now), and its sector is not in the offline cache.
+The likely one: an instanced node's `filterDataSource`
+(`physicsFilterDataSource`: Parent 0 = Component, Collider 1 = Body)
+Collider takes each collider's own filter, so its node's `filterData`
+(null there) is not its bodies', and a body of several colliders has
+shapes whose filters differ, which §13.421's read refused (one filter for
+`SetSimulationFilter`). [2.51-offline]
+
+- **The write `SetSimulationFilter`'s native makes** (`0x1417d2eb0`,
+  3210159423, 0xCF bytes): a write batch begun on its stack (0x18 bytes:
+  the proxy's queued writes, a record, the proxy) by `0x14069f560`
+  (1210388152; `(batch, proxy) -> batch`, +0x61), then `0x14069ecd0`
+  (1403400784, +0x9E): `(proxy, queued, record, actor (body +0x44), shape
+0xFFFFFFFF, code 0x20, the filter, size 0x10, false)`: queued
+  (`0x1406b4320`, the record's chain) when the proxy has queued writes,
+  else at once through the proxy object's vtable +0x58; then, a record
+  begun, `0x1406b3ee0` (1157372833, +0xB1): `(the record's proxy (its
+first u32), record)` publishes it in the manager's table (+0x122018,
+  by the proxy's low 16 bits). [2.51-offline]
+- **One shape named sets that shape alone.** The applier's code 0x20
+  (`0x1406f106f`): `getNbShapes` (+0xC8); a shape below it: `getShapes`
+  of one from it (+0xD0) and its `setSimulationFilterData` (+0xA0); else
+  0xFF: every shape in turn. [2.51-offline]
+- **Built** (`engine/nodeprops.cpp` `WriteShapeFilter`, `NodeHold`): a
+  body whose shapes differ keeps each shape's filter and gets each back on
+  its own shape at its release; one on every shape still goes back through
+  `SetSimulationFilter`. `OwnFilter` refuses a node whose source is its
+  colliders. Checked at load with the read: the four functions by digest
+  and the native's three calls (`task engine:check` reads them on the
+  exe); not measured, such a body is left colliding with its reason. To
+  see in game: `pair-devices-lift-paused`, `pair-remote-camera` with no
+  `prop held colliding`; the props report's `held bodies' filters on: N
+read (M shape by shape), 0 not`. [2.51-offline]
+
+### 13.428 A physical destruction node's piece let go has no actor: every read and write of it fails, its pose reads the origin (2026-12-21, Ghidra of the 2.51 exe 3.0.88.65183; `pair-remote-turret` on instance a, its log; offline otherwise)
+
+Why `pair-remote-turret` (2026-12-21 12:51, host, instance a) met
+`prop held colliding` on node b8ce50e0bfee244c part 7 ("its shape count
+was not read; its levels name no one filter"): the host's piece 7 moved
+as ours at 12:51:01, was "gone here: no rest told" at 12:51:02 (its pose
+read the origin), a push on it was refused ("no body here") at 12:51:04,
+and 36 ms later the partner's move of it was held all the same (`Hold`
+took `BodyOf`, not the gone test) and its filter read failed.
+
+- **The destruction proxy's piece actors** (vtable `0x14448EBA0`): its
+  pieces' count at +0x164 (the actor count, +0x48 `0x1406BC6E0`: 0 with
+  flag bit 3 of +0x388 clear, 1 unfractured (bit 2 clear), else +0x164),
+  each piece's `PxRigidActor*` at `[[this+0x1E0]+piece*8]`. The property
+  read (+0x50, `0x1406BC710`) answers codes 0x18, 0x0E and 0x0C without
+  it; any other code on a null actor returns false (so the shape count,
+  code 0x19, and the pose, code 3). The write (+0x58, `0x1406BC870`)
+  hands a code to the applier only for a non-null actor and returns 0
+  otherwise: `SetSimulationFilter`, `SetIsKinematic` do nothing to such a
+  piece. A piece's own data (0x38 bytes each at +0x158; its group at
+  +0x36, the groups of 0x78 bytes at +0x188, count +0x194, their actors
+  first) outlives its actor. [2.51-offline]
+- So a piece our world let go (debris released) has no actor: it touches
+  nothing, its pose reads the origin (the script's `TandemPropSync.Gone`)
+  and its filter cannot be read, nor needs to be. `Props.reds` `Hold` and
+  `Freeze` now hold nothing for a body gone here. [2.51-tested] (the log)
+- A piece can also have an actor and no shape: its shape count (code
+  0x19) reads 0 (`pair-crowd-crossings`, 2026-12-21, partner: node
+  7a5b012e2573c95f part 8, the node broken again at the join, the
+  host's rest of that piece put on it). A PhysX actor collides only
+  through its shapes, so it touches nothing: `engine::NodeHold` holds it
+  kinematic, nothing zeroed. Whether its shapes come later (a piece not
+  made yet) is not known: read again while held, once a second at most
+  (`engine::NodeRecheck`), they are zeroed if they come. [2.51-tested]
+  (the log)
 
 ### 13.414 Seeing through another camera with no takeover object: what the camera takeover does to V, and what the targeting reads (2026-12-20, final.reds 2.51 read; offline, not run)
 
@@ -1671,3 +1782,123 @@ own eyes`). [native]
 - **The quickhack's range and line of sight** from a V whose camera is far
   from its body: native (the quickhack menu's own checks), not read.
   [native]
+
+### 13.421 A held body's own filter, read: the property read answers a shape's filter for every proxy class (2026-12-21, capstone and Ghidra of the 2.51 exe 3.0.88.65183, offline; not run)
+
+Settles §13.399 offline: `NodeHold` reads a body's filter before zeroing it
+and puts it back (feature `prop filters`).
+
+- **The read.** `0x1406b4190` (1182933946): `bool (queued, proxy id, actor,
+shape, code, out, size)`; the proxy object looked up in the physics
+  manager (global `0x145205488`), a queued write of the same code, actor
+  and shape first when `queued` is given, else the object's vtable +0x50
+  `(object, actor, shape, code, out, size)`. `IsQueryable`'s native
+  (`0x1417d2560`, 2062754286) is the model: the manager (`mov rcx,[rip+d]`
+  at +0x15), the proxy's queued writes `0x1406a3d10(manager, proxy)`
+  (3183549718) at +0x21, the read at +0x4B with code 0x29, actor 0,
+  shape 0, size 1. [2.51-offline]
+- **Every proxy class's +0x50 hands its other codes to an actor's read.**
+  The destruction proxy's (vtable `0x14448EBA0`, +0x50 `0x1406bc710`, 3205436849) answers 0x18, 0x0E, 0x0C and 0x23 itself, takes a piece's
+  actor `[[this+0x1E0]+actor*8]` (null: false), then `jmp 0x1406f01b0` at
+  +0x15B. The classes at `0x14448EC20` (`0x1406caad0`, 143726305; actors
+  `[this+0x40]`, count at +0xC), `0x14448EEE8` (`0x1406cfd40`, 1885018232) and `0x14448F568` (`0x1406ed890`, 1502352370; code 0x27
+  its own) bound the actor and call it. Which class a dynamic mesh or
+  instanced node's proxy is was not read (`physicsProxyType`:
+  PhysicalSystem, Destruction, SimpleCollider…); all four answer alike.
+  None checks the actor for null below its count, like the setter's
+  +0x58 path `SetSimulationFilter` already takes. [2.51-offline]
+- **The actor's read** (`0x1406f01b0`, 1077026505; `(out, size, code,
+PxRigidActor*, shape)`): code 0x20 at +0x428: `getNbShapes` (actor
+  vtable +0xC8), false when the shape asked is not below it, `getShapes`
+  (+0xD0) of one from it, then the shape's vtable +0xA8 with rdx a 16-byte
+  return slot, copied to `out`; code 0x19 at +0x55A: `getNbShapes` written
+  to `out` (u32). True through `mov al,1` at `0x1406f0992`. [2.51-offline]
+- **+0xA8 is `PxShape::getSimulationFilterData`.** PhysX 3.4's `PxShape`
+  (the game's `PhysX3_x64.dll`) in MSVC vtable order: `PxBase`'s five
+  (release, getConcreteTypeName, isReleasable, its destructor, isKindOf),
+  getReferenceCount 0x28, acquireReference 0x30, getGeometryType 0x38,
+  setGeometry 0x40, getGeometry 0x48, the seven typed geometry getters
+  0x50–0x80, getActor 0x88, setLocalPose 0x90, getLocalPose 0x98,
+  setSimulationFilterData 0xA0, getSimulationFilterData 0xA8,
+  setQueryFilterData 0xB0, getQueryFilterData 0xB8. The exe agrees: the
+  command applier (`0x1406f0d90`, code 0x20) calls +0xA0 with the filter;
+  the read's code 0x21 calls +0xB8. `PxFilterData` (four u32, a
+  constructor of its own) comes back through a hidden pointer in rdx,
+  `this` in rcx. [2.51-offline]
+- **The bytes are the setter's.** The applier's code 0x20 splits
+  `physicsSimulationFilter`'s two u64 into the four words as they lie
+  (word0 the low half of `mask1` … word3 the high half of `mask2`), so the
+  16 bytes read back are a `physicsSimulationFilter` for
+  `SetSimulationFilter`. That writes every shape (shape 0xFF in the
+  applier: each in turn), so a body whose shapes differ has no one filter
+  to put back. [2.51-offline]
+- **Built** (`engine/nodeprops.cpp` `BodyFilter`): the count, then each
+  shape's filter, through the queued writes as `IsQueryable` does; one
+  filter on every shape (at most 64), not zero (shapes that differ: put
+  back shape by shape since §13.425), kept per node and instance
+  (256, one held never dropped) and put back on release; a hold again
+  before that write is applied reuses it (the read would see the zero
+  still queued). Checked at load: the native's, the queued writes' and
+  the read's code by digest, the native's two calls to them, the actor's
+  read's two branches and each proxy class's hand-off by bytes. To see in
+  game: `ride-traffic` and the scenarios that held such pieces with no
+  `prop held colliding` (the props report's `held bodies' filters on: N
+read, 0 not`).
+
+### 13.437 A body's queued writes are keyed by code, actor and shape: a zero on every shape does not replace a put back shape by shape (2026-12-22, capstone of the 2.51 exe 3.0.88.65183, offline; not run)
+
+Why `spectate-ride-av` (2026-12-21, instance c, 23:46:58-47:02) held node
+de380ba6af1ccac3's part 1 colliding: "no filter to put back: its shapes'
+read: every shape's filter is zero; its node takes its colliders' own
+filters" (an instanced node, `filterDataSource` Collider). The props by the
+test field (-899, 1848, 37); the same reason failed `ride-traffic`,
+`pair-remote-camera`, `pair-remote-own-car`, `pair-remote-turret`,
+`pair-same-spot` and `pair-shot-shape` in an earlier sweep. [2.51-offline]
+
+- **What the log shows**: part 1 at rest on the ground at z 37.18 in the
+  session before (23:46:34: it collided then, so its filters were not
+  zero); the test reset put 29 props back (23:46:39.97: both parts placed,
+  so zeroed, then let go 0.1 s later); in the next session, part 0 held
+  twice, then part 1 touched at 1.13 m/s at z 37.2 (falling from where it
+  rested) and refused. No `broke here` line for the node, no failed
+  release, 22 bodies held before it (far from 256). Its kept filters were
+  gone by then (a kept entry would have been used without a read), and
+  §13.421's read is exact (the actor is the instance), so its shapes did
+  read zero: it was let go zero. Which writes did so was not seen.
+- **The queue** (`0x1406b4320`, the writer §13.425's `0x14069ecd0` calls
+  when the proxy has queued writes): an entry is keyed by (code, actor
+  byte, shape byte); a write whose key is already queued overwrites that
+  entry's value in place, any other is appended (blocks of 4, applied in
+  order at the next step). A write is dropped when its record's generation
+  (+0x10) is not the manager's (+0x84). The read (`0x1406b4190`) answers a
+  queued entry of the exact key, else the proxy's vtable +0x50.
+  [2.51-offline]
+- **So**: a zero through `SetSimulationFilter` (shape 0xFF) and a put back
+  shape by shape (shapes 0..n-1) never replace each other. A release (the
+  shapes' own queued), a hold (the zero appended after them) and a release
+  (the shapes' own overwritten in place, still before the zero) before one
+  step leave the zero applied last: the body counts as let go and touches
+  nothing; dynamic and woken, it falls through the floor (the 1.13 m/s
+  touch), and the next hold reads zero on every shape. A body of one
+  filter (0xFF both ways) has no such order. [2.51-offline]
+- **An instanced node's instances share their colliders**:
+  `worldInstancedDestructibleMeshNode` has one `staticMesh` and one
+  `filterDataSource` (RTTI dump), so every instance's body is that mesh's
+  colliders with their own filters. [2.51-offline]
+- **The instanced node's hit listener on 2.51** (`0x1417fdaa0`,
+  1292248277): its break sets the instance's bit in the proxy object's
+  bitset (+0x40), flag 8 at +0x37, then calls `0x141803ce0`. A break is
+  logged `broke here` by the hook (§13.215); none was. [2.51-offline]
+- **Also found**: a release on a node not streamed in returned before its
+  kept entry was marked let go; such entries stayed held for good, and
+  the 256 kept dropped the ones let go first. [2.51-offline]
+- **Built** (`engine/nodeprops.cpp` `ZeroBody`, `SiblingFilters`; core
+  `props::ZeroShapeByShape`, `props::FilterKeep`, `props::SiblingOf`): a
+  held body is zeroed with its put back's own keys (shape by shape when
+  its shapes differ); a release marks its entry let go first, streamed in
+  or not; a body of an instanced node that reads zero on every shape, at a
+  hold or at a release with nothing kept, takes another instance's filters
+  (one kept, else up to 32 read now: as many shapes, not every one zero),
+  the props report's `from another instance of their node`. No such
+  instance: still held colliding with its reason. To see in game: the
+  scenarios above with no `prop held colliding`. [2.51-offline]

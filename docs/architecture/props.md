@@ -50,11 +50,12 @@ compile checks); nothing here has run in Cyberpunk yet. Engine facts:
 
 ## The rule
 
-| State                               | Owner                                                                                                                                   | Others                                                                                                      |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| a moving placed prop                | the game that runs the area round it (`AreaOwner`); while one game speaks for it, no other (first word first, until 2 s after its last) | their own instance held to its word: kinematic, put where its states say, drawn 200 ms in the past          |
-| where a moved prop came to rest     | the session's record (the host's), from its owner                                                                                       | their own instance put there, given back to its physics; one far from our V is put there when it streams in |
-| a touch on a prop another game runs | the touched game asks (`PropPush`)                                                                                                      | the owner gives its real prop the same speed, unless it moves already (its puppet of that V pushed it)      |
+<!-- prettier-ignore -->
+| State | Owner | Others |
+| --- | --- | --- |
+| a moving placed prop | the game that runs the area round it (`AreaOwner`); while one game speaks for it, no other (first word first, until 2 s after its last) | their own instance held to its word: kinematic, put where its states say, drawn 200 ms in the past |
+| where a moved prop came to rest | the session's record (the host's), from its owner | their own instance put there, given back to its physics; one far from our V is put there when it streams in |
+| a touch on a prop another game runs | the touched game asks (`PropPush`) | the owner gives its real prop the same speed, unless it moves already (its puppet of that V pushed it) |
 
 A game that does not run its area never simulates a competing copy: a
 touch on its own instance (by its own V, its car, or anything else on its
@@ -113,7 +114,18 @@ moving already): `props::AnswerPush` (pair-arms 2026-12-06: the host's
 body of an entity read 0 0 0, each push given and dropped as gone in the
 same tick, nothing told, the guest's put back 2 s later, three times;
 pair-same-spot 2026-12-06: 13 pieces of fractured entities, past part 0,
-read 0 0 0 on the host). A rest the record has for a body gone here is put
+read 0 0 0 on the host). Another game's moves of a body gone here hold
+nothing (`Hold`), and a body gone here is never held touching nothing
+(`Freeze`): a piece our world let go has no actor of its own, so it
+touches nothing and has no filter to read (research §13.428;
+pair-remote-turret 2026-12-21: a piece gone here 2 s before was held and
+met `prop held colliding`). A body whose shape count reads none (an actor
+with no shape: pair-crowd-crossings 2026-12-21, a destruction node's
+piece) touches nothing either: held kinematic, nothing zeroed or kept
+(`engine::NodeHold`); only a read that fails is `prop held colliding`.
+While held its shape count is read again at its next pose, once a second
+at most (`engine::NodeRecheck`, `Recheck`): shapes that came are zeroed
+then, and ones whose filters cannot be read are `prop held colliding`. A rest the record has for a body gone here is put
 once one is here (`Check`), never on the gone one.
 
 A part a break freed (a lamp post's pole: `glass`, played on every game)
@@ -156,9 +168,16 @@ when our game last saw that entity break this session (told or replayed,
 2 s after our break, or with no destruction component left (its debris
 timed out, the component with it), is _gone here_: nothing held, said
 once per entity, no fallback (each game's debris is its own, as for the
-debris above); ours whole again although our game saw it break is the
-session's break mended here: broken again by its own trigger, once a
-session (`Rebreak`, its echo not told), then waited for as above.
+debris above). With no destruction component left, a break our game saw
+in an earlier session of its run counts too (`Fractures::BrokeEarlier`:
+a session's start forgets its breaks, the world keeps the wreck;
+pair-device-shortcircuit 2026-12-21, a lamp post broken in the scenario
+before, the partner's pieces of it "prop not held" on the host); ours whole again although our game saw it break is the
+session's break mended here: broken again by its own trigger, once each
+time it comes back whole (`Rebreak`, its echo not told; forgotten once it
+took or 10 s after: pair-crowd-crossings 2026-12-21, a pole whole again at its second
+coming, once a session left the host's pieces "prop not held" on the
+partner), then waited for as above.
 The index layout matches between games when an entity's destruction
 components before a piece's are fractured on both (one per entity, a
 lamp post's, in what was measured). A touch waiting for an
@@ -219,8 +238,8 @@ push`, another V's push given, held to another game's word, put at a
   `props::NodesNotice`); a node's break is told by its name (above).
 - **Held**: a node body held to another game's word, or put at its
   rest, touches nothing meanwhile (its simulation filter zero, the
-  engine's `SetSimulationFilter`), then gets its node's own filter
-  (`filterData`) back and sleeps (`NodeHold`, `NodeSleep`). PhysX's
+  engine's `SetSimulationFilter`), then gets the filter it had back and
+  sleeps (`NodeHold`, `NodeSleep`). PhysX's
   order (research §13.234): made kinematic before the filter is zeroed
   (`Freeze`); given back, the filter while still kinematic, its own
   kinematic state, then asleep only if dynamic (`Release`: the game's
@@ -229,18 +248,38 @@ push`, another V's push given, held to another game's word, put at a
   collisions on, a bag broke the box beside it, then itself once put at
   its rest, and read 2,090 m off (its body gone: 0 0 0), props-guest
   2026-12-05.
-  Only a node whose own filter can be read is zeroed: no getter reads a
-  body's, and a dynamic mesh node has no `filterData` (RTTI, 2.51), so
-  zeroed it could never be given its collisions back and, dynamic again,
-  fell through everything (pass-2 review, 2026-12-14). A physical
-  destruction node has one per level of its pieces (`destructionLevelData`)
-  and which level a body is cannot be read: it is zeroed only when every
-  level has the same filter (455 of 1,662 such nodes round Watson in the
-  2.50 sectors; the others name "Destructible" and "Debris" by level, pass
-  6). Any other is held with its collisions on (`prop held colliding`, a
-  fallback said once a node: `devices-vending`, `police-host-cars` and
-  `pair-devices-barrel` failed on it in the 2026-12-16 sweep, a broken
-  piece of such a node; `wheels-guest` 2026-12-21, 28 placements of one).
+  A body is zeroed only when the filter to put back is known: zeroed for
+  good, it fell through everything once dynamic again (pass-2 review,
+  2026-12-14). First its own, read from its shapes before the first hold
+  the way the engine's `IsQueryable` reads a body (feature `prop filters`,
+  research devices.md §13.421: the property read's code 0x19, its shape
+  count, and 0x20, each shape's `getSimulationFilterData`; not every
+  shape zero), kept until the body is held again or 256 others are (one
+  held is never dropped) and put back on release: one on every shape
+  through `SetSimulationFilter`, or, when its shapes differ (a node whose
+  `filterDataSource` is Collider takes each collider's own), each shape's
+  own through the property write that setter makes, one shape named
+  (§13.425). Else its node's `filterData` (RTTI; not for a node whose
+  source is its colliders): none on a dynamic mesh node; one per level of a
+  physical destruction node's pieces (`destructionLevelData`), used only
+  when every level has the same (455 of 1,662 such nodes round Watson in
+  the 2.50 sectors; the others name "Destructible" and "Debris" by level,
+  pass 6). Any other is held with its collisions on (`prop held
+colliding`, a fallback said once a node with the step that failed,
+  `NodeHoldWhy`: `devices-vending`, `police-host-cars`,
+  `pair-devices-barrel` (2026-12-16 sweep), `wheels-guest` and
+  `ride-traffic` (2026-12-21) met it before the read; with the read,
+  `pair-devices-lift-paused` (2026-12-21, node aa85aa1b1f5c7a6f, five
+  bodies in a row under H11) before the per-shape write).
+  The zero is written with the put back's own keys (shape by shape when
+  the shapes differ): the engine's queue keys a write by code, actor and
+  shape, and a zero on every shape after a put back shape by shape stayed
+  last, the body let go touching nothing (§13.437). A body of an instanced
+  node that reads zero on every shape (let go so: `spectate-ride-av` and
+  six others, 2026-12-21) takes another instance's filters, at a hold or
+  at a release with none kept (one mesh: the same colliders; core
+  `props::FilterKeep::Sibling`, `props::SiblingOf`); a release marks its
+  kept entry let go even when its node is gone.
 - **Shielded** (`NodeShield`, `props::ShieldUntil`): a break is decided by
   the game that runs the prop (or a V's real hit), never by our placing.
   Our destructible instance held to another game's word, or put somewhere
@@ -293,12 +332,13 @@ push`, another V's push given, held to another game's word, put at a
 
 Appended, protocol 27 (`protocol.hpp`, `props.hpp`, `endpoint_props.cpp`).
 
-| Message       | Channel                      | From → to                                                            | What                                                                                                                               |
-| ------------- | ---------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `PropStates`  | State, 10 Hz while any moves | owner → the players linked with it, through the host                 | up to 16 props of 39 bytes (until protocol 55, 33 bytes): entity, part, place, pose (6 bytes), velocity (cm/s), spin (1/500 rad/s) |
-| `PropRest`    | Event, kept                  | owner → everyone (the record)                                        | entity, part, place, pose                                                                                                          |
-| `PropPush`    | Event, one-shot              | a V's game → the prop's speaker, else the owner of that V's area     | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s)                                     |
-| `PropRefused` | Event (protocol 40)          | the game a push went to (or the host) → the pusher, through the host | entity, part, why: broken in its world, no such body there, no word of it in time (41), the pusher's own (43)                      |
+<!-- prettier-ignore -->
+| Message | Channel | From → to | What |
+| --- | --- | --- | --- |
+| `PropStates` | State, 10 Hz while any moves | owner → the players linked with it, through the host | up to 16 props of 39 bytes (until protocol 55, 33 bytes): entity, part, place, pose (6 bytes), velocity (cm/s), spin (1/500 rad/s) |
+| `PropRest` | Event, kept | owner → everyone (the record) | entity, part, place, pose |
+| `PropPush` | Event, one-shot | a V's game → the prop's speaker, else the owner of that V's area | entity, part, where our instance stood, the speed the push gave it, when (dropped after 0.5 s) |
+| `PropRefused` | Event (protocol 40) | the game a push went to (or the host) → the pusher, through the host | entity, part, why: broken in its world, no such body there, no word of it in time (41), the pusher's own (43) |
 
 The host stamps each with its sender, passes on a word only from the game
 that speaks for the prop or may start to (it runs its area), and counts
@@ -319,23 +359,27 @@ checked once a second (32 entries at most).
 
 ## Consistency
 
-| How it diverges                                               | What the player would see                   | Guard                                                                                                                                                                                         |
-| ------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| two games move one prop within a ping                         | a bin pushed two ways                       | the host passes one speaker's word (props::Speakers); the other hears it, stops speaking (`SendPropStates` drops it) and holds its instance                                                   |
-| the speaker vanishes mid-motion                               | a bin frozen in the air on the other screen | no word for 2 s: our instance goes back to our physics; its next touch is ours if we run our area                                                                                             |
-| a state lost (State channel)                                  | a jump                                      | drawn 200 ms in the past between states, carried on along its speed 250 ms, then held; the rest is reliable                                                                                   |
-| a rest lost (bug), a late joiner, a player far when it rested | a bin standing up on one screen             | every rest is kept by the host, sent to late joiners and in the world digest and its resync; each game puts a recorded prop there when it streams in (checked once a second within 120 m)     |
-| a repeat (a resync)                                           | —                                           | a rest equal to the record changes nothing; states are newest wins per prop                                                                                                                   |
-| a body that will not stay at its rest                         | a part put back every second                | each rest put once (`props::Placed`); again only for another rest, or once its body was gone or out of reach                                                                                  |
-| our own touch on a prop another game runs, never answered     | our bin moved, theirs not                   | put back after 2 s (`prop put back`)                                                                                                                                                          |
-| a push the owner's game cannot give (broken there, no body)   | our bag whole and moved, theirs broken      | answered (`PropRefused`): ours breaks, or ours to say (the record)                                                                                                                            |
-| a push the owner's world never takes (stands still: a menu)   | our bin put back every 2 s                  | its plugin answers it after 0.3 s (`Late`): ours to say; the owner's game puts it at the record's rest once its world runs                                                                    |
-| our put back that moves again (falls, shoved)                 | a part put back every 2 s                   | within 3 s of our put back only our V's touch is told (`props::TouchAfterPutBack`)                                                                                                            |
-| a push late (a stall)                                         | a kick seconds after it                     | not given after 0.5 s, at the host and at the owner (`consistency::DropStale`): answered `Late`, ours to say                                                                                  |
-| our push on a prop our own game still speaks for              | our part put back 2 s later                 | the host answers it at once (`Yours`): ours to say                                                                                                                                            |
-| the record full (1024 props)                                  | a bin moved long ago stands for a newcomer  | the oldest recorded makes room, in every game's record alike (all note in the host's order); told (`prop not recorded`). Until pass 5 none was kept: rests stopped reaching the players there |
-| no such body here (another mod, another entity)               | the owner's bin moves, ours not             | told (`prop not held`)                                                                                                                                                                        |
-| an entity the session broke, mended in one world, broken anew | its pieces fall on one screen only          | ours broken long since: its pieces gone here, nothing held (no fallback); ours mended: broken again by its own trigger (`props::PartHereOf` `Gone`, `Break`)                                  |
+<!-- prettier-ignore -->
+| How it diverges | What the player would see | Guard |
+| --- | --- | --- |
+| two games move one prop within a ping | a bin pushed two ways | the host passes one speaker's word (props::Speakers); the other hears it, stops speaking (`SendPropStates` drops it) and holds its instance |
+| the speaker's area goes to another game mid-motion (its V walked into a higher-ranked game's region) | a bin held, then let go halfway with no rest on the other screen | the speaker finishes it: its states and rest still go (`SendPropStates`, `SendPropRest`, the host's `Speakers::Claim`) while it speaks; the new area owner's word on it is refused until 2 s after its last; a new prop needs the area |
+| the speaker vanishes mid-motion | a bin frozen in the air on the other screen | no word for 2 s: our instance goes back to our physics; its next touch is ours if we run our area |
+| a state lost (State channel) | a jump | drawn 200 ms in the past between states, carried on along its speed 250 ms, then held; the rest is reliable |
+| a rest lost (bug), a late joiner, a player far when it rested | a bin standing up on one screen | every rest is kept by the host, sent to late joiners and in the world digest and its resync; each game puts a recorded prop there when it streams in (checked once a second within 120 m) |
+| a repeat (a resync) | — | a rest equal to the record changes nothing; states are newest wins per prop |
+| another game's word refused by the host (another speaks, not its area, the record's rest already) | a prop held to its owner, then let go to our physics with no rest (soak-host 2026-12-22: 23 of a guest's 40 rests) | counted by why (`Endpoint::PropWordsRefusedBy`, `props::Claimed`), the host's log line `props: other games' words refused here` when it changes; a rest that comes after its motion went quiet here is said (debug: `came … ms after its motion went quiet`) and counted in the props report; a sim's rest its own endpoint refuses is said (`sim: our rest of prop`) |
+| a body that will not stay at its rest | a part put back every second | each rest put once (`props::Placed`); again only for another rest, or once its body was gone or out of reach |
+| one of ours that never rests (rocks on what it lies on, rolls) | told moving for as long as it lives, held moving on the other screen | within 10 cm for 2 s settled, or followed 20 s: told at rest where it is and put to sleep there by its own `SetIsSleeping` (`props::FollowOf`, `Quieten`); kinematic, or no such native: told at rest awake (`prop awake`). pair-crowd-crossings 2026-12-21: a lamp post's piece told moving for over a minute |
+| our own touch on a prop another game runs, never answered | our bin moved, theirs not | put back after 2 s (`prop put back`) |
+| a push the owner's game cannot give (broken there, no body) | our bag whole and moved, theirs broken | answered (`PropRefused`): ours breaks, or ours to say (the record) |
+| a push the owner's world never takes (stands still: a menu) | our bin put back every 2 s | its plugin answers it after 0.3 s (`Late`): ours to say; the owner's game puts it at the record's rest once its world runs |
+| our put back that moves again (falls, shoved) | a part put back every 2 s | within 3 s of our put back only our V's touch is told (`props::TouchAfterPutBack`) |
+| a push late (a stall) | a kick seconds after it | not given after 0.5 s, at the host and at the owner (`consistency::DropStale`): answered `Late`, ours to say |
+| our push on a prop our own game still speaks for | our part put back 2 s later | the host answers it at once (`Yours`): ours to say |
+| the record full (1024 props) | a bin moved long ago stands for a newcomer | the oldest recorded makes room, in every game's record alike (all note in the host's order); told (`prop not recorded`). Until pass 5 none was kept: rests stopped reaching the players there |
+| no such body here (another mod, another entity) | the owner's bin moves, ours not | told (`prop not held`) |
+| an entity the session broke, mended in one world, broken anew | its pieces fall on one screen only | ours broken long since: its pieces gone here, nothing held (no fallback); ours mended: broken again by its own trigger (`props::PartHereOf` `Gone`, `Break`) |
 
 ## Inside the plugin
 
@@ -347,20 +391,23 @@ checked once a second (32 entries at most).
   `ShieldUntil` (no damage while held or put), `Placed`
   (a rest put once), `KickStep`, `TouchAfterPutBack` (our touches),
   `PushUnheard` (another's push our world did not take), `AnswerPush`
-  (what every push gets):
+  (what every push gets), `FollowOf` (one of ours: moving, at rest,
+  settled, followed too long):
   "World nodes" above.
   `core/src/endpoint_props.cpp`: the session.
 - `plugin/src/objects_natives.cpp` (`TandemObjects.Prop*`): ours to the
   net thread by rounds, theirs into tracks and the record on the game
   thread, a body's velocity set by its native setter
   (`SetBodyVelocity`, research §13.220; missing: fallback `prop velocity`
-  for that body, an impulse of a nominal 10 kg).
+  for that body, an impulse of a nominal 10 kg), a body put to sleep by its
+  own (`SetBodySleeping`).
 - `plugin/src/engine/nodeprops.cpp`: world nodes (the hooks, the names,
   `NodeBody`, `NodeTouches`); `TandemObjects.NodeBody`, `NodeTouches`,
   `NodeBodies`.
 - `scripts/tandem/Props.reds` (`TandemPropSync`, ticked by
   `TandemObjectSync`): touches, ours followed until at rest (under 1 cm in
-  0.5 s), theirs held and put at rest, pushes asked and given, the record
+  0.5 s; within 10 cm for 2 s, or followed 20 s: told at rest and asleep
+  there, `props::FollowOf`, below), theirs held and put at rest, pushes asked and given, the record
   checked; the hook `GameObject.OnPhysicalCollisionEvent` (added: the
   game's scripts handle it only on `ActivatedDeviceTrap`); a body by its
   name (`BodyIn`: an entity's part, else a node's instance).
@@ -515,10 +562,11 @@ query prop ID/PART`): two pieces of a cardboard pile 16 m from where the
   their bodies.
 - Whether `PhysicalCollisionEvent` reaches every placed physics entity
   (§13.169, unverified): `props-host` tells (no touch: no share).
-- A dynamic mesh node's body held for another game keeps its collisions
-  (`prop held colliding`, declared where the scenarios meet one): its
-  filter is not on its node, and the body has no getter; the property
-  path that may read it is research §13.399, to settle in game.
+- Whether every held body's filter reads back and goes back shape by
+  shape (research §13.421, §13.425, offline): the scenarios that met
+  `prop held colliding` no longer declare it, so one that still meets it
+  fails and names the node and the step (the props report's `held bodies'
+filters on: N read (M shape by shape), K not`).
 - Rotation speed (protocol 55, `PropEntry.spin`, read from two reads of
   its orientation, `props::SpinOf`): a copy turns each state on at its own
   spin and blends them (`props::Track`), so a prop tumbling more than half

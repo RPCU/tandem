@@ -2,6 +2,7 @@
 // clip first, how long it is pushed.
 
 #include "tandem/lipsync.hpp"
+#include "tandem/protocol.hpp"
 
 #include <doctest/doctest.h>
 
@@ -37,6 +38,23 @@ TEST_CASE("lipsync: the clip of the voice the puppet speaks with first") {
   CHECK_FALSE(lipsync::FemaleFirst(0, 1));
 }
 
+TEST_CASE("lipsync: a V speaks with its voice tone, not its body") {
+  // A male body with a female voice (Appearance.voice, protocol 55): her
+  // recording, her clip first.
+  CHECK(lipsync::SpeakingVoice(1, 2, 2) == 1);
+  CHECK(lipsync::FemaleFirst(lipsync::SpeakingVoice(1, 2, 2), 1));
+  CHECK(lipsync::SpeakingVoice(2, 1, 1) == 2);
+  CHECK_FALSE(lipsync::FemaleFirst(lipsync::SpeakingVoice(2, 1, 1), 1));
+  // A look without a voice tone (a game of 54): its look's body.
+  CHECK(lipsync::SpeakingVoice(0, 2, 1) == 2);
+  // No look heard yet: its body in the session.
+  CHECK(lipsync::SpeakingVoice(0, 0, 1) == 1);
+  // Nothing known (or out of range): unknown, the game's own pick.
+  CHECK(lipsync::SpeakingVoice(0, 0, 0) == 0);
+  CHECK(lipsync::SpeakingVoice(3, -1, 7) == 0);
+  CHECK(lipsync::SpeakingVoice(3, 0, 2) == 2);
+}
+
 TEST_CASE("lipsync: the clip's time and its end") {
   CHECK(lipsync::ClipTime(5'500'000, 5'000'000) == doctest::Approx(0.5f));
   CHECK(lipsync::ClipTime(4'000'000, 5'000'000) == 0.f);
@@ -47,4 +65,10 @@ TEST_CASE("lipsync: the clip's time and its end") {
   // An unknown length: kMaxSeconds at most.
   CHECK(lipsync::Plays(30.f, 0.f));
   CHECK_FALSE(lipsync::Plays(lipsync::kMaxSeconds + 1.f, 0.f));
+}
+
+TEST_CASE("lipsync: a V's bark has no clip to look for, a scene's line and a holocall's do") {
+  CHECK(lipsync::HasClip(0));
+  CHECK(lipsync::HasClip(tandem::proto::kVoiceHolocall));
+  CHECK_FALSE(lipsync::HasClip(tandem::proto::kVoiceOverhead));
 }

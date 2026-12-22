@@ -1,12 +1,15 @@
 # As a guest beside the host: the host V's line of its scene moves its puppet's mouth (the line's own lipsync clip from the scene's set, at the line's time), and the set is let go at its end
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-21 (sweep, instance c)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Scene replay is off by default (not yet verified in game): turned on here.
 # The game's voice-over in English (the scene's own set; another language
 # needs its lipmap's entry, research story.md §13.403).
 ensure join scene_replay=on
 # The host 1.2 m ahead of our V, still and upright, facing it: its face
 # fills the frames below (--mode front alone sways 2 m and crouches).
+# The same line as lipsync-voice-tone: a line heard here in the last 30 s is not
+# voiced again (presence::HeardLines), so one run just after the other waits.
+pause 31
 peer host --mode front --ahead 1.2 --body male --story tools/scenarios/lipsync-host-line.story
 expect 'in the session as player' 30
 expect "scene: the host's scene begins \(play 1, tier 4" 20

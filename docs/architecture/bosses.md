@@ -235,8 +235,10 @@ spot scaling`. The factor follows `enemy_scaling_health`, the host's.
 kill` (followed 0.5 s on: a boss its phase scripts stood up again, Chimera
   from Phase1 to Phase2 at 70 %, is killed again without its phase effects,
   up to 3 times), `boss health P`, `boss effect RECORD`, `boss spot N`, `boss ai
-NAME`, `boss scripted-kill`, `boss camo`, `boss cloak` (a V camo record its locomotion keeps:
-  not `OpticalCamoCoolPerkShort`, which a standing V loses at once), `boss report`; queries `boss bar|effects|spots|target|targets|phase|hits|health|state`.
+NAME`, `boss scripted-kill`, `boss camo`, `boss cloak` (the camo a plain Optical Camo cyberware starts, read from
+  `Items.AdvancedOpticalCamoCommon`'s action: `OpticalCamoPlayerBuffCommon`,
+  research §13.433; not `OpticalCamoCoolPerkShort`, the slide perk's, which
+  a standing V loses at once), `boss report`; queries `boss bar|effects|spots|target|targets|phase|hits|health|state`.
 
 ## Scenarios
 
@@ -253,11 +255,19 @@ and `-partner`). `BOSS_RECORD` overrides each scenario's record;
 `BOSS_AI_EVENT` (Oda, Kurt, Cerberus) checks an AI event heard by the
 partner's proxy, `BOSS_CAMO` (Cerberus) a cloaked partner seen cloaked,
 `BOSS_SCRIPTED_KILL` (Cerberus) its scripted kill done to the partner's V
-on its own game. Cerberus is not fought (§13.241): `BOSS_GRAB` replaces
+on its own game (the partner's V settled in the killroom before it is sent
+back, and the teleport holds the return spot while the street streams in:
+either way it fell under the street and the game put it back in the
+killroom or where it had stood). Cerberus is not fought (§13.241): `BOSS_GRAB` replaces
 the ordinary hits with its grab, whose blow lands on the partner's game
 and puts that V out and up (read from the fight's start: it grabs in the
 first seconds), before the AI event and the cloak; `BOSS_CAMO` also waits
-for the cloaked puppet seen (`a cloaked V seen true`); `BOSS_INVULNERABLE`
+for the cloaked puppet seen (`a cloaked V seen true`): vanilla's
+`CerberusDetectionOpticalCamo` counts a cloaked V seen only while a
+detection begun before the cloak lasts (camo hides V, the puppet too, and
+Cerberus's scan reveals nothing; the puppet keeps its visible object under
+a plain camo, as V does, so that detection lasts: `combat::PuppetSeen`), so after a grab the partner goes back
+`BOSS_CAMO_NEAR` m (6) from the boss (`boss at`) and is detected first; `BOSS_INVULNERABLE`
 expects the partner's hits to leave its health unchanged on both games.
 Its death is the scenario's cleanup: q305 is escaped, never won. In this
 order:
@@ -306,8 +316,38 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    (`kShotAtMelee | kShotAtLanded`), whose proxy makes it at its V: only a
    finisher on V's own game plays V's half; one its proxy misses there is
    registered (`boss grab missed`). A missed grab is made on no game: one
-   grab, the boss's owner's. The pair's hits on the puppet are not sent
-   (`TandemGrabs.OwnsHit`): V's game deals its own pair's blows. The
+   grab, the boss's owner's. A proxy makes only the grabs handed to it: its own
+   behaviour tree's grab at its V is refused before it starts
+   (`combat::RefusesProxyGrab`, `threats: proxy N's own … refused`;
+   boss-cerberus 2026-12-21 10:02: the partner's proxy grabbed its V
+   before the owner's boss, its puppet not there yet, started one; every
+   Cerberus grab starts in AttackWithWeapon, research §13.427). **The owner decides the pair's blows**: the
+   ticks of the grab's effect on the puppet are sent to V's game as hits
+   (`TandemGrabs.PairHit`, once `TandemGrabs.OwnsHit`, which kept them;
+   `combat::OwnersPairHit`, damage over time included), and V's game drops its proxy's own blows of a grab its owner
+   decided, keeping the grab itself (`combat::KeepsPairBlow`;
+   `boss-grab-owner` 2026-12-21: the owner kept both blows, none came on
+   V's game). The owner's blows land on V's game while the pair holds its
+   V, never more than its health left (`combat::PairBlow`,
+   `TandemCombat.CapPairBlow`: Cerberus's last blow came as 261538 points,
+   `boss-grab-owner` 2026-12-21), so V's end in the pair is its game's
+   death, down or out by the revive rules (the pair's own `ForceKill`
+   makes it out); while the owner's NPC is still in its pair with the
+   puppet and the pair does not hold V there (the grab missed it, or V
+   left the pair), none lands. V's game takes its V out of the pair's workspot
+   (`StopInDevice`, `combat::LeavesPair`) once the owner's NPC is out of
+   its workspot (its `NpcAnim`, after 1 s), past 20 s, or once its V is no
+   longer up (Cerberus's ForceKill: the V lay out in the pair's workspot
+   and never got up, `boss-cerberus` 2026-12-21); `grabs: … let our V
+go` says how. Its twin on the owner (`combat::OwnersPairEnd`,
+   `TandemGrabs.EndPairs`) takes the boss out of its half
+   (`StopNpcInWorkspot`) once that V's game is done with it: its V down
+   or out (`RemoteLife`), out of its half after it was in it (its
+   activity, after 1 s), its half never begun (4 s), or past 20 s; `grabs:
+our npc's pair with player N's puppet is over …` says how. Left there,
+   Cerberus stood 28-37 s in its finisher after the partner's V was out,
+   its senses off and every V's detection at 0, so the partner put back
+   by it was never seen (`boss-cerberus` 2026-12-21 13:31). The
    victim's proxy plays the pair with its V (`NpcAnim.workspot` replays the
    owner's workspots, not this one, which the proxy starts itself; a proxy
    in a pair of its game's own is never entered in the owner's half alone).

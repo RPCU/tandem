@@ -75,6 +75,7 @@ public class TandemStorySystem extends ScriptableSystem {
   // mirror changed with its state before (what leaving puts back).
   private let m_saveLocked: Bool;
   private let m_frozen: Bool;
+  private let m_keptConversations: Float;
   private let m_warnedNoFreeze: Bool;
   // Both of those taken at the load for a join chosen in the co-op menu,
   // before its welcome (HoldEarly): given back if the welcome never comes.
@@ -235,9 +236,38 @@ public class TandemStorySystem extends ScriptableSystem {
   // Also with no session when a co-op record of our V waits on disk: the
   // trip home chooses solo (progress_natives.cpp LeaveTick) before our own
   // save loads, and the record is given in that world (hostworld-leave).
+  // The gigs this world's ledger has made to stand here, by their journal
+  // id, to the quest node hook: their own phases never run (an id the
+  // journal does not know is left out; OwnContent.reds tells them again
+  // once one more stands).
+  private func TellGigsApart() -> Void {
+    let journal = GameInstance.GetJournalManager(this.GetGameInstance());
+    let keys = TandemStory.OwnStandingGigs(this.m_ledger);
+    let ids: array<String>;
+    for key in keys {
+      let entry: wref<JournalEntry> = null;
+      if IsDefined(journal) {
+        entry = journal.GetEntry(key);
+      }
+      if IsDefined(entry) {
+        ArrayPush(ids, entry.GetId());
+      }
+    }
+    let refused = TandemStory.OwnGigsApart(ids);
+    if ArraySize(keys) > 0 {
+      TandemNative.Log(s"own: \(ArraySize(keys)) gig(s) done apart stand in this world: \(refused) with their quest phases refused");
+    }
+  }
+
   public func Begin() -> Void {
     TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
     this.WorldAnew();
+    // A world loaded: its gigs done apart (its ledger's, made to stand here)
+    // to the quest node hook, in or out of co-op, the world before's
+    // replaced (progression.md, "The graph position").
+    if !this.m_inGame {
+      this.TellGigsApart();
+    }
     // Solo, the recorder that records the story (recorder_full) starts it
     // too, once it records (TandemSystem.RecordTick: after the attach,
     // where no stream ran yet; without it "story: recording solo play"
@@ -507,7 +537,23 @@ public class TandemStorySystem extends ScriptableSystem {
     if IsDefined(this.m_world) {
       this.m_world.StrandTick(this.Now());
     }
+    this.KeepHeldConversations();
     this.Schedule();
+  }
+
+  // Our quests frozen, in a session or not (held from the load, HoldEarly):
+  // the side characters' mixed conversations closed as soon as the freeze
+  // holds, once a second (OpenWorld.Tick does in a session, every 3 s once
+  // the world plays). Their scenes are refused whole while not closed, and
+  // one refused then never starts again there: Viktor's dialogue as our V
+  // came to his clinic before the welcome, its hub never up in the session
+  // (vendor-guest 2026-12-21). The freeze's end opens them.
+  private func KeepHeldConversations() -> Void {
+    if !this.m_frozen || this.Now() - this.m_keptConversations < 1.0 {
+      return;
+    }
+    this.m_keptConversations = this.Now();
+    TandemStory.KeepConversations();
   }
 
   // The world was loaded for this session's join (the co-op menu's).
@@ -945,7 +991,7 @@ public class TandemStorySystem extends ScriptableSystem {
           }
           break;
         case 48:
-          // The host passed a point of no return: said once, in the
+          // The host passed a point of no return: said once a session (GuestJoin), in the
           // warning line (story-coop.md, decision 5).
           if !this.m_isHost && !this.m_noReturnTold {
             this.m_noReturnTold = true;
@@ -1254,6 +1300,10 @@ public class TandemStorySystem extends ScriptableSystem {
   private func GuestJoin() -> Void {
     let game = this.GetGameInstance();
     TandemNative.Log("story: joining the host's story");
+    // Told once a session, not once a world: a host met before that passed
+    // one silenced the next host's (story-noreturn after soak-guest on one
+    // game, 2026-12-21).
+    this.m_noReturnTold = false;
     this.m_notes.GuestJoin();
     if IsDefined(this.m_world) {
       this.m_world.Joined();
@@ -1273,12 +1323,17 @@ public class TandemStorySystem extends ScriptableSystem {
     if PlayerPuppet.GetSceneTier(player) > 1 {
       TandemNative.Log(s"story: our own scene (tier \(PlayerPuppet.GetSceneTier(player))) is playing as we join");
     }
-    if !this.m_frozen {
+    // Frozen by our word but not the plugin's (a freeze ended without us:
+    // a test reset's "quest freeze off" while held from the load), frozen
+    // again: the session ran with our own quests going on, their talk
+    // choices offered (vendor-guest, 2026-12-21).
+    if !this.m_frozen || !TandemStory.Frozen() {
       if TandemStory.FreezeAvailable() && TandemStory.Freeze(true) {
         this.m_frozen = true;
         TandemNative.Log("quest: own quests frozen");
       } else {
         // Said at every join: it explains a session with no journal.
+        this.m_frozen = false;
         this.m_warnedNoFreeze = true;
         TandemNative.Log("story: own quests not frozen (tandem.ini quest_freeze = on, or a layout mismatch): the host's journal and texts are not mirrored; calls, lines, hubs and rewards are");
       }
@@ -1316,9 +1371,82 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_unknownEntries += 1;
       return false;
     }
+    // What else this change moves, as it was first (its ancestors, its
+    // Active descendants: MovedBy), then the entry: the leave puts them
+    // back too (an ancestor activated here was never put back, nor counted).
+    for moved in this.MovedBy(entry, state) {
+      this.Touch(Cast<Uint32>(this.m_journal.GetEntryHash(moved)), moved);
+    }
     this.Touch(hash, entry);
     this.m_journal.ChangeEntryStateByHash(hash, IntEnum<gameJournalEntryState>(state), notify ? JournalNotifyOption.Notify : JournalNotifyOption.DoNotNotify);
     return true;
+  }
+
+  // The entries one change to `want` moves beside its own (engine story.md
+  // §13.99; story::MovesOnSet): its ancestors top down (Active climbs
+  // them), its Active descendants through Active children (Succeeded and
+  // Failed end them), a phone choice group's choices, a choice's siblings.
+  private func MovedBy(entry: wref<JournalEntry>, want: Int32) -> array<wref<JournalEntry>> {
+    let moved: array<wref<JournalEntry>>;
+    let choice = 0;
+    if IsDefined(entry as JournalPhoneChoiceGroup) {
+      choice = 1;
+    } else if IsDefined(entry as JournalPhoneChoiceEntry) {
+      choice = 2;
+    }
+    let moves = TandemStory.MovesOnSet(want, EnumInt(this.m_journal.GetEntryState(entry)), choice);
+    if (moves & 1) != 0 {
+      let up: array<wref<JournalEntry>>;
+      let parent = this.m_journal.GetParentEntry(entry);
+      while IsDefined(parent) && ArraySize(up) < 16 {
+        ArrayInsert(up, 0, parent);
+        parent = this.m_journal.GetParentEntry(parent);
+      }
+      for one in up {
+        ArrayPush(moved, one);
+      }
+    }
+    if (moves & 2) != 0 {
+      this.ActiveBelow(entry, moved, 0);
+    }
+    if (moves & 4) != 0 {
+      this.ChildrenOf(entry, moved);
+    }
+    if (moves & 8) != 0 {
+      this.ChildrenOf(this.m_journal.GetParentEntry(entry), moved);
+    }
+    return moved;
+  }
+
+  // Its Active children, and theirs, as a Succeeded or Failed ends them.
+  private func ActiveBelow(entry: wref<JournalEntry>, out moved: array<wref<JournalEntry>>, depth: Int32) -> Void {
+    if depth >= 12 {
+      return;
+    }
+    let filter: JournalRequestStateFilter;
+    filter.active = true;
+    let children: array<wref<JournalEntry>>;
+    this.m_journal.GetChildren(entry, filter, children);
+    for child in children {
+      ArrayPush(moved, child);
+      this.ActiveBelow(child, moved, depth + 1);
+    }
+  }
+
+  private func ChildrenOf(entry: wref<JournalEntry>, out moved: array<wref<JournalEntry>>) -> Void {
+    if !IsDefined(entry) {
+      return;
+    }
+    let filter: JournalRequestStateFilter;
+    filter.active = true;
+    filter.inactive = true;
+    filter.succeeded = true;
+    filter.failed = true;
+    let children: array<wref<JournalEntry>>;
+    this.m_journal.GetChildren(entry, filter, children);
+    for child in children {
+      ArrayPush(moved, child);
+    }
   }
 
   // An entry's state in our journal (-1: not in our game).
@@ -1337,51 +1465,42 @@ public class TandemStorySystem extends ScriptableSystem {
     return TandemStory.SameState(now, before);
   }
 
-  // One entry back to `before` if it is not (true: it was changed).
-  private func PutBack(hash: Uint32, before: Int32) -> Bool {
-    let now = this.StateOf(hash);
-    let want = TandemStory.PutBackTo(now, before);
-    if want < 0 {
-      return false;
+  // Entries back to their states before the mirror, checked; returns how
+  // many are not as they were. One ChangeEntryStateByHash changes more than
+  // its entry (engine story.md §13.99): so each pass first keeps what its
+  // changes will move (MovedBy: an Inactive phase between a finished quest
+  // and an Active entry below it, climbed through by that entry's Active),
+  // then sets the entries in story::PutBackStep's three phases, the last
+  // deepest first, again until a pass changes nothing; what is left is
+  // logged entry by entry (the first few).
+  private func RestoreEntries(given: array<Uint32>, givenBefore: array<Int32>, what: String) -> Int32 {
+    let hashes: array<Uint32>;
+    let befores: array<Int32>;
+    let i = 0;
+    while i < Min(ArraySize(given), ArraySize(givenBefore)) {
+      ArrayPush(hashes, given[i]);
+      ArrayPush(befores, givenBefore[i]);
+      i += 1;
     }
-    // The engine refuses Failed on an Inactive entry: through Active.
-    if TandemStory.ThroughActive(want, now) {
-      this.m_journal.ChangeEntryStateByHash(hash, gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-    }
-    this.m_journal.ChangeEntryStateByHash(hash, IntEnum<gameJournalEntryState>(want), JournalNotifyOption.DoNotNotify);
-    return true;
-  }
-
-  // Entries back to their states before the mirror (the walk's order:
-  // parents first), checked; returns how many are not as they were.
-  // One ChangeEntryStateByHash changes more than its entry (engine
-  // story.md §13.99): Active activates every ancestor below the root
-  // folder whatever its state, Succeeded and Failed end every Active
-  // descendant alike, a phone reply chosen fails its siblings, and Failed
-  // is refused on an Inactive entry. So the Failed ones go first (through
-  // Active, deepest first, while their parents are still hidden), then
-  // every entry in order, again until a pass changes nothing; what is left
-  // is logged entry by entry (the first few).
-  private func RestoreEntries(hashes: array<Uint32>, befores: array<Int32>, what: String) -> Int32 {
-    let count = Min(ArraySize(hashes), ArraySize(befores));
-    let i = count - 1;
-    while i >= 0 {
-      if befores[i] == 4 {
-        this.PutBack(hashes[i], 4);
-      }
-      i -= 1;
-    }
+    let count = ArraySize(hashes);
     let passes = 0;
     let changed = 1;
     let firstPass = 0;
-    while TandemStory.AnotherPass(changed, passes) {
+    // Each entry written alone where the engine allows it (no climb, no
+    // end: a done quest with an Active objective right under it, as the game
+    // left it, comes back so); else the phases, which cannot make that.
+    if TandemStory.SetsAlone() {
+      firstPass = this.RestoreAlone(hashes, befores);
       changed = 0;
-      i = 0;
-      while i < count {
-        if this.PutBack(hashes[i], befores[i]) {
-          changed += 1;
-        }
-        i += 1;
+      passes = 1;
+    }
+    while TandemStory.AnotherPass(changed, passes) {
+      this.KeepMoved(hashes, befores);
+      changed = 0;
+      let phase = 1;
+      while phase <= TandemStory.PutBackPhases() {
+        changed += this.RestorePhase(phase, hashes, befores);
+        phase += 1;
       }
       if passes == 0 {
         firstPass = changed;
@@ -1390,18 +1509,119 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     let mismatches = 0;
     i = 0;
-    while i < count {
+    while i < ArraySize(hashes) {
       let now = this.StateOf(hashes[i]);
       if !this.SameState(now, befores[i]) {
         mismatches += 1;
-        if mismatches <= 5 {
-          this.LogEntry(s"\(what): not as before", hashes[i], befores[i], now);
+        this.LogMismatch(s"\(what): not as before", hashes[i], befores[i], now, mismatches);
+      }
+      i += 1;
+    }
+    TandemNative.Log(s"journal: \(what): \(count) entries put back (\(ArraySize(hashes) - count) moved beside them, \(firstPass) set, \(passes) passes\(TandemStory.SetsAlone() ? ", each alone" : "")), \(mismatches) not as before");
+    return mismatches;
+  }
+
+  // Every entry to its state before, written alone (TandemStory.
+  // SetEntryAlone): a Failed one now Inactive through Active (the engine
+  // refuses Failed there). How many were written.
+  private func RestoreAlone(hashes: array<Uint32>, befores: array<Int32>) -> Int32 {
+    let notify = EnumInt(JournalNotifyOption.DoNotNotify);
+    let written = 0;
+    let i = 0;
+    while i < ArraySize(hashes) {
+      let entry = this.m_journal.GetEntry(hashes[i]);
+      let now = this.StateOf(hashes[i]);
+      if IsDefined(entry) && !this.SameState(now, befores[i]) {
+        let want = befores[i] <= 1 ? 1 : befores[i];
+        if want == 4 && now <= 1 {
+          TandemStory.SetEntryAlone(this.m_journal, entry, 2, notify);
+        }
+        if TandemStory.SetEntryAlone(this.m_journal, entry, want, notify) > 0 {
+          written += 1;
         }
       }
       i += 1;
     }
-    TandemNative.Log(s"journal: \(what): \(count) entries put back (\(firstPass) set, \(passes) passes), \(mismatches) not as before");
-    return mismatches;
+    return written;
+  }
+
+  // One entry not as before, its state at the join beside (-1: not in our
+  // journal then): the first five said, every one at debug.
+  private func LogMismatch(what: String, hash: Uint32, expected: Int32, now: Int32, n: Int32) -> Void {
+    let k = ArrayFindFirst(this.m_baseHashes, hash);
+    let joined = k >= 0 && k < ArraySize(this.m_baseStates) ? this.m_baseStates[k] : -1;
+    if n <= 5 {
+      this.LogEntry(s"\(what) (\(joined) at the join)", hash, expected, now);
+    } else {
+      TandemNative.LogDebug(s"journal: \(what): \(hash) expected \(expected) now \(now), \(joined) at the join");
+    }
+  }
+
+  // Beside the entries a pass will set, what those changes move (MovedBy)
+  // and is not in the list yet, as it is now.
+  private func KeepMoved(out hashes: array<Uint32>, out befores: array<Int32>) -> Void {
+    let count = ArraySize(hashes);
+    let i = 0;
+    while i < count {
+      let entry = this.m_journal.GetEntry(hashes[i]);
+      let now = this.StateOf(hashes[i]);
+      let want = TandemStory.PutBackStep(1, now, befores[i]);
+      if want < 0 {
+        want = TandemStory.PutBackStep(3, now, befores[i]);
+      }
+      if IsDefined(entry) && want >= 0 {
+        for moved in this.MovedBy(entry, want) {
+          let hash = Cast<Uint32>(this.m_journal.GetEntryHash(moved));
+          if !ArrayContains(hashes, hash) {
+            ArrayPush(hashes, hash);
+            ArrayPush(befores, EnumInt(this.m_journal.GetEntryState(moved)));
+          }
+        }
+      }
+      i += 1;
+    }
+  }
+
+  // One phase of the put-back (story::PutBackStep); the last deepest first.
+  // How many entries it changed.
+  private func RestorePhase(phase: Int32, hashes: array<Uint32>, befores: array<Int32>) -> Int32 {
+    let depths: array<Int32>;
+    let deepest = 0;
+    for hash in hashes {
+      let depth = phase == TandemStory.PutBackPhases() ? this.DepthOf(hash) : 0;
+      ArrayPush(depths, depth);
+      deepest = Max(deepest, depth);
+    }
+    let changed = 0;
+    let depth = deepest;
+    while depth >= 0 {
+      let i = 0;
+      while i < ArraySize(hashes) {
+        let want = depths[i] == depth ? TandemStory.PutBackStep(phase, this.StateOf(hashes[i]), befores[i]) : -1;
+        if want >= 0 {
+          this.m_journal.ChangeEntryStateByHash(hashes[i], IntEnum<gameJournalEntryState>(want), JournalNotifyOption.DoNotNotify);
+          changed += 1;
+        }
+        i += 1;
+      }
+      depth -= 1;
+    }
+    return changed;
+  }
+
+  // How many ancestors an entry has (0: none, or not in our game).
+  private func DepthOf(hash: Uint32) -> Int32 {
+    let depth = 0;
+    let entry = this.m_journal.GetEntry(hash);
+    if !IsDefined(entry) {
+      return 0;
+    }
+    let parent = this.m_journal.GetParentEntry(entry);
+    while IsDefined(parent) && depth < 16 {
+      depth += 1;
+      parent = this.m_journal.GetParentEntry(parent);
+    }
+    return depth;
   }
 
   // One entry that is not as expected, with its class and parent: which of
@@ -2508,8 +2728,16 @@ public class TandemStorySystem extends ScriptableSystem {
     if Equals(command, "quest freeze on") {
       TandemNative.Log(s"quest: freeze \(TandemStory.Freeze(true) ? "on" : "unavailable (tandem.ini quest_freeze = on?)")");
     } else if Equals(command, "quest freeze off") {
-      TandemStory.Freeze(false);
-      TandemNative.Log(s"quest: freeze off (\(TandemStory.FreezeReport()))");
+      // A test's freeze only (test reset): the session's own, or the one
+      // held from a join's load, stays (turned off under it, the session
+      // that followed ran with our quests going on, vendor-guest
+      // 2026-12-21).
+      if this.m_frozen {
+        TandemNative.Log(s"quest: freeze kept: the session's own (\(TandemStory.FreezeReport()))");
+      } else {
+        TandemStory.Freeze(false);
+        TandemNative.Log(s"quest: freeze off (\(TandemStory.FreezeReport()))");
+      }
     } else if Equals(command, "quest trace on") || Equals(command, "quest trace off") {
       // Spike C2: phases and their journal nodes, in the log.
       TandemStory.QuestTrace(Equals(command, "quest trace on"));

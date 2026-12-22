@@ -238,13 +238,34 @@ bool HeadUnder(float depth);
 bool FloorDeep(float floor);
 // The far respawn's ripperdoc (story-coop.md, inventory 9): of the map's
 // ripperdoc pins (`ServicePointRipperdocVariant`), each pin's phase
-// (gamedataMappinPhase: 0 completed, 1 default, 2 discovered, 3 undiscovered;
-// -1 not active) and distance from our V, the nearest our map shows (any
-// phase but undiscovered, active): its index; -1 none, or a test (the
+// (gamedataMappinPhase: 0 completed, 1 default, 2 discovered, 3 undiscovered,
+// 4 Count, 5 Invalid; -1 unknown) and distance from our V, the nearest our
+// map shows (RipperdocLeftOut: any phase but undiscovered; the map gates
+// only quest pins by IsActive): its index; -1 none, or a test (the
 // nearest fast travel point then). No story fact: what our story has not
 // opened, our map does not show.
 std::int32_t FarRipperdoc(std::span<const std::int32_t> phases, std::span<const float> distances,
                           bool test);
+// Why one ripperdoc pin is left out of FarRipperdoc: 0 not (shown), 1
+// undiscovered (3), 2 no phase read (< 0), 3 no distance (negative or not
+// a number). A phase past undiscovered (4 Count, 5 Invalid: a pin no phase
+// applies to) is shown: the world map hides no service point by its phase
+// (BaseWorldMapMappinController.UpdateVisibility, 2.51; revive-water
+// 2026-12-21: 13 pins, none undiscovered, none taken by 0..2).
+inline constexpr std::int32_t kPinShown = 0, kPinUndiscovered = 1, kPinNoPhase = 2,
+                              kPinNoDistance = 3;
+std::int32_t RipperdocLeftOut(std::int32_t phase, float distance);
+// A ripperdoc pin's phase as our map keeps it: its point-of-interest saved
+// state's (MappinSystem.GetPointOfInterestMappinSavedState by the pin's
+// journal hash; savedPhase -1: not a point-of-interest pin or none saved)
+// when that is a phase (0..3), undiscovered (3) when saved inactive or
+// when its journal entry is Inactive (entryState: gameJournalEntryState,
+// 0 Undefined, 1 Inactive, 2 Active, 3 Succeeded, 4 Failed; -1 not read),
+// else the pin's own (IMappin.GetPhase). On 2.51 every ripperdoc pin has
+// no saved state (-1) and its own phase is 5 Invalid (revive-water
+// 2026-12-21; one pin's entry state 2).
+std::int32_t RipperdocPhase(std::int32_t pinPhase, std::int32_t savedPhase, bool savedActive,
+                            std::int32_t entryState);
 // The far respawn's loading screen: 0 wait, 1 ended kFarSettle ago, 2 none
 // seen in kFarMax.
 inline constexpr float kFarSettle = 1.5f;

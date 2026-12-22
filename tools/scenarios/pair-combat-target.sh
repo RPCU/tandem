@@ -1,6 +1,6 @@
 # Two games, real gangers: the host's hostiles pick the guest's V (its puppet) as their target and attack it, guns then melee; on the guest the copies fire at its own V and its health drops; both screens show the same NPC facing the same V; then the reverse, gangers the guest's game runs (regions) attacking the host's V
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-06 (passes.txt, instance a)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # To look at (the shots, taken at one moment on both games, each V turned
 # to its nearest hostile): pair-combat-guns and pair-combat-melee, the

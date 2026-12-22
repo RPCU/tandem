@@ -66,10 +66,25 @@ struct TandemCombatRules : Red::IScriptable {
   static bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
     return combat::PuppetSeen(stealthFlags, spectating);
   }
+  // How high over its feet our NPCs look at a remote V's puppet
+  // (combat::PuppetSightHeight).
+  static float PuppetSightHeight(std::int32_t stealthFlags, float chest, float crouch) {
+    return combat::PuppetSightHeight(stealthFlags, chest, crouch);
+  }
   // How far from our V our NPC's senses trace every target (combat::PuppetSightTick).
   static float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres,
                                float ourVMetres) {
     return combat::PuppetSightTick(alive, hostileToPuppet, puppetMetres, ourVMetres);
+  }
+  // Since when our NPC has seen a remote V's puppet (combat::PuppetSeenSince),
+  // and the line of sight its shot at it reads (combat::PuppetLineOfSight).
+  static float PuppetSeenSince(bool seen, float since, float last, float now, float cooldown) {
+    return combat::PuppetSeenSince(seen, since, last, now, cooldown);
+  }
+  static float PuppetLineOfSight(bool engineRead, float engineValue, bool seen, float since,
+                                 float last, float now, float cooldown, float minimum, float rate) {
+    return combat::PuppetLineOfSight(engineRead, engineValue, seen, since, last, now, cooldown,
+                                     minimum, rate);
   }
   // A proxy's own hit on our V kept: a paired grab's blow (combat::KeepsProxyHit).
   static bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) {
@@ -87,6 +102,11 @@ struct TandemCombatRules : Red::IScriptable {
     const char *tag = effectTag.ToString();
     return combat::OnlyTargetsGameLands(name ? name : "", tag ? tag : "");
   }
+  // Guest: a proxy's own grab refused, made only when its owner handed it
+  // (combat::RefusesProxyGrab).
+  static bool RefusesProxyGrab(bool proxy, bool grab, bool handed) {
+    return combat::RefusesProxyGrab(proxy, grab, handed);
+  }
   // The NPC's owner: a boss's grab at a puppet, each tick (combat::OwnersGrab):
   // 0 hand it to that V's game, 1 hold, 2 drop (it missed here).
   static std::int32_t OwnersGrab(bool ownerDecides, bool landed, float age) {
@@ -95,6 +115,36 @@ struct TandemCombatRules : Red::IScriptable {
   // Whether our sweep decides a boss's grab at a puppet (combat::OwnerDecidesGrab).
   static bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t missesInARow) {
     return combat::OwnerDecidesGrab(ownerGrabOn, puppetHasCapsule, missesInARow);
+  }
+  // The owner: a hit on a remote V's puppet as a boss's pair sees it
+  // (combat::OwnersPairHit): 0 not the pair's, 1 the grab, 2 a blow of ours.
+  static std::int32_t OwnersPairHit(bool grab, bool heldByOurPair) {
+    return static_cast<std::int32_t>(combat::OwnersPairHit(grab, heldByOurPair));
+  }
+  // A proxy's own hit on our V kept: its paired grab's, a blow only of one
+  // handed to us (combat::KeepsPairBlow).
+  static bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDecided) {
+    return combat::KeepsPairBlow(onOurV, ourVGrabbed, grabAttack, ownerDecided);
+  }
+  // A pair's blow its owner sent, on our V (combat::PairBlow).
+  static Red::DynArray<float> PairBlow(Red::DynArray<float> values, float health, bool heldHere,
+                                       bool ownersPair) {
+    const std::vector<float> v(values.begin(), values.end());
+    Red::DynArray<float> out;
+    for (const float value : combat::PairBlow(v, health, heldHere, ownersPair))
+      out.EmplaceBack(value);
+    return out;
+  }
+  // Our V out of a boss's pair now (combat::LeavesPair).
+  static bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot) {
+    return combat::LeavesPair(age, up, ownerDecided, ownerInWorkspot);
+  }
+  // Owner: how our NPC's half of a pair with a puppet ends now
+  // (combat::OwnersPairEnd, as its PairEnd).
+  static std::int32_t OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp,
+                                    bool victimWasInHalf, bool victimInHalf) {
+    return static_cast<std::int32_t>(
+        combat::OwnersPairEnd(age, npcInWorkspot, victimUp, victimWasInHalf, victimInHalf));
   }
   // A stage of a proxy's own hit run here (combat::RunsProxyHitStage): 0
   // damage, 1 hit reaction, 2 status effects and returned damage.
@@ -154,12 +204,21 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(ShotAim);
   RTTI_METHOD(LastBlow);
   RTTI_METHOD(PuppetSeen);
+  RTTI_METHOD(PuppetSightHeight);
   RTTI_METHOD(PuppetSightTick);
+  RTTI_METHOD(PuppetSeenSince);
+  RTTI_METHOD(PuppetLineOfSight);
   RTTI_METHOD(KeepsProxyHit);
   RTTI_METHOD(InPairedGrab);
   RTTI_METHOD(OnlyTargetsGameLands);
+  RTTI_METHOD(RefusesProxyGrab);
   RTTI_METHOD(OwnersGrab);
   RTTI_METHOD(OwnerDecidesGrab);
+  RTTI_METHOD(OwnersPairHit);
+  RTTI_METHOD(KeepsPairBlow);
+  RTTI_METHOD(PairBlow);
+  RTTI_METHOD(LeavesPair);
+  RTTI_METHOD(OwnersPairEnd);
   RTTI_METHOD(RunsProxyHitStage);
   RTTI_METHOD(ReportOf);
   RTTI_METHOD(ForwardsEffectOf);

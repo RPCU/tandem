@@ -1,6 +1,7 @@
 # Two games: the partner joins our world and is in it: its gates' facts (the Watson lockdown, Dogtown's gate, the acts) read ours, its story's community entries switched to ours; a screenshot of each screen; on leaving it is back in its own save
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # docs/architecture/story.md, "The host's world". Best with a partner save
 # earlier in the story than ours (an early-story guest, a later host): the
 # partner's own values (before the join) are then different from ours, and

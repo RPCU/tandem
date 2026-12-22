@@ -368,6 +368,25 @@ TEST_CASE(
   CHECK_FALSE(npcs::CorpseNear(false, 1.0f));
 }
 
+TEST_CASE("npcs: whose kill it is, our V's own last hit counting as a guest's") {
+  // The game names our V: ours, unless a guest hit it after our V did.
+  CHECK(npcs::KillerOf(1, true, 1, 0, 0.f, 2.f) == 1);
+  CHECK(npcs::KillerOf(1, true, 1, 7, 1.f, 2.f) == 7);
+  CHECK(npcs::KillerOf(1, true, 1, 7, 3.f, 2.f) == 1);
+  CHECK(npcs::KillerOf(1, true, 1, 7, 1.f, -1.f) == 7);
+  CHECK(npcs::KillerOf(1, true, 1, 7, npcs::kKillCredit, -1.f) == 1);
+  // Another V's puppet named: that V.
+  CHECK(npcs::KillerOf(7, false, 1, 0, 0.f, 0.5f) == 7);
+  // None named (a car, a fall): the latest hit of the last 8 s. Our V's
+  // shots from the car, then the ragdoll's death (pair-car-gunfight).
+  CHECK(npcs::KillerOf(0, false, 1, 0, 0.f, 0.5f) == 1);
+  CHECK(npcs::KillerOf(0, false, 1, 7, 0.2f, 0.5f) == 7);
+  CHECK(npcs::KillerOf(0, false, 1, 7, 2.f, 0.5f) == 1);
+  CHECK(npcs::KillerOf(0, false, 1, 7, 2.f, -1.f) == 7);
+  CHECK(npcs::KillerOf(0, false, 1, 0, 0.f, npcs::kKillCredit) == 0);
+  CHECK(npcs::KillerOf(0, false, 1, 7, 9.f, -1.f) == 0);
+}
+
 TEST_CASE("npcs: a hand-over out is refused for what must stay, and says whom it fights") {
   CHECK_FALSE(npcs::GiveRefused(false, false, false, false, false, false, false, false));
   for (int i = 0; i < 8; ++i) {
@@ -773,4 +792,28 @@ TEST_CASE("npcs: a proxy out of its seat for 1 s is seated again, 5 times in a r
   CHECK(s.since == 10.0f);
   // After five tries in a row it is left there.
   CHECK_FALSE(npcs::SeatLost(true, false, 5, 10.0f, 20.0f).due);
+}
+
+TEST_CASE("npcs: an owner's cut on a copy waits for its ragdoll") {
+  // A ragdoll: cut now, alive or dead.
+  CHECK(npcs::WoundDue(false, true, 0.0f));
+  CHECK(npcs::WoundDue(true, true, 0.0f));
+  // Alive: its death first, kWoundWaitsDeath at most.
+  CHECK_FALSE(npcs::WoundDue(false, false, npcs::kWoundWaitsDeath - 0.01f));
+  CHECK(npcs::WoundDue(false, false, npcs::kWoundWaitsDeath));
+  // Dead or down: its ragdoll, kWoundWaitsRagdoll at most.
+  CHECK_FALSE(npcs::WoundDue(true, false, npcs::kWoundWaitsDeath));
+  CHECK_FALSE(npcs::WoundDue(true, false, npcs::kWoundWaitsRagdoll - 0.01f));
+  CHECK(npcs::WoundDue(true, false, npcs::kWoundWaitsRagdoll));
+  // A clock gone back.
+  CHECK(npcs::WoundDue(true, false, -1.0f));
+  // pair-arms 2026-12-21: 20 told, the copy's ragdoll 21 after its cut: cut
+  // again, once.
+  CHECK(npcs::RecutDue(20, 21, true, false));
+  CHECK_FALSE(npcs::RecutDue(20, 21, true, true));
+  CHECK_FALSE(npcs::RecutDue(20, 21, false, false));
+  CHECK_FALSE(npcs::RecutDue(20, 20, true, false));
+  CHECK_FALSE(npcs::RecutDue(22, 20, true, false));
+  CHECK_FALSE(npcs::RecutDue(-1, 21, true, false));
+  CHECK_FALSE(npcs::RecutDue(20, -1, true, false));
 }

@@ -6,6 +6,8 @@
 // what our V is busy with (newest only), the others' (latest, with a count
 // of changes), and time skips both ways (queued).
 
+#include "runtime.hpp"
+
 #include "tandem/protocol.hpp"
 
 #include <map>
@@ -78,6 +80,8 @@ public:
   void PushEvent(SkipEvent event);
   // The session ended: nobody is busy, nothing asked is pending.
   void EndSession();
+  // What the queues dropped since the last call, named (`events dropped`).
+  Runtime::Overflows TakeOverflows();
 
 private:
   std::mutex m_lock;
@@ -88,5 +92,6 @@ private:
   std::uint32_t m_remoteChanges{};
   std::vector<SkipEvent> m_events;
   std::vector<RaceNote> m_races;
+  std::uint32_t m_outboundDropped{}, m_eventsDropped{}, m_racesDropped{};
 };
 } // namespace tandem::plugin

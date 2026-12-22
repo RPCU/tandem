@@ -12,6 +12,7 @@
 #include "dissolve.hpp"
 #include "guards.hpp"
 #include "hooks.hpp"
+#include "journal.hpp"
 #include "lamps.hpp"
 #include "lipsync.hpp"
 #include "look.hpp"
@@ -42,6 +43,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstring>
 #include <format>
 #include <mutex>
 #include <vector>
@@ -100,6 +102,7 @@ constexpr std::string_view kOrder[] = {
     feature::kDissolve,
     feature::kVehicleTurretAim,
     feature::kRadioSongPosition,
+    feature::kPropFilters,
 };
 
 // Under g_lock: the entries in the summary's order.
@@ -257,6 +260,90 @@ bool InGameImage(std::uintptr_t address) {
   return address >= s_begin && address < s_end;
 }
 
+namespace {
+// Whether `size` bytes at `at` are committed memory that may be read.
+bool Readable(std::uintptr_t at, std::size_t size) {
+  MEMORY_BASIC_INFORMATION info{};
+  if (!at || VirtualQuery(reinterpret_cast<const void *>(at), &info, sizeof info) != sizeof info)
+    return false;
+  const DWORD bad = PAGE_NOACCESS | PAGE_GUARD;
+  const auto end = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
+  return info.State == MEM_COMMIT && !(info.Protect & bad) && at + size <= end;
+}
+
+// Where the jump at `at` goes, 0 when `at` starts with none: `jmp rel32`,
+// `jmp [rip+rel32]`, `mov rax, imm64; jmp rax` (the forms hooking libraries
+// write).
+std::uintptr_t JumpOf(std::uintptr_t at) {
+  if (!Readable(at, 12))
+    return 0;
+  const auto *code = reinterpret_cast<const std::uint8_t *>(at);
+  std::int32_t rel = 0;
+  if (code[0] == 0xE9) {
+    std::memcpy(&rel, code + 1, sizeof rel);
+    return at + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+  }
+  if (code[0] == 0xFF && code[1] == 0x25) {
+    std::memcpy(&rel, code + 2, sizeof rel);
+    const auto slot = at + 6 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+    std::uintptr_t target = 0;
+    if (Readable(slot, sizeof target))
+      std::memcpy(&target, reinterpret_cast<const void *>(slot), sizeof target);
+    return target;
+  }
+  if (code[0] == 0x48 && code[1] == 0xB8 && code[10] == 0xFF && code[11] == 0xE0) {
+    std::uintptr_t target = 0;
+    std::memcpy(&target, code + 2, sizeof target);
+    return target;
+  }
+  return 0;
+}
+} // namespace
+
+std::uintptr_t CodeOf(std::uintptr_t entry, int most) {
+  for (int i = 0; i < most && InGameImage(entry); ++i) {
+    const auto *code = reinterpret_cast<const std::uint8_t *>(entry);
+    if (code[0] != 0xE9)
+      break;
+    std::int32_t rel = 0;
+    std::memcpy(&rel, code + 1, sizeof rel);
+    const auto target = entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+    if (!InGameImage(target))
+      break; // a hook: this function's code past its patch is the engine's
+    entry = target;
+  }
+  return entry;
+}
+
+std::string HookedBy(std::uintptr_t at) {
+  auto target = JumpOf(at);
+  if (!target || InGameImage(target))
+    return {};
+  // Through the relays (a hooking library's trampoline pages, no module's).
+  for (int i = 0; i < 4; ++i) {
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH]{};
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(target), &module) &&
+        GetModuleFileNameW(module, path, MAX_PATH)) {
+      const wchar_t *base = path;
+      for (const wchar_t *c = path; *c; ++c)
+        if (*c == L'\\' || *c == L'/')
+          base = c + 1;
+      std::string name;
+      for (; *base; ++base)
+        name.push_back(*base < 128 ? static_cast<char>(*base) : '?');
+      return name;
+    }
+    const auto next = JumpOf(target);
+    if (!next)
+      break;
+    target = next;
+  }
+  return "unknown code";
+}
+
 void CheckAccess() {
   if (g_checked.load(std::memory_order_relaxed))
     return;
@@ -287,6 +374,7 @@ void CheckAccess() {
   CheckRagdoll();
   CheckRarity();
   CheckWeather();
+  CheckJournal();
   CheckLamps();
   CheckTurretAim();
   CheckRadioSong();

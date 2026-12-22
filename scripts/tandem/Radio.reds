@@ -254,22 +254,21 @@ public class TandemRadio {
   // Each game's stations run their own playlists; the game has no seek, so
   // a song asked for at its start on the driver's side begins here within
   // the network delay, and one asked for later is the same song, behind.
+  // The track the driver's car names is its song's key (primaryLocKey: what
+  // GetRadioReceiverTrackName answers, compared as is with ours); the
+  // station is asked for the song's event, the key's song here
+  // (RadioSongEvent: research vehicles.md §13.441).
   private func FollowSong(car: wref<VehicleObject>, driver: Uint32, station: Int32, now: Float) -> Void {
     let track = TandemNative.RemoteRadioTrack(driver);
     if !IsNameValid(track) {
       return;
     }
     if Equals(track, this.m_requestedTrack) {
-      // Once, two seconds after asking: did it take?
-      if this.m_requestedAt > 0.0 && now - this.m_requestedAt > 2.0 {
-        this.m_requestedAt = 0.0;
-        let playing = car.GetRadioReceiverTrackName();
-        if Equals(playing, track) {
-          TandemNative.Log("radio: the car now plays the driver's song");
-        } else {
-          TandemNative.Log(s"radio: the car still plays \(NameToString(playing)), not the driver's \(NameToString(track))");
-        }
-      }
+      this.SongTook(car, track, now);
+      return;
+    }
+    // The radio's songs not read yet: asked once they are.
+    if !TandemNative.RadioSongsKnown() {
       return;
     }
     this.m_requestedTrack = track;
@@ -277,12 +276,35 @@ public class TandemRadio {
     if Equals(car.GetRadioReceiverTrackName(), track) {
       return;
     }
+    let song = TandemNative.RadioSongEvent(track);
+    if !IsNameValid(song) {
+      // No song here has the driver's key, or more than one: ours plays
+      // its own, said.
+      TandemDegraded.Fallback("radio song unmatched", s"player \(driver)'s song not asked for here: \(TandemNative.RadioSongName(track))");
+      return;
+    }
     let name = RadioStationDataProvider.GetStationNameByIndex(station);
-    let age = TandemNative.RemoteRadioTrackAge(driver);
-    GameInstance.GetAudioSystem(this.m_game).RequestSongOnRadioStation(name, track);
+    GameInstance.GetAudioSystem(this.m_game).RequestSongOnRadioStation(name, song);
     this.m_requestedAt = now;
-    let when = age >= 0.0 ? s"it began \(age) s ago for them" : "its start unknown";
-    TandemNative.Log(s"radio: asked for the driver's song \(NameToString(track)) on \(NameToString(name)) (\(when))");
+    TandemNative.Log(s"radio: asked for the driver's song \(TandemNative.RadioSongName(track)) on \(NameToString(name)) (\(TandemRadio.SongAge(TandemNative.RemoteRadioTrackAge(driver))))");
+  }
+
+  // Once, two seconds after asking: did the driver's song take?
+  private func SongTook(car: wref<VehicleObject>, track: CName, now: Float) -> Void {
+    if this.m_requestedAt <= 0.0 || now - this.m_requestedAt <= 2.0 {
+      return;
+    }
+    this.m_requestedAt = 0.0;
+    let playing = car.GetRadioReceiverTrackName();
+    if Equals(playing, track) {
+      TandemNative.Log(s"radio: the car now plays the driver's song, \(TandemNative.RadioSongName(track))");
+    } else {
+      TandemNative.Log(s"radio: the car still plays \(TandemNative.RadioSongName(playing)), not the driver's \(TandemNative.RadioSongName(track))");
+    }
+  }
+
+  public static func SongAge(age: Float) -> String {
+    return age >= 0.0 ? s"it began \(age) s ago for them" : "its start unknown";
   }
 
   // The driver's song, once ours plays it, moved to the driver's point

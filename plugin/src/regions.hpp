@@ -6,11 +6,15 @@
 // The rules are in core/ (tandem/regions.hpp, Endpoint); the game's side is
 // scripts/tandem/Regions.reds through region_natives.cpp.
 
+#include "runtime.hpp"
+
 #include "tandem/ledger.hpp"
+#include "tandem/openworld.hpp"
 #include "tandem/protocol.hpp"
 
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 
 #include <variant>
@@ -68,9 +72,18 @@ public:
   void SetGroup(proto::PlayerId leader, std::set<proto::PlayerId> holders);
   // Who runs the world around each player (Endpoint::AreaOwner).
   void SetAreas(std::map<proto::PlayerId, proto::PlayerId> areas);
-  // Every pass: who we are and how far our V stands from the host's (below
-  // 0: not known), as the endpoint last heard them.
-  void SetHostApart(proto::PlayerId you, float metres);
+  // Every pass: who we are, and where the host's V and every other V stand,
+  // as the endpoint last heard them (nullopt: the host's not heard yet).
+  void SetPlaces(proto::PlayerId you, std::optional<proto::Vec3> host,
+                 std::vector<proto::Vec3> others);
+  // Game thread, each sample of our V and as a move of ours begins
+  // (elsewhere_natives.cpp, sync_natives.cpp WorldRebuilt): our V on its way
+  // (elsewhere::Tracker::OnItsWay) and where it stands for what starts now
+  // (elsewhere::Tracker::Here: a move's destination from the moment it is
+  // said; nullopt: not known).
+  void SetOurPlace(bool onItsWay, std::optional<proto::Vec3> here);
+  // Any thread: as SetOurPlace last said.
+  bool OnItsWay();
   std::vector<RegionAnswer> TakeAnswers();
   // A session starts or ends: nothing of the last one is for the next.
   void Reset();
@@ -89,10 +102,17 @@ public:
   proto::PlayerId Leader();
   bool Holds(proto::PlayerId player);
   std::set<proto::PlayerId> Holders();
-  // Any thread: whether our own world leads where our V stands now
-  // (openworld::OwnLeadsNow: the leader, our hold and the host's V as the
-  // net thread last heard them, not the script's lead of the last 3 s).
-  bool OwnLeadsNow();
+  // Any thread: whose world leads where our V stands now, for a side
+  // character's conversation whose node is met (openworld::ConversationLeadOf:
+  // our V's place as SetOurPlace said it, the other Vs' as SetPlaces did, the
+  // leader and our hold from the net thread; not the script's lead of the
+  // last 3 s). With what it was judged on, for the log.
+  struct ConversationLead {
+    openworld::Starts lead = openworld::Starts::Host;
+    bool onItsWay{};
+    float hostApart = -1.f; // metres from where our V stands (below 0: not known)
+  };
+  ConversationLead ConversationLeadNow();
   // Any thread: the game that runs the world around `player` (its new NPCs,
   // crowd, traffic, police): its own unless deep in a higher-ranked linked
   // player's region (0: no session, or nothing heard of it yet).
@@ -103,6 +123,9 @@ public:
   void NotePlaced(const proto::NpcPlaced &placed);
   // The static entity an NPC's owner named for it (0: none).
   std::uint64_t PlacedOf(proto::NpcId npc);
+  // Another NPC still shared carries `entity`, run or announced by our game
+  // (regions::PlacedHolder): `npc` is not named under it.
+  bool PlacedTaken(proto::NpcId npc, std::uint64_t entity);
   void NoteDeath(const proto::NpcDeath &death);
   // Whose game ran the placed NPC of that entity when it died (0: it lives).
   proto::PlayerId DiedBy(std::uint64_t entity);
@@ -112,22 +135,28 @@ public:
   void Rewind(std::uint32_t through);
   std::vector<proto::NpcDeath> Deaths();
   // The deaths heard since the last call, once each.
+  // Net thread: what the queues dropped since the last call, named.
+  Runtime::Overflows TakeOverflows();
   std::vector<proto::NpcDeath> TakeDeaths();
 
 private:
   std::mutex m_lock;
   std::vector<RegionEvent> m_events;
   std::vector<RegionAnswer> m_answers;
-  // Events and answers dropped, their queue full (nobody drained it: a long
-  // stall), said by the next take (log after the lock).
-  std::uint32_t m_dropped{};
+  // Events dropped past consistency::Admit (our game not taking them) and
+  // answers past their cap; the net thread registers them (`events
+  // dropped`, TakeOverflows).
+  std::uint32_t m_eventsDropped{}, m_answersDropped{};
   std::map<proto::NpcId, proto::PlayerId> m_owners;
   std::vector<proto::PlayerId> m_linked;
   proto::PlayerId m_leader{};
   std::set<proto::PlayerId> m_holders;
   std::map<proto::PlayerId, proto::PlayerId> m_areas;
   proto::PlayerId m_you{};
-  float m_hostApart = -1.f;
+  std::optional<proto::Vec3> m_hostAt;
+  std::vector<proto::Vec3> m_othersAt;
+  bool m_onItsWay{};
+  std::optional<proto::Vec3> m_here;
   std::map<proto::NpcId, std::uint64_t> m_placed;
   ledger::Deaths m_deaths;
   std::vector<proto::NpcDeath> m_deathNews;

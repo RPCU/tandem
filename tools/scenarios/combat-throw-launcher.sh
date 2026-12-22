@@ -1,5 +1,6 @@
 # As the host, a guest's arm launcher round flies on our game from its puppet's left arm, explodes where the real one did, and hurts nobody here
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # combat-coverage.md ("Arm projectile launch system": a copy from the
 # puppet's left-hand launcher, `Throw` Launcher). The mock player holds
 # Items.ProjectileLauncher in its left hand and names its round,

@@ -1,5 +1,7 @@
 #include "tandem/lipsync.hpp"
 
+#include "tandem/protocol.hpp"
+
 #include <cctype>
 
 namespace tandem::lipsync {
@@ -19,10 +21,20 @@ std::string LipmapPath(std::string_view voiceLanguage) {
   return "base\\localization\\" + std::string(voiceLanguage) + ".lipmap";
 }
 
-bool FemaleFirst(std::int32_t body, std::int32_t voiceMode) {
-  if (body != 1 && body != 2)
+std::int32_t SpeakingVoice(std::int32_t lookVoice, std::int32_t lookBody,
+                           std::int32_t sessionBody) {
+  for (const auto kind : {lookVoice, lookBody, sessionBody})
+    if (kind == 1 || kind == 2)
+      return kind;
+  return 0;
+}
+
+bool HasClip(std::uint8_t lineFlags) { return (lineFlags & proto::kVoiceOverhead) == 0; }
+
+bool FemaleFirst(std::int32_t voice, std::int32_t voiceMode) {
+  if (voice != 1 && voice != 2)
     return false;
-  const bool female = body == 1;
+  const bool female = voice == 1;
   return voiceMode == 2 ? !female : female;
 }
 

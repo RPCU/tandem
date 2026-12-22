@@ -27,6 +27,14 @@ inline constexpr std::uint64_t kPushAnswerUs = 2'000'000;
 // A prop that moved less than kRestMove in kRestUs is at rest.
 inline constexpr float kRestMove = 0.01f;
 inline constexpr std::uint64_t kRestUs = 500'000;
+// One that stayed within kSettleMove of where it stood for kSettleUs is
+// settled: rocking or jittering on what it lies on, never under kRestMove
+// (FollowOf).
+inline constexpr float kSettleMove = 0.1f;
+inline constexpr std::uint64_t kSettleUs = 2'000'000;
+// One followed this long is let be wherever it is (a slow roll, a body that
+// rides another).
+inline constexpr std::uint64_t kFollowMostUs = 20'000'000;
 // Shared within this of a V that sees the owner (regions::kShare).
 inline constexpr float kShareRange = 100.f;
 // The session's record of rests: the most a late joiner is sent.
@@ -123,6 +131,17 @@ bool Shielded(std::uint64_t untilUs, std::uint64_t nowUs);
 // `sinceUs`: since the tell when told, else since the touch.
 enum class Kick : std::uint8_t { Wait = 0, Tell = 1, PutBack = 2, Drop = 3 };
 Kick KickStep(bool told, float moved, std::uint64_t sinceUs);
+// One of ours, each tick it is followed (the scripts' FollowOne): Moving
+// (its state told each round), Rest (under kRestMove for kRestUs: told at
+// rest), Settled (within kSettleMove for kSettleUs) or Long (followed
+// kFollowMostUs): told at rest where it is and put to sleep there. Without
+// the last two a piece that never rests is told moving for as long as it
+// lives (pair-crowd-crossings 2026-12-21: a lamp post's piece 19 told
+// moving for over a minute, the other game's copy held moving all along).
+// `stillUs`: since it last moved kRestMove; `settlingUs`: since it last
+// moved kSettleMove; `followedUs`: since it was first followed.
+enum class Follow : std::uint8_t { Moving = 0, Rest = 1, Settled = 2, Long = 3 };
+Follow FollowOf(std::uint64_t stillUs, std::uint64_t settlingUs, std::uint64_t followedUs);
 // After our put back the body settles by its own physics (put where it was
 // found moving: it falls; given its collisions back where it overlaps
 // something: it is shoved), and its game finds it moving or touched again:
@@ -177,7 +196,9 @@ PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool fu
 //   broke this session (`brokeUs` ago, by our hand or a replay; kNeverBroke:
 //   never) and shows whole again (our world mended it: streamed in again,
 //   a reload) is the session's break: Break ours again (its own trigger),
-//   once (`rebroke`: ours did already), and Wait for its pieces.
+//   once each time it comes back whole (`rebroke`: ours did already and
+//   it has not fractured since; Props.reds PartHere), and Wait for its
+//   pieces.
 // - Unfreed (fractured here, its pieces not freed): Wait within
 //   kFractureWaitUs of our break (of the first word when ours is not
 //   known), then Gone: they went (a pole's debris times out after 20 to
@@ -186,14 +207,19 @@ PushAnswer AnswerPush(bool body, bool broken, bool gone, bool following, bool fu
 //   (its destruction component went with its debris: proof-seated
 //   2026-12-06, the partner's pole replayed 54 s before the host's, mended
 //   by its reload, broke anew; 45 of the host's pieces "no physical body of
-//   that index here"), else Absent.
+//   that index here"), else Absent. A break our game saw in an earlier
+//   session (`brokeEarlier`: the world keeps its wreck, a session's start
+//   forgets its breaks) is one too: pair-device-shortcircuit 2026-12-21, a
+//   lamp post the host broke in the scenario before, its debris gone, the
+//   partner's pieces of it "prop not held" on the host.
 // Gone is no lesser path: each game's debris is its own (props.md).
 inline constexpr std::uint64_t kFractureWaitUs = 2'000'000;
 inline constexpr std::uint64_t kNeverBroke = UINT64_MAX;
 enum class PartHere : std::uint8_t { Here = 0, Wait = 1, Absent = 2, Gone = 3, Break = 4 };
 enum class Uncounted : std::uint8_t { None = 0, Whole = 1, Unfreed = 2 };
 PartHere PartHereOf(std::int32_t part, std::int32_t solid, std::int32_t pieces, Uncounted next,
-                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke);
+                    std::uint64_t sinceUs, std::uint64_t brokeUs, bool rebroke,
+                    bool brokeEarlier = false);
 
 // A prop as its owner's game has it now.
 struct Prop {
@@ -218,12 +244,20 @@ proto::Quat Turn(const proto::Quat &orientation, const proto::Vec3 &spin, float 
 // Who speaks for each moving prop (the host's arbitration; a guest keeps
 // the same of the others' words, to stay silent about a prop another game
 // runs and to hold its own instance to that game's word).
+// Why a game's word on a prop was taken or not (Speakers::Try): Other,
+// another game speaks for it; Area, none does and that game does not run
+// the area round its V.
+enum class Claimed : std::uint8_t { Taken = 0, Other = 1, Area = 2 };
+
 class Speakers {
 public:
-  // True: `player` may speak for the prop now (none does, or it does
+  // Taken: `player` may speak for the prop now (none does, or it does
   // already), and it is noted as its speaker. `ownsArea`: whether that
   // game runs the area round its V (a game that does not, asks: PropPush).
-  bool Claim(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea);
+  Claimed Try(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea);
+  bool Claim(const Key &key, proto::PlayerId player, std::uint64_t nowUs, bool ownsArea) {
+    return Try(key, player, nowUs, ownsArea) == Claimed::Taken;
+  }
   // Its speaker, while it speaks (kHoldUs after its last word).
   std::optional<proto::PlayerId> Of(const Key &key, std::uint64_t nowUs) const;
   // Another game's word heard (a guest): that game speaks for it.

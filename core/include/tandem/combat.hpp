@@ -155,10 +155,36 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
 // agent, its visible object is for its corpse) and its downed-body tasks
 // switch it on and off again; a puppet left so read detection 0 to every
 // NPC, and melee NPCs only taunted at it (pair-combat-target, 2026-12-02;
-// research §13.206). Seen unless its V's camo is on (`stealthFlags` bit 1,
-// what Stealth.reds' Apply hides it for) or its V watches the host's
-// moment (Spectate.reds).
+// research §13.206). Seen unless its V's camo fully blocks (`stealthFlags`
+// bit 2: the Relic's Emergency Cloaking, the one camo vanilla turns V's own
+// visible object off for, PlayerPuppet.SetInvisible from
+// OnStatusEffectApplied, final.reds 2.50:48553) or its V watches the host's
+// moment (Spectate.reds). A plain camo (bit 1) leaves it on, as on V: the
+// camo effect's vision blocker and V's Visibility make its detection fade,
+// and what was detected stays so a while (Cerberus sees a V that cloaks
+// detected: CerberusDetectionOpticalCamo, detection >= 1 and a Cloak tag).
+// Switched off for any camo, a puppet's detection fell to 0 at once and
+// Cerberus never saw a cloaked guest (boss-cerberus 2026-12-21).
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating);
+
+// How high over a remote V's puppet's feet our NPCs' senses look at it: the
+// local height of its visible object, in metres. The senses trace an NPC
+// body at its visible object's own point (an NPC's sits at its feet), and
+// the point higher on the body (vanilla V's at its chest,
+// `VisibleObjectSecondaryPositionEvent`) only for a player-controlled
+// target, never a puppet (research §13.235). A body that its spawn put on
+// the ground a few millimetres under the floor's surface was never seen:
+// every trace stopped on the floor just before its feet, 2.7 to 3.0 mm
+// down whatever the distance (pair-blade-deflect 2026-12-22: `trace end`
+// 0.0077 m short at 4.5 m, 0.0246 m at 14 m, the knife gangers' blows
+// none; research §13.444). Lifted as vanilla V's chest point: `chest`
+// (`player.stealth.chestVisibilityZOffset`, 1.3), `crouch` crouched
+// (`stealthFlags` bit 4; `crouchVisibilityZOffset`, 0.6), vanilla's values
+// when TweakDB gives none above 0. Vanilla lifts a downed NPC's the same
+// way, by 1 m (`ReactionComponent.SetDownedBodyVisibleComponent`).
+inline constexpr float kPuppetSightChest = 1.3f;  // m
+inline constexpr float kPuppetSightCrouch = 0.6f; // m
+float PuppetSightHeight(std::int32_t stealthFlags, float chest, float crouch);
 
 // ---- Every game: how far our NPC's senses trace every target (Npcs.reds KeepSight) ----
 
@@ -178,6 +204,35 @@ inline constexpr float kPuppetSightStep = 25.f;  // m
 // `puppetMetres`: to the nearest remote V's puppet (none: any value over the
 // range); `ourVMetres`: to our V.
 float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, float ourVMetres);
+
+// The continuous line of sight the gate on our NPC's shot at a remote V's
+// puppet reads (Shots.reds TandemShouldHitAsPlayer; vanilla's
+// GetVisibilityCoefficient, the shot aimed to miss while it is 0). The
+// engine fills it from two traces (research §13.440): the senses' trace,
+// only for a player-controlled target (never a puppet), and the cover
+// trace, only while the shooter holds a cover and the target is its
+// hostile threat. An NPC firing from the open had none for a puppet, and
+// each of its shots was aimed to miss (npcs-shoot-puppet 2026-12-21: npc
+// 280 fired 154, seeing the puppet, its combat target). The NPC's own sight
+// of the puppet (its senses' IsAgentVisible, a trace: a wall blocks it)
+// stands in for the senses' trace, counted as the engine counts it for V:
+// from -`minimum` (TBHsMinimumLineOfSightTime) when first seen, `rate`
+// (TBHsSensesTraceLoSIncreaseSpeed; 1 when not above 0, as the engine) a
+// second while seen. Nothing while it does not see the puppet now (`seen`),
+// so no shot lands through a wall; the engine's own value when larger.
+// `since`: when it began to see it (PuppetSeenSince, -1 none), `last`: when
+// it last did, both sampled each round on the tick; one older than the
+// look gap (PuppetLookGap) is no sight. Values in seconds; 0: none.
+float PuppetLineOfSight(bool engineRead, float engineValue, bool seen, float since, float last,
+                        float now, float cooldown, float minimum, float rate);
+// Since when the NPC has seen the puppet, sampled each round (Npcs.reds
+// ShareListed, 10 a second): kept while it is seen again within the look
+// gap of its last look, else counted afresh from `now` when seen, -1 when
+// not. The gap: the engine keeps a lost entry for TBHsVisibilityCooldown
+// (`cooldown`), and never less than kPuppetLookGap (a round left out).
+inline constexpr float kPuppetLookGap = 0.5f; // s
+float PuppetSeenSince(bool seen, float since, float last, float now, float cooldown);
+float PuppetLookGap(float cooldown);
 
 // ---- Guest: a proxy's own hit on our V (Combat.reds DealDamages) ----
 
@@ -215,6 +270,17 @@ bool InPairedGrab(bool grabTag, bool grabAttack, bool heldByItsGrab);
 // own sweep found the puppet's capsule (OwnersGrab).
 bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTag);
 
+// Guest: an attack its behaviour tree starts on a proxy (`proxy`), one
+// OnlyTargetsGameLands (`grab`), is refused unless its owner handed it to
+// us (`handed`: NpcShotAt kShotAtMelee, Shots.reds Grab). A proxy's tree
+// still runs with its brain off (research §13.211) and aims at our V: in
+// boss-cerberus (2026-12-21 10:02) the partner's proxy grabbed its V 1.9 s
+// after the owner's boss picked the partner, before the owner started any
+// grab, and the owner never saw it (research §13.427). One owner decides
+// a grab (the authority table); its own grab reaches its victim's game as
+// boss-grab-owner's does (OwnersGrab).
+bool RefusesProxyGrab(bool proxy, bool grab, bool handed);
+
 // A boss's grab at a puppet on its NPC's owner (an attack OnlyTargetsGameLands),
 // each tick until it is decided (research §13.413). The owner's own sweep
 // decides it when the puppet carries V's hit capsule ("Player Hitbox", the
@@ -232,6 +298,74 @@ inline constexpr std::int32_t kGrabMissesToFallBack = 3;
 GrabStep OwnersGrab(bool ownerDecides, bool landed, float age);
 // Whether the owner's sweep decides a boss's grab at this puppet.
 bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t missesInARow);
+
+// The NPC's owner: a hit of an NPC we run on a remote V's puppet, as a
+// boss's pair sees it. `grab`: its attack is one OnlyTargetsGameLands (the
+// grab's own sweep found the puppet's capsule): queued as landed, never
+// sent (that V's game makes the grab: OwnersGrab). `heldByOurPair`: a pair
+// of ours holds that puppet with that NPC: one of the pair's blows (the
+// ticks of the grab's effect on the puppet, damage over time), sent to that
+// V's game as a hit like any other of ours (PlayerHit, computed here),
+// damage over time or not: the owner decides the pair's blows, that V's
+// game drops its proxy's own (KeepsPairBlow; boss-grab-owner 2026-12-21:
+// both blows were kept here and none reached that V).
+enum class PairHit : std::uint8_t { None, Grab, Blow };
+PairHit OwnersPairHit(bool grab, bool heldByOurPair);
+
+// Guest: a proxy's own hit on our V kept (KeepsProxyHit: in its paired
+// grab). Of a grab its owner decided (kShotAtLanded) only the grab itself
+// (it starts our V's half): the pair's blows are the owner's, sent as hits.
+bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDecided);
+
+// Guest: a hit its owner sent from an NPC whose grab it decided (a pair's
+// blow, OwnersPairHit; `values` per damage type as our pipeline left them).
+// `heldHere`: that pair holds our V (or its grab is about to): applied, but
+// never more than our V's `health` points left. A blow's damage is the
+// owner's computation against our puppet, and a finisher's last one is
+// built to kill anything: Cerberus's CerberusFinalKillAttackDamage came as
+// 261538 points (boss-grab-owner 2026-12-21). Our V's end in the pair is
+// then its game's death: down, or out where the pair's own effect
+// force-kills it (ForceKill, on our V from its proxy's grab; revive::FallOf),
+// never an overkill value. `ownersPair`: the owner's NPC is still in the
+// pair its grab made with our puppet (its workspot), which does not hold
+// our V here (the grab missed it here, or our V left it: LeavesPair): none
+// of its blows lands. Anything else as it came.
+std::vector<float> PairBlow(const std::vector<float> &values, float health, bool heldHere,
+                            bool ownersPair);
+
+// Guest: our V playing its half of a boss's pair (in a workspot, its sync
+// animation) is taken out of it (the workspot's own way out) when it is no
+// longer up (the pair's last blow, Cerberus's ForceKill: the session's down
+// or out takes over, never reached while the pair's workspot held our V,
+// boss-cerberus 2026-12-21), when the pair its owner decided is over there
+// (the owner's NPC out of its workspot, kPairGrace s on: boss-grab-owner
+// 2026-12-21, our V held 16 s past the owner's end), or past kPairMax
+// (the owner's own end of a pair, Grabs.reds HeldSeconds).
+inline constexpr float kPairGrace = 1.0f;
+inline constexpr float kPairMax = 20.0f;
+bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot);
+
+// Owner: how our NPC's half of a pair its grab made with a puppet ends, the
+// twin of LeavesPair. That V's game is done with it when its V is no longer
+// up (the pair's last blow put it out there: vanilla's V dies under
+// Cerberus's), when its V left its half after it was in it (kPairGrace s
+// on), or when its half never began (kPairJoin s on: the grab missed it
+// there). Past kPairMax, it is over too. Each of these takes our NPC out of
+// its workspot, the workspot's own way out. Left there, our boss stood in its half
+// 28-37 s after the partner's V was out, its senses off, every V's
+// detection gone to 0 (boss-cerberus, boss-grab-owner 2026-12-21). Our NPC
+// out of its workspot by itself (kPairGrace s on) ends it as it is.
+inline constexpr float kPairJoin = 4.0f;
+enum class PairEnd : std::int32_t {
+  Holds = 0,
+  NpcOut = 1,      // our NPC left its workspot: nothing to do
+  VictimDown = 2,  // that V is down or out on its game
+  VictimLeft = 3,  // that V left its half
+  NeverJoined = 4, // that V's half never began
+  TooLong = 5,     // past kPairMax
+};
+PairEnd OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp, bool victimWasInHalf,
+                      bool victimInHalf);
 
 // The stages of our damage pipeline (final.reds 175300 ProcessPipeline) a
 // proxy's own hit runs past its defence: the block, parry or dodge is our

@@ -167,6 +167,39 @@ bool AsksRiders(bool mine, float nearestOther, bool due, bool asked);
 // worlds (if OneSided and Remove agree): its body here, our V in the city,
 // nobody of ours seated in it or taking it, nobody at its wheel (flags & 1).
 bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, std::int32_t flags);
+// Two games' cars of one record at one spot are one car: each world's own
+// at the same parking place (Judy's van, a gang's parked cars at the test
+// field), which neither may take out of its world (a quest's, placed or
+// unmarked: OneSidedOurs). Where another game runs our area (`owns` false),
+// ours within kPairMetres of a car of that record another game announced
+// (`apart`, below 0: none) leaves the share, and our body becomes that
+// car's proxy body: its copy goes from the others' screens, and here the one
+// body there moves as its owner says (driven off or rammed on the game that
+// runs it). Not while our V gets into that car's proxy (`claimed`): its
+// body is our V's way in; asked again the next round. Before the pair is
+// taken, no proxy within kPairMetres of one of ours of its record (OwnNear).
+// Shared on both sides, each car showed twice on both screens after a
+// join (proof-dents, 2026-12-21: 16777608 and 67109536 at -916 1847).
+inline constexpr float kPairMetres = 2.5f;
+bool Paired(bool owns, float apart, bool claimed);
+// A proxy without a body, parked, within kPairMetres (`apart`, below 0: none)
+// of a car of its record of our own world nobody is shown (never shared, or
+// out of the share): that car is the proxy's, our copy of it, taken as its
+// body (OwnNear put the proxy off for it, and that car, a quest's, placed or
+// unmarked, never goes: the owner's car stood still here while it was
+// driven off there). Not while our V gets into it (`claimed`).
+bool AdoptsOwn(float apart, bool claimed, bool parked);
+// A car of ours whose body left our world by itself (the population system
+// streamed it out, out of our view, or gave its entity to another car): the
+// partner whose V stands nearest, within kHeirMetres (regions::kKeep: where
+// an owner keeps its NPC) of where we last had it, runs it from now on (its
+// proxy body there stays, and the car with it); none: it goes for everyone
+// (TrafficGone). Gone with a partner beside it, its proxy vanished before
+// that partner's eyes (proof-dents, 2026-12-21: 16777544 thrown out of our
+// view, out of our world 5 s later). `distances`: each partner's V from
+// that spot (below 0: not here). The index, -1: none.
+inline constexpr float kHeirMetres = 80.f;
+std::int32_t StreamedHeir(std::span<const float> distances);
 // One of ours this round: dropped, shared (KeepsShared), or shared and within
 // kNearRange of a V (sent between two rounds too).
 enum class Ours : std::uint8_t { Drop = 0, Shared = 1, Near = 2 };
@@ -177,6 +210,22 @@ bool HoldAsked(bool away, bool known, bool remote);
 // A racer of our street race, or a car our V drives remotely: ours to share
 // wherever it drives, unless held back or our V away.
 bool RacerOurs(bool held, bool away, bool racing, bool remote);
+// A police car with its crew aboard (CarFlags: kTrafficPolice, a driver,
+// not a wreck): announced by the game that runs it wherever it stands, our
+// area or not. Its units stay shared in any vehicle (npcs::RideOf keeps a
+// police unit), and their copies sit in its proxy only once it is shared;
+// it is never held back (a unit on the move, OneSidedOurs). A guest's
+// officer in its own police car inside the host's region stood beside the
+// host's V in no car (`workspot unread`, pair-car-gunfight-guest
+// 2026-12-21).
+bool UnitAboard(std::int32_t flags);
+// A new one of ours announced whatever area we own (Endpoint::SendTrafficSpawn
+// and Traffic.reds `Announces` alike): a racer of ours or a car our V drives
+// remotely (`racer`, RacerOurs: a race's partners follow it wherever it
+// goes), or a police car with its crew aboard (UnitAboard). The endpoint
+// refused a racer the script announced outside our area: its partners never
+// had the starter's NPC racers once a higher-ranked region came over it.
+bool AnnouncedAnywhere(std::int32_t flags, bool racer);
 // A new one that may be announced, `distance` metres from the nearest V,
 // with `count` shared: out of reach, announced (room left of kMaxAnnounced), or
 // waiting for a place (Waits).
@@ -391,16 +440,34 @@ proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, f
 inline constexpr float kRoadblockSearch = 30.f;
 float RoadblockRingMin(float ahead);
 float RoadblockRingMax(float ahead);
+// How fast that V's car turns, in degrees a second: its forward at the
+// round's previous try (`before`, `seconds` ago) and now; 0 when unknown (no
+// try within kRoadblockTurnWindow).
+inline constexpr float kRoadblockTurnWindow = 2.f;
+float RoadblockTurn(const proto::Vec3 &before, const proto::Vec3 &now, float seconds);
 // Which place found: one ahead of that V (within 45 degrees of its car's
 // forward) at least half of `ahead` from it, the nearest to the origin; -1
-// when none is.
+// when none is. A car turning kRoadblockTurning degrees a second or more
+// (`turn`, RoadblockTurn) has no way ahead its forward says: any place at
+// least half of `ahead` away, the nearest to `ahead` from it (a V driving a
+// 12 m circle at 8 m/s, 38 degrees a second, had its two places of every
+// try off its forward, round after round, and the roadblock was the
+// fallback: police-host-roadblock 2026-12-21).
+inline constexpr float kRoadblockTurning = 15.f;
 std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
                            const proto::Vec3 &origin, std::span<const proto::Vec3> points,
-                           float ahead);
+                           float ahead, float turn = 0.f);
 // Every try found no place: asked again this many seconds later, from
 // where that V's car is then (the level's cooldown is for a roadblock
 // placed).
 inline constexpr float kRoadblockRetry = 10.f;
+// A round that found no place is not yet a fallback: the next one, from
+// where that V's car is then, places it (a V driving circles had the places
+// of one round all behind it, the next round placed it 11 s later at 93 m,
+// police-host-roadblock 2026-12-21). `police not spawned` once this many
+// rounds in a row found none.
+inline constexpr std::int32_t kRoadblockRounds = 3;
+bool RoadblockFallback(std::int32_t missedRounds);
 // The car's forward across the road: that V's way turned a quarter.
 proto::Vec3 RoadblockAcross(const proto::Vec3 &forward);
 // Taken away once that V is farther than the game's own

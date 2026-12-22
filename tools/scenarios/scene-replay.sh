@@ -1,6 +1,6 @@
 # As a guest beside the host: its story scene plays here (an actor follows the host's pose, lines are voiced, a skip cuts them, the end frees the actor), and a scene the host vanishes in is stopped
 # shellcheck shell=bash disable=SC2317
-# regression: passed in game 2026-12-21 (sweep, instance c)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Scene replay is off by default (not yet verified in game): turned on here.
 ensure join scene_replay=on
 # The host V's line at 9 s: a mock id, in no scene's screenplay, so its clip

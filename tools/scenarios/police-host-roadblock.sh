@@ -6,7 +6,6 @@
 # roadblock is looked for ahead of its car, at the middle of the level's
 # RoadblockadeSpawnRange (police.md, item 10).
 # To look at: the car across the road, its officers beside it.
-allow_fallback "prop held colliding"
 ensure host
 cmd police cars on
 expect 'police: cars and the AV for the others on' 5

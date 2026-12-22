@@ -10,7 +10,176 @@ constexpr Content kCatalogue[] = {
 #include "own_catalog.inc"
 #undef TANDEM_OWN_CONTENT
 };
+constexpr GigPhase kGigPhases[] = {
+#define TANDEM_OWN_GIG_PHASE(id, root, path, resource, resourcePath)                               \
+  {id, root, path, resource, resourcePath},
+#include "own_gig_phases.inc"
+#undef TANDEM_OWN_GIG_PHASE
+};
+
+bool StartsWith(std::span<const std::uint16_t> path, const std::vector<std::uint16_t> &prefix) {
+  return path.size() >= prefix.size() && std::equal(prefix.begin(), prefix.end(), path.begin());
+}
+bool Same(std::span<const std::uint16_t> a, const std::vector<std::uint16_t> &b) {
+  return a.size() == b.size() && std::equal(b.begin(), b.end(), a.begin());
+}
 } // namespace
+
+std::span<const GigPhase> GigPhases() { return kGigPhases; }
+
+std::vector<std::uint16_t> NodePath(std::string_view dotted) {
+  std::vector<std::uint16_t> out;
+  std::uint32_t value = 0;
+  bool digits = false;
+  for (const char c : dotted) {
+    if (c >= '0' && c <= '9') {
+      value = value * 10 + static_cast<std::uint32_t>(c - '0');
+      if (value > 0xFFFF)
+        return {};
+      digits = true;
+    } else if (c == '.' && digits) {
+      out.push_back(static_cast<std::uint16_t>(value));
+      value = 0;
+      digits = false;
+    } else {
+      return {};
+    }
+  }
+  if (!digits)
+    return {};
+  out.push_back(static_cast<std::uint16_t>(value));
+  return out;
+}
+
+std::vector<std::uint32_t> StandingGigs(std::span<const std::uint64_t> ledgerWords) {
+  carry::Ledger ledger;
+  ledger.Unpack(ledgerWords);
+  std::vector<std::uint32_t> out;
+  for (const auto &own : ledger.Owns())
+    if (own.gig && own.applied)
+      out.push_back(own.key);
+  return out;
+}
+
+std::vector<std::string_view> ApartGigs::Set(std::span<const std::string_view> ids) {
+  m_gigs.clear();
+  m_paths.clear();
+  m_confirmed.clear();
+  std::vector<std::string_view> unknown;
+  for (const auto id : ids) {
+    bool found = false;
+    for (const auto &gig : kGigPhases)
+      if (gig.id == id && std::ranges::find(m_gigs, &gig) == m_gigs.end()) {
+        m_gigs.push_back(&gig);
+        found = true;
+      }
+    if (!found && std::ranges::find(unknown, id) == unknown.end() &&
+        std::ranges::none_of(m_gigs, [&](const GigPhase *gig) { return gig->id == id; }))
+      unknown.push_back(id);
+  }
+  m_paths.resize(m_gigs.size());
+  for (std::size_t i = 0; i < m_gigs.size(); ++i)
+    if (const auto root = m_roots.find(m_gigs[i]->root); root != m_roots.end()) {
+      m_paths[i] = root->second;
+      for (const auto id : NodePath(m_gigs[i]->path))
+        m_paths[i].push_back(id);
+    }
+  return unknown;
+}
+
+std::size_t ApartGigs::Confirmed() const {
+  return static_cast<std::size_t>(
+      std::ranges::count(m_confirmed, Verdict::Refuse, [](const auto &kv) { return kv.second; }));
+}
+
+std::size_t ApartGigs::Gigs() const {
+  std::vector<std::string_view> ids;
+  for (const auto *gig : m_gigs)
+    if (std::ranges::find(ids, gig->id) == ids.end())
+      ids.push_back(gig->id);
+  return ids.size();
+}
+
+bool ApartGigs::LearnRoot(const Met &met) {
+  if (met.resource == 0 || m_roots.contains(met.resource))
+    return false;
+  std::vector<std::uint16_t> root(met.path.begin(), met.path.end());
+  bool used = false;
+  for (std::size_t i = 0; i < m_gigs.size(); ++i)
+    if (m_gigs[i]->root == met.resource) {
+      m_paths[i] = root;
+      for (const auto id : NodePath(m_gigs[i]->path))
+        m_paths[i].push_back(id);
+      used = true;
+    }
+  if (used)
+    m_roots.emplace(met.resource, std::move(root));
+  return used;
+}
+
+ApartGigs::Learnt ApartGigs::Learn(std::span<const Met> running) {
+  Learnt out;
+  if (m_gigs.empty())
+    return out;
+  for (const auto &met : running)
+    if (LearnRoot(met))
+      out.roots.push_back(met);
+  for (std::size_t i = 0; i < m_gigs.size(); ++i) {
+    const auto &target = m_paths[i];
+    const auto *gig = m_gigs[i];
+    if (target.empty() || m_confirmed.contains(gig))
+      continue;
+    const auto at =
+        std::ranges::find_if(running, [&](const Met &met) { return Same(met.path, target); });
+    if (at == running.end())
+      continue;
+    Answer answer;
+    answer.verdict = at->resource == gig->resource ? Verdict::Refuse : Verdict::Mismatch;
+    answer.gig = gig;
+    answer.seen = at->resource;
+    answer.first = true;
+    m_confirmed.emplace(gig, answer.verdict);
+    out.confirmed.push_back(answer);
+  }
+  return out;
+}
+
+ApartGigs::Answer ApartGigs::Check(std::span<const Met> chain) {
+  Answer answer;
+  if (m_gigs.empty() || chain.empty())
+    return answer;
+  // A gig root met (the phase or an ancestor): its node path, for its gigs.
+  for (const auto &met : chain)
+    if (LearnRoot(met))
+      answer.learnt = met.resource;
+  const auto path = chain.front().path;
+  for (std::size_t i = 0; i < m_gigs.size(); ++i) {
+    const auto &target = m_paths[i];
+    if (target.empty() || !StartsWith(path, target))
+      continue;
+    const auto *gig = m_gigs[i];
+    answer.gig = gig;
+    auto confirmed = m_confirmed.find(gig);
+    if (confirmed == m_confirmed.end()) {
+      // The phase at the gig's path, met now (itself or an ancestor).
+      const auto at =
+          std::ranges::find_if(chain, [&](const Met &met) { return Same(met.path, target); });
+      if (at == chain.end()) {
+        answer.verdict = Verdict::Wait;
+        return answer;
+      }
+      const auto verdict = at->resource == gig->resource ? Verdict::Refuse : Verdict::Mismatch;
+      confirmed = m_confirmed.emplace(gig, verdict).first;
+      answer.first = true;
+      answer.seen = at->resource;
+    }
+    answer.verdict = confirmed->second;
+    if (answer.verdict == Verdict::Mismatch && !answer.first)
+      answer.seen = 0;
+    return answer;
+  }
+  return answer;
+}
 
 std::span<const Content> Catalogue() { return kCatalogue; }
 

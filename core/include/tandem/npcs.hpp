@@ -205,6 +205,20 @@ inline constexpr float kCorpseRange = 120.0f; // the share, and 20 m
 bool Kept(bool seen, float pendingUntil, float now);
 bool CorpseNear(bool dead, float distance);
 
+// Whose kill an NPC we run is (Npcs.reds KillerOf, DefeatedBy). `named`:
+// the player the game names as its killer (0: none, or no V: a car, a fall,
+// another NPC), `namedOurV`: that is our own V (`you`). The game names our
+// V for a death it cannot place (a guest's strike or takedown finished
+// it): a guest's hit after our V's last one, within kKillCredit s, is the
+// kill. With no V named, the latest hit of the last kKillCredit s, a
+// guest's (`guestBy`, `guestAgo`) or our V's (`ownAgo`, below 0: none),
+// and 0 when neither: our V's own hit counts as a guest's does
+// (pair-car-gunfight 2026-12-21: the driver's ganger, shot down from the
+// car, ragdolled into the street and died naming no V: "killer: player 0").
+inline constexpr float kKillCredit = 8.0f;
+std::uint32_t KillerOf(std::uint32_t named, bool namedOurV, std::uint32_t you,
+                       std::uint32_t guestBy, float guestAgo, float ownAgo);
+
 // ---- Hand-over (regions.md §4: Give, Take, Restore) ----
 
 // Ours for now: we hold our region, a corpse or a body knocked out, a quest
@@ -446,6 +460,21 @@ inline constexpr float kOrphan = 2.0f;
 inline constexpr float kDownAlone = 5.0f;
 Since DownHere(bool ready, bool dead, bool down, bool limp, std::int32_t here, bool held,
                float since, float now);
+// An owner's cut on our copy (Outcomes.reds ShowWounds), `waited` s after it
+// came. The owner's cut takes its ragdoll's bodies; a copy's cut put on its
+// body before it ragdolled took none (pair-arms 2026-12-21: 3 bodies cut on
+// the owner, a copy of 21 against 20 told). So a copy is cut once it
+// ragdolls; one alive waits kWoundWaitsDeath for its death first (its owner
+// cuts in the frame it kills, and says the death on its next sweep), one
+// dead or down kWoundWaitsRagdoll for its ragdoll (a corpse told forces
+// one), then it is cut as it is. A clock gone back cuts at once.
+inline constexpr float kWoundWaitsDeath = 0.5f;
+inline constexpr float kWoundWaitsRagdoll = 10.0f;
+bool WoundDue(bool down, bool ragdolling, float waited);
+// A copy laid with more ragdoll bodies than its owner told (`told`, `ours`;
+// -1 unknown) after its cuts were put on (`cut`) is cut again once
+// (`recut`: done already), then laid.
+bool RecutDue(std::int32_t told, std::int32_t ours, bool cut, bool recut);
 Since Orphan(bool dead, bool down, bool shared, float since, float now);
 // A proxy whose body is gone (it existed once) is spawned again after kGone.
 inline constexpr float kGone = 3.0f;

@@ -4,6 +4,7 @@
 #include "tandem/carryover.hpp"
 #include "tandem/owncontent.hpp"
 
+#include <algorithm>
 #include <doctest/doctest.h>
 
 #include <set>
@@ -191,4 +192,201 @@ TEST_CASE("our own content and its rewards survive the ledger's durable form") {
   record.NoteOwn(0x6161, true, true);
   record.Unpack(words);
   CHECK(record.FindOwn(0x6161)->applied);
+}
+
+namespace {
+using own::ApartGigs;
+using Verdict = ApartGigs::Verdict;
+const own::GigPhase *GigPhaseOf(std::string_view id) {
+  for (const auto &gig : own::GigPhases())
+    if (gig.id == id)
+      return &gig;
+  return nullptr;
+}
+// One phase met (its node path, its resource), with its ancestors.
+ApartGigs::Answer
+Meet(ApartGigs &gigs,
+     std::initializer_list<std::pair<std::vector<std::uint16_t>, std::uint64_t>> chain) {
+  std::vector<ApartGigs::Met> met;
+  for (const auto &[path, resource] : chain)
+    met.push_back({path, resource});
+  return gigs.Check(met);
+}
+} // namespace
+
+TEST_CASE("each gig's own phase is read from the game data, under a gig root") {
+  CHECK(own::NodePath("7.2.7") == std::vector<std::uint16_t>{7, 2, 7});
+  CHECK(own::NodePath("50") == std::vector<std::uint16_t>{50});
+  CHECK(own::NodePath("").empty());
+  CHECK(own::NodePath("7..2").empty());
+  CHECK(own::NodePath("7.2.").empty());
+  CHECK(own::NodePath("7.x").empty());
+  CHECK(own::NodePath("70000").empty());
+  std::set<std::uint64_t> roots;
+  std::set<std::string_view> gigs;
+  for (const auto &phase : own::GigPhases()) {
+    const auto *content = own::Find(phase.id);
+    REQUIRE(content != nullptr);
+    CHECK(content->gig);
+    CHECK_FALSE(own::NodePath(phase.path).empty());
+    // A phase of the gig's own folder.
+    CHECK(phase.resourcePath.find("\\" + std::string(phase.id) + "\\") != std::string_view::npos);
+    CHECK(phase.resource != 0);
+    roots.insert(phase.root);
+    gigs.insert(phase.id);
+  }
+  // The base game's street stories and Phantom Liberty's.
+  CHECK(roots.size() == 2);
+  CHECK(gigs.size() >= 76);
+}
+
+TEST_CASE("a gig done apart has its own phase refused once its root and its phase are met") {
+  const auto *gig = GigPhaseOf("sts_wat_kab_02");
+  REQUIRE(gig != nullptr);
+  const auto ids = std::vector<std::string_view>{"sts_wat_kab_02", "not_a_gig"};
+  ApartGigs gigs;
+  CHECK(gigs.Set(ids) == std::vector<std::string_view>{"not_a_gig"});
+  CHECK(gigs.Size() == 1);
+  const auto own = own::NodePath(gig->path);
+  std::vector<std::uint16_t> at{1, 4};
+  at.insert(at.end(), own.begin(), own.end());
+  auto under = at;
+  under.push_back(3);
+  auto district = at;
+  district.pop_back();
+  auto neighbour = district;
+  neighbour.push_back(static_cast<std::uint16_t>(at.back() + 1));
+  // Its root not met yet: nothing to compare with.
+  CHECK(Meet(gigs, {{under, 99}}).verdict == Verdict::Run);
+  // The root phase runs a node: its path learnt.
+  const auto learnt = Meet(gigs, {{{1, 4}, gig->root}});
+  CHECK(learnt.verdict == Verdict::Run);
+  CHECK(learnt.learnt == gig->root);
+  CHECK(gigs.RootsMet() == 1);
+  // Under its path, its phase not met yet: runs, waiting.
+  CHECK(Meet(gigs, {{under, 99}}).verdict == Verdict::Wait);
+  // Its phase itself, its resource the one read from the files: refused.
+  const auto refused = Meet(gigs, {{at, gig->resource}});
+  CHECK(refused.verdict == Verdict::Refuse);
+  CHECK(refused.first);
+  CHECK(refused.gig == gig);
+  CHECK(gigs.Confirmed() == 1);
+  // And all under it; nothing beside it.
+  const auto again = Meet(gigs, {{under, 99}});
+  CHECK(again.verdict == Verdict::Refuse);
+  CHECK_FALSE(again.first);
+  CHECK(Meet(gigs, {{district, 5}}).verdict == Verdict::Run);
+  CHECK(Meet(gigs, {{neighbour, 5}}).verdict == Verdict::Run);
+  // None stands any more: everything runs.
+  gigs.Set({});
+  CHECK(gigs.Empty());
+  CHECK(Meet(gigs, {{at, gig->resource}}).verdict == Verdict::Run);
+}
+
+TEST_CASE(
+    "a gig's phase met as an ancestor confirms it, and another resource there is left running") {
+  const auto *gig = GigPhaseOf("sts_wat_kab_02");
+  REQUIRE(gig != nullptr);
+  const auto ids = std::vector<std::string_view>{"sts_wat_kab_02"};
+  const auto own = own::NodePath(gig->path);
+  std::vector<std::uint16_t> at{2};
+  at.insert(at.end(), own.begin(), own.end());
+  auto under = at;
+  under.push_back(9);
+  {
+    // A node of a phase under it, the root and its phase on the stack.
+    ApartGigs gigs;
+    gigs.Set(ids);
+    const auto answer = Meet(gigs, {{under, 7}, {at, gig->resource}, {{2}, gig->root}});
+    CHECK(answer.learnt == gig->root);
+    CHECK(answer.verdict == Verdict::Refuse);
+    CHECK(answer.first);
+  }
+  {
+    // The game's graph is not the files': another resource at its path.
+    ApartGigs gigs;
+    gigs.Set(ids);
+    Meet(gigs, {{{2}, gig->root}});
+    const auto answer = Meet(gigs, {{at, 1234}});
+    CHECK(answer.verdict == Verdict::Mismatch);
+    CHECK(answer.first);
+    CHECK(answer.seen == 1234);
+    const auto later = Meet(gigs, {{under, 7}});
+    CHECK(later.verdict == Verdict::Mismatch);
+    CHECK_FALSE(later.first);
+    CHECK(gigs.Confirmed() == 0);
+    // Set again (a load): the root stays known, the phase is looked at again.
+    gigs.Set(ids);
+    CHECK(Meet(gigs, {{at, gig->resource}}).verdict == Verdict::Refuse);
+  }
+}
+
+TEST_CASE("the gigs a save's ledger has made to stand are the ones refused there") {
+  carry::Ledger ledger;
+  ledger.NoteOwn(21, true, true);  // a gig, made to stand below
+  ledger.NoteOwn(22, true, true);  // a gig not standing yet
+  ledger.NoteOwn(23, false, true); // an activity, standing
+  ledger.OwnApplied(21);
+  ledger.OwnApplied(23);
+  const auto words = ledger.Pack();
+  CHECK(own::StandingGigs(words) == std::vector<std::uint32_t>{21});
+  CHECK(own::StandingGigs({}).empty());
+}
+
+TEST_CASE("the phases running when the gigs are told confirm them at once") {
+  const auto *kabuki = GigPhaseOf("sts_wat_kab_02");
+  const auto *other = GigPhaseOf("sts_wat_kab_03");
+  const auto *later = GigPhaseOf("sts_wat_kab_04");
+  REQUIRE(kabuki != nullptr);
+  REQUIRE(other != nullptr);
+  REQUIRE(later != nullptr);
+  REQUIRE(kabuki->root == other->root);
+  const auto ids = std::vector<std::string_view>{"sts_wat_kab_02", "sts_wat_kab_03",
+                                                 "sts_wat_kab_04", "sts_hey_rey_09"};
+  ApartGigs gigs;
+  CHECK(gigs.Set(ids).empty());
+  // A gig of two phases counts once.
+  CHECK(gigs.Gigs() == 4);
+  CHECK(gigs.Size() == 5);
+  const auto at = [](std::vector<std::uint16_t> root, const own::GigPhase *gig) {
+    for (const auto id : own::NodePath(gig->path))
+      root.push_back(id);
+    return root;
+  };
+  const std::vector<std::uint16_t> root{0, 2, 82, 3, 19, 2}, quest{0, 2};
+  const auto kabukiAt = at(root, kabuki), otherAt = at(root, other), laterAt = at(root, later);
+  // The tree: the root, its gig phase running, another's at its path with
+  // another resource; the third not started.
+  std::vector<ApartGigs::Met> running{{quest, 0x84642c97f5c71116},
+                                      {root, kabuki->root},
+                                      {kabukiAt, kabuki->resource},
+                                      {otherAt, 7}};
+  const auto learnt = gigs.Learn(running);
+  REQUIRE(learnt.roots.size() == 1);
+  CHECK(learnt.roots[0].resource == kabuki->root);
+  CHECK(std::ranges::equal(learnt.roots[0].path, root));
+  REQUIRE(learnt.confirmed.size() == 2);
+  for (const auto &answer : learnt.confirmed) {
+    CHECK(answer.first);
+    if (answer.gig == kabuki) {
+      CHECK(answer.verdict == Verdict::Refuse);
+    } else {
+      CHECK(answer.gig == other);
+      CHECK(answer.verdict == Verdict::Mismatch);
+      CHECK(answer.seen == 7);
+    }
+  }
+  CHECK(gigs.RootsMet() == 1);
+  CHECK(gigs.Confirmed() == 1);
+  // Its nodes are refused from then on, the mismatched one's run; the one
+  // not running is confirmed when it starts.
+  auto under = kabukiAt;
+  under.push_back(4);
+  CHECK(Meet(gigs, {{under, 0}}).verdict == Verdict::Refuse);
+  CHECK(Meet(gigs, {{otherAt, 7}}).verdict == Verdict::Mismatch);
+  CHECK(Meet(gigs, {{laterAt, later->resource}}).verdict == Verdict::Refuse);
+  // Read again: nothing new.
+  const auto again = gigs.Learn(running);
+  CHECK(again.roots.empty());
+  CHECK(again.confirmed.empty());
 }

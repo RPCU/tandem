@@ -1,17 +1,21 @@
 # As a guest: V opens a door at once and the host follows; the host closes it here; leaving puts our own world back
 # shellcheck shell=bash disable=SC2317
-# regression: passed in game 2026-11-22 (sweep)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Where: DEVICES_AT ("X Y Z", default V's flat: its own door is 200 m around).
 ensure join
-peer host --mode idle --body female --device-answer closed --device-after 3
-expect 'in the session as player' 30
-expect 'devices: following [0-9]+ around us \(guest\)' 30
+# Our door shut before the session begins: the session's first look at it
+# is our own state, put back at the leave. The test field's door opens and
+# shuts by itself: read open as the session began, the leave had nothing to
+# put back (2026-12-21).
 moved teleport "${DEVICES_AT:-home}"
-await_report 14 'devices: [0-9]+ followed, [1-9][0-9]* in our world' device
 cmd device goto door
 expect 'devices: at door [0-9a-f]+ [A-Za-z]+: ' 10
 cmd device close door
-pause 2 # settle: the close's lines before the mark (none when it was shut already)
+pause 2 # settle: the door shut before the session's first look (no line when it was shut already)
+peer host --mode idle --body female --device-answer closed --device-after 3
+expect 'in the session as player' 30
+expect 'devices: following [0-9]+ around us \(guest\)' 30
+await_report 14 'devices: [0-9]+ followed, [1-9][0-9]* in our world' device
 mark
 # V opens it: open here at once, and a request to the host.
 cmd device open door

@@ -157,8 +157,10 @@ inline constexpr std::size_t kDevicePage = 512;
 class Queue {
 public:
   explicit Queue(std::size_t most) : m_most(most) {}
-  // False: full, counted (TakeDropped).
-  bool Push(proto::Message message);
+  // False: full, counted (TakeDropped). `pastCap`: the caller's
+  // consistency::Admit takes it past the cap (a burst, a loading screen).
+  bool Push(proto::Message message, bool pastCap = false);
+  std::size_t Most() const { return m_most; }
   // The oldest `most`, in order; the rest wait.
   std::vector<proto::Message> Take(std::size_t most);
   std::size_t Size() const { return m_items.size(); }
@@ -382,7 +384,11 @@ public:
   // When our game last saw a named part of this entity break this session
   // (told, or another game's replayed here); none: never.
   std::optional<std::uint64_t> BrokeAt(std::uint64_t entity) const;
-  // A new session: nothing is remembered.
+  // Whether our game saw a named part of this entity break in an earlier
+  // session of this run (the world keeps its wreck; props::PartHereOf).
+  bool BrokeEarlier(std::uint64_t entity) const { return m_earlier.contains(entity); }
+  // A new session: nothing is remembered but the entities broken
+  // (BrokeEarlier, up to kMaxFracturedParts).
   void Clear();
   std::uint64_t Told() const { return m_told; }
   std::uint64_t Replayed() const { return m_replayed; }
@@ -409,6 +415,7 @@ private:
     std::uint64_t atUs{};
   };
   std::map<Part, Broke> m_parts;
+  std::set<std::uint64_t> m_earlier;
   comms::Limiter m_rate{kFractureBurst, kFracturesPerSecond};
   std::uint64_t m_told{}, m_replayed{}, m_echoes{}, m_repeats{}, m_held{};
 };
@@ -514,20 +521,6 @@ std::optional<float> HackLeft(float seconds, std::uint64_t startUs, std::uint64_
 inline constexpr float kPrimeS = 0.3f;
 float PrimeSeconds(std::int32_t kind, float leftS);
 
-// Which of the NPCs our game runs within a lure's stimulus a hack played
-// without the wheel lists as willing investigators (`groups`: each one's
-// squad, numbered by the caller from 1, 0 for none; `distances`: from the
-// device): every NPC of no squad, and of each squad only the nearest (the
-// first of equals), the indices in the order given. Two of one squad, both
-// listed, walked the same lane to the device's one investigation spot and
-// each one's path took it from the other: neither walked, for 6 s, on the
-// host of pair-device-distract-guest (2026-12-21; research devices.md
-// §13.205: a mover holds its path's polygons). The rest of the squad only
-// looks (ShouldStimBeProcessed: someone else is listed), as vanilla's
-// squad does with one walker.
-std::vector<std::int32_t> ListedInvestigators(const std::vector<std::int32_t> &groups,
-                                              const std::vector<float> &distances);
-
 // Whether a hack's kind lures NPCs to look (a distraction, a screen's
 // glitch, a radio's noise): its device's glitch is the lure. Another kind's
 // glitch is what it left (a trap set off stays glitching, spent:
@@ -606,6 +599,15 @@ inline bool LiftRides(std::int32_t movement) { return movement != 0; }
 // busy doorway asked twice a pass, and a guest's V standing in it had the
 // host's copy shut on it. `flags` our copy's bits, `wanted` the word's.
 bool ClosesItself(bool automaticDoor, std::uint16_t flags, std::uint16_t wanted);
+// A guest's own state of a device, kept for the session's end (PutBack):
+// its bits as read, but an automatic door's never open. Its opening is the
+// door's own doing for whoever stands in its doorway (ClosesItself's other
+// half): read open at the first look (our V beside it as the session
+// began), the leave put it back open, a door that shuts itself opened by
+// our own world's "put back" (devices-guest, 2026-12-21: the test field's
+// door, open by itself at the first look, was the own state, and the leave
+// had nothing to put back).
+std::uint16_t OwnFlags(bool automaticDoor, std::uint16_t flags);
 
 // Host: whether our camera tells our security system where a guest's V's
 // puppet is now (devices.md, "A camera's watch"), while that guest's copy of
@@ -614,6 +616,15 @@ bool ClosesItself(bool automaticDoor, std::uint16_t flags, std::uint16_t wanted)
 // turned. `sinceFedS` since the last (negative: a clock gone back, fed).
 inline constexpr float kCameraFeedS = 1.f;
 bool CameraFeeds(bool combat, bool on, bool turned, float sinceFedS);
+
+// Guest: whether our copy of a camera that follows our V has lost it, our V
+// `distance` m from it, past its senses' reach `senseRange` (its sense
+// cone's far end; 0 or less: unknown, kept). Vanilla loses a followed target
+// at once when its senses stop seeing it out of that range
+// (SensorDevice.OnSenseVisibilityEvent, IsCurrentTargetOutOfSenseRange);
+// that event never came for a V gone 230 m off (pair-devices-camera-watch,
+// 2026-12-21: the copy followed it 30 s on, the host fed its puppet).
+bool CameraLosesTarget(float distance, float senseRange);
 
 // What our copy of a lift does for the session's word on its pause
 // (kDevicePaused; `movement` our copy's gamePlatformMovementState): +1 hold
@@ -644,6 +655,18 @@ inline std::int32_t LiftFloor(std::int32_t movement, std::int32_t target, std::i
 // radio's blast may come at once (the script drops a repeat that is the
 // end of ours; a blast has none).
 bool TellsHack(std::int32_t kind, bool started, bool byOurV);
+
+// Whether our V's action just queued (`seconds` long) on a device our V's
+// hack holds until `untilS` (0: none of ours; script seconds, as `nowS`) is
+// that hack's end, not another: an overload's or an activation's end is the
+// same action at no length (OnDelayedActionEvent), until 1 s past it; a
+// distraction's comes back at its full length as its time runs out
+// (pair-device-distract-streamed 2026-12-21: told again 0.05 to 0.09 s
+// after its end, the partner's copy played it anew and was never unmarked),
+// within kHackEndS of it either way. Our V cannot hack a device again
+// while its hack holds.
+inline constexpr float kHackEndS = 0.5f;
+bool OurHackEnds(float seconds, float untilS, float nowS);
 
 // Whether another player's hack is marked on a device in our world ("Hacked
 // by NAME", devices.md "A partner's hack, marked"): while a hack of theirs

@@ -1,5 +1,6 @@
 # As a guest riding in the host's car copy with vehicle_move = kinematic: every vehicle the host runs is a kinematic body the engine's own move puts where the host says (no teleport, no fall, the speed the host gives it), the street's proxies spawn from the seat, and each body gets its physics back once nobody moves it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join vehicle_move=kinematic
 peer host --mode drive --vehicle Vehicle.v_standard2_archer_hella_player --body female --drive-seconds 120 --traffic 4 --traffic-at 30
 expect 'in the session as player' 30

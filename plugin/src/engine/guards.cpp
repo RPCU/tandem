@@ -635,14 +635,7 @@ bool DigestIs(const char *guard, const char *what, std::uintptr_t at, std::size_
 
 // The function behind a jump stub (a lone jmp rel32: 2.51 puts some
 // address-library entries on one); 0 stays 0.
-std::uintptr_t Follow(std::uintptr_t entry) {
-  for (int i = 0; i < 4 && entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9; ++i) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
-    entry += 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-  }
-  return entry;
-}
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry); }
 
 // Where the call (E8 rel32) at `at` lands.
 std::uintptr_t CallTarget(std::uintptr_t at) {

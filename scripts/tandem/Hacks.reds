@@ -87,6 +87,17 @@ public class TandemCarHackHeld {
   public let late: Bool;
 }
 
+// Guest: an NPC's hack on our V that came before our proxy of that NPC
+// (its NpcSpawn on its way, or its body not in yet): played once the proxy
+// is here, given up after TandemHacks.NpcHackWait() s.
+public class TandemPendingNpcHack {
+  public let npc: Uint32;
+  public let player: Uint32;
+  public let action: TweakDBID;
+  public let flags: Int32;
+  public let since: Float;
+}
+
 public class TandemHacks extends ScriptableSystem {
   // Host: guests' uploads on our NPCs, in arrival order. Guest: the other
   // players' uploads on host NPCs, shown on our proxies.
@@ -96,6 +107,7 @@ public class TandemHacks extends ScriptableSystem {
   private let m_you: Uint32;
   private let m_carMarks: array<ref<TandemCarMark>>;
   private let m_carHeld: ref<TandemCarHackHeld>;
+  private let m_npcHacks: array<ref<TandemPendingNpcHack>>;
 
   public static func Get(game: GameInstance) -> ref<TandemHacks> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemHacks") as TandemHacks;
@@ -133,13 +145,16 @@ public class TandemHacks extends ScriptableSystem {
       } else if event.kind == 3 {
         this.MirrorEffect(game, event);
       } else if event.kind == 4 {
-        this.HackedByNpc(game, event);
+        if !this.HackedByNpc(game, event.npc, event.action, event.flags) {
+          this.HoldNpcHack(event);
+        }
       } else if event.kind == 5 {
         this.CarHacked(game, event);
       } else if event.kind == 6 {
         this.TrafficHacked(game, event);
       }
     }
+    this.RetryNpcHacks(game);
     this.EndUploads(game);
     this.EndCarMarks(game, false);
     this.WatchCarHack(game);
@@ -166,6 +181,7 @@ public class TandemHacks extends ScriptableSystem {
   private func Reset() -> Void {
     this.EndCarMarks(GetGameInstance(), true);
     this.m_carHeld = null;
+    ArrayClear(this.m_npcHacks);
     // Uploads still running for players gone with the session: what we held
     // on their NPC for them comes off (alone it stayed "being hacked").
     for upload in this.m_uploads {
@@ -578,43 +594,84 @@ public class TandemHacks extends ScriptableSystem {
     return true;
   }
 
-  // Guest: the host's NPC hacks our V: the same hack, from our proxy of it,
-  // through the game's own path (ScriptedPuppet.OnHackTargetEvent: the
-  // upload bar, ICE, the effect on our V).
-  private func HackedByNpc(game: GameInstance, event: TandemHackEvent) -> Void {
-    let v = GetPlayer(game);
-    let proxy = TandemHacks.NpcEntity(game, event.npc);
-    let record = TweakDBInterface.GetObjectActionRecord(event.action);
-    let what = TandemNames.Of(event.action);
-    if !IsDefined(v) || !IsDefined(proxy) || proxy.IsDead() || !IsDefined(record) {
-      TandemNative.Log(s"hacks: npc \(event.npc)'s hack \(what) on our V dropped (no V, proxy or record)");
+  // How long an NPC's hack on our V waits for our proxy of its netrunner.
+  public static func NpcHackWait() -> Float {
+    return 3.0;
+  }
+
+  // Its netrunner's proxy not here yet: held (RetryNpcHacks).
+  private func HoldNpcHack(event: TandemHackEvent) -> Void {
+    let pending = new TandemPendingNpcHack();
+    pending.npc = event.npc;
+    pending.player = event.player;
+    pending.action = event.action;
+    pending.flags = event.flags;
+    pending.since = this.m_now;
+    ArrayPush(this.m_npcHacks, pending);
+    TandemNative.Log(s"hacks: npc \(event.npc)'s hack \(TandemNames.Of(event.action)) on our V waits for our proxy of it");
+  }
+
+  // The held hacks: played once their proxy is here; too late, given up
+  // (fallback `npc hack lost`).
+  private func RetryNpcHacks(game: GameInstance) -> Void {
+    if ArraySize(this.m_npcHacks) == 0 {
       return;
     }
-    let reveal = (event.flags & 1) != 0;
+    let kept: array<ref<TandemPendingNpcHack>>;
+    for pending in this.m_npcHacks {
+      if this.HackedByNpc(game, pending.npc, pending.action, pending.flags) {
+        TandemNative.Log(s"hacks: npc \(pending.npc)'s hack played \(this.m_now - pending.since) s late, once our proxy of it came");
+      } else if this.m_now - pending.since >= TandemHacks.NpcHackWait() {
+        TandemDegraded.Fallback("npc hack lost", s"npc \(pending.npc)'s hack \(TandemNames.Of(pending.action)) on our V: no proxy of it here within \(TandemHacks.NpcHackWait()) s");
+      } else {
+        ArrayPush(kept, pending);
+      }
+    }
+    this.m_npcHacks = kept;
+  }
+
+  // Guest: the host's NPC hacks our V: the same hack, from our proxy of it,
+  // through the game's own path (ScriptedPuppet.OnHackTargetEvent: the
+  // upload bar, ICE, the effect on our V). False: our proxy of the NPC is
+  // not here yet (held: HoldNpcHack); true: played, or dropped with its
+  // reason.
+  private func HackedByNpc(game: GameInstance, npc: Uint32, action: TweakDBID, flags: Int32) -> Bool {
+    let v = GetPlayer(game);
+    let proxy = TandemHacks.NpcEntity(game, npc);
+    let record = TweakDBInterface.GetObjectActionRecord(action);
+    let what = TandemNames.Of(action);
+    if !IsDefined(proxy) {
+      return false;
+    }
+    if !IsDefined(v) || proxy.IsDead() || !IsDefined(record) {
+      TandemNative.Log(s"hacks: npc \(npc)'s hack \(what) on our V dropped (\(!IsDefined(v) ? "no V" : proxy.IsDead() ? "its netrunner is dead" : "no such action here"))");
+      return true;
+    }
+    let reveal = (flags & 1) != 0;
     // RevealPlayerPositionIfNeeded's own conditions, on the V they are about.
     if reveal && (v.IsInCombat() || v.IsBeingRevealed()) {
-      TandemNative.Log(s"hacks: npc \(event.npc) would trace our V: in combat or already traced");
-      return;
+      TandemNative.Log(s"hacks: npc \(npc) would trace our V: in combat or already traced");
+      return true;
     }
     // ScriptedPuppet.OnHackTargetEvent returns without a word on these two
     // (final.reds:22119): said here instead.
     if GameInstance.GetStatusEffectSystem(game).HasStatusEffect(v.GetEntityID(), t"AIQuickHackStatusEffect.BeingHacked") {
-      TandemNative.Log(s"hacks: npc \(event.npc)'s hack \(what) on our V: another upload runs on it, the game drops this one");
-      return;
+      TandemNative.Log(s"hacks: npc \(npc)'s hack \(what) on our V: another upload runs on it, the game drops this one");
+      return true;
     }
     let prereqs: array<wref<IPrereq_Record>>;
     record.TargetPrereqs(prereqs);
     if !RPGManager.CheckPrereqs(prereqs, v) {
-      TandemNative.Log(s"hacks: npc \(event.npc)'s hack \(what) on our V: its target prereqs refuse our V, the game drops it");
-      return;
+      TandemNative.Log(s"hacks: npc \(npc)'s hack \(what) on our V: its target prereqs refuse our V, the game drops it");
+      return true;
     }
     let evt = new HackTargetEvent();
     evt.targetID = v.GetEntityID();
     evt.netrunnerID = proxy.GetEntityID();
     evt.objectRecord = record;
     evt.settings.isRevealPositionAction = reveal;
-    evt.settings.showDirectionalIndicator = (event.flags & 2) != 0;
-    evt.settings.skipBeingHackedSetUp = (event.flags & 4) != 0;
+    evt.settings.showDirectionalIndicator = (flags & 2) != 0;
+    evt.settings.skipBeingHackedSetUp = (flags & 4) != 0;
     if reveal {
       evt.settings.HUDData.bottomText = "LocKey#92249";
       evt.settings.HUDData.failedText = "LocKey#92985";
@@ -630,7 +687,8 @@ public class TandemHacks extends ScriptableSystem {
       // trace on a guest stopped at its first tick, without a word.
       GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().HackingMinigame).SetVector4(GetAllBlackboardDefs().HackingMinigame.LastPlayerHackPosition, v.GetWorldPosition());
     }
-    TandemNative.Log(s"hacks: npc \(event.npc) hacks our V with \(what)\(reveal ? " (trace)" : "")");
+    TandemNative.Log(s"hacks: npc \(npc) hacks our V with \(what)\(reveal ? " (trace)" : "")");
+    return true;
   }
 
   // The V's game: the NPC a trace on our V comes from, when it is a proxy
@@ -694,6 +752,9 @@ public class TandemHacks extends ScriptableSystem {
   // The listener's TryStartCombat, final.reds:194913.
   private static func StartCombat(target: ref<ScriptedPuppet>, npc: ref<ScriptedPuppet>, tracker: wref<TargetTrackingExtension>) -> Void {
     if IsDefined(npc) && !npc.IsDead() && AIActionHelper.TryChangingAttitudeToHostile(npc, target) {
+      // A puppet this NPC holds as an unknown threat: taken off, injected
+      // anew on the tick (the add below cannot make it hostile).
+      TandemThreats.Renew(npc, target, 1.0, -1.0);
       tracker.AddThreat(target, true, target.GetWorldPosition(), 1.0, -1.0, false);
       npc.TriggerSecuritySystemNotification(target.GetWorldPosition(), target, ESecurityNotificationType.COMBAT);
     }

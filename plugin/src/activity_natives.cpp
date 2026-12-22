@@ -346,7 +346,8 @@ struct TandemActivity : Red::IScriptable {
                                  Red::DynArray<std::int32_t> flags, Red::DynArray<float> agos) {
     auto &staged = Staged();
     staged.entries.clear();
-    const auto now = Runtime::Get().HostNowUs();
+    // On our own clock: the net thread puts each on the session's (HostOf).
+    const auto now = net::NowUs();
     for (std::uint32_t n = 0;
          n < who.Size() && n < passed.Size() && n < places.Size() && n < flags.Size() &&
          n < agos.Size() && staged.entries.size() < proto::kMaxRacers;
@@ -369,7 +370,7 @@ struct TandemActivity : Red::IScriptable {
     if (kind < static_cast<std::int32_t>(proto::RaceKind::Info) ||
         kind > static_cast<std::int32_t>(proto::RaceKind::Route))
       return;
-    const auto now = Runtime::Get().HostNowUs();
+    const auto now = net::NowUs(); // as the standings' (StageRaceStandings)
     proto::Race message{.starter = starter,
                         .to = to,
                         .race = race,
@@ -455,6 +456,13 @@ struct TandemActivity : Red::IScriptable {
                      bool sameSpot) {
     return activity::Paired(inSpot, playingSync, tier, wasPaired, sameSpot);
   }
+
+  // A seat is no workspot activity, said or shown: core
+  // activity::WorkspotActivity, PlacedByActivity.
+  static bool WorkspotActivity(bool inWorkspot, bool inVehicle) {
+    return activity::WorkspotActivity(inWorkspot, inVehicle);
+  }
+  static bool PlacedByActivity(bool inVehicle) { return activity::PlacedByActivity(inVehicle); }
 
   RTTI_IMPL_TYPEINFO(TandemActivity);
   RTTI_IMPL_ALLOCATOR();
@@ -738,6 +746,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivity, "TandemActivity", {
   RTTI_METHOD(JumpIsSleep);
   RTTI_METHOD(ShownWorkspot);
   RTTI_METHOD(Paired);
+  RTTI_METHOD(WorkspotActivity);
+  RTTI_METHOD(PlacedByActivity);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRaceTrack, "TandemRaceTrack", {

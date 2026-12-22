@@ -79,6 +79,12 @@
 #   allow_fallback ID      ID may be in it (a fallback this scenario takes on
 #                          purpose, or cannot rule out), and the game may
 #                          tell the mock player so
+#   expect_story_lost      the guest's story may not be put back at the
+#                          session's end (leave_checks: any other scenario
+#                          fails on it)
+# A game this scenario changes past what a test reset puts back ("# spends
+# the game" in its header): restarted by the next ensure; tools/sweep.sh
+# runs it last in its group.
 # Two real games ("# needs two games" on line 3; tools/sweep.sh leaves them
 # out unless TANDEM_PARTNER names the other game, an instance of
 # tools/instance.sh, two-instances.md "Scenarios on two games"): our game
@@ -171,9 +177,14 @@ has() { grep -q "$@" && {
 # is held: `v record held` in an unrelated scenario (revive-peer after
 # own-hustle-home failed, instance c, 2026-12-06). Test reset reads the
 # record again (TestReset.reds), so one a load already took waits no more.
+# The partner's only for a scenario that plays it ("# needs two games"): a
+# sweep names the partner for every scenario of ours while it runs its own
+# mock ones, and hostworld-crash-facts' record on c, left by its kill for
+# the restart to give, went with our revive-game's start on a (2026-12-22).
 fresh_vrecord() {
   remote "rm -f '$dir/red4ext/plugins/tandem/'vrecord*.txt '$dir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
-  [ -z "$partner" ] || remote "rm -f '$pdir/red4ext/plugins/tandem/'vrecord*.txt '$pdir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
+  if [ -z "$partner" ] || ! grep -q '^# needs two games' "$1"; then return 0; fi
+  remote "rm -f '$pdir/red4ext/plugins/tandem/'vrecord*.txt '$pdir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
 }
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
@@ -501,6 +512,27 @@ pilot() {
   grep -E 'WARN|PASS|FAIL|SAVE' "$cache/pilot.log" | sed 's/^/  /' || true
   [ "$status" = 0 ] || fail "the pilot's routine $1 did not pass ($cache/pilot.log)"
 }
+# world_runs ours|partner: after a test reset, the game's world runs: not
+# paused (`world`) and its sim time goes on (`world sim`, two looks 1 s
+# apart), 15 s at most. A guest's sim time stood still after
+# pair-listen-guest with its tick running and its reset "ready": the next
+# two joins never said "playing" and never arrived (2026-12-22).
+world_runs() {
+  local q=query who='the game' state='' t1='' t2='' start=$SECONDS
+  [ "$1" = ours ] || {
+    q=pquery
+    who='the partner game'
+  }
+  while :; do
+    $q state world
+    $q t1 world sim
+    sleep 1
+    $q t2 world sim
+    [ "$state" = running ] && awk -v a="$t1" -v b="$t2" 'BEGIN { exit !(b - a > 0.5) }' && return 0
+    ((SECONDS - start < 15)) || break
+  done
+  fail "$who's world stands still after its test reset (world $state, sim time $t1 s then $t2 s a second later): an earlier scenario left it so"
+}
 reset() {
   local result status=0 silent back
   silent=$(watchdog_lines 'silent|paused')
@@ -525,6 +557,7 @@ reset() {
   # teleport from elsewhere, for the watchdog to speak.)
   synced
   past_loading "$silent" "$back"
+  world_runs ours
 }
 sessioned=0
 host_world() {
@@ -658,6 +691,33 @@ settled_lines() {
   synced
   since | grep -cF 'teleport: settled at ' || true
 }
+# settled_before ours|partner FROM: the settled lines logged before our
+# teleport command's own line ("teleport: (X, Y, Z) yaw W"), or FROM when
+# that line is not in the log within 5 s. A move before the command (the
+# test reset's to its field) settles late: its line, logged between the
+# count and the command, was taken for the teleport's first one elsewhere
+# (parity-reach 2026-12-22: "did not hold, settled at" the field's spot,
+# 0.27 s before the teleport to niwaki-plaza).
+settled_before() {
+  local who=$1 from=$2 start=$SECONDS n log
+  local count='/teleport: settled at /{s++} /\[script\] teleport: \(/{f=s; seen=1} END{print seen ? f + 0 : ""}'
+  while ((SECONDS - start < 5)); do
+    if [ "$who" = ours ]; then
+      synced
+      log=$(since)
+    else
+      psynced
+      log=$(psince)
+    fi
+    n=$(awk "$count" <<<"$log")
+    if [ -n "$n" ] && ((n >= from)); then
+      echo "$n"
+      return 0
+    fi
+    sleep 0.2
+  done
+  echo "$from"
+}
 psettled_lines() {
   psynced
   psince | grep -cF 'teleport: settled at ' || true
@@ -713,6 +773,7 @@ at() {
   back=$(watchdog_lines back)
   from=$(settled_lines)
   cmd teleport "$where"
+  from=$(settled_before ours "$from")
   # There and settled: the game's line within 4 m of the spot (our V stood
   # still 1 s with the world running, TestReset.reds), 45 s at most, 90 s
   # when a loading screen came. (Was: its position asked every 1.5 s, then
@@ -1615,7 +1676,27 @@ partner_join() {
   done
   output=$(pgame test-reset 2>&1) || status=$?
   echo "  partner: ${output:-test reset: no answer}"
+  # Its V dead, down or not healed (TestReset.reds Unwell), or kept in a
+  # seat or a workspot: a new load brings it back. A boss's grab left the
+  # partner's V down at 0 health and its reset said ready: the next four
+  # pairs fought with a V on the ground (2026-12-21). A menu its dialogue
+  # pick opened, or a hub that stays up (tools/game.sh skip_choices), the
+  # same. Stopped, started again, reset again.
+  if [[ $output == *'test reset: failed ('* ]]; then
+    echo "  harness: the partner's reset failed: the partner stopped, started again"
+    pgame stop >/dev/null 2>&1 || true
+    status=0
+    # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
+    pgame ensure off ${PARTNER_KEYS:-} >/dev/null 2>&1 || fail "the partner game ($partner) did not start again"
+    output=$(pgame test-reset 2>&1) || status=$?
+    echo "  partner: ${output:-test reset: no answer}"
+    # Its new log: the queries below read the one the restart left behind
+    # otherwise ("no answer to the partner's 'test query world'",
+    # pair-aggro and pair-car-gunfight 2026-12-22).
+    pmark
+  fi
   [ "$status" = 0 ] || fail "the partner game is not in its test state"
+  world_runs partner
   pmark
   partnered=1
   # PARTNER_JOIN_ADDRESS: another way in (proof-loss-cover: a bad link of
@@ -1891,6 +1972,7 @@ pat() {
   read -r x y z _ <<<"$where"
   from=$(psettled_lines)
   pcmd teleport "$where"
+  from=$(settled_before partner "$from")
   # As at: the partner's own "teleport: settled" line there, 60 s at most;
   # its first one elsewhere fails at once. (Was: its position asked every
   # 1.5 s, then a fixed 5 s.)
@@ -1902,6 +1984,79 @@ pat() {
   [ "$status" != 3 ] || fail "the partner's V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead (under the ground or in a wall there: a bad spot)"
   line=$(psince | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
   fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-not settled})"
+}
+# pwalk TO [PACE]: the partner's V walks on foot from where it stands to TO
+# (a fixture or "X Y Z [YAW]"), as a player comes in: along the game's own
+# human navmesh walk (`test query walk`, its points), the pilot at the pad
+# (PACE walk, jog or sprint: jog by default), facing TO's yaw at the end.
+# No walk on the navmesh, or one that gets stuck (the pilot's FAIL: where),
+# fails and says so. A side character's gates then open on foot, its spawn
+# before its start, never in a teleport's first frames (pair-listen-vendor).
+pwalk_n=0
+pwalk() {
+  local where x y z yaw path pace=${2:-jog} file log total=0 n=0 status=0
+  where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
+  read -r x y z yaw <<<"$where"
+  pquery path walk "$x" "$y" "$z"
+  [ "$path" != none ] || fail "no walk on the game's navmesh from the partner's V to $1 ($where): another spot to walk in from"
+  pwalk_n=$((pwalk_n + 1))
+  mkdir -p "$out"
+  file="$out/pwalk-$pwalk_n.pilot" log="$out/pilot-partner-walk-$pwalk_n.log"
+  {
+    echo "# the partner's walk to $1 ($where), from the navmesh's points"
+    echo "needs veh == 0"
+    awk -v path="$path" -v pace="$pace" 'BEGIN {
+      k = split(path, p, "|")
+      for (i = 2; i <= k; i++) {
+        split(p[i - 1], a, " "); split(p[i], b, " ")
+        d = sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+        printf "walk %s %s within %s pace %s timeout %d\n", b[1], b[2], (i == k ? "0.8" : "1.2"), pace, d / 1.2 + 10
+      }
+    }'
+    if [ -n "$yaw" ]; then
+      awk -v x="$x" -v y="$y" -v yaw="$yaw" 'BEGIN { r = yaw * atan2(1, 1) / 45; printf "face %.2f %.2f tolerance 20 timeout 10\n", x - sin(r) * 3, y + cos(r) * 3 }'
+    fi
+  } >"$file.steps"
+  n=$(grep -c '^walk ' "$file.steps" || true)
+  total=$(awk '$1 == "walk" { t += $NF } END { print t + 30 }' "$file.steps")
+  {
+    echo "limit $total"
+    cat "$file.steps"
+  } >"$file"
+  rm -f "$file.steps"
+  echo "  partner walks to $1 ($n step(s) of the navmesh's walk)"
+  pgame pilot run "$file" >"$log" 2>&1 || status=$?
+  [ "$status" = 0 ] || fail "the partner's walk to $1 did not get there: $(grep -E 'FAIL|stuck' "$log" | tail -1 | cut -c1-200) ($log)"
+}
+# pcross OUT IN [OUT IN]...: the partner's V crosses a side character's gate
+# on foot, as a player does: put at OUT, a few metres past the distance
+# that starts his conversation (research story.md §13.247), its landing
+# awaited (pat), then walking the 6 to 12 m to IN, inside (pwalk: the
+# game's navmesh walk reaches some 25 m, about 63 points; a stuck walk
+# fails). The next pair when the navmesh has no walk from OUT; none:
+# fails, naming them. The mark is set after the landing: a start the walk
+# brings is read from there. Then a teleport to his counter for his hub
+# (the start already made: his spawn and cast came with it). (Its spots
+# are not named `out`: pwalk writes its pilot files under the scenario's
+# $out, which a local of that name sent to the worktree's root, round
+# 151447.)
+pcross() {
+  local spot_out spot_in where x y z path tried=''
+  while (($# >= 2)); do
+    spot_out=$1 spot_in=$2
+    shift 2
+    where=$(spot "$spot_in") || fail "no fixture '$spot_in' in $fixture_file"
+    read -r x y z _ <<<"$where"
+    pat "$spot_out"
+    pmark
+    pquery path walk "$x" "$y" "$z"
+    if [ "$path" != none ]; then
+      pwalk "$spot_in"
+      return 0
+    fi
+    tried+=" $spot_out->$spot_in"
+  done
+  fail "no walk on the game's navmesh across the gate:$tried"
 }
 # take_car [partner]: our V (the partner's) at the wheel of its own car. The
 # pilot calls it (summon-car.pilot: V's active car, the save's first car
@@ -1968,7 +2123,8 @@ compare() {
 # BOSS_AI_EVENT=NAME: the boss's behaviour sends its components that AI
 # event (Oda's BladesOn, Kurt's KnifeOn, Cerberus's CerberusScan): the
 # partner's proxy hears it too. BOSS_CAMO=1: the partner cloaks; the boss's
-# camo check sees its puppet cloaked. BOSS_SCRIPTED_KILL=1: the boss's
+# camo check sees its puppet cloaked (BOSS_CAMO_NEAR m from the boss again
+# after a grab took it out, detected first). BOSS_SCRIPTED_KILL=1: the boss's
 # scripted kill of the partner's puppet (Cerberus's) is done to the
 # partner's V on its own game. BOSS_GRAB=1: its one attack is a grab that
 # kills (Cerberus's, research §13.209), no ordinary blow or shot: the
@@ -2066,11 +2222,23 @@ boss_fight() {
     # ours (revive.md). Before the AI event and the cloak: an out V holds
     # no cloak.
     expect "bosses: our boss [0-9]+ targets player $me" 30
+    # One grab, the owner's: handed to the partner's game, whose proxy
+    # makes it at its V; the proxy's own are refused there
+    # (combat::RefusesProxyGrab: boss-cerberus 2026-12-21 10:02, the
+    # partner's proxy grabbed before the owner's boss started any grab).
+    expect "shots: npc [0-9]+'s [^ ]+ at player $me handed to their game" 40
+    expect_partner_from "$pfile" "$pline" "shots: npc [0-9]+'s [^ ]+ at us made by its proxy" 20
     expect_partner_from "$pfile" "$pline" "combat: npc hit applied to our V: .*a paired grab's blow" 40
     expect_partner_from "$pfile" "$pline" 'revive: our V is (out|down)' 15
-    expect_partner_from "$pfile" "$pline" 'revive: our V is up' 30
-    if since | has -E "shots: npc [0-9]+'s [^ ]+ at player $me handed to their game"; then
-      note "its grab at the partner's puppet was handed to the partner's game"
+    # Up beside ours once ours is out of combat 3 s, else 30 s out
+    # (revive::RespawnWhy, kCalmFor, kOutFor), then its spot (2 s). Our
+    # boss, out of its half as the partner goes out (#915), fights our V on:
+    # the 30 s, not the 3 s with a boss stuck in its finisher
+    # (boss-grab-owner 2026-12-21 14:11: up due 30.0 s after out, the
+    # window closed at 29.9 s).
+    expect_partner_from "$pfile" "$pline" 'revive: our V is up' 40
+    if (pmark_file=$pfile pmark_line=$pline && psince) | has -E "threats: proxy [0-9]+'s own [^ ]+ refused"; then
+      note "the partner's proxy tried its own grab, refused"
     fi
     if [ -n "${BOSS_GRAB_OWNER:-}" ]; then
       # Decided here: our sweep found the puppet's capsule (one grab, ours);
@@ -2084,12 +2252,25 @@ boss_fight() {
   if [ -n "${BOSS_AI_EVENT:-}" ]; then
     pmark
     cmd boss ai "$BOSS_AI_EVENT"
-    expect "bosses: our boss [0-9]+'s AI event $BOSS_AI_EVENT to its proxies" 10
+    expect "bosses: our npc [0-9]+'s AI event $BOSS_AI_EVENT to its proxies" 10
     expect_partner "bosses: proxy [0-9]+ hears its owner's AI event $BOSS_AI_EVENT" 10
     shot "$name-ai"
     pshot "$name-ai-partner"
   fi
   if [ -n "${BOSS_CAMO:-}" ]; then
+    # Seen while cloaked is a detection begun before the cloak
+    # (CerberusDetectionOpticalCamo: detected at 1 or more and cloaked; a
+    # cloak turns a V's visible object off, as vanilla's SetInvisible). A
+    # V the grab took out got up beside ours, 30 m back, where the boss
+    # sees nobody (boss-cerberus 2026-12-21: the puppet at 0 % from then
+    # on): the partner back BOSS_CAMO_NEAR m from it, cloaked as soon as
+    # it detects them, before it runs in for another grab.
+    if [ -n "${BOSS_GRAB:-}" ]; then
+      local bat
+      query bat boss at
+      pat "$(awk -v d="${BOSS_CAMO_NEAR:-6.0}" '{ print $1 + d, $2, $3 }' <<<"$bat")"
+      await_report 12 'bosses: camo check: puppet [0-9]+ cloaked false, detected ([1-9]|[0-9]{2,})' boss camo
+    fi
     pmark
     pcmd boss cloak
     expect_partner 'bosses: our V cloaked' 5
@@ -2165,12 +2346,21 @@ boss_fight() {
   shot "$name-fight"
   pshot "$name-fight-partner"
   if [ -n "${BOSS_SCRIPTED_KILL:-}" ]; then
-    local ppos
+    local ppos from
     pmark
+    from=$(psettled_lines)
     cmd boss scripted-kill
     expect 'bosses: our npc [0-9]+.s scripted kill of player [0-9]+.s V: sent to their game' 10
     expect_partner 'bosses: npc [0-9]+.s scripted kill sends our V to -2174' 10
     await_pvalue ppos '~' '^-217[0-9]' 13 position
+    # Wait until the partner's V stands there with the world running: past
+    # the loading screen, the world streamed around it. Its position says
+    # -2174 the moment the kill sends it. A teleport back sent 1.4 s later,
+    # while that loading screen was still up, put V at the spot's x, y with
+    # no ground streamed under it. V fell to z -101, and the game's rescue
+    # put it back where it had stood before the kill, 4.7 m off
+    # (boss-cerberus 2026-12-21 15:45).
+    await_settled partner "$from" '' '' '' 60 >/dev/null || fail "the partner's V did not settle within 60 s of its scripted kill"
     # Back beside the boss for its death.
     pat "$(awk -v x="$bx" 'BEGIN { print x + 3.0 }') $by $bz"
     pause 3 # settle: the boss's proxy there again around the partner, back from afar, before its death; no line shows it
@@ -2215,6 +2405,58 @@ partner_checks() {
     fail "degraded on the partner: $(grep -m1 -E '^(unexpected|missing): ' <<<"$output" || echo 'its registry could not be read')"
   fi
   echo "  ok: nothing degraded on the partner that was not declared"
+}
+
+# A guest's leave puts its story back exactly (story.md, "Saves"). The
+# session ends inside the scenario, after its other checks (the mock player
+# stopped when our game joined it, the partner's coop leave in a two-game
+# one), and the guest's log is read for a story not put back: any scenario
+# that does not declare expect_story_lost fails on it, on either game.
+# Before, both leaves came after the verdict (the next scenario's teardown,
+# the partner's coop leave), and the next repair restarted a game left
+# locked: every guest leave of the 2026-12-22 sweeps lost its story unseen.
+story_lost=''
+expect_story_lost() {
+  story_lost=1
+  echo "  declared: the guest's story may not be put back at the leave"
+}
+leave_checks() {
+  local role ended='' lost lines='journal: restore mismatch|save: stays locked \(our story could not be put back'
+  role=$(sed -n 's/^ensure //p' "$scenario_file" | head -1)
+  role=${role%% *}
+  if [ -n "$partnered" ] && grep -q '^# needs two games' "$scenario_file"; then
+    pmark
+    pgame cmd coop leave >/dev/null 2>&1 || true
+    ended=1
+  elif [ "$role" = join ] && peers_running; then
+    pkill -x tandem-peer 2>/dev/null || true
+    ended=1
+  fi
+  # (Ended here: the guest's story off, its leave's last line, 12 s at
+  # most. Ended by the scenario itself, its mock player already gone: read
+  # as it is.)
+  for _ in $(seq 1 24); do
+    [ -n "$ended" ] || break
+    if [ "$role" = join ]; then
+      synced
+      probe_since | has 'story: off' && break
+    else
+      psynced
+      psince | has 'story: off' && break
+    fi
+    sleep 0.5
+  done
+  synced
+  [ -z "$partnered" ] || psynced
+  [ -z "$story_lost" ] || return 0
+  # (Ours since the scenario began: a leave of its own too.)
+  lost=$(probe_since | grep -oE "($lines|journal: leave: not as before).*" | head -4 | tr '\n' '|' || true)
+  [ -z "$lost" ] || fail "our story was not put back at the leave: $lost"
+  if [ -n "$partnered" ]; then
+    lost=$(psince | grep -oE "($lines|journal: leave: not as before).*" | head -4 | tr '\n' '|' || true)
+    [ -z "$lost" ] || fail "the partner's story was not put back at the leave: $lost"
+  fi
+  echo "  ok: no story lost at a leave (ours$([ -z "$partnered" ] || echo ", the partner's"))"
 }
 
 # The last scenario's session ends in the game after its mock player stops:
@@ -2382,7 +2624,7 @@ run() {
     fi
     # (After the last session's end: in the host's world a guest writes
     # its record every 5 s.)
-    fresh_vrecord
+    fresh_vrecord "$file"
     probe_file='' probe_line=0
     if $game healthy >/dev/null 2>&1; then
       mark
@@ -2396,6 +2638,7 @@ run() {
     # (placed entry shared: the world's, wherever a community entry of
     # several NPCs is near, as at the test field: Npcs.reds, regions.md.)
     degraded_expected=() degraded_allowed=('look not received' 'stand-in look' 'placed entry shared')
+    story_lost=''
     # shellcheck source=/dev/null
     source "$file"
     # What the mock player heard broke no protocol or authority rule.
@@ -2404,9 +2647,19 @@ run() {
     # And the game ran on no lesser path the scenario did not declare.
     no_silent_fallback
     partner_checks
+    # The session ends here: the guest's story back as it was.
+    leave_checks
   )
   status=$?
   set -e
+  # A scenario that spends its game ("# spends the game": what it changed
+  # no test reset puts back, an applied co-op record's gains on V that the
+  # session record of a later run reads as another V's): the next ensure
+  # restarts the game (its build stamp forgotten).
+  if grep -q '^# spends the game' "$file"; then
+    remote "rm -f '$dir/red4ext/plugins/tandem/.started'" || true
+    echo "  the game is spent: the next scenario restarts it"
+  fi
   # The partner leaves our session: the next scenario's mock player is the
   # only other player.
   if [ -n "$partner" ] && grep -q '^# needs two games' "$file"; then

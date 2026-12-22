@@ -129,6 +129,11 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::Kept(seen, pendingUntil, now);
   }
   static bool CorpseNear(bool dead, float distance) { return npcs::CorpseNear(dead, distance); }
+  // Whose kill an NPC we run is (npcs::KillerOf).
+  static std::uint32_t KillerOf(std::uint32_t named, bool namedOurV, std::uint32_t you,
+                                std::uint32_t guestBy, float guestAgo, float ownAgo) {
+    return npcs::KillerOf(named, namedOurV, you, guestBy, guestAgo, ownAgo);
+  }
 
   // Hand-overs (regions.md §4).
   static bool GiveRefused(bool holds, bool dead, bool down, bool bodyDead, bool pinned, bool seated,
@@ -272,6 +277,12 @@ struct TandemNpcRules : Red::IScriptable {
                                  bool held, float since, float now) {
     return Of(npcs::DownHere(ready, dead, down, limp, here, held, since, now));
   }
+  static bool WoundDue(bool down, bool ragdolling, float waited) {
+    return npcs::WoundDue(down, ragdolling, waited);
+  }
+  static bool RecutDue(std::int32_t told, std::int32_t ours, bool cut, bool recut) {
+    return npcs::RecutDue(told, ours, cut, recut);
+  }
   static TandemNpcSince BodyGone(bool kept, float seenAt, bool body, float since, float now) {
     return Of(npcs::BodyGone(kept, seenAt, body, since, now));
   }
@@ -350,6 +361,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(PoiseSay);
   RTTI_METHOD(Kept);
   RTTI_METHOD(CorpseNear);
+  RTTI_METHOD(KillerOf);
   RTTI_METHOD(GiveRefused);
   RTTI_METHOD(HandFlags);
   RTTI_METHOD(FightTarget);
@@ -399,6 +411,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Orphan);
   RTTI_METHOD(BodyGone);
   RTTI_METHOD(DownHere);
+  RTTI_METHOD(WoundDue);
+  RTTI_METHOD(RecutDue);
   RTTI_METHOD(MissingFor);
   RTTI_METHOD(Movable);
   RTTI_METHOD(OwnBody);

@@ -48,15 +48,25 @@ public native class TandemDeviceNative extends IScriptable {
   // An automatic door our copy closed by itself while the word says open:
   // neither asked of the host nor put back (devices::ClosesItself).
   public static native func ClosesItself(automaticDoor: Bool, flags: Int32, wanted: Int32) -> Bool
+  // A guest's own state of a device, kept for the session's end: an
+  // automatic door's never open (devices::OwnFlags).
+  public static native func OwnFlags(automaticDoor: Bool, flags: Int32) -> Int32
   // Host: our camera feeds our security system a guest's V's puppet now
   // (devices::CameraFeeds; sinceFed: seconds since the last).
   public static native func CameraFeeds(combat: Bool, on: Bool, turned: Bool, sinceFed: Float) -> Bool
+  // Guest: whether our copy of a camera following our V lost it, our V
+  // `distance` m off, past its senses' reach (devices::CameraLosesTarget).
+  public static native func CameraLosesTarget(distance: Float, senseRange: Float) -> Bool
   // A lift's pause as the session says it (movement: our copy's
   // gamePlatformMovementState): 1 hold it, -1 let it go, 0 nothing.
   public static native func LiftPause(movement: Int32, paused: Bool) -> Int32
   // Whether our game tells the session of an action its state just started
   // (kind: HackKindOf, -1 none; byOurV: its executor is our V).
   public static native func TellsHack(kind: Int32, started: Bool, byOurV: Bool) -> Bool
+  // Whether our V's action just queued (seconds long) is the end of our V's
+  // hack of that device, held until `until` (0: none of ours; script
+  // seconds, as now), not another (devices::OurHackEnds).
+  public static native func OurHackEnds(seconds: Float, until: Float, now: Float) -> Bool
   // Another player's hack marked "Hacked by NAME": while a hack of theirs
   // our copy plays holds (playing) or it glitches, on any device (unless
   // kind, that hack's, lures nobody: a trap's glitch once set off; -1 none
@@ -69,10 +79,6 @@ public native class TandemDeviceNative extends IScriptable {
   public static native func PrimeSeconds(kind: Int32, left: Float) -> Float
   // The least of a hack a copy plays (seconds).
   public static native func HackLeast() -> Float
-  // Which NPCs a lure played without the wheel lists (groups: each one's
-  // squad, from 1, 0 none; distances from the device): indices, every NPC
-  // of no squad and each squad's nearest.
-  public static native func ListedInvestigators(groups: array<Int32>, distances: array<Float>) -> array<Int32>
   // Whether our copy, told to glitch, leaves it to another player's hack of
   // that kind it plays (playingLeft: seconds left of it): one that lures.
   public static native func GlitchIsTheHacks(kind: Int32, playingLeft: Float) -> Bool

@@ -413,7 +413,25 @@ void Runtime::QueryPresence(std::vector<net::HostId> ids,
   // may change it while the thread asks.
   m_presenceThread = std::jthread([this, ids = std::move(ids), addresses = std::move(addresses),
                                    relay = config.relay, port = config.relayPort] {
-    // The address hosts first, each answering a connect or not.
+    // The relay first: one round trip answers every host it knows, where
+    // the address probes take up to 1.5 s each. Asked after them, the badges
+    // a Join list opened with stayed the last answer's for seconds (a host
+    // invite only since showed "online: join", coop-host-id 2026-12-21).
+    if (!ids.empty()) {
+      std::string why;
+      const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
+      std::size_t known = 0;
+      {
+        std::lock_guard _(m_presenceLock);
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+          m_presence[ids[i]] = states[i];
+          known += states[i] != net::HostPresence::Unknown;
+        }
+      }
+      log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(), known,
+                why.empty() ? "" : ": " + why);
+    }
+    // Then the address hosts, each answering a connect or not.
     std::size_t up = 0;
     for (const auto &[address, at] : addresses) {
       const bool answers = net::Session::Probe(address, at, std::chrono::milliseconds{1500});
@@ -423,22 +441,6 @@ void Runtime::QueryPresence(std::vector<net::HostId> ids,
     }
     if (!addresses.empty())
       log::Info("presence: {} recent host(s) by address probed, {} answered", addresses.size(), up);
-    if (ids.empty()) {
-      m_presenceBusy = false;
-      return;
-    }
-    std::string why;
-    const auto states = net::QueryHosts(relay, port, ids, 4000, &why);
-    std::size_t known = 0;
-    {
-      std::lock_guard _(m_presenceLock);
-      for (std::size_t i = 0; i < ids.size(); ++i) {
-        m_presence[ids[i]] = states[i];
-        known += states[i] != net::HostPresence::Unknown;
-      }
-    }
-    log::Info("presence: {} recent host(s) asked of the relay, {} answered{}", ids.size(), known,
-              why.empty() ? "" : ": " + why);
     m_presenceBusy = false;
   });
 }
@@ -682,7 +684,7 @@ void Runtime::Stop() {
     m_sharedNpcs.clear();
     m_roster.clear();
     m_epochRequest.reset();
-    m_overflows = 0;
+    m_lost = {};
     m_hackOutbox.clear();
     m_hackEvents.clear();
     m_lootOutbox.clear();
@@ -905,10 +907,8 @@ std::optional<proto::Held> Runtime::RemoteHeld(proto::PlayerId player, std::uint
 void Runtime::PushRemoteShot(const proto::Shot &shot) {
   std::lock_guard _(m_lock);
   // Scripts drain these every frame; a pile-up means nobody is listening.
-  if (m_remoteShots.size() < 256)
+  if (Admit(m_remoteShots.size(), 256, Lost::RemoteShots))
     m_remoteShots.push_back({shot, net::NowUs()});
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Shot> Runtime::TakeRemoteShots() {
@@ -1051,10 +1051,12 @@ std::optional<proto::Transit> Runtime::RemoteTransit(proto::PlayerId player,
 }
 
 void Runtime::SubmitLocalRadio(proto::VehicleRadio radio, bool trackStarted, std::int32_t songMs) {
-  const auto now = HostNowUs();
+  const auto now = net::NowUs();
   std::lock_guard _(m_lock);
   // The song's start: its point read from the sound engine, else now if it
-  // just began, kept while it plays on.
+  // just began, kept while it plays on. On our own clock: a song outlives
+  // sessions, each with its own host clock (the net thread puts it on the
+  // session's, Runtime::HostOf).
   const auto played = static_cast<std::uint64_t>(songMs) * 1000;
   if (songMs >= 0 && radio.track != 0 && played < now)
     m_localTrackStartUs = now - played;
@@ -1326,10 +1328,8 @@ void Runtime::SubmitPlayerHit(const proto::PlayerHit &hit) {
 
 void Runtime::PushPlayerHit(const proto::PlayerHit &hit) {
   std::lock_guard _(m_lock);
-  if (m_playerHits.size() < 256)
+  if (Admit(m_playerHits.size(), 256, Lost::PlayerHits))
     m_playerHits.push_back({hit, net::NowUs()});
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::PlayerHit> Runtime::TakePlayerHits() {
@@ -1387,9 +1387,10 @@ std::uint8_t Runtime::NpcDetected(proto::NpcId npc) {
 
 void Runtime::SubmitNpcStates(proto::NpcStates states, bool partial) {
   // When our game read them: the velocities (NpcVelocities) and the
-  // receivers' timeline go by it, not by when the net thread sends them.
+  // receivers' timeline go by it, not by when the net thread sends them
+  // (0 before this session's clock is known: the endpoint stamps it).
   const auto now = HostNowUs();
-  states.timeUs = now;
+  states.timeUs = StampUs();
   {
     // Where our NPCs were, for judging the guests' requests (ReachOf).
     std::lock_guard _(m_reachLock);
@@ -1441,10 +1442,8 @@ std::vector<Runtime::NpcStatesOut> Runtime::TakeNpcStates() {
 
 void Runtime::PushNpcEvent(const NpcEvent &event) {
   std::lock_guard _(m_lock);
-  if (m_npcEvents.size() < 1024)
+  if (Admit(m_npcEvents.size(), 1024, Lost::NpcEvents))
     m_npcEvents.push_back(event);
-  else
-    ++m_overflows; // the scripts' checks put the proxies right (SharedNpcs)
 }
 
 std::vector<NpcEvent> Runtime::TakeNpcEvents() {
@@ -1601,11 +1600,9 @@ std::vector<proto::Message> Runtime::TakeHackOutbox() {
 void Runtime::PushHackEvent(const HackEvent &event) {
   std::lock_guard _(m_lock);
   // Scripts drain these every frame; a pile-up means nobody is listening.
-  if (m_hackEvents.size() < 512) {
+  if (Admit(m_hackEvents.size(), 512, Lost::HackEvents)) {
     m_hackEvents.push_back(event);
     m_hackEvents.back().atUs = net::NowUs();
-  } else {
-    ++m_overflows;
   }
 }
 
@@ -1665,9 +1662,11 @@ std::vector<proto::Message> Runtime::TakeDeviceOutbox() {
 
 void Runtime::PushDevice(proto::Message message) {
   std::lock_guard _(m_lock);
-  // Room for a whole record at a join (devices::kMaxDevices) and more; what
-  // does not fit is put right by the device digest.
-  m_deviceInbox.Push(std::move(message));
+  // Room for a whole record at a join (devices::kMaxDevices) and more, held
+  // past it through a burst or a loading screen (consistency::Admit); what
+  // does not fit is put right by the device digest (`device not matched`).
+  const auto past = Takes(m_deviceInbox.Size(), m_deviceInbox.Most());
+  m_deviceInbox.Push(std::move(message), past);
 }
 
 std::vector<proto::Message> Runtime::TakeDevices() {
@@ -1693,10 +1692,8 @@ std::vector<proto::Breach> Runtime::TakeBreachOutbox() {
 
 void Runtime::PushBreach(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_breachInbox.size() < 256)
+  if (Admit(m_breachInbox.size(), 256, Lost::Breaches))
     m_breachInbox.push_back(std::move(message));
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Message> Runtime::TakeBreaches() {
@@ -1717,10 +1714,8 @@ std::vector<proto::Message> Runtime::TakeObjectOutbox() {
 
 void Runtime::PushObject(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_objectInbox.size() < 1024)
+  if (Admit(m_objectInbox.size(), 1024, Lost::Objects))
     m_objectInbox.push_back(std::move(message));
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Message> Runtime::TakeObjects() {
@@ -1730,10 +1725,8 @@ std::vector<proto::Message> Runtime::TakeObjects() {
 
 void Runtime::PushPropPush(const proto::PropPush &push) {
   std::lock_guard _(m_lock);
-  if (m_pushInbox.size() < 256)
+  if (Admit(m_pushInbox.size(), 256, Lost::PropPushes))
     m_pushInbox.emplace_back(push, net::NowUs());
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::PropPush> Runtime::TakePropPushes() {
@@ -1994,9 +1987,47 @@ std::optional<std::uint8_t> Runtime::TakeEpochRequest() {
   return std::exchange(m_epochRequest, std::nullopt);
 }
 
-std::uint32_t Runtime::TakeOverflows() {
+namespace {
+constexpr std::array<std::string_view, static_cast<std::size_t>(Runtime::Lost::Count)> kLostNames =
+    {
+        "remote shots",  "player hits",   "npc events",    "hack events",
+        "breaches",      "objects",       "prop pushes",   "street outbox",
+        "street events", "wheels outbox", "wheels events",
+};
+} // namespace
+
+bool Runtime::Takes(std::size_t depth, std::size_t cap) const {
+  if (depth < cap)
+    return true;
+  const auto now = net::NowUs();
+  const auto tick = LastGameFrameUs();
+  const auto since = tick == 0 || now < tick ? ~std::uint64_t{0} : now - tick;
+  return consistency::Admit(depth, cap, since, HeldNotStalled(now));
+}
+
+bool Runtime::Admit(std::size_t depth, std::size_t cap, Lost queue) {
+  if (Takes(depth, cap))
+    return true;
+  ++m_lost[static_cast<std::size_t>(queue)];
+  return false;
+}
+
+bool Runtime::Room(std::size_t depth, std::size_t cap, Lost queue) {
+  if (depth < cap)
+    return true;
+  ++m_lost[static_cast<std::size_t>(queue)];
+  return false;
+}
+
+Runtime::Overflows Runtime::TakeOverflows() {
+  Overflows out;
   std::lock_guard _(m_lock);
-  return std::exchange(m_overflows, 0);
+  for (std::size_t i = 0; i < m_lost.size(); ++i)
+    if (const auto n = std::exchange(m_lost[i], 0)) {
+      out.dropped += n;
+      out.which += std::format("{}{} {}", out.which.empty() ? "" : ", ", kLostNames[i], n);
+    }
+  return out;
 }
 
 void Runtime::ResetSession() {
@@ -2041,6 +2072,7 @@ void Runtime::ResetSession() {
     // The street: the next session's ids are other vehicles, and nobody is
     // wanted in it until its game says so.
     m_streetOutbox.clear();
+    m_racerSpawns.clear();
     m_trafficStates.clear();
     m_streetEvents.clear();
     m_sharedTraffic.clear();
@@ -2058,6 +2090,7 @@ void Runtime::ResetSession() {
     m_seatCombat.clear();
     m_bumps.Clear();
     m_ownDamage.clear();
+    m_ownSaidDestroyed.clear();
     m_ownBodies.Clear();
     // The old host's clock and weather are not the next host's: none until
     // it says its own (the count moves, so World.reds sees a fresh state with
@@ -2081,10 +2114,19 @@ void Runtime::ResetSession() {
 
 void Runtime::SubmitStreet(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_streetOutbox.size() < 2048)
+  if (Room(m_streetOutbox.size(), 2048, Lost::StreetOut))
     m_streetOutbox.push_back(std::move(message));
-  else
-    ++m_overflows;
+}
+
+void Runtime::MarkRacerSpawn(proto::TrafficId id) {
+  std::lock_guard _(m_lock);
+  if (Room(m_racerSpawns.size(), 2048, Lost::StreetOut))
+    m_racerSpawns.insert(id);
+}
+
+bool Runtime::TakeRacerSpawn(proto::TrafficId id) {
+  std::lock_guard _(m_lock);
+  return m_racerSpawns.erase(id) > 0;
 }
 
 std::vector<proto::Message> Runtime::TakeStreetOutbox() {
@@ -2094,8 +2136,9 @@ std::vector<proto::Message> Runtime::TakeStreetOutbox() {
 
 void Runtime::SubmitTrafficCars(std::span<const traffic::Car> cars,
                                 std::span<const proto::Vec3> viewers, bool nearOnly) {
-  // When our game read them (the receivers' timeline goes by it).
-  proto::TrafficStates states{.timeUs = HostNowUs()};
+  // When our game read them (the receivers' timeline goes by it; 0 before
+  // this session's clock is known: the endpoint stamps it).
+  proto::TrafficStates states{.timeUs = StampUs()};
   states.cars = nearOnly ? traffic::PickNear(cars, viewers) : m_trafficBudget.Pick(cars, viewers);
   if (states.cars.empty())
     return;
@@ -2114,10 +2157,8 @@ std::vector<proto::TrafficStates> Runtime::TakeTrafficStates() {
 void Runtime::PushStreetEvent(StreetEvent event) {
   event.atUs = net::NowUs();
   std::lock_guard _(m_lock);
-  if (m_streetEvents.size() < 2048)
+  if (Admit(m_streetEvents.size(), 2048, Lost::StreetEvents))
     m_streetEvents.push_back(std::move(event));
-  else
-    ++m_overflows; // the scripts' checks put the proxies right (SharedTraffic)
 }
 
 std::vector<StreetEvent> Runtime::TakeStreetEvents() {
@@ -2274,10 +2315,8 @@ proto::Heat Runtime::HeatOf(proto::PlayerId player) {
 
 void Runtime::SubmitWheels(proto::Message message) {
   std::lock_guard _(m_lock);
-  if (m_wheelsOutbox.size() < 2048)
+  if (Room(m_wheelsOutbox.size(), 2048, Lost::WheelsOut))
     m_wheelsOutbox.push_back(std::move(message));
-  else
-    ++m_overflows;
 }
 
 std::vector<proto::Message> Runtime::TakeWheelsOutbox() {
@@ -2304,8 +2343,10 @@ proto::VehicleDamage &Runtime::OwnEntry(proto::VehicleRef vehicle) {
 // it, and this one starts whole or as V left it (vehiclecombat::OwnBodies).
 void Runtime::OwnCarIs(proto::VehicleRef vehicle, std::uint64_t body) {
   std::lock_guard _(m_lock);
+  m_ownCarRef = vehicle;
   if (body == 0 || m_ownBodies.Body() == body)
     return;
+  m_ownSaidDestroyed.erase(vehicle); // nothing said of this body yet
   const auto now = m_ownBodies.Swap(body, OwnEntry(vehicle));
   m_ownDamage[vehicle] = now;
   m_vehicleDamage[vehicle] = now;
@@ -2334,20 +2375,29 @@ void Runtime::SetOwnDamage(const proto::VehicleDamage &damage) {
   std::lock_guard _(m_lock);
   m_ownDamage[damage.vehicle] = damage;
   m_vehicleDamage[damage.vehicle] = damage;
+  m_ownSaidDestroyed[damage.vehicle] = (damage.flags & proto::kDamageDestroyed) != 0;
 }
 
 void Runtime::ForgetOwnDamage(proto::VehicleRef vehicle) {
   std::lock_guard _(m_lock);
   m_ownDamage.erase(vehicle);
+  m_ownSaidDestroyed.erase(vehicle);
+}
+
+std::uint64_t Runtime::OwnExplosion(proto::VehicleRef vehicle, bool destroyed) {
+  const auto now = net::NowUs();
+  std::lock_guard _(m_lock);
+  const auto said = m_ownSaidDestroyed.find(vehicle);
+  const bool wasIntact = said != m_ownSaidDestroyed.end() && !said->second;
+  const auto body = vehicle == m_ownCarRef ? m_ownBodies.Body() : 0;
+  return m_explosions.Note(body, destroyed, wasIntact, now);
 }
 
 void Runtime::PushWheelsEvent(WheelsEvent event) {
   event.atUs = net::NowUs();
   std::lock_guard _(m_lock);
-  if (m_wheelsEvents.size() < 2048)
+  if (Admit(m_wheelsEvents.size(), 2048, Lost::WheelsEvents))
     m_wheelsEvents.push_back(std::move(event));
-  else
-    ++m_overflows;
 }
 
 std::vector<WheelsEvent> Runtime::TakeWheelsEvents() {
@@ -2380,7 +2430,7 @@ void Runtime::PushVehicleDamage(const proto::VehicleDamage &damage) {
   m_vehicleDamage[damage.vehicle] = damage;
   // Another game's word: it runs that vehicle now, what we said is past.
   m_ownDamage.erase(damage.vehicle);
-  if (m_wheelsEvents.size() < 2048)
+  if (Admit(m_wheelsEvents.size(), 2048, Lost::WheelsEvents))
     m_wheelsEvents.push_back({.kind = WheelsEvent::Kind::Damage,
                               .player = damage.instigator,
                               .vehicle = damage.vehicle,
@@ -2388,8 +2438,6 @@ void Runtime::PushVehicleDamage(const proto::VehicleDamage &damage) {
                               .id = damage.record,
                               .amount = damage.health,
                               .atUs = net::NowUs()});
-  else
-    ++m_overflows;
 }
 
 std::optional<proto::VehicleDamage> Runtime::DamageOf(proto::VehicleRef vehicle) {
@@ -2755,10 +2803,7 @@ std::optional<sync::TrackStats> Runtime::StatsOf(proto::PlayerId player) {
   return it->second.Stats();
 }
 
-std::uint64_t Runtime::HostNowUs() const {
-  return static_cast<std::uint64_t>(static_cast<std::int64_t>(net::NowUs()) +
-                                    m_clockOffsetUs.load());
-}
+std::uint64_t Runtime::HostNowUs() const { return m_clock.NowUs(net::NowUs()); }
 
 void Runtime::RegisterPuppet(proto::PlayerId player, std::uint64_t entityHash) {
   UnregisterPuppet(player);

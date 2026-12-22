@@ -1,6 +1,7 @@
 # Two games, whom enemies fight: a neutral ganger of the host's world the guest shoots first turns on the guest, not on the host; hostiles between both Vs: the one our V shoots turns on it, the rest keep the partner (the counts of each V as their top threat)
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The rest of the aggro check: pair-combat-target (a guest alone, the host's
 # gangers on it and the reverse), pair-police (stars on a guest),
 # pair-turret (a sentry), pair-devices-camera.

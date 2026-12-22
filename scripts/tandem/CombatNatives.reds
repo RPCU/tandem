@@ -188,11 +188,22 @@ public native class TandemCombatRules extends IScriptable {
   // visible object on): unless its V's camo is on (stealth flags bit 1) or
   // it watches the host's moment.
   public static native func PuppetSeen(stealthFlags: Int32, spectating: Bool) -> Bool
+  // Every game: how high over its feet our NPCs look at a remote V's puppet
+  // (its visible object's local height): vanilla V's chest point, `crouch`
+  // crouched (stealth flags bit 4); vanilla's 1.3 and 0.6 for none above 0.
+  public static native func PuppetSightHeight(stealthFlags: Int32, chest: Float, crouch: Float) -> Float
   // Every game: how far from our V our NPC's senses trace every target, a
   // puppet too (their tick distance override; 0: none, vanilla's -1): our
   // V's distance and a margin while it is alive and hostile to a puppet or
   // within 50 m of one; farther than that the engine traces our V alone.
   public static native func PuppetSightTick(alive: Bool, hostileToPuppet: Bool, puppetMetres: Float, ourVMetres: Float) -> Float
+  // Every game: since when our NPC has seen a remote V's puppet, sampled
+  // each round (-1: not now; kept through a moment lost).
+  public static native func PuppetSeenSince(seen: Bool, since: Float, last: Float, now: Float, cooldown: Float) -> Float
+  // Every game: the continuous line of sight our NPC's shot at a puppet
+  // reads: the engine's, or the NPC's own sight counted as the engine
+  // counts V's, nothing while it does not see the puppet.
+  public static native func PuppetLineOfSight(engineRead: Bool, engineValue: Float, seen: Bool, since: Float, last: Float, now: Float, cooldown: Float, minimum: Float, rate: Float) -> Float
   // Guest: a proxy's own hit kept: on our V while our V is held in a paired
   // grab (a workspot tagged Grab), which the owner's game cannot play with
   // our puppet.
@@ -206,6 +217,9 @@ public native class TandemCombatRules extends IScriptable {
   // alone, a puppet only by V's capsule (OwnersGrab). Handed to that V's
   // game (NpcShotAt, melee).
   public static native func OnlyTargetsGameLands(effectName: CName, effectTag: CName) -> Bool
+  // Guest: a grab a proxy's own behaviour tree starts is refused; it makes
+  // only the grabs its owner hands it (Shots.reds Grab).
+  public static native func RefusesProxyGrab(proxy: Bool, grab: Bool, handed: Bool) -> Bool
   // The NPC's owner: a boss's grab at a puppet, each tick until decided: 0
   // hand it to that V's game (landed here, or not ours to decide), 1 hold
   // (its sweep may still find the puppet's capsule), 2 drop (it missed).
@@ -214,6 +228,23 @@ public native class TandemCombatRules extends IScriptable {
   // (owner_grab on, the puppet carries V's capsule, fewer than 3 misses in a
   // row).
   public static native func OwnerDecidesGrab(ownerGrabOn: Bool, puppetHasCapsule: Bool, missesInARow: Int32) -> Bool
+  // The NPC's owner: a hit on a remote V's puppet as a boss's pair sees it:
+  // 0 not the pair's, 1 the grab (queued, not sent), 2 a blow of our pair
+  // (sent to that V's game as a hit).
+  public static native func OwnersPairHit(grab: Bool, heldByOurPair: Bool) -> Int32
+  // Guest: a proxy's own hit on our V kept: its paired grab's; of a grab its
+  // owner decided, the grab alone (the blows are the owner's).
+  public static native func KeepsPairBlow(onOurV: Bool, ourVGrabbed: Bool, grabAttack: Bool, ownerDecided: Bool) -> Bool
+  // Guest: a pair's blow its owner sent: held here, at most our V's health
+  // left; the owner's pair holding our puppet but not our V here, nothing.
+  public static native func PairBlow(values: array<Float>, health: Float, heldHere: Bool, ownersPair: Bool) -> array<Float>
+  // Guest: our V out of a boss's pair now: no longer up, the pair its owner
+  // decided over there (its NPC out of its workspot after 1 s), or past 20 s.
+  public static native func LeavesPair(age: Float, up: Bool, ownerDecided: Bool, ownerInWorkspot: Bool) -> Bool
+  // Owner: how our NPC's half of a pair with a puppet ends now: 0 it holds,
+  // 1 our NPC left its workspot, 2 that V down or out, 3 that V left its
+  // half, 4 its half never began (4 s), 5 past 20 s; 2 to 5 take our NPC out.
+  public static native func OwnersPairEnd(age: Float, npcInWorkspot: Bool, victimUp: Bool, victimWasInHalf: Bool, victimInHalf: Bool) -> Int32
   // Guest: a stage of a proxy's own hit run here (0 damage, 1 hit reaction,
   // 2 status effects and returned damage): all for a paired grab's blow;
   // else no damage nor effects, and on our V a reaction only once defended.

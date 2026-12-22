@@ -87,6 +87,8 @@ public class TandemPuppet {
   public let group: CName;
   // Teleports the movement controller asked for (SnapPuppet).
   public let snaps: Int32;
+  // When the body was last put where its player is (SnapPuppet; 0: never).
+  public let snapAt: Float;
   // An arrival from afar (a fast travel, a join, a respawn) is not a pop:
   // hidden as it jumps, faded in at its new place from this time (0: none).
   public let arrivalAt: Float;
@@ -210,6 +212,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_elsewhere: ref<TandemElsewhere>;
   private let m_visibility: ref<TandemVisibility>;
   public let m_travel: ref<TandemTravel>;
+  // A move of our V with a screen over our world (Screens.reds).
+  private let m_screens: ref<TandemScreens>;
   // Time skips, workspots, menus, photo mode (Activities.reds).
   public let m_activities: ref<TandemActivities>;
   // V's first-person-only poses on the others' puppets (Poses.reds).
@@ -231,8 +235,16 @@ public class TandemSystem extends ScriptableSystem {
   // (test) hostile NPCs spawned by "npc hostile", and those made hostile.
   public let m_testNpcs: array<EntityID>;
   public let m_testHostile: array<EntityID>;
+  // (test) each "npc hostile" NPC and puppet made hostile (pairs).
+  public let m_testPairNpc: array<EntityID>;
+  public let m_testPairBody: array<EntityID>;
+  // (test) "npc hostile puppets late": a puppet that comes after the NPC
+  // was set up is left to the reports, as in npcs-shoot-puppet 2026-12-21.
+  public let m_hostileLate: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
+  // Our teleports held while the ground streams in (Landing.reds).
+  private let m_landing: ref<TandemLanding>;
   // The test pilot (Pilot.reds): our V played by tools/pilot.
   public let m_pilot: ref<TandemPilot>;
   private let m_lastHostileReport: Float;
@@ -262,6 +274,14 @@ public class TandemSystem extends ScriptableSystem {
   // last driver's, its damage included).
   public let m_parkedOwners: array<Uint32>;
   private let m_playing: Bool;
+  // Our world standing still in the session while we tick (WatchStill):
+  // how long, in real seconds; the clocks at the last tick (0.0: none yet);
+  // said in the log; the registry's id while told ("": not).
+  private let m_stillFor: Float;
+  private let m_stillReal: Float;
+  private let m_stillWorld: Float;
+  private let m_stillSaid: Bool;
+  private let m_stillId: String;
   // Our look as last sent.
   private let m_sentItems: array<TweakDBID>;
   private let m_sentAppearance: Bool;
@@ -283,6 +303,9 @@ public class TandemSystem extends ScriptableSystem {
   private let m_tickGen: Int32;
   // Ticks so far (TandemPause.Frame: a world paused takes commands there).
   private let m_ticks: Int32;
+  // (test) A command run from the frame while this tick stands still
+  // (Pause.reds TakeCommandWhilePaused): `test query world` says "paused".
+  private let m_commandStill: Bool;
   // (test) "test query health low": the lowest our V's health went since
   // the last "test query health", read every tick once one was asked.
   private let m_healthWatch: Bool;
@@ -371,6 +394,11 @@ public class TandemSystem extends ScriptableSystem {
   public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
     this.Leftovers().Forget();
+    // A join's save asked in this world: its word is that world's.
+    if IsDefined(this.m_joinSave) {
+      this.m_joinSave.Stop();
+      this.m_joinSave = null;
+    }
   }
 
   // Bodies someone sat in that a session left over: each goes once settled
@@ -520,6 +548,12 @@ public class TandemSystem extends ScriptableSystem {
     let body = Equals(player.GetResolvedGenderName(), n"Male") ? 2 : 1;
     TandemNative.Log(s"in game, body \(body)");
     TandemNative.Start(body);
+    // Where our V is, at once: the tick that says it stands still behind the
+    // loading screen, and a host placed nowhere when a guest joins links it
+    // with everyone on a guess (regions.md, "A late joiner": a guest's own
+    // cars held back and removed until the host's first state), as is a
+    // guest placed nowhere for 2 s (sent once welcomed: net_thread.cpp).
+    TandemNative.SendLocalState(player.GetWorldPosition(), player.GetWorldOrientation(), Vector4(0.0, 0.0, 0.0, 0.0), 0, 0);
     this.m_inGame = true;
     this.m_joinSaid = "";
     this.m_hostFailSaid = false;
@@ -527,6 +561,7 @@ public class TandemSystem extends ScriptableSystem {
     // by name, from the session's start: Degraded.reds.)
     this.m_haveLast = false;
     this.m_playing = false;
+    this.StillReset();
     this.m_sentAppearance = false;
     this.m_sentHeld = false;
     this.m_sentSeat = false;
@@ -557,6 +592,8 @@ public class TandemSystem extends ScriptableSystem {
     this.m_visibility.Start(this.GetGameInstance());
     this.m_elsewhere = new TandemElsewhere();
     this.m_elsewhere.Start(this.GetGameInstance());
+    this.m_screens = new TandemScreens();
+    this.m_screens.Start(this.GetGameInstance());
     this.m_travel = new TandemTravel();
     this.m_travel.Start(this.GetGameInstance());
     this.m_activities = new TandemActivities();
@@ -646,6 +683,10 @@ public class TandemSystem extends ScriptableSystem {
     }
     this.m_inGame = false;
     this.m_you = 0u;
+    this.StillReset();
+    if IsDefined(this.m_travel) {
+      this.m_travel.WorldStill("");
+    }
     this.RemoveAllPuppets();
     this.ForgetCarOwners();
     this.EndStreet();
@@ -737,6 +778,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_travel.Stop();
       this.m_travel = null;
     }
+    this.m_screens = null;
     if IsDefined(this.m_activities) {
       this.m_activities.Stop();
       this.m_activities = null;
@@ -914,21 +956,28 @@ public class TandemSystem extends ScriptableSystem {
   // first (progression.md, "The trip home"), the join follows the game's
   // word (JoinAfterSave). True: held for that save.
   private let m_joinSaved: Bool;
+  private let m_joinSave: ref<TandemJoinSave>;
+  private func JoinSave() -> ref<TandemJoinSave> {
+    if !IsDefined(this.m_joinSave) {
+      this.m_joinSave = new TandemJoinSave();
+      this.m_joinSave.Start(this.GetGameInstance());
+    }
+    return this.m_joinSave;
+  }
+
   private func SaveBeforeJoin(kind: Int32, target: String) -> Bool {
     if this.m_joinSaved {
       this.m_joinSaved = false;
       return false;
     }
-    let story = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"TandemStorySystem") as TandemStorySystem;
-    if !IsDefined(story) {
-      return false;
-    }
-    let world = story.HostWorld();
-    return IsDefined(world) && world.SaveThenJoin(kind, target);
+    return this.JoinSave().SaveThenJoin(kind, target, this.Now());
   }
 
   // The save before a join is written (or not): the join now. Without it
-  // the host's world does not apply this session (VRecord.reds).
+  // the host's world does not apply this session (VRecord.reds). The
+  // session's record is told once the join began it (the story side's
+  // record is made anew as a session begins: told before, a story off
+  // since a leave lost the word).
   public func JoinAfterSave(kind: Int32, target: String, saved: Bool) -> Void {
     TandemNative.Log(s"host world: our own world \(saved ? "is saved" : "could not be saved"): joining now");
     this.m_joinSaved = true;
@@ -938,6 +987,11 @@ public class TandemSystem extends ScriptableSystem {
       this.CoopJoin(target);
     }
     this.m_joinSaved = false;
+    let story = TandemStorySystem.Get(this.GetGameInstance());
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    if IsDefined(world) {
+      world.Record().JoinSaved(saved);
+    }
   }
 
   // Join by address's answer (Coop.reds): joined now, directly, and saved
@@ -1261,6 +1315,13 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_elsewhere;
   }
 
+  public func Landing() -> ref<TandemLanding> {
+    if !IsDefined(this.m_landing) {
+      this.m_landing = new TandemLanding();
+    }
+    return this.m_landing;
+  }
+
   public func Visibility() -> ref<TandemVisibility> {
     return this.m_visibility;
   }
@@ -1301,6 +1362,100 @@ public class TandemSystem extends ScriptableSystem {
     return this.m_playing;
   }
 
+  // ---- a world that stands still (docs/architecture/time.md) ----
+
+  private func StillReset() -> Void {
+    if StrLen(this.m_stillId) > 0 {
+      TandemDegraded.Over(this.m_stillId);
+    }
+    this.m_stillFor = 0.0;
+    this.m_stillReal = 0.0;
+    this.m_stillWorld = 0.0;
+    this.m_stillSaid = false;
+    this.m_stillId = "";
+  }
+
+  // Each tick of a session: our world's time not moving while we tick, no
+  // loading screen or menu over it (sessionrules::StillFor). Nothing that
+  // waits for "playing" or for the world starts meanwhile, and nothing said
+  // why (pair-listen-host 2026-12-22: a guest's arrival silent for 90 s):
+  // logged after 5 s, then told to every player through the registry
+  // (`world stopped`: the game's time system stopped it, not a menu;
+  // `world still`: the game says nothing of why), the arrival waiting in
+  // words (Travel.WorldStill); all of it over once it runs again, and what
+  // waited goes on by itself.
+  private func WatchStill() -> Void {
+    let real = this.Now();
+    let world = this.WorldNow();
+    if this.m_stillReal <= 0.0 {
+      this.m_stillReal = real;
+      this.m_stillWorld = world;
+      return;
+    }
+    let realStep = real - this.m_stillReal;
+    let worldStep = world - this.m_stillWorld;
+    this.m_stillReal = real;
+    this.m_stillWorld = world;
+    let before = this.m_stillFor;
+    this.m_stillFor = TandemSessionRules.StillFor(before, realStep, worldStep, this.WorldHeld());
+    let news = TandemSessionRules.StillNews(before, this.m_stillFor);
+    if (news & 4) != 0 {
+      TandemNative.Log(s"world: our world runs again after \(RoundF(before)) s standing still");
+      this.StillReset();
+      if IsDefined(this.m_travel) {
+        this.m_travel.WorldStill("");
+      }
+      return;
+    }
+    let stopped = this.WorldStopped();
+    let why = stopped ? "the game's time system stopped it, not a menu" : "the game says nothing of why";
+    if (news & 1) != 0 {
+      this.m_stillSaid = true;
+      TandemNative.Log(s"world: our world's time stands still for 5 s while we tick, no loading screen or menu over it (\(why); \(this.StillDetail())): what waits for it waits\(this.m_playing ? "" : ", playing not reached")");
+      if IsDefined(this.m_travel) {
+        this.m_travel.WorldStill(why);
+      }
+      // A shop's screen gone from view without its close stops it (Time.reds).
+      TandemTime.GiveBackMenuStop(this.GetGameInstance());
+    }
+    if (news & 2) != 0 {
+      let reason = s"our world's time stood still for 15 s (\(why))";
+      if stopped {
+        TandemDegraded.State("world stopped", reason);
+        this.m_stillId = "world stopped";
+      } else {
+        TandemDegraded.State("world still", reason);
+        this.m_stillId = "world still";
+      }
+    }
+    // The arrival waits in words before "playing" too (Travel.Tick runs once
+    // playing).
+    if this.m_stillSaid && !this.m_playing && IsDefined(this.m_travel) {
+      this.m_travel.StillTick(real, this.m_you);
+    }
+  }
+
+  // A pause menu (ours or a partner's, Pause.reds) or another menu over the
+  // world: it stands still as it should.
+  private func WorldHeld() -> Bool {
+    let handler = GameInstance.GetSystemRequestsHandler();
+    return (IsDefined(handler) && handler.IsGamePaused()) || TandemDialogue.MenuOpen(this.GetGameInstance());
+  }
+
+  // The game's time system paused, or its time slowed to nothing.
+  private func WorldStopped() -> Bool {
+    let time = GameInstance.GetTimeSystem(this.GetGameInstance());
+    return time.IsPausedState() || (time.IsTimeDilationActive() && time.GetActiveTimeDilation() < 0.05);
+  }
+
+  // For the log: the time system's state and our V's scene tier.
+  private func StillDetail() -> String {
+    let time = GameInstance.GetTimeSystem(this.GetGameInstance());
+    let player = GetPlayer(this.GetGameInstance());
+    let tier = IsDefined(player) ? PlayerPuppet.GetSceneTier(player) : -1;
+    return s"time paused \(time.IsPausedState()), dilation \(time.IsTimeDilationActive() ? FloatToStringPrec(time.GetActiveTimeDilation(), 3) : "none"), scene tier \(tier)";
+  }
+
   // The remote players who have a puppet here.
   public func PuppetPlayers() -> array<Uint32> {
     let out: array<Uint32>;
@@ -1313,6 +1468,10 @@ public class TandemSystem extends ScriptableSystem {
   // Fast travel together and regroup (Travel.reds).
   public func Travel() -> ref<TandemTravel> {
     return this.m_travel;
+  }
+
+  public func Screens() -> ref<TandemScreens> {
+    return this.m_screens;
   }
 
   public func Presence() -> ref<TandemPresenceSync> {
@@ -1468,6 +1627,8 @@ public class TandemSystem extends ScriptableSystem {
         this.m_traffic.DropMounts();
       }
       this.HandleCommand();
+      // A join waiting for the save of our own world (HostWorld.reds).
+      this.JoinSave().Tick(this, this.Now());
       // (test) The settle watch solo too (TestReset.reds): a teleport after
       // a coop leave, or the partner's, waited for its line in vain
       // (devices-barrel-record, 2026-11-29); and the solo reset's way out
@@ -1475,6 +1636,7 @@ public class TandemSystem extends ScriptableSystem {
       if IsDefined(this.m_testReset) {
         this.m_testReset.Tick(this.Now());
       }
+      this.Landing().CheckFall(this.GetGameInstance(), this.Now());
       // A breach held for a host that is no longer there is the game's own.
       TandemBreach.Tick(this.GetGameInstance(), this.Now(), 0u);
       if IsDefined(this.m_saves) {
@@ -1514,6 +1676,7 @@ public class TandemSystem extends ScriptableSystem {
         this.m_pause.SetReady();
       }
     }
+    this.WatchStill();
     // Each section's cost (plugin/src/perf.hpp kTickSections: the same order).
     TandemNative.PerfMark(0);
     this.SampleLocal();
@@ -1687,6 +1850,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(17);
     this.TickAttitudes();
+    TandemThreats.Renewed(this.GetGameInstance());
     TandemNative.PerfMark(18);
     this.ProcessLeaving();
     TandemNative.PerfMark(19);
@@ -1698,16 +1862,20 @@ public class TandemSystem extends ScriptableSystem {
     // What started to run on a lesser path since the last tick, ours and the
     // others': on screen (Degraded.reds; it may leave the session, as a
     // command below may).
-    if this.m_playing {
+    // (And while our world stands still, playing or not: that it does is
+    // among them, WatchStill.)
+    if this.m_playing || StrLen(this.m_stillId) > 0 {
       TandemDegradedSay.Tick(this.GetGameInstance(), this);
     }
     this.HandleCommand();
+    this.JoinSave().Tick(this, this.Now());
     if this.PilotOn() {
       this.m_pilot.Tick();
     }
     if IsDefined(this.m_testReset) {
       this.m_testReset.Tick(this.Now());
     }
+    this.Landing().CheckFall(this.GetGameInstance(), this.Now());
     if IsDefined(this.m_probe) {
       this.m_probe.Tick();
     }
@@ -1759,8 +1927,26 @@ public class TandemSystem extends ScriptableSystem {
     this.m_testReset.Arm(this.GetGameInstance(), this.Now());
   }
 
+  // (test) The settle watch, and the teleport's spot held while the ground
+  // streams in (Landing.reds).
+  public func ArmSettleAt(to: Vector4) -> Void {
+    this.ArmSettle();
+    this.Landing().GuardSpot(to, "the teleport command", this.Now(), false, 0u);
+  }
+
   public func Ticks() -> Int32 {
     return this.m_ticks;
+  }
+
+  // (test) A command while this tick stands still (Pause.reds).
+  public func RunCommandStill(command: String) -> Void {
+    this.m_commandStill = true;
+    this.RunCommand(command);
+    this.m_commandStill = false;
+  }
+
+  public func CommandStill() -> Bool {
+    return this.m_commandStill;
   }
 
   // Also from the pause menu (Coop.reds), which takes the commands while the
@@ -1864,7 +2050,7 @@ public class TandemSystem extends ScriptableSystem {
         }
       }
       // A test's move: not offered to the others (Travel.reds WatchJump).
-      TandemTravel.ExpectMove(this.GetGameInstance());
+      TandemTravel.ExpectMove(this.GetGameInstance(), to);
       // Looking level, as fast travel does before its teleport: a test that
       // asks what V looks at (props look) must not see the pitch the last
       // scene left (the ground, the sky).
@@ -1872,7 +2058,7 @@ public class TandemSystem extends ScriptableSystem {
       mover.GetFPPCameraComponent().ResetPitch();
       GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(mover, to, TandemYawAngles(yaw));
       TandemNative.Log(s"teleport: (\(to.X), \(to.Y), \(to.Z)) yaw \(yaw)");
-      this.ArmSettle();
+      this.ArmSettleAt(to);
     } else if !TandemRideCommands.MoreCommand(this, command) && !TandemPartyCommands.Command(this, command) {
       TandemNative.Log(s"unknown command: \(command)");
     }
@@ -1881,8 +2067,12 @@ public class TandemSystem extends ScriptableSystem {
   // Commands that make sense without a session.
   private static func SoloCommand(command: String) -> Bool {
     // story world: our own world's facts, read solo too (after the trip
-    // home: hostworld-leave). test reload: our save loaded again.
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "test reload") || TandemSystem.RecordCommand(command);
+    // home: hostworld-leave). story activities, story activity …: our map's
+    // NCPD pins, read (or tracked) solo too (after the trip home:
+    // own-hustle-home). story own …: our own content's ledger and its test
+    // reward, solo too (the reward earned in co-op is not paid again after
+    // the trip home: own-hustle-home). test reload: our save loaded again.
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || TandemSystem.RecordCommand(command);
   }
 
   // recorder_full, solo (RecordSolo.reds): the commands that make what it
@@ -2150,6 +2340,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     ArrayClear(this.m_testNpcs);
     ArrayClear(this.m_testHostile);
+    ArrayClear(this.m_testPairNpc);
+    ArrayClear(this.m_testPairBody);
+    this.m_hostileLate = false;
     this.m_hostileReports = 0;
     for test in this.m_proxyTests {
       TandemEntities.Delete(test.id);
@@ -2732,6 +2925,13 @@ public class TandemSystem extends ScriptableSystem {
           this.m_you = event.player;
           if IsDefined(this.m_revive) {
             this.m_revive.InSession();
+          }
+          // What each says once a session, said again in this one.
+          if IsDefined(this.m_npcs) {
+            this.m_npcs.SessionStarted();
+          }
+          if IsDefined(this.m_time) {
+            this.m_time.SessionStarted();
           }
           this.m_sessionAt = this.Now();
           this.m_codeShown = "";
@@ -3363,7 +3563,7 @@ public class TandemSystem extends ScriptableSystem {
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
           if IsDefined(body) {
-            towards += s" player \(puppet.player): attitude \(EnumInt(GameObject.GetAttitudeBetween(npc, body))), detection \(npc.GetSensesComponent().GetDetection(body.GetEntityID())), visible \(npc.GetSensesComponent().IsAgentVisible(body)), its visible object on \(TandemThreats.SeenObjectOn(body))";
+            towards += s" player \(puppet.player): attitude \(EnumInt(GameObject.GetAttitudeBetween(npc, body))), detection \(npc.GetSensesComponent().GetDetection(body.GetEntityID())), visible \(npc.GetSensesComponent().IsAgentVisible(body)), \(TandemThreats.SeenObjectLine(body)), \(TandemThreats.SightLine(npc, body)), \(TandemThreats.ThreatLine(npc, body)), \(this.Now() - puppet.seenAt) s since it appeared, \(puppet.snapAt > 0.0 ? this.Now() - puppet.snapAt : -1.0) s since it jumped";
           }
         }
         let target = FromVariant<wref<GameObject>>(npc.GetAIControllerComponent().GetBehaviorArgument(n"CombatTarget"));
@@ -3394,6 +3594,7 @@ public class TandemSystem extends ScriptableSystem {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
           if IsDefined(body) {
             GameObject.ChangeAttitudeToHostile(npc, body);
+            GameObject.ChangeAttitudeToHostile(body, npc);
             TargetTrackingExtension.InjectThreat(npc, body);
             if IsDefined(tracker) {
               let known: TrackedLocation; // assigned on every path: read only after ThreatFromEntity fills it
@@ -3436,17 +3637,46 @@ public class TandemSystem extends ScriptableSystem {
         let groups = s"npc \(NameToString(agent.GetAttitudeGroup())), V \(NameToString(player.GetAttitudeAgent().GetAttitudeGroup()))";
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
-          if IsDefined(body) {
-            agent.SetAttitudeTowards(body.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
-            body.GetAttitudeAgent().SetAttitudeTowards(agent, EAIAttitude.AIA_Hostile);
-            // Their V is its threat, not ours: does it fight a puppet?
-            TargetTrackingExtension.InjectThreat(npc, body);
+          if IsDefined(body) && this.HostileToPuppet(npc, body) {
             groups += s", player \(puppet.player) \(NameToString(body.GetAttitudeAgent().GetAttitudeGroup()))";
           }
         }
         TandemNative.Log(s"npc hostile: now hostile (attitude groups: \(groups))");
+      } else if IsDefined(npc) && !this.m_hostileLate {
+        // A puppet that came after the NPC was made hostile: as at the
+        // spawn. The mock joined 0.2 s after it (npcs-shoot-puppet
+        // 2026-12-21): only the reports turned the NPC on it, 5 s later
+        // ("… late" keeps that order: npcs-shoot-puppet-late).
+        for puppet in this.m_puppets {
+          let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+          if IsDefined(body) && this.HostileToPuppet(npc, body) {
+            TandemNative.Log(s"npc hostile: player \(puppet.player)'s puppet came after the spawn: made hostile as at the spawn");
+          }
+        }
       }
     }
+  }
+
+  // (test) an "npc hostile" NPC and a puppet, once per pair: hostile to
+  // each other (one call sets the pair both ways, research npcs.md §13.17,
+  // read from the code: the second call keeps it so if not), the puppet a
+  // threat of the NPC's. True when first made.
+  private func HostileToPuppet(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> Bool {
+    let i = 0;
+    while i < ArraySize(this.m_testPairNpc) {
+      if this.m_testPairNpc[i] == npc.GetEntityID() && this.m_testPairBody[i] == body.GetEntityID() {
+        return false;
+      }
+      i += 1;
+    }
+    ArrayPush(this.m_testPairNpc, npc.GetEntityID());
+    ArrayPush(this.m_testPairBody, body.GetEntityID());
+    let agent = npc.GetAttitudeAgent();
+    agent.SetAttitudeTowards(body.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+    body.GetAttitudeAgent().SetAttitudeTowards(agent, EAIAttitude.AIA_Hostile);
+    // Their V is its threat, not ours: does it fight a puppet?
+    TargetTrackingExtension.InjectThreat(npc, body);
+    return true;
   }
 
   private func TickProxyTests() -> Void {

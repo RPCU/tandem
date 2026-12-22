@@ -1,6 +1,6 @@
 # As host: our V goes down as if 3 m under water (a test depth: deep water's rule as for real water): out at once, nobody revives it there, and it gets up at the nearest ripperdoc its map shows through the fast travel's loading screen
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-11-22 (sweep)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20

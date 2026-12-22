@@ -1,5 +1,6 @@
 # As host: our seat's restrictions in a quest's ride (NoDriving, VehicleBlockExit) make our moment and are never put on a guest
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Not run in game (written offline 2026-12-13: docs/architecture/story-audit.md, finding 1).
 # `story restrict on REC` stands in for a quest's restriction node, as in
 # story-restrict-host. A guest following the host's ride in a car of its
@@ -17,7 +18,7 @@ expect 'story: restrictions: host moment true' 5
 expect 'spectate: our V is in a scripted moment \(reasons 2:' 5
 # A rule on the place beside them is shared alone.
 cmd story restrict on GameplayRestriction.NoJump
-expect 'story: our restrictions for the guests \(tier [0-9]+\): GameplayRestriction.NoJump$' 5
+expect 'story: our restrictions for the guests \(tier [0-9]+\): GameplayRestriction.NoJump[[:space:]]*$' 5
 expect_peer 'story restrictions: 1 on player 1' 5
 cmd story restrict off GameplayRestriction.NoJump
 cmd story restrict off GameplayRestriction.VehicleBlockExit

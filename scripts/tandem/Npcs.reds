@@ -111,6 +111,22 @@ public class TandemNpcProxy {
   // non-lethal hit: its body lies there, still to be hit).
   public let poise: Float;
   public let down: Bool;
+  // Its owner's cuts (NpcWound), in order: part + 8 * wound, + 64 while
+  // the cut is still to be our hit's request (its sound, our perk); when
+  // and where the last came; how many of them its present body has had
+  // (TandemOutcomes.ShowWounds: a body made after them gets them too).
+  public let wounds: array<Int32>;
+  public let woundAt: Float;
+  public let woundPosition: Vector4;
+  public let woundsShown: Int32;
+  // Its owner's NPC died before its body came (Die): the death owed to the
+  // body when it comes (Ready), by whom, with or without its pool.
+  public let deathOwed: Bool;
+  public let deathKiller: Uint32;
+  public let deathPool: Bool;
+  // Its cuts put on again once its ragdoll was laid with more bodies than
+  // its owner's (TandemOutcomes.Recut).
+  public let recut: Bool;
   // Its owner's word on its attitude to each V as last applied
   // (TandemAttitudes.Mirror; npcs::AttitudeMask's form), once there is one.
   public let attitudes: Int32;
@@ -338,9 +354,15 @@ public class TandemNpcs {
   // Our player id in the session, and the game time (Tick).
   private let m_you: Uint32;
   private let m_now: Float;
-  // The attack records other games named that ours lacks, each logged once
-  // a session (Combat.reds AttackRecord).
+  // The body whose melee hit last landed on our V, and when (LastMeleeBy).
+  private let m_meleeBy: EntityID;
+  private let m_meleeAt: Float;
+  // The attack records other games named that ours lacks and what stood in
+  // for each (pairs, one index), each logged once a session (Combat.reds
+  // AttackRecord; SessionStarted clears them). One record has two stand-ins
+  // (a shove, a bullet): "none" from a melee hit hid the bullet's line.
   private let m_standIns: array<TweakDBID>;
+  private let m_standInsBy: array<TweakDBID>;
   // Guest: the host's NPCs' melee hits on our V waiting for their proxy to
   // be drawn landing them (TandemFight.MeleeHold): the hit, its armour
   // penetration, when it runs.
@@ -486,6 +508,13 @@ public class TandemNpcs {
 
   public static func NearInterval() -> Float {
     return TandemNpcRules.NearInterval();
+  }
+
+  // A session started: each stand-in is said again in it (its fallback is
+  // the session's, read at its end and by the other players).
+  public func SessionStarted() -> Void {
+    ArrayClear(this.m_standIns);
+    ArrayClear(this.m_standInsBy);
   }
 
   public func Start(game: GameInstance) -> Void {
@@ -683,9 +712,20 @@ public class TandemNpcs {
     }
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let id = Cast<StatsObjectID>(v.GetEntityID());
+    this.m_meleeBy = attacker.GetEntityID();
+    this.m_meleeAt = this.m_now;
     let angle = Vector4.GetAngleBetween(attacker.GetWorldForward(), v.GetWorldForward());
     let away = Vector4.Distance(attacker.GetWorldPosition(), v.GetWorldPosition());
     TandemNative.LogDebug(s"npcs: npc \(TandemCombat.ProxyNpc(this.m_game, attacker))'s melee hit lands on our V: blocking \(stats.GetStatValue(id, gamedataStatType.IsBlocking)), parrying \(stats.GetStatValue(id, gamedataStatType.IsDeflecting)), facing \(angle) degrees from its proxy's (defended above 135), the proxy \(away) m off");
+  }
+
+  // The body whose melee hit last landed on our V (NoteMeleeLanding), if
+  // within `seconds` (the test pilot's `target attacker`).
+  public func LastMeleeBy(seconds: Float) -> EntityID {
+    if !EntityID.IsDefined(this.m_meleeBy) || this.m_now - this.m_meleeAt > seconds {
+      return EntityID.FromHash(0ul);
+    }
+    return this.m_meleeBy;
   }
 
   // Guest: the host's NPCs' hits on our V queued in our damage system
@@ -706,10 +746,18 @@ public class TandemNpcs {
   }
 
   public func NoteStandIn(attack: TweakDBID, standIn: TweakDBID) -> Void {
-    if ArrayContains(this.m_standIns, attack) || ArraySize(this.m_standIns) >= 64 {
+    let i = 0;
+    while i < ArraySize(this.m_standIns) {
+      if this.m_standIns[i] == attack && this.m_standInsBy[i] == standIn {
+        return;
+      }
+      i += 1;
+    }
+    if ArraySize(this.m_standIns) >= 64 {
       return;
     }
     ArrayPush(this.m_standIns, attack);
+    ArrayPush(this.m_standInsBy, standIn);
     TandemNative.Log(s"combat: attack \(TandemNames.Of(attack)) unknown here, stood in by \(TandemNames.Of(standIn)) (its damage: at most the sender's)");
     // A hit that names no attack (the mock player's) has nothing to stand
     // in for; a record this game lacks (a mod's) is the fallback.
@@ -2047,7 +2095,7 @@ public class TandemNpcs {
       // under one placed id broke the protocol, the referee's ids.reused,
       // coop-arrive 2026-11-29).
       let placed = TandemPlaced.IdOf(npc);
-      if EntityID.IsDefined(placed) && this.PlacedTaken(placed) {
+      if EntityID.IsDefined(placed) && this.PlacedTaken(known.npc, placed) {
         TandemDegraded.Fallback("placed entry shared", s"npc \(known.npc): placed \(EntityID.ToDebugString(placed)) is another NPC of ours already (one community entry): shared as an ordinary NPC");
       } else if EntityID.IsDefined(placed) {
         known.placed = placed;
@@ -2062,14 +2110,17 @@ public class TandemNpcs {
     return null;
   }
 
-  // A placed id one of our NPCs carries already.
-  private func PlacedTaken(placed: EntityID) -> Bool {
+  // A placed id one of our NPCs carries already, or another NPC still
+  // shared that our game announced, whoever runs it now (one handed over
+  // keeps it: seat-moves, 2026-12-22, npc 570 handed over and npc 582 named
+  // after it; core regions::PlacedHolder).
+  private func PlacedTaken(npc: Uint32, placed: EntityID) -> Bool {
     for known in this.m_known {
       if known.placed == placed {
         return true;
       }
     }
-    return false;
+    return TandemRegions.PlacedTaken(npc, placed);
   }
 
   // One we run, in this round's states (room left): its place, what it has
@@ -2104,6 +2155,9 @@ public class TandemNpcs {
     }
     this.Notice(known.npc, npc, watched, mask);
     this.KeepSight(npc, known, watched, player);
+    // Whether it sees each puppet, for its shots at them (the engine keeps
+    // no line of sight to a puppet out of cover: research §13.440).
+    TandemShots.Look(npc, watched, this.m_you);
     TandemAttitudes.Say(this.m_now, npc, known, watched);
     if sampling {
       this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle));
@@ -2222,10 +2276,12 @@ public class TandemNpcs {
     if IsDefined(this.m_bosses) {
       this.m_bosses.DeathTold(known.npc);
     }
-    // A guest's kill we helped with: our share of the skill XP is
-    // paid as a guest's is (Die), and does not stay queued in our
-    // save (the game only pays it on our own kill).
-    if killer != this.m_you {
+    // A guest's kill we helped with, or ours the game named nobody for:
+    // our share of the skill XP is paid as a guest's is (Die), and does not
+    // stay queued in our save (the game only pays it on a kill it names
+    // our V for).
+    let named = body.GetKiller() as GameObject;
+    if killer != this.m_you || !IsDefined(named) || named != player {
       this.PayAssist(player, known.id);
     }
     // Its quest and important items reach the guests' corpses (Loot.reds).
@@ -2623,10 +2679,8 @@ public class TandemNpcs {
     return mask;
   }
 
-  // The player whose hit killed it: the game's killer when it is a V, else
-  // the last guest who hit it in the last three seconds, else none.
   // Host: a player acted on this NPC (Takedowns.reds): its killer if it
-  // dies within three seconds and the game names none.
+  // dies within KillerOf's time and the game names no V.
   public func NoteActor(npc: Uint32, player: Uint32) -> Void {
     let known = this.FindNpc(npc);
     if IsDefined(known) {
@@ -2635,35 +2689,27 @@ public class TandemNpcs {
     }
   }
 
+  // The player whose hit killed it (npcs::KillerOf): the V the game names
+  // (a guest whose hit came after our V's when it names ours), else the
+  // latest hit of the last 8 s, a guest's or our V's, else none.
   private func KillerOf(body: ref<ScriptedPuppet>, known: ref<TandemNpcKnown>, player: ref<GameObject>) -> Uint32 {
     let killer = body.GetKiller() as GameObject;
-    if IsDefined(killer) {
-      if killer == player {
-        // The game names our V for deaths it cannot place (a guest's
-        // takedown or strike finished it): a guest's hit after our V's last
-        // one is the kill.
-        if known.lastHitBy != 0u && this.m_now - known.lastHitAt < 8.0 && known.lastHitAt > known.lastOwnHitAt {
-          return known.lastHitBy;
-        }
-        return this.m_you;
-      }
+    let ours = IsDefined(killer) && killer == player;
+    let named = 0u;
+    if IsDefined(killer) && !ours {
       let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
-      let who = IsDefined(system) ? system.PlayerOfPuppet(killer.GetEntityID()) : 0u;
-      if who != 0u {
-        return who;
-      }
+      named = IsDefined(system) ? system.PlayerOfPuppet(killer.GetEntityID()) : 0u;
     }
-    return known.lastHitBy != 0u && this.m_now - known.lastHitAt < 8.0 ? known.lastHitBy : 0u;
+    let ownAgo = known.lastOwnHitAt > 0.0 ? this.m_now - known.lastOwnHitAt : -1.0;
+    return TandemNpcRules.KillerOf(named, ours, this.m_you, known.lastHitBy, this.m_now - known.lastHitAt, ownAgo);
   }
 
   // The player whose hit left it defeated (vanilla names a killer only on a
   // death, NPCPuppet.OnDeath): the latest hit of the last 8 s, a guest's
   // or our V's, as KillerOf; 0 when none (a car, a fall).
   private func DefeatedBy(known: ref<TandemNpcKnown>) -> Uint32 {
-    if known.lastHitBy != 0u && this.m_now - known.lastHitAt < 8.0 && known.lastHitAt > known.lastOwnHitAt {
-      return known.lastHitBy;
-    }
-    return known.lastOwnHitAt > 0.0 && this.m_now - known.lastOwnHitAt < 8.0 ? this.m_you : 0u;
+    let ownAgo = known.lastOwnHitAt > 0.0 ? this.m_now - known.lastOwnHitAt : -1.0;
+    return TandemNpcRules.KillerOf(0u, false, this.m_you, known.lastHitBy, this.m_now - known.lastHitAt, ownAgo);
   }
 
   // The defeat's reward is its player's game's: vanilla pays a defeat's
@@ -2982,11 +3028,10 @@ public class TandemNpcs {
       this.m_scaling.Proxy(proxy.npc, npc);
       this.ApplyHealth(proxy);
       this.ApplyPoise(proxy);
+      // Its owner's cuts made before this body was (a late body, a new one).
+      TandemOutcomes.ShowWoundsOf(this.m_game, proxy, this, now);
     }
-    // A new body for one knocked out on its owner's game (Rebody): laid
-    // down as KnockOut lays one, no controller of ours on it.
-    if IsDefined(npc) && proxy.down {
-      this.LayDown(proxy, npc, now);
+    if this.LiesDown(proxy, npc, now) {
       return;
     }
     // The controller once its body has had two seconds to load.
@@ -3002,6 +3047,35 @@ public class TandemNpcs {
       }
       this.Attach(proxy, npc, now);
     }
+  }
+
+  // A proxy's body that lies down (true: no controller of ours on it). A
+  // new body for one knocked out on its owner's game (Rebody) is laid down
+  // as KnockOut lays one. A dead proxy's body is a corpse: one that came
+  // after its death (Die) dies now (corpse-rest 2026-12-21: such a body
+  // stood under our controller, unkilled, no pool, until its lay ragdolled
+  // it). It dies once attached: DynamicEntitySystem.GetEntity hands out a
+  // body still short of its attach (research engine/vehicles.md §13.417,
+  // "Entity attach"), which FindEntityByID does not find yet: its pool,
+  // queued then, was dropped as gone (corpse-rest 2026-12-21).
+  private func LiesDown(proxy: ref<TandemNpcProxy>, npc: ref<ScriptedPuppet>, now: Float) -> Bool {
+    if !IsDefined(npc) || (!proxy.dead && !proxy.down) {
+      return false;
+    }
+    if !proxy.dead {
+      this.LayDown(proxy, npc, now);
+      return true;
+    }
+    if proxy.deathOwed && !npc.IsAttached() {
+      return true;
+    }
+    proxy.ready = true;
+    if proxy.deathOwed {
+      proxy.deathOwed = false;
+      this.DieHere(proxy, npc, proxy.deathKiller, proxy.deathPool);
+      TandemNative.Log(s"npcs: proxy \(proxy.npc)'s body came after its death: it dies now");
+    }
+    return true;
   }
 
   // Our controller on a proxy's body, once it has a puppet slot (SlotFor).
@@ -3705,6 +3779,10 @@ public class TandemNpcs {
     return ArraySize(npcs);
   }
 
+  public func ProxyOf(npc: Uint32) -> ref<TandemNpcProxy> {
+    return this.FindProxy(npc);
+  }
+
   private func FindProxy(npc: Uint32) -> ref<TandemNpcProxy> {
     for proxy in this.m_proxies {
       if proxy.npc == npc {
@@ -3897,24 +3975,14 @@ public class TandemNpcs {
     // entity (final.reds 21851-21871, 45336-45346).
     let ours = killer != 0u && killer == this.m_you;
     if IsDefined(body) {
-      // Its blood pool waits for its lay (Corpses.reds): under the body
-      // where its owner's lies, when its owner's has one.
-      TandemCorpses.Bleeds(this.m_game, npc, body, pool);
-      // Paid already for its defeat (maybe on another body): the kill's
-      // RewardKiller finds its bounty awarded, as on its owner's game.
-      let paid = body as NPCPuppet;
-      if proxy.rewarded && IsDefined(paid) {
-        paid.SetBountyAwarded(true);
-      }
-      body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
-      // Its death animation or ragdoll is the host's NPC's (a brain-off
-      // body plays none of its own: HitReactions.reds).
-      let reactions = TandemReactionsSync.Of(this.m_game);
-      if IsDefined(reactions) {
-        reactions.Died(npc);
-      }
-      // Its loot is ours to roll, as any corpse's (Loot.reds).
-      TandemLoot.Corpse(this.m_game, proxy.id);
+      this.DieHere(proxy, body, killer, pool);
+    } else {
+      // Its body not here yet (still spawning): it dies when it comes
+      // (Ready), its pool, cuts and loot with it.
+      proxy.deathOwed = true;
+      proxy.deathKiller = killer;
+      proxy.deathPool = pool;
+      TandemNative.Log(s"npcs: proxy \(npc) died before its body came: it dies when it does");
     }
     // Someone else's kill we helped with: our share is paid too (a co-op
     // choice, coop-perks.md §2.4), and the queue does not keep it forever.
@@ -3930,8 +3998,44 @@ public class TandemNpcs {
     }
   }
 
+  // A proxy's death on its body (Die; Ready for a body that came after
+  // it): the game's own death, its owner's death reaction, pool and cuts,
+  // its loot.
+  private func DieHere(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, killer: Uint32, pool: Bool) -> Void {
+    let npc = proxy.npc;
+    let ours = killer != 0u && killer == this.m_you;
+    // Its blood pool waits for its lay (Corpses.reds): under the body
+    // where its owner's lies, when its owner's has one.
+    TandemCorpses.Bleeds(this.m_game, npc, body, pool);
+    // Paid already for its defeat (maybe on another body): the kill's
+    // RewardKiller finds its bounty awarded, as on its owner's game.
+    let paid = body as NPCPuppet;
+    if proxy.rewarded && IsDefined(paid) {
+      paid.SetBountyAwarded(true);
+    }
+    body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
+    // Its owner's cut waiting for this death, in the frame of its Kill as
+    // on its owner's game (TandemOutcomes.ShowWounds).
+    let outcomes = TandemOutcomes.Of(this.m_game);
+    if IsDefined(outcomes) {
+      outcomes.ShowWounds(proxy, this, this.m_now);
+    }
+    // Its death animation or ragdoll is the host's NPC's (a brain-off
+    // body plays none of its own: HitReactions.reds).
+    let reactions = TandemReactionsSync.Of(this.m_game);
+    if IsDefined(reactions) {
+      reactions.Died(npc);
+    }
+    // Its loot is ours to roll, as any corpse's (Loot.reds).
+    TandemLoot.Corpse(this.m_game, proxy.id);
+  }
+
   // (test) The nearest live proxy to a point that V may hit (the game
-  // ignores hits on friendly NPCs: FriendlyFireIgnored).
+  // ignores hits on friendly NPCs: FriendlyFireIgnored). One another game
+  // announced comes before one of ours it runs now: an NPC of ours its V's
+  // region took over (regions.md, kKeep and kTake) stood nearer than the
+  // partner's own, and the strike meant for those went to it
+  // (regions-meet, regions-npc-fight 2026-12-21).
   public func NearestProxy(at: Vector4) -> ref<ScriptedPuppet> {
     return this.NearestOf(at, false);
   }
@@ -3952,7 +4056,8 @@ public class TandemNpcs {
       let npc = this.ProxyBody(proxy.id) as ScriptedPuppet;
       if !proxy.dead && !(standing && proxy.down) && IsDefined(npc) && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Friendly) {
         let civilian = standing && (npc.IsCharacterCivilian() || npc.IsCrowd());
-        let distance = Vector4.Distance(npc.GetWorldPosition(), at) + (civilian ? 10000.0 : 0.0);
+        let ours = TandemRegions.Announcer(proxy.npc) == TandemNative.You();
+        let distance = Vector4.Distance(npc.GetWorldPosition(), at) + (civilian ? 10000.0 : 0.0) + (ours ? 5000.0 : 0.0);
         if distance < bestDistance {
           bestDistance = distance;
           best = npc;
@@ -4343,11 +4448,15 @@ public class TandemNpcs {
     proxy.ready = false;
     proxy.seenAt = 0.0;
     proxy.dead = false;
+    proxy.deathOwed = false;
     proxy.down = down;
     proxy.limp = false;
     proxy.downHereAt = 0.0;
     proxy.laidAt = 0.0;
     proxy.layTries = 0;
+    // Its owner's cuts again on the new body, once it is there (Ready).
+    proxy.woundsShown = 0;
+    proxy.recut = false;
     // A new body: our level, health and defence modifiers went with the old
     // one.
     proxy.levelMod = null;

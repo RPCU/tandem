@@ -35,17 +35,21 @@ bool Endpoint::SendPropStates(proto::PropStates states) {
   // The host's own word goes through its arbitration as a guest's does.
   if (IsHost())
     return OnPropStates(std::move(states), std::nullopt, nullptr);
-  // A prop another game speaks for is that game's to say; without our area,
-  // only one its owner's world has no body of (a refused push, OnHostProps)
-  // is ours to say.
+  // A prop another game speaks for is that game's to say. Ours to finish
+  // while we speak for it, even once our area went to another game (as our
+  // rest, and the host's arbitration): dropped, its motion went silent
+  // halfway, the other games let their copies go to their own physics 2 s
+  // later, and its rest, past our word, was refused too. A new one needs our
+  // area, or its owner's world having no body of it (a refused push,
+  // OnHostProps).
   const auto now = net::NowUs();
   const bool area = OwnsArea();
   std::erase_if(states.props, [&](const proto::PropEntry &prop) {
     const props::Key key{prop.entity, prop.part};
-    if (!area && !m_propsGiven.contains(key))
-      return true;
     const auto speaker = m_propSpeakers.Of(key, now);
-    return speaker && *speaker != m_you;
+    if (speaker)
+      return *speaker != m_you;
+    return !area && !m_propsGiven.contains(key);
   });
   if (states.props.empty())
     return false;
@@ -121,8 +125,13 @@ bool Endpoint::OnPropStates(proto::PropStates states, std::optional<net::PeerId>
   m_propSpeakers.Expire(now);
   const auto before = states.props.size();
   std::erase_if(states.props, [&](const proto::PropEntry &prop) {
-    return !Finite(prop.position) ||
-           !m_propSpeakers.Claim({prop.entity, prop.part}, player, now, ownsArea);
+    if (!Finite(prop.position))
+      return true;
+    const auto claimed = m_propSpeakers.Try({prop.entity, prop.part}, player, now, ownsArea);
+    if (claimed != props::Claimed::Taken && player != m_you)
+      ++(claimed == props::Claimed::Other ? m_propWordsRefused.statesOther
+                                          : m_propWordsRefused.statesArea);
+    return claimed != props::Claimed::Taken;
   });
   m_propsRefused += before - states.props.size();
   if (states.props.empty())
@@ -137,9 +146,17 @@ bool Endpoint::OnPropStates(proto::PropStates states, std::optional<net::PeerId>
 void Endpoint::OnPropRest(proto::PropRest rest, std::vector<SessionEvent> *out) {
   const auto now = net::NowUs();
   const auto player = rest.owner;
-  if (!Finite(rest.position) || !Finite(rest.orientation) ||
-      !m_propSpeakers.Claim({rest.entity, rest.part}, player, now, AreaOwner(player) == player)) {
+  if (!Finite(rest.position) || !Finite(rest.orientation)) {
     ++m_propsRefused;
+    return;
+  }
+  const auto claimed =
+      m_propSpeakers.Try({rest.entity, rest.part}, player, now, AreaOwner(player) == player);
+  if (claimed != props::Claimed::Taken) {
+    ++m_propsRefused;
+    if (player != m_you)
+      ++(claimed == props::Claimed::Other ? m_propWordsRefused.restsOther
+                                          : m_propWordsRefused.restsArea);
     return;
   }
   const bool known = m_propRecord.Knows({rest.entity, rest.part});
@@ -147,6 +164,8 @@ void Endpoint::OnPropRest(proto::PropRest rest, std::vector<SessionEvent> *out) 
     // The same rest again, or a new prop past a full record.
     if (!known)
       ++m_propsRefused;
+    else if (player != m_you)
+      ++m_propWordsRefused.restsSame;
     return;
   }
   // To everyone, its teller too (for its record): one away from it puts the

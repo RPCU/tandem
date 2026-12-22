@@ -1,3 +1,4 @@
+#include "tandem/regions.hpp"
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
@@ -43,6 +44,26 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
   return !away && !owns && body && !seated && !taken && (flags & 1) != 0;
 }
 
+bool Paired(bool owns, float apart, bool claimed) {
+  return !owns && !claimed && apart >= 0.f && apart <= kPairMetres;
+}
+
+static_assert(kHeirMetres == regions::kKeep, "an heir is a player that would keep it");
+
+std::int32_t StreamedHeir(std::span<const float> distances) {
+  std::int32_t best = -1;
+  for (std::size_t i = 0; i < distances.size(); ++i) {
+    const float d = distances[i];
+    if (d >= 0.f && d <= kHeirMetres && (best < 0 || d < distances[static_cast<std::size_t>(best)]))
+      best = static_cast<std::int32_t>(i);
+  }
+  return best;
+}
+
+bool AdoptsOwn(float apart, bool claimed, bool parked) {
+  return parked && !claimed && apart >= 0.f && apart <= kPairMetres;
+}
+
 Ours OursStep(bool body, bool away, bool taken, float nearest, float reach) {
   if (!body || !KeepsShared(away, taken, nearest, reach))
     return Ours::Drop;
@@ -54,6 +75,13 @@ bool HoldAsked(bool away, bool known, bool remote) { return !away && !known && !
 bool RacerOurs(bool held, bool away, bool racing, bool remote) {
   return !held && !away && (racing || remote);
 }
+
+bool UnitAboard(std::int32_t flags) {
+  return (flags & proto::kTrafficPolice) != 0 &&
+         (flags & (proto::kTrafficParked | proto::kTrafficDestroyed)) == 0;
+}
+
+bool AnnouncedAnywhere(std::int32_t flags, bool racer) { return racer || UnitAboard(flags); }
 
 Place PlaceStep(float distance, bool racer, std::int32_t count, bool waiting, float waitingNear) {
   if (!(distance <= ShareReach(racer)))
@@ -340,23 +368,32 @@ proto::Vec3 RoadblockOrigin(const proto::Vec3 &at, const proto::Vec3 &forward, f
 float RoadblockRingMin(float ahead) { return std::max(ahead - kRoadblockSearch, 0.f); }
 float RoadblockRingMax(float ahead) { return std::max(ahead, 0.f) + kRoadblockSearch; }
 
+float RoadblockTurn(const proto::Vec3 &before, const proto::Vec3 &now, float seconds) {
+  if (!(seconds > 0.f) || seconds > kRoadblockTurnWindow)
+    return 0.f;
+  const proto::Vec3 a = Flat2(before), b = Flat2(now);
+  const float dot = std::clamp(a.x * b.x + a.y * b.y, -1.f, 1.f);
+  return std::acos(dot) * 57.29578f / seconds;
+}
+
 std::int32_t RoadblockPick(const proto::Vec3 &at, const proto::Vec3 &forward,
                            const proto::Vec3 &origin, std::span<const proto::Vec3> points,
-                           float ahead) {
+                           float ahead, float turn) {
   if (!(ahead > 0.f))
     ahead = RoadblockAhead(0.f, 0.f, 0);
   const proto::Vec3 way = Flat2(forward);
+  const bool turning = turn >= kRoadblockTurning;
   std::int32_t best = -1;
   float bestGap = 0.f;
   for (std::size_t i = 0; i < points.size(); ++i) {
     const float dx = points[i].x - at.x;
     const float dy = points[i].y - at.y;
     const float distance = std::sqrt(dx * dx + dy * dy);
-    if (distance < ahead / 2.f || (dx * way.x + dy * way.y) / distance < 0.7071f)
+    if (distance < ahead / 2.f || (!turning && (dx * way.x + dy * way.y) / distance < 0.7071f))
       continue;
     const float ox = points[i].x - origin.x;
     const float oy = points[i].y - origin.y;
-    const float gap = ox * ox + oy * oy;
+    const float gap = turning ? std::abs(distance - ahead) : ox * ox + oy * oy;
     if (best < 0 || gap < bestGap) {
       best = static_cast<std::int32_t>(i);
       bestGap = gap;
@@ -369,6 +406,8 @@ proto::Vec3 RoadblockAcross(const proto::Vec3 &forward) {
   const proto::Vec3 way = Flat2(forward);
   return {way.y, -way.x, 0.f};
 }
+
+bool RoadblockFallback(std::int32_t missedRounds) { return missedRounds >= kRoadblockRounds; }
 
 bool RoadblockLeft(float distance, float despawn) {
   return distance > (despawn > 0.f ? despawn : kRoadblockDespawn);

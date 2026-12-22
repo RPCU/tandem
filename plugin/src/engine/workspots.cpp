@@ -74,17 +74,7 @@ std::atomic_bool g_layoutOk{false};
 
 // The function behind a jump stub (2.51's address list points some hashes
 // at a lone `jmp rel32` in front of the body); the address itself otherwise.
-std::uintptr_t FollowStub(std::uintptr_t at) {
-  for (int i = 0; i < 4 && InGameImage(at); ++i) {
-    const auto *code = reinterpret_cast<const std::uint8_t *>(at);
-    if (code[0] != 0xE9)
-      break;
-    std::int32_t rel = 0;
-    std::memcpy(&rel, code + 1, sizeof rel);
-    at = at + 5 + rel;
-  }
-  return at;
-}
+std::uintptr_t FollowStub(std::uintptr_t at) { return CodeOf(at); }
 
 bool LookupCodeIs(std::uintptr_t function) {
   const auto body = FollowStub(function);

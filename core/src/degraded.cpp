@@ -111,6 +111,8 @@ constexpr Info kCatalogue[] = {
      "twin, its death not kept"},
     {"corpse pose", Degraded, Fallback,
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
+    {"limb cut unshared", Degraded, Fallback,
+     "an NPC's cut was not of whole limbs: its copies keep the bodies it lost"},
     {"body incomplete", Degraded, Fallback,
      "a puppet's body misses a part of its donor's or our V's (it glides, NPCs do not see it, or "
      "our NPCs walk through it)"},
@@ -177,7 +179,8 @@ constexpr Info kCatalogue[] = {
      "an NCPD activity the player tracked, shown done during the session, is not tracked again"},
     {"own content partly done", Degraded, Fallback,
      "a gig or activity the guest finished apart from the host is done at home without all of "
-     "its state (not in the catalogue, or its pin would not take done)"},
+     "its state (not in the catalogue, its pin would not take done, or its gig's quest phase "
+     "still runs: its scene may play again)"},
     {"prop not held", Degraded, Fallback,
      "another game's moving prop has no such body here: ours stays where it is"},
     {"prop put back", Degraded, Fallback,
@@ -190,6 +193,9 @@ constexpr Info kCatalogue[] = {
     {"prop held colliding", Degraded, Fallback,
      "a street prop held to another game's word keeps its collisions (its node has no filter to "
      "put back): it may shove what it passes"},
+    {"prop awake", Degraded, Fallback,
+     "one of our props that would not come to rest was told at rest where it stood but not put "
+     "to sleep there: it may drift from the other games' copy"},
     {"boss state", Degraded, Fallback,
      "a boss proxy could not wear its owner's phase or weak spots: it shows its own"},
     {"weak spot scaling", Degraded, Fallback,
@@ -289,6 +295,16 @@ constexpr Info kCatalogue[] = {
     {"quest routers", Degraded, State,
      "a story phase that only gates the open world is not told from the story: what it starts "
      "(Dogtown's vendors, encounters, activities and gigs) waits on a guest as the story does"},
+    // The running quest phases' tree (engine/quests.cpp RunningPhases: a
+    // phase's children, research story.md §13.422).
+    {"quest phase tree", Degraded, State,
+     "a gig the guest finished apart, standing at home, has its quest phase refused only once one "
+     "of its nodes runs, not as soon as it is told"},
+    // A side character's journal node by the path it names (engine/quests.cpp
+    // CharacterNodeOf, story::CharacterJournal).
+    {"vendor pins", Degraded, State,
+     "a named vendor whose shop pin comes just before his conversation (the Japantown junk "
+     "shops, Christine Markov's, Fingers') does not talk to a guest's V"},
     // The checkpoint's pointOfNoReturn flag by RTTI, in a phase's node or a
     // scene's (the scene node hook; engine/quests.cpp).
     {"story no return", Degraded, State,
@@ -332,6 +348,49 @@ constexpr Info kCatalogue[] = {
     {"gunner guns idle", Degraded, Fallback,
      "our vehicle's guns do not turn to a remote gunner's aim (nor fire, while its weapons are "
      "not in their slots)"},
+    {"npc hack lost", Degraded, Fallback,
+     "an NPC's quickhack on our V came before our copy of that NPC, which did not come in time: "
+     "not played"},
+    // engine/journal.cpp: a journal entry written alone at a guest's leave.
+    {"journal set alone", Degraded, State,
+     "a guest's journal goes back at its leave through the game's own calls, which cannot put "
+     "an Active entry back under a finished one: such a story stays locked until a save is "
+     "loaded"},
+    // engine/nodeprops.cpp: a held world node body's filter read before it is zeroed.
+    {"prop filters", Degraded, State,
+     "a held prop whose node names no filter of its own (dynamic debris, most pieces) keeps its "
+     "collisions: it may shove its neighbours"},
+    // Landing.reds: our V fell through ground not yet streamed after a teleport of ours.
+    {"landing lost", Degraded, Fallback,
+     "our V fell through ground not yet streamed in after a teleport of ours, put back 5 times: "
+     "left to the game's own rescue (where it last stood)"},
+    // hostworld_natives.cpp WriteVRecordFile: a guest's record in the host's world not written.
+    {"v record unwritten", Degraded, State,
+     "a guest's co-op record could not be written beside tandem.ini: the gains since its last "
+     "write would be lost to a crash"},
+    // System.reds WatchStill: our world's time standing still in a session
+    // while our tick runs (no loading screen, no menu): sessionrules::StillFor.
+    {"world stopped", Degraded, State,
+     "our world's time stands still (the game's time system stopped it, not a menu): nothing of "
+     "co-op that waits for the world runs, the arrival waits"},
+    {"world still", Degraded, State,
+     "our world's time stands still and the game says nothing of why: nothing of co-op that "
+     "waits for the world runs, the arrival waits"},
+    // Time.reds GiveBackMenuStop: a shop's screen out of view, its stop of
+    // the world (VendorStash) still on after 5 s of standing still.
+    {"menu stop left", Degraded, Fallback,
+     "a shop's screen left our view without its close and its stop of our world stayed: unset "
+     "by hand"},
+    // Screens.reds: a move of our V that cannot wait (a respawn, a scripted
+    // kill, a landing's put-back) over a screen that refused its close.
+    {"screen not closed", Degraded, Fallback,
+     "a move of our V that could not wait went over a screen that did not close"},
+    // engine/quests.cpp: a side character's conversation met while our V was
+    // on its way to a place not said (a fast travel's node), where it stands
+    // not known: not started (openworld::ConversationLeadOf's NotKnown).
+    {"conversation not judged", Degraded, Fallback,
+     "a side character's conversation met as our V fast travelled was not started: where our V "
+     "landed was not known yet"},
 };
 
 std::size_t OrderOf(std::string_view id) {

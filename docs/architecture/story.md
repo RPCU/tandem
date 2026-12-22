@@ -14,8 +14,8 @@ and plan: [`story-coop.md`](story-coop.md).
   the posture, below), our story
   flags (`OurFlags`) and what a change of the host's is said as
   (`HostFlagNews`), a private scene (`PrivateScene`), the journal's
-  put-back (`SameState`, `PutBackTo`, `ThroughActive`, `AnotherPass`: 4
-  passes), what is left over (`LeftOver`), the reward windows (`Recent`,
+  put-back (`SameState`, `PutBackStep` in `kPutBackPhases` phases, `MovesOnSet`,
+  `AnotherPass`: 4 passes), what is left over (`LeftOver`), the reward windows (`Recent`,
   `OwnRewardKnown`: 10 s; `TakesPart`: 150 m) and the checks' clocks.
   `Story.reds` reads the game and asks `TandemStory`
   (`StoryNatives.reds`, `story_natives.cpp`); its log lines are unchanged.
@@ -40,32 +40,86 @@ and plan: [`story-coop.md`](story-coop.md).
     (`research/coop-regions.md`); the NCPD scanner's activities run only
     where the guest's world leads ("Open-world activities"); the side
     characters' phase (`default_dialogs.questphase`: their spawn sets and
-    default dialogues) runs but for its journal, phone and map pin nodes,
-    held as the story's, and the conversations that are a quest's
-    (`story::RunsFrozen`, `HeldFrozen`; scene-replay.md §14). The story
+    default dialogues) runs but for its phone and map pin nodes and any
+    journal node other than a vendor's service point pin (its 43 all are:
+    `story::CharacterJournal`; held, the Japantown junk shop's, just before
+    his scene, kept him silent: research §13.445), held as the story's,
+    and the conversations that are a quest's
+    (`story::RunsFrozen`, `HeldFrozen`; scene-replay.md §14). A held
+    signal is given back (the freeze's end, a gig's or an activity's
+    give-back, a retried conversation) only to the node instance it was
+    held on, none included (`story::GiveBackStill`): a latent node's wake
+    the engine sent again once the freeze ended had finished it, and the
+    held one read its instance gone (a crash, story-dial-guest 2026-12-22;
+    research §13.438). The story
     and its quests are the host's, what is repeatable is anyone's (the
     user, 2026-12-06): each of the file's 61 scenes is classed by what it
     writes (core `conversations::KindOf`, `tools/archive/conversations.py`,
     research `engine/story.md` §13.249; a run-time classifier was tried
     and taken back, §13.250): a quest's (a quest's or a
     romance's facts, a journal entry, a call, a map pin, a reward or an
-    item outside its talk choices: Wilson's, Judy's, Delamain's, Claire's…, 12) is refused and dropped; a repeatable one (greeting, small talk, a
+    item outside its talk choices: Wilson's, Judy's, Delamain's, Claire's…, 8) is refused and dropped (a shop's vendor
+    tells our V so, once per visit beside it: `progression.md`, Vendors;
+    a character with no shop says nothing); a repeatable one (greeting, small talk, a
     shop: 41) starts for the guest's V where its world leads (apart from
-    the host, or leading); a mixed one (8: Viktor's, Misty's, Nix's,
-    Takemura's, the romances' apartments) starts there too with its quest
+    the host, or leading); a mixed one (12: Viktor's, Misty's, Nix's,
+    Takemura's, the romances' apartments, the Little China melee
+    trainer's, whose mq025 tease, his scene's only write of its own, waits
+    behind a pause for a quest's fact, that pause closed too: §13.435;
+    three shops opened by hand, their story writes muted, written to a
+    fact of ours, or behind a closed condition: Zane's, the Kabuki bar's
+    barman, the Japantown junk shop, §13.436)
+    starts there too with its quest
     options closed, their conditions set to never on the guest's game
     (`engine/conversations.cpp`, feature `conversation options`: off,
-    refused whole). Near the host the character is the host's: its
+    refused whole), closed once a second from the freeze's start, held
+    from the load too (`Story.KeepHeldConversations`: closed only in the
+    session's open-world tick, Viktor's dialogue as the guest's V came to
+    his clinic before the welcome was refused and never came back,
+    vendor-guest 2026-12-21). Near the host the character is the host's: its
     conversation with the guest's V does not start, the guest hears the
     host's, and trades with a vendor through the host's proxy
-    (`progression.md`, Vendors). Where its world leads is asked again as
-    the conversation's node is reached (`Regions::OwnLeadsNow`, core
-    `openworld::OwnLeadsNow`), from the regions as the net thread last
-    heard them: the script's lead (each 3 s) lagged a teleport beside the
-    host by seconds and Viktor's timed start began his dialogue for the
-    guest there (pair-listen-host, 2026-12-06). Leading but within
-    `regions::kLinkIn` of the host's V without holding its region, or the
-    host's V not heard of: the host's. A quest's scene already under way on the
+    (`progression.md`, Vendors). Whose world leads is judged as the
+    conversation's node is met, from where the Vs stand then
+    (`Regions::ConversationLeadNow`, core `openworld::ConversationLeadOf`;
+    until 2026-12-22 `Regions::OwnLeadsNow`, `openworld::OwnLeadsNow` and
+    `Regions::SetHeld`, which read our V where its body was held), never
+    put off: a refused node is lost (the melee trainer's start,
+    refused 16 ms before a teleport's hold ended, was never met again,
+    wilson-counter 2026-12-21), a refused wake of the gates before it too
+    (one per change of their condition: #1003 silenced Viktor and the Kabuki
+    barman, 2026-12-22), and a start given back later plays without its talk
+    choices (#968: research `engine/story.md` §13.247). Our V stands where
+    `elsewhere::Tracker::Here` says (`Regions::SetOurPlace`, with
+    `elsewhere::Tracker::OnItsWay` for the log): a move's spot
+    from the moment the move is said, before its teleport
+    (`TandemTravel.ExpectMove(game, to)`, the arrival's `TeleportHidden`:
+    `TandemAway.Arriving(to)`), then each sample's place (the engine's, each
+    script tick: from the jump's sample on, where V landed, behind a loading
+    screen too), never where its body is held (a join's arrival read 915 m
+    while it landed beside the host, pair-listen-vendor 2026-12-21). The
+    other Vs as the net thread last heard them (`Regions::SetPlaces`): the
+    script's lead (each 3 s) lagged a teleport beside the host by seconds
+    and Viktor's timed start began his dialogue for the guest there
+    (pair-listen-host, 2026-12-06), and said the host's 13 s after a
+    teleport apart (pair-vendors-apart, 2026-12-22). Within
+    `regions::kLinkIn` of the host's V, or the host's V not heard of: the
+    host's; no other V within `regions::kLinkOut`: ours; between: ours when
+    we lead; holding our region: ours. On its way to a place not said (a
+    fast travel to a point's node, `WorldRebuilt(2)`, before the jump's
+    sample): not judged, not started (the `conversation not judged`
+    fallback). The host's V is read as last heard: during its own move its
+    body is held where it was, so a start beside where it is landing runs
+    (as before; not stopped once it plays). The log says each start
+    (`, again` after a node's first; "judged where it lands" for one met on
+    the way) and the freeze's report counts those met on the way. A start
+    in a short teleport's first frames (a test's 32 m hop into Viktor's
+    gates, no loading screen) ran his choice node with no hub up, the scene
+    over 3.5 s later; crossing the gate on foot brings it up (the vendor
+    scenarios cross each gate's edge on foot, `pcross`, then teleport to the
+    counter: the navmesh's walk reaches some 25 m; pair-listen-vendor goes
+    out and across again after a teleport in).
+    A quest's scene already under way on the
     guest (one that waits in the world from its own save: Fool on the
     Hill's talk with Viktor, offered at his clinic) is out of the hook's
     reach, and a choice node already running never reads its definition
@@ -93,12 +147,32 @@ and plan: [`story-coop.md`](story-coop.md).
     guest's prologue: `coop-menu.md`, New co-op game.
   - _Saves_: a guest in a session never saves (`TandemStorySystem` overrides
     `IsSavingLocked`, plus a `SaveLocksManager` lock and dropped autosaves).
-    Every journal entry the mirror changes keeps its state from before; on
-    leaving (the guest quits or the host is gone) the journal and tracked
-    entry go back, are checked, the freeze ends and saving unlocks. One
-    journal change moves others (engine facts §13.99), so the entries go
-    back parents first, a Failed one through Active, again until a pass
-    changes nothing (`RestoreEntries`); then the journal is compared with
+    Every journal entry the mirror changes keeps its state from before, and
+    so does every entry that change moves beside it (`MovedBy`: one change
+    moves others, engine facts §13.99: Active climbs every ancestor,
+    Succeeded and Failed end the Active descendants reached through Active
+    children, a phone choice group or choice moves its choices); on leaving
+    (the guest quits or the host is gone) the journal and tracked entry go
+    back, are checked, the freeze ends and saving unlocks. Each pass of the
+    put-back (`RestoreEntries`) first keeps what its own changes will move,
+    then sets every entry that was Active (a Failed one hidden Inactive:
+    through Active), then every one that was Inactive, then every finished
+    one, deepest first (`story::PutBackStep`), again until a pass changes
+    nothing. Where the engine allows it (`journal set alone`,
+    `engine/journal.cpp`) each entry is instead written alone, by the
+    game's one-entry setter: a save holds Active phases and objectives
+    directly under done quests, which no order of `ChangeEntryState` calls
+    makes (11 entries on the test guest's save, 2026-12-22); without it
+    such a leave stays locked. Each entry not as before is logged on a line
+    of its own (the first five at info, every one at debug), with its state
+    at the join. A finished quest keeps an Active entry under an Inactive phase
+    as the game leaves it: put back parents first, that entry's Active
+    climbed through the phase and undid the quest's end, every pass
+    (mq014_zen's 01_hook, q003_stout and six others, every leave of the
+    first sweeps, 2026-12-22; `tests/story_rules_test.cpp` replays it on the
+    engine's rules; every scenario ends its session itself and fails on a
+    story not put back on either game, unless it says `expect_story_lost`:
+    `leave_checks` in `tools/scenario.sh`). Then the journal is compared with
     the session's first snapshot of it (an entry the mirror never touched
     must be as it was; one new since is the guest's own game's, kept). Each
     step logs its counts and the first entries that differ. A
@@ -1253,7 +1327,7 @@ every way out loads its own save:
 
 - **at the join**: one save of the guest's own world before anything of
   the host's is applied: a join from in game saves first and joins on the
-  game's word (`TandemHostWorld.SaveThenJoin`); a world loaded for this
+  game's word (`TandemJoinSave.SaveThenJoin`); a world loaded for this
   join (the co-op menu's) is its own save already; a test game (`saves =
 off`) never saves, its disk is its own world. The baseline of its V is
   read once the host's world may apply (`vrecord::Snapshot`);

@@ -1,10 +1,23 @@
 # Our V holds block with the blade in its hands for 12 s, its view on the
-# nearest hostile (pair-blade-deflect: a V blocks and deflects an NPC's
-# shots; a deflect flies back along the crosshair: the view kept on it
-# through the hold, the gangers flanking meanwhile).
+# NPC that strikes it, the nearest hostile until one does (pair-blade-deflect:
+# a V blocks and deflects an NPC's shots; a deflect flies back along the
+# crosshair: the view kept on it through the hold, the gangers flanking
+# meanwhile; pair-arms: two MaxTac troopers take turns, and a block is only
+# good from 135 degrees on).
+# The blade drawn again first if it went away, and said (the scenario
+# notes it; the game logs what V then holds): vanilla puts a blade left
+# idle out of combat away 22 s on (research §13.443; twice in
+# pair-blade-deflect's reverse step, 2026-12-22, no block in 12 s of
+# shots on empty hands); drawn as the weapon key draws the last one used.
 limit 40
 needs veh == 0
-optional act target hostile 40
+if weapon == 0
+  say block-hold: no weapon in hand, the blade drawn again before the hold
+  act equip weapon
+  until weapon == 1 timeout 6
+  cmd test blade report
+end
+optional act target attacker 40
 optional act look target 13
 optional face target tolerance 6 timeout 4
 trigger lt 1 12

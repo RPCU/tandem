@@ -348,6 +348,7 @@ private:
   struct TurretRefusals {
     std::uint64_t firstUs{}, lastUs{};
     std::uint32_t count{};
+    bool reported{};
   };
   std::map<std::pair<proto::PlayerId, std::uint64_t>, TurretRefusals> m_turretRefusals;
   // Turrets in our hands (guest): since when, our last word on each.

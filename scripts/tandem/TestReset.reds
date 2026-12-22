@@ -46,8 +46,12 @@ public class TandemTestReset {
   // A game with no session: step 1 only, then Solo (StartSolo).
   private let m_solo: Bool;
   // (step 3) Solo's ready line, said once our vehicles' gated deletions
-  // are done (TandemWheels.VehiclesWaiting).
+  // are done (TandemWheels.VehiclesWaiting) and our V reads well (Unwell),
+  // or failed once SoloSettle passed with it not well.
   private let m_deferred: String;
+  // (step 3) Solo walked our V out of a conversation (LeaveTalk): ready
+  // only once it is over.
+  private let m_leftTalk: Bool;
   // Frames in a row our pause menu stood over a running reset (Frame).
   private let m_menuFrames: Int32;
 
@@ -110,6 +114,53 @@ public class TandemTestReset {
     }
   }
 
+  // How long Solo waits for its heal to show before it reads our V (Unwell).
+  public static func SoloSettle() -> Float {
+    return 2.0;
+  }
+
+  // What keeps our V from a test once Solo healed it ("": nothing): dead,
+  // not alive (down or dying: PlayerStateMachine.Vitals), its health not
+  // back, a grab's weapon hold left on it, or a seat's restriction on it
+  // on foot.
+  private static func Unwell(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    if !IsDefined(player) {
+      return "";
+    }
+    if player.IsDead() {
+      return "our V is dead";
+    }
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    if IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vitals) != 0 {
+      return "our V is not alive (down or dying)";
+    }
+    let pools = GameInstance.GetStatPoolsSystem(game);
+    let id = Cast<StatsObjectID>(player.GetEntityID());
+    let health = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, true);
+    if health < 99.0 {
+      return s"our V's health \(RoundF(health)) % after its heal";
+    }
+    // A maximum of 0 reads as 100 % (boss-cerberus 2026-12-21: the grab's
+    // Health x0 left on a V that got up, 0 points under a full bar).
+    let most = pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Health);
+    let points = pools.GetStatPoolValue(id, gamedataStatPoolType.Health, false);
+    if most <= 0.0 || points <= 0.0 {
+      return s"our V's health \(points) points of \(most) after its heal";
+    }
+    // Shed with the grab's effects (TandemGrabs.ShedVictimEffects): still
+    // on, no seat would let our V draw.
+    if StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.TakedownsUnequipWeapons") {
+      return "a grab's TakedownsUnequipWeapons still on our V (no weapon in a seat)";
+    }
+    // Lifted by Solo (LiftLeftSeatRestrictions): still on, our V draws only
+    // what the seat allowed.
+    let seat = TandemVehicles.LeftSeatRestriction(player);
+    if NotEquals(seat, "") && !GameInstance.GetMountingFacility(game).IsMountedToAnything(player.GetEntityID()) {
+      return s"a seat's \(seat) still on our V on foot";
+    }
+    return "";
+  }
+
   // The rest of a game with no session's reset, our V out of its seat
   // (StartSolo): `stuck` says what it could not leave ("" when on foot).
   // of ours to put back, but a session chosen in game that ended (a dry
@@ -134,6 +185,20 @@ public class TandemTestReset {
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Default");
       gods.RemoveGodMode(player.GetEntityID(), gameGodModeType.Immortal, n"Default");
       TandemGodMode.Set(system.GetGameInstance(), player, 0);
+      let shed = TandemGrabs.ShedVictimEffects(player);
+      if shed > 0 {
+        TandemNative.Log(s"test reset: \(shed) boss grab effect(s) off our V (solo)");
+      }
+      // A seat's restrictions on a V out of its seat, as the session's
+      // reset takes them off (Finish): a partner put out of passenger
+      // combat kept its firearms-only restriction, and pair-arms' blades
+      // were never held (after pair-car-gunfight, 2026-12-21).
+      if Equals(stuck, "") {
+        let lifted = TandemVehicles.LiftLeftSeatRestrictions(player);
+        if StrLen(lifted) > 0 {
+          TandemNative.Log(s"test reset: a seat's restrictions taken off our V on foot (solo: \(lifted))");
+        }
+      }
       let pools = GameInstance.GetStatPoolsSystem(system.GetGameInstance());
       let health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
       let points = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, false);
@@ -163,24 +228,109 @@ public class TandemTestReset {
       }
     }
     let still = kept > 0 ? s", \(kept) car(s) of ours kept: occupied" : "";
+    // Checked as the session's reset checks its V (Verify): a partner game
+    // whose V a boss's grab left down at 0 health was healed in vain and
+    // said ready, and every pair after it fought with a V on the ground
+    // (pair-arms, pair-blade-deflect, pair-car-gunfight, pair-combat-target:
+    // 0 -> 0, 2026-12-21 sweep after boss-grab-owner).
+    // The heal is a request: read at once, a V hit to 84 % still read 84 %
+    // and the reset failed (boss-grab-owner after boss-chimera, 2026-12-21
+    // sweep: the partner restarted for nothing). Checked on the ticks after
+    // (Tick, step 3), as soon as it is well or SoloSettle() s on.
     if NotEquals(stuck, "") {
       TandemNative.Log(s"test reset: failed (solo: \(stuck)\(still))");
       return;
     }
-    let line = s"test reset: ready (solo: nothing to reset\(still))";
+    let left = TandemTestReset.LeaveTalk(system.GetGameInstance(), player);
+    let line = s"test reset: ready (solo: \(left ? "out of a conversation" : "nothing to reset")\(still))";
     let reset = system.TestReset();
-    if TandemWheels.VehiclesWaiting() > 0 && IsDefined(reset) {
-      reset.Defer(line, system.Now());
+    if IsDefined(reset) {
+      reset.Defer(line, system.Now(), left);
       return;
     }
-    TandemNative.Log(line);
+    let unwell = TandemTestReset.Unwell(system.GetGameInstance(), player);
+    if Equals(unwell, "") && left {
+      unwell = "a conversation holds our V";
+    }
+    if Equals(unwell, "") {
+      unwell = TandemTestReset.WorldStill(system.GetGameInstance());
+    }
+    TandemNative.Log(NotEquals(unwell, "") ? s"test reset: failed (solo: \(unwell)\(still))" : line);
+  }
+
+  // What keeps the world from running under a reset that is otherwise
+  // done ("": nothing): the time system paused, or a menu over the world
+  // (UI_System.IsInMenu). Either fails the reset: a scenario's first
+  // command would run with the world standing still (Pause.reds runs it
+  // from the frame), and a menu takes the next keys.
+  public static func WorldStill(game: GameInstance) -> String {
+    if GameInstance.GetTimeSystem(game).IsPausedState() {
+      return "the world paused";
+    }
+    if TandemDialogue.MenuOpen(game) {
+      return "a menu open over the world";
+    }
+    return "";
+  }
+
+  // What holds our V in a conversation ("": nothing): a dialogue hub on our
+  // board, or a scene's tier (2 and up: PlayerStateMachine.HighLevel).
+  public static func Talk(game: GameInstance, player: ref<PlayerPuppet>) -> String {
+    let hubs = TandemDialogue.HubsUp(game);
+    if hubs > 0 {
+      return s"\(hubs) dialogue hub(s) up:\(TandemDialogue.HubsText(game))";
+    }
+    let tier = PlayerPuppet.GetSceneTier(player);
+    if tier >= 2 && tier <= 5 {
+      return s"a scene (tier \(tier))";
+    }
+    return "";
+  }
+
+  // A conversation an earlier scenario left holding our V (the partner's
+  // own talk with Viktor at his stool after pair-listen-guest) is left the
+  // game's own way, walking off: our V at the field, out of its reach, as a
+  // session's reset puts it. A partner kept Viktor's hub up through its
+  // reset, and the harness's pick of its first option ("Need to think on
+  // replacing my implants.") opened his ripperdoc menu: the world stood
+  // still under it, the next join never played and never arrived
+  // (pair-listen-romance, 2026-12-21). Whether it is over is read on the
+  // ticks after (Tick, step 3). True when our V was moved.
+  // At the field already, there is nowhere to walk to: a hub there is in
+  // reach of the field, a world object's choice rather than a talk (a
+  // partner's hub at the field after pair-arms' session ended, still up 10
+  // s after a walk-out to the same spot, 2026-12-21; unnamed then, most
+  // likely one of sq026_07_judys' "inspect" choices given back with the
+  // session's end: research story.md §13.434). The game ends one of those
+  // on a pick or a step out of its shape: the harness picks it (game.sh
+  // skip_choices: ChoiceApply until none, a menu it opened shut).
+  public static func LeaveTalk(game: GameInstance, player: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(player) {
+      return false;
+    }
+    let talk = TandemTestReset.Talk(game, player);
+    if Equals(talk, "") {
+      return false;
+    }
+    let at = player.GetWorldPosition();
+    if Vector4.Distance(at, TandemTestReset.Field()) < 10.0 {
+      TandemNative.Log(s"test reset: our V is at the field with a choice up (solo, \(talk)): nowhere to walk out to, left to the harness's pick");
+      return false;
+    }
+    TandemTravel.ExpectMove(game, TandemTestReset.Field());
+    GameInstance.GetTeleportationFacility(game).Teleport(player, TandemTestReset.Field(), TandemYawAngles(0.0));
+    TandemLanding.Guard(game, TandemTestReset.Field(), "the test reset", true, 0u);
+    TandemNative.Log(s"test reset: our V walked out of a conversation (solo, \(talk)): at the field");
+    return true;
   }
 
   // (solo) Ready once the vehicles we asked to delete are gone: the plugin
   // deletes them on the game thread's frame through the dispose gate
-  // (Entities.reds), a few frames on (step 3, 10 s at most).
-  public func Defer(line: String, now: Float) -> Void {
+  // (Entities.reds), a few frames on (step 3, 10 s at most); and, when
+  // LeaveTalk walked our V off (`leftTalk`), once its conversation is over.
+  public func Defer(line: String, now: Float, leftTalk: Bool) -> Void {
     this.m_deferred = line;
+    this.m_leftTalk = leftTalk;
     this.m_step = 3;
     this.m_since = now;
   }
@@ -455,9 +605,28 @@ public class TandemTestReset {
     }
     if this.m_step == 3 {
       let waiting = TandemWheels.VehiclesWaiting();
-      if waiting == 0 || now - this.m_since > 10.0 {
+      let unwell = TandemTestReset.Unwell(this.m_game, GetPlayer(this.m_game));
+      let settled = Equals(unwell, "") || now - this.m_since > TandemTestReset.SoloSettle();
+      // Out of the conversation it left (LeaveTalk): its scene ends a few
+      // frames after our V is gone, 10 s at most.
+      let talk = this.m_leftTalk ? TandemTestReset.Talk(this.m_game, GetPlayer(this.m_game)) : "";
+      if NotEquals(talk, "") && now - this.m_since <= 10.0 {
+        return;
+      }
+      if settled && (waiting == 0 || now - this.m_since > 10.0) {
         this.m_step = 0;
         let still = waiting > 0 ? s" (\(waiting) car(s) of ours still being deleted)" : "";
+        if Equals(unwell, "") && NotEquals(talk, "") {
+          unwell = s"still in a conversation after leaving it: \(talk)";
+        }
+        if Equals(unwell, "") {
+          unwell = TandemTestReset.WorldStill(this.m_game);
+        }
+        if NotEquals(unwell, "") {
+          // Dead, down or not healed: the harness restarts this game.
+          TandemNative.Log(s"test reset: failed (solo: \(unwell))\(still)");
+          return;
+        }
         TandemNative.Log(this.m_deferred + still);
       }
       return;
@@ -511,9 +680,11 @@ public class TandemTestReset {
         if kept > 0 {
           ArrayPush(this.m_left, s"\(kept) car(s) of ours kept: occupied");
         }
-        TandemTravel.ExpectMove(this.m_game);
+        TandemTravel.ExpectMove(this.m_game, TandemTestReset.Field());
         this.m_wasNear = Vector4.Distance(player.GetWorldPosition(), TandemTestReset.Field()) < 3.0;
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, TandemTestReset.Field(), TandemYawAngles(0.0));
+        // From wherever the last scenario left V (the ground streams in).
+        TandemLanding.Guard(this.m_game, TandemTestReset.Field(), "the test reset", true, 0u);
         this.m_step = 2;
         this.m_since = now;
         this.m_stillSince = now;
@@ -588,16 +759,17 @@ public class TandemTestReset {
     if IsDefined(police) && police.IsChasingPlayer() {
       ArrayPush(this.m_left, s"police heat \(police.GetHeatStageAsInt())");
     }
-    let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_System);
-    if IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu) {
-      ArrayPush(this.m_left, "a menu open");
-    }
+    let still = TandemTestReset.WorldStill(this.m_game);
     let phone = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_ComDevice);
     if IsDefined(phone) && (phone.GetBool(GetAllBlackboardDefs().UI_ComDevice.isDisplayingMessage) || phone.GetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive)) {
       ArrayPush(this.m_left, "the phone open");
     }
     if GameInstance.GetTimeSystem(this.m_game).IsTimeDilationActive() {
       ArrayPush(this.m_left, "time dilated");
+    }
+    let shed = TandemGrabs.ShedVictimEffects(player);
+    if shed > 0 {
+      TandemNative.Log(s"test reset: \(shed) boss grab effect(s) off our V");
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     let health = pools.GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
@@ -611,6 +783,9 @@ public class TandemTestReset {
     if health < 99.0 {
       ArrayPush(this.m_left, s"health \(RoundF(health)) %");
     }
+    if pools.GetStatPoolMaxPointValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health) <= 0.0 {
+      ArrayPush(this.m_left, "a maximum health of 0");
+    }
     let deleting = TandemWheels.VehiclesWaiting();
     if deleting > 0 {
       ArrayPush(this.m_left, s"\(deleting) car(s) of ours still being deleted");
@@ -622,7 +797,9 @@ public class TandemTestReset {
     for item in this.m_left {
       leftover += ", " + item;
     }
-    if placed && onFoot {
+    if placed && onFoot && NotEquals(still, "") {
+      TandemNative.Log(s"test reset: failed (on foot, at the test field, \(still)\(leftover))");
+    } else if placed && onFoot {
       // A scenario answers for the fallbacks taken from here on
       // (tools/scenario.sh: none it did not declare).
       TandemDegraded.ResetFallbacks();

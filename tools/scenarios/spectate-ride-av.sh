@@ -1,5 +1,6 @@
 # As a guest: the host's moment flies off in an AV (no trunk body slot): watched behind the curtain, our V placed at the AV's own seat slot, back beside it at the end
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # scripted-moments.md, "A second V in a full quest vehicle": an AV, a bike
 # and the Basilisk have no trunk_body occupant slot (research §13.410), so
 # a watching guest's V is not mounted (no failed mount first): it is placed

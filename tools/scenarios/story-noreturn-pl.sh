@@ -1,5 +1,6 @@
 # As host: Phantom Liberty's point of no return is a scene's own checkpoint: the scene node hook reads a playing scene's quest nodes, and our point of no return reaches the guest
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # research story.md §13.405, §13.389. q307's checkpoint (q307_01_pickup.scene
 # node 617) follows two choices and two journal nodes from every entry
 # point: not played here. A scene the scene test starts runs its own quest
@@ -20,6 +21,10 @@ pause 1 # settle: the second count in the log before it is read (an earlier one 
 after=$(seen)
 expect_changed "$before" "$after" up
 cmd story scene play stop
+# The stopped scene lets the world run again and our V go: twice the next
+# scenario's reset found the world paused and V in a background scene
+# (hostworld-locker, arms-guest, 2026-12-21). A test clears what it adds.
+await_value world = running 15 world
 cmd story noreturn checkpoint
 expect 'story: our point of no return, by its checkpoint' 5
 expect_peer 'story: the host passed a point of no return \(by its checkpoint\)' 10

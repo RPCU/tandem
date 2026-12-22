@@ -1,5 +1,6 @@
 # As a guest of a replayed host: an NPC of the host's dies and its body's rest comes 1 s later (CorpsePose, a real ganger's 22 ragdoll bodies): our copy's ragdoll is laid so and read back (how close: pair-corpse-pose, two real games), then its blood pool spread under it
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join
 peer host --mode idle --body male --replay recordings/npcs.rec --corpse-npcs 8
 expect 'in the session as player' 30

@@ -264,6 +264,31 @@ TEST_CASE("story rules: our own fast travel locks and a join of another player")
   CHECK_FALSE(story::JoinHeldBy("None", true));
 }
 
+TEST_CASE("story rules: a move of our V with a screen over our world") {
+  // Nothing up: it goes, urgent or not, whatever close was asked.
+  for (const bool urgent : {false, true}) {
+    CHECK(story::MoveOverScreen(false, false, urgent, -1.f) == story::kMoveGo);
+    CHECK(story::MoveOverScreen(false, false, urgent, 10.f) == story::kMoveGo);
+    // A shop's stop left with no screen: nothing to wait for, given back.
+    CHECK(story::MoveOverScreen(false, true, urgent, -1.f) == story::kMoveClear);
+  }
+  // A screen up, a move that can wait: it waits, as long as the screen
+  // stays (a close asked by another move changes nothing), stop or not.
+  for (const float closing : {-1.f, 0.f, 2.f, 60.f}) {
+    CHECK(story::MoveOverScreen(true, false, false, closing) == story::kMoveWait);
+    CHECK(story::MoveOverScreen(true, true, false, closing) == story::kMoveWait);
+  }
+  // One that cannot: the screen's own close first, then a wait for it...
+  CHECK(story::MoveOverScreen(true, false, true, -1.f) == story::kMoveClose);
+  CHECK(story::MoveOverScreen(true, true, true, -1.f) == story::kMoveClose);
+  CHECK(story::MoveOverScreen(true, false, true, 0.f) == story::kMoveWait);
+  CHECK(story::MoveOverScreen(true, false, true, story::kScreenCloseSeconds - 0.1f) ==
+        story::kMoveWait);
+  // ...and over a screen that refused it, kScreenCloseSeconds on.
+  CHECK(story::MoveOverScreen(true, false, true, story::kScreenCloseSeconds) == story::kMoveForce);
+  CHECK(story::MoveOverScreen(true, true, true, 30.f) == story::kMoveForce);
+}
+
 TEST_CASE("story rules: our V undressed by its quest is private while a scene holds it") {
   for (std::int32_t tier = 2; tier <= 5; ++tier)
     CHECK(story::PrivateUndressed(true, tier));
@@ -329,6 +354,24 @@ TEST_CASE("story rules: what runs on a frozen guest") {
   CHECK_FALSE(story::RunsFrozen(P::Story, N::OwnConversation, false, false));
 }
 
+TEST_CASE("story rules: a side character's journal node") {
+  using N = story::FrozenNode;
+  // A vendor's service point (his shop's map icon) runs: the Japantown junk
+  // shop's node 6 stands between his gate and his conversation
+  // (pair-vendors-apart, 2026-12-22: held, his scene was never reached).
+  CHECK(story::CharacterJournal("points_of_interest/service_points/wbr_jpn_junk_01") == N::Plain);
+  CHECK(story::CharacterJournal("points_of_interest/service_points/cct_dtn_cloth_01") == N::Plain);
+  // Anything else waits as the story's: a quest's entry, another point of
+  // interest, a path only like it, none read.
+  CHECK(story::CharacterJournal("quests/side_quest/sq_q001_wilson/wilson/meet_wilson") ==
+        N::WritesStory);
+  CHECK(story::CharacterJournal("points_of_interest/minor_activities/ma_wat_lch_01") ==
+        N::WritesStory);
+  CHECK(story::CharacterJournal("points_of_interest/service_points") == N::WritesStory);
+  CHECK(story::CharacterJournal("x/points_of_interest/service_points/a") == N::WritesStory);
+  CHECK(story::CharacterJournal("") == N::WritesStory);
+}
+
 TEST_CASE("story rules: what a frozen guest gives back") {
   using P = story::FreezePhase;
   using N = story::FrozenNode;
@@ -342,6 +385,146 @@ TEST_CASE("story rules: what a frozen guest gives back") {
   CHECK(story::HeldFrozen(P::Characters, N::WritesStory));
   CHECK_FALSE(story::HeldFrozen(P::Characters, N::Conversation));
   CHECK_FALSE(story::HeldFrozen(P::Characters, N::OwnConversation));
+}
+
+namespace {
+// A frozen guest's freeze end as engine/quests.cpp has it, around one latent
+// node (a spawn manager: "In" makes its instance, "Nothing", the engine's
+// wake while it waits, finishes it and reads that instance unchecked).
+struct FreezeEnd {
+  enum Socket { In, Nothing };
+  struct Held {
+    Socket socket;
+    std::uint64_t heldOn;
+  };
+  bool useRule = true;
+  // The instance read as held is 0 whatever the node had (a context's top
+  // phase not the node's own: the assumption the plugin's read makes).
+  bool blind = false;
+  bool frozen = true;
+  std::uint64_t instance = 0, nextInstance = 1;
+  std::vector<Held> held, taken;
+  int starts = 0, finishes = 0, crashes = 0;
+
+  void Node(Socket socket) {
+    if (socket == In) {
+      if (instance == 0) {
+        instance = nextInstance++;
+        ++starts;
+      }
+    } else if (instance == 0) {
+      ++crashes; // its finish read the instance it no longer had
+    } else {
+      instance = 0;
+      ++finishes;
+    }
+  }
+  // The engine's call (Detour): run, or held once per socket while frozen.
+  void Engine(Socket socket) {
+    if (!frozen)
+      return Node(socket);
+    if (std::none_of(held.begin(), held.end(), [&](const Held &h) { return h.socket == socket; }))
+      held.push_back({socket, blind ? 0 : instance});
+  }
+  // The engine wakes a node while it waits (its instance there).
+  void Wake() {
+    if (instance != 0)
+      Engine(Nothing);
+  }
+  // SetQuestFreeze(false): the flip, its held list taken under the lock.
+  void Flip() {
+    frozen = false;
+    for (auto &h : held)
+      taken.push_back(h);
+    held.clear();
+  }
+  // GiveBack: what the flip took, or (an activity's or gig's give-back, a
+  // retried conversation's) what is held now.
+  void Replay() {
+    auto signals = std::move(taken);
+    taken.clear();
+    for (auto &h : held)
+      signals.push_back(h);
+    held.clear();
+    for (const auto &h : signals)
+      if (!useRule || story::GiveBackStill(h.heldOn, instance, h.socket == Nothing))
+        Node(h.socket);
+  }
+  // Afterwards the engine goes on waking what still waits.
+  void Settle() {
+    for (int i = 0; i < 4 && !frozen; ++i)
+      Wake();
+  }
+};
+
+enum class Step { Wake, Flip, Replay };
+
+// Every order of the engine's wake, the flip and the replay, after a wake
+// held while frozen: how many times the node finished, crashes counted.
+std::vector<FreezeEnd> EveryOrder(bool useRule, bool started, bool blind = false) {
+  std::vector<Step> steps{Step::Wake, Step::Flip, Step::Replay};
+  std::sort(steps.begin(), steps.end());
+  std::vector<FreezeEnd> runs;
+  do {
+    FreezeEnd run;
+    run.useRule = useRule;
+    run.blind = blind;
+    if (started) {
+      run.frozen = false;
+      run.Node(FreezeEnd::In); // started before the freeze
+      run.frozen = true;
+      run.Wake(); // held
+    } else {
+      run.Engine(FreezeEnd::In); // its start held
+    }
+    for (const auto step : steps)
+      step == Step::Wake ? run.Wake() : step == Step::Flip ? run.Flip() : run.Replay();
+    run.Replay(); // anything the flip took after a replay
+    run.Settle();
+    runs.push_back(run);
+  } while (std::next_permutation(steps.begin(), steps.end()));
+  return runs;
+}
+} // namespace
+
+TEST_CASE("story rules: a held signal is given back only to the instance it was held on") {
+  CHECK(story::GiveBackStill(0, 0, false));                           // a node with no instance
+  CHECK(story::GiveBackStill(0x1a6387860, 0x1a6387860, false));       // still waiting
+  CHECK(story::GiveBackStill(0x1a6387860, 0x1a6387860, true));        // its finish, still waiting
+  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0, false));           // finished meanwhile
+  CHECK_FALSE(story::GiveBackStill(0, 0x1a6387860, false));           // started meanwhile
+  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0x1b13f0ef0, false)); // finished, started again
+  // A finish never runs without an instance, whatever was read as held.
+  CHECK_FALSE(story::GiveBackStill(0, 0, true));
+  CHECK_FALSE(story::GiveBackStill(0x1a6387860, 0, true));
+
+  // A waiting node's held wake: in every order it finishes once, no crash.
+  const auto waited = EveryOrder(true, true);
+  CHECK(waited.size() == 6);
+  for (const auto &run : waited) {
+    CHECK(run.crashes == 0);
+    CHECK(run.finishes == 1);
+    CHECK(run.starts == 1);
+    CHECK(run.held.empty());
+  }
+  // A held start: started once, finished once, in every order.
+  for (const auto &run : EveryOrder(true, false)) {
+    CHECK(run.crashes == 0);
+    CHECK(run.starts == 1);
+    CHECK(run.finishes == 1);
+  }
+  // The instance read as held always 0 (the top phase not the node's):
+  // its finish is still never given back without an instance.
+  for (const auto &run : EveryOrder(true, true, true)) {
+    CHECK(run.crashes == 0);
+    CHECK(run.finishes == 1);
+  }
+  // Without the rule, the engine's wake between the flip and the replay
+  // finishes the node, and the held wake reads the instance gone
+  // (story-dial-guest, 2026-12-22).
+  const auto unruled = EveryOrder(false, true);
+  CHECK(std::any_of(unruled.begin(), unruled.end(),
+                    [](const FreezeEnd &run) { return run.crashes > 0; }));
 }
 
 TEST_CASE("story rules: a phase node is the phase it starts, under the story") {
@@ -499,6 +682,65 @@ TEST_CASE("conversations: a side character's talk with a guest's V, by what it w
   REQUIRE(misty.size() == 6);
   CHECK(misty[1].node == 3345);
   CHECK(misty[1].index == 0);
+  // The Little China melee vendor's (wat_lch_melee_01): his mq025 fights'
+  // options closed, and the trainer's tease (mq025_trainer_tease_done, the
+  // scene's own write) behind its pause for mq025_fist_fight_quest_start
+  // (node 63), closed: his shop runs (pair-listen-vendor 2026-12-21: refused
+  // whole as a quest's, a guest apart could not buy there).
+  constexpr std::uint64_t kMelee = 0xbfabe6d6386f60d8ull;
+  CHECK(conversations::KindOf(kMelee) == Kind::Mixed);
+  const auto melee = conversations::ClosedOptions(kMelee);
+  REQUIRE(melee.size() == 5);
+  CHECK(melee[4].node == 63);
+  CHECK(melee[4].index == conversations::kGate);
+  // A gate is no talk choice: the node's options are left as they are.
+  CHECK(conversations::OfferedChoices(0xff, true, false, kMelee, 63) == 0xff);
+  CHECK(conversations::OfferedChoices(0xf, true, false, kMelee, 3) == 0x9);
+  // Three shops opened by hand (research story.md §13.436), each mixed with
+  // its story writes muted (kMute) or behind a closed condition (kGate).
+  // The Japantown junk shop (wbr_jpn_junk_01): q105_04c_shop_visited (node
+  // 17, as V leaves his hub) muted; his two talk choices untouched.
+  constexpr std::uint64_t kJunk = 0xbc9dac342d30e834ull;
+  CHECK(conversations::KindOf(kJunk) == Kind::Mixed);
+  const auto junk = conversations::ClosedOptions(kJunk);
+  REQUIRE(junk.size() == 1);
+  CHECK(junk[0].node == 17);
+  CHECK(junk[0].index == conversations::kMute);
+  CHECK(conversations::OfferedChoices(0x3, true, false, kJunk, 5) == 0x3);
+  CHECK(conversations::OfferedChoices(0x3, true, false, kJunk, 17) == 0x3);
+  // Zane (cct_dtn_cloth_01): mq030_zane_met (node 43: mq030's pause waits
+  // for it) and mq030_zane_discount (node 163) muted; his shop, his
+  // wardrobe and his small talk (hubs 6 and 22) all offered.
+  constexpr std::uint64_t kZane = 0x03df1f5aae8d7189ull;
+  CHECK(conversations::KindOf(kZane) == Kind::Mixed);
+  const auto zane = conversations::ClosedOptions(kZane);
+  REQUIRE(zane.size() == 2);
+  CHECK(zane[0].node == 43);
+  CHECK(zane[0].index == conversations::kMute);
+  CHECK(zane[1].node == 163);
+  CHECK(zane[1].index == conversations::kMute);
+  CHECK(conversations::OfferedChoices(0x7, true, false, kZane, 6) == 0x7);
+  CHECK(conversations::OfferedChoices(0x7, true, false, kZane, 22) == 0x7);
+  // The Kabuki bar's barman (wat_kab_foodshop_02, q004's Evelyn): "Looking
+  // for Evelyn." (21.0), "Know Evelyn well?" (21.1, the way to the bribe) and
+  // the bribe (76.0) closed; the map pin's conditions 244 and 248 closed;
+  // q004's facts the scene keeps (nodes 126, 128, 436, 495) muted: "[Sit]
+  // Hey." (3.0) and "What can I get here?" (21.3, his shop) offered.
+  constexpr std::uint64_t kBar = 0xcd4694f369eaadd3ull;
+  CHECK(conversations::KindOf(kBar) == Kind::Mixed);
+  const auto bar = conversations::ClosedOptions(kBar);
+  REQUIRE(bar.size() == 9);
+  CHECK(bar[3].node == 244);
+  CHECK(bar[3].index == conversations::kGate);
+  CHECK(bar[4].node == 248);
+  CHECK(bar[4].index == conversations::kGate);
+  for (std::size_t i = 5; i < bar.size(); ++i)
+    CHECK(bar[i].index == conversations::kMute);
+  CHECK(conversations::OfferedChoices(0x1, true, false, kBar, 3) == 0x1);
+  CHECK(conversations::OfferedChoices(0x1f, true, false, kBar, 21) == 0x1c);
+  CHECK(conversations::OfferedChoices(0x3, true, false, kBar, 76) == 0x2);
+  // Not frozen: everything, as ever.
+  CHECK(conversations::OfferedChoices(0x1f, false, false, kBar, 21) == 0x1f);
   // A quest's, refused whole: Wilson's (sq_q001_wilson's journal), Judy's
   // (a romance's facts), Evelyn's (a call), the guitar shop (q204).
   CHECK(conversations::KindOf(0x369c717539b03d4aull) == Kind::Quest);
@@ -513,6 +755,15 @@ TEST_CASE("conversations: a side character's talk with a guest's V, by what it w
   // A scene the table lacks (another quest's, a mod's) is a quest's.
   CHECK(conversations::KindOf(0x1234ull) == Kind::Quest);
   CHECK(conversations::Find(0x1234ull) == nullptr);
+  // A shop's vendor record (CRC-32 of the name, its length above it): Wilson's
+  // Vendors.wat_lch_gunsmith_01, Viktor's Vendors.wat_lch_medicstore_01; a
+  // character with no shop (Judy's), or a scene not in the table: none. A
+  // running game's TweakDBID (its TweakDB offset in the top bits) is read
+  // down to the record.
+  CHECK(conversations::VendorOf(0x369c717539b03d4aull) == 0x1b42fe6b43ull);
+  CHECK(conversations::VendorOf(0x1c97e7f182a50996ull) == 0);
+  CHECK(conversations::VendorOf(0x1234ull) == 0);
+  CHECK(conversations::RecordOf(0xABCDEF1b42fe6b43ull) == 0x1b42fe6b43ull);
   // Every mixed scene closes something; no other kind does.
   for (const auto &scene : scenes)
     CHECK((scene.kind == Kind::Mixed) == !scene.closed.empty());
@@ -524,6 +775,25 @@ TEST_CASE("conversations: a side character's talk with a guest's V, by what it w
   CHECK(conversations::Name(Kind::Quest) == "a quest's");
 }
 
+TEST_CASE("conversations: a vendor whose conversation was refused tells our V once per visit") {
+  std::uint64_t told = 0;
+  // Nobody beside our V: nothing, and nothing kept.
+  CHECK_FALSE(conversations::TellRefusedShop(0, false, told));
+  // Wilson beside our V, his conversation refused: told once.
+  CHECK(conversations::TellRefusedShop(0x51, true, told));
+  CHECK(told == 0x51);
+  CHECK_FALSE(conversations::TellRefusedShop(0x51, true, told));
+  // A vendor whose conversation runs: nothing, the visit's memory kept.
+  CHECK_FALSE(conversations::TellRefusedShop(0x52, false, told));
+  CHECK(told == 0x51);
+  // Another refused one: told.
+  CHECK(conversations::TellRefusedShop(0x53, true, told));
+  // Our V walked off (no vendor beside it) and came back: told again.
+  CHECK_FALSE(conversations::TellRefusedShop(0, true, told));
+  CHECK(told == 0);
+  CHECK(conversations::TellRefusedShop(0x53, true, told));
+}
+
 TEST_CASE("story rules: the journal put back") {
   CHECK(story::SameState(0, 1));
   CHECK(story::SameState(1, 0));
@@ -532,22 +802,156 @@ TEST_CASE("story rules: the journal put back") {
   CHECK_FALSE(story::SameState(1, 2));
   CHECK_FALSE(story::SameState(2, 1));
   CHECK_FALSE(story::SameState(2, 3));
-  // Not in our game, or as it was: nothing.
-  CHECK(story::PutBackTo(-1, 2) == -1);
-  CHECK(story::PutBackTo(1, 0) == -1);
-  CHECK(story::PutBackTo(2, 2) == -1);
-  // Undefined before: Inactive.
-  CHECK(story::PutBackTo(2, 0) == 1);
-  CHECK(story::PutBackTo(1, 3) == 3);
-  CHECK(story::PutBackTo(2, 4) == 4);
-  // Failed is refused on an Inactive entry: through Active.
-  CHECK(story::ThroughActive(4, 1));
-  CHECK(story::ThroughActive(4, 0));
-  CHECK_FALSE(story::ThroughActive(4, 2));
-  CHECK_FALSE(story::ThroughActive(3, 1));
   CHECK(story::AnotherPass(1, 3));
   CHECK_FALSE(story::AnotherPass(1, 4));
   CHECK_FALSE(story::AnotherPass(0, 0));
+}
+
+namespace {
+// The engine's journal rules (research story.md §13.99, decompiled on 2.50:
+// 0x1406543ec Active, 0x140d4201c Succeeded/Failed, 0x140654c0c the setter):
+// entry 0 is the root folder; parent[i] < i.
+struct EngineJournal {
+  std::vector<int> parent, state;
+  bool SetOne(int e, int want) {
+    if (state[e] == want || (want == 4 && state[e] == 1))
+      return false;
+    state[e] = want;
+    return true;
+  }
+  void End(int e, int want) {
+    SetOne(e, want);
+    for (int c = 0; c < static_cast<int>(state.size()); ++c)
+      if (parent[c] == e && state[c] == 2)
+        End(c, want);
+  }
+  void Change(int e, int want) {
+    if (want == 2) {
+      std::vector<int> chain;
+      for (int a = e; a > 0; a = parent[a])
+        chain.insert(chain.begin(), a);
+      for (int a : chain)
+        SetOne(a, 2);
+    } else if (want >= 3) {
+      End(e, want);
+    } else {
+      SetOne(e, want);
+    }
+  }
+  int Depth(int e) const {
+    int d = 0;
+    for (int a = parent[e]; a >= 0; a = parent[a])
+      ++d;
+    return d;
+  }
+};
+
+// TandemStorySystem.RestoreEntries as Story.reds runs it: each pass keeps
+// what its changes move (the ancestors of an entry set Active, as they are
+// now), then the three phases, the last deepest first. Returns the entries
+// not as before.
+int Restore(EngineJournal &j, std::vector<int> entries, std::vector<int> befores) {
+  int passes = 0, changed = 1;
+  while (story::AnotherPass(changed, passes)) {
+    const std::size_t count = entries.size();
+    for (std::size_t i = 0; i < count; ++i) {
+      int want = story::PutBackStep(1, j.state[entries[i]], befores[i]);
+      if (want < 0)
+        want = story::PutBackStep(3, j.state[entries[i]], befores[i]);
+      if (want < 0 ||
+          (story::MovesOnSet(want, j.state[entries[i]], 0) & story::kMovesAncestors) == 0)
+        continue;
+      for (int a = j.parent[entries[i]]; a >= 0; a = j.parent[a])
+        if (std::find(entries.begin(), entries.end(), a) == entries.end()) {
+          entries.push_back(a);
+          befores.push_back(j.state[a]);
+        }
+    }
+    changed = 0;
+    for (int phase = 1; phase <= story::kPutBackPhases; ++phase)
+      for (int depth = phase == story::kPutBackPhases ? 8 : 0; depth >= 0; --depth)
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+          if (phase == story::kPutBackPhases && j.Depth(entries[i]) != depth)
+            continue;
+          const int want = story::PutBackStep(phase, j.state[entries[i]], befores[i]);
+          if (want >= 0) {
+            j.Change(entries[i], want);
+            ++changed;
+          }
+        }
+    ++passes;
+  }
+  int wrong = 0;
+  for (std::size_t i = 0; i < entries.size(); ++i)
+    wrong += story::SameState(j.state[entries[i]], befores[i]) ? 0 : 1;
+  return wrong;
+}
+} // namespace
+
+TEST_CASE("story rules: the journal put back in the engine's phases") {
+  // Phases: Active (and Failed's way from Inactive), Inactive, the ends.
+  CHECK(story::PutBackStep(1, 3, 2) == 2);
+  CHECK(story::PutBackStep(1, 1, 4) == 2);
+  CHECK(story::PutBackStep(1, 2, 2) == -1);
+  CHECK(story::PutBackStep(1, 3, 4) == -1);
+  CHECK(story::PutBackStep(2, 2, 0) == 1);
+  CHECK(story::PutBackStep(2, 1, 0) == -1);
+  CHECK(story::PutBackStep(2, 3, 1) == 1);
+  CHECK(story::PutBackStep(3, 2, 3) == 3);
+  CHECK(story::PutBackStep(3, 2, 4) == 4);
+  CHECK(story::PutBackStep(3, 3, 3) == -1);
+  CHECK(story::PutBackStep(3, 2, 2) == -1);
+  CHECK(story::PutBackStep(1, -1, 2) == -1); // not in our game
+  CHECK(story::PutBackStep(4, 2, 3) == -1);
+  // What a change moves beside its entry.
+  CHECK(story::MovesOnSet(2, 3, 0) == story::kMovesAncestors);
+  CHECK(story::MovesOnSet(2, 1, story::kChoiceGroup) ==
+        (story::kMovesAncestors | story::kMovesChoices));
+  CHECK(story::MovesOnSet(3, 2, 0) == story::kMovesActiveBelow);
+  CHECK(story::MovesOnSet(3, 2, story::kChoiceEntry) ==
+        (story::kMovesActiveBelow | story::kMovesSiblings));
+  CHECK(story::MovesOnSet(4, 2, story::kChoiceEntry) == story::kMovesActiveBelow);
+  CHECK(story::MovesOnSet(1, 2, 0) == 0);
+  CHECK(story::MovesOnSet(3, 3, 0) == 0);
+
+  // mq014_zen on every leave (2026-12-22): the quest (1) Active, its hook
+  // phase (2) done, a phase below it (3) never reached, an entry (4) under
+  // that still Active. The host showed the hook Active and the entry done;
+  // phase 3, Inactive on both games, was never touched.
+  EngineJournal j{{-1, 0, 1, 2, 3}, {2, 2, 3, 1, 2}};
+  j.Change(2, 2);
+  j.Change(4, 3);
+  REQUIRE(j.state == std::vector<int>{2, 2, 2, 1, 3});
+  SUBCASE("parents first, as before: the entry's Active climbs through phase 3 and undoes the "
+          "hook's end, every pass") {
+    EngineJournal old = j;
+    const std::vector<int> entries{1, 2, 4}, befores{2, 3, 2};
+    for (int pass = 0; pass < story::kPasses; ++pass)
+      for (std::size_t i = 0; i < entries.size(); ++i)
+        if (!story::SameState(old.state[entries[i]], befores[i]))
+          old.Change(entries[i], befores[i] <= 1 ? 1 : befores[i]);
+    CHECK(old.state[2] == 2); // "01_hook expected 3 now 2"
+    CHECK(old.state[3] == 2); // never touched, never counted
+  }
+  SUBCASE("in phases: the hook done again, phase 3 Inactive, the entry Active below it") {
+    CHECK(Restore(j, {1, 2, 4}, {2, 3, 2}) == 0);
+    CHECK(j.state == std::vector<int>{2, 2, 3, 1, 2});
+  }
+  SUBCASE("a whole quest done with such an entry (q003_stout and seven others' first leave)") {
+    EngineJournal q{{-1, 0, 1, 2, 3}, {2, 3, 3, 1, 2}};
+    q.Change(1, 2);
+    q.Change(2, 2);
+    q.Change(4, 3);
+    CHECK(Restore(q, {1, 2, 4}, {3, 3, 2}) == 0);
+    CHECK(q.state == std::vector<int>{2, 3, 3, 1, 2});
+  }
+  SUBCASE("a Failed entry hidden (Inactive) comes back through Active, its parent done") {
+    EngineJournal f{{-1, 0, 1, 1}, {2, 3, 4, 3}};
+    f.Change(2, 1);
+    f.Change(1, 2);
+    CHECK(Restore(f, {1, 2, 3}, {3, 4, 3}) == 0);
+    CHECK(f.state == std::vector<int>{2, 3, 4, 3});
+  }
 }
 
 TEST_CASE("story rules: what of the host's story is left over") {

@@ -28,8 +28,10 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "native_call.hpp"
 #include "nodeprops.hpp"
 
+#include "tandem/prop_filters.hpp"
 #include "tandem/props.hpp"
 
 #include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
@@ -51,6 +53,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -180,6 +183,67 @@ constexpr Bytes kBytes[] = {
     {"a destruction component's body (its actor)", 1392061280, 0xB7, "44894044"},
 };
 
+// A body's own simulation filter, read before NodeHold zeroes it (feature
+// kPropFilters; research devices.md §13.421, measured on the 2.51 exe
+// offline). The engine's body property read (`0x1406b4190`): (the proxy's
+// queued writes, proxy id, actor, shape, code, out, size) -> found; a
+// queued write of that code first, else the proxy object's vtable +0x50.
+// A destruction proxy's +0x50 hands any code it does not answer itself to
+// an actor's read (`0x1406f01b0`), which answers 0x19 (the actor's shape
+// count, PxRigidActor::getNbShapes) and 0x20 (shape i's PxShape::
+// getSimulationFilterData, vtable +0xA8, PhysX 3.4's order: 16 bytes, the
+// same as physicsSimulationFilter's, which the setter splits into the
+// filter's four words as they lie). Called as the IsQueryable native calls
+// it (code 0x29): the queued writes of the proxy looked up in the physics
+// manager, a global this native reads.
+constexpr std::string_view kFilterFeature = feature::kPropFilters;
+constexpr Code kIsQueryable{"a body's IsQueryable", 2062754286, 0x67, 0xeb160967bb63a9b8};
+constexpr Code kPropertyRead{"a body property's read", 1182933946, 0x18A, 0xf0e03f9047c11bd0};
+constexpr Code kQueued{"a proxy's queued writes", 3183549718, 0xA4, 0xe40b404682e98799};
+constexpr std::uint32_t kActorReadHash = 1077026505;
+constexpr Bytes kFilterBytes[] = {
+    // cmp esi,20h … call [rax+C8h] (getNbShapes); the shape asked (5th
+    // argument) below it; call [rax+D0h] (getShapes, one from it); call
+    // [rax+A8h] on the shape (getSimulationFilterData, returned through
+    // rdx); its 16 bytes copied out.
+    {"an actor's read (a shape's filter)", kActorReadHash, 0x428,
+     "83fe207559488b07488bcfff90c8000000448b4d7f443bc80f831d070000488b07448d46e1488d5577"
+     "4c896577488bcfff90d0000000488b4d77488d559f488b01ff90a80000000f28459f660fd603660f73d8"
+     "08660fd64308"},
+    // cmp esi,19h … call [rax+C8h]; mov [rbx],eax: its shape count.
+    {"an actor's read (its shapes)", kActorReadHash, 0x55A,
+     "83fe197513488b07488bcfff90c80000008903"},
+    // jmp to the actor's read: a destruction proxy's +0x50, any other code.
+    {"a destruction proxy's read", 3205436849, 0x15B, "e940390300"},
+    // call the actor's read: the other proxy classes' +0x50 (their vtables
+    // at 0x14448EC20, 0x14448EEE8 and 0x14448F568 in 2.51), past their own
+    // codes (0x18, 0x27).
+    {"a proxy's read", 143726305, 0x49, "e892560200"},
+    {"a proxy's read (a second class)", 1885018232, 0x31, "e83a040200"},
+    {"a proxy's read (a third class)", 1502352370, 0x58, "e8c3280000"},
+};
+// The IsQueryable native: mov rcx,[rip+d] (the manager) at +0x15, its
+// calls of kQueued at +0x21 and of kPropertyRead at +0x4B.
+constexpr std::size_t kManagerLoad = 0x15, kQueuedCall = 0x21, kReadCall = 0x4B;
+constexpr std::uint32_t kShapeCount = 0x19, kShapeFilter = 0x20;
+constexpr std::uint32_t kMostShapes = 64;
+// A body whose shapes have filters of their own (a node whose filter source
+// is its colliders) gets each one back on its own shape (research
+// devices.md §13.425): the property write SetSimulationFilter's native
+// makes, with one shape named in place of its 0xFFFFFFFF (every shape).
+// The native begins a proxy's write batch (+0x61: (batch, proxy) ->
+// batch), writes through it (+0x9E: (proxy, queued, record, actor, shape,
+// code, data, size, false)) and commits it (+0xB1: (the record's proxy,
+// record)); the applier's code 0x20 sets shape i alone when i is below the
+// actor's shape count.
+constexpr Code kSetFilter{"a body's SetSimulationFilter", 3210159423, 0xCF, 0x99504270d30ba3ee};
+constexpr Code kWriteBegin{"a proxy's write batch", 1210388152, 0x157, 0x62ebbe44963cbad8};
+constexpr Code kPropertyWrite{"a body property's write", 1403400784, 0xED, 0x2deb7cc01181e6f2};
+constexpr Code kWriteCommit{"a proxy's write batch's commit", 1157372833, 0x77, 0x33b332ea2e5a7a3b};
+constexpr std::size_t kBeginCall = 0x61, kWriteCall = 0x9E, kCommitCall = 0xB1;
+// physicsFilterDataSource's Collider (= Body): each collider's own filter.
+constexpr std::int8_t kSourceCollider = 1;
+
 using HookFn = std::uintptr_t (*)(void *, void *);
 // The instanced node's hit: a place, an impulse, two floats (+0x1C: an
 // impulse is applied when 0 or more; +0x18 read only then, with it).
@@ -195,6 +259,24 @@ static_assert(sizeof(Hit) == 0x20);
 // zeroes r9 before any read: passed on as given, 0 from our own calls.
 using HitFn = void (*)(void *, const Hit *, std::uint32_t actor, std::uint32_t shape);
 using LookupFn = std::uintptr_t (*)(std::uint32_t);
+using QueuedFn = void *(*)(void *manager, std::uint32_t proxy);
+using PropertyReadFn = bool (*)(void *queued, std::uint32_t proxy, std::uint32_t actor,
+                                std::uint32_t shape, std::uint32_t code, void *out,
+                                std::uint32_t size);
+// The native's write batch (0x18 bytes on its stack): the proxy's queued
+// writes, the record begun (null: written at once), the proxy.
+struct WriteBatch {
+  void *queued{};
+  void *record{};
+  std::uint32_t proxy{};
+  std::uint32_t pad{};
+};
+static_assert(sizeof(WriteBatch) == 0x18);
+using WriteBeginFn = WriteBatch *(*)(WriteBatch *, std::uint32_t proxy);
+using PropertyWriteFn = void (*)(std::uint32_t proxy, void *queued, void *record,
+                                 std::uint32_t actor, std::uint32_t shape, std::uint32_t code,
+                                 const void *data, std::uint32_t size, bool flag);
+using WriteCommitFn = void (*)(std::uint32_t proxy, void *record);
 
 // Set at load (the hooks and every code check), then at the first frame
 // (the rest).
@@ -211,6 +293,20 @@ HitFn g_hit = nullptr;
 LookupFn g_lookup = nullptr;
 // The hooks note instances once the first frame's check passed.
 std::atomic_bool g_on{false};
+// The body filter's read (kPropFilters): measured at load, on with g_on.
+void *const *g_manager = nullptr;
+QueuedFn g_queued = nullptr;
+PropertyReadFn g_propertyRead = nullptr;
+WriteBeginFn g_writeBegin = nullptr;
+PropertyWriteFn g_propertyWrite = nullptr;
+WriteCommitFn g_writeCommit = nullptr;
+std::string g_filtersWhy = "not measured";
+std::atomic_bool g_filtersOn{false};
+// Held bodies' filters read from their shapes, and not; of those read, the
+// ones whose shapes differ (game thread).
+std::uint64_t g_filtersRead = 0, g_filtersUnread = 0, g_filtersPerShape = 0;
+// Why the latest NodeHold that returned false did (game thread; NodeHoldWhy).
+std::string g_holdWhy;
 std::array<std::atomic<RED4ext::CClass *>, kClassCount> g_classes{};
 RED4ext::CClass *g_bodyClass = nullptr;
 RED4ext::CClass *g_destructionClass = nullptr;
@@ -258,15 +354,17 @@ std::uint64_t Clock() {
                                         .count());
 }
 
-// One step only: a hooked function's first bytes are the hook's jump.
-std::uintptr_t Follow(std::uintptr_t entry) {
-  // A library address may be a jump to the function (`jmp rel32`).
-  if (entry && *reinterpret_cast<const std::uint8_t *>(entry) == 0xE9) {
-    std::int32_t rel = 0;
-    std::memcpy(&rel, reinterpret_cast<const void *>(entry + 1), sizeof rel);
-    return entry + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
-  }
-  return entry;
+// One stub at most, never into a hook (CodeOf): a function another mod
+// hooked (RedHotTools: WorldNodeInstance_Initialize) is still read past its
+// patch, ours are compared with what was measured before them.
+std::uintptr_t Follow(std::uintptr_t entry) { return CodeOf(entry, 1); }
+
+// The first code check that failed, for the feature's reason.
+std::string g_codeWhy;
+void CodeFailed(std::string why) {
+  log::Error("node props: {}", why);
+  if (g_codeWhy.empty())
+    g_codeWhy = std::move(why);
 }
 
 std::uint64_t Digest(std::uintptr_t at, std::size_t size) {
@@ -278,17 +376,22 @@ std::uint64_t Digest(std::uintptr_t at, std::size_t size) {
 
 // The function of `code` in this game, 0 if it is not 2.51's (said once).
 // Before any hook of ours on it.
-std::uintptr_t Measured(const Code &code) {
-  const auto at = Follow(FindAddress(kFeature, code.what, code.hash));
+std::uintptr_t Measured(const Code &code, std::string_view feature = kFeature) {
+  const auto at = Follow(FindAddress(feature, code.what, code.hash));
   if (!at)
     return 0;
   if (!InGameImage(at) || !InGameImage(at + code.size - 1)) {
-    log::Error("node props: {} is outside the game's image (0x{:X})", code.what, at);
+    CodeFailed(std::format("{} is outside the game's image (0x{:X})", code.what, at));
     return 0;
   }
   if (const auto seen = Digest(at, code.size); seen != code.digest) {
-    log::Error("node props: {} differs from 2.51 (exe+0x{:X}, digest {:016x})", code.what,
-               at - Base(), seen);
+    // Its first bytes are read too: another mod's hook there is named.
+    if (const auto by = HookedBy(at); !by.empty())
+      CodeFailed(std::format("{} is patched by another mod ({}, at exe+0x{:X})", code.what, by,
+                             at - Base()));
+    else
+      CodeFailed(std::format("{} differs from 2.51 (exe+0x{:X}, digest {:016x})", code.what,
+                             at - Base(), seen));
     return 0;
   }
   return at;
@@ -303,18 +406,25 @@ int Nibble(char c) {
 }
 
 // Before any hook of ours on it.
-bool Same(const Bytes &bytes) {
-  const auto base = Follow(FindAddress(kFeature, bytes.what, bytes.hash));
+bool Same(const Bytes &bytes, std::string_view feature = kFeature) {
+  const auto base = Follow(FindAddress(feature, bytes.what, bytes.hash));
   if (!base)
     return false;
   const auto *at = reinterpret_cast<const std::uint8_t *>(base + bytes.offset);
   const std::size_t n = std::strlen(bytes.hex) / 2;
-  if (!InGameImage(base + bytes.offset + n - 1))
+  if (!InGameImage(base) || !InGameImage(base + bytes.offset + n - 1)) {
+    CodeFailed(std::format("{} is outside the game's image (0x{:X})", bytes.what, base));
     return false;
+  }
   for (std::size_t i = 0; i < n; ++i) {
     const int high = Nibble(bytes.hex[2 * i]), low = Nibble(bytes.hex[2 * i + 1]);
     if (high < 0 || low < 0 || at[i] != static_cast<std::uint8_t>(high << 4 | low)) {
-      log::Error("node props: {} differs from 2.51 at +0x{:X}", bytes.what, bytes.offset + i);
+      const auto by = HookedBy(base);
+      CodeFailed(by.empty()
+                     ? std::format("{} differs from 2.51 at +0x{:X}", bytes.what, bytes.offset + i)
+                     : std::format("{} differs from 2.51 at +0x{:X} (the function is "
+                                   "patched by another mod: {})",
+                                   bytes.what, bytes.offset + i, by));
       return false;
     }
   }
@@ -362,6 +472,122 @@ std::uint32_t NumActors(std::uint32_t proxy) {
   using CountFn = std::uint32_t (*)(std::uintptr_t);
   const auto count = Read<std::uintptr_t>(reinterpret_cast<const void *>(vtable), kActorCount);
   return InGameImage(count) ? reinterpret_cast<CountFn>(count)(object) : 0;
+}
+
+// A body's filters (core props::BodyFilters: one on every shape, or each
+// shape's own), and the ones kept for the bodies held (props::FilterKeep).
+// The game thread (the scripts' NodeHold), under its own lock all the same.
+using Filters = props::BodyFilters;
+std::mutex g_keptLock;
+props::FilterKeep g_kept;
+// Held bodies whose filters came from another instance of their node
+// (their own read zero on every shape; game thread).
+std::uint64_t g_filtersFromSiblings = 0;
+
+props::Filter ToFilter(const RED4ext::physics::SimulationFilter &f) { return {f.mask1, f.mask2}; }
+RED4ext::physics::SimulationFilter ToEngine(const props::Filter &f) {
+  RED4ext::physics::SimulationFilter out{};
+  out.mask1 = f.mask1;
+  out.mask2 = f.mask2;
+  return out;
+}
+
+bool KeptFilters(std::uint64_t node, std::uint32_t instance, bool held, Filters &out) {
+  std::lock_guard _(g_keptLock);
+  return g_kept.Take(node, instance, held, out);
+}
+
+bool Keep(std::uint64_t node, std::uint32_t instance, const Filters &filters) {
+  std::lock_guard _(g_keptLock);
+  return g_kept.Keep(node, instance, filters);
+}
+
+// One property of a body as the engine reads it (kPropertyRead, after
+// the proxy's queued writes). `out` holds `size` bytes and more.
+bool PropertyOf(std::uint32_t proxy, std::uint32_t actor, std::uint32_t shape, std::uint32_t code,
+                void *out, std::uint32_t size) {
+  auto *manager = g_manager ? *g_manager : nullptr;
+  if (!manager || !g_queued || !g_propertyRead)
+    return false;
+  return g_propertyRead(g_queued(manager, proxy), proxy, actor, shape, code, out, size);
+}
+
+// One shape's simulation filter written as SetSimulationFilter's native
+// writes every shape's (kSetFilter: its batch begun, written, committed).
+// False: the write is not measured.
+bool WriteShapeFilter(std::uint32_t proxy, std::uint32_t actor, std::uint32_t shape,
+                      const RED4ext::physics::SimulationFilter &filter) {
+  if (!g_writeBegin || !g_propertyWrite || !g_writeCommit)
+    return false;
+  WriteBatch batch{};
+  auto *begun = g_writeBegin(&batch, proxy);
+  g_propertyWrite(begun->proxy, begun->queued, begun->record, actor, shape, kShapeFilter, &filter,
+                  sizeof filter, false);
+  if (begun->record) {
+    g_writeCommit(Read<std::uint32_t>(begun->record, 0), begun->record);
+    begun->record = nullptr;
+  }
+  return true;
+}
+
+// BodyFilter's answer for a body that has an actor and no shape: it
+// touches nothing (a PhysX actor collides only through its shapes).
+constexpr const char *kNoShape = "it has no shape";
+// Its shapes read, every one zero: zeroed already (ours, or a write that
+// went astray), nothing of its own to put back.
+constexpr const char *kAllZero = "every shape's filter is zero";
+
+// A body's simulation filters as its shapes have them now (game thread).
+// Null: read, one on every shape or each its own (`each`: put back shape by
+// shape, which needs the write measured). Otherwise the step that failed:
+// the read off, the shape count unread, no shape (or more than we read),
+// a shape's filter unread, every shape's zero (nothing to put back: one
+// zeroed already).
+const char *BodyFilter(std::uint32_t proxy, std::uint32_t actor, Filters &out) {
+  if (!g_filtersOn.load(std::memory_order_relaxed))
+    return "the read is off";
+  // Room past what is asked: a proxy class we did not read writes its own.
+  struct alignas(16) Room {
+    std::uint8_t bytes[32];
+  };
+  Room room{};
+  if (!PropertyOf(proxy, actor, 0, kShapeCount, &room, sizeof(std::uint32_t)))
+    return "its shape count was not read";
+  const auto shapes = Read<std::uint32_t>(room.bytes, 0);
+  out.shapes = shapes;
+  if (shapes == 0)
+    return kNoShape;
+  if (shapes > kMostShapes)
+    return "it has more than 64 shapes";
+  std::vector<props::Filter> each(shapes);
+  bool differ = false;
+  for (std::uint32_t i = 0; i < shapes; ++i) {
+    room = {};
+    if (!PropertyOf(proxy, actor, i, kShapeFilter, &room,
+                    sizeof(RED4ext::physics::SimulationFilter)))
+      return "a shape's filter was not read";
+    each[i] = ToFilter(Read<RED4ext::physics::SimulationFilter>(room.bytes, 0));
+    differ = differ || !(each[i] == each[0]);
+  }
+  if (differ && !g_propertyWrite)
+    return "its shapes' filters differ and the shape write is not measured";
+  out.one = each[0];
+  out.each.clear();
+  if (differ)
+    out.each = std::move(each);
+  if (!props::Known(out))
+    return kAllZero;
+  return nullptr;
+}
+
+const char *CountedBodyFilter(std::uint32_t proxy, std::uint32_t actor, Filters &out) {
+  if (!g_filtersOn.load(std::memory_order_relaxed))
+    return "the read is off";
+  const auto *why = BodyFilter(proxy, actor, out);
+  ++(why ? g_filtersUnread : g_filtersRead);
+  if (!why && !out.each.empty())
+    ++g_filtersPerShape;
+  return why;
 }
 
 // On whatever thread streams the world: the class's own attach (inside the
@@ -554,47 +780,6 @@ bool IsSet(const std::array<std::uint64_t, 4> &bits, std::uint32_t i) {
 constexpr const char *kBodyNatives[] = {"GetLinearVelocity", "SetLinearVelocity", "SetIsSleeping",
                                         "SetSimulationFilter"};
 
-// A native method of `context`'s class, called with `args` and its result
-// written to `ret`, whatever its RTTI lists. A native the game's scripts do
-// not declare has no parameter and no result there (the scripts' bundle
-// gives them), so Red::CallVirtual refuses it, every time (its count check:
-// `prop velocity` on every push, no node touch ever read, 2026-12-05); its
-// handler reads its parameters off the frame and writes its result all the
-// same. Each argument goes on the frame as the VM's own param opcode, as
-// RedLib's calls do. False: no such native.
-struct NativeArg {
-  RED4ext::rtti::IType *type;
-  void *value;
-};
-bool CallNative(RED4ext::IScriptable *context, RED4ext::CName name, NativeArg ret,
-                std::initializer_list<NativeArg> args) {
-  constexpr char kParamOp = 27, kParamEndOp = 38;
-  constexpr std::size_t kMost = 4;
-  if (!context || args.size() > kMost)
-    return false;
-  auto *func = Red::GetMemberFunction(context->GetType(), name);
-  if (!func || !func->flags.isNative)
-    return false;
-  char code[kMost * (1 + 2 * sizeof(void *)) + 1];
-  char *at = code;
-  for (const auto &arg : args) {
-    if (!arg.type || !arg.value)
-      return false;
-    *at++ = kParamOp;
-    std::memcpy(at, &arg.type, sizeof(void *));
-    at += sizeof(void *);
-    std::memcpy(at, &arg.value, sizeof(void *));
-    at += sizeof(void *);
-  }
-  *at = kParamEndOp;
-  RED4ext::CStackFrame frame(nullptr, code);
-  frame.func = func;
-  return Red::Detail::CallFunctionWithFrame(func, context, &frame, ret.value, ret.type);
-}
-
-template <typename T> NativeArg ArgOf(T &value) { return {Red::ResolveType<T>(), &value}; }
-constexpr NativeArg kNoResult{nullptr, nullptr};
-
 RED4ext::Handle<RED4ext::IScriptable> MakeBody(std::uint32_t proxy, std::uint32_t actor) {
   if (!g_bodyClass)
     return {};
@@ -707,12 +892,83 @@ bool CodeChecked(std::uintptr_t &hit) {
   hit = Measured(kHit);
   return ok && hit;
 }
+
+// rel32 operand of the instruction at `code` + `at` (`size` bytes long):
+// where it lands, from the end of the instruction.
+std::uintptr_t TargetOf(std::uintptr_t code, std::size_t at, std::size_t size) {
+  const auto rel = static_cast<std::intptr_t>(
+      Read<std::int32_t>(reinterpret_cast<const void *>(code), at + size - 4));
+  return code + at + size + static_cast<std::uintptr_t>(rel);
+}
+
+// The shape filter's write (WriteShapeFilter), on with the read: its three
+// functions by digest, called by SetSimulationFilter's native (by digest)
+// where measured. Not measured: a body whose shapes differ is left
+// colliding, its reason said (`prop held colliding`), the rest as before.
+void ShapeWriteChecked() {
+  const auto native = Measured(kSetFilter, kFilterFeature);
+  const auto begin = Measured(kWriteBegin, kFilterFeature);
+  const auto write = Measured(kPropertyWrite, kFilterFeature);
+  const auto commit = Measured(kWriteCommit, kFilterFeature);
+  if (!native || !begin || !write || !commit)
+    return;
+  if (TargetOf(native, kBeginCall, 5) != begin || TargetOf(native, kWriteCall, 5) != write ||
+      TargetOf(native, kCommitCall, 5) != commit) {
+    CodeFailed("a body's SetSimulationFilter no longer writes through the batch measured");
+    return;
+  }
+  g_writeBegin = reinterpret_cast<WriteBeginFn>(begin);
+  g_propertyWrite = reinterpret_cast<PropertyWriteFn>(write);
+  g_writeCommit = reinterpret_cast<WriteCommitFn>(commit);
+}
+
+// The body filter's read (none of it hooked), its reason in g_filtersWhy:
+// its code by digest and bytes, then the IsQueryable native's calls, which
+// must be the two measured, and its manager.
+bool FiltersChecked() {
+  const auto before = std::exchange(g_codeWhy, std::string());
+  bool ok = true;
+  for (const auto &bytes : kFilterBytes)
+    ok = Same(bytes, kFilterFeature) && ok;
+  const auto native = Measured(kIsQueryable, kFilterFeature);
+  const auto read = Measured(kPropertyRead, kFilterFeature);
+  const auto queued = Measured(kQueued, kFilterFeature);
+  ok = native && read && queued && ok;
+  if (ok) {
+    const auto *code = reinterpret_cast<const void *>(native);
+    // rel32 operands: from the end of their instruction.
+    const auto target = [&](std::size_t at, std::size_t size) {
+      const auto rel = static_cast<std::intptr_t>(Read<std::int32_t>(code, at + size - 4));
+      return native + at + size + static_cast<std::uintptr_t>(rel);
+    };
+    const auto manager = target(kManagerLoad, 7);
+    if (target(kQueuedCall, 5) != queued || target(kReadCall, 5) != read || !InGameImage(manager)) {
+      CodeFailed("a body's IsQueryable no longer calls the property read measured");
+      ok = false;
+    } else {
+      g_manager = reinterpret_cast<void *const *>(manager);
+      g_queued = reinterpret_cast<QueuedFn>(queued);
+      g_propertyRead = reinterpret_cast<PropertyReadFn>(read);
+    }
+  }
+  if (ok)
+    ShapeWriteChecked();
+  g_filtersWhy = ok ? std::string()
+                    : std::format("the body filter's read differs from 2.51: {}",
+                                  g_codeWhy.empty() ? "its address" : g_codeWhy);
+  g_codeWhy = before;
+  return ok;
+}
 } // namespace
 
 std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   std::uintptr_t hit = 0;
+  g_codeWhy.clear();
+  FiltersChecked();
   if (!CodeChecked(hit)) {
-    g_why = "the world nodes' code differs from 2.51";
+    g_why = g_codeWhy.empty()
+                ? std::string("the world nodes' code differs from 2.51")
+                : std::format("the world nodes' code differs from 2.51: {}", g_codeWhy);
     return "off (code differs from 2.51)";
   }
   // Each class's own attach and detach (the engine's attach and detach that
@@ -757,6 +1013,11 @@ void RemoveNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle 
   g_touchList.clear();
   g_touchNext = 0;
   g_scratch.Reset();
+  g_filtersOn = false;
+  {
+    std::lock_guard _(g_keptLock);
+    g_kept = {};
+  }
   std::unordered_map<std::uint64_t, Noted> dropped;
   std::lock_guard _(g_lock);
   dropped.swap(g_byName);
@@ -768,6 +1029,7 @@ void CheckNodeProps() {
   const auto f = kFeature;
   if (!g_hitTarget) {
     FeatureOff(f, g_why);
+    FeatureOff(kFilterFeature, "node props is off");
     return;
   }
   bool ok = ClassSizeIs(f, "worldINodeInstance", 0x90);
@@ -797,12 +1059,20 @@ void CheckNodeProps() {
   }
   if (!ok || !g_bodyClass || !g_destructionClass) {
     FeatureOff(f, "the world nodes' layout differs from 2.51");
+    FeatureOff(kFilterFeature, "node props is off");
     return;
   }
   for (std::size_t k = 0; k < kClassCount; ++k)
     g_classes[k] = classes[k];
   g_on = true;
   FeatureOn(f);
+  // A held body's filter: read and put back, or its node's alone.
+  if (g_filtersWhy.empty() && g_propertyRead) {
+    g_filtersOn = true;
+    FeatureOn(kFilterFeature);
+  } else {
+    FeatureOff(kFilterFeature, g_filtersWhy);
+  }
   log::Info("node props: on (2.51 layout: instanced destructible, dynamic mesh and physical "
             "destruction nodes; a body is its node proxy's actor)");
 }
@@ -870,37 +1140,244 @@ bool LevelsFilter(RED4ext::ISerializable *node, RED4ext::CClass *type,
 
 // The simulation filter its node gives its bodies (its `filterData`, RTTI:
 // the node's own, as the sector has it; a physical destruction node's, the
-// one of all its levels). False: none to read.
-bool OwnFilter(const Held &held, RED4ext::physics::SimulationFilter &out) {
+// one of all its levels). Null: read. Otherwise why not: none named, or
+// an instanced node whose `filterDataSource` is Collider (each of its
+// colliders' own: its node's is not theirs).
+const char *OwnFilter(const Held &held, RED4ext::physics::SimulationFilter &out) {
   auto *node = Read<RED4ext::ISerializable *>(held.instance, kNode);
   auto *type = node ? node->GetType() : nullptr;
   if (!type)
-    return false;
+    return "its node is gone";
   if (held.kind == Kind::Pieces)
-    return LevelsFilter(node, type, out);
+    return LevelsFilter(node, type, out) ? nullptr : "its levels name no one filter";
+  if (auto *source = type->GetProperty("filterDataSource");
+      source && *source->GetValuePtr<std::int8_t>(node) == kSourceCollider)
+    return "its node takes its colliders' own filters";
   auto *property = type->GetProperty("filterData");
-  if (!property)
-    return false;
-  return FilterOf(property->GetValuePtr<RED4ext::Handle<RED4ext::ISerializable>>(node), out);
+  if (!property ||
+      !FilterOf(property->GetValuePtr<RED4ext::Handle<RED4ext::ISerializable>>(node), out))
+    return "its node names none";
+  return nullptr;
 }
 
+namespace {
+// Its filters put back: one on every shape through SetSimulationFilter,
+// else each shape's own through the property write.
+bool PutBack(const RED4ext::Handle<RED4ext::IScriptable> &body, std::uint32_t proxy,
+             std::uint32_t actor, const Filters &filters) {
+  if (filters.each.empty()) {
+    auto one = ToEngine(filters.one);
+    return CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(one)});
+  }
+  for (std::uint32_t i = 0; i < filters.each.size(); ++i)
+    if (!WriteShapeFilter(proxy, actor, i, ToEngine(filters.each[i])))
+      return false;
+  return true;
+}
+
+// Zeroed (it touches nothing) with the writes its put back makes
+// (props::ZeroShapeByShape): the engine queues a body's writes by code,
+// actor and shape, so a zero on every shape and a put back shape by shape
+// would not replace each other (research devices.md §13.437).
+bool ZeroBody(const RED4ext::Handle<RED4ext::IScriptable> &body, std::uint32_t proxy,
+              std::uint32_t actor, const Filters &filters) {
+  if (props::ZeroShapeByShape(filters)) {
+    for (std::uint32_t i = 0; i < filters.each.size(); ++i)
+      if (!WriteShapeFilter(proxy, actor, i, {}))
+        return false;
+    return true;
+  }
+  RED4ext::physics::SimulationFilter zero{};
+  return CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(zero)});
+}
+
+// A body of an instanced node whose shapes all read zero: its own filters
+// from another instance of its node (one mesh, so the same colliders and
+// their own filters; props::FilterKeep::Sibling): one kept, else one read
+// now, with as many shapes and known. False: none.
+constexpr std::uint32_t kMostSiblingsRead = 32;
+bool SiblingFilters(std::uint64_t node, std::uint32_t instance, const Held &found, Filters &out) {
+  if (found.kind != Kind::Instanced || out.shapes == 0 ||
+      !g_filtersOn.load(std::memory_order_relaxed))
+    return false;
+  const auto shapes = out.shapes;
+  {
+    std::lock_guard _(g_keptLock);
+    if (g_kept.Sibling(node, instance, shapes, out))
+      return true;
+  }
+  std::vector<Filters> read;
+  for (std::uint32_t i = 0; i < found.bodies && read.size() < kMostSiblingsRead; ++i) {
+    if (i == instance)
+      continue;
+    Filters theirs;
+    const auto *why = BodyFilter(found.proxy, i, theirs);
+    if (!why || why == kAllZero)
+      read.push_back(std::move(theirs));
+  }
+  const auto *sibling = props::SiblingOf(read, shapes);
+  if (!sibling)
+    return false;
+  out = *sibling;
+  return true;
+}
+
+bool Refused(std::string why) {
+  g_holdWhy = std::move(why);
+  return false;
+}
+
+// Bodies held with no shape (NodeHold): touching nothing for now, their
+// shape count read again while they are held, once a second at most
+// (NodeRecheck): shapes that came are zeroed then, the normal way. The
+// game thread, under its own lock all the same.
+struct Shapeless {
+  std::uint64_t node{};
+  std::uint32_t instance{};
+  std::uint64_t nextUs{};
+};
+constexpr std::size_t kMostShapeless = 64;
+constexpr std::uint64_t kShapelessEveryUs = 1'000'000;
+std::mutex g_shapelessLock;
+std::vector<Shapeless> g_shapeless;
+
+void NoteShapeless(std::uint64_t node, std::uint32_t instance, bool held) {
+  std::lock_guard _(g_shapelessLock);
+  std::erase_if(g_shapeless,
+                [&](const Shapeless &s) { return s.node == node && s.instance == instance; });
+  if (!held)
+    return;
+  if (g_shapeless.size() >= kMostShapeless)
+    g_shapeless.erase(g_shapeless.begin());
+  g_shapeless.push_back({node, instance, Clock() + kShapelessEveryUs});
+}
+
+// Held touching nothing: its filters read (the shapes', else its node's,
+// else, every shape zero on an instanced node, another instance's) and
+// kept, then zeroed. 1 zeroed, 0 it has no shape (nothing to zero), -1
+// refused (g_holdWhy).
+int ZeroHeld(std::uint64_t node, std::uint32_t instance, const Held &found,
+             const RED4ext::Handle<RED4ext::IScriptable> &body) {
+  Filters filters;
+  if (!KeptFilters(node, instance, true, filters)) {
+    const auto *shapes = CountedBodyFilter(found.proxy, instance, filters);
+    const char *own = nullptr;
+    if (shapes) {
+      RED4ext::physics::SimulationFilter mine{};
+      own = OwnFilter(found, mine);
+      if (!own) {
+        filters.one = ToFilter(mine);
+        filters.each.clear();
+      }
+    }
+    // No shape (its count read, none: pair-crowd-crossings 2026-12-21, a
+    // destruction node's piece): it touches nothing, held as it is,
+    // kinematic, nothing zeroed or kept (its release then writes nothing).
+    // A read that failed is the fallback below.
+    if (shapes == kNoShape && own)
+      return 0;
+    if (shapes && own) {
+      // Every shape zero on a node whose filters are its colliders' (a body
+      // let go zero: spectate-ride-av 2026-12-21): its node's other
+      // instances have the same colliders.
+      if (shapes != kAllZero || !SiblingFilters(node, instance, found, filters)) {
+        Refused(std::format("no filter to put back: its shapes' read: {}; {}{}", shapes, own,
+                            shapes == kAllZero ? "; no other instance of its node read" : ""));
+        return -1;
+      }
+      ++g_filtersFromSiblings;
+    }
+    if (!Keep(node, instance, filters)) {
+      Refused(std::format("{} bodies held at once", props::FilterKeep::kMost));
+      return -1;
+    }
+  }
+  if (!ZeroBody(body, found.proxy, instance, filters)) {
+    Refused("its zero was not written");
+    return -1;
+  }
+  return 1;
+}
+} // namespace
+
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held) {
+  Filters filters;
+  bool kept = false;
+  if (!held) {
+    NoteShapeless(node, instance, false);
+    // Let go here, its node streamed in or not: a kept entry left held
+    // would never be dropped (FilterKeep), and the others would be.
+    kept = KeptFilters(node, instance, false, filters);
+  }
+  Held found;
+  if (!g_on.load(std::memory_order_relaxed))
+    return Refused("node props is off");
+  if (!Find(node, found))
+    return Refused("no node of that name streamed in");
+  if (instance >= found.bodies)
+    return Refused(std::format("part {} past its {} bodies", instance, found.bodies));
+  // Held: zeroed only when the filters to put back are known: the body's
+  // own as its shapes have them (BodyFilter), else its node's (OwnFilter:
+  // none on a dynamic mesh node or a node that takes its colliders', one
+  // per level of a physical destruction node's pieces), else another
+  // instance's of an instanced node (SiblingFilters); a zeroed body given
+  // back dynamic would fall through everything, for good. False: left as
+  // it is, the step that failed in g_holdWhy (NodeHoldWhy).
+  auto body = MakeBody(found.proxy, instance);
+  if (!body)
+    return Refused("no body interface made");
+  if (held) {
+    const auto zeroed = ZeroHeld(node, instance, found, body);
+    NoteShapeless(node, instance, zeroed == 0);
+    return zeroed >= 0;
+  }
+  if (!kept) {
+    RED4ext::physics::SimulationFilter mine{};
+    if (const auto *own = OwnFilter(found, mine)) {
+      // None kept and none of its node's: a body that reads zero on every
+      // shape (let go so) gets another instance's back.
+      if (BodyFilter(found.proxy, instance, filters) != kAllZero ||
+          !SiblingFilters(node, instance, found, filters))
+        return Refused(std::format("no filter kept to put back; {}", own));
+      ++g_filtersFromSiblings;
+    } else {
+      filters.one = ToFilter(mine);
+      filters.each.clear();
+    }
+  }
+  if (!PutBack(body, found.proxy, instance, filters))
+    return Refused("its filters were not put back");
+  return true;
+}
+
+std::string NodeHoldWhy() { return g_holdWhy; }
+
+int NodeRecheck(std::uint64_t node, std::uint32_t instance) {
+  {
+    std::lock_guard _(g_shapelessLock);
+    const auto now = Clock();
+    auto it = std::ranges::find_if(
+        g_shapeless, [&](const Shapeless &s) { return s.node == node && s.instance == instance; });
+    if (it == g_shapeless.end() || now < it->nextUs)
+      return 0;
+    it->nextUs = now + kShapelessEveryUs;
+  }
   Held found;
   if (!g_on.load(std::memory_order_relaxed) || !Find(node, found) || instance >= found.bodies)
-    return false;
-  // Held: zeroed only when its node's own filter can be put back (no
-  // getter reads a body's: a dynamic mesh node has no `filterData`, a
-  // physical destruction node one per level of its pieces, and a zeroed body
-  // of one, given back dynamic, would fall through everything, for good).
-  // False: left as it is.
-  RED4ext::physics::SimulationFilter own{};
-  if (!OwnFilter(found, own))
-    return false;
-  RED4ext::physics::SimulationFilter filter{}; // ZERO: it touches nothing
-  if (!held)
-    filter = own;
+    return 0; // (its node streamed out: nothing of it here to touch)
   auto body = MakeBody(found.proxy, instance);
-  return body && CallNative(body.GetPtr(), "SetSimulationFilter", kNoResult, {ArgOf(filter)});
+  if (!body) {
+    NoteShapeless(node, instance, false);
+    Refused("read again while held: no body interface made");
+    return -1;
+  }
+  const auto zeroed = ZeroHeld(node, instance, found, body);
+  if (zeroed == 0)
+    return 0;
+  NoteShapeless(node, instance, false);
+  if (zeroed < 0)
+    g_holdWhy = "read again while held: " + g_holdWhy;
+  return zeroed;
 }
 
 bool NodeSleep(std::uint64_t node, std::uint32_t instance) {
@@ -959,6 +1436,11 @@ Red::Handle<Red::IScriptable> PieceBody(RED4ext::IScriptable *component, std::ui
 
 bool SetBodyVelocity(RED4ext::IScriptable *body, Red::Vector4 velocity) {
   return CallNative(body, "SetLinearVelocity", kNoResult, {ArgOf(velocity)});
+}
+
+bool SetBodySleeping(RED4ext::IScriptable *body) {
+  bool asleep = true;
+  return CallNative(body, "SetIsSleeping", kNoResult, {ArgOf(asleep)});
 }
 
 NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance) {
@@ -1143,8 +1625,11 @@ std::string NodePropsReport() {
     return std::format("node props: off ({})", g_why.empty() ? "the layout check" : g_why);
   return std::format("node props: on, {} node(s) streamed in ({} noted, {} posed alike), {} "
                      "touch(es) found, {} break(s) seen, {} broken here, {} woken here, {} body "
-                     "read(s), {} hit(s) shielded ({} shield(s) now)",
+                     "read(s), {} hit(s) shielded ({} shield(s) now); held bodies' filters {}: {} "
+                     "read ({} shape by shape), {} not, {} from another instance of their node",
                      streamed, g_noted.load(), g_twins.load(), g_touches, g_broke, g_breaks,
-                     g_wakes, g_read, g_shieldedHits.load(), g_shieldCount.load());
+                     g_wakes, g_read, g_shieldedHits.load(), g_shieldCount.load(),
+                     g_filtersOn.load() ? "on" : "off", g_filtersRead, g_filtersPerShape,
+                     g_filtersUnread, g_filtersFromSiblings);
 }
 } // namespace tandem::plugin::engine

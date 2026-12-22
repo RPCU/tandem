@@ -1,7 +1,7 @@
 # Two games: both Vs put on one spot stay there, neither shoved across the street by the other's body
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# regression: passed in game 2026-12-06 (~/.cache/tandem/passes.txt, four passes on 2.50)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # players.md, "Two Vs on one spot": each game's copy of the other V lets
 # its collider go while our V touches it. Before, two Vs on one spot pushed
 # each other 104 m down the street in 26 s (pair-glass, 2026-12-01).

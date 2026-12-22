@@ -338,6 +338,14 @@ public class TandemScaling {
     }
   }
 
+  // Our modifiers off its body (dead or alive) and its weak spots, as it is
+  // forgotten.
+  private func Unscale(entry: ref<TandemScaled>) -> Void {
+    let stats = GameInstance.GetStatsSystem(this.m_game);
+    this.Strip(entry, stats, Cast<StatsObjectID>(entry.id));
+    this.UnscaleSpots(entry);
+  }
+
   // Our modifiers off its weak spots, each spot's share kept.
   private func UnscaleSpots(entry: ref<TandemScaled>) -> Void {
     let stats = GameInstance.GetStatsSystem(this.m_game);
@@ -397,12 +405,16 @@ public class TandemScaling {
     this.Forget(npc);
   }
 
-  // It died, went or its proxy was removed: nothing is kept (a corpse keeps
-  // its modifiers: nothing reads them).
+  // It died, went or its proxy was removed: nothing is kept, our modifiers
+  // taken off its body and weak spots too. A body that comes back (the
+  // Chimera between its phases: dead, then a new NPC of ours) was scaled
+  // again over the first ones: a second x1.6 on its health, its weak spots
+  // unmoved by theirs, 16 fallbacks (boss-chimera 2026-12-21).
   public func Forget(npc: Uint32) -> Void {
     let i = 0;
     while i < ArraySize(this.m_bodies) {
       if this.m_bodies[i].npc == npc {
+        this.Unscale(this.m_bodies[i]);
         ArrayErase(this.m_bodies, i);
       } else {
         i += 1;

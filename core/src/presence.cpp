@@ -40,7 +40,13 @@ std::uint8_t LandStrength(Detailed detailed, float fall) {
 } // namespace
 
 void Observer::Move(const proto::Vec3 &position, std::uint16_t flags, bool crouched, float dt) {
-  m_sinceHurt += dt;
+  // The same instant again (a second tick in one frame): nothing elapsed,
+  // nothing to read. Taken as a jump it reset the stride every other call:
+  // no footstep and no stroke was ever heard (presence-audio, presence-swim
+  // 2026-12-21).
+  if (dt == 0.f)
+    return;
+  m_sinceHurt += std::max(dt, 0.f);
   const auto move = movement::Unpack(flags);
   const auto placement = movement::PlacementOf(move);
   if (!m_moved) {
@@ -473,6 +479,24 @@ std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool 
     return driverSeat ? kSeatDeathDriverFighting : kSeatDeathThrown;
   return kSeatDeathSlumped;
 }
+
+bool UnreadLiesAsCopies(std::int32_t lastReaction, bool seated) {
+  return !seated && lastReaction == proto::kReactionDeath;
+}
+bool FromMotion(Kind kind) {
+  switch (kind) {
+  case Kind::Draw:
+  case Kind::Holster:
+  case Kind::Hurt:
+  case Kind::Down:
+  case Kind::Up:
+  case Kind::AbilityOn:
+  case Kind::AbilityOff:
+    return false;
+  default:
+    return true;
+  }
+}
 } // namespace tandem::presence
 
 namespace tandem::presence {
@@ -494,5 +518,74 @@ bool HeardLines::First(std::uint64_t line, std::uint64_t nowUs) {
     m_heard.erase(m_heard.begin());
   m_heard.emplace_back(line, nowUs);
   return true;
+}
+
+namespace {
+// b's position in a's frame: a's rotation inverted on (b - a).
+std::array<float, 3> InFrameOf(const BodyPose &a, const BodyPose &b) {
+  const float n = std::sqrt(a.i * a.i + a.j * a.j + a.k * a.k + a.r * a.r);
+  const float s = n > 0.f ? 1.f / n : 0.f;
+  const float i = a.i * s, j = a.j * s, k = a.k * s, r = n > 0.f ? a.r * s : 1.f;
+  const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+  // Rᵀ·d, R the quaternion's rotation matrix.
+  return {(1 - 2 * (j * j + k * k)) * dx + 2 * (i * j + k * r) * dy + 2 * (i * k - j * r) * dz,
+          2 * (i * j - k * r) * dx + (1 - 2 * (i * i + k * k)) * dy + 2 * (j * k + i * r) * dz,
+          2 * (i * k + j * r) * dx + 2 * (j * k - i * r) * dy + (1 - 2 * (i * i + j * j)) * dz};
+}
+
+using Frames = std::vector<std::vector<std::array<float, 3>>>;
+
+Frames FramesOf(std::span<const BodyPose> bodies) {
+  Frames out(bodies.size(), std::vector<std::array<float, 3>>(bodies.size()));
+  for (std::size_t a = 0; a < bodies.size(); ++a)
+    for (std::size_t b = 0; b < bodies.size(); ++b)
+      out[a][b] = InFrameOf(bodies[a], bodies[b]);
+  return out;
+}
+
+bool Near(const std::array<float, 3> &p, const std::array<float, 3> &q) {
+  const float dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
+  return dx * dx + dy * dy + dz * dz < kBodyMatchM * kBodyMatchM;
+}
+} // namespace
+
+std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> owner,
+                                                    std::span<const BodyPose> copy) {
+  const auto n = owner.size(), m = copy.size();
+  if (m == 0 || m > n || n - m > kMaxMissingBodies)
+    return std::nullopt;
+  std::vector<std::size_t> keep(m);
+  if (m == n) {
+    for (std::size_t a = 0; a < m; ++a)
+      keep[a] = a;
+    return keep;
+  }
+  const auto ours = FramesOf(owner);
+  const auto theirs = FramesOf(copy);
+  // Every drop of n - m of the owner's indices, as a mask, in order.
+  std::vector<bool> dropped(n, false);
+  std::fill(dropped.end() - static_cast<std::ptrdiff_t>(n - m), dropped.end(), true);
+  int best = -1, second = -1;
+  std::vector<std::size_t> bestKeep;
+  do {
+    for (std::size_t i = 0, a = 0; i < n; ++i)
+      if (!dropped[i])
+        keep[a++] = i;
+    int held = 0;
+    for (std::size_t a = 0; a < m; ++a)
+      for (std::size_t b = 0; b < m; ++b)
+        if (a != b && Near(theirs[a][b], ours[keep[a]][keep[b]]))
+          ++held;
+    if (held > best) {
+      second = best;
+      best = held;
+      bestKeep = keep;
+    } else if (held > second) {
+      second = held;
+    }
+  } while (std::next_permutation(dropped.begin(), dropped.end()));
+  if (best <= second || best + 2 < static_cast<int>(m))
+    return std::nullopt;
+  return bestKeep;
 }
 } // namespace tandem::presence

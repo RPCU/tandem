@@ -31,6 +31,7 @@
 
 #include "tandem/campaigns.hpp"
 #include "tandem/devices.hpp"
+#include "tandem/lipsync.hpp"
 #include "tandem/mods.hpp"
 #include "tandem/movement.hpp"
 #include "tandem/names.hpp"
@@ -1000,15 +1001,15 @@ struct TandemNative : Red::IScriptable {
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
     return appearance ? static_cast<std::int32_t>(appearance->look.size()) : 0;
   }
-  // The voice a player's V speaks with (1 female, 2 male; its body when its
-  // look did not say; 0 no look heard).
-  static std::int32_t RemoteVoice(std::uint32_t player) {
+  // The voice a player's V speaks with (1 female, 2 male, 0 not known):
+  // its look's voice tone, else its look's body, else `body`, its body in
+  // the session (lipsync::SpeakingVoice).
+  static std::int32_t RemoteVoice(std::uint32_t player, std::int32_t body) {
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
-    if (!appearance)
-      return 0;
-    return static_cast<std::int32_t>(appearance->voice != proto::Body::Unknown ? appearance->voice
-                                                                               : appearance->body);
+    return lipsync::SpeakingVoice(appearance ? static_cast<std::int32_t>(appearance->voice) : 0,
+                                  appearance ? static_cast<std::int32_t>(appearance->body) : 0,
+                                  body);
   }
 
   // A stand-in for a puppet whose own look is missing or failed (body: 1
@@ -1252,6 +1253,19 @@ struct TandemNative : Red::IScriptable {
   // The car's song moved to `ms` from its start; false when it cannot be.
   static bool SeekRadioSong(Red::Handle<Red::ent::Entity> car, std::int32_t ms) {
     return engine::SeekRadioSong(car.instance, ms);
+  }
+  // Whether the radio's songs are read here (until then a key names none).
+  static bool RadioSongsKnown() { return engine::RadioSongsKnown(); }
+  // The song a driver's track names here: its event, the name a station is
+  // asked for (the track sent is the song's key: radio::SongForKey); none
+  // when no song, or more than one, has that key.
+  static Red::CName RadioSongEvent(Red::CName track) {
+    const auto song = engine::RadioSongForKey(track.hash);
+    return song.named == radio::Named::Song ? Red::CName(song.event) : Red::CName();
+  }
+  // That song's event name, or why there is none, for a log.
+  static Red::CString RadioSongName(Red::CName track) {
+    return Red::CString(engine::RadioSongName(track.hash).c_str());
   }
 
   // The radio of the car a remote player drives: how many arrived (0: none).
@@ -1674,7 +1688,7 @@ struct TandemNative : Red::IScriptable {
                          std::int32_t flags) {
     Runtime::Get().SubmitShotAt({.player = player,
                                  .npc = npc,
-                                 .timeUs = Runtime::Get().HostNowUs(),
+                                 .timeUs = Runtime::Get().StampUs(),
                                  .attack = attack.value,
                                  .weapon = weapon.value,
                                  .tbh = tbh,
@@ -2825,6 +2839,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RadioSongMs);
   RTTI_METHOD(RadioSongWhy);
   RTTI_METHOD(SeekRadioSong);
+  RTTI_METHOD(RadioSongsKnown);
+  RTTI_METHOD(RadioSongEvent);
+  RTTI_METHOD(RadioSongName);
   RTTI_METHOD(IsHost);
   RTTI_METHOD(SendWorld);
   RTTI_METHOD(FollowRainWetness);

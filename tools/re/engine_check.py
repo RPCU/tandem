@@ -908,6 +908,17 @@ def check_slots(run: Run, src: Source):
         for row in src.consts["kClasses"]:
             slot_is(run, src, row["name"], slot, row["attachHash"], "reaches", f"{row['name']}'s attach")
             slot_is(run, src, row["name"], slot + 8, row["detachHash"], "reaches", f"{row['name']}'s detach")
+        # The body filter's read and write: the natives' calls (ShapeWriteChecked, FiltersChecked).
+        def fn(code, g=run.game):
+            return None if g is None else g.follow(g.hashes.get(src.consts[code]["hash"], 0), 4)
+
+        for native, calls in (("kIsQueryable", (("kQueuedCall", "kQueued"), ("kReadCall", "kPropertyRead"))),
+                              ("kSetFilter", (("kBeginCall", "kWriteBegin"), ("kWriteCall", "kPropertyWrite"),
+                                              ("kCommitCall", "kWriteCommit")))):
+            at = fn(native)
+            for call, target in calls:
+                run.lands(src, None, f"{src.consts[native]['what']}'s call +{src.consts[call]:#x}",
+                          None if at is None else at + src.consts[call], fn(target), opcode=0xE8)
 
 
 def check_hashes(run: Run, src: Source):

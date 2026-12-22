@@ -20,6 +20,7 @@ add_library(tandem_core STATIC
   src/conversations.cpp
   src/hostworld.cpp
   src/summons.cpp
+  src/landing.cpp
   src/vrecord.cpp
   src/prefabs.cpp
   src/moments.cpp
@@ -40,6 +41,7 @@ add_library(tandem_core STATIC
   src/recorder.cpp
   src/trace.cpp
   src/pose.cpp
+  src/radio.cpp
   src/vehicle.cpp
   src/moves.cpp
   src/puppet_rules.cpp
@@ -77,6 +79,7 @@ add_library(tandem_core STATIC
   src/endpoint_props.cpp
   src/endpoint_listen.cpp
   src/props.cpp
+  src/prop_filters.cpp
   src/endpoint_vehicles.cpp
   src/endpoint_soak.cpp
   src/devices.cpp

@@ -1756,6 +1756,41 @@ TEST_CASE("a placed NPC is named to the players that see it, early or late, by i
   CHECK(s->host->Deaths().Empty());
 }
 
+TEST_CASE("a placed entity names one live NPC of a game, the one handed over included") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 40);
+  // One community entry: two NPCs of the host's world under one placed id.
+  const auto first = Placed(s->h, 1, kGuard, {30.f, 0.f, 0.f});
+  s->h.Announce(2, {31.f, 0.f, 0.f});
+  const auto second = MakeNpcId(s->host->You(), 2);
+  CHECK_FALSE(s->host->SendCombat(proto::NpcPlaced{.npc = second, .entity = kGuard}));
+  CHECK(s->host->SendCombat(proto::NpcPlaced{.npc = second, .entity = kGanger})); // another: free
+  // The guest's own copy of the person (its game announced it) is a twin,
+  // not taken: named, and it gives way once linked (section 3).
+  const auto twin = Placed(s->ga, 1, kGuard, {41.f, 0.f, 0.f});
+  CHECK(s->a->PlacedNpcs().contains(twin));
+  s->a->SendNpcGone({.npc = twin, .reason = proto::kGoneAway});
+  // The host walks off: the guest runs the first; the host's next NPC of
+  // that entry is still not named under it (seat-moves, 2026-12-22: npc 570
+  // handed over, npc 582 named after it, the referee's ids.reused).
+  Place(*s->host, -60);
+  REQUIRE(s->Until([&] { return s->a->OwnsNpc(first); }));
+  s->h.Announce(3, {-58.f, 0.f, 0.f});
+  const auto third = MakeNpcId(s->host->You(), 3);
+  CHECK_FALSE(s->host->SendCombat(proto::NpcPlaced{.npc = third, .entity = kGuard}));
+  // Said before its spawn: dropped as it comes too.
+  const auto early = MakeNpcId(s->host->You(), 4);
+  CHECK_FALSE(s->host->SendCombat(proto::NpcPlaced{.npc = early, .entity = kGuard}));
+  s->h.Announce(4, {-57.f, 0.f, 0.f});
+  CHECK_FALSE(s->host->PlacedNpcs().contains(early));
+  // The first gone: its entity is free for the next.
+  s->a->SendNpcGone({.npc = first, .reason = proto::kGoneAway});
+  REQUIRE(s->Until([&] { return !s->host->SharedNpcs().contains(first); }));
+  CHECK(s->host->SendCombat(proto::NpcPlaced{.npc = third, .entity = kGuard}));
+  CHECK(s->host->PlacedNpcs().at(third).entity == kGuard);
+}
+
 TEST_CASE("a placed NPC a player kills alone is dead for everyone, wherever they are") {
   auto s = Start(true);
   Place(*s->host, 0);

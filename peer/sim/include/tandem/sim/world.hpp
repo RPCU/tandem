@@ -205,9 +205,11 @@ public:
   // one that is no longer ours (another runs it, or it left the record).
   bool Give(proto::NpcId npc, proto::PlayerId to, proto::NpcHandoverState &state);
   bool Runs(proto::NpcId npc) const { return m_npcs.contains(npc); }
-  // A boss of ours is up (a guest holds its region while it fights one: a
-  // gig of its own world, regions.md §9).
+  // A boss of ours is up, and one of them fights within a region's radius
+  // of `at` (a guest holds its region while it fights one there: a gig
+  // phase of its own world where its V stands, regions.md §9).
   bool BossUp() const;
+  bool BossFights(const proto::Vec3 &at) const;
   void Adopt(const proto::NpcHandoverState &state, const proto::NpcSpawn &spawn,
              std::uint64_t nowUs);
   void Release(proto::NpcId npc);

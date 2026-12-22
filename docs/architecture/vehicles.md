@@ -290,9 +290,13 @@ seat|stream` (a seated puppet's hips: their height only, or its
   playing id also read from its station's own sounds, §13.418; sent again
   within 10 s once the new song plays, else the why logged, `radio: our
 song's point still unread after 10 s: …`), else the moment a song
-  changed on a station we have been on for a while. A station's song
-  posted asking the sound engine for no point turns `radio song position`
-  off (said; no song of any station would be read). A passenger
+  changed on a station we have been on for a while. The game posts its
+  radio's songs asking the sound engine for no point (§13.418): the hook
+  on Wwise's `PostEvent` adds that request (no callback) to each post of
+  one of the radio's songs, named by the audio metadata
+  `radio_tracks_metadata` (read once loaded, §13.426); a song unread is
+  that song's `radio song unmatched` fallback, said with why, never a
+  state. A passenger
   in a remote player's car (our copy of it) sets the copy to the driver's
   radio the game's way (a `VehicleRadioEvent` on the car, as the radio
   popup does), checks a second later and falls back to the receiver
@@ -301,12 +305,20 @@ song's point still unread after 10 s: …`), else the moment a song
   `TandemStreamKind.RadioPick`, is kept until the driver changes theirs,
   scenario `radio-wheel`; any other change is set back as before), and asks its own copy of the station for the
   driver's song when another plays
-  (`AudioSystem.RequestSongOnRadioStation`). Once its copy plays the
+  (`AudioSystem.RequestSongOnRadioStation`). The track a car's radio names
+  is its song's key (`primaryLocKey`, what `GetRadioReceiverTrackName`
+  answers, sent and compared as is); the station is asked for the song's
+  event, the key's song in the audio metadata's `radio_tracks_metadata`
+  (core `radio::SongForKey`, `TandemNative.RadioSongEvent`; research
+  §13.441): asked with the key, it never took (pair-radio-point,
+  2026-12-22). Both games read the same table (Phantom Liberty is
+  required; a mod's station is sent as off); a key no song here has, or
+  two songs share, is not asked for: `radio song unmatched`, with the key. Once its copy plays the
   driver's song, it moves it to the driver's point (`FollowPoint`:
   `TandemNative.SeekRadioSong`, Wwise's `SeekOnEvent` on our playing
   sound), once per song, when it is 1.5 s off or more; a point it cannot
-  read or set is the `radio song unmatched` fallback, the engine hook off
-  `radio song position`. While riding, the passenger's pocket radio is held
+  read or set is the `radio song unmatched` fallback; the engine's code
+  not the one measured (a startup check) is `radio song position`. While riding, the passenger's pocket radio is held
   off with the game's own `VehicleBlockPocketRadio` restriction; getting
   out lifts it and the pocket radio comes back with its station after
   vanilla's short unlock delay. No remote player's radio plays anywhere
@@ -372,8 +384,9 @@ song's point still unread after 10 s: …`), else the moment a song
   the track's start time (host clock). Done (2026-11-18, to verify in game
   with scenario `radio`; see Inside the plugin): the driver's on/off,
   station and song reach the passengers; the song's point through the
-  sound engine (2026-12-20, offline: `radio_song.cpp`, to verify with
-  scenario `radio`; research `vehicles.md` §13.402, §13.409). The driver's
+  sound engine (2026-12-20, offline: `radio_song.cpp`; its songs asked
+  for their point 2026-12-21, to verify with scenario `pair-radio-point`;
+  research `vehicles.md` §13.402, §13.409, §13.418, §13.426). The driver's
   volume stays a per-player setting.
 - **Getting in and out of a car, every way.** (The hard exits and the car
   rolling on with nobody at the wheel: `vehicle-combat.md`.) Built
@@ -387,7 +400,10 @@ slot, [], n"default", …)`, `EnteringEvents.OnEnter`, final-2.51.reds
   exit asks it); out by the door onto its feet, the car's exit
   (`UnmountFromVehicle(car, body, false, …, n"default")`, as an NPC's exit,
   476305), the seat's mount let go and our controller back once it is
-  over. Meanwhile its pose stream is off (`Runtime::SeatMoving`: its
+  over (none attached while a move plays: `puppets::ControllerDue`). A
+  seat is no workspot activity (`activity::WorkspotActivity`,
+  `PlacedByActivity`, `activities.md`): said as one, its end stopped the
+  exit 0.2 s in (seat-moves, 2026-12-21). Meanwhile its pose stream is off (`Runtime::SeatMoving`: its
   player's carries the first-person entry), for the vehicle's authored
   entry time (data package `Entering + SlideDuration`, held between 1 and
   3 s). No slide: the AI's slide to a seat is what crashed a riding guest

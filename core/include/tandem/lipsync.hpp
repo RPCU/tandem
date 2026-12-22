@@ -28,12 +28,28 @@ Source SetSource(bool lipmapEntry, std::string_view voiceLanguage);
 // code that is not one (empty, or not a plain `xx-xx`).
 std::string LipmapPath(std::string_view voiceLanguage);
 
+// The voice a V speaks with (1 female, 2 male, 0 not known): the voice
+// tone chosen at its creation, which its look says (`lookVoice`, its brain
+// gender: a body of one kind may speak with the other's voice), else its
+// look's body (`lookBody`, a look of a game before protocol 55), else its
+// body in the session (`sessionBody`, no look heard yet). Its lines play in
+// that recording and its mouth follows that clip (scene-replay.md §5).
+std::int32_t SpeakingVoice(std::int32_t lookVoice, std::int32_t lookBody, std::int32_t sessionBody);
+
 // Whether the female clip is tried first: the one of the voice the puppet
-// speaks with (as TandemStory.VoiceGender picks it: `body` 1 female, 2
-// male, other unknown; `voiceMode` tandem.ini scene_voice_gender, 0 the
-// game's pick, 1 the body's, 2 swapped). The engine tries the other when
-// the first is not in the set.
-bool FemaleFirst(std::int32_t body, std::int32_t voiceMode);
+// speaks with (as TandemStory.VoiceGender picks it: `voice` 1 female, 2
+// male, other unknown, SpeakingVoice's; `voiceMode` tandem.ini
+// scene_voice_gender, 0 the game's pick, 1 the speaker's voice, 2 swapped).
+// The engine tries the other when the first is not in the set.
+bool FemaleFirst(std::int32_t voice, std::int32_t voiceMode);
+
+// Whether a V's line voiced from the host's scene replay (SceneLine
+// `lineFlags`, kVoice*) has a clip to look for: not a bark
+// (kVoiceOverhead: the host's V's own line while no scene holds it,
+// scene::Stage). V has no voiceset scene (none of the 1,058 the archive's
+// path list names is V's), so no screenplay names a clip for one: its puppet's mouth stays still as
+// its own game leaves it, and nothing is said (no `v lipsync`).
+bool HasClip(std::uint8_t lineFlags);
 
 // How long past its clip's length a line is still pushed (the voice may end
 // a little after: the engine holds the clip's last frame meanwhile).

@@ -61,8 +61,8 @@ bool Turned(bool controlled, bool attitudeChanged, bool questForced, bool questF
   return controlled || (attitudeChanged && (!questForced || questFriendly));
 }
 
-bool Queue::Push(proto::Message message) {
-  if (m_items.size() >= m_most) {
+bool Queue::Push(proto::Message message, bool pastCap) {
+  if (m_items.size() >= m_most && !pastCap) {
     ++m_dropped;
     return false;
   }
@@ -438,6 +438,9 @@ std::optional<std::uint64_t> Fractures::BrokeAt(std::uint64_t entity) const {
 }
 
 void Fractures::Clear() {
+  for (const auto &entry : m_parts)
+    if (m_earlier.size() < kMaxFracturedParts)
+      m_earlier.insert(entry.first.first);
   m_spots.clear();
   m_parts.clear();
   m_rate = comms::Limiter{kFractureBurst, kFracturesPerSecond};
@@ -537,24 +540,6 @@ bool GlitchIsTheHacks(std::int32_t kind, float playingLeftS) {
   return playingLeftS > 0.f && Lures(kind);
 }
 
-std::vector<std::int32_t> ListedInvestigators(const std::vector<std::int32_t> &groups,
-                                              const std::vector<float> &distances) {
-  const auto n = std::min(groups.size(), distances.size());
-  std::map<std::int32_t, std::size_t> nearest;
-  for (std::size_t i = 0; i < n; ++i) {
-    if (groups[i] == 0)
-      continue;
-    const auto [at, fresh] = nearest.try_emplace(groups[i], i);
-    if (!fresh && distances[i] < distances[at->second])
-      at->second = i;
-  }
-  std::vector<std::int32_t> out;
-  for (std::size_t i = 0; i < n; ++i)
-    if (groups[i] == 0 || nearest[groups[i]] == i)
-      out.push_back(static_cast<std::int32_t>(i));
-  return out;
-}
-
 float PrimeSeconds(std::int32_t kind, float leftS) {
   return Lures(kind) && leftS >= kPrimeS + kHackLeastS ? kPrimeS : 0.f;
 }
@@ -591,8 +576,16 @@ bool ClosesItself(bool automaticDoor, std::uint16_t flags, std::uint16_t wanted)
          (flags | proto::kDeviceOpen) == wanted;
 }
 
+std::uint16_t OwnFlags(bool automaticDoor, std::uint16_t flags) {
+  return automaticDoor ? static_cast<std::uint16_t>(flags & ~proto::kDeviceOpen) : flags;
+}
+
 bool CameraFeeds(bool combat, bool on, bool turned, float sinceFedS) {
   return combat && on && !turned && (sinceFedS >= kCameraFeedS || sinceFedS < 0.f);
+}
+
+bool CameraLosesTarget(float distance, float senseRange) {
+  return senseRange > 0.f && distance >= senseRange;
 }
 
 bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
@@ -601,6 +594,14 @@ bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
   const auto hack = static_cast<proto::DeviceHackKind>(kind);
   return started || hack == proto::DeviceHackKind::Overload ||
          hack == proto::DeviceHackKind::Activate || hack == proto::DeviceHackKind::AoeDamage;
+}
+
+bool OurHackEnds(float seconds, float untilS, float nowS) {
+  if (!(untilS > 0.f))
+    return false;
+  if (!(seconds > 0.f))
+    return nowS < untilS + 1.f;
+  return std::abs(nowS - untilS) <= kHackEndS;
 }
 
 bool Marked(std::int8_t status, std::uint16_t flags, bool enemy, bool playing, std::int32_t kind) {

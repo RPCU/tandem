@@ -30,12 +30,13 @@
 cmd record start NAME` … `record stop` (a session is needed: `role =
 host` records alone). Everything the game asks its `Endpoint` to send
   about its own V (`Endpoint::SetTap`: states with the movement flags,
-  the pose stream, look, held items, shots, seats and cars, radio,
+  the pose stream, look, held items, shots, seats and cars, its
+  summoned car (`OwnCar`), radio,
   stealth, time abilities, life, revives, and its actions: strikes and
   effects on NPCs, quickhacks, takedown requests, area hits, noises) is
   written by the net thread, with its time, as real protocol messages, to
   `red4ext/plugins/tandem/recordings/NAME.tplay`; it begins with what the
-  others already know (look, held items, seat). Off, it costs one empty
+  others already know (look, held items, seat, its car out). Off, it costs one empty
   check per call. `tools/game.sh fetch-play NAME` copies it to
   `recordings/play/NAME.tplay` (not in git: a few MB a minute).
   `tandem-peer --play` hands the same messages to its own endpoint's same
@@ -68,7 +69,9 @@ host` records alone). Everything the game asks its `Endpoint` to send
      dive if near (the docks); `record stop`.
   3. `record start drive`: call a car, get in, drive a few blocks on the
      roads (turns, a stop at a light), park, get out, walk 10 s;
-     `record stop`.
+     `record stop`. Unattended, by the pilot: `task scenario --
+record-drive` (a walk to the called car, AutoDrive, out by the door;
+     fetched at its end).
   4. A fight as a guest: `tools/game.sh role join`, `tandem-peer host
 --replay recordings/npcs.rec` here, then in game `record start fight`:
      draw a gun, shoot two or three of the gangers, a quickhack (Short
@@ -208,6 +211,11 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   the simulated pairs are (`sim::EndpointRecords`: PairCheck's endpoint records): a record
   differing 12 s on end, once the session had 12 s, is a `pair:` finding.
   `tandem-peer trace-info FILE…` says what each holds.
+- **Digests compared** (`tandem-peer trace-digests HOST GUEST…`): each
+  digest a guest heard whose NPC domain differs from its own, where the two
+  part: the values each side hashed (`consistency::Trail`,
+  `Endpoint::NpcDomainTrail`), from the host's replay at that digest and
+  the guest's as it heard it. For a `digest.resync-loop`.
 - **Scrubbed** (`tandem-peer trace-scrub OUT-DIR [--keep SECONDS] FILE…`,
   `trace::Scrub`): one session's traces together, players' names to
   `Player N` (a `V (2)` suffix kept), other mods' names to their hash, the
@@ -229,7 +237,8 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   2026-12-19 for protocol 54 (the players digest's car words), again
   2026-12-20 for protocol 55 (the train: `TrafficEntry`, `PropEntry` and
   others grew), again 2026-12-20 for protocol 56 (the second train:
-  `Activity`, `Cue`, `Throw` and others grew). Real games'
+  `Activity`, `Cue`, `Throw` and others grew), again 2026-12-21 (a
+  resync says each shown vehicle's status, as announced too). Real games'
   join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in
@@ -263,7 +272,7 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   `notices-line`, `npcs-weakspot`, `outcomes-defeat-credit`,
   `outcomes-defeat-credit-host`, `own-hustle-home`, `pair-clutter`,
   `pair-glass-far`, `pair-listen-guest`, `pair-listen-vendor`,
-  `pilot-fight`, `pilot-street`, `proof-dents`, `stealth-scaling`,
+  `pilot-fight`, `pilot-street`, `stealth-scaling`,
   `trade-off`, `traffic-dents-guest`; and nothing recorded since
   2026-12-06 (protocols 45 and 46, patch 2.51).
 - **The engine side** (what the engine answered our scripts, `.tbound`,

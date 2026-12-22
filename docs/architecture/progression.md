@@ -290,9 +290,15 @@ Edge cases:
   `default_dialogs.questphase`): apart from the host, the guest opens it
   through the conversation itself, a repeatable one or one with its
   quest options closed (`story.md`, "A guest's own story waits"); one
-  that is a quest's (Wilson's, Zane's, Lizzie's barman, the Little China
-  melee vendor, `wat_kab_netrunner_01`, `wbr_jpn_junk_01`) has no talk
-  choice for the guest apart; near the host, its proxy's Trade.
+  that is a quest's (Wilson's, `wat_kab_netrunner_01`) has no talk
+  choice for the guest apart: beside its vendor (`VendorReach`), free,
+  our V is told once per visit (`Vendor-StoryHeld`, `Vendors.reds`
+  `TellRefused`, core `conversations::TellRefusedShop`; the vendor record
+  per scene in `conversations.inc`, the refused ones kept by the quest
+  hook while the freeze lasts, `engine::NoteRefusedConversation`);
+  near the host, its proxy's Trade. Zane's, the Kabuki bar's barman and
+  the Japantown junk shop run for a guest with their story writes muted
+  or closed (`../research/engine/story.md` §13.436).
 - **The host's vendor dies**: its proxy is a corpse (no prompt); the guest's
   copy is hidden for the rest of the session (above, 5).
 - **A vendor handed over** (regions): the receiver's body is the proxy it
@@ -421,6 +427,8 @@ not run.
 | A record of another game patch | its enum numbers given as this patch's | version 4 names its patch; another's waits (`v record held`) until a build has its table | "a record of another game patch waits" |
 | A mod's item the game no longer has | its give never takes: `v record failed` with the count, the rest given | the same | VM `TestWhatNeverTakesIsSaid` |
 | Power lost while the record is replaced | a torn file is no record: the session's gains lost | the write before is kept beside it (`.bak`), read when the file is torn (`vrecord::ReadBest`) | "a write cut short…" |
+| The game killed at any moment of a write | the same | the steps' order (`vrecord::kWriteSteps`): the file is replaced only by a rename of a whole text; a `.new` left behind is removed at the next load, said | "a kill between or inside any two steps…" |
+| The record cannot be written (no rights, disk full) | the gains since the last write lost to a crash, unsaid | logged with the step and the system's word; `v record unwritten` until a write is made | "each file a load drops says why" (the load's side) |
 | Trade | both games apply a commit once; what a V holds is in its record ([`trade.md`](trade.md)) | the same; what a V holds out of its inventory for a table (agreed, not yet committed) is counted in its record (`SnapHeld`), the record written at once after a commit | `trade_test.cpp` |
 | Loot | rolled per player; in the V's inventory, in the record | the same | — |
 | A vehicle bought or kept in the session | **lost** at home | in the record, unlocked at home | "the garage's vehicles and the boosts…" |
@@ -449,7 +457,15 @@ until a save of the game holds it.**
   once: that is what makes "exactly once" hold over any crash.
 - **Written**: the record every 5 s, at the save keys and on the way out,
   to `.new` then renamed over the file, the write before copied to `.bak`
-  first. The game's saves by the game: the join's quick save, the home
+  first, in the order of `vrecord::kWriteSteps`: killed at any moment, the
+  disk holds the write before or the new one whole (`vrecord_test.cpp`, a
+  kill between or inside any two steps of two writes in a row). A failed
+  step is logged with its reason and is `v record unwritten` until a write
+  is made; the first write of each file is said ("our V's record … written").
+  At a load each record file says what became of it (`vrecord::LoadFile`:
+  waits, its last-good copy read, not ours, given and saved already:
+  removed), a `.new` left by a kill is removed and said, and none at all is
+  said too. The game's saves by the game: the join's quick save, the home
   quick save, with its own "game saved".
 - **A join gives what waits first** (`progress::Home`): a session begun
   while a load settles with a record waiting for the loaded V runs the
@@ -564,7 +580,11 @@ and `VRecord.reds`:
 
 1. **The join's save**: before the overlay applies, one quick save of
    the guest's own world (the game's own, `QuickSave()`; a join from in
-   game saves, then joins: `TandemHostWorld.SaveThenJoin`; under a save
+   game saves, then joins: `TandemJoinSave.SaveThenJoin`, on
+   `TandemSystem`'s tick, solo too; until 2026-12-21 it was the story
+   side's (`TandemHostWorld.SaveThenJoin`), which runs only in a
+   session: from a solo world no save, after a leave a join that waited
+   for ever, `hostworld-saved-home`; under a save
    lock, as the game's quick save key, none is asked, and one unanswered
    in 30 s counts as failed: the join goes on, our own world that
    session, `host world`), unless its world
@@ -758,19 +778,45 @@ itself). What is kept today, and what is not:
 | What the guest did itself | `host_world = off` (a checkpoint) | the host's world (the record) |
 | --- | --- | --- |
 | rewards: XP, street cred, money, items, iconics | kept (its own world, saved) | kept (the record) |
-| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; not its quest graph's position (no setter: research `story.md` §13.395): its scene can play again at its spot |
+| completion: the gig's journal and `*_done` facts, the fixer's counters (reputation, calls, reward car), the hustle's map pin | kept: its own quest graph ran it in its own world, and the leave leaves its gig entries as they were apart (`quest-carryover.md`, rule (a)) | **noted** in the record (its ledger) and **set at home** after the trip home the game's own way: its facts the rest of the game reads (the fixer's loop counts them), its journal quest, its pin; a gig's own quest phase is refused there from then on (the graph position, below); an activity's graph is not moved (no setter: research `story.md` §13.395): its scene can play again at its spot |
 | not paid twice at home | yes (done in its own save) | yes: the rewards our own world paid for it are in the ledger, held back at home a moment after it is set and at its pin |
 
-The graph position, decided 2026-12-20 (inventory 61): not built offline.
-No call sets a phase's place (§13.395); the freeze's own levers could stand
-in (the done gig's nodes refused at home, its output node run on its
-success socket through `ExecutePath`), but which socket is a gig's success,
-and whether a fixer's loop waits on it or on the `*_done` facts already
-set, is unmeasured, and a wrong socket would end that gig as failed in the
-player's save for good. Until a gig's phase is read in game
-(`tools/game.sh cmd quest trace on` on `own-hustle-home`), a gig done apart
-may set its scene again at its spot at home; its rewards are never paid
-twice (the ledger) and its journal and facts say done.
+**The graph position** (inventory 61; built 2026-12-21, not run in game).
+No call sets a phase's place (§13.395); a gig done apart that stands at
+home has its own quest phase refused there instead, by the quest node hook
+(`engine/quests.cpp` `ApartRefuses`, core `own::ApartGigs`), in or out of
+a session, at every load: its scene is never set again at its spot, its
+debrief and rewards never come again; its bugfixing phase runs on the
+facts set. No output is run: a gig phase has one output node at most,
+mostly no one's signal, and the fixers' loops read the facts (§13.420).
+
+- **Which phases**: `core/src/own_gig_phases.inc`, generated with the
+  catalogue (`tools/archive/owncontent.py`; `task exceptions:check`
+  regenerates it from the archive cache): per gig, the phase node holding
+  all its scenes, by its node path under its gig root (a `phase … gig`
+  line of `dist/exceptions.txt`) and the resource it starts; 77 phases
+  for 76 gigs. No story name in code.
+- **At run time**: the root's path is learnt from its resource, read
+  from the quests system's tree of running phases when the gigs are told
+  (`RunningPhases`, each phase's children, §13.422; off: the
+  `quest phase tree` entry) or from the phase or
+  an ancestor on the quest context's stack when a node runs (a phase whose
+  graph is inline has no resource: 0); a gig phase running when told is
+  confirmed at once (`own::ApartGigs::Learn`); a phase at a gig's path
+  is refused, with all under it, only once its resource is the one read
+  from the files; another resource there leaves it running
+  (`own content partly done`, said once). A gig with no phase known, or
+  the hook not in, is the same fallback.
+- **Which gigs**: the save's ledger's own content that is a gig made to
+  stand here (`own::StandingGigs`), told at each world's attach in or out
+  of co-op, the world before's replaced (`Story.reds` `TellGigsApart`,
+  `TandemStory.OwnGigsApart`), and again when one more stands or the
+  record's ledger comes (`OwnContent.reds` `SendApart`).
+- Checked: `tests/owncontent_test.cpp`, `tests/scripts/OwnContent.reds`;
+  in game, `own-gig-home` (every gig told as done apart: the root's line
+  and the tree's count at once, a gig phase refused, no mismatch). Run
+  2026-12-21 on main 471d42cd: no gig node ran in 60 s and the root was
+  never met (§13.422), hence the tree's read.
 
 Built 2026-12-06, not run in game (`quest-carryover.md`, "A guest's own
 content at home"): the record notes each of the guest's own completions

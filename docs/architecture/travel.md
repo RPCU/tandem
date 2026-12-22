@@ -108,6 +108,99 @@
   fade; a V's body has no phantom component, so no effect of its own).
   Not while we watch the host's view (`Spectate.reds`). Log: `player N:
 arriving from M m away: hidden for the jump`, then `arrived, faded in`.
+- **Landing** (`Landing.reds`, the rule core's `landing::Guard`; the long
+  fall 2026-12-21, the hold 2026-12-22, neither run in game): a teleport
+  of ours, behind the fast travel's loading screen or not, puts V on the
+  spot before what it stands on is there, and that loading screen does not
+  wait for it. From far off V fell through the world until the game's
+  rescue put it back where it had last stood: the arrival 100 m under the
+  host (coop-arrive-load 2026-11-21), the way back from Cerberus's
+  killroom to -101 (boss-cerberus 2026-12-21). What it stands on can also
+  be a body of our world not there yet: a lift's cabin our copy has at
+  another floor or has not placed, a platform or a train that moved on
+  (pair-devices-lift-paused 2026-12-22: the partner sent beside our V in a
+  cabin 26.7 m up fell 44 m down its shaft, under the long fall's 45 m,
+  "very hard landing"). Two holds:
+  - **The hold**, while the spot stands on something (a floor of ours; a
+    partner on the ground, carried or down, `landing::StandsOn`): V
+    dropped more than 2.5 m under it is put back at once, never falling
+    far enough to hurt, until it stood at the spot's height for 1 s (its
+    ground came: `landing: our V stands under the spot of WHY after N
+hold(s): its ground came`) or 15 s went by. Beside a partner, the spot
+    moves with that partner (its cabin, its platform). First line:
+    `landing: nothing under the spot of WHY yet (our V dropped to Z): held
+there until its ground comes`.
+  - **The partner's feet** (the feet 2026-12-22, not run in game; scenario
+    `pair-regroup-lift`): 2 m behind a partner is often off a ledge, a
+    balcony, a bridge or outside a small lift cabin. Put back 2 times there
+    and dropping still, the spot is the partner's own place, which stands
+    on something, and its hold counts 15 s again (`landing: still no
+ground behind the partner for WHY after N hold(s): our V put at its
+feet`); none there either is `landing lost` as before. Before the teleport
+    (a regroup's hop, a hidden join, `TandemLanding.Beside`), a trace down
+    the static collision under the spot behind, from 0.5 m over it to 3 m
+    under it: nothing within 40 m of V (`landing::ToFeet`; farther, the
+    collision may not be streamed and its absence proves nothing), V goes
+    to the partner's feet at once (`landing: no ground traced behind the
+partner for WHY: to its feet`). A lift's cabin is no static collision:
+    beside a partner in one, the trace finds the shaft. Not a fallback:
+    the partner's place is as good a spot beside it.
+  - **The long fall**, for 30 s: V fallen more than 45 m under its spot,
+    within 10 m of it, is put back on it, 5 times at most: `landing: our V
+fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
+    `landing: our V fell to Z under WHY's spot …: put back (N of 5)`, not
+    the line's words). For a spot in the air (the test teleport command,
+    a partner in the air) it is the only one.
+  - Still falling after either (15 s of holding with no ground, 5 long
+    falls) is the `landing lost` fallback, left to the game's own rescue:
+    about 100 m under the street, a loading screen, then V where it last
+    stood. Times count the ticks the game runs (each at most 0.1 s): a
+    loading screen does not eat them.
+  - Held: the hidden travel (the arrival, a far regroup) and a regroup's
+    hop, a respawn's placing (beside a partner, near, out of a car), a far
+    respawn's teleport to a ripperdoc's pin, a scripted kill (Cerberus's),
+    the test teleport command, and the test commands that move V far:
+    the test reset to its field, `ledger goto` (V fell under the street,
+    ledger-guest 2026-12-21), `vendor goto`, `device goto`/`find`,
+    `npc seek`, `strand dogtown X Y Z`, `regroup jump`, `revive hold`.
+  - Left to the game: vanilla's own fast travel (`PerformFastTravelRequest`,
+    `TeleportToNode` to a point's marker).
+  - Not held: moves onto navmesh found near V (a scene's watching spot,
+    its keep-out step, the watch's carry, a ripperdoc's floor), and seat
+    and car placements, where the ground is already streamed.
+- **Screens over the world** (`Screens.reds` `TandemScreens.FreeToMove`,
+  the choice core's `story::MoveOverScreen`; 2026-12-22, not run in game;
+  scenario `pair-vendor-travel`): no move of our V we make goes under a
+  full screen (`UI_System.IsInMenu`: a shop, a ripperdoc, a stash, the hub
+  menu, the map, the pause menu). A far move's loading screen hides such a
+  screen without its close, and a shop's stop of our world's time
+  (`VendorStash`) stays behind it: a guest's world froze for minutes under
+  a ripperdoc (pair-listen-guest; research time.md §13.442).
+  - Waits until the screen is gone (asked again each tick, said once:
+    `screens: WHY waits for the screen over our world to close`): the
+    arrival (a wait reason whose time is not counted), every join (the
+    regroup's hop, its hidden join, an offer accepted, being taken along
+    by the host's fast travel, the map marker's, the phone's: its answer
+    sent at once, `JoinWhenFree` goes from where the player is then), a
+    join's last metres after its loading screen, the strand's way back,
+    a race's grid (within its 20 s), the watch spot, a keep-out step,
+    spectating's follow, a far respawn's step onto the ripperdoc's floor
+    (skipped).
+  - Cannot wait (a downed V, a story step): a respawn's placing and its
+    seat, a far respawn's jump, a scripted kill (Cerberus's), a landing's
+    put-back. The screen is closed first through its own close: a shop's
+    (`TandemVendors.CloseScreen`), else the hub menu's close request
+    (`ForceCloseHubMenuEvent` through the UI system, which
+    `gameuiInGameMenuGameController` turns into `OnCloseHubMenuRequest`;
+    tandem gives the wardrobe, the mirror, Delamain's taxi and the fast
+    travel map that request, each running its own close). The move goes
+    once the screen is gone; still up 3 s later (a breach, an arcade, the
+    pause menu and a time skip refuse it) it goes over it, `screen not
+closed` said.
+  - A shop's stop left with no screen up: given back first (`menu stop
+left`, `TandemTime.GiveBackMenuStop`), then the move goes.
+  - Out of a session (the strand's way back after a leave, a landing's
+    put-back): every move waits, nothing is closed.
 
 ## Open problems
 

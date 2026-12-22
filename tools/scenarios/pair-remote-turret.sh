@@ -1,6 +1,6 @@
 # Two games: our V takes a turret: the partner's copy follows our hands, the partner's own takeover of it is refused with who holds it, our time bubble centres on the turret on both games, the partner's party entry says "At a turret", and no scripted moment is ours
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # Where: TURRET_AT (a fixture or "X Y Z": a sentry, a security turret that
 # is not the police's, within 60 m), else found (find_spot).

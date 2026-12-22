@@ -39,10 +39,24 @@ Lead LeadOf(bool grouped, std::uint32_t leader, std::uint32_t you, std::uint32_t
   return leader == host ? Lead::Mirror : Lead::Wait;
 }
 
-bool OwnLeadsNow(std::uint32_t leader, std::uint32_t you, bool holds, float hostApart) {
-  if (you == proto::kNoPlayer || leader != you)
-    return false;
-  return holds || hostApart >= regions::kLinkIn;
+Starts ConversationLeadOf(std::uint32_t leader, std::uint32_t you, bool holds,
+                          std::optional<proto::Vec3> here, std::optional<proto::Vec3> host,
+                          std::span<const proto::Vec3> others) {
+  if (you == proto::kNoPlayer)
+    return Starts::Host;
+  if (!here)
+    return Starts::NotKnown;
+  const bool leads = leader == you;
+  if (leads && holds)
+    return Starts::Ours;
+  if (!host || regions::Distance(*here, *host) < regions::kLinkIn)
+    return Starts::Host;
+  float nearest = regions::Distance(*here, *host);
+  for (const auto &other : others)
+    nearest = std::min(nearest, regions::Distance(*here, other));
+  if (nearest >= regions::kLinkOut)
+    return Starts::Ours;
+  return leads ? Starts::Ours : Starts::Host;
 }
 
 bool Credited(bool mirrored, float distance) {

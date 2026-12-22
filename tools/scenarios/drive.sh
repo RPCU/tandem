@@ -6,9 +6,15 @@ ensure host
 # else circles round V.
 play drive --mode drive --body female --drive-seconds 15
 # The recorded V walks to its car first (drive.tplay: in at 51 s, out at
-# 86 s, in again at 99 s): the copy comes when the recording says so.
-if [ "$played" = 1 ]; then expect 'copy spawning' 120; else expect 'copy spawning' 30; fi
+# 86 s, in again at 99 s): the copy comes when the recording says so. A
+# recording that summons the car first gets into that summoned copy, parked
+# where it stopped (Seats.reds: "its parked copy"), as right as a new one.
+copy='drives [^ ]+, (copy spawning|its parked copy)'
+if [ "$played" = 1 ]; then expect "$copy" 120; else expect "$copy" 30; fi
 expect 'seated in seat_front_left' 30
+# Its getting out is read from its seat on: the walk to the car said "on
+# foot" first, and that line was taken for its getting out (07:06, 2026-12-22).
+mark
 # The puppet is mounted in the copy, at the wheel, as the game holds it.
 query seat mounted puppet
 expect_value "$seat" '~' "^$VEHICLE seat_front_left [0-9]+\$"

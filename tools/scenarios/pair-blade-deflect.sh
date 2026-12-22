@@ -7,8 +7,11 @@
 # ProcessBulletBlockAndDeflect runs there, perks and stamina its own. To
 # look at: pair-blade-guns (the partner blocking, its gangers on our screen).
 # Not asserted unattended: a parry needs the tap timed to the swing the
-# guest sees (combat::MeleeHoldUs); block-tap taps every 0.7 s, so a parry
-# is noted, a block or parry asserted. Deflected bullets go along the
+# guest sees (combat::MeleeHoldUs). The knife's blows meet a held block
+# (block-hold): block-tap's 0.25 s taps never reached the block state and
+# met a blow in a parry's window once in five sweeps (blocking 0, parrying 0
+# at all 6 blows, 2026-12-22); a block or parry is asserted, each counted.
+# Deflected bullets go along the
 # crosshair (no bullet time): the pilot's view is on the nearest hostile.
 allow_fallback "hit shown by twitch"
 katana=Items.Preset_Katana_Default
@@ -25,6 +28,14 @@ arm() {
   $run test perk Reflexes_Right_Perk_2_1
   $run test perk Reflexes_Right_Perk_2_3
   $run test stamina full
+}
+# A hold whose blade had to be drawn again says so (block-hold: vanilla
+# puts a blade left idle out of combat away, research §13.443): the
+# redraw is never silent.
+redrawn() {
+  if grep -q "the blade drawn again before the hold" "$1"; then
+    note "$2: no weapon in hand before the hold: the blade drawn again"
+  fi
 }
 ensure host
 partner_join
@@ -54,6 +65,7 @@ query dilation dilation
 expect_value "$dilation" = no
 pquery partnerdilation dilation
 wait "$blocking" || note "partner pilot: $(tail -2 "$out/pilot-partner-block.log" | tr '\n' ' ')"
+redrawn "$out/pilot-partner-block.log" "partner's gunfire hold"
 pquery health_after health points
 pquery stamina_after stamina
 # (a) Blocked on its game: shots stopped by the blade, stamina spent. Its
@@ -87,12 +99,13 @@ pcmd test stamina full
 pcmd god heal
 pat "$(spot test-field | awk '{ print $1 + 7, $2, $3, $4 }')"
 pause 3 # settle: the partner's revive and heal taken, its puppet at its spot on ours, before the knife; no line shows them
-# ---- (d) a knife: blocked or parried by the tap timed on the guest's screen ----
+# ---- (d) a knife: blocked (or parried) by the block held on the guest's screen ----
 mark
 pmark
 cmd npc threats spawn puppets side Character.rcr_sixthstreet_hooligan_melee1_knife_wa
 expect "npc hostile: combat target player [0-9]+'s puppet" 20
-pgame pilot run tools/pilot/routines/block-tap.pilot >"$out/pilot-partner-tap.log" 2>&1 || true
+pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-knife.log" 2>&1 || true
+redrawn "$out/pilot-partner-knife.log" "partner's knife hold"
 # What the guest's defence read of each blow (its proxy's facing against our
 # V's, block and parry states; research §13.219): said before the verdict.
 note "knife blows on the partner: $(psince | grep -cE "melee hit lands on our V") landed; the first: $(psince | grep -m2 -oE "blocking [^,]*, parrying [^,]*, facing [0-9.]+ degrees.*m off" | tr '\n' ';')"
@@ -116,6 +129,7 @@ mark
 pmark
 expect 'shots: npc [0-9]+.s shot at us fired from its proxy' 45
 $game pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-ours-block.log" 2>&1 || note "our pilot: $(tail -2 "$out/pilot-ours-block.log" | tr '\n' ' ')"
+redrawn "$out/pilot-ours-block.log" "our hold"
 expect "shots: npc [0-9]+'s shot at us (blocked|deflected|parried) by our V" 5
 expect_partner "outcomes: player [0-9]+ (blocked|parried) [0-9]+'s attack: it gets the recoil" 10
 pcmd npc hostile clear

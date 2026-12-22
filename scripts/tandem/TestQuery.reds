@@ -31,6 +31,10 @@
 //                         empty) and dual (the game dual wields them: our
 //                         V's state machine's word, a puppet's two paired
 //                         weapons in hand) or single
+//   weapons [player N]    our V's weapons in a vehicle as we last said
+//                         them (VehicleCombat: 0 none, 1 driver, 2 a
+//                         passenger, 3 driver combat just mounted, 4 a
+//                         gunner), or player N's as we last heard them
 //   npc ID health         a shared NPC's health, percent: our own NPC or
 //                         our proxy of it
 //   threat puppet         the largest threat value an NPC we run near our V
@@ -109,6 +113,10 @@
 //                         W x H px, in view B, plate on|off". path: engine
 //                         or script alone; apart: Q alone (none: ours
 //                         placed it). none: no such player
+//   walk X Y Z            the game's human navmesh walk from our V to X Y Z:
+//                         its points "X Y Z|X Y Z|…" (2 decimals), our V's
+//                         spot first; none: no such walk (tools/scenario.sh
+//                         pwalk turns it into the pilot's steps)
 public class TandemTestQuery {
   // The session's players other than ours, "ID NAME" each (", " between),
   // "none" alone or out of a session: tools/scenario.sh asks it before a
@@ -154,6 +162,11 @@ public class TandemTestQuery {
       TandemNative.Log("test query: settle = armed");
       return;
     }
+    // "test query walk X Y Z": the navmesh's walk to there (Walk below).
+    if StrBeginsWith(command, "test query walk ") {
+      TandemNative.Log(s"test query: \(StrAfterFirst(command, "test query ")) = \(TandemTestQuery.Walk(game, command))");
+      return;
+    }
     // "test query subtitles": Listen.reds.
     if StrBeginsWith(command, "test query subtitles") {
       TandemListen.Subtitles(game);
@@ -189,6 +202,19 @@ public class TandemTestQuery {
     } else if Equals(what, "stamina") {
       if IsDefined(player) {
         value = FloatToStringPrec(GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Stamina, true), 2);
+      }
+    } else if Equals(what, "world") {
+      // "running", or "paused": asked from the frame while our tick stands
+      // still (a stall, a menu), or the time system paused. A command sent
+      // then ran on a world standing still: pair-car-gunfight's passenger
+      // drew 2.6 s into a 4.7 s stall after its seat and never leaned out
+      // (2026-12-21). `world sim`: the sim time's seconds, which stood
+      // still on a guest's world whose tick ran and whose time system was
+      // not paused, after pair-listen-guest (2026-12-22).
+      if Equals(arg, "sim") {
+        value = FloatToStringPrec(TandemClock.World(game), 2);
+      } else {
+        value = (system.CommandStill() || GameInstance.GetTimeSystem(game).IsPausedState()) ? "paused" : "running";
       }
     } else if Equals(what, "dilation") {
       value = GameInstance.GetTimeSystem(game).IsTimeDilationActive() ? "yes" : "no";
@@ -242,6 +268,13 @@ public class TandemTestQuery {
       }
       if IsDefined(holder) {
         value = TandemTestQuery.Held(holder);
+      }
+    } else if Equals(what, "weapons") {
+      let wheels = system.Wheels();
+      if Equals(arg, "player") && count > 4 {
+        value = IntToString(TandemWheels.SeatCombatOf(Cast<Uint32>(StringToInt(words[4], 0))));
+      } else if IsDefined(wheels) {
+        value = IntToString(wheels.SentMode());
       }
     } else if Equals(what, "npc") && count > 4 && Equals(words[4], "health") {
       let npcs = system.Npcs();
@@ -363,10 +396,34 @@ public class TandemTestQuery {
       value = "unknown";
     }
     if Equals(value, "unknown") {
-      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
+      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], weapons [player N], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
       return;
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");
+  }
+
+  // The human navmesh's walk from our V to the X Y Z of "test query walk X
+  // Y Z" (Devices.reds WalkLength's call): its points, "|" apart.
+  private static func Walk(game: GameInstance, command: String) -> String {
+    let words = StrSplit(command, " ");
+    let player = GetPlayer(game);
+    if ArraySize(words) < 6 || !IsDefined(player) {
+      return "none";
+    }
+    let x = words[3];
+    let y = words[4];
+    let z = words[5];
+    let to = Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
+    let path = GameInstance.GetNavigationSystem(game).CalculatePathOnlyHumanNavmesh(player.GetWorldPosition(), to, NavGenAgentSize.Human, 1.0);
+    if !IsDefined(path) {
+      return "none";
+    }
+    let points = path.path;
+    let out = "";
+    for point in points {
+      out += s"\(StrLen(out) > 0 ? "|" : "")\(FloatToStringPrec(point.X, 2)) \(FloatToStringPrec(point.Y, 2)) \(FloatToStringPrec(point.Z, 2))";
+    }
+    return StrLen(out) > 0 ? out : "none";
   }
 
   // What `holder` has in its hands, from the transaction system's slots,

@@ -22,12 +22,24 @@
 //     2 = an entity; EntityID u64 at +8}, u8, …) for each actor found.
 // Every call goes through the system's own vtable, after checking that its
 // slots are these functions: another build turns the feature off.
+//
+// The end request (6) does not end a running scene (§13.180): what the
+// scene holds stays held. Its own clock pauses (questPauseTime_NodeType
+// {pause, source}, in a scnQuestNode's questTimeManagerNodeDefinition) are
+// given back by the stop, by name through the time system's SetPausedState
+// (time.md §13.442; its handler reads a Bool and a CName off the frame, its
+// RTTI lists neither: native_call.hpp). q101_07c_johnny_triggers pauses by
+// q101_player and unpauses at a node the cut scene never reached: the clock
+// stood still after the stop (story-noreturn-pl, story-scene-play,
+// 2026-12-22). A screen the scene opened (a ripperdoc's) is closed first by
+// SceneTest.reds, its own close giving back its stop of the world.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "native_call.hpp"
 #include "scenes.hpp"
 #include "scenetest.hpp"
 
@@ -41,10 +53,12 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <format>
 #include <mutex>
+#include <vector>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -120,17 +134,7 @@ LoadFn g_load = nullptr;
 
 // The function behind a jump stub (2.51's address list points some hashes
 // at a lone `jmp rel32` in front of the body); the address itself otherwise.
-std::uintptr_t FollowStub(std::uintptr_t at) {
-  for (int i = 0; i < 4 && InGameImage(at); ++i) {
-    const auto *code = reinterpret_cast<const std::uint8_t *>(at);
-    if (code[0] != 0xE9)
-      break;
-    std::int32_t rel = 0;
-    std::memcpy(&rel, code + 1, sizeof rel);
-    at = at + 5 + rel;
-  }
-  return at;
-}
+std::uintptr_t FollowStub(std::uintptr_t at) { return CodeOf(at); }
 
 // The handle release the params' destructor calls (kReleaseCall), 0 when
 // its code is not as measured.
@@ -325,6 +329,109 @@ void BindDetour(void *casting, std::int32_t *performer, std::int32_t *resolved, 
               handed ? std::format(", handed {:#x} instead", hand) : "");
 }
 
+// ---- the scene's own clock pauses (given back by the stop) ----
+
+using AnyHandle = RED4ext::Handle<RED4ext::ISerializable>;
+
+struct PauseTypes {
+  bool read = false, ok = false;
+  RED4ext::CClass *scene = nullptr, *graph = nullptr, *questNode = nullptr;
+  RED4ext::CClass *timeNode = nullptr, *pauseTime = nullptr;
+  RED4ext::CProperty *sceneGraph = nullptr, *nodes = nullptr, *embedded = nullptr;
+  RED4ext::CProperty *type = nullptr, *pause = nullptr, *source = nullptr;
+};
+PauseTypes g_pauseTypes; // game thread
+
+// By RTTI name, at the first stop.
+const PauseTypes &Pauses() {
+  auto &p = g_pauseTypes;
+  if (p.read)
+    return p;
+  p.read = true;
+  auto *rtti = RED4ext::CRTTISystem::Get();
+  const auto prop = [](RED4ext::CClass *type, const char *name) {
+    return type ? type->GetProperty(name) : nullptr;
+  };
+  p.scene = rtti->GetClass("scnSceneResource");
+  p.graph = rtti->GetClass("scnSceneGraph");
+  p.questNode = rtti->GetClass("scnQuestNode");
+  p.timeNode = rtti->GetClass("questTimeManagerNodeDefinition");
+  p.pauseTime = rtti->GetClass("questPauseTime_NodeType");
+  p.sceneGraph = prop(p.scene, "sceneGraph");
+  p.nodes = prop(p.graph, "graph");
+  p.embedded = prop(p.questNode, "questNode");
+  p.type = prop(p.timeNode, "type");
+  p.pause = prop(p.pauseTime, "pause");
+  p.source = prop(p.pauseTime, "source");
+  p.ok = p.scene && p.graph && p.questNode && p.timeNode && p.pauseTime && p.sceneGraph &&
+         p.nodes && p.embedded && p.type && p.pause && p.source;
+  return p;
+}
+
+// The sources the scene's own nodes pause the game's clock by.
+std::vector<RED4ext::CName> PauseSources(RED4ext::CResource *resource) {
+  std::vector<RED4ext::CName> out;
+  const auto &p = Pauses();
+  if (!p.ok || !resource || !resource->GetType()->IsA(p.scene))
+    return out;
+  auto *graph = p.sceneGraph->GetValuePtr<AnyHandle>(resource)->GetPtr();
+  if (!graph || !graph->GetType()->IsA(p.graph))
+    return out;
+  const auto &nodes = *p.nodes->GetValuePtr<RED4ext::DynArray<AnyHandle>>(graph);
+  for (std::uint32_t i = 0; i < nodes.size(); ++i) {
+    auto *node = nodes[i].GetPtr();
+    if (!node || !node->GetType()->IsA(p.questNode))
+      continue;
+    auto *embedded = p.embedded->GetValuePtr<AnyHandle>(node)->GetPtr();
+    if (!embedded || !embedded->GetType()->IsA(p.timeNode))
+      continue;
+    auto *type = p.type->GetValuePtr<AnyHandle>(embedded)->GetPtr();
+    if (!type || !type->GetType()->IsA(p.pauseTime) || !p.pause->GetValue<bool>(type))
+      continue;
+    const auto source = p.source->GetValue<RED4ext::CName>(type);
+    if (std::ranges::find(out, source) == out.end())
+      out.push_back(source);
+  }
+  return out;
+}
+
+RED4ext::IScriptable *TimeSystem() {
+  auto *engine = RED4ext::CGameEngine::Get();
+  auto *type = RED4ext::CRTTISystem::Get()->GetClass("gameITimeSystem");
+  if (!engine || !engine->framework || !engine->framework->gameInstance || !type)
+    return nullptr;
+  return engine->framework->gameInstance->GetSystem(type);
+}
+
+// After the end request: the clock pauses of the scene given back, by their
+// sources, when the clock is paused; what was done, for the stop's line.
+std::string GiveBackPauses() {
+  if (g_infoPath != g_lastResource || !g_info || !g_info->IsLoaded() || !g_info->resource)
+    return "; its clock pauses unread (its resource is not held)";
+  if (!Pauses().ok)
+    return "; its clock pauses unread (questPauseTime_NodeType or its kin differ from 2.51)";
+  const auto sources = PauseSources(g_info->resource.GetPtr());
+  if (sources.empty())
+    return "";
+  auto *time = TimeSystem();
+  bool before = false;
+  if (!time || !CallNative(time, "IsPausedState", ArgOf(before), {}))
+    return "; its clock pauses not given back (no time system's IsPausedState)";
+  std::string names;
+  for (const auto &source : sources)
+    names += std::format("{}{}", names.empty() ? "" : " ", source.ToString());
+  if (!before)
+    return std::format("; the clock runs (its pauses by {} not on)", names);
+  for (auto source : sources) {
+    bool paused = false;
+    CallNative(time, "SetPausedState", kNoResult, {ArgOf(paused), ArgOf(source)});
+  }
+  bool after = before;
+  CallNative(time, "IsPausedState", ArgOf(after), {});
+  return std::format("; its clock pauses by {} given back: the clock {}", names,
+                     after ? "still paused (by another source)" : "runs again");
+}
+
 std::string Off() {
   if (!g_asked)
     return "scene play: off (tandem.ini scene_test = on)";
@@ -503,7 +610,7 @@ std::string SceneStop() {
   NoteTestScene(0);
   if (!CallRequest(system, &g_last, 6))
     return "scene play: the end request faulted";
-  return std::format("scene play: end asked for {}", IdText(g_last));
+  return std::format("scene play: end asked for {}{}", IdText(g_last), GiveBackPauses());
 }
 
 std::string SceneInfo(const std::string &path) {

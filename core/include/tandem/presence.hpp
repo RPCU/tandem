@@ -63,6 +63,16 @@ struct Event {
   friend bool operator==(const Event &, const Event &) = default;
 };
 
+// Whether an event is heard from the body's motion between two frames
+// (steps, jumps, landings, climbs, vaults, dashes, slides, water) rather
+// than from a message its game sent (a draw, a holster, pain, going down
+// or up, a time ability). The receiver plays one of motion only on a frame
+// with time since the last (none after a stall, none on a second tick at
+// one instant); a message's plays on any. A draw heard on such a tick was
+// dropped, and the puppet's equip sound never played (presence-audio
+// 2026-12-22 13:48 on instance c, its frame rate halved).
+bool FromMotion(Kind kind);
+
 // One remote V, watched through what its game already sends. The first
 // value of each input is where it starts from: someone who joins hears
 // nothing for a weapon that was drawn before they came.
@@ -90,7 +100,9 @@ public:
   static constexpr float kSwimIdleSpeed = 0.4f; // m/s
 
   // Once per frame: where the interpolated V is, how it moves
-  // (PlayerState::flags), whether it crouches, the frame's length.
+  // (PlayerState::flags), whether it crouches, the frame's length. `dt` 0:
+  // the same instant again, ignored; below 0: put there (no session, a
+  // stall, carried in a seat), nothing walked.
   void Move(const proto::Vec3 &position, std::uint16_t flags, bool crouched, float dt);
   // On change (or every frame: repeats say nothing).
   void Health(std::uint8_t code);
@@ -337,6 +349,20 @@ inline constexpr std::int32_t kSeatDeathSlumped = 1, kSeatDeathDriverFighting = 
                               kSeatDeathThrown = 3;
 std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool fighting);
 
+// An owner's dead body whose ragdoll never got a physics body, though made
+// to ragdoll each second for 10 s (Corpses.reds Unreadable; regions.md,
+// "Corpses"): the engine's request stays pending while the animation
+// system makes no pose for it (research presence.md §13.203). It lies in
+// its death animation's pose. When the last reaction it sent is that death
+// animation (kReactionDeath: every copy plays the same one where its
+// owner's body was, and no ragdoll came after), and it sits in no vehicle
+// seat, its copies already lie as it does: the watch ends with a log line.
+// Otherwise (no reaction told, a ragdoll since, a seat) the copies lie as
+// their own falls left them: the `corpse pose` fallback (soak-host
+// 2026-12-22: a crowd NPC shot dead, its death animation told, its forced
+// ragdoll never made). `lastReaction`: -1 when none was sent.
+bool UnreadLiesAsCopies(std::int32_t lastReaction, bool seated);
+
 // A dialog line voiced on this game (npcs.md, "Voices"): one line may reach
 // a body by several paths (the engine's own scene on it, scene replay's
 // SceneLine, a listen-in's ListenLine, its owner's NpcVoice line); the
@@ -355,4 +381,34 @@ public:
 private:
   std::vector<std::pair<std::uint64_t, std::uint64_t>> m_heard; // line, when
 };
+
+// ---- a corpse's bodies (regions.md, "Corpses") ----
+
+// One body of a ragdoll in world space: its position (m) and orientation's
+// quaternion (i, j, k, r).
+struct BodyPose {
+  float x = 0.f, y = 0.f, z = 0.f;
+  float i = 0.f, j = 0.f, k = 0.f, r = 1.f;
+};
+
+// Which of the owner's told bodies each body of our copy's ragdoll is, when
+// the copy has fewer: a dismembered copy's ragdoll lacks its cut limb's
+// bodies (pair-arms, 2026-12-21: 22 told, the copy's 20, every other
+// corpse 22 on both). The bodies keep the rig's order, so the answer drops
+// `owner.size() - copy.size()` (kMaxMissingBodies at most) of the owner's:
+// the drop under which the most ordered pairs (a, b) of the copy hold b
+// where the owner's same pair does, in a's own frame, within
+// kBodyMatchM (a joint holds its child there in any pose; 0.4 to 2.5 cm
+// apart over 16 ganger corpses, other pairs scattered). Taken only when
+// that drop beats every other by a pair and holds at least one pair per
+// body of the copy but two (a tree's joints, one fewer than its bodies):
+// over 300 trials of real ganger corpses, 1 to 3 bodies dropped from
+// another corpse's pose, the right drop taken 292 times, a wrong one never;
+// shuffled, a copy's best held 10 pairs at most. Else none. Each entry
+// is the owner's index of the copy's body; the same count: every body as
+// it is.
+inline constexpr std::size_t kMaxMissingBodies = 4;
+inline constexpr float kBodyMatchM = 0.03f;
+std::optional<std::vector<std::size_t>> MatchBodies(std::span<const BodyPose> owner,
+                                                    std::span<const BodyPose> copy);
 } // namespace tandem::presence

@@ -1,6 +1,6 @@
 # Two games: a lift a quest pauses on its way (as q001's megabuilding lift) is held on every game (kDevicePaused); once let go, both cabins arrive together
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # Where: DEVICES_AT (a fixture or "X Y Z": a lift within 200 m; default
 # h11-basement, its lift 64 m off, testing.md "Fixtures").
@@ -10,14 +10,22 @@
 ensure host
 at "${DEVICES_AT:-h11-basement}"
 partner_join
-cmd device goto lift
+moved device goto lift
 expect 'devices: at lift [0-9a-f]+ LiftControllerPS: ' 10
-read -r lift x y z < <(since | sed -nE 's/.*devices: at lift ([0-9a-f]+) LiftControllerPS: \(([-0-9.]+), ([-0-9.]+), ([-0-9.]+)\).*/\1 \2 \3 \4/p' | tail -1)
+lift=$(since | sed -nE 's/.*devices: at lift ([0-9a-f]+) LiftControllerPS: .*/\1/p' | tail -1)
 note "the lift: $lift"
-pat "$(awk -v x="$x" 'BEGIN { print x + 0.8 }') $y $z"
-pnear lift "$lift"
+# Our cabin to floor 0 first, our V on it; then the partner beside where
+# our V came to rest: on the cabin, wherever it is (beside the controller
+# at its height is the shaft while the cabin is at another floor: both Vs
+# fell 44.7 m onto it, 2026-12-21). Put beside ours before floor 0, the
+# partner stood where our cabin was, over its own at the other floor, and
+# fell 44 m onto it ("did not hold", 2026-12-22).
 cmd device floor 0
 await_value ride '~' '^at floor 0$' 60 device "$lift" ride
+query here position
+read -r x y z _ <<<"$here"
+pat "$(awk -v x="$x" 'BEGIN { print x + 0.8 }') $y $z"
+pnear lift "$lift"
 await_pvalue pride '~' '^at floor 0$' 30 device "$lift" ride
 mark
 pmark

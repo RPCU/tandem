@@ -1,5 +1,6 @@
 # One-click rejoin by host ID, the Join list's online badge: the mock player hosts on the relay with a host key; the game joins it once by its code and keeps its ID; the next time the Join list shows it online and joins it with no code; invite only, it shows online but not open; gone, offline. Through the harness's own relay on this machine (relay_here; RELAY=HOST:PORT another)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure off campaign=closed
 relay_here
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
@@ -76,6 +77,12 @@ mark
 expect 'campaign: reading the metadata of [0-9]+ save' 30
 await 'main menu world: not a game' 10 >/dev/null || note "no main menu world line"
 menu_up
+cmd coop menu join
+# The relay's answer about it, then the page asked for again: built before
+# that answer, the page shows the last one's badge, and 2.51's title screen
+# may close the menu a moment after it opens (no rebuild then; cmd takes the
+# command again after a Space; 2026-12-21).
+expect 'presence: [0-9]+ recent host\(s\) asked of the relay' 15
 cmd coop menu join
 expect 'coop: main menu page join:.*tandem-peer \(online, not open to you\)' 20
 # Gone: offline, once the relay forgets its binding (a minute).

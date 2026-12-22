@@ -202,6 +202,9 @@ struct TandemRegions : Red::IScriptable {
   // Who runs an NPC of the session (0: not one of them), and the players
   // whose region meets ours.
   static std::uint32_t OwnerOf(std::uint32_t npc) { return Regions::Get().OwnerOf(npc); }
+  // The player whose game announced an NPC (its id's top bits: the host's
+  // ids are 1's), whoever runs it now.
+  static std::uint32_t Announcer(std::uint32_t npc) { return regions::Announcer(npc); }
   static bool IsLinked(std::uint32_t player) { return Regions::Get().IsLinked(player); }
   static Red::DynArray<std::uint32_t> Linked() {
     Red::DynArray<std::uint32_t> out;
@@ -303,8 +306,16 @@ struct TandemRegions : Red::IScriptable {
   // the same in every game): its twin in the other games is known by it, and
   // its death is the session's to remember.
   static void Placed(std::uint32_t npc, Red::EntityID entity) {
-    if (npc != 0 && entity.hash != 0)
-      Combat::Get().Send(proto::NpcPlaced{.npc = npc, .entity = entity.hash});
+    if (npc == 0 || entity.hash == 0)
+      return;
+    // Kept here too: one handed over keeps its entity (PlacedTaken).
+    Regions::Get().NotePlaced({.npc = npc, .entity = entity.hash});
+    Combat::Get().Send(proto::NpcPlaced{.npc = npc, .entity = entity.hash});
+  }
+  // Another NPC still shared carries that entity, run or announced by our
+  // game (regions::PlacedHolder): `npc` is shared as an ordinary NPC.
+  static bool PlacedTaken(std::uint32_t npc, Red::EntityID entity) {
+    return entity.hash != 0 && Regions::Get().PlacedTaken(npc, entity.hash);
   }
   // The static entity an NPC's owner named for it (undefined: none).
   static Red::EntityID PlacedOf(std::uint32_t npc) {
@@ -472,6 +483,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(EffectsOf);
   RTTI_METHOD(NewNpcId);
   RTTI_METHOD(OwnerOf);
+  RTTI_METHOD(Announcer);
   RTTI_METHOD(IsLinked);
   RTTI_METHOD(Linked);
   RTTI_METHOD(IsApart);
@@ -487,6 +499,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(NullSteps);
   RTTI_METHOD(Placed);
   RTTI_METHOD(PlacedOf);
+  RTTI_METHOD(PlacedTaken);
   RTTI_METHOD(DiedBy);
   RTTI_METHOD(TakeDeaths);
   RTTI_METHOD(DeathsNear);

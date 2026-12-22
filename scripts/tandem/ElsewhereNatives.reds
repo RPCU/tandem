@@ -32,6 +32,10 @@ public native class TandemAway extends IScriptable {
   public static native func Reset() -> Void;
   public static native func Ours() -> TandemAwayState;
   public static native func Holding() -> Bool;
+  // A move of ours that may take our V far begins, before its teleport: on
+  // its way from now, standing at `to` for what starts meanwhile (core
+  // elsewhere::Tracker::Arriving, Here).
+  public static native func Arriving(to: Vector4) -> Void;
   public static native func Others() -> array<TandemAwayState>;
   public static native func Changes() -> Uint32;
   // A player in that state shows Johnny's body in place of its V's (as

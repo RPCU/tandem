@@ -106,6 +106,16 @@ taken)`, and no NPC was within 60 m of V when the command ran (the
   0x1402694dc) reads that map first, else the group relation. So one call
   on a proxy's agent towards our V also sets our V's towards the proxy.
   Read from the decompiled code, not run. [2.5-untested]
+- **Vanilla never sets V's side back by script** (2.51 scripts,
+  2026-12-21): a hit reaction (`TryChangingAttitudeToHostile(ownerPuppet,
+instigator)`, `final-2.51.reds:150967`, its group set `:154907`; a
+  device-controlled V, `ChangeAttitudeToHostile`, `:150972`) and a
+  behaviour's provoke (`:154932`, `:461856`) each make one call from the
+  NPC's side; no script calls the reverse. V
+  ends hostile back only through the per-pair setter above. Whether it
+  does (the two readings of a pair after one call) is said by each shot at
+  a puppet aimed to miss (`TandemShots.MissLine`: its attitude to the
+  puppet, the puppet's to it). [2.5-untested]
 - Since then: a puppet is put in its group first, then gets
   `SetAttitudeRelation` from it to every group seen (reaching the agents
   around), and every 2 s each NPC within 60 m of V or a puppet gets its
@@ -621,3 +631,26 @@ id's low 32 bits, u64 key, instance +0x10}`; true when the instance's
   initialize the same fields as on 2.50, and +0x110 (q), +0x118 (q),
   +0x120 (d), +0x124 (b) after them. `workWorkspotSystem` 0xAE0.
   [2.51-offline]
+
+### 13.423 A character's navigation query on a body not yet set up crashes 2.51 (2026-12-21, a crash's stack read on the 2.51 exe with tools/re and Ghidra)
+
+- boss-chimera (host, instance a): 0.5 s after `boss spawn kind:chimera`,
+  the `npc hostile` report read the Chimera 2090 m from V (still at the
+  origin, not where it was spawned) and asked `TandemThreats.ReachLine`;
+  the game died reading 0x0 at `0x1421ac1e7`. The stack:
+  `native_AINavigationSystem_CalculatePathForCharacter` (`0x142967e40`, 2691507411) → 1523785596 (`0x14247fca0`, `(query, owner entity)`: the
+  owner's class checked, its handle at +0x260 and its component at
+  +0x2F0, whose +0xD8 holds the character's navigation filter) → when that
+  filter is marked stale (+0x58), 2019235106 (`0x1421ac1b0`) rebuilds it
+  through the object at its +0x18 (vtable +8), with no null check: that
+  object was null on the body not yet set up. The other frames the report
+  listed (`+0x2976b7`, the script VM's `+0x315e7e`, `+0x30cb3c`,
+  `+0x30c85b`…) are stale return addresses in that function's 0x278 byte
+  frame. Not the stat modifiers (`Scaling.Forget`) suspected first.
+- Rule: a `…ForCharacter` query (`CalculatePathForCharacter`,
+  `FindPointInSphereForCharacter`, `FindPointInBoxForCharacter`) only for
+  an owner that is attached (`Entity.IsAttached`) and, for a probe near
+  a body, within 150 m of it: `TandemThreats.NavReady`. Which of the two
+  the Chimera failed (attached and not placed, or not attached) is not
+  measured: both are checked. Owners that are our V, or an NPC running its
+  behaviour tree (a task's `Activate`), are set up by then. [2.51-offline]

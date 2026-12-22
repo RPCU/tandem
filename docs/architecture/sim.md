@@ -64,9 +64,9 @@ say a host's or a guest's message.
 | `value.not-finite`, `value.range`, `value.clock` | NaN or infinite numbers; health, poise, damage, factors, tiers, phone actions out of range; a hit taken (`HitTaken`) off its V's body, by an unnamed attacker or a named nobody; flags no version knows (`NpcShotAt`'s, a cue's); a charge's step or level out of range; a state stamped more than 3 s from the host clock (a reliable one, late by its resends on a lossy link, up to the session's timeout more behind it) |
 | `rate.over-budget`, `rate.events` (hint), `rate.bytes` (hint), `rate.digest-silent`, `size.over-budget`, `size.state-fragmented` (hint) | states, poses, cars, shots, NPC states, awareness, digests, pings over their budget, more resync requests than two per digest period (6 in 10 s at the game's 3 s; `Attach` reads the endpoint's timings, which tests shorten); a `PlayerState` over 64 bytes; an unreliable message over a datagram; no digest for six digest periods |
 | `digest.diverged`, `digest.resync-loop` | our copy of a domain differing from the host's longer than two digests and a resync take; a guest asking for the same domain four times in a row (our resync does not heal it) |
-| `epoch.backwards`, `epoch.unknown`, `epoch.unacknowledged` | an epoch going back; a guest naming a host epoch we never had; a guest that has not acknowledged our new world within 5 s |
+| `epoch.backwards`, `epoch.unknown`, `epoch.unacknowledged` | an epoch going back; a guest naming a host epoch we never had; a guest still talking to us (heard in the last second) that has not acknowledged our new world within 5 s, or its link timeout + 2 s if longer |
 | `breach.ungranted`, `oneshot.breach-twice` (Breach Protocol, `devices.md`) | the host passing on a breach it did not grant (no `kBreachApply`); one network granted to two players; also `authority.host-only` for a guest's granted breach or a `BreachResult`, `authority.not-owner` for an NPC's breach passed to a game that does not run it, `reply.unasked` for an answer to a breach we never made, `authority.not-yours` for ours granted in another's name |
-| `authority.turret-taken`, `authority.turret-two-hands` (`devices.md`, "A turret in a player's hands") | a guest refused a turret another player holds three times in a row (once a second while it claims): its game never let go; the host passing on another player's hands on a turret we have held unrefused for 1.5 s, at least a reliable message's lag (`reliableLagUs`: the refusal may be late), and still say (one holder per turret, first come); also `authority.host-only` for a guest's `TurretBusy`, `authority.own-state-back` for one naming us as the holder |
+| `authority.turret-taken`, `authority.turret-two-hands` (`devices.md`, "A turret in a player's hands") | a guest refused a turret another player holds again and again (once a second while it claims) for longer than a reliable message's lag (`reliableLagUs`: the refusal itself may come that late): its game never let go; the host passing on another player's hands on a turret we have held unrefused for 1.5 s, at least a reliable message's lag (`reliableLagUs`: the refusal may be late), and still say (one holder per turret, first come); also `authority.host-only` for a guest's `TurretBusy`, `authority.own-state-back` for one naming us as the holder |
 | `authority.device-held` (protocol 28, `devices.md`, "A device's quickhack, on every copy") | the host passing on a `DeviceHack` of a device another player's hack holds (begun half a second or more before that one runs out); also `authority.own-state-back` for our own hack back, `value.range` for an unknown kind or a length past `kDeviceHackMaxS` |
 | `listen.no-scene`, `listen.not-owner`, `listen.not-cast` (protocol 29, `scene-replay.md` §14) | a `ListenLine` of an owner's play we never heard of, one for another player's V or a pick (protocol 30) naming no V of the owner's, a line, a `ListenPose`, `ListenRig` or `ListenTracks` (protocol 36) by an NPC not of the owner's cast (a body up to a second after its scene's end is not a finding: it rides another channel; nor one whose cast comes within a reliable message's lag, `reliableLagUs`; nor one whose game went silent since, its cast lost on its last datagrams, until it speaks again or comes back under its id); also `authority.own-state-back` for our own conversation back, `ids.unknown-npc` for a cast naming an NPC we were never told of, `authority.not-yours` for a guest's in another's name |
 | `authority.dead-npc-acts`, `ids.host-card-changed`, `story.undone` (hint) (protocol 27) | a boss's state or its scripted kill from an NPC said dead; a `ScriptedKill` of the sender's own V (`authority.own-state-back`); a car driven remotely (`Seat`'s `tandemRemote`) that is not its driver's (`authority.vehicle-not-yours`); an AI event without its count or a count without its event (`value.range`); another host card within one session; an open-world activity done that a later set lost |
@@ -136,8 +136,12 @@ higher-ranked linked player's region), so a guest away from the host plays
 in its own live city and one beside it adds nothing. Its NPCs fight both
 Vs (`NpcShotAt`, `PlayerHit`, `PlayerHack`, `NpcCue` to the host's game
 when it shows them; `ShotHit` back to the owner), its boss is pinned to
-its game (`NpcOwner` `kNpcPinned`) and holds its region while it is up
-(`RegionHold`: it ranks first, none of its NPCs is handed over), says its
+its game (`NpcOwner` `kNpcPinned`) and holds its region while it fights
+within 60 m of the guest's V (`regions::kRadius`; `RegionHold`: it ranks
+first, none of its NPCs is handed over; `regions.guest-boss-fights`;
+held while merely up, `regions.guest-boss`, from the first wave, it held
+near every tick of `regions.guest-runs` and the host near it reported
+none of the guest's crimes), says its
 `BossState` and its `ScriptedKill` of the host's V, and takes the host's
 V's `WeakSpotHit`; its deaths, corpses, quest items, levels, placed NPCs
 and vendors are its own word. The host's V hits, hacks and grabs them by
@@ -248,14 +252,17 @@ makes its first two picks it may, 10 s apart, looks: the every-type gate); a tur
 are spawned: `devices::PlaceKey`), our view its own (sort Turret), our
 hands on it five times a second (`TurretHands` `kHandsByPlace`, firing at
 the NPC we fight), let go at the end; refused (`TurretBusy`), we let go
-at once (chaos claims one another holds; a V that likes turrets, seeing
+at once and claim it no more for 10 s, a refusal that came after we left
+it too, as the plugin's `TandemTurrets.Refused` (chaos claims one another holds; a V that likes turrets, seeing
 another V's hands on a turret within 50 m while it follows or wanders,
 wants its turn: chaos at once and from whatever it does on foot but a
 takedown, the others half the time; the host's first pick once a guest
 is within 40 m takes a field turret if it likes them, the turret race,
 and holds it 30 s of real time (raced once more when a down
-or a load cuts the hold short), a guest answering the host's hands at
-once, whatever it does on foot, till the host refuses it once; a turret's task counts its walk at half a
+or a load cuts the hold short; a turret another V's hands or view are on
+is not free), a guest answering the host's hands from 100 m at once,
+whatever it does on foot, or at its next pick when it heard them busy (a
+seat, a menu, a load), till the host refuses it once; a turret's task counts its walk at half a
 run in real time, apart from its paced time; a test proves the refusal
 crosses within a short seed). The field's props are five
 placed entities and four bodies of two world nodes (`FieldProps`: a node
@@ -266,7 +273,9 @@ area and nobody else speaks for it (`PropStates` ten times a second,
 `PropRest` once still for 0.5 s), else it goes to the prop's speaker or
 the area's owner (`PropPush`), whose game moves its own and says it (a
 push on a prop it never met, a real game's street prop, finds it where the
-pusher's stood, as a real game's body), or refuses it as the script does
+pusher's stood, as a real game's body; along the ground only, the mock having
+no floor: the pusher's fall followed rested ours under the street, which the
+real host's body then fell through, soak-host 2026-12-22), or refuses it as the script does
 (`props::AnswerPush`: broken here, or `props::kMaxFollowed` of ours moving
 already); while its world stands still (its V out, on its death screen,
 or 1.5 to 2.5 s of loading after a travel or a save load) it answers late
@@ -305,17 +314,13 @@ friendly fire on); a hostile guest's first picks go to a world node's body
 within 40 m (three at most), its first kick at one hard enough to break
 it, and 2 s on it kicks the pieces, a push through the host: the game that
 runs the area knows it broken and refuses it, or the host answers that the
-guest's own game runs it (`PropRefused` `Broken` or `Yours`). `Crime`
-has none yet: the host reports a guest's crime only where its game runs
-the area, and a guest's region is held most of a seed (a boss of its
-world up from its first wave: `regions.guest-boss` near every tick of
-`regions.guest-runs`), which outranks the host near it; a guest
+guest's own game runs it (`PropRefused` `Broken` or `Yours`); a guest
 that bursts (chaos, companion) fires in the air within 40 m of its
-partner, on foot or from a seat, three times 8 s on and 12 s apart, once
-its link holds (a `Noise` goes only to linked
+partner, on foot or from a seat, six times, from 8 s after it first
+came near and 5 s apart, once its link holds (a `Noise` goes only to linked
 games), not while a boss of its own holds its region (the host reports
-nothing there), and the host's civilians within 60 m report it; a guest
-that likes riding takes
+nothing there), and the host's civilians within 60 m report it
+(`Crime`); a guest that likes riding takes
 its first ride, from a pick or from whatever it does on foot but a
 takedown, once its
 partner is at the wheel within 25 m, and asks the gunner seat
@@ -327,7 +332,10 @@ optical camo to a car of the host's street (parked within 50 m, else any
 within 90 m; another if that one became its own on the way), steals it
 (`TrafficClaim`) and drives it straight into the host's (`VehicleBump`).
 On the car run, and while it waits for it, a hit leaves a V at 1 health,
-never down (the street's fights downed every one before its car). A
+never down (the street's fights downed every one before its car); so
+does the turret race, the host's hold and a guest's turn till the host
+refused it (the NPCs a hostile guest's grenade and bursts woke downed
+one or the other before `TurretBusy`). A
 speedrunner downed and not revived within 8 s is out. A
 weak spot it breaks on a boss's proxy goes to the boss's owner
 (`WeakSpotHit`), and a netrunner's trace that ran to its end on our V too

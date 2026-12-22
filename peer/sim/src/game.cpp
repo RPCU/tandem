@@ -64,7 +64,7 @@ Game::Game(GameOptions options, Coverage &coverage)
        {"regions.apart", "regions.linked", "regions.give-host", "regions.give-guest",
         "regions.take-host", "regions.take-guest", "regions.inherit-host", "regions.inherit-guest",
         "regions.released-host", "regions.released-guest", "regions.guest-runs",
-        "regions.guest-boss", "regions.hold", "regions.to-guest-owner",
+        "regions.guest-boss", "regions.guest-boss-fights", "regions.hold", "regions.to-guest-owner",
         "regions.weak-spot-to-guest", "regions.refuse-host", "regions.refuse-guest"})
     m_coverage.Declare(feature);
   if (m_options.host) {
@@ -662,6 +662,21 @@ void Game::Route(Outbox &out, std::uint64_t nowUs) {
                                      .direction = strike->direction});
       m_coverage.Hit("v.hit-as-npc-hit");
     }
+    // Our rest refused by our own endpoint (not our area, another game
+    // speaks for it): the game that pushed it waits for a word that never
+    // comes, and lets its copy go to its own physics (soak-host 2026-12-22:
+    // 23 of 40 rests never reached the host's game). Said, the first few.
+    if (const auto *rest = std::get_if<p::PropRest>(&message)) {
+      if (!m_endpoint->SendPropRest(*rest)) {
+        if (++m_restsRefused <= 10)
+          Say(std::format("sim: our rest of prop {:x} part {} refused by our endpoint (speaker "
+                          "{}, our area {})",
+                          rest->entity, rest->part,
+                          m_endpoint->PropSpeaker(rest->entity, rest->part).value_or(0),
+                          m_endpoint->OwnsArea()));
+      }
+      continue;
+    }
     if (!Deliver(*m_endpoint, outgoing) && !m_undeliverable[message.index()]) {
       m_undeliverable[message.index()] = true;
       Say(std::format("sim: {} has no endpoint call as {}", p::NameOf(message),
@@ -791,13 +806,18 @@ void Game::Step(std::chrono::milliseconds wait) {
       m_world->Fill(m_scene);
       if (!m_options.host && !m_world->Npcs().empty())
         m_coverage.Hit("regions.guest-runs");
-      // A guest fighting a boss of its own world holds its region (a gig of
-      // its own: regions.md §9): it ranks first, none of its NPCs is handed
-      // over, its group plays its world's quests.
+      // A guest fighting a boss of its own world holds its region (a gig
+      // phase of its own where its V stands: regions.md §9): it ranks first,
+      // none of its NPCs is handed over, its group plays its world's quests.
+      // Only while that boss fights within a region's radius of our V: a
+      // boss merely up held it most of a seed (from the first wave), and the
+      // host near it ran nothing there, its crimes unreported (Crime).
       if (!m_options.host) {
-        const bool hold = m_world->BossUp();
-        if (hold)
+        if (m_world->BossUp())
           m_coverage.Hit("regions.guest-boss");
+        const bool hold = m_world->BossFights(m_v.Self().position);
+        if (hold)
+          m_coverage.Hit("regions.guest-boss-fights");
         if (hold != m_holding) {
           m_holding = hold;
           m_scene.holding = hold;

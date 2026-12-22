@@ -203,6 +203,9 @@ struct Options {
   Mode mode{Mode::Mirror};
   std::string name{"tandem-peer"};
   tandem::proto::Body body{tandem::proto::Body::Female};
+  // --voice: the voice tone its look says (Appearance.voice); Unknown: as
+  // its body.
+  tandem::proto::Body voice{tandem::proto::Body::Unknown};
   Vec3 offset{2.f, 0.f, 0.f};
   bool offsetGiven{};            // --offset on the command line (watch: its own default)
   std::optional<float> ahead;    // front: this far ahead, still (no sway, standing)
@@ -795,6 +798,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     turn, 2 s each (TrafficEntry lamps)\n"
          "  --name NAME        player name (default tandem-peer)\n"
          "  --body B           female | male: the puppet rig others see (default female)\n"
+         "  --voice B          female | male: the voice tone its look says (default: none,\n"
+         "                     as its body): its lines' recording and lipsync clip\n"
          "  --look L           random | echo: random clothes of its own (default), on a\n"
          "                     real V body of its --body (the keys in --look-keys),\n"
          "                     or a copy of the other player's look (mirror, front)\n"
@@ -1788,13 +1793,14 @@ Options Parse(int argc, char **argv) {
       options.port = Number<std::uint16_t>(value);
     else if (flag == "--name")
       options.name = std::string(value);
-    else if (flag == "--body") {
+    else if (flag == "--body" || flag == "--voice") {
+      auto &kind = flag == "--body" ? options.body : options.voice;
       if (value == "female")
-        options.body = tandem::proto::Body::Female;
+        kind = tandem::proto::Body::Female;
       else if (value == "male")
-        options.body = tandem::proto::Body::Male;
+        kind = tandem::proto::Body::Male;
       else
-        Usage(std::format("unknown body {}", value));
+        Usage(std::format("unknown {} {}", flag.substr(2), value));
     } else if (flag == "--delay")
       options.delay = std::chrono::milliseconds(Number<int>(value));
     else if (flag == "--time") {
@@ -4675,13 +4681,20 @@ void SaveLookKeys(const std::filesystem::path &file,
     Log("look: {} body keys saved to {}", keys.size(), file.string());
 }
 
-// A look of our own (tandem/sim/looks.hpp), logged.
+// A look of our own (tandem/sim/looks.hpp), logged; `voice` its voice
+// tone (Unknown: as its body).
 tandem::proto::Appearance
-RandomLook(tandem::proto::Body body, unsigned seed, std::vector<tandem::proto::AppearanceKey> keys,
+RandomLook(tandem::proto::Body body, tandem::proto::Body voice, unsigned seed,
+           std::vector<tandem::proto::AppearanceKey> keys,
            const std::vector<std::pair<std::string, tandem::proto::RecordHint>> &extra = {}) {
   std::string picked;
   auto look = tandem::sim::RandomLook(body, seed, std::move(keys), extra, &picked);
-  Log("our look: random (seed {}), {} body keys:{}", seed, look.look.size(), picked);
+  look.voice = voice;
+  Log("our look: random (seed {}), {} body keys{}:{}", seed, look.look.size(),
+      voice == tandem::proto::Body::Unknown ? ""
+      : voice == tandem::proto::Body::Male  ? ", male voice"
+                                            : ", female voice",
+      picked);
   return look;
 }
 
@@ -4904,6 +4917,70 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
 // after SECONDS (for tests/data/traces). trace-dump [--only NAME,...] FILE...:
 // each entry in a line on the recording's clock (the sim's log stamps), the
 // wire journal's domains in words (sim::Describe), the rest by name.
+// trace-digests HOST GUEST...: a session's traces replayed, and each digest
+// a guest heard whose NPC domain differs from its own, where they part (the
+// values each side hashed: digest.resync-loop).
+int TraceDigests(const std::vector<std::string> &files,
+                 const std::vector<tandem::trace::Trace> &traces) {
+  namespace proto = tandem::proto;
+  // The host's NPC domain for each guest, as it hashed it for each digest.
+  std::map<std::pair<std::uint32_t, proto::PlayerId>, std::vector<std::string>> hosts;
+  for (const auto &trace : traces) {
+    if (!trace.header.host)
+      continue;
+    tandem::trace::Replayer replay(trace);
+    replay.OnStep([&] {
+      for (const auto &[to, message] : replay.StepSent())
+        if (const auto *digest = std::get_if<proto::Digest>(&message))
+          hosts[{digest->seq, to}] = replay.Wire().NpcDomainTrail(to);
+    });
+    replay.Run();
+  }
+  int differing = 0;
+  for (std::size_t i = 0; i < traces.size(); ++i) {
+    if (traces[i].header.host)
+      continue;
+    tandem::trace::Replayer replay(traces[i]);
+    replay.OnStep([&] {
+      for (const auto &message : replay.StepHeard()) {
+        const auto *digest = std::get_if<proto::Digest>(&message);
+        if (!digest)
+          continue;
+        const auto you = replay.Wire().You();
+        std::uint16_t count = 0;
+        if (replay.Wire().NpcDomainDigest(you, count) == digest->npcs && count == digest->npcCount)
+          continue;
+        ++differing;
+        const auto host = hosts.find({digest->seq, you});
+        std::cout << std::format("[{:>8.3f}] {}: digest {}: NPC domain differs (count {} here, {} "
+                                 "at the host)\n",
+                                 replay.NowUs() % 100'000'000 / 1e6, files[i], digest->seq, count,
+                                 digest->npcCount);
+        if (host == hosts.end())
+          continue;
+        const auto ours = replay.Wire().NpcDomainTrail(you);
+        const auto &theirs = host->second;
+        std::size_t at = 0;
+        while (at < ours.size() && at < theirs.size() && ours[at] == theirs[at])
+          ++at;
+        const auto from = at > 6 ? at - 6 : 0;
+        const auto line = [](const std::vector<std::string> &values, std::size_t a, std::size_t b) {
+          std::string out;
+          for (auto k = a; k < std::min(b, values.size()); ++k)
+            out += (out.empty() ? "" : " ") + values[k];
+          return out;
+        };
+        std::cout << std::format("  in common: {}\n  here:      {}\n  host:      {}\n",
+                                 line(ours, from, at), line(ours, at, at + 16),
+                                 line(theirs, at, at + 16));
+      }
+    });
+    replay.Run();
+  }
+  std::cout << std::format("trace-digests: {} digest(s) differ\n", differing);
+  return 0;
+}
+
 int TraceMain(std::string_view command, const std::vector<std::string> &args) {
   std::vector<std::string> files;
   std::string outDir;
@@ -4979,6 +5056,8 @@ int TraceMain(std::string_view command, const std::vector<std::string> &args) {
       }
     return 0;
   }
+  if (command == "trace-digests")
+    return TraceDigests(files, traces);
   if (command == "trace-scrub") {
     tandem::trace::Scrub(traces, {.keepUs = keepUs});
     std::filesystem::create_directories(outDir);
@@ -5269,7 +5348,8 @@ int main(int argc, char **argv) {
   // Golden traces (tandem/trace.hpp): replayed through this build's core.
   if (argc >= 3 &&
       (std::string_view(argv[1]) == "trace-replay" || std::string_view(argv[1]) == "trace-info" ||
-       std::string_view(argv[1]) == "trace-scrub" || std::string_view(argv[1]) == "trace-dump"))
+       std::string_view(argv[1]) == "trace-scrub" || std::string_view(argv[1]) == "trace-dump" ||
+       std::string_view(argv[1]) == "trace-digests"))
     return TraceMain(argv[1], std::vector<std::string>(argv + 2, argv + argc));
   // The simulated second game (docs/architecture/sim.md).
   if (argc >= 2 && (std::string_view(argv[1]) == "sim" || std::string_view(argv[1]) == "sim-fuzz"))
@@ -5435,7 +5515,8 @@ int main(int argc, char **argv) {
   const auto lookSeed = options.lookSeed.value_or(std::random_device{}());
   auto ownKeys = LoadLookKeys(LookKeysFile(lookKeysDir, options.body));
   if (!options.echoLook && !playback && !sessionPlay)
-    endpoint->SetLocalAppearance(RandomLook(options.body, lookSeed, ownKeys, options.lookPieces));
+    endpoint->SetLocalAppearance(
+        RandomLook(options.body, options.voice, lookSeed, ownKeys, options.lookPieces));
   // --record-session: what the host sends us, from its welcome on (kept
   // until we know who we are, then written with a header that says it).
   tandem::play::Writer sessionOut;
@@ -6437,8 +6518,8 @@ int main(int argc, char **argv) {
                 if (!options.echoLook && !playback && !sessionPlay && ownKeys.empty() &&
                     e.appearance.body == options.body) {
                   ownKeys = e.appearance.look;
-                  endpoint->SetLocalAppearance(
-                      RandomLook(options.body, lookSeed, ownKeys, options.lookPieces));
+                  endpoint->SetLocalAppearance(RandomLook(options.body, options.voice, lookSeed,
+                                                          ownKeys, options.lookPieces));
                 }
               }
               if (options.echoLook &&
@@ -6446,6 +6527,7 @@ int main(int argc, char **argv) {
                   e.appearance.player == followed()) {
                 auto echo = e.appearance;
                 echo.body = options.body;
+                echo.voice = options.voice;
                 endpoint->SetLocalAppearance(std::move(echo));
               }
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteHeld>) {

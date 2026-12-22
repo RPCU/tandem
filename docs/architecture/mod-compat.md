@@ -147,6 +147,12 @@ shown as Items.Preset_Lexington_Default`); the player gets **one notice
   replace on a method tandem wraps, tandem replacing anything, two mods
   replacing one method), **order-sensitive** (a replace under other wraps)
   or **chain** (harmless). Exit 1 when a conflict touches tandem.
+- **RED4ext plugins hooking the engine**: a startup check reads an engine
+  function past another plugin's hook (`engine-access.md`, "Other mods'
+  hooks"). On the player's install (2026-12-20) RedHotTools,
+  audioware and CET hook one function tandem reads each, all coexisting
+  (`../research/engine/re.md` §13.419); a check that still fails names
+  the module that patched the function in its feature's reason.
 - **Kinds of mods known to conflict**:
   - other multiplayer mods (CyberpunkMP, Night City Online and its forks):
     they hook the same systems (puppets, NPC sync, the menus) and cannot

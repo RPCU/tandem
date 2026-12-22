@@ -4,6 +4,7 @@
 #include "tandem/combat.hpp"
 #include "tandem/compat.hpp"
 #include "tandem/elsewhere.hpp"
+#include "tandem/host_clock.hpp"
 #include "tandem/names.hpp"
 #include "tandem/npcs.hpp"
 #include "tandem/openworld.hpp"
@@ -134,6 +135,14 @@ std::uint64_t Endpoint::PeekHostNowUs() const {
   return static_cast<std::uint64_t>(static_cast<std::int64_t>(now) + OffsetAt(now));
 }
 
+std::uint64_t Endpoint::SessionStamp(std::uint64_t stampUs) {
+  if (!clock::Stale(stampUs, m_clockSinceUs, PeekHostNowUs()))
+    return stampUs;
+  if (stampUs != 0)
+    ++m_restamped;
+  return HostNowUs();
+}
+
 void Endpoint::SetClockOffset(std::int64_t offsetUs, bool jump) {
   const auto now = net::NowUs();
   const auto current = OffsetAt(now);
@@ -251,6 +260,7 @@ std::unique_ptr<Endpoint> Endpoint::Host(Identity identity, std::uint16_t port, 
   auto endpoint =
       std::unique_ptr<Endpoint>(new Endpoint(std::move(session), std::move(identity), timing));
   endpoint->m_you = endpoint->m_host = 1;
+  endpoint->m_clockSinceUs = net::PeekNowUs(); // the host clock is ours
   endpoint->m_identity.name = names::Sanitize(endpoint->m_identity.name);
   endpoint->m_askedNames[1] = endpoint->m_identity.name;
   endpoint->m_players[1] = {1, endpoint->m_identity.name, endpoint->m_identity.body};
@@ -269,6 +279,7 @@ std::unique_ptr<Endpoint> Endpoint::Offline(Identity identity, bool host, Timing
   endpoint->m_offline = true;
   if (host) {
     endpoint->m_you = endpoint->m_host = 1;
+    endpoint->m_clockSinceUs = net::PeekNowUs();
     endpoint->m_identity.name = names::Sanitize(endpoint->m_identity.name);
     endpoint->m_askedNames[1] = endpoint->m_identity.name;
     endpoint->m_players[1] = {1, endpoint->m_identity.name, endpoint->m_identity.body};
@@ -570,29 +581,42 @@ std::uint32_t Endpoint::WorldDigestNow() const {
   return hash.Value();
 }
 
-proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
+std::uint32_t Endpoint::NpcDomainDigest(proto::PlayerId self, std::uint16_t &count) const {
   // The NPCs `self` shows as proxies: those of the owners it is linked with
   // (a guest's record holds only those, and its own).
   const bool host = IsHost();
-  std::uint16_t count = 0;
   const auto npcs = consistency::NpcDigest(
       m_npcs, m_npcHealth, m_npcHolds, m_npcOwner,
       [&](proto::NpcId, proto::PlayerId owner) {
         return owner != self && (!host || m_links.Linked(owner, self));
       },
       &count, &m_npcScale, &m_bossStates, &m_npcAttitudes, &m_npcRarities);
+  // One domain: the shared vehicles are resynced with the NPCs.
+  return consistency::Hasher{}
+      .Add(std::uint64_t{npcs})
+      .Add(std::uint64_t{TrafficDigestFor(self)})
+      .Add(std::uint64_t{VehicleStreetDigest(self)})
+      .Value();
+}
+
+std::vector<std::string> Endpoint::NpcDomainTrail(proto::PlayerId self) const {
+  consistency::Trail trail;
+  std::uint16_t count = 0;
+  NpcDomainDigest(self, count);
+  return trail.Take();
+}
+
+proto::Digest Endpoint::DigestFor(proto::PlayerId self) const {
+  const bool host = IsHost();
+  std::uint16_t count = 0;
+  const auto npcs = NpcDomainDigest(self, count);
   return {
       .epoch = host ? m_epoch : m_hostEpoch,
       .seq = m_digestSeq,
       // The world, the dead of the session (the ledger, regions.md §14) and
       // what broke in it (devices.md, "Glass and breakable scenery").
       .world = WorldDigestNow(),
-      // One domain: the shared vehicles are resynced with the NPCs.
-      .npcs = consistency::Hasher{}
-                  .Add(std::uint64_t{npcs})
-                  .Add(std::uint64_t{TrafficDigestFor(self)})
-                  .Add(std::uint64_t{VehicleStreetDigest(self)})
-                  .Value(),
+      .npcs = npcs,
       // A scene's cast and props: of the NPCs `self` shows, the host's word
       // to it naming only those (SceneFor); a guest's record may hold more
       // (an actor that went out of its view), never fewer.
@@ -2351,6 +2375,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             SetClockOffset(static_cast<std::int64_t>(welcome.hostTimeUs) -
                                static_cast<std::int64_t>(net::NowUs()),
                            true);
+            m_clockSinceUs = welcome.hostTimeUs;
             // Sequences start at the host clock's millisecond: a player
             // back under its old id (after a crash) is newer than
             // everything it sent before, which receivers already hold.
@@ -3243,15 +3268,23 @@ void Endpoint::SendNpcSpawn(const proto::NpcSpawn &spawn) {
     SayNpc(early.mapped());
   }
   // ...and that it is placed in the world.
-  if (const auto early = m_npcPlacedEarly.extract(spawn.npc)) {
+  if (const auto early = m_npcPlacedEarly.extract(spawn.npc);
+      early && !PlacedTaken(early.mapped())) {
     m_npcPlaced[spawn.npc] = early.mapped();
     SayNpc(early.mapped());
   }
 }
 
+bool Endpoint::PlacedTaken(const proto::NpcPlaced &placed) const {
+  std::vector<regions::PlacedNpc> shared;
+  for (const auto &[npc, other] : m_npcPlaced)
+    if (other.entity == placed.entity && m_npcs.contains(npc))
+      shared.push_back({.npc = npc, .entity = other.entity, .owner = NpcOwnerOrAnnouncer(npc)});
+  return regions::PlacedHolder(placed.entity, placed.npc, shared, m_you) != 0;
+}
+
 void Endpoint::SendNpcStates(proto::NpcStates states, bool partial) {
-  if (states.timeUs == 0)
-    states.timeUs = HostNowUs();
+  states.timeUs = SessionStamp(states.timeUs); // when our game read them, else now
   // Our own read of their pace (the recording keeps it: a replay sends it).
   m_npcVelocities.Fill(states);
   Record(states);
@@ -4099,8 +4132,7 @@ bool Endpoint::SendNpcShotAt(proto::NpcShotAt shot) {
   if (!IsHost()) {
     if (!m_players.contains(shot.player))
       return false;
-    if (shot.timeUs == 0)
-      shot.timeUs = HostNowUs();
+    shot.timeUs = SessionStamp(shot.timeUs);
     Send(m_hostPeer, shot); // the host passes it to that player's game
     return true;
   }
@@ -4115,8 +4147,7 @@ bool Endpoint::SendNpcShotAt(proto::NpcShotAt shot) {
     ++m_fenced;
     return false;
   }
-  if (shot.timeUs == 0)
-    shot.timeUs = HostNowUs();
+  shot.timeUs = SessionStamp(shot.timeUs);
   // A grab handed over (kShotAtMelee) has no cosmetic NpcShot to pair.
   if (!(shot.flags & proto::kShotAtMelee))
     m_shotAt[shot.npc] = {shot.player, net::NowUs()};
@@ -4751,6 +4782,7 @@ void Endpoint::SendStory(proto::Message message, proto::PlayerId to) {
       if (ask->verdict != proto::kInteractAsk)
         return;
       ask->player = m_you;
+      ask->timeUs = SessionStamp(ask->timeUs);
       // Known: host only or local is not asked again; our game hears the
       // known verdict at once (a performed one is asked each time).
       if (const auto known = m_interactKnown.Get(interact::KeyOf(*ask));
@@ -6545,6 +6577,10 @@ bool Endpoint::SendCombat(proto::Message message) {
     if (const auto it = m_npcPlaced.find(placed->npc);
         it != m_npcPlaced.end() && it->second == *placed)
       return true; // said already
+    // Another NPC of our world carries it (one community entry, one handed
+    // over since): never two live NPCs under one entity.
+    if (PlacedTaken(*placed))
+      return false;
     m_npcPlaced[placed->npc] = *placed;
     SayNpc(message);
     return true;
@@ -6700,6 +6736,8 @@ std::vector<proto::Message> Endpoint::LocalSnapshot() const {
     out.emplace_back(m_localElsewhere);
   if (m_localActivity.kind != proto::ActivityKind::None)
     out.emplace_back(m_localActivity);
+  if (m_localOwnCar && m_localOwnCar->vehicle != 0)
+    out.emplace_back(*m_localOwnCar);
   return out;
 }
 

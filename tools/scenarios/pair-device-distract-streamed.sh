@@ -1,6 +1,6 @@
 # Two games: our V (the host) distracts a vending machine while the partner's V is away; the partner comes back while it glitches: its copy streams in glitching, shows the glitch's look, is marked "Hacked by" there, and ends with ours
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # devices.md, "A device's quickhack, on every copy" (State): the host's
 # word on a copy not in that world, then its look when it streams in.

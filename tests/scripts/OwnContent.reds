@@ -45,6 +45,36 @@ public abstract class VmStubsOwnContent {
     return keys;
   }
 
+  // The ledger's own content: a gig made to stand here (21), a gig not yet
+  // (22), an activity made to stand (23).
+  public static func TandemStory_OwnKeys() -> array<Uint32> {
+    let keys: array<Uint32>;
+    if TandemVmGetInt("own keys") > 0 {
+      ArrayPush(keys, 21u);
+      ArrayPush(keys, 22u);
+      ArrayPush(keys, 23u);
+    }
+    return keys;
+  }
+
+  public static func TandemStory_OwnStateOf(key: Uint32) -> Int32 {
+    if key == 21u {
+      return 1 | 2 | 4 | 8;
+    }
+    return key == 22u ? 1 | 2 | 4 : (key == 23u ? 1 | 8 : 0);
+  }
+
+  // The hook told: the ids, how many times.
+  public static func TandemStory_OwnGigsApart(ids: array<String>) -> Int32 {
+    let text = "";
+    for id in ids {
+      text += StrLen(text) > 0 ? s",\(id)" : id;
+    }
+    TandemVmSetStr("gigs apart", text);
+    TandemVmSetInt("gigs apart told", TandemVmGetInt("gigs apart told") + 1);
+    return ArraySize(ids);
+  }
+
   // own::HomeHolds.
   public static func TandemStory_OwnHomeHolds(sinceApplied: Float, distance: Float) -> Bool {
     if sinceApplied >= 0.0 && sinceApplied <= 120.0 {
@@ -76,6 +106,11 @@ public class VmOwnStory extends TandemStorySystem {
   public func PersistLedger() -> Void {
     this.vmPersisted += 1;
   }
+}
+
+@addMethod(TandemStorySystem)
+public func VmJournal() -> Void {
+  this.m_journal = GameInstance.GetJournalManager(GetGameInstance());
 }
 
 @addMethod(TandemOwnContent)
@@ -142,5 +177,38 @@ public class TandemVmTestOwnContent {
     TandemVmAssert(!own.Holds(t"QuestRewards.vm_own", 300.0), "minutes later, far from its pin: pays");
     own.VmPin(12u, new Vector4(100.0, 0.0, 0.0, 1.0));
     TandemVmAssert(own.Holds(t"QuestRewards.vm_own", 300.0), "100 m from its pin: held");
+  }
+  // The gigs done apart that stand here (the ledger's, made to stand) go to
+  // the quest node hook by their journal id when the record's ledger came
+  // (the attach told the save's own), once the journal answers, once. A
+  // gig not yet standing, an activity, are not among them.
+  public static func TestGigsDoneApartToldOnce() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("own keys", 1);
+    TandemVmSetInt("gigs apart told", 0);
+    TandemVmSetStr("gigs apart", "");
+    let story = new VmOwnStory();
+    let own = new TandemOwnContent();
+    own.Start(GetGameInstance(), story);
+    own.StoryTick(1.0, false, false, false);
+    TandemVmEqualInt(TandemVmGetInt("gigs apart told"), 0, "the attach told them: nothing due");
+    own.Again();
+    own.StoryTick(1.5, false, false, false);
+    TandemVmEqualInt(TandemVmGetInt("gigs apart told"), 0, "no journal yet: not told");
+    story.VmJournal();
+    let gig = new VmJournalEntry();
+    TandemVmSetNative(gig, "hash", ToVariant(21));
+    TandemVmSetNative(gig, "id", ToVariant("sts_vm_01"));
+    TandemVmSet("journal:21", gig);
+    own.StoryTick(2.0, false, false, false);
+    TandemVmEqualInt(TandemVmGetInt("gigs apart told"), 1, "the ledger came: told once the journal answers");
+    TandemVmEqualStr(TandemVmGetStr("gigs apart"), "sts_vm_01", "the gig that stands, by its journal id");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "own: 1 gig(s) done apart stand here: 1 with their quest phases refused"), "said");
+    own.StoryTick(3.0, false, false, false);
+    TandemVmEqualInt(TandemVmGetInt("gigs apart told"), 1, "once");
+    own.Again();
+    own.StoryTick(4.0, false, false, false);
+    TandemVmEqualInt(TandemVmGetInt("gigs apart told"), 2, "the ledger came again: told again");
+    TandemVmSetInt("own keys", 0);
   }
 }

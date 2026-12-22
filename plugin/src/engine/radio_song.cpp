@@ -1,26 +1,34 @@
 // The point of the song a car's radio plays (radio_song.hpp; research
 // vehicles.md §13.409, measured on 2.51 offline with tools/re, read-only).
 //
-// The game's sound engine is Wwise, linked into the exe, which exports its
-// API by name (AK::SoundEngine::PostEvent, SeekOnEvent,
+// The game's sound engine is Wwise 2023.1.19, linked into the exe, which
+// exports its API by name (AK::SoundEngine::PostEvent, SeekOnEvent,
 // GetSourcePlayPosition, AK::MusicEngine::GetPlayingSegmentInfo); each is
 // also an address-library hash. The game plays every sound of its own
 // through one object per sound (its event's CName at +0x08), posted with
-// that object as the callback's cookie and its own callback (2813533395);
-// sounds whose flags ask for it (AK_EnableGetSourcePlayPosition,
-// AK_EnableGetMusicPlayPosition) can have their point read. A car's radio
-// names the song its station plays (2041320625, on the radio component at
-// vehicle +0x608, as GetRadioReceiverTrackName reads it). PostEvent is
-// hooked to keep, for those sounds, the event's CName, its Wwise ids and
-// its game object; the song's point is then read and set through Wwise's
-// own calls. The code of each function is compared with what was measured:
-// any difference leaves the hook out and the feature off.
+// that object as the callback's cookie and its own callback (2813533395),
+// with flags from the object's flags byte: a radio station's songs ask for
+// no point (§13.418), so Wwise keeps none. PostEvent is hooked: a post of
+// one of the radio's songs (the event CNames of the audio metadata
+// `radio_tracks_metadata`, read once loaded) asks Wwise for its point
+// (AK_EnableGetSourcePlayPosition, AK_EnableGetMusicPlayPosition: no
+// callback, the game's own flags for its sounds of flags bit 4), and the
+// hook keeps, for the sounds whose point can be read, the event's CName,
+// its Wwise ids and its game object; the song's point is then read and set
+// through Wwise's own calls. A car's radio names the song its station
+// plays (2041320625, on the radio component at vehicle +0x608, as
+// GetRadioReceiverTrackName reads it). The code of each function is
+// compared with what was measured: any difference leaves the hook out and
+// the feature off.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "../log.hpp"
 #include "access.hpp"
 #include "radio_song.hpp"
+
+#include "tandem/radio.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
 #include <RED4ext/Scripting/IScriptable.hpp>
@@ -28,8 +36,10 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <format>
 #include <string>
+#include <vector>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -47,6 +57,7 @@ constexpr std::uint32_t kTrack = 2041320625;       // a radio component's song
 constexpr std::uint32_t kTrackName = 1817125969;   // GetRadioReceiverTrackName (native)
 constexpr std::uint32_t kStation = 4221769413;     // a station by name, in the audio system's list
 constexpr std::uint32_t kStationStop = 2762084546; // a station's song stopped (its sounds)
+constexpr std::uint32_t kMetadata = 800336043;     // the audio metadata by class and name
 
 constexpr std::uint32_t kVehicleSize = 0xBC0; // vehicleBaseObject
 constexpr std::uint32_t kRadio = 0x608;       // its radio component
@@ -62,9 +73,23 @@ constexpr std::uint32_t kStations = 0xC8, kStationList = 0xE0;
 constexpr std::uint32_t kStationSounds = 0x58, kStationSoundCount = 0x64;
 constexpr std::uint32_t kSoundPlaying = 0x44, kSoundFlags = 0x58, kSoundState = 0x59;
 constexpr std::uint32_t kSoundOwner = 0x30, kOwnerObject = 0x10;
-constexpr std::uint8_t kSoundReadable = 0x01 | 0x08;
+// The radio's songs (research vehicles.md §13.426): the audio metadata
+// `radio_tracks_metadata` (an audioRadioTracksMetadata), its radioTracks
+// at +0x38 (count +0x44), each an audioRadioTrack of 0x20 bytes, its
+// trackEventName first: as GetRadioReceiverTrackName reads them.
+constexpr std::uint64_t kTracksName = 0xD189E88520F24F7Full;
+static_assert(RED4ext::CName("radio_tracks_metadata").hash == kTracksName,
+              "the name the exe hashes (0x140028DC0)");
+constexpr std::uint32_t kTracks = 0x38, kTrackCount = 0x44, kTrackSize = 0x20;
+// Its primaryLocKey, what GetRadioReceiverTrackName answers (0x142637280:
+// the station's song matched against trackEventName, then +0x10 read):
+// a driver's track, as sent (research vehicles.md §13.441).
+constexpr std::uint32_t kTrackKey = 0x10;
+constexpr std::uint32_t kMetadataCall = 0x32; // in GetRadioReceiverTrackName
 
-// AkCallbackType: sounds whose point can be read.
+// AkCallbackType (Wwise 2023.1): the sound's point kept for
+// GetSourcePlayPosition, the music segment's for GetPlayingSegmentInfo.
+// No callback bit: the game's callback is called for nothing more.
 constexpr std::uint32_t kReadable = 0x100000 | 0x200000;
 constexpr int kSuccess = 1; // AK_Success
 
@@ -104,6 +129,17 @@ constexpr Code kCode[] = {
     {kStationStop, 0x0F, "488b5958488bf28b4164", "a station's song stopped"},
     {kStationStop, 0x40, "488b03488b284885ed742b48397508", "a station's song stopped"},
     {kStationStop, 0x5B, "8b4d44", "a station's song stopped"},
+    // The radio's songs: GetRadioReceiverTrackName asks the audio metadata
+    // by class and name (the name `radio_tracks_metadata` in rdx), then
+    // reads its tracks (+0x38, count +0x44, 0x20 bytes each, the event's
+    // CName first); the metadata's lookup, the name its second argument.
+    {kTrackName, 0x2B, "488b15", "the radio's track name"},
+    {kTrackName, 0x32, "e8", "the radio's track name"},
+    {kTrackName, 0x37, "4885c0742c488b48388b404448c1e005", "the radio's track name"},
+    {kTrackName, 0x50, "483b19", "the radio's track name"},
+    {kMetadata, 0x00, "40534883ec40488b1d", "the audio metadata lookup"},
+    {kMetadata, 0x12, "488b05", "the audio metadata lookup"},
+    {kMetadata, 0x1D, "4889542428", "the audio metadata lookup"},
 };
 
 using PostFn = std::uint32_t (*)(std::uint32_t event, std::uint64_t object, std::uint32_t flags,
@@ -114,6 +150,7 @@ using SeekFn = int (*)(std::uint32_t event, std::uint64_t object, std::int32_t m
 using PositionFn = int (*)(std::uint32_t playing, std::int32_t *ms, bool extrapolate);
 using SegmentFn = int (*)(std::uint32_t playing, void *info, bool extrapolate);
 using TrackFn = std::uint64_t *(*)(void *radio, std::uint64_t *song);
+using MetadataFn = const void *(*)(void *unused, std::uint64_t name);
 
 // The audio system's global (a pointer), read by kTrack (0: unknown).
 std::uintptr_t g_audio = 0;
@@ -124,7 +161,36 @@ SeekFn g_seek = nullptr;
 PositionFn g_position = nullptr;
 SegmentFn g_segment = nullptr;
 TrackFn g_track = nullptr;
+MetadataFn g_metadata = nullptr;
 std::atomic<bool> g_on{false};
+
+// The radio's songs, by their event's CName: an open-addressed table
+// written on the game thread before g_songsReady, only read after it (on
+// whatever thread posts).
+constexpr std::size_t kSongSlots = 4096;
+std::array<std::atomic<std::uint64_t>, kSongSlots> g_songs;
+std::atomic<bool> g_songsReady{false};
+std::uint32_t g_songCount = 0;
+// Each song's event and key (radio::Track), written with the table, read
+// on the game thread after g_songsReady.
+std::vector<radio::Track> g_tracks;
+
+std::size_t SongSlot(std::uint64_t name) {
+  return static_cast<std::size_t>(name ^ (name >> 29)) & (kSongSlots - 1);
+}
+
+bool IsRadioSong(std::uint64_t name) {
+  if (name == 0 || !g_songsReady.load(std::memory_order_acquire))
+    return false;
+  for (std::size_t i = 0, at = SongSlot(name); i < kSongSlots; ++i, at = (at + 1) % kSongSlots) {
+    const auto seen = g_songs[at].load(std::memory_order_relaxed);
+    if (seen == name)
+      return true;
+    if (seen == 0)
+      return false;
+  }
+  return false;
+}
 
 // The latest readable sounds posted: fixed slots, written on whatever
 // thread posts (a sequence number odd while a slot is written).
@@ -151,11 +217,20 @@ constexpr std::size_t kPosts = 1024;
 std::array<Post, kPosts> g_posts;
 std::atomic<std::uint64_t> g_postCount{0}, g_readableCount{0};
 
-// On the thread that posts: Wwise's post, then the sound kept. No lock, no
-// allocation, no log.
+std::atomic<std::uint64_t> g_askedCount{0};
+
+// On the thread that posts: one of the radio's songs, posted by the game's
+// sound objects, asks Wwise for its point; Wwise's post, then the sound
+// kept. No lock, no allocation, no log.
 std::uint32_t PostDetour(std::uint32_t event, std::uint64_t object, std::uint32_t flags,
                          void *callback, void *cookie, std::uint32_t externals, void *external,
                          std::uint32_t playing) {
+  if (callback == g_callback && cookie && (flags & kReadable) != kReadable &&
+      IsRadioSong(*reinterpret_cast<const std::uint64_t *>(
+          static_cast<const std::uint8_t *>(cookie) + kSoundName))) {
+    flags |= kReadable;
+    g_askedCount.fetch_add(1, std::memory_order_relaxed);
+  }
   const auto id = g_original(event, object, flags, callback, cookie, externals, external, playing);
   if (id == 0)
     return id;
@@ -383,6 +458,59 @@ bool FindSound(std::uint64_t name, Playing &out, std::int32_t &ms) {
   out = {.object = sound.object, .event = EventIdOf(name), .playing = sound.playing};
   return true;
 }
+
+// Where the call (E8 rel32) at `at` lands.
+std::uintptr_t CallTarget(std::uintptr_t at) {
+  std::int32_t rel = 0;
+  std::memcpy(&rel, reinterpret_cast<const void *>(at + 1), sizeof rel);
+  return at + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+}
+
+// The radio's songs from the audio metadata, once it is loaded (game
+// thread; the radio's natives read it from scripts). False while it is
+// not.
+bool BuildSongs() {
+  if (g_songsReady.load() || !g_metadata)
+    return g_songsReady.load();
+  const auto *metadata = g_metadata(nullptr, kTracksName);
+  if (!metadata)
+    return false;
+  const auto *tracks = Read<const std::uint8_t *>(metadata, kTracks);
+  const auto count = Read<std::uint32_t>(metadata, kTrackCount);
+  if (!tracks && count != 0)
+    return false;
+  std::uint32_t added = 0, left = 0;
+  g_tracks.clear();
+  g_tracks.reserve(count);
+  for (std::uint32_t i = 0; i < count; ++i) {
+    const auto name = Read<std::uint64_t>(tracks + std::size_t{i} * kTrackSize, 0x00);
+    if (name == 0)
+      continue;
+    g_tracks.push_back(
+        {name, Read<std::uint64_t>(tracks + std::size_t{i} * kTrackSize, kTrackKey)});
+    // At most half full: every probe ends at an empty slot.
+    if (g_songCount + added >= kSongSlots / 2) {
+      ++left;
+      continue;
+    }
+    auto at = SongSlot(name);
+    while (g_songs[at].load(std::memory_order_relaxed) != 0 &&
+           g_songs[at].load(std::memory_order_relaxed) != name)
+      at = (at + 1) % kSongSlots;
+    if (g_songs[at].load(std::memory_order_relaxed) == 0) {
+      g_songs[at].store(name, std::memory_order_relaxed);
+      ++added;
+    }
+  }
+  g_songCount += added;
+  g_songsReady.store(true, std::memory_order_release);
+  log::Info("engine: radio song position: {} radio songs ask the sound engine for their point "
+            "when posted{}",
+            g_songCount,
+            left ? std::format(" ({} more left as the game posts them: the table is full)", left)
+                 : std::string());
+  return true;
+}
 } // namespace
 
 std::string InstallRadioSong(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
@@ -396,6 +524,14 @@ std::string InstallRadioSong(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHan
   g_position = reinterpret_cast<PositionFn>(At(kPosition, "Wwise's GetSourcePlayPosition"));
   g_segment = reinterpret_cast<SegmentFn>(At(kSegment, "Wwise's GetPlayingSegmentInfo"));
   g_track = reinterpret_cast<TrackFn>(At(kTrack, "the radio's song"));
+  // GetRadioReceiverTrackName's call of the metadata lookup, measured.
+  const auto trackName = FindAddress(kFeature, "the radio's track name", kTrackName);
+  const auto metadata = FindAddress(kFeature, "the audio metadata lookup", kMetadata);
+  if (!trackName || !metadata || CallTarget(trackName + kMetadataCall) != metadata) {
+    FeatureOff(kFeature, "GetRadioReceiverTrackName does not call the audio metadata lookup");
+    return "off (code differs from 2.51)";
+  }
+  g_metadata = reinterpret_cast<MetadataFn>(metadata);
   if (g_track) {
     const auto at = reinterpret_cast<std::uintptr_t>(g_track) + 0x24;
     g_audio = at + static_cast<std::intptr_t>(*reinterpret_cast<const std::int32_t *>(at - 4));
@@ -407,7 +543,8 @@ std::string InstallRadioSong(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHan
     FeatureOff(kFeature, "could not hook Wwise's PostEvent");
     return "off (hook refused)";
   }
-  return "hooked (keeps the playing ids of the sounds whose point can be read)";
+  return "hooked (the radio's songs ask for their point; keeps the playing ids of the sounds "
+         "whose point can be read)";
 }
 
 void RemoveRadioSong(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
@@ -424,33 +561,38 @@ bool CheckRadioSong() {
       FeatureOff(kFeature, "Wwise's PostEvent is not hooked");
       return false;
     }
-    if (!ClassSizeIs(kFeature, "vehicleBaseObject", kVehicleSize))
+    bool ok = ClassSizeIs(kFeature, "vehicleBaseObject", kVehicleSize);
+    ok = PropertyAt(kFeature, "audioRadioTracksMetadata", "radioTracks", kTracks) && ok;
+    ok = ClassSizeIs(kFeature, "audioRadioTrack", kTrackSize) && ok;
+    ok = PropertyAt(kFeature, "audioRadioTrack", "trackEventName", 0x00) && ok;
+    if (!ok)
       return false;
     FeatureOn(kFeature);
     g_on.store(true);
+    BuildSongs();
     return true;
   }();
   return s_on;
+}
+
+void RunRadioSong() {
+  // The audio metadata may load after the first frame: looked for once a
+  // second (60 frames) until it is, long before any radio plays.
+  static std::uint32_t s_frames = 0;
+  if (!g_on.load() || g_songsReady.load() || ++s_frames % 60 != 0)
+    return;
+  BuildSongs();
 }
 
 std::int32_t RadioSongMs(void *vehicle) {
   const auto song = SongOf(vehicle);
   Playing playing{};
   std::int32_t ms = -1;
+  // Unread (the radio's songs not known yet, a song none of them, Wwise
+  // holding no point of it): -1, the song only; the script says it, a
+  // fallback (`radio song unmatched`), with RadioSongWhy.
   if (FindSound(song, playing, ms))
     return ms;
-  // Posted by its station asking Wwise for no point (its flags): none will
-  // ever be read, of this song or any (the station posts them all alike).
-  // Off, said, rather than a song tried for ever (pair-radio-point,
-  // 2026-12-21: never read).
-  const auto sound = StationSoundOf(song);
-  if (sound.found && sound.playing != 0 && (sound.flags & kSoundReadable) == 0) {
-    const char *text = RED4ext::CName(song).ToString();
-    g_on.store(false);
-    FeatureOff(kFeature, std::format("the radio's songs are posted asking Wwise for no point ({}: "
-                                     "playing id {}, flags {:#04x})",
-                                     text ? text : "?", sound.playing, sound.flags));
-  }
   return -1;
 }
 
@@ -463,29 +605,75 @@ std::string RadioSongWhy(void *vehicle) {
   const auto event = EventIdOf(name);
   const char *text = RED4ext::CName(name).ToString();
   const auto counts = std::format(
-      "{} sound(s) posted since load, {} with a readable point by the game's sound objects",
-      g_postCount.load(std::memory_order_relaxed), g_readableCount.load(std::memory_order_relaxed));
+      "{} sound(s) posted since load, {} asked by us for their point, {} with a readable point "
+      "by the game's sound objects",
+      g_postCount.load(std::memory_order_relaxed), g_askedCount.load(std::memory_order_relaxed),
+      g_readableCount.load(std::memory_order_relaxed));
   Playing playing{};
   std::int32_t ms = -1;
   if (FindSound(name, playing, ms))
     return std::format("its song {} at {} ms (playing id {})", text ? text : "?", ms,
                        playing.playing);
+  const auto known =
+      !g_songsReady.load()
+          ? std::string("the radio's songs not known yet (the audio metadata "
+                        "radio_tracks_metadata not loaded), none asked for its point")
+      : IsRadioSong(name)
+          ? std::format("one of the {} radio songs, asked for its point", g_songCount)
+          : std::format("none of the {} radio songs (radio_tracks_metadata), not asked for its "
+                        "point",
+                        g_songCount);
   std::uint32_t flags = 0;
   const auto sound = StationSoundOf(name);
   const auto station =
       !sound.found ? std::string("its station holds no sound of it")
       : sound.playing == 0
           ? std::format("its station's sound of it not posted yet (state {})", sound.state)
-          : std::format("its station's sound of it posted, playing id {}, flags {:#04x}{}",
-                        sound.playing, sound.flags,
-                        (sound.flags & kSoundReadable) ? "" : ": no point asked of Wwise");
+          : std::format("its station's sound of it posted, playing id {}, the game's flags {:#04x}",
+                        sound.playing, sound.flags);
   if (!LatestPost(event, playing, flags))
-    return std::format("its song {} (Wwise event {:08x}) not seen posted; {} ({})",
-                       text ? text : "?", event, station, counts);
-  return std::format("its song {} posted (playing id {}, flags {:#x}{}), Wwise reads no point "
+    return std::format("its song {} (Wwise event {:08x}; {}) not seen posted; {} ({})",
+                       text ? text : "?", event, known, station, counts);
+  return std::format("its song {} ({}) posted (playing id {}, flags {:#x}{}), Wwise reads no point "
                      "of it; {} ({})",
-                     text ? text : "?", playing.playing, flags,
+                     text ? text : "?", known, playing.playing, flags,
                      (flags & kReadable) ? "" : ", none asking for one", station, counts);
+}
+
+// Read, or never to be (the feature off: a key then names none, said).
+bool RadioSongsKnown() { return g_songsReady.load(std::memory_order_acquire) || !g_on.load(); }
+
+radio::SongOf RadioSongForKey(std::uint64_t key) {
+  if (!g_songsReady.load(std::memory_order_acquire))
+    return {radio::Named::Unknown, 0, 0};
+  return radio::SongForKey(g_tracks, key);
+}
+
+std::string RadioSongName(std::uint64_t key) {
+  if (!g_on.load())
+    return std::format("key {:#x}: the radio's songs not read (the radio song position feature "
+                       "is off)",
+                       key);
+  if (!RadioSongsKnown())
+    return std::format("key {:#x}: the radio's songs not read yet (radio_tracks_metadata not "
+                       "loaded)",
+                       key);
+  const auto song = radio::SongForKey(g_tracks, key);
+  switch (song.named) {
+  case radio::Named::Song: {
+    const char *text = RED4ext::CName(song.event).ToString();
+    return text && *text ? std::string(text)
+                         : std::format("event {:#x} (key {:#x})", song.event, key);
+  }
+  case radio::Named::NoTrack:
+    return "no song";
+  case radio::Named::Unknown:
+    return std::format("key {:#x}: none of the {} radio songs here has it", key, g_tracks.size());
+  case radio::Named::Shared:
+    return std::format("key {:#x}: {} radio songs share it, which one is not known", key,
+                       song.songs);
+  }
+  return std::format("key {:#x}", key);
 }
 
 bool SeekRadioSong(void *vehicle, std::int32_t ms) {

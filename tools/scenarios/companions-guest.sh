@@ -1,5 +1,6 @@
 # As the host, our V's follower sees the guest's puppet as an ally, and takes on the NPC the guest fights: the companion's rally for a guest
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # combat-coverage.md ("Companions and allies": a puppet has V's attitudes,
 # so a companion never targets it; an NPC a guest hits becomes a threat to
 # every companion hostile to it, TandemReactions.RallyCompanions). The

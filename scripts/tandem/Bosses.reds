@@ -97,6 +97,10 @@ public class TandemBosses {
   // (test) The boss "boss kill" killed, followed until its death holds
   // (KillHolds), and the kills given since.
   private let m_killing: EntityID;
+  // A scripted kill of our V waiting for a screen over our world to close
+  // (Screens.reds).
+  private let m_killed: TandemFightEvent;
+  private let m_killedWaits: Bool;
   private let m_killAt: Float;
   private let m_killTries: Int32;
 
@@ -189,6 +193,9 @@ public class TandemBosses {
       this.Sample();
     }
     this.KillHolds();
+    if this.m_killedWaits {
+      this.Killed(this.m_killed, npcs);
+    }
   }
 
   // (test) "boss kill" holds: a boss its own phase scripts stand up again is
@@ -750,10 +757,17 @@ public class TandemBosses {
       TandemNative.Log(s"bosses: npc \(event.npc)'s scripted kill of our V dropped (no proxy of it here)");
       return;
     }
+    // A screen over our world is closed first: asked again next tick.
+    this.m_killedWaits = !TandemScreens.FreeToMove(this.m_game, true, "a scripted kill");
+    if this.m_killedWaits {
+      this.m_killed = event;
+      return;
+    }
     let to = Vector4(event.x, event.y, event.z, 1.0);
     let facing = EulerAngles();
     facing.Yaw = player.GetWorldYaw();
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, facing);
+    TandemLanding.Guard(this.m_game, to, "a scripted kill", true, 0u);
     TandemNative.Log(s"bosses: npc \(event.npc)'s scripted kill sends our V to \(to.X) \(to.Y) \(to.Z), as its owner's game did its puppet");
   }
 
@@ -776,7 +790,7 @@ public class TandemBosses {
     let players = system.PuppetPlayers();
     for p in players {
       let puppet = system.PuppetOf(p);
-      let ours = IsDefined(puppet) && IsDefined(grabs) && grabs.Holds(puppet.GetEntityID());
+      let ours = IsDefined(puppet) && IsDefined(grabs) && grabs.Ours(puppet.GetEntityID());
       if IsDefined(puppet) && !ours && Vector4.Distance(puppet.GetWorldPosition(), npc.GetWorldPosition()) < TandemBossRules.PairedWithin() && spots.IsActorInWorkspot(puppet) {
         body.fellBack = true;
         TandemDegraded.Fallback("boss state", s"npc \(body.npc) (\(TandemNames.Of(body.record))) plays a paired animation with player \(p)'s puppet: only on our game");
@@ -819,31 +833,31 @@ public class TandemBosses {
 
   // ---- small helpers ----
 
-  // (test) "boss cloak"'s camo: a V's camo record (tagged
-  // CamoActiveOnPlayer and Cloak, what Stealth.reds sends and
-  // CerberusDetectionOpticalCamo reads) that V's locomotion keeps. Not
-  // OpticalCamoCoolPerkShort, the slide perk's: StandEvents and every other
-  // locomotion state remove it once V has been in that state 0.8 s
-  // (LocomotionGroundEvents.RemoveOpticalCamoEffect, final.reds 2.50), so
-  // a standing V lost it within a frame and nothing was sent (boss-cerberus,
-  // b30). Nor the slide's or grapple's own camo. Short one when none other.
-  // script logic: a test command's pick among TweakDB records by their tags.
+  // (test) "boss cloak"'s camo: the status effect that a plain Optical Camo
+  // cyberware's action starts, read from its item record
+  // (Items.AdvancedOpticalCamoCommon, CyberwareAction.UseOpticalCamoCommon:
+  // BaseStatusEffect.OpticalCamoPlayerBuffCommon, tagged CamoActiveOnPlayer
+  // and Cloak, what Stealth.reds sends and CerberusDetectionOpticalCamo
+  // reads; research §13.433). Was the first Cloak-tagged camo among the
+  // records, 06DE59CB:32, which no item applies and which has no duration.
   public static func TestCamo() -> TweakDBID {
-    let short = t"BaseStatusEffect.OpticalCamoCoolPerkShort";
-    let untagged = short;
-    for record in TandemAttitudeRelations.RecordsOf("StatusEffect") {
-      let effect = record as StatusEffect_Record;
-      if IsDefined(effect) && effect.GetID() != short && effect.GameplayTagsContains(n"CamoActiveOnPlayer")
-        && !effect.GameplayTagsContains(n"OpticalCamoSlideCoolPerk") && !effect.GameplayTagsContains(n"OpticalCamoGrapple") {
-        if effect.GameplayTagsContains(n"Cloak") {
-          return effect.GetID();
-        }
-        if untagged == short {
-          untagged = effect.GetID();
+    let item = TweakDBInterface.GetItemRecord(t"Items.AdvancedOpticalCamoCommon");
+    let actions: array<wref<ObjectAction_Record>>;
+    if IsDefined(item) {
+      item.ObjectActions(actions);
+    }
+    for action in actions {
+      let effects: array<wref<ObjectActionEffect_Record>>;
+      action.StartEffects(effects);
+      for effect in effects {
+        let status = effect.StatusEffect();
+        if IsDefined(status) && status.GameplayTagsContains(n"CamoActiveOnPlayer") && status.GameplayTagsContains(n"Cloak") {
+          return status.GetID();
         }
       }
     }
-    return untagged;
+    TandemNative.Log("bosses: no camo among Items.AdvancedOpticalCamoCommon's actions");
+    return TDBID.None();
   }
 
   public static func Names(ids: array<TweakDBID>) -> String {
@@ -899,8 +913,8 @@ public class TandemBosses {
   // many mirrored effects it wears; spots: each weak spot's health; target:
   // the player its owner's top threat is (owner only; "none"); phase: the
   // highest phase effect it wears (1-3, 0 none); hits: how often our V was
-  // hurt near it; health: its health percent; state: "alive", "dead", or
-  // "none" (no boss).
+  // hurt near it; health: its health percent; at: where it stands ("X Y
+  // Z"); state: "alive", "dead", or "none" (no boss).
   public func Query(what: String) -> String {
     if Equals(what, "bar") {
       return TandemBosses.BarShown() ? "shown" : "hidden";
@@ -953,6 +967,10 @@ public class TandemBosses {
     }
     if Equals(what, "phase") {
       return IntToString(TandemBosses.Phase(npc));
+    }
+    if Equals(what, "at") {
+      let at = npc.GetWorldPosition();
+      return s"\(at.X) \(at.Y) \(at.Z)";
     }
     if Equals(what, "hits") {
       return IntToString(body.hitsOnUs);

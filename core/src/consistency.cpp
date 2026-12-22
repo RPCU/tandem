@@ -4,23 +4,44 @@
 
 #include <algorithm>
 #include <bit>
+#include <format>
 
 namespace tandem::consistency {
+namespace {
+thread_local Trail *g_trail = nullptr;
+}
+
+Trail::Trail() : m_outer(g_trail) { g_trail = this; }
+Trail::~Trail() { g_trail = m_outer; }
+
 void Hasher::Byte(std::uint8_t byte) {
   m_hash ^= byte;
   m_hash *= 16777619u;
 }
 
 Hasher &Hasher::Add(std::uint64_t value) {
+  if (g_trail)
+    g_trail->m_values.push_back(std::format("{:#x}", value));
   for (int i = 0; i < 8; ++i)
     Byte(static_cast<std::uint8_t>(value >> (8 * i)));
   return *this;
 }
 
-Hasher &Hasher::Add(float value) { return Add(std::uint64_t{std::bit_cast<std::uint32_t>(value)}); }
+Hasher &Hasher::Add(float value) {
+  if (g_trail)
+    g_trail->m_values.push_back(std::format("{}f", value));
+  const auto bits = std::bit_cast<std::uint32_t>(value);
+  for (int i = 0; i < 8; ++i)
+    Byte(static_cast<std::uint8_t>(std::uint64_t{bits} >> (8 * i)));
+  return *this;
+}
 
 Hasher &Hasher::Add(std::string_view text) {
-  Add(std::uint64_t{text.size()});
+  if (g_trail)
+    g_trail->m_values.push_back(std::format("\"{}\"", text));
+  const auto size = std::uint64_t{text.size()};
+  for (int i = 0; i < 8; ++i)
+    Byte(static_cast<std::uint8_t>(size >> (8 * i)));
   for (const char c : text)
     Byte(static_cast<std::uint8_t>(c));
   return *this;
@@ -421,5 +442,12 @@ FaultyLink::Action FaultyLink::Decide(const proto::Message &message) {
     return Action::Twice;
   }
   return Action::Send;
+}
+bool Admit(std::size_t depth, std::size_t cap, std::uint64_t sinceTickUs, bool held) {
+  if (depth < cap)
+    return true;
+  if (depth >= cap * kHeldFactor)
+    return false;
+  return held || sinceTickUs < kTakingUs;
 }
 } // namespace tandem::consistency

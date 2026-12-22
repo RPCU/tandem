@@ -48,10 +48,26 @@ public class TandemSceneHeld {
   public let placed: Bool;
   public let on: EntityID;
   // Its grip (the host's, TandemStory.SceneGripLocal): set on the item, and
-  // checked a tick later; the tries left.
+  // checked the ticks after (TandemStory.SceneGripCheck); the reads of the
+  // hand left, the sets left, the checks of this set left; the item set and
+  // the local transform it was given.
   public let gripSet: Bool;
   public let gripChecked: Bool;
   public let gripTries: Int32;
+  public let gripSets: Int32;
+  public let gripChecks: Int32;
+  public let gripItem: EntityID;
+  public let gripAt: Vector4;
+  public let gripTurn: Quaternion;
+
+  // A grip to set anew (the prop in a hand, or the host's grip moved).
+  public func GripAnew() -> Void {
+    this.gripSet = false;
+    this.gripChecked = false;
+    this.gripTries = 3;
+    this.gripSets = 3;
+    this.gripChecks = 4;
+  }
 }
 
 // Guest: something the host's scene set down that nobody holds, spawned
@@ -621,9 +637,7 @@ public class TandemScenes {
     held.npc = event.npc;
     held.player = event.player;
     held.left = (event.flags & 2) != 0;
-    held.gripSet = false;
-    held.gripChecked = false;
-    held.gripTries = 3;
+    held.GripAnew();
     TandemNative.Log(s"scene: prop \(held.prop) (\(TandemNames.Of(held.record))) held by npc \(held.npc), player \(held.player)\(held.left ? ", left hand" : "")");
     this.m_lastTick = 0.0;
   }
@@ -769,9 +783,7 @@ public class TandemScenes {
           let ok = TandemWeapons.Hold(body, this.HandSlot(held.left), held.record);
           held.placed = true;
           held.on = body.GetEntityID();
-          held.gripSet = false;
-          held.gripChecked = false;
-          held.gripTries = 3;
+          held.GripAnew();
           TandemNative.Log(s"scene: prop \(held.prop) in the hand of npc \(held.npc), player \(held.player)\(ok ? "" : " (the slot refused it)")");
           if !ok {
             TandemDegraded.Fallback("scene prop not held", s"prop \(held.prop) (\(TandemNames.Of(held.record))) of npc \(held.npc), player \(held.player): the \(held.left ? "left" : "right") hand's slot refused it");
@@ -785,18 +797,16 @@ public class TandemScenes {
   private func OnGrip(prop: Uint32) -> Void {
     for held in this.m_held {
       if held.prop == prop {
-        held.gripSet = false;
-        held.gripChecked = false;
-        held.gripTries = 3;
+        held.GripAnew();
       }
     }
   }
 
   // Each held prop in its hand as the host's: its grip set once the item is
-  // in the hand, checked on the next tick.
+  // in the hand, checked on the ticks after.
   private func GripProps() -> Void {
     for held in this.m_held {
-      if held.placed && (!held.gripSet || !held.gripChecked) && held.gripTries > 0 {
+      if held.placed && !held.gripChecked && held.gripTries > 0 {
         let body = GameInstance.FindEntityByID(this.m_game, held.on) as GameObject;
         let item = IsDefined(body) ? GameInstance.GetTransactionSystem(this.m_game).GetItemInSlot(body, this.HandSlot(held.left)) : null;
         if IsDefined(item) && Equals(ItemID.GetTDBID(item.GetItemID()), held.record) {
@@ -823,9 +833,12 @@ public class TandemScenes {
     return null;
   }
 
-  // Set (or, the tick after, checked): the host's grip as the root
-  // component's local transform. Not where it was wanted once set: the
-  // item's own grip stays, said once (scene grip).
+  // Set (or, the ticks after, checked): the host's grip as the root
+  // component's local transform. Undone since (another item of the record in
+  // the hand, the item's own transform put back): set again, a few times;
+  // ours in place but the item read elsewhere (a reading a frame behind):
+  // read again. Not where it was wanted then: the item's own grip stays,
+  // said once (scene grip). The steps: core scene::GripCheck.
   private func ApplyGrip(held: ref<TandemSceneHeld>, body: ref<GameObject>, item: ref<ItemObject>) -> Void {
     let puppet = body as ScriptedPuppet;
     let slots = IsDefined(puppet) ? puppet.GetSlotComponent() : null;
@@ -837,25 +850,50 @@ public class TandemScenes {
     }
     let world = root.GetLocalToWorld();
     let handAt = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(hand));
-    let grip = TandemStory.SceneGripLocal(held.prop, handAt, WorldTransform.GetOrientation(hand), Matrix.GetTranslation(world), Matrix.ToQuat(world), root.GetLocalPosition(), root.GetLocalOrientation());
+    let local = root.GetLocalPosition();
+    let localTurn = root.GetLocalOrientation();
+    let grip = TandemStory.SceneGripLocal(held.prop, handAt, WorldTransform.GetOrientation(hand), Matrix.GetTranslation(world), Matrix.ToQuat(world), local, localTurn);
     if !grip.on {
       held.gripSet = true;
       held.gripChecked = true;
       return;
     }
-    if held.gripSet {
-      held.gripChecked = true;
-      if grip.off >= 0.0 && grip.off <= 0.02 {
-        TandemNative.Log(s"scene: prop \(held.prop) sits in its hand as the host's");
-      } else {
-        TandemNative.Log(s"scene: prop \(held.prop) did not take the host's grip (\(grip.off) m off)");
-        TandemDegraded.Fallback("scene grip", s"prop \(held.prop) did not take the host's grip (\(grip.off) m off)");
-      }
+    let itemId = item.GetEntityID();
+    if held.gripSet && !this.GripAgain(held, grip, itemId, local, localTurn) {
       return;
     }
     root.SetLocalTransform(Vector4(grip.x, grip.y, grip.z, 1.0), Quaternion(grip.i, grip.j, grip.k, grip.r));
     held.gripSet = true;
+    held.gripChecks = 4;
+    held.gripItem = itemId;
+    held.gripAt = Vector4(grip.x, grip.y, grip.z, 1.0);
+    held.gripTurn = Quaternion(grip.i, grip.j, grip.k, grip.r);
     TandemNative.Log(s"scene: prop \(held.prop) set to the host's grip (\(grip.off) m off before)");
+  }
+
+  // A grip set, checked (core scene::GripCheck): true to set it again.
+  private func GripAgain(held: ref<TandemSceneHeld>, grip: TandemSceneGrip, itemId: EntityID, local: Vector4, localTurn: Quaternion) -> Bool {
+    let same = Equals(held.gripItem, itemId);
+    let step = TandemStory.SceneGripCheck(grip.off, same, held.gripAt, held.gripTurn, local, localTurn, held.gripSets, held.gripChecks);
+    if step == 0 {
+      held.gripChecked = true;
+      TandemNative.Log(s"scene: prop \(held.prop) sits in its hand as the host's");
+      return false;
+    }
+    if step == 2 {
+      held.gripChecks -= 1;
+      TandemNative.LogDebug(s"scene: prop \(held.prop) read \(grip.off) m off its grip, ours in place: read again");
+      return false;
+    }
+    if step == 3 {
+      held.gripChecked = true;
+      TandemNative.Log(s"scene: prop \(held.prop) did not take the host's grip (\(grip.off) m off\(same ? "" : ", another item in the hand"))");
+      TandemDegraded.Fallback("scene grip", s"prop \(held.prop) did not take the host's grip (\(grip.off) m off)");
+      return false;
+    }
+    held.gripSets -= 1;
+    TandemNative.Log(s"scene: prop \(held.prop) lost the host's grip (\(same ? "its own transform put back" : "another item in the hand"), \(grip.off) m off): set again");
+    return true;
   }
 
   // The scene is over, or the session is: every proxy is its own again, no
@@ -1020,11 +1058,13 @@ public class TandemScenes {
     // A V's line in the recording of that V's voice tone, not of ours.
     let gendered = data.isPlayer && TandemStory.VoiceGender(voice, this.VoiceOf(event.player));
     speaker.QueueEvent(voice);
-    if data.isPlayer {
+    if data.isPlayer && TandemStory.LipsyncHasClip(event.flags) {
       // A V's mouth: the line's own clip on its puppet's face, as its scene
       // plays it (docs/architecture/fpp-poses.md, "V's face"); the plugin
       // says v lipsync when it cannot.
-      TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, this.BodyOf(event.player), event.duration, TandemVoiceLanguage(this.m_game));
+      TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, this.VoiceOf(event.player), event.duration, TandemVoiceLanguage(this.m_game));
+    } else if data.isPlayer {
+      TandemNative.LogDebug(s"scene: player \(event.player)'s line is its bark: no scene holds its clip");
     }
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;
@@ -1036,13 +1076,12 @@ public class TandemScenes {
     TandemNative.Log(s"scene: line voiced (npc \(event.npc), player \(event.player), from \(event.duration) s\(holocall ? ", holocall" : "")\(ghost ? ", inner voice" : "")\(gendered ? ", their V's voice" : ""))");
   }
 
-  // A player's body in the session: 1 female, 2 male, 0 unknown.
   // The voice a V speaks with: its look's voice tone, else its body.
   private func VoiceOf(player: Uint32) -> Int32 {
-    let voice = TandemNative.RemoteVoice(player);
-    return voice > 0 ? voice : this.BodyOf(player);
+    return TandemNative.RemoteVoice(player, this.BodyOf(player));
   }
 
+  // A player's body in the session: 1 female, 2 male, 0 unknown.
   private func BodyOf(player: Uint32) -> Int32 {
     for info in TandemSync.Players() {
       if info.player == player {
@@ -1234,6 +1273,11 @@ public class TandemScenes {
       TandemNative.Log("scene: no place to watch from (no ground there)");
       return;
     }
+    // Not under a screen over our world (Screens.reds).
+    if !TandemScreens.FreeToMove(this.m_game, false, "the watch spot") {
+      TandemNative.Log("scene: no place to watch from (a screen is over our world)");
+      return;
+    }
     let rotation = TandemYawAngles(Rad2Deg(spot.W));
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, ground.point, rotation);
     TandemNative.Log(s"scene: watching from \(ground.point.X) \(ground.point.Y) \(ground.point.Z)");
@@ -1272,7 +1316,8 @@ public class TandemScenes {
     // (read offline, 2026-12-16).
     let target = Vector4(own.X + step.X, own.Y + step.Y, own.Z, 1.0);
     let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(target, 0.3, player);
-    if NotEquals(ground.status, worldNavigationRequestStatus.OK) {
+    // Not under a screen over our world (Screens.reds): a later tick.
+    if NotEquals(ground.status, worldNavigationRequestStatus.OK) || !TandemScreens.FreeToMove(this.m_game, false, "a step out of an actor's way") {
       return;
     }
     let rotation = Quaternion.ToEulerAngles(player.GetWorldOrientation());

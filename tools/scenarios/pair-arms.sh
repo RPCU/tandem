@@ -1,6 +1,6 @@
 # Two games, arm cyberware: the partner's mantis blades, gorilla arms and monowire on its puppet (held, holstered and drawn, a screenshot pair each), its real swings and charged attacks on our NPCs landing with that arm, a takedown with the arms out; then a MaxTac mantis-blade trooper of ours against the partner: its hits reach the partner's V timed to the proxy's swing, blocked with the partner's own blades
 # shellcheck shell=bash disable=SC2317,SC2154,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
-# regression: passed in game 2026-12-20 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # combat-coverage.md, "Arm cyberware" (its U cells). To look at, in
 # $out: pair-arms-ARM-holstered and -drawn (our view of the partner's
@@ -57,6 +57,9 @@ arm_pair() {
   # non-lethal (a gorilla arm's, a bleed tick's: NPCPuppet.OnPotentialDeath).
   expect 'npcs: [0-9]+ (died \(killer: player ([2-9]|[1-9][0-9]+)\)|knocked out \(by player ([2-9]|[1-9][0-9]+)\))' 30
   note "$name: $(psince | grep -cE "combat: status effect $RECORD on proxy [0-9]+ sent to its owner") status effect(s) sent, $(since | grep -cE "a guest's one-punch slow motion kept off our V") one-punch slow motion(s) kept off our V"
+  # The owner's cuts on the partner's copy, and the ragdoll bodies each
+  # game's body lost (research combat.md §13.431: the engine picks the joint).
+  note "$name: cuts $(since | grep -oE "outcomes: [0-9]+ loses part [0-9]+" | tr '\n' ' ')/ on the copy $(psince | grep -oE "outcomes: proxy [0-9]+'s body cut as its owner's: .*" | tr '\n' ' ')"
 }
 mkdir -p "$out"
 arm_pair mantis Items.MantisBlades Cyb_MantisBlades
@@ -92,12 +95,27 @@ pcmd god heal
 pcmd god immortal
 pcmd test arms Items.MantisBlades
 expect_partner 'test arms: Items.MantisBlades \(Cyb_MantisBlades\) installed and drawn' 13
+# The partner back on its spot: the trooper spawns 4 m to the side of its
+# puppet, so where they stand depends on where it is. Three rounds of swings
+# and a takedown had walked it 30 m off, to (-928.8 1904.8). One trooper
+# spawned behind metal (each shot stopped at its muzzle on
+# metal_hollow.physmat) and the other lost sight of the puppet 4.5 m away
+# ("line of sight failed true"). No blow landed in 45 s (a 2026-12-21).
+pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
 mark
 pmark
-cmd npc threats spawn puppets side Character.maxtac_av_mantis_wa
-expect "npc hostile: combat target player [0-9]+'s puppet" 30
-pgame pilot run tools/pilot/routines/block-hold.pilot >"$out/pilot-partner-block.log" 2>&1 &
+# One trooper: two took turns, and the block, its view on the one that
+# struck last, met the other's blow 120 degrees off (no defence under 135,
+# 2026-12-21). Guarded as soon as its proxy is on the partner's game: it
+# struck 6 s after its spawn, before "npc hostile" (said every 5 s) named
+# its target, and a block begun after that line met its first blow
+# unguarded (blocking 0) and no other in its 12 s (round 24, 2026-12-21).
+cmd npc threats spawn puppets side one Character.maxtac_av_mantis_wa
+expect 'threats: 1 hostile .*by player [0-9]+.s puppet' 5
+expect_partner 'bosses: proxy [0-9]+ Character.maxtac_av_mantis_wa \(maxtac' 10
+pgame pilot run tools/pilot/routines/block-guard.pilot >"$out/pilot-partner-block.log" 2>&1 &
 blocking=$!
+expect "npc hostile: combat target player [0-9]+'s puppet" 30
 expect_partner "npcs: hit by npc [0-9]+: [0-9.]+ physical, .*, type (7|12), attack $RECORD" 45
 expect_partner "npcs: npc [0-9]+'s melee hit on our V held [0-9.]+ ms" 5
 pause 4 # settle: the screenshot shows the partner blocking (its pilot holds the block meanwhile)

@@ -9,6 +9,7 @@
 #include "tandem/consistency.hpp"
 #include "tandem/devices.hpp"
 #include "tandem/elsewhere.hpp"
+#include "tandem/host_clock.hpp"
 #include "tandem/hosts.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/interpolation.hpp"
@@ -523,8 +524,9 @@ public:
 
   // The radio of the car we drive, game -> net (each one sent: a repeat is
   // for a passenger getting in). `trackStarted`: the song just changed on
-  // the same station, so its start is now (else unknown). The others' car
-  // radios, net -> game (latest + count).
+  // the same station, so its start is now (else unknown); that start is on
+  // our own clock (net::NowUs), the net thread's HostOf puts it on the
+  // session's. The others' car radios, net -> game (latest + count).
   void SubmitLocalRadio(proto::VehicleRadio radio, bool trackStarted, std::int32_t songMs);
   std::vector<proto::VehicleRadio> TakeLocalRadios();
   void PushRemoteRadio(const proto::VehicleRadio &radio);
@@ -607,6 +609,10 @@ public:
   // TrafficClaim. The owner's moving vehicles go through the packet budget
   // here (game thread) and leave as one TrafficStates (newest only).
   void SubmitStreet(proto::Message message);
+  // A spawn submitted for a racer of ours (traffic::AnnouncedAnywhere): the
+  // net thread asks once, as it hands that spawn to the endpoint.
+  void MarkRacerSpawn(proto::TrafficId id);
+  bool TakeRacerSpawn(proto::TrafficId id);
   // Traffic lights (scripts/tandem/Lights.reds, traffic.md "Traffic
   // lights"). net -> game: the other games' TrafficLights (ours leave
   // through Combat). Any thread (a light's own event hook) -> game: a
@@ -665,6 +671,10 @@ public:
   proto::VehicleDamage OwnDamage(proto::VehicleRef vehicle);
   void SetOwnDamage(const proto::VehicleDamage &damage);
   void ForgetOwnDamage(proto::VehicleRef vehicle);
+  // When one of our vehicles that is `destroyed` now blew up, on our own
+  // clock (vehiclecombat::Explosions; 0: none, or not seen): our car's body
+  // keeps its moment across sessions.
+  std::uint64_t OwnExplosion(proto::VehicleRef vehicle, bool destroyed);
   // net -> game: events, and the state the scripts read.
   void PushWheelsEvent(WheelsEvent event);
   std::vector<WheelsEvent> TakeWheelsEvents();
@@ -848,10 +858,33 @@ public:
   // (a restarted host numbers its NPCs from 1 again), and NPC tracks go so
   // the next session's states are not refused as older.
   void ResetSession();
-  // Events dropped because a queue was full (the game was not taking them,
-  // e.g. behind a long loading screen); the scripts' checks then put the
+  // Events dropped because a queue was full (the game was not taking them:
+  // past consistency::Admit), by queue; the scripts' checks then put the
   // proxies right. Read and cleared by the net thread.
-  std::uint32_t TakeOverflows();
+  struct Overflows {
+    std::uint32_t dropped{};
+    std::string which; // "npc events 30, street events 2"
+  };
+  Overflows TakeOverflows();
+  // consistency::Admit for a queue the game thread drains, at `depth` of
+  // its cap: may it take one more (the game taking them, or held)? Any
+  // thread, no lock (Combat's inbound too).
+  bool Takes(std::size_t depth, std::size_t cap) const;
+  // The game thread's queues that count a drop (Overflow).
+  enum class Lost : std::uint8_t {
+    RemoteShots,
+    PlayerHits,
+    NpcEvents,
+    HackEvents,
+    Breaches,
+    Objects,
+    PropPushes,
+    StreetOut,
+    StreetEvents,
+    WheelsOut,
+    WheelsEvents,
+    Count,
+  };
 
   // Frame cost (perf.hpp): the deepest each queue was when taken, since the
   // last report (and reset); a report asked for (tools/game.sh cmd perf),
@@ -880,11 +913,22 @@ public:
   sync::View ViewOf(proto::PlayerId player);
   std::optional<sync::TrackStats> StatsOf(proto::PlayerId player);
 
-  // The session clock, set by the net thread (host clock = steady clock + offset).
-  void SetClockOffset(std::int64_t offsetUs) { m_clockOffsetUs.store(offsetUs); }
+  // The session clock (tandem/host_clock.hpp), set by the net thread: the
+  // endpoint's offset each pass once its session's clock is known, none
+  // when a session ends or a try fails.
+  void FollowClock(bool known, std::int64_t offsetUs) { m_clock.Follow(known, offsetUs); }
+  void ForgetClock() { m_clock.Forget(); }
   // (test) remote vehicles drawn at a smoothed moment (sync::RenderClock).
   void SetVehicleSmoothing(bool on) { m_vehicleSmoothing.store(on); }
+  // Now on the host clock, for reading what the others stamped (our own
+  // clock while the session's is unknown).
   std::uint64_t HostNowUs() const;
+  // A "now" stamp for what we send: 0 while the session's clock is unknown
+  // (the endpoint stamps it as it goes).
+  std::uint64_t StampUs() const { return m_clock.StampUs(net::NowUs()); }
+  // A moment kept on our own clock (net::NowUs) on the host's: 0 for none
+  // or while unknown. The net thread's, as it hands it to the endpoint.
+  std::uint64_t HostOf(std::uint64_t localUs) const { return m_clock.HostOf(localUs); }
 
   // Watchdog: the game thread stamps each frame (ScriptTickBegin, every
   // script tick, solo too; TakeEvents in a session), zeroed as a session
@@ -1028,6 +1072,7 @@ private:
   std::vector<proto::Message> m_npcOutbox;                                           // m_lock
   std::vector<NpcStatesOut> m_npcStates;                                             // m_lock
   std::vector<proto::Message> m_streetOutbox;                                        // m_lock
+  std::set<proto::TrafficId> m_racerSpawns;                                          // m_lock
   std::vector<proto::TrafficStates> m_trafficStates;                                 // m_lock
   std::vector<StreetEvent> m_streetEvents;                                           // m_lock
   std::vector<proto::TrafficLights> m_lightsIn;                                      // m_lock
@@ -1047,12 +1092,15 @@ private:
   std::map<proto::TrafficId, sync::Track> m_trafficPace; // m_tracksLock
   // Each one's lamps as its states said them, oldest first (at most 16).
   std::map<proto::TrafficId, std::vector<std::pair<std::uint64_t, std::uint16_t>>>
-      m_trafficLamps;                                                          // m_tracksLock
-  std::vector<NpcEvent> m_npcEvents;                                           // m_lock
-  std::vector<proto::Message> m_wheelsOutbox;                                  // m_lock
-  std::vector<WheelsEvent> m_wheelsEvents;                                     // m_lock
-  std::map<proto::VehicleRef, proto::VehicleDamage> m_ownDamage;               // m_lock
-  vehiclecombat::OwnBodies m_ownBodies;                                        // m_lock
+      m_trafficLamps;                                            // m_tracksLock
+  std::vector<NpcEvent> m_npcEvents;                             // m_lock
+  std::vector<proto::Message> m_wheelsOutbox;                    // m_lock
+  std::vector<WheelsEvent> m_wheelsEvents;                       // m_lock
+  std::map<proto::VehicleRef, proto::VehicleDamage> m_ownDamage; // m_lock
+  vehiclecombat::OwnBodies m_ownBodies;                          // m_lock
+  proto::VehicleRef m_ownCarRef{};                               // m_lock: OwnBodies' vehicle
+  std::map<proto::VehicleRef, bool> m_ownSaidDestroyed;          // m_lock: this session's last word
+  vehiclecombat::Explosions m_explosions;                        // m_lock: across sessions
   std::map<proto::VehicleRef, proto::VehicleDamage> m_vehicleDamage;           // m_lock
   std::map<proto::VehicleRef, proto::Gunner> m_gunners;                        // m_lock
   std::map<proto::VehicleRef, proto::GunnerAim> m_aims;                        // m_lock
@@ -1102,7 +1150,7 @@ private:
   mutable std::mutex m_tracksLock;
   std::map<proto::PlayerId, sync::Track> m_tracks;
 
-  std::atomic<std::int64_t> m_clockOffsetUs{0};
+  clock::HostClock m_clock;
   std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
@@ -1131,7 +1179,13 @@ private:
   std::map<proto::NpcId, proto::NpcSpawn> m_sharedNpcs;
   std::map<proto::PlayerId, proto::PlayerInfo> m_roster;
   std::optional<std::uint8_t> m_epochRequest;
-  std::uint32_t m_overflows{};
+  std::array<std::uint32_t, static_cast<std::size_t>(Lost::Count)> m_lost{}; // m_lock
+  // A game-thread queue at `depth` takes one more (consistency::Admit: its
+  // cap, past it while the game takes them or is held); else counted for
+  // `queue`. Under m_lock.
+  bool Admit(std::size_t depth, std::size_t cap, Lost queue);
+  // An outbox the net thread drains every pass: its cap alone; else counted.
+  bool Room(std::size_t depth, std::size_t cap, Lost queue);
   std::array<std::uint32_t, kQueues> m_queueMax{};      // m_lock
   void NoteDepth(std::size_t queue, std::size_t depth); // under m_lock
   std::atomic<bool> m_perfReport{false};

@@ -16,6 +16,17 @@ public abstract class VmStubsDevices {
     return taken;
   }
 
+  // devices::OurHackEnds, as core has it.
+  public static func TandemDeviceNative_OurHackEnds(seconds: Float, until: Float, now: Float) -> Bool {
+    if !(until > 0.0) {
+      return false;
+    }
+    if !(seconds > 0.0) {
+      return now < until + 1.0;
+    }
+    return AbsF(now - until) <= 0.5;
+  }
+
   public static func TandemDeviceNative_TakeHacks() -> array<TandemDeviceHack> {
     let session = TandemVmGet("deviceHacks") as VmDeviceHacks;
     let none: array<TandemDeviceHack>;

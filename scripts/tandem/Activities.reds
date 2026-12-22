@@ -280,7 +280,9 @@ public class TandemActivities {
     let entry = 0;
     let anim = n"None";
     let spots = GameInstance.GetWorkspotSystem(this.m_game);
-    let inSpot = spots.IsActorInWorkspot(player);
+    // A seat is its Seat message's, not a workspot of ours (core
+    // activity::WorkspotActivity).
+    let inSpot = TandemActivity.WorkspotActivity(spots.IsActorInWorkspot(player), VehicleComponent.IsMountedToVehicle(this.m_game, player));
     if inSpot && !this.m_wasInSpot {
       this.m_spotSince = this.m_now;
     }
@@ -928,8 +930,11 @@ public class TandemActivities {
   // One busy puppet, each tick. False: done with it.
   private func Place(busy: ref<TandemBusyPuppet>) -> Bool {
     let body = this.PuppetBody(busy.player);
-    if !IsDefined(body) {
-      // No puppet (yet, or any more): nothing held.
+    // Seated: its seat places it, its entry and exit are the vehicle's
+    // (core activity::PlacedByActivity); nothing of ours held or played.
+    let seated = IsDefined(body) && !TandemActivity.PlacedByActivity(VehicleComponent.IsMountedToVehicle(this.m_game, body));
+    if !IsDefined(body) || seated {
+      // No puppet (yet, or any more), or a seated one: nothing held.
       if busy.held {
         TandemNative.HoldPuppet(busy.player, false);
         busy.held = false;

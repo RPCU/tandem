@@ -171,5 +171,9 @@ at "${FAR_AT:-h10}"
 expect 'listen: .+.s conversation is over here' 15
 [ -z "$played" ] || pcmd story scene play stop
 [ -z "$played" ] || pcmd story scene play cast off
+# The partner's own talk with Viktor ends the game's way too: its V walks
+# off. Left up, the next reset's pick opened his ripperdoc menu, and the
+# partner stood paused through pair-listen-romance's join (2026-12-21).
+pat "${FAR_AT:-h10}"
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

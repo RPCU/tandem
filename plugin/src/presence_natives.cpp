@@ -25,6 +25,8 @@
 #include <cmath>
 #include <format>
 #include <map>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -146,6 +148,34 @@ proto::Vec3 Vec(const Red::Vector4 &v) { return {v.X, v.Y, v.Z}; }
 template <class T> T Clamped(std::int32_t value, std::int32_t low, std::int32_t high) {
   return static_cast<T>(std::clamp(value, low, high));
 }
+
+// The last death, ragdoll or ragdoll's end each of our NPCs sent
+// (SendNpcReaction, which may run on a job thread: the hit reaction's
+// component or AI task), asked of a body its owner could not read
+// (Corpses.reds Unreadable, presence::UnreadLiesAsCopies); forgotten with
+// its corpse (ForgetCorpse). Bounded: past kMaxDying all are forgotten at
+// once (a body still watched then reads as never told: the fallback).
+constexpr std::size_t kMaxDying = 1024;
+std::mutex g_dyingLock;
+std::map<std::uint32_t, std::uint8_t> g_dying;
+void NoteDying(std::uint32_t npc, std::uint8_t type) {
+  if (type != proto::kReactionDeath && type != proto::kReactionRagdoll &&
+      type != proto::kReactionRagdollEnd)
+    return;
+  std::scoped_lock lock(g_dyingLock);
+  if (g_dying.size() >= kMaxDying && !g_dying.contains(npc))
+    g_dying.clear();
+  g_dying[npc] = type;
+}
+std::int32_t LastDying(std::uint32_t npc) {
+  std::scoped_lock lock(g_dyingLock);
+  const auto found = g_dying.find(npc);
+  return found == g_dying.end() ? -1 : found->second;
+}
+void ForgetDying(std::uint32_t npc) {
+  std::scoped_lock lock(g_dyingLock);
+  g_dying.erase(npc);
+}
 } // namespace
 
 struct TandemPresence : Red::IScriptable {
@@ -260,6 +290,11 @@ struct TandemPresence : Red::IScriptable {
       out.EmplaceBack(TandemHeard{static_cast<std::int32_t>(event.kind), event.arg});
     return out;
   }
+  // Whether a heard event comes of the body's motion (presence::FromMotion):
+  // played only on a frame with time since the last; a message's on any.
+  static bool FromMotion(std::int32_t kind) {
+    return presence::FromMotion(static_cast<presence::Kind>(kind));
+  }
   // Its puppet is gone: a later one of that player starts afresh.
   static void Forget(std::uint32_t player) { PresenceState::Get().ObserverOf(player) = {}; }
 
@@ -277,6 +312,7 @@ struct TandemPresence : Red::IScriptable {
                               std::int32_t variation, std::int32_t source, std::int32_t stance,
                               std::int32_t moveSpeed, std::int32_t moveDirection, bool turns,
                               float angle, Red::Vector4 way) {
+    NoteDying(npc, Clamped<std::uint8_t>(type, 0, proto::kReactionMax));
     Runtime::Get().SubmitNpcReaction(
         {.npc = npc,
          .by = by,
@@ -496,6 +532,37 @@ struct TandemPresence : Red::IScriptable {
   }
   static std::string Lay(const proto::Vec3 &position, const std::vector<proto::RagdollBody> &told,
                          Red::Handle<Red::ent::Entity> &entity) {
+    auto bodies = Told(position, told);
+    // A copy with fewer bodies (a dismembered one's ragdoll lacks its cut
+    // limb's): the told ones its bodies are, by their joints
+    // (presence::MatchBodies), else nothing set.
+    std::string why;
+    const auto ours = engine::ReadRagdoll(entity.GetPtr(), why);
+    if (!ours.empty() && ours.size() != bodies.size()) {
+      const auto keep = Matched(bodies, ours);
+      if (!keep)
+        return std::format("{} bodies told, the copy's ragdoll has {}: not matched by their joints",
+                           bodies.size(), ours.size());
+      std::vector<engine::RagdollBody> kept;
+      std::string dropped;
+      for (const auto i : *keep)
+        kept.push_back(bodies[i]);
+      for (std::size_t i = 0, a = 0; i < bodies.size(); ++i) {
+        if (a < keep->size() && (*keep)[a] == i)
+          ++a;
+        else
+          dropped += std::format(" {}", i);
+      }
+      log::Debug("corpse: a copy's ragdoll of {} bodies matched to its owner's {}, told bodies{} "
+                 "not in it",
+                 ours.size(), bodies.size(), dropped);
+      bodies = std::move(kept);
+    }
+    return engine::WriteRagdoll(entity.GetPtr(), bodies);
+  }
+  // The owner's told bodies in world space.
+  static std::vector<engine::RagdollBody> Told(const proto::Vec3 &position,
+                                               const std::vector<proto::RagdollBody> &told) {
     std::vector<engine::RagdollBody> bodies;
     bodies.reserve(told.size());
     for (const auto &b : told) {
@@ -514,7 +581,22 @@ struct TandemPresence : Red::IScriptable {
                         .k = q[2] * scale,
                         .r = norm > 0 ? q[3] * scale : 1.f});
     }
-    return engine::WriteRagdoll(entity.GetPtr(), bodies);
+    return bodies;
+  }
+  // Which told body each of the copy's is (presence::MatchBodies).
+  static std::optional<std::vector<std::size_t>>
+  Matched(const std::vector<engine::RagdollBody> &told,
+          const std::vector<engine::RagdollBody> &copy) {
+    const auto pose = [](const std::vector<engine::RagdollBody> &from) {
+      std::vector<presence::BodyPose> out;
+      out.reserve(from.size());
+      for (const auto &b : from)
+        out.push_back({b.x, b.y, b.z, b.i, b.j, b.k, b.r});
+      return out;
+    };
+    const auto owner = pose(told);
+    const auto ours = pose(copy);
+    return presence::MatchBodies(owner, ours);
   }
   // Every other game: how far the copy's ragdoll's bodies lie from its
   // owner's told ones, the worst of them, in metres; -1 when not readable.
@@ -530,20 +612,52 @@ struct TandemPresence : Red::IScriptable {
   static void ForgetCorpse(std::uint32_t npc) {
     Runtime::Get().ForgetCorpse(npc);
     SentCorpses().erase(npc);
+    ForgetDying(npc);
+  }
+  // Owner: a body whose ragdoll could not be read lies as its copies do
+  // (presence::UnreadLiesAsCopies: its death animation the last reaction it
+  // sent, every copy playing it; not in a vehicle seat).
+  static bool UnreadLiesAsCopies(std::uint32_t npc, bool seated) {
+    return presence::UnreadLiesAsCopies(LastDying(npc), seated);
+  }
+  // Owner: the last death, ragdoll (6, 7) or ragdoll's end (0) one of our
+  // NPCs sent (-1: none), for the log.
+  static std::int32_t LastDyingReaction(std::uint32_t npc) { return LastDying(npc); }
+  // Every other game: how many bodies its owner told of it (-1: none told).
+  static std::int32_t CorpseBodies(std::uint32_t npc) {
+    const auto corpse = Runtime::Get().CorpseOf(npc);
+    return corpse ? static_cast<std::int32_t>(corpse->bodies.size()) : -1;
+  }
+  // The bodies of an entity's ragdoll now (-1: no ragdoll to read).
+  static std::int32_t RagdollBodies(Red::Handle<Red::ent::Entity> entity) {
+    if (!entity)
+      return -1;
+    std::string why;
+    const auto bodies = engine::ReadRagdoll(entity.GetPtr(), why);
+    return bodies.empty() ? -1 : static_cast<std::int32_t>(bodies.size());
   }
 
   // The worst distance between a told body and a ragdoll read, -1 when they
   // are not the same bodies.
+  // A copy with fewer bodies is measured on those matched (as laid).
   static float Worst(const proto::CorpsePose &corpse,
                      const std::vector<engine::RagdollBody> &bodies) {
-    if (bodies.empty() || bodies.size() != corpse.bodies.size())
+    if (bodies.empty() || bodies.size() > corpse.bodies.size())
       return -1.f;
+    const auto told = Told(corpse.position, corpse.bodies);
+    std::vector<std::size_t> keep(bodies.size());
+    for (std::size_t i = 0; i < keep.size(); ++i)
+      keep[i] = i;
+    if (bodies.size() != told.size()) {
+      const auto matched = Matched(told, bodies);
+      if (!matched)
+        return -1.f;
+      keep = *matched;
+    }
     float worst = 0.f;
     for (std::size_t i = 0; i < bodies.size(); ++i) {
-      const auto &told = corpse.bodies[i];
-      const float dx = bodies[i].x - (corpse.position.x + told.offset[0] / 100.f);
-      const float dy = bodies[i].y - (corpse.position.y + told.offset[1] / 100.f);
-      const float dz = bodies[i].z - (corpse.position.z + told.offset[2] / 100.f);
+      const auto &t = told[keep[i]];
+      const float dx = bodies[i].x - t.x, dy = bodies[i].y - t.y, dz = bodies[i].z - t.z;
       worst = std::max(worst, std::sqrt(dx * dx + dy * dy + dz * dz));
     }
     return worst;
@@ -746,6 +860,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(SendHitTaken);
   RTTI_METHOD(TakeHitsTaken);
   RTTI_METHOD(Observe);
+  RTTI_METHOD(FromMotion);
   RTTI_METHOD(Forget);
   RTTI_METHOD(Flinch);
   RTTI_METHOD(SendNpcReaction);
@@ -769,6 +884,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(CorpseApart);
   RTTI_METHOD(CorpseDrift);
   RTTI_METHOD(ForgetCorpse);
+  RTTI_METHOD(UnreadLiesAsCopies);
+  RTTI_METHOD(LastDyingReaction);
+  RTTI_METHOD(CorpseBodies);
+  RTTI_METHOD(RagdollBodies);
   RTTI_METHOD(Status);
   RTTI_METHOD(Bearing);
   RTTI_METHOD(Project);

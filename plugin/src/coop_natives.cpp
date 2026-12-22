@@ -78,6 +78,14 @@ struct TandemSessionRules : Red::IScriptable {
   static bool JoinNews(std::uint32_t you, bool host, float now, float sessionAt) {
     return sessionrules::JoinNews(you, host, now, sessionAt);
   }
+  // Our world standing still while we tick: how long (real seconds), and
+  // what that says (sessionrules::kStill* bits: 1 say, 2 tell, 4 runs again).
+  static float StillFor(float before, float realStep, float worldStep, bool held) {
+    return sessionrules::StillFor(before, realStep, worldStep, held);
+  }
+  static std::int32_t StillNews(float before, float after) {
+    return static_cast<std::int32_t>(sessionrules::StillNews(before, after));
+  }
   // A sentence the plugin built in English (tandem/wording.hpp): its key in
   // Text.reds ("": not one we know), and the parts its translation shows.
   static Red::CString SaidKey(Red::CString sentence) {
@@ -105,6 +113,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {
   RTTI_METHOD(WatchJoin);
   RTTI_METHOD(CodeNotice);
   RTTI_METHOD(JoinNews);
+  RTTI_METHOD(StillFor);
+  RTTI_METHOD(StillNews);
   RTTI_METHOD(SaidKey);
   RTTI_METHOD(SaidPart);
 });

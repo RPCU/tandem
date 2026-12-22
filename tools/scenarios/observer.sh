@@ -1,5 +1,6 @@
 # The observer (observer = on) as host with the mock player: the story trail with the session's start, a capture asked for with its log and context, the summary, its cost; no frame judged at the session's start; files only in observer/
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance a)
 ensure host observer=on
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
 expect 'joined \(player [0-9]+' 20

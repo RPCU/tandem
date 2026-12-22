@@ -1,17 +1,12 @@
 # Two games: the partner sets off an explosive barrel; it goes up on both screens, from the partner's puppet on ours, and stays gone on both
 # shellcheck shell=bash disable=SC2317
 # needs two games
-# regression: passed in game 2026-11-28 (#153)
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: DEVICES_AT (a fixture or "X Y Z": a spot 10 to 40 m from a whole
 # explosive barrel; unset: found in game, find_spot barrel 10 40).
 # To look at and listen to: one blast on each screen, with its sound, at the
 # same moment give or take a ping; the wreck left on both; neither V hurt
 # at that distance.
-# A broken piece of a physical destruction node near the spot (a bin, a
-# barrel), held or put at its rest, keeps its collisions: its pieces
-# take their level's filter and a body's level cannot be read (props.md,
-# "Held"; the 2026-12-16 sweep failed on it). Not this test's subject.
-allow_fallback "prop held colliding"
 ensure host
 at_device DEVICES_AT barrel 10 40
 partner_join

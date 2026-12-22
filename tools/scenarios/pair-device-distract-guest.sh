@@ -1,6 +1,7 @@
 # Two games: the partner (a guest) distracts a vending machine with NPCs of both games near it; our copy (the host's) plays its hack from its puppet, marked "Hacked by" on ours, each game's own investigator (one per investigation spot, as vanilla) walks over, seen on both screens, and it ends on both at once
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # devices.md, "A device's quickhack, on every copy": a guest's hack, the
 # host's copy playing it (its stimulus for the host's NPCs, its state said
 # in the guest's name); the other side is pair-device-distract.
@@ -46,18 +47,27 @@ crowd=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
 query here position
 read -r hx hy hz _ <<<"$here"
 at test-field
-# The partner's crowd 3 m farther out than ours: one of each within 2.5 m
-# (tandem/twins.hpp kReach), the same record, is taken for one NPC run on
-# both games and the partner's gives way (2026-12-21).
-pcmd device crowd 2 "$device" 11
+# The partner's crowd 90° round from ours (or the next side it can walk
+# from): one of each within 2.5 m (tandem/twins.hpp kReach), the same
+# record, is taken for one NPC run on both games and the partner's gives
+# way; 3 m behind ours (11 m out) it never walked, ours standing in its lane
+# as proxies there (5 runs of 5, 2026-12-21; research §13.205).
+pcmd device crowd 2 "$device" 8 "$crowd" 90
 partner_crowd "$place" "$crowd"
 at "$hx $hy $hz"
 # Powered and on: an unpowered machine glitches for nobody (52 NPCs within
 # 30 m never moved, 2026-12-01); `device on` powers it (ForcePower, then
-# ForceON), told to the partner.
+# ForceON), told to the partner. The machine streamed in first (as
+# pair-device-distract: back from the field, none for 3 s, 2026-12-22).
+await_value known != none 30 device "$device" state
 cmd device on vending
 await_value ours '~' '^on, ' 10 device "$device" state
-cmd device crowd 2 "$device" 8
+# Ours 90° the other way round (or the next side it can walk from): from
+# our V's side its lane to the stim source passed 1.5 m from our V and the
+# partner's puppet, and both its walks read pathfinding failed true and
+# false in turn and never set off (guest-133643, 2026-12-21; research
+# §13.205), as the partner's crowd behind ours did.
+cmd device crowd 2 "$device" 8 "$crowd" -90
 # Both crowds there on both games (each game's two and the other's two
 # proxies): asked again until they are, 10 s at most.
 crowd_from=$SECONDS

@@ -80,7 +80,12 @@ message changed, no version bump.
   flying); one that hears later (a late joiner, a resync, a copy spawned
   after) is put there as a wreck (`OnArrival`): never blown up twice,
   never on arrival. Each V near the blast is hurt by the explosion its own
-  game runs (the target's game decides every hit).
+  game runs (the target's game decides every hit). The owner keeps when
+  each body of its car blew up on its own clock, across sessions
+  (`vehiclecombat::Explosions`, `Runtime::OwnExplosion`): a wreck said
+  again at a new session keeps that moment, one never seen blowing up says
+  none (0). Until 2026-12-22 a rejoin said our wreck with the time of the
+  re-send, and the others saw an old explosion as a fresh one.
 - **Hits are the hitter's to compute, the owner's to apply.** Our V's hit
   on a copy of a player's car is measured by our game (weapon, perks) and
   sent to the car's driver (`VehicleHit`), whose game applies it to the
@@ -104,7 +109,10 @@ message changed, no version bump.
   seated body. `VehicleCombat` says which state the V is in (from the
   player state machine's `Vehicle` value: Combat 2, Turret 5,
   DriverCombat 6) and with what, for the others' puppets and for the owner
-  of the vehicle a gunner sits in.
+  of the vehicle a gunner sits in. A V that takes a seat in combat with its
+  gun out is in the seat's combat at once, as vanilla's `EnteringEvents`
+  makes it (`drawnWeapon`). Tests read the mode as a state: `test query
+weapons` (ours as said), `weapons player N` (theirs as heard).
 - **The vehicle's own weapons** (2.0's mounted guns and missiles, the
   Basilisk's cannon). The game tells every shot to the vehicle
   (`VehicleComponent.OnWeaponShootEvent`, a `VehicleMountedWeaponShootEvent`
@@ -246,6 +254,13 @@ partner's puppet (and the NPCs it carries), which tandem makes friends of V
 (`Attitudes.reds`); should the game still read one otherwise, a copy whose
 occupants are only players' puppets gives V its weapons back
 (`PassengerEvents.OnEnter`, `Wheels.reds`). No record is changed.
+
+Passenger combat puts `GameplayRestriction.Firearms` on V (firearms only)
+and takes it off in its normal exit; our instant unmount of our V
+(`TandemVehicles.Unseat`, `PutOut`) leaves it by the forced exit, which
+does not, so those take it off themselves when V was in passenger combat
+(`LeavePassengerCombat`; logged `vehicles: our V out of passenger combat
+by an instant exit: …`; research §13.432).
 
 A two-seat car with no seat for a guest is not boarded: the guest follows
 (`transit.md`; the carry along, `TandemTransit.Restrict`'s `NoWeapons` and

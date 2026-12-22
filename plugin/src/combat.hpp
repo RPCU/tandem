@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <map>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace tandem::plugin {
@@ -129,6 +130,7 @@ public:
   struct Overflows {
     std::uint32_t dropped{};
     bool inbound{};
+    std::string which; // "combat inbound 3, combat 1"
   };
   Overflows TakeOverflows();
   // Net thread, at a session's end: its vendors, lends, paints and rules are not
@@ -162,7 +164,8 @@ private:
   std::atomic<std::uint32_t> m_rules{
       static_cast<std::uint32_t>(proto::Rules{}.enemyHealth << 8 | proto::Rules{}.levelGap << 16)};
   std::atomic<std::uint32_t> m_staleThrows{};
-  std::uint32_t m_overflows{}; // under m_lock
+  std::uint32_t m_overflows{};      // under m_lock
+  std::uint32_t m_inboundDropped{}; // under m_lock, of m_overflows
   bool m_inboundLost{};
 };
 } // namespace tandem::plugin

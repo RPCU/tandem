@@ -8,6 +8,7 @@
 #include "ports.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/prop_filters.hpp"
 #include "tandem/props.hpp"
 
 #include <doctest/doctest.h>
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <vector>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -313,6 +315,22 @@ TEST_CASE("a touch on a prop another game runs: told once it moved, put back una
   CHECK(props::KickStep(false, 0.2f, props::kPushAnswerUs + 1) == Kick::Tell);
 }
 
+TEST_CASE("one of ours: at rest, settled while it rocks, let be when followed too long") {
+  using props::Follow;
+  CHECK(props::FollowOf(0, 0, 0) == Follow::Moving);
+  CHECK(props::FollowOf(499'999, 499'999, 499'999) == Follow::Moving);
+  CHECK(props::FollowOf(props::kRestUs, props::kRestUs, props::kRestUs) == Follow::Rest);
+  // pair-crowd-crossings 2026-12-21: a piece that moves a few centimetres
+  // every tick on what it lies on never rests; it settles 2 s on.
+  CHECK(props::FollowOf(16'000, 1'999'999, 3'000'000) == Follow::Moving);
+  CHECK(props::FollowOf(16'000, props::kSettleUs, 3'000'000) == Follow::Settled);
+  // At rest first when both hold.
+  CHECK(props::FollowOf(props::kRestUs, props::kSettleUs, 0) == Follow::Rest);
+  // A slow roll, never 10 cm still for 2 s: let be after 20 s.
+  CHECK(props::FollowOf(16'000, 1'000'000, props::kFollowMostUs - 1) == Follow::Moving);
+  CHECK(props::FollowOf(16'000, 1'000'000, props::kFollowMostUs) == Follow::Long);
+}
+
 TEST_CASE("a prop settling after our put back is no new touch; our V's touch always is") {
   // pair-aggro 2026-12-06: a part put back where it was found moving fell
   // again, was found moving 0.27 s later, told and put back: 28 times.
@@ -423,6 +441,15 @@ TEST_CASE("another game's piece of a pole ours broke long since is gone here, no
   // No destruction component and no break of ours to explain it: a part
   // past the meshes names nothing here, a true mismatch.
   CHECK(props::PartHereOf(3, 3, 0, Uncounted::None, 0, never, false) == PartHere::Absent);
+  // pair-device-shortcircuit 2026-12-21: a lamp post the host broke in the
+  // session before (the new one forgot it), its debris gone, the partner's
+  // piece 4 of it: gone here too. Whole again (a reload mended it), it waits
+  // and then is none here as before: an earlier break is no session's to
+  // break again.
+  CHECK(props::PartHereOf(4, 2, 0, Uncounted::None, 0, never, false, true) == PartHere::Gone);
+  CHECK(props::PartHereOf(5, 2, 3, Uncounted::None, 0, never, false, true) == PartHere::Absent);
+  CHECK(props::PartHereOf(4, 2, 0, Uncounted::Whole, 0, never, false, true) == PartHere::Wait);
+  CHECK(props::PartHereOf(4, 2, 0, Uncounted::Whole, wait, never, false, true) == PartHere::Absent);
 }
 
 TEST_CASE("our instance of another game's prop takes no damage while held or put, nor a second "
@@ -579,6 +606,44 @@ TEST_CASE("two games that run their areas: the first to speak for a prop has it,
   CHECK(s->ga.rested.empty());
 }
 
+TEST_CASE("a game moving a prop finishes it when its area goes to another game, which waits") {
+  auto s = Start();
+  Place(*s->host, 0);
+  Place(*s->a, 120);
+  REQUIRE(s->Until([&] { return s->a->OwnsArea() && !s->a->Linked().empty(); }));
+  // a's game moves the cone, then its V walks into the host's area as it
+  // still rolls: told every tenth of a second all along.
+  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 60.f)}}));
+  REQUIRE(s->Until([&] { return !s->h.moved.empty(); }));
+  Place(*s->a, 3);
+  auto told = std::chrono::steady_clock::now();
+  REQUIRE(s->Until([&] {
+    if (std::chrono::steady_clock::now() - told >= 100ms) {
+      told = std::chrono::steady_clock::now();
+      s->a->SendPropStates({.props = {Entry(kCone, 60.5f)}});
+    }
+    return s->a->AreaOwner(s->a->You()) == s->host->You();
+  }));
+  // Its word on the cone still goes, and is shown.
+  const auto heard = s->h.moved.size();
+  CHECK(s->a->SendPropStates({.props = {Entry(kCone, 61.f)}}));
+  REQUIRE(s->Until([&] { return s->h.moved.size() > heard; }));
+  CHECK(s->h.moved.back().props.front().position.x == 61.f);
+  // The game that runs the area now waits: one game speaks for it at a time.
+  CHECK(s->host->PropSpeaker(kCone, 0) == std::optional<proto::PlayerId>{s->a->You()});
+  const auto refused = s->host->PropsRefused();
+  s->host->SendPropStates({.props = {Entry(kCone, 62.f)}});
+  CHECK(s->host->PropsRefused() == refused + 1);
+  CHECK_FALSE(s->host->SendPropRest({.entity = kCone, .position = {62.f, 0.f, 0.f}}));
+  // A prop a's game never spoke for is not its to start without its area.
+  CHECK_FALSE(s->a->SendPropStates({.props = {Entry(kBin, 4.f)}}));
+  // Its rest finishes it: the session's record.
+  CHECK(s->a->SendPropRest({.entity = kCone, .position = {61.5f, 0.f, 0.f}}));
+  REQUIRE(s->Until([&] { return !s->h.rested.empty(); }));
+  CHECK(s->host->Props().Find({kCone, 0})->position.x == 61.5f);
+  CHECK(s->h.rested.front().owner == s->a->You());
+}
+
 TEST_CASE("props apart: no motion to who is not linked, every rest to everyone, and the record to "
           "a late joiner") {
   auto s = Start();
@@ -720,4 +785,81 @@ TEST_CASE("a guest's push on a prop its own game speaks for is answered at once:
   CHECK(s->a->SendPropRest({.entity = kCone, .position = {3.5f, 0.f, 0.f}}));
   REQUIRE(s->Until([&] { return s->host->Props().Knows({kCone, 0}); }));
   CHECK(s->host->Props().Find({kCone, 0})->owner == s->a->You());
+}
+
+namespace {
+tandem::props::BodyFilters Shaped(std::vector<tandem::props::Filter> each) {
+  tandem::props::BodyFilters out;
+  out.shapes = static_cast<std::uint32_t>(each.size());
+  out.one = each.front();
+  if (std::ranges::any_of(each, [&](const auto &f) { return !(f == each.front()); }))
+    out.each = std::move(each);
+  return out;
+}
+} // namespace
+
+TEST_CASE("a held body's filters: known unless every shape is zero; zeroed with its put back's "
+          "writes") {
+  using namespace tandem::props;
+  const Filter a{0x11, 0x22}, b{0x33, 0x44}, zero{};
+  CHECK(Known(Shaped({a, a})));
+  CHECK(Known(Shaped({a, zero})));
+  CHECK_FALSE(Known(Shaped({zero, zero, zero})));
+  // One on every shape: zeroed and put back through SetSimulationFilter
+  // (one queue key); shapes that differ: both shape by shape (research
+  // devices.md §13.437: a zero on every shape and a put back by shape are
+  // different keys, and the zero could stay last).
+  CHECK_FALSE(ZeroShapeByShape(Shaped({a, a})));
+  CHECK(ZeroShapeByShape(Shaped({a, b})));
+}
+
+TEST_CASE("kept filters: let go entries make room, held ones never; a let go one is let go even "
+          "when its node is gone") {
+  using namespace tandem::props;
+  FilterKeep keep;
+  const auto filters = Shaped({{1, 2}});
+  for (std::uint32_t i = 0; i < FilterKeep::kMost; ++i)
+    REQUIRE(keep.Keep(7, i, filters));
+  CHECK(keep.Held() == FilterKeep::kMost);
+  // Every one held: a new one is refused.
+  CHECK_FALSE(keep.Keep(8, 0, filters));
+  // One let go (its release, whatever became of its node): it makes room.
+  BodyFilters out;
+  REQUIRE(keep.Take(7, 3, false, out));
+  CHECK(out.one == Filter{1, 2});
+  CHECK(keep.Keep(8, 0, filters));
+  CHECK(keep.Size() == FilterKeep::kMost);
+  CHECK_FALSE(keep.Take(7, 3, true, out));
+  // Kept again for the same body: replaced, not doubled.
+  CHECK(keep.Keep(8, 0, Shaped({{5, 6}})));
+  REQUIRE(keep.Take(8, 0, true, out));
+  CHECK(out.one == Filter{5, 6});
+  CHECK(keep.Size() == FilterKeep::kMost);
+}
+
+TEST_CASE("a body whose shapes all read zero takes another instance's of its node: as many "
+          "shapes, known") {
+  using namespace tandem::props;
+  const Filter a{0x11, 0x22}, b{0x33, 0x44}, zero{};
+  FilterKeep keep;
+  REQUIRE(keep.Keep(9, 0, Shaped({a, b})));
+  BodyFilters out;
+  // spectate-ride-av 2026-12-21: node de380ba6af1ccac3, part 0 held
+  // (its filters kept), part 1 read zero on every shape.
+  REQUIRE(keep.Sibling(9, 1, 2, out));
+  CHECK(out.each == std::vector<Filter>{a, b});
+  // Not its own entry, not another node's, not another shape count.
+  CHECK_FALSE(keep.Sibling(9, 0, 2, out));
+  CHECK_FALSE(keep.Sibling(10, 1, 2, out));
+  CHECK_FALSE(keep.Sibling(9, 1, 3, out));
+  // A kept one that is zero itself gives nothing.
+  REQUIRE(keep.Keep(11, 0, Shaped({zero, zero})));
+  CHECK_FALSE(keep.Sibling(11, 1, 2, out));
+  // Read now: the first known one with as many shapes.
+  const std::vector<BodyFilters> read{Shaped({zero, zero}), Shaped({a}), Shaped({b, a})};
+  const auto *sibling = SiblingOf(read, 2);
+  REQUIRE(sibling);
+  CHECK(sibling->each == std::vector<Filter>{b, a});
+  CHECK(SiblingOf(read, 1)->one == a);
+  CHECK_FALSE(SiblingOf(read, 3));
 }

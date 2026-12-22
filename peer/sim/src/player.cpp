@@ -105,6 +105,7 @@ SimV::SimV(const Persona &persona, Config config, Random random, Coverage *cover
                                 "v.traffic-shot",
                                 "v.first-look",
                                 "v.burst",
+                                "v.burst-held",
                                 "v.race-start",
                                 "v.race-join",
                                 "v.race-seated",
@@ -319,7 +320,13 @@ void SimV::Hurt(float damage, bool cannotKill, std::uint64_t nowUs, const Scene 
     return;
   // On the car run, and while it waits for it, a hit leaves it standing: the
   // street's fights downed every one before its car (the every-type gate).
-  if (cannotKill || m_carRun || (m_persona.carRun && !m_carRunDone)) {
+  // So does the turret race, the host's hold and a guest's turn till the
+  // host refused it: a down ended either before TurretBusy (a hostile
+  // guest's grenade and bursts woke the field's NPCs, #867).
+  const bool turretRace =
+      m_turretRace || (m_task.goal == Goal::Turret && !m_turretAnswered &&
+                       scene.self != scene.host && m_persona.Weight(Goal::Turret) > 0.f);
+  if (cannotKill || m_carRun || (m_persona.carRun && !m_carRunDone) || turretRace) {
     m_health = 1.f;
     return;
   }
@@ -390,6 +397,17 @@ std::optional<props::Key> SimV::NearProp(bool nodes) const {
   return best;
 }
 
+// Our turn at a field turret another V holds: our hands on it (refused while
+// the other holds it: TurretBusy from the host).
+void SimV::TurretTurn(const p::Vec3 &place, std::uint64_t entity, std::uint64_t nowUs,
+                      const Scene &scene, Outbox &out) {
+  Begin(Goal::Turret, nowUs, scene, out);
+  m_task.where = place;
+  m_task.entity = entity;
+  m_task.untilUs = nowUs + Seconds(2.f, 4.f) + WalkUs(place);
+  Hit("v.turret-turn");
+}
+
 std::optional<p::Vec3> SimV::NearTurret(const Scene &scene) const {
   std::optional<p::Vec3> free;
   for (const auto &place : FieldTurrets(m_config.start)) {
@@ -397,8 +415,15 @@ std::optional<p::Vec3> SimV::NearTurret(const Scene &scene) const {
       continue;
     if (devices::PlaceKey(place) == m_refusedTurret && m_lastUs < m_refusedUntilUs)
       continue; // refused it a moment ago
-    // Another V holds it: chaos goes for that one first (the host refuses it).
-    const bool held = scene.turrets.contains(devices::PlaceKey(place));
+    // Another V holds it (its hands heard, or its view on it): chaos goes
+    // for that one first (the host refuses it).
+    const auto key = devices::PlaceKey(place);
+    const bool held =
+        scene.turrets.contains(key) || std::ranges::any_of(scene.players, [&](const auto &entry) {
+          const auto &busy = entry.second.activity;
+          return busy.kind == p::ActivityKind::Remote && busy.device == key &&
+                 busy.entry == static_cast<std::uint32_t>(p::RemoteSort::Turret);
+        });
     if (held && m_persona.worstMoments)
       return place;
     if (!held && !free)
@@ -513,6 +538,15 @@ void SimV::Pick(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     Begin(Goal::Turret, nowUs, scene, out);
     m_turretRace = true;
     Hit("v.turret-race");
+    return;
+  }
+  // ...and a guest that heard the host's hands on it while busy (in a seat,
+  // a menu, a load): its turn is its next pick.
+  if (m_raceTurret && !m_turretAnswered && scene.self != scene.host && m_self.seat.vehicle == 0 &&
+      weights[static_cast<std::size_t>(Goal::Turret)] > 0.f) {
+    const auto [place, entity] = *m_raceTurret;
+    m_raceTurret.reset();
+    TurretTurn(place, entity, nowUs, scene, out);
     return;
   }
   // The car run (a V that lives in cars: speedrunner): its first pick once
@@ -1471,19 +1505,22 @@ void SimV::Vehicles(std::uint64_t nowUs, const Scene &scene, Outbox &out) {
     Hit("v.first-grenade");
   }
   // A guest that bursts (chaos, companion) fires in the air near its
-  // partner, on foot or from a seat, three times, 8 s on and 12 s apart (its link holds by then: a
-  // noise goes only to games linked with ours), not while our region is held (a boss of our world
-  // up: the host runs nothing near us), and the host's civilians within 60 m hear and report it
-  // (Crime: the every-type gate).
+  // partner, on foot or from a seat, six times, from 8 s after it first came
+  // near (its link holds by then: a noise goes only to games linked with
+  // ours) and 5 s apart, not while our region is held (a boss of ours
+  // fighting near us: the host runs nothing here), and the host's civilians
+  // within 60 m hear and report it (Crime: the every-type gate).
   if (const auto *partner = scene.Partner();
-      m_persona.burst && m_bursts < 3 && scene.self != scene.host && !scene.holding && partner &&
+      m_persona.burst && m_bursts < 6 && scene.self != scene.host && partner &&
       partner->Present() && !m_paused && !m_remote && m_self.place == p::Place::City &&
       Distance(partner->position, m_body.position) < 40.f) {
     if (m_burstAtUs == 0) {
       m_burstAtUs = nowUs + 8 * kSecond;
+    } else if (nowUs >= m_burstAtUs && scene.holding) {
+      Hit("v.burst-held");
     } else if (nowUs >= m_burstAtUs) {
       ++m_bursts;
-      m_burstAtUs = nowUs + 12 * kSecond;
+      m_burstAtUs = nowUs + 5 * kSecond;
       out.push_back({p::Noise{.stim = kStimGunshot, .radius = 60.f}});
       Hit("v.burst");
     }
@@ -2415,14 +2452,21 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           Hurt(8.f, false, nowUs, scene, out);
           Hit("v.shot-hit");
         } else if constexpr (std::is_same_v<E, events::TurretRefused>) {
-          // Another V holds it: our game lets go at once.
+          // Another V holds it: our game lets go at once. Not that one again
+          // a while, even when the refusal came after we left it (a lossy
+          // link's resend, a chaos hold of a second): chaos would claim it
+          // straight back (the referee's authority.turret-taken; sim-fuzz
+          // seed 1002, chaos/chaos, 2026-12-21).
+          if (e.busy.entity != 0 &&
+              (e.busy.entity != m_refusedTurret || nowUs >= m_refusedUntilUs)) {
+            m_refusedTurret = e.busy.entity;
+            m_refusedUntilUs = nowUs + 10 * kSecond;
+            m_turretAnswered = true; // the race, if it was one, is run
+            if (m_raceTurret && m_raceTurret->second == e.busy.entity)
+              m_raceTurret.reset();
+          }
           if (e.busy.entity == m_turret && m_turret != 0 && !m_turretRefused) {
             m_turretRefused = true;
-            // Not that one again a while: chaos would claim it straight back
-            // (the referee's authority.turret-taken).
-            m_refusedTurret = e.busy.entity;
-            m_turretAnswered = true; // the race, if it was one, is run
-            m_refusedUntilUs = nowUs + 10 * kSecond;
             Hit("v.turret-refused");
           }
         } else if constexpr (std::is_same_v<E, events::TrafficLeft>) {
@@ -2508,9 +2552,16 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           const bool free = onFoot && (idle || (race && m_task.goal != Goal::Turret) ||
                                        (m_persona.worstMoments && m_task.goal != Goal::Takedown &&
                                         m_task.goal != Goal::Turret));
-          if (!place || !free || m_persona.Weight(Goal::Turret) <= 0.f ||
+          // (The race's from 100 m; one heard busy, kept for our next pick.)
+          if (!place || m_persona.Weight(Goal::Turret) <= 0.f ||
               (e.hands.entity == m_refusedTurret && nowUs < m_refusedUntilUs) ||
-              Distance(*place, m_body.position) > 50.f)
+              Distance(*place, m_body.position) > (race ? 100.f : 50.f))
+            return;
+          if (race && !free) {
+            m_raceTurret = {*place, e.hands.entity};
+            return;
+          }
+          if (!free)
             return;
           if (!race) {
             if (nowUs < m_turnUs)
@@ -2519,12 +2570,9 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
             if (!m_persona.worstMoments && !m_random.Chance(0.5))
               return;
           }
+          m_raceTurret.reset();
           Finish(nowUs, out);
-          Begin(Goal::Turret, nowUs, scene, out);
-          m_task.where = *place;
-          m_task.entity = e.hands.entity;
-          m_task.untilUs = nowUs + Seconds(2.f, 4.f) + WalkUs(*place);
-          Hit("v.turret-turn");
+          TurretTurn(*place, e.hands.entity, nowUs, scene, out);
         } else if constexpr (std::is_same_v<E, events::PropsMoved>) {
           // Another game's moving props: our instances held to its word.
           for (const auto &entry : e.states.props) {
@@ -2587,7 +2635,15 @@ void SimV::On(const SessionEvent &event, std::uint64_t nowUs, const Scene &scene
           const auto answer = props::AnswerPush(true, prop.broken, false, prop.ours,
                                                 following >= props::kMaxFollowed);
           if (answer == props::PushAnswer::Give) {
-            prop.velocity = e.push.velocity;
+            // Along the ground only: our world has no ground to land it on
+            // nor gravity to bring it down, and a real game's prop comes to
+            // rest on its floor. Given the pusher's fall as well, ours rested
+            // in the air or under the floor; the host put its body there,
+            // which fell, was a touch again and pushed ours further down
+            // (soak-host 2026-12-22: pieces held to our word under the
+            // street, the host's at z -336 by the end, each touch asked of
+            // us until our chaos guest vanished and four were put back).
+            prop.velocity = {e.push.velocity.x, e.push.velocity.y, 0.f};
             prop.ours = true;
             prop.speaker = 0;
             prop.stillSinceUs = 0;

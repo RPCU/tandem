@@ -1184,8 +1184,15 @@ public class TandemRevive {
   }
 
   private func Place(player: ref<PlayerPuppet>) -> Void {
+    // A screen over our world is closed first (Screens.reds): asked again
+    // next tick.
+    if !TandemScreens.FreeToMove(this.m_game, true, "a respawn") {
+      this.m_placeAt = MaxF(this.m_now, 0.001);
+      return;
+    }
     this.m_placeAt = 0.0;
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, this.m_placeTo, TandemYawAngles(this.m_placeYaw));
+    TandemLanding.Guard(this.m_game, this.m_placeTo, "a respawn", true, 0u);
     if this.m_placeRelease {
       this.m_placeRelease = false;
       this.Release(player);
@@ -1199,7 +1206,7 @@ public class TandemRevive {
       this.m_seatAt = this.m_now + TandemReviveRules.SeatAfter();
       return;
     }
-    if this.m_now < this.m_seatAt {
+    if this.m_now < this.m_seatAt || !TandemScreens.FreeToMove(this.m_game, true, "a respawn's seat") {
       return;
     }
     let none = EntityID.FromHash(0ul);
@@ -1443,22 +1450,81 @@ public class TandemRevive {
   // The ripperdoc pin our map shows nearest to `at` (story-coop.md,
   // inventory 9: by the pin's type, ServicePointRipperdocVariant, never a
   // named clinic or a story fact; core revive::FarRipperdoc): null when
-  // none, or "revive nodoc".
+  // none, or "revive nodoc". Shown is the pin's phase only: the world map
+  // hides a pin by IsActive() for a QuestMappin alone
+  // (BaseWorldMapMappinController.UpdateVisibility, 2.51) and draws a
+  // service point by its phase (undiscovered: a "?"). IsActive() is
+  // logged, not read (it left out 13 of 13 on a level 27 save).
+  // A pin's RipperdocLeftOut, as a log says it.
+  private static func PinLeftOut(why: Int32) -> String {
+    switch why {
+      case 0:
+        return "shown";
+      case 1:
+        return "left out: undiscovered";
+      case 2:
+        return "left out: no phase";
+      case 3:
+        return "left out: no distance";
+    }
+    return s"left out (\(why))";
+  }
+
+  // A ripperdoc pin's phase (TandemReviveRules.RipperdocPhase): its own is
+  // Invalid (5) for every ripperdoc on 2.51 (revive-water 2026-12-21), so a
+  // point-of-interest pin's saved state, by its journal hash, first (none
+  // for a ripperdoc on 2.51), then its journal entry's state. A debug line
+  // per pin says what each source gave.
+  private func PinPhase(system: ref<MappinSystem>, journal: ref<JournalManager>, mappin: ref<IMappin>, index: Int32) -> Int32 {
+    let own = EnumInt(mappin.GetPhase());
+    let poi = mappin as PointOfInterestMappin;
+    let hash = IsDefined(poi) ? poi.GetJournalPathHash() : 0u;
+    let saved16 = Cast<Uint16>(0);
+    let variant16 = Cast<Uint16>(0);
+    let savedActive = false;
+    let saved = -1;
+    if hash != 0u && system.GetPointOfInterestMappinSavedState(hash, saved16, variant16, savedActive) {
+      saved = Cast<Int32>(Cast<Uint32>(saved16));
+    }
+    let entry: wref<JournalEntry> = null;
+    if hash != 0u && IsDefined(journal) {
+      entry = journal.GetEntry(hash);
+    }
+    let state = IsDefined(entry) ? EnumInt(journal.GetEntryState(entry)) : -1;
+    let phase = TandemReviveRules.RipperdocPhase(own, saved, savedActive, state);
+    TandemNative.LogDebug(s"revive: ripperdoc pin \(index) \(mappin.GetClassName()) journal \(hash) entry state \(state), saved phase \(saved) active \(savedActive), own phase \(own), visible \(mappin.IsVisible()), visited \(mappin.IsVisited()): phase \(phase)");
+    return phase;
+  }
+
   private func NearestRipperdoc(at: Vector4) -> ref<IMappin> {
     let all: array<ref<IMappin>>;
-    GameInstance.GetMappinSystem(this.m_game).GetMappins(gamemappinsMappinTargetType.Map, all);
+    let system = GameInstance.GetMappinSystem(this.m_game);
+    let journal = GameInstance.GetJournalManager(this.m_game);
+    system.GetMappins(gamemappinsMappinTargetType.Map, all);
     let pins: array<ref<IMappin>>;
     let phases: array<Int32>;
     let distances: array<Float>;
+    let undiscovered = 0;
+    let active = 0;
     for mappin in all {
       if IsDefined(mappin) && Equals(mappin.GetVariant(), gamedataMappinVariant.ServicePointRipperdocVariant) {
+        let phase = this.PinPhase(system, journal, mappin, ArraySize(pins));
+        let where = mappin.GetWorldPosition();
+        let distance = Vector4.Distance(where, at);
         ArrayPush(pins, mappin);
-        ArrayPush(phases, mappin.IsActive() ? EnumInt(mappin.GetPhase()) : -1);
-        ArrayPush(distances, Vector4.Distance(mappin.GetWorldPosition(), at));
+        ArrayPush(phases, phase);
+        ArrayPush(distances, distance);
+        if phase == 3 {
+          undiscovered += 1;
+        }
+        if mappin.IsActive() {
+          active += 1;
+        }
+        TandemNative.LogDebug(s"revive: ripperdoc pin \(ArraySize(pins) - 1) phase \(phase) at (\(where.X), \(where.Y), \(where.Z)) \(distance) m, active \(mappin.IsActive()): \(TandemRevive.PinLeftOut(TandemReviveRules.RipperdocLeftOut(phase, distance)))");
       }
     }
     let i = TandemReviveRules.FarRipperdoc(phases, distances, this.m_testNoDoc);
-    TandemNative.Log(s"revive: \(ArraySize(pins)) ripperdoc pin(s) on our map, \(i >= 0 ? s"the nearest shown \(distances[i]) m away" : "none shown")\(this.m_testNoDoc ? " (a test: none)" : "")");
+    TandemNative.Log(s"revive: \(ArraySize(pins)) ripperdoc pin(s) on our map, \(i >= 0 ? s"the nearest shown \(distances[i]) m away" : "none shown") (\(undiscovered) undiscovered, \(active) active)\(this.m_testNoDoc ? " (a test: none)" : "")");
     return i >= 0 ? pins[i] : null;
   }
 
@@ -1536,7 +1602,9 @@ public class TandemRevive {
   private func FollowFar(player: ref<PlayerPuppet>) -> Void {
     let board = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().FastTRavelSystem);
     if this.m_farStage == 1 {
-      if this.m_now < this.m_farAt {
+      // A screen over our world is closed first (Screens.reds): its loading
+      // screen would hide it unclosed.
+      if this.m_now < this.m_farAt || !TandemScreens.FreeToMove(this.m_game, true, "a far respawn") {
         return;
       }
       if IsDefined(board) {
@@ -1552,6 +1620,8 @@ public class TandemRevive {
         teleport.TeleportToNode(player, TandemNative.NodeRefOf(this.m_farMarker));
       } else {
         teleport.Teleport(player, this.m_farTo, TandemYawAngles(this.m_farYaw));
+        // The loading screen does not wait for the ground (Landing.reds).
+        TandemLanding.Guard(this.m_game, this.m_farTo, "a far respawn", true, 0u);
       }
       GameInstance.GetUISystem(this.m_game).NotifyFastTravelStart();
       this.m_farStage = 2;
@@ -1590,6 +1660,10 @@ public class TandemRevive {
     }
     let spot = Vector4(ground.point.X, ground.point.Y, ground.point.Z, 1.0);
     let moved = Vector4.Distance(spot, at);
+    if moved > 0.3 && !TandemScreens.FreeToMove(this.m_game, false, "the step onto the ripperdoc's floor") {
+      TandemNative.Log("revive: a screen over our world: up where the ripperdoc's pin is");
+      return;
+    }
     if moved > 0.3 {
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, spot, TandemYawAngles(player.GetWorldYaw()));
     }
@@ -1718,6 +1792,12 @@ public class TandemRevive {
   private func GotUp(player: ref<PlayerPuppet>) -> Void {
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     let id = Cast<StatsObjectID>(player.GetEntityID());
+    // A boss grab's effects first: Cerberus's Health x0 left a V up with no
+    // health at all (boss-cerberus 2026-12-21).
+    let shed = TandemGrabs.ShedVictimEffects(player);
+    if shed > 0 {
+      TandemNative.Log(s"revive: \(shed) boss grab effect(s) off our V as it gets up");
+    }
     // Ours at 40 %; Second Heart in co-op at 20 %, vanilla's multiplayer
     // rule (OnResurrected, 45084).
     let health = TandemReviveRules.UpHealth(this.m_ours, this.m_protected);
@@ -2393,6 +2473,7 @@ public class TandemRevive {
           let at = body.GetWorldPosition();
           at.X += 1.0;
           GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, at, TandemYawAngles(player.GetWorldYaw()));
+          TandemLanding.Guard(this.m_game, at, "a test's revive hold", TandemLanding.Stands(p), p);
           this.StartHold(p, true);
         }
       }

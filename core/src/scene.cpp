@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace tandem::scene {
 namespace {
@@ -78,6 +79,29 @@ bool Stage::Speaking(std::uint64_t hostNowUs) const {
 }
 
 std::vector<proto::Message> Stage::Update(const HostSample &sample, std::uint64_t hostNowUs) {
+  auto out = Announce(sample, hostNowUs);
+  SayHeld(sample, hostNowUs, out);
+  return out;
+}
+
+void Stage::SayHeld(const HostSample &sample, std::uint64_t hostNowUs,
+                    std::vector<proto::Message> &out) {
+  consistency::DropStale(m_held, hostNowUs, kLineHoldUs);
+  for (auto &held : std::exchange(m_held, {})) {
+    auto spoken = held.value;
+    if (m_private)
+      continue; // a private scene's lines are its own
+    if (On())
+      spoken.play = m_play;
+    else if (spoken.speakerPlayer != proto::kNoPlayer && sample.scene == 0)
+      spoken.flags |= proto::kVoiceOverhead; // a V's own line, no scene holds it: its bark
+    std::erase_if(m_lines, [&](const auto &entry) { return EndOf(entry.second) <= hostNowUs; });
+    m_lines[spoken.line] = spoken;
+    out.push_back(spoken);
+  }
+}
+
+std::vector<proto::Message> Stage::Announce(const HostSample &sample, std::uint64_t hostNowUs) {
   std::vector<proto::Message> out;
   m_private = sample.scene != 0 && sample.isPrivate;
   if (sample.scene == 0 || sample.isPrivate || !Shows(sample)) {
@@ -325,8 +349,15 @@ std::optional<proto::SceneLine> Stage::Line(std::uint64_t line, proto::NpcId spe
                           .startUs = hostNowUs,
                           .duration = std::max(duration, 0.f),
                           .flags = flags};
-  if (On() && IsScenes(spoken))
+  if (IsScenes(spoken)) {
+    if (!On()) {
+      // Its scene may be the one the next sample announces (Update).
+      std::erase_if(m_held, [&](const auto &held) { return held.value.line == line; });
+      m_held.push_back({spoken, hostNowUs});
+      return std::nullopt;
+    }
     spoken.play = m_play;
+  }
   // Old lines go (a hide that never came).
   std::erase_if(m_lines, [&](const auto &entry) { return EndOf(entry.second) <= hostNowUs; });
   m_lines[line] = spoken;
@@ -334,6 +365,8 @@ std::optional<proto::SceneLine> Stage::Line(std::uint64_t line, proto::NpcId spe
 }
 
 std::optional<proto::SceneLine> Stage::Hide(std::uint64_t line, std::uint64_t hostNowUs) {
+  if (std::erase_if(m_held, [&](const auto &held) { return held.value.line == line; }) > 0)
+    return std::nullopt; // never said
   const auto it = m_lines.find(line);
   if (it == m_lines.end())
     return std::nullopt;
@@ -458,6 +491,22 @@ std::optional<Placement> GripOf(const Placement &slot, const Placement &item) {
   if (!(Length(grip.position) <= proto::kGripMaxMetres))
     return std::nullopt;
   return grip;
+}
+
+bool GripKept(const Placement &set, const Placement &now) {
+  const proto::Vec3 d{now.position.x - set.position.x, now.position.y - set.position.y,
+                      now.position.z - set.position.z};
+  return Length(d) <= kGripKeptMetres &&
+         pose::Angle(pose::Normalized(set.orientation), pose::Normalized(now.orientation)) <=
+             kGripKeptRadians;
+}
+
+GripStep GripCheck(float off, bool sameItem, bool kept, int setsLeft, int checksLeft) {
+  if (off >= 0.f && off <= kGripSitsMetres)
+    return GripStep::Sits;
+  if (!sameItem || !kept)
+    return setsLeft > 0 ? GripStep::SetAgain : GripStep::Fails;
+  return checksLeft > 0 ? GripStep::Again : GripStep::Fails;
 }
 
 Placement GripLocal(const Placement &local, const Placement &now, const Placement &wanted) {

@@ -37,7 +37,13 @@ reject 'watchdog: game thread silent'
 # The crash: the process killed, nothing of it saved.
 $game stop >/dev/null
 pkill -x tandem-peer
+# The crash left the session's record on disk (every 5 s in the host's
+# world): none here is the session's write, not the next load's read.
+records=$(remote "ls '$dir/red4ext/plugins/tandem/'vrecord-*.txt 2>/dev/null | wc -l" || true)
+note "records on disk after the crash: ${records:-0}"
+[ "${records:-0}" -gt 0 ] || fail "no vrecord-*.txt beside tandem.ini after the crash: the session wrote no record"
 ensure join host_world=on
+expect 'home: vrecord-[0-9]+\.txt waits for its V' 120
 expect 'home: a co-op record of our V waits on disk' 120
 expect 'home: our V.s co-op gains are given and saved' 120
 world_fact back_lock watson_prolog_lock

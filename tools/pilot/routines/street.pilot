@@ -1,17 +1,21 @@
 # A street walk, for the "street" recording: a walk, a jog, a sprint, a
 # stretch crouched, and back to the start. Distances are from where V
-# stands (pilot-street's PILOT_AT, the niwaki-plaza fixture by default:
-# testing.md "Fixtures"): run survey.pilot first on a new spot and move the
-# waypoints where the ground is open.
+# stands (pilot-street's PILOT_AT: by default 6 m east of the test-field
+# fixture, where walk-square's 8 m square passed in game, 2026-12-21, and
+# walk-sprint walked 14 m north at ~4 before it met what stands at ~17).
+# The waypoints stay in that ground: the square (~0..~8), and the sprint
+# along ~4 to ~14. At niwaki-plaza a double bench stands 2 to 4 m
+# north-east of the marker: run survey.pilot first on a new spot and move the waypoints where the
+# ground is open.
 limit 240
 needs veh == 0
 calibrate move
 walk ~0 ~8 pace walk
 walk ~8 ~8
 walk ~8 ~0 pace walk
-walk ~0 ~0
-walk ~0 ~14 pace sprint
-walk ~0 ~0 pace sprint
+walk ~4 ~0
+walk ~4 ~14 pace sprint
+walk ~4 ~0 pace sprint
 # Crouched for a few metres.
 press b
 optional until crouch == 1 timeout 1.5

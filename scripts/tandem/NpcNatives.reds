@@ -63,6 +63,10 @@ public native class TandemNpcRules extends IScriptable {
   // Not listed: kept, or a corpse near our V (else gone).
   public static native func Kept(seen: Bool, pendingUntil: Float, now: Float) -> Bool
   public static native func CorpseNear(dead: Bool, distance: Float) -> Bool
+  // Whose kill an NPC we run is: the V the game names (a guest's hit after
+  // our V's naming it), else the latest hit of the last 8 s, a guest's or
+  // our V's (ownAgo below 0: none), else 0.
+  public static native func KillerOf(named: Uint32, namedOurV: Bool, you: Uint32, guestBy: Uint32, guestAgo: Float, ownAgo: Float) -> Uint32
   // Hand-overs (regions.md §4).
   public static native func GiveRefused(holds: Bool, dead: Bool, down: Bool, bodyDead: Bool, pinned: Bool, seated: Bool, takedown: Bool, away: Bool) -> Bool
   public static native func HandFlags(inCombat: Bool, defeated: Bool) -> Int32
@@ -138,6 +142,10 @@ public native class TandemNpcRules extends IScriptable {
   public static native func Orphan(dead: Bool, down: Bool, shared: Bool, since: Float, now: Float) -> TandemNpcSince
   public static native func BodyGone(kept: Bool, seenAt: Float, body: Bool, since: Float, now: Float) -> TandemNpcSince
   public static native func DownHere(ready: Bool, dead: Bool, down: Bool, limp: Bool, here: Int32, held: Bool, since: Float, now: Float) -> TandemNpcSince
+  // An owner's cut on our copy: whether it is put on now (ShowWounds), and
+  // whether a copy laid with more bodies than told is cut again.
+  public static native func WoundDue(down: Bool, ragdolling: Bool, waited: Float) -> Bool
+  public static native func RecutDue(told: Int32, ours: Int32, cut: Bool, recut: Bool) -> Bool
   // MissingFor: 0 wait, 1 far (waits), 2 spawn it, 3 spawn it, a fallback.
   public static native func MissingFor(lost: Bool, streamed: Bool, placed: Bool, distance: Float, first: Float, now: Float) -> Int32
   public static native func Movable(ready: Bool, dead: Bool, down: Bool, seatWaits: Bool, seated: Bool) -> Bool

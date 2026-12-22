@@ -167,14 +167,23 @@ struct TandemDeviceNative : Red::IScriptable {
     return devices::ClosesItself(automaticDoor, static_cast<std::uint16_t>(flags),
                                  static_cast<std::uint16_t>(wanted));
   }
+  static std::int32_t OwnFlags(bool automaticDoor, std::int32_t flags) {
+    return devices::OwnFlags(automaticDoor, static_cast<std::uint16_t>(flags));
+  }
   static bool CameraFeeds(bool combat, bool on, bool turned, float sinceFed) {
     return devices::CameraFeeds(combat, on, turned, sinceFed);
+  }
+  static bool CameraLosesTarget(float distance, float senseRange) {
+    return devices::CameraLosesTarget(distance, senseRange);
   }
   static std::int32_t LiftPause(std::int32_t movement, bool paused) {
     return devices::LiftPause(movement, paused);
   }
   static bool TellsHack(std::int32_t kind, bool started, bool byOurV) {
     return devices::TellsHack(kind, started, byOurV);
+  }
+  static bool OurHackEnds(float seconds, float until, float now) {
+    return devices::OurHackEnds(seconds, until, now);
   }
   static std::int32_t ToldFlags(std::int32_t flags, float endedAgo) {
     return devices::ToldFlags(static_cast<std::uint16_t>(flags), endedAgo);
@@ -189,16 +198,6 @@ struct TandemDeviceNative : Red::IScriptable {
     return devices::PrimeSeconds(kind, left);
   }
   static float HackLeast() { return devices::kHackLeastS; }
-  static Red::DynArray<std::int32_t> ListedInvestigators(Red::DynArray<std::int32_t> groups,
-                                                         Red::DynArray<float> distances) {
-    const auto listed =
-        devices::ListedInvestigators(std::vector<std::int32_t>(groups.begin(), groups.end()),
-                                     std::vector<float>(distances.begin(), distances.end()));
-    Red::DynArray<std::int32_t> out;
-    for (const auto i : listed)
-      out.EmplaceBack(i);
-    return out;
-  }
   static bool GlitchIsTheHacks(std::int32_t kind, float playingLeft) {
     return devices::GlitchIsTheHacks(kind, playingLeft);
   }
@@ -236,13 +235,15 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeviceNative, "TandemDeviceNative", {
   RTTI_METHOD(Matches);
   RTTI_METHOD(LiftPause);
   RTTI_METHOD(ClosesItself);
+  RTTI_METHOD(OwnFlags);
   RTTI_METHOD(CameraFeeds);
+  RTTI_METHOD(CameraLosesTarget);
   RTTI_METHOD(TellsHack);
+  RTTI_METHOD(OurHackEnds);
   RTTI_METHOD(Marked);
   RTTI_METHOD(HackMarkLeast);
   RTTI_METHOD(PrimeSeconds);
   RTTI_METHOD(HackLeast);
-  RTTI_METHOD(ListedInvestigators);
   RTTI_METHOD(GlitchIsTheHacks);
   RTTI_METHOD(LiftRides);
   RTTI_METHOD(LiftFloor);

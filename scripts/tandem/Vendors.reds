@@ -286,6 +286,7 @@ public class TandemVendors {
     if now - this.m_lastWatch >= 1.0 {
       this.m_lastWatch = now;
       this.Watch();
+      this.TellRefused(player);
     }
     if now - this.m_lastScan >= 0.1 {
       this.m_lastScan = now;
@@ -694,6 +695,18 @@ public class TandemVendors {
     TandemNative.Log(s"vendor: the shop's screen is up (\(this.m_now - this.m_openedAt) s after we opened one)");
   }
 
+  // The shop's screen, if one is bound, closed as its own close does (its
+  // controller's uninitialize gives back its stop of the world, VendorStash):
+  // `vendor close`, the scene test's stop (SceneTest.reds), a world that
+  // stood still with no menu over it (TandemTime.GiveBackMenuStop).
+  public func CloseScreen() -> Bool {
+    if !IsDefined(this.m_screen) {
+      return false;
+    }
+    this.m_screen.TandemClose();
+    return true;
+  }
+
   public func Unbind(screen: ref<VendorHubMenuGameController>) -> Void {
     if this.m_screen == screen {
       this.m_screen = null;
@@ -722,6 +735,21 @@ public class TandemVendors {
   // it, the story (the host's) may still need it here.
   public static func Spared(own: ref<ScriptedPuppet>) -> Bool {
     return TandemLedger.QuestNpc(own) && TandemRegions.DiedBy(TandemPlaced.IdOf(own)) != 1u;
+  }
+
+  // A vendor of our own world beside our V whose conversation our frozen
+  // story refused (a quest's: Wilson's, the Kabuki netrunner's): it would
+  // stand silent, so our V is told, once per visit (core
+  // conversations::TellRefusedShop; story.md, "A guest's own story waits").
+  private func TellRefused(player: ref<PlayerPuppet>) -> Void {
+    let body = this.Free(player) ? this.NearestOwn(player, TandemProgress.VendorReach()) : null;
+    let entity = IsDefined(body) ? Cast<Uint64>(EntityID.GetHash(TandemVendors.IdOf(body))) : 0ul;
+    let vendor = IsDefined(body) ? MarketSystem.GetVendorID(body) : TDBID.None();
+    if TandemStory.TellRefusedShop(entity, vendor) {
+      let name = TandemVendors.NameOf(body);
+      TandemNative.Log(s"vendor: \(name) won't talk to our V: its conversation is a quest's, the host's story (refused while our quests wait)");
+      TandemText.NoticeAs(this.m_game, SimpleMessageType.Neutral, 5.0, "Vendor-StoryHeld", name);
+    }
   }
 
   // A buried vendor's body that streamed in again is a new one: hidden too.
@@ -780,6 +808,7 @@ public class TandemVendors {
         let to = at + Vector4.Normalize(ahead) * 1.5;
         to.W = 1.0;
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(at - to));
+        TandemLanding.Guard(this.m_game, to, "a test's vendor goto", true, 0u);
       }
       TandemNative.Log(s"vendor: near \(TandemVendors.NameOf(own)) record \(TandemNames.Of(own.GetRecordID())) entity \(TandemNative.EntityHex(TandemVendors.IdOf(own))) at \(at.X) \(at.Y) \(at.Z) (\(Vector4.Distance(player.GetWorldPosition(), at)) m, placed \(EntityID.IsDefined(TandemPlaced.IdOf(own))), \(TandemPlaced.Why(own)), vendor \(TandemNames.Of(MarketSystem.GetVendorID(own))), accessible \(MarketSystem.IsAccessible(player, MarketSystem.GetVendorID(own))))");
       return;
@@ -806,8 +835,7 @@ public class TandemVendors {
       return;
     }
     if Equals(verb, "close") {
-      if IsDefined(this.m_screen) {
-        this.m_screen.TandemClose();
+      if this.CloseScreen() {
         TandemNative.Log("vendor: shop closed");
       } else {
         TandemNative.Log("vendor: no shop open");

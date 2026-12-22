@@ -232,14 +232,37 @@ TEST_CASE(
   CHECK(combat::LastBlowOf(0.f, 0.f, false, true) == OwnBlow::NotLast);
 }
 
-TEST_CASE("a puppet is seen by our NPCs unless its V is cloaked or watches the host's moment") {
+TEST_CASE(
+    "a puppet is seen by our NPCs unless its V's camo blocks or it watches the host's moment") {
   CHECK(combat::PuppetSeen(0, false));
-  // Crouched (bit 4) is still seen; camo (1) and the blocking camo (3) not.
+  // Crouched (bit 4) is still seen, and so is a plain camo (1), as V's own
+  // visible object stays on under it; the blocking camo (3) not.
   CHECK(combat::PuppetSeen(4, false));
-  CHECK_FALSE(combat::PuppetSeen(1, false));
+  CHECK(combat::PuppetSeen(1, false));
+  CHECK(combat::PuppetSeen(5, false));
   CHECK_FALSE(combat::PuppetSeen(3, false));
   // A spectator is parked out of sight.
   CHECK_FALSE(combat::PuppetSeen(0, true));
+}
+
+TEST_CASE("our NPCs look at a puppet at its chest, crouched lower, never at its feet") {
+  using combat::PuppetSightHeight;
+  // Standing, as vanilla V's chest point (TweakDB's values).
+  CHECK(PuppetSightHeight(0, 1.3f, 0.6f) == 1.3f);
+  // Crouched (bit 4), with or without a camo.
+  CHECK(PuppetSightHeight(4, 1.3f, 0.6f) == 0.6f);
+  CHECK(PuppetSightHeight(5, 1.3f, 0.6f) == 0.6f);
+  CHECK(PuppetSightHeight(1, 1.3f, 0.6f) == 1.3f);
+  // What TweakDB gives is taken as it is.
+  CHECK(PuppetSightHeight(0, 1.5f, 0.7f) == 1.5f);
+  CHECK(PuppetSightHeight(4, 1.5f, 0.7f) == 0.7f);
+  // None given (0 or less): vanilla's, never the feet (pair-blade-deflect
+  // 2026-12-22: a point at the feet, the body a few mm under the floor,
+  // was never seen).
+  CHECK(PuppetSightHeight(0, 0.f, 0.f) == combat::kPuppetSightChest);
+  CHECK(PuppetSightHeight(4, -1.f, 0.f) == combat::kPuppetSightCrouch);
+  for (std::int32_t flags = 0; flags < 8; ++flags)
+    CHECK(PuppetSightHeight(flags, 0.f, 0.f) >= 0.5f);
 }
 
 TEST_CASE("our NPC's senses trace a puppet as far from our V as it fights or is near one") {
@@ -259,6 +282,52 @@ TEST_CASE("our NPC's senses trace a puppet as far from our V as it fights or is 
   // A distance it cannot read is no distance.
   CHECK(combat::PuppetSightTick(true, true, 4.5f, -1.f) == 25.f);
   CHECK(combat::PuppetSightTick(true, false, std::numeric_limits<float>::quiet_NaN(), 9.8f) == 0.f);
+}
+
+TEST_CASE("our NPC's sight of a puppet is kept between its rounds, counted afresh after a gap") {
+  using combat::PuppetSeenSince;
+  // First seen: from now. Not seen and never was: none.
+  CHECK(PuppetSeenSince(true, -1.f, 0.f, 10.f, 1.f) == 10.f);
+  CHECK(PuppetSeenSince(false, -1.f, 0.f, 10.f, 1.f) == -1.f);
+  // Seen again a round later: kept.
+  CHECK(PuppetSeenSince(true, 10.f, 10.f, 10.1f, 1.f) == 10.f);
+  // Lost a moment (within the engine's cooldown): kept, on either side.
+  CHECK(PuppetSeenSince(false, 10.f, 12.f, 12.8f, 1.f) == 10.f);
+  CHECK(PuppetSeenSince(true, 10.f, 12.f, 12.8f, 1.f) == 10.f);
+  // Lost longer than the cooldown: gone; seen then, afresh.
+  CHECK(PuppetSeenSince(false, 10.f, 12.f, 13.5f, 1.f) == -1.f);
+  CHECK(PuppetSeenSince(true, 10.f, 12.f, 13.5f, 1.f) == 13.5f);
+  // A cooldown under the look gap (or none): the gap holds, a round left
+  // out is no loss.
+  CHECK(combat::PuppetLookGap(0.f) == combat::kPuppetLookGap);
+  CHECK(combat::PuppetLookGap(3.f) == 3.f);
+  CHECK(PuppetSeenSince(true, 10.f, 10.f, 10.4f, 0.f) == 10.f);
+  CHECK(PuppetSeenSince(true, 10.f, 10.f, 10.6f, 0.f) == 10.6f);
+  // A clock that went back (a load): afresh.
+  CHECK(PuppetSeenSince(true, 10.f, 12.f, 5.f, 1.f) == 5.f);
+}
+
+TEST_CASE("a shot at a puppet reads the NPC's own sight where the engine has none") {
+  using combat::PuppetLineOfSight;
+  // npcs-shoot-puppet's npc 280: no entry (read false), seeing the puppet
+  // for 2 s; minimum 1 s, rate 1: 1 s of line of sight, so it may land.
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 11.95f, 12.f, 1.f, 1.f, 1.f) == 1.f);
+  // Just seen: under the minimum, nothing yet (as V's first moment).
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 10.f, 10.5f, 1.f, 1.f, 1.f) == 0.f);
+  // Behind a wall now: nothing, whatever it saw before.
+  CHECK(PuppetLineOfSight(false, 0.f, false, 10.f, 11.95f, 12.f, 1.f, 1.f, 1.f) == 0.f);
+  // Its last look too old (it was not sampled): nothing.
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 11.f, 12.f, 0.f, 1.f, 1.f) == 0.f);
+  // The engine's cover trace counts when larger, alone when it does not see.
+  CHECK(PuppetLineOfSight(true, 3.f, true, 10.f, 11.95f, 12.f, 1.f, 1.f, 1.f) == 3.f);
+  CHECK(PuppetLineOfSight(true, 3.f, false, -1.f, 0.f, 12.f, 1.f, 1.f, 1.f) == 3.f);
+  CHECK(PuppetLineOfSight(true, 0.f, true, 10.f, 11.95f, 12.f, 1.f, 1.f, 1.f) == 1.f);
+  // The rate and minimum as the engine reads them: a rate not above 0 is 1,
+  // a minimum not above 0 starts at 0.
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 11.95f, 12.f, 1.f, 0.5f, 2.f) == 3.5f);
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 11.95f, 12.f, 1.f, 0.f, 0.f) == 2.f);
+  // No sight sampled: nothing.
+  CHECK(PuppetLineOfSight(false, 0.f, true, -1.f, 0.f, 12.f, 1.f, 1.f, 1.f) == 0.f);
 }
 
 TEST_CASE("a V's status effect is worn for real by its puppet only when it is a mark") {
@@ -303,6 +372,19 @@ TEST_CASE("the melee grabs that find a player alone land only on their target's 
   CHECK_FALSE(combat::OnlyTargetsGameLands("", ""));
 }
 
+TEST_CASE("a proxy makes only the grabs its owner hands it") {
+  // Its own tree's grab at our V: refused (boss-cerberus 2026-12-21 10:02,
+  // the partner's proxy grabbed before its owner started any grab).
+  CHECK(combat::RefusesProxyGrab(true, true, false));
+  // The grab its owner decided or handed (Shots.reds Grab): made.
+  CHECK_FALSE(combat::RefusesProxyGrab(true, true, true));
+  // A proxy's other attacks run as before (their hits are dropped here).
+  CHECK_FALSE(combat::RefusesProxyGrab(true, false, false));
+  // An NPC we run grabs on its own: the owner's grab.
+  CHECK_FALSE(combat::RefusesProxyGrab(false, true, false));
+  CHECK_FALSE(combat::RefusesProxyGrab(false, false, false));
+}
+
 TEST_CASE("a boss's grab at a puppet is decided by its owner's sweep, once") {
   using combat::GrabStep;
   using combat::OwnersGrab;
@@ -324,6 +406,82 @@ TEST_CASE("a boss's grab at a puppet is decided by its owner's sweep, once") {
   CHECK_FALSE(combat::OwnerDecidesGrab(true, true, combat::kGrabMissesToFallBack));
   CHECK_FALSE(combat::OwnerDecidesGrab(false, true, 0));
   CHECK_FALSE(combat::OwnerDecidesGrab(true, false, 0));
+}
+
+TEST_CASE("a boss's pair: its owner decides the blows, our V leaves it with the owner's") {
+  using combat::PairHit;
+  // The owner: the grab's own hit is queued (that V's game makes the grab),
+  // a blow of our pair on the puppet is sent, any other hit is not the pair's.
+  CHECK(combat::OwnersPairHit(true, false) == PairHit::Grab);
+  CHECK(combat::OwnersPairHit(true, true) == PairHit::Grab);
+  CHECK(combat::OwnersPairHit(false, true) == PairHit::Blow);
+  CHECK(combat::OwnersPairHit(false, false) == PairHit::None);
+
+  // The guest: a grab handed to us (its owner cannot pair the puppet) plays
+  // all here, blows included; one its owner decided keeps only the grab.
+  CHECK(combat::KeepsPairBlow(true, true, false, false));
+  CHECK(combat::KeepsPairBlow(true, true, true, false));
+  CHECK(combat::KeepsPairBlow(true, true, true, true));
+  CHECK_FALSE(combat::KeepsPairBlow(true, true, false, true));
+  CHECK_FALSE(combat::KeepsPairBlow(false, true, true, false));
+  CHECK_FALSE(combat::KeepsPairBlow(true, false, false, false));
+
+  // The owner's blows of a pair that holds our V: at most its health left.
+  // Cerberus's last blow, 261538 physical points, on a V with 300 left.
+  const auto kill = combat::PairBlow({261538.f, 0.f, 0.f, 0.f}, 300.f, true, true);
+  REQUIRE(kill.size() == 4);
+  CHECK(kill[0] == doctest::Approx(300.f));
+  CHECK(kill[1] == 0.f);
+  // Split across types, scaled together.
+  const auto split = combat::PairBlow({600.f, 200.f}, 400.f, true, false);
+  CHECK(split[0] == doctest::Approx(300.f));
+  CHECK(split[1] == doctest::Approx(100.f));
+  // Under what is left: as it came. Nothing left (Cerberus's Health x0):
+  // nothing.
+  CHECK(combat::PairBlow({26.18f}, 300.f, true, true)[0] == doctest::Approx(26.18f));
+  CHECK(combat::PairBlow({26.18f}, 0.f, true, true)[0] == 0.f);
+  // The owner's pair holds our puppet, not our V here: none lands.
+  CHECK(combat::PairBlow({26.18f, 4.f}, 300.f, false, true) == std::vector<float>{0.f, 0.f});
+  // No pair of that NPC: as it came, whatever its size.
+  CHECK(combat::PairBlow({261538.f}, 300.f, false, false)[0] == 261538.f);
+
+  // Out of the pair: no longer up, at once; past the owner's longest pair.
+  CHECK(combat::LeavesPair(0.f, false, false, false));
+  CHECK(combat::LeavesPair(0.f, false, true, true));
+  CHECK(combat::LeavesPair(combat::kPairMax + 0.01f, true, false, false));
+  CHECK_FALSE(combat::LeavesPair(combat::kPairMax, true, false, false));
+  // Decided by its owner: with the owner's NPC out of its workspot, after the
+  // grace (its word that it went in may come after our V's).
+  CHECK(combat::LeavesPair(combat::kPairGrace + 0.01f, true, true, false));
+  CHECK_FALSE(combat::LeavesPair(combat::kPairGrace, true, true, false));
+  CHECK_FALSE(combat::LeavesPair(5.f, true, true, true));
+  // A pair played here alone (handed): its own end, or the longest one.
+  CHECK_FALSE(combat::LeavesPair(5.f, true, false, false));
+}
+
+TEST_CASE("the owner's half of a pair ends once that V's game is done with it") {
+  using combat::PairEnd;
+  // Held: the V in its half, up, within the longest pair.
+  CHECK(combat::OwnersPairEnd(5.f, true, true, true, true) == PairEnd::Holds);
+  // Its half may begin after ours (1.4 s, boss-cerberus 2026-12-21).
+  CHECK(combat::OwnersPairEnd(combat::kPairJoin, true, true, false, false) == PairEnd::Holds);
+  CHECK(combat::OwnersPairEnd(combat::kPairJoin + 0.01f, true, true, false, false) ==
+        PairEnd::NeverJoined);
+  // The pair's last blow put that V out: at once.
+  CHECK(combat::OwnersPairEnd(4.8f, true, false, true, false) == PairEnd::VictimDown);
+  CHECK(combat::OwnersPairEnd(0.f, true, false, false, false) == PairEnd::VictimDown);
+  // Out of its half after it was in it, past the grace.
+  CHECK(combat::OwnersPairEnd(combat::kPairGrace + 0.01f, true, true, true, false) ==
+        PairEnd::VictimLeft);
+  CHECK(combat::OwnersPairEnd(combat::kPairGrace, true, true, true, false) == PairEnd::Holds);
+  // Past the longest pair.
+  CHECK(combat::OwnersPairEnd(combat::kPairMax + 0.01f, true, true, true, true) ==
+        PairEnd::TooLong);
+  // Our NPC out by itself (after the grace: its word that it went in comes
+  // a tick late): over, nothing to take it out of.
+  CHECK(combat::OwnersPairEnd(combat::kPairGrace + 0.01f, false, false, true, true) ==
+        PairEnd::NpcOut);
+  CHECK(combat::OwnersPairEnd(0.5f, false, true, false, false) == PairEnd::Holds);
 }
 
 TEST_CASE("a proxy's own hit on our V is kept only during a paired grab") {

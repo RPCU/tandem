@@ -61,10 +61,23 @@ NodeState NodeStateOf(std::uint64_t node, std::uint32_t instance);
 // (its simulation filter zero), so that held kinematic and put in place it
 // shoves and breaks nothing, itself included (props-guest 2026-12-05: a
 // held bag broke the box beside it, then itself at its rest); let go, it
-// has its node's own filter again. Held: call it once the body is
-// kinematic; let go: while it still is (research vehicles.md §13.234).
-// False: no such node body.
+// has the filter it had before again (read from its shapes, feature
+// `prop filters`, research devices.md §13.421; else its node's own). Held:
+// call it once the body is kinematic; let go: while it still is (research
+// vehicles.md §13.234). False: no such node body, or no filter known to
+// put back (left as it is). A body whose shapes have filters of their own
+// gets each back on its shape (§13.425).
 bool NodeHold(std::uint64_t node, std::uint32_t instance, bool held);
+// Game thread: why the latest NodeHold that returned false did (the step:
+// no such node or part, its shapes' read and its node's filter, too many
+// held, the write).
+std::string NodeHoldWhy();
+// Game thread: a body NodeHold held with no shape (touching nothing),
+// read again once a second at most while it is held: 1 its shapes came and
+// are zeroed now, -1 they came and their filters were not read (left
+// colliding, the step in NodeHoldWhy), 0 nothing done (still no shape, not
+// such a body, not yet a second since).
+int NodeRecheck(std::uint64_t node, std::uint32_t instance);
 // Game thread: a node body given back dynamic sleeps where it was put (no
 // shove from what it lies on). Never on a kinematic body: PhysX sleeps and
 // wakes dynamic bodies only, and its release build does not check
@@ -82,6 +95,10 @@ bool NodeShield(std::uint64_t node, std::uint32_t instance, bool held);
 // no game script declares (research devices.md §13.220). False: no such
 // native here.
 bool SetBodyVelocity(RED4ext::IScriptable *body, Red::Vector4 velocity);
+// Game thread: a body (an entity's or a node's) asleep where it lies, by its
+// own native SetIsSleeping (§13.220). Never on a kinematic body (PhysX
+// sleeps dynamic bodies only, §13.234). False: no such native here.
+bool SetBodySleeping(RED4ext::IScriptable *body);
 // Game thread: break that instance the engine's way (its own hit listener,
 // with an impulse past its threshold and health: its fracture effect at
 // `at`, its body let go, nothing pushed). True: it broke now.

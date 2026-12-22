@@ -69,7 +69,11 @@ the script tick silent 5 s, the engine's frames stopped) and writes `stall:
 no session (it ended X s ago, …)` with the frame and tick threads' stacks
 (a partner froze twice as it left in b30, after `puppet N: controller
 detached`, with no line anywhere), then `stall: the game is back after the
-session's end` if it was not a hang. A failed scenario copies it into its
+session's end` if it was not a hang. The watchdog's own `game thread
+silent` lines (the net thread running) add `stall: the watchdog: the
+game's script tick is silent for X s, …` and the frame and tick threads'
+stacks, taken then (`stall::GameSilent`: a `bt` taken once the game came
+back shows nothing of the hold). A failed scenario copies it into its
 evidence.
 More than two players: `peer2 ARGS…` starts a second mock player beside
 the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
@@ -88,7 +92,8 @@ settings, our level, the party HUD's layout, the throws' once-only lines:
 the host's session outlives scenarios, and a scenario reads its log from
 before the reset unless the game was launched for it); takes V out of any vehicle (an instant unmount, then the workspot exit) or
 workspot, and out of a remote view (a camera, a turret, a car driven
-remotely); ends the test private scene and quest freeze, `story spectate
+remotely); ends the test private scene and a test's quest freeze (a
+guest's own, or one held from a join's load, stays), `story spectate
 missing`, test worlds
 (Elsewhere), the test dilation and `god on` or `god immortal` (in a
 session: `god immortal`, a V kept up at the revive's health floor instead
@@ -126,13 +131,21 @@ saves are refused while it is lent, so no save keeps it); zeroes the summoned ca
 (`test query summons`); then teleports V to the test field
 (-915.0 1879.5 36.19) and waits until it has stood still there for 1.5 s
 (3 s at least: the world streams in); takes a seat's restrictions off a
-V on foot (`DriverCombatFirearms`, the bike's, `NoWeapons`; logged
-`test reset: a seat's restrictions taken off our V on foot (…)`). It logs `test reset: ready (on
+V on foot (`DriverCombatFirearms`, the bike's, `NoWeapons`, passenger
+combat's `Firearms`; logged `test reset: a seat's restrictions taken off
+our V on foot (…)`; the solo reset too, which fails while one is still on
+`a seat's … still on our V on foot`). It logs `test reset: ready (on
 foot, at the test field, …)` listing what it could not clear (a scene
 of tier 2 and up, a background scene the scene system counts V in at
-tier 1, combat, a grapple, a body carried, police heat, a menu or the phone open,
+tier 1, combat, a grapple, a body carried, police heat, the phone open,
 time dilated, health), or `test reset: failed (…)`, which fails the
-scenario. Our V on its way to the death screen (the death state's
+scenario. The world paused or a menu open over it fails either reset
+(`TandemTestReset.WorldStill`): a scenario's first command would run
+from the frame with the world standing still. The harness then asks
+`world` and `world sim` (`world_runs`, 15 s at most): a sim time that
+stood still with the tick running and the reset ready (a guest after
+pair-listen-guest, 2026-12-22: its next two joins never said `playing`)
+fails the scenario. Our V on its way to the death screen (the death state's
 `DisplayDeathMenu`, `TandemRevive.DeathScreen`) fails it at once,
 `test reset: failed (our V is dead: …)`, and the harness stops the game
 for the scenario's `ensure` to start (`harness: our V is dead…`):
@@ -151,10 +164,32 @@ tests' NPCs and the bodies a session left in its world (`Tandem.Test`,
 `Tandem.Proxy`, `Tandem.Adopted`) and sends its own cars away as above:
 the partner kept every earlier
 scenario's crowd, whose gangers, hostile by then, fought its V in
-pair-device-distract (2026-12-06); it logs `test reset: ready (solo: …)`
-(no teleport: the join arrives beside the host). Before every scenario
-the harness removes our V's co-op records (`vrecord*.txt`, ours and the
-partner's: `fresh_vrecord`, after the last session's end), and either
+pair-device-distract (2026-12-06). Its V checked on the ticks after,
+once the heal shows or 2 s on (`Unwell`, `SoloSettle`: read at once, a V
+healed from 84 % still read 84 % and the partner restarted for nothing,
+2026-12-21): dead,
+not alive (down or dying: the PSM's `Vitals`), below 99 % after the
+heal, at 0 points (a maximum of 0 reads 100 %) or still under Cerberus's
+`TakedownsUnequipWeapons` (no draw in a seat, research §13.429) is
+`test reset: failed (solo: our V …)`; a boss grab's effects left on it
+(`TandemGrabs.ShedVictimEffects`) are taken off first (a boss's grab left the
+partner's V down at 0 health and its reset said ready: the next four
+pairs fought with a V on the ground, 2026-12-21). A conversation that
+holds its V (a dialogue hub up, or a scene of tier 2 and up:
+`TandemTestReset.Talk`) is left the game's own way, walking off: V
+teleported to the field (`LeaveTalk`, `test reset: our V walked out of a
+conversation (solo, …)`), ready once it is over, 10 s at most, else
+`failed (solo: still in a conversation …)`: pair-listen-guest left the
+partner's Viktor talk up, and the next reset's pick opened his
+ripperdoc menu (pair-listen-romance, 2026-12-21). On any
+`failed (solo: …)`, or its dialogue skip's `failed (…)` (below), the harness stops the partner, starts it again and
+resets it once more. Else it logs `test reset: ready (solo: …)`
+(no other teleport: the join arrives beside the host). Before every scenario
+the harness removes our V's co-op records (`vrecord*.txt`, ours, and the
+partner's for a scenario that plays it, `# needs two games`: a sweep names
+the partner for all of ours while it runs its own, and our revive-game's
+start removed the record hostworld-crash-facts' kill had left on c for its
+restart, 2026-12-22; `fresh_vrecord`, after the last session's end), and either
 reset reads it again from disk out of the host's world
 (`TandemTestReset.RecordAgain`): a record left by a guest scenario that
 failed mid-session was held at the next start, an unrelated scenario's
@@ -162,7 +197,11 @@ failed mid-session was held at the next start, an unrelated scenario's
 2026-12-06). Ready, `test-reset` asks `test choice` and, while a dialogue's
 choices are up (the save may load on a call waiting for one, its quest
 holding the save), presses ChoiceApply (F) and waits for the call to end,
-60 s at most: the first option, in memory only (the tests write no save). A scenario that needs
+60 s at most: the first option, in memory only (the tests write no save).
+A pick that opened a menu (`test choice`'s `a menu open`: a vendor's, a
+ripperdoc's) gets Escape and fails the reset, as does a hub still up after
+20 picks: the world stands still under a menu (no `playing` after the next
+join, no arrival: Viktor's first option is his ripperdoc's). A scenario that needs
 another spot goes there after it with `at` (Fixtures, below). At the
 scenario's first `ensure` (the game running its build), **no foreign
 player** (`alone`): `test query players` must say `none`
@@ -203,7 +242,10 @@ screen came): `teleport: settled at X Y Z after N s`
 1 s over 4 ticks or more (a frame each in a session; solo the tick runs every 0.25 s) with no gap between ticks (a gap over 0.5 s is a
 loading screen or a hitch: the world was not running). The teleport
 command and `test query settle` arm it, and so does any jump of more than
-5 m in a tick or a gap, once the test reset ran. There is no engine signal
+5 m in a tick or a gap, once the test reset ran. The teleport command's
+spot is held while the ground streams in, as every far teleport of ours
+is (`Landing.reds`, travel.md "Landing": `landing: our V fell to Z …: put
+back`; the test command's own was `teleport: our V fell to Z under the spot …: put back`). There is no engine signal
 for the streaming's end: a body that stopped falling with the world
 running is the one used (was: the position asked every 1.5 s, then a fixed
 3 s, and 5 s more after a loading screen). Our V's position is set before
@@ -298,11 +340,37 @@ finds with a body (`props breakables`) until a part physics moves falls (`props 
 | `vik-garage` | -1548.46 1237.10 11.52 -148 | the 2.50 sectors: `q101_ws_gar_sob_start`, 9.0 m from `ws_victor_vector_default`, facing `vik-stool` | a host V beyond the 8 m within which its own game starts Viktor's dialogue (research story.md §13.243), in earshot of a conversation at his stool | `pair-listen-vendor`, `pair-listen-guest` (our V) |
 | `misty-counter` | -1544.43 1197.09 15.86 -54 | the 2.50 sectors (`task re:sectors -- nodes`): `q001_ws_jackie_at_misty_counter`, facing `ws_misty_default` (-1543.33 1197.88 15.88, 1.35 m) | Misty's counter; her default dialogue's talk choice is out of reach while she meditates for mq033, 3.9 m off and her back to it (research story.md §13.243); 32 m from Viktor's stool, past the 25 m that cut his subphase | `pair-listen-vendor` (the partner, `AWAY_AT`) |
 | `wilson-counter` | -1445.17 1311.96 119.07 39 | the 2.50 sectors (`task re:sectors -- nodes --grep gunsmith`): `wat_sm_lch_gunsmith_01` (the static marker of Wilson's dialogue), facing `Wat_lch_gunsmith_01_mp` (-1449.99 1317.98 119.13, 7.7 m) | Wilson's counter in H10's mall, 65 m from `h10`: his dialogue (a quest's: research story.md §13.249) refused on a guest | `pair-listen-vendor` (the partner, `WILSON_AT`) |
+| `melee-trainer` | -1430.90 1337.48 119.08 -29 | the 2.51 sectors (`task re:sectors -- nodes --near -1430 1338 40 --grep melee`): 1.4 m in front of `ws_wat_lch_melee_01` (-1430.22 1338.70 119.08, yaw 151), facing it | the Little China melee trainer, his hub's first option his shop ("What've you got on sale?") | `pair-listen-vendor` (the partner, `MELEE_AT`) |
+| `kabuki-barman` | -1172.09 1571.04 23.12 8 | the 2.51 sectors (`nodes --grep kab_foodshop_02`): 1.6 m in front of `wat_kab_foodshop_02_ws_lizzies_barman` (-1172.31 1572.62 23.12, yaw -172; its static marker 0.2 m off), facing it | the Kabuki bar's barman (Lizzie's): "[Sit] Hey." his way in, his shop 21.3 "What can I get here?" second on his hub (research story.md §13.436) | `pair-vendors-apart` (the partner, `BARMAN_AT`) |
+| `kabuki-netrunner` | -1179.05 2039.01 20.15 -61 | the 2.51 sectors (`nodes --grep kab_netrunner_01`): 1.4 m in front of `wat_kab_netrunner_01_ws_idle` (-1177.83 2039.69 20.15, yaw 119), inside `q305_tr_yoko_shop_interior` | the Kabuki netrunner (Yoko, Phantom Liberty): her conversation a quest's (q305), refused; within the 2.5 m of `vendors::kReach` for the guest's notice | `pair-vendors-apart` (the partner, `YOKO_AT`) |
+| `jpn-junk` | -664.93 846.71 19.47 107 | the 2.50 sectors (`nodes --near -668 852 15`): 1.4 m in front of `q105_ws_04c_vendor_shop` (-666.27 846.30 19.47, yaw -73), beside `loading_conditions_ent_wbr_jpn_junk_01` (-666.79 845.88) and 6.5 m from `wbr_sm_jpn_junk_01`; the vendor's own workspot is in a sector the local cache lacks | the Japantown junk shop, his hub's first option his shop ("Got anything interesting?") | `pair-vendors-apart` (the partner, `JUNK_AT`, `ZANE_AWAY_AT`) |
+| `zane-counter` | -1890.10 79.12 7.70 119 | the 2.51 sectors (`nodes --grep cloth_01`): 1.4 m in front of `cct_dtn_cloth_01_ws` (-1891.32 78.44 7.70, yaw -61; `cct_sm_dtn_cloth_01` at z 8.93) | Zane's shop in Jinguji, his hub's first option his shop on either hub ("Wanna buy some expensive clothes.", "Got anything new on offer?") | `pair-vendors-apart` (the partner, `ZANE_AT`) |
+| `vik-out` | -1575.89 1227.24 17.01 -84 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 28.6 m from `loading_conditions_ent_wat_lch_ripperdoc_01` (-1550.20 1238.67 11.52), the street above his clinic | outside Viktor's 25 m; `vik-in` 7.1 m on | `pair-listen-vendor` (`VIK_OUT`) |
+| `vik-in` | -1568.79 1228.01 17.64 -84 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 22.3 m from it | inside his 25 m | `pair-listen-vendor` (`VIK_IN`) |
+| `vik-out-2` | -1525.62 1253.85 18.86 134 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 29.8 m from it, the other side | outside; `vik-in-2` 7.9 m on | `pair-listen-vendor` |
+| `vik-in-2` | -1531.38 1248.38 19.09 134 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 22.5 m from it | inside | `pair-listen-vendor` |
+| `barman-out` | -1151.01 1654.45 22.80 174 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 84.3 m from `loading_conditions_ent_wat_kab_foodshop_02` (-1172.30 1572.89 23.12) | outside the barman's 80 m; `barman-in` 8.0 m on | `pair-vendors-apart` (`BARMAN_OUT`) |
+| `barman-in` | -1151.83 1646.53 22.73 174 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 76.4 m from it | inside his 80 m | `pair-vendors-apart` (`BARMAN_IN`) |
+| `barman-out-2` | -1096.49 1610.00 2.43 91 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 86.9 m from it (a lower level, `generic__stand_vending_machine__use__002`) | outside; `barman-in-2` 11.3 m on | `pair-vendors-apart` |
+| `barman-in-2` | -1107.81 1609.79 2.43 91 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 77.1 m from it | inside | `pair-vendors-apart` |
+| `junk-out` | -610.96 933.88 19.90 136 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 104.2 m from `loading_conditions_ent_wbr_jpn_junk_01` (-666.79 845.88 19.46) | outside the junk shop's 100 m; `junk-in` 8.3 m on | `pair-vendors-apart` (`JUNK_OUT`) |
+| `junk-in` | -616.70 927.93 19.90 136 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 96.1 m from it | inside his 100 m | `pair-vendors-apart` (`JUNK_IN`) |
+| `junk-out-2` | -577.15 792.60 24.94 31 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 104.4 m from it | outside; `junk-in-2` 8.4 m on | `pair-vendors-apart` |
+| `junk-in-2` | -581.47 799.81 24.87 31 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 97.1 m from it | inside | `pair-vendors-apart` |
+| `zane-out` | -1854.91 79.92 6.84 98 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 36.5 m from `cct_dtn_cloth_01_ws` (-1891.32 78.44 7.70) | outside Zane's 30 m, inside his loading entity's 80 m (he spawns as it lands); `zane-in` 11.1 m on | `pair-vendors-apart` (`ZANE_OUT`) |
+| `zane-in` | -1865.86 78.39 7.72 98 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 25.5 m from it | inside his 30 m | `pair-vendors-apart` (`ZANE_IN`) |
+| `zane-out-2` | -1860.55 92.34 7.42 146 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 33.8 m from it | outside; `zane-in-2` 11.5 m on | `pair-vendors-apart` |
+| `zane-in-2` | -1866.93 82.78 7.43 146 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 24.8 m from it | inside | `pair-vendors-apart` |
+| `melee-out` | -1389.72 1298.91 119.09 28 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 56.8 m from `ws_wat_lch_melee_01` (-1430.22 1338.70 119.08), H10's floor | outside the melee trainer's 50 m, inside his loading entity's 100 m; `melee-in` 10.3 m on | `pair-listen-vendor` (`MELEE_OUT`) |
+| `melee-in` | -1394.59 1307.97 119.08 28 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 47.1 m from it | inside his 50 m | `pair-listen-vendor` (`MELEE_IN`) |
+| `melee-out-2` | -1402.11 1293.98 119.08 -14 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 52.8 m from it | outside; `melee-in-2` 9.8 m on | `pair-listen-vendor` |
+| `melee-in-2` | -1399.74 1303.52 119.07 -14 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 46.5 m from it | inside | `pair-listen-vendor` |
 | `h11-basement` | -1390.79 1963.74 -25.02 0 | journal `#lch_01_tr_main_computer_room_001` (gig "Catch a Tyger's Toe"); walkthroughs (Fandom, Fextralife, GameClubz) | Tyger Claws server room, floor -05: 2–4 cameras, a laptop with network access, the lift; hostile unless the gig is done | `breach-guest`, `breach-host`, `comms-network`, `devices-camera`, `devices-camera-friendly` |
 | `arasaka-park` | -209.26 -1454.22 7.60 0 | journal `#q112_mp_truck_drive_inside` ("Drive into Arasaka Industrial Park"); players' reports (perimeter turrets, cameras; hostile, empty after "Gimme Danger") | a turret 33 m off, the police's and off (2026-11-21): enough for the hands scenarios; `turret-host` and `turret-guest` need a sentry within 200 m, not seen yet | `turret-guest`, `turret-hands`, `turret-hands-busy`, `turret-host` |
 | `drake-ave` | -1608.11 1772.70 18.38 0 | `wat_lch_dataterm_02` (tracker) | an avenue with traffic for police pursuit points (the test field found 0); its turret, 27 m off, is the police's | `police-host-cars`, `police-spare-host`, `turret-friendly` |
-| `niwaki-plaza` | -230.49 306.01 29.55 0 | `wbr_hil_dataterm_01`, Gold Niwaki Plaza (tracker) | open plaza ground for `street.pilot` (14 m ahead, 8 m aside) | `pilot-street` |
+| `niwaki-plaza` | -230.49 306.01 29.55 0 | `wbr_hil_dataterm_01`, Gold Niwaki Plaza (tracker) | a plaza, not open ground: a double bench 2 to 4 m north-east of the marker (its sit spots in the sectors), a vendor stall 8 m north | `parity-reach`, `pair-vendors-apart` (our V, `HOST_AT`: 690 m or more from each shop) |
 | `dogtown` | -1811.40 -2326.70 40.50 0 | journal `#mq304_mp_wait_wake_spot` (Phantom Liberty, "Wait for the wake": the plaza by Golden Pacific, Dogtown) | inside Dogtown, at street level (untried: `strand where` says) | `strand-dogtown`, `pair-remote-nest` (`SPOT_FROM`) |
+| `clouds-locker` | -634.33 807.22 129.74 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
 
 Sources: the journal's quest map pins (`journal-quest-data.json`, the RED
 modding wiki's export, as `engine/revive.md` §13.110); the fast-travel
@@ -420,7 +488,10 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   tandem.ini keys, one game start per group (10 groups for 155 scenarios,
   2026-11-21; alphabetical order restarted the game ~75 times, ~90 s
   each); in a group, those that stop the game at their end (`$game stop`:
-  the death screen of `vanish-down`) last; `# runs last` ones after every group.
+  the death screen of `vanish-down`) or spend it (`# spends the game`: a
+  change no test reset puts back, `own-hustle-home`'s applied record;
+  `tools/scenario.sh` forgets the game's build stamp after it, so the
+  next `ensure` restarts it) last; `# runs last` ones after every group.
   `tools/scenario.sh all` runs the same order, by-hand ones included.
 - **A limit** per scenario (`--timeout`, default 900 s: `soak-host` takes
   ~600), signalled to its whole process group (subshells, mock players).
@@ -524,8 +595,10 @@ read):
 | --- | --- |
 | `health [points]` | our V's health, percent (`StatPoolsSystem`, 2 decimals); `points`: in health points; the percent starts the watch `health low` reads |
 | `stamina` | our V's stamina, percent (2 decimals) |
+| `walk X Y Z` | the game's human navmesh walk from our V to there (`CalculatePathOnlyHumanNavmesh`): its points `X Y Z\|X Y Z\|…`, our V's spot first; `none`: no walk. `tools/scenario.sh` `pwalk TO` makes it the pilot's `walk` steps (a stuck walk fails, saying where); its reach is some 25 m (about 63 points, round 141440). `pcross OUT IN…` puts the partner's V at OUT, a few metres outside a side character's gate, and walks it to IN, inside (the next pair when there is no walk; it replaced `pwalk_in TO OUT…`, a walk from past a whole gate, 47 to 113 m: none) |
 | `restrictions` | what blocks our V's menus and phone: `BlockAllMenu N, NoPhone N, phone view V` (stacks; `UI_ComDevice.PhoneVisibility`, 2 forced hidden) |
 | `dilation` | `yes` while time dilation is on in our game (a Sandevistan, a deflect's bullet time), else `no` |
+| `world` | `running`, or `paused`: asked from the frame while our tick stands still (Pause.reds, `command (world paused)`) or the time system paused |
 | `health low` | the lowest our V's health went since the last `health`, read every tick: a hit's dip that regeneration fills within a second (a 10-physical hit is ~1 point through armour) |
 | `item RECORD` | its count in our inventory, every stack (`TransactionSystem`) |
 | `money` | our eddies |
@@ -1479,7 +1552,10 @@ same), then pass on a rerun. Since 2026-11-19:
 - `tools/scenario.sh` deploys first. Scripts and tweaks alone are
   hot-reloaded with RedHotTools (1.3.0-rc.7, MIT, installed on anya
   2026-11-21: `red4ext/plugins/RedHotTools`, its CET mod beside it;
-  `tools/game.sh reload`); a new DLL or role restarts the game. A failure's
+  `tools/game.sh reload`); a new DLL or role restarts the game, and so
+  does a running game whose log's `tandem BUILD loaded` is not the deployed
+  `tandem.dll`'s build (one put there by hand while it ran: `dll_loaded`).
+  A failure's
   evidence is kept under `.cache/scenarios/`.
   After a fresh start the reset runs as `ensure`; it also clears test
   abilities and the revive cooldown.

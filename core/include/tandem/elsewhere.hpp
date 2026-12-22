@@ -16,19 +16,39 @@
 // where the world began even with no jump. Back from the world (its place
 // ends), the body follows V again as soon as V is near the anchor or jumps
 // (the teleport back), or kReturnUs after the end at the latest.
+//
+// A teleport's kTeleportUs are counted on the samples' clock, but a sample
+// comes only with a script tick, and a loading screen stops those: the body
+// is let go at the first sample past them, so a teleport behind a loading
+// screen holds it for kTeleportUs plus what is left of the screen (7 s for a
+// 5 s screen, 12 s for a join's arrival: pair-listen-vendor, 2026-12-21).
+// Meant: nothing is sent of our V behind the screen, and the hold ends on a
+// sample of where V stands.
+//
+// On its way (OnItsWay): from a move of ours that begins before any sample
+// shows it (Arriving: a fast travel, a teleport of ours) until the body is
+// back, so where our V is said to stand never lags the move. Where it stands
+// for what starts now (Here: a side character's conversation, judged as its
+// node is met, openworld::ConversationLeadOf) is the move's destination from
+// the moment it is said, then each sample's place.
 
 #include "tandem/protocol.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace tandem::elsewhere {
 inline constexpr float kJumpMetres = 50.f;
 inline constexpr std::uint64_t kTeleportUs = 3'000'000;
 inline constexpr std::uint64_t kLateWorldUs = 4'000'000;
 inline constexpr std::uint64_t kReturnUs = 3'000'000;
+// A sample this close to a move's destination shows the move done (a
+// landing's guard may put V a few metres off its spot: Landing.reds).
+inline constexpr float kLandedMetres = 10.f;
 // How far back our own poses are kept (the pose of the body as it was left).
 inline constexpr std::uint64_t kPoseHistoryUs = 5'000'000;
 
@@ -89,6 +109,23 @@ public:
   const proto::Elsewhere &State() const { return m_state; }
   // The body is held, an unexplained teleport included.
   bool Holding() const { return m_moved; }
+  // A move of ours begins at `nowUs` (the samples' clock), the jump not seen
+  // yet: on its way until a sample shows it (the body held then), a sample
+  // shows our V within kLandedMetres of `to`, or kTeleportUs of samples pass
+  // without either (a short move). `to`: where the move puts our V, when it
+  // knows (a teleport's spot; not a fast travel to a point's node).
+  void Arriving(std::uint64_t nowUs, std::optional<proto::Vec3> to = std::nullopt);
+  // On its way: a move of ours begun, or a jump in the city whose body is
+  // held where it was (another world's hold is where V's body really is).
+  bool OnItsWay() const;
+  // Where our V stands for what starts at this moment, never where it was
+  // before a move: the destination of a move of ours from the moment it is
+  // said (Arriving), before the teleport and before any sample shows it;
+  // else the last sample's place (the engine's, each script tick: from the
+  // jump's sample on, where V landed, behind a loading screen too). Not
+  // known (nullopt) while a move of ours to a place not said (a fast
+  // travel's node) has not shown in a sample yet, and before any sample.
+  std::optional<proto::Vec3> Here() const;
   void Reset() { *this = {}; }
 
 private:
@@ -106,7 +143,9 @@ private:
   std::optional<std::pair<std::uint64_t, Kept>> m_lastJump; // when, and V just before it
   bool m_moved{}, m_confirmed{};
   std::uint64_t m_movedAtUs{}, m_endedAtUs{};
-  proto::Place m_place{}; // as told (kept on the way back)
+  std::optional<std::uint64_t> m_arrivingAtUs; // a move of ours begun, not seen yet
+  std::optional<proto::Vec3> m_arrivingTo;     // and where it goes, when said
+  proto::Place m_place{};                      // as told (kept on the way back)
   Kept m_anchor;
   proto::Elsewhere m_state;
 };

@@ -278,6 +278,16 @@ public native class TandemStory extends IScriptable {
   public static native func OwnFacts(id: String) -> array<String>;
   public static native func OwnPinPath(id: String) -> String;
   public static native func OwnQuestPath(id: String) -> String;
+  // The gigs done apart that stand in this world (catalogue ids): their own
+  // quest phases refused from now on (how many; -1 the hook cannot: a
+  // fallback, as a gig with no phase known).
+  public static native func OwnGigsApart(ids: array<String>) -> Int32;
+  // The gigs a save's ledger words have made to stand in its world (their
+  // journal quest hashes).
+  public static native func OwnStandingGigs(words: array<Uint64>) -> array<Uint32>;
+  // (test) Every gig with a phase in the catalogue; the hook's line.
+  public static native func OwnGigIds() -> array<String>;
+  public static native func OwnGigsReport() -> String;
   public static native func SendEffect(effect: TweakDBID, applied: Bool) -> Void;
   public static native func SendRestrictions(effects: array<TweakDBID>) -> Bool;
   // Quest prefabs (docs/architecture/story.md, "Quest prefabs"), once a
@@ -302,6 +312,11 @@ public native class TandemStory extends IScriptable {
   // its quest options closed on our game (engine/conversations.cpp), every
   // few seconds until each is; how many scenes are (-1: unavailable).
   public static native func KeepConversations() -> Int32;
+  // A vendor of our own world beside our V (its entity hash, 0 for none) and
+  // its shop's record: whether to tell our V that its conversation was
+  // refused here, a quest's (core conversations::TellRefusedShop: once per
+  // visit).
+  public static native func TellRefusedShop(entity: Uint64, vendor: TweakDBID) -> Bool;
   public static native func ActivitiesSend(markers: array<Uint32>, phases: array<Int32>) -> Int32;
   public static native func ActivitiesSteps(grouped: Bool, markers: array<Uint32>, phases: array<Int32>, tracked: array<Bool>) -> array<TandemActivityStep>;
   public static native func ActivitiesLift() -> array<TandemActivityStep>;
@@ -413,6 +428,10 @@ public native class TandemStory extends IScriptable {
   public static native func ScenePlaceOf(prop: Uint32) -> TandemScenePlace;
   public static native func ScenePropGrip(key: Uint64, hand: Vector4, handTurn: Quaternion, item: Vector4, itemTurn: Quaternion) -> Bool;
   public static native func SceneGripLocal(prop: Uint32, hand: Vector4, handTurn: Quaternion, item: Vector4, itemTurn: Quaternion, local: Vector4, localTurn: Quaternion) -> TandemSceneGrip;
+  // Guest: a grip set, checked (core scene::GripCheck): 0 it sits, 1 set it
+  // again (undone: another item, or its local transform put back), 2 read
+  // again next tick, 3 the item's own grip stays.
+  public static native func SceneGripCheck(off: Float, sameItem: Bool, set: Vector4, setTurn: Quaternion, local: Vector4, localTurn: Quaternion, setsLeft: Int32, checksLeft: Int32) -> Int32;
   public static native func SceneLookNow() -> TandemSceneLook;
   public static native func SceneSection() -> Uint64;
   public static native func SceneSectionSeconds() -> Float;
@@ -454,6 +473,22 @@ public native class TandemStory extends IScriptable {
   // 1 at the staged scene's edge, 2 watching from the loading screen's end.
   public static native func ArrivalSpot(hostX: Float, hostY: Float, hostZ: Float, hostYaw: Float, hostTier: Int32, hostMoment: Bool, hostWatch: Bool) -> Vector4;
   public static native func ArrivalKind() -> Int32;
+  // A teleport of ours held until its ground is there (landing::Guard,
+  // Landing.reds): started with our V's spot, `hold` (it stands on
+  // something) and the partner beside which (`partner`: PX PY PZ); each
+  // tick the act (0 none, 1 hold: put back, 2 a long fall: put back, 3
+  // lost, 4 stood after a hold, 5 put on the partner's feet), our V and the partner now (its placement);
+  // where to put back, how many holds and long falls so far.
+  public static native func LandingStart(x: Float, y: Float, z: Float, hold: Bool, partner: Bool, px: Float, py: Float, pz: Float, now: Float) -> Void;
+  public static native func LandingStep(x: Float, y: Float, z: Float, partner: Bool, px: Float, py: Float, pz: Float, placement: Int32, now: Float) -> Int32;
+  public static native func LandingTarget() -> Vector4;
+  public static native func LandingHolds() -> Int32;
+  public static native func LandingBacks() -> Int32;
+  // A partner placed so (movement::Placement) stands on something.
+  public static native func LandingStands(placement: Int32) -> Bool;
+  // Before a teleport beside a partner: to its feet, nothing traced under
+  // the spot behind it `metres` from our V (landing::ToFeet).
+  public static native func LandingToFeet(metres: Float, groundBehind: Bool, partnerStands: Bool) -> Bool;
   public static native func KeepOut(x: Float, y: Float, z: Float, radius: Float, maxStep: Float) -> Vector4;
   public static native func ActorSource(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func SceneRigs() -> Bool;
@@ -462,10 +497,14 @@ public native class TandemStory extends IScriptable {
   public static native func FaceBind(npc: Uint32, entity: ref<Entity>) -> Void;
   // A V's line on its puppet: the line's own lipsync clip on its face
   // (listen: a line of the player's listen-in scene, else the host's
-  // scene; body 1 female, 2 male; seek: seconds into the line; the voice
+  // scene; voice 1 female, 2 male: the speaker's voice tone,
+  // TandemNative.RemoteVoice; seek: seconds into the line; the voice
   // language, as /language VoiceOver says it). Off or not found: v lipsync.
-  public static native func LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, body: Int32, seek: Float, voiceLanguage: String) -> Void;
+  public static native func LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, voice: Int32, seek: Float, voiceLanguage: String) -> Void;
   public static native func LipsyncStop(speaker: EntityID, line: Uint64) -> Void;
+  // A V's line of the host's scene replay has a clip to look for (its
+  // SceneLine flags: lipsync::HasClip; a bark has none, said as nothing).
+  public static native func LipsyncHasClip(flags: Int32) -> Bool;
   public static native func ActorBind(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func ActorsClear() -> Void;
   public static native func SceneReport() -> String;
@@ -556,6 +595,10 @@ public native class TandemStory extends IScriptable {
   // player: a moment's always, a quest's unless our story is frozen
   // (story::JoinHeldBy).
   public static native func JoinHeldBy(reason: String, storyFrozen: Bool) -> Bool;
+  // A move of our V with a screen over our world: 0 go, 1 wait, 2 close
+  // the screen first, 3 give back a shop's stop left and go, 4 go over a
+  // screen that refused its close (story::MoveOverScreen; Screens.reds).
+  public static native func MoveOverScreen(menu: Bool, stopLeft: Bool, urgent: Bool, closing: Float) -> Int32;
   // The game's point-of-no-return prompt was shown (from any thread: one
   // flag); (test) as if our quest system had run its point-of-no-return
   // checkpoint (the real one is seen by the plugin's quest node hook, a
@@ -566,11 +609,20 @@ public native class TandemStory extends IScriptable {
   public static native func NoteNoReturnCheckpoint() -> Void;
   public static native func TellNoReturn(host: Bool, inSession: Bool) -> Bool;
   public static native func NoReturnScenes() -> String;
-  // The journal's put-back (-1: not in our game; PutBackTo -1: as it was).
+  // The journal's put-back (-1: not in our game).
   public static native func SameState(now: Int32, before: Int32) -> Bool;
-  public static native func PutBackTo(now: Int32, before: Int32) -> Int32;
-  public static native func ThroughActive(want: Int32, now: Int32) -> Bool;
   public static native func AnotherPass(changed: Int32, passes: Int32) -> Bool;
+  // The put-back's phases (1 Active, 2 Inactive, 3 Succeeded or Failed,
+  // deepest first): the state to set in one (-1: none); what else a change
+  // moves (1 ancestors, 2 Active descendants, 4 a choice group's choices, 8
+  // a choice's siblings; choice: 1 a phone choice group, 2 a phone choice).
+  public static native func PutBackStep(phase: Int32, now: Int32, before: Int32) -> Int32;
+  public static native func PutBackPhases() -> Int32;
+  // One journal entry set alone, no climb, no end (engine/journal.cpp; 1
+  // set, 0 refused, -1 not done), and whether the engine allows it here.
+  public static native func SetEntryAlone(journal: ref<JournalManager>, entry: ref<JournalEntry>, state: Int32, notify: Int32) -> Int32;
+  public static native func SetsAlone() -> Bool;
+  public static native func MovesOnSet(want: Int32, now: Int32, choice: Int32) -> Int32;
   // What of the host's story is left over: 1, 16 (core/progress.hpp).
   public static native func LeftOver(saveLocked: Bool, frozen: Bool, touched: Int32, ownTracked: Bool, items: Int32, holdCombat: Bool, holdGod: Bool, effects: Int32) -> Int32;
   // A reward a moment ago (10 s); our own story's checked against the ledger.

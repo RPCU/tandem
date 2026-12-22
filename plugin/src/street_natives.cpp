@@ -122,10 +122,14 @@ struct TandemStreet : Red::IScriptable {
   static bool IsStreetSeat(std::uint32_t owner) { return proto::IsTrafficSeat(owner); }
   static std::uint32_t CarOfSeat(std::uint32_t owner) { return proto::TrafficOfSeat(owner); }
 
-  // Area owner: a world vehicle we share from now on.
+  // Area owner: a world vehicle we share from now on. `racer`: a racer of
+  // ours or a car our V drives remotely, announced wherever it is
+  // (traffic::AnnouncedAnywhere).
   static void SendSpawn(std::uint32_t id, Red::TweakDBID record, Red::CName appearance,
                         Red::EntityID entity, Red::Vector4 position, Red::Quaternion orientation,
-                        std::int32_t flags) {
+                        std::int32_t flags, bool racer) {
+    if (racer)
+      Runtime::Get().MarkRacerSpawn(id);
     Runtime::Get().SubmitStreet(proto::TrafficSpawn{
         .id = id,
         .record = record.value,
@@ -436,6 +440,17 @@ struct TandemTrafficRules : Red::IScriptable {
                              std::int32_t flags) {
     return traffic::LeavesOneSided(body, away, owns, seated, taken, flags);
   }
+  static bool Paired(bool owns, float apart, bool claimed) {
+    return traffic::Paired(owns, apart, claimed);
+  }
+  static std::int32_t StreamedHeir(Red::DynArray<float> distances) {
+    const std::vector<float> d(distances.begin(), distances.end());
+    return traffic::StreamedHeir(d);
+  }
+  static bool AdoptsOwn(float apart, bool claimed, bool parked) {
+    return traffic::AdoptsOwn(apart, claimed, parked);
+  }
+  static float PairMetres() { return traffic::kPairMetres; }
   static std::int32_t OursStep(bool body, bool away, bool taken, float nearest, float reach) {
     return static_cast<std::int32_t>(traffic::OursStep(body, away, taken, nearest, reach));
   }
@@ -444,6 +459,10 @@ struct TandemTrafficRules : Red::IScriptable {
   }
   static bool RacerOurs(bool held, bool away, bool racing, bool remote) {
     return traffic::RacerOurs(held, away, racing, remote);
+  }
+  static bool UnitAboard(std::int32_t flags) { return traffic::UnitAboard(flags); }
+  static bool AnnouncedAnywhere(std::int32_t flags, bool racer) {
+    return traffic::AnnouncedAnywhere(flags, racer);
   }
   static std::int32_t PlaceStep(float distance, bool racer, std::int32_t count, bool waiting,
                                 float waitingNear) {
@@ -591,14 +610,20 @@ struct TandemTrafficRules : Red::IScriptable {
     return {o.x, o.y, o.z, 1.f};
   }
   static std::int32_t RoadblockPick(Red::Vector4 at, Red::Vector4 forward, Red::Vector4 origin,
-                                    Red::DynArray<Red::Vector4> points, float ahead) {
+                                    Red::DynArray<Red::Vector4> points, float ahead, float turn) {
     std::vector<proto::Vec3> spots;
     spots.reserve(points.size());
     for (const auto &point : points)
       spots.push_back(Flat(point));
-    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, ahead);
+    return traffic::RoadblockPick(Flat(at), Flat(forward), Flat(origin), spots, ahead, turn);
+  }
+  static float RoadblockTurn(Red::Vector4 before, Red::Vector4 now, float seconds) {
+    return traffic::RoadblockTurn(Flat(before), Flat(now), seconds);
   }
   static float RoadblockRetry() { return traffic::kRoadblockRetry; }
+  static bool RoadblockFallback(std::int32_t missedRounds) {
+    return traffic::RoadblockFallback(missedRounds);
+  }
   static float RoadblockRingMin(float ahead) { return traffic::RoadblockRingMin(ahead); }
   static float RoadblockRingMax(float ahead) { return traffic::RoadblockRingMax(ahead); }
   static Red::Vector4 RoadblockAcross(Red::Vector4 forward) {
@@ -715,9 +740,15 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(AsksRiders);
   RTTI_METHOD(RiderInterval);
   RTTI_METHOD(LeavesOneSided);
+  RTTI_METHOD(Paired);
+  RTTI_METHOD(AdoptsOwn);
+  RTTI_METHOD(StreamedHeir);
+  RTTI_METHOD(PairMetres);
   RTTI_METHOD(OursStep);
   RTTI_METHOD(HoldAsked);
   RTTI_METHOD(RacerOurs);
+  RTTI_METHOD(UnitAboard);
+  RTTI_METHOD(AnnouncedAnywhere);
   RTTI_METHOD(PlaceStep);
   RTTI_METHOD(Swappable);
   RTTI_METHOD(Farther);
@@ -763,9 +794,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(RoadblockAhead);
   RTTI_METHOD(RoadblockOrigin);
   RTTI_METHOD(RoadblockPick);
+  RTTI_METHOD(RoadblockTurn);
   RTTI_METHOD(RoadblockAcross);
   RTTI_METHOD(RoadblockLeft);
   RTTI_METHOD(RoadblockRetry);
+  RTTI_METHOD(RoadblockFallback);
   RTTI_METHOD(RoadblockRingMin);
   RTTI_METHOD(RoadblockRingMax);
 });

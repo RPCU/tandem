@@ -40,6 +40,9 @@ void RemoveQuestFreeze(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
 // the guest's quests are never frozen). "quest routers": the node classes a
 // router's graph may hold (story::kGatingNodes) and the graphs' fields, by
 // RTTI (off: no phase is a router, what one starts waits as the story's).
+// "vendor pins": the journal nodes' path fields, by RTTI (off: a side
+// character's journal node is held whatever it names, a vendor's service
+// point pin too).
 // "story no return": the checkpoint class's pointOfNoReturn flag, by RTTI,
 // and scnQuestNode's questNode field for the scene node hook (off:
 // TakeNoReturnCheckpoint answers null, or never "a scene's").
@@ -97,6 +100,20 @@ std::string QuestFreezeReport();
 bool PassWorldToggles(bool on);
 // How many such nodes ran through the freeze so far.
 std::uint64_t WorldTogglesPassed();
+// Game thread. The gigs done apart that stand in this world (catalogue ids,
+// own::ApartGigs; progression.md, "The graph position"): from now on, in or
+// out of a session, the hook refuses their own phases (their scene is never
+// set again). Replaces the last. `on` false: the hook is not in or its
+// layouts differ (nothing is refused); `unknown`: the ids with no phase in
+// the catalogue (left running); `gigs`: how many have phases refused.
+struct ApartGigsSet {
+  bool on{};
+  std::vector<std::string> unknown;
+  std::size_t gigs{};
+};
+ApartGigsSet SetApartGigs(const std::vector<std::string> &ids);
+// One line: how many stand here, roots met, phases and nodes refused.
+std::string ApartGigsReport();
 // At plugin load, with the quest node hook: hook scnQuestNode's run of its
 // embedded quest node (research story.md §13.405), where a scene runs its
 // own nodes past ExecuteNode (§13.240), after comparing its code with 2.51's.

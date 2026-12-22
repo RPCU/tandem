@@ -86,6 +86,30 @@ public abstract class VmStubsTraffic {
     return !away && !owns && body && !seated && !taken && (flags & 1) != 0;
   }
 
+  public static func TandemTrafficRules_Paired(owns: Bool, apart: Float, claimed: Bool) -> Bool {
+    return !owns && !claimed && apart >= 0.0 && apart <= 2.5;
+  }
+
+  public static func TandemTrafficRules_AdoptsOwn(apart: Float, claimed: Bool, parked: Bool) -> Bool {
+    return parked && !claimed && apart >= 0.0 && apart <= 2.5;
+  }
+
+  public static func TandemTrafficRules_StreamedHeir(distances: array<Float>) -> Int32 {
+    let best = -1;
+    let i = 0;
+    while i < ArraySize(distances) {
+      if distances[i] >= 0.0 && distances[i] <= 80.0 && (best < 0 || distances[i] < distances[best]) {
+        best = i;
+      }
+      i += 1;
+    }
+    return best;
+  }
+
+  public static func TandemTrafficRules_PairMetres() -> Float {
+    return 2.5;
+  }
+
   public static func TandemTrafficRules_OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32 {
     if !body || away || taken || nearest > reach {
       return 0;
@@ -99,6 +123,14 @@ public abstract class VmStubsTraffic {
 
   public static func TandemTrafficRules_RacerOurs(held: Bool, away: Bool, racing: Bool, remote: Bool) -> Bool {
     return !held && !away && (racing || remote);
+  }
+
+  public static func TandemTrafficRules_AnnouncedAnywhere(flags: Int32, racer: Bool) -> Bool {
+    return racer || (flags & 2) != 0 && (flags & 5) == 0;
+  }
+
+  public static func TandemTrafficRules_UnitAboard(flags: Int32) -> Bool {
+    return (flags & 2) != 0 && (flags & 5) == 0;
   }
 
   public static func TandemTrafficRules_MayAnnounce(owns: Bool, racer: Bool, held: Bool, away: Bool, known: Bool) -> Bool {
@@ -307,7 +339,7 @@ public abstract class VmStubsTraffic {
     return new Quaternion(0.0, 0.0, 0.0, 1.0);
   }
 
-  public static func TandemStreet_SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32) -> Void {
+  public static func TandemStreet_SendSpawn(id: Uint32, record: TweakDBID, appearance: CName, entity: EntityID, position: Vector4, orientation: Quaternion, flags: Int32, racer: Bool) -> Void {
     VmTraffic.Said(s"spawn \(id)");
   }
 

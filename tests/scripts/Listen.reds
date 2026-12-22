@@ -6,9 +6,11 @@
 // The natives the listener asks, as core answers them (listen::Hears: the
 // voice within 40 m, the subtitle within 20 m).
 public abstract class VmStubsListen {
-  // No voice tone said: each V's line in its body's recording.
-  public static func TandemNative_RemoteVoice(player: Uint32) -> Int32 {
-    return 0;
+  // A V's voice tone as its look says it ("voice tone", 0: no look heard),
+  // else its body in the session (lipsync::SpeakingVoice).
+  public static func TandemNative_RemoteVoice(player: Uint32, body: Int32) -> Int32 {
+    let tone = TandemVmGetInt("voice tone");
+    return tone == 1 || tone == 2 ? tone : (body == 1 || body == 2 ? body : 0);
   }
 
   public static func TandemStory_ListenHears(metres: Float) -> Int32 {
@@ -23,13 +25,17 @@ public abstract class VmStubsListen {
     return id;
   }
 
+  // The recording a V's line plays in: the voice it was given.
   public static func TandemStory_VoiceGender(event: ref<IScriptable>, body: Int32) -> Bool {
+    TandemVmSetInt("voice gender", body);
     return false;
   }
 
-  // A V's line on its puppet's face: the plugin's (engine/lipsync.cpp).
-  public static func TandemStory_LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, body: Int32, seek: Float, voiceLanguage: String) -> Void {
+  // A V's line on its puppet's face: the plugin's (engine/lipsync.cpp), and
+  // the voice whose clip it tries first.
+  public static func TandemStory_LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, voice: Int32, seek: Float, voiceLanguage: String) -> Void {
     TandemVmSetInt("lipsyncs", TandemVmGetInt("lipsyncs") + 1);
+    TandemVmSetInt("lipsync voice", voice);
   }
 
   public static func TandemStory_LipsyncStop(speaker: EntityID, line: Uint64) -> Void {
@@ -115,6 +121,7 @@ public class TandemVmTestListen {
     TandemVmSetInt("fallbacks", 0);
     TandemVmSetInt("lipsyncs", 0);
     TandemVmSetInt("lipsync stops", 0);
+    TandemVmSetInt("voice tone", 0);
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let puppet = VmScene.Npc(7002ul, t"Character.Puppet", new Vector4(0.0, 10.0, 0.0, 1.0));
     let story = new VmListenStory();
@@ -166,5 +173,38 @@ public class TandemVmTestListen {
     TandemVmEqualStr(listen.Report(), "listen: ours play 0 (0 bodies, 0 faces read); listening to 0 conversation(s), 0 actor(s), 0 voice(s)", "nothing stays");
     TandemVmAssert(ArraySize(story.vmDialogue.vmHidden) >= 2, "its subtitles hidden");
     TandemVmAssert(TandemVmGetInt("lipsync stops") >= 2, "its lines' clips stopped with their voices");
+  }
+  // Alan's V has a male body and speaks with the female voice (its look's
+  // voice tone, protocol 55): its line plays in her recording and its
+  // mouth tries her clip first, not its body's.
+  public static func TestVoiceToneNotBody() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("lipsyncs", 0);
+    TandemVmSetInt("voice gender", 0);
+    TandemVmSetInt("lipsync voice", 0);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let puppet = VmScene.Npc(7002ul, t"Character.Puppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let story = new VmListenStory();
+    story.vmPuppet = puppet;
+    story.vmDialogue = new VmListenDialogue();
+    let listen = new TandemListen();
+    listen.VmTestStart(story);
+    listen.OnEvent(TandemVmTestListen.Event(70, 8, 81ul, 0.0, ""));
+
+    // No look heard (and no body known here): neither voice forced.
+    TandemVmSetInt("voice tone", 0);
+    listen.OnEvent(TandemVmTestListen.Event(75, 8, 97ul, 0.0, "A beer."));
+    TandemVmEqualInt(TandemVmGetInt("lipsyncs"), 1, "its line on its face");
+    TandemVmEqualInt(TandemVmGetInt("lipsync voice"), 0, "no voice known: the plugin's own pick");
+
+    // Its look says the female voice: her recording, her clip.
+    TandemVmSetInt("voice tone", 1);
+    listen.OnEvent(TandemVmTestListen.Event(75, 8, 98ul, 0.0, "Thanks."));
+    TandemVmEqualInt(TandemVmGetInt("lipsyncs"), 2, "its second line on its face");
+    TandemVmEqualInt(TandemVmGetInt("voice gender"), 1, "its line in the female recording");
+    TandemVmEqualInt(TandemVmGetInt("lipsync voice"), 1, "its mouth follows the female clip");
+
+    listen.OnEvent(TandemVmTestListen.Event(72, 0, 0ul, 0.0, ""));
+    TandemVmSetInt("voice tone", 0);
   }
 }

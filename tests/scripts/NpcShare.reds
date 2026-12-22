@@ -160,6 +160,22 @@ public abstract class VmStubsNpcShare {
     return dead && distance < 120.0;
   }
 
+  // npcs::KillerOf, as core has it.
+  public static func TandemNpcRules_KillerOf(named: Uint32, namedOurV: Bool, you: Uint32, guestBy: Uint32, guestAgo: Float, ownAgo: Float) -> Uint32 {
+    let own = ownAgo >= 0.0;
+    let guestLast = guestBy != 0u && guestAgo < 8.0 && (!own || guestAgo < ownAgo);
+    if namedOurV {
+      return guestLast ? guestBy : you;
+    }
+    if named != 0u {
+      return named;
+    }
+    if guestLast {
+      return guestBy;
+    }
+    return own && ownAgo < 8.0 ? you : 0u;
+  }
+
   public static func TandemNpcRules_NearRange() -> Float {
     return 35.0;
   }

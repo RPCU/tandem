@@ -16,10 +16,13 @@
 //   the game reads (a district's bugfixing and community phases, a fixer's
 //   loop: the catalogue, core/src/own_catalog.inc), its journal quest
 //   Succeeded (JournalManager), its pin CompletedPhase (the engine's own
-//   setter, the system's saved state). Its graph's position is not set (no
-//   script call moves a quest phase): its scene can play again where it
-//   waits, and the rewards our own world paid for it are held back there
-//   (Holds, from the reward hook: read only).
+//   setter, the system's saved state). A gig's graph position is not set
+//   (no script call moves a quest phase): its own phases are refused by the
+//   quest node hook from then on, in this world, at every load
+//   (SendApart; at each attach Story.reds TellGigsApart; core
+//   own::ApartGigs): its scene is not set again where it waits. An activity's scene can play again; the rewards our own world
+//   paid for it are held back there (Holds, from the reward hook: read
+//   only).
 // Names checked against the 2.50 scripts (final.reds): QuestsSystem
 // GetFactStr/SetFactStr (:46540), JournalManager GetEntryByString (:196683),
 // GetEntryHash (:196695), ChangeEntryStateByHash (:196714), JournalEntry
@@ -43,6 +46,11 @@ public class TandemOwnContent {
   // path hash.
   private let m_pins: array<ref<IMappin>>;
   private let m_markers: array<Uint32>;
+  // The gigs done apart that stand here to tell the quest node hook again
+  // (one more stands, the record's ledger came: the attach told the save's,
+  // Story.reds TellGigsApart); a test's set holds instead.
+  private let m_apartDue: Bool;
+  private let m_apartTest: Bool;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -51,6 +59,9 @@ public class TandemOwnContent {
 
   // The story's tick: at home (solo) the pass, a guest playing its watch.
   public func StoryTick(now: Float, solo: Bool, guest: Bool, apart: Bool) -> Void {
+    if this.m_apartDue && !this.m_apartTest {
+      this.SendApart();
+    }
     if solo {
       this.Home(now);
     } else if guest {
@@ -138,6 +149,7 @@ public class TandemOwnContent {
   // A ledger came (a load, the trip home): looked at again.
   public func Again() -> Void {
     this.m_settled = false;
+    this.m_apartDue = true;
     this.m_tries = 0;
     this.m_next = 0.0;
   }
@@ -184,6 +196,9 @@ public class TandemOwnContent {
     let pin = this.SetPin(mappin, this.NameOf(id, key));
     TandemStory.OwnApplied(key);
     this.m_story.PersistLedger();
+    if gig {
+      this.m_apartDue = true;
+    }
     if facts > 0 || quest || pin {
       ArrayPush(this.m_appliedKeys, key);
       ArrayPush(this.m_appliedAt, now);
@@ -193,6 +208,30 @@ public class TandemOwnContent {
       TandemDegraded.Fallback("own content partly done", s"\(this.NameOf(id, key)): not in the catalogue, its pin only");
     }
     return true;
+  }
+
+  // The gigs done apart that stand in this world (the ledger's: made to
+  // stand here), by their journal id, to the quest node hook: their own
+  // phases never run here again (TandemStory.OwnGigsApart, which says what
+  // it cannot). Once the journal answers.
+  private func SendApart() -> Void {
+    if !IsDefined(this.m_story.JournalOf()) {
+      return;
+    }
+    let ids: array<String>;
+    let keys = TandemStory.OwnKeys();
+    for key in keys {
+      let state = TandemStory.OwnStateOf(key);
+      let id = (state & 10) == 10 ? this.IdOf(key) : "";
+      if StrLen(id) > 0 {
+        ArrayPush(ids, id);
+      }
+    }
+    let refused = TandemStory.OwnGigsApart(ids);
+    this.m_apartDue = false;
+    if ArraySize(ids) > 0 {
+      TandemNative.Log(s"own: \(ArraySize(ids)) gig(s) done apart stand here: \(refused) with their quest phases refused");
+    }
   }
 
   // The journal id of a noted piece's entry (its pin's, a gig's quest's;
@@ -312,9 +351,19 @@ public class TandemOwnContent {
   // activity finished as its own phase finishes it (its pin done the
   // engine's way, its facts, a reward), for the watch's next check to see
   // as ours. `story own reward`: the test's reward again (the guard).
+  // `story own apart all`: every gig of the catalogue told to the hook as
+  // done apart (own-gig-home); `story own apart off`: the ledger's again.
   // script logic: a test command's dispatch, no rule.
   public func Command(what: String) -> Void {
-    if StrBeginsWith(what, " finish ") {
+    if Equals(what, " apart all") {
+      this.m_apartTest = true;
+      let all = TandemStory.OwnGigIds();
+      TandemNative.Log(s"own: test: \(TandemStory.OwnGigsApart(all)) of \(ArraySize(all)) gig(s) told as done apart");
+    } else if Equals(what, " apart off") {
+      this.m_apartTest = false;
+      this.m_apartDue = true;
+      TandemNative.Log("own: test: the ledger's gigs done apart again");
+    } else if StrBeginsWith(what, " finish ") {
       this.Finish(Cast<Uint32>(StringToUint64(StrAfterFirst(what, " finish "))));
     } else if Equals(what, " reward") {
       this.GiveTestReward();
@@ -325,7 +374,7 @@ public class TandemOwnContent {
         let state = TandemStory.OwnStateOf(key);
         TandemNative.Log(s"own: \(key) \(this.NameOf(this.IdOf(key), key)) gig \((state & 2) != 0) quest done \((state & 4) != 0) stands at home \((state & 8) != 0)");
       }
-      TandemNative.Log(s"own: \(ArraySize(keys)) piece(s) of our own content in the ledger");
+      TandemNative.Log(s"own: \(ArraySize(keys)) piece(s) of our own content in the ledger; \(TandemStory.OwnGigsReport())");
     }
   }
 

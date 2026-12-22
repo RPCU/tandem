@@ -73,6 +73,9 @@ public class TandemOutcomes {
   private let m_haveOwn: Bool;
   // Guest: a host wound being put on a proxy (not to be suppressed).
   private let m_replaying: Bool;
+  // Proxies (session NPC ids) with an owner's cut their body has not had
+  // yet (ShowWounds).
+  private let m_woundsWaiting: array<Uint32>;
   // Host: one-punch slow motions on their way to our V for guests' punches
   // (Relic), until when.
   private let m_slowMoDrops: Int32;
@@ -127,7 +130,7 @@ public class TandemOutcomes {
           this.TakeStrike(event, npcs);
           break;
         case 2:
-          this.Wound(event, you, npcs);
+          this.Wound(event, you, npcs, now);
           break;
         case 3:
           npcs.SetPoise(event.npc, event.poise);
@@ -198,6 +201,9 @@ public class TandemOutcomes {
         default:
           break;
       }
+    }
+    if ArraySize(this.m_woundsWaiting) > 0 {
+      this.ShowWaitingWounds(now, npcs);
     }
   }
 
@@ -812,13 +818,7 @@ public class TandemOutcomes {
             by = hitter.IsPlayer() ? system.You() : system.PlayerOfPuppet(hitter.GetEntityID());
           }
         }
-        let index = TandemOutcomes.PartIndex(part);
-        if index >= 0 {
-          TandemFight.SendWound(npc, by, index, TandemOutcomes.WoundIndex(wound), at);
-          TandemNative.Log(s"outcomes: \(npc) loses part \(index) (wound \(TandemOutcomes.WoundIndex(wound)), player \(by)'s hit)");
-        } else {
-          TandemNative.Log(s"outcomes: \(npc) loses parts \(EnumInt(part)) (not one limb: not sent)");
-        }
+        this.SendCut(npc, by, part, wound, at);
       }
       return true;
     }
@@ -826,27 +826,167 @@ public class TandemOutcomes {
     return this.m_replaying || !IsDefined(own) || !own.IsProxyEntity(obj.GetEntityID());
   }
 
-  private func Wound(event: TandemFightEvent, you: Uint32, npcs: ref<TandemNpcs>) -> Void {
-    let proxy = npcs.ProxyBody(npcs.AnyProxy(event.npc)) as GameObject;
-    if !IsDefined(proxy) {
+  // Host (an NPC's owner): its cut to the games that show it, one
+  // NpcWound per limb. gameDismBodyPart is a mask of the ragdoll's bodies
+  // (physicsRagdollBodyPartE: HEAD 1, LEFT_ARM 14 its upper arm, forearm
+  // and hand, ... BODY 8192; RED4ext.SDK DismBodyPart.hpp): vanilla asks
+  // for one whole limb at a time; any other mask goes as the whole limbs
+  // in it, and what is left of it (part of a limb) as a fallback.
+  private func SendCut(npc: Uint32, by: Uint32, part: gameDismBodyPart, wound: gameDismWoundType, at: Vector4) -> Void {
+    let index = TandemOutcomes.PartIndex(part);
+    if index >= 0 {
+      TandemFight.SendWound(npc, by, index, TandemOutcomes.WoundIndex(wound), at);
+      TandemNative.Log(s"outcomes: \(npc) loses part \(index) (wound \(TandemOutcomes.WoundIndex(wound)), player \(by)'s hit)");
       return;
     }
-    let part = TandemOutcomes.PartOf(event.part);
-    let wound = TandemOutcomes.WoundOf(event.shape);
-    let at = Vector4(event.x, event.y, event.z, 1.0);
-    if event.player == you {
-      // Our hit: the game's own request (its sound, our on-dismember perk).
-      this.m_replaying = true;
-      DismembermentComponent.RequestDismemberment(proxy, part, wound, at);
-      this.m_replaying = false;
-    } else {
-      let cut = new DismembermentEvent();
-      cut.m_bodyPart = part;
-      cut.m_woundType = wound;
-      cut.m_strength = 8.0;
-      proxy.QueueEvent(cut);
+    let left = EnumInt(part);
+    let limb = 0;
+    while limb < 6 {
+      let mask = EnumInt(TandemOutcomes.PartOf(limb));
+      if (left & mask) == mask {
+        left -= mask;
+        TandemFight.SendWound(npc, by, limb, TandemOutcomes.WoundIndex(wound), at);
+        TandemNative.Log(s"outcomes: \(npc) loses part \(limb) of parts \(EnumInt(part)) (wound \(TandemOutcomes.WoundIndex(wound)), player \(by)'s hit)");
+      }
+      limb += 1;
     }
-    TandemNative.Log(s"outcomes: proxy \(event.npc) loses part \(event.part) (wound \(event.shape), player \(event.player)'s hit)");
+    if left != 0 {
+      TandemDegraded.Fallback("limb cut unshared", s"npc \(npc): its cut of ragdoll bodies \(left) (of parts \(EnumInt(part))) is no whole limb: its copies keep them");
+    }
+  }
+
+  // An owner's cut on our proxy of its NPC: kept on the proxy, put on its
+  // body by ShowWounds (now, with its death, or on a body made later).
+  private func Wound(event: TandemFightEvent, you: Uint32, npcs: ref<TandemNpcs>, now: Float) -> Void {
+    let proxy = npcs.ProxyOf(event.npc);
+    if !IsDefined(proxy) {
+      TandemNative.LogDebug(s"outcomes: npc \(event.npc) loses part \(event.part): no proxy of it here");
+      return;
+    }
+    // The same limb said again (its owner's strike and its hit reaction
+    // both cut it): one request here.
+    for packed in proxy.wounds {
+      if packed % 8 == event.part {
+        TandemNative.LogDebug(s"outcomes: proxy \(event.npc) loses part \(event.part) again: one cut");
+        return;
+      }
+    }
+    ArrayPush(proxy.wounds, event.part + 8 * event.shape + (event.player == you ? 64 : 0));
+    proxy.woundAt = now;
+    proxy.woundPosition = Vector4(event.x, event.y, event.z, 1.0);
+    let body = npcs.ProxyBody(proxy.id) as ScriptedPuppet;
+    TandemNative.Log(s"outcomes: proxy \(event.npc) loses part \(event.part) (wound \(event.shape), player \(event.player)'s hit; its body \(TandemOutcomes.BodyStateText(body, proxy)))");
+    if !ArrayContains(this.m_woundsWaiting, event.npc) {
+      ArrayPush(this.m_woundsWaiting, event.npc);
+    }
+    this.ShowWaitingWounds(now, npcs);
+  }
+
+  private func ShowWaitingWounds(now: Float, npcs: ref<TandemNpcs>) -> Void {
+    let waiting: array<Uint32>;
+    for npc in this.m_woundsWaiting {
+      let proxy = npcs.ProxyOf(npc);
+      if IsDefined(proxy) && !this.ShowWounds(proxy, npcs, now) {
+        ArrayPush(waiting, npc);
+      }
+    }
+    this.m_woundsWaiting = waiting;
+  }
+
+  // Its owner's cuts the proxy's present body has not had (false: some are
+  // still to come), put on once its ragdoll exists (npcs::WoundDue: its
+  // owner's cut takes its ragdoll's bodies, ours on a body not yet
+  // ragdolling took none, pair-arms 2026-12-21): a live body waits for its
+  // death first (Npcs.Die), a dead or down one for its ragdoll (a corpse
+  // told forces one, Corpses.reds), each a few seconds at most; a body made
+  // later (Ready, Rebody) gets them all. Our own hit's cut is the game's
+  // request once (its sound, our on-dismember perk); the rest, and again on
+  // a new body, the component's event.
+  // In a session only (ShowWounds).
+  public static func ShowWoundsOf(game: GameInstance, proxy: ref<TandemNpcProxy>, npcs: ref<TandemNpcs>, now: Float) -> Void {
+    let outcomes = TandemOutcomes.Of(game);
+    if IsDefined(outcomes) {
+      outcomes.ShowWounds(proxy, npcs, now);
+    }
+  }
+
+  public func ShowWounds(proxy: ref<TandemNpcProxy>, npcs: ref<TandemNpcs>, now: Float) -> Bool {
+    if proxy.woundsShown >= ArraySize(proxy.wounds) {
+      return true;
+    }
+    let body = npcs.ProxyBody(proxy.id) as ScriptedPuppet;
+    if !IsDefined(body) {
+      return false;
+    }
+    let npc = body as NPCPuppet;
+    let ragdolling = IsDefined(npc) && npc.IsRagdolling();
+    let down = proxy.dead || proxy.down || body.IsDead();
+    let waited = now - proxy.woundAt;
+    if !TandemNpcRules.WoundDue(down, ragdolling, waited) {
+      return false;
+    }
+    let first = proxy.woundsShown;
+    this.Cut(proxy, body, proxy.woundsShown);
+    proxy.woundsShown = ArraySize(proxy.wounds);
+    proxy.recut = false;
+    TandemNative.Log(s"outcomes: proxy \(proxy.npc)'s body cut as its owner's: \(proxy.woundsShown - first) part(s) after \(FloatToStringPrec(waited, 2)) s, \(ragdolling ? "on its ragdoll" : "no ragdoll yet") (\(TandemOutcomes.BodyStateText(body, proxy)))");
+    return true;
+  }
+
+  // A copy laid with more ragdoll bodies than its owner told, after its
+  // cuts (Corpses.reds, npcs::RecutDue): its cuts put on again, once, on its
+  // ragdoll.
+  public func Recut(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, told: Int32, ours: Int32) -> Void {
+    proxy.recut = true;
+    this.Cut(proxy, body, 0);
+    TandemNative.Log(s"outcomes: proxy \(proxy.npc)'s ragdoll has \(ours) bodies, its owner's \(told): its \(ArraySize(proxy.wounds)) cut(s) put on again (\(TandemOutcomes.BodyStateText(body, proxy)))");
+  }
+
+  // Its cuts from `from` on, on its body.
+  private func Cut(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, from: Int32) -> Void {
+    let wounds = proxy.wounds;
+    let i = from;
+    while i < ArraySize(wounds) {
+      let packed = wounds[i];
+      let part = TandemOutcomes.PartOf(packed % 8);
+      let wound = TandemOutcomes.WoundOf((packed / 8) % 8);
+      if packed >= 64 {
+        proxy.wounds[i] = packed - 64;
+        this.m_replaying = true;
+        DismembermentComponent.RequestDismemberment(body, part, wound, proxy.woundPosition);
+        this.m_replaying = false;
+      } else {
+        let cut = new DismembermentEvent();
+        cut.m_bodyPart = part;
+        cut.m_woundType = wound;
+        cut.m_strength = 8.0;
+        body.QueueEvent(cut);
+      }
+      i += 1;
+    }
+  }
+
+  // "dead, ragdolling false, 0 flesh and 0 cyber bodies cut", for the log:
+  // what a cut lands on (its owner's lands before its ragdoll), and the
+  // ragdoll bodies the body lost so far (GetDismemberedLimbCount: physics
+  // bodies, the bits of the dismembered mask).
+  public static func BodyStateText(body: ref<ScriptedPuppet>, proxy: ref<TandemNpcProxy>) -> String {
+    if !IsDefined(body) {
+      return "not here yet";
+    }
+    let npc = body as NPCPuppet;
+    let state = body.IsDead() ? "dead" : proxy.down ? "down" : "alive";
+    return s"\(state), ragdolling \(IsDefined(npc) && npc.IsRagdolling()), \(TandemOutcomes.CutText(body))";
+  }
+
+  // "2 flesh and 0 cyber bodies cut" (its ragdoll's bodies dismembered).
+  public static func CutText(body: ref<ScriptedPuppet>) -> String {
+    let component = body.GetDismembermentComponent();
+    if !IsDefined(component) {
+      return "no dismemberment component";
+    }
+    let cut = component.GetDismemberedLimbCount();
+    return s"\(cut.fleshDismemberments) flesh and \(cut.cyberDismemberments) cyber bodies cut";
   }
 
   // ---- the Relic tree (docs/research/coop-perks.md §4) ----

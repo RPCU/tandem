@@ -124,8 +124,11 @@ struct PropStore {
   std::vector<TandemPropEvent> events;
   std::vector<props::Prop> ours;
   props::Budget budget;
+  // Motions whose game went quiet with no rest (PropDrawn let them go), and
+  // when: a rest that comes after is said, late (soak-host 2026-12-22).
+  std::map<props::Key, std::uint64_t> quieted;
   std::uint64_t states{}, rests{}, pushes{}, told{}, restsTold{}, pushesTold{}, stalePushes{},
-      refusals{}, refusalsTold{};
+      refusals{}, refusalsTold{}, restsKnown{}, restsLate{};
 };
 PropStore &Props() {
   static PropStore store;
@@ -163,6 +166,7 @@ void TakeProp(const proto::Message &message) {
       // A new motion: its owner's first word, or one after a silence.
       const bool fresh = moving.track.Empty() || moving.owner != states->owner ||
                          states->timeUs > moving.track.LastUs() + props::kHoldUs;
+      store.quieted.erase(key);
       if (fresh)
         moving = {.owner = states->owner};
       if (fresh || moving.again) {
@@ -184,6 +188,20 @@ void TakeProp(const proto::Message &message) {
   } else if (const auto *rest = std::get_if<proto::PropRest>(&message)) {
     // The record as the host has it; ours came back (written already).
     const bool news = store.record.Note(*rest);
+    if (!news && rest->owner != Runtime::Get().You())
+      ++store.restsKnown;
+    const props::Key key{rest->entity, rest->part};
+    if (const auto quiet = store.quieted.find(key); quiet != store.quieted.end()) {
+      if (news && rest->owner != Runtime::Get().You()) {
+        ++store.restsLate;
+        const auto now = Runtime::Get().HostNowUs();
+        log::Debug("props: player {}'s rest of {:x} part {} came {} ms after its motion went "
+                   "quiet here",
+                   rest->owner, rest->entity, rest->part,
+                   now > quiet->second ? (now - quiet->second) / 1000 : 0);
+      }
+      store.quieted.erase(quiet);
+    }
     if (rest->owner != Runtime::Get().You() && news) {
       store.theirs.erase({rest->entity, rest->part});
       store.events.push_back(RestEvent(*rest));
@@ -479,6 +497,12 @@ struct TandemObjects : Red::IScriptable {
       return {};
     const auto now = Runtime::Get().HostNowUs();
     if (now > it->second.track.LastUs() + props::kHoldUs) {
+      // Bounded: one entry per prop its game went quiet on, the oldest
+      // forgotten first.
+      if (store.quieted.size() >= 256)
+        store.quieted.erase(std::ranges::min_element(
+            store.quieted, {}, [](const auto &entry) { return entry.second; }));
+      store.quieted[it->first] = now;
       store.theirs.erase(it);
       return {};
     }
@@ -540,6 +564,16 @@ struct TandemObjects : Red::IScriptable {
     return static_cast<std::int32_t>(props::KickStep(told, moved, us));
   }
 
+  // One of ours this tick (props::FollowOf): 0 moving, 1 at rest, 2 settled,
+  // 3 followed too long. Seconds since it last moved 1 cm, since it last
+  // moved 10 cm, since it was first followed.
+  static std::int32_t PropFollow(float still, float settling, float followed) {
+    const auto us = [](float seconds) {
+      return static_cast<std::uint64_t>(std::clamp(seconds, 0.f, 3600.f) * 1e6f);
+    };
+    return static_cast<std::int32_t>(props::FollowOf(us(still), us(settling), us(followed)));
+  }
+
   // A touch on our instance of a prop another game runs, `since` seconds
   // after our put back of it (props::TouchAfterPutBack): true, told; false,
   // its settling after our put back (our V's own touch is always told).
@@ -556,8 +590,9 @@ struct TandemObjects : Red::IScriptable {
   }
 
   // Another game's part of an entity as ours has it (props::PartHereOf, with
-  // when our game last saw it break this session): 0 a body here, 1 wait for
-  // our fracture, 2 none here, 3 gone here, 4 break ours again.
+  // when our game last saw it break this session, and whether in an earlier
+  // one): 0 a body here, 1 wait for our fracture, 2 none here, 3 gone here,
+  // 4 break ours again.
   static std::int32_t PartHere(Red::EntityID entity, std::int32_t part, std::int32_t solid,
                                std::int32_t pieces, std::int32_t next, float since, bool rebroke) {
     const auto us = static_cast<std::uint64_t>(std::clamp(since, 0.f, 3600.f) * 1e6f);
@@ -565,8 +600,8 @@ struct TandemObjects : Red::IScriptable {
     const auto at = Glass().BrokeAt(entity.hash);
     const auto broke = !at ? props::kNeverBroke : now > *at ? now - *at : 0;
     const auto uncounted = static_cast<props::Uncounted>(std::clamp(next, 0, 2));
-    return static_cast<std::int32_t>(
-        props::PartHereOf(part, solid, pieces, uncounted, us, broke, rebroke));
+    return static_cast<std::int32_t>(props::PartHereOf(part, solid, pieces, uncounted, us, broke,
+                                                       rebroke, Glass().BrokeEarlier(entity.hash)));
   }
 
   // Whether the record's rest of this prop is to be put on our body, now at
@@ -591,6 +626,13 @@ struct TandemObjects : Red::IScriptable {
   // the game's scripts do not declare). False: the setter is not there.
   static bool SetBodyVelocity(Red::Handle<Red::IScriptable> body, Red::Vector4 velocity) {
     return body && engine::SetBodyVelocity(body.instance, velocity);
+  }
+
+  // The body asleep where it lies, the engine's way (its native setter,
+  // which the game's scripts do not declare); never a kinematic one. False:
+  // the setter is not there.
+  static bool SetBodySleeping(Red::Handle<Red::IScriptable> body) {
+    return body && engine::SetBodySleeping(body.instance);
   }
 
   // Piece `piece` of a destruction component (an entity's breakable part:
@@ -677,13 +719,26 @@ struct TandemObjects : Red::IScriptable {
   }
 
   // A world node's body held to another game's word touches nothing (true),
-  // or is given back its node's own collisions (false): made kinematic
+  // or is given back its own collisions (false): made kinematic
   // before, made dynamic after. False: no world node's body by that name
   // (an entity's: nothing to do).
   static bool NodeHold(Red::EntityID node, std::int32_t part, bool held) {
     if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
       return false;
     return engine::NodeHold(node.hash, static_cast<std::uint32_t>(part), held);
+  }
+
+  // Why the latest NodeHold that returned false did: the step that failed
+  // (a prop held colliding names it).
+  static Red::CString NodeHoldWhy() { return Red::CString(engine::NodeHoldWhy().c_str()); }
+
+  // A body NodeHold held with no shape, read again once a second at most:
+  // 1 its shapes came and are zeroed, -1 they came unread (colliding, why in
+  // NodeHoldWhy), 0 nothing done.
+  static std::int32_t NodeRecheck(Red::EntityID node, std::int32_t part) {
+    if (node.hash == 0 || part < 0 || part >= static_cast<std::int32_t>(props::kMaxNodeBodies))
+      return 0;
+    return engine::NodeRecheck(node.hash, static_cast<std::uint32_t>(part));
   }
 
   // A world node's body given back dynamic sleeps where it was put; never a
@@ -750,11 +805,13 @@ struct TandemObjects : Red::IScriptable {
     const auto &store = Props();
     return Red::CString(
         std::format("props: {} state(s) told, {} rest(s) told, {} push(es) told; heard {} "
-                    "state(s), {} rest(s), {} push(es) ({} stale); {} push(es) refused here, "
-                    "{} of ours refused; {} moving here by another game, {} in the record",
+                    "state(s), {} rest(s) ({} the record had, {} after their motion went "
+                    "quiet), {} push(es) ({} stale); {} "
+                    "push(es) refused here, {} of ours refused; {} moving here by another game, "
+                    "{} in the record",
                     store.told, store.restsTold, store.pushesTold, store.states, store.rests,
-                    store.pushes, store.stalePushes, store.refusalsTold, store.refusals,
-                    store.theirs.size(), store.record.Size())
+                    store.restsKnown, store.restsLate, store.pushes, store.stalePushes,
+                    store.refusalsTold, store.refusals, store.theirs.size(), store.record.Size())
             .c_str());
   }
 
@@ -850,11 +907,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(PropsAround);
   RTTI_METHOD(PropDue);
   RTTI_METHOD(KickStep);
+  RTTI_METHOD(PropFollow);
   RTTI_METHOD(TouchAfterPutBack);
   RTTI_METHOD(PushAnswer);
   RTTI_METHOD(PartHere);
   RTTI_METHOD(PropPut);
   RTTI_METHOD(SetBodyVelocity);
+  RTTI_METHOD(SetBodySleeping);
   RTTI_METHOD(PieceBody);
   RTTI_METHOD(Pieces);
   RTTI_METHOD(NodeBody);
@@ -866,6 +925,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemObjects, "TandemObjects", {
   RTTI_METHOD(NodeBroke);
   RTTI_METHOD(NodePartOf);
   RTTI_METHOD(NodeHold);
+  RTTI_METHOD(NodeHoldWhy);
+  RTTI_METHOD(NodeRecheck);
   RTTI_METHOD(NodeSleep);
   RTTI_METHOD(NodeShield);
   RTTI_METHOD(NodeWake);

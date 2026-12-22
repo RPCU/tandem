@@ -144,6 +144,7 @@ public native class TandemPresence extends IScriptable {
   public static native func SendHitTaken(by: Int32, attacker: Uint32, attack: TweakDBID, attackType: Int32, flags: Int32, zone: Int32, shape: Int32, share: Float, offset: Vector4, direction: Vector4) -> Void;
   public static native func TakeHitsTaken() -> array<TandemHitTaken>;
   public static native func Observe(player: Uint32, position: Vector4, dt: Float) -> array<TandemHeard>;
+  public static native func FromMotion(kind: Int32) -> Bool;
   public static native func Forget(player: Uint32) -> Void;
   public static native func Flinch(player: Uint32, strength: Float, direction: Vector4, forward: Vector4) -> Void;
   public static native func SendNpcReaction(npc: Uint32, by: Uint32, type: Int32, direction: Int32, intensity: Int32, bodyPart: Int32, variation: Int32, source: Int32, stance: Int32, moveSpeed: Int32, moveDirection: Int32, turns: Bool, angle: Float, way: Vector4) -> Void;
@@ -179,6 +180,16 @@ public native class TandemPresence extends IScriptable {
   public static native func CorpseApart(npc: Uint32, entity: ref<Entity>) -> Float;
   public static native func CorpseDrift(npc: Uint32, entity: ref<Entity>) -> Float;
   public static native func ForgetCorpse(npc: Uint32) -> Void;
+  // Owner: a body whose ragdoll could not be read lies as its copies do
+  // (presence::UnreadLiesAsCopies: its death animation the last reaction it
+  // sent, every copy playing it; not in a vehicle seat); the last death,
+  // ragdoll (7, 6) or ragdoll's end (0) one of our NPCs sent (-1: none).
+  public static native func UnreadLiesAsCopies(npc: Uint32, seated: Bool) -> Bool;
+  public static native func LastDyingReaction(npc: Uint32) -> Int32;
+  // How many bodies a body's owner told (-1: none), and an entity's
+  // ragdoll has now (-1: none to read): a copy's cut against its owner's.
+  public static native func CorpseBodies(npc: Uint32) -> Int32;
+  public static native func RagdollBodies(entity: ref<Entity>) -> Int32;
   public static native func Status(life: Int32, place: Int32, tier: Int32, storyFlags: Int32, paused: Bool, flags: Int32, remote: Bool) -> Int32;
   public static native func Bearing(camera: Vector4, forward: Vector4, halfFov: Float, target: Vector4) -> TandemBearing;
   public static native func Project(camera: Vector4, forward: Vector4, right: Vector4, halfFov: Float, vertical: Bool, aspect: Float, target: Vector4) -> TandemScreenPoint;

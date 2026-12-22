@@ -132,7 +132,13 @@ OwnBlow LastBlowOf(float damage, float health, bool nonlethal, bool defeatMechan
 }
 
 bool PuppetSeen(std::int32_t stealthFlags, bool spectating) {
-  return (stealthFlags & 1) == 0 && !spectating;
+  return (stealthFlags & 2) == 0 && !spectating;
+}
+
+float PuppetSightHeight(std::int32_t stealthFlags, float chest, float crouch) {
+  if ((stealthFlags & 4) != 0)
+    return crouch > 0.f ? crouch : kPuppetSightCrouch;
+  return chest > 0.f ? chest : kPuppetSightChest;
 }
 
 float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, float ourVMetres) {
@@ -140,6 +146,33 @@ float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, floa
     return 0.f;
   const float from = ourVMetres >= 0.f ? std::min(ourVMetres, 100000.f) : 0.f;
   return std::ceil((from + kPuppetSightStep) / kPuppetSightStep) * kPuppetSightStep;
+}
+
+float PuppetLookGap(float cooldown) {
+  return cooldown > kPuppetLookGap ? cooldown : kPuppetLookGap;
+}
+
+namespace {
+bool Recent(float since, float last, float now, float cooldown) {
+  return since >= 0.f && since <= last && last <= now && now - last <= PuppetLookGap(cooldown);
+}
+} // namespace
+
+float PuppetSeenSince(bool seen, float since, float last, float now, float cooldown) {
+  if (Recent(since, last, now, cooldown))
+    return since;
+  return seen ? now : -1.f;
+}
+
+float PuppetLineOfSight(bool engineRead, float engineValue, bool seen, float since, float last,
+                        float now, float cooldown, float minimum, float rate) {
+  float value = engineRead && engineValue > 0.f ? engineValue : 0.f;
+  if (seen && Recent(since, last, now, cooldown)) {
+    const float start = minimum > 0.f ? -minimum : 0.f;
+    const float standIn = start + (rate > 0.f ? rate : 1.f) * (now - since);
+    value = std::max(value, standIn);
+  }
+  return value > 0.f ? value : 0.f;
 }
 
 bool KeepsProxyHit(bool onOurV, bool ourVGrabbed) { return onOurV && ourVGrabbed; }
@@ -159,6 +192,8 @@ bool OnlyTargetsGameLands(std::string_view effectName, std::string_view effectTa
   return false;
 }
 
+bool RefusesProxyGrab(bool proxy, bool grab, bool handed) { return proxy && grab && !handed; }
+
 GrabStep OwnersGrab(bool ownerDecides, bool landed, float age) {
   if (!ownerDecides || landed)
     return GrabStep::Send;
@@ -167,6 +202,57 @@ GrabStep OwnersGrab(bool ownerDecides, bool landed, float age) {
 
 bool OwnerDecidesGrab(bool ownerGrabOn, bool puppetHasCapsule, std::int32_t missesInARow) {
   return ownerGrabOn && puppetHasCapsule && missesInARow < kGrabMissesToFallBack;
+}
+
+PairHit OwnersPairHit(bool grab, bool heldByOurPair) {
+  if (grab)
+    return PairHit::Grab;
+  return heldByOurPair ? PairHit::Blow : PairHit::None;
+}
+
+bool KeepsPairBlow(bool onOurV, bool ourVGrabbed, bool grabAttack, bool ownerDecided) {
+  return KeepsProxyHit(onOurV, ourVGrabbed) && (grabAttack || !ownerDecided);
+}
+
+std::vector<float> PairBlow(const std::vector<float> &values, float health, bool heldHere,
+                            bool ownersPair) {
+  std::vector<float> out(values);
+  if (!heldHere) {
+    if (ownersPair)
+      std::fill(out.begin(), out.end(), 0.f);
+    return out;
+  }
+  float total = 0.f;
+  for (const float value : out)
+    total += value;
+  const float most = std::max(health, 0.f);
+  if (total > most) {
+    const float share = total > 0.f ? most / total : 0.f;
+    for (auto &value : out)
+      value *= share;
+  }
+  return out;
+}
+
+bool LeavesPair(float age, bool up, bool ownerDecided, bool ownerInWorkspot) {
+  if (!up || age > kPairMax)
+    return true;
+  return ownerDecided && age > kPairGrace && !ownerInWorkspot;
+}
+
+PairEnd OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp, bool victimWasInHalf,
+                      bool victimInHalf) {
+  if (!npcInWorkspot && age > kPairGrace)
+    return PairEnd::NpcOut;
+  if (!victimUp)
+    return PairEnd::VictimDown;
+  if (age > kPairMax)
+    return PairEnd::TooLong;
+  if (victimWasInHalf && !victimInHalf && age > kPairGrace)
+    return PairEnd::VictimLeft;
+  if (!victimWasInHalf && age > kPairJoin)
+    return PairEnd::NeverJoined;
+  return PairEnd::Holds;
 }
 
 bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool defended) {

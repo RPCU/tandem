@@ -46,6 +46,11 @@ public class TandemPropMotion {
   public let lastTurn: Quaternion;
   public let still: Vector4;
   public let stillAt: Float;
+  // Where it stood within 10 cm since `settleAt`, and when it was first
+  // followed (props::FollowOf: settled, or followed too long).
+  public let settle: Vector4;
+  public let settleAt: Float;
+  public let startAt: Float;
   public let readAt: Float;
   // Another V's push given it, no state of it told since: its pusher waits
   // for our word (a refusal if it goes first: props::AnswerPush).
@@ -122,7 +127,7 @@ public class TandemPropSync extends ScriptableSystem {
   // World nodes held with their collisions on (Freeze), said once a node:
   // each of its pieces and each placement of one were a fallback of their
   // own (28 of one node in a car's run, wheels-guest 2026-12-21). The
-  // latest 64.
+  // latest 64, cleared when a session starts or ends (Update).
   private let m_collidingNodes: array<EntityID>;
   // Entities a break just fractured (ours or another game's, replayed
   // here), and when: their freed parts are looked for a second.
@@ -139,6 +144,8 @@ public class TandemPropSync extends ScriptableSystem {
   // Entities the session broke that our world showed whole again, broken
   // again by us this session (once each: PartHere).
   private let m_rebrokeIds: array<EntityID>;
+  // When each was broken again (m_rebrokeIds' order).
+  private let m_rebrokeAt: array<Float>;
   // Entities whose pieces another game told, gone here (our break of them
   // long since): said once each.
   private let m_goneIds: array<EntityID>;
@@ -151,6 +158,8 @@ public class TandemPropSync extends ScriptableSystem {
   private let m_followed: Int32;
   private let m_full: Int32;
   private let m_rested: Int32;
+  // Of those, told at rest settled or followed too long (Quieten).
+  private let m_settled: Int32;
   private let m_heldCount: Int32;
   private let m_placed: Int32;
   private let m_kicked: Int32;
@@ -172,6 +181,8 @@ public class TandemPropSync extends ScriptableSystem {
   // Under 1 cm in half a second: at rest (props::kRestMove, kRestUs).
   public static func RestMove() -> Float { return 0.01; }
   public static func RestTime() -> Float { return 0.5; }
+  // Within 10 cm for 2 s: settled (props::kSettleMove, kSettleUs).
+  public static func SettleMove() -> Float { return 0.1; }
   // Ten rounds a second (props::kStatesEveryUs).
   public static func RoundTime() -> Float { return 0.1; }
   // The record's rests within this of our V are checked once a second.
@@ -212,7 +223,10 @@ public class TandemPropSync extends ScriptableSystem {
       this.m_you = you;
       this.m_logged = 0;
       ArrayClear(this.m_rebrokeIds);
+      ArrayClear(this.m_rebrokeAt);
       ArrayClear(this.m_goneIds);
+      // Said once a node a session: a second session's are its own.
+      ArrayClear(this.m_collidingNodes);
     }
     if you == 0u {
       return;
@@ -372,9 +386,20 @@ public class TandemPropSync extends ScriptableSystem {
       ArrayErase(this.m_waitAt, i);
       i = -1;
     }
+    // Our break again took (fractured here since), or is older than a
+    // wait (WaitForgotten): a mend after it is broken again too. Once a
+    // session, a pole that came into our world whole a second time
+    // (pair-crowd-crossings 2026-12-21, partner: broken again at 19:50:57,
+    // whole again at 19:51:42) kept the host's pieces "no physical body of
+    // that index here".
+    let rebroke = ArrayFindFirst(this.m_rebrokeIds, id);
+    if rebroke >= 0 && (TandemPropSync.Fractured(entity) || now - this.m_rebrokeAt[rebroke] >= TandemPropSync.WaitForgotten() || now < this.m_rebrokeAt[rebroke]) {
+      ArrayErase(this.m_rebrokeIds, rebroke);
+      ArrayErase(this.m_rebrokeAt, rebroke);
+    }
     let step = TandemPropSync.PartStep(entity, part, i >= 0 ? now - this.m_waitAt[i] : 0.0, ArrayContains(this.m_rebrokeIds, id));
     if step == 4 {
-      this.Rebreak(entity);
+      this.Rebreak(entity, now);
       step = 1;
     }
     if step == 1 && i < 0 {
@@ -388,16 +413,30 @@ public class TandemPropSync extends ScriptableSystem {
     return step;
   }
 
+  // Any of its destruction components fractured here.
+  public static func Fractured(entity: ref<Entity>) -> Bool {
+    for component in entity.GetComponents() {
+      let destruction = component as PhysicalDestructionComponent;
+      if IsDefined(destruction) && destruction.IsFractured() {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // A break the session knows, whose entity our world shows whole again
   // (streamed in again, a reload), while another game names its pieces:
   // ours breaks again the way a replay does (its own trigger; its echo not
-  // told), once this session.
-  private func Rebreak(entity: ref<Entity>) -> Void {
+  // told), once each time it came back whole (PartHere forgets the break
+  // again once it took, or a wait after it).
+  private func Rebreak(entity: ref<Entity>, now: Float) -> Void {
     let id = entity.GetEntityID();
     if ArraySize(this.m_rebrokeIds) >= TandemPropSync.MaxMoving() {
       ArrayErase(this.m_rebrokeIds, 0);
+      ArrayErase(this.m_rebrokeAt, 0);
     }
     ArrayPush(this.m_rebrokeIds, id);
+    ArrayPush(this.m_rebrokeAt, now);
     for component in entity.GetComponents() {
       let destruction = component as PhysicalDestructionComponent;
       if IsDefined(destruction) && !destruction.IsFractured() {
@@ -681,6 +720,9 @@ public class TandemPropSync extends ScriptableSystem {
     motion.lastTurn = pose.orientation;
     motion.still = pose.position;
     motion.stillAt = now;
+    motion.settle = pose.position;
+    motion.settleAt = now;
+    motion.startAt = now;
     motion.readAt = now;
     ArrayPush(this.m_moving, motion);
     this.m_followed += 1;
@@ -817,20 +859,44 @@ public class TandemPropSync extends ScriptableSystem {
   // Held kinematic, touching nothing: kinematic first, then its filter
   // zeroed (PhysX: a dynamic body's filter changes while it is in its
   // island; research vehicles.md §13.234).
-  // A world node whose own filter cannot be put back (a dynamic mesh or
-  // physical destruction node has none) keeps its collisions: held so it
-  // may shove its neighbours, never zeroed for good (said once a node). A
+  // A world node's body whose filter is not known (its shapes' read off or
+  // failed, feature `prop filters`, and its node names none: a dynamic mesh
+  // node, most physical destruction nodes) keeps its collisions: held so it
+  // may shove its neighbours, never zeroed for good (said once a node, with
+  // the step that failed: NodeHoldWhy). A body gone here (Gone: a piece
+  // our world let go has no actor, touching nothing) has nothing to hold
+  // and keeps nothing colliding. A
   // placed entity keeps its own as before (no node by its name).
   private func Freeze(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
     body.SetIsKinematic(true);
-    if TandemObjects.NodeHold(entity, part, true) || TandemObjects.NodeState(entity, part) <= 0 || ArrayContains(this.m_collidingNodes, entity) {
+    if TandemPropSync.Gone(entity, part, body.GetTransform()) || TandemObjects.NodeHold(entity, part, true) || TandemObjects.NodeState(entity, part) <= 0 {
+      return;
+    }
+    this.SayColliding(entity, part);
+  }
+
+  // A body held with no shape (touching nothing for now: NodeHold) is read
+  // again while held, at its next pose (once a second at most): shapes that
+  // came are zeroed then (NodeRecheck); ones whose filters were not read
+  // keep it colliding, said as Freeze says it. A piece let go since (Gone)
+  // touches nothing.
+  private func Recheck(entity: EntityID, part: Int32, body: ref<PhysicalBodyInterface>) -> Void {
+    if TandemObjects.NodeRecheck(entity, part) >= 0 || TandemPropSync.Gone(entity, part, body.GetTransform()) {
+      return;
+    }
+    this.SayColliding(entity, part);
+  }
+
+  // Held colliding: said once a node, with the step that failed.
+  private func SayColliding(entity: EntityID, part: Int32) -> Void {
+    if ArrayContains(this.m_collidingNodes, entity) {
       return;
     }
     if ArraySize(this.m_collidingNodes) >= 64 {
       ArrayErase(this.m_collidingNodes, 0);
     }
     ArrayPush(this.m_collidingNodes, entity);
-    TandemDegraded.Fallback("prop held colliding", s"node \(TandemNative.EntityHex(entity)) (part \(part) first): no filter of its node's to put back");
+    TandemDegraded.Fallback("prop held colliding", s"node \(TandemNative.EntityHex(entity)) (part \(part) first): \(TandemObjects.NodeHoldWhy())");
   }
 
   // Given back: its node's own collisions while still kinematic, its own
@@ -858,6 +924,7 @@ public class TandemPropSync extends ScriptableSystem {
         }
       } else {
         ArrayPush(still, placing);
+        this.Recheck(placing.entity, placing.part, placing.body);
       }
     }
     this.m_placing = still;
@@ -932,10 +999,19 @@ public class TandemPropSync extends ScriptableSystem {
       motion.still = pose.position;
       motion.stillAt = now;
     }
-    if now - motion.stillAt >= TandemPropSync.RestTime() {
+    if Vector4.Distance(pose.position, motion.settle) > TandemPropSync.SettleMove() {
+      motion.settle = pose.position;
+      motion.settleAt = now;
+    }
+    let step = TandemObjects.PropFollow(now - motion.stillAt, now - motion.settleAt, now - motion.startAt);
+    if step > 0 {
       TandemObjects.PropRested(motion.entity, motion.part, pose.position, pose.orientation);
       this.m_rested += 1;
-      this.LogSome(s"props: \(TandemNative.EntityHex(motion.entity)) part \(motion.part) at rest at (\(pose.position.X) \(pose.position.Y) \(pose.position.Z)): told");
+      if step == 1 {
+        this.LogSome(s"props: \(TandemNative.EntityHex(motion.entity)) part \(motion.part) at rest at (\(pose.position.X) \(pose.position.Y) \(pose.position.Z)): told");
+      } else {
+        this.Quieten(motion, pose, step == 2 ? "settled (within 10 cm for 2 s)" : "followed 20 s");
+      }
       return false;
     }
     if round {
@@ -943,6 +1019,24 @@ public class TandemPropSync extends ScriptableSystem {
       motion.waiting = false;
     }
     return true;
+  }
+
+  // One of ours that never came under 1 cm in half a second (rocking or
+  // jittering on what it lies on, or moving on and on), told at rest where
+  // it is: asleep there so that it stays (PhysX sleeps dynamic bodies only,
+  // §13.234), until something touches it again (pair-crowd-crossings
+  // 2026-12-21: a lamp post's piece told moving for over a minute).
+  private func Quieten(motion: ref<TandemPropMotion>, pose: Transform, how: String) -> Void {
+    this.m_settled += 1;
+    let at = s"(\(pose.position.X) \(pose.position.Y) \(pose.position.Z))";
+    let name = s"\(TandemNative.EntityHex(motion.entity)) part \(motion.part)";
+    let kinematic = motion.body.IsKinematic();
+    if !kinematic && TandemObjects.SetBodySleeping(motion.body) {
+      this.LogSome(s"props: \(name) \(how) at \(at): told at rest, asleep");
+      return;
+    }
+    let why = kinematic ? "kinematic" : "no SetIsSleeping";
+    TandemDegraded.Fallback("prop awake", s"\(name) \(how) at \(at): told at rest, awake (\(why))");
   }
 
   // ---- theirs ----
@@ -974,6 +1068,16 @@ public class TandemPropSync extends ScriptableSystem {
       return;
     }
     let body = here == 0 ? this.BodyOf(event.entity, event.part) : null;
+    // A piece our world let go (its body reads the origin: no actor of its
+    // own any more, touching nothing; or a node's instance broken here):
+    // nothing to hold, as a push on it is refused (pair-remote-turret
+    // 2026-12-21: piece 7 gone here two seconds before, held, its filter
+    // unread for want of an actor: "prop held colliding").
+    if IsDefined(body) && TandemPropSync.Gone(event.entity, event.part, body.GetTransform()) {
+      this.m_gone += 1;
+      this.LogSome(s"props: player \(event.player) moves \(TandemNative.EntityHex(event.entity)) part \(event.part): gone here, nothing to hold");
+      return;
+    }
     if !IsDefined(body) {
       // Not in our world (far, not streamed in): its rest comes with the record.
       if IsDefined(entity) {
@@ -1044,6 +1148,7 @@ public class TandemPropSync extends ScriptableSystem {
         let where = Transform(Vector4(pose.x, pose.y, pose.z, 1.0), Quaternion(pose.qi, pose.qj, pose.qk, pose.qr));
         held.body.SetTransform(where);
         ArrayPush(still, held);
+        this.Recheck(held.entity, held.part, held.body);
       } else {
         // Its game went quiet with no rest (it left): ours again.
         TandemPropSync.Release(held.entity, held.part, held.body, held.wasKinematic);
@@ -1246,7 +1351,7 @@ public class TandemPropSync extends ScriptableSystem {
     if Equals(verb, "") {
       TandemNative.Log(TandemObjects.PropsReport());
       TandemNative.Log(TandemObjects.NodePropsReport());
-      TandemNative.Log(s"props: here: \(this.m_touched) touch(es), \(this.m_nodeTouched) node touch(es), \(this.m_followed) followed, \(this.m_rested) rest(s) told, \(this.m_heldCount) held, \(this.m_placed) put at rest, \(this.m_kicked) push(es) asked, \(this.m_given) given, \(this.m_putBack) put back, \(this.m_full) past the cap, \(this.m_gone) piece(s) gone here; now \(ArraySize(this.m_moving)) ours moving, \(ArraySize(this.m_held)) held");
+      TandemNative.Log(s"props: here: \(this.m_touched) touch(es), \(this.m_nodeTouched) node touch(es), \(this.m_followed) followed, \(this.m_rested) rest(s) told (\(this.m_settled) settled), \(this.m_heldCount) held, \(this.m_placed) put at rest, \(this.m_kicked) push(es) asked, \(this.m_given) given, \(this.m_putBack) put back, \(this.m_full) past the cap, \(this.m_gone) piece(s) gone here; now \(ArraySize(this.m_moving)) ours moving, \(ArraySize(this.m_held)) held");
       return;
     }
     if !IsDefined(ours) {

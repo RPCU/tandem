@@ -1,5 +1,6 @@
 # As a guest watching the host's cutscene through its camera: the host's fade to black darkens our picture over its time and the fade back clears it; the camera's end takes it off
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure join scene_replay=on
 peer host --mode front --body male --npc Character.kab_tyger_claws_biker1_ranged1_saratoga_ma --story tools/scenarios/scene-fade.story
 expect 'in the session as player' 30

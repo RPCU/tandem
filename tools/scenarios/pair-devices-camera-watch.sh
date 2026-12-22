@@ -1,6 +1,7 @@
 # Two games: the partner's copy of an enemy camera locks the partner's V; our camera feeds our security system with the partner's puppet while it watches, and stops once it lets go
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: DEVICES_AT (a fixture or "X Y Z": an enemy's camera within 40 m;
 # default h11-basement, the Tyger Claws' cameras, hostile unless the gig is
 # done).
@@ -39,8 +40,13 @@ expect "turrets: player [0-9]+'s copy of camera $camera has its V: ours feeds ou
 await_value alarm = COMBAT 20 device camera alarm
 expect "turrets: camera $camera feeds player [0-9]+'s puppet to our security system" 10
 shot pair-camera-watch
-# The partner walks off: its camera follows it no more, ours stops.
-pat "$(awk -v x="$x" 'BEGIN { print x + 60.0 }') $y $z"
-expect_partner "turrets: our copy of camera $camera lost our V: said to the host" 30
+# The partner walks off: its camera follows it no more, ours stops. To a
+# fixture, not an offset: 60 m east of the basement at its depth is under
+# the street (the partner fell to -111 and the game put it back where it
+# stood, "did not hold", 2026-12-21). There the partner is apart from the
+# host and speaks for its turrets: that change says its watch lost (it was
+# cleared unsaid, 2026-12-21); the parenthesis names which way it went.
+pat kabuki-market
+expect_partner "turrets: our copy of camera $camera lost our V \\([a-z' ]+\\): said to the host" 30
 expect "turrets: player [0-9]+'s copy of camera $camera lost its V" 10
 reject 'watchdog: game thread silent'

@@ -1,5 +1,9 @@
 # As a guest in the host's world, an NCPD activity our own game finishes apart is noted with its reward; home by our own save, it is done there (its facts, its pin) and its reward is not paid again
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instance a)
+# spends the game: the record applied at home changed our V (its money); a
+# test reload loads the save without it, and the next run's session record
+# was "not this V's" (`v record held`, 2026-12-21): restarted after it.
 # docs/architecture/quest-carryover.md, "A guest's own content at home".
 # Our nearest open NCPD pin is the one our own game finishes while apart
 # from the host (ours lead): `story own finish` does what its phase does
@@ -29,7 +33,8 @@ pause 4 # a check sees it open while ours lead
 mark
 cmd story own finish "$marker"
 expect "own: test: activity $marker \(.*\) finished: pin true" 10
-facts=$(since | grep -oE "own: test: activity $marker .* facts [^ ]+" | tail -1 | awk '{ print $NF }')
+# The game's log lines end in a CR: the last fact would carry it into its query.
+facts=$(since | grep -oE "own: test: activity $marker .* facts [^ ]+" | tail -1 | awk '{ print $NF }' | tr -d '\r')
 expect "own: activity $marker done by our own game apart from the host" 10
 expect "own: reward [0-9]+ of our own content $marker noted" 20
 pause 6 # the record's 5 s write carries the ledger

@@ -1,5 +1,6 @@
 # As host: a guest that runs its own street links with us at once, 35 m in front of our V: its cars come in our sight drawn in by the game's dissolve, never held back
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # The mock's area round a point in front of our V (--region-at; it stays:
 # --region-walk-at -1), so the link forms as it joins and its cars' proxies
 # appear within 50 m in our sight (traffic.md, "Coming into sight").

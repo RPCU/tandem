@@ -1,5 +1,6 @@
 # As host: our V is out and no spot beside the mock player fits (a test: as with no navmesh there): it gets up at the nearest ripperdoc its map shows (by the pin's type, story-coop.md inventory 9) at once instead of waiting, on the navmesh by the pin
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
 expect 'joined \(player [0-9]+' 20

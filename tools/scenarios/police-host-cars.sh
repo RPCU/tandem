@@ -1,15 +1,10 @@
 # As host: a wanted guest is chased by a police car of ours with its crew (at five stars, the MaxTac AV too), hostile to its puppet and not to our V, whose health stays whole; they stand down with its stars
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-11-22 (sweep)
+# regression: passed in game 2026-12-21 (sweep, instance a)
 # Needs roads near V that the spawn system can bring a car on: from the
 # test field it found none (2026-11-21: "no place for a car out of player
 # N's sight (0 found)", units on foot only). POLICE_AT (a fixture or "X Y Z
 # [YAW]", default drake-ave, testing.md "Fixtures") is a street.
-# A broken piece of a physical destruction node near the spot (a bin, a
-# barrel), held or put at its rest, keeps its collisions: its pieces
-# take their level's filter and a body's level cannot be read (props.md,
-# "Held"; the 2026-12-16 sweep failed on it). Not this test's subject.
-allow_fallback "prop held colliding"
 ensure host
 # Cars and the AV are off by default until proven in game: on for this test.
 cmd police cars on

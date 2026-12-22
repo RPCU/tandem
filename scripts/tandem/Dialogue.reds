@@ -1125,8 +1125,9 @@ public class TandemDialogue {
 
   // (test) "test choice": the dialogue hubs on our board and a call up (its
   // quest holds the save until it ends: tools/game.sh test-reset presses
-  // ChoiceApply until none), each hub's options as the game shows them (a
-  // scenario reads whether an option is offered: pair-listen-vendor).
+  // ChoiceApply until none), a menu open, each hub's options as the game
+  // shows them (a scenario reads whether an option is offered:
+  // pair-listen-vendor).
   public static func TestChoice(game: GameInstance) -> String {
     let count = 0;
     let texts = "";
@@ -1158,7 +1159,60 @@ public class TandemDialogue {
         call = Equals(phase.callPhase, questPhoneCallPhase.IncomingCall) || Equals(phase.callPhase, questPhoneCallPhase.StartCall);
       }
     }
-    return s"test choice: \(count) hub(s) up, \(call ? "a call up" : "no call")\(texts)";
+    // A menu over the game (a vendor's or a ripperdoc's an option opened):
+    // the hubs stay on the board under it, and no pick reaches them.
+    let menu = TandemDialogue.MenuOpen(game) ? ", a menu open" : "";
+    return s"test choice: \(count) hub(s) up, \(call ? "a call up" : "no call")\(menu)\(texts)";
+  }
+
+  // A menu over the game (UI_System.IsInMenu): a vendor's, a ripperdoc's,
+  // the pause menu. The world stands still under it.
+  public static func MenuOpen(game: GameInstance) -> Bool {
+    let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_System);
+    return IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu);
+  }
+
+  // The dialogue hubs on our board as the game shows them, each one's title
+  // and options (` "Poster": "Inspect"; …`, "" for none): a log line names
+  // what holds our V (TestReset.Talk).
+  public static func HubsText(game: GameInstance) -> String {
+    let texts = "";
+    let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
+    if !IsDefined(board) {
+      return texts;
+    }
+    let value = board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs);
+    if !IsDefined(value) {
+      return texts;
+    }
+    let hubs = FromVariant<DialogChoiceHubs>(value);
+    let i = 0;
+    while i < ArraySize(hubs.choiceHubs) {
+      let hub = hubs.choiceHubs[i];
+      texts += s"\(i > 0 ? ";" : "") \"\(hub.title)\"";
+      let j = 0;
+      while j < ArraySize(hub.choices) {
+        let choice = hub.choices[j];
+        texts += s"\(j > 0 ? " |" : ":") \"\(choice.localizedName)\"";
+        j += 1;
+      }
+      i += 1;
+    }
+    return texts;
+  }
+
+  // How many dialogue hubs are on our board (UIInteractions.DialogChoiceHubs).
+  public static func HubsUp(game: GameInstance) -> Int32 {
+    let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
+    if !IsDefined(board) {
+      return 0;
+    }
+    let value = board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs);
+    if !IsDefined(value) {
+      return 0;
+    }
+    let hubs = FromVariant<DialogChoiceHubs>(value);
+    return ArraySize(hubs.choiceHubs);
   }
 
   public func Command(command: String) -> Void {

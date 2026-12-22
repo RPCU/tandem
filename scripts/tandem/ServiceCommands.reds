@@ -155,19 +155,25 @@ public abstract class TandemServiceCommands {
 
   // (test) the proof-* scenarios' commands: "street blow [M]" (an
   // ordinary car we run within M m, 40 by default, one standing first, set
-  // to no health: the game's own burn and blast; none: why), "street crash
-  // [M]" (the same car thrown over: the game's own dents), "text probe KEY" (a text as this game shows
+  // to no health: the game's own burn and blast; none: why), "street park
+  // M X Y Z" (a parked car of ours within M m, never a lane car, put at
+  // X Y Z: beside a mine whose blast dents it, by hand since proof-dents
+  // went, 2026-12-22: the blast dented trucks not at all), "text probe
+  // KEY" (a text as this game shows
   // it, in its on-screen language, and the English beside it).
   public static func ProofCommand(system: ref<TandemSystem>, command: String) -> Bool {
-    if StrBeginsWith(command, "street blow") || StrBeginsWith(command, "street crash") {
+    if StrBeginsWith(command, "street blow") || StrBeginsWith(command, "street park ") {
       let blow = StrBeginsWith(command, "street blow");
-      let within = StringToFloat(StrAfterFirst(command, blow ? "blow " : "crash "), 40.0);
+      let words = StrSplit(command, " ");
+      let within = ArraySize(words) > 2 ? StringToFloat(words[2], 40.0) : 40.0;
       if !IsDefined(system.m_traffic) {
         TandemNative.Log("street: no traffic");
       } else if blow {
         system.m_traffic.BlowNearest(within);
+      } else if ArraySize(words) < 6 {
+        TandemNative.Log("street park: M X Y Z");
       } else {
-        system.m_traffic.CrashNearest(within);
+        system.m_traffic.ParkAt(within, Vector4(StringToFloat(words[3]), StringToFloat(words[4]), StringToFloat(words[5]), 1.0));
       }
       return true;
     }

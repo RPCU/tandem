@@ -1,12 +1,17 @@
 # Our V taps block every 0.7 s for 12 s, its view on the nearest hostile
 # (pair-blade-deflect: a tap just before a swing lands is a parry; one
-# held through it a block).
+# held through it a block). The nearest is looked for again before each
+# tap: `npc threats spawn` sends two, and the one first faced was not the
+# one that struck (blows at 120-130 degrees off V's facing, parrying 1 but
+# outside the defended 135, pair-blade-deflect 2026-12-21).
 limit 40
 needs veh == 0
 optional act target hostile 40
 optional act look target 1
 optional face target tolerance 6 timeout 4
 repeat 17
+  optional act target hostile 40
+  optional act look target 0.7
   trigger lt 1 0.25
   wait 0.45
 end

@@ -111,6 +111,11 @@ public class TandemTravel {
   // host's offer we follow without a question, on the next tick.
   private let m_besideHostAt: Float;
   private let m_along: ref<TandemTravelOffer>;
+  // A join waiting for the screen over our world to close (Screens.reds),
+  // its answer sent; taken along or not.
+  private let m_waitingJoin: ref<TandemTravelOffer>;
+  private let m_waitingAlong: Bool;
+  private let m_joinAnswered: Bool;
   private let m_listening: Bool;
   private let m_held: Bool;
   private let m_arrivals: array<ref<TandemTravelArrival>>;
@@ -132,6 +137,9 @@ public class TandemTravel {
   // What the arrival waits for, said as it changes (pair-aggro's partner
   // waited 90 s for an unsaid reason, 2026-11-29).
   private let m_arrivalWhy: String;
+  // Our world stands still in the session, as System.WatchStill says it
+  // ("": it runs).
+  private let m_stillWhy: String;
   private let m_arriving: Bool;
   // The arrival lands in the host's moment only its view shows: the curtain
   // over the loading screen's end until our watch begins (story::Arrival).
@@ -302,9 +310,12 @@ public class TandemTravel {
       TandemNative.Log(s"travel: offer \(this.m_offer.offer) of \(this.NameOf(this.m_offer.player)) lapsed");
       this.Hide();
     }
-    this.TryArrival();
+    if !this.ArrivalHeld() {
+      this.TryArrival();
+    }
     this.NoteBeside();
     this.FollowAlong();
+    this.JoinWhenFree();
     this.FollowTrip();
     this.WatchJump();
   }
@@ -324,6 +335,23 @@ public class TandemTravel {
   }
 
   // ---- the arrival ----
+
+  // Our world stands still while we tick (`why`, from what the game says),
+  // or runs again (""): the arrival waits for it in words, its give-up not
+  // counting meanwhile (as behind a loading screen), and goes on by itself
+  // once it runs.
+  public func WorldStill(why: String) -> Void {
+    this.m_stillWhy = why;
+  }
+
+  // Before "playing" (our tick runs Tick only from then), while our world
+  // stands still: the arrival's wait, said.
+  public func StillTick(now: Float, you: Uint32) -> Void {
+    this.m_now = now;
+    this.m_world = TandemClock.World(this.m_game);
+    this.m_you = you;
+    this.ArrivalHeld();
+  }
 
   // Our first welcome in a join the co-op menu chose: beside `host` once
   // our V is free to go (TryArrival).
@@ -367,6 +395,12 @@ public class TandemTravel {
     if IsDefined(system) && IsDefined(system.Revive()) && system.Revive().IsDown() {
       return "down";
     }
+    // A screen over our world (a shop, the hub menu): the loading screen
+    // would hide it unclosed (Screens.reds). Its time is not counted.
+    if !TandemScreens.FreeToMove(this.m_game, false, "the arrival") {
+      this.m_arrivalSince = MaxF(this.m_now, 0.001);
+      return "a screen is up";
+    }
     return "";
   }
 
@@ -377,6 +411,18 @@ public class TandemTravel {
         TandemNative.Log(s"arrival: waiting (\(wait))");
       }
     }
+  }
+
+  // Our world stands still (System.WatchStill): the arrival waits for it,
+  // in words, its give-up not counted (no fault of the host's; once it runs
+  // we go, TryArrival).
+  private func ArrivalHeld() -> Bool {
+    if this.m_arrival == 0u || this.m_trip || this.m_you == 0u || StrLen(this.m_stillWhy) == 0 {
+      return false;
+    }
+    this.SayArrivalWait(s"our world stands still: \(this.m_stillWhy)");
+    this.m_arrivalSince = MaxF(this.m_now, 0.001);
+    return true;
   }
 
   private func TryArrival() -> Void {
@@ -439,7 +485,7 @@ public class TandemTravel {
     this.m_arriveWatch = (kind & 2) != 0;
     this.m_arriveCurtain = false;
     this.BeginTrip(TDBID.None(), 0ul, host);
-    this.TeleportHidden(local, Vector4(spot.X, spot.Y, spot.Z, 1.0), spot.W);
+    this.TeleportHidden(local, Vector4(spot.X, spot.Y, spot.Z, 1.0), spot.W, host);
     TandemNative.Log(s"arrival: joining \(name) behind the fast travel's loading screen (\(RoundF(distance)) m)\((kind & 1) != 0 ? ", at its scene's edge" : "")\(this.m_arriveWatch ? ", watching its moment" : "")");
   }
 
@@ -550,8 +596,13 @@ public class TandemTravel {
   }
 
   // A move of our V that is ours (a regroup's hop, a test's teleport, a
-  // race's grid): not a jump to offer (WatchJump).
-  public static func ExpectMove(game: GameInstance) -> Void {
+  // race's grid) to `to`: not a jump to offer (WatchJump). Called before the
+  // teleport: our V is on its way from here, and a side character's
+  // conversation met meanwhile is judged at `to` (TandemAway.Arriving).
+  public static func ExpectMove(game: GameInstance, to: Vector4) -> Void {
+    if TandemNative.IsStarted() {
+      TandemAway.Arriving(to);
+    }
     let travel = TandemTravel.Of(game);
     if IsDefined(travel) {
       travel.Expect();
@@ -670,6 +721,10 @@ public class TandemTravel {
       return;
     }
     this.ArrivalCurtain();
+    // A join's last metres wait for a screen opened meanwhile.
+    if this.m_joining != 0u && !TandemScreens.FreeToMove(this.m_game, false, "a join's last metres") {
+      return;
+    }
     if this.m_loadingEnded {
       let since = this.m_world - this.m_loadingEndedAt;
       if since < 1.5 || this.m_world - this.m_landedAt < 1.5 {
@@ -907,9 +962,19 @@ public class TandemTravel {
     if !travel.IsFastTravelEnabled() {
       TandemNative.Log(s"travel: our own fast travel locks are on (\(travel.TandemLocks()): our story's, held in the session): not for a join");
     }
+    // A screen over our world (a shop, the hub menu, the map we joined
+    // from): once it is gone (JoinWhenFree), never under it.
+    if !TandemScreens.FreeToMove(this.m_game, false, s"the join of \(name)") {
+      this.WaitToJoin(player, offer, at, yaw, point, marker, along);
+      return true;
+    }
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
-    TandemNative.SendRegroupAnswer(player, offer, true);
+    // (A join that waited for a screen answered as it began to wait.)
+    if !this.m_joinAnswered {
+      TandemNative.SendRegroupAnswer(player, offer, true);
+    }
+    this.m_joinAnswered = false;
     let distance = Vector4.Distance(local.GetWorldPosition(), at);
     let ours = this.OwnPoint(point);
     if IsDefined(ours) && distance > TandemTravel.HopMetres() {
@@ -935,6 +1000,46 @@ public class TandemTravel {
     return true;
   }
 
+  // Accepted (its answer sent now), gone once the screen is.
+  private func WaitToJoin(player: Uint32, offer: Uint32, at: Vector4, yaw: Float, point: TweakDBID, marker: Uint64, along: Bool) -> Void {
+    let waiting = new TandemTravelOffer();
+    waiting.player = player;
+    waiting.position = at;
+    waiting.yaw = yaw;
+    waiting.point = point;
+    waiting.marker = marker;
+    this.m_waitingJoin = waiting;
+    this.m_waitingAlong = along;
+    TandemNative.SendRegroupAnswer(player, offer, true);
+  }
+
+  private func JoinWhenFree() -> Void {
+    if !IsDefined(this.m_waitingJoin) || this.m_trip {
+      return;
+    }
+    let waiting = this.m_waitingJoin;
+    if this.m_you == 0u {
+      this.m_waitingJoin = null;
+      TandemNative.Log(s"travel: the join of \(this.NameOf(waiting.player)) waiting for a screen dropped, out of the session");
+      return;
+    }
+    if !TandemScreens.FreeToMove(this.m_game, false, s"the join of \(this.NameOf(waiting.player))") {
+      return;
+    }
+    this.m_waitingJoin = null;
+    this.m_joinAnswered = true;
+    // Where they are now, if they moved on since.
+    let at = TandemNative.RemotePosition(waiting.player);
+    let yaw = TandemNative.RemoteYaw(waiting.player);
+    if at.W == 0.0 || Vector4.Distance(at, waiting.position) > 100.0 {
+      at = waiting.position;
+      yaw = waiting.yaw;
+    }
+    at.W = 1.0;
+    this.Join(waiting.player, 0u, at, yaw, waiting.point, waiting.marker, this.m_waitingAlong);
+    this.m_joinAnswered = false;
+  }
+
   // Beside `player` at `at` behind the fast travel's loading screen (the
   // arrival's way, TeleportHidden); the last metres after it as an
   // arrival's (Arrived).
@@ -944,7 +1049,8 @@ public class TandemTravel {
     this.m_joinYaw = yaw;
     this.m_arriving = true;
     this.BeginTrip(TDBID.None(), 0ul, player);
-    this.TeleportHidden(local, this.Behind(at, yaw), yaw);
+    let spot = TandemLanding.Beside(this.m_game, local.GetWorldPosition(), this.Behind(at, yaw), at, player, "a hidden travel");
+    this.TeleportHidden(local, spot, yaw, player);
     TandemNative.Log(s"travel: joining \(this.NameOf(player)) behind the fast travel's loading screen (\(RoundF(distance)) m)");
   }
 
@@ -996,16 +1102,21 @@ public class TandemTravel {
       at = this.m_joinAt;
       yaw = this.m_joinYaw;
     }
-    let spot = this.Behind(at, yaw);
+    let spot = TandemLanding.Beside(this.m_game, local.GetWorldPosition(), this.Behind(at, yaw), at, player, "a regroup hop");
     let gap = Vector4.Distance(local.GetWorldPosition(), spot);
     // Far (they walked on during our loading screen): behind the fast
     // travel's loading screen again, never a visible jump.
     let hidden = gap > TandemTravel.PlainHopMetres();
     if hidden {
-      this.TeleportHidden(local, spot, yaw);
+      this.TeleportHidden(local, spot, yaw, player);
     } else if gap > 4.0 {
+      // Its spot for a conversation met before the hop's sample.
+      if TandemNative.IsStarted() {
+        TandemAway.Arriving(spot);
+      }
       this.Expect();
       GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
+      TandemLanding.Guard(this.m_game, spot, "a regroup hop", TandemLanding.Stands(player), player);
     }
     let how = hidden ? ", behind the fast travel's loading screen" : "";
     TandemNative.Log(s"travel: arrived next to \(this.NameOf(player)) (\(gap) m hop\(how))");
@@ -1020,13 +1131,21 @@ public class TandemTravel {
   // A teleport hidden as a fast travel is (FastTravelSystem.PerformFastTravel,
   // TravelToMarker): the gameplay restrictions off, the camera level, the
   // fast travel's loading screen over the move while the world streams in
-  // around it. For a spot with no fast travel point (the arrival).
-  private func TeleportHidden(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float) -> Void {
+  // around it. For a spot with no fast travel point (the arrival). Beside
+  // `partner` (0: a place of our own, on the ground), the landing held
+  // with it (Landing.reds).
+  private func TeleportHidden(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float, partner: Uint32) -> Void {
     PlayerGameplayRestrictions.RemoveAllGameplayRestrictions(local);
     local.GetFPPCameraComponent().ResetPitch();
     TandemSync.WorldRebuilt(2);
+    // Its spot for a conversation met behind the screen (a join's arrival).
+    if TandemNative.IsStarted() {
+      TandemAway.Arriving(spot);
+    }
     this.Expect();
     GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, spot, TandemYawAngles(Rad2Deg(yaw)));
+    // The loading screen does not wait for the ground (Landing.reds).
+    TandemLanding.Guard(this.m_game, spot, "a hidden travel", partner == 0u || TandemLanding.Stands(partner), partner);
     this.FastTravelLoadingScreen();
     GameInstance.GetUISystem(this.m_game).NotifyFastTravelStart();
   }
@@ -1082,7 +1201,7 @@ public class TandemTravel {
       return;
     }
     if point < 0 {
-      this.TeleportHidden(local, spot, local.GetWorldYaw());
+      this.TeleportHidden(local, spot, local.GetWorldYaw(), 0u);
       return;
     }
     let points = this.PointsForStrand();
@@ -1198,6 +1317,7 @@ public class TandemTravel {
         let z = words[4];
         let to = Vector4(StringToFloat(x), StringToFloat(y), StringToFloat(z), 1.0);
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(local, to, TandemYawAngles(0.0));
+        TandemLanding.Guard(this.m_game, to, "a test's regroup jump", true, 0u);
         TandemNative.Log(s"travel: (test) our V taken to (\(to.X), \(to.Y), \(to.Z))");
       }
     } else if StrBeginsWith(command, "regroup") {

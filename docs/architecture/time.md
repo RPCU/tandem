@@ -254,6 +254,51 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   spectating), loot's bag binding, markers, the bodies' donors. A field is
   only compared with the clock that set it (the metro's reattach time,
   `Transit.reds`, was sim time against `TandemSystem`'s).
+- **A world that stands still** (`System.reds` `WatchStill`, core's
+  `sessionrules::StillFor` and `StillNews`; 2026-12-22, not run in game):
+  in a session, our tick running (40 a second) while the world's time does
+  not move, with no menu over it (the pause menu, ours or a partner's,
+  `IsGamePaused`; any other, `UI_System.IsInMenu`). A loading screen or a
+  pause stops our tick as well: its gap counts 0.5 s at most. A world
+  slowed under 5% of real time counts as standing. pair-listen-host and
+  pair-listen-npc, 2026-12-22: a guest joined while its world's time stood,
+  "playing" (two seconds of world time) never came, and its arrival said
+  `to Victor once our V is free to go`, then nothing for 90 s. Each step
+  is compared only with its own clock (real with real, world with world).
+  - After 5 s it is logged: `world: our world's time stands still for 5 s
+while we tick, no loading screen or menu over it (WHY; time paused …,
+dilation …, scene tier …): what waits for it waits[, playing not
+reached]`.
+  - After 15 s every player is told through the registry: `world stopped`
+    (the time system paused or slowed to nothing, not by a menu) or `world
+still` (the game says nothing of why). Before "playing" the registry's
+    notices are shown too (`TandemDegradedSay.Tick`, otherwise once
+    playing).
+  - The arrival waits in words: `arrival: waiting (our world stands still:
+WHY)`, said before "playing" too (`Travel.StillTick`). Its 90 s give-up
+    does not count meanwhile, as behind a loading screen.
+  - At 5 s, stopped, a shop's screen's stop still on (`VendorStash`: a
+    screen taken from view without its close, a ripperdoc's in
+    pair-listen-guest 2026-12-22, research time.md §13.442): the screen's
+    close asked if one is bound and the stop unset by hand, `menu stop
+left` said (`Time.reds` `GiveBackMenuStop`). Before it, no move of ours
+    goes under such a screen ([`travel.md`](travel.md), "Screens over the
+    world").
+  - Once the world's time moves: `world: our world runs again after N s
+standing still`, the registry's entry over ("Back to normal"), and what
+    waited goes on by itself: "playing", then the arrival as usual.
+  - What waits for "playing" (`m_playing`), each silent before this watch:
+    the arrival, offers, regroups and fast travel (`Travel`); NPCs and
+    their proxies, stealth, hacks and breaches (shared hacks only queued),
+    takedowns, revive, devices (their ticks get no player), the street
+    (traffic, lights, police, trespass, wheels), puppet checks, presence,
+    summons, transit, elsewhere (no player), the radio, paint, poses,
+    activities, comms, optics, slowed time, other mods' reports, trade,
+    the phone's rows, vendors, prompts, the shared pause menu's readiness
+    (`TandemPause.SetReady`), the join code on screen and the join's watch
+    (`ShowCode`, `WatchJoin`), checkpoints (`CheckpointBlocker`: "not
+    playing yet"), the registry's notices, and the story's own systems
+    (`Story.reds`, its own `TandemStory.Playing` on world time).
 
 ## Open problems
 
@@ -447,7 +492,11 @@ N's sign shown [In a menu]`).
     `ShouldBeHit`'s terms): a puppet is no player to the game, which gave
     it no group coefficient (several shooters hit one V less often each),
     no cover coefficient and an NPC record's base coefficient and
-    difficulty package; here they are the host's V's, logged once. A
+    difficulty package; here they are the host's V's, logged once. Its
+    line of sight: the engine keeps none to a puppet shot from the open
+    (its senses' trace is for a player-controlled target only), so the
+    NPC's own sight of the puppet stands in, counted as the engine counts
+    V's (`TandemShots.SightOf`, research §13.440). A
     smart gun's round the host's AI tracks (`shouldTrackTarget`, v13
     `kShotAtTracked`) is fired guided from the proxy, homing on one of the
     guest's V's targeting components. Scenarios `npcs-shoot-guest` (the

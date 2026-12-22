@@ -75,6 +75,8 @@ public native class TandemRegions extends IScriptable {
   public static native func NewNpcId(you: Uint32) -> Uint32
   // Who runs an NPC of the session (0: not one of them).
   public static native func OwnerOf(npc: Uint32) -> Uint32
+  // The player whose game announced an NPC, whoever runs it now.
+  public static native func Announcer(npc: Uint32) -> Uint32
   // The players whose region meets ours: we show their NPCs, they show ours.
   public static native func IsLinked(player: Uint32) -> Bool
   public static native func Linked() -> array<Uint32>
@@ -116,6 +118,9 @@ public native class TandemRegions extends IScriptable {
   // we show with our V there (`shown`: the ones we show now).
   public static native func Placed(npc: Uint32, entity: EntityID)
   public static native func PlacedOf(npc: Uint32) -> EntityID
+  // Another NPC still shared carries that entity, run or announced by our
+  // game, whoever runs it now (core regions::PlacedHolder).
+  public static native func PlacedTaken(npc: Uint32, entity: EntityID) -> Bool
   public static native func DiedBy(entity: EntityID) -> Uint32
   public static native func TakeDeaths() -> array<TandemDeath>
   public static native func DeathsNear(x: Float, y: Float, z: Float, radius: Float) -> Int32

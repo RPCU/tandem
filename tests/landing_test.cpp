@@ -1,0 +1,159 @@
+// A teleport of ours held until its ground is there (tandem/landing.hpp).
+
+#include "tandem/landing.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace tandem;
+using landing::Act;
+
+namespace {
+// 30 ticks a second for `seconds`, our V at `at` each time; the last act
+// that was not None (None: none was).
+Act Run(landing::Guard &guard, const proto::Vec3 &at, float &now, float seconds,
+        const proto::Vec3 *partner = nullptr, bool stands = true) {
+  Act last = Act::None;
+  for (int tick = 0; tick < static_cast<int>(seconds * 30.f + 0.5f); ++tick) {
+    now += 1.f / 30.f;
+    if (const auto act = guard.Step(at, partner, stands, now); act != Act::None)
+      last = act;
+  }
+  return last;
+}
+} // namespace
+
+TEST_CASE("a partner on the ground, carried or down stands on something; in the air, not") {
+  using movement::Placement;
+  CHECK(landing::StandsOn(Placement::Ground));
+  CHECK(landing::StandsOn(Placement::Platform));
+  CHECK(landing::StandsOn(Placement::Down));
+  CHECK_FALSE(landing::StandsOn(Placement::Air));
+  CHECK_FALSE(landing::StandsOn(Placement::Climb));
+  CHECK_FALSE(landing::StandsOn(Placement::Ladder));
+  CHECK_FALSE(landing::StandsOn(Placement::Swim));
+}
+
+// pair-devices-lift-paused, 2026-12-22: sent beside a partner in a lift's
+// cabin 26.7 m up, our own cabin elsewhere: a fall of 44 m, under the long
+// fall's 45.
+TEST_CASE("sent into a lift's shaft, our V is held at the spot until its cabin is there") {
+  landing::Guard guard;
+  const proto::Vec3 spot{-1425.f, 1966.f, 26.7f};
+  float now = 100.f;
+  guard.Start(spot, true, nullptr, now);
+  // A step down, or standing: nothing.
+  CHECK(guard.Step({-1425.f, 1966.f, 25.f}, nullptr, true, now += 0.03f) == Act::None);
+  // 3 m under it, falling: put back at once, again and again.
+  CHECK(guard.Step({-1425.f, 1966.f, 23.5f}, nullptr, true, now += 0.03f) == Act::Hold);
+  CHECK(guard.Target() == spot);
+  CHECK(guard.Step({-1425.f, 1966.f, 23.f}, nullptr, true, now += 0.03f) == Act::Hold);
+  CHECK(guard.Holds() == 2);
+  // The cabin came: standing at the spot's height for a second.
+  CHECK(Run(guard, {-1425.f, 1966.f, 26.6f}, now, 0.9f) == Act::None);
+  CHECK(Run(guard, {-1425.f, 1966.f, 26.6f}, now, 0.2f) == Act::Stood);
+  // Held no more: a drop now is V's own (off the cabin, down the stairs).
+  CHECK(guard.Step({-1425.f, 1966.f, 20.f}, nullptr, true, now += 0.03f) == Act::None);
+  CHECK(guard.Active()); // the long fall's guard still runs
+}
+
+TEST_CASE("a hold that never finds its ground ends lost; a loading screen does not count") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, true, nullptr, now);
+  // A minute without a tick (a loading screen): one tick's worth.
+  now += 60.f;
+  CHECK(guard.Step({0.f, 0.f, 40.f}, nullptr, true, now) == Act::Hold);
+  CHECK(Run(guard, {0.f, 0.f, 40.f}, now, 14.f) == Act::Hold);
+  CHECK(Run(guard, {0.f, 0.f, 40.f}, now, 1.5f) == Act::Lost);
+  CHECK_FALSE(guard.Active());
+}
+
+TEST_CASE("a spot in the air is not held: only a long fall is put back, five times") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 300.f};
+  float now = 0.f;
+  guard.Start(spot, false, nullptr, now); // a test's teleport up
+  CHECK(guard.Step({0.f, 0.f, 290.f}, nullptr, true, now += 0.1f) == Act::None);
+  for (int n = 0; n < landing::kFallBacks; ++n)
+    CHECK(guard.Step({0.f, 0.f, 250.f}, nullptr, true, now += 0.1f) == Act::Back);
+  CHECK(guard.Step({0.f, 0.f, 250.f}, nullptr, true, now += 0.1f) == Act::Lost);
+  // Gone its own way (more than 10 m off): nothing.
+  landing::Guard away;
+  away.Start(spot, true, nullptr, now);
+  CHECK(away.Step({20.f, 0.f, 200.f}, nullptr, true, now += 0.1f) == Act::None);
+}
+
+TEST_CASE("beside a partner on a lift or a platform, the spot moves with it") {
+  landing::Guard guard;
+  const proto::Vec3 partner{10.f, 0.f, 20.f}, spot{10.f, -2.f, 20.f};
+  float now = 0.f;
+  guard.Start(spot, true, &partner, now);
+  // Its cabin went up 6 m while ours was not there: our V back beside it.
+  const proto::Vec3 up{10.f, 0.f, 26.f};
+  CHECK(guard.Step({10.f, -2.f, 17.f}, &up, true, now += 0.03f) == Act::Hold);
+  CHECK(guard.Target() == proto::Vec3{10.f, -2.f, 26.f});
+  // It jumps (in the air): our V is not held under it.
+  CHECK(guard.Step({10.f, -2.f, 22.f}, &up, false, now += 0.03f) == Act::None);
+  // Standing beside it, at its height: over.
+  CHECK(Run(guard, {10.f, -2.f, 26.f}, now, 1.2f, &up, true) == Act::Stood);
+}
+
+// 2 m behind a partner is often off a ledge, a balcony, a bridge or outside
+// a small lift cabin; its own place stands on something.
+TEST_CASE("put back twice behind a partner with nothing under it, our V goes to its feet") {
+  landing::Guard guard;
+  const proto::Vec3 partner{10.f, 0.f, 26.f}, spot{10.f, -2.f, 26.f};
+  float now = 0.f;
+  guard.Start(spot, true, &partner, now);
+  CHECK_FALSE(guard.AtFeet());
+  CHECK(guard.Step({10.f, -2.f, 23.f}, &partner, true, now += 0.03f) == Act::Hold);
+  CHECK(guard.Step({10.f, -2.f, 23.f}, &partner, true, now += 0.03f) == Act::Hold);
+  CHECK(guard.Step({10.f, -2.f, 23.f}, &partner, true, now += 0.03f) == Act::Feet);
+  CHECK(guard.AtFeet());
+  CHECK(guard.Target() == partner);
+  // It walks on in its cabin: the feet go with it.
+  const proto::Vec3 on{11.f, 0.f, 26.f};
+  CHECK(guard.Step({10.f, 0.f, 23.f}, &on, true, now += 0.03f) == Act::Hold);
+  CHECK(guard.Target() == on);
+  // Standing there: over.
+  CHECK(Run(guard, {11.f, 0.f, 26.f}, now, 1.2f, &on, true) == Act::Stood);
+}
+
+TEST_CASE("the feet's hold has its own time, then ends lost as any") {
+  landing::Guard guard;
+  const proto::Vec3 partner{0.f, 0.f, 50.f}, spot{0.f, -2.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, true, &partner, now);
+  CHECK(Run(guard, {0.f, -2.f, 45.f}, now, 0.07f, &partner) == Act::Hold);
+  // 10 s neither dropped nor standing (1.5 m under it: a slope).
+  CHECK(Run(guard, {0.f, -2.f, 48.5f}, now, 10.f, &partner) == Act::None);
+  CHECK(guard.Step({0.f, -2.f, 45.f}, &partner, true, now += 0.03f) == Act::Feet);
+  // 24 s since the teleport, 14 since the feet: held still.
+  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 14.f, &partner) == Act::Hold);
+  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 1.5f, &partner) == Act::Lost);
+  CHECK_FALSE(guard.Active());
+}
+
+TEST_CASE("sent to the feet at once, or with no partner, the spot never moves to feet") {
+  const proto::Vec3 partner{0.f, 0.f, 50.f};
+  float now = 0.f;
+  landing::Guard feet;
+  feet.Start(partner, true, &partner, now);
+  CHECK(feet.AtFeet());
+  CHECK(Run(feet, {0.f, 0.f, 45.f}, now, 5.f, &partner) == Act::Hold);
+  landing::Guard alone;
+  alone.Start({0.f, -2.f, 50.f}, true, nullptr, now);
+  CHECK(Run(alone, {0.f, -2.f, 45.f}, now, 5.f) == Act::Hold);
+  CHECK(alone.Target() == proto::Vec3{0.f, -2.f, 50.f});
+}
+
+TEST_CASE("before the teleport: nothing traced behind a standing partner near us, its feet") {
+  CHECK(landing::ToFeet(10.f, false, true));
+  CHECK(landing::ToFeet(landing::kTraceMetres, false, true));
+  // Ground behind it, or the partner in the air: the spot behind.
+  CHECK_FALSE(landing::ToFeet(10.f, true, true));
+  CHECK_FALSE(landing::ToFeet(10.f, false, false));
+  // Far off, the trace proves nothing: the spot behind, the hold decides.
+  CHECK_FALSE(landing::ToFeet(landing::kTraceMetres + 1.f, false, true));
+}

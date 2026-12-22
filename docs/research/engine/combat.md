@@ -2134,6 +2134,42 @@ host logs).
   in that line means none (`SetTickDistanceOverride(-1)`). The report
   now adds `defeated`, the `senses:` line `crowd`. [2.5-verified] the
   readings; [2.5-static] the vanilla calls
+- **Both gangers blind, the near one too (pair-blade-deflect
+  2026-12-22 07:59:35, main 9cf16f2c, instance a; and 06:04:22, the
+  tyger bikers of its gunfire step).** From their spawn 4.47 m from the
+  puppet (6.4 and 9.8 m from the host's V) to the end, 12 reports: the
+  puppet at detection 0, not visible, its visible object on, the sensor
+  on with our override (50 m), while the near one saw the host's V
+  (`V … visible true`). The test's injection made the puppet their
+  hostile threat (status 3, seen false, believed 0 m off, its combat
+  target, attitude 2); the knife ganger stopped 9 to 10.5 m off with its
+  path done and struck nothing. Before (12-22 02:42, 12-21 07:36) the
+  near ganger read the puppet at 100, visible, within 5 s, and in every
+  sweep from 12-21 00:37 to 12-22 02:43 the knife's blows came from 1 m.
+  No change in between touches the senses: `IsAgentVisible` is a lookup
+  under the sensor's shared lock (2.50 `0x14071D9FC` → `0x1401FA8A4`, a
+  find; `0x1422CA420` the lock),
+  `TandemShots.Look` and the threat renewal only read. Why the senses
+  never trace the puppet in such a run is open; the report now says
+  where their visibility trace to it ends, when they last saw it and its
+  angle from the NPC's facing (`TandemThreats.SightLine`).
+  [2.5-verified] the readings; [2.5-static] the lookup
+- **A just-spawned ganger's trace ends short, the same every time
+  (pair-blade-deflect ×3, 2026-12-22 08:38 to 08:49, main 9c4aee8a,
+  instances a and c).** The first report, 1 to 4 s after the spawn,
+  read the puppet (not yet hostile, attitude 1) as `trace end 3.665669`
+  and `3.494021 m short`, `last seen` never (3.4e38), the puppet
+  4.472 m off and 26.565° off the NPC's facing (the spawn's offset of
+  4 m and 2 m: √20 m, atan ½). Run 1's knife gangers, spawned there
+  27 s later, read the same two values to the micrometre; runs 2 and 3
+  read `3.285317` each. A pair never traced reads 3.4e38 there (same logs), so a finite
+  value is a trace that ended, 0.8 to 1.2 m out from the NPC (vanilla
+  reads the value as the blocker's distance from the target,
+  `AITargetCond`, `:114482`). Within 5 s they read 0 and seen. What
+  stood there is not said: the report now adds our own head-to-head ray
+  by vanilla's `Sight Blocker` query when the trace fell short
+  (`TandemThreats.SightRay`). None of the three runs stayed blind.
+  [2.5-verified] the readings; [2.5-untested] the blocker
 
 ### 13.235 A boss's grab finds the Player collision layer alone: no puppet is on it (2026-12-06, `base\gameplay\game_effects\melee.es` read offline with `tools/archive/cr2w.py` from the archive cache, the boss-sasquatch logs of main d84e2489 and earlier, `final.reds (2.50)`; not run)
 
@@ -2421,3 +2457,383 @@ here`, scenario `boss-grab-owner`). [2.5-verified] the data,
   is V's own finisher on an NPC). So V's half is that game's proxy making
   the grab as told; the owner's decision is that it landed
   (`kShotAtLanded`). [2.5-verified] (no other caller found in the scripts)
+
+### 13.424 Cerberus's grab sets its victim's maximum health to 0 for as long as its effect lasts (2026-12-21, TweakDB read with tools/archive/tweakdb.py; seen in game)
+
+- `BaseStatusEffect.CerberusGrabAttackEffect01` and
+  `CerberusGrabAttackEffectBack` have no duration record; their package's
+  effectors: two `TriggerContinuousAttackEffector`s (the pair's blows), an
+  `ApplyStatusEffectEffector` of `BaseStatusEffect.ForceKill`, and an
+  `ApplyStatGroupEffector` whose group holds `BaseStats.Health`
+  Multiplier 0.0 (and an Additive 1.0 of another stat). Vanilla's V dies
+  under it. A co-op V that went out and got up kept it: 0 points under a
+  full bar, `test query: health = 100` and `health points = 0` (boss-cerberus
+  and every pair after it on the partner, 2026-12-21; its HUD showed a full
+  bar reading 0). `SasquatchGrabAttackEffect` holds only its three
+  continuous attacks. Taken off our V as a pair lets it go, as it gets up
+  and at a test reset (`TandemGrabs.ShedVictimEffects`). [2.51-offline] the
+  records, [2.5-verified] the 0 points
+
+### 13.427 Cerberus's grabs all start in AISubActionAttackWithWeapon; a proxy's own tree grabbed its V before the owner did (2026-12-21, 2.51 `tweakdb_ep1.bin` read with tools/archive/tweakdb.py; the boss-cerberus logs of 2026-12-21 07:22 and 10:02 read, not run)
+
+Source: TweakDB (2.51), each record's type from the records table;
+boss-cerberus 07:22 and 10:02 (host instance a, its partner's log
+beside it); `final-2.51.reds` (`AISubActionCreateGameEffect`).
+
+- **One way in.** `NPCAttacks.SpecialGrabCerberus`, `…Back` and
+  `…WhenCannotReach1` hold the same ten inline records; `_inline5` is the
+  one `AISubActionAttackWithWeapon` (the type of the record the owner
+  queued in boss-grab-owner) and names the attack
+  (`NPCAttacks.CerberusGrabAttack01`, or `CerberusGrabAttackBack` for the
+  back grab). None of the others has an `effectName` or `effectTag`
+  (`AISubActionCreateGameEffect`'s fields): no grab starts its game effect
+  outside AttackWithWeapon, on the owner's game or a proxy's.
+  [2.51-offline]
+- **The owner sees it there.** At 07:22 the owner's back grab started at
+  the puppet 1.5 s after the boss picked the partner (`threats: … starts
+at puppet`, 1.3 m off), landed on its capsule and was handed
+  (`kShotAtLanded`). [2.5-verified]
+- **The proxy grabbed first.** At 10:02 the partner's V was teleported
+  beside the boss on its own game about 1 s before its puppet reached the
+  boss on the owner's (the puppet's first placement there, 26.54); the
+  partner's proxy, its tree running with its brain off (§13.211), grabbed
+  its V at 26.42, 1.9 s after the owner's boss picked the partner, and the
+  owner never started a grab (no `threats:` line) while that pair held
+  the partner. Its blows were kept as a pair's no owner decided. Since:
+  a proxy's own grab is refused before it starts; it makes only the grabs
+  its owner hands it (`combat::RefusesProxyGrab`, `Shots.reds` `Grab`).
+  [2.5-verified] the readings, [2.5-untested] the refusal
+
+### 13.429 Cerberus's grab also puts `TakedownsUnequipWeapons` (9999 s) on its victim: in any workspot, a seat included, it keeps hands empty (`TemporaryUnequipDecisions`); a V that got up drew nothing from a seat (2026-12-21, 2.51 `tweakdb_ep1.bin` read with tools/archive/tweakdb.py; `final-2.50.reds`; pair-car-gunfight 14:12 after boss-grab-owner 14:10, logs read, not run)
+
+- `NPCAttacks.CerberusGrabAttack01`'s `statusEffects`: its
+  `CerberusGrabAttackEffect01` and `BaseStatusEffect.TakedownsUnequipWeapons`
+  (tag `Debuff`, no package, duration 9999 s). Its only script reader is
+  `TemporaryUnequipDecisions.IsTemporaryUnequipRequested` (final.reds
+  2.50:545455): in the Locomotion state `workspot`, the effect asks for
+  empty hands. A vehicle seat is a workspot, so the passenger's draw
+  (the driver combat weapon request) never left empty hands and the seat
+  never entered combat (`CombatDecisions`, `CanTransitionToCombat`):
+  mode 0, while on foot a draw still worked. Vanilla's V dies under the
+  grab; a co-op V that got up kept it (pair-car-gunfight and its guest
+  failed on that partner until it restarted). Its other source is
+  `ForceKurtStatusEffect` (Kurt's behaviour, his scene). Taken off with
+  the grab's other effects (`TandemGrabs.ShedVictimEffects`); a reset
+  with it still on fails. [2.51-offline] the records, [2.5-untested] the
+  workspot rule
+
+### 13.431 A dismemberment request names ragdoll bodies, and the engine picks the wound that cuts them (2026-12-21, the 2.50 exe decompiled with `tools/re/decompile`, RED4ext.SDK `DismBodyPart.hpp`, the RTTI dump; pair-arms' logs of 2026-12-21 13:31; not run)
+
+- `gameDismBodyPart` is a mask of `physicsRagdollBodyPartE` bits: `HEAD`
+  1, `LEFT_ARM` 14 (upper arm 2, forearm 4, hand 8), `RIGHT_ARM` 112,
+  `LEFT_LEG` 896, `RIGHT_LEG` 7168, `BODY` 8192; `gameDismWoundType`
+  `CLEAN` 1, `COARSE` 2, `HOLE` 64. The thrown body's 7168 above is
+  `RIGHT_LEG`, one limb. [2.5-untested]
+- `DismembermentComponent.DoDismemberment` (native `0x14183eef0`,
+  registered at `0x14141d5c0`; the RTTI dump shows no handler for it)
+  makes a request {wound -1, part, wound type, strength, critical, debris
+  path, debris strength} and queues it on the entity's dismemberment
+  state (`0x14260d6f4`, `0x14164d9e4`): 4 pending at most, a part already
+  pending dropped, a wound type outside the three dropped. Wound -1 leaves
+  the wound to the engine: an appearance's wounds
+  (`entdismembermentWoundResource`: name, wound type, `BodyPart` a
+  `physicsRagdollBodyPartE` mask, a cull object naming a ragdoll body
+  index) may cut a limb at more than one joint, and which one a request
+  gets is decided where the queue is processed (not found). No script
+  call names a wound. [native]
+- `GetDismemberedLimbCount` (`0x141301ca0`) counts the bits of the
+  entity's dismembered mask (its state's +0x378, read by `0x141301da0`)
+  in its flesh and cyber masks: ragdoll bodies, not limbs. [2.5-untested]
+- For co-op: `NpcWound` carries the limb and the wound type, and a copy
+  asks for the same; that both engines cut it at the same joint is
+  unproven. pair-arms' partner (2026-12-21 13:31) laid a ganger's copy of
+  20 bodies against its owner's 22, the kill before its logs began. Both
+  games now log the bodies a cut took (`outcomes: proxy N's body cut as
+its owner's`, `corpse: npc N at rest`, the `corpse pose` fallback).
+  [2.5-untested]
+- pair-arms on `794f004c` (2026-12-21, instances a and c): npc 19's and
+  npc 30's owners read 3 flesh bodies cut at rest (npc 30: 20 bodies told);
+  their copies, cut in the frame of their `Kill`, alive and not
+  ragdolling, laid a ragdoll of 21 (npc 30) or none. A count read in the
+  frame of the request reads 0 whatever the cut does (the request is
+  queued, above): only the counts at rest compare. So a copy is now cut on
+  its ragdoll, and cut again when it keeps more bodies than told
+  (`npcs::WoundDue`, `RecutDue`). [2.5-verified] the counts,
+  [2.5-untested] that a cut on the ragdoll takes them
+
+### 13.439 A target tracker's threat status: set once when the threat is made, an unknown one settled only while seen (2026-12-22, Ghidra of the 2.50 exe; boss-grab-owner's logs of 2026-12-22 and 12-21 read, not run)
+
+Source: `tools/re/decompile` of `0x140259fd8` (`AddThreat`),
+`0x140749e4c` (a threat made), `0x1401c18e8` (its status updated),
+`0x14021a164` (the tracker's update), `0x1404cbfcc` (`GetHostileThreats`),
+`0x140c094fc` (`RemoveThreat`), `0x14021d9d4` (a threat by entity),
+`0x14021d560` (a threat into `TrackedLocation`), `0x140259a18`,
+`0x140259a78`; `.cache/scenarios/boss-grab-owner-{022625,011519,020112,072516,100342,114528,141053}-on-a`
+(instance a, the host).
+
+- **Status and seen.** A threat's status (`AITrackedStatusType`: 0
+  unknown, 1 friendly, 2 neutral, 3 hostile) is its `+0x2b4`, what
+  `TrackedLocation.status` reads; `visible` is bit 8 of its `+0x2b8`, bit
+  0x10 a forced detection. `GetHostileThreats` lists the status-3 ones.
+  [2.5-static]
+- **Made once.** `AddThreat(et, isHostile, …)` looks the entity's threat
+  up (`0x14021d9d4`); only when there is none does it make one
+  (`0x140749e4c`), status 3 if `isHostile`, else 0. A threat that exists
+  gets its place and accuracy, never a status. Vanilla's
+  `TargetTrackingExtension.InjectThreat` adds only when the entity is not
+  already a hostile threat, so it cannot change an unknown one either.
+  [2.5-static]
+- **Settled only while seen.** Each update (`0x14021a164` → `0x1401c18e8`)
+  sets a threat's status from the pair's attitude (hostile 3, neutral 2,
+  friendly 1), but skips a threat of status 0 that is neither seen nor
+  force-detected. An unknown threat never seen stays unknown, whatever the
+  attitude. [2.5-static]
+- **Who makes an unknown one.** A listener's `0x140259a18(entity, true)`
+  makes a status-0 threat when there is none (`0x140259a78`), `false`
+  drops it (`0x140259d68`): the senses' tracking, read from what it does,
+  its caller (a vtable slot) not found. [2.5-static]
+- **Removal waits for the update.** `RemoveThreat` marks the threat
+  (`+0x2b8 |= 0x800`); the next update calls its listeners and erases it.
+  Until then the lookup finds it, so an `AddThreat` right after the
+  removal changes the marked threat and makes none. [2.5-static]
+- **boss-grab-owner 2026-12-22 02:26 (main 2bfae258).** The Cerberus's
+  first report, 2.1 s after its spawn, read `1 threat(s) in all`, player
+  7 at attitude 2, detection 84.3, not visible, `0 hostile threat(s)`,
+  state Relaxed; the partner's V had moved 3 m from it 0.6 s before (the
+  puppet moved by its controller, no snap, no arrival hide). Detection
+  fell to 0 by 02:26:51; the threat stayed (the test makes it persistent
+  each report); the Cerberus never took the puppet. In the six runs of
+  12-21 and 12-22 that passed the step, the first report read `0
+threat(s)`, detection 0: the report's injection made the threat,
+  hostile, the detected mask followed in 0.1 to 0.2 s and the target in
+  0.5 s. Every run read the puppet not visible at 3 m, before and in
+  combat (detection climbing to 94 to 97 with it), so the Cerberus did
+  not see the puppet in any; why it saw it enough to reach 84 in one, and
+  what its senses read the puppet by, are open. [2.5-verified] the
+  readings; [2.5-static] the mechanism
+- **2.51.** The same functions by their address-library hashes (2.51
+  addresses: `AddThreat` `0x141fca4f0`, a threat made `0x141fc3b60`, its
+  status `0x141fc3040`, the update `0x141fc5f90`, `RemoveThreat`
+  `0x141fcac50`, the lookup `0x141fc2810`, the listener `0x141fc1150` →
+  `0x141fc5080`), decompiled from the 2.51 exe: recompiled (no byte
+  match, callees inlined), the same logic at the same offsets: the
+  status passed (`-(isHostile) & 3`) only to a new threat, an unknown one
+  skipped unless `+0x2b8 & 0x18`, removal by `0x800` and erased in the
+  update (`+0x2ec`), the listener's new threat status 0. Vanilla's
+  `TargetTrackingExtension` scripts are the same in 2.50 and 2.51.
+  [2.5-static]
+- **For co-op.** An NPC asked to fight a puppet it holds as an unknown,
+  unseen threat takes it off and injects it again once the tracker has
+  dropped it (`TandemThreats.Renew`, its wrap of `InjectThreat`, a hack's
+  trace; `TandemThreats.Renewed` on the tick, which logs
+  `threats: npc N held puppet M as an unknown threat, unseen: injected anew`),
+  with the accuracy and cooldown asked and the threat's
+  persistence: read per source (the nine `AIThreatPersistenceSource`
+  records vanilla's scripts set) from the removed threat while the tracker
+  holds it, and what `TargetTrackingExtension.SetThreatPersistence` asked
+  after the last read (wrapped: `SetCommandCombatTarget` asks it right
+  after its injection). A source outside the nine, or one a native call
+  (`InjectCombatThreatCommandTask`'s direct `SetThreatPersistence`) sets
+  between the tick's read and the erase, is not put back (logged). Direct
+  `AddThreat` callers are not renewed (below). The test report reads each threat's status, seen,
+  believed place and persistence, the visible object's place and reach,
+  and the seconds since the puppet appeared and was last snapped.
+  [2.5-untested]
+- **Where real fights start (2.51 scripts).** Through `InjectThreat`, so
+  renewed: a detection (`ReactionManagerComponent.OnDetectedEvent` →
+  `AIActionHelper.TryStartCombatWithTarget`, `:68068`-`:68100`); a gunshot
+  or other hostile stimulus heard (`TryTriggerCombatOrAlertedFromHostileStim`,
+  `:69382`; a delayed one, `:69739`); an alarm (`OnSecuritySystemOutput` →
+  `ReactToSecurityOutput` → `TriggerCombat(trespasser)` for a local
+  breach, `:68465`; the other agents only turn alerted); a squad mate's
+  call (`HelpAlly`, `:68343`; `JoinSearchWithAlert` injects a place, not
+  the entity, `:68318`); `OnEnemyThreatDetected` (`:151304`); a reprimand
+  (`:68249`); a behaviour's `SetNewCombatTarget`, `TriggerCombatAgainstStimTarget`,
+  `InjectAttackInstigatorAsThreat`; a guest's hit on our NPC
+  (`TandemReactions.OnGuestHit`, `TandemOutcomes`). A body found raises
+  an alert and a search, no threat on its killer. The direct `AddThreat`
+  callers start nothing for a puppet: the stimulus's (`:69002`) only
+  moves the place of the NPC's current combat target, unseen; `OnHit`
+  (`:150975`) is followed by our `InjectThreat` for a guest's hit;
+  `TargetAllSquadMembers` aims at squad mates; a boss takedown
+  (`:284363`) and the Ping effect (`:21893`) are V's own; the hack
+  listener's (`:184928`) is renewed by its rewrite (`Hacks.reds`
+  `StartCombat`); `InjectCombatThreatCommandTask` (`:461282`) is a
+  quest's command at an entity reference (the player), never a puppet.
+  Each leaves an unknown threat until the NPC sees the puppet, as the
+  tracker treats V. [2.5-static]
+
+### 13.440 The continuous line of sight a shot reads: the senses' trace for a player-controlled target only, the cover trace only from a cover (2026-12-22, Ghidra of the 2.50 exe, its 2.51 twins disassembled; npcs-shoot-puppet's log of 2026-12-21 read, not run)
+
+Source: `tools/re/decompile` of `0x140708ee4`
+(`gameSourceShootComponent.GetContinuousLineOfSightToTarget`),
+`0x1401f757c` (its component's tick), `0x1401f76ac` (the accumulation),
+`0x140708238` (the cover trace), `0x140708698` (`AISmartCoverManager`'s
+vtable `+0x268`), `0x14065aa34` (a cover by id), `0x14074a340` (a
+`senseVisibilityPartsEvent` handled), `0x140c30480` and `0x140c3060c`
+(that event sent and built), `0x140edb114` (an entry made), `0x140b771b0`
+(lost entries removed); 2.51 by capstone on the exe (Ghidra's 2.51
+projects decompile garbage): `0x1420d3900` (the native), `0x1420d2880`
+(the tick), `0x1420d3130` (the cover trace), `0x1420d2cb0` (the event
+handled), `0x1423f24a0` (the event sent);
+`.cache/scenarios/npcs-shoot-puppet-232631-on-a` (instance a, info level).
+
+- **The entries.** The shooter's source shoot component keeps one entry
+  per target (array `+0xc8`, count `+0xd4`, stride `0x38`; target handle
+  `+0x8`): `+0x0` its sources (2 the senses' trace, 4 the cover trace),
+  `+0x18` seen since, `+0x20` lost at, `+0x28` the source counting,
+  `+0x2c` the value. The native answers false with no entry, else the
+  value when the entry is seen and the value is above 0, else 0 (true).
+  Vanilla's `TargetShootComponent.GetVisibilityCoefficient`
+  (`:158504`) is 0 for 0 and `ShouldBeHit` then refuses every hit.
+  [2.5-static]
+- **Counting.** An entry starts at `-TBHsMinimumLineOfSightTime` (stat
+  1551, the shooter's); each 0.1 s tick adds `dt` times
+  `TBHsSensesTraceLoSIncreaseSpeed` (1553) for the senses' source or
+  `TBHsCoverTraceLoSIncreaseSpeed` (1550) for the cover's, 1.0 when the
+  stat is not above 0. A lost entry seen less than the minimum goes back
+  to the start; it is removed after `TBHsVisibilityCooldown` (1554).
+  [2.5-static]
+- **The senses' trace: a player-controlled target alone.**
+  `senseVisibilityPartsEvent` (target `+0x40`, primary seen `+0x50`,
+  secondary `+0x51`) makes or feeds an entry with source 2; the senses
+  build and send it only when the target object has `+0x1fc & 4`, the
+  player-controlled flag (§13.121). A puppet never gets one. In 2.51 the
+  same test (`test byte ptr [rdx+0x1fc], 4` at `0x1423f260b`) guards the
+  same 0x60-byte event. [2.5-static]
+- **The cover trace: from a cover, at a hostile threat.** When the
+  component's cover id (`+0xd8`) is set and the owner's state (`+0x4d8`)
+  is not 6, the tick walks the owner's threats of status 3 (§13.439) and
+  asks the AI smart cover manager (`GameInstance.GetCoverManager`'s
+  system, vtable `+0x268`) for a line of sight from that cover to each:
+  seen makes or feeds an entry with source 4, unseen marks it lost.
+  Without a cover id every entry's cover source is cleared and marked
+  lost. 2.51: the same branch (`cmp [r14+0xd8], 0`, `cmp [rax+0x4d8], 6`)
+  and the same loop (`cmp [r14+0x2b4], 3`, the manager's `+0x268`).
+  [2.5-static]
+- **So:** for a target no player controls, the line of sight exists only
+  while the shooter holds a cover and the target is its hostile threat.
+  An NPC firing at a puppet from the open reads none, and the host's gate
+  (`TandemShouldHitAsPlayer`, vanilla's terms) aimed every such shot to
+  miss. npcs-shoot-puppet 2026-12-21 23:26: npc 280
+  (`Character.kab_tyger_claws_biker1_ranged1_saratoga_ma`) detected the
+  puppet at 100, held it as a hostile threat, visible, its combat target,
+  4.6 to 8.4 m off, and every shot was aimed to miss by `no line of
+sight`; the run logged at info, so the per-shot `read` was not written.
+  The shots that did land on puppets in other runs came from NPCs in
+  cover or with a coefficient of 0 (which skips the gate). Not tied to how
+  the threat was made, beyond the cover trace's status 3. [2.5-static]
+  the mechanism; [2.5-untested] npc 280's cause
+- **For co-op.** The gate reads the engine's value, or the NPC's own
+  sight of the puppet where it is larger: `IsAgentVisible` (a trace, a
+  wall blocks it; §13.232), sampled each round we share the NPC
+  (`TandemShots.Look`, 10 a second) into a seen-since per player, counted
+  as the engine counts V's (`combat::PuppetLineOfSight`,
+  `PuppetSeenSince`: from the minimum, at the senses' rate, kept through
+  a loss shorter than the cooldown or 0.5 s), then vanilla's curve by
+  weapon type. Nothing while the NPC does not see the puppet at the shot,
+  so no shot lands through a wall. Each shot aimed to miss logs at debug
+  `shots: npc N's shot at player P aimed to miss by …: continuous line of
+sight X s (read B, times C), the gate's G s, …, its senses see it S`:
+  `read false` with `its senses see it true` is the case above.
+  [2.5-untested]
+
+### 13.443 A drawn melee weapon left idle out of combat is put away 22 s later, the count held through a block only (2026-12-22, `final.reds (2.50)` and 2.50 `tweakdb_ep1.bin` read offline; pair-blade-deflect ×3's logs, instances a and c)
+
+Source: `MeleeIdleDecisions.ToMeleePublicSafe` (`final.reds:549728`),
+`MeleePublicSafeEvents` (`:549990`), `MeleePublicSafeDecisions`
+(`:549956`); the flats `playerStateMachineMelee.meleeIdle.safeTransition`
+= 7.0, `playerStateMachineMelee.meleePublicSafe.timeToAutoUnequipWeapon`
+= 15.0 (`timeToUnequipMeleeware` 60.0; `meleeSafe` and
+`playerStateMachineUpperBody.forceSafe` -1, `playerStateMachineWeapon.publicSafe`
+60.0 after `idleTimeToEnter` 15.0); blade-run1 to 3 (`a.log`, `c.log`).
+
+- **The rule.** From the melee machine's idle (or equipping, which
+  inherits its decisions) a blade goes to public safe (`MeleeWeapon` 4,
+  the weapon lowered) after more than 7 s there while the PSM's
+  `Combat` is not 1, `Zones` not 4 (dangerous), no `Fists` tag, no
+  vehicle machine and the context's `InPublicZone` is set. Public safe
+  sends `UnequipWeapon` after 15 s in it. It leaves to idle only on a
+  sprint, a reload or a `Fists` tag: combat beginning meanwhile does
+  not stop the count, a block or an attack does (another state). Both
+  counts are the state machine's in-state time: world time, stopped
+  with the game.
+- **It is the 27.8 s.** pair-blade-deflect's host katana went away
+  27.8 s after `test give` drew it (runs 2 and 3, the partner's
+  `player 1: holds none / none`), and the partner's 27.7 s after its
+  last block (run 1). Each span held a teleport whose stall stopped
+  every script for 4.7 to 4.8 s (`elsewhere: a teleport` … `back with
+our body`, no line between): about 1 s of draw or recovery, 7 s, 15 s
+  and the stall. The host's `combat state 1` came after public safe
+  began (run 2: 18.6 s after the draw; run 3: 9.6 s, flickering 1, 2,
+  1); run 1's host entered public safe too and began its block 22.4 s
+  after the draw, inside the 15 s, so kept its blade. No restriction,
+  grab or command of ours was logged in between; the instances run no
+  other mod's scripts.
+- **For a player.** Vanilla's own: a blade lowered while no one fought
+  V goes away 15 s later even if a fight begins meanwhile, unless V
+  blocks, strikes, sprints or reloads. Our V reads in combat when the
+  host's NPCs hunt it (`TandemSetHostTracked`, stealth.md §13.44); a V
+  whose only enemies fight another V's puppet reads out of combat, as
+  in single player beside a fight not its own. The hands probe
+  (`hands: our V holds …`, debug, Presence.reds) says each change with
+  the melee, ranged, upper body, combat and zone states.
+  [2.5-static] the rule and its times; [2.5-verified] the timings, the
+  public safe state itself not yet read in game
+
+### 13.444 A puppet spawned where its V stands can sit a few millimetres under the floor, and the senses, tracing an NPC body at its feet, never see it (2026-12-22, pair-blade-deflect's logs on instances a and c, `final.reds (2.50)`; not run since the fix)
+
+Source: `step4-round1` `a.log` (host) and `c.log` (partner), pair-aggro
+then pair-blade-deflect 09:38 to 09:51; blade-run1 to 3 and gun-run1 to 8
+(`a.log`, `a-full.log`) to compare; `ReactionComponent.SetDownedBodyVisibleComponent`
+(`final.reds:72078`), `PlayerPuppet.UpdateSecondaryVisibilityOffset`
+(`:48076`), `EnableCombatVisibilityDistances` (`:48084`).
+
+- **The readings.** From 09:47:59 to 09:48:54 every `npc hostile` report
+  (the ranged gangers of step a, then the knife gangers of step d) read
+  the puppet at detection 0, not visible, `last seen` never, its visible
+  object on and `0.000000 m from the body`, the senses' trace ending
+  0.0077 to 0.0254 m short, our head-to-head `Sight Blocker` ray clear.
+  The shortfall grows with distance: 0.0077 m at 4.5 m, 0.017 at 10 m,
+  0.025 at 14.6 m. Times the sine of the trace's slope from the NPC's
+  eyes (taken at 1.7 m) to the puppet's feet, it is 2.6 to 3.1 mm at
+  every distance (15 readings): a trace aimed at the feet, stopped by a
+  floor that far above them. In the clean runs every NPC read `trace end
+0.000000` and seen within 5 s. [2.5-verified] the readings;
+  [2.5-untested] the depth (inferred from them)
+- **At the feet: the visible object's own point.** A puppet's visible
+  object is the NPC donor's, grafted (Body.reds), at the body's origin.
+  The senses trace a target's second point (V's chest, 1.3 m; 0.6 m
+  crouched: `UpdateSecondaryVisibilityOffset`) only for a
+  player-controlled target (§13.235, `senseVisibilityPartsEvent`), so
+  the `VisibleObjectSecondaryPositionEvent` tandem queued on puppets
+  never counted. Vanilla moves a downed NPC's visible object up 1 m with
+  `SetLocalPosition` (once, `m_visibleObjectPositionUpdated`) so that a
+  body on the floor stays visible. [2.5-static]
+- **Spawned in place, not teleported.** In the blind run the partner's
+  V already stood at the test field + 7 m when it joined, because its
+  `test reset` solo puts nothing back (`solo: nothing to reset`) and
+  pair-aggro had left it there. Its puppet was spawned there
+  (`puppet 2: 1 frames, body (-908.0, 1879.5, 36.2)`, 0 teleports). In
+  every clean blade run, and in that session's pair-aggro, the puppet
+  reached its V's spot by a teleport (blade-run1 and pair-aggro: 7 m
+  from the test field, `+0.01 m up`; runs 2 and 3: 80 m, then 15 to
+  21 m). A teleport puts the body exactly at its V's height; our ground
+  controller's height delta of a few mm did not lift the spawned one. Not every spot
+  sinks: gun-run2's puppet spawned in place at (-924.1, 1839.0, 37.3)
+  was seen. In the same log, the car fight's puppet (spawned in place at
+  the same spot, then seated in a car) was seen from 09:49:34.
+  [2.5-verified] the sequence; [2.5-untested] how a spawn places a body
+- **The fix.** Each puppet's visible object is lifted to vanilla V's
+  chest point (`combat::PuppetSightHeight`: 1.3 m, 0.6 crouched;
+  Stealth.reds `Lift`, every second and on a stance change), and marked
+  as lifted so that the downed-body lift does not add to it. The probe's
+  `m from the body` reads that height (`pair-seen-in-place`).
+  [2.5-untested]
+- **For a player.** Enemies ignore a partner whose V was already
+  standing near the host's when it joined or rejoined (after a dropped
+  session, a game restarted, a body built again), where the spot's floor
+  sits above where a spawn puts a body, until its puppet is teleported:
+  a jump far enough to snap, a fast travel, a car seat. Detection,
+  combat targets, NPC melee (they taunt and never swing) and the
+  shooting pause all read the senses. [2.5-untested]

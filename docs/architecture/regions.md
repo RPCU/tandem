@@ -392,8 +392,16 @@ and apply, research `engine/presence.md` §13.162).
   ragdoll (`TandemCorpses.Ragdoll`, as a copy: out of its workspot,
   animated though unseen, then `CreateForceRagdollEvent`, asked again each
   second; a ragdoll starts only from a pose the animation system made,
-  research §13.203) and read each second, 10 s at most; one that still
-  cannot be read: `corpse pose` fallback. One
+  research §13.203) and read each second, 10 s at most. One that still
+  cannot be read lies in its death animation's pose: when the last reaction
+  it sent is that death (`presence::UnreadLiesAsCopies`: every copy played
+  the same one, no ragdoll since; the plugin keeps each of our NPCs' last
+  death, ragdoll or ragdoll's end sent) and it sits in no vehicle seat, its
+  copies lie as it does (`corpse: npc N lies in its death animation, never
+ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
+  game since); else the `corpse pose` fallback, naming its last reaction.
+  A body gone before it was read (streamed out, removed) ends with a debug
+  line, no fallback: its copies go with it. One
   read and sent, unreadable since (put to sleep), is no more watched: its
   copies lie as it was sent.
 - **Every other game**: its copy's ragdoll's bodies are set where the
@@ -407,8 +415,18 @@ and apply, research `engine/presence.md` §13.162).
   ends first (a forced copy 93.5 m from V, within 1 s of its lay:
   corpse-rest, instance a 2026-12-05) is measured by its last read
   (`test query corpses`: "last read"). A copy
-  whose ragdoll has other bodies (another rig) or none keeps its own fall's
-  (`corpse pose`). No cap: a lay
+  with fewer bodies than told (a dismembered copy's ragdoll lacks its cut
+  limb's: 22 told, 20 there, pair-arms 2026-12-21) has each of its bodies
+  matched to a told one by its joints (core `presence::MatchBodies`: up to
+  4 missing, the drop under which the most pairs hold where the owner's
+  do, unique), those laid and measured; one not matched, with more
+  bodies than told, another rig's or none keeps its own fall's
+  (`corpse pose`); one with more bodies than told after its cuts is cut
+  again once first (combat.md, wounds). A copy tried and never laid
+  says it when it is given up: its copy gone (its owner's body deleted or
+  disposed of), the session over, or more bodies told than kept
+  (`corpse pose`, `GiveUp`); a body told again keeps its first try's
+  10 s. A test reset forgets them unsaid. No cap: a lay
   is a one-off write, nothing is held per frame. `test query corpses`
   reads every copy's bodies back against its owner's (`CorpseApart`).
 - **Measured** (2026-11-28, `pair-corpse-pose`, three gangers thrown, five
@@ -419,7 +437,8 @@ and apply, research `engine/presence.md` §13.162).
   §13.203 (b29 to b32), a body off screen or far never got one: 19 of 24
   forced bodies (4 to 94 m from V) fell back, in corpse-rest, soak, boss
   and police scenarios.
-- **Its blood pool** (built 2026-12-11, not run in game): the game's own,
+- **Its blood pool** (built 2026-12-11; seen in game 2026-12-21,
+  regions-corpse-part and pair-car-gunfight): the game's own,
   the death task's `BloodPuddleEvent` (3 s after a death, under the Chest
   slot), which a brain-off copy never runs. A copy that dies by its
   owner's word (`Npcs.reds` `Die`) has its own turned off
@@ -429,7 +448,11 @@ and apply, research `engine/presence.md` §13.162).
   (`TandemCorpses.Bleeds`, `corpse: proxy N bleeds …`; research §13.315). So the pool spreads
   under the body where the owner's lies (parity.md row 6).
   A copy dead here already when its owner's word comes is queued all the
-  same (the handler spreads one pool once).
+  same (the handler spreads one pool once). One whose body comes after
+  its death dies once that body is attached (`LiesDown`), and a queued
+  pool waits for the attach: `DynamicEntitySystem.GetEntity` hands out a
+  body before it (research §13.417), which `FindEntityByID` does not find,
+  and its pool was dropped as gone (corpse-rest 2026-12-21).
   **A takedown's** (built 2026-12-14, protocol 49, not run in game):
   vanilla turns the pool off on a takedown's target only on the game that
   plays it (`DefeatTarget`, final-2.51.reds 284388:
@@ -576,7 +599,13 @@ replaced. Twins of placed NPCs are merged at once (§3).
   its join and 3 of its cars spawned as proxies for 0.25 s, 2026-11-22).
   Still unplaced after 2 s (`Timing::placeWait`: a mock player standing
   nowhere), it is linked as any player whose position is unknown. In a
-  session where nobody is placed yet (tests) nobody waits. Its scripts do
+  session where nobody is placed yet (tests) nobody waits. So a game says
+  where its V is as its session begins (`BeginSession`), not at its first
+  tick, which stands still behind the loading screen: a host still loading
+  when a guest came linked it on a guess, and the guest's own cars were
+  held back and one removed until the host's first state (a mock host
+  placed nowhere, regions-corpse-part 2026-12-21). A guest's waits for the
+  Welcome (`net_thread.cpp`). Its scripts do
   not spawn a proxy farther than 250 m from their V.
 - **A link forms**: the newly linked player is sent the owner's NPC domain,
   as a late joiner. **A link breaks**: it is sent the set it still sees
@@ -855,7 +884,13 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    shares; the others go out as ordinary shared NPCs, no twin, their deaths
    not in the ledger (the `placed entry shared` fallback: two live NPCs
    under one placed id broke the protocol, the referee's `ids.reused`,
-   coop-arrive 2026-11-29). Nothing the scripts read tells the NPCs of an
+   coop-arrive 2026-11-29). The id stays taken while the first is shared,
+   whoever runs it: one our game announced and handed over keeps it (a
+   host's npc 570 handed to a guest, its npc 582 then named under the same
+   id, seat-moves 2026-12-22); one another game announced and runs is its
+   twin, not taken (core `regions::PlacedHolder`; the endpoint refuses an
+   `NpcPlaced` it would break, and the script asks first,
+   `TandemRegions.PlacedTaken`). Nothing the scripts read tells the NPCs of an
    entry apart the same way in every game (the stub gives the spawner and
    the entry's name only).
 4. **Deaths across regions**: the ledger (§14), for placed NPCs, for the

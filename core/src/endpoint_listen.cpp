@@ -209,6 +209,7 @@ void Endpoint::SendListen(proto::Message message) {
           return actor.npc == line->speaker;
         }))
       return;
+    line->startUs = SessionStamp(line->startUs);
   } else {
     return;
   }

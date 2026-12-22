@@ -48,8 +48,13 @@ await_pvalue pseated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted 
 pause 2 # settle: the seat's entry animation ends before the draw (at 0.7 s the draw left no combat mode, 2026-12-06); no line says it
 cmd wheels draw
 expect "wheels: draw in seat_[a-z_]+ of vehicle [0-9]+ \(copy of player $pid\): no weapons false, no combat false" 5
-expect 'wheels: our weapons in vehicle [0-9]+: mode 2 ' 10
-expect_partner "wheels: player 1's weapons in vehicle [0-9]+: mode 2 " 10
+# Read as states, each game's own and its view of the other's (test query
+# weapons): a V that took its seat in combat with its gun out is in
+# its seat's combat already (vanilla's EnteringEvents: drawnWeapon), said
+# before the mark (pair-car-gunfight-guest, step4-round1 2026-12-22); and
+# a change said before a mark is how a lost message would hide.
+await_value mode = 2 10 weapons
+await_pvalue pmode = 2 10 weapons player 1
 # A ganger hostile to our V: ours to run, our V's shots ours to decide.
 cmd npc hostile in sight
 expect 'npc hostile: in sight at ' 5
@@ -57,7 +62,9 @@ expect 'npc hostile: .* spawning \(true\)' 10
 pause 2 # settle: the ganger spawned before its stats are changed
 cmd npc hostile open
 expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
-expect 'npc hostile: combat target ' 30
+# Fighting a V, not "combat target none" (pair-car-gunfight 2026-12-21
+# 13:55: a ganger traffic ran down passed it).
+expect "npc hostile: combat target (our V|player [0-9]+'s puppet)" 30
 $game pilot run tools/pilot/routines/shoot-seated.pilot >"$out/pilot-ours.log" 2>&1 &
 shooter=$!
 pause 4 # settle: our V's first bursts out of the window before the screenshots (no line says it leans out)
@@ -85,8 +92,17 @@ mark
 pmark
 pcmd wheels draw
 expect_partner 'wheels: draw in seat_front_left of vehicle [0-9]+ ' 5
-expect_partner 'wheels: our weapons in vehicle [0-9]+: mode 1 ' 10
-expect "wheels: player $pid's weapons in vehicle [0-9]+: mode 1 " 10
+# Its driver combat as a state (above): in it already when its V took the
+# wheel in combat with its gun out. None: what the seat's draw read, as
+# asked and 3 s on, says why (Wheels.reds DrawState).
+pmode=''
+for _ in $(seq 1 20); do
+  pquery pmode weapons
+  [ "$pmode" != 1 ] || break
+  sleep 0.5
+done
+[ "$pmode" = 1 ] || fail "no driver combat on the partner within 10 s of its draw (mode ${pmode:-none}): $(psince | grep -E 'wheels: draw (asked|3 s on)' | sed 's/.*wheels: //' | tr '\n' '|' | cut -c1-700)"
+await_value hmode = 1 10 weapons player "$pid"
 # A ganger hostile to the puppets: on the partner's game its copy fights
 # the partner's own V, the one its pilot shoots at.
 cmd npc hostile puppets in sight

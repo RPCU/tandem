@@ -179,6 +179,19 @@ bool Kept(bool seen, float pendingUntil, float now) { return seen || pendingUnti
 
 bool CorpseNear(bool dead, float distance) { return dead && distance < kCorpseRange; }
 
+std::uint32_t KillerOf(std::uint32_t named, bool namedOurV, std::uint32_t you,
+                       std::uint32_t guestBy, float guestAgo, float ownAgo) {
+  const bool own = ownAgo >= 0.f;
+  const bool guestLast = guestBy != 0 && guestAgo < kKillCredit && (!own || guestAgo < ownAgo);
+  if (namedOurV)
+    return guestLast ? guestBy : you;
+  if (named != 0)
+    return named;
+  if (guestLast)
+    return guestBy;
+  return own && ownAgo < kKillCredit ? you : 0;
+}
+
 bool GiveRefused(bool holds, bool dead, bool down, bool bodyDead, bool pinned, bool seated,
                  bool takedown, bool away) {
   return holds || dead || down || bodyDead || pinned || seated || takedown || away;
@@ -400,6 +413,16 @@ Since DownHere(bool ready, bool dead, bool down, bool limp, std::int32_t here, b
   if (since <= 0.0f)
     return {.since = now};
   return {.since = since, .due = !held && now - since >= kDownAlone};
+}
+
+bool WoundDue(bool down, bool ragdolling, float waited) {
+  if (waited < 0.0f || ragdolling)
+    return true;
+  return waited >= (down ? kWoundWaitsRagdoll : kWoundWaitsDeath);
+}
+
+bool RecutDue(std::int32_t told, std::int32_t ours, bool cut, bool recut) {
+  return cut && !recut && told > 0 && ours > told;
 }
 
 Missing MissingFor(bool lost, bool streamed, bool placed, float distance, float first, float now) {

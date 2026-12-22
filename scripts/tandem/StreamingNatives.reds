@@ -114,6 +114,15 @@ public abstract class TandemPointKind {
   // A guard saw it cross in (entity: the guard; other: the puppet; the
   // puppet's place; Trespass.reds).
   public static func TrespassSeen() -> Int32 { return 10; }
+  // An NPC's unknown threat of a puppet, taken off to be injected again
+  // as a new, hostile one once its tracker has dropped it (entity: the NPC;
+  // other: the puppet; value: the ticks waited; x, y: the accuracy and
+  // cooldown asked; z: its persistence mask; Threats.reds Renew).
+  public static func ThreatRenewed() -> Int32 { return 11; }
+  // A persistence asked of a puppet's threat that may be one taken off
+  // there (entity: the NPC; other: the puppet; value: the source; x: 1 on,
+  // 0 off; Threats.reds AskedPersistence).
+  public static func ThreatPersistence() -> Int32 { return 12; }
 }
 
 // The object queues (kObjectKinds in the .cpp).

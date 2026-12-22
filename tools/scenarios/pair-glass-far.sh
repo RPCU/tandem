@@ -1,6 +1,7 @@
 # Two games: a pane the partner breaks 150 m from our V breaks on our screen at once, while our V stays away (its entity in our world), not when our V comes within 120 m
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-21 (sweep, instances a and c)
 # Where: GLASS_AT (as pair-glass; unset: found in game, find_glass). Our
 # V then stands GLASS_FAR m (150) west of it (else east, south or north),
 # the partner beside it.

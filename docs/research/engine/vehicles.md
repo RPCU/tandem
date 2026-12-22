@@ -1679,6 +1679,11 @@ asked for by name): the seek is Wwise's.
   name; `0x811C9DC5` its basis), and `RadioSongWhy` says which step
   fails: no song named, its event not seen posted, or posted without a
   point Wwise reads (its flags). [2.51-offline]
+- **In game, the radio's songs ask for no point** (`pair-radio-point`,
+  2026-12-21): `mus_radio_03_elec_ind_neuron` posted (playing id 371),
+  its station's sound's flags byte 0x00, so posted with flags `0x19`
+  only and `GetSourcePlayPosition` fails. The hook now adds the request
+  to those posts (§13.426). [2.51-tested]
 
 ### 13.418 A radio station's songs are its own sounds: where a song's playing id is (2026-12-21, the 2.51 exe with `tools/re` (exports, xrefs, disassembly, Ghidra); not run)
 
@@ -1717,10 +1722,49 @@ Used by `plugin/src/engine/radio_song.cpp` (`StationSoundOf`,
   point can be read at all. pair-radio-point found the song not posted
   0.23 s after tuning in (409 posts since load, 2026-12-21): the song is
   posted by the audio update once queued, later, and the point was looked
-  for only 2 s. Whether the radio's songs ask Wwise for a point is not
-  known: `RadioSongWhy` now says the station's sound's playing id and
-  flags, and a song posted asking for none turns the feature off (no song
-  of any station would be read). [unverified]
+  for only 2 s. In game the radio's songs ask Wwise for no point (their
+  flags byte 0x00, §13.409): the hook asks it for them, §13.426.
+  [2.51-tested]
+
+### 13.426 The radio's songs asked for their point: the audio metadata names them, the post's flags take Wwise's position bits (2026-12-21, the 2.51 exe with `tools/re` (strings, disassembly, Ghidra); not run)
+
+Used by `plugin/src/engine/radio_song.cpp` (`BuildSongs`, `PostDetour`,
+`RunRadioSong`).
+
+- **Wwise 2023.1.19** (its source paths in the exe's strings,
+  `wwise_v2023.1.19`). Its `AkCallbackType`: `AK_EnableGetSourcePlayPosition`
+  `0x100000`, `AK_EnableGetMusicPlayPosition` `0x200000`, outside
+  `AK_CallbackBits` (`0xFFFFF`): they ask Wwise to keep the point, no
+  callback is called for them. The game's own posts use them: flags bit 0
+  `0x303300`, bit 3 `0x307F10`, bit 4 `0x100000` alone, with its callback
+  `0x1438D4820` and the sound as cookie, `| 0x19` always. [2.51-offline]
+- **A song is posted by the sound slots' update** (`0x1438CF480`, the
+  audio system's slots of 0x60 bytes at `[0x144FD3DA0]`, state +0x59, from
+  `0x1438CA6C0`; `0x1438CFA10` and `0x1438C1FB0` its posts): the station's
+  play (`0x1409FEDA0`) queues a request to `0x1438C5F10`, which fills a
+  slot (CName +0x08, flags byte +0x58 from the request's byte +0x00), and
+  the update posts the slot by the event looked up by that CName, the
+  flags from +0x58, the game's callback, the slot as cookie, on its two
+  paths (an external source or not). The second queue of `0x1438CA6C0`
+  (flags `0x11`, callback `0x1438D4880`) is not a slot's. [2.51-offline]
+- **The radio's songs by name**: `GetRadioReceiverTrackName`
+  (`0x142637280`, 1817125969) asks the audio metadata by class and name,
+  `0x140511BE0` (800336043; its second argument the name
+  `radio_tracks_metadata`, CName `0xD189E88520F24F7F`, written by
+  `0x140028DC0`; the first unused; the class `[0x144FC25B8]`, checked by
+  the lookup), and reads its `radioTracks` (+0x38, count +0x44, entries of
+  0x20, `trackEventName` first): the station's song (+0x158) is one of
+  those event CNames. RTTI (2.50 dump): `audioRadioTracksMetadata` 0x48,
+  `radioTracks` +0x38; `audioRadioTrack` 0x20, `trackEventName` +0x00.
+  [2.51-offline]
+- So the hook, for a post with the game's callback whose cookie's CName
+  (+0x08) is one of those songs, ORs `0x300000` into its flags: Wwise
+  keeps the point (read by `GetSourcePlayPosition`, or the segment's by
+  `GetPlayingSegmentInfo`) and the game's callback sees nothing new. The
+  songs are read on the game thread from the first frame on (once a
+  second until the metadata is loaded) into a fixed table the posting
+  threads only read. Whether the point is then read and the seek moves
+  the song in game: `pair-radio-point`. [2.51-offline]
 
 ### 13.410 Where a body rides in a vehicle: the `trunk_body` occupant slot, absent from the AVs, the bikes, the Basilisk and three cars in four (2026-12-20, the 2.51 archives read with `tools/archive/rdar.py`, the 2.51 TweakDB with `tools/archive/tweakdb.py`, the RTTI dump of 2.51, final.reds 2.51; not run)
 
@@ -1784,3 +1828,54 @@ transform)` (final.reds 2.51:127301; native on `entSlotComponent`) on
   [2.51-offline]
 - **In tandem**, `TandemTraffic.Drive` takes a proxy's body only once it
   is attached (`Traffic.reds`).
+- **`FindEntityByID` does not find such a body yet**: a proxy killed as
+  its body came (`GetEntity` had it, 0.2 s after its spawn) took its
+  `Kill` and ragdolled, but the blood pool queued for it then, looked up
+  by `FindEntityByID` on the next tick, was dropped as gone (corpse-rest,
+  2026-12-21; no pool line in 9 s). A proxy's owed death and its pool
+  now wait for `IsAttached` (`Npcs.reds` `LiesDown`, `Corpses.reds`
+  `TickBleeding`). [inferred]
+
+### 13.432 Passenger combat's `GameplayRestriction.Firearms` (tags `Firearms`, `NoGrenadeOrGadget`: firearms only) outlives a forced exit: `CombatEvents` has no `OnForcedExit`, and the base one's `SetVehicleStatusEffects(false)` skips it (2026-12-21, `final-2.50.reds`; the 2.51 TweakDB read with `tools/archive/tweakdb.py`; pair-arms after pair-car-gunfight-guest, 2026-12-21 15:43, logs read; not run)
+
+- `CombatEvents.OnEnter` (passenger combat, vehicle state 2, `:548388`)
+  puts `GameplayRestriction.Firearms` on V (`SetFirearmsGameplayRestriction`,
+  `:281733`); only its `OnExit` (`:548418`) takes it off. Its other
+  source, `SceneExitingCombatEvents` (`:548219`), has an `OnForcedExit`
+  that calls its `OnExit`. [2.5-untested]
+- `CombatEvents` has no `OnForcedExit`: an instant unmount leaves it by
+  `VehicleEventsTransition.OnForcedExit` (`:286285`), whose
+  `SetVehicleStatusEffects(false)` takes off `DriverCombatFirearms`, the
+  bike's and `NoWeapons`, not `Firearms`. `DriverCombatEvents.OnForcedExit`
+  calls its `OnExit` first (its `InfiniteAmmo`, `BaseStatusEffect.DriverCombat`
+  off). [2.5-untested]
+- `GameplayRestriction.Firearms`'s gameplay tags: `GameplayRestriction`,
+  `Firearms`, `NoGrenadeOrGadget`: on foot V draws firearms only, no arm
+  cyberware, melee weapon, grenade or gadget. A partner game's V put out
+  of a seat by the test reset then held no Mantis Blades (`test arms: …
+held no weapon, melee 0`, every report). [2.51-offline]
+- In tandem, `TandemVehicles.Unseat` and `PutOut` take it off our V when
+  its vehicle state was 2 before the unmount (`LeavePassengerCombat`), and
+  both test resets lift it off a V on foot. [2.5-untested]
+
+### 13.441 A car's radio names its song by its key, a station is asked for its event (2026-12-22, the 2.51 exe read with capstone, offline; a partner's log, not run since)
+
+- **`GetRadioReceiverTrackName` answers the song's `primaryLocKey`**
+  (`0x142637280`): it reads the station's song (2041320625, an event
+  CName), finds it in `radio_tracks_metadata`'s tracks (+0x38, count
+  +0x44, 0x20 bytes each) by `trackEventName` (+0x00) and returns that
+  entry's +0x10, the key; none matched: 0. [2.51-offline]
+- **So the track sent was a key** (`0xce73`, `0xce77`... in
+  `pair-radio-point`, 2026-12-22, read from its partner's log: names that
+  print empty), and `GameAudioSystem.RequestSongOnRadioStation`, which
+  takes the event (§13.402), was given it: the station never took it ("the
+  car still plays , not the driver's"), the copy never played the driver's
+  song, and its point was never followed. Comparing a car's track with the
+  driver's key stays right: both are keys. [2.51-offline]
+- **Built**: the radio's songs read for their point (§13.426) keep each
+  one's event and key; a passenger asks for the event the driver's key
+  names (core `radio::SongForKey`; `TandemNative.RadioSongEvent`,
+  `RadioSongName` for the log's event name). A key with no song here, or
+  shared by two events, is not asked for (`radio song unmatched`, with
+  the key). To see in game: `pair-radio-point`, the partner's "asked for
+  the driver's song mus_radio_…" and "moved to their point". [2.51-offline]
