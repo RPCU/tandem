@@ -4,10 +4,14 @@
 # scripted-moments.md, "An NPC's path through another V": V's template has
 # an influence obstacle the NPCs' movement steers around, the puppet's had
 # none; each body is given a clone of ours (Body.reds MakeObstacle). The
-# mock stands in front of our V (--mode front); Judy is spawned 6 m ahead,
-# beyond it, and sent to 3 m behind the puppet on the line through it.
+# mock stands 3 m in front of our V, still and upright (--mode front
+# --ahead 3); Judy is spawned 6 m ahead, beyond it, and sent to 3 m behind
+# the puppet on the line through it. Without --ahead the mock swayed 2 m
+# to each side at up to 1.2 m/s, crouching 4 s in 8: a body walking into
+# Judy as she passed came 0.17 m near (2026-12-22, instance c), by the
+# sway's phase alone.
 ensure host
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --ahead 3 --body female
 expect 'joined \(player [0-9]+' 20
 # Our V's obstacle is taken, and a body built, once per game: an earlier
 # scenario's said them then (2026-12-20), so this game's whole log is read.
