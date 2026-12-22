@@ -1051,10 +1051,12 @@ std::optional<proto::Transit> Runtime::RemoteTransit(proto::PlayerId player,
 }
 
 void Runtime::SubmitLocalRadio(proto::VehicleRadio radio, bool trackStarted, std::int32_t songMs) {
-  const auto now = HostNowUs();
+  const auto now = net::NowUs();
   std::lock_guard _(m_lock);
   // The song's start: its point read from the sound engine, else now if it
-  // just began, kept while it plays on.
+  // just began, kept while it plays on. On our own clock: a song outlives
+  // sessions, each with its own host clock (the net thread puts it on the
+  // session's, Runtime::HostOf).
   const auto played = static_cast<std::uint64_t>(songMs) * 1000;
   if (songMs >= 0 && radio.track != 0 && played < now)
     m_localTrackStartUs = now - played;
@@ -1385,9 +1387,10 @@ std::uint8_t Runtime::NpcDetected(proto::NpcId npc) {
 
 void Runtime::SubmitNpcStates(proto::NpcStates states, bool partial) {
   // When our game read them: the velocities (NpcVelocities) and the
-  // receivers' timeline go by it, not by when the net thread sends them.
+  // receivers' timeline go by it, not by when the net thread sends them
+  // (0 before this session's clock is known: the endpoint stamps it).
   const auto now = HostNowUs();
-  states.timeUs = now;
+  states.timeUs = StampUs();
   {
     // Where our NPCs were, for judging the guests' requests (ReachOf).
     std::lock_guard _(m_reachLock);
@@ -2132,8 +2135,9 @@ std::vector<proto::Message> Runtime::TakeStreetOutbox() {
 
 void Runtime::SubmitTrafficCars(std::span<const traffic::Car> cars,
                                 std::span<const proto::Vec3> viewers, bool nearOnly) {
-  // When our game read them (the receivers' timeline goes by it).
-  proto::TrafficStates states{.timeUs = HostNowUs()};
+  // When our game read them (the receivers' timeline goes by it; 0 before
+  // this session's clock is known: the endpoint stamps it).
+  proto::TrafficStates states{.timeUs = StampUs()};
   states.cars = nearOnly ? traffic::PickNear(cars, viewers) : m_trafficBudget.Pick(cars, viewers);
   if (states.cars.empty())
     return;
@@ -2785,10 +2789,7 @@ std::optional<sync::TrackStats> Runtime::StatsOf(proto::PlayerId player) {
   return it->second.Stats();
 }
 
-std::uint64_t Runtime::HostNowUs() const {
-  return static_cast<std::uint64_t>(static_cast<std::int64_t>(net::NowUs()) +
-                                    m_clockOffsetUs.load());
-}
+std::uint64_t Runtime::HostNowUs() const { return m_clock.NowUs(net::NowUs()); }
 
 void Runtime::RegisterPuppet(proto::PlayerId player, std::uint64_t entityHash) {
   UnregisterPuppet(player);

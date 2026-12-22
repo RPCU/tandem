@@ -395,7 +395,9 @@ struct TandemWheels : Red::IScriptable {
     damage.tyres = static_cast<std::uint8_t>(tyres);
     damage.windows = static_cast<std::uint8_t>(windows);
     if ((damage.flags & proto::kDamageDestroyed) && !wasDestroyed) {
-      damage.explodedUs = runtime.HostNowUs();
+      // 0 before this session's clock is known: an explosion before it is
+      // a wreck to the others, never a fresh one.
+      damage.explodedUs = runtime.StampUs();
       damage.instigator = instigator;
     }
     if ((damage.flags & proto::kDamageDestroyed) == 0) {

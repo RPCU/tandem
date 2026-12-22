@@ -25,6 +25,26 @@
   to 199 µs, and no pong over a real link ever counted: a guest's host
   clock stayed the `Welcome`'s, off by the one-way latency. Found by the
   shaped-link test (60 ms off at 40 ms each way; now within 7 ms).
+- **A game stamps only with its session's clock**
+  (`core/include/tandem/host_clock.hpp`). The plugin's copy of the offset
+  (`Runtime::FollowClock`, each net pass, before the game's queues are
+  taken) is unknown until the endpoint's session clock is (a host: from its
+  start; a guest: from its `Welcome`) and forgotten when a session ends or a
+  try fails. A "now" stamp made while it is unknown is 0
+  (`Runtime::StampUs`), stamped by the endpoint as it sends (a
+  `VehicleDamage`'s `explodedUs` stays 0: a wreck, not a fresh explosion);
+  a moment kept or measured back (a song's start, a race's times) is on the
+  game's own clock and put on the session's by the net thread
+  (`Runtime::HostOf`). The endpoint stamps again a game's "now" stamp
+  (NpcStates, TrafficStates, NpcShotAt, QuestInteract, ListenLine) that is
+  more than 1 s before its session's clock began or ahead of it
+  (`clock::Stale`, `Endpoint::Restamped`). Until 2026-12-22 the copy was
+  0 before the net pass after the `Welcome` and never reset: what the game
+  queued in that pass left on its own clock (hostworld-crash: TrafficStates
+  7854 s behind the host's; each of those cars' tracks took it as a 2-hour
+  transit, its delay pushed to the 400 ms cap for some 20 s), and a radio
+  song's start carried an earlier host's clock into the next session
+  (`tests/host_clock_test.cpp`).
 - **How a V moves** (`core/include/tandem/movement.hpp`,
   `scripts/tandem/Movement.reds`): beyond walking, a V's game packs its
   player state machine into `PlayerState::flags`, a field that was always

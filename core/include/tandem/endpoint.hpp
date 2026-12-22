@@ -1451,6 +1451,9 @@ public:
   std::uint64_t HostNowUs() const;
   // The same on net::PeekNowUs (a referee's, a recorder's: no reading taken).
   std::uint64_t PeekHostNowUs() const;
+  // The game's "now" stamps stamped again as they went (clock::Stale: made
+  // before this session's clock was known, or with another session's).
+  std::uint64_t Restamped() const { return m_restamped; }
   // Guest: the floors of our NPC and vehicle ids our Welcome said (the
   // highest counters the session's record held under our player id): the
   // plugin's counters start past them (regions::SeedCounter).
@@ -1958,6 +1961,11 @@ private:
   std::uint64_t m_offsetSinceUs{};
   std::int64_t OffsetAt(std::uint64_t nowUs) const;
   void SetClockOffset(std::int64_t offsetUs, bool jump);
+  // The host time this session's clock is known from (a host: its start; a
+  // guest: its Welcome), and a game's "now" stamp checked against it.
+  std::uint64_t m_clockSinceUs{};
+  std::uint64_t m_restamped{};
+  std::uint64_t SessionStamp(std::uint64_t stampUs);
   std::uint64_t m_bestRttUs{UINT64_MAX};
   std::uint64_t m_lastPingUs{};
   std::uint32_t m_seq{};

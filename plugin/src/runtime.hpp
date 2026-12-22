@@ -9,6 +9,7 @@
 #include "tandem/consistency.hpp"
 #include "tandem/devices.hpp"
 #include "tandem/elsewhere.hpp"
+#include "tandem/host_clock.hpp"
 #include "tandem/hosts.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/interpolation.hpp"
@@ -523,8 +524,9 @@ public:
 
   // The radio of the car we drive, game -> net (each one sent: a repeat is
   // for a passenger getting in). `trackStarted`: the song just changed on
-  // the same station, so its start is now (else unknown). The others' car
-  // radios, net -> game (latest + count).
+  // the same station, so its start is now (else unknown); that start is on
+  // our own clock (net::NowUs), the net thread's HostOf puts it on the
+  // session's. The others' car radios, net -> game (latest + count).
   void SubmitLocalRadio(proto::VehicleRadio radio, bool trackStarted, std::int32_t songMs);
   std::vector<proto::VehicleRadio> TakeLocalRadios();
   void PushRemoteRadio(const proto::VehicleRadio &radio);
@@ -907,11 +909,22 @@ public:
   sync::View ViewOf(proto::PlayerId player);
   std::optional<sync::TrackStats> StatsOf(proto::PlayerId player);
 
-  // The session clock, set by the net thread (host clock = steady clock + offset).
-  void SetClockOffset(std::int64_t offsetUs) { m_clockOffsetUs.store(offsetUs); }
+  // The session clock (tandem/host_clock.hpp), set by the net thread: the
+  // endpoint's offset each pass once its session's clock is known, none
+  // when a session ends or a try fails.
+  void FollowClock(bool known, std::int64_t offsetUs) { m_clock.Follow(known, offsetUs); }
+  void ForgetClock() { m_clock.Forget(); }
   // (test) remote vehicles drawn at a smoothed moment (sync::RenderClock).
   void SetVehicleSmoothing(bool on) { m_vehicleSmoothing.store(on); }
+  // Now on the host clock, for reading what the others stamped (our own
+  // clock while the session's is unknown).
   std::uint64_t HostNowUs() const;
+  // A "now" stamp for what we send: 0 while the session's clock is unknown
+  // (the endpoint stamps it as it goes).
+  std::uint64_t StampUs() const { return m_clock.StampUs(net::NowUs()); }
+  // A moment kept on our own clock (net::NowUs) on the host's: 0 for none
+  // or while unknown. The net thread's, as it hands it to the endpoint.
+  std::uint64_t HostOf(std::uint64_t localUs) const { return m_clock.HostOf(localUs); }
 
   // Watchdog: the game thread stamps each frame (ScriptTickBegin, every
   // script tick, solo too; TakeEvents in a session), zeroed as a session
@@ -1130,7 +1143,7 @@ private:
   mutable std::mutex m_tracksLock;
   std::map<proto::PlayerId, sync::Track> m_tracks;
 
-  std::atomic<std::int64_t> m_clockOffsetUs{0};
+  clock::HostClock m_clock;
   std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};

@@ -1476,7 +1476,7 @@ struct TandemStory : Red::IScriptable {
                              .layer = layer.hash,
                              .seq = seq,
                              .position = {x, y, z},
-                             .timeUs = Runtime::Get().HostNowUs(),
+                             .timeUs = Runtime::Get().StampUs(),
                              .verdict = proto::kInteractAsk,
                              .flags = static_cast<std::uint8_t>(flags & proto::kInteractFlags)});
     return seq;
