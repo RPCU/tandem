@@ -108,22 +108,39 @@
   fade; a V's body has no phantom component, so no effect of its own).
   Not while we watch the host's view (`Spectate.reds`). Log: `player N:
 arriving from M m away: hidden for the jump`, then `arrived, faded in`.
-- **Landing** (`Landing.reds`, 2026-12-21, not run in game): a
-  teleport of ours, behind the fast travel's loading screen or not, puts
-  V on the spot before the ground there has streamed in, and that loading
-  screen does not wait for the ground. From far off V fell through the
-  world until the game's rescue put it back where it had last stood: the
-  arrival 100 m under the host (coop-arrive-load 2026-11-21), the way back
-  from Cerberus's killroom to -101 (boss-cerberus 2026-12-21). For 30 s
-  after each such teleport, V fallen more than 45 m under its spot,
-  within 10 m of it, is put back on it, 5 times at most: `landing: our V
+- **Landing** (`Landing.reds`, the rule core's `landing::Guard`; the long
+  fall 2026-12-21, the hold 2026-12-22, neither run in game): a teleport
+  of ours, behind the fast travel's loading screen or not, puts V on the
+  spot before what it stands on is there, and that loading screen does not
+  wait for it. From far off V fell through the world until the game's
+  rescue put it back where it had last stood: the arrival 100 m under the
+  host (coop-arrive-load 2026-11-21), the way back from Cerberus's
+  killroom to -101 (boss-cerberus 2026-12-21). What it stands on can also
+  be a body of our world not there yet: a lift's cabin our copy has at
+  another floor or has not placed, a platform or a train that moved on
+  (pair-devices-lift-paused 2026-12-22: the partner sent beside our V in a
+  cabin 26.7 m up fell 44 m down its shaft, under the long fall's 45 m,
+  "very hard landing"). Two holds:
+  - **The hold**, while the spot stands on something (a floor of ours; a
+    partner on the ground, carried or down, `landing::StandsOn`): V
+    dropped more than 2.5 m under it is put back at once, never falling
+    far enough to hurt, until it stood at the spot's height for 1 s (its
+    ground came: `landing: our V stands under the spot of WHY after N
+hold(s): its ground came`) or 15 s went by. Beside a partner, the spot
+    moves with that partner (its cabin, its platform). First line:
+    `landing: nothing under the spot of WHY yet (our V dropped to Z): held
+there until its ground comes`.
+  - **The long fall**, for 30 s: V fallen more than 45 m under its spot,
+    within 10 m of it, is put back on it, 5 times at most: `landing: our V
 fell to Z under the spot of WHY …: put back (N of 5)` (#937 wrote it
-  `landing: our V fell to Z under WHY's spot …: put back (N of 5)`, not
-  the line's words). Still fallen
-  after that (5 falls of about 3 s each with no ground, or the 30 s
-  window over) is the `landing lost` fallback, left to the game's own
-  rescue: about 100 m under the street, a loading screen, then V where it
-  last stood.
+    `landing: our V fell to Z under WHY's spot …: put back (N of 5)`, not
+    the line's words). For a spot in the air (the test teleport command,
+    a partner in the air) it is the only one.
+  - Still falling after either (15 s of holding with no ground, 5 long
+    falls) is the `landing lost` fallback, left to the game's own rescue:
+    about 100 m under the street, a loading screen, then V where it last
+    stood. Times count the ticks the game runs (each at most 0.1 s): a
+    loading screen does not eat them.
   - Held: the hidden travel (the arrival, a far regroup) and a regroup's
     hop, a respawn's placing (beside a partner, near, out of a car), a far
     respawn's teleport to a ripperdoc's pin, a scripted kill (Cerberus's),

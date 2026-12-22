@@ -473,6 +473,19 @@ public native class TandemStory extends IScriptable {
   // 1 at the staged scene's edge, 2 watching from the loading screen's end.
   public static native func ArrivalSpot(hostX: Float, hostY: Float, hostZ: Float, hostYaw: Float, hostTier: Int32, hostMoment: Bool, hostWatch: Bool) -> Vector4;
   public static native func ArrivalKind() -> Int32;
+  // A teleport of ours held until its ground is there (landing::Guard,
+  // Landing.reds): started with our V's spot, `hold` (it stands on
+  // something) and the partner beside which (`partner`: PX PY PZ); each
+  // tick the act (0 none, 1 hold: put back, 2 a long fall: put back, 3
+  // lost, 4 stood after a hold), our V and the partner now (its placement);
+  // where to put back, how many holds and long falls so far.
+  public static native func LandingStart(x: Float, y: Float, z: Float, hold: Bool, partner: Bool, px: Float, py: Float, pz: Float, now: Float) -> Void;
+  public static native func LandingStep(x: Float, y: Float, z: Float, partner: Bool, px: Float, py: Float, pz: Float, placement: Int32, now: Float) -> Int32;
+  public static native func LandingTarget() -> Vector4;
+  public static native func LandingHolds() -> Int32;
+  public static native func LandingBacks() -> Int32;
+  // A partner placed so (movement::Placement) stands on something.
+  public static native func LandingStands(placement: Int32) -> Bool;
   public static native func KeepOut(x: Float, y: Float, z: Float, radius: Float, maxStep: Float) -> Vector4;
   public static native func ActorSource(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func SceneRigs() -> Bool;
