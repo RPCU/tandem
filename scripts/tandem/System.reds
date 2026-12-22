@@ -1410,6 +1410,8 @@ public class TandemSystem extends ScriptableSystem {
       if IsDefined(this.m_travel) {
         this.m_travel.WorldStill(why);
       }
+      // A shop's screen gone from view without its close stops it (Time.reds).
+      TandemTime.GiveBackMenuStop(this.GetGameInstance());
     }
     if (news & 2) != 0 {
       let reason = s"our world's time stood still for 15 s (\(why))";

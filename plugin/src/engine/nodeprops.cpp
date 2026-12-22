@@ -28,6 +28,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "native_call.hpp"
 #include "nodeprops.hpp"
 
 #include "tandem/prop_filters.hpp"
@@ -778,47 +779,6 @@ bool IsSet(const std::array<std::uint64_t, 4> &bits, std::uint32_t i) {
 // The body natives no game script declares (research devices.md §13.220).
 constexpr const char *kBodyNatives[] = {"GetLinearVelocity", "SetLinearVelocity", "SetIsSleeping",
                                         "SetSimulationFilter"};
-
-// A native method of `context`'s class, called with `args` and its result
-// written to `ret`, whatever its RTTI lists. A native the game's scripts do
-// not declare has no parameter and no result there (the scripts' bundle
-// gives them), so Red::CallVirtual refuses it, every time (its count check:
-// `prop velocity` on every push, no node touch ever read, 2026-12-05); its
-// handler reads its parameters off the frame and writes its result all the
-// same. Each argument goes on the frame as the VM's own param opcode, as
-// RedLib's calls do. False: no such native.
-struct NativeArg {
-  RED4ext::rtti::IType *type;
-  void *value;
-};
-bool CallNative(RED4ext::IScriptable *context, RED4ext::CName name, NativeArg ret,
-                std::initializer_list<NativeArg> args) {
-  constexpr char kParamOp = 27, kParamEndOp = 38;
-  constexpr std::size_t kMost = 4;
-  if (!context || args.size() > kMost)
-    return false;
-  auto *func = Red::GetMemberFunction(context->GetType(), name);
-  if (!func || !func->flags.isNative)
-    return false;
-  char code[kMost * (1 + 2 * sizeof(void *)) + 1];
-  char *at = code;
-  for (const auto &arg : args) {
-    if (!arg.type || !arg.value)
-      return false;
-    *at++ = kParamOp;
-    std::memcpy(at, &arg.type, sizeof(void *));
-    at += sizeof(void *);
-    std::memcpy(at, &arg.value, sizeof(void *));
-    at += sizeof(void *);
-  }
-  *at = kParamEndOp;
-  RED4ext::CStackFrame frame(nullptr, code);
-  frame.func = func;
-  return Red::Detail::CallFunctionWithFrame(func, context, &frame, ret.value, ret.type);
-}
-
-template <typename T> NativeArg ArgOf(T &value) { return {Red::ResolveType<T>(), &value}; }
-constexpr NativeArg kNoResult{nullptr, nullptr};
 
 RED4ext::Handle<RED4ext::IScriptable> MakeBody(std::uint32_t proxy, std::uint32_t actor) {
   if (!g_bodyClass)

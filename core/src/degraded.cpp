@@ -366,6 +366,11 @@ constexpr Info kCatalogue[] = {
     {"world still", Degraded, State,
      "our world's time stands still and the game says nothing of why: nothing of co-op that "
      "waits for the world runs, the arrival waits"},
+    // Time.reds GiveBackMenuStop: a shop's screen out of view, its stop of
+    // the world (VendorStash) still on after 5 s of standing still.
+    {"menu stop left", Degraded, Fallback,
+     "a shop's screen left our view without its close and its stop of our world stayed: unset "
+     "by hand"},
 };
 
 std::size_t OrderOf(std::string_view id) {

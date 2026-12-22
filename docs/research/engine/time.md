@@ -258,3 +258,65 @@ limit the game crashes (its offsets from 2.31). Re-derived on 2.50 with
   prop) and an origami pigeon: nothing flies up from the streets. The
   animals that exist are NPCs (the cat, an iguana) or workspot props.
   [2.51-offline]
+
+### 13.442 What holds a world still after a scene is cut: its own clock pause by source, a shop's screen's stop (2026-12-22, the 2.51 exe read offline with capstone, the scene files, the sweep's logs on instances a and c)
+
+- **The clock pause by source.** `gameTimeSystem.SetPausedState`'s handler
+  (`0x141f93850`, registered at `0x141f8e455` beside its name; the scripts
+  declare it with no parameter, so its RTTI lists none) reads a byte and a
+  CName off the frame and calls the system's vtable `+0x208(paused,
+source)`; `IsPausedState` (`0x141f93900`) answers its `+0x210`. It is the
+  quest node `questPauseTime_NodeType {pause, source}`'s pair: the pause
+  is per source, and only an unpause by the same source lifts it. Called
+  from a native with its two values as frame params
+  (`plugin/src/engine/native_call.hpp`). [2.51-offline]
+- **A scene pauses the clock by its own nodes.**
+  `q101_07c_johnny_triggers.scene` holds `questPauseTime_NodeType {pause:
+true, source: q101_player}` (export 98, in a `scnQuestNode`'s
+  `questTimeManagerNodeDefinition`) and its unpause (export 116, defaults)
+  further on. The scene system's end request (6) does not end a running
+  scene (story.md §13.180): cut before its unpause, the clock stayed paused
+  by `q101_player` (story-noreturn-pl: paused and V still in the scene
+  6 s later; story-scene-play: "the world paused" at the next test reset).
+  Whether it lifts later depends on whether the scene, still running, gets
+  to its unpause (inferred). `victor_vector_default.scene` and
+  `mq000_01_apartment.scene` hold no `questPauseTime` or
+  `questTimeDilation` node. The test command's stop gives a played scene's
+  pauses back by their sources (`scenetest.cpp` `GiveBackPauses`).
+  [2.51-offline] for the files and the call, [2.51-tested] (the logs) for
+  the pause left.
+- **A shop's screen stops the world until its own close.**
+  `VendorHubMenuGameController` sets `VendorStash` to 0 on the world and on
+  the player (`SetTimeDilation` and `SetTimeDilationOnLocalPlayerZero`)
+  through `RipperdocTimeDilationCallback` a second after a ripperdoc's
+  screen opens, and unsets it only in its `OnUninitialize`
+  (`UninitializeExtraDocData`); the shop's, stash's, wardrobe's and
+  mirror's screens do the same on open and close. pair-listen-guest,
+  2026-12-22, on c: the partner's pick in Viktor's talk opened his
+  ripperdoc (`vendor: the shop's screen is up`, 04:52:13.04), its busy
+  flags said "the world stands still" a second later (5 at 04:52:14.12),
+  and its clock stopped then (2474491 s at 04:51:47.85, 2474700 s from
+  about 04:52:14 at 8 game seconds a second), never to move again: the
+  same 2475521 s at each of two later sessions' joins and ends, until the
+  game restarted. Our stop (04:52:32.40) and a far teleport with its
+  loading screen (04:52:32.94 to 04:52:40.25) took the screen from view
+  (`UI_System.IsInMenu` false, `activities: out of vendor` by the
+  fallback that reads it), but the thread probe counted
+  `VendorHubMenuGameController.OnInitialize`×1, no `OnUninitialize`, and
+  no `MenuScenario_BaseMenu.OnLeaveScenario`, through all three sessions:
+  the screen was never closed, its stop never unset. Which of the two (the
+  stop or the teleport) hid it is not known. The test command now closes
+  a bound shop's screen first (its own `OnVendorClose`), and in a session
+  a world standing still 5 s, stopped, no menu over it, with `VendorStash`
+  on gets the screen's close asked and the stop unset by hand (`menu stop
+left`, `Time.reds` `GiveBackMenuStop`). [2.51-tested] (the logs),
+  [unverified] the repair.
+- **No shipping path ends a scene.** Only the test command sends a
+  request to the scene system's queue; a guest's own conversation is cut
+  by the engine's own interrupts (distance, facts) when tandem moves or
+  holds its V, the scene's authored interrupt branch running its own
+  cleanup. The freeze never refuses a scene's quest nodes: they run
+  through `scnQuestNode`'s `+0x148`, never `ExecuteNode` (story.md §13.240, §13.405), so a
+  scene's unpause is never held. No teleport of ours checks for a menu
+  first: the repair above covers a screen one hides in a session.
+  [2.51-offline]

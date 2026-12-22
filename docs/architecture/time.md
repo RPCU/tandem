@@ -277,6 +277,11 @@ still` (the game says nothing of why). Before "playing" the registry's
   - The arrival waits in words: `arrival: waiting (our world stands still:
 WHY)`, said before "playing" too (`Travel.StillTick`). Its 90 s give-up
     does not count meanwhile, as behind a loading screen.
+  - At 5 s, stopped, a shop's screen's stop still on (`VendorStash`: a
+    screen taken from view without its close, a ripperdoc's in
+    pair-listen-guest 2026-12-22, research time.md §13.442): the screen's
+    close asked if one is bound and the stop unset by hand, `menu stop
+left` said (`Time.reds` `GiveBackMenuStop`).
   - Once the world's time moves: `world: our world runs again after N s
 standing still`, the registry's entry over ("Back to normal"), and what
     waited goes on by itself: "playing", then the arrival as usual.
