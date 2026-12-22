@@ -2737,3 +2737,46 @@ sight`; the run logged at info, so the per-shot `read` was not written.
 sight X s (read B, times C), the gate's G s, …, its senses see it S`:
   `read false` with `its senses see it true` is the case above.
   [2.5-untested]
+
+### 13.443 A drawn melee weapon left idle out of combat is put away 22 s later, the count held through a block only (2026-12-22, `final.reds (2.50)` and 2.50 `tweakdb_ep1.bin` read offline; pair-blade-deflect ×3's logs, instances a and c)
+
+Source: `MeleeIdleDecisions.ToMeleePublicSafe` (`final.reds:549728`),
+`MeleePublicSafeEvents` (`:549990`), `MeleePublicSafeDecisions`
+(`:549956`); the flats `playerStateMachineMelee.meleeIdle.safeTransition`
+= 7.0, `playerStateMachineMelee.meleePublicSafe.timeToAutoUnequipWeapon`
+= 15.0 (`timeToUnequipMeleeware` 60.0; `meleeSafe` and
+`playerStateMachineUpperBody.forceSafe` -1, `playerStateMachineWeapon.publicSafe`
+60.0 after `idleTimeToEnter` 15.0); blade-run1 to 3 (`a.log`, `c.log`).
+
+- **The rule.** From the melee machine's idle (or equipping, which
+  inherits its decisions) a blade goes to public safe (`MeleeWeapon` 4,
+  the weapon lowered) after more than 7 s there while the PSM's
+  `Combat` is not 1, `Zones` not 4 (dangerous), no `Fists` tag, no
+  vehicle machine and the context's `InPublicZone` is set. Public safe
+  sends `UnequipWeapon` after 15 s in it. It leaves to idle only on a
+  sprint, a reload or a `Fists` tag: combat beginning meanwhile does
+  not stop the count, a block or an attack does (another state). Both
+  counts are the state machine's in-state time: world time, stopped
+  with the game.
+- **It is the 27.8 s.** pair-blade-deflect's host katana went away
+  27.8 s after `test give` drew it (runs 2 and 3, the partner's
+  `player 1: holds none / none`), and the partner's 27.7 s after its
+  last block (run 1). Each span held a teleport whose stall stopped
+  every script for 4.7 to 4.8 s (`elsewhere: a teleport` … `back with
+our body`, no line between): about 1 s of draw or recovery, 7 s, 15 s
+  and the stall. The host's `combat state 1` came after public safe
+  began (run 2: 18.6 s after the draw; run 3: 9.6 s, flickering 1, 2,
+  1); run 1's host entered public safe too and began its block 22.4 s
+  after the draw, inside the 15 s, so kept its blade. No restriction,
+  grab or command of ours was logged in between; the instances run no
+  other mod's scripts.
+- **For a player.** Vanilla's own: a blade lowered while no one fought
+  V goes away 15 s later even if a fight begins meanwhile, unless V
+  blocks, strikes, sprints or reloads. Our V reads in combat when the
+  host's NPCs hunt it (`TandemSetHostTracked`, stealth.md §13.44); a V
+  whose only enemies fight another V's puppet reads out of combat, as
+  in single player beside a fight not its own. The hands probe
+  (`hands: our V holds …`, debug, Presence.reds) says each change with
+  the melee, ranged, upper body, combat and zone states.
+  [2.5-static] the rule and its times; [2.5-verified] the timings, the
+  public safe state itself not yet read in game
