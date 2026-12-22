@@ -238,7 +238,7 @@ public class TandemText {
     let asks = [
       "", "Session-Ended", "Story-NotRestored", "Story-SceneStarted", "Scene-InScene", "Transit-Leaving",
       "Travel-FastTravelledTo", "Travel-FastTravelled", "Travel-Labelled", "Travel-Scene",
-      "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Revive-Down", "Revive-DownAlone",
+      "Travel-Taken", "Travel-Asks", "Travel-Blocked", "Travel-GetUp", "Revive-Down", "Revive-DownAlone",
       "Revive-Out", "Revive-AllDown", "Revive-WaitHost", "Activities-AsksSleep", "Activities-AsksWait",
       "Activities-CannotSkip", "Trade-Asks", "Comms-LinkAsked", "Comms-LinkBusy", "Saves-Failed", "Saves-WhenYouCan",
       "Saves-NotRestored", "Mods-Replaced-Item", "Trade-Unknown", "Trade-NoLonger", "Exit-Saving", "Exit-NotSaved",
@@ -566,6 +566,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "a side character's conversation where you landed after a fast travel (it did not start)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "a vendor whose shop icon comes just before his greeting (the Japantown junk shops) does not talk to you");
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
+    this.Text("Tandem-Session-OpeningFirst", "Your V's opening plays first: you join {1} as soon as it lets you go");
+    this.Text("Tandem-Session-OpeningGoesOn", "Your V's opening goes on: once it lets you go, Join {1} brings you there");
     this.Text("Tandem-Session-Joined", "Joined the co-op session");
     this.Text("Tandem-Session-YouLeft", "You left the co-op session");
     this.Text("Tandem-Session-PlayerJoined", "{1} joined the session");
@@ -995,6 +997,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     // A partner's status effect this game has no record of (StatusVisuals.reds).
     this.Text("Tandem-Status-Unknown", "{1} shows an effect this game doesn't know (a mod?): not shown.");
     this.Text("Tandem-Travel-Blocked", "You can't fast travel right now");
+    // A join accepted while our V sits (Travel.reds Seated).
+    this.Text("Tandem-Travel-GetUp", "Get up first: you join {1} once you're on your feet");
     // The settings page (Settings.reds).
     this.Text("Tandem-Menu-Settings", "Co-op settings");
     this.Text("Tandem-Settings-Saved", "Saved to tandem.ini as you change them");
@@ -1352,6 +1356,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "une conversation d'un personnage secondaire là où vous êtes arrivé après un voyage rapide (elle n'a pas commencé)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "un vendeur dont l'icône de boutique précède son salut (les brocantes de Japantown) ne vous parle pas");
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
+    this.Text("Tandem-Session-OpeningFirst", "L'ouverture de votre V se joue d'abord : vous rejoignez {1} dès qu'elle vous laisse partir");
+    this.Text("Tandem-Session-OpeningGoesOn", "L'ouverture de votre V continue : quand elle vous laisse partir, Rejoindre {1} vous y amène");
     this.Text("Tandem-Session-Joined", "Vous avez rejoint la session coop");
     this.Text("Tandem-Session-YouLeft", "Vous avez quitté la session coop");
     this.Text("Tandem-Session-PlayerJoined", "{1} a rejoint la session");
@@ -1768,6 +1774,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Time-SlowedOther", "Le ralenti de {1} vous atteint.");
     this.Text("Tandem-Status-Unknown", "{1} porte un effet que ce jeu ne connaît pas (un mod ?) : non affiché.");
     this.Text("Tandem-Travel-Blocked", "Voyage rapide impossible pour l'instant");
+    this.Text("Tandem-Travel-GetUp", "Levez-vous d'abord : vous rejoindrez {1} une fois debout");
     this.Text("Tandem-Menu-Settings", "Paramètres coop");
     this.Text("Tandem-Settings-Saved", "Enregistrés dans tandem.ini dès leur modification");
     this.Text("Tandem-Settings-Item", "{1} : {2}");

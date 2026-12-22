@@ -387,7 +387,9 @@ and apply, research `engine/presence.md` §13.162).
   shoulder, grappled; not a vehicle's seat, which its copies take too) is
   watched while held, 2 minutes at most, then anew from where it is let go
   (pass 5: a stash's carry past 20 s left it unposed, with nothing said);
-  one never read when its watch ends: `corpse pose` fallback. A body with no ragdoll physics yet (a
+  one never read when its watch ends: `corpse pose` fallback, unless it
+  is still in a vehicle's seat (`corpse: npc N dead in a vehicle seat`:
+  the seat's death pose, its copies' too). A body with no ragdoll physics yet (a
   death animation: a gorilla arm's kill, arms-host 2026-11-29) is made to
   ragdoll (`TandemCorpses.Ragdoll`, as a copy: out of its workspot,
   animated though unseen, then `CreateForceRagdollEvent`, asked again each

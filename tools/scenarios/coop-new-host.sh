@@ -21,7 +21,7 @@ expect 'coop: main menu page coop:.*Start a new co-op game' 15
 cmd coop pick start a new co-op game
 expect 'coop: main menu: a new game, the session \(role 1\) starts as its world loads' 10
 # The game's own pages, each with its default (tools/scenario.sh new_game).
-new_game
+new_game "start a new co-op game"
 mark
 loaded 'session: starting as host on UDP 27450' 900
 # Hosted from the co-op menu: a co-op campaign, its world noted.

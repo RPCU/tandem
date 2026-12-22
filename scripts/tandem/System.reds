@@ -1444,11 +1444,24 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
-  // A pause menu (ours or a partner's, Pause.reds) or another menu over the
-  // world: it stands still as it should.
+  // A pause menu (ours or a partner's, Pause.reds), another menu over the
+  // world, or a tutorial popup ("WELCOME TO CYBERPUNK 2077!", its CONTINUE):
+  // it stands still as it should. The popup stops our world itself
+  // (TutorialPopupGameController.PauseGame: dilation UI_TutorialPopup at 0,
+  // unset at its close; a guest's world is its own, Time.reds), and it was
+  // said as a fault after 15 s (`world stopped`, a new V's first minute,
+  // coop-new-guest 2026-12-23). Still once it is gone: a fault again.
   private func WorldHeld() -> Bool {
+    let game = this.GetGameInstance();
     let handler = GameInstance.GetSystemRequestsHandler();
-    return (IsDefined(handler) && handler.IsGamePaused()) || TandemDialogue.MenuOpen(this.GetGameInstance());
+    return (IsDefined(handler) && handler.IsGamePaused()) || TandemDialogue.MenuOpen(game) || TandemSystem.PopupShown(game);
+  }
+
+  // A tutorial popup up (UIGameData.Popup_IsShown, the game's own), or its
+  // pause of our world on.
+  public static func PopupShown(game: GameInstance) -> Bool {
+    let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
+    return (IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown)) || GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup");
   }
 
   // The game's time system paused, or its time slowed to nothing.

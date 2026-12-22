@@ -40,6 +40,8 @@ public class TandemVehicleMoves {
   private let m_holdLost: Int32;
   private let m_moveFollowed: Int32;
   private let m_moveStalledBodies: Int32;
+  // Bodies that stalled with their physics off by the engine (OffByEngine).
+  private let m_physicsOff: Int32;
   private let m_moveError: Float;
   private let m_moveErrorBefore: Float;
   private let m_moveErrorAt: Float;
@@ -257,6 +259,7 @@ public class TandemVehicleMoves {
       moved.stalls = 0;
       moved.woken = false;
       moved.teleportOnly = false;
+      moved.physicsOff = false;
       moved.holdLost = 0;
     }
     let step = now - moved.at;
@@ -288,7 +291,7 @@ public class TandemVehicleMoves {
       if (stall & 4) != 0 {
         this.m_moveFollowed += 1;
       }
-      if (stall & 2) != 0 {
+      if (stall & 2) != 0 && !this.OffByEngine(moved, car, gap) {
         moved.teleportOnly = true;
         moved.kinematic = false;
         this.m_moveStalledBodies += 1;
@@ -351,8 +354,14 @@ public class TandemVehicleMoves {
         }
       }
     }
+    // Its physics back (OffByEngine): moved again.
+    if moved.physicsOff && !TandemVehicleMoves.PhysicsOff(car) {
+      moved.physicsOff = false;
+      TandemNative.LogDebug(s"vehicles: body \(EntityID.ToDebugStringDecimal(id)) has the engine's physics again: moved again");
+    }
+    let teleportOnly = moved.teleportOnly || moved.physicsOff;
     // (A body not held yet: teleported this frame, held on a later one.)
-    if TandemMoveRules.MovesKinematic(this.m_moveKinematic, this.m_moveHold, moved.held, moved.teleportOnly, first, gap) {
+    if TandemMoveRules.MovesKinematic(this.m_moveKinematic, this.m_moveHold, moved.held, teleportOnly, first, gap) {
       if TandemWheels.Move(car, to, orientation, TandemMoveRules.MoveStep(step)) {
         this.m_movedKinematic += 1;
         moved.px = is.X;
@@ -374,7 +383,7 @@ public class TandemVehicleMoves {
     if id == this.RideParent(now) && !this.RideTeleportAllowed() {
       return;
     }
-    let reason = TandemMoveRules.SnapReason(first, this.m_moveKinematic, moved.teleportOnly, this.m_moveHold, moved.held);
+    let reason = TandemMoveRules.SnapReason(first, this.m_moveKinematic, teleportOnly, this.m_moveHold, moved.held);
     if reason == 0 {
       this.m_snapFirst += 1;
     } else if reason == 1 {
@@ -394,6 +403,39 @@ public class TandemVehicleMoves {
     moved.kinematic = false;
     moved.rested = same;
     this.Moved(moved, to, orientation, now);
+  }
+
+  // Whether the engine has a body's own physics off by a bit of its
+  // physics state that zeroes its rigid body (0x20, 0x40: research
+  // vehicles.md §13.155), as on the crowd's parked and asleep cars: no
+  // move of its rigid body, the kinematic one included, takes it anywhere.
+  public static func PhysicsOff(car: ref<GameObject>) -> Bool {
+    let state = TandemWheels.PhysicsState(car);
+    return state > 0 && (state & 96) != 0;
+  }
+
+  // A body that did not follow the kinematic move with its physics off by
+  // the engine (PhysicsOff): teleported while they are, moved again once
+  // they are back, nothing given up for good (pair-glass-far 2026-12-22: a
+  // proxy of the partner's traffic held by us, physics state 0x160, 150 m
+  // from our V after its teleport away, was teleported for the rest of its
+  // life). False: its physics are on, it is given up on (the fallback).
+  private func OffByEngine(moved: ref<TandemMoved>, car: ref<GameObject>, gap: Float) -> Bool {
+    if !TandemVehicleMoves.PhysicsOff(car) {
+      return false;
+    }
+    moved.physicsOff = true;
+    moved.stalls = 0;
+    moved.woken = false;
+    moved.kinematic = false;
+    this.m_physicsOff += 1;
+    let line = s"vehicles: body \(EntityID.ToDebugStringDecimal(moved.body)) does not follow the kinematic move with its physics off by the engine (physics state \(TandemWheels.PhysicsState(car)), \(gap) m from its place): teleported until they are back";
+    if this.m_physicsOff <= 5 {
+      TandemNative.Log(line);
+    } else {
+      TandemNative.LogDebug(line);
+    }
+    return true;
   }
 
   // Nothing is said of where it is now (its owner's stream stopped, a

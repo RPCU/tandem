@@ -74,7 +74,7 @@ expect_partner 'vendor: shop closed' 10
 pmark
 apart_file=$pmark_file apart_line=$pmark_line
 at "${FAR_AT:-kabuki-market}"
-expect_partner 'openworld: our NCPD activities run: ours lead here' 40
+partner_leads 45
 # Viktor's dialogue starts for the partner's V from its own game as a
 # player meets it: crossing his gate on foot (the 25 m of his loading
 # entity that cut his subphase, viktor_cross below; research story.md

@@ -825,10 +825,10 @@ await() {
 # waits there (coop-campaign-open, sweep 2026-12-16). The Steam game's Load
 # Begone passes it: there, a plain expect.
 loaded() {
-  local start=$SECONDS
+  local start=$SECONDS pattern=${1//27450/$game_port} # (as expect: this game's port)
   if [ -n "$instance" ] && [ "$instance" != main ]; then
     while ((SECONDS - start < $2)); do
-      await "$1" 12 >/dev/null && break
+      await "$pattern" 12 >/dev/null && break
       note "a loading screen may wait for a key: Space"
       $game key 57 >/dev/null 2>&1 || true
     done
@@ -842,20 +842,26 @@ loaded() {
 # choice (the base game), DIFFICULTY (normal), LIFEPATH (nomad), BODY
 # (male), the appearance's preset, the lifepath's attributes, the summary,
 # whose outro starts the new game. The main menu is closed from the first
-# page on: a command not taken is no title screen's.
+# page on: a command not taken is no title screen's. $1: the pick that
+# opened it, made again if the title screen took it away.
 new_game() {
   local page arg
   on_menu=''
   for page in start difficulty lifepath body appearance attributes summary; do
-    # The title screen ("Press Space") can come back over the page that just
-    # opened, which stands without a tick under it (coop-new-host
-    # 2026-12-22: "start" up, never ready): Space only while no page is
-    # ready (it would pick on one that is), then the whole wait again.
-    for _ in 1 2 3 4; do
-      await "newv: page $page ready" 12 >/dev/null && break
-      note "the page $page is up but not ready: the title screen may hold it: Space"
+    # The title screen ("Press Space") may still be to come when the pick is
+    # made after an exit to the menu: it comes over the page that just
+    # opened, which stands without a tick under it, and its Space opens the
+    # main menu again, the New Game gone (coop-new-host 2026-12-22, twice;
+    # a person at the menu has passed it). Then the pick is made again, once.
+    if [ "$page" = start ] && ! await "newv: page start ready" 12 >/dev/null; then
+      note "the New Game's first page is not ready: the title screen came over it: Space, then the pick again"
       $game key 57 >/dev/null 2>&1 || true
-    done
+      expect 'coop: main menu opened again by the game' 30
+      pause 2 # settle: the menu's own opening animation
+      mark
+      cmd coop pick "$1"
+      expect 'coop: main menu: a new game, the session \(role [12]\) starts as its world loads' 10
+    fi
     expect "newv: page $page ready" 120
     case $page in
     difficulty) arg=${DIFFICULTY:-normal} ;;
@@ -873,9 +879,12 @@ new_game() {
 # `test choice` counts the hubs, F (key 33, the same on AZERTY) applies the
 # first, as the test reset's skip does (tools/game.sh skip_choices). With
 # CMD, the command that says PATTERN is asked again each round. Says how
-# many it picked and when; fails without PATTERN within SECS.
+# many it picked and when; fails without PATTERN within SECS. With POPUP_KEY
+# set (a key code), that key while no hub is up, every 5 s or so: a new game's
+# tutorial popups pause it until closed (C, 46, CONTINUE: the nomad's
+# garage, 00:17 2026-12-23).
 answer_choices() {
-  local pattern=$1 secs=$2 start=$SECONDS picked=0 n
+  local pattern=$1 secs=$2 start=$SECONDS picked=0 n popup=-5
   shift 2
   while ((SECONDS - start < secs)); do
     [ $# -eq 0 ] || cmd "$@"
@@ -890,6 +899,10 @@ answer_choices() {
       picked=$((picked + 1))
       $game key 33 >/dev/null 2>&1 || true
       sleep 2
+    elif [ -n "${POPUP_KEY:-}" ] && ((SECONDS - popup >= 5)); then
+      popup=$SECONDS
+      $game key "$POPUP_KEY" >/dev/null 2>&1 || true
+      sleep 1
     fi
   done
   expect "$pattern" 1
@@ -1825,6 +1838,30 @@ pawait() {
   done
   return 1
 }
+# partner_leads SECS: the partner's own world leads where it stands: the last
+# word of its game on it, in its whole log (said on a change only), "run:
+# ours lead here", still so 6 s on (its script reads the lead each 3 s). A
+# wait for the line since a mark missed it when the partner left the host's
+# side before its game had said the host's leads (pair-regroup-seated,
+# 3.4 s after its arrival, 2026-12-22).
+partner_leads() {
+  local start=$SECONDS since_run='' last
+  while ((SECONDS - start < $1)); do
+    last=$(remote "grep -aoE 'openworld: our NCPD activities (run: ours lead here|wait)' '$pdir/$pmark_file' | tail -1" || true)
+    last=${last%$'\r'}
+    if [ "$last" = 'openworld: our NCPD activities run: ours lead here' ]; then
+      [ -n "$since_run" ] || since_run=$SECONDS
+      if ((SECONDS - since_run >= 6)); then
+        echo "  ok (partner): its own world leads where it stands"
+        return 0
+      fi
+    else
+      since_run=''
+    fi
+    sleep 1
+  done
+  fail "the partner's own world does not lead where it stands after $1 s (its last word: ${last:-none})"
+}
 reject_partner() {
   local lines
   psynced
@@ -2049,12 +2086,67 @@ pat() {
 # human navmesh walk (`test query walk`, its points), the pilot at the pad
 # (PACE walk, jog or sprint: jog by default), facing TO's yaw at the end.
 # No walk on the navmesh, or one that gets stuck (the pilot's FAIL: where),
-# fails and says so. A side character's gates then open on foot, its spawn
+# fails and says so; so does a V seated or in a scene of tier 3 or more as
+# it begins (pfree, 10 s). A side character's gates then open on foot, its spawn
 # before its start, never in a teleport's first frames (pair-listen-vendor).
+# pbusy VAR: why the partner's V cannot walk ("" none), by `test query
+# busy`: held by a workspot (a stool, a bench), or in a scene of tier 3 to
+# 5 (V limited, a cutscene; 6 is swimming; at 2, a vendor's greeting as V
+# passes him, V walks: the Japantown ripperdoc's, 23:10 2026-12-22). Teleported off the
+# barman's stool, V stayed in the sit's workspot and scene, took the view's
+# input and never walked (pair-vendors-apart 21:37, 2026-12-22).
+pbusy() {
+  # (Names of its own: one shared with the caller's VAR would take the
+  # answer instead of it, 22:53 2026-12-22.)
+  local _pb_var=$1 _pb_said='' _pb_spot='' _pb_tier='' _pb_held=''
+  pquery _pb_said busy
+  read -r _ _pb_spot _ _pb_tier <<<"$_pb_said"
+  [ "$_pb_spot" != 1 ] || _pb_held="held by a workspot (seated)"
+  case $_pb_tier in
+  3 | 4 | 5) _pb_held="${_pb_held:+$_pb_held, }in a scene of tier $_pb_tier" ;;
+  esac
+  printf -v "$_pb_var" '%s' "$_pb_held"
+}
+# pfree SECS WHAT: the partner's V free to walk (pbusy) within SECS, or the
+# scenario fails at once naming what holds it (WHAT: for what).
+pfree() {
+  local _start=$SECONDS _why=''
+  while :; do
+    pbusy _why
+    [ -n "$_why" ] || return 0
+    ((SECONDS - _start < $1)) || fail "the partner's V cannot walk $2: $_why (leave it as a player does first: get up, end the conversation)"
+    pause 1 # settle: a scene left behind by a teleport ends a moment later (no line says when)
+  done
+}
+# pwalk_aside METRES "X Y Z": the partner's V, standing at X Y Z, walks METRES
+# to the first of its four sides the navmesh has a walk to: it can walk.
+# Asked again for 20 s: after a hop across the city the navmesh streams in a
+# few seconds behind the landing (pair-regroup-seated, 00:04 2026-12-23).
+pwalk_aside() {
+  local x y z side sx sy to path _start=$SECONDS
+  read -r x y z _ <<<"$2"
+  while :; do
+    for side in "1 0" "0 1" "-1 0" "0 -1"; do
+      read -r sx sy <<<"$side"
+      to=$(awk -v x="$x" -v y="$y" -v z="$z" -v a="$sx" -v b="$sy" -v m="$1" 'BEGIN { printf "%.2f %.2f %.2f", x + a * m, y + b * m, z }')
+      # shellcheck disable=SC2086 # (three numbers)
+      pquery path walk $to
+      [ "$path" = none ] || {
+        pwalk "$to"
+        return 0
+      }
+    done
+    ((SECONDS - _start < 20)) || break
+    sleep 2
+  done
+  fail "no walk on the game's navmesh $1 m to any side of the partner's V ($2) in 20 s"
+}
 pwalk_n=0
 pwalk() {
   local where x y z yaw path pace=${2:-jog} file log total=0 n=0 status=0
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
+  # Seated or in a scene, a walk never moves V: said at once, not stuck.
+  pfree 10 "to $1"
   read -r x y z yaw <<<"$where"
   pquery path walk "$x" "$y" "$z"
   [ "$path" != none ] || fail "no walk on the game's navmesh from the partner's V to $1 ($where): another spot to walk in from"

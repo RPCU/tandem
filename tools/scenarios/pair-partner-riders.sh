@@ -1,4 +1,4 @@
-# Two games, the partner 78 m from our V on a street with traffic: each of our cars near the partner shows the same riders on both games, drivers included
+# Two games, the partner 78 m from our V on a street with traffic, put beside a car of ours with riders when none comes by: each of our cars near the partner shows the same riders on both games, drivers included
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # regression: passed in game 2026-12-21 (sweep, instances a and c)
@@ -28,6 +28,51 @@ rows() {
   program+=' for (i = 3; i < k; i++) if (w[i] == "seats") { n = w[i + 1]; break }'
   program+=' printf "%s %s %s %d\n", w[1], w[2], n, sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2 + (z - v[3]) ^ 2) }'
   awk "$program"
+}
+# "id seats metres x y z yaw speed", a line per car of this game's own
+# with riders (metres: from this game's V, flat), from a street list.
+# shellcheck disable=SC2016 # awk's own fields
+riders_cars() {
+  local program
+  program='{ sub(/\r$/, "") } match($0, /street list: our V at /) { split(substr($0, RSTART + RLENGTH), v, " "); next }'
+  program+=' match($0, /street list: [0-9]+ ours .* seats [0-9]+/) { k = split(substr($0, RSTART + 13), w, " "); n = 0; vx = 0; vy = 0;'
+  program+=' for (i = 3; i < k; i++) { if (w[i] == "at") { x = w[i + 1]; y = w[i + 2]; z = w[i + 3] }'
+  program+=' if (w[i] == "yaw") yaw = w[i + 1]; if (w[i] == "v") { vx = w[i + 1]; vy = w[i + 2] } if (w[i] == "seats") n = w[i + 1] }'
+  program+=' if (n > 0) printf "%s %d %d %s %s %s %s %.1f\n", w[1], n, sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2), x, y, z, yaw, sqrt(vx ^ 2 + vy ^ 2) }'
+  awk "$program"
+}
+# riders_spots CARS: where to put the partner beside a car of CARS (as
+# riders_cars), "id x y z yaw" a line, best first: a car of ours with
+# riders between RIDERS_FAR (40) and 80 m of our V (its NPCs are shared to
+# 100 m; the partner's place must be far from our V, where only the forced
+# places give a car its riders), not in TRIED; a still one (standing at a
+# light, parked) first, the farthest first; the spot 10 m to its side (then
+# the other side, then 8 and 12 m), or for a moving one 30 m ahead on its
+# lane and 10 m to the side; each spot RIDERS_FAR m or more from our V
+# (OX OY), facing the car.
+# shellcheck disable=SC2016 # awk's own fields
+riders_spots() {
+  local program
+  program='BEGIN { pi = atan2(0, -1); split("10 -10 8 -8 12 -12", side, " ") }'
+  program+=' index(tried, " " $1 " ") == 0 && $3 >= far && $3 <= 80 { r = $7 * pi / 180; fx = -sin(r); fy = cos(r);'
+  program+=' still = $8 < 1; ahead = still ? 0 : 30; cx = $4 + fx * ahead; cy = $5 + fy * ahead;'
+  program+=' for (j = 1; j <= 6; j++) { px = cx + fy * side[j]; py = cy - fx * side[j];'
+  program+=' if (sqrt((px - ox) ^ 2 + (py - oy) ^ 2) < far) continue;'
+  program+=' printf "%d %06.1f %d %s %.2f %.2f %.2f %.1f\n", still, $3, j, $1, px, py, $6 + 0.5, atan2(px - cx, cy - py) * 180 / pi } }'
+  awk -v far="${RIDERS_FAR:-40}" -v tried="$2" -v ox="$3" -v oy="$4" "$program" <<<"$1" | sort -k1,1nr -k2,2r -k3,3n | cut -d' ' -f4-
+}
+# ptry X Y Z YAW: the partner's V put there, 0 once it stands there (within
+# 4 m, and 3 m of the height), else 1: no ground there (skipped, not a
+# failure).
+ptry() {
+  local from line status=0 sz
+  from=$(psettled_lines)
+  pcmd teleport "$1 $2 $3 $4"
+  from=$(settled_before partner "$from")
+  line=$(await_settled partner "$from" "$1" "$2" "$3" 20 first) || status=$?
+  [ "$status" = 0 ] || return 1
+  sz=$(awk '{ for (i = 1; i < NF; i++) if ($i == "at") { print $(i + 3); exit } }' <<<"$line")
+  awk -v a="${sz:-0}" -v b="$3" 'BEGIN { exit !((a - b) ^ 2 < 9) }'
 }
 reach=20 share=90
 drivers=0 both=" " same=" " seen="" far=0
@@ -63,10 +108,16 @@ span_of() {
 }
 # A passing car is within 20 m of the partner for a few seconds: sampled
 # every 3 s (8 s before: one sighting in 80 s, and none, on two sweeps of
-# thin traffic, 2026-12-21 and 2026-12-22), for up to 150 s until two
+# thin traffic, 2026-12-21 and 2026-12-22), for up to 180 s until two
 # sightings with riders on both games.
-begun=$SECONDS i=0
-while [ $((SECONDS - begun)) -lt "${RIDERS_SECONDS:-150}" ]; do
+# No car of ours near the partner for RIDERS_IDLE s (15): the partner is
+# put beside one of ours with riders (riders_spots), a car not tried yet,
+# and sampled as before; again with another until two sightings. (Waiting
+# for the traffic failed now and then: 42 samples in 151 s, five cars of
+# ours with riders standing still 42 to 81 m from our V, none within 20 m
+# of the partner, run 2 of 2026-12-22 22:41.)
+begun=$SECONDS i=0 near_at=$SECONDS tried=" " placed=0 candidates=0
+while [ $((SECONDS - begun)) -lt "${RIDERS_SECONDS:-180}" ]; do
   i=$((i + 1))
   mark
   pmark
@@ -86,6 +137,7 @@ while [ $((SECONDS - begun)) -lt "${RIDERS_SECONDS:-150}" ]; do
       far=$((far + 1))
       continue
     fi
+    near_at=$SECONDS
     [[ $both == *" $id "* ]] || both+="$id "
     sightings+="$id@$i@$SECONDS "
     seen+="$id $owner/$n ${hostMetres}m/${metres}m; "
@@ -109,6 +161,24 @@ while [ $((SECONDS - begun)) -lt "${RIDERS_SECONDS:-150}" ]; do
     settled=0
   done
   [ "$i" -ge 3 ] && [ "$drivers" -ge "${RIDERS_MIN:-2}" ] && [ "$settled" = 1 ] && break
+  # Nobody near the partner a while: beside a car of ours with riders.
+  if [ $((SECONDS - near_at)) -ge "${RIDERS_IDLE:-15}" ]; then
+    cars=$(since | riders_cars)
+    read -r ox oy _ <<<"$(since | awk '{ sub(/\r$/, "") } match($0, /street list: our V at /) { l = substr($0, RSTART + RLENGTH) } END { print l }')"
+    [ -z "$(riders_spots "$cars" " " "$ox" "$oy")" ] || candidates=$((candidates + 1))
+    while read -r cid px py pz pyaw; do
+      [ -n "$cid" ] || continue
+      [[ $tried == *" $cid "* ]] && continue
+      if ptry "$px" "$py" "$pz" "$pyaw"; then
+        tried+="$cid "
+        placed=$((placed + 1))
+        note "partner riders: nobody near the partner for ${RIDERS_IDLE:-15} s: put beside car $cid of ours ($px $py $pz)"
+        break
+      fi
+      note "partner riders: no ground beside car $cid at $px $py $pz: skipped"
+    done <<<"$(riders_spots "$cars" "$tried" "$ox" "$oy")"
+    near_at=$SECONDS
+  fi
 done
 matched=0 differ=0 once=0
 for id in $(tr ' ' '\n' <<<"$both" | sed '/^$/d' | sort -u); do
@@ -122,7 +192,8 @@ for id in $(tr ' ' '\n' <<<"$both" | sed '/^$/d' | sort -u); do
 done
 note "partner riders: $i samples in $((SECONDS - begun)) s; $matched of our cars near the partner with the same riders on both games, $differ never (compared over 8 s or more), $once seen briefly only and different (left out); $drivers sightings with riders on both (one per car per 8 s); $far past $share m of our V left out"
 note "partner riders: each sighting (car, riders here/on the partner, from our V/the partner): $seen"
-[ $((matched + differ + once)) -gt 0 ] || fail "no car of ours within $reach m of the partner (RIDERS_AT, RIDERS_DX)"
+[ "$candidates" -gt 0 ] || [ $((matched + differ + once)) -gt 0 ] || fail "no car of ours with riders within ${RIDERS_FAR:-40} to 80 m of our V in $((SECONDS - begun)) s, none near the partner either"
+[ $((matched + differ + once)) -gt 0 ] || fail "no car of ours within $reach m of the partner, $placed time(s) put beside one (RIDERS_AT)"
 [ "$differ" -eq 0 ] || fail "$differ car(s) of ours near the partner never showed the same riders on both games"
 [ "$drivers" -ge "${RIDERS_MIN:-2}" ] || fail "only $drivers sighting(s) of a car of ours near the partner with riders (want ${RIDERS_MIN:-2})"
 shotpair pair-partner-riders

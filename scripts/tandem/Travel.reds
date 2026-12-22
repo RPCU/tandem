@@ -230,6 +230,13 @@ public class TandemTravel {
 
   // Fast travel is held by the phone's call alone (PhoneCall_Restriction):
   // it lifts as the call ends.
+  // Our V held by a workspot (a stool, a bench, a bed), not a vehicle's
+  // seat (the game's own lock holds those): a teleport would land it still
+  // in it, unable to walk; it gets up first.
+  public static func Seated(game: GameInstance, local: ref<PlayerPuppet>) -> Bool {
+    return IsDefined(local) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(local) && !VehicleComponent.IsMountedToVehicle(game, local);
+  }
+
   public static func PhoneLocked(game: GameInstance) -> Bool {
     let travel = GameInstance.GetScriptableSystemsContainer(game).Get(n"FastTravelSystem") as FastTravelSystem;
     return IsDefined(travel) && !travel.IsFastTravelEnabled() && Equals(travel.TandemLocks(), "PhoneCall_Restriction");
@@ -361,6 +368,17 @@ public class TandemTravel {
     TandemNative.Log(s"arrival: to \(this.NameOf(host)) once our V is free to go");
   }
 
+  // Given up now (a new V's opening past its bound, Story.reds
+  // OpeningTick, which tells the player): the marker and Join as after any.
+  public func GiveUpArrival(why: String) -> Void {
+    if this.m_arrival == 0u {
+      return;
+    }
+    let name = this.NameOf(this.m_arrival);
+    this.m_arrival = 0u;
+    TandemNative.Log(s"arrival: given up (\(why)): \(name)'s marker and Join \(name) bring us there");
+  }
+
   // Why our V cannot go yet ("": it can).
   // The host's story state (its tier) was heard.
   private func StoryHeard(host: Uint32) -> Bool {
@@ -383,23 +401,43 @@ public class TandemTravel {
     if !this.StoryHeard(host) && this.m_now - this.m_arrivalSince < 2.0 {
       return "the host's story not heard yet";
     }
-    if VehicleComponent.IsMountedToVehicle(this.m_game, local) {
-      return "in a vehicle";
+    // A new V's own opening first (Story.reds OpeningTick): it lets our V
+    // go, then our story is held and the session's joined. Its time is not
+    // counted (the opening has its own bound, which gives the arrival up).
+    let story = TandemStorySystem.Get(this.m_game);
+    if IsDefined(story) && story.OpeningHolds() {
+      this.m_arrivalSince = MaxF(this.m_now, 0.001);
+      return "our V's opening plays first";
     }
-    // A scene that holds our V (our own story's opening, a new V's
-    // lifepath start): it plays out first.
-    if PlayerPuppet.GetSceneTier(local) >= 3 {
-      return "in a scene";
-    }
-    let system = TandemSystem.Of(this.m_game);
-    if IsDefined(system) && IsDefined(system.Revive()) && system.Revive().IsDown() {
-      return "down";
+    let held = this.BodyHeld(local);
+    if StrLen(held) > 0 {
+      return held;
     }
     // A screen over our world (a shop, the hub menu): the loading screen
     // would hide it unclosed (Screens.reds). Its time is not counted.
     if !TandemScreens.FreeToMove(this.m_game, false, "the arrival") {
       this.m_arrivalSince = MaxF(this.m_now, 0.001);
       return "a screen is up";
+    }
+    return "";
+  }
+
+  // What holds our V's body where it is ("": nothing), in this order: a
+  // vehicle, a workspot (a stool, a bench: teleported from it, V could not
+  // walk, #1037), a scene that holds it (our own story's), down.
+  private func BodyHeld(local: ref<PlayerPuppet>) -> String {
+    if VehicleComponent.IsMountedToVehicle(this.m_game, local) {
+      return "in a vehicle";
+    }
+    if TandemTravel.Seated(this.m_game, local) {
+      return "in a workspot";
+    }
+    if PlayerPuppet.GetSceneTier(local) >= 3 {
+      return "in a scene";
+    }
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(system) && IsDefined(system.Revive()) && system.Revive().IsDown() {
+      return "down";
     }
     return "";
   }
@@ -962,6 +1000,16 @@ public class TandemTravel {
     if !travel.IsFastTravelEnabled() {
       TandemNative.Log(s"travel: our own fast travel locks are on (\(travel.TandemLocks()): our story's, held in the session): not for a join");
     }
+    // Seated (a bar's stool, a bench, a bed): a teleport from the seat
+    // lands our V still in its workspot, unable to walk (pair-vendors-apart
+    // 2026-12-22: off the barman's stool, the walk after it never moved).
+    // Once our V is up (JoinWhenFree), never from the seat.
+    if TandemTravel.Seated(this.m_game, local) {
+      this.Notice("Travel-GetUp", 5.0, name);
+      TandemNative.Log(s"travel: the join of \(name) waits for our V to get up (in a workspot)");
+      this.WaitToJoin(player, offer, at, yaw, point, marker, along);
+      return true;
+    }
     // A screen over our world (a shop, the hub menu, the map we joined
     // from): once it is gone (JoinWhenFree), never under it.
     if !TandemScreens.FreeToMove(this.m_game, false, s"the join of \(name)") {
@@ -1021,6 +1069,9 @@ public class TandemTravel {
     if this.m_you == 0u {
       this.m_waitingJoin = null;
       TandemNative.Log(s"travel: the join of \(this.NameOf(waiting.player)) waiting for a screen dropped, out of the session");
+      return;
+    }
+    if TandemTravel.Seated(this.m_game, GetPlayer(this.m_game)) {
       return;
     }
     if !TandemScreens.FreeToMove(this.m_game, false, s"the join of \(this.NameOf(waiting.player))") {

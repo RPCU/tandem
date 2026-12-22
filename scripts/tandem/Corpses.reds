@@ -258,6 +258,12 @@ public class TandemCorpses {
         // them.
         if IsDefined(body) && watch.sends == 0 && !seated {
           TandemDegraded.Fallback("corpse pose", s"npc \(watch.npc): its body was never read (held \(RoundF(now - watch.since)) s); the other games' copies lie as their own falls left them");
+        } else if IsDefined(body) && watch.sends == 0 {
+          // Dead in its seat all along: its ragdoll stays off there
+          // (VehicleDeathTask), and every copy, seated in its copy of the
+          // car, plays the seat's death too (HitReactions.reds,
+          // presence::SeatDeathType): nothing to send.
+          TandemNative.Log(s"corpse: npc \(watch.npc) dead in a vehicle seat: it lies in the seat's death pose, as its copies in theirs: nothing to send");
         } else if !IsDefined(body) && watch.sends == 0 {
           // Not there any more (streamed out, removed): no body to lie
           // anywhere, its copies go with it (TickShown).
