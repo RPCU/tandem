@@ -483,6 +483,20 @@ std::int32_t SeatDeathType(bool bike, bool passengerSeat, bool driverSeat, bool 
 bool UnreadLiesAsCopies(std::int32_t lastReaction, bool seated) {
   return !seated && lastReaction == proto::kReactionDeath;
 }
+bool FromMotion(Kind kind) {
+  switch (kind) {
+  case Kind::Draw:
+  case Kind::Holster:
+  case Kind::Hurt:
+  case Kind::Down:
+  case Kind::Up:
+  case Kind::AbilityOn:
+  case Kind::AbilityOff:
+    return false;
+  default:
+    return true;
+  }
+}
 } // namespace tandem::presence
 
 namespace tandem::presence {

@@ -144,6 +144,7 @@ public native class TandemPresence extends IScriptable {
   public static native func SendHitTaken(by: Int32, attacker: Uint32, attack: TweakDBID, attackType: Int32, flags: Int32, zone: Int32, shape: Int32, share: Float, offset: Vector4, direction: Vector4) -> Void;
   public static native func TakeHitsTaken() -> array<TandemHitTaken>;
   public static native func Observe(player: Uint32, position: Vector4, dt: Float) -> array<TandemHeard>;
+  public static native func FromMotion(kind: Int32) -> Bool;
   public static native func Forget(player: Uint32) -> Void;
   public static native func Flinch(player: Uint32, strength: Float, direction: Vector4, forward: Vector4) -> Void;
   public static native func SendNpcReaction(npc: Uint32, by: Uint32, type: Int32, direction: Int32, intensity: Int32, bodyPart: Int32, variation: Int32, source: Int32, stance: Int32, moveSpeed: Int32, moveDirection: Int32, turns: Bool, angle: Float, way: Vector4) -> Void;

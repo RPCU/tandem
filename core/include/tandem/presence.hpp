@@ -63,6 +63,16 @@ struct Event {
   friend bool operator==(const Event &, const Event &) = default;
 };
 
+// Whether an event is heard from the body's motion between two frames
+// (steps, jumps, landings, climbs, vaults, dashes, slides, water) rather
+// than from a message its game sent (a draw, a holster, pain, going down
+// or up, a time ability). The receiver plays one of motion only on a frame
+// with time since the last (none after a stall, none on a second tick at
+// one instant); a message's plays on any. A draw heard on such a tick was
+// dropped, and the puppet's equip sound never played (presence-audio
+// 2026-12-22 13:48 on instance c, its frame rate halved).
+bool FromMotion(Kind kind);
+
 // One remote V, watched through what its game already sends. The first
 // value of each input is where it starts from: someone who joins hears
 // nothing for a weapon that was drawn before they came.

@@ -290,6 +290,11 @@ struct TandemPresence : Red::IScriptable {
       out.EmplaceBack(TandemHeard{static_cast<std::int32_t>(event.kind), event.arg});
     return out;
   }
+  // Whether a heard event comes of the body's motion (presence::FromMotion):
+  // played only on a frame with time since the last; a message's on any.
+  static bool FromMotion(std::int32_t kind) {
+    return presence::FromMotion(static_cast<presence::Kind>(kind));
+  }
   // Its puppet is gone: a later one of that player starts afresh.
   static void Forget(std::uint32_t player) { PresenceState::Get().ObserverOf(player) = {}; }
 
@@ -855,6 +860,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(SendHitTaken);
   RTTI_METHOD(TakeHitsTaken);
   RTTI_METHOD(Observe);
+  RTTI_METHOD(FromMotion);
   RTTI_METHOD(Forget);
   RTTI_METHOD(Flinch);
   RTTI_METHOD(SendNpcReaction);
