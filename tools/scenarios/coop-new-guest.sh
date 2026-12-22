@@ -21,7 +21,7 @@ cmd coop pick create a new v
 expect 'session: the join arrives beside the host' 10
 expect 'coop: main menu: a new game, the session \(role 2\) starts as its world loads' 10
 # The game's own pages, each with its default (tools/scenario.sh new_game).
-new_game
+new_game "create a new v"
 loaded 'session: starting as join of' 900
 expect 'quest: own quests held from the load' 60
 expect 'in the session as player [0-9]+' 60
