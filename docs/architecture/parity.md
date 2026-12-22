@@ -66,7 +66,7 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
 2. **Traffic and the street** (row 2): shared by its area owner since
    2026-11-22 (cars, looks, headlights, wrecks, traffic and walk lights);
    a crash's dents and parts off built (`traffic.md`, "Dents", not run in
-   game: `traffic-dents-guest`, `proof-dents`). Left: brake, reverse and
+   game: `traffic-dents-guest`, `pair-devices-mine`). Left: brake, reverse and
    indicator lamps (no engine lever found, §13.330). A street's cars
    coming in as a link forms dissolve in where in sight (`traffic.md`,
    "Coming into sight", not run in game).

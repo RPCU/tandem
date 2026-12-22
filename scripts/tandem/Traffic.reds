@@ -1390,7 +1390,8 @@ public class TandemTraffic {
   // (test, street park M X Y Z) an ordinary parked car of ours within M m
   // of our V, never a lane car, a truck or a bike (TestCarNear,
   // OrdinaryCar), put at X Y Z, its yaw kept:
-  // beside a mine, whose blast dents it (proof-dents). A blast and traffic's
+  // beside a mine, whose blast dents it (by hand: pair-devices-mine compares
+  // the cars a blast dents where they stand). A blast and traffic's
   // crashes dented cars on both games (pair-devices-mine, pair-partner-
   // riders); a push of ours shoved one on its wheels, and one lifted to be
   // dropped hung where it was put, its physics never taken (16777536,
