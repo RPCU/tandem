@@ -193,6 +193,13 @@ public native class TandemCombatRules extends IScriptable {
   // V's distance and a margin while it is alive and hostile to a puppet or
   // within 50 m of one; farther than that the engine traces our V alone.
   public static native func PuppetSightTick(alive: Bool, hostileToPuppet: Bool, puppetMetres: Float, ourVMetres: Float) -> Float
+  // Every game: since when our NPC has seen a remote V's puppet, sampled
+  // each round (-1: not now; kept through a moment lost).
+  public static native func PuppetSeenSince(seen: Bool, since: Float, last: Float, now: Float, cooldown: Float) -> Float
+  // Every game: the continuous line of sight our NPC's shot at a puppet
+  // reads: the engine's, or the NPC's own sight counted as the engine
+  // counts V's, nothing while it does not see the puppet.
+  public static native func PuppetLineOfSight(engineRead: Bool, engineValue: Float, seen: Bool, since: Float, last: Float, now: Float, cooldown: Float, minimum: Float, rate: Float) -> Float
   // Guest: a proxy's own hit kept: on our V while our V is held in a paired
   // grab (a workspot tagged Grab), which the owner's game cannot play with
   // our puppet.

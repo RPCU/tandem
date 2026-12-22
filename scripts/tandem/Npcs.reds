@@ -2155,6 +2155,9 @@ public class TandemNpcs {
     }
     this.Notice(known.npc, npc, watched, mask);
     this.KeepSight(npc, known, watched, player);
+    // Whether it sees each puppet, for its shots at them (the engine keeps
+    // no line of sight to a puppet out of cover: research §13.440).
+    TandemShots.Look(npc, watched, this.m_you);
     TandemAttitudes.Say(this.m_now, npc, known, watched);
     if sampling {
       this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle));

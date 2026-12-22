@@ -186,6 +186,35 @@ inline constexpr float kPuppetSightStep = 25.f;  // m
 // range); `ourVMetres`: to our V.
 float PuppetSightTick(bool alive, bool hostileToPuppet, float puppetMetres, float ourVMetres);
 
+// The continuous line of sight the gate on our NPC's shot at a remote V's
+// puppet reads (Shots.reds TandemShouldHitAsPlayer; vanilla's
+// GetVisibilityCoefficient, the shot aimed to miss while it is 0). The
+// engine fills it from two traces (research §13.440): the senses' trace,
+// only for a player-controlled target (never a puppet), and the cover
+// trace, only while the shooter holds a cover and the target is its
+// hostile threat. An NPC firing from the open had none for a puppet, and
+// each of its shots was aimed to miss (npcs-shoot-puppet 2026-12-21: npc
+// 280 fired 154, seeing the puppet, its combat target). The NPC's own sight
+// of the puppet (its senses' IsAgentVisible, a trace: a wall blocks it)
+// stands in for the senses' trace, counted as the engine counts it for V:
+// from -`minimum` (TBHsMinimumLineOfSightTime) when first seen, `rate`
+// (TBHsSensesTraceLoSIncreaseSpeed; 1 when not above 0, as the engine) a
+// second while seen. Nothing while it does not see the puppet now (`seen`),
+// so no shot lands through a wall; the engine's own value when larger.
+// `since`: when it began to see it (PuppetSeenSince, -1 none), `last`: when
+// it last did, both sampled each round on the tick; one older than the
+// look gap (PuppetLookGap) is no sight. Values in seconds; 0: none.
+float PuppetLineOfSight(bool engineRead, float engineValue, bool seen, float since, float last,
+                        float now, float cooldown, float minimum, float rate);
+// Since when the NPC has seen the puppet, sampled each round (Npcs.reds
+// ShareListed, 10 a second): kept while it is seen again within the look
+// gap of its last look, else counted afresh from `now` when seen, -1 when
+// not. The gap: the engine keeps a lost entry for TBHsVisibilityCooldown
+// (`cooldown`), and never less than kPuppetLookGap (a round left out).
+inline constexpr float kPuppetLookGap = 0.5f; // s
+float PuppetSeenSince(bool seen, float since, float last, float now, float cooldown);
+float PuppetLookGap(float cooldown);
+
 // ---- Guest: a proxy's own hit on our V (Combat.reds DealDamages) ----
 
 // A proxy attacks nobody: the NPC's owner hits the puppet and sends the hit

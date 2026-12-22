@@ -264,6 +264,52 @@ TEST_CASE("our NPC's senses trace a puppet as far from our V as it fights or is 
   CHECK(combat::PuppetSightTick(true, false, std::numeric_limits<float>::quiet_NaN(), 9.8f) == 0.f);
 }
 
+TEST_CASE("our NPC's sight of a puppet is kept between its rounds, counted afresh after a gap") {
+  using combat::PuppetSeenSince;
+  // First seen: from now. Not seen and never was: none.
+  CHECK(PuppetSeenSince(true, -1.f, 0.f, 10.f, 1.f) == 10.f);
+  CHECK(PuppetSeenSince(false, -1.f, 0.f, 10.f, 1.f) == -1.f);
+  // Seen again a round later: kept.
+  CHECK(PuppetSeenSince(true, 10.f, 10.f, 10.1f, 1.f) == 10.f);
+  // Lost a moment (within the engine's cooldown): kept, on either side.
+  CHECK(PuppetSeenSince(false, 10.f, 12.f, 12.8f, 1.f) == 10.f);
+  CHECK(PuppetSeenSince(true, 10.f, 12.f, 12.8f, 1.f) == 10.f);
+  // Lost longer than the cooldown: gone; seen then, afresh.
+  CHECK(PuppetSeenSince(false, 10.f, 12.f, 13.5f, 1.f) == -1.f);
+  CHECK(PuppetSeenSince(true, 10.f, 12.f, 13.5f, 1.f) == 13.5f);
+  // A cooldown under the look gap (or none): the gap holds, a round left
+  // out is no loss.
+  CHECK(combat::PuppetLookGap(0.f) == combat::kPuppetLookGap);
+  CHECK(combat::PuppetLookGap(3.f) == 3.f);
+  CHECK(PuppetSeenSince(true, 10.f, 10.f, 10.4f, 0.f) == 10.f);
+  CHECK(PuppetSeenSince(true, 10.f, 10.f, 10.6f, 0.f) == 10.6f);
+  // A clock that went back (a load): afresh.
+  CHECK(PuppetSeenSince(true, 10.f, 12.f, 5.f, 1.f) == 5.f);
+}
+
+TEST_CASE("a shot at a puppet reads the NPC's own sight where the engine has none") {
+  using combat::PuppetLineOfSight;
+  // npcs-shoot-puppet's npc 280: no entry (read false), seeing the puppet
+  // for 2 s; minimum 1 s, rate 1: 1 s of line of sight, so it may land.
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 11.95f, 12.f, 1.f, 1.f, 1.f) == 1.f);
+  // Just seen: under the minimum, nothing yet (as V's first moment).
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 10.f, 10.5f, 1.f, 1.f, 1.f) == 0.f);
+  // Behind a wall now: nothing, whatever it saw before.
+  CHECK(PuppetLineOfSight(false, 0.f, false, 10.f, 11.95f, 12.f, 1.f, 1.f, 1.f) == 0.f);
+  // Its last look too old (it was not sampled): nothing.
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 11.f, 12.f, 0.f, 1.f, 1.f) == 0.f);
+  // The engine's cover trace counts when larger, alone when it does not see.
+  CHECK(PuppetLineOfSight(true, 3.f, true, 10.f, 11.95f, 12.f, 1.f, 1.f, 1.f) == 3.f);
+  CHECK(PuppetLineOfSight(true, 3.f, false, -1.f, 0.f, 12.f, 1.f, 1.f, 1.f) == 3.f);
+  CHECK(PuppetLineOfSight(true, 0.f, true, 10.f, 11.95f, 12.f, 1.f, 1.f, 1.f) == 1.f);
+  // The rate and minimum as the engine reads them: a rate not above 0 is 1,
+  // a minimum not above 0 starts at 0.
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 11.95f, 12.f, 1.f, 0.5f, 2.f) == 3.5f);
+  CHECK(PuppetLineOfSight(false, 0.f, true, 10.f, 11.95f, 12.f, 1.f, 0.f, 0.f) == 2.f);
+  // No sight sampled: nothing.
+  CHECK(PuppetLineOfSight(false, 0.f, true, -1.f, 0.f, 12.f, 1.f, 1.f, 1.f) == 0.f);
+}
+
 TEST_CASE("a V's status effect is worn for real by its puppet only when it is a mark") {
   // BaseStatusEffect.NetwatcherGeneral: VFX effectors only (a boss's grab mark).
   CHECK(combat::WornForReal(true, 0, 0, 0, 0, false));
