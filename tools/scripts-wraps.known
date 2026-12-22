@@ -18,6 +18,8 @@ AIWeapon.SetAttackBasedOnTimeDilation 9e94f96e2a57 2.51
 ApplyLegendaryWhistleEffector.ActionOn e1b91d763316 2.51
 BackpackMainGameController.OnCloseMenu 3dbc5ff6134f 2.51
 BaseBullet.OnProjectileInitialize 3507e370c317 2.51
+BaseCharacterCreationController.OnInitialize b7ae89089a02 2.51
+BaseCharacterCreationController.OnUninitialize d46c8e3822b4 2.51
 BaseDestructibleDevice.OnPhysicalDestructionEvent 76bd4bc2842e 2.51
 BaseGrenade.Detonate 4aa7299a41e8 2.51
 BaseGrenade.OnCollision 20d34be78249 2.51
