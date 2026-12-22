@@ -87,7 +87,9 @@ mark
 pmark
 pcmd wheels draw
 expect_partner 'wheels: draw in seat_front_left of vehicle [0-9]+ ' 5
-expect_partner 'wheels: our weapons in vehicle [0-9]+: mode 1 ' 10
+# None now and then (5 of 13 sweeps, 2026-12-21/22): what the seat's draw
+# read, as asked and 3 s on, says why (Wheels.reds DrawState).
+pawait 'wheels: our weapons in vehicle [0-9]+: mode 1 ' 10 >/dev/null || fail "no driver combat on the partner within 10 s of its draw: $(psince | grep -E 'wheels: draw (asked|3 s on)' | sed 's/.*wheels: //' | tr '\n' '|' | cut -c1-700)"
 expect "wheels: player $pid's weapons in vehicle [0-9]+: mode 1 " 10
 # A ganger hostile to the puppets: on the partner's game its copy fights
 # the partner's own V, the one its pilot shoots at.
