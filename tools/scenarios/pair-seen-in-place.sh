@@ -1,6 +1,7 @@
 # Two games: a guest that joins where it already stands, its puppet spawned there and never teleported, is seen by the host's gangers (detection, visible true, their trace reaching it), its visible object lifted to its chest
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-22 (instances a and c)
 # combat::PuppetSightHeight, Stealth.reds Lift, research §13.444. The blind
 # start of pair-blade-deflect 2026-12-22 09:47 (after pair-aggro): the
 # partner's V stood 7 m from the test field when it joined, so its puppet
