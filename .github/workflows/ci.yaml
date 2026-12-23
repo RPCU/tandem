@@ -206,7 +206,26 @@ jobs:
           first=$(( (part - 1) * size + 1 )); last=$(( part * size ))
           echo "cases $first..$last of $total"
           cd build/linux/tests
-          ./tandem-tests --order-by=name --first="$first" --last="$last"
+          # A shard takes 11 minutes. One that hangs (unit 3/3, 2026-12-23)
+          # is ended here, not by the job's limit, whose log GitHub drops:
+          # the last case printed is the one before it, the stacks name it.
+          sudo sysctl -qw kernel.yama.ptrace_scope=0 || true
+          stdbuf -oL ./tandem-tests --order-by=name --duration=true \
+            --first="$first" --last="$last" &
+          tests=$!
+          (
+            sleep 1500
+            echo "::error::hung: every thread's stack"
+            sudo apt-get install -y --no-install-recommends gdb >/dev/null 2>&1
+            sudo gdb -p "$tests" -batch -ex 'thread apply all bt' 2>/dev/null
+            kill -9 "$tests"
+          ) &
+          watch=$!
+          status=0
+          wait "$tests" || status=$?
+          pkill -P "$watch" || true
+          kill "$watch" 2>/dev/null || true
+          exit "$status"
 
   plugin:
     name: plugin (Windows, clang-cl)
