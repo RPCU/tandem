@@ -1381,13 +1381,10 @@ the join; `hostworld-save` the same after the player's save.
 - **Fired open-world phases** do their own things in the guest's game: a
   fixer's call, a street story's start. They are the guest's world
   reacting to the host's state; the load at the leave drops them.
-- **What the record does not carry yet** (known limits): an item is
-  given back by its record and seed, so the game rolls it again (its
-  quality may differ, its mods are not on it); an item the V had before
-  and upgraded or modded in the session comes home as it was; the loadout
-  is not equipped again (what was worn before is, from the save; a new item
-  comes home in the backpack); crafting specs learnt in the session are not
-  carried (the craft book's list is not readable from scripts).
+- **What the record carries, and what it does not**:
+  [`progression.md`](progression.md), "Save progression" (an item comes home
+  with its upgrades and parts, the loadout equipped, the crafting specs
+  known: `hostworld-leave`, and after a crash `hostworld-crash`).
 
 ### Safety
 
