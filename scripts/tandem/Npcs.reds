@@ -49,6 +49,10 @@ public class TandemNpcKnown {
   // whether its animation was sampled once (npcs::ScaleDue, SampleDue).
   public let scaledAt: Float;
   public let sampled: Bool;
+  // Its records in NpcAnims and Scaling, as they last returned them: a
+  // round looks none up (each lookup a walk of every NPC we run).
+  public let animSent: ref<TandemNpcAnimSent>;
+  public let scaled: ref<TandemScaled>;
   // The vehicle carrying our V it was seen seated in, and the seat, as
   // sent (NpcSeat): Panam at the wheel of the quest car we ride in.
   public let seatVehicle: EntityID;
@@ -287,6 +291,14 @@ public class TandemNpcs {
   private let m_riders: Int32;
   private let m_hidden: Int32;
   private let m_hiddenIds: array<EntityID>;
+  // The share round's lookup (LookUp), one entry per NPC of Around's list,
+  // in its order: the NPC we run with that entity (Find), whether it is a
+  // remote V's puppet (IsPuppet), a proxy (IsProxyEntity), one we hold back
+  // (m_hiddenIds). Each was a walk of its list per NPC, every round.
+  private let m_lookKnown: array<ref<TandemNpcKnown>>;
+  private let m_lookPuppet: array<Bool>;
+  private let m_lookProxy: array<Bool>;
+  private let m_lookHidden: array<Bool>;
   // Those of them faded out with their brain off (HoldBack), never hidden
   // for good: brought back when the session ends (ShowHeldBack).
   private let m_fadedIds: array<EntityID>;
@@ -1906,13 +1918,19 @@ public class TandemNpcs {
     let others: array<Float>;
     let kinds: array<Int32>;
     let vs = this.OtherVs(watched);
+    // Around's lookup, in its order (looked up again if another list came).
+    if ArraySize(this.m_lookKnown) != ArraySize(around) {
+      this.LookUp(around);
+    }
+    let i = 0;
     for npc in around {
       let id = npc.GetEntityID();
-      let known = this.Find(id);
+      let known = this.m_lookKnown[i];
       let at = npc.GetWorldPosition();
       let distance = Vector4.Distance(at, here);
       ArrayPush(others, TandemNpcs.NearestV(at, vs));
-      let candidate = !IsDefined(known) && TandemNpcRules.Candidate(0, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
+      let candidate = !IsDefined(known) && TandemNpcRules.Candidate(0, riding, npc.IsDead(), this.m_lookPuppet[i], this.m_lookProxy[i], TandemLedger.IsBody(id), this.m_lookHidden[i], distance);
+      i += 1;
       let dead = IsDefined(known) && (known.dead || known.down || npc.IsDead());
       let keeps = (candidate || IsDefined(known)) && this.KeepsShared(npc, known);
       ArrayPush(this.m_budgetKnown, known);
@@ -1988,36 +2006,52 @@ public class TandemNpcs {
     let here = player.GetWorldPosition();
     let around: array<ref<NPCPuppet>>;
     let later: array<ref<NPCPuppet>>;
+    // The round's lookup (LookUp), put in the order of `around` (LookOrder).
+    this.LookUp(found);
+    let order: array<Int32>;
+    let laterOrder: array<Int32>;
+    let i = 0;
     for npc in found {
-      if IsDefined(this.Find(npc.GetEntityID())) || Vector4.Distance(npc.GetWorldPosition(), here) <= TandemRegionRules.Radius() {
+      if IsDefined(this.m_lookKnown[i]) || Vector4.Distance(npc.GetWorldPosition(), here) <= TandemRegionRules.Radius() {
         ArrayPush(around, npc);
+        ArrayPush(order, i);
       } else {
         ArrayPush(later, npc);
+        ArrayPush(laterOrder, i);
       }
+      i += 1;
     }
     for npc in later {
       ArrayPush(around, npc);
     }
+    for j in laterOrder {
+      ArrayPush(order, j);
+    }
+    this.LookOrder(order);
     // And whoever sits in a vehicle of ours we share, seat by seat, that
     // the NPCs around our V lack (once each).
+    let more: array<ref<NPCPuppet>>;
     if !TandemElsewhere.AwayFromBody(this.m_game) {
       this.RefreshSeated(here, found);
       this.AddAsked(found);
-      this.AddHeld(around, this.m_seatedRiders);
+      this.AddHeld(around, more, this.m_seatedRiders);
       // And those in our region the targeting system does not list.
       this.RefreshUnlisted(here, found, others);
-      this.AddHeld(around, this.m_unlisted);
+      this.AddHeld(around, more, this.m_unlisted);
     }
+    this.LookUpMore(more);
     return around;
   }
 
   // The NPCs held from an earlier round, each as its body is now (Live),
-  // once each.
-  private func AddHeld(out around: array<ref<NPCPuppet>>, held: array<ref<NPCPuppet>>) -> Void {
+  // once each; those added go in `more` too, for the round's look-up
+  // (LookUpMore), which so keys the attached body.
+  private func AddHeld(out around: array<ref<NPCPuppet>>, out more: array<ref<NPCPuppet>>, held: array<ref<NPCPuppet>>) -> Void {
     for npc in held {
       let body = this.Live(npc);
       if IsDefined(body) && !ArrayContains(around, body) {
         ArrayPush(around, body);
+        ArrayPush(more, body);
       }
     }
   }
@@ -2040,6 +2074,79 @@ public class TandemNpcs {
     let id = npc.GetEntityID();
     let body = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
     return IsDefined(body) && body.IsAttached() ? body : null;
+  }
+
+  // The round's lookup of `npcs` (m_lookKnown and the others, in their
+  // order): one pass a list (npcs::IndexIn, by entity hash) where Find,
+  // IsPuppet, IsProxyEntity and the held-back list each walked theirs per
+  // NPC. The same answers (tests/scripts/NpcShare.reds TestLookUp).
+  private func LookUp(npcs: array<ref<NPCPuppet>>) -> Void {
+    ArrayClear(this.m_lookKnown);
+    ArrayClear(this.m_lookPuppet);
+    ArrayClear(this.m_lookProxy);
+    ArrayClear(this.m_lookHidden);
+    this.LookUpMore(npcs);
+  }
+
+  private func LookUpMore(npcs: array<ref<NPCPuppet>>) -> Void {
+    let keys: array<Uint64>;
+    for npc in npcs {
+      ArrayPush(keys, EntityID.ToHash(npc.GetEntityID()));
+    }
+    let knownKeys: array<Uint64>;
+    for known in this.m_known {
+      ArrayPush(knownKeys, EntityID.ToHash(known.id));
+    }
+    let proxyKeys: array<Uint64>;
+    for proxy in this.m_proxies {
+      ArrayPush(proxyKeys, EntityID.ToHash(proxy.id));
+    }
+    let system = TandemSystem.Of(this.m_game);
+    let puppetKeys: array<Uint64>;
+    if IsDefined(system) {
+      for id in system.PuppetIds() {
+        ArrayPush(puppetKeys, EntityID.ToHash(id));
+      }
+    }
+    let hiddenKeys: array<Uint64>;
+    for id in this.m_hiddenIds {
+      ArrayPush(hiddenKeys, EntityID.ToHash(id));
+    }
+    let known = TandemNpcRules.IndexIn(keys, knownKeys);
+    let puppets = TandemNpcRules.IndexIn(keys, puppetKeys);
+    let proxies = TandemNpcRules.IndexIn(keys, proxyKeys);
+    let hidden = TandemNpcRules.IndexIn(keys, hiddenKeys);
+    let i = 0;
+    while i < ArraySize(keys) {
+      let ours: ref<TandemNpcKnown>;
+      let at = known[i];
+      if at >= 0 {
+        ours = this.m_known[at];
+      }
+      ArrayPush(this.m_lookKnown, ours);
+      ArrayPush(this.m_lookPuppet, puppets[i] >= 0);
+      ArrayPush(this.m_lookProxy, proxies[i] >= 0);
+      ArrayPush(this.m_lookHidden, hidden[i] >= 0);
+      i += 1;
+    }
+  }
+
+  // The lookup put in another order: entry k is the one at order[k].
+  private func LookOrder(order: array<Int32>) -> Void {
+    let known: array<ref<TandemNpcKnown>>;
+    let puppet: array<Bool>;
+    let proxy: array<Bool>;
+    let hidden: array<Bool>;
+    for k in order {
+      ArrayPush(known, this.m_lookKnown[k]);
+      ArrayPush(puppet, this.m_lookPuppet[k]);
+      ArrayPush(proxy, this.m_lookProxy[k]);
+      ArrayPush(hidden, this.m_lookHidden[k]);
+    }
+    this.m_lookKnown = known;
+    this.m_lookPuppet = puppet;
+    this.m_lookProxy = proxy;
+    this.m_lookHidden = hidden;
   }
 
   // The NPCs seated in the vehicles of ours we share within kLose of our V,
@@ -2315,11 +2422,11 @@ public class TandemNpcs {
       known.sampled = true;
       this.m_roundSampled += 1;
       this.m_roundFull += sample / 2;
-      this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle), sample == 2);
+      known.animSent = this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle), sample == 2, known.animSent);
     }
     this.SayHealth(npc, known, pools);
     // Scaled to the session's level, and its level told (Levels.reds).
-    this.m_levels.Host(known, npc, this.m_scaling.HealthFactor(known.npc, npc.GetEntityID()), this.m_now);
+    this.m_levels.Host(known, npc, this.m_scaling.HealthFactorKept(known.npc, npc.GetEntityID(), known.scaled), this.m_now);
     // Tougher for each extra player near it, said to all (Scaling.reds): on
     // its own turn of the rounds (npcs::ScaleDue), and at once when it is new
     // to us or a new body, has just detected a V or gone into combat with one,
@@ -2327,7 +2434,7 @@ public class TandemNpcs {
     if TandemNpcRules.ScaleDue(scaling, known.npc, this.m_rounds, known.scaledAt, known.lastHitAt, known.lastOwnHitAt, mask, detectedBefore) {
       known.scaledAt = this.m_now;
       this.m_roundScaled += 1;
-      this.m_scaling.Own(npc, known.npc, watched, this.m_you, known.lastHitBy, known.lastHitAt, known.lastOwnHitAt, this.m_now);
+      known.scaled = this.m_scaling.Own(npc, known.npc, watched, this.m_you, known.lastHitBy, known.lastHitAt, known.lastOwnHitAt, this.m_now, known.scaled);
     }
     this.ShareSeat(known, npc, carrier);
     this.SayPoise(npc, known, pools);

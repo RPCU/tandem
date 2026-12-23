@@ -58,6 +58,9 @@ public native class TandemNpcRules extends IScriptable {
   // One we run whose entity is another NPC now (npcs::Reborn): gone.
   public static native func Reborn(sameRecord: Bool, jumped: Float, fixed: Bool) -> Bool
   public static native func WakeDue(wokeAt: Float, now: Float) -> Bool
+  // For each key its index in `table` (the first of equal ones), -1 none
+  // (npcs::IndexIn): the share round's lookups by entity hash, one pass a list.
+  public static native func IndexIn(keys: array<Uint64>, table: array<Uint64>) -> array<Int32>
   // The share round's work on each NPC's own turn (npcs::kScaleRounds,
   // kSampleRounds, kFullReadRounds): scaled now; the animation sample now
   // (0 none, 1 the sample, 2 the full read). An event never waits.

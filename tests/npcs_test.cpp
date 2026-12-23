@@ -962,3 +962,29 @@ TEST_CASE("an event never waits for its NPC's turn: scaling and the animation sa
   CHECK(full == 90 / static_cast<int>(npcs::kFullReadRounds));
   CHECK(samples + full >= 90 / static_cast<int>(npcs::kSampleRounds));
 }
+
+TEST_CASE("the round's lookup finds each key where a walk of the list would") {
+  const std::vector<std::uint64_t> table{40, 7, 99, 7, 0, 123456789012345ull};
+  const std::vector<std::uint64_t> keys{7, 99, 5, 0, 123456789012345ull, 40, 41, 7};
+  const auto found = npcs::IndexIn(keys, table);
+  // The first of equal entries, as a walk returns it; -1 for none.
+  CHECK(found == std::vector<std::int32_t>{1, 2, -1, 4, 5, 0, -1, 1});
+  CHECK(npcs::IndexIn({}, table).empty());
+  CHECK(npcs::IndexIn(keys, {}) == std::vector<std::int32_t>(keys.size(), -1));
+  // A crowd's worth against a walk.
+  std::uint32_t state = 99;
+  const auto random = [&state] {
+    state = state * 1664525u + 1013904223u;
+    return static_cast<std::uint64_t>(state % 300);
+  };
+  std::vector<std::uint64_t> big, asked;
+  for (int i = 0; i < 125; ++i)
+    big.push_back(random());
+  for (int i = 0; i < 150; ++i)
+    asked.push_back(random());
+  const auto fast = npcs::IndexIn(asked, big);
+  for (std::size_t i = 0; i < asked.size(); ++i) {
+    const auto it = std::ranges::find(big, asked[i]);
+    CHECK(fast[i] == (it == big.end() ? -1 : static_cast<std::int32_t>(it - big.begin())));
+  }
+}
