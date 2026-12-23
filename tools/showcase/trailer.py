@@ -312,35 +312,45 @@ def run(command):
     subprocess.run(command, check=True)
 
 
+def duration_of(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                         capture_output=True, text=True).stdout.strip()
+    return float(out or 0)
+
+
 def placeholders(shots, directory):
     os.makedirs(directory, exist_ok=True)
     caption, _ = fonts()
+    # Each stand-in as long as the furthest shot that cuts from its clip
+    # (one clip cut into several shots: the call and the trade).
+    needs = {}
     for shot in shots:
         for clip, start in zip(shot.clips, shot.ins):
-            path = os.path.join(directory, clip + ".mkv")
-            if os.path.exists(path):
-                continue
-            length = start + shot.source_length() + 2.0
-            image = find_screenshot(clip)
-            label = f"drawtext=fontfile='{caption}':text='PLACEHOLDER  {esc(clip)}':x=w-tw-40:y=40:fontsize=34:fontcolor=white:box=1:boxcolor=red@0.75:boxborderw=12"
-            if image:
-                # A slow push in on the still: a stand-in for the motion.
-                video = ["-loop", "1", "-framerate", str(FPS), "-t", f"{length:.2f}", "-i", image]
-                graph = (f"[0:v]scale=2112:1188,crop=1920:1080:x='96*t/{length:.2f}':y='54*t/{length:.2f}',"
-                         f"setsar=1,format=yuv420p,{label}[v]")
-            else:
-                video = ["-f", "lavfi", "-i", f"testsrc2=size={W}x{H}:rate={FPS}:duration={length:.2f}"]
-                graph = f"[0:v]format=yuv420p,{label}[v]"
-            # The game's sound stand-in: a low noise bed, a tick each second.
-            audio = ["-f", "lavfi", "-i",
-                     f"anoisesrc=color=pink:amplitude=0.04:duration={length:.2f}:sample_rate={RATE}",
-                     "-f", "lavfi", "-i",
-                     f"sine=frequency=880:beep_factor=4:duration={length:.2f}:sample_rate={RATE}"]
-            graph += ";[1:a][2:a]amix=inputs=2:weights='1 0.15':normalize=0,aformat=channel_layouts=stereo[a]"
-            run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *video, *audio,
-                 "-filter_complex", graph, "-map", "[v]", "-map", "[a]",
-                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS),
-                 "-c:a", "flac", "-t", f"{length:.2f}", path])
+            needs[clip] = max(needs.get(clip, 0.0), start + shot.source_length() + 2.0)
+    for clip, length in needs.items():
+        path = os.path.join(directory, clip + ".mkv")
+        if os.path.exists(path) and duration_of(path) >= length - 0.1:
+            continue
+        image = find_screenshot(clip)
+        label = f"drawtext=fontfile='{caption}':text='PLACEHOLDER  {esc(clip)}':x=w-tw-40:y=40:fontsize=34:fontcolor=white:box=1:boxcolor=red@0.75:boxborderw=12"
+        if image:
+            # A slow push in on the still: a stand-in for the motion.
+            video = ["-loop", "1", "-framerate", str(FPS), "-t", f"{length:.2f}", "-i", image]
+            graph = (f"[0:v]scale=2112:1188,crop=1920:1080:x='96*t/{length:.2f}':y='54*t/{length:.2f}',"
+                     f"setsar=1,format=yuv420p,{label}[v]")
+        else:
+            video = ["-f", "lavfi", "-i", f"testsrc2=size={W}x{H}:rate={FPS}:duration={length:.2f}"]
+            graph = f"[0:v]format=yuv420p,{label}[v]"
+        # The game's sound stand-in: a low noise bed, a tick each second.
+        audio = ["-f", "lavfi", "-i",
+                 f"anoisesrc=color=pink:amplitude=0.04:duration={length:.2f}:sample_rate={RATE}",
+                 "-f", "lavfi", "-i",
+                 f"sine=frequency=880:beep_factor=4:duration={length:.2f}:sample_rate={RATE}"]
+        graph += ";[1:a][2:a]amix=inputs=2:weights='1 0.15':normalize=0,aformat=channel_layouts=stereo[a]"
+        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *video, *audio,
+             "-filter_complex", graph, "-map", "[v]", "-map", "[a]",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS),
+             "-c:a", "flac", "-t", f"{length:.2f}", path])
 
 
 # -------------------------------------------------------------------- edit
@@ -382,6 +392,9 @@ def edit(shots, settings, total, clips, stand_ins, out):
                   f"its last frame held {need - have:.2f} s", file=sys.stderr)
         for k, (_, length, factor) in enumerate(shot.pieces()):
             span = length * factor
+            # A piece from past the clip's end has no frame to hold: the
+            # last 0.1 s instead (said above).
+            src = min(src, max(0.0, have - 0.1))
             v = f"{tag}v{k}"
             filters.append(f"[{index}:v]trim=start={src:.4f}:duration={span:.4f},setpts=(PTS-STARTPTS)/{factor},fps={FPS},"
                            f"tpad=stop_mode=clone:stop_duration={length:.4f},trim=duration={length:.4f},"
