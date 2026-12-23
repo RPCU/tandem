@@ -89,6 +89,12 @@ def succeeded(job, jobs):
     return True
 
 
+def has_dll(run):
+    """Is the run's DLL still there to hand on (else this commit builds)?"""
+    kept = github(f"runs/{run['id']}/artifacts?name=tandem-{run['head_sha']}")["artifacts"]
+    return any(not a["expired"] for a in kept)
+
+
 def proven_by(job):
     """The nearest ancestor in whose run the job passed: (commit, run)."""
     runs = {}
@@ -97,7 +103,7 @@ def proven_by(job):
             runs.setdefault(run["head_sha"], run)
     near = [runs[c] for c in git("rev-list", "-n", "2000", "HEAD^@").split() if c in runs]
     for run in near[:8]:
-        if succeeded(job, github(f"runs/{run['id']}/jobs?per_page=100")["jobs"]):
+        if succeeded(job, github(f"runs/{run['id']}/jobs?per_page=100")["jobs"]) and (job != "plugin" or has_dll(run)):
             return run["head_sha"], run
     return None, None
 
