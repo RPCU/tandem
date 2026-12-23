@@ -406,7 +406,12 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   early: getting out, the driver leaving, a refusal) stands one frame and
   is logged (`ride early: engine frame N: WHY: the car handed back to
 MoveBody`, the first 10 at info) and counted (`taken over`, `handed
-back`). `vehicle ride early on` while on keeps the ask: clearing it
+back`). Known limit (0.4.1): that frame shows only when someone leaves a
+  car still moving fast (a142, frame 18159, the driver getting out,
+  2026-12-23). Proposed: PreBuckets makes the hand-back frame's move itself
+  (to the view, or ahead of the last one by its velocity when not asked),
+  MoveBody taking over from the frame after, its move then drawn where the
+  car was going. `vehicle ride early on` while on keeps the ask: clearing it
   declined the next frame, drawn as both steps in one (36.7 m/s, ride 71 at
   18 m/s, 2026-12-23). The
   cars' weak handles are let go at the world's detach and at
