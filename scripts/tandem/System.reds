@@ -143,6 +143,13 @@ public class TandemTick extends DelayCallback {
 
 public class TandemSystem extends ScriptableSystem {
   private let m_inGame: Bool;
+  // The two clocks exact at the last tick, and the steps since the one
+  // before (StepClocks).
+  private let m_worldSeconds: Double;
+  private let m_realSeconds: Double;
+  private let m_clocksRead: Bool;
+  private let m_frameSeconds: Float;
+  private let m_realFrameSeconds: Float;
   public let m_puppets: array<ref<TandemPuppet>>;
   private let m_lastSampleTime: Float;
   private let m_lastPosition: Vector4;
@@ -1623,6 +1630,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   private func TickOnce() -> Void {
+    this.StepClocks();
     this.LockTestSaves();
     // What the world streamed in and out since, session or not (queued by
     // wraps that may run on job threads: StreamingNatives.reds).
@@ -1755,7 +1763,7 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.PerfMark(9);
     // Where the cars were drawn last frame, before anything moves them.
     if IsDefined(this.m_rideWatch) {
-      this.m_rideWatch.Tick(this.GetGameInstance(), this.WorldNow(), this.m_puppets);
+      this.m_rideWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
     }
     if this.m_playing && this.m_you != 0u {
       this.CheckPuppets();
@@ -3923,6 +3931,26 @@ public class TandemSystem extends ScriptableSystem {
     return TandemClock.World(this.GetGameInstance());
   }
 
+  // The world's and real time since the last tick, exact (TandemClock
+  // WorldSeconds): the same for every caller in a tick; 0 on the first.
+  public func FrameSeconds() -> Float {
+    return this.m_frameSeconds;
+  }
+
+  public func RealFrameSeconds() -> Float {
+    return this.m_realFrameSeconds;
+  }
+
+  private func StepClocks() -> Void {
+    let world = TandemClock.WorldSeconds(this.GetGameInstance());
+    let real = TandemClock.RealSeconds(this.GetGameInstance());
+    this.m_frameSeconds = this.m_clocksRead ? TandemClock.Between(this.m_worldSeconds, world) : 0.0;
+    this.m_realFrameSeconds = this.m_clocksRead ? TandemClock.Between(this.m_realSeconds, real) : 0.0;
+    this.m_worldSeconds = world;
+    this.m_realSeconds = real;
+    this.m_clocksRead = true;
+  }
+
   private func NoticeLeft(player: Uint32) -> Void {
     for puppet in this.m_puppets {
       if puppet.player == player {
@@ -4218,6 +4246,24 @@ public abstract class TandemClock {
 
   public static func World(game: GameInstance) -> Float {
     return EngineTime.ToFloat(GameInstance.GetSimTime(game));
+  }
+
+  // The same clocks exact, for a step between two moments. Real and World
+  // are floats: at 74 000 s of a save's world time a float steps by 1/128 s
+  // (1/64 past 131 072 s), so a frame's step read from them came out 0.031
+  // and 0.039 s in turn at 30 fps (2026-12-23), and a velocity made from it
+  // 12 % off every other frame. EngineTime is a count of ticks: its double,
+  // and a difference of two, is exact. A step: Between(then, now).
+  public static func WorldSeconds(game: GameInstance) -> Double {
+    return EngineTime.ToDouble(GameInstance.GetSimTime(game));
+  }
+
+  public static func RealSeconds(game: GameInstance) -> Double {
+    return EngineTime.ToDouble(GameInstance.GetEngineTime(game));
+  }
+
+  public static func Between(from: Double, to: Double) -> Float {
+    return Cast<Float>(to - from);
   }
 }
 
