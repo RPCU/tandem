@@ -85,7 +85,10 @@ void NoteTarget(float x, float y, float z, char by);
 
 // --- the early move ---------------------------------------------------------
 
-std::atomic_bool g_early{false};
+// Whether a game starts with the early move on (vehicles.md "The ride's
+// frame"), as measured in game against a vanilla passenger.
+constexpr bool kRideEarly = false;
+std::atomic_bool g_early{kRideEarly};
 std::mutex g_lock;
 struct Ask {
   RED4ext::WeakHandle<RED4ext::ent::Entity> car;
@@ -601,6 +604,13 @@ bool AskRideEarly(bool on) {
 bool RideEarlyAsked() { return g_early.load(); }
 
 void RideEarlyFor(const RED4ext::Handle<RED4ext::ent::Entity> &car, std::uint32_t owner) {
+  // On from the start (kRideEarly) and our PreBuckets update never ran: the
+  // script moves the car, said once.
+  if (car && g_early.load() && !Running()) {
+    if (FeatureIsOn(feature::kRideFrame))
+      FeatureOff(feature::kRideFrame, "the game never ran our PreBuckets update");
+    g_early = false;
+  }
   std::scoped_lock lock(g_lock);
   if (!g_early.load() || !car || !owner) {
     g_ask = {};

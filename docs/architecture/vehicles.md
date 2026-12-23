@@ -264,8 +264,9 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   hold 260 proxy bodies in 50 s never came (cars missing from the
   passenger's street). The jolts go only with the kinematic path.
 - **The ride's frame** (`plugin/src/engine/ride_frame.cpp`, `TandemVehicleMoves.AskEarly`,
-  `TickCamera`; engine facts §13.451, §13.229; test switches, off by
-  default until measured). A frame's update groups run one after another:
+  `TickCamera`; engine facts §13.451, §13.229; the early move is a switch,
+  on or off from a game's start by one line, `kRideEarly` in
+  `ride_frame.cpp`, off until measured against a vanilla passenger). A frame's update groups run one after another:
   PreBuckets, the buckets (vehicles, then characters, then attached
   objects), PostBuckets (our script tick), CameraUpdate … PreRenderUpdate.
   The engine moves what it drives kinematically in PreBuckets
