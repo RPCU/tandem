@@ -2575,6 +2575,9 @@ private:
   std::map<devices::Key, DeviceRequest> m_deviceUses;
   std::map<devices::Key, devices::What> m_deviceAsked;
   std::map<proto::PlayerId, std::uint64_t> m_deviceSetAtUs;
+  // Host: the guests that asked for the record inside that cooldown, owed it
+  // when it is over (as m_resyncOwed).
+  std::set<proto::PlayerId> m_deviceSetOwed;
   devices::DigestCheck m_deviceCheck;
   std::uint64_t m_deviceStale{};
   void OnDeviceUse(net::PeerId peer, proto::PlayerId player, const proto::DeviceUse &use,

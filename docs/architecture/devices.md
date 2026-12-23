@@ -198,7 +198,10 @@ two are linked: the bits a guest's request (host) or the host's live word
 matched`). Its networks' breaches are forgotten with it
   (`Breaches::ForgetNetworks`; an NPC's stay: ids are never used again,
   and a guest's NPC still runs). A guest's load asks the whole record again
-  (`AskResync` with `kDomainDevices`: `DeviceSet`). Read offline, not
+  (`AskResync` with `kDomainDevices`: `DeviceSet`; asked within half a
+  cooldown of a digest's ask, it is owed and answered when that ends, as
+  the other domains: dropped until 0.4.1, and its record, equal to the
+  host's, asked for nothing again). Read offline, not
   run (`session-load-host`).
 - **Turned.** A camera or turret is friendly to every V (`BitFriendly`,
   `TandemDevices.Turned`, rule `devices::Turned`) when a player holds it,
