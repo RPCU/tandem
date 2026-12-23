@@ -46,7 +46,8 @@
 #                              role (with these extra tandem.ini keys): deploys,
 #                              hot-reloads scripts-only changes, restarts only
 #                              when the DLL, tweaks or role changed
-#   tools/game.sh healthy      the game plays and its game thread ticks
+#   tools/game.sh healthy      the game plays and its game thread ticks (its run's
+#                              logs say so, or it takes a command)
 #   tools/game.sh test-reset   one known state (cmd test reset: on foot, up, healed,
 #                              at the test field, tests' leftovers gone); prints
 #                              its result, fails unless "ready"
@@ -295,6 +296,10 @@ unown() { remote "rm -f $pilot_dir/game.owner" || true; }
 # game still dying stays a test game for tools/instance.sh.
 stop() {
   [ -n "${keep_pilot:-}" ] || pilot_stop >/dev/null 2>&1 || true
+  # One that does not tick by its log and takes no command: its evidence
+  # first (freeze 2026-12-23 20:03, instance c: the next start emptied its
+  # stall.log, and no stack was taken).
+  if running && ! log_healthy && ! answers; then evidence; fi
   if [ "$instance" != main ]; then
     local was=''
     running && was=1
@@ -1239,13 +1244,54 @@ where() {
   printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn"
 }
 
-# The game runs and its game thread ticks (no watchdog line since the last
-# "back", see plugin/src/runtime.hpp).
+# The newest run's log files, oldest first: a log of 10 MB rotates
+# (tandem-STAMP.N.log older, tandem-STAMP.log the newest), and a churn
+# filled one in minutes (instance c 2026-12-23: its "playing" line in the
+# oldest file, healthy looked at the newest alone and the harness stopped a
+# living game). Remote shell, in the game's directory.
+run_logs='f=$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); [ -n "$f" ] || exit 1; r=${f%.log}; r=${r%.[0-9]*}; ls -tr "$r".log "$r".[0-9]*.log 2>/dev/null'
+
+# What the run's log says: the game plays and its game thread ticks (no
+# watchdog line since the last "back", see plugin/src/runtime.hpp).
+log_healthy() {
+  remote "cd '$dir'; files=\$($run_logs) || exit 1; \
+    last=\$(cat \$files | grep 'watchdog:' | tail -1); \
+    case \"\$last\" in *silent*|*paused*) exit 1 ;; esac; cat \$files | grep -q 'script. playing'"
+}
+
+# The game takes a command (test query world) within 10 s: alive, whatever
+# its log says (a solo game is quiet for a minute at a time). One not taken
+# is removed, never left for a later start to take.
+answers() {
+  running || return 1
+  remote "f='$dir/red4ext/plugins/tandem/tandem.cmd'; \
+    for i in \$(seq 1 100); do [ -e \"\$f\" ] || break; sleep 0.05; done; [ -e \"\$f\" ] && exit 1; \
+    printf 'test query world\n' > \"\$f.new\" && mv -f \"\$f.new\" \"\$f\"; \
+    for i in \$(seq 1 200); do [ -e \"\$f\" ] || exit 0; sleep 0.05; done; rm -f \"\$f\"; exit 1"
+}
+
+# The game runs and plays: its log says so, or else it takes a command.
 healthy() {
   running || return 1
-  remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); \
-    last=\$(grep -n 'watchdog:' \"\$f\" | tail -1); \
-    case \"\$last\" in *silent*|*paused*) exit 1 ;; esac; grep -q 'script. playing' \"\$f\""
+  log_healthy && return 0
+  answers || return 1
+  echo "game.sh: its log says it does not tick, yet it took a command: alive" >&2
+}
+
+# Before a game that takes no command is stopped: what it left, kept in
+# $cache/stopped/TIME (stall.log, the run's last log lines, and every
+# thread's stack when its log last said it played: tools/game.sh bt).
+evidence() {
+  local out
+  out=$cache/stopped/$(date +%Y%m%d-%H%M%S)
+  mkdir -p "$out"
+  remote "cat '$dir/red4ext/plugins/tandem/stall.log'" >"$out/stall.log" 2>/dev/null || true
+  [ -s "$out/stall.log" ] || rm -f "$out/stall.log"
+  remote "cd '$dir'; files=\$($run_logs) && cat \$files | tail -300" >"$out/log-tail.txt" 2>/dev/null || true
+  local playing
+  playing=$(awk '/\[script\] playing/ { p = 1 } /revive: our V dies: death screen|\[script\] main menu world: not a game/ { p = 0 } END { print p + 0 }' "$out/log-tail.txt" 2>/dev/null || echo 0)
+  if [ "$playing" = 1 ] && bt >/dev/null 2>&1; then cp "$cache/re/bt.txt" "$out/bt.txt"; fi
+  echo "game.sh: a game that took no command, stopped: its evidence in $out" >&2
 }
 
 case ${1:-} in
