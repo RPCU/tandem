@@ -800,6 +800,11 @@ and frame. Same message and wire form; the receiving side is unchanged.
   and a settling one (`Settling`: read on an event, every round until
   settled) never wait for the turn. Before: the whole read four times a
   second; until 2026-12-23 every NPC on the same rounds (a spike).
+  Counted in rounds, these rates are the old time gates' from 40 fps up;
+  at 24 to 30 fps (rounds of 0.117 to 0.125 s) they are 10 to 25 % slower:
+  the sample every 0.35 to 0.375 s against 0.28 to 0.32 (an animation up
+  to about 0.1 s later), scaling about 0.58 s, the whole read about 2.1 s
+  (by a simulation of both gates, 24 to 144 fps).
 - The 2 s poll sends what it finds and logs what an event should have told
   (info, the first 10 then every 25th):
   `npc anims: poll caught a change the events missed: npc N stance 3 -> 1 (K missed so far)`.
