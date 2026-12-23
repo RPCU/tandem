@@ -521,6 +521,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-device-hack-unattributed", "a partner's hack of a device played without their name");
     this.Text("Tandem-Degraded-Id-npc-hack-lost", "an enemy netrunner's hack on you was lost: their copy here came too late");
     this.Text("Tandem-Degraded-Id-landing-lost", "a jump that dropped you through ground not loaded yet: the game put you back where you last stood");
+    this.Text("Tandem-Degraded-Id-landing-returned", "a jump whose ground never loaded: you were put back where you stood before, or beside your partner");
     this.Text("Tandem-Degraded-Id-world-stopped", "a running world: the game stopped your world's time (not a menu), co-op waits for it");
     this.Text("Tandem-Degraded-Id-world-still", "a running world: your world's time stands still and the game does not say why, co-op waits for it");
     this.Text("Tandem-Degraded-Id-menu-stop-left", "a shop's screen that left without closing still stopped your world: started again by hand");
@@ -1314,6 +1315,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-device-hack-unattributed", "le piratage d'un appareil par un partenaire a été joué sans son nom");
     this.Text("Tandem-Degraded-Id-npc-hack-lost", "le piratage d'un netrunner ennemi contre vous a été perdu : sa copie ici est arrivée trop tard");
     this.Text("Tandem-Degraded-Id-landing-lost", "un saut qui vous a fait tomber à travers un sol pas encore chargé : le jeu vous a remis là où vous étiez");
+    this.Text("Tandem-Degraded-Id-landing-returned", "un saut dont le sol ne s'est jamais chargé : vous avez été remis là où vous étiez avant, ou près de votre partenaire");
     this.Text("Tandem-Degraded-Id-world-stopped", "un monde qui tourne : le jeu a arrêté le temps de votre monde (pas un menu), la coop l'attend");
     this.Text("Tandem-Degraded-Id-world-still", "un monde qui tourne : le temps de votre monde est figé et le jeu ne dit pas pourquoi, la coop l'attend");
     this.Text("Tandem-Degraded-Id-menu-stop-left", "un écran de magasin parti sans se fermer arrêtait encore votre monde : relancé à la main");

@@ -193,11 +193,22 @@ partner for WHY: to its feet`). A lift's cabin is no static collision:
     after a good landing is not held: the guard is over once it stood
     0.25 s at the spot's height, or once the trace found its floor.
   - Not proven in 60 s (a world that never streams the spot, a body that
-    never comes) with V still fallen under it is the `landing lost`
-    fallback, left to the game's own rescue: about 100 m under the street,
-    a loading screen, then V where it last stood. Times count the ticks
-    the game runs (each at most 0.1 s): a loading screen does not eat
-    them.
+    never comes, a hole in the collision: optics 42 2026-12-23, the
+    teleport command's spot on a road with nothing under it, traced from
+    13.7 m and 16.7 m), V falling still (its next fall, within 5 s, if it
+    was just put back) goes to ground it knows, the `landing returned`
+    fallback: where it stood on the ground before the teleport
+    (`landing::StoodOnGround`, read as the guard starts, the teleport not
+    landed yet), else its partner's present place (not when that is where
+    it waited), each guarded as a new spot (`degraded: fallback landing
+returned`, its why: `no ground under the spot of WHY in 60 s …`). None left (a join's
+    arrival beside a partner already tried, no partner): the `landing
+lost` fallback, left to the game's own rescue: about 100 m under the
+    street, a loading screen, then V where it last stood. The hold lines
+    say what the trace saw (`nothing traced within 500 m`, `static
+collision N m under it`; each hold a debug line); the end lines give
+    V's health at the first put-back and then. Times count the ticks the
+    game runs (each at most 0.1 s): a loading screen does not eat them.
   - Held: the hidden travel (the arrival, a far regroup) and a regroup's
     hop, a respawn's placing (beside a partner, near, out of a car), a far
     respawn's teleport to a ripperdoc's pin, a scripted kill (Cerberus's),

@@ -96,6 +96,86 @@ TEST_CASE("a hold that never finds its ground ends lost after 60 s; a loading sc
   CHECK_FALSE(guard.Active());
 }
 
+// optics 42 2026-12-23: the teleport command's 40 m hop along a road to a
+// spot under its surface, held 60 s with nothing traced under it.
+TEST_CASE("no ground in 60 s: back where our V stood before the teleport, guarded there") {
+  landing::Guard guard;
+  const proto::Vec3 from{-1082.18f, 2031.48f, 13.17f}, spot{-1042.18f, 2031.48f, 13.18f};
+  float now = 0.f;
+  // Standing on the road before the teleport: that place is known ground.
+  CHECK(landing::StoodOnGround(kStanding));
+  CHECK_FALSE(landing::StoodOnGround(kFalling));
+  CHECK_FALSE(landing::StoodOnGround(kInLift));
+  CHECK_FALSE(landing::StoodOnGround(0));
+  guard.Start(spot, false, nullptr, now, &from);
+  const proto::Vec3 under{spot.x, spot.y, spot.z - 3.f};
+  CHECK(guard.Step(under, nullptr, true, now += 0.5f, kFalling, landing::kNoGround) == Act::Hold);
+  CHECK(Run(guard, under, now, 59.f) == Act::Hold);
+  CHECK(guard.ReturnedTo() == landing::Returned::None);
+  CHECK(Run(guard, under, now, 1.f) == Act::Return);
+  CHECK(guard.Active());
+  CHECK(guard.ReturnedTo() == landing::Returned::From);
+  CHECK(guard.Target().x == from.x);
+  CHECK(guard.Target().z == from.z);
+  // The return lands a few ticks later: nothing judged before.
+  CHECK(Run(guard, under, now, 0.5f) == Act::None);
+  // There, its floor traced: over.
+  CHECK(guard.WantsGround());
+  CHECK(guard.Step(from, nullptr, true, now += 1.f / 30.f, kStanding, 0.f) == Act::Stood);
+  CHECK_FALSE(guard.Active());
+}
+
+TEST_CASE("no ground in 60 s and no place of its own: beside the partner where it is now") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, true, nullptr, now); // a join's arrival: no place before
+  proto::Vec3 partner{300.f, 0.f, 20.f};
+  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 60.5f, &partner) == Act::Return);
+  CHECK(guard.ReturnedTo() == landing::Returned::Partner);
+  CHECK(guard.Target().x == partner.x);
+  CHECK(guard.Target().z == partner.z);
+  // The partner walks on: the spot goes with it.
+  partner.x += 5.f;
+  CHECK(Run(guard, {300.f, 0.f, 15.f}, now, 3.5f, &partner) == Act::Hold);
+  CHECK(guard.Target().x == partner.x);
+  // Its ground never there either: lost, the partner's place tried once.
+  CHECK(Run(guard, {305.f, 0.f, 15.f}, now, 60.f, &partner) == Act::Lost);
+  CHECK_FALSE(guard.Active());
+}
+
+TEST_CASE("no ground where it stood before either: the partner's place, then lost") {
+  landing::Guard guard;
+  const proto::Vec3 from{100.f, 0.f, 10.f}, spot{0.f, 0.f, 50.f}, partner{-200.f, 0.f, 5.f};
+  float now = 0.f;
+  guard.Start(spot, true, nullptr, now, &from);
+  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 60.5f, &partner) == Act::Return);
+  CHECK(guard.ReturnedTo() == landing::Returned::From);
+  CHECK(Run(guard, {100.f, 0.f, 5.f}, now, 60.5f, &partner) == Act::Return);
+  CHECK(guard.ReturnedTo() == landing::Returned::Partner);
+  CHECK(Run(guard, {-200.f, 0.f, 0.f}, now, 60.5f, &partner) == Act::Lost);
+}
+
+// optics 42 2026-12-23: the 60 s ran out on the tick after a hold, the
+// guard let go, and V fell 110 m to the game's rescue, no landing lost said.
+TEST_CASE("just put back when the 60 s run out: its next fall goes to known ground") {
+  landing::Guard guard;
+  const proto::Vec3 from{100.f, 0.f, 10.f}, spot{0.f, 0.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, true, nullptr, now, &from);
+  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 59.5f) == Act::Hold);
+  // Back at the spot's height but not standing (2 m under it) past 60 s.
+  CHECK(Run(guard, {0.f, 0.f, 48.f}, now, 1.5f) == Act::None);
+  CHECK(guard.Active());
+  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 0.1f) == Act::Return);
+  CHECK(guard.ReturnedTo() == landing::Returned::From);
+  // Neither falling nor standing for kSpareSeconds past the 60: over.
+  guard.Start(spot, true, nullptr, now, &from);
+  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 59.5f) == Act::Hold);
+  CHECK(Run(guard, {0.f, 0.f, 48.f}, now, 6.f) == Act::None);
+  CHECK_FALSE(guard.Active());
+}
+
 // call-191217 2026-12-23, the teleport command at 1080p with the crowd at
 // High: put back once into ground that had not streamed in, fallen again,
 // lost; the game's rescue took the V 250 m away.

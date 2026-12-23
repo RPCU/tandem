@@ -34,7 +34,10 @@
 // stand on something (2 m behind it is often off a ledge, a balcony, a
 // bridge or outside a small lift cabin).
 // Not proven in kWaitSeconds (a world that never streams the spot, a body
-// that never comes): landing lost, left to the game's own rescue. Proven
+// that never comes, a spot under its own surface), our V falling still is
+// put back on ground it knows (Return): where it stood before the teleport,
+// else its partner's present place, each guarded as a new spot; none left,
+// landing lost, left to the game's own rescue. Proven
 // with our V already fallen through (it fell before the collision came):
 // put back on it once, then over once it is seen there.
 // The teleport lands a few ticks later (until then V is read where it
@@ -66,6 +69,11 @@ inline constexpr float kFallMetres = 45.f; // a fall again after a put-back on f
 inline constexpr float kStoodSeconds = 1.f;
 inline constexpr float kLandedSeconds = 0.25f;
 inline constexpr float kWaitSeconds = 60.f;
+// After kWaitSeconds, how long a V not falling that tick (just put back)
+// waits for its next fall to be put on known ground (optics 42 2026-12-23:
+// the 60 s ran out on the tick after a hold, the guard let go, and V fell
+// 110 m to the game's rescue with no landing lost said).
+inline constexpr float kSpareSeconds = 5.f;
 inline constexpr float kArriveSeconds = 3.f;
 inline constexpr float kCarrySpeed = 4.f;  // m/s down: faster is a fall, not a ride
 inline constexpr float kStillSpeed = 0.5f; // m/s up or down: standing still
@@ -91,12 +99,25 @@ enum class Act : std::int32_t {
   Lost = 3,  // still falling at the end: left to the game's own rescue
   Stood = 4, // the hold is over: it stood at the spot's height (once, after a Hold)
   Feet = 5,  // held kFeetHolds times beside a partner: put on Target(), its own place now
+  // No ground in kWaitSeconds: put on Target(), where our V stood before the
+  // teleport (ReturnedTo From) or its partner's present place (Partner),
+  // guarded there as a new spot.
+  Return = 6,
 };
+
+// Where a Return put our V.
+enum class Returned : std::int32_t { None = 0, From = 1, Partner = 2 };
 
 // Whether a partner standing this way stands on something our V can stand
 // on beside it (a floor, a cabin, lying down); not in the air, climbing, on
 // a ladder or swimming.
 bool StandsOn(movement::Placement placement);
+
+// Whether our V, its PlayerState flags `flags` (movement::Pack) as a
+// teleport of ours starts, stands on the ground there: that place is a
+// Return's (Guard::Start's `from`). Carried (a lift, a car, a scene),
+// in the air, climbing, swimming, down or not known: no.
+bool StoodOnGround(std::uint16_t flags);
 
 // Before a teleport beside a partner standing as `partnerStands` says:
 // whether our V goes to the partner's own place rather than the spot behind
@@ -110,8 +131,11 @@ public:
   // Our V just sent to `spot`. `hold`: the spot stands on something.
   // `partner`: where the partner it was sent beside stood then (W of the
   // script's vector 0: none, the spot is fixed). A spot on the partner
-  // (ToFeet) is at its feet already.
-  void Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner, float nowSeconds);
+  // (ToFeet) is at its feet already. `from`: where our V stood on the
+  // ground before the teleport (null: not known, not on the ground), the
+  // first Return's place.
+  void Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner, float nowSeconds,
+             const proto::Vec3 *from = nullptr);
   // Each tick: our V `at`; the partner where it stands now and whether it
   // stands on something (no partner, or not heard: the spot as it was);
   // our V's own PlayerState flags (movement::Pack; 0: not known); the trace
@@ -130,11 +154,17 @@ public:
   int Holds() const { return m_holds; }
   int Backs() const { return m_backs; }
   bool AtFeet() const { return m_atFeet; }
+  // The last Return's place (None: none yet).
+  Returned ReturnedTo() const { return m_returned; }
 
 private:
-  proto::Vec3 m_spot, m_partnerFrom, m_target;
+  // A spot guarded anew (a Return's): its own wait, arrival and proof.
+  void Restart(const proto::Vec3 &spot, const proto::Vec3 *partner);
+
+  proto::Vec3 m_spot, m_partnerFrom, m_target, m_from;
   bool m_active{}, m_hold{}, m_withPartner{}, m_atFeet{}, m_haveZ{}, m_backLanding{};
-  bool m_arrived{}, m_proven{};
+  bool m_arrived{}, m_proven{}, m_haveFrom{}, m_triedPartner{};
+  Returned m_returned{};
   float m_last{}, m_elapsed{}, m_stood{}, m_still{}, m_landed{}, m_lastZ{}, m_landing{};
   int m_holds{}, m_backs{};
 };
