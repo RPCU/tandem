@@ -16,7 +16,10 @@
   when states come back fades out over ~0.1 s. Cars follow a cubic through
   their states and velocities. Numbers and tests: `netcode.md`.
 - **Teleports are put, not flown.** Two states further apart than 20 m and
-  faster than 150 m/s (a fast travel, a quest teleport, a regroup) are not
+  faster than 150 m/s (a fast travel, a quest teleport, a regroup), or 20 m
+  more than their velocities carry the body over the time between them (a
+  respawn or a fast travel after a silence: 200 m after 5 s was drawn as a
+  40 m/s glide with a sprint's animation), are not
   interpolated: the body stays until the moment of the jump and is then
   drawn there, and a velocity that fast (the sender's own jump over one
   sample) is not extrapolated (`sync::Track`, tested).

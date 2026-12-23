@@ -82,6 +82,55 @@ TEST_CASE("past the last state it extrapolates briefly, then holds") {
         doctest::Approx(lastX + 3.f * Track::kExtrapolateUs / 1e6f).epsilon(1e-3));
 }
 
+TEST_CASE("a jump after a silence is put there, not walked; a move the velocities explain is") {
+  // Standing, then silent for `silenceUs` (a respawn, a fast travel, a
+  // loading screen), then standing (or moving on) `jump` metres along.
+  const auto run = [](std::uint64_t silenceUs, float jump, float speed, float &worstBetween,
+                      float &worstSpeed) {
+    Track track;
+    std::vector<proto::PlayerState> states;
+    for (std::uint32_t i = 1; i <= 30; ++i)
+      states.push_back(StateAt(i, speed * i * kStep / 1e6f, 0.f, speed));
+    const float from = states.back().position.x;
+    for (std::uint32_t i = 31; i <= 60; ++i) {
+      auto s = StateAt(i, 0.f, 0.f, speed);
+      s.timeUs += silenceUs;
+      s.position.x = from + jump + speed * static_cast<float>(i - 31) * kStep / 1e6f;
+      states.push_back(s);
+    }
+    worstBetween = 0.f;
+    worstSpeed = 0.f;
+    std::size_t heard = 0;
+    for (auto now = kStart + 20 * kStep; now < states.back().timeUs; now += 16'667) {
+      while (heard < states.size() && states[heard].timeUs + 20'000 <= now) {
+        track.Push(states[heard], states[heard].timeUs + 20'000);
+        ++heard;
+      }
+      const auto view = track.At(now);
+      REQUIRE(view.valid);
+      // How far inside the jump the body is drawn (0 at either end).
+      const float inside =
+          std::min(std::abs(view.position.x - from), std::abs(view.position.x - from - jump));
+      if (heard > 30 && std::abs(view.position.x - from) < std::abs(jump))
+        worstBetween = std::max(worstBetween, inside);
+      worstSpeed = std::max(worstSpeed, view.speed);
+    }
+  };
+  float between = 0.f, speed = 0.f;
+  // A respawn 200 m away after 5 s, and 40 m after 1 s: read by their speed
+  // alone (40 m/s), drawn gliding the last metres with a sprint's animation.
+  run(5'000'000, 200.f, 0.f, between, speed);
+  CHECK(between < 0.01f);
+  CHECK(speed < 0.5f);
+  run(1'000'000, 40.f, 0.f, between, speed);
+  CHECK(between < 0.01f);
+  CHECK(speed < 0.5f);
+  // A V in a car at 30 m/s silent for a second: where its velocity carries
+  // it, drawn on as before.
+  run(1'000'000, 30.f, 30.f, between, speed);
+  CHECK(speed > 25.f);
+}
+
 TEST_CASE("late and duplicate states are dropped") {
   Track track;
   track.Push(StateAt(5, 5.f), kStart + 5 * kStep);
