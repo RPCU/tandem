@@ -72,6 +72,7 @@ inline constexpr std::string_view kVehicleTurretAim = "vehicle turret aim";
 inline constexpr std::string_view kRadioSongPosition = "radio song position";
 inline constexpr std::string_view kPropFilters = "prop filters";
 inline constexpr std::string_view kJournalSetAlone = "journal set alone";
+inline constexpr std::string_view kRideFrame = "ride frame";
 } // namespace feature
 
 // The address of an address-library hash in this game, 0 when its library

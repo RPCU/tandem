@@ -77,10 +77,42 @@ public abstract class TandemRideCommands {
           TandemNative.Log(s"vehicle reseat: player \(puppet.player)");
         }
       }
+    } else if StrBeginsWith(command, "vehicle ride early") {
+      // (test, vehicles.md "The ride's frame") "vehicle ride early on|off":
+      // the car our V rides in moved in the frame's PreBuckets; alone: what
+      // it did since.
+      if Equals(command, "vehicle ride early") {
+        TandemNative.Log(TandemWheels.RideEarlyReport());
+      } else {
+        let on = Equals(command, "vehicle ride early on");
+        let done = TandemWheels.RideEarly(on);
+        TandemNative.Log(s"vehicle ride early: \(on ? "on" : "off"), \(done ? "done" : "cannot run")");
+      }
     } else if StrBeginsWith(command, "vehicle ride hold ") {
       let moves = system.Moves();
       moves.m_rideHoldOff = Equals(command, "vehicle ride hold off");
       TandemNative.Log(s"vehicle ride hold: \(moves.m_rideHoldOff ? "off" : "on")");
+    } else if StrBeginsWith(command, "vehicle camera watch") {
+      // (test, vehicles.md "The ride's frame") "vehicle camera watch on|off":
+      // the camera against the car our V is mounted to, read where the frame
+      // is drawn (`ride camera: …` every 10 s); alone: the last window;
+      // "vehicle camera watch dump [N]": the next N drawn frames (60), a
+      // `ride dump: …` line each.
+      if StrBeginsWith(command, "vehicle camera watch dump") {
+        let count = StrAfterFirst(command, "dump");
+        let frames = StrLen(count) > 1 ? StringToInt(StrAfterFirst(count, " ")) : 60;
+        let dumping = TandemWheels.CameraDump(frames);
+        TandemNative.Log(s"vehicle camera watch dump: \(frames) frames, \(dumping ? "done" : "watch off")");
+      } else if Equals(command, "vehicle camera watch") {
+        let seen = TandemWheels.CameraReport();
+        let early = TandemWheels.RideEarlyReport();
+        TandemNative.Log(s"vehicle camera watch: \(seen); \(early)");
+      } else {
+        let watch = Equals(command, "vehicle camera watch on");
+        system.Moves().m_cameraWatch = watch;
+        let watching = TandemWheels.CameraWatch(watch);
+        TandemNative.Log(s"vehicle camera watch: \(watch ? "on" : "off"), \(watching ? "done" : "cannot run")");
+      }
     } else if StrBeginsWith(command, "vehicle camera ") {
       // (test) our V's camera in a car: "vehicle camera fpp|close|medium|far".
       let how = StrAfterFirst(command, "camera ");
