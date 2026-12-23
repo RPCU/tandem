@@ -253,10 +253,12 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   wheel taken, both Vs at 100.
 - **The moment a copy is drawn at** (`sync::RenderClock`, `Runtime::VehicleOf`,
   `TrafficOf`; not yet run in game): it runs with our own clock and moves
-  toward the host clock less the delay by at most a tenth of the time
-  passed, so a step of the clock estimate or of the body's delay is spread
-  over frames (at 20 m/s a 10 ms step was a 20 cm jolt under a passenger's
-  camera); a gap over 250 ms is taken at once.
+  toward the host clock less the delay by at most 2 % of the time passed
+  (`kSlew`; a tenth until 2026-12-23, when our clock read at the call shook
+  0 to 8 ms a frame), so a step of the clock estimate or of the body's
+  delay is spread over frames (at 20 m/s a 10 ms step was a 20 cm jolt
+  under a passenger's camera), the car's speed at most 2 % off meanwhile, a
+  20 ms step in a second at 30 fps; a gap over 250 ms is taken at once.
 - **The every-other-frame hold stays** (teleport path), measured on the
   riding guest 2026-11-22: the copy's acceleration rms 565 m/s² with it
   (78 % of frames over 200), 305 without it, the host's own car 75 to 116;

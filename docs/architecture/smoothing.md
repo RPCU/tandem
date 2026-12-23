@@ -66,11 +66,30 @@
   net thread: half the cure, no worse. `tests/vehicle_test.cpp` draws a
   car with clocks read 0 to 8 ms late on both sides: at most 0.19 m/s
   from frame to frame at the frame's moment, 8.5 (4 ms late) and 16.8 (8 ms) read at the call.
-  Not yet: the puppets' walk and the NPC proxies (`ViewOf`, `PoseOf`, the
-  movement controller read the clock at the call; players' states are
-  stamped by the net thread as it sends), and `RenderClock`'s slew of a
-  clock estimate's step (a tenth of each frame: 10 % of a car's speed
-  meanwhile).
+  People too (2026-12-23, not yet run in game): our V's state and pose
+  are stamped with the frame's moment as they are read (`SubmitLocal`,
+  `SubmitLocalPose`; 0.4.0's net thread stamped them as it sent, 2 to 12 ms
+  later), and puppets and NPC proxies are drawn for it (`ViewOf`, `PoseOf`,
+  the controller's step). The movement controller and the pose reads and
+  writes run before our tick in their frame (Buckets, the tick in
+  PostBuckets: research `re.md` §13.229), when only the last frame's
+  moment is known: `clock::AheadMoment` guesses this one's, once a frame
+  for every call (`Runtime::FrameUs`, under a lock of its own), from the
+  last step (right on a frame cap's even frames) and from our clock read
+  at the frame's first call less how far such reads run ahead (right while
+  they keep their place in the frame), each graded at the tick and mixed
+  by the other's mean square error (`kLearn`; a guess off by over 50 ms, a
+  hitch, is not graded). The same guess serves cars read before our tick
+  (the PreBuckets ride). A walker's delay goes to its target by a share of
+  the gap (`Track::kDelaySettleUs`, netcode.md), and `RenderClock` slews a
+  clock estimate's step at 2 % of the time passed (vehicles.md).
+  `tests/interpolation_test.cpp` walks a V at 6 m/s and an NPC at 1.5,
+  owner at 30 fps, ours at 60, clocks read 0 to 8 ms late: on even frames
+  (2 %) the drawn speed changes from frame to frame by at most 0.84 m/s
+  (rms 0.31) at 6 m/s, 0.21 (0.08) at 1.5, against 0.4.0's 10.4 (2.4) and
+  2.6 (0.6); on frames 20 % uneven read 8 ms late neither guess is good,
+  rms 1.85 against 2.25. The log says the mix every 1800 frames
+  (`frame moment: before our tick`).
 - **How a V moves** (`core/include/tandem/movement.hpp`,
   `scripts/tandem/Movement.reds`): beyond walking, a V's game packs its
   player state machine into `PlayerState::flags`, a field that was always

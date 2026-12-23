@@ -38,14 +38,17 @@ bool MayDrive(const DriveAsk &ask);
 
 // The moment a remote car is drawn at, frame after frame: it runs with our
 // own clock and moves toward the target (the host clock less the delay) by
-// at most a tenth of the time that passed, so a step of the clock estimate or
-// of the delay is spread over frames instead of moving the car at once (at
-// 20 m/s a car moves 2 cm a millisecond: under a passenger's camera a 10 ms
-// step was a 20 cm jolt). A target farther than kSnapUs is taken at once.
+// at most 2 % of the time that passed, so a step of the clock estimate or of
+// the delay is spread over frames instead of moving the car at once (at 20
+// m/s a car moves 2 cm a millisecond: under a passenger's camera a 10 ms step
+// was a 20 cm jolt). 2 %, as `clock::FrameMoment` steers (1.5 %): the car's
+// speed off by as much while a step goes, 20 ms in a second; a tenth before,
+// when our clock read at the call shook by 0 to 8 ms a frame (2026-12-23). A
+// target farther than kSnapUs is taken at once.
 class RenderClock {
 public:
   static constexpr std::uint64_t kSnapUs = 250'000;
-  static constexpr double kSlew = 0.1;
+  static constexpr double kSlew = 0.02;
 
   std::uint64_t At(std::uint64_t localUs, std::uint64_t targetUs);
 

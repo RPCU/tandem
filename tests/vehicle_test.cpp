@@ -74,8 +74,8 @@ TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames"
     target += kFrame;
     CHECK(clock.At(local, target) == target);
   }
-  // The estimate steps 20 ms ahead: never more than a tenth of a frame more
-  // per frame, always forward, and caught up within 7 frames.
+  // The estimate steps 20 ms ahead: never more than 2 % of a frame more per
+  // frame, always forward, and caught up within 31 frames (a second).
   target += 20'000;
   std::uint64_t last = clock.At(local, target);
   int frames = 0;
@@ -84,11 +84,12 @@ TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames"
     target += kFrame;
     const auto now = clock.At(local, target);
     CHECK(now > last);
-    CHECK(now - last <= kFrame + kFrame / 10 + 1);
+    CHECK(now - last <= kFrame + kFrame / 50 + 1);
     last = now;
     ++frames;
   }
-  CHECK(frames <= 7);
+  CHECK(frames <= 31);
+  CHECK(frames >= 29);
   // A jump (a loading screen, a new clock): taken at once.
   target += 2'000'000;
   local += kFrame;
