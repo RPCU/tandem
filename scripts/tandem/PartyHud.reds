@@ -681,6 +681,8 @@ public class TandemPartyHud {
         return TandemText.T(english, "Party-Menu");
       case 6:
         return TandemText.T(english, TandemRemoteView.PartyKey(place));
+      case 7:
+        return TandemText.T(english, "Party-Silent");
       default:
         return "";
     }
@@ -1384,6 +1386,7 @@ public class TandemPartyHud {
     let away = TandemElsewhere.Get(this.m_game);
     let revive = TandemRevive.Of(this.m_game);
     let paused = TandemNative.PausedPlayers();
+    let silent = TandemNative.SilentPlayers();
     // The settings page's choice, read as it changes.
     let plates = TandemSettings.NameplateMode();
     let engine = this.Engine();
@@ -1399,7 +1402,7 @@ public class TandemPartyHud {
       // camera, a turret or a car; the entry says which (status 6, `place`
       // its sort then).
       let sort = TandemRemoteView.SortOf(player);
-      let status = TandemPresence.Status(TandemNative.RemoteLife(player), place, IsDefined(story) ? story.TierOf(player) : 0, IsDefined(story) ? story.StoryFlagsOf(player) : 0, ArrayContains(paused, player), flags, sort >= 0);
+      let status = TandemPresence.Status(TandemNative.RemoteLife(player), place, IsDefined(story) ? story.TierOf(player) : 0, IsDefined(story) ? story.StoryFlagsOf(player) : 0, ArrayContains(paused, player), flags, sort >= 0, ArrayContains(silent, player));
       if status == 6 {
         place = sort;
       }
@@ -1607,6 +1610,8 @@ public class TandemPartyHud {
         return "menu";
       case 6:
         return "remote";
+      case 7:
+        return "silent";
       default:
         return "?";
     }

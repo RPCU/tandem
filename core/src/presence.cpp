@@ -263,16 +263,19 @@ bool Gate::ShouldSend(std::uint8_t health, std::uint8_t flags, std::uint64_t now
 }
 
 const char *NameOf(Status status) {
-  constexpr const char *names[] = {"up", "down", "out", "elsewhere", "scene", "menu", "remote"};
+  constexpr const char *names[] = {"up",    "down", "out",    "elsewhere",
+                                   "scene", "menu", "remote", "silent"};
   return names[static_cast<std::size_t>(status)];
 }
 
 Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::uint8_t storyFlags,
-                bool paused, std::uint8_t presenceFlags, bool remote) {
+                bool paused, std::uint8_t presenceFlags, bool remote, bool silent) {
   if (life == proto::Life::Out)
     return Status::Out;
   if (life == proto::Life::Down)
     return Status::Down;
+  if (silent)
+    return Status::Silent;
   if (place != proto::Place::City ||
       (storyFlags & (proto::kStoryBraindance | proto::kStoryReplacer)))
     return Status::Elsewhere;
@@ -380,7 +383,7 @@ PlateLook NameplateLookOf(float distance, Nameplates mode) {
 }
 
 float StandingSignOpacity(Status status, float distance) {
-  if (status != Status::Menu && status != Status::Remote)
+  if (status != Status::Menu && status != Status::Remote && status != Status::Silent)
     return 0.f;
   return NameplateOpacity(distance);
 }
