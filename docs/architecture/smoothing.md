@@ -16,7 +16,10 @@
   when states come back fades out over ~0.1 s. Cars follow a cubic through
   their states and velocities. Numbers and tests: `netcode.md`.
 - **Teleports are put, not flown.** Two states further apart than 20 m and
-  faster than 150 m/s (a fast travel, a quest teleport, a regroup) are not
+  faster than 150 m/s (a fast travel, a quest teleport, a regroup), or 20 m
+  more than their velocities carry the body over the time between them (a
+  respawn or a fast travel after a silence: 200 m after 5 s was drawn as a
+  40 m/s glide with a sprint's animation), are not
   interpolated: the body stays until the moment of the jump and is then
   drawn there, and a velocity that fast (the sender's own jump over one
   sample) is not extrapolated (`sync::Track`, tested).
@@ -45,6 +48,55 @@
   transit, its delay pushed to the 400 ms cap for some 20 s), and a radio
   song's start carried an earlier host's clock into the next session
   (`tests/host_clock_test.cpp`).
+- **A frame's moment** (`Runtime::FrameUs`; 2026-12-23, not yet run in
+  game): our clock as read when the engine's frame begins
+  (`Runtime::NoteEngineFrame`, RED4ext's Running update: after the game's
+  own frame, between its `PreRenderUpdate` and the next one's `PreBuckets`,
+  measured over 1091 frames; pauses and loading screens included), one
+  value for every read of the frame. Read at the call, our clock was late
+  by however long the frame had run (0 to 24 ms on a loaded game,
+  riderec-61), while the bodies moved by the engine's step: at 14 m/s a
+  car's copy changed speed by 1.5 to 3 m/s from frame to frame (ride passes
+  on anya), each side's half of it (the driver's stamps, the passenger's
+  moment drawn). The engine's step is no measure of real time: in slow
+  motion `GetEngineTime` was dilated in one run and not in the other
+  (riderec-62), and it is held to 66 ms in a hitch. A moment built from it
+  and steered to the clock (first try, 56d28a0fc) fell 115 ms behind on a
+  loaded driver and, in slow motion, 250 ms behind every 8 frames, then
+  jumped: the copy moved 4.4 m in a frame. Our car is stamped with it
+  (`SubmitLocalVehicle`; the endpoint keeps a game's stamp unless
+  `clock::Stale`), and so are the street's and our NPCs' states; remote
+  cars and the street are drawn for it (`VehicleOf`, `TrafficOf`,
+  `TrafficLampsOf`). A partner on 0.4.0 still stamps on its net thread:
+  half the cure, no worse. `tests/vehicle_test.cpp` drives cars at 5 to 30
+  m/s, 20 to 120 fps, random frames, transit and loss: 0.4.0's drawing
+  changes speed by at most 0.02 m/s from frame to frame at the frames'
+  beginnings, 5 to 90 read at the call. What runs between our read and the
+  engine's own timer (the other plugins' updates, the loop's) gives each
+  moment a spread: 1 ms of it is 2.5 m/s rms at 120 fps with 0.4.0's
+  drawing, 0.6 at 0.25 ms. The ride record's `frame_start_us` column,
+  beside `world_step_ms`, measures it; #1071's copy moves by our world's
+  step and takes a moment's error at 8 m/s² at most. After our own hitch
+  the moment is the true time: 0.4.0's drawing puts the car where the
+  driver's was (5.3 m in a frame after 587 ms at 9 m/s); #1071's copy
+  moves by our world's step and closes the rest as a car can.
+  People too (not yet run in game): our V's state and pose are stamped
+  with the frame's moment as they are read (`SubmitLocal`,
+  `SubmitLocalPose`; 0.4.0's net thread stamped them as it sent, 2 to 12 ms
+  later), and puppets and NPC proxies are drawn for it (`ViewOf`, `PoseOf`,
+  the movement controller's step). A walker's delay goes to its target by
+  a share of the gap (`Track::kDelaySettleUs`, netcode.md): without it the
+  delay's own changes left 5 % of the speed (rms) from frame to frame
+  whatever the spread. `tests/interpolation_test.cpp` walks a V at 6 m/s
+  and an NPC at 1.5, ours at 20 to 120 fps, the owner's at 30 and 60,
+  frames 2 and 20 % uneven, each read's place in its frame spread evenly
+  over 0.1, 0.25 or 1 ms: the drawn speed changes from frame to frame by
+  at most 0.9, 2.3 and 9 % of the speed (rms; worst 3.2, 6.9 and 27 %),
+  the most at 120 fps; 0.4.0's stamps and reads 17 to 79 % (rms). At a
+  walk, 1 ms is 0.13 m/s rms at 120 fps; at a sprint, 0.5. Should the
+  measured spread be 1 ms, moving a puppet by our world's step with the
+  clock only placing its target (#1071's remedy for the car) would serve
+  people too.
 - **How a V moves** (`core/include/tandem/movement.hpp`,
   `scripts/tandem/Movement.reds`): beyond walking, a V's game packs its
   player state machine into `PlayerState::flags`, a field that was always

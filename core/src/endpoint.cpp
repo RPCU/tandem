@@ -3063,7 +3063,10 @@ void Endpoint::SendLocalState(proto::PlayerState state) {
   if (m_devicesAnew.Asking())
     m_devicesAnew.Heard(net::PeekNowUs());
   state.player = m_you;
-  state.timeUs = HostNowUs();
+  // When our game read it (its frame's moment: Runtime::FrameUs), else now
+  // (clock::Stale: none, or not on this session's clock). Stamped as the net
+  // thread sent it, a V's steps came 2 to 12 ms uneven.
+  state.timeUs = SessionStamp(state.timeUs);
   m_ownPosition = state.position;
   // A still V 5 times a second, a far one less often (netcode.md).
   const auto due = m_compact ? m_stateGate.Offer(state, netcode::StateIntervalUs(NearestOther()))
@@ -3096,7 +3099,7 @@ void Endpoint::SendLocalPose(proto::PoseState pose) {
   }
   pose.player = m_you;
   pose.seq = ++m_poseSeq;
-  pose.timeUs = HostNowUs();
+  pose.timeUs = SessionStamp(pose.timeUs); // when our game read it, else now
   const proto::Message frame =
       m_compact ? proto::Message(m_poseEncoder.Encode(pose)) : proto::Message(pose);
   if (IsHost())
@@ -4181,7 +4184,9 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
   if (!IsJoined() || m_ended)
     return;
   vehicle.player = m_you;
-  vehicle.timeUs = HostNowUs();
+  // When our game read it (the frame's moment: Runtime::FrameUs), else
+  // now (clock::Stale: none, or not on this session's clock).
+  vehicle.timeUs = SessionStamp(vehicle.timeUs);
   const auto due = m_compact
                        ? m_vehicleGate.Offer(vehicle, netcode::StateIntervalUs(NearestOther()))
                        : std::vector<proto::VehicleState>{vehicle};

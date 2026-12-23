@@ -1,11 +1,10 @@
 #pragma once
 
 // A remote driver's car: its recent states, and where to draw the copy now.
-// Drawn in the past by the driver's own delay (the same as their body, so
-// the driver stays in the seat), on a cubic through the two states around
-// that moment and their velocities; short gaps are extrapolated along the
-// velocity (500 ms, as docs/architecture/smoothing.md says for vehicles),
-// then the car holds; a correction after a gap fades out, as for a body.
+// Drawn in the past as far as its own stream needs (kDelaySlew), on a
+// cubic through the two states around that moment and their velocities;
+// short gaps are extrapolated along the velocity (500 ms, as docs/architecture/smoothing.md says
+// for vehicles), then the car holds; a correction after a gap fades out, as for a body.
 //
 // And whose wheel it is (docs/architecture/garage.md): who may drive a
 // partner's car.
@@ -58,12 +57,21 @@ private:
 class VehicleTrack {
 public:
   static constexpr std::uint64_t kExtrapolateUs = 500'000;
+  // A car is drawn as far back as its own stream needs (a sync::Track fed
+  // with its states: transit, their interval, twice the jitter, an interval
+  // more on loss, at most Track::kMaxDelayUs), never less than its driver's
+  // body. The delay moves by at most kDelaySlew of the time passing, either
+  // way: the copy's speed is that much off meanwhile (a body's grows at
+  // Track::kDelayGrow, 10 %: a car 10 % slow is seen). Twice as much is a
+  // change of speed one may see; half, twice as long extrapolated before
+  // the delay holds the next state.
+  static constexpr double kDelaySlew = 0.03;
   static constexpr std::size_t kMaxSamples = 32;
   static constexpr float kMaxBlendM = 5.f;  // a bigger correction is a snap
   static constexpr float kBlendSpeed = 6.f; // m/s at most
 
   void Push(const proto::VehicleState &state);
-  // Where the car is drawn at `renderUs` (host clock, the body's delay
+  // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: it fades corrections as time goes.
   VehicleView At(std::uint64_t renderUs);
   // The same, the moment smoothed (RenderClock): `targetUs` on the host
