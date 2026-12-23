@@ -966,7 +966,8 @@ void RemovePoseStream(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle han
 
 void SetPoseSource(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
   if (!entity) {
-    g_sourceObject = 0;
+    if (g_sourceObject.exchange(0) != 0)
+      PoseSeatCombat(0);
     return;
   }
   if (!LayoutOk())
@@ -975,8 +976,12 @@ void SetPoseSource(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
   std::uintptr_t object = 0;
   if (component)
     ReadAt(component + kComponentObject, object);
-  if (g_sourceObject.exchange(object) != object)
+  if (g_sourceObject.exchange(object) != object) {
     log::Info("pose stream: reading V (animated object {:#x})", object);
+    // Another V (a save loaded): its scripts start from no seat combat and
+    // say nothing until it changes, so the aim of the V before ends here.
+    PoseSeatCombat(0);
+  }
 }
 
 void BindPosePuppet(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
