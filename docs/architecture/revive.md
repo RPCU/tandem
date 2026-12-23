@@ -94,8 +94,9 @@
   who cannot reach it, a scene, away from the keyboard) our V is out and
   gets up beside a partner by the respawn's rules, "You are out" (scenario
   `revive-giveup`). Until then a note near the top of the screen counts
-  them: "Up beside NAME in N s if nobody revives you" (`TandemRevive.
-CountDown`, core `revive::DownLeft`, `TandemPartyHud.DownNote`; 2026-12-23,
+  them: "Up beside NAME in N s if nobody revives you"
+  (`TandemRevive.CountDown`, core `revive::DownLeft`,
+  `TandemPartyHud.DownNote`; 2026-12-23,
   not run in game: scenario `revive-countdown`). A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
