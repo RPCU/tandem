@@ -458,8 +458,9 @@ public class TandemVmTestVRecord {
 
   // A stat the game does not let a modifier move (the gun's Quality here):
   // never saved, on a weapon left (the fallback at the end), on a Gen_Misc
-  // item set aside and not counted as left (a worn garment's Quality,
-  // hostworld-leave 2026-12-23: seven saved +1 piled on it).
+  // item set aside and not counted as left (a worn Gen_Misc item's
+  // Quality, hostworld-leave 2026-12-23: seven saved +1 piled on it); any
+  // other stat refused on it stays left.
   public static func TestAStatTheGameRefusesIsNeverSaved() -> Void {
     TandemVmTestVRecord.Scene();
     TandemVmSetInt("refuse", EnumInt(gamedataStatType.Quality) + 1);
@@ -483,6 +484,17 @@ public class TandemVmTestVRecord {
     other.VmTestRound(11.0);
     TandemVmAssert(other.VmTestGiven(), "given: the set-aside step is not left");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+    // Another stat refused on a Gen_Misc item stays left: only Quality is
+    // set aside.
+    TandemVmTestVRecord.Scene();
+    TandemVmSetInt("refuse", EnumInt(gamedataStatType.WasItemUpgraded) + 1);
+    TandemVmSetInt("misc", 1);
+    let upgrades = new TandemVRecord();
+    upgrades.VmTestStart();
+    upgrades.VmTestRound(10.0);
+    TandemVmSetInt("left", 1);
+    upgrades.VmTestRound(11.0);
+    TandemVmAssert(!upgrades.VmTestGiven(), "a Gen_Misc item's refused upgrades stay left");
   }
 
   // Steps that never take (7 rounds): the rest is said, the save comes.

@@ -664,8 +664,9 @@ public class TandemVRecord {
   // an item's tier, upgrades and level: a saved modifier of the
   // difference. Tried first as a modifier that is not saved: one that
   // does not move the read is taken back and never saved (seven saved +1
-  // stayed on a garment whose Quality never moved, hostworld-leave
-  // 2026-12-23). Refused on a Gen_Misc item (Kept), it is set aside.
+  // stayed on a worn Gen_Misc item whose Quality never moved,
+  // hostworld-leave 2026-12-23). A Gen_Misc item's Quality refused
+  // (Kept) is set aside.
   private func SetStat(statsSystem: ref<StatsSystem>, item: wref<gameItemData>, statNumber: Int32, wanted: Float) -> Void {
     let stat = IntEnum<gamedataStatType>(statNumber);
     let before = item.GetStatValueByType(stat);
@@ -685,7 +686,7 @@ public class TandemVRecord {
       return;
     }
     let what = s"item \(TandemNames.Of(record)) seed \(ItemID.GetRngSeed(item.GetID())), type \(EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(item.GetItemType())))), stat \(EnumValueToString("gamedataStatType", Cast<Int64>(statNumber))): reads \(FloatToStringPrec(before, 4)), wants \(FloatToStringPrec(wanted, 4)), a modifier of \(FloatToStringPrec(delta, 4)) moved it \(FloatToStringPrec(moved, 4))";
-    if TandemVRecord.Kept(item) {
+    if TandemVRecord.Kept(item, statNumber) {
       ArrayPush(this.m_kept, TandemVRecord.KeptKey(item, statNumber));
       TandemNative.Log(s"home: the game keeps this stat as it is (\(what)): set aside, never saved");
     } else {
@@ -699,12 +700,13 @@ public class TandemVRecord {
     return AbsF(moved - delta) <= AbsF(delta) * 0.5;
   }
 
-  // A stat the game does not let a modifier move may be set aside only on
-  // a Gen_Misc item (a garment of the game's own slots, its Quality only:
-  // hostworld-leave 2026-12-23). Weapons, clothes, cyberware and the rest
-  // stay compared: refused there, the step stays left (`v record failed`).
-  public static func Kept(item: wref<gameItemData>) -> Bool {
-    return Equals(item.GetItemType(), gamedataItemType.Gen_Misc);
+  // A stat the game does not let a modifier move may be set aside only if
+  // it is the Quality of a Gen_Misc item (a worn one, 3 at home and 4 at
+  // the leave, hostworld-leave 2026-12-23). Any other stat, and weapons,
+  // clothes, cyberware and the rest, stay compared: refused there, the
+  // step stays left (`v record failed`).
+  public static func Kept(item: wref<gameItemData>, statNumber: Int32) -> Bool {
+    return Equals(item.GetItemType(), gamedataItemType.Gen_Misc) && statNumber == EnumInt(gamedataStatType.Quality);
   }
 
   public static func KeptKey(item: wref<gameItemData>, statNumber: Int32) -> String {
