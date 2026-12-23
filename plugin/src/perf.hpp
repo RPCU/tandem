@@ -17,10 +17,40 @@ namespace tandem::plugin {
 // The script tick's sections, in TandemSystem.OnTick's order (System.reds
 // passes these numbers: keep the two lists the same).
 inline constexpr const char *kTickSections[] = {
-    "sample",   "world",   "npcs",      "stealth",   "hacks",   "takedowns", "revive",
-    "bodies",   "events",  "puppets",   "drive",     "transit", "elsewhere", "visibility",
-    "radio",    "travel",  "time",      "attitudes", "leaving", "shots",     "tests",
-    "degraded", "command", "join save", "pilot",     "reset",   "probes",
+    "sample",
+    "world",
+    "npcs",
+    "stealth",
+    "hacks",
+    "takedowns",
+    "revive",
+    "bodies",
+    "events",
+    "puppets",
+    "drive",
+    "transit",
+    "elsewhere",
+    "visibility",
+    "radio",
+    "travel",
+    "time",
+    "attitudes",
+    "leaving",
+    "shots",
+    "tests",
+    "degraded",
+    "command",
+    "join save",
+    "pilot",
+    "reset",
+    "probes",
+    // TandemNpcs.Tick in parts (inside "npcs", which keeps its first part:
+    // levels, regions' events, hits, our NPCs' animation events).
+    "npc share",
+    "npc follow",
+    "npc proxies",
+    "npc ledger",
+    "npc check",
 };
 inline constexpr std::size_t kTickSectionCount = std::size(kTickSections);
 
@@ -30,6 +60,7 @@ enum class Work : std::size_t {
   PoseRead,       // our V's pose read (animation job)
   PoseWrite,      // a puppet's pose written (animation job)
   NetPass,        // one pass of the net thread's loop
+  LogWrite,       // a log line written and flushed, its lock's wait included (any thread)
   Count,
 };
 

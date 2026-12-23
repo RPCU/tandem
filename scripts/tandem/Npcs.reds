@@ -562,6 +562,8 @@ public class TandemNpcs {
     this.TakeHits();
     // What the game changed on our NPCs' animation since the last frame.
     this.m_anims.Events(now, you);
+    // (the perf line's parts of the "npcs" section: plugin/src/perf.hpp)
+    TandemNative.PerfMark(27);
     if now - this.m_last >= 0.1 {
       this.m_last = now;
       this.m_lastNear = now;
@@ -572,12 +574,16 @@ public class TandemNpcs {
       this.ShareNear();
     }
     // The proxies' side: the NPCs the players linked with us run.
+    TandemNative.PerfMark(28);
     this.Follow(now);
+    TandemNative.PerfMark(29);
     this.m_scaling.Proxies(this, now);
     this.RefitProxies(now);
     this.m_bosses.Tick(this, now, you);
+    TandemNative.PerfMark(30);
     this.m_ledger.Tick(now, you, this);
     this.TakePlayerHits();
+    TandemNative.PerfMark(31);
     if now - this.m_lastCheck >= 1.0 {
       this.m_lastCheck = now;
       this.Check(now);
