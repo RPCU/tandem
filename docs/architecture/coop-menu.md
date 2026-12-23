@@ -407,47 +407,45 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   missing, and `ShowActionsList` its Close game.
 - **The pages** (`scripts/tandem/Settings.reds`, both menus' Co-op page →
   Co-op settings): two short pages, no groups (the user, 2026-11-28 and
-  2026-12-23: few settings, mostly about difficulty, said by what one
-  feels; most players never open it, the defaults are meant to be right).
+  2026-12-23: few settings, mostly about what more
+  players change; most players never open it, the defaults are meant to be right).
   At most 6 rows each (`MAX_ROWS`), so Back is on the screen without
   scrolling: with 10 rows and Back it was not (`settings-host`,
   2026-12-21). A short label, "Name: V" (a typed value past 18 characters
   is cut, the description shows it whole):
   - **the settings page**, the host's to decide, on a host's page and out
     of a session (they apply to the sessions this player hosts):
-    **Difficulty** (relaxed, normal, hard; custom, a mix), then the three
-    rows it sets, **Enemies** (as in solo, a little tougher, tougher, much
-    tougher), **Stealth** (harder, as in solo) and **Weaker Vs** (helped a
-    lot, helped, helped a bit, not helped); **Friendly fire**; **Friends
-    may join** (`campaign`, Campaigns above); then Name and screen
-    (`TandemCoopAction.ScreenPage`);
+    **Enemy health** (`enemy_scaling_health` as a multiplier for two
+    players, x1.0 to x2.5 a tenth at a time; x1.0 is `enemy_scaling` off),
+    **Detection** (`stealth_scaling`: x1.2 or x1.0; the wire carries on or
+    off, the amount is core's), **Level gap** (`level_gap`, a number of
+    levels); **Friendly fire**; **Friends may join** (`campaign`, Campaigns
+    above); then Name and screen (`TandemCoopAction.ScreenPage`);
   - **Name and screen** (page `screen`), each player's own: `name`,
     `notices`, `markers`, `nameplates`, `party_hud`.
 
-  | Difficulty                         | `enemy_scaling` | `enemy_scaling_health` | `stealth_scaling` | `level_gap` |
-  | ---------------------------------- | --------------- | ---------------------- | ----------------- | ----------- |
-  | relaxed                            | on              | 0.3                    | off               | 5           |
-  | normal (recommended, the defaults) | on              | 0.6                    | on                | 8           |
-  | hard                               | on              | 1.0                    | on                | 12          |
-
-  Difficulty and Enemies are no key of tandem.ini (`TandemSettings.Mixed`):
-  core's `tandem/difficulty.hpp` (`PresetOf`, `EnemiesOf`, `PresetValue`,
-  `EnemiesValue`; doctests `tests/difficulty_test.cpp`) reads them from the
-  rules and says what each key becomes, each saved through `SetSetting`; a
-  value of none of the steps (a mix, a file edited by hand) reads "custom",
-  and picking it goes to the recommended one. **A guest in a session has
-  none of the host's rows**: its settings page is its own rows, and its
-  status lines say the host's in one line, "Host's rules: normal
-  difficulty, friendly fire off" (`Status-HostRules`, `Rule-*`,
-  `TandemSettings.HostRulesLine`, from the `Rules` the host sent; a custom
-  difficulty names its three parts), on the Co-op page and the settings
+  Multipliers, not a difficulty of ours (the user, 2026-12-24: the game has
+  one already): the page's first line says what they multiply, "With more
+  players, these multiply your game's difficulty (Hard)" (`Settings-OnTopOf`,
+  the game's own word, `TandemSettings.GameDifficulty`; not named in the main
+  menu). The description says each for two and three players
+  (`Settings-Now`). The numbers and steps are core's (`scaling::Times`,
+  `HealthPercent`, `HealthStep`; `tests/scaling_test.cpp`): a value of
+  tandem.ini's between two steps, or above the last, shows as it is and
+  stays until it is stepped. A click steps up and goes round; left and right
+  step down and up and stop at the ends (`TandemCoopMenu.StepOf`, `TakeStep`,
+  `navigate_left`, `navigate_right`). **A guest in a session has none of the
+  host's rows**: its settings page is its own rows, and its status lines say
+  the host's in one line, "Host's rules: enemy health x1.6, detection x1.2,
+  level gap 8, friendly fire off" (`Status-HostRules`, `Rule-*`,
+  `TandemSettings.HostRulesLine`, from the `Rules` the host sent), on the
+  Co-op page and the settings
   page alike. Not on a page, with their default for everyone: the damage a
   V takes (never scaled), revive (10 s, `revive.md`), loot (each their
   own), who moves the story (the host), time skips (each is asked).
 
   Every other key is `tandem.ini`'s alone, at its default (`IniKeys`:
-  `enemy_scaling` and `enemy_scaling_health`, behind Difficulty and
-  Enemies, `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
+  `enemy_scaling`, behind Enemy health, `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
   `quest_freeze`, `scene_privacy`, `time_host`, `race_car`, `lobby` (the
   Co-op page's Public session switch, [Public sessions](#public-sessions)); what each does:
   `plugin/src/config.hpp`); `coop settings` logs them and `coop set`
@@ -457,15 +455,15 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   does in the game's settings info grey, when a change takes effect in
   yellow, as the game's settings say "requires a restart"): the
   description of the row under the cursor (hovered, else selected;
-  `Settings-About-*`, `TandemSettings.About`: first what its value now makes
-  of the game, `ChoiceAbouts`, then what the row is), and in yellow what is
-  recommended ("Recommended", or "Recommended: normal"; `Note`). The status
+  `Settings-About-*`, `TandemSettings.About`: first what its value is now,
+  `Settings-Now` or `ChoiceAbouts`, then what the row is), and in yellow what is
+  recommended ("Recommended", or "Recommended: x1.6"; `Note`). The status
   line says who the page is for (`Settings-ForEveryone`, `Settings-ForYou`).
   Its arrays (`Keys`, `Labels`, `Abouts`, `Kinds`, `Whens`, `Recommended`)
   have one entry per row in the pages' order. `tools/menu-check.py` (`task menu:check`, run by
   `scripts:check` and CI) checks them aligned, two short pages (at most 6
   rows each, no groups), `HostRules` the rules `Rules` carries, each a row
-  or part of a `Mixed` one, no `IniKeys` key a row, each key (rows and `IniKeys`) taken
+  or an `IniKeys` key, no `IniKeys` key a row, each key (rows and `IniKeys`) taken
   by `ApplySetting` and `settings::IsEditable`, every label, description
   and choice text in English and French, no two entries reading the same,
   nothing registered with Mod Settings, and no value read straight from
@@ -500,8 +498,8 @@ value)`: the plugin checks it with tandem.ini's own parser
 - **What they do**: `friendly_fire` (`friendly_fire = off` by default;
   `combat.md`): the Vs' hits hurt each other. `enemy_scaling` (on by
   default; `npcs.md`, "Enemy scaling"): hostile NPCs tougher for each
-  extra player near them, by `enemy_scaling_health` (the Enemies row's
-  steps). `level_gap` (8 by default, cycles 5, 8, 12, off; `progression.md`, "Levels"). `stealth_scaling` (on by
+  extra player near them, by `enemy_scaling_health` (the Enemy health
+  row). `level_gap` (8 by default, cycles 5, 8, 12, off; `progression.md`, "Levels"). `stealth_scaling` (on by
   default; `stealth.md`, "Stealth scaling"): the NPCs notice every V 20 %
   faster for each extra player in the session. `notices = important` hides
   news (rides, calls, pauses, players elsewhere, loot), `minimal` keeps
@@ -528,9 +526,9 @@ set KEY VALUE` changes one (scenario `settings`); scenario
   (`coop menu shown`): the host's rows and a rule reaching the mock guest,
   then the guest's rows, its "Host's rules" line, and the host's friendly
   fire hurting our V over our own `off` (`health low` below `health`);
-  shots `settings-host`, `settings-hard`, `settings-changed`,
+  shots `settings-host`, `settings-health`, `settings-changed`,
   `settings-screen`, `settings-guest`, one PASS or FAILED line (its two
-  pages and Difficulty, 2026-12-24: not yet run in game).
+  pages and multipliers, 2026-12-24: not yet run in game).
 - The pause menu's page seen in game 2026-11-23 (English, then in
   groups; its one-page form of 2026-11-28 not yet). Esc in the pause menu is the menu
   scenario's, not the controller's input: `MenuScenario_PauseMenu.OnBack`

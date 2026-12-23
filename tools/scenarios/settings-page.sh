@@ -1,4 +1,4 @@
-# The pause menu's co-op settings, as the host then as a guest, unattended, read back from the screen: the host's first page (Difficulty and its three rows, friendly fire, when friends may join; Back in view), a harder Difficulty and friendly fire reaching the guest at once, the second page (Name and screen); the guest's one page (its own name and screen), its read-only "Host's rules" status line, and the host's friendly fire applied on the guest over its own tandem.ini (shots: settings-host, settings-changed, settings-screen, settings-guest)
+# The pause menu's co-op settings, as the host then as a guest, unattended, read back from the screen: the host's first page (enemy health and detection as multipliers of the game's difficulty, named in the first line, the level gap, friendly fire, when friends may join; Back in view), enemy health stepped and friendly fire reaching the guest at once, the second page (Name and screen); the guest's one page (its own name and screen), its read-only "Host's rules" status line, and the host's friendly fire applied on the guest over its own tandem.ini (shots: settings-host, settings-health, settings-changed, settings-screen, settings-guest)
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-12-21 (sweep, instances a and c)
 # ---- as the host, a mock guest beside us ----
@@ -12,13 +12,11 @@ $game key 1 >/dev/null
 expect 'pause: our pause menu opened, pausing everyone' 12
 mark
 cmd coop menu settings
-# The rows built, two by two, in order: how hard it is together, friendly
-# fire, when friends may join, the way to one's own page, Back; nothing
-# technical.
-expect 'coop: pause menu page settings: \[Difficulty: normal\] \[Enemies: tougher\]' 10
-expect 'coop: pause menu page settings: .*\[Enemies: tougher\] \[Stealth: harder\]' 5
-expect 'coop: pause menu page settings: .*\[Stealth: harder\] \[Weaker Vs: helped\]' 5
-expect 'coop: pause menu page settings: .*\[Weaker Vs: helped\] \[Friendly fire: off\]' 5
+# The rows built, in order: what more players change, friendly fire, when
+# friends may join, the way to one's own page, Back; nothing technical.
+expect 'coop: pause menu page settings: \[Enemy health: x1\.6\]' 10
+expect 'coop: pause menu page settings: .*\[Detection: x1\.2\]' 5
+expect 'coop: pause menu page settings: .*\[Level gap: 8\]' 5
 expect 'coop: pause menu page settings: .*\[Friendly fire: off\]' 5
 expect 'coop: pause menu page settings: .*\[Friends may join: ' 5
 expect 'coop: pause menu page settings: .*\] \[Name and screen\] \[Back\][[:space:]]*$' 5
@@ -27,31 +25,30 @@ pause 1 # settle: the page drawn before its one read (the rejects read that read
 # And the screen draws exactly those rows (coop menu shown reads the list's
 # widgets back), and its status lines.
 cmd coop menu shown
-expect 'coop: pause menu shows page settings as built: 8 rows' 10
+expect 'coop: pause menu shows page settings as built: 7 rows' 10
+expect "coop: pause menu status: With more players, these multiply your game's difficulty \(" 5
 expect 'coop: pause menu status: What you pick here is for everyone in the games you host' 5
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 reject "coop: pause menu status: Host's rules"
 shot settings-host
-# A harder Difficulty: its three rows follow, the guest plays by it at once;
-# two picks more and it is normal again (the harness's own).
+# Enemy health a tenth up by a click, the guest plays by it at once; then
+# the right and left arrows (their simulated keys, 106 and 105), a tenth up
+# and down; back as the harness had it.
 mark
-cmd coop pick difficulty
-expect 'coop: setting difficulty changed' 10
-expect 'coop: pause menu page settings: \[Difficulty: hard\] \[Enemies: much tougher\]' 10
-expect 'coop: pause menu page settings: .*\[Weaker Vs: helped a bit\]' 5
-expect_peer "the session's rules: .*level gap 12" 15
-pause 1 # settle: the page drawn with its new words before the picture
-shot settings-hard
-cmd coop pick difficulty
-expect 'coop: pause menu page settings: \[Difficulty: relaxed\] \[Enemies: a little tougher\]' 10
-expect 'coop: pause menu page settings: .*\[Stealth: as in solo\]' 5
-expect_peer "the session's rules: .*level gap 5" 15
-# One row changed: a mix of the player's own.
-cmd coop pick stealth
-expect 'coop: pause menu page settings: \[Difficulty: custom\]' 10
-cmd coop pick difficulty
-expect 'coop: pause menu page settings: \[Difficulty: normal\] \[Enemies: tougher\]' 10
-expect_peer "the session's rules: .*level gap 8" 15
+cmd coop pick enemy health
+expect 'coop: setting enemy_scaling_health changed' 10
+expect 'coop: pause menu page settings: \[Enemy health: x1\.7\]' 10
+expect_peer "the session's rules: .*health [+]70 %" 15
+pause 1 # settle: the page drawn with its new number before the picture
+shot settings-health
+mark
+$game key 106 >/dev/null
+expect 'coop: pause menu page settings: \[Enemy health: x1\.8\]' 10
+mark
+$game key 105 >/dev/null
+expect 'coop: pause menu page settings: \[Enemy health: x1\.7\]' 10
+cmd coop set enemy_scaling_health 0.60
+expect 'coop: setting enemy_scaling_health changed' 10
 # A host's rule: the row says its new value, the guest plays by it at once.
 mark
 cmd coop pick friendly fire
@@ -60,7 +57,7 @@ expect 'coop: pause menu page settings: .*\[Friendly fire: on\]' 10
 expect_peer "the session's rules: friendly fire on, .*level gap [0-9]+" 15
 pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
-expect 'coop: pause menu shows page settings as built: 8 rows' 10
+expect 'coop: pause menu shows page settings as built: 7 rows' 10
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 shot settings-changed
 mark
@@ -117,7 +114,7 @@ expect 'coop: pause menu page settings: \[Name: [^]]*\] \[Notices: [a-z]*\]' 10
 expect 'coop: pause menu page settings: .*\[Notices: [a-z]*\] \[Markers: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Markers: [a-z]*\] \[Names: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Names: [a-z]*\] \[Party list: [a-z]*\] \[Back\][[:space:]]*$' 5
-reject 'coop: pause menu page settings: .*\[(Difficulty|Enemies|Stealth|Weaker Vs|Friendly fire|Friends may join|Name and screen)'
+reject 'coop: pause menu page settings: .*\[(Enemy health|Detection|Level gap|Friendly fire|Friends may join|Name and screen)'
 pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
 expect 'coop: pause menu shows page settings as built: 6 rows' 10
@@ -131,8 +128,8 @@ cmd coop pick friendly fire
 expect 'coop: pause menu: no item friendly fire' 10
 cmd coop set friendly_fire on
 expect "coop: setting friendly_fire refused: the host's rule while we are its guest" 10
-cmd coop set difficulty hard
-expect "coop: setting difficulty refused: the host's rule while we are its guest" 10
+cmd coop set enemy_scaling_health 1.00
+expect "coop: setting enemy_scaling_health refused: the host's rule while we are its guest" 10
 cmd coop settings
 expect "coop: setting friendly_fire = on \(the host's\)" 10
 # A personal one is the guest's own.

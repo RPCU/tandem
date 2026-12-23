@@ -7,11 +7,11 @@
 //              settings | More options | Back
 //   More    -> Join by address | Public sessions | Public session switch |
 //              Write a bug report | Back
-//   Settings -> one item per setting (Settings.reds: how hard it is
-//              together, friendly fire, when friends may join; a guest in a
+//   Settings -> one item per setting (Settings.reds: what more
+//              players change, friendly fire, when friends may join; a guest in a
 //              session: its own name and screen) | Name and screen | Back:
-//              picking one switches or cycles it, or asks for a text; saved
-//              to tandem.ini at once
+//              picking one switches or cycles it, or asks for a text, left
+//              and right step it; saved to tandem.ini at once
 //   Screen  -> the same for the player's own name and screen | Back
 //   Host    -> Continue | Load game (the game's own load list) | Start a
 //              new co-op game | Back
@@ -701,6 +701,8 @@ public class TandemCoopMenu {
   public let ticker: ref<inkAnimProxy>;
   public let deferral: ref<inkAnimProxy>;
   public let inputToken: ref<inkGameNotificationToken>;
+  // The game's own difficulty, in its own word ("" in the main menu).
+  public let difficulty: String;
   // The setting a text popup asks for.
   public let settingKey: String;
   // The name popup is open (the first co-op use with the default name), and
@@ -1219,6 +1221,31 @@ public class TandemCoopMenu {
     return 0;
   }
 
+  // Left or right on a setting's row: -1 or 1, a step down or up; 0 not one.
+  // Only reads (the menus' input callback): TakeStep makes it.
+  public func StepOf(e: ref<inkPointerEvent>, list: wref<ListController>) -> Int32 {
+    if !this.OnSettings() || e.IsHandled() || IsDefined(this.inputToken) {
+      return 0;
+    }
+    let step = e.IsAction(n"navigate_right") ? 1 : (e.IsAction(n"navigate_left") ? -1 : 0);
+    let key = step != 0 ? this.Pointed(list) : "";
+    return StrLen(key) > 0 && TandemSettings.Kind(key) != 2 ? step : 0;
+  }
+
+  // The step asked for, made as the page is built again (OnTandemDeferred),
+  // the cursor kept on its row.
+  public func TakeStep(step: Int32, list: wref<ListController>) -> Void {
+    let key = this.Pointed(list);
+    if step == 0 || StrLen(key) == 0 {
+      return;
+    }
+    let next = TandemSettings.Step(key, step > 0, false);
+    if NotEquals(next, TandemSettings.Value(key)) {
+      TandemSettings.Set(key, next);
+    }
+    this.nextCursor = this.RowOf(key);
+  }
+
   // The setting key of the row under the mouse, else of the selected one.
   private func Pointed(list: wref<ListController>) -> String {
     let i = 0;
@@ -1531,7 +1558,11 @@ public class TandemCoopMenu {
       } else if Equals(this.page, TandemCoopPage.Lobby) {
         ArrayPush(lines, TandemCoop.LobbyLine());
       } else if this.OnSettings() {
-        ArrayPush(lines, TandemText.Get(Equals(this.page, TandemCoopPage.Screen) || TandemSettings.IsGuest() ? "Settings-ForYou" : "Settings-ForEveryone"));
+        let mine = Equals(this.page, TandemCoopPage.Screen) || TandemSettings.IsGuest();
+        if !mine {
+          ArrayPush(lines, TandemSettings.OnTopLine(this.difficulty));
+        }
+        ArrayPush(lines, TandemText.Get(mine ? "Settings-ForYou" : "Settings-ForEveryone"));
       } else if this.inGame && status.role == 1 && status.state == 3 && StrLen(TandemNative.RelayCode()) == 0 {
         // No code: how else friends reach this game.
         ArrayPush(lines, TandemCoop.InviteText());
@@ -1637,6 +1668,11 @@ protected final func AddMenuItem(const label: script_ref<String>, spawnEvent: CN
 
 @addField(SingleplayerMenuGameController)
 public let m_tandem: ref<TandemCoopMenu>;
+
+// Left or right on a setting's row (OnGlobalRelease), until the page is built
+// again (OnTandemDeferred).
+@addField(SingleplayerMenuGameController)
+private let m_tandemStep: Int32;
 
 // job thread safe: TakePage only takes the plugin's own lock (no engine call,
 // no queue of the tick's), and the rest is this controller's own menu.
@@ -1815,6 +1851,13 @@ protected cb func OnGlobalRelease(e: ref<inkPointerEvent>) -> Bool {
   // 2.51's mod verification popup holds the menu's input (the game's own
   // handler returns at once): ours too, the page stays where it is.
   if IsDefined(this.m_tandem) && !this.m_isInputBlockedByModVerifLoadingPopup {
+    let step = this.m_tandem.StepOf(e, this.m_menuListController);
+    if step != 0 {
+      e.Handle();
+      this.m_tandemStep = step;
+      this.TandemGo(this.m_tandem.page, this.m_tandem.cursor);
+      return true;
+    }
     let back = this.m_tandem.Back(e);
     if back > 0 {
       e.Handle();
@@ -1866,16 +1909,22 @@ private func TandemShowPage() -> Void {
   this.TandemTidy();
   this.m_tandem.Refresh();
   TandemNative.Log(s"coop: main menu page \(TandemCoopMenu.PageName(this.m_tandem.page)):\(this.m_tandem.ItemsText())");
-  if this.m_tandem.askAgain {
-    this.m_tandem.askAgain = false;
-    this.TandemAskAddress();
-  }
 }
 
 @addMethod(SingleplayerMenuGameController)
 protected cb func OnTandemDeferred(proxy: ref<inkAnimProxy>) -> Bool {
-  if IsDefined(this.m_tandem) && this.m_tandem.TakeSwitch() {
+  if !IsDefined(this.m_tandem) {
+    return true;
+  }
+  this.m_tandem.TakeStep(this.m_tandemStep, this.m_menuListController);
+  this.m_tandemStep = 0;
+  if this.m_tandem.TakeSwitch() {
     this.TandemShowPage();
+  }
+  // No game had the code: its popup again, over the Join list just shown.
+  if this.m_tandem.askAgain {
+    this.m_tandem.askAgain = false;
+    this.TandemAskAddress();
   }
   return true;
 }
@@ -1890,7 +1939,7 @@ protected cb func OnTandemTick(proxy: ref<inkAnimProxy>) -> Bool {
   // The code the V page is open for: no game has it, said at once and asked
   // again; nothing loads.
   if !IsDefined(this.m_tandem.inputToken) && this.m_tandem.AskedStep() == 2 && Equals(this.m_tandem.page, TandemCoopPage.Save) {
-    // (Its popup opens once the Join list shows: TandemShowPage.)
+    // (Its popup opens once the Join list shows: OnTandemDeferred.)
     this.m_tandem.askAgain = true;
     this.TandemUp();
   }
@@ -2110,7 +2159,7 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
     if TandemSettings.Kind(item.target) == 2 {
       this.TandemAskSetting(item.target);
     } else {
-      TandemSettings.Set(item.target, TandemSettings.Next(item.target));
+      TandemSettings.Set(item.target, TandemSettings.Step(item.target, true, true));
       this.TandemGo(this.m_tandem.page, this.m_tandem.RowOf(item.target));
     }
   }
@@ -2396,6 +2445,11 @@ private func TandemCommand(command: String) -> Void {
 @addField(PauseMenuGameController)
 public let m_tandem: ref<TandemCoopMenu>;
 
+// Left or right on a setting's row (OnGlobalRelease), until the page is built
+// again (OnTandemDeferred).
+@addField(PauseMenuGameController)
+private let m_tandemStep: Int32;
+
 @wrapMethod(PauseMenuGameController)
 protected cb func OnInitialize() -> Bool {
   this.m_tandem = TandemCoopMenu.Create(true);
@@ -2423,6 +2477,7 @@ private func PopulateMenuItemList() -> Void {
     }
     return;
   }
+  this.m_tandem.difficulty = TandemSettings.GameDifficulty(system.GetGameInstance());
   this.m_tandem.Build(0, system.InSession());
   if root {
     this.TandemPlaceAfterLoad(this.m_tandem.items);
@@ -2437,6 +2492,23 @@ private func PopulateMenuItemList() -> Void {
   if !root {
     this.TandemCursor();
   }
+}
+
+// Left and right on a setting's row step it, where the game's own handler
+// would take the cursor to the list's ends.
+// The callback only notes the step and asks for the page again, as Esc does.
+@wrapMethod(PauseMenuGameController)
+protected cb func OnGlobalRelease(e: ref<inkPointerEvent>) -> Bool {
+  if IsDefined(this.m_tandem) {
+    let step = this.m_tandem.StepOf(e, this.m_menuListController);
+    if step != 0 {
+      e.Handle();
+      this.m_tandemStep = step;
+      this.TandemGo(this.m_tandem.page, this.m_tandem.cursor);
+      return true;
+    }
+  }
+  return wrappedMethod(e);
 }
 
 // The cursor on the page's row (the first, or the one just changed).
@@ -2703,7 +2775,12 @@ private func TandemShowPage() -> Void {
 
 @addMethod(PauseMenuGameController)
 protected cb func OnTandemDeferred(proxy: ref<inkAnimProxy>) -> Bool {
-  if IsDefined(this.m_tandem) && this.m_tandem.TakeSwitch() {
+  if !IsDefined(this.m_tandem) {
+    return true;
+  }
+  this.m_tandem.TakeStep(this.m_tandemStep, this.m_menuListController);
+  this.m_tandemStep = 0;
+  if this.m_tandem.TakeSwitch() {
     this.TandemShowPage();
   }
   return true;
@@ -2859,7 +2936,7 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
     if TandemSettings.Kind(item.target) == 2 {
       this.TandemAskSetting(item.target);
     } else {
-      TandemSettings.Set(item.target, TandemSettings.Next(item.target));
+      TandemSettings.Set(item.target, TandemSettings.Step(item.target, true, true));
       this.TandemGo(this.m_tandem.page, this.m_tandem.RowOf(item.target));
     }
   }

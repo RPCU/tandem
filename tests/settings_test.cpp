@@ -44,7 +44,7 @@ TEST_CASE("the page changes its own keys, never the session's") {
   CHECK(settings::IsEditable("friendly_fire"));
   CHECK(settings::IsEditable("enemy_scaling"));
   CHECK(settings::IsEditable("level_gap"));
-  // Part of the page's Difficulty and Enemies rows (difficulty.hpp).
+  // The page's Enemy health row.
   CHECK(settings::IsEditable("enemy_scaling_health"));
   CHECK(settings::IsEditable("relay_token"));
   CHECK(settings::IsEditable("nameplates"));

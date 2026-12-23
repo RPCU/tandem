@@ -20,14 +20,15 @@ public native class TandemCoopRules extends IScriptable {
   // A join by code, by what the relay said of it (TandemNative.CodeState) and
   // the seconds since it was asked: 0 wait, 1 go on, 2 no game has it.
   public static native func JoinStep(state: Int32, waited: Float) -> Int32
-  // The settings page's Difficulty row (0 relaxed, 1 normal, 2 hard, 3 the
-  // player's own mix) and Enemies row (0 as in solo, 1 a little tougher, 2
-  // tougher, 3 much tougher, 4 another value), from the rules they stand for;
-  // what one of tandem.ini's keys becomes when a step is picked ("": it stays).
-  public static native func DifficultyOf(enemyScaling: Bool, enemyHealth: Float, stealth: Bool, levelGap: Int32) -> Int32
-  public static native func DifficultyValue(preset: Int32, key: String) -> String
-  public static native func EnemiesOf(enemyScaling: Bool, enemyHealth: Float) -> Int32
-  public static native func EnemiesValue(enemies: Int32, key: String) -> String
+  // A setting's next choice, up or down; round: past the last, the first.
+  public static native func ChoiceStep(index: Int32, count: Int32, up: Bool, round: Bool) -> Int32
+  // The settings page's multipliers, "x1.6": an enemy's health with this
+  // many players near it, how fast it notices a V in a session of this many;
+  // the health one step up or down as tandem.ini writes it ("off": x1.0),
+  // round: past the top, x1.0 again.
+  public static native func HealthTimes(on: Bool, health: Float, players: Int32) -> String
+  public static native func DetectionTimes(on: Bool, players: Int32) -> String
+  public static native func HealthStep(on: Bool, health: Float, up: Bool, round: Bool) -> String
 }
 
 // The session as our game lives it (core/session_rules.hpp, its doctests in

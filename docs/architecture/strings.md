@@ -183,10 +183,9 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-InSessionAt` | In the session at {1} | Dans la session {1} | Coop.reds |
 | `Status-HostRules` | Host's rules: {1} | Règles de l'hôte : {1} | Settings.reds |
 | `Rule-FriendlyFire` | friendly fire {1} | tirs alliés : {1} | Settings.reds |
-| `Rule-Difficulty` | {1} difficulty | difficulté {1} | Settings.reds |
-| `Rule-Enemies` | enemies {1} | ennemis {1} | Settings.reds |
-| `Rule-Stealth` | stealth {1} | discrétion {1} | Settings.reds |
-| `Rule-WeakerVs` | weaker Vs {1} | V plus faibles {1} | Settings.reds |
+| `Rule-EnemyHealth` | enemy health {1} | santé ennemie {1} | Settings.reds |
+| `Rule-Detection` | detection {1} | détection {1} | Settings.reds |
+| `Rule-LevelGap` | level gap {1} | écart de niveau {1} | Settings.reds |
 | `Status-Retrying` | {1} does not answer yet: {2}. Trying again… | {1} ne répond pas encore : {2}. Nouvel essai… | Coop.reds |
 | `Status-Connecting` | Joining {1}… | Vous rejoignez {1}… | Coop.reds |
 | `Status-JoinFailed` | Could not join {1} | Impossible de rejoindre {1} | Coop.reds |
@@ -693,43 +692,18 @@ in either: `TandemText.Said`, above.
 | `Settings-Item` | {1}: {2} | {1} : {2} | Settings.reds |
 | `Settings-ForEveryone` | What you pick here is for everyone in the games you host | Ces choix valent pour tous dans les parties que vous hébergez | Coop.reds |
 | `Settings-ForYou` | What you pick here is for you alone | Ces choix ne valent que pour vous | Coop.reds |
+| `Settings-OnTop` | With more players, these multiply your game's difficulty | À plusieurs, ces valeurs multiplient la difficulté de votre jeu | Settings.reds |
+| `Settings-OnTopOf` | With more players, these multiply your game's difficulty ({1}) | À plusieurs, ces valeurs multiplient la difficulté de votre jeu ({1}) | Settings.reds |
 | `Settings-Recommended` | Recommended | Recommandé | Settings.reds |
 | `Settings-RecommendedIs` | Recommended: {1} | Recommandé : {1} | Settings.reds |
-| `Settings-Custom` | custom | sur mesure | Settings.reds |
-| `Settings-AsSolo` | as in solo | comme en solo | Settings.reds |
-| `Settings-Difficulty` | Difficulty | Difficulté | Settings.reds |
-| `Settings-Difficulty-Relaxed` | relaxed | détendue | Settings.reds |
-| `Settings-Difficulty-Normal` | normal | normale | Settings.reds |
-| `Settings-Difficulty-Hard` | hard | difficile | Settings.reds |
-| `Settings-Enemies` | Enemies | Ennemis | Settings.reds |
-| `Settings-Enemies-Little` | a little tougher | un peu coriaces | Settings.reds |
-| `Settings-Enemies-Tougher` | tougher | coriaces | Settings.reds |
-| `Settings-Enemies-Much` | much tougher | très coriaces | Settings.reds |
-| `Settings-Stealth` | Stealth | Discrétion | Settings.reds |
-| `Settings-Stealth-Harder` | harder | plus dure | Settings.reds |
-| `Settings-WeakerVs` | Weaker Vs | V plus faibles | Settings.reds |
-| `Settings-WeakerVs-Lot` | helped a lot | très aidés | Settings.reds |
-| `Settings-WeakerVs-Helped` | helped | aidés | Settings.reds |
-| `Settings-WeakerVs-Bit` | helped a bit | peu aidés | Settings.reds |
-| `Settings-WeakerVs-Not` | not helped | non aidés | Settings.reds |
-| `Settings-About-Custom` | A mix or a value of your own. | Un mélange ou une valeur à vous. | Settings.reds |
-| `Settings-About-Difficulty` | It sets the three rows below. The game's own difficulty stays what it is: the host's, for everyone. | Elle règle les trois lignes du dessous. La difficulté du jeu ne change pas : celle de l'hôte, pour tous. | Settings.reds |
-| `Settings-About-Relaxed` | Together you have the upper hand: enemies take only a little more to bring down, and sneaking is as easy as alone. | Ensemble, vous avez l'avantage : les ennemis sont à peine plus coriaces, et la discrétion est aussi facile que seul. | Settings.reds |
-| `Settings-About-Normal` | A fight together feels about as hard as alone: enemies take more to bring down, and spot a group sooner. | Un combat à plusieurs est à peu près aussi dur que seul : les ennemis sont plus coriaces, et repèrent un groupe plus tôt. | Settings.reds |
-| `Settings-About-Hard` | You need each other: enemies take much more to bring down, and a low-level V gets less help. | Vous avez besoin les uns des autres : les ennemis sont bien plus coriaces, et un V de bas niveau est moins aidé. | Settings.reds |
-| `Settings-About-Enemies` | Only the players near the fight count, and each hit you take hurts as much as in solo. | Seuls les joueurs près du combat comptent, et chaque coup reçu fait aussi mal qu'en solo. | Settings.reds |
-| `Settings-About-EnemiesSolo` | Enemies take as much as in a solo game: together, fights are short. | Les ennemis encaissent comme en solo : à plusieurs, les combats sont courts. | Settings.reds |
-| `Settings-About-EnemiesLittle` | Enemies take a little more to bring down for each extra player. | Les ennemis encaissent un peu plus pour chaque joueur en plus. | Settings.reds |
-| `Settings-About-EnemiesTougher` | Enemies take more to bring down for each extra player. | Les ennemis encaissent plus pour chaque joueur en plus. | Settings.reds |
-| `Settings-About-EnemiesMuch` | Enemies take much more to bring down for each extra player: aim at the same one. | Les ennemis encaissent bien plus pour chaque joueur en plus : visez le même. | Settings.reds |
-| `Settings-About-Stealth` | For enemies, cameras and turrets. | Pour les ennemis, les caméras et les tourelles. | Settings.reds |
-| `Settings-About-StealthHarder` | The more of you there are, the sooner you are spotted. | Plus vous êtes nombreux, plus vite on vous repère. | Settings.reds |
-| `Settings-About-StealthSolo` | You are spotted as in a solo game, however many you are. | On vous repère comme en solo, quel que soit votre nombre. | Settings.reds |
-| `Settings-About-WeakerVs` | When your levels are far apart. Enemies follow the average level of the group. | Quand vos niveaux sont très différents. Les ennemis suivent le niveau moyen du groupe. | Settings.reds |
-| `Settings-About-WeakerVsLot` | Enemies stay close to the lowest level: easy for the strongest V. | Les ennemis restent proches du niveau le plus bas : facile pour le V le plus fort. | Settings.reds |
-| `Settings-About-WeakerVsHelped` | Enemies stay within reach of the lowest level: a new V can fight beside an old one. | Les ennemis restent à la portée du niveau le plus bas : un nouveau V peut se battre à côté d'un ancien. | Settings.reds |
-| `Settings-About-WeakerVsBit` | Enemies can be well above the lowest level: a new V stays behind the others. | Les ennemis peuvent dépasser nettement le niveau le plus bas : un nouveau V reste derrière les autres. | Settings.reds |
-| `Settings-About-WeakerVsNot` | Nothing holds enemies back: a new V may not stand a chance. | Rien ne retient les ennemis : un nouveau V peut n'avoir aucune chance. | Settings.reds |
+| `Settings-NoLimit` | no limit | sans limite | Settings.reds |
+| `Settings-Now` | {1} with two players, {2} with three. | {1} à deux joueurs, {2} à trois. | Settings.reds |
+| `Settings-EnemyHealth` | Enemy health | Santé ennemie | Settings.reds |
+| `Settings-Detection` | Detection | Détection | Settings.reds |
+| `Settings-LevelGap` | Level gap | Écart de niveau | Settings.reds |
+| `Settings-About-EnemyHealth` | How much health an enemy has when several of you are near it. x1.0 is a solo game. The damage you take never changes. | La santé d'un ennemi quand plusieurs d'entre vous sont près de lui. x1.0 : comme en solo. Les dégâts que vous recevez ne changent jamais. | Settings.reds |
+| `Settings-About-Detection` | How fast enemies, cameras and turrets notice each of you. x1.0 is a solo game. | La vitesse à laquelle ennemis, caméras et tourelles repèrent chacun de vous. x1.0 : comme en solo. | Settings.reds |
+| `Settings-About-LevelGap` | Enemies follow the average level of the group, but stay at most this many levels above the lowest player. | Les ennemis suivent le niveau moyen du groupe, mais restent au plus à ce nombre de niveaux au-dessus du joueur le plus bas. | Settings.reds |
 | `Settings-About-FriendlyFire` | On, your shots, blades and grenades hurt the other players, and theirs hurt you. | Oui : vos tirs, lames et grenades blessent les autres joueurs, et les leurs vous blessent. | Settings.reds |
 | `Settings-Campaign` | Friends may join | Vos amis entrent | Settings.reds |
 | `Settings-Campaign-Open` | any time | librement | Settings.reds |

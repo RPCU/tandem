@@ -8,13 +8,15 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "tandem/coop_menu.hpp"
-#include "tandem/difficulty.hpp"
+#include "tandem/scaling.hpp"
 #include "tandem/session_rules.hpp"
 #include "tandem/wording.hpp"
 
 #include <RedLib.hpp>
 
+#include <cmath>
 #include <cstdint>
+#include <format>
 
 namespace tandem::plugin {
 struct TandemCoopRules : Red::IScriptable {
@@ -57,25 +59,25 @@ struct TandemCoopRules : Red::IScriptable {
     return coopmenu::JoinStep(state, waited);
   }
 
-  // The settings page's Difficulty and Enemies rows (tandem/difficulty.hpp).
-  static std::int32_t DifficultyOf(bool enemyScaling, float enemyHealth, bool stealth,
-                                   std::int32_t levelGap) {
-    return static_cast<std::int32_t>(
-        difficulty::PresetOf({.enemyScaling = enemyScaling,
-                              .enemyHealth = enemyHealth,
-                              .stealth = stealth,
-                              .levelGap = static_cast<std::uint8_t>(levelGap)}));
+  static std::int32_t ChoiceStep(std::int32_t index, std::int32_t count, bool up, bool round) {
+    return coopmenu::ChoiceStep(index, count, up, round);
   }
-  static Red::CString DifficultyValue(std::int32_t preset, Red::CString key) {
+
+  // The settings page's multipliers (tandem/scaling.hpp), as it writes them.
+  static Red::CString HealthTimes(bool on, float health, std::int32_t players) {
     return Red::CString(
-        difficulty::PresetValue(static_cast<difficulty::Preset>(preset), key.c_str()).c_str());
+        scaling::Times(scaling::HealthPercent({.on = on, .health = health}, players)).c_str());
   }
-  static std::int32_t EnemiesOf(bool enemyScaling, float enemyHealth) {
-    return static_cast<std::int32_t>(difficulty::EnemiesOf(enemyScaling, enemyHealth));
-  }
-  static Red::CString EnemiesValue(std::int32_t enemies, Red::CString key) {
+  static Red::CString DetectionTimes(bool on, std::int32_t players) {
     return Red::CString(
-        difficulty::EnemiesValue(static_cast<difficulty::Enemies>(enemies), key.c_str()).c_str());
+        scaling::Times(static_cast<int>(std::lround(scaling::DetectionFor(players, on) * 100.f)))
+            .c_str());
+  }
+  // Enemy health one step up or down: what enemy_scaling_health becomes, as
+  // tandem.ini writes it; "off": x1.0, enemy_scaling off.
+  static Red::CString HealthStep(bool on, float health, bool up, bool round) {
+    const auto next = scaling::HealthStep({.on = on, .health = health}, up, round);
+    return Red::CString(next.on ? std::format("{:.2f}", next.health).c_str() : "off");
   }
 
   RTTI_IMPL_TYPEINFO(TandemCoopRules);
@@ -133,10 +135,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
   RTTI_METHOD(StatusLine);
   RTTI_METHOD(RecentRow);
   RTTI_METHOD(JoinStep);
-  RTTI_METHOD(DifficultyOf);
-  RTTI_METHOD(DifficultyValue);
-  RTTI_METHOD(EnemiesOf);
-  RTTI_METHOD(EnemiesValue);
+  RTTI_METHOD(ChoiceStep);
+  RTTI_METHOD(HealthTimes);
+  RTTI_METHOD(DetectionTimes);
+  RTTI_METHOD(HealthStep);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {

@@ -165,3 +165,13 @@ TEST_CASE("co-op menu: a join by code goes on once the relay knows it, or says n
   CHECK(coopmenu::JoinStep(0, 0.f) == 2); // no session has it: nothing loads
   CHECK(coopmenu::JoinStep(0, 60.f) == 2);
 }
+
+TEST_CASE("co-op menu: a setting's next choice") {
+  CHECK(coopmenu::ChoiceStep(1, 4, true, false) == 2);
+  CHECK(coopmenu::ChoiceStep(1, 4, false, false) == 0);
+  // The ends hold with left and right, a click goes round.
+  CHECK(coopmenu::ChoiceStep(3, 4, true, false) == 3);
+  CHECK(coopmenu::ChoiceStep(0, 4, false, false) == 0);
+  CHECK(coopmenu::ChoiceStep(3, 4, true, true) == 0);
+  CHECK(coopmenu::ChoiceStep(0, 0, true, true) == 0);
+}

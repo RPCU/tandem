@@ -18,8 +18,8 @@ bool IsEditable(std::string_view key) {
   // changes (Settings.reds IniKeys, relay_token). (code_salt: saved by the
   // pause menu's "new code" action; last_address: by the co-op menu's Join
   // by address.)
-  // (lobby: the co-op menu's Public session switch; enemy_scaling_health: a
-  // step of the page's Difficulty and Enemies rows, difficulty.hpp.)
+  // (lobby: the co-op menu's Public session switch; enemy_scaling_health: the
+  // page's Enemy health row.)
   static constexpr std::array<std::string_view, 27> kKeys{
       "name",          "recorder",     "friendly_fire",
       "enemy_scaling", "notices",      "markers",

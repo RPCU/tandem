@@ -9,8 +9,9 @@ Checks scripts/tandem against plugin/src/config.cpp and core/src/settings.cpp:
   scrolling; no groups: the user, 2026-11-28);
 - HostRules() are the host's rules sent in proto::Rules (friendly_fire,
   enemy_scaling, enemy_scaling_health, level_gap, stealth_scaling), each a
-  row, or a part of a Mixed() row and in IniKeys(); IniKeys() are not rows;
-- every setting but the Mixed() rows, and every IniKeys() key, is one tandem.ini's parser takes
+  row or in IniKeys() (enemy_scaling, a part of Enemy health); IniKeys()
+  are not rows;
+- every setting, and every IniKeys() key, is one tandem.ini's parser takes
   (ApplySetting) and the page may save (settings::IsEditable);
 - every label, description and choice text is a key of Text.reds in English
   and French; Choices() and ChoiceTexts() name page keys and pair up;
@@ -110,15 +111,14 @@ def main():
             for lang, table in (("English", english), ("French", french)):
                 if text not in table:
                     errors.append(f"Settings.reds: {key}'s {kind} {text} is not a key of Text.reds in {lang}")
-    for name, allowed in (("Kinds", {"0", "1", "2"}), ("Whens", {"0", "1", "2"})):
+    for name, allowed in (("Kinds", {"0", "1", "2", "3"}), ("Whens", {"0", "1", "2"})):
         for key, v in zip(keys, arrays[name]):
             if v not in allowed:
-                errors.append(f"Settings.reds: {key}'s {name[:-1].lower()} {v} is not 0, 1 or 2")
+                errors.append(f"Settings.reds: {key}'s {name[:-1].lower()} {v} is not one of {sorted(allowed)}")
 
     # One short page: no groups, a few rows; the host's rules among them.
-    mixed = array_of(settings, "Mixed") or []
     ini_keys = array_of(settings, "IniKeys") or []
-    hosts = set(mixed) | set(array_of(settings, "HostRules") or []) | set(array_of(settings, "HostOnly") or [])
+    hosts = set(array_of(settings, "HostRules") or []) | set(array_of(settings, "HostOnly") or [])
     for page, rows in (("settings page", [k for k in keys if k in hosts]), ("Name and screen page", [k for k in keys if k not in hosts])):
         if len(rows) > MAX_ROWS:
             errors.append(f"Settings.reds: {len(rows)} settings on the {page}, at most {MAX_ROWS}: a technical knob stays in tandem.ini (IniKeys)")
@@ -129,10 +129,7 @@ def main():
         errors.append(f"Settings.reds: HostRules() is {host_rules}, not the host's rules proto::Rules carries {HOST_RULES}")
     for key in host_rules or []:
         if key not in keys and key not in ini_keys:
-            errors.append(f"Settings.reds: host's rule {key} is neither a row nor in IniKeys (a part of a Mixed row)")
-    for key in mixed:
-        if key not in keys:
-            errors.append(f"Settings.reds: Mixed() has {key}, not a row")
+            errors.append(f"Settings.reds: host's rule {key} is neither a row nor in IniKeys")
     for key in ini_keys:
         if key in keys:
             errors.append(f"Settings.reds: {key} is both a row (Keys) and tandem.ini only (IniKeys)")
@@ -145,6 +142,8 @@ def main():
             errors.append(f"Settings.reds: {func}() lists {k} twice")
         return {k: [x.strip().strip('"') for x in v.split(",")] for k, v in found}
 
+    # A number (kind 3) is shown as it is: no texts.
+    numbers = {k for k, v in zip(keys, arrays["Kinds"]) if v == "3"}
     choices = by_key("Choices")
     choice_texts = by_key("ChoiceTexts")
     for key, values in by_key("ChoiceAbouts").items():
@@ -155,9 +154,9 @@ def main():
                 if text not in table:
                     errors.append(f"Settings.reds: {key}'s choice description {text} is not a key of Text.reds in {lang}")
     for key, value in zip(keys, arrays["Recommended"]):
-        if value and value not in choices.get(key, ["on", "off"]):
+        if value and key not in numbers and value not in choices.get(key, ["on", "off"]):
             errors.append(f"Settings.reds: {key} recommends {value}, not one of its choices")
-    for key in sorted(choices.keys() | choice_texts.keys()):
+    for key in sorted((choices.keys() | choice_texts.keys()) - numbers):
         if key not in keys:
             errors.append(f"Settings.reds: Choices() has {key}, not a key of the page")
         if len(choices.get(key, [])) != len(choice_texts.get(key, [])):
@@ -176,7 +175,7 @@ def main():
     applied = set(re.findall(r'key == "(\w+)"', config))
     editable_body = body(EDITABLE.read_text(), r"bool IsEditable\(") or ""
     editable = set(re.findall(r'"(\w+)"', editable_body))
-    for key in [k for k in keys if k not in mixed] + ini_keys:
+    for key in keys + ini_keys:
         if key not in applied:
             errors.append(f"Settings.reds: {key} is not a key ApplySetting takes (plugin/src/config.cpp)")
         if key not in editable:

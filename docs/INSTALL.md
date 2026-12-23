@@ -341,17 +341,18 @@ the main menu, or Close game) saves your V first; when no save can be made
 
 The host decides, for everyone in their session (Co-op settings, on the
 host's game; a guest's page shows the host's in one line, "Host's rules:
-normal difficulty, friendly fire off"):
+enemy health x1.6, detection x1.2, level gap 8, friendly fire off"):
 
-| Row               | Recommended | What you feel                                                                                                     |
-| ----------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Difficulty**    | normal      | sets the three rows below: relaxed (together you have the upper hand), normal (about as hard as alone), hard      |
-| **Enemies**       | tougher     | how much more an enemy takes for each extra player near it: ×1.3, ×1.6 or ×2 health for two of you, or as in solo |
-| **Stealth**       | harder      | a group is spotted sooner than one V (20 % per extra player), or as in solo                                       |
-| **Weaker Vs**     | helped      | how far enemies may be above the lowest player's level: 5, 8 or 12 levels, or no limit                            |
-| **Friendly fire** | off         | your shots, blades and grenades hurt the other players                                                            |
+| Row               | Recommended | What                                                                                                            |
+| ----------------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| **Enemy health**  | x1.6        | an enemy's health with two of you near it, x1.0 (as in solo) to x2.5; the page says it for three too (x2.2)     |
+| **Detection**     | x1.2        | how fast enemies, cameras and turrets notice you, for two of you: x1.2 (x1.4 for three), or x1.0 as in solo     |
+| **Level gap**     | 8           | enemies follow the players' average level, at most this many levels above the lowest player: 5, 8, 12, no limit |
+| **Friendly fire** | off         | your shots, blades and grenades hurt the other players                                                          |
 
-The damage you take never changes. The host's game difficulty applies to everyone too. A guest's own rules
+Enemy health and detection multiply the game's own difficulty, which the
+page names. The damage you take never changes. Pick a row to step it up, or
+use left and right. The host's game difficulty applies to everyone too. A guest's own rules
 count again when that guest hosts.
 
 ## Playing together

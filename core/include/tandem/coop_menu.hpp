@@ -106,6 +106,9 @@ std::int32_t RecentRow(std::int32_t presence, std::int32_t reach);
 // holds nobody: the join itself then says what is wrong, in words.
 inline constexpr float kCodeWait = 4.f;
 std::int32_t JoinStep(std::int32_t state, float waited);
+// A setting's next choice of `count` from `index`, up or down: past the last
+// or before the first, round again (`round`, a click) or where it is.
+std::int32_t ChoiceStep(std::int32_t index, std::int32_t count, bool up, bool round);
 // Recent hosts shown at most, the latest: with a copied code before them, a
 // code to type and Back after, the list stays on the screen.
 inline constexpr std::int32_t kRecentShown = 6;

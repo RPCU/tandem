@@ -53,7 +53,6 @@ add_library(tandem_core STATIC
   src/revive.cpp
   src/takedowns.cpp
   src/coop_menu.cpp
-  src/difficulty.cpp
   src/lobby.cpp
   src/session_rules.cpp
   src/wording.cpp

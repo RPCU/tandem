@@ -1,5 +1,7 @@
 #include "tandem/coop_menu.hpp"
 
+#include <algorithm>
+
 namespace tandem::coopmenu {
 Page Up(Page page) {
   switch (page) {
@@ -128,6 +130,13 @@ std::int32_t JoinStep(std::int32_t state, float waited) {
   if (state == 0)
     return 2;
   return state < 0 && waited < kCodeWait ? 0 : 1;
+}
+
+std::int32_t ChoiceStep(std::int32_t index, std::int32_t count, bool up, bool round) {
+  if (count <= 0)
+    return 0;
+  const auto next = index + (up ? 1 : -1);
+  return round ? (next + count) % count : std::clamp(next, 0, count - 1);
 }
 
 std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {

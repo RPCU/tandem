@@ -650,50 +650,34 @@ public class TandemVmTestCoopMenu {
 // The settings pages (scripts/tandem/Settings.reds): the rows each player
 // has, a preset over the rules it stands for, what the description says.
 
-// The rules, as core/src/difficulty.cpp answers them.
-public abstract class VmStubsDifficulty {
-  public static func TandemCoopRules_DifficultyOf(enemyScaling: Bool, enemyHealth: Float, stealth: Bool, levelGap: Int32) -> Int32 {
-    let enemies = VmStubsDifficulty.TandemCoopRules_EnemiesOf(enemyScaling, enemyHealth);
-    if enemies == 1 && !stealth && levelGap == 5 {
-      return 0;
-    }
-    if enemies == 2 && stealth && levelGap == 8 {
-      return 1;
-    }
-    return enemies == 3 && stealth && levelGap == 12 ? 2 : 3;
+// The multipliers, as core/src/scaling.cpp answers them.
+public abstract class VmStubsMultipliers {
+  private static func Times(percent: Int32) -> String {
+    let cents = percent % 100;
+    let text = s"x\(percent / 100).\(cents / 10)";
+    return cents % 10 == 0 ? text : text + s"\(cents % 10)";
   }
 
-  public static func TandemCoopRules_DifficultyValue(preset: Int32, key: String) -> String {
-    if Equals(key, "stealth_scaling") {
-      return preset == 0 ? "off" : "on";
-    }
-    if Equals(key, "level_gap") {
-      return preset == 0 ? "5" : (preset == 1 ? "8" : "12");
-    }
-    return VmStubsDifficulty.TandemCoopRules_EnemiesValue(preset + 1, key);
+  public static func TandemCoopRules_HealthTimes(on: Bool, health: Float, players: Int32) -> String {
+    return VmStubsMultipliers.Times(on ? 100 + RoundF(health * 100.0) * (players - 1) : 100);
   }
 
-  public static func TandemCoopRules_EnemiesOf(enemyScaling: Bool, enemyHealth: Float) -> Int32 {
-    if !enemyScaling {
-      return 0;
-    }
-    if AbsF(enemyHealth - 0.3) < 0.005 {
-      return 1;
-    }
-    if AbsF(enemyHealth - 0.6) < 0.005 {
-      return 2;
-    }
-    return AbsF(enemyHealth - 1.0) < 0.005 ? 3 : 4;
+  public static func TandemCoopRules_DetectionTimes(on: Bool, players: Int32) -> String {
+    return VmStubsMultipliers.Times(on ? 100 + 20 * (players - 1) : 100);
   }
 
-  public static func TandemCoopRules_EnemiesValue(enemies: Int32, key: String) -> String {
-    if Equals(key, "enemy_scaling") {
-      return enemies == 0 ? "off" : "on";
+  public static func TandemCoopRules_ChoiceStep(index: Int32, count: Int32, up: Bool, round: Bool) -> Int32 {
+    let next = index + (up ? 1 : -1);
+    return round ? (next + count) % count : Clamp(next, 0, count - 1);
+  }
+
+  public static func TandemCoopRules_HealthStep(on: Bool, health: Float, up: Bool, round: Bool) -> String {
+    let now = on ? 100 + RoundF(health * 100.0) : 100;
+    let next = up ? now / 10 * 10 + 10 : (now + 9) / 10 * 10 - 10;
+    if up && next > 250 {
+      next = round ? 100 : now;
     }
-    if Equals(key, "enemy_scaling_health") && enemies > 0 {
-      return enemies == 1 ? "0.3" : (enemies == 2 ? "0.6" : "1.0");
-    }
-    return "";
+    return next <= 100 ? "off" : s"\((next - 100) / 100).\((next - 100) % 100)";
   }
 
   public static func TandemNative_SetSetting(key: String, value: String) -> Bool {
@@ -735,58 +719,70 @@ public class TandemVmTestCoopSettings {
     TandemVmSetStr("setting:party_hud", "on");
   }
 
-  // Untouched, the page reads Normal, each row its recommended value; its
-  // rows and Back fit the screen (8 at most).
+  // Untouched, each row its recommended value; its rows and Back fit the
+  // screen (8 at most).
   public static func TestHostsPage() -> Void {
     TandemVmTestCoopSettings.Defaults();
     let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
     menu.Build(0, false);
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Difficulty: normal Enemies: tougher Stealth: harder Weaker Vs: helped Friendly fire: off Friends may join: any time Menu-Screen Menu-Back", "the host's rows, then Name and screen");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Enemy health: x1.6 Detection: x1.2 Level gap: 8 Friendly fire: off Friends may join: any time Menu-Screen Menu-Back", "the host's rows, then Name and screen");
     TandemVmAssert(ArraySize(menu.items) <= 8, "the page fits the screen");
-    TandemVmEqualStr(TandemSettings.Note("difficulty", false), "Recommended", "normal is recommended");
+    TandemVmEqualStr(TandemSettings.Note("enemy_scaling_health", false), "Recommended", "as 0.4.0 had it");
+    TandemVmAssert(StrBeginsWith(TandemSettings.About("enemy_scaling_health"), "x1.6 with two players, x2.2 with three."), "what it means now");
+    TandemVmAssert(StrBeginsWith(TandemSettings.About("stealth_scaling"), "x1.2 with two players, x1.4 with three."), "and how fast they notice");
+    TandemVmEqualStr(TandemSettings.OnTopLine("Hard"), "With more players, these multiply your game's difficulty (Hard)", "what they multiply");
+    TandemVmEqualStr(TandemSettings.OnTopLine(""), "With more players, these multiply your game's difficulty", "no game loaded: not named");
     menu.page = TandemCoopPage.Screen;
     menu.Build(0, false);
     TandemVmEqualStr(VmCoopMenu.Keys(menu), " Name: Judy Notices: all Markers: on Names: near Party list: on Menu-Back", "one's own");
     TandemVmEqualInt(EnumInt(menu.Up()), 5, "Back: the settings page");
   }
 
-  // A player from 0.4.0: opening the pages writes nothing, and what they had
-  // set by hand reads "custom", still theirs.
+  // A player from 0.4.0: opening the pages writes nothing, and each value of
+  // theirs shows as it is, between two steps too, until they step it.
   public static func TestOldSettingsKept() -> Void {
     TandemVmTestCoopSettings.Defaults();
-    TandemVmSetStr("setting:enemy_scaling_health", "1.40");
+    TandemVmSetStr("setting:enemy_scaling_health", "0.65");
     TandemVmSetStr("setting:level_gap", "10");
     let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
     menu.Build(0, false);
     menu.page = TandemCoopPage.Screen;
     menu.Build(0, false);
     TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 0, "nothing written");
-    TandemVmEqualStr(TandemSettings.Label("difficulty"), "Difficulty: custom", "a mix");
-    TandemVmEqualStr(TandemSettings.Label("enemies"), "Enemies: custom", "their health");
-    TandemVmEqualStr(TandemSettings.Label("level_gap"), "Weaker Vs: custom", "their gap");
+    TandemVmEqualStr(TandemSettings.Label("enemy_scaling_health"), "Enemy health: x1.65", "their health");
+    TandemVmEqualStr(TandemSettings.Label("level_gap"), "Level gap: 10", "their gap");
     TandemVmAssert(TandemSettings.Set("stealth_scaling", "off"), "another row changed");
     TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 1, "that one alone");
-    TandemVmEqualStr(TandemVmGetStr("setting:enemy_scaling_health"), "1.40", "theirs stays");
+    TandemVmEqualStr(TandemVmGetStr("setting:enemy_scaling_health"), "0.65", "theirs stays");
     TandemVmEqualStr(TandemVmGetStr("setting:level_gap"), "10", "and theirs");
+    // Enemy scaling off in 0.4.0: x1.0, its health kept.
+    TandemVmSetStr("setting:enemy_scaling", "off");
+    TandemVmEqualStr(TandemSettings.Label("enemy_scaling_health"), "Enemy health: x1.0", "off is as in solo");
+    TandemVmEqualStr(TandemVmGetStr("setting:enemy_scaling_health"), "0.65", "kept");
   }
 
-  // A step of Difficulty sets its three rows; one of them changed makes it
-  // the player's own mix, from which it goes back to the recommended one.
-  public static func TestDifficulty() -> Void {
+  // Enemy health a tenth at a time; x1.0 turns enemy_scaling off, any other
+  // on. The ends hold with left and right, a click goes round.
+  public static func TestSteps() -> Void {
     TandemVmTestCoopSettings.Defaults();
-    TandemVmEqualStr(TandemSettings.Next("difficulty"), "hard", "after normal");
-    TandemVmAssert(TandemSettings.Set("difficulty", "hard"), "taken");
-    TandemVmEqualStr(TandemSettings.Label("enemies"), "Enemies: much tougher", "the enemies follow");
-    TandemVmEqualStr(TandemSettings.Label("level_gap"), "Weaker Vs: helped a bit", "the levels too");
-    TandemVmEqualStr(TandemVmGetStr("setting:friendly_fire"), "off", "friendly fire is its own row");
-    TandemVmEqualStr(TandemSettings.Note("difficulty", false), "Recommended: normal", "what is recommended");
-    TandemVmAssert(TandemSettings.Set("enemies", "solo"), "one row changed");
-    TandemVmEqualStr(TandemSettings.Label("difficulty"), "Difficulty: custom", "the player's own mix");
-    TandemVmEqualStr(TandemSettings.Next("difficulty"), "normal", "back to the recommended one");
-    TandemVmAssert(!TandemSettings.Set("difficulty", "loud"), "no such step");
-    TandemVmSetStr("setting:enemy_scaling", "on");
-    TandemVmSetStr("setting:enemy_scaling_health", "2.00");
-    TandemVmEqualStr(TandemSettings.Label("enemies"), "Enemies: custom", "tandem.ini edited by hand");
+    TandemSettings.Set("enemy_scaling_health", TandemSettings.Step("enemy_scaling_health", true, false));
+    TandemVmEqualStr(TandemSettings.Label("enemy_scaling_health"), "Enemy health: x1.7", "a tenth up");
+    TandemVmEqualStr(TandemSettings.Note("enemy_scaling_health", false), "Recommended: x1.6", "which is recommended");
+    TandemSettings.Set("enemy_scaling_health", "off");
+    TandemVmEqualStr(TandemVmGetStr("setting:enemy_scaling"), "off", "x1.0: off");
+    TandemVmEqualStr(TandemSettings.Label("enemy_scaling_health"), "Enemy health: x1.0", "shown so");
+    TandemVmEqualStr(TandemSettings.Step("enemy_scaling_health", false, false), "off", "no lower");
+    TandemSettings.Set("enemy_scaling_health", TandemSettings.Step("enemy_scaling_health", true, true));
+    TandemVmEqualStr(TandemVmGetStr("setting:enemy_scaling"), "on", "on again");
+    TandemVmEqualStr(TandemSettings.Label("enemy_scaling_health"), "Enemy health: x1.1", "from x1.0");
+    TandemSettings.Set("stealth_scaling", TandemSettings.Step("stealth_scaling", true, false));
+    TandemVmEqualStr(TandemSettings.Label("stealth_scaling"), "Detection: x1.0", "its other value");
+    TandemVmEqualStr(TandemSettings.Step("level_gap", true, false), "12", "the gap up");
+    TandemVmEqualStr(TandemSettings.Step("level_gap", false, false), "5", "and down");
+    TandemVmSetStr("setting:level_gap", "off");
+    TandemVmEqualStr(TandemSettings.Label("level_gap"), "Level gap: no limit", "none");
+    TandemVmEqualStr(TandemSettings.Step("level_gap", true, false), "off", "the last holds");
+    TandemVmEqualStr(TandemSettings.Step("level_gap", true, true), "5", "a click goes round");
   }
 
   // A guest in a session: its own rows alone, the host's rules in one line,
@@ -799,9 +795,9 @@ public class TandemVmTestCoopSettings {
     let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, true);
     menu.Build(0, true);
     TandemVmEqualStr(VmCoopMenu.Keys(menu), " Name: Judy Notices: all Markers: on Names: near Party list: on Menu-Back", "its own rows");
-    TandemVmAssert(!TandemSettings.Set("difficulty", "hard"), "the host's rule");
-    TandemVmAssert(!TandemSettings.Set("enemies", "solo"), "the host's too");
+    TandemVmAssert(!TandemSettings.Set("enemy_scaling_health", "1.00"), "the host's rule");
+    TandemVmAssert(!TandemSettings.Set("stealth_scaling", "off"), "the host's too");
     TandemVmAssert(StrBeginsWith(TandemSettings.HostRulesLine(true), "Host's rules: "), "the host's in one line");
-    TandemVmAssert(StrContains(TandemSettings.HostRulesLine(true), "friendly fire off"), "friendly fire said");
+    TandemVmAssert(StrContains(TandemSettings.HostRulesLine(true), "detection x1.2, level gap 8, friendly fire off"), "each as a number");
   }
 }
