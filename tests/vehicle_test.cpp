@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <vector>
 
 using namespace tandem;
 
@@ -63,10 +64,18 @@ TEST_CASE("a copy follows a correction at under 1 g, and is put back only metres
   std::uint32_t seq = 0;
   float x = 0.f;
   std::uint64_t t = 1'000'000;
+  // Drawn 100 ms behind: the states up to 100 ms past the moment drawn are
+  // heard, as a link has them (a track keeps the newest kMaxSamples).
+  std::vector<proto::VehicleState> states;
+  std::size_t heard = 0;
   const auto send = [&](float speed, std::uint64_t step) {
-    track.Push(At(++seq, t, x, 15.f));
+    states.push_back(At(++seq, t, x, 15.f));
     x += speed * static_cast<float>(step) / 1e6f;
     t += step;
+  };
+  const auto hear = [&](std::uint64_t us) {
+    while (heard < states.size() && states[heard].timeUs <= us + 100'000)
+      track.Push(states[heard++]);
   };
   for (int i = 0; i < 30; ++i)
     send(15.f, 33'000);
@@ -76,6 +85,7 @@ TEST_CASE("a copy follows a correction at under 1 g, and is put back only metres
   float lastV = 15.f, worst = 0.f, farthest = 0.f;
   bool first = true;
   for (std::uint64_t us = 1'200'000; us < t - 100'000; us += 16'000) {
+    hear(us);
     const auto view = track.At(us);
     REQUIRE(view.valid);
     if (!first)
@@ -97,34 +107,44 @@ TEST_CASE("a copy follows a correction at under 1 g, and is put back only metres
 TEST_CASE("a copy moves no faster than our world: a short world step, a world paused") {
   using Track = sync::VehicleTrack;
   Track track;
-  // 15 m/s, states every 33 ms, drawn every 16 ms.
+  // 15 m/s, states every 33 ms, drawn every 16 ms 100 ms behind (the states
+  // up to 100 ms past the moment drawn heard; a track keeps kMaxSamples).
   std::uint64_t t = 1'000'000;
+  std::vector<proto::VehicleState> states;
   for (std::uint32_t seq = 1; seq <= 150; ++seq, t += 33'000)
-    track.Push(At(seq, t, 15.f * static_cast<float>(t - 1'000'000) / 1e6f, 15.f));
+    states.push_back(At(seq, t, 15.f * static_cast<float>(t - 1'000'000) / 1e6f, 15.f));
+  std::size_t heard = 0;
+  const auto at = [&](std::uint64_t us, float step) {
+    while (heard < states.size() && states[heard].timeUs <= us + 100'000)
+      track.Push(states[heard++]);
+    return track.At(us, step);
+  };
   std::uint64_t us = 1'100'000;
   for (; us < 1'500'000; us += 16'000)
-    track.At(us);
+    at(us, 0.016f);
   // A frame 377 ms long in real time whose world moved 33 ms: the copy goes
-  // 33 ms on at 15 m/s, not the 0.1 s a frame may move, nor 377 ms.
-  const float before = track.At(us).position.x;
+  // 33 ms on at 15 m/s (and its slack), not the 0.1 s a frame may move, nor
+  // 377 ms.
+  const float before = at(us, 0.016f).position.x;
   us += 377'000;
-  const auto hitch = track.At(us, 0.033f);
-  CHECK(hitch.position.x - before == doctest::Approx(15.f * 0.033f).epsilon(0.05));
+  const auto hitch = at(us, 0.033f);
+  CHECK(hitch.position.x - before ==
+        doctest::Approx(15.f * Track::kWorldSlack * 0.033f).epsilon(0.05));
   CHECK(hitch.velocity.x == doctest::Approx(15.f).epsilon(0.02)); // no change of speed
   // Paused (a world step of 0): it stays.
   us += 16'000;
-  const auto paused = track.At(us, 0.f);
+  const auto paused = at(us, 0.f);
   CHECK(paused.position.x == hitch.position.x);
   // Then it catches up on the states at under 1 g, forward.
   float lastV = paused.velocity.x, worst = 0.f;
   for (us += 16'000; us < t - 100'000; us += 16'000) {
-    const auto view = track.At(us, 0.016f);
+    const auto view = at(us, 0.016f);
     worst = std::max(worst, std::abs(view.velocity.x - lastV) / 0.016f);
     CHECK(view.velocity.x > 13.f); // caught up going on, never held back
     lastV = view.velocity.x;
   }
   CHECK(worst < Track::kCorrectAccel + 0.5f);
-  CHECK(track.At(us, 0.016f).position.x ==
+  CHECK(at(us, 0.016f).position.x ==
         doctest::Approx(track.ReferenceAt(us).position.x).epsilon(0.001));
 }
 
