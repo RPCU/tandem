@@ -89,6 +89,11 @@ void NoteTarget(float x, float y, float z, char by);
 // frame"), as measured in game against a vanilla passenger.
 constexpr bool kRideEarly = false;
 std::atomic_bool g_early{kRideEarly};
+// The engine frame (Runtime::EngineFrame) the early move noted its moment
+// in; the script's tick counts a tick that came in another one (the moment
+// then advanced twice in a frame): the camera watch's line.
+std::atomic<std::uint64_t> g_notedEngineFrame{0};
+std::atomic<std::uint64_t> g_frameSplits{0};
 std::mutex g_lock;
 struct Ask {
   RED4ext::WeakHandle<RED4ext::ent::Entity> car;
@@ -151,6 +156,11 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     counted(&Counts::paused);
     return;
   }
+  // This frame's moment, noted here first (Runtime::NoteFrame: once per
+  // engine frame), so the script's tick later in this frame draws the same
+  // moment and does not advance it again.
+  Runtime::Get().NoteFrame(step);
+  g_notedEngineFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
   const auto view = Runtime::Get().VehicleOf(ask.owner);
   if (!view.valid) {
     counted(&Counts::noView);
@@ -632,9 +642,10 @@ std::string RideEarlyReport() {
   std::scoped_lock lock(g_lock);
   const auto &c = g_counts;
   return std::format("ride early: {}, {} moved, skipped: {} not asked the tick before, {} gone, "
-                     "{} physics not ready, {} not held, {} paused, {} no view, {} refused",
+                     "{} physics not ready, {} not held, {} paused, {} no view, {} refused; "
+                     "script ticks in another engine frame than its moment {}",
                      g_early.load() ? "on" : "off", c.moved, c.stale, c.gone, c.notReady, c.notHeld,
-                     c.paused, c.noView, c.refused);
+                     c.paused, c.noView, c.refused, g_frameSplits.load());
 }
 
 bool WatchRideCamera(bool on) {
@@ -650,7 +661,13 @@ bool WatchRideCamera(bool on) {
 
 void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car) {
   g_scriptTicks.fetch_add(1, std::memory_order_relaxed);
+
   std::scoped_lock lock(g_lock);
+  // The early move noted this frame's moment in PreBuckets: the tick must be
+  // in the same engine frame.
+  if (g_movedHash && g_movedFrame == g_frame.load() &&
+      g_notedEngineFrame.load(std::memory_order_relaxed) != Runtime::Get().EngineFrame())
+    g_frameSplits.fetch_add(1, std::memory_order_relaxed);
   const auto hash = HashOf(car.instance);
   g_watchedHash = hash;
   if (hash == g_watchHash)

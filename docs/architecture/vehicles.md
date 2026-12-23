@@ -280,7 +280,11 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   update of ours (`[U]/TandemRideFrame/EarlyMove`, registered by our game
   system `TandemRideFrame` through the engine's registrar, hash
   4259268103); MoveBody then skips its move of that car
-  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. Its riders
+  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. It notes the frame's
+  moment first (`Runtime::NoteFrame`, once per engine frame), so the
+  script's tick later in the frame draws the same moment and does not
+  advance it again (`vehicle ride early` counts a tick in another engine
+  frame than the move's moment). Its riders
   (mounted), wheels, lamps, sound and marker are the engine's, placed after
   it. A car not asked in the tick just before (left, deleted, released,
   a tick skipped), not attached, whose physics are not ready, with a
