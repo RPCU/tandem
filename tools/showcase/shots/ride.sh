@@ -1,4 +1,4 @@
-# Shot 2 (4.5 s kept): Nova drives its car along Kabuki's east road, Rook rides beside it; filmed from Rook's eyes, turned towards Nova at the wheel
+# Shot 2 (4 s kept): Nova's car drives itself along Kabuki's east road, Rook rides beside it; filmed from Rook's eyes, turned towards Nova at the wheel
 # shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
 # shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
@@ -12,27 +12,26 @@ pcmd vehicle ride
 expect_partner "vehicle ride: in player 1's car, seat seat_front_right" 10
 pause 3 # settle: the seat's entry animation over
 # Rook's head turned left, to the driver (the pad's right stick, held
-# briefly; tune its strength on the day: about 60 degrees).
+# briefly: about 60 degrees; take 1's -0.55 for 0.5 s turned it about 25).
 turn=$(
   pilot_file turn <<P
 limit 20
-stick right ${SHOWCASE_TURN:--0.55} 0 0.5
+stick right ${SHOWCASE_TURN:--0.9} 0 0.75
 wait 12
 P
 )
-# Nova drives ahead along the road, 40, 90, 150 m (forward of the fixture's
-# yaw: check on the day that it is the road's way), at city pace.
-read -r ax ay _ <<<"$(offset "$place" 40 0)"
-read -r bx by _ <<<"$(offset "$place" 90 0)"
-read -r cx cy _ <<<"$(offset "$place" 150 0)"
+# Nova's car drives itself along the road (patch 2.3's AutoDrive, the
+# pilot's act autodrive): on an instance the pilot plays keys, and the
+# pad's drive needs a trigger's travel (take 1: "the right trigger did not
+# move the car").
 drive=$(
   pilot_file drive <<P
-limit 90
+limit 60
 needs veh == 1
-calibrate steer
-drive $ax $ay speed 9
-drive $bx $by speed 12
-drive $cx $cy speed 12
+act autodrive on
+until auto == 1 timeout 5
+wait 12
+optional act autodrive off
 P
 )
 pilot_bg partner "$turn"
