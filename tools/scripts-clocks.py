@@ -21,9 +21,23 @@ Found: a field or parameter set from both clocks, and an operator (< > <=
 >= == != + -) between a real time and a world time. A line that means it
 says why in a `// clocks: WHY` comment on it or the line above.
 
+Also found: a step taken from a difference of two Float times. Both clocks
+are floats: past 65 536 s (a save's world time soon is) one moves by 1/128
+s, past 262 144 s by 1/32 s, as much as a frame, so a frame's step read
+from them is 0 or twice its own and a velocity made from it as wrong
+(time.md, "Timers"). A difference of two times is refused when it divides
+or multiplies (a speed, a step), when it is compared with a timer under
+SHORT, or when the time subtracted is set to the time it is subtracted
+from in the same block (`dt = now - m_last; m_last = now`: a frame's
+step). The exact clocks are doubles (TandemClock.WorldSeconds,
+RealSeconds; a step TandemClock.Between): not followed, not found. A line
+that means it says why in a `// steps: WHY` comment on it or the line
+above.
+
 Usage: tools/scripts-clocks.py [DIR]   (exit 1 on a finding)
 """
 
+import functools
 import re
 import sys
 from pathlib import Path
@@ -61,6 +75,7 @@ def tokens(text):
     return out
 
 
+@functools.lru_cache(maxsize=None)
 def rel(path):
     try:
         return path.relative_to(ROOT)
@@ -626,6 +641,8 @@ def findings(root):
             out.append(f"{rel(g.path)}:{g.start}: {g.cls}.{g.name}'s {g.params[i][0]} given both clocks ({sites})")
     for where, text in clocks.mixes():
         out.append(f"{where}: {text}")
+    for where, text in clocks.steps():
+        out.append(f"{where}: {text} (TandemClock.Between of WorldSeconds or RealSeconds, or `// steps: WHY`)")
     return out
 
 
@@ -654,16 +671,44 @@ public class TandemStoryWorld {
     return since;
   }
 }
+public class TandemWalk {
+  private let m_game: GameInstance;
+  private let m_last: Float;
+  private let m_lastAt: Vector4;
+  private let m_throttle: Float;
+  private let m_exact: Double;
+  public func Tick(at: Vector4) -> Void {
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
+    let dt = now - this.m_last;
+    this.m_last = now;
+    let speed = Vector4.Distance(at, this.m_lastAt) / dt;
+    if now - this.m_throttle < 0.0333 {
+      return;
+    }
+    if now - this.m_throttle >= 5.0 {
+      this.m_throttle = now;
+    }
+    let exact = TandemClock.WorldSeconds(this.m_game);
+    let step = TandemClock.Between(this.m_exact, exact);
+    this.m_exact = exact;
+    let fine = Vector4.Distance(at, this.m_lastAt) / step;
+  }
+}
 """
 
 
 def self_test(scratch):
-    """StoryWorld's mix of 2026-12-05 is found, an excused line is not."""
+    """StoryWorld's mix of 2026-12-05 is found, an excused line is not;
+    a frame's step, a speed and a short timer from a Float clock are, an
+    exact step and a timer of seconds are not."""
     folder = scratch / "scripts-clocks-self-test"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "Story.reds").write_text(SELF_TEST)
     found = findings(folder)
-    ok = any("now < this . m_strandAt" in f and "world time < real time" in f for f in found) and not any("since" in f for f in found)
+    ok = any("now < this . m_strandAt" in f and "world time < real time" in f for f in found) and not any("let since" in f for f in found)
+    steps = [f for f in found if "time difference" in f]
+    want = ["let dt = now - this . m_last: world time difference since the last tick", "/ dt: dt (a Float time difference) in a step", "against 0.0333 s"]
+    ok = ok and all(any(w in f for f in steps) for w in want) and len(steps) == len(want)
     if not ok:
         print("scripts-clocks: the self-test's mix is not found:", *found, sep="\n  ", file=sys.stderr)
     return ok

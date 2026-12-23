@@ -70,6 +70,7 @@ public class TandemWorld {
     let weather = TandemWorld.Weather(this.m_game);
     // Game time runs ~8 times faster than real time: a jump is a clock
     // that moved much more (or less) than that since the last sample.
+    // steps: game minutes expected, against a jump of 300 s
     let expected = this.m_sentTime + Cast<Int32>((now - this.m_sentAt) * 8.0);
     let jumped = AbsF(Cast<Float>(time - expected)) > 300.0;
     let changed = NotEquals(weather, this.m_sentWeather);
@@ -144,6 +145,7 @@ public class TandemWorld {
     }
     // Ours left the host's long after we set it, and the host's did not
     // change (its words repeat it unchanged every 10 s).
+    // steps: a weather's blend of seconds
     let follow = TandemNative.FollowHostWeather(NotEquals(weather, this.m_hostWeather), this.m_weatherSet, now - this.m_weatherSetAt);
     if follow == 0 {
       return; // still blending into the host's

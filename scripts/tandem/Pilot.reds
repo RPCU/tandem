@@ -41,7 +41,9 @@ public class TandemPilot {
   private let m_followAttacker: Bool;
   // V's speed, from its last two positions.
   private let m_lastAt: Vector4;
-  private let m_lastTime: Float;
+  // Exact (TandemClock.RealSeconds): the speed is a step over it.
+  private let m_lastTime: Double;
+  private let m_haveLast: Bool;
   private let m_speed: Float;
   // The world's clock when it last stood still (a loading screen): NPCs are
   // not listed for 2 s after it.
@@ -190,6 +192,7 @@ public class TandemPilot {
       this.m_lookNext = now + 0.2;
       this.Look(player, 0.3);
     }
+    // steps: the pilot's state line, 20 a second (16 past 262 144 s)
     if now - this.m_stateAt >= 0.05 {
       this.WriteState(now);
     }
@@ -213,11 +216,14 @@ public class TandemPilot {
     let defs = GetAllBlackboardDefs();
     let boards = GameInstance.GetBlackboardSystem(this.m_game);
     let at = player.GetWorldPosition();
-    if this.m_lastTime > 0.0 && now - this.m_lastTime > 0.02 {
-      this.m_speed = Vector4.Distance(at, this.m_lastAt) / (now - this.m_lastTime);
+    let exact = TandemClock.RealSeconds(this.m_game);
+    let step = TandemClock.Between(this.m_lastTime, exact);
+    if this.m_haveLast && step > 0.02 {
+      this.m_speed = Vector4.Distance(at, this.m_lastAt) / step;
     }
     this.m_lastAt = at;
-    this.m_lastTime = now;
+    this.m_lastTime = exact;
+    this.m_haveLast = true;
     this.m_stateAt = now;
     this.m_seq += 1;
 

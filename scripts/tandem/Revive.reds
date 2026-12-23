@@ -121,6 +121,9 @@ public class TandemRevive {
   // second: a revive in a moving car waits for it to stop.
   private let m_speed: Float;
   private let m_speedAt: Float;
+  // The same exact: a speed is a step over it (a float clock moves by 1/32 s
+  // past 262 144 s, an eighth of the quarter second it is measured over).
+  private let m_speedExact: Double;
   private let m_speedFrom: Vector4;
   // A revive done while our car moved: whose, since when (it waits).
   private let m_waiting: Uint32;
@@ -185,6 +188,7 @@ public class TandemRevive {
   private let m_moveFrom: array<Vector4>;
   private let m_moveSpeeds: array<Float>;
   private let m_lastMove: Float;
+  private let m_lastMoveExact: Double;
 
   // ---- reviving someone ----
   private let m_listening: Bool;
@@ -766,6 +770,7 @@ public class TandemRevive {
         car.ForceBrakesUntilStoppedOrFor(20.0);
       }
     }
+    // steps: the pause's length shifts float times (m_reviverAt) on the same clock
     let dt = this.m_downTickAt > 0.0 ? MaxF(this.m_now - this.m_downTickAt, 0.0) : 0.0;
     this.m_downTickAt = this.m_now;
     if this.m_reviver != 0u && this.m_bar == 2 {
@@ -1682,13 +1687,17 @@ public class TandemRevive {
   private func Track(player: ref<PlayerPuppet>, others: array<Uint32>) -> Void {
     if TandemReviveRules.SpeedDue(this.m_now, this.m_speedAt) {
       let here = player.GetWorldPosition();
-      let dt = this.m_now - this.m_speedAt;
+      let exact = TandemClock.RealSeconds(this.m_game);
+      let dt = TandemClock.Between(this.m_speedExact, exact);
+      this.m_speedExact = exact;
       this.m_speed = TandemReviveRules.Speed(Vector4.Distance(here, this.m_speedFrom), dt, this.m_speedAt > 0.0, true);
       this.m_speedFrom = here;
       this.m_speedAt = this.m_now;
     }
     if TandemReviveRules.SpeedDue(this.m_now, this.m_lastMove) {
-      let dt = this.m_now - this.m_lastMove;
+      let exact = TandemClock.RealSeconds(this.m_game);
+      let dt = TandemClock.Between(this.m_lastMoveExact, exact);
+      this.m_lastMoveExact = exact;
       this.m_lastMove = this.m_now;
       for p in others {
         let at = TandemNative.RemotePosition(p);

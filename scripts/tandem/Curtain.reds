@@ -35,6 +35,8 @@ public class TandemCurtain {
   private let m_openSpeed: Float;
   private let m_closedSince: Float;
   private let m_last: Float;
+  private let m_lastExact: Double;
+  private let m_lastRead: Bool;
   private let m_running: Bool;
   // Which chain of frames is ours (Run starts one anew when it stopped).
   private let m_chain: Int32;
@@ -179,6 +181,8 @@ public class TandemCurtain {
     if !this.m_running {
       this.m_running = true;
       this.m_last = now;
+      this.m_lastExact = TandemClock.RealSeconds(this.m_game);
+      this.m_lastRead = true;
       this.m_chain += 1;
       this.Schedule();
     }
@@ -197,8 +201,12 @@ public class TandemCurtain {
       return;
     }
     let now = TandemClock.Real(this.m_game);
-    let step = ClampF(now - this.m_last, 0.0, 0.1);
+    // The fade's step, exact (a float clock moves by 1/128 s past 65 536 s).
+    let exact = TandemClock.RealSeconds(this.m_game);
+    let step = this.m_lastRead ? ClampF(TandemClock.Between(this.m_lastExact, exact), 0.0, 0.1) : 0.0;
     this.m_last = now;
+    this.m_lastExact = exact;
+    this.m_lastRead = true;
     if this.m_openAt > 0.0 && now >= this.m_openAt {
       this.m_openAt = 0.0;
       this.m_target = 0.0;

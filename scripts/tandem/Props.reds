@@ -51,7 +51,9 @@ public class TandemPropMotion {
   public let settle: Vector4;
   public let settleAt: Float;
   public let startAt: Float;
-  public let readAt: Float;
+  // When it was read last, exact (TandemClock.RealSeconds): its velocity is
+  // a step over it.
+  public let readAt: Double;
   // Another V's push given it, no state of it told since: its pusher waits
   // for our word (a refusal if it goes first: props::AnswerPush).
   public let pusher: Uint32;
@@ -76,6 +78,8 @@ public class TandemPropKick {
   public let body: ref<PhysicalBodyInterface>;
   public let from: Transform;
   public let at: Float;
+  // The same, exact: its push's speed is a step over it.
+  public let atExact: Double;
   public let ours: Bool;
   public let told: Bool;
   public let toldAt: Float;
@@ -723,7 +727,7 @@ public class TandemPropSync extends ScriptableSystem {
     motion.settle = pose.position;
     motion.settleAt = now;
     motion.startAt = now;
-    motion.readAt = now;
+    motion.readAt = TandemClock.RealSeconds(this.GetGameInstance());
     ArrayPush(this.m_moving, motion);
     this.m_followed += 1;
     this.LogSome(s"props: \(TandemNative.EntityHex(entity)) part \(part) moves here: ours to say");
@@ -741,6 +745,7 @@ public class TandemPropSync extends ScriptableSystem {
     kick.body = body;
     kick.from = body.GetTransform();
     kick.at = now;
+    kick.atExact = TandemClock.RealSeconds(this.GetGameInstance());
     kick.ours = ours;
     ArrayPush(this.m_kicks, kick);
   }
@@ -986,7 +991,10 @@ public class TandemPropSync extends ScriptableSystem {
   // One of ours, read this tick: told moving (on a round) or at rest. True:
   // it still moves.
   private func FollowOne(motion: ref<TandemPropMotion>, pose: Transform, now: Float, round: Bool) -> Bool {
-    let dt = now - motion.readAt;
+    // Exact: a float clock moves by 1/128 s past 65 536 s, as much as a
+    // frame, and the velocity told would be 0 or twice its own.
+    let exact = TandemClock.RealSeconds(this.GetGameInstance());
+    let dt = TandemClock.Between(motion.readAt, exact);
     let velocity = Vector4(0.0, 0.0, 0.0, 0.0);
     if dt > 0.0 {
       velocity = (pose.position - motion.last) / dt;
@@ -994,7 +1002,7 @@ public class TandemPropSync extends ScriptableSystem {
     let turned = motion.lastTurn;
     motion.last = pose.position;
     motion.lastTurn = pose.orientation;
-    motion.readAt = now;
+    motion.readAt = exact;
     if Vector4.Distance(pose.position, motion.still) > TandemPropSync.RestMove() {
       motion.still = pose.position;
       motion.stillAt = now;
@@ -1288,8 +1296,9 @@ public class TandemPropSync extends ScriptableSystem {
       if TandemPropSync.Gone(kick.entity, kick.part, pose) {
         step = 3;
       }
-      if step == 1 && now > kick.at {
-        let velocity = (pose.position - kick.from.position) / (now - kick.at);
+      let since = TandemClock.Between(kick.atExact, TandemClock.RealSeconds(this.GetGameInstance()));
+      if step == 1 && since > 0.0 {
+        let velocity = (pose.position - kick.from.position) / since;
         TandemObjects.PropPushed(kick.entity, kick.part, kick.from.position, velocity);
         kick.told = true;
         kick.toldAt = now;

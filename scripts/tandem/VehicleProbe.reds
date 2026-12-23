@@ -12,7 +12,9 @@ public class TandemVehicleProbe {
   private let m_game: GameInstance;
   private let m_id: EntityID;
   private let m_center: Vector4;
-  private let m_start: Float;
+  // Exact (TandemClock.WorldSeconds): the car's spot on its circle is read
+  // from the time since; m_lastLog in seconds since it.
+  private let m_start: Double;
   private let m_lastLog: Float;
   private let m_last: Vector4;
   private let m_haveLast: Bool;
@@ -48,8 +50,8 @@ public class TandemVehicleProbe {
     spec.active = true;
     ArrayPush(spec.tags, n"Tandem.Probe");
     this.m_id = TandemEntities.Create(spec);
-    this.m_start = this.Now();
-    this.m_lastLog = this.m_start;
+    this.m_start = TandemClock.WorldSeconds(this.m_game);
+    this.m_lastLog = 0.0;
     TandemNative.Log(s"vehicle probe: \(record) spawning (\(EntityID.IsDefined(this.m_id))), path \(path)");
   }
 
@@ -86,7 +88,7 @@ public class TandemVehicleProbe {
     if !IsDefined(vehicle) {
       return;
     }
-    let t = this.Now() - this.m_start;
+    let t = TandemClock.Between(this.m_start, TandemClock.WorldSeconds(this.m_game));
     let step = t - this.m_prev;
     if this.m_haveLast && step <= 0.0 {
       return;
@@ -121,8 +123,8 @@ public class TandemVehicleProbe {
     this.m_last = target;
     this.m_haveLast = true;
     this.m_frames += 1;
-    if t - (this.m_lastLog - this.m_start) > 2.0 {
-      this.m_lastLog = this.Now();
+    if t - this.m_lastLog > 2.0 {
+      this.m_lastLog = t;
       let at = vehicle.GetWorldPosition();
       let speed = this.m_speedSum / Cast<Float>(Max(this.m_frames, 1));
       TandemNative.Log(s"vehicle probe: \(this.m_frames) frames, path \(this.m_path) (moved by the engine \(moved), held \(TandemWheels.Held(vehicle))), drift between frames up to \(this.m_maxError) m, at (\(at.X), \(at.Y), \(at.Z)), speed \(Vector4.Length(vehicle.GetLinearVelocity())) m/s (mean \(speed), asked \(Equals(this.m_path, "still") ? 0.0 : TandemVehicleProbe.Speed()))");
