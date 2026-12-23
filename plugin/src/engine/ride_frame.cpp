@@ -110,16 +110,8 @@ Ask g_ask;                    // under g_lock
 std::uint64_t g_movedHash{};  // under g_lock: the car moved early, when, and where to
 std::uint64_t g_movedFrame{}; // the engine frame (Runtime::EngineFrame) it was moved in
 float g_movedX{}, g_movedY{}, g_movedZ{};
-// Under g_lock: where the asked car was last sent, by the early move or by
-// the script's MoveBody (CountScriptMove): a view farther from it than a
-// snap (moves::kSnap) is a jump the early move does not carry, and a
-// takeover starts from it. MoveBody's moves of the car the early move last
-// sent count while it is not asked too: kept only for the asked one, a
-// re-entry took the car over from where the early move left it at the
-// exit, 4.16 m back on a car that rolled on meanwhile (take 92, 2026-12-23).
-std::uint64_t g_lastHash{};
-float g_lastX{}, g_lastY{}, g_lastZ{};
-float g_lastQ[4]{0.f, 0.f, 0.f, 1.f}; // its orientation (i, j, k, r)
+// Under g_lock: where the ride's car was last sent (moves::LastSent).
+moves::LastSent g_sent;
 // Under g_lock: the view the early move drew the frame before (its raw
 // view, not its target), and the catch-up after a takeover from MoveBody
 // (moves::CatchUp: MoveBody's move is drawn a frame later than ours).
@@ -326,10 +318,10 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     // 100 m/s puts the car there at rest, V with it through the mount):
     // beyond a snap from where the car was last sent, or nowhere known, the
     // frame is MoveBody's, whose teleport and RideTeleportAllowed rule apply.
-    const float dx = to[0] - g_lastX, dy = to[1] - g_lastY, dz = to[2] - g_lastZ;
-    if (g_lastHash != ask.carHash || dx * dx + dy * dy + dz * dz > moves::kSnap * moves::kSnap) {
+    const float dx = to[0] - g_sent.at[0], dy = to[1] - g_sent.at[1], dz = to[2] - g_sent.at[2];
+    if (!g_sent.Knows(ask.carHash) || dx * dx + dy * dy + dz * dz > moves::kSnap * moves::kSnap) {
       jumped = true; // (declined below, outside the lock)
-      if (g_lastHash == ask.carHash)
+      if (g_sent.Knows(ask.carHash))
         jumpM = std::sqrt(dx * dx + dy * dy + dz * dz);
     } else {
       const bool last = movedLast(ask.carHash);
@@ -337,9 +329,9 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
       if (lag > 0.f) {
         // From the view drawn the frame before, or at a takeover from
         // MoveBody's last target (where the car is going this frame).
-        const float from[3]{last ? g_prevX : g_lastX, last ? g_prevY : g_lastY,
-                            last ? g_prevZ : g_lastZ};
-        const float *fromQ = last ? g_prevQ : g_lastQ;
+        const float from[3]{last ? g_prevX : g_sent.at[0], last ? g_prevY : g_sent.at[1],
+                            last ? g_prevZ : g_sent.at[2]};
+        const float *fromQ = last ? g_prevQ : g_sent.q;
         for (int i = 0; i < 3; ++i)
           to[i] = moves::Behind(to[i], from[i], lag);
         // The orientation the same share back (nlerp, the shorter way).
@@ -398,11 +390,7 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     g_movedX = to[0];
     g_movedY = to[1];
     g_movedZ = to[2];
-    g_lastHash = ask.carHash;
-    g_lastX = to[0];
-    g_lastY = to[1];
-    g_lastZ = to[2];
-    std::copy(std::begin(toQ), std::end(toQ), std::begin(g_lastQ));
+    g_sent.Early(ask.carHash, to, toQ);
   }
   if (takeover && takeovers <= 10)
     log::Info("ride early: engine frame {}: the car taken over from MoveBody, a frame behind, "
@@ -906,7 +894,7 @@ void ForgetRideCars() {
   g_watchHash = 0;
   g_watchedHash = 0;
   g_movedHash = 0;
-  g_lastHash = 0;
+  g_sent = {};
   g_catchUp = {};
 }
 
@@ -1005,16 +993,8 @@ void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z,
   const auto hash = HashOf(car);
   {
     std::scoped_lock lock(g_lock);
-    if (hash && (hash == g_ask.carHash || hash == g_lastHash)) {
-      g_lastHash = hash;
-      g_lastX = x;
-      g_lastY = y;
-      g_lastZ = z;
-      g_lastQ[0] = i;
-      g_lastQ[1] = j;
-      g_lastQ[2] = k;
-      g_lastQ[3] = r;
-    }
+    const float p[3]{x, y, z}, q[4]{i, j, k, r};
+    g_sent.Script(hash, g_ask.carHash, p, q);
   }
   if (hash && hash == g_watchedHash.load(std::memory_order_relaxed)) {
     g_scriptMoves.fetch_add(1, std::memory_order_relaxed);

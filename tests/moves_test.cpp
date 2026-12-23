@@ -232,3 +232,38 @@ TEST_CASE("moves: the catch-up's lag: 1 at a takeover, 0 after kCatchUpS, smooth
   CHECK(catchUp.Lag(true, std::nanf("")) == doctest::Approx(0.f)); // a bad step: no time
   CHECK(catchUp.Lag(false, 0.033f) == doctest::Approx(1.f));       // taken over again
 }
+
+TEST_CASE("moves: a takeover after a re-entry starts where MoveBody last sent the car") {
+  // Take 92 (2026-12-23): our V out of the car (no ask), the car rolled on
+  // 4.16 m under MoveBody and stood; back in, the takeover drew it at the
+  // early move's last target from the exit, 4.16 m back, for two frames.
+  constexpr std::uint64_t kCar = 7, kOther = 9;
+  const float r[4]{0.f, 0.f, 0.f, 1.f};
+  moves::LastSent sent;
+  CHECK_FALSE(sent.Knows(kCar));
+  const float exit[3]{-1090.39f, 2008.10f, 13.37f};
+  sent.Early(kCar, exit, r); // the early move's last frame before the exit
+  // Out of the car: MoveBody moves it on, 4 m along -y, nobody asking.
+  float at[3]{exit[0], exit[1], exit[2]};
+  for (int i = 0; i < 40; ++i) {
+    at[1] -= 0.1f;
+    CHECK(sent.Script(kCar, 0, at, r));
+  }
+  // Another car MoveBody moves (a street car): not the ride's.
+  const float elsewhere[3]{0.f, 0.f, 0.f};
+  CHECK_FALSE(sent.Script(kOther, 0, elsewhere, r));
+  // Back in: the takeover aims a full frame back, at MoveBody's last target,
+  // which is where the car stands.
+  REQUIRE(sent.Knows(kCar));
+  moves::CatchUp catchUp;
+  const float lag = catchUp.Lag(false, 1.f / 30.f);
+  CHECK(lag == doctest::Approx(1.f));
+  for (int axis = 0; axis < 3; ++axis)
+    CHECK(moves::Behind(at[axis], sent.at[axis], lag) == doctest::Approx(at[axis]));
+  CHECK(std::abs(sent.at[1] - exit[1]) == doctest::Approx(4.f).epsilon(0.01));
+  // A car never sent before is not known: its first frame is MoveBody's.
+  CHECK_FALSE(sent.Knows(kOther));
+  // Asked, any car's MoveBody moves are kept.
+  CHECK(sent.Script(kOther, kOther, elsewhere, r));
+  CHECK(sent.Knows(kOther));
+}

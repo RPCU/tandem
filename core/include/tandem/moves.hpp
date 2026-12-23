@@ -131,4 +131,22 @@ struct CatchUp {
 // Where to aim: `view` less `lag` of the way back to `before` (the view of
 // the frame before; at a takeover, MoveBody's last target).
 inline float Behind(float view, float before, float lag) { return view - lag * (view - before); }
+// Where the ride's car was last sent, by the early move or by MoveBody: a
+// takeover starts from it, and a view farther from it than kSnap is a jump
+// the early move does not carry. MoveBody's moves count for the car asked
+// for the early move and for the one the early move last sent, asked or
+// not: kept for the asked one only, a re-entry took the car over from
+// where the early move left it at the exit, 4.16 m back on a car that had
+// rolled on meanwhile (take 92, 2026-12-23).
+struct LastSent {
+  std::uint64_t hash = 0; // 0: none known
+  float at[3]{0.f, 0.f, 0.f};
+  float q[4]{0.f, 0.f, 0.f, 1.f}; // its orientation (i, j, k, r)
+  // The early move sent car `car` to `p`, `r`.
+  void Early(std::uint64_t car, const float p[3], const float r[4]);
+  // MoveBody sent car `car` to `p`, `r`; `asked` the car asked for the
+  // early move (0: none). False: not kept (another car).
+  bool Script(std::uint64_t car, std::uint64_t asked, const float p[3], const float r[4]);
+  bool Knows(std::uint64_t car) const { return car != 0 && car == hash; }
+};
 } // namespace tandem::moves
