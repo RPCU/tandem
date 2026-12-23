@@ -136,7 +136,13 @@ same rules and the same thresholds:
   pair-device-shortcircuit, 2026-12-01/02). So the giver's traffic drives
   it and the others mirror it; the host asks again after 5 s; when the
   giver's traffic despawns it, it goes (`TrafficGone` away). `street list`
-  counts the refusals. Only a taker that drives it remotely gets it (that
+  counts the refusals, and the vehicle bodies tandem spawned (tag
+  `Tandem.Traffic`, always spawned) still in our world off its list, with
+  the NPC bodies (`Tandem.Proxy`): a body handed over or inherited that
+  becomes ours is never deleted in that world, and the session's end says
+  how many of ours stay on such bodies (`street: session over: …`; the
+  thin street of joins 3 to 5 in one world, pair-partner-riders
+  2026-12-23, under study). Only a taker that drives it remotely gets it (that
   game must run it): our body then follows by teleports, registered.
 - **An AV stays with the game that flies it.** The giver refuses an AV of
   its world (`AVObject`) as it does a crowd car (`StaysInOurTraffic`'s
