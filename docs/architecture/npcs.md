@@ -23,12 +23,12 @@ joined"). Built and tested without the game (`core/include/tandem/scaling.hpp`,
 `scripts/tandem/Scaling.reds`); **not yet run in game**. The engine facts:
 `research/engine/combat.md` §13.50.
 
-| Players near the NPC | Health | Poise, stagger and knockdown thresholds | Armour | Damage it deals |
-| -------------------- | ------ | --------------------------------------- | ------ | --------------- |
-| 1                    | ×1     | ×1                                      | ×1     | ×1              |
-| 2                    | ×1.6   | ×1.25                                   | ×1.1   | ×1              |
-| 3                    | ×2.2   | ×1.5                                    | ×1.2   | ×1              |
-| 4                    | ×2.8   | ×1.75                                   | ×1.2   | ×1              |
+| Players near the NPC | Health | Poise, stagger and knockdown thresholds | Armour |
+| -------------------- | ------ | --------------------------------------- | ------ |
+| 1                    | ×1     | ×1                                      | ×1     |
+| 2                    | ×1.6   | ×1.25                                   | ×1.1   |
+| 3                    | ×2.2   | ×1.5                                    | ×1.2   |
+| 4                    | ×2.8   | ×1.75                                   | ×1.2   |
 
 Health ×(1 + h·(n−1)) with h = 0.6 (`enemy_scaling_health`), poise and the
 hit reaction thresholds ×(1 + 0.25·(n−1)), armour +10 % per extra player
@@ -36,9 +36,9 @@ up to +20 % (`scaling::For`; the constants are in
 `core/include/tandem/scaling.hpp`). Less than ×n health on purpose:
 players share targets and revive each other, and a fight with three should
 last about as long as one alone, not three times longer. Armour is capped
-low because it divides every hit on top of the health. **The damage an NPC
-deals is never scaled**: each V takes the hits it would alone (each game
-applies them by its own rules, `combat.md`).
+low because it divides every hit on top of the health. **The damage an
+NPC deals does not follow the players' number**: it is a rule of its own,
+×1 by default (`combat.md`, "Enemy damage").
 
 **Where it applies.** On the game that runs the NPC (the host, or the
 NPC's owner under regions, `regions.md`), to hostile NPCs only: an NPC in

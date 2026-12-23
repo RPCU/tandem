@@ -378,19 +378,21 @@ s'il faut quitter sans sauvegarder.
 
 L'hôte décide, pour tous ceux de sa session (Paramètres coop, sur le jeu de
 l'hôte ; la page d'un invité montre celles de l'hôte en une ligne,
-« Règles de l'hôte : santé ennemie x1.6, détection x1.2, écart de niveau 8,
+« Règles de l'hôte : santé ennemie x1.6, dégâts ennemis x1.0, détection x1.2, écart de niveau 8,
 tirs alliés : non ») :
 
 <!-- prettier-ignore -->
 | Ligne | Recommandé | Quoi |
 | --- | --- | --- |
 | **Santé ennemie** | x1.6 | la santé d'un ennemi avec deux d'entre vous près de lui, de x1.0 (comme en solo) à x2.5 ; la page la dit aussi pour trois (x2.2) |
-| **Détection** | x1.2 | la vitesse à laquelle ennemis, caméras et tourelles vous repèrent, à deux : x1.2 (x1.4 à trois), ou x1.0 comme en solo |
+| **Dégâts ennemis** | x1.0 | ce que vous coûte chaque coup d'un ennemi, le même pour chacun, de x0.5 à x3.0 ; les chutes et les tirs de vos partenaires n'en sont pas |
+| **Détection** | x1.2 | la vitesse à laquelle ennemis, caméras et tourelles vous repèrent, à deux : de x1.0 (comme en solo) à x2.0 ; la page la dit aussi pour trois (x1.4) |
 | **Écart de niveau** | 8 | les ennemis suivent le niveau moyen des joueurs, au plus à ce nombre de niveaux au-dessus du joueur le plus bas : 5, 8, 12, sans limite |
 | **Tirs alliés** | non | vos tirs, lames et grenades blessent les autres joueurs |
 
 Santé ennemie et détection multiplient la difficulté du jeu, que la page
-nomme. Les dégâts que vous recevez ne changent jamais. Choisissez une ligne
+nomme. Un coup ne prend jamais plus de votre santé que ce que permet la
+difficulté. Seul, rien de tout cela ne s'applique. Choisissez une ligne
 pour l'augmenter, ou utilisez gauche et droite. La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
 règles d'un invité comptent de nouveau quand c'est lui qui héberge.
 
@@ -512,7 +514,7 @@ Tous sous le dossier du jeu :
 Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 
 ```
-tandem <version>+<commit> loaded (protocol 56)
+tandem <version>+<commit> loaded (protocol 57)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
 RED4ext: 1.32.3
 Codeware: 1.22.3.1604
@@ -635,7 +637,8 @@ Ces messages viennent en anglais.
   host's (0.2.0+2fa03ca) protocol 27: both players need the same tandem
   release_ ; l'hôte lit _NAME could not join: their tandem (…) speaks
   protocol 26, yours (…) protocol 27_. Installez la même version sur
-  chaque jeu.
+  chaque jeu :
+  la 0.5.0 ne joue pas avec la 0.4.0.
 - **Un joueur n'a pas Phantom Liberty** : il est refusé. Il lit _Could not
   join: your game has no Phantom Liberty: tandem needs the expansion on
   every player's game_ et l'hôte _NAME could not join: their game has no

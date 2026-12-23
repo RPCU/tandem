@@ -15,6 +15,7 @@ cmd coop menu settings
 # The rows built, in order: what more players change, friendly fire, when
 # friends may join, the way to one's own page, Back; nothing technical.
 expect 'coop: pause menu page settings: \[Enemy health: x1\.6\]' 10
+expect 'coop: pause menu page settings: .*\[Enemy damage: x1\.0\]' 5
 expect 'coop: pause menu page settings: .*\[Detection: x1\.2\]' 5
 expect 'coop: pause menu page settings: .*\[Level gap: 8\]' 5
 expect 'coop: pause menu page settings: .*\[Friendly fire: off\]' 5
@@ -25,7 +26,7 @@ pause 1 # settle: the page drawn before its one read (the rejects read that read
 # And the screen draws exactly those rows (coop menu shown reads the list's
 # widgets back), and its status lines.
 cmd coop menu shown
-expect 'coop: pause menu shows page settings as built: 7 rows' 10
+expect 'coop: pause menu shows page settings as built: 8 rows' 10
 expect "coop: pause menu status: With more players, these multiply your game's difficulty \(" 5
 expect 'coop: pause menu status: What you pick here is for everyone in the games you host' 5
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
@@ -57,7 +58,7 @@ expect 'coop: pause menu page settings: .*\[Friendly fire: on\]' 10
 expect_peer "the session's rules: friendly fire on, .*level gap [0-9]+" 15
 pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
-expect 'coop: pause menu shows page settings as built: 7 rows' 10
+expect 'coop: pause menu shows page settings as built: 8 rows' 10
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 shot settings-changed
 mark
@@ -114,7 +115,7 @@ expect 'coop: pause menu page settings: \[Name: [^]]*\] \[Notices: [a-z]*\]' 10
 expect 'coop: pause menu page settings: .*\[Notices: [a-z]*\] \[Markers: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Markers: [a-z]*\] \[Names: [a-z]*\]' 5
 expect 'coop: pause menu page settings: .*\[Names: [a-z]*\] \[Party list: [a-z]*\] \[Back\][[:space:]]*$' 5
-reject 'coop: pause menu page settings: .*\[(Enemy health|Detection|Level gap|Friendly fire|Friends may join|Name and screen)'
+reject 'coop: pause menu page settings: .*\[(Enemy health|Enemy damage|Detection|Level gap|Friendly fire|Friends may join|Name and screen)'
 pause 1 # settle: the page drawn before its one read (the reject reads that read's lines)
 cmd coop menu shown
 expect 'coop: pause menu shows page settings as built: 6 rows' 10

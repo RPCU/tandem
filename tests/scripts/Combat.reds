@@ -101,6 +101,14 @@ public class VmAttackComputed extends gameAttackComputed {
     this.vmValues = attackValues;
   }
 
+  public func MultAttackValue(val: Float, opt damageType: gamedataDamageType) -> Void {
+    let i = 0;
+    while i < ArraySize(this.vmValues) {
+      this.vmValues[i] *= val;
+      i += 1;
+    }
+  }
+
   public func GetTotalAttackValue(statPoolType: gamedataStatPoolType) -> Float {
     let total = 0.0;
     for value in this.vmValues {
@@ -211,5 +219,61 @@ public class TandemVmTestCombatCap {
     TandemCombat.CapForwarded(GetGameInstance(), hit);
     TandemVmEqualStr(TandemVmGetStr("cap"), "", "the rule not asked");
     TandemVmEqualStr(VmCombat.Said(hit), "30 ", "unchanged");
+  }
+}
+
+@addMethod(TandemOutcomes)
+public func VmTestFollowDamage(now: Float) -> Float {
+  this.FollowEnemyDamage(now);
+  return this.EnemyDamage();
+}
+
+// Enemy damage (scripts/tandem/EnemyDamage.reds): the number the hits read,
+// through a session's life, and the cap of a hit another game sent.
+public class TandemVmTestEnemyDamage {
+  private static func Players(count: Int32) -> Void {
+    let session = VmSession.Get();
+    session.status.players = count;
+  }
+
+  // The host's rule once somebody is with us; its change during a fight,
+  // from the next look; the others gone (the connection lost), or the
+  // session over: a solo game's.
+  public static func TestFollows() -> Void {
+    TandemVmSetStr("enemyDamage", "2.00");
+    let outcomes = new TandemOutcomes();
+    TandemVmEqualFloat(outcomes.EnemyDamage(), 1.0, "before anything is known");
+    TandemVmTestEnemyDamage.Players(1);
+    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.0), 1.0, "alone");
+    TandemVmTestEnemyDamage.Players(2);
+    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.1), 1.0, "looked at four times a second");
+    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.3), 2.0, "with a partner");
+    TandemVmSetStr("enemyDamage", "1.50");
+    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.6), 1.5, "the host changed it");
+    TandemVmTestEnemyDamage.Players(1);
+    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.9), 1.0, "the partner lost");
+    TandemVmTestEnemyDamage.Players(2);
+    TandemVmEqualFloat(outcomes.VmTestFollowDamage(11.2), 1.5, "back");
+    // A save loaded in the session: the world's clock behind.
+    TandemVmSetStr("enemyDamage", "2.00");
+    TandemVmEqualFloat(outcomes.VmTestFollowDamage(3.0), 2.0, "the clock went back: looked at");
+    outcomes.End();
+    TandemVmEqualFloat(outcomes.EnemyDamage(), 1.0, "the session over");
+  }
+
+  // The cap of a sent hit is multiplied as the hit was: neither cut back to
+  // what was sent, nor multiplied twice. One not multiplied: as it was.
+  public static func TestSentCap() -> Void {
+    let hit = VmCombat.Hit(t"Attacks.Test", 1.0, [16.0], [10.0]);
+    hit.tandemDamage = 2.0;
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(VmCombat.Said(hit), "16 ", "8 left of 10 by our armour, twice");
+    hit = VmCombat.Hit(t"Attacks.Test", 1.0, [60.0], [10.0]);
+    hit.tandemDamage = 2.0;
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(VmCombat.Said(hit), "20.2 ", "at most twice what was sent");
+    hit = VmCombat.Hit(t"Attacks.Test", 1.0, [60.0], [10.0]);
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(VmCombat.Said(hit), "10.1 ", "not multiplied: what was sent");
   }
 }

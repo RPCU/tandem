@@ -135,6 +135,15 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       return Bad("enemy_scaling_health is 0 to {} (the health added per extra player), not {}",
                  scaling::kMaxHealthPerPlayer, value);
     config.enemyScalingHealth = health;
+  } else if (key == "stealth_scaling_detection" || key == "enemy_damage") {
+    const bool damage = key == "enemy_damage";
+    const float low = damage ? scaling::kMinDamage : 0.f;
+    const float high = damage ? scaling::kMaxDamage : scaling::kMaxDetectionPerPlayer;
+    float times{};
+    auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), times);
+    if (ec != std::errc{} || end != value.data() + value.size() || !(times >= low) || times > high)
+      return Bad("{} is {} to {}, not {}", key, low, high, value);
+    (damage ? config.enemyDamage : config.stealthScalingDetection) = times;
   } else if (key == "level_gap") {
     unsigned gap{};
     auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), gap);
@@ -515,6 +524,10 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return std::format("{:.2f}", config.enemyScalingHealth);
   if (key == "stealth_scaling")
     return OnOff(config.stealthScaling);
+  if (key == "stealth_scaling_detection")
+    return std::format("{:.2f}", config.stealthScalingDetection);
+  if (key == "enemy_damage")
+    return std::format("{:.2f}", config.enemyDamage);
   if (key == "level_gap")
     return config.levelGap == 0 ? std::string("off") : std::to_string(config.levelGap);
   if (key == "notices")
@@ -591,6 +604,14 @@ std::string SettingOf(const Config &config, std::string_view key) {
   if (key == "max_players")
     return std::to_string(config.maxPlayers);
   return {};
+}
+
+proto::Rules RulesOf(const Config &config) {
+  proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
+                     .levelGap = config.levelGap};
+  rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
+  rules = scaling::WithStealthRule(rules, config.stealthScaling, config.stealthScalingDetection);
+  return scaling::WithEnemyDamage(rules, config.enemyDamage);
 }
 
 bool KeepsCode(const Config &config) {

@@ -184,6 +184,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-HostRules` | Host's rules: {1} | Règles de l'hôte : {1} | Settings.reds |
 | `Rule-FriendlyFire` | friendly fire {1} | tirs alliés : {1} | Settings.reds |
 | `Rule-EnemyHealth` | enemy health {1} | santé ennemie {1} | Settings.reds |
+| `Rule-EnemyDamage` | enemy damage {1} | dégâts ennemis {1} | Settings.reds |
 | `Rule-Detection` | detection {1} | détection {1} | Settings.reds |
 | `Rule-LevelGap` | level gap {1} | écart de niveau {1} | Settings.reds |
 | `Status-Retrying` | {1} does not answer yet: {2}. Trying again… | {1} ne répond pas encore : {2}. Nouvel essai… | Coop.reds |
@@ -698,10 +699,13 @@ in either: `TandemText.Said`, above.
 | `Settings-RecommendedIs` | Recommended: {1} | Recommandé : {1} | Settings.reds |
 | `Settings-NoLimit` | no limit | sans limite | Settings.reds |
 | `Settings-Now` | {1} with two players, {2} with three. | {1} à deux joueurs, {2} à trois. | Settings.reds |
+| `Settings-NowEach` | {1} for each of you, two players or more. | {1} pour chacun de vous, dès deux joueurs. | Settings.reds |
 | `Settings-EnemyHealth` | Enemy health | Santé ennemie | Settings.reds |
+| `Settings-EnemyDamage` | Enemy damage | Dégâts ennemis | Settings.reds |
 | `Settings-Detection` | Detection | Détection | Settings.reds |
 | `Settings-LevelGap` | Level gap | Écart de niveau | Settings.reds |
-| `Settings-About-EnemyHealth` | How much health an enemy has when several of you are near it. x1.0 is a solo game. The damage you take never changes. | La santé d'un ennemi quand plusieurs d'entre vous sont près de lui. x1.0 : comme en solo. Les dégâts que vous recevez ne changent jamais. | Settings.reds |
+| `Settings-About-EnemyHealth` | How much health an enemy has when several of you are near it. x1.0 is a solo game. | La santé d'un ennemi quand plusieurs d'entre vous sont près de lui. x1.0 : comme en solo. | Settings.reds |
+| `Settings-About-EnemyDamage` | How much each hit from an enemy hurts. x1.0 is a solo game. Falls and your partners' shots are not enemies'. | Ce que vous coûte chaque coup d'un ennemi. x1.0 : comme en solo. Les chutes et les tirs de vos partenaires n'en sont pas. | Settings.reds |
 | `Settings-About-Detection` | How fast enemies, cameras and turrets notice each of you. x1.0 is a solo game. | La vitesse à laquelle ennemis, caméras et tourelles repèrent chacun de vous. x1.0 : comme en solo. | Settings.reds |
 | `Settings-About-LevelGap` | Enemies follow the average level of the group, but stay at most this many levels above the lowest player. | Les ennemis suivent le niveau moyen du groupe, mais restent au plus à ce nombre de niveaux au-dessus du joueur le plus bas. | Settings.reds |
 | `Settings-About-FriendlyFire` | On, your shots, blades and grenades hurt the other players, and theirs hurt you. | Oui : vos tirs, lames et grenades blessent les autres joueurs, et les leurs vous blessent. | Settings.reds |

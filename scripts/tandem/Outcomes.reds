@@ -82,8 +82,14 @@ public class TandemOutcomes {
   // (Relic), until when.
   private let m_slowMoDrops: Int32;
   private let m_slowMoDropUntil: Float;
-  // Host: the rules last sent (-1 none). Thrown objects (Throws.reds).
-  private let m_sentRules: Int32;
+  // Host: the rules last sent ("" none). Thrown objects (Throws.reds).
+  private let m_sentRules: String;
+  // What enemies' hits on our V are multiplied by now (EnemyDamage.reds
+  // reads it on the hits' job threads: one number, written by the tick), and
+  // when we last looked.
+  @default(TandemOutcomes, 1.0)
+  private let m_enemyDamage: Float;
+  private let m_lastDamageCheck: Float;
   private let m_throws: ref<TandemThrows>;
 
   // In a session only (null outside: single player is left alone).
@@ -94,8 +100,9 @@ public class TandemOutcomes {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    this.m_enemyDamage = 1.0;
     this.m_sentLevel = -1;
-    this.m_sentRules = -1;
+    this.m_sentRules = "";
     this.m_throws = new TandemThrows();
     this.m_throws.Start(game);
   }
@@ -115,16 +122,16 @@ public class TandemOutcomes {
           TandemFight.SendDifficulty(level);
           TandemNative.Log(s"outcomes: the session plays at our difficulty \(level)");
         }
-        // The session's rules, tandem.ini's (friendly_fire, enemy_scaling,
-        // enemy_scaling_health, level_gap, stealth_scaling).
+        // The session's rules, tandem.ini's (RulesOf, plugin/src/config.cpp).
         let rules = TandemFight.ConfiguredRules();
-        if rules != this.m_sentRules {
+        if NotEquals(rules, this.m_sentRules) {
           this.m_sentRules = rules;
-          TandemFight.SendRules(rules);
-          TandemNative.Log(s"outcomes: the session's rules: friendly fire \((rules & 1) != 0 ? "on" : "off"), enemy scaling \(TandemOutcomes.ScalingText(rules & 2, (rules / 256) % 256)), level gap \((rules / 65536) % 256), stealth scaling \((rules & 4) != 0 ? "on (detection +20 % per extra player)" : "off")");
+          TandemFight.SendRules();
+          TandemNative.Log(s"outcomes: the session's rules: \(rules)");
         }
       }
     }
+    this.FollowEnemyDamage(now);
     this.Throws().Tick();
     for event in TandemFight.TakeEvents() {
       switch event.kind {
@@ -150,7 +157,7 @@ public class TandemOutcomes {
           this.Throws().Ended(event);
           break;
         case 8:
-          TandemNative.Log(s"outcomes: the host's rules: friendly fire \((event.flags & 1) != 0 ? "on" : "off"), enemy scaling \(TandemOutcomes.ScalingText(event.flags & 2, event.level)), stealth scaling \((event.flags & 4) != 0 ? "on" : "off")");
+          TandemNative.Log(s"outcomes: the host's rules: \(TandemFight.RulesText())");
           break;
         case 9:
           this.TakeDefended(event, npcs);
@@ -209,12 +216,24 @@ public class TandemOutcomes {
     }
   }
 
-  // "on, health +60 % per extra player" or "off", for the log.
-  public static func ScalingText(on: Int32, health: Int32) -> String {
-    if on == 0 {
-      return "off";
+  // What an enemy's hit on our V is multiplied by (EnemyDamage.reds).
+  public func EnemyDamage() -> Float {
+    return this.m_enemyDamage;
+  }
+
+  // The rule and the players as they are now, four times a second: a change
+  // the host makes counts from the next hit; the others gone, x1.0.
+  private func FollowEnemyDamage(now: Float) -> Void {
+    if now - this.m_lastDamageCheck < 0.25 && now >= this.m_lastDamageCheck {
+      return;
     }
-    return s"on, health +\(health) % per extra player";
+    this.m_lastDamageCheck = now;
+    let status = TandemNative.SessionStatus();
+    let times = TandemProgress.EnemyDamage(status.players);
+    if times != this.m_enemyDamage {
+      TandemNative.Log(s"outcomes: enemies' hits on our V: x\(FloatToStringPrec(times, 2)) (\(status.players) players)");
+      this.m_enemyDamage = times;
+    }
   }
 
   // Guest: the host's difficulty is on (ours waits): no save may carry it
@@ -227,7 +246,7 @@ public class TandemOutcomes {
   // throws' once-only lines too (scenarios read them, a session keeps them).
   public func ResayForTests() -> Void {
     this.m_sentLevel = -1;
-    this.m_sentRules = -1;
+    this.m_sentRules = "";
     if IsDefined(this.m_throws) {
       this.m_throws.ResayForTests();
     }
@@ -241,7 +260,8 @@ public class TandemOutcomes {
       this.m_haveOwn = false;
     }
     this.m_sentLevel = -1;
-    this.m_sentRules = -1;
+    this.m_sentRules = "";
+    this.m_enemyDamage = 1.0;
     if IsDefined(this.m_throws) {
       this.m_throws.End();
     }
@@ -1290,7 +1310,7 @@ public class TandemOutcomes {
     hit.attackComputed.SetAttackValue(event.thermal, gamedataDamageType.Thermal);
     hit.attackComputed.SetAttackValue(event.electric, gamedataDamageType.Electric);
     hit.attackComputed.SetAttackValue(event.chemical, gamedataDamageType.Chemical);
-    npcs.Forward(hit, 0.0);
+    npcs.Forward(hit, 0.0, true);
     GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, player);
     TandemNative.Log(s"outcomes: player \(event.player)'s area effect on our V: \(event.physical) physical, \(event.thermal) thermal, type \(event.attackType)");
   }

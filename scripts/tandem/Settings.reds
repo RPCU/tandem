@@ -18,38 +18,38 @@ public class TandemSettings {
   // shown as it is. when: 0 at
   // once, 1 from the next session, 2 after a restart.
   public static func Keys() -> array<String> {
-    return ["enemy_scaling_health", "stealth_scaling", "level_gap", "friendly_fire", "campaign", "name", "notices", "markers", "nameplates", "party_hud"];
+    return ["enemy_scaling_health", "enemy_damage", "stealth_scaling_detection", "level_gap", "friendly_fire", "campaign", "name", "notices", "markers", "nameplates", "party_hud"];
   }
 
   private static func Labels() -> array<String> {
-    return ["Settings-EnemyHealth", "Settings-Detection", "Settings-LevelGap", "Settings-FriendlyFire", "Settings-Campaign", "Settings-Name", "Settings-Notices", "Settings-Markers", "Settings-Nameplates", "Settings-PartyHud"];
+    return ["Settings-EnemyHealth", "Settings-EnemyDamage", "Settings-Detection", "Settings-LevelGap", "Settings-FriendlyFire", "Settings-Campaign", "Settings-Name", "Settings-Notices", "Settings-Markers", "Settings-Nameplates", "Settings-PartyHud"];
   }
 
   // What each one does, shown beside the page for the row the cursor is on
   // (after what its value now does: ChoiceAbouts).
   private static func Abouts() -> array<String> {
-    return ["Settings-About-EnemyHealth", "Settings-About-Detection", "Settings-About-LevelGap", "Settings-About-FriendlyFire", "Settings-About-Campaign", "Settings-About-Name", "Settings-About-Notices", "Settings-About-Markers", "Settings-About-Nameplates", "Settings-About-PartyHud"];
+    return ["Settings-About-EnemyHealth", "Settings-About-EnemyDamage", "Settings-About-Detection", "Settings-About-LevelGap", "Settings-About-FriendlyFire", "Settings-About-Campaign", "Settings-About-Name", "Settings-About-Notices", "Settings-About-Markers", "Settings-About-Nameplates", "Settings-About-PartyHud"];
   }
 
   private static func Kinds() -> array<Int32> {
-    return [3, 3, 3, 0, 1, 2, 1, 0, 1, 0];
+    return [3, 3, 3, 3, 0, 1, 2, 1, 0, 1, 0];
   }
 
   private static func Whens() -> array<Int32> {
-    return [0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+    return [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
   }
 
   // The value to leave alone ("": a matter of taste).
   private static func Recommended() -> array<String> {
-    return ["0.60", "on", "8", "off", "open", "", "", "", "", ""];
+    return ["0.60", "1.00", "0.20", "8", "off", "open", "", "", "", "", ""];
   }
 
   // The host's rules (proto::Rules, sent to every game as they change):
-  // each is a row; enemy_scaling, on or off, is a part of Enemy health, x1.0
-  // when off. A guest in a session has no
+  // each is a row; enemy_scaling and stealth_scaling, on or off, are a part
+  // of Enemy health and Detection, x1.0 when off (SwitchOf). A guest in a session has no
   // row for them and changes none (they apply to the sessions it hosts).
   public static func HostRules() -> array<String> {
-    return ["friendly_fire", "enemy_scaling", "enemy_scaling_health", "level_gap", "stealth_scaling"];
+    return ["friendly_fire", "enemy_scaling", "enemy_scaling_health", "level_gap", "stealth_scaling", "stealth_scaling_detection", "enemy_damage"];
   }
 
   // The host's own, not a rule of the session (no other game needs it): a
@@ -62,7 +62,7 @@ public class TandemSettings {
   // (technical or rarely changed: plugin/src/config.hpp says each): `coop
   // settings` logs them, `coop set` changes them (the scenarios).
   public static func IniKeys() -> array<String> {
-    return ["enemy_scaling", "link", "pings", "recorder", "relay", "code", "direct", "story", "quest_freeze", "scene_privacy", "time_host", "race_car", "max_players", "lobby"];
+    return ["enemy_scaling", "stealth_scaling", "link", "pings", "recorder", "relay", "code", "direct", "story", "quest_freeze", "scene_privacy", "time_host", "race_car", "max_players", "lobby"];
   }
 
   // The rows of the settings page, or (`mine`) of Name and screen. A guest
@@ -157,6 +157,7 @@ public class TandemSettings {
   }
 
   // The session's value of one of the host's rules, as tandem.ini writes it.
+  // script logic: reads each rule from its native, one branch each; no rule.
   private static func HostsValue(key: String) -> String {
     if Equals(key, "enemy_scaling") {
       return TandemSettings.OnOff(TandemProgress.EnemyScaling());
@@ -166,6 +167,12 @@ public class TandemSettings {
     }
     if Equals(key, "stealth_scaling") {
       return TandemSettings.OnOff(TandemProgress.StealthScaling());
+    }
+    if Equals(key, "stealth_scaling_detection") {
+      return FloatToStringPrec(TandemProgress.StealthScalingDetection(), 2);
+    }
+    if Equals(key, "enemy_damage") {
+      return FloatToStringPrec(TandemProgress.EnemyDamage(2), 2);
     }
     if Equals(key, "level_gap") {
       let gap = TandemFight.LevelGap();
@@ -179,35 +186,49 @@ public class TandemSettings {
   }
 
   // A guest's status line: the host's rules, read only ("Host's rules: enemy
-  // health x1.6, detection x1.2, level gap 8, friendly fire off").
+  // health x1.6, enemy damage x1.0, detection x1.2, level gap 8, friendly
+  // fire off").
   public static func HostRulesLine(english: Bool) -> String {
     let line = TandemText.FE(english, "Rule-EnemyHealth", TandemSettings.Shown("enemy_scaling_health", TandemSettings.Value("enemy_scaling_health"), english));
-    line += ", " + TandemText.FE(english, "Rule-Detection", TandemSettings.Shown("stealth_scaling", TandemSettings.Value("stealth_scaling"), english));
+    line += ", " + TandemText.FE(english, "Rule-EnemyDamage", TandemSettings.Shown("enemy_damage", TandemSettings.Value("enemy_damage"), english));
+    line += ", " + TandemText.FE(english, "Rule-Detection", TandemSettings.Shown("stealth_scaling_detection", TandemSettings.Value("stealth_scaling_detection"), english));
     line += ", " + TandemText.FE(english, "Rule-LevelGap", TandemSettings.Shown("level_gap", TandemSettings.Value("level_gap"), english));
     line += ", " + TandemText.FE(english, "Rule-FriendlyFire", TandemText.T(english, TandemFight.FriendlyFire() ? "Common-On" : "Common-Off"));
     return TandemText.FE(english, "Status-HostRules", line);
   }
 
-  // The row's value: tandem.ini's, or the host's in its session. Enemy
-  // health: "off" when enemy_scaling is, whatever health it would have.
+  // The key that turns a multiplier on or off ("" none).
+  private static func SwitchOf(key: String) -> String {
+    if Equals(key, "enemy_scaling_health") {
+      return "enemy_scaling";
+    }
+    return Equals(key, "stealth_scaling_detection") ? "stealth_scaling" : "";
+  }
+
+  // The row's value: tandem.ini's, or the host's in its session; "off" when
+  // its switch is, whatever value it would have.
   public static func Value(key: String) -> String {
-    if Equals(key, "enemy_scaling_health") && Equals(TandemSettings.Value("enemy_scaling"), "off") {
+    let toggle = TandemSettings.SwitchOf(key);
+    if StrLen(toggle) > 0 && Equals(TandemSettings.Value(toggle), "off") {
       return "off";
     }
     return TandemSettings.IsHostsRule(key) ? TandemSettings.HostsValue(key) : TandemNative.Setting(key);
   }
 
-  // Enemy health or detection as a multiplier for this many players.
+  // Which of core's multipliers a row is (TandemCoopRules.Times), -1 none.
+  private static func Which(key: String) -> Int32 {
+    let keys = ["enemy_scaling_health", "stealth_scaling_detection", "enemy_damage"];
+    return ArrayFindFirst(keys, key);
+  }
+
+  // A multiplier for this many players.
   private static func Times(key: String, value: String, players: Int32) -> String {
     let on = NotEquals(value, "off");
-    if Equals(key, "enemy_scaling_health") {
-      return TandemCoopRules.HealthTimes(on, on ? StringToFloat(value) : 0.0, players);
-    }
-    return TandemCoopRules.DetectionTimes(on, players);
+    return TandemCoopRules.Times(TandemSettings.Which(key), on, on ? StringToFloat(value) : 0.0, players);
   }
 
   private static func IsTimes(key: String) -> Bool {
-    return Equals(key, "enemy_scaling_health") || Equals(key, "stealth_scaling");
+    return TandemSettings.Which(key) >= 0;
   }
 
   // A value in words: a multiplier for two players, a number of levels as it
@@ -323,7 +344,7 @@ public class TandemSettings {
     }
     if TandemSettings.IsTimes(key) {
       let now = TandemSettings.Value(key);
-      about = TandemText.F("Settings-Now", TandemSettings.Times(key, now, 2), TandemSettings.Times(key, now, 3)) + "\n" + about;
+      about = TandemText.F(Equals(key, "enemy_damage") ? "Settings-NowEach" : "Settings-Now", TandemSettings.Times(key, now, 2), TandemSettings.Times(key, now, 3)) + "\n" + about;
     }
     let value = TandemSettings.ValueText(key);
     if TandemSettings.Kind(key) == 2 && StrLen(value) > 18 {
@@ -343,13 +364,13 @@ public class TandemSettings {
     return TandemText.F(Equals(key, "name") ? "Name-Invalid" : "Settings-Invalid", value);
   }
 
-  // A row's value one step up or down, as tandem.ini writes it (Enemy
-  // health: its next tenth, "off" for x1.0; the others: their next choice).
+  // A row's value one step up or down, as tandem.ini writes it (a
+  // multiplier: its next tenth; the others: their next choice).
   // round: past the last, the first again (a click); else it stays.
   public static func Step(key: String, up: Bool, round: Bool) -> String {
     let value = TandemSettings.Value(key);
-    if Equals(key, "enemy_scaling_health") {
-      return TandemCoopRules.HealthStep(NotEquals(value, "off"), StringToFloat(TandemNative.Setting(key)), up, round);
+    if TandemSettings.IsTimes(key) {
+      return TandemCoopRules.TimesStep(TandemSettings.Which(key), NotEquals(value, "off"), StringToFloat(TandemNative.Setting(key)), up, round);
     }
     let values = TandemSettings.Choices(key);
     let i = ArrayFindFirst(values, value);
@@ -367,18 +388,19 @@ public class TandemSettings {
       TandemNative.Log(s"coop: setting \(key) refused: the host's rule while we are its guest");
       return false;
     }
-    let done = Equals(key, "enemy_scaling_health") ? TandemSettings.SetHealth(value) : TandemNative.SetSetting(key, value);
+    let done = StrLen(TandemSettings.SwitchOf(key)) > 0 ? TandemSettings.SetSwitched(key, value) : TandemNative.SetSetting(key, value);
     TandemNative.Log(s"coop: setting \(key) \(done ? "changed" : "refused")");
     return done;
   }
 
-  // Enemy health: x1.0 is enemy_scaling off (its health kept for later), any
-  // other turns it on.
-  private static func SetHealth(value: String) -> Bool {
+  // A multiplier with a switch: x1.0 turns it off (its value kept for later),
+  // any other on.
+  private static func SetSwitched(key: String, value: String) -> Bool {
+    let toggle = TandemSettings.SwitchOf(key);
     if Equals(value, "off") {
-      return TandemNative.SetSetting("enemy_scaling", "off");
+      return TandemNative.SetSetting(toggle, "off");
     }
-    return TandemNative.SetSetting("enemy_scaling_health", value) && TandemNative.SetSetting("enemy_scaling", "on");
+    return TandemNative.SetSetting(key, value) && TandemNative.SetSetting(toggle, "on");
   }
 
   // ---- what the scripts apply themselves, read as they need it ----

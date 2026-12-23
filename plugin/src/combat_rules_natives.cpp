@@ -8,6 +8,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "tandem/combat.hpp"
+#include "tandem/scaling.hpp"
 
 #include <RedLib.hpp>
 
@@ -191,12 +192,18 @@ struct TandemCombatRules : Red::IScriptable {
     return combat::WornForReal(known, stats, statPools, items, otherEffectors, aiData);
   }
 
+  // Whether a hit on our V is an enemy's (scaling::IsEnemyHit).
+  static bool IsEnemyHit(std::int32_t by, bool hostile, bool friendly, bool scripted) {
+    return scaling::IsEnemyHit(static_cast<scaling::Attacker>(by), hostile, friendly, scripted);
+  }
+
   RTTI_IMPL_TYPEINFO(TandemCombatRules);
   RTTI_IMPL_ALLOCATOR();
 };
 } // namespace tandem::plugin
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
+  RTTI_METHOD(IsEnemyHit);
   RTTI_METHOD(Allowance);
   RTTI_METHOD(CapForwarded);
   RTTI_METHOD(StartForwarded);

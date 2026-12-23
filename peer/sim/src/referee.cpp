@@ -1587,8 +1587,7 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           // An entity, finite, 1 to 32 bodies.
           inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
-          inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
-                    m.levelGap <= p::kMaxLevelGap;
+          inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {
           inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat)) == 0;
         } else if constexpr (std::is_same_v<M, p::StatusVisuals>) {

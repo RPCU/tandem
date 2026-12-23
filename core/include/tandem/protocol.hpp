@@ -167,7 +167,11 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // that is not the host (a guest apart from it whose area is its own:
 // devices.md, "A device's fire") and a Seen or Lost the host passes to that
 // speaker. A game of 55 cannot read them.
-inline constexpr std::uint16_t kProtocolVersion = 56;
+// 57 (the one bump of 0.5.0): Rules.detection (how much faster the NPCs
+// notice the Vs per extra player, an amount where v45 had a flag alone) and
+// Rules.enemyDamage (what enemies' hits on a V are multiplied by, combat.md
+// "Enemy damage"). A game of 56 cannot read them.
+inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -2130,18 +2134,31 @@ struct ThrowEnd {
 // this many levels above the lowest player; 0, the plain mean), applied by
 // the host's endpoint as it sends it, and shown on a guest's menu (v24).
 // kRuleStealthScaling: every game's NPCs notice the Vs faster for each extra
-// player in the session, +20 % each (tandem/scaling.hpp DetectionFor;
-// docs/architecture/stealth.md, "Stealth scaling"; v45). A flag alone: the
-// amount is core's, so Rules' bytes stay as the golden traces have them.
+// player in the session, by `detection` percent each (tandem/scaling.hpp
+// DetectionFor; docs/architecture/stealth.md, "Stealth scaling"; v45, the
+// amount since v57).
+// enemyDamage: with two players or more, an enemy's hit on any V is
+// multiplied by it, in percent (100: as in solo), once, by the game of the V
+// that is hit (scaling::EnemyDamageFor; combat.md, "Enemy damage"; v57).
 inline constexpr std::uint8_t kRuleFriendlyFire = 1, kRuleEnemyScaling = 2, kRuleStealthScaling = 4;
 inline constexpr std::uint8_t kRuleFlags =
     kRuleFriendlyFire | kRuleEnemyScaling | kRuleStealthScaling;
 inline constexpr std::uint8_t kMaxEnemyHealth = 250; // percent per extra player
 inline constexpr std::uint8_t kMaxLevelGap = 60;
+inline constexpr std::uint8_t kMaxDetection = 100; // percent per extra player
+inline constexpr std::uint16_t kMinEnemyDamage = 50, kMaxEnemyDamage = 300; // percent
 struct Rules {
-  std::uint8_t flags{};         // kRule*
-  std::uint8_t enemyHealth{60}; // kRuleEnemyScaling: health percent per extra player
-  std::uint8_t levelGap{8};     // 0 to kMaxLevelGap (progress::kDefaultLevelGap)
+  std::uint8_t flags{};           // kRule*
+  std::uint8_t enemyHealth{60};   // kRuleEnemyScaling: health percent per extra player
+  std::uint8_t levelGap{8};       // 0 to kMaxLevelGap (progress::kDefaultLevelGap)
+  std::uint8_t detection{20};     // kRuleStealthScaling: percent per extra player
+  std::uint16_t enemyDamage{100}; // percent, kMinEnemyDamage to kMaxEnemyDamage
+  // Every value one the session may play by.
+  bool Fits() const {
+    return (flags & ~kRuleFlags) == 0 && enemyHealth <= kMaxEnemyHealth &&
+           levelGap <= kMaxLevelGap && detection <= kMaxDetection &&
+           enemyDamage >= kMinEnemyDamage && enemyDamage <= kMaxEnemyDamage;
+  }
   friend bool operator==(const Rules &, const Rules &) = default;
 };
 

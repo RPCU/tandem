@@ -45,18 +45,14 @@ int HealthPercent(const Rule &rule, int players) {
   return static_cast<int>(std::lround(For(count, rule).health * 100.f));
 }
 
-Rule HealthStep(const Rule &rule, bool up, bool round) {
-  const int now = HealthPercent(rule, 2);
-  int next = up ? now / 10 * 10 + 10 : (now + 9) / 10 * 10 - 10;
-  if (next > kTopStep && up)
-    next = round ? 100 : now;
-  next = std::max(next, 100);
-  if (next == now)
-    return rule;
-  // x1.0: off, the health it had kept for when it is on again.
-  if (next == 100)
-    return {.on = false, .health = rule.health};
-  return {.on = true, .health = static_cast<float>(next - 100) / 100.f};
+int StepOf(int now, const Steps &steps, bool up, bool round) {
+  if (up) {
+    const int next = now / 10 * 10 + 10;
+    if (next <= steps.top)
+      return std::max(next, steps.low);
+    return round ? steps.low : now;
+  }
+  return std::max((now + 9) / 10 * 10 - 10, steps.low);
 }
 
 float KeepFraction(float value, float oldMax, float newMax) {
@@ -111,19 +107,24 @@ bool StealthOn(const proto::Rules &rules) {
   return (rules.flags & proto::kRuleStealthScaling) != 0;
 }
 
-proto::Rules WithStealthRule(proto::Rules rules, bool on) {
+proto::Rules WithStealthRule(proto::Rules rules, bool on, float perPlayer) {
   if (on)
     rules.flags |= proto::kRuleStealthScaling;
   else
     rules.flags &= static_cast<std::uint8_t>(~proto::kRuleStealthScaling);
+  const float clamped =
+      std::isfinite(perPlayer) ? std::clamp(perPlayer, 0.f, kMaxDetectionPerPlayer) : 0.f;
+  rules.detection = static_cast<std::uint8_t>(std::lround(clamped * 100.f));
   return rules;
 }
 
-float DetectionFor(int players, bool on) {
+float DetectionOf(const proto::Rules &rules) { return static_cast<float>(rules.detection) / 100.f; }
+
+float DetectionFor(int players, bool on, float perPlayer) {
   if (!on || players <= 1)
     return 1.f;
   const auto extra = static_cast<float>(std::min(players, int{kMaxPlayers}) - 1);
-  return 1.f + kDetectionPerPlayer * extra;
+  return 1.f + std::clamp(perPlayer, 0.f, kMaxDetectionPerPlayer) * extra;
 }
 
 float SeenMultiplier(float visibility, float detection) {
@@ -146,5 +147,40 @@ OurSeen CheckOurSeen(float visibility, float detection, bool scaled, bool hasObj
   if (wanted < 0.f) // the game queues none for this Visibility, nor do we
     return {.send = -1.f, .scaled = scaled, .miss = false};
   return {.send = wanted, .scaled = ours, .miss = false};
+}
+
+float EnemyDamageFor(const proto::Rules &rules, int players) {
+  if (players <= 1)
+    return 1.f;
+  return static_cast<float>(
+             std::clamp(rules.enemyDamage, proto::kMinEnemyDamage, proto::kMaxEnemyDamage)) /
+         100.f;
+}
+
+proto::Rules WithEnemyDamage(proto::Rules rules, float times) {
+  const float clamped = std::isfinite(times) ? std::clamp(times, kMinDamage, kMaxDamage) : 1.f;
+  rules.enemyDamage = static_cast<std::uint16_t>(std::lround(clamped * 100.f));
+  return rules;
+}
+
+bool IsEnemyHit(Attacker by, bool hostile, bool friendly, bool scripted) {
+  if (scripted || friendly)
+    return false;
+  return by == Attacker::Npc || (hostile && (by == Attacker::Device || by == Attacker::Vehicle));
+}
+
+std::string RulesText(const proto::Rules &rules) {
+  const auto on = [&](std::uint8_t flag) { return (rules.flags & flag) != 0; };
+  std::string text = std::string("friendly fire ") + (on(proto::kRuleFriendlyFire) ? "on" : "off");
+  text += on(proto::kRuleEnemyScaling)
+              ? ", enemy scaling on, health +" + std::to_string(rules.enemyHealth) +
+                    " % per extra player"
+              : ", enemy scaling off";
+  text += ", level gap " + std::to_string(rules.levelGap);
+  text += on(proto::kRuleStealthScaling)
+              ? ", stealth scaling on (detection +" + std::to_string(rules.detection) +
+                    " % per extra player)"
+              : ", stealth scaling off";
+  return text + ", enemy damage " + Times(rules.enemyDamage);
 }
 } // namespace tandem::scaling

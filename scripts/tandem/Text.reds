@@ -359,6 +359,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Status-HostRules", "Host's rules: {1}");
     this.Text("Tandem-Rule-FriendlyFire", "friendly fire {1}");
     this.Text("Tandem-Rule-EnemyHealth", "enemy health {1}");
+    this.Text("Tandem-Rule-EnemyDamage", "enemy damage {1}");
     this.Text("Tandem-Rule-Detection", "detection {1}");
     this.Text("Tandem-Rule-LevelGap", "level gap {1}");
     this.Text("Tandem-Status-Retrying", "{1} does not answer yet: {2}. Trying again…");
@@ -1102,10 +1103,13 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Settings-RecommendedIs", "Recommended: {1}");
     this.Text("Tandem-Settings-NoLimit", "no limit");
     this.Text("Tandem-Settings-Now", "{1} with two players, {2} with three.");
+    this.Text("Tandem-Settings-NowEach", "{1} for each of you, two players or more.");
     this.Text("Tandem-Settings-EnemyHealth", "Enemy health");
+    this.Text("Tandem-Settings-EnemyDamage", "Enemy damage");
     this.Text("Tandem-Settings-Detection", "Detection");
     this.Text("Tandem-Settings-LevelGap", "Level gap");
-    this.Text("Tandem-Settings-About-EnemyHealth", "How much health an enemy has when several of you are near it. x1.0 is a solo game. The damage you take never changes.");
+    this.Text("Tandem-Settings-About-EnemyHealth", "How much health an enemy has when several of you are near it. x1.0 is a solo game.");
+    this.Text("Tandem-Settings-About-EnemyDamage", "How much each hit from an enemy hurts. x1.0 is a solo game. Falls and your partners' shots are not enemies'.");
     this.Text("Tandem-Settings-About-Detection", "How fast enemies, cameras and turrets notice each of you. x1.0 is a solo game.");
     this.Text("Tandem-Settings-About-LevelGap", "Enemies follow the average level of the group, but stay at most this many levels above the lowest player.");
     this.Text("Tandem-Settings-NextSession", "A change applies from the next session.");
@@ -1182,6 +1186,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Status-HostRules", "Règles de l'hôte : {1}");
     this.Text("Tandem-Rule-FriendlyFire", "tirs alliés : {1}");
     this.Text("Tandem-Rule-EnemyHealth", "santé ennemie {1}");
+    this.Text("Tandem-Rule-EnemyDamage", "dégâts ennemis {1}");
     this.Text("Tandem-Rule-Detection", "détection {1}");
     this.Text("Tandem-Rule-LevelGap", "écart de niveau {1}");
     this.Text("Tandem-Status-Retrying", "{1} ne répond pas encore : {2}. Nouvel essai…");
@@ -1905,10 +1910,13 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Settings-RecommendedIs", "Recommandé : {1}");
     this.Text("Tandem-Settings-NoLimit", "sans limite");
     this.Text("Tandem-Settings-Now", "{1} à deux joueurs, {2} à trois.");
+    this.Text("Tandem-Settings-NowEach", "{1} pour chacun de vous, dès deux joueurs.");
     this.Text("Tandem-Settings-EnemyHealth", "Santé ennemie");
+    this.Text("Tandem-Settings-EnemyDamage", "Dégâts ennemis");
     this.Text("Tandem-Settings-Detection", "Détection");
     this.Text("Tandem-Settings-LevelGap", "Écart de niveau");
-    this.Text("Tandem-Settings-About-EnemyHealth", "La santé d'un ennemi quand plusieurs d'entre vous sont près de lui. x1.0 : comme en solo. Les dégâts que vous recevez ne changent jamais.");
+    this.Text("Tandem-Settings-About-EnemyHealth", "La santé d'un ennemi quand plusieurs d'entre vous sont près de lui. x1.0 : comme en solo.");
+    this.Text("Tandem-Settings-About-EnemyDamage", "Ce que vous coûte chaque coup d'un ennemi. x1.0 : comme en solo. Les chutes et les tirs de vos partenaires n'en sont pas.");
     this.Text("Tandem-Settings-About-Detection", "La vitesse à laquelle ennemis, caméras et tourelles repèrent chacun de vous. x1.0 : comme en solo.");
     this.Text("Tandem-Settings-About-LevelGap", "Les ennemis suivent le niveau moyen du groupe, mais restent au plus à ce nombre de niveaux au-dessus du joueur le plus bas.");
     this.Text("Tandem-Settings-NextSession", "Un changement s'applique à la prochaine session.");

@@ -2197,6 +2197,13 @@ TEST_CASE("throws, their ends, the session's rules and a defence survive encodin
   // The host's level_gap (v24): off, and its largest.
   RoundTrips(Rules{.flags = kRuleEnemyScaling, .levelGap = 0});
   RoundTrips(Rules{.levelGap = kMaxLevelGap});
+  // How much faster the NPCs notice, what enemies' hits are multiplied by
+  // (v57): their ends.
+  RoundTrips(Rules{.flags = kRuleStealthScaling, .detection = kMaxDetection});
+  RoundTrips(Rules{.detection = 0, .enemyDamage = kMinEnemyDamage});
+  RoundTrips(Rules{.enemyDamage = kMaxEnemyDamage});
+  CHECK(Rules{}.enemyDamage == 100);
+  CHECK(Rules{}.detection == 20);
   CHECK(Rules{}.enemyHealth == 60);
   CHECK(Rules{}.levelGap == 8);
   RoundTrips(Defended{.player = 2, .npc = 7, .how = DefendKind::Parried});
@@ -2243,6 +2250,12 @@ TEST_CASE("throws, rules and defences of kinds the receiver does not know are re
   bytes = Encode(Rules{.flags = kRuleEnemyScaling, .enemyHealth = kMaxEnemyHealth + 1});
   CHECK_FALSE(Decode(bytes).has_value());
   bytes = Encode(Rules{.levelGap = kMaxLevelGap + 1});
+  CHECK_FALSE(Decode(bytes).has_value());
+  bytes = Encode(Rules{.detection = kMaxDetection + 1});
+  CHECK_FALSE(Decode(bytes).has_value());
+  bytes = Encode(Rules{.enemyDamage = kMinEnemyDamage - 1});
+  CHECK_FALSE(Decode(bytes).has_value());
+  bytes = Encode(Rules{.enemyDamage = kMaxEnemyDamage + 1});
   CHECK_FALSE(Decode(bytes).has_value());
   bytes = Encode(Defended{.how = static_cast<DefendKind>(0)});
   CHECK_FALSE(Decode(bytes).has_value());

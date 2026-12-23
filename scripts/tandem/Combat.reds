@@ -322,7 +322,8 @@ public abstract class TandemCombat {
     // (A stand-in's own damage means nothing: Attacks.REMOVE_BulletWithDamage
     // computed 1 for a 20-point area hit, combat-friendly-fire, 2026-11-22:
     // the sender's word is the hit. combat::CapForwarded.)
-    let capped = TandemCombatRules.CapForwarded(values, sent, standIn, allowance, TandemCombat.OneShotOf(game, hitEvent));
+    let allowed = TandemEnemyDamage.Sent(hitEvent, sent);
+    let capped = TandemCombatRules.CapForwarded(values, allowed, standIn, allowance, TandemCombat.OneShotOf(game, hitEvent));
     hitEvent.attackComputed.SetAttackValues(capped);
     let now = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
     if now < had - 0.01 {

@@ -5,9 +5,9 @@
 // four Vs is not a quarter as long. The NPC's owner (the host, or the game
 // that runs it under regions) counts the players near it (Counter) and puts
 // one Multiplier stat modifier per stat on it (For): health, poise, the hit
-// reaction thresholds, armour. Damage it deals is never scaled: each V takes
-// vanilla hits. Every proxy of it carries the same modifiers (proto::NpcScale
-// says the count), so a guest's hit is computed against the same armour.
+// reaction thresholds, armour. The damage it deals is a rule of its own, the
+// same whatever their number ("Enemy damage", below). Every proxy of it carries the same modifiers
+// (proto::NpcScale says the count), so a guest's hit is computed against the same armour.
 //
 // Plain arithmetic and a small state machine, kept here so the plugin and
 // the mock player agree and the rules are tested on Linux.
@@ -83,12 +83,18 @@ std::string Times(int percent);
 // The health of an enemy with `players` near it, as For scales it, in
 // percent (as the wire carries it): 100 with the rule off, or alone.
 int HealthPercent(const Rule &rule, int players);
-// The Enemy health row, one step up (`up`) or down from what it is: with two
-// players a tenth at a time from x1.0 to kTopStep; a value between two steps
-// goes to the next one. Off is x1.0 (as in solo). Past the top: back to off
-// (`round`, a click), else it stays (one written by hand above it too).
-inline constexpr int kTopStep = 250; // percent, for two players
-Rule HealthStep(const Rule &rule, bool up, bool round);
+// A multiplier's row, in percent for two players: from kLowStep (enemy
+// damage) or x1.0 to its top.
+struct Steps {
+  int low{100}, top{100};
+};
+inline constexpr Steps kHealthSteps{100, 250};
+inline constexpr Steps kDetectionSteps{100, 100 + proto::kMaxDetection};
+inline constexpr Steps kDamageSteps{proto::kMinEnemyDamage, proto::kMaxEnemyDamage};
+// `now` one step up or down, a tenth at a time; a value between two steps
+// goes to the next one. Past the top: the lowest again (`round`, a click),
+// else it stays (one written by hand above it too).
+int StepOf(int now, const Steps &steps, bool up, bool round);
 
 // A stat pool (health, poise) at `value` of `oldMax` once its maximum is
 // `newMax`: the same share, so a count that changes mid-fight neither heals
@@ -139,21 +145,25 @@ private:
 // ---- stealth scaling (docs/architecture/stealth.md, "Stealth scaling") ----
 
 // The NPCs notice the Vs faster for each extra player in the session:
-// ×(1 + 0.2·(n−1)), 1.2 for two, 1.4 for three, 1.6 for four. The host's
-// rule (tandem.ini stealth_scaling, proto::kRuleStealthScaling); every game
+// ×(1 + d·(n−1)), with d = 0.2 1.2 for two, 1.4 for three, 1.6 for four. The
+// host's rule (tandem.ini stealth_scaling, stealth_scaling_detection;
+// proto::kRuleStealthScaling, Rules.detection); every game
 // puts it on the Vs its own NPCs see (its V and the puppets): the detection
 // multiplier of their visible object, which the game's Visibility stat sets
 // (PlayerPuppet.UpdateVisibilityModifier), times this.
 inline constexpr float kDetectionPerPlayer = 0.2f;
+inline constexpr float kMaxDetectionPerPlayer = proto::kMaxDetection / 100.f;
 // Our V without a visible object to carry ours this many checks in a row
 // (four a second): degradation "stealth scaling".
 inline constexpr int kDetectionMisses = 4;
 
 bool StealthOn(const proto::Rules &rules);
-proto::Rules WithStealthRule(proto::Rules rules, bool on);
+// `perPlayer` clamped to 0..kMaxDetectionPerPlayer, in whole percent.
+proto::Rules WithStealthRule(proto::Rules rules, bool on, float perPlayer = kDetectionPerPlayer);
+float DetectionOf(const proto::Rules &rules); // per extra player
 // The detection multiplier for a session of `players` (1..kMaxPlayers;
 // 0 or fewer is 1): 1 off, or alone.
-float DetectionFor(int players, bool on);
+float DetectionFor(int players, bool on, float perPlayer = kDetectionPerPlayer);
 // What a V's visible object should carry: its Visibility (the game's own
 // multiplier; < 0: the game sets none, nor do we: -1) times `detection`.
 float SeenMultiplier(float visibility, float detection);
@@ -180,4 +190,37 @@ struct OurSeen {
 // visibility: the stat now; scaled: ours was on it; hasObject: our V has
 // its visible object component.
 OurSeen CheckOurSeen(float visibility, float detection, bool scaled, bool hasObject);
+
+// ---- enemy damage (docs/architecture/combat.md, "Enemy damage") ----
+
+// With two players or more, an enemy's hit on a V is multiplied by the
+// host's rule (tandem.ini enemy_damage, Rules.enemyDamage), the same for each
+// V and whatever their number: x1.0 (the default) is a solo game. The game
+// of the V that is hit does it, once, in its own damage pipeline
+// (scripts/tandem/EnemyDamage.reds): the game that computed the attacker's
+// side sends its hit as it is. Alone, or out of a session: 1.
+inline constexpr float kMinDamage = proto::kMinEnemyDamage / 100.f;
+inline constexpr float kMaxDamage = proto::kMaxEnemyDamage / 100.f;
+float EnemyDamageFor(const proto::Rules &rules, int players);
+// `rules` with it, clamped to kMinDamage..kMaxDamage, in whole percent (not
+// a number: x1.0).
+proto::Rules WithEnemyDamage(proto::Rules rules, float times);
+
+// Who dealt a hit on our V, as its game sees it.
+enum class Attacker : std::int32_t {
+  None = 0,    // nobody: a fall, fire on the ground
+  V = 1,       // ours, or a partner (friendly fire)
+  Npc = 2,     // with a body here or not (a hit forwarded by its owner)
+  Device = 3,  // a turret, a mine, a barrel
+  Vehicle = 4, // its driver's attitude counts
+};
+// Whether the hit is an enemy's, which the rule multiplies: an NPC that is
+// no friend, a device or a vehicle's driver that is an enemy; never within a
+// scripted scene (`scripted`: its damage is the story's).
+bool IsEnemyHit(Attacker by, bool hostile, bool friendly, bool scripted);
+
+// The rules in a line, for the log: "friendly fire off, enemy scaling on,
+// health +60 % per extra player, level gap 8, stealth scaling on (detection
+// +20 % per extra player), enemy damage x1.0".
+std::string RulesText(const proto::Rules &rules);
 } // namespace tandem::scaling

@@ -626,7 +626,15 @@ TEST_CASE("referee: the session's rules are the host's, each flag one of the pro
   // Every rule on, stealth scaling among them (v45).
   guest.Received(1, proto::Rules{.flags = proto::kRuleFlags}, kSecond);
   guest.Received(1, proto::Rules{.flags = proto::kRuleStealthScaling}, kSecond);
+  guest.Received(1, proto::Rules{.enemyDamage = proto::kMaxEnemyDamage}, kSecond);
   CHECK(Rules(guest).empty());
+  // Enemies that hit nobody, or for more than the menu goes to (v57).
+  auto soft = Guest();
+  soft.Received(1, proto::Rules{.enemyDamage = 0}, kSecond);
+  CHECK(Rules(soft) == std::vector<std::string>{"value.range"});
+  auto hard = Guest();
+  hard.Received(1, proto::Rules{.enemyDamage = proto::kMaxEnemyDamage + 1}, kSecond);
+  CHECK(Rules(hard) == std::vector<std::string>{"value.range"});
   // A flag of no version.
   guest.Received(1, proto::Rules{.flags = 8}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
