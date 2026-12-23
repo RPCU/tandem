@@ -1340,7 +1340,8 @@ public:
   // NPCs and their bodies are not in its world any more, and its new
   // scripts know none of them. Each we still run or speak for goes for
   // everyone (NpcGone, away), as a script would report it gone (those a
-  // partner inherited at our loading screen are theirs already). Host: our
+  // partner inherited at our loading screen are theirs already). The others'
+  // NPCs our V held (a grapple, a carry) are let go of. Host: our
   // records of the world we publish are the old world's too, and our new
   // world is the session's truth (consistency.md, "A host's save load"):
   // every device of the record is asked of our new game (events::
