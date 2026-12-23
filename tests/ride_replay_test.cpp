@@ -263,39 +263,45 @@ TEST_CASE("a real ride: a parked car driven off elsewhere") {
 }
 
 TEST_CASE("made up: the driver's game freezes while its car goes slowly") {
-  // stop-and-go with a freeze of 0.3 to 1.2 s at 2 to 7 m/s: longer than
-  // the guess lasts at that speed (1.5 gaps, then 8 m/s2 to a stand), so the
-  // car is heard again behind where the guess stopped. It is the same car,
-  // eased back, never put.
-  const auto moment = ride::Read(std::string(TANDEM_TEST_DATA) + "/rides/stop-and-go.ride");
-  const auto &cut = moment.cuts.front();
+  // Two recorded drives with a freeze of 0.3 to 1.2 s at 2 to 8 m/s: longer
+  // than the guess lasts at that speed (1.5 gaps, then 8 m/s2 to a stand), so
+  // the car is heard again behind where the guess stopped. It is the same
+  // car, eased back, never put.
   int freezes = 0;
   Seen worst;
-  for (const float speed : {2.f, 3.f, 4.f, 5.f, 6.f, 7.f}) {
+  for (const float speed : {2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f}) {
     int here = 0;
-    std::uint64_t lastUs = 0;
-    for (std::size_t n = 30; n + 60 < cut.driver.size() && here < 3; ++n) {
-      const auto &state = cut.driver[n];
-      if (std::abs(Length(state.velocity) - speed) > 0.3f || state.timeUs < lastUs + 1'000'000)
-        continue;
-      lastUs = state.timeUs;
-      ++here;
-      for (const std::uint64_t us : {300'000, 600'000, 900'000, 1'200'000}) {
-        CAPTURE(speed);
-        CAPTURE(static_cast<double>(state.timeUs - ride::kStartUs) / 1e6);
-        CAPTURE(us);
-        const auto seen = Judge(ride::Frozen(cut, n, us));
-        CHECK(seen.puts == 1);
-        ++freezes;
-        worst.puts = std::max(worst.puts, seen.puts);
-        worst.worstChange = std::max(worst.worstChange, seen.worstChange);
-        worst.worstOff = std::max(worst.worstOff, seen.worstOff);
+    for (const std::string name : {"stop-and-go", "driven-elsewhere"}) {
+      const auto moment = ride::Read(std::string(TANDEM_TEST_DATA) + "/rides/" + name + ".ride");
+      const auto &cut = moment.cuts.front();
+      const auto puts = Judge(cut).puts; // its own
+      std::uint64_t lastUs = 0;
+      for (std::size_t n = 30, found = 0; n + 60 < cut.driver.size() && found < 3; ++n) {
+        const auto &state = cut.driver[n];
+        if (std::abs(Length(state.velocity) - speed) > 0.3f || state.timeUs < lastUs + 1'000'000 ||
+            cut.driver[n + 60].timeUs - state.timeUs > kSilenceUs * 3)
+          continue;
+        lastUs = state.timeUs;
+        ++found;
+        ++here;
+        for (const std::uint64_t us : {300'000, 600'000, 900'000, 1'200'000}) {
+          CAPTURE(name);
+          CAPTURE(speed);
+          CAPTURE(static_cast<double>(state.timeUs - ride::kStartUs) / 1e6);
+          CAPTURE(us);
+          const auto seen = Judge(ride::Frozen(cut, n, us));
+          CHECK(seen.puts == puts);
+          ++freezes;
+          worst.worstChange = std::max(worst.worstChange, seen.worstChange);
+          worst.worstOff = std::max(worst.worstOff, seen.worstOff);
+        }
       }
     }
+    CAPTURE(speed);
     CHECK(here > 0);
   }
-  MESSAGE(freezes << " freezes: at most " << worst.puts << " puts, " << worst.worstChange
-                  << " m/s a frame, " << worst.worstOff << " m off");
+  MESSAGE(freezes << " freezes: at most " << worst.worstChange << " m/s a frame, " << worst.worstOff
+                  << " m off");
 }
 
 TEST_CASE("every ride moment kept is judged by a case above") {
