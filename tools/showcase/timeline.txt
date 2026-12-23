@@ -26,9 +26,10 @@ fade in 0.5
 fade out 1.0
 
 shot arrive-1-ours 4.0 3.0 caption "PLAY NIGHT CITY TOGETHER"
-shot ride-1-partner 3.0 4.5 speed 3.5 1.0 1.6 caption "RIDE IN YOUR PARTNER'S CAR"
-split world-1-ours world-1-partner 2.0 2.0 4.0 caption "SAME STREETS, SAME RAIN, BOTH SCREENS" label "NOVA'S SCREEN" "ROOK'S SCREEN"
-shot listen-1-partner 2.0 4.5 music 0.45 game 1.4 caption "HEAR EACH OTHER'S CONVERSATIONS"
-shot fight-1-ours 1.5 4.0 caption "FIGHT SIDE BY SIDE"
-shot gunfight-1-ours 1.0 6.5 flash speed 2.0 1.5 0.5 caption "SHOOT FROM ONE CAR"
-card 4.0
+shot ride-1-partner 3.0 4.0 speed 3.0 1.0 1.6 caption "RIDE IN YOUR PARTNER'S CAR"
+split world-1-ours world-1-partner 2.0 2.0 3.5 caption "SAME STREETS, SAME RAIN, BOTH SCREENS" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+shot listen-1-partner 2.0 3.0 music 0.45 game 1.4 caption "HEAR EACH OTHER'S CONVERSATIONS"
+shot fight-1-ours 1.5 3.5 caption "FIGHT SIDE BY SIDE"
+shot revive-1-ours 1.0 4.5 speed 2.0 1.0 2.0 caption "NEVER GO DOWN ALONE"
+shot gunfight-1-ours 1.0 5.5 flash speed 2.0 1.5 0.5 caption "SHOOT FROM ONE CAR"
+card 3.5

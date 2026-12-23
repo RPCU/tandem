@@ -43,7 +43,7 @@ done)
   done
   ;;
 all)
-  for shot in arrive ride world listen fight gunfight; do
+  for shot in arrive ride world listen fight revive gunfight; do
     "$0" "$shot" "${2:-1}" || echo "shoot: $shot failed, the next one"
   done
   ;;

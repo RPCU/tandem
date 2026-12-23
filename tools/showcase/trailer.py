@@ -263,6 +263,7 @@ STAND_INS = {
     "world-1-partner": ["pair-traffic-lights-1-partner", "pair-world-skip-partner"],
     "listen": ["pair-scene-look-3-partner", "pair-listen-vendor-1-partner"],
     "fight": ["pair-arms-mantis-drawn", "pair-combat-target"],
+    "revive": ["pair-revive-host-down", "pair-revive-host-up"],
     "gunfight": ["pair-car-gunfight-driver-partner", "pair-car-gunfight-passenger"],
 }
 

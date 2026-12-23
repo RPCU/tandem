@@ -1,4 +1,4 @@
-The 0.4.0 trailer: about 30 s, six shots of real sessions of two games
+The 0.4.0 trailer: about 30 s, seven shots of real sessions of two games
 (instance a hosts, instance c joins), each filmed from one V's eyes with
 the other V in frame. No mock player, no effect that shows something the
 mod does not do. English interface throughout. The player names on screen
@@ -12,44 +12,47 @@ SHOTS (kept seconds in brackets; each from a scenario that passes in game)
    From: pair-world (the host's time and weather on both), pwalk.
    Caption: PLAY NIGHT CITY TOGETHER
 
-2. The ride [4.5]                              shots/ride.sh, from c
+2. The ride [4.0]                              shots/ride.sh, from c
    Nova drives its own car along Kabuki's east road, Rook in the passenger
    seat; Rook's view turned towards Nova at the wheel, the street passing
    through the windscreen.
    From: proof-seated, pair-car-gunfight (seats), drive.pilot.
    Caption: RIDE IN YOUR PARTNER'S CAR
 
-3. One world, two screens [4.0, split]         shots/world.sh, from a and c
+3. One world, two screens [3.5, split]         shots/world.sh, from a and c
    Both games at a crossing in the rain the host set; side by side, the
    same moment: each V looking at the other, the same lights and rain.
    From: pair-world, pair-traffic-lights.
    Caption: SAME STREETS. SAME RAIN. BOTH SCREENS.
 
-4. Listening in [4.5]                          shots/listen.sh, from c
+4. Listening in [3.0]                          shots/listen.sh, from c
    Nova talks to Viktor at his clinic; Rook stands behind and hears it,
    the game's subtitles on Rook's screen.
    From: pair-listen-host.
    Caption: HEAR EACH OTHER'S CONVERSATIONS
 
-5. Side by side [4.0]                          shots/fight.sh, from a
+5. Side by side [3.5]                          shots/fight.sh, from a
    Gangers attack both Vs in the open; Nova's view with Rook firing beside
    it at the same gangers.
    From: pair-combat-target, pair-aggro.
    Caption: FIGHT SIDE BY SIDE
 
-6. The car gunfight [6.5, strongest last]      shots/gunfight.sh, from a
+6. Never alone [4.5]                           shots/revive.sh, from a
+   Nova goes down: its own view, the world on its side, "You are down.
+   Rook can revive you". Rook jogs up and kneels over it with the game's
+   Revive; Nova gets up beside it. Rook's walk at 2x in the edit.
+   From: pair-revive (passed 2026-12-23), prompts-revive.
+   Caption: NEVER GO DOWN ALONE
+
+7. The car gunfight [5.5, strongest last]      shots/gunfight.sh, from a
    Nova at the wheel of its parked car, Rook its passenger leaning out of
    the window and shooting a ganger down, then Nova drawing too. A slow
    (0.5x) second on Rook's shots, the edit's own and nothing else.
    From: pair-car-gunfight.
    Caption: SHOOT FROM ONE CAR
 
-End card [4.0]: tandem 0.4.0 / Co-op for Cyberpunk 2077 /
+End card [3.5]: tandem 0.4.0 / Co-op for Cyberpunk 2077 /
 github.com/RPCU/tandem / Unofficial mod. Needs the game and Phantom Liberty.
-
-Reserve, only if it works on the day: a revive (Rook downed, Nova lifts it
-with the game's Revive prompt). Revives between two real games have never
-run (revive-* are mock scenarios): if it fails once, it is not in the cut.
 
 Left out: anything with a romance or nudity, Japantown's walkway (a near
 nude billboard), the mock player, debug text (the co-op notices of a join

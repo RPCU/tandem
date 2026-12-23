@@ -1,4 +1,4 @@
-# Shot 6, the last (6.5 s kept): Nova at the wheel of its parked car, Rook its passenger leaning out and shooting a ganger down, then Nova drawing too; filmed from Nova's eyes
+# Shot 7, the last (5.5 s kept): Nova at the wheel of its parked car, Rook its passenger leaning out and shooting a ganger down, then Nova drawing too; filmed from Nova's eyes
 # shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
 # shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
