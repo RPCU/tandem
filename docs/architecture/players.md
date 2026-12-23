@@ -164,8 +164,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   inside the screen by the game, by the look of the clips of 2026-12-23),
   a little farther over the name's letters. Over a V that lies, the marker hangs 0.7 m above its
   feet, not 2 m. A registration the game drops (its request queue full, a
-  save loading with many mods) is asked again a second later, five times at
-  most (`marker: player N's was dropped by the game`).
+  save loading with many mods: research `ui.md` §13.461) is asked again as
+  the quest pins are (`story::PinLost`: `marker: player N's was dropped by
+  the game`), and one taken back that came all the same is taken off again
+  for 30 s (`TakeOff`).
   **One distance on every display** (`TandemMarkers.DistanceTo`,
   2026-11-28): the world label, the off-screen arrow's and the party
   entry's text all show the 3D distance from our V to where the session

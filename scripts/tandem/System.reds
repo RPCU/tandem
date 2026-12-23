@@ -62,6 +62,10 @@ public class TandemPuppet {
   // Since when its car's copy, found, has no place yet or, gone, is waited
   // for (TandemSeats.WaitedOut, CopyGone; 0: not waiting).
   public let copyWaitAt: Float;
+  // Seated from afar, hidden until a pose of the seat comes (TandemSeats.
+  // HideLate; 0: not), and the newest pose's time when it was seated.
+  public let latePoseAt: Float;
+  public let latePoseFrom: Uint64;
   // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
   // StartExit; vehicles.md, "Getting in and out"): until when (0: none), in
   // which car and seat, out or in; whether the seat it is due was asked for

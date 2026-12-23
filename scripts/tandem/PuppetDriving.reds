@@ -97,6 +97,7 @@ public abstract class TandemPuppetDriving {
       TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"arrival", TandemPuppetDriving.ArrivalFade());
       TandemNative.Log(s"player \(puppet.player): arrived, faded in");
     }
+    TandemSeats.LatePose(system, puppet);
   }
 
   // Our movement controller on its body, the engine's offer taken
