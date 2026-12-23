@@ -1610,6 +1610,8 @@ public class TandemPartyHud {
         return "menu";
       case 6:
         return "remote";
+      case 7:
+        return "silent";
       default:
         return "?";
     }
