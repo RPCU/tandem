@@ -2,7 +2,10 @@
 # spends the game: the new V's world (its lifepath start, the Watson lockdown) is no test save; saves = off keeps the instance's save untouched, and the next scenario's start loads it again
 # shellcheck shell=bash disable=SC2317
 # regression: passed in game 2026-12-23, three lifepaths: nomad 00:33, street 00:38, corpo 00:44 (instance a)
-ensure host
+# (hostworld-young makes its V the same way, in the host's world.)
+if [ -z "${new_v_ready:-}" ]; then
+  ensure host
+fi
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
 # The mock stands on the test field, not 300 m to the side of the new V: from
