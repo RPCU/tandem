@@ -308,8 +308,12 @@ public class TandemSystem extends ScriptableSystem {
   // A game is loaded (our V in a world that is not the main menu's): the
   // co-op menu can start a session in it.
   private let m_attached: Bool;
-  // The current tick chain (TandemTick.gen).
+  // The current tick chain (TandemTick.gen): whoever bumps it starts the
+  // new chain (BeginSession, EndSession, the attach).
   private let m_tickGen: Int32;
+  // The chain of the tick running now (OnTick): its next tick is scheduled
+  // only while it is still the current one (Next).
+  private let m_tickRunning: Int32;
   // Ticks so far (TandemPause.Frame: a world paused takes commands there).
   private let m_ticks: Int32;
   // (test) A command run from the frame while this tick stands still
@@ -1298,8 +1302,9 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
-  // delay 0 s: the next frame.
-  private func Schedule(delay: Float) -> Void {
+  // delay 0 s: the next frame. A new chain (after a bump of m_tickGen), or
+  // the running one's next tick through Next.
+  protected func Schedule(delay: Float) -> Void {
     let tick = new TandemTick();
     tick.system = this;
     tick.gen = this.m_tickGen;
@@ -1591,11 +1596,26 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
+  // The running tick's next one, unless this tick started a new chain (a
+  // session begun or ended in it: a join from the co-op menu or a command,
+  // BeginSession's bump): that chain goes on alone. Before, the running
+  // tick scheduled its next one on the new chain's number, and a guest that
+  // joined from a running game ticked twice in every frame from then on
+  // (578 script ticks for 289 engine frames, 2026-12-23).
+  protected func Next(delay: Float) -> Bool {
+    if this.m_tickGen != this.m_tickRunning {
+      return false;
+    }
+    this.Schedule(delay);
+    return true;
+  }
+
   public func OnTick(gen: Int32) -> Void {
     // An older chain (a session started or ended since), or no game.
     if gen != this.m_tickGen || !this.m_attached {
       return;
     }
+    this.m_tickRunning = gen;
     // The thread probe's bracket (plugin/src/threads.hpp): a hook of
     // tools/scripts-threads.known that runs on another thread between these
     // two ran beside the tick.
@@ -1703,10 +1723,10 @@ public class TandemSystem extends ScriptableSystem {
       }
       if TandemNative.Recording() {
         this.RecordTick();
-        this.Schedule(0.0);
+        this.Next(0.0);
       } else {
         this.EndRecording();
-        this.Schedule(this.PilotOn() ? 0.0 : 0.25);
+        this.Next(this.PilotOn() ? 0.0 : 0.25);
       }
       return;
     }
@@ -1935,7 +1955,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_vehicleChurn.Tick();
     }
     TandemNative.PerfMark(-1);
-    this.Schedule(0.0);
+    this.Next(0.0);
   }
 
   // ---- commands from the developer (tools/game.sh cmd), twice a second ----

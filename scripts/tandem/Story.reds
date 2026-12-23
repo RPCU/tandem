@@ -8,16 +8,22 @@
 
 public class TandemStoryTick extends DelayCallback {
   public let system: wref<TandemStorySystem>;
+  // Its chain: Begin starts a new one, End ends them (TandemSystem's rule).
+  public let gen: Int32;
 
   public func Call() -> Void {
     if IsDefined(this.system) {
-      this.system.Tick();
+      this.system.Tick(this.gen);
     }
   }
 }
 
 public class TandemStorySystem extends ScriptableSystem {
   private let m_inGame: Bool;
+  // The current tick chain (TandemStoryTick.gen), bumped by Begin and End:
+  // an End then a Begin within one tick's 0.1 s left the old chain's next
+  // tick to find the story in game again, and two chains ran.
+  private let m_tickGen: Int32;
   private let m_attachedAt: Float;
   private let m_playing: Bool;
   private let m_you: Uint32;
@@ -291,6 +297,7 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.m_inGame = true;
+    this.m_tickGen += 1;
     this.m_playing = false;
     this.m_attachedAt = this.Now();
     this.m_isHost = TandemNative.IsHost();
@@ -577,6 +584,7 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.m_inGame = false;
+    this.m_tickGen += 1;
     if IsDefined(this.m_hostWorld) {
       this.m_hostWorld.Stop();
     }
@@ -609,6 +617,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func Schedule() -> Void {
     let tick = new TandemStoryTick();
     tick.system = this;
+    tick.gen = this.m_tickGen;
     GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(tick, 0.1, false);
   }
 
@@ -616,8 +625,8 @@ public class TandemStorySystem extends ScriptableSystem {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
   }
 
-  public func Tick() -> Void {
-    if !this.m_inGame {
+  public func Tick(gen: Int32) -> Void {
+    if !this.Ticking(gen) {
       return;
     }
     this.m_playing = TandemStory.Playing(this.m_playing, this.Now(), this.m_attachedAt);
@@ -677,7 +686,20 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_world.StrandTick(this.Now());
     }
     this.KeepHeldConversations();
-    this.Schedule();
+    this.Next(gen);
+  }
+
+  // A tick of the current chain, the story in game.
+  private func Ticking(gen: Int32) -> Bool {
+    return this.m_inGame && gen == this.m_tickGen;
+  }
+
+  // The running tick's next one, not if it ended and began the story again
+  // (its new chain goes on alone).
+  private func Next(gen: Int32) -> Void {
+    if gen == this.m_tickGen {
+      this.Schedule();
+    }
   }
 
   // Our quests frozen, in a session or not (held from the load, HoldEarly):
