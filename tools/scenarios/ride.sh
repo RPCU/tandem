@@ -7,8 +7,8 @@ expect 'copy spawning' 30
 expect 'seated in seat_front_right' 30
 expect 'player [0-9]+: ride 2 ' 10
 # Mounted in the copy, in that seat, as the game holds it.
-query theirs mounted puppet
-expect_value "$theirs" '~' '^Vehicle\.v_standard25_mahir_supron_player seat_front_right [0-9]+$'
+# (Re-seated once on the way as its car's copy spawns: read until it holds.)
+await_value theirs '~' '^Vehicle\.v_standard25_mahir_supron_player seat_front_right [0-9]+$' 5 mounted puppet
 shot ride
 # Our V gets in too: a free seat of the copy, never the puppet's.
 cmd vehicle ride

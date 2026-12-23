@@ -16,8 +16,8 @@ expect 'seated in seat_front_left' 30
 # foot" first, and that line was taken for its getting out (07:06, 2026-12-22).
 mark
 # The puppet is mounted in the copy, at the wheel, as the game holds it.
-query seat mounted puppet
-expect_value "$seat" '~' "^$VEHICLE seat_front_left [0-9]+\$"
+# (Re-seated once on the way as its car's copy spawns: read until it holds.)
+await_value seat '~' "^$VEHICLE seat_front_left [0-9]+\$" 5 mounted puppet
 if [ "$played" = 1 ]; then expect 'on foot' 600; else expect 'on foot' 40; fi
 expect 'car left parked' 10
 expect 'movement controller back' 10
