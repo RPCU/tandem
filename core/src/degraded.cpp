@@ -371,8 +371,8 @@ constexpr Info kCatalogue[] = {
      "collisions: it may shove its neighbours"},
     // Landing.reds: our V fell through ground not yet streamed after a teleport of ours.
     {"landing lost", Degraded, Fallback,
-     "our V fell through ground not yet streamed in after a teleport of ours, put back 5 times: "
-     "left to the game's own rescue (where it last stood)"},
+     "our V fell through ground not streamed in 60 s after a teleport of ours: left to the "
+     "game's own rescue (where it last stood)"},
     // hostworld_natives.cpp WriteVRecordFile: a guest's record in the host's world not written.
     {"v record unwritten", Degraded, State,
      "a guest's co-op record could not be written beside tandem.ini: the gains since its last "

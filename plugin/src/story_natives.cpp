@@ -2403,8 +2403,10 @@ struct TandemStory : Red::IScriptable {
   // partner then at PX PY PZ (`partner`). Each tick: the act
   // (landing::Act), our V at X Y Z, the partner now (its placement,
   // movement::Placement), our V's own PlayerState flags (TandemMovement.Flags:
-  // carried, standing or falling); where to put it back (LandingTarget), how
-  // many times so far. Game thread.
+  // carried, standing or falling), the trace under the spot when
+  // LandingWantsGround (`below`, landing::kNoGround, landing::kNotTraced;
+  // `water` on the way); where to put it back (LandingTarget), how many
+  // times so far. Game thread.
   static void LandingStart(float x, float y, float z, bool hold, bool partner, float px, float py,
                            float pz, float now) {
     const proto::Vec3 at{px, py, pz};
@@ -2412,12 +2414,14 @@ struct TandemStory : Red::IScriptable {
   }
   static std::int32_t LandingStep(float x, float y, float z, bool partner, float px, float py,
                                   float pz, std::int32_t placement, float now,
-                                  std::int32_t ourFlags) {
+                                  std::int32_t ourFlags, float below, bool water) {
     const proto::Vec3 at{px, py, pz};
     const bool stands = LandingStands(placement);
     return static_cast<std::int32_t>(g_landing.Step({x, y, z}, partner ? &at : nullptr, stands, now,
-                                                    static_cast<std::uint16_t>(ourFlags & 0xffff)));
+                                                    static_cast<std::uint16_t>(ourFlags & 0xffff),
+                                                    below, water));
   }
+  static bool LandingWantsGround() { return g_landing.WantsGround(); }
   static Red::Vector4 LandingTarget() {
     const auto to = g_landing.Target();
     return {to.x, to.y, to.z, 1.f};
@@ -3201,6 +3205,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ArrivalKind);
   RTTI_METHOD(LandingStart);
   RTTI_METHOD(LandingStep);
+  RTTI_METHOD(LandingWantsGround);
   RTTI_METHOD(LandingTarget);
   RTTI_METHOD(LandingHolds);
   RTTI_METHOD(LandingBacks);

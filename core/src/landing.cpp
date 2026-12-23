@@ -25,12 +25,12 @@ void Guard::Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner
     m_atFeet = dx * dx + dy * dy < 0.01f;
   }
   m_active = true;
-  m_holding = hold;
+  m_hold = hold;
   m_last = nowSeconds;
 }
 
 Act Guard::Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerStands,
-                float nowSeconds, std::uint16_t ourFlags) {
+                float nowSeconds, std::uint16_t ourFlags, float groundBelow, bool water) {
   if (!m_active)
     return Act::None;
   const float realDt = nowSeconds - m_last;
@@ -60,76 +60,83 @@ Act Guard::Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerS
   const float dx = at.x - m_target.x, dy = at.y - m_target.y;
   const bool near = dx * dx + dy * dy <= kNearMetres * kNearMetres;
   const float drop = m_target.z - at.z;
+  const auto over = [&] {
+    m_active = false;
+    return m_holds > 0 || m_backs > 0 ? Act::Stood : Act::None;
+  };
 
-  // Stood still on something near the spot, at any height: the ground is
-  // there, the guard's job is done (a ride down after it is V's own).
+  // The teleport lands a few ticks later: nothing judged until our V is
+  // seen near the spot. Then, gone from it (its own way, a quest's or the
+  // game's teleport): over.
+  if (!m_arrived) {
+    m_arrived = near || m_elapsed >= kArriveSeconds;
+    if (!m_arrived)
+      return Act::None;
+  }
+  if (!near)
+    return over();
+  // Swimming, or stood still on something near the spot (at any height for
+  // a second, at the spot's height for a moment): its ground is there.
+  if (move.known && placement == Placement::Swim)
+    return over();
   const bool still = move.known && haveSpeed && std::abs(vz) <= kStillSpeed &&
                      (placement == Placement::Ground || placement == Placement::Platform);
-  m_still = near && still ? m_still + dt : 0.f;
-  if (m_still >= kStoodSeconds) {
-    m_active = false;
-    return m_holds > 0 ? Act::Stood : Act::None;
-  }
-  // A long fall's put-back lands a few ticks later: V seen back at its spot
-  // first (or kLandSeconds), then a fall counts again.
+  m_still = still ? m_still + dt : 0.f;
+  m_landed = still && std::abs(drop) <= kLevelMetres ? m_landed + dt : 0.f;
+  m_stood = std::abs(drop) <= kLevelMetres ? m_stood + dt : 0.f;
+  if (m_still >= kStoodSeconds || m_landed >= kLandedSeconds || m_stood >= kStoodSeconds)
+    return over();
+
+  // A put-back on found ground lands a few ticks later: V seen back at its
+  // spot (over), or kLandSeconds; a long fall again after it is lost.
   if (m_backLanding) {
     m_landing += dt;
-    if (near && std::abs(drop) <= kDropMetres)
-      m_backLanding = false;
-    else if (m_landing < kLandSeconds)
+    if (std::abs(drop) <= kDropMetres)
+      return over();
+    if (m_landing < kLandSeconds)
       return Act::None;
-    else
-      m_backLanding = false;
-  }
-
-  if (m_holding) {
-    if (near && stands && falling && drop > kDropMetres) {
-      if (m_elapsed - m_holdFrom > kHoldSeconds) {
-        m_active = false;
-        return Act::Lost;
-      }
-      ++m_holds;
-      m_stood = 0.f;
-      // Nothing behind the partner: its own place, which has ground; that
-      // spot's hold has its own time.
-      if (m_withPartner && !m_atFeet && m_holds > kFeetHolds) {
-        m_target = {m_target.x - m_spot.x + m_partnerFrom.x,
-                    m_target.y - m_spot.y + m_partnerFrom.y,
-                    m_target.z - m_spot.z + m_partnerFrom.z};
-        m_spot = m_partnerFrom;
-        m_atFeet = true;
-        m_holdFrom = m_elapsed;
-        return Act::Feet;
-      }
-      return Act::Hold;
-    }
-    m_stood = near && std::abs(drop) <= kLevelMetres ? m_stood + dt : 0.f;
-    // Stood there: its ground came, the guard is over. Gone its own way,
-    // or out of time with nothing missing under it: the long fall's guard
-    // alone.
-    if (m_stood >= kStoodSeconds) {
+    if (falling && drop >= kFallMetres) {
       m_active = false;
-      return m_holds > 0 ? Act::Stood : Act::None;
+      return Act::Lost;
     }
-    if (!near || m_elapsed - m_holdFrom > kHoldSeconds)
-      m_holding = false;
-  }
-
-  const bool fallen = near && falling && drop >= kFallMetres;
-  // Out of time: over. Its put-backs spent: a fall again is lost.
-  const bool timeUp = m_elapsed > kGuardSeconds;
-  if (!fallen) {
-    if (timeUp && !m_holding)
-      m_active = false;
     return Act::None;
   }
-  if (timeUp || m_backs >= kFallBacks) {
-    m_active = false;
-    return Act::Lost;
+
+  // The trace under the spot: its ground there (or water on the way down).
+  if (!m_proven && groundBelow != kNotTraced) {
+    const float reach = m_hold ? kFloorMetres : kGroundMetres;
+    m_proven = water || (groundBelow >= -kLevelMetres && groundBelow <= reach);
+    if (m_proven) {
+      // Fallen through before it came: put back on it, once.
+      if (falling && drop > kDropMetres) {
+        ++m_backs;
+        m_backLanding = true;
+        m_landing = 0.f;
+        return Act::Back;
+      }
+      return over();
+    }
   }
-  ++m_backs;
-  m_backLanding = true;
-  m_landing = 0.f;
-  return Act::Back;
+  if (m_proven)
+    return over();
+
+  // Not there yet: a fall under the spot is put back, as often as it takes.
+  if (m_elapsed > kWaitSeconds) {
+    m_active = false;
+    return falling && drop > kDropMetres ? Act::Lost : Act::None;
+  }
+  if (stands && falling && drop > kDropMetres) {
+    ++m_holds;
+    // Nothing behind the partner: its own place, which has ground.
+    if (m_withPartner && !m_atFeet && m_holds > kFeetHolds) {
+      m_target = {m_target.x - m_spot.x + m_partnerFrom.x, m_target.y - m_spot.y + m_partnerFrom.y,
+                  m_target.z - m_spot.z + m_partnerFrom.z};
+      m_spot = m_partnerFrom;
+      m_atFeet = true;
+      return Act::Feet;
+    }
+    return Act::Hold;
+  }
+  return Act::None;
 }
 } // namespace tandem::landing

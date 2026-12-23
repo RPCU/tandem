@@ -81,38 +81,134 @@ TEST_CASE("sent into a lift's shaft, our V is held at the spot until its cabin i
   CHECK(guard.Step({-1425.f, 1966.f, 20.f}, nullptr, true, now += 0.03f) == Act::None);
 }
 
-TEST_CASE("a hold that never finds its ground ends lost; a loading screen does not count") {
+TEST_CASE("a hold that never finds its ground ends lost after 60 s; a loading screen does not "
+          "count") {
   landing::Guard guard;
   const proto::Vec3 spot{0.f, 0.f, 50.f};
   float now = 0.f;
   guard.Start(spot, true, nullptr, now);
   // A minute without a tick (a loading screen): one tick's worth.
   now += 60.f;
-  CHECK(guard.Step({0.f, 0.f, 40.f}, nullptr, true, now) == Act::Hold);
-  CHECK(Run(guard, {0.f, 0.f, 40.f}, now, 14.f) == Act::Hold);
+  CHECK(guard.Step({0.f, 0.f, 40.f}, nullptr, true, now, 0, landing::kNoGround) == Act::Hold);
+  CHECK(Run(guard, {0.f, 0.f, 40.f}, now, 59.f) == Act::Hold);
+  CHECK(guard.Active());
   CHECK(Run(guard, {0.f, 0.f, 40.f}, now, 1.5f) == Act::Lost);
   CHECK_FALSE(guard.Active());
 }
 
-TEST_CASE("a spot in the air is not held: a long fall is put back once, a fall again is lost") {
+// call-191217 2026-12-23, the teleport command at 1080p with the crowd at
+// High: put back once into ground that had not streamed in, fallen again,
+// lost; the game's rescue took the V 250 m away.
+TEST_CASE("a spot in the air with no ground traced under it yet is held until it comes") {
+  landing::Guard guard;
+  const proto::Vec3 spot{-1112.2f, 2031.5f, 13.2f};
+  float now = 0.f;
+  guard.Start(spot, false, nullptr, now); // the teleport command
+  CHECK(guard.WantsGround());
+  // 20 s of nothing under it: put back every time it drops 2.5 m.
+  int holds = 0;
+  for (int tick = 0; tick < 600; ++tick) {
+    const float z = spot.z - static_cast<float>(tick % 10) * 0.4f;
+    const auto act = guard.Step({spot.x, spot.y, z}, nullptr, true, now += 1.f / 30.f, kFalling,
+                                landing::kNoGround);
+    CHECK(act != Act::Lost);
+    holds += act == Act::Hold ? 1 : 0;
+  }
+  CHECK(holds > 10);
+  CHECK(guard.Holds() == holds);
+  // The ground streams in 1.1 m under it: over, its own landing.
+  CHECK(guard.Step({spot.x, spot.y, spot.z - 0.4f}, nullptr, true, now += 1.f / 30.f, kFalling,
+                   1.1f) == Act::Stood);
+  CHECK_FALSE(guard.Active());
+  CHECK_FALSE(guard.WantsGround());
+}
+
+TEST_CASE("a spot in the air over found ground is not held: its fall is its own") {
   landing::Guard guard;
   const proto::Vec3 spot{0.f, 0.f, 300.f};
   float now = 0.f;
   guard.Start(spot, false, nullptr, now); // a test's teleport up
-  CHECK(guard.Step({0.f, 0.f, 290.f}, nullptr, true, now += 0.1f) == Act::None);
-  CHECK(guard.Step({0.f, 0.f, 250.f}, nullptr, true, now += 0.1f) == Act::Back);
-  // The put-back lands a few ticks later: V still read down there, no
-  // second put-back (pair-devices-lift 2026-12-22: five in 0.35 s).
-  CHECK(guard.Step({0.f, 0.f, 249.f}, nullptr, true, now += 0.03f) == Act::None);
-  CHECK(guard.Step({0.f, 0.f, 248.f}, nullptr, true, now += 0.03f) == Act::None);
-  // Back at the spot, falling again: put back into nothing again, it would
-  // only fall again.
-  CHECK(guard.Step({0.f, 0.f, 299.f}, nullptr, true, now += 0.03f) == Act::None);
-  CHECK(guard.Step({0.f, 0.f, 250.f}, nullptr, true, now += 0.1f) == Act::Lost);
-  // Gone its own way (more than 10 m off): nothing.
+  CHECK(guard.Step({0.f, 0.f, 299.f}, nullptr, true, now += 0.1f, kFalling, 280.f) == Act::None);
+  CHECK_FALSE(guard.Active());
+  CHECK(Ride(guard, {0.f, 0.f, 299.f}, -20.f, now, 10.f, kFalling) == Act::None);
+  // Gone its own way (more than 10 m off) once seen at the spot: over.
   landing::Guard away;
   away.Start(spot, true, nullptr, now);
+  CHECK(away.Step({0.f, 0.f, 300.f}, nullptr, true, now += 0.1f) == Act::None);
   CHECK(away.Step({20.f, 0.f, 200.f}, nullptr, true, now += 0.1f) == Act::None);
+  CHECK_FALSE(away.Active());
+}
+
+TEST_CASE("over water, or swimming, our V is never held") {
+  float now = 0.f;
+  const proto::Vec3 spot{0.f, 0.f, 8.f};
+  // The bed 30 m down, water on the way: its fall into the water is its own.
+  landing::Guard water;
+  water.Start(spot, true, nullptr, now);
+  CHECK(water.Step(spot, nullptr, true, now += 0.03f, kFalling, 30.f, true) == Act::None);
+  CHECK_FALSE(water.Active());
+  // Not traced yet, but swimming: over.
+  landing::Guard swim;
+  swim.Start(spot, true, nullptr, now);
+  const auto swimming = movement::Pack({.known = true, .swim = movement::Swim::Surface});
+  CHECK(swim.Step({0.f, 0.f, 4.f}, nullptr, true, now += 0.03f, swimming) == Act::None);
+  CHECK_FALSE(swim.Active());
+}
+
+TEST_CASE("a V that jumps off right after a good landing falls its own fall") {
+  landing::Guard guard;
+  const proto::Vec3 roof{0.f, 0.f, 60.f};
+  float now = 0.f;
+  guard.Start(roof, true, nullptr, now);
+  // The floor traced under the spot at once: over before it lands.
+  CHECK(guard.Step(roof, nullptr, true, now += 0.03f, kStanding, 0.f) == Act::None);
+  CHECK_FALSE(guard.Active());
+  // Off the edge: 55 m down, never put back.
+  CHECK(Ride(guard, roof, -15.f, now, 4.f, kFalling) == Act::None);
+  // A roof the trace does not see (a vehicle's, a mesh floor): landed at the
+  // spot's height for a moment, then off the edge.
+  landing::Guard car;
+  car.Start(roof, true, nullptr, now);
+  CHECK(car.Step(roof, nullptr, true, now += 0.03f, kStanding, 40.f) == Act::None);
+  CHECK(Ride(car, roof, 0.f, now, 0.3f, kStanding) == Act::None);
+  CHECK_FALSE(car.Active());
+  CHECK(Ride(car, roof, -15.f, now, 4.f, kFalling) == Act::None);
+}
+
+TEST_CASE("from far off, the teleport lands a few ticks later: held once there") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, true, nullptr, now);
+  // Read where it was, 300 m off, for 5 ticks: nothing judged.
+  for (int tick = 0; tick < 5; ++tick)
+    CHECK(guard.Step({300.f, 0.f, 20.f}, nullptr, true, now += 1.f / 30.f, kStanding,
+                     landing::kNoGround) == Act::None);
+  CHECK(guard.Active());
+  // There, falling through the world not streamed in: held.
+  CHECK(guard.Step({0.f, 0.f, 47.f}, nullptr, true, now += 1.f / 30.f, kFalling,
+                   landing::kNoGround) == Act::Hold);
+  // Never seen there in 3 s (the teleport did not land): over.
+  landing::Guard never;
+  never.Start(spot, true, nullptr, now);
+  CHECK(Run(never, {300.f, 0.f, 20.f}, now, 3.2f) == Act::None);
+  CHECK_FALSE(never.Active());
+}
+
+TEST_CASE("found once it fell through: put back on it once, over once seen there") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, false, nullptr, now);
+  CHECK(guard.Step({0.f, 0.f, 49.f}, nullptr, true, now += 0.03f, kFalling, landing::kNoGround) ==
+        Act::None);
+  // The ground came while it fell 30 m under it.
+  CHECK(guard.Step({0.f, 0.f, 20.f}, nullptr, true, now += 0.03f, kFalling, 1.f) == Act::Back);
+  CHECK_FALSE(guard.WantsGround());
+  // Read down there for a few ticks, then at the spot: over.
+  CHECK(guard.Step({0.f, 0.f, 19.f}, nullptr, true, now += 0.03f, kFalling) == Act::None);
+  CHECK(guard.Step({0.f, 0.f, 50.f}, nullptr, true, now += 0.03f, kStanding) == Act::Stood);
+  CHECK_FALSE(guard.Active());
 }
 
 TEST_CASE("beside a partner on a lift or a platform, the spot moves with it") {
@@ -151,7 +247,7 @@ TEST_CASE("put back twice behind a partner with nothing under it, our V goes to 
   CHECK(Run(guard, {11.f, 0.f, 26.f}, now, 1.2f, &on, true) == Act::Stood);
 }
 
-TEST_CASE("the feet's hold has its own time, then ends lost as any") {
+TEST_CASE("the feet's hold ends lost as any, 60 s after the teleport") {
   landing::Guard guard;
   const proto::Vec3 partner{0.f, 0.f, 50.f}, spot{0.f, -2.f, 50.f};
   float now = 0.f;
@@ -160,8 +256,8 @@ TEST_CASE("the feet's hold has its own time, then ends lost as any") {
   // 10 s neither dropped nor standing (1.5 m under it: a slope).
   CHECK(Run(guard, {0.f, -2.f, 48.5f}, now, 10.f, &partner) == Act::None);
   CHECK(guard.Step({0.f, -2.f, 45.f}, &partner, true, now += 0.03f) == Act::Feet);
-  // 24 s since the teleport, 14 since the feet: held still.
-  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 14.f, &partner) == Act::Hold);
+  // 59 s since the teleport: held still.
+  CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 48.5f, &partner) == Act::Hold);
   CHECK(Run(guard, {0.f, 0.f, 45.f}, now, 1.5f, &partner) == Act::Lost);
   CHECK_FALSE(guard.Active());
 }

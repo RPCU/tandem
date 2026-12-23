@@ -116,33 +116,59 @@ workspot`). Teleported from the seat, V landed still in its workspot
   fade; a V's body has no phantom component, so no effect of its own).
   Not while we watch the host's view (`Spectate.reds`). Log: `player N:
 arriving from M m away: hidden for the jump`, then `arrived, faded in`.
-- **Landing** (`Landing.reds`, the rule core's `landing::Guard`; the long
-  fall 2026-12-21, the hold 2026-12-22, neither run in game): a teleport
+- **Landing** (`Landing.reds`, the rule core's `landing::Guard`; the hold
+  until the ground is there 2026-12-23, not run in game): a teleport
   of ours, behind the fast travel's loading screen or not, puts V on the
   spot before what it stands on is there, and that loading screen does not
   wait for it. From far off V fell through the world until the game's
   rescue put it back where it had last stood: the arrival 100 m under the
   host (coop-arrive-load 2026-11-21), the way back from Cerberus's
-  killroom to -101 (boss-cerberus 2026-12-21). What it stands on can also
+  killroom to -101 (boss-cerberus 2026-12-21), the test teleport command
+  at 1080p with the crowd at High (call 2026-12-23: put back once 6.7 s
+  after the teleport, fell again; every `landing lost` since 0.4.0 was
+  that command's, which had no hold). What it stands on can also
   be a body of our world not there yet: a lift's cabin our copy has at
   another floor or has not placed, a platform or a train that moved on
   (pair-devices-lift-paused 2026-12-22: the partner sent beside our V in a
-  cabin 26.7 m up fell 44 m down its shaft, under the long fall's 45 m,
-  "very hard landing"). Two holds:
-  - **The hold**, while the spot stands on something (a floor of ours; a
-    partner on the ground, carried or down, `landing::StandsOn`): V
-    dropped more than 2.5 m under it is put back at once, never falling
-    far enough to hurt, until it stood at the spot's height for 1 s (its
-    ground came: `landing: our V stands under the spot of WHY after N
-hold(s): its ground came`) or 15 s went by. Beside a partner, the spot
-    moves with that partner (its cabin, its platform). First line:
-    `landing: nothing under the spot of WHY yet (our V dropped to Z): held
-there until its ground comes`.
+  cabin 26.7 m up fell 44 m down its shaft, "very hard landing").
+  - **The hold**, every guarded teleport: until the spot's ground is
+    there, V dropped more than 2.5 m under it (falling, within 10 m of it)
+    is put back at once, never falling far enough to hurt, as often as it
+    takes. Beside a partner, the spot moves with that partner (its cabin,
+    its platform). First line: `landing: nothing under the spot of WHY yet
+(our V dropped to Z): held there until its ground comes`.
+  - **The ground is there** when a trace down the static collision under
+    the spot (`TandemLanding.Ground`, from 0.5 m over it to 500 m under
+    it, once a tick and only while `LandingWantsGround`) finds: for a spot
+    that stands on something (a floor of ours; a partner on the ground,
+    carried or down, `landing::StandsOn`), a floor within 3 m under it;
+    for a spot that may be in the air (the test teleport command, a
+    partner in the air), any ground within 500 m, and V falls to it, its
+    own fall; either, water on the way down (`AIScriptUtils.GetWaterLevel`
+    over the floor found), and V falls in. The trace sees the world's
+    static collision (streets, terrain, buildings' floors, the water's
+    bed), not a lift's cabin, a moving platform, a vehicle (its roof, a
+    boat) or the water's surface, and nothing where the collision is not
+    streamed yet; a spot on those is proven by V itself: stood still on
+    something within 10 m of the spot for 1 s at any height, or 0.25 s at
+    the spot's height, or swimming, the guard is over (`landing: our V
+stands under the spot of WHY after N hold(s) and M put-back(s): its
+ground came (health H % then, H % now)`, health read at the first
+    put-back).
+  - **Found once fallen through** (V fell before the collision came): put
+    back on the spot once (`landing: our V fell to Z under the spot of WHY
+before the ground streamed in: put back on it`), over once it is seen
+    there; a fall of more than 45 m again is `landing lost`.
+  - **The arrival**: the teleport lands a few ticks later (until then V is
+    read where it was): nothing is judged until V is seen within 10 m of
+    the spot, or 3 s. Seen there once, V gone more than 10 m from it (its
+    own way, a quest's or the game's teleport) ends the guard; never seen
+    there in 3 s, likewise.
   - **The partner's feet** (the feet 2026-12-22, not run in game; scenario
     `pair-regroup-lift`): 2 m behind a partner is often off a ledge, a
     balcony, a bridge or outside a small lift cabin. Put back 2 times there
     and dropping still, the spot is the partner's own place, which stands
-    on something, and its hold counts 15 s again (`landing: still no
+    on something, held as before (`landing: still no
 ground behind the partner for WHY after N hold(s): our V put at its
 feet`); none there either is `landing lost` as before. Before the teleport
     (a regroup's hop, a hidden join, `TandemLanding.Beside`), a trace down
@@ -153,29 +179,25 @@ feet`); none there either is `landing lost` as before. Before the teleport
 partner for WHY: to its feet`). A lift's cabin is no static collision:
     beside a partner in one, the trace finds the shaft. Not a fallback:
     the partner's place is as good a spot beside it.
-  - **The long fall**, for 30 s: V fallen more than 45 m under its spot,
-    within 10 m of it, is put back on it once: `landing: our V fell to Z
-under the spot of WHY …: put back (once: a fall again is left to the game)`.
-    No fall counts until V is seen back at the spot (or 2 s): the teleport
-    lands a few ticks later. For a spot in the air (the test teleport
-    command, a partner in the air) it is the only one.
   - **Only a fall** (2026-12-22, not run in game; scenarios
     `pair-devices-lift`, `pair-devices-lift-paused`, `pair-regroup-lift`):
     V is fallen only in the air by its state machine (or with no state
     machine read), or dropping faster than 4 m/s; carried (a moving lift,
     a workspot, a scene: `movement::Placement` Platform), standing,
     climbing or swimming, never, whatever its height. Stood still on
-    something within 10 m of the spot for 1 s, at any height (or at the
-    spot's height in a hold), the guard is over. pair-devices-lift
-    2026-12-22: V stood in a lift's cabin at the top of its shaft, rode it
-    45 m down 20 s after the teleport, and the long fall put it back up
-    five times on five ticks (the teleport not landed yet), into the empty
-    shaft: dead.
-  - Still falling after either (15 s of holding with no ground, a second
-    long fall) is the `landing lost` fallback, left to the game's own rescue:
-    about 100 m under the street, a loading screen, then V where it last
-    stood. Times count the ticks the game runs (each at most 0.1 s): a
-    loading screen does not eat them.
+    something within 10 m of the spot for 1 s, at any height, the guard is
+    over. pair-devices-lift 2026-12-22: V stood in a lift's cabin at the
+    top of its shaft, rode it 45 m down 20 s after the teleport, and the
+    long fall put it back up five times on five ticks (the teleport not
+    landed yet), into the empty shaft: dead. A V that jumps off right
+    after a good landing is not held: the guard is over once it stood
+    0.25 s at the spot's height, or once the trace found its floor.
+  - Not proven in 60 s (a world that never streams the spot, a body that
+    never comes) with V still fallen under it is the `landing lost`
+    fallback, left to the game's own rescue: about 100 m under the street,
+    a loading screen, then V where it last stood. Times count the ticks
+    the game runs (each at most 0.1 s): a loading screen does not eat
+    them.
   - Held: the hidden travel (the arrival, a far regroup) and a regroup's
     hop, a respawn's placing (beside a partner, near, out of a car), a far
     respawn's teleport to a ripperdoc's pin, a scripted kill (Cerberus's),
