@@ -741,7 +741,13 @@ headless on that GPU; XTEST input, mouse and keys.
 4. **Sound**: two games play at once (unheard: anya's session streams
    video only; `INSTANCE_SETTINGS` sets the game's volume to 0). Built:
    `INSTANCE_SOUND=null` gives an instance a null sink of its own
-   (`module-null-sink` `tandem-NAME`, `PULSE_SINK`; not run on anya).
+   (`module-null-sink` `tandem-NAME`, session priority 1, unloaded at
+   stop). Wine plays on the machine's default sink whatever `PULSE_SINK`
+   says and its stream cannot be moved: both games played into `tandem-a`
+   (anya, 2026-12-23). `start` leaves a watcher that sets each of the
+   game's streams' `target.object` to its sink (`run/sound.log`). A sink
+   left loaded became anya's chosen default: Sunshine put back the default
+   it found when a session ended (2026-12-22).
 5. **Input without gamescope**: what an unfocused game does. Moot while
    gamescope works.
 
