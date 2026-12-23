@@ -142,6 +142,8 @@ public class TandemMenuItem extends PauseMenuListItemData {
   // LobbyJoin (code, hostName: the session's): why it cannot be joined from
   // here, in words ("" it can).
   public let why: String;
+  // Drawn greyed: a recent host that is away, a session not joinable (Grey).
+  public let grey: Bool;
 }
 
 // What both menus show of the session, and the in-game notices.
@@ -869,6 +871,7 @@ public class TandemCoopMenu {
         item.hostId = host.hostId;
         item.presence = presence;
         item.reach = reach;
+        item.grey = row == 3;
       }
     }
     let inside = this.AddSettingRows(inSession);
@@ -930,6 +933,7 @@ public class TandemCoopMenu {
       item.code = TandemLobby.Code(i);
       item.hostName = TandemLobby.Name(i);
       item.why = why;
+      item.grey = StrLen(why) > 0;
       i += 1;
     }
   }
@@ -1093,31 +1097,7 @@ public class TandemCoopMenu {
       list.Refresh();
       rebuilt = true;
     }
-    if Equals(this.page, TandemCoopPage.Join) {
-      // A recent host that is not there now: greyed (it can still be picked).
-      let k = 0;
-      while k < list.Size() && k < ArraySize(this.items) {
-        let row = list.GetItemAt(k);
-        let host = this.items[k];
-        let away = Equals(host.coop, TandemCoopAction.JoinRecent) && TandemCoopRules.RecentRow(host.presence, host.reach) == 3;
-        if IsDefined(row) {
-          row.SetOpacity(away ? 0.5 : 1.0);
-        }
-        k += 1;
-      }
-    }
-    if Equals(this.page, TandemCoopPage.Lobby) {
-      // A session not joinable from here: greyed out (its why in its label).
-      let i = 0;
-      while i < list.Size() && i < ArraySize(this.items) {
-        let widget = list.GetItemAt(i);
-        let item = this.items[i];
-        if IsDefined(widget) {
-          widget.SetOpacity(StrLen(item.why) > 0 ? 0.4 : 1.0);
-        }
-        i += 1;
-      }
-    }
+    this.Grey(list);
     if this.OnSettings() {
       let target = this.Pointed(list);
       if StrLen(target) == 0 {
@@ -1128,6 +1108,22 @@ public class TandemCoopMenu {
       this.aboutNote = TandemSettings.Note(target, this.sessionNow);
     }
     return rebuilt;
+  }
+
+  // The Join list's hosts that are away and the public sessions not joinable
+  // from here, greyed (each can still be picked, and says why).
+  private func Grey(list: wref<ListController>) -> Void {
+    if NotEquals(this.page, TandemCoopPage.Join) && NotEquals(this.page, TandemCoopPage.Lobby) {
+      return;
+    }
+    let i = 0;
+    while i < list.Size() && i < ArraySize(this.items) {
+      let widget = list.GetItemAt(i);
+      if IsDefined(widget) {
+        widget.SetOpacity(this.items[i].grey ? 0.4 : 1.0);
+      }
+      i += 1;
+    }
   }
 
   // The row the cursor goes to as the page shows (within the list).
@@ -1393,6 +1389,7 @@ public class TandemCoopMenu {
   // Asks for OnTandemDeferred on the owner next frame; false: no panel to
   // wait on (then the owner switches at once).
   public func Defer(page: TandemCoopPage, owner: ref<IScriptable>, opt cursor: Int32) -> Bool {
+    this.copiedNow = false;
     this.nextPage = page;
     this.nextCursor = cursor;
     this.switching = true;
@@ -1427,7 +1424,6 @@ public class TandemCoopMenu {
       TandemLobby.Refresh();
     }
     this.page = this.nextPage;
-    this.copiedNow = this.copiedNow && Equals(this.page, TandemCoopPage.Coop);
     this.cursor = this.nextCursor;
     return true;
   }
