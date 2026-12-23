@@ -30,7 +30,6 @@
 #include "tandem/takedowns.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -749,6 +748,7 @@ void Runtime::Stop() {
     std::lock_guard _(m_tracksLock);
     m_tracks.clear();
     m_vehicles.clear();
+    m_vehiclePace.clear();
   }
   {
     // No light follows another game's colours once the session is over
@@ -936,13 +936,12 @@ std::optional<proto::Seat> Runtime::TakeLocalSeat() {
 }
 
 void Runtime::SubmitLocalVehicle(const proto::VehicleState &vehicle) {
-  // Stamped with the frame's moment, the one its position is of (NoteFrame;
+  // Stamped with the frame's moment, the one its position is of (FrameUs;
   // 0 while the session's clock is unknown: the endpoint stamps it).
   auto stamped = vehicle;
   stamped.timeUs = FrameStampUs();
   if (ride::On())
-    ride::NoteLocal(stamped, EngineFrame(), net::NowUs(), FrameUs(),
-                    m_frameStepS.load(std::memory_order_relaxed));
+    ride::NoteLocal(stamped, EngineFrame(), net::NowUs(), FrameUs(), FrameStepUs());
   std::lock_guard _(m_lock);
   m_localVehicle = stamped;
 }
@@ -1002,29 +1001,39 @@ bool Runtime::FollowsLight(std::uint64_t entity) const {
 }
 
 void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
-  if (ride::On()) {
-    const auto clock = net::NowUs();
-    ride::NoteState(vehicle, clock, m_clock.NowUs(clock));
-  }
+  const auto arrival = HostNowUs();
+  if (ride::On())
+    ride::NoteState(vehicle, net::NowUs(), arrival);
   std::lock_guard _(m_tracksLock);
   m_vehicles[vehicle.player].Push(vehicle);
+  // Its own stream's pace (VehicleTrack::kDelaySlew), as a street car's.
+  m_vehiclePace.try_emplace(vehicle.player, 30, sync::VehicleTrack::kDelaySlew)
+      .first->second.Push(
+          {.seq = vehicle.seq, .timeUs = vehicle.timeUs, .position = vehicle.position}, arrival);
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
-  // The frame's moment, not our clock read now (NoteFrame).
+  // The frame's moment, not our clock read now (FrameUs).
   const auto local = FrameUs();
   const auto now = m_clock.NowUs(local);
   std::lock_guard _(m_tracksLock);
   const auto car = m_vehicles.find(player);
   if (car == m_vehicles.end())
     return {};
+  // As far back as its own stream needs (its states come 33 to 85 ms
+  // apart, a body's 33: drawn with the body's 66 ms, most frames were
+  // guesses past the newest state, riderec-61), never less than its
+  // driver's body.
   std::uint64_t delayUs = 100'000;
   std::uint64_t targetDelayUs = 0;
-  if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty()) {
-    delayUs = body->second.DelayUs();
+  if (const auto pace = m_vehiclePace.find(player); pace != m_vehiclePace.end()) {
+    pace->second.At(now);
+    delayUs = pace->second.DelayUs();
     if (ride::On())
-      targetDelayUs = body->second.TargetDelayUs();
+      targetDelayUs = pace->second.TargetDelayUs();
   }
+  if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
+    delayUs = std::max(delayUs, body->second.DelayUs());
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
@@ -1036,7 +1045,7 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
                     .engineFrame = EngineFrame(),
                     .clockUs = net::NowUs(),
                     .frameUs = local,
-                    .realStepS = m_frameStepS.load(std::memory_order_relaxed),
+                    .frameStepUs = FrameStepUs(),
                     .hostNowUs = now,
                     .delayUs = delayUs,
                     .targetDelayUs = targetDelayUs,
@@ -1173,6 +1182,10 @@ void Runtime::NoteEngineFrame() {
   m_engineFrame.fetch_add(1, std::memory_order_relaxed);
   const auto now = net::NowUs();
   const auto last = m_lastEngineFrameUs.exchange(now, std::memory_order_relaxed);
+  m_engineStepUs.store(last != 0 && now >= last ? now - last : 0, std::memory_order_relaxed);
+  // A record ends on time even when no car is drawn any more.
+  if (ride::On())
+    ride::Poll(now);
   if (last == 0 || now < last)
     return;
   // The frame a session started in counts from its start (MarkEngineFrames).
@@ -2247,7 +2260,7 @@ sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
   // the interval between its states, jitter): about 100 ms for a car near
   // a V (30 a second), 200 for a far one (10, or every third round when the
   // street is full: traffic::Budget); 200 for every car before. At the
-  // frame's moment (NoteFrame).
+  // frame's moment (FrameUs).
   const auto local = FrameUs();
   const auto now = m_clock.NowUs(local);
   std::lock_guard _(m_tracksLock);
@@ -2839,6 +2852,7 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
     std::lock_guard _(m_tracksLock);
     m_tracks.erase(player);
     m_vehicles.erase(player);
+    m_vehiclePace.erase(player);
   }
   PresenceState::Get().Forget(player);
   // Its last state out of the captures' context (a player gone 20 min stayed
@@ -2865,21 +2879,8 @@ std::optional<sync::TrackStats> Runtime::StatsOf(proto::PlayerId player) {
 
 std::uint64_t Runtime::HostNowUs() const { return m_clock.NowUs(net::NowUs()); }
 
-void Runtime::NoteFrame(float stepS) {
-  const auto engine = EngineFrame();
-  if (m_frameNoted.exchange(engine, std::memory_order_relaxed) == engine && engine != 0)
-    return; // a second tick in this engine frame (none counted yet: each)
-  const auto stepUs =
-      std::isfinite(stepS) && stepS > 0.f ? static_cast<std::uint64_t>(stepS * 1e6f + 0.5f) : 0;
-  const auto clock = net::NowUs();
-  m_frameStepS.store(stepS, std::memory_order_relaxed);
-  m_frameUs.store(m_frame.Frame(stepUs, clock), std::memory_order_relaxed);
-  if (ride::On())
-    ride::Poll(clock);
-}
-
 std::uint64_t Runtime::FrameUs() const {
-  const auto us = m_frameUs.load(std::memory_order_relaxed);
+  const auto us = m_lastEngineFrameUs.load(std::memory_order_relaxed);
   return us != 0 ? us : net::NowUs();
 }
 

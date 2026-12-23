@@ -92,12 +92,12 @@ void NoteTarget(float x, float y, float z, char by);
 // in the car 3.98 mm rms against vanilla's 3.49 (off: 15.74), 2026-12-23.
 constexpr bool kRideEarly = true;
 std::atomic_bool g_early{kRideEarly};
-// The engine frame (Runtime::EngineFrame) our PreBuckets noted the moment
-// in; the script's tick counts a tick that came in another one (the moment
-// then advanced twice in a frame): the camera watch's line.
+// The engine frame (Runtime::EngineFrame) our PreBuckets ran in; the
+// script's tick counts a tick that came in another one (it would then draw
+// for another frame's moment, Runtime::FrameUs): the camera watch's line.
 std::atomic<std::uint64_t> g_notedEngineFrame{0};
 std::atomic<std::uint64_t> g_frameSplits{0};
-std::atomic<std::uint64_t> g_notedFrame{0}; // g_frame when PreBuckets noted the moment
+std::atomic<std::uint64_t> g_notedFrame{0}; // g_frame when PreBuckets noted it
 std::mutex g_lock;
 struct Ask {
   RED4ext::WeakHandle<RED4ext::ent::Entity> car;
@@ -123,17 +123,11 @@ std::atomic<float> g_worldStep{0.f};
 void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   const auto now = g_frame.fetch_add(1) + 1;
   g_worldStep.store(frame.deltaTime, std::memory_order_relaxed);
-  // This frame's moment, noted here on every frame, early move or not
-  // (Runtime::NoteFrame: once per engine frame), with the step the world
-  // moves by: the script's tick later in this frame draws and stamps the
-  // same moment and does not advance it again. One source of steps; the
-  // script's own note stays only for a frame this update did not note.
-  const float step = frame.deltaTime;
-  if (step > 0.f) {
-    Runtime::Get().NoteFrame(step);
-    g_notedEngineFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
-    g_notedFrame.store(now, std::memory_order_relaxed);
-  }
+  // The engine frame this update ran in, early move or not: the script's
+  // tick later in this frame must draw for the same moment (Runtime::FrameUs,
+  // read as the engine's frame began).
+  g_notedEngineFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
+  g_notedFrame.store(now, std::memory_order_relaxed);
   if (!g_early.load(std::memory_order_relaxed))
     return;
   Ask ask;
@@ -489,9 +483,11 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   if (ride::On()) {
     float forward = std::nanf(""), share = std::nanf("");
     VehicleRuntimeSpeed(car.instance, forward, share);
-    ride::NoteSeen(Runtime::Get().EngineFrame(), net::NowUs(), frame.deltaTime, pose.car.x,
-                   pose.car.y, pose.car.z, pose.camera.y * 1000.f, pose.camera.x * 1000.f,
-                   pose.camera.z * 1000.f, dash, forward, share);
+    auto &runtime = Runtime::Get();
+    ride::NoteSeen(runtime.EngineFrame(), net::NowUs(), runtime.FrameUs(), frame.deltaTime,
+                   runtime.FrameStepUs(), pose.car.x, pose.car.y, pose.car.z,
+                   pose.camera.y * 1000.f, pose.camera.x * 1000.f, pose.camera.z * 1000.f, dash,
+                   forward, share);
   }
   const double turn = std::tan(AngleBetween(g_last.cameraRot, pose.cameraRot)) * focal;
   const double move = Len(Sub(pose.camera, g_last.camera)) * 1000.0;
@@ -709,9 +705,8 @@ void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car) {
   g_scriptTicks.fetch_add(1, std::memory_order_relaxed);
 
   std::scoped_lock lock(g_lock);
-  // The early move noted this frame's moment in PreBuckets (moved or not):
-  // the tick must be in the same engine frame, or Runtime::NoteFrame notes
-  // it again and the moment advances twice in one frame.
+  // The tick must be in the engine frame our PreBuckets ran in (moved or
+  // not): in another, it draws for another moment than the early move did.
   if (g_notedFrame.load(std::memory_order_relaxed) == g_frame.load() &&
       g_notedEngineFrame.load(std::memory_order_relaxed) != Runtime::Get().EngineFrame())
     g_frameSplits.fetch_add(1, std::memory_order_relaxed);

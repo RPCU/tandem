@@ -6,8 +6,9 @@
   where a V sits travels as `Seat` (vehicle record, seat, whose car;
   reliable, cached for late joiners), the car a V drives as `VehicleState`
   (30 Hz). Other games spawn a copy of the driver's car, move it every
-  frame to the interpolated state (drawn with the driver's own delay, so the
-  driver stays in the seat; 500 ms of extrapolation), and mount the
+  frame to the interpolated state (drawn as far back as the car's own
+  stream needs, never less than its driver's body: below; 500 ms of
+  extrapolation), and mount the
   driver's and passengers' puppets in its seats with the mounting facility
   (no AI). A player riding in someone else's car sits in that game's copy;
   a puppet riding in ours sits in our real car. The puppet's movement
@@ -256,9 +257,25 @@ again`): in place for a driver's seat or a seat of the car our V rides in
 - **The moment a copy is drawn at** (`sync::RenderClock`, `Runtime::VehicleOf`,
   `TrafficOf`; not yet run in game): it runs with our own clock and moves
   toward the host clock less the delay by at most a tenth of the time
-  passed, so a step of the clock estimate or of the body's delay is spread
+  passed, so a step of the clock estimate or of the delay is spread
   over frames (at 20 m/s a 10 ms step was a 20 cm jolt under a passenger's
   camera); a gap over 250 ms is taken at once.
+- **A car's own delay** (`Runtime::VehicleOf`, `m_vehiclePace`; not yet
+  run in game): a `sync::Track` fed with the car's states (as a street
+  car's, `TrafficOf`) measures its transit, their interval and jitter; the
+  copy is drawn that far back (twice the jitter, an interval more on loss,
+  at most `Track::kMaxDelayUs`), never less than its driver's body, the
+  delay moving by at most 3 % of the time passing (`kDelaySlew`; a body's
+  grows at 10 %, a car 10 % slow is seen). Car states come 33 to 85 ms
+  apart (riderec-61; a body's 33): drawn with the body's 66 ms, 2063 of
+  2230 frames were guesses past the newest state; `tests/vehicle_test.cpp`
+  draws 2 to 3 % past it at 20 to 30 fps (the lost states), 29 to 49 % at 66
+  ms. The cost: about 115 ms at 23 fps, at 14 m/s the copy 0.7 m further
+  back than at 66. Who reads the copy's place: the puppets mounted in it
+  (they ride with it); a passenger getting in (its own body, at the copy
+  it sees); shots at it (the shooter's hit on the copy it sees; no rewind
+  for player cars, `VehicleDamage` is the owner's state); a street car
+  beside it (its own delay, about 100 ms near a V).
 - **The every-other-frame hold stays** (teleport path), measured on the
   riding guest 2026-11-22: the copy's acceleration rms 565 m/s² with it
   (78 % of frames over 200), 305 without it, the host's own car 75 to 116;
@@ -284,13 +301,15 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   update of ours (`[U]/TandemRideFrame/EarlyMove`, registered by our game
   system `TandemRideFrame` through the engine's registrar, hash
   4259268103); MoveBody then skips its move of that car
-  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. Our
-  PreBuckets update notes the frame's moment on every frame, early move or
-  not (`Runtime::NoteFrame`, once per engine frame, by `FrameInfo`'s step),
-  so the script's tick later in the frame draws the same moment and does
-  not advance it again (`vehicle ride early` counts, with the camera watch on,
-  a tick in another engine frame than the moment PreBuckets noted, moved
-  or not). Its riders
+  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. The
+  early move and the script's tick later in the frame draw the same moment
+  (`Runtime::FrameUs`, read as the engine's frame begins, before
+  PreBuckets; `smoothing.md`); `vehicle ride early` counts, with the camera
+  watch on, a tick in another engine frame than PreBuckets ran in, moved or
+  not. The step the early move passes is `FrameInfo.deltaTime`, the step the
+  world moves by: in normal time the engine's `GetEngineTime` step to the
+  microsecond on every frame (riderec-61), in slow motion world time
+  (7.5 ms per 37 ms frame at 0.2, riderec-62). Its riders
   (mounted), wheels, lamps, sound and marker are the engine's, placed after
   it. A car not asked in the tick just before (left, deleted, released,
   a tick skipped), not attached, whose physics are not ready, with a
@@ -324,7 +343,9 @@ fov …; early move on|off`, then per drawn frame the script ticks, our
   and 200 m/s², and each seated puppet in its car's frame), `vehicle camera
 fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride record SECONDS`
   (every remote car's drawing frame by frame with what it drew from:
-  engine frame, steps, the frame's moment, the clock read, the host clock,
+  engine frame, the frame's beginning on our clock (`frame_start_us`) and
+  its step beside the world's (`frame_step_ms`, `world_step_ms`, on every
+  row of a frame), the clock read, the host clock,
   the delay and the delay it moves toward, the drawn moment, the newest state's stamp and age, the states
   past the moment, the branch and the correction; each remote state as it
   came; our own car's states as stamped; with the camera watch on, each

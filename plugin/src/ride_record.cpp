@@ -26,7 +26,8 @@ namespace {
 // One column set for every kind of row (draw, state, local); a column a
 // kind has no value for is empty.
 constexpr const char *kHeader =
-    "kind,player,engine_frame,clock_us,frame_us,world_step_ms,real_step_ms,host_now_us,delay_us,"
+    "kind,player,engine_frame,clock_us,frame_start_us,world_step_ms,frame_step_ms,host_now_us,"
+    "delay_us,"
     "target_delay_us,target_us,render_us,newest_us,newest_age_ms,ahead,branch,offset_m,seq,stamp_"
     "us,x,y,z,vx,vy,"
     "vz,speed,cam_along_mm,cam_across_mm,cam_up_mm,dash_px,fwd_speed_assumed,top_share_assumed";
@@ -138,9 +139,9 @@ void NoteDraw(const Draw &d) {
           : -static_cast<double>(t.newestUs - std::min(t.newestUs, t.renderUs)) / 1000.0;
   Add(std::format("draw,{},{},{},{},{:.3f},{:.3f},{},{},{},{},{},{},{:.3f},{},{},{:.4f},{}",
                   d.player, d.engineFrame, d.clockUs, d.frameUs, engine::LastWorldStep() * 1000.0,
-                  d.realStepS * 1000.0, d.hostNowUs, d.delayUs, d.targetDelayUs, d.targetUs,
-                  t.renderUs, t.newestUs, age, t.ahead, NameOf(t.branch), t.offsetM,
-                  Tail(0, 0, d.view.position, d.view.velocity)));
+                  static_cast<double>(d.frameStepUs) / 1000.0, d.hostNowUs, d.delayUs,
+                  d.targetDelayUs, d.targetUs, t.renderUs, t.newestUs, age, t.ahead,
+                  NameOf(t.branch), t.offsetM, Tail(0, 0, d.view.position, d.view.velocity)));
   Poll(d.clockUs);
 }
 
@@ -156,23 +157,25 @@ void NoteState(const proto::VehicleState &state, std::uint64_t clockUs, std::uin
 }
 
 void NoteLocal(const proto::VehicleState &state, std::uint64_t engineFrame, std::uint64_t clockUs,
-               std::uint64_t frameUs, float realStepS) {
+               std::uint64_t frameUs, std::uint64_t frameStepUs) {
   if (!On())
     return;
   Add(std::format("local,{},{},{},{},{:.3f},{:.3f},,,,,,,,,,,{}", state.player, engineFrame,
-                  clockUs, frameUs, engine::LastWorldStep() * 1000.0, realStepS * 1000.0,
+                  clockUs, frameUs, engine::LastWorldStep() * 1000.0,
+                  static_cast<double>(frameStepUs) / 1000.0,
                   Tail(state.seq, state.timeUs, state.position, state.velocity)));
   Poll(clockUs);
 }
 
-void NoteSeen(std::uint64_t engineFrame, std::uint64_t clockUs, float worldStepS, float x, float y,
-              float z, float along, float across, float up, double dashPx, float forward,
-              float share) {
+void NoteSeen(std::uint64_t engineFrame, std::uint64_t clockUs, std::uint64_t frameUs,
+              float worldStepS, std::uint64_t frameStepUs, float x, float y, float z, float along,
+              float across, float up, double dashPx, float forward, float share) {
   if (!On())
     return;
-  Add(std::format("seen,,{},{},,{:.3f},,,,,,,,,,,,,,{:.4f},{:.4f},{:.4f},,,,,"
+  Add(std::format("seen,,{},{},{},{:.3f},{:.3f},,,,,,,,,,,,,{:.4f},{:.4f},{:.4f},,,,,"
                   "{:.2f},{:.2f},{:.2f},{:.3f},{:.3f},{:.4f}",
-                  engineFrame, clockUs, worldStepS * 1000.0, x, y, z, along, across, up, dashPx,
+                  engineFrame, clockUs, frameUs, worldStepS * 1000.0,
+                  static_cast<double>(frameStepUs) / 1000.0, x, y, z, along, across, up, dashPx,
                   forward, share));
   Poll(clockUs);
 }

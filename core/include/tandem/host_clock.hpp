@@ -15,7 +15,6 @@
 // "now" stamp from outside its session's clock (Stale): one queued before
 // the Welcome, or made with an earlier session's offset.
 
-#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <limits>
@@ -77,52 +76,6 @@ private:
     return shifted > 0 ? static_cast<std::uint64_t>(shifted) : 0;
   }
   std::atomic<std::int64_t> m_offset{kUnknown};
-};
-
-// The moment of a game's frame on our own clock: the last frame's plus this
-// frame's own step (the engine's, which its world and every body in it moved
-// by), steered toward the clock as read now by kSteer of the difference, at
-// most kMostSteer of the step; past kJumpUs, the clock's. Read at the call,
-// our clock is late by however long the frame had run (0 to 8 ms): a car
-// stamped or drawn by it moved by the engine's step but its moments by that
-// step plus the difference of two such delays, its speed 1.5 to 3 m/s off
-// from frame to frame at 14 m/s (ride passes on anya, 2026-12-23). Steered,
-// the moment keeps a constant share of that delay and its jitter averages
-// out (docs/architecture/smoothing.md, "A frame's moment").
-class FrameMoment {
-public:
-  static constexpr double kSteer = 0.02;
-  static constexpr double kMostSteer = 0.015;
-  static constexpr std::uint64_t kJumpUs = 250'000;
-
-  // A frame begins: `stepUs` its own step (0 on a game's first), `clockUs`
-  // our clock read now. The frame's moment.
-  std::uint64_t Frame(std::uint64_t stepUs, std::uint64_t clockUs) {
-    if (!m_have) {
-      m_have = true;
-      m_us = clockUs;
-      return m_us;
-    }
-    const double ahead = static_cast<double>(m_us) + static_cast<double>(stepUs);
-    const double off = static_cast<double>(clockUs) - ahead;
-    if (off > static_cast<double>(kJumpUs) || -off > static_cast<double>(kJumpUs)) {
-      ++m_jumps;
-      m_us = clockUs;
-      return m_us;
-    }
-    const double most = kMostSteer * static_cast<double>(stepUs);
-    const double moved = ahead + std::clamp(kSteer * off, -most, most);
-    m_us = moved > 0.0 ? static_cast<std::uint64_t>(moved + 0.5) : 0;
-    return m_us;
-  }
-  std::uint64_t Us() const { return m_us; }
-  bool Have() const { return m_have; }
-  std::uint32_t Jumps() const { return m_jumps; }
-
-private:
-  std::uint64_t m_us{};
-  bool m_have{};
-  std::uint32_t m_jumps{};
 };
 
 } // namespace tandem::clock
