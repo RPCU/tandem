@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cstring>
 #include <random>
+#include <utility>
 
 namespace tandem::net {
 namespace {
@@ -537,7 +538,7 @@ std::vector<ListedSession> ListSessions(const std::vector<std::string> &relays,
         }
       }
       if (!done && walking) {
-        say("the relay did not answer");
+        say(std::string(kRelaySilent));
         walking = false;
       }
     }
@@ -568,6 +569,51 @@ bool ParseRelayAddress(std::string_view text, std::string &name, std::uint16_t &
   }
   name = std::string(text);
   return !name.empty();
+}
+
+void Rejoin::Joined(const RelaySecret &secret, std::string at) {
+  m_secret = secret;
+  m_at = std::move(at);
+  m_silent = 0;
+  m_elsewhere = false;
+}
+
+RelayOptions Rejoin::Next(RelayOptions configured, const std::optional<HostId> &host) {
+  m_elsewhere = false;
+  if (!m_secret)
+    return configured;
+  auto options = std::move(configured);
+  const auto relays = std::exchange(options.more, {});
+  options.secret = m_secret;
+  options.code.clear();
+  options.hostId.reset();
+  const int turn = m_silent - kSilentTries;
+  if (m_at.empty() || (turn >= 0 && turn % 3 != 2)) {
+    m_elsewhere = !m_at.empty();
+    // The relays as tandem.ini names them, one more each round.
+    const auto round = static_cast<std::size_t>(std::max(turn, 0) / 3) % (relays.size() + 1);
+    if (turn >= 0 && turn % 3 == 1 && host) {
+      options.secret.reset();
+      options.hostId = host;
+    }
+    if (round > 0)
+      ParseRelayAddress(relays[round - 1], options.address, options.port);
+    return options;
+  }
+  ParseRelayAddress(m_at, options.address, options.port);
+  return options;
+}
+
+bool Rejoin::Ended(std::string_view why) {
+  if (!m_secret)
+    return false;
+  if (!m_elsewhere && why.find(kRelayNoSession) != std::string_view::npos) {
+    *this = {};
+    return true;
+  }
+  if (m_silent > 0 || why.find(kRelaySilent) != std::string_view::npos)
+    ++m_silent;
+  return false;
 }
 
 RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
@@ -1584,7 +1630,7 @@ void RelayLink::Timers(enet_uint32 now) {
   if (m_role == Role::Guest) {
     if (m_phase == Phase::Resolving || m_phase == Phase::Registering) {
       if (Since(now, m_startMs) >= m_timeoutMs)
-        Fail("the relay did not answer");
+        Fail(std::string(kRelaySilent));
       else if (Since(now, m_requestMs) >= kResendMs)
         SendRequest(now);
     } else if (m_phase == Phase::Ready && Since(now, m_sentMs) >= kKeepaliveMs) {
@@ -1596,7 +1642,7 @@ void RelayLink::Timers(enet_uint32 now) {
   // Host: direct guests do not need the relay, so it never gives up on it.
   if (m_phase == Phase::Registering) {
     if (Since(now, m_startMs) >= m_timeoutMs) {
-      Fail("the relay did not answer");
+      Fail(std::string(kRelaySilent));
       m_requestMs = now;
     } else if (Since(now, m_requestMs) >= kResendMs) {
       SendRequest(now);
