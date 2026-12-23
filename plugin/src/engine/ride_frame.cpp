@@ -313,6 +313,7 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   float to[3]{view.position.x, view.position.y, view.position.z};
   float toQ[4]{viewQ[0], viewQ[1], viewQ[2], viewQ[3]};
   bool jumped = false;
+  float jumpM = -1.f; // how far the view went from where the car was sent (-1: none known)
   bool takeover = false;
   {
     std::scoped_lock lock(g_lock);
@@ -324,6 +325,8 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     const float dx = to[0] - g_lastX, dy = to[1] - g_lastY, dz = to[2] - g_lastZ;
     if (g_lastHash != ask.carHash || dx * dx + dy * dy + dz * dz > moves::kSnap * moves::kSnap) {
       jumped = true; // (declined below, outside the lock)
+      if (g_lastHash == ask.carHash)
+        jumpM = std::sqrt(dx * dx + dy * dy + dz * dz);
     } else {
       const bool last = movedLast(ask.carHash);
       const float lag = g_catchUp.Lag(last, step);
@@ -357,11 +360,22 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     }
   }
   if (jumped) {
+    // Rare, each said with its size.
+    if (jumpM >= 0.f)
+      log::Info("ride early: engine frame {}: the view {:.2f} m from where the car was sent "
+                "(past {} m): left to MoveBody",
+                engineFrame, jumpM, moves::kSnap);
     declined(&Counts::jumped, ask.carHash, "a jump of the view, or no target known");
     return;
   }
   if (!MoveVehicle(entity, to[0], to[1], to[2], toQ[0], toQ[1], toQ[2], toQ[3],
                    moves::MoveStep(step))) {
+    // Each said while rare; a run of them every 300th (the counts say all).
+    static std::atomic<std::uint64_t> refusals{0};
+    if (const auto n = refusals.fetch_add(1, std::memory_order_relaxed) + 1;
+        n <= 20 || n % 300 == 0)
+      log::Info("ride early: engine frame {}: the move refused ({} so far): left to MoveBody",
+                engineFrame, n);
     declined(&Counts::refused, ask.carHash, "the move refused");
     return;
   }

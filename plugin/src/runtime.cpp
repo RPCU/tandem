@@ -1009,12 +1009,25 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
   const auto arrival = HostNowUs();
   if (ride::On())
     ride::NoteState(vehicle, net::NowUs(), arrival);
-  std::lock_guard _(m_tracksLock);
-  m_vehicles[vehicle.player].Push(vehicle);
-  // Its own stream's pace (VehicleTrack::kDelaySlew), as a street car's.
-  m_vehiclePace.try_emplace(vehicle.player, 30, sync::VehicleTrack::kDelaySlew)
-      .first->second.Push(
-          {.seq = vehicle.seq, .timeUs = vehicle.timeUs, .position = vehicle.position}, arrival);
+  sync::VehicleTrack::Pushed pushed;
+  {
+    std::lock_guard _(m_tracksLock);
+    pushed = m_vehicles[vehicle.player].Push(vehicle);
+    // Its own stream's pace (VehicleTrack::kDelaySlew), as a street car's.
+    m_vehiclePace.try_emplace(vehicle.player, 30, sync::VehicleTrack::kDelaySlew)
+        .first->second.Push(
+            {.seq = vehicle.seq, .timeUs = vehicle.timeUs, .position = vehicle.position}, arrival);
+  }
+  // Rare, each said with its size (after the lock: VehicleOf waits on it).
+  using Restart = sync::VehicleTrack::Restart;
+  if (pushed.restart == Restart::ClockBack)
+    log::Info("car of player {}: its stream started over at state {}: stamped {:.1f} ms before "
+              "the newest (the driver's clock went back), {:.2f} m from it",
+              vehicle.player, vehicle.seq, -pushed.gapS * 1e3f, pushed.apartM);
+  else if (pushed.restart == Restart::NewStream)
+    log::Info("car of player {}: a new stream from state {}: {:.1f} ms after the newest (past "
+              "its guess), {:.2f} m from where the guess held the car",
+              vehicle.player, vehicle.seq, pushed.gapS * 1e3f, pushed.apartM);
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
@@ -1061,6 +1074,34 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
                    ? car->second.Draw(localUs, target, stepS)
                    : car->second.At(target, stepS);
   const auto view = drawn.view;
+  // A put of the copy (rare), said once with its reason and size: the
+  // frames before a new stream's first state are one put, not one a frame.
+  using Put = sync::VehicleTrack::Put;
+  const auto trace = car->second.LastTrace();
+  const bool run = trace.put == Put::BeforeFirst &&
+                   (drawn.lastPut == Put::First || drawn.lastPut == Put::BeforeFirst);
+  const bool sayPut = trace.put != Put::None && !run;
+  const auto snappedUs = trace.momentSnapUs;
+  drawn.lastPut = trace.put;
+  const auto sayPutNow = [&] {
+    if (snappedUs != 0)
+      log::Info("car of player {}: its moment taken at once, {:.1f} ms {} its target (more than "
+                "{} ms: a step of the clock estimate or of the delay)",
+                player, std::abs(static_cast<double>(snappedUs)) / 1e3,
+                snappedUs > 0 ? "behind" : "ahead of", sync::RenderClock::kSnapUs / 1000);
+    if (!sayPut)
+      return;
+    static constexpr const char *kWhy[] = {"",
+                                           "first drawn or a new stream",
+                                           "a frame longer than 1 s not drawn",
+                                           "the moment before its stream's first state",
+                                           "a jump of the car",
+                                           "farther than 20 m off"};
+    log::Info("car of player {}: put on its states ({}): {:.2f} m from where it was, moment "
+              "{} us, newest state {} us",
+              player, kWhy[static_cast<int>(trace.put)], trace.putM, trace.renderUs,
+              trace.newestUs);
+  };
   if (ride::On()) {
     const ride::Draw note{.player = player,
                           .engineFrame = EngineFrame(),
@@ -1076,7 +1117,11 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
     // Noted outside the lock: the net thread's PushRemoteVehicle waits on it.
     lock.unlock();
     ride::NoteDraw(note);
+    sayPutNow();
+    return view;
   }
+  lock.unlock();
+  sayPutNow();
   return view;
 }
 

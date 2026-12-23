@@ -58,11 +58,15 @@ public:
   static constexpr double kSlew = 0.1;
 
   std::uint64_t At(std::uint64_t localUs, std::uint64_t targetUs);
+  // The last At's snap: how far the moment was from its target when taken
+  // at once (us, below 0: behind it), else 0.
+  std::int64_t SnappedUs() const { return m_snappedUs; }
 
 private:
   std::uint64_t m_localUs{};
   double m_renderUs{};
   bool m_have{};
+  std::int64_t m_snappedUs{};
 };
 
 class VehicleTrack {
@@ -125,7 +129,18 @@ public:
   static constexpr float kCubicSpanS = 0.3f;
   static constexpr float kCubicTurnRad = 0.5f;
 
-  void Push(const proto::VehicleState &state);
+  // What Push did beyond keeping the state: started the stream over from
+  // it (the driver's clock went back: a stamp not past the newest's), or a
+  // new stream (later than the guess lasts, not where it holds the car);
+  // the gap to the newest state (below 0: before it) and how far the state
+  // is from the guess. Rare: the plugin logs each.
+  enum class Restart : std::uint8_t { None, ClockBack, NewStream };
+  struct Pushed {
+    Restart restart{Restart::None};
+    float gapS{};
+    float apartM{};
+  };
+  Pushed Push(const proto::VehicleState &state);
   // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: the reference is the states at
   // `renderUs`; the copy moves on from the last frame by `stepS` of motion,
@@ -140,7 +155,10 @@ public:
   // The same, the moment smoothed (RenderClock): `targetUs` on the host
   // clock, `localUs` our own clock now.
   VehicleView Draw(std::uint64_t localUs, std::uint64_t targetUs, float stepS = -1.f) {
-    return At(m_clock.At(localUs, targetUs), stepS);
+    const auto renderUs = m_clock.At(localUs, targetUs);
+    const auto view = At(renderUs, stepS);
+    m_trace.momentSnapUs = m_clock.SnappedUs();
+    return view;
   }
   bool Empty() const { return m_samples.empty(); }
   // (tests) Drawn as before 0.4.1: the orientation slerped between the two
@@ -179,12 +197,21 @@ public:
   // moment, the reference's branch (Branch) and how far the copy is off it
   // (before 0.4.1, SetAsBefore: the fading correction's size).
   enum class Branch : std::uint8_t { None, First, Cubic, Chord, Along, Held };
+  // Why the copy was put on its reference rather than moved to it: never
+  // drawn or a new stream (First), a long frame not drawn (kResetS), the
+  // moment before the stream's first state, a jump of the car, or farther
+  // than kSnapM. `putM`: how far from where the copy was (0 if it never
+  // was). Rare: the plugin logs each (Runtime::VehicleOf).
+  enum class Put : std::uint8_t { None, First, Long, BeforeFirst, Jump, Snap };
   struct Trace {
     std::uint64_t renderUs{};
     std::uint64_t newestUs{};
     std::uint32_t ahead{};
     Branch branch{Branch::None};
     float offsetM{};
+    Put put{Put::None};
+    float putM{};
+    std::int64_t momentSnapUs{}; // Draw's moment taken at once (RenderClock::kSnapUs)
   };
   const Trace &LastTrace() const { return m_trace; }
 

@@ -164,7 +164,12 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     usual gap) starts a new stream, the copy put on it at rest (a car parked and driven again
     elsewhere: no slide, no lurch; before its first state's moment the copy
     is on its path into it); a car heard again where it stood (its driver's
-    long frame at a wall) goes on settling, never put. A jump heard after its moment is put there as
+    long frame at a wall) goes on settling, never put. Each start over (a
+    stamp not past the newest, a new stream), put (first drawn, a frame
+    over `kResetS`, before the first state, a jump, past `kSnapM`), moment
+    taken at once (`RenderClock::kSnapUs`) and refused early move logs one
+    info line with its reason and size (`car of player N: …`,
+    `ride early: …`; `VehicleTrack::Pushed`, `Trace::put`). A jump heard after its moment is put there as
     it comes (each state checked once, by sequence). The known price: a
     loss and a freeze of the driver's game look alike while they last, so
     the guess carries on through both; a freeze longer than 1.5 s or so is

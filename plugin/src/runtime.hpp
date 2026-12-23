@@ -1106,6 +1106,7 @@ private:
   struct DrawnVehicle {
     std::uint64_t frame{}, localUs{};
     sync::VehicleView view;
+    sync::VehicleTrack::Put lastPut{sync::VehicleTrack::Put::None}; // logged once a run
   };
   std::map<proto::PlayerId, DrawnVehicle> m_vehicleViews;                            // m_tracksLock
   std::optional<proto::Transit> m_localTransit;                                      // m_lock

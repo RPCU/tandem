@@ -415,6 +415,38 @@ TEST_CASE("a jump heard after its moment was drawn is put there too") {
   CHECK(worstOff < 0.05);
 }
 
+TEST_CASE("each start over and put of a car says why and how far (the plugin logs it)") {
+  using Track = sync::VehicleTrack;
+  Track track;
+  CHECK(track.Push(At(1, 1'000'000, 0.f, 10.f)).restart == Track::Restart::None);
+  CHECK(track.Push(At(2, 1'033'000, 0.33f, 10.f)).restart == Track::Restart::None);
+  track.At(1'010'000, 1.f / 60.f);
+  CHECK(track.LastTrace().put == Track::Put::First);
+  CHECK(track.LastTrace().putM == 0.f); // never drawn before
+  track.At(1'026'000, 1.f / 60.f);
+  CHECK(track.LastTrace().put == Track::Put::None);
+  // A jump of 5 m: put there as the moment passes it.
+  track.Push(At(3, 1'066'000, 5.66f, 10.f));
+  track.Push(At(4, 1'099'000, 5.99f, 10.f));
+  track.At(1'043'000, 1.f / 60.f);
+  track.At(1'070'000, 1.f / 60.f);
+  CHECK(track.LastTrace().put == Track::Put::Jump);
+  CHECK(track.LastTrace().putM == doctest::Approx(5.f).epsilon(0.1));
+  // A stamp not past the newest: started over.
+  const auto back = track.Push(At(5, 1'090'000, 6.f, 10.f));
+  CHECK(back.restart == Track::Restart::ClockBack);
+  CHECK(back.gapS == doctest::Approx(-0.009f).epsilon(0.01));
+  // 3 s on, 40 m off its guess (standing at 6 m): a new stream.
+  track.Push(At(6, 1'123'000, 6.f));
+  const auto fresh = track.Push(At(7, 4'123'000, 46.f));
+  CHECK(fresh.restart == Track::Restart::NewStream);
+  CHECK(fresh.gapS == doctest::Approx(3.f));
+  CHECK(fresh.apartM == doctest::Approx(40.f).epsilon(0.01));
+  track.At(4'200'000, 1.f / 60.f);
+  CHECK(track.LastTrace().put == Track::Put::First);
+  CHECK(track.LastTrace().putM > 30.f);
+}
+
 TEST_CASE("a car heard again where it stood goes on settling, never put") {
   // 16 m/s to a stand within one state's gap (a wall), states every 33 ms
   // 30 ms on the way; 50 ms into the stand one gap of 100 ms (a long frame

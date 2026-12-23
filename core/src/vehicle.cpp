@@ -211,17 +211,23 @@ constexpr std::uint64_t kSpinProbeUs = 1'000; // the reference's turning, read o
 constexpr float kTurningSpeed = 0.5f;         // m/s: slower, a car's path no longer turns with it
 } // namespace
 
-void VehicleTrack::Push(const proto::VehicleState &state) {
+VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
+  Pushed pushed;
   // What is drawn goes to the engine as it is (a teleport, the kinematic
   // move of a physics body): a state no car can be in never gets there.
   if (!Sane(state))
-    return;
+    return pushed;
   if (m_haveSeq && static_cast<std::int32_t>(state.seq - m_lastSeq) <= 0)
-    return; // late or repeated
+    return pushed; // late or repeated
   m_lastSeq = state.seq;
   m_haveSeq = true;
-  if (!m_samples.empty() && state.timeUs <= m_samples.back().timeUs)
-    m_samples.clear(); // the driver's clock jumped: start over
+  if (!m_samples.empty() && state.timeUs <= m_samples.back().timeUs) {
+    // The driver's clock jumped: start over.
+    pushed = {.restart = Restart::ClockBack,
+              .gapS = -Seconds(state.timeUs, m_samples.back().timeUs),
+              .apartM = Length(Minus(state.position, m_samples.back().position))};
+    m_samples.clear();
+  }
   // The driver stopped sending: a state later than its newest one's guess
   // lasts (carried on, then eased down to a stand, ReferenceAt), and not
   // where that guess holds the car, starts a new stream, drawn from where it
@@ -231,10 +237,15 @@ void VehicleTrack::Push(const proto::VehicleState &state) {
   // off by less than a speed too small to owe (kOwedMs) covers in a usual
   // gap, whatever the gap (a car parked 20 s and moved 8 m is elsewhere).
   if (!m_asBefore && !m_samples.empty() &&
-      Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS() &&
-      Length(Minus(state.position, ReferenceAt(state.timeUs).position)) > kOwedMs * m_gapS) {
-    m_samples.clear();
-    m_haveDrawn = false;
+      Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS()) {
+    const float apart = Length(Minus(state.position, ReferenceAt(state.timeUs).position));
+    if (apart > kOwedMs * m_gapS) {
+      pushed = {.restart = Restart::NewStream,
+                .gapS = Seconds(m_samples.back().timeUs, state.timeUs),
+                .apartM = apart};
+      m_samples.clear();
+      m_haveDrawn = false;
+    }
   }
   if (!m_samples.empty()) {
     // The usual gap between states, a long one (a hitch, a loss) aside.
@@ -245,6 +256,7 @@ void VehicleTrack::Push(const proto::VehicleState &state) {
   m_samples.push_back(state);
   while (m_samples.size() > kMaxSamples)
     m_samples.pop_front();
+  return pushed;
 }
 
 float VehicleTrack::GuessLastsS() const {
@@ -385,6 +397,11 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   }
   jumped = jumped && m_haveDrawn;
   if (!m_haveDrawn || dt > kResetS || renderUs <= m_samples.front().timeUs || jumped) {
+    m_trace.put = !m_haveDrawn                           ? Put::First
+                  : dt > kResetS                         ? Put::Long
+                  : renderUs <= m_samples.front().timeUs ? Put::BeforeFirst
+                                                         : Put::Jump;
+    m_trace.putM = m_lastRenderUs != 0 ? Length(Minus(ref.position, m_drawnPosition)) : 0.f;
     m_owed = {};
     m_drawnPosition = ref.position;
     m_drawnVelocity = ref.statesVelocity;
@@ -440,6 +457,8 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       auto position = Plus(m_drawnPosition, Scaled(Plus(m_drawnVelocity, velocity), moved / 2.f));
       const float off = Length(Minus(position, ref.position));
       if (off > kSnapM) {
+        m_trace.put = Put::Snap;
+        m_trace.putM = off;
         position = ref.position;
         m_drawnVelocity = ref.statesVelocity;
       } else if (off < 0.001f && Length(Minus(velocity, ref.velocity)) < 0.01f) {
@@ -553,6 +572,7 @@ VehicleView VehicleTrack::AtBefore(std::uint64_t renderUs) {
 
 std::uint64_t RenderClock::At(std::uint64_t localUs, std::uint64_t targetUs) {
   const double target = static_cast<double>(targetUs);
+  m_snappedUs = 0;
   if (!m_have || localUs < m_localUs) {
     m_have = true;
     m_localUs = localUs;
@@ -563,9 +583,10 @@ std::uint64_t RenderClock::At(std::uint64_t localUs, std::uint64_t targetUs) {
   m_localUs = localUs;
   const double ahead = m_renderUs + elapsed;
   const double error = target - ahead;
-  if (std::abs(error) > static_cast<double>(kSnapUs))
+  if (std::abs(error) > static_cast<double>(kSnapUs)) {
+    m_snappedUs = static_cast<std::int64_t>(error);
     m_renderUs = target;
-  else
+  } else
     m_renderUs = ahead + std::clamp(error, -kSlew * elapsed, kSlew * elapsed);
   return m_renderUs > 0.0 ? static_cast<std::uint64_t>(m_renderUs) : 0;
 }
