@@ -209,6 +209,7 @@ tasks:
     desc: "Scenarios name mock-player flags, game commands and helpers that exist, and wait for log lines that can be written"
     cmds:
       - python3 tools/scenarios-check.py
+      - python3 tools/scenarios-traps.py
       - python3 tools/record-names.py scenarios
       - python3 tools/scenarios-patterns.py
       # (the regression sweep's skip: each scenario's inputs, computed)

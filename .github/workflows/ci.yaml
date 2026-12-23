@@ -431,6 +431,10 @@ jobs:
         run: python3 tools/scenarios-check.py
 
       # task scenarios:check
+      - name: Scenarios and harness free of the traps already met
+        run: python3 tools/scenarios-traps.py
+
+      # task scenarios:check
       - name: Scenarios wait for log lines the game and the mock player write
         run: python3 tools/scenarios-patterns.py
 
