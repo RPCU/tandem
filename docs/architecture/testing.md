@@ -57,7 +57,8 @@ a lock, the logger, the process; 2026-11-21, a guest's join with the quest
 freeze: game thread, net thread and log silent at once, no watchdog line)
 was not said anywhere. A thread of its own, sharing no lock with the game,
 the net thread or the logger, watches the net thread (which never rests
-5 s) and writes `stall.log` beside `tandem.ini` (emptied at each start) with
+5 s) and writes `stall.log` beside `tandem.ini` (the last run's kept as
+`stall.prev.log` at each start) with
 Win32 calls only: `stall: the net thread is silent for 5.0 s (STEP); …;
 threads: net N, frame update F, script tick T`, each of those threads'
 registers (`rip`, `rsp`), then their stacks as `#i MODULE+0xOFFSET`
@@ -75,6 +76,15 @@ game's script tick is silent for X s, …` and the frame and tick threads'
 stacks, taken then (`stall::GameSilent`: a `bt` taken once the game came
 back shows nothing of the hold). A failed scenario copies it into its
 evidence.
+**Alive or dead** (`tools/game.sh healthy`): the run's log says the game
+plays and its game thread ticks, read over the run's rotated files (a log
+rotates at 10 MB; 2026-12-23 instance c's "playing" line was in its
+oldest file, and the harness stopped a living game); else the game is
+asked a command (`test query world`, taken within 10 s) before it is
+called dead. `stop` of a game that takes no command first keeps its
+evidence in `.cache[/instances/NAME]/stopped/TIME/`: `stall.log`, the
+run's last 300 log lines and, when it last said it played, every thread's
+stack (`bt.txt`).
 More than two players: `peer2 ARGS…` starts a second mock player beside
 the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
 `three-players`. Mock players under the same `--name` are shown as "V (2)",
