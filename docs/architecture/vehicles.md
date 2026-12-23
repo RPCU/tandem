@@ -146,9 +146,12 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     none of our clock read's spread; the real time in our slow motion, the
     driver's car not being slowed; held at the engine's 66 ms in a hitch
     (`../research/engine/time.md` §13.452); the clock, `FrameUs`, places
-    the reference. The feature `engine time` off (no details, or a step
-    not finite, below 0 or past `kResetS`), or a frame our update did not
-    run: the render step, `kMaxFrameS` at most) at
+    the reference. The feature `engine time` is on from the first valid
+    frame; a frame with no details, or a step not finite, below 0 or past
+    `kResetS`, is skipped (said: the first, then every 600th); off when no
+    frame of a running world was valid in its first 600, none in 300 in a
+    row, or our update never ran in 600 engine frames. Off, or a frame
+    skipped or not run: the render step, `kMaxFrameS` at most) at
     8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
     1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`). Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
@@ -356,7 +359,17 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   it. A car not asked in the tick just before (left, deleted, released,
   a tick skipped), not attached, whose physics are not ready, with a
   teleport queued or no longer held is not moved early (counted:
-  `vehicle ride early`). The camera watch (`vehicle camera watch on|off`)
+  `vehicle ride early`); nor a view farther than a snap (`moves::kSnap`)
+  from where the car was last sent (by the early move or MoveBody), or with
+  none known: that frame is MoveBody's, so a jump (a snap of the copy, a
+  driver's hitch, a quest moving the driver's car) is teleported under its
+  rules (`RideTeleportAllowed`), never carried as a kinematic move
+  (`jumped`). A car running an engine command (`IsExecutingAnyCommand`:
+  `vehicleMoveSystem` runs in PreBuckets beside our update, on another
+  worker) is not asked: MoveBody moves it in PostBuckets. Which frame was
+  moved early is keyed on the engine frame (`Runtime::EngineFrame`). The
+  cars' weak handles are let go at the world's detach and at
+  `Runtime::Stop` (`ForgetRideCars`). The camera watch (`vehicle camera watch on|off`)
   reads, in PreRenderUpdate (`[U]/TandemRideFrame/CameraWatch`), the active
   camera and the car our V is mounted to (any car, ours too), and logs every
   10 s of real time (in slow motion too; after its frames, the frame's mean
@@ -402,7 +415,7 @@ fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride rec
   drawn frame's car and camera, and the car's forward speed and share of
   top speed in its runtime data, `+0xC8`/`+0xCC` (assumed: read in the
   exe, not yet checked against a car the game drives):
-  `recordings/ride-HHMMSS.csv`, `plugin/src/ride_record.cpp`; off unless
+  `recordings/ride-HHMMSS.csv`, written by the file thread (`file_work.hpp`), each draw noted outside the tracks' lock, `plugin/src/ride_record.cpp`; off unless
   asked, nothing read or kept then) and `vehicle ride
 early on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the

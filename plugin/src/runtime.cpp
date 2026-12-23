@@ -645,6 +645,8 @@ std::string Runtime::SavedSetting(std::string_view key) const {
 bool Runtime::NameToAsk() const { return !m_nameAsked && names::IsDefault(SavedSetting("name")); }
 
 void Runtime::Stop() {
+  // The ride's cars let go (their weak handles: engine memory).
+  engine::ForgetRideCars();
   for (const auto &[key, value] : m_pendingSettings)
     ApplySetting(config, key, value, 0);
   m_pendingSettings.clear();
@@ -1019,7 +1021,7 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
   // The frame's moment, not our clock read now (FrameUs).
   const auto localUs = FrameUs();
   const auto now = m_clock.NowUs(localUs);
-  std::lock_guard _(m_tracksLock);
+  std::unique_lock lock(m_tracksLock);
   const auto car = m_vehicles.find(player);
   if (car == m_vehicles.end())
     return {};
@@ -1055,19 +1057,24 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
   drawn.view = m_vehicleSmoothing.load(std::memory_order_relaxed)
                    ? car->second.Draw(localUs, target, stepS)
                    : car->second.At(target, stepS);
-  if (ride::On())
-    ride::NoteDraw({.player = player,
-                    .engineFrame = EngineFrame(),
-                    .clockUs = net::NowUs(),
-                    .frameUs = localUs,
-                    .frameStepUs = FrameStepUs(),
-                    .hostNowUs = now,
-                    .delayUs = delayUs,
-                    .targetDelayUs = targetDelayUs,
-                    .targetUs = target,
-                    .trace = car->second.LastTrace(),
-                    .view = drawn.view});
-  return drawn.view;
+  const auto view = drawn.view;
+  if (ride::On()) {
+    const ride::Draw note{.player = player,
+                          .engineFrame = EngineFrame(),
+                          .clockUs = net::NowUs(),
+                          .frameUs = localUs,
+                          .frameStepUs = FrameStepUs(),
+                          .hostNowUs = now,
+                          .delayUs = delayUs,
+                          .targetDelayUs = targetDelayUs,
+                          .targetUs = target,
+                          .trace = car->second.LastTrace(),
+                          .view = view};
+    // Noted outside the lock: the net thread's PushRemoteVehicle waits on it.
+    lock.unlock();
+    ride::NoteDraw(note);
+  }
+  return view;
 }
 
 void Runtime::SubmitLocalTransit(const proto::Transit &transit) {

@@ -40,6 +40,8 @@ public class TandemVehicleMoves {
   private let m_moveRefused: Int32;
   // Holds the engine took away, asked again (moves::HoldLost).
   private let m_holdLost: Int32;
+  // The early move left to MoveBody for a car the engine commands: said once.
+  private let m_earlyCommandedSaid: Bool;
   private let m_moveFollowed: Int32;
   private let m_moveStalledBodies: Int32;
   // Bodies that stalled with their physics off by the engine (OffByEngine).
@@ -435,11 +437,28 @@ public class TandemVehicleMoves {
       return;
     }
     let moved = this.MoverOf(id);
-    if moved.kinematic && moved.held && !moved.teleportOnly && !moved.physicsOff && !moved.rested {
+    if moved.kinematic && moved.held && !moved.teleportOnly && !moved.physicsOff && !moved.rested && !this.Commanded(car) {
       TandemWheels.RideEarlyFor(car, owner);
     } else {
       TandemWheels.RideEarlyFor(null, 0u);
     }
+  }
+
+  // A car the engine drives by a command of its own (an AI or quest
+  // command: vehicleMoveSystem, which runs in PreBuckets beside our early
+  // move, on another worker): two writers of one body in one group. We give
+  // our copies none, but a story may: such a car is left to MoveBody, in
+  // PostBuckets, after the engine's. Said once.
+  private func Commanded(car: ref<GameObject>) -> Bool {
+    let vehicle = car as VehicleObject;
+    if !IsDefined(vehicle) || !vehicle.IsExecutingAnyCommand() {
+      return false;
+    }
+    if !this.m_earlyCommandedSaid {
+      this.m_earlyCommandedSaid = true;
+      TandemNative.Log(s"vehicles: our seat's car \(EntityID.ToDebugStringDecimal(car.GetEntityID())) runs an engine command: moved by MoveBody, not early");
+    }
+    return true;
   }
 
   // (test: "vehicle camera watch on") the car our V is mounted to, for the
