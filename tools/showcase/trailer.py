@@ -54,6 +54,8 @@ class Shot:
         self.caption = ""
         self.labels = []
         self.frames = [None, None]  # (split) each half's left edge in its clip
+        self.center = None  # (reel) the shot's crop centre, x in the 1920 px clip
+        self.full = False  # (reel) the whole 9:16 screen, not the panel
         self.start = 0.0
 
     def pieces(self):
@@ -73,11 +75,11 @@ class Shot:
         return sum(length * factor for _, length, factor in self.pieces())
 
 
-OPTIONS = ("speed", "flash", "dip", "low", "gamma", "music", "game", "caption", "label", "frame")
+OPTIONS = ("speed", "flash", "dip", "low", "gamma", "music", "game", "caption", "label", "frame", "center", "full")
 
 
 def read_timeline(path):
-    shots, settings = [], {"bpm": 120.0, "fade_in": 0.5, "fade_out": 1.0}
+    shots, settings = [], {"bpm": 120.0, "fade_in": 0.5, "fade_out": 1.0, "format": "film"}
     for number, line in enumerate(open(path, encoding="utf-8"), 1):
         line = line.split("#", 1)[0].strip() if not line.lstrip().startswith("#") else ""
         if not line:
@@ -87,6 +89,9 @@ def read_timeline(path):
         try:
             if kind == "bpm":
                 settings["bpm"] = float(words[1])
+                continue
+            if kind == "format":  # film (16:9) | reel (9:16, a phone's)
+                settings["format"] = words[1]
                 continue
             if kind == "fade":
                 settings["fade_" + words[1]] = float(words[2])
@@ -123,6 +128,10 @@ def read_timeline(path):
                     shot.labels = [rest.pop(0), rest.pop(0)]
                 elif option == "frame":
                     shot.frames = [int(rest.pop(0)), int(rest.pop(0))]
+                elif option == "center":
+                    shot.center = int(rest.pop(0))
+                elif option == "full":
+                    shot.full = True
                 else:
                     raise ValueError("unknown option " + option)
         except (IndexError, ValueError) as error:
@@ -369,6 +378,18 @@ def placeholders(shots, directory):
 
 GRADE = "eq=contrast=1.06:saturation=1.08:gamma=0.98,colorbalance=rs=-0.02:bs=0.03:rh=0.02:bh=-0.02,vignette=angle=PI/6"
 ACCENT = "0x2EE6C8"
+# The reel (format reel): 9:16 for a phone. The app draws its own buttons
+# over the top 250 px, the bottom 340 px and the right 120 px: text and
+# faces stay out of them. The caption band over the panel, the panel (a
+# shot, or a split's two halves stacked) under it.
+RW, RH = 1080, 1920
+REEL_RIGHT = 120
+REEL_MID = (RW - REEL_RIGHT) // 2
+REEL_TEXT_W = 860
+REEL_CAPTION_Y = 255
+REEL_PANEL_Y = 420
+REEL_HALF = 552
+REEL_SEAM = 8
 
 
 def edit(shots, settings, total, clips, stand_ins, out):
@@ -441,8 +462,104 @@ def edit(shots, settings, total, clips, stand_ins, out):
                 f":alpha='{alpha}':shadowcolor=black@0.7:shadowx=3:shadowy=3:enable='between(t,{a},{b})'"
                 f",drawbox=x=(iw-120)/2:y={y + 80}:w=120:h=6:color={ACCENT}@0.95:t=fill:enable='between(t,{a + 0.1},{b})'")
 
+    reel = settings["format"] == "reel"
+    bg = "0x07090c"
+
+    def reel_text(text, y, size, color="white", box=False):
+        """A line centred on the reel's safe width (clear of the app's
+        buttons on the right)."""
+        boxed = ":box=1:boxcolor=black@0.5:boxborderw=14" if box else ""
+        return (f"drawtext=fontfile='{caption_font}':text='{esc(text)}':x={REEL_MID}-tw/2:y={y}:fontsize={size}"
+                f":fontcolor={color}:shadowcolor=black@0.8:shadowx=3:shadowy=3{boxed}")
+
+    def reel_caption(shot, chain, box=False):
+        """Large, the whole shot long (read without sound), in the band over
+        the panel: one line, or two when long."""
+        if not shot.caption:
+            return chain
+        words = shot.caption.split()
+        lines = [shot.caption]
+        if len(shot.caption) > 16 and len(words) > 1:
+            best = min(range(1, len(words)), key=lambda k: abs(len(" ".join(words[:k])) - len(" ".join(words[k:]))))
+            lines = [" ".join(words[:best]), " ".join(words[best:])]
+        longest = max(len(line) for line in lines)
+        size = min(84 if len(lines) == 1 else 64, int(REEL_TEXT_W / (0.6 * longest)))
+        top = REEL_CAPTION_Y + (REEL_PANEL_Y - REEL_CAPTION_Y - len(lines) * size * 1.15) / 2
+        for k, line in enumerate(lines):
+            chain += "," + reel_text(line, int(top + k * size * 1.15), size, box=box)
+        chain += f",drawbox=x={REEL_MID - 70}:y={REEL_PANEL_Y - 14}:w=140:h=6:color={ACCENT}@0.95:t=fill"
+        return chain
+
     for n_shot, shot in enumerate(shots):
         tag = f"s{n_shot}"
+        if reel:
+            if shot.kind in ("card", "title"):
+                # The name and the link, readable for the card's whole length.
+                y0 = 620
+                card = (f"color=c={bg}:s={RW}x{RH}:r={FPS}:d={shot.length},format=yuv420p,"
+                        f"drawtext=fontfile='{title_font}':text='{esc(shot.text if shot.kind == "card" and shot.text else "tandem")}'"
+                        f":x={REEL_MID}-tw/2:y={y0}:fontsize=150:fontcolor=white,"
+                        f"drawbox=x={REEL_MID - 180}:y={y0 + 200}:w=360:h=6:color={ACCENT}:t=fill,"
+                        + reel_text(shot.text if shot.kind == "title" else "Co-op for Cyberpunk 2077", y0 + 250, 60) + ","
+                        + reel_text("github.com/RPCU/tandem", y0 + 360, 58, ACCENT) + ","
+                        + reel_text("Unofficial mod.", y0 + 520, 40, "0xb8c0c8") + ","
+                        + reel_text("Needs the game and Phantom Liberty.", y0 + 575, 40, "0xb8c0c8") + ","
+                        f"fade=in:st=0:d=0.3,setsar=1[{tag}v]")
+                filters.append(card)
+                filters.append(f"anullsrc=r={RATE}:cl=stereo,atrim=duration={shot.length}[{tag}a]")
+            elif shot.kind == "split":
+                # Stacked: Nova's screen above, Rook's below, each the
+                # clip's whole width, a band trimmed off its top and bottom.
+                halves, sounds = [], []
+                lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
+                for side, (clip, start) in enumerate(zip(shot.clips, shot.ins)):
+                    v, a = pieces(add_input(source(clip)), start, shot, f"{tag}h{side}")
+                    filters.append(f"{v}scale={RW}:-2,crop={RW}:{REEL_HALF},{lift}{GRADE}[{tag}c{side}]")
+                    halves.append(f"[{tag}c{side}]")
+                    sounds.append(a)
+                chain = (f"color=c={bg}:s={RW}x{RH}:r={FPS}:d={shot.length}[{tag}bg];"
+                         f"[{tag}bg]{halves[0]}overlay=0:{REEL_PANEL_Y}[{tag}b1];"
+                         f"[{tag}b1]{halves[1]}overlay=0:{REEL_PANEL_Y + REEL_HALF + REEL_SEAM}")
+                if shot.dip:
+                    chain += ",fade=in:st=0:d=0.25"
+                for side, label in enumerate(shot.labels):
+                    chain += "," + (f"drawtext=fontfile='{caption_font}':text='{esc(label)}':x=36"
+                                    f":y={REEL_PANEL_Y + side * (REEL_HALF + REEL_SEAM) + 22}:fontsize=46:fontcolor=white"
+                                    f":box=1:boxcolor=black@0.55:boxborderw=12")
+                filters.append(reel_caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
+                filters.append(f"{sounds[0]}{sounds[1]}amix=inputs=2:weights='1 0.5':normalize=0[{tag}a]")
+            else:
+                v, a = pieces(add_input(source(shot.clips[0])), shot.ins[0], shot, tag)
+                lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
+                centre = W // 2 if shot.center is None else shot.center
+                if shot.full:
+                    # The whole phone screen, cropped around the action.
+                    scaled = round(W * RH / H / 2) * 2
+                    left = max(0, min(scaled - RW, round(centre * RH / H) - (RW - REEL_RIGHT) // 2))
+                    chain = f"{v}scale={scaled}:{RH},crop={RW}:{RH}:{left}:0,{lift}{GRADE}"
+                    if shot.flash:
+                        chain += ",fade=in:st=0:d=0.15:color=white"
+                    if shot.dip:
+                        chain += ",fade=in:st=0:d=0.25"
+                    chain = reel_caption(shot, chain, box=True)
+                else:
+                    # The panel (the splits' size), cropped around the action.
+                    panel = 2 * REEL_HALF + REEL_SEAM
+                    scaled = round(W * panel / H / 2) * 2
+                    left = max(0, min(scaled - RW, round(centre * panel / H) - (RW - REEL_RIGHT) // 2))
+                    chain = (f"{v}scale={scaled}:{panel},crop={RW}:{panel}:{left}:0,{lift}{GRADE}[{tag}p];"
+                             f"color=c={bg}:s={RW}x{RH}:r={FPS}:d={shot.length}[{tag}bg];"
+                             f"[{tag}bg][{tag}p]overlay=0:{REEL_PANEL_Y}")
+                    if shot.flash:
+                        chain += ",fade=in:st=0:d=0.15:color=white"
+                    if shot.dip:
+                        chain += ",fade=in:st=0:d=0.25"
+                    chain = reel_caption(shot, chain)
+                filters.append(chain + f",format=yuv420p,setsar=1[{tag}v]")
+                filters.append(f"{a}anull[{tag}a]")
+            vlabels.append(f"[{tag}v]")
+            alabels.append(f"[{tag}a]")
+            continue
         if shot.kind == "title":
             # The opening card: the name, and its line under it.
             title = (f"color=c=0x07090c:s={W}x{H}:r={FPS}:d={shot.length},format=yuv420p,"

@@ -1,0 +1,23 @@
+# The 0.4.1 Instagram reel: 1080x1920 (9:16), 30 fps, 30 s at most. Made
+# for the phone, not cut from the film: splits stacked (Nova above, Rook
+# below, each named), single shots cropped around the action (center X:
+# the action's x in the 1920 px clip), captions large and on the whole
+# shot (read without sound), co-op from the first frame (no title card),
+# the name and the link at the end. Text and faces clear of the app's
+# buttons (top 250 px, bottom 340, right 120: trailer.py, REEL_*).
+# In-points of the takes not in yet (21-29) are the 0.4.0 takes' and move
+# with each clip.
+
+format reel
+bpm 120
+fade in 0.3
+fade out 0.5
+shot fight-4-ours 5.6 3.5 center 1180 caption "PLAY CYBERPUNK 2077 TOGETHER"
+split call-21-ours call-21-partner 9.5 9.5 3.5 caption "CALL YOUR PARTNER" label "NOVA" "ROOK" game 1.3 music 0.7
+split call-21-ours call-21-partner 18.5 18.5 3.0 caption "TRADE GEAR" label "NOVA" "ROOK"
+split optics-23-ours optics-23-partner 17.5 17.5 3.5 caption "HACK THROUGH THEIR EYES" label "NOVA" "ROOK"
+split hackpair-22-ours hackpair-22-partner 1.5 1.5 3.0 caption "THEIR HACKS ON YOUR SCREEN" label "NOVA" "ROOK"
+shot ride-27-ours 2.0 3.5 dip caption "RIDE IN ONE CAR"
+shot gunfight-29-ours 2.0 3.0 flash caption "SHOOT FROM IT"
+shot revive-24-ours 3.3 3.0 speed 0.5 1.5 2.5 caption "NEVER GO DOWN ALONE"
+card 3.0
