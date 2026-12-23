@@ -592,9 +592,41 @@ public abstract class TandemSeats {
   // passenger, was at once at her wheel on both games ("our seat:
   // seat_front_left (car of player 1)"); Nova could not get back in (seat
   // taken), and Rook drove the host's car. A quest's forced switch and an
-  // exit through the far door (validSwitchSeatExitRequest) stay the game's.
-  public static func PassengerSlides(car: ref<VehicleObject>, forced: Bool, exiting: Bool) -> Bool {
-    return forced || exiting || !IsDefined(car) || car.tandemPuppetDrove == 0u || TandemNative.You() == 0u;
+  // exit through the far door (validSwitchSeatExitRequest) stay the game's,
+  // and so does the way in by the passenger's door to a free wheel (`wayIn`:
+  // EnteringDecisions asks for the same switch, over to the wheel): refused
+  // too, our V could not drive its own car from that door once a partner
+  // had driven it.
+  public static func PassengerSlides(car: ref<VehicleObject>, forced: Bool, exiting: Bool, wayIn: Bool) -> Bool {
+    return forced || exiting || wayIn || !IsDefined(car) || car.tandemPuppetDrove == 0u || TandemNative.You() == 0u;
+  }
+
+  // Whether our V, `seconds` into the state that asks for the switch, is on
+  // its way in (EnteringDecisions; a V already seated: PassengerDecisions)
+  // to a wheel no player's puppet held since it began: with a partner at
+  // the wheel then, on its way out of it or about to take it, our V got in
+  // beside them and stays there.
+  public static func WayIn(state: ref<VehicleTransition>, car: ref<VehicleObject>, seconds: Float, now: Float) -> Bool {
+    return IsDefined(state as EnteringDecisions) && IsDefined(car) && (car.tandemPuppetDrove == 0u || now - car.tandemWheelHeldAt > seconds);
+  }
+
+  // Each tick (DriveSeat): the car whose wheel this puppet holds (seated at
+  // it, its exit from it still playing) or waits for (its own car's), noted
+  // on the car for WayIn, on the world's clock as the state's own time.
+  public static func HoldWheel(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    let leaves = puppet.seatMoveUntil > 0.0 && puppet.seatMoveOut;
+    if !VehicleComponent.IsDriverSlot(leaves ? puppet.seatMoveSlot : puppet.seatedSlot) {
+      return;
+    }
+    let id = leaves ? puppet.seatMoveCar : EntityID.IsDefined(puppet.seatedIn) ? puppet.seatedIn : puppet.car;
+    if !EntityID.IsDefined(id) || (!leaves && !puppet.wantsSeat && !EntityID.IsDefined(puppet.seatedIn)) {
+      return;
+    }
+    let car = GameInstance.FindEntityByID(system.GetGameInstance(), id) as VehicleObject;
+    if IsDefined(car) {
+      car.tandemPuppetDrove = puppet.player;
+      car.tandemWheelHeldAt = system.WorldNow();
+    }
   }
 }
 
@@ -602,6 +634,11 @@ public abstract class TandemSeats {
 // none): TandemSeats.NoteDriver, read by PassengerSlides.
 @addField(VehicleObject)
 public let tandemPuppetDrove: Uint32;
+
+// When a player's puppet last held this vehicle's wheel or waited for it
+// (the world's clock): TandemSeats.HoldWheel, read by WayIn.
+@addField(VehicleObject)
+public let tandemWheelHeldAt: Float;
 
 // A passenger's switch to the free driver's seat, kept from taking a
 // player's wheel (TandemSeats.PassengerSlides). Only reads: a state of the
@@ -613,5 +650,7 @@ protected final const func PassangerSwitchSeatsCondition(const stateContext: ref
   }
   let forced = stateContext.GetTemporaryBoolParameter(n"switchSeats");
   let exiting = stateContext.GetPermanentBoolParameter(n"validSwitchSeatExitRequest");
-  return TandemSeats.PassengerSlides(scriptInterface.owner as VehicleObject, forced.value, exiting.value);
+  let car = scriptInterface.owner as VehicleObject;
+  let wayIn = TandemSeats.WayIn(this, car, this.GetInStateTime(), TandemClock.World(scriptInterface.GetGame()));
+  return TandemSeats.PassengerSlides(car, forced.value, exiting.value, wayIn);
 }
