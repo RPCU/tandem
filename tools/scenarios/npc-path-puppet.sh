@@ -18,7 +18,7 @@ expect 'joined \(player [0-9]+' 20
 game_said() {
   local _
   for _ in $(seq "$2"); do
-    remote "cd '$dir'; grep -qE \"$1\" \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\"" && return 0
+    run_lines | has -aE "$1" && return 0
     pause 1
   done
   fail "no '$1' in this game's log"
