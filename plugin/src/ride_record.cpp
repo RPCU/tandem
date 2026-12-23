@@ -1,6 +1,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "file_work.hpp"
 #include "log.hpp"
 #include "ride_record.hpp"
 
@@ -15,6 +16,7 @@
 #include <ctime>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <system_error>
@@ -95,16 +97,26 @@ void Finish(std::uint64_t clockUs) {
     file = g_file;
     g_last = file.string();
   }
-  std::error_code ec;
-  std::filesystem::create_directories(file.parent_path(), ec);
-  std::ofstream out(file, std::ios::trunc);
-  out << kHeader << '\n';
-  for (const auto &row : rows)
-    out << row << '\n';
-  if (!out)
-    log::Warn("ride record: cannot write {}", log::Shown(file));
-  else
-    log::Info("ride record: {} rows to {}", rows.size(), log::Shown(file));
+  // Written by the file thread (file_work.hpp): up to 200k rows, never on
+  // the frame that ends the record, under no lock of ours (it may end in
+  // Runtime::VehicleOf or NoteEngineFrame). The thread not running (the
+  // unload): written here.
+  auto shared = std::make_shared<const std::vector<std::string>>(std::move(rows));
+  auto write = [shared, file]() {
+    const auto &rows = *shared;
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    std::ofstream out(file, std::ios::trunc);
+    out << kHeader << '\n';
+    for (const auto &row : rows)
+      out << row << '\n';
+    if (!out)
+      log::Warn("ride record: cannot write {}", log::Shown(file));
+    else
+      log::Info("ride record: {} rows to {}", rows.size(), log::Shown(file));
+  };
+  if (!filework::Post(write))
+    write();
 }
 } // namespace
 

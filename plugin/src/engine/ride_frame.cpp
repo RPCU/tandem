@@ -106,12 +106,18 @@ struct Ask {
   std::uint32_t owner{};
   std::uint64_t frame{}; // g_frame when the script asked
 };
-Ask g_ask;                   // under g_lock
-std::uint64_t g_movedHash{}; // under g_lock: the car moved early, when, and where to
-std::uint64_t g_movedFrame{};
+Ask g_ask;                    // under g_lock
+std::uint64_t g_movedHash{};  // under g_lock: the car moved early, when, and where to
+std::uint64_t g_movedFrame{}; // the engine frame (Runtime::EngineFrame) it was moved in
 float g_movedX{}, g_movedY{}, g_movedZ{};
+// Under g_lock: where the asked car was last sent, by the early move or by
+// the script's MoveBody (CountScriptMove): a view farther from it than a
+// snap (moves::kSnap) is a jump the early move does not carry.
+std::uint64_t g_lastHash{};
+float g_lastX{}, g_lastY{}, g_lastZ{};
 struct Counts {
-  std::uint64_t moved{}, stale{}, gone{}, notReady{}, notHeld{}, noView{}, paused{}, refused{};
+  std::uint64_t moved{}, stale{}, gone{}, notReady{}, notHeld{}, noView{}, paused{}, refused{},
+      jumped{};
 };
 Counts g_counts; // under g_lock
 
@@ -130,11 +136,22 @@ std::atomic<float> g_detailDilation{std::nanf("")};
 
 // FrameInfo.details->deltaTime, the engine's own undilated step this frame:
 // the world's on an undilated frame, held at the engine's 66 ms in a
-// freeze, the real time in slow motion (research time.md §13.452). What the car copies move by
-// (EngineStep). Absent or absurd (not finite, below 0, past a frame the copies start over after,
-// VehicleTrack::kResetS): the feature "engine time" off once, the copies on
-// the render step.
-std::atomic<bool> g_engineOn{false};
+// freeze, the real time in slow motion (research time.md §13.452). What the
+// car copies move by (EngineStep). The feature "engine time" is on from the
+// first valid frame (CheckRideFrame only arms the read). A frame absent or
+// absurd (not finite, below 0, past a frame the copies start over after,
+// VehicleTrack::kResetS) is skipped: its copies move by the render step,
+// said (the first, then every 600th). Off, registered, when no frame was
+// ever valid in kNeverValidFrames frames of a running world, or none for
+// kBadRunFrames frames in a row of it: menus, loading screens and photo
+// mode were not measured (rides only, §13.452).
+constexpr std::uint32_t kNeverValidFrames = 600;
+constexpr std::uint32_t kBadRunFrames = 300;
+std::atomic<bool> g_engineOn{false};   // the read armed, until off
+std::atomic<bool> g_engineSeen{false}; // a valid frame read: the feature on
+// Our PreBuckets update only (one frame at a time).
+std::uint64_t g_engineBad{};
+std::uint32_t g_engineBadRun{}, g_engineUnseen{};
 std::atomic<float> g_engineStep{0.f}; // seconds, this frame's
 std::atomic<std::uint64_t> g_engineStepFrame{0};
 // Frames whose engine step was the world's (FrameInfo.deltaTime, within 10
@@ -147,12 +164,34 @@ void ReadEngineStep(const RED4ext::FrameInfo &frame) {
   const auto *details = frame.details;
   const float step = details ? details->deltaTime : std::nanf("");
   if (!std::isfinite(step) || step < 0.f || step > sync::VehicleTrack::kResetS) {
-    // Once (no lock of ours is held, no engine call is made).
-    if (g_engineOn.exchange(false))
-      FeatureOff(feature::kEngineTime,
-                 details ? std::format("FrameInfo.details gave a step of {} s", step)
-                         : std::string("FrameInfo.details absent"));
+    // (No lock of ours is held, no engine call is made.)
+    const auto why = details ? std::format("FrameInfo.details gave a step of {} s", step)
+                             : std::string("FrameInfo.details absent");
+    ++g_engineBad;
+    if (g_engineBad == 1 || g_engineBad % 600 == 0)
+      log::Warn("engine time: {} (engine frame {}, {} such frame(s)): that frame's car copies "
+                "move by the render step",
+                why, Runtime::Get().EngineFrame(), g_engineBad);
+    // Counted while the world runs (a menu's or a loading screen's frames
+    // stand still).
+    if (frame.deltaTime > 0.f) {
+      ++g_engineBadRun;
+      if (!g_engineSeen.load(std::memory_order_relaxed))
+        ++g_engineUnseen;
+    }
+    const bool never =
+        !g_engineSeen.load(std::memory_order_relaxed) && g_engineUnseen >= kNeverValidFrames;
+    if ((never || g_engineBadRun >= kBadRunFrames) && g_engineOn.exchange(false))
+      FeatureOff(feature::kEngineTime, std::format("{} in {} frames of a running world{}", why,
+                                                   never ? g_engineUnseen : g_engineBadRun,
+                                                   never ? ", never valid" : " in a row"));
     return;
+  }
+  g_engineBadRun = 0;
+  if (!g_engineSeen.exchange(true)) {
+    FeatureOn(feature::kEngineTime);
+    log::Info("engine time: on (FrameInfo.details read in our PreBuckets update, {:.2f} ms)",
+              step * 1000.0);
   }
   g_engineStep.store(step, std::memory_order_relaxed);
   g_engineStepFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
@@ -227,6 +266,20 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     counted(&Counts::noView);
     return;
   }
+  // A jump of the view (a snap of the copy, a driver's hitch, a quest
+  // moving the driver's car) is not carried kinematically (a move past 100
+  // m/s puts the car there at rest, V with it through the mount): beyond a
+  // snap from where the car was last sent, or nowhere known, the frame is
+  // MoveBody's, whose teleport and RideTeleportAllowed rule apply.
+  {
+    std::scoped_lock lock(g_lock);
+    const float dx = view.position.x - g_lastX, dy = view.position.y - g_lastY,
+                dz = view.position.z - g_lastZ;
+    if (g_lastHash != ask.carHash || dx * dx + dy * dy + dz * dz > moves::kSnap * moves::kSnap) {
+      ++g_counts.jumped;
+      return;
+    }
+  }
   if (!MoveVehicle(entity, view.position.x, view.position.y, view.position.z, view.orientation.i,
                    view.orientation.j, view.orientation.k, view.orientation.r,
                    moves::MoveStep(step))) {
@@ -240,10 +293,14 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   std::scoped_lock lock(g_lock);
   ++g_counts.moved;
   g_movedHash = ask.carHash;
-  g_movedFrame = now;
+  g_movedFrame = Runtime::Get().EngineFrame();
   g_movedX = view.position.x;
   g_movedY = view.position.y;
   g_movedZ = view.position.z;
+  g_lastHash = ask.carHash;
+  g_lastX = view.position.x;
+  g_lastY = view.position.y;
+  g_lastZ = view.position.z;
 }
 
 // --- the camera watch -------------------------------------------------------
@@ -651,6 +708,10 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
 // The game system that registers both updates (RedLib registers it in the
 // game instance, as Codeware's StaticEntitySystem).
 struct TandemRideFrame : Red::IGameSystem {
+  // The cars' weak handles let go while the engine's memory is there (a
+  // static's destructor at the DLL's unload would drop them after it).
+  void OnBeforeWorldDetach(RED4ext::world::RuntimeScene *) override { ForgetRideCars(); }
+
   void OnRegisterUpdates(Red::UpdateRegistrar *registrar) override {
     const auto registerGroup = Registrar();
     if (!registerGroup || !registrar)
@@ -670,6 +731,12 @@ struct TandemRideFrame : Red::IGameSystem {
 float LastWorldStep() { return g_worldStep.load(std::memory_order_relaxed); }
 
 bool EngineStep(float &seconds, std::uint64_t engineFrame) {
+  // Armed and our PreBuckets update never ran while the engine's frames
+  // went by: the copies move by the render step, registered once.
+  if (engineFrame > kNeverValidFrames && g_frame.load(std::memory_order_relaxed) == 0 &&
+      g_engineOn.exchange(false))
+    FeatureOff(feature::kEngineTime,
+               std::format("our PreBuckets update never ran in {} engine frames", engineFrame));
   if (g_engineStepFrame.load(std::memory_order_relaxed) != engineFrame || engineFrame == 0)
     return false;
   seconds = g_engineStep.load(std::memory_order_relaxed);
@@ -689,7 +756,8 @@ void CheckRideFrame() {
     FeatureOff(feature::kEngineTime, "read in our PreBuckets update, which is off");
     return;
   }
-  FeatureOn(feature::kEngineTime);
+  // Armed: on at the first valid frame (ReadEngineStep), off when none comes
+  // (there, or EngineStep when our update never runs).
   g_engineOn = true;
 }
 
@@ -719,6 +787,16 @@ bool AskRideEarly(bool on) {
 
 bool RideEarlyAsked() { return g_early.load(); }
 
+void ForgetRideCars() {
+  std::scoped_lock lock(g_lock);
+  g_ask = {};
+  g_watchCar = RED4ext::WeakHandle<RED4ext::ent::Entity>();
+  g_watchHash = 0;
+  g_watchedHash = 0;
+  g_movedHash = 0;
+  g_lastHash = 0;
+}
+
 void RideEarlyFor(const RED4ext::Handle<RED4ext::ent::Entity> &car, std::uint32_t owner) {
   // On from the start (kRideEarly) and our PreBuckets update never ran: the
   // script moves the car, said once.
@@ -738,16 +816,21 @@ void RideEarlyFor(const RED4ext::Handle<RED4ext::ent::Entity> &car, std::uint32_
   g_ask.frame = g_frame.load();
 }
 
+// Keyed on the engine frame, not on our PreBuckets count: an update of
+// ours that stops running (torn down, not registered again after a load)
+// leaves the count where it was, and every tick would skip the car's move.
 bool RideMovedEarly(const RED4ext::ent::Entity *car) {
   const auto hash = HashOf(car);
+  const auto frame = Runtime::Get().EngineFrame();
   std::scoped_lock lock(g_lock);
-  return hash && g_movedHash == hash && g_movedFrame == g_frame.load();
+  return hash && frame && g_movedHash == hash && g_movedFrame == frame;
 }
 
 float RideEarlyMiss(const RED4ext::ent::Entity *car, float x, float y, float z) {
   const auto hash = HashOf(car);
+  const auto frame = Runtime::Get().EngineFrame();
   std::scoped_lock lock(g_lock);
-  if (!hash || g_movedHash != hash || g_movedFrame != g_frame.load())
+  if (!hash || !frame || g_movedHash != hash || g_movedFrame != frame)
     return -1.f;
   const float dx = x - g_movedX, dy = y - g_movedY, dz = z - g_movedZ;
   return std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -757,10 +840,11 @@ std::string RideEarlyReport() {
   std::scoped_lock lock(g_lock);
   const auto &c = g_counts;
   return std::format("ride early: {}, {} moved, skipped: {} not asked the tick before, {} gone, "
-                     "{} physics not ready, {} not held, {} paused, {} no view, {} refused; "
-                     "script ticks in another engine frame than its moment {}",
+                     "{} physics not ready, {} not held, {} paused, {} no view, {} refused, {} "
+                     "jumped (left to MoveBody); script ticks in another engine frame than its "
+                     "moment {}",
                      g_early.load() ? "on" : "off", c.moved, c.stale, c.gone, c.notReady, c.notHeld,
-                     c.paused, c.noView, c.refused, g_frameSplits.load());
+                     c.paused, c.noView, c.refused, c.jumped, g_frameSplits.load());
 }
 
 bool WatchRideCamera(bool on) {
@@ -804,6 +888,15 @@ void NoteTarget(float x, float y, float z, char by) {
 
 void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z) {
   const auto hash = HashOf(car);
+  {
+    std::scoped_lock lock(g_lock);
+    if (hash && hash == g_ask.carHash) {
+      g_lastHash = hash;
+      g_lastX = x;
+      g_lastY = y;
+      g_lastZ = z;
+    }
+  }
   if (hash && hash == g_watchedHash.load(std::memory_order_relaxed)) {
     g_scriptMoves.fetch_add(1, std::memory_order_relaxed);
     NoteTarget(x, y, z, 's');

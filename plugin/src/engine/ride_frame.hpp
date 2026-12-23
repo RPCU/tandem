@@ -13,9 +13,10 @@
 // what is mounted to them (V, a driver, the camera on V's head) is placed in
 // the buckets after them, in the same frame. Our script tick moves a copy in
 // PostBuckets, after the buckets placed V in it against the copy's last
-// frame. The early move (a test switch, off by default) moves that one car
-// in PreBuckets instead, from an update of ours registered there; the
-// script's move skips it in the frames it was moved early.
+// frame. The early move (on from a game's start, kRideEarly; `vehicle ride
+// early on|off`) moves that one car in PreBuckets instead, from an update
+// of ours registered there; the script's move skips it in the frames it was
+// moved early.
 //
 // The camera watch (a test switch) reads, in PreRenderUpdate, the active
 // camera and the car V is mounted to, and puts each frame's camera in the
@@ -64,6 +65,9 @@ void CheckRideFrame();
 // it cannot run (the feature off, or no update of ours has run yet).
 bool AskRideEarly(bool on);
 bool RideEarlyAsked();
+// The cars' weak handles (the one asked, the watched one) let go: at the
+// world's detach (TandemRideFrame) and at Runtime::Stop. Any thread.
+void ForgetRideCars();
 // The script, every tick: the car our V rides in that another game drives,
 // held kinematic and moved by the script this tick, and its owner (a null
 // car: none). The next PreBuckets moves it to where Runtime::VehicleOf says
