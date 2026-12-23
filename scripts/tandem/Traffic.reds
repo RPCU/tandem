@@ -45,6 +45,9 @@ public class TandemCar {
   public let body: EntityID;
   public let record: TweakDBID;
   public let appearance: CName;
+  // Where it was parked as its game announced it (traffic::SpotId; a placed
+  // one's own id; none: it drove).
+  public let spot: EntityID;
   // proto::kTraffic*: 1 parked, 2 police, 4 destroyed, 8 burning, 16 siren,
   // 32 lights, 64 panic, 128 abandoned.
   public let flags: Int32;
@@ -898,6 +901,7 @@ public class TandemTraffic {
     car.id = event.id;
     car.record = event.record;
     car.appearance = event.appearance;
+    car.spot = event.entity;
     car.flags = event.flags;
     car.health = 1.0;
     car.x = event.x;
@@ -1042,7 +1046,7 @@ public class TandemTraffic {
     let best = -1.0;
     for other in this.m_cars {
       if !other.mine && other.record == car.record {
-        let d = Vector4.Distance(here, this.Spot(other));
+        let d = this.PairApart(car, other, here);
         if best < 0.0 || d < best {
           best = d;
           nearest = other;
@@ -1050,6 +1054,13 @@ public class TandemTraffic {
       }
     }
     return nearest;
+  }
+
+  // How far another game's car is from ours of its record at `here`: none
+  // where each game announced its own parked at one spot (traffic::SameSpot),
+  // moved since or not.
+  private func PairApart(car: ref<TandemCar>, other: ref<TandemCar>, here: Vector4) -> Float {
+    return TandemTrafficRules.SameSpot(car.spot, other.spot) ? 0.0 : Vector4.Distance(here, this.Spot(other));
   }
 
   // One car of ours with another game's of its record at its spot, where
@@ -1063,7 +1074,7 @@ public class TandemTraffic {
     }
     let here = body.GetWorldPosition();
     let pair = this.PairOf(car, here);
-    if !IsDefined(pair) || !TandemTrafficRules.Paired(owns, Vector4.Distance(here, this.Spot(pair)), pair.claimed) {
+    if !IsDefined(pair) || !TandemTrafficRules.Paired(owns, this.PairApart(car, pair, here), pair.claimed) {
       return false;
     }
     this.Unyield(car);
@@ -1088,7 +1099,7 @@ public class TandemTraffic {
         let free = !IsDefined(this.FindBody(id)) && !ArrayContains(this.m_taken, id) && !entities.IsManaged(id) && !vehicle.IsPlayerMounted();
         let there = vehicle.GetWorldPosition();
         let body = TandemTraffic.Body(this.m_game, id);
-        if free && IsDefined(body) && TandemTrafficRules.AdoptsOwn(Vector4.Distance(there, at), car.claimed, (car.flags & 1) != 0) {
+        if free && IsDefined(body) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, there, at), car.claimed, (car.flags & 1) != 0) {
           this.TakeAsBody(car, body);
           TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of player \(TandemStreet.RunBy(car.id)) takes our unshared copy of it at its spot as its body");
           return true;
@@ -1096,6 +1107,65 @@ public class TandemTraffic {
       }
     }
     return false;
+  }
+
+  // How far our own copy at `there` is from the car standing at `at`: none
+  // at all where that car was parked as its game announced it, wherever it
+  // was moved since (each world has its own copy at that spot).
+  private func ApartOf(car: ref<TandemCar>, there: Vector4, at: Vector4) -> Float {
+    return TandemTrafficRules.AtSpot(car.spot, there.X, there.Y, there.Z) ? 0.0 : Vector4.Distance(there, at);
+  }
+
+  // A car of our own world that streamed in where a body we spawned stands
+  // for that very car (another game's proxy, asked for while ours was still
+  // out of our world; or one we took over): it is that car's body from now
+  // on, and the one we spawned goes. A quest's, a placed or an unmarked one
+  // never leaves our world, and stood beside it, two cars in one place for
+  // good (the block, sim.md, 2026-12-24). Not while someone sits in the
+  // spawned one, nor for one we run that is hurt (ours is whole). True when
+  // it is that car.
+  private func TakesOver(vehicle: ref<VehicleObject>, id: EntityID) -> Bool {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if entities.IsManaged(id) || ArrayContains(this.m_taken, id) || vehicle.IsPlayerMounted() {
+      return false;
+    }
+    let there = vehicle.GetWorldPosition();
+    let record = vehicle.GetRecordID();
+    for car in this.m_cars {
+      // (Another player's: its body may be asked for and not here yet, or put
+      // off, OwnNear.)
+      let old = car.record == record ? TandemTraffic.Body(this.m_game, car.body) : null;
+      if car.record == record && this.GivesWay(car, old) {
+        let at = car.mine ? old.GetWorldPosition() : this.Spot(car);
+        if TandemTrafficRules.TakesOver(car.mine, car.claimed || ArrayContains(this.m_taken, car.body), car.seated, car.flags, car.health, this.ApartOf(car, there, at)) {
+          this.TakeOver(car, vehicle, old);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Its body is none of our world's: one we spawned, here or on its way (one
+  // we run must be here), or none yet.
+  private func GivesWay(car: ref<TandemCar>, body: ref<VehicleObject>) -> Bool {
+    let spawned = !EntityID.IsDefined(car.body) || GameInstance.GetDynamicEntitySystem().IsManaged(car.body);
+    return spawned && (IsDefined(body) || !car.mine);
+  }
+
+  private func TakeOver(car: ref<TandemCar>, vehicle: ref<VehicleObject>, old: ref<VehicleObject>) -> Void {
+    if car.mine {
+      // Where it stands now, if it was moved.
+      if Vector4.Distance(vehicle.GetWorldPosition(), old.GetWorldPosition()) > 0.5 {
+        TandemVehicles.Teleport(this.m_game, vehicle, old.GetWorldPosition(), Quaternion.ToEulerAngles(old.GetWorldOrientation()));
+      }
+      this.Unyield(car);
+      car.body = vehicle.GetEntityID();
+      TandemEntities.Delete(old.GetEntityID());
+    } else {
+      this.TakeAsBody(car, vehicle);
+    }
+    TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)): our own copy of it streamed in: its body now, the one we spawned gone");
   }
 
   // `body`, of our own world, the proxy body of another game's `car` from
@@ -2446,7 +2516,7 @@ public class TandemTraffic {
       if IsDefined(vehicle) {
         let body = vehicle.GetEntityID();
         let at = vehicle.GetWorldPosition();
-        let known = IsDefined(this.FindBody(body));
+        let known = this.Shares(vehicle, body, away);
         let remote = vehicle.IsVehicleRemoteControlled();
         // A car of our own crowd inside a higher-ranked linked player's
         // region: that game runs the street there. Ours is held back (it
@@ -2484,6 +2554,11 @@ public class TandemTraffic {
     }
     this.m_live = live;
     return heldBack;
+  }
+
+  // One of our list's: already, or our own copy of one, from now on.
+  private func Shares(vehicle: ref<VehicleObject>, body: EntityID, away: Bool) -> Bool {
+    return IsDefined(this.FindBody(body)) || !away && this.TakesOver(vehicle, body);
   }
 
   // A new one of ours is announced where we run the area; a racer of ours
@@ -2594,7 +2669,10 @@ public class TandemTraffic {
     known.turn = vehicle.GetWorldOrientation();
     ArrayPush(this.m_cars, known);
     // A placed vehicle is named by its own id: the same in every game.
-    let entity = EntityID.IsStatic(body) ? body : EntityID.FromHash(0ul);
+    // One parked, by its spot (traffic::SpotId): each world has its own
+    // copy there, known by it once this one was moved.
+    let entity = EntityID.IsStatic(body) ? body : (known.flags & 1) != 0 ? TandemTrafficRules.SpotId(at.X, at.Y, at.Z) : EntityID.FromHash(0ul);
+    known.spot = entity;
     TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags, racer);
     return known;
   }

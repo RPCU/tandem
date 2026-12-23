@@ -94,6 +94,25 @@ public abstract class VmStubsTraffic {
     return parked && !claimed && apart >= 0.0 && apart <= 2.5;
   }
 
+  // core/src/traffic_rules.cpp as is.
+  public static func TandemTrafficRules_TakesOver(mine: Bool, claimed: Bool, seated: Bool, flags: Int32, health: Float, apart: Float) -> Bool {
+    let whole = (flags & 12) == 0 && health >= 1.0;
+    return !seated && (!mine || whole) && (flags & 1) != 0 && !claimed && apart >= 0.0 && apart <= 2.5;
+  }
+
+  // core traffic::SpotId and AtSpot: here a spot is its x in whole metres.
+  public static func TandemTrafficRules_SpotId(x: Float, y: Float, z: Float) -> EntityID {
+    return EntityID.FromHash(7000000ul + Cast<Uint64>(RoundF(x)));
+  }
+
+  public static func TandemTrafficRules_AtSpot(entity: EntityID, x: Float, y: Float, z: Float) -> Bool {
+    return entity == EntityID.FromHash(7000000ul + Cast<Uint64>(RoundF(x)));
+  }
+
+  public static func TandemTrafficRules_SameSpot(a: EntityID, b: EntityID) -> Bool {
+    return EntityID.IsDefined(a) && a == b;
+  }
+
   public static func TandemTrafficRules_StreamedHeir(distances: array<Float>) -> Int32 {
     let best = -1;
     let i = 0;
@@ -1023,4 +1042,86 @@ public class VmAv extends AVObject {
   public func IsDestroyed() -> Bool {
     return false;
   }
+
+  // A partner's car: a body we spawned stands for it, asked for while ours
+  // was still out of our world. Our own copy streams in there (a quest's or a
+  // placed one the game never takes away): it is that car's body, not a
+  // second car, and nothing new is announced.
+  public static func TestOurCopyStreamsInLate() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let copy = VmScene.Car(8801ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
+    let car = VmTraffic.Car(5u, copy, 1, 1.0);
+    car.record = t"Vehicle.Test";
+    car.x = 20.0;
+    traffic.VmTestAdd(car);
+    let own = VmTraffic.World(8802ul, new Vector4(20.5, 0.0, 0.0, 1.0));
+    let other = VmTraffic.World(8803ul, new Vector4(40.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLive(own);
+    traffic.VmTestLive(other);
+    traffic.VmTestShare(system);
+    TandemVmAssert(car.body == own.GetEntityID(), "our own copy is its body now");
+    TandemVmAssert(car.own && !car.mine, "still that player's car");
+    TandemVmEqualStr(TandemVmGetStr("street"), "spawn 1 | states 1", "the other car alone announced");
+  }
+
+  // The same once that car was moved from where it was parked: known by the
+  // spot its game announced it at. One someone sits in is left alone.
+  public static func TestOurCopyOfACarMovedAway() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let copy = VmScene.Car(8811ul, t"Vehicle.Test", new Vector4(20.0, 30.0, 0.0, 1.0));
+    let car = VmTraffic.Car(5u, copy, 1, 1.0);
+    car.record = t"Vehicle.Test";
+    car.x = 20.0;
+    car.y = 30.0;
+    car.spot = TandemTrafficRules.SpotId(60.0, 0.0, 0.0);
+    car.seated = true;
+    traffic.VmTestAdd(car);
+    let own = VmTraffic.World(8812ul, new Vector4(60.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLive(own);
+    traffic.VmTestShare(system);
+    TandemVmAssert(car.body == copy.GetEntityID(), "someone sat in it: left as it is");
+    TandemVmSetStr("street", "");
+    let again = new TandemTraffic();
+    again.VmTestStart(10.0, 7u);
+    car.seated = false;
+    again.VmTestAdd(car);
+    again.VmTestLive(own);
+    again.VmTestShare(system);
+    TandemVmAssert(car.body == own.GetEntityID(), "our copy at its old spot is its body now");
+    TandemVmEqualStr(TandemVmGetStr("street"), "", "not announced as another car");
+  }
+
+  // One we run on a body we spawned (taken over from a player that left),
+  // whole: our own copy takes its place, still ours; one that is hurt keeps
+  // the body that shows it.
+  public static func TestOurCopyOfACarWeTookOver() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let copy = VmScene.Car(8821ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
+    let car = VmTraffic.Car(5u, copy, 1, 0.5);
+    car.record = t"Vehicle.Test";
+    car.mine = true;
+    traffic.VmTestAdd(car);
+    let own = VmTraffic.World(8822ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(!traffic.VmTestTakesOver(own), "a hurt one keeps its body");
+    car.health = 1.0;
+    TandemVmAssert(traffic.VmTestTakesOver(own), "a whole one takes ours");
+    TandemVmAssert(car.body == own.GetEntityID() && car.mine, "our own body, ours still");
+  }
+}
+
+@addMethod(TandemTraffic)
+public func VmTestTakesOver(vehicle: ref<VehicleObject>) -> Bool {
+  return this.TakesOver(vehicle, vehicle.GetEntityID());
 }

@@ -330,7 +330,18 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   before, OwnNear put the proxy off for good and the owner's car stood still
   here. Shared on both sides after a join, each showed twice on both screens
   (16777608 and 67109536, proof-dents 2026-12-21); pair-devices-mine checks both
-  lists for a proxy beside ours or a bodiless one beside our unshared copy. A wreck of ours
+  lists for a proxy beside ours or a bodiless one beside our unshared copy. **Our own copy that
+  streams in after** a body we spawned for that car (a partner's car shown
+  from 150 m off, ours in our world only nearer; one we took over from a
+  player that left) takes that body's place (`traffic::TakesOver`, `street:
+vehicle N …: our own copy of it streamed in`), unless someone sat in it,
+  or it is one we run and is hurt: both stood there before, in 0.4.0 too
+  (the simulated block, sim.md, 2026-12-24; scenario `pair-parked-late`). A
+  parked car is announced with its spot as its entity (`traffic::SpotId` in
+  `TrafficSpawn::entity`, 0 before; a game of 0.4.0 finds no such entity
+  and does as before): once it was driven off or rammed away, another
+  game's own copy at that spot is still known for it (`AtSpot`,
+  `SameSpot`). A wreck of ours
   goes only the population system's way (`TandemWheels.DisposeBySystem`:
   one it did not spawn stays, and no proxy comes onto it) (`entEntity.Dispose`,
   `TandemWheels.Dispose`; `TandemTraffic.Remove`; never one with a player
