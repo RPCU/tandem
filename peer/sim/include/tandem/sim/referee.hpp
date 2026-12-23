@@ -168,6 +168,7 @@ private:
     // heard of by its NpcGone (out of view before our game ever saw it)
     // has no record to compare.
     bool announced{};
+    proto::Vec3 position; // where it was announced (last said)
   };
   struct Held {
     proto::PlayerId player{};
@@ -421,6 +422,11 @@ private:
     std::uint64_t linkedUs{};
   };
   std::map<std::uint64_t, Twin> m_twins;
+  // Two living NPCs named as members of one community entry
+  // (regions::OfEntry) and announced at one post: one person twice, whoever
+  // runs each. Since when they could be seen together (0: their owners
+  // apart).
+  std::map<std::pair<proto::NpcId, proto::NpcId>, std::uint64_t> m_samePost;
   // The links, as the host's last Regions says them, and when each player
   // last came into the host's links.
   regions::Links m_regionLinks;

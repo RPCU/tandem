@@ -1,0 +1,122 @@
+// The block (docs/architecture/sim.md): the same placed people and parked
+// cars in every simulated game's world, compared body by body on every
+// screen. Each fault it was built for is played twice: with the scripts'
+// round as it was before the fix, which it must see, and as it is, which it
+// must find clean.
+
+#include "tandem/sim/block.hpp"
+
+#include <doctest/doctest.h>
+
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace tandem;
+using What = sim::BlockStep::What;
+
+namespace {
+constexpr proto::Vec3 kAtCorner{2.f, -6.f, 0.f}, kBeside{-3.f, -6.f, 0.f}, kAway{230.f, -7.f, 0.f};
+
+void Say(const sim::BlockResult &result) {
+  for (const auto &finding : result.findings)
+    MESSAGE(finding);
+  std::string counts;
+  for (const auto &[what, count] : result.counts)
+    counts += what + " " + std::to_string(count) + ", ";
+  std::cout << "block: " << counts << "longest in sight " << result.longestInSight << " s\n";
+}
+
+// One plan under the rules as they are, and under `before`.
+struct Case {
+  const char *name;
+  sim::BlockOptions options;
+  sim::BlockRules before;
+  const char *finds; // what the round before the fix must be told
+};
+} // namespace
+
+TEST_CASE("block: what each fix mended is seen before it, and gone after it") {
+  std::vector<Case> cases;
+  // #1073: three of a gang at a corner in both worlds; the guest comes from
+  // down the street, its own three announced before the two are linked.
+  cases.push_back({"three alike, one entry",
+                   {.seconds = 22.,
+                    .plan = {{3., 1, What::Walk, kAtCorner}, {3., 0, What::Walk, kBeside}},
+                    .starts = {{230.f, -7.f, 0.f}, {-190.f, -7.f, 0.f}},
+                    .drops = false},
+                   {.memberIds = false},
+                   "block: twice"});
+  // holdback-due: the guest there first, the host after.
+  cases.push_back({"the guest first, the host after",
+                   {.seconds = 26.,
+                    .plan = {{6., 0, What::Walk, kAtCorner}},
+                    .starts = {kAway, kBeside},
+                    .drops = false},
+                   {.heldVerdict = false},
+                   "block: twice"});
+  // #955: one parked car no game may remove, in both worlds.
+  cases.push_back({"one parked car in both worlds",
+                   {.seconds = 22.,
+                    .plan = {{3., 1, What::Walk, kAtCorner}, {3., 0, What::Walk, kBeside}},
+                    .starts = {{230.f, -7.f, 0.f}, {-190.f, -7.f, 0.f}},
+                    .drops = false},
+                   {.pairsCars = false},
+                   "block: car twice"});
+
+  std::vector<sim::BlockOptions> runs;
+  for (const auto &one : cases) {
+    runs.push_back(one.options);
+    runs.push_back(one.options);
+    runs.back().rules = one.before;
+  }
+  const auto results = sim::RunBlocks(runs);
+  for (std::size_t i = 0; i < cases.size(); ++i) {
+    INFO(cases[i].name);
+    Say(results[2 * i]);
+    CHECK(results[2 * i].Clean());
+    CHECK(results[2 * i + 1].Found(cases[i].finds));
+  }
+}
+
+TEST_CASE("block: the awkward moments leave one body of each on every screen") {
+  const std::vector<proto::Vec3> together{kAtCorner, kBeside};
+  std::vector<sim::BlockOptions> runs{
+      // An owner leaves its people to the other as one of them dies.
+      {.seconds = 20.,
+       .plan = {{4., 0, What::KillGiven, {}}, {4.5, 0, What::Walk, {110.f, -7.f, 0.f}}},
+       .starts = together},
+      {.seconds = 20.,
+       .plan = {{4., 1, What::KillTaken, {}}, {4.5, 0, What::Walk, {110.f, -7.f, 0.f}}},
+       .starts = together},
+      // A session left and joined again in one world.
+      {.seconds = 20.,
+       .plan = {{6., 1, What::Leave, {}}, {10., 1, What::Join, {}}},
+       .starts = together},
+      // A save loaded in the middle, the guest's, then the host's.
+      {.seconds = 22.,
+       .plan = {{5., 1, What::Load, {}}, {13., 0, What::Load, {}}},
+       .starts = together},
+      // The crate pushed as its area changes hands.
+      {.seconds = 14.,
+       .plan = {{5., 1, What::Push, {}}, {5.05, 1, What::Jump, {-190.f, -7.f, 0.f}}},
+       .starts = together},
+  };
+  for (const auto &result : sim::RunBlocks(runs)) {
+    Say(result);
+    CHECK(result.Clean());
+  }
+}
+
+TEST_CASE("block: a few seeds, two to four games") {
+  std::vector<sim::BlockOptions> runs;
+  for (std::uint64_t seed = 1; seed <= 6; ++seed)
+    runs.push_back({.games = 2 + seed % 3, .seed = seed, .seconds = 30.});
+  const auto results = sim::RunBlocks(runs);
+  for (std::size_t i = 0; i < runs.size(); ++i) {
+    INFO("seed " << runs[i].seed << ", " << runs[i].games << " games");
+    Say(results[i]);
+    CHECK(results[i].Clean());
+  }
+}

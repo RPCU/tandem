@@ -3063,6 +3063,37 @@ TEST_CASE(
   CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
 }
 
+TEST_CASE("referee: two members of one community entry at one post are one person twice") {
+  // A guest linked with the host; three alike at a corner, each named under
+  // an id of its own (regions::PlacedMember).
+  auto guest = Guest();
+  guest.Received(1, proto::Regions{.revision = 1, .pairs = {1, 1, 2, 2, 3, 3, 1, 2, 1, 3, 2, 3}},
+                 kSecond);
+  const auto placed = [&](proto::NpcId npc, std::uint64_t entity, float x, std::uint64_t atUs) {
+    guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1, .position = {x, 0.f, 0.f}}, atUs);
+    guest.Received(1, proto::NpcPlaced{.npc = npc, .entity = entity}, atUs);
+  };
+  constexpr std::uint64_t kEntry = 0xE000;
+  placed(5, kEntry, 0.f, kSecond);
+  placed(6, kEntry + 1, 1.9f, kSecond);
+  guest.Tick(9 * kSecond);
+  CHECK(Rules(guest).empty()); // side by side: two people
+  // The host's own copy streamed in again beside the one it took over, and
+  // was announced: one owner, one person, two numbers.
+  placed(7, kEntry + 2, 0.3f, 10 * kSecond);
+  guest.Tick(12 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(14 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.one-person"});
+  // Another game's, gone in time (a twin that gave way): nothing.
+  constexpr proto::NpcId kThirds = (2u << 24) | 5u;
+  placed(kThirds, kEntry + 3, 2.1f, 15 * kSecond);
+  guest.Tick(16 * kSecond);
+  guest.Received(1, proto::NpcGone{.npc = kThirds, .reason = proto::kGoneAway}, 17 * kSecond);
+  guest.Tick(25 * kSecond);
+  CHECK(Rules(guest).empty());
+}
+
 TEST_CASE("referee: levels, rules, visuals and links carry values their versions know") {
   auto host = Host();
   host.Received(2, proto::PlayerLevel{.level = 20}, kSecond);

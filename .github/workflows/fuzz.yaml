@@ -163,6 +163,30 @@ jobs:
           # of known findings).
           exit 1
 
+      # The block (sim.md): the same people and parked cars in every game's
+      # world, every screen compared body by body. The seeds side by side in
+      # one process; a failed one's plan and the command that plays it again
+      # are in the log.
+      - name: The block
+        if: ${{ !cancelled() }}
+        env:
+          PLAYERS: ${{ matrix.players }}
+          SHARD: ${{ matrix.shard }}
+          FIRST: ${{ inputs.first || '1' }}
+          NIGHTLY: ${{ github.event_name == 'schedule' }}
+        run: |
+          seconds=40; seeds=8
+          if [ "$NIGHTLY" = true ]; then
+            FIRST=$(( $(date +%-j) * 1000000 + 1 )); seconds=120
+          fi
+          first=$(( FIRST + SHARD * 1000 ))
+          echo "block seeds $first..$(( first + seeds - 1 )), $seconds s, $PLAYERS games"
+          set -o pipefail
+          build/asan/peer/tandem-peer sim-fuzz --block --players "$PLAYERS" --seeds "$seeds" \
+            --first "$first" --seconds "$seconds" 2>&1 | tee block.log || status=$?
+          grep -E 'FAILED|sim-fuzz:   |sim-fuzz: block:' block.log >>"$GITHUB_STEP_SUMMARY" || true
+          exit "${status:-0}"
+
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
