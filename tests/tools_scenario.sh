@@ -143,7 +143,7 @@ check() { # NAME WANT-REGEX... : the run's output has each
   done
   echo "ok: $name"
 }
-check passes '^  PASS \(' '^  time: before [0-9]+, reset [1-9][0-9]*, start [0-9]+, join 0, staging [0-9]+, test [1-4], end [0-9]+ s' '^== tested: [1-3] s of [0-9]+ s'
+check passes '^  PASS \(' '^  game: running this build as host' '^  time: before [0-9]+, reset [1-9][0-9]*, start [0-9]+, join 0, staging [0-9]+, test [1-4], end [0-9]+ s' '^== tested: [1-3] s of [0-9]+ s'
 echo 1 >"$box/a.falls"
 check falls-once 'not held at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  PASS \('
 echo 9 >"$box/a.falls"

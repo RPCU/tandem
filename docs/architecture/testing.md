@@ -592,6 +592,22 @@ helps:
   anything not done there is done as before in `partner_join`.
 - `task tools:test` runs these steps on folders that answer as games do.
 
+**Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
+what shellcheck does not see and a run on the game machine paid for.
+Refused in a scenario: a two-game helper
+without `# needs two games` in the file itself; no `ensure ROLE` that
+`repair` can find (`ensure_of`); the game's log read from its first line
+(`run_lines` is the whole run's, rotated files too, for what is said once a
+run); a wait of 2 s or more that does not say why no condition is waited
+for; a loop over a log's lines that holds every check (nothing to loop
+over: it passes). In the harness's scripts too: two globs in one command
+over ssh, an unquoted `$list` there (the game machine's shell is zsh: a
+glob that matches nothing cancels the command, `$list` is one word), a loop
+with no limit. `# harness: TRAP: why` on or above the line keeps one that
+is right; `tools/scenarios-traps.known` holds the older ones and only
+shrinks. `pnear` fails at once when another device of the kind stays the
+nearest.
+
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
 line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)

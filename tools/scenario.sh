@@ -161,7 +161,7 @@ game=tools/game.sh
 host=${GAME_HOST:-anya}
 # Which game: instance, dir, port, cache (the local folder of its mock
 # players' logs), scoped (stop only its own mock players).
-instance='' dir='' port='' cache='' scoped=''
+instance='' dir='' port='' cache='' scoped='' run_log=''
 where=$($game where) || exit 2
 eval "$where"
 export GAME_DIR=$dir TANDEM_PEER_OF=$instance
@@ -191,14 +191,16 @@ has() { grep -q "$@" && {
 # is held: `v record held` in an unrelated scenario (revive-peer after
 # own-hustle-home failed, instance c, 2026-12-06). Test reset reads the
 # record again (TestReset.reds), so one a load already took waits no more.
+# (find, not rm with two globs: the game machine's shell is zsh, where one
+# that matches nothing cancels the command, and no .bak left every record.)
 # The partner's only for a scenario that plays it ("# needs two games"): a
 # sweep names the partner for every scenario of ours while it runs its own
 # mock ones, and hostworld-crash-facts' record on c, left by its kill for
 # the restart to give, went with our revive-game's start on a (2026-12-22).
 fresh_vrecord() {
-  remote "rm -f '$dir/red4ext/plugins/tandem/'vrecord*.txt '$dir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
+  remote "find '$dir/red4ext/plugins/tandem' -maxdepth 1 -name 'vrecord*.txt*' -delete" || true
   if [ -z "$partner" ] || ! grep -q '^# needs two games' "$1"; then return 0; fi
-  remote "rm -f '$pdir/red4ext/plugins/tandem/'vrecord*.txt '$pdir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
+  remote "find '$pdir/red4ext/plugins/tandem' -maxdepth 1 -name 'vrecord*.txt*' -delete" || true
 }
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
@@ -301,6 +303,14 @@ mark() {
 since() {
   { mirrored "$dir/$mark_file" "$mark_line" || remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'"; } |
     { grep -av '] \[script\] test reset: ' || true; }
+}
+# run_lines [partner]: the game's whole log since it started, its rotated
+# files too, whatever the mark: only for what a game says once a run (its
+# start, a root the freeze names once). An earlier scenario's line answers.
+run_lines() {
+  local of=$dir
+  [ "${1:-}" != partner ] || of=$pdir
+  remote "$run_log cd '$of'; run_log"
 }
 synced() { mirror_sync "$dir/$mark_file"; }
 
@@ -1964,8 +1974,11 @@ partner_join() {
 # The partner follows the device ID of KIND (its `device near KIND` names
 # it): asked every 3 s, 45 s at most, its devices streaming in after a
 # teleport (none within 200 m 5 s after its V stood there, 2026-11-28).
+# (`device near` names the nearest only: another one of the kind nearer the
+# partner's V answers for ever. The same other one five times in a row: said
+# at once, with both.)
 pnear() {
-  local kind=$1 id=$2 i
+  local kind=$1 id=$2 i other='' last='' same=0
   for i in $(seq 1 15); do
     pmark
     pcmd device near "$kind"
@@ -1974,6 +1987,10 @@ pnear() {
       echo "  ok (partner): follows $kind $id"
       return 0
     fi
+    other=$(psince | sed -n "s/.*devices: nearest $kind \([0-9a-f]*\) .*/\1/p" | tail -1)
+    if [ -n "$other" ] && [ "$other" = "$last" ]; then same=$((same + 1)); else same=0; fi
+    last=$other
+    ((same < 4)) || fail "the partner's nearest $kind is $other, not $id: two of them there, its V must stand nearer to $id (pnear asks for the nearest)"
   done
   fail "the partner never followed the $kind $id (device near $kind, 45 s)"
 }
@@ -2769,7 +2786,7 @@ expect_story_lost() {
 }
 leave_checks() {
   local role ended='' lost lines='journal: restore mismatch|save: stays locked \(our story could not be put back'
-  role=$(sed -n 's/^ensure //p' "$scenario_file" | head -1)
+  role=$(ensure_of "$scenario_file")
   role=${role%% *}
   if [ -n "$partnered" ] && grep -q '^# needs two games' "$scenario_file"; then
     pmark
@@ -2841,9 +2858,23 @@ REMOTE
 # stopped, the scenario's ensure starts it again); co-op left off (coop leave) in the role this scenario runs in,
 # which ensure would not restart: hosted or joined again from the co-op
 # menu, at tandem.ini's address.
+# ensure_of FILE: its first `ensure` line's words (ROLE KEY=VALUE…), its own
+# or that of a scenario it sources; boss_fight ensures a host for the
+# scenarios that are only one. (`task scenarios:check`, trap "role":
+# none has nothing.)
+ensure_of() {
+  local found from
+  found=$(sed -nE 's/^[[:space:]]*ensure ((host|join|off)( .*)?)$/\1/p' "$1" | head -1)
+  if [ -z "$found" ]; then
+    from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+    [ -z "$from" ] || [ ! -f "$from" ] || found=$(ensure_of "$from")
+  fi
+  [ -n "$found" ] || ! grep -q '^boss_fight ' "$1" || found=host
+  echo "$found"
+}
 repair() {
   local want dead locked menu chosen started address why
-  want=$(sed -n 's/^ensure //p' "$1" | head -1)
+  want=$(ensure_of "$1")
   # As tools/game.sh ensure writes .started: golden traces add their key
   # (without it a sweep's game left solo by hostworld-leave's trip home was
   # never joined again, and hostworld-crash found its story side off,
