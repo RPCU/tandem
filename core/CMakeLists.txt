@@ -22,6 +22,7 @@ add_library(tandem_core STATIC
   src/summons.cpp
   src/landing.cpp
   src/vrecord.cpp
+  src/vrecord_writer.cpp
   src/prefabs.cpp
   src/moments.cpp
   src/exceptions.cpp

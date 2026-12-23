@@ -11,8 +11,8 @@
 
 namespace tandem::plugin {
 namespace {
-constexpr const char *kWorkNames[] = {"controller", "pose read", "pose write", "net pass",
-                                      "log write"};
+constexpr const char *kWorkNames[] = {"controller", "pose read",     "pose write",    "net pass",
+                                      "log write",  "v record text", "v record write"};
 static_assert(std::size(kWorkNames) == static_cast<std::size_t>(Work::Count));
 } // namespace
 
