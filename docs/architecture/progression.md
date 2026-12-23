@@ -639,9 +639,12 @@ and `VRecord.reds`:
    the level, each set by `AddSavedModifier` of what it lacks, tried first
    as a modifier that is not saved and saved only if it moved the read:
    one the game does not take is never saved, and a worn `Gen_Misc`
-   item's Quality refused so is set aside, not counted as left (3 at home,
-   4 at the leave, hostworld-leave 2026-12-23; what raises it to 4 in the
-   session is not known); its parts,
+   item's Quality refused so is set aside, not counted as left:
+   `Items.HolsteredFists`, whose Quality the game forces from the drawn
+   arms' at each draw (3 at home, 4 at the leave, hostworld-leave
+   2026-12-23; research `progression.md` §13.448), so nothing is lost; why
+   hostworld-leave passed before (t3-reg2) is not known, perhaps no arms
+   drawn there; its parts,
    `InstallItemPart`/`RemoveItemPart` of the item modification system), the
    loadout (`EquipRequest`/`UnequipRequest` per slot of the areas a player
    fills), the crafting specs (`AddRecipeRequest`), the garage's vehicles
