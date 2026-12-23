@@ -23,7 +23,10 @@ expect 'player [0-9]+: deleting the body' 10
 expect 'car left parked' 10
 expect "leftovers: $VEHICLE someone sat in goes once settled and out of sight" 10
 cmd leftovers
-expect 'leftovers: 1 waiting' 5
+expect 'leftovers: [1-9][0-9]* waiting' 5
+# (Its own copy, and any car with a rider the session had here besides: one
+# taken over from a partner that had left, 2026-12-23. Every one goes.)
+waiting=$(since | sed -nE 's/.*leftovers: ([0-9]+) waiting.*/\1/p' | tail -1)
 query why leftovers why
 note "before our V goes: the copy stays for: $why"
 # Our V goes 300 m off.
@@ -33,9 +36,9 @@ read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1
 far=$(awk -v x="$x" 'BEGIN { print x + 300 }')
 cmd teleport "$far $y $z"
 expect "leftovers: $VEHICLE removed out of sight, [0-9.]+ m from our V" 30
-await_value left = 0 10 leftovers
+await_value left = 0 20 leftovers
 query removed leftovers removed
-expect_value "$removed" = 1
+expect_value "$removed" = "$waiting"
 # No freeze: the game thread ticks on after the deletion.
 pause 8
 reject 'watchdog: game thread silent'
