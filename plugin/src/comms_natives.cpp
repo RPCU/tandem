@@ -257,11 +257,6 @@ struct TandemCommsRules : Red::IScriptable {
   static std::int32_t CallNotice(bool done, std::int32_t state, std::int32_t setting) {
     return comms::CallNotice(done, LinkStateOf(state), LinkSettingOf(setting));
   }
-  static std::int32_t TipStep(bool owed, bool shown, bool calm, bool pressed, float now,
-                              float since) {
-    return static_cast<std::int32_t>(comms::TipStep(owed, shown, calm, pressed, now, since));
-  }
-  static float TipReach() { return comms::kTipReach; }
   static std::int32_t NewsOf(bool inSession, std::int32_t now, std::int32_t before,
                              std::int32_t setting) {
     return static_cast<std::int32_t>(
@@ -270,6 +265,11 @@ struct TandemCommsRules : Red::IScriptable {
   static bool CallEnds(std::int32_t now, std::int32_t before, bool justCalled) {
     return comms::CallEnds(LinkStateOf(now), LinkStateOf(before), justCalled);
   }
+  static std::int32_t TipStep(bool owed, bool shown, bool calm, bool pressed, float now,
+                              float since) {
+    return static_cast<std::int32_t>(comms::TipStep(owed, shown, calm, pressed, now, since));
+  }
+  static float TipReach() { return comms::kTipReach; }
   static bool CallLapsed(std::int32_t mode, float now, float since, bool choices) {
     return comms::CallLapsed(mode, now, since, choices);
   }
@@ -301,11 +301,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsRules, "TandemCommsRules", {
   RTTI_METHOD(CallsOn);
   RTTI_METHOD(CallWhat);
   RTTI_METHOD(CallNotice);
-  RTTI_METHOD(TipStep);
-  RTTI_METHOD(TipReach);
   RTTI_METHOD(NewsOf);
   RTTI_METHOD(CallEnds);
   RTTI_METHOD(CallLapsed);
+  RTTI_METHOD(TipStep);
+  RTTI_METHOD(TipReach);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsNative, "TandemCommsNative", {

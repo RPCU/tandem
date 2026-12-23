@@ -88,13 +88,13 @@ public native class TandemCommsRules extends IScriptable {
   public static native func CallWhat(state: Int32) -> String
   // 1 Phone-Cancelled, 2 Comms-LinkSent, 0 nothing.
   public static native func CallNotice(done: Bool, state: Int32, setting: Int32) -> Int32
+  // 0 nothing, 1 gone, 2 linked, 3 broken, 4 their new request, 5 ours sent.
+  public static native func NewsOf(inSession: Bool, now: Int32, before: Int32, setting: Int32) -> Int32
+  public static native func CallEnds(now: Int32, before: Int32, justCalled: Bool) -> Bool
   // The ping key's hint, once: 0 as it is, 1 show it, 2 take it off, 3 off
   // and seen for good.
   public static native func TipStep(owed: Bool, shown: Bool, calm: Bool, pressed: Bool, now: Float, since: Float) -> Int32
   public static native func TipReach() -> Float
-  // 0 nothing, 1 gone, 2 linked, 3 broken, 4 their new request, 5 ours sent.
-  public static native func NewsOf(inSession: Bool, now: Int32, before: Int32, setting: Int32) -> Int32
-  public static native func CallEnds(now: Int32, before: Int32, justCalled: Bool) -> Bool
   // The call view's time is up (Holocall.reds modes 2 calling, 3 on the
   // call, `choices` its choices up, 4 not taken).
   public static native func CallLapsed(mode: Int32, now: Float, since: Float, choices: Bool) -> Bool

@@ -45,25 +45,6 @@ TEST_CASE("comms rules: the phone's call by the link as it stands") {
   CHECK(comms::CallNotice(true, LinkState::Linked, LinkSetting::Auto) == 0);
 }
 
-TEST_CASE("comms rules: the ping key's hint shows once, in a quiet moment") {
-  using comms::Tip;
-  using comms::TipStep;
-  // 3 s of calm, then 12 s on screen, then never again.
-  CHECK(TipStep(true, false, true, false, 12.9f, 10.f) == Tip::Keep);
-  CHECK(TipStep(true, false, true, false, 13.f, 10.f) == Tip::Show);
-  CHECK(TipStep(true, true, true, false, 24.9f, 13.f) == Tip::Keep);
-  CHECK(TipStep(true, true, true, false, 25.f, 13.f) == Tip::Seen);
-  // A fight: off, still owed.
-  CHECK(TipStep(true, true, false, false, 15.f, 13.f) == Tip::Hide);
-  CHECK(TipStep(true, false, false, false, 99.f, 10.f) == Tip::Keep);
-  // The key pressed, the hint up or not: known.
-  CHECK(TipStep(true, true, true, true, 14.f, 13.f) == Tip::Seen);
-  CHECK(TipStep(true, false, false, true, 14.f, 13.f) == Tip::Seen);
-  // Seen, or pings off: nothing, and nothing left on screen.
-  CHECK(TipStep(false, false, true, true, 99.f, 0.f) == Tip::Keep);
-  CHECK(TipStep(false, true, true, false, 99.f, 0.f) == Tip::Hide);
-}
-
 TEST_CASE("comms rules: what a link's change says, and when a call ends") {
   CHECK(comms::NewsOf(false, LinkState::Linked, LinkState::None, LinkSetting::Ask) ==
         LinkNews::Gone);
@@ -106,4 +87,23 @@ TEST_CASE("comms rules: the call view's time, by its mode") {
   CHECK(comms::CallLapsed(3, 5.f, 10.f, true));
   // Ringing (theirs) has no time of its own.
   CHECK_FALSE(comms::CallLapsed(1, 100.f, 10.f, false));
+}
+
+TEST_CASE("comms rules: the ping key's hint shows once, in a quiet moment") {
+  using comms::Tip;
+  using comms::TipStep;
+  // 3 s of calm, then 12 s on screen, then never again.
+  CHECK(TipStep(true, false, true, false, 12.9f, 10.f) == Tip::Keep);
+  CHECK(TipStep(true, false, true, false, 13.f, 10.f) == Tip::Show);
+  CHECK(TipStep(true, true, true, false, 24.9f, 13.f) == Tip::Keep);
+  CHECK(TipStep(true, true, true, false, 25.f, 13.f) == Tip::Seen);
+  // A fight: off, still owed.
+  CHECK(TipStep(true, true, false, false, 15.f, 13.f) == Tip::Hide);
+  CHECK(TipStep(true, false, false, false, 99.f, 10.f) == Tip::Keep);
+  // The key pressed, the hint up or not: known.
+  CHECK(TipStep(true, true, true, true, 14.f, 13.f) == Tip::Seen);
+  CHECK(TipStep(true, false, false, true, 14.f, 13.f) == Tip::Seen);
+  // Seen, or pings off: nothing, and nothing left on screen.
+  CHECK(TipStep(false, false, true, true, 99.f, 0.f) == Tip::Keep);
+  CHECK(TipStep(false, true, true, false, 99.f, 0.f) == Tip::Hide);
 }
