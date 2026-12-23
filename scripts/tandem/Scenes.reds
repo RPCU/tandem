@@ -369,7 +369,8 @@ public class TandemScenes {
     if !TDBID.IsValid(record) {
       return;
     }
-    let key = EntityID.ToHash(item.GetEntityID());
+    let id = item.GetEntityID();
+    let key = EntityID.ToHash(id);
     let leftHand = IsDefined(right) && !IsDefined(left);
     TandemStory.SceneProp(key, record, npc, npc == 0u ? TandemStory.You() : 0u, leftHand);
     this.HostGrip(key, holder, item, leftHand);
@@ -418,7 +419,8 @@ public class TandemScenes {
     }
     let at = item.GetWorldPosition();
     let q = item.GetWorldOrientation();
-    TandemStory.ScenePlaced(EntityID.ToHash(item.GetEntityID()), entity, item.GetCurrentAppearanceName(), at.X, at.Y, at.Z, q.i, q.j, q.k, q.r);
+    let id = item.GetEntityID();
+    TandemStory.ScenePlaced(EntityID.ToHash(id), entity, item.GetCurrentAppearanceName(), at.X, at.Y, at.Z, q.i, q.j, q.k, q.r);
   }
 
   // A line shows on our game (Dialogue.reds, UIGameData.ShowDialogLine): its
