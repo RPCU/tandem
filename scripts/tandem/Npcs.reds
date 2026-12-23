@@ -2584,6 +2584,10 @@ public class TandemNpcs {
       this.ListReport(player);
       return;
     }
+    if Equals(command, "npc hashes") {
+      this.HashProbe(player);
+      return;
+    }
     if Equals(command, "npc placed") {
       this.PlacedReport(player);
       return;
@@ -2711,6 +2715,30 @@ public class TandemNpcs {
   // their entry, hidden (a twin's, kept out) or shown. A line each:
   // `npc placed: ours|proxy|own N RECORD entry HEX member HEX at X Y Z STATE`
   // (`-` for what that kind has not; own's N is 0).
+  // (test: `npc hashes`, a probe, never merged) whether the VM hands a
+  // native's script_ref a call's result right: EntityID.ToHash given
+  // npc.GetEntityID() against the same id from a local, for the NPCs around.
+  // `npc hashes: N same, M differ`, and a line per NPC that differs.
+  private func HashProbe(player: ref<PlayerPuppet>) -> Void {
+    let around = player.GetNPCsAroundObject(150.0);
+    let same = 0;
+    let differ = 0;
+    for npc in around {
+      if IsDefined(npc) {
+        let id = npc.GetEntityID();
+        let viaLocal = EntityID.ToHash(id);
+        let viaCall = EntityID.ToHash(npc.GetEntityID());
+        if viaCall == viaLocal {
+          same += 1;
+        } else {
+          differ += 1;
+          TandemNative.Log(s"npc hashes: \(TandemNative.EntityHex(id)) via a local \(viaLocal), via a call \(viaCall)");
+        }
+      }
+    }
+    TandemNative.Log(s"npc hashes: \(same) same, \(differ) differ");
+  }
+
   private func PlacedReport(player: ref<PlayerPuppet>) -> Void {
     let ours = 0;
     for known in this.m_known {
