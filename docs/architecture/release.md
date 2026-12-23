@@ -8,15 +8,16 @@ session's checklist is [`playtest.md`](../playtest.md); each release's
 notes are `docs/release-notes/<release>.md`. This page is for whoever
 changes the code behind them, and whoever cuts a release.
 
-**State (2026-12-11):** 0.2.0 and 0.2.1 (patch 2.50) and 0.3.0 (patch
-2.51, the mods in the zip) are published (tags `0.2.0`, `0.2.1`, `0.3.0`;
+**State (2026-12-23):** 0.2.0 and 0.2.1 (patch 2.50), 0.3.0 and 0.4.0
+(patch 2.51) are published (tags `0.2.0`, `0.2.1`, `0.3.0`, `0.4.0`;
 [`0.2.0.md`](../release-notes/0.2.0.md), [`0.2.1.md`](../release-notes/0.2.1.md),
-[`0.3.0.md`](../release-notes/0.3.0.md)). 0.3.0 went out before its in-game
-pass (step 4), at the user's word (2026-12-11): the regression sweep and a
-two-player session on its zip come after. 0.4.0 (protocol 56, not
-compatible with 0.3.x: [`0.4.0.md`](../release-notes/0.4.0.md), still a
-draft) is step 1 of the [checklist](#cutting-a-release) (2026-12-21): its
-notes and number wait for the in-game pass and the user's go. The compatibility checks below are built and tested offline; the
+[`0.3.0.md`](../release-notes/0.3.0.md), [`0.4.0.md`](../release-notes/0.4.0.md)). 0.3.0 went out before its in-game
+pass (step 4), at the user's word (2026-12-11). 0.4.0 is protocol 56, not
+compatible with 0.3.x. 0.4.1 (protocol 56, plays with 0.4.0:
+[`0.4.1.md`](../release-notes/0.4.1.md), still a draft) is step 1 of the
+[checklist](#cutting-a-release): its notes wait for its fixes to pass in
+game and for the user's go; relay/ has not changed since 0.4.0, so the
+relay keeps its 0.4.0 pin (step 6 skipped). The compatibility checks below are built and tested offline; the
 list at the [end](#not-yet-verified-in-game) says what the in-game pass
 must look at.
 
