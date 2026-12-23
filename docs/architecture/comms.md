@@ -73,8 +73,9 @@ recommendation below as built, and no text chat (6).
    left of it. A team target is answered the same way. It is a receiver's
    rule on the marks as they are sent (`comms::Board`, `SameThing`: the same
    target, or places within 2 m): no message changed, a game without it
-   shows two marks. Two players who ping one thing at the same moment each
-   see the other answer. Scenarios `comms-ping-answer`, `pair-ping-answer`,
+   shows two marks. Two pings of one thing
+   within 0.4 s crossed on the way: in every game the lower player's is the
+   mark, the other's the answer (`Board::kCrossingUs`). Scenarios `comms-ping-answer`, `pair-ping-answer`,
    not run.
 4. **The shared waypoint is the map pin, or the map point a player
    tracks; with neither, its tracked objective.** Polled once a second

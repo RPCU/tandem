@@ -255,6 +255,37 @@ TEST_CASE("a ping of what another player's mark shows answers it") {
   }
 }
 
+TEST_CASE("two pings of one thing that cross: one mark and one answer, the same in every game") {
+  using Kind = comms::Change::Kind;
+  const std::uint64_t t = 100 * kSecond;
+  const proto::TargetRef npc{TargetKind::Npc, 5};
+  const auto one = MarkOf(1, 4, MarkKind::Enemy, npc), two = MarkOf(2, 9, MarkKind::Enemy, npc);
+  // Player 1's game, player 2's, and a third's, in either order.
+  for (const bool oneFirst : {true, false}) {
+    comms::Board board;
+    board.Add(oneFirst ? one : two, t);
+    const auto changes = board.Add(oneFirst ? two : one, t + 150'000);
+    CHECK(changes.back().kind == Kind::Answer);
+    CHECK(changes.back().mark.from == 1);
+    CHECK(changes.back().by == 2);
+    CHECK(board.Size() == 1);
+    // Player 2 takes theirs back: player 1's stays, alone.
+    const auto back = board.Add(MarkOf(2, 9, MarkKind::None), t + 5 * kSecond);
+    REQUIRE(back.size() == 1);
+    CHECK(back[0].kind == Kind::Answer);
+    CHECK(back[0].by == proto::kNoPlayer);
+    CHECK(board.Size() == 1);
+  }
+  // A real answer, a look later: the lower player answers the higher one.
+  comms::Board board;
+  board.Add(two, t);
+  const auto changes = board.Add(one, t + kSecond);
+  REQUIRE(changes.size() == 1);
+  CHECK(changes[0].kind == Kind::Answer);
+  CHECK(changes[0].mark.from == 2);
+  CHECK(changes[0].by == 1);
+}
+
 TEST_CASE(
     "two games, one without answers: the same marks cross, each press still ends as pressed") {
   // The game without them shows what it hears as before: a mark per ping.
