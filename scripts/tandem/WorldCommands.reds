@@ -25,7 +25,45 @@ public abstract class TandemWorldCommands {
         held += s" \(IsDefined(item) ? TandemNames.Of(record) : "nothing")";
       }
     }
-    TandemNative.Log(s"npc hostile weapons: \(standing) of \(ArraySize(system.m_testNpcs)) standing, holding:\(held)");
+    // The gun each target's TargetShootComponent last took (vanilla's
+    // HandleBeingShot on V, ours too on a puppet: TandemShouldHitAsPlayer):
+    // read as its id, no reference taken.
+    let player = GetPlayer(system.GetGameInstance());
+    let shot = IsDefined(player.GetTargetShootComponent()) ? TandemNames.Of(player.GetTargetShootComponent().TandemLastShotWeapon()) : "no component";
+    let shots = s"; our V last shot with \(shot)";
+    for puppet in system.m_puppets {
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+      if IsDefined(body) && IsDefined(body.GetTargetShootComponent()) {
+        shots += s"; player \(puppet.player)'s puppet last shot with \(TandemNames.Of(body.GetTargetShootComponent().TandemLastShotWeapon()))";
+      }
+    }
+    TandemNative.Log(s"npc hostile weapons: \(standing) of \(ArraySize(system.m_testNpcs)) standing, holding:\(held)\(shots)");
+  }
+
+  // (test, record-drain) "npc hostile arm [RECORD …]": each standing test
+  // NPC in turn given one of the guns (without RECORDs: Pulsar Neon,
+  // Saratoga, Lexington, Ajax) in its right hand, each watched: gangers
+  // firing different guns at one target rewrite its TargetShootComponent's
+  // record (the host crash of 2026-12-23: research re.md §13.406).
+  // script logic: (test) a test command's loop, no rule of play
+  private static func HostileArm(system: ref<TandemSystem>, asked: String) -> Void {
+    let names = StrLen(asked) > 0 ? StrSplit(asked, " ") : ["Items.Preset_Pulsar_Neon", "Items.Preset_Saratoga_Default", "Items.Preset_Lexington_Default", "Items.Preset_Ajax_Default"];
+    let armed = 0;
+    let standing = 0;
+    let given = "";
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+      if IsDefined(npc) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
+        let gun = TDBID.Create(names[standing % ArraySize(names)]);
+        TandemNative.WatchRecord(gun);
+        if TandemWeapons.Hold(npc, t"AttachmentSlots.WeaponRight", gun) {
+          armed += 1;
+        }
+        given += s" \(TandemNames.Of(gun))";
+        standing += 1;
+      }
+    }
+    TandemNative.Log(s"npc hostile arm: \(armed) of \(standing) standing given:\(given)");
   }
 
   // (test, record-drain) "npc hostile kill [N]": N standing test NPCs (all
@@ -257,6 +295,9 @@ public abstract class TandemWorldCommands {
       // each one's right hand, each watched by the record watch (a test
       // game's TweakDB counts, engine/record_watch.hpp).
       TandemWorldCommands.HostileWeapons(system);
+    } else if StrBeginsWith(command, "npc hostile arm") {
+      // (test, record-drain) "npc hostile arm [RECORD …]": different guns.
+      TandemWorldCommands.HostileArm(system, StrLen(command) > 16 ? StrAfterFirst(command, "arm ") : "");
     } else if StrBeginsWith(command, "npc hostile kill") {
       // (test, record-drain) "npc hostile kill [N]": guns dropped by deaths.
       TandemWorldCommands.HostileKill(system, StrLen(command) > 17 ? StringToInt(StrAfterFirst(command, "kill "), 0) : 0);
@@ -510,4 +551,11 @@ public abstract class TandemWorldCommands {
     }
     return true;
   }
+}
+
+// (test, record-drain) the gun this target's component last took a shot
+// of: its id, read without taking a reference to its record.
+@addMethod(TargetShootComponent)
+public final func TandemLastShotWeapon() -> TweakDBID {
+  return this.m_weaponTDBID;
 }

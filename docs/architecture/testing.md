@@ -693,16 +693,21 @@ keeps their handles, never copied. TweakDB holds each record for the whole game:
 that sinks is a reference released that was never taken (the crash of
 2026-12-23, research re.md §13.406). A record left with none logs a
 warning (`… no strong reference left (destroyed)`). `record-drain` reads it
-for twenty minutes of cycles, hosted then with no session (`npc hostile`
-works solo for it): four gangers spawned, firing, killed (`npc hostile
-kill`: their guns dropped) and deleted, the count between cycles fitted
-per spawn, death and ganger-minute of fire. Two results:
-`record-drain counts:` (ours, the game's own, naming the cycle kind that
-fell most; no fall; or not decided: a
-watched record with fewer than 30 readings in a run, never a pass) and
-`record-drain crash:`; a clean run does not show the crash gone. A crash
-leaves the counts so far (`run-LABEL.txt`) and the game's minidump
-(`reportqueue/`) in its evidence. Run it by `tools/sweep.sh --timeout 4500 record-drain`.
+through the evening's fight in three parts of fifteen minutes: four
+gangers with four different guns (`npc hostile arm`) firing at one target,
+our V hosted, the mock guest's puppet (`npc hostile puppets`), our V with
+no session (`npc hostile` works solo for it); spawned, killed (`npc hostile
+kill`: their guns dropped) and deleted cycle after cycle. Between cycles,
+every gun's count and their sum (a race: one falls as another rises; an
+over-release: the sum falls), fitted per spawn, death and ganger-minute of
+fire, the cycle kind that moved most named. `npc hostile weapons` also
+names the gun each target's TargetShootComponent last took. Two results:
+`record-drain counts:` (ours, the game's own, no fall, or not decided: a
+watched record with fewer than 30 readings, one gun only, or the target's
+gun never seen to change; never a pass) and `record-drain crash:`; a clean
+run does not show the crash gone. A crash leaves the counts so far
+(`run-LABEL.txt`) and the game's minidump (`reportqueue/`) in its
+evidence. Run it by `tools/sweep.sh --timeout 4500 record-drain`.
 
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
