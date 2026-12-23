@@ -3344,8 +3344,7 @@ void Referee::Note(const p::Message &message, bool sent) {
           // one owner; of two, only while they are apart (Tick: twins).
           const auto [it, fresh] = m_placed.try_emplace(m.entity, m.npc);
           if (!fresh && it->second != m.npc) {
-            const auto other = m_npcs.find(it->second);
-            if (other != m_npcs.end() && other->second.live) {
+            if (Shared(it->second)) {
               if (OwnerOf(it->second) == OwnerOf(m.npc))
                 Add("ids.reused", std::format("placed entity {:#x} is npc {} and npc {} at once",
                                               m.entity, it->second, m.npc));
@@ -3368,7 +3367,7 @@ void Referee::Note(const p::Message &message, bool sent) {
                ++near) {
             const auto other = m_npcs.find(near->second);
             if (near->first != m.entity && near->second != m.npc && named != m_npcs.end() &&
-                other != m_npcs.end() && other->second.live && named->second.live &&
+                Shared(near->second) && named->second.live &&
                 regions::Distance(other->second.position, named->second.position) < kSamePost)
               m_samePost.try_emplace(std::minmax(near->second, m.npc), 0);
           }
@@ -3384,6 +3383,12 @@ void Referee::Note(const p::Message &message, bool sent) {
         }
       },
       message);
+}
+
+bool Referee::Shared(p::NpcId npc) const {
+  const auto known = m_npcs.find(npc);
+  return known != m_npcs.end() && known->second.live &&
+         (!m_endpoint || m_endpoint->SharedNpcs().contains(npc));
 }
 
 void Referee::Tick(std::uint64_t nowUs) {
@@ -3465,8 +3470,7 @@ void Referee::Tick(std::uint64_t nowUs) {
   // way once their owners are linked (regions.md, section 3).
   for (auto it = m_twins.begin(); it != m_twins.end();) {
     auto &twin = it->second;
-    const auto a = m_npcs.find(twin.a), b = m_npcs.find(twin.b);
-    if (a == m_npcs.end() || b == m_npcs.end() || !a->second.live || !b->second.live) {
+    if (!Shared(twin.a) || !Shared(twin.b)) {
       it = m_twins.erase(it);
       continue;
     }
@@ -3493,8 +3497,7 @@ void Referee::Tick(std::uint64_t nowUs) {
   // screens: their owners linked, or one owner running both.
   std::erase_if(m_samePost, [&](auto &post) {
     const auto &[first, second] = post.first;
-    const auto a = m_npcs.find(first), b = m_npcs.find(second);
-    if (a == m_npcs.end() || b == m_npcs.end() || !a->second.live || !b->second.live)
+    if (!Shared(first) || !Shared(second))
       return true;
     const auto ownerA = OwnerOf(first), ownerB = OwnerOf(second);
     if (ownerA != ownerB && !m_regionLinks.Linked(ownerA, ownerB)) {

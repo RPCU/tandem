@@ -57,6 +57,29 @@ struct BlockRules {
   // A car of ours that became the pair's body keeps none (#1100); off: its
   // body is left over, and removed under the pair's proxy.
   bool pairKeepsNoBody{true};
+  // Our copy of a placed person is held back one for one against who stands
+  // in for it: a proxy, or one we took over from another game; one nobody
+  // stands in for is ours to share after a wait, covered or not, and one
+  // held back comes back once its stand-in went. Off: any proxy of its entry
+  // holds back every copy of ours, a region over it does alone, one we took
+  // over does not, and none held back returns before it streams in again.
+  bool standIns{true};
+  // A proxy that comes by our own check (put off while far, or missing
+  // after a load) has its twin among ours give way too; off: only one that
+  // comes by its owner's word.
+  bool lateTwin{true};
+  // One handed to us before we showed it, refused, is not spawned by the
+  // announcement still in our queue; off: it stands there until the checks.
+  bool refusedStays{true};
+  // Each game names an entry's people under member ids of its own share;
+  // off: two games may give two people one id.
+  bool ownShare{true};
+  // A body lying here counts for its death; off: the ledger keeps one of
+  // the living out for it.
+  bool corpseCounts{true};
+  // A parked car of ours that streams in where another game's copy stands
+  // becomes its body; off: both stand there.
+  bool lateCar{true};
 };
 
 // What a game's V, or its game, does at a moment of the run.
@@ -101,7 +124,10 @@ struct BlockResult {
   // "block: ..." (a body twice, missing, on one screen only) and "referee:".
   std::vector<std::string> findings;
   std::map<std::string, std::uint32_t> counts; // what happened (hand-overs, twins...)
-  double longestInSight{};                     // the longest wait of a twin before its V's eyes (s)
+  // Seconds, over every screen and person: one twice, one missing (all of
+  // it, the first moments too), a parked car twice or missing.
+  double doubled{}, missing{}, cars{};
+  double longestInSight{}; // the longest wait of a twin before its V's eyes (s)
   bool Clean() const { return joined && violations == 0 && findings.empty(); }
   bool Found(std::string_view text) const {
     for (const auto &finding : findings)

@@ -111,6 +111,10 @@ inline constexpr std::uint64_t kEntryMembers = 64;
 inline constexpr bool OfEntry(std::uint64_t member, std::uint64_t entry) {
   return entry != 0 && member != 0 && member - entry < kEntryMembers;
 }
+// Two member ids of one entry, whichever members.
+inline constexpr bool SameEntry(std::uint64_t a, std::uint64_t b) {
+  return OfEntry(a, b) || OfEntry(b, a);
+}
 // The member id a new NPC of ours is named under: the first index free.
 // `ours`: the members our game holds (PlacedHolder's: run or announced by
 // it) and the session's dead, never free. `theirs`: the members other

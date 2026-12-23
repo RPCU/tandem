@@ -221,6 +221,9 @@ private:
   proto::PlayerId OwnerOf(proto::NpcId npc) const;
   proto::PlayerId CarOwnerOf(proto::TrafficId car) const;
   void Moved(proto::PlayerId subject);
+  // Alive in the session now. A host alone tells nobody its NPCs' ends: its
+  // own endpoint, watched, knows them.
+  bool Shared(proto::NpcId npc) const;
 
   bool m_host{};
   Options m_options;
