@@ -3,6 +3,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 
 using namespace tandem;
@@ -13,25 +15,117 @@ proto::VehicleState At(std::uint32_t seq, std::uint64_t timeUs, float x, float v
 }
 } // namespace
 
-TEST_CASE("a car is drawn between its states, then along its velocity, then held") {
-  sync::VehicleTrack track;
+TEST_CASE("a car is drawn between its states, then on for a usual gap, then easing down") {
+  using Track = sync::VehicleTrack;
+  Track track;
   CHECK_FALSE(track.At(0).valid);
   track.Push(At(1, 1'000'000, 0.f, 10.f));
   track.Push(At(2, 1'100'000, 1.f, 10.f));
   track.Push(At(1, 1'000'000, 0.f)); // late: dropped
-
-  auto view = track.At(1'050'000);
+  // Drawn frame by frame (10 ms): the copy moves on from the last frame.
+  sync::VehicleView view;
+  std::uint64_t next = 1'000'000;
+  const auto drawTo = [&](std::uint64_t untilUs) {
+    for (; next <= untilUs; next += 10'000)
+      view = track.At(next);
+  };
+  drawTo(1'050'000);
   REQUIRE(view.valid);
   CHECK(view.position.x == doctest::Approx(0.5f));
   CHECK_FALSE(view.extrapolated);
 
-  view = track.At(1'300'000); // 200 ms past the newest, at 10 m/s
+  // The usual gap (one of 100 ms measured), on at 10 m/s for 1.5 of it.
+  const float gap = Track::kFirstGapS + 0.2f * (0.1f - Track::kFirstGapS);
+  const float carry = Track::kCarryGaps * gap;
+  drawTo(1'160'000); // 60 ms past the newest: on at its speed
   CHECK(view.extrapolated);
-  CHECK(view.position.x == doctest::Approx(3.f));
+  CHECK(view.position.x == doctest::Approx(1.6f).epsilon(0.002));
+  CHECK(view.velocity.x == doctest::Approx(10.f).epsilon(0.002));
 
-  view = track.At(5'000'000); // long gone: held 500 ms ahead
-  CHECK(view.position.x == doctest::Approx(6.f));
-  CHECK(view.velocity.x == 0.f);
+  drawTo(1'300'000); // 200 ms past: easing down since `carry`
+  const float easing = 0.2f - carry;
+  CHECK(view.position.x ==
+        doctest::Approx(1.f + 10.f * 0.2f - 0.5f * Track::kEaseAccel * easing * easing)
+            .epsilon(0.01));
+  CHECK(view.velocity.x == doctest::Approx(10.f - Track::kEaseAccel * easing).epsilon(0.01));
+
+  drawTo(4'000'000); // long gone: it stands, where easing down took it
+  CHECK(view.position.x ==
+        doctest::Approx(1.f + 10.f * carry + 100.f / (2.f * Track::kEaseAccel)).epsilon(0.01));
+  CHECK(view.velocity.x == doctest::Approx(0.f));
+}
+
+TEST_CASE("a copy follows a correction at under 1 g, and is put back only metres apart") {
+  using Track = sync::VehicleTrack;
+  Track track;
+  // 15 m/s, states every 33 ms; then 500 ms of the car standing still (the
+  // driver's game frozen, its clock running), then on at 15 m/s.
+  std::uint32_t seq = 0;
+  float x = 0.f;
+  std::uint64_t t = 1'000'000;
+  const auto send = [&](float speed, std::uint64_t step) {
+    track.Push(At(++seq, t, x, 15.f));
+    x += speed * static_cast<float>(step) / 1e6f;
+    t += step;
+  };
+  for (int i = 0; i < 30; ++i)
+    send(15.f, 33'000);
+  send(0.f, 500'000); // frozen
+  for (int i = 0; i < 90; ++i)
+    send(15.f, 33'000);
+  float lastV = 15.f, worst = 0.f, farthest = 0.f;
+  bool first = true;
+  for (std::uint64_t us = 1'200'000; us < t - 100'000; us += 16'000) {
+    const auto view = track.At(us);
+    REQUIRE(view.valid);
+    if (!first)
+      worst = std::max(worst, std::abs(view.velocity.x - lastV) / 0.016f);
+    first = false;
+    lastV = view.velocity.x;
+    farthest = std::max(farthest, std::abs(view.position.x - track.ReferenceAt(us).position.x));
+  }
+  CHECK(worst < Track::kCorrectAccel + 0.5f); // no jolt: under 1 g
+  CHECK(farthest > 1.f);                      // eased, not put back
+  CHECK(farthest < Track::kSnapM);
+  // Metres apart (a teleport): put there.
+  track.Push(At(++seq, t, x + 100.f, 15.f));
+  track.Push(At(++seq, t + 33'000, x + 100.5f, 15.f));
+  const auto view = track.At(t + 20'000);
+  CHECK(view.position.x == doctest::Approx(track.ReferenceAt(t + 20'000).position.x));
+}
+
+TEST_CASE("a copy moves no faster than our world: a short world step, a world paused") {
+  using Track = sync::VehicleTrack;
+  Track track;
+  // 15 m/s, states every 33 ms, drawn every 16 ms.
+  std::uint64_t t = 1'000'000;
+  for (std::uint32_t seq = 1; seq <= 150; ++seq, t += 33'000)
+    track.Push(At(seq, t, 15.f * static_cast<float>(t - 1'000'000) / 1e6f, 15.f));
+  std::uint64_t us = 1'100'000;
+  for (; us < 1'500'000; us += 16'000)
+    track.At(us);
+  // A frame 377 ms long in real time whose world moved 33 ms: the copy goes
+  // 33 ms on at 15 m/s, not the 0.1 s a frame may move, nor 377 ms.
+  const float before = track.At(us).position.x;
+  us += 377'000;
+  const auto hitch = track.At(us, 0.033f);
+  CHECK(hitch.position.x - before == doctest::Approx(15.f * 0.033f).epsilon(0.05));
+  CHECK(hitch.velocity.x == doctest::Approx(15.f).epsilon(0.02)); // no change of speed
+  // Paused (a world step of 0): it stays.
+  us += 16'000;
+  const auto paused = track.At(us, 0.f);
+  CHECK(paused.position.x == hitch.position.x);
+  // Then it catches up on the states at under 1 g, forward.
+  float lastV = paused.velocity.x, worst = 0.f;
+  for (us += 16'000; us < t - 100'000; us += 16'000) {
+    const auto view = track.At(us, 0.016f);
+    worst = std::max(worst, std::abs(view.velocity.x - lastV) / 0.016f);
+    CHECK(view.velocity.x > 13.f); // caught up going on, never held back
+    lastV = view.velocity.x;
+  }
+  CHECK(worst < Track::kCorrectAccel + 0.5f);
+  CHECK(track.At(us, 0.016f).position.x ==
+        doctest::Approx(track.ReferenceAt(us).position.x).epsilon(0.001));
 }
 
 TEST_CASE("a state no car can be in is dropped: not finite, or beyond any world") {
@@ -55,7 +149,11 @@ TEST_CASE("a state no car can be in is dropped: not finite, or beyond any world"
   const auto view = track.At(1'200'000);
   REQUIRE(view.valid);
   CHECK(view.extrapolated);
-  CHECK(view.position.x == doctest::Approx(3.f));
+  // 200 ms past it: on for 1.5 usual gaps, then easing down.
+  using Track = sync::VehicleTrack;
+  const float carry = Track::kCarryGaps * Track::kFirstGapS, easing = 0.2f - carry;
+  CHECK(view.position.x ==
+        doctest::Approx(1.f + 10.f * 0.2f - 0.5f * Track::kEaseAccel * easing * easing));
 }
 
 TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames") {

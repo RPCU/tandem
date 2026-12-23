@@ -17,6 +17,165 @@ proto::Vec3 Along(const proto::VehicleState &last, std::uint64_t renderUs) {
   return {last.position.x + last.velocity.x * dt, last.position.y + last.velocity.y * dt,
           last.position.z + last.velocity.z * dt};
 }
+float Dot(const proto::Quat &a, const proto::Quat &b) {
+  return a.i * b.i + a.j * b.j + a.k * b.k + a.r * b.r;
+}
+// `q` or its negative, whichever is on `near`'s side (the same rotation).
+proto::Quat Near(const proto::Quat &q, const proto::Quat &near) {
+  return Dot(q, near) < 0.f ? proto::Quat{-q.i, -q.j, -q.k, -q.r} : q;
+}
+// Per second, from `from` to `to` over `seconds`, component by component.
+proto::Quat Slope(const proto::Quat &from, const proto::Quat &to, float seconds) {
+  return {(to.i - from.i) / seconds, (to.j - from.j) / seconds, (to.k - from.k) / seconds,
+          (to.r - from.r) / seconds};
+}
+float Seconds(std::uint64_t fromUs, std::uint64_t toUs) {
+  return toUs > fromUs ? static_cast<float>(toUs - fromUs) / 1e6f : 0.f;
+}
+
+// The orientation between states i - 1 and i at `t` (0..1): a cubic through
+// both (Hermite on the quaternion's components, normalised), each end's
+// slope from the state before it to the state after it (Catmull-Rom, by
+// their times), so the turning speed runs on through each state. The slerp
+// it replaces stepped there: on a curve, over a crest, and at every state
+// whose stamp was a little off, the passenger's whole view jerked. Without
+// a neighbour (the newest state), that end's slope is the segment's own; a
+// neighbour too far or turned too much is none. A segment itself too long
+// or turned too much: the slerp.
+proto::Quat Turning(const std::deque<proto::VehicleState> &samples, std::size_t i, float t) {
+  const auto &a = samples[i - 1];
+  const auto &b = samples[i];
+  const float span = Seconds(a.timeUs, b.timeUs);
+  if (span <= 0.f || span >= VehicleTrack::kCubicSpanS ||
+      pose::Angle(a.orientation, b.orientation) > VehicleTrack::kCubicTurnRad)
+    return pose::Slerp(a.orientation, b.orientation, t);
+  const auto qa = a.orientation;
+  const auto qb = Near(b.orientation, qa);
+  const auto chord = Slope(qa, qb, span);
+  const auto usable = [](const proto::VehicleState &x, const proto::VehicleState &y) {
+    const float gap = Seconds(x.timeUs, y.timeUs);
+    return gap > 0.f && gap < VehicleTrack::kCubicSpanS &&
+           pose::Angle(x.orientation, y.orientation) <= VehicleTrack::kCubicTurnRad;
+  };
+  auto slopeA = chord, slopeB = chord;
+  if (i >= 2 && usable(samples[i - 2], a))
+    slopeA =
+        Slope(Near(samples[i - 2].orientation, qa), qb, Seconds(samples[i - 2].timeUs, b.timeUs));
+  if (i + 1 < samples.size() && usable(b, samples[i + 1]))
+    slopeB =
+        Slope(qa, Near(samples[i + 1].orientation, qb), Seconds(a.timeUs, samples[i + 1].timeUs));
+  const float t2 = t * t, t3 = t2 * t;
+  const float h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2,
+              h11 = t3 - t2;
+  const auto axis = [&](float pa, float ma, float pb, float mb) {
+    return h00 * pa + h10 * span * ma + h01 * pb + h11 * span * mb;
+  };
+  return pose::Normalized(
+      {axis(qa.i, slopeA.i, qb.i, slopeB.i), axis(qa.j, slopeA.j, qb.j, slopeB.j),
+       axis(qa.k, slopeA.k, qb.k, slopeB.k), axis(qa.r, slopeA.r, qb.r, slopeB.r)});
+}
+
+proto::Vec3 Scaled(const proto::Vec3 &v, float s) { return {v.x * s, v.y * s, v.z * s}; }
+proto::Vec3 Plus(const proto::Vec3 &a, const proto::Vec3 &b) {
+  return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+proto::Vec3 Minus(const proto::Vec3 &a, const proto::Vec3 &b) {
+  return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+float DotV(const proto::Vec3 &a, const proto::Vec3 &b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+proto::Vec3 Capped(const proto::Vec3 &v, float most) {
+  const float length = Length(v);
+  return length > most ? Scaled(v, most / length) : v;
+}
+
+// The pace a correction of `offset` wants (toward nothing): about
+// kSettleSeconds' worth, no faster than `most` nor than it can stop from at
+// `accel`.
+proto::Vec3 Wanted(const proto::Vec3 &offset, float most, float accel) {
+  const float length = Length(offset);
+  if (length <= 0.f)
+    return {};
+  const float speed = std::min(
+      {most, length / VehicleTrack::kSettleSeconds, 0.7f * std::sqrt(2.f * accel * length)});
+  return Scaled(offset, -speed / length);
+}
+
+// A rotation as its vector (axis times angle, radians, the short way), and
+// back.
+proto::Vec3 RotationVector(const proto::Quat &qIn) {
+  auto q = pose::Normalized(qIn);
+  if (q.r < 0.f)
+    q = {-q.i, -q.j, -q.k, -q.r};
+  const float s = std::sqrt(q.i * q.i + q.j * q.j + q.k * q.k);
+  if (s < 1e-7f)
+    return {2.f * q.i, 2.f * q.j, 2.f * q.k};
+  const float angle = 2.f * std::atan2(s, q.r);
+  return Scaled({q.i, q.j, q.k}, angle / s);
+}
+proto::Quat FromRotationVector(const proto::Vec3 &v) {
+  const float angle = Length(v);
+  if (angle < 1e-7f)
+    return pose::Normalized({v.x / 2.f, v.y / 2.f, v.z / 2.f, 1.f});
+  const float s = std::sin(angle / 2.f) / angle;
+  return {v.x * s, v.y * s, v.z * s, std::cos(angle / 2.f)};
+}
+// The turn from `from` to `to` a second over `seconds` (world axes).
+proto::Vec3 Spin(const proto::Quat &from, const proto::Quat &to, float seconds) {
+  return seconds > 0.f
+             ? Scaled(RotationVector(pose::Multiply(to, pose::Conjugate(from))), 1.f / seconds)
+             : proto::Vec3{};
+}
+// `q` turned on by `spin` for `seconds`.
+proto::Quat Spun(const proto::Quat &q, const proto::Vec3 &spin, float seconds) {
+  return pose::Normalized(pose::Multiply(FromRotationVector(Scaled(spin, seconds)), q));
+}
+proto::Vec3 Rotate(const proto::Quat &q, const proto::Vec3 &v) {
+  const auto p =
+      pose::Multiply(pose::Multiply(q, proto::Quat{v.x, v.y, v.z, 0.f}), pose::Conjugate(q));
+  return {p.i, p.j, p.k};
+}
+
+// Between states a and b at `t` (0..1), `span` seconds apart: a cubic
+// through both with their velocities (Hermite), so a car turning or braking
+// follows its curve, its velocity the cubic's own; when the velocities
+// disagree with the motion (a teleport, a crash, a hitch that froze the
+// car while the clock ran), the chord.
+void Between(const proto::VehicleState &a, const proto::VehicleState &b, float t, float span,
+             proto::Vec3 &position, proto::Vec3 &velocity, bool blendVelocity) {
+  const auto lerp = [t](const proto::Vec3 &x, const proto::Vec3 &y) {
+    return proto::Vec3{x.x + (y.x - x.x) * t, x.y + (y.y - x.y) * t, x.z + (y.z - x.z) * t};
+  };
+  const auto chord = Scaled(Minus(b.position, a.position), 1.f / span);
+  const auto off = [&](const proto::Vec3 &v) { return Length(Minus(v, chord)); };
+  const float allowed = 0.5f * Length(chord) + 2.f;
+  if (span < 0.3f && off(a.velocity) < allowed && off(b.velocity) < allowed) {
+    const float t2 = t * t, t3 = t2 * t;
+    const float h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2,
+                h11 = t3 - t2;
+    const auto axis = [&](float pa, float va, float pb, float vb) {
+      return h00 * pa + h10 * span * va + h01 * pb + h11 * span * vb;
+    };
+    position = {axis(a.position.x, a.velocity.x, b.position.x, b.velocity.x),
+                axis(a.position.y, a.velocity.y, b.position.y, b.velocity.y),
+                axis(a.position.z, a.velocity.z, b.position.z, b.velocity.z)};
+    // Its velocity the cubic's own (its derivative), not the states'
+    // blended: over a long segment the two differ by half a metre a second.
+    const float d00 = 6 * t2 - 6 * t, d10 = 3 * t2 - 4 * t + 1, d01 = -6 * t2 + 6 * t,
+                d11 = 3 * t2 - 2 * t;
+    const auto rate = [&](float pa, float va, float pb, float vb) {
+      return (d00 * pa + d01 * pb) / span + d10 * va + d11 * vb;
+    };
+    velocity = blendVelocity
+                   ? lerp(a.velocity, b.velocity)
+                   : proto::Vec3{rate(a.position.x, a.velocity.x, b.position.x, b.velocity.x),
+                                 rate(a.position.y, a.velocity.y, b.position.y, b.velocity.y),
+                                 rate(a.position.z, a.velocity.z, b.position.z, b.velocity.z)};
+  } else {
+    position = lerp(a.position, b.position);
+    velocity = blendVelocity ? lerp(a.velocity, b.velocity) : chord;
+  }
+}
+
 bool Finite(const proto::Vec3 &v) {
   return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
@@ -31,6 +190,23 @@ bool Sane(const proto::VehicleState &state) {
          std::abs(at.y) < kWorld && std::abs(at.z) < kWorld && std::isfinite(turn.i) &&
          std::isfinite(turn.j) && std::isfinite(turn.k) && std::isfinite(turn.r);
 }
+
+// The turning a state carries on with: from the state before it, when near
+// enough and turned little enough (else none).
+proto::Vec3 TurningOf(const std::deque<proto::VehicleState> &samples) {
+  if (samples.size() < 2)
+    return {};
+  const auto &before = samples[samples.size() - 2];
+  const auto &last = samples.back();
+  const float gap = Seconds(before.timeUs, last.timeUs);
+  if (gap <= 0.f || gap >= VehicleTrack::kCubicSpanS ||
+      pose::Angle(before.orientation, last.orientation) > VehicleTrack::kCubicTurnRad)
+    return {};
+  return Spin(before.orientation, last.orientation, gap);
+}
+
+constexpr std::uint64_t kSpinProbeUs = 1'000; // the reference's turning, read over this
+constexpr float kTurningSpeed = 0.5f;         // m/s: slower, a car's path no longer turns with it
 } // namespace
 
 void VehicleTrack::Push(const proto::VehicleState &state) {
@@ -44,12 +220,178 @@ void VehicleTrack::Push(const proto::VehicleState &state) {
   m_haveSeq = true;
   if (!m_samples.empty() && state.timeUs <= m_samples.back().timeUs)
     m_samples.clear(); // the driver's clock jumped: start over
+  if (!m_samples.empty()) {
+    // The usual gap between states, a long one (a hitch, a loss) aside.
+    const float gap = Seconds(m_samples.back().timeUs, state.timeUs);
+    if (gap < 0.2f)
+      m_gapS += 0.2f * (std::clamp(gap, 0.016f, 0.1f) - m_gapS);
+  }
   m_samples.push_back(state);
   while (m_samples.size() > kMaxSamples)
     m_samples.pop_front();
 }
 
-VehicleView VehicleTrack::At(std::uint64_t renderUs) {
+VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const {
+  Reference ref;
+  if (m_samples.empty())
+    return ref;
+  const auto &first = m_samples.front();
+  if (renderUs <= first.timeUs) {
+    ref.position = first.position;
+    ref.velocity = first.velocity;
+    ref.orientation = first.orientation;
+    return ref;
+  }
+  for (std::size_t i = 1; i < m_samples.size(); ++i) {
+    const auto &b = m_samples[i];
+    if (renderUs > b.timeUs)
+      continue;
+    const auto &a = m_samples[i - 1];
+    const float span = Seconds(a.timeUs, b.timeUs);
+    const float t =
+        static_cast<float>(renderUs - a.timeUs) / static_cast<float>(b.timeUs - a.timeUs);
+    Between(a, b, t, span, ref.position, ref.velocity, false);
+    ref.orientation = Turning(m_samples, i, t);
+    ref.change = Length(Minus(b.velocity, a.velocity));
+    ref.accel = ref.change / span;
+    return ref;
+  }
+  // Past the newest state: on at its speed for a usual gap's while, then
+  // easing down until it stands; its path turning with it, as it turned.
+  const auto &last = m_samples.back();
+  ref.extrapolated = true;
+  ref.fromSeq = last.seq;
+  const float ahead = Seconds(last.timeUs, renderUs);
+  const float carry = kCarryGaps * m_gapS;
+  const float s0 = Length(last.velocity);
+  if (m_samples.size() >= 2) {
+    // What its velocity did since the state before (a wall: a stop).
+    const auto &before = m_samples[m_samples.size() - 2];
+    ref.change = Length(Minus(last.velocity, before.velocity));
+    ref.accel = ref.change / Seconds(before.timeUs, last.timeUs);
+  }
+  float travelled = s0 * ahead, speed = s0;
+  if (ahead > carry) {
+    const float easing = ahead - carry, stop = s0 / kEaseAccel;
+    travelled = easing < stop ? s0 * carry + s0 * easing - 0.5f * kEaseAccel * easing * easing
+                              : s0 * carry + s0 * stop / 2.f;
+    speed = easing < stop ? s0 - kEaseAccel * easing : 0.f;
+  }
+  const auto spin = TurningOf(m_samples);
+  const bool turnsAlong = s0 > kTurningSpeed;
+  ref.orientation =
+      Spun(last.orientation, spin, turnsAlong ? travelled / s0 : std::min(ahead, carry));
+  ref.position = last.position;
+  if (turnsAlong) {
+    const auto unit = Scaled(last.velocity, 1.f / s0);
+    const int pieces = std::clamp(static_cast<int>(travelled / 0.5f) + 1, 1, 64);
+    const float piece = travelled / static_cast<float>(pieces);
+    for (int k = 0; k < pieces; ++k) {
+      const auto turned =
+          FromRotationVector(Scaled(spin, (static_cast<float>(k) + 0.5f) * piece / s0));
+      ref.position = Plus(ref.position, Scaled(Rotate(turned, unit), piece));
+    }
+    ref.velocity = Scaled(Rotate(FromRotationVector(Scaled(spin, travelled / s0)), unit), speed);
+    ref.accel = std::max(ref.accel, speed * speed * Length(spin) / s0); // and its turn
+  } else {
+    ref.position = Plus(ref.position, Scaled(last.velocity, std::min(ahead, carry)));
+    ref.velocity = ahead < carry ? last.velocity : proto::Vec3{};
+  }
+  return ref;
+}
+
+VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
+  if (m_asBefore)
+    return AtBefore(renderUs);
+  VehicleView view;
+  if (m_samples.empty())
+    return view;
+  const auto ref = ReferenceAt(renderUs);
+  const auto spin = Spin(ref.orientation, ReferenceAt(renderUs + kSpinProbeUs).orientation,
+                         static_cast<float>(kSpinProbeUs) / 1e6f);
+  const float dt =
+      m_haveDrawn && renderUs > m_lastRenderUs ? Seconds(m_lastRenderUs, renderUs) : 0.f;
+  if (!m_haveDrawn || dt > kResetS) {
+    m_drawnPosition = ref.position;
+    m_drawnVelocity = ref.velocity;
+    m_drawnOrientation = ref.orientation;
+    m_drawnSpin = spin;
+    m_haveDrawn = true;
+  } else if (dt > 0.f) {
+    // What the states' velocities show (a car braking, turning, stopping at
+    // a wall) the copy does as they show it; the rest of the reference's
+    // change, and the pace that brings the copy back onto it (from where it
+    // was off the last frame's), at kCorrectAccel at most. From one guess
+    // to the next, or between a guess and the states, the change the states
+    // show is taken at once if it is an impact's, else at its pace.
+    const bool sameKind = ref.extrapolated == m_reference.extrapolated &&
+                          (!ref.extrapolated || ref.fromSeq == m_reference.fromSeq);
+    const bool impact = !sameKind && ref.accel > kImpactAccel;
+    // The frame's step in our world (the rider's): the motion drawn and the
+    // speed's change both over it, so the bounds hold as the rider sees them.
+    const float moved = std::clamp(std::min({dt, kMaxFrameS, maxMoveS}), 0.f, kMaxFrameS);
+    const float shown = sameKind ? std::max(ref.accel, m_reference.accel) * moved
+                        : impact ? ref.change
+                                 : ref.accel * moved;
+    {
+      const auto at = Capped(Minus(ref.velocity, m_reference.velocity), shown);
+      auto wanted =
+          Wanted(Minus(m_drawnPosition, m_reference.position), kCorrectSpeed, kCorrectAccel);
+      // Never backwards while the car moves (a stopped one: slowly).
+      const float speed = Length(ref.velocity);
+      if (speed > 1e-6f) {
+        const auto unit = Scaled(ref.velocity, 1.f / speed);
+        const float along = DotV(wanted, unit), most = std::max(0.8f * speed, 0.5f - speed);
+        if (along < -most)
+          wanted = Minus(wanted, Scaled(unit, along + most));
+      }
+      const auto from = Plus(m_drawnVelocity, at);
+      const auto velocity =
+          Plus(from, Capped(Minus(Plus(ref.velocity, wanted), from), kCorrectAccel * moved));
+      auto position = Plus(m_drawnPosition, Scaled(Plus(m_drawnVelocity, velocity), moved / 2.f));
+      const float off = Length(Minus(position, ref.position));
+      if (off > kSnapM || (off < 0.001f && Length(Minus(velocity, ref.velocity)) < 0.01f)) {
+        position = ref.position;
+        m_drawnVelocity = ref.velocity;
+      } else {
+        m_drawnVelocity = velocity;
+      }
+      m_drawnPosition = position;
+    }
+    {
+      const auto at = Capped(Minus(spin, m_referenceSpin), kTurnPerAccel * shown);
+      const auto turnOff = RotationVector(
+          pose::Multiply(m_drawnOrientation, pose::Conjugate(m_reference.orientation)));
+      const auto wanted = Wanted(turnOff, kTurnSettleRate, kTurnSettleAccel);
+      const auto from = Plus(m_drawnSpin, at);
+      const auto rate =
+          Plus(from, Capped(Minus(Plus(spin, wanted), from), kTurnSettleAccel * moved));
+      auto orientation = Spun(m_drawnOrientation, Scaled(Plus(m_drawnSpin, rate), 0.5f), moved);
+      const float off = pose::Angle(orientation, ref.orientation);
+      if (off > kTurnSnapRad || (off < 0.0002f && Length(Minus(rate, spin)) < 0.002f)) {
+        orientation = ref.orientation;
+        m_drawnSpin = spin;
+      } else {
+        m_drawnSpin = rate;
+      }
+      m_drawnOrientation = orientation;
+    }
+  }
+  m_lastRenderUs = renderUs;
+  m_reference = ref;
+  m_referenceSpin = spin;
+  view.valid = true;
+  view.position = m_drawnPosition;
+  view.velocity = m_drawnVelocity;
+  view.orientation = m_drawnOrientation;
+  view.extrapolated = ref.extrapolated;
+  return view;
+}
+
+// As before 0.4.1 (SetAsBefore): the orientation slerped, on at full speed
+// 500 ms past the newest state then held, a correction after a guess faded
+// (Fade), a bigger one than kMaxBlendM a snap.
+VehicleView VehicleTrack::AtBefore(std::uint64_t renderUs) {
   VehicleView view;
   if (m_samples.empty())
     return view;
@@ -73,47 +415,17 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
     const auto &a = m_samples[i - 1];
     const float t =
         static_cast<float>(renderUs - a.timeUs) / static_cast<float>(b.timeUs - a.timeUs);
-    const float span = static_cast<float>(b.timeUs - a.timeUs) / 1e6f;
-    const auto lerp = [t](const proto::Vec3 &x, const proto::Vec3 &y) {
-      return proto::Vec3{x.x + (y.x - x.x) * t, x.y + (y.y - x.y) * t, x.z + (y.z - x.z) * t};
-    };
-    // A cubic through both states with their velocities (Hermite): a car
-    // turning or braking follows its curve between states, not the chord.
-    // When the velocities disagree with the motion (a teleport, a crash),
-    // the chord.
-    const proto::Vec3 chord{(b.position.x - a.position.x) / span,
-                            (b.position.y - a.position.y) / span,
-                            (b.position.z - a.position.z) / span};
-    const auto off = [&](const proto::Vec3 &v) {
-      return Length({v.x - chord.x, v.y - chord.y, v.z - chord.z});
-    };
-    const float allowed = 0.5f * Length(chord) + 2.f;
-    if (span > 0.f && span < 0.3f && off(a.velocity) < allowed && off(b.velocity) < allowed) {
-      const float t2 = t * t, t3 = t2 * t;
-      const float h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2,
-                  h11 = t3 - t2;
-      const auto axis = [&](float pa, float va, float pb, float vb) {
-        return h00 * pa + h10 * span * va + h01 * pb + h11 * span * vb;
-      };
-      view.position = {axis(a.position.x, a.velocity.x, b.position.x, b.velocity.x),
-                       axis(a.position.y, a.velocity.y, b.position.y, b.velocity.y),
-                       axis(a.position.z, a.velocity.z, b.position.z, b.velocity.z)};
-    } else {
-      view.position = lerp(a.position, b.position);
-    }
-    view.velocity = lerp(a.velocity, b.velocity);
+    Between(a, b, t, Seconds(a.timeUs, b.timeUs), view.position, view.velocity, true);
     view.orientation = pose::Slerp(a.orientation, b.orientation, t);
     done = true;
   }
   const auto &last = m_samples.back();
   if (!done) {
-    // Past the newest state: along its velocity for a while, then held.
     view.position = Along(last, renderUs);
-    view.orientation = last.orientation;
     view.velocity = renderUs - last.timeUs > kExtrapolateUs ? proto::Vec3{} : last.velocity;
+    view.orientation = last.orientation;
     view.extrapolated = true;
   }
-  // A correction after a guess fades out (as for a body, interpolation.hpp).
   if (m_guess && (!view.extrapolated || m_guess->seq != last.seq)) {
     const auto guess = Along(*m_guess, renderUs);
     const proto::Vec3 gap{guess.x + m_offset.x - view.position.x,
@@ -127,8 +439,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
     m_guess = last;
   else
     m_guess.reset();
-  view.position = {view.position.x + m_offset.x, view.position.y + m_offset.y,
-                   view.position.z + m_offset.z};
+  view.position = Plus(view.position, m_offset);
   return view;
 }
 

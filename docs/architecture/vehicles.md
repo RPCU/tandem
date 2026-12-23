@@ -7,7 +7,7 @@
   reliable, cached for late joiners), the car a V drives as `VehicleState`
   (30 Hz). Other games spawn a copy of the driver's car, move it every
   frame to the interpolated state (drawn with the driver's own delay, so the
-  driver stays in the seat; 500 ms of extrapolation), and mount the
+  driver stays in the seat; on for a usual gap, then easing down), and mount the
   driver's and passengers' puppets in its seats with the mounting facility
   (no AI). A player riding in someone else's car sits in that game's copy;
   a puppet riding in ours sits in our real car. The puppet's movement
@@ -122,9 +122,37 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     obstacle and are pushed by it; damage and hits on it stay its owner's
     (`vehicle-combat.md`). The velocity is the motion's, from the owner's
     interpolated transforms (`sync::VehicleTrack`: drawn with the driver's
-    delay, a cubic through states and velocities, 500 ms of extrapolation,
-    corrections faded, a snap over 5 m; traffic 200 ms behind,
-    `netcode.md`). A held car in the crowd's traffic state (bit `0x1`: a
+    delay, a cubic through states and velocities, the orientation on a
+    cubic through the states with their neighbours' slopes (Catmull-Rom by
+    time, normalised; slerped over 0.3 s or 0.5 rad between states); past
+    the newest state on at its speed for 1.5 usual gaps between states, its
+    path turning as it turned, then easing down at 8 m/s² until it stands
+    (never 500 ms on at full speed and held, as before 0.4.1). The copy
+    follows that reference with its position and velocity continuous: what
+    the states' velocities show (braking, turning, a wall's stop, taken at
+    once from a guess past 30 m/s²) it does as shown; the rest (leaving a
+    guess, a hitch of the driver's game that froze its car while the clock
+    ran, a hitch of ours: a frame moves the copy by our world's step, the
+    engine's, 0.1 s at most and nothing while paused: `VehicleOf`'s
+    `worldStepS`, the frame's first call's, else the step the script's tick
+    noted, `NoteWorldStep`) at
+    8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
+    1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`). Before
+    0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
+    hitch ran the copy 6.4 m on and snapped it back (ride passes,
+    2026-12-23); traffic 200 ms behind, `netcode.md`). A driver's state is stamped when the game read
+    the car (`Runtime::SubmitLocalVehicle`), not at the net thread's pass;
+    one view per player per engine frame (`Runtime::VehicleOf`, keyed on
+    `EngineFrameId`: the ride's early move and the position's and
+    orientation's natives read the same).
+    `tests/vehicle_drive_test.cpp` replays a drive (30 and 60 fps uneven
+    frames, hitches of either game as the engine has them (a long frame
+    whose world moves 33 ms), late states, bursts, 10–60 ms of delay with
+    jitter, the compact wire form) and measures the copy's own
+    accelerations against the car's physics both ways: no frame more than
+    1.25 g off on a weaving drive, under 1 g through the ride pass's hitch
+    (486 ms, its world 31 ms; and the passenger's 377 ms), a wall's stop
+    kept. A held car in the crowd's traffic state (bit `0x1`: a
     crowd car of ours handed to another game) leaves it, by the same
     setter, at its hold and at any move that finds it back: the lane drive
     would place it on its lane every frame (§13.239,
