@@ -2639,6 +2639,10 @@ public class TandemNpcs {
       this.ListReport(player);
       return;
     }
+    if Equals(command, "npc placed") {
+      this.PlacedReport(player);
+      return;
+    }
     let watched = this.Watched(player);
     if StrBeginsWith(command, "npc hide ") {
       this.m_noHide = Equals(command, "npc hide off");
@@ -2753,6 +2757,48 @@ public class TandemNpcs {
     }
     TandemNative.Log(s"npc list: \(ours) ours, \(proxies) proxies, \(unshown) shared without a proxy, \(own) own unshared (\(inSight) in sight) within 200 m; in sight within 50 m since the start: \(this.m_popIn) came, \(this.m_popOut) went, \(this.m_popWaited) of ours held back later for it; \(this.m_strays) proxies put back where their owner says");
     this.ListTestBodies(around);
+  }
+
+  // (test: `npc placed`, tools/scenarios/pair-placed-members.sh) the placed
+  // NPCs our game has (regions.md §3, community entries): the ones we run by
+  // their entry and the member id we announced, the proxies by the member
+  // id their owner gave, our own unshared ones within 150 m of our V by
+  // their entry, hidden (a twin's, kept out) or shown. A line each:
+  // `npc placed: ours|proxy|own N RECORD entry HEX member HEX at X Y Z STATE`
+  // (`-` for what that kind has not; own's N is 0).
+  private func PlacedReport(player: ref<PlayerPuppet>) -> Void {
+    let ours = 0;
+    for known in this.m_known {
+      let body = GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet;
+      if EntityID.IsDefined(known.placed) && IsDefined(body) {
+        let at = body.GetWorldPosition();
+        TandemNative.Log(s"npc placed: ours \(known.npc) \(TandemNames.Of(known.record)) entry \(TandemNative.EntityHex(TandemPlaced.IdOf(body))) member \(TandemNative.EntityHex(known.placed)) at \(at.X) \(at.Y) \(at.Z) \(known.dead ? "dead" : "alive")");
+        ours += 1;
+      }
+    }
+    let proxies = 0;
+    for proxy in this.m_proxies {
+      let member = TandemRegions.PlacedOf(proxy.npc);
+      let body = this.ProxyBody(proxy.id);
+      if EntityID.IsDefined(member) && IsDefined(body) {
+        let at = body.GetWorldPosition();
+        TandemNative.Log(s"npc placed: proxy \(proxy.npc) \(TandemNames.Of(proxy.record)) entry - member \(TandemNative.EntityHex(member)) at \(at.X) \(at.Y) \(at.Z) \(proxy.dead ? "dead" : "alive")");
+        proxies += 1;
+      }
+    }
+    let own = 0;
+    let around = player.GetNPCsAroundObject(150.0);
+    for npc in around {
+      let id = npc.GetEntityID();
+      let entry = TandemPlaced.IdOf(npc);
+      if EntityID.IsDefined(entry) && !this.IsPuppet(id) && !this.IsProxyEntity(id) && !IsDefined(this.Find(id)) {
+        let at = npc.GetWorldPosition();
+        let state = npc.IsDead() ? "dead" : ArrayContains(this.m_hiddenIds, id) ? "hidden" : "shown";
+        TandemNative.Log(s"npc placed: own 0 \(TandemNames.Of(npc.GetRecordID())) entry \(TandemNative.EntityHex(entry)) member - at \(at.X) \(at.Y) \(at.Z) \(state)");
+        own += 1;
+      }
+    }
+    TandemNative.Log(s"npc placed: \(ours) ours, \(proxies) proxies, \(own) own unshared within 150 m");
   }
 
   // (test: `npc list`) one of our own we do not share, with why, whether it
