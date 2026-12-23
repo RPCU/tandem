@@ -204,6 +204,11 @@ public native class TandemPresence extends IScriptable {
   // A V seated in a car, in our V's own car or `distance` from the camera:
   // no nameplate nor sign (its roof marker names it).
   public static native func SeatedPlateHidden(seated: Bool, inOurCar: Bool, distance: Float) -> Bool;
+  // The world marker over a partner is not drawn: its nameplate shows, or it
+  // is on foot, in the frame and near (nothing on a face).
+  public static native func MarkerHidden(plate: Bool, seated: Bool, inFrame: Bool, distance: Float) -> Bool;
+  // Where a V's nameplate hangs: over its head, else over its feet.
+  public static native func PlatePoint(feet: Vector4, head: Vector4, headKnown: Bool) -> Vector4;
   // A proxy dead in a seat with no death reaction from its owner: the seat's
   // death animation (1 slumped, 2 the driver fighting, 3 thrown: a ragdoll).
   // A material on a puppet's weapons, its hands' weapons then and now

@@ -11,6 +11,7 @@
 #include "perf.hpp"
 #include "recording.hpp"
 #include "ride_record.hpp"
+#include "run_record.hpp"
 #include "runtime.hpp"
 
 #include "presence.hpp"
@@ -1086,6 +1087,12 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
                    ? car->second.Draw(localUs, target, stepS)
                    : car->second.At(target, stepS);
   const auto view = drawn.view;
+  if (view.valid)
+    runs::NoteCar({.player = player,
+                   .bodyDelayUs = bodyUs,
+                   .delayUs = delayUs,
+                   .at = view.position,
+                   .turn = view.orientation});
   // A put of the copy (rare), said once with its reason and size: the
   // frames before a new stream's first state are one put, not one a frame.
   using Put = sync::VehicleTrack::Put;
@@ -1122,6 +1129,7 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
                           .frameStepUs = FrameStepUs(),
                           .hostNowUs = now,
                           .delayUs = delayUs,
+                          .bodyDelayUs = bodyUs,
                           .targetDelayUs = targetDelayUs,
                           .targetUs = target,
                           .trace = car->second.LastTrace(),

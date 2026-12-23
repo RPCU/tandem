@@ -33,7 +33,7 @@ constexpr const char *kHeader =
     "target_delay_us,target_us,render_us,newest_us,newest_age_ms,ahead,branch,offset_m,seq,stamp_"
     "us,x,y,z,vx,vy,"
     "vz,speed,cam_along_mm,cam_across_mm,cam_up_mm,dash_px,fwd_speed_assumed,top_share_assumed,"
-    "details_step_ms,details_dilation";
+    "details_step_ms,details_dilation,qi,qj,qk,qr,body_delay_us";
 
 std::mutex g_lock;
 std::atomic_bool g_on{false};
@@ -72,10 +72,12 @@ std::string Details() {
 }
 
 std::string Tail(std::uint32_t seq, std::uint64_t stampUs, const proto::Vec3 &at,
-                 const proto::Vec3 &v) {
+                 const proto::Vec3 &v, const proto::Quat &turn) {
   // (the camera and runtime speed columns stay empty)
-  return std::format("{},{},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},,,,,,,{}", seq,
-                     stampUs, at.x, at.y, at.z, v.x, v.y, v.z, Speed(v), Details());
+  return std::format("{},{},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},,,,,,,{},{:.5f},"
+                     "{:.5f},{:.5f},{:.5f}",
+                     seq, stampUs, at.x, at.y, at.z, v.x, v.y, v.z, Speed(v), Details(), turn.i,
+                     turn.j, turn.k, turn.r);
 }
 
 void Add(std::string row) {
@@ -158,11 +160,12 @@ void NoteDraw(const Draw &d) {
       t.newestUs && t.renderUs > t.newestUs
           ? static_cast<double>(t.renderUs - t.newestUs) / 1000.0
           : -static_cast<double>(t.newestUs - std::min(t.newestUs, t.renderUs)) / 1000.0;
-  Add(std::format("draw,{},{},{},{},{:.3f},{:.3f},{},{},{},{},{},{},{:.3f},{},{},{:.4f},{}",
+  Add(std::format("draw,{},{},{},{},{:.3f},{:.3f},{},{},{},{},{},{},{:.3f},{},{},{:.4f},{},{}",
                   d.player, d.engineFrame, d.clockUs, d.frameUs, engine::LastWorldStep() * 1000.0,
                   static_cast<double>(d.frameStepUs) / 1000.0, d.hostNowUs, d.delayUs,
                   d.targetDelayUs, d.targetUs, t.renderUs, t.newestUs, age, t.ahead,
-                  NameOf(t.branch), t.offsetM, Tail(0, 0, d.view.position, d.view.velocity)));
+                  NameOf(t.branch), t.offsetM,
+                  Tail(0, 0, d.view.position, d.view.velocity, d.view.orientation), d.bodyDelayUs));
   Poll(d.clockUs);
 }
 
@@ -172,8 +175,9 @@ void NoteState(const proto::VehicleState &state, std::uint64_t clockUs, std::uin
   const double age = hostNowUs > state.timeUs
                          ? static_cast<double>(hostNowUs - state.timeUs) / 1000.0
                          : -static_cast<double>(state.timeUs - hostNowUs) / 1000.0;
-  Add(std::format("state,{},,{},,,,{},,,,,,{:.3f},,,,{}", state.player, clockUs, hostNowUs, age,
-                  Tail(state.seq, state.timeUs, state.position, state.velocity)));
+  Add(std::format(
+      "state,{},,{},,,,{},,,,,,{:.3f},,,,{}", state.player, clockUs, hostNowUs, age,
+      Tail(state.seq, state.timeUs, state.position, state.velocity, state.orientation)));
   Poll(clockUs);
 }
 
@@ -181,10 +185,10 @@ void NoteLocal(const proto::VehicleState &state, std::uint64_t engineFrame, std:
                std::uint64_t frameUs, std::uint64_t frameStepUs) {
   if (!On())
     return;
-  Add(std::format("local,{},{},{},{},{:.3f},{:.3f},,,,,,,,,,,{}", state.player, engineFrame,
-                  clockUs, frameUs, engine::LastWorldStep() * 1000.0,
-                  static_cast<double>(frameStepUs) / 1000.0,
-                  Tail(state.seq, state.timeUs, state.position, state.velocity)));
+  Add(std::format(
+      "local,{},{},{},{},{:.3f},{:.3f},,,,,,,,,,,{}", state.player, engineFrame, clockUs, frameUs,
+      engine::LastWorldStep() * 1000.0, static_cast<double>(frameStepUs) / 1000.0,
+      Tail(state.seq, state.timeUs, state.position, state.velocity, state.orientation)));
   Poll(clockUs);
 }
 
