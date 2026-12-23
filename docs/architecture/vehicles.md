@@ -27,8 +27,10 @@
   driver steps out: the vehicle state machine's switch to a free driver's
   seat (`PassangerSwitchSeatsCondition`, vanilla's unasked 0.2 s after the
   seat frees) is refused in a session in a car a player's puppet drove
-  (`TandemSeats.PassengerSlides`, `NoteDriver`); a quest's forced switch
-  and an exit through the far door stay (gunfight2-223349 2026-12-23: the
+  (`TandemSeats.PassengerSlides`, `NoteDriver`); a quest's forced switch,
+  an exit through the far door and the way in by the passenger's door to a
+  free wheel (the game's Entering state, no puppet at the wheel since it
+  began: `WayIn`, `HoldWheel`) stay (gunfight2-223349 2026-12-23: the
   partner slid to the host's wheel and the host found its seat taken;
   scenario `pair-driver-steps-out`).
 - **How a copy is moved** (`TandemVehicleMoves.MoveBody`, `scripts/tandem/VehicleMoves.reds`;
