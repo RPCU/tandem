@@ -60,6 +60,17 @@ bool VehiclePhysicsReady(RED4ext::ent::Entity *entity);
 void NoteTeleport(std::uint64_t entityHash);
 bool TeleportPending(std::uint64_t entityHash);
 
+// (the ride's velocity, vehicles.md "The ride's frame") After a move of a
+// held car (MoveVehicle), its rigid body's linear velocity (+0x2D8, +0x18)
+// and its runtime data's (+0x5F0, +0x30, with the speeds the engine derives
+// from it: hash 2951222690) set to (vx, vy, vz) m/s: the copy's own
+// continuous velocity in place of the move's (the target less where the body
+// was, over the step), what the car's presentation reads. False: not
+// measured as on 2.51 (`ride velocity`), or not a vehicle with a body.
+// Same thread as the move. CheckRideVelocity: the startup check.
+bool CheckRideVelocity();
+bool SetVehicleVelocity(RED4ext::ent::Entity *entity, float vx, float vy, float vz);
+
 // (the camera watch, ride_frame.cpp) Where the car's rigid body (+0x2D8,
 // its transform at +0x150) and its runtime data (+0x5F0, +0x10) have it, in
 // the world: each read as fixed point (a WorldPosition, as the move writes

@@ -57,11 +57,23 @@ bool RideMovedEarly(const RED4ext::ent::Entity *car);
 // `ride early: on, N moved, skipped: …` since the switch was set.
 std::string RideEarlyReport();
 
+// (test: "vehicle ride velocity on|off") the copy's own velocity given to
+// the body of the car our V rides in after each move (SetVehicleVelocity):
+// by the early move, or by RideVelocityFor after the script's move (true:
+// given, or given by this frame's early move). False when it cannot run
+// (`ride velocity` off).
+bool AskRideVelocity(bool on);
+bool RideVelocityAsked();
+bool RideVelocityFor(RED4ext::ent::Entity *car, std::uint32_t owner);
+
 // (test: "vehicle camera watch on|off") the camera watch; false when it
 // cannot run. RideCameraCar: the car to read it against, every tick (null:
-// on foot, nothing read).
+// on foot, nothing read), with its blackboard's speed and suspension forces
+// (VehicleDef SpeedValue, SuspensionLongitudinalForce, …TransversalForce),
+// which the dump prints.
 bool WatchRideCamera(bool on);
-void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car);
+void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car, float speed,
+                   float longitudinal, float transversal);
 // The script's move of a car (TandemWheels.Move) to x, y, z, counted when it
 // is the watched one: the camera watch's moves per drawn frame. Any thread.
 void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z);

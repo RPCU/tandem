@@ -170,8 +170,14 @@ struct TandemWheels : Red::IScriptable {
   }
   static Red::CString RideEarlyReport() { return Red::CString(engine::RideEarlyReport().c_str()); }
   static bool CameraWatch(bool on) { return engine::WatchRideCamera(on); }
-  static void CameraWatchCar(Red::Handle<Red::ent::Entity> vehicle) {
-    engine::RideCameraCar(vehicle);
+  static void CameraWatchCar(Red::Handle<Red::ent::Entity> vehicle, float speed, float longitudinal,
+                             float transversal) {
+    engine::RideCameraCar(vehicle, speed, longitudinal, transversal);
+  }
+  static bool RideVelocity(bool on) { return engine::AskRideVelocity(on); }
+  static bool RideVelocityIs() { return engine::RideVelocityAsked(); }
+  static bool RideVelocityFor(Red::Handle<Red::ent::Entity> vehicle, std::uint32_t owner) {
+    return engine::RideVelocityFor(vehicle.instance, owner);
   }
   static bool CameraDump(std::int32_t frames) { return engine::DumpRideCamera(frames); }
   static Red::CString CameraReport() { return Red::CString(engine::RideCameraReport().c_str()); }
@@ -824,6 +830,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RideEarlyReport);
   RTTI_METHOD(CameraWatch);
   RTTI_METHOD(CameraWatchCar);
+  RTTI_METHOD(RideVelocity);
+  RTTI_METHOD(RideVelocityIs);
+  RTTI_METHOD(RideVelocityFor);
   RTTI_METHOD(CameraReport);
   RTTI_METHOD(CameraDump);
   RTTI_METHOD(CanHold);

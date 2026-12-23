@@ -73,15 +73,19 @@ public native class TandemWheels extends IScriptable {
   // The ride's frame (vehicles.md, "The ride's frame"), test switches: the
   // early move of the car our V rides in that another game drives (false:
   // it cannot run), the car and its owner every tick (null: none), whether
-  // this frame's early move moved it; the camera watch, its car every tick,
-  // and the reports.
+  // this frame's early move moved it; the copy's own velocity given to its
+  // body after each move (false: it cannot run); the camera watch, its car
+  // and blackboard every tick, and the reports.
   public static native func RideEarly(on: Bool) -> Bool
   public static native func RideEarlyIs() -> Bool
   public static native func RideEarlyFor(vehicle: ref<Entity>, owner: Uint32) -> Void
   public static native func RideMovedEarly(vehicle: ref<Entity>) -> Bool
   public static native func RideEarlyReport() -> String
   public static native func CameraWatch(on: Bool) -> Bool
-  public static native func CameraWatchCar(vehicle: ref<Entity>) -> Void
+  public static native func CameraWatchCar(vehicle: ref<Entity>, speed: Float, longitudinal: Float, transversal: Float) -> Void
+  public static native func RideVelocity(on: Bool) -> Bool
+  public static native func RideVelocityIs() -> Bool
+  public static native func RideVelocityFor(vehicle: ref<Entity>, owner: Uint32) -> Bool
   public static native func CameraReport() -> String
   public static native func CameraDump(frames: Int32) -> Bool
   // The engine's kinematic state for a vehicle Move drives (on: a kinematic

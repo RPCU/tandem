@@ -1917,3 +1917,27 @@ held no weapon, melee 0`, every report). [2.51-offline]
   (§13.229), `vehicleMoveSystem/Update` among them with its vehicles'
   physics: a move from an update of ours there is what the engine does
   itself. [2.5-static]
+
+### 13.452 What the kinematic move gives the car's presentation as its speed (2026-12-23, the 2.50 and 2.51 exes read with `tools/re` (disassembly); not run)
+
+- **The velocity's way out of the move** (2933986803, §13.141): after its
+  physics half, the move reads the rigid body's (`+0x2D8`) linear velocity
+  (three floats at `+0x18`; 2.51 `0x14261DC1A`, 0x27A bytes in, `movss
+xmm2, [rax+0x20]; movsd xmm3, [rax+0x18]`; 2.50 `0x1402E33A6`), passes it
+  as a Vector4 to the runtime velocity setter (2951222690: 2.51
+  `0x1421B7620`, 2.50 `0x14053B7A4`; `void (runtimeData *, const Vector4
+&)`), then copies the angular velocity (`+0x24`) to the runtime data's
+  `+0xB0`. [2.5-static]
+- **The setter** stores the Vector4 at the runtime data's `+0x30` (2.51
+  0x19 bytes in, `movups xmm9, [rdx]; movups [rcx+0x30], xmm9`), then from
+  the orientation at `+0x20` writes the speed along the car's forward
+  (`+0xC8`), its share of the top speed (`+0xCC`, over `+0xC4`, or `+0xC0`
+  in reverse, clamped) and the sideways speed (`+0xD0`). Each is the
+  velocity of one frame's move: on a copy, the target less where the body
+  was, over the step, as uneven as the frames. tandem's ride velocity
+  (`SetVehicleVelocity`, `vehicles.md` "The ride's frame") writes the
+  copy's own velocity after the move through the same setter. [2.5-static]
+- **The vehicle blackboard** (`VehicleDef`) has `SpeedValue`,
+  `SuspensionLongitudinalForce` and `SuspensionTransversalForce`; which
+  update writes them, and whether a kinematic body's are written at all,
+  was not followed (the camera watch's dump prints them). [2.5-untested]

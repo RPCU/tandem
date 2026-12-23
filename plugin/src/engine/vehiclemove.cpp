@@ -38,6 +38,7 @@
 #include "vehiclemove.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
 #include <RED4ext/Scripting/Natives/Generated/WorldTransform.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/Entity.hpp>
 
@@ -89,6 +90,26 @@ constexpr std::uint8_t kMoveRuntime[] = {0x4C, 0x8B, 0x83, 0xF0, 0x05, 0x00, 0x0
 constexpr std::size_t kMoveObjectAt = 0x50;
 constexpr std::uint8_t kMoveObject[] = {0x48, 0x8B, 0x8B, 0xD0, 0x02, 0x00, 0x00};
 
+// The runtime data's velocity setter (address-library hash 2951222690,
+// 0x1421B7620 on 2.51, 2.50: 0x14053B7A4): `void (runtimeData *, const
+// Vector4 &)`, writes the velocity at +0x30 (what GetLinearVelocity reads)
+// and the speed along the car's forward (+0xC8), its share of the top speed
+// (+0xCC) and the sideways speed (+0xD0). The move ends by calling it with
+// the rigid body's linear velocity (+0x18, three floats), research
+// vehicles.md §13.452.
+constexpr std::uint32_t kRuntimeVelocity = 2951222690;
+using RuntimeVelocityFn = void (*)(void *, const RED4ext::Vector4 &);
+constexpr std::size_t kBodyLinearVelocity = 0x18;
+// The setter's own write, measured on 2.51 0x19 bytes in (`movups xmm9,
+// [rdx]; movups [rcx+0x30], xmm9`), and the move's read of the rigid body's
+// velocity before it calls it, 0x27A bytes in (`movss xmm2, [rax+0x20];
+// movsd xmm3, [rax+0x18]`).
+constexpr std::size_t kVelocityWriteAt = 0x19;
+constexpr std::uint8_t kVelocityWrite[] = {0x44, 0x0F, 0x10, 0x0A, 0x44, 0x0F, 0x11, 0x49, 0x30};
+constexpr std::size_t kMoveVelocityAt = 0x27A;
+constexpr std::uint8_t kMoveVelocity[] = {0xF3, 0x0F, 0x10, 0x50, 0x20,
+                                          0xF2, 0x0F, 0x10, 0x58, 0x18};
+
 enum class Mode { Teleport, Kinematic, Velocity };
 Mode g_mode = Mode::Teleport;
 
@@ -131,6 +152,30 @@ MoveToFn MoveTo() {
   }();
   return fn;
 }
+// The runtime velocity setter, null when missing, not the one measured, or
+// when the move does not read the rigid body's velocity where measured.
+RuntimeVelocityFn RuntimeVelocity() {
+  static const RuntimeVelocityFn fn = [] {
+    const auto address = FindAddress(feature::kRideVelocity,
+                                     "the vehicle's runtime velocity setter", kRuntimeVelocity);
+    const auto move = reinterpret_cast<std::uintptr_t>(MoveTo());
+    if (!address || !move)
+      return static_cast<RuntimeVelocityFn>(nullptr);
+    if (!InGameImage(address + kVelocityWriteAt + sizeof(kVelocityWrite)) ||
+        !InGameImage(move + kMoveVelocityAt + sizeof(kMoveVelocity)) ||
+        std::memcmp(reinterpret_cast<const void *>(address + kVelocityWriteAt), kVelocityWrite,
+                    sizeof(kVelocityWrite)) != 0 ||
+        std::memcmp(reinterpret_cast<const void *>(move + kMoveVelocityAt), kMoveVelocity,
+                    sizeof(kMoveVelocity)) != 0) {
+      log::Error("ride velocity: the runtime velocity setter or the move's read of the rigid "
+                 "body's velocity is not as on 2.51: the move's own velocity stays");
+      return static_cast<RuntimeVelocityFn>(nullptr);
+    }
+    return reinterpret_cast<RuntimeVelocityFn>(address);
+  }();
+  return fn;
+}
+
 // The physics state's setter, null when missing or not the one measured.
 SetPhysicsStateFn SetPhysicsState() {
   static const SetPhysicsStateFn fn = [] {
@@ -212,6 +257,39 @@ bool CheckVehicleMove() {
   }
   FeatureOn(feature::kVehicleMove);
   log::Info("vehicle move: vehicle_move = {}", NameOf(g_mode));
+  return true;
+}
+
+bool CheckRideVelocity() {
+  if (g_mode == Mode::Teleport) {
+    FeatureNotAsked(feature::kRideVelocity, "tandem.ini vehicle_move = teleport");
+    return false;
+  }
+  if (!VehicleClass() || !MoveTo()) {
+    FeatureOff(feature::kRideVelocity, "no kinematic move (vehicle move)");
+    return false;
+  }
+  if (!RuntimeVelocity()) {
+    FeatureOff(feature::kRideVelocity,
+               "the runtime velocity setter is not the one measured on 2.51");
+    return false;
+  }
+  FeatureOn(feature::kRideVelocity);
+  return true;
+}
+
+bool SetVehicleVelocity(RED4ext::ent::Entity *entity, float vx, float vy, float vz) {
+  const auto set = RuntimeVelocity();
+  auto *base = BodyOf(entity);
+  if (!set || !base || !std::isfinite(vx) || !std::isfinite(vy) || !std::isfinite(vz))
+    return false;
+  auto *rigid = *reinterpret_cast<std::uint8_t **>(base + kRigidBody);
+  auto *velocity = reinterpret_cast<float *>(rigid + kBodyLinearVelocity);
+  velocity[0] = vx;
+  velocity[1] = vy;
+  velocity[2] = vz;
+  const RED4ext::Vector4 v{vx, vy, vz, 0.f};
+  set(*reinterpret_cast<void **>(base + kRuntimeData), v);
   return true;
 }
 

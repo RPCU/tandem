@@ -83,6 +83,7 @@ constexpr std::string_view kOrder[] = {
     feature::kTrace,
     feature::kVehicleMove,
     feature::kRideFrame,
+    feature::kRideVelocity,
     feature::kBodySlots,
     feature::kCrowdSpawners,
     feature::kRagdoll,
@@ -365,6 +366,7 @@ void CheckAccess() {
   CheckWorkspots();
   CheckVehicleMove();
   CheckRideFrame();
+  CheckRideVelocity();
   CheckPhysics();
   CheckDismembermentGuard();
   CheckSlideGuard();

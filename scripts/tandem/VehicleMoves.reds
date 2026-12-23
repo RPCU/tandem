@@ -437,6 +437,23 @@ public class TandemVehicleMoves {
     }
   }
 
+  // (test: "vehicle ride velocity on", vehicles.md "The ride's frame") the
+  // car our V rides in, held: the copy's own velocity in place of the
+  // move's, after this tick's move (the early move gives its own).
+  public func GiveVelocity(car: ref<GameObject>, owner: Uint32) -> Void {
+    if !TandemWheels.RideVelocityIs() {
+      return;
+    }
+    let id = car.GetEntityID();
+    if id != this.RideParent(this.system.WorldNow()) {
+      return;
+    }
+    let moved = this.MoverOf(id);
+    if moved.kinematic && moved.held && !moved.teleportOnly && !moved.physicsOff && !moved.rested {
+      TandemWheels.RideVelocityFor(car, owner);
+    }
+  }
+
   // (test: "vehicle camera watch on") the car our V is mounted to, for the
   // camera watch (engine/ride_frame.cpp), every tick: any car, ours too.
   public func TickCamera() -> Void {
@@ -444,7 +461,21 @@ public class TandemVehicleMoves {
       return;
     }
     let parent = this.RideParent(this.system.WorldNow());
-    TandemWheels.CameraWatchCar(GameInstance.FindEntityByID(this.system.GetGameInstance(), parent));
+    let entity = GameInstance.FindEntityByID(this.system.GetGameInstance(), parent);
+    let speed = 0.0;
+    let longitudinal = 0.0;
+    let transversal = 0.0;
+    let car = entity as VehicleObject;
+    if IsDefined(car) {
+      let board = car.GetBlackboard();
+      if IsDefined(board) {
+        let defs = GetAllBlackboardDefs().Vehicle;
+        speed = board.GetFloat(defs.SpeedValue);
+        longitudinal = board.GetFloat(defs.SuspensionLongitudinalForce);
+        transversal = board.GetFloat(defs.SuspensionTransversalForce);
+      }
+    }
+    TandemWheels.CameraWatchCar(entity, speed, longitudinal, transversal);
   }
 
   // Whether the engine has a body's own physics off by a bit of its

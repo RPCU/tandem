@@ -88,6 +88,13 @@ public abstract class TandemRideCommands {
         let done = TandemWheels.RideEarly(on);
         TandemNative.Log(s"vehicle ride early: \(on ? "on" : "off"), \(done ? "done" : "cannot run")");
       }
+    } else if StrBeginsWith(command, "vehicle ride velocity ") {
+      // (test, vehicles.md "The ride's frame") "vehicle ride velocity on|off":
+      // the copy's own velocity given to the body of the car our V rides in
+      // after each move, in place of the move's.
+      let on = Equals(command, "vehicle ride velocity on");
+      let done = TandemWheels.RideVelocity(on);
+      TandemNative.Log(s"vehicle ride velocity: \(on ? "on" : "off"), \(done ? "done" : "cannot run")");
     } else if StrBeginsWith(command, "vehicle ride hold ") {
       let moves = system.Moves();
       moves.m_rideHoldOff = Equals(command, "vehicle ride hold off");
