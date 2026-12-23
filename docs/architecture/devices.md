@@ -942,15 +942,16 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   save's breaks and the host's from before the session are not shared.
 - **A device's fire, not run in game**: the list is §13.90, "To verify in
   game". A turret of a guest apart from the host: its area's owner speaks
-  for it (`devices::TurretSpeaker`, scenario `turret-speaker`, not run).
+  for it (`devices::TurretSpeaker`, scenario `turret-speaker`, passed
+  2026-12-22).
 - **A camera or turret turned, a partner's hack marked: not run in game.**
   To verify: that `SetDeviceAttitude` on a copy turns its cone green and
   stops "intruder detected" for that game's V; that the per-agent attitude
   and `SetDetectionOverwrite` keep a puppet out of its senses; that the
   undo leaves it hostile again (its group, lights, preset); that the
   `Use` icon reads well in the hacker's colour on the minimap.
-- **A camera's watch** (built 2026-12-20, not run in game; scenario
-  `pair-devices-camera-watch`): a guest's copy of a camera that locks its V
+- **A camera's watch** (built 2026-12-20; scenario
+  `pair-devices-camera-watch`, passed 2026-12-22): a guest's copy of a camera that locks its V
   (`SensorDevice.OnTargetLocked`, queued) says `DeviceFire` `Seen` of it
   (`Lost` once it follows that V no more), as a turret's copy does; while
   it holds, the host's camera tells the host's security system where that

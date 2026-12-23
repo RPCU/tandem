@@ -505,7 +505,7 @@ the scene. What is built (Story.reds, Phone.reds), cheapest first:
 | Songbird's calls | her own call widget: the guest's presentation keeps the call's visuals (§3.2) | the same (calls reach everyone) | built |
 | cutscene, tier 3 | weapons lowered | nothing | built |
 | cutscene, tiers 4 and 5 | weapons lowered, invulnerable; its own camera and body (no forced camera); the host's V performs through the pose stream; subtitles and hubs | a notice and the offer to join (regroup: TODO) | built |
-| host plays as Johnny (takeover, flashback, "Johnny drives") | counted as a tier 4 cinematic; a notice "… is Johnny Silverhand now" | the offer to join | built; the host's puppet still wears V's look (TODO: Johnny's look on the puppet) |
+| host plays as Johnny (takeover, flashback, "Johnny drives") | counted as a tier 4 cinematic; a notice "… is Johnny Silverhand now" | the offer to join | built; the host's puppet wears Johnny's body (`story-worlds`, passed 2026-12-22) |
 | braindance | counted as tier 4; a notice | the offer | built; the guest's own copy of the braindance is step 5 (§2.6) |
 
 How the takeover becomes native next: while the host's `StoryState` says

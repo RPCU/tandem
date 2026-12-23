@@ -427,7 +427,7 @@ N's sign shown [In a menu]`).
     screens, crafting, the wardrobe, photo mode, tutorials and popups —
     single-player pauses the whole world for all of them.
 
-  Done (2026-11-18, not yet run in game; scenario `time`, unit tests in
+  Done (2026-11-18; scenario `time`, passed 2026-12-22, unit tests in
   `tests/timebubble_test.cpp`): the rule per mechanism, in
   `scripts/tandem/Time.reds`.
   - _Sandevistan, Kerenzikov_: a **time bubble** around the V using it
@@ -554,7 +554,7 @@ N's sign shown [In a menu]`).
     `kShotAtTracked`) is fired guided from the proxy, homing on one of the
     guest's V's targeting components. Scenarios `npcs-shoot-guest` (the
     mock host lets every other one land), `npcs-shoot-guest-smart` and
-    `npcs-shoot-puppet`; not yet passed in game;
+    `npcs-shoot-puppet`, all passed 2026-12-22;
   - a guest's lethal hit kills the proxy at once, so kill extensions fire
     as in single player; the host's word reconciles;
   - an enemy answering with its own Sandevistan is left out of bubbles
