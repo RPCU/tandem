@@ -265,6 +265,11 @@ struct Window {
   // car; a seat's animation follows the acceleration).
   double alongSq{}, alongMax{}, acrossSq{}, acrossMax{}, upSq{}, upMax{};
   Corr alongSpeed, alongAccel, acrossAccel, upAccel;
+  // The car's path judged by its speed (its step over the frame's own dt),
+  // not by its step, which uneven frames change: the speed's change frame
+  // to frame (m/s) and the acceleration it makes (m/s²).
+  double speedChangeSq{}, speedChangeMax{}, accelSq{}, accelMax{};
+  std::uint64_t speedChanges{};
   // Per drawn frame (every PreRenderUpdate run): script ticks, PreBuckets
   // runs, and moves of the watched car (the script's and the early one's),
   // totals and the frames with none or with two or more.
@@ -348,7 +353,9 @@ void Say(const Window &w, const char *when) {
       "ride camera: {} frames ({} skipped), frame {:.1f} ms mean, {:.1f} max; dashboard {:.2f} px "
       "rms, {:.2f} max, frames over 0.5/1/2/4 px {}/{}/{}/{}, longest run over 1 px {}; camera in "
       "the car {:.2f} mm rms, {:.2f} max, its turn {:.2f} px rms; car step change {:.2f} mm rms, "
-      "{:.2f} max; fov {:.1f}; early move {} ({}); its change frame to frame {:.2f} px rms, {:.2f} "
+      "{:.2f} max; car speed change {:.3f} m/s rms, {:.3f} max, acceleration {:.2f} m/s2 rms, "
+      "{:.2f} "
+      "max; fov {:.1f}; early move {} ({}); its change frame to frame {:.2f} px rms, {:.2f} "
       "max, reversals {} of {}; camera's motion in the car along {:.2f} mm rms ({:.2f} max), "
       "across "
       "{:.2f} ({:.2f}), up {:.2f} ({:.2f}); its place against the car's speed along r {:.2f}, its "
@@ -358,8 +365,11 @@ void Say(const Window &w, const char *when) {
       "and early {} (frames with none {}, with 2+ {})",
       w.frames, w.skipped, w.dtSum / n * 1000.0, w.dtMax * 1000.0, std::sqrt(w.dashSq / n),
       w.dashMax, w.over05, w.over1, w.over2, w.over4, w.runMax, std::sqrt(w.moveSq / n), w.moveMax,
-      std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax, w.fov,
-      g_early.load() ? "on" : "off", when,
+      std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax,
+      w.speedChanges ? std::sqrt(w.speedChangeSq / static_cast<double>(w.speedChanges)) : 0.0,
+      w.speedChangeMax,
+      w.speedChanges ? std::sqrt(w.accelSq / static_cast<double>(w.speedChanges)) : 0.0, w.accelMax,
+      w.fov, g_early.load() ? "on" : "off", when,
       w.shakes ? std::sqrt(w.shakeSq / static_cast<double>(w.shakes)) : 0.0, w.shakeMax, w.flips,
       w.shakes, std::sqrt(w.alongSq / n), w.alongMax, std::sqrt(w.acrossSq / n), w.acrossMax,
       std::sqrt(w.upSq / n), w.upMax, w.alongSpeed.R(), w.alongAccel.R(), w.acrossAccel.R(),
@@ -489,6 +499,13 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     w.alongAccel.Add(pose.camera.y, accel.y);
     w.acrossAccel.Add(pose.camera.x, accel.x);
     w.upAccel.Add(pose.camera.z, accel.z);
+    const double change = Len(Sub(vel, g_lastVel));
+    const double a = change / dt;
+    ++w.speedChanges;
+    w.speedChangeSq += change * change;
+    w.speedChangeMax = std::max(w.speedChangeMax, change);
+    w.accelSq += a * a;
+    w.accelMax = std::max(w.accelMax, a);
   }
   g_lastVel = vel;
   g_lastVelValid = true;
