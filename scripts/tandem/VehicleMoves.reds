@@ -12,6 +12,8 @@ public class TandemVehicleMoves {
   private let m_rideSaidAt: Float;
   // (test: "vehicle ride hold off") never hold our seat's car for a spawn.
   public let m_rideHoldOff: Bool;
+  // (test: "vehicle camera watch on") the camera watch's car said every tick.
+  public let m_cameraWatch: Bool;
   // (test: "vehicle move PATH") the path asked for this run, over tandem.ini.
   public let m_moveAsked: String;
   private let m_rideParent: EntityID;
@@ -277,8 +279,13 @@ public class TandemVehicleMoves {
     let last = Vector4(moved.x, moved.y, moved.z, 1.0);
     if !first && moved.kinematic {
       // How far the body is from where the last move sent it, and whether
-      // it moved at all.
-      let error = Vector4.Distance(is, last);
+      // it moved at all. Moved already by this frame's early move: against
+      // that move's target (against the last tick's, it read one frame of
+      // motion, 0.77 m at 23 m/s, for a car that followed).
+      let error = TandemWheels.RideEarlyMiss(car, is);
+      if error < 0.0 {
+        error = Vector4.Distance(is, last);
+      }
       if error > this.m_moveError {
         this.m_moveError = error;
       }
@@ -368,7 +375,9 @@ public class TandemVehicleMoves {
     let teleportOnly = moved.teleportOnly || moved.physicsOff;
     // (A body not held yet: teleported this frame, held on a later one.)
     if TandemMoveRules.MovesKinematic(this.m_moveKinematic, this.m_moveHold, moved.held, teleportOnly, first, gap) {
-      if TandemWheels.Move(car, to, orientation, TandemMoveRules.MoveStep(step)) {
+      // (Moved already by this frame's early move, before the game placed our
+      // V in it: AskEarly. Not moved twice.)
+      if TandemWheels.RideMovedEarly(car) || TandemWheels.Move(car, to, orientation, TandemMoveRules.MoveStep(step)) {
         this.m_movedKinematic += 1;
         moved.px = is.X;
         moved.py = is.Y;
@@ -409,6 +418,38 @@ public class TandemVehicleMoves {
     moved.kinematic = false;
     moved.rested = same;
     this.Moved(moved, to, orientation, now, exact);
+  }
+
+  // The ride's frame (vehicles.md, "The ride's frame"; test: "vehicle ride
+  // early on"): the car our V rides in that another game drives, held and
+  // moved kinematic this tick, is moved by the next frame's PreBuckets
+  // (engine/ride_frame.cpp), before the game places our V in it, and not by
+  // MoveBody then; in any other state of it, by MoveBody alone. Asked every
+  // tick: a car not asked is left to MoveBody.
+  public func AskEarly(car: ref<GameObject>, owner: Uint32) -> Void {
+    if !TandemWheels.RideEarlyIs() {
+      return;
+    }
+    let id = car.GetEntityID();
+    if id != this.RideParent(this.system.WorldNow()) {
+      return;
+    }
+    let moved = this.MoverOf(id);
+    if moved.kinematic && moved.held && !moved.teleportOnly && !moved.physicsOff && !moved.rested {
+      TandemWheels.RideEarlyFor(car, owner);
+    } else {
+      TandemWheels.RideEarlyFor(null, 0u);
+    }
+  }
+
+  // (test: "vehicle camera watch on") the car our V is mounted to, for the
+  // camera watch (engine/ride_frame.cpp), every tick: any car, ours too.
+  public func TickCamera() -> Void {
+    if !this.m_cameraWatch {
+      return;
+    }
+    let parent = this.RideParent(this.system.WorldNow());
+    TandemWheels.CameraWatchCar(GameInstance.FindEntityByID(this.system.GetGameInstance(), parent));
   }
 
   // Whether the engine has a body's own physics off by a bit of its

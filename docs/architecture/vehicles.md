@@ -264,7 +264,9 @@ N moved by the engine, N held kinematic now, N given their physics
 back, N teleports (N first placements,
 N over 8 m, N of bodies that do not follow, N with the path off), N
 body(ies) that do not follow, N refused, N frame(s) our seat's car was
-not teleported, largest error E m in the last 10 to 20 s`. Scenarios
+not teleported, largest error E m in the last 10 to 20 s` (the body
+    against the last move's target; a car this frame's early move moved,
+    against that move's target). Scenarios
     `ride-traffic`, `ride-kinematic`.
 
 - **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
@@ -315,10 +317,79 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   the smoothed moment changed nothing measurable (686); but without the
   hold 260 proxy bodies in 50 s never came (cars missing from the
   passenger's street). The jolts go only with the kinematic path.
+- **The ride's frame** (`plugin/src/engine/ride_frame.cpp`, `TandemVehicleMoves.AskEarly`,
+  `TickCamera`; engine facts §13.451, §13.229; the early move is a switch,
+  on or off from a game's start by one line, `kRideEarly` in
+  `ride_frame.cpp`, on: measured 2026-12-23 on two games, the passenger's
+  camera in the car 3.98 mm rms with it against a vanilla passenger's 3.49
+  and 15.74 without it, the copy's acceleration 8.2 m/s² rms against 124). A frame's update groups run one after another:
+  PreBuckets, the buckets (vehicles, then characters, then attached
+  objects), PostBuckets (our script tick), CameraUpdate … PreRenderUpdate.
+  The engine moves what it drives kinematically in PreBuckets
+  (`vehicleMoveSystem/Update`, `TransformAnimator/OnTick`), so what is
+  mounted to it (V, the driver, the camera on V's head) is placed after it
+  in the same frame. MoveBody runs in PostBuckets, after the buckets placed
+  our V against the copy's last frame: the car is drawn this frame, V and
+  the camera a frame behind it. The early move (`vehicle ride early on|off`)
+  moves the one car our V rides in that another game drives, held and moved
+  kinematic by the script's last tick, in the next PreBuckets, from an
+  update of ours (`[U]/TandemRideFrame/EarlyMove`, registered by our game
+  system `TandemRideFrame` through the engine's registrar, hash
+  4259268103); MoveBody then skips its move of that car
+  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. The
+  early move and the script's tick later in the frame draw the same moment
+  (`Runtime::FrameUs`, read as the engine's frame begins, before
+  PreBuckets; `smoothing.md`); `vehicle ride early` counts, with the camera
+  watch on, a tick in another engine frame than PreBuckets ran in, moved or
+  not. The step the early move passes is `FrameInfo.deltaTime`, the step the
+  world moves by: in normal time the engine's `GetEngineTime` step to the
+  microsecond on every frame (riderec-61), in slow motion world time
+  (7.5 ms per 37 ms frame at 0.2, riderec-62). Its riders
+  (mounted), wheels, lamps, sound and marker are the engine's, placed after
+  it. A car not asked in the tick just before (left, deleted, released,
+  a tick skipped), not attached, whose physics are not ready, with a
+  teleport queued or no longer held is not moved early (counted:
+  `vehicle ride early`). The camera watch (`vehicle camera watch on|off`)
+  reads, in PreRenderUpdate (`[U]/TandemRideFrame/CameraWatch`), the active
+  camera and the car our V is mounted to (any car, ours too), and logs every
+  10 s of real time (in slow motion too; after its frames, the frame's mean
+  on our clock and the world's step, mean and max) `ride camera: N frames …; dashboard X px rms, Y max, frames over
+0.5/1/2/4 px …; camera in the car … mm rms …; car step change … mm rms …;
+fov …; early move on|off`, then per drawn frame the script ticks, our
+  PreBuckets runs and the car's moves by the script and early (each with
+  the frames that had none, two or more): the dashboard is where a point of
+  the car a metre ahead of last frame's camera lands on this frame's screen
+  (1080 rows, the FOV as vertical). The line also gives the car's speed change frame to frame (its step over
+  the frame's own dt: m/s rms, max) and the acceleration it makes (m/s²),
+  which uneven frames leave alone, unlike the step change; it splits the
+  camera's motion
+  in the car along, across and up (mm rms, max) and gives its place in the
+  car against the car's speed along it and its acceleration along, across
+  and up (Pearson's r). `vehicle camera watch dump [N]` logs the next N drawn
+  frames (60), `ride dump: …` each: the camera and our V in the car, the
+  car's speed and acceleration, where it is drawn less the last move's
+  target (and whose: script or early, its PreBuckets frame), and its rigid
+  body (`+0x2D8`, `+0x150`) and runtime data (`+0x5F0`, `+0x10`) less where
+  it is drawn (`VehicleInnerPositions`): a second writer after the move
+  shows there. Registrar missing, or our updates never run
+  once asked for: `ride frame` (`degradations.md`), MoveBody moves the car.
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
   and 200 m/s², and each seated puppet in its car's frame), `vehicle camera
-fpp|close|medium|far`, `vehicle move teleport|kinematic|velocity` (this
+fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride record SECONDS`
+  (every remote car's drawing frame by frame with what it drew from:
+  engine frame, the frame's beginning on our clock (`frame_start_us`) and
+  its step beside the world's (`frame_step_ms`, `world_step_ms`, on every
+  row of a frame), the clock read, the host clock,
+  the delay and the delay it moves toward, the drawn moment, the newest state's stamp and age, the states
+  past the moment, the branch and the correction; each remote state as it
+  came; our own car's states as stamped; with the camera watch on, each
+  drawn frame's car and camera, and the car's forward speed and share of
+  top speed in its runtime data, `+0xC8`/`+0xCC` (assumed: read in the
+  exe, not yet checked against a car the game drives):
+  `recordings/ride-HHMMSS.csv`, `plugin/src/ride_record.cpp`; off unless
+  asked, nothing read or kept then) and `vehicle ride
+early on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the
   every-other-frame hold of our seat's car), `vehicle reseat`, `pose hips
 seat|stream` (a seated puppet's hips: their height only, or its

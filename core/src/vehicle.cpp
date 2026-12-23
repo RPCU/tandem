@@ -140,7 +140,8 @@ proto::Vec3 Rotate(const proto::Quat &q, const proto::Vec3 &v) {
 // follows its curve, its velocity the cubic's own; when the velocities
 // disagree with the motion (a teleport, a crash, a hitch that froze the
 // car while the clock ran), the chord.
-void Between(const proto::VehicleState &a, const proto::VehicleState &b, float t, float span,
+// True on the cubic.
+bool Between(const proto::VehicleState &a, const proto::VehicleState &b, float t, float span,
              proto::Vec3 &position, proto::Vec3 &velocity, bool blendVelocity) {
   const auto lerp = [t](const proto::Vec3 &x, const proto::Vec3 &y) {
     return proto::Vec3{x.x + (y.x - x.x) * t, x.y + (y.y - x.y) * t, x.z + (y.z - x.z) * t};
@@ -170,10 +171,11 @@ void Between(const proto::VehicleState &a, const proto::VehicleState &b, float t
                    : proto::Vec3{rate(a.position.x, a.velocity.x, b.position.x, b.velocity.x),
                                  rate(a.position.y, a.velocity.y, b.position.y, b.velocity.y),
                                  rate(a.position.z, a.velocity.z, b.position.z, b.velocity.z)};
-  } else {
-    position = lerp(a.position, b.position);
-    velocity = blendVelocity ? lerp(a.velocity, b.velocity) : chord;
+    return true;
   }
+  position = lerp(a.position, b.position);
+  velocity = blendVelocity ? lerp(a.velocity, b.velocity) : chord;
+  return false;
 }
 
 bool Finite(const proto::Vec3 &v) {
@@ -250,7 +252,7 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
     const float span = Seconds(a.timeUs, b.timeUs);
     const float t =
         static_cast<float>(renderUs - a.timeUs) / static_cast<float>(b.timeUs - a.timeUs);
-    Between(a, b, t, span, ref.position, ref.velocity, false);
+    ref.onChord = !Between(a, b, t, span, ref.position, ref.velocity, false);
     ref.orientation = Turning(m_samples, i, t);
     ref.change = Length(Minus(b.velocity, a.velocity));
     ref.accel = ref.change / span;
@@ -304,9 +306,17 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
   if (m_asBefore)
     return AtBefore(renderUs);
   VehicleView view;
+  m_trace = {.renderUs = renderUs};
   if (m_samples.empty())
     return view;
+  m_trace.newestUs = m_samples.back().timeUs;
+  for (const auto &sample : m_samples)
+    m_trace.ahead += sample.timeUs > renderUs;
   const auto ref = ReferenceAt(renderUs);
+  m_trace.branch = renderUs <= m_samples.front().timeUs ? Branch::First
+                   : !ref.extrapolated          ? (ref.onChord ? Branch::Chord : Branch::Cubic)
+                   : Length(ref.velocity) > 0.f ? Branch::Along
+                                                : Branch::Held;
   const auto spin = Spin(ref.orientation, ReferenceAt(renderUs + kSpinProbeUs).orientation,
                          static_cast<float>(kSpinProbeUs) / 1e6f);
   const float dt =
@@ -404,6 +414,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
   view.velocity = m_drawnVelocity;
   view.orientation = m_drawnOrientation;
   view.extrapolated = ref.extrapolated;
+  m_trace.offsetM = Length(Minus(m_drawnPosition, ref.position));
   return view;
 }
 
@@ -412,8 +423,12 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
 // (Fade), a bigger one than kMaxBlendM a snap.
 VehicleView VehicleTrack::AtBefore(std::uint64_t renderUs) {
   VehicleView view;
+  m_trace = {.renderUs = renderUs};
   if (m_samples.empty())
     return view;
+  m_trace.newestUs = m_samples.back().timeUs;
+  for (const auto &sample : m_samples)
+    m_trace.ahead += sample.timeUs > renderUs;
   view.valid = true;
   const float dt = m_lastRenderUs && renderUs > m_lastRenderUs
                        ? std::min(static_cast<float>(renderUs - m_lastRenderUs) / 1e6f, 0.25f)
@@ -425,6 +440,7 @@ VehicleView VehicleTrack::AtBefore(std::uint64_t renderUs) {
     view.position = first.position;
     view.orientation = first.orientation;
     view.velocity = first.velocity;
+    m_trace.branch = Branch::First;
     done = true;
   }
   for (std::size_t i = 1; i < m_samples.size() && !done; ++i) {
@@ -434,16 +450,21 @@ VehicleView VehicleTrack::AtBefore(std::uint64_t renderUs) {
     const auto &a = m_samples[i - 1];
     const float t =
         static_cast<float>(renderUs - a.timeUs) / static_cast<float>(b.timeUs - a.timeUs);
-    Between(a, b, t, Seconds(a.timeUs, b.timeUs), view.position, view.velocity, true);
+    m_trace.branch =
+        Between(a, b, t, Seconds(a.timeUs, b.timeUs), view.position, view.velocity, true)
+            ? Branch::Cubic
+            : Branch::Chord;
     view.orientation = pose::Slerp(a.orientation, b.orientation, t);
     done = true;
   }
   const auto &last = m_samples.back();
   if (!done) {
     view.position = Along(last, renderUs);
-    view.velocity = renderUs - last.timeUs > kExtrapolateUs ? proto::Vec3{} : last.velocity;
+    const bool held = renderUs - last.timeUs > kExtrapolateUs;
+    view.velocity = held ? proto::Vec3{} : last.velocity;
     view.orientation = last.orientation;
     view.extrapolated = true;
+    m_trace.branch = held ? Branch::Held : Branch::Along;
   }
   if (m_guess && (!view.extrapolated || m_guess->seq != last.seq)) {
     const auto guess = Along(*m_guess, renderUs);
@@ -459,6 +480,7 @@ VehicleView VehicleTrack::AtBefore(std::uint64_t renderUs) {
   else
     m_guess.reset();
   view.position = Plus(view.position, m_offset);
+  m_trace.offsetM = Length(m_offset);
   return view;
 }
 

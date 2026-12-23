@@ -964,6 +964,9 @@ public:
   // comes (read at the call, late by up to 24 ms on a loaded game: the
   // shake of a car's copy). Our clock read now before the first frame.
   std::uint64_t FrameUs() const;
+  // (test: the ride record) This frame's beginning less the last one's on
+  // our clock (NoteEngineFrame), 0 before the second frame.
+  std::uint64_t FrameStepUs() const { return m_engineStepUs.load(std::memory_order_relaxed); }
   std::uint64_t FrameHostUs() const { return m_clock.NowUs(FrameUs()); }
   std::uint64_t FrameStampUs() const { return m_clock.StampUs(FrameUs()); }
 
@@ -1205,6 +1208,7 @@ private:
   // NoteWorldStep: in which engine frame (0: none), and the step.
   std::atomic<std::uint64_t> m_worldStepFrame{0};
   std::atomic<float> m_worldStep{0.f};
+  std::atomic<std::uint64_t> m_engineStepUs{0};  // FrameStepUs
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign
   std::atomic<std::uint64_t> m_skipSignUs{0};    // NoteSkipSign

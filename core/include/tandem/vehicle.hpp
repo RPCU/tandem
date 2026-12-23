@@ -150,13 +150,29 @@ public:
     float accel{};  // m/s2 the states' own velocities change by
     float change{}; // m/s they change by over its span
     bool extrapolated{};
+    bool onChord{};          // between states, on the chord (the ride record)
     std::uint32_t fromSeq{}; // extrapolated: from this state
   };
   Reference ReferenceAt(std::uint64_t renderUs) const;
 
+  // What the last At drew from (the ride record, plugin/src/ride_record.cpp):
+  // the moment, the newest state's stamp, how many states lie past the
+  // moment, the reference's branch (Branch) and how far the copy is off it
+  // (before 0.4.1, SetAsBefore: the fading correction's size).
+  enum class Branch : std::uint8_t { None, First, Cubic, Chord, Along, Held };
+  struct Trace {
+    std::uint64_t renderUs{};
+    std::uint64_t newestUs{};
+    std::uint32_t ahead{};
+    Branch branch{Branch::None};
+    float offsetM{};
+  };
+  const Trace &LastTrace() const { return m_trace; }
+
 private:
   VehicleView AtBefore(std::uint64_t renderUs);
 
+  Trace m_trace;
   std::deque<proto::VehicleState> m_samples;
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
