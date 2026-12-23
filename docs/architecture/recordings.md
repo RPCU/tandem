@@ -248,7 +248,9 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   hand-over an Update late (2 ms) at 16 s: the replay's `UpdateBegin` took
   a reading the recorder did not keep, so each Update's readings went one
   read late (a digest an Update late on CI now and then, 2026-12-06:
-  fixed, and `clockOff` says so). A call's readings are kept too (`Clock` entries, handed out across a call
+  fixed, and `clockOff` says so). A call's readings are kept too (`Clock` entries, right after the call and
+  before its sends: counted from the last send they came back later than they
+  were on a busy machine; handed out across a call
   inside it).
 - **The real games' passes replayed** (2026-12-13, main 2820b186, protocol
   46; `tandem-peer trace-replay` on each folder of `~/.cache/tandem/golden`):
