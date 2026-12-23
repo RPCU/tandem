@@ -387,13 +387,14 @@ public abstract class TandemSeats {
   // A seated puppet mounted again in its seat: unseated, and seated on a
   // later frame. Mounted again in place the engine mostly keeps it where it
   // is (4 drivers of 7 never came back, every passenger unseated did, logs of
-  // 2026-12-20 to 23). Only in the car our own V rides in is no seat left
-  // empty: an empty driver's seat put our riding V at the copy's wheel (our
-  // game drove the copy and the host left it behind, 2026-11-22), so there
-  // it is mounted again in place.
+  // 2026-12-20 to 23). An empty driver's seat put our riding V at the copy's
+  // wheel (our game drove the copy and the host left it behind, 2026-11-22):
+  // the game's own switch, 0.2 s after the seat frees, which PassengerSlides
+  // now refuses in a car a player drove. Where it would not (no puppet noted
+  // at that wheel), the driver of our ride is mounted again in place.
   public static func Remount(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, car: ref<GameObject>) -> Void {
     let game = system.GetGameInstance();
-    if system.Moves().RideParent(system.WorldNow()) == puppet.seatedIn {
+    if VehicleComponent.IsDriverSlot(puppet.seatedSlot) && system.Moves().RideParent(system.WorldNow()) == puppet.seatedIn && TandemSeats.PassengerSlides(car as VehicleObject, false, false) {
       TandemVehicles.Seat(game, body, car, puppet.seatedSlot);
       puppet.seatCheckAt = system.Now() + 0.3;
       return;
