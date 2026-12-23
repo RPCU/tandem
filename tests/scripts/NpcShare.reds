@@ -140,6 +140,21 @@ public abstract class VmStubsNpcShare {
     return n;
   }
 
+  // npcs::ScaleDue and SampleDue with a plain turn ((round + npc) % period;
+  // core's mixes the id): an event (new, engaged, hit, the first sample, a
+  // settling one) on any round.
+  public static func TandemNpcRules_ScaleDue(on: Bool, npc: Uint32, round: Int32, scaledAt: Float, hitAt: Float, ownHitAt: Float, detected: Int32, detectedBefore: Int32) -> Bool {
+    let hit = (hitAt > 0.0 && hitAt >= scaledAt) || (ownHitAt > 0.0 && ownHitAt >= scaledAt);
+    return on && (scaledAt <= 0.0 || (detected != 0 && detectedBefore == 0) || hit || (round + Cast<Int32>(npc)) % 5 == 0);
+  }
+
+  public static func TandemNpcRules_SampleDue(npc: Uint32, round: Int32, first: Bool, settling: Bool) -> Int32 {
+    if !first && (round + Cast<Int32>(npc)) % 18 == 0 {
+      return 2;
+    }
+    return first || settling || (round + Cast<Int32>(npc)) % 3 == 0 ? 1 : 0;
+  }
+
   public static func TandemNpcRules_WakeDue(wokeAt: Float, now: Float) -> Bool {
     return wokeAt > 0.0 && now - wokeAt >= 1.5;
   }
@@ -312,6 +327,12 @@ public abstract class VmStubsNpcShare {
 }
 
 @addMethod(TandemNpcs)
+public func VmTestScaledAt(npc: Uint32) -> String {
+  let known = this.FindNpc(npc);
+  return IsDefined(known) ? s"\(known.scaledAt)" : "none";
+}
+
+@addMethod(TandemNpcs)
 public func VmTestShare(now: Float) -> Void {
   this.m_you = 1u;
   this.m_now = now;
@@ -321,6 +342,21 @@ public func VmTestShare(now: Float) -> Void {
 public class TandemVmTestNpcShare {
   // A new NPC in our region: announced (Candidate, AdmitNew: Announce), in
   // this round's states, its health said; the next round says nothing again.
+  // Its first animation sample does not wait for its turn (npcs::SampleDue:
+  // round 0 is not npc 1's turn of 3 here), nor does its first scaling.
+  public static func TestFirstSampleOnItsFirstRound() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9101ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("anim"), "1;", "sampled on its first round");
+    TandemVmEqualStr(npcs.VmTestScaledAt(1u), "1", "scaled on its first round");
+  }
+
   public static func TestAnnounced() -> Void {
     VmScene.Reset();
     TandemVmSetInt("host", 1);

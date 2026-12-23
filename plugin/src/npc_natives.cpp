@@ -123,6 +123,16 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::Reborn(sameRecord, jumped, fixed);
   }
   static bool WakeDue(float wokeAt, float now) { return npcs::WakeDue(wokeAt, now); }
+  // The share round's work spread over its rounds (npcs::ScaleDue, SampleDue).
+  static bool ScaleDue(bool on, std::uint32_t npc, std::int32_t round, float scaledAt, float hitAt,
+                       float ownHitAt, std::int32_t detected, std::int32_t detectedBefore) {
+    return npcs::ScaleDue(on, npc, static_cast<std::uint32_t>(round), scaledAt, hitAt, ownHitAt,
+                          detected, detectedBefore);
+  }
+  static std::int32_t SampleDue(std::uint32_t npc, std::int32_t round, bool first, bool settling) {
+    return static_cast<std::int32_t>(
+        npcs::SampleDue(npc, static_cast<std::uint32_t>(round), first, settling));
+  }
   static bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
     return npcs::HealthSay(health, sent, protect, sentProtect);
   }
@@ -359,6 +369,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Listed);
   RTTI_METHOD(Reborn);
   RTTI_METHOD(WakeDue);
+  RTTI_METHOD(ScaleDue);
+  RTTI_METHOD(SampleDue);
   RTTI_METHOD(HealthSay);
   RTTI_METHOD(PoiseSay);
   RTTI_METHOD(Kept);

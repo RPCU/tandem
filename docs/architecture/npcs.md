@@ -62,8 +62,12 @@ ends. The thresholds are percentages of the total health the NPC's
 points, one hit must take a quarter more per extra player to stagger it,
 whatever that component read.
 
-**Who counts** (`scaling::Counter`, run on the owner twice a second,
-`TandemProgress.ScaleCount`). A V counts for an NPC from within 100 m of it,
+**Who counts** (`scaling::Counter`, run on the owner for each NPC on its
+own turn of the share rounds, one in `npcs::kScaleRounds` (5: about twice
+a second), and at once for one new to us or a new body, one that has just
+detected a V or gone into combat with one, or one hit since (`npcs::ScaleDue`;
+before 2026-12-23 every NPC on one round twice a second, a spike of 35 to
+109 ms with 125 shared, pair-crowd-crossings), `TandemProgress.ScaleCount`). A V counts for an NPC from within 100 m of it,
 and stops beyond 130 m; or while it fights it (in combat with it, its top
 hostile threat, or it hit the NPC in the last 5 s), from anywhere, and for
 5 s after. 100 m: past the range most fights are fought at, inside the
@@ -787,10 +791,15 @@ and frame. Same message and wire form; the receiving side is unchanged.
 
 - Gain: a state leaves on the frame after the change, not up to 250 ms
   later, and a state held for less than 250 ms is no longer skipped.
-- Work left per shared NPC: four times a second, the lookup of what was
-  sent and, out of `Relaxed`, one `GetTopHostileThreat`; every 2 s the
-  whole read (three blackboard reads, the hand's slot,
-  `IsActorInWorkspot`). Before: the whole read four times a second.
+- Work left per shared NPC, on its own turn of the share rounds
+  (`npcs::SampleDue`: one round in `kSampleRounds`, 3, about every 0.3 s,
+  each NPC on another, so the rounds share the work evenly): the lookup of
+  what was sent and, out of `Relaxed`, one `GetTopHostileThreat`; one round
+  in `kFullReadRounds` (18, about every 2 s) the whole read (three
+  blackboard reads, the hand's slot, `IsActorInWorkspot`). Its first sample
+  and a settling one (`Settling`: read on an event, every round until
+  settled) never wait for the turn. Before: the whole read four times a
+  second; until 2026-12-23 every NPC on the same rounds (a spike).
 - The 2 s poll sends what it finds and logs what an event should have told
   (info, the first 10 then every 25th):
   `npc anims: poll caught a change the events missed: npc N stance 3 -> 1 (K missed so far)`.
