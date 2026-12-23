@@ -916,12 +916,6 @@ again_at() {
   echo "  staging: $1 V not at $2, settled at $3: the teleport again in 3 s"
   sleep 3
 }
-# shellcheck disable=SC2329 # (called by the scenarios, and through timed)
-at() {
-  echo "  staging: $1 not held at $2, settled at $3: the teleport again in 3 s ('landing lost' allowed)"
-  allow_fallback 'landing lost'
-  sleep 3
-}
 at() {
   local where x y z start=$SECONDS line='' silent back from limit=45 status tries=0 fell='' lost
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
