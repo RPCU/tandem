@@ -33,6 +33,14 @@ public abstract class VmStubsReviveDown {
     return 0;
   }
 
+  // kDownFor 120 s.
+  public static func TandemReviveRules_DownLeft(life: Int32, reviving: Bool, upOthers: Int32, now: Float, since: Float) -> Int32 {
+    if life != 1 || reviving || upOthers <= 0 {
+      return -1;
+    }
+    return CeilF(ClampF(120.0 - (now - since), 0.0, 120.0));
+  }
+
   // kHold 10 s.
   public static func TandemReviveRules_Progress(now: Float, since: Float) -> Float {
     return (now - since) / 10.0;
@@ -76,7 +84,31 @@ public func VmTestTakeWaiting(others: array<Uint32>) -> Bool {
   return this.TakeWaiting(GetPlayer(this.m_game), others);
 }
 
+@addMethod(TandemRevive)
+public func VmTestCountDown(since: Float, now: Float) -> String {
+  this.m_quietSince = since;
+  this.m_now = now;
+  this.CountDown();
+  return s"said \(this.m_downSaid - 1)";
+}
+
 public class TandemVmTestReviveDown {
+  // Down with Judy up: the screen counts our 120 s, a revive clears it, and
+  // it counts again from 120 once the revive stops.
+  public static func TestCountDown() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.0, 100.0), "said 120", "at once");
+    TandemVmEqualStr(TandemVmGetStr("log"), "revive: nobody reviving us: 120 s before we get up beside Judy, said on screen", "said");
+    TandemVmEqualStr(revive.VmTestCountDown(100.0, 190.0), "said 30", "it counts");
+    revive.VmTestRevivedBy(2u, 0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.0, 191.0), "said -1", "a revive: nothing to count");
+    revive.VmTestRevivedBy(2u, 1);
+    TandemVmEqualStr(revive.VmTestCountDown(191.0, 191.0), "said 120", "stopped: the 120 s again");
+    revive.VmTestState(true, 0, -1000.0, 1u, 200.0);
+    TandemVmEqualStr(revive.VmTestCountDown(191.0, 200.0), "said -1", "up: nothing");
+  }
+
   // Not down: a revive is ignored, said.
   public static func TestNotDown() -> Void {
     let revive = VmRevive.Scene(0);
