@@ -15,8 +15,12 @@ title 2.5 "CO-OP FOR CYBERPUNK 2077" game 0
 # behind passing vans, one passing close to it: left out).
 shot arrive-25-ours-30 13.0 4.9 caption "TWO PLAYERS, ONE NIGHT CITY"
 # How we meet: Rook far off, Nova's offer on Rook's screen, the travel.
-shot regroup-31-partner 1.0 4.5 dip caption "FAR APART? JOIN YOUR PARTNER"
-shot regroup-31-partner 5.5 5.0 caption "ONE PRESS, AND YOU ARE THERE"
+# regroup-31 (its -30 file): Rook at a Fuyutsuki stall, Nova's offer top
+# right from about 5 s; the travel's loading screens 7-24 cut (the dip
+# says time passed); Rook lands 2 m behind Nova at 25, "Joined Nova's
+# session".
+shot regroup-31-partner-30 3.0 4.0 dip caption "FAR APART? JOIN YOUR PARTNER"
+shot regroup-31-partner-30 25.0 5.5 dip caption "ACCEPT, AND TRAVEL TO THEM"
 # Travel: Nova drives, Rook rides (outside, then from Rook's seat).
 # ride-27: Nova's car up Kabuki's east road (its camera outside), 12-17;
 # the HUD's AUTODRIVE sign under a plate.
