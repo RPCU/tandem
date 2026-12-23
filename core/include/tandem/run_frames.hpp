@@ -21,11 +21,17 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace tandem::runs {
+// Whether a game records its runs: what tandem.ini's run_record says, else
+// only a test game (test = on, which tools/game.sh role host|join|off and
+// tools/instance.sh role write; off by default, never a player's).
+constexpr bool Records(bool test, std::optional<bool> written) { return written.value_or(test); }
+
 // Why a body is not the stream's to move now (Placed).
 enum class Holder : std::uint8_t { Stream = 0, Seat = 1, Ride = 2, Held = 3 };
 
