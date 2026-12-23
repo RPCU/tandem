@@ -65,12 +65,39 @@ public abstract class VmStubsVRecord {
     return record == t"Items.VmGun" || record == t"Items.VmRifle" ? gamedataItemStructure.Unique : gamedataItemStructure.Stackable;
   }
 
-  // The gun as the game holds it: upgraded once, Rare (3), an old scope.
+  // The gun as the game holds it: upgraded once, Rare (3), an old scope;
+  // a modifier that is not saved (the round's probe) read while it is on,
+  // unless the test says the game refuses that stat ("refuse"). Saved ones
+  // are only noted ("saved").
   public static func gameItemData_GetStatValueByType(type: gamedataStatType) -> Float {
+    let value = Equals(type, gamedataStatType.WasItemUpgraded) ? 1.0 : 0.0;
     if Equals(type, gamedataStatType.Quality) {
-      return 3.0;
+      value = 3.0;
     }
-    return Equals(type, gamedataStatType.WasItemUpgraded) ? 1.0 : 0.0;
+    if TandemVmGetInt("probing") == 1 && TandemVmGetInt("probeStat") == EnumInt(type) && TandemVmGetInt("refuse") != EnumInt(type) + 1 {
+      value += Cast<Float>(TandemVmGetInt("probeValue"));
+    }
+    return value;
+  }
+
+  public static func StatsSystem_AddModifier(objID: StatsObjectID, modifierData: ref<gameStatModifierData>) -> Bool {
+    let constant = modifierData as gameConstantStatModifierData;
+    if IsDefined(constant) {
+      TandemVmSetInt("probing", 1);
+      TandemVmSetInt("probeStat", EnumInt(constant.statType));
+      TandemVmSetInt("probeValue", Cast<Int32>(constant.value));
+    }
+    return true;
+  }
+
+  public static func StatsSystem_RemoveModifier(objID: StatsObjectID, modifierData: ref<gameStatModifierData>) -> Bool {
+    TandemVmSetInt("probing", 0);
+    return true;
+  }
+
+  // The gun's type: a weapon, or (the test says "misc") a Gen_Misc item.
+  public static func gameItemData_GetItemType() -> gamedataItemType {
+    return TandemVmGetInt("misc") == 1 ? gamedataItemType.Gen_Misc : gamedataItemType.Wea_Handgun;
   }
 
   public static func gameItemData_GetStatsObjectID() -> StatsObjectID {
@@ -427,6 +454,35 @@ public class TandemVmTestVRecord {
     TandemVmSetStr("snap", "");
     record.VmTestSnapshot(0);
     TandemVmAssert(StrContains(TandemVmGetStr("snap"), "0 item Items.VmJunk 2 x5; "), "the baseline whole");
+  }
+
+  // A stat the game does not let a modifier move (the gun's Quality here):
+  // never saved, on a weapon left (the fallback at the end), on a Gen_Misc
+  // item set aside and not counted as left (a worn garment's Quality,
+  // hostworld-leave 2026-12-23: seven saved +1 piled on it).
+  public static func TestAStatTheGameRefusesIsNeverSaved() -> Void {
+    TandemVmTestVRecord.Scene();
+    TandemVmSetInt("refuse", EnumInt(gamedataStatType.Quality) + 1);
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestRound(10.0);
+    TandemVmEqualStr(TandemVmGetStr("saved"), s"\(EnumInt(gamedataStatType.WasItemUpgraded)) +1; \(EnumInt(gamedataStatType.Humanity)) +6; ", "the refused Quality never saved, the rest as before");
+    // Left: that one step, every round. On a weapon it stays left.
+    TandemVmSetInt("left", 1);
+    record.VmTestRound(11.0);
+    TandemVmAssert(!record.VmTestGiven(), "a weapon's refused stat stays left");
+    TandemVmEqualStr(TandemVmGetStr("saved"), s"\(EnumInt(gamedataStatType.WasItemUpgraded)) +1; \(EnumInt(gamedataStatType.Humanity)) +6; \(EnumInt(gamedataStatType.WasItemUpgraded)) +1; \(EnumInt(gamedataStatType.Humanity)) +6; ", "asked again, still never saved");
+    // The same on a Gen_Misc item: set aside once refused, then not left.
+    TandemVmTestVRecord.Scene();
+    TandemVmSetInt("refuse", EnumInt(gamedataStatType.Quality) + 1);
+    TandemVmSetInt("misc", 1);
+    let other = new TandemVRecord();
+    other.VmTestStart();
+    other.VmTestRound(10.0);
+    TandemVmSetInt("left", 1);
+    other.VmTestRound(11.0);
+    TandemVmAssert(other.VmTestGiven(), "given: the set-aside step is not left");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
   }
 
   // Steps that never take (7 rounds): the rest is said, the save comes.
