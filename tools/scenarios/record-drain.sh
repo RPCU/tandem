@@ -33,10 +33,12 @@
 # cycle's change is fitted per spawn, death and ganger-minute of fire, and
 # averaged per cycle kind: a moving count's verdict names the kind that
 # moved most, where the search for the fault begins.
+# A single reading of a strong count at 0, or `none` after a number: moves.
 # Not decided, never a pass: a watched record with fewer than 30 readings,
-# fewer than 2 baselines, no calibration, the gangers' holdings all one gun, or the
-# target's last-shot gun (`npc hostile weapons`, read each minute) never
-# seen to change: its record was never rewritten.
+# a deletion without its baseline, a cycle read less than every 2 s, no
+# calibration, the gangers' holdings all one gun, or the
+# target's last-shot gun (`npc hostile weapons`, read each minute) not seen
+# to change in every fire or long cycle.
 # Results, also in $out/verdict.txt:
 #   record-drain counts: ours (moved at the puppet, or at V hosted, and not
 #     with no session), the game's own (moved with no session), no fall,
@@ -116,15 +118,21 @@ for path in paths:
             rows.append((t, line))
 rows.sort(key=lambda r: r[0])
 reads, weak, named, events, warned, sums = {}, {}, set(), [], 0, []
+zeros = {}  # a strong count read 0, or `none` after a number: its times
 held, shot = set(), []
 aim = r"our V last shot with (\S+)" if target == "v" else r"player \d+'s puppet last shot with (\S+)"
 for t, line in rows:
     if "record watch, " in line or "record watch: a record" in line:
         warned += "no strong reference left" in line
         named.update(re.findall(r"([\w.<>:]+): (?:strong \d+|none)", line))
+        for name in re.findall(r"([\w.<>:]+): none", line):
+            if name in reads:
+                zeros.setdefault(name, []).append(t)
         now = {}
         for name, strong, w in re.findall(r"([\w.<>:]+): strong (\d+) weak (\d+)", line):
             now[name] = strong
+            if strong == "0":
+                zeros.setdefault(name, []).append(t)
             reads.setdefault(name, []).append((t, int(strong)))
             weak.setdefault(name, []).append((t, int(w)))
         if all(g in now for g in guns):
@@ -138,7 +146,7 @@ for t, line in rows:
     elif m := re.search(r"npc hostile weapons: .*holding:([^;]*)", line):
         held.update(n for n in m.group(1).split() if n != "nothing")
         if a := re.search(aim, line):
-            shot.append(a.group(1))
+            shot.append((t, a.group(1)))
 
 # Cycles: from one deletion to the next; each one's spawns, deaths and
 # ganger-minutes of fire (standing gangers × time).
@@ -253,8 +261,12 @@ def judge(name, pts, record=None, drop_refs=None):
         return "unmeasured", f"{name}: {len(pts)} reading(s), {MIN_READINGS} needed", {}
     base = baselines(pts)
     known = [(clears[i], b) for i, b in enumerate(base) if b is not None]
-    if len(known) < 2:
-        return "unmeasured", f"{name}: {len(known)} baseline(s), 2 needed; min {min(s for _, s in pts)}", {}
+    lowest = min(s for _, s in pts)
+    if len(known) < 2 or len(known) < len(clears):
+        return "unmeasured", f"{name}: {len(known)} baseline(s) of {len(clears)} deletions (each cycle needs one before and after); lowest reading {lowest}", {}
+    for a, b in zip(clears, clears[1:]):
+        if sum(1 for t, _ in pts if a <= t < b) < 0.5 * (b - a):
+            return "unmeasured", f"{name}: under one reading every 2 s between the deletions at +{a - clears[0]:.0f} s and +{b - clears[0]:.0f} s; lowest reading {lowest}", {}
     first = known[0][1]
     after = [s for t, s in pts if t >= clears[0]]
     medians = [statistics.median(after[i : i + 30]) for i in range(0, max(1, len(after) - 29))]
@@ -284,7 +296,7 @@ def judge(name, pts, record=None, drop_refs=None):
         fit += f"; mean change per cycle: {per}"
     text = (
         f"{name}: {word.upper() if word != 'holds' else word}, baselines {' '.join(str(round(b)) for _, b in known)}, "
-        f"lowest 30 s median {low:g}, {len(pts)} readings{fit}"
+        f"lowest 30 s median {low:g}, lowest reading {lowest}, {len(pts)} readings{fit}"
     )
     return word, text, kinds
 
@@ -307,7 +319,9 @@ for name in sorted(named):
 sword, stext, _ = judge(f"the sum of {len(guns)} guns", sums, None, drop_strong)
 parts.append(stext)
 gunwords = [words.get(g, "unmeasured") for g in guns]
-moved = warned or any(w in ("falls", "rises") for w in words.values()) or sword in ("falls", "rises")
+for name, times in sorted(zeros.items()):
+    parts.append(f"{name}: strong 0 or gone in {len(times)} reading(s), first at +{times[0] - (clears[0] if clears else times[0]):.0f} s")
+moved = warned or zeros or any(w in ("falls", "rises") for w in words.values()) or sword in ("falls", "rises")
 if moved:
     status = "moves"
     if "falls" in gunwords and "rises" in gunwords and sword == "holds":
@@ -318,15 +332,22 @@ if moved:
         parts.append("never released: the guns' sum rose past the guns dropped")
 elif any(w == "unmeasured" for w in words.values()) or sword == "unmeasured" or not named:
     status = "unmeasured"
-changes = sum(1 for a, b in zip(shot, shot[1:]) if a != b and a != "none" and b != "none")
-seen = sorted(set(shot) - {"none"})
+changes = sum(1 for (_, a), (_, b) in zip(shot, shot[1:]) if a != b and a != "none" and b != "none")
+seen = sorted(set(g for _, g in shot) - {"none"})
+# Seen rewritten in every cycle of minutes of fire (a kill cycle has one
+# reading): from one reading to the next within it.
+unseen = 0
+for i, c in enumerate(cycles):
+    if c["kind"] in ("fire", "long") and i + 1 < len(clears):
+        mine = [g for t, g in shot if clears[i] < t < clears[i + 1] and g != "none"]
+        unseen += not any(a != b for a, b in zip(mine, mine[1:]))
 parts.append(f"held: {' '.join(sorted(held)) or 'nothing'}; the {'V' if target == 'v' else 'puppet'}'s last-shot gun read {len(shot)} times: {' '.join(seen) or 'none'}, changed between {changes} reading(s) (that it changes, not how often it is written)")
 if status == "holds" and (drop_strong is None or drop_weak is None):
     status = "unmeasured"
     parts.append("no calibration: what the dropped guns hold could hide a fall")
-if status == "holds" and (len(held) < 2 or changes < 1):
+if status == "holds" and (len(held) < 2 or changes < 1 or unseen):
     status = "unmeasured"
-    parts.append("one gun only, or its record never seen rewritten: proves nothing")
+    parts.append(f"one gun only, or its record not seen rewritten ({unseen} cycle(s) of fire without a change): proves nothing")
 print(status)
 print(max(blame, key=blame.get) if blame else "-")
 print(
