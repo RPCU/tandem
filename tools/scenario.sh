@@ -353,11 +353,14 @@ staged() {
   echo "  staged: from here on, the test"
 }
 # A failure now is the staging's: inside a helper of it, or before `staged`
-# in a scenario that says it.
+# in a scenario that says it. Never a start's, a reset's or a join's: our mod
+# does those too, and one that fails now and then must be seen (a sweep runs
+# a staging failure once more).
 in_staging() {
-  case $phase_now in start | join | staging) [ -z "$phase_test" ] ;;
-  before | reset) true ;;
-  test) [ -z "$phase_test" ] && grep -q '^ *staged$' "${scenario_file:-/dev/null}" ;;
+  [ -z "$phase_test" ] || return 1
+  case $phase_now in
+  staging) true ;;
+  test) grep -q '^ *staged$' "${scenario_file:-/dev/null}" ;;
   *) false ;;
   esac
 }
@@ -896,21 +899,37 @@ spot() {
   awk -v n="$1" '$1 == n { print $2, $3, $4, $5; found = 1; exit } END { exit !found }' "$fixture_file"
 }
 fixtures() { awk '!/^#/ && NF >= 4 { print $1 }' "$fixture_file"; }
-# again_at WHO SPOT FELL: a staging teleport made again. The fallback its
-# fall registered (the landing found no ground) is this teleport's, not the
-# scenario's: allowed from here on, and said.
+# lost_ground ours|partner: how often that game's landing guard gave up
+# (`landing lost`: it holds V until the ground is there, or puts V back).
+lost_ground() {
+  if [ "$1" = ours ]; then since; else psince; fi | grep -cE 'degraded: (fallback )?landing lost' || true
+}
+# again_at ours|partner SPOT FELL LOST: a staging teleport may be made again.
+# Not when the guard gave up on it (more often than LOST times now): that is
+# our mod's own fault, the test's failure whatever the scenario tests.
 again_at() {
+  if [ "$1" = ours ]; then synced; else psynced; fi
+  if [ "$(lost_ground "$1")" -gt "$4" ]; then
+    phase_test=1
+    fail "$1 V fell on its way to $2, settled at $3: the landing guard lost the ground ('landing lost')"
+  fi
+  echo "  staging: $1 V not at $2, settled at $3: the teleport again in 3 s"
+  sleep 3
+}
+# shellcheck disable=SC2329 # (called by the scenarios, and through timed)
+at() {
   echo "  staging: $1 not held at $2, settled at $3: the teleport again in 3 s ('landing lost' allowed)"
   allow_fallback 'landing lost'
   sleep 3
 }
 at() {
-  local where x y z start=$SECONDS line='' silent back from limit=45 status tries=0 fell=''
+  local where x y z start=$SECONDS line='' silent back from limit=45 status tries=0 fell='' lost
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
   silent=$(watchdog_lines 'silent|paused')
   back=$(watchdog_lines back)
   from=$(settled_lines)
+  lost=$(lost_ground ours)
   cmd teleport "$where"
   from=$(settled_before ours "$from")
   # There and settled: the game's line within 4 m of the spot (our V stood
@@ -936,7 +955,7 @@ at() {
       # same place twice is the spot's fault.
       if ((tries < 2)) && [ "${line##*settled at }" != "$fell" ]; then
         tries=$((tries + 1)) fell=${line##*settled at }
-        again_at ours "$1" "$fell"
+        again_at ours "$1" "$fell" "$lost"
         from=$(settled_lines) start=$SECONDS
         cmd teleport "$where"
         from=$(settled_before ours "$from")
@@ -1851,6 +1870,7 @@ partner_early() {
   [ -n "$partner" ] && [ "${TANDEM_PARTNER_EARLY:-1}" != 0 ] && grep -q '^# needs two games' "$1" || return 0
   mkdir -p "$cache"
   early_log=$cache/partner-early.log
+  set -m # (a process group of its own, for early_stop)
   (
     trap - EXIT
     # (Streams of its own: ours are the scenario's to stop.)
@@ -1879,13 +1899,20 @@ partner_early() {
     echo "early: ready"
   ) >"$early_log" 2>&1 </dev/null &
   early_pid=$!
+  set +m
 }
 # early_stop: a run that ended before its partner_join leaves nothing sending
 # commands to the partner behind it.
+# (Its whole process group: the command it was at would go on alone.)
 early_stop() {
+  local i
   [ -n "$early_pid" ] || return 0
-  kill "$early_pid" 2>/dev/null || true
-  wait "$early_pid" 2>/dev/null || true
+  kill -- "-$early_pid" 2>/dev/null || true
+  for i in $(seq 1 30); do
+    kill -0 -- "-$early_pid" 2>/dev/null || break
+    [ "$i" != 20 ] || kill -KILL -- "-$early_pid" 2>/dev/null || true
+    sleep 0.1
+  done
   early_pid=''
 }
 # early_done: partner_early ran to its end; waited for once.
@@ -2299,13 +2326,15 @@ partner_crowd() {
 }
 # The partner's V at a spot (as `at`: within 4 m, then the world streams in).
 pat() {
-  local where x y z start=$SECONDS line from status=0 tries=0 fell=''
+  local where x y z start=$SECONDS line from status=0 tries=0 fell='' lost
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
   # As at: the partner's own "teleport: settled" line there, 60 s at most;
   # its first one elsewhere fails at once. (Was: its position asked every
   # 1.5 s, then a fixed 5 s.)
   # Not held: again, as at.
+  psynced
+  lost=$(lost_ground partner)
   while :; do
     status=0
     from=$(psettled_lines)
@@ -2314,7 +2343,7 @@ pat() {
     line=$(await_settled partner "$from" "$x" "$y" "$z" 60 first) || status=$?
     [ "$status" = 3 ] && ((tries < 2)) && [ "${line##*settled at }" != "$fell" ] || break
     tries=$((tries + 1)) fell=${line##*settled at }
-    again_at "the partner" "$1" "$fell"
+    again_at partner "$1" "$fell" "$lost"
   done
   if [ "$status" = 0 ]; then
     echo "  partner at $1 ($where) in $((SECONDS - start)) s"

@@ -564,7 +564,7 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   `reset` (not in
   the test state), `launch` (`ensure` failed), `pilot`, `staging` (its test was never
   reached: run once more at once, `NAME.staging.log` the first try, named
-  in the result and at the end, passed or not;
+  in the result and at the end, passed or not, and no pass noted for a later skip;
   `SWEEP_STAGING_TRIES=1`: not), `location` (the
   game's log says the spot lacks what the scenario needs:
   `no turret within 60 m`, `interact look: nothing there`), `wording` (an expect timed out, and a line beginning as
@@ -583,10 +583,12 @@ helps:
 - `staged` in a scenario, once each V stands where it should and the target
   is there (`stands ours|partner SPOT [METRES] [DEGREES]` reads a V's place
   back): a failure before it is `STAGING FAILED` (not passed, and told from
-  the test's), and its seconds are not the test's.
+  the test's; a start, a reset or a join that fails is always `FAILED`: our
+  mod does those), and its seconds are not the test's.
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
   ground not streamed in yet); the same landing twice is a bad spot and
-  fails at once.
+  fails at once, and one the landing guard gave up on (`landing lost`) is
+  the mod's failure: `FAILED`, never made again.
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
