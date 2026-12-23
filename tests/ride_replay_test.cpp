@@ -2,7 +2,7 @@
 // sync::RemoteCar, judged as their passenger saw them
 // (docs/architecture/recordings.md, "Ride moments").
 
-#include "ride_replay.hpp"
+#include "ride_judge.hpp"
 
 #include <doctest/doctest.h>
 
@@ -17,139 +17,9 @@
 
 using namespace tandem;
 
+using namespace tandem::ride;
+
 namespace {
-using Put = sync::VehicleTrack::Put;
-
-constexpr float kMostChangeMs = 1.5f; // m/s from one frame to the next
-// A submission's stamp and its car's place disagree by up to one engine step
-// (66 ms at 25 m/s): the copy goes on evenly past one that does.
-constexpr float kOneStepM = 1.65f;
-constexpr std::uint64_t kHitUs = 400'000;
-constexpr std::uint64_t kStallUs = 150'000;
-constexpr std::uint64_t kOverStallUs = 4'000'000; // eased back within this
-// Silent longer than any freeze of a driver's game seen: a car heard again
-// may be put.
-constexpr std::uint64_t kSilenceUs = 2'000'000;
-
-float Length(const proto::Vec3 &v) { return std::hypot(v.x, v.y, v.z); }
-proto::Vec3 Minus(const proto::Vec3 &a, const proto::Vec3 &b) {
-  return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-
-// What the driver's own submissions say, whatever came of them.
-struct Truth {
-  const std::vector<proto::VehicleState> &driver;
-  std::size_t After(std::uint64_t us) const {
-    return static_cast<std::size_t>(
-        std::ranges::upper_bound(driver, us, {}, &proto::VehicleState::timeUs) - driver.begin());
-  }
-  proto::Vec3 At(std::uint64_t us) const {
-    const auto n = After(us);
-    if (n == 0)
-      return driver.front().position;
-    if (n == driver.size())
-      return driver.back().position;
-    const auto &a = driver[n - 1], &b = driver[n];
-    const float t = static_cast<float>(us - a.timeUs) / static_cast<float>(b.timeUs - a.timeUs);
-    const auto way = Minus(b.position, a.position);
-    return {a.position.x + way.x * t, a.position.y + way.y * t, a.position.z + way.z * t};
-  }
-  // The hardest hit (a change of speed at over kImpactAccel) in the
-  // `beforeUs` before `us`: its change of speed.
-  float Hit(std::uint64_t us, std::uint64_t beforeUs) const {
-    float most = 0.f;
-    for (auto n = std::max<std::size_t>(After(us - beforeUs), 1);
-         n < driver.size() && driver[n - 1].timeUs < us; ++n) {
-      const float change = Length(Minus(driver[n].velocity, driver[n - 1].velocity));
-      const float seconds = static_cast<float>(driver[n].timeUs - driver[n - 1].timeUs) / 1e6f;
-      if (change > sync::VehicleTrack::kImpactAccel * seconds)
-        most += change;
-    }
-    return most;
-  }
-  bool SilentFor(std::uint64_t us, std::uint64_t gapUs, std::uint64_t beforeUs) const {
-    for (std::size_t n = 1; n < driver.size() && driver[n - 1].timeUs < us; ++n)
-      if (driver[n].timeUs - driver[n - 1].timeUs >= gapUs && driver[n].timeUs + beforeUs > us)
-        return true;
-    return false;
-  }
-};
-
-struct Seen {
-  int frames{}, hits{}, puts{}, stalls{};
-  float worstChange{};    // m/s, away from a hit
-  float worstHitChange{}; // m/s, at one
-  float worstOff{};       // m off the driver's own path at the moment drawn
-  float worstCalmOff{};   // the same, no stall or hit just before
-  double lagMs{};         // the mean
-  double worstLagMs{};
-  float worstFromGame{}; // off what the game drew (a case with --drawn)
-};
-
-Seen Judge(const ride::Cut &cut) {
-  const Truth truth{cut.driver};
-  Seen seen;
-  for (std::size_t n = 1; n < cut.driver.size(); ++n) {
-    const auto gap = cut.driver[n].timeUs - cut.driver[n - 1].timeUs;
-    seen.stalls += gap >= kStallUs && gap < kSilenceUs && Length(cut.driver[n].velocity) > 1.f;
-  }
-  const auto frames = ride::Replay(cut);
-  std::optional<proto::Vec3> speedBefore;
-  for (std::size_t n = 0; n < frames.size(); ++n) {
-    const auto &frame = frames[n];
-    const auto &event = *frame.event;
-    const auto &view = frame.drawn.view;
-    const auto moment = frame.trace.renderUs;
-    CAPTURE(static_cast<double>(event.hostUs - ride::kStartUs) / 1e6);
-    REQUIRE(view.valid);
-    ++seen.frames;
-    // How far in the past the passenger sees the car.
-    const double lag = static_cast<double>(event.hostUs - moment) / 1e3;
-    seen.lagMs += lag;
-    seen.worstLagMs = std::max(seen.worstLagMs, lag);
-    // Never put without a cause.
-    const bool notDrawn = n > 0 && event.localUs - frames[n - 1].event->localUs > 900'000;
-    if (frame.trace.put != Put::None) {
-      seen.puts += frame.trace.put != Put::BeforeFirst;
-      CAPTURE(static_cast<int>(frame.trace.put));
-      CAPTURE(frame.trace.putM);
-      CHECK((n == 0 || notDrawn || frame.trace.put == Put::BeforeFirst ||
-             truth.SilentFor(event.hostUs, kSilenceUs, 500'000)));
-    }
-    CHECK(frame.trace.momentSnapUs == 0);
-    // On the driver's path, however it got there.
-    const float off = Length(Minus(view.position, truth.At(moment)));
-    const float hit = truth.Hit(moment + 100'000, kHitUs);
-    seen.worstOff = std::max(seen.worstOff, off);
-    if (hit == 0.f && !truth.SilentFor(event.hostUs, kStallUs, kOverStallUs))
-      seen.worstCalmOff = std::max(seen.worstCalmOff, off);
-    // Its speed by the engine's own step, as the passenger's world shows it.
-    if (n == 0 || frame.trace.put != Put::None || !(event.stepS > 0.f)) {
-      speedBefore.reset();
-      continue;
-    }
-    const auto way = Minus(view.position, frames[n - 1].drawn.view.position);
-    const proto::Vec3 speed{way.x / event.stepS, way.y / event.stepS, way.z / event.stepS};
-    if (speedBefore) {
-      const float change = Length(Minus(speed, *speedBefore));
-      if (hit > 0.f) {
-        // A wall: at once, but no more than the car itself changed.
-        seen.hits += change > kMostChangeMs;
-        seen.worstHitChange = std::max(seen.worstHitChange, change);
-        CHECK(change < std::max(kMostChangeMs, hit));
-      } else {
-        seen.worstChange = std::max(seen.worstChange, change);
-        CHECK(change < kMostChangeMs);
-      }
-    }
-    speedBefore = speed;
-    if (event.drawn)
-      seen.worstFromGame = std::max(seen.worstFromGame, Length(Minus(view.position, event.at)));
-  }
-  seen.lagMs /= std::max(seen.frames, 1);
-  return seen;
-}
-
 // TANDEM_RIDE_DUMP=DIR: each cut's frames as DIR/NAME-CUT.csv, for a viewer
 // (docs/architecture/recordings.md, "Ride moments").
 void Dump(const ride::Cut &cut, const std::string &name, std::size_t number) {
@@ -279,7 +149,8 @@ TEST_CASE("a real ride: a parked car driven off elsewhere") {
 // Every made-up variant of two recorded drives: `change` (Frozen, Lost) for
 // 0.3 to 1.2 s at 2 to 8 m/s. It is the same car all along: eased, never
 // put, no speed change over kMostChangeMs a frame (Judge).
-static void Vary(const char *what, ride::Cut (*change)(ride::Cut, std::size_t, std::uint64_t)) {
+static void Vary(const std::string &what,
+                 ride::Cut (*change)(ride::Cut, std::size_t, std::uint64_t)) {
   int made = 0;
   Seen worst;
   for (const float speed : {2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f}) {

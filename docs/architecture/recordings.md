@@ -374,3 +374,17 @@ the driver's own path.
   start; their difference is the lag), the engine's step, the copy's place,
   turn and speed, the driver's own place at that moment, a put
   (`VehicleTrack::Put`, 0: none).
+
+### Mixed machines
+
+`tests/ride_mix_test.cpp` replays the same rides on machines and links drawn
+from a seed (`tests/ride_mix.hpp`): the driver's own submissions, but the
+passenger's frames at 20 to 144 a second and up to 40 % uneven, 5 to 120 ms
+of transit and up to 40 of jitter, none or up to 5 % of the states lost, each
+frame's moment read up to 0.5 ms late, and in half of them the passenger's
+own stalls of 100 to 600 ms. Judged as the recorded rides are
+(`tests/ride_judge.hpp`). CI runs the same 40 seeds of each ride every time;
+a failure prints its seed and what it drew: `TANDEM_RIDE_SEED=N` runs that
+one alone, `TANDEM_RIDE_SEEDS=2000` more of them (a minute). And two made-up
+faults on the recorded drives, 0.3 to 1.2 s at 2 to 8 m/s: the driver's game
+frozen (`ride::Frozen`), its states lost while it drives on (`ride::Lost`).
