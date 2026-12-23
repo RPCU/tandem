@@ -445,6 +445,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-rain-wetness", "the host's wet streets and puddles after rain");
     this.Text("Tandem-Degraded-Id-vehicle-lamps", "other players' traffic's brake lamps and indicators");
     this.Text("Tandem-Degraded-Id-ride-frame", "a passenger's ride in another player's car, moved in step with the camera");
+    this.Text("Tandem-Degraded-Id-ride-velocity", "a passenger's ride in another player's car, its speed as smooth as the driver's");
     this.Text("Tandem-Degraded-Id-lipsync", "a player's mouth moving with their lines");
     this.Text("Tandem-Degraded-Id-dissolve", "cars fading in as they come into sight");
     this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "a vehicle's guns following another player's aim between shots");
@@ -1236,6 +1237,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-rain-wetness", "les rues mouillées et les flaques de l'hôte après la pluie");
     this.Text("Tandem-Degraded-Id-vehicle-lamps", "les feux stop et les clignotants de la circulation des autres joueurs");
     this.Text("Tandem-Degraded-Id-ride-frame", "le trajet d'un passager dans la voiture d'un autre joueur, déplacée au rythme de la caméra");
+    this.Text("Tandem-Degraded-Id-ride-velocity", "le trajet d'un passager dans la voiture d'un autre joueur, sa vitesse aussi régulière que celle du conducteur");
     this.Text("Tandem-Degraded-Id-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");
     this.Text("Tandem-Degraded-Id-dissolve", "l'apparition en fondu des voitures");
     this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "les armes d'un véhicule qui suivent la visée d'un autre joueur entre deux tirs");

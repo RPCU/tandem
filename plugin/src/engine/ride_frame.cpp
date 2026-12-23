@@ -78,6 +78,8 @@ std::mutex g_targetLock;
 float g_targetX{}, g_targetY{}, g_targetZ{};
 char g_targetBy{'-'};
 std::uint64_t g_targetFrame{};
+// The watched car's blackboard as the script last read it.
+std::atomic<float> g_boardSpeed{0.f}, g_boardLongitudinal{0.f}, g_boardTransversal{0.f};
 // Frames left to dump one line each (`vehicle camera dump`).
 std::atomic<std::int32_t> g_dumpLeft{0};
 
@@ -86,6 +88,9 @@ void NoteTarget(float x, float y, float z, char by);
 // --- the early move ---------------------------------------------------------
 
 std::atomic_bool g_early{false};
+// The copy's own velocity given to the ride's body after its move
+// (SetVehicleVelocity; test: "vehicle ride velocity on|off").
+std::atomic_bool g_velocity{false};
 std::mutex g_lock;
 struct Ask {
   RED4ext::WeakHandle<RED4ext::ent::Entity> car;
@@ -148,7 +153,9 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     counted(&Counts::paused);
     return;
   }
-  const auto view = Runtime::Get().VehicleOf(ask.owner);
+  // The frame's first call of VehicleOf sets how far its copy moves: at most
+  // this frame's world step (#1071).
+  const auto view = Runtime::Get().VehicleOf(ask.owner, step);
   if (!view.valid) {
     counted(&Counts::noView);
     return;
@@ -159,6 +166,8 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     counted(&Counts::refused);
     return;
   }
+  if (g_velocity.load(std::memory_order_relaxed))
+    SetVehicleVelocity(entity, view.velocity.x, view.velocity.y, view.velocity.z);
   if (ask.carHash == g_watchedHash.load(std::memory_order_relaxed)) {
     g_earlyMoves.fetch_add(1, std::memory_order_relaxed);
     NoteTarget(view.position.x, view.position.y, view.position.z, 'e');
@@ -510,7 +519,8 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
         "ride dump: dt {:.2f} ms, PreBuckets {} (target of frame {} by {}); camera in the car "
         "{:.1f} {:.1f} {:.1f} mm (along across up; moved {:.1f} {:.1f} {:.1f}); V {}; car "
         "speed {:.2f} m/s along, accel {:.1f} {:.1f} {:.1f} m/s2; drawn less target {:.1f} "
-        "{:.1f} {:.1f} mm; body less drawn {}; runtime less drawn {}; dashboard {:.2f} px",
+        "{:.1f} {:.1f} mm; body less drawn {}; runtime less drawn {}; dashboard {:.2f} px; board "
+        "speed {:.2f}, suspension longitudinal {:.3f}, transversal {:.3f}; velocity given {}",
         frame.deltaTime * 1000.0, g_frame.load(), at, by, pose.camera.y * 1000.0,
         pose.camera.x * 1000.0, pose.camera.z * 1000.0, along, across, up,
         pose.player ? std::format("{:.1f} {:.1f} {:.1f} mm", pose.playerAt.y * 1000.0,
@@ -518,7 +528,8 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
                     : std::string("unread"),
         vel.y, accel.y, accel.x, accel.z, offTarget.y * 1000.0, offTarget.x * 1000.0,
         offTarget.z * 1000.0, Inner(pose.bodyForm, pose.bodyOff),
-        Inner(pose.runtimeForm, pose.runtimeOff), dash);
+        Inner(pose.runtimeForm, pose.runtimeOff), dash, g_boardSpeed.load(),
+        g_boardLongitudinal.load(), g_boardTransversal.load(), g_velocity.load() ? "on" : "off");
   }
   w.dtSum += frame.deltaTime;
   w.dtMax = std::max<double>(w.dtMax, frame.deltaTime);
@@ -621,8 +632,12 @@ bool WatchRideCamera(bool on) {
   return true;
 }
 
-void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car) {
+void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car, float speed,
+                   float longitudinal, float transversal) {
   g_scriptTicks.fetch_add(1, std::memory_order_relaxed);
+  g_boardSpeed.store(speed, std::memory_order_relaxed);
+  g_boardLongitudinal.store(longitudinal, std::memory_order_relaxed);
+  g_boardTransversal.store(transversal, std::memory_order_relaxed);
   std::scoped_lock lock(g_lock);
   const auto hash = HashOf(car.instance);
   g_watchedHash = hash;
@@ -649,6 +664,27 @@ void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z)
     g_scriptMoves.fetch_add(1, std::memory_order_relaxed);
     NoteTarget(x, y, z, 's');
   }
+}
+
+bool AskRideVelocity(bool on) {
+  if (on && !FeatureIsOn(feature::kRideVelocity)) {
+    g_velocity = false;
+    return false;
+  }
+  g_velocity = on;
+  return true;
+}
+
+bool RideVelocityAsked() { return g_velocity.load(); }
+
+bool RideVelocityFor(RED4ext::ent::Entity *car, std::uint32_t owner) {
+  if (!g_velocity.load(std::memory_order_relaxed) || !car)
+    return false;
+  // Moved by this frame's early move, which gave it the velocity then.
+  if (RideMovedEarly(car))
+    return true;
+  const auto view = Runtime::Get().VehicleOf(owner);
+  return view.valid && SetVehicleVelocity(car, view.velocity.x, view.velocity.y, view.velocity.z);
 }
 
 bool DumpRideCamera(std::int32_t frames) {

@@ -302,13 +302,22 @@ fov …; early move on|off`, then per drawn frame the script ticks, our
   target (and whose: script or early, its PreBuckets frame), and its rigid
   body (`+0x2D8`, `+0x150`) and runtime data (`+0x5F0`, `+0x10`) less where
   it is drawn (`VehicleInnerPositions`): a second writer after the move
-  shows there. Registrar missing, or our updates never run
+  shows there. Each line also gives the car's blackboard (speed, suspension
+  forces, read by the script's tick) and whether the ride velocity is on.
+  The ride velocity (`vehicle ride velocity on|off`, off by default): after
+  each move of the car our V rides in (early, or the script's, then
+  `TandemVehicleMoves.GiveVelocity`), its rigid body's and runtime data's
+  velocity are set to the copy's own continuous one
+  (`sync::VehicleView::velocity`), through the engine's setter, which also
+  writes the speeds the presentation reads (`SetVehicleVelocity`;
+  research §13.452), in place of the move's, one frame's motion over the
+  step. Setter or reads not as measured: `ride velocity`. Registrar missing, or our updates never run
   once asked for: `ride frame` (`degradations.md`), MoveBody moves the car.
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
   and 200 m/s², and each seated puppet in its car's frame), `vehicle camera
-fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]` and `vehicle ride
-early on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
+fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride
+early on|off` and `vehicle ride velocity on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the
   every-other-frame hold of our seat's car), `vehicle reseat`, `pose hips
 seat|stream` (a seated puppet's hips: their height only, or its

@@ -267,6 +267,10 @@ constexpr Info kCatalogue[] = {
     {"ride frame", Degraded, State,
      "the car our V rides in that another game drives is moved after the game placed V in it, "
      "one frame late against the camera"},
+    // The car's own velocity given to the ride's body (engine/vehiclemove.cpp).
+    {"ride velocity", Degraded, State,
+     "the car our V rides in that another game drives keeps the velocity of each frame's move, "
+     "uneven when frames are"},
     // The game's drawn fade for a proxy car come into sight (engine/dissolve.cpp).
     {"dissolve", Degraded, State,
      "a proxy car that comes into our sight near us (a link formed, a car newly shared) appears "
