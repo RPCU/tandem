@@ -64,6 +64,20 @@ public class TandemVmTestHarsh {
     TandemVmAssert(TandemHarsh.FieldOfALocal(TandemVmTestHarsh.Someone()) == 3.0, "its place");
   }
 
+  // Numbers as the game's exe makes them (its own natives called outside the
+  // game, 2.51): RoundF truncates, nothing saturates.
+  public static func TestNumbersAsTheExe() -> Void {
+    TandemVmEqualInt(RoundF(2.6), 2, "RoundF truncates");
+    TandemVmEqualInt(RoundF(-2.6), -2, "RoundF, below 0");
+    TandemVmEqualInt(RoundMath(2.5), 3, "RoundMath");
+    TandemVmEqualInt(RoundMath(-2.6), -2, "RoundMath, below 0");
+    TandemVmAssert(Cast<Int32>(3000000000.0) == -2147483647 - 1, "past Int32: its lowest");
+    TandemVmAssert(Cast<Uint32>(-1.0) == 4294967295u, "-1 as Uint32");
+    TandemVmAssert(Cast<Uint32>(3000000000.0) == 3000000000u, "3e9 as Uint32");
+    TandemVmEqualInt(Cast<Int32>(Cast<Uint8>(300.0)), 44, "300 as Uint8: its low bits");
+    TandemVmEqualStr(FloatToString(0.1), "0.100000", "six decimals");
+  }
+
   // An array intrinsic, a field on a call's result (research re.md §13.8).
   public static func TestRefusesTheSizeOfACall() -> Void {
     TandemHarsh.SizeOfACall();

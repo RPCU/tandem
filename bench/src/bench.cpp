@@ -27,6 +27,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <thread>
 #include <unordered_map>
 
@@ -149,6 +150,8 @@ Turns &Turn() {
 }
 
 thread_local bool t_net = false;
+// The VM's thread: a native's failure goes back to it.
+thread_local bool t_script = false;
 
 // On the net thread's end: nobody waits for it.
 struct Leaves {
@@ -355,6 +358,7 @@ BENCH_API const char *bench_signature(std::uint32_t i) {
 BENCH_API int bench_call(std::uint32_t i, const std::uint8_t *in, std::size_t size,
                          const std::uint8_t **out, std::size_t *outSize) {
   int code = 0;
+  bench::t_script = true;
   try {
     bench::BeforeNative();
     bench::Reader reader{in, in + size};
@@ -373,6 +377,15 @@ BENCH_API int bench_call(std::uint32_t i, const std::uint8_t *in, std::size_t si
   *outSize = g_answer.size();
   return code;
 }
-// What an undefined engine symbol comes to (bench/stubs.py).
-[[noreturn]] void bench_missing(const char *symbol) { throw bench::EngineCall(symbol); }
+// What an undefined engine symbol comes to (bench/stubs.py). On the net
+// thread nobody takes it: noted, and nothing done (the stall report's beats,
+// stall.cpp, is what it calls).
+std::uint64_t bench_missing(const char *symbol) {
+  if (bench::t_script)
+    throw bench::EngineCall(symbol);
+  static std::set<std::string> s_noted;
+  if (s_noted.emplace(symbol).second)
+    bench::Logged().push_back(std::string("bench: the net thread called ") + symbol);
+  return 0;
+}
 }
