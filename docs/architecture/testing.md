@@ -698,13 +698,15 @@ gangers with four different guns (`npc hostile arm`) firing at one target,
 our V hosted, the mock guest's puppet (`npc hostile puppets`), our V with
 no session (`npc hostile` works solo for it); spawned, killed (`npc hostile
 kill`: their guns dropped) and deleted cycle after cycle. Between cycles,
-every gun's count and their sum (a race: one falls as another rises; an
-over-release: the sum falls), fitted per spawn, death and ganger-minute of
-fire, the cycle kind that moved most named. `npc hostile weapons` also
+every gun's strong and weak counts and their sum (a race: one falls as
+another rises; an over-release: the sum falls), less what the guns on the
+ground hold (measured first: one ganger killed with nobody firing), fitted
+per spawn, death and ganger-minute of fire, the cycle kind that moved most
+named. `npc hostile weapons` also
 names the gun each target's TargetShootComponent last took. Two results:
 `record-drain counts:` (ours, the game's own, no fall, or not decided: a
-watched record with fewer than 30 readings, one gun only, or the target's
-gun never seen to change; never a pass) and `record-drain crash:`; a clean
+watched record with fewer than 30 readings, no calibration, one gun only,
+or the target's gun never seen to change; never a pass) and `record-drain crash:`; a clean
 run does not show the crash gone. A crash leaves the counts so far
 (`run-LABEL.txt`) and the game's minidump (`reportqueue/`) in its
 evidence. Run it by `tools/sweep.sh --timeout 4500 record-drain`.
