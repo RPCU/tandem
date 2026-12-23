@@ -39,12 +39,12 @@ split optics-23-ours optics-23-partner 21.5 21.5 4.5 caption "HACK WHAT ONLY THE
 # own game (the scene started by command: the set up). If its take is good.
 shot listen-26-partner 1.0 7.0 dip caption "FOLLOW THE SAME CONVERSATION" low game 1.5 music 0.5
 # Hacks seen across: Nova's on Rook's screen, Rook's on Nova's.
-# hackpair-22 (ours = partner + 4.8 s): Nova's Overheat on both, to
-# 13.7 (the scaling notice at 13.8; a passer-by on Rook's half only at
-# 10.5 to 10.8). hackpair-44 (both gangers in both views, Rook's hack 2 s
-# after) replaces it, and adds THEIRS ON YOURS.
-split hackpair-22-ours-30 hackpair-22-partner-30 10.9 6.1 2.8 dip caption "YOUR HACKS ON THEIR SCREEN" label "NOVA'S SCREEN" "ROOK'S SCREEN"
-split hackpair-44-ours-30 hackpair-44-partner-30 6.0 6.0 5.0 caption "THEIRS ON YOURS" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# hackpair2-50 (ours = partner + 4.72 s): Nova's Overheat on the left
+# ganger from 9.3 (landed 10.9), Rook's Overload on the right one from
+# 11.5 (done 12.75), each on both screens. The game's "Tracing your
+# location" from 12.0 (a ganger hacks back): in the last 1.4 s.
+split hackpair2-50-ours-30 hackpair2-50-partner-30 8.8 4.08 2.7 dip caption "YOUR HACKS ON THEIR SCREEN" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split hackpair2-50-ours-30 hackpair2-50-partner-30 11.5 6.78 1.9 caption "THEIRS ON YOURS" label "NOVA'S SCREEN" "ROOK'S SCREEN"
 # Fight: gangers, both firing; then Rook's blades and takedown. fight-4
 # only to 6.3 s: its gangers fell by command ("npc defeat", from about
 # 6.5 s on), never shown; the retake (fightreal-36, real fire only)

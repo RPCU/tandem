@@ -44,7 +44,7 @@ end
 P
 )
 rec_start ours partner
-pause 1.5 # lead-in: the barrel whole on both
+pause 2 # lead-in: the barrel whole on both
 pilot_bg ours "$fire"
 wait $! || true
 pause 4 # the blast and its smoke on both

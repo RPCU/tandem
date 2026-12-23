@@ -24,7 +24,7 @@ pause 4 # settle: Rook's puppet at its spot on our game
 mark
 pmark
 rec_start ours
-pause 1.5 # lead-in: both standing, no one wanted
+pause 2 # lead-in: both standing, no one wanted
 pcmd police heat 2
 expect_partner 'police: our wanted level 2 ' 15
 expect 'police: unit .* out for player [0-9]+' 40

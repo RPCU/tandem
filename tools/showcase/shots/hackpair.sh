@@ -99,7 +99,7 @@ wait 6
 P
 )
 rec_start ours partner
-pause 1.5 # lead-in: both standing, both gangers ahead on both screens
+pause 2 # lead-in: both standing, both gangers ahead on both screens
 mark
 pmark
 PILOT_FLAGS="--keys lb=tab,rb=${SHOWCASE_HACK_KEY:-f}" pilot_bg ours "$nova_pilot"
@@ -107,7 +107,7 @@ nova=$!
 # Nova's upload, ours to run; Rook's game shows it on its copy of A.
 expect_partner 'hacks: player 1 uploads QuickHack\.[A-Za-z0-9]+ on npc [0-9]+ \(.* shown on its proxy\)' 15
 # The upload's bar (some 1.5 s), then 2 s of its effect before Rook's.
-pause 3.5
+pause 3 # (whole seconds: scenario.sh pause; the pilot's start adds some 0.5 s)
 pilot_bg partner "$rook_pilot"
 rook=$!
 # Rook's upload on B, ours to run (the ganger's owner).
