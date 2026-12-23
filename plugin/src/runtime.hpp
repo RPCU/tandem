@@ -957,6 +957,9 @@ public:
   // the world streaming). Within the last second: the game runs
   // (HeldNotStalled, below).
   void NoteEngineFrame();
+  // The engine frames counted since the start (never reset; 0: none yet):
+  // the frame a script tick runs in (ScriptTickBegin, observer::TickTwice).
+  std::uint64_t EngineFrame() const { return m_engineFrame.load(std::memory_order_relaxed); }
   static constexpr std::uint32_t kAfterPauseFrames = 30;
   // The game's loading screen (tandem/observer.hpp LoadingShown): a sign
   // of it, from its controllers' script (Loading.reds; any thread, an
@@ -1170,6 +1173,7 @@ private:
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign
   std::atomic<std::uint64_t> m_skipSignUs{0};    // NoteSkipSign
   std::atomic<std::uint32_t> m_engineFrames{0};
+  std::atomic<std::uint64_t> m_engineFrame{0}; // EngineFrame
   std::atomic<std::uint64_t> m_engineLongestUs{0};
   // After our pause menu closes: the engine's frames left to time (0: none),
   // the first one's length and the longest (main thread only).
