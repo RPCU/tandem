@@ -91,6 +91,11 @@ public class TandemCar {
   // when that look was: what LastSeen says of a car that left our world.
   public let lane: Bool;
   public let crowdParked: Bool;
+  // (ours) an AV (AVObject) at its last state: its game flies it on its
+  // own path, which a body another game spawned does not follow (three
+  // handed over in flight stood still in the sky, pair-partner-riders
+  // 2026-12-23): never given while it flies (OnGive, HandsLost).
+  public let path: Bool;
   public let inView: Bool;
   public let viewAt: Float;
   public let x: Float;
@@ -1684,12 +1689,15 @@ public class TandemTraffic {
     }
     // A crowd car our traffic system drives stays ours: it keeps it in its
     // lane whatever moves it, so our body could not follow its new owner
-    // (traffic::StaysInOurTraffic). The host asks again later; the taker
-    // shows it meanwhile. Given only when the taker drives it remotely.
-    if TandemTrafficRules.StaysInOurTraffic(body.IsCrowdVehicle(), GameInstance.GetDynamicEntitySystem().IsManaged(car.body), TandemTraffic.DrivesRemotely(event.player, car.id)) {
+    // (traffic::StaysInOurTraffic). So does an AV of our world: our game
+    // flies it on its own path, which the taker's spawned body would not
+    // (it stood still in the sky, pair-partner-riders 2026-12-23). The host
+    // asks again later; the taker shows it meanwhile. Given only when the
+    // taker drives it remotely.
+    if TandemTrafficRules.StaysInOurTraffic(body.IsCrowdVehicle() || IsDefined(body as AVObject), GameInstance.GetDynamicEntitySystem().IsManaged(car.body), TandemTraffic.DrivesRemotely(event.player, car.id)) {
       TandemStreet.Answer(event.id, false);
       this.m_keptInTraffic += 1;
-      TandemNative.LogDebug(s"street: vehicle \(event.id) stays ours: our traffic drives it (player \(event.player) shows it)");
+      TandemNative.LogDebug(s"street: vehicle \(event.id) stays ours: our game moves it (its lane or its path; player \(event.player) shows it)");
       return;
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
@@ -1726,22 +1734,39 @@ public class TandemTraffic {
     }
   }
 
+  // Why a vehicle handed to us cannot be run here ("" if it can): no body
+  // of it here, or our V away from its body; or an AV whose body we
+  // spawned (a proxy): nothing flies it on a path here, it would stand
+  // still in the sky (pair-partner-riders 2026-12-23), unless our V drives
+  // it remotely.
+  private func NotRunHere(car: ref<TandemCar>, body: ref<VehicleObject>) -> String {
+    if !IsDefined(car) || !IsDefined(body) || TandemElsewhere.AwayFromBody(this.m_game) {
+      return "no body here";
+    }
+    if IsDefined(body as AVObject) && GameInstance.GetDynamicEntitySystem().IsManaged(car.body) && !body.IsVehicleRemoteControlled() {
+      return "an AV our copy cannot fly";
+    }
+    return "";
+  }
+
   // A vehicle we showed is ours to run from now on (handed over, or
   // inherited from an owner that is gone): the giver's state goes on our
   // body, which drives on. Same body: nothing pops.
   private func OnTake(event: TandemStreetEvent) -> Void {
     let car = this.Find(event.id);
     let body = IsDefined(car) ? TandemTraffic.Body(this.m_game, car.body) : null;
-    if !IsDefined(car) || !IsDefined(body) || TandemElsewhere.AwayFromBody(this.m_game) {
+    let why = this.NotRunHere(car, body);
+    if NotEquals(why, "") {
       // Nothing here to run: its giver takes it back (traffic::GoesBackToGiver)
       // and the host shows it here again, or it goes for everyone rather
-      // than stay with an owner that does not run it.
+      // than stay with an owner that does not run it (one inherited from
+      // a player that is gone).
       if IsDefined(car) {
         this.Forget(car.id);
         this.Retire(car);
       }
       TandemStreet.Answer(event.id, false);
-      TandemNative.Log(s"street: handover in: vehicle \(event.id) from player \(event.player) refused, no body here");
+      TandemNative.Log(s"street: handover in: vehicle \(event.id) from player \(event.player) refused, \(why)");
       return;
     }
     car.mine = true;
@@ -2279,6 +2304,7 @@ public class TandemTraffic {
     car.velocity = body.GetLinearVelocity();
     car.lane = body.IsCrowdVehicle();
     car.crowdParked = body.IsVehicleParked();
+    car.path = IsDefined(body as AVObject);
     if this.m_now - car.viewAt >= 0.5 || this.m_now < car.viewAt {
       car.viewAt = this.m_now;
       car.inView = TandemSummons.InView(this.m_game, body);
@@ -2296,7 +2322,7 @@ public class TandemTraffic {
     if IsDefined(player) {
       away = Vector4.Distance(player.GetWorldPosition(), Vector4(car.x, car.y, car.z, 1.0));
     }
-    let kind = car.lane ? "a car of the traffic's lanes" : car.crowdParked ? "a car the crowd parked" : "neither a lane car nor one the crowd parked";
+    let kind = car.lane ? "a car of the traffic's lanes" : car.crowdParked ? "a car the crowd parked" : car.path ? "an AV on its own path" : "neither a lane car nor one the crowd parked";
     let view = car.inView ? "in our view" : "out of our view";
     return s"\(kind), \(view) \(this.m_now - car.viewAt) s before, our V \(away) m off, at \(Vector4.Length(car.velocity)) m/s";
   }
@@ -2305,12 +2331,14 @@ public class TandemTraffic {
   // our view; its entity another car's now), given as it last stood to the
   // partner whose V is nearest it (traffic::StreamedHeir): its proxy there
   // stays, the car with it, and here it is that game's from now on, its
-  // proxy body asked for as any other (CheckBody). Not one a player took.
+  // proxy body asked for as any other (CheckBody). Not one a player took,
+  // nor an AV (`path`): the heir's body would stand still in the sky; it
+  // goes from every world instead, as it would leave their reach anyway.
   // True when given.
   private func HandsLost(car: ref<TandemCar>) -> Bool {
     let body = TandemTraffic.Body(this.m_game, car.body);
     let system = TandemSystem.Of(this.m_game);
-    if IsDefined(body) && body.GetRecordID() == car.record || !IsDefined(system) || ArrayContains(this.m_taken, car.body) {
+    if IsDefined(body) && body.GetRecordID() == car.record || !IsDefined(system) || ArrayContains(this.m_taken, car.body) || car.path {
       return false;
     }
     let at = Vector4(car.x, car.y, car.z, 1.0);

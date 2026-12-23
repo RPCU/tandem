@@ -138,6 +138,21 @@ same rules and the same thresholds:
   giver's traffic despawns it, it goes (`TrafficGone` away). `street list`
   counts the refusals. Only a taker that drives it remotely gets it (that
   game must run it): our body then follows by teleports, registered.
+- **An AV stays with the game that flies it.** The giver refuses an AV of
+  its world (`AVObject`) as it does a crowd car (`StaysInOurTraffic`'s
+  first value): its game flies it on its own path, which a body another
+  game spawned does not follow. Handed over in flight at 30 m/s, three AVs
+  of one record (`<TDBID:9A889F17:19>`, an AV by its tweakdb flats:
+  destruction, drive model, engine, wheel setup and suspension of the AVs'
+  base) stood still at 61 m over (-1156, 1998) on both games to the run's
+  end (pair-partner-riders 2026-12-23, riders-f2 and riders-f3). One of
+  ours whose body left our world is not given to a partner near it
+  (`HandsLost`; `LastSeen`: "an AV on its own path") but goes from every
+  world, as it would leave their reach within seconds. A take onto a
+  proxy body of ours (one inherited from a player that is gone, or from
+  an older giver) is refused (`street: handover in: … refused, an AV our
+copy cannot fly`): inherited it goes for everyone, else back to its
+  giver. Only a taker that drives it remotely gets it.
 - **No pop, no duplicate.** Both games already have a body: the giver's real
   car becomes its proxy (a crowd car, given only for a remote drive, is
   stopped in its lane: `TandemHold`, the crowd's own `stop` pattern, then

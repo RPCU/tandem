@@ -358,6 +358,14 @@ public abstract class VmStubsTraffic {
   public static func TandemStreet_SendStatus(id: Uint32, health: Float, flags: Int32) -> Void {
     VmTraffic.Said(s"status \(id) flags \(flags)");
   }
+
+  public static func TandemStreet_Give(id: Uint32, to: Uint32, position: Vector4, orientation: Quaternion, velocity: Vector4, health: Float, flags: Int32) -> Void {
+    VmTraffic.Said(s"give \(id) to \(to)");
+  }
+
+  public static func TandemStreet_Answer(id: Uint32, accepted: Bool) -> Void {
+    VmTraffic.Said(s"answer \(id) \(accepted)");
+  }
 }
 
 // What the session's record shares (TandemStreet.Shared).
@@ -421,6 +429,11 @@ public func VmTestAdd(car: ref<TandemCar>) -> Void {
 @addMethod(TandemTraffic)
 public func VmTestLive(vehicle: ref<VehicleObject>) -> Void {
   ArrayPush(this.m_live, vehicle);
+}
+
+@addMethod(TandemTraffic)
+public func VmTestTake(event: TandemStreetEvent) -> Void {
+  this.OnTake(event);
 }
 
 @addMethod(TandemTraffic)
@@ -777,5 +790,81 @@ public class TandemVmTestTraffic {
     TandemVmSet(s"spawning:\(EntityID.GetHash(car.body))", new VmStreet());
     traffic.VmTestCheck(20.0);
     TandemVmAssert(car.goneSince == 0.0 && car.goneTries == 1, "its body on its way: not gone, its tries kept");
+  }
+
+  // An AV flies on its own game's path, which a body another game spawned
+  // does not follow (three handed over in flight stood still in the sky,
+  // pair-partner-riders 2026-12-23). One of ours that left our world is
+  // not handed to the partner near it, as a car is: it goes. One handed
+  // to us onto a proxy body (inherited from a player that is gone) is
+  // refused: it goes rather than hang there.
+  public static func TestAnAvIsNeverHandedOnItsPath() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    system.Puppet(5u, VmScene.Npc(9002ul, t"Character.Test", new Vector4(0.0, 60.0, 0.0, 1.0)));
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let car = new TandemCar();
+    car.id = 1u;
+    car.body = EntityID.FromHash(8601ul);
+    car.record = t"Vehicle.Test";
+    car.mine = true;
+    car.y = 50.0;
+    car.turn = new Quaternion(0.0, 0.0, 0.0, 1.0);
+    traffic.VmTestAdd(car);
+    let av = new TandemCar();
+    av.id = 2u;
+    av.body = EntityID.FromHash(8602ul);
+    av.record = t"Vehicle.Test";
+    av.mine = true;
+    av.y = 50.0;
+    av.turn = new Quaternion(0.0, 0.0, 0.0, 1.0);
+    av.path = true;
+    traffic.VmTestAdd(av);
+    traffic.VmTestShare(system);
+    let said = TandemVmGetStr("street");
+    TandemVmAssert(StrContains(said, "give 1 to 5"), "the car that left our world handed to the partner near it");
+    TandemVmAssert(!StrContains(said, "give 2"), "the AV not handed");
+    TandemVmAssert(StrContains(said, "gone 2"), "the AV gone from every world");
+    // Handed to us (inherited) onto a proxy body of ours: refused, forgotten.
+    TandemVmSetStr("street", "");
+    let body = new VmAv();
+    TandemVmPlace(body, EntityID.FromHash(8603ul), new Vector4(0.0, 20.0, 60.0, 1.0), 0.0);
+    TandemVmSetNative(body, "managed", ToVariant(true));
+    let proxy = new TandemCar();
+    proxy.id = 3u;
+    proxy.body = body.GetEntityID();
+    proxy.record = t"Vehicle.Test";
+    traffic.VmTestAdd(proxy);
+    let take: TandemStreetEvent;
+    take.kind = 7;
+    take.id = 3u;
+    take.player = 5u;
+    take.reason = 16;
+    take.amount = 1.0;
+    traffic.VmTestTake(take);
+    TandemVmEqualStr(TandemVmGetStr("street"), "answer 3 false", "refused");
+    TandemVmAssert(!proxy.mine, "not ours");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "refused, an AV our copy cannot fly"), "said why");
+  }
+}
+
+// An AV of the scene (AVObject): none of the game's, flown by nothing here.
+public class VmAv extends AVObject {
+  public func GetRecordID() -> TweakDBID {
+    return t"Vehicle.Test";
+  }
+
+  public func IsVehicleRemoteControlled() -> Bool {
+    return false;
+  }
+
+  public func IsCrowdVehicle() -> Bool {
+    return false;
+  }
+
+  public func IsDestroyed() -> Bool {
+    return false;
   }
 }
