@@ -29,12 +29,13 @@
 
 #include <RED4ext/HashMap.hpp>
 #include <RED4ext/RTTISystem.hpp>
+#include <RED4ext/ResourceReference.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Vector3.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/IComponent.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/Slot.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/SlotComponent.hpp>
-#include <RED4ext/Scripting/Natives/Generated/game/OccupantSlotComponent.hpp>
-#include <RED4ext/Scripting/Natives/Generated/game/OccupantSlotData.hpp>
-#include <RED4ext/Scripting/Natives/Generated/work/WorkspotResource.hpp>
 
 #include <cmath>
 #include <cstddef>
@@ -201,12 +202,31 @@ std::string AddSlot(RED4ext::ent::IComponent *component, const BodySlot &slot) {
 
 namespace {
 constexpr std::uint32_t kSlotDataAt = 0x1A0;
-static_assert(sizeof(RED4ext::game::OccupantSlotData) == 0x50);
-static_assert(__builtin_offsetof(RED4ext::game::OccupantSlotComponent, slotData) == kSlotDataAt);
+// gameOccupantSlotData as measured (CheckBikeSeat compares each offset). Its
+// workspot as a plain resource: the generated type wants the whole of the
+// workspot's own to compile, and a reference is the same for any resource.
+struct alignas(16) SeatData {
+  RED4ext::CName slotName;               // +0x00
+  RED4ext::CName syncAnimationTag;       // +0x08
+  RED4ext::ResourceReference<> workspot; // +0x10
+  std::uint8_t unk28[8];
+  RED4ext::Vector4 exitOffset; // +0x30
+  std::int32_t role;           // +0x40
+  std::uint8_t unk44[12];
+};
+static_assert(sizeof(SeatData) == 0x50);
+static_assert(__builtin_offsetof(SeatData, workspot) == 0x10);
+static_assert(__builtin_offsetof(SeatData, exitOffset) == 0x30);
+static_assert(__builtin_offsetof(SeatData, role) == 0x40);
+
+RED4ext::DynArray<SeatData> &SeatsOf(RED4ext::ent::SlotComponent *component) {
+  return *reinterpret_cast<RED4ext::DynArray<SeatData> *>(
+      reinterpret_cast<std::uint8_t *>(component) + kSlotDataAt);
+}
 
 // The passenger's role by its name in the running game: the SDK's numbers
 // and the scripts' differ by one.
-std::optional<RED4ext::game::MountingSlotRole> PassengerRole() {
+std::optional<std::int32_t> PassengerRole() {
   auto *rtti = RED4ext::CRTTISystem::Get();
   auto *roles = rtti ? rtti->GetEnum("gameMountingSlotRole") : nullptr;
   if (!roles)
@@ -214,8 +234,16 @@ std::optional<RED4ext::game::MountingSlotRole> PassengerRole() {
   const RED4ext::CName wanted("Passenger");
   for (std::uint32_t i = 0; i < roles->hashList.Size() && i < roles->valueList.Size(); ++i)
     if (roles->hashList[i] == wanted)
-      return static_cast<RED4ext::game::MountingSlotRole>(roles->valueList[i]);
+      return static_cast<std::int32_t>(roles->valueList[i]);
   return std::nullopt;
+}
+// `v` turned by a slot's rotation (none on the game's bikes; a mod's may
+// have one).
+RED4ext::Vector3 TurnedBy(const RED4ext::Quaternion &q, float x, float y, float z) {
+  const float tx = 2.f * (q.j * z - q.k * y), ty = 2.f * (q.k * x - q.i * z),
+              tz = 2.f * (q.i * y - q.j * x);
+  return {x + q.r * tx + q.j * tz - q.k * ty, y + q.r * ty + q.k * tx - q.i * tz,
+          z + q.r * tz + q.i * ty - q.j * tx};
 }
 } // namespace
 
@@ -255,11 +283,11 @@ std::string AddSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std
   const auto role = PassengerRole();
   if (!role)
     return "no passenger's role";
-  auto *seats = reinterpret_cast<RED4ext::game::OccupantSlotComponent *>(slots);
+  auto &seats = SeatsOf(slots);
   const RED4ext::CName wanted(name), model(like);
-  const RED4ext::game::OccupantSlotData *data = nullptr;
+  const SeatData *data = nullptr;
   bool has = false;
-  for (const auto &seat : seats->slotData) {
+  for (const auto &seat : seats) {
     has = has || seat.slotName == wanted;
     if (seat.slotName == model)
       data = &seat;
@@ -270,13 +298,14 @@ std::string AddSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std
       place = &slot;
   if (!data || !place)
     return "it has no driver's seat to copy";
-  if (!data->workSpotResource.token)
+  if (!data->workspot.token)
     return "its driver's seat has no workspot loaded with it";
+  const auto off = TurnedBy(place->relativeRotation, x, y, z);
   const BodySlot slot{.name = name,
                       .bone = place->boneName.hash,
-                      .x = place->relativePosition.X + x,
-                      .y = place->relativePosition.Y + y,
-                      .z = place->relativePosition.Z + z,
+                      .x = place->relativePosition.X + off.X,
+                      .y = place->relativePosition.Y + off.Y,
+                      .z = place->relativePosition.Z + off.Z,
                       .i = place->relativeRotation.i,
                       .j = place->relativeRotation.j,
                       .k = place->relativeRotation.k,
@@ -284,13 +313,13 @@ std::string AddSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std
   // The copy is made before the slot is added: nothing below can refuse, so
   // no slot is left without its data. (A copy of its own: the array may move
   // while it grows. The workspot's reference is shared, counted.)
-  RED4ext::game::OccupantSlotData seat(*data);
+  SeatData seat(*data);
   seat.slotName = wanted;
   seat.role = *role;
   if (auto why = AddSlot(component, slot); !why.empty())
     return why;
   if (!has)
-    seats->slotData.EmplaceBack(seat);
+    seats.EmplaceBack(seat);
   return {};
 }
 

@@ -1917,3 +1917,52 @@ held no weapon, melee 0`, every report). [2.51-offline]
   (§13.229), `vehicleMoveSystem/Update` among them with its vehicles'
   physics: a move from an update of ours there is what the engine does
   itself. [2.5-static]
+
+### 13.469 A bike has one seat and no passenger's animation; how a seat's data is found, and what reads a vehicle's seats (2026-12-24, the 2.51 archives with `tools/archive/rdar.py`, the 2.51 TweakDB with `tools/archive/tweakdb.py`, final-2.51.reds, the 2.50 exe with `tools/re/asm.py`; not run)
+
+- **One seat.** All 116 records of type `Vehicle.Bike` list
+  `seat_front_left` alone and have one action, `VehicleMount` on the
+  interaction layer `seat_front_left`. Four data packages, three seating
+  templates: `sportbike1_vehicle` (Kusanagi, 52 records),
+  `sportbike2_vehicle` (Arch, 28), `sportbike3_vehicle` (Apollo, 36); each
+  `Entering` 1.4 s, `SlideDuration` 0.3 s, `KnockOffForce` 13. Their 14
+  templates have an `OccupantSlots` with `seat_front_left` on the bone
+  `seat_front` (and slots for scenes: `big__sit_bike__sit_around`,
+  `seat_front_walk_to`), its workspot
+  `base\vehicles\common\gameplay\vehicle_motorcycle_workspot.workspot`
+  for every bike. `seat_front` has no rotation in the three rigs: a slot's
+  offset on it is right, forward, up. [2.51-offline]
+- **No passenger's animation.** The sets of
+  `base\animations\vehicle\sportbike{,2,3}\character\` have the rider's
+  clips only (`enter_l`, `enter_r`, `exit_l`, `exit_r`, `idle_stand`,
+  `drive_*`, `tpp_aim_*`, the additive leans, impacts and falls); listed:
+  man, woman and big man (sportbike), V's third person (`tpp_pma` for the
+  three, `tpp_pwa` for sportbike). The workspot's sets are switched on by
+  the variable `sportbikeN_vehicle_seat_front_left` (`finalAnimsets`):
+  `VehicleComponent.SetAnimsetOverrideForPassenger` names it from the
+  body's slot, so a body in another slot plays none of them.
+  [2.51-offline]
+- **A seat's data** is found by name in a walk of
+  `gameOccupantSlotComponent.slotData` (`0x1408A308C`, entries of 0x50
+  bytes at +0x1A0, count +0x1AC); no index is kept. Its attach
+  (`0x140BEF048`, after `entSlotComponent`'s) and its detach
+  (`0x1401E1FD0`) walk the same list and count the users of each workspot
+  that is loaded. `HasOccupantSlot` (`0x142B99558`) reads the slots' name
+  index alone (`stealth.md` §13.46). So a slot and an entry of `slotData`
+  added before the attach make a seat. [2.5-static]
+- **Who finds a seat, in the scripts** (final-2.51.reds): by the record's
+  seats: `HasSlot`, `IsSlotAvailable`, `GetSeats`, `GetFirstAvailableSlot`,
+  `GetSeatsStatus`, `GetNumberOfOccupiedSlots`, the scanner's and the
+  doors' `GetAnySlotAvailable` and `GetAnyDoorAvailable`, an NPC's search
+  for a seat (464784) and the seat switches (282148 to 282449). By who is
+  mounted: `GetAllPassengers`, `IsVehicleOccupied`,
+  `IsAnyPassengerCrowd`, the exits asked of passengers. By a name they are
+  given: `IsSlotOccupied`, the state machine's mount. By the slot list:
+  `HasOccupantSlot`, called by no script. A seat no record lists is found
+  by none that searches. In the engine the traffic's riders and
+  `gameSimpleOccupantSlotSpawner` (on every bike, with no property set)
+  were not followed. [2.51-offline]
+- **The mount prompt** needs `IsNpcMountedInSlotPrereq` on
+  `seat_front_left` to find no NPC: hidden on a bike a puppet rides. Its
+  use goes through `gamevehicleVehicleMountableComponent.MountEntityToSlot`
+  (289309), the vehicle's one door for it. [2.51-offline]

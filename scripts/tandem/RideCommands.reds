@@ -40,6 +40,10 @@ public abstract class TandemRideCommands {
       }
       return true;
     }
+    if Equals(command, "vehicle pillion") {
+      TandemPillion.Board(system);
+      return true;
+    }
     if Equals(command, "lights") {
       // (test, Lights.reds) the traffic lights: ours said, our area owner's
       // followed, and the colour of each within 60 m.

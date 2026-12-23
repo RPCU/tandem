@@ -46,7 +46,7 @@ bool CheckBikeSeat();
 // its slot's own frame, and that seat's data (its workspot) with the
 // passenger's role. The engine finds a seat's data by its name in a walk of
 // `slotData`, and counts the workspot's users over the same list at the
-// attach and the detach (research vehicles.md §13.460). "" when done (or it
+// attach and the detach (research vehicles.md §13.469). "" when done (or it
 // has that seat already), else why not; nothing is changed then.
 std::string AddSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std::uint64_t like,
                     float x, float y, float z);

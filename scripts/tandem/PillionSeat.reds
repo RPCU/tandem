@@ -62,6 +62,38 @@ public abstract class TandemPillion {
     return TandemBody.PillionOffer(true, partner, has, free, Vector4.Length(vehicle.GetLinearVelocity()));
   }
 
+  // (test) "vehicle pillion": our V behind the partner on the nearest bike
+  // within 6 m, by the mount the prompt's use asks for (not instant: V's
+  // vehicle state machine plays the entry); says what the prompt answers.
+  public static func Board(system: ref<TandemSystem>) -> Void {
+    let game = system.GetGameInstance();
+    let player = GetPlayer(game);
+    let puppets = system.m_puppets;
+    for puppet in puppets {
+      let bike = GameInstance.FindEntityByID(game, puppet.seatedIn) as BikeObject;
+      if IsDefined(player) && IsDefined(bike) && Vector4.Distance(player.GetWorldPosition(), bike.GetWorldPosition()) < 6.0 {
+        let offer = TandemPillion.Asks(game, bike, TandemPillion.RiderSlot());
+        let seat = TandemVehicles.SeatInCar(bike, TandemPillion.Slot());
+        let rider = TandemVehicles.SeatInCar(bike, TandemPillion.RiderSlot());
+        TandemNative.Log(s"vehicle pillion: player \(puppet.player)'s \(TandemNames.Of(bike.GetRecordID())): offer \(offer), back seat read \(seat.W > 0.0) at \(seat.X) \(seat.Y) \(seat.Z), the rider's at \(rider.X) \(rider.Y) \(rider.Z)");
+        if offer == 1 {
+          let info: MountingInfo;
+          info.parentId = bike.GetEntityID();
+          info.childId = player.GetEntityID();
+          info.slotId.id = TandemPillion.Slot();
+          let request = new MountingRequest();
+          request.lowLevelMountingInfo = info;
+          request.preservePositionAfterMounting = true;
+          request.mountData = new MountEventData();
+          request.mountData.mountEventOptions = new MountEventOptions();
+          GameInstance.GetMountingFacility(game).Mount(request);
+        }
+        return;
+      }
+    }
+    TandemNative.Log("vehicle pillion: no partner on a bike within 6 m");
+  }
+
   // A session starts: the switch off is the player's own choice, said.
   public static func SessionStarts() -> Void {
     if Equals(TandemNative.Setting("pillion"), "off") {
@@ -109,8 +141,9 @@ public class TandemPillionSeat extends ScriptableService {
       if Equals(component.GetName(), n"OccupantSlots") {
         let why = TandemBody.AddSeat(component, TandemPillion.Slot(), TandemPillion.RiderSlot(), offset);
         if NotEquals(why, "") {
+          // (this bike alone, a mod's perhaps: it has no back seat to offer;
+          // the layout check says it when none can)
           TandemNative.Log(s"pillion: \(TandemNames.Of(builder.GetRecordID())) left as the game made it: \(why)");
-          TandemDegraded.State("bike seat", why);
         } else {
           TandemNative.LogDebug(s"pillion: \(TandemNames.Of(builder.GetRecordID())) has a seat behind its rider");
         }
