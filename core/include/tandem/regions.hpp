@@ -97,6 +97,23 @@ struct PlacedNpc {
 proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
                           const std::vector<PlacedNpc> &shared, proto::PlayerId you);
 
+// The NPCs of one community entry: a community entry with a count posts
+// several NPCs under one name (three gang members at a corner, a market's
+// stall keepers), and what a script reads of one (TandemPlaced.IdOf: its
+// spawner and entry name) is the entry's alone, the same for each of them
+// and in every game. Each is announced under a member id of the entry: the
+// entry's id plus an index below kEntryMembers, the first one no NPC still
+// shared carries and no death of the session names (PlacedMember: 0 when
+// every one is). Which of another game's members is which of ours is
+// decided by place (twins::Match), as nothing a script reads numbers them
+// alike in every game. A static entity's own id is an entry of one.
+inline constexpr std::uint64_t kEntryMembers = 64;
+// `member` is one of `entry`'s ids.
+inline constexpr bool OfEntry(std::uint64_t member, std::uint64_t entry) {
+  return entry != 0 && member != 0 && member - entry < kEntryMembers;
+}
+std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken);
+
 // A game's new epoch (proto::Epoch's reason) takes its NPCs out of its
 // world: the players left behind inherit those near them, the rest go
 // (Endpoint::InheritNpcsOf). Not a join, nor a game that stood still and is

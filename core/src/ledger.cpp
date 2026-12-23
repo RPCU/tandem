@@ -42,6 +42,21 @@ const proto::NpcDeath *Deaths::Find(std::uint64_t entity) const {
   return it == m_deaths.end() ? nullptr : &it->second;
 }
 
+Deaths::EntryDeaths Deaths::OfEntry(std::uint64_t entry) const {
+  EntryDeaths out;
+  std::uint32_t oldest = 0;
+  for (const auto &[entity, death] : m_deaths) {
+    if (!regions::OfEntry(entity, entry))
+      continue;
+    ++out.count;
+    if (out.by != 1 && (death.by == 1 || oldest == 0 || death.order < oldest)) {
+      out.by = death.by;
+      oldest = death.order;
+    }
+  }
+  return out;
+}
+
 std::vector<proto::NpcDeath> Deaths::InOrder() const {
   std::vector<proto::NpcDeath> out;
   out.reserve(m_deaths.size());

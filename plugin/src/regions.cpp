@@ -132,14 +132,17 @@ void Regions::NotePlaced(const proto::NpcPlaced &placed) {
   m_placed[placed.npc] = placed.entity;
 }
 
-bool Regions::PlacedTaken(proto::NpcId npc, std::uint64_t entity) {
+std::uint64_t Regions::PlacedFree(proto::NpcId npc, std::uint64_t entry,
+                                  std::vector<std::uint64_t> ours) {
   std::lock_guard _(m_lock);
-  std::vector<regions::PlacedNpc> shared;
+  std::vector<std::uint64_t> taken = std::move(ours);
   for (const auto &[other, placed] : m_placed)
-    if (placed == entity)
-      if (const auto owner = m_owners.find(other); owner != m_owners.end())
-        shared.push_back({.npc = other, .entity = placed, .owner = owner->second});
-  return regions::PlacedHolder(entity, npc, shared, m_you) != 0;
+    if (other != npc && regions::OfEntry(placed, entry) && m_owners.contains(other))
+      taken.push_back(placed);
+  for (const auto &death : m_deaths.InOrder())
+    if (regions::OfEntry(death.entity, entry))
+      taken.push_back(death.entity);
+  return regions::PlacedMember(entry, taken);
 }
 
 std::uint64_t Regions::PlacedOf(proto::NpcId npc) {
@@ -158,6 +161,11 @@ proto::PlayerId Regions::DiedBy(std::uint64_t entity) {
   std::lock_guard _(m_lock);
   const auto *death = m_deaths.Find(entity);
   return death ? death->by : proto::kNoPlayer;
+}
+
+ledger::Deaths::EntryDeaths Regions::EntryDeaths(std::uint64_t entry) {
+  std::lock_guard _(m_lock);
+  return m_deaths.OfEntry(entry);
 }
 
 void Regions::Rewind(std::uint32_t through) {
