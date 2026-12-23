@@ -83,8 +83,13 @@ one machine) and a handful of launch details that only a try will settle.
   `Resolution` from `INSTANCE_SIZE` (it also failed before: jq is a
   multi-output package, its link is `run/nix-jq-bin`).
 - **From launch to a loaded save** without a key from anywhere else:
-  `tools/instance.sh load NAME` (Load Begone, then a click on Continue, then
-  Space at the loading screen, as tandem's log tells).
+  `tools/instance.sh load NAME`: each key decided by tandem's log, no fixed
+  wait. The menu opens ("campaign: reading the metadata"), closes 2 s later
+  for the title screen ("main menu closed"), Space opens it again, the click
+  on Continue closes it for the load, Space every 3 s ends the loading
+  screen. (20 starts of 2026-12-23: 44 s lost in the menu before this, 65 s
+  more with co-op off, whose log says neither "system attached" nor "in
+  game"; the save itself loads in under 16 s.)
 
 **Blocks or bites** `[anya]`:
 
