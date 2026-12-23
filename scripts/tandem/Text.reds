@@ -748,6 +748,12 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Marker-Distance", "{1}  {2}");
     this.Text("Tandem-Marker-Metres", "{1}M");
     this.Text("Tandem-Marker-Kilometres", "{1}KM");
+    this.DefineTextsFromRevive();
+  }
+
+  // The rest (apart: a function over 800 lines dies in the script VM,
+  // tools/scripts-size.py).
+  private func DefineTextsFromRevive() -> Void {
     // Down, revive, respawn.
     this.Text("Tandem-Revive-Down", "You are down. {1} can revive you");
     this.Text("Tandem-Revive-DownAlone", "You are down");
@@ -1537,7 +1543,12 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Marker-Distance", "{1}  {2}");
     this.Text("Tandem-Marker-Metres", "{1}M");
     this.Text("Tandem-Marker-Kilometres", "{1}KM");
+    this.DefineTextsFromRevive();
+  }
 
+  // The rest (apart: a function over 800 lines dies in the script VM,
+  // tools/scripts-size.py).
+  private func DefineTextsFromRevive() -> Void {
     this.Text("Tandem-Revive-Down", "Vous êtes à terre. {1} peut vous réanimer");
     this.Text("Tandem-Revive-DownAlone", "Vous êtes à terre");
     this.Text("Tandem-Revive-Out", "Vous êtes hors combat. Vous vous relèverez près de {1}");
