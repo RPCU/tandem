@@ -209,6 +209,20 @@ Seen Judge(const std::string &name, double mostLagMs = 120.0) {
   CHECK(all.lagMs < mostLagMs);
   return all;
 }
+
+// A cut up to its driver's first silence (a car joined to another ride's).
+ride::Cut BeforeSilence(ride::Cut cut) {
+  for (std::size_t n = 1; n < cut.driver.size(); ++n)
+    if (cut.driver[n].timeUs - cut.driver[n - 1].timeUs >= kSilenceUs) {
+      const auto endUs = cut.driver[n - 1].timeUs;
+      cut.driver.resize(n);
+      std::erase_if(cut.events, [&](const ride::Event &event) {
+        return event.frame ? event.hostUs > endUs + 200'000 : event.submitted >= n;
+      });
+      break;
+    }
+  return cut;
+}
 } // namespace
 
 TEST_CASE("a real ride: a normal drive") {
@@ -273,13 +287,12 @@ TEST_CASE("made up: the driver's game freezes while its car goes slowly") {
     int here = 0;
     for (const std::string name : {"stop-and-go", "driven-elsewhere"}) {
       const auto moment = ride::Read(std::string(TANDEM_TEST_DATA) + "/rides/" + name + ".ride");
-      const auto &cut = moment.cuts.front();
-      const auto puts = Judge(cut).puts; // its own
+      const auto cut = BeforeSilence(moment.cuts.front());
+      REQUIRE(Judge(cut).puts == 1);
       std::uint64_t lastUs = 0;
       for (std::size_t n = 30, found = 0; n + 60 < cut.driver.size() && found < 3; ++n) {
         const auto &state = cut.driver[n];
-        if (std::abs(Length(state.velocity) - speed) > 0.3f || state.timeUs < lastUs + 1'000'000 ||
-            cut.driver[n + 60].timeUs - state.timeUs > kSilenceUs * 3)
+        if (std::abs(Length(state.velocity) - speed) > 0.3f || state.timeUs < lastUs + 1'000'000)
           continue;
         lastUs = state.timeUs;
         ++found;
@@ -290,7 +303,7 @@ TEST_CASE("made up: the driver's game freezes while its car goes slowly") {
           CAPTURE(static_cast<double>(state.timeUs - ride::kStartUs) / 1e6);
           CAPTURE(us);
           const auto seen = Judge(ride::Frozen(cut, n, us));
-          CHECK(seen.puts == puts);
+          CHECK(seen.puts == 1);
           ++freezes;
           worst.worstChange = std::max(worst.worstChange, seen.worstChange);
           worst.worstOff = std::max(worst.worstOff, seen.worstOff);
