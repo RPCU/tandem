@@ -68,7 +68,7 @@ jobs:
       # session starts, and a partner joins it.
       - name: Check
         run: |
-          build/linux/bench/tandem_bench_check build/linux/bench/libtandem_bench.so > natives.txt
+          timeout -s ABRT 60 build/linux/bench/tandem_bench_check build/linux/bench/libtandem_bench.so > natives.txt
           python3 bench/check.py natives.txt
 
       - uses: ./.github/actions/build-report

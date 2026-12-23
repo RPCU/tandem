@@ -249,8 +249,9 @@ void WRAP(NET_CTOR)(void *self, tandem::plugin::Config *config, tandem::proto::B
     bench::Turn().exists = true;
     bench::Turn().parked = bench::Turn().go = bench::Turn().leaving = false;
   }
+  // (Not waited for here: Runtime::Start makes it under its lock, which the
+  // thread's first calls take. bench_call waits.)
   REAL(NET_CTOR)(self, config, body);
-  bench::AwaitNet();
 }
 void REAL(NET_DTOR)(void *self);
 void WRAP(NET_DTOR)(void *self) {
@@ -373,6 +374,9 @@ BENCH_API int bench_call(std::uint32_t i, const std::uint8_t *in, std::size_t si
   } catch (const std::exception &error) {
     code = Fail(error.what());
   }
+  // A net thread this native began stands at its first pass before the
+  // scripts go on.
+  bench::AwaitNet();
   *out = g_answer.data();
   *outSize = g_answer.size();
   return code;

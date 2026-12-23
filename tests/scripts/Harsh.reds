@@ -75,6 +75,8 @@ public class TandemVmTestHarsh {
     TandemVmAssert(Cast<Uint32>(-1.0) == 4294967295u, "-1 as Uint32");
     TandemVmAssert(Cast<Uint32>(3000000000.0) == 3000000000u, "3e9 as Uint32");
     TandemVmEqualInt(Cast<Int32>(Cast<Uint8>(300.0)), 44, "300 as Uint8: its low bits");
+    let none = 0;
+    TandemVmEqualInt(7 / none, 0, "by 0: 0, no fault");
     TandemVmEqualStr(FloatToString(0.1), "0.100000", "six decimals");
   }
 

@@ -22,9 +22,10 @@ def normal(reds: str) -> str:
     return reds
 
 
-def declared() -> dict[str, str]:
+def declared(paths: list[Path] | None = None) -> dict[str, str]:
+    """"Class.Method": "(types)->type" of every one-line native func (ours by default)."""
     out = {}
-    for path in sorted((ROOT / "scripts/tandem").glob("*Natives.reds")):
+    for path in paths or sorted((ROOT / "scripts/tandem").glob("*Natives.reds")):
         owner = ""
         for line in path.read_text(encoding="utf-8").splitlines():
             if m := re.search(r"\bnative (?:abstract )?class (\w+)", line):

@@ -36,7 +36,7 @@ target_link_libraries(tandem_bench PRIVATE tandem_bench_objects tandem_sim tande
 # Its own libstdc++ (the clocks are wrapped inside it, and it runs on another
 # machine than it was linked on), nothing but the C interface seen.
 target_link_options(tandem_bench PRIVATE
-  -static-libstdc++ -static-libgcc -Wl,-Bsymbolic -Wl,--exclude-libs,ALL
+  -Wl,--strip-debug -static-libstdc++ -static-libgcc -Wl,-Bsymbolic -Wl,--exclude-libs,ALL
   -Wl,--no-undefined
   -Wl,--wrap=nanosleep
   -Wl,--wrap=_ZNSt6chrono3_V212steady_clock3nowEv
