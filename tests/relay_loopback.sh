@@ -74,8 +74,7 @@ TANDEM_RELAY=$replica0 TANDEM_RELAY_FLEET=$peers TANDEM_RELAY_FRONT=$front \
   TANDEM_RELAY_BIN=$work/tandem-relay TANDEM_RELAY_TOKEN=$(cat "$work/host-tokens") \
   "$tests" --test-suite=relay
 
-port=$((42000 + $$ % 2000))
-"$peer" host --mode idle --port "$port" --relay "$front" >"$work/host.log" 2>&1 &
+"$peer" host --mode idle --port 0 --relay "$front" >"$work/host.log" 2>&1 &
 code=$(wait_for "$work/host.log" 's/.*join code \([0-9A-Z-]*\) .*/\1/p')
 if [ -z "$code" ]; then
   echo "tandem-peer host: no join code" >&2
@@ -106,7 +105,7 @@ if [ -z "$(wait_for "$work/proxied.log" 's/.*"msg":"relay up".*"proxy_protocol":
 fi
 "$work/proxyv2-forward" 127.0.0.1:0 "$proxied" from=127.0.0.2 >"$work/forward.log" 2>&1 &
 tunnel=$(wait_for "$work/forward.log" 's/^forwarding \([^ ]*\) to .*/\1/p')
-"$peer" host --mode idle --port "$((port + 1))" --relay "$tunnel" >"$work/phost.log" 2>&1 &
+"$peer" host --mode idle --port 0 --relay "$tunnel" >"$work/phost.log" 2>&1 &
 code=$(wait_for "$work/phost.log" 's/.*join code \([0-9A-Z-]*\) .*/\1/p')
 "$peer" join --code "$code" --relay "$tunnel" --mode idle >"$work/pguest.log" 2>&1 &
 joined=$(wait_for "$work/pguest.log" 's/.*\(in the session\).*/\1/p')

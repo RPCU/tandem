@@ -16,7 +16,10 @@ cleanup() {
   rm -rf "$dir"
 }
 trap cleanup EXIT
-port=$((47000 + ($$ % 500) * 4))
+# listening_port LOG: the port a mock host bound (--port 0: the system picks
+# a free one; a port of our own choosing was once taken by another socket,
+# "could not listen on UDP port 46952", peer-street 2026-12-23).
+listening_port() { sed -nE 's/.*hosting on UDP ([0-9]+) .*/\1/p' "$1" | head -1; }
 fail() {
   echo "peer_breach: $1" >&2
   for log in "$dir"/*.log; do
@@ -36,9 +39,10 @@ wait_for() {
   return 1
 }
 
-"$peer" host --port "$port" --mode idle >"$dir/host.log" 2>&1 &
+"$peer" host --port 0 --mode idle >"$dir/host.log" 2>&1 &
 pids+=($!)
 wait_for "$dir/host.log" 'hosting on UDP' || fail "the mock host did not start"
+port=$(listening_port "$dir/host.log")
 
 ap='a0b1c2d3e4f50617'
 # A second guest first, so it is there when the network is breached.

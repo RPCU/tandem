@@ -15,7 +15,10 @@ cleanup() {
   rm -rf "$dir"
 }
 trap cleanup EXIT
-port=$((47000 + ($$ % 500) * 4))
+# listening_port LOG: the port a mock host bound (--port 0: the system picks
+# a free one; a port of our own choosing was once taken by another socket,
+# "could not listen on UDP port 46952", peer-street 2026-12-23).
+listening_port() { sed -nE 's/.*hosting on UDP ([0-9]+) .*/\1/p' "$1" | head -1; }
 fail() {
   echo "peer_interact: $1" >&2
   for log in "$dir"/*.log; do
@@ -36,9 +39,10 @@ wait_for() {
 }
 
 # A host whose game says every use is the host's to do.
-"$peer" host --port "$port" --mode idle --interact-answer host-only >"$dir/host.log" 2>&1 &
+"$peer" host --port 0 --mode idle --interact-answer host-only >"$dir/host.log" 2>&1 &
 pids+=($!)
 wait_for "$dir/host.log" 'hosting on UDP' || fail "the mock host did not start"
+port=$(listening_port "$dir/host.log")
 
 # A guest jacks in twice into the same access point, 1 s and 2 s in.
 link='5eed00000000aa02:TogglePersonalLink:TogglePersonalLink'
@@ -57,10 +61,10 @@ sleep 0.5
   fail "the host was asked twice about a use it said is its own"
 
 # A second host whose game does every use: asked each time.
-port2=$((port + 2))
-"$peer" host --port "$port2" --mode idle --interact-answer performed >"$dir/host2.log" 2>&1 &
+"$peer" host --port 0 --mode idle --interact-answer performed >"$dir/host2.log" 2>&1 &
 pids+=($!)
 wait_for "$dir/host2.log" 'hosting on UDP' || fail "the second mock host did not start"
+port2=$(listening_port "$dir/host2.log")
 switch='5eed00000000aa01:QuestCustomAction:0x1234'
 "$peer" join "127.0.0.1:$port2" --mode idle --interact "$switch@1" --interact "$switch@2" \
   >"$dir/guest2.log" 2>&1 &
