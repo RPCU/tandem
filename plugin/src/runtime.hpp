@@ -1077,17 +1077,18 @@ private:
   std::optional<proto::PlayerState> m_local;
   std::vector<ScriptEvent> m_events;
 
-  std::optional<proto::PoseState> m_localPose;                                       // under m_lock
-  std::optional<proto::Appearance> m_localAppearance;                                // under m_lock
-  std::optional<proto::Held> m_localHeld;                                            // under m_lock
-  std::vector<proto::Shot> m_localShots;                                             // under m_lock
-  std::vector<consistency::Timed<proto::Shot>> m_remoteShots;                        // under m_lock
-  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Held>> m_held;           // m_lock
-  std::optional<proto::Seat> m_localSeat;                                            // m_lock
-  std::optional<proto::VehicleState> m_localVehicle;                                 // m_lock
-  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats;          // m_lock
-  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                          // m_tracksLock
-  std::optional<proto::Transit> m_localTransit;                                      // m_lock
+  std::optional<proto::PoseState> m_localPose;                              // under m_lock
+  std::optional<proto::Appearance> m_localAppearance;                       // under m_lock
+  std::optional<proto::Held> m_localHeld;                                   // under m_lock
+  std::vector<proto::Shot> m_localShots;                                    // under m_lock
+  std::vector<consistency::Timed<proto::Shot>> m_remoteShots;               // under m_lock
+  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Held>> m_held;  // m_lock
+  std::optional<proto::Seat> m_localSeat;                                   // m_lock
+  std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
+  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
+  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
+  std::map<proto::PlayerId, sync::Track> m_vehiclePace; // m_tracksLock: its stream's delay
+  std::optional<proto::Transit> m_localTransit;         // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Transit>> m_transits;    // m_lock
   std::vector<proto::VehicleRadio> m_localRadios;                                    // m_lock
   std::uint64_t m_localTrack{}, m_localTrackStartUs{};                               // m_lock

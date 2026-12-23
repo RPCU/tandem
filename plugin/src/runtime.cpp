@@ -747,6 +747,7 @@ void Runtime::Stop() {
     std::lock_guard _(m_tracksLock);
     m_tracks.clear();
     m_vehicles.clear();
+    m_vehiclePace.clear();
   }
   {
     // No light follows another game's colours once the session is over
@@ -997,8 +998,13 @@ bool Runtime::FollowsLight(std::uint64_t entity) const {
 }
 
 void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
+  const auto arrival = HostNowUs();
   std::lock_guard _(m_tracksLock);
   m_vehicles[vehicle.player].Push(vehicle);
+  // Its own stream's pace (VehicleTrack::kDelaySlew), as a street car's.
+  m_vehiclePace.try_emplace(vehicle.player, 30, sync::VehicleTrack::kDelaySlew)
+      .first->second.Push(
+          {.seq = vehicle.seq, .timeUs = vehicle.timeUs, .position = vehicle.position}, arrival);
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
@@ -1009,9 +1015,17 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
   const auto car = m_vehicles.find(player);
   if (car == m_vehicles.end())
     return {};
+  // As far back as its own stream needs (its states come 33 to 85 ms
+  // apart, a body's 33: drawn with the body's 66 ms, most frames were
+  // guesses past the newest state, riderec-61), never less than its
+  // driver's body.
   std::uint64_t delayUs = 100'000;
+  if (const auto pace = m_vehiclePace.find(player); pace != m_vehiclePace.end()) {
+    pace->second.At(now);
+    delayUs = pace->second.DelayUs();
+  }
   if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
-    delayUs = body->second.DelayUs();
+    delayUs = std::max(delayUs, body->second.DelayUs());
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
@@ -2812,6 +2826,7 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
     std::lock_guard _(m_tracksLock);
     m_tracks.erase(player);
     m_vehicles.erase(player);
+    m_vehiclePace.erase(player);
   }
   PresenceState::Get().Forget(player);
   // Its last state out of the captures' context (a player gone 20 min stayed

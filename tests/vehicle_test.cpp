@@ -1,4 +1,5 @@
 #include "tandem/endpoint.hpp"
+#include "tandem/interpolation.hpp"
 #include "tandem/vehicle.hpp"
 
 #include <doctest/doctest.h>
@@ -251,6 +252,89 @@ TEST_CASE("a car drawn at its frames' beginnings, our read off the engine's by a
       CHECK(shake.worst < 14.0 * 6.0 * spread / 1e3 * fps + 0.5);
     }
   }
+}
+
+namespace {
+struct Paced {
+  double guesses{};     // share of frames drawn past the newest state
+  double fastest{};     // the delay's change over the time passing, at most
+  std::uint64_t most{}; // the longest delay
+};
+
+// A driver's car states at `fps` (each frame ±20 %), `lostShare` of them
+// lost, each `transitLoUs` to `transitHiUs` on the way; the passenger's
+// frames at 60 (±30 %). Drawn `fixedUs` behind, or as far as the car's own
+// stream needs (a sync::Track fed with its states, as Runtime::VehicleOf).
+Paced CarDelay(double fps, double transitLoUs, double transitHiUs, double lostShare,
+               std::uint64_t fixedUs = 0) {
+  Lcg rng{5};
+  struct Sent {
+    std::uint64_t arrivalUs, stampUs;
+    std::uint32_t seq;
+  };
+  std::vector<Sent> sent;
+  std::uint32_t seq = 0;
+  for (double begun = 1.0; begun < 31.0; begun += rng.In(0.8, 1.2) / fps) {
+    const auto stamp = static_cast<std::uint64_t>(begun * 1e6);
+    ++seq;
+    if (rng.Next() >= lostShare)
+      sent.push_back(
+          {stamp + static_cast<std::uint64_t>(rng.In(transitLoUs, transitHiUs)), stamp, seq});
+  }
+  std::ranges::stable_sort(sent, {}, &Sent::arrivalUs);
+  sync::Track pace(30, sync::VehicleTrack::kDelaySlew);
+  std::size_t heard = 0;
+  std::uint64_t newest = 0, lastNow = 0;
+  double lastDelay = -1.0;
+  int frames = 0, guesses = 0;
+  Paced paced;
+  for (std::uint64_t now = 1'500'000; now < 30'000'000;
+       now += static_cast<std::uint64_t>(rng.In(0.7, 1.3) / 60 * 1e6)) {
+    for (; heard < sent.size() && sent[heard].arrivalUs <= now; ++heard) {
+      const auto &one = sent[heard];
+      if (one.stampUs <= newest)
+        continue; // overtaken
+      newest = one.stampUs;
+      const float x = 14.f * static_cast<float>(one.stampUs) / 1e6f;
+      pace.Push({.seq = one.seq, .timeUs = one.stampUs, .position = {x, 0.f, 0.f}}, one.arrivalUs);
+    }
+    pace.At(now);
+    const auto delay = fixedUs ? fixedUs : pace.DelayUs();
+    if (now > 6'000'000) {
+      ++frames;
+      guesses += now - delay > newest ? 1 : 0;
+      if (lastDelay >= 0.0)
+        paced.fastest = std::max(paced.fastest, std::abs(static_cast<double>(delay) - lastDelay) /
+                                                    static_cast<double>(now - lastNow));
+      paced.most = std::max(paced.most, delay);
+    }
+    lastDelay = static_cast<double>(delay);
+    lastNow = now;
+  }
+  paced.guesses = static_cast<double>(guesses) / frames;
+  return paced;
+}
+} // namespace
+
+TEST_CASE("a car is drawn as far back as its own stream needs, its delay moving gently") {
+  // riderec-61: car states 33 to 85 ms apart; drawn with its driver's body's
+  // delay (66 ms, the body's stream at 30 a second), 2063 of 2230 frames
+  // were guesses past the newest state.
+  for (const double fps : {20.0, 23.0, 30.0, 60.0}) {
+    CAPTURE(fps);
+    const auto own = CarDelay(fps, 20'000, 60'000, 0.05);
+    const auto body = CarDelay(fps, 20'000, 60'000, 0.05, 66'000);
+    MESSAGE(fps << " fps: past the newest state on " << own.guesses * 100 << " % of frames ("
+                << body.guesses * 100 << " % at 66 ms), delay up to " << own.most / 1000 << " ms");
+    CHECK(own.guesses < 0.04);                                   // about the lost states
+    CHECK(own.fastest <= sync::VehicleTrack::kDelaySlew + 1e-4); // a microsecond rounded
+    if (fps <= 30.0)
+      CHECK(body.guesses > 0.25);
+  }
+  // A link that holds states up to 600 ms: no further back than the cap.
+  const auto bad = CarDelay(23, 0, 600'000, 0.05);
+  CHECK(bad.most <= sync::Track::kMaxDelayUs);
+  CHECK(bad.fastest <= sync::VehicleTrack::kDelaySlew + 1e-4); // a microsecond rounded
 }
 
 TEST_CASE("where a player sits reaches a late joiner") {
