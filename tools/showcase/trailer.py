@@ -363,10 +363,21 @@ def edit(shots, settings, total, clips, stand_ins, out):
     def pieces(index, start, shot, tag):
         """The clip's video and sound for the shot, piece by piece."""
         v_parts, a_parts, src = [], [], start
+        # A clip shorter than the shot asks would shorten it, and every cut
+        # after it would come early: its last frame held instead, said.
+        path = inputs[2 * index + 1]
+        have = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                     "-of", "csv=p=0", path], capture_output=True, text=True,
+                                    check=True).stdout.strip() or 0)
+        need = start + shot.source_length()
+        if have + 1e-3 < need:
+            print(f"edit: {os.path.basename(path)} is {have:.2f} s, the shot needs it to {need:.2f} s: "
+                  f"its last frame held {need - have:.2f} s", file=sys.stderr)
         for k, (_, length, factor) in enumerate(shot.pieces()):
             span = length * factor
             v = f"{tag}v{k}"
             filters.append(f"[{index}:v]trim=start={src:.4f}:duration={span:.4f},setpts=(PTS-STARTPTS)/{factor},fps={FPS},"
+                           f"tpad=stop_mode=clone:stop_duration={length:.4f},trim=duration={length:.4f},"
                            f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[{v}]")
             a = f"{tag}a{k}"
             if factor >= 1.0:
