@@ -27,6 +27,7 @@ game() { # NAME: takes tandem.cmd, says the command, then an answer (0.3 s later
       line "command: $text"
       case $text in slow*) sleep 0.3 ;; esac
       line "[script] $1 answers $text"
+      case $text in vanish) sleep 2.5 && mv "$log" "$log.gone" ;; esac
     fi
     sleep 0.05
   done
@@ -55,6 +56,9 @@ check "a line waited for" 0 'c\| ok: ' c:go 'expect:c:c answers go'
 check "a line from before does not count" 1 'said no .old: said before' -t 1 hello 'expect:old: said before'
 check "a line that must not come" 1 'a said: .*answers bad' bad 'none:answers bad'
 check "only the lines asked for" 0 '^a\| .*answers x$' -g answers x
+check "a picture that fails" 1 'no picture of a' shot:x
+# (The log gone after the command: read as an error, never as "no such line".)
+check "a log that cannot be read" 1 'the log of c cannot be read' c:vanish wait:3 'none:c:answers bad'
 touch "$box/a.frozen"
 check "a game that takes nothing" 1 "a took no 'x' within 10 s" x
 [ ! -e "$box/a/game/red4ext/plugins/tandem/tandem.cmd" ] || {

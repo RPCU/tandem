@@ -101,7 +101,7 @@ open_game() {
 answer() {
   local who=$1 lines count
   # (Whole lines only: one still being written waits for the next read.)
-  lines=$(remote "cd '${dir_of[$who]}' && n=\$(wc -l <'${log_of[$who]}') && sed -n '$((seen_of[$who] + 1)),'\"\$n\"'p' '${log_of[$who]}'; echo \"\$n\"")
+  lines=$(remote "cd '${dir_of[$who]}' && n=\$(wc -l <'${log_of[$who]}') && sed -n '$((seen_of[$who] + 1)),'\"\$n\"'p' '${log_of[$who]}'; echo \"\$n\"") || bad "the log of $who cannot be read"
   count=${lines##*$'\n'}
   if [ "$count" = "$lines" ]; then lines=''; else lines=${lines%$'\n'*}; fi
   seen_of[$who]=$count
@@ -168,7 +168,8 @@ for step in "${steps[@]}"; do
   expect)
     found='' start=$SECONDS
     while :; do
-      found=$(since_first "$who" | tr -d '\r' | grep -aE -- "$rest" | tail -1 || true)
+      said=$(since_first "$who") || bad "the log of $who cannot be read"
+      found=$(tr -d '\r' <<<"$said" | grep -aE -- "$rest" | tail -1 || true)
       if [ -n "$found" ] || ((SECONDS - start >= limit)); then break; fi
       sleep 0.3
     done
@@ -176,11 +177,15 @@ for step in "${steps[@]}"; do
     echo "$who| ok: $found"
     ;;
   none)
-    found=$(since_first "$who" | tr -d '\r' | grep -aE -- "$rest" | head -1 || true)
+    said=$(since_first "$who") || bad "the log of $who cannot be read"
+    found=$(tr -d '\r' <<<"$said" | grep -aE -m1 -- "$rest" || true)
     [ -z "$found" ] || bad "$who said: $found"
     echo "$who| ok, none: $rest"
     ;;
-  shot) echo "$who| $(TANDEM_INSTANCE=$who tools/game.sh shot "$rest")" || bad "no picture of $who" ;;
+  shot)
+    said=$(TANDEM_INSTANCE=$who tools/game.sh shot "$rest") && [ -s "$said" ] || bad "no picture of $who"
+    echo "$who| $said"
+    ;;
   esac
 done
 [ -n "$dry" ] || echo "try: ok in $(took) s"
