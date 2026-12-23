@@ -81,6 +81,35 @@ revive, the car gunfight, the card)
    From: pair-car-gunfight.
    Caption: SHOOT FROM ONE CAR
 
+NEW SCENES (the final film; filmed in this order after the first six;
+each from a pair scenario that passed in game; what is set up by command
+said in the shot's header, never the result)
+
+10. Boss [8-12, split]          shots/boss.sh: Sasquatch spawned by
+    command; its boss bar on both HUDs; both Vs fire and strafe (pilot),
+    god immortal (hurt, never down), no "boss kill". From boss-sasquatch,
+    boss-smasher. Caption: TAKE ON BOSSES TOGETHER
+11. Regroup [7-9]               shots/regroup.sh, from Rook: Nova's offer
+    (co-op menu's call), the notice on Rook's screen, the travel, Rook
+    lands beside Nova. Early in the film, after the arrival. From
+    pair-regroup-seated, pair-regroup-lift. Caption: JOIN YOUR PARTNER
+    ANYWHERE
+12. Arms [8-10]                 shots/arms.sh, from Nova: Rook's mantis
+    blades (test arms), two swings, away; Rook grabs a ganger and takes
+    it down non-lethally (the game's own). From pair-arms. Caption: YOUR
+    CYBERWARE ON THEIR SCREEN
+13. Barrel [5-6, split]         shots/barrel.sh: Nova shoots the barrel
+    (pilot aim and fire, no device command); the blast on both. Only the
+    command path has passed in game: a failed take keeps it out of the
+    reel. From pair-devices-barrel. Caption: ONE WORLD, ONE BLAST
+14. Police [8-10]               shots/police.sh, from Nova: Rook two stars
+    (police heat, set up), the units after Rook only. Dropped if the cars
+    crowd the frame. From pair-police-area. Caption: THE COPS COME FOR
+    WHOEVER EARNED IT
+15. Turret [5-6, split]         shots/turret.sh, only if there is time:
+    Nova's remote view of a sentry, the turret turning on Rook's screen.
+    From pair-remote-turret. Caption: TAKE CONTROL, THEY SEE IT
+
 Dropped: listening in (shots/listen.sh; the guest's "listen hub" fallback
 notice up from the first frame, the host's hub listing options twice) and
 the world split (shots/world.sh; night and rain, out of the day's arc;
