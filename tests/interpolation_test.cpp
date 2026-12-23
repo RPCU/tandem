@@ -165,66 +165,53 @@ struct Wobble {
   double worst{}, rms{}; // the drawn speed's change from frame to frame, m/s
 };
 
-// A body going along +X at `speed`, its owner's game at 30 fps and ours at
-// 60, each frame's step `uneven` off the mean (a share), both reading their
-// clock 0 to `lateMs` after their frame began. 0.4.0 (`atCall`): the owner's
-// state stamped by its net thread as it sends (2 to 12 ms after the read,
-// the coordinator's measure for a V) and ours drawn at the clock read by the
-// movement controller. Now: stamped with the owner's frame's moment, drawn
-// at ours (the controller runs before our tick in its frame:
-// clock::AheadMoment's guess, graded at the tick). States 20 to 40 ms on the
-// way, drawn by sync::Track.
-Wobble Walked(bool atCall, double speed, double lateMs, double uneven) {
+// A body going along +X at `speed`, its owner's game at `ownerFps` and ours
+// at `ourFps`, each frame's step up to `uneven` off the mean (a share).
+// 0.4.0 (`atCall`): the owner's state stamped by its net thread as it sends
+// (2 to 12 ms after its game read it), and drawn at our clock read by each
+// call, 0 to 8 ms into our frame. Now: each side's moment is its clock read
+// as its engine frame begins (Runtime::NoteEngineFrame), the same for every
+// read of that frame, `startJitterMs` of spread in where that read falls.
+// States 20 to 40 ms on the way, drawn by sync::Track.
+Wobble Walked(bool atCall, double speed, double uneven, double ownerFps, double ourFps,
+              double startJitterMs) {
   Lcg rng{7};
   struct Sent {
     std::uint64_t arrivalUs;
     proto::PlayerState state;
   };
+  const auto us = [](double seconds) { return static_cast<std::uint64_t>(seconds * 1e6); };
   std::vector<Sent> sent;
-  clock::FrameMoment owner;
-  double frame = 1.0, x = 0.0, led = 0.0;
+  double frame = 1.0, x = 0.0;
   std::uint32_t seq = 0;
   while (frame < 21.0) {
-    const auto readUs = static_cast<std::uint64_t>((frame + rng.In(0, lateMs) / 1e3) * 1e6);
-    const auto moment = owner.Frame(static_cast<std::uint64_t>(led * 1e6), readUs);
-    const auto sendUs = readUs + static_cast<std::uint64_t>(rng.In(2'000, 12'000));
+    const auto readUs = us(frame + rng.In(0, atCall ? 8.0 : startJitterMs) / 1e3);
+    const auto sendUs = readUs + us(rng.In(0.002, 0.012));
     proto::PlayerState state;
     state.seq = ++seq;
-    state.timeUs = atCall ? sendUs : moment;
+    state.timeUs = atCall ? sendUs : readUs;
     state.position = {static_cast<float>(x), 0.f, 0.f};
     state.orientation = sync::FromYaw(0.f);
     state.velocity = {static_cast<float>(speed), 0.f, 0.f};
-    sent.push_back({sendUs + static_cast<std::uint64_t>(rng.In(20'000, 40'000)), state});
-    const double step = rng.In(1.0 - uneven, 1.0 + uneven) / 30;
-    led = step;
+    sent.push_back({sendUs + us(rng.In(0.020, 0.040)), state});
+    // Sent at 30 a second at most, as a V's state.
+    const double step = rng.In(1.0 - uneven, 1.0 + uneven) / ownerFps;
     x += speed * step;
     frame += step;
   }
   std::ranges::stable_sort(sent, {}, &Sent::arrivalUs);
   Track track;
-  clock::FrameMoment ours;
-  clock::AheadMoment ahead;
-  std::uint64_t engine = 1;
   std::size_t heard = 0;
-  double at = 3.0, step = 1.0 / 60, lastX = 0.0, lastSpeed = 0.0, sum = 0.0;
+  double at = 3.0, step = 1.0 / ourFps, lastX = 0.0, lastSpeed = 0.0, sum = 0.0;
   int frames = 0, counted = 0;
   Wobble wobble;
   while (at < 19.0) {
-    // The controller, before our tick in this frame.
-    const auto readUs = static_cast<std::uint64_t>((at + rng.In(0, lateMs) / 1e3) * 1e6);
+    const auto readUs = us(at + rng.In(0, atCall ? 8.0 : startJitterMs) / 1e3);
     while (heard < sent.size() && sent[heard].arrivalUs <= readUs)
       track.Push(sent[heard].state, sent[heard].arrivalUs), ++heard;
-    const auto drawn = ahead.At(engine, readUs);
-    const auto view = track.At(atCall || drawn == 0 ? readUs : drawn);
-    // Our tick, later in the frame: the frame's moment noted.
-    const auto stepUs = frames ? static_cast<std::uint64_t>(step * 1e6) : 0;
-    ahead.Noted(
-        engine,
-        ours.Frame(stepUs, static_cast<std::uint64_t>((at + rng.In(0, lateMs) / 1e3) * 1e6)),
-        stepUs);
-    ++engine;
+    const auto view = track.At(readUs);
     const double drawnSpeed = (view.position.x - lastX) / step;
-    if (at >= 4.0) { // after our game's first second (its first frame has no step)
+    if (at >= 4.0) { // after the first second
       const double change = std::abs(drawnSpeed - lastSpeed);
       wobble.worst = std::max(wobble.worst, change);
       sum += change * change;
@@ -233,7 +220,7 @@ Wobble Walked(bool atCall, double speed, double lateMs, double uneven) {
     lastX = view.position.x;
     lastSpeed = drawnSpeed;
     ++frames;
-    step = rng.In(1.0 - uneven, 1.0 + uneven) / 60;
+    step = rng.In(1.0 - uneven, 1.0 + uneven) / ourFps;
     at += step;
   }
   wobble.rms = std::sqrt(sum / counted);
@@ -242,33 +229,30 @@ Wobble Walked(bool atCall, double speed, double lateMs, double uneven) {
 } // namespace
 
 TEST_CASE("a V running and an NPC walking, stamped and drawn at their frames' moments") {
-  // 0.4.0: a V's states stamped by the net thread as it sent them (2 to 12
-  // ms after its game read them), and every body drawn at the clock read by
-  // the movement controller (0 to 8 ms into its frame): its speed changed
-  // from frame to frame by what those reads differed, not by the engine's
-  // steps. Frames as even as a frame cap keeps them (2 %) and as uneven as
-  // a busy street without one (20 %: there, read 0 to 8 ms late, neither of
-  // clock::AheadMoment's guesses is good, a little better than 0.4.0).
-  for (const double uneven : {0.02, 0.2}) {
-    for (const double speed : {6.0, 1.5}) {
-      for (const double late : {0.0, 8.0}) {
-        CAPTURE(uneven);
-        CAPTURE(speed);
-        CAPTURE(late);
-        const auto read = Walked(true, speed, late, uneven);
-        const auto moment = Walked(false, speed, late, uneven);
-        MESSAGE(speed << " m/s, frames " << uneven * 100 << " % uneven, clock read 0 to " << late
-                      << " ms late: speed change a frame, 0.4.0 rms " << read.rms << " (worst "
-                      << read.worst << "), at the frames' moments rms " << moment.rms << " (worst "
-                      << moment.worst << ")");
-        CHECK(moment.rms < read.rms);
-        if (uneven < 0.1) {
-          // A frame cap's frames: within 7 % of the speed (rms), 20 % at
-          // worst, from frame to frame; 0.4.0 was not.
+  // 0.4.0: a V's states stamped by the net thread as it sent them, and
+  // every body drawn at the clock read by the call: its speed changed from
+  // frame to frame by what those reads differed, not by the engine's steps.
+  // At a frame's start the read keeps its place within 1 ms.
+  for (const double ourFps : {20.0, 30.0, 60.0, 120.0}) {
+    for (const double ownerFps : {30.0, 60.0}) {
+      for (const double uneven : {0.02, 0.2}) {
+        for (const double speed : {6.0, 1.5}) {
+          CAPTURE(ourFps);
+          CAPTURE(ownerFps);
+          CAPTURE(uneven);
+          CAPTURE(speed);
+          const auto read = Walked(true, speed, uneven, ownerFps, ourFps, 1.0);
+          const auto start = Walked(false, speed, uneven, ownerFps, ourFps, 1.0);
+          MESSAGE(speed << " m/s, ours " << ourFps << " fps, owner's " << ownerFps << ", frames "
+                        << uneven * 100 << " % uneven: speed change a frame, 0.4.0 rms " << read.rms
+                        << " (worst " << read.worst << "), at the frames' starts rms " << start.rms
+                        << " (worst " << start.worst << ")");
+          // Within 12 % of the speed (rms), 30 % at worst, from frame to
+          // frame, at every rate; 0.4.0 was not at any.
           const auto within = [speed](const Wobble &w) {
-            return w.rms < 0.07 * speed && w.worst < 0.2 * speed;
+            return w.rms < 0.12 * speed && w.worst < 0.3 * speed;
           };
-          CHECK(within(moment));
+          CHECK(within(start));
           CHECK_FALSE(within(read));
         }
       }
