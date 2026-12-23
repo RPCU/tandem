@@ -28,7 +28,10 @@ import wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RATE = 48000
-W, H, FPS = 1920, 1080, 60
+W, H = 1920, 1080
+# The clips are halved to their distinct pictures (30 a second): the edit at
+# their rate repeats none (SHOWCASE_FPS=60 for the 0.4.0 clips).
+FPS = int(os.environ.get("SHOWCASE_FPS", "30"))
 CAPTION_TIME = 2.5  # a caption's time on screen, at most
 
 # ---------------------------------------------------------------- timeline
