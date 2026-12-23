@@ -28,6 +28,28 @@ public abstract class TandemWorldCommands {
     TandemNative.Log(s"npc hostile weapons: \(standing) of \(ArraySize(system.m_testNpcs)) standing, holding:\(held)");
   }
 
+  // (test, record-drain) "npc hostile kill [N]": N standing test NPCs (all
+  // of them without N) killed by our V as a lethal hit kills, each
+  // dropping its gun; the bodies stay until "npc hostile clear".
+  // script logic: (test) a test command's loop, no rule of play
+  private static func HostileKill(system: ref<TandemSystem>, most: Int32) -> Void {
+    let player = GetPlayer(system.GetGameInstance());
+    let killed = 0;
+    let standing = 0;
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+      if IsDefined(npc) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
+        if most <= 0 || killed < most {
+          npc.Kill(player, false, false);
+          killed += 1;
+        } else {
+          standing += 1;
+        }
+      }
+    }
+    TandemNative.Log(s"npc hostile kill: \(killed) killed, \(standing) standing");
+  }
+
   public static func Command(system: ref<TandemSystem>, command: String) -> Bool {
     if Equals(command, "test reload") {
       // (test) our last save loaded again: a test game never saves (saves =
@@ -235,6 +257,9 @@ public abstract class TandemWorldCommands {
       // each one's right hand, each watched by the record watch (a test
       // game's TweakDB counts, engine/record_watch.hpp).
       TandemWorldCommands.HostileWeapons(system);
+    } else if StrBeginsWith(command, "npc hostile kill") {
+      // (test, record-drain) "npc hostile kill [N]": guns dropped by deaths.
+      TandemWorldCommands.HostileKill(system, StrLen(command) > 17 ? StringToInt(StrAfterFirst(command, "kill "), 0) : 0);
     } else if StrBeginsWith(command, "record watch ") {
       // (test) "record watch RECORD": one more record for the record watch.
       let watched = TDBID.Create(StrAfterFirst(command, "watch "));
@@ -288,6 +313,7 @@ public abstract class TandemWorldCommands {
       let id = system.SpawnTestHostile(TDBID.Create(record), at, player.GetWorldOrientation(), system.m_hostileToV);
       TandemNative.Log(s"npc hostile: \(record) spawning (\(EntityID.IsDefined(id)))");
     } else if Equals(command, "npc hostile clear") {
+      TandemNative.Log(s"npc hostile clear: \(ArraySize(system.m_testNpcs)) test NPC(s) deleted");
       for id in system.m_testNpcs {
         TandemEntities.Delete(id);
       }

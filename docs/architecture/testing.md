@@ -693,8 +693,15 @@ keeps their handles, never copied. TweakDB holds each record for the whole game:
 that sinks is a reference released that was never taken (the crash of
 2026-12-23, research re.md §13.406). A record left with none logs a
 warning (`… no strong reference left (destroyed)`). `record-drain` reads it
-through ten minutes of fire, hosted then with no session (`npc hostile`
-works solo for it).
+for twenty minutes of cycles, hosted then with no session (`npc hostile`
+works solo for it): four gangers spawned, firing, killed (`npc hostile
+kill`: their guns dropped) and deleted, the count between cycles fitted
+per spawn, death and ganger-minute of fire. Two results:
+`record-drain counts:` (ours, the game's own, no fall, or not decided: a
+watched record with fewer than 30 readings in a run, never a pass) and
+`record-drain crash:`; a clean run does not show the crash gone. A crash
+leaves the counts so far (`run-LABEL.txt`) and the game's minidump
+(`reportqueue/`) in its evidence. Run it by `tools/sweep.sh --timeout 3600 record-drain`.
 
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
