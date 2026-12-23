@@ -647,6 +647,9 @@ bool Runtime::NameToAsk() const { return !m_nameAsked && names::IsDefault(SavedS
 void Runtime::Stop() {
   // The ride's cars let go (their weak handles: engine memory).
   engine::ForgetRideCars();
+  // Our V aims from no seat once the session is over (the next one's
+  // scripts say a seat combat only when it changes from none).
+  engine::PoseSeatCombat(0);
   for (const auto &[key, value] : m_pendingSettings)
     ApplySetting(config, key, value, 0);
   m_pendingSettings.clear();
