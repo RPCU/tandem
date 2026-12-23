@@ -874,6 +874,17 @@ what, their "gone" only the games that show them), a placed NPC down
 handed the commit of a trade its former game agreed (decided, it stands:
 `HearTrade`); the referee took it for a trade "we are not in".
 
+The Fuzz workflow, 2026-12-23 (seed 3012, three players; not again with
+the same seed on main 3beb384a: a timing): a chaos guest back in the
+session lost the host's resync with an NPC's spawn in it, heard the
+host's twitches of that NPC (unreliable, they overtake it), and the host
+quit 0.4 s later, its goodbye lost too, so no game was left to resend the
+spawn (`ids.unknown-npc`). A player sees nothing: a twitch of an NPC not
+shown yet is dropped. The referee's own: such a word now waits a reliable
+message's lag, and is told only while its sender goes on talking (a game
+quiet for a second is taken for gone, as `listen.not-cast`'s rule); its
+sender's leave forgets it.
+
 ## Open
 
 - A real host recorded (`.tsession`) as the world model's training data:

@@ -6,8 +6,9 @@
   where a V sits travels as `Seat` (vehicle record, seat, whose car;
   reliable, cached for late joiners), the car a V drives as `VehicleState`
   (30 Hz). Other games spawn a copy of the driver's car, move it every
-  frame to the interpolated state (drawn with the driver's own delay, so the
-  driver stays in the seat; on for a usual gap, then easing down), and mount the
+  frame to the interpolated state (drawn as far back as the car's own
+  stream needs, never less than its driver's body: below; on for a usual
+  gap, then easing down), and mount the
   driver's and passengers' puppets in its seats with the mounting facility
   (no AI). A player riding in someone else's car sits in that game's copy;
   a puppet riding in ours sits in our real car. The puppet's movement
@@ -289,9 +290,25 @@ again`): in place for a driver's seat or a seat of the car our V rides in
 - **The moment a copy is drawn at** (`sync::RenderClock`, `Runtime::VehicleOf`,
   `TrafficOf`; not yet run in game): it runs with our own clock and moves
   toward the host clock less the delay by at most a tenth of the time
-  passed, so a step of the clock estimate or of the body's delay is spread
+  passed, so a step of the clock estimate or of the delay is spread
   over frames (at 20 m/s a 10 ms step was a 20 cm jolt under a passenger's
   camera); a gap over 250 ms is taken at once.
+- **A car's own delay** (`Runtime::VehicleOf`, `m_vehiclePace`; not yet
+  run in game): a `sync::Track` fed with the car's states (as a street
+  car's, `TrafficOf`) measures its transit, their interval and jitter; the
+  copy is drawn that far back (twice the jitter, an interval more on loss,
+  at most `Track::kMaxDelayUs`), never less than its driver's body, the
+  delay moving by at most 3 % of the time passing (`kDelaySlew`; a body's
+  grows at 10 %, a car 10 % slow is seen). Car states come 33 to 85 ms
+  apart (riderec-61; a body's 33): drawn with the body's 66 ms, 2063 of
+  2230 frames were guesses past the newest state; `tests/vehicle_test.cpp`
+  draws 2 to 3 % past it at 20 to 30 fps (the lost states), 29 to 49 % at 66
+  ms. The cost: about 115 ms at 23 fps, at 14 m/s the copy 0.7 m further
+  back than at 66. Who reads the copy's place: the puppets mounted in it
+  (they ride with it); a passenger getting in (its own body, at the copy
+  it sees); shots at it (the shooter's hit on the copy it sees; no rewind
+  for player cars, `VehicleDamage` is the owner's state); a street car
+  beside it (its own delay, about 100 ms near a V).
 - **The every-other-frame hold stays** (teleport path), measured on the
   riding guest 2026-11-22: the copy's acceleration rms 565 m/s² with it
   (78 % of frames over 200), 305 without it, the host's own car 75 to 116;

@@ -143,8 +143,16 @@ public class TandemTick extends DelayCallback {
 
 public class TandemSystem extends ScriptableSystem {
   private let m_inGame: Bool;
+  // The two clocks exact at the last tick, and the steps since the one
+  // before (StepClocks).
+  private let m_worldSeconds: Double;
+  private let m_realSeconds: Double;
+  private let m_clocksRead: Bool;
+  private let m_frameSeconds: Float;
+  private let m_realFrameSeconds: Float;
   public let m_puppets: array<ref<TandemPuppet>>;
-  private let m_lastSampleTime: Float;
+  // Exact (TandemClock.RealSeconds): our V's velocity is a step over it.
+  private let m_lastSampleTime: Double;
   // The world's clock at the last tick, exact (EngineTime.ToDouble): the
   // step the car copies may move (NoteWorldStep).
   private let m_stepWorld: Double;
@@ -281,11 +289,14 @@ public class TandemSystem extends ScriptableSystem {
   public let m_parkedOwners: array<Uint32>;
   private let m_playing: Bool;
   // Our world standing still in the session while we tick (WatchStill):
-  // how long, in real seconds; the clocks at the last tick (0.0: none yet);
-  // said in the log; the registry's id while told ("": not).
+  // how long, in real seconds; the clocks at the last tick, exact (a float
+  // world clock past 262 144 s moves by 1/32 s: at 40 ticks a second one
+  // in five read a world standing still); said in the log; the registry's
+  // id while told ("": not).
   private let m_stillFor: Float;
-  private let m_stillReal: Float;
-  private let m_stillWorld: Float;
+  private let m_stillReal: Double;
+  private let m_stillWorld: Double;
+  private let m_stillRead: Bool;
   private let m_stillSaid: Bool;
   private let m_stillId: String;
   // Our look as last sent.
@@ -305,8 +316,12 @@ public class TandemSystem extends ScriptableSystem {
   // A game is loaded (our V in a world that is not the main menu's): the
   // co-op menu can start a session in it.
   private let m_attached: Bool;
-  // The current tick chain (TandemTick.gen).
+  // The current tick chain (TandemTick.gen): whoever bumps it starts the
+  // new chain (BeginSession, EndSession, the attach).
   private let m_tickGen: Int32;
+  // The chain of the tick running now (OnTick): its next tick is scheduled
+  // only while it is still the current one (Next).
+  private let m_tickRunning: Int32;
   // Ticks so far (TandemPause.Frame: a world paused takes commands there).
   private let m_ticks: Int32;
   // (test) A command run from the frame while this tick stands still
@@ -1295,8 +1310,9 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
-  // delay 0 s: the next frame.
-  private func Schedule(delay: Float) -> Void {
+  // delay 0 s: the next frame. A new chain (after a bump of m_tickGen), or
+  // the running one's next tick through Next.
+  protected func Schedule(delay: Float) -> Void {
     let tick = new TandemTick();
     tick.system = this;
     tick.gen = this.m_tickGen;
@@ -1382,8 +1398,7 @@ public class TandemSystem extends ScriptableSystem {
       TandemDegraded.Over(this.m_stillId);
     }
     this.m_stillFor = 0.0;
-    this.m_stillReal = 0.0;
-    this.m_stillWorld = 0.0;
+    this.m_stillRead = false;
     this.m_stillSaid = false;
     this.m_stillId = "";
   }
@@ -1398,15 +1413,16 @@ public class TandemSystem extends ScriptableSystem {
   // words (Travel.WorldStill); all of it over once it runs again, and what
   // waited goes on by itself.
   private func WatchStill() -> Void {
-    let real = this.Now();
-    let world = this.WorldNow();
-    if this.m_stillReal <= 0.0 {
+    let real = TandemClock.RealSeconds(this.GetGameInstance());
+    let world = TandemClock.WorldSeconds(this.GetGameInstance());
+    if !this.m_stillRead {
       this.m_stillReal = real;
       this.m_stillWorld = world;
+      this.m_stillRead = true;
       return;
     }
-    let realStep = real - this.m_stillReal;
-    let worldStep = world - this.m_stillWorld;
+    let realStep = TandemClock.Between(this.m_stillReal, real);
+    let worldStep = TandemClock.Between(this.m_stillWorld, world);
     this.m_stillReal = real;
     this.m_stillWorld = world;
     let before = this.m_stillFor;
@@ -1444,7 +1460,7 @@ public class TandemSystem extends ScriptableSystem {
     // The arrival waits in words before "playing" too (Travel.Tick runs once
     // playing).
     if this.m_stillSaid && !this.m_playing && IsDefined(this.m_travel) {
-      this.m_travel.StillTick(real, this.m_you);
+      this.m_travel.StillTick(this.Now(), this.m_you);
     }
   }
 
@@ -1466,6 +1482,25 @@ public class TandemSystem extends ScriptableSystem {
   public static func PopupShown(game: GameInstance) -> Bool {
     let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
     return (IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown)) || GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup");
+  }
+
+  // A tutorial popup that stops the game while it is read (its settings'
+  // pauseGame: TutorialPopupGameController.PauseGame, dilation
+  // UI_TutorialPopup at 0), up now, or that stop on. On the host with
+  // another player in the session the stop is unset at once (Time.reds
+  // DropMenus): the settings still say it. The player reads it as in a menu
+  // (Presence.reds: the others see "In a menu"). A popup that leaves the game
+  // running (a hint in a corner) is not one.
+  public static func PopupPauses(game: GameInstance) -> Bool {
+    if GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup") {
+      return true;
+    }
+    let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
+    if !IsDefined(ui) || !ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown) {
+      return false;
+    }
+    let settings = FromVariant<PopupSettings>(ui.GetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings));
+    return settings.pauseGame;
   }
 
   // The game's time system paused, or its time slowed to nothing.
@@ -1569,11 +1604,26 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
+  // The running tick's next one, unless this tick started a new chain (a
+  // session begun or ended in it: a join from the co-op menu or a command,
+  // BeginSession's bump): that chain goes on alone. Before, the running
+  // tick scheduled its next one on the new chain's number, and a guest that
+  // joined from a running game ticked twice in every frame from then on
+  // (578 script ticks for 289 engine frames, 2026-12-23).
+  protected func Next(delay: Float) -> Bool {
+    if this.m_tickGen != this.m_tickRunning {
+      return false;
+    }
+    this.Schedule(delay);
+    return true;
+  }
+
   public func OnTick(gen: Int32) -> Void {
     // An older chain (a session started or ended since), or no game.
     if gen != this.m_tickGen || !this.m_attached {
       return;
     }
+    this.m_tickRunning = gen;
     // The thread probe's bracket (plugin/src/threads.hpp): a hook of
     // tools/scripts-threads.known that runs on another thread between these
     // two ran beside the tick.
@@ -1641,6 +1691,7 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   private func TickOnce() -> Void {
+    this.StepClocks();
     this.LockTestSaves();
     // What the world streamed in and out since, session or not (queued by
     // wraps that may run on job threads: StreamingNatives.reds).
@@ -1695,10 +1746,10 @@ public class TandemSystem extends ScriptableSystem {
       }
       if TandemNative.Recording() {
         this.RecordTick();
-        this.Schedule(0.0);
+        this.Next(0.0);
       } else {
         this.EndRecording();
-        this.Schedule(this.PilotOn() ? 0.0 : 0.25);
+        this.Next(this.PilotOn() ? 0.0 : 0.25);
       }
       return;
     }
@@ -1774,7 +1825,7 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.PerfMark(9);
     // Where the cars were drawn last frame, before anything moves them.
     if IsDefined(this.m_rideWatch) {
-      this.m_rideWatch.Tick(this.GetGameInstance(), this.WorldNow(), this.m_puppets);
+      this.m_rideWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
     }
     if this.m_playing && this.m_you != 0u {
       this.CheckPuppets();
@@ -1927,7 +1978,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_vehicleChurn.Tick();
     }
     TandemNative.PerfMark(-1);
-    this.Schedule(0.0);
+    this.Next(0.0);
   }
 
   // ---- commands from the developer (tools/game.sh cmd), twice a second ----
@@ -2852,16 +2903,18 @@ public class TandemSystem extends ScriptableSystem {
     // Real time, not the world's: under our own slow motion (Time.reds) the
     // world's clock runs slower, and states (host-clock stamped) would thin
     // out and carry a velocity too high.
-    let now = EngineTime.ToFloat(GameInstance.GetEngineTime(game));
+    // Exact: a float clock past 65 536 s moves by 1/128 s, and the
+    // velocity below came out 12 % off every other state (time.md).
+    let now = TandemClock.RealSeconds(game);
+    let dt = this.m_haveLast ? TandemClock.Between(this.m_lastSampleTime, now) : 0.0;
     // 30 states a second.
-    if this.m_haveLast && now - this.m_lastSampleTime < 0.0333 {
+    if this.m_haveLast && dt < 0.0333 {
       return;
     }
 
     let position = player.GetWorldPosition();
     let velocity = Vector4(0.0, 0.0, 0.0, 0.0);
-    if this.m_haveLast && now > this.m_lastSampleTime {
-      let dt = now - this.m_lastSampleTime;
+    if this.m_haveLast && dt > 0.0 {
       velocity.X = (position.X - this.m_lastPosition.X) / dt;
       velocity.Y = (position.Y - this.m_lastPosition.Y) / dt;
       velocity.Z = (position.Z - this.m_lastPosition.Z) / dt;
@@ -3942,6 +3995,26 @@ public class TandemSystem extends ScriptableSystem {
     return TandemClock.World(this.GetGameInstance());
   }
 
+  // The world's and real time since the last tick, exact (TandemClock
+  // WorldSeconds): the same for every caller in a tick; 0 on the first.
+  public func FrameSeconds() -> Float {
+    return this.m_frameSeconds;
+  }
+
+  public func RealFrameSeconds() -> Float {
+    return this.m_realFrameSeconds;
+  }
+
+  private func StepClocks() -> Void {
+    let world = TandemClock.WorldSeconds(this.GetGameInstance());
+    let real = TandemClock.RealSeconds(this.GetGameInstance());
+    this.m_frameSeconds = this.m_clocksRead ? TandemClock.Between(this.m_worldSeconds, world) : 0.0;
+    this.m_realFrameSeconds = this.m_clocksRead ? TandemClock.Between(this.m_realSeconds, real) : 0.0;
+    this.m_worldSeconds = world;
+    this.m_realSeconds = real;
+    this.m_clocksRead = true;
+  }
+
   private func NoticeLeft(player: Uint32) -> Void {
     for puppet in this.m_puppets {
       if puppet.player == player {
@@ -4237,6 +4310,24 @@ public abstract class TandemClock {
 
   public static func World(game: GameInstance) -> Float {
     return EngineTime.ToFloat(GameInstance.GetSimTime(game));
+  }
+
+  // The same clocks exact, for a step between two moments. Real and World
+  // are floats: at 74 000 s of a save's world time a float steps by 1/128 s
+  // (1/64 past 131 072 s), so a frame's step read from them came out 0.031
+  // and 0.039 s in turn at 30 fps (2026-12-23), and a velocity made from it
+  // 12 % off every other frame. EngineTime is a count of ticks: its double,
+  // and a difference of two, is exact. A step: Between(then, now).
+  public static func WorldSeconds(game: GameInstance) -> Double {
+    return EngineTime.ToDouble(GameInstance.GetSimTime(game));
+  }
+
+  public static func RealSeconds(game: GameInstance) -> Double {
+    return EngineTime.ToDouble(GameInstance.GetEngineTime(game));
+  }
+
+  public static func Between(from: Double, to: Double) -> Float {
+    return Cast<Float>(to - from);
   }
 }
 

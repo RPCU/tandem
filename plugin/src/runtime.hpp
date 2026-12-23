@@ -509,7 +509,7 @@ public:
   std::optional<proto::Seat> RemoteSeat(proto::PlayerId player, std::uint32_t &changes);
   void PushRemoteVehicle(const proto::VehicleState &vehicle);
   // Where to draw the player's car now (the same delay as their body). One
-  // view per player per engine frame (EngineFrameId): every read in it, the
+  // view per player per engine frame (EngineFrame): every read in it, the
   // ride's early move (engine/ride_frame.cpp) and the script's position and
   // orientation natives, sees the same moment and the track advances once.
   // Before any engine frame is counted: within kVehicleViewReuseUs.
@@ -665,6 +665,18 @@ public:
   bool IsTrafficShared(proto::TrafficId id);
   // Who runs a shared vehicle (0: not one the session knows).
   proto::PlayerId TrafficOwnerOf(proto::TrafficId id);
+  // The session's record in one piece, for the scripts' check: every vehicle
+  // it knows, whether we show it as a proxy (SharedTraffic's), and who runs
+  // it (TrafficOwnerOf's), all from one snapshot of the net thread's: the
+  // shown list then the owners, read apart, could straddle a replace (a car
+  // just given read as an orphan, fixj 2026-12-23).
+  struct TrafficRecordEntry {
+    proto::TrafficSpawn spawn;
+    proto::TrafficStatus status;
+    proto::PlayerId owner{};
+    bool shown{};
+  };
+  std::vector<TrafficRecordEntry> TrafficRecord();
   // Our V's wanted level, game -> net (newest only); everyone else's.
   void SubmitLocalHeat(const proto::Heat &heat);
   std::optional<proto::Heat> TakeLocalHeat();
@@ -943,6 +955,17 @@ public:
   // A moment kept on our own clock (net::NowUs) on the host's: 0 for none
   // or while unknown. The net thread's, as it hands it to the endpoint.
   std::uint64_t HostOf(std::uint64_t localUs) const { return m_clock.HostOf(localUs); }
+  // The frame's moment: our clock as read when the engine's frame began
+  // (NoteEngineFrame, RED4ext's Running update, between one frame's
+  // PreRenderUpdate and the next one's PreBuckets, pauses and loading
+  // screens included). What our cars, our street and our NPCs are stamped
+  // with as they are read, and the moment remote cars and the street are
+  // drawn for: every read of a frame the same, whenever in it the call
+  // comes (read at the call, late by up to 24 ms on a loaded game: the
+  // shake of a car's copy). Our clock read now before the first frame.
+  std::uint64_t FrameUs() const;
+  std::uint64_t FrameHostUs() const { return m_clock.NowUs(FrameUs()); }
+  std::uint64_t FrameStampUs() const { return m_clock.StampUs(FrameUs()); }
 
   // Watchdog: the game thread stamps each frame (ScriptTickBegin, every
   // script tick, solo too; TakeEvents in a session), zeroed as a session
@@ -959,8 +982,9 @@ public:
   // the world streaming). Within the last second: the game runs
   // (HeldNotStalled, below).
   void NoteEngineFrame();
-  // The engine frame we are in (counted by NoteEngineFrame; 0: none yet).
-  std::uint64_t EngineFrameId() const { return m_engineFrameId.load(std::memory_order_relaxed); }
+  // The engine frames counted since the start (never reset; 0: none yet):
+  // the frame a script tick runs in (ScriptTickBegin, observer::TickTwice).
+  std::uint64_t EngineFrame() const { return m_engineFrame.load(std::memory_order_relaxed); }
   static constexpr std::uint32_t kAfterPauseFrames = 30;
   // The game's loading screen (tandem/observer.hpp LoadingShown): a sign
   // of it, from its controllers' script (Loading.reds; any thread, an
@@ -1077,6 +1101,7 @@ private:
   std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
   std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
+  std::map<proto::PlayerId, sync::Track> m_vehiclePace; // m_tracksLock: its stream's delay
   // The last view drawn of each, in which engine frame and when
   // (net::NowUs): VehicleOf.
   struct DrawnVehicle {
@@ -1177,7 +1202,6 @@ private:
   std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
-  std::atomic<std::uint64_t> m_engineFrameId{0}; // every engine frame, never reset
   // NoteWorldStep: in which engine frame (0: none), and the step.
   std::atomic<std::uint64_t> m_worldStepFrame{0};
   std::atomic<float> m_worldStep{0.f};
@@ -1185,6 +1209,7 @@ private:
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign
   std::atomic<std::uint64_t> m_skipSignUs{0};    // NoteSkipSign
   std::atomic<std::uint32_t> m_engineFrames{0};
+  std::atomic<std::uint64_t> m_engineFrame{0}; // EngineFrame
   std::atomic<std::uint64_t> m_engineLongestUs{0};
   // After our pause menu closes: the engine's frames left to time (0: none),
   // the first one's length and the longest (main thread only).

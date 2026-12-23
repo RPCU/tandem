@@ -125,10 +125,18 @@ on its remote view|V at X Y Z`.
   everyone, `activities.md`) and the breach's dive (`NetworkBreach`: a
   listener waits for its end, `research/coop-time.md` §8 question 6). The
   host in a menu stays in the world and can be hurt; the others see it
-  "In a menu" in the party HUD (`Tandem-Party-Menu`) and busy, idling.
+  "In a menu" in the party HUD (`Tandem-Party-Menu`) and busy, idling. A
+  tutorial popup that stops the game (its settings' `pauseGame`, on the
+  game's `UIGameData` blackboard with `Popup_IsShown`, or its stop
+  `UI_TutorialPopup` on: `TandemSystem.PopupPauses`) counts as a menu for
+  that sign (presence bit `kPresenceMenu`, `Presence.reds`), on a guest
+  (its world stopped) and on the host (its world running on, the stop
+  unset as the other menus'); 0.4.0 said none (scenario `time-popup`, not
+  run in game).
   Tests: `tools/game.sh cmd time menu NAME SECONDS` (`wheel`, `hub`, `map`,
   `stash`, `tutorial`, `breach`: the menu's own slow motion set as the game
-  sets it, without the menu; the world speed logged a second in); scenario
+  sets it, without the menu; `popup`: a stopping tutorial popup up on the
+  blackboard, without its stop; the world speed logged a second in); scenario
   `time-menus` (each menu at full speed with the mock player in, and the
   host's clock as the mock player hears it at 8 game seconds a second
   while the map is held; if the clock does not follow the world's slow
@@ -263,6 +271,26 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   spectating), loot's bag binding, markers, the bodies' donors. A field is
   only compared with the clock that set it (the metro's reattach time,
   `Transit.reds`, was sim time against `TandemSystem`'s).
+  A step between two moments (a velocity, a frame's move) is never a
+  difference of `Now()` or `WorldNow()`: they are floats, and at 74 000 s
+  of a save's world time a float steps by 1/128 s (1/64 past 131 072 s),
+  so a frame at 30 fps read 0.031 or 0.039 s in turn and a car copy's
+  velocity came out 12 % off every other frame (2026-12-23). The exact
+  clocks: `TandemClock.WorldSeconds` and `RealSeconds` (doubles, from
+  `EngineTime.ToDouble`), a step `TandemClock.Between(then, now)`, and
+  `TandemSystem.FrameSeconds()` / `RealFrameSeconds()`, the steps since the
+  last tick, read once as it starts. MoveBody (`TandemMoved.atExact`) and
+  the ride watch take their steps from them, and every other step, speed
+  and cadence under a second: our V's velocity sent (`SampleLocal`), the
+  partners' steps heard (`Presence.reds`), props' and throws' velocities,
+  the curtain's fade, revive's speeds, the street's car speeds, the 30 and
+  20 a second sends (`Summons`, `Wheels`, `Time`'s bubbles), the pilot's
+  speed, the world-still watch (`WatchStill`: a float world clock past
+  262 144 s read still one tick in five). `clocks:check` refuses a new
+  float step (below); `tests/scripts/Clocks.reds` runs the steps and our V's
+  velocity at 75 000 and 300 000 s. Timers of a second or more, and a
+  difference that only feeds a coarse bar (a game-clock jump of 300 s, a
+  weather's blend), stay on the floats with a `// steps:` reason.
 - **A world that stands still** (`System.reds` `WatchStill`, core's
   `sessionrules::StillFor` and `StillNews`; 2026-12-22, not run in game):
   in a session, our tick running (40 a second) while the world's time does

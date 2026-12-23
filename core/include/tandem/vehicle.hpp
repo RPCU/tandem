@@ -1,8 +1,8 @@
 #pragma once
 
 // A remote driver's car: its recent states, and where to draw the copy now.
-// Drawn in the past by the driver's own delay (the same as their body, so
-// the driver stays in the seat). The states give a reference: a cubic
+// Drawn in the past as far as its own stream needs (kDelaySlew). The
+// states give a reference: a cubic
 // through the two states around that moment and their velocities, its
 // orientation on a cubic too (the slopes their neighbours give: the turning
 // speed runs on through each state); past the newest state, on along its
@@ -70,6 +70,15 @@ public:
   // (as before 0.4.1, SetAsBefore) On along the velocity this long, then
   // held; a correction faded, a bigger one than kMaxBlendM a snap.
   static constexpr std::uint64_t kExtrapolateUs = 500'000;
+  // A car is drawn as far back as its own stream needs (a sync::Track fed
+  // with its states: transit, their interval, twice the jitter, an interval
+  // more on loss, at most Track::kMaxDelayUs), never less than its driver's
+  // body. The delay moves by at most kDelaySlew of the time passing, either
+  // way: the copy's speed is that much off meanwhile (a body's grows at
+  // Track::kDelayGrow, 10 %: a car 10 % slow is seen). Twice as much is a
+  // change of speed one may see; half, twice as long extrapolated before
+  // the delay holds the next state.
+  static constexpr double kDelaySlew = 0.03;
   static constexpr float kMaxBlendM = 5.f;
   static constexpr float kBlendSpeed = 6.f; // m/s at most
   static constexpr std::size_t kMaxSamples = 32;
@@ -114,7 +123,7 @@ public:
   static constexpr float kCubicTurnRad = 0.5f;
 
   void Push(const proto::VehicleState &state);
-  // Where the car is drawn at `renderUs` (host clock, the body's delay
+  // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: the copy moves on from the last one, by
   // at most `maxMoveS` of motion, our world's step this frame (a frame long
   // in real time whose world the engine moved less: the copy goes no

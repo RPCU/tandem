@@ -56,6 +56,9 @@ public native struct TandemStreetCar {
   native let r: Float;
   native let flags: Int32;
   native let health: Float;
+  // Record only: who runs it, whether we show it as a proxy.
+  native let owner: Uint32;
+  native let shown: Bool;
 }
 
 // A traffic light's colour (Lights.reds): another game's word (owner: that
@@ -125,6 +128,9 @@ public native class TandemStreet extends IScriptable {
   public static native func ApplyLamps(controller: ref<IScriptable>, before: Int32, after: Int32) -> Bool
   // The proxies we must show (the vehicles another game runs).
   public static native func Shared() -> array<TandemStreetCar>
+  // The session's record in one snapshot: every vehicle it knows, who runs
+  // it (`owner`, as RunBy) and whether we show it (`shown`, Shared's list).
+  public static native func Record() -> array<TandemStreetCar>
   public static native func IsShared(id: Uint32) -> Bool
   // Police: our V's wanted level (0..5) and EStarState; another player's.
   public static native func SendHeat(stage: Int32, state: Int32)

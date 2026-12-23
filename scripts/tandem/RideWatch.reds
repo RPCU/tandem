@@ -46,8 +46,19 @@ public class TandemRideWatch {
   private let m_hipsSpeedAtMax: Float;
   private let m_hipsNow: Vector4;
   private let m_speedNow: Float;
+  // Its own clock: world seconds since its first tick, from the exact clock
+  // (TandemClock.WorldSeconds). Read from the float world clock, a save's
+  // 74 000 s made every frame's step 0.031 or 0.039 s at 30 fps, and that
+  // alone 50 to 250 m/s² (2026-12-23): its accelerations were void.
+  private let m_origin: Double;
+  private let m_started: Bool;
 
-  public func Tick(game: GameInstance, now: Float, puppets: array<ref<TandemPuppet>>) -> Void {
+  public func Tick(game: GameInstance, exact: Double, puppets: array<ref<TandemPuppet>>) -> Void {
+    if !this.m_started {
+      this.m_origin = exact;
+      this.m_started = true;
+    }
+    let now = TandemClock.Between(this.m_origin, exact);
     this.Ride(game, now);
     for puppet in puppets {
       if EntityID.IsDefined(puppet.seatedIn) {

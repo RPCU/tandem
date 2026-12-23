@@ -385,6 +385,10 @@ float StandingSignOpacity(Status status, float distance) {
   return NameplateOpacity(distance);
 }
 
+bool SeatedPlateHidden(bool seated, bool inOurCar, float distance) {
+  return seated && (inOurCar || !(distance >= kNameplateGone)); // NaN: near
+}
+
 void Flinch::Hit(float strength, const proto::Vec3 &direction, const proto::Vec3 &forward,
                  std::uint64_t nowUs) {
   strength = std::clamp(strength, 0.f, 1.f);

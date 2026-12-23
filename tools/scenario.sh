@@ -2786,9 +2786,7 @@ run() {
     fi
     referee_from=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
     scenario_file=$file
-    # (placed entry shared: the world's, wherever a community entry of
-    # several NPCs is near, as at the test field: Npcs.reds, regions.md.)
-    degraded_expected=() degraded_allowed=('look not received' 'stand-in look' 'placed entry shared')
+    degraded_expected=() degraded_allowed=('look not received' 'stand-in look')
     story_lost=''
     # shellcheck source=/dev/null
     source "$file"

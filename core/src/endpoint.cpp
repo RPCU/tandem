@@ -4175,7 +4175,8 @@ std::optional<net::PeerId> Endpoint::PeerOf(proto::PlayerId player) const {
 }
 
 void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
-  // When our game read the car (Runtime::SubmitLocalVehicle), else now. The
+  // When our game read the car (the frame's moment: Runtime::FrameUs), else
+  // now (clock::Stale: none, or not on this session's clock). The
   // net thread's pass comes some milliseconds after the read, unevenly: a
   // stamp taken there put that jitter into every step the passengers' copy
   // draws (at 20 m/s, 2 cm a millisecond). Recorded as the call was before,

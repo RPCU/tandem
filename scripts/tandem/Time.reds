@@ -150,7 +150,9 @@ public class TandemTime {
   private let m_shots: ref<TandemShots>;
   // What we set on entities, and the bubble update's clock (real time).
   private let m_applied: array<ref<TandemTimeApplied>>;
-  private let m_lastBubbles: Float;
+  // Exact (TandemClock.RealSeconds): a float clock past 262 144 s moves by
+  // 1/32 s, and a 20 a second cadence read from it halves.
+  private let m_lastBubbles: Double;
   // Remote players' abilities as last seen (for the puppet's effect).
   private let m_seenChanges: Int32;
   private let m_fxPlayers: array<Uint32>;
@@ -175,6 +177,8 @@ public class TandemTime {
   // it, without opening the menu.
   private let m_menuUntil: Float;
   private let m_menuName: String;
+  // (test) The tutorial popup's settings before `time menu popup` set ours.
+  private let m_popupWas: Variant;
   // The recorder's own sender, solo (recorder_full: RecordTick): no notice.
   private let m_quiet: Bool;
 
@@ -256,8 +260,9 @@ public class TandemTime {
       ArrayClear(this.m_taken);
     }
     this.PuppetEffects(system);
-    if now - this.m_lastBubbles >= 0.05 {
-      this.m_lastBubbles = now;
+    let exact = TandemClock.RealSeconds(this.m_game);
+    if TandemClock.Between(this.m_lastBubbles, exact) >= 0.05 {
+      this.m_lastBubbles = exact;
       this.Bubbles(system, player);
     }
     // Our world runs slower than the network (the host with time_host =
@@ -1268,7 +1273,10 @@ public class TandemTime {
   // profile, as QuickSlotsManager), hub (hubMenu, as MenuHubGameController),
   // map (WorldMap 0, as WorldMapMenuGameController), stash (VendorStash 0 on
   // the world and our V, as a shop's screen), tutorial (UI_TutorialPopup 0)
-  // or breach (minigame 1e-5). The world speed is logged a second in.
+  // or breach (minigame 1e-5); popup: a tutorial popup that stops the game
+  // up as the game's blackboard says it (UIGameData.Popup_IsShown, its
+  // settings' pauseGame), without its stop (TandemSystem.PopupPauses). The
+  // world speed is logged a second in.
   private func OpenMenu(name: String, seconds: Float) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
@@ -1292,8 +1300,18 @@ public class TandemTime {
       times.SetTimeDilation(n"UI_TutorialPopup", 0.0);
     } else if Equals(name, "breach") {
       times.SetTimeDilation(n"minigame", 0.00001);
+    } else if Equals(name, "popup") {
+      let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIGameData);
+      if !IsDefined(ui) {
+        return;
+      }
+      this.m_popupWas = ui.GetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings);
+      let settings = FromVariant<PopupSettings>(this.m_popupWas);
+      settings.pauseGame = true;
+      ui.SetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings, ToVariant(settings));
+      ui.SetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown, true);
     } else {
-      TandemNative.Log(s"time: no test menu \(name) (wheel, hub, map, stash, tutorial, breach)");
+      TandemNative.Log(s"time: no test menu \(name) (wheel, hub, map, stash, tutorial, breach, popup)");
       return;
     }
     this.m_menuName = name;
@@ -1328,6 +1346,12 @@ public class TandemTime {
       times.UnsetTimeDilation(n"UI_TutorialPopup");
     } else if Equals(this.m_menuName, "breach") {
       times.UnsetTimeDilation(n"minigame");
+    } else if Equals(this.m_menuName, "popup") {
+      let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIGameData);
+      if IsDefined(ui) {
+        ui.SetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown, false);
+        ui.SetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings, this.m_popupWas);
+      }
     }
     this.m_menuName = "";
   }
@@ -1335,6 +1359,7 @@ public class TandemTime {
   // A second into a test: how fast the world ran (sim time over real time).
   private func Measure(now: Float) -> Void {
     if this.m_measureFrom > 0.0 && now - this.m_measureFrom >= 1.0 {
+      // steps: a test's log line over a second (a float clock's 1/32 s: 3 %)
       let speed = (this.SimNow() - this.m_measureSim) / (now - this.m_measureFrom);
       this.m_measureFrom = 0.0;
       TandemNative.Log(s"time: world speed \(speed) over the test's first second");

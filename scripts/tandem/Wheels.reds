@@ -85,7 +85,9 @@ public class TandemWheelsSync {
   // Our car rolling on after we left it on the move; others' cars rolling.
   private let m_rolling: wref<VehicleObject>;
   private let m_rollingSince: Float;
-  private let m_lastRoll: Float;
+  // Exact (TandemClock.RealSeconds): a float clock past 262 144 s moves by
+  // 1/32 s, and a 30 a second cadence read from it halves.
+  private let m_lastRoll: Double;
   private let m_rollers: array<ref<TandemWheelsRoller>>;
   // Our weapons in a vehicle, as last said; when our car last fired its own.
   private let m_sentMode: Int32;
@@ -97,7 +99,8 @@ public class TandemWheelsSync {
   // The gunner seat we asked for (0: none) and when we last sent our aim.
   private let m_gunnerOf: Uint32;
   private let m_gunnerSlot: CName;
-  private let m_lastAim: Float;
+  // Exact, as m_lastRoll.
+  private let m_lastAim: Double;
   // Bumps already told, by player: one per contact.
   private let m_bumpPlayers: array<Uint32>;
   private let m_bumpAt: array<Float>;
@@ -1181,8 +1184,9 @@ public class TandemWheelsSync {
       TandemNative.Log("wheels: our car rolled to a stop");
       return;
     }
-    if this.m_now - this.m_lastRoll >= 0.0333 {
-      this.m_lastRoll = this.m_now;
+    let exact = TandemClock.RealSeconds(this.m_game);
+    if TandemClock.Between(this.m_lastRoll, exact) >= 0.0333 {
+      this.m_lastRoll = exact;
       TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), car.GetLinearVelocity());
     }
   }
@@ -1524,10 +1528,11 @@ public class TandemWheelsSync {
   // Twenty times a second while we hold a gunner seat: where we aim,
   // relative to the vehicle.
   private func Aim() -> Void {
-    if this.m_gunnerOf == 0u || this.m_now - this.m_lastAim < 0.05 || TandemWheels.GunnerOf(this.m_gunnerOf) != this.m_you {
+    let exact = TandemClock.RealSeconds(this.m_game);
+    if this.m_gunnerOf == 0u || TandemClock.Between(this.m_lastAim, exact) < 0.05 || TandemWheels.GunnerOf(this.m_gunnerOf) != this.m_you {
       return;
     }
-    this.m_lastAim = this.m_now;
+    this.m_lastAim = exact;
     let system = TandemSystem.Of(this.m_game);
     let body = this.BodyOf(this.m_gunnerOf, system);
     if !IsDefined(body) {

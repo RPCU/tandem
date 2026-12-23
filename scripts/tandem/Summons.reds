@@ -74,7 +74,9 @@ public class TandemSummons {
   private let m_saidMoving: Bool;
   private let m_saidAt: Vector4;
   private let m_lastCheck: Float;
-  private let m_lastSent: Float;
+  // Exact (TandemClock.RealSeconds): a float clock past 262 144 s moves by
+  // 1/32 s, and a 30 a second cadence read from it halves.
+  private let m_lastSent: Double;
   private let m_stillSince: Float;
   private let m_lastState: Uint32;
   // Its summon ended while it still rolled: said arrived once it stands.
@@ -280,11 +282,12 @@ public class TandemSummons {
   public func Act(car: ref<VehicleObject>, step: Int32, still: Float, velocity: Vector4) -> Void {
     let at = car.GetWorldPosition();
     let rest = Vector4(0.0, 0.0, 0.0, 0.0);
+    let exact = TandemClock.RealSeconds(this.m_game);
     switch step {
       case 1:
         // Moving on its own: its transform for the copies, as a driven car's.
-        if this.m_now - this.m_lastSent >= 0.0333 {
-          this.m_lastSent = this.m_now;
+        if TandemClock.Between(this.m_lastSent, exact) >= 0.0333 {
+          this.m_lastSent = exact;
           TandemNative.SendVehicle(at, car.GetWorldOrientation(), velocity);
         }
         break;

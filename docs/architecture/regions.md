@@ -169,10 +169,11 @@ host ran the first and guests the second.
    stands in its place. Which of ours that is (`twins::Match`,
    `tandem/twins.hpp`; `TandemNpcs.MergeTwins`):
    - _by identity_: an owner says which of its NPCs are placed
-     (`NpcPlaced{npc, entity}`: the static `EntityID`, the same in every
-     game; never a crowd NPC). Ours of that id is its twin, wherever each
-     stands; with no such NPC of ours, none is (never a neighbour of its
-     record);
+     (`NpcPlaced{npc, entity}`: a member id of the static `EntityID` or
+     community entry, the same in every game, §13, 3; never a crowd NPC).
+     Ours of that entry is its twin, wherever each stands, the nearest
+     pairs first among an entry's several; with no such NPC of ours, none
+     is (never a neighbour of its record);
    - _else by record and place, one to one_: among the proxies with no
      identity and our NPCs with a dynamic id, of the same record and within
      2.5 m (`twins::kReach`), the nearest pairs first. A proxy takes one of
@@ -882,20 +883,37 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    its record's default behaviour until it leaves the shared world.
 3. **Twins**: by identity where the owner named one, else one to one (§3).
    Identity is `TandemPlaced.IdOf` (§14, "Which NPCs"): the NPCs of one
-   community entry share an id and are paired among themselves by place.
-   An owner announces one placed NPC per id: the first of an entry it
-   shares; the others go out as ordinary shared NPCs, no twin, their deaths
-   not in the ledger (the `placed entry shared` fallback: two live NPCs
-   under one placed id broke the protocol, the referee's `ids.reused`,
-   coop-arrive 2026-11-29). The id stays taken while the first is shared,
-   whoever runs it: one our game announced and handed over keeps it (a
-   host's npc 570 handed to a guest, its npc 582 then named under the same
-   id, seat-moves 2026-12-22); one another game announced and runs is its
-   twin, not taken (core `regions::PlacedHolder`; the endpoint refuses an
-   `NpcPlaced` it would break, and the script asks first,
-   `TandemRegions.PlacedTaken`). Nothing the scripts read tells the NPCs of an
-   entry apart the same way in every game (the stub gives the spawner and
-   the entry's name only).
+   community entry share it (an entry with a count: three of a gang at a
+   Kabuki corner, npcs 126 to 128 of one entry, 2026-12-23). Each is
+   announced under a **member id** of its own: the entry's id plus an index
+   below `regions::kEntryMembers` (64), the first that no NPC still shared
+   carries (whoever runs it: one handed over keeps its id, a host's npc 570
+   handed to a guest, seat-moves 2026-12-22), none of ours announced this
+   round, and no death of the session names (`regions::PlacedMember`,
+   `TandemRegions.PlacedFree`, which replaced `TandemRegions.PlacedTaken`); a
+   static entity's own id is an entry of one. Index 0, the entry's own id,
+   is free while only another game's copy carries it (a twin, as 0.4.0
+   named the first of an entry). Two live NPCs under one id
+   broke the protocol (the referee's `ids.reused`, coop-arrive 2026-11-29;
+   the endpoint refuses an `NpcPlaced` it would break, core
+   `regions::PlacedHolder`). Nothing a script reads numbers the NPCs of an
+   entry alike in every game (the stub gives the spawner and the entry's
+   name only), so the index is the announcer's order, and which of another
+   game's members is which of ours is decided by place: a proxy pairs with
+   ours of its entry (`regions::OfEntry`), the nearest pairs first
+   (`twins::Match`, rule 1), and a new NPC of ours is held back behind a
+   proxy of its entry. Only with every member id taken is one shared as an
+   ordinary NPC (the `placed entry shared` fallback). Until 0.4.0 the
+   second and later NPCs of an entry went out that way, the fallback's
+   notice on every drive through Kabuki (2026-12-23), unpaired by place
+   (ours carried the entry's id) and their deaths not kept. With a game
+   of 0.4.0 in the session (protocol 56 both): the first of an entry pairs
+   and is buried by the entry's id as between two games of 0.4.0, and the
+   others pair with nothing there, as before; a 0.4.0 game hears the
+   deaths of the others (it ignored none: none were said) and keeps none
+   of its copies out for them, so within 70 m of such a death for 10 min
+   it may show a body beside its own living copy of that NPC
+   (`ledger::kBodyIn`, `kBodyForUs`).
 4. **Deaths across regions**: the ledger (§14), for placed NPCs, for the
    session. Not kept: the crowd, an NPC no community posted, the host's save.
 5. **Traffic and parked cars** follow the NPCs' ownership (`traffic.md`,
@@ -935,8 +953,10 @@ map and comes by an hour later. Built and tested without the game.
   kabuki-market and vik-clinic, none static, 2026-11-21), so the static id
   alone named nobody. The stub's id is **not yet run in game**
   (`ledger near` and `vendor near` log what each NPC goes by). The NPCs of
-  one entry share an id: one death keeps one of ours out
-  (`TandemLedger.Buries`), a second death of that entry is no new entry.
+  one entry share an id, and each is in the ledger by its member id (§13,
+  3): as many of our own copies of the entry are kept out as members died
+  (`ledger::Deaths::OfEntry`, `TandemRegions.EntryDeaths`,
+  `TandemLedger.Buries`), whichever of ours comes first.
   The vendors (`Vendors.reds`: `SendVendor`, our own vendor of a proxy,
   the dead ones) go by the same id when they have one, else by their
   vendor id and stall (`TandemVendors.IdOf`, `progression.md`: the crowd's

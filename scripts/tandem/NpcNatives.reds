@@ -108,9 +108,10 @@ public native class TandemNpcRules extends IScriptable {
   public static native func TwinDue(since: Float, now: Float) -> Bool
   public static native func TwinCandidate(dead: Bool, down: Bool, managed: Bool) -> Bool
   // One of ours held back that our V may talk to: lendable (faded, not
-  // hidden for good); Lend: 1 lend it to our V near, 2 give it back, 0 as it is.
+  // hidden for good); Lend: 1 lend it to our V near, 2 give it back, 0 as it
+  // is (`ownerTalks`: its owner's V in a conversation with it, never lent).
   public static native func Lendable(inScene: Bool, crowd: Bool, vendor: Bool) -> Bool
-  public static native func Lend(lent: Bool, inScene: Bool, metres: Float, ourVHeld: Bool) -> Int32
+  public static native func Lend(lent: Bool, inScene: Bool, metres: Float, ourVHeld: Bool, ownerTalks: Bool) -> Int32
   public static native func ControllerDue(seenAt: Float, now: Float) -> Bool
   // No puppet slot free (npcs::HoldsSlot, SlotDue, SlotIdle, SlotFrom: an
   // index, -1 the new one waits, -2 none idle).

@@ -1,6 +1,7 @@
 # Two games, a revive each way: the host's V goes down (no death screen) and the partner's V revives it with the game's hold, then the partner's V goes down and the host's revives it; after each, both games say the same of both Vs (the downed one up from the health floor, its puppet there and up on the other game, the reviver up) and nothing took a lesser path
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-23 (instances a and c)
 # revive.md: a V down while another is up waits to be revived; the reviver
 # holds 10 s (`revive hold`, the hold without a key, as revive-game); the
 # downed one gets up at 40 %. Until this, revives ran only against the mock

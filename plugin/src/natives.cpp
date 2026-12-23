@@ -8,6 +8,7 @@
 
 #include "addresses.hpp"
 #include "combat.hpp"
+#include "degradations.hpp"
 #include "engine/access.hpp"
 #include "engine/animation.hpp"
 #include "engine/boundary.hpp"
@@ -2395,9 +2396,20 @@ struct TandemNative : Red::IScriptable {
   // beginning stamps the watchdog's frame too (Runtime::NoteGameFrame), in
   // a session or not: solo, nothing else does, and the stall watch after a
   // session (stall.cpp) read a stale stamp as a game silent ever since.
+  // Two of them in one engine frame, frame after frame: a second chain of
+  // the tick (observer::TickTwice), said once and registered (`tick twice`):
+  // everything the tick does then runs twice, every scenario fails on it.
   static void ScriptTickBegin() {
     Runtime::Get().NoteGameFrame();
     threads::TickBegin();
+    static observer::TickWatch watch;
+    if (observer::TickTwice(watch, Runtime::Get().EngineFrame())) {
+      log::Warn("tick: our script tick ran twice in one engine frame, {} frames in a row: a "
+                "second chain of it",
+                observer::kTwiceFrames);
+      Degradations::Get().Fallback(
+          "tick twice", "our script tick ran twice in one engine frame (a second chain)");
+    }
   }
   static void ScriptTickEnd() { threads::TickEnd(); }
   // Any thread: are we on the game thread (the last script tick's)?

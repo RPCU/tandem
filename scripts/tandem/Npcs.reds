@@ -1411,7 +1411,8 @@ public class TandemNpcs {
       let body = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
       let metres = IsDefined(body) && !body.IsDead() ? Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
       let inScene = IsDefined(scenes) && scenes.IsEntityInScene(id);
-      let verdict = TandemNpcRules.Lend(ArrayContains(this.m_lentIds, id), inScene, metres, held);
+      let lent = ArrayFindFirst(this.m_lentIds, id);
+      let verdict = TandemNpcRules.Lend(lent >= 0, inScene, metres, held, this.OwnerTalks(lent >= 0 ? this.m_lentProxies[lent] : this.StandInNpc(body)));
       if verdict == 1 {
         this.LendOut(body, true);
       } else if verdict == 2 {
@@ -1489,7 +1490,24 @@ public class TandemNpcs {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
     let inScene = IsDefined(scenes) && scenes.IsEntityInScene(body.GetEntityID());
     let metres = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
-    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2) == 1;
+    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2, this.OwnerTalks(this.StandInNpc(body))) == 1;
+  }
+
+  // The NPC of the proxy that stands in for one of ours (0: none).
+  private func StandInNpc(body: ref<ScriptedPuppet>) -> Uint32 {
+    let proxy = IsDefined(body) ? this.StandIn(body) : null;
+    return IsDefined(proxy) ? proxy.npc : 0u;
+  }
+
+  // Its owner's V is in a conversation with that NPC: it acts in a
+  // conversation we listen in on (Listen.reds).
+  private func OwnerTalks(npc: Uint32) -> Bool {
+    if npc == 0u {
+      return false;
+    }
+    let story = TandemStorySystem.Get(this.m_game);
+    let listen = IsDefined(story) ? story.ListenIn() : null;
+    return IsDefined(listen) && listen.Acts(npc);
   }
 
   private func TakeBack(id: EntityID, body: ref<ScriptedPuppet>) -> Void {
@@ -1545,15 +1563,16 @@ public class TandemNpcs {
     return best;
   }
 
-  // A new NPC of ours that another game already runs: the placed NPC of
-  // that entity is shown here as a proxy (alive or dead). One owner per NPC:
-  // ours is not added to the shared world.
+  // A new NPC of ours that another game already runs: a placed NPC of
+  // that entity (one of its community entry's) is shown here as a proxy
+  // (alive or dead). One owner per NPC: ours is not added to the shared
+  // world.
   private func IsTwinOfProxy(id: EntityID) -> Bool {
     if !EntityID.IsDefined(id) {
       return false;
     }
     for proxy in this.m_proxies {
-      if !proxy.native && TandemRegions.PlacedOf(proxy.npc) == id {
+      if !proxy.native && TandemRegions.OfEntry(TandemRegions.PlacedOf(proxy.npc), id) {
         return true;
       }
     }
@@ -2036,7 +2055,7 @@ public class TandemNpcs {
     if ledger && TandemNpcRules.MayBury(npc.IsDead(), ScriptedPuppet.IsUnconscious(npc), ScriptedPuppet.IsDefeated(npc), IsDefined(known), NPCPuppet.IsInCombat(npc)) && this.m_ledger.Buries(npc) {
       if this.Bury(id) {
         let died = TandemPlaced.IdOf(npc);
-        this.m_ledger.NoteBuried(died, npc, TandemRegions.DiedBy(died));
+        this.m_ledger.NoteBuried(died, npc, TandemRegions.EntryDiedBy(died));
       }
       return this.Find(id);
     }
@@ -2090,16 +2109,22 @@ public class TandemNpcs {
       // Placed in the world (never the random crowd): the same id in
       // every game (TandemPlaced). Its twin there is known by it, and
       // its death is the session's to remember (Ledger.reds).
-      // The NPCs of one community entry share that id: the first we
-      // announce is placed, the others ordinary shared NPCs (two live NPCs
-      // under one placed id broke the protocol, the referee's ids.reused,
-      // coop-arrive 2026-11-29).
-      let placed = TandemPlaced.IdOf(npc);
-      if EntityID.IsDefined(placed) && this.PlacedTaken(known.npc, placed) {
-        TandemDegraded.Fallback("placed entry shared", s"npc \(known.npc): placed \(EntityID.ToDebugString(placed)) is another NPC of ours already (one community entry): shared as an ordinary NPC");
-      } else if EntityID.IsDefined(placed) {
-        known.placed = placed;
-        TandemRegions.Placed(known.npc, placed);
+      // The NPCs of one community entry share that id (an entry with a
+      // count: three of a gang at a corner): each is named under a member
+      // id of the entry of its own, the first free (two live NPCs under one
+      // placed id broke the protocol, the referee's ids.reused,
+      // coop-arrive 2026-11-29; the others shared as ordinary NPCs showed
+      // the "placed entry shared" notice on every drive through Kabuki,
+      // 2026-12-23).
+      let entry = TandemPlaced.IdOf(npc);
+      if EntityID.IsDefined(entry) {
+        let placed = TandemRegions.PlacedFree(known.npc, entry, this.PlacedOfEntry(entry));
+        if EntityID.IsDefined(placed) {
+          known.placed = placed;
+          TandemRegions.Placed(known.npc, placed);
+        } else {
+          TandemDegraded.Fallback("placed entry shared", s"npc \(known.npc): every member id of placed \(EntityID.ToDebugString(entry)) is taken (one community entry): shared as an ordinary NPC");
+        }
       }
       // A quest or story NPC, a police unit: ours for good.
       if TandemRegionRules.Pinned(npc) {
@@ -2110,17 +2135,16 @@ public class TandemNpcs {
     return null;
   }
 
-  // A placed id one of our NPCs carries already, or another NPC still
-  // shared that our game announced, whoever runs it now (one handed over
-  // keeps it: seat-moves, 2026-12-22, npc 570 handed over and npc 582 named
-  // after it; core regions::PlacedHolder).
-  private func PlacedTaken(npc: Uint32, placed: EntityID) -> Bool {
+  // The member ids of a community entry our own NPCs carry (the session's
+  // list may not have the ones announced this round yet).
+  private func PlacedOfEntry(entry: EntityID) -> array<EntityID> {
+    let ours: array<EntityID>;
     for known in this.m_known {
-      if known.placed == placed {
-        return true;
+      if EntityID.IsDefined(known.placed) && TandemRegions.OfEntry(known.placed, entry) {
+        ArrayPush(ours, known.placed);
       }
     }
-    return TandemRegions.PlacedTaken(npc, placed);
+    return ours;
   }
 
   // One we run, in this round's states (room left): its place, what it has
@@ -4240,16 +4264,26 @@ public class TandemNpcs {
     if lent >= 0 {
       return this.m_lentProxies[lent];
     }
-    let placed = TandemPlaced.IdOf(GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet);
+    let own = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+    let placed = TandemPlaced.IdOf(own);
     if !EntityID.IsDefined(placed) {
       return 0u;
     }
+    // Of a community entry's several: the nearest proxy of it.
+    let at = own.GetWorldPosition();
+    let best = 0u;
+    let bestAt = -1.0;
     for proxy in this.m_proxies {
-      if !proxy.native && !proxy.dead && TandemRegions.PlacedOf(proxy.npc) == placed {
-        return proxy.npc;
+      if !proxy.native && !proxy.dead && TandemRegions.OfEntry(TandemRegions.PlacedOf(proxy.npc), placed) {
+        let body = GameInstance.FindEntityByID(this.m_game, proxy.id);
+        let metres = IsDefined(body) ? Vector4.Distance(body.GetWorldPosition(), at) : 10000.0;
+        if bestAt < 0.0 || metres < bestAt {
+          best = proxy.npc;
+          bestAt = metres;
+        }
       }
     }
-    return 0u;
+    return best;
   }
 
   public func NpcOfEntity(id: EntityID) -> Uint32 {
@@ -4733,7 +4767,7 @@ public class TandemNpcs {
     known.wokeAt = proxy.down ? 0.0 : this.m_now;
     known.record = proxy.record;
     known.appearance = proxy.appearance;
-    // Its placed id, as an NPC we announced has (PlacedTaken: no other of
+    // Its placed id, as an NPC we announced has (PlacedFree: no other of
     // ours is announced under it, two live NPCs under one id).
     known.placed = TandemRegions.PlacedOf(npc);
     // Its body's own record (DropReborn compares it each round).

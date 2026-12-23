@@ -6,6 +6,7 @@
 
 #include "tandem/ledger.hpp"
 #include "tandem/protocol.hpp"
+#include "tandem/regions.hpp"
 #include "tandem/twins.hpp"
 
 #include <doctest/doctest.h>
@@ -59,6 +60,28 @@ TEST_CASE("ledger: the host stamps each death once; a guest keeps what the host 
   guest.Clear();
   CHECK(guest.Empty());
   CHECK(guest.Digest() == ledger::Deaths{}.Digest());
+}
+
+TEST_CASE("ledger: each member of a community entry dies once; the entry counts its dead") {
+  // Three of one entry (0xE00, its members 0xE00 to 0xE02): two die, by a
+  // guest's game then by the host's; another entry's death is not theirs.
+  constexpr std::uint64_t entry = 0xE00;
+  ledger::Deaths host;
+  using Entry = ledger::Deaths::EntryDeaths;
+  CHECK(host.OfEntry(entry) == Entry{});
+  REQUIRE(host.Record(Report(entry + 1), 2, 10 * kSecond).has_value());
+  CHECK(host.OfEntry(entry) == Entry{.count = 1, .by = 2});
+  // The second member's death is news (one id per member), the host's.
+  REQUIRE(host.Record(Report(entry), 1, 11 * kSecond).has_value());
+  CHECK(host.OfEntry(entry) == Entry{.count = 2, .by = 1});
+  REQUIRE(host.Record(Report(entry + regions::kEntryMembers), 3, 12 * kSecond).has_value());
+  CHECK(host.OfEntry(entry) == Entry{.count = 2, .by = 1});
+  // Two guests' deaths: the oldest's game.
+  ledger::Deaths guests;
+  REQUIRE(guests.Record(Report(entry + 2), 3, 10 * kSecond).has_value());
+  REQUIRE(guests.Record(Report(entry), 2, 11 * kSecond).has_value());
+  CHECK(guests.OfEntry(entry) == Entry{.count = 2, .by = 3});
+  CHECK(guests.OfEntry(0) == Entry{});
 }
 
 TEST_CASE("ledger: the host's own save load forgets every death before it; the orders go on") {
@@ -278,6 +301,50 @@ TEST_CASE("twins: a placed NPC's twin is ours of the same id, wherever each stan
   auto busy = ours;
   busy[1].busy = true;
   CHECK(Match(theirs, busy).empty());
+}
+
+TEST_CASE("twins: the members of one community entry pair by place, one to one, named or not") {
+  // A Kabuki corner's entry posts three alike (10:16:49 on 2026-12-23: npcs
+  // 126 to 128, one entry): the owner names them 0xE00, 0xE01 and 0xE02 in
+  // the order it announced them; ours all go by the entry's id, 0xE00.
+  constexpr std::uint64_t entry = 0xE00;
+  const std::vector<Body> theirs{At(0.f, 0.f, kGuardRecord, entry + 2),
+                                 At(40.f, 0.f, kGuardRecord, entry),
+                                 At(20.f, 0.f, kGuardRecord, entry + 1)};
+  const std::vector<Body> ours{At(19.f, 0.f, kGuardRecord, entry),
+                               At(1.f, 0.f, kGuardRecord, entry),
+                               At(41.f, 0.f, kGuardRecord, entry)};
+  CHECK(Match(theirs, ours) == std::vector<Pair>{{.theirs = 0, .ours = 1, .identity = true},
+                                                 {.theirs = 1, .ours = 2, .identity = true},
+                                                 {.theirs = 2, .ours = 0, .identity = true}});
+  // Two of ours only (our community spawned fewer so far): the nearest two
+  // pairs, the third proxy has none and never takes a neighbour by place.
+  const std::vector<Body> two{At(0.5f, 0.f, kGuardRecord, entry),
+                              At(39.f, 0.f, kGuardRecord, entry), At(20.f)};
+  CHECK(Match(theirs, two) == std::vector<Pair>{{.theirs = 0, .ours = 0, .identity = true},
+                                                {.theirs = 1, .ours = 1, .identity = true}});
+  // Ours nearest to a member is in a fight: kept, that proxy has no twin,
+  // and no other of ours is given up in its place.
+  auto busy = ours;
+  busy[1].busy = true;
+  CHECK(Match(theirs, busy) == std::vector<Pair>{{.theirs = 1, .ours = 2, .identity = true},
+                                                 {.theirs = 2, .ours = 0, .identity = true}});
+  // Another entry's members are never ours.
+  CHECK(Match(std::vector<Body>{At(0.f, 0.f, kGuardRecord, entry + regions::kEntryMembers)}, ours)
+            .empty());
+}
+
+TEST_CASE("twins: a 0.4.0 owner's entry: its first pairs by the entry's id, the others as then") {
+  // 0.4.0 named the first NPC of an entry by the entry's id and sent the
+  // others as ordinary NPCs. Ours all go by the entry's id: its first
+  // pairs with the nearest of them, its others with none (by place, ours
+  // carrying an id are never taken), as on 0.4.0 with itself.
+  constexpr std::uint64_t entry = 0xE00;
+  const std::vector<Body> theirs{At(0.f, 0.f, kGuardRecord, entry), At(5.f), At(10.f)};
+  const std::vector<Body> ours{At(10.f, 0.f, kGuardRecord, entry),
+                               At(0.5f, 0.f, kGuardRecord, entry),
+                               At(5.f, 0.f, kGuardRecord, entry)};
+  CHECK(Match(theirs, ours) == std::vector<Pair>{{.theirs = 0, .ours = 1, .identity = true}});
 }
 
 TEST_CASE("twins: two identical guards side by side are two pairs, each its own") {

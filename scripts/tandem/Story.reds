@@ -8,16 +8,22 @@
 
 public class TandemStoryTick extends DelayCallback {
   public let system: wref<TandemStorySystem>;
+  // Its chain: Begin starts a new one, End ends them (TandemSystem's rule).
+  public let gen: Int32;
 
   public func Call() -> Void {
     if IsDefined(this.system) {
-      this.system.Tick();
+      this.system.Tick(this.gen);
     }
   }
 }
 
 public class TandemStorySystem extends ScriptableSystem {
   private let m_inGame: Bool;
+  // The current tick chain (TandemStoryTick.gen), bumped by Begin and End:
+  // an End then a Begin within one tick's 0.1 s left the old chain's next
+  // tick to find the story in game again, and two chains ran.
+  private let m_tickGen: Int32;
   private let m_attachedAt: Float;
   private let m_playing: Bool;
   private let m_you: Uint32;
@@ -291,6 +297,7 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.m_inGame = true;
+    this.m_tickGen += 1;
     this.m_playing = false;
     this.m_attachedAt = this.Now();
     this.m_isHost = TandemNative.IsHost();
@@ -462,16 +469,17 @@ public class TandemStorySystem extends ScriptableSystem {
     return this.m_openingSince > 0.0 && !this.m_openingLong;
   }
 
-  // script logic: a new V's opening watched each tick (engine reads beside
-  // a rule of a few tests); kept in script for 0.4.0 (a DLL would cost a
-  // build and the reruns), a core rule with its doctest after the release.
-  // True while it runs: no session event taken, no story joined. It lets
-  // our V go when our V is free (scene tier 1 or 2, no workspot, no car:
-  // the nomad's drive, the screen back) for 2 s after it held our V; no sign of it in 30 s (never held):
-  // held all the same. Past 10 min with our V still held: the arrival
-  // given up, the player told, the watch goes on (never a black screen for
-  // ever: the opening plays on, the marker and Join as after any arrival
-  // given up). Our join over first: no hold, saving unlocked.
+  // A new V's opening watched each tick (story::OpeningHolds and
+  // story::OpeningStep, core's rules): true while it runs, no session event
+  // taken, no story joined. It lets our V go when our V is free (scene tier
+  // 1 or 2, no workspot, no car: the nomad's drive, the screen back) for 2 s
+  // after it held our V; no sign of it in 30 s (never held): held all the
+  // same. Past 10 min with our V still held: the arrival given up, the
+  // player told, the watch goes on (never a black screen for ever: the
+  // opening plays on, the marker and Join as after any arrival given up).
+  // Our join over first: no hold, saving unlocked.
+  // script logic: engine glue (the reads guarded for a missing player, the
+  // notices, the verdict acted on); what holds and when it ends are core's.
   private func OpeningTick() -> Bool {
     if this.m_openingSince <= 0.0 {
       return false;
@@ -490,24 +498,24 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     let player = GetPlayer(game);
     let tier = IsDefined(player) ? PlayerPuppet.GetSceneTier(player) : 5;
-    let held = tier >= 3 || !IsDefined(player) || TandemTravel.Seated(game, player) || VehicleComponent.IsMountedToVehicle(game, player) || TandemPartyHud.GameCovers(game);
-    if held {
-      if !this.m_openingHeld {
-        TandemNative.Log(s"quest: the new V's opening holds our V (tier \(tier))");
-      }
-      this.m_openingHeld = true;
-      this.m_openingFreeSince = 0.0;
-    } else if this.m_openingFreeSince <= 0.0 {
-      this.m_openingFreeSince = MaxF(now, 0.001);
+    let held = TandemStory.OpeningHolds(tier, IsDefined(player), IsDefined(player) && TandemTravel.Seated(game, player), IsDefined(player) && VehicleComponent.IsMountedToVehicle(game, player), TandemPartyHud.GameCovers(game));
+    if held && !this.m_openingHeld {
+      TandemNative.Log(s"quest: the new V's opening holds our V (tier \(tier))");
     }
-    let free = !held && now - this.m_openingFreeSince >= 2.0;
+    let step = TandemStory.OpeningStep(this.m_openingHeld, this.m_openingFreeSince, this.m_openingLong, held, now, this.m_openingSince);
+    this.m_openingHeld = step.held;
+    this.m_openingFreeSince = step.freeSince;
+    this.m_openingLong = step.longPast;
     let seconds = RoundF(now - this.m_openingSince);
-    if free && (this.m_openingHeld || seconds >= 30) {
-      this.EndOpening(true, this.m_openingHeld ? s"it let our V go in \(seconds) s" : "no sign of it in 30 s");
+    if step.verdict == 1 {
+      this.EndOpening(true, s"it let our V go in \(seconds) s");
       return false;
     }
-    if held && !this.m_openingLong && seconds >= 600 {
-      this.m_openingLong = true;
+    if step.verdict == 2 {
+      this.EndOpening(true, "no sign of it in 30 s");
+      return false;
+    }
+    if step.verdict == 3 {
       TandemNative.Log("quest: the new V's opening holds our V past 10 min: the arrival given up, the story joined once it lets our V go");
       if host != 0u {
         this.Notice("Session-OpeningGoesOn", this.NameOf(host));
@@ -576,6 +584,7 @@ public class TandemStorySystem extends ScriptableSystem {
       return;
     }
     this.m_inGame = false;
+    this.m_tickGen += 1;
     if IsDefined(this.m_hostWorld) {
       this.m_hostWorld.Stop();
     }
@@ -608,6 +617,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func Schedule() -> Void {
     let tick = new TandemStoryTick();
     tick.system = this;
+    tick.gen = this.m_tickGen;
     GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(tick, 0.1, false);
   }
 
@@ -615,8 +625,8 @@ public class TandemStorySystem extends ScriptableSystem {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
   }
 
-  public func Tick() -> Void {
-    if !this.m_inGame {
+  public func Tick(gen: Int32) -> Void {
+    if !this.Ticking(gen) {
       return;
     }
     this.m_playing = TandemStory.Playing(this.m_playing, this.Now(), this.m_attachedAt);
@@ -676,7 +686,20 @@ public class TandemStorySystem extends ScriptableSystem {
       this.m_world.StrandTick(this.Now());
     }
     this.KeepHeldConversations();
-    this.Schedule();
+    this.Next(gen);
+  }
+
+  // A tick of the current chain, the story in game.
+  private func Ticking(gen: Int32) -> Bool {
+    return this.m_inGame && gen == this.m_tickGen;
+  }
+
+  // The running tick's next one, not if it ended and began the story again
+  // (its new chain goes on alone).
+  private func Next(gen: Int32) -> Void {
+    if gen == this.m_tickGen {
+      this.Schedule();
+    }
   }
 
   // Our quests frozen, in a session or not (held from the load, HoldEarly):

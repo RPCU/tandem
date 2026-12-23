@@ -477,6 +477,31 @@ bool HoldsEarly(std::uint32_t you, std::int32_t role, bool arriving);
 // SessionStatus states 1 to 4).
 bool JoinGoesOn(std::int32_t role, std::int32_t state);
 
+// A new V's opening watched while it joins (Story.reds OpeningTick,
+// coop-menu.md, "A new V"): its lifepath's opening runs untouched until it
+// lets our V go. Our V is held by it at scene tier 3 or more, with no
+// player yet, in a workspot, in a car (the nomad's drive) or under the
+// game's own cover (the screen not back: TandemPartyHud.GameCovers).
+bool OpeningHolds(std::int32_t tier, bool player, bool seated, bool mounted, bool covered);
+// It lets our V go once our V is free this long after it held our V; with
+// no sign of it (never held) in kOpeningUnseen s, it is over all the same;
+// past kOpeningLong s with our V still held, the arrival is given up once
+// (the watch goes on). Seconds since the watch began, rounded.
+inline constexpr float kOpeningFreeFor = 2.0f;
+inline constexpr std::int32_t kOpeningUnseen = 30;
+inline constexpr std::int32_t kOpeningLong = 600;
+struct OpeningWatch {
+  bool held{};       // it held our V at least once
+  float freeSince{}; // since when our V is free (0: held now)
+  bool longPast{};   // the arrival given up
+};
+// A tick's verdict: 0 it goes on; 1 it let our V go; 2 no sign of it in
+// kOpeningUnseen s (both over: our quests held, the story joined); 3 it goes
+// on past kOpeningLong s (the arrival given up, said once).
+inline constexpr std::int32_t kOpeningGoesOn = 0, kOpeningLetGo = 1, kOpeningNoSign = 2,
+                              kOpeningGoesLong = 3;
+std::int32_t OpeningStep(OpeningWatch &watch, bool held, float now, float since);
+
 // The host's scene tier as a guest lives it: a private scene, the host away
 // from its body or our V in another world: 1 (no scene here); playing as
 // Johnny or in a braindance: a cinematic (4) at least.
