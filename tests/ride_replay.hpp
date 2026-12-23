@@ -45,13 +45,21 @@ struct Moment {
 inline constexpr std::uint64_t kStartUs = 1'000'000'000;
 
 // A record from before the orientation was recorded: the car heads where it
-// goes (what a drift or a reverse is not), as before while it stands.
+// goes, or away from it when that is a turn of over 100 degrees from one
+// submission to the next (it reverses), as before while it stands. What a
+// drift is not.
 inline void HeadAlong(std::vector<proto::VehicleState> &driver) {
-  proto::Quat heading{0.f, 0.f, 0.f, 1.f};
+  float yaw = 0.f;
+  bool known = false;
   for (auto &state : driver) {
-    if (std::hypot(state.velocity.x, state.velocity.y) > 1.f)
-      heading = sync::FromYaw(std::atan2(-state.velocity.x, state.velocity.y));
-    state.orientation = heading;
+    if (std::hypot(state.velocity.x, state.velocity.y) > 0.5f) {
+      const float along = std::atan2(-state.velocity.x, state.velocity.y);
+      constexpr float kPi = 3.14159265f;
+      const bool back = known && std::cos(along - yaw) < std::cos(100.f / 180.f * kPi);
+      yaw = back ? along + kPi : along;
+      known = true;
+    }
+    state.orientation = sync::FromYaw(yaw);
   }
 }
 
