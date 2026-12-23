@@ -95,6 +95,8 @@ public class TandemRevive {
   // Since when nobody revives our downed V (it went down, the last revive
   // stopped): out after 120 s (TandemReviveRules.GivesUp).
   private let m_quietSince: Float;
+  // (test, revive keys) which actions reach us while down (DownKeys.reds).
+  private let m_downKeys: ref<TandemDownKeys>;
   // The seconds of it the screen says, and one (CountDown; 0: nothing).
   private let m_downSaid: Int32;
   private let m_reviverStarts: array<Float>;
@@ -2483,6 +2485,11 @@ public class TandemRevive {
       this.m_testOut = Equals(command, "revive out");
       GameInstance.GetStatPoolsSystem(this.m_game).RequestSettingStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, 0.0, null, true);
       TandemNative.Log(s"revive down: our V's health to 0\(this.m_testOut ? " (out)" : "")");
+    } else if Equals(command, "revive keys on") || Equals(command, "revive keys off") {
+      if !IsDefined(this.m_downKeys) {
+        this.m_downKeys = new TandemDownKeys();
+      }
+      this.m_downKeys.Set(player, Equals(command, "revive keys on"));
     } else if StrBeginsWith(command, "revive water") {
       // (test) "revive water N": as if our V's feet were N m under water
       // (deep water's rule as for real water); "off": real water.
