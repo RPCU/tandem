@@ -317,8 +317,14 @@ too), and `tandem-pilot` knows an instance by its folder
   AZERTY layout does not matter. Nothing sent there reaches the desktop,
   Steam's Big Picture or another instance, whatever has the focus; the
   pilot refuses a game drawn on the desktop's own display
-  (`INSTANCE_DISPLAY=window`). It cannot steer by the triggers' travel:
-  drive with `act autodrive`. Every end of a run (and a closed device:
+  (`INSTANCE_DISPLAY=window`). While a `drive` step (or `calibrate
+steer`) runs, the pedals and the wheel are keys, the game's defaults
+  (`vehicleAccelerate` W): RT the gas (W), LT the brake (S), the left
+  stick's x the wheel (A, D), each held for its share of every 200 ms
+  (`pad.Pulse`) where a half pedal or a part turn is asked, so that the
+  step holds its speed; before, RT was the left mouse button, which fired
+  the gun and never moved the car (2026-12-23). A `trigger` step stays the
+  mouse buttons. Every end of a run (and a closed device:
   `serve`'s end, a second signal) asks the display which of its keys are
   still down (`QueryKeymap`) and lets go of them, whatever its own map
   says: `WARN still down at the run's end, let go: w (display)`.
