@@ -28,6 +28,8 @@
 //   golden = off         ; on: golden traces (docs/architecture/recordings.md):
 //                        ; each session's wire (recordings/golden/*.ttrace) and
 //                        ; what the engine answered our scripts (*.tbound)
+//   run_record = on      ; each session's wire and frames (recordings/runs/,
+//                        ; run_record.hpp); as `test` when not written
 //   mirror = off         ; on (experiment): puppets get the local V's anim features
 //   pose = on            ; off: no body pose streaming (the hooks stay out)
 //   story = on           ; off: no story sync (journal, calls, lines, hubs, rewards)
@@ -221,6 +223,9 @@ struct Config {
   bool trace{false};
   // Golden traces (tandem/trace.hpp; engine/boundary.hpp): off by default.
   bool golden{false};
+  // The run record (run_record.hpp): as `test` unless written.
+  std::optional<bool> runRecord;
+  bool RunRecord() const { return runRecord.value_or(test); }
   bool mirror{false};
   bool pose{true};
   bool story{true};
