@@ -7,7 +7,7 @@ are Nova (host) and Rook (guest): the test roles' own names are not used.
 SHOTS (kept seconds in brackets; each from a scenario that passes in game)
 
 1. Hook: arrival [3.0]                         shots/arrive.sh, from a
-   Evening at Kabuki market. Rook jogs in from 14 m and stops beside
+   Evening on Kabuki's east road. Rook jogs in from 14 m and stops beside
    Nova; Nova's view holds on Rook as it comes.
    From: pair-world (the host's time and weather on both), pwalk.
    Caption: PLAY NIGHT CITY TOGETHER
