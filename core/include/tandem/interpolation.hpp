@@ -65,7 +65,9 @@ public:
   // frame): the view already computed.
   static constexpr std::uint64_t kSameFrameUs = 1'000;
 
-  explicit Track(std::uint32_t sendRateHz = 30);
+  // `delayGrow`: how much slower the drawn timeline may run while the delay
+  // grows (a car's own: VehicleTrack::kDelaySlew).
+  explicit Track(std::uint32_t sendRateHz = 30, double delayGrow = kDelayGrow);
 
   // A state from the network. `arrivalHostUs` is when it arrived, on the host clock.
   // `recovered`: one whose datagram was lost, put back from the next one's
@@ -83,6 +85,10 @@ public:
   // The delay drawn with (poses and cars use the same); before the first At,
   // the target.
   std::uint64_t DelayUs() const;
+  // The delay it moves toward (the link's jitter), never below the floor.
+  std::uint64_t TargetDelayUs() const;
+  // A delay the target never goes below (a car's: its driver's body's).
+  void FloorDelay(std::uint64_t us) { m_floorUs = us; }
   TrackStats Stats() const;
   bool Empty() const { return m_samples.empty(); }
 
@@ -92,13 +98,12 @@ private:
     proto::PlayerState state;
   };
 
-  std::uint64_t TargetDelayUs() const;
-
   std::deque<Sample> m_samples;
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
 
   std::uint64_t m_baseUs;
+  double m_delayGrow;
   // EWMA, alpha 1/16, in microseconds.
   double m_jitterUs{};
   double m_transitUs{};
@@ -113,6 +118,7 @@ private:
   std::uint64_t m_lastViewUs{};
   double m_delayUs{};
   bool m_haveDelay{};
+  std::uint64_t m_floorUs{};
   // What is drawn minus the stream (a correction fading out), and the state
   // last frame's guess went from.
   proto::Vec3 m_offset{};

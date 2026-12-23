@@ -336,3 +336,26 @@ left`, `Time.reds` `GiveBackMenuStop`). [2.51-tested] (the logs),
   `IsTimeDilationActive` of a known reason answers for it, as with a
   shop's screen's 0.05 (`time.md` in architecture). Engine-side, under a
   reason not yet named. [native]
+
+### 13.452 A frame's undilated step: `FrameInfo.details` in PreBuckets (2026-12-23, game 2.50, ride records of car-041 f1fe1d525 on two games, `time test 0.2` on the passenger)
+
+- **Layout.** The `FrameInfo` an update group's callback is handed holds
+  `details`, RED4ext's `FrameDetailedInfo { float deltaTime @0; float
+timeDilation @4; }`; never null in these runs. [2.5-verified]
+- **Normal time.** `details->deltaTime` equals `FrameInfo.deltaTime` (the
+  world's step) on every frame: 1761 and 1799 frames, 0.0000 ms apart;
+  `timeDilation` 1.0. Both differ from our clock's step between two frame
+  starts by 0.10 to 0.12 ms rms (p95 0.15 to 0.17, worst 1.74).
+  [2.5-verified]
+- **A freeze.** On a frame of 121 to 296 ms both read 66.0 ms: the
+  engine's clamp of its step, not the real time. [2.5-verified]
+- **Slow motion** (`time test 0.2` for 20 s, 600 frames): `deltaTime`
+  33.33 ms median while the world's step is 6.67 (ratio 0.2000),
+  `timeDilation` 0.200 on every frame; 0.002 ms median from our clock's
+  step (rms 0.204, worst 2.27). In and out switch from one frame to the
+  next (frame 15518 at 1.0, 15519 at 0.2: world 6.559, details 32.797).
+  [2.5-verified]
+- **Use.** What a car copy moves by each frame (`vehicles.md` in
+  architecture: `engine::EngineStep`). The two rows a record paired
+  across two frames (one `seen` row a game, 0.4 and 0.7 ms off) are the
+  record's, not the engine's: the draws read both in the same update.

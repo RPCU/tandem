@@ -73,4 +73,13 @@ bool StillHeld(bool held, float at, float now) { return held && now - at <= kHel
 bool RideTeleports(bool holdOff, std::int32_t waiting, std::int32_t frames) {
   return holdOff || waiting == 0 || frames % 2 != 0;
 }
+
+float CatchUp::Lag(bool continued, float step) {
+  if (!continued)
+    t = 0.f;
+  else
+    t = std::min(t + (std::isfinite(step) && step > 0.f ? step : 0.f), kCatchUpS);
+  const float u = t / kCatchUpS;
+  return 1.f - u * u * (3.f - 2.f * u);
+}
 } // namespace tandem::moves
