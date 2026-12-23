@@ -369,7 +369,8 @@ What is shared, in short:
   bar, markers on the HUD, minimap and map. Pings and scanner tags reach
   your partners. Partners are in your phone's contacts: call them. To stop
   sharing scans with one, pick their name there, then **Hang up**; **Call**
-  shares again.
+  shares again. The game closes the phone in combat and in scenes: hang up
+  before or after. A partner who leaves is no longer linked.
 - **Down, not dead**: a V that would die while a partner is up goes down,
   with no bleed-out; a partner revives it by holding the interact key on
   it for 10 seconds. Down again within 5 minutes, it is out, and gets up
