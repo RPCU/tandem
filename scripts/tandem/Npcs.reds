@@ -1212,6 +1212,31 @@ public class TandemNpcs {
     }
   }
 
+  // Every round, each of ours waiting to be held back (SuppressSoon), listed
+  // this round or not: one the lists dropped after its first look was never
+  // looked at again, and stood unshared on our screen only, out of sight 8 s
+  // (pair-crowd-same, 2026-12-23). One no cover holds any more is a
+  // candidate again.
+  private func HoldBackDue(hides: Bool) -> Void {
+    let fresh = this.m_freshIds;
+    for id in fresh {
+      let npc = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+      if IsDefined(npc) && !IsDefined(this.Find(id)) {
+        let unplaced = false;
+        let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
+        if by != 0u {
+          this.SuppressSoon(npc);
+        } else if !unplaced {
+          let i = ArrayFindFirst(this.m_freshIds, id);
+          if i >= 0 {
+            ArrayErase(this.m_freshIds, i);
+            ArrayErase(this.m_freshAt, i);
+          }
+        }
+      }
+    }
+  }
+
   private func Suppress(npc: ref<ScriptedPuppet>) -> Void {
     let id = npc.GetEntityID();
     if ArrayContains(this.m_hiddenIds, id) {
@@ -1760,6 +1785,7 @@ public class TandemNpcs {
       this.m_focus.Note(npc, ours, this.m_you);
     }
     this.m_focus.Round();
+    this.HoldBackDue(hides);
     this.SayBudget(verdicts);
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
