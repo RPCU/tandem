@@ -1,9 +1,13 @@
 #include "clipboard.hpp"
 
+#include "tandem/relay.hpp"
+
 #include <windows.h>
 
 #include <algorithm>
 #include <cstddef>
+#include <mutex>
+#include <optional>
 
 namespace tandem::plugin::clipboard {
 namespace {
@@ -25,7 +29,8 @@ struct Opened {
   Opened(const Opened &) = delete;
   Opened &operator=(const Opened &) = delete;
 };
-constexpr std::size_t kMost = 256;
+// A code and what may surround it: a text longer than this is none.
+constexpr std::size_t kMost = 32;
 } // namespace
 
 bool Copy(std::string_view text) {
@@ -51,21 +56,41 @@ bool Copy(std::string_view text) {
   return false;
 }
 
-std::string Text() {
+namespace {
+// Its text; nullopt: another program holds it, ask again.
+std::optional<std::string> Text() {
   if (!IsClipboardFormatAvailable(CF_UNICODETEXT))
-    return {};
+    return std::string();
   const Opened opened;
   if (!opened.ok)
-    return {};
+    return std::nullopt;
   HANDLE memory = GetClipboardData(CF_UNICODETEXT);
   const auto *wide = memory ? static_cast<const wchar_t *>(GlobalLock(memory)) : nullptr;
   if (!wide)
-    return {};
+    return std::string();
   const auto most = std::min(kMost, static_cast<std::size_t>(GlobalSize(memory) / sizeof(wchar_t)));
   std::string text;
   for (std::size_t i = 0; i < most && wide[i] != L'\0'; ++i)
-    text += wide[i] < 0x80 ? static_cast<char>(wide[i]) : ' ';
+    text += wide[i] < 0x80 ? static_cast<char>(wide[i]) : '?';
   GlobalUnlock(memory);
   return text;
+}
+} // namespace
+
+std::string JoinCode() {
+  static std::mutex lock;
+  static DWORD read{};
+  static std::string code;
+  std::lock_guard _(lock);
+  // 0: no right to it, or none to tell: read each time.
+  const DWORD now = GetClipboardSequenceNumber();
+  if (now != 0 && now == read)
+    return code;
+  const auto text = Text();
+  if (!text)
+    return {};
+  read = now;
+  code = net::CopiedJoinCode(*text);
+  return code;
 }
 } // namespace tandem::plugin::clipboard

@@ -1486,14 +1486,13 @@ struct TandemNative : Red::IScriptable {
   static Red::CString RelayCode() { return Red::CString(Runtime::Get().RelayCode().c_str()); }
 
   // The clipboard, for join codes alone (clipboard.hpp): ours put there; one
-  // a friend sent found there ("" none; nothing else of it is told).
+  // a friend sent when it holds that and nothing else ("" otherwise: nothing
+  // of it is kept, told or logged). Read only while the Join list is open.
   static bool CopyCode(Red::CString code) {
-    const auto shown = net::JoinCodeIn(code.c_str());
+    const auto shown = net::CopiedJoinCode(code.c_str());
     return !shown.empty() && clipboard::Copy(shown);
   }
-  static Red::CString CopiedCode() {
-    return Red::CString(net::JoinCodeIn(clipboard::Text()).c_str());
-  }
+  static Red::CString CopiedCode() { return Red::CString(clipboard::JoinCode().c_str()); }
 
   static Red::CString RelayStatus() { return Red::CString(Runtime::Get().RelayStatus().c_str()); }
 

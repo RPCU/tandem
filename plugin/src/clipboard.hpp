@@ -10,7 +10,9 @@
 namespace tandem::plugin::clipboard {
 // Puts `text` (ASCII) there. False when another program holds it.
 bool Copy(std::string_view text);
-// Its text, the first 256 characters, those outside ASCII as spaces; "" for
-// none, or for something else than text.
-std::string Text();
+// The join code it holds ("K7Q-2M9"), "" for anything else, for none, or
+// when it cannot be read. Read again only once its content changed (the menu
+// asks twice a second while its Join list is open), and nothing of another
+// text is kept.
+std::string JoinCode();
 } // namespace tandem::plugin::clipboard

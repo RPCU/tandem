@@ -570,6 +570,7 @@ public class TandemVmTestCoopMenu {
     TandemVmSetStr("relayCode", "K7Q-2M9");
     let plain = TandemCoop.StatusLines(true);
     TandemVmEqualStr(plain[0], "Your game is open to friends", "hosting: no port");
+    TandemVmEqualStr(plain[2], "Seen by someone else? More options, New join code gives another", "how to change it");
     TandemVmEqualStr(plain[1], "Your friends type this code in Co-op, Join a game", "what the code is for");
     let details = TandemCoop.StatusLines(true, true);
     TandemVmEqualStr(details[0], "Hosting on port 7777", "More options: the port");
@@ -645,6 +646,7 @@ public abstract class VmStubsDifficulty {
 
   public static func TandemNative_SetSetting(key: String, value: String) -> Bool {
     TandemVmSetStr("setting:" + key, value);
+    TandemVmSetInt("settingsWritten", TandemVmGetInt("settingsWritten") + 1);
     return true;
   }
 
@@ -694,6 +696,26 @@ public class TandemVmTestCoopSettings {
     menu.Build(0, false);
     TandemVmEqualStr(VmCoopMenu.Keys(menu), " Name: Judy Notices: all Markers: on Names: near Party list: on Menu-Back", "one's own");
     TandemVmEqualInt(EnumInt(menu.Up()), 5, "Back: the settings page");
+  }
+
+  // A player from 0.4.0: opening the pages writes nothing, and what they had
+  // set by hand reads "custom", still theirs.
+  public static func TestOldSettingsKept() -> Void {
+    TandemVmTestCoopSettings.Defaults();
+    TandemVmSetStr("setting:enemy_scaling_health", "1.40");
+    TandemVmSetStr("setting:level_gap", "10");
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
+    menu.Build(0, false);
+    menu.page = TandemCoopPage.Screen;
+    menu.Build(0, false);
+    TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 0, "nothing written");
+    TandemVmEqualStr(TandemSettings.Label("difficulty"), "Difficulty: custom", "a mix");
+    TandemVmEqualStr(TandemSettings.Label("enemies"), "Enemies: custom", "their health");
+    TandemVmEqualStr(TandemSettings.Label("level_gap"), "Weaker Vs: custom", "their gap");
+    TandemVmAssert(TandemSettings.Set("stealth_scaling", "off"), "another row changed");
+    TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 1, "that one alone");
+    TandemVmEqualStr(TandemVmGetStr("setting:enemy_scaling_health"), "1.40", "theirs stays");
+    TandemVmEqualStr(TandemVmGetStr("setting:level_gap"), "10", "and theirs");
   }
 
   // A step of Difficulty sets its three rows; one of them changed makes it

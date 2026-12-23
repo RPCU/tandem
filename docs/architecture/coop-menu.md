@@ -239,8 +239,13 @@ convert.
   code) copies it again, said in the panel (`Invite-Copied`). The Join
   list's first row is the code a friend sent when the clipboard holds one,
   "Join with K7Q-2M9 (copied)" (`TandemCoopAction.JoinCopied`), looked for
-  as the page is built and at each menu tick (`Offered`): only a code
-  written as one, its dash in place (`net::JoinCodeIn`), and not our own.
+  as the page is built and at each menu tick (`Offered`), so never while
+  another page is open, and read again only when the clipboard changed:
+  only when it holds a code and nothing else (`net::CopiedJoinCode`), and
+  not our own; offered, never joined on its own. No clipboard (Proton,
+  another program holding it): no such row, the plain notice, and Copy the
+  join code shows the code in a popup. Everyone who sees the screen reads
+  the code: the panel says where to change it (`Status-CodeSeen`).
 - **The Join list's rows**: a host's name and state, its address only when
   it has no name; the latest six (`coopmenu::kRecentShown`), so that the
   copied code, Enter a join code and Back stay on the screen; one that is

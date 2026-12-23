@@ -58,6 +58,31 @@ TEST_CASE("difficulty: one part changed is the player's own mix") {
   CHECK(difficulty::PresetOf({.levelGap = 0}) == Preset::Custom);
 }
 
+TEST_CASE("difficulty: every set of rules 0.4.0's page could leave, and others, reads as itself") {
+  // Its rows (scaling and stealth on or off, a gap of 8, 5, 12 or off) and
+  // healths written by hand: Custom but for the presets' own.
+  int presets = 0;
+  for (const bool scaling : {true, false})
+    for (const bool stealth : {true, false})
+      for (const int gap : {8, 5, 12, 0, 10})
+        for (const float health : {0.6f, 0.f, 0.3f, 1.f, 1.4f, 2.5f}) {
+          const Mix mix{.enemyScaling = scaling,
+                        .enemyHealth = health,
+                        .stealth = stealth,
+                        .levelGap = static_cast<std::uint8_t>(gap)};
+          const auto preset = difficulty::PresetOf(mix);
+          if (preset == Preset::Custom)
+            continue;
+          ++presets;
+          const auto of = difficulty::MixOf(preset);
+          CHECK(of.enemyScaling == scaling);
+          CHECK(of.enemyHealth == health);
+          CHECK(of.stealth == stealth);
+          CHECK(of.levelGap == gap);
+        }
+  CHECK(presets == 3);
+}
+
 TEST_CASE("difficulty: how tough enemies are") {
   CHECK(difficulty::EnemiesOf(false, 0.6f) == Enemies::Solo);
   CHECK(difficulty::EnemiesOf(true, 0.3f) == Enemies::Little);
