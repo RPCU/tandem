@@ -116,7 +116,7 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   };
   const auto car = ask.car.Lock();
   auto *entity = car.instance;
-  if (!entity || entity->status != RED4ext::ent::EntityStatus::Attached) {
+  if (!entity || entity->status != RED4ext::EntityStatus::Attached) {
     counted(&Counts::gone);
     return;
   }
@@ -311,7 +311,7 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     std::scoped_lock lock(g_lock);
     car = g_watchCar.Lock();
   }
-  const auto pose = car && car.instance->status == RED4ext::ent::EntityStatus::Attached
+  const auto pose = car && car.instance->status == RED4ext::EntityStatus::Attached
                         ? ReadPose(car.instance)
                         : Pose{};
   const auto frameNo = g_renderFrames.load(std::memory_order_relaxed);
