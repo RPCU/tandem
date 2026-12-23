@@ -142,7 +142,8 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   sets it, without the menu; `popup`: a stopping tutorial popup up on the
   blackboard, without its stop; the world speed logged a second in);
   `tools/game.sh cmd time tutorial FACT PATH`: a real one, the game's own
-  popup and stop, up until the player's key (`close_tutorial`: C, Escape):
+  popup and stop, up until the player's key (`close_tutorial`: C, Escape),
+  refused unless `test = on` (it sets a quest fact):
   its quest raises it while `FACT` is 0 and tutorials are on
   (`base\quest\tutorials.questphase`), else the command writes the onscreen
   `PATH` to `Popup_Data` as the quest node does (no video); scenario

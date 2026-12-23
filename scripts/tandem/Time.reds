@@ -1334,7 +1334,13 @@ public class TandemTime {
   // PopupsManager shows its own popup (ShowTutorial), and that popup's
   // controller sets the stop (UI_TutorialPopup). There is no video: PopupData
   // keeps its video path out of reach. The world speed is logged a second in.
+  // A test game only (`test = on`, which only the test roles write): it
+  // sets a quest fact, never to be set in a player's save by a stray command.
   private func RaiseTutorial(fact: String, path: String) -> Void {
+    if NotEquals(TandemNative.Setting("test"), "on") {
+      TandemNative.Log("time: test tutorial refused: not a test game (test = on)");
+      return;
+    }
     let quests = GameInstance.GetQuestsSystem(this.m_game);
     let had = quests.GetFactStr(fact);
     this.m_measureFrom = this.RealNow();
