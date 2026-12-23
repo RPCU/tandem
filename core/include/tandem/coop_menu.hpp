@@ -18,10 +18,12 @@ enum class Page : std::int32_t {
   Join = 3,
   Save = 4,
   Settings = 5,
-  Lobby = 6, // Public sessions (the lobby list)
+  Lobby = 6,  // Public sessions (the lobby list)
+  Screen = 7, // the settings that only change one's own name and screen
 };
 // Where Back (and Esc) leads: the Co-op page from Host, Join, Settings and
-// Public sessions, Join from Save, the root from the rest.
+// Public sessions, Join from Save, Settings from Screen, the root from the
+// rest.
 Page Up(Page page);
 
 // TandemCoopAction's numbers.
@@ -55,6 +57,7 @@ enum class Action : std::int32_t {
   LobbyRefresh = 26, // its Refresh
   LobbyJoin = 27,    // one of its sessions (the script's rows)
   Public = 28,       // our sessions listed or not (tandem.ini's lobby)
+  ScreenPage = 29,   // the settings page's Name and screen
 };
 
 struct MenuState {

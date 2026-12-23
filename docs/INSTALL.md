@@ -198,15 +198,15 @@ world: the story, enemies, time, weather. Ways to host:
 
 A world you hosted from the Co-op menu becomes a **co-op campaign**: every
 later save of it remembers it. When you load it again, any way (the game's
-own Continue, a quick load, after a death), tandem does what its **Co-op
-campaign** setting says (Co-op settings, the host's own):
+own Continue, a quick load, after a death), tandem does what its **Friends
+may join** setting says (Co-op settings, the host's own):
 
-- **open to friends** (the default): it is hosted as it loads; friends who
+- **any time** (the default): it is hosted as it loads; friends who
   joined you before can drop in with one click (below), others with your
   join code. "Co-op campaign open: friends can drop in."
-- **invite only**: it is hosted with a new join code each session, for the
+- **with a new code**: it is hosted with a new join code each session, for the
   friends you send it to; one-click rejoin is refused.
-- **closed**: you play alone; pause menu → Co-op → Host this game opens it.
+- **when I host**: you play alone; pause menu → Co-op → Host this game opens it.
 
 **The join code.** Through a relay (the default), as soon as the relay
 gives your session a code your HUD shows it for a few seconds, "Co-op join
@@ -248,8 +248,8 @@ relay_token = 64 hex digits
 ```
 
 A **host token** lifts an open relay's limits on your sessions, and with it
-your campaign's join code stays the **same every session** (Co-op campaign
-open to friends). A relay that takes only token holders needs one. Keep it
+your campaign's join code stays the **same every session** (Friends may
+join: any time). A relay that takes only token holders needs one. Keep it
 to yourself. An empty `relay =` turns relays off.
 
 ### Without a relay: same network, VPN, or a port forward
@@ -338,15 +338,17 @@ the main menu, or Close game) saves your V first; when no save can be made
 
 The host decides, for everyone in their session (Co-op settings, on the
 host's game; a guest's page shows the host's in one line, "Host's rules:
-friendly fire off, enemy scaling on, level gap 8"):
+normal difficulty, friendly fire off"):
 
-| Rule              | Default | What                                                                                                                |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Friendly fire** | off     | the Vs' shots, blades and explosions hurt each other                                                                |
-| **Enemy scaling** | on      | a hostile NPC is tougher for each extra player near it (health ×1.6 for two players, ×2.2 for three, ×2.8 for four) |
-| **Level gap**     | 8 max   | enemies follow the players' mean level, never more than this many levels above the lowest player (5, 8, 12 or off)  |
+| Row               | Recommended | What you feel                                                                                                     |
+| ----------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Difficulty**    | normal      | sets the three rows below: relaxed (together you have the upper hand), normal (about as hard as alone), hard      |
+| **Enemies**       | tougher     | how much more an enemy takes for each extra player near it: ×1.3, ×1.6 or ×2 health for two of you, or as in solo |
+| **Stealth**       | harder      | a group is spotted sooner than one V (20 % per extra player), or as in solo                                       |
+| **Weaker Vs**     | helped      | how far enemies may be above the lowest player's level: 5, 8 or 12 levels, or no limit                            |
+| **Friendly fire** | off         | your shots, blades and grenades hurt the other players                                                            |
 
-The host's game difficulty applies to everyone too. A guest's own rules
+The damage you take never changes. The host's game difficulty applies to everyone too. A guest's own rules
 count again when that guest hosts.
 
 ## Playing together
@@ -412,17 +414,19 @@ Honest and short; what tandem does about each is on the status panel.
 
 ## Settings
 
-**Co-op settings** (both menus' Co-op page) is one short page:
+**Co-op settings** (both menus' Co-op page) starts with
+[the host's rules](#the-hosts-rules), yours when you host (a guest in a
+session has no row for them), and **Friends may join**: any time, with a new
+code, when I host ([Hosting](#hosting)). **Name and screen**, behind it, is
+each player's own (a guest's only page):
 
-| Row                                                 | What                                                                                                  |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Name**                                            | your co-op name                                                                                       |
-| **Friendly fire**, **Enemy scaling**, **Level gap** | [the host's rules](#the-hosts-rules): yours when you host (a guest in a session has no row for them)  |
-| **Co-op campaign**                                  | open to friends, invite only, closed ([Hosting](#hosting)); the host's own                            |
-| **Notices**                                         | all; important (no news: rides, calls, pauses…); minimal (only what asks for an answer or went wrong) |
-| **Markers**                                         | the other players' markers on the HUD, minimap and map                                                |
-| **Names**                                           | the name over the other players: near (to 12 m), always, off                                          |
-| **Party list**                                      | the list under your health bar                                                                        |
+| Row            | What                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| **Name**       | your co-op name                                                                                       |
+| **Notices**    | all; important (no news: rides, calls, pauses…); minimal (only what asks for an answer or went wrong) |
+| **Markers**    | the other players' markers on the HUD, minimap and map                                                |
+| **Names**      | the name over the other players: near (to 12 m), always, off                                          |
+| **Party list** | the list under your health bar                                                                        |
 
 Each change is saved at once. Everything else is in
 `red4ext/plugins/tandem/tandem.ini`, read when the game starts, with a
@@ -469,8 +473,8 @@ tandem's log and ignored. The keys most players may want: `relay` and
 | `scene_kbps`               | `80`                            | With `scene_replay`, host: what a scene (its actors' bodies, its camera) may send each guest, in kbit/s (8 to 2000).                                                                                                                                                                                              |
 | `time_host`                | `full`                          | Host's own Sandevistan: `full` slows the host's game as in single player; `bubble` slows only the NPCs around the host.                                                                                                                                                                                           |
 | `enemy_scaling`            | `on`                            | Host: a hostile NPC is tougher for each extra player near it (health x1.6 for two players, x2.2 for three, x2.8 for four; guard, stagger and armour a little). Its damage, XP and loot are not scaled. Every game plays by the host's.                                                                            |
-| `enemy_scaling_health`     | `0.6`                           | Host, advanced: the health `enemy_scaling` adds per extra player (0 to 2.5).                                                                                                                                                                                                                                      |
-| `level_gap`                | `8`                             | Host: enemies follow the players' mean level, never more than this many levels above the lowest player (a new V beside a veteran can fight them). `off`: the plain mean. From the next session.                                                                                                                   |
+| `enemy_scaling_health`     | `0.6`                           | Host: the health `enemy_scaling` adds per extra player (0 to 2.5).                                                                                                                                                                                                                                                |
+| `level_gap`                | `8`                             | Host: enemies follow the players' mean level, never more than this many levels above the lowest player (a new V beside a veteran can fight them). `off`: the plain mean.                                                                                                                                          |
 | `stealth_scaling`          | `on`                            | Host: enemies, cameras and turrets notice every V 20 % faster for each extra player in the session (x1.2 for two players, x1.4 for three, x1.6 for four). Every game plays by the host's.                                                                                                                         |
 | `friendly_fire`            | `off`                           | Host: the Vs' shots, blades and explosions hurt each other. Every game plays by the host's.                                                                                                                                                                                                                       |
 | `leave`                    | `stay`                          | Guest, on leaving a session: `stay` goes on in place; `save` makes one quick save at once; `reload` loads that save (your world rebuilt from it).                                                                                                                                                                 |

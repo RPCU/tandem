@@ -17,6 +17,14 @@ public native class TandemCoopRules extends IScriptable {
   // A recent host's Join row: 0 plain, 1 joinable, 2 online not open, 3
   // offline, 4 online by its address's probe.
   public static native func RecentRow(presence: Int32, reach: Int32) -> Int32
+  // The settings page's Difficulty row (0 relaxed, 1 normal, 2 hard, 3 the
+  // player's own mix) and Enemies row (0 as in solo, 1 a little tougher, 2
+  // tougher, 3 much tougher, 4 another value), from the rules they stand for;
+  // what one of tandem.ini's keys becomes when a step is picked ("": it stays).
+  public static native func DifficultyOf(enemyScaling: Bool, enemyHealth: Float, stealth: Bool, levelGap: Int32) -> Int32
+  public static native func DifficultyValue(preset: Int32, key: String) -> String
+  public static native func EnemiesOf(enemyScaling: Bool, enemyHealth: Float) -> Int32
+  public static native func EnemiesValue(enemies: Int32, key: String) -> String
 }
 
 // The session as our game lives it (core/session_rules.hpp, its doctests in

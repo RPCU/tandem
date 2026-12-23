@@ -318,6 +318,7 @@ public class TandemTextProvider extends ModLocalizationProvider {
 // capitals themselves.
 public class TandemTextEnglish extends ModLocalizationPackage {
   protected func DefineTexts() -> Void {
+    this.DefineSettings();
     // The co-op menu.
     this.Text("Tandem-Menu-Coop", "Co-op");
     this.Text("Tandem-Menu-NewHost", "Start a new co-op game");
@@ -354,9 +355,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Status-InSessionAt", "In the session at {1}");
     this.Text("Tandem-Status-HostRules", "Host's rules: {1}");
     this.Text("Tandem-Rule-FriendlyFire", "friendly fire {1}");
-    this.Text("Tandem-Rule-EnemyScaling", "enemy scaling {1}");
-    this.Text("Tandem-Rule-LevelGap", "level gap {1}");
-    this.Text("Tandem-Rule-StealthScaling", "stealth scaling {1}");
+    this.Text("Tandem-Rule-Difficulty", "{1} difficulty");
+    this.Text("Tandem-Rule-Enemies", "enemies {1}");
+    this.Text("Tandem-Rule-Stealth", "stealth {1}");
+    this.Text("Tandem-Rule-WeakerVs", "weaker Vs {1}");
     this.Text("Tandem-Status-Retrying", "{1} not reached ({2}), trying again");
     this.Text("Tandem-Status-Connecting", "Connecting to {1}...");
     this.Text("Tandem-Status-JoinFailed", "Could not join {1}");
@@ -1005,41 +1007,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-GetUp", "Get up first: you join {1} once you're on your feet");
     // The settings page (Settings.reds).
     this.Text("Tandem-Menu-Settings", "Co-op settings");
-    this.Text("Tandem-Settings-Saved", "Saved to tandem.ini as you change them");
-    this.Text("Tandem-Settings-Item", "{1}: {2}");
-    this.Text("Tandem-Settings-NextSession", "A change applies from the next session.");
-    this.Text("Tandem-Settings-HostsRule", "The host's rule: it applies to everyone in the sessions you host; as a guest you play by your host's.");
-    this.Text("Tandem-Settings-AfterRestart", "A change applies after the game restarts.");
-    this.Text("Tandem-Settings-Type", "Type the new value (empty: none)");
-    this.Text("Tandem-Settings-Invalid", "Not a value for this setting: {1}");
-    this.Text("Tandem-Settings-NotSet", "not set");
-    this.Text("Tandem-Settings-Name", "Name");
-    this.Text("Tandem-Settings-FriendlyFire", "Friendly fire");
-    this.Text("Tandem-Settings-EnemyScaling", "Enemy scaling");
-    this.Text("Tandem-Settings-LevelGap", "Level gap");
-    this.Text("Tandem-Settings-StealthScaling", "Stealth scaling");
-    this.Text("Tandem-Settings-LevelGap-Eight", "8 max");
-    this.Text("Tandem-Settings-LevelGap-Five", "5 max");
-    this.Text("Tandem-Settings-LevelGap-Twelve", "12 max");
-    this.Text("Tandem-Settings-Notices", "Notices");
-    this.Text("Tandem-Settings-Notices-All", "all");
-    this.Text("Tandem-Settings-Notices-Important", "important");
-    this.Text("Tandem-Settings-Notices-Minimal", "minimal");
-    this.Text("Tandem-Settings-Markers", "Markers");
-    this.Text("Tandem-Settings-Nameplates", "Names");
-    this.Text("Tandem-Settings-Nameplates-Near", "near");
-    this.Text("Tandem-Settings-Nameplates-Always", "always");
-    this.Text("Tandem-Settings-PartyHud", "Party list");
     // Under the page, the description of the row the cursor is on.
-    this.Text("Tandem-Settings-About-Name", "The name the others see over your V and in their party list");
-    this.Text("Tandem-Settings-About-FriendlyFire", "Host's rule: the Vs' shots, blades and explosions hurt each other");
-    this.Text("Tandem-Settings-About-EnemyScaling", "Host's rule: hostile NPCs get more health for each extra player near them");
-    this.Text("Tandem-Settings-About-LevelGap", "Host's rule: enemies follow the players' mean level, but never more than this above the lowest player, so a new V can fight beside a veteran");
-    this.Text("Tandem-Settings-About-StealthScaling", "Host's rule: enemies, cameras and turrets notice every V 20% faster for each extra player in the session");
-    this.Text("Tandem-Settings-About-Notices", "Which co-op notices show: all, no news, or only questions and problems");
-    this.Text("Tandem-Settings-About-Markers", "A marker for each other player on the HUD, the minimap and the map");
-    this.Text("Tandem-Settings-About-Nameplates", "The name over the other players: close by, at any distance, or none");
-    this.Text("Tandem-Settings-About-PartyHud", "The list under your health bar: each linked partner's name, health and state");
     // Co-op campaigns (Coop.reds, CampaignNatives.reds).
     this.Text("Tandem-Menu-ContinueCampaign", "Continue co-op campaign");
     this.Text("Tandem-Menu-LastV", "Your V from last time (level {1}, {2})");
@@ -1108,16 +1076,88 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Saves-GuestNoRejoin", "Co-op: in your own world your V is saved when you leave this session (it cannot be joined again on its own)");
     this.Text("Tandem-Saves-GuestBlocked", "Co-op: your V cannot be saved right now ({1})");
     this.Text("Tandem-Saves-Why-Vehicle", "you are in a vehicle");
-    this.Text("Tandem-Settings-Campaign", "Co-op campaign");
-    this.Text("Tandem-Settings-Campaign-Open", "open to friends");
-    this.Text("Tandem-Settings-Campaign-Invite", "invite only");
-    this.Text("Tandem-Settings-Campaign-Closed", "closed");
-    this.Text("Tandem-Settings-About-Campaign", "A save you host from the co-op menu is a co-op campaign. Whenever you go on with it, alone or not: open to friends hosts it as it loads, friends drop in with your join code (the same code every session); invite only hosts it with a new code each session, for the friends you send it to; closed plays it alone until Co-op, Host this game");
+  }
+
+  // The co-op menu's settings pages (apart: a function over 800 lines dies in
+  // the script VM, tools/scripts-size.py).
+  private func DefineSettings() -> Void {
+    this.Text("Tandem-Menu-Screen", "Name and screen");
+    this.Text("Tandem-Settings-Item", "{1}: {2}");
+    this.Text("Tandem-Settings-ForEveryone", "What you pick here is for everyone in the games you host");
+    this.Text("Tandem-Settings-ForYou", "What you pick here is for you alone");
+    this.Text("Tandem-Settings-Recommended", "Recommended");
+    this.Text("Tandem-Settings-RecommendedIs", "Recommended: {1}");
+    this.Text("Tandem-Settings-Custom", "custom");
+    this.Text("Tandem-Settings-AsSolo", "as in solo");
+    this.Text("Tandem-Settings-Difficulty", "Difficulty");
+    this.Text("Tandem-Settings-Difficulty-Relaxed", "relaxed");
+    this.Text("Tandem-Settings-Difficulty-Normal", "normal");
+    this.Text("Tandem-Settings-Difficulty-Hard", "hard");
+    this.Text("Tandem-Settings-Enemies", "Enemies");
+    this.Text("Tandem-Settings-Enemies-Little", "a little tougher");
+    this.Text("Tandem-Settings-Enemies-Tougher", "tougher");
+    this.Text("Tandem-Settings-Enemies-Much", "much tougher");
+    this.Text("Tandem-Settings-Stealth", "Stealth");
+    this.Text("Tandem-Settings-Stealth-Harder", "harder");
+    this.Text("Tandem-Settings-WeakerVs", "Weaker Vs");
+    this.Text("Tandem-Settings-WeakerVs-Lot", "helped a lot");
+    this.Text("Tandem-Settings-WeakerVs-Helped", "helped");
+    this.Text("Tandem-Settings-WeakerVs-Bit", "helped a bit");
+    this.Text("Tandem-Settings-WeakerVs-Not", "not helped");
+    this.Text("Tandem-Settings-About-Custom", "A mix or a value of your own.");
+    this.Text("Tandem-Settings-About-Difficulty", "It sets the three rows below. The game's own difficulty stays what it is: the host's, for everyone.");
+    this.Text("Tandem-Settings-About-Relaxed", "Together you have the upper hand: enemies take only a little more to bring down, and sneaking is as easy as alone.");
+    this.Text("Tandem-Settings-About-Normal", "A fight together feels about as hard as alone: enemies take more to bring down, and spot a group sooner.");
+    this.Text("Tandem-Settings-About-Hard", "You need each other: enemies take much more to bring down, and a low-level V gets less help.");
+    this.Text("Tandem-Settings-About-Enemies", "Only the players near the fight count, and each hit you take hurts as much as in solo.");
+    this.Text("Tandem-Settings-About-EnemiesSolo", "Enemies take as much as in a solo game: together, fights are short.");
+    this.Text("Tandem-Settings-About-EnemiesLittle", "Enemies take a little more to bring down for each extra player.");
+    this.Text("Tandem-Settings-About-EnemiesTougher", "Enemies take more to bring down for each extra player.");
+    this.Text("Tandem-Settings-About-EnemiesMuch", "Enemies take much more to bring down for each extra player: aim at the same one.");
+    this.Text("Tandem-Settings-About-Stealth", "For enemies, cameras and turrets.");
+    this.Text("Tandem-Settings-About-StealthHarder", "The more of you there are, the sooner you are spotted.");
+    this.Text("Tandem-Settings-About-StealthSolo", "You are spotted as in a solo game, however many you are.");
+    this.Text("Tandem-Settings-About-WeakerVs", "When your levels are far apart. Enemies follow the average level of the group.");
+    this.Text("Tandem-Settings-About-WeakerVsLot", "Enemies stay close to the lowest level: easy for the strongest V.");
+    this.Text("Tandem-Settings-About-WeakerVsHelped", "Enemies stay within reach of the lowest level: a new V can fight beside an old one.");
+    this.Text("Tandem-Settings-About-WeakerVsBit", "Enemies can be well above the lowest level: a new V stays behind the others.");
+    this.Text("Tandem-Settings-About-WeakerVsNot", "Nothing holds enemies back: a new V may not stand a chance.");
+    this.Text("Tandem-Settings-NextSession", "A change applies from the next session.");
+    this.Text("Tandem-Settings-AfterRestart", "A change applies after the game restarts.");
+    this.Text("Tandem-Settings-Type", "Type the new value (empty: none)");
+    this.Text("Tandem-Settings-Invalid", "Not a value for this setting: {1}");
+    this.Text("Tandem-Settings-NotSet", "not set");
+    this.Text("Tandem-Settings-Name", "Name");
+    this.Text("Tandem-Settings-FriendlyFire", "Friendly fire");
+    this.Text("Tandem-Settings-Notices", "Notices");
+    this.Text("Tandem-Settings-Notices-All", "all");
+    this.Text("Tandem-Settings-Notices-Important", "important");
+    this.Text("Tandem-Settings-Notices-Minimal", "minimal");
+    this.Text("Tandem-Settings-Markers", "Markers");
+    this.Text("Tandem-Settings-Nameplates", "Names");
+    this.Text("Tandem-Settings-Nameplates-Near", "near");
+    this.Text("Tandem-Settings-Nameplates-Always", "always");
+    this.Text("Tandem-Settings-PartyHud", "Party list");
+    this.Text("Tandem-Settings-About-Name", "The name the others see over your V and in their party list");
+    this.Text("Tandem-Settings-About-FriendlyFire", "On, your shots, blades and grenades hurt the other players, and theirs hurt you.");
+    this.Text("Tandem-Settings-About-Notices", "Which co-op notices show: all, no news, or only questions and problems");
+    this.Text("Tandem-Settings-About-Markers", "A marker for each other player on the HUD, the minimap and the map");
+    this.Text("Tandem-Settings-About-Nameplates", "The name over the other players: close by, at any distance, or none");
+    this.Text("Tandem-Settings-About-PartyHud", "The list under your health bar: each linked partner's name, health and state");
+    this.Text("Tandem-Settings-Campaign", "Friends may join");
+    this.Text("Tandem-Settings-Campaign-Open", "any time");
+    this.Text("Tandem-Settings-Campaign-Invite", "with a new code");
+    this.Text("Tandem-Settings-Campaign-Closed", "when I host");
+    this.Text("Tandem-Settings-About-Campaign", "For the games you have hosted once, each time you load one.");
+    this.Text("Tandem-Settings-About-CampaignOpen", "Your game opens to friends as it loads, with the same join code every time.");
+    this.Text("Tandem-Settings-About-CampaignInvite", "Your game opens as it loads, with a new join code each time: only those you send it to can come.");
+    this.Text("Tandem-Settings-About-CampaignClosed", "You play alone until you pick Host this game in the pause menu.");
   }
 }
 
 public class TandemTextFrench extends ModLocalizationPackage {
   protected func DefineTexts() -> Void {
+    this.DefineSettings();
     this.Text("Tandem-Menu-Coop", "Coop");
     this.Text("Tandem-Menu-NewHost", "Commencer une nouvelle partie coop");
     this.Text("Tandem-Menu-Host", "Héberger une partie sauvegardée");
@@ -1152,9 +1192,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Status-InSessionAt", "Dans la session {1}");
     this.Text("Tandem-Status-HostRules", "Règles de l'hôte : {1}");
     this.Text("Tandem-Rule-FriendlyFire", "tirs alliés : {1}");
-    this.Text("Tandem-Rule-EnemyScaling", "renfort ennemi : {1}");
-    this.Text("Tandem-Rule-LevelGap", "écart de niveau : {1}");
-    this.Text("Tandem-Rule-StealthScaling", "vigilance renforcée : {1}");
+    this.Text("Tandem-Rule-Difficulty", "difficulté {1}");
+    this.Text("Tandem-Rule-Enemies", "ennemis {1}");
+    this.Text("Tandem-Rule-Stealth", "discrétion {1}");
+    this.Text("Tandem-Rule-WeakerVs", "V plus faibles {1}");
     this.Text("Tandem-Status-Retrying", "{1} injoignable ({2}), nouvel essai");
     this.Text("Tandem-Status-Connecting", "Connexion à {1}...");
     this.Text("Tandem-Status-JoinFailed", "Impossible de rejoindre {1}");
@@ -1784,40 +1825,6 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Blocked", "Voyage rapide impossible pour l'instant");
     this.Text("Tandem-Travel-GetUp", "Levez-vous d'abord : vous rejoindrez {1} une fois debout");
     this.Text("Tandem-Menu-Settings", "Paramètres coop");
-    this.Text("Tandem-Settings-Saved", "Enregistrés dans tandem.ini dès leur modification");
-    this.Text("Tandem-Settings-Item", "{1} : {2}");
-    this.Text("Tandem-Settings-NextSession", "Un changement s'applique à la prochaine session.");
-    this.Text("Tandem-Settings-HostsRule", "Règle de l'hôte : elle s'applique à tous dans les sessions que vous hébergez ; invité, vous suivez celles de votre hôte.");
-    this.Text("Tandem-Settings-AfterRestart", "Un changement s'applique après un redémarrage du jeu.");
-    this.Text("Tandem-Settings-Type", "Saisissez la nouvelle valeur (vide : aucune)");
-    this.Text("Tandem-Settings-Invalid", "Valeur refusée pour ce paramètre : {1}");
-    this.Text("Tandem-Settings-NotSet", "non défini");
-    this.Text("Tandem-Settings-Name", "Nom");
-    this.Text("Tandem-Settings-FriendlyFire", "Tirs alliés");
-    this.Text("Tandem-Settings-EnemyScaling", "Renfort ennemi");
-    this.Text("Tandem-Settings-LevelGap", "Écart de niveau");
-    this.Text("Tandem-Settings-StealthScaling", "Vigilance renforcée");
-    this.Text("Tandem-Settings-LevelGap-Eight", "8 max");
-    this.Text("Tandem-Settings-LevelGap-Five", "5 max");
-    this.Text("Tandem-Settings-LevelGap-Twelve", "12 max");
-    this.Text("Tandem-Settings-Notices", "Alertes");
-    this.Text("Tandem-Settings-Notices-All", "toutes");
-    this.Text("Tandem-Settings-Notices-Important", "importantes");
-    this.Text("Tandem-Settings-Notices-Minimal", "minimales");
-    this.Text("Tandem-Settings-Markers", "Marqueurs");
-    this.Text("Tandem-Settings-Nameplates", "Noms");
-    this.Text("Tandem-Settings-Nameplates-Near", "de près");
-    this.Text("Tandem-Settings-Nameplates-Always", "toujours");
-    this.Text("Tandem-Settings-PartyHud", "Liste du groupe");
-    this.Text("Tandem-Settings-About-Name", "Le nom que les autres voient au-dessus de votre V et dans leur liste de groupe");
-    this.Text("Tandem-Settings-About-FriendlyFire", "Règle de l'hôte : les tirs, lames et explosions des V se blessent entre eux");
-    this.Text("Tandem-Settings-About-EnemyScaling", "Règle de l'hôte : les PNJ hostiles ont plus de santé pour chaque joueur en plus près d'eux");
-    this.Text("Tandem-Settings-About-LevelGap", "Règle de l'hôte : les ennemis suivent le niveau moyen des joueurs, mais jamais plus que ceci au-dessus du joueur le plus bas, pour qu'un nouveau V puisse se battre à côté d'un vétéran");
-    this.Text("Tandem-Settings-About-StealthScaling", "Règle de l'hôte : les ennemis, les caméras et les tourelles repèrent chaque V 20 % plus vite pour chaque joueur en plus dans la session");
-    this.Text("Tandem-Settings-About-Notices", "Les notifications coop affichées : toutes, sans les nouvelles, ou seulement questions et problèmes");
-    this.Text("Tandem-Settings-About-Markers", "Un marqueur pour chaque autre joueur sur l'ATH, la mini-carte et la carte");
-    this.Text("Tandem-Settings-About-Nameplates", "Le nom au-dessus des autres joueurs : de près, à toute distance, ou aucun");
-    this.Text("Tandem-Settings-About-PartyHud", "La liste sous votre barre de santé : nom, santé et état de chaque partenaire lié");
     // Campagnes coop.
     this.Text("Tandem-Menu-ContinueCampaign", "Continuer la campagne coop");
     this.Text("Tandem-Menu-LastV", "Votre V de la dernière fois (niveau {1}, {2})");
@@ -1886,10 +1893,81 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Saves-GuestNoRejoin", "Coop : dans votre propre monde, votre V est sauvegardé quand vous quittez cette session (elle ne peut pas être rejointe d'elle-même)");
     this.Text("Tandem-Saves-GuestBlocked", "Coop : votre V ne peut pas être sauvegardé pour l'instant ({1})");
     this.Text("Tandem-Saves-Why-Vehicle", "vous êtes dans un véhicule");
-    this.Text("Tandem-Settings-Campaign", "Campagne coop");
-    this.Text("Tandem-Settings-Campaign-Open", "ouverte aux amis");
-    this.Text("Tandem-Settings-Campaign-Invite", "sur invitation");
-    this.Text("Tandem-Settings-Campaign-Closed", "fermée");
-    this.Text("Tandem-Settings-About-Campaign", "Une sauvegarde que vous hébergez depuis le menu coop est une campagne coop. Chaque fois que vous la reprenez, seul ou non : ouverte aux amis l'héberge dès le chargement, vos amis vous rejoignent avec votre code d'invitation (le même code à chaque session) ; sur invitation l'héberge avec un nouveau code à chaque session, pour les amis à qui vous l'envoyez ; fermée la joue seul jusqu'à Coop, Héberger cette partie");
+  }
+
+  // The co-op menu's settings pages (apart: a function over 800 lines dies in
+  // the script VM, tools/scripts-size.py).
+  private func DefineSettings() -> Void {
+    this.Text("Tandem-Menu-Screen", "Nom et affichage");
+    this.Text("Tandem-Settings-Item", "{1} : {2}");
+    this.Text("Tandem-Settings-ForEveryone", "Ces choix valent pour tous dans les parties que vous hébergez");
+    this.Text("Tandem-Settings-ForYou", "Ces choix ne valent que pour vous");
+    this.Text("Tandem-Settings-Recommended", "Recommandé");
+    this.Text("Tandem-Settings-RecommendedIs", "Recommandé : {1}");
+    this.Text("Tandem-Settings-Custom", "sur mesure");
+    this.Text("Tandem-Settings-AsSolo", "comme en solo");
+    this.Text("Tandem-Settings-Difficulty", "Difficulté");
+    this.Text("Tandem-Settings-Difficulty-Relaxed", "détendue");
+    this.Text("Tandem-Settings-Difficulty-Normal", "normale");
+    this.Text("Tandem-Settings-Difficulty-Hard", "difficile");
+    this.Text("Tandem-Settings-Enemies", "Ennemis");
+    this.Text("Tandem-Settings-Enemies-Little", "un peu coriaces");
+    this.Text("Tandem-Settings-Enemies-Tougher", "coriaces");
+    this.Text("Tandem-Settings-Enemies-Much", "très coriaces");
+    this.Text("Tandem-Settings-Stealth", "Discrétion");
+    this.Text("Tandem-Settings-Stealth-Harder", "plus dure");
+    this.Text("Tandem-Settings-WeakerVs", "V plus faibles");
+    this.Text("Tandem-Settings-WeakerVs-Lot", "très aidés");
+    this.Text("Tandem-Settings-WeakerVs-Helped", "aidés");
+    this.Text("Tandem-Settings-WeakerVs-Bit", "peu aidés");
+    this.Text("Tandem-Settings-WeakerVs-Not", "non aidés");
+    this.Text("Tandem-Settings-About-Custom", "Un mélange ou une valeur à vous.");
+    this.Text("Tandem-Settings-About-Difficulty", "Elle règle les trois lignes du dessous. La difficulté du jeu ne change pas : celle de l'hôte, pour tous.");
+    this.Text("Tandem-Settings-About-Relaxed", "Ensemble, vous avez l'avantage : les ennemis sont à peine plus coriaces, et la discrétion est aussi facile que seul.");
+    this.Text("Tandem-Settings-About-Normal", "Un combat à plusieurs est à peu près aussi dur que seul : les ennemis sont plus coriaces, et repèrent un groupe plus tôt.");
+    this.Text("Tandem-Settings-About-Hard", "Vous avez besoin les uns des autres : les ennemis sont bien plus coriaces, et un V de bas niveau est moins aidé.");
+    this.Text("Tandem-Settings-About-Enemies", "Seuls les joueurs près du combat comptent, et chaque coup reçu fait aussi mal qu'en solo.");
+    this.Text("Tandem-Settings-About-EnemiesSolo", "Les ennemis encaissent comme en solo : à plusieurs, les combats sont courts.");
+    this.Text("Tandem-Settings-About-EnemiesLittle", "Les ennemis encaissent un peu plus pour chaque joueur en plus.");
+    this.Text("Tandem-Settings-About-EnemiesTougher", "Les ennemis encaissent plus pour chaque joueur en plus.");
+    this.Text("Tandem-Settings-About-EnemiesMuch", "Les ennemis encaissent bien plus pour chaque joueur en plus : visez le même.");
+    this.Text("Tandem-Settings-About-Stealth", "Pour les ennemis, les caméras et les tourelles.");
+    this.Text("Tandem-Settings-About-StealthHarder", "Plus vous êtes nombreux, plus vite on vous repère.");
+    this.Text("Tandem-Settings-About-StealthSolo", "On vous repère comme en solo, quel que soit votre nombre.");
+    this.Text("Tandem-Settings-About-WeakerVs", "Quand vos niveaux sont très différents. Les ennemis suivent le niveau moyen du groupe.");
+    this.Text("Tandem-Settings-About-WeakerVsLot", "Les ennemis restent proches du niveau le plus bas : facile pour le V le plus fort.");
+    this.Text("Tandem-Settings-About-WeakerVsHelped", "Les ennemis restent à la portée du niveau le plus bas : un nouveau V peut se battre à côté d'un ancien.");
+    this.Text("Tandem-Settings-About-WeakerVsBit", "Les ennemis peuvent dépasser nettement le niveau le plus bas : un nouveau V reste derrière les autres.");
+    this.Text("Tandem-Settings-About-WeakerVsNot", "Rien ne retient les ennemis : un nouveau V peut n'avoir aucune chance.");
+    this.Text("Tandem-Settings-NextSession", "Un changement s'applique à la prochaine session.");
+    this.Text("Tandem-Settings-AfterRestart", "Un changement s'applique après un redémarrage du jeu.");
+    this.Text("Tandem-Settings-Type", "Saisissez la nouvelle valeur (vide : aucune)");
+    this.Text("Tandem-Settings-Invalid", "Valeur refusée pour ce paramètre : {1}");
+    this.Text("Tandem-Settings-NotSet", "non défini");
+    this.Text("Tandem-Settings-Name", "Nom");
+    this.Text("Tandem-Settings-FriendlyFire", "Tirs alliés");
+    this.Text("Tandem-Settings-Notices", "Alertes");
+    this.Text("Tandem-Settings-Notices-All", "toutes");
+    this.Text("Tandem-Settings-Notices-Important", "importantes");
+    this.Text("Tandem-Settings-Notices-Minimal", "minimales");
+    this.Text("Tandem-Settings-Markers", "Marqueurs");
+    this.Text("Tandem-Settings-Nameplates", "Noms");
+    this.Text("Tandem-Settings-Nameplates-Near", "de près");
+    this.Text("Tandem-Settings-Nameplates-Always", "toujours");
+    this.Text("Tandem-Settings-PartyHud", "Liste du groupe");
+    this.Text("Tandem-Settings-About-Name", "Le nom que les autres voient au-dessus de votre V et dans leur liste de groupe");
+    this.Text("Tandem-Settings-About-FriendlyFire", "Oui : vos tirs, lames et grenades blessent les autres joueurs, et les leurs vous blessent.");
+    this.Text("Tandem-Settings-About-Notices", "Les notifications coop affichées : toutes, sans les nouvelles, ou seulement questions et problèmes");
+    this.Text("Tandem-Settings-About-Markers", "Un marqueur pour chaque autre joueur sur l'ATH, la mini-carte et la carte");
+    this.Text("Tandem-Settings-About-Nameplates", "Le nom au-dessus des autres joueurs : de près, à toute distance, ou aucun");
+    this.Text("Tandem-Settings-About-PartyHud", "La liste sous votre barre de santé : nom, santé et état de chaque partenaire lié");
+    this.Text("Tandem-Settings-Campaign", "Vos amis entrent");
+    this.Text("Tandem-Settings-Campaign-Open", "librement");
+    this.Text("Tandem-Settings-Campaign-Invite", "avec un nouveau code");
+    this.Text("Tandem-Settings-Campaign-Closed", "si j'héberge");
+    this.Text("Tandem-Settings-About-Campaign", "Pour les parties que vous avez déjà hébergées, à chaque chargement.");
+    this.Text("Tandem-Settings-About-CampaignOpen", "Votre partie s'ouvre à vos amis dès son chargement, avec le même code à chaque fois.");
+    this.Text("Tandem-Settings-About-CampaignInvite", "Votre partie s'ouvre dès son chargement, avec un nouveau code à chaque fois : seuls ceux à qui vous l'envoyez peuvent venir.");
+    this.Text("Tandem-Settings-About-CampaignClosed", "Vous jouez seul jusqu'à ce que vous choisissiez Héberger cette partie dans le menu pause.");
   }
 }

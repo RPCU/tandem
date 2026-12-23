@@ -8,6 +8,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "tandem/coop_menu.hpp"
+#include "tandem/difficulty.hpp"
 #include "tandem/session_rules.hpp"
 #include "tandem/wording.hpp"
 
@@ -50,6 +51,27 @@ struct TandemCoopRules : Red::IScriptable {
 
   static std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {
     return coopmenu::RecentRow(presence, reach);
+  }
+
+  // The settings page's Difficulty and Enemies rows (tandem/difficulty.hpp).
+  static std::int32_t DifficultyOf(bool enemyScaling, float enemyHealth, bool stealth,
+                                   std::int32_t levelGap) {
+    return static_cast<std::int32_t>(
+        difficulty::PresetOf({.enemyScaling = enemyScaling,
+                              .enemyHealth = enemyHealth,
+                              .stealth = stealth,
+                              .levelGap = static_cast<std::uint8_t>(levelGap)}));
+  }
+  static Red::CString DifficultyValue(std::int32_t preset, Red::CString key) {
+    return Red::CString(
+        difficulty::PresetValue(static_cast<difficulty::Preset>(preset), key.c_str()).c_str());
+  }
+  static std::int32_t EnemiesOf(bool enemyScaling, float enemyHealth) {
+    return static_cast<std::int32_t>(difficulty::EnemiesOf(enemyScaling, enemyHealth));
+  }
+  static Red::CString EnemiesValue(std::int32_t enemies, Red::CString key) {
+    return Red::CString(
+        difficulty::EnemiesValue(static_cast<difficulty::Enemies>(enemies), key.c_str()).c_str());
   }
 
   RTTI_IMPL_TYPEINFO(TandemCoopRules);
@@ -106,6 +128,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
   RTTI_METHOD(Entries);
   RTTI_METHOD(StatusLine);
   RTTI_METHOD(RecentRow);
+  RTTI_METHOD(DifficultyOf);
+  RTTI_METHOD(DifficultyValue);
+  RTTI_METHOD(EnemiesOf);
+  RTTI_METHOD(EnemiesValue);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {
