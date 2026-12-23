@@ -456,6 +456,7 @@ public abstract class TandemSeats {
     let animate = IsDefined(car) && TandemPuppetRules.EnterMove(puppet.seatFromFoot, Vector4.Distance(body.GetWorldPosition(), vehicle.GetWorldPosition()), speed, TandemNative.EngineOn("slide guard"));
     puppet.seatFromFoot = false;
     TandemVehicles.Seat(game, body, vehicle, slot);
+    TandemSeats.NoteDriver(car, slot, puppet.player);
     puppet.seatedIn = vehicle.GetEntityID();
     puppet.wantsSeat = false;
     puppet.seatCheckAt = system.Now() + 0.3;
@@ -463,4 +464,44 @@ public abstract class TandemSeats {
       TandemSeats.StartEntry(system, puppet, body, car, slot);
     }
   }
+
+  // A player's puppet seated at the wheel: the driver's seat is theirs in
+  // that car (PassengerSlides) after they step out.
+  public static func NoteDriver(car: ref<VehicleObject>, slot: CName, player: Uint32) -> Void {
+    if IsDefined(car) && VehicleComponent.IsDriverSlot(slot) {
+      car.tandemPuppetDrove = player;
+    }
+  }
+
+  // Whether the vehicle state machine may move our V from the passenger's
+  // seat to an empty driver's seat (VehicleTransition.
+  // PassangerSwitchSeatsCondition: vanilla does it unasked, 0.2 s after the
+  // seat frees, there being no other driver than an NPC who leaves). In a
+  // session not in a car another player drove: gunfight2-223349 (rc-041b,
+  // 2026-12-23), Nova stepped out of her car for a moment and Rook, her
+  // passenger, was at once at her wheel on both games ("our seat:
+  // seat_front_left (car of player 1)"); Nova could not get back in (seat
+  // taken), and Rook drove the host's car. A quest's forced switch and an
+  // exit through the far door (validSwitchSeatExitRequest) stay the game's.
+  public static func PassengerSlides(car: ref<VehicleObject>, forced: Bool, exiting: Bool) -> Bool {
+    return forced || exiting || !IsDefined(car) || car.tandemPuppetDrove == 0u || TandemNative.You() == 0u;
+  }
+}
+
+// The id of the last player whose puppet sat at this vehicle's wheel (0:
+// none): TandemSeats.NoteDriver, read by PassengerSlides.
+@addField(VehicleObject)
+public let tandemPuppetDrove: Uint32;
+
+// A passenger's switch to the free driver's seat, kept from taking a
+// player's wheel (TandemSeats.PassengerSlides). Only reads: a state of the
+// vehicle state machine runs in the puppets' update jobs.
+@wrapMethod(VehicleTransition)
+protected final const func PassangerSwitchSeatsCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  if !wrappedMethod(stateContext, scriptInterface) {
+    return false;
+  }
+  let forced = stateContext.GetTemporaryBoolParameter(n"switchSeats");
+  let exiting = stateContext.GetPermanentBoolParameter(n"validSwitchSeatExitRequest");
+  return TandemSeats.PassengerSlides(scriptInterface.owner as VehicleObject, forced.value, exiting.value);
 }
