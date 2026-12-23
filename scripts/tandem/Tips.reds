@@ -31,7 +31,7 @@ public class TandemPingTip {
   }
 
   // Twice a second. `partners`: the other players with a body here; `busy`:
-  // an offer or a call holds the hints.
+  // an offer or a call holds the hints. When: core's (TipStep).
   public func Tick(now: Float, partners: array<Uint32>, busy: Bool) -> Void {
     if now - this.m_lastAsk < 0.5 && now >= this.m_lastAsk {
       return;
@@ -42,8 +42,12 @@ public class TandemPingTip {
     if !this.m_shown && !calm {
       this.m_since = now;
     }
-    let step = TandemCommsRules.TipStep(owed, this.m_shown, calm, this.m_pressed, now, this.m_since);
+    this.Act(TandemCommsRules.TipStep(owed, this.m_shown, calm, this.m_pressed, now, this.m_since), now);
     this.m_pressed = false;
+  }
+
+  // 1 show it, 2 take it off, 3 off and seen for good.
+  private func Act(step: Int32, now: Float) -> Void {
     if step == 0 {
       return;
     }
