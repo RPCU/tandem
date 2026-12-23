@@ -416,3 +416,18 @@ scenario that measures the game itself switches it off on both games
   free nothing is copied. `TANDEM_RUNS=0`: not
   copied. `tools/run-record.py list` says what there is. They hold players'
   names and mods: not for git as they are.
+
+### A run as a case
+
+`tools/run-record.py case NAME` says what moved in each game of a scenario's
+last pass (`NAME/fail`: its last failure), over the scenario's own seconds;
+`tools/run-record.py case NAME car:1 tests/data/rides/X.ride --from 12 --to 30
+--what TEXT` writes one of them as a ride moment. Kinds: `player`, `npc`,
+`car` (a partner's), `street`. `tandem-peer run-case` does it
+(`peer/sim/src/run_case.cpp`): the wire trace replayed through this build's
+core, what its endpoint reports taken as the plugin hands it to its tracks,
+with that game's own frames; a trace with no frame file (a mock player's, an
+older one) gets even ones (`--fps`, 60). Read back by `tests/ride_replay.hpp`
+(`Replay`, `ReplayBody`, `ReplayStreet`). The file holds no name, address,
+date or place in town; its `--what` is yours. Tested on the simulated
+sessions (`tests/run_case_test.cpp`); no run recorded in game yet.

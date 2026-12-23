@@ -1,7 +1,8 @@
 #pragma once
 
 // A real ride's moment (tests/data/rides/*.ride, written by
-// tools/ride-case.py from the two games' ride records) and its replay: the
+// tools/ride-case.py from the two games' ride records, or by tandem-peer
+// run-case from a run record) and its replay: the
 // driver's car as its game submitted it, which submissions came and when,
 // and the passenger's own frames, fed to sync::RemoteCar as the plugin does
 // (Runtime::PushRemoteVehicle, Runtime::VehicleOf). The camera is not in
@@ -35,10 +36,20 @@ struct Event {
 };
 struct Cut {
   std::vector<proto::VehicleState> driver;
+  // A walker's or an NPC's (Moment::Body), the same states: how each stands
+  // and moves, and whether it was lost and put back from the next one's.
+  struct Body {
+    std::uint8_t stance{};
+    std::uint16_t flags{};
+    bool recovered{};
+  };
+  std::vector<Body> bodies;
   std::vector<Event> events;
 };
 struct Moment {
   std::string what;
+  std::string kind{"car"}; // or "player", "npc", "street" (run-case)
+  bool Body() const { return kind == "player" || kind == "npc"; }
   std::vector<Cut> cuts;
 };
 
@@ -74,6 +85,10 @@ inline Moment Read(const std::string &path) {
       moment.what = line.substr(5);
       continue;
     }
+    if (line.starts_with("kind ")) {
+      moment.kind = line.substr(5);
+      continue;
+    }
     if (line.starts_with("then ") && !moment.cuts.empty()) {
       // The same car goes on, silent this long and found this far off: the
       // cut before's clocks and places run on.
@@ -104,7 +119,7 @@ inline Moment Read(const std::string &path) {
     if (moment.cuts.empty() || !in.eof())
       throw std::runtime_error("a line of no sense in " + path + ": " + line);
     auto &cut = moment.cuts.back();
-    if (kind == "D" && (n.size() == 7 || n.size() == 11)) {
+    if (kind == "D" && (n.size() == 7 || n.size() == (moment.Body() ? 14u : 11u))) {
       driverUs += static_cast<std::uint64_t>(n[0]);
       for (int axis = 0; axis < 3; ++axis)
         at[axis] += n[1 + axis];
@@ -114,11 +129,15 @@ inline Moment Read(const std::string &path) {
       state.timeUs = driverUs;
       state.position = {at[0] / 1e4f, at[1] / 1e4f, at[2] / 1e4f};
       state.velocity = {n[4] / 1e2f, n[5] / 1e2f, n[6] / 1e2f};
-      if (n.size() == 11) {
+      if (n.size() > 7) {
         turns = true;
         state.orientation = {n[7] / 1e4f, n[8] / 1e4f, n[9] / 1e4f, n[10] / 1e4f};
       }
       cut.driver.push_back(state);
+      if (n.size() == 14)
+        cut.bodies.push_back({.stance = static_cast<std::uint8_t>(n[11]),
+                              .flags = static_cast<std::uint16_t>(n[12]),
+                              .recovered = n[13] != 0});
     } else if (kind == "A" && n.size() == 2) {
       arrivedUs += static_cast<std::uint64_t>(n[0]);
       arrived += n[1];
@@ -164,6 +183,73 @@ inline std::vector<Frame> Replay(const Cut &cut) {
     Frame frame{.event = &event};
     frame.drawn = car.Draw(event.localUs, event.hostUs, event.bodyUs, event.stepS);
     frame.trace = car.Car().LastTrace();
+    frames.push_back(frame);
+  }
+  return frames;
+}
+
+// A walker or an NPC (Moment::Body), as Runtime::PushRemote, PushNpcStates
+// and ViewOf have today's sync::Track draw it.
+struct BodyFrame {
+  const Event *event{};
+  sync::View view;
+  std::uint64_t delayUs{};
+};
+inline std::vector<BodyFrame> ReplayBody(const Cut &cut) {
+  sync::Track track;
+  std::vector<BodyFrame> frames;
+  for (const auto &event : cut.events) {
+    if (!event.frame) {
+      const auto &from = cut.driver[event.submitted];
+      const auto &body = cut.bodies[event.submitted];
+      proto::PlayerState state;
+      state.player = from.player;
+      state.seq = from.seq;
+      state.timeUs = from.timeUs;
+      state.position = from.position;
+      state.orientation = from.orientation;
+      state.velocity = from.velocity;
+      state.stance = body.stance;
+      state.flags = body.flags;
+      track.Push(state, event.hostUs, body.recovered);
+      continue;
+    }
+    if (track.Empty())
+      continue;
+    BodyFrame frame{.event = &event};
+    frame.view = track.At(event.hostUs);
+    frame.delayUs = track.DelayUs();
+    frames.push_back(frame);
+  }
+  return frames;
+}
+
+// A street car, as Runtime::PushTrafficStates and TrafficOf draw it (as
+// before 0.4.1, behind its own stream).
+inline std::vector<Frame> ReplayStreet(const Cut &cut) {
+  sync::VehicleTrack track;
+  track.SetAsBefore(true);
+  sync::Track pace;
+  std::vector<Frame> frames;
+  for (const auto &event : cut.events) {
+    if (!event.frame) {
+      const auto &state = cut.driver[event.submitted];
+      track.Push(state);
+      proto::PlayerState at;
+      at.seq = state.seq;
+      at.timeUs = state.timeUs;
+      at.position = state.position;
+      pace.Push(at, event.hostUs);
+      continue;
+    }
+    if (track.Empty())
+      continue;
+    pace.At(event.hostUs);
+    Frame frame{.event = &event};
+    frame.drawn.delayUs = pace.DelayUs();
+    frame.drawn.targetUs = event.hostUs - frame.drawn.delayUs;
+    frame.drawn.view = track.Draw(event.localUs, frame.drawn.targetUs);
+    frame.trace = track.LastTrace();
     frames.push_back(frame);
   }
   return frames;
