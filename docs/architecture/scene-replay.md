@@ -930,14 +930,18 @@ line … not said for the players near: why`). The actors' bodies are read by th
   dedupe, never voiced, once a pick (`listen::Board`). Logs: `listen: our
 pick … said for the players near (a silent option)` / `was spoken` on the
   owner, `listen: NAME picked "TEXT"` on a listener.
-- **The options themselves are not shown** to a listener. The game draws
+- **The options themselves are not shown** to a listener, but for the
+  host's hub on a guest within 25 m of the host (`Dialogue.reds`, story.md
+  "Choices together": its cursor, suggestions, the host's pick). The game draws
   them with one choice widget per screen, and tandem holds at most one hub
   of its own on it (`Dialogue.reds`: the host's hub on a guest, a call's
   choices); a listener's hub would take that slot from them, show the
   listener's own choice key on options it cannot pick, and be hidden by any
   prompt of the listener's own world (the widget draws the game's hubs
   first). It would fight the listener's own widgets, so only the picks are
-  read. A held scene registers `listen hub` once a play
+  read. A held scene whose options are not shown here within 2 s (the
+  host's hub not on our screen: `TandemDialogue.HostHubShown`,
+  `Listen.reds` `HubTick`) registers `listen hub` once a play
   (`TandemDegraded.Fallback`): an engine limit (the game's one choice
   widget, research `engine/story.md` §13.160), declared by the scenarios
   that listen in (`pair-listen-*`, `soak-host`, `soak-guest`).
@@ -964,7 +968,14 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   (`npcs.md`). One a scene holds within 6 m of our V when it is to be held
   back is lent at once, never pacified or faded first: the guest's Misty
   hub, up as its scene began, was gone 27 s on, after she was held back
-  and lent (2026-12-06, research §13.240; not yet run in game).
+  and lent (2026-12-06, research §13.240; not yet run in game). Never
+  while its owner's V talks with it (it acts in a conversation we listen
+  in on, `TandemListen.Acts`; `npcs::Lend`'s `ownerTalks`), and given back
+  if lent then, unless our V's own talk with it goes on: lent beside the
+  host's talk with Viktor, our copy's own talk choices stood on our choice
+  widget with the host's hub shown here, nine options, four of them twice
+  (the listen showcase's takes 1 and 2, 2026-12-23: a guest 2.6 m from
+  him; the same in any talk, not the test's way of starting it).
   `listen: our conversation's hub up|gone` logs the owner's hub. The
   scene playing is the one whose node the quest hook let run: a node the
   freeze refuses is none (a guest near the host, Viktor's refused
