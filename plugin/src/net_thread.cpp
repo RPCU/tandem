@@ -30,6 +30,7 @@
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
 
