@@ -3,6 +3,11 @@ sessions of two games (instance a hosts, instance c joins), by day, each
 shot from one V's eyes with the other V in frame, or both screens side by
 side at one moment (synced on a line both games' logs carry, not by eye).
 No mock player, no effect that shows something the mod does not do.
+Every split is checked for people and cars, frame by frame on both
+halves: whoever crosses one half and should be on the other (in its view,
+near the partner) must be there. One missing is a fault of the mod, and
+the take is not used (world-1: a woman walked up to Nova on Rook's half
+only, 2026-12-23).
 English interface throughout. The player names on screen are Nova (host)
 and Rook (guest): the test roles' own names are not used.
 
@@ -78,7 +83,9 @@ revive, the car gunfight, the card)
 
 Dropped: listening in (shots/listen.sh; the guest's "listen hub" fallback
 notice up from the first frame, the host's hub listing options twice) and
-the world split (shots/world.sh; night and rain, out of the day's arc).
+the world split (shots/world.sh; night and rain, out of the day's arc;
+world-1 shows a passer-by on Rook's half only: never reused, the split is
+retaken once that is fixed).
 
 End card [3.5]: tandem 0.4.0 / Co-op for Cyberpunk 2077 /
 github.com/RPCU/tandem / Unofficial mod. Needs the game and Phantom Liberty.
