@@ -25,6 +25,10 @@ before the partner arrives each game's crowd is its own by design
 (pair-crowd-night, 2026-12-23: the Vs 227 m apart for the first 8 lists,
 all 11 one-sided there, none once they stood 12 m apart).
 
+--min-lists N: fewer pairs compared than N (not linked, or lists missing)
+fails too, so that a run never passes on nothing. Each run ends with
+"compared N of M lists, P people".
+
 --persist S: an NPC one-sided in consecutive lists for S seconds or more
 (an NPC by its session id, one of a game's own unshared ones by its
 entity) is named with the reasons of the last list, and the exit status
@@ -110,6 +114,8 @@ def main():
     ap.add_argument("--close", type=float, default=30.0)
     ap.add_argument("--link", type=float, default=150.0,
                     help="lists with the Vs farther apart (not linked) are not compared")
+    ap.add_argument("--min-lists", type=int, default=0,
+                    help="fail when fewer pairs of lists than this were compared")
     ap.add_argument("--names", default="host,guest", help="the two games' names in the output")
     ap.add_argument("--persist", type=float, default=0.0,
                     help="fail on an NPC one-sided in consecutive lists for this many seconds")
@@ -121,7 +127,9 @@ def main():
     history = {}
     # One-sided NPCs (--persist): key -> [first list's time, last's, what].
     lasting, worst = {}, {}
+    pairs = 0
     for a, b in zip(blocks(args.a), blocks(args.b)):
+        pairs += 1
         now_one_sided = {}
         vs = [x["v"] for x in (a, b) if x["v"]]
         print(f"== {a['t']:.3f} / {b['t']:.3f} ({abs(a['t'] - b['t']):.2f} s apart), Vs {flat(a['v'], b['v']):.0f} m apart: "
@@ -216,6 +224,8 @@ def main():
                 worst[k] = (last - first, what)
     if len(totals) > 1:
         print(f"== all: {sum(t[0] for t in totals)} of {sum(t[1] for t in totals)} on both games over {len(totals)} lists")
+    print(f"== compared {len(totals)} of {pairs} lists, {sum(t[1] for t in totals)} people")
+    short = len(totals) < args.min_lists
     # A proxy that went out of its owner's workspot and back in between
     # lists while the owner stayed: the seated NPC that stood up and sat again.
     if any(len(h) > 1 and any(o != "none" for o, _ in h) for h in history.values()):
@@ -241,6 +251,9 @@ def main():
             print(f"  lasting: {d:.1f} s: {what}")
         if held:
             raise SystemExit(1)
+    if short:
+        print(f"== fewer lists compared than {args.min_lists}: nothing to pass on")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

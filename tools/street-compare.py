@@ -22,6 +22,9 @@ parts off: traffic.md, "Dents").
 farther apart is not compared: unlinked games do not see each other's
 street (tools/npc-compare.py, --link).
 
+--min-lists N: fewer pairs compared than N fails too (tools/npc-compare.py,
+--min-lists); each run ends with "compared N of M lists, P vehicles".
+
 --persist S: a vehicle missing on a side in consecutive lists for S
 seconds or more (a shared one by its id, a game's own unshared one by its
 entity) is named with the last list's reason, and the exit status is 1
@@ -86,12 +89,16 @@ def main():
     ap.add_argument("--near", type=float, default=100.0)
     ap.add_argument("--link", type=float, default=150.0,
                     help="lists with the Vs farther apart (not linked) are not compared")
+    ap.add_argument("--min-lists", type=int, default=0,
+                    help="fail when fewer pairs of lists than this were compared")
     ap.add_argument("--persist", type=float, default=0.0,
                     help="fail on a vehicle missing on a side in consecutive lists for this many seconds")
     args = ap.parse_args()
     # Missing vehicles (--persist): key -> [first list's time, last's, what].
     lasting, worst = {}, {}
+    pairs, compared, vehicles = 0, 0, 0
     for a, b in zip(blocks(args.a), blocks(args.b)):
+        pairs += 1
         now_missing = {}
         # Everything carried to the later list's moment.
         t = max(a["t"], b["t"])
@@ -141,6 +148,8 @@ def main():
         if apart:
             print(f"  shared with a body on both: {len(apart)}, median {statistics.median(apart):.3f} m apart, largest {max(apart):.3f} m")
         print(f"  within {args.near:.0f} m of either V: {both} of {total} on both games, {both - len(looks)} of them the same look")
+        compared += 1
+        vehicles += total
         for line in missing:
             print("  missing: " + line)
         for line in looks:
@@ -152,6 +161,7 @@ def main():
         for k, (first, last, what) in lasting.items():
             if last - first > worst.get(k, (0.0, ""))[0]:
                 worst[k] = (last - first, what)
+    print(f"== compared {compared} of {pairs} lists, {vehicles} vehicles")
     if args.persist > 0.0:
         held = sorted(((d, k, what) for k, (d, what) in worst.items() if d >= args.persist), reverse=True)
         print(f"== missing on a side for {args.persist:g} s or more: {len(held)}")
@@ -159,6 +169,9 @@ def main():
             print(f"  lasting: {d:.1f} s: {what}")
         if held:
             raise SystemExit(1)
+    if compared < args.min_lists:
+        print(f"== fewer lists compared than {args.min_lists}: nothing to pass on")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
