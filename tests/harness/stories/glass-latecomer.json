@@ -1,0 +1,71 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:where#1": [
+   [
+    "a",
+    "[script] where: -915.000000 1879.500000 36.190002 yaw 0.000000, time 2466811 s, weather 24h_weather_light_clouds",
+    0.3,
+    "where: [-0-9.]+ "
+   ],
+   [
+    "a",
+    "something broke here at (",
+    0.3,
+    "something broke here at \\("
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "something broke here at (",
+    0.3,
+    "something broke here at \\("
+   ],
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "[script] glass: player 1 broke something at (-864.780640 1836.017212 36.181320): an impulse there",
+    0.3,
+    "glass: player [0-9]+ broke something at \\(.*\\): an impulse there"
+   ]
+  ],
+  "a:glass#1": [
+   [
+    "a",
+    "glass: replayed here:  1 waiting",
+    0.3,
+    "glass: replayed here: .* [1-9][0-9]* waiting"
+   ]
+  ],
+  "a:teleport -615 1879.500000 36.190002#1": [
+   [
+    "a",
+    "[script] glass: player 1 broke something at (-1176.388550 1968.156738 11.975372), which waited for us: an impulse there",
+    0.3,
+    "glass: player [0-9]+ broke something at \\(.*\\), which waited for us: an impulse there"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The mock player: the fake game writes its log (its standard output, a
+# file: tools/game.sh peer) as long as this process is there.
+case ${1:-} in
+play-info) exec fgc play-info "$@" ;;
+esac
+fgc peer $$ "$(readlink /proc/$$/fd/1)" "$@" || exit
+trap 'exit 0' TERM INT
+trap 'fgc peer-usr1 $$' USR1
+mkfifo "$FAKEGAME_ROOT/fifo.$$"
+exec 3<>"$FAKEGAME_ROOT/fifo.$$"
+rm -f "$FAKEGAME_ROOT/fifo.$$"
+while :; do read -r _ <&3; done

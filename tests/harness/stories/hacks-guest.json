@@ -1,0 +1,93 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ],
+   [
+    "a",
+    "npc 1 hacks player 1 with AIQuickHackxHackRevealPosition",
+    0.3,
+    "npc [0-9]+ hacks player [0-9]+ with AIQuickHack.HackRevealPosition"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "npc 1 hacks player 1 with AIQuickHackxHackRevealPosition",
+    0.3,
+    "npc [0-9]+ hacks player [0-9]+ with AIQuickHack.HackRevealPosition"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "npc 67108868 hacks our V (0x1e61cc20c1)",
+    0.3,
+    "npc [0-9]+ hacks our V"
+   ],
+   [
+    "a",
+    "[script] hacks: npc 67108868 would trace our V: in combat or already traced",
+    0.3,
+    "hacks: npc [0-9]+ (hacks our V with AIQuickHack.HackRevealPosition \\(trace\\)|would trace our V: in combat or already traced)"
+   ]
+  ],
+  "a:hack npc QuickHack.OverheatLvl1Hack#1": [
+   [
+    "a",
+    "hack npc: QuickHackxOverheatLvl1Hack on 1",
+    0.3,
+    "hack npc: QuickHack.OverheatLvl1Hack on [0-9]+"
+   ],
+   [
+    "a",
+    "hacks: our upload of QuickHackxOverheatLvl1Hack on proxy 1 sent to the host",
+    0.3,
+    "hacks: our upload of QuickHack.OverheatLvl1Hack on proxy [0-9]+ sent to (the host|its owner)"
+   ],
+   [
+    "a",
+    "player 1 uploads 0x1 on npc 1",
+    0.3,
+    "player [0-9]+ uploads 0x[0-9a-f]+ on npc [0-9]+"
+   ],
+   [
+    "peer",
+    "player 1 uploads 0x1 on npc 1",
+    0.3,
+    "player [0-9]+ uploads 0x[0-9a-f]+ on npc [0-9]+"
+   ],
+   [
+    "a",
+    "hacks: the host runs our upload of QuickHackxOverheatLvl1Hack on npc 1",
+    0.3,
+    "hacks: the host runs our upload of QuickHack.OverheatLvl1Hack on npc [0-9]+"
+   ]
+  ]
+ },
+ "answers": {}
+}

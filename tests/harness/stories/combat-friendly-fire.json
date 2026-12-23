@@ -1,0 +1,68 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "outcomes: the session's rules: friendly fire on",
+    0.3,
+    "outcomes: the session's rules: friendly fire on"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "the session's rules: friendly fire on",
+    0.3,
+    "the session's rules: friendly fire on"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  "a:test query health#1": [
+   [
+    "peer",
+    "our grenade hit player 1 for 20 physical",
+    0.3,
+    "our grenade hit player [0-9]+ for 20 physical"
+   ],
+   [
+    "peer",
+    "outcomes: player 1's area effect on our V: 20 physical",
+    0.3,
+    "outcomes: player [0-9]+'s area effect on our V: 20(\\.0+)? physical"
+   ],
+   [
+    "a",
+    "outcomes: player 1's area effect on our V: 20 physical",
+    0.3,
+    "outcomes: player [0-9]+'s area effect on our V: 20(\\.0+)? physical"
+   ]
+  ],
+  "a:test query players#1": [
+   [
+    "a",
+    "outcomes: the session's rules: friendly fire on",
+    0.3,
+    "outcomes: the session's rules: friendly fire on"
+   ]
+  ]
+ },
+ "answers": {
+  "a:health": [
+   "100",
+   "99"
+  ]
+ }
+}

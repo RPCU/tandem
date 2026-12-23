@@ -1,0 +1,167 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "[script] our look sent: 15 keys, 4 clothes",
+    0.3,
+    "our look sent"
+   ]
+  ],
+  "a:apartment report#1": [
+   [
+    "a",
+    "apartment: scene 1 (apartment true, class 1)",
+    0.3,
+    "apartment: scene [0-9]+ \\(apartment (true|false), class [0-9]\\)"
+   ],
+   [
+    "a",
+    "activities: in mirror",
+    0.3,
+    "activities: in mirror"
+   ],
+   [
+    "a",
+    "player 1 is busy: a shop",
+    0.3,
+    "player 1 is busy: a shop"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 is busy: a shop",
+    0.3,
+    "player 1 is busy: a shop"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "activities: out of mirror",
+    0.3,
+    "activities: out of mirror"
+   ],
+   [
+    "a",
+    "activities: in wardrobe",
+    0.3,
+    "activities: in wardrobe"
+   ],
+   [
+    "a",
+    "activities: out of wardrobe",
+    0.3,
+    "activities: out of wardrobe"
+   ],
+   [
+    "a",
+    "[script] activities: in stash",
+    0.3,
+    "activities: in stash"
+   ],
+   [
+    "a",
+    "activities: out of stash",
+    0.3,
+    "activities: out of stash"
+   ],
+   [
+    "a",
+    "activities: our V is busy at a screen (flags 1, workspot 1, entry 1, device 1)",
+    0.3,
+    "activities: our V is busy at a screen \\(flags [0-9]+, workspot [0-9]+, entry [0-9]+, device [1-9][0-9]*\\)"
+   ],
+   [
+    "a",
+    "player 1 is busy: a screen",
+    0.3,
+    "player 1 is busy: a screen"
+   ],
+   [
+    "peer",
+    "player 1 is busy: a screen",
+    0.3,
+    "player 1 is busy: a screen"
+   ],
+   [
+    "peer",
+    "player 1 is free again",
+    0.3,
+    "player 1 is free again"
+   ],
+   [
+    "peer",
+    "activities: our V is busy in a workspot",
+    0.3,
+    "activities: our V is busy in a workspot"
+   ],
+   [
+    "a",
+    "[script] activities: our V is busy in a workspot (flags 1, workspot 6288148575031799741, entry 24, device 0)",
+    0.3,
+    "activities: our V is busy in a workspot"
+   ],
+   [
+    "a",
+    "player 1 is busy: a workspot (flags 0x1, workspot 0x1",
+    0.3,
+    "player 1 is busy: a workspot \\(flags 0x1, workspot 0x[0-9a-f]+"
+   ],
+   [
+    "peer",
+    "player 1 is busy: a workspot (flags 0x1, workspot 0x1",
+    0.3,
+    "player 1 is busy: a workspot \\(flags 0x1, workspot 0x[0-9a-f]+"
+   ],
+   [
+    "peer",
+    "activities: interaction begins",
+    0.3,
+    "activities: interaction begins"
+   ],
+   [
+    "a",
+    "[script] activities: interaction begins (scene 0, apartment false, tier 2, in a workspot false, clothes 4)",
+    0.3,
+    "activities: interaction begins"
+   ],
+   [
+    "a",
+    "activities: interaction over after 1 s buffs gained: A.",
+    0.3,
+    "activities: interaction over after [0-9.]+ s .*buffs gained: [A-Z][A-Za-z_]*\\."
+   ]
+  ],
+  "a:apartment report#2": [
+   [
+    "a",
+    "apartment: buffs: A.",
+    0.3,
+    "apartment: buffs: [A-Z][A-Za-z_]*\\."
+   ]
+  ]
+ },
+ "answers": {}
+}

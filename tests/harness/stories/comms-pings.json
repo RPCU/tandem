@@ -1,0 +1,97 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:teleport -915.00 1879.50 36.19 0#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "[script] comms: showing ping 1 of tandem-peer (Here, 20.000000 s) at a place, registered true",
+    0.3,
+    "comms: showing ping [0-9]+ of tandem-peer \\(Here, 20(\\.0+)? s\\) at a place, registered true"
+   ],
+   [
+    "a",
+    "[script] comms: showing ping 2 of tandem-peer (Danger, 10.000000 s) on the entity, registered true",
+    0.3,
+    "comms: showing ping [0-9]+ of tandem-peer \\(Danger"
+   ],
+   [
+    "a",
+    "[script] comms: hid ping 1 of player 7",
+    0.3,
+    "comms: hid ping [0-9]+ of player [0-9]+"
+   ]
+  ],
+  "a:comms report#1": [
+   [
+    "a",
+    "[script] comms: marks sent 0, heard 3, on show 2; tags sent 2, heard 1, outlined 0; own link mode 2 (0 listed); links 4:3; waypoints shown 0",
+    0.3,
+    "comms: marks sent [0-9]+, heard [1-9][0-9]*"
+   ]
+  ],
+  "a:comms ping#1": [
+   [
+    "a",
+    "comms: ping : marked",
+    0.3,
+    "comms: ping .*: marked"
+   ],
+   [
+    "a",
+    "comms: showing ping 1 of ours",
+    0.3,
+    "comms: showing ping [0-9]+ of ours"
+   ],
+   [
+    "a",
+    "player 1 pinged: mark 1 kind 1",
+    0.3,
+    "player 1 pinged: mark [0-9]+ kind [1-6]"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 pinged: mark 1 kind 1",
+    0.3,
+    "player 1 pinged: mark [0-9]+ kind [1-6]"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] marker: player 2 removed",
+    0.3,
+    "marker: player [0-9]+ removed"
+   ]
+  ],
+  "a:comms report#2": [
+   [
+    "a",
+    "[script] comms: 2 ping marker(s), 0 waypoint marker(s) here",
+    0.3,
+    "comms: .* ping marker\\(s\\), 0 waypoint marker\\(s\\) here"
+   ]
+  ]
+ },
+ "answers": {}
+}

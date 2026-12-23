@@ -1,0 +1,71 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:where#1": [
+   [
+    "a",
+    "[script] where: -915.000000 1879.500000 36.190002 yaw 0.000000, time 2466811 s, weather 24h_weather_light_clouds",
+    0.3,
+    "where: [-0-9.]+ "
+   ]
+  ],
+  "a:glass break#1": [
+   [
+    "a",
+    "glass: an impulse of 1 m at (",
+    0.3,
+    "glass: an impulse of [0-9.]+ m at \\("
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "something broke here at (",
+    0.3,
+    "something broke here at \\("
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "something broke here at (",
+    0.3,
+    "something broke here at \\("
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] glass: player 1 broke something at (-864.780640 1836.017212 36.181320): an impulse there",
+    0.3,
+    "glass: player [0-9]+ broke something at \\(.*\\): an impulse there"
+   ]
+  ],
+  "a:glass#1": [
+   [
+    "a",
+    "[script] objects: 10 break(s) told, 5 replayed, 23 echo(es) of our replays, 2 repeat(s), 0 held by our rate; 0 stale device shot(s) dropped",
+    0.3,
+    "objects: [0-9]+ break\\(s\\) told, [1-9][0-9]* replayed"
+   ]
+  ]
+ },
+ "answers": {}
+}

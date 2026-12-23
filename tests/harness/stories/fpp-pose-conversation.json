@@ -1,0 +1,77 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "[script] scene: the host's scene begins (play 1, tier 1, 0.053788 s in)",
+    0.3,
+    "scene: the host.s scene begins"
+   ],
+   [
+    "a",
+    "poses: scene 14437112207150518066: 1 body set(s) of its player, 1 read: first person only",
+    0.3,
+    "poses: scene 14437112207150518066: [1-9][0-9]* body set\\(s\\) of its player, [1-9][0-9]* read: first person only"
+   ],
+   [
+    "a",
+    "[script] poses: player 1: idles on its own graph (a first-person cinematic, scene 17702337509810105613)",
+    0.3,
+    "poses: player [0-9]+: idles on its own graph"
+   ],
+   [
+    "a",
+    "[script] spectate: watch offer shown (the host's eyes)",
+    0.3,
+    "spectate: watch offer shown \\(the host.s eyes\\)"
+   ],
+   [
+    "a",
+    "[script] scene: line voiced (npc 0, player 1, from 0.000000 s, their V's voice)",
+    0.3,
+    "scene: line voiced \\(npc 0, player [0-9]+"
+   ]
+  ],
+  "a:story spectate choose#1": [
+   [
+    "a",
+    "spectate: the player chooses to watch through the hostxs eyes",
+    0.3,
+    "spectate: the player chooses to watch through the host.s eyes"
+   ],
+   [
+    "a",
+    "spectate: watching our V parked: (g) the player chose the hostxs eyes",
+    0.3,
+    "spectate: watching .*our V parked: \\(g\\) the player chose the host.s eyes"
+   ]
+  ],
+  "a:story spectate choose#2": [
+   [
+    "a",
+    "spectate: the player stops watching",
+    0.3,
+    "spectate: the player stops watching"
+   ],
+   [
+    "a",
+    "[script] poses: player 1: its own body",
+    0.3,
+    "poses: player [0-9]+: its own body"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,103 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:exit check#1": [
+   [
+    "a",
+    "[script] exit: owes a save true, blocked by a scene or a quest holds the save, the game's locks: Quest",
+    0.3,
+    "exit: owes a save"
+   ],
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "save: leave solo -> session (stay)",
+    0.3,
+    "save: leave solo -> session"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "session ended: tandem-peer stopped",
+    0.3,
+    "session ended"
+   ],
+   [
+    "a",
+    "[script] save: back from co-op: our own world is back, saving unlocked (leave = stay)",
+    0.3,
+    "save: back from co-op: our own world is back, saving unlocked \\(leave = stay\\)"
+   ]
+  ],
+  "a:progress#1": [
+   [
+    "a",
+    "[script] saves: leave = stay, step solo, our lock false, the game's locks true (1), left of a session: nothing, owed true, exit none, checkpoint every 0 min",
+    0.3,
+    "saves: leave = stay, step solo, our lock false, .* owed true, exit none"
+   ]
+  ],
+  "a:exit check#2": [
+   [
+    "a",
+    "exit: owes a save true, blocked by nothing",
+    0.3,
+    "exit: owes a save true, blocked by nothing"
+   ]
+  ],
+  "a:exit desktop dry#1": [
+   [
+    "a",
+    "exit: the desktop held: our V is saved first (dry)",
+    0.3,
+    "exit: the desktop held: our V is saved first \\(dry\\)"
+   ],
+   [
+    "a",
+    "save: leave solo -> waiting",
+    0.3,
+    "save: leave solo -> waiting"
+   ],
+   [
+    "a",
+    "save: back from co-op: dry: no save written, counted as written",
+    0.3,
+    "save: back from co-op: dry: no save written, counted as written"
+   ],
+   [
+    "a",
+    "exit: dry: would go to the desktop now",
+    0.3,
+    "exit: dry: would go to the desktop now"
+   ]
+  ],
+  "a:progress#2": [
+   [
+    "a",
+    "saves: leave = stay, step solo,  owed false, exit none",
+    0.3,
+    "saves: leave = stay, step solo, .* owed false, exit none"
+   ]
+  ],
+  "a:exit check#3": [
+   [
+    "a",
+    "[script] exit: owes a save false, blocked by nothing, the game's locks: none",
+    0.3,
+    "exit: owes a save false"
+   ]
+  ]
+ },
+ "answers": {}
+}

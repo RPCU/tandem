@@ -1,0 +1,99 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ],
+   [
+    "a",
+    "we throw grenade 1",
+    0.3,
+    "we throw grenade [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1",
+    0.3,
+    "we throw grenade [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's grenade 1 (Items.GrenadeFragRegular) launched from their puppet at 1.249997 m/s",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeFragRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "a",
+    "our smart round at npc 1",
+    0.3,
+    "our smart round at npc [0-9]+"
+   ],
+   [
+    "peer",
+    "our smart round at npc 1",
+    0.3,
+    "our smart round at npc [0-9]+"
+   ],
+   [
+    "a",
+    "throws: player 1's smart round fired from their puppet at npc 1",
+    0.3,
+    "throws: player [0-9]+'s smart round fired from their puppet at npc [0-9]+"
+   ],
+   [
+    "peer",
+    "throws: player 1's smart round fired from their puppet at npc 1",
+    0.3,
+    "throws: player [0-9]+'s smart round fired from their puppet at npc [0-9]+"
+   ]
+  ],
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "session ended: the host is gone",
+    0.3,
+    "session ended"
+   ]
+  ]
+ },
+ "answers": {}
+}

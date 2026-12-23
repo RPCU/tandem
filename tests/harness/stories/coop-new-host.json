@@ -1,0 +1,171 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:exit menu#1": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop menu coop#1": [
+   [
+    "a",
+    "coop: main menu page coop:Start a new co-op game",
+    0.3,
+    "coop: main menu page coop:.*Start a new co-op game"
+   ]
+  ],
+  "a:coop pick start a new co-op game#1": [
+   [
+    "a",
+    "coop: main menu: a new game, the session (role 1) starts as its world loads",
+    0.3,
+    "coop: main menu: a new game, the session \\(role 1\\) starts as its world loads"
+   ],
+   [
+    "a",
+    "newv: page start ready",
+    0.3,
+    "newv: page start ready"
+   ]
+  ],
+  "a:coop newv next #1": [
+   [
+    "a",
+    "newv: start: ",
+    0.3,
+    "newv: start: "
+   ],
+   [
+    "a",
+    "newv: page difficulty ready",
+    0.3,
+    "newv: page difficulty ready"
+   ]
+  ],
+  "a:coop newv next normal#1": [
+   [
+    "a",
+    "newv: difficulty: ",
+    0.3,
+    "newv: difficulty: "
+   ],
+   [
+    "a",
+    "newv: page lifepath ready",
+    0.3,
+    "newv: page lifepath ready"
+   ]
+  ],
+  "a:coop newv next nomad#1": [
+   [
+    "a",
+    "newv: lifepath: ",
+    0.3,
+    "newv: lifepath: "
+   ],
+   [
+    "a",
+    "newv: page body ready",
+    0.3,
+    "newv: page body ready"
+   ]
+  ],
+  "a:coop newv next male#1": [
+   [
+    "a",
+    "newv: body: ",
+    0.3,
+    "newv: body: "
+   ],
+   [
+    "a",
+    "newv: page appearance ready",
+    0.3,
+    "newv: page appearance ready"
+   ]
+  ],
+  "a:coop newv next #2": [
+   [
+    "a",
+    "newv: appearance: ",
+    0.3,
+    "newv: appearance: "
+   ],
+   [
+    "a",
+    "newv: page attributes ready",
+    0.3,
+    "newv: page attributes ready"
+   ]
+  ],
+  "a:coop newv next #3": [
+   [
+    "a",
+    "newv: attributes: ",
+    0.3,
+    "newv: attributes: "
+   ],
+   [
+    "a",
+    "newv: page summary ready",
+    0.3,
+    "newv: page summary ready"
+   ]
+  ],
+  "a:coop newv next #4": [
+   [
+    "a",
+    "newv: summary: ",
+    0.3,
+    "newv: summary: "
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "session: starting as host on UDP 27550",
+    0.3,
+    "session: starting as host on UDP 27550"
+   ],
+   [
+    "a",
+    "campaign: this world is a co-op campaign (playthrough 6af7457fbbc2a37b)",
+    0.3,
+    "campaign: this world is a co-op campaign"
+   ],
+   [
+    "a",
+    "coop notice: Co-op join code: 1 [Session-Code]",
+    0.3,
+    "coop notice: Co-op join code: [0-9A-Z-]+ \\[Session-Code\\]"
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ]
+ },
+ "answers": {}
+}

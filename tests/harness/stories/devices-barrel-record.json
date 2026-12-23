@@ -1,0 +1,135 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  "a:fixture pins 16#1": [
+   [
+    "a",
+    "[script] fixture: pins done (16 of 155 activity pins)",
+    0.3,
+    "fixture: pins done"
+   ],
+   [
+    "a",
+    "[script] fixture: pin GangWatchVariant at 86.672493 m (-843.128296 1927.940186 35.833660)",
+    0.3,
+    ".*fixture: pin [A-Za-z0-9_]* at [0-9.]* m \\(([-0-9.]*) ([-0-9.]*) ([-0-9.]*)\\).*"
+   ]
+  ],
+  "a:device near barrel#1": [
+   [
+    "a",
+    "[script] devices: nearest barrel 3c5f993b3b6aa69f ExplosiveDeviceControllerPS at 12.551344 m: on, plain, value -1; at (-913.169983, 1912.889893, 36.190002)",
+    0.3,
+    "devices: (nearest barrel [0-9a-f]+ [A-Za-z]+ at [0-9.]+ m|no barrel within)"
+   ]
+  ],
+  "a:device near barrel#2": [
+   [
+    "a",
+    "[script] devices: nearest barrel 3c5f993b3b6aa69f ExplosiveDeviceControllerPS at 12.551344 m: on, plain, value -1; at (-913.169983, 1912.889893, 36.190002)",
+    0.3,
+    "devices: nearest barrel [0-9a-f]+ [A-Za-z]+ at [0-9.]+ m: [a-z]+, "
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] devices: session over, 274 followed, 0 put back as our own save had them",
+    0.3,
+    "devices: session over, "
+   ],
+   [
+    "a",
+    "our device 3c5f993b3b6aa69f exploded (--device)",
+    0.3,
+    "our device 3c5f993b3b6aa69f .*exploded.* \\(--device\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "our device 3c5f993b3b6aa69f exploded (--device)",
+    0.3,
+    "our device 3c5f993b3b6aa69f .*exploded.* \\(--device\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer host#2": [
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "our device 3c5f993b3b6aa69f exploded (--device)",
+    0.3,
+    "our device 3c5f993b3b6aa69f .*exploded.* \\(--device\\)"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "peer",
+    "in the session as player",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "[script] devices: 3c5f993b3b6aa69f ExplosiveDeviceControllerPS set as the host's wreck, in front of us",
+    0.3,
+    "devices: 3c5f993b3b6aa69f ExplosiveDeviceControllerPS set as the host's wreck, in front of us"
+   ]
+  ],
+  "a:coop leave#2": [
+   [
+    "a",
+    "devices: session over, 1 followed, 1 put back as our own save had them",
+    0.3,
+    "devices: session over, [0-9]+ followed, [1-9][0-9]* put back as our own save had them"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#2": [
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27550",
+    0.3,
+    "session: starting as join of"
+   ]
+  ]
+ },
+ "answers": {
+  "a:device 3c5f993b3b6aa69f look": [
+   "whole",
+   "wreck",
+   "whole"
+  ]
+ }
+}

@@ -1,0 +1,83 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  "a:garage#1": [
+   [
+    "a",
+    "[script] garage: our cars lent to crew, 0 parked copies",
+    0.3,
+    "garage: our cars lent to (crew|owner|never)"
+   ],
+   [
+    "a",
+    "[script] garage: 5 vehicles in our garage, summon allowed; earned in co-op 0 (0 kept in our garage; vehicle_rewards = credit)",
+    0.3,
+    "garage: [0-9]+ vehicles in our garage, summon (allowed|restricted); earned in co-op [0-9]+"
+   ],
+   [
+    "a",
+    "vehicle Vehiclexv_standard2_archer_hella_player unlocked in our garage: player 1 earned it with us",
+    0.3,
+    "vehicle Vehicle.v_standard2_archer_hella_player unlocked in our garage: player [0-9]+ earned it with us"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "vehicle Vehiclexv_standard2_archer_hella_player unlocked in our garage: player 1 earned it with us",
+    0.3,
+    "vehicle Vehicle.v_standard2_archer_hella_player unlocked in our garage: player [0-9]+ earned it with us"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "garage: Vehiclexv_standard2_archer_hella_player with credited",
+    0.3,
+    "garage: Vehicle.v_standard2_archer_hella_player with .*credited"
+   ]
+  ],
+  "a:garage#2": [
+   [
+    "a",
+    "garage: 1 vehicles in our garage, earned in co-op 1 (0 kept in our garage; vehicle_rewards = credit)",
+    0.3,
+    "garage: [0-9]+ vehicles in our garage, .*earned in co-op [1-9][0-9]* \\(0 kept in our garage; vehicle_rewards = credit\\)"
+   ]
+  ],
+  "a:garage summon#1": [
+   [
+    "a",
+    "[script] garage: summon asked (false), on cooldown false, our car out before true",
+    0.3,
+    "garage: summon asked \\((true|false)\\)"
+   ],
+   [
+    "a",
+    "[script] garage: our <TDBID:99296BFA:29> is here, 41.042274 m from our V",
+    0.3,
+    "garage: our (Vehicle\\.[A-Za-z0-9_]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>) is here"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,549 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ],
+   [
+    "a",
+    "we throw grenade 1 (ItemsxGrenadeFlashRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeFlashRegular\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1 (ItemsxGrenadeFlashRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeFlashRegular\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "throws: player 1's grenade 1 (ItemsxGrenadeFlashRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeFlashRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#2": [
+   [
+    "a",
+    "we throw grenade 1 (ItemsxGrenadeSmokeRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeSmokeRegular\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1 (ItemsxGrenadeSmokeRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeSmokeRegular\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "throws: player 1's grenade 1 (ItemsxGrenadeSmokeRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeSmokeRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "throws: player 1's grenade 1 (ItemsxGrenadeSmokeRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeSmokeRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ],
+  "a:(mark)#3": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#3": [
+   [
+    "a",
+    "we throw grenade 1 (ItemsxGrenadeEMPRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeEMPRegular\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1 (ItemsxGrenadeEMPRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeEMPRegular\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "throws: player 1's grenade 1 (ItemsxGrenadeEMPRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeEMPRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ],
+  "a:(mark)#4": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#4": [
+   [
+    "a",
+    "we throw grenade 1 (ItemsxGrenadeIncendiaryRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeIncendiaryRegular\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1 (ItemsxGrenadeIncendiaryRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeIncendiaryRegular\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "throws: player 1's grenade 1 (ItemsxGrenadeIncendiaryRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeIncendiaryRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "throws: player 1's grenade 1 (ItemsxGrenadeIncendiaryRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeIncendiaryRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ],
+  "a:(mark)#5": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#5": [
+   [
+    "a",
+    "we throw grenade 1 (ItemsxGrenadeBiohazardRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeBiohazardRegular\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1 (ItemsxGrenadeBiohazardRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeBiohazardRegular\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "throws: player 1's grenade 1 (ItemsxGrenadeBiohazardRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeBiohazardRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "throws: player 1's grenade 1 (ItemsxGrenadeBiohazardRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeBiohazardRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ],
+  "a:(mark)#6": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#6": [
+   [
+    "a",
+    "we throw grenade 1 (ItemsxGrenadeReconRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeReconRegular\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1 (ItemsxGrenadeReconRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeReconRegular\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "throws: player 1's grenade 1 (ItemsxGrenadeReconRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeReconRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "peer",
+    "throws: player 1's grenade 1 (ItemsxGrenadeReconRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeReconRegular\\) launched from their puppet"
+   ]
+  ],
+  "a:(mark)#7": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#7": [
+   [
+    "a",
+    "we throw grenade 1 (ItemsxGrenadeCuttingRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeCuttingRegular\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1 (ItemsxGrenadeCuttingRegular)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeCuttingRegular\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "throws: player 1's grenade 1 (ItemsxGrenadeCuttingRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeCuttingRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "throws: player 1's grenade 1 (ItemsxGrenadeCuttingRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeCuttingRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ],
+  "a:(mark)#8": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#8": [
+   [
+    "a",
+    "we throw grenade 1 (ItemsxGrenadeFragSticky)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeFragSticky\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1 (ItemsxGrenadeFragSticky)",
+    0.3,
+    "we throw grenade [0-9]+ \\(Items.GrenadeFragSticky\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "throws: player 1's grenade 1 (ItemsxGrenadeFragSticky) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeFragSticky\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ],
+  "a:throws report#1": [
+   [
+    "a",
+    "throws: ours in flight 0, ; copies here 1, put back on their real path 1; stale throws dropped 0",
+    0.3,
+    "throws: ours in flight 0, .*; copies here [0-9]+, put back on their real path [0-9]+; stale throws dropped 0"
+   ]
+  ]
+ },
+ "answers": {
+  "a:health low": [
+   "100"
+  ]
+ }
+}

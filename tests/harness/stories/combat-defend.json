@@ -1,0 +1,67 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:npc spawn 3#1": [
+   [
+    "a",
+    "[script] npc spawn: 3 gangers ahead",
+    0.3,
+    "npc spawn: 3 gangers"
+   ],
+   [
+    "a",
+    "we parry npc 1xs attack",
+    0.3,
+    "we parry npc [0-9]+.s attack"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "peer",
+    "we parry npc 1xs attack",
+    0.3,
+    "we parry npc [0-9]+.s attack"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] outcomes: player 6 parried 350's attack: it gets the recoil",
+    0.3,
+    "outcomes: player [0-9]+ parried [0-9]+'s attack: it gets the recoil"
+   ],
+   [
+    "a",
+    "we block npc 1xs attack",
+    0.3,
+    "we block npc [0-9]+.s attack"
+   ],
+   [
+    "peer",
+    "we block npc 1xs attack",
+    0.3,
+    "we block npc [0-9]+.s attack"
+   ],
+   [
+    "a",
+    "[script] outcomes: player 6 blocked 349's attack: it gets the recoil",
+    0.3,
+    "outcomes: player [0-9]+ blocked [0-9]+'s attack: it gets the recoil"
+   ]
+  ]
+ },
+ "answers": {}
+}

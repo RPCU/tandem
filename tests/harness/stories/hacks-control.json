@@ -1,0 +1,113 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:npc spawn 2#1": [
+   [
+    "a",
+    "[script] npc spawn: 2 gangers ahead",
+    0.3,
+    "npc spawn: 2 gangers"
+   ],
+   [
+    "a",
+    "upload QuickHackxLocomotionMalfunctionHack on npc 1",
+    0.3,
+    "upload QuickHack.LocomotionMalfunctionHack on npc [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "peer",
+    "upload QuickHackxLocomotionMalfunctionHack on npc 1",
+    0.3,
+    "upload QuickHack.LocomotionMalfunctionHack on npc [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "hacks: player 1 uploads QuickHackxLocomotionMalfunctionHack on npc 1",
+    0.3,
+    "hacks: player [0-9]+ uploads QuickHack.LocomotionMalfunctionHack on npc [0-9]+"
+   ],
+   [
+    "a",
+    "hacks: player 1's upload of QuickHackxLocomotionMalfunctionHack on npc 1 done",
+    0.3,
+    "hacks: player [0-9]+'s upload of QuickHack.LocomotionMalfunctionHack on npc [0-9]+ done"
+   ],
+   [
+    "a",
+    "npcs: 1 gets BaseStatusEffectxLocomotionMalfunction from player 1",
+    0.3,
+    "npcs: [0-9]+ gets BaseStatusEffect.LocomotionMalfunction from player [0-9]+"
+   ]
+  ],
+  "a:npc spawn 2#2": [
+   [
+    "a",
+    "[script] npc spawn: 2 gangers ahead",
+    0.3,
+    "npc spawn: 2 gangers"
+   ],
+   [
+    "a",
+    "upload QuickHackxWeaponMalfunctionHack on npc 1",
+    0.3,
+    "upload QuickHack.WeaponMalfunctionHack on npc [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer join#2": [
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "upload QuickHackxWeaponMalfunctionHack on npc 1",
+    0.3,
+    "upload QuickHack.WeaponMalfunctionHack on npc [0-9]+"
+   ],
+   [
+    "a",
+    "hacks: player 1 uploads QuickHackxWeaponMalfunctionHack on npc 1",
+    0.3,
+    "hacks: player [0-9]+ uploads QuickHack.WeaponMalfunctionHack on npc [0-9]+"
+   ],
+   [
+    "a",
+    "hacks: player 1's upload of QuickHackxWeaponMalfunctionHack on npc 1 done",
+    0.3,
+    "hacks: player [0-9]+'s upload of QuickHack.WeaponMalfunctionHack on npc [0-9]+ done"
+   ],
+   [
+    "a",
+    "npcs: 1 gets BaseStatusEffectxWeaponMalfunction from player 1",
+    0.3,
+    "npcs: [0-9]+ gets BaseStatusEffect.WeaponMalfunction from player [0-9]+"
+   ]
+  ]
+ },
+ "answers": {}
+}

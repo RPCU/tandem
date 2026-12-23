@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo '{"msg":"relay up"}'
+FAKEGAME_IDLE=1 exec -a tandem-relay fgc

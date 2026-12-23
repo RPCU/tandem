@@ -1,0 +1,67 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "copy spawning"
+   ],
+   [
+    "a",
+    "[script] npcs: proxy 309 seated in seat_front_left of player 2164261235's vehicle",
+    0.3,
+    "seated in seat_front_left"
+   ]
+  ],
+  "a:comms tag car#1": [
+   [
+    "a",
+    "comms: tagging a partner's car copy (test)",
+    0.3,
+    "comms: tagging a partner's car copy \\(test\\)"
+   ],
+   [
+    "a",
+    "comms: tagged the car of player 1 for the linked",
+    0.3,
+    "comms: tagged the car of player [0-9]+ for the linked"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "player 1 tagged the car of player 1",
+    0.3,
+    "player 1 tagged the car of player [0-9]+"
+   ],
+   [
+    "peer",
+    "player 1 tagged the car of player 1",
+    0.3,
+    "player 1 tagged the car of player [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ]
+ },
+ "answers": {}
+}

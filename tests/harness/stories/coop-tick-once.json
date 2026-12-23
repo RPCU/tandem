@@ -1,0 +1,25 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27550",
+    0.3,
+    "session: starting as join of"
+   ]
+  ]
+ },
+ "answers": {}
+}

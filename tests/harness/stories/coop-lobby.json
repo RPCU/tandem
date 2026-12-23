@@ -1,0 +1,211 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop set relay 192.0.2.2:27560#1": [
+   [
+    "a",
+    "setting: relay =  (saved to tandemxini)",
+    0.3,
+    "setting: relay = .* \\(saved to tandem.ini\\)"
+   ],
+   [
+    "a",
+    "join code 1 (relay",
+    0.3,
+    "join code [0-9A-Z-]+ \\(relay"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "peer",
+    "join code 1 (relay",
+    0.3,
+    "join code [0-9A-Z-]+ \\(relay"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "relay: lobby list: listed",
+    0.3,
+    "relay: lobby list: listed"
+   ]
+  ],
+  "a:exit menu anyway#1": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop menu lobby#1": [
+   [
+    "a",
+    "[script] coop: main menu page lobby: [Refresh] [Back]",
+    0.3,
+    "coop: main menu page lobby:"
+   ]
+  ],
+  "a:coop lobby#1": [
+   [
+    "a",
+    "[script] coop: lobby: 1 session(s)",
+    0.3,
+    "coop: lobby: 1 session\\(s\\)"
+   ],
+   [
+    "a",
+    "coop: lobby: session Rook 1/4  1: joinable",
+    0.3,
+    "coop: lobby: session Rook 1/4 .* 1: joinable"
+   ]
+  ],
+  "a:coop menu shown#1": [
+   [
+    "a",
+    "coop: main menu shows page lobby as built",
+    0.3,
+    "coop: main menu shows page lobby as built"
+   ]
+  ],
+  "a:coop pick rook#1": [
+   [
+    "a",
+    "coop: main menu: public session of Rook: by its code 1",
+    0.3,
+    "coop: main menu: public session of Rook: by its code 1"
+   ],
+   [
+    "a",
+    "[script] coop: main menu page save: [Create a new V] [Continue] [Load Game] [Back]",
+    0.3,
+    "coop: main menu page save:"
+   ]
+  ],
+  "a:coop pick continue#1": [
+   [
+    "a",
+    "session: starting as join of code J27-06Q",
+    0.3,
+    "session: starting as join of code"
+   ],
+   [
+    "a",
+    "in the session as player 2 (host 1, through the relay)",
+    0.3,
+    "in the session as player [0-9]+"
+   ],
+   [
+    "a",
+    "+ player 1 (",
+    0.3,
+    "\\+ player [0-9]+ \\("
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "+ player 1 (",
+    0.3,
+    "\\+ player [0-9]+ \\("
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop host#1": [
+   [
+    "a",
+    "coop notice: Co-op join code: 1 [Session-Code]",
+    0.3,
+    "coop notice: Co-op join code: [0-9A-Z-]+ \\[Session-Code\\]"
+   ]
+  ],
+  "a:coop set lobby public#1": [
+   [
+    "a",
+    "setting: lobby = public",
+    0.3,
+    "setting: lobby = public"
+   ],
+   [
+    "a",
+    "relay: our session goes on the lobby list",
+    0.3,
+    "relay: our session goes on the lobby list"
+   ],
+   [
+    "a",
+    "relay: lobby list: our session is listed",
+    0.3,
+    "relay: lobby list: our session is listed"
+   ]
+  ],
+  "a:coop set lobby private#1": [
+   [
+    "a",
+    "relay: our session leaves the lobby list",
+    0.3,
+    "relay: our session leaves the lobby list"
+   ],
+   [
+    "a",
+    "relay: lobby list: our session is not listed",
+    0.3,
+    "relay: lobby list: our session is not listed"
+   ]
+  ],
+  "a:coop leave#2": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ]
+ },
+ "answers": {}
+}

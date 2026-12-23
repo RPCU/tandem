@@ -1,0 +1,31 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "poses: player 1: idles on its own graph, a scenexs animation plays on its V",
+    0.3,
+    "poses: player [0-9]+: idles on its own graph, a scene.s animation plays on its V"
+   ],
+   [
+    "a",
+    "[script] poses: player 1: its own body",
+    0.3,
+    "poses: player [0-9]+: its own body"
+   ]
+  ]
+ },
+ "answers": {}
+}

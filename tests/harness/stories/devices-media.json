@@ -1,0 +1,129 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:device near radio#1": [
+   [
+    "a",
+    "devices: nearest radio 1 a at ",
+    0.3,
+    "devices: nearest radio [0-9a-f]+ [A-Za-z]+ at "
+   ]
+  ],
+  "a:device station 1#1": [
+   [
+    "a",
+    "devices: station 1 a at ",
+    0.3,
+    "devices: station 1 [A-Za-z]+ at "
+   ],
+   [
+    "a",
+    "devices: 1 a is now a, a, value 1",
+    0.3,
+    "devices: 1 [A-Za-z]+ is now [a-z]+, [a-z+]+, value 1"
+   ],
+   [
+    "a",
+    "device 1 (0x1): a, a, value 1 by player 1, played",
+    0.3,
+    "device 1 \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]+, value 1 by player 1, played"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): a, a, value 1 by player 1, played",
+    0.3,
+    "device 1 \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]+, value 1 by player 1, played"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:parity 40#1": [
+   [
+    "a",
+    "parity device: 1 a at  value 1x",
+    0.3,
+    "parity device: 1 [A-Za-z]+ at .* value 1([^0-9]|$)"
+   ],
+   [
+    "a",
+    "asked the host for device 1 value 2 (--device-answer)",
+    0.3,
+    "asked the host for device 1 .*value 2 \\(--device-answer\\)"
+   ],
+   [
+    "peer",
+    "asked the host for device 1 value 2 (--device-answer)",
+    0.3,
+    "asked the host for device 1 .*value 2 \\(--device-answer\\)"
+   ],
+   [
+    "a",
+    "devices: player 1 operated 1",
+    0.3,
+    "devices: player [0-9]+ operated 1"
+   ],
+   [
+    "a",
+    "devices: 1 a after player 1's request: a, a, value 2",
+    0.3,
+    "devices: 1 [A-Za-z]+ after player [0-9]+'s request: [a-z]+, [a-z+]+, value 2"
+   ],
+   [
+    "a",
+    "device 1 (0x1): a, a, value 2 by player 2, played",
+    0.3,
+    "device 1 \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]+, value 2 by player [2-9], played"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): a, a, value 2 by player 2, played",
+    0.3,
+    "device 1 \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]+, value 2 by player [2-9], played"
+   ]
+  ],
+  "a:parity 40#2": [
+   [
+    "peer",
+    "parity device: 1 a at  value 2x",
+    0.3,
+    "parity device: 1 [A-Za-z]+ at .* value 2([^0-9]|$)"
+   ],
+   [
+    "a",
+    "parity device: 1 a at  value 2x",
+    0.3,
+    "parity device: 1 [A-Za-z]+ at .* value 2([^0-9]|$)"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,67 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:teleport home#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:travel#1": [
+   [
+    "a",
+    "[script] travel: arrived at Megabuilding H10: Atrium, offered the others to join (offer 1)",
+    0.3,
+    "travel: arrived at .*, offered the others to join"
+   ],
+   [
+    "a",
+    "player 1 offers to join them (offer 1, reason 3, point 0x0, at (-915.0, 1879.5, 36.2))",
+    0.3,
+    "player 1 offers to join them"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 offers to join them",
+    0.3,
+    "player 1 offers to join them"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1: arriving from 1 m away: hidden for the jump",
+    0.3,
+    "player [0-9]+: arriving from [0-9]+ m away: hidden for the jump"
+   ],
+   [
+    "a",
+    "[script] player 2: arriving from 905 m away: hidden for the jump",
+    0.3,
+    "player [0-9]+: arriving from [0-9]+ m away: hidden for the jump"
+   ],
+   [
+    "a",
+    "[script] player 2: arrived, faded in",
+    0.3,
+    "player [0-9]+: arrived, faded in"
+   ]
+  ]
+ },
+ "answers": {}
+}

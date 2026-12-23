@@ -1,0 +1,53 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "[script] marker: player 2 (tandem-peer) on the puppet, slot 'None', registered true",
+    0.3,
+    "marker: player [0-9]+ \\(.*\\) on the puppet, slot .*, registered true"
+   ]
+  ],
+  "a:markers#1": [
+   [
+    "a",
+    "markers: player 1 () on the puppet at ",
+    0.3,
+    "markers: player [0-9]+ \\(.*\\) on the puppet at "
+   ],
+   [
+    "a",
+    "[script] markers: definition Mappins.TandemPlayerMappin: in world true, minimap true, map true, range 0.000000",
+    0.3,
+    "markers: definition .*: in world true, minimap true, map true"
+   ],
+   [
+    "a",
+    "[script] marker: player 2 removed",
+    0.3,
+    "marker: player [0-9]+ removed"
+   ]
+  ],
+  "a:markers#2": [
+   [
+    "a",
+    "markers: none",
+    0.3,
+    "markers: none"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,137 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query device camera state#11": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:device#1": [
+   [
+    "a",
+    "devices: 1 followed, 1 in our world",
+    0.3,
+    "devices: [0-9]+ followed, [1-9][0-9]* in our world"
+   ]
+  ],
+  "a:device near camera#1": [
+   [
+    "a",
+    "devices: nearest camera 1 SurveillanceCameraControllerPS at ",
+    0.3,
+    "devices: nearest camera [0-9a-f]+ SurveillanceCameraControllerPS at "
+   ]
+  ],
+  "a:device on camera#1": [
+   [
+    "a",
+    "devices: on 1 SurveillanceCameraControllerPS at ",
+    0.3,
+    "devices: on [0-9a-f]+ SurveillanceCameraControllerPS at "
+   ],
+   [
+    "a",
+    "device 1 (0x1): on, a, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): on, [a-z+]+, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): on, a, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): on, [a-z+]+, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "devices: on  SurveillanceCameraControllerPS at hacked+friendly",
+    0.3,
+    "devices: on .* SurveillanceCameraControllerPS at .*hacked\\+friendly"
+   ],
+   [
+    "a",
+    "asked the host for device 1 friendly (--device-answer)",
+    0.3,
+    "asked the host for device [0-9a-f]+ .*friendly.* \\(--device-answer\\)"
+   ],
+   [
+    "peer",
+    "asked the host for device 1 friendly (--device-answer)",
+    0.3,
+    "asked the host for device [0-9a-f]+ .*friendly.* \\(--device-answer\\)"
+   ],
+   [
+    "a",
+    "devices: player 3 operated 6a05d86225f1a3b (0x76701d98af612c0c): status 1, flags 0xe1, value -1",
+    0.3,
+    "devices: player [0-9]+ operated [0-9a-f]+"
+   ],
+   [
+    "a",
+    "devices: 1 SurveillanceCameraControllerPS after player 1's request: a, hacked+friendly",
+    0.3,
+    "devices: [0-9a-f]+ SurveillanceCameraControllerPS after player [0-9]+'s request: [a-z]+, [a-z+]*hacked\\+friendly"
+   ]
+  ],
+  "a:test query device camera state#9": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:device off camera#2": [
+   [
+    "a",
+    "[script] devices: 510a1d9b9ee7f3b5 SurveillanceCameraControllerPS is now off, hacked, value -1",
+    0.3,
+    "devices: [0-9a-f]+ SurveillanceCameraControllerPS is now off, "
+   ],
+   [
+    "a",
+    "device 1 (0x1): off, a, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): off, [a-z+]+, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): off, a, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): off, [a-z+]+, value -?[0-9]+ by player 1, played"
+   ]
+  ]
+ },
+ "answers": {
+  "a:device camera state": [
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "off, ",
+   "off, ",
+   "off, "
+  ]
+ }
+}

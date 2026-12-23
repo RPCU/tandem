@@ -1,0 +1,79 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query health#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "npc 1 throws knife 1 (Items.Kurt_Knife_NPC) at player 1",
+    0.3,
+    "npc [0-9]+ throws knife [0-9]+ \\(Items\\.Kurt_Knife_NPC\\) at player [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "npc 1 throws knife 1 (Items.Kurt_Knife_NPC) at player 1",
+    0.3,
+    "npc [0-9]+ throws knife [0-9]+ \\(Items\\.Kurt_Knife_NPC\\) at player [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "our knife 1 sticks",
+    0.3,
+    "our knife [0-9]+ sticks"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (1)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(1\\)"
+   ],
+   [
+    "a",
+    "[script] throws: player 1's throw 1 ended here (1)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(1\\)"
+   ],
+   [
+    "a",
+    "our knife 1 picked up again",
+    0.3,
+    "our knife [0-9]+ picked up again"
+   ],
+   [
+    "peer",
+    "our knife 1 picked up again",
+    0.3,
+    "our knife [0-9]+ picked up again"
+   ],
+   [
+    "a",
+    "throws: player 1's throw 1 ended here (2)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(2\\)"
+   ]
+  ]
+ },
+ "answers": {}
+}

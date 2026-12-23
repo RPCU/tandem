@@ -1,0 +1,89 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ],
+   [
+    "a",
+    "npc 1 hacks player 1 with AIQuickHackxHackRevealPosition",
+    0.3,
+    "npc [0-9]+ hacks player [0-9]+ with AIQuickHack.HackRevealPosition"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "npc 1 hacks player 1 with AIQuickHackxHackRevealPosition",
+    0.3,
+    "npc [0-9]+ hacks player [0-9]+ with AIQuickHack.HackRevealPosition"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hacks: npc 1 hacks our V with AIQuickHackxHackRevealPosition (trace)",
+    0.3,
+    "hacks: npc [0-9]+ (hacks our V with AIQuickHack.HackRevealPosition \\(trace\\)|would trace our V: in combat or already traced)"
+   ],
+   [
+    "a",
+    "[script] hacks: npc 67108868 would trace our V: in combat or already traced",
+    0.3,
+    "hacks: npc [0-9]+ (hacks our V with AIQuickHack.HackRevealPosition \\(trace\\)|would trace our V: in combat or already traced)"
+   ],
+   [
+    "a",
+    "npc 1's hack interrupted (AIQuickHackStatusEffectxHackingInterrupted)",
+    0.3,
+    "npc [0-9]+'s hack interrupted \\(AIQuickHackStatusEffect.HackingInterrupted\\)"
+   ],
+   [
+    "peer",
+    "npc 1's hack interrupted (AIQuickHackStatusEffectxHackingInterrupted)",
+    0.3,
+    "npc [0-9]+'s hack interrupted \\(AIQuickHackStatusEffect.HackingInterrupted\\)"
+   ],
+   [
+    "peer",
+    "hacks: npc 1 has AIQuickHackStatusEffectxHackingInterrupted from player 0: on its proxy",
+    0.3,
+    "hacks: npc [0-9]+ has AIQuickHackStatusEffect.HackingInterrupted from player 0: on its proxy"
+   ],
+   [
+    "a",
+    "[script] hacks: npc 1164 has AIQuickHackStatusEffect.HackingInterrupted from player 0: on its proxy",
+    0.3,
+    "hacks: npc [0-9]+ has AIQuickHackStatusEffect.HackingInterrupted from player 0: on its proxy"
+   ],
+   [
+    "a",
+    "[script] hacks: npc 1164 lost AIQuickHackStatusEffect.HackingInterrupted: off its proxy",
+    0.3,
+    "hacks: npc [0-9]+ lost AIQuickHackStatusEffect.HackingInterrupted: off its proxy"
+   ]
+  ]
+ },
+ "answers": {}
+}

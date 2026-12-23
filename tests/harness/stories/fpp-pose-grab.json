@@ -1,0 +1,43 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "[script] poses: player 4's puppet animates rig 14264052059588999261",
+    0.3,
+    "poses: player [0-9]+.s puppet animates rig [1-9][0-9]*"
+   ],
+   [
+    "a",
+    "poses: player 1xs workspot 5844984721276190742: first person only",
+    0.3,
+    "poses: player [0-9]+.s workspot 5844984721276190742: first person only"
+   ],
+   [
+    "a",
+    "[script] poses: player 2: its own body, its half of a pair with an NPC (the pose stream) (workspot 577967097046806233)",
+    0.3,
+    "poses: player [0-9]+: its own body, its half of a pair with an NPC \\(the pose stream\\)"
+   ]
+  ],
+  "a:poses report#1": [
+   [
+    "a",
+    "poses: player 1: rig 1, workspot 5844984721276190742 (first person only)",
+    0.3,
+    "poses: player [0-9]+: rig [1-9][0-9]*, workspot 5844984721276190742 \\(first person only\\)"
+   ]
+  ]
+ },
+ "answers": {}
+}

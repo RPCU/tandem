@@ -1,0 +1,75 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] coop notice: Co-op session ended: tandem-peer stopped [Session-Ended]",
+    0.3,
+    "coop notice: Co-op session ended"
+   ]
+  ],
+  "a:npc count#1": [
+   [
+    "a",
+    "npcs shared: 0",
+    0.3,
+    "npcs shared: 0"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "joining again",
+    0.3,
+    "joining again"
+   ]
+  ],
+  ":peer host#2": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "[script] coop notice: Joined V's session [Session-JoinedOf]",
+    0.3,
+    "coop notice: Joined"
+   ],
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ]
+  ],
+  "a:npc count#2": [
+   [
+    "a",
+    "[script] npcs shared: 11, own hidden: 0, in the session's record: 3 (3 listed), ours 8, proxies 3",
+    0.3,
+    "npcs shared: [1-9][0-9]*, own hidden: [0-9]+, in the session's record: [1-9]"
+   ]
+  ]
+ },
+ "answers": {}
+}

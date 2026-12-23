@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# go build … -o FILE …: the program is the fake one of that name.
+while [ $# -gt 0 ]; do
+  if [ "$1" = -o ]; then
+    out=$2
+    case $out in ../*) out=$FAKEGAME_ROOT/tree/${out#../} ;; esac
+    mkdir -p "$(dirname "$out")" && cp "$FAKEGAME_ROOT/bin/$(basename "$out")" "$out"
+    exit
+  fi
+  shift
+done

@@ -1,0 +1,115 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:god on#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  "a:npc spawn 1 Character.rcr_sixthstreet_hooligan_melee1_knife_wa#1": [
+   [
+    "a",
+    "[script] npc spawn: 1 gangers ahead",
+    0.3,
+    "npc spawn: 1 gangers ahead"
+   ]
+  ],
+  "a:test follower#1": [
+   [
+    "a",
+    "test follower: npc 1 (Character.rcr_sixthstreet_hooligan_melee1_knife_wa) follows our V (its follower role set)",
+    0.3,
+    "test follower: npc [0-9]+ \\(Character\\.rcr_sixthstreet_hooligan_melee1_knife_wa\\) follows our V \\(its follower role set\\)"
+   ]
+  ],
+  "a:test follower report#1": [
+   [
+    "a",
+    "test follower: npc 1 (Character.rcr_sixthstreet_hooligan_melee1_knife_wa) companion true, to our V friendly, to player 1's puppet friendly, combat target none",
+    0.3,
+    "test follower: npc [0-9]+ \\(Character\\.rcr_sixthstreet_hooligan_melee1_knife_wa\\) companion true, to our V friendly, to player [0-9]+'s puppet (friendly|neutral), combat target none"
+   ]
+  ],
+  "a:npc hostile puppets#1": [
+   [
+    "a",
+    "[script] npc hostile: Character.kab_tyger_claws_biker1_ranged1_saratoga_ma spawning (true)",
+    0.3,
+    "npc hostile: .* spawning \\(true\\)"
+   ],
+   [
+    "a",
+    "[script] npc hostile: now hostile (attitude groups: npc hostile, V player, player 6 tandem_player_1)",
+    0.3,
+    "npc hostile: now hostile"
+   ]
+  ],
+  "a:test follower foe#1": [
+   [
+    "a",
+    "test follower: 1 follower(s) hostile to 1 other test NPC(s)",
+    0.3,
+    "test follower: 1 follower\\(s\\) hostile to 1 other test NPC\\(s\\)"
+   ],
+   [
+    "a",
+    "hit npc 1 (poise)",
+    0.3,
+    "hit npc [0-9]+ \\(poise\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hit npc 1 (poise)",
+    0.3,
+    "hit npc [0-9]+ \\(poise\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "reactions: companion 1 takes on 1, who fights player 1xs V",
+    0.3,
+    "reactions: companion [0-9]+ takes on [0-9]+, who fights player [0-9]+.s V"
+   ],
+   [
+    "a",
+    "reactions: companion 1 takes on 1, who fights player 1xs V",
+    0.3,
+    "reactions: companion [0-9]+ takes on [0-9]+, who fights player [0-9]+.s V"
+   ]
+  ],
+  "a:test follower report#2": [
+   [
+    "a",
+    "test follower: npc 1 (Character.rcr_sixthstreet_hooligan_melee1_knife_wa) companion true, to our V friendly, to player 1's puppet friendly, combat target npc 1 (Character.kab_tyger_claws_biker1_ranged1_saratoga_ma)",
+    0.3,
+    "test follower: npc [0-9]+ \\(Character\\.rcr_sixthstreet_hooligan_melee1_knife_wa\\) companion true, to our V friendly, to player [0-9]+'s puppet (friendly|neutral), combat target npc [0-9]+ \\(Character\\.kab_tyger_claws_biker1_ranged1_saratoga_ma\\)"
+   ]
+  ]
+ },
+ "answers": {}
+}

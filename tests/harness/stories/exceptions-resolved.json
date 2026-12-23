@@ -1,0 +1,17 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:(mark)#1": [
+   [
+    "a",
+    "exceptions: 68 paths and 0 records asked of this game, 0 stale",
+    0.3,
+    "exceptions: [0-9]+ paths and [0-9]+ records asked of this game, 0 stale"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,75 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:story hub#1": [
+   [
+    "a",
+    "choice: our hub 4242 sent (2 options)",
+    0.3,
+    "choice: our hub 4242 sent \\(2 options\\)"
+   ],
+   [
+    "a",
+    "hub: 4242 'Test' with 2 options",
+    0.3,
+    "hub: 4242 'Test' with 2 options"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hub: 4242 'Test' with 2 options",
+    0.3,
+    "hub: 4242 'Test' with 2 options"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hover option 1 of hub 4242",
+    0.3,
+    "hover option 1 of hub 4242"
+   ],
+   [
+    "a",
+    "choice: marks on hub 4242: tandem-peer on 1",
+    0.3,
+    "choice: marks on hub 4242: tandem-peer on 1"
+   ]
+  ],
+  "a:story hub close#1": [
+   [
+    "a",
+    "[script] choice: our hub closed",
+    0.3,
+    "choice: our hub closed"
+   ],
+   [
+    "a",
+    "[script] choice: marks cleared",
+    0.3,
+    "choice: marks cleared"
+   ]
+  ]
+ },
+ "answers": {}
+}

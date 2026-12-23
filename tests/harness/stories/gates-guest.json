@@ -1,0 +1,75 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "[script] gates: ours now: Watson lockdown lifted, Dogtown shut, in Watson true, in Dogtown false",
+    0.3,
+    "gates: ours now: Watson lockdown (lifted|on), Dogtown (open|shut)"
+   ],
+   [
+    "a",
+    "[script] gates: companion-1 says Watson lockdown lifted, Dogtown open, in Watson false, in Dogtown false",
+    0.3,
+    "gates: .* says Watson lockdown lifted, Dogtown open"
+   ],
+   [
+    "a",
+    "[script] gates: with Alan: the same gates open",
+    0.3,
+    "gates: with .*: (the same gates open|behind the host.s story:.*)"
+   ],
+   [
+    "a",
+    "story gates: player 1 flags 1",
+    0.3,
+    "story gates: player [0-9]+ flags [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "story gates: player 1 flags 1",
+    0.3,
+    "story gates: player [0-9]+ flags [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  "a:story gates#1": [
+   [
+    "peer",
+    "story: gates ours Watson lockdown",
+    0.3,
+    "story: gates ours Watson lockdown"
+   ],
+   [
+    "a",
+    "story: gates ours Watson lockdown",
+    0.3,
+    "story: gates ours Watson lockdown"
+   ]
+  ]
+ },
+ "answers": {}
+}

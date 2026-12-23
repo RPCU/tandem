@@ -214,6 +214,12 @@ tasks:
       # (the regression sweep's skip: each scenario's inputs, computed)
       - python3 tools/scenario-inputs.py smoke front >/dev/null
 
+  harness:check:
+    desc: "Every scenario on the fake game (tests/harness): it passes on a healthy one, fails on a silent one (NAME…: one scenario, every mutation)"
+    cmds:
+      - |
+        {{if .CLI_ARGS}}python3 tests/harness/mutate.py {{.CLI_ARGS}}{{else}}python3 tests/harness/check.py{{end}}
+
   degraded:check:
     desc: "No silent fallback: every degradation id used is in the catalogue, with its texts (English + French) and its doc row"
     cmds:

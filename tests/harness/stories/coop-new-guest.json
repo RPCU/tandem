@@ -1,0 +1,211 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:exit menu#1": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "[script] coop: main menu page save: [Create a new V] [Continue] [Load Game] [Back]",
+    0.3,
+    "coop: main menu page save:.*Create a new V"
+   ]
+  ],
+  "a:coop pick create a new v#1": [
+   [
+    "a",
+    "session: the join arrives beside the host",
+    0.3,
+    "session: the join arrives beside the host"
+   ],
+   [
+    "a",
+    "[script] coop: main menu: a new game, the session (role 2) starts as its world loads",
+    0.3,
+    "coop: main menu: a new game, the session \\(role 2\\) starts as its world loads"
+   ],
+   [
+    "a",
+    "newv: page start ready",
+    0.3,
+    "newv: page start ready"
+   ]
+  ],
+  "a:coop newv next #1": [
+   [
+    "a",
+    "newv: start: ",
+    0.3,
+    "newv: start: "
+   ],
+   [
+    "a",
+    "newv: page difficulty ready",
+    0.3,
+    "newv: page difficulty ready"
+   ]
+  ],
+  "a:coop newv next normal#1": [
+   [
+    "a",
+    "newv: difficulty: ",
+    0.3,
+    "newv: difficulty: "
+   ],
+   [
+    "a",
+    "newv: page lifepath ready",
+    0.3,
+    "newv: page lifepath ready"
+   ]
+  ],
+  "a:coop newv next nomad#1": [
+   [
+    "a",
+    "newv: lifepath: ",
+    0.3,
+    "newv: lifepath: "
+   ],
+   [
+    "a",
+    "newv: page body ready",
+    0.3,
+    "newv: page body ready"
+   ]
+  ],
+  "a:coop newv next male#1": [
+   [
+    "a",
+    "newv: body: ",
+    0.3,
+    "newv: body: "
+   ],
+   [
+    "a",
+    "newv: page appearance ready",
+    0.3,
+    "newv: page appearance ready"
+   ]
+  ],
+  "a:coop newv next #2": [
+   [
+    "a",
+    "newv: appearance: ",
+    0.3,
+    "newv: appearance: "
+   ],
+   [
+    "a",
+    "newv: page attributes ready",
+    0.3,
+    "newv: page attributes ready"
+   ]
+  ],
+  "a:coop newv next #3": [
+   [
+    "a",
+    "newv: attributes: ",
+    0.3,
+    "newv: attributes: "
+   ],
+   [
+    "a",
+    "newv: page summary ready",
+    0.3,
+    "newv: page summary ready"
+   ]
+  ],
+  "a:coop newv next #4": [
+   [
+    "a",
+    "newv: summary: ",
+    0.3,
+    "newv: summary: "
+   ],
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27550",
+    0.3,
+    "session: starting as join of"
+   ],
+   [
+    "a",
+    "quest: a new V joins: its opening plays first",
+    0.3,
+    "quest: a new V joins: its opening plays first"
+   ],
+   [
+    "a",
+    "coop notice:  [Session-OpeningFirst]",
+    0.3,
+    "coop notice: .* \\[Session-OpeningFirst\\]"
+   ],
+   [
+    "a",
+    "quest: the new Vxs opening holds our V (tier 1)",
+    0.3,
+    "quest: the new V.s opening holds our V \\(tier [0-9]\\)"
+   ],
+   [
+    "a",
+    "quest: the new Vxs opening: ",
+    0.3,
+    "quest: the new V.s opening: |quest: the new V.s opening holds our V past 10 min"
+   ],
+   [
+    "a",
+    "quest: the new Vxs opening: it let our V go in 1 s: own quests held (frozen)",
+    0.3,
+    "quest: the new V.s opening: it let our V go in [0-9]+ s: own quests held \\(frozen\\)"
+   ],
+   [
+    "a",
+    "[script] story: joining the host's story",
+    0.3,
+    "story: joining the host.s story"
+   ],
+   [
+    "a",
+    "[script] arrival: joining tandem-peer behind the fast travel's loading screen (300 m)",
+    0.3,
+    "arrival: joining tandem-peer behind the fast travel.s loading screen|arrival: beside tandem-peer already|arrival: given up"
+   ],
+   [
+    "a",
+    "[script] coop notice: Joined tandem-peer's session [Session-JoinedOf]",
+    0.3,
+    "coop notice: Joined tandem-peer.s session \\[Session-JoinedOf\\]"
+   ],
+   [
+    "a",
+    "campaign: our V noted for 192.0.2.7:27550 (playthrough 6af7457fbbc2a37b)",
+    0.3,
+    "campaign: our V noted for [0-9.]+:[0-9]+"
+   ]
+  ]
+ },
+ "answers": {}
+}

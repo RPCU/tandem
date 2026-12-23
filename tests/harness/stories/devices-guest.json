@@ -1,0 +1,101 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:device goto door#1": [
+   [
+    "a",
+    "[script] devices: at door 551a9a360dbd17cb DoorControllerPS: (-1389.765381, 1271.041626, 123.069550), on, invulnerable, value -1",
+    0.3,
+    "devices: at door [0-9a-f]+ [A-Za-z]+: "
+   ]
+  ],
+  "a:device close door#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "[script] devices: following 250 around us (guest)",
+    0.3,
+    "devices: following [0-9]+ around us \\(guest\\)"
+   ]
+  ],
+  "a:device#1": [
+   [
+    "a",
+    "devices: 1 followed, 1 in our world",
+    0.3,
+    "devices: [0-9]+ followed, [1-9][0-9]* in our world"
+   ]
+  ],
+  "a:device open door#1": [
+   [
+    "a",
+    "[script] devices: 4b21e0f6637c8ead DoorControllerPS changed here (on, open+exposed, value -1): asked of the host",
+    0.3,
+    "devices: [0-9a-f]+ [A-Za-z]+ changed here \\([a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+\\): asked of the host"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "device 1 (0x1): a, open, value 1 operated by player 1: taken as said",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+ operated by player [0-9]+: taken as said"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): a, open, value 1 operated by player 1: taken as said",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+ operated by player [0-9]+: taken as said"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "our device 1  (--device-answer)",
+    0.3,
+    "our device [0-9a-f]+ .* \\(--device-answer\\)"
+   ],
+   [
+    "a",
+    "[script] devices: e65a992145d39a3b DoorControllerPS by player 1: on, exposed, value -1, played (ours: on, open+exposed, value -1)",
+    0.3,
+    "devices: [0-9a-f]+ [A-Za-z]+ by player 1: [a-z]+, [a-z+]+, value -?[0-9]+, played"
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "devices: session over, 1 followed, 1 put back as our own save had them",
+    0.3,
+    "devices: session over, [0-9]+ followed, [1-9][0-9]* put back as our own save had them"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27550",
+    0.3,
+    "session: starting as join of"
+   ]
+  ]
+ },
+ "answers": {}
+}

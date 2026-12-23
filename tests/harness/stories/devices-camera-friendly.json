@@ -1,0 +1,198 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:device near camera#1": [
+   [
+    "a",
+    "devices: nearest camera 1 SurveillanceCameraControllerPS at ",
+    0.3,
+    "devices: nearest camera [0-9a-f]+ SurveillanceCameraControllerPS at "
+   ]
+  ],
+  "a:device on camera#1": [
+   [
+    "a",
+    "devices: on 1 SurveillanceCameraControllerPS at ",
+    0.3,
+    "devices: on [0-9a-f]+ SurveillanceCameraControllerPS at "
+   ]
+  ],
+  "a:test query device 1 state#1": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#2": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#3": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#4": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#5": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#6": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#7": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#8": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:test query device 1 state#9": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#10": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#11": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:test query device 1 state#12": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "devices: player 1 operated 1",
+    0.3,
+    "devices: player [0-9]+ operated 1"
+   ],
+   [
+    "a",
+    "devices: 1 SurveillanceCameraControllerPS turned for every V here: ",
+    0.3,
+    "devices: 1 SurveillanceCameraControllerPS turned for every V here: "
+   ],
+   [
+    "a",
+    "devices: 1 SurveillanceCameraControllerPS marked: hacked by player 1, registered true",
+    0.3,
+    "devices: 1 SurveillanceCameraControllerPS marked: hacked by player [0-9]+, registered true"
+   ]
+  ],
+  "a:test query device camera target#1": [
+   [
+    "a",
+    "none",
+    0.3,
+    "^(none|other)$"
+   ]
+  ],
+  "a:test query device camera mark#1": [
+   [
+    "a",
+    "devices: 1 SurveillanceCameraControllerPS back to its own attitude for every V here",
+    0.3,
+    "devices: 1 SurveillanceCameraControllerPS back to its own attitude for every V here"
+   ],
+   [
+    "a",
+    "devices: 1 SurveillanceCameraControllerPS unmarked (player 1's hack)",
+    0.3,
+    "devices: 1 SurveillanceCameraControllerPS unmarked \\(player [0-9]+'s hack\\)"
+   ]
+  ]
+ },
+ "answers": {
+  "a:device 1 state": [
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "on, ",
+   "on, ",
+   "0",
+   "0",
+   "on, "
+  ],
+  "a:device camera alarm": [
+   "COMBAT"
+  ],
+  "a:device camera attitude": [
+   "friendly",
+   "other"
+  ],
+  "a:device camera target": [
+   "none"
+  ],
+  "a:device camera mark": [
+   "1",
+   "0"
+  ]
+ }
+}

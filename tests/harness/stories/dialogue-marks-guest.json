@@ -1,0 +1,73 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "[script] choice: hub shown (2 options)",
+    0.3,
+    "choice: hub shown \\(2 options\\)"
+   ],
+   [
+    "a",
+    "story step: hub 501 ",
+    0.3,
+    "story step: hub 501 "
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "story step: hub 501 ",
+    0.3,
+    "story step: hub 501 "
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "choice: marks on hub 7700501: tandem-peer on 1",
+    0.3,
+    "choice: marks on hub 7700501: tandem-peer on 1"
+   ],
+   [
+    "a",
+    "choice: marks on hub 7700501: tandem-peer on 0",
+    0.3,
+    "choice: marks on hub 7700501: tandem-peer on 0"
+   ],
+   [
+    "a",
+    "[script] choice: hub closed",
+    0.3,
+    "choice: hub closed"
+   ],
+   [
+    "a",
+    "[script] choice: marks cleared",
+    0.3,
+    "choice: marks cleared"
+   ]
+  ]
+ },
+ "answers": {}
+}

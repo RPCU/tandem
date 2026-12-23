@@ -1,0 +1,327 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "puppet 65539: clips walk 2.90 s, jog -1.00 s, sprint 1.73 s",
+    0.3,
+    "puppet 6[0-9]{4}: clips walk"
+   ]
+  ],
+  "a:test arms Items.MantisBlades#1": [
+   [
+    "a",
+    "[script] test arms: Items.MantisBlades (Cyb_MantisBlades) installed and drawn",
+    0.3,
+    "test arms: Items.MantisBlades \\(Cyb_MantisBlades\\) installed and drawn"
+   ]
+  ],
+  "a:test arms report#1": [
+   [
+    "a",
+    "[script] test arms: installed Items.MantisBlades, held Items.MantisBlades (Cyb_MantisBlades), melee 2",
+    0.3,
+    "test arms: installed Items.MantisBlades, held Items.MantisBlades \\(Cyb_MantisBlades\\)"
+   ],
+   [
+    "a",
+    "player 1 holds 0x111111 / 0x0",
+    0.3,
+    "player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 holds 0x111111 / 0x0",
+    0.3,
+    "player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":pilot arms.pilot#1": [
+   [
+    "a",
+    "[script] combat: hit on proxy 2141 for 9.523600, for the host (skill XP for 19.853241% of its health queued)",
+    0.3,
+    "combat: hit on proxy [0-9]+ for [0-9.]+, for the host"
+   ],
+   [
+    "a",
+    "[script] outcomes: strike on proxy 2141: 9.523600 health, 0.000000 poise, flags 0, zone 255, part -1, attack Attacks.VehicleImpact",
+    0.3,
+    "outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack ([A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z0-9_.]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>)"
+   ],
+   [
+    "a",
+    "npc 1 struck by player 1: 1 health, 1 poise, flags 0x4, zone 1, part 1, type 7, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "peer",
+    "npc 1 struck by player 1: 1 health, 1 poise, flags 0x4, zone 1, part 1, type 7, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "peer",
+    "npc 1 struck by player 1: , type 12, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: .*, type 12, attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "peer",
+    "combat: status effect a.1 on proxy 1 sent to its owner",
+    0.3,
+    "combat: status effect ([A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z0-9_.]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>) on proxy [0-9]+ sent to its owner"
+   ],
+   [
+    "peer",
+    "combat: a proxy's own hit's status effects dropped: on our V",
+    0.3,
+    "combat: a proxy's own hit's status effects dropped: on our V"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "peer",
+    "session ended",
+    0.3,
+    "session ended"
+   ]
+  ],
+  "a:(mark)#3": [
+   [
+    "a",
+    "joining again",
+    0.3,
+    "joining again"
+   ]
+  ],
+  ":peer host#2": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "puppet 65539: clips walk 2.90 s, jog -1.00 s, sprint 1.73 s",
+    0.3,
+    "puppet 6[0-9]{4}: clips walk"
+   ]
+  ],
+  "a:test arms Items.StrongArms#1": [
+   [
+    "a",
+    "[script] test arms: Items.StrongArms (Cyb_StrongArms) installed and drawn",
+    0.3,
+    "test arms: Items.StrongArms \\(Cyb_StrongArms\\) installed and drawn"
+   ]
+  ],
+  "a:test arms report#2": [
+   [
+    "a",
+    "[script] test arms: installed Items.StrongArms, held Items.StrongArms (Cyb_StrongArms), melee 2",
+    0.3,
+    "test arms: installed Items.StrongArms, held Items.StrongArms \\(Cyb_StrongArms\\)"
+   ],
+   [
+    "a",
+    "player 1 holds 0x111111 / 0x0",
+    0.3,
+    "player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 holds 0x111111 / 0x0",
+    0.3,
+    "player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":pilot arms.pilot#2": [
+   [
+    "peer",
+    "combat: hit on proxy 1 for 1, for the host",
+    0.3,
+    "combat: hit on proxy [0-9]+ for [0-9.]+, for the host"
+   ],
+   [
+    "a",
+    "[script] combat: hit on proxy 2141 for 9.523600, for the host (skill XP for 19.853241% of its health queued)",
+    0.3,
+    "combat: hit on proxy [0-9]+ for [0-9.]+, for the host"
+   ],
+   [
+    "a",
+    "[script] outcomes: strike on proxy 2141: 9.523600 health, 0.000000 poise, flags 0, zone 255, part -1, attack Attacks.VehicleImpact",
+    0.3,
+    "outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack ([A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z0-9_.]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>)"
+   ],
+   [
+    "a",
+    "npc 1 struck by player 1: 1 health, 1 poise, flags 0x4, zone 1, part 1, type 7, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "peer",
+    "npc 1 struck by player 1: 1 health, 1 poise, flags 0x4, zone 1, part 1, type 7, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "peer",
+    "npc 1 struck by player 1: , type 12, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: .*, type 12, attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "peer",
+    "combat: status effect a.1 on proxy 1 sent to its owner",
+    0.3,
+    "combat: status effect ([A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z0-9_.]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>) on proxy [0-9]+ sent to its owner"
+   ],
+   [
+    "peer",
+    "combat: a proxy's own hit's status effects dropped: on our V",
+    0.3,
+    "combat: a proxy's own hit's status effects dropped: on our V"
+   ]
+  ],
+  "a:(mark)#6": [
+   [
+    "a",
+    "joining again",
+    0.3,
+    "joining again"
+   ]
+  ],
+  ":peer host#3": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "puppet 65539: clips walk 2.90 s, jog -1.00 s, sprint 1.73 s",
+    0.3,
+    "puppet 6[0-9]{4}: clips walk"
+   ]
+  ],
+  "a:test arms Items.NanoWires#1": [
+   [
+    "a",
+    "[script] test arms: Items.NanoWires (Cyb_NanoWires) installed and drawn",
+    0.3,
+    "test arms: Items.NanoWires \\(Cyb_NanoWires\\) installed and drawn"
+   ]
+  ],
+  "a:test arms report#3": [
+   [
+    "a",
+    "[script] test arms: installed Items.NanoWires, held Items.NanoWires (Cyb_NanoWires), melee 2",
+    0.3,
+    "test arms: installed Items.NanoWires, held Items.NanoWires \\(Cyb_NanoWires\\)"
+   ],
+   [
+    "a",
+    "player 1 holds 0x111111 / 0x0",
+    0.3,
+    "player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 holds 0x111111 / 0x0",
+    0.3,
+    "player [0-9]+ holds 0x[0-9a-f]{6,} / 0x0"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":pilot arms.pilot#3": [
+   [
+    "a",
+    "[script] combat: hit on proxy 2141 for 9.523600, for the host (skill XP for 19.853241% of its health queued)",
+    0.3,
+    "combat: hit on proxy [0-9]+ for [0-9.]+, for the host"
+   ],
+   [
+    "a",
+    "[script] outcomes: strike on proxy 2141: 9.523600 health, 0.000000 poise, flags 0, zone 255, part -1, attack Attacks.VehicleImpact",
+    0.3,
+    "outcomes: strike on proxy [0-9]+: [0-9.]+ health, [0-9.]+ poise, flags [0-9]+, zone [0-9]+, part -?[0-9]+, attack ([A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z0-9_.]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>)"
+   ],
+   [
+    "a",
+    "npc 1 struck by player 1: 1 health, 1 poise, flags 0x4, zone 1, part 1, type 7, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "peer",
+    "npc 1 struck by player 1: 1 health, 1 poise, flags 0x4, zone 1, part 1, type 7, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: [1-9][0-9]* health, [0-9]+ poise, flags 0x[0-9a-f]*[4-7c-f], zone [0-9]+, part -?[0-9]+, type (7|12), attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "peer",
+    "npc 1 struck by player 1: , type 12, attack 0x111111",
+    0.3,
+    "npc [0-9]+ struck by player [0-9]+: .*, type 12, attack 0x[0-9a-f]{6,}"
+   ],
+   [
+    "a",
+    "[script] combat: status effect BaseStatusEffect.ForceKill on proxy 2 sent to its owner",
+    0.3,
+    "combat: status effect ([A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z0-9_.]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>) on proxy [0-9]+ sent to its owner"
+   ],
+   [
+    "a",
+    "combat: a proxy's own hit's status effects dropped: on our V",
+    0.3,
+    "combat: a proxy's own hit's status effects dropped: on our V"
+   ]
+  ]
+ },
+ "answers": {}
+}

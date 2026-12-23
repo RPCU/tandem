@@ -1,0 +1,81 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ],
+   [
+    "a",
+    "npc 1 at rest: its pose sent",
+    0.3,
+    "npc [0-9]+ at rest: its pose sent"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "npc 1 at rest: its pose sent",
+    0.3,
+    "npc [0-9]+ at rest: its pose sent"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] corpse: proxy 3 laid as its owner's body (its ragdoll's bodies set, at rest) after 0 s (the first body)",
+    0.3,
+    "corpse: proxy [0-9]+ laid as its owner.s body"
+   ],
+   [
+    "a",
+    "[script] corpse: proxy 1148 lies as its owner's: its bodies within 0.82 m of the owner's (the first body)",
+    0.3,
+    "corpse: proxy [0-9]+ lies as its owner.s: its bodies within [0-9.]+ m"
+   ],
+   [
+    "a",
+    "[script] corpse: proxy 136 bleeds under its laid body at (-944.24 1840.01 36.15), 6.0 s after its death (the first pool)",
+    0.3,
+    "corpse: proxy [0-9]+ bleeds under its laid body"
+   ]
+  ],
+  "a:test query corpses#1": [
+   [
+    "a",
+    "corpse: sent 0 (our NPCsx bodies), laid 1 (copies, 1 pools",
+    0.3,
+    "corpse: sent 0 \\(our NPCs. bodies\\), laid [1-9][0-9]* \\(copies.*, [1-9][0-9]* pools"
+   ],
+   [
+    "a",
+    "[script] corpse: proxy 10 now 0.08 m from its owner's body (laid 2 times)",
+    0.3,
+    "corpse: proxy [0-9]+ (now|last read) [0-9]+\\.[0-9]+ m from its owner.s body"
+   ]
+  ]
+ },
+ "answers": {}
+}

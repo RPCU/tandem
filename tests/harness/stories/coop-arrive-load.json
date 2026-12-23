@@ -1,0 +1,91 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:exit menu#1": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "[script] coop: main menu page save: [Create a new V] [Continue] [Load Game] [Back]",
+    0.3,
+    "coop: main menu page save:.*Create a new V.*Continue"
+   ]
+  ],
+  "a:coop pick continue#1": [
+   [
+    "a",
+    "session: the join arrives beside the host",
+    0.3,
+    "session: the join arrives beside the host"
+   ],
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27450",
+    0.3,
+    "session: starting as join of"
+   ],
+   [
+    "a",
+    "[script] quest: own quests held from the load, until the host's welcome (a join of the co-op menu)",
+    0.3,
+    "quest: own quests held from the load"
+   ],
+   [
+    "a",
+    "[script] arrival: joining tandem-peer behind the fast travel's loading screen (300 m)",
+    0.3,
+    "arrival: joining tandem-peer behind the fast travel.s loading screen"
+   ],
+   [
+    "a",
+    "[script] travel: screen restored (the loading screen ended)",
+    0.3,
+    "travel: screen restored"
+   ],
+   [
+    "a",
+    "[script] coop notice: Joined tandem-peer's session [Session-JoinedOf]",
+    0.3,
+    "coop notice: Joined tandem-peer.s session \\[Session-JoinedOf\\]"
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ],
+   [
+    "a",
+    "quest: own quests resumed (4 held signals given back)",
+    0.3,
+    "quest: own quests resumed"
+   ]
+  ]
+ },
+ "answers": {}
+}

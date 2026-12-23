@@ -1,0 +1,125 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop set nameplates near#1": [
+   [
+    "a",
+    "setting: nameplates = near",
+    0.3,
+    "setting: nameplates = near"
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "comms: link with Panam: 1 -> 3",
+    0.3,
+    "comms: link with Panam: [0-9] -> 3"
+   ],
+   [
+    "a",
+    "hud: player 1 \"Panam\" health 1 % status up, 1 m, in view, nameplate on, linked: in the party list",
+    0.3,
+    "hud: player [0-9]+ \"Panam\" health [0-9]+ % status up, [0-9]+ m, in view, nameplate on, linked: in the party list"
+   ],
+   [
+    "a",
+    "hud: player 1 \"Panam\" health 75 % linked: in the party list",
+    0.3,
+    "hud: player [0-9]+ \"Panam\" health (75|50|25) % .*linked: in the party list"
+   ],
+   [
+    "a",
+    "broke every link",
+    0.3,
+    "broke every link"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "broke every link",
+    0.3,
+    "broke every link"
+   ],
+   [
+    "a",
+    "comms: link with Panam: 3 -> 1",
+    0.3,
+    "comms: link with Panam: 3 -> [0-2]"
+   ],
+   [
+    "a",
+    "hud: player 1 \"Panam\" nameplate on, not linked: no entry",
+    0.3,
+    "hud: player [0-9]+ \"Panam\" .*nameplate (on|off), not linked: no entry"
+   ]
+  ],
+  "a:coop set nameplates always#1": [
+   [
+    "a",
+    "setting: nameplates = always",
+    0.3,
+    "setting: nameplates = always"
+   ]
+  ],
+  "a:presence report#1": [
+   [
+    "a",
+    "hud: party shown, 1 entries, widget built, at 1 1, nameplates always",
+    0.3,
+    "hud: party shown, 1 entries, widget built, at [0-9.]+ [0-9.]+, nameplates always"
+   ],
+   [
+    "a",
+    "vanishing (--vanish-at)",
+    0.3,
+    "vanishing \\(--vanish-at\\)"
+   ],
+   [
+    "peer",
+    "vanishing (--vanish-at)",
+    0.3,
+    "vanishing \\(--vanish-at\\)"
+   ],
+   [
+    "peer",
+    "hud: player 1xs entry removed",
+    0.3,
+    "hud: player [0-9]+.s entry removed"
+   ],
+   [
+    "a",
+    "[script] hud: player 2's entry removed",
+    0.3,
+    "hud: player [0-9]+.s entry removed"
+   ],
+   [
+    "a",
+    "[script] marker: player 2 removed",
+    0.3,
+    "marker: player [0-9]+ removed"
+   ]
+  ]
+ },
+ "answers": {}
+}

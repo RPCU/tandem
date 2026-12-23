@@ -1,0 +1,89 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:device#1": [
+   [
+    "a",
+    "devices: 1 followed, 1 in our world",
+    0.3,
+    "devices: [0-9]+ followed, [1-9][0-9]* in our world"
+   ]
+  ],
+  "a:device goto lift#1": [
+   [
+    "a",
+    "[script] devices: at lift 1ef0eebc9564bd9 LiftControllerPS: (-1425.931152, 1966.249878, 27.309998), on, invulnerable, value 0",
+    0.3,
+    "devices: at lift [0-9a-f]+ LiftControllerPS: "
+   ]
+  ],
+  "a:device floor other#1": [
+   [
+    "a",
+    "[script] devices: floor 1ef0eebc9564bd9 LiftControllerPS at 48.337776 m: to on, invulnerable, value 1",
+    0.3,
+    "devices: floor [0-9a-f]+ LiftControllerPS at "
+   ],
+   [
+    "a",
+    "[script] devices: 1ef0eebc9564bd9 LiftControllerPS is now on, invulnerable, value 1",
+    0.3,
+    "devices: [0-9a-f]+ LiftControllerPS is now on, [a-z+]+, value [0-9]+"
+   ],
+   [
+    "a",
+    "device 1 (0x1): on, a, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): on, [a-z+]+, value [0-9]+ by player 1, played"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): on, a, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): on, [a-z+]+, value [0-9]+ by player 1, played"
+   ],
+   [
+    "peer",
+    "asked the host for device 1  value 0 (--device-answer)",
+    0.3,
+    "asked the host for device [0-9a-f]+ .* value 0 \\(--device-answer\\)"
+   ],
+   [
+    "a",
+    "devices: player 2 operated e65a992145d39a3b (0x76701d98af612c0c): status 1, flags 0x80, value -1",
+    0.3,
+    "devices: player [0-9]+ operated [0-9a-f]+"
+   ],
+   [
+    "a",
+    "[script] devices: 1ef0eebc9564bd9 LiftControllerPS is now on, invulnerable, value 0",
+    0.3,
+    "devices: [0-9a-f]+ LiftControllerPS is now on, [a-z+]+, value 0"
+   ]
+  ]
+ },
+ "answers": {}
+}

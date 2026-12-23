@@ -1,0 +1,117 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "[script] activities: interaction begins (scene 0, apartment false, tier 2, in a workspot false, clothes 4)",
+    0.3,
+    "activities: interaction begins \\(scene [0-9]+"
+   ],
+   [
+    "a",
+    "activities: our clock jumped 1 -> 1 s (: a bed)",
+    0.3,
+    "activities: our clock jumped [0-9]+ -> [0-9]+ s \\(.*: a bed\\)"
+   ],
+   [
+    "a",
+    "activities: asked to skip 1 -> 1 s (reason 1)",
+    0.3,
+    "activities: asked to skip [0-9]+ -> [0-9]+ s \\(reason 1\\)"
+   ],
+   [
+    "a",
+    "player 1 asks to skip 1 h (request 1, reason 1)",
+    0.3,
+    "player 1 asks to skip [0-9.]+ h \\(request [0-9]+, reason 1\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 asks to skip 1 h (request 1, reason 1)",
+    0.3,
+    "player 1 asks to skip [0-9.]+ h \\(request [0-9]+, reason 1\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "time skip 1 of player 1: we go to bed too",
+    0.3,
+    "time skip [0-9]+ of player 1: we go to bed too"
+   ],
+   [
+    "peer",
+    "time skip 1 of player 1: refused (by 1, why 1)",
+    0.3,
+    "time skip [0-9]+ of player [0-9]+: refused \\(by 1, why 1\\)"
+   ],
+   [
+    "peer",
+    "time skip 1 of player 1: applied",
+    0.3,
+    "time skip [0-9]+ of player 1: applied"
+   ],
+   [
+    "peer",
+    "activities: time skip 1 of player 1 ended: applied",
+    0.3,
+    "activities: time skip [0-9]+ of player 1 ended: applied"
+   ],
+   [
+    "a",
+    "[script] activities: time skip 1 of player 1 ended: applied (by 0, why 0), 30112 s",
+    0.3,
+    "activities: time skip [0-9]+ of player 1 ended: applied"
+   ],
+   [
+    "a",
+    "[script] activities: our clock moved by 10800 s",
+    0.3,
+    "activities: our clock moved by [0-9]+ s"
+   ],
+   [
+    "a",
+    "epoch: our world was rebuilt (time skip), epoch 2",
+    0.3,
+    "epoch: our world was rebuilt \\(time skip\\)"
+   ],
+   [
+    "a",
+    "activities: interaction over after 1 s buffs gained: A.",
+    0.3,
+    "activities: interaction over after [0-9.]+ s .*buffs gained: [A-Z][A-Za-z_]*\\."
+   ]
+  ],
+  "a:apartment report#1": [
+   [
+    "a",
+    "apartment: buffs: A.",
+    0.3,
+    "apartment: buffs: [A-Z][A-Za-z_]*\\."
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -332,6 +332,30 @@ jobs:
           path: ${{ runner.temp }}/ccache
           key: ccache-plugin-${{ github.run_id }}-${{ github.run_attempt }}
 
+  harness:
+    name: scenarios on the fake game (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The game machine's login shell is zsh: the remote commands run in it.
+      - name: Install zsh
+        run: sudo apt-get update -q && sudo apt-get install -qy zsh gawk
+
+      # task harness:check (docs/architecture/testing.md, "The fake game")
+      - name: Every scenario passes on a healthy game and fails on a silent one
+        run: |
+          python3 tests/harness/check.py --shard ${{ matrix.shard }}/4 \
+            --changed "$(git merge-base HEAD "origin/${{ github.base_ref || 'main' }}")"
+
   checks:
     name: docs, natives, strings
     runs-on: ubuntu-latest

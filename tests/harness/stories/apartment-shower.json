@@ -1,0 +1,87 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ],
+   [
+    "a",
+    "[script] our look sent: 15 keys, 4 clothes",
+    0.3,
+    "our look sent"
+   ],
+   [
+    "a",
+    "look from player 1: 1 keys, 1 items",
+    0.3,
+    "look from player 1: [0-9]+ keys, [0-9]+ items"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "look from player 1: 1 keys, 1 items",
+    0.3,
+    "look from player 1: [0-9]+ keys, [0-9]+ items"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] activities: interaction begins (scene 0, apartment false, tier 2, in a workspot false, clothes 4)",
+    0.3,
+    "activities: interaction begins \\(scene [0-9]+"
+   ]
+  ],
+  "a:apartment report#1": [
+   [
+    "a",
+    "apartment: scene 1 (apartment true, class 1), tier 1",
+    0.3,
+    "apartment: scene [0-9]+ \\(apartment (true|false), class [0-9]\\), tier [0-9]"
+   ],
+   [
+    "a",
+    "apartment: buffs:nudity allowed true",
+    0.3,
+    "apartment: buffs:.*nudity allowed (true|false)"
+   ],
+   [
+    "a",
+    "activities: clothes shown now 1: our look goes again",
+    0.3,
+    "activities: clothes shown now [0-9]+: our look goes again"
+   ],
+   [
+    "a",
+    "activities: interaction over after 1 s (scene 1, apartment trueclothes 1 -> 1 -> 1, clock +1 s, buffs gained: A.",
+    0.3,
+    "activities: interaction over after [0-9.]+ s \\(scene [0-9]+, apartment true.*clothes [0-9]+ -> [0-9]+ -> [0-9]+, clock \\+[0-9-]+ s, buffs gained: [A-Z][A-Za-z_]*\\."
+   ]
+  ],
+  "a:apartment report#2": [
+   [
+    "a",
+    "apartment: buffs: A.",
+    0.3,
+    "apartment: buffs: [A-Z][A-Za-z_]*\\."
+   ]
+  ]
+ },
+ "answers": {}
+}

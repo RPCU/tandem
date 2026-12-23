@@ -1,0 +1,171 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:exit menu anyway#1": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "[script] coop: main menu page save: [Create a new V] [Continue] [Load Game] [Back]",
+    0.3,
+    "coop: main menu page save:.*Create a new V.*Continue"
+   ]
+  ],
+  "a:coop pick continue#1": [
+   [
+    "a",
+    "session: the join arrives beside the host",
+    0.3,
+    "session: the join arrives beside the host"
+   ],
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27550",
+    0.3,
+    "session: starting as join of"
+   ],
+   [
+    "a",
+    "campaign: our V noted for 192.0.2.7:27550 (playthrough 6af7457fbbc2a37b)",
+    0.3,
+    "campaign: our V noted for [0-9.]+:[0-9]+ \\(playthrough"
+   ],
+   [
+    "a",
+    "[script] coop notice: Joined tandem-peer's session [Session-JoinedOf]",
+    0.3,
+    "coop notice: Joined tandem-peer.s session \\[Session-JoinedOf\\]"
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ],
+   [
+    "a",
+    "[script] coop notice: Back in your own world. Your V keeps all it earned in tandem-peer's game: save to keep it for good [Saves-Offer]",
+    0.3,
+    "coop notice: Back in your own world\\. Your V keeps all it earned in tandem-peer.s game.*\\[Saves-Offer\\]"
+   ]
+  ],
+  "a:exit menu anyway#2": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop menu join#1": [
+   [
+    "a",
+    "[script] coop: main menu page join: [tandem-peer (online: join)] [tandem-peer (online, 192.0.2.7:27550)] [Victor (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [Enter a join code] [Back]",
+    0.3,
+    "coop: main menu page join:.*tandem-peer"
+   ]
+  ],
+  "a:coop pick tandem-peer#1": [
+   [
+    "a",
+    "[script] coop: main menu page save: [Your V from last time (level 27, LocKey#10962)] [Create a new V] [Continue] [Load Game] [Back]",
+    0.3,
+    "coop: main menu page save: \\[Your V from last time \\(level [0-9]+, .*\\)\\] \\[Create a new V\\]"
+   ]
+  ],
+  "a:coop menu shown#1": [
+   [
+    "a",
+    "coop: main menu shows page save as built",
+    0.3,
+    "coop: main menu shows page save as built"
+   ],
+   [
+    "a",
+    "coop: main menu status: Your V to join tandem-peer: the one from last time",
+    0.3,
+    "coop: main menu status: Your V to join tandem-peer: the one from last time"
+   ]
+  ],
+  "a:coop pick your v from last time#1": [
+   [
+    "a",
+    "coop: main menu: joining with your V from last time: save 1",
+    0.3,
+    "coop: main menu: joining with your V from last time: save [0-9]+"
+   ],
+   [
+    "a",
+    "session: the join arrives beside the host",
+    0.3,
+    "session: the join arrives beside the host"
+   ],
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27550",
+    0.3,
+    "session: starting as join of"
+   ],
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player [0-9]+"
+   ],
+   [
+    "a",
+    "[script] coop notice: Joined tandem-peer's session [Session-JoinedOf]",
+    0.3,
+    "coop notice: Joined tandem-peer.s session \\[Session-JoinedOf\\]"
+   ]
+  ],
+  "a:coop leave#2": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ]
+ },
+ "answers": {}
+}

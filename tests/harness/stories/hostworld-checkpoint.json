@@ -1,0 +1,17 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:story world#1": [
+   [
+    "a",
+    "world: enabled  a checkpoint of this playthrough true",
+    0.3,
+    "world: enabled .* a checkpoint of this playthrough true"
+   ]
+  ]
+ },
+ "answers": {}
+}

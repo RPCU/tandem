@@ -1,0 +1,131 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:fixture pins 16#1": [
+   [
+    "a",
+    "[script] fixture: pins done (16 of 155 activity pins)",
+    0.3,
+    "fixture: pins done"
+   ],
+   [
+    "a",
+    "[script] fixture: pin GangWatchVariant at 86.672493 m (-843.128296 1927.940186 35.833660)",
+    0.3,
+    ".*fixture: pin [A-Za-z0-9_]* at [0-9.]* m \\(([-0-9.]*) ([-0-9.]*) ([-0-9.]*)\\).*"
+   ]
+  ],
+  "a:device near barrel#1": [
+   [
+    "a",
+    "[script] devices: nearest barrel d1fa62c78b29f9d6 ExplosiveDeviceControllerPS at 33.421799 m: on, plain, value -1; at (-913.539978, 1912.889893, 36.190002)",
+    0.3,
+    "devices: (nearest barrel [0-9a-f]+ [A-Za-z]+ at [0-9.]+ m|no barrel within)"
+   ]
+  ],
+  "a:device#1": [
+   [
+    "a",
+    "devices: 1 followed, 1 in our world",
+    0.3,
+    "devices: [0-9]+ followed, [1-9][0-9]* in our world"
+   ]
+  ],
+  "a:device near barrel#2": [
+   [
+    "a",
+    "[script] devices: nearest barrel d1fa62c78b29f9d6 ExplosiveDeviceControllerPS at 33.421799 m: on, plain, value -1; at (-913.539978, 1912.889893, 36.190002)",
+    0.3,
+    "devices: nearest barrel [0-9a-f]+ [A-Za-z]+ at "
+   ]
+  ],
+  "a:device tell barrel#1": [
+   [
+    "a",
+    "devices: told the session of barrel",
+    0.3,
+    "devices: told the session of barrel"
+   ],
+   [
+    "a",
+    "asked the host for device 1 exploded (--device-answer)",
+    0.3,
+    "asked the host for device [0-9a-f]+ .*exploded.* \\(--device-answer\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "asked the host for device 1 exploded (--device-answer)",
+    0.3,
+    "asked the host for device [0-9a-f]+ .*exploded.* \\(--device-answer\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "devices: player 1 operated 1",
+    0.3,
+    "devices: player [0-9]+ operated [0-9a-f]+"
+   ],
+   [
+    "a",
+    "devices: player 2 operated e65a992145d39a3b (0x76701d98af612c0c): status 1, flags 0x80, value -1",
+    0.3,
+    "devices: player [0-9]+ operated [0-9a-f]+"
+   ],
+   [
+    "a",
+    "[script] devices: dcfd63f4a126398c ExplosiveTriggerDeviceControllerPS set off by player 3's puppet",
+    0.3,
+    "devices: [0-9a-f]+ [A-Za-z]+ set off by player [0-9]+.s puppet"
+   ],
+   [
+    "a",
+    "[script] devices: a6af010f8299019b ExplosiveTriggerDeviceControllerPS is now on, exploded, value -1",
+    0.3,
+    "devices: [0-9a-f]+ [A-Za-z]+ (is now|after player [0-9]+.s request:) [a-z]+, [a-z+]*exploded"
+   ],
+   [
+    "a",
+    "device 1 (0x1): a, exploded, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]*exploded[a-z+]*, value -?[0-9]+ by player [0-9]+, played"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): a, exploded, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]*exploded[a-z+]*, value -?[0-9]+ by player [0-9]+, played"
+   ]
+  ],
+  "a:device near barrel#3": [
+   [
+    "a",
+    "[script] devices: nearest barrel 3c5f993b3b6aa69f ExplosiveDeviceControllerPS at 12.551344 m: on, plain, value -1; at (-913.169983, 1912.889893, 36.190002)",
+    0.3,
+    "devices: (nearest barrel [0-9a-f]+ |no barrel within)"
+   ]
+  ]
+ },
+ "answers": {}
+}

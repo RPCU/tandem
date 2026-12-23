@@ -1,0 +1,55 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "session: the join arrives beside the host",
+    0.3,
+    "session: the join arrives beside the host"
+   ],
+   [
+    "a",
+    "[script] arrival: to tandem-peer once our V is free to go",
+    0.3,
+    "arrival: to tandem-peer once our V is free to go"
+   ],
+   [
+    "a",
+    "[script] arrival: joining tandem-peer behind the fast travel's loading screen (300 m)",
+    0.3,
+    "arrival: joining tandem-peer behind the fast travel.s loading screen"
+   ],
+   [
+    "a",
+    "[script] travel: screen restored (the loading screen ended)",
+    0.3,
+    "travel: screen restored"
+   ],
+   [
+    "a",
+    "[script] travel: arrived next to tandem-peer (100.682869 m hop)",
+    0.3,
+    "travel: arrived next to tandem-peer"
+   ],
+   [
+    "a",
+    "[script] coop notice: Joined tandem-peer's session [Session-JoinedOf]",
+    0.3,
+    "coop notice: Joined tandem-peer.s session \\[Session-JoinedOf\\]"
+   ]
+  ]
+ },
+ "answers": {}
+}

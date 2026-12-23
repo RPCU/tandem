@@ -1,0 +1,73 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "controller handed to the engine"
+   ],
+   [
+    "a",
+    "player 2: look of 15 keys and 4 items (revision 1)",
+    0.3,
+    "look of [0-9]+ keys"
+   ],
+   [
+    "a",
+    "player 1: 1 states, 1 dropped, 1 poses, drawn 151 ms behind",
+    0.3,
+    "player [0-9]+: [0-9]+ states, [0-9]+ dropped, [0-9]+ poses, drawn (1[5-9][0-9]|[23][0-9][0-9]|400) ms behind"
+   ],
+   [
+    "a",
+    "pose stream: player 1 drawn on graph instance 0x5db2e37c0",
+    0.3,
+    "pose stream: player [0-9]+ drawn"
+   ],
+   [
+    "a",
+    "look from player 1",
+    0.3,
+    "look from player 1"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "look from player 1",
+    0.3,
+    "look from player 1"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "bad network: 1 datagrams through, 1 lost",
+    0.3,
+    "bad network: [0-9]+ datagrams through, [1-9][0-9]* lost"
+   ]
+  ]
+ },
+ "answers": {}
+}

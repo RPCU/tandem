@@ -1,0 +1,71 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop set relay 192.0.2.2:27560#1": [
+   [
+    "a",
+    "setting: relay = 192x0x2x2:27560",
+    0.3,
+    "setting: relay = 192.0.2.2:27560"
+   ]
+  ],
+  "a:coop host#1": [
+   [
+    "a",
+    "coop notice: Co-op join code: 1 [Session-Code]",
+    0.3,
+    "coop notice: Co-op join code: [0-9A-Z-]+ \\[Session-Code\\]"
+   ]
+  ],
+  "a:coop status#1": [
+   [
+    "a",
+    "coop: invite: Join code 1: friends enter it in Co-op, Join a game",
+    0.3,
+    "coop: invite: Join code 1: friends enter it in Co-op, Join a game"
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "[script] coop notice: Alan joined the session [Session-PlayerJoined]",
+    0.3,
+    "coop notice: .*joined the session"
+   ]
+  ],
+  "a:coop leave#2": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop set relay #1": [
+   [
+    "a",
+    "setting: relay = ",
+    0.3,
+    "setting: relay = "
+   ]
+  ]
+ },
+ "answers": {}
+}

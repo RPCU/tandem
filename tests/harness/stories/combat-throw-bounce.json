@@ -1,0 +1,87 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "controller handed to the engine"
+   ],
+   [
+    "a",
+    "we throw grenade 1",
+    0.3,
+    "we throw grenade [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1",
+    0.3,
+    "we throw grenade [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's grenade 1 (Items.GrenadeFragRegular) launched from their puppet at 1.249997 m/s",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeFragRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 bounced: its path is said",
+    0.3,
+    "our grenade [0-9]+ bounced: its path is said"
+   ],
+   [
+    "peer",
+    "our grenade 1 bounced: its path is said",
+    0.3,
+    "our grenade [0-9]+ bounced: its path is said"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 was 1.678139 m off the real one's path: put on it (flying on)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ was [0-9.]+ m off the real one's path: put on it \\(flying on\\)"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ],
+  "a:throws report#1": [
+   [
+    "a",
+    "throws: ours in flightput back on their real path 1",
+    0.3,
+    "throws: ours in flight.*put back on their real path [1-9]"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,109 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:device#1": [
+   [
+    "a",
+    "devices: 1 followed, 1 in our world",
+    0.3,
+    "devices: [0-9]+ followed, [1-9][0-9]* in our world"
+   ]
+  ],
+  "a:device goto door#1": [
+   [
+    "a",
+    "[script] devices: at door 551a9a360dbd17cb DoorControllerPS: (-1389.765381, 1271.041626, 123.069550), on, invulnerable, value -1",
+    0.3,
+    "devices: at door [0-9a-f]+ [A-Za-z]+: "
+   ]
+  ],
+  "a:device open door#1": [
+   [
+    "a",
+    "[script] devices: open 4b21e0f6637c8ead DoorControllerPS at 1.500091 m: to on, open+invulnerable, value -1",
+    0.3,
+    "devices: open [0-9a-f]+ [A-Za-z]+ at "
+   ],
+   [
+    "a",
+    "[script] devices: 4b21e0f6637c8ead DoorControllerPS is now on, open, value -1",
+    0.3,
+    "devices: [0-9a-f]+ [A-Za-z]+ is now [a-z]+, [a-z+]*open"
+   ],
+   [
+    "a",
+    "device 1 (0x1): a, open, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): a, open, value 1 by player 1, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]*open[a-z+]*, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "asked the host for device 1  (--device-answer)",
+    0.3,
+    "asked the host for device [0-9a-f]+ .* \\(--device-answer\\)"
+   ],
+   [
+    "a",
+    "devices: player 2 operated e65a992145d39a3b (0x76701d98af612c0c): status 1, flags 0x80, value -1",
+    0.3,
+    "devices: player [0-9]+ operated [0-9a-f]+"
+   ],
+   [
+    "a",
+    "[script] devices: e65a992145d39a3b DoorControllerPS after player 2's request: on, exposed, value -1",
+    0.3,
+    "devices: [0-9a-f]+ [A-Za-z]+ after player [0-9]+'s request: [a-z]+, (plain|[a-z+]*), value"
+   ],
+   [
+    "a",
+    "device 1 (0x1): a, a, value 1 by player 2, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]+, value -?[0-9]+ by player [2-9], played"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): a, a, value 1 by player 2, played",
+    0.3,
+    "device [0-9a-f]+ \\(0x[0-9a-f]+\\): [a-z]+, [a-z+]+, value -?[0-9]+ by player [2-9], played"
+   ]
+  ],
+  "a:device#2": [
+   [
+    "a",
+    "devices: 1 followed, 1 in our world",
+    0.3,
+    "devices: [0-9]+ followed, [0-9]+ in our world"
+   ]
+  ]
+ },
+ "answers": {}
+}

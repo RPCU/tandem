@@ -1,0 +1,125 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:garage armed#1": [
+   [
+    "a",
+    "[script] garage: our armed car <TDBID:99296BFA:29> is the active vehicle",
+    0.3,
+    "garage: our armed car [^ ]+ is the active vehicle"
+   ]
+  ],
+  "a:garage cars#1": [
+   [
+    "a",
+    "[script] garage cars: ours <TDBID:99296BFA:29> 41.042400 m from our V, said parked; copies spawned 0, adopted 0, arrivals 0, old 0, removed 0",
+    0.3,
+    "garage cars: ours [^ ]+ .* said parked"
+   ]
+  ],
+  ":pilot mount-car.pilot#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:wheels#1": [
+   [
+    "a",
+    "[script] wheels: our car <TDBID:99296BFA:29> (health 1.000000, flags 0, tyres 0), 0 damaged copies, 0 hits sent, 0 taken, 0 rams, 0 pushes, 0 remote collisions dropped, gunner of 0, 0 chasing us, 0 chases said, weapons mode 0, 0 turret shots for a gunner, 0 gun aims, 0 street dents said, 0 copies' dents put back to their owner's",
+    0.3,
+    "wheels: our car (Vehicle\\.|<TDBID:)[^ ]* \\(health"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "gunner: the seat is ours",
+    0.3,
+    "gunner: the seat is ours"
+   ],
+   [
+    "peer",
+    "gunner: the seat is ours",
+    0.3,
+    "gunner: the seat is ours"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] wheels: vehicle 1: gunner 2",
+    0.3,
+    "wheels: vehicle 1: gunner [0-9]+"
+   ],
+   [
+    "a",
+    "gunner: fire",
+    0.3,
+    "gunner: fire"
+   ],
+   [
+    "peer",
+    "gunner: fire",
+    0.3,
+    "gunner: fire"
+   ],
+   [
+    "peer",
+    "wheels: our vehicle 1 fires for its gunner, player 1 (1 shot(s), armed true)",
+    0.3,
+    "wheels: our vehicle 1 fires for its gunner, player [0-9]+ \\(1 shot\\(s\\), armed true\\)"
+   ],
+   [
+    "a",
+    "[script] wheels: our vehicle 1 fires for its gunner, player 2 (1 shot(s), armed true)",
+    0.3,
+    "wheels: our vehicle 1 fires for its gunner, player [0-9]+ \\(1 shot\\(s\\), armed true\\)"
+   ],
+   [
+    "a",
+    "[script] wheels: our vehicle 1 aims its guns for its gunner, player 2",
+    0.3,
+    "wheels: our vehicle 1 aims its guns for its gunner, player [0-9]+"
+   ]
+  ],
+  "a:wheels#2": [
+   [
+    "a",
+    "[script] wheels: our car <TDBID:AE0BC6B5:2C> (health 1.000000, flags 0, tyres 0), 0 damaged copies, 0 hits sent, 0 taken, 0 rams, 0 pushes, 0 remote collisions dropped, gunner of 0, 0 chasing us, 0 chases said, weapons mode 0, 5 turret shots for a gunner, 132 gun aims, 0 street dents said, 0 copies' dents put back to their owner's",
+    0.3,
+    "wheels: our car .* [1-9][0-9]* turret shots for a gunner, [1-9][0-9]* gun aims"
+   ],
+   [
+    "a",
+    "gunner: left the seat",
+    0.3,
+    "gunner: left the seat"
+   ],
+   [
+    "peer",
+    "gunner: left the seat",
+    0.3,
+    "gunner: left the seat"
+   ]
+  ]
+ },
+ "answers": {
+  "a:summons ours": [
+   "-924.41 1839.55 36.43"
+  ]
+ }
+}

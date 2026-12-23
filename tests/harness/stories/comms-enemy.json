@@ -1,0 +1,49 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ],
+   [
+    "a",
+    "[script] comms: link with tandem-peer: 1 -> 3",
+    0.3,
+    "comms: link with tandem-peer: [0-9] -> 3"
+   ],
+   [
+    "a",
+    "[script] comms: showing ping 2 of tandem-peer (Enemy, 15.000000 s) on the entity, registered true",
+    0.3,
+    "comms: showing ping [0-9]+ of tandem-peer \\(Enemy, 15(\\.0+)? s\\) on the entity, registered true"
+   ]
+  ],
+  "a:comms report#1": [
+   [
+    "a",
+    "comms: ping 1 of player 1 (Enemy) at ",
+    0.3,
+    "comms: ping [0-9]+ of player 1 \\((Enemy|Danger)\\) at "
+   ],
+   [
+    "a",
+    "[script] comms: outlined a reveal of a linked player (target kind 1)",
+    0.3,
+    "comms: outlined a reveal of a linked player"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,143 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:npc spawn 2#1": [
+   [
+    "a",
+    "[script] npc spawn: 2 gangers ahead",
+    0.3,
+    "npc spawn: 2 gangers"
+   ],
+   [
+    "a",
+    "upload QuickHackxSystemCollapseLvl3Hack on npc 1",
+    0.3,
+    "upload QuickHack.SystemCollapseLvl3Hack on npc [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "peer",
+    "upload QuickHackxSystemCollapseLvl3Hack on npc 1",
+    0.3,
+    "upload QuickHack.SystemCollapseLvl3Hack on npc [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "hacks: player 1 uploads QuickHackxSystemCollapseLvl3Hack on npc 1",
+    0.3,
+    "hacks: player [0-9]+ uploads QuickHack.SystemCollapseLvl3Hack on npc [0-9]+"
+   ],
+   [
+    "a",
+    "hacks: player 1's upload of QuickHackxSystemCollapseLvl3Hack on npc 1 done",
+    0.3,
+    "hacks: player [0-9]+'s upload of QuickHack.SystemCollapseLvl3Hack on npc [0-9]+ done"
+   ],
+   [
+    "a",
+    "npcs: 1 gets BaseStatusEffectxSystemCollapse from player 1",
+    0.3,
+    "npcs: [0-9]+ gets BaseStatusEffect.SystemCollapse from player [0-9]+"
+   ],
+   [
+    "a",
+    "npc 1 died",
+    0.3,
+    "npc [0-9]+ (died|knocked out)"
+   ],
+   [
+    "peer",
+    "npc 1 died",
+    0.3,
+    "npc [0-9]+ (died|knocked out)"
+   ]
+  ],
+  "a:npc spawn 2#2": [
+   [
+    "peer",
+    "npc spawn: 2 gangers",
+    0.3,
+    "npc spawn: 2 gangers"
+   ],
+   [
+    "a",
+    "[script] npc spawn: 2 gangers ahead",
+    0.3,
+    "npc spawn: 2 gangers"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "upload QuickHackxSuicideHackBase on npc 1",
+    0.3,
+    "upload QuickHack.SuicideHackBase on npc [0-9]+"
+   ]
+  ],
+  ":peer join#2": [
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "upload QuickHackxSuicideHackBase on npc 1",
+    0.3,
+    "upload QuickHack.SuicideHackBase on npc [0-9]+"
+   ],
+   [
+    "a",
+    "hacks: player 1 uploads QuickHackxSuicideHackBase on npc 1",
+    0.3,
+    "hacks: player [0-9]+ uploads QuickHack.SuicideHackBase on npc [0-9]+"
+   ],
+   [
+    "a",
+    "hacks: player 1's upload of QuickHackxSuicideHackBase on npc 1 done",
+    0.3,
+    "hacks: player [0-9]+'s upload of QuickHack.SuicideHackBase on npc [0-9]+ done"
+   ],
+   [
+    "a",
+    "npcs: 1 gets BaseStatusEffectxSuicideWithWeapon from player 1",
+    0.3,
+    "npcs: [0-9]+ gets BaseStatusEffect.SuicideWithWeapon from player [0-9]+"
+   ],
+   [
+    "a",
+    "npc 1 died",
+    0.3,
+    "npc [0-9]+ (died|knocked out)"
+   ],
+   [
+    "peer",
+    "npc 1 died",
+    0.3,
+    "npc [0-9]+ (died|knocked out)"
+   ]
+  ]
+ },
+ "answers": {}
+}

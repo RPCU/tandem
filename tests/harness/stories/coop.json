@@ -1,0 +1,77 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop status#1": [
+   [
+    "a",
+    "coop: Hosting on port 27550",
+    0.3,
+    "coop: Hosting on port 27550"
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ],
+   [
+    "a",
+    "session: chosen off (co-op menu)",
+    0.3,
+    "session: chosen off"
+   ]
+  ],
+  "a:coop status#2": [
+   [
+    "a",
+    "[script] coop: Not in a session",
+    0.3,
+    "coop: Not in a session"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27550",
+    0.3,
+    "session: starting as join of"
+   ],
+   [
+    "a",
+    "[script] coop notice: Joined V's session [Session-JoinedOf]",
+    0.3,
+    "coop notice: Joined"
+   ]
+  ],
+  "a:coop status#3": [
+   [
+    "a",
+    "coop: In session",
+    0.3,
+    "coop: In .*session"
+   ]
+  ],
+  "a:coop host#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "[script] coop notice: Alan joined the session [Session-PlayerJoined]",
+    0.3,
+    "coop notice: .*joined the session"
+   ]
+  ]
+ },
+ "answers": {}
+}

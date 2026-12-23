@@ -1,0 +1,47 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:boss catalogue#1": [
+   [
+    "a",
+    "bosses: catalogue: 1 boss record(s)",
+    0.3,
+    "bosses: catalogue: [1-9][0-9]* boss record\\(s\\)"
+   ],
+   [
+    "a",
+    "[script] bosses: catalogue kind:cerberus: <TDBID:53888DA7:1B>",
+    0.3,
+    "bosses: catalogue [A-Za-z]"
+   ]
+  ],
+  "a:boss find kind:chimera#1": [
+   [
+    "a",
+    "[script] bosses: catalogue kind:chimera: <TDBID:CA41FC98:1B>",
+    0.3,
+    "bosses: catalogue kind:chimera: "
+   ]
+  ],
+  "a:boss find name:kurt#1": [
+   [
+    "a",
+    "[script] bosses: catalogue name:kurt: Character.q304_kurt_miniboss",
+    0.3,
+    "bosses: catalogue name:kurt: "
+   ]
+  ],
+  "a:boss find name:placide#1": [
+   [
+    "a",
+    "[script] bosses: catalogue name:placide: Character.Placide",
+    0.3,
+    "bosses: catalogue name:placide: "
+   ]
+  ]
+ },
+ "answers": {}
+}

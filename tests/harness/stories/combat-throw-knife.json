@@ -1,0 +1,189 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ],
+   [
+    "a",
+    "we throw knife 1 (Items.Base_a)",
+    0.3,
+    "we throw knife [0-9]+ \\(Items\\.Base_[A-Za-z]+\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw knife 1 (Items.Base_a)",
+    0.3,
+    "we throw knife [0-9]+ \\(Items\\.Base_[A-Za-z]+\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "throws: player 1's throw 1 (kind 1) flies here",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ \\(kind 1\\) flies here"
+   ],
+   [
+    "a",
+    "our knife 1 sticks",
+    0.3,
+    "our knife [0-9]+ sticks"
+   ],
+   [
+    "peer",
+    "our knife 1 sticks",
+    0.3,
+    "our knife [0-9]+ sticks"
+   ],
+   [
+    "a",
+    "[script] throws: player 1's throw 1 ended here (1)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(1\\)"
+   ],
+   [
+    "a",
+    "our knife 1 picked up again",
+    0.3,
+    "our knife [0-9]+ picked up again"
+   ],
+   [
+    "peer",
+    "our knife 1 picked up again",
+    0.3,
+    "our knife [0-9]+ picked up again"
+   ],
+   [
+    "a",
+    "throws: player 1's throw 1 ended here (2)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(2\\)"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (2)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(2\\)"
+   ]
+  ],
+  ":peer join#2": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ],
+   [
+    "a",
+    "we throw axe 1 (Items.Base_a)",
+    0.3,
+    "we throw axe [0-9]+ \\(Items\\.Base_[A-Za-z]+\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw axe 1 (Items.Base_a)",
+    0.3,
+    "we throw axe [0-9]+ \\(Items\\.Base_[A-Za-z]+\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "throws: player 1's throw 1 (kind 1) flies here",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ \\(kind 1\\) flies here"
+   ],
+   [
+    "a",
+    "our axe 1 sticks",
+    0.3,
+    "our axe [0-9]+ sticks"
+   ],
+   [
+    "peer",
+    "our axe 1 sticks",
+    0.3,
+    "our axe [0-9]+ sticks"
+   ],
+   [
+    "a",
+    "[script] throws: player 1's throw 1 ended here (1)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(1\\)"
+   ],
+   [
+    "a",
+    "our axe 1 picked up again",
+    0.3,
+    "our axe [0-9]+ picked up again"
+   ],
+   [
+    "peer",
+    "our axe 1 picked up again",
+    0.3,
+    "our axe [0-9]+ picked up again"
+   ],
+   [
+    "a",
+    "throws: player 1's throw 1 ended here (2)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(2\\)"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 (kind 1) flies here",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ \\(kind 1\\) flies here"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ]
+ },
+ "answers": {
+  "a:health low": [
+   "100"
+  ]
+ }
+}

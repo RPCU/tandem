@@ -1,0 +1,143 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "puppet 65539: clips walk 2.90 s, jog -1.00 s, sprint 1.73 s",
+    0.3,
+    "puppet 6[0-9]{4}: clips walk"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "contest: sort 1, opponent npc 1",
+    0.3,
+    "contest: sort 1, opponent npc [1-9][0-9]*"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "contest: sort 1, opponent npc 1",
+    0.3,
+    "contest: sort 1, opponent npc [1-9][0-9]*"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "contests: player 1 is in a fist fight (opponent npc 1): we watch",
+    0.3,
+    "contests: player 1 is in a fist fight \\(opponent npc [0-9]+\\): we watch"
+   ]
+  ],
+  "a:npc punch 40 npc 1#1": [
+   [
+    "a",
+    "contests: our hit on npc 1 dropped: player 1xs fist fight, we watch",
+    0.3,
+    "contests: our hit on npc [0-9]+ dropped: player 1.s fist fight, we watch"
+   ]
+  ],
+  "a:contest report#1": [
+   [
+    "a",
+    "contests: ours no contestothers: player 1: a fist fighthits dropped 1",
+    0.3,
+    "contests: ours no contest.*others: player 1: a fist fight.*hits dropped [1-9]"
+   ],
+   [
+    "a",
+    "free again",
+    0.3,
+    "free again"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "free again",
+    0.3,
+    "free again"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "contests: player 1 is no longer in a fist fight",
+    0.3,
+    "contests: player 1 is no longer in a fist fight"
+   ]
+  ],
+  "a:npc punch 40 npc 1#2": [
+   [
+    "a",
+    "[script] combat: hit on proxy 2141 for 9.523600, for the host (skill XP for 19.853241% of its health queued)",
+    0.3,
+    "combat: hit on proxy [0-9]+ for [0-9.]+, for the host"
+   ]
+  ],
+  "a:contest race#1": [
+   [
+    "a",
+    "contests: our V is in a race",
+    0.3,
+    "contests: our V is in a race"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "player 1 is busy: a contest",
+    0.3,
+    "player [0-9]+ is busy: a contest"
+   ],
+   [
+    "peer",
+    "player 1 is busy: a contest",
+    0.3,
+    "player [0-9]+ is busy: a contest"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  "a:contest off#1": [
+   [
+    "peer",
+    "player 1 is free again",
+    0.3,
+    "player [0-9]+ is free again"
+   ]
+  ]
+ },
+ "answers": {}
+}

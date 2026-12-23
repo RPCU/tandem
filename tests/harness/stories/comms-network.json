@@ -1,0 +1,61 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:device near ap#1": [
+   [
+    "a",
+    "[script] devices: nearest vending 2d1bae5c116cdae7 VendingMachineControllerPS at 17.312605 m: on, plain, value -1",
+    0.3,
+    "devices: nearest [a-z]+ [0-9a-f]+ [A-Za-z]+ at "
+   ],
+   [
+    "a",
+    "[script] comms: link with tandem-peer: 1 -> 3",
+    0.3,
+    "comms: link with tandem-peer: [0-9] -> 3"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "pulsed the network from device 2d1bae5c116cdae7 for 10 s (ping quickhack)",
+    0.3,
+    "pulsed the network from device 2d1bae5c116cdae7 for 10 s \\(ping quickhack\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "pulsed the network from device 2d1bae5c116cdae7 for 10 s (ping quickhack)",
+    0.3,
+    "pulsed the network from device 2d1bae5c116cdae7 for 10 s \\(ping quickhack\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "[script] comms: outlined a reveal of a linked player (target kind 1)",
+    0.3,
+    "comms: outlined a reveal of a linked player"
+   ],
+   [
+    "a",
+    "comms: network pulsed from device 2d1bae5c116cdae7 for a linked player's ping",
+    0.3,
+    "comms: network pulsed from device 2d1bae5c116cdae7 for a linked player's ping"
+   ]
+  ]
+ },
+ "answers": {}
+}

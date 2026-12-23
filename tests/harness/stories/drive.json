@@ -1,0 +1,64 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "[script] player 2: drives <TDBID:ADF36FB0:2A>, its parked copy",
+    0.3,
+    "drives [^ ]+, (copy spawning|its parked copy)"
+   ],
+   [
+    "a",
+    "[script] npcs: proxy 309 seated in seat_front_left of player 2164261235's vehicle",
+    0.3,
+    "seated in seat_front_left"
+   ]
+  ],
+  "a:test query mounted puppet#1": [
+   [
+    "a",
+    "Vehicle.1 seat_front_left 1",
+    0.3,
+    "^(Vehicle\\.[A-Za-z0-9_]+|<TDBID:[0-9A-F]{8}:[0-9A-F]{2}>) seat_front_left [0-9]+$"
+   ],
+   [
+    "a",
+    "[script] player 2: on foot again, movement controller back (true)",
+    0.3,
+    "on foot"
+   ],
+   [
+    "a",
+    "[script] player 2: car left parked",
+    0.3,
+    "car left parked"
+   ]
+  ],
+  "a:test query players#1": [
+   [
+    "a",
+    "[script] player 2: drives <TDBID:ADF36FB0:2A>, its parked copy",
+    0.3,
+    "drives [^ ]+, (copy spawning|its parked copy)"
+   ]
+  ],
+  "a:vehicle clear#1": [
+   [
+    "a",
+    "vehicle clear: done",
+    0.3,
+    "vehicle clear: done"
+   ]
+  ]
+ },
+ "answers": {
+  "a:mounted puppet": [
+   "<TDBID:ADF36FB0:2A> seat_front_left 10298114",
+   "none"
+  ]
+ }
+}

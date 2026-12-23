@@ -1,0 +1,83 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "[script] npcs: guest, own crowd off",
+    0.3,
+    "npcs: guest, own crowd off"
+   ],
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ],
+   [
+    "a",
+    "resync: asking the host for world, npcs, players (our copy differed from its digest)",
+    0.3,
+    "resync: asking the host for"
+   ],
+   [
+    "a",
+    "resync: player 4 asked for world, npcs, players",
+    0.3,
+    "resync: player [0-9]+ asked for"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "resync: player 1 asked for",
+    0.3,
+    "resync: player [0-9]+ asked for"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "notice: Resyncing with the host",
+    0.3,
+    "notice: Resyncing with the host"
+   ]
+  ],
+  "a:npc count#1": [
+   [
+    "a",
+    "[script] npcs shared: 11, own hidden: 0, in the session's record: 3 (3 listed), ours 8, proxies 3",
+    0.3,
+    "npcs shared: [1-9][0-9]*, own hidden: [0-9]+, in the session's record: [1-9]"
+   ]
+  ],
+  "a:npc count#2": [
+   [
+    "a",
+    "npcs shared: 0",
+    0.3,
+    "npcs shared: 0"
+   ]
+  ]
+ },
+ "answers": {}
+}

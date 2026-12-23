@@ -1,0 +1,91 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:device near ap#1": [
+   [
+    "a",
+    "devices: nearest ap 1 AccessPointControllerPS at ",
+    0.3,
+    "devices: nearest ap [0-9a-f]+ AccessPointControllerPS at "
+   ],
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  "a:breach ap NetworkCameraShutdown,NetworkLowerICEMedium,NetworkDataMineLootAll#1": [
+   [
+    "a",
+    "breach: faking a won breach of access point 1",
+    0.3,
+    "breach: faking a won breach of access point 1"
+   ],
+   [
+    "a",
+    "breach: ours of network 1 won (MinigameActionxNetworkCameraShutdown,MinigameActionxNetworkLowerICEMedium,MinigameActionxNetworkDataMineLootAll; traps none): for the host",
+    0.3,
+    "breach: ours of network 1 won \\(MinigameAction.NetworkCameraShutdown,MinigameAction.NetworkLowerICEMedium,MinigameAction.NetworkDataMineLootAll; traps none\\): for the host"
+   ],
+   [
+    "a",
+    "breach by player 1: network 1 npc 0, 3 daemon(s), 0 trap(s): applied to its network and our NPCs",
+    0.3,
+    "breach by player [0-9]+: network 1 npc 0, 3 daemon\\(s\\), 0 trap\\(s\\): applied to its network and our NPCs"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "breach by player 1: network 1 npc 0, 3 daemon(s), 0 trap(s): applied to its network and our NPCs",
+    0.3,
+    "breach by player [0-9]+: network 1 npc 0, 3 daemon\\(s\\), 0 trap\\(s\\): applied to its network and our NPCs"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "breach: ours of 1 is held for the host's grant (hold 1, 1 asked)",
+    0.3,
+    "breach: ours of 1 is held for the host's grant \\(hold [0-9]+, 1 asked\\)"
+   ],
+   [
+    "a",
+    "breach: the host grants ours of network 1",
+    0.3,
+    "breach: the host grants ours of network 1"
+   ],
+   [
+    "a",
+    "breach: ours of 1 pays (hold 1, granted)",
+    0.3,
+    "breach: ours of 1 pays \\(hold [0-9]+, granted\\)"
+   ],
+   [
+    "a",
+    "our breach of network 1 npc 0: refused (breached already), by player 1",
+    0.3,
+    "our breach of network 1 npc 0: refused \\(breached already\\), by player [0-9]+"
+   ],
+   [
+    "peer",
+    "our breach of network 1 npc 0: refused (breached already), by player 1",
+    0.3,
+    "our breach of network 1 npc 0: refused \\(breached already\\), by player [0-9]+"
+   ]
+  ]
+ },
+ "answers": {}
+}

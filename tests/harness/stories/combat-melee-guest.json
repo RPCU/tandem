@@ -1,0 +1,86 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ],
+   [
+    "a",
+    "npc 1 hit player 1 for 10 physical (melee)",
+    0.3,
+    "npc [0-9]+ hit player [0-9]+ for 10 physical \\(melee\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "npc 1 hit player 1 for 10 physical (melee)",
+    0.3,
+    "npc [0-9]+ hit player [0-9]+ for 10 physical \\(melee\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "npcs: hit by npc 1: 10 physical",
+    0.3,
+    "npcs: hit by npc [0-9]+: 10(\\.0+)? physical"
+   ],
+   [
+    "a",
+    "[script] combat: attack none unknown here, stood in by Attacks.ForwardPush (its damage: at most the sender's)",
+    0.3,
+    "combat: attack .* unknown here, stood in by Attacks.ForwardPush"
+   ],
+   [
+    "a",
+    "[script] npcs: npc 67108866's melee hit on our V held 169.173004 ms, until its proxy lands it",
+    0.3,
+    "npcs: npc [0-9]+'s melee hit on our V held [0-9.]+ ms"
+   ],
+   [
+    "a",
+    "[script] combat: npc hit applied to our V: 16.000000 damage, health 2.522000 -> 2.522000",
+    0.3,
+    "combat: npc hit applied to our V: [0-9.]+ damage"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] combat: npc hit applied to our V: 16.000000 damage, health 2.522000 -> 2.522000",
+    0.3,
+    "combat: npc hit applied to our V: [0-9.]+ damage"
+   ]
+  ]
+ },
+ "answers": {
+  "a:health points": [
+   "2.52",
+   "1.52"
+  ]
+ }
+}

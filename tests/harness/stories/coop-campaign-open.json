@@ -1,0 +1,193 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop campaign next#1": [
+   [
+    "a",
+    "campaign: the next world loads as a co-op campaign",
+    0.3,
+    "campaign: the next world loads as a co-op campaign"
+   ]
+  ],
+  "a:exit menu anyway#1": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop continue#1": [
+   [
+    "a",
+    "coop: main menu: the game's own Continue",
+    0.3,
+    "coop: main menu: the game's own Continue"
+   ],
+   [
+    "a",
+    "campaign: a world loaded at 1 s of playthrough time, playthrough : a co-op campaign",
+    0.3,
+    "campaign: a world loaded at [0-9.]+ s of playthrough time, playthrough .*: a co-op campaign"
+   ],
+   [
+    "a",
+    "campaign: a co-op campaign loaded: open, hosting as it loads",
+    0.3,
+    "campaign: a co-op campaign loaded: open, hosting as it loads"
+   ],
+   [
+    "a",
+    "session: starting as host on UDP 27550",
+    0.3,
+    "session: starting as host on UDP 27550"
+   ],
+   [
+    "a",
+    "coop notice: Co-op campaign open: friends can drop in [Session-CampaignOpen]",
+    0.3,
+    "coop notice: Co-op campaign open: friends can drop in \\[Session-CampaignOpen\\]"
+   ]
+  ],
+  "a:coop status#2": [
+   [
+    "a",
+    "coop: Hosting on port 27550",
+    0.3,
+    "coop: Hosting on port 27550"
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "in the session",
+    0.3,
+    "in the session"
+   ],
+   [
+    "a",
+    "[script] coop notice: Alan joined the session [Session-PlayerJoined]",
+    0.3,
+    "coop notice: .*joined the session"
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop set campaign closed#1": [
+   [
+    "a",
+    "setting: campaign = closed (saved to tandemxini)",
+    0.3,
+    "setting: campaign = closed \\(saved to tandem.ini\\)"
+   ]
+  ],
+  "a:coop campaign next#2": [
+   [
+    "a",
+    "campaign: the next world loads as a co-op campaign",
+    0.3,
+    "campaign: the next world loads as a co-op campaign"
+   ]
+  ],
+  "a:exit menu anyway#2": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop continue#2": [
+   [
+    "a",
+    "campaign: a co-op campaign loaded: closed, played alone",
+    0.3,
+    "campaign: a co-op campaign loaded: closed, played alone"
+   ],
+   [
+    "a",
+    "coop notice: Co-op campaign, closed: [Session-CampaignClosed]",
+    0.3,
+    "coop notice: Co-op campaign, closed: .*\\[Session-CampaignClosed\\]"
+   ]
+  ],
+  "a:coop status#4": [
+   [
+    "a",
+    "[script] coop: Not in a session",
+    0.3,
+    "coop: Not in a session"
+   ]
+  ],
+  "a:coop set campaign open#1": [
+   [
+    "a",
+    "setting: campaign = open (saved to tandemxini)",
+    0.3,
+    "setting: campaign = open \\(saved to tandem.ini\\)"
+   ]
+  ]
+ },
+ "answers": {}
+}

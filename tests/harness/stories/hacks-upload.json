@@ -1,0 +1,91 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:npc spawn 3#1": [
+   [
+    "a",
+    "[script] npc spawn: 3 gangers ahead",
+    0.3,
+    "npc spawn: 3 gangers"
+   ],
+   [
+    "a",
+    "upload QuickHackxBlindHack on npc 1",
+    0.3,
+    "upload QuickHack.BlindHack on npc [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "peer",
+    "upload QuickHackxBlindHack on npc 1",
+    0.3,
+    "upload QuickHack.BlindHack on npc [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hacks: player 1 uploads QuickHackxBlindHack on npc 1 (1x5",
+    0.3,
+    "hacks: player [0-9]+ uploads QuickHack.BlindHack on npc [0-9]+ \\(1.5"
+   ],
+   [
+    "a",
+    "hacks: player 1 uploads QuickHackxBlindHack on npc 1 (1x5",
+    0.3,
+    "hacks: player [0-9]+ uploads QuickHack.BlindHack on npc [0-9]+ \\(1.5"
+   ],
+   [
+    "a",
+    "npc 1: upload 0x1 of player 1 step 0",
+    0.3,
+    "npc [0-9]+: upload 0x[0-9a-f]+ of player [0-9]+ step 0"
+   ],
+   [
+    "peer",
+    "npc 1: upload 0x1 of player 1 step 0",
+    0.3,
+    "npc [0-9]+: upload 0x[0-9a-f]+ of player [0-9]+ step 0"
+   ],
+   [
+    "a",
+    "hacks: player 1's upload of QuickHackxBlindHack on npc 1 done",
+    0.3,
+    "hacks: player [0-9]+'s upload of QuickHack.BlindHack on npc [0-9]+ done"
+   ],
+   [
+    "a",
+    "npc 1: upload 0x1 of player 1 step 1",
+    0.3,
+    "npc [0-9]+: upload 0x[0-9a-f]+ of player [0-9]+ step 1"
+   ],
+   [
+    "peer",
+    "npc 1: upload 0x1 of player 1 step 1",
+    0.3,
+    "npc [0-9]+: upload 0x[0-9a-f]+ of player [0-9]+ step 1"
+   ],
+   [
+    "a",
+    "npcs: 1 gets BaseStatusEffectxBlind from player 1",
+    0.3,
+    "npcs: [0-9]+ gets BaseStatusEffect.Blind from player [0-9]+"
+   ]
+  ]
+ },
+ "answers": {}
+}

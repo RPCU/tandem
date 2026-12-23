@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# HOST:PATH is a path in the fake game machine's folder.
+args=()
+while [ $# -gt 0 ]; do
+  case $1 in
+  -l | -o) shift ;;
+  -*) ;;
+  *) args+=("${1#*:}") ;;
+  esac
+  shift
+done
+cd "$FAKEGAME_ROOT/tree" || exit 1
+to=${args[-1]}
+unset 'args[-1]'
+for from in "${args[@]}"; do
+  case $from in /*) ;; *) [ -e "$from" ] || from=$FAKEGAME_ROOT/remote/$from ;; esac
+  cp -r "$from" "$to" || exit 1
+done

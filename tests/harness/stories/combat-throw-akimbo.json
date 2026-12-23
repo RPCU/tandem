@@ -1,0 +1,75 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ],
+   [
+    "a",
+    "player 1: dual wields (",
+    0.3,
+    "player [0-9]+: dual wields \\("
+   ],
+   [
+    "a",
+    "we throw grenade 1",
+    0.3,
+    "we throw grenade [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1",
+    0.3,
+    "we throw grenade [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "throws: player 1's grenade 1 (ItemsxGrenadeFragRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeFragRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's grenade 1 (Items.GrenadeFragRegular) launched from their puppet at 1.249997 m/s",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeFragRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "[script] player 3: hands hold Items.Preset_Lexington_Default / none after the ask: asked again",
+    0.3,
+    "player [0-9]+: hands hold .* after the ask: asked again"
+   ],
+   [
+    "a",
+    "player 1: holds ItemsxPreset_Lexington_Default / ItemsxPreset_Unity_Default (true)",
+    0.3,
+    "player [0-9]+: holds Items.Preset_Lexington_Default / Items.Preset_Unity_Default \\(true\\)"
+   ]
+  ]
+ },
+ "answers": {
+  "a:held puppet": [
+   "Items.Preset_Lexington_Default Items.Preset_Unity_Default dual"
+  ]
+ }
+}

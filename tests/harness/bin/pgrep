@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Only the run's own processes: its games and its mock players.
+exec fgc pgrep "$@"

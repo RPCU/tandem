@@ -1,0 +1,110 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "puppet 65537: controller handed to the engine",
+    0.3,
+    "puppet 6[0-9]{4}: controller handed to the engine"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "npc 1 hacks player 1 with AIQuickHackxHackRevealPosition",
+    0.3,
+    "npc [0-9]+ hacks player [0-9]+ with AIQuickHack.HackRevealPosition"
+   ],
+   [
+    "peer",
+    "npc 1 hacks player 1 with AIQuickHackxHackRevealPosition",
+    0.3,
+    "npc [0-9]+ hacks player [0-9]+ with AIQuickHack.HackRevealPosition"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hacks: npc 1 hacks our V with AIQuickHackxHackRevealPosition (trace)",
+    0.3,
+    "hacks: npc [0-9]+ hacks our V with AIQuickHack.HackRevealPosition \\(trace\\)"
+   ],
+   [
+    "a",
+    "hacks: npc 1 hacks our V with AIQuickHackxHackRevealPosition (trace)",
+    0.3,
+    "hacks: npc [0-9]+ hacks our V with AIQuickHack.HackRevealPosition \\(trace\\)"
+   ]
+  ],
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  "a:test query upload#11": [
+   [
+    "a",
+    "hacks: npc 1xs trace of our V ran to its end: its owner sets its squad on us",
+    0.3,
+    "hacks: npc [0-9]+.s trace of our V ran to its end: its owner sets its squad on us"
+   ],
+   [
+    "a",
+    "npc 1's trace of player 1 ran to its end: its squad is set on them",
+    0.3,
+    "npc [0-9]+'s trace of player [0-9]+ ran to its end: its squad is set on them"
+   ],
+   [
+    "peer",
+    "npc 1's trace of player 1 ran to its end: its squad is set on them",
+    0.3,
+    "npc [0-9]+'s trace of player [0-9]+ ran to its end: its squad is set on them"
+   ],
+   [
+    "peer",
+    "npc 1's hack on player 1 ran to its end: its hack action ends",
+    0.3,
+    "npc [0-9]+'s hack on player [0-9]+ ran to its end: its hack action ends"
+   ]
+  ]
+ },
+ "answers": {
+  "a:upload": [
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0",
+   "1",
+   "none",
+   "0",
+   "1"
+  ]
+ }
+}

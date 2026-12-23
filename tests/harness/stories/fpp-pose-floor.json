@@ -1,0 +1,35 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer host#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ],
+   [
+    "a",
+    "poses: player 1xs workspot 2989155388837911441: authored for this body",
+    0.3,
+    "poses: player [0-9]+.s workspot 2989155388837911441: authored for this body"
+   ],
+   [
+    "a",
+    "[script] poses: player 2: plays its workspot (workspot 6288148575031799741)",
+    0.3,
+    "poses: player [0-9]+: plays its workspot"
+   ],
+   [
+    "a",
+    "[script] poses: player 1: its own body",
+    0.3,
+    "poses: player [0-9]+: its own body"
+   ]
+  ]
+ },
+ "answers": {}
+}

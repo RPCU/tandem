@@ -1,0 +1,91 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "save: leave solo -> session (stay)",
+    0.3,
+    "save: leave solo -> session"
+   ]
+  ],
+  "a:exit check#1": [
+   [
+    "a",
+    "exit: owes a save true, blocked by nothing, the gamexs locks: ",
+    0.3,
+    "exit: owes a save true, blocked by nothing, the game.s locks: "
+   ]
+  ],
+  "a:exit menu dry#1": [
+   [
+    "a",
+    "exit: the main menu held: our V is saved first (dry)",
+    0.3,
+    "exit: the main menu held: our V is saved first \\(dry\\)"
+   ],
+   [
+    "a",
+    "coop notice: Co-op: saving your V before exiting",
+    0.3,
+    "coop notice: Co-op: saving your V before exiting"
+   ],
+   [
+    "a",
+    "save: leave session -> cleaning (stay, left: story, bodies)",
+    0.3,
+    "save: leave session -> cleaning"
+   ],
+   [
+    "a",
+    "save: back from co-op: our own world is back, saving unlocked (leave = stay, a save wanted)",
+    0.3,
+    "save: back from co-op: our own world is back, saving unlocked \\(leave = stay, a save wanted\\)"
+   ],
+   [
+    "a",
+    "save: leave waiting -> saving",
+    0.3,
+    "save: leave waiting -> saving"
+   ],
+   [
+    "a",
+    "save: back from co-op: dry: no save written, counted as written",
+    0.3,
+    "save: back from co-op: dry: no save written, counted as written"
+   ],
+   [
+    "a",
+    "save: back from co-op: saved",
+    0.3,
+    "save: back from co-op: saved"
+   ],
+   [
+    "a",
+    "exit: dry: would go to the main menu now",
+    0.3,
+    "exit: dry: would go to the main menu now"
+   ]
+  ],
+  "a:progress#1": [
+   [
+    "a",
+    "saves: leave = stay, step solo, our lock false,  owed false, exit none",
+    0.3,
+    "saves: leave = stay, step solo, our lock false, .* owed false, exit none"
+   ]
+  ]
+ },
+ "answers": {}
+}

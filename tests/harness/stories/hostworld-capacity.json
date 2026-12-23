@@ -1,0 +1,81 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test reload#1": [
+   [
+    "a",
+    "campaign: a world loaded at 87597.8 s of playthrough time, playthrough 6af7457fbbc2a37b",
+    0.3,
+    "campaign: a world loaded"
+   ],
+   [
+    "a",
+    "[script] playing",
+    0.3,
+    "playing"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "[script] home: in the host's world; our V's record begins (written beside tandem.ini)",
+    0.3,
+    "home: in the host.s world; our V.s record begins"
+   ]
+  ],
+  "a:(mark)#3": [
+   [
+    "a",
+    "[script] save: home: loading our own save (the host's world is never saved)",
+    0.3,
+    "save: home: loading our own save"
+   ],
+   [
+    "a",
+    "home: our Vxs gains, round 1:  1 boosts",
+    0.3,
+    "home: our V.s gains, round [0-9]+: .* 1 boosts"
+   ],
+   [
+    "a",
+    "[script] home: our V's gains and items are as the session left them (after 1 round(s))",
+    0.3,
+    "home: our V.s gains and items are as the session left them"
+   ],
+   [
+    "a",
+    "[script] home: our V's co-op gains are given and saved",
+    0.3,
+    "home: our V.s co-op gains are given and saved"
+   ]
+  ],
+  "a:test reload#2": [
+   [
+    "a",
+    "campaign: a world loaded at 87597.8 s of playthrough time, playthrough 6af7457fbbc2a37b",
+    0.3,
+    "campaign: a world loaded"
+   ]
+  ]
+ },
+ "answers": {
+  "a:vitem shard 6": [
+   "given"
+  ],
+  "a:vitem capacity": [
+   "0",
+   "6"
+  ]
+ }
+}

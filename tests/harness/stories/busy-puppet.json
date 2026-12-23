@@ -1,0 +1,91 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ],
+   [
+    "a",
+    "player 1: busy 1 (flags 0x1",
+    0.3,
+    "player [0-9]+: busy 1 \\(flags 0x1"
+   ],
+   [
+    "a",
+    "[script] activities: player 2 is busy in a workspot (was nothing)",
+    0.3,
+    "activities: player [0-9]+ is busy in a workspot"
+   ]
+  ],
+  "a:busy report#1": [
+   [
+    "a",
+    "[script]   player 2: in a minigame, held true, workspot 0 state 0",
+    0.3,
+    "held true"
+   ],
+   [
+    "a",
+    "[script] activities: player 2 is busy nothing (was in a workspot)",
+    0.3,
+    "activities: player [0-9]+ is busy nothing \\(was in a workspot\\)"
+   ]
+  ],
+  "a:busy report#2": [
+   [
+    "a",
+    "[script] activities: ours nothing (flags 0, workspot 0), 0 busy puppet(s), asking false",
+    0.3,
+    "activities: ours nothing.*0 busy puppet"
+   ]
+  ],
+  "a:busy photo#1": [
+   [
+    "a",
+    "activities: our V is busy in photo mode",
+    0.3,
+    "activities: our V is busy in photo mode"
+   ],
+   [
+    "a",
+    "player 1 is busy: photo mode",
+    0.3,
+    "player 1 is busy: photo mode"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 is busy: photo mode",
+    0.3,
+    "player 1 is busy: photo mode"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  "a:busy off#1": [
+   [
+    "peer",
+    "player 1 is free again",
+    0.3,
+    "player 1 is free again"
+   ]
+  ]
+ },
+ "answers": {}
+}

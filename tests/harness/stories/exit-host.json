@@ -1,0 +1,75 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop status#1": [
+   [
+    "a",
+    "coop: Hosting on port 27550",
+    0.3,
+    "coop: Hosting on port 27550"
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:exit check#1": [
+   [
+    "a",
+    "[script] exit: owes a save false, blocked by nothing, the game's locks: none",
+    0.3,
+    "exit: owes a save false"
+   ]
+  ],
+  "a:exit menu#1": [
+   [
+    "a",
+    "[script] exit: the main menu: nothing of a session to save",
+    0.3,
+    "exit: the main menu: nothing of a session to save"
+   ],
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ],
+   [
+    "a",
+    "[script] left the game (the game's exit)",
+    0.3,
+    "left the game"
+   ],
+   [
+    "a",
+    "session ended: left the session",
+    0.3,
+    "session ended: left the session"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "session ended: left the session",
+    0.3,
+    "session ended: left the session"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ]
+ },
+ "answers": {}
+}

@@ -1,0 +1,77 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:comms objective#1": [
+   [
+    "a",
+    "comms: our objective at , shared",
+    0.3,
+    "comms: our objective at .*, shared"
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "player 1's waypoint: objective at",
+    0.3,
+    "player 1's waypoint: objective at"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1's waypoint: objective at",
+    0.3,
+    "player 1's waypoint: objective at"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "a",
+    "comms: waypoint of tandem-peer (kind 3) at , registered true",
+    0.3,
+    "comms: waypoint of tandem-peer \\(kind 3\\) at .*, registered true"
+   ]
+  ],
+  "a:comms report#1": [
+   [
+    "a",
+    "comms: waypoint of tandem-peer (kind 3) at (-1000",
+    0.3,
+    "comms: waypoint of tandem-peer \\(kind 3\\) at \\(-1000"
+   ],
+   [
+    "a",
+    "comms: waypoint of tandem-peer gone",
+    0.3,
+    "comms: waypoint of tandem-peer gone"
+   ]
+  ],
+  "a:comms report#2": [
+   [
+    "a",
+    "[script] comms: 2 ping marker(s), 0 waypoint marker(s) here",
+    0.3,
+    "comms: .* 0 waypoint marker\\(s\\) here"
+   ]
+  ]
+ },
+ "answers": {}
+}

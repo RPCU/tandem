@@ -1,0 +1,43 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "[script] arrival: joining tandem-peer behind the fast travel's loading screen (300 m), watching its moment",
+    0.3,
+    "arrival: joining tandem-peer behind the fast travel.s loading screen \\([0-9]+ m\\), watching its moment"
+   ],
+   [
+    "a",
+    "[script] travel: the fast travel's loading screen is over",
+    0.3,
+    "travel: the fast travel.s loading screen is over"
+   ],
+   [
+    "a",
+    "[script] arrival: into the host's moment: black until we watch it",
+    0.3,
+    "arrival: into the host.s moment: black until we watch it"
+   ],
+   [
+    "a",
+    "[script] spectate: watching tandem-peer's moment through their camera, our V parked: (a) a cutscene: no player control, the scene's camera",
+    0.3,
+    "spectate: watching .*our V parked: \\(a\\) a cutscene"
+   ]
+  ]
+ },
+ "answers": {}
+}

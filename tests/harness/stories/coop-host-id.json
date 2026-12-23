@@ -1,0 +1,303 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop set relay 192.0.2.2:27560#1": [
+   [
+    "a",
+    "setting: relay =  (saved to tandemxini)",
+    0.3,
+    "setting: relay = .* \\(saved to tandem.ini\\)"
+   ],
+   [
+    "a",
+    "host ID 11111111111111111111111111111111 (open to a join by it)",
+    0.3,
+    "host ID [0-9a-f]{32} \\(open to a join by it\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "peer",
+    "host ID 11111111111111111111111111111111 (open to a join by it)",
+    0.3,
+    "host ID [0-9a-f]{32} \\(open to a join by it\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "join code 1 (relay",
+    0.3,
+    "join code [0-9A-Z-]+ \\(relay"
+   ]
+  ],
+  "a:exit menu anyway#1": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop join 1#1": [
+   [
+    "a",
+    "[script] coop: main menu page save: [Your V from last time (level 27, LocKey#10962)] [Create a new V] [Continue] [Load Game] [Back]",
+    0.3,
+    "coop: main menu page save:"
+   ]
+  ],
+  "a:coop pick continue#1": [
+   [
+    "a",
+    "session: starting as join of code J27-06Q",
+    0.3,
+    "session: starting as join of code"
+   ],
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player [0-9]+"
+   ],
+   [
+    "a",
+    "the host's ID heard: d3c3a347…",
+    0.3,
+    "the host's ID heard: [0-9a-f]{8}"
+   ],
+   [
+    "a",
+    "campaign: our V noted for id:d3c3a3475d3dc9a7277fd11797637d8d (playthrough not known, learnt from its saves' times at the next main menu)",
+    0.3,
+    "campaign: our V noted for id:[0-9a-f]{32}"
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:exit menu anyway#2": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop menu join#1": [
+   [
+    "a",
+    "presence: 1 recent host(s) asked of the relay, 1 answered",
+    0.3,
+    "presence: [0-9]+ recent host\\(s\\) asked of the relay"
+   ],
+   [
+    "a",
+    "[script] coop: main menu page join: [tandem-peer (online: join)] [tandem-peer (online, 192.0.2.7:27550)] [Victor (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [Enter a join code] [Back]",
+    0.3,
+    "coop: main menu: the saves. list came: page join built again|coop: main menu page join:.*tandem-peer \\(online: join\\)"
+   ]
+  ],
+  "a:coop menu shown#1": [
+   [
+    "a",
+    "coop: main menu shows page join as built",
+    0.3,
+    "coop: main menu shows page join as built"
+   ]
+  ],
+  "a:coop pick tandem-peer#1": [
+   [
+    "a",
+    "coop: main menu: tandem-peer is joinable: by its host ID",
+    0.3,
+    "coop: main menu: tandem-peer is joinable: by its host ID"
+   ],
+   [
+    "a",
+    "[script] coop: main menu page save: [Your V from last time (level 27, LocKey#10962)] [Create a new V] [Continue] [Load Game] [Back]",
+    0.3,
+    "coop: main menu page save:.*Your V from last time"
+   ]
+  ],
+  "a:coop pick your v from last time#1": [
+   [
+    "a",
+    "join by host ID through relay",
+    0.3,
+    "join by host ID through relay"
+   ],
+   [
+    "a",
+    "session: starting as join of 192.0.2.7:27550",
+    0.3,
+    "session: starting as join"
+   ],
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player [0-9]+"
+   ],
+   [
+    "a",
+    "+ player 1 (",
+    0.3,
+    "\\+ player [0-9]+ \\("
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "+ player 1 (",
+    0.3,
+    "\\+ player [0-9]+ \\("
+   ]
+  ],
+  "a:coop leave#2": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ],
+   [
+    "a",
+    "host ID 11111111111111111111111111111111 (invite only)",
+    0.3,
+    "host ID [0-9a-f]{32} \\(invite only\\)"
+   ]
+  ],
+  ":peer host#2": [
+   [
+    "peer",
+    "host ID 11111111111111111111111111111111 (invite only)",
+    0.3,
+    "host ID [0-9a-f]{32} \\(invite only\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "relay: registered",
+    0.3,
+    "relay: registered"
+   ]
+  ],
+  "a:exit menu anyway#3": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ]
+  ],
+  "a:(mark)#4": [
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ],
+   [
+    "a",
+    "[script] main menu world: not a game",
+    0.3,
+    "main menu world: not a game"
+   ]
+  ],
+  "a:coop menu join#2": [
+   [
+    "a",
+    "presence: 1 recent host(s) asked of the relay, 1 answered",
+    0.3,
+    "presence: [0-9]+ recent host\\(s\\) asked of the relay"
+   ]
+  ],
+  "a:coop menu join#3": [
+   [
+    "a",
+    "coop: main menu page join:tandem-peer (online, not open to you)",
+    0.3,
+    "coop: main menu page join:.*tandem-peer \\(online, not open to you\\)"
+   ]
+  ],
+  "a:coop menu coop#1": [
+   [
+    "a",
+    "coop: main menu page coop:",
+    0.3,
+    "coop: main menu page coop:"
+   ]
+  ],
+  "a:coop menu join#4": [
+   [
+    "a",
+    "[script] coop: main menu page join: [tandem-peer (online: join)] [tandem-peer (online, 192.0.2.7:27550)] [Victor (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [Enter a join code] [Back]",
+    0.3,
+    "coop: main menu page join:.*tandem-peer \\(offline\\)"
+   ]
+  ]
+ },
+ "answers": {}
+}

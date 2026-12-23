@@ -1,0 +1,65 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ],
+   [
+    "a",
+    "player 1: busy 4 (flags 0x5",
+    0.3,
+    "player [0-9]+: busy 4 \\(flags 0x5"
+   ],
+   [
+    "a",
+    "[script] activities: player 2 is busy in a minigame (was nothing)",
+    0.3,
+    "activities: player [0-9]+ is busy in a minigame"
+   ],
+   [
+    "a",
+    "poses: player 1's workspot 2737696118300371181: ",
+    0.3,
+    "poses: player [0-9]+'s workspot 2737696118300371181: "
+   ]
+  ],
+  "a:busy report#1": [
+   [
+    "a",
+    "[script]   player 2: in a minigame, held true, workspot 0 state 0",
+    0.3,
+    "held true"
+   ],
+   [
+    "a",
+    "[script] activities: player 2 is busy nothing (was in a minigame)",
+    0.3,
+    "activities: player [0-9]+ is busy nothing \\(was in a minigame\\)"
+   ]
+  ],
+  "a:busy report#2": [
+   [
+    "a",
+    "[script] activities: ours nothing (flags 0, workspot 0), 0 busy puppet(s), asking false",
+    0.3,
+    "activities: ours nothing.*0 busy puppet"
+   ]
+  ],
+  "a:test query players#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ]
+ },
+ "answers": {}
+}

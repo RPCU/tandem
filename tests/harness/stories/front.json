@@ -1,0 +1,65 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "tandem-peer joined (player 3, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ],
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "controller handed to the engine"
+   ],
+   [
+    "a",
+    "player 3: look of 15 keys and 4 items (revision 1)",
+    0.3,
+    "look of [0-9]+ keys"
+   ],
+   [
+    "a",
+    "  player 2: 20 states, 0 dropped, 48 poses, drawn 76 ms behind (jitter 5 ms, transit 3 ms, every 54 ms)",
+    0.3,
+    "player [0-9]+: [0-9]+ states, 0 dropped"
+   ],
+   [
+    "a",
+    "pose stream: player 3 drawn on graph instance 0x5d7fd9d50",
+    0.3,
+    "pose stream: player [0-9]+ drawn"
+   ],
+   [
+    "a",
+    "look from player 1",
+    0.3,
+    "look from player 1"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "look from player 1",
+    0.3,
+    "look from player 1"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ]
+ },
+ "answers": {}
+}

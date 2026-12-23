@@ -1,0 +1,109 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ],
+   [
+    "a",
+    "[script] comms: link with tandem-peer: 0 -> 1",
+    0.3,
+    "comms: link with tandem-peer: 0 -> 1"
+   ],
+   [
+    "a",
+    "accepted player 1xs link request",
+    0.3,
+    "accepted player 1.s link request"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "accepted player 1xs link request",
+    0.3,
+    "accepted player 1.s link request"
+   ],
+   [
+    "a",
+    "[script] comms: link with tandem-peer: 1 -> 3",
+    0.3,
+    "comms: link with tandem-peer: 1 -> 3"
+   ]
+  ],
+  "a:comms tag#1": [
+   [
+    "a",
+    "comms: tagged npc 1 for the linked",
+    0.3,
+    "comms: tagged npc [0-9]+ .*for the linked|comms: nothing to tag"
+   ]
+  ],
+  "a:comms unlink tandem-peer#1": [
+   [
+    "a",
+    "comms: link with tandem-peer: 3 -> 2",
+    0.3,
+    "comms: link with tandem-peer: 3 -> 2"
+   ],
+   [
+    "a",
+    "player 1's link: mode 2, 1 listed: we ask them",
+    0.3,
+    "player 1's link: mode 2, 1 listed: we ask them"
+   ],
+   [
+    "peer",
+    "player 1's link: mode 2, 1 listed: we ask them",
+    0.3,
+    "player 1's link: mode 2, 1 listed: we ask them"
+   ]
+  ],
+  "a:comms link tandem-peer#1": [
+   [
+    "peer",
+    "comms: link with tandem-peer: 2 -> 3",
+    0.3,
+    "comms: link with tandem-peer: 2 -> 3"
+   ],
+   [
+    "a",
+    "comms: link with tandem-peer: 2 -> 3",
+    0.3,
+    "comms: link with tandem-peer: 2 -> 3"
+   ]
+  ],
+  "a:coop set link off#1": [
+   [
+    "a",
+    "player 1's link: mode 0",
+    0.3,
+    "player 1's link: mode 0"
+   ],
+   [
+    "peer",
+    "player 1's link: mode 0",
+    0.3,
+    "player 1's link: mode 0"
+   ]
+  ]
+ },
+ "answers": {}
+}

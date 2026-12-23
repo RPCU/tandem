@@ -1,0 +1,23 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "peer",
+    "the session's rules: friendly fire off",
+    0.3,
+    "the session's rules: friendly fire off"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ]
+ },
+ "answers": {}
+}

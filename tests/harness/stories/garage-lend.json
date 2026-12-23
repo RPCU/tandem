@@ -1,0 +1,57 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player"
+   ]
+  ],
+  ":peer host#1": [
+   [
+    "a",
+    "our cars: lent to nobody",
+    0.3,
+    "our cars: lent to nobody"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "our cars: lent to nobody",
+    0.3,
+    "our cars: lent to nobody"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 lends its cars: crew",
+    0.3,
+    "player [0-9]+ lends its cars: (crew|owner|never)"
+   ]
+  ],
+  "a:garage#1": [
+   [
+    "a",
+    "garage: our cars lent to crew; tandem-peer: never",
+    0.3,
+    "garage: our cars lent to (crew|owner|never); tandem-peer: never"
+   ]
+  ]
+ },
+ "answers": {}
+}

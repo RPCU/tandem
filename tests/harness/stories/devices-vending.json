@@ -1,0 +1,187 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:fixture pins 16#1": [
+   [
+    "a",
+    "[script] fixture: pins done (16 of 155 activity pins)",
+    0.3,
+    "fixture: pins done"
+   ],
+   [
+    "a",
+    "[script] fixture: pin GangWatchVariant at 86.672493 m (-843.128296 1927.940186 35.833660)",
+    0.3,
+    ".*fixture: pin [A-Za-z0-9_]* at [0-9.]* m \\(([-0-9.]*) ([-0-9.]*) ([-0-9.]*)\\).*"
+   ]
+  ],
+  "a:device near vending#1": [
+   [
+    "a",
+    "[script] devices: nearest vending 2d1bae5c116cdae7 VendingMachineControllerPS at 17.312605 m: on, plain, value -1",
+    0.3,
+    "devices: (nearest vending [0-9a-f]+ [A-Za-z]+ at [0-9.]+ m|no vending within)"
+   ]
+  ],
+  "a:(mark)#3": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  "a:device near vending#2": [
+   [
+    "a",
+    "[script] devices: nearest vending 2d1bae5c116cdae7 VendingMachineControllerPS at 17.312605 m: on, plain, value -1",
+    0.3,
+    "devices: nearest vending [0-9a-f]+ [A-Za-z]+ at "
+   ]
+  ],
+  "a:test query device 2d1bae5c116cdae7 state#1": [
+   [
+    "a",
+    "on, ",
+    0.3,
+    "^on, "
+   ]
+  ],
+  "a:device off vending#1": [
+   [
+    "a",
+    "devices: off 2d1bae5c116cdae7 a at ",
+    0.3,
+    "devices: off 2d1bae5c116cdae7 [A-Za-z]+ at "
+   ],
+   [
+    "a",
+    "devices: 2d1bae5c116cdae7 a is now off, ",
+    0.3,
+    "devices: 2d1bae5c116cdae7 [A-Za-z]+ is now off, "
+   ],
+   [
+    "a",
+    "device 2d1bae5c116cdae7 (0x1): off, a, value 1 by player 1, played",
+    0.3,
+    "device 2d1bae5c116cdae7 \\(0x[0-9a-f]+\\): off, [a-z+]+, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "device 2d1bae5c116cdae7 (0x1): off, a, value 1 by player 1, played",
+    0.3,
+    "device 2d1bae5c116cdae7 \\(0x[0-9a-f]+\\): off, [a-z+]+, value -?[0-9]+ by player 1, played"
+   ]
+  ],
+  "a:test query device 2d1bae5c116cdae7 state#3": [
+   [
+    "peer",
+    "off, ",
+    0.3,
+    "^off, "
+   ]
+  ],
+  "a:device break vending#1": [
+   [
+    "a",
+    "devices: 2d1bae5c116cdae7 a is now off, broken",
+    0.3,
+    "devices: 2d1bae5c116cdae7 [A-Za-z]+ is now off, [a-z+]*broken"
+   ],
+   [
+    "a",
+    "device 2d1bae5c116cdae7 (0x1): off, broken, value 1 by player 1, played",
+    0.3,
+    "device 2d1bae5c116cdae7 \\(0x[0-9a-f]+\\): off, [a-z+]*broken[a-z+]*, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "device 2d1bae5c116cdae7 (0x1): off, broken, value 1 by player 1, played",
+    0.3,
+    "device 2d1bae5c116cdae7 \\(0x[0-9a-f]+\\): off, [a-z+]*broken[a-z+]*, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  "a:device mend vending#2": [
+   [
+    "peer",
+    "devices: 2d1bae5c116cdae7 a is now off, ",
+    0.3,
+    "devices: 2d1bae5c116cdae7 [A-Za-z]+ is now off, "
+   ],
+   [
+    "a",
+    "devices: 2d1bae5c116cdae7 a is now off, ",
+    0.3,
+    "devices: 2d1bae5c116cdae7 [A-Za-z]+ is now off, "
+   ]
+  ],
+  "a:device on vending#2": [
+   [
+    "a",
+    "[script] devices: 2d1bae5c116cdae7 VendingMachineControllerPS is now on, invulnerable, value -1",
+    0.3,
+    "devices: 2d1bae5c116cdae7 [A-Za-z]+ is now on, "
+   ],
+   [
+    "a",
+    "device 2d1bae5c116cdae7 (0x1): on, a, value 1 by player 1, played",
+    0.3,
+    "device 2d1bae5c116cdae7 \\(0x[0-9a-f]+\\): on, [a-z+]+, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "device 2d1bae5c116cdae7 (0x1): on, a, value 1 by player 1, played",
+    0.3,
+    "device 2d1bae5c116cdae7 \\(0x[0-9a-f]+\\): on, [a-z+]+, value -?[0-9]+ by player 1, played"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ]
+ },
+ "answers": {
+  "a:device 2d1bae5c116cdae7 state": [
+   "on, glitching+invulnerable, value -1",
+   "on, glitching+invulnerable, value -1",
+   "off, ",
+   "broken",
+   "on, glitching+invulnerable, value -1"
+  ]
+ }
+}

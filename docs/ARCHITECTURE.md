@@ -67,7 +67,7 @@ task touches ([Topic files](#topic-files)).
 | `core/` | protocol, transport (ENet), session (`Endpoint`); platform-independent C++23 | both CMake presets |
 | `plugin/` | the RED4ext plugin (`tandem.dll`, Windows x64): entry points, config, net thread; `report/`: `tandem-report.exe`, the bug report without the game | `windows` preset (clang-cl) |
 | `peer/` | `tandem-peer`, the mock player (Linux); `peer/sim/`: the simulated second game (`tandem_sim`: referee, world, story, V, personas, coverage) | `linux` preset |
-| `tests/` | doctest unit and loopback tests of `core/` (Linux) | `linux` preset |
+| `tests/` | doctest unit and loopback tests of `core/` (Linux); `tests/harness/`: the fake game the scenarios run on without the game machine | `linux` preset; Python, a C compiler, zsh |
 | `relay/` | `tandem-relay`, NAT fallback (Go, stdlib only): `cmd/tandem-relay`, `internal/relay`; `Dockerfile`: the image without Nix | Go / `nix/relay.nix` / `docker build relay/` |
 | `nix/`, `default.nix` | relay package and OCI image (and its arm64 twin, `relayImageArm64`); redscript (the game's scc, built for Linux); redscript-vm, patched to run our scripts outside the game | `nix-build -A relayImage` |
 | `deploy/kubernetes/base` | kustomize base for the relay; `kgateway/`: the base with kgateway in front of its HTTP side; `playit/`: reached through playit.gg tunnels (the agent as a sidecar, PROXY v2); `edge/`: a component putting each replica on its own edge node, UDP by hostPort (no UDP load balancer); `kgateway-edge/`: both | `task k8s:check` |

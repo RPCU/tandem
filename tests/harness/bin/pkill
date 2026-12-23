@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Never another run's, nor one of this machine's.
+signal=
+args=()
+for a in "$@"; do
+  case $a in -[A-Z0-9]*) signal=$a ;; *) args+=("$a") ;; esac
+done
+pids=$(fgc pgrep "${args[@]}") || exit 1
+# shellcheck disable=SC2086 # (a list of pids)
+kill $signal $pids

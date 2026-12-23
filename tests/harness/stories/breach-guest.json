@@ -1,0 +1,93 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:device near ap#1": [
+   [
+    "a",
+    "devices: nearest ap 1 AccessPointControllerPS at ",
+    0.3,
+    "devices: nearest ap [0-9a-f]+ AccessPointControllerPS at "
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "breached network 1 npc 0 with 3 daemon(s) (--breach)",
+    0.3,
+    "breached network 1 npc 0 with 3 daemon\\(s\\) \\(--breach\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "breached network 1 npc 0 with 3 daemon(s) (--breach)",
+    0.3,
+    "breached network 1 npc 0 with 3 daemon\\(s\\) \\(--breach\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "our breach of network 1 npc 0: granted, by player 1",
+    0.3,
+    "our breach of network 1 npc 0: granted, by player [0-9]+"
+   ],
+   [
+    "a",
+    "breach: player 1's won breach of 1: 1 run here (MinigameActionxNetworkCameraShutdown,MinigameActionxNetworkLowerICEMedium)",
+    0.3,
+    "breach: player [0-9]+'s won breach of 1: [1-9][0-9]* run here \\(MinigameAction.NetworkCameraShutdown,MinigameAction.NetworkLowerICEMedium\\)"
+   ],
+   [
+    "a",
+    "device 1 (0x1): on, exposed+breached, value -1 by player 1, played",
+    0.3,
+    "device 1 \\(0x[0-9a-f]+\\): on, exposed\\+breached, value -1 by player [0-9]+, played"
+   ],
+   [
+    "peer",
+    "device 1 (0x1): on, exposed+breached, value -1 by player 1, played",
+    0.3,
+    "device 1 \\(0x[0-9a-f]+\\): on, exposed\\+breached, value -1 by player [0-9]+, played"
+   ]
+  ],
+  "a:breach ap NetworkLowerICEMajor#1": [
+   [
+    "a",
+    "breach: the host refuses ours of network 1: breached first by player 1",
+    0.3,
+    "breach: the host refuses ours of network 1: breached first by player [0-9]+"
+   ],
+   [
+    "a",
+    "breach: ours of 1 pays nothing (hold 1): player 1 was first",
+    0.3,
+    "breach: ours of 1 pays nothing \\(hold [0-9]+\\): player [0-9]+ was first"
+   ],
+   [
+    "a",
+    "breach: ours of 1 is still a won minigame here, without its payout (x kept)",
+    0.3,
+    "breach: ours of 1 is still a won minigame here, without its payout \\([^)]+ kept\\)"
+   ]
+  ]
+ },
+ "answers": {}
+}

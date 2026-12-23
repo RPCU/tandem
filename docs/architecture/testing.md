@@ -27,6 +27,7 @@
 | degradations | every id the scripts, the plugin and the scenarios name is in the catalogue as what it is said as (a state, a fallback), with its text in English and French and its row in `degradations.md`; none that nothing registers (`tools/degraded.py lint`, in CI) | `task degraded:check` |
 | other mods | every method another mod's redscript or CET Lua wraps, replaces or observes, against the ones tandem wraps: conflicts, order-sensitive, harmless chains (`tools/mods-check.py`, on any game folder or copy) | `task mods:check DIR=…` |
 | scenarios | the real game against the mock player, checked on the game's log | `task scenario -- all`, `task sweep` |
+| fake game | every scenario start to end on this machine, in seconds, against a program that stands in for the game: it passes on a healthy game and fails on a silent one ("The fake game", below) | `task harness:check` |
 | in game | deploy the DLL, read its log | `task deploy`, `task logs` |
 
 The autopilot (our real V played without a human, for recordings and scenarios): [autopilot.md](autopilot.md).
@@ -1155,6 +1156,41 @@ NAME:TYPE[:SEATS]` (driven, as `--vehicle`), `--look-piece NAME:TYPE`
   log) and `coop mods names` (ask for the others' mod names).
   `tandem-peer mods PATH` prints what tandem makes of a game folder's mods
   (names and contents) or of a list of file names (`tests/data/mods-sample.tsv`).
+
+## The fake game
+
+`tests/harness/` runs a scenario with the real `tools/scenario.sh` and
+`tools/game.sh`, without the game machine (`stage.py NAME`, `--keep DIR`
+for its evidence):
+
+- **The game machine** is a folder: `bin/ssh` runs the remote command
+  there in zsh, as the game machine does; scp, rsync, `tools/instance.sh`,
+  the mock player, the pilot and the relay are the programs of `bin/`.
+- **The game** (`fakegame.py`, one or two) has a process with its name and
+  its instance's mark, takes `tandem.cmd`, writes a log that rotates, and
+  answers `test reset`, `test query`, `test choice`, `teleport`,
+  `degraded` and `coop leave|host|join`. All else it says is the
+  scenario's story.
+- **The clock** is virtual (`vclock.c`, preloaded): a wait costs its
+  processes, not its seconds; `SECONDS`, `date` and Python agree.
+- **A story** (`stories/NAME.json`) is what a healthy game says and answers
+  in one scenario: lines bound to the command, mark or mock player's start
+  they follow. `learn.py NAME` writes it: it gives the scenario each line it
+  looks for, a real one when a corpus of logs is given (`corpus.py build`,
+  scrubbed), else the shortest that matches, and changes each value the
+  scenario refuses. So a story shows that the scenario can pass, never
+  that the game does what it checks.
+- **Mutations** (`mutate.py NAME`): the game goes wrong in one general way
+  (silent, one line missing or only an old one, a query with no answer, a
+  command not known, dead, frozen) and the scenario must fail or say
+  `STAGING FAILED`; slow, rotated and late it must still pass. A scenario
+  that passes when it must not is at fault.
+
+`task harness:check` (CI, `harness`): every scenario has a story or a line
+in `stories.none` (which only shrinks), passes on it and fails on a silent
+game; one the branch changes gets every mutation. A new scenario:
+`python3 tests/harness/learn.py NAME`, and commit its story.
+`FAKEGAME_TREE=DIR` tries another worktree's scripts.
 
 ## Testing without the game
 

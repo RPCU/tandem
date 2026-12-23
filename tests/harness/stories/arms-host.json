@@ -1,0 +1,221 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  ":peer join#1": [
+   [
+    "peer",
+    "holding ItemsxMantisBlades",
+    0.3,
+    "holding Items.MantisBlades"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hit npc 1 (mantis): 35 health, 0 poise, flags 0x4",
+    0.3,
+    "hit npc [0-9]+ \\(mantis\\): 35 health, 0 poise, flags 0x4"
+   ],
+   [
+    "peer",
+    "outcomes: npc 1 took player 1's strike (): 1 health, with ItemsxMantisBlades (Cyb_MantisBlades)",
+    0.3,
+    "outcomes: npc [0-9]+ took player [0-9]+'s strike \\([^)]*\\): [0-9.]+ health, with Items.MantisBlades \\(Cyb_MantisBlades\\)"
+   ],
+   [
+    "a",
+    "[script] outcomes: npc 44 took player 5's strike (MantisBladesAttacks.MantisBladesComboAttack1): 60.8 health, with Items.MantisBlades (Cyb_MantisBlades)",
+    0.3,
+    "outcomes: npc [0-9]+ took player [0-9]+'s strike \\([^)]*\\): [0-9.]+ health, with Items.MantisBlades \\(Cyb_MantisBlades\\)"
+   ],
+   [
+    "a",
+    "[script] npcs: 1 died (killer: player 3)",
+    0.3,
+    "npcs: [0-9]+ died \\(killer: player ([2-9]|[1-9][0-9]+)\\)"
+   ],
+   [
+    "a",
+    "outcomes: 1 struck by player 1: 1 of 1 health, 0 poise, flags 4, zone 2",
+    0.3,
+    "outcomes: [0-9]+ struck by player [0-9]+: [0-9.]+ of [0-9.]+ health, 0(\\.0+)? poise, flags 4, zone 2"
+   ],
+   [
+    "a",
+    "outcomes: 1's killing strike cuts part 0 (wound 0, weapon ItemsxMantisBlades)",
+    0.3,
+    "outcomes: [0-9]+'s killing strike cuts part 0 \\(wound 0, weapon Items.MantisBlades\\)"
+   ],
+   [
+    "a",
+    "npc 1 loses part 0",
+    0.3,
+    "npc [0-9]+ loses part 0"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "npc 1 loses part 0",
+    0.3,
+    "npc [0-9]+ loses part 0"
+   ],
+   [
+    "peer",
+    "player 1 left",
+    0.3,
+    "player [0-9]+ left"
+   ],
+   [
+    "a",
+    "player 2 left",
+    0.3,
+    "player [0-9]+ left"
+   ]
+  ],
+  "a:npc spawn 3#2": [
+   [
+    "a",
+    "holding ItemsxStrongArms",
+    0.3,
+    "holding Items.StrongArms"
+   ]
+  ],
+  ":peer join#2": [
+   [
+    "peer",
+    "holding ItemsxStrongArms",
+    0.3,
+    "holding Items.StrongArms"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hit npc 1 (gorilla): 35 health, 0 poise, flags 0x4",
+    0.3,
+    "hit npc [0-9]+ \\(gorilla\\): 35 health, 0 poise, flags 0x4"
+   ],
+   [
+    "peer",
+    "outcomes: npc 1 took player 1's strike (): 1 health, with ItemsxStrongArms (Cyb_StrongArms)",
+    0.3,
+    "outcomes: npc [0-9]+ took player [0-9]+'s strike \\([^)]*\\): [0-9.]+ health, with Items.StrongArms \\(Cyb_StrongArms\\)"
+   ],
+   [
+    "a",
+    "outcomes: npc 1 took player 1's strike (): 1 health, with ItemsxStrongArms (Cyb_StrongArms)",
+    0.3,
+    "outcomes: npc [0-9]+ took player [0-9]+'s strike \\([^)]*\\): [0-9.]+ health, with Items.StrongArms \\(Cyb_StrongArms\\)"
+   ],
+   [
+    "a",
+    "[script] npcs: 1 died (killer: player 3)",
+    0.3,
+    "npcs: [0-9]+ died \\(killer: player ([2-9]|[1-9][0-9]+)\\)"
+   ],
+   [
+    "a",
+    "npc 1: the one-punch mark on its body (--strike gorilla)",
+    0.3,
+    "npc [0-9]+: the one-punch mark on its body \\(--strike gorilla\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "npc 1: the one-punch mark on its body (--strike gorilla)",
+    0.3,
+    "npc [0-9]+: the one-punch mark on its body \\(--strike gorilla\\)"
+   ],
+   [
+    "a",
+    "npcs: 1 gets BaseStatusEffectxGorillaArmsOnePunchNPCMark from player 1",
+    0.3,
+    "npcs: [0-9]+ gets BaseStatusEffect.GorillaArmsOnePunchNPCMark from player [0-9]+"
+   ],
+   [
+    "a",
+    "outcomes: a guest's one-punch slow motion kept off our V",
+    0.3,
+    "outcomes: a guest's one-punch slow motion kept off our V"
+   ],
+   [
+    "peer",
+    "npcs: 1 gets BaseStatusEffectxGorillaArmsOnePunchNPCMark from player 1",
+    0.3,
+    "npcs: [0-9]+ gets BaseStatusEffect.GorillaArmsOnePunchNPCMark from player [0-9]+"
+   ]
+  ],
+  "a:npc spawn 3#3": [
+   [
+    "a",
+    "holding ItemsxNanoWires",
+    0.3,
+    "holding Items.NanoWires"
+   ]
+  ],
+  ":peer join#3": [
+   [
+    "peer",
+    "holding ItemsxNanoWires",
+    0.3,
+    "holding Items.NanoWires"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "hit npc 1 (monowire): 35 health, 0 poise, flags 0x4",
+    0.3,
+    "hit npc [0-9]+ \\(monowire\\): 35 health, 0 poise, flags 0x4"
+   ],
+   [
+    "a",
+    "outcomes: npc 1 took player 1's strike (): 1 health, with ItemsxNanoWires (Cyb_NanoWires)",
+    0.3,
+    "outcomes: npc [0-9]+ took player [0-9]+'s strike \\([^)]*\\): [0-9.]+ health, with Items.NanoWires \\(Cyb_NanoWires\\)"
+   ],
+   [
+    "a",
+    "[script] npcs: 1 died (killer: player 3)",
+    0.3,
+    "npcs: [0-9]+ died \\(killer: player ([2-9]|[1-9][0-9]+)\\)"
+   ],
+   [
+    "a",
+    "player 2 left",
+    0.3,
+    "player [0-9]+ left"
+   ]
+  ]
+ },
+ "answers": {
+  "a:dilation": [
+   "no"
+  ]
+ }
+}

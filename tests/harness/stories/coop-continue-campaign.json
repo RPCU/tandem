@@ -1,0 +1,155 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop campaign mark#1": [
+   [
+    "a",
+    "campaign: this world is a co-op campaign (playthrough 6af7457fbbc2a37b)",
+    0.3,
+    "campaign: this world is a co-op campaign"
+   ]
+  ],
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:exit menu anyway#1": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ],
+   [
+    "a",
+    "[script] campaign: reading the metadata of 1 save(s)",
+    0.3,
+    "campaign: reading the metadata of [0-9]+ save"
+   ]
+  ],
+  "a:coop status#1": [
+   [
+    "a",
+    "campaign: learnt from the saves: 1 co-op campaign",
+    0.3,
+    "campaign: learnt from the saves: [1-9][0-9]* co-op campaign"
+   ]
+  ],
+  "a:coop campaign#1": [
+   [
+    "a",
+    "campaign: the co-op campaign to continue: save 1",
+    0.3,
+    "campaign: the co-op campaign to continue: save [0-9]+"
+   ]
+  ],
+  "a:coop menu coop#1": [
+   [
+    "a",
+    "coop: main menu page coop: [Continue co-op campaign] [Start a new co-op game]",
+    0.3,
+    "coop: main menu page coop: \\[Continue co-op campaign\\] \\[Start a new co-op game\\]"
+   ]
+  ],
+  "a:coop menu shown#1": [
+   [
+    "a",
+    "coop: main menu shows page coop as built",
+    0.3,
+    "coop: main menu shows page coop as built"
+   ],
+   [
+    "a",
+    "coop: main menu status: Co-op campaign: level 1",
+    0.3,
+    "coop: main menu status: Co-op campaign: level [0-9]+"
+   ]
+  ],
+  "a:coop pick continue co-op campaign#1": [
+   [
+    "a",
+    "coop: main menu: continuing the co-op campaign: save 1 ",
+    0.3,
+    "coop: main menu: continuing the co-op campaign: save 1 "
+   ],
+   [
+    "a",
+    "campaign: a world loaded at 87597.8 s of playthrough time, playthrough 6af7457fbbc2a37b",
+    0.3,
+    "campaign: a world loaded at [0-9.]+ s of playthrough time, playthrough [^n]"
+   ],
+   [
+    "a",
+    "session: starting as host on UDP 27550",
+    0.3,
+    "session: starting as host on UDP 27550"
+   ],
+   [
+    "a",
+    "hosting on UDP 27550",
+    0.3,
+    "hosting on UDP 27550"
+   ],
+   [
+    "a",
+    "campaign: this world is a co-op campaign (playthrough 6af7457fbbc2a37b)",
+    0.3,
+    "campaign: this world is a co-op campaign \\(playthrough [^n]"
+   ],
+   [
+    "a",
+    "[script] playing",
+    0.3,
+    "\\[script\\] playing.?$"
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "in the session",
+    0.3,
+    "in the session"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ],
+  "a:coop campaign unmark#1": [
+   [
+    "a",
+    "campaign: this world is no longer a co-op campaign",
+    0.3,
+    "campaign: this world is no longer a co-op campaign"
+   ]
+  ]
+ },
+ "answers": {}
+}

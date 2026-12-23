@@ -1,0 +1,77 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query health#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "we throw launcher round 1 (Items.ExplosiveDamageRound)",
+    0.3,
+    "we throw launcher round [0-9]+ \\(Items\\.ExplosiveDamageRound\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw launcher round 1 (Items.ExplosiveDamageRound)",
+    0.3,
+    "we throw launcher round [0-9]+ \\(Items\\.ExplosiveDamageRound\\)"
+   ],
+   [
+    "a",
+    "throws: player 1's round (Items.ExplosiveDamageRound) leaves their puppet's arm, that round installed on it",
+    0.3,
+    "throws: player [0-9]+'s round \\(Items\\.ExplosiveDamageRound\\) leaves their puppet's arm, that round installed on it"
+   ],
+   [
+    "a",
+    "throws: player 1's throw 1 (kind 2) flies here",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ \\(kind 2\\) flies here"
+   ],
+   [
+    "a",
+    "our round 1 explodes",
+    0.3,
+    "our round [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our round 1 explodes",
+    0.3,
+    "our round [0-9]+ explodes"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ]
+ },
+ "answers": {
+  "a:health low": [
+   "100"
+  ]
+ }
+}

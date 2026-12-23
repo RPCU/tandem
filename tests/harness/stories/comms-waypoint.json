@@ -1,0 +1,47 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:teleport home#1": [
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "comms: waypoint of tandem-peer (kind 1) at , registered true",
+    0.3,
+    "comms: waypoint of tandem-peer \\(kind 1\\) at .*, registered true"
+   ]
+  ],
+  "a:comms report#1": [
+   [
+    "a",
+    "comms:  1 waypoint marker(s) here",
+    0.3,
+    "comms: .* 1 waypoint marker\\(s\\) here"
+   ],
+   [
+    "a",
+    "comms: waypoint of tandem-peer gone",
+    0.3,
+    "comms: waypoint of tandem-peer gone"
+   ]
+  ],
+  "a:comms report#2": [
+   [
+    "a",
+    "[script] comms: 2 ping marker(s), 0 waypoint marker(s) here",
+    0.3,
+    "comms: .* 0 waypoint marker\\(s\\) here"
+   ]
+  ]
+ },
+ "answers": {}
+}

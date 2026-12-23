@@ -1,0 +1,45 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop leave#1": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop join 192.0.2.2:27550#1": [
+   [
+    "a",
+    "arrival: joining tandem-peer behind the fast travelxs loading screen (1 m), at its scenexs edge",
+    0.3,
+    "arrival: joining tandem-peer behind the fast travel.s loading screen \\([0-9]+ m\\), at its scene.s edge"
+   ],
+   [
+    "a",
+    "[script] travel: screen restored (the loading screen ended)",
+    0.3,
+    "travel: screen restored"
+   ],
+   [
+    "a",
+    "[script] travel: arrived next to tandem-peer (the arrival)",
+    0.3,
+    "travel: arrived next to tandem-peer"
+   ]
+  ],
+  "a:story spectate report#1": [
+   [
+    "a",
+    "in the hostxs moment true, watching false",
+    0.3,
+    "in the host.s moment true, watching false"
+   ]
+  ]
+ },
+ "answers": {}
+}

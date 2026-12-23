@@ -1,0 +1,79 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "puppet 16842794: controller handed to the engine",
+    0.3,
+    "puppet [0-9]+: controller handed to the engine"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "we throw grenade 1",
+    0.3,
+    "we throw grenade [0-9]+"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "we throw grenade 1",
+    0.3,
+    "we throw grenade [0-9]+"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "throws: player 1's grenade 1 (ItemsxGrenadeFragRegular) launched from their puppet",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeFragRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's grenade 1 (Items.GrenadeFragRegular) launched from their puppet at 1.249997 m/s",
+    0.3,
+    "throws: player [0-9]+'s grenade [0-9]+ \\(Items.GrenadeFragRegular\\) launched from their puppet"
+   ],
+   [
+    "a",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "our grenade 1 explodes",
+    0.3,
+    "our grenade [0-9]+ explodes"
+   ],
+   [
+    "peer",
+    "throws: player 1's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ],
+   [
+    "a",
+    "[script] throws: player 5's throw 1 ended here (0)",
+    0.3,
+    "throws: player [0-9]+'s throw [0-9]+ ended here \\(0\\)"
+   ]
+  ]
+ },
+ "answers": {}
+}

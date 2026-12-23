@@ -1,0 +1,49 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:test query players#1": [
+   [
+    "a",
+    "[script] npcs: proxy 309 seated in seat_front_left of player 2164261235's vehicle",
+    0.3,
+    "seated in seat_front_left"
+   ]
+  ],
+  "a:hack car#1": [
+   [
+    "a",
+    "hacks: our car hack 0 on player 1's car sent to them",
+    0.3,
+    "hacks: our car hack 0 on player [0-9]+'s car sent to them"
+   ],
+   [
+    "a",
+    "player 1 hacked our car: 0 (3x0 s)",
+    0.3,
+    "player 1 hacked our car: 0 \\(3.0 s\\)"
+   ],
+   [
+    "a",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ],
+   [
+    "peer",
+    "player 1 hacked our car: 0 (3x0 s)",
+    0.3,
+    "player 1 hacked our car: 0 \\(3.0 s\\)"
+   ],
+   [
+    "peer",
+    "-n +",
+    0.3,
+    ".*-n \\+([0-9]*).*"
+   ]
+  ]
+ },
+ "answers": {}
+}
