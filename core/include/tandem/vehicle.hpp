@@ -128,7 +128,7 @@ public:
   // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: the reference is the states at
   // `renderUs`; the copy moves on from the last frame by `stepS` of motion,
-  // the engine's own undilated time this frame (GetEngineTime's step), and
+  // the engine's own undilated step this frame (FrameInfo.details), and
   // changes speed at its bounds over it. That step is the world's on a
   // normal frame, to the microsecond, with none of our clock read's spread;
   // in slow motion the real time (the driver's car is not slowed); in a

@@ -141,13 +141,14 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     correction); the rest (leaving a
     guess, a hitch of the driver's game that froze its car while the clock
     ran, a hitch of ours: a frame moves the copy by the engine's own
-    undilated step, `GameInstance.GetEngineTime`'s, read from its raw ticks
-    in our PreBuckets update, `engine::EngineStep`: the world's step to the
-    microsecond on a normal frame, with none of our clock read's spread;
-    the real time in our slow motion, the driver's car not being slowed;
-    held as the world's in a hitch, 66 ms at most; the clock, `FrameUs`,
-    places the reference. The feature `engine time` off, or a frame our
-    update did not run or the first after one: the render step, `kMaxFrameS` at most) at
+    undilated step, `FrameInfo.details->deltaTime` in our PreBuckets
+    update, `engine::EngineStep`: the world's step on a normal frame, with
+    none of our clock read's spread; the real time in our slow motion, the
+    driver's car not being slowed; held at the engine's 66 ms in a hitch
+    (`../research/engine/time.md` §13.452); the clock, `FrameUs`, places
+    the reference. The feature `engine time` off (no details, or a step
+    not finite, below 0 or past `kResetS`), or a frame our update did not
+    run: the render step, `kMaxFrameS` at most) at
     8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
     1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`). Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
@@ -346,10 +347,11 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   PreBuckets; `smoothing.md`); `vehicle ride early` counts, with the camera
   watch on, a tick in another engine frame than PreBuckets ran in, moved or
   not. The copy it draws moves by the engine's step (`engine::EngineStep`,
-  read first in the same update); `FrameInfo.deltaTime`, the step the world
-  moves by, is in normal time the engine's `GetEngineTime` step to the
-  microsecond on every frame (riderec-61), in slow motion world time
-  (7.5 ms per 37 ms frame at 0.2, riderec-62). Its riders
+  `FrameInfo.details->deltaTime`, read first in the same update);
+  `FrameInfo.deltaTime`, the step the world moves by, is in normal time the
+  engine's `GetEngineTime` step to the microsecond on every frame
+  (riderec-61), in slow motion world time (7.5 ms per 37 ms frame at 0.2,
+  riderec-62). Its riders
   (mounted), wheels, lamps, sound and marker are the engine's, placed after
   it. A car not asked in the tick just before (left, deleted, released,
   a tick skipped), not attached, whose physics are not ready, with a
@@ -386,10 +388,9 @@ fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride rec
   engine frame, the frame's beginning on our clock (`frame_start_us`) and
   its step beside the world's (`frame_step_ms`, `world_step_ms`, on every
   row of a frame), the clock read, the step and dilation `FrameInfo.details`
-  gives in PreBuckets (`details_step_ms_assumed`, `details_dilation_assumed`:
-  RED4ext's `FrameDetailedInfo`, assumed the undilated step, not yet
-  checked) and the engine time's step read there, what the copies move by
-  (`engine_step_ms`), the host clock,
+  gives in PreBuckets (`details_step_ms`, `details_dilation`: RED4ext's
+  `FrameDetailedInfo`, the undilated step the copies move by and the
+  dilation, `../research/engine/time.md` §13.452), the host clock,
   the delay and the delay it moves toward, the drawn moment, the newest state's stamp and age, the states
   past the moment, the branch and the correction; each remote state as it
   came; our own car's states as stamped; with the camera watch on, each

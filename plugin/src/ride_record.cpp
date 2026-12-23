@@ -31,7 +31,7 @@ constexpr const char *kHeader =
     "target_delay_us,target_us,render_us,newest_us,newest_age_ms,ahead,branch,offset_m,seq,stamp_"
     "us,x,y,z,vx,vy,"
     "vz,speed,cam_along_mm,cam_across_mm,cam_up_mm,dash_px,fwd_speed_assumed,top_share_assumed,"
-    "details_step_ms_assumed,details_dilation_assumed,engine_step_ms";
+    "details_step_ms,details_dilation";
 
 std::mutex g_lock;
 std::atomic_bool g_on{false};
@@ -62,13 +62,11 @@ const char *NameOf(sync::VehicleTrack::Branch branch) {
 float Speed(const proto::Vec3 &v) { return std::hypot(v.x, v.y, v.z); }
 
 // The engine's own step and dilation in the frame's PreBuckets
-// (engine::LastFrameDetails), and its time's step read there
-// (engine::LastEngineStep, what the car copies move by): three columns.
+// (engine::LastFrameDetails): two columns.
 std::string Details() {
   float step = 0.f, dilation = 0.f;
   engine::LastFrameDetails(step, dilation);
-  return std::format("{:.3f},{:.4f},{:.3f}", step * 1000.0, dilation,
-                     engine::LastEngineStep() * 1000.0);
+  return std::format("{:.3f},{:.4f}", step * 1000.0, dilation);
 }
 
 std::string Tail(std::uint32_t seq, std::uint64_t stampUs, const proto::Vec3 &at,

@@ -42,26 +42,22 @@ namespace tandem::plugin::engine {
 // our update ran: the ride record's column. Any thread.
 float LastWorldStep();
 // (test: the ride record) FrameInfo.details of the frame's PreBuckets: its
-// step (s) and dilation (RED4ext's FrameDetailedInfo, assumed the
-// undilated step and the time dilation), NaN when none or not recording.
+// step (s) and dilation (RED4ext's FrameDetailedInfo: the undilated step
+// and the time dilation), NaN when none or not recording.
 // Any thread.
 void LastFrameDetails(float &step, float &dilation);
 
-// The engine's own undilated time this frame (GetEngineTime's step, in
-// seconds), read in our PreBuckets update, and the engine frame
+// The engine's own undilated step this frame (FrameInfo.details->deltaTime,
+// in seconds), read in our PreBuckets update, and the engine frame
 // (Runtime::EngineFrame) it was read in: what a car copy moves by
-// (Runtime::VehicleOf). False: not read this frame or the one before, or
-// the feature "engine time" is off. On a normal frame it is the world's step to the
-// microsecond; in slow motion the real time; held as the world's in a
-// freeze (riderec-61, -62). Any thread.
+// (Runtime::VehicleOf). False: not read this frame, or the feature "engine
+// time" is off. On a normal frame it is the world's step; in slow motion
+// the real time; held at the engine's 66 ms in a freeze (research time.md
+// §13.452). Any thread.
 bool EngineStep(float &seconds, std::uint64_t engineFrame);
-// (test: the ride record) The last engine step read (s), NaN before any or
-// with the feature off. Any thread.
-float LastEngineStep();
 
 // The startup check (access.cpp): the registrar's address; on when found.
-// And the engine time (GameInstance.GetEngineTime, EngineTime.ToDouble by
-// RTTI): on when both are there and ToDouble is linear in the ticks.
+// And the engine time (FrameInfo.details, read in that update): on with it.
 void CheckRideFrame();
 
 // (test: "vehicle ride early on|off") the early move asked for; false when

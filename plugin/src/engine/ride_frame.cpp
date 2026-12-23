@@ -26,13 +26,11 @@
 
 #include <RED4ext/Callback.hpp>
 #include <RED4ext/JobQueue.hpp>
-#include <RED4ext/Scripting/Natives/EngineTime.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Transform.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/ICameraSystem.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/IPlayerSystem.hpp>
-#include <RED4ext/Scripting/Natives/ScriptGameInstance.hpp>
 #include <RED4ext/Scripting/Natives/gameIGameSystem.hpp>
 #include <RED4ext/SystemUpdate.hpp>
 #include <RedLib.hpp>
@@ -122,57 +120,48 @@ std::uint64_t HashOf(const RED4ext::ent::Entity *entity) {
 }
 
 std::atomic<float> g_worldStep{0.f};
-// FrameInfo.details (RED4ext's FrameDetailedInfo: a step and a dilation,
-// assumed the undilated step and the time dilation, not yet checked): NaN
+// FrameInfo.details (RED4ext's FrameDetailedInfo: the undilated step and
+// the time dilation, research time.md §13.452), for the ride record: NaN
 // when the frame gives none.
 std::atomic<float> g_detailStep{std::nanf("")};
 std::atomic<float> g_detailDilation{std::nanf("")};
 
-// --- the engine's time ------------------------------------------------------
+// --- the engine's step ------------------------------------------------------
 
-// GameInstance.GetEngineTime and the seconds of one EngineTime tick
-// (EngineTime.ToDouble of a billion ticks, a billionth), found at the check
-// (game thread). The step is taken from the raw ticks: a float of seconds
-// moves by 1/128 s past 65 536 s (the world clock's fault, #1084).
-std::atomic<RED4ext::CBaseFunction *> g_engineTime{nullptr};
-double g_secondsPerTick{};
-std::uint64_t g_lastTicks{};          // our PreBuckets update's only
-std::uint64_t g_lastTicksFrame{};     // the engine frame they were read in
+// FrameInfo.details->deltaTime, the engine's own undilated step this frame:
+// the world's on an undilated frame, held at the engine's 66 ms in a
+// freeze, the real time in slow motion (research time.md §13.452). What the car copies move by
+// (EngineStep). Absent or absurd (not finite, below 0, past a frame the copies start over after,
+// VehicleTrack::kResetS): the feature "engine time" off once, the copies on
+// the render step.
+std::atomic<bool> g_engineOn{false};
 std::atomic<float> g_engineStep{0.f}; // seconds, this frame's
 std::atomic<std::uint64_t> g_engineStepFrame{0};
 // Frames whose engine step was the world's (FrameInfo.deltaTime, within 10
-// us), the others (slow motion; or engine time not yet this frame's) and
-// those after a frame not read (no step): said once after 600 frames.
-std::uint32_t g_stepSame{}, g_stepOther{}, g_stepNone{};
+// us) and the others (slow motion): said once after 600 frames.
+std::uint32_t g_stepSame{}, g_stepOther{};
 
-void ReadEngineTime(const RED4ext::FrameInfo &frame) {
-  auto *function = g_engineTime.load(std::memory_order_relaxed);
-  if (!function)
+void ReadEngineStep(const RED4ext::FrameInfo &frame) {
+  if (!g_engineOn.load(std::memory_order_relaxed))
     return;
-  Red::EngineTime now{};
-  Red::ScriptGameInstance game;
-  if (!Red::CallFunction(function, now, game))
-    return;
-  // A step only from the frame just before: after a frame we did not read
-  // (a loading screen, our update not run) the copy moved by its fallback
-  // meanwhile, and this frame takes it too (Runtime::VehicleOf).
-  const auto engineFrame = Runtime::Get().EngineFrame();
-  const auto last = std::exchange(g_lastTicks, now.ticks);
-  const auto lastFrame = std::exchange(g_lastTicksFrame, engineFrame);
-  if (last == 0 || now.ticks < last || engineFrame != lastFrame + 1) {
-    g_stepNone += last != 0 ? 1 : 0;
+  const auto *details = frame.details;
+  const float step = details ? details->deltaTime : std::nanf("");
+  if (!std::isfinite(step) || step < 0.f || step > sync::VehicleTrack::kResetS) {
+    // Once (no lock of ours is held, no engine call is made).
+    if (g_engineOn.exchange(false))
+      FeatureOff(feature::kEngineTime,
+                 details ? std::format("FrameInfo.details gave a step of {} s", step)
+                         : std::string("FrameInfo.details absent"));
     return;
   }
-  const auto step = static_cast<float>(static_cast<double>(now.ticks - last) * g_secondsPerTick);
   g_engineStep.store(step, std::memory_order_relaxed);
-  g_engineStepFrame.store(engineFrame, std::memory_order_relaxed);
+  g_engineStepFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
   if (g_stepSame + g_stepOther < 600) {
     (std::abs(step - frame.deltaTime) <= 1e-5f ? g_stepSame : g_stepOther) += 1;
     if (g_stepSame + g_stepOther == 600)
-      log::Info("engine time: in PreBuckets, {} of 600 frames stepped as the world (within 10 "
-                "us), {} not (slow motion, or the engine's time not yet this frame's); {} "
-                "after a frame not read",
-                g_stepSame, g_stepOther, g_stepNone);
+      log::Info("engine time: {} of 600 frames stepped as the world (within 10 us), {} not "
+                "(slow motion)",
+                g_stepSame, g_stepOther);
   }
 }
 
@@ -187,7 +176,7 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
                            std::memory_order_relaxed);
   }
   // First: the early move below draws with this frame's engine step.
-  ReadEngineTime(frame);
+  ReadEngineStep(frame);
   // The engine frame this update ran in, early move or not: the script's
   // tick later in this frame must draw for the same moment (Runtime::FrameUs,
   // read as the engine's frame began).
@@ -687,10 +676,6 @@ bool EngineStep(float &seconds, std::uint64_t engineFrame) {
   return std::isfinite(seconds) && seconds >= 0.f;
 }
 
-float LastEngineStep() {
-  return g_engineStepFrame.load(std::memory_order_relaxed) ? g_engineStep.load() : std::nanf("");
-}
-
 void LastFrameDetails(float &step, float &dilation) {
   step = g_detailStep.load(std::memory_order_relaxed);
   dilation = g_detailDilation.load(std::memory_order_relaxed);
@@ -699,28 +684,13 @@ void LastFrameDetails(float &step, float &dilation) {
 void CheckRideFrame() {
   if (Registrar())
     FeatureOn(feature::kRideFrame);
-  // The engine's time: found by RTTI, its tick's length from ToDouble, which
-  // must be linear in the ticks (two readings, one twice the other).
-  auto *engineTime = Red::GetStaticFunction("ScriptGameInstance", "GetEngineTime");
-  auto *toDouble = Red::GetStaticFunction("EngineTime", "ToDouble");
-  double one = 0.0, two = 0.0;
-  const bool read = engineTime && toDouble &&
-                    Red::CallFunction(toDouble, one, Red::EngineTime{1'000'000'000}) &&
-                    Red::CallFunction(toDouble, two, Red::EngineTime{2'000'000'000});
-  if (!read || !std::isfinite(one) || one <= 0.0 || std::abs(two - 2.0 * one) > 1e-9 * two) {
-    FeatureOff(feature::kEngineTime, !engineTime ? "GameInstance.GetEngineTime not found"
-                                     : !toDouble ? "EngineTime.ToDouble not found"
-                                                 : "EngineTime.ToDouble not linear in its ticks");
-    return;
-  }
+  // The engine's step: read from the frame our PreBuckets update is handed.
   if (!FeatureIsOn(feature::kRideFrame)) {
     FeatureOff(feature::kEngineTime, "read in our PreBuckets update, which is off");
     return;
   }
-  g_secondsPerTick = one / 1e9;
-  g_engineTime.store(engineTime, std::memory_order_relaxed);
   FeatureOn(feature::kEngineTime);
-  log::Info("engine time: an EngineTime tick is {} ns", g_secondsPerTick * 1e9);
+  g_engineOn = true;
 }
 
 namespace {
