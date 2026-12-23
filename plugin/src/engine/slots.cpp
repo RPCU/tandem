@@ -32,11 +32,14 @@
 #include <RED4ext/Scripting/Natives/Generated/ent/IComponent.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/Slot.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/SlotComponent.hpp>
+#include <RED4ext/Scripting/Natives/Generated/game/OccupantSlotComponent.hpp>
+#include <RED4ext/Scripting/Natives/Generated/game/OccupantSlotData.hpp>
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -190,6 +193,103 @@ std::string AddSlot(RED4ext::ent::IComponent *component, const BodySlot &slot) {
   index.Insert(name, at);
   log::Debug("body slots: {} added on {} (slot {}, {} in its index{})", name.ToString(),
              added.boneName.ToString(), at, index.size, empty ? ", built" : "");
+  return {};
+}
+
+// ---- a passenger's seat on a vehicle that has none (a bike's) ----
+
+namespace {
+constexpr std::uint32_t kSlotDataAt = 0x1A0;
+static_assert(sizeof(RED4ext::game::OccupantSlotData) == 0x50);
+static_assert(__builtin_offsetof(RED4ext::game::OccupantSlotComponent, slotData) == kSlotDataAt);
+
+// The passenger's role by its name in the running game: the SDK's numbers
+// and the scripts' differ by one.
+std::optional<RED4ext::game::MountingSlotRole> PassengerRole() {
+  auto *rtti = RED4ext::CRTTISystem::Get();
+  auto *roles = rtti ? rtti->GetEnum("gameMountingSlotRole") : nullptr;
+  if (!roles)
+    return std::nullopt;
+  const RED4ext::CName wanted("Passenger");
+  for (std::uint32_t i = 0; i < roles->hashList.Size() && i < roles->valueList.Size(); ++i)
+    if (roles->hashList[i] == wanted)
+      return static_cast<RED4ext::game::MountingSlotRole>(roles->valueList[i]);
+  return std::nullopt;
+}
+} // namespace
+
+bool CheckBikeSeat() {
+  constexpr auto f = feature::kBikeSeat;
+  bool ok = ClassSizeIs(f, "entSlotComponent", kComponentSize);
+  ok = PropertyAt(f, "entSlotComponent", "slots", kSlotsAt) && ok;
+  ok = ClassSizeIs(f, "gameOccupantSlotComponent", 0x1B0) && ok;
+  ok = PropertyAt(f, "gameOccupantSlotComponent", "slotData", kSlotDataAt) && ok;
+  ok = ClassSizeIs(f, "gameOccupantSlotData", 0x50) && ok;
+  ok = PropertyAt(f, "gameOccupantSlotData", "slotName", 0x00) && ok;
+  ok = PropertyAt(f, "gameOccupantSlotData", "syncAnimationTag", 0x08) && ok;
+  ok = PropertyAt(f, "gameOccupantSlotData", "workSpotResource", 0x10) && ok;
+  ok = PropertyAt(f, "gameOccupantSlotData", "exitOffsetFromSlot", 0x30) && ok;
+  ok = PropertyAt(f, "gameOccupantSlotData", "role", 0x40) && ok;
+  if (ok && !FeatureIsOn(feature::kBodySlots)) {
+    FeatureOff(f, "a slot cannot be added to a body (body slots)");
+    return false;
+  }
+  if (ok && !PassengerRole()) {
+    FeatureOff(f, "gameMountingSlotRole has no Passenger");
+    return false;
+  }
+  if (ok)
+    FeatureOn(f);
+  return ok;
+}
+
+std::string AddSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std::uint64_t like,
+                    float x, float y, float z) {
+  if (!FeatureIsOn(feature::kBikeSeat))
+    return "the bike seat feature is off";
+  auto *slots = AsSlotComponent(component);
+  auto *cls = RED4ext::CRTTISystem::Get()->GetClass("gameOccupantSlotComponent");
+  if (!slots || !cls || !component->GetType()->IsA(cls))
+    return "not a vehicle's seats";
+  const auto role = PassengerRole();
+  if (!role)
+    return "no passenger's role";
+  auto *seats = reinterpret_cast<RED4ext::game::OccupantSlotComponent *>(slots);
+  const RED4ext::CName wanted(name), model(like);
+  const RED4ext::game::OccupantSlotData *data = nullptr;
+  bool has = false;
+  for (const auto &seat : seats->slotData) {
+    has = has || seat.slotName == wanted;
+    if (seat.slotName == model)
+      data = &seat;
+  }
+  const RED4ext::ent::Slot *place = nullptr;
+  for (const auto &slot : slots->slots)
+    if (slot.slotName == model)
+      place = &slot;
+  if (!data || !place)
+    return "it has no driver's seat to copy";
+  if (!data->workSpotResource.token)
+    return "its driver's seat has no workspot loaded with it";
+  const BodySlot slot{.name = name,
+                      .bone = place->boneName.hash,
+                      .x = place->relativePosition.X + x,
+                      .y = place->relativePosition.Y + y,
+                      .z = place->relativePosition.Z + z,
+                      .i = place->relativeRotation.i,
+                      .j = place->relativeRotation.j,
+                      .k = place->relativeRotation.k,
+                      .r = place->relativeRotation.r};
+  // The copy is made before the slot is added: nothing below can refuse, so
+  // no slot is left without its data. (A copy of its own: the array may move
+  // while it grows. The workspot's reference is shared, counted.)
+  RED4ext::game::OccupantSlotData seat(*data);
+  seat.slotName = wanted;
+  seat.role = *role;
+  if (auto why = AddSlot(component, slot); !why.empty())
+    return why;
+  if (!has)
+    seats->slotData.EmplaceBack(seat);
   return {};
 }
 

@@ -11,6 +11,8 @@
 
 #include "engine/slots.hpp"
 
+#include "tandem/pillion.hpp"
+
 #include <RED4ext/Scripting/Natives/Generated/ent/IComponent.hpp>
 #include <RedLib.hpp>
 
@@ -25,6 +27,39 @@ struct TandemBody : Red::IScriptable {
     const engine::BodySlot slot{
         .name = name.hash, .bone = bone.hash, .x = offset.X, .y = offset.Y, .z = offset.Z};
     return Red::CString(engine::AddSlot(component.GetPtr(), slot).c_str());
+  }
+
+  // Adds the passenger's seat `name` to a vehicle's OccupantSlots being
+  // built, like its seat `like` and `offset` from it, in that seat's frame.
+  // "" when done (or it had the seat already), else why not (nothing
+  // changed).
+  static Red::CString AddSeat(Red::Handle<Red::ent::IComponent> component, Red::CName name,
+                              Red::CName like, Red::Vector4 offset) {
+    return Red::CString(
+        engine::AddSeat(component.GetPtr(), name.hash, like.hash, offset.X, offset.Y, offset.Z)
+            .c_str());
+  }
+
+  // pillion::OfferFor, for the rider's seat of a bike in a session: 0 the
+  // game's own answer, 1 the back seat, 2 nothing.
+  static std::int32_t PillionOffer(bool bike, bool partnerRides, bool hasBack, bool backFree,
+                                   float speed) {
+    return static_cast<std::int32_t>(pillion::OfferFor({.inSession = true,
+                                                        .bike = bike,
+                                                        .driverSeat = true,
+                                                        .partnerRides = partnerRides,
+                                                        .hasBack = hasBack,
+                                                        .backFree = backFree,
+                                                        .speed = speed}));
+  }
+  static bool MayTakeInstead(bool bike, bool driverSeat, bool askedDriverSeat) {
+    return pillion::MayTakeInstead(bike, driverSeat, askedDriverSeat);
+  }
+  // pillion::SeatOffset by the bike's seating template (W 0: no room known).
+  static Red::Vector4 PillionOffset(Red::CName family) {
+    const char *name = family.ToString();
+    const auto at = pillion::SeatOffset(name ? name : "");
+    return at ? Red::Vector4(at->x, at->y, at->z, 1.f) : Red::Vector4(0.f, 0.f, 0.f, 0.f);
   }
 
   // Names a slot component that is not attached yet and gives it an id of
@@ -42,5 +77,9 @@ struct TandemBody : Red::IScriptable {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemBody, "TandemBody", {
   RTTI_METHOD(AddSlot);
+  RTTI_METHOD(AddSeat);
+  RTTI_METHOD(PillionOffer);
+  RTTI_METHOD(MayTakeInstead);
+  RTTI_METHOD(PillionOffset);
   RTTI_METHOD(RenameSlots);
 });

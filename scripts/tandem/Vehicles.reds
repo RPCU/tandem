@@ -307,8 +307,13 @@ public abstract class TandemVehicles {
     if !IsDefined(vehicle) {
       return n"None";
     }
-    if IsNameValid(wanted) && VehicleComponent.HasSlot(game, vehicle, wanted) && TandemVehicles.FreeFor(game, vehicle, wanted, child) {
+    if IsNameValid(wanted) && TandemPillion.HasSeat(game, vehicle, wanted) && TandemVehicles.FreeFor(game, vehicle, wanted, child) {
       return wanted;
+    }
+    // (a passenger's seat asked of a bike: the one behind its rider)
+    let back = TandemPillion.Slot();
+    if IsNameValid(wanted) && !VehicleComponent.IsDriverSlot(wanted) && TandemPillion.Has(vehicle) && TandemVehicles.FreeFor(game, vehicle, back, child) {
+      return back;
     }
     let seats: array<wref<VehicleSeat_Record>>;
     VehicleComponent.GetSeats(game, vehicle, seats);
@@ -324,6 +329,10 @@ public abstract class TandemVehicles {
         }
         driver = name;
       }
+    }
+    // (never a bike's handlebars for the passenger behind its rider)
+    if !TandemBody.MayTakeInstead(IsDefined(vehicle as BikeObject), true, VehicleComponent.IsDriverSlot(wanted)) {
+      return n"None";
     }
     return driver;
   }
