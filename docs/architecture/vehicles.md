@@ -7,7 +7,7 @@
   reliable, cached for late joiners), the car a V drives as `VehicleState`
   (30 Hz). Other games spawn a copy of the driver's car, move it every
   frame to the interpolated state (drawn as far back as the car's own
-  stream needs, never less than its driver's body: below; on for a usual
+  stream needs, its driver's body's delay its floor: below; on for a usual
   gap, then easing down), and mount the
   driver's and passengers' puppets in its seats with the mounting facility
   (no AI). A player riding in someone else's car sits in that game's copy;
@@ -150,7 +150,17 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     not finite, below 0 or past `kResetS`), or a frame our update did not
     run: the render step, `kMaxFrameS` at most) at
     8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
-    1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`). Before
+    1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
+    the states' own velocity, never the chord's. A jump of the car (from
+    one state to the next faster than both their speeds by more than the
+    cubic allows, `VehicleTrack::Jumped`: a quest's placing, a teleport) is
+    put there as the moment passes it, never eased: only a freeze is. A
+    state later than the newest one's guess lasts (1.5 gaps on, then eased
+    down to a stand, `GuessLastsS`: the driver stopped sending) starts a new
+    stream, the copy put on it at rest (a car parked and driven again
+    elsewhere: no slide, no lurch; before its first state's moment the copy
+    stands on it). Street cars (`TrafficOf`) are drawn as before 0.4.1
+    (`SetAsBefore`): the follower is proven on player cars only. Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
     hitch ran the copy 6.4 m on and snapped it back (ride passes,
     2026-12-23); traffic 200 ms behind, `netcode.md`). A driver's state is stamped when the game read
@@ -304,9 +314,10 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   run in game): a `sync::Track` fed with the car's states (as a street
   car's, `TrafficOf`) measures its transit, their interval and jitter; the
   copy is drawn that far back (twice the jitter, an interval more on loss,
-  at most `Track::kMaxDelayUs`), never less than its driver's body, the
-  delay moving by at most 3 % of the time passing (`kDelaySlew`; a body's
-  grows at 10 %, a car 10 % slow is seen). Car states come 33 to 85 ms
+  at most `Track::kMaxDelayUs`), its driver's body's delay the floor it
+  moves toward (`Track::FloorDelay`), the delay moving by at most 3 % of
+  the time passing either way, whichever of the two leads (`kDelaySlew`; a
+  body's grows at 10 %, a car 10 % slow is seen). Car states come 33 to 85 ms
   apart (riderec-61; a body's 33): drawn with the body's 66 ms, 2063 of
   2230 frames were guesses past the newest state; `tests/vehicle_test.cpp`
   draws 2 to 3 % past it at 20 to 30 fps (the lost states), 29 to 49 % at 66

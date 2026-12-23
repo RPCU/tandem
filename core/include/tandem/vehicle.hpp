@@ -72,9 +72,10 @@ public:
   static constexpr std::uint64_t kExtrapolateUs = 500'000;
   // A car is drawn as far back as its own stream needs (a sync::Track fed
   // with its states: transit, their interval, twice the jitter, an interval
-  // more on loss, at most Track::kMaxDelayUs), never less than its driver's
-  // body. The delay moves by at most kDelaySlew of the time passing, either
-  // way: the copy's speed is that much off meanwhile (a body's grows at
+  // more on loss, at most Track::kMaxDelayUs), its driver's body's delay
+  // the floor it moves toward (Track::FloorDelay). The delay moves by at
+  // most kDelaySlew of the time passing, either way, whichever leads: the
+  // copy's speed is that much off meanwhile (a body's grows at
   // Track::kDelayGrow, 10 %: a car 10 % slow is seen). Twice as much is a
   // change of speed one may see; half, twice as long extrapolated before
   // the delay holds the next state.
@@ -158,8 +159,19 @@ public:
     bool extrapolated{};
     bool onChord{};          // between states, on the chord (the ride record)
     std::uint32_t fromSeq{}; // extrapolated: from this state
+    // The states' own velocity there (between two: blended), what a copy
+    // put on the reference takes; never the chord's (a jump's distance over
+    // its gap is no car's speed).
+    proto::Vec3 statesVelocity;
   };
   Reference ReferenceAt(std::uint64_t renderUs) const;
+  // How long past its newest state the stream's guess lasts: carried on
+  // for kCarryGaps usual gaps, then eased down to a stand at kEaseAccel. A
+  // state later than that starts a new stream (Push).
+  float GuessLastsS() const;
+  // From `a` to `b` faster than both their speeds by more than the cubic
+  // allows (Between): a jump of the car, put there, never eased.
+  static bool Jumped(const proto::VehicleState &a, const proto::VehicleState &b);
 
   // What the last At drew from (the ride record, plugin/src/ride_record.cpp):
   // the moment, the newest state's stamp, how many states lie past the

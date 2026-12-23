@@ -155,7 +155,7 @@ std::uint64_t Track::TargetDelayUs() const {
   const auto needed =
       static_cast<std::uint64_t>(std::max(0.0, m_transitUs) + m_intervalUs + lossExtra) +
       jitterExtra;
-  return std::min(std::max(base, needed), std::max(kMaxDelayUs, base));
+  return std::max(std::min(std::max(base, needed), std::max(kMaxDelayUs, base)), m_floorUs);
 }
 
 std::uint64_t Track::DelayUs() const {

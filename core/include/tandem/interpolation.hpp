@@ -85,8 +85,10 @@ public:
   // The delay drawn with (poses and cars use the same); before the first At,
   // the target.
   std::uint64_t DelayUs() const;
-  // The delay it moves toward (the link's jitter).
+  // The delay it moves toward (the link's jitter), never below the floor.
   std::uint64_t TargetDelayUs() const;
+  // A delay the target never goes below (a car's: its driver's body's).
+  void FloorDelay(std::uint64_t us) { m_floorUs = us; }
   TrackStats Stats() const;
   bool Empty() const { return m_samples.empty(); }
 
@@ -116,6 +118,7 @@ private:
   std::uint64_t m_lastViewUs{};
   double m_delayUs{};
   bool m_haveDelay{};
+  std::uint64_t m_floorUs{};
   // What is drawn minus the stream (a correction fading out), and the state
   // last frame's guess went from.
   proto::Vec3 m_offset{};

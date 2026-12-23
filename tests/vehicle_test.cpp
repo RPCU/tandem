@@ -139,6 +139,117 @@ TEST_CASE("a copy follows a correction at under 1 g, and is put back only metres
   CHECK(view.position.x == doctest::Approx(track.ReferenceAt(t + 20'000).position.x));
 }
 
+namespace {
+struct NewRide {
+  double maxOff{};   // metres off the new car's place once its first state is heard
+  double maxSpeed{}; // the copy's speed off the new car's then, m/s
+  double between{};  // metres off both places at most (a slide between them)
+  double beyond{};   // metres past the new place along the old motion
+};
+
+// A driver drives 1.5 s at 20 m/s, stands 0.5 s at 30 m, stops sending for
+// `gapS` (out of the car, a walk, a menu), then sends from a car standing
+// (or driving at `newSpeed`) at `far` (the review of 69188e41b, 2026-12-23:
+// the copy drove on at 23 m/s past a standing car, or slid 15 m). Drawn
+// 100 ms behind at 60 fps with the engine's step, through the gap or not.
+NewRide RideElsewhere(float far, float gapS, bool drawGap, float newSpeed = 0.f) {
+  sync::VehicleTrack track;
+  std::uint32_t seq = 0;
+  constexpr std::uint64_t kStart = 1'000'000, kDelay = 100'000, kFrame = 16'667;
+  const std::uint64_t end1 = kStart + 2'000'000;
+  const auto resume = end1 + static_cast<std::uint64_t>(gapS * 1e6f);
+  std::uint64_t nextState = kStart, firstNew = 0;
+  NewRide ride;
+  for (std::uint64_t now = kStart; now < resume + 3'000'000; now += kFrame) {
+    for (; nextState <= now; nextState += 33'333) {
+      if (nextState < end1 - 500'000) {
+        track.Push(
+            At(++seq, nextState, 20.f * static_cast<float>(nextState - kStart) / 1e6f, 20.f));
+      } else if (nextState < end1) {
+        track.Push(At(++seq, nextState, 30.f));
+      } else if (nextState >= resume) {
+        firstNew = firstNew ? firstNew : nextState;
+        track.Push(At(++seq, nextState,
+                      far + newSpeed * static_cast<float>(nextState - resume) / 1e6f, newSpeed));
+      }
+    }
+    if (now >= end1 && now < resume && !drawGap)
+      continue;
+    const auto render = now - kDelay;
+    const auto view = track.At(render, static_cast<float>(kFrame) / 1e6f);
+    if (!firstNew)
+      continue;
+    // Where the new car is drawn: at its first state until that moment.
+    const float there =
+        far + newSpeed * static_cast<float>(std::max(render, firstNew) - resume) / 1e6f;
+    const double off = std::abs(view.position.x - there);
+    ride.between = std::max(ride.between, std::min<double>(std::abs(view.position.x - 30.f), off));
+    ride.beyond = std::max<double>(ride.beyond, view.position.x - there);
+    ride.maxOff = std::max(ride.maxOff, off);
+    ride.maxSpeed = std::max<double>(ride.maxSpeed, std::abs(view.velocity.x - newSpeed));
+  }
+  return ride;
+}
+} // namespace
+
+TEST_CASE("a car parked and driven again elsewhere is drawn there at rest: no slide, no lurch") {
+  // A state later than the stream's guess lasts starts a new stream.
+  for (const bool drawGap : {false, true}) {
+    for (const auto [far, gapS] : {std::pair{500.f, 20.f}, {8.f, 3.f}, {15.f, 5.f}}) {
+      CAPTURE(drawGap);
+      CAPTURE(far);
+      CAPTURE(gapS);
+      const auto ride = RideElsewhere(far, gapS, drawGap);
+      MESSAGE(far << " m away after " << gapS << " s (drawn through: " << drawGap
+                  << "): off its place " << ride.maxOff << " m, speed " << ride.maxSpeed
+                  << " m/s, between the two " << ride.between << " m");
+      CHECK(ride.maxOff < 0.01);
+      CHECK(ride.maxSpeed < 0.01);
+      CHECK(ride.between < 0.01);
+      CHECK(ride.beyond < 0.01);
+    }
+  }
+  // Driven off at 15 m/s from the new place: on its states from the first.
+  const auto driving = RideElsewhere(15.f, 5.f, true, 15.f);
+  CHECK(driving.maxOff < 0.05);
+  CHECK(driving.between < 0.05);
+}
+
+TEST_CASE("a jump of the car is drawn as a jump; a freeze of its driver is eased") {
+  using Track = sync::VehicleTrack;
+  for (const float jump : {3.f, 10.f, 50.f}) {
+    CAPTURE(jump);
+    Track track;
+    std::uint32_t seq = 0;
+    std::vector<proto::VehicleState> states;
+    float x = 0.f;
+    std::uint64_t t = 1'000'000;
+    for (int i = 0; i < 60; ++i, t += 33'000) {
+      if (i == 30)
+        x += jump; // placed by a quest between two states
+      states.push_back(At(++seq, t, x, 20.f));
+      x += 20.f * 0.033f;
+    }
+    const std::uint64_t jumpUs = 1'000'000 + 30 * 33'000;
+    std::size_t heard = 0;
+    double worstOff = 0.0;
+    for (std::uint64_t us = 1'200'000; us < t - 100'000; us += 16'000) {
+      while (heard < states.size() && states[heard].timeUs <= us + 100'000)
+        track.Push(states[heard++]);
+      const auto view = track.At(us, 0.016f);
+      const float ref = track.ReferenceAt(us).position.x;
+      if (us >= jumpUs)
+        worstOff = std::max<double>(worstOff, std::abs(view.position.x - ref));
+      // Never between the two places: before the jump's moment on the
+      // first road, after it on the second.
+      if (us + 16'000 > jumpUs && us < jumpUs)
+        CHECK(view.position.x < 20.f * 0.033f * 30.f + 1.f);
+    }
+    MESSAGE("a " << jump << " m jump: the copy off its reference after it " << worstOff << " m");
+    CHECK(worstOff < 0.05);
+  }
+}
+
 TEST_CASE("a copy moves by the step it is given: a hitch's, none") {
   using Track = sync::VehicleTrack;
   Track track;
@@ -650,6 +761,27 @@ TEST_CASE("a car is drawn as far back as its own stream needs, its delay moving 
     CHECK(own.fastest <= sync::VehicleTrack::kDelaySlew + 1e-4); // a microsecond rounded
     if (fps <= 30.0)
       CHECK(body.guesses > 0.25);
+  }
+  // Its driver's body's delay, the floor, rises from 66 to 250 ms and falls
+  // back: the car's delay follows at kDelaySlew at most either way.
+  {
+    sync::Track pace(30, sync::VehicleTrack::kDelaySlew);
+    std::uint32_t seq = 0;
+    double last = -1.0, fastest = 0.0;
+    std::uint64_t most = 0;
+    for (std::uint64_t now = 1'000'000; now < 20'000'000; now += 16'667) {
+      if (now % 33'333 < 16'667)
+        pace.Push({.seq = ++seq, .timeUs = now - 30'000, .position = {}}, now);
+      pace.FloorDelay(now > 5'000'000 && now < 12'000'000 ? 250'000 : 66'000);
+      pace.At(now);
+      const auto delay = static_cast<double>(pace.DelayUs());
+      if (last >= 0.0 && now > 2'000'000)
+        fastest = std::max(fastest, std::abs(delay - last) / 16'667.0);
+      most = std::max(most, pace.DelayUs());
+      last = delay;
+    }
+    CHECK(fastest <= sync::VehicleTrack::kDelaySlew + 1e-4);
+    CHECK(most >= 240'000); // it got there
   }
   // A link that holds states up to 600 ms: no further back than the cap.
   const auto bad = CarDelay(23, 0, 600'000, 0.05);

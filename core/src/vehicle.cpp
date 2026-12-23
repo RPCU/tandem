@@ -222,6 +222,15 @@ void VehicleTrack::Push(const proto::VehicleState &state) {
   m_haveSeq = true;
   if (!m_samples.empty() && state.timeUs <= m_samples.back().timeUs)
     m_samples.clear(); // the driver's clock jumped: start over
+  // The driver stopped sending: a state later than its newest one's guess
+  // lasts (carried on, then eased down to a stand, ReferenceAt) starts a new
+  // stream, drawn from where it is (a car parked and driven elsewhere, a
+  // ride after a walk), not joined to the last one.
+  if (!m_asBefore && !m_samples.empty() &&
+      Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS()) {
+    m_samples.clear();
+    m_haveDrawn = false;
+  }
   if (!m_samples.empty()) {
     // The usual gap between states, a long one (a hitch, a loss) aside.
     const float gap = Seconds(m_samples.back().timeUs, state.timeUs);
@@ -233,6 +242,24 @@ void VehicleTrack::Push(const proto::VehicleState &state) {
     m_samples.pop_front();
 }
 
+float VehicleTrack::GuessLastsS() const {
+  if (m_samples.empty())
+    return 0.f;
+  return kCarryGaps * m_gapS + Length(m_samples.back().velocity) / kEaseAccel;
+}
+
+bool VehicleTrack::Jumped(const proto::VehicleState &a, const proto::VehicleState &b) {
+  // Faster than both states' speeds by more than the cubic allows them to
+  // be off the chord (Between): a teleport, a quest's placing. Slower (a
+  // frozen driver's car, a wall) is motion.
+  const float span = Seconds(a.timeUs, b.timeUs);
+  if (span <= 0.f)
+    return false;
+  const float chord = Length(Minus(b.position, a.position)) / span;
+  const float allowed = 0.5f * chord + 2.f;
+  return chord - Length(a.velocity) > allowed && chord - Length(b.velocity) > allowed;
+}
+
 VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const {
   Reference ref;
   if (m_samples.empty())
@@ -241,6 +268,7 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
   if (renderUs <= first.timeUs) {
     ref.position = first.position;
     ref.velocity = first.velocity;
+    ref.statesVelocity = first.velocity;
     ref.orientation = first.orientation;
     return ref;
   }
@@ -252,10 +280,21 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
     const float span = Seconds(a.timeUs, b.timeUs);
     const float t =
         static_cast<float>(renderUs - a.timeUs) / static_cast<float>(b.timeUs - a.timeUs);
-    ref.onChord = !Between(a, b, t, span, ref.position, ref.velocity, false);
-    ref.orientation = Turning(m_samples, i, t);
+    ref.statesVelocity = Plus(a.velocity, Scaled(Minus(b.velocity, a.velocity), t));
     ref.change = Length(Minus(b.velocity, a.velocity));
     ref.accel = ref.change / span;
+    if (Jumped(a, b)) {
+      // Not flown across: on from `a` as its state says until `b`'s moment
+      // (At then puts the copy there).
+      ref.onChord = true;
+      ref.position = Plus(a.position, Scaled(a.velocity, t * span));
+      ref.velocity = a.velocity;
+      ref.statesVelocity = a.velocity;
+      ref.orientation = a.orientation;
+      return ref;
+    }
+    ref.onChord = !Between(a, b, t, span, ref.position, ref.velocity, false);
+    ref.orientation = Turning(m_samples, i, t);
     return ref;
   }
   // Past the newest state: on at its speed for a usual gap's while, then
@@ -299,6 +338,7 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
     ref.position = Plus(ref.position, Scaled(last.velocity, std::min(ahead, carry)));
     ref.velocity = ahead < carry ? last.velocity : proto::Vec3{};
   }
+  ref.statesVelocity = ref.velocity;
   return ref;
 }
 
@@ -321,10 +361,18 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
                          static_cast<float>(kSpinProbeUs) / 1e6f);
   const float dt =
       m_haveDrawn && renderUs > m_lastRenderUs ? Seconds(m_lastRenderUs, renderUs) : 0.f;
-  if (!m_haveDrawn || dt > kResetS) {
+  // Put on the reference: the first frame, after a long one not drawn,
+  // before the stream's first state (nothing to follow yet), or as the
+  // moment passes a state the car jumped to (Jumped: a jump looks like one;
+  // only a freeze is eased).
+  bool jumped = false;
+  for (std::size_t i = 1; i < m_samples.size() && m_haveDrawn && !jumped; ++i)
+    jumped = m_samples[i].timeUs > m_lastRenderUs && m_samples[i].timeUs <= renderUs &&
+             Jumped(m_samples[i - 1], m_samples[i]);
+  if (!m_haveDrawn || dt > kResetS || renderUs <= m_samples.front().timeUs || jumped) {
     m_owed = {};
     m_drawnPosition = ref.position;
-    m_drawnVelocity = ref.velocity;
+    m_drawnVelocity = ref.statesVelocity;
     m_drawnOrientation = ref.orientation;
     m_drawnSpin = spin;
     m_haveDrawn = true;
@@ -376,7 +424,10 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
           Plus(from, Capped(Minus(Plus(ref.velocity, wanted), from), kCorrectAccel * moved));
       auto position = Plus(m_drawnPosition, Scaled(Plus(m_drawnVelocity, velocity), moved / 2.f));
       const float off = Length(Minus(position, ref.position));
-      if (off > kSnapM || (off < 0.001f && Length(Minus(velocity, ref.velocity)) < 0.01f)) {
+      if (off > kSnapM) {
+        position = ref.position;
+        m_drawnVelocity = ref.statesVelocity;
+      } else if (off < 0.001f && Length(Minus(velocity, ref.velocity)) < 0.01f) {
         position = ref.position;
         m_drawnVelocity = ref.velocity;
       } else {

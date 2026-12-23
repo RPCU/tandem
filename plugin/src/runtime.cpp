@@ -1031,18 +1031,21 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
     return drawn.view;
   // As far back as its own stream needs (its states come 33 to 85 ms
   // apart, a body's 33: drawn with the body's 66 ms, most frames were
-  // guesses past the newest state, riderec-61), never less than its
-  // driver's body.
-  std::uint64_t delayUs = 100'000;
+  // guesses past the newest state, riderec-61), no less than its driver's
+  // body: that is the pace's floor, so the delay moves by kDelaySlew at
+  // most either way, whichever of the two leads.
+  std::uint64_t bodyUs = 0;
+  if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
+    bodyUs = body->second.DelayUs();
+  std::uint64_t delayUs = std::max<std::uint64_t>(100'000, bodyUs);
   std::uint64_t targetDelayUs = 0;
   if (const auto pace = m_vehiclePace.find(player); pace != m_vehiclePace.end()) {
+    pace->second.FloorDelay(bodyUs);
     pace->second.At(now);
     delayUs = pace->second.DelayUs();
     if (ride::On())
       targetDelayUs = pace->second.TargetDelayUs();
   }
-  if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
-    delayUs = std::max(delayUs, body->second.DelayUs());
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
@@ -2250,7 +2253,12 @@ void Runtime::PushTrafficStates(const proto::TrafficStates &states) {
                                     .position = car.position,
                                     .orientation = car.orientation,
                                     .velocity = car.velocity};
-    m_trafficTracks[entry.id].Push(state);
+    // Street cars are drawn as before 0.4.1 (VehicleTrack::SetAsBefore):
+    // the follower is proven on player cars only.
+    auto [track, added] = m_trafficTracks.try_emplace(entry.id);
+    if (added)
+      track->second.SetAsBefore(true);
+    track->second.Push(state);
     auto &lamps = m_trafficLamps[entry.id];
     if (lamps.empty() || lamps.back().first <= states.timeUs) {
       lamps.emplace_back(states.timeUs, car.lamps);
