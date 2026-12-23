@@ -136,6 +136,7 @@ add_library(tandem SHARED
   src/engine/physics.cpp
   src/engine/ragdoll.cpp
   src/engine/rarity.cpp
+  src/engine/record_watch.cpp
   src/engine/turret.cpp
   src/engine/radio_song.cpp
   src/engine/weather.cpp
