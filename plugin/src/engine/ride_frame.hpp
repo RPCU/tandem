@@ -50,8 +50,8 @@ void LastFrameDetails(float &step, float &dilation);
 // The engine's own undilated time this frame (GetEngineTime's step, in
 // seconds), read in our PreBuckets update, and the engine frame
 // (Runtime::EngineFrame) it was read in: what a car copy moves by
-// (Runtime::VehicleOf). False: not read this frame, or the feature "engine
-// time" is off. On a normal frame it is the world's step to the
+// (Runtime::VehicleOf). False: not read this frame or the one before, or
+// the feature "engine time" is off. On a normal frame it is the world's step to the
 // microsecond; in slow motion the real time; held as the world's in a
 // freeze (riderec-61, -62). Any thread.
 bool EngineStep(float &seconds, std::uint64_t engineFrame);

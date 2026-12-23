@@ -147,7 +147,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     the real time in our slow motion, the driver's car not being slowed;
     held as the world's in a hitch, 66 ms at most; the clock, `FrameUs`,
     places the reference. The feature `engine time` off, or a frame our
-    update did not run: the render step, `kMaxFrameS` at most) at
+    update did not run or the first after one: the render step, `kMaxFrameS` at most) at
     8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
     1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`). Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms

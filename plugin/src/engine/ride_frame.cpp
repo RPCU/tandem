@@ -137,12 +137,13 @@ std::atomic<float> g_detailDilation{std::nanf("")};
 std::atomic<RED4ext::CBaseFunction *> g_engineTime{nullptr};
 double g_secondsPerTick{};
 std::uint64_t g_lastTicks{};          // our PreBuckets update's only
+std::uint64_t g_lastTicksFrame{};     // the engine frame they were read in
 std::atomic<float> g_engineStep{0.f}; // seconds, this frame's
 std::atomic<std::uint64_t> g_engineStepFrame{0};
 // Frames whose engine step was the world's (FrameInfo.deltaTime, within 10
-// us) and the others (slow motion; or engine time not yet this frame's):
-// said once after 600 frames.
-std::uint32_t g_stepSame{}, g_stepOther{};
+// us), the others (slow motion; or engine time not yet this frame's) and
+// those after a frame not read (no step): said once after 600 frames.
+std::uint32_t g_stepSame{}, g_stepOther{}, g_stepNone{};
 
 void ReadEngineTime(const RED4ext::FrameInfo &frame) {
   auto *function = g_engineTime.load(std::memory_order_relaxed);
@@ -152,18 +153,26 @@ void ReadEngineTime(const RED4ext::FrameInfo &frame) {
   Red::ScriptGameInstance game;
   if (!Red::CallFunction(function, now, game))
     return;
+  // A step only from the frame just before: after a frame we did not read
+  // (a loading screen, our update not run) the copy moved by its fallback
+  // meanwhile, and this frame takes it too (Runtime::VehicleOf).
+  const auto engineFrame = Runtime::Get().EngineFrame();
   const auto last = std::exchange(g_lastTicks, now.ticks);
-  if (last == 0 || now.ticks < last)
+  const auto lastFrame = std::exchange(g_lastTicksFrame, engineFrame);
+  if (last == 0 || now.ticks < last || engineFrame != lastFrame + 1) {
+    g_stepNone += last != 0 ? 1 : 0;
     return;
+  }
   const auto step = static_cast<float>(static_cast<double>(now.ticks - last) * g_secondsPerTick);
   g_engineStep.store(step, std::memory_order_relaxed);
-  g_engineStepFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
+  g_engineStepFrame.store(engineFrame, std::memory_order_relaxed);
   if (g_stepSame + g_stepOther < 600) {
     (std::abs(step - frame.deltaTime) <= 1e-5f ? g_stepSame : g_stepOther) += 1;
     if (g_stepSame + g_stepOther == 600)
       log::Info("engine time: in PreBuckets, {} of 600 frames stepped as the world (within 10 "
-                "us), {} not (slow motion, or the engine's time not yet this frame's)",
-                g_stepSame, g_stepOther);
+                "us), {} not (slow motion, or the engine's time not yet this frame's); {} "
+                "after a frame not read",
+                g_stepSame, g_stepOther, g_stepNone);
   }
 }
 

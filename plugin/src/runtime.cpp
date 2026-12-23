@@ -1048,8 +1048,8 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
   const auto target = now > delayUs ? now - delayUs : 0;
   // The engine's own time this frame moves the copy (none read: the
   // render step).
-  if (float engine = 0.f; stepS < 0.f && engine::EngineStep(engine, frame))
-    stepS = engine;
+  if (float engineStep = 0.f; stepS < 0.f && engine::EngineStep(engineStep, frame))
+    stepS = engineStep;
   drawn.frame = frame;
   drawn.localUs = localUs;
   drawn.view = m_vehicleSmoothing.load(std::memory_order_relaxed)
