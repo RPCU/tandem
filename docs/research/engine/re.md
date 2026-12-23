@@ -918,3 +918,28 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
   (casts, +0x283 on) are read from the entry, past the patch; the look
   slots compare vtable entries, which a code hook leaves; the rest are
   calls or data. [2.51-offline]
+
+### 13.453 A struct temporary given to a native's script_ref reads another value (2026-12-23: `npc hashes` on instance a, rc-041b's DLL with the hash-probe scripts, the 2.51 exe; redscript 0.5.32's bytecode and the 2.51 exe read offline)
+
+- In game: `EntityID.ToHash(npc.GetEntityID())` (Codeware's
+  `ToHash(id: script_ref<EntityID>)`) against `let id = npc.GetEntityID();
+EntityID.ToHash(id)` for the 39 NPCs around V in Kabuki: 0 the same, 39
+  different. The local's hash was each NPC's id (`0x9d271f`: 10299167);
+  the call's was one value for all, 7177060448. [2.51-tested]
+- The bytecode is the form CDPR's own compiler emits: `invokestatic
+ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
+  parameter i is a temporary), `asref(EntityID)` over the call. The
+  vanilla scripts pass struct and array temporaries so only to script
+  functions; to a native, only a `String` one (`StringToName(record.LibraryID())`).
+  [2.51-offline]
+- In the engine: AsRef (opcode 0x66, `0x1404080e0`) evaluates its operand
+  into the buffer the caller's `ScriptRef` holds (RedLib allocates it for
+  a flagged parameter), then takes the frame's last lvalue address
+  (`CStackFrame` +0x30) instead when that is non-zero. Param and Local set
+  it, Context does not clear it, ParamEnd is a bare `ret`. Which address a
+  native's call leaves there was not followed. [2.51-offline]
+- So: a call's or a cast's struct, array or handle result goes into a
+  local before a native's script_ref (`tools/scripts-temporaries.py`
+  refuses it, as redscript 1.0's INVALID_TEMP_USE does). The NPC share's
+  look-up admitted every NPC as new on every round with it (share-even,
+  2026-12-23).
