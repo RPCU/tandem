@@ -1,7 +1,143 @@
 // The seats (scripts/tandem/Seats.reds): a passenger's switch to the free
 // driver's seat (TandemSeats.PassengerSlides, read by our wrap of
 // VehicleTransition.PassangerSwitchSeatsCondition).
+// The mounting facility: what it was asked, and the one body mounted here.
+public class VmMounting extends IMountingFacility {
+  public let vmMounts: Int32;
+  public let vmUnmounts: Int32;
+  public let vmOurs: EntityID;
+
+  public final func Mount(mountEvent: ref<MountingRequest>) -> Void {
+    this.vmMounts += 1;
+  }
+
+  public final func Unmount(unmountEvent: ref<UnmountingRequest>) -> Void {
+    this.vmUnmounts += 1;
+  }
+
+  // The car our V rides in.
+  public final func GetMountingInfoSingleWithObjects(opt child: ref<GameObject>, opt parent: ref<GameObject>, opt slotId: MountingSlotId) -> MountingInfo {
+    let info: MountingInfo;
+    info.parentId = this.vmOurs;
+    return info;
+  }
+
+  public static func Register() -> ref<VmMounting> {
+    let mounting = new VmMounting();
+    mounting.vmOurs = EntityID.FromHash(0ul);
+    TandemVmSet("GetMountingFacility", mounting);
+    return mounting;
+  }
+}
+
 public class TandemVmTestSeats {
+  // Player 2's puppet at the wheel of the copy 9300.
+  private static func Driver(seated: Bool) -> ref<TandemPuppet> {
+    let puppet = new TandemPuppet();
+    puppet.player = 2u;
+    puppet.id = EntityID.FromHash(7300ul);
+    puppet.car = EntityID.FromHash(9300ul);
+    puppet.seatedSlot = n"seat_front_left";
+    puppet.seatedIn = EntityID.FromHash(seated ? 9300ul : 0ul);
+    puppet.wantsSeat = !seated;
+    return puppet;
+  }
+
+  // A copy just spawned reads at the world's origin: nobody is mounted in it
+  // (the puppet would keep the place it stood at, beside its car).
+  public static func TestACopyNotYetInItsPlaceIsWaitedFor() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let mounting = VmMounting.Register();
+    VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("seatOwner", 2);
+    let puppet = TandemVmTestSeats.Driver(false);
+    system.Visibility();
+    TandemSeats.TrySeat(system, puppet);
+    TandemVmEqualInt(mounting.vmMounts, 0, "nobody mounted in a copy at the world's origin");
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 0, "its seats not looked at yet");
+    TandemVmAssert(puppet.wantsSeat && puppet.seatRetryAt > system.Now(), "asked again soon");
+    // In its place: its seats are looked at (this scene's car has none: the
+    // puppet hidden until one frees).
+    VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(-1055.6, 2070.1, 13.3, 1.0));
+    TandemSeats.TrySeat(system, puppet);
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 1, "its seats looked at once it stands in its place");
+  }
+
+  // A driver off its seat is put out and in, as a passenger is: mounted
+  // again in place it stayed beside its car.
+  public static func TestADriverOffItsSeatIsPutOutAndIn() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let mounting = VmMounting.Register();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    let car = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    let puppet = TandemVmTestSeats.Driver(true);
+    TandemSeats.Remount(system, puppet, body, car);
+    TandemVmEqualInt(mounting.vmUnmounts, 1, "out of the seat");
+    TandemVmEqualInt(mounting.vmMounts, 0, "not mounted in place");
+    TandemVmAssert(puppet.wantsSeat && !EntityID.IsDefined(puppet.seatedIn), "seated on a later frame");
+  }
+
+  // In the car our own V rides in no seat is left empty: its driver's would
+  // put our V at the wheel.
+  public static func TestTheDriverOfOurRideIsNeverPutOut() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let mounting = VmMounting.Register();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    let car = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    mounting.vmOurs = EntityID.FromHash(9300ul);
+    let puppet = TandemVmTestSeats.Driver(true);
+    TandemSeats.Remount(system, puppet, body, car);
+    TandemVmEqualInt(mounting.vmUnmounts, 0, "the seat never empty");
+    TandemVmEqualInt(mounting.vmMounts, 1, "mounted in place");
+    TandemVmAssert(puppet.seatedIn == EntityID.FromHash(9300ul), "still seated");
+  }
+
+  // A copy that never gets its place ends the wait: seated all the same (the
+  // seat's check puts it right), never standing beside its car for good.
+  public static func TestTheWaitForAPlaceEnds() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.Visibility();
+    VmMounting.Register();
+    VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("seatOwner", 2);
+    TandemVmSetTime(100.0);
+    let puppet = TandemVmTestSeats.Driver(false);
+    TandemSeats.TrySeat(system, puppet);
+    TandemVmSetTime(101.0);
+    TandemSeats.TrySeat(system, puppet);
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 0, "waited for, a second in");
+    TandemVmSetTime(102.5);
+    TandemSeats.TrySeat(system, puppet);
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 1, "its seats looked at after 2 s, placed or not");
+  }
+
+  // A copy deleted before its driver sat in it: another one after 2 s; one
+  // still spawning, or streamed out, is waited for.
+  public static func TestACopyGoneWhileWaitedForIsSpawnedAgain() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmMounting.Register();
+    VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    TandemVmSetInt("seatOwner", 2);
+    TandemVmSetTime(100.0);
+    let puppet = TandemVmTestSeats.Driver(false);
+    TandemVmAssert(!TandemSeats.CopyGone(system, puppet, true), "spawning: waited for");
+    TandemVmAssert(!TandemSeats.CopyGone(system, puppet, false), "gone: not at once");
+    TandemVmSetTime(101.0);
+    TandemVmAssert(!TandemSeats.CopyGone(system, puppet, false), "a second in: not yet");
+    TandemVmSetTime(102.5);
+    TandemVmAssert(TandemSeats.CopyGone(system, puppet, false), "gone for 2 s: another one");
+    TandemVmAssert(!TandemSeats.CopyGone(system, puppet, false), "and the new one's own time");
+  }
+
   // gunfight2-223349: the driver's puppet stepped out of her car and the
   // game moved our V, her passenger, to her wheel. A car a player drove
   // keeps its driver's seat for them; a quest's switch, our exit through
