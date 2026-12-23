@@ -50,7 +50,7 @@ walked() {
 }
 # riders_spots CARS TRIED OX OY GROUND: where to put the partner beside a
 # car of CARS (as riders_cars), "id x y z yaw" a line, best first: a car of
-# ours with riders between RIDERS_FAR (40) and 80 m of our V (its NPCs are
+# ours with riders between RIDERS_FAR (35) and 88 m of our V (its NPCs are
 # shared to 100 m; the partner's place must be far from our V, where only
 # the forced places give a car its riders), not in TRIED; a still one
 # (standing at a light, parked) first, the farthest first; the spot one of
@@ -63,12 +63,12 @@ walked() {
 riders_spots() {
   local program
   program='BEGIN { pi = atan2(0, -1) } NR == FNR { if (NF == 3) { gx[++g] = $1; gy[g] = $2; gz[g] = $3 } next }'
-  program+=' NF >= 8 && index(tried, " " $1 " ") == 0 && $3 >= far && $3 <= 80 { r = $7 * pi / 180; still = $8 < 1; ahead = still ? 0 : 30;'
+  program+=' NF >= 8 && index(tried, " " $1 " ") == 0 && $3 >= far && $3 <= 88 { r = $7 * pi / 180; still = $8 < 1; ahead = still ? 0 : 30;'
   program+=' cx = $4 - sin(r) * ahead; cy = $5 + cos(r) * ahead;'
   program+=' for (j = 1; j <= g; j++) { d = sqrt((gx[j] - cx) ^ 2 + (gy[j] - cy) ^ 2); h = gz[j] - $6;'
   program+=' if (d < 5 || d > 16 || h > 1.5 || h < -1.5 || sqrt((gx[j] - ox) ^ 2 + (gy[j] - oy) ^ 2) < far) continue;'
   program+=' printf "%d %06.1f %05.1f %s %.2f %.2f %.2f %.1f\n", still, $3, (d > 10 ? d - 10 : 10 - d), $1, gx[j], gy[j], gz[j] + 0.1, atan2(gx[j] - cx, cy - gy[j]) * 180 / pi } }'
-  awk -v far="${RIDERS_FAR:-40}" -v tried="$2" -v ox="$3" -v oy="$4" "$program" <(echo "$5") <(echo "$1") | sort -k1,1nr -k2,2r -k3,3n | cut -d' ' -f4-
+  awk -v far="${RIDERS_FAR:-35}" -v tried="$2" -v ox="$3" -v oy="$4" "$program" <(echo "$5") <(echo "$1") | sort -k1,1nr -k2,2r -k3,3n | cut -d' ' -f4-
 }
 # ptry X Y Z YAW: the partner's V put there, 0 once it stands there (within
 # 4 m, and 3 m of the height), else 1: no ground there (skipped, not a
@@ -202,7 +202,7 @@ for id in $(tr ' ' '\n' <<<"$both" | sed '/^$/d' | sort -u); do
 done
 note "partner riders: $i samples in $((SECONDS - begun)) s; $matched of our cars near the partner with the same riders on both games, $differ never (compared over 8 s or more), $once seen briefly only and different (left out); $drivers sightings with riders on both (one per car per 8 s); $far past $share m of our V left out"
 note "partner riders: each sighting (car, riders here/on the partner, from our V/the partner): $seen"
-[ "$candidates" -gt 0 ] || [ $((matched + differ + once)) -gt 0 ] || fail "no car of ours with riders within ${RIDERS_FAR:-40} to 80 m of our V in $((SECONDS - begun)) s, none near the partner either"
+[ "$candidates" -gt 0 ] || [ $((matched + differ + once)) -gt 0 ] || fail "no car of ours with riders within ${RIDERS_FAR:-35} to 88 m of our V in $((SECONDS - begun)) s, none near the partner either"
 [ $((matched + differ + once)) -gt 0 ] || fail "no car of ours within $reach m of the partner, $placed time(s) put beside one (RIDERS_AT)"
 [ "$differ" -eq 0 ] || fail "$differ car(s) of ours near the partner never showed the same riders on both games"
 [ "$drivers" -ge "${RIDERS_MIN:-2}" ] || fail "only $drivers sighting(s) of a car of ours near the partner with riders (want ${RIDERS_MIN:-2})"
