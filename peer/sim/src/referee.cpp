@@ -670,6 +670,7 @@ void Referee::Forget(p::PlayerId player) {
   // Its listen-in scene was its old game's (a fresh one casts its own).
   m_listen.erase(player);
   std::erase_if(m_listenEarly, [&](const auto &entry) { return entry.first.first == player; });
+  std::erase_if(m_unknownNpcEarly, [&](const auto &entry) { return entry.second.from == player; });
 }
 
 void Referee::NeedAlive(p::NpcId npc, const char *what) {
@@ -683,9 +684,11 @@ void Referee::NeedNpc(p::NpcId npc, const char *what) {
   if (m_npcs.contains(npc))
     return;
   // An unreliable word (a twitch) may overtake its NPC's spawn, on another
-  // channel: told only if no spawn names it within 2 s (Tick), as a player's.
+  // channel, and the spawn (reliable) may be lost and resent: told only if
+  // no spawn names it within a reliable message's lag while its sender goes
+  // on talking (Tick).
   if (m_lossy) {
-    m_unknownNpcEarly.try_emplace(npc, std::string(what), m_nowUs);
+    m_unknownNpcEarly.try_emplace(npc, NpcEarly{std::string(what), m_nowUs, m_from});
     return;
   }
   Add("ids.unknown-npc", std::format("{} names npc {}, which the host never announced", what, npc));
@@ -742,6 +745,7 @@ void Referee::ForgetGone(p::PlayerId player) {
   // got out: nothing more will come).
   m_listen.erase(player);
   std::erase_if(m_listenEarly, [&](const auto &entry) { return entry.first.first == player; });
+  std::erase_if(m_unknownNpcEarly, [&](const auto &entry) { return entry.second.from == player; });
   // A game that comes back counts its words from 1 again, and
   // its streams (a chaos guest back under its old id whose last
   // run sent one Cue: "Cue 1 after 1", sim-fuzz --players 3,
@@ -926,6 +930,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
                        std::uint64_t hostUs, const p::Digest *ours) {
   m_nowUs = nowUs;
   m_lossy = p::ChannelOf(message) == p::Channel::State;
+  m_from = from;
   m_hostNowUs = hostUs;
   ++m_received[message.index()];
   m_heardUs[from] = nowUs;
@@ -3393,10 +3398,22 @@ void Referee::Tick(std::uint64_t nowUs) {
   std::erase_if(m_unknownNpcEarly, [&](const auto &early) {
     if (m_npcs.contains(early.first))
       return true;
-    if (nowUs - early.second.second <= 2'000'000)
+    const auto &[what, us, from] = early.second;
+    if (nowUs - us <= std::max<std::uint64_t>(2'000'000, m_options.limits.reliableLagUs))
       return false;
-    Add("ids.unknown-npc", std::format("{} names npc {}, which the host never announced",
-                                       early.second.first, early.first));
+    // Its sender silent since (host: the game that sent it; guest: the
+    // host's relay): the spawn, lost on its last datagrams, has no game left
+    // to resend it. A chaos guest back in the session lost the host's resync
+    // with the spawn in it, and the host quit 0.4 s after its twitch, its
+    // goodbye lost too (sim-fuzz --players 3, seed 3012, 2026-12-23). One
+    // quiet for a second is taken for gone; its leave or the session's end
+    // forgets the entry (CheckListen's rule).
+    const auto sender = m_host ? from : m_hostPlayer;
+    if (const auto heard = m_heardUs.find(sender);
+        heard == m_heardUs.end() || heard->second <= us || nowUs - heard->second > 1'000'000)
+      return false;
+    Add("ids.unknown-npc",
+        std::format("{} names npc {}, which the host never announced", what, early.first));
     return true;
   });
   // A listen-in body no word cast within a reliable message's lag

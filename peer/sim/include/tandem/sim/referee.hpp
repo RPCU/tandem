@@ -241,7 +241,15 @@ private:
   // A name on the State channel that no roster has brought yet (it rides
   // another channel than the roster: NeedPlayer), what named it and when.
   std::map<proto::PlayerId, std::pair<std::string, std::uint64_t>> m_unknownEarly;
-  std::map<proto::NpcId, std::pair<std::string, std::uint64_t>> m_unknownNpcEarly; // the same
+  // ...and an NPC no spawn has brought yet (NeedNpc): what named it, when,
+  // and from whom (the game whose spawn would bring it, or the host's relay).
+  struct NpcEarly {
+    std::string what;
+    std::uint64_t us{};
+    proto::PlayerId from{proto::kNoPlayer};
+  };
+  std::map<proto::NpcId, NpcEarly> m_unknownNpcEarly;
+  proto::PlayerId m_from{proto::kNoPlayer}; // the sender of the message being read
   // ...and an unreliable word on one gone "away" (NeedShown): what to tell, since when.
   std::map<proto::NpcId, std::pair<std::string, std::uint64_t>> m_notShownEarly;
   bool m_lossy{};               // the message at hand travels on the State channel
