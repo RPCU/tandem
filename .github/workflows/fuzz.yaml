@@ -8,7 +8,46 @@ name: Fuzz
 # (every game's wire journal in it: sim.md, "The wire journal") are the
 # runner's artifact (`fuzz-failed-SHARDS`, a folder per shard).
 on:
+  # A pull request runs it for what the games of a session say to each other
+  # and who owns what; any other change of core/ or peer/ (a menu's rule, a
+  # text) is fuzzed with the release candidate it goes into (push, below),
+  # and every night.
   pull_request:
+    paths:
+      - core/src/endpoint*
+      - core/src/session*
+      - core/src/relay*
+      - core/src/protocol*
+      - core/src/message*
+      - core/src/npcs*
+      - core/src/regions*
+      - core/src/consistency*
+      - core/src/netcode*
+      - core/src/traffic*
+      - core/src/twins*
+      - core/src/trace*
+      - core/src/ledger*
+      - core/include/tandem/endpoint*
+      - core/include/tandem/session*
+      - core/include/tandem/relay*
+      - core/include/tandem/protocol*
+      - core/include/tandem/message*
+      - core/include/tandem/npcs*
+      - core/include/tandem/regions*
+      - core/include/tandem/consistency*
+      - core/include/tandem/netcode*
+      - core/include/tandem/traffic*
+      - core/include/tandem/twins*
+      - core/include/tandem/trace*
+      - core/include/tandem/ledger*
+      - core/src/enet_util.hpp
+      - peer/sim/**
+      - vendor/**
+      - tools/ci-fuzz-shard.sh
+      - .github/workflows/fuzz.yaml
+      - .github/actions/**
+  push:
+    branches: ["rc-*"]
     paths:
       - core/**
       - peer/**
@@ -32,7 +71,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # (a release candidate's run ends: a merge meanwhile waits for it)
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
   contents: read
