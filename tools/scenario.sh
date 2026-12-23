@@ -2750,7 +2750,9 @@ boss_fight() {
   if [ -n "${BOSS_INVULNERABLE:-}" ]; then
     expect "outcomes: ($bid struck by player $me: 0(\.0+)? of |player $me's strike on $bid deals no damage here)" 15
   else
-    expect "outcomes: ($bid struck by player $me: |player $me's strike on $bid deals no damage here)" 15
+    # (More than 0 health: a hit that took none passed. Each real one took
+    # 9 to 17 of some 14000, too little for the health in % below to show.)
+    expect "outcomes: ($bid struck by player $me: (0\\.0*[1-9]|[1-9])[0-9.]* of |player $me's strike on $bid deals no damage here)" 15
   fi
   pause 2 # settle: the three punches landed before its health is noted; no line counts them
   query after boss health

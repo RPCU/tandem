@@ -9394,13 +9394,17 @@ int main(int argc, char **argv) {
     // --area-hit: our "grenade" on every other V, for their game to apply.
     if (options.areaHitSeconds && endpoint->IsJoined() && now >= nextAreaHit) {
       nextAreaHit = now + std::chrono::seconds(options.areaHitSeconds);
-      for (const auto &[id, info] : endpoint->Players())
-        if (id != endpoint->You() &&
-            endpoint->SendCombat(tandem::proto::AreaHit{.player = id,
+      for (const auto &[id, info] : endpoint->Players()) {
+        if (id == endpoint->You())
+          continue;
+        if (endpoint->SendCombat(tandem::proto::AreaHit{.player = id,
                                                         .physical = 20.f,
                                                         .attackType = 3, // Explosion
                                                         .direction = {0.f, 0.f, -1.f}}))
           Log("our grenade hit player {} for 20 physical", id);
+        else // (combat-friendly-fire-off: thrown, and kept here.)
+          Log("our grenade at player {} not sent: the session's rules keep it", id);
+      }
     }
     // --strike-you: our V's melee strike (--strike's kind: an arm's) on every
     // other V, for their game to run on its V (friendly fire on).
