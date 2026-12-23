@@ -135,14 +135,24 @@ void Regions::NotePlaced(const proto::NpcPlaced &placed) {
 std::uint64_t Regions::PlacedFree(proto::NpcId npc, std::uint64_t entry,
                                   std::vector<std::uint64_t> ours) {
   std::lock_guard _(m_lock);
-  std::vector<std::uint64_t> taken = std::move(ours);
-  for (const auto &[other, placed] : m_placed)
-    if (other != npc && regions::OfEntry(placed, entry) && m_owners.contains(other))
-      taken.push_back(placed);
+  std::vector<std::uint64_t> theirs;
+  for (const auto &[other, placed] : m_placed) {
+    if (other == npc || !regions::OfEntry(placed, entry))
+      continue;
+    const auto owner = m_owners.find(other);
+    if (owner == m_owners.end())
+      continue;
+    // PlacedHolder's: one our game runs or announced holds it for us.
+    if (regions::PlacedHolder(
+            placed, npc, {{.npc = other, .entity = placed, .owner = owner->second}}, m_you) != 0)
+      ours.push_back(placed);
+    else
+      theirs.push_back(placed);
+  }
   for (const auto &death : m_deaths.InOrder())
     if (regions::OfEntry(death.entity, entry))
-      taken.push_back(death.entity);
-  return regions::PlacedMember(entry, taken);
+      ours.push_back(death.entity);
+  return regions::PlacedMember(entry, ours, theirs);
 }
 
 std::uint64_t Regions::PlacedOf(proto::NpcId npc) {

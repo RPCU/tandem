@@ -334,6 +334,19 @@ TEST_CASE("twins: the members of one community entry pair by place, one to one, 
             .empty());
 }
 
+TEST_CASE("twins: a 0.4.0 owner's entry: its first pairs by the entry's id, the others as then") {
+  // 0.4.0 named the first NPC of an entry by the entry's id and sent the
+  // others as ordinary NPCs. Ours all go by the entry's id: its first
+  // pairs with the nearest of them, its others with none (by place, ours
+  // carrying an id are never taken), as on 0.4.0 with itself.
+  constexpr std::uint64_t entry = 0xE00;
+  const std::vector<Body> theirs{At(0.f, 0.f, kGuardRecord, entry), At(5.f), At(10.f)};
+  const std::vector<Body> ours{At(10.f, 0.f, kGuardRecord, entry),
+                               At(0.5f, 0.f, kGuardRecord, entry),
+                               At(5.f, 0.f, kGuardRecord, entry)};
+  CHECK(Match(theirs, ours) == std::vector<Pair>{{.theirs = 0, .ours = 1, .identity = true}});
+}
+
 TEST_CASE("twins: two identical guards side by side are two pairs, each its own") {
   // Theirs: A at 0 and B at 2. Ours: B' at 1.9 listed first, A' at 0.1.
   const std::vector<Body> theirs{At(0.f), At(2.f)};

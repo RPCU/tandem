@@ -477,18 +477,24 @@ TEST_CASE("the NPCs of one community entry are each announced under a member id 
   using regions::OfEntry;
   using regions::PlacedMember;
   // The first is the entry's own id; the next ones the first free after it.
-  CHECK(PlacedMember(entry, {}) == entry);
-  CHECK(PlacedMember(entry, {entry}) == entry + 1);
-  CHECK(PlacedMember(entry, {entry, entry + 1}) == entry + 2);
+  CHECK(PlacedMember(entry, {}, {}) == entry);
+  CHECK(PlacedMember(entry, {entry}, {}) == entry + 1);
+  CHECK(PlacedMember(entry, {entry, entry + 1}, {}) == entry + 2);
   // One that went (its NPC no longer shared) is free again; a death of the
-  // session is not (its copies stay out of every world).
-  CHECK(PlacedMember(entry, {entry + 1}) == entry);
+  // session is not (its copies stay out of every world): both in `ours`.
+  CHECK(PlacedMember(entry, {entry + 1}, {}) == entry);
+  // Another game's copy of the entry's first, run there: index 0 is still
+  // ours to name, as 0.4.0 names it (a twin: a game of 0.4.0 pairs and
+  // buries by that id alone); its other members are not.
+  CHECK(PlacedMember(entry, {}, {entry}) == entry);
+  CHECK(PlacedMember(entry, {entry}, {entry + 1, entry + 2}) == entry + 3);
   // Every member taken: none (the "placed entry shared" fallback).
   std::vector<std::uint64_t> all;
   for (std::uint64_t index = 0; index < kEntryMembers; ++index)
     all.push_back(entry + index);
-  CHECK(PlacedMember(entry, all) == 0);
-  CHECK(PlacedMember(0, {}) == 0);
+  CHECK(PlacedMember(entry, all, {}) == 0);
+  CHECK(PlacedMember(entry, {entry}, all) == 0);
+  CHECK(PlacedMember(0, {}, {}) == 0);
   // Members of the entry, and only of it.
   CHECK(OfEntry(entry, entry));
   CHECK(OfEntry(entry + kEntryMembers - 1, entry));
@@ -498,6 +504,6 @@ TEST_CASE("the NPCs of one community entry are each announced under a member id 
   CHECK_FALSE(OfEntry(entry, 0));
   // An id at the top of the range wraps past 0, never to it.
   constexpr std::uint64_t top = ~std::uint64_t{0};
-  CHECK(PlacedMember(top, {top}) == 1);
+  CHECK(PlacedMember(top, {top}, {}) == 1);
   CHECK(OfEntry(1, top));
 }
