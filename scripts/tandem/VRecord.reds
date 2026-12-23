@@ -521,6 +521,7 @@ public class TandemVRecord {
         if AbsF(delta) > 0.0001 {
           statsSystem.AddSavedModifier(item.GetStatsObjectID(), RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta));
         }
+        TandemNative.LogDebug(s"home: round \(this.m_fixRound): item \(TandemNames.Of(ItemID.GetTDBID(item.GetID()))) stat \(statNumber): wants \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i), 4)), read \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i) - delta, 4)), \(FloatToStringPrec(item.GetStatValueByType(stat), 4)) after the modifier");
       }
       i += 1;
     }
@@ -660,6 +661,28 @@ public class TandemVRecord {
     }
   }
 
+  // Each item stat still not as the record wants it (FixTake's last
+  // answer): the item, the stat, what it must read and what it reads.
+  private func SayStatsLeft() -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(this.m_game).GetItemList(player, items);
+    let i = 0;
+    let count = TandemWorldOverlay.FixStatCount();
+    while i < count {
+      let record = TandemWorldOverlay.FixStatItem(i);
+      let seed = TandemWorldOverlay.FixStatItemSeed(i);
+      let item = TandemVRecord.Find(items, record, seed);
+      let stat = IntEnum<gamedataStatType>(TandemWorldOverlay.FixStatType(i));
+      let read = IsDefined(item) ? FloatToStringPrec(item.GetStatValueByType(stat), 4) : "no item";
+      TandemNative.Log(s"home: left: item \(TandemNames.Of(record)) seed \(seed), stat \(EnumValueToString("gamedataStatType", Cast<Int64>(EnumInt(stat)))) (\(EnumInt(stat))): wants \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i), 4)), reads \(read)");
+      i += 1;
+    }
+  }
+
   // The items' restore is over: `left` steps not made (-1: no V).
   private func FixDone(now: Float, left: Int32) -> Void {
     if left == 0 {
@@ -668,6 +691,7 @@ public class TandemVRecord {
       TandemDegraded.Fallback("v record failed", "no V to give the items to");
     } else {
       TandemNative.Log(s"home: \(left) step(s) of the session's gains could not be made");
+      this.SayStatsLeft();
       TandemDegraded.Fallback("v record failed", s"\(left) step(s) of the session's gains could not be made");
     }
     this.m_fixRound = 0;
