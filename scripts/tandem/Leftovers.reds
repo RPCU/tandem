@@ -57,6 +57,11 @@ public class TandemLeftovers {
 
   // A body someone sat in, ours to remove once settled (no repeat).
   public func Add(id: EntityID, now: Float) -> Void {
+    this.AddLeft(id, now, "someone sat in");
+  }
+
+  // A body of ours to remove once settled, and what it is (said).
+  public func AddLeft(id: EntityID, now: Float, what: String) -> Void {
     if !EntityID.IsDefined(id) || !GameInstance.GetDynamicEntitySystem().IsManaged(id) {
       return;
     }
@@ -72,7 +77,7 @@ public class TandemLeftovers {
     item.freeSince = now;
     item.step = -1;
     ArrayPush(this.m_items, item);
-    TandemNative.Log(s"leftovers: \(TandemNames.Of(item.record)) someone sat in goes once settled and out of sight");
+    TandemNative.Log(s"leftovers: \(TandemNames.Of(item.record)) \(what) goes once settled and out of sight");
   }
 
   // The world goes (a load): its bodies with it.

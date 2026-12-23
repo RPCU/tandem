@@ -137,12 +137,9 @@ same rules and the same thresholds:
   it and the others mirror it; the host asks again after 5 s; when the
   giver's traffic despawns it, it goes (`TrafficGone` away). `street list`
   counts the refusals, and the vehicle bodies tandem spawned (tag
-  `Tandem.Traffic`, always spawned) still in our world off its list, with
-  the NPC bodies (`Tandem.Proxy`): a body handed over or inherited that
-  becomes ours is never deleted in that world, and the session's end says
-  how many of ours stay on such bodies (`street: session over: …`; the
-  thin street of joins 3 to 5 in one world, pair-partner-riders
-  2026-12-23, under study). Only a taker that drives it remotely gets it (that
+  `Tandem.Traffic`, always spawned) still in our world off its lists:
+  left over to go, or that nobody tracks (none, `inherited-cars-go`), with
+  the NPC bodies (`Tandem.Proxy`). Only a taker that drives it remotely gets it (that
   game must run it): our body then follows by teleports, registered.
 - **An AV stays with the game that flies it.** The giver refuses an AV of
   its world (`AVObject`) as it does a crowd car (`StaysInOurTraffic`'s
@@ -735,7 +732,17 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
 
 A body of ours someone sat in outlives its session: a partner's car copy
 its puppet drove or rode in (a summoned car's old copy too, `garage.md`),
-a street proxy kept for reuse because someone sat in it. Built
+a street proxy kept for reuse because someone sat in it. So does a car of
+ours on a body we spawned (a proxy handed over to us, or inherited from a
+player that left or timed out, `TandemTraffic.LeaveSpawned`) once it
+leaves our street: out of everyone's reach (at once with nobody left to
+share it with) or at the session's end, our own leave included
+(`street: session over: …` counts them). Spawned
+always, nothing else would take it out of that world: before 2026-12-23
+such bodies stood about the host, 0, 9, 16, 24 then 32 after the leaves
+of five joins in one world, while its ridden cars went from 10 to 2
+(pair-partner-riders). Not a car a player took or claimed, nor a quest's.
+`street leave untracked` leaves over the ones an older build left. Built
 2026-12-20 (`scripts/tandem/Leftovers.reds`, not run in game): at the
 session's end the street's kept bodies (`TandemTraffic.TakeRetired`) and,
 from the tick out of a session, the parked copies (`LeaveParked`, a
