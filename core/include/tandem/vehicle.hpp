@@ -115,11 +115,13 @@ public:
   // (taken in the frames after) from this much (m/s); less goes to the
   // correction.
   static constexpr float kOwedMs = 0.5f;
-  // A state heard after its guess ran out, this near the way the guess drew
-  // (short of its end: a frozen driver's car), or past its end on the line
-  // the car's speed would have taken it (its states lost), goes on the
-  // stream (Push, OnGuessedPath): not a car elsewhere.
-  static constexpr float kOnPathM = 0.25f;
+  // A car heard again within this long of its newest state, no farther from
+  // it than a car gets to meanwhile (Reached: at the faster of the two
+  // states' speeds, sped up by kReachAccel, and kReachM), is the same car
+  // (Push): eased, never put.
+  static constexpr float kHeardAgainS = 2.f;
+  static constexpr float kReachAccel = 10.f; // m/s2
+  static constexpr float kReachM = 0.5f;
   static constexpr float kSnapM = 20.f;
   static constexpr float kTurnSnapRad = 1.f;
   // Given no step (tests; a game whose engine time we cannot read), a
@@ -146,6 +148,10 @@ public:
     float apartM{};
   };
   Pushed Push(const proto::VehicleState &state);
+  // Its driver left the car or took another (proto::Seat): the states after
+  // the silence are a new stream, however soon and near. One said while the
+  // states still come changes nothing.
+  void SeatChanged() { m_seatChanged = true; }
   // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: the reference is the states at
   // `renderUs`; the copy moves on from the last frame by `stepS` of motion,
@@ -190,10 +196,11 @@ public:
   Reference ReferenceAt(std::uint64_t renderUs) const;
   // How long past its newest state the stream's guess lasts: carried on
   // for kCarryGaps usual gaps, then eased down to a stand at kEaseAccel. A
-  // state later than that, and not where the guess holds the car, starts a
-  // new stream (Push).
+  // state later than that, and not where the guess holds the car nor heard
+  // again soon where it could have got to (kHeardAgainS), starts a new stream (Push).
   float GuessLastsS() const;
-  bool OnGuessedPath(const proto::VehicleState &state, float apart) const;
+  // Could the car have gone from the one to the other in that time?
+  static bool Reached(const proto::VehicleState &from, const proto::VehicleState &to);
   // From `a` to `b` faster than both their speeds by more than the cubic
   // allows (Between), over kMaxFrameS at least (a stamp and its world
   // differ by up to one engine step): a jump of the car, put there, never
@@ -230,6 +237,7 @@ private:
   std::deque<proto::VehicleState> m_samples;
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
+  bool m_seatChanged{};
   float m_gapS{kFirstGapS}; // the usual gap between states
   std::uint64_t m_lastRenderUs{};
   // The copy as drawn last, and the reference it followed.

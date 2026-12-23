@@ -1203,39 +1203,107 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("a car heard again off the way its guess drew is a new stream") {
+TEST_CASE("a car heard again soon where it could have got to is the same car; else a new stream") {
   using Track = sync::VehicleTrack;
-  const auto after = [](proto::VehicleState state) {
+  const auto after = [](proto::VehicleState state, std::uint64_t gapUs = 800'000,
+                        bool seat = false) {
     Track track;
     track.Push(At(1, 1'000'000, 0.f, 4.f));
     track.Push(At(2, 1'033'000, 0.13f, 4.f));
-    track.Push(At(3, 1'066'000, 0.26f, 4.f));
+    track.Push(At(3, 1'066'000, 0.26f, 4.f)); // its guess runs 1.2 m on and stands
+    if (seat)
+      track.SeatChanged();
     state.seq = 4;
-    state.timeUs = 1'866'000; // 0.8 s on: the guess ran 1.2 m on and stands
+    state.timeUs = 1'066'000 + gapUs;
     return track.Push(state).restart;
   };
-  // Short of the guess's end, on its way: the car of a frozen game.
+  // Wherever it went meanwhile: short of the guess's end (frozen), past it
+  // (lost while it drove on), to the side (it turned), behind (reversed).
   CHECK(after(At(0, 0, 0.6f)) == Track::Restart::None);
-  // As near the newest state, but beside the way (1 m to the side) or
-  // behind it (reversed 0.8 m): elsewhere.
-  auto beside = At(0, 0, 0.6f);
-  beside.position.y = 1.f;
-  CHECK(after(beside) == Track::Restart::NewStream);
-  CHECK(after(At(0, 0, -0.55f)) == Track::Restart::NewStream);
-  // Past the guess's end, on as its speed would have taken it (0.26 m +
-  // 4 m/s for 0.8 s: 3.46 m): its states lost, the car drove on.
-  CHECK(after(At(0, 0, 2.5f)) == Track::Restart::None);
   CHECK(after(At(0, 0, 3.4f)) == Track::Restart::None);
-  // Beyond where its speed takes it, or beside that line: elsewhere.
-  CHECK(after(At(0, 0, 5.f)) == Track::Restart::NewStream);
-  auto aside = At(0, 0, 3.f);
-  aside.position.y = 0.6f;
-  CHECK(after(aside) == Track::Restart::NewStream);
-  // A parked car driven half a metre on along its line: elsewhere.
-  Track parked;
-  parked.Push(At(1, 1'000'000, 0.f));
-  parked.Push(At(2, 1'033'000, 0.f));
-  CHECK(parked.Push(At(3, 3'000'000, 0.5f)).restart == Track::Restart::NewStream);
+  auto beside = At(0, 0, 0.6f);
+  beside.position.y = 2.f;
+  CHECK(after(beside) == Track::Restart::None);
+  CHECK(after(At(0, 0, -0.55f)) == Track::Restart::None);
+  CHECK(after(At(0, 0, 5.9f, 8.f)) == Track::Restart::None); // it sped up
+  // Farther than it could go (4 m/s, 10 m/s2 for 0.8 s: 6.9 m), or after
+  // more than 2 s: elsewhere.
+  CHECK(after(At(0, 0, 8.f)) == Track::Restart::NewStream);
+  // Standing, 2 m away in 0.3 s: set there.
+  Track stood;
+  stood.Push(At(1, 1'000'000, 0.f));
+  stood.Push(At(2, 1'033'000, 0.f));
+  CHECK(stood.Push(At(3, 1'333'000, 2.f)).restart == Track::Restart::NewStream);
+  // Setting off from a stand, its states 200 ms apart there: 0.4 m on.
+  Track off;
+  off.Push(At(1, 1'000'000, 0.f));
+  off.Push(At(2, 1'200'000, 0.f));
+  CHECK(off.Push(At(3, 1'400'000, 0.4f, 3.f)).restart == Track::Restart::None);
+  CHECK(after(At(0, 0, 0.6f), 2'100'000) == Track::Restart::NewStream);
+  // Set upright by its game: as near, turned over.
+  auto over = At(0, 0, 0.6f);
+  over.orientation = {0.f, 1.f, 0.f, 0.f};
+  CHECK(after(over) == Track::Restart::NewStream);
+  // Its driver out of it meanwhile: another car's states, as near.
+  CHECK(after(At(0, 0, 0.6f), 800'000, true) == Track::Restart::NewStream);
+  // Said while the states still come (the seat's message late): no matter,
+  // then or at the next silence.
+  Track late;
+  late.Push(At(1, 1'000'000, 0.f, 4.f));
+  late.SeatChanged();
+  CHECK(late.Push(At(2, 1'033'000, 0.13f, 4.f)).restart == Track::Restart::None);
+  CHECK(late.Push(At(3, 1'833'000, 0.6f, 4.f)).restart == Track::Restart::None);
+}
+
+TEST_CASE("a slow car that brakes, turns or reverses unheard: eased as a car, never put") {
+  // States lost for `lost` s from 4 s while the car goes from 3 m/s to
+  // `then` (0.4.0 faded these over at up to 6 m/s; a new stream put them up
+  // to 2.7 m off in one frame).
+  using Track = sync::VehicleTrack;
+  for (const float lost : {0.3f, 0.6f, 0.9f, 1.2f, 1.5f})
+    for (const float then : {-2.f, 0.f, 1.f, 5.f})
+      for (const float sideways : {0.f, 1.5f}) {
+        CAPTURE(lost);
+        CAPTURE(then);
+        CAPTURE(sideways);
+        Track track;
+        std::uint32_t seq = 0;
+        float x = 0.f, y = 0.f;
+        proto::Vec3 last{}, lastStep{};
+        bool drawn = false;
+        double worst = 0, off = 0;
+        int puts = 0;
+        for (double now = 1e6, next = 1e6; now < 9e6; now += 16'667) {
+          while (next <= now) {
+            const bool changed = next > 4e6;
+            auto state = At(++seq, static_cast<std::uint64_t>(next), x, changed ? then : 3.f);
+            state.position.y = y;
+            state.velocity.y = changed ? sideways : 0.f;
+            if (!(changed && next < 4e6 + lost * 1e6))
+              CHECK(track.Push(state).restart == Track::Restart::None);
+            x += state.velocity.x * 0.033333f;
+            y += state.velocity.y * 0.033333f;
+            next += 33'333;
+          }
+          const auto render = static_cast<std::uint64_t>(now - 100'000);
+          const auto view = track.Draw(static_cast<std::uint64_t>(now), render, 1.f / 60.f);
+          const proto::Vec3 step{view.position.x - last.x, view.position.y - last.y, 0.f};
+          if (drawn && now > 3e6) {
+            worst = std::max<double>(worst, std::hypot(step.x - lastStep.x, step.y - lastStep.y));
+            puts += track.LastTrace().put != Track::Put::None;
+          }
+          if (now > (4 + lost + 2.5) * 1e6)
+            off = std::max<double>(off, track.LastTrace().offsetM);
+          last = view.position;
+          lastStep = step;
+          drawn = true;
+        }
+        CHECK(puts == 0);
+        // The speed changes by what the states show at once (an impact's
+        // change from a guess: up to 5.2 m/s) or as a car; never a jump.
+        CHECK(worst < 0.1);
+        CHECK(off < 0.05); // back on its states in 2.5 s
+      }
 }
 
 TEST_CASE(
