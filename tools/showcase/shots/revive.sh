@@ -25,7 +25,7 @@ pause 1
 cmd revive down
 expect 'revive: our V is down \(revivable\)' 10
 expect_partner 'revive: [^ ]+ is down' 10
-pause 2.5 # the downed view held: "You are down", the world on its side
+pause 3 # the downed view held: "You are down", the world on its side
 # Rook walks to 1 m from where Nova lies, facing it, and takes the game's
 # Revive choice on Nova's body.
 query body position
