@@ -134,7 +134,9 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     pace; what that pace held back in a frame is owed and taken in the
     frames after (dropped, a wall's stop with states on time went 3.5 m
     through the wall; a frozen driver's chord, which no state shows, is
-    owed back as it ends: none taken); the rest (leaving a
+    owed back as it ends: none taken; a frame our world moved 2 ms or
+    more less than its real time owes nothing, its rest goes to the
+    correction); the rest (leaving a
     guess, a hitch of the driver's game that froze its car while the clock
     ran, a hitch of ours: a frame moves the copy by our world's step, the
     engine's, 0.1 s at most and nothing while paused: `VehicleOf`'s
