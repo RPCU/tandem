@@ -159,7 +159,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   shared, and a guest held its own back, 2026-12-05; all within 60 m took
   every puppet slot, pair-glass 2026-12-06; a MaxTac trooper 4 m from the
   partner's V and 31 m from the host's was never listed, its blows on the
-  partner from no proxy, pair-arms 2026-12-06), announces each new one (`NpcSpawn`: a session id, record, appearance,
+  partner from no proxy, pair-arms 2026-12-06; one held between refreshes,
+  or a seated rider, once detached is the body its id has now, `Live`: the
+  street spawned npc 260 again under its id and both bodies were sampled
+  as one, its phone flickering, optics-46 2026-12-23), announces each new one (`NpcSpawn`: a session id, record, appearance,
   transform), sends where all of them are (`NpcStates`) and which left
   (`NpcGone`). Its game changing one's look (Adam Smasher's stage, a look
   its behaviour sets) announces it again with the new look (`SayLook`):
