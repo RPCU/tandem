@@ -88,6 +88,13 @@ public abstract class TandemRideCommands {
         let done = TandemWheels.RideEarly(on);
         TandemNative.Log(s"vehicle ride early: \(on ? "on" : "off"), \(done ? "done" : "cannot run")");
       }
+    } else if StrBeginsWith(command, "vehicle ride record ") {
+      // (test, vehicles.md "The ride's frame") "vehicle ride record SECONDS":
+      // every remote car's drawing frame by frame, its states as they came and
+      // our own car's, to a CSV of their own (plugin/src/ride_record.cpp).
+      let seconds = StringToFloat(StrAfterFirst(command, "record "));
+      let started = TandemWheels.RideRecord(seconds);
+      TandemNative.Log(s"vehicle ride record: \(seconds) s, \(started ? "started" : "one runs")");
     } else if StrBeginsWith(command, "vehicle ride hold ") {
       let moves = system.Moves();
       moves.m_rideHoldOff = Equals(command, "vehicle ride hold off");

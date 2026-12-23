@@ -73,7 +73,21 @@ public:
   }
   bool Empty() const { return m_samples.empty(); }
 
+  // What the last At drew from (the ride record, plugin/src/ride_record.cpp):
+  // the moment, the newest state's stamp, how many states lie past the
+  // moment, the branch (Branch) and the fading correction's size.
+  enum class Branch : std::uint8_t { None, First, Cubic, Chord, Along, Held };
+  struct Trace {
+    std::uint64_t renderUs{};
+    std::uint64_t newestUs{};
+    std::uint32_t ahead{};
+    Branch branch{Branch::None};
+    float offsetM{};
+  };
+  const Trace &LastTrace() const { return m_trace; }
+
 private:
+  Trace m_trace;
   std::deque<proto::VehicleState> m_samples;
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};

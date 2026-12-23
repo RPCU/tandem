@@ -51,8 +51,12 @@ void VehicleTrack::Push(const proto::VehicleState &state) {
 
 VehicleView VehicleTrack::At(std::uint64_t renderUs) {
   VehicleView view;
+  m_trace = {.renderUs = renderUs};
   if (m_samples.empty())
     return view;
+  m_trace.newestUs = m_samples.back().timeUs;
+  for (const auto &sample : m_samples)
+    m_trace.ahead += sample.timeUs > renderUs;
   view.valid = true;
   const float dt = m_lastRenderUs && renderUs > m_lastRenderUs
                        ? std::min(static_cast<float>(renderUs - m_lastRenderUs) / 1e6f, 0.25f)
@@ -64,6 +68,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
     view.position = first.position;
     view.orientation = first.orientation;
     view.velocity = first.velocity;
+    m_trace.branch = Branch::First;
     done = true;
   }
   for (std::size_t i = 1; i < m_samples.size() && !done; ++i) {
@@ -98,8 +103,10 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
       view.position = {axis(a.position.x, a.velocity.x, b.position.x, b.velocity.x),
                        axis(a.position.y, a.velocity.y, b.position.y, b.velocity.y),
                        axis(a.position.z, a.velocity.z, b.position.z, b.velocity.z)};
+      m_trace.branch = Branch::Cubic;
     } else {
       view.position = lerp(a.position, b.position);
+      m_trace.branch = Branch::Chord;
     }
     view.velocity = lerp(a.velocity, b.velocity);
     view.orientation = pose::Slerp(a.orientation, b.orientation, t);
@@ -110,8 +117,10 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
     // Past the newest state: along its velocity for a while, then held.
     view.position = Along(last, renderUs);
     view.orientation = last.orientation;
-    view.velocity = renderUs - last.timeUs > kExtrapolateUs ? proto::Vec3{} : last.velocity;
+    const bool held = renderUs - last.timeUs > kExtrapolateUs;
+    view.velocity = held ? proto::Vec3{} : last.velocity;
     view.extrapolated = true;
+    m_trace.branch = held ? Branch::Held : Branch::Along;
   }
   // A correction after a guess fades out (as for a body, interpolation.hpp).
   if (m_guess && (!view.extrapolated || m_guess->seq != last.seq)) {
@@ -129,6 +138,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
     m_guess.reset();
   view.position = {view.position.x + m_offset.x, view.position.y + m_offset.y,
                    view.position.z + m_offset.z};
+  m_trace.offsetM = Length(m_offset);
   return view;
 }
 

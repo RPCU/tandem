@@ -18,6 +18,38 @@ proto::VehicleState At(std::uint32_t seq, std::uint64_t timeUs, float x, float v
 }
 } // namespace
 
+TEST_CASE("a car's draw says what it drew from (the ride record)") {
+  using Branch = sync::VehicleTrack::Branch;
+  sync::VehicleTrack track;
+  track.Push(At(1, 1'000'000, 0.f, 10.f));
+  track.Push(At(2, 1'100'000, 1.f, 10.f));
+  track.Push(At(3, 1'200'000, 2.f, 10.f));
+
+  track.At(900'000);
+  CHECK(track.LastTrace().branch == Branch::First);
+  CHECK(track.LastTrace().ahead == 3);
+
+  track.At(1'150'000);
+  const auto &between = track.LastTrace();
+  CHECK(between.branch == Branch::Cubic);
+  CHECK(between.renderUs == 1'150'000);
+  CHECK(between.newestUs == 1'200'000);
+  CHECK(between.ahead == 1);
+  CHECK(between.offsetM == 0.f);
+
+  track.At(1'300'000);
+  CHECK(track.LastTrace().branch == Branch::Along);
+  CHECK(track.LastTrace().ahead == 0);
+
+  track.At(2'000'000);
+  CHECK(track.LastTrace().branch == Branch::Held);
+
+  // A state that disagrees with the motion (a teleport): the chord.
+  track.Push(At(4, 2'100'000, 50.f, 10.f));
+  track.At(2'050'000);
+  CHECK(track.LastTrace().branch == Branch::Chord);
+}
+
 TEST_CASE("a car is drawn between its states, then along its velocity, then held") {
   sync::VehicleTrack track;
   CHECK_FALSE(track.At(0).valid);

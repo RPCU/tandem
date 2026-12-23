@@ -58,6 +58,7 @@ add_library(tandem SHARED
   src/installed.cpp
   src/addresses.cpp
   src/recording.cpp
+  src/ride_record.cpp
   src/story.cpp
   src/story_natives.cpp
   src/hostworld_natives.cpp

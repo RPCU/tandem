@@ -38,6 +38,10 @@
 #include <string>
 
 namespace tandem::plugin::engine {
+// The world step of the frame's PreBuckets (FrameInfo.deltaTime), 0 before
+// our update ran: the ride record's column. Any thread.
+float LastWorldStep();
+
 // The startup check (access.cpp): the registrar's address; on when found.
 void CheckRideFrame();
 
