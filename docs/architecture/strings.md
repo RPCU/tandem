@@ -120,6 +120,10 @@ or a choice's `LocKey`), message by message.
 - **French for a player**: worded so that nothing agrees with them ("{1} est
   de nouveau debout", "{1} a quitté le NCART"), never "(e)": a V's body is
   known (`Body`), the person playing it is not.
+- More languages: one package each, the lint keeps them complete.
+- Not yet checked in game: that Codeware's merge reaches the main menu
+  (else the English fallback shows there in every language), and the French
+  texts' lengths in the menu and the hint bar.
 
 ## Inventory
 
