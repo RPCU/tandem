@@ -1841,6 +1841,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_summons.Tick(this.Now(), this.m_you, this);
     }
     this.Moves().TickHeld();
+    this.Moves().TickCamera();
     this.Rebuild();
     TandemNative.PerfMark(11);
     // Our ride and the others' (the NCART, rides, quest scene vehicles).

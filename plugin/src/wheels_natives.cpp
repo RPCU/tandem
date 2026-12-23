@@ -11,6 +11,7 @@
 #include "engine/crowd.hpp"
 #include "engine/dissolve.hpp"
 #include "engine/guards.hpp"
+#include "engine/ride_frame.hpp"
 #include "engine/riders.hpp"
 #include "engine/turret.hpp"
 #include "engine/vehiclemove.hpp"
@@ -153,6 +154,25 @@ struct TandemWheels : Red::IScriptable {
   // (engine/vehiclemove.hpp): on, its body is kinematic and Move puts it
   // where told; off, its physics are its own again. False: not so now (not
   // a vehicle, or the setter is not the one measured: CanHold).
+  // The ride's frame (engine/ride_frame.hpp), test switches: the early move
+  // of the car our V rides in that another game drives (RideEarly: false when
+  // it cannot run), the car and its owner asked every tick (null: none), and
+  // whether this frame's early move moved it; the camera watch, the car it
+  // reads against every tick, and the reports.
+  static bool RideEarly(bool on) { return engine::AskRideEarly(on); }
+  static bool RideEarlyIs() { return engine::RideEarlyAsked(); }
+  static void RideEarlyFor(Red::Handle<Red::ent::Entity> vehicle, std::uint32_t owner) {
+    engine::RideEarlyFor(vehicle, owner);
+  }
+  static bool RideMovedEarly(Red::Handle<Red::ent::Entity> vehicle) {
+    return engine::RideMovedEarly(vehicle.instance);
+  }
+  static Red::CString RideEarlyReport() { return Red::CString(engine::RideEarlyReport().c_str()); }
+  static bool CameraWatch(bool on) { return engine::WatchRideCamera(on); }
+  static void CameraWatchCar(Red::Handle<Red::ent::Entity> vehicle) {
+    engine::RideCameraCar(vehicle);
+  }
+  static Red::CString CameraReport() { return Red::CString(engine::RideCameraReport().c_str()); }
   static bool CanHold() { return engine::CanHoldVehicles(); }
   static bool Hold(Red::Handle<Red::ent::Entity> vehicle, bool on) {
     return engine::HoldVehicle(vehicle.instance, on);
@@ -795,6 +815,14 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheelsPush, "TandemWheelsPush", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CanMove);
   RTTI_METHOD(Move);
+  RTTI_METHOD(RideEarly);
+  RTTI_METHOD(RideEarlyIs);
+  RTTI_METHOD(RideEarlyFor);
+  RTTI_METHOD(RideMovedEarly);
+  RTTI_METHOD(RideEarlyReport);
+  RTTI_METHOD(CameraWatch);
+  RTTI_METHOD(CameraWatchCar);
+  RTTI_METHOD(CameraReport);
   RTTI_METHOD(CanHold);
   RTTI_METHOD(Hold);
   RTTI_METHOD(Held);

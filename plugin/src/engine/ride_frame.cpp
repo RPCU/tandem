@@ -1,0 +1,431 @@
+// The ride's frame: the early move of the car our V rides in, and the camera
+// watch (ride_frame.hpp; docs/architecture/vehicles.md, "The ride's frame").
+//
+// Threads: both updates run as jobs of the frame's job queue, on whichever
+// worker takes them, beside the other updates of their group, never beside
+// another group's or a bucket's (research re.md §13.229): PreBuckets beside
+// `vehicleMoveSystem/Update`, which moves the vehicles the engine drives
+// itself with their physics, `TransformAnimator/OnTick`, `QuestsSystem/Tick`
+// and others (vehicles.md §13.451); never beside our script tick
+// (PostBuckets). The script hands the car over as a weak handle under
+// g_lock; the update copies it out, releases the lock, and only then calls
+// the engine (no lock of ours is held over the move).
+
+// The SDK's headers need its main header first (own group: keep it first).
+#include <RED4ext/RED4ext.hpp>
+
+#include "../log.hpp"
+#include "../runtime.hpp"
+#include "access.hpp"
+#include "ride_frame.hpp"
+#include "vehiclemove.hpp"
+
+#include "tandem/moves.hpp"
+
+#include <RED4ext/Callback.hpp>
+#include <RED4ext/JobQueue.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Transform.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
+#include <RED4ext/Scripting/Natives/Generated/game/ICameraSystem.hpp>
+#include <RED4ext/Scripting/Natives/gameIGameSystem.hpp>
+#include <RED4ext/SystemUpdate.hpp>
+#include <RedLib.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <format>
+#include <mutex>
+#include <string>
+
+namespace tandem::plugin::engine {
+namespace {
+// UpdateRegistrar::RegisterUpdate for a group (RED4ext.SDK's
+// UpdateRegistrar_RegisterGroupUpdate, its signature): 2.50 0x1420B5370,
+// 2.51 0x140E068D0; the engine's own systems call it from their
+// OnRegisterUpdates (`[U]/vehicleMoveSystem/Update`: group 3).
+constexpr std::uint32_t kRegisterGroupUpdate = 4259268103;
+using RegisterGroupFn = void (*)(RED4ext::UpdateRegistrar *, RED4ext::UpdateTickGroup,
+                                 RED4ext::CClass *, const char *, RED4ext::GroupUpdateCallback &&,
+                                 std::uint32_t);
+
+RegisterGroupFn Registrar() {
+  static const RegisterGroupFn fn = Find<RegisterGroupFn>(
+      feature::kRideFrame, "the update registrar (RegisterGroupUpdate)", kRegisterGroupUpdate);
+  return fn;
+}
+
+// Frames counted by our PreBuckets update; the frame a script tick sees is
+// the one whose PreBuckets ran last.
+std::atomic<std::uint64_t> g_frame{0};
+std::atomic<std::uint64_t> g_renderFrames{0};
+std::atomic_bool g_registered{false};
+
+// --- the early move ---------------------------------------------------------
+
+std::atomic_bool g_early{false};
+std::mutex g_lock;
+struct Ask {
+  RED4ext::WeakHandle<RED4ext::ent::Entity> car;
+  std::uint64_t carHash{};
+  std::uint32_t owner{};
+  std::uint64_t frame{}; // g_frame when the script asked
+};
+Ask g_ask;                   // under g_lock
+std::uint64_t g_movedHash{}; // under g_lock: the car moved early, and when
+std::uint64_t g_movedFrame{};
+struct Counts {
+  std::uint64_t moved{}, stale{}, gone{}, notReady{}, notHeld{}, noView{}, paused{}, refused{};
+};
+Counts g_counts; // under g_lock
+
+std::uint64_t HashOf(const RED4ext::ent::Entity *entity) {
+  return entity ? entity->entityID.hash : 0;
+}
+
+void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
+  const auto now = g_frame.fetch_add(1) + 1;
+  if (!g_early.load(std::memory_order_relaxed))
+    return;
+  Ask ask;
+  {
+    std::scoped_lock lock(g_lock);
+    if (!g_ask.carHash)
+      return;
+    if (g_ask.frame + 1 != now) {
+      // Not asked in the tick just before (a car left, a tick skipped):
+      // the script moves it as before.
+      ++g_counts.stale;
+      g_ask = {};
+      return;
+    }
+    ask = g_ask;
+  }
+  auto counted = [](std::uint64_t Counts::*which) {
+    std::scoped_lock lock(g_lock);
+    ++(g_counts.*which);
+  };
+  const auto car = ask.car.Lock();
+  auto *entity = car.instance;
+  if (!entity || entity->status != RED4ext::ent::EntityStatus::Attached) {
+    counted(&Counts::gone);
+    return;
+  }
+  if (!VehiclePhysicsReady(entity) || TeleportPending(ask.carHash)) {
+    counted(&Counts::notReady);
+    return;
+  }
+  // Released since the script's tick (its physics its own again): not ours
+  // to move.
+  if (!VehicleHeld(entity)) {
+    counted(&Counts::notHeld);
+    return;
+  }
+  const float step = frame.deltaTime;
+  if (!(step > 0.f)) {
+    counted(&Counts::paused);
+    return;
+  }
+  const auto view = Runtime::Get().VehicleOf(ask.owner);
+  if (!view.valid) {
+    counted(&Counts::noView);
+    return;
+  }
+  if (!MoveVehicle(entity, view.position.x, view.position.y, view.position.z, view.orientation.i,
+                   view.orientation.j, view.orientation.k, view.orientation.r,
+                   moves::MoveStep(step))) {
+    counted(&Counts::refused);
+    return;
+  }
+  std::scoped_lock lock(g_lock);
+  ++g_counts.moved;
+  g_movedHash = ask.carHash;
+  g_movedFrame = now;
+}
+
+// --- the camera watch -------------------------------------------------------
+
+std::atomic_bool g_watch{false};
+// Under g_lock.
+RED4ext::WeakHandle<RED4ext::ent::Entity> g_watchCar;
+std::uint64_t g_watchHash{};
+std::string g_cameraLine;
+
+struct V3 {
+  float x{}, y{}, z{};
+};
+struct Q {
+  float i{}, j{}, k{}, r{1.f};
+};
+V3 Sub(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+float Len(V3 a) { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
+Q Conj(Q q) { return {-q.i, -q.j, -q.k, q.r}; }
+Q Mul(Q a, Q b) {
+  return {
+      a.r * b.i + a.i * b.r + a.j * b.k - a.k * b.j, a.r * b.j - a.i * b.k + a.j * b.r + a.k * b.i,
+      a.r * b.k + a.i * b.j - a.j * b.i + a.k * b.r, a.r * b.r - a.i * b.i - a.j * b.j - a.k * b.k};
+}
+V3 Rotate(Q q, V3 v) {
+  const Q p = Mul(Mul(q, {v.x, v.y, v.z, 0.f}), Conj(q));
+  return {p.i, p.j, p.k};
+}
+float AngleBetween(Q a, Q b) {
+  const float dot = std::fabs(a.i * b.i + a.j * b.j + a.k * b.k + a.r * b.r);
+  return 2.f * std::acos(std::min(1.f, dot));
+}
+
+// One frame of the camera in the car's frame.
+struct Pose {
+  bool valid{};
+  V3 camera;   // the camera's position in the car's frame
+  Q cameraRot; // its orientation in the car's frame
+  V3 car;      // the car in the world
+  float fov{};
+};
+
+// A window of frames: the dashboard's motion on the screen (px, at 1080
+// rows, the camera's FOV taken as vertical), the camera's own in the car's
+// frame (mm, and its turn in px), the car's step change in the world (mm).
+struct Window {
+  std::uint64_t frames{}, skipped{};
+  double dashSq{}, dashMax{}, turnSq{}, moveSq{}, moveMax{}, carJerkSq{}, carJerkMax{};
+  std::uint64_t over05{}, over1{}, over2{}, over4{}, run{}, runMax{};
+  double dtSum{}, dtMax{};
+  float fov{};
+};
+// Touched only by the PreRenderUpdate job (one at a time).
+Window g_window;
+Pose g_last;
+V3 g_lastStep;
+bool g_lastStepValid{};
+std::uint64_t g_windowStart{};
+
+constexpr double kRows = 1080.0;
+constexpr float kDashAhead = 1.f; // metres ahead of the camera
+
+Pose ReadPose(RED4ext::ent::Entity *car) {
+  Pose pose;
+  auto *cameras = Red::GetGameSystem<RED4ext::game::ICameraSystem>();
+  if (!cameras || !car)
+    return pose;
+  bool known = false;
+  RED4ext::Transform camera{};
+  if (!Red::CallVirtual(cameras, "GetActiveCameraWorldTransform", known, camera) || !known)
+    return pose;
+  float fov = 0.f;
+  Red::CallVirtual(cameras, "GetActiveCameraFOV", fov);
+  RED4ext::Vector4 at{};
+  RED4ext::Quaternion turn{};
+  if (!Red::CallVirtual(car, "GetWorldPosition", at) ||
+      !Red::CallVirtual(car, "GetWorldOrientation", turn))
+    return pose;
+  const Q carRot{turn.i, turn.j, turn.k, turn.r};
+  const V3 carAt{at.X, at.Y, at.Z};
+  const V3 camAt{camera.position.X, camera.position.Y, camera.position.Z};
+  const Q camRot{camera.orientation.i, camera.orientation.j, camera.orientation.k,
+                 camera.orientation.r};
+  pose.valid = true;
+  pose.camera = Rotate(Conj(carRot), Sub(camAt, carAt));
+  pose.cameraRot = Mul(Conj(carRot), camRot);
+  pose.car = carAt;
+  pose.fov = fov;
+  return pose;
+}
+
+void Say(const Window &w, const char *when) {
+  if (!w.frames)
+    return;
+  const auto n = static_cast<double>(w.frames);
+  const auto line = std::format(
+      "ride camera: {} frames ({} skipped), frame {:.1f} ms mean, {:.1f} max; dashboard {:.2f} px "
+      "rms, {:.2f} max, frames over 0.5/1/2/4 px {}/{}/{}/{}, longest run over 1 px {}; camera in "
+      "the car {:.2f} mm rms, {:.2f} max, its turn {:.2f} px rms; car step change {:.2f} mm rms, "
+      "{:.2f} max; fov {:.1f}; early move {} ({})",
+      w.frames, w.skipped, w.dtSum / n * 1000.0, w.dtMax * 1000.0, std::sqrt(w.dashSq / n),
+      w.dashMax, w.over05, w.over1, w.over2, w.over4, w.runMax, std::sqrt(w.moveSq / n), w.moveMax,
+      std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax, w.fov,
+      g_early.load() ? "on" : "off", when);
+  log::Info("{}", line);
+  std::scoped_lock lock(g_lock);
+  g_cameraLine = line;
+}
+
+void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
+  g_renderFrames.fetch_add(1, std::memory_order_relaxed);
+  if (!g_watch.load(std::memory_order_relaxed)) {
+    if (g_window.frames) {
+      Say(g_window, "stopped");
+      g_window = {};
+    }
+    g_last = {};
+    g_lastStepValid = false;
+    return;
+  }
+  RED4ext::Handle<RED4ext::ent::Entity> car;
+  {
+    std::scoped_lock lock(g_lock);
+    car = g_watchCar.Lock();
+  }
+  const auto pose = car && car.instance->status == RED4ext::ent::EntityStatus::Attached
+                        ? ReadPose(car.instance)
+                        : Pose{};
+  const auto frameNo = g_renderFrames.load(std::memory_order_relaxed);
+  if (!g_windowStart)
+    g_windowStart = frameNo;
+  if (!pose.valid || !g_last.valid) {
+    if (g_last.valid)
+      ++g_window.skipped;
+    g_last = pose;
+    g_lastStepValid = false;
+    return;
+  }
+  // The point a metre ahead of last frame's camera, fixed in the car: where
+  // this frame's camera sees it (last frame it was at the screen's centre).
+  const V3 ahead = Rotate(g_last.cameraRot, {0.f, kDashAhead, 0.f});
+  const V3 point{g_last.camera.x + ahead.x, g_last.camera.y + ahead.y, g_last.camera.z + ahead.z};
+  const V3 seen = Rotate(Conj(pose.cameraRot), Sub(point, pose.camera));
+  const float fov = pose.fov > 1.f && pose.fov < 179.f ? pose.fov : 60.f;
+  const double focal = kRows / 2.0 / std::tan(fov * 3.14159265 / 360.0);
+  double dash = 0.0;
+  if (seen.y > 0.05f)
+    dash = std::hypot(seen.x / seen.y, seen.z / seen.y) * focal;
+  const double turn = std::tan(AngleBetween(g_last.cameraRot, pose.cameraRot)) * focal;
+  const double move = Len(Sub(pose.camera, g_last.camera)) * 1000.0;
+  const V3 step = Sub(pose.car, g_last.car);
+  auto &w = g_window;
+  ++w.frames;
+  w.dashSq += dash * dash;
+  w.dashMax = std::max(w.dashMax, dash);
+  w.turnSq += turn * turn;
+  w.moveSq += move * move;
+  w.moveMax = std::max(w.moveMax, move);
+  w.over05 += dash > 0.5;
+  w.over1 += dash > 1.0;
+  w.over2 += dash > 2.0;
+  w.over4 += dash > 4.0;
+  w.run = dash > 1.0 ? w.run + 1 : 0;
+  w.runMax = std::max(w.runMax, w.run);
+  if (g_lastStepValid) {
+    const double jerk = Len(Sub(step, g_lastStep)) * 1000.0;
+    w.carJerkSq += jerk * jerk;
+    w.carJerkMax = std::max(w.carJerkMax, jerk);
+  }
+  w.dtSum += frame.deltaTime;
+  w.dtMax = std::max<double>(w.dtMax, frame.deltaTime);
+  w.fov = fov;
+  g_lastStep = step;
+  g_lastStepValid = true;
+  g_last = pose;
+  if (w.dtSum >= 10.0) {
+    Say(w, "10 s");
+    w = {};
+  }
+}
+} // namespace
+
+// The game system that registers both updates (RedLib registers it in the
+// game instance, as Codeware's StaticEntitySystem).
+struct TandemRideFrame : Red::IGameSystem {
+  void OnRegisterUpdates(Red::UpdateRegistrar *registrar) override {
+    const auto registerGroup = Registrar();
+    if (!registerGroup || !registrar)
+      return;
+    registerGroup(registrar, RED4ext::UpdateTickGroup::PreBuckets, GetNativeType(),
+                  "[U]/TandemRideFrame/EarlyMove", RED4ext::GroupUpdateCallback(&OnPreBuckets), 0);
+    registerGroup(registrar, RED4ext::UpdateTickGroup::PreRenderUpdate, GetNativeType(),
+                  "[U]/TandemRideFrame/CameraWatch", RED4ext::GroupUpdateCallback(&OnPreRender), 0);
+    g_registered = true;
+    log::Info("ride frame: updates registered in PreBuckets and PreRenderUpdate");
+  }
+
+  RTTI_IMPL_TYPEINFO(TandemRideFrame);
+  RTTI_IMPL_ALLOCATOR();
+};
+
+void CheckRideFrame() {
+  if (Registrar())
+    FeatureOn(feature::kRideFrame);
+}
+
+namespace {
+// Our updates run (a frame counted since the registration).
+bool Running() {
+  return FeatureIsOn(feature::kRideFrame) && g_registered.load() && g_frame.load() > 0;
+}
+} // namespace
+
+bool AskRideEarly(bool on) {
+  if (on && !Running()) {
+    if (FeatureIsOn(feature::kRideFrame))
+      FeatureOff(feature::kRideFrame, "the game never ran our PreBuckets update");
+    g_early = false;
+    return false;
+  }
+  {
+    std::scoped_lock lock(g_lock);
+    g_counts = {};
+    g_ask = {};
+  }
+  g_early = on;
+  log::Info("ride frame: early move {}", on ? "on" : "off");
+  return true;
+}
+
+bool RideEarlyAsked() { return g_early.load(); }
+
+void RideEarlyFor(const RED4ext::Handle<RED4ext::ent::Entity> &car, std::uint32_t owner) {
+  std::scoped_lock lock(g_lock);
+  if (!g_early.load() || !car || !owner) {
+    g_ask = {};
+    return;
+  }
+  g_ask.car = car;
+  g_ask.carHash = HashOf(car.instance);
+  g_ask.owner = owner;
+  g_ask.frame = g_frame.load();
+}
+
+bool RideMovedEarly(const RED4ext::ent::Entity *car) {
+  const auto hash = HashOf(car);
+  std::scoped_lock lock(g_lock);
+  return hash && g_movedHash == hash && g_movedFrame == g_frame.load();
+}
+
+std::string RideEarlyReport() {
+  std::scoped_lock lock(g_lock);
+  const auto &c = g_counts;
+  return std::format("ride early: {}, {} moved, skipped: {} not asked the tick before, {} gone, "
+                     "{} physics not ready, {} not held, {} paused, {} no view, {} refused",
+                     g_early.load() ? "on" : "off", c.moved, c.stale, c.gone, c.notReady, c.notHeld,
+                     c.paused, c.noView, c.refused);
+}
+
+bool WatchRideCamera(bool on) {
+  if (on && !Running()) {
+    if (FeatureIsOn(feature::kRideFrame))
+      FeatureOff(feature::kRideFrame, "the game never ran our PreBuckets update");
+    return false;
+  }
+  g_watch = on;
+  log::Info("ride frame: camera watch {}", on ? "on" : "off");
+  return true;
+}
+
+void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car) {
+  std::scoped_lock lock(g_lock);
+  const auto hash = HashOf(car.instance);
+  if (hash == g_watchHash)
+    return;
+  g_watchHash = hash;
+  g_watchCar = car;
+}
+
+std::string RideCameraReport() {
+  std::scoped_lock lock(g_lock);
+  return g_cameraLine;
+}
+} // namespace tandem::plugin::engine
+
+RTTI_DEFINE_CLASS(tandem::plugin::engine::TandemRideFrame, "TandemRideFrame", {});
