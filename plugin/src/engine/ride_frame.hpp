@@ -41,6 +41,11 @@ namespace tandem::plugin::engine {
 // The world step of the frame's PreBuckets (FrameInfo.deltaTime), 0 before
 // our update ran: the ride record's column. Any thread.
 float LastWorldStep();
+// (test: the ride record) FrameInfo.details of the frame's PreBuckets: its
+// step (s) and dilation (RED4ext's FrameDetailedInfo, assumed the
+// undilated step and the time dilation), NaN when none or not recording.
+// Any thread.
+void LastFrameDetails(float &step, float &dilation);
 
 // The startup check (access.cpp): the registrar's address; on when found.
 void CheckRideFrame();
