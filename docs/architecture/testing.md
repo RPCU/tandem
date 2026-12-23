@@ -1023,6 +1023,7 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   ask: every request accepted), `--link-at N` (asks everyone N s in), `--link-answer-after N` (ask: accepts N s after the request, a call ringing),
   `--unlink-at N` (breaks every link N s in: the party HUD's entry goes,
   scenario `hud-linked`),
+  `--answer-pings` (pings what another player pings, once each),
   `--ping N` (every N s: a spot before the other V, the nearest shared NPC
   as an enemy and at once again as a danger, then taken back), `--tag N`
   (scan tag on and off of the nearest shared NPC), `--reveal N` (up to 4

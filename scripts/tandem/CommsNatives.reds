@@ -3,7 +3,8 @@
 
 // One change to make on screen (kind 1 show a ping, 2 hide it, 3 outline a
 // linked player's tag or reveal, 4 stop, 5 our link with `player` changed,
-// 6 `player`'s waypoint).
+// 6 `player`'s waypoint, 12 `player`'s ping `id` answered by player
+// `before`: they pinged the same thing; 0 nobody any more).
 public native struct TandemCommsEvent {
   native let kind: Int32;
   native let player: Uint32;
@@ -12,7 +13,7 @@ public native struct TandemCommsEvent {
   // pings: 1 spot, 2 enemy, 3 device, 4 loot, 5 vehicle, 6 danger, 7 team
   // target; tags: 0
   // scan, 1 reveal; links: 0 none, 1 we asked, 2 they ask, 3 linked (before:
-  // the state it was); waypoints: 0 none, 1 a map pin, 2 a tracked point
+  // the state it was; a ping shown, 1: with no sound); waypoints: 0 none, 1 a map pin, 2 a tracked point
   native let type: Int32;
   native let before: Int32;
   // 0 none, 1 a shared NPC, 2 a placed entity, 3 a player, 4 a shared

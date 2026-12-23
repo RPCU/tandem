@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <utility>
 
 namespace tandem::comms {
 namespace {
@@ -149,12 +151,40 @@ std::vector<proto::Mark> Pinger::Alive(std::uint64_t nowUs) const {
   return out;
 }
 
+Board::Marks::iterator Board::Hide(Marks::iterator it, std::vector<Change> &out, Marks &orphans) {
+  out.push_back({.kind = Change::Kind::Hide, .mark = it->mark});
+  std::ranges::move(it->answers, std::back_inserter(orphans));
+  return m_shown.erase(it);
+}
+
+void Board::DropAnswers(proto::PlayerId from, std::optional<std::uint32_t> id,
+                        std::vector<Change> &out) {
+  for (auto &shown : m_shown)
+    if (std::erase_if(shown.answers, [&](const Shown &answer) {
+          return answer.mark.from == from && (!id || answer.mark.id == *id);
+        }) > 0)
+      out.push_back(
+          {.kind = Change::Kind::Answer,
+           .mark = shown.mark,
+           .by = shown.answers.empty() ? proto::kNoPlayer : shown.answers.back().mark.from});
+}
+
+void Board::Release(Marks orphans, std::uint64_t nowUs, std::vector<Change> &out) {
+  for (auto &orphan : orphans) {
+    // (Under the least a mark shows: a flash, nothing.)
+    if (orphan.untilUs < nowUs + std::uint64_t{kMinMarkSeconds} * 1'000'000)
+      continue;
+    orphan.mark.seconds = static_cast<std::uint8_t>((orphan.untilUs - nowUs) / 1'000'000);
+    out.push_back({.kind = Change::Kind::Show, .mark = orphan.mark, .quiet = true});
+    m_shown.push_back(std::move(orphan));
+  }
+}
+
 std::vector<Change> Board::Add(const proto::Mark &mark, std::uint64_t nowUs) {
   std::vector<Change> out;
-  const auto hide = [&](auto it) {
-    out.push_back({Change::Kind::Hide, it->mark});
-    return m_shown.erase(it);
-  };
+  Marks orphans;
+  // It answered another's mark: that word goes, or is said again below.
+  DropAnswers(mark.from, mark.id, out);
   // The same mark (replaced or withdrawn), the sender's older ping of the
   // same thing, or (a team target) its last team target: off first. Pings
   // and team targets never replace each other.
@@ -164,12 +194,32 @@ std::vector<Change> Board::Add(const proto::Mark &mark, std::uint64_t nowUs) {
     const bool sameSender = mark.kind != proto::MarkKind::None && it->mark.from == mark.from;
     if (SameMark(it->mark, mark) || (sameSender && target && isTarget(it->mark)) ||
         (sameSender && !target && !isTarget(it->mark) && SameThing(it->mark, mark)))
-      it = hide(it);
+      it = Hide(it, out, orphans);
     else
       ++it;
   }
-  if (mark.kind == proto::MarkKind::None)
+  if (mark.kind == proto::MarkKind::None) {
+    Release(std::move(orphans), nowUs, out);
     return out;
+  }
+  Shown added{.mark = mark, .sinceUs = nowUs};
+  added.mark.seconds = LifeOf(mark.kind, mark.seconds);
+  added.untilUs = nowUs + std::uint64_t{added.mark.seconds} * 1'000'000;
+  // A ping of what another player's mark shows answers it (a danger and a
+  // team target are words of their own).
+  if (!target && mark.kind != proto::MarkKind::Danger) {
+    const auto asked = std::ranges::find_if(m_shown, [&](const Shown &shown) {
+      return shown.mark.from != mark.from && shown.untilUs > nowUs && SameThing(shown.mark, mark);
+    });
+    if (asked != m_shown.end()) {
+      std::erase_if(asked->answers,
+                    [&](const Shown &answer) { return answer.mark.from == mark.from; });
+      asked->answers.push_back(std::move(added));
+      out.push_back({.kind = Change::Kind::Answer, .mark = asked->mark, .by = mark.from});
+      Release(std::move(orphans), nowUs, out);
+      return out;
+    }
+  }
   // At most kMarksPerPlayer pings of one sender (its team target apart):
   // its oldest goes.
   const auto ping = [&](const Shown &shown) {
@@ -183,38 +233,42 @@ std::vector<Change> Board::Add(const proto::Mark &mark, std::uint64_t nowUs) {
         return aOurs;
       return a.sinceUs < b.sinceUs;
     });
-    hide(oldest);
+    Hide(oldest, out, orphans);
   }
-  auto shown = mark;
-  shown.seconds = LifeOf(mark.kind, mark.seconds);
-  m_shown.push_back({shown, nowUs, nowUs + std::uint64_t{shown.seconds} * 1'000'000});
-  out.push_back({Change::Kind::Show, shown});
+  // Its answers follow a mark said again (a ping turned into a danger).
+  for (auto it = orphans.begin(); it != orphans.end();) {
+    if (!SameThing(it->mark, mark)) {
+      ++it;
+      continue;
+    }
+    added.answers.push_back(std::move(*it));
+    it = orphans.erase(it);
+  }
+  out.push_back({.kind = Change::Kind::Show, .mark = added.mark});
+  if (!added.answers.empty())
+    out.push_back(
+        {.kind = Change::Kind::Answer, .mark = added.mark, .by = added.answers.back().mark.from});
+  m_shown.push_back(std::move(added));
+  Release(std::move(orphans), nowUs, out);
   return out;
 }
 
 std::vector<Change> Board::Expire(std::uint64_t nowUs) {
   std::vector<Change> out;
-  for (auto it = m_shown.begin(); it != m_shown.end();) {
-    if (it->untilUs <= nowUs) {
-      out.push_back({Change::Kind::Hide, it->mark});
-      it = m_shown.erase(it);
-    } else {
-      ++it;
-    }
-  }
+  Marks orphans;
+  for (auto it = m_shown.begin(); it != m_shown.end();)
+    it = it->untilUs <= nowUs ? Hide(it, out, orphans) : std::next(it);
+  Release(std::move(orphans), nowUs, out);
   return out;
 }
 
-std::vector<Change> Board::Forget(proto::PlayerId player) {
+std::vector<Change> Board::Forget(proto::PlayerId player, std::uint64_t nowUs) {
   std::vector<Change> out;
-  for (auto it = m_shown.begin(); it != m_shown.end();) {
-    if (it->mark.from == player) {
-      out.push_back({Change::Kind::Hide, it->mark});
-      it = m_shown.erase(it);
-    } else {
-      ++it;
-    }
-  }
+  Marks orphans;
+  DropAnswers(player, std::nullopt, out);
+  for (auto it = m_shown.begin(); it != m_shown.end();)
+    it = it->mark.from == player ? Hide(it, out, orphans) : std::next(it);
+  Release(std::move(orphans), nowUs, out);
   return out;
 }
 
