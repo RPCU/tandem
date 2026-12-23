@@ -17,6 +17,8 @@ ensure host
 partner_join
 at "${RIDERS_AT:-kabuki-market}"
 pat "${RIDERS_PARTNER:-kabuki-east-road}"
+pmark
+street_from=$pmark_line
 pause 25 # settle: the street fills around both Vs and is shared (no line says it is full)
 # "id ours|proxy seats metres-from-this-game's-V", a line per car.
 # shellcheck disable=SC2016 # awk's own fields
@@ -41,25 +43,32 @@ riders_cars() {
   program+=' if (n > 0) printf "%s %d %d %s %s %s %s %.1f\n", w[1], n, sqrt((x - v[1]) ^ 2 + (y - v[2]) ^ 2), x, y, z, yaw, sqrt(vx ^ 2 + vy ^ 2) }'
   awk "$program"
 }
-# riders_spots CARS: where to put the partner beside a car of CARS (as
-# riders_cars), "id x y z yaw" a line, best first: a car of ours with
-# riders between RIDERS_FAR (40) and 80 m of our V (its NPCs are shared to
-# 100 m; the partner's place must be far from our V, where only the forced
-# places give a car its riders), not in TRIED; a still one (standing at a
-# light, parked) first, the farthest first; the spot 10 m to its side (then
-# the other side, then 8 and 12 m), or for a moving one 30 m ahead on its
-# lane and 10 m to the side; each spot RIDERS_FAR m or more from our V
-# (OX OY), facing the car.
+# walked: "x y z" a line, where a shared NPC's body stood on the ground on
+# the partner since it came to the street (its puppets' lines, each some 5 s).
+walked() {
+  pmark_line=$street_from psince | sed -nE 's/.*puppet [0-9]{3,}: [0-9]+ frames, body \((-?[0-9.]+), (-?[0-9.]+), (-?[0-9.]+)\) 0\.[0-2][0-9]* m from target.*, ground,.*/\1 \2 \3/p' | sort -u
+}
+# riders_spots CARS TRIED OX OY GROUND: where to put the partner beside a
+# car of CARS (as riders_cars), "id x y z yaw" a line, best first: a car of
+# ours with riders between RIDERS_FAR (40) and 80 m of our V (its NPCs are
+# shared to 100 m; the partner's place must be far from our V, where only
+# the forced places give a car its riders), not in TRIED; a still one
+# (standing at a light, parked) first, the farthest first; the spot one of
+# GROUND (walked), 5 to 16 m from the car (for a moving one, from 30 m ahead
+# on its lane) and within 1.5 m of its height, the nearest to 10 m first,
+# RIDERS_FAR m or more from our V (OX OY), facing the car. (A spot 10 m to
+# the car's side, unproven, had no ground: the partner fell under it twice,
+# 2026-12-23.)
 # shellcheck disable=SC2016 # awk's own fields
 riders_spots() {
   local program
-  program='BEGIN { pi = atan2(0, -1); split("10 -10 8 -8 12 -12", side, " ") }'
-  program+=' index(tried, " " $1 " ") == 0 && $3 >= far && $3 <= 80 { r = $7 * pi / 180; fx = -sin(r); fy = cos(r);'
-  program+=' still = $8 < 1; ahead = still ? 0 : 30; cx = $4 + fx * ahead; cy = $5 + fy * ahead;'
-  program+=' for (j = 1; j <= 6; j++) { px = cx + fy * side[j]; py = cy - fx * side[j];'
-  program+=' if (sqrt((px - ox) ^ 2 + (py - oy) ^ 2) < far) continue;'
-  program+=' printf "%d %06.1f %d %s %.2f %.2f %.2f %.1f\n", still, $3, j, $1, px, py, $6 + 0.5, atan2(px - cx, cy - py) * 180 / pi } }'
-  awk -v far="${RIDERS_FAR:-40}" -v tried="$2" -v ox="$3" -v oy="$4" "$program" <<<"$1" | sort -k1,1nr -k2,2r -k3,3n | cut -d' ' -f4-
+  program='BEGIN { pi = atan2(0, -1) } NR == FNR { if (NF == 3) { gx[++g] = $1; gy[g] = $2; gz[g] = $3 } next }'
+  program+=' NF >= 8 && index(tried, " " $1 " ") == 0 && $3 >= far && $3 <= 80 { r = $7 * pi / 180; still = $8 < 1; ahead = still ? 0 : 30;'
+  program+=' cx = $4 - sin(r) * ahead; cy = $5 + cos(r) * ahead;'
+  program+=' for (j = 1; j <= g; j++) { d = sqrt((gx[j] - cx) ^ 2 + (gy[j] - cy) ^ 2); h = gz[j] - $6;'
+  program+=' if (d < 5 || d > 16 || h > 1.5 || h < -1.5 || sqrt((gx[j] - ox) ^ 2 + (gy[j] - oy) ^ 2) < far) continue;'
+  program+=' printf "%d %06.1f %05.1f %s %.2f %.2f %.2f %.1f\n", still, $3, (d > 10 ? d - 10 : 10 - d), $1, gx[j], gy[j], gz[j] + 0.1, atan2(gx[j] - cx, cy - gy[j]) * 180 / pi } }'
+  awk -v far="${RIDERS_FAR:-40}" -v tried="$2" -v ox="$3" -v oy="$4" "$program" <(echo "$5") <(echo "$1") | sort -k1,1nr -k2,2r -k3,3n | cut -d' ' -f4-
 }
 # ptry X Y Z YAW: the partner's V put there, 0 once it stands there (within
 # 4 m, and 3 m of the height), else 1: no ground there (skipped, not a
@@ -165,7 +174,8 @@ while [ $((SECONDS - begun)) -lt "${RIDERS_SECONDS:-180}" ]; do
   if [ $((SECONDS - near_at)) -ge "${RIDERS_IDLE:-15}" ]; then
     cars=$(since | riders_cars)
     read -r ox oy _ <<<"$(since | awk '{ sub(/\r$/, "") } match($0, /street list: our V at /) { l = substr($0, RSTART + RLENGTH) } END { print l }')"
-    [ -z "$(riders_spots "$cars" " " "$ox" "$oy")" ] || candidates=$((candidates + 1))
+    ground=$(walked)
+    [ -z "$(riders_spots "$cars" " " "$ox" "$oy" "$ground")" ] || candidates=$((candidates + 1))
     while read -r cid px py pz pyaw; do
       [ -n "$cid" ] || continue
       [[ $tried == *" $cid "* ]] && continue
@@ -176,7 +186,7 @@ while [ $((SECONDS - begun)) -lt "${RIDERS_SECONDS:-180}" ]; do
         break
       fi
       note "partner riders: no ground beside car $cid at $px $py $pz: skipped"
-    done <<<"$(riders_spots "$cars" "$tried" "$ox" "$oy")"
+    done <<<"$(riders_spots "$cars" "$tried" "$ox" "$oy" "$ground")"
     near_at=$SECONDS
   fi
 done
