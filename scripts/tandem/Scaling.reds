@@ -463,6 +463,11 @@ public class TandemScaling {
     for npc in npcs {
       this.Release(npc);
     }
+    // Each entry an NPC's record keeps (TandemNpcKnown.scaled) is looked up
+    // again, as Forget's: none is used outside the list.
+    for entry in this.m_bodies {
+      entry.dropped = true;
+    }
     ArrayClear(this.m_bodies);
     ArrayClear(this.m_words);
     ArrayClear(this.m_wordCounts);
