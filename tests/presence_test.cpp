@@ -521,6 +521,21 @@ TEST_SUITE("presence") {
       CHECK(presence::StandingSignOpacity(other, 3.f) == 0.f);
   }
 
+  TEST_CASE("no plate over a V seated in our car or a car nearby") {
+    // In our own car, whatever the camera's distance (a chase camera, a drone).
+    CHECK(presence::SeatedPlateHidden(true, true, 5.7f));
+    CHECK(presence::SeatedPlateHidden(true, true, 300.f));
+    // In a car of its own: hidden near, its plate again from kNameplateGone
+    // (the `always` mode's far label).
+    CHECK(presence::SeatedPlateHidden(true, false, 8.f));
+    CHECK(presence::SeatedPlateHidden(true, false, std::nanf("")));
+    CHECK_FALSE(presence::SeatedPlateHidden(true, false, presence::kNameplateGone));
+    CHECK_FALSE(presence::SeatedPlateHidden(true, false, 80.f));
+    // On foot: the plate as ever.
+    CHECK_FALSE(presence::SeatedPlateHidden(false, false, 3.f));
+    CHECK_FALSE(presence::SeatedPlateHidden(false, true, 3.f));
+  }
+
   TEST_CASE("a hit puppet flinches the way the hit went and comes back to rest") {
     const proto::Vec3 north{0.f, 1.f, 0.f};
     presence::Flinch flinch;

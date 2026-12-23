@@ -734,6 +734,9 @@ struct TandemPresence : Red::IScriptable {
       return 0.f;
     return presence::StandingSignOpacity(static_cast<presence::Status>(status), distance);
   }
+  static bool SeatedPlateHidden(bool seated, bool inOurCar, float distance) {
+    return presence::SeatedPlateHidden(seated, inOurCar, distance);
+  }
   static std::int32_t WeaponMaterialMoves(std::uint64_t oldRight, std::uint64_t oldLeft,
                                           std::uint64_t right, std::uint64_t left) {
     return static_cast<std::int32_t>(presence::WeaponMaterialMoves(oldRight, oldLeft, right, left));
@@ -895,6 +898,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(NameplateOpacity);
   RTTI_METHOD(NameplateScale);
   RTTI_METHOD(StandingSign);
+  RTTI_METHOD(SeatedPlateHidden);
   RTTI_METHOD(WeaponMaterialMoves);
   RTTI_METHOD(SeatDeathType);
   RTTI_METHOD(SendStatusVisuals);

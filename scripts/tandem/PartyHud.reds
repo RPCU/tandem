@@ -123,6 +123,9 @@ public class TandemPartyEntry {
   // remote view), up close whatever the nameplates mode (time.md, menus).
   public let plateSign: ref<inkText>;
   public let signOn: Bool;
+  // Seated in our car or in a car near ours: no plate, its roof marker says
+  // who (presence.md, Party HUD).
+  public let carHides: Bool;
   // A wanted partner's stars beside the name (police.md, "The partner's
   // stars"); the game's own art once taken from its wanted bar.
   public let stars: ref<inkHorizontalPanel>;
@@ -1384,6 +1387,8 @@ public class TandemPartyHud {
     // The settings page's choice, read as it changes.
     let plates = TandemSettings.NameplateMode();
     let engine = this.Engine();
+    let ourCar: wref<VehicleObject>;
+    VehicleComponent.GetVehicle(this.m_game, GetPlayer(this.m_game), ourCar);
     for player in players {
       let body = system.PuppetOf(player);
       let entry = this.Entry(player);
@@ -1489,7 +1494,20 @@ public class TandemPartyHud {
       let opacity = TandemPresence.NameplateOpacity(far, mode);
       // The sign of a V standing in a menu or a remote view (core decides).
       let sign = TandemPresence.StandingSign(status, far);
-      let plateOn = IsDefined(body) && !hiddenBody && headSeen && (opacity > 0.0 || sign > 0.0) && status != 3;
+      // A V seated in a car (or riding along on one, as its marker): none
+      // in ours or near, its roof marker names it (core decides).
+      let holder: wref<VehicleObject> = car;
+      if !IsDefined(holder) {
+        holder = TandemMarkers.CarrierCar(this.m_game, player);
+      }
+      let seated = IsDefined(holder);
+      let inOurCar = seated && IsDefined(ourCar) && holder.GetEntityID() == ourCar.GetEntityID();
+      let carHides = TandemPresence.SeatedPlateHidden(seated, inOurCar, far);
+      let plateOn = IsDefined(body) && !hiddenBody && headSeen && (opacity > 0.0 || sign > 0.0) && status != 3 && !carHides;
+      if NotEquals(carHides, entry.carHides) {
+        entry.carHides = carHides;
+        TandemNative.Log(carHides ? s"hud: player \(player)'s nameplate left to its car's marker (\(inOurCar ? "in our car" : "seated near"))" : s"hud: player \(player)'s nameplate no longer held by a car");
+      }
       let signOn = plateOn && sign > 0.0;
       entry.plate.SetVisible(plateOn);
       entry.plateNow = plateOn && opacity > 0.0;

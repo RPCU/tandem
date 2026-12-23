@@ -245,6 +245,12 @@ PlateLook NameplateLookOf(float distance, Nameplates mode);
 // does: its opacity, 0 for every other status.
 float StandingSignOpacity(Status status, float distance);
 
+// A partner seated in a car shows neither nameplate nor sign while it sits in
+// our V's own car or nearer than kNameplateGone: the marker on its car's roof
+// and the party list name it already, as the game shows no plate over its own
+// companions in a car. Beyond (nameplates `always`) its plate hangs on the car.
+bool SeatedPlateHidden(bool seated, bool inOurCar, float distance);
+
 // ---- a puppet that is hit ----
 
 // A flinch laid over the puppet's pose: the upper body is knocked the way
