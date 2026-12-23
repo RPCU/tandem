@@ -1,10 +1,12 @@
 #include "perf.hpp"
 
+#include "log.hpp"
 #include "tandem/session.hpp"
 
 #include <algorithm>
 #include <format>
 #include <functional>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -34,16 +36,66 @@ void Perf::Slot::Add(std::uint64_t value) {
 
 void Perf::Mark(int section) {
   const auto now = net::NowUs();
-  if (m_section >= 0 && static_cast<std::size_t>(m_section) < kTickSectionCount)
-    m_sections[static_cast<std::size_t>(m_section)].Add(now - m_sectionStartUs);
-  if (section == 0)
-    m_tickStartUs = now;
-  if (section < 0 && m_tickStartUs) {
-    m_tick.Add(now - m_tickStartUs);
-    m_tickStartUs = 0;
+  if (m_section >= 0 && static_cast<std::size_t>(m_section) < kTickSectionCount) {
+    const auto i = static_cast<std::size_t>(m_section);
+    m_tickUs[i] += now - m_sectionStartUs;
+    m_tickMarked[i] = true;
   }
+  if (section == 0) {
+    if (m_tickStartUs)
+      EndTick(now, false); // the last tick never said its end: its sections only
+    m_tickStartUs = now;
+  }
+  if (section < 0 && m_tickStartUs)
+    EndTick(now, true);
   m_section = section;
   m_sectionStartUs = now;
+}
+
+void Perf::Note(TickNote note, std::int32_t value) {
+  if (const auto i = static_cast<std::size_t>(note); i < m_notes.size())
+    m_notes[i] = value;
+}
+
+void Perf::EndTick(std::uint64_t now, bool ended) {
+  const auto tickUs = now - m_tickStartUs;
+  m_tickStartUs = 0;
+  for (std::size_t i = 0; i < kTickSectionCount; ++i)
+    if (m_tickMarked[i])
+      m_sections[i].Add(m_tickUs[i]);
+  if (ended) {
+    m_tick.Add(tickUs);
+    if (m_slowTicks && tickUs >= kSlowTickUs) {
+      if (m_slowLoggedUs && now - m_slowLoggedUs < 1'000'000) {
+        ++m_slowSkipped;
+      } else {
+        // Its slowest section, then each npc part it ran ("npcs" is their
+        // first part: levels, regions' events, hits, animation events).
+        std::size_t worst = 0;
+        for (std::size_t i = 1; i < kTickSectionCount; ++i)
+          if (m_tickUs[i] > m_tickUs[worst])
+            worst = i;
+        const auto ms = [](std::uint64_t us) { return static_cast<double>(us) / 1000.0; };
+        std::string parts;
+        for (std::size_t i = 0; i < kTickSectionCount; ++i) {
+          const std::string_view name = kTickSections[i];
+          if (m_tickMarked[i] && (name == "npcs" || name.starts_with("npc ")))
+            parts += std::format("{}{} {:.2f}", parts.empty() ? "" : ", ", name, ms(m_tickUs[i]));
+        }
+        const auto note = [this](TickNote n) { return m_notes[static_cast<std::size_t>(n)]; };
+        log::Always("perf: slow tick {:.2f} ms, slowest section {} {:.2f} ms; npc parts: {}; "
+                    "admitted {}, around {}, attached {}; {} slow tick(s) not logged before",
+                    ms(tickUs), kTickSections[worst], ms(m_tickUs[worst]),
+                    parts.empty() ? "none" : parts, note(TickNote::Admitted),
+                    note(TickNote::Around), note(TickNote::Attached), m_slowSkipped);
+        m_slowLoggedUs = now;
+        m_slowSkipped = 0;
+      }
+    }
+  }
+  m_tickUs.fill(0);
+  m_tickMarked.fill(false);
+  m_notes.fill(-1);
 }
 
 void Perf::Add(Work work, std::uint64_t us) { m_work[static_cast<std::size_t>(work)].Add(us); }

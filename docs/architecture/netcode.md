@@ -298,7 +298,15 @@ none; revives are checked on the reviver's side against a still body.
   tick's end apart: `degraded`, `command`, `join save`, `pilot`, `reset`,
   `probes`), and `TandemNpcs.Tick` its parts after `npcs`'s first (`npc
 share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
-  tick in `npcs` named no part, riderec2 2026-12-23); the
+  tick in `npcs` named no part, riderec2 2026-12-23), and inside `npc share`
+  its admissions (`npc admit`) and its once-a-second walk over the NPCs that
+  came into the world (`npc unlisted`), the share's rest marked again after
+  each. A section's time is summed per tick, its max a tick's. A test game
+  (`test = on`) logs each tick of 50 ms or more (`kSlowTickUs`, at most one
+  a second, at any log level): `perf: slow tick X ms, slowest section S Y
+ms; npc parts: …; admitted N, around N, attached N; K slow tick(s) not
+logged before` (the counts `TandemNative.PerfNote` gave that tick, -1
+  none: no share round ran); the
   movement controllers, the pose read and write hooks and the net thread's
   passes are timed where they run, and each log line written (`log write`:
   RED4ext's logger, which writes `red4ext/logs/tandem-*.log`, and our own

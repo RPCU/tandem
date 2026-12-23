@@ -2421,6 +2421,11 @@ struct TandemNative : Red::IScriptable {
   // The script tick's section `section` begins (perf.hpp kTickSections; 0:
   // the tick begins, -1: it ends).
   static void PerfMark(std::int32_t section) { Perf::Get().Mark(section); }
+  // A count for this tick (perf.hpp TickNote), named on a slow tick's line.
+  static void PerfNote(std::int32_t note, std::int32_t value) {
+    if (note >= 0)
+      Perf::Get().Note(static_cast<TickNote>(note), value);
+  }
   // tools/game.sh cmd perf: the frame cost, queues and traffic now.
   static void PerfReport() { Runtime::Get().RequestPerfReport(); }
   // Host: is guest `player`'s V within `limit` metres of our NPC `npc`, as
@@ -2943,6 +2948,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(LoadingSign);
   RTTI_METHOD(SkipSign);
   RTTI_METHOD(PerfMark);
+  RTTI_METHOD(PerfNote);
   RTTI_METHOD(PerfReport);
   RTTI_METHOD(InReach);
 });
