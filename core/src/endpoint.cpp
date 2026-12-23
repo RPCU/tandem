@@ -4181,7 +4181,9 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
   if (!IsJoined() || m_ended)
     return;
   vehicle.player = m_you;
-  vehicle.timeUs = HostNowUs();
+  // When our game read it (the frame's moment: clock::FrameMoment), else
+  // now (clock::Stale: none, or not on this session's clock).
+  vehicle.timeUs = SessionStamp(vehicle.timeUs);
   const auto due = m_compact
                        ? m_vehicleGate.Offer(vehicle, netcode::StateIntervalUs(NearestOther()))
                        : std::vector<proto::VehicleState>{vehicle};

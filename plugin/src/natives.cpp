@@ -2408,6 +2408,10 @@ struct TandemNative : Red::IScriptable {
     }
   }
   static void ScriptTickEnd() { threads::TickEnd(); }
+  // As our tick begins, the frame's own step (TandemSystem.RealFrameSeconds,
+  // the engine's): the moment our cars are stamped and drawn with
+  // (Runtime::NoteFrame).
+  static void NoteFrame(float stepS) { Runtime::Get().NoteFrame(stepS); }
   // Any thread: are we on the game thread (the last script tick's)?
   static bool OnGameThread() { return threads::OnGameThread(); }
   // Any thread, first in a hook that tools/scripts-threads.known lists:
@@ -2947,6 +2951,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(LogDebug);
   RTTI_METHOD(ScriptTickBegin);
   RTTI_METHOD(ScriptTickEnd);
+  RTTI_METHOD(NoteFrame);
   RTTI_METHOD(OnGameThread);
   RTTI_METHOD(HookRan);
   RTTI_METHOD(ThreadsReport);

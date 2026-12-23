@@ -941,6 +941,17 @@ public:
   // A moment kept on our own clock (net::NowUs) on the host's: 0 for none
   // or while unknown. The net thread's, as it hands it to the endpoint.
   std::uint64_t HostOf(std::uint64_t localUs) const { return m_clock.HostOf(localUs); }
+  // The game thread, as our script tick begins (TandemSystem.TickOnce): the
+  // frame's own step (the engine's real time since the last tick). The
+  // frame's moment (clock::FrameMoment) is what our cars, our street and our
+  // NPCs are stamped with as they are read, and the moment remote cars and
+  // the street are drawn for, every call of a frame the same; a second tick
+  // in one engine frame moves it no more. Our clock read now before the
+  // first frame.
+  void NoteFrame(float stepS);
+  std::uint64_t FrameUs() const;
+  std::uint64_t FrameHostUs() const { return m_clock.NowUs(FrameUs()); }
+  std::uint64_t FrameStampUs() const { return m_clock.StampUs(FrameUs()); }
 
   // Watchdog: the game thread stamps each frame (ScriptTickBegin, every
   // script tick, solo too; TakeEvents in a session), zeroed as a session
@@ -1166,7 +1177,10 @@ private:
   std::map<proto::PlayerId, sync::Track> m_tracks;
 
   clock::HostClock m_clock;
-  std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
+  clock::FrameMoment m_frame;                                 // the game thread's (NoteFrame)
+  std::atomic<std::uint64_t> m_frameUs{0};                    // its moment, 0 before the first
+  std::atomic<std::uint64_t> m_frameNoted{~std::uint64_t{0}}; // the engine frame it was noted in
+  std::atomic_bool m_vehicleSmoothing{true};                  // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames

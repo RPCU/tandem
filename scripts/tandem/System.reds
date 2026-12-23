@@ -1674,6 +1674,10 @@ public class TandemSystem extends ScriptableSystem {
 
   private func TickOnce() -> Void {
     this.StepClocks();
+    // The frame's moment moves by the engine's own step, not by our clock
+    // read now (late by however long the frame had run: a car copy's speed
+    // 1.5 to 3 m/s off from frame to frame; Runtime::NoteFrame).
+    TandemNative.NoteFrame(this.m_realFrameSeconds);
     this.LockTestSaves();
     // What the world streamed in and out since, session or not (queued by
     // wraps that may run on job threads: StreamingNatives.reds).
