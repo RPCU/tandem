@@ -25,7 +25,9 @@ SHOTS (kept seconds in brackets; each from a scenario that passes in game)
    From: pair-world, pair-traffic-lights.
    Caption: SAME STREETS. SAME RAIN. BOTH SCREENS.
 
-4. Listening in [3.0]                          shots/listen.sh, from c
+4. Listening in [dropped]                      shots/listen.sh, from c
+   Dropped from the cut: the guest's "listen hub" fallback notice is up
+   from the first frame (Viktor's default talk opens on its hub).
    Nova talks to Viktor at his clinic; Rook stands behind and hears it,
    the game's subtitles on Rook's screen.
    From: pair-listen-host.

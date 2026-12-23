@@ -42,6 +42,7 @@ class Shot:
         self.speeds = []  # (at, length, factor)
         self.flash = False
         self.low = False
+        self.gamma = 1.0
         self.music = 1.0
         self.game = 1.0
         self.caption = ""
@@ -98,6 +99,8 @@ def read_timeline(path):
                     shot.flash = True
                 elif option == "low":
                     shot.low = True
+                elif option == "gamma":
+                    shot.gamma = float(rest.pop(0))
                 elif option in ("music", "game"):
                     setattr(shot, option, float(rest.pop(0)))
                 elif option == "caption":
@@ -438,7 +441,8 @@ def edit(shots, settings, total, clips, stand_ins, out):
             filters.append(f"{sounds[0]}{sounds[1]}amix=inputs=2:weights='1 0.5':normalize=0[{tag}a]")
         else:
             v, a = pieces(add_input(source(shot.clips[0])), shot.ins[0], shot, tag)
-            chain = f"{v}{GRADE}"
+            lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
+            chain = f"{v}{lift}{GRADE}"
             if shot.flash:
                 chain += ",fade=in:st=0:d=0.15:color=white"
             filters.append(caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
