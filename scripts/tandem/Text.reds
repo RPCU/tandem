@@ -322,7 +322,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     // The co-op menu.
     this.Text("Tandem-Menu-Coop", "Co-op");
     this.Text("Tandem-Menu-NewHost", "Start a new co-op game");
-    this.Text("Tandem-Menu-Host", "Host a saved game");
+    this.Text("Tandem-Menu-Host", "Host a game");
+    this.Text("Tandem-Status-HostingOpen", "Your game is open to friends");
+    this.Text("Tandem-Status-CodeUse", "Your friends type this code in Co-op, Join a game");
+    this.Text("Tandem-Status-CodeUseKept", "Your friends type this code in Co-op, Join a game: the same every time");
     this.Text("Tandem-Menu-NewV", "Create a new V");
     this.Text("Tandem-Menu-Join", "Join a game");
     this.Text("Tandem-Menu-Solo", "Play solo");
@@ -340,7 +343,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Report-Written", "Written in the game's folder:\n{1}\n\nIt holds tandem's log, the end of the redscript and RED4ext logs, the versions of the game and the mods tandem needs, tandem.ini without its relay token and join code, and the last session's summary. Attach it to your bug report.");
     this.Text("Tandem-Menu-Recent", "{1} ({2})");
     // Its status panel.
-    this.Text("Tandem-Status-HostAtLoad", "You host when your game loads (port {1})");
+    this.Text("Tandem-Status-HostAtLoad", "Your game opens to friends when it loads");
     this.Text("Tandem-Status-HostFailed", "Could not host: {1}");
     this.Text("Tandem-Status-Hosting", "Hosting on port {1}");
     this.Text("Tandem-Status-Code", "Join code: {1}");
@@ -389,7 +392,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Common-On", "on");
     this.Text("Tandem-Common-Off", "off");
     this.Text("Tandem-Status-CodeTarget", "code {1}");
-    this.Text("Tandem-Status-ChooseHostSave", "Choose the save to host");
+    this.Text("Tandem-Status-ChooseHostSave", "Which game do you open to your friends?");
     this.Text("Tandem-Status-ChooseJoinSave", "Your V to join {1}: a new one, or a saved one");
     this.Text("Tandem-Status-PickHost", "Pick a host, or enter their join code");
     // Invites and popups.
@@ -1082,6 +1085,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
   // the script VM, tools/scripts-size.py).
   private func DefineSettings() -> Void {
     this.Text("Tandem-Menu-Screen", "Name and screen");
+    this.Text("Tandem-Menu-More", "More options");
     this.Text("Tandem-Settings-Item", "{1}: {2}");
     this.Text("Tandem-Settings-ForEveryone", "What you pick here is for everyone in the games you host");
     this.Text("Tandem-Settings-ForYou", "What you pick here is for you alone");
@@ -1160,7 +1164,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.DefineSettings();
     this.Text("Tandem-Menu-Coop", "Coop");
     this.Text("Tandem-Menu-NewHost", "Commencer une nouvelle partie coop");
-    this.Text("Tandem-Menu-Host", "Héberger une partie sauvegardée");
+    this.Text("Tandem-Menu-Host", "Héberger une partie");
+    this.Text("Tandem-Status-HostingOpen", "Votre partie est ouverte à vos amis");
+    this.Text("Tandem-Status-CodeUse", "Vos amis saisissent ce code dans Coop, Rejoindre une partie");
+    this.Text("Tandem-Status-CodeUseKept", "Vos amis saisissent ce code dans Coop, Rejoindre une partie : le même à chaque fois");
     this.Text("Tandem-Menu-NewV", "Créer un nouveau V");
     this.Text("Tandem-Menu-Join", "Rejoindre une partie");
     this.Text("Tandem-Menu-Solo", "Jouer en solo");
@@ -1177,7 +1184,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Report-Failed", "Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi.");
     this.Text("Tandem-Report-Written", "Écrit dans le dossier du jeu :\n{1}\n\nIl contient le journal de tandem, la fin des journaux de redscript et de RED4ext, les versions du jeu et des mods dont tandem a besoin, tandem.ini sans son jeton de relais ni son code d'invitation, et le résumé de la dernière session. Joignez-le à votre rapport de bug.");
     this.Text("Tandem-Menu-Recent", "{1} ({2})");
-    this.Text("Tandem-Status-HostAtLoad", "Vous hébergez dès le chargement de votre partie (port {1})");
+    this.Text("Tandem-Status-HostAtLoad", "Votre partie s'ouvre à vos amis dès son chargement");
     this.Text("Tandem-Status-HostFailed", "Hébergement impossible : {1}");
     this.Text("Tandem-Status-Hosting", "Hébergement sur le port {1}");
     this.Text("Tandem-Status-Code", "Code d'invitation : {1}");
@@ -1226,7 +1233,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Common-On", "oui");
     this.Text("Tandem-Common-Off", "non");
     this.Text("Tandem-Status-CodeTarget", "code {1}");
-    this.Text("Tandem-Status-ChooseHostSave", "Choisissez la sauvegarde à héberger");
+    this.Text("Tandem-Status-ChooseHostSave", "Quelle partie ouvrez-vous à vos amis ?");
     this.Text("Tandem-Status-ChooseJoinSave", "Votre V pour rejoindre {1} : un nouveau, ou une sauvegarde");
     this.Text("Tandem-Status-PickHost", "Choisissez un hôte, ou saisissez son code d'invitation");
     this.Text("Tandem-Invite-Code", "Code d'invitation {1} : vos amis le saisissent dans Coop, Rejoindre une partie");
@@ -1899,6 +1906,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
   // the script VM, tools/scripts-size.py).
   private func DefineSettings() -> Void {
     this.Text("Tandem-Menu-Screen", "Nom et affichage");
+    this.Text("Tandem-Menu-More", "Autres options");
     this.Text("Tandem-Settings-Item", "{1} : {2}");
     this.Text("Tandem-Settings-ForEveryone", "Ces choix valent pour tous dans les parties que vous hébergez");
     this.Text("Tandem-Settings-ForYou", "Ces choix ne valent que pour vous");

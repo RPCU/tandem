@@ -137,6 +137,9 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | --- | --- | --- | --- |
 | `Menu-Coop` | Co-op | Coop | Coop.reds |
 | `Menu-Host` | Host a game | Héberger une partie | Coop.reds |
+| `Status-HostingOpen` | Your game is open to friends | Votre partie est ouverte à vos amis | Coop.reds |
+| `Status-CodeUse` | Your friends type this code in Co-op, Join a game | Vos amis saisissent ce code dans Coop, Rejoindre une partie | Coop.reds |
+| `Status-CodeUseKept` | Your friends type this code in Co-op, Join a game: the same every time | Vos amis saisissent ce code dans Coop, Rejoindre une partie : le même à chaque fois | Coop.reds |
 | `Menu-Join` | Join a game | Rejoindre une partie | Coop.reds |
 | `Menu-Solo` | Play solo | Jouer en solo | Coop.reds |
 | `Menu-HostNow` | Host this game | Héberger cette partie | Coop.reds |
@@ -153,13 +156,14 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Menu-Recent` | {1} ({2}) | {1} ({2}) | Coop.reds |
 | `Menu-Settings` | Settings | Paramètres | Coop.reds |
 | `Menu-Screen` | Name and screen | Nom et affichage | Coop.reds |
+| `Menu-More` | More options | Autres options | Coop.reds |
 
 ### Its status panel
 
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
-| `Status-HostAtLoad` | You host when your game loads (port {1}) | Vous hébergez dès le chargement de votre partie (port {1}) | Coop.reds |
+| `Status-HostAtLoad` | Your game opens to friends when it loads | Votre partie s'ouvre à vos amis dès son chargement | Coop.reds |
 | `Status-HostFailed` | Could not host: {1} | Hébergement impossible : {1} | Coop.reds |
 | `Status-Hosting` | Hosting on port {1} | Hébergement sur le port {1} | Coop.reds |
 | `Status-Code` | Join code: {1} | Code d'invitation : {1} | Coop.reds |
@@ -187,7 +191,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-Ping` | {1} - {2} ms | {1} - {2} ms | Coop.reds |
 | `Status-Recorder` | Recorder: {1} | Enregistreur : {1} | Coop.reds |
 | `Status-CodeTarget` | code {1} | code {1} | Coop.reds |
-| `Status-ChooseHostSave` | Choose the save to host | Choisissez la sauvegarde à héberger | Coop.reds |
+| `Status-ChooseHostSave` | Which game do you open to your friends? | Quelle partie ouvrez-vous à vos amis ? | Coop.reds |
 | `Status-ChooseJoinSave` | Choose the save your V comes from, to join {1} | Choisissez la sauvegarde de votre V pour rejoindre {1} | Coop.reds |
 | `Status-PickHost` | Pick a host, or enter their join code or address | Choisissez un hôte, ou saisissez son code d'invitation ou son adresse | Coop.reds |
 

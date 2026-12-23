@@ -20,10 +20,11 @@ enum class Page : std::int32_t {
   Settings = 5,
   Lobby = 6,  // Public sessions (the lobby list)
   Screen = 7, // the settings that only change one's own name and screen
+  More = 8,   // what is rarely needed: addresses, public sessions, reports
 };
 // Where Back (and Esc) leads: the Co-op page from Host, Join, Settings and
-// Public sessions, Join from Save, Settings from Screen, the root from the
-// rest.
+// More options, Join from Save, Settings from Screen, More options from
+// Public sessions, the root from the rest.
 Page Up(Page page);
 
 // TandemCoopAction's numbers.
@@ -58,6 +59,7 @@ enum class Action : std::int32_t {
   LobbyJoin = 27,    // one of its sessions (the script's rows)
   Public = 28,       // our sessions listed or not (tandem.ini's lobby)
   ScreenPage = 29,   // the settings page's Name and screen
+  MorePage = 30,     // More options
 };
 
 struct MenuState {
@@ -77,8 +79,11 @@ struct MenuState {
 };
 // The page's fixed entries in order. The Join list's recent hosts come
 // before them, the Settings page's rows and the Public sessions too: the
-// script's. Public sessions out of a session (a guest joins one), the
-// Public session switch wherever we host or may (not as a guest).
+// script's. The Co-op page holds what a player comes for, at most 7 entries
+// with Back (11 rows went past the pause menu's screen); the rest is behind
+// More options, the bug report too while co-op works. Public sessions out
+// of a session (a guest joins one), the Public session switch wherever we
+// host or may (not as a guest).
 std::vector<Action> Entries(const MenuState &state);
 
 // The session's status line (Status-* keys): 0 HostAtLoad, 1 HostFailed, 2

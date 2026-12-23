@@ -17,8 +17,8 @@ mark
 expect 'campaign: reading the metadata of [0-9]+ save' 30
 await 'main menu world: not a game' 10 >/dev/null || note "no main menu world line"
 menu_up
-cmd coop menu coop
-expect 'coop: main menu page coop:.*Start a new co-op game' 15
+cmd coop menu host
+expect 'coop: main menu page host:.*Start a new co-op game' 15
 cmd coop pick start a new co-op game
 expect 'coop: main menu: a new game, the session \(role 1\) starts as its world loads' 10
 # The game's own pages, each with its default (tools/scenario.sh new_game).

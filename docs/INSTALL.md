@@ -161,36 +161,35 @@ next session).
 
 The main menu's Co-op page:
 
-| Entry                       | What                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| **Continue co-op campaign** | the newest save of a world you hosted in co-op, hosted as it loads            |
-| **Start a new co-op game**  | the game's own New Game (lifepath, character creation), hosted from the start |
-| **Host a saved game**       | the game's own Continue or Load game, hosted                                  |
-| **Join a game**             | the hosts you joined before, or **Enter a join code**                         |
-| **Join by address**         | a host on your network or VPN, without the relay                              |
-| **Play solo**               | drops a choice made above                                                     |
-| **Write a bug report**      | [Reporting a bug](#reporting-a-bug)                                           |
-| **Co-op settings**          | [Settings](#settings)                                                         |
+| Entry                       | What                                                                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Continue co-op campaign** | the newest save of a world you hosted in co-op, hosted as it loads                                                                                        |
+| **Host a game**             | the game's own **Continue** or **Load game**, or **Start a new co-op game** (lifepath, character creation), hosted                                        |
+| **Join a game**             | the hosts you joined before, or **Enter a join code**                                                                                                     |
+| **Play solo**               | drops a choice made above                                                                                                                                 |
+| **Co-op settings**          | [Settings](#settings)                                                                                                                                     |
+| **More options**            | **Join by address** (a host on your network or VPN, without the relay), **Public sessions**, **Write a bug report** ([Reporting a bug](#reporting-a-bug)) |
 
-The pause menu's Co-op page has **Host this game**, **Join a game** and
-**Join by address** out of a session; in one, **Invite** and **New join
-code** (host), **Partners' mods** and **Leave session**; then **Write a bug
-report** and **Co-op settings**.
+The pause menu's Co-op page has **Host this game** and **Join a game** out
+of a session; in one, **Invite** (host) and **Leave session**; then **Co-op
+settings** and **More options**: what the main menu's has, and in a session
+**New join code** (host) and **Partners' mods**.
 
-Both pages show a **status panel**: who is in the session and their ping,
-the join code, the campaign's state, the host's rules, what differs between
-your game and the others', and what your game runs without (see
-[Troubleshooting](#the-status-panel)).
+Both pages show a **status panel**: the host's join code in large letters,
+who is in the session and their ping, the campaign's state, the host's
+rules, what differs between your game and the others', and what your game
+runs without (see [Troubleshooting](#the-status-panel)). How the connection
+goes (the port, direct or through the relay) is on **More options**.
 
 ## Hosting
 
 A session has one host and up to three guests. The host's game runs the
 world: the story, enemies, time, weather. Ways to host:
 
-- **Start a new co-op game** (main menu, Co-op): two friends starting a
-  campaign together. The game's own New Game follows; the session starts
+- **Start a new co-op game** (main menu, Co-op, Host a game): two friends
+  starting a campaign together. The game's own New Game follows; the session starts
   as the new V's world loads.
-- **Host a saved game** (main menu, Co-op): your Continue or any save.
+- **Host a game** (main menu, Co-op): your Continue or any save.
 - **Continue co-op campaign** (main menu, Co-op): the newest save of a
   world you hosted before.
 - **Host this game** (pause menu, Co-op): the world you are playing, at
