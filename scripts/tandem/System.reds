@@ -2272,6 +2272,16 @@ public class TandemSystem extends ScriptableSystem {
   }
 
   // The remote player a puppet entity is (0: none).
+  // The remote players' puppets' entities (what PlayerOfPuppet knows), for
+  // the NPCs' round lookup (Npcs.reds LookUp).
+  public func PuppetIds() -> array<EntityID> {
+    let ids: array<EntityID>;
+    for puppet in this.m_puppets {
+      ArrayPush(ids, puppet.id);
+    }
+    return ids;
+  }
+
   public func PlayerOfPuppet(id: EntityID) -> Uint32 {
     for puppet in this.m_puppets {
       if puppet.id == id {
