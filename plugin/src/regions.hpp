@@ -123,12 +123,15 @@ public:
   void NotePlaced(const proto::NpcPlaced &placed);
   // The static entity an NPC's owner named for it (0: none).
   std::uint64_t PlacedOf(proto::NpcId npc);
-  // Another NPC still shared carries `entity`, run or announced by our game
-  // (regions::PlacedHolder): `npc` is not named under it.
-  bool PlacedTaken(proto::NpcId npc, std::uint64_t entity);
+  // The member id of `entry` our new `npc` is named under: the first no
+  // other NPC still shared carries (nor `ours`) and no death names
+  // (regions::PlacedMember; 0: every one is).
+  std::uint64_t PlacedFree(proto::NpcId npc, std::uint64_t entry, std::vector<std::uint64_t> ours);
   void NoteDeath(const proto::NpcDeath &death);
   // Whose game ran the placed NPC of that entity when it died (0: it lives).
   proto::PlayerId DiedBy(std::uint64_t entity);
+  // The deaths of an entry's members (ledger::Deaths::OfEntry).
+  ledger::Deaths::EntryDeaths EntryDeaths(std::uint64_t entry);
   // The host's save load inside the session (proto::WorldRewound): the
   // deaths up to order `through` are forgotten (ledger::Deaths::Forget),
   // their news too.

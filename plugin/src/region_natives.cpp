@@ -308,14 +308,26 @@ struct TandemRegions : Red::IScriptable {
   static void Placed(std::uint32_t npc, Red::EntityID entity) {
     if (npc == 0 || entity.hash == 0)
       return;
-    // Kept here too: one handed over keeps its entity (PlacedTaken).
+    // Kept here too: one handed over keeps its entity (PlacedFree).
     Regions::Get().NotePlaced({.npc = npc, .entity = entity.hash});
     Combat::Get().Send(proto::NpcPlaced{.npc = npc, .entity = entity.hash});
   }
-  // Another NPC still shared carries that entity, run or announced by our
-  // game (regions::PlacedHolder): `npc` is shared as an ordinary NPC.
-  static bool PlacedTaken(std::uint32_t npc, Red::EntityID entity) {
-    return entity.hash != 0 && Regions::Get().PlacedTaken(npc, entity.hash);
+  // The member id of a community entry (or a static entity, an entry of
+  // one) our new NPC is named under (undefined: every one is taken).
+  // `ours`: the ids our own NPCs carry (the session may not list the ones
+  // announced this round yet).
+  static Red::EntityID PlacedFree(std::uint32_t npc, Red::EntityID entry,
+                                  Red::DynArray<Red::EntityID> ours) {
+    if (entry.hash == 0)
+      return {};
+    std::vector<std::uint64_t> carried;
+    for (const auto &id : ours)
+      carried.push_back(id.hash);
+    return Red::EntityID(Regions::Get().PlacedFree(npc, entry.hash, carried));
+  }
+  // `member` is one of `entry`'s member ids (regions::OfEntry).
+  static bool OfEntry(Red::EntityID member, Red::EntityID entry) {
+    return regions::OfEntry(member.hash, entry.hash);
   }
   // The static entity an NPC's owner named for it (undefined: none).
   static Red::EntityID PlacedOf(std::uint32_t npc) {
@@ -326,6 +338,15 @@ struct TandemRegions : Red::IScriptable {
   // stays out of our world.
   static std::uint32_t DiedBy(Red::EntityID entity) {
     return entity.hash != 0 ? Regions::Get().DiedBy(entity.hash) : 0;
+  }
+  // The session's deaths of an entry's members: whose game ran one (the
+  // host's if any; 0: none), and how many.
+  static std::uint32_t EntryDiedBy(Red::EntityID entry) {
+    return entry.hash != 0 ? Regions::Get().EntryDeaths(entry.hash).by : 0;
+  }
+  static std::int32_t EntryDeaths(Red::EntityID entry) {
+    return entry.hash != 0 ? static_cast<std::int32_t>(Regions::Get().EntryDeaths(entry.hash).count)
+                           : 0;
   }
   // The deaths the session said since the last call, once each.
   static Red::DynArray<TandemDeath> TakeDeaths() {
@@ -498,9 +519,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(CrowdShare);
   RTTI_METHOD(NullSteps);
   RTTI_METHOD(Placed);
+  RTTI_METHOD(PlacedFree);
+  RTTI_METHOD(OfEntry);
   RTTI_METHOD(PlacedOf);
-  RTTI_METHOD(PlacedTaken);
   RTTI_METHOD(DiedBy);
+  RTTI_METHOD(EntryDiedBy);
+  RTTI_METHOD(EntryDeaths);
   RTTI_METHOD(TakeDeaths);
   RTTI_METHOD(DeathsNear);
   RTTI_METHOD(Bodies);

@@ -279,6 +279,17 @@ proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
   return 0;
 }
 
+std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken) {
+  if (entry == 0)
+    return 0;
+  for (std::uint64_t index = 0; index < kEntryMembers; ++index) {
+    const std::uint64_t member = entry + index;
+    if (member != 0 && std::ranges::find(taken, member) == taken.end())
+      return member;
+  }
+  return 0;
+}
+
 std::uint32_t SeedCounter(std::uint32_t last, std::uint32_t floor) {
   return std::max(CounterOf(last), CounterOf(floor));
 }

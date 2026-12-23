@@ -734,7 +734,7 @@ public class TandemVendors {
   // ledger spares one (Ledger.reds Buries): unless the host's game killed
   // it, the story (the host's) may still need it here.
   public static func Spared(own: ref<ScriptedPuppet>) -> Bool {
-    return TandemLedger.QuestNpc(own) && TandemRegions.DiedBy(TandemPlaced.IdOf(own)) != 1u;
+    return TandemLedger.QuestNpc(own) && TandemRegions.EntryDiedBy(TandemPlaced.IdOf(own)) != 1u;
   }
 
   // A vendor of our own world beside our V whose conversation our frozen
