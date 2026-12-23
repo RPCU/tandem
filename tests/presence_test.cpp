@@ -395,6 +395,14 @@ TEST_SUITE("presence") {
     CHECK(presence::StatusOf(Life::Up, Place::City, 1, 0, true, 0, true) == Status::Menu);
     CHECK(presence::StatusOf(Life::Down, Place::City, 1, 0, false, 0, true) == Status::Down);
     CHECK(std::string(presence::NameOf(Status::Remote)) == "remote");
+    // Nothing comes from its game: over what it last said, not over down or
+    // out (a revive goes on).
+    CHECK(presence::StatusOf(Life::Up, Place::City, 1, 0, false, 0, false, true) == Status::Silent);
+    CHECK(presence::StatusOf(Life::Up, Place::City, 3, 0, true, proto::kPresenceMenu, true, true) ==
+          Status::Silent);
+    CHECK(presence::StatusOf(Life::Down, Place::City, 1, 0, false, 0, false, true) == Status::Down);
+    CHECK(presence::StatusOf(Life::Out, Place::City, 1, 0, false, 0, false, true) == Status::Out);
+    CHECK(std::string_view(presence::NameOf(Status::Silent)) == "silent");
     CHECK(std::string_view(presence::NameOf(Status::Scene)) == "scene");
   }
 
@@ -513,6 +521,7 @@ TEST_SUITE("presence") {
     using presence::Status;
     CHECK(presence::StandingSignOpacity(Status::Menu, 3.f) == 1.f);
     CHECK(presence::StandingSignOpacity(Status::Remote, 3.f) == 1.f);
+    CHECK(presence::StandingSignOpacity(Status::Silent, 3.f) == 1.f);
     CHECK(presence::StandingSignOpacity(Status::Menu, 16.f) == doctest::Approx(0.5f));
     CHECK(presence::StandingSignOpacity(Status::Menu, 25.f) == 0.f);
     // Every other state has its own look (down, a scene) or none.

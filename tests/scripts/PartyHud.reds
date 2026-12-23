@@ -18,4 +18,11 @@ public class TandemVmTestPartyHud {
     TandemVmAssert(seated.Z < standing.Z - 1.0, "no longer a metre over the roof");
     TandemVmEqualStr(NameToString(TandemPartyHud.CarSlot()), "vehMappin", "the slot the game hangs a car's marker on");
   }
+
+  // What the entry (and the sign over its head) says of a partner nothing
+  // comes from (presence::Status::Silent).
+  public static func TestASilentPartnerIsSaid() -> Void {
+    TandemVmEqualStr(TandemPartyHud.StateText(7, 0, -1.0, true), "Waiting for signal...", "silent");
+    TandemVmEqualStr(TandemPartyHud.StateText(0, 0, -1.0, true), "", "up: nothing");
+  }
 }

@@ -616,6 +616,8 @@ struct NetThread::Impl {
     auto lastTrafficUs = net::NowUs();
     auto nextStatus = std::chrono::steady_clock::now() + 500ms;
     bool ended = false;
+    sessionrules::OwnStall ownStall;
+    std::vector<proto::PlayerId> silentSaid;
     // Our game announced or removed NPCs of its own: the owners the scripts
     // read change with them.
     bool announced = false;
@@ -1552,6 +1554,19 @@ struct NetThread::Impl {
       if (street && !ended)
         ShareStreet(runtime, *endpoint);
       summary.peakPlayers = std::max(summary.peakPlayers, endpoint->Players().size());
+      // Who gives no sign (the party entry's "Waiting for signal...").
+      if (auto silent = !ended && ownStall.Judges(net::NowUs()) ? endpoint->SilentPlayers()
+                                                                : std::vector<proto::PlayerId>{};
+          silent != silentSaid) {
+        for (const auto player : silent)
+          if (!std::ranges::contains(silentSaid, player))
+            log::Info("player {} silent: nothing from its connection for 3 s", player);
+        for (const auto player : silentSaid)
+          if (!std::ranges::contains(silent, player))
+            log::Info("player {} no longer silent", player);
+        silentSaid = silent;
+        runtime.SetRemoteSilent(std::move(silent));
+      }
       // Events dropped because a queue was full (the game was not taking
       // them: a stall, a loading screen): a fallback of the catalogue, never
       // a log line alone; a guest whose game missed the session's word on
