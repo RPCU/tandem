@@ -1,5 +1,6 @@
 # A tutorial popup that stops the game is read as in a menu: the others hear our V "in a menu" while it is up, and the host's world runs on under it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-23 (instance a, main d5a9c5aad)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body male
 expect 'joined \(player [0-9]+' 20
