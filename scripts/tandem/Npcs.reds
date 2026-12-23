@@ -1821,7 +1821,7 @@ public class TandemNpcs {
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
     this.SharePart(40);
-    this.Sweep(player);
+    this.Sweep(player, around);
     this.SharePart(41);
     this.m_riders = riders + this.m_roundRiders;
     TandemNative.PerfNote(6, ArraySize(this.m_shareIds));
@@ -2382,7 +2382,7 @@ public class TandemNpcs {
 
   // The ones not listed this round: kept while seen (npcs::Kept); a corpse
   // near us stays known, reported dead once (CorpseNear); the rest are gone.
-  private func Sweep(player: ref<PlayerPuppet>) -> Void {
+  private func Sweep(player: ref<PlayerPuppet>, around: array<ref<NPCPuppet>>) -> Void {
     let kept: array<ref<TandemNpcKnown>>;
     for known in this.m_known {
       if TandemNpcRules.Kept(known.seen, known.pendingUntil, this.m_now) {
@@ -2394,12 +2394,33 @@ public class TandemNpcs {
             this.Died(known, body, player);
           }
           ArrayPush(kept, known);
+        } else if this.Unlisted(body as NPCPuppet, player, around) {
+          ArrayPush(kept, known);
         } else {
           this.Gone(known);
         }
       }
     }
     this.m_known = kept;
+  }
+
+  // One we run, alive in our region, that the targeting system stopped
+  // listing since RefreshUnlisted last looked (once a second): kept, as
+  // that refresh keeps one of ours (npcs::Unlisted), until it looks again.
+  // Dropped, it came back from that refresh under a new number: a new copy
+  // on the others' screens, scaled again (boss-220905: Sasquatch killed by
+  // the test, alive at its phase's floor and unlisted for 0.5 s, was npc
+  // 323 then 331; its copy on the partner's game vanished and another
+  // spawned, and its weak spot, scaled on the dying body, did not move:
+  // "weak spot scaling" fell back). Not one the round listed and let go
+  // (withdrawn, past the budget, on the metro), nor any away from our V's
+  // body, where none is shared.
+  private func Unlisted(body: ref<NPCPuppet>, player: ref<PlayerPuppet>, around: array<ref<NPCPuppet>>) -> Bool {
+    if !IsDefined(body) || body.IsDead() || !body.IsAttached() || ArrayContains(around, body) || this.OnMetro() || TandemElsewhere.AwayFromBody(this.m_game) {
+      return false;
+    }
+    let distance = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
+    return TandemNpcRules.Unlisted(true, false, distance, -1.0, 0) > 0;
   }
 
   // One we ran died: said once, its body watched, the assist paid, its loot.
