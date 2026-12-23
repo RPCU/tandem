@@ -144,6 +144,29 @@ inline Moment Read(const std::string &path) {
   return moment;
 }
 
+// The same ride with the driver's game frozen for `us` after its submission
+// `at`: its world waits while its clock runs, so all it says after comes
+// that much later, as it was. The passenger's own frames go on as they were
+// (what comes after the last of them is left out).
+inline Cut Frozen(Cut cut, std::size_t at, std::uint64_t us) {
+  for (auto n = at + 1; n < cut.driver.size(); ++n)
+    cut.driver[n].timeUs += us;
+  std::vector<Event> frames, states;
+  for (const auto &event : cut.events) {
+    (event.frame ? frames : states).push_back(event);
+    if (!event.frame && event.submitted > at)
+      states.back().hostUs += us;
+  }
+  cut.events.clear();
+  auto state = states.begin();
+  for (const auto &frame : frames) {
+    for (; state != states.end() && state->hostUs <= frame.hostUs; ++state)
+      cut.events.push_back(*state);
+    cut.events.push_back(frame);
+  }
+  return cut;
+}
+
 struct Frame {
   const Event *event{};
   sync::RemoteCar::Drawn drawn;
