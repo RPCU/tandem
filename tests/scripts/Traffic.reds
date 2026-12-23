@@ -343,6 +343,39 @@ public abstract class VmStubsTraffic {
     return IsDefined(street) ? street.cars : none;
   }
 
+  // One snapshot: the shared cars (shown) with who runs each, then the ids
+  // only an owner names (VmStreet.RunBy), not shown.
+  public static func TandemStreet_Record() -> array<TandemStreetCar> {
+    let record: array<TandemStreetCar>;
+    let listed: array<Uint32>;
+    let street = TandemVmGet("shared") as VmStreet;
+    if IsDefined(street) {
+      for car in street.cars {
+        let entry = car;
+        entry.owner = Cast<Uint32>(TandemVmGetInt(s"runBy:\(car.id)"));
+        entry.shown = true;
+        ArrayPush(record, entry);
+        ArrayPush(listed, car.id);
+      }
+    }
+    let owned = TandemVmGet("owned") as VmStreet;
+    if IsDefined(owned) {
+      for id in owned.ids {
+        if !ArrayContains(listed, id) {
+          let entry: TandemStreetCar;
+          entry.id = id;
+          entry.record = TDBID.None();
+          entry.appearance = n"None";
+          entry.entity = EntityID.FromHash(0ul);
+          entry.owner = Cast<Uint32>(TandemVmGetInt(s"runBy:\(id)"));
+          entry.shown = false;
+          ArrayPush(record, entry);
+        }
+      }
+    }
+    return record;
+  }
+
   public static func TandemStreet_Position(id: Uint32) -> Vector4 {
     return new Vector4(0.0, 0.0, 0.0, 0.0);
   }
@@ -383,6 +416,18 @@ public abstract class VmStubsTraffic {
 // What the session's record shares (TandemStreet.Shared).
 public class VmStreet {
   public let cars: array<TandemStreetCar>;
+  public let ids: array<Uint32>;
+
+  // Who runs a vehicle, as the record's owners say (shared or not).
+  public static func RunBy(id: Uint32, owner: Uint32) -> Void {
+    TandemVmSetInt(s"runBy:\(id)", Cast<Int32>(owner));
+    let owned = TandemVmGet("owned") as VmStreet;
+    if !IsDefined(owned) {
+      owned = new VmStreet();
+      TandemVmSet("owned", owned);
+    }
+    ArrayPush(owned.ids, id);
+  }
 
   public static func Share(id: Uint32, at: Vector4) -> Void {
     let street = TandemVmGet("shared") as VmStreet;
@@ -773,7 +818,7 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(TandemVmGetStr("log"), "street: check: vehicle 41 is shared and had no proxy: spawned", "said");
     TandemVmAssert(!cars[0].mine && cars[0].health == 0.5, "a proxy, its owner's health");
     TandemVmSet("shared", new VmStreet());
-    TandemVmSetInt("runBy:41", 9);
+    VmStreet.RunBy(41u, 9u);
     traffic.VmTestCheck(13.5);
     TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 0, "gone from the record: removed");
     TandemVmEqualStr(TandemVmGetStr("log"), "street: check: vehicle 41 is no longer shared: proxy removed", "said");
@@ -891,8 +936,8 @@ public class TandemVmTestTraffic {
     traffic.VmTestGive(give);
     TandemVmAssert(StrContains(TandemVmGetStr("street"), "give 51 to 5"), "given");
     TandemVmAssert(!car.mine && car.givenAt == 10.0, "our body its proxy");
-    TandemVmSetInt("runBy:51", 5);
-    TandemVmSetInt("runBy:52", 5);
+    VmStreet.RunBy(51u, 5u);
+    VmStreet.RunBy(52u, 5u);
     traffic.VmTestCheck(10.0);
     TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 2, "the old list, its new owner: kept in its tick");
     TandemVmAssert(car.body == EntityID.FromHash(8701ul), "the same body");
