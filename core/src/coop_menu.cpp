@@ -2,17 +2,67 @@
 
 namespace tandem::coopmenu {
 Page Up(Page page) {
-  if (page == Page::Host || page == Page::Join || page == Page::Settings || page == Page::Lobby)
+  switch (page) {
+  case Page::Host:
+  case Page::Join:
+  case Page::Settings:
+  case Page::More:
     return Page::Coop;
-  if (page == Page::Save)
+  case Page::Save:
     return Page::Join;
-  if (page == Page::Screen)
+  case Page::Screen:
     return Page::Settings;
-  return Page::Root;
+  case Page::Lobby:
+    return Page::More;
+  default:
+    return Page::Root;
+  }
 }
 
+namespace {
+using A = Action;
+
+// The Co-op page: play together, or, in a session, bring someone in or leave.
+void CoopEntries(const MenuState &state, std::vector<A> &out) {
+  if (state.inSession) {
+    if (state.hosting)
+      out.push_back(A::Invite);
+    out.insert(out.end(), {A::Settings, A::MorePage, A::Leave});
+    return;
+  }
+  if (state.inGame) {
+    out.push_back(A::HostNow);
+  } else {
+    if (state.campaign)
+      out.push_back(A::ContinueCampaign);
+    out.push_back(A::HostPage);
+  }
+  out.push_back(A::JoinPage);
+  if (state.fromMenu && !state.inGame)
+    out.push_back(A::Solo);
+  out.insert(out.end(), {A::Settings, A::MorePage});
+}
+
+void MoreEntries(const MenuState &state, std::vector<A> &out) {
+  if (!state.inSession)
+    out.insert(out.end(), {A::JoinAddress, A::LobbyPage, A::Public});
+  if (state.inSession && state.hosting) {
+    if (state.code)
+      out.push_back(A::NewCode);
+    out.push_back(A::Public);
+  }
+  if (state.inSession)
+    out.push_back(A::Mods);
+  // Records waiting for a save that may be gone: the player's way out.
+  if (state.inGame && !state.inSession && state.waiting)
+    out.push_back(A::SetAside);
+  if (state.inGame && state.done)
+    out.push_back(A::DoneCoop);
+  out.push_back(A::Report);
+}
+} // namespace
+
 std::vector<Action> Entries(const MenuState &state) {
-  using A = Action;
   if (state.page == Page::Root)
     return {A::OpenCoop};
   std::vector<A> out;
@@ -28,43 +78,15 @@ std::vector<Action> Entries(const MenuState &state) {
   } else if (state.problems) {
     // Co-op is off: nothing to host or join, only the report.
     out.push_back(A::Report);
-  } else if (state.inGame) {
-    if (state.inSession) {
-      if (state.hosting) {
-        out.push_back(A::Invite);
-        if (state.code)
-          out.push_back(A::NewCode);
-        out.push_back(A::Public);
-      }
-      out.push_back(A::Mods);
-      out.push_back(A::Leave);
-    } else {
-      out.push_back(A::HostNow);
-      out.push_back(A::JoinPage);
-      out.push_back(A::JoinAddress);
-      out.push_back(A::LobbyPage);
-      out.push_back(A::Public);
-      // Records waiting for a save that may be gone: the player's way out.
-      if (state.waiting)
-        out.push_back(A::SetAside);
-    }
-    if (state.done)
-      out.push_back(A::DoneCoop);
-    out.push_back(A::Report);
+    if (state.page == Page::Coop)
+      out.push_back(A::Settings);
   } else if (state.page == Page::Coop) {
-    if (state.campaign)
-      out.push_back(A::ContinueCampaign);
-    out.push_back(A::NewHost);
-    out.push_back(A::HostPage);
-    out.push_back(A::JoinPage);
-    out.push_back(A::JoinAddress);
-    out.push_back(A::LobbyPage);
-    out.push_back(A::Public);
-    if (state.fromMenu)
-      out.push_back(A::Solo);
-    out.push_back(A::Report);
+    CoopEntries(state, out);
+  } else if (state.page == Page::More) {
+    MoreEntries(state, out);
   } else {
-    // Host, Save: the V to play (a guest may make a new one).
+    // The game to host, or the V to join with (a guest may make a new one):
+    // this host's last first, then the game's own.
     if (state.page == Page::Save) {
       if (state.hostKey && state.lastV)
         out.push_back(A::LastV);
@@ -73,9 +95,9 @@ std::vector<Action> Entries(const MenuState &state) {
     if (state.saves > 0)
       out.push_back(A::Continue);
     out.push_back(A::LoadGame);
+    if (state.page == Page::Host)
+      out.push_back(A::NewHost);
   }
-  if (state.page == Page::Coop)
-    out.push_back(A::Settings);
   out.push_back(A::Back);
   return out;
 }

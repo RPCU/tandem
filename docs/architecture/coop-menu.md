@@ -15,17 +15,16 @@
   the menu's own list (wraps of `SingleplayerMenuGameController`'s
   `PopulateMenuItemList` / `HandleMenuItemActivate`): Continue co-op
   campaign and the V a host was last joined with ([Campaigns](#campaigns));
-  Start a new co-op
-  game (New co-op game, below); Host a saved game → the
+  Host a game → the
   vanilla Continue or Load game (the game's own load list,
-  `SpawnEvent(n"OnLoadGame")`); Join a game → recent hosts (`recent.txt`
+  `SpawnEvent(n"OnLoadGame")`), or Start a new co-op
+  game (New co-op game, below); Join a game → recent hosts (`recent.txt`
   next to the DLL, written when a host welcomes us, by address or by code)
   or "Enter a join code"
   (the game's message popup with Codeware's text field,
   `GenericMessageNotification.ShowInput`; an address typed there works
   too), then the V (a new one, or a save); Play solo
-  drops the choice. **Join by address** (both menus' Co-op page, after
-  Join a game; for a LAN or a VPN such as Tailscale or NetBird, without the
+  drops the choice. **Join by address** (both menus' More options; for a LAN or a VPN such as Tailscale or NetBird, without the
   relay): the same popup asks for `host[:port]` (port: tandem.ini's,
   27450), with the last address as the empty answer; `TandemNative.AddressProblem`
   (`hosts::Check`: a host name of valid labels, a dotted IPv4 address; an
@@ -54,7 +53,10 @@
   menu's own Exit (to the main menu, Close game) as a guest leaves and
   saves the V first, or asks when no save can be made
   ([`progression.md`](progression.md), Leaving). Both menus
-  show a status panel (state, everyone with their ping:
+  show a status panel (the host's join code under the title in large
+  letters, `TandemCoopMenu.codeText`, to read out, then the state, and
+  everyone with their ping; the port and how the connection goes on More
+  options and in the log alone, `StatusLines`' `details`:
   `Endpoint::LinkStatsOf`, `TandemNative.SessionStatus` /
   `SessionPlayers`) and notices in game ("NAME joined", "left", "session
   ended"). Menus keep their own clock (a looping ink animation: our
@@ -86,7 +88,7 @@ Two friends starting a campaign together, in the fewest steps, the game's
 own screens doing the rest (`Coop.reds`, `Travel.reds`, 2026-11-21, **not
 yet run in game**).
 
-- **Host**: main menu Co-op → **Start a new co-op game** (the name popup
+- **Host**: main menu Co-op → Host a game → **Start a new co-op game** (the name popup
   first, the first time) → the game's own New Game (`SpawnEvent(n"OnNewGame")`,
   as the menu's New game: Phantom Liberty's start choice, difficulty,
   lifepath, character creation; engine facts §13.130), the session chosen
@@ -187,7 +189,7 @@ passed in; the plugin's natives only read and write the file, lock, log and
 convert.
 
 - **A co-op campaign** is a world the co-op menu hosted: Start a new co-op
-  game, Host a saved game and Continue co-op campaign (a menu choice to
+  game, Host a game's Continue or Load game and Continue co-op campaign (a menu choice to
   host, `SessionStatus.fromMenu`, as the world loads), the pause menu's
   Host this game (`TandemCampaigns.MarkCampaign`). It is a field of
   `TandemSystem`'s saved with the world (`persistent let m_campaign`), so
@@ -346,16 +348,21 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
 ### Settings
 
 - **The pages' entries** (`TandemCoopMenu.Build`): main menu Co-op →
-  Continue co-op campaign (when one is known, Campaigns), Start a new co-op
-  game, Host a saved game, Join a game, Join by address, Play solo (once
-  one is chosen), Write a bug report, Co-op settings, Back; the join's V
+  Continue co-op campaign (when one is known, Campaigns), Host a game
+  (Continue, Load game, Start a new co-op game, Back), Join a game, Play
+  solo (once one is chosen), Co-op settings, More options, Back; the join's V
   page: Your V from last time (a known host), Create a new V, Continue,
-  Load game, Back; pause menu Co-op → Host this game,
-  Join a game, Join by address, Set aside earlier co-op gains (while a
-  record waits for another V: `progression.md`, "Open, with what was
-  taken", 1), or in a session Invite and New join code
-  (host), Partners' mods, Leave session; then Write a bug report, Co-op
-  settings, Back. No entry reads as one of the game's own or another mod's
+  Load game, Back; pause menu Co-op → Host this game, Join a game, or in a
+  session Invite (host); Co-op settings, More options, Leave session (in
+  one), Back. **More options** (page `more`, `TandemCoopAction.MorePage`;
+  2026-12-24, not yet run in game) holds what is rarely needed: out of a
+  session Join by address, Public sessions, the Public session switch, Set
+  aside earlier co-op gains (pause menu, while a record waits for another
+  V: `progression.md`, "Open, with what was taken", 1); in one New join
+  code and the switch (host), Partners' mods; Done in co-op; Write a bug
+  report. A page is at most 7 entries (Co-op) or 8 (the Co-op page had 11, all
+  alike): core's `Entries`, a
+  doctest over every state. No entry reads as one of the game's own or another mod's
   ("Settings", "Mods", "Mod Settings": `Menu-Settings` is "Co-op settings", not the game's `UI-Labels-Settings`,
   `Menu-Mods` "Partners' mods"). On every page but the root the list holds
   our items alone (`TandemCoopMenu.Tidy`, at each page and clock tick):
@@ -506,8 +513,8 @@ The lobby list (2026-12-20, decided by the user; the relay's side and its
 limits: [relay](relay.md#the-lobby-list); **not yet run in game**,
 scenario `coop-lobby`).
 
-- **Public session: on/off** (`TandemCoopAction.Public`): on the Co-op
-  page out of a session, both menus, and on a host's in one, never a
+- **Public session: on/off** (`TandemCoopAction.Public`): in More options
+  out of a session, both menus, and on a host's in one, never a
   guest's. It toggles `lobby = private|public` in tandem.ini (an
   `IniKeys` key, saved with `SetSetting`; off by default). While on and
   hosting on a relay, the net thread tells the relay our listing
@@ -517,7 +524,7 @@ scenario `coop-lobby`).
   status lines say "Listed in Public sessions" (or asking, or refused:
   the relay refused the name), `TandemLobby.Listed`.
 - **Public sessions** (`TandemCoopAction.LobbyPage`, page `Lobby`; Up:
-  the Co-op page), out of a session in both menus (the name asked first,
+  More options), out of a session in both menus (the name asked first,
   as Join a game does): opening it walks the list on a thread of the
   plugin's (`TandemLobby.Refresh`, `LobbyNatives.reds`,
   `plugin/src/lobby_natives.cpp`: `net::ListSessions` over every relay of

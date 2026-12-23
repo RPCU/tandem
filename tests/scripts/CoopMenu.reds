@@ -25,14 +25,17 @@ public abstract class VmStubsCoopMenu {
     return -1;
   }
 
-  // The Co-op page from Host, Join, Settings and Lobby, Join from Save, the
-  // root from the rest.
+  // The Co-op page from Host, Join, Settings and More, Join from Save, More
+  // from Lobby, Settings from Screen, the root from the rest.
   public static func TandemCoopRules_Up(page: Int32) -> Int32 {
-    if page == 2 || page == 3 || page == 5 || page == 6 {
+    if page == 2 || page == 3 || page == 5 || page == 8 {
       return 1;
     }
     if page == 7 {
       return 5;
+    }
+    if page == 6 {
+      return 8;
     }
     return page == 4 ? 3 : 0;
   }
@@ -60,41 +63,46 @@ public abstract class VmStubsCoopMenu {
     } else if page == 7 {
     } else if problems {
       ArrayPush(out, 15);
-    } else if inGame {
+      if page == 1 {
+        ArrayPush(out, 13);
+      }
+    } else if page == 1 {
       if inSession {
         if hosting {
           ArrayPush(out, 10);
+        }
+        ArrayPush(out, 13);
+        ArrayPush(out, 30);
+        ArrayPush(out, 11);
+      } else {
+        if campaign && !inGame {
+          ArrayPush(out, 21);
+        }
+        ArrayPush(out, inGame ? 9 : 2);
+        ArrayPush(out, 3);
+        if fromMenu && !inGame {
+          ArrayPush(out, 8);
+        }
+        ArrayPush(out, 13);
+        ArrayPush(out, 30);
+      }
+    } else if page == 8 {
+      if !inSession {
+        ArrayPush(out, 17);
+        ArrayPush(out, 25);
+        ArrayPush(out, 28);
+        // A record waiting for a save that may be gone: set it aside.
+        if inGame && waiting {
+          ArrayPush(out, 23);
+        }
+      } else {
+        if hosting {
           if code {
             ArrayPush(out, 16);
           }
           ArrayPush(out, 28);
         }
         ArrayPush(out, 18);
-        ArrayPush(out, 11);
-      } else {
-        ArrayPush(out, 9);
-        ArrayPush(out, 3);
-        ArrayPush(out, 17);
-        ArrayPush(out, 25);
-        ArrayPush(out, 28);
-        // A record waiting for a save that may be gone: set it aside.
-        if waiting {
-          ArrayPush(out, 23);
-        }
-      }
-      ArrayPush(out, 15);
-    } else if page == 1 {
-      if campaign {
-        ArrayPush(out, 21);
-      }
-      ArrayPush(out, 19);
-      ArrayPush(out, 2);
-      ArrayPush(out, 3);
-      ArrayPush(out, 17);
-      ArrayPush(out, 25);
-      ArrayPush(out, 28);
-      if fromMenu {
-        ArrayPush(out, 8);
       }
       ArrayPush(out, 15);
     } else {
@@ -108,9 +116,9 @@ public abstract class VmStubsCoopMenu {
         ArrayPush(out, 6);
       }
       ArrayPush(out, 7);
-    }
-    if page == 1 {
-      ArrayPush(out, 13);
+      if page == 2 {
+        ArrayPush(out, 19);
+      }
     }
     ArrayPush(out, 1);
     return out;
@@ -146,6 +154,18 @@ public abstract class VmStubsCoopMenu {
       ArrayPush(problems, problem);
     }
     return problems;
+  }
+
+  public static func TandemNative_RelayCodeKept() -> Bool {
+    return false;
+  }
+
+  public static func TandemNative_RelayCheck() -> String {
+    return "";
+  }
+
+  public static func TandemNative_RelayDirect() -> Int32 {
+    return 0;
   }
 
   public static func TandemNative_CompatWarnings() -> array<String> {
@@ -345,9 +365,9 @@ public class VmCoopMenu {
 }
 
 public class TandemVmTestCoopMenu {
-  // The root page: only our entry. The main menu's Co-op page: a new game,
-  // a saved one, a join, the report, the settings, Back; the campaign
-  // played last first, Solo once a session was chosen in the menu.
+  // The root page: only our entry. The main menu's Co-op page: host, join,
+  // the settings, More options, Back; the campaign played last first, Solo
+  // once a session was chosen in the menu.
   public static func TestRootAndCoop() -> Void {
     let menu = VmCoopMenu.Menu(TandemCoopPage.Root, false);
     menu.Build(0, false);
@@ -356,15 +376,19 @@ public class TandemVmTestCoopMenu {
     menu.page = TandemCoopPage.Coop;
     menu.Build(0, false);
     TandemVmEqualStr(TandemVmGetStr("entries"), "1 false false false false false false false false false 0 false", "the main menu, nothing chosen");
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-NewHost Menu-Host Menu-Join Menu-JoinAddress Menu-Lobby Menu-PublicOff Menu-Report Menu-Settings Menu-Back", "the Co-op page");
-    TandemVmEqualStr(VmCoopMenu.Actions(menu), " 19 2 3 17 25 28 15 13 1", "their actions");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-Host Menu-Join Menu-Settings Menu-More Menu-Back", "the Co-op page");
+    TandemVmEqualStr(VmCoopMenu.Actions(menu), " 2 3 13 30 1", "their actions");
     VmCoopMenu.Campaign(2);
     let session = VmSession.Get();
     session.status.fromMenu = true;
     menu.Build(3, false);
     TandemVmEqualStr(TandemVmGetStr("entries"), "1 false false false false false true true false false 3 false", "a campaign known, chosen in the menu");
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-ContinueCampaign Menu-NewHost Menu-Host Menu-Join Menu-JoinAddress Menu-Lobby Menu-PublicOff Menu-Solo Menu-Report Menu-Settings Menu-Back", "the campaign first, Solo");
-    TandemVmEqualStr(VmCoopMenu.Actions(menu), " 21 19 2 3 17 25 28 8 15 13 1", "their actions");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-ContinueCampaign Menu-Host Menu-Join Menu-Solo Menu-Settings Menu-More Menu-Back", "the campaign first, Solo");
+    TandemVmEqualStr(VmCoopMenu.Actions(menu), " 21 2 3 8 13 30 1", "their actions");
+    menu.page = TandemCoopPage.More;
+    menu.Build(3, false);
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-JoinAddress Menu-Lobby Menu-PublicOff Menu-Report Menu-Back", "More options");
+    TandemVmEqualInt(EnumInt(menu.Up()), 1, "Back: the Co-op page");
   }
 
   // The pause menu: host or join this game; in a session, the session's
@@ -372,19 +396,23 @@ public class TandemVmTestCoopMenu {
   public static func TestPauseMenu() -> Void {
     let menu = VmCoopMenu.Menu(TandemCoopPage.Coop, true);
     menu.Build(0, false);
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-HostNow Menu-Join Menu-JoinAddress Menu-Lobby Menu-PublicOff Menu-Report Menu-Settings Menu-Back", "no session");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-HostNow Menu-Join Menu-Settings Menu-More Menu-Back", "no session");
     VmSession.Status(1, 3);
     TandemVmSetStr("relayCode", "K7Q-2M9");
     menu.Build(0, true);
     TandemVmEqualStr(TandemVmGetStr("entries"), "1 false true true true true false false false false 0 false", "hosting, a code");
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-Invite Menu-NewCode Menu-PublicOff Menu-Mods Menu-Leave Menu-Report Menu-Settings Menu-Back", "the host's");
-    TandemVmEqualStr(VmCoopMenu.Actions(menu), " 10 16 28 18 11 15 13 1", "their actions");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-Invite Menu-Settings Menu-More Menu-Leave Menu-Back", "the host's");
+    TandemVmEqualStr(VmCoopMenu.Actions(menu), " 10 13 30 11 1", "their actions");
+    menu.page = TandemCoopPage.More;
+    menu.Build(0, true);
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-NewCode Menu-PublicOff Menu-Mods Menu-Report Menu-Back", "the host's other options");
     TandemVmSetStr("relayCode", "");
     menu.Build(0, true);
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-Invite Menu-PublicOff Menu-Mods Menu-Leave Menu-Report Menu-Settings Menu-Back", "no code: no new code");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-PublicOff Menu-Mods Menu-Report Menu-Back", "no code: no new code");
+    menu.page = TandemCoopPage.Coop;
     VmSession.Status(2, 3);
     menu.Build(0, true);
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-Mods Menu-Leave Menu-Report Menu-Settings Menu-Back", "a guest's");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-Settings Menu-More Menu-Leave Menu-Back", "a guest's");
   }
 
   // Co-op off: the report only.
@@ -440,7 +468,7 @@ public class TandemVmTestCoopMenu {
     TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-NewV UI-ScriptExports-LoadGame0 Menu-Back", "a code typed afresh, no saves");
     menu.page = TandemCoopPage.Host;
     menu.Build(1, false);
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " UI-ScriptExports-Continue0 UI-ScriptExports-LoadGame0 Menu-Back", "the Host page");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " UI-ScriptExports-Continue0 UI-ScriptExports-LoadGame0 Menu-NewHost Menu-Back", "the Host page");
   }
 
   // Public sessions: each listed one a row joined by its code, those that
@@ -464,9 +492,9 @@ public class TandemVmTestCoopMenu {
     TandemVmEqualStr(items[0].why, "", "joinable");
     TandemVmEqualStr(items[1].why, "full", "full: why");
     TandemVmEqualStr(items[2].why, "another tandem version, 0.3.0", "another version: why");
-    TandemVmEqualInt(EnumInt(menu.Up()), 1, "Back: the Co-op page");
+    TandemVmEqualInt(EnumInt(menu.Up()), 8, "Back: More options");
     TandemVmSetStr("setting:lobby", "public");
-    menu.page = TandemCoopPage.Coop;
+    menu.page = TandemCoopPage.More;
     menu.Build(0, false);
     TandemVmAssert(StrContains(VmCoopMenu.Keys(menu), "Menu-PublicOn"), "public: the switch says so");
   }
@@ -505,7 +533,16 @@ public class TandemVmTestCoopMenu {
     let session = VmSession.Get();
     session.status.port = 7777;
     VmSession.Status(1, 0);
-    TandemVmEqualStr(VmCoopMenu.Lines(), "|You host when your game loads (port 7777)", "hosting at load");
+    TandemVmEqualStr(VmCoopMenu.Lines(), "|Your game opens to friends when it loads", "hosting at load");
+    VmSession.Status(1, 2);
+    TandemVmSetStr("relayCode", "K7Q-2M9");
+    let plain = TandemCoop.StatusLines(true);
+    TandemVmEqualStr(plain[0], "Your game is open to friends", "hosting: no port");
+    TandemVmEqualStr(plain[1], "Your friends type this code in Co-op, Join a game", "what the code is for");
+    let details = TandemCoop.StatusLines(true, true);
+    TandemVmEqualStr(details[0], "Hosting on port 7777", "More options: the port");
+    TandemVmEqualStr(details[1], "Join code: K7Q-2M9", "and the code");
+    TandemVmSetStr("relayCode", "");
     VmSession.Status(1, 5);
     session.status.detail = "port in use";
     TandemVmEqualStr(VmCoopMenu.Lines(), "|Could not host: port in use", "hosting failed");
