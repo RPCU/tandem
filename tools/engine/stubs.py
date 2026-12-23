@@ -1,0 +1,250 @@
+"""Stand-ins for the natives a modded bundle asks of plugins that are not here
+(Codeware's, ours): the bundle's own declarations, read in the engine's memory
+as its loader is about to check them, become empty native classes and functions.
+A stub reads its arguments as the VM gives them, then says what `answers` says,
+else its type's empty value; `asked` counts what was called.
+
+What Codeware does in the game at the same place is done here too: a native
+class's abstractness and base are taken from the engine, and a resource, curve
+or bit field declared as Codeware's wrapper is accepted (the loader's words on
+those are TOLERATED). Layouts: Codeware's Red/ScriptBundle.hpp (MIT)."""
+
+from __future__ import annotations
+
+import collections
+import ctypes as C
+import re
+import struct
+
+from engine import fnv1a64
+from vm import Typed
+
+TOLERATED = re.compile(
+    r"Imported property|has base class .* that was not declared|was not marked as abstract"
+    r"|has to be declared in scripts as|has declared base class|Validation failed for"
+)
+VALIDATE = 898639042
+MEMBER, STATIC = 1613572595, 2920426135  # the constructors of a class's native functions
+
+
+class Stubbed(Typed):
+    def __init__(self, library, log=print):
+        self.asked: collections.Counter = collections.Counter()
+        self.answers: dict = {}  # "Class.Method" or "Function" -> fn(game, args) -> bytes or None
+        self.made: collections.Counter = collections.Counter()
+        self.complaints: collections.Counter = collections.Counter()
+        super().__init__(library, self.listen)
+        self.say = log
+        self.async_id = 900_000
+
+    def listen(self, line: str):
+        kind = re.sub(r"'[^']*'", "X", line)
+        self.complaints[kind] += 1
+        if not TOLERATED.search(line):
+            self.say(line)
+
+    # memory
+
+    def patch(self, va: int, data: bytes) -> bytes:
+        """Writes over code in this process's own copy; what was there."""
+        page = va & ~0xFFF
+        libc = C.CDLL(None)
+        size = va + len(data) - page
+        libc.mprotect(C.c_void_p(page), C.c_size_t(size), 7)
+        before = self.read(va, len(data))
+        self.write(va, data)
+        libc.mprotect(C.c_void_p(page), C.c_size_t(size), 5)
+        return before
+
+    def entries(self, at: int) -> list[int]:
+        data, size = self.u64(at), self.u32(at + 12)
+        return [self.u64(data + 8 * i) for i in range(size)]
+
+    def push(self, at: int, value: int):
+        """Onto an engine array of pointers. Ours has room to spare and an
+        allocator that never frees: the engine must not grow or release it."""
+        data, capacity, size = self.u64(at), self.u32(at + 8), self.u32(at + 12)
+        if capacity < 4096:
+            room = self.buffer(8 * 4097)
+            self.write(room, self.read(data, 8 * size) if size else b"")
+            self.write(room + 8 * 4096, struct.pack("<Q", self.never_freed()))
+            self.write(at, struct.pack("<QI", room, 4096))
+            data = room
+        self.write(data + 8 * size, struct.pack("<Q", value))
+        self.write(at + 12, struct.pack("<I", size + 1))
+
+    def never_freed(self) -> int:
+        if not hasattr(self, "_allocator"):
+            nothing = self.callback(lambda regs: 0)
+            self._allocator = self.buffer(8 * 16)
+            for i in range(16):
+                self.write(self._allocator + 8 * i, struct.pack("<Q", nothing))
+        return self._allocator
+
+    # declaring
+
+    def load_scripts(self, bundle) -> bool:
+        validate = self.at[VALIDATE]
+        jump = b"\x48\xb8" + struct.pack("<Q", self.callback(lambda r: self.validate(r))) + b"\xff\xe0"
+        self._validate = (validate, self.patch(validate, jump), jump)
+        return super().load_scripts(bundle)
+
+    def validate(self, regs) -> int:
+        checker, bundle, report = regs[0], regs[1], regs[2]
+        self.declare(bundle)
+        va, original, jump = self._validate
+        self.patch(va, original)
+        self.call(va, checker, bundle, report)  # its words, through listen
+        self.patch(va, jump)
+        return 1
+
+    def declare(self, bundle: int):
+        native = lambda f: self.u32(f + 0xF8) >> 4 & 1  # noqa: E731
+        classes = [c for c in self.entries(bundle + 0xD8) if self.u8(c + 0xD1) & 1]
+        self.definitions = {self.u64(c + 8): c for c in classes}
+        for c in classes:
+            fresh = not self.known(self.u64(c + 8))
+            owner = self.native_class(self.u64(c + 8))
+            if not fresh:
+                have = {self.u64(p + 8) for p in self.entries(owner + 0x28)}
+                for p in self.entries(c + 0x50):
+                    if self.u16(p + 0x50) & 1 and self.u64(p + 8) not in have:
+                        self.property(owner, p, 0x40)  # declared, not placed: no engine object is here
+            have = {self.u64(f + 8) for at in (0x48, 0x58) for f in self.entries(owner + at)}
+            for f in self.entries(c + 0x90):
+                if native(f) and self.u64(f + 8) not in have:
+                    self.method(owner, f)
+        have = self.functions()
+        for f in self.entries(bundle + 0xA8):
+            if native(f) and self.u64(f + 8) not in have:
+                made = {}
+                made["at"] = self.native(self.words(self.u64(f + 8)), self.stub(self.words(self.u64(f + 0x50)), made))
+                self.made["function"] += 1
+
+    def known(self, name: int) -> int:
+        return self.virtual(self.rtti, 0x10, name) or self.virtual(self.rtti, 0x108, name)
+
+    def native_class(self, name: int) -> int:
+        """The engine's class of that name; an empty one of ours, its base first."""
+        if found := self.known(name):
+            return found
+        definition = self.definitions[name]
+        base = self.u64(definition + 0x48)
+        parent = self.native_class(self.u64(base + 8)) if base else 0
+        # An empty class of the engine's lends its maps, arrays and methods.
+        like = self.empty_class()
+        cls = self.buffer(0x2D0)
+        self.write(cls, self.read(like, 0x2D0))
+        self.write(cls + 0x10, struct.pack("<QQ", parent, name))
+        flags = self.u8(definition + 0xD1)
+        self.write(cls + 0x70, struct.pack("<I", 2 | (flags >> 2 & 1)))  # native, abstract as declared
+        size = self.u32(parent + 0x68) if parent else 0
+        fields = []
+        self.async_id += 1
+        self.virtual(self.rtti, 0x80, cls, self.async_id)  # known by name before its fields: they may name it
+        for p in self.entries(definition + 0x50):
+            kind = self.field_type(p)
+            wide, align = self.virtual(kind, 0x10) & 0xFFFFFFFF, max(1, self.virtual(kind, 0x18) & 0xFFFFFFFF)
+            size = (size + align - 1) // align * align
+            self.property(cls, p, size)
+            fields.append((kind, size))
+            size += wide
+        size = max(1, (size + 15) & ~15)
+        self.write(cls + 0x68, struct.pack("<I", size))
+        self.write(cls + 0x74, struct.pack("<I", 16))
+        self.write(cls, struct.pack("<Q", self.life(like, cls, parent, fields, size)))
+        self.made["class"] += 1
+        return cls
+
+    def empty_class(self) -> int:
+        if not hasattr(self, "_empty"):
+            table = self.rtti + 0x10
+            nodes, count = self.u64(table + 0x10), self.u32(table + 0x20)
+            scriptable = self.cls("IScriptable")
+            for i in range(count):
+                t = self.u64(nodes + 24 * i + 16)
+                if t and self.virtual(t, 0x20) & 0xFF == 2 and self.u64(t + 0x10) == scriptable:
+                    if not any(self.u32(t + at + 12) for at in (0x28, 0x38, 0x48, 0x58)) and self.u32(t + 0x70) & 3 == 2:
+                        self._empty = t
+                        break
+            else:
+                raise KeyError("no empty class of the engine's to copy")
+        return self._empty
+
+    def life(self, like: int, cls: int, parent: int, fields: list, size: int) -> int:
+        """The class's virtual table: made, unmade and allocated by its base and fields."""
+        table = self.buffer(8 * 40)
+        self.write(table, self.read(self.u64(like), 8 * 40))
+
+        def construct(regs):
+            at = regs[1]
+            self.write(at, bytes(size))
+            if parent:
+                self.virtual(parent, 0xD8, at)
+            for kind, offset in fields:
+                self.virtual(kind, 0x38, at + offset)
+            return 0
+
+        def destruct(regs):
+            at = regs[1]
+            for kind, offset in fields:
+                self.virtual(kind, 0x40, at + offset)
+            if parent:
+                self.virtual(parent, 0xE0, at)
+            return 0
+
+        for slot, fn in ((0xD8, construct), (0xE0, destruct)):
+            self.write(table + slot, struct.pack("<Q", self.callback(fn)))
+        return table
+
+    def field_type(self, p: int) -> int:
+        name = self.u64(self.u64(p + 0xB8) + 8)
+        if t := self.virtual(self.rtti, 0, name):
+            return t
+        inner = self.words(name).rsplit(":", 1)[-1]
+        if fnv1a64(inner) in self.definitions:
+            self.native_class(fnv1a64(inner))
+        if t := self.virtual(self.rtti, 0, name) or self.known(name):
+            return t
+        return self.type("Uint64")  # an enumeration of the scripts', a wrapper: room for it
+
+    def property(self, owner: int, p: int, offset: int):
+        made = self.buffer(0x30)
+        self.write(made, struct.pack("<QQQQQQ", self.field_type(p), self.u64(p + 8), 0, owner, offset, 1 << 18))
+        self.push(owner + 0x28, made)
+        self.made["property"] += 1
+
+    def method(self, owner: int, f: int):
+        static = self.u32(f + 0xF8) & 1
+        short = self.words(self.u64(f + 0x50))
+        made = {"at": self.buffer(0x100)}
+        handler = self.callback(self.stub(f"{self.words(self.u64(owner + 0x18))}.{short}", made))
+        self.call(self.at[STATIC if static else MEMBER], made["at"], owner, self.u64(f + 8), self.u64(f + 0x50),
+                  handler, 1 | static << 1)
+        self.push(owner + (0x58 if static else 0x48), made["at"])
+        self.made["method"] += 1
+
+    def stub(self, name: str, made: dict):
+        """A native's body: every argument taken, then the answer."""
+
+        def native(regs):
+            frame, out = regs[1], regs[2]
+            self.asked[name] += 1
+            args = []
+            for p in self.entries(made["at"] + 0x28):
+                kind = self.u64(p)
+                if self.virtual(kind, 0x20) & 0xFF == 15:
+                    inner = self.u64(kind + 0x10)
+                    args.append(self.take_ref(frame, self.name_of(inner), self.virtual(inner, 0x10) & 0xFFFFFFFF))
+                else:
+                    args.append(self.take(frame, self.virtual(kind, 0x10) & 0xFFFFFFFF))
+            self.taken(frame)
+            returns = self.u64(made["at"] + 0x18)
+            answer = self.answers[name](self, args) if name in self.answers else None
+            if out and returns and answer is not None:
+                kind = self.u64(returns)
+                size = self.virtual(kind, 0x10) & 0xFFFFFFFF
+                self.write(out, answer[:size].ljust(size, b"\0"))
+            return 0
+
+        return native
