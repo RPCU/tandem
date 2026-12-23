@@ -167,6 +167,16 @@ inline Cut Frozen(Cut cut, std::size_t at, std::uint64_t us) {
   return cut;
 }
 
+// The same ride with every state submitted in the `us` after submission `at`
+// lost on the way: the car drives on, unheard.
+inline Cut Lost(Cut cut, std::size_t at, std::uint64_t us) {
+  const auto from = cut.driver[at].timeUs;
+  std::erase_if(cut.events, [&](const Event &event) {
+    return !event.frame && event.submitted > at && cut.driver[event.submitted].timeUs < from + us;
+  });
+  return cut;
+}
+
 struct Frame {
   const Event *event{};
   sync::RemoteCar::Drawn drawn;

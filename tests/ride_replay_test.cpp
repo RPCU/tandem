@@ -276,12 +276,11 @@ TEST_CASE("a real ride: a parked car driven off elsewhere") {
   CHECK(seen.worstOff < kOneStepM);
 }
 
-TEST_CASE("made up: the driver's game freezes while its car goes slowly") {
-  // Two recorded drives with a freeze of 0.3 to 1.2 s at 2 to 8 m/s: longer
-  // than the guess lasts at that speed (1.5 gaps, then 8 m/s2 to a stand), so
-  // the car is heard again behind where the guess stopped. It is the same
-  // car, eased back, never put.
-  int freezes = 0;
+// Every made-up variant of two recorded drives: `change` (Frozen, Lost) for
+// 0.3 to 1.2 s at 2 to 8 m/s. It is the same car all along: eased, never
+// put, no speed change over kMostChangeMs a frame (Judge).
+static void Vary(const char *what, ride::Cut (*change)(ride::Cut, std::size_t, std::uint64_t)) {
+  int made = 0;
   Seen worst;
   for (const float speed : {2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f}) {
     int here = 0;
@@ -298,13 +297,14 @@ TEST_CASE("made up: the driver's game freezes while its car goes slowly") {
         ++found;
         ++here;
         for (const std::uint64_t us : {300'000, 600'000, 900'000, 1'200'000}) {
+          CAPTURE(what);
           CAPTURE(name);
           CAPTURE(speed);
           CAPTURE(static_cast<double>(state.timeUs - ride::kStartUs) / 1e6);
           CAPTURE(us);
-          const auto seen = Judge(ride::Frozen(cut, n, us));
+          const auto seen = Judge(change(cut, n, us));
           CHECK(seen.puts == 1);
-          ++freezes;
+          ++made;
           worst.worstChange = std::max(worst.worstChange, seen.worstChange);
           worst.worstOff = std::max(worst.worstOff, seen.worstOff);
         }
@@ -313,8 +313,19 @@ TEST_CASE("made up: the driver's game freezes while its car goes slowly") {
     CAPTURE(speed);
     CHECK(here > 0);
   }
-  MESSAGE(freezes << " freezes: at most " << worst.worstChange << " m/s a frame, " << worst.worstOff
-                  << " m off");
+  MESSAGE(what << ": " << made << " made: at most " << worst.worstChange << " m/s a frame, "
+               << worst.worstOff << " m off");
+}
+
+TEST_CASE("made up: the driver's game freezes while its car goes slowly") {
+  // Longer than the guess lasts at that speed (1.5 gaps, then 8 m/s2 to a
+  // stand): the car is heard again behind where the guess stopped.
+  Vary("frozen", ride::Frozen);
+}
+
+TEST_CASE("made up: a slow car's states lost while it drives on") {
+  // Heard again ahead of where the guess stopped.
+  Vary("lost", ride::Lost);
 }
 
 TEST_CASE("every ride moment kept is judged by a case above") {
