@@ -20,13 +20,17 @@ shot ride-27-ours 2.0 5.0 dip caption "RIDE IN YOUR PARTNER'S CAR"
 shot riderec2-28-partner 2.0 5.0 caption "THEIR DRIVING, FROM YOUR SEAT"
 # The call: Nova's phone, Rook first on the list, Rook's phone rings
 # (call-41: ours = partner + 4.4 s, the trade screen at 23.6 / 19.2 s).
-# The trade from call-43 (in-points provisional until it comes).
-shot call-41-ours-30 12.0 4.0 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
+# call-43 (ours = partner + 4.8 s): Nova's phone (12-16, each row 2 s);
+# the table on both 25.6 to 36.1 (katana on 28.0, Lexington 30.3, Nova
+# agrees 34.8, applied 36.1), then "Trade with Rook done" and the
+# transfer on Nova's screen alone. Its call part is not used as a split: a
+# van stops by Nova (10-24 s) and shows on Nova's half only.
+shot call-43-ours-30 12.0 4.0 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
 split call-41-ours-30 call-41-partner-30 16.0 11.6 4.0 caption "THE CALL RINGS ON THEIR GAME" label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
 # Trade: the table on both, a katana for eddies, both agree.
-split call-43-ours-30 call-43-partner-30 18.5 18.5 4.5 caption "TRADE GEAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
-split call-43-ours-30 call-43-partner-30 23.0 23.0 5.0 caption "ONE ITEM EACH WAY, BOTH AGREE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
-split call-43-ours-30 call-43-partner-30 28.5 28.5 3.0 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-43-ours-30 call-43-partner-30 25.6 20.8 4.5 caption "TRADE GEAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-43-ours-30 call-43-partner-30 30.1 25.3 6.0 caption "ONE ITEM EACH WAY, BOTH AGREE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+shot call-43-ours-30 36.3 2.5
 # Optics: a second call, Nova sees through Rook's eyes and hacks.
 split optics-23-ours optics-23-partner 13.0 13.0 3.5 dip caption "CALL AGAIN" label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
 split optics-23-ours optics-23-partner 17.5 17.5 4.0 caption "SEE THROUGH THEIR EYES" label "NOVA'S SCREEN" "ROOK'S SCREEN"

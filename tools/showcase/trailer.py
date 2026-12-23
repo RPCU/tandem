@@ -90,6 +90,9 @@ def read_timeline(path):
             if kind == "bpm":
                 settings["bpm"] = float(words[1])
                 continue
+            if kind == "plate":  # on | off: the quest text's plate (PLATE)
+                settings["plate"] = words[1]
+                continue
             if kind == "format":  # film (16:9) | reel (9:16, a phone's)
                 settings["format"] = words[1]
                 continue
@@ -382,6 +385,9 @@ ACCENT = "0x2EE6C8"
 # over the top 250 px, the bottom 340 px and the right 120 px: text and
 # faces stay out of them. The caption band over the panel, the panel (a
 # shot, or a split's two halves stacked) under it.
+# The tracked quest's HUD text in the game's 1920x1080 picture (measured
+# on call-43: "RIDERS ON THE STORM / Meet with Panam."), x y w h.
+PLATE = (1490, 322, 290, 96)
 RW, RH = 1080, 1920
 REEL_RIGHT = 120
 REEL_MID = (RW - REEL_RIGHT) // 2
@@ -410,6 +416,21 @@ def edit(shots, settings, total, clips, stand_ins, out):
         inputs.extend(["-i", path])
         return len(inputs) // 2 - 1
 
+    def plate(path):
+        """The save's tracked quest (its HUD text, top right: no command
+        untracks it) under a plate naming whose view this is, as a caption;
+        settings plate off: none."""
+        if settings.get("plate", "on") == "off":
+            return ""
+        name = os.path.basename(path)
+        who = "ROOK'S VIEW" if "-partner" in name else "NOVA'S VIEW" if "-ours" in name else ""
+        if not who:
+            return ""
+        x, y, w, h = PLATE
+        return (f",drawbox=x={x}:y={y}:w={w}:h={h}:color=0x07090c@0.88:t=fill"
+                f",drawbox=x={x}:y={y + h - 4}:w={w}:h=4:color={ACCENT}@0.95:t=fill"
+                f",drawtext=fontfile='{caption_font}':text='{esc(who)}':x={x}+({w}-tw)/2:y={y}+({h - 4}-th)/2:fontsize=38:fontcolor=white")
+
     def pieces(index, start, shot, tag):
         """The clip's video and sound for the shot, piece by piece."""
         v_parts, a_parts, src = [], [], start
@@ -431,7 +452,7 @@ def edit(shots, settings, total, clips, stand_ins, out):
             v = f"{tag}v{k}"
             filters.append(f"[{index}:v]trim=start={src:.4f}:duration={span:.4f},setpts=(PTS-STARTPTS)/{factor},fps={FPS},"
                            f"tpad=stop_mode=clone:stop_duration={length:.4f},trim=duration={length:.4f},"
-                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[{v}]")
+                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1{plate(path)}[{v}]")
             a = f"{tag}a{k}"
             if factor >= 1.0:
                 tempo = ",".join(["atempo=2.0"] * int(math.log(factor, 2)) + [f"atempo={factor / 2 ** int(math.log(factor, 2)):.4f}"])
@@ -523,9 +544,14 @@ def edit(shots, settings, total, clips, stand_ins, out):
                 if shot.dip:
                     chain += ",fade=in:st=0:d=0.25"
                 for side, label in enumerate(shot.labels):
-                    chain += "," + (f"drawtext=fontfile='{caption_font}':text='{esc(label)}':x=36"
-                                    f":y={REEL_PANEL_Y + side * (REEL_HALF + REEL_SEAM) + 22}:fontsize=46:fontcolor=white"
-                                    f":box=1:boxcolor=black@0.55:boxborderw=12")
+                    # Over the plate's place (the quest text, top right of
+                    # each half), its own small text hidden; the box's right
+                    # end under the app's buttons, no text there.
+                    top = REEL_PANEL_Y + side * (REEL_HALF + REEL_SEAM) + 132
+                    chain += "," + (f"drawbox=x=800:y={top}:w=220:h=92:color=0x07090c@0.92:t=fill,"
+                                    f"drawbox=x=800:y={top + 88}:w=220:h=4:color={ACCENT}@0.95:t=fill,"
+                                    f"drawtext=fontfile='{caption_font}':text='{esc(label)}':x=880-tw/2:y={top}+(88-th)/2"
+                                    f":fontsize=50:fontcolor=white")
                 filters.append(reel_caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
                 filters.append(f"{sounds[0]}{sounds[1]}amix=inputs=2:weights='1 0.5':normalize=0[{tag}a]")
             else:
