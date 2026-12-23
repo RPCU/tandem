@@ -9,8 +9,9 @@ recording=()
 # The session every shot starts from: our game hosts as Nova, the partner
 # joins as Rook (the test roles' names are not shown); scene_test on both
 # so no shot restarts a game for its keys. Both immortal (a take is not
-# lost to a stray shot), the police kept out, the hour 3 h on by the co-op
-# time skip (the save's afternoon is the evening on both clocks).
+# lost to a stray shot), the police kept out; the hour by the co-op time
+# skip: SHOWCASE_HOUR (o'clock, from wherever the clock is), else
+# SHOWCASE_SKIP hours on (3).
 showcase_session() {
   ensure host name=Nova scene_test=on
   # (SHOWCASE_PARTNER_KEYS: the call's shots ask Rook's consent to a link,
@@ -22,15 +23,28 @@ showcase_session() {
   cmd police off
   expect 'police: off for the test' 5
   pcmd police off
-  if [ "${SHOWCASE_SKIP:-3}" != 0 ]; then
-    mark
-    pmark
-    cmd skip ask "${SHOWCASE_SKIP:-3}"
-    expect 'activities: asked to skip [0-9]+ -> [0-9]+ s' 5
-    expect_partner 'activities: player 1 asks to skip' 10
-    pcmd skip accept
-    expect 'activities: time skip [0-9]+ of player 1 ended: applied' 20
-    pause 30 # settle: the skip's loading screen and the partner's 10 s blend to our weather (pair-world)
+  if [ -n "${SHOWCASE_HOUR:-}" ]; then
+    # The clock runs on between shots (a test reset keeps it, the game's
+    # hour passes 8 times faster than ours): skipped to the hour wanted
+    # from where it is, estimated from the last time the world was shared,
+    # then read off the skip and put right once if it missed.
+    local hours
+    hours=$(hours_to "$SHOWCASE_HOUR" "$(clock_now)")
+    if [ "$hours" -gt 0 ] && [ "$hours" -lt 22 ]; then
+      showcase_skip "$hours"
+    fi
+    local reached
+    reached=$(since | grep -oE 'activities: asked to skip [0-9]+ -> [0-9]+ s' | tail -1 | grep -oE '[0-9]+ s$' | grep -oE '^[0-9]+')
+    if [ -n "$reached" ]; then
+      hours=$(hours_to "$SHOWCASE_HOUR" "$reached")
+      note "the clock after the skip: $(((reached % 86400) / 3600)) h $(((reached % 3600) / 60)) min"
+      # Over an hour before the hour wanted, or over 2 h past it: once more.
+      if [ "$hours" -gt 0 ] && [ "$hours" -lt 22 ]; then
+        showcase_skip "$hours"
+      fi
+    fi
+  elif [ "${SHOWCASE_SKIP:-3}" != 0 ]; then
+    showcase_skip "${SHOWCASE_SKIP:-3}"
   fi
   # A day shot's sky: a weather of the game's list, as a mod would set it;
   # the partner blends to ours over 10 s (pair-world). False when the sky
@@ -41,6 +55,32 @@ showcase_session() {
     pause 12
   fi
 }
+
+# showcase_skip HOURS: the co-op time skip, asked by Nova, taken by Rook.
+showcase_skip() {
+  mark
+  pmark
+  cmd skip ask "$1"
+  expect 'activities: asked to skip [0-9]+ -> [0-9]+ s' 5
+  expect_partner 'activities: player 1 asks to skip' 10
+  pcmd skip accept
+  expect 'activities: time skip [0-9]+ of player 1 ended: applied' 20
+  pause 30 # settle: the skip's loading screen and the partner's 10 s blend to our weather (pair-world)
+}
+
+# The game's clock now (seconds), as our game last shared it ("world:
+# shared time N s", World.reds) and run on since at 8 game seconds a
+# second (minutes off if the game paused since; the skip's own line says).
+clock_now() {
+  remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); grep -a 'world: shared time' \"\$f\" | tail -1; date '+%F %T'" |
+    awk 'NR == 1 { at = substr($1, 2) " " substr($2, 1, 8); for (i = 1; i <= NF; i++) if ($i == "time") t = $(i + 1) }
+      NR == 2 { now = $0 }
+      END { cmd = "date -d \"" at "\" +%s"; cmd | getline a; close(cmd); cmd = "date -d \"" now "\" +%s"; cmd | getline n; close(cmd); printf "%d\n", t + (n - a) * 8 }'
+}
+
+# The whole hours a skip takes from game time SECONDS to within the hour
+# before HOUR o'clock (0 when there already, 22 or 23 when up to 2 h past).
+hours_to() { awk -v h="$1" -v t="$2" 'BEGIN { d = (h * 3600 - t % 86400 + 86400) % 86400; printf "%d\n", int(d / 3600) }'; }
 
 # The instance a side runs on.
 instance_of() { if [ "$1" = partner ]; then echo "$partner"; else echo "${TANDEM_INSTANCE:-a}"; fi; }
