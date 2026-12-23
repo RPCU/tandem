@@ -266,7 +266,9 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
     return ref;
   const auto &first = m_samples.front();
   if (renderUs <= first.timeUs) {
-    ref.position = first.position;
+    // Before the stream's first state: on its path into it (a new stream's
+    // car drawn arriving at its speed, standing if it stands).
+    ref.position = Plus(first.position, Scaled(first.velocity, -Seconds(renderUs, first.timeUs)));
     ref.velocity = first.velocity;
     ref.statesVelocity = first.velocity;
     ref.orientation = first.orientation;

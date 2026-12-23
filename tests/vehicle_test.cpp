@@ -179,9 +179,11 @@ NewRide RideElsewhere(float far, float gapS, bool drawGap, float newSpeed = 0.f)
     const auto view = track.At(render, static_cast<float>(kFrame) / 1e6f);
     if (!firstNew)
       continue;
-    // Where the new car is drawn: at its first state until that moment.
+    // Where the new car is: on its path, into its first state before it.
     const float there =
-        far + newSpeed * static_cast<float>(std::max(render, firstNew) - resume) / 1e6f;
+        far + newSpeed *
+                  static_cast<float>(static_cast<double>(render) - static_cast<double>(resume)) /
+                  1e6f;
     const double off = std::abs(view.position.x - there);
     ride.between = std::max(ride.between, std::min<double>(std::abs(view.position.x - 30.f), off));
     ride.beyond = std::max<double>(ride.beyond, view.position.x - there);
@@ -213,6 +215,132 @@ TEST_CASE("a car parked and driven again elsewhere is drawn there at rest: no sl
   const auto driving = RideElsewhere(15.f, 5.f, true, 15.f);
   CHECK(driving.maxOff < 0.05);
   CHECK(driving.between < 0.05);
+}
+
+namespace {
+struct Interrupted {
+  int jumps{};             // frames whose drawn speed changed by more than 1.5 m/s
+  double worst{};          // the drawn speed's largest change in a frame otherwise, m/s
+  double slowest{99.0};    // the drawn speed's lowest, m/s (below 0: backwards)
+  double offAfter{};       // metres off the reference from 0.2 s after a jump or the resume
+  double behind{};         // metres behind the true car at most
+  double movingAtResume{}; // the copy's speed as the resumed stream is heard
+};
+
+// A car at `speed` on a straight road, its states every 33 ms, 30 ms on the
+// way. From 5 s, for `gapS`: lost (the car drives on, unheard), or its
+// driver's game frozen (one frame of `gapS` whose world moves the engine's
+// 66 ms). Drawn 100 ms behind at 60 fps, moved by the engine's step.
+Interrupted Interrupt(float speed, float gapS, bool frozen) {
+  sync::VehicleTrack track;
+  struct Sent {
+    std::uint64_t arrivalUs;
+    proto::VehicleState state;
+  };
+  std::vector<Sent> sent;
+  std::uint32_t seq = 0;
+  const auto gapUs = static_cast<std::uint64_t>(gapS * 1e6f);
+  float x = 0.f;
+  bool done = false;
+  std::uint64_t resumeUs = 0;
+  for (std::uint64_t t = 1'000'000; t < 14'000'000;) {
+    const bool lost = !frozen && t >= 5'000'000 && t < 5'000'000 + gapUs;
+    if (!lost)
+      sent.push_back({t + 30'000, At(++seq, t, x, speed)});
+    std::uint64_t step = 33'333;
+    if (frozen && t >= 5'000'000 && !done) {
+      step = gapUs;
+      done = true;
+      resumeUs = t + step;
+    }
+    if (!frozen && !resumeUs && t >= 5'000'000 + gapUs)
+      resumeUs = t;
+    x += speed * static_cast<float>(std::min<std::uint64_t>(step, 66'000)) / 1e6f;
+    t += step;
+  }
+  std::size_t heard = 0;
+  double lastX = 0.0, lastSpeed = 0.0;
+  double lastVelocity = 0.0;
+  bool haveLast = false, resumed = false;
+  std::uint64_t settleFrom = 0;
+  Interrupted result;
+  for (std::uint64_t now = 2'000'000; now < 13'500'000; now += 16'667) {
+    bool heardResume = false;
+    for (; heard < sent.size() && sent[heard].arrivalUs <= now; ++heard) {
+      heardResume = heardResume || (!resumed && sent[heard].state.timeUs >= resumeUs);
+      track.Push(sent[heard].state);
+    }
+    const auto render = now - 100'000;
+    const auto view = track.At(render, 1.f / 60.f);
+    const double drawnSpeed = (view.position.x - lastX) * 60.0;
+    if (heardResume) {
+      resumed = true;
+      result.movingAtResume = std::abs(lastVelocity); // the frame before
+    }
+    if (haveLast) {
+      const double change = std::abs(drawnSpeed - lastSpeed);
+      if (change > 1.5) {
+        ++result.jumps;
+        settleFrom = now + 200'000;
+      } else {
+        result.worst = std::max(result.worst, change);
+      }
+      result.slowest = std::min(result.slowest, drawnSpeed);
+    }
+    if (resumed && !settleFrom)
+      settleFrom = now + 200'000;
+    if (settleFrom && now >= settleFrom)
+      result.offAfter = std::max<double>(
+          result.offAfter, std::abs(view.position.x - track.ReferenceAt(render).position.x));
+    if (!frozen)
+      result.behind = std::max<double>(
+          result.behind, speed * static_cast<double>(render - 1'000'000) / 1e6 - view.position.x);
+    lastSpeed = haveLast ? drawnSpeed : 0.0;
+    lastX = view.position.x;
+    lastVelocity = view.velocity.x;
+    haveLast = true;
+  }
+  return result;
+}
+} // namespace
+
+TEST_CASE("a car unheard for a while or its driver frozen: eased while it can be, then put there") {
+  // Lost states at 25 m/s: the guess carries on, then eases down (it
+  // cannot tell a loss from a stop); the states back, the copy catches up
+  // at kCorrectAccel, or is put there past kSnapM (the stream goes on: no
+  // new stream within its guess).
+  for (const float lossS : {1.f, 1.5f, 2.f}) {
+    CAPTURE(lossS);
+    const auto lost = Interrupt(25.f, lossS, false);
+    MESSAGE("25 m/s, " << lossS << " s of states lost: " << lost.jumps
+                       << " frames put there, speed change a frame otherwise " << lost.worst
+                       << ", down to " << lost.slowest << " m/s, " << lost.behind
+                       << " m behind the car at most, then " << lost.offAfter << " m off");
+    CHECK(lost.slowest > 0.0); // never backwards
+    CHECK(lost.worst < 0.5);
+    if (lossS <= 1.5f)
+      CHECK(lost.jumps == 0); // eased
+    else
+      CHECK(lost.jumps <= 2); // put there once (two frames' speed changes)
+    CHECK(lost.offAfter < sync::VehicleTrack::kSnapM);
+  }
+  // The driver's game frozen at 14 m/s: within the guess (587 ms) eased; a
+  // freeze longer than the guess lasts (3 s) is a new stream: the copy has
+  // eased down to a stand, then is put on it (never driving on alone).
+  const auto shortFreeze = Interrupt(14.f, 0.587f, true);
+  const auto longFreeze = Interrupt(14.f, 3.f, true);
+  MESSAGE("14 m/s, a 587 ms freeze: "
+          << shortFreeze.jumps << " frames put there, speed change " << shortFreeze.worst
+          << ", down to " << shortFreeze.slowest << " m/s; a 3 s freeze: " << longFreeze.jumps
+          << " frames put there, standing at " << longFreeze.movingAtResume
+          << " m/s as it resumed, then " << longFreeze.offAfter << " m off");
+  CHECK(shortFreeze.jumps == 0);
+  CHECK(shortFreeze.worst < 0.5);
+  CHECK(shortFreeze.slowest > 0.0);
+  CHECK(longFreeze.movingAtResume < 0.01);
+  CHECK(longFreeze.jumps <= 2);
+  CHECK(longFreeze.worst < 0.5);
+  CHECK(longFreeze.offAfter < 0.05);
 }
 
 TEST_CASE("a jump of the car is drawn as a jump; a freeze of its driver is eased") {

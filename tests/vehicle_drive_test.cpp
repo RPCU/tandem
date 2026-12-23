@@ -280,13 +280,13 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
     // The engine's step to this frame (Runtime::VehicleOf): a hitch's held,
     // less than its real time.
     const auto view = track.Draw(frameUs, frameUs - kDelayUs, static_cast<float>(worldStep));
-    const double since =
-        lastFrame ? std::min(worldStep, static_cast<double>(sync::VehicleTrack::kMaxFrameS)) : 0.0;
+    // Accelerations judged over the step the copy is given.
+    const double since = lastFrame ? worldStep : 0.0;
     double step = rng.In(12'500, 20'833);
     worldStep = step / 1e6;
     for (const auto &h : link.passengerHitches)
       if (frame < h.atUs && h.atUs <= frame + step) {
-        worldStep = ((h.atUs - frame) + h.worldUs) / 1e6;
+        worldStep = h.worldUs / 1e6; // one frame, the engine's step clamped
         step = (h.atUs - frame) + h.realUs;
       }
     frame += step;
