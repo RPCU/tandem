@@ -271,6 +271,16 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   spectating), loot's bag binding, markers, the bodies' donors. A field is
   only compared with the clock that set it (the metro's reattach time,
   `Transit.reds`, was sim time against `TandemSystem`'s).
+  A step between two moments (a velocity, a frame's move) is never a
+  difference of `Now()` or `WorldNow()`: they are floats, and at 74 000 s
+  of a save's world time a float steps by 1/128 s (1/64 past 131 072 s),
+  so a frame at 30 fps read 0.031 or 0.039 s in turn and a car copy's
+  velocity came out 12 % off every other frame (2026-12-23). The exact
+  clocks: `TandemClock.WorldSeconds` and `RealSeconds` (doubles, from
+  `EngineTime.ToDouble`), a step `TandemClock.Between(then, now)`, and
+  `TandemSystem.FrameSeconds()` / `RealFrameSeconds()`, the steps since the
+  last tick, read once as it starts. MoveBody (`TandemMoved.atExact`) and
+  the ride watch take their steps from them.
 - **A world that stands still** (`System.reds` `WatchStill`, core's
   `sessionrules::StillFor` and `StillNews`; 2026-12-22, not run in game):
   in a session, our tick running (40 a second) while the world's time does
