@@ -328,6 +328,7 @@ found through this table, each number once.
 | 13.448 | A holstered arms item's Quality (`Items.HolsteredFists`, `Gen_Misc`, `RightArm`) is forced at each draw from the drawn arms' (`ForceQualityAndDuplicateStatsShard`, `StatsSystem.ForceModifier`): no added or saved modifier moves it (seven saved +1 piled on it on the trip home, hostworld-leave) | `progression.md` |
 | 13.451 | The engine moves what it drives kinematically in PreBuckets (group 3: `vehicleMoveSystem/Update`, `TransformAnimator/OnTick`; the group registrar 4259268103, the systems registered in groups 3 and 11 on 2.50 and 2.51), before the buckets place what rides it; our script tick moves a copy in PostBuckets, after V is placed in it | `vehicles.md` |
 | 13.452 | A frame's undilated step: `FrameInfo.details->deltaTime` in PreBuckets equals the world's step in normal time, the real time in slow motion (`timeDilation` beside it), 66 ms in a freeze as the world's | `time.md` |
+| 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
 
 ## Top traps (one line each)
 
