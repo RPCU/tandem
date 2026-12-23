@@ -260,14 +260,14 @@ void Say(const Window &w, const char *when) {
       "ride camera: {} frames ({} skipped), frame {:.1f} ms mean, {:.1f} max; dashboard {:.2f} px "
       "rms, {:.2f} max, frames over 0.5/1/2/4 px {}/{}/{}/{}, longest run over 1 px {}; camera in "
       "the car {:.2f} mm rms, {:.2f} max, its turn {:.2f} px rms; car step change {:.2f} mm rms, "
-      "{:.2f} max; fov {:.1f}; per drawn frame ({} drawn): script ticks {} (frames with none {}, "
-      "with 2+ {}), PreBuckets runs {} ({}, {}), car moves by the script {} and early {} (frames "
-      "with none {}, with 2+ {}); early move {} ({})",
+      "{:.2f} max; fov {:.1f}; early move {} ({}); per drawn frame ({} drawn): script ticks {} "
+      "(frames with none {}, with 2+ {}), PreBuckets runs {} ({}, {}), car moves by the script {} "
+      "and early {} (frames with none {}, with 2+ {})",
       w.frames, w.skipped, w.dtSum / n * 1000.0, w.dtMax * 1000.0, std::sqrt(w.dashSq / n),
       w.dashMax, w.over05, w.over1, w.over2, w.over4, w.runMax, std::sqrt(w.moveSq / n), w.moveMax,
-      std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax, w.fov, w.drawn, w.ticks,
-      w.ticks0, w.ticks2, w.pre, w.pre0, w.pre2, w.scriptMoves, w.earlyMoves, w.moves0, w.moves2,
-      g_early.load() ? "on" : "off", when);
+      std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax, w.fov,
+      g_early.load() ? "on" : "off", when, w.drawn, w.ticks, w.ticks0, w.ticks2, w.pre, w.pre0,
+      w.pre2, w.scriptMoves, w.earlyMoves, w.moves0, w.moves2);
   log::Info("{}", line);
   std::scoped_lock lock(g_lock);
   g_cameraLine = line;
