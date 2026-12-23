@@ -485,7 +485,8 @@ def edit(shots, settings, total, clips, stand_ins, out):
          "-c:v", "libx264", "-preset", os.environ.get("SHOWCASE_PRESET", "slow"), "-crf", "16",
          "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", str(FPS),
          "-c:a", "flac", "-t", f"{total:.3f}", master])
-    for stream, name in ((1, "tandem-0.4.0-trailer.mp4"), (2, "tandem-0.4.0-trailer-nomusic.mp4")):
+    base = os.environ.get("SHOWCASE_NAME", "tandem-0.4.0-trailer")
+    for stream, name in ((1, base + ".mp4"), (2, base + "-nomusic.mp4")):
         measured = subprocess.run(
             ["ffmpeg", "-hide_banner", "-nostats", "-i", master, "-map", f"0:{stream}",
              "-af", "loudnorm=I=-14:TP=-1:LRA=11:print_format=json", "-f", "null", "-"],
