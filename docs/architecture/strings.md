@@ -117,9 +117,9 @@ or a choice's `LocKey`), message by message.
 
 ## Open problems
 
-- **French for other players**: "(e)" where the agreement follows the
-  other V; the puppet's body is known (`Body`), so the gendered variant
-  could follow it (Codeware's `Text(key, female, male)` follows our own V).
+- **French for a player**: worded so that nothing agrees with them ("{1} est
+  de nouveau debout", "{1} a quitté le NCART"), never "(e)": a V's body is
+  known (`Body`), the person playing it is not.
 - More languages: one package each, the lint keeps them complete.
 - Not yet checked in game: that Codeware's merge reaches the main menu
   (else the English fallback shows there in every language), and the French
@@ -453,7 +453,7 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Story-NotRestored` | Co-op: your story could not be restored exactly. Load your last save | Coop : votre histoire n'a pas pu être restaurée à l'identique. Chargez votre dernière sauvegarde | Story.reds, Text.reds |
 | `Story-SceneStarted` | {1} started a scene | {1} a lancé une scène | Story.reds, Text.reds |
-| `Story-Busy` | {1} is busy | {1} est occupé(e) | Story.reds |
+| `Story-Busy` | {1} is busy | {1} n'est pas disponible | Story.reds |
 | `Story-Join` | Join {1} | Rejoindre {1} | Story.reds |
 
 ### Scene replay
@@ -495,11 +495,11 @@ in either: `TandemText.Said`, above.
 | `Revive-Out` | You are out. You will get up beside {1} | Vous êtes hors combat. Vous vous relèverez près de {1} | Revive.reds, Text.reds |
 | `Revive-AllDown` | Everyone is down | Tout le monde est à terre | Revive.reds, Text.reds |
 | `Revive-WaitHost` | Everyone is down. Waiting for {1} to load the last checkpoint | Tout le monde est à terre. En attente du dernier point de contrôle de {1} | Revive.reds, Text.reds |
-| `Revive-RevivedBy` | {1} revived you | {1} vous a réanimé(e) | Revive.reds |
+| `Revive-RevivedBy` | {1} revived you | Vous revoilà sur pied, grâce à {1} | Revive.reds |
 | `Revive-BackBeside` | Back beside {1} | De retour près de {1} | Revive.reds |
 | `Revive-PlayerDown` | {1} is down | {1} est à terre | Revive.reds |
 | `Revive-PlayerOut` | {1} is out | {1} est hors combat | Revive.reds |
-| `Revive-PlayerUp` | {1} is back up | {1} s'est relevé(e) | Revive.reds |
+| `Revive-PlayerUp` | {1} is back up | {1} est de nouveau debout | Revive.reds |
 | `Revive-Prompt` | Revive | Réanimer | Revive.reds |
 | `Revive-Reviving` | Reviving {1} | Réanimation de {1} | Revive.reds |
 | `Revive-KeepHolding` | Hold to revive | Maintenez pour réanimer | Revive.reds |
@@ -512,8 +512,8 @@ in either: `TandemText.Said`, above.
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
-| `Transit-GotOffAt` | {1} got off the NCART at {2} | {1} est descendu(e) du NCART à {2} | Transit.reds |
-| `Transit-GotOff` | {1} got off the NCART | {1} est descendu(e) du NCART | Transit.reds |
+| `Transit-GotOffAt` | {1} got off the NCART at {2} | {1} a quitté le NCART à {2} | Transit.reds |
+| `Transit-GotOff` | {1} got off the NCART | {1} a quitté le NCART | Transit.reds |
 | `Transit-RidingToward` | {1} is riding the NCART toward {2} | {1} prend le NCART vers {2} | Transit.reds |
 | `Transit-Riding` | {1} is riding the NCART | {1} prend le NCART | Transit.reds |
 | `Transit-Skipping` | {1} is skipping the NCART ride | {1} passe le trajet en NCART | Transit.reds |
@@ -532,11 +532,11 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Travel-OnTheWay` | {1} is on the way | {1} arrive | Travel.reds |
 | `Travel-Stays` | {1} stays where they are | {1} reste sur place | Travel.reds |
-| `Travel-FastTravelledTo` | {1} fast travelled to {2} | {1} s'est déplacé(e) rapidement vers {2} | Text.reds, Travel.reds |
+| `Travel-FastTravelledTo` | {1} fast travelled to {2} | {1} a fait un voyage rapide vers {2} | Text.reds, Travel.reds |
 | `Travel-FastTravelled` | {1} fast travelled | {1} a utilisé le voyage rapide | Text.reds, Travel.reds |
 | `Travel-Labelled` | {1}: {2} | {1} : {2} | Text.reds, Travel.reds |
 | `Travel-Scene` | {1} is starting a scene | {1} lance une scène | Text.reds, Travel.reds |
-| `Travel-Taken` | {1} was taken somewhere else | {1} a été emmené(e) ailleurs | Text.reds, Travel.reds |
+| `Travel-Taken` | {1} was taken somewhere else | On a emmené {1} ailleurs | Text.reds, Travel.reds |
 | `Travel-Asks` | {1} asks you to join them | {1} vous demande de le rejoindre | Text.reds, Travel.reds |
 | `Travel-Join` | Join {1} | Rejoindre {1} | Travel.reds |
 | `Activities-WaitingAll` | Waiting for the others to agree... | En attente de l'accord des autres... | Activities.reds |
