@@ -1488,15 +1488,22 @@ public class TandemSystem extends ScriptableSystem {
   // (Presence.reds: the others see "In a menu"). A popup that leaves the game
   // running (a hint in a corner) is not one.
   public static func PopupPauses(game: GameInstance) -> Bool {
+    return StrLen(TandemSystem.PopupPausedBy(game)) > 0;
+  }
+
+  // (PopupPauses, the log) which of the two says such a popup is up: its
+  // stop ("the popup's stop", the dilation) or the blackboard ("the popup's
+  // blackboard", Popup_IsShown with pauseGame); "" when neither.
+  public static func PopupPausedBy(game: GameInstance) -> String {
     if GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup") {
-      return true;
+      return "the popup's stop (UI_TutorialPopup)";
     }
     let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
     if !IsDefined(ui) || !ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown) {
-      return false;
+      return "";
     }
     let settings = FromVariant<PopupSettings>(ui.GetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings));
-    return settings.pauseGame;
+    return settings.pauseGame ? "the popup's blackboard (Popup_IsShown, pauseGame)" : "";
   }
 
   // The game's time system paused, or its time slowed to nothing.
