@@ -37,9 +37,9 @@ struct TandemCoopRules : Red::IScriptable {
                                                 .fromMenu = fromMenu,
                                                 .hostKey = hostKey,
                                                 .lastV = lastV,
-                                                .saves = saves,
                                                 .waiting = waiting,
-                                                .done = done}))
+                                                .done = done,
+                                                .saves = saves}))
       out.PushBack(static_cast<std::int32_t>(action));
     return out;
   }
