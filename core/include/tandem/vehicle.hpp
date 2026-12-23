@@ -2,14 +2,20 @@
 
 // A remote driver's car: its recent states, and where to draw the copy now.
 // Drawn in the past by the driver's own delay (the same as their body, so
-// the driver stays in the seat), on a cubic through the two states around
-// that moment and their velocities; its orientation on a cubic too, through
-// the two states and the slopes their neighbours give (the turning speed
-// runs on through each state instead of stepping there); short gaps are
-// extrapolated along the velocity and turning on as it turned (500 ms, as
-// docs/architecture/smoothing.md says for vehicles), then the car holds; a
-// correction after a gap settles with the velocity and turning the copy
-// had, its pace changing smoothly (Settle): no jump, no step of its speed.
+// the driver stays in the seat). The states give a reference: a cubic
+// through the two states around that moment and their velocities, its
+// orientation on a cubic too (the slopes their neighbours give: the turning
+// speed runs on through each state); past the newest state, on along its
+// velocity and turning for as long as a normal gap between states lasts,
+// then easing down (kEaseAccel), never running on at full speed. The copy
+// drawn follows the reference, its position and velocity continuous from
+// frame to frame: what the states say the car did (their velocities' own
+// change: a car braking, turning, stopping at a wall) it does at once; any
+// other change of the reference (a guess left for the states, a hitch of
+// the driver's game that froze its car while the clock ran, a hitch of our
+// own) it takes out at kCorrectAccel at most, along the motion, never
+// backwards while the car moves. Metres apart (kSnapM): put there.
+// docs/architecture/vehicles.md, "VehicleTrack".
 //
 // And whose wheel it is (docs/architecture/garage.md): who may drive a
 // partner's car.
@@ -61,21 +67,43 @@ private:
 
 class VehicleTrack {
 public:
+  // (as before 0.4.1, SetAsBefore) On along the velocity this long, then
+  // held; a correction faded, a bigger one than kMaxBlendM a snap.
   static constexpr std::uint64_t kExtrapolateUs = 500'000;
-  static constexpr std::size_t kMaxSamples = 32;
-  static constexpr float kMaxBlendM = 5.f;  // a bigger correction is a snap
+  static constexpr float kMaxBlendM = 5.f;
   static constexpr float kBlendSpeed = 6.f; // m/s at most
-  // A correction settles with its own velocity, carried on from the moment
-  // it began (the copy's speed never steps), speeding up and slowing down
-  // by kSettleAccel at most, toward kSettleSeconds' pace: the exponential
-  // fade it replaces moved at up to kBlendSpeed from its first frame, a
-  // 6 m/s step in one frame (a passenger's jolt: 389 m/s2, ride pass 2,
-  // 2026-12-23).
-  static constexpr float kSettleAccel = 15.f; // m/s2
+  static constexpr std::size_t kMaxSamples = 32;
+  // Past the newest state: on at its speed for kCarryGaps times the usual
+  // gap between states (kFirstGapS until one is measured), then slowing at
+  // kEaseAccel (m/s2) until it stands.
+  static constexpr float kCarryGaps = 1.5f;
+  static constexpr float kFirstGapS = 0.033f;
+  static constexpr float kEaseAccel = 8.f;
+  // The copy's acceleration beyond what the states' velocities show, at
+  // most (m/s2, under 1 g: a passenger's camera rides in it), its correction
+  // toward the reference kCorrectSpeed fast at most and over about
+  // kSettleSeconds; its orientation's the same (rad/s2, rad/s), plus
+  // kTurnPerAccel rad/s2 a m/s2 the states' velocities change by (a crash
+  // spins). A copy kSnapM or kTurnSnapRad off is put on the reference.
+  // The fade it replaces moved at 6 m/s from its first frame, and a hitch
+  // of the driver's game ran the copy 6.4 m on and snapped it back in one
+  // frame (ride passes, 2026-12-23; tests/vehicle_drive_test.cpp).
+  static constexpr float kCorrectAccel = 8.f;
+  static constexpr float kCorrectSpeed = 10.f;
   static constexpr float kSettleSeconds = 0.25f;
-  // The same for its orientation (rad/s, rad/s2).
   static constexpr float kTurnSettleRate = 1.f;
   static constexpr float kTurnSettleAccel = 4.f;
+  static constexpr float kTurnPerAccel = 0.2f;
+  // A change the states show faster than this (m/s2: a wall, a crash) is
+  // taken at once even from a guess the copy was on.
+  static constexpr float kImpactAccel = 30.f;
+  static constexpr float kSnapM = 20.f;
+  static constexpr float kTurnSnapRad = 1.f;
+  // A frame longer than kMaxFrameS moves the copy that far only (our own
+  // game's hitch: its world, clamped, moved no more), the rest corrected;
+  // one longer than kResetS (not drawn meanwhile) starts on the reference.
+  static constexpr float kMaxFrameS = 0.1f;
+  static constexpr float kResetS = 1.f;
   // Longer between two states, or a bigger turn (a teleport, a crash's
   // spin): their orientation is slerped, not on the cubic.
   static constexpr float kCubicSpanS = 0.3f;
@@ -83,7 +111,7 @@ public:
 
   void Push(const proto::VehicleState &state);
   // Where the car is drawn at `renderUs` (host clock, the body's delay
-  // applied). Called once a frame: it fades corrections as time goes.
+  // applied). Called once a frame: the copy moves on from the last one.
   VehicleView At(std::uint64_t renderUs);
   // The same, the moment smoothed (RenderClock): `targetUs` on the host
   // clock, `localUs` our own clock now.
@@ -92,22 +120,39 @@ public:
   }
   bool Empty() const { return m_samples.empty(); }
   // (tests) Drawn as before 0.4.1: the orientation slerped between the two
-  // states, a correction faded exponentially (Fade): a drive measured both
-  // ways (tests/vehicle_drive_test.cpp).
+  // states, on at full speed 500 ms past the newest, a correction faded
+  // exponentially (Fade): a drive measured both ways
+  // (tests/vehicle_drive_test.cpp).
   void SetAsBefore(bool on) { m_asBefore = on; }
 
+  // What the states say at a moment, before the copy follows it.
+  struct Reference {
+    proto::Vec3 position;
+    proto::Vec3 velocity;
+    proto::Quat orientation;
+    float accel{};  // m/s2 the states' own velocities change by
+    float change{}; // m/s they change by over its span
+    bool extrapolated{};
+    std::uint32_t fromSeq{}; // extrapolated: from this state
+  };
+  Reference ReferenceAt(std::uint64_t renderUs) const;
+
 private:
+  VehicleView AtBefore(std::uint64_t renderUs);
+
   std::deque<proto::VehicleState> m_samples;
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
+  float m_gapS{kFirstGapS}; // the usual gap between states
   std::uint64_t m_lastRenderUs{};
+  // The copy as drawn last, and the reference it followed.
+  bool m_haveDrawn{};
+  proto::Vec3 m_drawnPosition{}, m_drawnVelocity{}, m_drawnSpin{};
+  proto::Quat m_drawnOrientation{0.f, 0.f, 0.f, 1.f};
+  Reference m_reference;
+  proto::Vec3 m_referenceSpin{};
+  // (as before) a correction's offset; the guess left.
   proto::Vec3 m_offset{};
-  proto::Vec3 m_offsetVelocity{};
-  // The guess's turning (rad/s, world axes), and the orientation's own
-  // correction as a rotation vector, with its rate.
-  proto::Vec3 m_guessSpin{};
-  proto::Vec3 m_turnOffset{};
-  proto::Vec3 m_turnRate{};
   std::optional<proto::VehicleState> m_guess;
   RenderClock m_clock;
   bool m_asBefore{};
