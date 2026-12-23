@@ -342,12 +342,14 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
       // through the wall). A change no state showed (a frozen driver's
       // chord) is owed back as the reference returns: none is taken. A
       // frame our world moved less than (a hitch of ours) owes nothing: what
-      // it held back goes to the correction, at kCorrectAccel (owed on top
-      // of it, the copy passed 1.25 g after the passenger's hitch).
+      // it held back goes to the correction, at kCorrectAccel; so does a
+      // rest under kOwedMs (the cubic's own pace past the states' mean: paid
+      // in a lump on top of the correction, the weave's copy passed 1.25 g).
       const auto owed =
           Plus(Minus(ref.velocity, m_reference.velocity), sameKind ? m_owed : proto::Vec3{});
       const auto at = Capped(owed, shown);
-      m_owed = dt - moved > 0.002f ? proto::Vec3{} : Minus(owed, at);
+      const auto rest = Minus(owed, at);
+      m_owed = dt - moved > 0.002f || Length(rest) < kOwedMs ? proto::Vec3{} : rest;
       auto wanted =
           Wanted(Minus(m_drawnPosition, m_reference.position), kCorrectSpeed, kCorrectAccel);
       // Never backwards while the car moves (a stopped one: slowly).

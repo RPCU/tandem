@@ -97,6 +97,10 @@ public:
   // A change the states show faster than this (m/s2: a wall, a crash) is
   // taken at once even from a guess the copy was on.
   static constexpr float kImpactAccel = 30.f;
+  // The states' change of velocity their pace held back in a frame is owed
+  // (taken in the frames after) from this much (m/s); less goes to the
+  // correction.
+  static constexpr float kOwedMs = 0.5f;
   static constexpr float kSnapM = 20.f;
   static constexpr float kTurnSnapRad = 1.f;
   // A frame longer than kMaxFrameS moves the copy that far only (our own
