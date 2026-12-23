@@ -49,6 +49,10 @@ public class TandemNpcKnown {
   // slower part last ran (0: never; ShareSlow, npcs::SliceUrgent).
   public let listed: Bool;
   public let slicedAt: Float;
+  // When it was last scaled (Scaling.Own; 0: not yet, or a new body), and
+  // whether its animation was sampled once (npcs::ScaleDue, SampleDue).
+  public let scaledAt: Float;
+  public let sampled: Bool;
   // The vehicle carrying our V it was seen seated in, and the seat, as
   // sent (NpcSeat): Panam at the wheel of the quest car we ride in.
   public let seatVehicle: EntityID;
@@ -334,6 +338,13 @@ public class TandemNpcs {
   private let m_slicePassAt: Float;
   private let m_roundFresh: Int32;
   private let m_roundUrgent: Int32;
+  // NPCs scaled, sampled and read whole in this tick, by the round or a
+  // slice (the slow tick's line: perf.hpp TickNote), and the slices'
+  // passes (each NPC's turn: npcs::ScaleDue, SampleDue).
+  private let m_tickScaled: Int32;
+  private let m_tickSampled: Int32;
+  private let m_tickFull: Int32;
+  private let m_slicePasses: Int32;
   // (test: npc seats off) proxies are not seated in shared vehicles.
   private let m_noStreetSeats: Bool;
   // When our V was last seen mounted (FollowSeat waits 5 s after it).
@@ -573,6 +584,9 @@ public class TandemNpcs {
   public func Tick(now: Float, you: Uint32) -> Void {
     this.m_you = you;
     this.m_now = now;
+    this.m_tickScaled = 0;
+    this.m_tickSampled = 0;
+    this.m_tickFull = 0;
     this.m_levels.Tick(now);
     // Who runs which NPC first (regions): a hand-over moves an NPC between
     // the two lists below.
@@ -600,6 +614,10 @@ public class TandemNpcs {
       this.SharePart(48);
       this.Slice(false);
     }
+    // Scaled, sampled and read whole in this tick (perf.hpp TickNote).
+    TandemNative.PerfNote(4, this.m_tickScaled);
+    TandemNative.PerfNote(5, this.m_tickSampled);
+    TandemNative.PerfNote(10, this.m_tickFull);
     // The proxies' side: the NPCs the players linked with us run.
     TandemNative.PerfMark(28);
     this.Follow(now);
@@ -1808,10 +1826,6 @@ public class TandemNpcs {
     ArrayClear(this.m_awareLevels);
     // On the NCART none are listed: the ones known go (NpcGone, out of range).
     let riding = this.OnMetro();
-    let sampling = this.m_anims.Due(this.m_now);
-    // Enemy scaling, twice a second, in a session only (not the recorder's).
-    let scaling = this.m_you != 0u && this.m_scaling.Due(this.m_now);
-    this.NoteRound(sampling, scaling);
     this.SharePart(36);
     let around = this.Around(player, this.OtherVs(watched));
     this.SharePart(27);
@@ -1867,7 +1881,7 @@ public class TandemNpcs {
       if (listed & 2) != 0 {
         known.listed = true;
         this.SharePart(38);
-        this.ShareListed(npc, known, player, watched, vs, pools, sampling, scaling, carrier);
+        this.ShareListed(npc, known, player, watched, vs, pools, carrier);
         this.SharePart(27);
       }
       this.m_focus.Note(npc, ours, this.m_you);
@@ -2121,13 +2135,6 @@ public class TandemNpcs {
     }
   }
 
-  // What the round does besides its every-round work, for the slow tick's
-  // line (perf.hpp TickNote: 4 scaled, 5 sampled: 1 the 4 Hz sample, 2 the
-  // 2 s full read).
-  private func NoteRound(sampling: Bool, scaling: Bool) -> Void {
-    TandemNative.PerfNote(4, scaling ? 1 : 0);
-    TandemNative.PerfNote(5, !sampling ? 0 : this.m_anims.SlowRound() ? 2 : 1);
-  }
 
   private func RefreshUnlisted(here: Vector4, found: array<ref<NPCPuppet>>, others: array<Vector4>) -> Void {
     let system = TandemSystem.Of(this.m_game);
@@ -2328,14 +2335,15 @@ public class TandemNpcs {
 
   // One we run, in this round's states (room left): its place, what it has
   // detected (its awareness, the near list, its sight for its shots), its
-  // animations and scaling;
-  // the rest (ShareSlow) in its slice, or now when it cannot wait
-  // (npcs::SliceUrgent; every round in the recorder's share, outside a
-  // session). The perf marks (perf.hpp): 49 senses, 54 anims.
+  // animation while it settles after an event; the rest (ShareSlow: its
+  // animation sample and scaling on its turn among them) in its slice, or
+  // now when it cannot wait (npcs::SliceUrgent; every round in the
+  // recorder's share, outside a session). The perf marks (perf.hpp): 49
+  // senses, 54 anims.
   // script logic: what the game says gathered and handed on (states, the
   // near list, a change logged); the rules are core's (WakeDue, NearAny,
   // SliceUrgent).
-  private func ShareListed(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>, watched: array<ref<GameObject>>, vs: array<Vector4>, pools: ref<StatPoolsSystem>, sampling: Bool, scaling: Bool, carrier: ref<VehicleObject>) -> Void {
+  private func ShareListed(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>, watched: array<ref<GameObject>>, vs: array<Vector4>, pools: ref<StatPoolsSystem>, carrier: ref<VehicleObject>) -> Void {
     // Taken over a moment ago: did its brain come back?
     if TandemNpcRules.WakeDue(known.wokeAt, this.m_now) {
       known.wokeAt = 0.0;
@@ -2350,6 +2358,7 @@ public class TandemNpcs {
     this.SharePart(49);
     let mask = this.Detected(npc, watched);
     this.SharePart(38);
+    let detectedBefore = known.detects;
     ArrayPush(this.m_shareDetected, mask);
     // One in a workspot (a bench, a stall) is placed by it on both games
     // (NpcAnims.reds): it stays in the 10 Hz list only.
@@ -2374,33 +2383,47 @@ public class TandemNpcs {
     // and two slices may be that far apart.
     TandemShots.Look(npc, watched, this.m_you);
     this.SharePart(38);
-    if sampling {
-      this.SharePart(54);
-      this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle));
-      this.SharePart(38);
-    }
     let fresh = !(known.slicedAt > 0.0);
     if this.m_you == 0u || TandemNpcRules.SliceUrgent(known.slicedAt, known.lastHitAt, known.lastOwnHitAt, changed, this.m_roundFresh) {
       if fresh {
         this.m_roundFresh += 1;
       }
       this.m_roundUrgent += 1;
-      this.ShareSlow(npc, known, player, watched, pools, carrier, 38);
-    }
-    // Tougher for each extra player near it, said to all (Scaling.reds),
-    // after its level (Levels.Host, in ShareSlow) as before the slices.
-    if scaling {
-      this.m_scaling.Own(npc, known.npc, watched, this.m_you, known.lastHitBy, known.lastHitAt, known.lastOwnHitAt, this.m_now);
+      this.ShareSlow(npc, known, player, watched, pools, carrier, detectedBefore, 38);
+    } else if this.m_anims.Settling(known.npc) {
+      // Read on an animation event and not settled yet: every round until
+      // it is, not on its turn only (NpcAnims.Settling).
+      this.SampleAnim(npc, known, 1, 38);
     }
   }
 
+  // Its animation sample (`kind`: npcs::SampleKind, 1 the sample, 2 the
+  // full read), counted for the slow tick's line.
+  private func SampleAnim(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, kind: Int32, back: Int32) -> Void {
+    this.SharePart(54);
+    known.sampled = true;
+    this.m_tickSampled += 1;
+    this.m_tickFull += kind / 2;
+    this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle), kind == 2);
+    this.SharePart(back);
+  }
+
   // Its slower part (npcs.md, "The round in slices"): how far its senses
-  // trace the puppets, its attitudes, health, level, seat,
-  // poise, knock-out and look. `back`: the perf section it returns to (38
-  // in the round, 48 in a slice); its own marks: 49 senses, 50 health, 51
-  // levels, 52 attitudes, 53 look.
-  private func ShareSlow(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>, watched: array<ref<GameObject>>, pools: ref<StatPoolsSystem>, carrier: ref<VehicleObject>, back: Int32) -> Void {
+  // trace the puppets, its attitudes, health, level, scaling, seat, poise,
+  // knock-out and look, and its animation sample, these two on its turn of
+  // the passes (npcs::ScaleDue, SampleDue: an event never waits; in the
+  // recorder's share, of the rounds). `detectedBefore`: what it detected
+  // before this round (the round's call; a slice: as now). `back`: the perf
+  // section it returns to (38 in the round, 48 in a slice); its own marks:
+  // 49 senses, 50 health, 51 levels, 52 attitudes, 53 look, 54 anims.
+  private func ShareSlow(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>, watched: array<ref<GameObject>>, pools: ref<StatPoolsSystem>, carrier: ref<VehicleObject>, detectedBefore: Int32, back: Int32) -> Void {
     known.slicedAt = this.m_now;
+    let sliced = this.m_you != 0u;
+    let turn = sliced ? this.m_slicePasses : this.m_rounds;
+    let sample = TandemNpcRules.SampleDue(known.npc, turn, !known.sampled, this.m_anims.Settling(known.npc), sliced);
+    if sample != 0 {
+      this.SampleAnim(npc, known, sample, back);
+    }
     this.SharePart(49);
     this.KeepSight(npc, known, watched, player);
     this.SharePart(52);
@@ -2410,6 +2433,15 @@ public class TandemNpcs {
     // Scaled to the session's level, and its level told (Levels.reds).
     this.SharePart(51);
     this.m_levels.Host(known, npc, this.m_scaling.HealthFactor(known.npc, npc.GetEntityID()), this.m_now);
+    // Tougher for each extra player near it, said to all (Scaling.reds),
+    // after its level: on its turn, and at once when it is new to us or a
+    // new body, has just detected a V or gone into combat with one, or was
+    // hit since (a session's only: not the recorder's).
+    if TandemNpcRules.ScaleDue(sliced, known.npc, turn, known.scaledAt, known.lastHitAt, known.lastOwnHitAt, known.detects, detectedBefore, sliced) {
+      known.scaledAt = this.m_now;
+      this.m_tickScaled += 1;
+      this.m_scaling.Own(npc, known.npc, watched, this.m_you, known.lastHitBy, known.lastHitAt, known.lastOwnHitAt, this.m_now);
+    }
     this.SharePart(back);
     this.ShareSeat(known, npc, carrier);
     this.SharePart(50);
@@ -2440,6 +2472,7 @@ public class TandemNpcs {
       this.m_slice = this.m_known;
       this.m_sliceDone = 0;
       this.m_slicePassAt = this.m_now;
+      this.m_slicePasses += 1;
       passS = 0.0;
       total = ArraySize(this.m_slice);
     }
@@ -2463,7 +2496,7 @@ public class TandemNpcs {
         // Its id on another body since the round (DropReborn runs in the
         // round alone): not ours to speak for, nor to scale.
         if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() && npc.GetRecordID() == known.record {
-          this.ShareSlow(npc, known, player, watched, pools, carrier, 48);
+          this.ShareSlow(npc, known, player, watched, pools, carrier, known.detects, 48);
           done += 1;
         }
       }
@@ -5298,6 +5331,8 @@ public class TandemNpcs {
     TandemEntities.Delete(known.id);
     known.id = TandemEntities.Create(spec);
     known.pendingUntil = this.m_now + 3.0;
+    // Scaled again at once: our modifiers went with the old body.
+    known.scaledAt = 0.0;
     known.health = health / 100.0;
     // A new body: our level modifier and our senses' reach went with the old
     // one (as a proxy's Rebody): worked out again at the next round.

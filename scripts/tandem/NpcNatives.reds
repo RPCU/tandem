@@ -63,6 +63,13 @@ public native class TandemNpcRules extends IScriptable {
   public static native func SliceTakes(done: Int32, total: Int32, passS: Float, spentUs: Float, roundFrame: Bool) -> Bool
   public static native func SliceNewPass(done: Int32, total: Int32, passS: Float) -> Bool
   public static native func SliceUrgent(slicedAt: Float, lastHitAt: Float, lastOwnHitAt: Float, detectionChanged: Bool, fresh: Int32) -> Bool
+  // The share's work on each NPC's own turn, of the rounds or (`sliced`)
+  // of the slices' passes (npcs::kScaleRounds, kSampleRounds,
+  // kFullReadRounds; kScalePasses, kSamplePasses, kFullReadPasses): scaled
+  // now; the animation sample now (0 none, 1 the sample, 2 the full read).
+  // An event never waits.
+  public static native func ScaleDue(on: Bool, npc: Uint32, turn: Int32, scaledAt: Float, hitAt: Float, ownHitAt: Float, detected: Int32, detectedBefore: Int32, sliced: Bool) -> Bool
+  public static native func SampleDue(npc: Uint32, turn: Int32, first: Bool, settling: Bool, sliced: Bool) -> Int32
   public static native func HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool
   public static native func PoiseSay(poise: Float, sent: Float) -> Bool
   // Not listed: kept, or a corpse near our V (else gone).

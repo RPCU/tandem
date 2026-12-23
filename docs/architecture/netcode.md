@@ -318,11 +318,12 @@ levels`, `npc attitudes`, `npc look` and `npc anims` (the 4 Hz sample);
   section's time is summed per tick, its max a tick's. A test game
   (`test = on`) logs each tick of 50 ms or more (`kSlowTickUs`, at most one
   a second, at any log level): `perf: slow tick X ms, slowest section S Y
-ms; npc parts: …; admitted N of N tried, around N, attached N, known N, listed N, scaled N, sampled N, sliced N, urgent N; K slow tick(s) not
+ms; npc parts: …; admitted N of N tried, around N, attached N, known N, listed N, scaled N, sampled N (N whole), sliced N, urgent N; K slow tick(s) not
 logged before` (the counts `TandemNative.PerfNote` gave that tick, -1
-  none: no share round ran; `sampled` 1 for the 4 Hz animation sample, 2
-  for its 2 s full read; `sliced` the NPCs the slices took, `urgent` those
-  the round did at once); the
+  none: no share round ran; `scaled` and `sampled` the NPCs scaled and
+  sampled in that tick, in their slice or at once on an event,
+  `npcs::ScaleDue`, `SampleDue`; `sliced` the NPCs the slices took,
+  `urgent` those the round did at once); the
   movement controllers, the pose read and write hooks and the net thread's
   passes are timed where they run, and each log line written (`log write`:
   RED4ext's logger, which writes `red4ext/logs/tandem-*.log`, and our own

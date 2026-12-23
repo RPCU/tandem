@@ -134,6 +134,18 @@ struct TandemNpcRules : Red::IScriptable {
                           bool detectionChanged, std::int32_t fresh) {
     return npcs::SliceUrgent(slicedAt, lastHitAt, lastOwnHitAt, detectionChanged, fresh);
   }
+  // The share's work on each NPC's turn (npcs::ScaleDue, SampleDue).
+  static bool ScaleDue(bool on, std::uint32_t npc, std::int32_t turn, float scaledAt, float hitAt,
+                       float ownHitAt, std::int32_t detected, std::int32_t detectedBefore,
+                       bool sliced) {
+    return npcs::ScaleDue(on, npc, static_cast<std::uint32_t>(turn), scaledAt, hitAt, ownHitAt,
+                          detected, detectedBefore, sliced);
+  }
+  static std::int32_t SampleDue(std::uint32_t npc, std::int32_t turn, bool first, bool settling,
+                                bool sliced) {
+    return static_cast<std::int32_t>(
+        npcs::SampleDue(npc, static_cast<std::uint32_t>(turn), first, settling, sliced));
+  }
   static bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
     return npcs::HealthSay(health, sent, protect, sentProtect);
   }
@@ -373,6 +385,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(SliceTakes);
   RTTI_METHOD(SliceNewPass);
   RTTI_METHOD(SliceUrgent);
+  RTTI_METHOD(ScaleDue);
+  RTTI_METHOD(SampleDue);
   RTTI_METHOD(HealthSay);
   RTTI_METHOD(PoiseSay);
   RTTI_METHOD(Kept);
