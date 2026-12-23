@@ -6808,6 +6808,7 @@ int main(int argc, char **argv) {
                 echo.position.x += options.offset.x;
                 echo.position.y += options.offset.y;
                 echo.position.z += options.offset.z;
+                echo.timeUs = 0; // stamped as we send it, not with the driver's moment
                 endpoint->SendLocalVehicle(echo);
               }
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteVehicleRadio>) {
