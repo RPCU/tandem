@@ -1155,3 +1155,86 @@ TEST_CASE("a late joiner gets the host's NPCs where they are now, not the gone o
   CHECK(spawns[0].npc == 1);
   CHECK(spawns[0].position.x == 5.f);
 }
+
+TEST_CASE(
+    "a driver's game frozen while its car goes slowly: eased, never put (C++ review, 2026-12-23)") {
+  // The driver's game at 30 fps freezes `freeze` seconds at `speed`: its
+  // world moves one 66 ms step while its clock runs. The guess (on for 1.5
+  // gaps, then eased to a stand) runs further than the car went: the next
+  // state lies on the way the guess drew, short of its end. A new stream
+  // put the copy back (0.36 m at 2 m/s after 0.3 s, 4.67 m at 8 m/s after
+  // 1.2 s); on the way, it goes on and the copy eases back.
+  using Track = sync::VehicleTrack;
+  for (const float freeze : {0.2f, 0.3f, 0.5f, 0.8f, 1.2f, 1.5f})
+    for (const float speed : {1.f, 2.f, 3.f, 5.f, 8.f}) {
+      CAPTURE(freeze);
+      CAPTURE(speed);
+      Track track;
+      std::uint32_t seq = 0;
+      float x = 0.f, last = 0.f, worst = 0.f;
+      bool frozen = false, drawn = false;
+      int puts = 0, fresh = 0;
+      double next = 1e6;
+      for (double now = 1e6; now < 8e6; now += 16'667) {
+        while (next <= now) {
+          fresh += track.Push(At(++seq, static_cast<std::uint64_t>(next), x, speed)).restart ==
+                   Track::Restart::NewStream;
+          if (!frozen && next > 4e6) {
+            frozen = true;
+            next += freeze * 1e6;
+            x += speed * 0.066f;
+          } else {
+            next += 33'333;
+            x += speed * 0.033333f;
+          }
+        }
+        const auto view = track.Draw(static_cast<std::uint64_t>(now),
+                                     static_cast<std::uint64_t>(now - 100'000), 1.f / 60.f);
+        if (drawn && now > 3e6) {
+          worst = std::max(worst, std::abs(view.position.x - last - speed / 60.f));
+          puts += track.LastTrace().put != Track::Put::None;
+        }
+        last = view.position.x;
+        drawn = true;
+      }
+      CHECK(fresh == 0);
+      CHECK(puts == 0);
+      CHECK(worst < 0.2f); // 0.15 m at 14 m/s after 1.2 s; 0.4.0's 0.04 to 0.09
+    }
+}
+
+TEST_CASE("a car heard again off the way its guess drew is a new stream") {
+  using Track = sync::VehicleTrack;
+  const auto after = [](proto::VehicleState state) {
+    Track track;
+    track.Push(At(1, 1'000'000, 0.f, 4.f));
+    track.Push(At(2, 1'033'000, 0.13f, 4.f));
+    track.Push(At(3, 1'066'000, 0.26f, 4.f));
+    state.seq = 4;
+    state.timeUs = 1'866'000; // 0.8 s on: the guess ran 1.2 m on and stands
+    return track.Push(state).restart;
+  };
+  // Short of the guess's end, on its way: the car of a frozen game.
+  CHECK(after(At(0, 0, 0.6f)) == Track::Restart::None);
+  // As near the newest state, but beside the way (1 m to the side) or
+  // behind it (reversed 0.8 m): elsewhere.
+  auto beside = At(0, 0, 0.6f);
+  beside.position.y = 1.f;
+  CHECK(after(beside) == Track::Restart::NewStream);
+  CHECK(after(At(0, 0, -0.55f)) == Track::Restart::NewStream);
+  // Past the guess's end by more than the owed: elsewhere, as before.
+  CHECK(after(At(0, 0, 2.5f)) == Track::Restart::NewStream);
+  // A parked car driven half a metre on along its line: elsewhere.
+  Track parked;
+  parked.Push(At(1, 1'000'000, 0.f));
+  parked.Push(At(2, 1'033'000, 0.f));
+  CHECK(parked.Push(At(3, 3'000'000, 0.5f)).restart == Track::Restart::NewStream);
+}
+
+TEST_CASE("a state with a velocity no car has is dropped") {
+  sync::VehicleTrack track;
+  track.Push(At(1, 1'000'000, 0.f, 4.f));
+  track.Push(At(2, 1'033'000, 0.13f, 2.0e3f)); // 2 km/s
+  const auto view = track.Draw(1'040'000, 1'040'000, 1.f / 60.f);
+  CHECK(view.position.x < 0.2f);
+}

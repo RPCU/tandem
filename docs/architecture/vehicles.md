@@ -171,7 +171,10 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     usual gap) starts a new stream, the copy put on it at rest (a car parked and driven again
     elsewhere: no slide, no lurch; before its first state's moment the copy
     is on its path into it); a car heard again where it stood (its driver's
-    long frame at a wall) goes on settling, never put. Each start over (a
+    long frame at a wall), or on the way its guess drew short of its end
+    (within `kOnPathM`, `OnGuessedPath`: the driver's game froze while its
+    car went slowly, its world one step on), goes on settling, never put.
+    A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a
     stamp not past the newest, a new stream), put (first drawn, a frame
     over `kResetS`, before the first state, a jump, past `kSnapM`), moment
     taken at once (`RenderClock::kSnapUs`) and refused early move logs one
