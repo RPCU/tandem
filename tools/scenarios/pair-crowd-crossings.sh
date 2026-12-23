@@ -10,7 +10,10 @@
 # inside (default 180), CROSSINGS round trips (default 6).
 # To look at: the partner's own traffic leaves kabuki-market and does not
 # come back while it is there; nothing pops in or out in front of it.
-ensure host
+# (Not recorded: it measures the frame.)
+ensure host run_record=off
+# shellcheck disable=SC2034 # (read by partner_join)
+PARTNER_KEYS=run_record=off
 at kabuki-market
 # The partner arrives beside our V there (its own teleport right after the
 # arrival never settled: 2026-11-29); its log read from its join on.
