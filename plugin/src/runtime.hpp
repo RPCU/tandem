@@ -517,10 +517,13 @@ public:
   // deltaTime): the copy moves no more than that (0, a world paused: it
   // stays; sync::VehicleTrack::At). Only the frame's first call advances
   // the track, so only its value counts; a later caller's is ignored (a 0
-  // there freezes nothing). Unknown: kMaxFrameS.
+  // there freezes nothing). Not given (below 0): the step the script's
+  // tick noted this frame (NoteWorldStep), else kMaxFrameS.
   static constexpr std::uint64_t kVehicleViewReuseUs = 1'000;
-  sync::VehicleView VehicleOf(proto::PlayerId player,
-                              float worldStepS = sync::VehicleTrack::kMaxFrameS);
+  sync::VehicleView VehicleOf(proto::PlayerId player, float worldStepS = -1.f);
+  // Our world's step this frame, from the script's tick (System.reds
+  // TickOnce): the first note of an engine frame holds for it.
+  void NoteWorldStep(float seconds);
   // Our V's ride (scripts/tandem/Transit.reds), game -> net (newest only);
   // the others' rides, net -> game (latest + count; kind None: none).
   void SubmitLocalTransit(const proto::Transit &transit);
@@ -1175,6 +1178,9 @@ private:
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
   std::atomic<std::uint64_t> m_engineFrameId{0}; // every engine frame, never reset
+  // NoteWorldStep: in which engine frame (0: none), and the step.
+  std::atomic<std::uint64_t> m_worldStepFrame{0};
+  std::atomic<float> m_worldStep{0.f};
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign
   std::atomic<std::uint64_t> m_skipSignUs{0};    // NoteSkipSign

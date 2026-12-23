@@ -602,6 +602,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteSeatOwner(player: Uint32) -> Uint32
   public static native func RemoteVehiclePosition(player: Uint32) -> Vector4
   public static native func RemoteVehicleOrientation(player: Uint32) -> Quaternion
+  // Our world's step this frame (System.reds TickOnce): the car copies move
+  // no more than it (Runtime::VehicleOf).
+  public static native func NoteWorldStep(seconds: Float) -> Void
   // Rides (Transit.reds): kind 0 none, 1 metro, 2 ride, 3 scene, 4 along; flags 1
   // skipping, 2 seats for partners; stations are ENcartStations (0 unknown).
   public static native func SendTransit(kind: Int32, flags: Int32, at: Int32, next: Int32, vehicle: EntityID, seat: CName, carrier: Uint32)

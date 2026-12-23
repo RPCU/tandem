@@ -29,6 +29,7 @@
 #include "tandem/takedowns.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -1021,6 +1022,10 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float worldStepS) {
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
+  if (worldStepS < 0.f)
+    worldStepS = frame != 0 && m_worldStepFrame.load(std::memory_order_relaxed) == frame
+                     ? m_worldStep.load(std::memory_order_relaxed)
+                     : sync::VehicleTrack::kMaxFrameS;
   drawn.frame = frame;
   drawn.localUs = localUs;
   drawn.view = m_vehicleSmoothing.load(std::memory_order_relaxed)
@@ -1150,6 +1155,16 @@ bool Runtime::SkipHeld(std::uint64_t now) const { return observer::SkipHeld(Skip
 bool Runtime::HeldNotStalled(std::uint64_t now) const {
   return observer::HeldNotStalled(m_lastEngineFrameUs.load(std::memory_order_relaxed),
                                   LoadingShown(now) || SkipHeld(now), now);
+}
+
+void Runtime::NoteWorldStep(float seconds) {
+  const auto frame = EngineFrameId();
+  if (frame == 0 || !std::isfinite(seconds) ||
+      m_worldStepFrame.load(std::memory_order_relaxed) == frame)
+    return;
+  m_worldStep.store(std::clamp(seconds, 0.f, sync::VehicleTrack::kMaxFrameS),
+                    std::memory_order_relaxed);
+  m_worldStepFrame.store(frame, std::memory_order_relaxed);
 }
 
 void Runtime::NoteEngineFrame() {

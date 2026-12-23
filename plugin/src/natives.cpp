@@ -1164,6 +1164,10 @@ struct TandemNative : Red::IScriptable {
     return {q.i, q.j, q.k, q.r};
   }
 
+  // Our world's step this frame, from the script's tick: what the car copies
+  // the natives above draw may move (Runtime::VehicleOf).
+  static void NoteWorldStep(float seconds) { Runtime::Get().NoteWorldStep(seconds); }
+
   // Our V's ride (scripts/tandem/Transit.reds): proto::TransitKind (0 none,
   // 1 metro, 2 ride, 3 scene), proto::kTransit* flags, the metro's station
   // and next station (ENcartStations), the vehicle, the seat.
@@ -2898,6 +2902,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteSeatOwner);
   RTTI_METHOD(RemoteVehiclePosition);
   RTTI_METHOD(RemoteVehicleOrientation);
+  RTTI_METHOD(NoteWorldStep);
   RTTI_METHOD(SendTransit);
   RTTI_METHOD(RemoteTransitChanges);
   RTTI_METHOD(RemoteTransitKind);
