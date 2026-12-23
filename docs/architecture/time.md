@@ -125,10 +125,18 @@ on its remote view|V at X Y Z`.
   everyone, `activities.md`) and the breach's dive (`NetworkBreach`: a
   listener waits for its end, `research/coop-time.md` §8 question 6). The
   host in a menu stays in the world and can be hurt; the others see it
-  "In a menu" in the party HUD (`Tandem-Party-Menu`) and busy, idling.
+  "In a menu" in the party HUD (`Tandem-Party-Menu`) and busy, idling. A
+  tutorial popup that stops the game (its settings' `pauseGame`, on the
+  game's `UIGameData` blackboard with `Popup_IsShown`, or its stop
+  `UI_TutorialPopup` on: `TandemSystem.PopupPauses`) counts as a menu for
+  that sign (presence bit `kPresenceMenu`, `Presence.reds`), on a guest
+  (its world stopped) and on the host (its world running on, the stop
+  unset as the other menus'); 0.4.0 said none (scenario `time-popup`, not
+  run in game).
   Tests: `tools/game.sh cmd time menu NAME SECONDS` (`wheel`, `hub`, `map`,
   `stash`, `tutorial`, `breach`: the menu's own slow motion set as the game
-  sets it, without the menu; the world speed logged a second in); scenario
+  sets it, without the menu; `popup`: a stopping tutorial popup up on the
+  blackboard, without its stop; the world speed logged a second in); scenario
   `time-menus` (each menu at full speed with the mock player in, and the
   host's clock as the mock player hears it at 8 game seconds a second
   while the map is held; if the clock does not follow the world's slow

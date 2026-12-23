@@ -1,0 +1,21 @@
+# A tutorial popup that stops the game is read as in a menu: the others hear our V "in a menu" while it is up, and the host's world runs on under it
+# shellcheck shell=bash disable=SC2317,SC2154
+ensure host
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body male
+expect 'joined \(player [0-9]+' 20
+expect 'controller handed to the engine' 20
+# Out of any menu first: our presence's menu bit (1) clear.
+expect_peer 'player 1 presence: health [0-9]+ %, flags 0x[0-9a-f]*[02468ace]$' 15
+# The popup up as the game's blackboard says it (its settings' pauseGame),
+# held 4 s: the mock player hears the menu bit set, then cleared once it
+# closes; the host's world keeps its speed (its own stop is unset there,
+# time-menus).
+mark
+cmd time menu popup 4
+expect 'time: test menu popup for 4(\.0+)? s' 5
+expect_peer 'player 1 presence: health [0-9]+ %, flags 0x[0-9a-f]*[13579bdf]$' 5
+expect 'time: world speed (0\.9[0-9]|1\.0)[0-9]* over the test' 5
+expect 'time: test menu over' 8
+mark
+expect_peer 'player 1 presence: health [0-9]+ %, flags 0x[0-9a-f]*[02468ace]$' 5
+reject 'watchdog: game thread silent'

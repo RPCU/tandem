@@ -1464,6 +1464,25 @@ public class TandemSystem extends ScriptableSystem {
     return (IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown)) || GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup");
   }
 
+  // A tutorial popup that stops the game while it is read (its settings'
+  // pauseGame: TutorialPopupGameController.PauseGame, dilation
+  // UI_TutorialPopup at 0), up now, or that stop on. On the host with
+  // another player in the session the stop is unset at once (Time.reds
+  // DropMenus): the settings still say it. The player reads it as in a menu
+  // (Presence.reds: the others see "In a menu"). A popup that leaves the game
+  // running (a hint in a corner) is not one.
+  public static func PopupPauses(game: GameInstance) -> Bool {
+    if GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup") {
+      return true;
+    }
+    let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
+    if !IsDefined(ui) || !ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown) {
+      return false;
+    }
+    let settings = FromVariant<PopupSettings>(ui.GetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings));
+    return settings.pauseGame;
+  }
+
   // The game's time system paused, or its time slowed to nothing.
   private func WorldStopped() -> Bool {
     let time = GameInstance.GetTimeSystem(this.GetGameInstance());
