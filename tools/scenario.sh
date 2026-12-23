@@ -1579,9 +1579,11 @@ query() {
   fail "no answer to 'test query $_asked' within 10 s"
 }
 # expect_value VALUE OP WANT: OP = or != (text), ~ (an ERE), < <= > >=
-# (numbers).
+# (numbers). An empty value is nothing to compare: two answers that never
+# came were equal.
 expect_value() {
   local ok=0
+  case $2 in = | !=) [ -n "$1" ] || fail "nothing to compare: an empty value, expected $2 '$3'" ;; esac
   case $2 in
   =) if [ "$1" = "$3" ]; then ok=1; fi ;;
   !=) if [ "$1" != "$3" ]; then ok=1; fi ;;
@@ -1629,6 +1631,7 @@ numeric() { [[ $1 =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; }
 #       1 s until a line it answers since matches REGEX
 #   await_preport SECS REGEX COMMAND…           the same on the partner (pcmd)
 value_holds() {
+  case $2 in = | !=) [ -n "$1" ] || return 1 ;; esac
   case $2 in
   =) [ "$1" = "$3" ] ;;
   !=) [ "$1" != "$3" ] ;;
