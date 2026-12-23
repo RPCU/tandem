@@ -533,8 +533,11 @@ sweep_slice() {
     seconds=$((SECONDS - start))
     if [ "$rc" = 0 ]; then
       printf '%s\tPASS\t%s\tpass\t%s\t%s\n' "$name" "$seconds" "$first" "$extra" >>"$results"
-      mkdir -p "$(dirname "$passes")"
-      printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(fingerprint "$name")" "$(date +%F)" "$instance" "$core_print" >>"$passes"
+      # (After a staging made again: a pass, but none a later sweep may skip on.)
+      if [ -z "$first" ]; then
+        mkdir -p "$(dirname "$passes")"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(fingerprint "$name")" "$(date +%F)" "$instance" "$core_print" >>"$passes"
+      fi
       printf '[%s%d/%d] %-28s PASS %4d s\n' "$tag" "$i" "$total" "$name" "$seconds"
       continue
     fi

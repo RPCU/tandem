@@ -51,6 +51,7 @@ game() { # NAME: a game's side: its commands taken, their lines said
       if [ "$falls" -gt 0 ] && [ "$text" != 'teleport home' ]; then
         echo $((falls - 1)) >"$box/$me.falls"
         at="510.00 20.00 3.00 0"
+        [ ! -e "$box/$me.lost" ] || line 'degraded: fallback landing lost: no ground under our V after 8.0 s'
       else
         at="$x $y $z 0"
       fi
@@ -149,13 +150,18 @@ check falls-once 'not held at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  
 echo 9 >"$box/a.falls"
 check falls-same 'FAIL: our V did not come to 10 20 30 .*did not hold' '^  STAGING FAILED \('
 echo 0 >"$box/a.falls"
+# The landing guard gave up on the way: the mod's failure, never made again.
+echo 1 >"$box/a.falls" && touch "$box/a.lost"
+check falls-once "FAIL: ours V fell on its way .*landing lost" '^  FAILED \('
+rm "$box/a.lost"
+echo 0 >"$box/a.falls"
 check test-fails '^  FAILED \('
 check before-staged '^  STAGING FAILED \('
 check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
 # The partner not readied (it takes nothing early): all of it again, as before.
 TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL1 PASS4 STAGING3 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL2 PASS4 STAGING3 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
@@ -176,6 +182,10 @@ for want in 'zz-falls +staging failed, once more: our V did not come' 'zz-falls 
 done
 [ -s "$box/sweep/zz-falls.staging.log" ] || {
   echo "tools_scenario: the sweep kept no output of the first try"
+  exit 1
+}
+! grep -q zz-falls "$box/passes" 2>/dev/null || {
+  echo "tools_scenario: a pass after a staging made again was noted: later sweeps would skip it"
   exit 1
 }
 echo "ok: a sweep's second try"
