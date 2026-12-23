@@ -62,9 +62,13 @@ split call-1-ours call-1-partner 28.5 28.5 3.0 label "NOVA'S SCREEN" "ROOK'S SCR
 # Rook's view, its upload and burning on both screens.
 split optics-1-ours optics-1-partner 17.5 17.5 3.5 caption "SEE THROUGH THEIR EYES" label "NOVA'S SCREEN" "ROOK'S SCREEN"
 split optics-1-ours optics-1-partner 21.5 21.5 4.0 caption "HACK FROM ANYWHERE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
-# The hack in the fight: Nova's Short Circuit upload on a ganger, Rook
-# shooting it down.
-split hackfight-1-ours hackfight-1-partner 1.5 1.5 4.0 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# Each other's hacks (hackpair): Nova's Overheat on a ganger, the upload
+# on both screens at one moment (Rook behind Nova, Nova in its view), then
+# Rook's view alone for the burning; then Nova's view of Rook's Short
+# Circuit on the second ganger.
+split hackpair-1-ours hackpair-1-partner 1.5 1.5 3.0 caption "SEE YOUR PARTNER'S HACKS" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+shot hackpair-1-partner 4.5 2.0
+shot hackpair-1-ours 11.0 2.5
 # The fight (take 4, 1:12 PM): Rook in the right third of Nova's view
 # firing at a ganger, hits and numbers, a car swerving in behind at 7 s.
 shot fight-4-ours 5.6 4.0 caption "FIGHT SIDE BY SIDE"
