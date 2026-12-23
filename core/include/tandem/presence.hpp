@@ -251,6 +251,18 @@ float StandingSignOpacity(Status status, float distance);
 // companions in a car. Beyond (nameplates `always`) its plate hangs on the car.
 bool SeatedPlateHidden(bool seated, bool inOurCar, float distance);
 
+// The world marker over a partner (its icon, name and distance) is not drawn
+// while its nameplate shows, which has them all, nor over a V on foot in the
+// frame nearer than kMarkerFace: up close it sat on the face.
+inline constexpr float kMarkerFace = 5.f;
+bool MarkerHidden(bool plate, bool seated, bool inFrame, float distance);
+
+// Where the nameplate of a V on foot hangs: kPlateOverHead above its head,
+// whatever its pose (lying, crouched, on a ledge); a head not read (or read
+// out of any body's reach): kPlateOverFeet above its feet.
+inline constexpr float kPlateOverHead = 0.3f, kPlateOverFeet = 2.f;
+proto::Vec3 PlatePoint(const proto::Vec3 &feet, const proto::Vec3 &head, bool headKnown);
+
 // ---- a puppet that is hit ----
 
 // A flinch laid over the puppet's pose: the upper body is knocked the way
