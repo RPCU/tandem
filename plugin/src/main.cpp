@@ -24,6 +24,7 @@
 #include "engine/turret.hpp"
 #include "engine/vehiclemove.hpp"
 #include "exceptions.hpp"
+#include "file_work.hpp"
 #include "installed.hpp"
 #include "log.hpp"
 #include "mods.hpp"
@@ -291,6 +292,8 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // one. Next to the command file, so each instance (TANDEM_CMD) has its own.
     runtime.config.pilotStateFile = files.command.parent_path() / "pilot.state";
     std::filesystem::remove(runtime.config.pilotStateFile, ignored);
+    // Both read and written off the game thread from here on (file_work.hpp).
+    filework::Start(runtime.config.commandFile, runtime.config.pilotStateFile);
     // The stall report (stall.hpp): beside the command file, each instance its own.
     stall::Start(files.command.parent_path() / "stall.log");
     // The observer (observer.hpp): its own key, whatever the role; beside the
@@ -439,6 +442,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
   }
   case RED4ext::v1::EMainReason::Unload:
     Observer::Get().Shutdown();
+    filework::Stop();
     stall::Stop();
     Runtime::Get().Stop();
     // A name still being looked up runs in this DLL (tandem/lookup.hpp):

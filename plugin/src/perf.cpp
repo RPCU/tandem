@@ -67,8 +67,16 @@ std::string Perf::Report() {
     out = "no script tick";
   // The costliest sections, by mean per tick.
   std::vector<std::pair<double, std::string>> sections;
+  // The section whose slowest tick was the slowest: a freeze a few times a
+  // minute hides in the means (the command section's 116 to 280 ms, 2026-12-23).
+  std::uint64_t worstUs = 0;
+  std::size_t worst = 0;
   for (std::size_t i = 0; i < kTickSectionCount; ++i) {
     const auto [us, count, max] = take(m_sections[i]);
+    if (count && max > worstUs) {
+      worstUs = max;
+      worst = i;
+    }
     if (count && ticks)
       sections.emplace_back(
           static_cast<double>(us) / static_cast<double>(ticks),
@@ -82,6 +90,9 @@ std::string Perf::Report() {
     for (std::size_t i = 0; i < std::min<std::size_t>(sections.size(), 6); ++i)
       out += std::format("{} {}", i ? "," : "", sections[i].second);
   }
+  if (worstUs)
+    out += std::format("; slowest: {} {:.2f} ms", kTickSections[worst],
+                       static_cast<double>(worstUs) / 1000.0);
   std::string work;
   for (std::size_t i = 0; i < static_cast<std::size_t>(Work::Count); ++i) {
     const auto [us, count, max] = take(m_work[i]);

@@ -51,6 +51,7 @@ add_library(tandem SHARED
   src/main.cpp
   src/config.cpp
   src/log.cpp
+  src/file_work.cpp
   src/perf.cpp
   src/net_thread.cpp
   src/runtime.cpp
