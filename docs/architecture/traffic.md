@@ -108,7 +108,12 @@ same rules and the same thresholds:
   hand-over's, one message each (`TrafficHandover` to the giver,
   `TrafficHandoverState` giver → host → receiver, `TrafficHandoverDone`
   back, `TrafficOwnership` to everyone who sees it), retried 3 times after
-  1 s, a refusal left alone 5 s. Offered only to a taker whose game has
+  1 s, a refusal left alone 5 s. The giver's body is its proxy at once
+  (and one taken from us, `OnOwner`), not judged an orphan for 1 s
+  (`JustGiven`): `Shared` and `RunBy`, two reads of snapshots the net
+  thread replaces, may not show the give in its tick (2 of 12 hand-overs
+  left the giver's car untracked and spawned its proxy anew 3 s later,
+  fixj 2026-12-23). Offered only to a taker whose game has
   shown it 1.5 s (`traffic::ShownLongEnough`: its proxy's body spawns over
   frames). A receiver that cannot run it (no body there) gives it back: the
   giver takes it again where its body stands (inherited), the receiver

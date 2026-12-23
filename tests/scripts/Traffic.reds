@@ -251,6 +251,18 @@ public abstract class VmStubsTraffic {
     return rebuilt && tries == 1 ? 1 : 2;
   }
 
+  public static func TandemTrafficRules_CarGiveRefused(mine: Bool, claimed: Bool, boarded: Bool, remote: Bool, taken: Bool, away: Bool) -> Bool {
+    return !mine || claimed || boarded || remote || taken || away;
+  }
+
+  public static func TandemTrafficRules_StaysInOurTraffic(crowd: Bool, managed: Bool, takerDrivesIt: Bool) -> Bool {
+    return crowd && !managed && !takerDrivesIt;
+  }
+
+  public static func TandemTrafficRules_DrivesOn(flags: Int32, remote: Bool) -> Bool {
+    return (flags & 5) == 0 && !remote;
+  }
+
   public static func TandemTrafficRules_Orphaned(mine: Bool, listed: Bool, claimed: Bool, runBy: Uint32, you: Uint32) -> Bool {
     return !mine && !listed && !claimed && runBy != you;
   }
@@ -429,6 +441,11 @@ public func VmTestAdd(car: ref<TandemCar>) -> Void {
 @addMethod(TandemTraffic)
 public func VmTestLive(vehicle: ref<VehicleObject>) -> Void {
   ArrayPush(this.m_live, vehicle);
+}
+
+@addMethod(TandemTraffic)
+public func VmTestGive(event: TandemStreetEvent) -> Void {
+  this.OnGive(event);
 }
 
 @addMethod(TandemTraffic)
@@ -847,6 +864,63 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(TandemVmGetStr("street"), "answer 3 false", "refused");
     TandemVmAssert(!proxy.mine, "not ours");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "refused, an AV our copy cannot fly"), "said why");
+  }
+
+  // A car we give is our body as its proxy from that tick (BecomeProxy),
+  // while the record the scripts read may not show the give yet: the old
+  // list (not shared: it was ours) with its new owner already. No orphan
+  // then (two of twelve handovers left our car untracked and spawned its
+  // proxy again 3 s later, fixj 2026-12-23); one still after a second. A
+  // car given back within that second is ours again, as it was.
+  public static func TestAGivenCarIsNoOrphanInItsTick() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 1u);
+    let car = VmTraffic.Ours(51u, 8701ul, new Vector4(0.0, 40.0, 0.0, 1.0));
+    traffic.VmTestAdd(car);
+    let back = VmTraffic.Ours(52u, 8702ul, new Vector4(0.0, 45.0, 0.0, 1.0));
+    traffic.VmTestAdd(back);
+    let give: TandemStreetEvent;
+    give.kind = 6;
+    give.id = 51u;
+    give.player = 5u;
+    traffic.VmTestGive(give);
+    give.id = 52u;
+    traffic.VmTestGive(give);
+    TandemVmAssert(StrContains(TandemVmGetStr("street"), "give 51 to 5"), "given");
+    TandemVmAssert(!car.mine && car.givenAt == 10.0, "our body its proxy");
+    TandemVmSetInt("runBy:51", 5);
+    TandemVmSetInt("runBy:52", 5);
+    traffic.VmTestCheck(10.0);
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 2, "the old list, its new owner: kept in its tick");
+    TandemVmAssert(car.body == EntityID.FromHash(8701ul), "the same body");
+    TandemVmAssert(!StrContains(TandemVmGetStr("log"), "proxy removed"), "not judged an orphan");
+    // Given back within the second (refused by the taker): ours again.
+    let take: TandemStreetEvent;
+    take.kind = 7;
+    take.id = 52u;
+    take.player = 5u;
+    take.reason = 16;
+    take.flags = 1;
+    take.amount = 1.0;
+    traffic.VmTestTake(take);
+    TandemVmAssert(back.mine && !back.held && back.givenAt == 0.0, "given back: ours, no hold, no wait left");
+    TandemVmAssert(back.body == EntityID.FromHash(8702ul), "on its own body");
+    // The record caught up: shared, it stays as it is (nothing spawned).
+    VmStreet.Share(51u, new Vector4(0.0, 40.0, 0.0, 1.0));
+    traffic.VmTestCheck(10.5);
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 2, "both still listed");
+    TandemVmAssert(car.body == EntityID.FromHash(8701ul), "no new body");
+    TandemVmAssert(!StrContains(TandemVmGetStr("log"), "had no proxy"), "nothing spawned again");
+    // After the second, an orphan still goes.
+    TandemVmSet("shared", new VmStreet());
+    traffic.VmTestCheck(11.5);
+    let left = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(left), 1, "the orphan removed");
+    TandemVmAssert(left[0] == back, "ours stays");
+    TandemVmEqualStr(TandemVmGetStr("log"), "street: check: vehicle 51 is no longer shared: proxy removed", "said");
   }
 
   // A car of ours on a body we spawned (handed over, or inherited from a
