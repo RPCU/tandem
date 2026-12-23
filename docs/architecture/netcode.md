@@ -281,6 +281,15 @@ none; revives are checked on the reviver's side against a still body.
 
 ## Frame cost
 
+- **One tick a frame**: `TandemSystem`'s tick is one DelaySystem chain
+  (`TandemTick.gen`). Whoever bumps the chain's number starts the new
+  chain (the attach, `BeginSession`, `EndSession`). A running tick
+  schedules its next one only while its chain is still the current one
+  (`Next`), and the story's tick does the same (`TandemStoryTick.gen`).
+  Before, a session begun inside a tick (a join from the co-op menu or a
+  command) left the old tick's next one on the new chain. A guest then
+  ticked twice in every frame (578 script ticks for 289 engine frames,
+  2026-12-23).
 - **Profiling** (`plugin/src/perf.hpp`): `TandemSystem.OnTick` marks its
   22 sections (`TandemNative.PerfMark`, the order of `kTickSections`); the
   movement controllers, the pose read and write hooks and the net thread's
