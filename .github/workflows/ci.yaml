@@ -8,6 +8,11 @@ name: CI
 # mods' (on the game machine): it cannot run here.
 on:
   push:
+  # A pull request from a branch of this repository is built by that
+  # branch's push run (its checks show on the pull request, its artifact is
+  # the branch head's `tandem-<commit>`): its pull_request run skips every
+  # job, so each commit is built once, not twice. A fork's pull request has
+  # no push run here and is built by this one.
   pull_request:
   # Also by hand ("Run workflow"; tests: false to only build).
   workflow_dispatch:
@@ -29,6 +34,7 @@ jobs:
   go:
     name: go (${{ matrix.module }})
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +62,7 @@ jobs:
 
   kubernetes:
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     steps:
       - uses: actions/checkout@v7
 
@@ -84,6 +91,7 @@ jobs:
     # minutes of real-time sessions in a row).
     name: core build (Linux)
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     # GCC 16, as in devenv: libstdc++'s distributions changed in 16
     # (generate_canonical), and the tests' seeded links (quality_test,
     # shaping_test) are measured with them; GCC 14's draw other links.
@@ -202,6 +210,7 @@ jobs:
   plugin:
     name: plugin (Windows, clang-cl)
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     env:
       # devenv.nix's, from Ubuntu instead of Nix.
       TANDEM_CLANG_CL: /usr/lib/llvm-20/bin/clang-cl
@@ -286,6 +295,7 @@ jobs:
   checks:
     name: docs, natives, strings
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     steps:
       - uses: actions/checkout@v7
 
