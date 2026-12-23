@@ -268,10 +268,15 @@ float VehicleTrack::GuessLastsS() const {
 bool VehicleTrack::Jumped(const proto::VehicleState &a, const proto::VehicleState &b) {
   // Faster than both states' speeds by more than the cubic allows them to
   // be off the chord (Between): a teleport, a quest's placing. Slower (a
-  // frozen driver's car, a wall) is motion.
-  const float span = Seconds(a.timeUs, b.timeUs);
-  if (span <= 0.f)
+  // frozen driver's car, a wall) is motion. Over one capped engine step at
+  // least: a state's stamp (its frame's start, read by us) and its world
+  // (the engine's steps, kMaxFrameS at most) disagree by up to one step,
+  // most around a stall of the driver's game (a 66 ms step between stamps
+  // 20 ms apart: 52 m/s at 16, put 4.25 m back on a passenger, ride 72).
+  // So skewed, the chord is at most twice the speed: never a jump.
+  if (Seconds(a.timeUs, b.timeUs) <= 0.f)
     return false;
+  const float span = std::max(Seconds(a.timeUs, b.timeUs), kMaxFrameS);
   const float chord = Length(Minus(b.position, a.position)) / span;
   const float allowed = 0.5f * chord + 2.f;
   return chord - Length(a.velocity) > allowed && chord - Length(b.velocity) > allowed;

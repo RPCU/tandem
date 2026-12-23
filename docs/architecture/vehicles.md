@@ -156,8 +156,11 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
     the states' own velocity, never the chord's. A jump of the car (from
     one state to the next faster than both their speeds by more than the
-    cubic allows, `VehicleTrack::Jumped`: a quest's placing, a teleport) is
-    put there as the moment passes it, never eased: only a freeze is. A
+    cubic allows, over one capped engine step at least: a stamp and its
+    world differ by up to one step, most around a driver's stall;
+    `VehicleTrack::Jumped`: a quest's placing, a teleport; at 20 m/s, from
+    2.24 m) is put there as the moment passes it, never eased: only a
+    freeze is. A
     state later than the newest one's guess lasts (1.5 gaps on, then eased
     down to a stand, `GuessLastsS`: the driver stopped sending) and not
     where that guess holds the car (off by more than `kOwedMs` covers in a

@@ -415,6 +415,52 @@ TEST_CASE("a jump heard after its moment was drawn is put there too") {
   CHECK(worstOff < 0.05);
 }
 
+TEST_CASE("a driver's stall whose stamps and world disagree by a step is not a jump") {
+  // 16 m/s, a state every frame (33 ms, 30 ms on the way). At 5 s the
+  // driver's game stalls 300 ms: that frame's stamp read 280 ms late, the
+  // next frame's world the engine's capped 66 ms over a stamp 20 ms on
+  // (52 m/s of chord: a jump by the chord alone, the copy put 3.4 m back in
+  // a frame; 4.25 m on a passenger, ride 72). Drawn 70 ms behind at 30 fps.
+  sync::VehicleTrack track;
+  std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+  std::uint32_t seq = 0;
+  float x = 0.f;
+  constexpr std::uint64_t kStallUs = 5'000'000;
+  for (std::uint64_t stamp = 1'000'000; stamp < 8'000'000;) {
+    if (stamp < kStallUs && stamp + 33'000 >= kStallUs) {
+      sent.emplace_back(stamp + 280'000 + 15'000, At(++seq, stamp + 280'000, x, 16.f));
+      stamp += 300'000;
+      x += 16.f * 0.066f;
+      continue;
+    }
+    sent.emplace_back(stamp + 15'000, At(++seq, stamp, x, 16.f));
+    stamp += 33'000;
+    x += 16.f * 0.033f;
+  }
+  std::ranges::stable_sort(sent, {}, &std::pair<std::uint64_t, proto::VehicleState>::first);
+  std::size_t heard = 0;
+  int puts = 0;
+  double worstStepChange = 0.0;
+  std::optional<float> lastX, lastStep;
+  for (std::uint64_t now = 2'000'000; now < 7'500'000; now += 33'333) {
+    for (; heard < sent.size() && sent[heard].first <= now; ++heard)
+      track.Push(sent[heard].second);
+    const auto view = track.At(now - 70'000, 1.f / 30.f);
+    puts += track.LastTrace().put != sync::VehicleTrack::Put::None && now > 2'000'000;
+    if (lastX) {
+      const float step = view.position.x - *lastX;
+      if (lastStep)
+        worstStepChange = std::max<double>(worstStepChange, std::abs(step - *lastStep));
+      lastStep = step;
+    }
+    lastX = view.position.x;
+  }
+  MESSAGE("a 300 ms stall, a 66 ms step over a 20 ms stamp: "
+          << puts << " puts, step change " << worstStepChange << " m a frame at most");
+  CHECK(puts == 0);
+  CHECK(worstStepChange < 0.05); // kCorrectAccel over a frame: 9 mm
+}
+
 TEST_CASE("each start over and put of a car says why and how far (the plugin logs it)") {
   using Track = sync::VehicleTrack;
   Track track;

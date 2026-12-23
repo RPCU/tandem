@@ -189,7 +189,9 @@ public:
   // new stream (Push).
   float GuessLastsS() const;
   // From `a` to `b` faster than both their speeds by more than the cubic
-  // allows (Between): a jump of the car, put there, never eased.
+  // allows (Between), over kMaxFrameS at least (a stamp and its world
+  // differ by up to one engine step): a jump of the car, put there, never
+  // eased.
   static bool Jumped(const proto::VehicleState &a, const proto::VehicleState &b);
 
   // What the last At drew from (the ride record, plugin/src/ride_record.cpp):
