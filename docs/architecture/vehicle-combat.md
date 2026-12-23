@@ -106,7 +106,16 @@ message changed, no version bump.
 - **Hands.** Driver combat and a passenger leaning out are the V's own
   weapons: their shots are `Shot` (the puppet's muzzle, report, shells),
   their hits the shooter's game's, as on foot. The pose stream draws the
-  seated body. `VehicleCombat` says which state the V is in (from the
+  seated body; while V aims its own gun from a seat (`SeatCombat` Driver
+  1 or Passenger 2, `pose::AimsByHand`) its arms, shoulders to weapon
+  bones, are read from V's own bones, not their `shadow_*` copies, which
+  rest on the door (`pose::AimArms`, blended over 0.2 s,
+  `pose::kAimBlendSeconds`): the gun points where V's points. A seated
+  puppet's weapon bones are written at the rig's rest grip off the hand,
+  where its own graph would put them 0.42 m away (research `animation.md`
+  §13.454); on foot its graph keeps them. `puppet hands N` (test,
+  `GunProbe.reds`) logs the hands, the weapon slot, the weapon's root and
+  muzzle and the seat. `VehicleCombat` says which state the V is in (from the
   player state machine's `Vehicle` value: Combat 2, Turret 5,
   DriverCombat 6) and with what, for the others' puppets and for the owner
   of the vehicle a gunner sits in. A V that takes a seat in combat with its
