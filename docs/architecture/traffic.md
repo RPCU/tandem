@@ -490,7 +490,14 @@ signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   shared 96 vehicles of, took the game down twice, `+0x22CA324`), never within
   5 m of a vehicle of ours still standing or 2.5 m of another proxy's body
   (`OwnNear`: copies spawned onto each other flickered and burnt on one
-  game). `street list` counts the proxies wrecked here only.
+  game). `street list` counts the proxies wrecked here only. With this
+  moment's spawns spent nothing asks `OwnNear` (`SpawnsSpent`), and
+  `OwnNear` and `AdoptOwn` read each vehicle of our world's record and
+  place once a tick (`LiveRead`), our cars' bodies looked for only among
+  those within reach: every car announced at once (about forty, our V
+  arriving in another game's street) asked the engine of every vehicle of
+  our world each, the partner's `puppets` 26 to 87 ms in a tick
+  (pair-crowd-crossings, 2026-12-23).
 - **The look** is the owner's: a proxy takes the appearance its owner
   announced when its body is first shown (a body reused from another proxy,
   our own instance of a placed car, a wreck), the wreck's too (an
