@@ -37,7 +37,9 @@
   (`TandemTravel.Seated`, `JoinWhenFree`; the arrival waits too, `in a
 workspot`). Teleported from the seat, V landed still in its workspot
   and could not walk (a test teleport off the barman's stool,
-  pair-vendors-apart 2026-12-22; the join's case not run in game). The regroup action: a player's marker
+  pair-vendors-apart 2026-12-22). An accepted offer's case passed in game
+  (`pair-regroup-seated`, 2026-12-23); being taken along seated goes the
+  same way (`pair-along-seated`, not run). The regroup action: a player's marker
   on the world map, held like a fast travel point ("Join NAME"), joins them
   the same way; so does the player's "Join NAME" row in the game's phone,
   and its "Ask NAME to join you" is an offer of reason 1 (asked) to that
