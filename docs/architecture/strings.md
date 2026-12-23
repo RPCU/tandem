@@ -142,6 +142,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-HostingOpen` | Your game is open to friends | Votre partie est ouverte à vos amis | Coop.reds |
 | `Status-CodeUse` | Your friends type this code in Co-op, Join a game | Vos amis saisissent ce code dans Coop, Rejoindre une partie | Coop.reds |
 | `Status-CodeUseKept` | Your friends type this code in Co-op, Join a game: the same every time | Vos amis saisissent ce code dans Coop, Rejoindre une partie : le même à chaque fois | Coop.reds |
+| `Status-CodeSeen` | Seen by someone else? More options, New join code gives another | Vu par quelqu'un d'autre ? Autres options, Nouveau code d'invitation en donne un autre | Coop.reds |
 | `Menu-Join` | Join a game | Rejoindre une partie | Coop.reds |
 | `Menu-Solo` | Play solo | Jouer en solo | Coop.reds |
 | `Menu-HostNow` | Host this game | Héberger cette partie | Coop.reds |

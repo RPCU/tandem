@@ -326,6 +326,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Status-HostingOpen", "Your game is open to friends");
     this.Text("Tandem-Status-CodeUse", "Your friends type this code in Co-op, Join a game");
     this.Text("Tandem-Status-CodeUseKept", "Your friends type this code in Co-op, Join a game: the same every time");
+    this.Text("Tandem-Status-CodeSeen", "Seen by someone else? More options, New join code gives another");
     this.Text("Tandem-Menu-NewV", "Create a new V");
     this.Text("Tandem-Menu-Join", "Join a game");
     this.Text("Tandem-Menu-Solo", "Play solo");
@@ -1175,6 +1176,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Status-HostingOpen", "Votre partie est ouverte à vos amis");
     this.Text("Tandem-Status-CodeUse", "Vos amis saisissent ce code dans Coop, Rejoindre une partie");
     this.Text("Tandem-Status-CodeUseKept", "Vos amis saisissent ce code dans Coop, Rejoindre une partie : le même à chaque fois");
+    this.Text("Tandem-Status-CodeSeen", "Vu par quelqu'un d'autre ? Autres options, Nouveau code d'invitation en donne un autre");
     this.Text("Tandem-Menu-NewV", "Créer un nouveau V");
     this.Text("Tandem-Menu-Join", "Rejoindre une partie");
     this.Text("Tandem-Menu-Solo", "Jouer en solo");

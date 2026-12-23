@@ -270,6 +270,10 @@ public class TandemCoop {
       if StrLen(code) > 0 {
         // (Without details the code stands above in large letters.)
         ArrayPush(lines, details ? TandemText.FE(english, TandemNative.RelayCodeKept() ? "Status-CodeKept" : "Status-Code", code) : TandemText.T(english, TandemNative.RelayCodeKept() ? "Status-CodeUseKept" : "Status-CodeUse"));
+        if !details {
+          // (A stream, a screen shared: everyone reads it.)
+          ArrayPush(lines, TandemText.T(english, "Status-CodeSeen"));
+        }
       } else if StrLen(relay) > 0 && !Equals(relay, "ready") {
         ArrayPush(lines, TandemText.FE(english, "Status-Relay", TandemText.Reason(relay, english)));
       }
@@ -950,8 +954,8 @@ public class TandemCoopMenu {
     return TandemText.Get("Popup-EnterCode");
   }
 
-  // The Join list's first row: a code a friend sent, copied from their
-  // message (read as the page is built and at each of its ticks: Offered).
+  // The Join list's first row: a code a friend sent, copied (only offered,
+  // never joined on its own; read as the page is built and at each of its ticks: Offered).
   // Our own game's is none to join.
   private func AddCopied() -> Void {
     if StrLen(this.copiedCode) > 0 {
