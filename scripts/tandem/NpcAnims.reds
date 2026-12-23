@@ -235,6 +235,9 @@ public class TandemNpcAnimSent {
   // Read once more at this time (0: no): what an event's change brings a
   // moment after it (the workspot's instance, whom it is after).
   public let settleAt: Float;
+  // No longer in the owner's list (Forget, Clear): a record kept on its
+  // NPC (Npcs.reds TandemNpcKnown.animSent) is looked up again.
+  public let dropped: Bool;
   // The round of events it was last read in (several events in a tick: one
   // read).
   public let round: Int32;
@@ -723,6 +726,9 @@ public class TandemNpcAnims {
   }
 
   public func Clear() -> Void {
+    for sent in this.m_sent {
+      sent.dropped = true;
+    }
     ArrayClear(this.m_sent);
     ArrayClear(this.m_settling);
     ArrayClear(this.m_proxies);
@@ -814,8 +820,10 @@ public class TandemNpcAnims {
   // workspot found there is one the events missed, and logged. In between:
   // only whom an NPC out of Relaxed is after.
   // `seated`: its seat is sent (Npcs.ShareSeat: NpcSeat, its vehicle shared).
-  public func Sample(npc: ref<ScriptedPuppet>, id: Uint32, you: Uint32, seated: Bool, full: Bool) -> Void {
-    let sent = this.FindSent(id);
+  // `kept`: what Sample returned for it last (none: looked up, FindSent);
+  // the caller keeps what it returns, so a round looks none up.
+  public func Sample(npc: ref<ScriptedPuppet>, id: Uint32, you: Uint32, seated: Bool, full: Bool, kept: ref<TandemNpcAnimSent>) -> ref<TandemNpcAnimSent> {
+    let sent = TandemNpcAnims.Live(id, kept) ? kept : this.FindSent(id);
     if !IsDefined(sent) {
       sent = new TandemNpcAnimSent();
       sent.npc = id;
@@ -825,8 +833,19 @@ public class TandemNpcAnims {
       this.m_first += 1;
       this.Send(sent.anim);
       this.NoteUnread(npc, sent, seated);
-      return;
+      return sent;
     }
+    this.Resample(npc, id, you, seated, full, sent);
+    return sent;
+  }
+
+  // A record kept for NPC `id` that is still in the owner's list.
+  public static func Live(id: Uint32, kept: ref<TandemNpcAnimSent>) -> Bool {
+    return IsDefined(kept) && !kept.dropped && kept.npc == id;
+  }
+
+  // Sample's read of one it sent before.
+  private func Resample(npc: ref<ScriptedPuppet>, id: Uint32, you: Uint32, seated: Bool, full: Bool, sent: ref<TandemNpcAnimSent>) -> Void {
     if full {
       this.NoteUnread(npc, sent, seated);
     }
@@ -1112,6 +1131,8 @@ public class TandemNpcAnims {
     for sent in this.m_sent {
       if sent.npc != id {
         ArrayPush(kept, sent);
+      } else {
+        sent.dropped = true;
       }
     }
     this.m_sent = kept;

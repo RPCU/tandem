@@ -70,6 +70,9 @@ public native class TandemNpcRules extends IScriptable {
   // An event never waits.
   public static native func ScaleDue(on: Bool, npc: Uint32, turn: Int32, scaledAt: Float, hitAt: Float, ownHitAt: Float, detected: Int32, detectedBefore: Int32, sliced: Bool) -> Bool
   public static native func SampleDue(npc: Uint32, turn: Int32, first: Bool, settling: Bool, sliced: Bool) -> Int32
+  // For each key its index in `table` (the first of equal ones), -1 none
+  // (npcs::IndexIn): the share round's lookups by entity hash, one pass a list.
+  public static native func IndexIn(keys: array<Uint64>, table: array<Uint64>) -> array<Int32>
   public static native func HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool
   public static native func PoiseSay(poise: Float, sent: Float) -> Bool
   // Not listed: kept, or a corpse near our V (else gone).

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace tandem::npcs {
 float QuietRange(bool quiet) { return quiet ? regions::kRadius : regions::kQuietIn; }
@@ -163,6 +164,22 @@ std::int32_t SlotFrom(std::span<const float> distances, const std::vector<bool> 
 
 bool Reborn(bool sameRecord, float jumped, bool fixed) {
   return !sameRecord || (!fixed && jumped > kRebornJump);
+}
+
+std::vector<std::int32_t> IndexIn(std::span<const std::uint64_t> keys,
+                                  std::span<const std::uint64_t> table) {
+  std::vector<std::pair<std::uint64_t, std::int32_t>> sorted;
+  sorted.reserve(table.size());
+  for (std::size_t i = 0; i < table.size(); ++i)
+    sorted.emplace_back(table[i], static_cast<std::int32_t>(i));
+  std::ranges::sort(sorted); // equal keys by index: the first comes first
+  std::vector<std::int32_t> out;
+  out.reserve(keys.size());
+  for (const auto key : keys) {
+    const auto it = std::ranges::lower_bound(sorted, std::pair{key, std::int32_t{-1}});
+    out.push_back(it != sorted.end() && it->first == key ? it->second : -1);
+  }
+  return out;
 }
 
 std::uint32_t TurnPhase(std::uint32_t npc, std::uint32_t period) {

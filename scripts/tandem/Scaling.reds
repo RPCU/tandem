@@ -35,6 +35,9 @@ public class TandemScaled {
   public let multiplier: Float;
   // Its weak spots' health modifiers (bosses.md, "Health scaled"): each
   // spot's entity and the modifier on it.
+  // No longer in the list (Forget): an entry kept on its NPC
+  // (Npcs.reds TandemNpcKnown.scaled) is looked up again.
+  public let dropped: Bool;
   public let spots: array<EntityID>;
   public let spotMods: array<ref<gameStatModifierData>>;
   // Owner: hostile to a V once (only those are scaled), and the count last said.
@@ -57,20 +60,20 @@ public class TandemScaling {
     this.m_game = game;
   }
 
-  private func Entry(npc: Uint32, id: EntityID) -> ref<TandemScaled> {
-    for entry in this.m_bodies {
-      if entry.npc == npc {
-        if NotEquals(entry.id, id) {
-          // A new body (spawned again in place): our modifiers went with the old one.
-          entry.id = id;
-          entry.players = 1;
-          ArrayClear(entry.mods);
-          ArrayClear(entry.spots);
-          ArrayClear(entry.spotMods);
-          entry.multiplier = 1.0;
-        }
-        return entry;
+  // `kept`: the entry Own returned for it last (none: looked up, Find).
+  private func Entry(npc: Uint32, id: EntityID, kept: ref<TandemScaled>) -> ref<TandemScaled> {
+    let found = this.Kept(npc, kept);
+    if IsDefined(found) {
+      if NotEquals(found.id, id) {
+        // A new body (spawned again in place): our modifiers went with the old one.
+        found.id = id;
+        found.players = 1;
+        ArrayClear(found.mods);
+        ArrayClear(found.spots);
+        ArrayClear(found.spotMods);
+        found.multiplier = 1.0;
       }
+      return found;
     }
     let entry = new TandemScaled();
     entry.npc = npc;
@@ -78,6 +81,15 @@ public class TandemScaling {
     entry.players = 1;
     ArrayPush(this.m_bodies, entry);
     return entry;
+  }
+
+  // The entry of NPC `npc`: `kept` while it is still in our list (Forget
+  // marks it dropped), else looked up.
+  private func Kept(npc: Uint32, kept: ref<TandemScaled>) -> ref<TandemScaled> {
+    if IsDefined(kept) && !kept.dropped && kept.npc == npc {
+      return kept;
+    }
+    return this.Find(npc);
   }
 
   private func Find(npc: Uint32) -> ref<TandemScaled> {
@@ -114,8 +126,10 @@ public class TandemScaling {
   // One of the NPCs our game runs, on a due round: counted, scaled, said.
   // watched: each player's V here (ours, the others' puppets; player p at
   // p - 1). hitBy / hitAt: the last guest who hit it and when; ownHitAt: our V.
-  public func Own(npc: ref<ScriptedPuppet>, id: Uint32, watched: array<ref<GameObject>>, you: Uint32, hitBy: Uint32, hitAt: Float, ownHitAt: Float, now: Float) -> Void {
-    let entry = this.Entry(id, npc.GetEntityID());
+  // `kept`: the entry it returned for this NPC last (Npcs.reds keeps it on
+  // the NPC: no lookup a round).
+  public func Own(npc: ref<ScriptedPuppet>, id: Uint32, watched: array<ref<GameObject>>, you: Uint32, hitBy: Uint32, hitAt: Float, ownHitAt: Float, now: Float, kept: ref<TandemScaled>) -> ref<TandemScaled> {
+    let entry = this.Entry(id, npc.GetEntityID(), kept);
     if !entry.hostile {
       entry.hostile = TandemScaling.IsHostile(npc, watched);
     }
@@ -155,13 +169,19 @@ public class TandemScaling {
       TandemProgress.SendNpcScale(id, players);
       this.Word(id, players);
     }
+    return entry;
   }
 
   // The Health multiplier our modifiers put on that NPC's body now (1:
   // none, or another body): its owner says its health without it, a proxy
   // matches it without it (Levels.reds).
   public func HealthFactor(npc: Uint32, id: EntityID) -> Float {
-    let entry = this.Find(npc);
+    return this.HealthFactorKept(npc, id, null);
+  }
+
+  // The same with the entry Own returned for it (`kept`), looked up if gone.
+  public func HealthFactorKept(npc: Uint32, id: EntityID, kept: ref<TandemScaled>) -> Float {
+    let entry = this.Kept(npc, kept);
     return IsDefined(entry) && Equals(entry.id, id) && entry.multiplier > 0.0 ? entry.multiplier : 1.0;
   }
 
@@ -194,7 +214,7 @@ public class TandemScaling {
 
   // A proxy, once its body exists and on every pass: the owner's count on it.
   public func Proxy(npc: Uint32, body: ref<ScriptedPuppet>) -> Void {
-    this.Apply(this.Entry(npc, body.GetEntityID()), body, this.WordOf(npc));
+    this.Apply(this.Entry(npc, body.GetEntityID(), null), body, this.WordOf(npc));
   }
 
   // Each proxy again once a second (a word that came before its body, a rule
@@ -405,6 +425,7 @@ public class TandemScaling {
     while i < ArraySize(this.m_bodies) {
       if this.m_bodies[i].npc == npc {
         this.Unscale(this.m_bodies[i]);
+        this.m_bodies[i].dropped = true;
         ArrayErase(this.m_bodies, i);
       } else {
         i += 1;

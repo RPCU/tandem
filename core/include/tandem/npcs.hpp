@@ -233,6 +233,13 @@ bool ScaleDue(bool on, std::uint32_t npc, std::uint32_t turn, float scaledAt, fl
 enum class SampleKind : std::int32_t { None = 0, Sample = 1, Full = 2 };
 SampleKind SampleDue(std::uint32_t npc, std::uint32_t turn, bool first, bool settling, bool sliced);
 
+// For each key its index in `table` (the first of equal entries), -1 none:
+// the share round's lookups in one pass a list (Npcs.reds LookUp: the NPCs
+// we run, the puppets, the proxies, the held back, by entity hash), where a
+// walk of the list per NPC made 150 x 125 steps a round.
+std::vector<std::int32_t> IndexIn(std::span<const std::uint64_t> keys,
+                                  std::span<const std::uint64_t> table);
+
 // Taken over this long ago: did its brain come back (wokeAt 0: checked)?
 inline constexpr float kWakeCheck = 1.5f;
 bool WakeDue(float wokeAt, float now);

@@ -123,6 +123,16 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::Reborn(sameRecord, jumped, fixed);
   }
   static bool WakeDue(float wokeAt, float now) { return npcs::WakeDue(wokeAt, now); }
+  // The share round's lookups, one pass a list (npcs::IndexIn).
+  static Red::DynArray<std::int32_t> IndexIn(Red::DynArray<std::uint64_t> keys,
+                                             Red::DynArray<std::uint64_t> table) {
+    const std::vector<std::uint64_t> k(keys.begin(), keys.end());
+    const std::vector<std::uint64_t> t(table.begin(), table.end());
+    Red::DynArray<std::int32_t> out;
+    for (const auto index : npcs::IndexIn(k, t))
+      out.EmplaceBack(index);
+    return out;
+  }
   static bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs,
                          bool roundFrame) {
     return npcs::SliceTakes(done, total, passS, spentUs, roundFrame);
@@ -385,6 +395,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(SliceTakes);
   RTTI_METHOD(SliceNewPass);
   RTTI_METHOD(SliceUrgent);
+  RTTI_METHOD(IndexIn);
   RTTI_METHOD(ScaleDue);
   RTTI_METHOD(SampleDue);
   RTTI_METHOD(HealthSay);
