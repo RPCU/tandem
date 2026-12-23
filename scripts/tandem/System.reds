@@ -1815,25 +1815,32 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_rideWatch) {
       this.m_rideWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
     }
+    // (the perf line's parts of the "puppets" section: plugin/src/perf.hpp)
+    TandemNative.PerfMark(42);
     if this.m_playing && this.m_you != 0u {
       this.CheckPuppets();
     }
     // The street, before the puppets' seats: a vehicle a player took is
     // that player's car copy from this frame on.
     if this.m_playing && this.m_you != 0u {
+      TandemNative.PerfMark(43);
       if IsDefined(this.m_traffic) {
         this.m_traffic.Tick(this.Now(), this.m_you, this);
       }
+      TandemNative.PerfMark(44);
       if IsDefined(this.m_lights) {
         this.m_lights.Tick(this.Now(), this.m_you);
       }
       // The police dispatch at the world's pace, as the game's own does.
+      TandemNative.PerfMark(45);
       if IsDefined(this.m_police) {
         this.m_police.Tick(this.WorldNow(), this.m_you, this);
       }
+      TandemNative.PerfMark(46);
       if IsDefined(this.m_trespass) {
         this.m_trespass.Tick(this.GetGameInstance(), this, this.Now());
       }
+      TandemNative.PerfMark(47);
       if IsDefined(this.m_wheels) {
         this.m_wheels.Tick(this.Now(), this.m_you, this);
       }
