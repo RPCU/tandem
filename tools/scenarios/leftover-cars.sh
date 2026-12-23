@@ -13,8 +13,8 @@ ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female --drive-seconds 600
 expect 'copy spawning' 30
 expect 'seated in seat_front_left' 30
-query seat mounted puppet
-expect_value "$seat" '~' "^$VEHICLE seat_front_left [0-9]+\$"
+# (Re-seated once on the way as its car's copy spawns: read until it holds.)
+await_value seat '~' "^$VEHICLE seat_front_left [0-9]+\$" 5 mounted puppet
 # The session ends with the puppet at the wheel.
 mark
 cmd coop leave

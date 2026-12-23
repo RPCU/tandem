@@ -28,8 +28,8 @@ expect 'drives the vehicle it took from the street' 10
 expect "seated in seat_front_left of player [0-9]+'s car" 20
 reject 'is taken here\) of player'
 reject 'copy spawning'
-query seat mounted puppet
-expect_value "$seat" '~' ' seat_front_left '
+# (Re-seated once on the way as its car's copy spawns: read until it holds.)
+await_value seat '~' ' seat_front_left ' 5 mounted puppet
 shot traffic-host-taken
 expect_peer 'street: out of the car we took' 40
 expect 'player [0-9]+: on foot' 20
