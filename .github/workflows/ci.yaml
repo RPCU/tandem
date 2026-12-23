@@ -30,65 +30,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+permissions:
+  contents: read
+  actions: read # earlier runs and their compiler caches
+
+# The account runs 20 jobs at once, whatever their size: a job here is worth
+# its runner (small steps share one), and one whose inputs an ancestor's
+# passed run already proved ends at once (tools/ci-proven.py: what each job
+# reads; never on main or rc-*).
 jobs:
-  go:
-    name: go (${{ matrix.module }})
-    runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [relay, tools/pilot]
-    defaults:
-      run:
-        working-directory: ${{ matrix.module }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: ${{ matrix.module }}/go.mod
-          cache: false # standard library only: no go.sum
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test -race -count=1 ./...
-
-      - name: Build
-        if: matrix.module == 'relay'
-        run: CGO_ENABLED=0 go build -trimpath -o tandem-relay ./cmd/tandem-relay
-
-  kubernetes:
-    runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-          cache: false
-
-      - name: Install kustomize and kubeconform
-        run: |
-          go install sigs.k8s.io/kustomize/kustomize/v5@v5.8.3
-          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
-
-      # task k8s:check. Gateway and HTTPRoute (Gateway API CRDs) have no
-      # schema kubeconform ships: rendered, not validated.
-      - name: Render and validate the base and the overlays
-        run: |
-          set -o pipefail
-          kustomize build deploy/kubernetes/base | kubeconform -strict -summary -
-          kustomize build deploy/kubernetes/kgateway | kubeconform -strict -summary -skip Gateway,HTTPRoute -
-          kustomize build deploy/kubernetes/playit | kubeconform -strict -summary -
-
   core:
     # task test, split: this job builds (some 4 minutes cold) and hands the
-    # binaries to core-test, whose shards run the tests side by side (some 9
-    # minutes of real-time sessions in a row).
+    # binaries to core-test.
     name: core build (Linux)
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
@@ -98,17 +51,27 @@ jobs:
     env:
       CC: gcc-16
       CXX: g++-16
+    outputs:
+      proven: ${{ steps.inputs.outputs.proven }}
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
 
+      - id: inputs
+        name: Already proven on these inputs?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py core
+
       # Swap, ccache, CMAKE_BUILD_PARALLEL_LEVEL from the runner's memory.
       - uses: ./.github/actions/build-host
+        if: steps.inputs.outputs.proven != 'true'
 
       # relay-loopback builds the relay with Go and runs sessions through it.
       - uses: actions/setup-go@v7
+        if: steps.inputs.outputs.proven != 'true'
         with:
           go-version-file: relay/go.mod
           cache: false
@@ -116,6 +79,7 @@ jobs:
       # Each apt try has its limit, as the test shards' (a mirror that
       # stops answering held this step 29 minutes, 2026-12-23).
       - name: Install the toolchain
+        if: steps.inputs.outputs.proven != 'true'
         run: |
           for try in 1 2 3 4; do
             if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
@@ -128,54 +92,55 @@ jobs:
           done
           exit 1
 
-      # A new key each run, the newest earlier one restored: the cache
-      # follows the tree. Saved even when the build fails, so a rerun
-      # starts from what did compile.
-      - uses: actions/cache/restore@v6
+      - uses: ./.github/actions/ccache-restore
+        if: steps.inputs.outputs.proven != 'true'
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-linux-
+          name: linux
 
       # task test
       - name: Configure
+        if: steps.inputs.outputs.proven != 'true'
         run: cmake --preset linux
 
       - name: Build
+        if: steps.inputs.outputs.proven != 'true'
         run: cmake --build --preset linux
 
       # A tarball: artifacts drop the executable bit. No objects: the
       # binaries, the scripts' ctest files and the build's configuration.
       - name: Pack the binaries
+        if: steps.inputs.outputs.proven != 'true'
         run: tar -cf "$RUNNER_TEMP/core-build.tar" --exclude='*.o' --exclude='*.a' --exclude=CMakeFiles build/linux
 
       - uses: actions/upload-artifact@v7
+        if: steps.inputs.outputs.proven != 'true'
         with:
           name: core-build
           path: ${{ runner.temp }}/core-build.tar
           retention-days: 1
 
       - uses: ./.github/actions/build-report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
 
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() }}
+      # Even when the build fails: a rerun starts from what did compile.
+      - uses: ./.github/actions/ccache-save
+        if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
+          name: linux
 
   core-test:
     name: core tests (${{ matrix.shard }})
     needs: core
-    if: github.event_name != 'workflow_dispatch' || inputs.tests
+    if: needs.core.outputs.proven != 'true' && (github.event_name != 'workflow_dispatch' || inputs.tests)
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # a shard takes 11; a hung one held its runner for 6 hours
+    timeout-minutes: 30 # a hung one held its runner for 6 hours
     strategy:
       fail-fast: false
       matrix:
-        # tandem-tests' cases in three slices (doctest's own --first/--last
-        # over the cases ordered by name), and the scripts' suites.
-        shard: [unit 1/3, unit 2/3, unit 3/3, scripts]
+        # tandem-tests' cases in slices, all on this runner (real-time
+        # sessions over loopback: they wait more than they compute), and the
+        # scripts' suites.
+        shard: [unit, scripts]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -217,35 +182,9 @@ jobs:
         run: |
           if [ "$SHARD" = scripts ]; then
             ctest --preset linux -E '^tandem-tests$'
-            exit
+          else
+            tools/ci-unit-tests.sh build/linux/tests/tandem-tests
           fi
-          bin=build/linux/tests/tandem-tests
-          total=$("$bin" --count | grep 'test cases' | grep -o '[0-9]\+$')
-          part=${SHARD#unit }; part=${part%/*}
-          size=$(( (total + 2) / 3 ))
-          first=$(( (part - 1) * size + 1 )); last=$(( part * size ))
-          echo "cases $first..$last of $total"
-          cd build/linux/tests
-          # A shard takes 11 minutes. One that hangs (unit 3/3, 2026-12-23)
-          # is ended here, not by the job's limit, whose log GitHub drops:
-          # the last case printed is the one before it, the stacks name it.
-          sudo sysctl -qw kernel.yama.ptrace_scope=0 || true
-          stdbuf -oL ./tandem-tests --order-by=name --duration=true \
-            --first="$first" --last="$last" &
-          tests=$!
-          (
-            sleep 1500
-            echo "::error::hung: every thread's stack"
-            sudo apt-get install -y --no-install-recommends gdb >/dev/null 2>&1
-            sudo gdb -p "$tests" -batch -ex 'thread apply all bt' 2>/dev/null
-            kill -9 "$tests"
-          ) &
-          watch=$!
-          status=0
-          wait "$tests" || status=$?
-          pkill -P "$watch" || true
-          kill "$watch" 2>/dev/null || true
-          exit "$status"
 
   plugin:
     name: plugin (Windows, clang-cl)
@@ -263,11 +202,19 @@ jobs:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
 
+      - id: inputs
+        name: Already proven on these inputs?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py plugin
+
       - uses: ./.github/actions/build-host
+        if: steps.inputs.outputs.proven != 'true'
 
       # Ubuntu's own LLVM 20 (20.1.8 on 26.04, as in devenv); apt.llvm.org
       # has no LLVM 20 for 26.04.
       - name: Install LLVM 20
+        if: steps.inputs.outputs.proven != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-20 lld-20 llvm-20 ninja-build
@@ -277,16 +224,18 @@ jobs:
       # is accepted for this repository's CI. SDK 10.0.26100 has no x86_64
       # headers in xwin's manifest: 10.0.22621, as on the laptop.
       - name: Sysroot location
+        if: steps.inputs.outputs.proven != 'true'
         run: echo "TANDEM_XWIN=$RUNNER_TEMP/xwin" >>"$GITHUB_ENV"
 
       - id: sysroot
+        if: steps.inputs.outputs.proven != 'true'
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/xwin
           key: xwin-${{ env.XWIN_VERSION }}-x86_64-sdk-10.0.22621
 
       - name: Fetch the sysroot
-        if: steps.sysroot.outputs.cache-hit != 'true'
+        if: steps.inputs.outputs.proven != 'true' && steps.sysroot.outputs.cache-hit != 'true'
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xwin.tar.gz" \
             "https://github.com/Jake-Shadle/xwin/releases/download/$XWIN_VERSION/xwin-$XWIN_VERSION-x86_64-unknown-linux-musl.tar.gz"
@@ -297,23 +246,25 @@ jobs:
             splat --output "$TANDEM_XWIN"
           du -sh "$TANDEM_XWIN"
 
-      - uses: actions/cache/restore@v6
+      - uses: ./.github/actions/ccache-restore
+        if: steps.inputs.outputs.proven != 'true'
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-plugin-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-plugin-
+          name: plugin
 
       # task build:plugin
       - name: Configure
+        if: steps.inputs.outputs.proven != 'true'
         run: cmake --preset windows
 
       - name: Build
+        if: steps.inputs.outputs.proven != 'true'
         run: cmake --build --preset windows
 
       # Everything tools/package.py takes from build/windows/plugin: a
       # release is packaged from this artifact (release.md, Cutting a
       # release).
       - uses: actions/upload-artifact@v7
+        if: steps.inputs.outputs.proven != 'true'
         with:
           name: tandem-${{ github.sha }}
           path: |
@@ -324,24 +275,30 @@ jobs:
           if-no-files-found: error
 
       - uses: ./.github/actions/build-report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
 
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() }}
+      # Even when the build fails: a rerun starts from what did compile.
+      - uses: ./.github/actions/ccache-save
+        if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-plugin-${{ github.run_id }}-${{ github.run_attempt }}
+          name: plugin
 
   checks:
-    name: docs, natives, strings
+    name: docs, natives, strings, go, manifests
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # an ancestor's proof (tools/ci-proven.py)
+          filter: blob:none
 
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
+
+      - name: What each job reads
+        run: python3 tools/ci-proven.py --test
 
       # task docs:check (links only: the facts check compares with HEAD)
       - name: Docs links
@@ -428,3 +385,59 @@ jobs:
       # are cached; here: every rule it mirrors is still where it reads it)
       - name: Story audit reads each rule from the sources
         run: python3 -I tools/archive/storyaudit.py rules
+
+      # The Go modules and the Kubernetes manifests, unless an ancestor's
+      # passed run had the same ones. Each runs whatever failed above.
+      - id: go
+        name: Go modules already proven?
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py go
+
+      - id: kubernetes
+        name: Manifests already proven?
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py kubernetes
+
+      - uses: actions/setup-go@v7
+        if: ${{ !cancelled() && (steps.go.outputs.proven != 'true' || steps.kubernetes.outputs.proven != 'true') }}
+        with:
+          go-version: stable
+          cache: false # standard library only: no go.sum
+
+      # task relay:test
+      - name: Relay (vet, tests with the race detector, build)
+        if: ${{ !cancelled() && steps.go.outputs.proven != 'true' }}
+        working-directory: relay
+        run: go vet ./... && go test -race -count=1 ./... && CGO_ENABLED=0 go build -trimpath -o tandem-relay ./cmd/tandem-relay
+
+      # task pilot:test
+      - name: Test pilot (vet, tests)
+        if: ${{ !cancelled() && steps.go.outputs.proven != 'true' }}
+        working-directory: tools/pilot
+        run: go vet ./... && go test -race -count=1 ./...
+
+      # The formatting, as the devenv hooks (gofumpt) do locally. golines on
+      # the relay only: tools/pilot has long string literals.
+      - name: Go formatting
+        if: ${{ !cancelled() && steps.go.outputs.proven != 'true' }}
+        run: |
+          go install mvdan.cc/gofumpt@v0.9.1
+          go install github.com/segmentio/golines@v0.13.0
+          bad=$(gofumpt -d relay tools/pilot; cd relay && golines --max-len=160 . --dry-run)
+          [ -z "$bad" ] || { echo "$bad"; exit 1; }
+
+      # task k8s:check. Gateway and HTTPRoute (Gateway API CRDs) have no
+      # schema kubeconform ships: rendered, not validated.
+      - name: Render and validate the manifests
+        if: ${{ !cancelled() && steps.kubernetes.outputs.proven != 'true' }}
+        run: |
+          set -o pipefail
+          go install sigs.k8s.io/kustomize/kustomize/v5@v5.8.3
+          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
+          kustomize build deploy/kubernetes/base | kubeconform -strict -summary -
+          kustomize build deploy/kubernetes/kgateway | kubeconform -strict -summary -skip Gateway,HTTPRoute -
+          kustomize build deploy/kubernetes/playit | kubeconform -strict -summary -

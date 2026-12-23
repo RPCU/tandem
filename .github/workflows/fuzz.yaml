@@ -6,7 +6,7 @@ name: Fuzz
 # a sanitizer report or a leak fails its shard; the log names the seed and the
 # command that plays it again, and a failed seed's golden traces and whole log
 # (every game's wire journal in it: sim.md, "The wire journal") are the
-# shard's artifact (`fuzz-failed-SHARD`).
+# runner's artifact (`fuzz-failed-SHARDS`, a folder per shard).
 on:
   pull_request:
     paths:
@@ -34,6 +34,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  actions: read # earlier runs' compiler caches
+
 jobs:
   build:
     name: sim build (AddressSanitizer)
@@ -54,11 +58,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends g++-16 ninja-build
 
-      - uses: actions/cache/restore@v6
+      - uses: ./.github/actions/ccache-restore
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-asan-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-asan-
+          name: asan
 
       # task sim:fuzz:asan's build
       - name: Configure
@@ -84,28 +86,22 @@ jobs:
       - uses: ./.github/actions/build-report
         if: ${{ !cancelled() }}
 
-      - uses: actions/cache/save@v6
+      - uses: ./.github/actions/ccache-save
         if: ${{ !cancelled() }}
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-asan-${{ github.run_id }}-${{ github.run_attempt }}
+          name: asan
 
   fuzz:
-    name: sim fuzz (${{ matrix.players }} players, shard ${{ matrix.shard }})
+    name: sim fuzz (shards ${{ matrix.shards }})
     needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { players: 2, shard: 0 }
-          - { players: 2, shard: 1 }
-          - { players: 2, shard: 2 }
-          - { players: 3, shard: 3 }
-          - { players: 3, shard: 4 }
-          - { players: 4, shard: 5 }
-          - { players: 4, shard: 6 }
-          - { players: 4, shard: 7 }
+        # Eight shards on two runners: the games play in real time and
+        # mostly wait, and the account runs 20 jobs at once. Shards 0 to 2
+        # are pairs, 3 and 4 parties of three, 5 to 7 of four.
+        shards: ["0 1 3 5", "2 4 6 7"]
     steps:
       # The binary links GCC 16's libstdc++ and libasan.
       - name: Install the runtime
@@ -121,10 +117,14 @@ jobs:
       - name: Unpack the binary
         run: tar -xf "$RUNNER_TEMP/sim-asan.tar"
 
+      - uses: actions/checkout@v7
+        with:
+          path: src
+          sparse-checkout: tools
+
       - name: Fuzz
         env:
-          PLAYERS: ${{ matrix.players }}
-          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ matrix.shards }}
           SEEDS: ${{ inputs.seeds || '25' }}
           SECONDS_EACH: ${{ inputs.seconds || '30' }}
           FIRST: ${{ inputs.first || '1' }}
@@ -132,41 +132,27 @@ jobs:
         run: |
           # Other seeds each night: the day of the year, in millions.
           if [ "$NIGHTLY" = true ]; then FIRST=$(( $(date +%-j) * 1000000 + 1 )); fi
-          first=$(( FIRST + SHARD * 1000 ))
-          echo "seeds $first..$(( first + SEEDS - 1 )), $SECONDS_EACH s each, $PLAYERS players"
-          set +e
-          build/asan/peer/tandem-peer sim-fuzz --players "$PLAYERS" --seeds "$SEEDS" \
-            --first "$first" --seconds "$SECONDS_EACH" --pace 4 --quiet \
-            --keep-failed fuzz-failed 2>&1 | tee fuzz.log
-          status=${PIPESTATUS[0]}
-          set -e
-          grep -E 'sim-fuzz: (soak|[0-9]+ of)' fuzz.log >>"$GITHUB_STEP_SUMMARY" || true
-          # The message types this shard's games never sent nor heard, one a
-          # line, for the coverage job (none written: no report, a crash).
-          mkdir -p fuzz-coverage
-          if line=$(grep -oP 'never crossed either way: \K.*' fuzz.log | tail -1) && [ -n "$line" ]; then
-            tr ' ' '\n' <<<"$line" | grep -vx -- '-' >"fuzz-coverage/shard-$SHARD.txt" || true
-          fi
-          # Each failed seed: what it found and the command that plays it
-          # again (the artifact holds its traces and its log).
-          grep -E 'FAILED|sim-fuzz:   ' fuzz.log >>"$GITHUB_STEP_SUMMARY" || true
-          if [ -d fuzz-failed ]; then cp fuzz.log fuzz-failed/; fi
-          if [ "$status" = 0 ]; then exit 0; fi
-          # A sanitizer's report or a crash: always a failure.
-          if [ "$status" != 1 ] || grep -qE 'AddressSanitizer|LeakSanitizer|runtime error' fuzz.log; then
-            echo "::error::a sanitizer report or a crash (status $status)"
-            exit 1
-          fi
-          # Any failed seed fails the shard, a party's as a pair's, with a
-          # finding or without one (seed 4023 failed on its guests' return
-          # alone, no finding, and its shard passed while parties had a list
-          # of known findings).
-          exit 1
+          export FIRST
+          pids=()
+          for shard in $SHARDS; do
+            src/tools/ci-fuzz-shard.sh "$shard" build/asan/peer/tandem-peer &
+            pids+=($!)
+          done
+          failed=0
+          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+          times
+          exit "$failed"
+
+      - name: Name the artifacts
+        if: ${{ !cancelled() }}
+        env:
+          SHARDS: ${{ matrix.shards }}
+        run: echo "RUNNER_SHARDS=${SHARDS// /-}" >>"$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: fuzz-coverage-${{ matrix.shard }}
+          name: fuzz-coverage-${{ env.RUNNER_SHARDS }}
           path: fuzz-coverage/
           retention-days: 3
           if-no-files-found: ignore
@@ -174,7 +160,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: fuzz-failed-${{ matrix.shard }}
+          name: fuzz-failed-${{ env.RUNNER_SHARDS }}
           path: fuzz-failed/
           retention-days: 7
           if-no-files-found: ignore

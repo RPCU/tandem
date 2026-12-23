@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Is a CI job already proven for this commit? True when an ancestor's CI run
+passed whole and nothing the job reads has changed since: it would build and
+test the same inputs again.
+
+  tools/ci-proven.py JOB       go, kubernetes, core or plugin: says why, and
+                               writes proven=true|false to $GITHUB_OUTPUT
+  tools/ci-proven.py --test    (CI's checks job)
+
+main, rc-* branches, tags, pull requests from forks and runs by hand always
+run everything. So does any doubt: no answer from GitHub, no such ancestor,
+a change under .github/ or to this file.
+
+A job lists what it does NOT read: a path nobody thought of runs it. The
+proof holds from run to run: one that skipped a job passed on inputs an
+earlier run proved.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+TEXTS = r"[^/]*\.md$|(LICENSE|NOTICE|Taskfile\.yml|default\.nix|devenv\.[a-z]+|\.envrc|\.gitignore)$"
+UNREAD = {
+    # `go vet`, `go test` and gofumpt in relay/ and tools/pilot/; nothing else.
+    "go": r"(?!relay/|tools/pilot/)",
+    # deploy/kubernetes, rendered and validated; nothing else.
+    "kubernetes": r"(?!deploy/)",
+    # The Linux build and its tests read core, peer, tests, vendor, relay
+    # (relay-loopback) and, through TANDEM_SOURCE_DIR (checked by --test),
+    # dist, docs/research/data and scripts/tandem/*Natives.reds.
+    # tests/scripts is the scripts' suite, for redscript-vm (not in CI).
+    "core": r"docs/.*\.md$|scripts/(?!.*Natives\.reds$)|(tweaks|plugin|deploy|nix|npins|tools|deps)/|tests/(scripts/|tools_)|" + TEXTS,
+    # The DLL: plugin, core, vendor, cmake (TANDEM_BUILD_PEER is off).
+    "plugin": r"(docs|scripts|tweaks|peer|tests|relay|deploy|nix|npins|dist|tools|deps)/|" + TEXTS,
+}
+# What decides runs everything.
+ALWAYS = r"\.github/|tools/ci-proven\.py$"
+
+
+def reads(job, path):
+    return bool(re.match(ALWAYS, path)) or not re.match(UNREAD[job], path)
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+
+
+def passed():
+    """The commits whose CI run (a push) passed, the last 100."""
+    url = (f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}"
+           "/actions/workflows/ci.yaml/runs?event=push&status=success&per_page=100")
+    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=20) as answer:
+        return {run["head_sha"]: run["html_url"] for run in json.load(answer)["workflow_runs"]}
+
+
+def proof(job):
+    """(proven?, why)."""
+    ref, event = os.environ.get("GITHUB_REF", ""), os.environ.get("GITHUB_EVENT_NAME", "")
+    if event != "push" or not ref.startswith("refs/heads/"):
+        return False, f"{event} of {ref} runs everything"
+    if re.match(r"refs/heads/(main$|rc-)", ref):
+        return False, f"{ref} runs everything"
+    try:
+        runs = passed()
+        ancestor = next((c for c in git("rev-list", "-n", "2000", "HEAD^@").split() if c in runs), None)
+        if not ancestor:
+            return False, "no ancestor whose run passed"
+        changed = git("diff", "--name-only", "--no-renames", "-z", ancestor, "HEAD").split("\0")[:-1]
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        return False, f"no proof could be looked up ({error!r})"
+    read = [path for path in changed if reads(job, path)]
+    if read:
+        return False, f"{len(read)} file(s) it reads changed since {ancestor[:8]}: {', '.join(read[:5])}"
+    return True, f"nothing it reads changed since {ancestor[:8]}, whose run passed: {runs[ancestor]}"
+
+
+def test():
+    for job, path, want in (
+            ("go", "relay/go.mod", True), ("go", "tools/pilot/main.go", True), ("go", "core/src/relay.cpp", False),
+            ("kubernetes", "deploy/kubernetes/base/relay.yaml", True), ("kubernetes", "relay/Dockerfile", False),
+            ("core", "core/src/npcs.cpp", True), ("core", "relay/internal/relay/wire.go", True), ("core", "dist/exceptions.txt", True),
+            ("core", "scripts/tandem/Natives.reds", True), ("core", "scripts/tandem/System.reds", False), ("core", "tests/npcs_test.cpp", True),
+            ("core", "tests/scripts/Rides.reds", False), ("core", "vendor/enet", True), ("core", "CMakePresets.json", True),
+            ("core", "docs/research/data/v-poses-2.50.tsv", True), ("core", "docs/ARCHITECTURE.md", False), ("core", "a/new/place", True),
+            ("plugin", "plugin/src/main.cpp", True), ("plugin", "core/include/tandem/protocol.hpp", True), ("plugin", "vendor/RED4ext.SDK", True),
+            ("plugin", "cmake/windows.cmake", True), ("plugin", "tests/npcs_test.cpp", False), ("plugin", "tools/scenarios/smoke.sh", False)):
+        assert reads(job, path) == want, (job, path)
+    for job in UNREAD:
+        assert reads(job, ".github/workflows/ci.yaml") and reads(job, "tools/ci-proven.py")
+    # Every file or folder of the tree a core test opens is one it reads.
+    for source in sorted((ROOT / "tests").glob("*.cpp")):
+        for path in re.findall(r'TANDEM_SOURCE_DIR\s*"/([^"]+)"', source.read_text()):
+            probe = path + "/XNatives.reds" if path == "scripts/tandem" else path + "/x" if (ROOT / path).is_dir() else path
+            assert reads("core", probe), f"{source.name} opens {path}, which UNREAD['core'] says it does not read"
+    # The scripts' folder is opened for its *Natives.reds alone.
+    opened = [s.name for s in sorted((ROOT / "tests").glob("*.cpp")) if 'TANDEM_SOURCE_DIR "/scripts' in s.read_text()]
+    assert opened == ["natives_contract_test.cpp"], f"{opened} open scripts/: which files? (UNREAD['core'])"
+    # Nor does the DLL's build name a folder it is said not to read.
+    for lists in (ROOT / "CMakeLists.txt", ROOT / "plugin/CMakeLists.txt", ROOT / "core/CMakeLists.txt"):
+        for path in re.findall(r"\$\{CMAKE_SOURCE_DIR\}/([\w./-]+)", lists.read_text()):
+            assert reads("plugin", path + "/x") and reads("core", path + "/x"), (lists, path)
+    print("ci-proven: ok")
+
+
+def main(argv):
+    if argv == ["--test"]:
+        return test()
+    job, = argv
+    if job not in UNREAD:
+        sys.exit(f"ci-proven: no job {job}")
+    proven, why = proof(job)
+    line = f"{job}: {'skipped' if proven else 'runs'}: {why}"
+    print(line)
+    for variable, text in (("GITHUB_OUTPUT", f"proven={str(proven).lower()}"), ("GITHUB_STEP_SUMMARY", line)):
+        if os.environ.get(variable):
+            with open(os.environ[variable], "a") as out:
+                out.write(text + "\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
