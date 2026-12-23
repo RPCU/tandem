@@ -332,7 +332,8 @@ things named: the install, the prefix, the cloud folder.
 ## A test game never saves
 
 `tools/instance.sh role` and `tools/game.sh role` write `saves = off` (and
-`host_world = off`, unless a scenario's `ensure ROLE host_world=on` asks): the
+`host_world = off`, unless a scenario's `ensure ROLE host_world=on` asks; and
+`test = on`, which test-only code reads, kept when a scenario sets `saves=on`): the
 game locks saving from its first tick (`TandemSystem.LockTestSaves`, as the
 pilot does) and logs `saves: off`. A hosting instance autosaved in the fight
 that killed its V, and every start after loaded that save, dead
