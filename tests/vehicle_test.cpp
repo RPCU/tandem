@@ -139,7 +139,7 @@ TEST_CASE("a copy follows a correction at under 1 g, and is put back only metres
   CHECK(view.position.x == doctest::Approx(track.ReferenceAt(t + 20'000).position.x));
 }
 
-TEST_CASE("a copy moves no faster than our world: a short world step, a world paused") {
+TEST_CASE("a copy moves by the step it is given: a hitch's, none") {
   using Track = sync::VehicleTrack;
   Track track;
   // 15 m/s, states every 33 ms, drawn every 16 ms 100 ms behind (the states
@@ -157,15 +157,14 @@ TEST_CASE("a copy moves no faster than our world: a short world step, a world pa
   std::uint64_t us = 1'100'000;
   for (; us < 1'500'000; us += 16'000)
     at(us, 0.016f);
-  // A frame 377 ms long in real time whose world moved 33 ms: the copy goes
-  // 33 ms on at 15 m/s (and its slack), not the 0.1 s a frame may move, nor
-  // 377 ms.
+  // A frame 377 ms long in real time whose engine moved 33 ms: the copy
+  // goes 33 ms on at 15 m/s, not 377 ms.
   const float before = at(us, 0.016f).position.x;
   us += 377'000;
   const auto hitch = at(us, 0.033f);
   CHECK(hitch.position.x - before == doctest::Approx(15.f * 0.033f).epsilon(0.05));
   CHECK(hitch.velocity.x == doctest::Approx(15.f).epsilon(0.02)); // no change of speed
-  // Paused (a world step of 0): it stays.
+  // A step of 0 (no time passed for the engine): it stays.
   us += 16'000;
   const auto paused = at(us, 0.f);
   CHECK(paused.position.x == hitch.position.x);
@@ -260,18 +259,32 @@ struct Lcg {
 // engine's own).
 enum class Read { AtCall, AtFrame };
 
+// How the passenger's copy is drawn: 0.4.0's drawing (VehicleTrack's
+// AtBefore), or #1071's follower moved each frame by the engine's
+// undilated step (Runtime::VehicleOf, engine::EngineStep), by our world's
+// step (dilated in slow motion), or given no step (the render step, as
+// with the feature "engine time" off).
+enum class Copy { Before, Engine, World, Render };
+
 struct Ride {
   double driverFps{30}, passengerFps{60};
   double speed{14};  // m/s, give or take 0.5
   double spreadMs{}; // Read::AtFrame
   bool hitch{};      // one 587 ms frame of the passenger's (riderec-61)
+  bool slowMotion{}; // the passenger's world at 0.2 from 8 to 14 s (its world step's)
+  Copy copy{Copy::Before};
   std::uint64_t seed{11};
 };
 
 struct Shake {
   double worst{}, rms{}; // the drawn speed's change from frame to frame, m/s
   double afterHitch{};   // metres off the car's place 200 ms back, the frame after the hitch
+  double off{};          // the same, at most, past 3 s after a hitch
 };
+
+// The engine's step for a frame `real` seconds long: its own, held at
+// 36.8 ms through a hitch (riderec-61: a 587 ms frame), never dilated.
+constexpr double kHitchEngineStep = 0.0368;
 
 // A car on a road, its driver's and its passenger's frames random (each
 // ±30 % of the rate's), its states 20 to 60 ms on the way and one in
@@ -309,19 +322,29 @@ Shake DrawnSpeed(Read read, const Ride &ride) {
   }
   std::ranges::stable_sort(sent, {}, &Sent::arrivalUs);
   sync::VehicleTrack track;
-  track.SetAsBefore(true);
+  track.SetAsBefore(ride.copy == Copy::Before);
   std::size_t heard = 0;
-  double lastX = 0.0, lastSpeed = 0.0, sum = 0.0;
+  double lastX = 0.0, lastSpeed = 0.0, sum = 0.0, hitchAt = -10.0;
   int frames = 0, measured = 0, sinceHitch = 99;
   Shake shake;
   for (double begun = 3.0, step = 1.0 / ride.passengerFps; begun < 21.0;) {
     const auto local = moment(begun, step);
     while (heard < sent.size() && sent[heard].arrivalUs <= local)
       track.Push(sent[heard++].state);
-    const auto view = track.Draw(local, local - 200'000);
+    const double engine = sinceHitch == 0 ? kHitchEngineStep : step;
+    const double dilation = ride.slowMotion && begun > 8.0 && begun < 14.0 ? 0.2 : 1.0;
+    const float stepS = ride.copy == Copy::Engine  ? static_cast<float>(engine)
+                        : ride.copy == Copy::World ? static_cast<float>(engine * dilation)
+                                                   : -1.f;
+    const auto view = track.Draw(local, local - 200'000, stepS);
     const double drawnSpeed = (view.position.x - lastX) / step;
-    if (sinceHitch == 0)
-      shake.afterHitch = std::abs(view.position.x - place(begun - 0.2));
+    const double off = std::abs(view.position.x - place(begun - 0.2));
+    if (sinceHitch == 0) {
+      shake.afterHitch = off;
+      hitchAt = begun;
+    }
+    if (frames >= 2 && begun > hitchAt + 3.0)
+      shake.off = std::max(shake.off, off);
     if (frames >= 2 && sinceHitch > 1) {
       const double change = std::abs(drawnSpeed - lastSpeed);
       shake.worst = std::max(shake.worst, change);
@@ -373,12 +396,42 @@ TEST_CASE("a car drawn at its frames' beginnings is where it was after our own h
   // steered moment fell behind and jumped; at the frame's beginning the car
   // is where the driver's was 200 ms before, the frame after. 0.4.0's
   // drawing moves it there in that frame (5.3 m at 9 m/s); #1071's copy
-  // moves by our world's step and closes the rest as a car can.
+  // moves by the engine's step (36.8 ms) and closes the rest as a car can:
+  // never faster than its bounds, on the car within 3 s.
   for (const double fps : {30.0, 60.0, 120.0}) {
     CAPTURE(fps);
-    const auto shake = DrawnSpeed(Read::AtFrame, {.passengerFps = fps, .hitch = true});
-    CHECK(shake.afterHitch < 0.05);
-    CHECK(shake.worst < 0.5);
+    const auto before = DrawnSpeed(Read::AtFrame, {.passengerFps = fps, .hitch = true});
+    CHECK(before.afterHitch < 0.05);
+    CHECK(before.worst < 0.5);
+    const auto copy =
+        DrawnSpeed(Read::AtFrame, {.passengerFps = fps, .hitch = true, .copy = Copy::Engine});
+    MESSAGE(fps << " fps, a 587 ms hitch: the copy " << copy.afterHitch
+                << " m behind the frame after, speed change a frame at most " << copy.worst << ", "
+                << copy.off << " m off past 3 s");
+    CHECK(copy.afterHitch == doctest::Approx(14.0 * (0.587 - kHitchEngineStep)).epsilon(0.1));
+    CHECK(copy.worst < 0.5);
+    CHECK(copy.off < 0.1);
+  }
+}
+
+TEST_CASE("a copy moved by the engine's time runs at the car's speed through our slow motion") {
+  // Our world slowed (0.2: a Sandevistan, a scene), the driver's car is not:
+  // the engine's step stays the real time (riderec-62: 34.0 ms of engine
+  // time a frame against 6.8 ms of world), the copy at the car's speed,
+  // into it and out of it. Moved by our world's step, it fell behind at
+  // 80 % of its speed and snapped back 20 m later.
+  for (const double fps : {30.0, 60.0}) {
+    CAPTURE(fps);
+    const auto engine =
+        DrawnSpeed(Read::AtFrame, {.passengerFps = fps, .slowMotion = true, .copy = Copy::Engine});
+    const auto world =
+        DrawnSpeed(Read::AtFrame, {.passengerFps = fps, .slowMotion = true, .copy = Copy::World});
+    MESSAGE(fps << " fps, slow motion 8 to 14 s: by the engine's step " << engine.off
+                << " m off at most (speed change a frame " << engine.worst << "), by the world's "
+                << world.off << " m (" << world.worst << ")");
+    CHECK(engine.off < 0.1);
+    CHECK(engine.worst < 0.5);
+    CHECK(world.off > 5.0);
   }
 }
 
@@ -387,17 +440,30 @@ TEST_CASE("a car drawn at its frames' beginnings, our read off the engine's by a
   // what the other plugins do and the loop's own work: each frame's moment
   // off by up to `spreadMs`. With 0.4.0's drawing the speed changes by
   // about speed x 2 spread / step from frame to frame (the rows of the first
-  // ride with this build give the spread; #1071's copy moves by our world's
-  // step and takes a moment's error at 8 m/s^2 at most).
+  // ride with this build give the spread). #1071's copy moves by the
+  // engine's own step, which our read's spread is not in, and takes the
+  // moment's error at kCorrectAccel at most; given no step (the render
+  // step: "engine time" off), the spread is in its motion again.
   for (const double fps : {60.0, 120.0}) {
     for (const double spread : {0.1, 0.25, 1.0}) {
       CAPTURE(fps);
       CAPTURE(spread);
-      const auto shake = DrawnSpeed(
-          Read::AtFrame, {.driverFps = 30, .passengerFps = fps, .speed = 14, .spreadMs = spread});
+      Ride ride{.driverFps = 30, .passengerFps = fps, .speed = 14, .spreadMs = spread};
+      const auto before = DrawnSpeed(Read::AtFrame, ride);
+      ride.copy = Copy::Engine;
+      const auto engine = DrawnSpeed(Read::AtFrame, ride);
+      ride.copy = Copy::Render;
+      const auto render = DrawnSpeed(Read::AtFrame, ride);
       MESSAGE(fps << " fps, our read off by up to " << spread << " ms: speed change a frame rms "
-                  << shake.rms << " m/s (worst " << shake.worst << ")");
-      CHECK(shake.worst < 14.0 * 6.0 * spread / 1e3 * fps + 0.5);
+                  << before.rms << " m/s (worst " << before.worst << "); the copy by the "
+                  << "engine's step " << engine.rms << " (" << engine.worst << "), by the render "
+                  << "step " << render.rms << " (" << render.worst << ")");
+      CHECK(before.worst < 14.0 * 6.0 * spread / 1e3 * fps + 0.5);
+      CHECK(engine.rms < 0.1);
+      CHECK(engine.worst < 0.5);
+      CHECK(engine.off < 0.1);
+      if (spread >= 0.25)
+        CHECK(render.rms > 2.0 * engine.rms);
     }
   }
 }

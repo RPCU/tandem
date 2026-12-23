@@ -112,10 +112,12 @@ public:
   static constexpr float kOwedMs = 0.5f;
   static constexpr float kSnapM = 20.f;
   static constexpr float kTurnSnapRad = 1.f;
-  // A frame longer than kMaxFrameS moves the copy that far only (our own
-  // game's hitch: its world, clamped, moved no more), the rest corrected;
-  // one longer than kResetS (not drawn meanwhile) starts on the reference.
-  static constexpr float kMaxFrameS = 0.1f;
+  // Given no step (tests; a game whose engine time we cannot read), a
+  // frame moves the copy by its render step, kMaxFrameS at most (the
+  // engine's own longest: riderec-61's world steps never passed 66.0 ms),
+  // the rest corrected; one longer than kResetS (not drawn meanwhile)
+  // starts on the reference.
+  static constexpr float kMaxFrameS = 0.066f;
   static constexpr float kResetS = 1.f;
   // Longer between two states, or a bigger turn (a teleport, a crash's
   // spin): their orientation is slerped, not on the cubic.
@@ -124,16 +126,20 @@ public:
 
   void Push(const proto::VehicleState &state);
   // Where the car is drawn at `renderUs` (host clock, the car's delay
-  // applied). Called once a frame: the copy moves on from the last one, by
-  // at most `maxMoveS` of motion, our world's step this frame (a frame long
-  // in real time whose world the engine moved less: the copy goes no
-  // faster than our world; 0, a world paused: it stays), and changes speed
-  // at its bounds over that step. What it lost to it is caught up after.
-  VehicleView At(std::uint64_t renderUs, float maxMoveS = kMaxFrameS);
+  // applied). Called once a frame: the reference is the states at
+  // `renderUs`; the copy moves on from the last frame by `stepS` of motion,
+  // the engine's own undilated time this frame (GetEngineTime's step), and
+  // changes speed at its bounds over it. That step is the world's on a
+  // normal frame, to the microsecond, with none of our clock read's spread;
+  // in slow motion the real time (the driver's car is not slowed); in a
+  // freeze of ours the engine's, held as the world's (66 ms at most): the
+  // copy moves that much and catches up as a car can. Below 0: the render
+  // step, kMaxFrameS at most.
+  VehicleView At(std::uint64_t renderUs, float stepS = -1.f);
   // The same, the moment smoothed (RenderClock): `targetUs` on the host
   // clock, `localUs` our own clock now.
-  VehicleView Draw(std::uint64_t localUs, std::uint64_t targetUs, float maxMoveS = kMaxFrameS) {
-    return At(m_clock.At(localUs, targetUs), maxMoveS);
+  VehicleView Draw(std::uint64_t localUs, std::uint64_t targetUs, float stepS = -1.f) {
+    return At(m_clock.At(localUs, targetUs), stepS);
   }
   bool Empty() const { return m_samples.empty(); }
   // (tests) Drawn as before 0.4.1: the orientation slerped between the two

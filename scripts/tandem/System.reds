@@ -153,10 +153,6 @@ public class TandemSystem extends ScriptableSystem {
   public let m_puppets: array<ref<TandemPuppet>>;
   // Exact (TandemClock.RealSeconds): our V's velocity is a step over it.
   private let m_lastSampleTime: Double;
-  // The world's clock at the last tick, exact (EngineTime.ToDouble): the
-  // step the car copies may move (NoteWorldStep).
-  private let m_stepWorld: Double;
-  private let m_stepRead: Bool;
   private let m_lastPosition: Vector4;
   private let m_haveLast: Bool;
   public let m_probe: ref<TandemProbe>;
@@ -1676,20 +1672,6 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
-  // Our world's step since the last tick, exact (a float clock moves by
-  // 1/128 s past 65 536 s): no car copy moves more than it this frame, none
-  // while the world stands still (Runtime::VehicleOf; a hitch moved the
-  // world 31 ms in 486 ms, ride passes 2026-12-23). A second tick in the
-  // same frame notes nothing: the frame's first note holds.
-  private func NoteWorldStep() -> Void {
-    let world = EngineTime.ToDouble(GameInstance.GetSimTime(this.GetGameInstance()));
-    if this.m_stepRead {
-      TandemNative.NoteWorldStep(Cast<Float>(world - this.m_stepWorld));
-    }
-    this.m_stepWorld = world;
-    this.m_stepRead = true;
-  }
-
   private func TickOnce() -> Void {
     this.StepClocks();
     this.LockTestSaves();
@@ -1697,7 +1679,6 @@ public class TandemSystem extends ScriptableSystem {
     // wraps that may run on job threads: StreamingNatives.reds).
     this.DrainStreamed();
     this.TickDeleting();
-    this.NoteWorldStep();
     // Bodies someone sat in that a session left over, session or not.
     this.Leftovers().Sweep(this, this.Now());
     // The warning line's waiting notices, each in its turn, session or not

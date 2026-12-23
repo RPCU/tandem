@@ -11,9 +11,9 @@
 // the true drive at the moments drawn: the position's and the orientation's
 // error, and the copy's own pitch, roll and yaw accelerations and its
 // linear acceleration less the true car's own (its physics, on its world's
-// time: a hitch is no acceleration of the car), each frame's step on the
-// passenger's world time (a hitch's as the engine gives it, at most
-// kMaxFrameS; the copy is given it too: VehicleTrack::At). Both ways: as
+// time: a hitch is no acceleration of the car), each frame's step the
+// engine's (a hitch's held as the engine holds it; no slow motion here, so
+// the world's too; the copy is given it: VehicleTrack::At). Both ways: as
 // before 0.4.1 (stamped when the net thread sent it, slerped, on at full
 // speed, faded, snapped past 5 m), and as now.
 
@@ -277,8 +277,8 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
     const auto frameUs = static_cast<std::uint64_t>(frame);
     while (delivered < packets.size() && packets[delivered].arrivalUs <= frameUs)
       track.Push(packets[delivered++].state);
-    // Our world's step to this frame, as the engine gives it (a hitch's
-    // world moves less than its real time).
+    // The engine's step to this frame (Runtime::VehicleOf): a hitch's held,
+    // less than its real time.
     const auto view = track.Draw(frameUs, frameUs - kDelayUs, static_cast<float>(worldStep));
     const double since =
         lastFrame ? std::min(worldStep, static_cast<double>(sync::VehicleTrack::kMaxFrameS)) : 0.0;

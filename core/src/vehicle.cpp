@@ -302,7 +302,7 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
   return ref;
 }
 
-VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
+VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   if (m_asBefore)
     return AtBefore(renderUs);
   VehicleView view;
@@ -338,9 +338,10 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
     const bool sameKind = ref.extrapolated == m_reference.extrapolated &&
                           (!ref.extrapolated || ref.fromSeq == m_reference.fromSeq);
     const bool impact = !sameKind && ref.accel > kImpactAccel;
-    // The frame's step in our world (the rider's): the motion drawn and the
-    // speed's change both over it, so the bounds hold as the rider sees them.
-    const float moved = std::clamp(std::min({dt, kMaxFrameS, maxMoveS}), 0.f, kMaxFrameS);
+    // The frame's step as the engine timed it (the rider's world moves by
+    // it on a normal frame): the motion drawn and the speed's change both
+    // over it, so the bounds hold as the rider sees them.
+    const float moved = stepS >= 0.f && std::isfinite(stepS) ? stepS : std::min(dt, kMaxFrameS);
     const float shown = sameKind ? std::max(ref.accel, m_reference.accel) * moved
                         : impact ? ref.change
                                  : ref.accel * moved;

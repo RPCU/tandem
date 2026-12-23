@@ -136,14 +136,18 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     (`kOwedMs`; less goes to the correction), is owed and taken in the
     frames after (dropped, a wall's stop with states on time went 3.5 m
     through the wall; a frozen driver's chord, which no state shows, is
-    owed back as it ends: none taken; a frame our world moved 2 ms or
+    owed back as it ends: none taken; a frame the engine moved 2 ms or
     more less than its real time owes nothing, its rest goes to the
     correction); the rest (leaving a
     guess, a hitch of the driver's game that froze its car while the clock
-    ran, a hitch of ours: a frame moves the copy by our world's step, the
-    engine's, 0.1 s at most and nothing while paused: `VehicleOf`'s
-    `worldStepS`, the frame's first call's, else the step the script's tick
-    noted, `NoteWorldStep`) at
+    ran, a hitch of ours: a frame moves the copy by the engine's own
+    undilated step, `GameInstance.GetEngineTime`'s, read from its raw ticks
+    in our PreBuckets update, `engine::EngineStep`: the world's step to the
+    microsecond on a normal frame, with none of our clock read's spread;
+    the real time in our slow motion, the driver's car not being slowed;
+    held as the world's in a hitch, 66 ms at most; the clock, `FrameUs`,
+    places the reference. The feature `engine time` off, or a frame our
+    update did not run: the render step, `kMaxFrameS` at most) at
     8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
     1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`). Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
@@ -151,7 +155,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     2026-12-23); traffic 200 ms behind, `netcode.md`). A driver's state is stamped when the game read
     the car (`Runtime::SubmitLocalVehicle`), not at the net thread's pass;
     one view per player per engine frame (`Runtime::VehicleOf`, keyed on
-    `EngineFrameId`: the ride's early move and the position's and
+    `EngineFrame`: the ride's early move and the position's and
     orientation's natives read the same).
     `tests/vehicle_drive_test.cpp` replays a drive (30 and 60 fps uneven
     frames, hitches of either game as the engine has them (a long frame
@@ -341,8 +345,9 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   (`Runtime::FrameUs`, read as the engine's frame begins, before
   PreBuckets; `smoothing.md`); `vehicle ride early` counts, with the camera
   watch on, a tick in another engine frame than PreBuckets ran in, moved or
-  not. The step the early move passes is `FrameInfo.deltaTime`, the step the
-  world moves by: in normal time the engine's `GetEngineTime` step to the
+  not. The copy it draws moves by the engine's step (`engine::EngineStep`,
+  read first in the same update); `FrameInfo.deltaTime`, the step the world
+  moves by, is in normal time the engine's `GetEngineTime` step to the
   microsecond on every frame (riderec-61), in slow motion world time
   (7.5 ms per 37 ms frame at 0.2, riderec-62). Its riders
   (mounted), wheels, lamps, sound and marker are the engine's, placed after

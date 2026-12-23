@@ -508,22 +508,18 @@ public:
   void PushRemoteSeat(const proto::Seat &seat);
   std::optional<proto::Seat> RemoteSeat(proto::PlayerId player, std::uint32_t &changes);
   void PushRemoteVehicle(const proto::VehicleState &vehicle);
-  // Where to draw the player's car now (the same delay as their body). One
-  // view per player per engine frame (EngineFrame): every read in it, the
-  // ride's early move (engine/ride_frame.cpp) and the script's position and
-  // orientation natives, sees the same moment and the track advances once.
-  // Before any engine frame is counted: within kVehicleViewReuseUs.
-  // `worldStepS`: our world's step this frame (the engine's FrameInfo
-  // deltaTime): the copy moves no more than that (0, a world paused: it
-  // stays; sync::VehicleTrack::At). Only the frame's first call advances
-  // the track, so only its value counts; a later caller's is ignored (a 0
-  // there freezes nothing). Not given (below 0): the step the script's
-  // tick noted this frame (NoteWorldStep), else kMaxFrameS.
+  // Where to draw the player's car now (as far back as its own stream
+  // needs). One view per player per engine frame (EngineFrame): every read
+  // in it, the ride's early move (engine/ride_frame.cpp) and the script's
+  // position and orientation natives, sees the same moment and the track
+  // advances once. Before any engine frame is counted: within
+  // kVehicleViewReuseUs. The reference is placed at the frame's moment
+  // (FrameUs); the copy moves by `stepS`, or (below 0) by the engine's
+  // undilated time this frame (engine::EngineStep, read in our PreBuckets
+  // update; sync::VehicleTrack::At). Without it (the feature "engine time"
+  // off, registered; a frame our update did not run), by the render step.
   static constexpr std::uint64_t kVehicleViewReuseUs = 1'000;
-  sync::VehicleView VehicleOf(proto::PlayerId player, float worldStepS = -1.f);
-  // Our world's step this frame, from the script's tick (System.reds
-  // TickOnce): the first note of an engine frame holds for it.
-  void NoteWorldStep(float seconds);
+  sync::VehicleView VehicleOf(proto::PlayerId player, float stepS = -1.f);
   // Our V's ride (scripts/tandem/Transit.reds), game -> net (newest only);
   // the others' rides, net -> game (latest + count; kind None: none).
   void SubmitLocalTransit(const proto::Transit &transit);
@@ -1205,9 +1201,6 @@ private:
   std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
-  // NoteWorldStep: in which engine frame (0: none), and the step.
-  std::atomic<std::uint64_t> m_worldStepFrame{0};
-  std::atomic<float> m_worldStep{0.f};
   std::atomic<std::uint64_t> m_engineStepUs{0};  // FrameStepUs
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign

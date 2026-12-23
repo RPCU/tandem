@@ -18,6 +18,7 @@
 
 #include "engine/crowd.hpp"
 #include "engine/posestream.hpp"
+#include "engine/ride_frame.hpp"
 
 #include "tandem/files.hpp"
 #include "tandem/names.hpp"
@@ -1014,7 +1015,7 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
           {.seq = vehicle.seq, .timeUs = vehicle.timeUs, .position = vehicle.position}, arrival);
 }
 
-sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float worldStepS) {
+sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
   // The frame's moment, not our clock read now (FrameUs).
   const auto localUs = FrameUs();
   const auto now = m_clock.NowUs(localUs);
@@ -1045,15 +1046,15 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float worldStepS) {
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
-  if (worldStepS < 0.f)
-    worldStepS = frame != 0 && m_worldStepFrame.load(std::memory_order_relaxed) == frame
-                     ? m_worldStep.load(std::memory_order_relaxed)
-                     : sync::VehicleTrack::kMaxFrameS;
+  // The engine's own time this frame moves the copy (none read: the
+  // render step).
+  if (float engine = 0.f; stepS < 0.f && engine::EngineStep(engine, frame))
+    stepS = engine;
   drawn.frame = frame;
   drawn.localUs = localUs;
   drawn.view = m_vehicleSmoothing.load(std::memory_order_relaxed)
-                   ? car->second.Draw(localUs, target, worldStepS)
-                   : car->second.At(target, worldStepS);
+                   ? car->second.Draw(localUs, target, stepS)
+                   : car->second.At(target, stepS);
   if (ride::On())
     ride::NoteDraw({.player = player,
                     .engineFrame = EngineFrame(),
@@ -1190,16 +1191,6 @@ bool Runtime::SkipHeld(std::uint64_t now) const { return observer::SkipHeld(Skip
 bool Runtime::HeldNotStalled(std::uint64_t now) const {
   return observer::HeldNotStalled(m_lastEngineFrameUs.load(std::memory_order_relaxed),
                                   LoadingShown(now) || SkipHeld(now), now);
-}
-
-void Runtime::NoteWorldStep(float seconds) {
-  const auto frame = EngineFrame();
-  if (frame == 0 || !std::isfinite(seconds) ||
-      m_worldStepFrame.load(std::memory_order_relaxed) == frame)
-    return;
-  m_worldStep.store(std::clamp(seconds, 0.f, sync::VehicleTrack::kMaxFrameS),
-                    std::memory_order_relaxed);
-  m_worldStepFrame.store(frame, std::memory_order_relaxed);
 }
 
 void Runtime::NoteEngineFrame() {
