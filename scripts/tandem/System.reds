@@ -1732,6 +1732,11 @@ public class TandemSystem extends ScriptableSystem {
       if this.PilotOn() {
         this.m_pilot.Tick();
       }
+      // (test) "npc hostile" gangers without a session too (record-drain's
+      // run with the session off): hostile to our V as in one.
+      if ArraySize(this.m_testNpcs) > 0 {
+        this.TickHostileTests();
+      }
       if TandemNative.Recording() {
         this.RecordTick();
         this.Next(0.0);
@@ -2165,7 +2170,8 @@ public class TandemSystem extends ScriptableSystem {
     // own-hustle-home). story own …: our own content's ledger and its test
     // reward, solo too (the reward earned in co-op is not paid again after
     // the trip home: own-hustle-home). test reload: our save loaded again.
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || TandemSystem.RecordCommand(command);
+    // npc hostile …, record watch …: record-drain's run without a session.
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || StrBeginsWith(command, "npc hostile") || StrBeginsWith(command, "record watch ") || TandemSystem.RecordCommand(command);
   }
 
   // recorder_full, solo (RecordSolo.reds): the commands that make what it

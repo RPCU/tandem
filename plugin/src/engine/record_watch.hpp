@@ -11,8 +11,13 @@
 // by an NPC's behaviour on a job thread (research re.md §13.406's symptom,
 // another path).
 
+#include <cstdint>
+
 namespace tandem::plugin::engine {
 // Game thread, every engine frame; does nothing unless `test` is on, and
 // logs at most once a second.
 void WatchRecordCounts(bool test);
+// Game thread (a test command, `record watch ID`): one more record to log,
+// eight at most. 1 added, 0 watched already (or none), -1 the list full.
+int WatchRecord(std::uint64_t id);
 } // namespace tandem::plugin::engine

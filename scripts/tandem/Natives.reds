@@ -662,6 +662,9 @@ public native class TandemNative extends IScriptable {
   public static native func HookRan(name: CName)
   // tools/game.sh cmd threads, and a session's end: the hooks seen so far.
   public static native func ThreadsReport()
+  // (test) One more record for the record watch (a test game's counts of
+  // TweakDB records): 1 added, 0 watched already, -1 the list full.
+  public static native func WatchRecord(record: TweakDBID) -> Int32
   // Any thread: the game's loading screen shows (Loading.reds): the
   // watchdog and the observer take it as a pause.
   public static native func LoadingSign()
