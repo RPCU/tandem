@@ -3783,6 +3783,18 @@ public class TandemNpcs {
     return this.FindProxy(npc);
   }
 
+  // A proxy of ours sits in `slot` of `owner`'s vehicle by its owner's word
+  // (NpcSeat), seated here or not yet (Transit.reds: a partner's scene
+  // ride's seats).
+  public func SeatClaimed(owner: Uint32, slot: CName) -> Bool {
+    for proxy in this.m_proxies {
+      if !proxy.dead && proxy.seatOwner == owner && Equals(proxy.seatSlot, slot) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private func FindProxy(npc: Uint32) -> ref<TandemNpcProxy> {
     for proxy in this.m_proxies {
       if proxy.npc == npc {

@@ -25,12 +25,19 @@
     quest runs on the host, so the scene and its vehicle are the host's,
     and nothing a guest does moves, reserves or empties a seat of it. A
     guest's V on foot within 20 m of the copy, up and out of combat, is
-    asked the game's way (a notice and two input hints, the keys co-op
+    asked once the ride has been open within its reach for 1 s (its seats
+    settled: the copy, the puppet and the NPCs riding it seat over the first
+    frames, a body re-seated on the way leaving its seat free for a moment;
+    asked then, a guest chose a seat already taken and was told 6 s late,
+    scene-ride-full 2026-12-23; `TandemTransit.Settled`), the game's way (a notice and two input hints, the keys co-op
     offers use): **Ride with NAME** (the phone key) or **Follow** (the
     reject key held); nothing chosen in 6 s while still near is riding;
     walking off (30 m) or getting into a car of its own is following.
     - _Ride, a free seat_ (a passenger or gunner seat nobody holds nor
-      reserved, `AIVehicleAgent.IsSeatReserved`; never the driver's):
+      reserved, `AIVehicleAgent.IsSeatReserved`, nor claimed by a rider's
+      word with its body still on the way: a partner whose seat is in that
+      car, an NPC whose `NpcSeat` names it, `TandemTransit.Claimed`; never
+      the driver's):
       seated in it, as the scene seats a companion. A seat the host's
       scene later wants (an NPC reserves it, or is mounted in it beside the
       puppet) is given up on the host, once per seat said
