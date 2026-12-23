@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RATE = 48000
 W, H, FPS = 1920, 1080, 60
+CAPTION_TIME = 2.5  # a caption's time on screen, at most
 
 # ---------------------------------------------------------------- timeline
 
@@ -47,6 +48,7 @@ class Shot:
         self.game = 1.0
         self.caption = ""
         self.labels = []
+        self.frames = [None, None]  # (split) each half's left edge in its clip
         self.start = 0.0
 
     def pieces(self):
@@ -107,6 +109,8 @@ def read_timeline(path):
                     shot.caption = rest.pop(0)
                 elif option == "label":
                     shot.labels = [rest.pop(0), rest.pop(0)]
+                elif option == "frame":
+                    shot.frames = [int(rest.pop(0)), int(rest.pop(0))]
                 else:
                     raise ValueError("unknown option " + option)
         except (IndexError, ValueError) as error:
@@ -401,7 +405,9 @@ def edit(shots, settings, total, clips, stand_ins, out):
     def caption(shot, chain):
         if not shot.caption:
             return chain
-        a, b = 0.25, shot.length - 0.3
+        # Off after 2.5 s: a caption says it once, then the picture plays.
+        a = 0.25
+        b = min(shot.length - 0.3, a + CAPTION_TIME)
         alpha = f"if(lt(t,{a + 0.2}),(t-{a})/0.2,if(gt(t,{b - 0.2}),({b}-t)/0.2,1))"
         # Top centre, inside the title safe area: the game's HUD keeps the
         # corners, its subtitles the bottom centre. 58 px: readable on a phone.
@@ -429,10 +435,12 @@ def edit(shots, settings, total, clips, stand_ins, out):
             halves, sounds = [], []
             for side, (clip, start) in enumerate(zip(shot.clips, shot.ins)):
                 v, a = pieces(add_input(source(clip)), start, shot, f"{tag}h{side}")
-                filters.append(f"{v}crop={W // 2}:{H}:{W // 4}:0[{tag}c{side}]")
+                x = W // 4 if shot.frames[side] is None else max(0, min(W // 2, shot.frames[side]))
+                filters.append(f"{v}crop={W // 2}:{H}:{x}:0[{tag}c{side}]")
                 halves.append(f"[{tag}c{side}]")
                 sounds.append(a)
-            chain = f"{''.join(halves)}hstack=inputs=2,{GRADE},drawbox=x={W // 2 - 3}:y=0:w=6:h={H}:color=black:t=fill"
+            lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
+            chain = f"{''.join(halves)}hstack=inputs=2,{lift}{GRADE},drawbox=x={W // 2 - 3}:y=0:w=6:h={H}:color=black:t=fill"
             for side, label in enumerate(shot.labels):
                 chain += (f",drawtext=fontfile='{caption_font}':text='{esc(label)}':x={side * W // 2}+({W // 2}-tw)/2:y={H - 110}:fontsize=34"
                           f":fontcolor=white:shadowcolor=black@0.7:shadowx=2:shadowy=2")

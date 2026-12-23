@@ -13,7 +13,9 @@ recording=()
 # time skip (the save's afternoon is the evening on both clocks).
 showcase_session() {
   ensure host name=Nova scene_test=on
-  PARTNER_KEYS="name=Rook scene_test=on"
+  # (SHOWCASE_PARTNER_KEYS: the call's shots ask Rook's consent to a link,
+  # link=ask, so that Nova's call rings on its phone.)
+  PARTNER_KEYS="name=Rook scene_test=on${SHOWCASE_PARTNER_KEYS:+ $SHOWCASE_PARTNER_KEYS}"
   partner_join
   cmd god on
   pcmd god on
@@ -31,10 +33,11 @@ showcase_session() {
     pause 30 # settle: the skip's loading screen and the partner's 10 s blend to our weather (pair-world)
   fi
   # A day shot's sky: a weather of the game's list, as a mod would set it;
-  # the partner blends to ours over 10 s (pair-world).
+  # the partner blends to ours over 10 s (pair-world). False when the sky
+  # is that already (a test reset keeps the weather).
   if [ -n "${SHOWCASE_WEATHER:-}" ]; then
     cmd weather mod "$SHOWCASE_WEATHER"
-    expect 'weather mod: .* set as a mod would \(true\)' 5
+    expect 'weather mod: .* set as a mod would \((true|false)\)' 5
     pause 12
   fi
 }
@@ -90,3 +93,32 @@ offset() {
 }
 # The yaw from A to B ("x y ..." each): the yaw that faces B from A.
 yaw_to() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.0f\n", atan2(-(q[1] - p[1]), q[2] - p[2]) * 45 / atan2(1, 1) }'; }
+
+# phone_call: Nova calls Rook as a player does, the phone's contacts list,
+# Rook's row, Call; Rook's phone rings (the game's incoming call) and Rook
+# answers; the call's choices up on both games (pair-phone-choices). Each
+# beat held long enough to read. Needs Rook on link=ask (the call rings
+# only on a game that asks).
+phone_call() {
+  # The link the join made: off on both, so that the call asks again.
+  cmd comms unlink Rook
+  pcmd comms unlink Nova
+  pause 3 # settle: the unlink reaches both games before the call (no line when the link was off already)
+  mark
+  pmark
+  cmd phone open
+  expect 'phone: the contacts list shows 1 player\(s\) first' 10
+  pause 2 # the list on screen, Rook first
+  cmd phone pick Rook
+  expect "phone: Rook's actions: Call \\| " 10
+  pause 2 # Rook's row: Call, Trade, Join, Ask to join, optics
+  cmd phone pick Call
+  expect 'phone: Rook: Call chosen' 5
+  expect_partner 'holocall: ringing from .*: the phone.s own call' 20
+  pause 3 # Rook's phone rings: the game's incoming call with Nova's name
+  pcmd comms accept
+  expect_partner 'holocall: on the call with .*: the phone.s own call' 5
+  expect 'choice: a call.s choices shown \(5 options\)' 15
+  expect_partner 'choice: a call.s choices shown \(5 options\)' 15
+  pause 3 # the call's choices on both screens
+}

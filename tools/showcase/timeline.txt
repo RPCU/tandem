@@ -18,11 +18,15 @@
 #   flash                     a white flash on the cut into it
 #   low                       the caption low in the frame (bottom centre),
 #                             where the game puts a banner at the top
-#   gamma G                   (shot) the picture lifted (G > 1) before the
-#                             grade: a night clip too dark beside the rest
+#   gamma G                   the picture lifted (G > 1) before the grade:
+#                             a clip too dark beside the rest
+#   frame XL XR               (split) each half's left edge in its clip
+#                             (pixels, 0 to 960; 480, the middle, if not
+#                             given): what each screen shows of interest
 #   music GAIN                the bed's level under this shot (1: as is)
 #   game GAIN                 the game's sound under this shot (1: as is)
-#   caption "TEXT"            one line, shown from just after the cut
+#   caption "TEXT"            one line, shown from just after the cut, for
+#                             2.5 s at most
 #   label "LEFT" "RIGHT"      (split) whose screen each half is
 
 bpm 120

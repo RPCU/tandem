@@ -1,57 +1,84 @@
-The 0.4.0 trailer: about 30 s, seven shots of real sessions of two games
-(instance a hosts, instance c joins), each filmed from one V's eyes with
-the other V in frame. No mock player, no effect that shows something the
-mod does not do. English interface throughout. The player names on screen
-are Nova (host) and Rook (guest): the test roles' own names are not used.
+The 0.4.0 trailer: 60 to 90 s, and a 30 s cut of the same clips; real
+sessions of two games (instance a hosts, instance c joins), by day, each
+shot from one V's eyes with the other V in frame, or both screens side by
+side at one moment (synced on a line both games' logs carry, not by eye).
+No mock player, no effect that shows something the mod does not do.
+English interface throughout. The player names on screen are Nova (host)
+and Rook (guest): the test roles' own names are not used.
 
-SHOTS (kept seconds in brackets; each from a scenario that passes in game)
+What is driven by command, said here and to anyone who asks: the phone's
+list and the call's choices are the game's own widgets, opened and picked
+by tandem's commands (phone open / pick, comms callpick: the calls the key
+and the choice make); the table's items go on by trade give (the table's
+own data, its screen shows them); a quickhack is the game's own upload
+(ExecutePuppetActionEvent: cost, bar, effect), the scanner's menu opened by
+keys only with SHOWCASE_SCAN=1 (hackfight).
+
+SHOTS (kept seconds in brackets; each from a scenario that passes in game;
+the arc: arrive, ride, the call, trade, optics, the hack, the fight, the
+revive, the car gunfight, the card)
 
 1. Hook: arrival [3.0]                         shots/arrive.sh, from a
-   Evening on Kabuki's east road. Rook jogs in from 14 m and stops beside
-   Nova; Nova's view holds on Rook as it comes.
+   Kabuki's east road. Rook jogs in from 14 m and stops beside Nova;
+   Nova's view holds on Rook as it comes.
    From: pair-world (the host's time and weather on both), pwalk.
    Caption: PLAY NIGHT CITY TOGETHER
 
-2. The ride [4.0]                              shots/ride.sh, from c
-   Nova drives its own car along Kabuki's east road, Rook in the passenger
-   seat; Rook's view turned towards Nova at the wheel, the street passing
-   through the windscreen.
-   From: proof-seated, pair-car-gunfight (seats), drive.pilot.
+2. The ride [3.5]                              shots/ride.sh, from a
+   Nova's car on AutoDrive seen from outside (the game's third-person
+   camera), Rook in the passenger seat.
+   From: proof-seated, pair-car-gunfight (seats).
    Caption: RIDE IN YOUR PARTNER'S CAR
 
-3. One world, two screens [3.5, split]         shots/world.sh, from a and c
-   Both games at a crossing in the rain the host set; side by side, the
-   same moment: each V looking at the other, the same lights and rain.
-   From: pair-world, pair-traffic-lights.
-   Caption: SAME STREETS. SAME RAIN. BOTH SCREENS.
+3. The call [6, split]                         shots/call.sh, from a and c
+   Nova opens the phone: Rook first on the contacts list, its row (Call,
+   Trade, Join, Ask to join, See through its optics), Call. Rook's phone
+   rings with Nova's name; Rook answers; the call's choices on both.
+   From: pair-phone-call, pair-phone-choices.
+   Caption: CALL YOUR PARTNER
 
-4. Listening in [dropped]                      shots/listen.sh, from c
-   Dropped from the cut: the guest's "listen hub" fallback notice is up
-   from the first frame (Viktor's default talk opens on its hub).
-   Nova talks to Viktor at his clinic; Rook stands behind and hears it,
-   the game's subtitles on Rook's screen.
-   From: pair-listen-host.
-   Caption: HEAR EACH OTHER'S CONVERSATIONS
+4. Trade [5, split]                            shots/call.sh (the same take)
+   Nova picks Trade on the call; Rook accepts; the table (the game's
+   vendor screen) on both: a katana on Nova's side, eddies on Rook's; both
+   agree; the katana is Rook's (the game's item log on its screen).
+   From: phone-trade, trade-peer (a two-game check in this shot).
+   Caption: TRADE GEAR
 
-5. Side by side [3.5]                          shots/fight.sh, from a
-   Gangers attack both Vs in the open; Nova's view with Rook firing beside
-   it at the same gangers.
-   From: pair-combat-target, pair-aggro.
+5. Through each other's optics [3.5, split]    shots/optics.sh, from a and c
+   On a new call Nova picks "See through Rook's optics": Nova, 40 m away,
+   sees Rook's view of a ganger.
+   From: optics-look (a two-game check in this shot).
+   Caption: SEE THROUGH THEIR EYES
+
+6. The hack [4, split]                         shots/optics.sh (the same take)
+   From Rook's view Nova quickhacks the ganger with its own deck
+   (Overheat): the upload and the burning on both screens.
+   From: optics-hack (a two-game check in this shot).
+   Caption: HACK FROM ANYWHERE
+
+7. The fight [4.5]                             shots/hackfight.sh and fight.sh
+   Gangers by day; Nova's quickhack upload on one (Short Circuit; by the
+   scanner if SHOWCASE_SCAN=1 holds), Rook shooting it down beside Nova;
+   then the fight with one ganger down to each.
+   From: hacks-upload, pair-combat-target, pair-aggro.
    Caption: FIGHT SIDE BY SIDE
 
-6. Never alone [4.5]                           shots/revive.sh, from a
+8. Never alone [4.5]                           shots/revive.sh, from a
    Nova goes down: its own view, the world on its side, "You are down.
    Rook can revive you". Rook jogs up and kneels over it with the game's
-   Revive; Nova gets up beside it. Rook's walk at 2x in the edit.
+   Revive; Nova gets up beside it. Rook's run at 2.5x in the edit.
    From: pair-revive (passed 2026-12-23), prompts-revive.
    Caption: NEVER GO DOWN ALONE
 
-7. The car gunfight [5.5, strongest last]      shots/gunfight.sh, from a
-   Nova at the wheel of its parked car, Rook its passenger leaning out of
-   the window and shooting a ganger down, then Nova drawing too. A slow
-   (0.5x) second on Rook's shots, the edit's own and nothing else.
+9. The car gunfight [4.5, strongest last]      shots/gunfight.sh, from a
+   Nova's car seen from outside, Rook its passenger leaning out of the
+   window and shooting the gangers ahead.
    From: pair-car-gunfight.
    Caption: SHOOT FROM ONE CAR
+
+Dropped: listening in (shots/listen.sh; the guest's "listen hub" fallback
+notice up from the first frame, the host's hub listing options twice) and
+the world split (shots/world.sh; night and rain, out of the day's arc).
 
 End card [3.5]: tandem 0.4.0 / Co-op for Cyberpunk 2077 /
 github.com/RPCU/tandem / Unofficial mod. Needs the game and Phantom Liberty.
@@ -74,10 +101,10 @@ up comes first (place, hour, weather, weapons), then the recording, then
 the movement by the pilot (a gamepad, so it moves like a person: walk,
 drive, face, fire), then a few seconds more.
 
-  Hour     cmd skip ask 3 / pcmd skip accept: the co-op time skip, both
-           clocks 3 h on (the save's afternoon becomes the evening).
-  Weather  cmd weather mod 24h_weather_rain (as a weather mod sets it); the
-           guest blends to the host's weather over 10 s.
+  Hour     cmd skip ask N / pcmd skip accept: the co-op time skip, both
+           clocks N h on (SHOWCASE_SKIP; 22 after the reset: about 13:00).
+  Weather  cmd weather mod NAME (SHOWCASE_WEATHER=24h_weather_sunny), as a
+           weather mod sets it; the guest blends to it over 10 s.
   Outfit   the save's own clothes (both Vs clothed; no command needed).
   Weapons  cmd test give Items.Preset_Lexington_Default (drawn).
   Police   cmd police off on both (no NCPD in the gunfights).
