@@ -62,6 +62,10 @@ public class TandemCommsMark {
   public let kind: Int32;
   public let mappin: NewMappinID;
   public let target: EntityID;
+  // What its marker says, its label with no answer, where it was put.
+  public let data: ref<TandemCommsMappinData>;
+  public let label: String;
+  public let at: Vector4;
 }
 
 public class TandemCommsWaypoint {
@@ -437,6 +441,9 @@ public class TandemComms {
         case 11:
           this.LinkDeclined(e.player, e.type);
           break;
+        case 12:
+          this.AnswerMark(e.player, e.id, Cast<Uint32>(e.before));
+          break;
         default:
           break;
       }
@@ -636,6 +643,7 @@ public class TandemComms {
     mark.player = e.player;
     mark.id = e.id;
     mark.kind = e.type;
+    mark.at = at;
     // On the entity when it is here and where the sender saw it (else a
     // proxy elsewhere, a static id reused): it moves with it.
     let target = this.EntityOf(e);
@@ -645,6 +653,8 @@ public class TandemComms {
     } else {
       mark.mappin = this.RegisterAt(at, data);
     }
+    mark.data = data;
+    mark.label = data.label;
     ArrayPush(this.m_marks, mark);
     // A partner's team target is outlined too, the way a shared tag is
     // (ours: the mark alone, nothing revealed on our side).
@@ -652,11 +662,37 @@ public class TandemComms {
       this.RevealTarget(target, true, e.seconds);
     }
     let player = GetPlayer(this.m_game);
-    if IsDefined(player) {
+    if IsDefined(player) && e.before == 0 {
       GameObject.PlaySoundEvent(player, TandemComms.SoundOf(e.type));
     }
     let where = EntityID.IsDefined(mark.target) ? "on the entity" : "at a place";
     TandemNative.Log(s"comms: showing ping \(e.id) of \(ours ? "ours" : this.NameOf(e.player)) (\(TandemComms.Word(e.type)), \(e.seconds) s) \(where), registered \(mark.mappin.value != 0ul)");
+  }
+
+  // A partner (or our V) pinged what this mark shows: "on it", said on the
+  // mark (comms::Board: no second mark); `by` 0: they took it back. The
+  // marker is made again at its place: its label is read as it is made.
+  private func AnswerMark(player: Uint32, id: Uint32, by: Uint32) -> Void {
+    for mark in this.m_marks {
+      if mark.player == player && mark.id == id {
+        mark.data.label = this.AnsweredLabel(mark.label, by);
+        this.Unregister(mark.mappin);
+        let target = GameInstance.FindEntityByID(this.m_game, mark.target) as GameObject;
+        mark.mappin = IsDefined(target) ? this.RegisterOn(target, mark.data) : this.RegisterAt(mark.at, mark.data);
+        let us = GetPlayer(this.m_game);
+        if by != 0u && IsDefined(us) {
+          GameObject.PlaySoundEvent(us, TandemComms.SoundOf(1));
+        }
+        TandemNative.Log(s"comms: ping \(id) of \(player == this.m_you ? "ours" : this.NameOf(player)): \(by == 0u ? "nobody" : by == this.m_you ? "we are" : this.NameOf(by) + " is") on it, registered \(mark.mappin.value != 0ul)");
+      }
+    }
+  }
+
+  public func AnsweredLabel(label: String, by: Uint32) -> String {
+    if by == 0u {
+      return label;
+    }
+    return by == this.m_you ? TandemText.F("Comms-AnsweredByYou", label) : TandemText.F("Comms-Answered", label, this.NameOf(by));
   }
 
   private func HideMark(player: Uint32, id: Uint32) -> Void {

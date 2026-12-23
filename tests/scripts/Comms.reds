@@ -125,6 +125,11 @@ public func VmTestLinkChanged(player: Uint32, now: Int32, before: Int32) -> Void
 }
 
 @addMethod(TandemComms)
+public func VmTestYou(you: Uint32) -> Void {
+  this.m_you = you;
+}
+
+@addMethod(TandemComms)
 public func VmTestRinging(player: Uint32) -> Bool {
   return this.m_holocall.IsCalling(player);
 }
@@ -186,6 +191,15 @@ public class TandemVmTestComms {
     TandemVmEqualStr(TandemVmGetStr("links"), "2 false, 2 true", "the stale request withdrawn, then a new one");
     TandemVmEqualStr(TandemVmGetStr("log"), "comms: calling Judy (link was 0)", "a new call");
     TandemVmAssert(stale.VmTestRinging(2u), "it rings again");
+  }
+
+  // A ping answered (comms::Board): what its mark says.
+  public static func TestAnsweredLabel() -> Void {
+    let comms = TandemVmTestComms.Comms();
+    comms.VmTestYou(1u);
+    TandemVmEqualStr(comms.AnsweredLabel("Enemy", 0u), "Enemy", "nobody");
+    TandemVmEqualStr(comms.AnsweredLabel("Enemy", 2u), "Enemy (Judy is on it)", "a partner");
+    TandemVmEqualStr(comms.AnsweredLabel("Judy: Enemy", 1u), "Judy: Enemy (you are on it)", "our V");
   }
 
   // Links off: refused in words, nothing changed.
