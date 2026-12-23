@@ -122,6 +122,11 @@ std::uint64_t HashOf(const RED4ext::ent::Entity *entity) {
 }
 
 std::atomic<float> g_worldStep{0.f};
+// FrameInfo.details (RED4ext's FrameDetailedInfo: a step and a dilation,
+// assumed the undilated step and the time dilation, not yet checked): NaN
+// when the frame gives none.
+std::atomic<float> g_detailStep{std::nanf("")};
+std::atomic<float> g_detailDilation{std::nanf("")};
 
 // --- the engine's time ------------------------------------------------------
 
@@ -164,8 +169,15 @@ void ReadEngineTime(const RED4ext::FrameInfo &frame) {
 
 void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   const auto now = g_frame.fetch_add(1) + 1;
-  g_worldStep.store(frame.deltaTime, std::memory_order_relaxed);
-  // First: the early move below draws with this frame's step.
+  const float step = frame.deltaTime;
+  g_worldStep.store(step, std::memory_order_relaxed);
+  if (ride::On()) {
+    const auto *details = frame.details;
+    g_detailStep.store(details ? details->deltaTime : std::nanf(""), std::memory_order_relaxed);
+    g_detailDilation.store(details ? details->timeDilation : std::nanf(""),
+                           std::memory_order_relaxed);
+  }
+  // First: the early move below draws with this frame's engine step.
   ReadEngineTime(frame);
   // The engine frame this update ran in, early move or not: the script's
   // tick later in this frame must draw for the same moment (Runtime::FrameUs,
@@ -664,6 +676,15 @@ bool EngineStep(float &seconds, std::uint64_t engineFrame) {
     return false;
   seconds = g_engineStep.load(std::memory_order_relaxed);
   return std::isfinite(seconds) && seconds >= 0.f;
+}
+
+float LastEngineStep() {
+  return g_engineStepFrame.load(std::memory_order_relaxed) ? g_engineStep.load() : std::nanf("");
+}
+
+void LastFrameDetails(float &step, float &dilation) {
+  step = g_detailStep.load(std::memory_order_relaxed);
+  dilation = g_detailDilation.load(std::memory_order_relaxed);
 }
 
 void CheckRideFrame() {

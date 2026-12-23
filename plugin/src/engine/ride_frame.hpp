@@ -41,6 +41,11 @@ namespace tandem::plugin::engine {
 // The world step of the frame's PreBuckets (FrameInfo.deltaTime), 0 before
 // our update ran: the ride record's column. Any thread.
 float LastWorldStep();
+// (test: the ride record) FrameInfo.details of the frame's PreBuckets: its
+// step (s) and dilation (RED4ext's FrameDetailedInfo, assumed the
+// undilated step and the time dilation), NaN when none or not recording.
+// Any thread.
+void LastFrameDetails(float &step, float &dilation);
 
 // The engine's own undilated time this frame (GetEngineTime's step, in
 // seconds), read in our PreBuckets update, and the engine frame
@@ -50,6 +55,9 @@ float LastWorldStep();
 // microsecond; in slow motion the real time; held as the world's in a
 // freeze (riderec-61, -62). Any thread.
 bool EngineStep(float &seconds, std::uint64_t engineFrame);
+// (test: the ride record) The last engine step read (s), NaN before any or
+// with the feature off. Any thread.
+float LastEngineStep();
 
 // The startup check (access.cpp): the registrar's address; on when found.
 // And the engine time (GameInstance.GetEngineTime, EngineTime.ToDouble by

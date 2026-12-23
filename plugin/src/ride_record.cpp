@@ -30,7 +30,8 @@ constexpr const char *kHeader =
     "delay_us,"
     "target_delay_us,target_us,render_us,newest_us,newest_age_ms,ahead,branch,offset_m,seq,stamp_"
     "us,x,y,z,vx,vy,"
-    "vz,speed,cam_along_mm,cam_across_mm,cam_up_mm,dash_px,fwd_speed_assumed,top_share_assumed";
+    "vz,speed,cam_along_mm,cam_across_mm,cam_up_mm,dash_px,fwd_speed_assumed,top_share_assumed,"
+    "details_step_ms_assumed,details_dilation_assumed,engine_step_ms";
 
 std::mutex g_lock;
 std::atomic_bool g_on{false};
@@ -60,11 +61,21 @@ const char *NameOf(sync::VehicleTrack::Branch branch) {
 
 float Speed(const proto::Vec3 &v) { return std::hypot(v.x, v.y, v.z); }
 
+// The engine's own step and dilation in the frame's PreBuckets
+// (engine::LastFrameDetails), and its time's step read there
+// (engine::LastEngineStep, what the car copies move by): three columns.
+std::string Details() {
+  float step = 0.f, dilation = 0.f;
+  engine::LastFrameDetails(step, dilation);
+  return std::format("{:.3f},{:.4f},{:.3f}", step * 1000.0, dilation,
+                     engine::LastEngineStep() * 1000.0);
+}
+
 std::string Tail(std::uint32_t seq, std::uint64_t stampUs, const proto::Vec3 &at,
                  const proto::Vec3 &v) {
   // (the camera and runtime speed columns stay empty)
-  return std::format("{},{},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},,,,,,", seq, stampUs,
-                     at.x, at.y, at.z, v.x, v.y, v.z, Speed(v));
+  return std::format("{},{},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},,,,,,,{}", seq,
+                     stampUs, at.x, at.y, at.z, v.x, v.y, v.z, Speed(v), Details());
 }
 
 void Add(std::string row) {
@@ -173,10 +184,10 @@ void NoteSeen(std::uint64_t engineFrame, std::uint64_t clockUs, std::uint64_t fr
   if (!On())
     return;
   Add(std::format("seen,,{},{},{},{:.3f},{:.3f},,,,,,,,,,,,,{:.4f},{:.4f},{:.4f},,,,,"
-                  "{:.2f},{:.2f},{:.2f},{:.3f},{:.3f},{:.4f}",
+                  "{:.2f},{:.2f},{:.2f},{:.3f},{:.3f},{:.4f},{}",
                   engineFrame, clockUs, frameUs, worldStepS * 1000.0,
                   static_cast<double>(frameStepUs) / 1000.0, x, y, z, along, across, up, dashPx,
-                  forward, share));
+                  forward, share, Details()));
   Poll(clockUs);
 }
 

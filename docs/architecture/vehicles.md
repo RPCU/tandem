@@ -385,7 +385,11 @@ fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride rec
   (every remote car's drawing frame by frame with what it drew from:
   engine frame, the frame's beginning on our clock (`frame_start_us`) and
   its step beside the world's (`frame_step_ms`, `world_step_ms`, on every
-  row of a frame), the clock read, the host clock,
+  row of a frame), the clock read, the step and dilation `FrameInfo.details`
+  gives in PreBuckets (`details_step_ms_assumed`, `details_dilation_assumed`:
+  RED4ext's `FrameDetailedInfo`, assumed the undilated step, not yet
+  checked) and the engine time's step read there, what the copies move by
+  (`engine_step_ms`), the host clock,
   the delay and the delay it moves toward, the drawn moment, the newest state's stamp and age, the states
   past the moment, the branch and the correction; each remote state as it
   came; our own car's states as stamped; with the camera watch on, each
