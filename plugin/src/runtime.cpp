@@ -1009,19 +1009,24 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
   const auto car = m_vehicles.find(player);
   if (car == m_vehicles.end())
     return {};
-  auto &[drawnUs, drawn] = m_vehicleViews[player];
-  if (drawnUs != 0 && localUs >= drawnUs && localUs - drawnUs < kVehicleViewReuseUs)
-    return drawn;
+  const auto frame = EngineFrameId();
+  auto &drawn = m_vehicleViews[player];
+  if (drawn.localUs != 0 &&
+      (frame != 0 ? frame == drawn.frame
+                  : localUs >= drawn.localUs && localUs - drawn.localUs < kVehicleViewReuseUs))
+    return drawn.view;
   std::uint64_t delayUs = 100'000;
   if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
     delayUs = body->second.DelayUs();
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
-  drawnUs = localUs;
-  drawn = m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(localUs, target)
-                                                             : car->second.At(target);
-  return drawn;
+  drawn.frame = frame;
+  drawn.localUs = localUs;
+  drawn.view = m_vehicleSmoothing.load(std::memory_order_relaxed)
+                   ? car->second.Draw(localUs, target)
+                   : car->second.At(target);
+  return drawn.view;
 }
 
 void Runtime::SubmitLocalTransit(const proto::Transit &transit) {
@@ -1148,6 +1153,7 @@ bool Runtime::HeldNotStalled(std::uint64_t now) const {
 }
 
 void Runtime::NoteEngineFrame() {
+  m_engineFrameId.fetch_add(1, std::memory_order_relaxed);
   const auto now = net::NowUs();
   const auto last = m_lastEngineFrameUs.exchange(now, std::memory_order_relaxed);
   if (last == 0 || now < last)

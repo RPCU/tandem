@@ -508,10 +508,11 @@ public:
   void PushRemoteSeat(const proto::Seat &seat);
   std::optional<proto::Seat> RemoteSeat(proto::PlayerId player, std::uint32_t &changes);
   void PushRemoteVehicle(const proto::VehicleState &vehicle);
-  // Where to draw the player's car now (the same delay as their body). A
-  // call within kVehicleViewReuseUs of the last one for that player gets
-  // the same view (the position's and the orientation's natives, one after
-  // the other: one moment, the track advanced once).
+  // Where to draw the player's car now (the same delay as their body). One
+  // view per player per engine frame (EngineFrameId): every read in it, the
+  // ride's early move (engine/ride_frame.cpp) and the script's position and
+  // orientation natives, sees the same moment and the track advances once.
+  // Before any engine frame is counted: within kVehicleViewReuseUs.
   static constexpr std::uint64_t kVehicleViewReuseUs = 1'000;
   sync::VehicleView VehicleOf(proto::PlayerId player);
   // Our V's ride (scripts/tandem/Transit.reds), game -> net (newest only);
@@ -949,6 +950,8 @@ public:
   // the world streaming). Within the last second: the game runs
   // (HeldNotStalled, below).
   void NoteEngineFrame();
+  // The engine frame we are in (counted by NoteEngineFrame; 0: none yet).
+  std::uint64_t EngineFrameId() const { return m_engineFrameId.load(std::memory_order_relaxed); }
   static constexpr std::uint32_t kAfterPauseFrames = 30;
   // The game's loading screen (tandem/observer.hpp LoadingShown): a sign
   // of it, from its controllers' script (Loading.reds; any thread, an
@@ -1065,9 +1068,13 @@ private:
   std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
   std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
-  // The last view drawn of each, and when (net::NowUs): VehicleOf.
-  std::map<proto::PlayerId, std::pair<std::uint64_t, sync::VehicleView>>
-      m_vehicleViews;                                                                // m_tracksLock
+  // The last view drawn of each, in which engine frame and when
+  // (net::NowUs): VehicleOf.
+  struct DrawnVehicle {
+    std::uint64_t frame{}, localUs{};
+    sync::VehicleView view;
+  };
+  std::map<proto::PlayerId, DrawnVehicle> m_vehicleViews;                            // m_tracksLock
   std::optional<proto::Transit> m_localTransit;                                      // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Transit>> m_transits;    // m_lock
   std::vector<proto::VehicleRadio> m_localRadios;                                    // m_lock
@@ -1161,6 +1168,7 @@ private:
   std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
+  std::atomic<std::uint64_t> m_engineFrameId{0}; // every engine frame, never reset
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign
   std::atomic<std::uint64_t> m_skipSignUs{0};    // NoteSkipSign

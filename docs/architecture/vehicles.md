@@ -131,8 +131,9 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     up to 6 m/s: a 389 m/s² jolt in a ride pass), a snap over 5 m; traffic
     200 ms behind, `netcode.md`). A driver's state is stamped when the game read
     the car (`Runtime::SubmitLocalVehicle`), not at the net thread's pass;
-    one view per player per moment (`Runtime::VehicleOf`, reused within
-    1 ms: the position's and the orientation's natives read the same).
+    one view per player per engine frame (`Runtime::VehicleOf`, keyed on
+    `EngineFrameId`: the ride's early move and the position's and
+    orientation's natives read the same).
     `tests/vehicle_drive_test.cpp` replays a drive (30 and 60 fps uneven
     frames, hitches, late states, bursts, 10–60 ms of delay with jitter,
     the compact wire form) and measures the copy's own accelerations both
