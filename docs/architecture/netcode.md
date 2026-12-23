@@ -204,7 +204,10 @@ Audit (players, NPC proxies, cars; the jitter buffer; the clock), as found:
 - A still V's slow rate would have widened the delay.
 
 Fixes: the delay moves to its target at most 10 % slower or 3 % faster
-than real time (`Track::kDelayGrow`, `kDelayCatchUp`); the clock offset is
+than real time (`Track::kDelayGrow`, `kDelayCatchUp`), each view a share of
+the way (elapsed / `kDelaySettleUs`, 250 ms; 2026-12-23: taking each state's
+small move of the target at once had drawn a walk 6 % faster or slower for
+that frame); the clock offset is
 slewed at 50 µs a ms (`Endpoint::kClockSlew`; over 250 ms off it jumps);
 a correction after a guess fades out with a 0.1 s time constant
 (`Track::kBlendSeconds`; above 3 m, 5 m for a car, it is a snap: a

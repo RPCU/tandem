@@ -958,7 +958,10 @@ public:
   // with as they are read, and the moment remote cars and the street are
   // drawn for: every read of a frame the same, whenever in it the call
   // comes (read at the call, late by up to 24 ms on a loaded game: the
-  // shake of a car's copy). Our clock read now before the first frame.
+  // shake of a car's copy). Our V's state and pose are stamped with it too,
+  // and puppets and NPC proxies drawn for it (SubmitLocal, SubmitLocalPose,
+  // ViewOf, PoseOf, the movement controller). Our clock read now before the
+  // first frame.
   std::uint64_t FrameUs() const;
   // (test: the ride record) This frame's beginning less the last one's on
   // our clock (NoteEngineFrame), 0 before the second frame.

@@ -57,6 +57,9 @@ public:
   // faster while it shrinks.
   static constexpr double kDelayGrow = 0.10;
   static constexpr double kDelayCatchUp = 0.03;
+  // Within those, the delay goes a share elapsed / kDelaySettleUs of the
+  // way to its target each view.
+  static constexpr double kDelaySettleUs = 250'000.0;
   // A correction fades with this time constant; a larger one is a snap.
   static constexpr float kBlendSeconds = 0.1f;
   static constexpr float kMaxBlendM = 3.f;

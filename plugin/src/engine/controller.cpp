@@ -117,7 +117,8 @@ void PuppetController::GetDeltaTransform(RED4ext::Vector4 &position,
   // On the ground as before; in the air, on a ladder, in the water exactly
   // where the stream says, easing back onto the ground on landing; a body
   // left behind (a ledge, a refused move) is teleported by the game thread.
-  const auto now = Runtime::Get().HostNowUs();
+  // The moment ViewOf drew for (this frame's: Runtime::FrameUs).
+  const auto now = Runtime::Get().FrameHostUs();
   const float dt =
       m_lastPlaceUs && now > m_lastPlaceUs ? static_cast<float>(now - m_lastPlaceUs) / 1e6f : 0.f;
   m_lastPlaceUs = now;
