@@ -1096,9 +1096,19 @@ wait_log() {
   return 1
 }
 
+# log_count PATTERN: how many lines of this start's log match it.
+log_count() {
+  local file
+  file=$(start_log)
+  if [ -n "$file" ]; then grep -cE -- "$1" "$file" || true; else echo 0; fi
+}
+# The save loads or plays: past the menu, whoever took it there. (Co-op at
+# load says "system attached" for the menu, then for the save.)
+started_loading() { [ "$(log_count 'in game|\] playing')" -gt 0 ] || [ "$(log_count 'system attached')" -gt 1 ]; }
+
 # From launch to a loaded save, by the instance's own mouse and keys
-# (tandem deployed: its log says where the game is). Load Begone passes the
-# intro and title screens; on the menu a click on Continue (the top item,
+# (tandem deployed: its log says where the game is). Space passes the title
+# screen (or Load Begone does); on the menu a click on Continue (the top item,
 # at an eighth of the width and 40% of the height whatever the size) loads
 # the latest save; Space answers the loading screen's last prompt. Keys
 # alone do not do it here: the pointer rests where the menu has an item,
@@ -1110,39 +1120,40 @@ load() {
     echo "+ wait for the menu; xdo: a click on Continue, then space until playing"
     return 0
   }
-  wait_log 'main menu world|in game|playing \(solo\)' 300 || die "$name: no main menu in 5 minutes ($(start_log || true))"
-  if ! wait_log 'in game|playing \(solo\)' 20; then
-    local size=${INSTANCE_SIZE:-1280x720}
-    local width=${size%x*} height=${size#*x}
-    # The first click can come before the menu takes clicks (a first start,
-    # its shaders still compiling): again until the load starts, which the
-    # script system's second "system attached" tells (the menu had the first;
-    # "in game" comes only once the world is in, minutes later on a first start).
-    local try
-    for try in 1 2 3 4 5; do
-      note "$name: on the menu, Continue ($try)"
-      # The title screen's "press space" first, should Load Begone not
-      # have skipped it (two-instances.md, the clean copy): on the menu
-      # itself it does nothing.
+  wait_log 'main menu world|in game|\] playing' 300 || die "$name: no main menu in 5 minutes ($(start_log || true))"
+  # What the log says decides each key, never a fixed wait (measured on 20
+  # starts, 2026-12-23: 44 s lost before the load, and 65 s more on a game
+  # with co-op off, whose log has neither "system attached" nor "in game").
+  # The menu opens ("campaign: reading the metadata"), 2.51 closes it 2 s
+  # later for its title screen ("main menu closed"), a Space opens it again,
+  # and the click on Continue closes it for the load.
+  local size=${INSTANCE_SIZE:-1280x720} waited=$SECONDS opened closed clicked=''
+  local width=${size%x*} height=${size#*x}
+  until started_loading; do
+    ((SECONDS - waited < 180)) || die "$name: the menu did not take Continue in 3 minutes"
+    opened=$(log_count 'campaign: reading the metadata of') closed=$(log_count 'coop: main menu closed')
+    if [ "$closed" -ge "${opened:-0}" ]; then
+      [ -z "$clicked" ] || break # closed by the click: it loads
+      note "$name: the title screen: Space"
       xdo key space >/dev/null
-      sleep 1
-      xdo mousemove $((width / 8)) $((height * 2 / 5)) sleep 0.5 mousemove $((width / 8 + 1)) $((height * 2 / 5)) sleep 0.5 click 1 >/dev/null
-      ! wait_log 'system attached|in game|playing \(solo\)' 20 2 || break
-    done
-  fi
-  # The load screen's "press space" may come before "in game" (no Load
-  # Begone: the save stayed behind it, 2026-11-29): Space every 15 s.
-  local waited=0
-  until wait_log 'in game|playing \(solo\)' 15; do
-    waited=$((waited + 15))
-    [ "$waited" -lt 300 ] || die "$name: the save did not load in 5 minutes"
-    xdo key space >/dev/null
+      wait_log 'campaign: reading the metadata of' 4 $((opened + 1)) || true
+    elif [ "$opened" -le 1 ] && ((SECONDS - waited < 8)); then
+      # The first menu: the title screen comes over it, a click there is lost.
+      sleep 0.5
+    else
+      note "$name: on the menu: Continue"
+      sleep 1 # the menu just opened takes the pointer a moment after
+      xdo mousemove $((width / 8)) $((height * 2 / 5)) sleep 0.3 mousemove $((width / 8 + 1)) $((height * 2 / 5)) sleep 0.3 click 1 >/dev/null
+      clicked=1
+      wait_log 'coop: main menu closed' 5 $((closed + 1)) || clicked=''
+    fi
   done
-  local tries=0
-  until wait_log 'script. playing' 8; do
+  # The loading screen ends on "press space": asked every 3 s (every 15 s
+  # before: the save stayed loaded behind it for up to 14 s).
+  waited=$SECONDS
+  until wait_log '\] playing' 3; do
+    ((SECONDS - waited < 480)) || die "$name: the save did not finish loading in 8 minutes"
     xdo key space >/dev/null
-    tries=$((tries + 1))
-    [ "$tries" -le 30 ] || die "$name: the save did not finish loading in 4 minutes"
   done
   # A save that loads a dead V (the death screen) is no game to test on.
   # Asked up to 5 times, 3 s apart, its answer looked for in the last 3000
@@ -1152,9 +1163,11 @@ load() {
   local health=''
   for _ in 1 2 3 4 5; do
     command_file test query health >/dev/null 2>&1 || true
-    sleep 3
-    health=$(log 3000 2>/dev/null | sed -n 's/.*test query: health = \([0-9.]*\).*/\1/p' | tail -1)
-    [ -z "$health" ] || break
+    for _ in 1 2 3 4 5 6; do
+      health=$(log 3000 2>/dev/null | sed -n 's/.*test query: health = \([0-9.]*\).*/\1/p' | tail -1)
+      [ -z "$health" ] || break 2
+      sleep 0.5
+    done
   done
   case ${health:-} in
   "") die "$name: loaded, but the game answers no command (paused on the death screen?)" ;;
