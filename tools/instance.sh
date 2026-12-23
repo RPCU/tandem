@@ -536,6 +536,9 @@ role_file() {
   # A test game never saves: one that hosted autosaved in the fight that
   # killed its V, and loaded that save at every start after (2026-11-22).
   text+="saves = off"$'\n'
+  # test = on, as tools/game.sh role writes: test-only code runs
+  # (NewGameTest.reds), whatever the saves.
+  text+="test = on"$'\n'
   # host_world = off, as tools/game.sh role writes (on by default since
   # 6fef9521, and instances ran with it): a guest keeps its own world; a
   # KEY=VALUE below (host_world=on, the hostworld-* scenarios') comes after

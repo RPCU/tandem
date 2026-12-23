@@ -180,7 +180,7 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
              key == "observer" || key == "friendly_fire" || key == "markers" ||
              key == "party_hud" || key == "enemy_scaling" || key == "stealth_scaling" ||
              key == "death_ledger" || key == "death_bodies" || key == "native_prompts" ||
-             key == "saves" || key == "owner_grab") {
+             key == "saves" || key == "test" || key == "owner_grab") {
     auto &flag = key == "story"             ? config.story
                  : key == "quest_freeze"    ? config.questFreeze
                  : key == "quest_interact"  ? config.questInteract
@@ -196,6 +196,7 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
                  : key == "death_bodies"    ? config.deathBodies
                  : key == "native_prompts"  ? config.nativePrompts
                  : key == "saves"           ? config.saves
+                 : key == "test"            ? config.test
                  : key == "owner_grab"      ? config.ownerGrab
                                             : config.recorderPose;
     if (value == "on" || value == "true")
@@ -544,6 +545,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return OnOff(config.vehicleMove == "velocity");
   if (key == "saves")
     return OnOff(config.saves);
+  if (key == "test")
+    return OnOff(config.test);
   if (key == "nameplates")
     return config.nameplates == presence::Nameplates::Always ? "always"
            : config.nameplates == presence::Nameplates::Off  ? "off"
