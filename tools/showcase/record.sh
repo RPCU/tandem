@@ -131,7 +131,7 @@ prep)
     rrun "$nix_env"'
       f=$1
       jq ".data |= map(.options |= map(if (.name == \"MusicVolume\" or .name == \"CarRadioVolume\" or .name == \"RadioportVolume\") then .value = 0 else . end))" "$f" >"$f.new" && mv "$f.new" "$f"
-      jq -r ".data[].options[] | select(.name | test(\"Volume$|^Resolution$|^TextureQuality$|^OnScreen$\")) | \"  \(.name) = \(.value)\"" "$f"' _ "$file"
+      jq -r ".data[].options[] | select(.name | test(\"Volume$|^Resolution$|^TextureQuality$|^OnScreen$\")) | \"  \(.name) = \(.value)\"" "$f"' "$file"
   done
   ;;
 check | start)
@@ -173,7 +173,7 @@ check | start)
     echo $! >"$out/rec.pid"
     sleep 2
     kill -0 "$(cat "$out/rec.pid")" 2>/dev/null || { echo "the recorder stopped at once:" >&2; tail -5 "$out/$clip.log" >&2; exit 1; }
-    echo "recording $name into $out/$clip.mkv"' _ "$root" "$clip" "$verb" "${SHOWCASE_FPS:-60}" "${SHOWCASE_SIZE:-1920x1080}"
+    echo "recording $name into $out/$clip.mkv"' "$root" "$clip" "$verb" "${SHOWCASE_FPS:-60}" "${SHOWCASE_SIZE:-1920x1080}"
   ;;
 stop)
   name=${1:?NAME}
@@ -186,7 +186,7 @@ stop)
     for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
     kill -0 "$pid" 2>/dev/null && { echo "the recorder did not close in 10 s: killed (the file may be cut)" >&2; kill "$pid"; }
     rm -f "$out/rec.pid"
-    ls -l "$out"/*.mkv | tail -1' _ "$root"
+    ls -l "$out"/*.mkv | tail -1' "$root"
   ;;
 fetch)
   name=${1:?NAME}
