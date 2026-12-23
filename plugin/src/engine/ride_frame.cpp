@@ -29,7 +29,6 @@
 #include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/ICameraSystem.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/IPlayerSystem.hpp>
-#include <RED4ext/Scripting/Natives/Generated/game/Object.hpp>
 #include <RED4ext/Scripting/Natives/gameIGameSystem.hpp>
 #include <RED4ext/SystemUpdate.hpp>
 #include <RedLib.hpp>
@@ -320,7 +319,7 @@ Pose ReadPose(RED4ext::ent::Entity *car) {
   pose.carRot = carRot;
   pose.fov = fov;
   if (auto *players = Red::GetGameSystem<RED4ext::game::IPlayerSystem>()) {
-    RED4ext::Handle<RED4ext::game::Object> player;
+    RED4ext::Handle<RED4ext::IScriptable> player;
     RED4ext::Vector4 v{};
     if (Red::CallVirtual(players, "GetLocalPlayerMainGameObject", player) && player &&
         Red::CallVirtual(player.instance, "GetWorldPosition", v)) {
@@ -328,9 +327,9 @@ Pose ReadPose(RED4ext::ent::Entity *car) {
       pose.playerAt = Rotate(Conj(carRot), Sub({v.X, v.Y, v.Z}, carAt));
     }
   }
-  const float near[3]{carAt.x, carAt.y, carAt.z};
+  const float nearAt[3]{carAt.x, carAt.y, carAt.z};
   float body[3]{}, runtime[3]{};
-  if (VehicleInnerPositions(car, near, body, runtime, pose.bodyForm, pose.runtimeForm)) {
+  if (VehicleInnerPositions(car, nearAt, body, runtime, pose.bodyForm, pose.runtimeForm)) {
     if (pose.bodyForm != '-') {
       pose.bodyOff = Rotate(Conj(carRot), Sub({body[0], body[1], body[2]}, carAt));
     }
