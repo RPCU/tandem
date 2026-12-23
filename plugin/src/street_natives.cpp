@@ -88,6 +88,10 @@ struct TandemStreetCar {
   float i{}, j{}, k{}, r{1.f};
   std::int32_t flags{};
   float health{1.f};
+  // Record only (TandemStreet.Record): who runs it, and whether we show it
+  // as a proxy (Shared's list).
+  std::uint32_t owner{};
+  bool shown{};
 };
 static_assert(alignof(TandemStreetCar) <= 8, "the script VM aligns struct locals to 8");
 
@@ -303,6 +307,33 @@ struct TandemStreet : Red::IScriptable {
           .flags =
               static_cast<std::int32_t>((spawn.flags & ~proto::kTrafficStatusMask) | status.flags),
           .health = status.health});
+    return out;
+  }
+  // The session's record in one snapshot (Runtime::TrafficRecord): every
+  // vehicle it knows with who runs it and whether we show it (Traffic.reds
+  // Check: the proxies to show and the orphans judged from one record).
+  static Red::DynArray<TandemStreetCar> Record() {
+    Red::DynArray<TandemStreetCar> out;
+    for (const auto &entry : Runtime::Get().TrafficRecord()) {
+      const auto &spawn = entry.spawn;
+      out.EmplaceBack(TandemStreetCar{
+          .id = spawn.id,
+          .record = Red::TweakDBID(VehicleHere(spawn)),
+          .appearance = Red::CName(VehicleHere(spawn) == spawn.record ? spawn.appearance : 0),
+          .entity = Red::EntityID(spawn.entity),
+          .x = spawn.position.x,
+          .y = spawn.position.y,
+          .z = spawn.position.z,
+          .i = spawn.orientation.i,
+          .j = spawn.orientation.j,
+          .k = spawn.orientation.k,
+          .r = spawn.orientation.r,
+          .flags = static_cast<std::int32_t>((spawn.flags & ~proto::kTrafficStatusMask) |
+                                             entry.status.flags),
+          .health = entry.status.health,
+          .owner = entry.owner,
+          .shown = entry.shown});
+    }
     return out;
   }
   static bool IsShared(std::uint32_t id) { return Runtime::Get().IsTrafficShared(id); }
@@ -677,6 +708,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreetCar, "TandemStreetCar", {
   RTTI_PROPERTY(r);
   RTTI_PROPERTY(flags);
   RTTI_PROPERTY(health);
+  RTTI_PROPERTY(owner);
+  RTTI_PROPERTY(shown);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemStreetLight, "TandemStreetLight", {
@@ -718,6 +751,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStreet, "TandemStreet", {
   RTTI_METHOD(ReadLamps);
   RTTI_METHOD(ApplyLamps);
   RTTI_METHOD(Shared);
+  RTTI_METHOD(Record);
   RTTI_METHOD(IsShared);
   RTTI_METHOD(SendHeat);
   RTTI_METHOD(HeatStage);
