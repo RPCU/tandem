@@ -499,5 +499,5 @@ entityID, isActive}` (`:203110`). The only script caller is the drop
   threads; a `wref` to a destroyed mappin reads as defined in
   `UpdateTrackedState`, and a call on it crashes; in `UpdateIcon` the
   mappin is bound. [unverified]
-- Used: `Objectives.reds` (`story::PinLost`: asked again after 1 s, five
-  times at most).
+- Used: `Objectives.reds` (`story::PinLost`: asked again after 1, 2, 4,
+  8 and 16 s; one taken off is looked for 30 s more, `TakeOff`).

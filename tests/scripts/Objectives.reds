@@ -24,7 +24,7 @@ public abstract class VmStubsObjectives {
 
   // core/src/story.cpp PinLost.
   public static func TandemStory_PinLost(found: Bool, since: Float, again: Int32) -> Bool {
-    return !found && since > 1.0 && again < 5;
+    return !found && again < 5 && since > PowF(2.0, Cast<Float>(again));
   }
 }
 
@@ -39,10 +39,13 @@ public class VmPinQueue extends MappinSystem {
 
   public func UnregisterMappin(id: NewMappinID) -> Void {
     TandemVmSetInt("unregistered", TandemVmGetInt("unregistered") + 1);
+    TandemVmSetInt("last off", Cast<Int32>(id.value));
   }
 
+  // "mappins kept" 1: the game has them all; "mappin late" N: that one only.
   public func GetMappin(id: NewMappinID) -> ref<IMappin> {
-    return TandemVmGetInt("mappins kept") == 1 ? new PointOfInterestMappin() : null;
+    let late = id.value == Cast<Uint64>(TandemVmGetInt("mappin late"));
+    return TandemVmGetInt("mappins kept") == 1 || late ? new PointOfInterestMappin() : null;
   }
 
   public func SetMappinPosition(id: NewMappinID, position: Vector4) -> Void {}
@@ -58,8 +61,8 @@ public class TandemVmTestObjectives {
     return objectives;
   }
 
-  // The pin a full queue dropped is placed again a second later, at most
-  // five times; one the game has is left alone.
+  // The pin a full queue dropped is placed again a second later, then after
+  // 2, 4, 8 and 16 s, and no more; one the game has is left alone.
   public static func TestDroppedPinPlacedAgain() -> Void {
     let objectives = TandemVmTestObjectives.Guest();
     objectives.GuestTick(10.0);
@@ -68,16 +71,46 @@ public class TandemVmTestObjectives {
     TandemVmEqualInt(TandemVmGetInt("registered"), 1, "not asked again while the game may still take it");
     objectives.GuestTick(11.5);
     TandemVmEqualInt(TandemVmGetInt("registered"), 2, "dropped: placed again");
-    TandemVmSetInt("mappins kept", 1);
+    objectives.GuestTick(13.0);
+    TandemVmEqualInt(TandemVmGetInt("registered"), 2, "the second wait is 2 s");
     objectives.GuestTick(14.0);
-    TandemVmEqualInt(TandemVmGetInt("registered"), 2, "taken: left alone");
-    TandemVmSetInt("mappins kept", 0);
+    TandemVmEqualInt(TandemVmGetInt("registered"), 3, "then again");
     let i = 0;
-    while i < 20 {
-      objectives.GuestTick(16.0 + 2.0 * Cast<Float>(i));
+    while i < 200 {
+      objectives.GuestTick(14.5 + 0.5 * Cast<Float>(i));
       i += 1;
     }
     TandemVmEqualInt(TandemVmGetInt("registered"), 6, "five times in all");
     TandemVmEqualInt(TandemVmGetInt("unregistered"), 5, "each lost one taken back");
+  }
+
+  // An ordinary join: the game has the pin; nothing is asked or said again.
+  public static func TestPinTakenLeftAlone() -> Void {
+    let objectives = TandemVmTestObjectives.Guest();
+    TandemVmSetInt("mappins kept", 1);
+    let i = 0;
+    while i < 100 {
+      objectives.GuestTick(10.0 + 0.5 * Cast<Float>(i));
+      i += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("registered"), 1, "placed once");
+    TandemVmEqualInt(TandemVmGetInt("unregistered"), 0, "never taken back");
+    TandemVmAssert(!StrContains(TandemVmGetStr("log"), "dropped"), "nothing said");
+  }
+
+  // A pin that was only late, its taking back dropped by the full queue: it
+  // comes after the second one is placed, and is taken off.
+  public static func TestLatePinTakenOff() -> Void {
+    let objectives = TandemVmTestObjectives.Guest();
+    objectives.GuestTick(10.0);
+    objectives.GuestTick(11.5);
+    TandemVmEqualInt(TandemVmGetInt("unregistered"), 1, "the first taken back, the second asked for");
+    TandemVmSetInt("mappin late", 1);
+    objectives.GuestTick(12.0);
+    TandemVmEqualInt(TandemVmGetInt("unregistered"), 2, "the first came all the same");
+    TandemVmEqualInt(TandemVmGetInt("last off"), 1, "it, not the second, is taken off");
+    TandemVmSetInt("mappin late", 0);
+    objectives.GuestTick(12.5);
+    TandemVmEqualInt(TandemVmGetInt("unregistered"), 2, "gone: no more");
   }
 }

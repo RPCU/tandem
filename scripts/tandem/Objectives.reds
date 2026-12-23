@@ -29,10 +29,15 @@ public class TandemObjectives {
   private let m_pinIds: array<NewMappinID>;
   private let m_pinModes: array<Int32>;
   private let m_pinOn: array<EntityID>;
-  // When each was asked for, and how many were asked for again since our
-  // pins were last taken back (story::PinLost).
+  // When each was asked for, and how often again (story::PinLost).
   private let m_pinAt: array<Float>;
-  private let m_pinAgain: Int32;
+  private let m_pinAgain: array<Int32>;
+  // Pins taken back, and when: the full queue drops that request too, and a
+  // registration only late would come after it, a marker nobody takes off.
+  // Looked for a while longer (TakeOff).
+  private let m_offIds: array<NewMappinID>;
+  private let m_offAt: array<Float>;
+  private let m_now: Float;
   // Host: the last set sent (its sizes), and the test counter (story
   // objectives test: the tracked objective's counter said as 3).
   private let m_sentCounters: Int32;
@@ -196,6 +201,8 @@ public class TandemObjectives {
       return;
     }
     this.m_nextAt = now + 0.5;
+    this.m_now = now;
+    this.TakeOff();
     if this.m_dirty {
       this.m_dirty = false;
       this.RedrawTracker();
@@ -262,7 +269,9 @@ public class TandemObjectives {
           this.Unpin(index);
           index = -1;
         }
+        let again = 0;
         if index >= 0 && this.Lost(index, now) {
+          again = this.m_pinAgain[index] + 1;
           this.Unpin(index);
           index = -1;
         }
@@ -277,6 +286,7 @@ public class TandemObjectives {
           ArrayPush(this.m_pinModes, mode);
           ArrayPush(this.m_pinOn, onId);
           ArrayPush(this.m_pinAt, now);
+          ArrayPush(this.m_pinAgain, again);
           TandemNative.Log(s"objectives: our pin for the host's objective \(pin.objective) \(mode == 1 ? s"on its NPC \(pin.npc)" : "at its place")");
           if IsDefined(own) {
             mappins.SetMappinTrackingAlternative(own.GetNewMappinID(), id);
@@ -301,21 +311,40 @@ public class TandemObjectives {
   // save loading): the guest had no quest marker until its next objective.
   private func Lost(index: Int32, now: Float) -> Bool {
     let found = IsDefined(GameInstance.GetMappinSystem(this.m_game).GetMappin(this.m_pinIds[index]));
-    if !TandemStory.PinLost(found, now - this.m_pinAt[index], this.m_pinAgain) {
+    if !TandemStory.PinLost(found, now - this.m_pinAt[index], this.m_pinAgain[index]) {
       return false;
     }
-    this.m_pinAgain += 1;
-    TandemNative.Log(s"objectives: our pin for the host's objective \(this.m_pinObjectives[index]) was dropped by the game: placed again (\(this.m_pinAgain))");
+    TandemNative.Log(s"objectives: our pin for the host's objective \(this.m_pinObjectives[index]) was dropped by the game: placed again (\(this.m_pinAgain[index] + 1))");
     return true;
+  }
+
+  // The pins taken back in the last 30 s that the game has all the same (the
+  // request to take one off dropped, or its registration late): taken off
+  // again.
+  private func TakeOff() -> Void {
+    let mappins = GameInstance.GetMappinSystem(this.m_game);
+    let i = ArraySize(this.m_offIds) - 1;
+    while i >= 0 {
+      if this.m_now - this.m_offAt[i] > 30.0 || this.m_now < this.m_offAt[i] {
+        ArrayErase(this.m_offIds, i);
+        ArrayErase(this.m_offAt, i);
+      } else if this.m_now > this.m_offAt[i] && IsDefined(mappins.GetMappin(this.m_offIds[i])) {
+        mappins.UnregisterMappin(this.m_offIds[i]);
+      }
+      i -= 1;
+    }
   }
 
   private func Unpin(index: Int32) -> Void {
     GameInstance.GetMappinSystem(this.m_game).UnregisterMappin(this.m_pinIds[index]);
+    ArrayPush(this.m_offIds, this.m_pinIds[index]);
+    ArrayPush(this.m_offAt, this.m_now);
     ArrayErase(this.m_pinObjectives, index);
     ArrayErase(this.m_pinIds, index);
     ArrayErase(this.m_pinModes, index);
     ArrayErase(this.m_pinOn, index);
     ArrayErase(this.m_pinAt, index);
+    ArrayErase(this.m_pinAgain, index);
   }
 
   // The session's end, our leave: our pins go.
@@ -325,7 +354,6 @@ public class TandemObjectives {
       this.Unpin(i);
       i -= 1;
     }
-    this.m_pinAgain = 0;
     this.m_dirty = true;
   }
 }
