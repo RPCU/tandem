@@ -50,12 +50,14 @@
 # game's minidump folder (REDEngine/ReportQueue, newer than the start) in
 # $out/reportqueue/; the sweep takes every thread's stack.
 # DRAIN_RECORD: another ganger (`npc hostile RECORD`, the V parts); DRAIN_MIN:
-# minutes a part; DRAIN_GUNS: the guns (one only: a control, never decided).
+# minutes a part; DRAIN_GUNS: the guns (one only: a control, never decided);
+# DRAIN_PARTS: some of "v puppet solo" (the rest not decided).
 # Long: about 3 × (DRAIN_MIN + 3) minutes and a restart: run it by
 # tools/sweep.sh --timeout 4500 record-drain.
 allow_fallback "hit shown by twitch"
 minutes=${DRAIN_MIN:-15}
 who=${DRAIN_RECORD:-}
+parts=${DRAIN_PARTS:-v puppet solo}
 guns=${DRAIN_GUNS:-Items.Preset_Pulsar_Neon Items.Preset_Saratoga_Default Items.Preset_Lexington_Default Items.Preset_Ajax_Default}
 mkdir -p "$out"
 started=$(date +%s)
@@ -545,13 +547,23 @@ drain_run() {
   cmd god off
 }
 
-ensure host
-drain_run v v
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
-expect 'joined \(player [0-9]+' 20
-drain_run puppet puppet
-ensure off
-drain_run solo v
+case " $parts " in *" v "*)
+  ensure host
+  drain_run v v
+  ;;
+esac
+case " $parts " in *" puppet "*)
+  ensure host
+  peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
+  expect 'joined \(player [0-9]+' 20
+  drain_run puppet puppet
+  ;;
+esac
+case " $parts " in *" solo "*)
+  ensure off
+  drain_run solo v
+  ;;
+esac
 label=''
 conclude
 trap 'mirrors_stop; relay_stop' EXIT
