@@ -427,7 +427,11 @@ public class TandemVehicleMoves {
   // moved kinematic this tick, is moved by the next frame's PreBuckets
   // (engine/ride_frame.cpp), before the game places our V in it, and not by
   // MoveBody then; in any other state of it, by MoveBody alone. Asked every
-  // tick: a car not asked is left to MoveBody.
+  // tick: a car not asked is left to MoveBody. At rest too: MoveBody's rest
+  // (the same transform within 2 mm, moves::Same) is judged per frame, and a
+  // copy crawling through 0.1 m/s at 40 fps read as at rest for one frame,
+  // the car handed back and taken over again (take 86, frames 11276 and
+  // 11327; at 240 fps a car at 0.4 m/s would every other frame).
   public func AskEarly(car: ref<GameObject>, owner: Uint32) -> Void {
     if !TandemWheels.RideEarlyIs() {
       return;
@@ -437,7 +441,7 @@ public class TandemVehicleMoves {
       return;
     }
     let moved = this.MoverOf(id);
-    if moved.kinematic && moved.held && !moved.teleportOnly && !moved.physicsOff && !moved.rested && !this.Commanded(car) {
+    if moved.kinematic && moved.held && !moved.teleportOnly && !moved.physicsOff && !this.Commanded(car) {
       TandemWheels.RideEarlyFor(car, owner);
     } else {
       TandemWheels.RideEarlyFor(null, 0u);

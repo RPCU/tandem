@@ -372,7 +372,10 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   our V against the copy's last frame: the car is drawn this frame, V and
   the camera a frame behind it. The early move (`vehicle ride early on|off`)
   moves the one car our V rides in that another game drives, held and moved
-  kinematic by the script's last tick, in the next PreBuckets, from an
+  kinematic by the script's last tick (at rest too: MoveBody's rest, the
+  same transform within 2 mm, is judged per frame, and a copy crawling
+  through 0.1 m/s was handed back and taken over again, take 86), in the
+  next PreBuckets, from an
   update of ours (`[U]/TandemRideFrame/EarlyMove`, registered by our game
   system `TandemRideFrame` through the engine's registrar, hash
   4259268103); MoveBody then skips its move of that car
