@@ -35,9 +35,9 @@ permissions:
   actions: read # earlier runs and their compiler caches
 
 # The account runs 20 jobs at once, whatever their size: a job here is worth
-# its runner (small steps share one), and one whose inputs an ancestor's
-# passed run already proved ends at once (tools/ci-proven.py: what each job
-# reads; never on main or rc-*).
+# its runner (small steps share one), and one that passed on the same inputs
+# in an ancestor's run ends at once (tools/ci-proven.py: what each job reads;
+# never on main or rc-*).
 jobs:
   core:
     # task test, split: this job builds (some 4 minutes cold) and hands the
@@ -208,6 +208,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci-proven.py plugin
 
+      # Every commit has its artifact all the same (whoever tests a commit in
+      # game fetches it by name): the ancestor's DLL, whose build name is the
+      # commit it was built from.
+      - name: The ancestor's DLL
+        if: steps.inputs.outputs.proven == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: tandem-${{ steps.inputs.outputs.commit }}
+          run-id: ${{ steps.inputs.outputs.run }}
+          github-token: ${{ github.token }}
+          path: build/windows/plugin
+
       - uses: ./.github/actions/build-host
         if: steps.inputs.outputs.proven != 'true'
 
@@ -264,7 +276,6 @@ jobs:
       # release is packaged from this artifact (release.md, Cutting a
       # release).
       - uses: actions/upload-artifact@v7
-        if: steps.inputs.outputs.proven != 'true'
         with:
           name: tandem-${{ github.sha }}
           path: |
@@ -300,90 +311,113 @@ jobs:
       - name: What each job reads
         run: python3 tools/ci-proven.py --test
 
+      # Each check runs whatever failed above it: one red check hid the
+      # others behind it.
+
       # task docs:check (links only: the facts check compares with HEAD)
       - name: Docs links
+        if: ${{ !cancelled() }}
         run: python3 tools/docs-check.py links
 
       # task natives:check
       - name: Natives.reds matches natives.cpp
+        if: ${{ !cancelled() }}
         run: python3 tools/check-natives.py
 
       # task engine:check (the sources only: the exe is not here; every
       # code constant of plugin/src/engine has its reader)
       - name: Engine checks are readable offline
+        if: ${{ !cancelled() }}
         run: python3 tools/re/engine_check.py
 
       # task bounds:check
       - name: Every protocol list and text is bounded in Decode
+        if: ${{ !cancelled() }}
         run: python3 tools/check-decode-bounds.py
 
       # task strings:check
       - name: Player-facing strings
+        if: ${{ !cancelled() }}
         run: python3 tools/check-strings.py && python3 tools/check-reasons.py
 
       # task menu:check
       - name: Co-op menu texts and settings
+        if: ${{ !cancelled() }}
         run: python3 tools/menu-check.py
 
       # task threads:check
       - name: Script hooks that may run on job threads
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-threads.py
 
       # task clocks:check
       - name: Script times on one clock, not compared with the other
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-clocks.py
 
       # task wraps:check (without the game's scripts here: every wrap has
       # its row, no row is stale)
       - name: Wrapped vanilla methods, each recorded as it was read
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-wraps.py
 
       # task logic:check
       - name: Decision logic in core, not in new script functions
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-logic.py
 
       # part of task scripts:check (without the vanilla dump here: our own
       # structs and the math ones)
       - name: No array intrinsic, struct field or struct script_ref on a call's result
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-temporaries.py
 
       # part of task scripts:check
       - name: No script function too big for the VM
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-size.py
 
       # task names:check (part of scripts:check and scenarios:check)
       - name: Record names from our table, never a debug name compared
+        if: ${{ !cancelled() }}
         run: python3 tools/record-names.py
 
       # task refs:check (scc, task scripts:check, cannot run here)
       - name: Script calls and TweakDB records of ours exist
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-refs.py
 
       # task scenarios:check
       - name: Scenarios name real flags, commands and helpers
+        if: ${{ !cancelled() }}
         run: python3 tools/scenarios-check.py
 
       # task scenarios:check
       - name: Scenarios wait for log lines the game and the mock player write
+        if: ${{ !cancelled() }}
         run: python3 tools/scenarios-patterns.py
 
       # task degraded:check
       - name: No silent fallback (degradation ids, texts, doc rows)
+        if: ${{ !cancelled() }}
         run: python3 tools/degraded.py lint
 
       # task exceptions:check (no game archives here: the file's form, its
       # research sections and the mirrors; the entries are resolved and the
       # generated indexes regenerated where the archive cache is)
       - name: The story's exception file (form, sections, mirrors)
+        if: ${{ !cancelled() }}
         run: python3 -I tools/exceptions.py check
 
       # task coverage:check
       - name: Coverage map names real scenarios, the regression set matches
+        if: ${{ !cancelled() }}
         run: python3 tools/coverage-check.py
 
       # task story:audit (the quests are walked where the game's archives
       # are cached; here: every rule it mirrors is still where it reads it)
       - name: Story audit reads each rule from the sources
+        if: ${{ !cancelled() }}
         run: python3 -I tools/archive/storyaudit.py rules
 
       # The Go modules and the Kubernetes manifests, unless an ancestor's

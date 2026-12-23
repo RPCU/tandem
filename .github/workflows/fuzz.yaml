@@ -27,6 +27,8 @@ on:
       - core/src/twins*
       - core/src/trace*
       - core/src/ledger*
+      - core/src/interpolation*
+      - core/src/vehicle*
       - core/include/tandem/endpoint*
       - core/include/tandem/session*
       - core/include/tandem/relay*
@@ -40,6 +42,8 @@ on:
       - core/include/tandem/twins*
       - core/include/tandem/trace*
       - core/include/tandem/ledger*
+      - core/include/tandem/interpolation*
+      - core/include/tandem/vehicle*
       - core/src/enet_util.hpp
       - peer/sim/**
       - vendor/**

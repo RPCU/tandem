@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Is a CI job already proven for this commit? True when an ancestor's CI run
-passed whole and nothing the job reads has changed since: it would build and
-test the same inputs again.
+"""Is a CI job already proven for this commit? True when the same job passed
+in an ancestor's CI run and nothing it reads has changed since: it would build
+and test the same inputs again. (That job, not that whole run: a red check on
+rc-* would else have every branch of it build everything.)
 
   tools/ci-proven.py JOB       go, kubernetes, core or plugin: says why, and
-                               writes proven=true|false to $GITHUB_OUTPUT
+                               writes proven=true|false to $GITHUB_OUTPUT, with
+                               the ancestor's commit= and run=
   tools/ci-proven.py --test    (CI's checks job)
 
 main, rc-* branches, tags, pull requests from forks and runs by hand always
@@ -52,34 +54,72 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
 
-def passed():
-    """The commits whose CI run (a push) passed, the last 100."""
-    url = (f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}"
-           "/actions/workflows/ci.yaml/runs?event=push&status=success&per_page=100")
+def github(path):
+    url = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/actions/{path}"
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(request, timeout=20) as answer:
-        return {run["head_sha"]: run["html_url"] for run in json.load(answer)["workflow_runs"]}
+        return json.load(answer)
+
+
+# What passed when a job did: the CI jobs whose names start so, or steps of
+# one. The first must have succeeded; the others may also have been skipped,
+# which they are only when the first found them proven already.
+PASSES = {
+    "core": ("", ("core build (Linux)", "core tests")),
+    "plugin": ("", ("plugin (Windows, clang-cl)",)),
+    "go": ("docs, natives, strings", ("Go modules already proven?", "Relay (", "Test pilot (", "Go formatting")),
+    "kubernetes": ("docs, natives, strings", ("Manifests already proven?", "Render and validate the manifests")),
+}
+
+
+def succeeded(job, jobs):
+    """Did the job pass in a run of these jobs (GitHub's answer)?"""
+    within, names = PASSES[job]
+    things = jobs
+    if within:
+        holder = next((j for j in jobs if j["name"].startswith(within)), None)
+        # (a job cut short skips its last steps too)
+        if not holder or holder["conclusion"] not in ("success", "failure"):
+            return False
+        things = holder["steps"]
+    for n, name in enumerate(names):
+        said = [t["conclusion"] for t in things if t["name"].startswith(name)]
+        if not said or any(c != "success" and not (n and c == "skipped") for c in said):
+            return False
+    return True
+
+
+def proven_by(job):
+    """The nearest ancestor in whose run the job passed: (commit, run)."""
+    runs = {}
+    for run in github("workflows/ci.yaml/runs?event=push&per_page=100")["workflow_runs"]:
+        if run["status"] == "completed" and run["conclusion"] in ("success", "failure"):
+            runs.setdefault(run["head_sha"], run)
+    near = [runs[c] for c in git("rev-list", "-n", "2000", "HEAD^@").split() if c in runs]
+    for run in near[:8]:
+        if succeeded(job, github(f"runs/{run['id']}/jobs?per_page=100")["jobs"]):
+            return run["head_sha"], run
+    return None, None
 
 
 def proof(job):
-    """(proven?, why)."""
+    """(proven?, why, {the ancestor's commit and run})."""
     ref, event = os.environ.get("GITHUB_REF", ""), os.environ.get("GITHUB_EVENT_NAME", "")
     if event != "push" or not ref.startswith("refs/heads/"):
-        return False, f"{event} of {ref} runs everything"
+        return False, f"{event} of {ref} runs everything", {}
     if re.match(r"refs/heads/(main$|rc-)", ref):
-        return False, f"{ref} runs everything"
+        return False, f"{ref} runs everything", {}
     try:
-        runs = passed()
-        ancestor = next((c for c in git("rev-list", "-n", "2000", "HEAD^@").split() if c in runs), None)
+        ancestor, run = proven_by(job)
         if not ancestor:
-            return False, "no ancestor whose run passed"
+            return False, "it passed in no near ancestor's run", {}
         changed = git("diff", "--name-only", "--no-renames", "-z", ancestor, "HEAD").split("\0")[:-1]
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
-        return False, f"no proof could be looked up ({error!r})"
+        return False, f"no proof could be looked up ({error!r})", {}
     read = [path for path in changed if reads(job, path)]
     if read:
-        return False, f"{len(read)} file(s) it reads changed since {ancestor[:8]}: {', '.join(read[:5])}"
-    return True, f"nothing it reads changed since {ancestor[:8]}, whose run passed: {runs[ancestor]}"
+        return False, f"{len(read)} file(s) it reads changed since {ancestor[:8]}: {', '.join(read[:5])}", {}
+    return True, f"nothing it reads changed since {ancestor[:8]}, where it passed: {run['html_url']}", {"commit": ancestor, "run": run["id"]}
 
 
 def test():
@@ -93,6 +133,25 @@ def test():
             ("plugin", "plugin/src/main.cpp", True), ("plugin", "core/include/tandem/protocol.hpp", True), ("plugin", "vendor/RED4ext.SDK", True),
             ("plugin", "cmake/windows.cmake", True), ("plugin", "tests/npcs_test.cpp", False), ("plugin", "tools/scenarios/smoke.sh", False)):
         assert reads(job, path) == want, (job, path)
+    # A pass is the job's own, whole: not a run cut short, nor its tests' failure.
+    def run(*parts):
+        return [{"name": n, "conclusion": c} for n, c in parts]
+    build, unit = "core build (Linux)", "core tests (unit)"
+    assert succeeded("core", run((build, "success"), (unit, "success"), ("docs, natives, strings", "failure")))
+    assert succeeded("core", run((build, "success"), (unit, "skipped")))
+    assert not succeeded("core", run((build, "success"), (unit, "failure")))
+    assert not succeeded("core", run((build, "success"), (unit, "cancelled")))
+    assert not succeeded("core", run((build, "failure"), (unit, "skipped")))
+    assert not succeeded("core", run((build, "success")))
+    steps = run(("Go modules already proven?", "success"), ("Relay (vet)", "success"), ("Test pilot (vet)", "success"), ("Go formatting", "success"))
+    assert succeeded("go", [{"name": "docs, natives, strings, go", "conclusion": "failure", "steps": steps}])
+    assert not succeeded("go", [{"name": "docs, natives, strings, go", "conclusion": "cancelled", "steps": steps}])
+    assert not succeeded("go", [{"name": "docs, natives, strings, go", "conclusion": "failure", "steps": steps[:2]}])
+    # Its names are the workflow's.
+    workflow = (ROOT / ".github/workflows/ci.yaml").read_text()
+    for within, names in PASSES.values():
+        for name in filter(None, (within, *names)):
+            assert f"name: {name}" in workflow, f"no job or step of ci.yaml is named {name}…"
     for job in UNREAD:
         assert reads(job, ".github/workflows/ci.yaml") and reads(job, "tools/ci-proven.py")
     # Every file or folder of the tree a core test opens is one it reads.
@@ -116,10 +175,11 @@ def main(argv):
     job, = argv
     if job not in UNREAD:
         sys.exit(f"ci-proven: no job {job}")
-    proven, why = proof(job)
+    proven, why, by = proof(job)
     line = f"{job}: {'skipped' if proven else 'runs'}: {why}"
     print(line)
-    for variable, text in (("GITHUB_OUTPUT", f"proven={str(proven).lower()}"), ("GITHUB_STEP_SUMMARY", line)):
+    answer = "\n".join(f"{key}={value}" for key, value in {"proven": str(proven).lower(), **by}.items())
+    for variable, text in (("GITHUB_OUTPUT", answer), ("GITHUB_STEP_SUMMARY", line + "\n")):
         if os.environ.get(variable):
             with open(os.environ[variable], "a") as out:
                 out.write(text + "\n")
