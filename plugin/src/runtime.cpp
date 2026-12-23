@@ -1,6 +1,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "activity.hpp"
 #include "combat.hpp"
 #include "comms.hpp"
 #include "degradations.hpp"
@@ -80,6 +81,18 @@ void Runtime::Start(proto::Body body) {
     // new scripts never saw it off (Npcs.reds m_quiet), so nothing turned it
     // on again. Theirs to hold off again where it still is so.
     engine::WantCrowdSpawnersOff(false);
+    // What our V of the old world was said to be doing, which the new scripts
+    // take for said already (they start from none and say only a change):
+    // loaded out of a seat, a slow motion, a gunfight in a car or the pause
+    // menu, it stayed so on the others' screens (its puppet held at the old
+    // seat, their NPCs slowed round it) until it did the same again.
+    Activities::Get().SetLocal({});
+    SubmitLocalTime({});
+    SubmitWheels(proto::VehicleCombat{});
+    {
+      std::lock_guard _(m_lock);
+      m_localPaused = false;
+    }
     if (!otherBody) {
       m_worldAnew.store(true);
       log::Info("session: a world loaded inside the session: our scripts are new, told the "
