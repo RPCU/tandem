@@ -73,10 +73,10 @@ struct TandemNpcRules : Red::IScriptable {
                         bool body, bool hidden, float distance) {
     return npcs::Candidate(count, riding, dead, puppet, proxy, body, hidden, distance);
   }
-  static std::int32_t Unlisted(bool ours, bool candidate, bool crowd, float distance,
-                               float nearestOther, std::int32_t farTaken) {
+  static std::int32_t Unlisted(bool ours, bool candidate, float distance, float nearestOther,
+                               std::int32_t farTaken) {
     return static_cast<std::int32_t>(
-        npcs::Unlisted(ours, candidate, crowd, distance, nearestOther, farTaken));
+        npcs::Unlisted(ours, candidate, distance, nearestOther, farTaken));
   }
   // The budget (npcs::KindOf: 0 not counted, 1 candidate, 2 shared, 3 kept,
   // 4 a candidate shared whatever;

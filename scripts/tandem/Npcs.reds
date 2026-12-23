@@ -1959,10 +1959,10 @@ public class TandemNpcs {
   // that came into our world within our region (regions::kRadius) are
   // looked at too, once a second, those the list lacks kept for the rounds
   // between (one not listed in a round is gone: Sweep): only one we run, or
-  // a candidate near a V (npcs::Unlisted: within 12 m of one, crowd too; a
-  // passer-by near a V neither game looked at was on its owner's screen
-  // only), or not crowd within our region (the rest, the street's held-back
-  // copies and crowd, took every puppet slot).
+  // a candidate near a V (npcs::Unlisted: within 12 m of one), or within
+  // our region, a few each refresh (crowd as any other: two passers-by never
+  // listed were on their owner's screen only, pair-crowd-same; the budget
+  // keeps the puppet slots).
   // A candidate near another V counts as one near ours: a MaxTac trooper
   // the host spawned 4 m from the partner's V, 31 m from its own, was never
   // listed nor shared, its blows on the partner from no proxy (pair-arms,
@@ -1993,7 +1993,7 @@ public class TandemNpcs {
         let at = npc.GetWorldPosition();
         let distance = Vector4.Distance(at, here);
         let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
-        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, npc.IsCrowd(), distance, TandemNpcs.NearestV(at, others), far);
+        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, distance, TandemNpcs.NearestV(at, others), far);
         if unlisted > 0 {
           ArrayPush(this.m_unlisted, npc);
         }

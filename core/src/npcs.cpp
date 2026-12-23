@@ -53,7 +53,7 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
          distance <= regions::kShare;
 }
 
-UnlistedAs Unlisted(bool ours, bool candidate, bool crowd, float distance, float nearestOther,
+UnlistedAs Unlisted(bool ours, bool candidate, float distance, float nearestOther,
                     std::int32_t farTaken) {
   if (ours)
     return distance <= regions::kRadius ? UnlistedAs::Near : UnlistedAs::No;
@@ -62,8 +62,6 @@ UnlistedAs Unlisted(bool ours, bool candidate, bool crowd, float distance, float
   const float nearest = nearestOther >= 0.0f ? std::min(distance, nearestOther) : distance;
   if (nearest <= kUnlistedReach)
     return UnlistedAs::Near;
-  if (crowd)
-    return UnlistedAs::No;
   return nearest <= regions::kRadius && farTaken < kUnlistedFar ? UnlistedAs::Far : UnlistedAs::No;
 }
 
