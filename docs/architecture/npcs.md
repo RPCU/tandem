@@ -221,7 +221,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   our own unshared ones with why, whether they are drawn and their
   entity, those the targeting query lacks among them; `--persist S` fails
   on an NPC one-sided in lists S seconds apart, `tools/street-compare.py`
-  the same for cars: `pair-crowd-same`). Two
+  the same for cars: `pair-crowd-same`; lists with the Vs over 150 m
+  apart, not linked, are not compared, `--link`: a night variant counted
+  its first 8 lists, the Vs 227 m apart, as 11 people one-sided, then 191
+  of 191 on both, 2026-12-23). Two
   instances at a Kabuki crossing, 2026-11-23: with the 60 m share, 14 to
   25 of 34 to 45 NPCs within 100 m of either V were on one screen only
   (each game's own crowd 60 to 100 m out, and the drivers below); with
