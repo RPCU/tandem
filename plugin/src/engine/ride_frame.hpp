@@ -62,9 +62,15 @@ std::string RideEarlyReport();
 // on foot, nothing read).
 bool WatchRideCamera(bool on);
 void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car);
-// The script's move of a car (TandemWheels.Move), counted when it is the
-// watched one: the camera watch's moves per drawn frame. Any thread.
-void CountScriptMove(const RED4ext::ent::Entity *car);
+// The script's move of a car (TandemWheels.Move) to x, y, z, counted when it
+// is the watched one: the camera watch's moves per drawn frame. Any thread.
+void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z);
+// (test: "vehicle camera dump [N]") the next N drawn frames (60 by default)
+// one line each, `ride dump: …`: the camera and our V in the car along,
+// across and up, the car's speed and acceleration, where it is drawn less
+// the last move's target, its rigid body and runtime data less where it is
+// drawn. False: the watch is off.
+bool DumpRideCamera(std::int32_t frames);
 // The last window's line (`ride camera: …`), "" before the first.
 std::string RideCameraReport();
 } // namespace tandem::plugin::engine

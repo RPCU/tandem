@@ -28,6 +28,8 @@
 #include <RED4ext/Scripting/Natives/Generated/Transform.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Vector4.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/ICameraSystem.hpp>
+#include <RED4ext/Scripting/Natives/Generated/game/IPlayerSystem.hpp>
+#include <RED4ext/Scripting/Natives/Generated/game/Object.hpp>
 #include <RED4ext/Scripting/Natives/gameIGameSystem.hpp>
 #include <RED4ext/SystemUpdate.hpp>
 #include <RedLib.hpp>
@@ -69,6 +71,18 @@ std::atomic<std::uint64_t> g_scriptTicks{0};
 std::atomic<std::uint64_t> g_scriptMoves{0};
 std::atomic<std::uint64_t> g_earlyMoves{0};
 std::atomic<std::uint64_t> g_watchedHash{0};
+// The last move of the watched car (world), by whom ('s' the script, 'e'
+// the early move), and the PreBuckets frame it was in: the dump's "render
+// less target" (a second writer of the transform after the move shows as a
+// step of velocity x dt along the car).
+std::mutex g_targetLock;
+float g_targetX{}, g_targetY{}, g_targetZ{};
+char g_targetBy{'-'};
+std::uint64_t g_targetFrame{};
+// Frames left to dump one line each (`vehicle camera dump`).
+std::atomic<std::int32_t> g_dumpLeft{0};
+
+void NoteTarget(float x, float y, float z, char by);
 
 // --- the early move ---------------------------------------------------------
 
@@ -146,8 +160,10 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     counted(&Counts::refused);
     return;
   }
-  if (ask.carHash == g_watchedHash.load(std::memory_order_relaxed))
+  if (ask.carHash == g_watchedHash.load(std::memory_order_relaxed)) {
     g_earlyMoves.fetch_add(1, std::memory_order_relaxed);
+    NoteTarget(view.position.x, view.position.y, view.position.z, 'e');
+  }
   std::scoped_lock lock(g_lock);
   ++g_counts.moved;
   g_movedHash = ask.carHash;
@@ -191,7 +207,42 @@ struct Pose {
   V3 camera;   // the camera's position in the car's frame
   Q cameraRot; // its orientation in the car's frame
   V3 car;      // the car in the world
+  Q carRot;    // its orientation
   float fov{};
+  // Our V's origin in the car's frame.
+  bool player{};
+  V3 playerAt;
+  // The car's rigid body and runtime data positions less its drawn one, in
+  // its frame (vehiclemove.hpp VehicleInnerPositions).
+  char bodyForm{'-'}, runtimeForm{'-'};
+  V3 bodyOff, runtimeOff;
+};
+
+// A position less where the car is drawn, in its frame, along across up.
+std::string Inner(char form, V3 off) {
+  if (form == '-')
+    return "unread";
+  return std::format("{:.1f} {:.1f} {:.1f} mm ({})", off.y * 1000.0, off.x * 1000.0, off.z * 1000.0,
+                     form == 'f' ? "fixed" : "floats");
+}
+
+// x against y over a window: Pearson's r.
+struct Corr {
+  double n{}, sx{}, sy{}, sxx{}, syy{}, sxy{};
+  void Add(double x, double y) {
+    n += 1;
+    sx += x;
+    sy += y;
+    sxx += x * x;
+    syy += y * y;
+    sxy += x * y;
+  }
+  double R() const {
+    if (n < 3)
+      return 0.0;
+    const double vx = n * sxx - sx * sx, vy = n * syy - sy * sy;
+    return vx > 0 && vy > 0 ? (n * sxy - sx * sy) / std::sqrt(vx * vy) : 0.0;
+  }
 };
 
 // A window of frames: the dashboard's motion on the screen (px, at 1080
@@ -209,6 +260,12 @@ struct Window {
   // two motions more than 90 degrees apart).
   double shakeSq{}, shakeMax{};
   std::uint64_t shakes{}, flips{};
+  // The camera's motion in the car frame to frame along, across and up the
+  // car (mm); its place in the car against the car's speed along it and its
+  // acceleration along, across and up (a lag grows with speed along the
+  // car; a seat's animation follows the acceleration).
+  double alongSq{}, alongMax{}, acrossSq{}, acrossMax{}, upSq{}, upMax{};
+  Corr alongSpeed, alongAccel, acrossAccel, upAccel;
   // Per drawn frame (every PreRenderUpdate run): script ticks, PreBuckets
   // runs, and moves of the watched car (the script's and the early one's),
   // totals and the frames with none or with two or more.
@@ -227,6 +284,9 @@ bool g_lastStepValid{};
 // Last frame's dashboard motion on the screen (px, signed).
 double g_lastDashX{}, g_lastDashY{};
 bool g_lastDashValid{};
+// The car's velocity in its own frame last frame (m/s).
+V3 g_lastVel;
+bool g_lastVelValid{};
 std::uint64_t g_windowStart{};
 
 constexpr double kRows = 1080.0;
@@ -257,7 +317,27 @@ Pose ReadPose(RED4ext::ent::Entity *car) {
   pose.camera = Rotate(Conj(carRot), Sub(camAt, carAt));
   pose.cameraRot = Mul(Conj(carRot), camRot);
   pose.car = carAt;
+  pose.carRot = carRot;
   pose.fov = fov;
+  if (auto *players = Red::GetGameSystem<RED4ext::game::IPlayerSystem>()) {
+    RED4ext::Handle<RED4ext::game::Object> player;
+    RED4ext::Vector4 v{};
+    if (Red::CallVirtual(players, "GetLocalPlayerMainGameObject", player) && player &&
+        Red::CallVirtual(player.instance, "GetWorldPosition", v)) {
+      pose.player = true;
+      pose.playerAt = Rotate(Conj(carRot), Sub({v.X, v.Y, v.Z}, carAt));
+    }
+  }
+  const float near[3]{carAt.x, carAt.y, carAt.z};
+  float body[3]{}, runtime[3]{};
+  if (VehicleInnerPositions(car, near, body, runtime, pose.bodyForm, pose.runtimeForm)) {
+    if (pose.bodyForm != '-') {
+      pose.bodyOff = Rotate(Conj(carRot), Sub({body[0], body[1], body[2]}, carAt));
+    }
+    if (pose.runtimeForm != '-') {
+      pose.runtimeOff = Rotate(Conj(carRot), Sub({runtime[0], runtime[1], runtime[2]}, carAt));
+    }
+  }
   return pose;
 }
 
@@ -270,7 +350,11 @@ void Say(const Window &w, const char *when) {
       "rms, {:.2f} max, frames over 0.5/1/2/4 px {}/{}/{}/{}, longest run over 1 px {}; camera in "
       "the car {:.2f} mm rms, {:.2f} max, its turn {:.2f} px rms; car step change {:.2f} mm rms, "
       "{:.2f} max; fov {:.1f}; early move {} ({}); its change frame to frame {:.2f} px rms, {:.2f} "
-      "max, reversals {} of {}; per drawn frame ({} drawn): script ticks {} "
+      "max, reversals {} of {}; camera's motion in the car along {:.2f} mm rms ({:.2f} max), "
+      "across "
+      "{:.2f} ({:.2f}), up {:.2f} ({:.2f}); its place against the car's speed along r {:.2f}, its "
+      "acceleration along r {:.2f}, across r {:.2f}, up r {:.2f}; per drawn frame ({} drawn): "
+      "script ticks {} "
       "(frames with none {}, with 2+ {}), PreBuckets runs {} ({}, {}), car moves by the script {} "
       "and early {} (frames with none {}, with 2+ {})",
       w.frames, w.skipped, w.dtSum / n * 1000.0, w.dtMax * 1000.0, std::sqrt(w.dashSq / n),
@@ -278,7 +362,9 @@ void Say(const Window &w, const char *when) {
       std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax, w.fov,
       g_early.load() ? "on" : "off", when,
       w.shakes ? std::sqrt(w.shakeSq / static_cast<double>(w.shakes)) : 0.0, w.shakeMax, w.flips,
-      w.shakes, w.drawn, w.ticks, w.ticks0, w.ticks2, w.pre, w.pre0, w.pre2, w.scriptMoves,
+      w.shakes, std::sqrt(w.alongSq / n), w.alongMax, std::sqrt(w.acrossSq / n), w.acrossMax,
+      std::sqrt(w.upSq / n), w.upMax, w.alongSpeed.R(), w.alongAccel.R(), w.acrossAccel.R(),
+      w.upAccel.R(), w.drawn, w.ticks, w.ticks0, w.ticks2, w.pre, w.pre0, w.pre2, w.scriptMoves,
       w.earlyMoves, w.moves0, w.moves2);
   log::Info("{}", line);
   std::scoped_lock lock(g_lock);
@@ -295,6 +381,7 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     g_last = {};
     g_lastStepValid = false;
     g_lastDashValid = false;
+    g_lastVelValid = false;
     return;
   }
   {
@@ -336,6 +423,7 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     g_last = pose;
     g_lastStepValid = false;
     g_lastDashValid = false;
+    g_lastVelValid = false;
     return;
   }
   // The point a metre ahead of last frame's camera, fixed in the car: where
@@ -382,6 +470,56 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     const double jerk = Len(Sub(step, g_lastStep)) * 1000.0;
     w.carJerkSq += jerk * jerk;
     w.carJerkMax = std::max(w.carJerkMax, jerk);
+  }
+  // Along (+Y), across (+X), up (+Z) the car.
+  const V3 d = Sub(pose.camera, g_last.camera);
+  const double along = d.y * 1000.0, across = d.x * 1000.0, up = d.z * 1000.0;
+  w.alongSq += along * along;
+  w.alongMax = std::max(w.alongMax, std::fabs(along));
+  w.acrossSq += across * across;
+  w.acrossMax = std::max(w.acrossMax, std::fabs(across));
+  w.upSq += up * up;
+  w.upMax = std::max(w.upMax, std::fabs(up));
+  const float dt = frame.deltaTime > 0.f ? frame.deltaTime : 1.f / 60.f;
+  const V3 stepLocal = Rotate(Conj(pose.carRot), step);
+  const V3 vel{stepLocal.x / dt, stepLocal.y / dt, stepLocal.z / dt};
+  V3 accel;
+  if (g_lastVelValid) {
+    accel = {(vel.x - g_lastVel.x) / dt, (vel.y - g_lastVel.y) / dt, (vel.z - g_lastVel.z) / dt};
+    w.alongSpeed.Add(pose.camera.y, vel.y);
+    w.alongAccel.Add(pose.camera.y, accel.y);
+    w.acrossAccel.Add(pose.camera.x, accel.x);
+    w.upAccel.Add(pose.camera.z, accel.z);
+  }
+  g_lastVel = vel;
+  g_lastVelValid = true;
+  if (g_dumpLeft.load(std::memory_order_relaxed) > 0) {
+    g_dumpLeft.fetch_sub(1, std::memory_order_relaxed);
+    float tx{}, ty{}, tz{};
+    char by{};
+    std::uint64_t at{};
+    {
+      std::scoped_lock lock(g_targetLock);
+      tx = g_targetX;
+      ty = g_targetY;
+      tz = g_targetZ;
+      by = g_targetBy;
+      at = g_targetFrame;
+    }
+    const V3 offTarget = Rotate(Conj(pose.carRot), Sub(pose.car, {tx, ty, tz}));
+    log::Info(
+        "ride dump: dt {:.2f} ms, PreBuckets {} (target of frame {} by {}); camera in the car "
+        "{:.1f} {:.1f} {:.1f} mm (along across up; moved {:.1f} {:.1f} {:.1f}); V {}; car "
+        "speed {:.2f} m/s along, accel {:.1f} {:.1f} {:.1f} m/s2; drawn less target {:.1f} "
+        "{:.1f} {:.1f} mm; body less drawn {}; runtime less drawn {}; dashboard {:.2f} px",
+        frame.deltaTime * 1000.0, g_frame.load(), at, by, pose.camera.y * 1000.0,
+        pose.camera.x * 1000.0, pose.camera.z * 1000.0, along, across, up,
+        pose.player ? std::format("{:.1f} {:.1f} {:.1f} mm", pose.playerAt.y * 1000.0,
+                                  pose.playerAt.x * 1000.0, pose.playerAt.z * 1000.0)
+                    : std::string("unread"),
+        vel.y, accel.y, accel.x, accel.z, offTarget.y * 1000.0, offTarget.x * 1000.0,
+        offTarget.z * 1000.0, Inner(pose.bodyForm, pose.bodyOff),
+        Inner(pose.runtimeForm, pose.runtimeOff), dash);
   }
   w.dtSum += frame.deltaTime;
   w.dtMax = std::max<double>(w.dtMax, frame.deltaTime);
@@ -495,10 +633,30 @@ void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car) {
   g_watchCar = car;
 }
 
-void CountScriptMove(const RED4ext::ent::Entity *car) {
+namespace {
+void NoteTarget(float x, float y, float z, char by) {
+  std::scoped_lock lock(g_targetLock);
+  g_targetX = x;
+  g_targetY = y;
+  g_targetZ = z;
+  g_targetBy = by;
+  g_targetFrame = g_frame.load();
+}
+} // namespace
+
+void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z) {
   const auto hash = HashOf(car);
-  if (hash && hash == g_watchedHash.load(std::memory_order_relaxed))
+  if (hash && hash == g_watchedHash.load(std::memory_order_relaxed)) {
     g_scriptMoves.fetch_add(1, std::memory_order_relaxed);
+    NoteTarget(x, y, z, 's');
+  }
+}
+
+bool DumpRideCamera(std::int32_t frames) {
+  if (!g_watch.load())
+    return false;
+  g_dumpLeft = std::clamp(frames, 0, 600);
+  return true;
 }
 
 std::string RideCameraReport() {

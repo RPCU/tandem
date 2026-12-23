@@ -293,12 +293,21 @@ fov …; early move on|off`, then per drawn frame the script ticks, our
   PreBuckets runs and the car's moves by the script and early (each with
   the frames that had none, two or more): the dashboard is where a point of
   the car a metre ahead of last frame's camera lands on this frame's screen
-  (1080 rows, the FOV as vertical). Registrar missing, or our updates never run
+  (1080 rows, the FOV as vertical). The line also splits the camera's motion
+  in the car along, across and up (mm rms, max) and gives its place in the
+  car against the car's speed along it and its acceleration along, across
+  and up (Pearson's r). `vehicle camera watch dump [N]` logs the next N drawn
+  frames (60), `ride dump: …` each: the camera and our V in the car, the
+  car's speed and acceleration, where it is drawn less the last move's
+  target (and whose: script or early, its PreBuckets frame), and its rigid
+  body (`+0x2D8`, `+0x150`) and runtime data (`+0x5F0`, `+0x10`) less where
+  it is drawn (`VehicleInnerPositions`): a second writer after the move
+  shows there. Registrar missing, or our updates never run
   once asked for: `ride frame` (`degradations.md`), MoveBody moves the car.
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
   and 200 m/s², and each seated puppet in its car's frame), `vehicle camera
-fpp|close|medium|far`, `vehicle camera watch on|off` and `vehicle ride
+fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]` and `vehicle ride
 early on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the
   every-other-frame hold of our seat's car), `vehicle reseat`, `pose hips
