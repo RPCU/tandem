@@ -23,7 +23,14 @@
   dispose gate (`traffic.md`, "Left over"; the freeze explained: §13.416). Puppets leave in steps over several frames (out of the seat, then
   the body). A V downed in a seat stays in it, is revived from beside the
   car, and an out V may respawn into a partner's free seat
-  ([`revive.md`](revive.md)).
+  ([`revive.md`](revive.md)). A passenger stays a passenger when the
+  driver steps out: the vehicle state machine's switch to a free driver's
+  seat (`PassangerSwitchSeatsCondition`, vanilla's unasked 0.2 s after the
+  seat frees) is refused in a session in a car a player's puppet drove
+  (`TandemSeats.PassengerSlides`, `NoteDriver`); a quest's forced switch
+  and an exit through the far door stay (gunfight2-223349 2026-12-23: the
+  partner slid to the host's wheel and the host found its seat taken;
+  scenario `pair-driver-steps-out`).
 - **How a copy is moved** (`TandemVehicleMoves.MoveBody`, `scripts/tandem/VehicleMoves.reds`;
   `TandemWheels.Move`, `Hold`, `plugin/src/engine/vehiclemove.cpp`; engine
   facts §13.141, §13.155). Every vehicle another game runs (a player's car copy, a lent or
